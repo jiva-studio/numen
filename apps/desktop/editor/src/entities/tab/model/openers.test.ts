@@ -378,6 +378,42 @@ describe('a path opened before the plugin that opens it has started', () => {
   })
 })
 
+describe('a file that opens in the reader of its extension', () => {
+  it('reports why for a note, and nothing for a file that is no note', async () => {
+    const reportReaderFallback = vi.fn()
+    const tabOpeners = createFileOpeners({
+      ...vault({
+        'Entropy.md': note('note', ''),
+        'Tides.md': note('note', 'tide-chart'),
+        'Harbor.md': OTHER,
+      }).core,
+      startTabKind: async () => undefined,
+      reportReaderFallback,
+    })
+    const activeEditors = editorsWithNotes(tabOpeners)
+
+    await tabOpeners.openFile('Entropy.md', 'Entropy')
+    await tabOpeners.openFile('Tides.md', 'Tides')
+    await tabOpeners.openFile('Gone.md', 'Gone')
+    await tabOpeners.openFileAt('Tides.md', [{ start: 0, end: 5 }])
+    await tabOpeners.openFile('Harbor.md', 'Harbor')
+
+    expect(activeEditors).toStrictEqual([
+      'reader Entropy.md null',
+      'reader Tides.md null',
+      'reader Gone.md null',
+      'reader Tides.md null',
+      'reader Harbor.md null',
+    ])
+    expect(reportReaderFallback.mock.calls).toStrictEqual([
+      ['Entropy.md', { reason: 'no-tab-kind' }],
+      ['Tides.md', { reason: 'no-editor', tabKind: 'tide-chart' }],
+      ['Gone.md', { reason: 'no-file-kind' }],
+      ['Tides.md', { reason: 'no-editor', tabKind: 'tide-chart' }],
+    ])
+  })
+})
+
 describe('an editor registered twice', () => {
   it('stays registered when the disposer of the editor it replaced runs late, and is removed by its own disposer', async () => {
     const one = vault({ 'Animals.md': note('sample') })

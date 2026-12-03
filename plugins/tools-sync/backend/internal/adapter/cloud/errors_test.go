@@ -34,6 +34,7 @@ func TestClassifyError_MapsWireSentinelsDetailsAndPassthrough(t *testing.T) {
 		{syncprotocol.ErrRevokeBoundaryStale, session.ErrRevokeBoundaryStale},
 		{syncprotocol.ErrNoVault, vaultlink.ErrNoVault},
 		{syncprotocol.ErrWriteNotAllowed, transfer.ErrWriteNotAllowed},
+		{syncprotocol.ErrInvalidRevision, transfer.ErrInvalidRevision},
 		{syncclient.ErrTransferStalled, transfer.ErrTransferStalled},
 		{syncprotocol.ErrAlreadySubscribed, subscription.ErrAlreadySubscribed},
 		{syncprotocol.ErrKeyNotFound, subscription.ErrNoSuchKey},

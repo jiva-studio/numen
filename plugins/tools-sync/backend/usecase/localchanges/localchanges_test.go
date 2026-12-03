@@ -208,6 +208,27 @@ func TestScanLocalChanges_WaitsForANoteYoungerThanTenSeconds(t *testing.T) {
 	}
 }
 
+func TestScanLocalChanges_ListsANoteYoungerThanTenSecondsWhenTheInputAsksForIt(t *testing.T) {
+	c := newComputer(t)
+	scan(t, c, nil)
+	c.WriteNote(vault, "Shopping list.md", "milk")
+	stat, err := c.Vaults.With(vault).StatFile(t.Context(), "Shopping list.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Clock.Set(stat.ModTime.Add(3 * time.Second))
+
+	in := transfer.ScanInput{VaultID: vault, Bases: nil, Records: nil, IsSettlingListed: true}
+	changes, err := localchanges.NewScanLocalChanges(c.LocalChangesDeps()).Execute(t.Context(), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if paths := getPaths(changes); !slices.Equal(paths, []string{"Shopping list.md"}) {
+		t.Errorf("changes of a note 3 seconds old = %v, want the note", paths)
+	}
+}
+
 func TestScanLocalChanges_ListsTheNotesAgainWhenTheFeedStartsAnew(t *testing.T) {
 	c := newComputer(t)
 	c.WriteNote(vault, "Shopping list.md", "milk")

@@ -88,11 +88,13 @@ type RemoveInput struct {
 	Records []FileRecord
 }
 
-// ScanInput is the vault, the hash each synced file had when both computers last agreed, by path, and the records.
+// ScanInput is the vault, the hash each synced file had when both computers last agreed, by path, the records, and
+// whether the scan lists the notes written less than ten seconds ago too.
 type ScanInput struct {
-	VaultID domain.VaultID
-	Bases   map[string]string
-	Records []FileRecord
+	VaultID          domain.VaultID
+	Bases            map[string]string
+	Records          []FileRecord
+	IsSettlingListed bool
 }
 
 // Change is a file that differs from its base.
@@ -347,6 +349,10 @@ var ErrUploadReservationsFull = errors.New("too many unfinished uploads")
 
 // ErrWriteNotAllowed means the sync server refused a write to the account.
 var ErrWriteNotAllowed = errors.New("the sync server does not allow this write")
+
+// ErrInvalidRevision means the sync server refused a batch of revisions as malformed. It does not name the revision,
+// and a file id whose removal it pruned is refused unless the version continues from the pruned one, which no call reads.
+var ErrInvalidRevision = errors.New("the sync server refused a revision as invalid")
 
 // ErrTransferStalled means the server stopped sending a file.
 var ErrTransferStalled = errors.New("the transfer of a blob stalled")

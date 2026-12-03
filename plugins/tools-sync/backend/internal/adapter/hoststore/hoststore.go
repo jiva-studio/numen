@@ -277,7 +277,7 @@ func (s *State) ForgetVault(ctx context.Context, id domain.VaultID) error {
 		return err
 	}
 	for _, name := range []string{
-		recordsFile, statusFile, sightingsFile, feedFile, uploadsFile, downloadsFile, pendingFile, answerFile, absencesFile, sharesFile, linkFile,
+		recordsFile, statusFile, sightingsFile, feedFile, uploadsFile, downloadsFile, pendingFile, answerFile, absencesFile, unrestoredFile, sharesFile, linkFile,
 	} {
 		if err := s.delete(ctx, id, name); err != nil {
 			return err

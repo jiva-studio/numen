@@ -87,4 +87,21 @@ describe('createEditorExtensionRegistry', () => {
 
     expect(registry.get()).toEqual([])
   })
+
+  it('takes back an extension whose listener throws, and registers it again on the next try', () => {
+    const registry = createEditorExtensionRegistry()
+    let isBroken = true
+    registry.onChange(() => {
+      if (isBroken) throw new Error('the editor cannot take the extension')
+    })
+
+    expect(() => registry.registerEditorExtension('md.a', { id: 'one', extension })).toThrowError(
+      'the editor cannot take the extension',
+    )
+    expect(registry.get()).toEqual([])
+
+    isBroken = false
+    expect(() => registry.registerEditorExtension('md.a', { id: 'one', extension })).not.toThrow()
+    expect(registry.get().map((one) => one.id)).toEqual(['one'])
+  })
 })

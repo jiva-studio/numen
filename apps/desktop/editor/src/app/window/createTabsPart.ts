@@ -13,6 +13,7 @@ import {
   type WindowTabs,
   createDownloadTabs,
   createFileOpeners,
+  createReaderFallbackLog,
   DownloadPane,
   RestoreFailedPane,
   UnavailablePane,
@@ -29,7 +30,10 @@ export interface TabsPartDeps {
   readonly api: WindowApi
   readonly writeMessage: MessageWriter
   readonly rest: Pick<SettingsStore, 'write' | 'state'>
-  readonly status: Pick<PluginStatus, 'isPluginStarting' | 'startPlugin' | 'startTabPlugins'>
+  readonly status: Pick<
+    PluginStatus,
+    'isPluginStarting' | 'startPlugin' | 'startTabPlugins' | 'findPluginsOf' | 'getPluginFailure'
+  >
   readonly openPluginSettings: (pluginId?: string) => void
 }
 
@@ -123,6 +127,7 @@ function createFileTabs(
     reconcileTab: windowTabs.panes.reconcileTab,
     startTabKind: pluginStarts.startTabKind,
     startExtensionReader: pluginStarts.startExtensionReader,
+    reportReaderFallback: createReaderFallbackLog({ recordMessage: api.window.recordMessage, status: deps.status }),
   })
   return { tabOpeners }
 }
