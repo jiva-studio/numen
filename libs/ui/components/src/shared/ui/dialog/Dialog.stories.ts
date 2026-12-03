@@ -4,7 +4,8 @@
  * first control.
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, fn, userEvent, within } from 'storybook/test'
+import { ref } from 'vue'
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { Button } from '../button'
 import Dialog from './Dialog.vue'
 import DialogFrame from './fixtures/DialogFrame.vue'
@@ -65,6 +66,30 @@ export const Large: Story = {
   args: { size: 'lg' },
   play: async () => {
     await expect(getDialog()).toBeVisible()
+  },
+}
+
+/** Busy: the pressed button waits on its work and loses the focus, and Escape still cancels. */
+export const Busy: Story = {
+  render: (args) => ({
+    components: { Dialog, Button },
+    setup: () => ({ args, isBusy: ref(false) }),
+    template: `
+      <div class="numen" style="position:relative;contain:strict;inline-size:60rem;block-size:30rem;background:var(--numen-surface)">
+        <Dialog label='Rename the vault' @cancel="args.onCancel">
+          <template #actions>
+            <Button variant="solid" :disabled="isBusy" @click="isBusy = true">Rename</Button>
+          </template>
+        </Dialog>
+      </div>
+    `,
+  }),
+  play: async ({ args }) => {
+    const rename = within(getDialog()).getByRole('button', { name: 'Rename' })
+    await userEvent.click(rename)
+    await waitFor(() => expect(rename).not.toHaveFocus())
+    await userEvent.keyboard('{Escape}')
+    await expect(args.onCancel).toHaveBeenCalled()
   },
 }
 

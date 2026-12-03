@@ -46,6 +46,30 @@ describe('Dialog', () => {
     expect(dialog.emitted('cancel')).toHaveLength(2)
   })
 
+  it('emits cancel on Escape when the focus has fallen to the page', () => {
+    const dialog = mountDialog()
+    ;(document.activeElement as HTMLElement).blur()
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(dialog.emitted('cancel')).toHaveLength(1)
+  })
+
+  it('cancels only the top dialog on Escape from the page', () => {
+    const under = mountDialog()
+    const top = mountDialog({ label: 'Delete the vault' })
+    ;(document.activeElement as HTMLElement).blur()
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(top.emitted('cancel')).toHaveLength(1)
+    expect(under.emitted('cancel')).toBeUndefined()
+  })
+
+  it('stops listening to the page when it closes', () => {
+    const dialog = mountDialog()
+    const emitted = dialog.emitted()
+    dialog.unmount()
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    expect(emitted['cancel']).toBeUndefined()
+  })
+
   it('emits submit from a form dialog', async () => {
     const dialog = mountDialog({ isForm: true })
     await getBody().get('form').trigger('submit')
