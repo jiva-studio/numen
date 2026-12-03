@@ -51,5 +51,8 @@
   },
   "md.numen.views.tasks": {
     "enabled": false
+  },
+  "md.numen.views.plex.graph": {
+    "focusSize": 1.48
   }
 }
