@@ -39,20 +39,15 @@ func buildPluginSearch(c textSearch, db *vaultIndex, source sourceAccess, errorH
 	policy := newFloorPolicy(db, source.floorHint, errorHandler)
 	return hostsearch.Search{
 		PluginSearch: &searchusecase.PluginSearch{
-			Samples:  db.SearchFloors(),
-			Nearest:  searchusecase.NewGetBestSimilarity(db.ChunkSearch()),
-			Places:   searchusecase.NewFindNearest(db.ChunkSearch()),
-			Progress: db.ChunkVectors(),
-			Stats:    stats,
-			Policy:   policy,
-			Source:   source.searchSource,
-			Queries:  newEmbedQueries(source.queries),
+			Samples: db.SearchFloors(), Nearest: searchusecase.NewGetBestSimilarity(db.ChunkSearch()),
+			Places: searchusecase.NewFindNearest(db.ChunkSearch()), Progress: db.ChunkVectors(),
+			Stats: stats, Policy: policy, Source: source.searchSource, Queries: newEmbedQueries(source.queries),
 		},
 		TextSearch: searchusecase.NewSearchText(newSearch(c, db, source.searchSource, errorHandler, nil)),
 	}
 }
 
-func newEmbedQueries(queries searchsourceport.QueryEmbedder) *embedqueries.Embed {
+func newEmbedQueries(queries searchsourceport.QueryEmbedder) searchusecase.TextEmbedder {
 	if queries == nil {
 		return nil
 	}

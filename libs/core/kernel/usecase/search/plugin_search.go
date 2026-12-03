@@ -8,7 +8,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 	sourcedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/source"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/embedqueries"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -25,19 +24,42 @@ type BestSimilarityReader interface {
 	Execute(ctx context.Context, vaultID domain.VaultID, recipe string, query []float32) (float64, error)
 }
 
+// TextEmbedder embeds texts as queries of the search source.
+type TextEmbedder interface {
+	EmbedTexts(ctx context.Context, describe func() searchsource.Description, texts []string) (plugin.EmbeddedTexts, error)
+}
+
+// NearestFinder finds the small chunks of a vault nearest a vector.
+type NearestFinder interface {
+	Execute(ctx context.Context, vaultID domain.VaultID, q sourcedomain.NearestQuery) ([]searchsource.Match, error)
+}
+
+// IndexStatsReader reads what the index holds for a vault, with the search source in use.
+type IndexStatsReader interface {
+	Execute(ctx context.Context, v domain.Vault, model searchsource.Description) (plugin.IndexStats, error)
+}
+
+// SearchFloors decides and stores the floors of the vaults.
+type SearchFloors interface {
+	Get(ctx context.Context, v domain.Vault, recipe string) EffectiveFloor
+	GetFloor(ctx context.Context, v domain.Vault, recipe string) float64
+	GetEmbeddingState(ctx context.Context, v domain.Vault, progress Progress, model searchsource.Description) (plugin.EmbeddingState, error)
+	Set(ctx context.Context, v domain.Vault, recipe string, floor float64) error
+}
+
 // PluginSearch lends the search index and the search floors of the vaults to the plugins, over the index of
 // the installation and the search source that fills it. A call that needs the search source fails with
 // plugin.ErrNoSearchSource where there is none, and a call that names a recipe other than the one of the source
 // fails with plugin.ErrRecipeMismatch.
 type PluginSearch struct {
 	Source   ModelSource
-	Queries  *embedqueries.Embed
+	Queries  TextEmbedder
 	Samples  Samples
 	Nearest  BestSimilarityReader
-	Places   FindNearest
+	Places   NearestFinder
 	Progress Progress
-	Stats    *Stats
-	Policy   FloorPolicy
+	Stats    IndexStatsReader
+	Policy   SearchFloors
 }
 
 func (s PluginSearch) describe() (searchsource.Description, error) {
