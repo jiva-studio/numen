@@ -7,4 +7,5 @@ export interface IdentitySetupProps {
   isComplete: boolean
   problem: string
   isBusy: boolean
+  isCopied: boolean
 }

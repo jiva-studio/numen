@@ -3,7 +3,7 @@ import type { LinkCalls } from '../lib/types'
 import { WORDS as words } from '../words'
 import { createLinkSession } from './createLinkSession'
 import type { HostState } from './types'
-import { useCopyText } from './useCopyText'
+import { useCopyText } from '@/shared/model/useCopyText'
 import { useLinkActions } from './useLinkActions'
 
 export interface HostLinkOptions {

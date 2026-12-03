@@ -29,6 +29,7 @@ const meta: Meta<IdentitySetupProps> = {
     isComplete: false,
     problem: '',
     isBusy: false,
+    isCopied: false,
   },
   render: (args) => ({
     components: { IdentitySetup },
