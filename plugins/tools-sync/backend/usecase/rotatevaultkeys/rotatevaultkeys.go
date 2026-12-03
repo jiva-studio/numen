@@ -152,7 +152,7 @@ func (u *RotateVaultKeys) readEntries(ctx context.Context, own session.Identity)
 	if err != nil {
 		return nil, err
 	}
-	if err := vaultlink.CheckCatalog(entries, authors, u.deps.Format); err != nil {
+	if err := vaultlink.CheckCatalog(entries, authors, u.deps.Format, trust.GetCatalogLogID()); err != nil {
 		return nil, err
 	}
 	return entries, nil

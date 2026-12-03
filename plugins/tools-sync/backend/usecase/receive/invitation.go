@@ -82,7 +82,10 @@ func (b base) follow(ctx context.Context, o openedInvitation) (followedLog, erro
 	if err != nil {
 		return followedLog{}, err
 	}
-	rules := domainshare.Rules{ShareRootID: o.invitation.ShareRootID, Reader: o.reader.Root().Sign, Authors: authors, Open: b.deps.Box.OpenBox, Format: b.deps.ShareFormat}
+	rules := domainshare.Rules{
+		ShareRootID: o.invitation.ShareRootID, Reader: o.reader.Root().Sign, Authors: authors, Open: b.deps.Box.OpenBox, Format: b.deps.ShareFormat,
+		LogID: trust.GetShareLogID(o.invitation.ShareRootID),
+	}
 	follower := domainshare.NewFollower(rules, domainshare.Position{
 		VaultID: nil, Version: 0, HeadID: [32]byte{}, Epoch: 0, Keys: nil, Name: "", IsActive: false, IsEnded: false,
 	})

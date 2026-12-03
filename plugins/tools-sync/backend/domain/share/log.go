@@ -17,9 +17,11 @@ const sealedKeySize = 4 + keySize
 // Opener opens a box sealed to the account of this device for the sync plugin.
 type Opener func(ctx context.Context, boxContext, sealed []byte) ([]byte, error)
 
-// Authors tells the signing keys of the devices of the account that wrote the log.
+// Authors tells which signing keys of the owner may be the author of an entry at its position in a log, and the boundary
+// a log must reach for an entry of a revoked device to count.
 type Authors interface {
-	IsTrusted(signKey []byte) bool
+	IsTrustedAt(signKey, log []byte, version uint64, entryID [32]byte) bool
+	NewBoundaryPins(log []byte) identity.BoundaryPins
 }
 
 // Rules are what a reader checks a share log against.
@@ -29,6 +31,7 @@ type Rules struct {
 	Authors     Authors
 	Open        Opener
 	Format      LogFormat
+	LogID       []byte
 }
 
 // Position is what a reader knows of a share log it has verified: its last entry, the keys it holds and whether the
@@ -61,22 +64,31 @@ func (f *Follower) GetPosition() Position { return f.position }
 
 // Follow verifies the entries, which must continue the position, and takes the seals addressed to the reader. The
 // entry that removes the reader ends its share; a later entry that adds the same reader again starts it anew, and the
-// keys of the epochs before stay with the reader.
+// keys of the epochs before stay with the reader. Entries of a revoked device below its boundary count only when the
+// entries reach the boundary with the recorded hash.
 func (f *Follower) Follow(ctx context.Context, entries []*LogEntry) error {
+	pins := f.rules.Authors.NewBoundaryPins(f.rules.LogID)
 	for _, entry := range entries {
-		if err := f.apply(ctx, entry); err != nil {
+		if err := f.apply(ctx, entry, pins); err != nil {
 			return err
 		}
+	}
+	if err := pins.CheckReached(f.position.Version); err != nil {
+		return fmt.Errorf("%w: %w", ErrDamagedLog, err)
 	}
 	return f.walkBack()
 }
 
-func (f *Follower) apply(ctx context.Context, entry *LogEntry) error {
+func (f *Follower) apply(ctx context.Context, entry *LogEntry, pins identity.BoundaryPins) error {
 	if err := f.check(entry); err != nil {
 		return fmt.Errorf("%w: entry %d: %w", ErrDamagedLog, entry.getVersion(), err)
 	}
+	id := f.rules.Format.GetEntryID(entry)
+	if err := pins.Pin(entry.AuthorKey, entry.getVersion(), id); err != nil {
+		return fmt.Errorf("%w: entry %d: %w", ErrDamagedLog, entry.getVersion(), err)
+	}
 	f.position.Version = entry.getVersion()
-	f.position.HeadID = f.rules.Format.GetEntryID(entry)
+	f.position.HeadID = id
 	f.position.Epoch = entry.Epoch
 	if len(entry.PrevKeySeal) > 0 {
 		f.previous[entry.Epoch] = entry.PrevKeySeal
@@ -143,35 +155,39 @@ func (f *Follower) takeSeal(ctx context.Context, entry *LogEntry) error {
 }
 
 func (f *Follower) check(entry *LogEntry) error {
-	if err := f.rules.Format.CheckEntry(entry); err != nil {
+	return checkEntry(entry, f.rules, f.position.Version, f.position.HeadID, f.position.Epoch)
+}
+
+func checkEntry(entry *LogEntry, rules Rules, version uint64, headID [32]byte, epoch uint32) error {
+	if err := rules.Format.CheckEntry(entry); err != nil {
 		return err
 	}
-	if entry.getVersion() != f.position.Version+1 {
+	if entry.getVersion() != version+1 {
 		return errWrongVersion
 	}
 	isFirst := entry.getVersion() == 1
 	if isFirst != (entry.Kind == LogCreate) {
 		return errWrongKind
 	}
-	if !isFirst && !bytes.Equal(entry.PrevHash, f.position.HeadID[:]) {
+	if !isFirst && !bytes.Equal(entry.PrevHash, headID[:]) {
 		return errWrongPrevious
 	}
-	if !bytes.Equal(entry.ShareRootID, f.rules.ShareRootID) {
+	if !bytes.Equal(entry.ShareRootID, rules.ShareRootID) {
 		return errWrongShare
 	}
-	if entry.Epoch < f.position.Epoch {
+	if entry.Epoch < epoch {
 		return errEpochDown
 	}
-	return f.checkAuthor(entry)
+	return checkAuthor(entry, rules)
 }
 
-func (f *Follower) checkAuthor(entry *LogEntry) error {
+func checkAuthor(entry *LogEntry, rules Rules) error {
 	author := entry.AuthorKey
-	if !f.rules.Authors.IsTrusted(author) {
+	if !rules.Authors.IsTrustedAt(author, rules.LogID, entry.Version, rules.Format.GetEntryID(entry)) {
 		return errUnknownAuthor
 	}
 	if len(entry.Signature) != 64 ||
-		!f.rules.Format.VerifySignature(author, entry.Signature, f.rules.Format.GetEntryMessage(entry)) {
+		!rules.Format.VerifySignature(author, entry.Signature, rules.Format.GetEntryMessage(entry)) {
 		return errBadSignature
 	}
 	return nil
