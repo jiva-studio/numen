@@ -72,3 +72,24 @@ func TestDeleteTrashedKeepsVersionsOfOtherFiles(t *testing.T) {
 		t.Errorf("the versions of a file that stays were deleted: %v", got)
 	}
 }
+
+func TestDeleteUnderTheRootDeletesTheVersionsOfEveryPathNotKept(t *testing.T) {
+	s := newScene(t)
+	trashed := s.trashScan(t)
+	version, ok := s.findVersion(t, s.getReaderVersion())
+	if !ok {
+		t.Fatal("the scan has no version")
+	}
+	trash := textversion.NewTrashVersions(s.repo, s.folders)
+
+	if err := trash.DeleteUnder(t.Context(), s.vault, "", []string{".trash"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, ok := s.findVersion(t, version.GetID()); ok {
+		t.Errorf("the scan keeps the version %s", version.GetID())
+	}
+	if got := s.getTrashedVersions(t); len(got) != 1 || got[0].GetID() != trashed.GetID() {
+		t.Errorf("the trash holds the versions %v, want the trashed scan", got)
+	}
+}

@@ -139,15 +139,24 @@ func createVaultOpenerWith(c vaultParts,
 	c.SetNoteCut(&scan)
 	scan.Walks = &db.Walks
 
+	gone := newGoneVersions(db, c.Options)
 	buffered := &indexnote.BufferedNoteRepository{NoteRepository: db.Notes()}
-	return indexing.ConfigureVaultOpener(watcher, scan, buffered, createRefresh(c, db, buffered))
+	sweep := indexing.NewSweepVersions(c.Readers, db.Sources(), gone, note.TrashDir)
+	return indexing.ConfigureVaultOpener(
+		watcher, indexing.NewScanWithVersions(scan, gone), buffered, createRefresh(c, db, buffered), sweep,
+	)
 }
 
 func createRefresh(c vaultParts, db *vaultIndex, notes noteport.NoteRepository) indexing.Refresh {
 	return indexing.NewRefreshFrom(indexing.RefreshDeps{
 		Readers: c.Readers, Vaults: db.Vaults(), Notes: notes, Queries: db.Sources(), Sources: db.Sources(),
-		Now: c.Clock, Cut: c.CutNotes, Ledger: db.Ledger,
+		Versions: newGoneVersions(db, c.Options), Now: c.Clock, Cut: c.CutNotes, Ledger: db.Ledger,
 	})
+}
+
+// newGoneVersions deletes the text versions of the files a pass finds removed, with their files in the plugin folders.
+func newGoneVersions(db *vaultIndex, options vaultconfig.Options) textversion.TrashVersions {
+	return textversion.NewTrashVersions(db.Versions, derivedfile.TextStores{Options: options})
 }
 
 func newTextVersions(options vaultconfig.Options, plugins textversion.TextPlugins, clock machineport.Clock, db *vaultIndex) *textVersions {

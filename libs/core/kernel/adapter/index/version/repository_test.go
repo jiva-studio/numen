@@ -144,3 +144,23 @@ func TestGetVersionsByPrefixReturnsAFileAndAFolder(t *testing.T) {
 		t.Errorf("the trash holds the versions of %v", paths)
 	}
 }
+
+func TestGetVersionsUnderTheRootReturnsEveryVersionOfTheVault(t *testing.T) {
+	repo := openRepository(t)
+	save(t, repo,
+		newVersion("talks/a.mp3", "p.one", "k"),
+		newVersion("b.pdf", "p.one", "k"),
+	)
+
+	found, err := repo.GetVersionsUnder(t.Context(), vault, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var paths []string
+	for _, v := range found {
+		paths = append(paths, v.Path)
+	}
+	if !slices.Equal(paths, []string{"talks/a.mp3", "b.pdf"}) {
+		t.Errorf("the vault holds the versions of %v", paths)
+	}
+}

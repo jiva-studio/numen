@@ -18,16 +18,20 @@ type sourceQueries struct {
 }
 
 // discoverer is the first pass: it records every file of the vault by its path, size and modification time,
-// and moves or removes the sources of the files that went.
+// and moves or removes the sources of the files that went, with the text versions of those removed.
 type discoverer struct {
 	sources       sourceport.SourceRepository
+	versions      GoneVersions
 	records       SourceRecords
 	lookup        RemovalLookup
 	shouldRebuild bool
 }
 
 func newDiscoverer(u Index) discoverer {
-	return discoverer{sources: u.sources, records: u.queries.records, lookup: u.queries.lookup, shouldRebuild: u.shouldRebuildIndex}
+	return discoverer{
+		sources: u.sources, versions: u.versions, records: u.queries.records, lookup: u.queries.lookup,
+		shouldRebuild: u.shouldRebuildIndex,
+	}
 }
 
 func (u discoverer) discover(
@@ -192,6 +196,9 @@ func (u discoverer) removeGoneFiles(
 	slices.Sort(paths)
 	if err := u.sources.RemoveSources(ctx, v.ID, domain.KindFile, paths); err != nil {
 		return fmt.Errorf("remove: %w", err)
+	}
+	if err := deleteGoneVersions(ctx, u.versions, v, paths); err != nil {
+		return fmt.Errorf("remove the text versions: %w", err)
 	}
 	res.Removed += len(paths)
 	return nil

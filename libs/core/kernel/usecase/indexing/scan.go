@@ -27,6 +27,7 @@ type Scan struct {
 	indexedVal  FileStats
 	maintenance IndexMaintenance
 	sources     ScanSources
+	versions    GoneVersions
 
 	Cut chunking.CutNotes
 
@@ -60,8 +61,15 @@ func NewScan(
 ) Scan {
 	return Scan{
 		readers: readers, vaults: vaults, notes: notes,
-		indexedVal: queries, maintenance: maintenance, sources: sources,
+		indexedVal: queries, maintenance: maintenance, sources: sources, versions: noGoneVersions{},
 	}
+}
+
+// NewScanWithVersions returns base deleting the text versions of every note it removes, and of what
+// lies under its path.
+func NewScanWithVersions(base Scan, versions GoneVersions) Scan {
+	base.versions = versions
+	return base
 }
 
 // ScanWithProgress runs Execute with onProgress reporting each group when non-nil.
@@ -106,7 +114,7 @@ func (u Scan) run(
 		return res, err
 	}
 
-	if err := u.removeGoneFiles(ctx, v, walk.recognized, observed, &res); err != nil {
+	if err := u.removeGoneFiles(ctx, v, walk, observed, &res); err != nil {
 		return res, err
 	}
 
@@ -295,10 +303,10 @@ func readNoteBytes(ctx context.Context, reader vaultport.VaultReader, path strin
 }
 
 func (u Scan) removeGoneFiles(
-	ctx context.Context, v domain.Vault, indexed map[string]domain.FileStat, visited map[string]bool, res *vaultreading.ScanResult,
+	ctx context.Context, v domain.Vault, walk vaultWalk, visited map[string]bool, res *vaultreading.ScanResult,
 ) error {
 	var removed []string
-	for path := range indexed {
+	for path := range walk.recognized {
 		if !visited[path] {
 			removed = append(removed, path)
 		}
@@ -307,6 +315,10 @@ func (u Scan) removeGoneFiles(
 		return fmt.Errorf("the deleted notes of %s cannot be removed from the index: %w", v.Name, err)
 	}
 	res.Removed = len(removed)
+	// A note the walk listed is in the vault, though it is not on this device.
+	if err := deleteGoneVersions(ctx, u.versions, v, getUnlistedPaths(removed, walk.found)); err != nil {
+		return fmt.Errorf("the text versions of the deleted notes of %s cannot be removed: %w", v.Name, err)
+	}
 	return nil
 }
 
