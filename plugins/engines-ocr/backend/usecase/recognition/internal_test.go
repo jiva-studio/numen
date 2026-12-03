@@ -368,10 +368,11 @@ func TestRecognitionVersionStorage(t *testing.T) {
 	texts.SetStore("md.numen.engines.ocr", v.Store())
 
 	emptyRec := &progress.Record{Path: "books/scan.pdf", InputHash: "h1", PageCount: 1}
-	delErrStore := &stubStore{Folder: v.Store(), deleteErr: errors.New("delete failed")}
-	if _, err := putVersion(t.Context(), reach{vault: v, store: delErrStore, texts: texts}, emptyRec); err == nil {
-		t.Fatal("putVersion on empty record succeeded when Delete failed")
+	emptyWriteErrStore := &stubStore{Folder: v.Store(), writeErr: errors.New("write failed")}
+	if _, err := putVersion(t.Context(), reach{vault: v, store: emptyWriteErrStore, texts: texts}, emptyRec); !errors.Is(err, emptyWriteErrStore.writeErr) {
+		t.Fatalf("putVersion on empty record when its failure could not be kept = %v, want %v", err, emptyWriteErrStore.writeErr)
 	}
+	delErrStore := &stubStore{Folder: v.Store(), deleteErr: errors.New("delete failed")}
 
 	fullRec := &progress.Record{
 		Path:      "books/scan.pdf",
@@ -770,3 +771,33 @@ func (picture) HasTextLayer() bool { return false }
 func (picture) Close() error       { return nil }
 
 func (p picture) RenderPage(_, _ int) (image.Image, error) { return p.drawing, nil }
+
+func TestKeepFailureWritesTheReasonUnlessCanceled(t *testing.T) {
+	v := hosttest.New("Physics")
+	failure := errors.New("page 2 cannot be drawn")
+
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := keepFailure(canceled, v.Store(), &progress.Record{Path: "books/scan.pdf", InputHash: "h1"}, failure); !errors.Is(err, failure) {
+		t.Fatalf("keepFailure on a canceled run = %v, want %v", err, failure)
+	}
+	if rec, err := readRecord(t.Context(), v.Store(), "books/scan.pdf"); err != nil || rec != nil {
+		t.Fatalf("a canceled run kept %+v (%v), want nothing", rec, err)
+	}
+
+	writeErrStore := &stubStore{Folder: v.Store(), writeErr: errors.New("write failed")}
+	if err := keepFailure(t.Context(), writeErrStore, &progress.Record{Path: "books/scan.pdf", InputHash: "h1"}, failure); !errors.Is(err, failure) || !errors.Is(err, writeErrStore.writeErr) {
+		t.Fatalf("keepFailure when the write failed = %v, want both errors", err)
+	}
+
+	if err := keepFailure(t.Context(), v.Store(), getFailedRecord(nil, "books/scan.pdf", "h1"), failure); !errors.Is(err, failure) {
+		t.Fatalf("keepFailure = %v, want %v", err, failure)
+	}
+	rec, err := readRecord(t.Context(), v.Store(), "books/scan.pdf")
+	if err != nil || !rec.HasFailed("h1") || rec.Failure != failure.Error() {
+		t.Fatalf("kept %+v (%v), want the failure of h1", rec, err)
+	}
+	if got := getFailedRecord(rec, "books/scan.pdf", "h2"); got == rec || got.InputHash != "h2" || got.Failure != "" {
+		t.Fatalf("the failed record of other bytes is %+v, want a new record", got)
+	}
+}
