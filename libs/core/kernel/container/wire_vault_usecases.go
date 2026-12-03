@@ -17,6 +17,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwatch"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/noteport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
@@ -95,7 +96,7 @@ func createNoteUseCases(c vaultParts, db *vaultIndex, index edit.IndexUpdater, v
 			Rename:     note.NewRename(moveDeps, mover, views.Admission),
 			Remove:     remove,
 			RemoveNote: note.NewRemoveNote(remove, c.Readers),
-			EmptyTrash: note.NewEmptyTrash(c.Writers, textversion.NewTrashVersions(db.Versions, derivedfile.TextStores{Options: c.Options}), views.Admission),
+			EmptyTrash: note.NewEmptyTrash(c.Writers, newOrphanVersions(c.Readers, c.Writers, db), views.Admission),
 		},
 		Connect: noteRelationUseCases{
 			SaveConnection:       note.NewSaveConnection(connecting),
@@ -128,21 +129,21 @@ func createVaultOpener(c vaultParts, db *vaultIndex) *indexing.VaultOpener {
 func createVaultOpenerWith(c vaultParts,
 	db *vaultIndex, walking vaultport.VaultReaders, watcher indexing.VaultWatcher,
 ) *indexing.VaultOpener {
-	gone := newGoneVersions(c.Writers, db, c.Options)
+	orphans := newOrphanVersions(c.Readers, c.Writers, db)
 	buffered := &indexnote.BufferedNoteRepository{NoteRepository: db.Notes()}
-	return indexing.ConfigureVaultOpener(watcher, createScan(walking, db, c.SetNoteCut, gone), buffered, createRefresh(c, db, buffered),
-		indexing.NewSweepVersions(c.Readers, db.Sources(), gone, note.TrashDir))
+	return indexing.ConfigureVaultOpener(watcher, createScan(walking, db, c.SetNoteCut, orphans), buffered, createRefresh(c, db, buffered),
+		indexing.NewSweepVersions(c.Readers, db.Sources(), orphans, note.TrashDir))
 }
 
 func createRefresh(c vaultParts, db *vaultIndex, notes noteport.NoteRepository) indexing.Refresh {
 	return indexing.NewRefreshFrom(indexing.RefreshDeps{
 		Readers: c.Readers, Vaults: db.Vaults(), Notes: notes, Queries: db.Sources(), Sources: db.Sources(),
-		Versions: newGoneVersions(c.Writers, db, c.Options), Now: c.Clock, Cut: c.CutNotes, Ledger: db.Ledger,
+		Versions: newOrphanVersions(c.Readers, c.Writers, db), Now: c.Clock, Cut: c.CutNotes, Ledger: db.Ledger,
 	})
 }
 
-func newGoneVersions(moves indexing.MoveExclusion, db *vaultIndex, options vaultconfig.Options) indexing.GoneVersions {
-	return indexing.NewGoneVersions(textversion.NewTrashVersions(db.Versions, derivedfile.TextStores{Options: options}), moves)
+func newOrphanVersions(readers vaultport.VaultReaders, writers vaultwriter.VaultWriters, db *vaultIndex) textversion.TrashVersions {
+	return textversion.NewTrashVersions(db.Versions, derivedfile.TextStores{Options: writers.Options}, readers, writers)
 }
 
 func newTextVersions(options vaultconfig.Options, plugins textversion.TextPlugins, clock machineport.Clock, db *vaultIndex) *textVersions {

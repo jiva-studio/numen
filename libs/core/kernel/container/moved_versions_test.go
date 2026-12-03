@@ -16,6 +16,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -61,7 +62,9 @@ func newMovedVersionsScene(t *testing.T) *movedVersionsScene {
 	}
 	s.refresh = indexing.NewRefreshFrom(indexing.RefreshDeps{
 		Readers: wiring.Readers, Vaults: db.Vaults(), Notes: db.Notes(), Queries: db.Sources(), Sources: db.Sources(), Now: wiring.Clock,
-		Ledger: db.Ledger, Versions: newGoneVersions(heldMoves{VaultWriters: wiring.Writers, held: s.held}, db, wiring.Options),
+		Ledger: db.Ledger, Versions: textversion.NewTrashVersions(
+			db.Versions, derivedfile.TextStores{Options: wiring.Options}, wiring.Readers, heldMoves{VaultWriters: wiring.Writers, held: s.held},
+		),
 	})
 	if _, err := s.refresh.Execute(t.Context(), v, []string{entropyTalk}); err != nil {
 		t.Fatal(err)
@@ -69,11 +72,11 @@ func newMovedVersionsScene(t *testing.T) *movedVersionsScene {
 	return s
 }
 
-// refreshDuringMove starts the refresh of the old path and returns once it has finished or is held back.
-func (s *movedVersionsScene) refreshDuringMove(t *testing.T, from string) {
+func (s *movedVersionsScene) refreshDuringMove(ctx context.Context, t *testing.T, from string) {
+	t.Helper()
 	go func() {
 		defer close(s.done)
-		if _, err := s.refresh.Execute(context.WithoutCancel(t.Context()), s.v, []string{from}); err != nil {
+		if _, err := s.refresh.Execute(context.WithoutCancel(ctx), s.v, []string{from}); err != nil {
 			t.Errorf("the refresh of %s failed: %v", from, err)
 		}
 	}()
@@ -117,7 +120,7 @@ type versionsMovedDuringRefresh struct {
 }
 
 func (m versionsMovedDuringRefresh) MoveVersions(ctx context.Context, vaultID domain.VaultID, from, to string) error {
-	m.scene.refreshDuringMove(m.t, from)
+	m.scene.refreshDuringMove(ctx, m.t, from)
 	return m.VersionMover.MoveVersions(ctx, vaultID, from, to)
 }
 
@@ -130,7 +133,7 @@ type sourcesMovedDuringRefresh struct {
 }
 
 func (m sourcesMovedDuringRefresh) MoveSources(ctx context.Context, vaultID domain.VaultID, from, to string) error {
-	m.scene.refreshDuringMove(m.t, from)
+	m.scene.refreshDuringMove(ctx, m.t, from)
 	return m.SourceRepository.MoveSources(ctx, vaultID, from, to)
 }
 

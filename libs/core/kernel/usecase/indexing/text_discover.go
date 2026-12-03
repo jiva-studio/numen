@@ -9,7 +9,6 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
 
 type sourceQueries struct {
@@ -21,9 +20,8 @@ type sourceQueries struct {
 // discoverer is the first pass: it records every file of the vault by its path, size and modification time,
 // and moves or removes the sources of the files that went, with the text versions of those removed.
 type discoverer struct {
-	readers       vaultport.VaultReaders
 	sources       sourceport.SourceRepository
-	versions      GoneVersions
+	versions      OrphanVersions
 	records       SourceRecords
 	lookup        RemovalLookup
 	shouldRebuild bool
@@ -31,7 +29,7 @@ type discoverer struct {
 
 func newDiscoverer(u Index) discoverer {
 	return discoverer{
-		readers: u.readers, sources: u.sources, versions: u.versions, records: u.queries.records, lookup: u.queries.lookup,
+		sources: u.sources, versions: u.versions, records: u.queries.records, lookup: u.queries.lookup,
 		shouldRebuild: u.shouldRebuildIndex,
 	}
 }
@@ -199,7 +197,7 @@ func (u discoverer) removeGoneFiles(
 	if err := u.sources.RemoveSources(ctx, v.ID, domain.KindFile, paths); err != nil {
 		return fmt.Errorf("remove: %w", err)
 	}
-	if err := u.versions.deletePaths(ctx, u.readers, v, paths); err != nil {
+	if err := deleteOrphanVersions(ctx, u.versions, v, paths); err != nil {
 		return fmt.Errorf("remove the text versions: %w", err)
 	}
 	res.Removed += len(paths)

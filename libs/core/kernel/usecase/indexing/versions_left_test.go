@@ -32,7 +32,7 @@ type versionScene struct {
 	db      *scanIndex
 	v       domain.Vault
 	folders *textfake.Folders
-	orphans indexing.GoneVersions
+	orphans textversion.TrashVersions
 }
 
 func newVersionScene(t *testing.T, notes map[string]string) *versionScene {
@@ -41,9 +41,8 @@ func newVersionScene(t *testing.T, notes map[string]string) *versionScene {
 	folders := &textfake.Folders{}
 	return &versionScene{
 		db: db, v: vaulttest.NewVault(t, notes), folders: folders,
-		orphans: indexing.NewGoneVersions(
-			textversion.NewTrashVersions(version.NewIndexVersions(db.TextVersions()), folders),
-			vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()},
+		orphans: textversion.NewTrashVersions(
+			version.NewIndexVersions(db.TextVersions()), folders, vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()},
 		),
 	}
 }

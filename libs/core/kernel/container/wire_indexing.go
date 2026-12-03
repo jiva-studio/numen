@@ -11,7 +11,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/chunking"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/derivedfile"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
@@ -31,10 +31,9 @@ type noteChunkPolicy struct {
 
 type vaultIndexPlan struct {
 	ChunkPolicy        noteChunkPolicy
-	ServiceDir         string
 	ShouldRebuildIndex bool
 	VaultReaders       vaultport.VaultReaders
-	Moves              indexing.MoveExclusion
+	Writers            vaultwriter.VaultWriters
 	TextReaders        textport.Readers
 	HandleError        func(error)
 }
@@ -51,17 +50,17 @@ func cutNotes(c noteChunkPolicy) chunking.CutNotes {
 	return cutter
 }
 
-func (c noteChunkPolicy) setNoteCut(scan *indexing.Scan) {
+func setNoteCut(c noteChunkPolicy, scan *indexing.Scan) {
 	scan.Cut = cutNotes(c)
 	scan.ShouldRecut = c.Chunks.Get() > 0
 }
 
 func searchScan(c vaultIndexPlan, db *vaultIndex) indexing.Scan {
-	gone := newGoneVersions(c.Moves, db, vaultconfig.Options{ServiceDir: c.ServiceDir})
-	return createScan(c.VaultReaders, db, c.ChunkPolicy.setNoteCut, gone).SetRebuild(c.ShouldRebuildIndex)
+	setCut := func(scan *indexing.Scan) { setNoteCut(c.ChunkPolicy, scan) }
+	return createScan(c.VaultReaders, db, setCut, newOrphanVersions(c.VaultReaders, c.Writers, db)).SetRebuild(c.ShouldRebuildIndex)
 }
 
-func createScan(walking vaultport.VaultReaders, db *vaultIndex, setCut func(*indexing.Scan), gone indexing.GoneVersions) indexing.Scan {
+func createScan(walking vaultport.VaultReaders, db *vaultIndex, setCut func(*indexing.Scan), orphans indexing.OrphanVersions) indexing.Scan {
 	scan := indexing.NewScan(
 		walking,
 		db.Vaults(),
@@ -72,7 +71,7 @@ func createScan(walking vaultport.VaultReaders, db *vaultIndex, setCut func(*ind
 	)
 	setCut(&scan)
 	scan.Walks = &db.Walks
-	return indexing.NewScanWithVersions(scan, gone)
+	return indexing.NewScanWithVersions(scan, orphans)
 }
 
 func readWholeVault(c vaultIndexPlan,
@@ -108,7 +107,7 @@ func createUnreadableFinder(refresh indexing.Refresh) func(ctx context.Context, 
 }
 
 func searchEmbed(c vaultIndexPlan, db *vaultIndex, source searchsourceport.Source, v domain.Vault) (embedchunks.Embed, error) {
-	store, err := derivedfile.OpenDerived(v.Path, vaultconfig.Options{ServiceDir: c.ServiceDir}, coreFolder)
+	store, err := derivedfile.OpenDerived(v.Path, c.Writers.Options, coreFolder)
 	if err != nil {
 		return embedchunks.Embed{}, err
 	}
@@ -125,7 +124,7 @@ func indexTexts(
 	index := indexing.NewIndex(indexing.IndexDeps{
 		Readers: c.VaultReaders, Sources: db.Sources(), Records: db.Sources(), Backlog: db.Sources(), Lookup: db.Sources(),
 		Texts: c.TextReaders, Sizes: cutter.Sizes, Legibility: cutter.Legibility, ShouldRebuildIndex: c.ShouldRebuildIndex,
-		Versions: newGoneVersions(c.Moves, db, vaultconfig.Options{ServiceDir: c.ServiceDir}),
+		Versions: newOrphanVersions(c.VaultReaders, c.Writers, db),
 	})
 	return indexing.NewHandlingIndex(index, c.HandleError, readNote), nil
 }

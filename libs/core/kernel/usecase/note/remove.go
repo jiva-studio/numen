@@ -112,12 +112,12 @@ func (u Remove) moveFilesToTrash(ctx context.Context, v domain.Vault, path strin
 	return target, nil
 }
 
-// moveVersions files the text versions of a recording, a scan or a proofread text with the file in the
-// trash, so moving it out of the trash brings them back.
 func (u Remove) moveVersions(ctx context.Context, v domain.Vault, path, target string) error {
 	if target == "" {
 		return nil
 	}
+	// The text versions of a recording, a scan or a proofread text travel with
+	// the file, so moving it out of the trash brings them back.
 	return u.filer.MoveVersions(ctx, v.ID, path, target)
 }
 
