@@ -3,11 +3,14 @@ import { nextTick } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { EditorView } from '@codemirror/view'
 import { StateField, type Extension } from '@codemirror/state'
-import type { EditorExtensionEntry, EditorExtensionHost, HostServices } from '@numen/plugin-sdk'
+import type { EditorExtensionEntry, EditorExtensionHost } from '@numen/plugin-sdk'
 import MarkdownNoteEditor from './MarkdownNoteEditor.vue'
-import { activate } from '../index'
 import { createEditorSettingsContext } from '../testing/editorSettings'
-import { getPluginExtensions, pluginExtensionEntries } from '../model/pluginExtensions'
+import {
+  createNoteEditorEnvironment,
+  type NoteEditorEnvironment,
+} from '../model/createNoteEditorEnvironment'
+import { createPluginExtensions } from '../model/pluginExtensions'
 
 const NOTE = 'first line\nsecond line\n\nelsewhere'
 
@@ -23,11 +26,13 @@ function createHost(initial: readonly EditorExtensionEntry[] = []) {
     },
     fail,
   }
-  activate(createEditorSettingsContext({ lineNumbers: false, softWrap: true }).context, {
-    vault: {},
-    editor: editorExtensions,
-  } as unknown as HostServices)
+  const environment = createNoteEditorEnvironment(
+    createEditorSettingsContext({ lineNumbers: false, softWrap: true }).context.settings,
+    editorExtensions,
+  )
   return {
+    environment,
+    extensions: editorExtensions,
     fail,
     set(next: readonly EditorExtensionEntry[]) {
       entries = next
@@ -42,21 +47,20 @@ const entry = (id: string, extension: Extension): EditorExtensionEntry => ({
   extension,
 })
 
-const mountEditor = () =>
+const mountEditor = (environment: NoteEditorEnvironment) =>
   mount(MarkdownNoteEditor, {
-    props: { modelValue: NOTE, filePath: 'a.md' },
+    props: { modelValue: NOTE, filePath: 'a.md', environment },
     attachTo: document.body,
   })
 
 afterEach(() => {
-  pluginExtensionEntries.value = []
   document.body.innerHTML = ''
 })
 
 describe('the extensions other plugins add to the editor', () => {
   it('draws no widget while no plugin adds an extension', async () => {
-    createHost()
-    const wrapper = mountEditor()
+    const host = createHost()
+    const wrapper = mountEditor(host.environment)
     await flushPromises()
 
     expect(wrapper.find('[data-added]').exists()).toBe(false)
@@ -66,7 +70,7 @@ describe('the extensions other plugins add to the editor', () => {
   it('applies a registered extension and drops it when the plugin disposes it', async () => {
     const marker = EditorView.editorAttributes.of({ 'data-added': 'yes' })
     const host = createHost()
-    const wrapper = mountEditor()
+    const wrapper = mountEditor(host.environment)
     await flushPromises()
     expect(wrapper.find('[data-added]').exists()).toBe(false)
 
@@ -89,7 +93,7 @@ describe('the extensions other plugins add to the editor', () => {
       update: (value) => value,
     })
     const host = createHost([entry('broken', broken)])
-    const wrapper = mountEditor()
+    const wrapper = mountEditor(host.environment)
     await flushPromises()
 
     expect(host.fail).toHaveBeenCalledTimes(1)
@@ -103,9 +107,9 @@ describe('the extensions other plugins add to the editor', () => {
       },
       update: (value) => value,
     })
-    const host = createHost()
+    const host = createHost([entry('broken', broken)])
 
-    getPluginExtensions([entry('broken', broken)])
+    createPluginExtensions(host.extensions).getExtensions()
     expect(host.fail).not.toHaveBeenCalled()
 
     await Promise.resolve()

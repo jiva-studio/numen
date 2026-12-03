@@ -6,27 +6,23 @@ import { definePlugin, type HostServices, type PluginContext } from '@numen/plug
 import MarkdownNoteEditor from './ui/MarkdownNoteEditor.vue'
 import { createNoteEditorView } from './ui/noteEditorView'
 import { createWikilinkExtension, type WikilinkOption, type WikilinkOptions } from './lib/wikilinks'
-import { editorPreferences } from './model/preferences'
-import { followPluginExtensions } from './model/pluginExtensions'
+import { createNoteEditorEnvironment } from './model/createNoteEditorEnvironment'
+import { withEnvironment } from './ui/withEnvironment'
 
 export { MarkdownNoteEditor, createWikilinkExtension }
 export type { WikilinkOption, WikilinkOptions }
 
 export function activate(plugin: PluginContext, host: HostServices): void {
-  editorPreferences.value = plugin.settings.getEditor()
-  plugin.settings.onEditorChange((settings) => {
-    editorPreferences.value = settings
-  })
-  if (host.editor) followPluginExtensions(host.editor)
+  const environment = createNoteEditorEnvironment(plugin.settings, host.editor)
 
   plugin.register.tabKind({
     kind: 'note',
-    component: MarkdownNoteEditor,
+    component: withEnvironment(MarkdownNoteEditor, environment),
     title: 'Note',
     icon: createNamedIcon('file-text'),
   })
 
-  if (host.vault.notes) plugin.register.view(createNoteEditorView(host.vault.notes))
+  if (host.vault.notes) plugin.register.view(createNoteEditorView(host.vault.notes, environment))
 }
 
 export function deactivate(): void {

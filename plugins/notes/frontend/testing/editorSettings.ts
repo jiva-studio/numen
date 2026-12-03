@@ -3,8 +3,17 @@
  * two booleans, absent until the test sets them, and handlers told when they arrive or change.
  * Everything else a plugin reads of its context is left out.
  */
-import { vi } from 'vitest'
+import { vi, type Mock } from 'vitest'
+import type { Component } from 'vue'
 import type { EditorSettings, PluginContext, ViewRegistration } from '@numen/plugin-sdk'
+
+/** The component the plugin registered for the tab kind of a note, as the window mounts it. */
+export function getNoteTab(context: PluginContext): Component {
+  const registered = (context.register.tabKind as unknown as Mock<(kind: { component: Component }) => void>).mock
+    .calls.at(-1)?.[0]
+  if (!registered) throw new Error('the plugin registered no tab kind')
+  return registered.component
+}
 
 export function createEditorSettingsContext(initial?: EditorSettings) {
   let held = initial

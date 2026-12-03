@@ -5,34 +5,37 @@ import { shallowRef } from 'vue'
 import { EditorState, type Extension } from '@codemirror/state'
 import type { EditorExtensionEntry, EditorExtensionHost } from '@numen/plugin-sdk'
 
-export const pluginExtensionEntries = shallowRef<readonly EditorExtensionEntry[]>([])
+/** The extensions of the other plugins, which an editor of a note reads as they change. */
+export interface PluginExtensions {
+  getExtensions(): Extension[]
+}
 
-let failEntry: EditorExtensionHost['fail'] | undefined
-
-export function followPluginExtensions(host: EditorExtensionHost): void {
-  pluginExtensionEntries.value = host.get()
-  failEntry = host.fail
-  host.onChange((entries) => {
-    pluginExtensionEntries.value = entries
+/**
+ * Follows the entries the host lists, and keeps for each entry whether it can be built; one that cannot
+ * is left out and reported to the host after the read that found it.
+ */
+export function createPluginExtensions(host: EditorExtensionHost | undefined): PluginExtensions {
+  const entries = shallowRef<readonly EditorExtensionEntry[]>(host?.get() ?? [])
+  host?.onChange((next) => {
+    entries.value = next
   })
-}
+  const buildable = new WeakMap<object, boolean>()
 
-const buildable = new WeakMap<object, boolean>()
-
-function canBuild(entry: EditorExtensionEntry): boolean {
-  const known = buildable.get(entry.extension)
-  if (known !== undefined) return known
-  try {
-    EditorState.create({ extensions: entry.extension })
-    buildable.set(entry.extension, true)
-    return true
-  } catch (error) {
-    buildable.set(entry.extension, false)
-    queueMicrotask(() => failEntry?.(entry, error))
-    return false
+  const canBuild = (entry: EditorExtensionEntry): boolean => {
+    const known = buildable.get(entry.extension)
+    if (known !== undefined) return known
+    try {
+      EditorState.create({ extensions: entry.extension })
+      buildable.set(entry.extension, true)
+      return true
+    } catch (error) {
+      buildable.set(entry.extension, false)
+      queueMicrotask(() => host?.fail(entry, error))
+      return false
+    }
   }
-}
 
-export function getPluginExtensions(entries: readonly EditorExtensionEntry[]): Extension[] {
-  return entries.filter(canBuild).map((entry) => entry.extension)
+  return {
+    getExtensions: () => entries.value.filter(canBuild).map((entry) => entry.extension),
+  }
 }

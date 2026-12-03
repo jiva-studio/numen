@@ -1,18 +1,18 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { nextTick, ref, type Ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
-import type { FileConflict, HostServices, NoteTabState } from '@numen/plugin-sdk'
+import type { FileConflict, NoteTabState } from '@numen/plugin-sdk'
 import MarkdownNoteEditor from './MarkdownNoteEditor.vue'
-import { activate } from '../index'
+import { createNoteEditorEnvironment } from '../model/createNoteEditorEnvironment'
 import { createEditorSettingsContext } from '../testing/editorSettings'
 
-const loadEditorSettings = () =>
-  activate(createEditorSettingsContext({ lineNumbers: false, softWrap: true }).context, {
-    vault: {},
-    ui: {},
-  } as unknown as HostServices)
+const environment = createNoteEditorEnvironment(
+  createEditorSettingsContext({ lineNumbers: false, softWrap: true }).context.settings,
+  undefined,
+)
 
-beforeEach(loadEditorSettings)
+const mountEditor = (options: { props?: Record<string, unknown>; attachTo?: HTMLElement } = {}) =>
+  mountEditor({ ...options, props: { ...options.props, environment } })
 
 const createState = (overrides: Partial<NoteTabState> = {}): NoteTabState => ({
   path: 'test.md',
@@ -26,7 +26,7 @@ const createState = (overrides: Partial<NoteTabState> = {}): NoteTabState => ({
 
 describe('MarkdownNoteEditor', () => {
   it('renders editor component with initial content', () => {
-    const wrapper = mount(MarkdownNoteEditor, {
+    const wrapper = mountEditor({
       props: {
         modelValue: '# Note Title\nProse content',
         filePath: 'test.md',
@@ -38,19 +38,19 @@ describe('MarkdownNoteEditor', () => {
   })
 
   it('detects language based on extension', () => {
-    const mdWrapper = mount(MarkdownNoteEditor, {
+    const mdWrapper = mountEditor({
       props: { filePath: 'test.md' },
     })
     expect(mdWrapper.vm.isDirty).toBe(false)
 
-    const txtWrapper = mount(MarkdownNoteEditor, {
+    const txtWrapper = mountEditor({
       props: { filePath: 'notes.txt' },
     })
     expect(txtWrapper.exists()).toBe(true)
   })
 
   it('updates dirty state when content changes', async () => {
-    const wrapper = mount(MarkdownNoteEditor, {
+    const wrapper = mountEditor({
       props: {
         modelValue: 'original',
         filePath: 'test.md',
@@ -69,7 +69,7 @@ describe('MarkdownNoteEditor while the note is read', () => {
 
   it('refuses typing until the tab has read the note', async () => {
     const isLoading = ref(true)
-    const wrapper = mount(MarkdownNoteEditor, {
+    const wrapper = mountEditor({
       props: { filePath: 'test.md', state: createState({ isLoading }) },
     })
     await nextTick()
@@ -81,7 +81,7 @@ describe('MarkdownNoteEditor while the note is read', () => {
   })
 
   it('accepts typing when the tab reports no read in progress', async () => {
-    const wrapper = mount(MarkdownNoteEditor, {
+    const wrapper = mountEditor({
       props: { filePath: 'test.md', state: createState() },
     })
     await nextTick()
@@ -91,7 +91,7 @@ describe('MarkdownNoteEditor while the note is read', () => {
 
 describe('MarkdownNoteEditor error banner', () => {
   it('displays caution banner when error is present and dismisses on click', async () => {
-    const wrapper = mount(MarkdownNoteEditor, {
+    const wrapper = mountEditor({
       props: {
         filePath: 'test.md',
         errorMessage: 'frontmatter unreadable',
@@ -105,7 +105,7 @@ describe('MarkdownNoteEditor error banner', () => {
   })
 
   it('does not display caution banner when errorMessage and the state error are empty', () => {
-    const wrapper = mount(MarkdownNoteEditor, {
+    const wrapper = mountEditor({
       props: {
         filePath: 'test.md',
         errorMessage: '',
@@ -117,7 +117,7 @@ describe('MarkdownNoteEditor error banner', () => {
 
   it('displays the caution banner for the error a host tab reports', () => {
     const errorMessage = ref('write failed')
-    const wrapper = mount(MarkdownNoteEditor, {
+    const wrapper = mountEditor({
       props: { filePath: 'test.md', state: createState({ errorMessage }) },
     })
     expect(wrapper.find('.caution__text').text()).toBe('write failed')
@@ -128,7 +128,7 @@ describe('MarkdownNoteEditor over a note whose file changed on disk', () => {
   it('offers to keep the typed text or take the file, and passes the choice to the tab', async () => {
     const fileConflict = ref<FileConflict>('stale')
     const choices: string[] = []
-    const wrapper = mount(MarkdownNoteEditor, {
+    const wrapper = mountEditor({
       props: {
         filePath: 'notes/Tide.md',
         state: createState({
@@ -158,7 +158,7 @@ describe('MarkdownNoteEditor over a note whose file changed on disk', () => {
   })
 
   it('offers to write the text again when the file was removed', async () => {
-    const wrapper = mount(MarkdownNoteEditor, {
+    const wrapper = mountEditor({
       props: {
         filePath: 'notes/Tide.md',
         state: createState({ fileConflict: ref<FileConflict>('gone') }),
@@ -175,7 +175,7 @@ describe('MarkdownNoteEditor over a note whose file changed on disk', () => {
 describe('MarkdownNoteEditor over a note of a vault that is read only', () => {
   it('shows the text and takes no typing, and is writable where the vault is not read only', async () => {
     const isReadOnly = ref(true)
-    const wrapper = mount(MarkdownNoteEditor, {
+    const wrapper = mountEditor({
       props: { filePath: 'notes/Tide.md', state: createState({ isReadOnly }) },
     })
     await flushPromises()
@@ -189,7 +189,7 @@ describe('MarkdownNoteEditor over a note of a vault that is read only', () => {
 })
 describe('MarkdownNoteEditor over a tab that offers links', () => {
   it('draws the completion of wikilinks from the tab', async () => {
-    const wrapper = mount(MarkdownNoteEditor, {
+    const wrapper = mountEditor({
       props: {
         filePath: 'notes/Tide.md',
         state: createState({
@@ -210,7 +210,7 @@ describe('MarkdownNoteEditor with the body from its tab', () => {
   const FILE = '---\nid: 01M4JWCXZ3X193ZQBKPWWRVAJT\n---\n'
 
   const mountHostedEditor = (body: Ref<string>) =>
-    mount(MarkdownNoteEditor, {
+    mountEditor({
       props: { filePath: 'notes/Test.md', state: createState({ body }) },
     })
 
