@@ -328,7 +328,6 @@ jobs:
         uses: ./.github/actions/save-go-cache
         with:
           cache-key: ${{ steps.go.outputs.cache-key }}
-          trim: ${{ job.status == 'success' }}
 
   # The structural checks of the Go code type-check every module of the workspace, so they run once, on
   # one machine, and not on each platform of the core tests.
