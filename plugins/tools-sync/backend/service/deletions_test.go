@@ -8,8 +8,8 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/service"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/syncpass"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/deletions"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/syncwire"
 )
 
 func newPausedBackend(t *testing.T) (*service.Backend, *world) {
@@ -23,7 +23,7 @@ func newPausedBackend(t *testing.T) (*service.Backend, *world) {
 	if err := w.c.State.WritePending(t.Context(), "Test", paused); err != nil {
 		t.Fatal(err)
 	}
-	backend := service.NewBackend(w.c.SyncDeps()).WithDeletions(w.c.State, syncwire.NewResolveDeletions(w.c.WireDeps()))
+	backend := service.NewBackend(w.c.SyncDeps()).WithDeletions(w.c.State, syncpass.NewResolveDeletions(w.c.WireDeps()))
 	return backend, w
 }
 
@@ -41,7 +41,7 @@ func TestListVaults_ShowsTheRemovalsOfAVaultThatWaitForAnAnswer(t *testing.T) {
 func TestListVaults_ShowsNoPauseForAVaultWhoseRemovalsDoNotWait(t *testing.T) {
 	w := newWorld(t)
 	w.c.Connect(t, "Test")
-	backend := service.NewBackend(w.c.SyncDeps()).WithDeletions(w.c.State, syncwire.NewResolveDeletions(w.c.WireDeps()))
+	backend := service.NewBackend(w.c.SyncDeps()).WithDeletions(w.c.State, syncpass.NewResolveDeletions(w.c.WireDeps()))
 
 	vaults := listVaults(t, backend)
 

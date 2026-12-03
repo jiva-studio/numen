@@ -11,7 +11,10 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/dropdownload"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchprogress"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/listdownloads"
 )
 
 type stubAbsent struct {
@@ -81,10 +84,14 @@ func TestDownloads_CloseAndFetchAndDropDelegation(t *testing.T) {
 			vaultID: {{Path: "Books/Guide.pdf", BaseHash: "base-hash-1"}},
 		},
 	}
-	d := New(Deps{
-		Fetch:   fetchfile.Deps{Host: h, State: st},
-		Entries: &stubDownloadEntries{},
-	})
+	fetch := fetchfile.NewFetchFile(fetchfile.Deps{Host: h, State: st})
+	entries := &stubDownloadEntries{}
+	d := New(
+		fetch,
+		dropdownload.NewDropDownload(dropdownload.Deps{Host: h, State: st}),
+		listdownloads.NewListDownloads(listdownloads.Deps{Host: h, Entries: entries, GetReceivedBytes: nil}),
+		fetchprogress.NewGetFetchProgress(fetchprogress.Deps{Runs: fetch, Entries: entries, GetReceivedBytes: nil}),
+	)
 
 	// FetchFile when file is already present succeeds without downloading.
 	if _, err := d.FetchFile(t.Context(), api.FetchFileRequest{VaultID: string(vaultID), Path: "Books/Guide.pdf"}); err != nil {

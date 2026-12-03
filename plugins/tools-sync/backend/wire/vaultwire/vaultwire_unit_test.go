@@ -373,7 +373,7 @@ func newTestChain(t *testing.T) ([]byte, []byte) {
 	return chain.Bytes(), device.Public().Sign
 }
 
-func newVaultWireRig() (*Vaults, *fakeHost, *fakeState, *fakeProgress, *fakeLocker, *fakeCrypto, *fakeIdentity, *fakeChain, *fakeCloudVaults, *fakeForgetter, *fakeHeads) {
+func newVaultWireRig() (*testVaults, *fakeHost, *fakeState, *fakeProgress, *fakeLocker, *fakeCrypto, *fakeIdentity, *fakeChain, *fakeCloudVaults, *fakeForgetter, *fakeHeads) {
 	h := &fakeHost{absents: map[domain.VaultID]*fakeAbsent{}, files: map[domain.VaultID]*fakeFiles{}}
 	st := &fakeState{links: map[domain.VaultID]vaultlink.Link{}, linkErrs: map[domain.VaultID]error{}, records: map[domain.VaultID][]domaintransfer.FileRecord{}, recordErrs: map[domain.VaultID]error{}}
 	prog := &fakeProgress{statuses: map[domain.VaultID]ports.Status{}, statusErrs: map[domain.VaultID]error{}}
@@ -395,7 +395,7 @@ func newVaultWireRig() (*Vaults, *fakeHost, *fakeState, *fakeProgress, *fakeLock
 		Cloud:    cl,
 		Forget:   fg,
 	}
-	return New(deps, hd), h, st, prog, lock, cr, id, ch, cl, fg, hd
+	return newVaults(deps, hd), h, st, prog, lock, cr, id, ch, cl, fg, hd
 }
 
 func TestVaultList_ResolveDeletions(t *testing.T) {
@@ -503,7 +503,7 @@ func TestConnections_ListRemoteVaultsConnectAndPreview(t *testing.T) {
 	idPort := &fakeIdentity{id: sessiondomain.Identity{Chain: chainBytes, DeviceSignKey: signKey}}
 	chPort := &fakeChain{chain: chainBytes}
 
-	vaults := New(syncvault.Deps{
+	vaults := newVaults(syncvault.Deps{
 		CatalogAccess: cat,
 		CatalogFormat: fakeCatalogFormat{},
 		Chain:         chPort,

@@ -7,19 +7,11 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/dropdownload"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchprogress"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/listdownloads"
 )
-
-// Deps are what the methods need.
-type Deps struct {
-	Fetch            fetchfile.Deps
-	Entries          ports.DownloadEntries
-	GetReceivedBytes func(header []byte, nextChunk uint64) int64
-}
 
 // Downloads answers the methods of the downloads.
 type Downloads struct {
@@ -29,17 +21,9 @@ type Downloads struct {
 	progress *fetchprogress.GetFetchProgress
 }
 
-// New returns the methods over the dependencies.
-func New(deps Deps) *Downloads {
-	fetch := fetchfile.NewFetchFile(deps.Fetch)
-	return &Downloads{
-		fetch: fetch,
-		drop:  dropdownload.NewDropDownload(dropdownload.Deps{Host: deps.Fetch.Host, State: deps.Fetch.State}),
-		list:  listdownloads.NewListDownloads(listdownloads.Deps{Host: deps.Fetch.Host, Entries: deps.Entries, GetReceivedBytes: deps.GetReceivedBytes}),
-		progress: fetchprogress.NewGetFetchProgress(fetchprogress.Deps{
-			Runs: fetch, Entries: deps.Entries, GetReceivedBytes: deps.GetReceivedBytes,
-		}),
-	}
+// New returns the methods over the use cases.
+func New(fetch *fetchfile.FetchFile, drop *dropdownload.DropDownload, list *listdownloads.ListDownloads, progress *fetchprogress.GetFetchProgress) *Downloads {
+	return &Downloads{fetch: fetch, drop: drop, list: list, progress: progress}
 }
 
 // Close stops the downloads that run and refuses new ones, so that the next session builds its own over the same parts.
