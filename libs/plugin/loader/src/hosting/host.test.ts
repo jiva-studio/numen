@@ -515,7 +515,10 @@ describe('createPluginHost', () => {
     const panel = document.createElement('section')
 
     const mounted = host.lifecycle
-      .createContext('org.example.sample')
+      .createContext(
+        'org.example.sample',
+        createMockManifest('org.example.sample', { permissions: ['vault:read', 'vault:write'] }),
+      )
       .host.ui.mountView(CONVERSATION, panel, { connections: STUB_CONNECTIONS, vault: 'samples' })
     expect(panel.textContent).toBe('samples')
 
@@ -538,7 +541,10 @@ describe('createPluginHost', () => {
       .plugin.register.view({ capability: CONVERSATION, component: conversation })
     const panel = document.createElement('section')
     host.lifecycle
-      .createContext('org.example.sample')
+      .createContext(
+        'org.example.sample',
+        createMockManifest('org.example.sample', { permissions: ['vault:read', 'vault:write'] }),
+      )
       .host.ui.mountView(CONVERSATION, panel, { connections: STUB_CONNECTIONS })
 
     host.lifecycle.disposePlugin('md.numen.views.agent.chat')
