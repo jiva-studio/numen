@@ -65,8 +65,8 @@ func TestReadErrorMapsARevokeBoundaryStaleDetail(t *testing.T) {
 	if !errors.Is(err, ErrRevokeBoundaryStale) {
 		t.Errorf("ReadError = %v, want ErrRevokeBoundaryStale", err)
 	}
-	if _, isStale := errors.AsType[ChainStaleError](err); isStale {
-		t.Errorf("ReadError = %v, want no ChainStaleError", err)
+	if stale, isStale := errors.AsType[ChainStaleError](err); isStale {
+		t.Errorf("ReadError = %v, want no ChainStaleError", stale)
 	}
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("code = %v, want FailedPrecondition", connect.CodeOf(err))

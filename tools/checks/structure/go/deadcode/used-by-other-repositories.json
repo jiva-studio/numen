@@ -5,6 +5,8 @@
     {"package": "github.com/jiva-studio/numen/libs/shared/syncprotocol/epochtrust", "name": "SignCert"},
     {"package": "github.com/jiva-studio/numen/libs/shared/syncprotocol", "name": "NewVersionHandlerInterceptor"},
     {"package": "github.com/jiva-studio/numen/libs/shared/syncprotocol", "name": "CheckReserveMultipart"},
+    {"package": "github.com/jiva-studio/numen/libs/shared/syncprotocol", "name": "GetCatalogLogID"},
+    {"package": "github.com/jiva-studio/numen/libs/shared/syncprotocol", "name": "GetShareLogID"},
     {"package": "github.com/jiva-studio/numen/libs/shared/syncprotocol", "name": "(versionHandlerInterceptor).WrapUnary"},
     {"package": "github.com/jiva-studio/numen/libs/shared/syncprotocol", "name": "(versionHandlerInterceptor).WrapStreamingClient"},
     {"package": "github.com/jiva-studio/numen/libs/shared/syncprotocol", "name": "(versionHandlerInterceptor).WrapStreamingHandler"},
