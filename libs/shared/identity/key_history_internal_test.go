@@ -18,7 +18,7 @@ func TestAdopt_RefusesARevokeWhoseKeyHistoryHasAnotherBoxThanTheEpochBefore(t *t
 	last := f.chain.entries[len(f.chain.entries)-1].Time
 	base := Chain{entries: f.chain.entries[:len(f.chain.entries)-1]}
 
-	forged, _, err := base.RevokeDevice(f.signer, stranger, f.revoked.Sign, rand.Reader, last.Add(time.Minute))
+	forged, _, err := base.RevokeDevice(f.signer, stranger, f.revoked.Sign, nil, rand.Reader, last.Add(time.Minute))
 	if err != nil {
 		t.Fatal(err)
 	}
