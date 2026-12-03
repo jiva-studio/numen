@@ -20,7 +20,7 @@
   },
   "dependencies": {
     "@numen/ui": "*",
-    "@lucide/vue": "^1.79.0"
+    "@lucide/vue": "^1.80.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

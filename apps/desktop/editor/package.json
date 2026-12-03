@@ -15,7 +15,7 @@
     "test:stories": "node ../../../tools/ci-stories/run.mjs apps/desktop/editor apps/desktop/editor/src"
   },
   "dependencies": {
-    "@lucide/vue": "^1.79.0",
+    "@lucide/vue": "^1.80.0",
     "@numen/core-client": "*",
     "@numen/plugin-loader": "*",
     "@numen/plugin-manager": "*",
@@ -26,15 +26,15 @@
   },
   "devDependencies": {
     "@bufbuild/protobuf": "^2.17.0",
-    "@storybook/addon-vitest": "^10.6.8",
-    "@storybook/vue3-vite": "^10.6.8",
+    "@storybook/addon-vitest": "^10.6.9",
+    "@storybook/vue3-vite": "^10.6.9",
     "@vitejs/plugin-vue": "^6.0.11",
-    "@vitest/browser-playwright": "^5.1.1",
+    "@vitest/browser-playwright": "^5.1.2",
     "@vitest/coverage-v8": "^5.0.3",
     "@vue/test-utils": "^2.6.0",
     "eslint": "^10.15.0",
     "eslint-import-resolver-typescript": "^4.4.5",
-    "eslint-plugin-boundaries": "^7.4.4",
+    "eslint-plugin-boundaries": "^7.4.5",
     "jsdom": "^31.0.1",
     "playwright": "^1.65.1",
     "storybook": "^10.0.0",
