@@ -108,6 +108,9 @@ message ShareSummary {
   uint64 head_version = 3;
   uint32 epoch = 4;
   bool is_closed = 5;
+  // rotate_above_epoch is set while a reader of the share has revoked a device since the last rotation: the owner rotates the key to an
+  // epoch above it before it appends any other entry.
+  optional uint32 rotate_above_epoch = 6;
 }
 
 message GetShareLogRequest {

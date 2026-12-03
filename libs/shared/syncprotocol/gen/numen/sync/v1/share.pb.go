@@ -485,14 +485,17 @@ func (x *ListSharesResponse) GetShares() []*ShareSummary {
 }
 
 type ShareSummary struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ShareRootId   []byte                 `protobuf:"bytes,1,opt,name=share_root_id,json=shareRootId,proto3" json:"share_root_id,omitempty"`
-	VaultId       []byte                 `protobuf:"bytes,2,opt,name=vault_id,json=vaultId,proto3" json:"vault_id,omitempty"`
-	HeadVersion   uint64                 `protobuf:"varint,3,opt,name=head_version,json=headVersion,proto3" json:"head_version,omitempty"`
-	Epoch         uint32                 `protobuf:"varint,4,opt,name=epoch,proto3" json:"epoch,omitempty"`
-	IsClosed      bool                   `protobuf:"varint,5,opt,name=is_closed,json=isClosed,proto3" json:"is_closed,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	ShareRootId []byte                 `protobuf:"bytes,1,opt,name=share_root_id,json=shareRootId,proto3" json:"share_root_id,omitempty"`
+	VaultId     []byte                 `protobuf:"bytes,2,opt,name=vault_id,json=vaultId,proto3" json:"vault_id,omitempty"`
+	HeadVersion uint64                 `protobuf:"varint,3,opt,name=head_version,json=headVersion,proto3" json:"head_version,omitempty"`
+	Epoch       uint32                 `protobuf:"varint,4,opt,name=epoch,proto3" json:"epoch,omitempty"`
+	IsClosed    bool                   `protobuf:"varint,5,opt,name=is_closed,json=isClosed,proto3" json:"is_closed,omitempty"`
+	// rotate_above_epoch is set while a reader of the share has revoked a device since the last rotation: the owner rotates the key to an
+	// epoch above it before it appends any other entry.
+	RotateAboveEpoch *uint32 `protobuf:"varint,6,opt,name=rotate_above_epoch,json=rotateAboveEpoch,proto3,oneof" json:"rotate_above_epoch,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *ShareSummary) Reset() {
@@ -558,6 +561,13 @@ func (x *ShareSummary) GetIsClosed() bool {
 		return x.IsClosed
 	}
 	return false
+}
+
+func (x *ShareSummary) GetRotateAboveEpoch() uint32 {
+	if x != nil && x.RotateAboveEpoch != nil {
+		return *x.RotateAboveEpoch
+	}
+	return 0
 }
 
 type GetShareLogRequest struct {
@@ -1392,13 +1402,15 @@ const file_numen_sync_v1_share_proto_rawDesc = "" +
 	"\x04head\x18\x02 \x01(\v2\x1c.numen.sync.v1.ShareLogEntryR\x04head\"\x13\n" +
 	"\x11ListSharesRequest\"I\n" +
 	"\x12ListSharesResponse\x123\n" +
-	"\x06shares\x18\x01 \x03(\v2\x1b.numen.sync.v1.ShareSummaryR\x06shares\"\xa3\x01\n" +
+	"\x06shares\x18\x01 \x03(\v2\x1b.numen.sync.v1.ShareSummaryR\x06shares\"\xed\x01\n" +
 	"\fShareSummary\x12\"\n" +
 	"\rshare_root_id\x18\x01 \x01(\fR\vshareRootId\x12\x19\n" +
 	"\bvault_id\x18\x02 \x01(\fR\avaultId\x12!\n" +
 	"\fhead_version\x18\x03 \x01(\x04R\vheadVersion\x12\x14\n" +
 	"\x05epoch\x18\x04 \x01(\rR\x05epoch\x12\x1b\n" +
-	"\tis_closed\x18\x05 \x01(\bR\bisClosed\"s\n" +
+	"\tis_closed\x18\x05 \x01(\bR\bisClosed\x121\n" +
+	"\x12rotate_above_epoch\x18\x06 \x01(\rH\x00R\x10rotateAboveEpoch\x88\x01\x01B\x15\n" +
+	"\x13_rotate_above_epoch\"s\n" +
 	"\x12GetShareLogRequest\x12\"\n" +
 	"\rshare_root_id\x18\x01 \x01(\fR\vshareRootId\x12#\n" +
 	"\rsince_version\x18\x02 \x01(\x04R\fsinceVersion\x12\x14\n" +
@@ -1545,6 +1557,7 @@ func file_numen_sync_v1_share_proto_init() {
 	}
 	file_numen_sync_v1_blob_proto_init()
 	file_numen_sync_v1_revision_proto_init()
+	file_numen_sync_v1_share_proto_msgTypes[6].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
