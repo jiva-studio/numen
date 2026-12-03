@@ -166,6 +166,54 @@ func (o *Stack) EndSubscriptions(t *testing.T, ago time.Duration) {
 	o.runSQL(t, fmt.Sprintf("UPDATE entitlements SET ends_at = now() - interval '%d seconds', period_end = now() - interval '%d seconds'", int(ago.Seconds()), int(ago.Seconds())), ownDatabase)
 }
 
+// ShareEntrySize is what the server keeps of one entry of a share log: its kind, the bytes of its owner body and the bytes of all of it that the
+// server counts against the caps of the log.
+type ShareEntrySize struct {
+	Kind      int
+	OwnerBody int
+	Counted   int
+}
+
+// ReadShareEntrySizes returns the size of every entry of the share log, in the order of the log.
+func (o *Stack) ReadShareEntrySizes(t *testing.T, shareID []byte) []ShareEntrySize {
+	t.Helper()
+	query := fmt.Sprintf(`SELECT kind, octet_length(enc_owner_body),
+  octet_length(enc_owner_body) + octet_length(enc_share_body) + octet_length(prev_key_seal) + octet_length(key_commitment)
+FROM share_log WHERE share_id = '\x%x' ORDER BY version`, shareID)
+	out := o.run(t, query, "exec", "-T", ownPostgres, "psql", "-U", ownPostgres, "--set", "ON_ERROR_STOP=1", "--quiet",
+		"--tuples-only", "--no-align", "--field-separator= ", "--dbname", ownDatabase)
+	var sizes []ShareEntrySize
+	for line := range strings.Lines(string(out)) {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		var size ShareEntrySize
+		if _, err := fmt.Sscan(line, &size.Kind, &size.OwnerBody, &size.Counted); err != nil {
+			t.Fatalf("a row of share_log reads %q: %v", line, err)
+		}
+		sizes = append(sizes, size)
+	}
+	return sizes
+}
+
+// AddMembers makes count accounts that exist only in the database and makes each an active reader of the share at its epoch, as if the owner
+// had added them, so that the share reaches a cap of the server without that many devices. The owner knows none of them.
+func (o *Stack) AddMembers(t *testing.T, shareID []byte, count int) {
+	t.Helper()
+	salt := make([]byte, 8)
+	if _, err := rand.Read(salt); err != nil {
+		t.Fatal(err)
+	}
+	o.runSQL(t, fmt.Sprintf(`WITH made AS (
+  INSERT INTO accounts (id, root_sign_key, created_at)
+  SELECT substring(sha256(convert_to('%[1]x account ' || n, 'UTF8')) FROM 1 FOR 16), sha256(convert_to('%[1]x root ' || n, 'UTF8')), now()
+  FROM generate_series(1, %[2]d) AS n
+  RETURNING id, root_sign_key
+)
+INSERT INTO share_members (share_id, reader_account_id, reader_root_sign_key, added_version, seal, seal_epoch)
+SELECT s.id, made.id, made.root_sign_key, s.head_version, '\x00', s.epoch FROM made, shares AS s WHERE s.id = '\x%[3]x'`, salt, count, shareID), ownDatabase)
+}
+
 func (o *Stack) runSQL(t *testing.T, statements, database string) {
 	t.Helper()
 	o.run(t, statements, "exec", "-T", ownPostgres, "psql", "-U", ownPostgres, "--set", "ON_ERROR_STOP=1", "--quiet", "--dbname", database)
