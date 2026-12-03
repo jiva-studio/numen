@@ -54,6 +54,7 @@ type Deps struct {
 	Pauses              ports.Pauses
 	Restore             RestoreDeps
 	Shares              ports.Shares
+	ReaderChains        ports.ReaderChains
 	ShareFormat         share.LogFormat
 	ShareRevisionFormat note.ShareRevisionFormat
 	ShareStates         ports.ShareStates

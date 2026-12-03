@@ -34,6 +34,7 @@ var (
 // Deps are what the use cases of sharing need.
 type Deps struct {
 	Shares         ports.ShareOwner
+	ReaderChains   ports.ReaderChains
 	OwnedShares    ports.OwnedShares
 	ShareFormat    domainshare.LogFormat
 	RevisionFormat note.RevisionFormat

@@ -428,6 +428,7 @@ func newShareEnv(t *testing.T) *shareEnv {
 	deps := Deps{
 		OwnedShares:    owned,
 		Shares:         shares,
+		ReaderChains:   shares,
 		ShareFormat:    shareFmt,
 		RevisionFormat: revFmt,
 		Revisions:      revs,

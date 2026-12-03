@@ -495,17 +495,17 @@ func (s *stubShareClient) GetShareReaderChains(context.Context, []byte, [][]byte
 	return s.readerChains, s.readerChainsErr
 }
 
-func TestShares_GetReaderChains_ReturnsTheChainsByTheHexOfTheRootAndMapsARefusal(t *testing.T) {
+func TestReaderChains_GetReaderChains_ReturnsTheChainsByTheHexOfTheRootAndMapsNoShare(t *testing.T) {
 	root := bytes.Repeat([]byte{0xab}, 32)
 	client := &stubShareClient{readerChains: []*syncv1.ShareReaderChain{{ReaderRootSignKey: root, Chain: []byte("chain")}}}
 
-	chains, err := NewShares(client, &stubShareBlobReader{}).GetReaderChains(t.Context(), bytes.Repeat([]byte{1}, 16), [][]byte{root})
+	chains, err := NewReaderChains(client).GetReaderChains(t.Context(), bytes.Repeat([]byte{1}, 16), [][]byte{root})
 
 	if err != nil || len(chains) != 1 || string(chains[fmt.Sprintf("%x", root)]) != "chain" {
 		t.Errorf("chains = %q, error = %v, want the chain of the root", chains, err)
 	}
 	client.readerChainsErr = syncprotocol.ErrNoShare
-	if _, err := NewShares(client, &stubShareBlobReader{}).GetReaderChains(t.Context(), bytes.Repeat([]byte{1}, 16), [][]byte{root}); !errors.Is(err, share.ErrNoShare) {
+	if _, err := NewReaderChains(client).GetReaderChains(t.Context(), bytes.Repeat([]byte{1}, 16), [][]byte{root}); !errors.Is(err, share.ErrNoShare) {
 		t.Errorf("error = %v, want ErrNoShare", err)
 	}
 }

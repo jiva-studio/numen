@@ -138,7 +138,7 @@ func TestRemoveReader_RemovesWithTheBoxOfTheLogWhenTheChainsCannotBeRead(t *test
 	env.wantOldBoxesReported(t)
 }
 
-func TestRemoveReader_SealsToTheBoxOfTheLogWithNoWarningForAReaderTheServerLeavesOut(t *testing.T) {
+func TestRemoveReader_SealsToTheBoxOfTheLogWithNoWarningForAReaderTheServerOmits(t *testing.T) {
 	env := newShareEnv(t)
 	l := newOwnerLog(t, env)
 	anna := l.addRevokingReader(t, "Anna")
@@ -170,7 +170,6 @@ func TestRemoveReader_ReadsTheChainsOfTheRemainingReadersOnly(t *testing.T) {
 	}
 }
 
-// withoutBox returns a chain of the same root that never held the box the owner recorded.
 func (r boxReader) withoutBox(t *testing.T) identity.Chain {
 	t.Helper()
 	keys, err := identity.NewAccountKeys(rand.Reader)

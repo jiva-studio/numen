@@ -91,6 +91,9 @@ func (c *ShareClient) GetShareReaderChains(ctx context.Context, shareRootID []by
 		request := &syncv1.GetShareReaderChainsRequest{
 			ShareRootId: shareRootID, ReaderRootSignKeys: roots[start:min(start+syncprotocol.MaxShareReaderChains, len(roots))],
 		}
+		if err := syncprotocol.CheckShareReaderChainsRequest(request); err != nil {
+			return nil, err
+		}
 		response, err := c.rpc.GetShareReaderChains(ctx, connect.NewRequest(request))
 		if err != nil {
 			return nil, syncprotocol.ReadShareError(err)

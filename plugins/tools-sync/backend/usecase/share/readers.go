@@ -104,7 +104,9 @@ type RemoveReader struct{ base }
 func NewRemoveReader(deps Deps) *RemoveReader { return &RemoveReader{base: base{deps: deps}} }
 
 // Execute appends the entry that removes the reader with the account fingerprint and starts the next epoch: a new
-// key, sealed to each reader that remains.
+// key, sealed to the current account box key of each reader that remains, read from the chain the server stores. A
+// reader whose chain cannot be read or does not hold the box of the log gets the box of the log, so a removal never
+// waits on the server; a health warning says so until a removal checks every chain.
 func (u *RemoveReader) Execute(ctx context.Context, id domain.VaultID, folder, fingerprint string) error {
 	at := ref{vault: id, folder: folder, missing: domainshare.ErrNotShared}
 	_, err := u.change(ctx, at, func(root domainshare.Root) (draft, error) {
@@ -132,8 +134,12 @@ func (b base) newRotation(ctx context.Context, root domainshare.Root, subject []
 	if err != nil {
 		return draft{}, err
 	}
+	targets, err := b.refreshBoxes(ctx, root.ID, selectSealTargets(root.Readers, subject))
+	if err != nil {
+		return draft{}, err
+	}
 	var seals []*domainshare.MemberSeal
-	for _, reader := range b.refreshBoxes(ctx, root.ID, listRemaining(root.Readers, subject)) {
+	for _, reader := range targets {
 		seal, err := b.sealTo(reader, root.ID, next, fresh)
 		if err != nil {
 			return draft{}, err
@@ -150,31 +156,36 @@ func (b base) newRotation(ctx context.Context, root domainshare.Root, subject []
 	}, nil
 }
 
-func listRemaining(readers []domainshare.Reader, subject []byte) []domainshare.Reader {
-	var remaining []domainshare.Reader
+func selectSealTargets(readers []domainshare.Reader, subject []byte) []domainshare.Reader {
+	var targets []domainshare.Reader
 	for _, reader := range readers {
 		if reader.IsActive() && !bytes.Equal(reader.Root, subject) {
-			remaining = append(remaining, reader)
+			targets = append(targets, reader)
 		}
 	}
-	return remaining
+	return targets
 }
 
-// refreshBoxes returns the readers with the box of the chain the server stores for each. A reader whose chain cannot be
-// read or checked keeps the box of the log, so a removal never waits on the server; the health item says so.
-func (b base) refreshBoxes(ctx context.Context, shareID []byte, readers []domainshare.Reader) []domainshare.Reader {
+func (b base) refreshBoxes(ctx context.Context, shareID []byte, readers []domainshare.Reader) ([]domainshare.Reader, error) {
 	if len(readers) == 0 {
-		return readers
+		return readers, nil
 	}
 	roots := make([][]byte, len(readers))
 	for i, reader := range readers {
 		roots[i] = reader.Root
 	}
-	chains, err := b.deps.Shares.GetReaderChains(ctx, shareID, roots)
+	chains, err := b.deps.ReaderChains.GetReaderChains(ctx, shareID, roots)
 	if err != nil {
-		b.reportOldBoxes(ctx, err)
-		return readers
+		return readers, b.reportOldBoxes(ctx, err)
 	}
+	refreshed, failure := applyCurrentBoxes(readers, chains)
+	if failure != nil {
+		return refreshed, b.reportOldBoxes(ctx, failure)
+	}
+	return refreshed, b.deps.Health.Clear(ctx, oldBoxesKey)
+}
+
+func applyCurrentBoxes(readers []domainshare.Reader, chains map[string][]byte) ([]domainshare.Reader, error) {
 	refreshed := slices.Clone(readers)
 	var failures []error
 	for i, reader := range readers {
@@ -190,11 +201,9 @@ func (b base) refreshBoxes(ctx context.Context, shareID []byte, readers []domain
 		refreshed[i].Box = box[:]
 	}
 	if len(failures) > 0 {
-		b.reportOldBoxes(ctx, fmt.Errorf("%d of %d readers, first %w", len(failures), len(readers), failures[0]))
-	} else {
-		_ = b.deps.Health.Clear(ctx, oldBoxesKey)
+		return refreshed, fmt.Errorf("%d of %d readers, first %w", len(failures), len(readers), failures[0])
 	}
-	return refreshed
+	return refreshed, nil
 }
 
 const (
@@ -202,8 +211,8 @@ const (
 	oldBoxesText = "Could not check the current keys of the readers of a shared folder"
 )
 
-func (b base) reportOldBoxes(ctx context.Context, cause error) {
-	_ = b.deps.Health.Report(ctx, health.Item{Key: oldBoxesKey, Severity: health.Warning, Text: oldBoxesText, Detail: cause.Error(), Action: nil})
+func (b base) reportOldBoxes(ctx context.Context, cause error) error {
+	return b.deps.Health.Report(ctx, health.Item{Key: oldBoxesKey, Severity: health.Warning, Text: oldBoxesText, Detail: cause.Error(), Action: nil})
 }
 
 func (b base) sealTo(reader domainshare.Reader, shareID []byte, epoch uint32, key [32]byte) (*domainshare.MemberSeal, error) {

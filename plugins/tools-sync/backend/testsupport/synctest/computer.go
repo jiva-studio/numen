@@ -329,7 +329,7 @@ func (c *Computer) SyncDeps() syncvault.Deps {
 			Address: c.Server.URL, Epochs: c.Cloud, Mirror: c.State, Catalog: catalogSide,
 			CatalogFormat: cloud.CatalogFormat{}, BlobLocations: cloud.NewBlobs(c.Cloud),
 		},
-		Shares: cloud.NewShares(c.Cloud, c.Cloud), ShareFormat: cloud.ShareFormat{}, ShareRevisionFormat: cloud.RevisionFormat{}, ShareStates: c.State, OwnedShares: c.State,
+		Shares: cloud.NewShares(c.Cloud, c.Cloud), ReaderChains: cloud.NewReaderChains(c.Cloud), ShareFormat: cloud.ShareFormat{}, ShareRevisionFormat: cloud.RevisionFormat{}, ShareStates: c.State, OwnedShares: c.State,
 		Box: c.Account, Vaults: c.Vaults, Folders: c.Folders, Forget: c.State, Cloud: catalogSide, Challenges: c.Sessions, Locker: c.State,
 	}
 }
@@ -442,7 +442,7 @@ func (c *Computer) LinkDeps() linkcourier.Deps {
 
 func (c *Computer) ShareDeps() share.Deps {
 	return share.Deps{
-		Shares: cloud.NewShares(c.Cloud, c.Cloud), ShareFormat: cloud.ShareFormat{}, Revisions: cloud.NewRevisions(c.Cloud), RevisionFormat: cloud.RevisionFormat{},
+		Shares: cloud.NewShares(c.Cloud, c.Cloud), ReaderChains: cloud.NewReaderChains(c.Cloud), ShareFormat: cloud.ShareFormat{}, Revisions: cloud.NewRevisions(c.Cloud), RevisionFormat: cloud.RevisionFormat{},
 		Chain: c.Cloud, Crypto: c.Account, Identity: c.Account, Links: c.State, States: c.State, OwnedShares: c.State, Health: c.NewHealth(),
 		Clock: c.Clock, Random: rand.Reader,
 	}

@@ -29,7 +29,8 @@ func newVaults(deps syncvault.Deps, heads preview.Heads) *testVaults {
 		Pending: nil, Downloads: nil, Uploads: nil,
 	}
 	deleting := catalog.NewDeleteCloudVault(catalogDeps, share.NewCloseShares(share.Deps{
-		Shares: deps.Shares, ShareFormat: deps.ShareFormat, Revisions: deps.Revisions, RevisionFormat: deps.RevisionFormat, Chain: deps.Chain, Crypto: deps.Crypto, Identity: deps.Identity,
+		Shares: deps.Shares, ReaderChains: deps.ReaderChains, ShareFormat: deps.ShareFormat, Revisions: deps.Revisions, RevisionFormat: deps.RevisionFormat, Chain: deps.Chain, Crypto: deps.Crypto,
+		Identity: deps.Identity,
 		Links: deps.State, States: deps.ShareStates, OwnedShares: deps.OwnedShares, Health: deps.Health, Clock: deps.Clock, Random: deps.Random,
 	}))
 	return &testVaults{

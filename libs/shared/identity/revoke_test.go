@@ -363,7 +363,7 @@ func TestChain_StaysAtEpochZeroWithoutARevoke(t *testing.T) {
 	}
 }
 
-func TestHasAccountBoxKey_HoldsTheBoxOfEveryEpochAndNoOther(t *testing.T) {
+func TestHasAccountBoxKey_IsTrueForTheBoxOfEachEpochOnly(t *testing.T) {
 	t.Parallel()
 	m := newTeam(t)
 	before := m.chain.AccountBoxKey()

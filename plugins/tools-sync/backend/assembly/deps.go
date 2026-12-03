@@ -30,7 +30,8 @@ func NewListing(deps syncvault.Deps) listvaults.Deps {
 // NewShareDeps returns the dependencies of the use cases of sharing over those of a pass.
 func NewShareDeps(deps syncvault.Deps) share.Deps {
 	return share.Deps{
-		Shares: deps.Shares, ShareFormat: deps.ShareFormat, Revisions: deps.Revisions, RevisionFormat: deps.RevisionFormat, Chain: deps.Chain, Crypto: deps.Crypto, Identity: deps.Identity,
+		Shares: deps.Shares, ReaderChains: deps.ReaderChains, ShareFormat: deps.ShareFormat, Revisions: deps.Revisions, RevisionFormat: deps.RevisionFormat, Chain: deps.Chain, Crypto: deps.Crypto,
+		Identity: deps.Identity,
 		Links: deps.State, States: deps.ShareStates, OwnedShares: deps.OwnedShares, Health: deps.Health, Clock: deps.Clock, Random: deps.Random,
 	}
 }
