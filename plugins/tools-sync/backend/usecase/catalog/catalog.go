@@ -74,7 +74,7 @@ func (r reader) read(ctx context.Context) ([]*vaultlink.CatalogEntry, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := vaultlink.CheckCatalog(entries, authors, r.deps.Format); err != nil {
+	if err := vaultlink.CheckCatalog(entries, authors, r.deps.Format, trust.GetCatalogLogID()); err != nil {
 		return nil, err
 	}
 	return entries, r.keep(ctx, entries)

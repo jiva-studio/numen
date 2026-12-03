@@ -17,9 +17,9 @@ const sealedKeySize = 4 + keySize
 // Opener opens a box sealed to the account of this device for the sync plugin.
 type Opener func(ctx context.Context, boxContext, sealed []byte) ([]byte, error)
 
-// Authors tells the signing keys of the devices of the account that wrote the log.
+// Authors tells which signing keys of the owner may be the author of an entry at its position in a log.
 type Authors interface {
-	IsTrusted(signKey []byte) bool
+	IsTrustedAt(signKey, log []byte, version uint64, entryID [32]byte) bool
 }
 
 // Rules are what a reader checks a share log against.
@@ -29,6 +29,7 @@ type Rules struct {
 	Authors     Authors
 	Open        Opener
 	Format      LogFormat
+	LogID       []byte
 }
 
 // Position is what a reader knows of a share log it has verified: its last entry, the keys it holds and whether the
@@ -143,35 +144,62 @@ func (f *Follower) takeSeal(ctx context.Context, entry *LogEntry) error {
 }
 
 func (f *Follower) check(entry *LogEntry) error {
-	if err := f.rules.Format.CheckEntry(entry); err != nil {
+	return checkEntry(entry, f.rules, Head{Version: f.position.Version, ID: f.position.HeadID}, f.position.Epoch)
+}
+
+// Head is the last entry of a share log that verified: its version and its id.
+type Head struct {
+	Version uint64
+	ID      [32]byte
+}
+
+// CheckLog verifies a share log from its first entry, the way a reader does without opening seals, and returns its
+// head.
+func CheckLog(entries []*LogEntry, rules Rules) (Head, error) {
+	if len(entries) == 0 {
+		return Head{}, fmt.Errorf("%w: %w", ErrDamagedLog, errNoEntry)
+	}
+	var head Head
+	var epoch uint32
+	for _, entry := range entries {
+		if err := checkEntry(entry, rules, head, epoch); err != nil {
+			return Head{}, fmt.Errorf("%w: entry %d: %w", ErrDamagedLog, entry.getVersion(), err)
+		}
+		head, epoch = Head{Version: entry.Version, ID: rules.Format.GetEntryID(entry)}, entry.Epoch
+	}
+	return head, nil
+}
+
+func checkEntry(entry *LogEntry, rules Rules, head Head, epoch uint32) error {
+	if err := rules.Format.CheckEntry(entry); err != nil {
 		return err
 	}
-	if entry.getVersion() != f.position.Version+1 {
+	if entry.getVersion() != head.Version+1 {
 		return errWrongVersion
 	}
 	isFirst := entry.getVersion() == 1
 	if isFirst != (entry.Kind == LogCreate) {
 		return errWrongKind
 	}
-	if !isFirst && !bytes.Equal(entry.PrevHash, f.position.HeadID[:]) {
+	if !isFirst && !bytes.Equal(entry.PrevHash, head.ID[:]) {
 		return errWrongPrevious
 	}
-	if !bytes.Equal(entry.ShareRootID, f.rules.ShareRootID) {
+	if !bytes.Equal(entry.ShareRootID, rules.ShareRootID) {
 		return errWrongShare
 	}
-	if entry.Epoch < f.position.Epoch {
+	if entry.Epoch < epoch {
 		return errEpochDown
 	}
-	return f.checkAuthor(entry)
+	return checkAuthor(entry, rules)
 }
 
-func (f *Follower) checkAuthor(entry *LogEntry) error {
+func checkAuthor(entry *LogEntry, rules Rules) error {
 	author := entry.AuthorKey
-	if !f.rules.Authors.IsTrusted(author) {
+	if !rules.Authors.IsTrustedAt(author, rules.LogID, entry.Version, rules.Format.GetEntryID(entry)) {
 		return errUnknownAuthor
 	}
 	if len(entry.Signature) != 64 ||
-		!f.rules.Format.VerifySignature(author, entry.Signature, f.rules.Format.GetEntryMessage(entry)) {
+		!rules.Format.VerifySignature(author, entry.Signature, rules.Format.GetEntryMessage(entry)) {
 		return errBadSignature
 	}
 	return nil
@@ -229,6 +257,7 @@ func GetMetaHash(encMeta []byte) [32]byte { return sha256.Sum256(encMeta) }
 
 var (
 	errNoSeal        = errors.New("no seal for this reader")
+	errNoEntry       = errors.New("the log has no entry")
 	errWrongVersion  = errors.New("the version does not follow the one before")
 	errWrongKind     = errors.New("the kind does not fit the place in the log")
 	errWrongPrevious = errors.New("the previous hash is not the id of the entry before")

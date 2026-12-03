@@ -170,7 +170,10 @@ func (r *pullRun) followLog(ctx context.Context) error {
 	if r.authors, err = trust.NewAuthors(received.OwnerChain, chain); err != nil {
 		return err
 	}
-	rules := domainshare.Rules{ShareRootID: r.shareID, Reader: r.reader, Authors: r.authors, Open: r.deps.Box.OpenBox, Format: r.deps.ShareFormat}
+	rules := domainshare.Rules{
+		ShareRootID: r.shareID, Reader: r.reader, Authors: r.authors, Open: r.deps.Box.OpenBox, Format: r.deps.ShareFormat,
+		LogID: trust.GetShareLogID(r.shareID),
+	}
 	follower := domainshare.NewFollower(rules, domainshare.Position{
 		VaultID: received.VaultID, Version: received.ServerVersion, HeadID: headID, Epoch: received.Epoch, Keys: r.keys, Name: received.Name,
 		IsActive: true, IsEnded: false,

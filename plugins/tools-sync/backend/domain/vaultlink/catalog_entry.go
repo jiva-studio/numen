@@ -6,9 +6,9 @@ import (
 	"fmt"
 )
 
-// Authors tells which signing keys belong to the devices of the account.
+// Authors tells which signing keys may be the author of an entry at its position in a log of the account.
 type Authors interface {
-	IsTrusted(signKey []byte) bool
+	IsTrustedAt(signKey, log []byte, version uint64, entryID [32]byte) bool
 }
 
 // ErrNoVault means there is no remote vault with the requested id.
@@ -48,22 +48,25 @@ type CatalogFormat interface {
 	VerifySignature(key, signature, message []byte) bool
 }
 
-// CheckCatalog checks the version, predecessor, signature and author of each entry.
-func CheckCatalog(entries []*CatalogEntry, authors Authors, format CatalogFormat) error {
+// CheckCatalog checks the version, predecessor, signature and author of each entry. The author must be trusted at the
+// position of the entry in the log of the id.
+func CheckCatalog(entries []*CatalogEntry, authors Authors, format CatalogFormat, logID []byte) error {
 	var previous [32]byte
 	for i, entry := range entries {
 		err := format.CheckEntry(entry)
+		var id [32]byte
 		if err == nil {
+			id = format.GetEntryID(entry)
 			proof := entryProof{
 				version: entry.Version, previous: entry.PrevHash, author: entry.AuthorKey,
-				signature: entry.Signature, message: format.GetEntryMessage(entry),
+				signature: entry.Signature, message: format.GetEntryMessage(entry), log: logID, id: id,
 			}
 			err = checkEntryProof(proof, uint64(i)+1, previous, authors, format.VerifySignature)
 		}
 		if err != nil {
 			return fmt.Errorf("%w: entry %d: %w", ErrInvalidCatalog, i+1, err)
 		}
-		previous = format.GetEntryID(entry)
+		previous = id
 	}
 	return nil
 }
@@ -74,6 +77,8 @@ type entryProof struct {
 	author    []byte
 	signature []byte
 	message   []byte
+	log       []byte
+	id        [32]byte
 }
 
 func checkEntryProof(proof entryProof, version uint64, previous [32]byte, authors Authors, verify func([]byte, []byte, []byte) bool) error {
@@ -86,7 +91,7 @@ func checkEntryProof(proof entryProof, version uint64, previous [32]byte, author
 	if len(proof.signature) != 64 || !verify(proof.author, proof.signature, proof.message) {
 		return errBadSignature
 	}
-	if !authors.IsTrusted(proof.author) {
+	if !authors.IsTrustedAt(proof.author, proof.log, proof.version, proof.id) {
 		return errUnknownAuthor
 	}
 	return nil

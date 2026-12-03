@@ -174,7 +174,7 @@ func (u *ReadShares) readRoot(ctx context.Context, summary domainshare.Summary, 
 
 func (u *ReadShares) checkHead(entry *domainshare.LogEntry, id []byte, authors trust.Authors) error {
 	if u.deps.ShareFormat.CheckEntry(entry) != nil || !bytes.Equal(entry.ShareRootID, id) || len(entry.Signature) != 64 ||
-		!authors.IsTrusted(entry.AuthorKey) ||
+		!authors.IsTrustedAt(entry.AuthorKey, trust.GetShareLogID(id), entry.Version, u.deps.ShareFormat.GetEntryID(entry)) ||
 		!u.deps.ShareFormat.VerifySignature(entry.AuthorKey, entry.Signature, u.deps.ShareFormat.GetEntryMessage(entry)) {
 		return errBadHead
 	}

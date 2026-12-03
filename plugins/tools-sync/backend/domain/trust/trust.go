@@ -8,13 +8,14 @@ import (
 	"fmt"
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
+	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 )
 
 var errUntrustedChain = errors.New("the account chain of the server does not extend or outrank the chain of this device")
 
-// Authors are the devices of the account.
+// Authors are the devices of the account, read from its chain.
 type Authors struct {
-	devices [][]byte
+	chain identity.Chain
 }
 
 // NewAuthors returns the devices of the chain of the server, which must verify, have the root of the own chain
@@ -23,36 +24,38 @@ type Authors struct {
 func NewAuthors(own, stored []byte) (Authors, error) {
 	ownChain, err := identity.ParseChain(own)
 	if err != nil {
-		return Authors{devices: nil}, fmt.Errorf("read the chain of this device: %w", err)
+		return Authors{chain: identity.Chain{}}, fmt.Errorf("read the chain of this device: %w", err)
 	}
 	chain, err := identity.ParseChain(stored)
 	if err != nil {
-		return Authors{devices: nil}, fmt.Errorf("read the chain of the server: %w", err)
+		return Authors{chain: identity.Chain{}}, fmt.Errorf("read the chain of the server: %w", err)
 	}
 	if !bytes.Equal(chain.Root().Sign, ownChain.Root().Sign) {
-		return Authors{devices: nil}, errUntrustedChain
+		return Authors{chain: identity.Chain{}}, errUntrustedChain
 	}
 	switch {
 	case chain.IsExtensionOf(ownChain), chain.IsPreferredOver(ownChain):
 	case ownChain.IsExtensionOf(chain):
 		chain = ownChain
 	default:
-		return Authors{devices: nil}, errUntrustedChain
+		return Authors{chain: identity.Chain{}}, errUntrustedChain
 	}
-	listed := chain.ListDevices()
-	devices := make([][]byte, len(listed))
-	for i, device := range listed {
-		devices[i] = device.Public.Sign
-	}
-	return Authors{devices: devices}, nil
+	return Authors{chain: chain}, nil
 }
 
-// IsTrusted reports whether the key is the signing key of a device of the account.
+// IsTrusted reports whether the key is the signing key of an active device of the account.
 func (a Authors) IsTrusted(signKey []byte) bool {
-	for _, device := range a.devices {
-		if bytes.Equal(device, signKey) {
-			return true
-		}
-	}
-	return false
+	return a.chain.IsActiveDevice(signKey)
 }
+
+// IsTrustedAt reports whether the key may be the author of the entry of the log at the version with the id: an active
+// device anywhere, a revoked device only up to the boundary its revoke recorded for the log.
+func (a Authors) IsTrustedAt(signKey, log []byte, version uint64, entryID [32]byte) bool {
+	return a.chain.IsTrustedAt(signKey, identity.LogPosition{Log: log, Version: version, Hash: entryID})
+}
+
+// GetCatalogLogID returns the id of the catalog of the account in a revoke boundary.
+func GetCatalogLogID() []byte { return syncprotocol.GetCatalogLogID() }
+
+// GetShareLogID returns the id of the log of the share root in a revoke boundary.
+func GetShareLogID(shareRootID []byte) []byte { return syncprotocol.GetShareLogID(shareRootID) }
