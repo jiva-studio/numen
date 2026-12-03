@@ -5,14 +5,13 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import type { Component } from 'vue'
+import { ref, type Component } from 'vue'
 import { EditorView } from '@codemirror/view'
 import {
   asFailure,
-  asValue,
   isUnsavedBuffersError,
+  type EditorSettings,
   type FileFailure,
-  type FileText,
   type ReaderTabState,
   type VaultFiles,
 } from '@numen/plugin-sdk'
@@ -22,49 +21,10 @@ import {
   createMockPluginContext,
 } from '@numen/plugin-sdk/testing'
 import { activate } from '../../index'
+import TextEditor from './TextEditor.vue'
+import { createDisk, holdNextRead, type Disk } from '../../testing/disk'
 
 const PATH = 'lists/todo.txt'
-
-const createDisk = (files: Record<string, string>) => {
-  const held = new Map<string, FileText>()
-  let writes = 0
-  const stamp = () => `at-${++writes}`
-  for (const [path, text] of Object.entries(files)) held.set(path, { text, at: stamp() })
-  const readText = vi.fn(async (path: string) => {
-    const one = held.get(path)
-    return one ? asValue({ ...one }) : asFailure<FileFailure>('notFound')
-  })
-  const writeText = vi.fn(async (path: string, text: string, baseline: string | null) => {
-    const one = held.get(path)
-    if (baseline !== null && one?.at !== baseline) return asFailure<FileFailure>('changed')
-    const at = stamp()
-    held.set(path, { text, at })
-    return asValue(at)
-  })
-  return {
-    files: { readText, writeText },
-    getText: (path: string) => held.get(path)?.text,
-    getAt: (path: string) => held.get(path)?.at,
-    /** Another program writes the file. */
-    change: (path: string, text: string) => held.set(path, { text, at: stamp() }),
-    /** Another program removes the file. */
-    remove: (path: string) => held.delete(path),
-  }
-}
-
-type Disk = ReturnType<typeof createDisk>
-
-const holdNextRead = (disk: Disk) => {
-  const read = disk.files.readText.getMockImplementation()!
-  let answer!: () => void
-  disk.files.readText.mockImplementationOnce((path) => {
-    const held = read(path)
-    return new Promise((resolve) => {
-      answer = () => resolve(held)
-    })
-  })
-  return () => answer()
-}
 
 const createTabState = (path: string): ReaderTabState => ({
   path,
@@ -82,14 +42,14 @@ afterEach(() => {
   wrapper = null
 })
 
-const open = async (disk: Disk, path = PATH) => {
+const open = async (disk: Disk, path = PATH, hasBuffers = true) => {
   const context = createMockPluginContext({
     initialEditorSettings: { lineNumbers: false, softWrap: true },
   })
   const buffers = createMockBufferHost()
   const host = createMockHostServices({
     files: disk.files as unknown as VaultFiles,
-    buffers,
+    ...(hasBuffers ? { buffers } : {}),
   })
   activate(context, host)
   const reader = context.getRegisteredReaders().find((one) => one.id === 'text')
@@ -101,11 +61,11 @@ const open = async (disk: Disk, path = PATH) => {
   await flushPromises()
   const element = wrapper.element.querySelector('.cm-editor')
   const editor = element ? EditorView.findFromDOM(element as HTMLElement) : null
-  return { editor, host, buffers }
+  return { editor, host, buffers, context }
 }
 
-const openEditor = async (disk: Disk, path = PATH) => {
-  const opened = await open(disk, path)
+const openEditor = async (disk: Disk, path = PATH, hasBuffers = true) => {
+  const opened = await open(disk, path, hasBuffers)
   if (!opened.editor) throw new Error('no editor drawn')
   return { ...opened, editor: opened.editor }
 }
@@ -156,6 +116,69 @@ describe('a text file opened in the Text Editor', () => {
     expect(getAlert().exists()).toBe(true)
     expect(wrapper!.find('.cm-content[contenteditable="true"]').exists()).toBe(false)
     expect(disk.files.writeText).not.toHaveBeenCalled()
+  })
+})
+
+describe('the settings of the editor changed while a text file is open', () => {
+  it('show the line numbers and stop wrapping long lines when the person asks for that', async () => {
+    const disk = createDisk({ [PATH]: 'Milk\nBread\n' })
+    const { context } = await openEditor(disk)
+    expect(wrapper!.find('.cm-lineNumbers').exists()).toBe(false)
+    expect(wrapper!.find('.cm-content.cm-lineWrapping').exists()).toBe(true)
+
+    context.setEditorSettings({ lineNumbers: true, softWrap: false })
+    await flushPromises()
+
+    expect(wrapper!.find('.cm-lineNumbers').exists()).toBe(true)
+    expect(wrapper!.find('.cm-content.cm-lineWrapping').exists()).toBe(false)
+  })
+})
+
+describe('the settings of an editor that the window gives or takes back', () => {
+  const mountEditor = (disk: Disk, settings: EditorSettings | undefined) => {
+    const given = ref<EditorSettings | undefined>(settings)
+    const failures: unknown[] = []
+    wrapper = mount(TextEditor, {
+      props: {
+        state: createTabState(PATH),
+        deps: {
+          files: disk.files,
+          buffers: undefined,
+          events: { onVaultChange: () => ({ dispose: () => undefined }) },
+          settings: given,
+        },
+      },
+      attachTo: document.body,
+      global: { config: { errorHandler: (error: unknown) => failures.push(error) } },
+    })
+    return { given, failures }
+  }
+
+  it('reach the editor that is drawn when the text of the file is read after the change', async () => {
+    const disk = createDisk({ [PATH]: 'Milk\n' })
+    const answerRead = holdNextRead(disk)
+    const { given, failures } = mountEditor(disk, { lineNumbers: false, softWrap: true })
+
+    given.value = { lineNumbers: true, softWrap: false }
+    await flushPromises()
+    answerRead()
+    await flushPromises()
+
+    expect(wrapper!.find('.cm-lineNumbers').exists()).toBe(true)
+    expect(wrapper!.find('.cm-content.cm-lineWrapping').exists()).toBe(false)
+    expect(failures).toStrictEqual([])
+  })
+
+  it('leave the editor as it is when the window gives none', async () => {
+    const disk = createDisk({ [PATH]: 'Milk\n' })
+    const { given, failures } = mountEditor(disk, { lineNumbers: true, softWrap: false })
+    await flushPromises()
+
+    given.value = undefined
+    await flushPromises()
+
+    expect(wrapper!.find('.cm-lineNumbers').exists()).toBe(true)
+    expect(failures).toStrictEqual([])
   })
 })
 
@@ -402,6 +425,18 @@ describe('a change of the vault naming the file of a tab', () => {
 
     expect(editor.state.doc.toString()).toBe('Milk\n')
   })
+
+  it('leaves the tab as it is when a change of the vault names no file', async () => {
+    const disk = createDisk({ [PATH]: 'Milk\n' })
+    const { editor, host } = await openEditor(disk)
+    disk.change(PATH, 'Tea\n')
+
+    host.events.emitVaultChange({})
+    await flushPromises()
+
+    expect(editor.state.doc.toString()).toBe('Milk\n')
+    expect(disk.files.readText).toHaveBeenCalledTimes(1)
+  })
 })
 
 describe('a text file when the window quits', () => {
@@ -446,6 +481,18 @@ describe('a text file when the window quits', () => {
     await failure.unsaved[0]!.keep()
 
     expect(disk.getText(PATH)).toBe('Milk\nBread\n')
+  })
+})
+
+describe('a text file opened in a window that keeps no buffers', () => {
+  it('shows the text of the file and saves what is typed into it', async () => {
+    const disk = createDisk({ [PATH]: 'Milk\n' })
+
+    const { editor, buffers } = await openEditor(disk, PATH, false)
+    typeAtEnd(editor, 'Bread\n')
+
+    await vi.waitFor(() => expect(disk.getText(PATH)).toBe('Milk\nBread\n'))
+    expect(buffers.getTracked()).toStrictEqual([])
   })
 })
 
