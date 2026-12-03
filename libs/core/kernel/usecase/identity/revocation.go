@@ -66,8 +66,8 @@ func (r revocation) rebuildLocked(store *linkStore, state identitylib.State, pen
 	if err != nil {
 		return err
 	}
-	chain, err := r.revokeWith(state, keys, pending.device, nil)
-	if err != nil {
+	chain, isRevoked := r.revokeAgain(state, keys, pending.device)
+	if !isRevoked {
 		store.revoke = nil
 		return nil
 	}
@@ -75,4 +75,11 @@ func (r revocation) rebuildLocked(store *linkStore, state identitylib.State, pen
 	pending.attempts++
 	store.bumpLocked()
 	return nil
+}
+
+// revokeAgain builds the revoke on a newer chain, without boundaries: the plugin sends fresh ones before the next publish. It is
+// false when the device can no longer be revoked on that chain.
+func (r revocation) revokeAgain(state identitylib.State, keys identitylib.AccountKeys, device []byte) (identitylib.Chain, bool) {
+	chain, err := r.revokeWith(state, keys, device, nil)
+	return chain, err == nil
 }
