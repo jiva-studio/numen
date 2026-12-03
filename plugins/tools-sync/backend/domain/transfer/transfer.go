@@ -88,11 +88,13 @@ type RemoveInput struct {
 	Records []FileRecord
 }
 
-// ScanInput is the vault, the hash each synced file had when both computers last agreed, by path, and the records.
+// ScanInput is the vault, the hash each synced file had when both computers last agreed, by path, the records, and
+// whether the scan lists the notes written less than ten seconds ago too.
 type ScanInput struct {
-	VaultID domain.VaultID
-	Bases   map[string]string
-	Records []FileRecord
+	VaultID          domain.VaultID
+	Bases            map[string]string
+	Records          []FileRecord
+	IsSettlingListed bool
 }
 
 // Change is a file that differs from its base.

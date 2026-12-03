@@ -73,13 +73,13 @@ func (p *pass) prepare(ctx context.Context) (bool, error) {
 	return p.pullOrRecover(ctx)
 }
 
-func (p *pass) readChanges(ctx context.Context) ([]transfer.FileRecord, []transfer.Change, transfer.Scan, error) {
+func (p *pass) readChanges(ctx context.Context, isSettlingListed bool) ([]transfer.FileRecord, []transfer.Change, transfer.Scan, error) {
 	var scan transfer.Scan
 	records, err := p.use.deps.State.ReadRecords(ctx, p.id)
 	if err != nil {
 		return nil, nil, scan, err
 	}
-	input := transfer.ScanInput{VaultID: p.id, Bases: getBases(records), Records: records}
+	input := transfer.ScanInput{VaultID: p.id, Bases: getBases(records), Records: records, IsSettlingListed: isSettlingListed}
 	changes, err := p.use.steps.Scan.Execute(ctx, input)
 	if err != nil {
 		return nil, nil, scan, err
@@ -118,7 +118,7 @@ func (p *pass) pull(ctx context.Context) error {
 }
 
 func (p *pass) push(ctx context.Context) (bool, error) {
-	records, changes, scan, err := p.readChanges(ctx)
+	records, changes, scan, err := p.readChanges(ctx, false)
 	if err != nil {
 		return false, err
 	}

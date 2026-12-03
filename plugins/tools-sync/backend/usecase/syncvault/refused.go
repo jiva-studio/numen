@@ -30,7 +30,7 @@ func (p *pass) settle(ctx context.Context, err error) error {
 }
 
 func (p *pass) hasUnsent(ctx context.Context) (bool, error) {
-	_, changes, scan, err := p.readChanges(ctx)
+	_, changes, scan, err := p.readChanges(ctx, true)
 	return err == nil && hasWork(changes, scan.Moves, scan.Removals), err
 }
 
