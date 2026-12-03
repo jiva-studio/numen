@@ -74,7 +74,7 @@ func (p *pass) prepare(ctx context.Context) (bool, error) {
 	if err != nil || !isReady {
 		return false, err
 	}
-	return true, p.checkUnrestored(ctx)
+	return true, p.reportUnrestoredFiles(ctx)
 }
 
 func (p *pass) readChanges(ctx context.Context) ([]transfer.FileRecord, []transfer.Change, transfer.Scan, error) {

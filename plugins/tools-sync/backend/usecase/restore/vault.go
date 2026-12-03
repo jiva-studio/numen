@@ -233,7 +233,7 @@ func (r *recovery) writeLost(ctx context.Context) error {
 	if len(r.lost) == 0 {
 		return nil
 	}
-	files, err := r.deps.Unrestored.ReadUnrestored(ctx, r.id)
+	files, err := r.deps.Unrestored.ReadUnrestoredFiles(ctx, r.id)
 	if err != nil {
 		return err
 	}
@@ -242,7 +242,7 @@ func (r *recovery) writeLost(ctx context.Context) error {
 		files = append(files, lost)
 	}
 	r.lost = nil
-	return r.deps.Unrestored.WriteUnrestored(ctx, r.id, files)
+	return r.deps.Unrestored.WriteUnrestoredFiles(ctx, r.id, files)
 }
 
 func (r *recovery) readFile(ctx context.Context, action domainrestore.Action) (transfer.File, bool, error) {

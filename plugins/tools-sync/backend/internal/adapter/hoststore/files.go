@@ -115,15 +115,15 @@ func (s *State) WriteAbsences(ctx context.Context, id domain.VaultID, absent map
 	return s.write(ctx, id, absencesFile, absencesDocument{Absent: absent})
 }
 
-// ReadUnrestored returns the files of the vault a recovery could not bring back.
-func (s *State) ReadUnrestored(ctx context.Context, id domain.VaultID) ([]restore.UnrestoredFile, error) {
+// ReadUnrestoredFiles returns the files of the vault a recovery could not bring back.
+func (s *State) ReadUnrestoredFiles(ctx context.Context, id domain.VaultID) ([]restore.UnrestoredFile, error) {
 	var document unrestoredDocument
 	_, err := s.read(ctx, id, unrestoredFile, &document)
 	return document.Files, err
 }
 
-// WriteUnrestored replaces the files of the vault a recovery could not bring back.
-func (s *State) WriteUnrestored(ctx context.Context, id domain.VaultID, files []restore.UnrestoredFile) error {
+// WriteUnrestoredFiles replaces the files of the vault a recovery could not bring back.
+func (s *State) WriteUnrestoredFiles(ctx context.Context, id domain.VaultID, files []restore.UnrestoredFile) error {
 	return s.write(ctx, id, unrestoredFile, unrestoredDocument{Files: files})
 }
 

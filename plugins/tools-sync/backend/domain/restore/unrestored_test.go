@@ -7,7 +7,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 )
 
-func TestGetOverdue_ReturnsTheFilesThatWaitedAnHour(t *testing.T) {
+func TestGetOverdueFiles_ReturnsTheFilesThatWaitedAnHour(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
 	files := []restore.UnrestoredFile{
@@ -15,7 +15,7 @@ func TestGetOverdue_ReturnsTheFilesThatWaitedAnHour(t *testing.T) {
 		{FileID: id(3), Path: "Books/Receipt.pdf", HeadRev: id(4), RecordedAt: now.Add(-time.Hour + time.Second).Unix()},
 	}
 
-	got := restore.GetOverdue(files, now)
+	got := restore.GetOverdueFiles(files, now)
 
 	if len(got) != 1 || got[0].Path != "Books/Guide.pdf" {
 		t.Errorf("overdue = %+v, want only Books/Guide.pdf", got)

@@ -10,11 +10,11 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 )
 
-// checkUnrestored drops the files a recovery could not bring back whose record has another head now or is gone, and
+// reportUnrestoredFiles drops the files a recovery could not bring back whose record has another head now or is gone, and
 // warns of the rest once they waited restore.UnrestoredWait.
-func (p *pass) checkUnrestored(ctx context.Context) error {
+func (p *pass) reportUnrestoredFiles(ctx context.Context) error {
 	store := p.use.deps.Restore.Unrestored
-	files, err := store.ReadUnrestored(ctx, p.id)
+	files, err := store.ReadUnrestoredFiles(ctx, p.id)
 	if err != nil {
 		return err
 	}
@@ -28,11 +28,11 @@ func (p *pass) checkUnrestored(ctx context.Context) error {
 	}
 	waiting := slices.DeleteFunc(slices.Clone(files), func(one restore.UnrestoredFile) bool { return !isWaitingForHead(one, records) })
 	if len(waiting) != len(files) {
-		if err := store.WriteUnrestored(ctx, p.id, waiting); err != nil {
+		if err := store.WriteUnrestoredFiles(ctx, p.id, waiting); err != nil {
 			return err
 		}
 	}
-	overdue := restore.GetOverdue(waiting, p.use.deps.Clock.Now())
+	overdue := restore.GetOverdueFiles(waiting, p.use.deps.Clock.Now())
 	if len(overdue) == 0 {
 		return p.use.deps.Health.Clear(ctx, key)
 	}

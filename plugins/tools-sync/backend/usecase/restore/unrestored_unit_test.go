@@ -19,11 +19,11 @@ type fakeUnrestored struct {
 	writes   int
 }
 
-func (u *fakeUnrestored) ReadUnrestored(context.Context, domain.VaultID) ([]domainrestore.UnrestoredFile, error) {
+func (u *fakeUnrestored) ReadUnrestoredFiles(context.Context, domain.VaultID) ([]domainrestore.UnrestoredFile, error) {
 	return slices.Clone(u.files), u.readErr
 }
 
-func (u *fakeUnrestored) WriteUnrestored(_ context.Context, _ domain.VaultID, files []domainrestore.UnrestoredFile) error {
+func (u *fakeUnrestored) WriteUnrestoredFiles(_ context.Context, _ domain.VaultID, files []domainrestore.UnrestoredFile) error {
 	if u.writeErr != nil {
 		return u.writeErr
 	}
@@ -99,7 +99,7 @@ func TestRecoverVault_WritesNoUnrestoredFilesWhenEveryFileIsSent(t *testing.T) {
 	}
 }
 
-func TestRecoverVault_ReturnsTheErrorOfTheUnrestoredFilesAndLeavesTheFilePending(t *testing.T) {
+func TestRecoverVault_ReturnsTheErrorOfTheUnrestoredFilesWithTheFileStillPending(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name string

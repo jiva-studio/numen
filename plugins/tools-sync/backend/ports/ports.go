@@ -211,8 +211,8 @@ type Journals interface {
 
 // Unrestored keeps the files of a vault a recovery could not bring back.
 type Unrestored interface {
-	ReadUnrestored(ctx context.Context, id domain.VaultID) ([]restore.UnrestoredFile, error)
-	WriteUnrestored(ctx context.Context, id domain.VaultID, files []restore.UnrestoredFile) error
+	ReadUnrestoredFiles(ctx context.Context, id domain.VaultID) ([]restore.UnrestoredFile, error)
+	WriteUnrestoredFiles(ctx context.Context, id domain.VaultID, files []restore.UnrestoredFile) error
 }
 
 // Pauses reports whether the removals of a vault wait for an answer.

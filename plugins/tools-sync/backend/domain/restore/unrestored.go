@@ -24,8 +24,8 @@ type UnrestoredFile struct {
 	RecordedAt int64  `json:"recordedAt"`
 }
 
-// GetOverdue returns the files recorded at least UnrestoredWait before now.
-func GetOverdue(files []UnrestoredFile, now time.Time) []UnrestoredFile {
+// GetOverdueFiles returns the files recorded at least UnrestoredWait before now.
+func GetOverdueFiles(files []UnrestoredFile, now time.Time) []UnrestoredFile {
 	var overdue []UnrestoredFile
 	for _, file := range files {
 		if !time.Unix(file.RecordedAt, 0).Add(UnrestoredWait).After(now) {

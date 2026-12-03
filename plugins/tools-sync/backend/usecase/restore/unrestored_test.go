@@ -20,9 +20,9 @@ func readHeadRev(t *testing.T, row synctest.FileRow) []byte {
 	return rev
 }
 
-func (p *pair) wantUnrestored(t *testing.T, phone *synctest.Computer, rows ...synctest.FileRow) {
+func (p *pair) wantUnrestoredFiles(t *testing.T, phone *synctest.Computer, rows ...synctest.FileRow) {
 	t.Helper()
-	got, err := phone.State.ReadUnrestored(t.Context(), phoneVault)
+	got, err := phone.State.ReadUnrestoredFiles(t.Context(), phoneVault)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +58,7 @@ func TestRecoverVault_RecordsTheFilesThatAreNotDownloadedAndThatTheServerLost(t 
 		t.Fatal(err)
 	}
 
-	p.wantUnrestored(t, phone, receipt, manual)
+	p.wantUnrestoredFiles(t, phone, receipt, manual)
 }
 
 func TestRecoverVault_RecordsNothingWhenTheServerHasTheHeadsOfTheFilesThatAreNotDownloaded(t *testing.T) {
@@ -72,5 +72,5 @@ func TestRecoverVault_RecordsNothingWhenTheServerHasTheHeadsOfTheFilesThatAreNot
 		t.Fatal(err)
 	}
 
-	p.wantUnrestored(t, phone)
+	p.wantUnrestoredFiles(t, phone)
 }

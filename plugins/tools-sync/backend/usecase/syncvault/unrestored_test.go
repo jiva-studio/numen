@@ -122,7 +122,7 @@ func TestSyncVault_ClearsTheWarningOfALostFileWhenAnotherComputerSendsItsNewHead
 	sync(t, r.phone, phoneVault)
 
 	r.wantNoWarning(t)
-	if got, err := r.phone.State.ReadUnrestored(t.Context(), phoneVault); err != nil || len(got) != 0 {
+	if got, err := r.phone.State.ReadUnrestoredFiles(t.Context(), phoneVault); err != nil || len(got) != 0 {
 		t.Errorf("unrestored files = %+v (%v), want none", got, err)
 	}
 }

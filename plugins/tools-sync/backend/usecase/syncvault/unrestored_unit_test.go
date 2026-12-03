@@ -19,11 +19,11 @@ type fakeUnrestored struct {
 	writes  int
 }
 
-func (u *fakeUnrestored) ReadUnrestored(context.Context, domain.VaultID) ([]restore.UnrestoredFile, error) {
+func (u *fakeUnrestored) ReadUnrestoredFiles(context.Context, domain.VaultID) ([]restore.UnrestoredFile, error) {
 	return slices.Clone(u.files), u.readErr
 }
 
-func (u *fakeUnrestored) WriteUnrestored(_ context.Context, _ domain.VaultID, files []restore.UnrestoredFile) error {
+func (u *fakeUnrestored) WriteUnrestoredFiles(_ context.Context, _ domain.VaultID, files []restore.UnrestoredFile) error {
 	u.writes++
 	u.files = slices.Clone(files)
 	return nil
@@ -39,7 +39,7 @@ func (f *passFixture) getLostWarning() (health.Item, bool) {
 	return item, isThere
 }
 
-func TestCheckUnrestored_WarnsOfTheFilesRecordedAnHourAgoOrEarlier(t *testing.T) {
+func TestReportUnrestoredFiles_WarnsOfTheFilesRecordedAnHourAgoOrEarlier(t *testing.T) {
 	t.Parallel()
 	f := newPassFixture(t)
 	now := f.clock.now
@@ -47,7 +47,7 @@ func TestCheckUnrestored_WarnsOfTheFilesRecordedAnHourAgoOrEarlier(t *testing.T)
 	f.addLost("Books/Guide.pdf", []byte("guide"), []byte("rev-2"), now.Add(-2*time.Hour))
 	f.addLost("Books/Manual.pdf", []byte("manual"), []byte("rev-3"), now.Add(-time.Hour+time.Second))
 
-	if err := f.p.checkUnrestored(t.Context()); err != nil {
+	if err := f.p.reportUnrestoredFiles(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -64,12 +64,12 @@ func TestCheckUnrestored_WarnsOfTheFilesRecordedAnHourAgoOrEarlier(t *testing.T)
 	}
 }
 
-func TestCheckUnrestored_ClearsTheWarningWhileNoFileWaitedAnHour(t *testing.T) {
+func TestReportUnrestoredFiles_ClearsTheWarningWhileNoFileWaitedAnHour(t *testing.T) {
 	t.Parallel()
 	f := newPassFixture(t)
 	f.addLost("Books/Guide.pdf", []byte("guide"), []byte("rev-1"), f.clock.now.Add(-time.Hour+time.Second))
 
-	if err := f.p.checkUnrestored(t.Context()); err != nil {
+	if err := f.p.reportUnrestoredFiles(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -81,7 +81,7 @@ func TestCheckUnrestored_ClearsTheWarningWhileNoFileWaitedAnHour(t *testing.T) {
 	}
 }
 
-func TestCheckUnrestored_DropsTheFilesWhoseRecordHasANewHeadOrIsGone(t *testing.T) {
+func TestReportUnrestoredFiles_DropsTheFilesWhoseRecordHasANewHeadOrNoRecord(t *testing.T) {
 	t.Parallel()
 	f := newPassFixture(t)
 	long := f.clock.now.Add(-2 * time.Hour)
@@ -91,7 +91,7 @@ func TestCheckUnrestored_DropsTheFilesWhoseRecordHasANewHeadOrIsGone(t *testing.
 	f.state.records[0].HeadRev = []byte("rev-9")
 	f.state.records = f.state.records[:2]
 
-	if err := f.p.checkUnrestored(t.Context()); err != nil {
+	if err := f.p.reportUnrestoredFiles(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -103,12 +103,12 @@ func TestCheckUnrestored_DropsTheFilesWhoseRecordHasANewHeadOrIsGone(t *testing.
 	}
 }
 
-func TestCheckUnrestored_ClearsTheWarningWhenNoFileIsRecorded(t *testing.T) {
+func TestReportUnrestoredFiles_ClearsTheWarningWhenNoFileIsRecorded(t *testing.T) {
 	t.Parallel()
 	f := newPassFixture(t)
 	f.state.readRecsErr = errors.New("records read with no file recorded")
 
-	if err := f.p.checkUnrestored(t.Context()); err != nil {
+	if err := f.p.reportUnrestoredFiles(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -117,19 +117,19 @@ func TestCheckUnrestored_ClearsTheWarningWhenNoFileIsRecorded(t *testing.T) {
 	}
 }
 
-func TestCheckUnrestored_ReturnsTheErrorsOfTheStoreAndTheRecords(t *testing.T) {
+func TestReportUnrestoredFiles_ReturnsTheErrorsOfTheStoreAndTheRecords(t *testing.T) {
 	t.Parallel()
 	wantErr := errors.New("store unreadable")
 	f := newPassFixture(t)
 	f.lost.readErr = wantErr
-	if err := f.p.checkUnrestored(t.Context()); !errors.Is(err, wantErr) {
+	if err := f.p.reportUnrestoredFiles(t.Context()); !errors.Is(err, wantErr) {
 		t.Errorf("err = %v, want %v", err, wantErr)
 	}
 
 	g := newPassFixture(t)
 	g.addLost("Books/Guide.pdf", []byte("guide"), []byte("rev-1"), g.clock.now)
 	g.state.readRecsErr = wantErr
-	if err := g.p.checkUnrestored(t.Context()); !errors.Is(err, wantErr) {
+	if err := g.p.reportUnrestoredFiles(t.Context()); !errors.Is(err, wantErr) {
 		t.Errorf("err = %v, want %v", err, wantErr)
 	}
 }
