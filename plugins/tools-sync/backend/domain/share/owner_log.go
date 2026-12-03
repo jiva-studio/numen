@@ -50,11 +50,13 @@ func GetOwnerStateContext(shareID []byte) []byte {
 
 // OwnedShare is a row of owned-shares.json: the state of a share of the account as a device of the owner followed it
 // last. Sealed is the state under a random key and Key is that key sealed to the account: the host seals at most
-// 32 KiB, and the state of a share with many readers or epochs is larger.
+// 32 KiB, and the state of a share with many readers or epochs is larger. ChainHash is the SHA-256 of the account chain the
+// state was verified under.
 type OwnedShare struct {
 	ShareRootID string `json:"shareRootId"`
 	Version     uint64 `json:"version"`
 	HeadID      []byte `json:"headId"`
+	ChainHash   []byte `json:"chainHash"`
 	Key         []byte `json:"key"`
 	Sealed      []byte `json:"sealed"`
 }

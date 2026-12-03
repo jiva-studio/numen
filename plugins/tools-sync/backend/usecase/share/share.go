@@ -3,6 +3,7 @@ package share
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -127,7 +128,7 @@ func (u *ReadShares) ReadRemote(ctx context.Context, remote []byte) ([]domainsha
 	if err != nil {
 		return nil, err
 	}
-	cache, err := u.readCache(ctx)
+	cache, err := u.readCache(ctx, own.Chain)
 	if err != nil {
 		return nil, err
 	}
@@ -211,24 +212,26 @@ func (u *ReadShares) follow(
 }
 
 // ownedCache is owned-shares.json as one read of the shares of the account found it, with the rows it changed. A row
-// that does not open or read counts as none: the log holds everything it held.
+// that does not open or read counts as none: the log holds everything it held. So does a row built under another owner
+// chain, since a revoke the chain adopted may pin the log of the revoked device past the cached head.
 type ownedCache struct {
 	rows      []domainshare.OwnedShare
+	chainHash [32]byte
 	isChanged bool
 }
 
-func (u *ReadShares) readCache(ctx context.Context) (*ownedCache, error) {
+func (u *ReadShares) readCache(ctx context.Context, ownChain []byte) (*ownedCache, error) {
 	rows, err := u.deps.OwnedShares.ReadOwnedShares(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return &ownedCache{rows: rows, isChanged: false}, nil
+	return &ownedCache{rows: rows, chainHash: sha256.Sum256(ownChain), isChanged: false}, nil
 }
 
 func (u *ReadShares) readCachedPosition(ctx context.Context, cache *ownedCache, id []byte) (domainshare.OwnerPosition, bool) {
 	key := hex.EncodeToString(id)
 	for _, row := range cache.rows {
-		if row.ShareRootID != key {
+		if row.ShareRootID != key || !bytes.Equal(row.ChainHash, cache.chainHash[:]) {
 			continue
 		}
 		key, err := u.deps.Crypto.OpenData(ctx, domainshare.GetOwnerStateContext(id), row.Key)
@@ -264,7 +267,10 @@ func (u *ReadShares) writeCachedPosition(ctx context.Context, cache *ownedCache,
 			rows = append(rows, row)
 		}
 	}
-	rows = append(rows, domainshare.OwnedShare{ShareRootID: key, Version: position.Version, HeadID: position.HeadID[:], Key: sealedKey, Sealed: sealed})
+	rows = append(rows, domainshare.OwnedShare{
+		ShareRootID: key, Version: position.Version, HeadID: position.HeadID[:], ChainHash: cache.chainHash[:], Key: sealedKey,
+		Sealed: sealed,
+	})
 	cache.rows = rows
 	cache.isChanged = true
 	return nil
