@@ -796,6 +796,43 @@ func TestKeepRefreshSignsInNotAgainWhenTheSessionChangedSinceTheCallFailed(t *te
 	}
 }
 
+func TestKeepRefreshSignsInNotAgainWhenTheSharedSignInEndsBeforeTheCallerJoins(t *testing.T) {
+	h := newKeepHarness()
+	if err := h.keep.Refresh(t.Context(), ""); err != nil {
+		t.Fatal(err)
+	}
+	failed := h.keep.GetToken()
+	entered, release := make(chan struct{}), make(chan struct{})
+	h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) {
+		select {
+		case <-entered:
+		default:
+			close(entered)
+		}
+		<-release
+		return domain.Session{Token: "tok-2", ExpiresAt: getFixedNow().Add(time.Hour)}, nil
+	}
+	first := make(chan error, 1)
+	go func() { first <- h.keep.Refresh(t.Context(), failed) }()
+	<-entered
+	firstErr := make(chan error, 1)
+	h.keep.beforeDecide = func() {
+		close(release)
+		firstErr <- <-first
+	}
+
+	if err := h.keep.Refresh(t.Context(), failed); err != nil {
+		t.Errorf("Refresh of the late caller = %v, want the session of the shared sign-in", err)
+	}
+
+	if err := <-firstErr; err != nil {
+		t.Errorf("Refresh of the first caller = %v, want the session", err)
+	}
+	if len(h.server.proofs) != 2 || h.keep.GetToken() != "tok-2" {
+		t.Errorf("sign-ins = %d, token = %q, want the first and the shared one", len(h.server.proofs), h.keep.GetToken())
+	}
+}
+
 func TestKeepRefreshEndsTheSharedSignInNotWithTheCallerThatStartedIt(t *testing.T) {
 	h := newKeepHarness()
 	entered, release := make(chan struct{}), make(chan struct{})

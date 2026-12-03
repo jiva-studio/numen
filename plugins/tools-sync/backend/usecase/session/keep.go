@@ -129,6 +129,9 @@ type Keep struct {
 	deletions uint64
 	signedIn  chan struct{}
 	running   *sharedSignIn
+
+	// beforeDecide runs before Refresh takes the lock under which it decides to sign in. Tests pause a caller there.
+	beforeDecide func()
 }
 
 // sharedSignIn is a sign-in that the callers of the same moment share. done closes when session and err are set.
@@ -140,7 +143,7 @@ type sharedSignIn struct {
 
 // NewKeep returns the use case over the dependencies.
 func NewKeep(deps Deps) *Keep {
-	return &Keep{deps: deps, reportMu: sync.Mutex{}, raised: "", isClean: false, failures: 0, mu: sync.Mutex{}, token: "", isDeleted: false, deletions: 0, signedIn: make(chan struct{}), running: nil}
+	return &Keep{deps: deps, reportMu: sync.Mutex{}, raised: "", isClean: false, failures: 0, mu: sync.Mutex{}, token: "", isDeleted: false, deletions: 0, signedIn: make(chan struct{}), running: nil, beforeDecide: func() {}}
 }
 
 // Execute runs until ctx ends and returns its error.
@@ -183,6 +186,7 @@ func (u *Keep) Refresh(ctx context.Context, failed string) error {
 	if isChanged {
 		return nil
 	}
+	u.beforeDecide()
 	_, err := u.joinSignIn(ctx)
 	return err
 }
