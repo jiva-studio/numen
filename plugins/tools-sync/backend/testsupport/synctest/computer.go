@@ -45,6 +45,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/resolveconflict"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/revokebounds"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/rotatevaultkeys"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/subscription"
@@ -422,6 +423,7 @@ func (c *Computer) RotateDeps() rotatevaultkeys.Deps {
 func (c *Computer) ChainDeps() chaincourier.Deps {
 	return chaincourier.Deps{
 		Identity: c.Account, Core: c.Client, Chain: c.Cloud, Health: c.NewHealth(), Clock: c.Clock, Sightings: c.State, Endorse: endorse.NewEndorse(c.EndorseDeps()),
+		Boundaries: revokebounds.NewReadBoundaries(c.BoundaryDeps()),
 	}
 }
 

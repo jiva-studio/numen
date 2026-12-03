@@ -155,21 +155,61 @@ func (f *Follower) takeSeal(ctx context.Context, entry *LogEntry) error {
 }
 
 func (f *Follower) check(entry *LogEntry) error {
-	return checkEntry(entry, f.rules, f.position.Version, f.position.HeadID, f.position.Epoch)
+	return checkEntry(entry, f.rules, Head{Version: f.position.Version, ID: f.position.HeadID}, f.position.Epoch)
 }
 
-func checkEntry(entry *LogEntry, rules Rules, version uint64, headID [32]byte, epoch uint32) error {
+// Head is the last entry of a share log that verified: its version and its id.
+type Head struct {
+	Version uint64
+	ID      [32]byte
+}
+
+// CheckLog verifies a share log from its first entry, the way a reader does without opening seals, and returns its
+// head. Entries of a revoked device below its boundary count only when the log reaches the boundary with the recorded
+// hash.
+func CheckLog(entries []*LogEntry, rules Rules) (Head, error) {
+	if len(entries) == 0 {
+		return Head{}, fmt.Errorf("%w: %w", ErrDamagedLog, errNoEntry)
+	}
+	var head Head
+	var epoch uint32
+	pins := rules.Authors.NewBoundaryPins(rules.LogID)
+	for _, entry := range entries {
+		next, err := checkPinnedEntry(entry, rules, head, epoch, pins)
+		if err != nil {
+			return Head{}, fmt.Errorf("%w: entry %d: %w", ErrDamagedLog, entry.getVersion(), err)
+		}
+		head, epoch = next, entry.Epoch
+	}
+	if err := pins.CheckReached(head.Version); err != nil {
+		return Head{}, fmt.Errorf("%w: %w", ErrDamagedLog, err)
+	}
+	return head, nil
+}
+
+func checkPinnedEntry(entry *LogEntry, rules Rules, head Head, epoch uint32, pins identity.BoundaryPins) (Head, error) {
+	if err := checkEntry(entry, rules, head, epoch); err != nil {
+		return Head{}, err
+	}
+	id := rules.Format.GetEntryID(entry)
+	if err := pins.Pin(entry.AuthorKey, entry.getVersion(), id); err != nil {
+		return Head{}, err
+	}
+	return Head{Version: entry.getVersion(), ID: id}, nil
+}
+
+func checkEntry(entry *LogEntry, rules Rules, head Head, epoch uint32) error {
 	if err := rules.Format.CheckEntry(entry); err != nil {
 		return err
 	}
-	if entry.getVersion() != version+1 {
+	if entry.getVersion() != head.Version+1 {
 		return errWrongVersion
 	}
 	isFirst := entry.getVersion() == 1
 	if isFirst != (entry.Kind == LogCreate) {
 		return errWrongKind
 	}
-	if !isFirst && !bytes.Equal(entry.PrevHash, headID[:]) {
+	if !isFirst && !bytes.Equal(entry.PrevHash, head.ID[:]) {
 		return errWrongPrevious
 	}
 	if !bytes.Equal(entry.ShareRootID, rules.ShareRootID) {
@@ -245,6 +285,7 @@ func GetMetaHash(encMeta []byte) [32]byte { return sha256.Sum256(encMeta) }
 
 var (
 	errNoSeal        = errors.New("no seal for this reader")
+	errNoEntry       = errors.New("the log has no entry")
 	errWrongVersion  = errors.New("the version does not follow the one before")
 	errWrongKind     = errors.New("the kind does not fit the place in the log")
 	errWrongPrevious = errors.New("the previous hash is not the id of the entry before")

@@ -36,6 +36,7 @@ func findErrorKind(err error) (error, bool) {
 		{syncprotocol.ErrUpdateRequired, session.ErrUpdateRequired},
 		{syncprotocol.ErrInsecureAddress, session.ErrInsecureAddress},
 		{syncprotocol.ErrRateLimited, session.ErrRateLimited},
+		{syncprotocol.ErrRevokeBoundaryStale, session.ErrRevokeBoundaryStale},
 		{syncprotocol.ErrNoVault, vaultlink.ErrNoVault},
 		{syncprotocol.ErrUploadReservationsFull, transfer.ErrUploadReservationsFull},
 		{syncprotocol.ErrWriteNotAllowed, transfer.ErrWriteNotAllowed},

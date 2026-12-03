@@ -112,6 +112,39 @@ func TestFollower_RefusesAnEntryOfARevokedDeviceOutsideItsBoundary(t *testing.T)
 	}
 }
 
+func TestCheckLog_ReturnsTheHeadOfALogWhoseHeadARevokedDeviceWroteAtItsBoundary(t *testing.T) {
+	w := newWorld(t)
+	_, rules := w.revokeLaptop(t, []identity.LogPosition{w.getBoundary(3)})
+
+	head, err := share.CheckLog(w.entries, rules)
+
+	if err != nil || head.Version != 3 || head.ID != (cloud.ShareFormat{}).GetEntryID(w.entries[2]) {
+		t.Errorf("head = %+v, error = %v, want version 3 with the id of the last entry", head, err)
+	}
+}
+
+func TestCheckLog_RefusesAnEntryOfARevokedDevicePastItsBoundary(t *testing.T) {
+	w := newWorld(t)
+	_, rules := w.revokeLaptop(t, []identity.LogPosition{w.getBoundary(2)})
+
+	_, err := share.CheckLog(w.entries, rules)
+
+	if !errors.Is(err, share.ErrDamagedLog) {
+		t.Errorf("error = %v, want ErrDamagedLog for the entry the revoked laptop signed after its boundary", err)
+	}
+}
+
+func TestCheckLog_RefusesALogThatEndsBeforeTheBoundaryOfARevokedDevice(t *testing.T) {
+	w := newWorld(t)
+	_, rules := w.revokeLaptop(t, []identity.LogPosition{w.getBoundary(3)})
+
+	_, err := share.CheckLog(w.forgeFirstEntries(w.owner.device), rules)
+
+	if !errors.Is(err, share.ErrDamagedLog) {
+		t.Errorf("error = %v, want ErrDamagedLog for entries of the revoked device in a log short of its boundary", err)
+	}
+}
+
 func (w *world) forgeFirstEntries(device identity.DeviceKey) []*share.LogEntry {
 	forged := clone(w.entries[:2])
 	forged[0].VaultID = bytes.Repeat([]byte{6}, 16)

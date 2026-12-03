@@ -46,3 +46,15 @@ func WriteRestricted(w http.ResponseWriter, r *http.Request, reasonCode string) 
 func WriteNotAllowed(w http.ResponseWriter, r *http.Request) error {
 	return connect.NewErrorWriter().Write(w, r, connect.NewError(connect.CodePermissionDenied, errors.New("writes are not allowed")))
 }
+
+// WriteRevokeBoundaryStale answers the request as the sync server answers a chain whose revoke names a log head that moved: FAILED_PRECONDITION with the
+// RevokeBoundaryStale detail.
+func WriteRevokeBoundaryStale(w http.ResponseWriter, r *http.Request) error {
+	detail, err := connect.NewErrorDetail(&syncv1.RevokeBoundaryStale{})
+	if err != nil {
+		return err
+	}
+	refused := connect.NewError(connect.CodeFailedPrecondition, errors.New("revoke_boundary_stale"))
+	refused.AddDetail(detail)
+	return connect.NewErrorWriter().Write(w, r, refused)
+}

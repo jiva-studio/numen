@@ -165,6 +165,17 @@ func (f *fakeChain) AppendChain(_ context.Context, chain []byte) ([]byte, error)
 	return bytes.Clone(chain), nil
 }
 
+// PutRevokeBoundaries answers with the pending chain, as a core whose revoke records no boundary.
+func (f *fakeChainCore) PutRevokeBoundaries(_ context.Context, _ []byte, _ []account.LogPosition) ([]byte, error) {
+	return bytes.Clone(f.pending.Chain), nil
+}
+
+type fakeBoundaries struct{}
+
+func (fakeBoundaries) Execute(context.Context, []byte) ([]identity.LogPosition, error) {
+	return nil, nil
+}
+
 type fakeEndorser struct {
 	err     error
 	calls   int
@@ -279,7 +290,7 @@ func TestPublish_EndorsesRevokedDevicesAndReportsAccepted(t *testing.T) {
 	core := &fakeChainCore{pending: account.ChainPublish{IsPending: true, Chain: pendingBytes}}
 	chain := &fakeChain{stored: storedBytes}
 	endorse := &fakeEndorser{}
-	uc := NewPublish(Deps{Core: core, Chain: chain, Endorse: endorse})
+	uc := NewPublish(Deps{Core: core, Chain: chain, Endorse: endorse, Boundaries: fakeBoundaries{}})
 
 	isPending, err := uc.Execute(ctx)
 	if err != nil || !isPending {

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/boundarytest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog"
 )
@@ -20,7 +21,7 @@ func (w *world) newSecondWithTheVault(t *testing.T) *synctest.Computer {
 func TestListRemoteVaults_ListsTheVaultOfAComputerRevokedWithTheCatalogBoundary(t *testing.T) {
 	w := newWorld(t)
 	second := w.newSecondWithTheVault(t)
-	synctest.RevokeWithBoundaries(t, w.words, w.first, []identity.LogPosition{second.GetCatalogBoundary(t)}, second)
+	boundarytest.RevokeWithBoundaries(t, w.words, w.first, []identity.LogPosition{boundarytest.GetCatalogBoundary(t, second)}, second)
 
 	vaults, err := catalog.NewListRemoteVaults(second.CatalogDeps()).Execute(t.Context())
 
@@ -32,7 +33,7 @@ func TestListRemoteVaults_ListsTheVaultOfAComputerRevokedWithTheCatalogBoundary(
 func TestRenameRemoteVault_RenamesAVaultOfAComputerRevokedWithTheCatalogBoundary(t *testing.T) {
 	w := newWorld(t)
 	second := w.newSecondWithTheVault(t)
-	synctest.RevokeWithBoundaries(t, w.words, w.first, []identity.LogPosition{second.GetCatalogBoundary(t)}, second)
+	boundarytest.RevokeWithBoundaries(t, w.words, w.first, []identity.LogPosition{boundarytest.GetCatalogBoundary(t, second)}, second)
 	if _, err := second.Vaults.RenameVault(t.Context(), "Copy", "Work"); err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +51,7 @@ func TestRenameRemoteVault_RenamesAVaultOfAComputerRevokedWithTheCatalogBoundary
 func TestListRemoteVaults_RefusesAnEntryTheRevokedComputerAppendedPastItsBoundary(t *testing.T) {
 	w := newWorld(t)
 	second := w.newSecondWithTheVault(t)
-	synctest.RevokeWithBoundaries(t, w.words, w.first, []identity.LogPosition{second.GetCatalogBoundary(t)}, second)
+	boundarytest.RevokeWithBoundaries(t, w.words, w.first, []identity.LogPosition{boundarytest.GetCatalogBoundary(t, second)}, second)
 	if _, err := w.first.Vaults.RenameVault(t.Context(), "Test", "Stolen"); err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +69,7 @@ func TestListRemoteVaults_RefusesAnEntryTheRevokedComputerAppendedPastItsBoundar
 func TestListRemoteVaults_RefusesTheCatalogOfAComputerRevokedWithoutBoundaries(t *testing.T) {
 	w := newWorld(t)
 	second := w.newSecondWithTheVault(t)
-	synctest.RevokeWithBoundaries(t, w.words, w.first, nil, second)
+	boundarytest.RevokeWithBoundaries(t, w.words, w.first, nil, second)
 
 	_, err := catalog.NewListRemoteVaults(second.CatalogDeps()).Execute(t.Context())
 

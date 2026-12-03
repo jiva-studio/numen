@@ -19,6 +19,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchcancel"
 	searchqueryusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/searchquery"
+	identitylib "github.com/jiva-studio/numen/libs/shared/identity"
 )
 
 // Identity tells who made a call and what that plugin may do.
@@ -95,6 +96,8 @@ type AccountChain interface {
 	PutChainPublished(ctx context.Context, accepted bool, latest []byte) error
 	// AdoptChain gives the core a chain the server holds.
 	AdoptChain(ctx context.Context, chain []byte) error
+	// PutRevokeBoundaries signs the pending revoke of the device again with the boundaries and returns the chain to publish.
+	PutRevokeBoundaries(ctx context.Context, device []byte, boundaries []identitylib.LogPosition) ([]byte, error)
 }
 
 // Activation is what the host knows of a plugin that runs: who made a call and what that plugin may do, and the

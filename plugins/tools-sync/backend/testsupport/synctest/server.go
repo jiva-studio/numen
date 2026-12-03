@@ -51,6 +51,9 @@ type Server struct {
 	nextStream   int
 	bucketHost   string
 	blob         blobEdge
+	refusedPath  string
+	refusals     int
+	refuse       func(http.ResponseWriter, *http.Request) error
 }
 
 func (s *Server) SetDown(isDown bool) {
@@ -75,6 +78,24 @@ func (s *Server) RunAfterNext(suffix string, hook func()) {
 	s.hookPath, s.hookCallback = suffix, hook
 }
 
+// RefuseNext answers the next requests whose path ends with the suffix, as many as times, with what refuse writes, and the
+// server does not run them.
+func (s *Server) RefuseNext(suffix string, times int, refuse func(http.ResponseWriter, *http.Request) error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.refusedPath, s.refusals, s.refuse = suffix, times, refuse
+}
+
+func (s *Server) takeRefusal(path string) func(http.ResponseWriter, *http.Request) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.refusals == 0 || !strings.HasSuffix(path, s.refusedPath) {
+		return nil
+	}
+	s.refusals--
+	return s.refuse
+}
+
 // CountCalls returns how many requests for the path the server has taken, answered or not, for example
 // syncv1connect.BlobServiceReserveBlobsProcedure.
 func (s *Server) CountCalls(path string) int {
@@ -94,6 +115,12 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	r, closeStream := s.openStream(r)
 	defer closeStream()
 	isDown, isLost, hook := s.takeFaults(r.URL.Path)
+	if refuse := s.takeRefusal(r.URL.Path); refuse != nil {
+		if err := refuse(w, r); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
+		return
+	}
 	switch {
 	case isDown:
 		http.Error(w, "the server is down", http.StatusServiceUnavailable)
@@ -168,7 +195,7 @@ func newServer() *Server {
 	return &Server{
 		URL: "", Stack: nil, backend: nil, dial: "", origin: "", roots: nil, calls: map[string]int{}, mu: sync.Mutex{}, isDown: false,
 		lostPath: "", hookPath: "", hookCallback: nil, requests: 0, protocol: "", seen: map[string]bool{}, ended: map[string]bool{}, streams: map[int]context.CancelFunc{},
-		nextStream: 0, channels: nil, bucketHost: "",
+		nextStream: 0, channels: nil, bucketHost: "", refusedPath: "", refusals: 0, refuse: nil,
 		blob: blobEdge{mu: sync.Mutex{}, gets: 0, budget: 0, hasBudget: false, isCorrupted: false, uploadLimit: 0, hasUpLimit: false, downLimit: 0, hasDownLimit: false, log: nil, putStatuses: nil},
 	}
 }

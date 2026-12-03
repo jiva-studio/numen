@@ -298,6 +298,10 @@ func TestLinkChainAndRestoreCallsNeedThePermissionIdentityLinkAndNotIdentity(t *
 			_, err := client.AdoptChain(t.Context(), connect.NewRequest(&v1.AdoptChainRequest{Chain: []byte("chain")}))
 			return err
 		},
+		"PutRevokeBoundaries": func() error {
+			_, err := client.PutRevokeBoundaries(t.Context(), connect.NewRequest(&v1.PutRevokeBoundariesRequest{DeviceSignKey: []byte("device")}))
+			return err
+		},
 		"GetPendingRestore": func() error {
 			_, err := client.GetPendingRestore(t.Context(), connect.NewRequest(&v1.GetPendingRestoreRequest{}))
 			return err

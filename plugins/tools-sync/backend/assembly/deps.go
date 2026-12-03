@@ -5,6 +5,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/endorse"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/listvaults"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/revokebounds"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
 )
@@ -40,6 +41,13 @@ func NewReceiveDeps(deps syncvault.Deps) receive.Deps {
 		Shares: deps.Shares, ShareFormat: deps.ShareFormat, RevisionFormat: deps.ShareRevisionFormat, Opener: deps.BlobDecoder, Crypto: deps.Crypto, Box: deps.Box, Identity: deps.Identity, Host: deps.Host,
 		Notes: deps.Notes, Links: deps.State, Records: deps.State, Statuses: deps.Progress, Vaults: deps.Vaults, Folders: deps.Folders, Clock: deps.Clock, Locker: deps.Locker,
 	}
+}
+
+// NewReadBoundaries returns the use case that reads the boundaries of a revoke over the dependencies of a pass.
+func NewReadBoundaries(deps syncvault.Deps) *revokebounds.ReadBoundaries {
+	return revokebounds.NewReadBoundaries(revokebounds.Deps{
+		Catalog: deps.CatalogAccess, CatalogFormat: deps.CatalogFormat, Shares: deps.Shares, ShareFormat: deps.ShareFormat, Identity: deps.Identity, Chain: deps.Chain,
+	})
 }
 
 // NewEndorseDeps returns the dependencies of the endorsement of the vaults under the newest key over those of a pass.

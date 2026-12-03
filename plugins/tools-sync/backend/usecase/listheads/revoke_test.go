@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/boundarytest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 )
 
@@ -20,7 +21,7 @@ func TestExecute_ListsTheHeadsOfAVaultThatAComputerRevokedWithTheCatalogBoundary
 	if err := second.Sync(t.Context(), "Copy"); err != nil {
 		t.Fatal(err)
 	}
-	synctest.RevokeWithBoundaries(t, words, first, []identity.LogPosition{second.GetCatalogBoundary(t)}, second)
+	boundarytest.RevokeWithBoundaries(t, words, first, []identity.LogPosition{boundarytest.GetCatalogBoundary(t, second)}, second)
 
 	heads, err := second.PreviewDeps().Heads.Execute(t.Context(), remote)
 
