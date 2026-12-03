@@ -15,6 +15,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/cards"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/flashcards"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/presets"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/reviewset"
 )
 
 // Config is what the backend is made from.
@@ -26,7 +27,7 @@ type Config struct {
 	Scheduler ports.ScheduleAlgorithm
 }
 
-type flashReview = flashcards.UseCases[presets.UseCases]
+type flashReview = reviewset.UseCases[presets.UseCases]
 
 // Backend answers the cards, the presets and the review.
 type Backend struct {
@@ -36,7 +37,7 @@ type Backend struct {
 	entropy ports.Entropy
 	cfg     Config
 	runs    *flashcards.RunRegistry
-	flash   *flashcards.Current[presets.UseCases]
+	flash   *reviewset.Current[presets.UseCases]
 }
 
 // New makes the backend over the host's vault.
@@ -46,7 +47,7 @@ func New(cfg Config) *Backend {
 		vaultSession: &vaultSession{getHostVault: cfg.GetVault, notes: hostPorts.Notes}, ports: hostPorts,
 		now: cfg.Now, entropy: clock.Entropy{}, cfg: cfg, runs: flashcards.NewRunRegistry(), flash: nil,
 	}
-	b.flash = flashcards.NewCurrent(b.getFlashConfig(), b.newPresets)
+	b.flash = reviewset.NewCurrent(b.getFlashConfig(), b.newPresets)
 	return b
 }
 
