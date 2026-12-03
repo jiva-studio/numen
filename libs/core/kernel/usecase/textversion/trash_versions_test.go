@@ -74,7 +74,7 @@ func TestDeleteTrashedKeepsVersionsOfOtherFiles(t *testing.T) {
 	}
 }
 
-func TestDeletingAtTheRootDeletesTheVersionsOfEveryGonePathNotRetained(t *testing.T) {
+func TestDeletingAtTheRootDeletesTheVersionsOfEveryMissingPathNotRetained(t *testing.T) {
 	s := newScene(t)
 	trashed := s.trashScan(t)
 	version, ok := s.findVersion(t, s.getReaderVersion())
@@ -102,7 +102,7 @@ func TestDeletingAtTheRootDeletesTheVersionsOfEveryGonePathNotRetained(t *testin
 
 // Whoever found a path gone may have looked before a move filed versions at it, so the versions of a path
 // the vault holds a file at are kept.
-func TestDeletingKeepsTheVersionsOfAPathTheVaultHolds(t *testing.T) {
+func TestDeletingRetainsTheVersionsOfAnExistingFile(t *testing.T) {
 	s := newScene(t)
 	s.requestText(t)
 	s.runEntry(t, ocr)
