@@ -231,19 +231,47 @@ function getComments(file, text) {
 
 /**
  * The string literals that sit in a configuration entry of file names (`ignores` and `files`), whether the entry holds
- * them, names a constant that holds them, or spreads one. A constant is followed to the literals of its value.
+ * them, names a constant that holds them, or spreads one. A constant is followed to the literals of its value, resolved through the lexical scope of its use.
  */
 function findFileEntriesInConfig(file, text) {
   const ts = require("typescript");
   const sourceFile = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
-  const bindings = new Map();
-  const bind = (node) => {
-    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer && ts.getCombinedNodeFlags(node) & ts.NodeFlags.Const) {
-      bindings.set(node.name.text, node.initializer);
+  const scopes = new WeakMap();
+  const getDeclarations = (scope) => {
+    if (scopes.has(scope)) return scopes.get(scope);
+    const declared = new Map();
+    const declare = (name, initializer) => {
+      if (ts.isIdentifier(name)) declared.set(name.text, initializer);
+      else name.forEachChild((element) => ts.isBindingElement(element) && declare(element.name, undefined));
+    };
+    const declareList = (list) => {
+      if (!list || !ts.isVariableDeclarationList(list)) return;
+      const isConst = Boolean(list.flags & ts.NodeFlags.Const);
+      list.declarations.forEach((one) => declare(one.name, isConst ? one.initializer : undefined));
+    };
+    if (ts.isSourceFile(scope) || ts.isBlock(scope) || ts.isModuleBlock(scope) || ts.isCaseClause(scope) || ts.isDefaultClause(scope)) {
+      scope.statements.forEach((statement) => {
+        if (ts.isVariableStatement(statement)) declareList(statement.declarationList);
+        else if ((ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) && statement.name) declared.set(statement.name.text, undefined);
+      });
+    } else if (ts.isFunctionLike(scope)) {
+      scope.parameters.forEach((one) => declare(one.name, undefined));
+    } else if (ts.isForStatement(scope) || ts.isForInStatement(scope) || ts.isForOfStatement(scope)) {
+      declareList(scope.initializer);
+    } else if (ts.isCatchClause(scope) && scope.variableDeclaration) {
+      declare(scope.variableDeclaration.name, undefined);
     }
-    ts.forEachChild(node, bind);
+    scopes.set(scope, declared);
+    return declared;
   };
-  bind(sourceFile);
+  /** The initializer of the constant that a use of the name resolves to through the enclosing scopes, if it is one. */
+  const resolve = (use) => {
+    for (let scope = use.parent; scope; scope = scope.parent) {
+      const declared = getDeclarations(scope);
+      if (declared.has(use.text)) return declared.get(use.text);
+    }
+    return undefined;
+  };
   const found = new Map();
   const collect = (node, followed) => {
     if (ts.isStringLiteralLike(node)) {
@@ -251,8 +279,8 @@ function findFileEntriesInConfig(file, text) {
         found.set(node.pos, { file, line: sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1, symbol: `file entry ${JSON.stringify(node.text)}` });
       }
     } else if (ts.isIdentifier(node)) {
-      const value = bindings.get(node.text);
-      if (value && !followed.has(node.text)) collect(value, new Set(followed).add(node.text));
+      const value = resolve(node);
+      if (value && !followed.has(value)) collect(value, new Set(followed).add(value));
     } else if (ts.isArrayLiteralExpression(node)) {
       node.elements.forEach((element) => collect(element, followed));
     } else if (ts.isSpreadElement(node) || ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isNonNullExpression(node)) {
