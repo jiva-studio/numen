@@ -175,15 +175,17 @@ func (f *stubRevisionFormat) VerifySignature(key, signature, message []byte) boo
 }
 
 type stubShareOwner struct {
-	summaries   []domainshare.Summary
-	listErr     error
-	logs        map[string][]*domainshare.LogEntry
-	logChain    []byte
-	getLogErr   error
-	lastSince   uint64
-	appendFn    func(call int, entry *domainshare.LogEntry) (bool, error)
-	appendCalls int
-	appended    []*domainshare.LogEntry
+	summaries     []domainshare.Summary
+	listErr       error
+	logs          map[string][]*domainshare.LogEntry
+	logChain      []byte
+	getLogErr     error
+	lastSince     uint64
+	getLogCalls   int
+	appendFn      func(call int, entry *domainshare.LogEntry) (bool, error)
+	appendCalls   int
+	appended      []*domainshare.LogEntry
+	appendedSeals [][]*domainshare.MemberSeal
 }
 
 func (s *stubShareOwner) ListOwnedShares(_ context.Context) ([]domainshare.Summary, error) {
@@ -193,17 +195,25 @@ func (s *stubShareOwner) ListOwnedShares(_ context.Context) ([]domainshare.Summa
 	return slices.Clone(s.summaries), nil
 }
 
-func (s *stubShareOwner) GetLog(_ context.Context, shareID []byte, sinceVersion uint64) ([]*domainshare.LogEntry, []byte, error) {
+func (s *stubShareOwner) GetLog(_ context.Context, shareID []byte, sinceVersion uint64) (domainshare.LogPage, error) {
 	s.lastSince = sinceVersion
+	s.getLogCalls++
 	if s.getLogErr != nil {
-		return nil, nil, s.getLogErr
+		return domainshare.LogPage{}, s.getLogErr
 	}
-	return slices.Clone(s.logs[hex.EncodeToString(shareID)]), slices.Clone(s.logChain), nil
+	var entries []*domainshare.LogEntry
+	for _, entry := range s.logs[hex.EncodeToString(shareID)] {
+		if entry.Version > sinceVersion {
+			entries = append(entries, entry)
+		}
+	}
+	return domainshare.LogPage{Entries: entries, OwnerChain: slices.Clone(s.logChain), Seal: nil}, nil
 }
 
-func (s *stubShareOwner) AppendLogEntry(_ context.Context, entry *domainshare.LogEntry) (bool, error) {
+func (s *stubShareOwner) AppendLogEntry(_ context.Context, entry *domainshare.LogEntry, seals []*domainshare.MemberSeal) (bool, error) {
 	s.appendCalls++
 	s.appended = append(s.appended, entry)
+	s.appendedSeals = append(s.appendedSeals, seals)
 	if s.appendFn != nil {
 		return s.appendFn(s.appendCalls, entry)
 	}
@@ -212,7 +222,34 @@ func (s *stubShareOwner) AppendLogEntry(_ context.Context, entry *domainshare.Lo
 		s.logs = map[string][]*domainshare.LogEntry{}
 	}
 	s.logs[key] = append(s.logs[key], entry)
+	s.moveHead(entry)
 	return true, nil
+}
+
+func (s *stubShareOwner) moveHead(entry *domainshare.LogEntry) {
+	for i := range s.summaries {
+		if bytes.Equal(s.summaries[i].ShareRootID, entry.ShareRootID) {
+			s.summaries[i].HeadVersion, s.summaries[i].Epoch = entry.Version, entry.Epoch
+			s.summaries[i].IsClosed = s.summaries[i].IsClosed || entry.Kind == domainshare.LogClose
+		}
+	}
+}
+
+type stubOwnedShares struct {
+	rows   []domainshare.OwnedShare
+	reads  int
+	writes int
+}
+
+func (s *stubOwnedShares) ReadOwnedShares(context.Context) ([]domainshare.OwnedShare, error) {
+	s.reads++
+	return slices.Clone(s.rows), nil
+}
+
+func (s *stubOwnedShares) WriteOwnedShares(_ context.Context, rows []domainshare.OwnedShare) error {
+	s.writes++
+	s.rows = slices.Clone(rows)
+	return nil
 }
 
 type stubRevisions struct {
@@ -322,6 +359,7 @@ type shareEnv struct {
 	id        *stubIdentity
 	links     *stubLinks
 	states    *stubShareStates
+	owned     *stubOwnedShares
 	deps      Deps
 }
 
@@ -358,7 +396,9 @@ func newShareEnv(t *testing.T) *shareEnv {
 	chain := &stubChain{chain: acc.chain}
 	id := &stubIdentity{id: session.Identity{DeviceSignKey: acc.deviceKey, Chain: acc.chain}}
 	states := &stubShareStates{}
+	owned := &stubOwnedShares{}
 	deps := Deps{
+		OwnedShares:    owned,
 		Shares:         shares,
 		ShareFormat:    shareFmt,
 		RevisionFormat: revFmt,
@@ -374,7 +414,7 @@ func newShareEnv(t *testing.T) *shareEnv {
 	return &shareEnv{
 		acc: acc, remote: remote, vaultKey0: vk0, vaultKey1: vk1,
 		shares: shares, shareFmt: shareFmt, revFmt: revFmt, revs: revs,
-		chain: chain, crypto: crypto, id: id, links: links, states: states, deps: deps,
+		chain: chain, crypto: crypto, id: id, links: links, states: states, owned: owned, deps: deps,
 	}
 }
 

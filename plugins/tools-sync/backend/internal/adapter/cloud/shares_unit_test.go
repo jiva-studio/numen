@@ -21,12 +21,12 @@ type stubShareClient struct {
 	appendResp    *syncv1.AppendShareLogEntryResponse
 	appendErr     error
 	appendedEntry *syncv1.ShareLogEntry
+	appendedSeals []*syncv1.ShareSeal
 
 	summaries []*syncv1.ShareSummary
 	listErr   error
 
-	logEntries      []*syncv1.ShareLogEntry
-	logChain        []byte
+	logResp         *syncv1.GetShareLogResponse
 	logErr          error
 	logID           []byte
 	logSinceVersion uint64
@@ -43,8 +43,10 @@ type stubShareClient struct {
 	blobUrlsIDs   [][]byte
 }
 
-func (s *stubShareClient) AppendShareLogEntry(_ context.Context, entry *syncv1.ShareLogEntry) (*syncv1.AppendShareLogEntryResponse, error) {
-	s.appendedEntry = entry
+func (s *stubShareClient) AppendShareLogEntry(
+	_ context.Context, entry *syncv1.ShareLogEntry, seals []*syncv1.ShareSeal,
+) (*syncv1.AppendShareLogEntryResponse, error) {
+	s.appendedEntry, s.appendedSeals = entry, seals
 	return s.appendResp, s.appendErr
 }
 
@@ -52,10 +54,10 @@ func (s *stubShareClient) ListShares(context.Context) ([]*syncv1.ShareSummary, e
 	return s.summaries, s.listErr
 }
 
-func (s *stubShareClient) GetShareLog(_ context.Context, id []byte, sinceVersion uint64) ([]*syncv1.ShareLogEntry, []byte, error) {
+func (s *stubShareClient) GetShareLog(_ context.Context, id []byte, sinceVersion uint64) (*syncv1.GetShareLogResponse, error) {
 	s.logID = append([]byte(nil), id...)
 	s.logSinceVersion = sinceVersion
-	return s.logEntries, s.logChain, s.logErr
+	return s.logResp, s.logErr
 }
 
 func (s *stubShareClient) GetShareChanges(_ context.Context, id []byte, sinceSeq uint64, limit uint32) (*syncv1.GetShareChangesResponse, error) {
@@ -90,25 +92,23 @@ func TestShares_AppendLogEntry(t *testing.T) {
 	shares := NewShares(client, &stubShareBlobReader{})
 
 	entry := &share.LogEntry{
-		ShareRootID: bytes.Repeat([]byte{0x01}, 16),
-		VaultID:     bytes.Repeat([]byte{0x02}, 16),
-		PrevHash:    bytes.Repeat([]byte{0x03}, 32),
-		SubjectKey:  bytes.Repeat([]byte{0x04}, 32),
-		AuthorKey:   bytes.Repeat([]byte{0x05}, 32),
-		Version:     2,
-		Epoch:       1,
-		Kind:        share.LogAddReader,
-		OwnerBody:   []byte("owner"),
-		ShareBody:   []byte("share"),
-		PrevKeySeal: []byte("prev-key"),
-		Seals: []*share.ReaderSeal{
-			nil,
-			{ReaderKey: bytes.Repeat([]byte{0x06}, 32), Sealed: []byte("sealed-key")},
-		},
-		Signature: bytes.Repeat([]byte{0x07}, 64),
+		ShareRootID:   bytes.Repeat([]byte{0x01}, 16),
+		VaultID:       bytes.Repeat([]byte{0x02}, 16),
+		PrevHash:      bytes.Repeat([]byte{0x03}, 32),
+		SubjectKey:    bytes.Repeat([]byte{0x04}, 32),
+		AuthorKey:     bytes.Repeat([]byte{0x05}, 32),
+		Version:       2,
+		Epoch:         1,
+		Kind:          share.LogRemoveReader,
+		OwnerBody:     []byte("owner"),
+		ShareBody:     []byte("share"),
+		PrevKeySeal:   []byte("prev-key"),
+		KeyCommitment: bytes.Repeat([]byte{0x08}, 32),
+		Signature:     bytes.Repeat([]byte{0x07}, 64),
 	}
+	seals := []*share.MemberSeal{{ReaderKey: bytes.Repeat([]byte{0x06}, 32), Sealed: []byte("sealed-key")}}
 
-	committed, err := shares.AppendLogEntry(t.Context(), entry)
+	committed, err := shares.AppendLogEntry(t.Context(), entry, seals)
 	if err != nil || !committed {
 		t.Fatalf("AppendLogEntry() = %v, %v, want true, nil", committed, err)
 	}
@@ -116,26 +116,19 @@ func TestShares_AppendLogEntry(t *testing.T) {
 	if got == nil || !bytes.Equal(got.GetShareRootId(), entry.ShareRootID) || !bytes.Equal(got.GetVaultId(), entry.VaultID) ||
 		!bytes.Equal(got.GetPrevHash(), entry.PrevHash) || !bytes.Equal(got.GetSubjectRootSignKey(), entry.SubjectKey) ||
 		!bytes.Equal(got.GetAuthorDeviceSignKey(), entry.AuthorKey) || got.GetVersion() != 2 || got.GetEpoch() != 1 ||
-		got.GetKind() != syncv1.ShareLogKind_SHARE_LOG_KIND_ADD_READER || !bytes.Equal(got.GetEncOwnerBody(), entry.OwnerBody) ||
+		got.GetKind() != syncv1.ShareLogKind_SHARE_LOG_KIND_REMOVE_READER || !bytes.Equal(got.GetEncOwnerBody(), entry.OwnerBody) ||
 		!bytes.Equal(got.GetEncShareBody(), entry.ShareBody) || !bytes.Equal(got.GetPrevKeySeal(), entry.PrevKeySeal) ||
-		!bytes.Equal(got.GetSignature(), entry.Signature) {
+		!bytes.Equal(got.GetKeyCommitment(), entry.KeyCommitment) || !bytes.Equal(got.GetSignature(), entry.Signature) {
 		t.Fatalf("converted wire entry mismatch: %+v", got)
 	}
-	if len(got.GetSeals()) != 2 || got.GetSeals()[0] != nil ||
-		!bytes.Equal(got.GetSeals()[1].GetReaderRootSignKey(), entry.Seals[1].ReaderKey) ||
-		!bytes.Equal(got.GetSeals()[1].GetSealed(), entry.Seals[1].Sealed) {
-		t.Errorf("seals = %+v, want [nil, seal]", got.GetSeals())
-	}
-
-	client.appendResp = &syncv1.AppendShareLogEntryResponse{Committed: false}
-	committed, err = shares.AppendLogEntry(t.Context(), nil)
-	if err != nil || committed || client.appendedEntry != nil {
-		t.Errorf("AppendLogEntry(nil) = %v, %v, entry=%v, want false, nil, nil", committed, err, client.appendedEntry)
+	if len(client.appendedSeals) != 1 || !bytes.Equal(client.appendedSeals[0].GetReaderRootSignKey(), seals[0].ReaderKey) ||
+		!bytes.Equal(client.appendedSeals[0].GetSealed(), seals[0].Sealed) {
+		t.Errorf("seals = %+v, want the one seal beside the entry", client.appendedSeals)
 	}
 
 	client.appendResp = nil
 	client.appendErr = syncprotocol.ErrReaderRefused
-	committed, err = shares.AppendLogEntry(t.Context(), entry)
+	committed, err = shares.AppendLogEntry(t.Context(), entry, seals)
 	if committed || !errors.Is(err, share.ErrReaderNotAdded) {
 		t.Errorf("AppendLogEntry(ErrReaderRefused) = %v, %v, want false, ErrReaderNotAdded", committed, err)
 	}
@@ -178,7 +171,6 @@ func TestShares_GetLog(t *testing.T) {
 	shareID := bytes.Repeat([]byte{0x21}, 16)
 	vaultID := bytes.Repeat([]byte{0x22}, 16)
 	chainBytes := []byte("owner-chain")
-	sealKey := bytes.Repeat([]byte{0x23}, 32)
 	wireEntry := &syncv1.ShareLogEntry{
 		ShareRootId:         shareID,
 		VaultId:             vaultID,
@@ -191,45 +183,46 @@ func TestShares_GetLog(t *testing.T) {
 		EncOwnerBody:        []byte("enc-owner"),
 		EncShareBody:        []byte("enc-share"),
 		PrevKeySeal:         []byte("prev-seal"),
-		Seals: []*syncv1.ShareSeal{
-			nil,
-			{ReaderRootSignKey: sealKey, Sealed: []byte("reader-seal")},
-		},
-		Signature: bytes.Repeat([]byte{0x27}, 64),
+		KeyCommitment:       bytes.Repeat([]byte{0x28}, 32),
+		Signature:           bytes.Repeat([]byte{0x27}, 64),
 	}
 
-	client := &stubShareClient{
-		logEntries: []*syncv1.ShareLogEntry{nil, wireEntry},
-		logChain:   chainBytes,
-	}
+	client := &stubShareClient{logResp: &syncv1.GetShareLogResponse{
+		Entries: []*syncv1.ShareLogEntry{nil, wireEntry}, OwnerChain: chainBytes,
+		ReaderSeal: &syncv1.ReaderSeal{Epoch: 2, Sealed: []byte("reader-seal")},
+	}}
 	shares := NewShares(client, &stubShareBlobReader{})
 
-	got, chain, err := shares.GetLog(t.Context(), shareID, 5)
+	page, err := shares.GetLog(t.Context(), shareID, 5)
 	if err != nil {
 		t.Fatalf("GetLog() error = %v", err)
 	}
 	if !bytes.Equal(client.logID, shareID) || client.logSinceVersion != 5 {
 		t.Errorf("GetShareLog args = (%x, %d), want (%x, 5)", client.logID, client.logSinceVersion, shareID)
 	}
-	if !bytes.Equal(chain, chainBytes) || len(got) != 2 || got[0] != nil {
-		t.Fatalf("GetLog() = (%+v, %q), want [nil, entry], %q", got, chain, chainBytes)
+	if !bytes.Equal(page.OwnerChain, chainBytes) || len(page.Entries) != 2 || page.Entries[0] != nil {
+		t.Fatalf("GetLog() = %+v, want [nil, entry] and the chain %q", page, chainBytes)
 	}
-	entry := got[1]
+	entry := page.Entries[1]
 	if !bytes.Equal(entry.ShareRootID, shareID) || !bytes.Equal(entry.VaultID, vaultID) ||
 		!bytes.Equal(entry.PrevHash, wireEntry.GetPrevHash()) || !bytes.Equal(entry.SubjectKey, wireEntry.GetSubjectRootSignKey()) ||
 		!bytes.Equal(entry.AuthorKey, wireEntry.GetAuthorDeviceSignKey()) || entry.Version != 3 || entry.Epoch != 2 ||
 		entry.Kind != share.LogRotate || !bytes.Equal(entry.OwnerBody, wireEntry.GetEncOwnerBody()) ||
 		!bytes.Equal(entry.ShareBody, wireEntry.GetEncShareBody()) || !bytes.Equal(entry.PrevKeySeal, wireEntry.GetPrevKeySeal()) ||
-		!bytes.Equal(entry.Signature, wireEntry.GetSignature()) {
+		!bytes.Equal(entry.KeyCommitment, wireEntry.GetKeyCommitment()) || !bytes.Equal(entry.Signature, wireEntry.GetSignature()) {
 		t.Errorf("converted log entry mismatch: %+v", entry)
 	}
-	if len(entry.Seals) != 2 || entry.Seals[0] != nil ||
-		!bytes.Equal(entry.Seals[1].ReaderKey, sealKey) || !bytes.Equal(entry.Seals[1].Sealed, []byte("reader-seal")) {
-		t.Errorf("converted seals = %+v", entry.Seals)
+	if page.Seal == nil || page.Seal.Epoch != 2 || !bytes.Equal(page.Seal.Sealed, []byte("reader-seal")) {
+		t.Errorf("seal = %+v, want the seal of epoch 2", page.Seal)
+	}
+
+	client.logResp = &syncv1.GetShareLogResponse{Entries: []*syncv1.ShareLogEntry{wireEntry}}
+	if page, err := shares.GetLog(t.Context(), shareID, 5); err != nil || page.Seal != nil {
+		t.Errorf("GetLog() without a reader seal = %+v, %v, want no seal", page.Seal, err)
 	}
 
 	client.logErr = syncprotocol.ShareEndedError{Version: 11}
-	_, _, err = shares.GetLog(t.Context(), shareID, 5)
+	_, err = shares.GetLog(t.Context(), shareID, 5)
 	if ended, ok := errors.AsType[share.EndedError](err); !ok || ended.Version != 11 {
 		t.Errorf("GetLog(ShareEndedError) = %v, want share.EndedError{Version: 11}", err)
 	}
@@ -401,15 +394,16 @@ func TestShareFormat_AndRevisionFormatShareMethods(t *testing.T) {
 		t.Fatal(err)
 	}
 	createEntry := &share.LogEntry{
-		ShareRootID: bytes.Repeat([]byte{0x51}, 16),
-		VaultID:     bytes.Repeat([]byte{0x52}, 16),
-		AuthorKey:   device.Public().Sign,
-		Version:     1,
-		Epoch:       0,
-		Kind:        share.LogCreate,
-		OwnerBody:   []byte("owner-body"),
-		ShareBody:   []byte("share-body"),
-		Signature:   bytes.Repeat([]byte{0x53}, 64),
+		ShareRootID:   bytes.Repeat([]byte{0x51}, 16),
+		VaultID:       bytes.Repeat([]byte{0x52}, 16),
+		AuthorKey:     device.Public().Sign,
+		Version:       1,
+		Epoch:         0,
+		Kind:          share.LogCreate,
+		OwnerBody:     []byte("owner-body"),
+		ShareBody:     []byte("share-body"),
+		Signature:     bytes.Repeat([]byte{0x53}, 64),
+		KeyCommitment: bytes.Repeat([]byte{0x54}, 32),
 	}
 	if err := format.CheckEntry(createEntry); err != nil {
 		t.Fatalf("CheckEntry(valid) error = %v", err)
