@@ -34,6 +34,7 @@ type vaultIndexPlan struct {
 	ServiceDir         string
 	ShouldRebuildIndex bool
 	VaultReaders       vaultport.VaultReaders
+	Moves              indexing.MoveExclusion
 	TextReaders        textport.Readers
 	HandleError        func(error)
 }
@@ -50,17 +51,28 @@ func cutNotes(c noteChunkPolicy) chunking.CutNotes {
 	return cutter
 }
 
-func setNoteCut(c noteChunkPolicy, scan *indexing.Scan) {
+func (c noteChunkPolicy) setNoteCut(scan *indexing.Scan) {
 	scan.Cut = cutNotes(c)
 	scan.ShouldRecut = c.Chunks.Get() > 0
 }
 
 func searchScan(c vaultIndexPlan, db *vaultIndex) indexing.Scan {
-	scan := indexing.NewScan(c.VaultReaders, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), db.Sources())
-	setNoteCut(c.ChunkPolicy, &scan)
+	gone := newGoneVersions(c.Moves, db, vaultconfig.Options{ServiceDir: c.ServiceDir})
+	return createScan(c.VaultReaders, db, c.ChunkPolicy.setNoteCut, gone).SetRebuild(c.ShouldRebuildIndex)
+}
+
+func createScan(walking vaultport.VaultReaders, db *vaultIndex, setCut func(*indexing.Scan), gone indexing.GoneVersions) indexing.Scan {
+	scan := indexing.NewScan(
+		walking,
+		db.Vaults(),
+		db.Notes(),
+		db.NoteQueries(),
+		db.Maintenance(),
+		db.Sources(),
+	)
+	setCut(&scan)
 	scan.Walks = &db.Walks
-	orphans := newOrphanVersions(db, vaultconfig.Options{ServiceDir: c.ServiceDir})
-	return indexing.NewScanWithVersions(scan, orphans).SetRebuild(c.ShouldRebuildIndex)
+	return indexing.NewScanWithVersions(scan, gone)
 }
 
 func readWholeVault(c vaultIndexPlan,
@@ -113,7 +125,7 @@ func indexTexts(
 	index := indexing.NewIndex(indexing.IndexDeps{
 		Readers: c.VaultReaders, Sources: db.Sources(), Records: db.Sources(), Backlog: db.Sources(), Lookup: db.Sources(),
 		Texts: c.TextReaders, Sizes: cutter.Sizes, Legibility: cutter.Legibility, ShouldRebuildIndex: c.ShouldRebuildIndex,
-		Versions: newOrphanVersions(db, vaultconfig.Options{ServiceDir: c.ServiceDir}),
+		Versions: newGoneVersions(c.Moves, db, vaultconfig.Options{ServiceDir: c.ServiceDir}),
 	})
 	return indexing.NewHandlingIndex(index, c.HandleError, readNote), nil
 }

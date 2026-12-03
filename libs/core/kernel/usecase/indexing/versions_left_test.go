@@ -11,6 +11,7 @@ import (
 	textdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/text"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/textfake"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
@@ -31,7 +32,7 @@ type versionScene struct {
 	db      *scanIndex
 	v       domain.Vault
 	folders *textfake.Folders
-	orphans textversion.TrashVersions
+	orphans indexing.GoneVersions
 }
 
 func newVersionScene(t *testing.T, notes map[string]string) *versionScene {
@@ -40,7 +41,10 @@ func newVersionScene(t *testing.T, notes map[string]string) *versionScene {
 	folders := &textfake.Folders{}
 	return &versionScene{
 		db: db, v: vaulttest.NewVault(t, notes), folders: folders,
-		orphans: textversion.NewTrashVersions(version.NewIndexVersions(db.TextVersions()), folders),
+		orphans: indexing.NewGoneVersions(
+			textversion.NewTrashVersions(version.NewIndexVersions(db.TextVersions()), folders),
+			vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()},
+		),
 	}
 }
 

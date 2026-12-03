@@ -72,18 +72,18 @@ func (u Remove) moveToTrash(ctx context.Context, v domain.Vault, path string, ba
 		return res, err
 	}
 
-	target, err := u.moveFilesToTrash(ctx, v, path, baseline)
+	release, err := u.writers.LockMove(ctx, v)
 	if err != nil {
 		return res, err
 	}
-	res.Trashed = target
-
-	// The text versions of a recording, a scan or a proofread text travel with
-	// the file, so moving it out of the trash brings them back.
-	var filingErr error
-	if target != "" {
-		filingErr = u.filer.MoveVersions(ctx, v.ID, path, target)
+	target, err := u.moveFilesToTrash(ctx, v, path, baseline)
+	if err != nil {
+		release()
+		return res, err
 	}
+	res.Trashed = target
+	filingErr := u.moveVersions(ctx, v, path, target)
+	release()
 
 	indexPaths, inside := getIndexPaths(went, path)
 	// The file is in the trash from here on, so the index update result is reported
@@ -110,6 +110,15 @@ func (u Remove) moveFilesToTrash(ctx context.Context, v domain.Vault, path strin
 		return "", err
 	}
 	return target, nil
+}
+
+// moveVersions files the text versions of a recording, a scan or a proofread text with the file in the
+// trash, so moving it out of the trash brings them back.
+func (u Remove) moveVersions(ctx context.Context, v domain.Vault, path, target string) error {
+	if target == "" {
+		return nil
+	}
+	return u.filer.MoveVersions(ctx, v.ID, path, target)
 }
 
 func getIndexPaths(went []domain.FileStat, path string) ([]string, map[string]bool) {

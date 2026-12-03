@@ -9,6 +9,7 @@ import (
 	textdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/text"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/derivedfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/sourceport"
@@ -30,6 +31,7 @@ type movedVersionsScene struct {
 	version domain.TextVersion
 	refresh indexing.Refresh
 	done    chan struct{}
+	held    chan struct{}
 }
 
 func newMovedVersionsScene(t *testing.T) *movedVersionsScene {
@@ -46,7 +48,7 @@ func newMovedVersionsScene(t *testing.T) *movedVersionsScene {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &movedVersionsScene{wiring: wiring, db: db, v: v, files: files, done: make(chan struct{})}
+	s := &movedVersionsScene{wiring: wiring, db: db, v: v, files: files, done: make(chan struct{}), held: make(chan struct{})}
 	s.version = domain.TextVersion{
 		Path: entropyTalk, PluginID: "md.example.transcriber", Key: "transcript", Kind: "transcript", File: "transcript.jsonl",
 		InputHash: "input", TextHash: "text", CreateTime: time.Date(2026, 4, 2, 10, 0, 0, 0, time.UTC),
@@ -58,8 +60,8 @@ func newMovedVersionsScene(t *testing.T) *movedVersionsScene {
 		t.Fatal(err)
 	}
 	s.refresh = indexing.NewRefreshFrom(indexing.RefreshDeps{
-		Readers: wiring.Readers, Vaults: db.Vaults(), Notes: db.Notes(), Queries: db.Sources(), Sources: db.Sources(),
-		Versions: newOrphanVersions(db, wiring.Options), Now: wiring.Clock, Ledger: db.Ledger,
+		Readers: wiring.Readers, Vaults: db.Vaults(), Notes: db.Notes(), Queries: db.Sources(), Sources: db.Sources(), Now: wiring.Clock,
+		Ledger: db.Ledger, Versions: newGoneVersions(heldMoves{VaultWriters: wiring.Writers, held: s.held}, db, wiring.Options),
 	})
 	if _, err := s.refresh.Execute(t.Context(), v, []string{entropyTalk}); err != nil {
 		t.Fatal(err)
@@ -75,7 +77,10 @@ func (s *movedVersionsScene) refreshDuringMove(t *testing.T, from string) {
 			t.Errorf("the refresh of %s failed: %v", from, err)
 		}
 	}()
-	<-s.done
+	select {
+	case <-s.done:
+	case <-s.held:
+	}
 }
 
 func (s *movedVersionsScene) requireVersionAt(t *testing.T, path string) {
@@ -91,6 +96,17 @@ func (s *movedVersionsScene) requireVersionAt(t *testing.T, path string) {
 	if _, err := s.files.ReadTextFile(t.Context(), s.version.PluginID, s.version.File); errors.Is(err, textdomain.ErrNoText) {
 		t.Errorf("the folder of %s lost the transcript of %s", s.version.PluginID, entropyTalk)
 	}
+}
+
+// heldMoves tells when a deletion of text versions starts waiting for the moves in progress.
+type heldMoves struct {
+	vaultwriter.VaultWriters
+	held chan struct{}
+}
+
+func (m heldMoves) ExcludeMoves(ctx context.Context, v domain.Vault) (func(), error) {
+	close(m.held)
+	return m.VaultWriters.ExcludeMoves(ctx, v)
 }
 
 // versionsMovedDuringRefresh files the text versions of a moved path once the refresh of that path has run.

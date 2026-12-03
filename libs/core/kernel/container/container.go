@@ -207,7 +207,7 @@ func buildVaultSearch(c Config, exec *PluginExecution, prefs *PluginPreferences,
 	plan := vaultIndexPlan{
 		ChunkPolicy: noteChunkPolicy{Chunks: res.Chunks, Profiles: exec.Runtime.Resolver},
 		ServiceDir:  c.ServiceDir, ShouldRebuildIndex: c.ShouldRebuildIndex,
-		VaultReaders: base.Readers, TextReaders: getTextReaders(res.TextReaders, texts), HandleError: settings.HandleError,
+		VaultReaders: base.Readers, Moves: base.Writers, TextReaders: getTextReaders(res.TextReaders, texts), HandleError: settings.HandleError,
 	}
 	base.SyncSetting = syncSetting(settings)
 	base = setVaultSearch(base, plan.ChunkPolicy)
@@ -217,7 +217,7 @@ func buildVaultSearch(c Config, exec *PluginExecution, prefs *PluginPreferences,
 
 func setVaultSearch(v vaultParts, chunks noteChunkPolicy) vaultParts {
 	v.CutNotes = cutNotes(chunks)
-	v.SetNoteCut = func(scan *indexing.Scan) { setNoteCut(chunks, scan) }
+	v.SetNoteCut = chunks.setNoteCut
 	return v
 }
 

@@ -128,25 +128,21 @@ func createVaultOpener(c vaultParts, db *vaultIndex) *indexing.VaultOpener {
 func createVaultOpenerWith(c vaultParts,
 	db *vaultIndex, walking vaultport.VaultReaders, watcher indexing.VaultWatcher,
 ) *indexing.VaultOpener {
-	scan := indexing.NewScan(walking, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), db.Sources())
-	c.SetNoteCut(&scan)
-	scan.Walks = &db.Walks
-
-	orphans := newOrphanVersions(db, c.Options)
+	gone := newGoneVersions(c.Writers, db, c.Options)
 	buffered := &indexnote.BufferedNoteRepository{NoteRepository: db.Notes()}
-	return indexing.ConfigureVaultOpener(watcher, indexing.NewScanWithVersions(scan, orphans), buffered, createRefresh(c, db, buffered),
-		indexing.NewSweepVersions(c.Readers, db.Sources(), orphans, note.TrashDir))
+	return indexing.ConfigureVaultOpener(watcher, createScan(walking, db, c.SetNoteCut, gone), buffered, createRefresh(c, db, buffered),
+		indexing.NewSweepVersions(c.Readers, db.Sources(), gone, note.TrashDir))
 }
 
 func createRefresh(c vaultParts, db *vaultIndex, notes noteport.NoteRepository) indexing.Refresh {
 	return indexing.NewRefreshFrom(indexing.RefreshDeps{
 		Readers: c.Readers, Vaults: db.Vaults(), Notes: notes, Queries: db.Sources(), Sources: db.Sources(),
-		Versions: newOrphanVersions(db, c.Options), Now: c.Clock, Cut: c.CutNotes, Ledger: db.Ledger,
+		Versions: newGoneVersions(c.Writers, db, c.Options), Now: c.Clock, Cut: c.CutNotes, Ledger: db.Ledger,
 	})
 }
 
-func newOrphanVersions(db *vaultIndex, options vaultconfig.Options) textversion.TrashVersions {
-	return textversion.NewTrashVersions(db.Versions, derivedfile.TextStores{Options: options})
+func newGoneVersions(moves indexing.MoveExclusion, db *vaultIndex, options vaultconfig.Options) indexing.GoneVersions {
+	return indexing.NewGoneVersions(textversion.NewTrashVersions(db.Versions, derivedfile.TextStores{Options: options}), moves)
 }
 
 func newTextVersions(options vaultconfig.Options, plugins textversion.TextPlugins, clock machineport.Clock, db *vaultIndex) *textVersions {

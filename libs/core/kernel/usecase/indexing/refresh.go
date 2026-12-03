@@ -33,7 +33,7 @@ type Refresh struct {
 	notes    noteport.NoteRepository
 	queries  RemovalLookup
 	sources  sourceport.SourceRepository
-	versions OrphanVersions
+	versions GoneVersions
 	now      machineport.Clock
 
 	Cut chunking.CutNotes
@@ -126,14 +126,14 @@ func (u Refresh) isRecent(mtime time.Time) bool {
 // RefreshDeps are what NewRefreshFrom builds a Refresh over: the vault readers, the vault repository, the note
 // repository, what the index holds about sources, the source repository that deletes the rows of other files, the clock
 // that identifies recently modified notes, the sizes the notes are cut at, and the ledger the refreshes of one index share.
-// Versions deletes the text versions of the files a refresh finds removed; nil deletes none.
+// Versions deletes the text versions of the files a refresh finds removed; the zero value deletes none.
 type RefreshDeps struct {
 	Readers  vaultport.VaultReaders
 	Vaults   indexport.VaultRepository
 	Notes    noteport.NoteRepository
 	Queries  RemovalLookup
 	Sources  sourceport.SourceRepository
-	Versions OrphanVersions
+	Versions GoneVersions
 	Now      machineport.Clock
 	Cut      chunking.CutNotes
 	Ledger   *Ledger
@@ -141,13 +141,9 @@ type RefreshDeps struct {
 
 // NewRefreshFrom creates a Refresh that cuts notes at deps.Cut and records recent notes in deps.Ledger.
 func NewRefreshFrom(deps RefreshDeps) Refresh {
-	versions := deps.Versions
-	if versions == nil {
-		versions = noOrphanVersions{}
-	}
 	return Refresh{
 		readers: deps.Readers, vaults: deps.Vaults, notes: deps.Notes, queries: deps.Queries, sources: deps.Sources,
-		now: deps.Now, Cut: deps.Cut, Ledger: deps.Ledger, versions: versions,
+		now: deps.Now, Cut: deps.Cut, Ledger: deps.Ledger, versions: deps.Versions,
 	}
 }
 
@@ -227,7 +223,7 @@ func (u Refresh) removeGone(ctx context.Context, v domain.Vault, res RefreshResu
 		return fmt.Errorf("the sources of the removed notes of %s cannot be removed from the index: %w", v.Name, err)
 	}
 	// Only a path with nothing at it has left the vault.
-	if err := deleteOrphanVersions(ctx, u.versions, v, res.Removed); err != nil {
+	if err := u.versions.deletePaths(ctx, u.readers, v, res.Removed); err != nil {
 		return fmt.Errorf("the text versions of the removed files of %s cannot be removed: %w", v.Name, err)
 	}
 	return nil

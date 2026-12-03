@@ -20,23 +20,27 @@ type IndexedPaths interface {
 type SweepVersions struct {
 	readers  vaultport.VaultReaders
 	sources  IndexedPaths
-	versions OrphanVersions
+	versions GoneVersions
 	trash    string
 }
 
 // NewSweepVersions returns the sweep over the vault readers, the paths the index holds and the
 // versions it deletes. Versions under the trash folder are not deleted: restoring a file from the trash restores them.
-func NewSweepVersions(readers vaultport.VaultReaders, sources IndexedPaths, versions OrphanVersions, trash string) *SweepVersions {
+func NewSweepVersions(readers vaultport.VaultReaders, sources IndexedPaths, versions GoneVersions, trash string) *SweepVersions {
 	return &SweepVersions{readers: readers, sources: sources, versions: versions, trash: trash}
 }
 
 // Execute deletes the versions of every path the index and the vault no longer hold.
 func (u *SweepVersions) Execute(ctx context.Context, v domain.Vault) error {
+	return u.versions.deleteAllExcept(ctx, v, func() ([]string, error) { return u.getPresentPaths(ctx, v) })
+}
+
+func (u *SweepVersions) getPresentPaths(ctx context.Context, v domain.Vault) ([]string, error) {
 	present := []string{u.trash}
 	for _, kind := range []domain.SourceKind{domain.KindNote, domain.KindFile} {
 		stats, err := u.sources.GetFileStats(ctx, v.ID, kind)
 		if err != nil {
-			return fmt.Errorf("read the index of %s: %w", v.Name, err)
+			return nil, fmt.Errorf("read the index of %s: %w", v.Name, err)
 		}
 		for path := range stats {
 			present = append(present, path)
@@ -45,16 +49,13 @@ func (u *SweepVersions) Execute(ctx context.Context, v domain.Vault) error {
 	// A file no pass has recorded yet is still in the vault.
 	reader, err := u.readers.Open(v)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if err := reader.WalkFiles(ctx, func(ref domain.FileStat) error {
 		present = append(present, ref.Path)
 		return nil
 	}); err != nil {
-		return fmt.Errorf("walk %s: %w", v.Name, err)
+		return nil, fmt.Errorf("walk %s: %w", v.Name, err)
 	}
-	if err := u.versions.DeleteUnder(ctx, v, "", present); err != nil {
-		return fmt.Errorf("delete the text versions %s no longer holds: %w", v.Name, err)
-	}
-	return nil
+	return present, nil
 }
