@@ -1124,16 +1124,16 @@ func TestAssignCardIDsInternalsAndErrors(t *testing.T) {
 	errBoom := errors.New("boom")
 
 	// Test AssignCardIDs: nil notes, ListPathsOfType error, deck read error followed by valid deck.
-	ac := NewAssignCardIDs(nil, nil, nil)
+	ac := cards.NewAssignCardIDs(nil, nil, nil)
 	resNil, err := ac.Execute(ctx, v)
 	if err != nil || len(resNil.Unwritten) != 0 {
 		t.Fatalf("expected empty result when notes is nil, got %+v, %v", resNil, err)
 	}
-	acErr := NewAssignCardIDs(stubNoteQueries{pathsErr: map[domain.NoteType]error{format.TypeDeck: errBoom}}, nil, nil)
+	acErr := cards.NewAssignCardIDs(stubNoteQueries{pathsErr: map[domain.NoteType]error{format.TypeDeck: errBoom}}, nil, nil)
 	if _, err := acErr.Execute(ctx, v); !errors.Is(err, errBoom) {
 		t.Fatalf("expected ListPathsOfType error from AssignCardIDs, got %v", err)
 	}
-	acReadErr := NewAssignCardIDs(
+	acReadErr := cards.NewAssignCardIDs(
 		stubNoteQueries{paths: map[domain.NoteType][]string{format.TypeDeck: {"Broken.md"}}},
 		cards.NewRead(stubVaultReaders{openErr: errBoom}, nil), nil,
 	)
@@ -1146,7 +1146,7 @@ func TestAssignCardIDsInternalsAndErrors(t *testing.T) {
 		"NotADeck.md":   "plain note\n",
 		"decks/Good.md": "---\ntype: deck\n---\n\n## One\n\n[[Term]]\n\n### Front\n\nhi\n",
 	})
-	acMulti := NewAssignCardIDs(
+	acMulti := cards.NewAssignCardIDs(
 		stubNoteQueries{
 			paths: map[domain.NoteType][]string{
 				format.TypeDeck: {"Missing.md", "NotADeck.md", "decks/Good.md"},
@@ -1424,13 +1424,13 @@ func TestUseCasesSchedulesAndSessionInternals(t *testing.T) {
 	dayCountCache := &stubScheduleStore{}
 	probs := stubProblemQueries{}
 	reviewSet, scheduleSet, countSet := NewUseCases(Config{
-		Schedules:     schedCache,
-		DayCounts:     dayCountCache,
-		Day:           review.Day{Starts: 3 * time.Hour, In: nil},
-		Now:           newFakeClock(now),
-		Cores:         4,
-		Scheduler:     stubAlgorithm{},
-		NewDeckWriter: func(IndexUpdate) ports.DeckWriter { return nil },
+		Schedules:         schedCache,
+		DayCounts:         dayCountCache,
+		Day:               review.Day{Starts: 3 * time.Hour, In: nil},
+		Now:               newFakeClock(now),
+		Cores:             4,
+		Scheduler:         stubAlgorithm{},
+		NewCardIDAssigner: func(IndexUpdate) ports.CardIDAssigner { return nil },
 	}, func(index IndexUpdate, day review.Day) (presets.UseCases, OpenPresetReads) {
 		cfg := presets.Config{Problems: probs, Index: index, Day: day, Now: newFakeClock(now)}
 		return presets.NewUseCases(cfg), presets.NewOpenReads(cfg)
@@ -1598,16 +1598,16 @@ func TestUseCasesSchedulesAndSessionInternals(t *testing.T) {
 		t.Fatalf("expected zero Schedule and 4 intervals for new card in queueCards, got %+v", queued)
 	}
 
-	acFail := NewAssignCardIDs(stubNoteQueries{pathsErr: map[domain.NoteType]error{format.TypeDeck: errBoom}}, nil, nil)
+	acFail := cards.NewAssignCardIDs(stubNoteQueries{pathsErr: map[domain.NoteType]error{format.TypeDeck: errBoom}}, nil, nil)
 	if _, err := NewSession(acFail, ListReviewCards{}, Schedules{}, presets.OpenReads{}, dayLoc, newFakeClock(now)).Execute(ctx, v, Scope{}); !errors.Is(err, errBoom) {
 		t.Fatalf("expected cardIDs error in Session.Execute, got %v", err)
 	}
 	rcFail := NewListReviewCards(nil, stubNoteQueries{hasErr: errBoom}, cards.NewRead(nil, nil))
-	if _, err := NewSession(AssignCardIDs{}, rcFail, Schedules{}, presets.OpenReads{}, dayLoc, newFakeClock(now)).Execute(ctx, v, Scope{}); !errors.Is(err, errBoom) {
+	if _, err := NewSession(cards.AssignCardIDs{}, rcFail, Schedules{}, presets.OpenReads{}, dayLoc, newFakeClock(now)).Execute(ctx, v, Scope{}); !errors.Is(err, errBoom) {
 		t.Fatalf("expected reviewCards error in Session.Execute, got %v", err)
 	}
 	rcEmptyOk := NewListReviewCards(stubVaultReaders{}, stubNoteQueries{has: true}, cards.NewRead(stubVaultReaders{}, nil))
-	if _, err := NewSession(AssignCardIDs{}, rcEmptyOk, sPlain, presets.OpenReads{}, dayLoc, newFakeClock(now)).Execute(ctx, v, Scope{}); !errors.Is(err, errBoom) {
+	if _, err := NewSession(cards.AssignCardIDs{}, rcEmptyOk, sPlain, presets.OpenReads{}, dayLoc, newFakeClock(now)).Execute(ctx, v, Scope{}); !errors.Is(err, errBoom) {
 		t.Fatalf("expected log.Read error in Session.Execute, got %v", err)
 	}
 
@@ -1627,7 +1627,7 @@ func TestUseCasesSchedulesAndSessionInternals(t *testing.T) {
 		Now:     newFakeClock(now),
 	})
 	schedEnvFail := NewSchedules(env.Ports.Logs, review.NewFSRS(), dayLoc, rcEnv, presetsFail)
-	if _, err := NewSession(AssignCardIDs{}, rcEnv, schedEnvFail, presetsFail, dayLoc, newFakeClock(now)).Execute(ctx, env.Vault, Scope{}); !errors.Is(err, errBoom) {
+	if _, err := NewSession(cards.AssignCardIDs{}, rcEnv, schedEnvFail, presetsFail, dayLoc, newFakeClock(now)).Execute(ctx, env.Vault, Scope{}); !errors.Is(err, errBoom) {
 		t.Fatalf("expected assignment error in Session.Execute, got %v", err)
 	}
 
@@ -1660,7 +1660,7 @@ func TestUseCasesSchedulesAndSessionInternals(t *testing.T) {
 		Day:     dayLoc,
 	})
 	schedTwo := NewSchedules(envTwo.Ports.Logs, review.NewFSRS(), dayLoc, rcTwo, presetsTwo)
-	sessTwo := NewSession(AssignCardIDs{}, rcTwo, schedTwo, presetsTwo, dayLoc, newFakeClock(now))
+	sessTwo := NewSession(cards.AssignCardIDs{}, rcTwo, schedTwo, presetsTwo, dayLoc, newFakeClock(now))
 	resTwo, err := sessTwo.Execute(ctx, envTwo.Vault, Scope{Preset: "P.md", IsNamed: true})
 	if err != nil || len(resTwo.Queue) != 2 {
 		t.Fatalf("expected 2 cards (1 due + 1 new) for named preset session, got %+v, %v", resTwo, err)

@@ -1,4 +1,4 @@
-package flashcards
+package cards
 
 import (
 	"context"
@@ -27,26 +27,21 @@ func NewAssignCardIDs(notes ports.TypePathQueries, read ports.DeckReader, write 
 	return AssignCardIDs{notes: notes, read: read, write: write}
 }
 
-// AssignCardIDsResult is what the assigning of card ids came to: the decks it could not write.
-type AssignCardIDsResult struct {
-	Unwritten []string
-}
-
 // Execute writes every deck of the vault that holds a card with no card id.
 //
 // A deck that could not be written is left as it is and is not an error: the
 // editor may be saving it, and the vault's write lock lives in one process. Its
 // cards are left out of this session and marked at the next, and it is named in
-func (u AssignCardIDs) Execute(ctx context.Context, v domain.Vault) (AssignCardIDsResult, error) {
+func (u AssignCardIDs) Execute(ctx context.Context, v domain.Vault) (ports.AssignedCardIDs, error) {
 	if u.notes == nil {
-		return AssignCardIDsResult{Unwritten: nil}, nil
+		return ports.AssignedCardIDs{Unwritten: nil}, nil
 	}
 	paths, err := u.notes.ListPathsOfType(ctx, v.ID, format.TypeDeck)
 	if err != nil {
-		return AssignCardIDsResult{}, err
+		return ports.AssignedCardIDs{}, err
 	}
 
-	var out AssignCardIDsResult
+	var out ports.AssignedCardIDs
 	for _, path := range paths {
 		deck, err := u.read.ReadDeck(ctx, v, path)
 		if err != nil || deck.Outcome != edit.Ok || !hasCardWithoutID(deck.Body) {
