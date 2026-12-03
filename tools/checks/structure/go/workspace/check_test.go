@@ -2,7 +2,9 @@
 package workspace
 
 import (
+	"encoding/json"
 	"os"
+	"slices"
 	"testing"
 
 	adapterbuildsnousecase "github.com/jiva-studio/numen/tools/checks/structure/go/adapter-builds-no-use-case"
@@ -76,6 +78,9 @@ func TestWorkspaceRules(t *testing.T) {
 	if testing.Short() {
 		t.Skip("loads and type-checks the modules of the workspace")
 	}
+	if marked, rules := listMarkedChecks(t), listRuleNames(); !slices.Equal(marked, rules) {
+		t.Fatalf("the checks marked workspace in tools/checks/rules.json are %v, the rules here are %v", marked, rules)
+	}
 	var workspace load.WorkspacePackages
 	selected := 0
 	for _, one := range listRules() {
@@ -96,4 +101,38 @@ func TestWorkspaceRules(t *testing.T) {
 
 func TestMain(m *testing.M) {
 	os.Exit(load.RunTests(m))
+}
+
+func listRuleNames() []string {
+	var names []string
+	for _, one := range listRules() {
+		names = append(names, one.name)
+	}
+	slices.Sort(names)
+	return names
+}
+
+func listMarkedChecks(t *testing.T) []string {
+	t.Helper()
+	raw, err := os.ReadFile("../../../rules.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var registry struct {
+		Checks []struct {
+			Target    string `json:"target"`
+			Workspace bool   `json:"workspace"`
+		} `json:"checks"`
+	}
+	if err := json.Unmarshal(raw, &registry); err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, check := range registry.Checks {
+		if check.Workspace {
+			names = append(names, check.Target)
+		}
+	}
+	slices.Sort(names)
+	return names
 }
