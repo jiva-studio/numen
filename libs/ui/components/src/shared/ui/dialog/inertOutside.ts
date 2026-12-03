@@ -17,3 +17,11 @@ export function makeOutsideInert(element: HTMLElement): () => void {
     for (const one of changed) one.inert = false
   }
 }
+
+/** Whether the element or one of its ancestors is inert. */
+export function isInert(element: HTMLElement): boolean {
+  for (let node: HTMLElement | null = element; node !== null; node = node.parentElement) {
+    if (node.inert) return true
+  }
+  return false
+}
