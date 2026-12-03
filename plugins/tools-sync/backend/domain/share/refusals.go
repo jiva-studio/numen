@@ -3,6 +3,7 @@ package share
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -113,3 +114,13 @@ func (e RateLimitedError) Error() string {
 	return fmt.Sprintf("the share is rate limited for %s", e.RetryAfter)
 }
 func (e RateLimitedError) Unwrap() error { return e.Cause }
+
+// RotationPendingError names the shared folders that still wait for a new key; it is ErrRotationPending.
+type RotationPendingError struct {
+	Folders []string
+}
+
+func (e RotationPendingError) Error() string {
+	return fmt.Sprintf("%s: %s", ErrRotationPending, strings.Join(e.Folders, ", "))
+}
+func (e RotationPendingError) Unwrap() error { return ErrRotationPending }

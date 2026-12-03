@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	hostdomain "github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/healthkey"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	domain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/subscription"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
@@ -26,6 +28,7 @@ const (
 	keyEpochUntrusted         = "restore-epoch-untrusted"
 	keyDiverged               = "restore-diverged"
 	keyRejected               = "storage-rejected"
+	keyRotationPending        = "share-rotation-pending"
 
 	keyOtherIdentity = "other-identity"
 
@@ -52,6 +55,7 @@ func (r reporter) settle(ctx context.Context, id hostdomain.VaultID, err error) 
 	var quota transfer.QuotaExceededError
 	var restricted transfer.AccountRestrictedError
 	var notReady transfer.BlobNotReadyError
+	var pending share.RotationPendingError
 	switch {
 	case errors.Is(err, transfer.ErrUploadReservationsFull):
 		if err := r.health.Clear(ctx, getKey(keyStorageFull, id)); err != nil {
@@ -73,6 +77,8 @@ func (r reporter) settle(ctx context.Context, id hostdomain.VaultID, err error) 
 		return domain.ErrWritesRefused
 	case errors.Is(err, transfer.ErrWriteNotAllowed):
 		return r.raise(ctx, domain.WarningKey, r.getRefusedText(ctx))
+	case errors.As(err, &pending):
+		return r.raise(ctx, getKey(keyRotationPending, id), GetRotationPendingText(pending.Folders))
 	case errors.As(err, &notReady):
 		return nil
 	}
@@ -189,4 +195,16 @@ func GetRejectedText(count int) string {
 		return "1 file is not synced: the cloud storage rejected it"
 	}
 	return fmt.Sprintf("%d files are not synced: the cloud storage rejected them", count)
+}
+
+// GetRotationPendingText is what the warning of shared folders that wait for a new key says.
+func GetRotationPendingText(folders []string) string {
+	quoted := make([]string, len(folders))
+	for i, folder := range folders {
+		quoted[i] = strconv.Quote(folder)
+	}
+	if len(folders) == 1 {
+		return fmt.Sprintf("The shared folder %s needs a new key before notes are sent; Numen Sync tries again on the next sync", quoted[0])
+	}
+	return fmt.Sprintf("The shared folders %s need a new key before notes are sent; Numen Sync tries again on the next sync", strings.Join(quoted, ", "))
 }

@@ -17,19 +17,22 @@ func (p *pass) rotateDueKeys(ctx context.Context) error {
 			return err
 		}
 	}
-	if !isDue {
-		return nil
+	if isDue {
+		shares, err := p.use.steps.Shares.Execute(ctx, p.id)
+		if err != nil {
+			return err
+		}
+		p.shares = shares
 	}
-	shares, err := p.use.steps.Shares.Execute(ctx, p.id)
-	if err != nil {
-		return err
-	}
-	p.shares = shares
-	for _, root := range shares {
-		// A due share still marked holds every write of the pass: a new revision would go under the key the revoked device holds.
+	var pending []string
+	for _, root := range p.shares {
 		if root.IsRotationDue() {
-			return share.ErrRotationPending
+			pending = append(pending, root.Folder)
 		}
 	}
-	return nil
+	if len(pending) == 0 {
+		return p.use.reports.health.Clear(ctx, getKey(keyRotationPending, p.id))
+	}
+	// A share still due holds every write of the pass: a new revision would go under the key the revoked device holds.
+	return share.RotationPendingError{Folders: pending}
 }
