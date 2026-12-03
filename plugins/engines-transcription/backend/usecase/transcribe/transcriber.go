@@ -136,7 +136,6 @@ func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path stri
 		return false, err
 	}
 	go func() {
-		defer t.setBackground(taskID, false)
 		// Run reports a failure as the task's error.
 		// gomutants:disable-next-line BRANCH_IF,CONDITIONALS_NEGATION reason="best-effort stderr diagnostic log does not affect transcription control flow"
 		if err := t.runTranscription(context.WithoutCancel(ctx), key, claimed, path, func(ctx context.Context) ([]byte, error) {
@@ -150,6 +149,7 @@ func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path stri
 
 func (t *Transcriber) runTranscription(ctx context.Context, key string, vault domain.VaultID, path string, read readRecording) error {
 	defer t.wg.Done()
+	defer t.setBackground(getTaskID(vault, path), false)
 	release := sync.OnceFunc(func() { t.releaseClaim(key) })
 	defer release()
 	ctx, cancel := t.withClosing(ctx)
