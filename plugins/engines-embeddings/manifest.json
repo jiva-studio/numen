@@ -7,7 +7,7 @@
   "capabilities": ["search.source"],
   "targets": ["desktop.editor"],
   "contributes": { "category": "engines" },
-  "permissions": ["vault:read", "index:read"],
+  "permissions": ["vault:read", "index:read", "dependency:fetch"],
   "compute": { "accelerator": true, "threads": true },
   "dependencies": [
     {

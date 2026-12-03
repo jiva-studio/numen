@@ -59,6 +59,11 @@ const (
 	// plugin never sees the QR text or the confirmation code.
 	PermissionIdentityLink = "identity:link"
 
+	// PermissionDependencyFetch allows asking the host to download a file from an https address the plugin
+	// names, with a checksum or without, into the folder of downloaded dependencies shared by all plugins. It
+	// does not restrict network requests of the plugin itself.
+	PermissionDependencyFetch = "dependency:fetch"
+
 	// PermissionConnectionsUse is the start of the permission connections:use:<operation>, which allows
 	// calling the operation through every connection that serves it, and listing those connections and the
 	// values of their row fields. No setting of rows of the plugin lists the operation.
@@ -75,7 +80,7 @@ func ListPluginPermissions() []string {
 	return []string{
 		PermissionVaultRead, PermissionVaultWrite, PermissionVaultManage, PermissionLinkOpen,
 		PermissionIndexRead, PermissionSearchPolicy, PermissionWindowFocus, PermissionPluginsRead,
-		PermissionLogsRead, PermissionIdentity, PermissionIdentityLink,
+		PermissionLogsRead, PermissionIdentity, PermissionIdentityLink, PermissionDependencyFetch,
 	}
 }
 

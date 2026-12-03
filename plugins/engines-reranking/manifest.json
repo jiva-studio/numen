@@ -5,6 +5,7 @@
   "protocol": 1,
   "description": "Reranks search results with a model on this machine",
   "targets": ["desktop.editor"],
+  "permissions": ["dependency:fetch"],
   "contributes": {
     "category": "engines",
     "operations": [

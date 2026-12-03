@@ -26,7 +26,7 @@ func getProcedurePermissions() map[string]string {
 
 func getHostPermissions() map[string]string {
 	return map[string]string{
-		numenv1connect.HostDependencyServiceFetchModelFileProcedure:    noPermission,
+		numenv1connect.HostDependencyServiceFetchModelFileProcedure:    manifest.PermissionDependencyFetch,
 		numenv1connect.HostDependencyServiceFetchDependencyProcedure:   noPermission,
 		numenv1connect.ConnectionCallServiceCallProcedure:              noPermission,
 		numenv1connect.ConnectionCallServiceCancelCallProcedure:        noPermission,
