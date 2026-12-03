@@ -1,12 +1,11 @@
 ---
-/** Wraps a hero screenshot with a play button and a modal video lightbox. */
+/** Wraps a hero screenshot with a corner play button and a modal video lightbox. */
 interface Props {
   src: string
-  duration?: string
   label?: string
 }
 
-const { src, duration = '0:51', label = 'Watch demo' } = Astro.props
+const { src, label = 'Watch demo' } = Astro.props
 ---
 
 <div class="hero-video">
@@ -15,14 +14,13 @@ const { src, duration = '0:51', label = 'Watch demo' } = Astro.props
     type="button"
     class="hero-video__trigger"
     data-promo-open
-    aria-label={`${label} (${duration})`}
+    aria-label={label}
   >
     <span class="hero-video__pill">
-      <svg class="hero-video__icon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <svg class="hero-video__icon" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
         <path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11.02-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14Z" />
       </svg>
       <span class="hero-video__label">{label}</span>
-      <span class="hero-video__duration">{duration}</span>
     </span>
   </button>
 </div>
