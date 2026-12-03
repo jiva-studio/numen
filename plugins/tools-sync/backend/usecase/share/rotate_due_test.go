@@ -114,7 +114,7 @@ func TestSyncVault_RotatesTheKeyOfAShareWhoseReaderRevokedADeviceAndTheRevokedDe
 	}
 }
 
-func TestSyncVault_AnOwnerWhoWritesAfterAReaderRevokedADeviceSendsTheNoteUnderTheRotatedKey(t *testing.T) {
+func TestSyncVault_UsesTheRotatedKeyForTheNextNoteOfTheOwnerAfterAReaderRevoke(t *testing.T) {
 	w := newReaderRevokeWorld(t)
 	revokePhone(t, w.laptop, w.phone)
 	w.owner.WriteNote(owned, "Food/Bread.md", "flour")
