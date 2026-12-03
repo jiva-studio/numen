@@ -485,11 +485,11 @@ func TestBranchRule_RejectsABranchOverDomainDataThatActs(t *testing.T) {
 		"ClosingLoop range over res.Vaults",
 		"Finish if over c.Done",
 		"Finish range over cards",
+		"LeaseAndClose if over h.arrange.Acquire()",
 		"Place range over vaults",
 		"Remember if over v.Open",
 		"Remember range over res.Vaults",
 		"Route switch over res.Vaults[0].Name",
-		"LeaseAndClose if over h.arrange.Acquire()",
 		"ServeVault if over h.arrange.Allows(v.Name)",
 		"Visible if over !h.arrange.Allows(v.Name)",
 	}

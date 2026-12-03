@@ -411,17 +411,6 @@ func TestReadFrontmatter(t *testing.T) {
 		t.Fatalf("unexpected full page: %+v", page)
 	}
 
-	// IsTaken keeps the changes of the page it answers true for, and the cursor moves past the others
-	takenPage, err := uc.Execute(t.Context(), getTestVault(), filechange.Query{
-		Events:  validEvents,
-		Since:   filechange.Cursor{FeedID: "f1", Seq: 3},
-		Limit:   2,
-		IsTaken: func(one filechange.Change) bool { return one.Path != "a.md" },
-	})
-	if err != nil || len(takenPage.Changes) != 1 || takenPage.Changes[0].Path != "b.md" || !takenPage.HasMore || takenPage.Next.Seq != 5 {
-		t.Fatalf("unexpected takenPage: %+v, %v", takenPage, err)
-	}
-
 	// Error propagation
 	boom := errors.New("boom")
 	if _, err := query.NewReadFrontmatter(fm, stubFeed{headErr: boom}, limits).Execute(t.Context(), getTestVault(), frontmatter.Query{}); !errors.Is(err, boom) {
@@ -484,6 +473,17 @@ func TestListFileChanges(t *testing.T) {
 	})
 	if err != nil || donePage.HasMore || len(donePage.Changes) != 3 || donePage.Next != head.Cursor {
 		t.Fatalf("unexpected donePage: %+v, %v", donePage, err)
+	}
+
+	// IsTaken keeps the changes of the page it answers true for, and the cursor moves past the others
+	takenPage, err := uc.Execute(t.Context(), getTestVault(), filechange.Query{
+		Events:  validEvents,
+		Since:   filechange.Cursor{FeedID: "f1", Seq: 3},
+		Limit:   2,
+		IsTaken: func(one filechange.Change) bool { return one.Path != "a.md" },
+	})
+	if err != nil || len(takenPage.Changes) != 1 || takenPage.Changes[0].Path != "b.md" || !takenPage.HasMore || takenPage.Next.Seq != 5 {
+		t.Fatalf("unexpected takenPage: %+v, %v", takenPage, err)
 	}
 
 	// Error propagation
