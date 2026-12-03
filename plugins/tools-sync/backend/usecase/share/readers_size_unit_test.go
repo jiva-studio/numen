@@ -49,7 +49,7 @@ func TestShareLogEntries_KeepTheOwnerBodyOfAMemberChangeAtMost2KiBAfter300Change
 	}
 	b := base{deps: env.deps}
 	at := ref{vault: unitShareVault, folder: "Food", missing: domainshare.ErrNotShared}
-	if _, err := b.change(t.Context(), at, func(root domainshare.Root) (draft, error) { return b.newRotation(root, nil) }); err != nil {
+	if _, err := b.change(t.Context(), at, func(root domainshare.Root) (draft, error) { return b.newRotation(t.Context(), root, nil) }); err != nil {
 		t.Fatalf("rotate: %v", err)
 	}
 

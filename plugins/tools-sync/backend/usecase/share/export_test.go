@@ -12,7 +12,7 @@ import (
 func RotateKey(ctx context.Context, deps Deps, id domain.VaultID, folder string) error {
 	b := base{deps: deps}
 	_, err := b.change(ctx, ref{vault: id, folder: folder, missing: domainshare.ErrNotShared}, func(root domainshare.Root) (draft, error) {
-		return b.newRotation(root, nil)
+		return b.newRotation(ctx, root, nil)
 	})
 	return err
 }

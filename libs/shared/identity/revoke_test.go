@@ -362,3 +362,21 @@ func TestChain_StaysAtEpochZeroWithoutARevoke(t *testing.T) {
 		t.Error("a chain without a revoke is not at epoch 0")
 	}
 }
+
+func TestHasAccountBoxKey_HoldsTheBoxOfEveryEpochAndNoOther(t *testing.T) {
+	t.Parallel()
+	m := newTeam(t)
+	before := m.chain.AccountBoxKey()
+	chain, keys := m.revokeSecond(t)
+	stranger, err := identity.NewAccountKeys(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !chain.HasAccountBoxKey(before) || !chain.HasAccountBoxKey(keys.BoxPublicKey()) {
+		t.Error("the chain does not hold the box of the epoch before the revoke and the box after it")
+	}
+	if chain.HasAccountBoxKey(stranger.BoxPublicKey()) {
+		t.Error("the chain holds the box of another account")
+	}
+}

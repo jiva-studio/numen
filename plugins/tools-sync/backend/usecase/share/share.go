@@ -43,6 +43,7 @@ type Deps struct {
 	Identity       ports.Identity
 	Links          ports.Links
 	States         ports.ShareStates
+	Health         ports.Health
 	Clock          ports.Clock
 	Random         io.Reader
 }

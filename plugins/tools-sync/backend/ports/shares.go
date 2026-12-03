@@ -17,6 +17,8 @@ type ShareOwner interface {
 	ShareLog
 	ListOwnedShares(ctx context.Context) ([]share.Summary, error)
 	AppendLogEntry(ctx context.Context, entry *share.LogEntry, seals []*share.MemberSeal) (bool, error)
+	// GetReaderChains returns the chain the server stores for each active reader of the share among the roots, by the hex of the root.
+	GetReaderChains(ctx context.Context, shareID []byte, roots [][]byte) (map[string][]byte, error)
 }
 
 // OwnedShares keeps the state of the shares of the account as a device of the owner followed their logs last.

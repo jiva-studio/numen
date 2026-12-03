@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
@@ -75,6 +76,7 @@ func TestRemoveReader_SealsTheNextKeyToTheCurrentBoxOfTheChainTheServerServes(t 
 	anna := l.addRevokingReader(t, "Anna")
 	l.add(t, "Bo")
 	env.shares.readerChains = map[string][]byte{hex.EncodeToString(anna.root): anna.revoked.Bytes()}
+	env.health.items[oldBoxesKey] = health.Item{Key: oldBoxesKey, Severity: health.Warning, Text: oldBoxesText, Detail: "", Action: nil}
 
 	sealed := findSeal(t, l.removeAs(t, "Bo"), anna.root)
 
@@ -83,6 +85,16 @@ func TestRemoveReader_SealsTheNextKeyToTheCurrentBoxOfTheChainTheServerServes(t 
 	}
 	if !l.canOpen(t, anna.fresh, anna.root, 1, sealed) {
 		t.Error("the keys of the remaining devices cannot open the seal of epoch 1")
+	}
+	if _, isReported := env.health.items[oldBoxesKey]; isReported {
+		t.Error("the warning about the keys of the readers stays after a removal that checked every chain")
+	}
+}
+
+func (e *shareEnv) wantOldBoxesReported(t *testing.T) {
+	t.Helper()
+	if item, isReported := e.health.items[oldBoxesKey]; !isReported || item.Severity != health.Warning || item.Detail == "" {
+		t.Errorf("health = %+v, want a warning that the keys of the readers were not checked, with the cause", e.health.items)
 	}
 }
 
@@ -106,6 +118,7 @@ func TestRemoveReader_SealsToTheBoxOfTheLogWhenTheServedChainIsNotTheChainOfTheR
 			if !l.canOpen(t, anna.keys, anna.root, 1, sealed) {
 				t.Error("the seal of epoch 1 is not sealed to the box the log holds")
 			}
+			env.wantOldBoxesReported(t)
 		})
 	}
 }
@@ -121,6 +134,23 @@ func TestRemoveReader_RemovesWithTheBoxOfTheLogWhenTheChainsCannotBeRead(t *test
 
 	if !l.canOpen(t, anna.keys, anna.root, 1, sealed) {
 		t.Error("the seal of epoch 1 is not sealed to the box the log holds")
+	}
+	env.wantOldBoxesReported(t)
+}
+
+func TestRemoveReader_SealsToTheBoxOfTheLogWithNoWarningForAReaderTheServerLeavesOut(t *testing.T) {
+	env := newShareEnv(t)
+	l := newOwnerLog(t, env)
+	anna := l.addRevokingReader(t, "Anna")
+	l.add(t, "Bo")
+
+	sealed := findSeal(t, l.removeAs(t, "Bo"), anna.root)
+
+	if !l.canOpen(t, anna.keys, anna.root, 1, sealed) {
+		t.Error("the seal of epoch 1 is not sealed to the box the log holds")
+	}
+	if len(env.health.items) != 0 {
+		t.Errorf("health = %+v, want no warning for a reader whose account the server no longer has", env.health.items)
 	}
 }
 

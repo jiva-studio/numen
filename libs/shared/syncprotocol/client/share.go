@@ -83,6 +83,23 @@ func (c *ShareClient) GetShareBlobUrls(ctx context.Context, shareRootID []byte, 
 	return response.Msg.GetDownloads(), nil
 }
 
+// GetShareReaderChains returns the chains the server stores for the readers with the root keys, asking for at most
+// MaxShareReaderChains keys at a time. A key that is not an active reader with a chain has none.
+func (c *ShareClient) GetShareReaderChains(ctx context.Context, shareRootID []byte, roots [][]byte) ([]*syncv1.ShareReaderChain, error) {
+	var chains []*syncv1.ShareReaderChain
+	for start := 0; start < len(roots); start += syncprotocol.MaxShareReaderChains {
+		request := &syncv1.GetShareReaderChainsRequest{
+			ShareRootId: shareRootID, ReaderRootSignKeys: roots[start:min(start+syncprotocol.MaxShareReaderChains, len(roots))],
+		}
+		response, err := c.rpc.GetShareReaderChains(ctx, connect.NewRequest(request))
+		if err != nil {
+			return nil, syncprotocol.ReadShareError(err)
+		}
+		chains = append(chains, response.Msg.GetChains()...)
+	}
+	return chains, nil
+}
+
 func readAppendShareError(entry *syncv1.ShareLogEntry, err error) error {
 	failure := syncprotocol.ReadShareError(err)
 	if entry.GetKind() == syncv1.ShareLogKind_SHARE_LOG_KIND_CREATE && errors.Is(failure, syncprotocol.ErrNoShare) {

@@ -150,3 +150,30 @@ func CheckShareRevision(change *syncv1.ShareChange) error {
 	}
 	return checkRevision(change.GetChange().GetRevision(), change.GetLeft())
 }
+
+// ErrInvalidReaderChainsRequest means a request for the chains of the readers of a share has a shape the protocol
+// does not allow.
+var ErrInvalidReaderChainsRequest = errors.New("the request for the chains of the readers is invalid")
+
+// CheckShareReaderChainsRequest checks the share root id and the keys: 1 to MaxShareReaderChains distinct keys of 32
+// bytes.
+func CheckShareReaderChainsRequest(request *syncv1.GetShareReaderChainsRequest) error {
+	if len(request.GetShareRootId()) != idSize {
+		return fmt.Errorf("%w: share_root_id has %d bytes", ErrInvalidReaderChainsRequest, len(request.GetShareRootId()))
+	}
+	keys := request.GetReaderRootSignKeys()
+	if len(keys) == 0 || len(keys) > MaxShareReaderChains {
+		return fmt.Errorf("%w: %d keys, want 1 to %d", ErrInvalidReaderChainsRequest, len(keys), MaxShareReaderChains)
+	}
+	seen := make(map[string]bool, len(keys))
+	for _, key := range keys {
+		if len(key) != signKeySize {
+			return fmt.Errorf("%w: a key has %d bytes", ErrInvalidReaderChainsRequest, len(key))
+		}
+		if seen[string(key)] {
+			return fmt.Errorf("%w: a key is named twice", ErrInvalidReaderChainsRequest)
+		}
+		seen[string(key)] = true
+	}
+	return nil
+}

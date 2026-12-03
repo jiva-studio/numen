@@ -2,6 +2,7 @@ package cloud
 
 import (
 	"context"
+	"encoding/hex"
 	"errors"
 
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
@@ -23,6 +24,7 @@ type shareClient interface {
 	GetShareLog(ctx context.Context, id []byte, sinceVersion uint64) (*syncv1.GetShareLogResponse, error)
 	GetShareChanges(ctx context.Context, id []byte, sinceSeq uint64, limit uint32) (*syncv1.GetShareChangesResponse, error)
 	GetShareBlobUrls(ctx context.Context, id []byte, blobIDs [][]byte) ([]*syncv1.BlobDownload, error)
+	GetShareReaderChains(ctx context.Context, id []byte, roots [][]byte) ([]*syncv1.ShareReaderChain, error)
 }
 
 type shareBlobReader interface {
@@ -76,6 +78,20 @@ func (s *Shares) GetLog(ctx context.Context, id []byte, sinceVersion uint64) (sh
 		seal = &share.ReaderSeal{Epoch: served.GetEpoch(), Sealed: served.GetSealed()}
 	}
 	return share.LogPage{Entries: listed, OwnerChain: read.GetOwnerChain(), Seal: seal}, nil
+}
+
+// GetReaderChains returns the chain the server stores for each active reader of the share among the roots, by the hex
+// of the root. The server leaves out a root that is not an active reader with a chain.
+func (s *Shares) GetReaderChains(ctx context.Context, id []byte, roots [][]byte) (map[string][]byte, error) {
+	served, err := s.client.GetShareReaderChains(ctx, id, roots)
+	if err != nil {
+		return nil, classifyShareError(err)
+	}
+	chains := make(map[string][]byte, len(served))
+	for _, chain := range served {
+		chains[hex.EncodeToString(chain.GetReaderRootSignKey())] = chain.GetChain()
+	}
+	return chains, nil
 }
 
 func (s *Shares) GetSharePage(ctx context.Context, id []byte, sinceSeq uint64, limit uint32) (note.SharePage, error) {

@@ -39,7 +39,7 @@ func checkAccount(record Record, chain Chain) error {
 	if err != nil {
 		return fmt.Errorf("%w: the wrapped account keys do not open for the device: %w", ErrMalformed, err)
 	}
-	if !chain.hasAccountBoxKey(opened.BoxPublicKey()) {
+	if !chain.HasAccountBoxKey(opened.BoxPublicKey()) {
 		return fmt.Errorf("%w: the wrapped account keys are not the account of the chain", ErrMalformed)
 	}
 	return nil

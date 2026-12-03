@@ -443,7 +443,7 @@ func (c *Computer) LinkDeps() linkcourier.Deps {
 func (c *Computer) ShareDeps() share.Deps {
 	return share.Deps{
 		Shares: cloud.NewShares(c.Cloud, c.Cloud), ShareFormat: cloud.ShareFormat{}, Revisions: cloud.NewRevisions(c.Cloud), RevisionFormat: cloud.RevisionFormat{},
-		Chain: c.Cloud, Crypto: c.Account, Identity: c.Account, Links: c.State, States: c.State, OwnedShares: c.State,
+		Chain: c.Cloud, Crypto: c.Account, Identity: c.Account, Links: c.State, States: c.State, OwnedShares: c.State, Health: c.NewHealth(),
 		Clock: c.Clock, Random: rand.Reader,
 	}
 }

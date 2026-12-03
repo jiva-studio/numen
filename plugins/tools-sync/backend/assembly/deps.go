@@ -31,7 +31,7 @@ func NewListing(deps syncvault.Deps) listvaults.Deps {
 func NewShareDeps(deps syncvault.Deps) share.Deps {
 	return share.Deps{
 		Shares: deps.Shares, ShareFormat: deps.ShareFormat, Revisions: deps.Revisions, RevisionFormat: deps.RevisionFormat, Chain: deps.Chain, Crypto: deps.Crypto, Identity: deps.Identity,
-		Links: deps.State, States: deps.ShareStates, OwnedShares: deps.OwnedShares, Clock: deps.Clock, Random: deps.Random,
+		Links: deps.State, States: deps.ShareStates, OwnedShares: deps.OwnedShares, Health: deps.Health, Clock: deps.Clock, Random: deps.Random,
 	}
 }
 

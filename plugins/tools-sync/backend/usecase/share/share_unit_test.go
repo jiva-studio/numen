@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
@@ -385,6 +386,7 @@ type shareEnv struct {
 	links     *stubLinks
 	states    *stubShareStates
 	owned     *stubOwnedShares
+	health    *stubHealth
 	deps      Deps
 }
 
@@ -422,6 +424,7 @@ func newShareEnv(t *testing.T) *shareEnv {
 	id := &stubIdentity{id: session.Identity{DeviceSignKey: acc.deviceKey, Chain: acc.chain}}
 	states := &stubShareStates{}
 	owned := &stubOwnedShares{}
+	reported := &stubHealth{items: map[string]health.Item{}}
 	deps := Deps{
 		OwnedShares:    owned,
 		Shares:         shares,
@@ -433,13 +436,14 @@ func newShareEnv(t *testing.T) *shareEnv {
 		Identity:       id,
 		Links:          links,
 		States:         states,
+		Health:         reported,
 		Clock:          fixedClock{now: time.Date(2026, 6, 15, 12, 0, 0, 0, time.UTC)},
 		Random:         rand.Reader,
 	}
 	return &shareEnv{
 		acc: acc, remote: remote, vaultKey0: vk0, vaultKey1: vk1,
 		shares: shares, shareFmt: shareFmt, revFmt: revFmt, revs: revs,
-		chain: chain, crypto: crypto, id: id, links: links, states: states, owned: owned, deps: deps,
+		chain: chain, crypto: crypto, id: id, links: links, states: states, owned: owned, health: reported, deps: deps,
 	}
 }
 
@@ -1426,4 +1430,16 @@ func TestRewrapFolder_PaginationFilteringBatchingConflictsAndErrors(t *testing.T
 			}
 		})
 	})
+}
+
+type stubHealth struct{ items map[string]health.Item }
+
+func (s *stubHealth) Report(_ context.Context, item health.Item) error {
+	s.items[item.Key] = item
+	return nil
+}
+
+func (s *stubHealth) Clear(_ context.Context, key string) error {
+	delete(s.items, key)
+	return nil
 }
