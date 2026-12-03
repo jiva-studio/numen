@@ -36,7 +36,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/lifecycle"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/linkcourier"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/resolveconflict"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/revokebounds"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/rotatevaultkeys"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
@@ -183,10 +182,8 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 		"link": p.newLinkCourier(address).Execute,
 		"chain": chaincourier.NewLoop(chaincourier.Deps{
 			Identity: p.identity, Core: p.client, Chain: cloudSide, Health: p.getHealth(), Clock: p.clock, Sightings: p.state,
-			Endorse: endorse.NewEndorse(endorse.Deps{Identity: p.identity, Host: p.vaults, State: p.state, Revisions: revisions, Format: wired.RevisionFormat}),
-			Boundaries: revokebounds.NewReadBoundaries(revokebounds.Deps{
-				Catalog: catalogSide, CatalogFormat: cloud.CatalogFormat{}, Shares: deps.Shares, ShareFormat: cloud.ShareFormat{}, Identity: p.identity, Chain: cloudSide,
-			}),
+			Endorse:    endorse.NewEndorse(endorse.Deps{Identity: p.identity, Host: p.vaults, State: p.state, Revisions: revisions, Format: wired.RevisionFormat}),
+			Boundaries: assembly.NewReadBoundaries(deps),
 		}, p.clock).Execute,
 		"share-invite": shareinvite.NewCourier(hub).Execute,
 		"downloads":    func(ctx context.Context) error { <-ctx.Done(); downloads.Close(); return ctx.Err() },
