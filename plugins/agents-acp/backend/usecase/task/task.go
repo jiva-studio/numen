@@ -26,6 +26,7 @@ const (
 // Dependencies are what a Runner needs. Without Tools, a session is served no tool.
 type Dependencies struct {
 	Launcher   acp.Launcher
+	Timer      acp.Timer
 	LookPath   func(program string) (string, error)
 	Tools      Tools
 	ToolServer ToolServer
@@ -41,8 +42,8 @@ type Runner struct {
 
 // New creates a Runner, and refuses dependencies that are missing.
 func New(deps Dependencies) (*Runner, error) {
-	if deps.Launcher == nil || deps.ToolServer == nil || deps.Clock == nil || deps.Settings == nil {
-		return nil, errors.New("task: a launcher, a tool server, a clock and the settings are required")
+	if deps.Launcher == nil || deps.Timer == nil || deps.ToolServer == nil || deps.Clock == nil || deps.Settings == nil {
+		return nil, errors.New("task: a launcher, a timer, a tool server, a clock and the settings are required")
 	}
 	return &Runner{deps: deps, pool: newPool(deps.Clock)}, nil
 }
@@ -130,7 +131,7 @@ func (r *Runner) open(ctx context.Context, conv *conversation, agent agents.Agen
 	}
 	opening, cancel := context.WithTimeout(ctx, r.getOpenLimit())
 	defer cancel()
-	session, err := acp.Open(opening, r.deps.Launcher, acp.Start{
+	session, err := acp.Open(opening, r.deps.Launcher, r.deps.Timer, acp.Start{
 		Command: agent.Command, Servers: servers,
 	})
 	if err != nil {

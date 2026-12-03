@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/domain/acp"
@@ -32,6 +33,7 @@ func (fakeListings) GetListing(context.Context, agents.Agent) acp.SessionModels 
 func TestRequestLimitIsTheSettingElseTwoMinutes(t *testing.T) {
 	values := new(settings.Settings)
 	subject, err := New(Dependencies{
+		Timer:    new(clocktest.Fake),
 		Settings: values, Launcher: absentLauncher{}, Listings: fakeListings{},
 	})
 	if err != nil {
@@ -68,7 +70,7 @@ func TestNewRefusesMissingDependencies(t *testing.T) {
 }
 
 func TestAProgramIsUnreachableWhenNoLookupIsGiven(t *testing.T) {
-	subject, err := New(Dependencies{Settings: new(settings.Settings), Launcher: absentLauncher{}, Listings: fakeListings{}})
+	subject, err := New(Dependencies{Timer: new(clocktest.Fake), Settings: new(settings.Settings), Launcher: absentLauncher{}, Listings: fakeListings{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,6 +168,7 @@ func TestCompleteHandlesSuccessEmptyFailureAndTimeout(t *testing.T) {
 	req := &llm.CompleteRequest{Messages: []*llm.Message{{Role: "user", Text: "hello?"}}}
 
 	okComp, err := New(Dependencies{
+		Timer:    new(clocktest.Fake),
 		Settings: new(settings.Settings),
 		Launcher: stubLauncher{answer: "hello world"},
 		Listings: fakeListings{},
@@ -180,6 +183,7 @@ func TestCompleteHandlesSuccessEmptyFailureAndTimeout(t *testing.T) {
 	}
 
 	emptyComp, err := New(Dependencies{
+		Timer:    new(clocktest.Fake),
 		Settings: new(settings.Settings),
 		Launcher: stubLauncher{answer: "   "},
 		Listings: fakeListings{},
@@ -193,6 +197,7 @@ func TestCompleteHandlesSuccessEmptyFailureAndTimeout(t *testing.T) {
 	}
 
 	failComp, err := New(Dependencies{
+		Timer:    new(clocktest.Fake),
 		Settings: new(settings.Settings),
 		Launcher: absentLauncher{},
 		Listings: fakeListings{},
@@ -208,6 +213,7 @@ func TestCompleteHandlesSuccessEmptyFailureAndTimeout(t *testing.T) {
 	timeoutSettings := new(settings.Settings)
 	timeoutSettings.Apply(map[string]string{"requestTimeout": "0.02"})
 	timeoutComp, err := New(Dependencies{
+		Timer:    new(clocktest.Fake),
 		Settings: timeoutSettings,
 		Launcher: stubLauncher{hang: true},
 		Listings: fakeListings{},

@@ -89,12 +89,10 @@ func (s *Session) cancelTurn(finished <-chan struct{}) bool {
 	if s.send(cancel) != nil {
 		return false
 	}
-	grace := time.NewTimer(cancelGrace)
-	defer grace.Stop()
 	select {
 	case <-finished:
 		return true
-	case <-grace.C:
+	case <-s.timer.StartTimer(cancelGrace):
 		return false
 	}
 }

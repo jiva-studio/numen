@@ -13,3 +13,15 @@ func TestSystemGetTodayReturnsALocalDate(t *testing.T) {
 		t.Fatalf("Now() = %q, want a YYYY-MM-DD date: %v", today, err)
 	}
 }
+
+func TestSystemStartTimerRunsOnceAndStops(t *testing.T) {
+	ran := make(chan struct{})
+	clock.System{}.StartTimer(time.Millisecond, func() { close(ran) })
+	<-ran
+	cancelled := false
+	cancel := clock.System{}.StartTimer(time.Hour, func() { cancelled = true })
+	cancel()
+	if cancelled {
+		t.Fatal("a cancelled timer ran")
+	}
+}

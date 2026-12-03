@@ -20,8 +20,8 @@ const SaveDelay = 5 * time.Second
 
 const cursorFile = "cursor"
 
-// After runs fn once after the delay and returns what cancels it. It is time.AfterFunc outside of
-// tests.
+// After runs fn once after the delay and returns what cancels it. The plugin binds it to the timer of
+// the SDK clock; a test binds it to a timer it fires by hand.
 type After func(delay time.Duration, fn func()) (cancel func())
 
 // Persistence keeps the snapshot of an index between runs and follows the file change feed from the
@@ -32,12 +32,6 @@ type Persistence struct {
 	After     After
 	Cursors   CursorStore
 	Log       ports.Log
-}
-
-// StartSystemTimer is the After of the plugin.
-func StartSystemTimer(delay time.Duration, fn func()) func() {
-	timer := time.AfterFunc(delay, fn)
-	return func() { timer.Stop() }
 }
 
 type saver struct {
