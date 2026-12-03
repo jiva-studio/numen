@@ -20,8 +20,8 @@ type Recents interface {
 	ListRecent(ctx context.Context, id domain.VaultID) ([]string, error)
 }
 
-// Listing is the tags of a vault and, of the recent ones, those a note still has.
-type Listing struct {
+// Result is the tags of a vault and, of the recent ones, those a note still has.
+type Result struct {
 	Tags   []tags.Count
 	Recent []string
 }
@@ -38,14 +38,14 @@ func New(reader Reader, recents Recents) *UseCase {
 
 // Execute returns each tag of the vault with its count, and the recent tags that some note still has, spelled
 // as the notes spell them.
-func (u *UseCase) Execute(ctx context.Context, id domain.VaultID) (Listing, error) {
+func (u *UseCase) Execute(ctx context.Context, id domain.VaultID) (Result, error) {
 	found, err := u.reader.GetMap(ctx, id)
 	if err != nil {
-		return Listing{}, fmt.Errorf("get the tags: %w", err)
+		return Result{}, fmt.Errorf("get the tags: %w", err)
 	}
 	recent, err := u.recents.ListRecent(ctx, id)
 	if err != nil {
-		return Listing{}, fmt.Errorf("get the recent tags: %w", err)
+		return Result{}, fmt.Errorf("get the recent tags: %w", err)
 	}
 	counts := tags.GetCounts(found)
 	spelled := make(map[string]string, len(counts))
@@ -58,5 +58,5 @@ func (u *UseCase) Execute(ctx context.Context, id domain.VaultID) (Listing, erro
 			kept = append(kept, spelling)
 		}
 	}
-	return Listing{Tags: counts, Recent: kept}, nil
+	return Result{Tags: counts, Recent: kept}, nil
 }
