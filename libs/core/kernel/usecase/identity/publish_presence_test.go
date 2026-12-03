@@ -6,6 +6,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
@@ -31,39 +32,52 @@ type countedRefresh struct{ count atomic.Int32 }
 
 func (c *countedRefresh) Refresh(context.Context) { c.count.Add(1) }
 
+func follow(t *testing.T, k presenceKit) (*recordedRequirements, *countedRefresh) {
+	t.Helper()
+	sink, refresh := &recordedRequirements{met: map[string]bool{}}, &countedRefresh{}
+	identity.NewPublishPresence(k.account, sink, refresh).Follow(t.Context())
+	return sink, refresh
+}
+
 func TestPublishPresence_PublishesThePresenceAtOnceWithoutRefreshing(t *testing.T) {
 	t.Parallel()
 	k := newPresenceKit()
 	if _, err := k.create.Execute(t.Context(), getLegalWords()); err != nil {
 		t.Fatal(err)
 	}
-	sink, refresh := &recordedRequirements{met: map[string]bool{}}, &countedRefresh{}
 
-	identity.NewPublishPresence(k.account, sink, refresh).Follow(t.Context())
+	sink, refresh := follow(t, k)
 
 	if !sink.isMet(manifest.RequirementIdentity) || refresh.count.Load() != 0 {
 		t.Errorf("identity met = %v, refreshes = %d, want met and none", sink.isMet(manifest.RequirementIdentity), refresh.count.Load())
 	}
 }
 
-func TestPublishPresence_FollowsTheCreationAndTheDeletionAndRefreshesOnEach(t *testing.T) {
+func TestPublishPresence_FollowsTheCreationAndTheDeletionAndRefreshesAfterEach(t *testing.T) {
 	t.Parallel()
 	k := newPresenceKit()
-	sink, refresh := &recordedRequirements{met: map[string]bool{}}, &countedRefresh{}
-	identity.NewPublishPresence(k.account, sink, refresh).Follow(t.Context())
+	sink, refresh := follow(t, k)
 
 	if _, err := k.create.Execute(t.Context(), getLegalWords()); err != nil {
 		t.Fatal(err)
 	}
-	created, afterCreate := sink.isMet(manifest.RequirementIdentity), refresh.count.Load()
+	testsupport.WaitFor(t, func() bool { return sink.isMet(manifest.RequirementIdentity) && refresh.count.Load() > 0 })
+	afterCreate := refresh.count.Load()
 	if err := k.delete.Execute(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 
-	if !created || afterCreate == 0 {
-		t.Errorf("after the creation met = %v and %d refreshes, want met and some", created, afterCreate)
+	testsupport.WaitFor(t, func() bool { return !sink.isMet(manifest.RequirementIdentity) && refresh.count.Load() > afterCreate })
+}
+
+func TestPublishPresence_FollowsARestoreThatBeginsWithNoKeyRecord(t *testing.T) {
+	t.Parallel()
+	k := newPresenceKit()
+	sink, refresh := follow(t, k)
+
+	if err := k.start.Execute(t.Context(), getLegalWords(), "", true); err != nil {
+		t.Fatal(err)
 	}
-	if sink.isMet(manifest.RequirementIdentity) || refresh.count.Load() <= afterCreate {
-		t.Errorf("after the deletion met = %v and %d refreshes, want unmet and more than %d", sink.isMet(manifest.RequirementIdentity), refresh.count.Load(), afterCreate)
-	}
+
+	testsupport.WaitFor(t, func() bool { return sink.isMet(manifest.RequirementIdentity) && refresh.count.Load() > 0 })
 }

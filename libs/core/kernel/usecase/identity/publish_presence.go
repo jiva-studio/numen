@@ -2,6 +2,7 @@ package identity
 
 import (
 	"context"
+	"sync"
 
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
@@ -22,6 +23,10 @@ type PublishPresence struct {
 	account   *Account
 	sink      RequirementSink
 	refresher PluginRefresher
+
+	mu      sync.Mutex
+	running bool
+	dirty   bool
 }
 
 // NewPublishPresence returns the use case over the account.
@@ -29,13 +34,40 @@ func NewPublishPresence(account *Account, sink RequirementSink, refresher Plugin
 	return &PublishPresence{account: account, sink: sink, refresher: refresher}
 }
 
-// Follow publishes the presence now, and again with a refresh of the plugins each time the account changes.
+// Follow publishes the presence now, and again with a refresh of the plugins after each change of the account. A
+// change only schedules the publication, because the account tells it under the lock of a store that IsPresent takes;
+// the publications run one at a time, so the last change is the value the sink keeps.
 func (u *PublishPresence) Follow(ctx context.Context) {
 	u.publish(ctx)
-	u.account.OnChange(func() {
+	ctx = context.WithoutCancel(ctx)
+	u.account.OnChange(func() { u.schedule(ctx) })
+}
+
+func (u *PublishPresence) schedule(ctx context.Context) {
+	u.mu.Lock()
+	u.dirty = true
+	if u.running {
+		u.mu.Unlock()
+		return
+	}
+	u.running = true
+	u.mu.Unlock()
+	go u.drain(ctx)
+}
+
+func (u *PublishPresence) drain(ctx context.Context) {
+	for {
+		u.mu.Lock()
+		if !u.dirty {
+			u.running = false
+			u.mu.Unlock()
+			return
+		}
+		u.dirty = false
+		u.mu.Unlock()
 		u.publish(ctx)
-		u.refresher.Refresh(context.WithoutCancel(ctx))
-	})
+		u.refresher.Refresh(ctx)
+	}
 }
 
 func (u *PublishPresence) publish(ctx context.Context) {
