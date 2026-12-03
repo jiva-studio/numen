@@ -25,7 +25,7 @@ runs:
             const entry = require("./package-lock.json").packages[`node_modules/${process.argv[1]}`]
             console.log(entry.version, entry.integrity)' "$name")
           # The JSON lists every file of the package, too long for an argument with large packages.
-          # The output is read after npm exits: a failed npm inside a pipe left the reader to fail on empty input.
+          # The output is read after npm exits.
           json="$RUNNER_TEMP/pack-${name//\//-}.json"
           for attempt in 1 2 3; do
             if npm pack "$name@$version" --pack-destination "$RUNNER_TEMP" --json > "$json"; then break; fi
