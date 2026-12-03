@@ -27,7 +27,6 @@ type FileWatcher interface {
 // PublishSettingChanges tells the readers of the settings which settings changed. A nil broker delivers
 // nothing, and neither does a settings file whose path cannot be found: the error goes to report.
 type PublishSettingChanges struct {
-	// mu orders the steps that read the settings and tell the broker: the start of the watch and each refresh.
 	mu          sync.Mutex
 	broker      ChangeBroker
 	watcher     FileWatcher

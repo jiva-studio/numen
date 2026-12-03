@@ -143,7 +143,7 @@ func waitForTheme(t *testing.T, changes <-chan []settingsdomain.Setting, want st
 			t.Fatalf("batch = %v, want the theme %s", batch, want)
 		}
 	case <-time.After(2 * time.Second):
-		t.Fatalf("the reader was not told of the theme %s", want)
+		t.Fatalf("the reader got no change to the theme %s", want)
 	}
 }
 
@@ -170,8 +170,7 @@ func TestRefreshesDoNotOverlap(t *testing.T) {
 	file.setTheme("b")
 	var done sync.WaitGroup
 	for range 2 {
-		done.Add(1)
-		go func() { defer done.Done(); feed.Refresh() }()
+		done.Go(feed.Refresh)
 	}
 	<-entered
 	select {
@@ -219,21 +218,18 @@ func TestASaveBetweenTheFirstReadAndTheStartIsDelivered(t *testing.T) {
 	close(release)
 }
 
-// Readers that join and leave at the same time start one watch while any reader waits, and stop every watch they
-// started.
-func TestReadersJoiningAndLeavingTogetherLeaveNoWatchRunning(t *testing.T) {
+// Readers that subscribe and unsubscribe at the same time stop every watch they started.
+func TestConcurrentSubscribesStopEveryWatchTheyStart(t *testing.T) {
 	file := &themeFile{memoryFile: &memoryFile{}, theme: "a"}
 	broker, watcher := newChangeBroker(), &countingWatcher{}
 	feed := newThemeFeed(file, broker, watcher)
 
 	var done sync.WaitGroup
 	for range 32 {
-		done.Add(1)
-		go func() {
-			defer done.Done()
+		done.Go(func() {
 			_, leave := feed.Subscribe()
 			leave()
-		}()
+		})
 	}
 	done.Wait()
 

@@ -275,8 +275,6 @@ func (b *Source) setReadErrorHandler(fn func(error)) {
 	b.reads.handle = fn
 }
 
-// reportReadError records the outcome of a read and passes it to the handler. The handler runs under the lock that
-// WatchReadError holds for its replay, so the handler sees the outcomes in the order the reads ended.
 func (b *Source) reportReadError(err error) {
 	b.readsMu.Lock()
 	defer b.readsMu.Unlock()
