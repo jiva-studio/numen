@@ -15,18 +15,19 @@ service HostProcessService {
   // the call cancels it. A plugin with no process answers success.
   rpc ReleaseProcess(ReleaseProcessRequest) returns (ReleaseProcessResponse);
 
-  // ReportModelProviders reports the providers of the process's currently open model stages.
-  rpc ReportModelProviders(ReportModelProvidersRequest) returns (ReportModelProvidersResponse);
+  // ReportDetails reports the details of the process: finished lines of text the plugin
+  // names and the core shows without reading them. Each call replaces the whole list.
+  rpc ReportDetails(ReportDetailsRequest) returns (ReportDetailsResponse);
 }
 
 message ReleaseProcessRequest {}
 
 message ReleaseProcessResponse {}
 
-message ReportModelProvidersRequest {
-  repeated ModelProvider providers = 1;
-  // Increases with each change to the open stages for this process.
+message ReportDetailsRequest {
+  repeated ProcessDetail details = 1;
+  // Increases with each change to the details of this process.
   uint64 revision = 2;
 }
 
-message ReportModelProvidersResponse {}
+message ReportDetailsResponse {}
