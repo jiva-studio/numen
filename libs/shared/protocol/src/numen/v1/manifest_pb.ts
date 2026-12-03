@@ -344,7 +344,7 @@ export type ManifestContributes = Message<"numen.v1.ManifestContributes"> & {
 
   /**
    * view_capabilities are the kinds of view the plugin's frontend draws for other plugins to mount: a
-   * kind the application defines (conversation, note-editor, vault-summary) or a kind named after the
+   * kind the application defines (note-editor, vault-summary) or a kind named after the
    * plugin id. The frontend registers a view only for a kind listed here.
    *
    * @generated from field: repeated string view_capabilities = 20;

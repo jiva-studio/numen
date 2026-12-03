@@ -330,6 +330,8 @@ export interface PluginUi {
     element: HTMLElement,
     context: ViewContexts[C],
   ): MountedView
+  // Draws the view of a kind named after the plugin that draws it, passed `context`.
+  mountView(capability: string, element: HTMLElement, context: object): MountedView
 }
 
 // PluginWork is the connections and the background work of the core, the plugins that run, and the application logs.

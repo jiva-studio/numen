@@ -78,13 +78,12 @@ export type {
   FileFailure,
   PathRename,
 } from './workspace'
-export { CONVERSATION, VAULT_SUMMARY, NOTE_EDITOR } from './views'
+export { VAULT_SUMMARY, NOTE_EDITOR } from './views'
 export type {
   ViewRegistration,
   ViewContexts,
   ViewCapability,
   MountedView,
-  ConversationContext,
   VaultSummaryContext,
   NoteEditorContext,
 } from './views'

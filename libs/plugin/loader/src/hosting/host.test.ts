@@ -4,7 +4,6 @@ import { mount } from '@vue/test-utils'
 import { createCustomTabKind, pickCustomTabParts } from './customTabKind'
 import { createPluginStyles } from '../styles'
 import {
-  CONVERSATION,
   NOTE_EDITOR,
   type NoteEditorContext,
   type VaultNotes,
@@ -13,6 +12,8 @@ import { createMockBackgroundTaskHost } from '@numen/plugin-sdk/testing'
 import { createMockManifest } from '@numen/core-client/testing'
 import { STUB_COMPONENT, STUB_CONNECTIONS } from '../testing/stubComponent'
 import { createTestHostDeps, createTestPluginHost, type TestHostDeps } from '../testing/hostDeps'
+
+const CONVERSATION = 'md.numen.views.agent.chat.conversation'
 
 const NO_HOST = createTestHostDeps({
   target: 'desktop.editor',
