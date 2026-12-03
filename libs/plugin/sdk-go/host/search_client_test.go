@@ -208,12 +208,12 @@ func TestASearchOfAnotherVaultNamesItOnEveryCall(t *testing.T) {
 
 func TestEachCodeOfTheSearchIsItsOwnError(t *testing.T) {
 	cases := map[v1.ErrorCode]error{
-		v1.ErrorCode_ERROR_CODE_NO_VAULT:        host.ErrNoVault,
-		v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE:        host.ErrNoSearchSource,
-		v1.ErrorCode_ERROR_CODE_RECIPE_MISMATCH: host.ErrRecipeMismatch,
-		v1.ErrorCode_ERROR_CODE_LIMIT_EXCEEDED:  host.ErrLimitExceeded,
-		v1.ErrorCode_ERROR_CODE_UNAVAILABLE:     host.ErrEmbeddingFailed,
-		v1.ErrorCode_ERROR_CODE_INVALID:         host.ErrInvalidQuery,
+		v1.ErrorCode_ERROR_CODE_NO_VAULT:         host.ErrNoVault,
+		v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE: host.ErrNoSearchSource,
+		v1.ErrorCode_ERROR_CODE_RECIPE_MISMATCH:  host.ErrRecipeMismatch,
+		v1.ErrorCode_ERROR_CODE_LIMIT_EXCEEDED:   host.ErrLimitExceeded,
+		v1.ErrorCode_ERROR_CODE_UNAVAILABLE:      host.ErrEmbeddingFailed,
+		v1.ErrorCode_ERROR_CODE_INVALID:          host.ErrInvalidQuery,
 	}
 	for code, want := range cases {
 		ctx := t.Context()

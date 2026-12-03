@@ -11,7 +11,7 @@ import (
 var (
 	// ErrPermissionDenied is what a search call gets from a plugin whose manifest does not declare the permission the call needs.
 	ErrPermissionDenied = errors.New("host: the plugin does not hold the permission")
-	// ErrNoSearchSource is what a search call gets while the installation has no search source.
+	// ErrNoSearchSource is what a call that needs a source of search gets until a plugin supplies one.
 	ErrNoSearchSource = errors.New("host: the installation has no search source")
 	// ErrRecipeMismatch is what a call gets that names a recipe other than the one of the model in use.
 	ErrRecipeMismatch = errors.New("host: the recipe is not the one of the model in use")

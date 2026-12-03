@@ -56,7 +56,7 @@ var (
 	// within the bound of the call. The error wraps it with the id of the tab.
 	ErrTabNotShown = errors.New("the window did not show the tab in time")
 
-	// ErrNoSearchSource is a search call on an installation that has no search source.
+	// ErrNoSearchSource is returned by every search call that needs a source of search, until a plugin supplies one.
 	ErrNoSearchSource = errors.New("the installation has no search source")
 	// ErrRecipeMismatch is a search call that names a recipe other than the one of the model in use.
 	ErrRecipeMismatch = errors.New("the recipe is not the one of the model in use")
