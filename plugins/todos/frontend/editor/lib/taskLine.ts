@@ -71,7 +71,7 @@ function findSpanEnd(text: string, at: number): number {
 
 function maskSpans(text: string): boolean[] {
   const masked = new Array<boolean>(text.length + 1).fill(false)
-  for (let at = 0; at < text.length; ) {
+  for (let at = 0; at < text.length;) {
     const end = findSpanEnd(text, at)
     if (end <= at) {
       at += 1

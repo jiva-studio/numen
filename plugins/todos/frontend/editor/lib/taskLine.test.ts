@@ -120,7 +120,10 @@ interface GrammarCase {
 
 const grammar: GrammarCase[] = JSON.parse(lines)
 
-function readValues(line: string, task: NonNullable<ReturnType<typeof readTaskLine>>): GrammarValues {
+function readValues(
+  line: string,
+  task: NonNullable<ReturnType<typeof readTaskLine>>,
+): GrammarValues {
   const values: GrammarValues = {
     priority: '',
     due: '',
@@ -131,12 +134,15 @@ function readValues(line: string, task: NonNullable<ReturnType<typeof readTaskLi
   }
   for (const field of task.fields) {
     const text = line.slice(field.from, field.to)
-    if (field.kind === 'priority' && values.priority === '') values.priority = text.at(-1) === ')' ? text[1] ?? '' : text.slice(4)
+    if (field.kind === 'priority' && values.priority === '')
+      values.priority = text.at(-1) === ')' ? (text[1] ?? '') : text.slice(4)
     if (field.kind === 'due') values.due = text.slice(4)
     if (field.kind === 'done') values.doneOn = text.slice(5)
     if (field.kind === 'recurrence') values.recurrence = text
-    if (field.kind === 'project' && !values.projects.includes(text.slice(1))) values.projects.push(text.slice(1))
-    if (field.kind === 'context' && !values.contexts.includes(text.slice(1))) values.contexts.push(text.slice(1))
+    if (field.kind === 'project' && !values.projects.includes(text.slice(1)))
+      values.projects.push(text.slice(1))
+    if (field.kind === 'context' && !values.contexts.includes(text.slice(1)))
+      values.contexts.push(text.slice(1))
   }
   return values
 }
