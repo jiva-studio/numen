@@ -2,10 +2,7 @@ package cardtools
 
 import (
 	"context"
-	"errors"
 	"fmt"
-
-	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/api"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
@@ -109,15 +106,8 @@ func (t *Tools) readCardCardModel(ctx context.Context, in cardModelReadInput) (c
 	if err != nil {
 		return cardModelReadOutput{}, err
 	}
-	if s.Outcome != note.Ok {
-		// gomutants:disable-next-line BRANCH_IF reason="All non-Ok ReadOutcome values map to an ErrorCode in convertOutcomeToErrorCode."
-		if reason, ok := convertOutcomeToErrorCode(s.Outcome); ok {
-			return cardModelReadOutput{}, errors.New(describeCode(reason))
-		}
-		return cardModelReadOutput{}, fmt.Errorf("%s: %s", in.Path, s.Outcome)
-	}
-	if s.Type != format.TypeCardModel {
-		return cardModelReadOutput{}, errors.New(describeCode(api.ErrorCodeNotACardModel))
+	if s.Outcome != note.Ok || s.Type != format.TypeCardModel {
+		return cardModelReadOutput{}, describeCardModelRead(in.Path, s.Outcome)
 	}
 	title := s.Title
 	if title == "" {

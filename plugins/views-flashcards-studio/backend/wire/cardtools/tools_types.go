@@ -164,6 +164,19 @@ func convertOutcomeToErrorCode(o edit.ReadOutcome) (api.ErrorCode, bool) {
 	return api.ErrorCodeUnspecified, false
 }
 
+// describeCardModelRead is the error of a read that did not return a card model: the file at path
+// cannot be read, or is another kind of note.
+func describeCardModelRead(path string, outcome edit.ReadOutcome) error {
+	if outcome == edit.Ok {
+		return errors.New(describeCode(api.ErrorCodeNotACardModel))
+	}
+	// gomutants:disable-next-line BRANCH_IF reason="All non-Ok ReadOutcome values map to an ErrorCode in convertOutcomeToErrorCode."
+	if reason, ok := convertOutcomeToErrorCode(outcome); ok {
+		return errors.New(describeCode(reason))
+	}
+	return fmt.Errorf("%s: %s", path, outcome)
+}
+
 func describeCode(reason api.ErrorCode) string {
 	descriptions := map[api.ErrorCode]string{
 		api.ErrorCodeNotFound:       "the vault has no note at this path",
