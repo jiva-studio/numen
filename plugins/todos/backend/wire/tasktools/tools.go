@@ -65,42 +65,11 @@ func (t *Tools) addTaskList(registry *tools.Registry) error {
 }
 
 func readFilter(in TaskListInput) (filter.Filter, error) {
-	var f filter.Filter
-	if err := readStatusAndDue(&f, in); err != nil {
-		return f, err
+	status, err := readStatus(in.Status)
+	if err != nil {
+		return filter.Filter{}, err
 	}
-	if err := readFields(&f, in); err != nil {
-		return f, err
-	}
-	f.Path, f.Text = in.Path, in.Text
-	return f, nil
-}
-
-func readStatusAndDue(f *filter.Filter, in TaskListInput) error {
-	switch in.Status {
-	case "", "open":
-		f.Status = []todo.Status{todo.StatusOpen}
-	case "done":
-		f.Status = []todo.Status{todo.StatusDone}
-	case "all":
-		f.Status = []todo.Status{todo.StatusOpen, todo.StatusDone, todo.StatusOther}
-	default:
-		return fmt.Errorf("status %q is not open, done or all", in.Status)
-	}
-	switch due := filter.DueFilter(in.Due); due {
-	case "", filter.DueAny, filter.DueNone, filter.DueOverdue, filter.DueToday, filter.DueThisWeek, filter.DueRange:
-		f.Due = due
-	default:
-		return fmt.Errorf("due %q is not any, none, overdue, today, thisWeek or range", in.Due)
-	}
-	if err := checkRange(in); err != nil {
-		return err
-	}
-	f.From, f.To = in.From, in.To
-	return nil
-}
-
-func readFields(f *filter.Filter, in TaskListInput) error {
+	f := filter.Filter{Status: status, Due: filter.DueFilter(in.Due), From: in.From, To: in.To, Path: in.Path, Text: in.Text}
 	if in.Project != "" {
 		f.Projects = []string{strings.TrimPrefix(in.Project, "+")}
 	}
@@ -108,25 +77,25 @@ func readFields(f *filter.Filter, in TaskListInput) error {
 		f.Contexts = []string{strings.TrimPrefix(in.Context, "@")}
 	}
 	if in.Priority != "" {
-		letter, isLetter := filter.NormalizePriority(in.Priority)
-		if !isLetter {
-			return fmt.Errorf("priority %q is not one letter from A to Z", in.Priority)
+		letter, err := filter.ParsePriority(in.Priority)
+		if err != nil {
+			return filter.Filter{}, err
 		}
 		f.Priorities = []string{letter}
 	}
-	return nil
+	return f, f.Validate()
 }
 
-func checkRange(in TaskListInput) error {
-	if in.Due != string(filter.DueRange) && (in.From != "" || in.To != "") {
-		return errors.New("from and to need due range")
+func readStatus(word string) ([]todo.Status, error) {
+	switch word {
+	case "", "open":
+		return []todo.Status{todo.StatusOpen}, nil
+	case "done":
+		return []todo.Status{todo.StatusDone}, nil
+	case "all":
+		return []todo.Status{todo.StatusOpen, todo.StatusDone, todo.StatusOther}, nil
 	}
-	for _, date := range []string{in.From, in.To} {
-		if date != "" && !todo.IsDate(date) {
-			return fmt.Errorf("%q is not a YYYY-MM-DD date", date)
-		}
-	}
-	return nil
+	return nil, fmt.Errorf("status %q is not open, done or all", word)
 }
 
 // TaskAddInput names the note and the task text to append.

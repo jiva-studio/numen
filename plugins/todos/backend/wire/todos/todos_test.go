@@ -32,10 +32,13 @@ func TestEncodeTaskCopiesEveryFieldAndEncodesEmptyListsAsArrays(t *testing.T) {
 }
 
 func TestDecodeFilterCopiesEveryField(t *testing.T) {
-	got := DecodeFilter(api.Filter{
+	got, err := DecodeFilter(api.Filter{
 		Status: []api.Status{api.StatusOpen, api.StatusDone}, Due: "range", From: "2026-11-01", To: "2026-11-30", Projects: []string{"home"},
 		Contexts: []string{"phone"}, Priorities: []string{"A"}, Path: "Projects/", Text: "milk",
 	})
+	if err != nil {
+		t.Fatalf("decode: %v", err)
+	}
 
 	want := filter.Filter{
 		Status: []todo.Status{todo.StatusOpen, todo.StatusDone}, Due: filter.DueRange, From: "2026-11-01", To: "2026-11-30",
@@ -43,5 +46,19 @@ func TestDecodeFilterCopiesEveryField(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("filter = %+v, want %+v", got, want)
+	}
+}
+
+func TestDecodeFilterRefusesAFilterNoListCanAnswer(t *testing.T) {
+	for name, message := range map[string]api.Filter{
+		"a status the index has not":      {Status: []api.Status{"gone"}},
+		"a due filter the list has not":   {Due: "soon"},
+		"a range bound without the range": {From: "2026-11-01"},
+		"a date that is not a date":       {Due: "range", To: "2026-02-30"},
+		"a priority that is not a letter": {Priorities: []string{"1"}},
+	} {
+		if _, err := DecodeFilter(message); err == nil {
+			t.Errorf("%s: filter decoded, want an error", name)
+		}
 	}
 }
