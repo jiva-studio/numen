@@ -10,6 +10,7 @@ import (
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	usecase "github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
@@ -204,7 +205,7 @@ func (unreachableChains) GetReaderChains(context.Context, []byte, [][]byte) (dom
 	return domainshare.ReaderChains{}, errors.New("the server is unreachable")
 }
 
-func TestSyncVault_SendsNoNoteOfTheOwnerWhileTheChainsOfTheReadersCannotBeReadAndSaysWhy(t *testing.T) {
+func TestSyncVault_SendsNoNoteAndWarnsWhileTheChainsOfTheReadersCannotBeRead(t *testing.T) {
 	w := newReaderRevokeWorld(t)
 	revokePhone(t, w.laptop, w.phone)
 	w.owner.WriteNote(owned, "Food/Bread.md", "flour")
@@ -230,5 +231,52 @@ func TestSyncVault_SendsNoNoteOfTheOwnerWhileTheChainsOfTheReadersCannotBeReadAn
 	}
 	if w.owner.HasItem(warning) {
 		t.Errorf("the warning %q stays after the rotation", warning)
+	}
+}
+
+// racingCommits is a server at which, once, another computer of the owner changes the share just before the notes arrive.
+type racingCommits struct {
+	synctest.Revisions
+	rival  func()
+	isDone bool
+}
+
+func (r *racingCommits) CommitRevisions(ctx context.Context, vaultID []byte, revisions []*syncv1.Revision) (*syncv1.CommitRevisionsResponse, error) {
+	if !r.isDone {
+		r.isDone = true
+		r.rival()
+	}
+	return r.Revisions.CommitRevisions(ctx, vaultID, revisions)
+}
+
+func TestSyncVault_RotatesBeforeSendingAgainWhenARemovalOnAnotherComputerLeftTheShareDue(t *testing.T) {
+	w := newReaderRevokeWorld(t)
+	second := synctest.NewSecondComputer(t, w.server, w.clock, string(owned), w.ownerWords)
+	second.ConnectExisting(t, owned, w.owner.Link(t, owned).RemoteVaultID)
+	if err := second.Sync(t.Context(), owned); err != nil {
+		t.Fatalf("pass of the second computer: %v", err)
+	}
+	w.owner.WriteNote(owned, "Food/Bread.md", "flour")
+	deps := w.owner.WireDeps()
+	deps.Revisions = cloud.NewRevisions(&racingCommits{Revisions: w.owner.Cloud, rival: func() {
+		revokePhone(t, w.laptop, w.phone)
+		removal := second.ShareDeps()
+		removal.ReaderChains = unreachableChains{}
+		if err := usecase.NewRemoveReader(removal).Execute(t.Context(), owned, folder, w.bo.ReaderFingerprint); err != nil {
+			t.Fatalf("removal on the second computer: %v", err)
+		}
+	}})
+
+	if err := assembly.NewSyncVault(deps).Execute(t.Context(), owned); err != nil {
+		t.Fatalf("pass of the owner: %v", err)
+	}
+
+	for _, head := range w.heads(t) {
+		if len(head.GetRevision().GetShareRootId()) == 16 && head.GetRevision().GetEpoch() == 1 {
+			t.Errorf("a note was sent under epoch 1, the key the removal sealed to the box of the revoked phone")
+		}
+	}
+	if kinds := w.readKinds(t); kinds[len(kinds)-1] != syncv1.ShareLogKind_SHARE_LOG_KIND_ROTATE {
+		t.Errorf("log kinds = %v, want a ROTATE after the removal", kinds)
 	}
 }
