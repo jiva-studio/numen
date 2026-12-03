@@ -1,7 +1,7 @@
 import type { WindowLogClient } from './clients'
 
 /** A warning or an error of the window as the application log keeps it. */
-export interface MessageRecord {
+interface MessageRecord {
   readonly level: 'warning' | 'error'
   readonly source: 'window'
   readonly message: string

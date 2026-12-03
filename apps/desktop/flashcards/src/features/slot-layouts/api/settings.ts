@@ -18,7 +18,6 @@ function readLayout(valueJson: string | undefined): SlotLayout | undefined {
   }
 }
 
-/** The layout of the slots each plugin draws, from its setting of the type slots; a plugin without one has none. */
 async function readSlotLayouts(
   settings: SettingsService,
 ): Promise<ReadonlyMap<string, SlotLayout>> {
@@ -31,10 +30,6 @@ async function readSlotLayouts(
   )
 }
 
-/**
- * Calls `refresh` for each batch of the stream of changes of the settings, the empty one it opens with
- * too, and follows the stream again after it was lost, until `close`.
- */
 function createSettingsFollower(
   settings: SettingsService,
   refresh: () => Promise<void>,
@@ -53,7 +48,11 @@ function createSettingsFollower(
   }
 }
 
-/** Where the layouts are read from, and the follower that tells when they may have changed. */
+/**
+ * The layout of the slots each plugin draws, from its setting of the type slots; a plugin without one has
+ * none. `follow` calls `refresh` for each batch of the stream of changes of the settings, the empty one it
+ * opens with too, and follows the stream again after it was lost, until `close`.
+ */
 export interface SlotLayoutSource {
   readonly readLayouts: () => Promise<ReadonlyMap<string, SlotLayout>>
   readonly follow: (refresh: () => Promise<void>) => ReturnType<typeof createSettingsFollower>
