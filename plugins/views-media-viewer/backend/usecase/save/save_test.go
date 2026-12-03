@@ -77,7 +77,7 @@ func TestARecordingThatCannotMakeAPathIsInvalid(t *testing.T) {
 	}
 }
 
-func TestAFileThatCannotBeCreatedIsAnErrorUnlessItHoldsTheSameBytes(t *testing.T) {
+func TestAFileThatCannotBeCreatedIsAnErrorUnlessItContainsTheSameBytes(t *testing.T) {
 	rec := newRecording()
 	writeErr := errors.New("disk full")
 	readErr := errors.New("read failed")
@@ -101,7 +101,7 @@ func TestAFileThatCannotBeCreatedIsAnErrorUnlessItHoldsTheSameBytes(t *testing.T
 	}
 }
 
-func TestAFileThatAlreadyHoldsTheSameBytesIsSaved(t *testing.T) {
+func TestAFileThatAlreadyContainsTheSameBytesIsSaved(t *testing.T) {
 	rec := newRecording()
 
 	got, err := save.New(openStub(stubFiles{createErr: host.ErrAlreadyExists, readData: rec.Content})).Execute(t.Context(), rec)
