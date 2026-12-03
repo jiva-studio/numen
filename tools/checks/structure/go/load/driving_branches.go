@@ -105,13 +105,9 @@ func (r *branchReader) readBranch(node ast.Node) (kind string, over ast.Expr) {
 			return "if", one.Cond
 		}
 	case *ast.SwitchStmt:
-		if over := r.getSwitchData(one); over != nil && (r.isActing(one.Body) || hasDropClause(one)) {
-			return "switch", over
-		}
+		return "switch", r.getDecidingSwitch(one)
 	case *ast.TypeSwitchStmt:
-		if over := getTypeSwitchSubject(one.Assign); over != nil && r.isData(over) && r.isActing(one.Body) {
-			return "switch", over
-		}
+		return "switch", r.getDecidingTypeSwitch(one)
 	case *ast.RangeStmt:
 		if r.isData(one.X) && r.isActing(one.Body) {
 			return "range", one.X
@@ -191,6 +187,20 @@ func getTypeSwitchSubject(assign ast.Stmt) ast.Expr {
 	}
 	if assertion, ok := expr.(*ast.TypeAssertExpr); ok {
 		return assertion.X
+	}
+	return nil
+}
+
+func (r *branchReader) getDecidingSwitch(statement *ast.SwitchStmt) ast.Expr {
+	if over := r.getSwitchData(statement); over != nil && (r.isActing(statement.Body) || hasDropClause(statement)) {
+		return over
+	}
+	return nil
+}
+
+func (r *branchReader) getDecidingTypeSwitch(statement *ast.TypeSwitchStmt) ast.Expr {
+	if over := getTypeSwitchSubject(statement.Assign); over != nil && r.isData(over) && r.isActing(statement.Body) {
+		return over
 	}
 	return nil
 }
