@@ -3,7 +3,7 @@
  * The card "Synced vaults" of the plugin's settings: the vaults of this device that sync, each with a calm
  * status in words. It only reads: a vault gets in the list from the file tree.
  */
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, type Ref } from 'vue'
 import { Cloud, TriangleAlert } from '@lucide/vue'
 import { Button, getCurrentDate, IslandCard, type MenuItem } from '@numen/ui'
 import type { VaultsClient } from '../api/vaults'
@@ -23,12 +23,14 @@ const props = defineProps<{
   client?: VaultsClient
   now?: () => Date
   getVault?: (remoteId: string) => void
+  knownRowCount?: Ref<number>
 }>()
 
 /* --------------------------------- State ---------------------------------- */
 const model = useVaults({
   client: props.client,
   now: props.now ?? getCurrentDate,
+  knownRowCount: props.knownRowCount,
 })
 const { status, error, warning, rows, skeletonRows, pendingStop, pendingDelete } = model.state
 const {
