@@ -998,12 +998,20 @@
       "name": "go/struct-size",
       "paths": [
         "libs/core/kernel/**",
+        "plugins/**/*.go",
+        "plugins/**/go.mod",
+        "libs/plugin/**/*.go",
+        "libs/plugin/**/go.mod",
+        "libs/shared/**/*.go",
+        "libs/shared/**/go.mod",
         "go.work"
       ],
       "tags": [
         "structure",
         "go",
         "core",
+        "plugin",
+        "library",
         "slow"
       ],
       "selftest": "structure/go/struct-size/check_test.go",
