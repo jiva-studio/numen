@@ -63,7 +63,7 @@ func TestDeleteKeyIgnoresAnOldEncryptedFile(t *testing.T) {
 	}
 }
 
-func TestKeyFileIsLockedWhileItsEncryptedFileHoldsKeysForTheKeychain(t *testing.T) {
+func TestKeyFileIsLockedWithKeysInTheEncryptedFileAndAReachableKeychain(t *testing.T) {
 	dir := t.TempDir()
 	writeEncryptedFileWithoutKeychain(t, dir)
 	file, store := newKeyFile(dir)
