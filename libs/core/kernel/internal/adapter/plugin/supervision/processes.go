@@ -1,6 +1,7 @@
 package supervision
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"fmt"
@@ -30,13 +31,15 @@ type BuiltIn struct {
 	Serve func(vars map[string]string) (http.Handler, error)
 }
 
-// Launch is what a start of a plugin needs to know of it, and the first lease on it.
+// Launch is what a start of a plugin needs to know of it, the first lease on it and the signal of the start, as
+// SetActivating returned it.
 type Launch struct {
 	Plugin       manifest.DiscoveredPlugin
 	BuiltIn      *BuiltIn
 	Requirements []manifest.DependencyRequirement
 	VaultPath    string
 	Lease        lifecycle.Lease
+	Start        <-chan struct{}
 }
 
 type stdinKey struct {
@@ -54,7 +57,7 @@ type Clock interface {
 type processTable interface {
 	Clients() *transport.Clients
 	AttachProcess(ctx context.Context, attach ProcessAttachment) error
-	AttachInProcess(pluginID string, sup *lifecycle.Supervisor, endpoint transport.Endpoint, lease lifecycle.Lease, now time.Time) error
+	AttachInProcess(pluginID string, sup *lifecycle.Supervisor, start <-chan struct{}, endpoint transport.Endpoint, lease lifecycle.Lease, now time.Time) error
 }
 
 // launchServices is what a start of a process reads of the services the host gives the plugins.
@@ -143,7 +146,7 @@ func (p *Processes) cleanupAbortedProcess(proc *os.Process, stdout io.Closer, pl
 }
 
 func killProcess(report func(error), proc *os.Process, pluginID string) {
-	if err := proc.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
+	if err := process.KillGroup(proc); err != nil {
 		report(fmt.Errorf("kill plugin %s: %w", pluginID, err))
 	}
 	if _, err := proc.Wait(); err != nil && !errors.Is(err, os.ErrProcessDone) {
@@ -216,7 +219,7 @@ func (p *Processes) GetActivationTimeout() time.Duration {
 	return p.policy.Timeout
 }
 
-func (p *Processes) waitForReady(ctx context.Context, stdout io.Reader) (transport.Handshake, error) {
+func (p *Processes) waitForReady(ctx context.Context, stdout *bufio.Reader) (transport.Handshake, error) {
 	if timeout := p.GetActivationTimeout(); timeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, timeout)
@@ -248,7 +251,8 @@ func (p *Processes) startPluginProcess(ctx context.Context, launch Launch, sup *
 		return CreateNoEndpoint(), fmt.Errorf("launch plugin %s: %w", plug.Manifest.ID, err)
 	}
 
-	handshake, err := p.waitForReady(ctx, stdout)
+	output := bufio.NewReaderSize(stdout, maxOutputLineBytes)
+	handshake, err := p.waitForReady(ctx, output)
 	if err == nil {
 		err = checkReportedListeners(plug.Manifest, handshake.Listeners)
 	}
@@ -258,7 +262,7 @@ func (p *Processes) startPluginProcess(ctx context.Context, launch Launch, sup *
 	}
 
 	go func() {
-		forwardOutput(stdout, p.Output.get(), plug.Manifest.ID, domainlogs.LevelInfo, nil)
+		forwardOutput(output, p.Output.get(), plug.Manifest.ID, domainlogs.LevelInfo, nil)
 		closeResource(p.report, "stdout of plugin "+plug.Manifest.ID, stdout)
 	}()
 
@@ -271,12 +275,13 @@ func (p *Processes) startPluginProcess(ctx context.Context, launch Launch, sup *
 	}
 
 	err = p.sups.AttachProcess(ctx, ProcessAttachment{
-		PluginID: plug.Manifest.ID, Supervisor: sup, Process: proc, Endpoint: endpoint,
+		PluginID: plug.Manifest.ID, Supervisor: sup, Start: launch.Start, Process: proc, Endpoint: endpoint,
 		Listeners: handshake.Listeners, Now: p.clock.Now(),
 		HandleExit: func() { p.CloseStdin(plug.Manifest.ID, proc.Pid) },
 		Lease:      launch.Lease,
 	})
 	if err != nil {
+		p.sups.Clients().Remove(token)
 		p.cleanupAbortedProcess(proc, stdout, plug.Manifest.ID)
 		return CreateNoEndpoint(), addStderrLines(err, tail.getLines(stderrDrainWait))
 	}
@@ -350,6 +355,10 @@ func (p *Processes) launchDefault(ctx context.Context, launch Launch, port int, 
 	if err := process.ApplyLimits(cmd.Process.Pid, p.GetProcessLimits()); err != nil {
 		killProcess(p.report, cmd.Process, plug.Manifest.ID)
 		return nil, nil, errors.Join(fmt.Errorf("apply process limits: %w", err), stdin.Close(), stdout.Close())
+	}
+	if err := process.CreateGroup(cmd.Process.Pid); err != nil {
+		killProcess(p.report, cmd.Process, plug.Manifest.ID)
+		return nil, nil, errors.Join(fmt.Errorf("create the process group: %w", err), stdin.Close(), stdout.Close())
 	}
 
 	go forwardOutput(stderr, p.Output.get(), plug.Manifest.ID, domainlogs.LevelWarning, tail)

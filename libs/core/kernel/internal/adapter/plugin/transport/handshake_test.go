@@ -1,6 +1,7 @@
 package transport
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"io"
@@ -69,7 +70,7 @@ func TestWaitForReadyLineReturnsTheListenerPorts(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
 	defer cancel()
 
-	handshake, err := WaitForHandshake(ctx, strings.NewReader(input))
+	handshake, err := WaitForHandshake(ctx, bufio.NewReader(strings.NewReader(input)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +98,7 @@ func TestWaitForReadyLineFailsAtOnceOnMalformedListenerToken(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 
-	_, err := WaitForHandshake(ctx, output)
+	_, err := WaitForHandshake(ctx, bufio.NewReader(output))
 
 	if err == nil {
 		t.Fatal("WaitForHandshake returned no error for a malformed listener token")
