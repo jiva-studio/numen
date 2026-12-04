@@ -104,11 +104,11 @@ type Computer struct {
 	Vaults    *hosttest.Vault
 	Host      ports.Host
 	Notes     ports.NoteHost
-	Cloud     *cloud.Cloud
+	Cloud     *Cloud
 	Roots     []ed25519.PublicKey
 	Account   *accountadapter.Account
 	Sessions  *serveradapter.Server
-	State     *hoststore.State
+	State     *State
 	Folders   *folders.ReceivedFolders
 	LazyHeavy bool
 
@@ -215,7 +215,7 @@ func NewComputer(t *testing.T, server *Server, clock *Clock, root *hosttest.Vaul
 		Sessions:       serveradapter.New(serveradapter.Config{Address: server.URL, HTTP: web, Now: clock.Now}),
 		healthEndpoint: healthEndpoint,
 	}
-	c.State = hoststore.New(c.Host).WithServer(server.URL)
+	c.State = NewState(hoststore.New(c.Host).WithServer(server.URL))
 	c.token.Store("")
 	c.signedIn.Store(new(make(chan struct{})))
 	c.Cloud = c.NewCloud(server.URL, c.SignIn)
@@ -282,10 +282,10 @@ func (c *Computer) LocalChangesDeps() localchanges.Deps {
 }
 
 func (c *Computer) WireDeps() assembly.PassDeps {
-	uploader := cloud.NewUploader(c.Cloud, c.Clock.Now)
+	uploader := cloud.NewUploader(c.Cloud.BlobAPI, c.Clock.Now)
 	wired := assembly.PassDeps{
 		Deps: c.SyncDeps(), BlobUploader: c.Cloud,
-		BlobEncoder: blobseal.Cipher{}, Uploads: uploader, UploadEntries: c.State, DownloadBlobs: cloud.NewBlobs(c.Cloud), DownloadEntries: c.State,
+		BlobEncoder: blobseal.Cipher{}, Uploads: uploader, UploadEntries: c.State, DownloadBlobs: cloud.NewBlobs(c.Cloud.BlobAPI), DownloadEntries: c.State,
 		Pending: c.State, Approvals: c.State, Absences: c.State, RemovalDelay: func() time.Duration { return RemovalDelay }, Digests: digest.Sha256{},
 		Conflicts: resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: c.Host}), LazyHeavy: c.LazyHeavy,
 		Downloads: nil, Retries: c.retries,
@@ -327,7 +327,7 @@ func (c *Computer) SyncDeps() syncvault.Deps {
 		Host: c.Host, Notes: c.Notes, State: c.State, Progress: c.State, Health: c.NewHealth(), Clock: c.Clock, Random: rand.Reader, Subscriptions: c.getSubscriptions(), Shop: c.Cloud,
 		Pauses: c.State, Restore: syncvault.RestoreDeps{
 			Address: c.Server.URL, Epochs: c.Cloud, Mirror: c.State, Catalog: catalogSide,
-			CatalogFormat: cloud.CatalogFormat{}, BlobLocations: cloud.NewBlobs(c.Cloud), Unrestored: c.State,
+			CatalogFormat: cloud.CatalogFormat{}, BlobLocations: cloud.NewBlobs(c.Cloud.BlobAPI), Unrestored: c.State,
 		},
 		Shares: cloud.NewShares(c.Cloud, c.Cloud), ReaderChains: cloud.NewReaderChains(c.Cloud),
 		ShareFormat: cloud.ShareFormat{}, ShareRevisionFormat: cloud.RevisionFormat{}, ShareStates: c.State, OwnedShares: c.State,
@@ -401,15 +401,15 @@ func (c *Computer) RestoreDeps() restore.Deps {
 	return restore.Deps{
 		Address: c.Server.URL, Epochs: c.Cloud, Mirror: c.State, Catalog: cloud.NewCatalog(c.Cloud, c.Cloud), CatalogFormat: cloud.CatalogFormat{},
 		Chain: c.Cloud, Identity: c.Account, Revisions: cloud.NewRevisions(c.Cloud),
-		RevisionFormat: cloud.RevisionFormat{}, Blobs: cloud.NewBlobs(c.Cloud), Crypto: c.Account, Host: c.Host, State: c.State, Commit: commit.NewCommitRevisions(c.CommitDeps()),
+		RevisionFormat: cloud.RevisionFormat{}, Blobs: cloud.NewBlobs(c.Cloud.BlobAPI), Crypto: c.Account, Host: c.Host, State: c.State, Commit: commit.NewCommitRevisions(c.CommitDeps()),
 		Remove: commit.NewCommitRemovals(c.CommitDeps()), Clock: c.Clock, Unrestored: c.State, Shares: share.NewReadShares(assembly.NewShareDeps(c.WireDeps().Deps)),
 	}
 }
 
 // NewCloud returns the cloud adapter of this computer over the address, with the stream client that has no
 // timeout, both over the network link of this computer, and refresh as the way to sign in again.
-func (c *Computer) NewCloud(address string, refresh func(context.Context) error) *cloud.Cloud {
-	return cloud.New(cloud.Config{
+func (c *Computer) NewCloud(address string, refresh func(context.Context) error) *Cloud {
+	return NewCloudFor(cloud.Config{
 		Address: address, HTTP: &http.Client{Transport: c.network}, Stream: &http.Client{Transport: c.network}, Token: c.getToken, Roots: c.Roots, Now: c.Clock.Now,
 		Refresh: func(ctx context.Context, _ string) error { return refresh(ctx) }, Storage: nil, StorageTimeout: 0, Serials: nil, Clock: instantClock{Clock: c.Clock}, Jitter: NewJitter(0),
 	})

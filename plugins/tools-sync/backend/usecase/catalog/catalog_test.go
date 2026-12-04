@@ -55,7 +55,7 @@ func listRemote(t *testing.T, c *synctest.Computer) []vaultlink.RemoteVault {
 }
 
 type racingCatalog struct {
-	*cloud.Cloud
+	*synctest.Cloud
 
 	before   func()
 	attempts int
@@ -70,7 +70,7 @@ func (r *racingCatalog) AppendCatalogEntry(ctx context.Context, entry *syncv1.Ca
 }
 
 type tamperedCatalog struct {
-	*cloud.Cloud
+	*synctest.Cloud
 
 	change func([]*syncv1.CatalogEntry) []*syncv1.CatalogEntry
 }

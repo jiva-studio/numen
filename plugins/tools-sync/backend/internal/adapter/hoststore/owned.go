@@ -14,15 +14,15 @@ type ownedSharesDocument struct {
 
 // ReadOwnedShares returns the cached state of each share of the account: of the copies in the vaults, the row of the
 // highest version.
-func (s *State) ReadOwnedShares(ctx context.Context) ([]share.OwnedShare, error) {
-	ids, err := s.listVaults(ctx)
+func (s *Account) ReadOwnedShares(ctx context.Context) ([]share.OwnedShare, error) {
+	ids, err := s.state.listVaults(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var rows []share.OwnedShare
 	for _, id := range ids {
 		var document ownedSharesDocument
-		if _, err := s.read(ctx, id, ownedSharesFile, &document); err != nil {
+		if _, err := s.state.read(ctx, id, ownedSharesFile, &document); err != nil {
 			return nil, err
 		}
 		rows = mergeOwnedShares(rows, document.Shares)
@@ -32,21 +32,21 @@ func (s *State) ReadOwnedShares(ctx context.Context) ([]share.OwnedShare, error)
 
 // WriteOwnedShares writes the rows into the copy in every vault. A row of a share no row names stays, and a row is not
 // replaced by one of a lower version, so two passes that write at once both keep what they followed.
-func (s *State) WriteOwnedShares(ctx context.Context, rows []share.OwnedShare) error {
-	s.owned.Lock()
-	defer s.owned.Unlock()
+func (s *Account) WriteOwnedShares(ctx context.Context, rows []share.OwnedShare) error {
+	s.state.owned.Lock()
+	defer s.state.owned.Unlock()
 	stored, err := s.ReadOwnedShares(ctx)
 	if err != nil {
 		return err
 	}
-	ids, err := s.listVaults(ctx)
+	ids, err := s.state.listVaults(ctx)
 	if err != nil {
 		return err
 	}
 	document := ownedSharesDocument{Shares: mergeOwnedShares(stored, rows)}
 	kept := 0
 	for _, id := range ids {
-		isKept, err := s.writeCopy(ctx, id, ownedSharesFile, document)
+		isKept, err := s.state.writeCopy(ctx, id, ownedSharesFile, document)
 		if err != nil {
 			return err
 		}

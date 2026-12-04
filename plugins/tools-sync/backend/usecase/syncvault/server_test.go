@@ -15,7 +15,7 @@ const formerServer = "http://127.0.0.1:8791"
 
 func moveLinkToFormerServer(t *testing.T, c *synctest.Computer, id domain.VaultID) {
 	t.Helper()
-	if err := hoststore.New(c.Host).WithServer(formerServer).WriteLink(t.Context(), id, c.Link(t, id)); err != nil {
+	if err := hoststore.NewLinks(hoststore.New(c.Host).WithServer(formerServer)).WriteLink(t.Context(), id, c.Link(t, id)); err != nil {
 		t.Fatal(err)
 	}
 }

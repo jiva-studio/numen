@@ -70,7 +70,7 @@ func (s *watchStreamWriter) writeFrame(flags byte, payload []byte) error {
 	return nil
 }
 
-func newFakeWatchCloud(t *testing.T, fn func(context.Context, *watchStreamWriter) string) *cloud.Cloud {
+func newFakeWatchCloud(t *testing.T, fn func(context.Context, *watchStreamWriter) string) *synctest.Cloud {
 	t.Helper()
 	mux := http.NewServeMux()
 	mux.HandleFunc(syncv1connect.WatchServiceWatchChangesProcedure, func(w http.ResponseWriter, r *http.Request) {
@@ -89,7 +89,7 @@ func newFakeWatchCloud(t *testing.T, fn func(context.Context, *watchStreamWriter
 	})
 	served := httptest.NewServer(mux)
 	t.Cleanup(served.Close)
-	return cloud.New(cloud.Config{
+	return synctest.NewCloudFor(cloud.Config{
 		Address: served.URL,
 		HTTP:    &http.Client{},
 		Stream:  &http.Client{},

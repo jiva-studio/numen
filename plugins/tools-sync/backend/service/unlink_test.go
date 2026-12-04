@@ -21,7 +21,7 @@ func TestStopSyncingVault_KeepsTheFilesAndMakesTheVaultUnsyncedAgain(t *testing.
 	}
 	backend := service.NewBackend(w.c.SyncDeps())
 
-	if _, err := backend.StopSyncingVault(t.Context(), api.StopSyncingVaultRequest{VaultID: "Test"}); err != nil {
+	if _, err := backend.Vaults.StopSyncingVault(t.Context(), api.StopSyncingVaultRequest{VaultID: "Test"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -34,7 +34,7 @@ func TestStopSyncingVault_KeepsTheFilesAndMakesTheVaultUnsyncedAgain(t *testing.
 	if err := w.c.Sync(t.Context(), "Test"); !errors.Is(err, vaultlink.ErrNotConnected) {
 		t.Errorf("sync error = %v, want the vault not connected", err)
 	}
-	remote, err := backend.ListRemoteVaults(t.Context(), api.ListRemoteVaultsRequest{})
+	remote, err := backend.Vaults.ListRemoteVaults(t.Context(), api.ListRemoteVaultsRequest{})
 	if err != nil || len(remote.Vaults) != 1 || remote.Vaults[0].IsConnected {
 		t.Errorf("remote = %+v, %v, want the synced vault kept on the server and not connected", remote, err)
 	}
@@ -48,10 +48,10 @@ func TestStopSyncingVault_CanConnectTheVaultAgain(t *testing.T) {
 		t.Fatal(err)
 	}
 	backend := service.NewBackend(w.c.SyncDeps())
-	if _, err := backend.StopSyncingVault(t.Context(), api.StopSyncingVaultRequest{VaultID: "Test"}); err != nil {
+	if _, err := backend.Vaults.StopSyncingVault(t.Context(), api.StopSyncingVaultRequest{VaultID: "Test"}); err != nil {
 		t.Fatal(err)
 	}
-	remote, err := backend.ListRemoteVaults(t.Context(), api.ListRemoteVaultsRequest{})
+	remote, err := backend.Vaults.ListRemoteVaults(t.Context(), api.ListRemoteVaultsRequest{})
 	if err != nil || len(remote.Vaults) != 1 {
 		t.Fatalf("remote = %+v, %v, want the synced vault", remote, err)
 	}
@@ -73,8 +73,8 @@ func TestStopSyncingVault_RefusesAVaultThatIsNotSyncedAndASharedFolder(t *testin
 	received := receiveFood(t, owner, reader)
 	backend := service.NewBackend(reader.SyncDeps())
 
-	_, unsyncedErr := backend.StopSyncingVault(t.Context(), api.StopSyncingVaultRequest{VaultID: "Reader"})
-	_, receivedErr := backend.StopSyncingVault(t.Context(), api.StopSyncingVaultRequest{VaultID: string(received)})
+	_, unsyncedErr := backend.Vaults.StopSyncingVault(t.Context(), api.StopSyncingVaultRequest{VaultID: "Reader"})
+	_, receivedErr := backend.Vaults.StopSyncingVault(t.Context(), api.StopSyncingVaultRequest{VaultID: string(received)})
 
 	if !errors.Is(unsyncedErr, share.ErrNotConnected) {
 		t.Errorf("a vault that is not synced: error = %v, want the vault not connected", unsyncedErr)
@@ -82,7 +82,7 @@ func TestStopSyncingVault_RefusesAVaultThatIsNotSyncedAndASharedFolder(t *testin
 	if receivedErr == nil {
 		t.Error("a shared folder: the method did not refuse, it is left instead")
 	}
-	listed, err := backend.ListReceived(t.Context(), api.ListReceivedRequest{})
+	listed, err := backend.ReceivedShares.ListReceived(t.Context(), api.ListReceivedRequest{})
 	if err != nil || len(listed.Shares) != 1 {
 		t.Errorf("received = %+v, %v, want the share kept", listed, err)
 	}
@@ -95,12 +95,12 @@ func TestLeaveShare_ForgetsTheShareOnThisDeviceAndTheOwnerStillListsTheReader(t 
 	received := receiveFood(t, owner, reader)
 	readerSide := service.NewBackend(reader.SyncDeps())
 
-	_, err := readerSide.LeaveShare(t.Context(), api.LeaveShareRequest{VaultID: string(received)})
+	_, err := readerSide.ReceivedShares.LeaveShare(t.Context(), api.LeaveShareRequest{VaultID: string(received)})
 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if listed, err := readerSide.ListReceived(t.Context(), api.ListReceivedRequest{}); err != nil || len(listed.Shares) != 0 {
+	if listed, err := readerSide.ReceivedShares.ListReceived(t.Context(), api.ListReceivedRequest{}); err != nil || len(listed.Shares) != 0 {
 		t.Errorf("received = %+v, %v, want none", listed, err)
 	}
 	if vaults := listVaults(t, readerSide); len(vaults) != 1 || vaults[0].ID != "Reader" {
@@ -117,7 +117,7 @@ func TestLeaveShare_RefusesAVaultThatIsNoSharedFolder(t *testing.T) {
 	w.c.Connect(t, "Test")
 	backend := service.NewBackend(w.c.SyncDeps())
 
-	_, err := backend.LeaveShare(t.Context(), api.LeaveShareRequest{VaultID: "Test"})
+	_, err := backend.ReceivedShares.LeaveShare(t.Context(), api.LeaveShareRequest{VaultID: "Test"})
 
 	if !errors.Is(err, share.ErrNotReceived) {
 		t.Errorf("error = %v, want the folder not shared with you", err)

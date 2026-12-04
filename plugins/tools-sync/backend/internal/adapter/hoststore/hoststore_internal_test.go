@@ -75,18 +75,18 @@ func TestIsLocked_TracksVaultLockState(t *testing.T) {
 	state := New(memHost{store: newMemStore()})
 	const id domain.VaultID = "v1"
 
-	if state.IsLocked(id) {
+	if NewLinks(state).IsLocked(id) {
 		t.Fatal("IsLocked() = true before LockVault")
 	}
-	unlock, err := state.LockVault(t.Context(), id)
+	unlock, err := NewLinks(state).LockVault(t.Context(), id)
 	if err != nil {
 		t.Fatalf("LockVault() error = %v", err)
 	}
-	if !state.IsLocked(id) {
+	if !NewLinks(state).IsLocked(id) {
 		t.Error("IsLocked() = false while locked")
 	}
 	unlock()
-	if state.IsLocked(id) {
+	if NewLinks(state).IsLocked(id) {
 		t.Error("IsLocked() = true after unlock")
 	}
 }
@@ -105,11 +105,11 @@ func TestReadAndWrite_DigestCachingAndErrorPaths(t *testing.T) {
 		store.data[linkFile] = raw
 
 		state := New(memHost{store: store})
-		got, err := state.ReadLink(t.Context(), id)
+		got, err := NewLinks(state).ReadLink(t.Context(), id)
 		if err != nil {
 			t.Fatalf("ReadLink() error = %v", err)
 		}
-		if err := state.WriteLink(t.Context(), id, got); err != nil {
+		if err := NewLinks(state).WriteLink(t.Context(), id, got); err != nil {
 			t.Fatalf("WriteLink() error = %v", err)
 		}
 		if store.writes != 0 {
@@ -121,10 +121,10 @@ func TestReadAndWrite_DigestCachingAndErrorPaths(t *testing.T) {
 		store := newMemStore()
 		state := New(memHost{store: store})
 		link := vaultlink.Link{RemoteVaultID: "aa", ServerSeq: 1}
-		if err := state.WriteLink(t.Context(), id, link); err != nil {
+		if err := NewLinks(state).WriteLink(t.Context(), id, link); err != nil {
 			t.Fatalf("first WriteLink() error = %v", err)
 		}
-		if err := state.WriteLink(t.Context(), id, link); err != nil {
+		if err := NewLinks(state).WriteLink(t.Context(), id, link); err != nil {
 			t.Fatalf("second WriteLink() error = %v", err)
 		}
 		if store.writes != 1 {
@@ -136,14 +136,14 @@ func TestReadAndWrite_DigestCachingAndErrorPaths(t *testing.T) {
 		store := newMemStore()
 		state := New(memHost{store: store})
 		link := vaultlink.Link{RemoteVaultID: "aa", ServerSeq: 1}
-		if err := state.WriteLink(t.Context(), id, link); err != nil {
+		if err := NewLinks(state).WriteLink(t.Context(), id, link); err != nil {
 			t.Fatal(err)
 		}
 		delete(store.data, linkFile)
-		if _, err := state.ReadLink(t.Context(), id); !errors.Is(err, vaultlink.ErrNotConnected) {
+		if _, err := NewLinks(state).ReadLink(t.Context(), id); !errors.Is(err, vaultlink.ErrNotConnected) {
 			t.Fatalf("ReadLink() error = %v, want ErrNotConnected", err)
 		}
-		if err := state.WriteLink(t.Context(), id, link); err != nil {
+		if err := NewLinks(state).WriteLink(t.Context(), id, link); err != nil {
 			t.Fatal(err)
 		}
 		if store.writes != 2 {
@@ -156,16 +156,16 @@ func TestReadAndWrite_DigestCachingAndErrorPaths(t *testing.T) {
 		state := New(memHost{store: store})
 		link1 := vaultlink.Link{RemoteVaultID: "aa", ServerSeq: 1}
 		link2 := vaultlink.Link{RemoteVaultID: "aa", ServerSeq: 2}
-		if err := state.WriteLink(t.Context(), id, link1); err != nil {
+		if err := NewLinks(state).WriteLink(t.Context(), id, link1); err != nil {
 			t.Fatal(err)
 		}
 		errDisk := errors.New("disk full")
 		store.writeErr = errDisk
-		if err := state.WriteLink(t.Context(), id, link2); !errors.Is(err, errDisk) {
+		if err := NewLinks(state).WriteLink(t.Context(), id, link2); !errors.Is(err, errDisk) {
 			t.Fatalf("WriteLink(link2) error = %v, want %v", err, errDisk)
 		}
 		store.writeErr = nil
-		if err := state.WriteLink(t.Context(), id, link1); err != nil {
+		if err := NewLinks(state).WriteLink(t.Context(), id, link1); err != nil {
 			t.Fatal(err)
 		}
 		if store.writes != 3 {
@@ -215,10 +215,10 @@ func TestLinkRecordsStatusSightingsSharesAndForgetErrors(t *testing.T) {
 
 	// Records roundtrip
 	recs := []transfer.FileRecord{{Path: "a.md", BaseHash: "h1"}}
-	if err := state.WriteRecords(t.Context(), id, recs); err != nil {
+	if err := NewLinks(state).WriteRecords(t.Context(), id, recs); err != nil {
 		t.Fatalf("WriteRecords() error = %v", err)
 	}
-	gotRecs, err := state.ReadRecords(t.Context(), id)
+	gotRecs, err := NewLinks(state).ReadRecords(t.Context(), id)
 	if err != nil || len(gotRecs) != 1 || gotRecs[0].Path != "a.md" {
 		t.Errorf("ReadRecords() = (%+v, %v), want [a.md]", gotRecs, err)
 	}
@@ -226,87 +226,87 @@ func TestLinkRecordsStatusSightingsSharesAndForgetErrors(t *testing.T) {
 	// Status roundtrip
 	ts := time.Date(2026, time.November, 20, 10, 0, 0, 0, time.UTC)
 	wantStatus := ports.Status{LastSyncedAt: ts, ConflictCount: 2}
-	if err := state.WriteStatus(t.Context(), id, wantStatus); err != nil {
+	if err := NewProgress(state).WriteStatus(t.Context(), id, wantStatus); err != nil {
 		t.Fatalf("WriteStatus() error = %v", err)
 	}
-	gotStatus, err := state.ReadStatus(t.Context(), id)
+	gotStatus, err := NewProgress(state).ReadStatus(t.Context(), id)
 	if err != nil || !gotStatus.LastSyncedAt.Equal(ts) || gotStatus.ConflictCount != 2 {
 		t.Errorf("ReadStatus() = (%+v, %v), want %+v", gotStatus, err, wantStatus)
 	}
 
 	// Sightings empty and roundtrip
-	emptySightings, err := state.ReadSightings(t.Context(), id)
+	emptySightings, err := NewProgress(state).ReadSightings(t.Context(), id)
 	if err != nil || emptySightings == nil || len(emptySightings) != 0 {
 		t.Errorf("ReadSightings(missing) = (%#v, %v), want non-nil empty map", emptySightings, err)
 	}
 	wantSightings := map[string]note.FileSnapshot{"a.md": {Hash: "h1", Size: 42}}
-	if err := state.WriteSightings(t.Context(), id, wantSightings); err != nil {
+	if err := NewProgress(state).WriteSightings(t.Context(), id, wantSightings); err != nil {
 		t.Fatalf("WriteSightings() error = %v", err)
 	}
-	gotSightings, err := state.ReadSightings(t.Context(), id)
+	gotSightings, err := NewProgress(state).ReadSightings(t.Context(), id)
 	if err != nil || gotSightings["a.md"].Hash != "h1" || gotSightings["a.md"].Size != 42 {
 		t.Errorf("ReadSightings() = (%+v, %v), want %+v", gotSightings, err, wantSightings)
 	}
 
 	// ShareStates roundtrip
 	wantShares := []share.Progress{{ShareRootID: "root-1"}}
-	if err := state.WriteShareStates(t.Context(), id, wantShares); err != nil {
+	if err := NewProgress(state).WriteShareStates(t.Context(), id, wantShares); err != nil {
 		t.Fatalf("WriteShareStates() error = %v", err)
 	}
-	gotShares, err := state.ReadShareStates(t.Context(), id)
+	gotShares, err := NewProgress(state).ReadShareStates(t.Context(), id)
 	if err != nil || len(gotShares) != 1 || gotShares[0].ShareRootID != "root-1" {
 		t.Errorf("ReadShareStates() = (%+v, %v), want %+v", gotShares, err, wantShares)
 	}
 
 	// UpdateLink change error
-	if err := state.WriteLink(t.Context(), id, vaultlink.Link{RemoteVaultID: "aa"}); err != nil {
+	if err := NewLinks(state).WriteLink(t.Context(), id, vaultlink.Link{RemoteVaultID: "aa"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := state.UpdateLink(t.Context(), id, func(*vaultlink.Link) error { return errChange }); !errors.Is(err, errChange) {
+	if err := NewLinks(state).UpdateLink(t.Context(), id, func(*vaultlink.Link) error { return errChange }); !errors.Is(err, errChange) {
 		t.Errorf("UpdateLink(change error) = %v, want %v", err, errChange)
 	}
 
 	// Read error propagation across all readers
 	store.readErr = errRead
-	if _, err := state.ReadLink(t.Context(), id); !errors.Is(err, errRead) {
+	if _, err := NewLinks(state).ReadLink(t.Context(), id); !errors.Is(err, errRead) {
 		t.Errorf("ReadLink(err) = %v, want %v", err, errRead)
 	}
-	if err := state.UpdateLink(t.Context(), id, func(*vaultlink.Link) error { return nil }); !errors.Is(err, errRead) {
+	if err := NewLinks(state).UpdateLink(t.Context(), id, func(*vaultlink.Link) error { return nil }); !errors.Is(err, errRead) {
 		t.Errorf("UpdateLink(read err) = %v, want %v", err, errRead)
 	}
-	if _, err := state.ReadRecords(t.Context(), id); !errors.Is(err, errRead) {
+	if _, err := NewLinks(state).ReadRecords(t.Context(), id); !errors.Is(err, errRead) {
 		t.Errorf("ReadRecords(err) = %v, want %v", err, errRead)
 	}
-	if _, err := state.ReadStatus(t.Context(), id); !errors.Is(err, errRead) {
+	if _, err := NewProgress(state).ReadStatus(t.Context(), id); !errors.Is(err, errRead) {
 		t.Errorf("ReadStatus(err) = %v, want %v", err, errRead)
 	}
-	if _, err := state.ReadSightings(t.Context(), id); !errors.Is(err, errRead) {
+	if _, err := NewProgress(state).ReadSightings(t.Context(), id); !errors.Is(err, errRead) {
 		t.Errorf("ReadSightings(err) = %v, want %v", err, errRead)
 	}
-	if _, err := state.ReadShareStates(t.Context(), id); !errors.Is(err, errRead) {
+	if _, err := NewProgress(state).ReadShareStates(t.Context(), id); !errors.Is(err, errRead) {
 		t.Errorf("ReadShareStates(err) = %v, want %v", err, errRead)
 	}
 	store.readErr = nil
 
 	// Write error propagation across all writers
 	store.writeErr = errWrite
-	if err := state.WriteRecords(t.Context(), id, []transfer.FileRecord{{Path: "b.md"}}); !errors.Is(err, errWrite) {
+	if err := NewLinks(state).WriteRecords(t.Context(), id, []transfer.FileRecord{{Path: "b.md"}}); !errors.Is(err, errWrite) {
 		t.Errorf("WriteRecords(err) = %v, want %v", err, errWrite)
 	}
-	if err := state.WriteStatus(t.Context(), id, ports.Status{ConflictCount: 9}); !errors.Is(err, errWrite) {
+	if err := NewProgress(state).WriteStatus(t.Context(), id, ports.Status{ConflictCount: 9}); !errors.Is(err, errWrite) {
 		t.Errorf("WriteStatus(err) = %v, want %v", err, errWrite)
 	}
-	if err := state.WriteSightings(t.Context(), id, map[string]note.FileSnapshot{"b.md": {Hash: "h2"}}); !errors.Is(err, errWrite) {
+	if err := NewProgress(state).WriteSightings(t.Context(), id, map[string]note.FileSnapshot{"b.md": {Hash: "h2"}}); !errors.Is(err, errWrite) {
 		t.Errorf("WriteSightings(err) = %v, want %v", err, errWrite)
 	}
-	if err := state.WriteShareStates(t.Context(), id, []share.Progress{{ShareRootID: "root-2"}}); !errors.Is(err, errWrite) {
+	if err := NewProgress(state).WriteShareStates(t.Context(), id, []share.Progress{{ShareRootID: "root-2"}}); !errors.Is(err, errWrite) {
 		t.Errorf("WriteShareStates(err) = %v, want %v", err, errWrite)
 	}
 	store.writeErr = nil
 
 	// ForgetVault delete error
 	store.deleteErr = errDelete
-	if err := state.ForgetVault(t.Context(), id); !errors.Is(err, errDelete) {
+	if err := NewLinks(state).ForgetVault(t.Context(), id); !errors.Is(err, errDelete) {
 		t.Errorf("ForgetVault(err) = %v, want %v", err, errDelete)
 	}
 }

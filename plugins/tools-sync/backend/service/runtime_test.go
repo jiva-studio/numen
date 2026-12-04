@@ -11,6 +11,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/clock"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/hoststore"
@@ -89,7 +90,7 @@ func TestRuntimeConfigure_TurnsOnDemandOnWhenTheSettingIsMissing(t *testing.T) {
 
 	r.configure(map[string]string{})
 
-	if !r.isOnDemand.IsOn() {
+	if !r.options.IsOnDemand() {
 		t.Error("on demand is off, want on by default")
 	}
 }
@@ -99,33 +100,20 @@ func TestRuntimeConfigure_TurnsOnDemandOffWithTheSetting(t *testing.T) {
 	r := newRuntime(parts{clock: clock.System{}, state: hoststore.New(nil)})
 	t.Cleanup(r.stop)
 
-	r.configure(map[string]string{settingOnDemand: "false"})
+	r.configure(map[string]string{settingswire.SettingOnDemand: "false"})
 
-	if r.isOnDemand.IsOn() {
+	if r.options.IsOnDemand() {
 		t.Error("on demand is on, want off")
-	}
-}
-
-func TestGetSessionOptions_DifferWhenOnDemandChanges(t *testing.T) {
-	t.Parallel()
-	on := getSessionOptions(map[string]string{settingOnDemand: "true"})
-	off := getSessionOptions(map[string]string{settingOnDemand: "false"})
-
-	if on == off {
-		t.Error("options of both settings are equal, want the sync loops to restart on the change")
-	}
-	if getSessionOptions(map[string]string{}) != on {
-		t.Error("a missing setting differs from true, want on by default")
 	}
 }
 
 func TestNewRuntime_SetsDefaultIntervalRemovalDelayAndWakeBuffer(t *testing.T) {
 	t.Parallel()
 	r := newRuntime(parts{clock: clock.System{}, state: hoststore.New(nil)})
-	if got := r.interval.Get(); got != 30*time.Second {
+	if got := r.options.GetInterval(); got != 30*time.Second {
 		t.Errorf("default interval = %v, want 30s", got)
 	}
-	if got := r.removal.Get(); got != 60*time.Second {
+	if got := r.options.GetRemovalDelay(); got != 60*time.Second {
 		t.Errorf("default removal delay = %v, want 60s", got)
 	}
 	if got := cap(r.wakes.WatchVaults()); got != 16 {
@@ -157,23 +145,23 @@ func TestRuntimeConfigure_UpdatesSettingsStartsBackendAndStopClearsIt(t *testing
 	t.Cleanup(r.stop)
 
 	r.configure(map[string]string{
-		settingInterval:               "45",
-		settingRemovalDelay:           "90",
-		settingReceivedFolder:         "Inbox",
-		settingswire.SettingEpochRoot: "root-a",
-		settingswire.SettingServer:    "https://sync.example.test",
+		settingswire.SettingInterval:       "45",
+		settingswire.SettingRemovalDelay:   "90",
+		settingswire.SettingReceivedFolder: "Inbox",
+		settingswire.SettingEpochRoot:      "root-a",
+		settingswire.SettingServer:         "https://sync.example.test",
 	})
 
-	if got := r.interval.Get(); got != 45*time.Second {
+	if got := r.options.GetInterval(); got != 45*time.Second {
 		t.Errorf("interval = %v, want 45s", got)
 	}
-	if got := r.removal.Get(); got != 90*time.Second {
+	if got := r.options.GetRemovalDelay(); got != 90*time.Second {
 		t.Errorf("removal = %v, want 90s", got)
 	}
-	if got := r.received.Get(); got != "Inbox" {
+	if got := r.options.GetReceivedFolder(); got != "Inbox" {
 		t.Errorf("received = %q, want Inbox", got)
 	}
-	if got := r.epochRoot.Get(); got != "root-a" {
+	if got := r.options.GetEpochRoot(); got != "root-a" {
 		t.Errorf("epochRoot = %q, want root-a", got)
 	}
 	gotBackend, err := r.getBackend()
@@ -192,9 +180,6 @@ func TestRuntimeStart_WiresLifecycleAndBlocksDownloadsAndLifecycleUntilCanceled(
 	t.Parallel()
 	r := newRuntime(parts{clock: clock.System{}, state: hoststore.New(nil)})
 	backend, loopMap := r.start(t.Context(), "http://sync.example.test")
-	if backend.life == nil {
-		t.Fatal("expected backend.life to be set")
-	}
 
 	for _, name := range []string{"downloads", "lifecycle"} {
 		t.Run(name, func(t *testing.T) {
@@ -217,6 +202,9 @@ func TestRuntimeStart_WiresLifecycleAndBlocksDownloadsAndLifecycleUntilCanceled(
 			})
 		})
 	}
+	if _, err := backend.Lifecycle.Resume(t.Context(), api.ResumeRequest{}); err != nil {
+		t.Errorf("Resume after the lifecycle loop closed = %v, want the lifecycle of the runtime", err)
+	}
 }
 
 func TestRuntimeHelpers_ConstructLinkCourierRotateDepsAndHealth(t *testing.T) {
@@ -228,8 +216,8 @@ func TestRuntimeHelpers_ConstructLinkCourierRotateDepsAndHealth(t *testing.T) {
 	if got := p.getHealth(); got == nil {
 		t.Error("getHealth returned nil")
 	}
-	got := rotateDeps(syncvault.Deps{CatalogFormat: cloud.CatalogFormat{}, Random: loops.NewRandom()})
+	got := assembly.NewRotateDeps(syncvault.Deps{CatalogFormat: cloud.CatalogFormat{}, Random: loops.NewRandom()})
 	if got.Format == nil || got.Random == nil {
-		t.Errorf("rotateDeps returned zero fields: %+v", got)
+		t.Errorf("NewRotateDeps returned zero fields: %+v", got)
 	}
 }
