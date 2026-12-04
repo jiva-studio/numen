@@ -75,8 +75,8 @@ func newQuerySession(t *testing.T, change func(db *index.DB, deps *searchqueryte
 		Parser: celquery.NewParser(searchquerydomain.DefaultLimits()), Clock: testsupport.NewClock(),
 		Evaluate: searchquery.EvaluateQueryDeps{
 			Documents: search, Vectors: search, Places: search, Matcher: wordmatch.NewMatcher(), Readers: vaultreader.Readers{},
-			Floors:       fixedQueryFloor{},
-			ContentTypes: markdownTypes{}, Contents: db.NoteQueryReads(), Links: db.NoteQueryReads(),
+			Floors: fixedQueryFloor{},
+			Kinds:  searchquery.DocumentKinds{ContentTypes: markdownTypes{}}, Contents: db.NoteQueryReads(), Links: db.NoteQueryReads(),
 		},
 	}
 	change(db, &deps)
