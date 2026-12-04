@@ -113,7 +113,8 @@ func newRateLimitedConcern() concern {
 
 // Keep signs in with the identity of this device, signs in again before the session ends, and tries
 // again where it cannot after a wait picked from the upper half of a backoff that doubles after each failure in a row,
-// up to five minutes, and at least the wait a server that limits the calls names.
+// up to five minutes, and at least the wait a server that limits the calls names. It signs in before the renewal when a
+// call finds the session refused and cannot sign in again.
 type Keep struct {
 	deps Deps
 
@@ -129,6 +130,7 @@ type Keep struct {
 	deletions uint64
 	signedIn  chan struct{}
 	running   *sharedSignIn
+	refused   chan struct{}
 }
 
 // sharedSignIn is a sign-in that the callers of the same moment share. done closes when session and err are set.
@@ -140,7 +142,10 @@ type sharedSignIn struct {
 
 // NewKeep returns the use case over the dependencies.
 func NewKeep(deps Deps) *Keep {
-	return &Keep{deps: deps, reportMu: sync.Mutex{}, raised: "", isClean: false, failures: 0, mu: sync.Mutex{}, token: "", isDeleted: false, deletions: 0, signedIn: make(chan struct{}), running: nil}
+	return &Keep{
+		deps: deps, reportMu: sync.Mutex{}, raised: "", isClean: false, failures: 0, mu: sync.Mutex{}, token: "", isDeleted: false, deletions: 0,
+		signedIn: make(chan struct{}), running: nil, refused: make(chan struct{}, 1),
+	}
 }
 
 // Execute runs until ctx ends and returns its error.
@@ -150,7 +155,13 @@ func (u *Keep) Execute(ctx context.Context) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if err := u.deps.Clock.Wait(ctx, wait); err != nil {
+		if u.failures > 0 {
+			if err := u.deps.Clock.Wait(ctx, wait); err != nil {
+				return err
+			}
+			continue
+		}
+		if err := u.waitRenewal(ctx, wait); err != nil {
 			return err
 		}
 	}
@@ -164,6 +175,25 @@ func (u *Keep) signIn(ctx context.Context) time.Duration {
 	u.failures = 0
 	u.clearItems(ctx)
 	return max(current.ExpiresAt.Sub(u.deps.Clock.Now())-renewBeforeExpiry, shortestRenewal)
+}
+
+func (u *Keep) waitRenewal(ctx context.Context, wait time.Duration) error {
+	waitCtx, cancel := context.WithCancel(ctx)
+	var group sync.WaitGroup
+	group.Go(func() {
+		select {
+		case <-u.refused:
+			cancel()
+		case <-waitCtx.Done():
+		}
+	})
+	err := u.deps.Clock.Wait(waitCtx, wait)
+	cancel()
+	group.Wait()
+	if err != nil && ctx.Err() != nil {
+		return ctx.Err()
+	}
+	return nil
 }
 
 func (u *Keep) backOff(wait time.Duration) time.Duration {
@@ -185,7 +215,22 @@ func (u *Keep) Refresh(ctx context.Context, failed string) error {
 	current := u.getSignIn(ctx)
 	u.mu.Unlock()
 	_, err := waitSignIn(ctx, current)
+	if err != nil && ctx.Err() == nil {
+		u.wakeOnRefusal(failed)
+	}
 	return err
+}
+
+func (u *Keep) wakeOnRefusal(failed string) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if failed == "" || u.token != failed {
+		return
+	}
+	select {
+	case u.refused <- struct{}{}:
+	default:
+	}
 }
 
 func (u *Keep) joinSignIn(ctx context.Context) (domain.Session, error) {
