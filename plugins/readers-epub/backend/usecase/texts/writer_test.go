@@ -395,20 +395,14 @@ func TestWriterLifecycleAndFailures(t *testing.T) {
 	}
 }
 
-type panickingVault struct {
-	Vault
-}
-
-func (panickingVault) Read(context.Context, string) ([]byte, domain.FileStat, error) {
-	panic("slice bounds out of range")
-}
-
 func TestABookWhoseReadingPanicsIsReportedAsUnreadable(t *testing.T) {
 	files := hosttest.New("vault")
 	texts := hosttest.NewTexts("vault", pluginID)
 	texts.SetStore(pluginID, files.Store())
 	queue := hosttest.NewQueue()
-	server := NewWriter(func(id domain.VaultID) Vault { return panickingVault{Vault: files.With(id)} }, textsOf(texts), storeOf(files), queue, noReport)
+	// Every call on a nil Vault panics with a nil pointer dereference.
+	broken := func(domain.VaultID) Vault { return struct{ Vault }{Vault: nil} }
+	server := NewWriter(broken, textsOf(texts), storeOf(files), queue, noReport)
 	t.Cleanup(server.Close)
 
 	createText(t, server, Request{Path: "broken.epub"})
