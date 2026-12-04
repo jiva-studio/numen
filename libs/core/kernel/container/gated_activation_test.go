@@ -61,7 +61,7 @@ func openOCRInstallation(t *testing.T, settings string) (container.TestInstallat
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg = cfg.SetSettings(selected)
+	cfg = cfg.SetSettings(t, selected)
 	t.Cleanup(func() { container.UnsubscribeHost(cfg) })
 	return cfg, host, recorder
 }

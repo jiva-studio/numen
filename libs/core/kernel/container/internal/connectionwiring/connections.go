@@ -7,6 +7,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/none"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
 	settingsadapter "github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/settingshook"
 	windowconnection "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/settingswiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
@@ -15,7 +16,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
-	settingsusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/settings"
 )
 
 // Plugins are the parts of the plugin host the connections are wired over.
@@ -36,7 +36,7 @@ func openConnectionRepository(c settingswiring.Parts) *settingsadapter.Connectio
 		func() (string, error) { return settingswiring.GetSettingsFile(c) },
 		func() (settingsadapter.File, error) { return settingswiring.CreateSettingsStore(c).ReadCheckedFile() },
 	)
-	settingsusecase.NewRefreshOnChange(settingswiring.GetFeed(c), c.HandleError).FollowWrites(repository)
+	repository.WatchChange(settingshook.NewChanges(settingswiring.GetFeed(c)).RefreshChanges)
 	return repository
 }
 
@@ -71,7 +71,7 @@ func openDetection(plugins Plugins, settingsDeps settingswiring.Parts, vaultDeps
 		source := providerbridge.NewQuestionSource(plugins.Activator)
 		return providerbridge.NewDetection(settingsDeps.ConnectionTypes, source, vaultDeps.Clock)
 	}
-	settingsusecase.NewRefreshOnChange(settingswiring.GetFeed(settingsDeps), settingsDeps.HandleError).FollowDetection(detection)
+	detection.Follow(settingshook.NewChanges(settingswiring.GetFeed(settingsDeps)).RefreshChanges, settingsDeps.HandleError)
 	return detection
 }
 

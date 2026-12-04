@@ -54,9 +54,6 @@ type PluginConfigPush interface {
 	NotifyPluginConfig(ctx context.Context, pluginID string) error
 }
 
-// ProfileResolver reads the active compute provider and resolves the performance profile on the machine.
-type ProfileResolver func() (plugin.Performance, error)
-
 // PluginKeeper keeps the processes of the plugins that stay running: Keep starts one and holds it, Drop
 // stops keeping it so that its process may be stopped.
 type PluginKeeper interface {

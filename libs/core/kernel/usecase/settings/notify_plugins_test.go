@@ -1,10 +1,12 @@
 package settings_test
 
 import (
+	"errors"
 	"slices"
 	"sync"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/settings"
@@ -17,7 +19,8 @@ func setting(json string, path ...string) settingsdomain.Setting {
 func newNotifier(host *pluginHost, signal func(), report func(error)) *settings.NotifyPlugins {
 	return settings.NewNotifyPlugins(settings.NotifyPluginsDeps{
 		Codec: jsonCodec{}, Apply: host.UpdatePluginSetting, Config: host,
-		ResolveProfile: func() (plugin.Performance, error) { return plugin.Performance{Profile: "fast", Provider: "cuda"}, nil }, Signal: signal, Report: report,
+		Settings: hostFile{read: settingsdomain.HostSettings{Profile: machine.ProfileHigh, Device: "cuda"}}, Resolve: settings.NewResolveCompute(getEightCores()),
+		Signal: signal, Report: report,
 	})
 }
 
@@ -49,14 +52,34 @@ func TestNotifyPluginsFollowsTheProfile(t *testing.T) {
 
 	notify := newNotifier(host, nil, func(err error) { reported = append(reported, err) })
 	notify.Execute([]settingsdomain.Setting{
-		setting(`"fast"`, "app", "performance", "profile"),
+		setting(`"high"`, "app", "performance", "profile"),
 	})
 
-	if !slices.Equal(host.profiles, []string{"fast"}) {
-		t.Errorf("profiles = %v", host.profiles)
+	resolved := machine.ResolveCompute(machine.ProfileHigh, machine.Specs(getEightCores()))
+	want := plugin.Performance{Provider: "cuda", Profile: resolved.Profile, Threads: resolved.CoreBudget, Nice: resolved.Nice}
+	if !slices.Equal(host.profiles, []string{machine.ProfileHigh}) || host.latest != want {
+		t.Errorf("profiles = %v, latest = %+v, want %+v", host.profiles, host.latest, want)
 	}
 	if len(reported) != 0 {
 		t.Errorf("reported = %v", reported)
+	}
+}
+
+// A profile change whose settings file cannot be read is reported, and the host keeps its performance.
+func TestNotifyPluginsReportsAnUnreadableProfile(t *testing.T) {
+	host := &pluginHost{}
+	var reported []error
+	unreadable := errors.New("settings file unreadable")
+	notify := settings.NewNotifyPlugins(settings.NotifyPluginsDeps{
+		Codec: jsonCodec{}, Apply: host.UpdatePluginSetting, Config: host,
+		Settings: hostFile{err: unreadable}, Resolve: settings.NewResolveCompute(getEightCores()),
+		Report: func(err error) { reported = append(reported, err) },
+	})
+
+	notify.Execute([]settingsdomain.Setting{setting(`"high"`, "app", "performance", "profile")})
+
+	if len(host.profiles) != 0 || len(reported) != 1 || !errors.Is(reported[0], unreadable) {
+		t.Errorf("profiles = %v, reported = %v", host.profiles, reported)
 	}
 }
 

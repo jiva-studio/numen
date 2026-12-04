@@ -12,9 +12,9 @@ import (
 // to it and from whichever copy of the configuration: a write reaches the plugin once.
 func TestAPluginHostIsSubscribedOncePerHost(t *testing.T) {
 	cfg, _, host := openInstallation(t, `{}`)
-	cfg.SetSettings(container.DefaultSettings())
+	cfg.SetSettings(t, container.DefaultSettings())
 	copyOfConfig := cfg
-	copyOfConfig.SetSettings(container.DefaultSettings())
+	copyOfConfig.SetSettings(t, container.DefaultSettings())
 	reader := listen(t, cfg)
 
 	err := container.GetSettingsWriter(cfg)([]settings.Setting{{Path: []string{eventPlugin, "mode"}, JSON: `"b"`}})

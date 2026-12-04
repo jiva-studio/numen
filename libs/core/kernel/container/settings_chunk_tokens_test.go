@@ -51,14 +51,14 @@ func TestAFileWithTheOldIndexingKeyLoadsAndSetsNoChunkSize(t *testing.T) {
 
 	chunker := container.NewTestInstallation(container.Config{
 		Paths: container.Paths{SettingsPath: path},
-	}, nil).SetSettings(cfg).CutNotes()
+	}, nil).SetSettings(t, cfg).CutNotes()
 	if chunker.Sizes.Limit != chunking.DefaultLimit {
 		t.Errorf("notes are cut at %d characters, want the default %d: the old key must name no cut", chunker.Sizes.Limit, chunking.DefaultLimit)
 	}
 }
 
 func TestDefaultSettingsChunkNotesAtTheDefaultLimit(t *testing.T) {
-	cfg := container.NewTestInstallation(container.Config{}, nil).SetSettings(container.DefaultSettings())
+	cfg := container.NewTestInstallation(container.Config{}, nil).SetSettings(t, container.DefaultSettings())
 
 	if got := cfg.CutNotes().Sizes.Limit; got != chunking.DefaultLimit {
 		t.Errorf("notes are cut at %d characters, want the default %d", got, chunking.DefaultLimit)

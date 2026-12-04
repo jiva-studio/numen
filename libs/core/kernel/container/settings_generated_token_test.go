@@ -45,7 +45,7 @@ func loadTokenSettings(t *testing.T, cfg TestInstallation, plugins, path string)
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.SetSettings(selected)
+	cfg.SetSettings(t, selected)
 
 	raw, err := os.ReadFile(path)
 	if err != nil {

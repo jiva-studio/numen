@@ -7,8 +7,10 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/connectionwiring"
+	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/settingswiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/modelcall"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
@@ -63,7 +65,7 @@ func openRowsInstallation(t *testing.T) (TestInstallation, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg = cfg.SetSettings(stored)
+	cfg = cfg.SetSettings(t, stored)
 	t.Cleanup(func() { UnsubscribeHost(cfg) })
 	return cfg, path
 }
@@ -144,5 +146,31 @@ func TestAPluginWithoutRowsGetsNoConnection(t *testing.T) {
 
 	if !errors.Is(err, connection.ErrNoConnection) {
 		t.Errorf("err = %v, want ErrNoConnection", err)
+	}
+}
+
+// A reader of the setting changes is notified that the connections changed once a connection is deleted.
+func TestDeletingAConnectionTellsTheReadersOfTheSettings(t *testing.T) {
+	cfg, _ := openRowsInstallation(t)
+	changes, stop := settingswiring.GetFeed(cfg.buildSettingsWiring()).Subscribe()
+	t.Cleanup(stop)
+	useCases := connectionwiring.OpenConnectionUseCases(getConnectionPlugins(cfg.buildPluginInstall(), cfg.Execution), cfg.buildSettingsWiring(), cfg.buildVaultWiring())
+
+	if _, err := useCases.Delete.Execute(t.Context(), rowsConnection); err != nil {
+		t.Fatal(err)
+	}
+
+	timeout := time.After(10 * time.Second)
+	for {
+		select {
+		case batch := <-changes:
+			if slices.ContainsFunc(batch, func(one settingsdomain.Setting) bool {
+				return slices.Equal(one.Path, []string{settingsdomain.ConnectionsKey}) && !strings.Contains(one.JSON, rowsConnection)
+			}) {
+				return
+			}
+		case <-timeout:
+			t.Fatal("the readers of the settings were not told that the connections changed")
+		}
 	}
 }
