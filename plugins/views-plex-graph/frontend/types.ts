@@ -8,8 +8,8 @@ import type {
   CommandTarget,
   SlotItem,
   Disposable,
-  Connection,
-  ConnectionRole,
+  NoteConnection,
+  NoteConnectionRole,
   RelatedNote,
   PathRename,
   PluginContext,
@@ -36,7 +36,7 @@ export interface NoteGraph {
   readonly focusType: NoteType
   readonly focusTabKind?: string
   readonly related: readonly RelatedNote[]
-  readonly connections: readonly Connection[]
+  readonly noteConnections: readonly NoteConnection[]
 }
 
 /** Note relation as stored in the vault. */
@@ -77,14 +77,14 @@ export interface LinkInspectorNode {
 export interface LinkInspectorRequest {
   readonly nodeA: LinkInspectorNode
   readonly nodeB: LinkInspectorNode
-  readonly connection: Connection
+  readonly connection: NoteConnection
   readonly at: { readonly x: number; readonly y: number }
 }
 
 /** What a plex requests of the relationships between notes. */
 export type PlexEditor = Pick<
   VaultRelations,
-  'createRelated' | 'join' | 'getConnection' | 'saveConnection' | 'deleteConnection'
+  'createRelated' | 'join' | 'getNoteConnection' | 'saveNoteConnection' | 'deleteNoteConnection'
 >
 
 export interface OpenNoteOptions {
@@ -170,7 +170,7 @@ export interface PlexLook {
 export interface PlexTabDeps {
   readonly tabId: string
   readonly editor: PlexEditor
-  readonly creatable: readonly ConnectionRole[]
+  readonly creatable: readonly NoteConnectionRole[]
   readonly window: PlexWindowDeps
   readonly menu: PlexMenuDeps
   readonly watchWidgets?: (
@@ -251,7 +251,7 @@ export interface PlexLinkInspectorState {
   readonly linkInspector: Ref<LinkInspectorRequest | null>
   openLinkInspector(pair: string, position: { x: number; y: number }): Promise<void>
   dismissLinkInspector(): void
-  saveLinkInspector(connection: Connection): Promise<void>
+  saveLinkInspector(connection: NoteConnection): Promise<void>
   removeLinkInspector(): Promise<void>
 }
 

@@ -10,7 +10,7 @@ import type { MenuTrigger } from '@numen/ui'
 import PlexQuickLinkPopover from './PlexQuickLinkPopover.vue'
 import PlexBoardSlot from './PlexBoardSlot.vue'
 import PlexLinkInspectorPopover from './PlexLinkInspectorPopover.vue'
-import type { Connection } from '@numen/plugin-sdk'
+import type { NoteConnection } from '@numen/plugin-sdk'
 import type { PlexTabState, PlexRelation, PlexDestination } from '../types'
 import { WORDS as words } from '../words'
 import { usePlexCanvas } from '../model/usePlexCanvas'
@@ -106,7 +106,7 @@ function onDismissQuickLink() {
   props.state.quickLink.dismissQuickLink()
 }
 
-function onSaveLinkInspector(connection: Connection) {
+function onSaveLinkInspector(connection: NoteConnection) {
   props.state.inspector.saveLinkInspector(connection).catch(props.state.reportFailure)
 }
 

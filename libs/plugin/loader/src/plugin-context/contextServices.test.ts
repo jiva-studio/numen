@@ -48,10 +48,10 @@ const createServices = () => {
   } as unknown as VaultNotes
   const relations = {
     roles: ['parent', 'child', 'jump'],
-    getConnection: vi.fn(() => Promise.resolve(asValue({}))),
-    saveConnection: vi.fn(() => Promise.resolve(asValue(undefined))),
-    deleteConnectionSide: vi.fn(() => Promise.resolve(asValue(undefined))),
-    deleteConnection: vi.fn(() => Promise.resolve(asValue(undefined))),
+    getNoteConnection: vi.fn(() => Promise.resolve(asValue({}))),
+    saveNoteConnection: vi.fn(() => Promise.resolve(asValue(undefined))),
+    deleteNoteConnectionSide: vi.fn(() => Promise.resolve(asValue(undefined))),
+    deleteNoteConnection: vi.fn(() => Promise.resolve(asValue(undefined))),
     join: vi.fn(() => Promise.resolve(asValue(undefined))),
     createRelated: vi.fn(() => Promise.resolve(asValue('a.md'))),
     listBacklinks: vi.fn(() => Promise.resolve([])),
@@ -116,23 +116,23 @@ const NOTE_READS: Record<string, Call> = {
 }
 
 const RELATION_WRITES: Record<string, Call> = {
-  saveConnection: (c) =>
-    c.vault.relations!.saveConnection({
+  saveNoteConnection: (c) =>
+    c.vault.relations!.saveNoteConnection({
       first: 'a.md',
       second: 'b.md',
       role: 'child',
       type: '',
-      firstSide: { label: '', marker: 'arrow', reason: '' },
+      firstSide: { label: '', marker: 'arrow', note: '' },
       secondSide: null,
     }),
-  deleteConnectionSide: (c) => c.vault.relations!.deleteConnectionSide('a.md', 'b.md'),
-  deleteConnection: (c) => c.vault.relations!.deleteConnection('a.md', 'b.md'),
+  deleteNoteConnectionSide: (c) => c.vault.relations!.deleteNoteConnectionSide('a.md', 'b.md'),
+  deleteNoteConnection: (c) => c.vault.relations!.deleteNoteConnection('a.md', 'b.md'),
   join: (c) => c.vault.relations!.join('a.md', 'b.md', { role: 'child' }),
   createRelated: (c) => c.vault.relations!.createRelated({ from: 'a.md', role: 'child' }),
 }
 
 const RELATION_READS: Record<string, Call> = {
-  getConnection: (c) => c.vault.relations!.getConnection('a.md', 'b.md'),
+  getNoteConnection: (c) => c.vault.relations!.getNoteConnection('a.md', 'b.md'),
   listBacklinks: (c) => c.vault.relations!.listBacklinks('a.md'),
   resolveLinks: (c) => c.vault.relations!.resolveLinks('See [[Example]].'),
 }

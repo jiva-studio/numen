@@ -326,7 +326,7 @@ describe('an open plex with notes related to its related notes', () => {
               ...items.map((one) => ({ ...one, type: 'note' })),
             ]
           : [],
-      connections:
+      noteConnections:
         path === 'One.md'
           ? [
               {

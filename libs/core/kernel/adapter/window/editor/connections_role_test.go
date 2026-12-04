@@ -13,11 +13,11 @@ func TestAConnectionRoleFillsTheRecordsThatCarryNone(t *testing.T) {
 	f := openWindow(t, nil, map[string]string{"Heat.md": windowHeat, "Entropy.md": windowEntropy})
 	waitForScan(t, f)
 
-	saved, err := f.client.SaveConnection(t.Context(), connect.NewRequest(&v1.SaveConnectionRequest{
-		Connection: &v1.Connection{
+	saved, err := f.client.SaveNoteConnection(t.Context(), connect.NewRequest(&v1.SaveNoteConnectionRequest{
+		NoteConnection: &v1.NoteConnection{
 			First: "Heat.md", Second: "Entropy.md", Role: v1.Role_ROLE_PARENT,
-			FirstSide:  &v1.ConnectionSide{Marker: v1.Marker_MARKER_ARROW},
-			SecondSide: &v1.ConnectionSide{Label: "measures"},
+			FirstSide:  &v1.NoteConnectionSide{Marker: v1.Marker_MARKER_ARROW},
+			SecondSide: &v1.NoteConnectionSide{Label: "measures"},
 		},
 	}))
 	if err != nil || saved.Msg.GetError() != v1.ErrorCode_ERROR_CODE_UNSPECIFIED || saved.Msg.GetIsInvalid() {
@@ -30,14 +30,14 @@ func TestAConnectionRoleFillsTheRecordsThatCarryNone(t *testing.T) {
 	if entropy := fileAt(t, f.root, "Entropy.md"); !strings.Contains(entropy, "role: child") {
 		t.Errorf("Entropy holds:\n%s", entropy)
 	}
-	read, err := f.client.GetConnection(t.Context(), connect.NewRequest(&v1.GetConnectionRequest{
+	read, err := f.client.GetNoteConnection(t.Context(), connect.NewRequest(&v1.GetNoteConnectionRequest{
 		First: "Entropy.md", Second: "Heat.md",
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if read.Msg.GetConnection().GetRole() != v1.Role_ROLE_CHILD {
-		t.Errorf("role = %v, want child", read.Msg.GetConnection().GetRole())
+	if read.Msg.GetNoteConnection().GetRole() != v1.Role_ROLE_CHILD {
+		t.Errorf("role = %v, want child", read.Msg.GetNoteConnection().GetRole())
 	}
 }
 

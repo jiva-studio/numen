@@ -197,7 +197,7 @@ func (m *memoryVault) ListLinks(_ context.Context, from string) ([]domain.Resolv
 func (m *memoryVault) ListBacklinks(_ context.Context, to string) ([]domain.ResolvedLink, error) {
 	back := m.link("samples/" + to)
 	back.Role = domain.RoleParent
-	back.Why = "because"
+	back.Note = "because"
 	back.Marker = domain.MarkerArrow
 	return []domain.ResolvedLink{back}, nil
 }

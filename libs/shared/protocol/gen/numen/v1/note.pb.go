@@ -566,12 +566,12 @@ type NoteGraph struct {
 	// The `type` key of the frontmatter of the note in focus, so a client draws a note as
 	// what it is. Empty for an ordinary note.
 	FocusType string `protobuf:"bytes,3,opt,name=focus_type,json=focusType,proto3" json:"focus_type,omitempty"`
-	// One connection for every line the client draws: a pair of the drawn notes
+	// One note connection for every line the client draws: a pair of the drawn notes
 	// (the focus and its related notes) that a record joins, whether the focus is one
-	// of them or not. A hierarchical connection has the parent as first and the
+	// of them or not. A hierarchical note connection has the parent as first and the
 	// child as second, and each side holds the label and the marker of the record
 	// written in that note.
-	Connections []*Connection `protobuf:"bytes,4,rep,name=connections,proto3" json:"connections,omitempty"`
+	NoteConnections []*NoteConnection `protobuf:"bytes,4,rep,name=note_connections,json=noteConnections,proto3" json:"note_connections,omitempty"`
 	// The kind of tab the note in focus opens in, chosen as FileKind.tab_kind is.
 	// Empty where none holds.
 	FocusTabKind  string `protobuf:"bytes,5,opt,name=focus_tab_kind,json=focusTabKind,proto3" json:"focus_tab_kind,omitempty"`
@@ -630,9 +630,9 @@ func (x *NoteGraph) GetFocusType() string {
 	return ""
 }
 
-func (x *NoteGraph) GetConnections() []*Connection {
+func (x *NoteGraph) GetNoteConnections() []*NoteConnection {
 	if x != nil {
-		return x.Connections
+		return x.NoteConnections
 	}
 	return nil
 }
@@ -645,7 +645,7 @@ func (x *NoteGraph) GetFocusTabKind() string {
 }
 
 // RelatedNote is one note joined to the one in focus. The records that join notes
-// are in NoteGraph.connections.
+// are in NoteGraph.note_connections.
 type RelatedNote struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Note     *Note                  `protobuf:"bytes,1,opt,name=note,proto3" json:"note,omitempty"`
@@ -661,7 +661,7 @@ type RelatedNote struct {
 	Direction LinkDirection `protobuf:"varint,8,opt,name=direction,proto3,enum=numen.v1.LinkDirection" json:"direction,omitempty"`
 	// The path of the related note this item belongs to, set for a note found by depth 2.
 	// `relation` and `direction` are then relative to that note, not to the focus, and
-	// no connection record joins the item: connections are of depth 1 only. The same path
+	// no record joins the item: note connections are of depth 1 only. The same path
 	// can be an item of several related notes. Empty for a note related to the focus.
 	RelatedTo     string `protobuf:"bytes,9,opt,name=related_to,json=relatedTo,proto3" json:"related_to,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -1746,8 +1746,8 @@ func (x *CreateNoteResponse) GetIsNameExhausted() bool {
 	return false
 }
 
-// ConnectionSide is the record one note writes about the other in a connection.
-type ConnectionSide struct {
+// NoteConnectionSide is the record one note writes about the other in a note connection.
+type NoteConnectionSide struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Role          Role                   `protobuf:"varint,1,opt,name=role,proto3,enum=numen.v1.Role" json:"role,omitempty"`
 	Type          string                 `protobuf:"bytes,2,opt,name=type,proto3" json:"type,omitempty"`
@@ -1758,20 +1758,20 @@ type ConnectionSide struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ConnectionSide) Reset() {
-	*x = ConnectionSide{}
+func (x *NoteConnectionSide) Reset() {
+	*x = NoteConnectionSide{}
 	mi := &file_numen_v1_note_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ConnectionSide) String() string {
+func (x *NoteConnectionSide) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ConnectionSide) ProtoMessage() {}
+func (*NoteConnectionSide) ProtoMessage() {}
 
-func (x *ConnectionSide) ProtoReflect() protoreflect.Message {
+func (x *NoteConnectionSide) ProtoReflect() protoreflect.Message {
 	mi := &file_numen_v1_note_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1783,80 +1783,80 @@ func (x *ConnectionSide) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ConnectionSide.ProtoReflect.Descriptor instead.
-func (*ConnectionSide) Descriptor() ([]byte, []int) {
+// Deprecated: Use NoteConnectionSide.ProtoReflect.Descriptor instead.
+func (*NoteConnectionSide) Descriptor() ([]byte, []int) {
 	return file_numen_v1_note_proto_rawDescGZIP(), []int{23}
 }
 
-func (x *ConnectionSide) GetRole() Role {
+func (x *NoteConnectionSide) GetRole() Role {
 	if x != nil {
 		return x.Role
 	}
 	return Role_ROLE_UNSPECIFIED
 }
 
-func (x *ConnectionSide) GetType() string {
+func (x *NoteConnectionSide) GetType() string {
 	if x != nil {
 		return x.Type
 	}
 	return ""
 }
 
-func (x *ConnectionSide) GetNote() string {
+func (x *NoteConnectionSide) GetNote() string {
 	if x != nil {
 		return x.Note
 	}
 	return ""
 }
 
-func (x *ConnectionSide) GetLabel() string {
+func (x *NoteConnectionSide) GetLabel() string {
 	if x != nil {
 		return x.Label
 	}
 	return ""
 }
 
-func (x *ConnectionSide) GetMarker() Marker {
+func (x *NoteConnectionSide) GetMarker() Marker {
 	if x != nil {
 		return x.Marker
 	}
 	return Marker_MARKER_UNSPECIFIED
 }
 
-// Connection is the relationship between two notes as a whole. Each note writes
+// NoteConnection is the relationship between two notes as a whole. Each note writes
 // at most one record about the other; the roles of two records are inverse of
 // each other.
-type Connection struct {
+type NoteConnection struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	First  string                 `protobuf:"bytes,1,opt,name=first,proto3" json:"first,omitempty"`
 	Second string                 `protobuf:"bytes,2,opt,name=second,proto3" json:"second,omitempty"`
 	// What the second note is to the first. A record written without a role takes
 	// this role, or its inverse for the record of the second note. A reply always
-	// carries it when the connection holds a record.
+	// carries it when the note connection holds a record.
 	Role Role `protobuf:"varint,5,opt,name=role,proto3,enum=numen.v1.Role" json:"role,omitempty"`
 	// The record written in the first note about the second. Absent when the
 	// first note writes none.
-	FirstSide *ConnectionSide `protobuf:"bytes,3,opt,name=first_side,json=firstSide,proto3,oneof" json:"first_side,omitempty"`
+	FirstSide *NoteConnectionSide `protobuf:"bytes,3,opt,name=first_side,json=firstSide,proto3,oneof" json:"first_side,omitempty"`
 	// The record written in the second note about the first.
-	SecondSide    *ConnectionSide `protobuf:"bytes,4,opt,name=second_side,json=secondSide,proto3,oneof" json:"second_side,omitempty"`
+	SecondSide    *NoteConnectionSide `protobuf:"bytes,4,opt,name=second_side,json=secondSide,proto3,oneof" json:"second_side,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *Connection) Reset() {
-	*x = Connection{}
+func (x *NoteConnection) Reset() {
+	*x = NoteConnection{}
 	mi := &file_numen_v1_note_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *Connection) String() string {
+func (x *NoteConnection) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*Connection) ProtoMessage() {}
+func (*NoteConnection) ProtoMessage() {}
 
-func (x *Connection) ProtoReflect() protoreflect.Message {
+func (x *NoteConnection) ProtoReflect() protoreflect.Message {
 	mi := &file_numen_v1_note_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1868,47 +1868,47 @@ func (x *Connection) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use Connection.ProtoReflect.Descriptor instead.
-func (*Connection) Descriptor() ([]byte, []int) {
+// Deprecated: Use NoteConnection.ProtoReflect.Descriptor instead.
+func (*NoteConnection) Descriptor() ([]byte, []int) {
 	return file_numen_v1_note_proto_rawDescGZIP(), []int{24}
 }
 
-func (x *Connection) GetFirst() string {
+func (x *NoteConnection) GetFirst() string {
 	if x != nil {
 		return x.First
 	}
 	return ""
 }
 
-func (x *Connection) GetSecond() string {
+func (x *NoteConnection) GetSecond() string {
 	if x != nil {
 		return x.Second
 	}
 	return ""
 }
 
-func (x *Connection) GetRole() Role {
+func (x *NoteConnection) GetRole() Role {
 	if x != nil {
 		return x.Role
 	}
 	return Role_ROLE_UNSPECIFIED
 }
 
-func (x *Connection) GetFirstSide() *ConnectionSide {
+func (x *NoteConnection) GetFirstSide() *NoteConnectionSide {
 	if x != nil {
 		return x.FirstSide
 	}
 	return nil
 }
 
-func (x *Connection) GetSecondSide() *ConnectionSide {
+func (x *NoteConnection) GetSecondSide() *NoteConnectionSide {
 	if x != nil {
 		return x.SecondSide
 	}
 	return nil
 }
 
-type GetConnectionRequest struct {
+type GetNoteConnectionRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	First  string                 `protobuf:"bytes,1,opt,name=first,proto3" json:"first,omitempty"`
 	Second string                 `protobuf:"bytes,2,opt,name=second,proto3" json:"second,omitempty"`
@@ -1918,20 +1918,20 @@ type GetConnectionRequest struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *GetConnectionRequest) Reset() {
-	*x = GetConnectionRequest{}
+func (x *GetNoteConnectionRequest) Reset() {
+	*x = GetNoteConnectionRequest{}
 	mi := &file_numen_v1_note_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *GetConnectionRequest) String() string {
+func (x *GetNoteConnectionRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*GetConnectionRequest) ProtoMessage() {}
+func (*GetNoteConnectionRequest) ProtoMessage() {}
 
-func (x *GetConnectionRequest) ProtoReflect() protoreflect.Message {
+func (x *GetNoteConnectionRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_numen_v1_note_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -1943,54 +1943,54 @@ func (x *GetConnectionRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use GetConnectionRequest.ProtoReflect.Descriptor instead.
-func (*GetConnectionRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use GetNoteConnectionRequest.ProtoReflect.Descriptor instead.
+func (*GetNoteConnectionRequest) Descriptor() ([]byte, []int) {
 	return file_numen_v1_note_proto_rawDescGZIP(), []int{25}
 }
 
-func (x *GetConnectionRequest) GetFirst() string {
+func (x *GetNoteConnectionRequest) GetFirst() string {
 	if x != nil {
 		return x.First
 	}
 	return ""
 }
 
-func (x *GetConnectionRequest) GetSecond() string {
+func (x *GetNoteConnectionRequest) GetSecond() string {
 	if x != nil {
 		return x.Second
 	}
 	return ""
 }
 
-func (x *GetConnectionRequest) GetType() string {
+func (x *GetNoteConnectionRequest) GetType() string {
 	if x != nil {
 		return x.Type
 	}
 	return ""
 }
 
-type GetConnectionResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Connection    *Connection            `protobuf:"bytes,1,opt,name=connection,proto3" json:"connection,omitempty"`
-	Error         ErrorCode              `protobuf:"varint,2,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+type GetNoteConnectionResponse struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	NoteConnection *NoteConnection        `protobuf:"bytes,1,opt,name=note_connection,json=noteConnection,proto3" json:"note_connection,omitempty"`
+	Error          ErrorCode              `protobuf:"varint,2,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
-func (x *GetConnectionResponse) Reset() {
-	*x = GetConnectionResponse{}
+func (x *GetNoteConnectionResponse) Reset() {
+	*x = GetNoteConnectionResponse{}
 	mi := &file_numen_v1_note_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *GetConnectionResponse) String() string {
+func (x *GetNoteConnectionResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*GetConnectionResponse) ProtoMessage() {}
+func (*GetNoteConnectionResponse) ProtoMessage() {}
 
-func (x *GetConnectionResponse) ProtoReflect() protoreflect.Message {
+func (x *GetNoteConnectionResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_numen_v1_note_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2002,46 +2002,46 @@ func (x *GetConnectionResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use GetConnectionResponse.ProtoReflect.Descriptor instead.
-func (*GetConnectionResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use GetNoteConnectionResponse.ProtoReflect.Descriptor instead.
+func (*GetNoteConnectionResponse) Descriptor() ([]byte, []int) {
 	return file_numen_v1_note_proto_rawDescGZIP(), []int{26}
 }
 
-func (x *GetConnectionResponse) GetConnection() *Connection {
+func (x *GetNoteConnectionResponse) GetNoteConnection() *NoteConnection {
 	if x != nil {
-		return x.Connection
+		return x.NoteConnection
 	}
 	return nil
 }
 
-func (x *GetConnectionResponse) GetError() ErrorCode {
+func (x *GetNoteConnectionResponse) GetError() ErrorCode {
 	if x != nil {
 		return x.Error
 	}
 	return ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
-type SaveConnectionRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Connection    *Connection            `protobuf:"bytes,1,opt,name=connection,proto3" json:"connection,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+type SaveNoteConnectionRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	NoteConnection *NoteConnection        `protobuf:"bytes,1,opt,name=note_connection,json=noteConnection,proto3" json:"note_connection,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
-func (x *SaveConnectionRequest) Reset() {
-	*x = SaveConnectionRequest{}
+func (x *SaveNoteConnectionRequest) Reset() {
+	*x = SaveNoteConnectionRequest{}
 	mi := &file_numen_v1_note_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *SaveConnectionRequest) String() string {
+func (x *SaveNoteConnectionRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*SaveConnectionRequest) ProtoMessage() {}
+func (*SaveNoteConnectionRequest) ProtoMessage() {}
 
-func (x *SaveConnectionRequest) ProtoReflect() protoreflect.Message {
+func (x *SaveNoteConnectionRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_numen_v1_note_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2053,46 +2053,46 @@ func (x *SaveConnectionRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use SaveConnectionRequest.ProtoReflect.Descriptor instead.
-func (*SaveConnectionRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use SaveNoteConnectionRequest.ProtoReflect.Descriptor instead.
+func (*SaveNoteConnectionRequest) Descriptor() ([]byte, []int) {
 	return file_numen_v1_note_proto_rawDescGZIP(), []int{27}
 }
 
-func (x *SaveConnectionRequest) GetConnection() *Connection {
+func (x *SaveNoteConnectionRequest) GetNoteConnection() *NoteConnection {
 	if x != nil {
-		return x.Connection
+		return x.NoteConnection
 	}
 	return nil
 }
 
-type SaveConnectionResponse struct {
+type SaveNoteConnectionResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Error ErrorCode              `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
-	// Set when the connection was not saved because it is not one: a role no
+	// Set when the note connection was not saved because it is not one: a role no
 	// connection carries, roles that are not inverse of each other, or a note
 	// joined to itself.
 	IsInvalid bool `protobuf:"varint,2,opt,name=is_invalid,json=isInvalid,proto3" json:"is_invalid,omitempty"`
-	// Set when the connection was not saved because it would put a note above
+	// Set when the note connection was not saved because it would put a note above
 	// itself in the hierarchy.
 	IsCycle       bool `protobuf:"varint,3,opt,name=is_cycle,json=isCycle,proto3" json:"is_cycle,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *SaveConnectionResponse) Reset() {
-	*x = SaveConnectionResponse{}
+func (x *SaveNoteConnectionResponse) Reset() {
+	*x = SaveNoteConnectionResponse{}
 	mi := &file_numen_v1_note_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *SaveConnectionResponse) String() string {
+func (x *SaveNoteConnectionResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*SaveConnectionResponse) ProtoMessage() {}
+func (*SaveNoteConnectionResponse) ProtoMessage() {}
 
-func (x *SaveConnectionResponse) ProtoReflect() protoreflect.Message {
+func (x *SaveNoteConnectionResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_numen_v1_note_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2104,33 +2104,33 @@ func (x *SaveConnectionResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use SaveConnectionResponse.ProtoReflect.Descriptor instead.
-func (*SaveConnectionResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use SaveNoteConnectionResponse.ProtoReflect.Descriptor instead.
+func (*SaveNoteConnectionResponse) Descriptor() ([]byte, []int) {
 	return file_numen_v1_note_proto_rawDescGZIP(), []int{28}
 }
 
-func (x *SaveConnectionResponse) GetError() ErrorCode {
+func (x *SaveNoteConnectionResponse) GetError() ErrorCode {
 	if x != nil {
 		return x.Error
 	}
 	return ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
-func (x *SaveConnectionResponse) GetIsInvalid() bool {
+func (x *SaveNoteConnectionResponse) GetIsInvalid() bool {
 	if x != nil {
 		return x.IsInvalid
 	}
 	return false
 }
 
-func (x *SaveConnectionResponse) GetIsCycle() bool {
+func (x *SaveNoteConnectionResponse) GetIsCycle() bool {
 	if x != nil {
 		return x.IsCycle
 	}
 	return false
 }
 
-type DeleteConnectionSideRequest struct {
+type DeleteNoteConnectionSideRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The note the record is written in.
 	Path string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
@@ -2142,20 +2142,20 @@ type DeleteConnectionSideRequest struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *DeleteConnectionSideRequest) Reset() {
-	*x = DeleteConnectionSideRequest{}
+func (x *DeleteNoteConnectionSideRequest) Reset() {
+	*x = DeleteNoteConnectionSideRequest{}
 	mi := &file_numen_v1_note_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *DeleteConnectionSideRequest) String() string {
+func (x *DeleteNoteConnectionSideRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*DeleteConnectionSideRequest) ProtoMessage() {}
+func (*DeleteNoteConnectionSideRequest) ProtoMessage() {}
 
-func (x *DeleteConnectionSideRequest) ProtoReflect() protoreflect.Message {
+func (x *DeleteNoteConnectionSideRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_numen_v1_note_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2167,53 +2167,53 @@ func (x *DeleteConnectionSideRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use DeleteConnectionSideRequest.ProtoReflect.Descriptor instead.
-func (*DeleteConnectionSideRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use DeleteNoteConnectionSideRequest.ProtoReflect.Descriptor instead.
+func (*DeleteNoteConnectionSideRequest) Descriptor() ([]byte, []int) {
 	return file_numen_v1_note_proto_rawDescGZIP(), []int{29}
 }
 
-func (x *DeleteConnectionSideRequest) GetPath() string {
+func (x *DeleteNoteConnectionSideRequest) GetPath() string {
 	if x != nil {
 		return x.Path
 	}
 	return ""
 }
 
-func (x *DeleteConnectionSideRequest) GetTo() string {
+func (x *DeleteNoteConnectionSideRequest) GetTo() string {
 	if x != nil {
 		return x.To
 	}
 	return ""
 }
 
-func (x *DeleteConnectionSideRequest) GetType() string {
+func (x *DeleteNoteConnectionSideRequest) GetType() string {
 	if x != nil {
 		return x.Type
 	}
 	return ""
 }
 
-type DeleteConnectionSideResponse struct {
+type DeleteNoteConnectionSideResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Error         ErrorCode              `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *DeleteConnectionSideResponse) Reset() {
-	*x = DeleteConnectionSideResponse{}
+func (x *DeleteNoteConnectionSideResponse) Reset() {
+	*x = DeleteNoteConnectionSideResponse{}
 	mi := &file_numen_v1_note_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *DeleteConnectionSideResponse) String() string {
+func (x *DeleteNoteConnectionSideResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*DeleteConnectionSideResponse) ProtoMessage() {}
+func (*DeleteNoteConnectionSideResponse) ProtoMessage() {}
 
-func (x *DeleteConnectionSideResponse) ProtoReflect() protoreflect.Message {
+func (x *DeleteNoteConnectionSideResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_numen_v1_note_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2225,19 +2225,19 @@ func (x *DeleteConnectionSideResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use DeleteConnectionSideResponse.ProtoReflect.Descriptor instead.
-func (*DeleteConnectionSideResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use DeleteNoteConnectionSideResponse.ProtoReflect.Descriptor instead.
+func (*DeleteNoteConnectionSideResponse) Descriptor() ([]byte, []int) {
 	return file_numen_v1_note_proto_rawDescGZIP(), []int{30}
 }
 
-func (x *DeleteConnectionSideResponse) GetError() ErrorCode {
+func (x *DeleteNoteConnectionSideResponse) GetError() ErrorCode {
 	if x != nil {
 		return x.Error
 	}
 	return ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
-type DeleteConnectionRequest struct {
+type DeleteNoteConnectionRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	First         string                 `protobuf:"bytes,1,opt,name=first,proto3" json:"first,omitempty"`
 	Second        string                 `protobuf:"bytes,2,opt,name=second,proto3" json:"second,omitempty"`
@@ -2246,20 +2246,20 @@ type DeleteConnectionRequest struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *DeleteConnectionRequest) Reset() {
-	*x = DeleteConnectionRequest{}
+func (x *DeleteNoteConnectionRequest) Reset() {
+	*x = DeleteNoteConnectionRequest{}
 	mi := &file_numen_v1_note_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *DeleteConnectionRequest) String() string {
+func (x *DeleteNoteConnectionRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*DeleteConnectionRequest) ProtoMessage() {}
+func (*DeleteNoteConnectionRequest) ProtoMessage() {}
 
-func (x *DeleteConnectionRequest) ProtoReflect() protoreflect.Message {
+func (x *DeleteNoteConnectionRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_numen_v1_note_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2271,53 +2271,53 @@ func (x *DeleteConnectionRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use DeleteConnectionRequest.ProtoReflect.Descriptor instead.
-func (*DeleteConnectionRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use DeleteNoteConnectionRequest.ProtoReflect.Descriptor instead.
+func (*DeleteNoteConnectionRequest) Descriptor() ([]byte, []int) {
 	return file_numen_v1_note_proto_rawDescGZIP(), []int{31}
 }
 
-func (x *DeleteConnectionRequest) GetFirst() string {
+func (x *DeleteNoteConnectionRequest) GetFirst() string {
 	if x != nil {
 		return x.First
 	}
 	return ""
 }
 
-func (x *DeleteConnectionRequest) GetSecond() string {
+func (x *DeleteNoteConnectionRequest) GetSecond() string {
 	if x != nil {
 		return x.Second
 	}
 	return ""
 }
 
-func (x *DeleteConnectionRequest) GetType() string {
+func (x *DeleteNoteConnectionRequest) GetType() string {
 	if x != nil {
 		return x.Type
 	}
 	return ""
 }
 
-type DeleteConnectionResponse struct {
+type DeleteNoteConnectionResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Error         ErrorCode              `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *DeleteConnectionResponse) Reset() {
-	*x = DeleteConnectionResponse{}
+func (x *DeleteNoteConnectionResponse) Reset() {
+	*x = DeleteNoteConnectionResponse{}
 	mi := &file_numen_v1_note_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *DeleteConnectionResponse) String() string {
+func (x *DeleteNoteConnectionResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*DeleteConnectionResponse) ProtoMessage() {}
+func (*DeleteNoteConnectionResponse) ProtoMessage() {}
 
-func (x *DeleteConnectionResponse) ProtoReflect() protoreflect.Message {
+func (x *DeleteNoteConnectionResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_numen_v1_note_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2329,43 +2329,43 @@ func (x *DeleteConnectionResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use DeleteConnectionResponse.ProtoReflect.Descriptor instead.
-func (*DeleteConnectionResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use DeleteNoteConnectionResponse.ProtoReflect.Descriptor instead.
+func (*DeleteNoteConnectionResponse) Descriptor() ([]byte, []int) {
 	return file_numen_v1_note_proto_rawDescGZIP(), []int{32}
 }
 
-func (x *DeleteConnectionResponse) GetError() ErrorCode {
+func (x *DeleteNoteConnectionResponse) GetError() ErrorCode {
 	if x != nil {
 		return x.Error
 	}
 	return ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
-type CreateConnectionSideRequest struct {
+type CreateNoteConnectionSideRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The note that writes the record.
 	From string `protobuf:"bytes,1,opt,name=from,proto3" json:"from,omitempty"`
 	// The note the record is about.
-	To            string          `protobuf:"bytes,2,opt,name=to,proto3" json:"to,omitempty"`
-	Side          *ConnectionSide `protobuf:"bytes,3,opt,name=side,proto3" json:"side,omitempty"`
+	To            string              `protobuf:"bytes,2,opt,name=to,proto3" json:"to,omitempty"`
+	Side          *NoteConnectionSide `protobuf:"bytes,3,opt,name=side,proto3" json:"side,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *CreateConnectionSideRequest) Reset() {
-	*x = CreateConnectionSideRequest{}
+func (x *CreateNoteConnectionSideRequest) Reset() {
+	*x = CreateNoteConnectionSideRequest{}
 	mi := &file_numen_v1_note_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CreateConnectionSideRequest) String() string {
+func (x *CreateNoteConnectionSideRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CreateConnectionSideRequest) ProtoMessage() {}
+func (*CreateNoteConnectionSideRequest) ProtoMessage() {}
 
-func (x *CreateConnectionSideRequest) ProtoReflect() protoreflect.Message {
+func (x *CreateNoteConnectionSideRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_numen_v1_note_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2377,37 +2377,37 @@ func (x *CreateConnectionSideRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CreateConnectionSideRequest.ProtoReflect.Descriptor instead.
-func (*CreateConnectionSideRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use CreateNoteConnectionSideRequest.ProtoReflect.Descriptor instead.
+func (*CreateNoteConnectionSideRequest) Descriptor() ([]byte, []int) {
 	return file_numen_v1_note_proto_rawDescGZIP(), []int{33}
 }
 
-func (x *CreateConnectionSideRequest) GetFrom() string {
+func (x *CreateNoteConnectionSideRequest) GetFrom() string {
 	if x != nil {
 		return x.From
 	}
 	return ""
 }
 
-func (x *CreateConnectionSideRequest) GetTo() string {
+func (x *CreateNoteConnectionSideRequest) GetTo() string {
 	if x != nil {
 		return x.To
 	}
 	return ""
 }
 
-func (x *CreateConnectionSideRequest) GetSide() *ConnectionSide {
+func (x *CreateNoteConnectionSideRequest) GetSide() *NoteConnectionSide {
 	if x != nil {
 		return x.Side
 	}
 	return nil
 }
 
-type CreateConnectionSideResponse struct {
+type CreateNoteConnectionSideResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Error ErrorCode              `protobuf:"varint,1,opt,name=error,proto3,enum=numen.v1.ErrorCode" json:"error,omitempty"`
-	// Set when the record was not written because the connection is not valid,
-	// as in SaveConnectionResponse.
+	// Set when the record was not written because the note connection is not valid,
+	// as in SaveNoteConnectionResponse.
 	IsInvalid bool `protobuf:"varint,2,opt,name=is_invalid,json=isInvalid,proto3" json:"is_invalid,omitempty"`
 	// Set when the record was not written because it would close a cycle in the
 	// hierarchy.
@@ -2416,20 +2416,20 @@ type CreateConnectionSideResponse struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *CreateConnectionSideResponse) Reset() {
-	*x = CreateConnectionSideResponse{}
+func (x *CreateNoteConnectionSideResponse) Reset() {
+	*x = CreateNoteConnectionSideResponse{}
 	mi := &file_numen_v1_note_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *CreateConnectionSideResponse) String() string {
+func (x *CreateNoteConnectionSideResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*CreateConnectionSideResponse) ProtoMessage() {}
+func (*CreateNoteConnectionSideResponse) ProtoMessage() {}
 
-func (x *CreateConnectionSideResponse) ProtoReflect() protoreflect.Message {
+func (x *CreateNoteConnectionSideResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_numen_v1_note_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -2441,26 +2441,26 @@ func (x *CreateConnectionSideResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use CreateConnectionSideResponse.ProtoReflect.Descriptor instead.
-func (*CreateConnectionSideResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use CreateNoteConnectionSideResponse.ProtoReflect.Descriptor instead.
+func (*CreateNoteConnectionSideResponse) Descriptor() ([]byte, []int) {
 	return file_numen_v1_note_proto_rawDescGZIP(), []int{34}
 }
 
-func (x *CreateConnectionSideResponse) GetError() ErrorCode {
+func (x *CreateNoteConnectionSideResponse) GetError() ErrorCode {
 	if x != nil {
 		return x.Error
 	}
 	return ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
-func (x *CreateConnectionSideResponse) GetIsInvalid() bool {
+func (x *CreateNoteConnectionSideResponse) GetIsInvalid() bool {
 	if x != nil {
 		return x.IsInvalid
 	}
 	return false
 }
 
-func (x *CreateConnectionSideResponse) GetIsCycle() bool {
+func (x *CreateNoteConnectionSideResponse) GetIsCycle() bool {
 	if x != nil {
 		return x.IsCycle
 	}
@@ -3098,13 +3098,13 @@ const file_numen_v1_note_proto_rawDesc = "" +
 	"\x05paths\x18\x01 \x03(\tR\x05paths\x12\x14\n" +
 	"\x05depth\x18\x02 \x01(\rR\x05depth\"G\n" +
 	"\x18ListRelatedNotesResponse\x12+\n" +
-	"\x06graphs\x18\x01 \x03(\v2\x13.numen.v1.NoteGraphR\x06graphs\"\xea\x01\n" +
+	"\x06graphs\x18\x01 \x03(\v2\x13.numen.v1.NoteGraphR\x06graphs\"\xf7\x01\n" +
 	"\tNoteGraph\x12$\n" +
 	"\x05focus\x18\x01 \x01(\v2\x0e.numen.v1.NoteR\x05focus\x12:\n" +
 	"\rrelated_notes\x18\x02 \x03(\v2\x15.numen.v1.RelatedNoteR\frelatedNotes\x12\x1d\n" +
 	"\n" +
-	"focus_type\x18\x03 \x01(\tR\tfocusType\x126\n" +
-	"\vconnections\x18\x04 \x03(\v2\x14.numen.v1.ConnectionR\vconnections\x12$\n" +
+	"focus_type\x18\x03 \x01(\tR\tfocusType\x12C\n" +
+	"\x10note_connections\x18\x04 \x03(\v2\x18.numen.v1.NoteConnectionR\x0fnoteConnections\x12$\n" +
 	"\x0efocus_tab_kind\x18\x05 \x01(\tR\ffocusTabKind\"\xe6\x01\n" +
 	"\vRelatedNote\x12\"\n" +
 	"\x04note\x18\x01 \x01(\v2\x0e.numen.v1.NoteR\x04note\x12.\n" +
@@ -3181,59 +3181,54 @@ const file_numen_v1_note_proto_rawDesc = "" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12)\n" +
 	"\x05error\x18\x02 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12*\n" +
 	"\x11is_index_outdated\x18\x03 \x01(\bR\x0fisIndexOutdated\x12*\n" +
-	"\x11is_name_exhausted\x18\x04 \x01(\bR\x0fisNameExhausted\"\x9c\x01\n" +
-	"\x0eConnectionSide\x12\"\n" +
+	"\x11is_name_exhausted\x18\x04 \x01(\bR\x0fisNameExhausted\"\xa0\x01\n" +
+	"\x12NoteConnectionSide\x12\"\n" +
 	"\x04role\x18\x01 \x01(\x0e2\x0e.numen.v1.RoleR\x04role\x12\x12\n" +
 	"\x04type\x18\x02 \x01(\tR\x04type\x12\x12\n" +
 	"\x04note\x18\x03 \x01(\tR\x04note\x12\x14\n" +
 	"\x05label\x18\x04 \x01(\tR\x05label\x12(\n" +
-	"\x06marker\x18\x05 \x01(\x0e2\x10.numen.v1.MarkerR\x06marker\"\xfb\x01\n" +
-	"\n" +
-	"Connection\x12\x14\n" +
+	"\x06marker\x18\x05 \x01(\x0e2\x10.numen.v1.MarkerR\x06marker\"\x87\x02\n" +
+	"\x0eNoteConnection\x12\x14\n" +
 	"\x05first\x18\x01 \x01(\tR\x05first\x12\x16\n" +
 	"\x06second\x18\x02 \x01(\tR\x06second\x12\"\n" +
-	"\x04role\x18\x05 \x01(\x0e2\x0e.numen.v1.RoleR\x04role\x12<\n" +
+	"\x04role\x18\x05 \x01(\x0e2\x0e.numen.v1.RoleR\x04role\x12@\n" +
 	"\n" +
-	"first_side\x18\x03 \x01(\v2\x18.numen.v1.ConnectionSideH\x00R\tfirstSide\x88\x01\x01\x12>\n" +
-	"\vsecond_side\x18\x04 \x01(\v2\x18.numen.v1.ConnectionSideH\x01R\n" +
+	"first_side\x18\x03 \x01(\v2\x1c.numen.v1.NoteConnectionSideH\x00R\tfirstSide\x88\x01\x01\x12B\n" +
+	"\vsecond_side\x18\x04 \x01(\v2\x1c.numen.v1.NoteConnectionSideH\x01R\n" +
 	"secondSide\x88\x01\x01B\r\n" +
 	"\v_first_sideB\x0e\n" +
-	"\f_second_side\"X\n" +
-	"\x14GetConnectionRequest\x12\x14\n" +
+	"\f_second_side\"\\\n" +
+	"\x18GetNoteConnectionRequest\x12\x14\n" +
 	"\x05first\x18\x01 \x01(\tR\x05first\x12\x16\n" +
 	"\x06second\x18\x02 \x01(\tR\x06second\x12\x12\n" +
-	"\x04type\x18\x03 \x01(\tR\x04type\"x\n" +
-	"\x15GetConnectionResponse\x124\n" +
-	"\n" +
-	"connection\x18\x01 \x01(\v2\x14.numen.v1.ConnectionR\n" +
-	"connection\x12)\n" +
-	"\x05error\x18\x02 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\"M\n" +
-	"\x15SaveConnectionRequest\x124\n" +
-	"\n" +
-	"connection\x18\x01 \x01(\v2\x14.numen.v1.ConnectionR\n" +
-	"connection\"}\n" +
-	"\x16SaveConnectionResponse\x12)\n" +
+	"\x04type\x18\x03 \x01(\tR\x04type\"\x89\x01\n" +
+	"\x19GetNoteConnectionResponse\x12A\n" +
+	"\x0fnote_connection\x18\x01 \x01(\v2\x18.numen.v1.NoteConnectionR\x0enoteConnection\x12)\n" +
+	"\x05error\x18\x02 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\"^\n" +
+	"\x19SaveNoteConnectionRequest\x12A\n" +
+	"\x0fnote_connection\x18\x01 \x01(\v2\x18.numen.v1.NoteConnectionR\x0enoteConnection\"\x81\x01\n" +
+	"\x1aSaveNoteConnectionResponse\x12)\n" +
 	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x1d\n" +
 	"\n" +
 	"is_invalid\x18\x02 \x01(\bR\tisInvalid\x12\x19\n" +
-	"\bis_cycle\x18\x03 \x01(\bR\aisCycle\"U\n" +
-	"\x1bDeleteConnectionSideRequest\x12\x12\n" +
+	"\bis_cycle\x18\x03 \x01(\bR\aisCycle\"Y\n" +
+	"\x1fDeleteNoteConnectionSideRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x0e\n" +
 	"\x02to\x18\x02 \x01(\tR\x02to\x12\x12\n" +
-	"\x04type\x18\x03 \x01(\tR\x04type\"I\n" +
-	"\x1cDeleteConnectionSideResponse\x12)\n" +
-	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\"[\n" +
-	"\x17DeleteConnectionRequest\x12\x14\n" +
+	"\x04type\x18\x03 \x01(\tR\x04type\"M\n" +
+	" DeleteNoteConnectionSideResponse\x12)\n" +
+	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\"_\n" +
+	"\x1bDeleteNoteConnectionRequest\x12\x14\n" +
 	"\x05first\x18\x01 \x01(\tR\x05first\x12\x16\n" +
 	"\x06second\x18\x02 \x01(\tR\x06second\x12\x12\n" +
-	"\x04type\x18\x03 \x01(\tR\x04type\"E\n" +
-	"\x18DeleteConnectionResponse\x12)\n" +
-	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\"o\n" +
-	"\x1bCreateConnectionSideRequest\x12\x12\n" +
+	"\x04type\x18\x03 \x01(\tR\x04type\"I\n" +
+	"\x1cDeleteNoteConnectionResponse\x12)\n" +
+	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\"w\n" +
+	"\x1fCreateNoteConnectionSideRequest\x12\x12\n" +
 	"\x04from\x18\x01 \x01(\tR\x04from\x12\x0e\n" +
-	"\x02to\x18\x02 \x01(\tR\x02to\x12,\n" +
-	"\x04side\x18\x03 \x01(\v2\x18.numen.v1.ConnectionSideR\x04side\"\x83\x01\n" +
-	"\x1cCreateConnectionSideResponse\x12)\n" +
+	"\x02to\x18\x02 \x01(\tR\x02to\x120\n" +
+	"\x04side\x18\x03 \x01(\v2\x1c.numen.v1.NoteConnectionSideR\x04side\"\x87\x01\n" +
+	" CreateNoteConnectionSideResponse\x12)\n" +
 	"\x05error\x18\x01 \x01(\x0e2\x13.numen.v1.ErrorCodeR\x05error\x12\x1d\n" +
 	"\n" +
 	"is_invalid\x18\x02 \x01(\bR\tisInvalid\x12\x19\n" +
@@ -3310,8 +3305,7 @@ const file_numen_v1_note_proto_rawDesc = "" +
 	"NameSource\x12\x1b\n" +
 	"\x17NAME_SOURCE_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17NAME_SOURCE_FRONTMATTER\x10\x01\x12\x18\n" +
-	"\x14NAME_SOURCE_FILENAME\x10\x022\xcd\n" +
-	"\n" +
+	"\x14NAME_SOURCE_FILENAME\x10\x022\x89\v\n" +
 	"\vNoteService\x12S\n" +
 	"\x0eGetOpeningNote\x12\x1f.numen.v1.GetOpeningNoteRequest\x1a .numen.v1.GetOpeningNoteResponse\x12Y\n" +
 	"\x10ListRelatedNotes\x12!.numen.v1.ListRelatedNotesRequest\x1a\".numen.v1.ListRelatedNotesResponse\x12Y\n" +
@@ -3320,12 +3314,12 @@ const file_numen_v1_note_proto_rawDesc = "" +
 	"\bReadNote\x12\x19.numen.v1.ReadNoteRequest\x1a\x1a.numen.v1.ReadNoteResponse\x12D\n" +
 	"\tWriteNote\x12\x1a.numen.v1.WriteNoteRequest\x1a\x1b.numen.v1.WriteNoteResponse\x12G\n" +
 	"\n" +
-	"CreateNote\x12\x1b.numen.v1.CreateNoteRequest\x1a\x1c.numen.v1.CreateNoteResponse\x12P\n" +
-	"\rGetConnection\x12\x1e.numen.v1.GetConnectionRequest\x1a\x1f.numen.v1.GetConnectionResponse\x12S\n" +
-	"\x0eSaveConnection\x12\x1f.numen.v1.SaveConnectionRequest\x1a .numen.v1.SaveConnectionResponse\x12e\n" +
-	"\x14DeleteConnectionSide\x12%.numen.v1.DeleteConnectionSideRequest\x1a&.numen.v1.DeleteConnectionSideResponse\x12Y\n" +
-	"\x10DeleteConnection\x12!.numen.v1.DeleteConnectionRequest\x1a\".numen.v1.DeleteConnectionResponse\x12e\n" +
-	"\x14CreateConnectionSide\x12%.numen.v1.CreateConnectionSideRequest\x1a&.numen.v1.CreateConnectionSideResponse\x12\\\n" +
+	"CreateNote\x12\x1b.numen.v1.CreateNoteRequest\x1a\x1c.numen.v1.CreateNoteResponse\x12\\\n" +
+	"\x11GetNoteConnection\x12\".numen.v1.GetNoteConnectionRequest\x1a#.numen.v1.GetNoteConnectionResponse\x12_\n" +
+	"\x12SaveNoteConnection\x12#.numen.v1.SaveNoteConnectionRequest\x1a$.numen.v1.SaveNoteConnectionResponse\x12q\n" +
+	"\x18DeleteNoteConnectionSide\x12).numen.v1.DeleteNoteConnectionSideRequest\x1a*.numen.v1.DeleteNoteConnectionSideResponse\x12e\n" +
+	"\x14DeleteNoteConnection\x12%.numen.v1.DeleteNoteConnectionRequest\x1a&.numen.v1.DeleteNoteConnectionResponse\x12q\n" +
+	"\x18CreateNoteConnectionSide\x12).numen.v1.CreateNoteConnectionSideRequest\x1a*.numen.v1.CreateNoteConnectionSideResponse\x12\\\n" +
 	"\x11CreateRelatedNote\x12\".numen.v1.CreateRelatedNoteRequest\x1a#.numen.v1.CreateRelatedNoteResponse\x12P\n" +
 	"\rListBacklinks\x12\x1e.numen.v1.ListBacklinksRequest\x1a\x1f.numen.v1.ListBacklinksResponse\x12G\n" +
 	"\n" +
@@ -3348,66 +3342,66 @@ func file_numen_v1_note_proto_rawDescGZIP() []byte {
 var file_numen_v1_note_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
 var file_numen_v1_note_proto_msgTypes = make([]protoimpl.MessageInfo, 44)
 var file_numen_v1_note_proto_goTypes = []any{
-	(Relation)(0),                        // 0: numen.v1.Relation
-	(LinkDirection)(0),                   // 1: numen.v1.LinkDirection
-	(Role)(0),                            // 2: numen.v1.Role
-	(Marker)(0),                          // 3: numen.v1.Marker
-	(NameSource)(0),                      // 4: numen.v1.NameSource
-	(*Note)(nil),                         // 5: numen.v1.Note
-	(*GetOpeningNoteRequest)(nil),        // 6: numen.v1.GetOpeningNoteRequest
-	(*GetOpeningNoteResponse)(nil),       // 7: numen.v1.GetOpeningNoteResponse
-	(*ListRelatedNotesRequest)(nil),      // 8: numen.v1.ListRelatedNotesRequest
-	(*ListRelatedNotesResponse)(nil),     // 9: numen.v1.ListRelatedNotesResponse
-	(*NoteGraph)(nil),                    // 10: numen.v1.NoteGraph
-	(*RelatedNote)(nil),                  // 11: numen.v1.RelatedNote
-	(*ResolveAddressesRequest)(nil),      // 12: numen.v1.ResolveAddressesRequest
-	(*ResolveAddressesResponse)(nil),     // 13: numen.v1.ResolveAddressesResponse
-	(*TextLink)(nil),                     // 14: numen.v1.TextLink
-	(*ResolvedAddress)(nil),              // 15: numen.v1.ResolvedAddress
-	(*ListHeadingsRequest)(nil),          // 16: numen.v1.ListHeadingsRequest
-	(*ListHeadingsResponse)(nil),         // 17: numen.v1.ListHeadingsResponse
-	(*NoteHeadings)(nil),                 // 18: numen.v1.NoteHeadings
-	(*Heading)(nil),                      // 19: numen.v1.Heading
-	(*ReadNoteRequest)(nil),              // 20: numen.v1.ReadNoteRequest
-	(*ReadNoteResponse)(nil),             // 21: numen.v1.ReadNoteResponse
-	(*ReadBaseline)(nil),                 // 22: numen.v1.ReadBaseline
-	(*WriteNoteRequest)(nil),             // 23: numen.v1.WriteNoteRequest
-	(*WriteNoteResponse)(nil),            // 24: numen.v1.WriteNoteResponse
-	(*Link)(nil),                         // 25: numen.v1.Link
-	(*CreateNoteRequest)(nil),            // 26: numen.v1.CreateNoteRequest
-	(*CreateNoteResponse)(nil),           // 27: numen.v1.CreateNoteResponse
-	(*ConnectionSide)(nil),               // 28: numen.v1.ConnectionSide
-	(*Connection)(nil),                   // 29: numen.v1.Connection
-	(*GetConnectionRequest)(nil),         // 30: numen.v1.GetConnectionRequest
-	(*GetConnectionResponse)(nil),        // 31: numen.v1.GetConnectionResponse
-	(*SaveConnectionRequest)(nil),        // 32: numen.v1.SaveConnectionRequest
-	(*SaveConnectionResponse)(nil),       // 33: numen.v1.SaveConnectionResponse
-	(*DeleteConnectionSideRequest)(nil),  // 34: numen.v1.DeleteConnectionSideRequest
-	(*DeleteConnectionSideResponse)(nil), // 35: numen.v1.DeleteConnectionSideResponse
-	(*DeleteConnectionRequest)(nil),      // 36: numen.v1.DeleteConnectionRequest
-	(*DeleteConnectionResponse)(nil),     // 37: numen.v1.DeleteConnectionResponse
-	(*CreateConnectionSideRequest)(nil),  // 38: numen.v1.CreateConnectionSideRequest
-	(*CreateConnectionSideResponse)(nil), // 39: numen.v1.CreateConnectionSideResponse
-	(*CreateRelatedNoteRequest)(nil),     // 40: numen.v1.CreateRelatedNoteRequest
-	(*CreateRelatedNoteResponse)(nil),    // 41: numen.v1.CreateRelatedNoteResponse
-	(*ListBacklinksRequest)(nil),         // 42: numen.v1.ListBacklinksRequest
-	(*Backlink)(nil),                     // 43: numen.v1.Backlink
-	(*ListBacklinksResponse)(nil),        // 44: numen.v1.ListBacklinksResponse
-	(*RenameNoteRequest)(nil),            // 45: numen.v1.RenameNoteRequest
-	(*RenameNoteResponse)(nil),           // 46: numen.v1.RenameNoteResponse
-	(*WatchEditsRequest)(nil),            // 47: numen.v1.WatchEditsRequest
-	(*WatchEditsResponse)(nil),           // 48: numen.v1.WatchEditsResponse
-	(ErrorCode)(0),                       // 49: numen.v1.ErrorCode
-	(*FileStat)(nil),                     // 50: numen.v1.FileStat
-	(*MoveResult)(nil),                   // 51: numen.v1.MoveResult
-	(*Range)(nil),                        // 52: numen.v1.Range
+	(Relation)(0),                            // 0: numen.v1.Relation
+	(LinkDirection)(0),                       // 1: numen.v1.LinkDirection
+	(Role)(0),                                // 2: numen.v1.Role
+	(Marker)(0),                              // 3: numen.v1.Marker
+	(NameSource)(0),                          // 4: numen.v1.NameSource
+	(*Note)(nil),                             // 5: numen.v1.Note
+	(*GetOpeningNoteRequest)(nil),            // 6: numen.v1.GetOpeningNoteRequest
+	(*GetOpeningNoteResponse)(nil),           // 7: numen.v1.GetOpeningNoteResponse
+	(*ListRelatedNotesRequest)(nil),          // 8: numen.v1.ListRelatedNotesRequest
+	(*ListRelatedNotesResponse)(nil),         // 9: numen.v1.ListRelatedNotesResponse
+	(*NoteGraph)(nil),                        // 10: numen.v1.NoteGraph
+	(*RelatedNote)(nil),                      // 11: numen.v1.RelatedNote
+	(*ResolveAddressesRequest)(nil),          // 12: numen.v1.ResolveAddressesRequest
+	(*ResolveAddressesResponse)(nil),         // 13: numen.v1.ResolveAddressesResponse
+	(*TextLink)(nil),                         // 14: numen.v1.TextLink
+	(*ResolvedAddress)(nil),                  // 15: numen.v1.ResolvedAddress
+	(*ListHeadingsRequest)(nil),              // 16: numen.v1.ListHeadingsRequest
+	(*ListHeadingsResponse)(nil),             // 17: numen.v1.ListHeadingsResponse
+	(*NoteHeadings)(nil),                     // 18: numen.v1.NoteHeadings
+	(*Heading)(nil),                          // 19: numen.v1.Heading
+	(*ReadNoteRequest)(nil),                  // 20: numen.v1.ReadNoteRequest
+	(*ReadNoteResponse)(nil),                 // 21: numen.v1.ReadNoteResponse
+	(*ReadBaseline)(nil),                     // 22: numen.v1.ReadBaseline
+	(*WriteNoteRequest)(nil),                 // 23: numen.v1.WriteNoteRequest
+	(*WriteNoteResponse)(nil),                // 24: numen.v1.WriteNoteResponse
+	(*Link)(nil),                             // 25: numen.v1.Link
+	(*CreateNoteRequest)(nil),                // 26: numen.v1.CreateNoteRequest
+	(*CreateNoteResponse)(nil),               // 27: numen.v1.CreateNoteResponse
+	(*NoteConnectionSide)(nil),               // 28: numen.v1.NoteConnectionSide
+	(*NoteConnection)(nil),                   // 29: numen.v1.NoteConnection
+	(*GetNoteConnectionRequest)(nil),         // 30: numen.v1.GetNoteConnectionRequest
+	(*GetNoteConnectionResponse)(nil),        // 31: numen.v1.GetNoteConnectionResponse
+	(*SaveNoteConnectionRequest)(nil),        // 32: numen.v1.SaveNoteConnectionRequest
+	(*SaveNoteConnectionResponse)(nil),       // 33: numen.v1.SaveNoteConnectionResponse
+	(*DeleteNoteConnectionSideRequest)(nil),  // 34: numen.v1.DeleteNoteConnectionSideRequest
+	(*DeleteNoteConnectionSideResponse)(nil), // 35: numen.v1.DeleteNoteConnectionSideResponse
+	(*DeleteNoteConnectionRequest)(nil),      // 36: numen.v1.DeleteNoteConnectionRequest
+	(*DeleteNoteConnectionResponse)(nil),     // 37: numen.v1.DeleteNoteConnectionResponse
+	(*CreateNoteConnectionSideRequest)(nil),  // 38: numen.v1.CreateNoteConnectionSideRequest
+	(*CreateNoteConnectionSideResponse)(nil), // 39: numen.v1.CreateNoteConnectionSideResponse
+	(*CreateRelatedNoteRequest)(nil),         // 40: numen.v1.CreateRelatedNoteRequest
+	(*CreateRelatedNoteResponse)(nil),        // 41: numen.v1.CreateRelatedNoteResponse
+	(*ListBacklinksRequest)(nil),             // 42: numen.v1.ListBacklinksRequest
+	(*Backlink)(nil),                         // 43: numen.v1.Backlink
+	(*ListBacklinksResponse)(nil),            // 44: numen.v1.ListBacklinksResponse
+	(*RenameNoteRequest)(nil),                // 45: numen.v1.RenameNoteRequest
+	(*RenameNoteResponse)(nil),               // 46: numen.v1.RenameNoteResponse
+	(*WatchEditsRequest)(nil),                // 47: numen.v1.WatchEditsRequest
+	(*WatchEditsResponse)(nil),               // 48: numen.v1.WatchEditsResponse
+	(ErrorCode)(0),                           // 49: numen.v1.ErrorCode
+	(*FileStat)(nil),                         // 50: numen.v1.FileStat
+	(*MoveResult)(nil),                       // 51: numen.v1.MoveResult
+	(*Range)(nil),                            // 52: numen.v1.Range
 }
 var file_numen_v1_note_proto_depIdxs = []int32{
 	5,  // 0: numen.v1.GetOpeningNoteResponse.note:type_name -> numen.v1.Note
 	10, // 1: numen.v1.ListRelatedNotesResponse.graphs:type_name -> numen.v1.NoteGraph
 	5,  // 2: numen.v1.NoteGraph.focus:type_name -> numen.v1.Note
 	11, // 3: numen.v1.NoteGraph.related_notes:type_name -> numen.v1.RelatedNote
-	29, // 4: numen.v1.NoteGraph.connections:type_name -> numen.v1.Connection
+	29, // 4: numen.v1.NoteGraph.note_connections:type_name -> numen.v1.NoteConnection
 	5,  // 5: numen.v1.RelatedNote.note:type_name -> numen.v1.Note
 	0,  // 6: numen.v1.RelatedNote.relation:type_name -> numen.v1.Relation
 	1,  // 7: numen.v1.RelatedNote.direction:type_name -> numen.v1.LinkDirection
@@ -3425,19 +3419,19 @@ var file_numen_v1_note_proto_depIdxs = []int32{
 	3,  // 19: numen.v1.Link.marker:type_name -> numen.v1.Marker
 	25, // 20: numen.v1.CreateNoteRequest.links:type_name -> numen.v1.Link
 	49, // 21: numen.v1.CreateNoteResponse.error:type_name -> numen.v1.ErrorCode
-	2,  // 22: numen.v1.ConnectionSide.role:type_name -> numen.v1.Role
-	3,  // 23: numen.v1.ConnectionSide.marker:type_name -> numen.v1.Marker
-	2,  // 24: numen.v1.Connection.role:type_name -> numen.v1.Role
-	28, // 25: numen.v1.Connection.first_side:type_name -> numen.v1.ConnectionSide
-	28, // 26: numen.v1.Connection.second_side:type_name -> numen.v1.ConnectionSide
-	29, // 27: numen.v1.GetConnectionResponse.connection:type_name -> numen.v1.Connection
-	49, // 28: numen.v1.GetConnectionResponse.error:type_name -> numen.v1.ErrorCode
-	29, // 29: numen.v1.SaveConnectionRequest.connection:type_name -> numen.v1.Connection
-	49, // 30: numen.v1.SaveConnectionResponse.error:type_name -> numen.v1.ErrorCode
-	49, // 31: numen.v1.DeleteConnectionSideResponse.error:type_name -> numen.v1.ErrorCode
-	49, // 32: numen.v1.DeleteConnectionResponse.error:type_name -> numen.v1.ErrorCode
-	28, // 33: numen.v1.CreateConnectionSideRequest.side:type_name -> numen.v1.ConnectionSide
-	49, // 34: numen.v1.CreateConnectionSideResponse.error:type_name -> numen.v1.ErrorCode
+	2,  // 22: numen.v1.NoteConnectionSide.role:type_name -> numen.v1.Role
+	3,  // 23: numen.v1.NoteConnectionSide.marker:type_name -> numen.v1.Marker
+	2,  // 24: numen.v1.NoteConnection.role:type_name -> numen.v1.Role
+	28, // 25: numen.v1.NoteConnection.first_side:type_name -> numen.v1.NoteConnectionSide
+	28, // 26: numen.v1.NoteConnection.second_side:type_name -> numen.v1.NoteConnectionSide
+	29, // 27: numen.v1.GetNoteConnectionResponse.note_connection:type_name -> numen.v1.NoteConnection
+	49, // 28: numen.v1.GetNoteConnectionResponse.error:type_name -> numen.v1.ErrorCode
+	29, // 29: numen.v1.SaveNoteConnectionRequest.note_connection:type_name -> numen.v1.NoteConnection
+	49, // 30: numen.v1.SaveNoteConnectionResponse.error:type_name -> numen.v1.ErrorCode
+	49, // 31: numen.v1.DeleteNoteConnectionSideResponse.error:type_name -> numen.v1.ErrorCode
+	49, // 32: numen.v1.DeleteNoteConnectionResponse.error:type_name -> numen.v1.ErrorCode
+	28, // 33: numen.v1.CreateNoteConnectionSideRequest.side:type_name -> numen.v1.NoteConnectionSide
+	49, // 34: numen.v1.CreateNoteConnectionSideResponse.error:type_name -> numen.v1.ErrorCode
 	2,  // 35: numen.v1.CreateRelatedNoteRequest.role:type_name -> numen.v1.Role
 	3,  // 36: numen.v1.CreateRelatedNoteRequest.marker:type_name -> numen.v1.Marker
 	49, // 37: numen.v1.CreateRelatedNoteResponse.error:type_name -> numen.v1.ErrorCode
@@ -3457,11 +3451,11 @@ var file_numen_v1_note_proto_depIdxs = []int32{
 	20, // 51: numen.v1.NoteService.ReadNote:input_type -> numen.v1.ReadNoteRequest
 	23, // 52: numen.v1.NoteService.WriteNote:input_type -> numen.v1.WriteNoteRequest
 	26, // 53: numen.v1.NoteService.CreateNote:input_type -> numen.v1.CreateNoteRequest
-	30, // 54: numen.v1.NoteService.GetConnection:input_type -> numen.v1.GetConnectionRequest
-	32, // 55: numen.v1.NoteService.SaveConnection:input_type -> numen.v1.SaveConnectionRequest
-	34, // 56: numen.v1.NoteService.DeleteConnectionSide:input_type -> numen.v1.DeleteConnectionSideRequest
-	36, // 57: numen.v1.NoteService.DeleteConnection:input_type -> numen.v1.DeleteConnectionRequest
-	38, // 58: numen.v1.NoteService.CreateConnectionSide:input_type -> numen.v1.CreateConnectionSideRequest
+	30, // 54: numen.v1.NoteService.GetNoteConnection:input_type -> numen.v1.GetNoteConnectionRequest
+	32, // 55: numen.v1.NoteService.SaveNoteConnection:input_type -> numen.v1.SaveNoteConnectionRequest
+	34, // 56: numen.v1.NoteService.DeleteNoteConnectionSide:input_type -> numen.v1.DeleteNoteConnectionSideRequest
+	36, // 57: numen.v1.NoteService.DeleteNoteConnection:input_type -> numen.v1.DeleteNoteConnectionRequest
+	38, // 58: numen.v1.NoteService.CreateNoteConnectionSide:input_type -> numen.v1.CreateNoteConnectionSideRequest
 	40, // 59: numen.v1.NoteService.CreateRelatedNote:input_type -> numen.v1.CreateRelatedNoteRequest
 	42, // 60: numen.v1.NoteService.ListBacklinks:input_type -> numen.v1.ListBacklinksRequest
 	45, // 61: numen.v1.NoteService.RenameNote:input_type -> numen.v1.RenameNoteRequest
@@ -3473,11 +3467,11 @@ var file_numen_v1_note_proto_depIdxs = []int32{
 	21, // 67: numen.v1.NoteService.ReadNote:output_type -> numen.v1.ReadNoteResponse
 	24, // 68: numen.v1.NoteService.WriteNote:output_type -> numen.v1.WriteNoteResponse
 	27, // 69: numen.v1.NoteService.CreateNote:output_type -> numen.v1.CreateNoteResponse
-	31, // 70: numen.v1.NoteService.GetConnection:output_type -> numen.v1.GetConnectionResponse
-	33, // 71: numen.v1.NoteService.SaveConnection:output_type -> numen.v1.SaveConnectionResponse
-	35, // 72: numen.v1.NoteService.DeleteConnectionSide:output_type -> numen.v1.DeleteConnectionSideResponse
-	37, // 73: numen.v1.NoteService.DeleteConnection:output_type -> numen.v1.DeleteConnectionResponse
-	39, // 74: numen.v1.NoteService.CreateConnectionSide:output_type -> numen.v1.CreateConnectionSideResponse
+	31, // 70: numen.v1.NoteService.GetNoteConnection:output_type -> numen.v1.GetNoteConnectionResponse
+	33, // 71: numen.v1.NoteService.SaveNoteConnection:output_type -> numen.v1.SaveNoteConnectionResponse
+	35, // 72: numen.v1.NoteService.DeleteNoteConnectionSide:output_type -> numen.v1.DeleteNoteConnectionSideResponse
+	37, // 73: numen.v1.NoteService.DeleteNoteConnection:output_type -> numen.v1.DeleteNoteConnectionResponse
+	39, // 74: numen.v1.NoteService.CreateNoteConnectionSide:output_type -> numen.v1.CreateNoteConnectionSideResponse
 	41, // 75: numen.v1.NoteService.CreateRelatedNote:output_type -> numen.v1.CreateRelatedNoteResponse
 	44, // 76: numen.v1.NoteService.ListBacklinks:output_type -> numen.v1.ListBacklinksResponse
 	46, // 77: numen.v1.NoteService.RenameNote:output_type -> numen.v1.RenameNoteResponse

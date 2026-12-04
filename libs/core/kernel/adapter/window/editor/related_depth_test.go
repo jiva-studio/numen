@@ -95,8 +95,8 @@ func TestDepthZeroAndOneAnswerAlikeWithNoItemOfDepthTwo(t *testing.T) {
 			}
 		}
 	}
-	if len(none.GetConnections()) != len(one.GetConnections()) {
-		t.Errorf("connections differ: %d and %d", len(none.GetConnections()), len(one.GetConnections()))
+	if len(none.GetNoteConnections()) != len(one.GetNoteConnections()) {
+		t.Errorf("connections differ: %d and %d", len(none.GetNoteConnections()), len(one.GetNoteConnections()))
 	}
 }
 
@@ -165,8 +165,8 @@ func TestDepthTwoHasNoLimitAndTheConnectionsOfDepthOne(t *testing.T) {
 	if n := len(itemsRelatedTo(two, "Big.md")); n != 60 {
 		t.Errorf("%d items of Big, want 60", n)
 	}
-	if len(one.GetConnections()) != 1 || len(two.GetConnections()) != 1 {
-		t.Errorf("connections: %d at depth 1, %d at depth 2, want 1 and 1", len(one.GetConnections()), len(two.GetConnections()))
+	if len(one.GetNoteConnections()) != 1 || len(two.GetNoteConnections()) != 1 {
+		t.Errorf("connections: %d at depth 1, %d at depth 2, want 1 and 1", len(one.GetNoteConnections()), len(two.GetNoteConnections()))
 	}
 }
 

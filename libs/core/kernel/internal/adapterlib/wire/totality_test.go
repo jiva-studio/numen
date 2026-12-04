@@ -66,7 +66,7 @@ func TestEveryMarkerCrossesBothWays(t *testing.T) {
 func TestAConnectionCrossesTheWireWithBothSides(t *testing.T) {
 	c := domain.Connection{
 		A: "a.md", B: "b.md",
-		AB: &domain.Side{Role: domain.RoleParent, Type: "requires", Why: "why", Label: "l", Marker: domain.MarkerArrow},
+		AB: &domain.Side{Role: domain.RoleParent, Type: "requires", Note: "why", Label: "l", Marker: domain.MarkerArrow},
 	}
 
 	back, err := ConvertConnectionFromWire(ConvertConnectionToWire(c))
@@ -80,8 +80,8 @@ func TestAConnectionCrossesTheWireWithBothSides(t *testing.T) {
 }
 
 func TestASideNamingNoRoleIsRefused(t *testing.T) {
-	_, err := ConvertConnectionFromWire(&v1.Connection{
-		First: "a.md", Second: "b.md", FirstSide: &v1.ConnectionSide{},
+	_, err := ConvertConnectionFromWire(&v1.NoteConnection{
+		First: "a.md", Second: "b.md", FirstSide: &v1.NoteConnectionSide{},
 	})
 	if !errors.Is(err, ErrBadWireValue) {
 		t.Errorf("err = %v, want ErrBadWireValue", err)

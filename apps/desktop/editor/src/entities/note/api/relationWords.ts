@@ -11,9 +11,9 @@ import {
 } from '@numen/core-client'
 import type {
   Backlink,
-  Connection,
-  ConnectionRole,
-  ConnectionSide,
+  NoteConnection,
+  NoteConnectionRole,
+  NoteConnectionSide,
   LinkMarker,
   LinkRole,
   RelationError,
@@ -41,10 +41,10 @@ const calledMarker: Record<NoteMarkerCode, LinkMarker | null> = {
 /** What a link draws at its target, as named in the schema. */
 const markerCodes = getCodesByWord<LinkMarker, NoteMarkerCode>(calledMarker)
 
-const connectionRoles: Record<ConnectionRole, true> = { parent: true, child: true, jump: true }
+const connectionRoles: Record<NoteConnectionRole, true> = { parent: true, child: true, jump: true }
 
 /** The roles a note can be created or joined in. */
-export const CONNECTION_ROLES = Object.keys(connectionRoles) as readonly ConnectionRole[]
+export const CONNECTION_ROLES = Object.keys(connectionRoles) as readonly NoteConnectionRole[]
 
 const readRole = (code: NoteRoleCode): LinkRole | null => calledRole[code]
 
@@ -54,12 +54,12 @@ const readMarker = (code: NoteMarkerCode): LinkMarker | null => calledMarker[cod
 export const writeMarker = (marker: LinkMarker | null | undefined): NoteMarkerCode =>
   marker ? markerCodes[marker] : NOTE_MARKER.UNSPECIFIED
 
-const readConnectionRole = (code: NoteRoleCode): ConnectionRole | null => {
+const readConnectionRole = (code: NoteRoleCode): NoteConnectionRole | null => {
   const role = readRole(code)
   return isConnectionRole(role) ? role : null
 }
 
-const isConnectionRole = (role: LinkRole | null): role is ConnectionRole =>
+const isConnectionRole = (role: LinkRole | null): role is NoteConnectionRole =>
   // Stryker disable next-line ConditionalExpression: 'null' is not a key in connectionRoles
   role !== null && role in connectionRoles
 
@@ -78,13 +78,13 @@ export interface ConnectionWire {
   readonly secondSide?: SideWire | undefined
 }
 
-const readSide = (side: SideWire | undefined): ConnectionSide | null =>
+const readSide = (side: SideWire | undefined): NoteConnectionSide | null =>
   side === undefined
     ? null
-    : { label: side.label, marker: readMarker(side.marker), reason: side.note }
+    : { label: side.label, marker: readMarker(side.marker), note: side.note }
 
 /** A connection in the words of the SDK. `type` is the type the answer was asked for. */
-export const mapConnection = (wire: ConnectionWire, type: string): Connection => ({
+export const mapConnection = (wire: ConnectionWire, type: string): NoteConnection => ({
   first: wire.first,
   second: wire.second,
   role: readConnectionRole(wire.role),
@@ -93,13 +93,13 @@ export const mapConnection = (wire: ConnectionWire, type: string): Connection =>
   secondSide: readSide(wire.secondSide),
 })
 
-const writeSide = (side: ConnectionSide | null, type: string) =>
+const writeSide = (side: NoteConnectionSide | null, type: string) =>
   side === null
     ? undefined
-    : { type, note: side.reason, label: side.label, marker: writeMarker(side.marker) }
+    : { type, note: side.note, label: side.label, marker: writeMarker(side.marker) }
 
 /** A connection in the shape the schema carries it. The roles of the records are left to the core. */
-export const mapConnectionToWire = (connection: Connection) => ({
+export const mapConnectionToWire = (connection: NoteConnection) => ({
   first: connection.first,
   second: connection.second,
   role: connection.role === null ? NOTE_ROLE.UNSPECIFIED : roleCodes[connection.role],
@@ -135,7 +135,7 @@ export const mapBacklinks = (backlinks: readonly BacklinkWire[]): Backlink[] =>
     role: readRole(one.role),
     sourceRole: readRole(one.sourceRole),
     type: one.type,
-    reason: one.note,
+    note: one.note,
     label: one.label,
     marker: readMarker(one.marker),
   }))

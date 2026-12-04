@@ -175,12 +175,12 @@ func TestCheckAcyclicHandlesVisitedErrorsAndPairDirections(t *testing.T) {
 func TestFindSide(t *testing.T) {
 	links := []domain.ResolvedLink{
 		{Link: domain.Link{Role: domain.RoleRef}, ToVault: "v1", To: "Delta.md"},
-		{Link: domain.Link{Role: domain.RoleParent, Type: "river", Why: "flows into"}, ToVault: "v2", To: "Delta.md"},
+		{Link: domain.Link{Role: domain.RoleParent, Type: "river", Note: "flows into"}, ToVault: "v2", To: "Delta.md"},
 		{Link: domain.Link{Role: domain.RoleParent, Type: "lake"}, ToVault: "v1", To: "Delta.md"},
-		{Link: domain.Link{Role: domain.RoleParent, Type: "river", Why: "flows into", Label: "feeds"}, ToVault: "v1", To: "Delta.md"},
+		{Link: domain.Link{Role: domain.RoleParent, Type: "river", Note: "flows into", Label: "feeds"}, ToVault: "v1", To: "Delta.md"},
 	}
 	got := domain.FindSide(links, "v1", "Delta.md", "river")
-	if got == nil || got.Role != domain.RoleParent || got.Why != "flows into" || got.Label != "feeds" {
+	if got == nil || got.Role != domain.RoleParent || got.Note != "flows into" || got.Label != "feeds" {
 		t.Errorf("side = %+v", got)
 	}
 	if side := domain.FindSide(links, "v1", "Delta.md", ""); side != nil {

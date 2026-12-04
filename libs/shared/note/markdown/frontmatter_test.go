@@ -1519,7 +1519,7 @@ func TestLinkblockHelpersAndBoundaries(t *testing.T) {
 		Role:   domain.RoleChild,
 		Type:   "target",
 		Marker: domain.MarkerArrow,
-		Why:    "updated",
+		Note:   "updated",
 	}); err != nil {
 		t.Fatalf("AddLink updated: %v", err)
 	}
@@ -1586,7 +1586,7 @@ func TestLinkblockHelpersAndBoundaries(t *testing.T) {
 		Target: domain.ParseAddress("A"),
 		Role:   domain.RoleParent,
 		Type:   "t1",
-		Why:    "w1",
+		Note:   "w1",
 		Label:  "l1",
 		Marker: domain.MarkerArrow,
 	}
@@ -1596,14 +1596,14 @@ func TestLinkblockHelpersAndBoundaries(t *testing.T) {
 	changedLink := domain.Link{
 		Role:   domain.RoleChild,
 		Type:   "t2",
-		Why:    "w2",
+		Note:   "w2",
 		Label:  "l2",
 		Marker: domain.LinkMarker("custom"),
 	}
 	if got := applyLinkChange(
 		origLink,
 		changedLink,
-	); got.Role != domain.RoleChild || got.Type != "t2" || got.Why != "w2" || got.Label != "l2" ||
+	); got.Role != domain.RoleChild || got.Type != "t2" || got.Note != "w2" || got.Label != "l2" ||
 		got.Marker != domain.LinkMarker("custom") {
 		t.Fatalf("applyLinkChange full = %+v", got)
 	}

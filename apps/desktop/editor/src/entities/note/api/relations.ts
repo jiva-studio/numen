@@ -28,33 +28,33 @@ export const createRelations = (
   resolveLinks: LinkApi['resolveLinks'],
 ): VaultRelations => ({
   roles: CONNECTION_ROLES,
-  getConnection: async (first, second, type = '') => {
-    const answer = await notes.getConnection({ first, second, type })
+  getNoteConnection: async (first, second, type = '') => {
+    const answer = await notes.getNoteConnection({ first, second, type })
     const error = findErrorCode(answer)
     if (error !== null) return asFailure(error)
-    if (answer.connection === undefined) return asFailure('unreadable')
-    return asValue(mapConnection(answer.connection, type))
+    if (answer.noteConnection === undefined) return asFailure('unreadable')
+    return asValue(mapConnection(answer.noteConnection, type))
   },
-  saveConnection: async (connection) =>
+  saveNoteConnection: async (connection) =>
     toResult(
       findRelationError(
-        await notes.saveConnection({ connection: mapConnectionToWire(connection) }),
+        await notes.saveNoteConnection({ noteConnection: mapConnectionToWire(connection) }),
       ),
     ),
-  deleteConnectionSide: async (from, to, type = '') =>
-    toResult(findErrorCode(await notes.deleteConnectionSide({ path: from, to, type }))),
-  deleteConnection: async (first, second, type = '') =>
-    toResult(findErrorCode(await notes.deleteConnection({ first, second, type }))),
+  deleteNoteConnectionSide: async (from, to, type = '') =>
+    toResult(findErrorCode(await notes.deleteNoteConnectionSide({ path: from, to, type }))),
+  deleteNoteConnection: async (first, second, type = '') =>
+    toResult(findErrorCode(await notes.deleteNoteConnection({ first, second, type }))),
   join: async (from, to, side) =>
     toResult(
       findRelationError(
-        await notes.createConnectionSide({
+        await notes.createNoteConnectionSide({
           from,
           to,
           side: {
             role: roleCodes[side.role],
             type: side.type ?? '',
-            note: side.reason ?? '',
+            note: side.note ?? '',
             label: side.label ?? '',
             marker: writeMarker(side.marker),
           },

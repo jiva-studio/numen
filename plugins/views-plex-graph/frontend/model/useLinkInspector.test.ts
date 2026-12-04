@@ -2,23 +2,23 @@
  * What the link inspector shows of the core, and the one call a save makes.
  */
 import { describe, expect, it } from 'vitest'
-import { asValue, type Connection } from '@numen/plugin-sdk'
+import { asValue, type NoteConnection } from '@numen/plugin-sdk'
 import { createNodeIdMap } from '../lib/nodeIdMap'
 import { createVault, viewOn } from '../fixtures'
 import { addReverseSide, rotateDirection, setSideLabel } from './connectionDraft'
 import { useLinkInspector } from './useLinkInspector'
 
 /** The connection the core reports between Root.md and Child.md. */
-const reported: Connection = {
+const reported: NoteConnection = {
   first: 'Root.md',
   second: 'Child.md',
   role: 'child',
   type: '',
-  firstSide: { label: 'owns', marker: null, reason: 'kept' },
+  firstSide: { label: 'owns', marker: null, note: 'kept' },
   secondSide: null,
 }
 
-const inspecting = (connection: Connection | null = reported, takes = true) => {
+const inspecting = (connection: NoteConnection | null = reported, takes = true) => {
   const plex = viewOn('Root.md', ['Child.md'])
   const vault = createVault(takes, connection)
   const map = createNodeIdMap()
@@ -79,7 +79,7 @@ describe('opening the link inspector', () => {
       {
         editor: {
           ...one.editor,
-          getConnection: async () => ({ ok: false, error: 'unreadable' }),
+          getNoteConnection: async () => ({ ok: false, error: 'unreadable' }),
         },
         showMessage: (text) => messages.push(text),
       },
@@ -128,7 +128,7 @@ describe('opening the link inspector', () => {
       {
         editor: {
           ...createVault(true, null).editor,
-          getConnection: (first, second) =>
+          getNoteConnection: (first, second) =>
             new Promise((resolve) => {
               answers.set(second, () =>
                 resolve(
@@ -183,7 +183,7 @@ describe('saving the link inspector', () => {
     expect(one.saved).toEqual([
       {
         ...reported,
-        firstSide: { label: 'holds', marker: 'arrow', reason: 'kept' },
+        firstSide: { label: 'holds', marker: 'arrow', note: 'kept' },
       },
     ])
     expect(one.went).toStrictEqual(['Root.md'])
@@ -200,7 +200,7 @@ describe('saving the link inspector', () => {
 
     await one.saveLinkInspector(edited)
 
-    expect(one.saved[0]?.secondSide).toEqual({ label: '', marker: 'arrow', reason: '' })
+    expect(one.saved[0]?.secondSide).toEqual({ label: '', marker: 'arrow', note: '' })
   })
 
   it('asks nothing of the core where the draft is what the core reported', async () => {

@@ -37,7 +37,7 @@ func (r *resolution) getLinks(ctx context.Context, from string) (_ []domain.Reso
 		var l domain.ResolvedLink
 		var role, marker string
 		if err := rows.Scan(&l.Target.Scheme, &l.Target.Value, &role,
-			&l.Type, &l.Why, &l.Label, &marker); err != nil {
+			&l.Type, &l.Note, &l.Label, &marker); err != nil {
 			return nil, err
 		}
 		l.Role = domain.LinkRole(role)
@@ -395,7 +395,7 @@ func (r *resolution) getBacklinkCandidates(ctx context.Context, identifier, base
 		var role, marker string
 		var position int
 		if err := rows.Scan(&l.From, &l.Target.Scheme, &l.Target.Value, &role,
-			&l.Type, &l.Why, &l.Label, &marker, &position); err != nil {
+			&l.Type, &l.Note, &l.Label, &marker, &position); err != nil {
 			return nil, err
 		}
 		l.Role = domain.LinkRole(role)

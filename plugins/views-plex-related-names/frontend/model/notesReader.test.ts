@@ -34,7 +34,7 @@ const createGraph = (
         ]
       : []),
   ],
-  connections: [],
+  noteConnections: [],
 })
 
 interface Pending {

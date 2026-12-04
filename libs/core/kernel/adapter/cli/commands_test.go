@@ -159,9 +159,9 @@ func TestLinksDescribesWhereEachLinkGoes(t *testing.T) {
 	refLink := newResolvedLink(domain.RoleRef, domain.SchemeName, "Hives", "Hives.md")
 	refLink.Type = "kin"
 	reasoned := newResolvedLink(domain.RoleRef, domain.SchemeName, "Hives", "Hives.md")
-	reasoned.Why = "they share a queen"
+	reasoned.Note = "they share a queen"
 	both := newResolvedLink(domain.RoleRef, domain.SchemeName, "Hives", "Hives.md")
-	both.Type, both.Why = "kin", "they share a queen"
+	both.Type, both.Note = "kin", "they share a queen"
 
 	for name, c := range map[string]struct {
 		link domain.ResolvedLink

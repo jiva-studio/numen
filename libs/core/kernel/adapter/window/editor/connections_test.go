@@ -20,11 +20,11 @@ func TestAConnectionIsSavedWithAnArrowAndNoLabelAndReadBack(t *testing.T) {
 	f := openWindow(t, nil, map[string]string{"Heat.md": windowHeat, "Entropy.md": windowEntropy})
 	waitForScan(t, f)
 
-	saved, err := f.client.SaveConnection(t.Context(), connect.NewRequest(&v1.SaveConnectionRequest{
-		Connection: &v1.Connection{
+	saved, err := f.client.SaveNoteConnection(t.Context(), connect.NewRequest(&v1.SaveNoteConnectionRequest{
+		NoteConnection: &v1.NoteConnection{
 			First: "Heat.md", Second: "Entropy.md",
-			FirstSide:  &v1.ConnectionSide{Role: v1.Role_ROLE_JUMP, Marker: v1.Marker_MARKER_ARROW},
-			SecondSide: &v1.ConnectionSide{Role: v1.Role_ROLE_JUMP, Label: "back"},
+			FirstSide:  &v1.NoteConnectionSide{Role: v1.Role_ROLE_JUMP, Marker: v1.Marker_MARKER_ARROW},
+			SecondSide: &v1.NoteConnectionSide{Role: v1.Role_ROLE_JUMP, Label: "back"},
 		},
 	}))
 	if err != nil {
@@ -40,13 +40,13 @@ func TestAConnectionIsSavedWithAnArrowAndNoLabelAndReadBack(t *testing.T) {
 	if entropy := fileAt(t, f.root, "Entropy.md"); !strings.Contains(entropy, "label: back") || strings.Contains(entropy, "marker") {
 		t.Errorf("Entropy holds:\n%s", entropy)
 	}
-	read, err := f.client.GetConnection(t.Context(), connect.NewRequest(&v1.GetConnectionRequest{
+	read, err := f.client.GetNoteConnection(t.Context(), connect.NewRequest(&v1.GetNoteConnectionRequest{
 		First: "Heat.md", Second: "Entropy.md",
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := read.Msg.GetConnection()
+	got := read.Msg.GetNoteConnection()
 	if got.GetFirstSide().GetMarker() != v1.Marker_MARKER_ARROW || got.GetSecondSide().GetLabel() != "back" {
 		t.Errorf("the connection read back as %v", got)
 	}
@@ -54,11 +54,11 @@ func TestAConnectionIsSavedWithAnArrowAndNoLabelAndReadBack(t *testing.T) {
 	related, err := f.client.ListRelatedNotes(t.Context(), connect.NewRequest(&v1.ListRelatedNotesRequest{
 		Paths: []string{"Heat.md"},
 	}))
-	if err != nil || len(graphOf(t, related.Msg).GetRelatedNotes()) != 1 || len(graphOf(t, related.Msg).GetConnections()) != 1 {
+	if err != nil || len(graphOf(t, related.Msg).GetRelatedNotes()) != 1 || len(graphOf(t, related.Msg).GetNoteConnections()) != 1 {
 		t.Fatalf("related %v (%v)", related.Msg, err)
 	}
 	// A line of jumps runs from the note drawn later (Entropy) to the focus.
-	line := graphOf(t, related.Msg).GetConnections()[0]
+	line := graphOf(t, related.Msg).GetNoteConnections()[0]
 	if line.GetFirst() != "Entropy.md" || line.GetSecond() != "Heat.md" ||
 		line.GetFirstSide().GetLabel() != "back" || line.GetFirstSide().GetMarker() != v1.Marker_MARKER_UNSPECIFIED ||
 		line.GetSecondSide().GetMarker() != v1.Marker_MARKER_ARROW || line.GetSecondSide().GetLabel() != "" {
@@ -76,9 +76,9 @@ func TestAConnectionThatClosesTheHierarchyIsAnsweredAsACycle(t *testing.T) {
 	})
 	waitForScan(t, f)
 
-	saved, err := f.client.SaveConnection(t.Context(), connect.NewRequest(&v1.SaveConnectionRequest{
-		Connection: &v1.Connection{
-			First: "A.md", Second: "C.md", FirstSide: &v1.ConnectionSide{Role: v1.Role_ROLE_PARENT},
+	saved, err := f.client.SaveNoteConnection(t.Context(), connect.NewRequest(&v1.SaveNoteConnectionRequest{
+		NoteConnection: &v1.NoteConnection{
+			First: "A.md", Second: "C.md", FirstSide: &v1.NoteConnectionSide{Role: v1.Role_ROLE_PARENT},
 		},
 	}))
 
@@ -97,9 +97,9 @@ func TestAnUnrelatedRoleIsAnsweredAsInvalid(t *testing.T) {
 	f := openWindow(t, nil, map[string]string{"Heat.md": windowHeat, "Entropy.md": windowEntropy})
 	waitForScan(t, f)
 
-	saved, err := f.client.SaveConnection(t.Context(), connect.NewRequest(&v1.SaveConnectionRequest{
-		Connection: &v1.Connection{
-			First: "Heat.md", Second: "Entropy.md", FirstSide: &v1.ConnectionSide{Role: v1.Role_ROLE_REF},
+	saved, err := f.client.SaveNoteConnection(t.Context(), connect.NewRequest(&v1.SaveNoteConnectionRequest{
+		NoteConnection: &v1.NoteConnection{
+			First: "Heat.md", Second: "Entropy.md", FirstSide: &v1.NoteConnectionSide{Role: v1.Role_ROLE_REF},
 		},
 	}))
 

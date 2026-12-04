@@ -34,7 +34,7 @@ const setup = () => {
             type: 'note',
           },
         ],
-        connections: [],
+        noteConnections: [],
       }))
     },
   } as unknown as VaultNotes

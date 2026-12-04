@@ -3,13 +3,13 @@
  * and the calls that save or remove it. The plugin holds the window state; the core decides the roles.
  */
 import { ref } from 'vue'
-import { getRelationErrorWords, type Connection } from '@numen/plugin-sdk'
+import { getRelationErrorWords, type NoteConnection } from '@numen/plugin-sdk'
 import type { NodeIdMap } from '../lib/nodeIdMap'
 import type { LinkInspectorRequest, PlexEditor, PlexView } from '../types'
 import { areConnectionsEqual, isConnectionEmpty } from './connectionDraft'
 
 const isConnected = (view: PlexView, first: string, second: string): boolean =>
-  view.noteGraph.value?.connections.some(
+  view.noteGraph.value?.noteConnections.some(
     (one) =>
       (one.first === first && one.second === second) ||
       (one.first === second && one.second === first),
@@ -36,7 +36,7 @@ export function useLinkInspector(
     // The line to a reference is no connection: no record joins its two notes, so there is nothing to inspect.
     if (!isConnected(view, pathA, pathB)) return
 
-    const read = await editor.getConnection(pathA, pathB)
+    const read = await editor.getNoteConnection(pathA, pathB)
     if (click !== lastClick) return
     if (!read.ok) {
       showMessage(getRelationErrorWords(read.error))
@@ -61,7 +61,7 @@ export function useLinkInspector(
     if (isLanded) dismissLinkInspector()
   }
 
-  const saveLinkInspector = async (connection: Connection) => {
+  const saveLinkInspector = async (connection: NoteConnection) => {
     const open = linkInspector.value
     if (!open) return
 
@@ -70,7 +70,7 @@ export function useLinkInspector(
       return
     }
 
-    const saved = await editor.saveConnection(connection)
+    const saved = await editor.saveNoteConnection(connection)
     if (!saved.ok) showMessage(getRelationErrorWords(saved.error))
     await finish(saved.ok)
   }
@@ -83,7 +83,7 @@ export function useLinkInspector(
       return
     }
 
-    const removed = await editor.deleteConnection(
+    const removed = await editor.deleteNoteConnection(
       open.nodeA.path,
       open.nodeB.path,
       open.connection.type,

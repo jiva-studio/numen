@@ -41,9 +41,9 @@ export function createPlexTabDeps(
     editor: {
       createRelated: (request) => relations.createRelated(request),
       join: (from, to, side) => relations.join(from, to, side),
-      getConnection: (first, second, type) => relations.getConnection(first, second, type),
-      saveConnection: (connection) => relations.saveConnection(connection),
-      deleteConnection: (first, second, type) => relations.deleteConnection(first, second, type),
+      getNoteConnection: (first, second, type) => relations.getNoteConnection(first, second, type),
+      saveNoteConnection: (connection) => relations.saveNoteConnection(connection),
+      deleteNoteConnection: (first, second, type) => relations.deleteNoteConnection(first, second, type),
     },
     creatable: relations.roles,
     window: {

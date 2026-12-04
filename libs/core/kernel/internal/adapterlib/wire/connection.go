@@ -74,11 +74,11 @@ var ErrBadWireValue = errors.New("the schema names no such value")
 
 // ConvertSideFromWire is the record of a connection in the core's words. A nil
 // side is no record.
-func ConvertSideFromWire(side *v1.ConnectionSide) (*domain.Side, error) {
+func ConvertSideFromWire(side *v1.NoteConnectionSide) (*domain.Side, error) {
 	return convertSide(side, false)
 }
 
-func convertSide(side *v1.ConnectionSide, isRoleOptional bool) (*domain.Side, error) {
+func convertSide(side *v1.NoteConnectionSide, isRoleOptional bool) (*domain.Side, error) {
 	if side == nil {
 		return nil, nil
 	}
@@ -91,18 +91,18 @@ func convertSide(side *v1.ConnectionSide, isRoleOptional bool) (*domain.Side, er
 		return nil, fmt.Errorf("%w: marker %v", ErrBadWireValue, side.GetMarker())
 	}
 	return &domain.Side{
-		Role: role, Type: side.GetType(), Why: side.GetNote(), Label: side.GetLabel(), Marker: marker,
+		Role: role, Type: side.GetType(), Note: side.GetNote(), Label: side.GetLabel(), Marker: marker,
 	}, nil
 }
 
 // ConvertSideToWire is a record of a connection as the schema carries it. No
 // record is nil.
-func ConvertSideToWire(side *domain.Side) *v1.ConnectionSide {
+func ConvertSideToWire(side *domain.Side) *v1.NoteConnectionSide {
 	if side == nil {
 		return nil
 	}
-	return &v1.ConnectionSide{
-		Role: ConvertRoleToWire(side.Role), Type: side.Type, Note: side.Why,
+	return &v1.NoteConnectionSide{
+		Role: ConvertRoleToWire(side.Role), Type: side.Type, Note: side.Note,
 		Label: side.Label, Marker: ConvertMarkerToWire(side.Marker),
 	}
 }
@@ -110,7 +110,7 @@ func ConvertSideToWire(side *domain.Side) *v1.ConnectionSide {
 // ConvertConnectionFromWire is a connection in the core's words. A record
 // without a role takes the role of the connection, or the inverse of the
 // other record's role.
-func ConvertConnectionFromWire(c *v1.Connection) (domain.Connection, error) {
+func ConvertConnectionFromWire(c *v1.NoteConnection) (domain.Connection, error) {
 	first, err := convertSide(c.GetFirstSide(), true)
 	if err != nil {
 		return domain.Connection{}, err
@@ -131,8 +131,8 @@ func ConvertConnectionFromWire(c *v1.Connection) (domain.Connection, error) {
 }
 
 // ConvertConnectionToWire is a connection as the schema carries it.
-func ConvertConnectionToWire(c domain.Connection) *v1.Connection {
-	return &v1.Connection{
+func ConvertConnectionToWire(c domain.Connection) *v1.NoteConnection {
+	return &v1.NoteConnection{
 		First: c.A, Second: c.B, Role: ConvertRoleToWire(c.GetRole()),
 		FirstSide: ConvertSideToWire(c.AB), SecondSide: ConvertSideToWire(c.BA),
 	}

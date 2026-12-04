@@ -21,7 +21,7 @@ const createGraph = (related: readonly RelatedNote[]): NoteGraph => ({
   focus: { path: 'notes/Pear rows.md', title: 'Pear rows' },
   focusType: 'note',
   related: [...related],
-  connections: [],
+  noteConnections: [],
 })
 
 describe('listNames', () => {

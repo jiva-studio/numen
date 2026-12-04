@@ -211,7 +211,7 @@ func (c *LinkClient) AddLinks(ctx context.Context, additions []LinkAddition) ([]
 	for i, one := range additions {
 		links[i] = &v1.HostLinkAddition{
 			From: one.From, Baseline: writeFileStat(one.Baseline), To: one.Link.Target.GetWritten(),
-			Role: writeRole(one.Link.Role), Type: one.Link.Type, Label: one.Link.Label, Note: one.Link.Why,
+			Role: writeRole(one.Link.Role), Type: one.Link.Type, Label: one.Link.Label, Note: one.Link.Note,
 		}
 	}
 	res, err := c.links.AddLinks(ctx, request(c.vault, &v1.HostLinkServiceAddLinksRequest{Links: links}))
@@ -240,7 +240,7 @@ func (c *LinkClient) UpdateLinks(
 	}
 	res, err := c.links.UpdateLinks(ctx, request(c.vault, &v1.HostLinkServiceUpdateLinksRequest{
 		From: from, To: to.GetWritten(), Baseline: writeFileStat(baseline),
-		Role: writeRole(change.Role), Type: change.Type, Label: change.Label, Note: change.Why,
+		Role: writeRole(change.Role), Type: change.Type, Label: change.Label, Note: change.Note,
 	}))
 	if err != nil {
 		return domain.FileStat{}, readError(err)

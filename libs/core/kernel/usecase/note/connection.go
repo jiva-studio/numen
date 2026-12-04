@@ -139,7 +139,7 @@ func (e connectionEditor) setChange(
 			return nil
 		}
 		return doc.SetLink(domain.Link{
-			Target: addresses[0], Role: side.Role, Type: side.Type, Why: side.Why,
+			Target: addresses[0], Role: side.Role, Type: side.Type, Note: side.Note,
 			Label: side.Label, Marker: side.Marker,
 		}, addresses[1:]...)
 	}

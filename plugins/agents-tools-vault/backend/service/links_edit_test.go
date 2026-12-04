@@ -107,7 +107,7 @@ func TestLinkAddWritesTheLinksIntoTheFrontmatterOfEachNote(t *testing.T) {
 	}
 	links := readLinks(t, v, "Rocks/Basalt.md")
 	jump, ok := findLink(links, "Granite", domain.RoleJump)
-	if !ok || jump.Label != "cousin" || jump.Why != "both are igneous" {
+	if !ok || jump.Label != "cousin" || jump.Note != "both are igneous" {
 		t.Errorf("links of Rocks/Basalt.md = %+v, want a jump to Granite labeled cousin with its note", links)
 	}
 	if parent, ok := findLink(links, "Minerals", domain.RoleParent); !ok || parent.Type != "source" {
@@ -363,7 +363,7 @@ func TestLinkUpdateKeepsTheFieldsLeftOut(t *testing.T) {
 	if got.Target.Value != "Granite" || got.Role != domain.RoleRef {
 		t.Errorf("link = %+v, want a ref to Granite", got)
 	}
-	if got.Type != "contrast" || got.Label != "cousin" || got.Why != "both are igneous" {
+	if got.Type != "contrast" || got.Label != "cousin" || got.Note != "both are igneous" {
 		t.Errorf("link = %+v, want type contrast, label cousin and note both are igneous kept", got)
 	}
 }
