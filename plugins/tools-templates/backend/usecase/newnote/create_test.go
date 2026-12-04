@@ -888,7 +888,7 @@ func TestRefuseATemplateThatAsksOtherQuestionsForThisName(t *testing.T) {
 }
 
 func TestKeepTheTitleAndFolderInsideTheirFrontmatterValue(t *testing.T) {
-	for _, name := range []string{"[x]", "true", "2024-01-01", "{a", "- a", "@a", "!x", "&a", "%a", "null", "1e3"} {
+	for _, name := range []string{"'x'", "true", "2024-01-01", "{a", "- a", "@a", "!x", "&a", "%a", "null", "1e3"} {
 		t.Run(name, func(t *testing.T) {
 			vault := newVault(map[string]string{"Templates/Titled.md": "---\ntitle: {{ .title | yaml }}\nin: {{ .folder | yaml }}\n---\nbody\n"})
 
