@@ -264,10 +264,18 @@ func rewriteNote(
 		return linkDangling, nil
 	}
 	inBlock, err := doc.RedirectLinks(address, destination)
+	if isUneditable(err) {
+		// A frontmatter that cannot be changed a key at a time is never
+		// written, and the link it holds is left reaching nothing.
+		return linkDangling, nil
+	}
 	if err != nil {
 		return linkUntouched, err
 	}
 	inProse, err := doc.RedirectProse(address, destination)
+	if isUneditable(err) {
+		return linkDangling, nil
+	}
 	if err != nil {
 		return linkUntouched, err
 	}
@@ -281,6 +289,13 @@ func rewriteNote(
 		return linkUntouched, err
 	}
 	return linkRepaired, nil
+}
+
+func isUneditable(err error) bool {
+	return errors.Is(err, markdown.ErrUnreadable) ||
+		errors.Is(err, markdown.ErrInline) ||
+		errors.Is(err, markdown.ErrUnterminated) ||
+		errors.Is(err, markdown.ErrAnchored)
 }
 
 func parseNote(raw []byte) (*markdown.Document, bool) {
