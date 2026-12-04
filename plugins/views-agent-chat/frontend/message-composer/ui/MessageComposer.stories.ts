@@ -29,12 +29,11 @@ const meta = {
     },
   },
   argTypes: {
-    placeholder: { control: 'text' },
     isAnswerPending: { control: 'boolean' },
     isDisabled: { control: 'boolean' },
   },
   args: {
-    placeholder: 'Write a message',
+    words: { placeholder: 'Write a message' },
     isAnswerPending: false,
     isDisabled: false,
     onSubmit: fn(),
@@ -103,9 +102,7 @@ export const AwkwardText: Story = { render: renderComposers(LINK, DEVANAGARI, AR
 export const NoAgent: Story = {
   args: {
     isAgentMissing: true,
-    noAgentLabel: 'No agent',
-    noAgentMessage: 'No agent is set up.',
-    openSettingsLabel: 'Open settings',
+    words: { noAgent: 'No agent', noAgentMessage: 'No agent is set up.', openSettings: 'Open settings' },
   },
   render: renderComposers(''),
   play: async ({ canvasElement, args }) => {

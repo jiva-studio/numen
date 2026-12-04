@@ -3,33 +3,20 @@ import { computed, useTemplateRef } from 'vue'
 import { Textarea } from './textarea'
 import { Disc } from './disc'
 import { AgentModelSelector } from './model-selector'
-import type { AgentModelOption } from '../model/options'
+import { NO_CHOICES, type AgentModelOption } from '../model/options'
+import { COMPOSER_WORDS } from '../model/words'
 import { ReasoningSelector } from './reasoning-selector'
 import { COMPOSER_STATES, getComposerState, keyIntent, getMessage } from '../model/state'
 import type { MessageComposerProps } from './MessageComposer.types'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(defineProps<MessageComposerProps>(), {
-  placeholder: 'Write a message',
   isAnswerPending: false,
   canSubmit: true,
   isDisabled: false,
-  sendLabel: 'Send',
-  stopLabel: 'Stop',
-  options: () => [],
-  selectedAgentId: '',
-  selectedModelId: '',
-  reasoningLevels: () => [],
-  selectedReasoningId: '',
-  reasoningName: 'Reasoning',
   isAgentMissing: false,
-  noAgentLabel: 'No agent',
-  noAgentMessage: 'No agent is set up.',
-  openSettingsLabel: 'Open settings',
-  pendingAgentIds: () => [],
-  loadingLabel: 'Loading…',
-  failedAgentIds: () => [],
-  failedLabel: 'Could not list models',
+  words: () => ({}),
+  choices: () => ({}),
 })
 
 const text = defineModel<string>({ default: '' })
@@ -54,6 +41,9 @@ defineExpose({ focus: (how?: Parameters<HTMLElement['focus']>[0]) => field.value
 
 /* --------------------------------- State ---------------------------------- */
 const field = useTemplateRef<InstanceType<typeof Textarea>>('field')
+
+const said = computed(() => ({ ...COMPOSER_WORDS, ...props.words }))
+const chosen = computed(() => ({ ...NO_CHOICES, ...props.choices }))
 
 const state = computed(() => getComposerState(text.value, props.isAnswerPending))
 const descriptor = computed(() => COMPOSER_STATES[state.value])
@@ -93,23 +83,23 @@ function onSelectReasoning(id: string) {
   <div class="composer numen text-ink flex flex-col font-sans text-base transition-colors">
     <!-- Multi-line expanding text input -->
     <p v-if="isAgentMissing" class="composer__empty text-hushed">
-      {{ noAgentMessage }}
+      {{ said.noAgentMessage }}
       <button type="button" class="composer__link cursor-pointer" @click="emit('open-settings')">
-        {{ openSettingsLabel }}
+        {{ said.openSettings }}
       </button>
     </p>
     <div v-else class="composer__grow grid min-w-0">
       <div class="composer__mirror">{{ text }}&nbsp;</div>
       <div v-if="!text" class="composer__placeholder text-hushed" aria-hidden="true">
-        {{ placeholder }}
+        {{ said.placeholder }}
       </div>
       <Textarea
         ref="field"
         v-model="text"
         rows="1"
         class="composer__field resize-none overflow-y-auto rounded-none border-0 bg-transparent p-0 placeholder:text-transparent"
-        :placeholder="placeholder"
-        :aria-label="placeholder"
+        :placeholder="said.placeholder"
+        :aria-label="said.placeholder"
         :disabled="isDisabled"
         @keydown="onKeydown"
       />
@@ -119,24 +109,24 @@ function onSelectReasoning(id: string) {
     <div class="composer__toolbar flex min-w-0 items-center justify-between gap-2 pt-2">
       <div class="composer__selectors flex min-w-0 flex-1 items-center gap-1.5">
         <AgentModelSelector
-          v-if="isAgentMissing || (options && options.length > 0)"
-          :options="options"
-          :selected-agent-id="selectedAgentId"
-          :selected-model-id="selectedModelId"
-          :empty-label="noAgentLabel"
-          :pending-agent-ids="pendingAgentIds"
-          :loading-label="loadingLabel"
-          :failed-agent-ids="failedAgentIds"
-          :failed-label="failedLabel"
+          v-if="isAgentMissing || chosen.options.length > 0"
+          :options="chosen.options"
+          :selected-agent-id="chosen.selectedAgentId"
+          :selected-model-id="chosen.selectedModelId"
+          :empty-label="said.noAgent"
+          :pending-agent-ids="chosen.pendingAgentIds"
+          :loading-label="said.loading"
+          :failed-agent-ids="chosen.failedAgentIds"
+          :failed-label="said.failed"
           :is-disabled="isDisabled || isAnswerPending"
           @select="onSelectModel"
           @open="emit('open-choices')"
         />
         <ReasoningSelector
-          v-if="reasoningLevels.length > 0"
-          :levels="reasoningLevels"
-          :selected-id="selectedReasoningId"
-          :name="reasoningName"
+          v-if="chosen.reasoningLevels.length > 0"
+          :levels="chosen.reasoningLevels"
+          :selected-id="chosen.selectedReasoningId"
+          :name="said.reasoning"
           :is-disabled="isDisabled || isAnswerPending"
           @select="onSelectReasoning"
           @open="emit('open-choices')"
@@ -147,8 +137,8 @@ function onSelectReasoning(id: string) {
         class="composer__action shrink-0"
         :action="descriptor.action"
         :is-disabled="barred"
-        :send-label="sendLabel"
-        :stop-label="stopLabel"
+        :send-label="said.send"
+        :stop-label="said.stop"
         @press="onAct"
       />
     </div>

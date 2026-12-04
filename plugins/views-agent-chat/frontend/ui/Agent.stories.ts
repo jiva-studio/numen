@@ -36,7 +36,7 @@ const TEMPLATE = `
     class="h-full"
     :turns="turns"
     :is-answer-pending="isAnswerPending"
-    placeholder="Ask about the vault"
+    :words="{ placeholder: 'Ask about the vault' }"
     @submit="onSubmit"
     @stop="onStop"
   />

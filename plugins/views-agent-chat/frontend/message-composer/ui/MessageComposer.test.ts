@@ -67,7 +67,7 @@ describe('what is not sent', () => {
 
 describe('while an answer is being written', () => {
   it('gives the disc to stopping, under the name it was given', async () => {
-    const wrapper = composer({ modelValue: 'hello', isAnswerPending: true, stopLabel: 'Give up' })
+    const wrapper = composer({ modelValue: 'hello', isAnswerPending: true, words: { stop: 'Give up' } })
     const disc = wrapper.get('button')
     expect(disc.attributes('aria-label')).toBe('Give up')
     expect(disc.attributes('disabled')).toBeUndefined()
@@ -99,7 +99,7 @@ describe('while an answer is being written', () => {
   })
 
   it('sends again once the answer has arrived', async () => {
-    const wrapper = composer({ modelValue: 'hello', isAnswerPending: true, sendLabel: 'Send it' })
+    const wrapper = composer({ modelValue: 'hello', isAnswerPending: true, words: { send: 'Send it' } })
     await wrapper.setProps({ isAnswerPending: false })
     expect(wrapper.get('button').attributes('aria-label')).toBe('Send it')
 
@@ -123,7 +123,7 @@ describe('what cannot be reached', () => {
 
 describe('what the field is called', () => {
   it('is named by the words standing in it before anything is written', () => {
-    const wrapper = composer({ placeholder: 'Ask about this note' })
+    const wrapper = composer({ words: { placeholder: 'Ask about this note' } })
     expect(wrapper.get('textarea').attributes('aria-label')).toBe('Ask about this note')
   })
 })
@@ -135,25 +135,27 @@ describe('the depth of reasoning', () => {
   ]
 
   it('shows no selector while the model offers no level', () => {
-    const wrapper = composer({ reasoningLevels: [] })
+    const wrapper = composer({ choices: { reasoningLevels: [] } })
     expect(wrapper.findComponent({ name: 'ReasoningSelector' }).exists()).toBe(false)
   })
 
   it('shows a selector alongside the model selector while the model offers levels', () => {
     const wrapper = composer({
-      options: [
-        {
-          agentId: 'a',
-          agentTitle: 'A',
-          modelId: 'm',
-          modelTitle: 'M',
-          isAvailable: true,
-        },
-      ],
-      selectedAgentId: 'a',
-      selectedModelId: 'm',
-      reasoningLevels: levels,
-      selectedReasoningId: 'high',
+      choices: {
+        options: [
+          {
+            agentId: 'a',
+            agentTitle: 'A',
+            modelId: 'm',
+            modelTitle: 'M',
+            isAvailable: true,
+          },
+        ],
+        selectedAgentId: 'a',
+        selectedModelId: 'm',
+        reasoningLevels: levels,
+        selectedReasoningId: 'high',
+      },
     })
     const selector = wrapper.findComponent({ name: 'ReasoningSelector' })
     expect(selector.exists()).toBe(true)
@@ -162,13 +164,13 @@ describe('the depth of reasoning', () => {
   })
 
   it('says the level that was chosen', async () => {
-    const wrapper = composer({ reasoningLevels: levels, selectedReasoningId: 'low' })
+    const wrapper = composer({ choices: { reasoningLevels: levels, selectedReasoningId: 'low' } })
     await wrapper.findComponent({ name: 'ReasoningSelector' }).vm.$emit('select', 'high')
     expect(wrapper.emitted('select-reasoning')).toStrictEqual([['high']])
   })
 
   it('cannot be changed while an answer is on its way', () => {
-    const wrapper = composer({ reasoningLevels: levels, isAnswerPending: true })
+    const wrapper = composer({ choices: { reasoningLevels: levels }, isAnswerPending: true })
     expect(wrapper.findComponent({ name: 'ReasoningSelector' }).props('isDisabled')).toBe(true)
   })
 })

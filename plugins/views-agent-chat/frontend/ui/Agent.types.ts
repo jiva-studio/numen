@@ -1,26 +1,13 @@
-import type { AgentModelOption, ReasoningLevelOption } from '../message-composer'
+import type { ComposerChoices, ComposerWords } from '../message-composer'
 import type { Turn } from '../types'
 
+/** `words` and `choices` are those of the composer; one left out takes its default. */
 export interface AgentProps {
   turns: readonly Turn[]
   isAnswerPending?: boolean
-  placeholder?: string
   canSubmit?: boolean
   isDisabled?: boolean
-  sendLabel?: string
-  stopLabel?: string
-  options?: readonly AgentModelOption[]
-  selectedAgentId?: string
-  selectedModelId?: string
-  reasoningLevels?: readonly ReasoningLevelOption[]
-  selectedReasoningId?: string
-  reasoningName?: string
   isAgentMissing?: boolean
-  noAgentLabel?: string
-  noAgentMessage?: string
-  openSettingsLabel?: string
-  pendingAgentIds?: readonly string[]
-  loadingLabel?: string
-  failedAgentIds?: readonly string[]
-  failedLabel?: string
+  words?: Partial<ComposerWords>
+  choices?: Partial<ComposerChoices>
 }
