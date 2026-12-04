@@ -69,19 +69,7 @@ func (w chunkWriter) writeChunk(ctx context.Context, c Chunk, parent any, isLeaf
 	tx, target, source, vault := w.tx, w.target, w.source, w.vault
 	key := textID{hash: computeHash(c.Text), isSmall: parent != nil}
 	if row, hasRow := target.takeUnusedRow(key); hasRow {
-		if _, err := tx.ExecContext(ctx, getStatement("move_chunk"),
-			c.Start, c.Length, parent, newNullableValue(c.Location), row); err != nil {
-			return 0, fmt.Errorf("move a chunk to where its text now is: %w", err)
-		}
-		if parent == nil {
-			if err := updateLeafWords(ctx, tx, row, c.Text, isLeaf); err != nil {
-				return 0, err
-			}
-		}
-		if err := writeSectionNames(ctx, tx, row, c); err != nil {
-			return 0, err
-		}
-		return row, nil
+		return row, w.keepChunk(ctx, row, c, parent, isLeaf)
 	}
 
 	var row int64
@@ -99,6 +87,19 @@ func (w chunkWriter) writeChunk(ctx context.Context, c Chunk, parent any, isLeaf
 		return 0, err
 	}
 	return row, nil
+}
+
+func (w chunkWriter) keepChunk(ctx context.Context, row int64, c Chunk, parent any, isLeaf bool) error {
+	if _, err := w.tx.ExecContext(ctx, getStatement("move_chunk"),
+		c.Start, c.Length, parent, newNullableValue(c.Location), row); err != nil {
+		return fmt.Errorf("move a chunk to where its text now is: %w", err)
+	}
+	if parent == nil {
+		if err := updateLeafWords(ctx, w.tx, row, c.Text, isLeaf); err != nil {
+			return err
+		}
+	}
+	return writeSectionNames(ctx, w.tx, row, c)
 }
 
 func writeSectionNames(ctx context.Context, tx *sqlwrite.Transaction, row int64, c Chunk) error {

@@ -37,7 +37,7 @@ type TempFiles interface {
 }
 
 type sweeper interface {
-	Execute(ctx context.Context, v domain.Vault) error
+	removeLeftovers(ctx context.Context, v domain.Vault) error
 }
 
 type vaultSweep struct {
@@ -45,7 +45,7 @@ type vaultSweep struct {
 	temps    TempFiles
 }
 
-func (s vaultSweep) Execute(ctx context.Context, v domain.Vault) error {
+func (s vaultSweep) removeLeftovers(ctx context.Context, v domain.Vault) error {
 	return errors.Join(s.versions.Execute(ctx, v), s.temps.RemoveTempFiles(ctx, v))
 }
 
@@ -141,7 +141,7 @@ func (o *OpenVault) Read(ctx context.Context, during func()) (vaultreading.ScanR
 	if _, err := o.refresh.Execute(ctx, o.vault, recSession); err != nil {
 		o.handleError(err)
 	}
-	if err := o.sweep.Execute(ctx, o.vault); err != nil {
+	if err := o.sweep.removeLeftovers(ctx, o.vault); err != nil {
 		o.handleError(err)
 	}
 	return res, nil
