@@ -10,7 +10,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/service"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
-	usecaseshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
 )
 
 type failingCloud struct {
@@ -105,7 +104,7 @@ func TestStopSyncingVault_ClosesTheSharesAndKeepsTheVaultLinkedWhenTheServerRefu
 	if vaults := listVaults(t, backend); vaults[0].State != api.StateConnected {
 		t.Errorf("state = %q, want connected", vaults[0].State)
 	}
-	roots, err := usecaseshare.NewReadShares(w.c.ShareDeps()).Execute(t.Context(), "Test")
+	roots, err := w.c.ShareDeps().Reader.Execute(t.Context(), "Test")
 	if err != nil || len(roots) != 1 || !roots[0].IsClosed {
 		t.Errorf("shares = %+v, %v, want one, closed", roots, err)
 	}

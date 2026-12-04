@@ -10,9 +10,9 @@ import (
 // RotateKey appends a ROTATE entry to the share of the folder: the next epoch, with no reader removed, whether or not a
 // reader revoked a device.
 func RotateKey(ctx context.Context, deps Deps, id domain.VaultID, folder string) error {
-	b := base{deps: deps}
-	_, err := b.change(ctx, ref{vault: id, folder: folder, missing: domainshare.ErrNotShared}, func(root domainshare.Root) (draft, error) {
-		return b.newRotation(ctx, root, nil)
+	at := domainshare.FolderRef{Vault: id, Folder: folder, Missing: domainshare.ErrNotShared}
+	_, err := deps.Writer.Change(ctx, at, func(root domainshare.Root) (domainshare.LogDraft, error) {
+		return deps.Rotation.Prepare(ctx, root, nil)
 	})
 	return err
 }

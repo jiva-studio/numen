@@ -5,12 +5,14 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"path"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
 var errChannelID = errors.New("the relay made a channel with an id of another size")
@@ -23,20 +25,28 @@ type SharedLink struct {
 }
 
 // Start makes the link a folder is shared by.
-type Start struct{ deps Deps }
+type Start struct {
+	offers   offers
+	sharing  ports.FolderSharer
+	identity ports.Identity
+	random   io.Reader
+	server   string
+}
 
-// NewStart returns the use case over the dependencies.
-func NewStart(deps Deps) *Start { return &Start{deps: deps} }
+// NewStart returns the use case over the dependencies and the hub.
+func NewStart(deps Deps, hub *Hub) *Start {
+	return &Start{offers: newOffers(deps, hub), sharing: deps.Sharing, identity: deps.Identity, random: deps.Random, server: deps.Server}
+}
 
 // Execute makes a channel on the relay and a key for it, and returns the link that holds them. The link works once,
 // for as long as the relay keeps the channel and 24 hours at most. The share itself is made when the sharer approves
 // the request, so a link that no person uses changes nothing. The folder must be one that may be shared.
 func (u *Start) Execute(ctx context.Context, id domain.VaultID, folder string) (SharedLink, error) {
 	normalized := domainshare.NormalizeFolder(folder)
-	if err := u.deps.Sharing.CheckShareable(ctx, id, normalized); err != nil {
+	if err := u.sharing.CheckShareable(ctx, id, normalized); err != nil {
 		return SharedLink{}, err
 	}
-	own, err := u.deps.Identity.GetPublicIdentity(ctx)
+	own, err := u.identity.GetPublicIdentity(ctx)
 	if err != nil {
 		return SharedLink{}, err
 	}
@@ -48,7 +58,7 @@ func (u *Start) Execute(ctx context.Context, id domain.VaultID, folder string) (
 	if err != nil {
 		return SharedLink{}, err
 	}
-	channel, err := u.deps.Relay.CreateChannel(ctx)
+	channel, err := u.offers.relay.CreateChannel(ctx)
 	if err != nil {
 		return SharedLink{}, err
 	}
@@ -56,10 +66,10 @@ func (u *Start) Execute(ctx context.Context, id domain.VaultID, folder string) (
 		return SharedLink{}, errChannelID
 	}
 	expiresAt := channel.ExpiresAt
-	if limit := u.deps.Clock.Now().Add(MaxLifetime); expiresAt.After(limit) {
+	if limit := u.offers.clock.Now().Add(MaxLifetime); expiresAt.After(limit) {
 		expiresAt = limit
 	}
-	displayer, payload, err := identity.NewLinkDisplayer(u.deps.Random, [idSize]byte(channel.ID), u.deps.Server)
+	displayer, payload, err := identity.NewLinkDisplayer(u.random, [idSize]byte(channel.ID), u.server)
 	if err != nil {
 		return SharedLink{}, fmt.Errorf("make the key of the link: %w", err)
 	}
@@ -70,12 +80,10 @@ func (u *Start) Execute(ctx context.Context, id domain.VaultID, folder string) (
 		return SharedLink{}, err
 	}
 	made := &offer{
-		id: channel.ID, vault: id, folder: normalized, name: name, owner: chain.Root().Fingerprint().String(), expiresAt: expiresAt, displayer: displayer, channel: nil, request: nil, isDone: false,
+		id: channel.ID, vault: id, folder: normalized, name: name, owner: chain.Root().Fingerprint().String(), expiresAt: expiresAt, displayer: displayer,
+		channel: nil, request: nil, isRequestBusy: false, isDone: false,
 	}
-	u.deps.Hub.mu.Lock()
-	u.deps.Hub.offers[hex.EncodeToString(channel.ID)] = made
-	u.deps.Hub.mu.Unlock()
-	if err := u.deps.Hub.add(ctx, func(run context.Context) { watchOffer(run, u.deps, made) }); err != nil {
+	if err := u.offers.add(ctx, made); err != nil {
 		return SharedLink{}, err
 	}
 	return SharedLink{ID: hex.EncodeToString(channel.ID), Link: link, ExpiresAt: expiresAt}, nil
@@ -83,7 +91,7 @@ func (u *Start) Execute(ctx context.Context, id domain.VaultID, folder string) (
 
 func (u *Start) getFolderName(ctx context.Context, id domain.VaultID, folder string) (string, error) {
 	if folder == "" {
-		return u.deps.Sharing.GetVaultName(ctx, id)
+		return u.sharing.GetVaultName(ctx, id)
 	}
 	return path.Base(folder), nil
 }

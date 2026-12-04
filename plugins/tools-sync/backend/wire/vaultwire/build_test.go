@@ -1,6 +1,7 @@
 package vaultwire
 
 import (
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/deletions"
@@ -28,10 +29,7 @@ func newVaults(deps syncvault.Deps, heads preview.Heads) *testVaults {
 		Host: deps.Host, Links: deps.State, Records: deps.State, Statuses: deps.Progress, Crypto: deps.Crypto, Locker: deps.Locker, Cloud: deps.Cloud,
 		Pending: nil, Downloads: nil, Uploads: nil,
 	}
-	deleting := catalog.NewDeleteCloudVault(catalogDeps, share.NewCloseShares(share.Deps{
-		Shares: deps.Shares, ReaderChains: deps.ReaderChains, ShareFormat: deps.ShareFormat, Revisions: deps.Revisions, RevisionFormat: deps.RevisionFormat, Chain: deps.Chain, Crypto: deps.Crypto,
-		Identity: deps.Identity, Links: deps.State, States: deps.ShareStates, OwnedShares: deps.OwnedShares, Health: deps.Health, Clock: deps.Clock, Random: deps.Random,
-	}))
+	deleting := catalog.NewDeleteCloudVault(catalogDeps, share.NewCloseShares(assembly.NewShareDeps(deps)))
 	return &testVaults{
 		Vaults: New(
 			NewVaultList(listvaults.NewListVaults(listing), vaultstatus.NewGetStatus(vaultstatus.Deps{Identity: deps.Identity, Chain: deps.Chain, Host: deps.Host, Statuses: deps.Progress})),

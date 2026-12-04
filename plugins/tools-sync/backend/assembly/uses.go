@@ -38,16 +38,16 @@ func NewAccountUses(deps accountdata.Deps) (*accountdata.ReadState, *accountdata
 	return accountdata.NewReadState(deps), accountdata.NewDeleteCloudData(deps), accountdata.NewExportAccount(deps)
 }
 
-func NewLinkUses(deps shareinvite.Deps) (*shareinvite.Start, *shareinvite.ListInvitations, *shareinvite.Revoke) {
-	return shareinvite.NewStart(deps), shareinvite.NewListInvitations(deps), shareinvite.NewRevoke(deps)
+func NewLinkUses(deps shareinvite.Deps, hub *shareinvite.Hub) (*shareinvite.Start, *shareinvite.ListInvitations, *shareinvite.Revoke) {
+	return shareinvite.NewStart(deps, hub), shareinvite.NewListInvitations(hub), shareinvite.NewRevoke(deps, hub)
 }
 
-func NewRequestUses(deps shareinvite.Deps) (*shareinvite.ListRequests, *shareinvite.Approve, *shareinvite.Decline) {
-	return shareinvite.NewListRequests(deps), shareinvite.NewApprove(deps), shareinvite.NewDecline(deps)
+func NewRequestUses(deps shareinvite.Deps, hub *shareinvite.Hub) (*shareinvite.ListRequests, *shareinvite.Approve, *shareinvite.Decline) {
+	return shareinvite.NewListRequests(hub), shareinvite.NewApprove(deps, hub), shareinvite.NewDecline(deps, hub)
 }
 
-func NewJoinUses(deps shareinvite.Deps) (*shareinvite.ReadLink, *shareinvite.Join, *shareinvite.GetStatus) {
-	return shareinvite.NewReadLink(deps), shareinvite.NewJoin(deps), shareinvite.NewGetStatus(deps)
+func NewJoinUses(deps shareinvite.Deps, hub *shareinvite.Hub) (*shareinvite.ReadLink, *shareinvite.Join, *shareinvite.GetStatus) {
+	return shareinvite.NewReadLink(deps), shareinvite.NewJoin(deps, hub), shareinvite.NewGetStatus(deps, hub)
 }
 
 func NewShareUses(deps syncvault.Deps) (*share.ListOpenShares, *share.GetShare, *share.RemoveReader, *share.StopShare) {

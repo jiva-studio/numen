@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
@@ -53,15 +54,15 @@ func TestRemoveReader_LosingDeviceAdoptsWinnerKeyAndSealsNewKey(t *testing.T) {
 		}
 		winnerKey = readEpochKey(t, w, 1)
 	}
-	deps := first.ShareDeps()
-	deps.Shares = &racingShares{ShareOwner: deps.Shares, rival: rival, isDone: false}
+	sources := first.ShareSources()
+	sources.Read.Shares = &racingShares{ShareOwner: sources.Read.Shares, rival: rival, isDone: false}
 
-	err = usecase.NewRemoveReader(deps).Execute(t.Context(), owned, folder, removedA.ReaderFingerprint)
+	err = usecase.NewRemoveReader(assembly.NewSharing(sources)).Execute(t.Context(), owned, folder, removedA.ReaderFingerprint)
 
 	if err != nil {
 		t.Fatal(err)
 	}
-	roots, err := usecase.NewReadShares(first.ShareDeps()).Execute(t.Context(), owned)
+	roots, err := first.ShareDeps().Reader.Execute(t.Context(), owned)
 	if err != nil || len(roots) != 1 {
 		t.Fatalf("roots = %v, error = %v, want the one share", roots, err)
 	}
@@ -86,7 +87,7 @@ func TestRemoveReader_LosingDeviceAdoptsWinnerKeyAndSealsNewKey(t *testing.T) {
 
 func readEpochKey(t *testing.T, w *world, epoch uint32) [32]byte {
 	t.Helper()
-	roots, err := usecase.NewReadShares(w.owner.ShareDeps()).Execute(t.Context(), owned)
+	roots, err := w.owner.ShareDeps().Reader.Execute(t.Context(), owned)
 	if err != nil || len(roots) != 1 {
 		t.Fatalf("roots = %v, error = %v", roots, err)
 	}

@@ -7,7 +7,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/revokebounds"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/rotatevaultkeys"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
 )
 
@@ -25,14 +24,6 @@ func NewListing(deps syncvault.Deps) listvaults.Deps {
 	return listvaults.Deps{
 		Host: deps.Host, Links: deps.State, Records: deps.State, Statuses: deps.Progress, Crypto: deps.Crypto, Locker: deps.Locker, Cloud: deps.Cloud,
 		Pending: nil, Downloads: nil, Uploads: nil,
-	}
-}
-
-// NewShareDeps returns the dependencies of the use cases of sharing over those of a pass.
-func NewShareDeps(deps syncvault.Deps) share.Deps {
-	return share.Deps{
-		Shares: deps.Shares, ReaderChains: deps.ReaderChains, ShareFormat: deps.ShareFormat, Revisions: deps.Revisions, RevisionFormat: deps.RevisionFormat, Chain: deps.Chain, Crypto: deps.Crypto,
-		Identity: deps.Identity, Links: deps.State, States: deps.ShareStates, OwnedShares: deps.OwnedShares, Health: deps.Health, Clock: deps.Clock, Random: deps.Random,
 	}
 }
 
@@ -55,7 +46,7 @@ func NewReadBoundaries(deps syncvault.Deps) *revokebounds.ReadBoundaries {
 func NewEndorseDeps(deps syncvault.Deps) endorse.Deps {
 	return endorse.Deps{
 		Identity: deps.Identity, Catalog: deps.CatalogAccess, CatalogFormat: deps.CatalogFormat, Chain: deps.Chain, Crypto: deps.Crypto,
-		Shares: share.NewReadShares(NewShareDeps(deps)), Revisions: deps.Revisions, Format: deps.RevisionFormat, Random: deps.Random,
+		Shares: NewReadShares(deps), Revisions: deps.Revisions, Format: deps.RevisionFormat, Random: deps.Random,
 	}
 }
 

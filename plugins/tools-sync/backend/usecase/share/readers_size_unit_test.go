@@ -29,13 +29,13 @@ func TestShareLogEntries_KeepTheOwnerBodyOfAMemberChangeAtMost2KiBAfter300Change
 	if err != nil {
 		t.Fatal(err)
 	}
-	env.deps.Crypto = accountCrypto{keys: keys}
+	env.deps.Read.Crypto = accountCrypto{keys: keys}
 	newOwnerLog(t, env)
 	var fingerprints []string
 	for i := range 150 {
 		chain, code := makeReaderAccount(t)
 		label := fmt.Sprintf("%03d", i) + strings.Repeat("<", 197)
-		if _, err := NewAddReader(env.deps).Execute(t.Context(), AddReaderInput{
+		if _, err := NewAddReader(env.deps.wire()).Execute(t.Context(), AddReaderInput{
 			VaultID: unitShareVault, Folder: "Food", Code: code, Label: label,
 		}); err != nil {
 			t.Fatalf("add reader %d: %v", i, err)
@@ -43,13 +43,12 @@ func TestShareLogEntries_KeepTheOwnerBodyOfAMemberChangeAtMost2KiBAfter300Change
 		fingerprints = append(fingerprints, chain.Root().Fingerprint().String())
 	}
 	for i := range 150 {
-		if err := NewRemoveReader(env.deps).Execute(t.Context(), unitShareVault, "Food", fingerprints[i]); err != nil {
+		if err := NewRemoveReader(env.deps.wire()).Execute(t.Context(), unitShareVault, "Food", fingerprints[i]); err != nil {
 			t.Fatalf("remove reader %d: %v", i, err)
 		}
 	}
-	b := base{deps: env.deps}
-	at := ref{vault: unitShareVault, folder: "Food", missing: domainshare.ErrNotShared}
-	if _, err := b.change(t.Context(), at, func(root domainshare.Root) (draft, error) { return b.newRotation(t.Context(), root, nil) }); err != nil {
+	at := domainshare.FolderRef{Vault: unitShareVault, Folder: "Food", Missing: domainshare.ErrNotShared}
+	if _, err := newWriter(env.deps).Change(t.Context(), at, func(root domainshare.Root) (domainshare.LogDraft, error) { return newRotation(env.deps).Prepare(t.Context(), root, nil) }); err != nil {
 		t.Fatalf("rotate: %v", err)
 	}
 

@@ -9,28 +9,48 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/relay"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
 // HealthKey is the item the plugin reports while a person waits for the sharer to answer.
 const HealthKey = "share-request-waiting"
 
-func watchOffer(ctx context.Context, deps Deps, o *offer) {
+// offers is the side of the sharer: the links it made, the requests that come over them and the answers it sends.
+type offers struct {
+	hub    *Hub
+	relay  ports.Relay
+	health ports.Health
+	clock  ports.Clock
+}
+
+func newOffers(deps Deps, hub *Hub) offers {
+	return offers{hub: hub, relay: deps.Relay, health: deps.Health, clock: deps.Clock}
+}
+
+func (s offers) add(ctx context.Context, o *offer) error {
+	s.hub.mu.Lock()
+	s.hub.offers[hex.EncodeToString(o.id)] = o
+	s.hub.mu.Unlock()
+	return s.hub.add(ctx, func(run context.Context) { s.watch(run, o) })
+}
+
+func (s offers) watch(ctx context.Context, o *offer) {
 	var after uint32
-	defer finishOffer(ctx, deps, o)
-	for ctx.Err() == nil && !deps.Clock.Now().After(o.expiresAt) && !isOfferDone(deps.Hub, o) {
-		answer, err := deps.Relay.WaitMessages(ctx, o.id, relay.Displayer, after, waitFor)
+	defer s.finish(ctx, o)
+	for ctx.Err() == nil && !s.clock.Now().After(o.expiresAt) && !isOfferDone(s.hub, o) {
+		answer, err := s.relay.WaitMessages(ctx, o.id, relay.Displayer, after, waitFor)
 		if errors.Is(err, relay.ErrChannelGone) {
 			return
 		}
 		if err != nil {
-			if deps.Clock.Wait(ctx, retryAfter) != nil {
+			if s.clock.Wait(ctx, retryAfter) != nil {
 				return
 			}
 			continue
 		}
 		for _, one := range answer.Messages {
 			after = max(after, one.Seq)
-			receiveAtSharer(ctx, deps, o, one.Body)
+			s.receive(ctx, o, one.Body)
 		}
 		if answer.IsClosed {
 			return
@@ -44,44 +64,44 @@ func isOfferDone(hub *Hub, o *offer) bool {
 	return o.isDone
 }
 
-func finishOffer(ctx context.Context, deps Deps, o *offer) {
-	deps.Hub.mu.Lock()
+func (s offers) finish(ctx context.Context, o *offer) {
+	s.hub.mu.Lock()
 	o.isDone = true
 	o.request = nil
-	delete(deps.Hub.offers, hex.EncodeToString(o.id))
-	deps.Hub.mu.Unlock()
-	reportWaiting(context.WithoutCancel(ctx), deps)
+	delete(s.hub.offers, hex.EncodeToString(o.id))
+	s.hub.mu.Unlock()
+	s.reportWaiting(context.WithoutCancel(ctx))
 }
 
-func receiveAtSharer(ctx context.Context, deps Deps, o *offer, body []byte) {
-	deps.Hub.mu.Lock()
+func (s offers) receive(ctx context.Context, o *offer, body []byte) {
+	s.hub.mu.Lock()
 	channel := o.channel
-	deps.Hub.mu.Unlock()
+	s.hub.mu.Unlock()
 	if channel == nil {
-		bind(ctx, deps, o, body)
+		s.bind(ctx, o, body)
 		return
 	}
 	plain, err := channel.Open(body)
 	if err != nil {
 		return
 	}
-	read(ctx, deps, o, plain)
+	s.read(ctx, o, plain)
 }
 
-func bind(ctx context.Context, deps Deps, o *offer, first []byte) {
+func (s offers) bind(ctx context.Context, o *offer, first []byte) {
 	reply, channel, err := o.displayer.Accept(first)
 	if err != nil {
 		return
 	}
-	if _, err := deps.Relay.SendMessage(ctx, o.id, relay.Scanner, reply); err != nil {
+	if _, err := s.relay.SendMessage(ctx, o.id, relay.Scanner, reply); err != nil {
 		return
 	}
-	deps.Hub.mu.Lock()
+	s.hub.mu.Lock()
 	o.channel = channel
-	deps.Hub.mu.Unlock()
+	s.hub.mu.Unlock()
 }
 
-func read(ctx context.Context, deps Deps, o *offer, plain []byte) {
+func (s offers) read(ctx context.Context, o *offer, plain []byte) {
 	m, err := domainshare.DecodeLinkMessage(plain)
 	if err != nil || m.Kind != domainshare.MessageJoin {
 		return
@@ -90,21 +110,22 @@ func read(ctx context.Context, deps Deps, o *offer, plain []byte) {
 	if err != nil {
 		return
 	}
-	deps.Hub.mu.Lock()
+	s.hub.mu.Lock()
 	if o.request == nil {
-		o.request = &pending{
-			chain: m.Chain, name: domainshare.CleanDeviceName(m.Name), fingerprint: chain.Root().Fingerprint().String(),
-			code: o.channel.GetCodeFor(o.owner, chain.Root().Fingerprint().String()), isBusy: false,
+		o.request = &domainshare.LinkRequest{
+			Chain: m.Chain, Name: domainshare.CleanDeviceName(m.Name), Fingerprint: chain.Root().Fingerprint().String(),
+			Code: o.channel.GetCodeFor(o.owner, chain.Root().Fingerprint().String()),
 		}
+		o.isRequestBusy = false
 	}
-	deps.Hub.mu.Unlock()
-	reportWaiting(ctx, deps)
+	s.hub.mu.Unlock()
+	s.reportWaiting(ctx)
 }
 
-func reportWaiting(ctx context.Context, deps Deps) {
-	requests := listRequests(deps.Hub)
+func (s offers) reportWaiting(ctx context.Context) {
+	requests := listRequests(s.hub)
 	if len(requests) == 0 {
-		if err := deps.Health.Clear(ctx, HealthKey); err != nil {
+		if err := s.health.Clear(ctx, HealthKey); err != nil {
 			return
 		}
 		return
@@ -115,7 +136,7 @@ func reportWaiting(ctx context.Context, deps Deps) {
 		Text:   fmt.Sprintf("%s wants to read %s", first.DeviceName, first.Label),
 		Detail: fmt.Sprintf("Confirmation code %s. Open Numen Sync to allow or decline.", first.Code),
 	}
-	if err := deps.Health.Report(ctx, item); err != nil {
+	if err := s.health.Report(ctx, item); err != nil {
 		return
 	}
 }
@@ -129,7 +150,7 @@ func listRequests(hub *Hub) []Request {
 			continue
 		}
 		requests = append(requests, Request{
-			ID: key, VaultID: o.vault, Folder: o.folder, Label: o.getLabel(), DeviceName: o.request.name, Fingerprint: o.request.fingerprint, Code: o.request.code,
+			ID: key, VaultID: o.vault, Folder: o.folder, Label: o.getLabel(), DeviceName: o.request.Name, Fingerprint: o.request.Fingerprint, Code: o.request.Code,
 		})
 	}
 	return requests

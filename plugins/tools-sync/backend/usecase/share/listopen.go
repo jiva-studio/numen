@@ -21,12 +21,12 @@ type OpenShare struct {
 // ListOpenShares lists the open shares of every vault of the installation.
 type ListOpenShares struct {
 	vaults VaultLister
-	read   *ReadShares
+	read   Reader
 }
 
 // NewListOpenShares returns the use case over the dependencies and the vaults to list.
 func NewListOpenShares(deps Deps, vaults VaultLister) *ListOpenShares {
-	return &ListOpenShares{vaults: vaults, read: NewReadShares(deps)}
+	return &ListOpenShares{vaults: vaults, read: deps.Reader}
 }
 
 // Execute returns the shares that are not closed, vault by vault in the order of the vaults.

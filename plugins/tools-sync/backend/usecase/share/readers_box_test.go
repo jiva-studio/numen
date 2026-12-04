@@ -9,7 +9,6 @@ import (
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
-	usecase "github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
 )
 
 func TestAcceptInvitation_AReaderRestoredFromTheWordsOpensTheSealOfItsEarlierBox(t *testing.T) {
@@ -84,7 +83,7 @@ func TestRemoveReader_SealsTheNextKeyToTheBoxOfAReaderThatRevokedADeviceAndNotTo
 		t.Fatal(err)
 	}
 
-	roots, err := usecase.NewReadShares(w.owner.ShareDeps()).Execute(t.Context(), owned)
+	roots, err := w.owner.ShareDeps().Reader.Execute(t.Context(), owned)
 	if err != nil || len(roots) != 1 {
 		t.Fatalf("shares = %+v, error = %v, want the one share", roots, err)
 	}

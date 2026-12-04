@@ -37,7 +37,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/resolveconflict"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/rotatevaultkeys"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/shareinvite"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/subscription"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
@@ -177,18 +176,19 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 	watch := join.NewWatch(join.NewJoin(join.Deps{Identity: p.identity, Server: serverSide}), p.clock)
 	fetch := fetchfile.NewFetchFile(fetchfile.Deps{
 		Stage: wired.Downloads, Revisions: deps.Revisions, Format: wired.RevisionFormat, Opener: deps.BlobDecoder, Blobs: wired.DownloadBlobs, Crypto: p.identity, Host: p.vaults, State: s.links,
-		Shares: share.NewReadShares(assembly.NewShareDeps(deps)), Identity: p.identity, Chain: c.account,
+		Shares: assembly.NewReadShares(deps), Identity: p.identity, Chain: c.account,
 	})
 	downloads := downloadwire.New(assembly.NewDownloadUses(fetch, p.vaults, s.links, blobseal.GetReceivedBytes))
 	hub := shareinvite.NewHub()
 	invites := shareinvite.Deps{
 		Relay: cloud.NewRelay(address, newHTTPClient()), Health: p.getHealth(), Clock: p.clock, Identity: p.identity, Device: device.Host{},
 		Sharing: sharewire.NewFolderSharer(assembly.NewSharerUses(deps)), Receiving: sharewire.NewInvitationReceiver(assembly.NewReceiverUses(deps)),
-		Random: deps.Random, Server: address, IsSameAddress: cloud.IsSameAddress, Hub: hub,
+		Random: deps.Random, Server: address, IsSameAddress: cloud.IsSameAddress,
 	}
 	backend := NewBackend(deps).
 		WithInvites(invitewire.New(
-			invitewire.NewLinks(assembly.NewLinkUses(invites)), invitewire.NewRequests(assembly.NewRequestUses(invites)), invitewire.NewJoins(assembly.NewJoinUses(invites)),
+			invitewire.NewLinks(assembly.NewLinkUses(invites, hub)), invitewire.NewRequests(assembly.NewRequestUses(invites, hub)),
+			invitewire.NewJoins(assembly.NewJoinUses(invites, hub)),
 		)).
 		WithDeletions(s.removals, assembly.NewResolveDeletions(wired)).
 		WithTransfers(s.links, s.links).
