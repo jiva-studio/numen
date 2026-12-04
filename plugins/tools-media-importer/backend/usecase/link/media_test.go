@@ -50,3 +50,21 @@ func TestCopyOfTheVideoReplacesTheSoundDownloadedBefore(t *testing.T) {
 		t.Errorf("a second copy of the video asked the site %v times (%v)", w.sites.media, err)
 	}
 }
+
+func TestCopyOfTheAudioKeepsTheSoundInAnOpusFile(t *testing.T) {
+	w := newWorld(t)
+	w.sites.sound = fetch.Copy{MediaType: "audio/opus", Extension: ".opus"}
+	made := w.create(t, videoAddress)
+
+	if _, err := w.links.Copy(t.Context(), made, fetch.MediaAudio); err != nil {
+		t.Fatalf("a copy of the sound in an .opus file failed: %v", err)
+	}
+
+	copied, err := w.store.Read(t.Context(), made.Key+".audio.opus")
+	if err != nil || !bytes.Equal(copied, w.sites.clip) {
+		t.Errorf("the folder keeps %d bytes of sound in %s.audio.opus (%v)", len(copied), made.Key, err)
+	}
+	if want, got := "plugin://"+pluginID+"/"+made.Key+".audio.opus", w.readProperty(t, made.Path, "media"); got != want {
+		t.Errorf("the note holds media %q, want %q", got, want)
+	}
+}

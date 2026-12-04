@@ -43,6 +43,7 @@ type sites struct {
 	started     chan struct{}
 	startedOnce sync.Once
 	gate        chan struct{}
+	sound       fetch.Copy
 }
 
 func (s *sites) CanCopy(address string) bool { return address == videoAddress }
@@ -89,6 +90,9 @@ func (s *sites) Download(_ context.Context, _ string, media fetch.Media, into io
 		return fetch.Copy{}, errors.New("the site hung up")
 	}
 	_, err := into.Write(rest)
+	if media == fetch.MediaAudio && s.sound.Extension != "" {
+		return s.sound, err
+	}
 	if media == fetch.MediaAudio {
 		return fetch.Copy{MediaType: "audio/mp4", Extension: ".m4a"}, err
 	}

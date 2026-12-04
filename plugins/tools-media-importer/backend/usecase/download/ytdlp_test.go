@@ -587,3 +587,26 @@ func TestDownloadUsesTheSavedInfoWithinItsLifetime(t *testing.T) {
 		t.Errorf("yt-dlp read the info %d times, want 1", probes)
 	}
 }
+
+func TestReadingTheInfoAgainDeletesTheExpiredInfoFile(t *testing.T) {
+	y, _, source := newMillVideoFetcher(t)
+	source.Advance(6 * time.Hour)
+
+	if _, err := y.GetMetadata(t.Context(), millVideo); err != nil {
+		t.Fatalf("GetMetadata: %v", err)
+	}
+
+	files, ok := y.files.(*fakeFiles)
+	if !ok {
+		t.Fatalf("the fetcher keeps files in %T", y.files)
+	}
+	var kept []string
+	for name := range files.files {
+		if strings.HasPrefix(path.Base(name), "numen-info-") {
+			kept = append(kept, name)
+		}
+	}
+	if len(kept) != 1 {
+		t.Errorf("the temporary folder keeps the info files %v, want only the one read last", kept)
+	}
+}

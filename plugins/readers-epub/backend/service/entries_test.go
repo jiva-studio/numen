@@ -102,3 +102,26 @@ func TestEntriesRoute_ReportsWriteError(t *testing.T) {
 		t.Errorf("reported (%q, %v), want (\"write the entry EPUB/cover.png\", %v)", gotWhat, gotErr, writeErr)
 	}
 }
+
+func TestEntriesRoute_ServesADocumentAsTheManifestTypesIt(t *testing.T) {
+	mux, _ := serveEntries(t)
+
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/entries/EPUB/c1.xhtml?path=pictured.epub", nil)
+	req.Header.Set("Numen-Vault", "Chemistry")
+	answer := httptest.NewRecorder()
+	mux.ServeHTTP(answer, req)
+
+	if answer.Code != http.StatusOK {
+		t.Fatalf("the document answered %d", answer.Code)
+	}
+	headers := answer.Header()
+	if got := headers.Get("Content-Type"); got != "application/xhtml+xml" {
+		t.Errorf("Content-Type = %q, want the manifest's application/xhtml+xml", got)
+	}
+	if got := headers.Get("X-Content-Type-Options"); got != "nosniff" {
+		t.Errorf("X-Content-Type-Options = %q, want nosniff", got)
+	}
+	if got := headers.Get("Content-Security-Policy"); got != "sandbox" {
+		t.Errorf("Content-Security-Policy = %q, want sandbox", got)
+	}
+}
