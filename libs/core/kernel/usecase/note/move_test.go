@@ -491,6 +491,49 @@ func TestALinkTheNoteNoLongerContainsDoesNotStopTheNextRepair(t *testing.T) {
 	}
 }
 
+func TestMoveRepairsTheOtherNotesWhenOneHasFlowFrontmatter(t *testing.T) {
+	isolate(t)
+	c := openChangeFixture(t, map[string]string{
+		"physics/Entropy.md": "A measure of disorder.\n",
+		"physics/A.md":       "---\nlinks:\n  - to: physics/Entropy.md\n    role: parent\n---\n# A\n",
+		"physics/Heat.md":    heatLinkedToEntropy,
+		"physics/Zeta.md":    "---\nlinks:\n  - to: physics/Entropy.md\n    role: parent\n---\n# Zeta\n",
+	})
+	flow := "---\n{title: Heat, links: [{to: physics/Entropy.md, role: parent}]}\n---\n# Heat\n"
+	c.overwrite(t, "physics/Heat.md", flow)
+
+	res, err := c.move().Execute(t.Context(), c.vault, "physics/Entropy.md", "archive/Thermodynamics.md")
+	if err != nil {
+		t.Fatalf("one note with flow frontmatter stopped the move: %v", err)
+	}
+	if !slices.Equal(res.Repaired, []string{"physics/A.md", "physics/Zeta.md"}) {
+		t.Errorf("the notes written again are %v", res.Repaired)
+	}
+	if !slices.Equal(res.Dangling, []string{"physics/Heat.md"}) {
+		t.Errorf("the notes left with a link to nothing are %v", res.Dangling)
+	}
+	for _, path := range []string{"physics/A.md", "physics/Zeta.md"} {
+		if body := c.read(t, path); strings.Contains(body, "physics/Entropy.md") {
+			t.Errorf("%s still points to the old path:\n%s", path, body)
+		}
+	}
+	if got := c.read(t, "physics/Heat.md"); got != flow {
+		t.Errorf("the note with flow frontmatter was written:\n%s", got)
+	}
+	backlinks, err := c.db.NoteQueries().ListBacklinks(t.Context(), c.vault.ID, "archive/Thermodynamics.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var from []string
+	for _, l := range backlinks {
+		from = append(from, l.From)
+	}
+	slices.Sort(from)
+	if !slices.Equal(from, []string{"physics/A.md", "physics/Zeta.md"}) {
+		t.Errorf("the index has links to the new path from %v", from)
+	}
+}
+
 // A note that cannot be read is named in the error, and the reason stays in it.
 func TestAMoveNamesTheNoteItCouldNotRead(t *testing.T) {
 	c := openLinkedVault(t)
