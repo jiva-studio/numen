@@ -13,7 +13,9 @@ import (
 type VaultReader interface {
 	// WalkFiles reports every source the vault holds, in unspecified order, each
 	// saying which kind it is. The service folder is not reported, and neither
-	// is a file of no kind the application reads.
+	// is a file of no kind the application reads. A folder below the vault root
+	// that cannot be listed is skipped and named to vault.ReportSkippedFolder; a
+	// vault root that cannot be listed fails the walk.
 	WalkFiles(ctx context.Context, fn func(domain.FileStat) error) error
 	// List reports the entries of one folder, without descending: the files of
 	// every kind and the folders under it. The empty path is the vault root.

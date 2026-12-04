@@ -225,7 +225,10 @@ func (r *recovery) executeBatch(ctx context.Context, batch []domainrestore.Actio
 }
 
 func (r *recovery) addLost(action domainrestore.Action) {
-	lost := domainrestore.UnrestoredFile{FileID: action.FileID, Path: action.Path, HeadRev: r.getRecord(action.FileID).HeadRev, RecordedAt: r.deps.Clock.Now().Unix()}
+	lost := domainrestore.UnrestoredFile{
+		FileID: action.FileID, Path: action.Path, HeadRev: r.getRecord(action.FileID).HeadRev, RecordedAt: r.deps.Clock.Now().Unix(),
+		ServerRev: action.ParentRev, ServerVersion: action.ParentVersion,
+	}
 	r.lost = append(r.lost, lost)
 }
 

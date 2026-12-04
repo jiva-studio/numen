@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"testing"
 
@@ -182,6 +183,42 @@ func TestWalkSkipsTheServiceFolderAndOtherToolsFolders(t *testing.T) {
 		if p[0] == '.' {
 			t.Errorf("walk reported %q from a hidden folder", p)
 		}
+	}
+}
+
+// A vault at the root of a drive has folders the user cannot list, such as
+// lost+found on ext4 or System Volume Information on NTFS.
+func TestWalkSkipsAnUnreadableFolder(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("chmod 000 does not deny read on Windows or as root")
+	}
+	root := t.TempDir()
+	if err := os.WriteFile(filepath.Join(root, "Entropy.md"), []byte("# Entropy\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	locked := filepath.Join(root, "lost+found")
+	if err := os.Mkdir(locked, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(locked, 0o755); err != nil {
+			t.Error(err)
+		}
+	})
+	reader, err := vaultreader.Open(root, vaultconfig.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var found []string
+	err = reader.WalkFiles(t.Context(), func(s domain.FileStat) error {
+		found = append(found, s.Path)
+		return nil
+	})
+	if err != nil {
+		t.Errorf("one unreadable folder ended the walk: %v", err)
+	}
+	if !slices.Equal(found, []string{"Entropy.md"}) {
+		t.Errorf("walk found %v, want [Entropy.md]", found)
 	}
 }
 

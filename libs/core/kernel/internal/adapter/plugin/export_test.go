@@ -1,14 +1,10 @@
 package plugin
 
 import (
-	"context"
-
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/delivery"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/portproxy"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifestjson"
 )
@@ -72,11 +68,6 @@ func HoldScan(d *Discovery) { d.scan.holdScan() }
 func ReleaseScan(d *Discovery) { d.scan.releaseScan() }
 
 func GetStopper(t *Teardown) *supervision.Stopper { return t.stopper }
-
-// RunActivation starts the process of p under sup.
-func RunActivation(ctx context.Context, a *Activation, p manifest.DiscoveredPlugin, sup *lifecycle.Supervisor) (transport.Endpoint, error) {
-	return a.runActivation(ctx, p, sup, lifecycle.Lease{Kind: lifecycle.UseLease})
-}
 
 // CreateTarget returns the target the listener name of the plugin forwards its connections to.
 func CreateTarget(l *Listeners, pluginID, name string) portproxy.Target {

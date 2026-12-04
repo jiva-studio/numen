@@ -208,7 +208,7 @@ func TestWindowFrame_UnconnectedAndDetach(t *testing.T) {
 
 func TestApplicationAndWindows(t *testing.T) {
 	opened, _ := windowOn(t)
-	going := &vaultFlush{flush: opened.FlushPending}
+	going := &vaultFlush{flush: opened.FlushPending, flushKeepOpen: opened.FlushPendingKeepOpen}
 	seq := shutdown.NewSequence()
 
 	application := makeApplication(opened, http.NotFoundHandler(), seq, going, visibility{})

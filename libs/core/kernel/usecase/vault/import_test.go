@@ -1,16 +1,20 @@
 package vault_test
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	vaults "github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 func createOutsideFolder(t *testing.T, files map[string]string) string {
@@ -149,5 +153,82 @@ func TestAFolderContainingTheVaultIsRefused(t *testing.T) {
 	}
 	if len(brought.Imported) != 0 {
 		t.Errorf("%d files landed", len(brought.Imported))
+	}
+}
+
+// shallowWriters is a set of writers that refuse to make more than a few folders, so
+// a copy that runs away ends after a few levels.
+type shallowWriters struct {
+	vaultwriter.VaultWriters
+	made *atomic.Int32
+}
+
+func (s shallowWriters) OpenFolderWriter(v domain.Vault) (vaultport.FolderWriter, error) {
+	w, err := s.VaultWriters.OpenFolderWriter(v)
+	return shallowWriter{FolderWriter: w, made: s.made}, err
+}
+
+type shallowWriter struct {
+	vaultport.FolderWriter
+	made *atomic.Int32
+}
+
+func (s shallowWriter) MakeFolder(ctx context.Context, path string) error {
+	if s.made.Add(1) > 4 {
+		return errTooManyFolders
+	}
+	return s.FolderWriter.MakeFolder(ctx, path)
+}
+
+var errTooManyFolders = errors.New("more than four folders made")
+
+func TestImportRefusesAFolderDroppedIntoItself(t *testing.T) {
+	t.Parallel()
+	for _, into := range []string{"A", "A/B"} {
+		t.Run("onto "+into, func(t *testing.T) {
+			t.Parallel()
+			v := vaulttest.NewVault(t, map[string]string{"A/Entropy.md": "# Entropy\n", "A/B/Kelvin.md": "# Kelvin\n"})
+			made := &atomic.Int32{}
+			bring := vaults.NewImport(
+				shallowWriters{VaultWriters: vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, made: made},
+				filesystem.ImportedFiles{},
+			)
+
+			brought, err := bring.Execute(t.Context(), v, into, []string{filepath.Join(v.Path, "A")})
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if n := made.Load(); n != 0 {
+				t.Errorf("folder A dropped onto %s was copied into itself: %d folders made, imported %v", into, n, brought.Imported)
+			}
+			if len(brought.Errors) != 1 || brought.Errors[0].Name != "A" {
+				t.Errorf("want one failure for A, got %v", brought.Errors)
+			}
+			if _, err := os.Stat(filepath.Join(v.Path, filepath.FromSlash(into), "A")); !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("%s/A exists in the vault: %v", into, err)
+			}
+		})
+	}
+}
+
+func TestImportCopiesAVaultFolderDroppedOntoASibling(t *testing.T) {
+	t.Parallel()
+	v := vaulttest.NewVault(t, map[string]string{"A/Entropy.md": "# Entropy\n", "C/Kelvin.md": "# Kelvin\n"})
+	bring := vaults.NewImport(vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, filesystem.ImportedFiles{})
+
+	brought, err := bring.Execute(t.Context(), v, "C", []string{filepath.Join(v.Path, "A")})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(brought.Errors) != 0 {
+		t.Fatalf("A stayed outside C: %v", brought.Errors)
+	}
+	if body := readArrivedFile(t, v.Path, "C/A/Entropy.md"); body != "# Entropy\n" {
+		t.Errorf("the note arrived as %q", body)
+	}
+	if body := readArrivedFile(t, v.Path, "A/Entropy.md"); body != "# Entropy\n" {
+		t.Errorf("the source note became %q", body)
 	}
 }

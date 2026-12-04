@@ -1,6 +1,7 @@
 package restore
 
 import (
+	"bytes"
 	"fmt"
 	"slices"
 	"strings"
@@ -16,12 +17,26 @@ const UnrestoredWait = time.Hour
 
 // UnrestoredFile is a file a recovery could not send because it is not downloaded on this device and the server lost
 // its newest version. HeadRev is the head of its record at the recovery and RecordedAt the time of the recovery, in
-// seconds since the Unix epoch.
+// seconds since the Unix epoch. ServerRev and ServerVersion are the head the server held at the recovery, empty and 0
+// when it held none: a pull takes any later head of the file in place of the version the server lost.
 type UnrestoredFile struct {
-	FileID     []byte `json:"fileId"`
-	Path       string `json:"path"`
-	HeadRev    []byte `json:"headRev"`
-	RecordedAt int64  `json:"recordedAt"`
+	FileID        []byte `json:"fileId"`
+	Path          string `json:"path"`
+	HeadRev       []byte `json:"headRev"`
+	RecordedAt    int64  `json:"recordedAt"`
+	ServerRev     []byte `json:"serverRev"`
+	ServerVersion uint64 `json:"serverVersion"`
+}
+
+// FindWaitingFile returns the file of the id whose record still holds the head the recovery left it at.
+func FindWaitingFile(files []UnrestoredFile, fileID, headRev []byte) (UnrestoredFile, bool) {
+	at := slices.IndexFunc(files, func(one UnrestoredFile) bool {
+		return bytes.Equal(one.FileID, fileID) && bytes.Equal(one.HeadRev, headRev)
+	})
+	if at < 0 {
+		return UnrestoredFile{}, false
+	}
+	return files[at], true
 }
 
 // GetOverdueFiles returns the files recorded at least UnrestoredWait before now.

@@ -92,9 +92,8 @@ func (u Import) importFolder(
 	from, to string,
 	result *vaultdomain.ImportResult,
 ) error {
-	// would be copied to.
-	if u.files.HasHandle(from, v.Path) {
-		return errHoldsTheVault
+	if u.files.HasHandle(from, v.Path, path.Dir(to)) {
+		return errIntoItself
 	}
 	if err := writer.MakeFolder(ctx, to); err != nil {
 		return err
@@ -127,8 +126,9 @@ func (u Import) importFile(
 	return nil
 }
 
-// errHoldsTheVault marks a dropped folder that contains the vault itself.
-var errHoldsTheVault = errors.New("the vault is inside it")
+// errIntoItself marks a dropped folder that holds the folder it is dropped into,
+// the vault included.
+var errIntoItself = errors.New("it would be copied into itself")
 
 // errNotAFile is a device, a socket or a link handed to the window. The vault
 // holds files and folders.

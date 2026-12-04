@@ -20,7 +20,8 @@ type ImportedFiles interface {
 	List(ctx context.Context, handle string) ([]vaultdomain.ImportedFile, error)
 	// Open reads one file. The caller that opens it closes it.
 	Open(ctx context.Context, handle string) (io.ReadCloser, error)
-	// HasHandle reports whether a folder supplied for import contains a vault.
-	// Such a folder would be copied into itself, and it is not imported.
-	HasHandle(handle, vault string) bool
+	// HasHandle reports whether a folder supplied for import is the folder into
+	// of the vault or holds it. Such a folder would be copied into itself, and it
+	// is not imported.
+	HasHandle(handle, vault, into string) bool
 }

@@ -99,8 +99,9 @@ const applyReadBody = (
   const { body, at: revision } = answer
   const state = getState(tab)
   if (state === 'loading') return applyBody(tab, body, revision)
-  if (state === 'gone') return applyBody({ ...tab, isDeleted: false }, body, revision)
   if (isStale) return keepTab(tab)
+  if (state === 'gone' && isDirty(tab)) return keepTab({ ...tab, isDeleted: false, isStale: true })
+  if (state === 'gone') return applyBody({ ...tab, isDeleted: false }, body, revision)
   if (state === 'stale') return applyBody({ ...tab, isStale: false }, body, revision)
   if (isDirty(tab)) return keepTab(tab)
   return applyBody(tab, body, revision)
@@ -232,7 +233,7 @@ const applyTake = (tab: Tab): Transition => {
   }
 }
 
-const isHoldingText = (tab: Tab): boolean =>
+export const isHoldingText = (tab: Tab): boolean =>
   getState(tab) === 'stale' || (getState(tab) === 'gone' && isDirty(tab))
 
 const applyClose = (tab: Tab): Transition => {

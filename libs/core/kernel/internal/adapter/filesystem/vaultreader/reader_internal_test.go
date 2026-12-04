@@ -123,30 +123,26 @@ func TestWalkFilesEdgeCases(t *testing.T) {
 		}
 	})
 
-	t.Run("propagates directory read error", func(t *testing.T) {
+	t.Run("fails when the vault root cannot be read", func(t *testing.T) {
 		if runtime.GOOS == "windows" || os.Geteuid() == 0 {
 			t.Skip("chmod 000 does not deny read on Windows or as root")
 		}
 		root := t.TempDir()
-		locked := filepath.Join(root, "locked")
-		if err := os.Mkdir(locked, 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Chmod(locked, 0o000); err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() {
-			if err := os.Chmod(locked, 0o755); err != nil {
-				t.Error(err)
-			}
-		})
-
 		reader, err := Open(root, vaultconfig.Options{})
 		if err != nil {
 			t.Fatal(err)
 		}
+		if err := os.Chmod(root, 0o000); err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			if err := os.Chmod(root, 0o755); err != nil {
+				t.Error(err)
+			}
+		})
+
 		if err := reader.WalkFiles(t.Context(), func(_ domain.FileStat) error { return nil }); err == nil {
-			t.Fatal("expected error walking unreadable directory")
+			t.Fatal("a walk of a vault root nobody can list returned no error")
 		}
 	})
 

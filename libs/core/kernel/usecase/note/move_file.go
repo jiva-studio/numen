@@ -102,6 +102,9 @@ func (u MoveFile) move(ctx context.Context, v domain.Vault, from, to string) (do
 	if err != nil {
 		return res, err
 	}
+	if err := checkRenamedNotes(traveling, from, to); err != nil {
+		return res, err
+	}
 
 	// Queried before the move, because afterwards nothing points at the old paths.
 	pointing, err := u.getBacklinksByPath(ctx, v, traveling)
@@ -214,4 +217,17 @@ func isRename(traveling []domain.FileStat, from, to string) bool {
 
 func getMovedPath(from, to, path string) string {
 	return to + path[len(from):]
+}
+
+func checkRenamedNotes(traveling []domain.FileStat, from, to string) error {
+	for _, source := range traveling {
+		moved := getMovedPath(from, to, source.Path)
+		if source.Kind != domain.KindNote || domain.GetBasename(moved) == domain.GetBasename(source.Path) {
+			continue
+		}
+		if err := domain.CheckNoteName(moved); err != nil {
+			return err
+		}
+	}
+	return nil
 }

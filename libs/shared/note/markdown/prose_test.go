@@ -233,3 +233,18 @@ func TestRedirectProseKeepsALinkInsideAFenceOfAListItem(t *testing.T) {
 		})
 	}
 }
+
+// A wikilink ends at the first `[` or `]`, so a link pointed at a name holding one
+// would be no link; it is left as it was written.
+func TestProseIsNotPointedAtANameWithABracket(t *testing.T) {
+	for _, to := range []string{"Chapter [1]", "[draft", "draft]"} {
+		d := OpenBody([]byte("See [[Old]].\n"))
+		moved, err := d.RedirectProse(domain.ParseAddress("Old"), to)
+		if err != nil || moved != 0 {
+			t.Errorf("RedirectProse to %q = %d, %v", to, moved, err)
+		}
+		if got := d.Body(); got != "See [[Old]].\n" {
+			t.Errorf("the link pointed at %q became %q", to, got)
+		}
+	}
+}

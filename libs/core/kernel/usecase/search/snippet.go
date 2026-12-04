@@ -184,6 +184,10 @@ func getClosingRune(units []int, pos int) int {
 const reach = 8 * glancing
 
 func readAround(text string, index int) (string, int) {
+	// The hit offset comes from the index; the note can have shrunk on disk since.
+	if index > len(text) {
+		return "", 0
+	}
 	from, to := index-reach, index+reach
 	if from < 0 {
 		from = 0

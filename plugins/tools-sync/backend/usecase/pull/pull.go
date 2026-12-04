@@ -44,20 +44,21 @@ type Guard interface {
 
 // Deps are what the use case needs.
 type Deps struct {
-	Revisions ports.RevisionReader
-	Format    note.RevisionFormat
-	Opener    ports.BlobOpener
-	Blobs     ports.BlobReader
-	Crypto    ports.Crypto
-	Host      ports.Host
-	State     State
-	Downloads Downloader
-	Guard     Guard
-	Conflicts Resolver
-	Clock     ports.Clock
-	Health    ports.Health
-	LazyHeavy bool
-	Retries   *Retries
+	Revisions  ports.RevisionReader
+	Format     note.RevisionFormat
+	Opener     ports.BlobOpener
+	Blobs      ports.BlobReader
+	Crypto     ports.Crypto
+	Host       ports.Host
+	State      State
+	Downloads  Downloader
+	Guard      Guard
+	Conflicts  Resolver
+	Clock      ports.Clock
+	Health     ports.Health
+	Unrestored ports.UnrestoredFiles
+	LazyHeavy  bool
+	Retries    *Retries
 }
 
 // Resolver settles a file both computers changed.
@@ -92,6 +93,10 @@ func (u *PullChanges) Execute(ctx context.Context, in ports.PullInput) (restore.
 	if err != nil {
 		return restore.PullResult{}, err
 	}
+	unrestored, err := u.deps.Unrestored.ReadUnrestoredFiles(ctx, in.VaultID)
+	if err != nil {
+		return restore.PullResult{}, err
+	}
 	remote, err := hex.DecodeString(link.RemoteVaultID)
 	if err != nil {
 		return restore.PullResult{}, fmt.Errorf("read the remote id of the link: %w", err)
@@ -106,6 +111,7 @@ func (u *PullChanges) Execute(ctx context.Context, in ports.PullInput) (restore.
 		result:  restore.PullResult{Verdict: restore.Same, EpochID: nil, Applied: nil, Conflicts: nil, Unverified: 0, Resolved: nil, Unsaved: nil},
 		holdSeq: 0, isHeld: false, next: 0,
 		listed: nil, removals: nil, removalSeq: 0, isListing: false, rolledBack: nil, jumped: nil, failures: nil, unsaved: nil, retries: u.retries,
+		unrestored: unrestored,
 	}
 	if err = r.execute(ctx); err == nil && r.result.Verdict == restore.Same {
 		err = errors.Join(r.reportRollbacks(ctx), r.reportJumps(ctx))

@@ -78,7 +78,7 @@ func TestRecoverVault_RecordsAnAbsentFileWhoseBodyTheServerLost(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := []domainrestore.UnrestoredFile{{FileID: record.FileID, Path: "Books/Guide.pdf", HeadRev: head.ID, RecordedAt: f.now.Unix()}}
+	want := []domainrestore.UnrestoredFile{{FileID: record.FileID, Path: "Books/Guide.pdf", HeadRev: head.ID, RecordedAt: f.now.Unix(), ServerRev: head.ID, ServerVersion: 3}}
 	if !slices.EqualFunc(f.lost.files, want, isSameUnrestored) {
 		t.Errorf("unrestored files = %+v, want %+v", f.lost.files, want)
 	}
@@ -127,5 +127,23 @@ func TestRecoverVault_ReturnsTheErrorOfTheUnrestoredFilesWithTheFileStillPending
 }
 
 func isSameUnrestored(a, b domainrestore.UnrestoredFile) bool {
-	return slices.Equal(a.FileID, b.FileID) && a.Path == b.Path && slices.Equal(a.HeadRev, b.HeadRev) && a.RecordedAt == b.RecordedAt
+	return slices.Equal(a.FileID, b.FileID) && a.Path == b.Path && slices.Equal(a.HeadRev, b.HeadRev) && a.RecordedAt == b.RecordedAt &&
+		slices.Equal(a.ServerRev, b.ServerRev) && a.ServerVersion == b.ServerVersion
+}
+
+func TestRecoverVault_RecordsTheOlderServerHeadOfAnAbsentFile(t *testing.T) {
+	t.Parallel()
+	f := newRestoreFixture(t)
+	record := f.addLostFile(t)
+	head := f.newSignedRevision(t, f.key0, 0, record.FileID, nil, makeTestID(0x21), 2, "Books/Guide.pdf", "older-guide-hash", false)
+	f.revisions.pages = []note.RevisionPage{{Changes: []*note.StoredRevision{head}}}
+
+	if err := NewRecoverVault(f.deps()).Execute(t.Context(), "v1"); err != nil {
+		t.Fatal(err)
+	}
+
+	want := []domainrestore.UnrestoredFile{{FileID: record.FileID, Path: "Books/Guide.pdf", HeadRev: record.HeadRev, RecordedAt: f.now.Unix(), ServerRev: head.ID, ServerVersion: 2}}
+	if !slices.EqualFunc(f.lost.files, want, isSameUnrestored) {
+		t.Errorf("unrestored files = %+v, want %+v", f.lost.files, want)
+	}
 }

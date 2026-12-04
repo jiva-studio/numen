@@ -154,14 +154,27 @@ func TestAFilenamePreservesWhatALinkCanBeSavedWith(t *testing.T) {
 	for title, want := range map[string]string{
 		"C#":              "C-",
 		"Issue #42":       "Issue -42",
-		"Notes [[draft]]": "Notes [draft]",
-		"a [1980] note":   "a [1980] note",
+		"Notes [[draft]]": "Notes --draft--",
+		"a [1980] note":   "a -1980- note",
 		"Either|Or":       "Either-Or",
 		"TCP/IP":          "TCP-IP",
 		"Ṛtu":             "Ṛtu",
 	} {
 		if name, _ := domain.GetReducedFilename(title); name != want {
 			t.Errorf("%q is filed as %q, want %q", title, name, want)
+		}
+	}
+}
+
+// A link is read up to the first `[` or `]`, so a name holding one is reached by no link.
+func TestReducedFilenameReplacesASingleBracket(t *testing.T) {
+	for _, title := range []string{"Chapter [1]", "[draft", "draft]", "a [1980] note", "Notes [[draft]]"} {
+		name, exact := domain.GetReducedFilename(title)
+		if name == "" || strings.ContainsAny(name, "[]") {
+			t.Errorf("%q is filed as %q, which a link cannot name", title, name)
+		}
+		if exact {
+			t.Errorf("%q is filed as %q and reported exact, so the title is not kept in the title key", title, name)
 		}
 	}
 }
