@@ -43,6 +43,5 @@ func getLoader(t *testing.T, m *localModel) *modelLoader[modelSpec] {
 }
 
 func getPasses(m *localModel) int {
-	info, _ := m.getInfo()
-	return info.Concurrency
+	return m.getModel().Concurrency
 }

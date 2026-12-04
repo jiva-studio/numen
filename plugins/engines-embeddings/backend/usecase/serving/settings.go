@@ -20,11 +20,7 @@ func (s *Server) Update(values map[string]string) {
 	if _, ok := values[chunking.TokensKey]; ok {
 		s.chunkTokens = chunking.ReadTokens(values)
 	}
-	if s.isConnectionLocked() {
-		s.local.unload(values)
-	} else {
-		s.local.update(values)
-	}
+	s.local.update(values)
 }
 
 func readSource(values map[string]string) string {

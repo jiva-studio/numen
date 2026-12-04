@@ -26,13 +26,12 @@ type Ports struct {
 
 // localServer serves the model of this machine.
 type localServer interface {
-	// update applies the settings while the local model serves the embeddings.
+	// update applies the settings; while a connection serves the embeddings it closes the loaded model.
 	update(values map[string]string)
-	// unload applies the settings while a connection serves the embeddings, and closes the loaded model.
-	unload(values map[string]string)
-	// getInfo returns the model and the passes of its loaded model. The error is the one of its profile;
-	// the passes hold either way.
-	getInfo() (model.ModelInfo, error)
+	// getModel returns the model and the passes of its loaded model.
+	getModel() model.ModelInfo
+	// getError returns why the model the settings name cannot be served.
+	getError() error
 	embed(ctx context.Context, role model.Role, texts []string) ([][]float32, error)
 	close() error
 }

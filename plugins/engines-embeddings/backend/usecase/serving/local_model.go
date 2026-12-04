@@ -62,7 +62,7 @@ func newLocalModel(p Ports) *localModel {
 		return m
 	}
 	m.catalog.choose("")
-	info, _, _ := m.catalog.get()
+	info, _ := m.catalog.getModel()
 	m.concurrency = info.Concurrency
 	return m
 }
@@ -70,38 +70,39 @@ func newLocalModel(p Ports) *localModel {
 func (m *localModel) update(values map[string]string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.applySettingsLocked(values)
-	if !m.isMock && m.catalog.choose(values["model"]) {
+	m.applyLimitsLocked(performance.Read(values))
+	m.catalog.reload()
+	switch {
+	case readSource(values) == SourceConnection:
+		m.loader.ResetLocked()
+	case !m.isMock && m.catalog.choose(values["model"]):
 		m.loader.ResetLocked()
 	}
 }
 
-func (m *localModel) unload(values map[string]string) {
+func (m *localModel) getModel() model.ModelInfo {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.applySettingsLocked(values)
-	m.loader.ResetLocked()
-}
-
-func (m *localModel) applySettingsLocked(values map[string]string) {
-	m.applyLimitsLocked(performance.Read(values))
-	m.catalog.reload()
-}
-
-func (m *localModel) getInfo() (model.ModelInfo, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	info, err := m.getIdentityLocked()
+	info := m.getIdentityLocked()
 	info.Concurrency = m.concurrency
-	return info, err
+	return info
 }
 
-func (m *localModel) getIdentityLocked() (model.ModelInfo, error) {
+func (m *localModel) getError() error {
 	if m.isMock {
-		return model.GetMockModel(), nil
+		return nil
 	}
-	info, _, err := m.catalog.get()
-	return info, err
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.catalog.getError()
+}
+
+func (m *localModel) getIdentityLocked() model.ModelInfo {
+	if m.isMock {
+		return model.GetMockModel()
+	}
+	info, _ := m.catalog.getModel()
+	return info
 }
 
 func (m *localModel) getEmbedder(ctx context.Context) (ports.Embedder, error) {
@@ -109,7 +110,7 @@ func (m *localModel) getEmbedder(ctx context.Context) (ports.Embedder, error) {
 }
 
 func (m *localModel) getSpecLocked() modelSpec {
-	info, local, _ := m.catalog.get()
+	info, local := m.catalog.getModel()
 	if m.isMock {
 		info = model.GetMockModel()
 	}

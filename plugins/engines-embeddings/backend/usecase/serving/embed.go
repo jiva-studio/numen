@@ -59,10 +59,10 @@ func (s *Server) GetModelInfo(ctx context.Context) (ModelInfo, error) {
 	}
 	minChunkLength, chunkTokens := s.minChunkLength, s.chunkTokens
 	s.mu.Unlock()
-	info, err := s.local.getInfo()
-	if err != nil {
+	if err := s.local.getError(); err != nil {
 		return ModelInfo{}, PreconditionError{Err: err}
 	}
+	info := s.local.getModel()
 	passes := info.Concurrency
 	if passes <= 0 {
 		passes = defaultPasses
@@ -103,7 +103,7 @@ func (s *Server) EmbedTexts(ctx context.Context, role model.Role, texts []string
 		return s.embedThroughConnection(ctx, role, texts)
 	}
 
-	if _, err := s.local.getInfo(); err != nil {
+	if err := s.local.getError(); err != nil {
 		return nil, PreconditionError{Err: err}
 	}
 	return s.local.embed(ctx, role, texts)

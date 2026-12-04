@@ -17,8 +17,10 @@ type modelCatalog interface {
 	// choose resolves the model of name, the one the environment names or the default when name is
 	// empty, and reports whether the model to open changed.
 	choose(name string) (isChanged bool)
-	// get returns the model last resolved and the error of the last choice.
-	get() (model.ModelInfo, model.LocalModel, error)
+	// getModel returns the model last resolved.
+	getModel() (model.ModelInfo, model.LocalModel)
+	// getError returns the error of the last choice.
+	getError() error
 }
 
 // catalog is the modelCatalog of the profiles on disk, with the overrides of the environment.
@@ -67,8 +69,12 @@ func (c *catalog) choose(name string) bool {
 	return true
 }
 
-func (c *catalog) get() (model.ModelInfo, model.LocalModel, error) {
-	return c.info, c.local, c.err
+func (c *catalog) getModel() (model.ModelInfo, model.LocalModel) {
+	return c.info, c.local
+}
+
+func (c *catalog) getError() error {
+	return c.err
 }
 
 func (c *catalog) resolve(name string) (model.ModelInfo, model.LocalModel, error) {

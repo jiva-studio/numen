@@ -12,7 +12,7 @@ import (
 
 func (m *localModel) embed(ctx context.Context, role model.Role, texts []string) ([][]float32, error) {
 	m.mu.Lock()
-	info, _ := m.getIdentityLocked()
+	info := m.getIdentityLocked()
 	m.mu.Unlock()
 	texts = info.Handling.Apply(role, texts)
 	emb, err := m.getEmbedder(ctx)

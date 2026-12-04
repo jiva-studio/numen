@@ -137,7 +137,7 @@ func TestUnloadEndsTheLoadOfTheModel(t *testing.T) {
 	opened := make(chan error, 1)
 	go func() { _, err := m.getEmbedder(t.Context()); opened <- err }()
 	<-started
-	m.unload(map[string]string{"source": "connection"})
+	m.update(map[string]string{"source": SourceConnection})
 
 	m.mu.Lock()
 	defer m.mu.Unlock()

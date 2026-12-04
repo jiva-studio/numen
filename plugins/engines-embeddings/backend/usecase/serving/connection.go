@@ -134,8 +134,7 @@ func (s *Server) getConnectionModelInfo(ctx context.Context) (ModelInfo, error) 
 	s.mu.Lock()
 	minChunkLength, chunkTokens := s.minChunkLength, s.chunkTokens
 	s.mu.Unlock()
-	info, _ := s.local.getInfo()
-	concurrency := info.Concurrency
+	concurrency := s.local.getModel().Concurrency
 	if concurrency <= 0 {
 		concurrency = defaultPasses
 	}
