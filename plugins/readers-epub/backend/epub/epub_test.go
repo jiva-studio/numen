@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/plugins/readers-epub/backend/epub"
+	"github.com/jiva-studio/numen/plugins/readers-epub/backend/internal/testsupport"
 )
 
 // The fixture is a book with everything wrong with it that a real book has: a
@@ -207,6 +208,29 @@ func TestPrintedPages(t *testing.T) {
 			t.Errorf("pages = %v, want none", book.Pages)
 		}
 	})
+}
+
+func TestReadReadsABookWithAPageBreakAfterAPreformattedBlank(t *testing.T) {
+	raw := testsupport.CreateZipEpub(t, map[string][]byte{
+		"EPUB/package.opf": []byte(`<?xml version="1.0"?>
+<package xmlns="http://www.idpf.org/2007/opf" unique-identifier="id" version="3.0">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Verses</dc:title><dc:identifier id="id">verses</dc:identifier></metadata>
+  <manifest><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/></manifest>
+  <spine><itemref idref="c1"/></spine>
+</package>`),
+		"EPUB/c1.xhtml": []byte("<html><body><pre>First verse\n <span epub:type=\"pagebreak\"><br/></span></pre></body></html>"),
+	})
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("Read panicked: %v", r)
+		}
+	}()
+
+	book := read(t, raw)
+
+	if book.Text != "First verse\n" {
+		t.Errorf("text = %q, want the preformatted verse", book.Text)
+	}
 }
 
 func TestLocate(t *testing.T) {

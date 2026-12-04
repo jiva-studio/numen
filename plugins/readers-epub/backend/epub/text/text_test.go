@@ -2,6 +2,7 @@ package text_test
 
 import (
 	"bytes"
+	"slices"
 	"strings"
 	"testing"
 
@@ -272,4 +273,60 @@ func TestGetAttribute(t *testing.T) {
 	if got := text.GetAttribute(anchor, "missing"); got != "" {
 		t.Fatalf("GetAttribute(missing) = %q, want empty", got)
 	}
+}
+
+func TestReadDocumentKeepsAPageBreakAfterAPreformattedBlank(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		page  string
+		text  string
+		pages []text.Page
+	}{{
+		name:  "an empty page break",
+		page:  `<span epub:type="pagebreak"><br/></span>`,
+		text:  "x\n",
+		pages: nil,
+	}, {
+		name:  "a page break named by its title",
+		page:  `<span epub:type="pagebreak" title="7"><br/></span>`,
+		text:  "x\n",
+		pages: []text.Page{{Label: "7", Offset: 2}},
+	}, {
+		name:  "a page break named by its text",
+		page:  `<span epub:type="pagebreak"><br/>12</span>`,
+		text:  "x\n12\n",
+		pages: []text.Page{{Label: "12", Offset: 2}},
+	}} {
+		t.Run(c.name, func(t *testing.T) {
+			x := readDocument(t, "<html><body><pre>x\n "+c.page+"</pre></body></html>")
+
+			if got := string(x.GetText()); got != c.text {
+				t.Errorf("text = %q, want %q", got, c.text)
+			}
+			if got := x.GetPages(nil); !slices.Equal(got, c.pages) {
+				t.Errorf("pages = %+v, want %+v at the end of the preformatted text", got, c.pages)
+			}
+		})
+	}
+}
+
+func TestReadDocumentKeepsAHeadingAroundAPreformattedPageBreak(t *testing.T) {
+	x := readDocument(t, "<html><body><h2><pre>x\n <span epub:type=\"pagebreak\"><br/></span></pre></h2></body></html>")
+
+	want := []text.Part{{Title: "x", Offset: 0, Level: 2}}
+	if got := x.GetHeadings(); !slices.Equal(got, want) {
+		t.Errorf("headings = %+v, want %+v", got, want)
+	}
+}
+
+func readDocument(t *testing.T, doc string) *text.Extractor {
+	t.Helper()
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("ReadDocument panicked: %v", r)
+		}
+	}()
+	x := text.NewExtractor()
+	x.ReadDocument("EPUB/c1.xhtml", []byte(doc))
+	return x
 }
