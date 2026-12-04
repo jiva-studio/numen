@@ -121,6 +121,7 @@ export {
   NO_WINDOW,
   NO_WORK,
   requireMountAccess,
+  useCapturedError,
   type AnyTabKind,
   type CommandDeclaration,
   type HandlerDeclaration,
