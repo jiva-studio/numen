@@ -1,6 +1,7 @@
 package download
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -85,7 +86,7 @@ func (v *ytDLP) readVersion() string {
 
 func (v *ytDLP) readInfo(ctx context.Context, pos string) ([]byte, error) {
 	if saved, ok := v.getSavedInfo(pos); ok {
-		if raw, err := v.files.ReadFile(saved); err == nil {
+		if raw, err := v.readFile(saved); err == nil {
 			return raw, nil
 		}
 	}
@@ -160,7 +161,7 @@ func (v *ytDLP) getSavedInfo(pos string) (string, bool) {
 
 func (v *ytDLP) getTarget(pos string) []string {
 	if saved, ok := v.getSavedInfo(pos); ok {
-		if _, err := v.files.ReadFile(saved); err == nil {
+		if err := v.files.CopyFile(saved, io.Discard); err == nil {
 			return []string{"--load-info-json", saved}
 		}
 	}
@@ -218,15 +219,15 @@ func (v *ytDLP) fetchSubtitles(ctx context.Context, pos string, language string)
 		if _, err := run(ctx, v.runner, v.command, nil, arguments...); err != nil {
 			return err
 		}
-		names, err := v.files.ReadDir(into)
+		entries, err := v.files.ReadDir(into)
 		if err != nil {
 			return fetch.ErrNothingDownloaded
 		}
-		found := findWordsFile(names)
+		found := findWordsFile(entries)
 		if found == "" {
 			return fetch.ErrNothingDownloaded
 		}
-		raw, err = v.files.ReadFile(v.paths.Join(into, found))
+		raw, err = v.readFile(v.paths.Join(into, found))
 		return err
 	})
 	if err != nil {
@@ -246,10 +247,10 @@ func (v *ytDLP) fetchSubtitles(ctx context.Context, pos string, language string)
 	return out, nil
 }
 
-func findWordsFile(names []string) string {
-	for _, name := range names {
-		if strings.HasPrefix(name, "words.") && strings.HasSuffix(name, ".json3") {
-			return name
+func findWordsFile(entries []FileEntry) string {
+	for _, entry := range entries {
+		if strings.HasPrefix(entry.Name, "words.") && strings.HasSuffix(entry.Name, ".json3") {
+			return entry.Name
 		}
 	}
 	return ""
@@ -282,11 +283,11 @@ func (v *ytDLP) Download(ctx context.Context, target string, media fetch.Media, 
 		if len(entries) != 1 {
 			return getNoCopyError(combined)
 		}
-		name := v.paths.Join(folder, entries[0])
+		name := v.paths.Join(folder, entries[0].Name)
 		if err := v.files.CopyFile(name, into); err != nil {
 			return err
 		}
-		result = fetch.Copy{MediaType: getMediaType(entries[0]), Extension: path.Ext(entries[0])}
+		result = fetch.Copy{MediaType: getMediaType(entries[0].Name), Extension: path.Ext(entries[0].Name)}
 		return nil
 	})
 	if err != nil {
@@ -332,19 +333,32 @@ func (v *ytDLP) runDownload(ctx context.Context, folder string, arguments []stri
 }
 
 func (v *ytDLP) watchFolderSize(ctx context.Context, folder string, stop context.CancelCauseFunc) {
-	ticker := time.NewTicker(v.sizeCheckInterval)
-	defer ticker.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-ticker.C:
-			if size, err := v.files.GetFolderSize(folder); err == nil && size > v.maxSize {
+		case <-v.clock.StartTimer(v.sizeCheckInterval):
+			if size, err := v.getFolderSize(folder); err == nil && size > v.maxSize {
 				stop(fmt.Errorf("%w: %d bytes", fetch.ErrTooLarge, size))
 				return
 			}
 		}
 	}
+}
+
+func (v *ytDLP) getFolderSize(folder string) (int64, error) {
+	entries, err := v.files.ReadDir(folder)
+	var size int64
+	for _, entry := range entries {
+		size += entry.Size
+	}
+	return size, err
+}
+
+func (v *ytDLP) readFile(name string) ([]byte, error) {
+	var into bytes.Buffer
+	err := v.files.CopyFile(name, &into)
+	return into.Bytes(), err
 }
 
 // getNoCopyError is why yt-dlp left no copy: it says "File is larger than max-filesize" when it skips one

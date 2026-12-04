@@ -43,19 +43,15 @@ func (f *fakeFiles) WriteTemp(pattern string, content []byte) (string, error) {
 	return name, nil
 }
 
-func (f *fakeFiles) ReadFile(p string) ([]byte, error) {
-	data, ok := f.files[p]
-	if !ok {
-		return nil, errors.New("not found: " + p)
-	}
-	return data, nil
-}
-
-func (f *fakeFiles) ReadDir(dir string) ([]string, error) {
+func (f *fakeFiles) ReadDir(dir string) ([]FileEntry, error) {
 	if f.readDirErr != nil {
 		return nil, f.readDirErr
 	}
-	return f.dirs[dir], nil
+	entries := make([]FileEntry, 0, len(f.dirs[dir]))
+	for _, name := range f.dirs[dir] {
+		entries = append(entries, FileEntry{Name: name, Size: int64(len(f.files[path.Join(dir, name)]))})
+	}
+	return entries, nil
 }
 
 func (f *fakeFiles) CopyFile(p string, into io.Writer) error {
@@ -73,16 +69,6 @@ func (f *fakeFiles) CopyFile(p string, into io.Writer) error {
 func (f *fakeFiles) Delete(p string) error {
 	delete(f.files, p)
 	return nil
-}
-
-func (f *fakeFiles) GetFolderSize(dir string) (int64, error) {
-	var size int64
-	for name, content := range f.files {
-		if strings.HasPrefix(name, dir+"/") {
-			size += int64(len(content))
-		}
-	}
-	return size, nil
 }
 
 func (f *fakeFiles) WithTempDir(pattern string, fn func(dir string) error) error {
@@ -632,7 +618,9 @@ type growingFiles struct {
 	size atomic.Int64
 }
 
-func (f *growingFiles) GetFolderSize(string) (int64, error) { return f.size.Load(), nil }
+func (f *growingFiles) ReadDir(string) ([]FileEntry, error) {
+	return []FileEntry{{Name: "copy.mp4.part", Size: f.size.Load()}}, nil
+}
 
 func TestDownloadStopsACopyThatGrowsPastTheLargestCopy(t *testing.T) {
 	files := &growingFiles{fakeFiles: newFakeFiles()}
