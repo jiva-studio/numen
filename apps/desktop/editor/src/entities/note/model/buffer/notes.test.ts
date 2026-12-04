@@ -413,6 +413,68 @@ describe('a note whose file is about to be renamed or removed', () => {
   })
 })
 
+describe('two flushes of one tab', () => {
+  const openGatedNotes = (core: Notes) => {
+    let releaseWrite: () => void = vi.fn()
+    const writeGate = new Promise<void>((done) => {
+      releaseWrite = done
+    })
+    const notes = openNotes(
+      {
+        ...core,
+        write: async (path, body, seen) => {
+          await writeGate
+          return core.write(path, body, seen)
+        },
+      },
+      { limits: { quiet: 10_000, bound: 10_000 } },
+    )
+    return { notes, releaseWrite: () => releaseWrite() }
+  }
+
+  it('finishes two flushes of one tab during a write', async () => {
+    const { core, files, wrote } = fake()
+    files.set('Entropy.md', 'one')
+    const { notes, releaseWrite } = openGatedNotes(core)
+    notes.open('Entropy.md')
+    await settle()
+
+    notes.setBody('Entropy.md', 'one two')
+    const done: string[] = []
+    void notes.flushPending('Entropy.md').then(() => done.push('first'))
+    await settle()
+    void notes.flushPending('Entropy.md').then(() => done.push('second'))
+    releaseWrite()
+    await settle()
+
+    expect(wrote).toEqual([{ path: 'Entropy.md', body: 'one two' }])
+    expect(done.sort()).toEqual(['first', 'second'])
+  })
+
+  it('moves a tab that navigates during a quit flush, and finishes the quit flush', async () => {
+    const { core, files } = fake()
+    files.set('Entropy.md', 'one')
+    files.set('Enthalpy.md', 'heat content')
+    const { notes, releaseWrite } = openGatedNotes(core)
+    notes.open('Entropy.md')
+    await settle()
+
+    notes.setBody('Entropy.md', 'one two')
+    let isQuitFlushed = false
+    void notes.flush().then(() => (isQuitFlushed = true))
+    await settle()
+    void notes.flushPending('Entropy.md').then(() => notes.reload('Entropy.md', 'Enthalpy.md'))
+    releaseWrite()
+    await settle()
+
+    expect(notes.getOpenNote('Entropy.md')).toMatchObject({
+      path: 'Enthalpy.md',
+      body: 'heat content',
+    })
+    expect(isQuitFlushed).toBe(true)
+  })
+})
+
 describe('where a note remains', () => {
   it('is the file its tab opened with while nothing has moved it', async () => {
     const { core, files } = fake()
