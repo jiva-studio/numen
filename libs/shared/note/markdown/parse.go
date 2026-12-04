@@ -202,57 +202,80 @@ func getTitle(n domain.Note, notePath string) string {
 }
 
 // Fence tracks the position of a scan of the body: inside a code fence or
-// outside one. A block opened with backticks is closed by backticks and one opened
-// with tildes is closed by tildes.
-type Fence struct{ mark byte }
+// outside one. It follows the CommonMark rules: a fence is a run of at least three
+// backticks or tildes indented by at most three spaces, a backtick fence has no
+// backtick in its info string, and a block closes only on a run of its own
+// character at least as long as the opening one with only blanks after it.
+type Fence struct {
+	mark   byte
+	length int
+}
+
+const (
+	minFenceLength = 3
+	maxFenceIndent = 3
+)
 
 // IsCrossedBy follows one line, and reports whether that line opens or closes the
 // fence.
-func (f *Fence) IsCrossedBy(line string) bool {
-	t := strings.TrimSpace(line)
-	var mark byte
-	switch {
-	case strings.HasPrefix(t, "```"):
-		mark = '`'
-	case strings.HasPrefix(t, "~~~"):
-		mark = '~'
-	default:
-		return false
-	}
-	switch f.mark {
-	case 0:
-		f.mark = mark
-	case mark:
-		f.mark = 0
-	default:
-		return false
-	}
-	return true
-}
+func (f *Fence) IsCrossedBy(line string) bool { return crossFence(f, line) }
 
 // IsCrossedByBytes follows one line, and reports whether that line opens or closes the
 // fence.
-func (f *Fence) IsCrossedByBytes(line []byte) bool {
-	t := bytes.TrimSpace(line)
-	var mark byte
-	switch {
-	case bytes.HasPrefix(t, []byte("```")):
-		mark = '`'
-	case bytes.HasPrefix(t, []byte("~~~")):
-		mark = '~'
-	default:
-		return false
-	}
-	switch f.mark {
-	case 0:
-		f.mark = mark
-	case mark:
-		f.mark = 0
-	default:
-		return false
-	}
-	return true
-}
+func (f *Fence) IsCrossedByBytes(line []byte) bool { return crossFence(f, line) }
 
 // IsInside reports whether the scan is inside a fence.
 func (f *Fence) IsInside() bool { return f.mark != 0 }
+
+func crossFence[T string | []byte](f *Fence, line T) bool {
+	mark, length, info, ok := readFence(line)
+	switch {
+	case !ok:
+		return false
+	case f.mark == 0:
+		f.mark, f.length = mark, length
+		return true
+	case mark != f.mark || length < f.length || !isBlank(info):
+		return false
+	}
+	f.mark, f.length = 0, 0
+	return true
+}
+
+func readFence[T string | []byte](line T) (mark byte, length int, info T, ok bool) {
+	start := 0
+	for start < len(line) && line[start] == ' ' {
+		start++
+	}
+	if start > maxFenceIndent || start == len(line) || (line[start] != '`' && line[start] != '~') {
+		return 0, 0, info, false
+	}
+	mark = line[start]
+	end := start
+	for end < len(line) && line[end] == mark {
+		end++
+	}
+	info = line[end:]
+	if end-start < minFenceLength || (mark == '`' && hasByte(info, '`')) {
+		return 0, 0, info, false
+	}
+	return mark, end - start, info, true
+}
+
+func hasByte[T string | []byte](s T, b byte) bool {
+	for i := range len(s) {
+		if s[i] == b {
+			return true
+		}
+	}
+	return false
+}
+
+func isBlank[T string | []byte](s T) bool {
+	for i := range len(s) {
+		if s[i] != ' ' && s[i] != '\t' && s[i] != '\r' {
+			return false
+		}
+	}
+	return true
+}
