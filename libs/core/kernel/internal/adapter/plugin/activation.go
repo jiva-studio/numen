@@ -47,7 +47,7 @@ type startHold interface {
 type configPusher interface {
 	awaitFirstConfigure(pluginID string)
 	configureActivated(ctx context.Context, pluginID string) error
-	waitConfigured(ctx context.Context, pluginID string) error
+	waitFirstConfigure(ctx context.Context, pluginID string) error
 }
 
 // Activation starts the process of a plugin when something asks for it, counts the callers that
@@ -305,7 +305,7 @@ func (a *Activation) ensureActiveDuringDiscovery(
 		if err != nil {
 			return endpoint, err
 		}
-		if err := a.config.waitConfigured(ctx, pluginID); err != nil {
+		if err := a.config.waitFirstConfigure(ctx, pluginID); err != nil {
 			a.sups.Release(pluginID, endpoint.Token, lease, a.clock.Now())
 			return supervision.CreateNoEndpoint(), err
 		}

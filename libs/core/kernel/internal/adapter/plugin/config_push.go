@@ -175,7 +175,7 @@ func (c *ConfigPush) awaitFirstConfigure(pluginID string) {
 	c.delivery.AwaitFirstConfigure(pluginID)
 }
 
-func (c *ConfigPush) waitConfigured(ctx context.Context, pluginID string) error {
+func (c *ConfigPush) waitFirstConfigure(ctx context.Context, pluginID string) error {
 	return c.delivery.WaitFirstConfigure(ctx, pluginID)
 }
 
