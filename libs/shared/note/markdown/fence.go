@@ -1,5 +1,7 @@
 package markdown
 
+import "slices"
+
 // Fence tracks the position of a scan of the body: inside a code fence or
 // outside one. It follows the CommonMark rules: a fence is a run of at least three
 // backticks or tildes indented by at most three columns from the start of its
@@ -62,9 +64,9 @@ func updateFence[T string | []byte](f *Fence, line T) bool {
 }
 
 func (f *Fence) getBlockColumn(indent int) int {
-	for i := len(f.lists) - 1; i >= 0; i-- {
-		if f.lists[i] <= indent {
-			return f.lists[i]
+	for _, column := range slices.Backward(f.lists) {
+		if column <= indent {
+			return column
 		}
 	}
 	return 0
