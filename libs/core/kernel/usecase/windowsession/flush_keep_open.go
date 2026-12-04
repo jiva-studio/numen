@@ -19,9 +19,15 @@ func NewFlushKeepOpen(guard *Guard, flush *PageFlush) FlushKeepOpen {
 	return FlushKeepOpen{guard: guard, flush: flush}
 }
 
-// Execute flushes the pages, then takes writes again and ends the round. It returns false, with no
-// write discarded, when a page holds work that needs user confirmation or another flush runs.
+// Execute flushes the pages within the close timeout, then takes writes again and ends the round. It
+// returns false, with no write discarded, when a page holds work that needs user confirmation or a
+// vault switch flushes. A close that arrives while another close flushes waits for that flush and
+// returns its result.
 func (u FlushKeepOpen) Execute(ctx context.Context) bool {
+	return u.guard.closes.flush(ctx, false, u.flushOnce)
+}
+
+func (u FlushKeepOpen) flushOnce(ctx context.Context) bool {
 	switch err := u.guard.tryBegin(); {
 	case errors.Is(err, window.ErrClosing):
 		return true

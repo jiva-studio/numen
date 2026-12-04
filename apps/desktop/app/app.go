@@ -170,7 +170,6 @@ func run(cfg container.Config, services platform.Installation, vault string, sca
 	pages, installation := displayed.pages, displayed.opened
 	installation.Report(notices)
 
-	going := &vaultFlush{flush: installation.FlushPending, flushKeepOpen: installation.FlushPendingKeepOpen}
 	shutdownSeq := shutdown.NewSequence(
 		shutdown.Report(installation.Close, reportShutdown(os.Stderr, cfg, services.Resources, "", "Numen could not close the vault")),
 		pluginsStop.Run,
@@ -178,7 +177,7 @@ func run(cfg container.Config, services platform.Installation, vault string, sca
 	)
 
 	defer func() {
-		going.flushVault(ctx)
+		installation.FlushPending(ctx)
 		shutdownSeq.Run()
 	}()
 
@@ -193,15 +192,15 @@ func run(cfg container.Config, services platform.Installation, vault string, sca
 		show: func() { window.Show() },
 	}
 
-	app := makeApplication(installation, pages, shutdownSeq, going, observed)
+	app := makeApplication(installation, pages, shutdownSeq, observed)
 	enableMediaCapture(app)
 	app.Menu.SetApplicationMenu(makeApplicationMenu(runtime.GOOS))
 	window = makeWindow(app, installation)
 	tracker.addWindow()
-	connectWindow(ctx, app, window, installation, frame, windowHooks{tracker: tracker, going: going})
+	connectWindow(ctx, app, window, installation, frame, windowHooks{tracker: tracker})
 
 	window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
-		if !handleWindowClosing(ctx, tracker, going, observed, installation.WaitForFlush, window.Close) {
+		if !handleWindowClosing(ctx, tracker, installation, observed, installation.WaitForFlush, window.Close) {
 			event.Cancel()
 		}
 	})
@@ -230,7 +229,7 @@ func openInstallation(
 
 func makeApplication(
 	opened *editor.Installation, pages http.Handler, shutdownSeq *shutdown.Sequence,
-	going *vaultFlush, windowVis visibility,
+	windowVis visibility,
 ) *application.App {
 	return application.New(application.Options{
 		Name: appName,
@@ -242,7 +241,7 @@ func makeApplication(
 		},
 		PostShutdown: shutdownSeq.Run,
 		ShouldQuit: func() bool {
-			return requestQuit(going, windowVis, func() { application.Get().Quit() })
+			return requestQuit(opened, windowVis, func() { application.Get().Quit() })
 		},
 	})
 }
@@ -313,7 +312,6 @@ func getSecondaryWindowOptions(opened *editor.Installation, tab windowdomain.Det
 // windowHooks holds what a window needs to close and to follow the vault.
 type windowHooks struct {
 	tracker *windowTracker
-	going   *vaultFlush
 }
 
 // windowFrame is the application window around the editor: it titles the main window after the open tabs and
@@ -370,7 +368,7 @@ func detachTab(
 		show: func() { secWindow.Show() },
 	}
 	secWindow.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
-		if !handleWindowClosing(ctx, hooks.tracker, hooks.going, secSeen, opened.WaitForFlush, secWindow.Close) {
+		if !handleWindowClosing(ctx, hooks.tracker, opened, secSeen, opened.WaitForFlush, secWindow.Close) {
 			event.Cancel()
 		}
 	})

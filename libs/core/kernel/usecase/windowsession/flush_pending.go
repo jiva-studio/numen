@@ -18,11 +18,16 @@ func NewFlushPending(guard *Guard, flush *PageFlush) FlushPending {
 	return FlushPending{guard: guard, flush: flush}
 }
 
-// Execute flushes the pages. Calling it again returns true immediately.
+// Execute flushes the pages within the close timeout. Calling it again returns true immediately.
 // It returns false, with no write discarded, when a page holds work that needs
-// user confirmation. A close that arrives while a flush runs returns false: the
-// window stays, and the next close flushes again.
+// user confirmation. A close that arrives while another close flushes waits for
+// that flush and returns its result; one that arrives while a vault switch
+// flushes returns false: the window stays, and the next close flushes again.
 func (u FlushPending) Execute(ctx context.Context) bool {
+	return u.guard.closes.flush(ctx, true, u.flushOnce)
+}
+
+func (u FlushPending) flushOnce(ctx context.Context) bool {
 	switch err := u.guard.tryBegin(); {
 	case errors.Is(err, window.ErrClosing):
 		return true

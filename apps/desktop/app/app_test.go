@@ -208,10 +208,9 @@ func TestWindowFrame_UnconnectedAndDetach(t *testing.T) {
 
 func TestApplicationAndWindows(t *testing.T) {
 	opened, _ := windowOn(t)
-	going := &vaultFlush{flush: opened.FlushPending, flushKeepOpen: opened.FlushPendingKeepOpen}
 	seq := shutdown.NewSequence()
 
-	application := makeApplication(opened, http.NotFoundHandler(), seq, going, visibility{})
+	application := makeApplication(opened, http.NotFoundHandler(), seq, visibility{})
 	if application == nil {
 		t.Fatal("makeApplication() returned nil")
 	}
@@ -230,7 +229,7 @@ func TestApplicationAndWindows(t *testing.T) {
 	tracker := newWindowTracker()
 	tracker.addWindow()
 	frame := &windowFrame{}
-	connectWindow(t.Context(), application, window, opened, frame, windowHooks{tracker: tracker, going: going})
+	connectWindow(t.Context(), application, window, opened, frame, windowHooks{tracker: tracker})
 
 	frame.ShowOpenTabs(windowdomain.OpenTabs{
 		ActiveID: "a",

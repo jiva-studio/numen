@@ -3,7 +3,6 @@ package container
 import (
 	"context"
 	"io"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/connectioncall"
@@ -20,7 +19,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchcancel"
 	vaultregistry "github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/registry"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/windowsession"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -145,6 +143,3 @@ func followShell(settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts,
 	api.Themes = service
 	return themesErr
 }
-
-// FlushTimeout is how long a page may take to write its unsaved data when the vault closes.
-func FlushTimeout() time.Duration { return windowsession.FlushTimeout }

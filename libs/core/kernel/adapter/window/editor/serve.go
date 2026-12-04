@@ -38,6 +38,11 @@ type Flusher interface {
 	Execute(ctx context.Context) bool
 }
 
+// ClosedChecker reports whether the window has flushed for its close, without waiting for a flush that runs.
+type ClosedChecker interface {
+	Execute() bool
+}
+
 // Closer stops the passes behind the vault and closes what the window holds open.
 type Closer interface {
 	Execute(ctx context.Context) error
@@ -53,6 +58,7 @@ type Lifecycle struct {
 	Show          Shower
 	Flush         Flusher
 	FlushKeepOpen Flusher
+	IsClosed      ClosedChecker
 	Close         Closer
 }
 
@@ -143,6 +149,12 @@ func (o *Installation) FlushPending(ctx context.Context) bool {
 // stays. It returns false when a page holds work that needs user confirmation.
 func (o *Installation) FlushPendingKeepOpen(ctx context.Context) bool {
 	return o.lifecycle.FlushKeepOpen.Execute(ctx)
+}
+
+// IsClosed reports whether the window has flushed for its close. It does not wait for a flush that
+// runs.
+func (o *Installation) IsClosed() bool {
+	return o.lifecycle.IsClosed.Execute()
 }
 
 // WaitForFlush waits for every page to write its pending data. The wait is on
