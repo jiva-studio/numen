@@ -11,8 +11,9 @@ import (
 )
 
 type graphOptimization struct {
-	mu       sync.Mutex
-	setLevel func(options uintptr, level uint32) uintptr
+	mu            sync.Mutex
+	setLevel      func(options uintptr, level uint32) uintptr
+	releaseStatus func(status uintptr)
 }
 
 type ortAPIBase struct {
@@ -23,6 +24,8 @@ type ortAPIBase struct {
 type ortAPI struct {
 	_                                [23]uintptr
 	SetSessionGraphOptimizationLevel uintptr
+	_                                [69]uintptr
+	ReleaseStatus                    uintptr
 }
 
 func (l *Library) bindGraphOptimization(libPath string) error {
@@ -54,19 +57,21 @@ func (l *Library) bindGraphOptimization(libPath string) error {
 	var getAPI func(uint32) *ortAPI
 	purego.RegisterFunc(&getAPI, apiBase.GetAPI)
 	api := getAPI(23)
-	if api == nil || api.SetSessionGraphOptimizationLevel == 0 {
-		return fmt.Errorf("failed to get OrtApi or SetSessionGraphOptimizationLevel")
+	if api == nil || api.SetSessionGraphOptimizationLevel == 0 || api.ReleaseStatus == 0 {
+		return fmt.Errorf("failed to get OrtApi, SetSessionGraphOptimizationLevel or ReleaseStatus")
 	}
 
 	var setOptLevel func(options uintptr, level uint32) uintptr
 	purego.RegisterFunc(&setOptLevel, api.SetSessionGraphOptimizationLevel)
-	l.graph.setLevel = setOptLevel
+	var releaseStatus func(status uintptr)
+	purego.RegisterFunc(&releaseStatus, api.ReleaseStatus)
+	l.graph.setLevel, l.graph.releaseStatus = setOptLevel, releaseStatus
 	return nil
 }
 
 func (l *Library) setGraphOptimizationLevel(opts *ort.SessionOptions, level uint32) error {
 	l.graph.mu.Lock()
-	fn := l.graph.setLevel
+	fn, release := l.graph.setLevel, l.graph.releaseStatus
 	l.graph.mu.Unlock()
 
 	if fn == nil {
@@ -76,7 +81,7 @@ func (l *Library) setGraphOptimizationLevel(opts *ort.SessionOptions, level uint
 			return err
 		}
 		l.graph.mu.Lock()
-		fn = l.graph.setLevel
+		fn, release = l.graph.setLevel, l.graph.releaseStatus
 		l.graph.mu.Unlock()
 	}
 
@@ -85,11 +90,18 @@ func (l *Library) setGraphOptimizationLevel(opts *ort.SessionOptions, level uint
 		return fmt.Errorf("invalid session options handle")
 	}
 
-	status := fn(optHandle, level)
-	if status != 0 {
-		return fmt.Errorf("OrtSetSessionGraphOptimizationLevel returned status %d", status)
+	return applyGraphOptimizationLevel(fn, release, optHandle, level)
+}
+
+func applyGraphOptimizationLevel(
+	setLevel func(uintptr, uint32) uintptr, releaseStatus func(uintptr), options uintptr, level uint32,
+) error {
+	status := setLevel(options, level)
+	if status == 0 {
+		return nil
 	}
-	return nil
+	releaseStatus(status)
+	return fmt.Errorf("OrtSetSessionGraphOptimizationLevel failed with level %d", level)
 }
 
 // NewSessionOptions creates and configures session options according to the
