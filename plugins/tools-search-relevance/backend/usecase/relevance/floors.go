@@ -11,7 +11,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/usecase/calibration"
+	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/domain/calibration"
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/utf8text"
 )
 
@@ -65,17 +65,22 @@ type Search struct {
 	Policy host.SearchPolicy
 }
 
+// Calibrator measures a vault under the recipe of its embedding state.
+type Calibrator interface {
+	Calibrate(ctx context.Context, index host.SearchIndex, notes host.NoteLookup, state host.EmbeddingState) (calibration.Outcome, calibration.Calibration, error)
+}
+
 // Floors measures, sets and applies the search floor of the vaults.
 type Floors struct {
 	host       Host
-	calibrator calibration.Calibrator
+	calibrator Calibrator
 
 	mu sync.Mutex
 }
 
-// New returns the floors over the host, with measurements stamped by the clock.
-func New(h Host, clock calibration.Clock) *Floors {
-	return &Floors{host: h, calibrator: calibration.NewCalibrator(clock), mu: sync.Mutex{}}
+// New returns the floors over the host, measuring a vault with the calibrator.
+func New(h Host, calibrator Calibrator) *Floors {
+	return &Floors{host: h, calibrator: calibrator, mu: sync.Mutex{}}
 }
 
 // scope is the search, the notes and the records of one vault.

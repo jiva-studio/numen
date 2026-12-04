@@ -7,7 +7,8 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/api"
-	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/usecase/calibration"
+	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/domain/calibration"
+	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/usecase/calibrate"
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/usecase/relevance"
 )
 
@@ -20,7 +21,7 @@ func convertError(err error) error {
 		return errNotMounted
 	case errors.Is(err, host.ErrInvalidFloor):
 		return server.NewAPIError(server.CodeInvalidArgument, err.Error())
-	case errors.Is(err, calibration.ErrRecipeChanged), errors.Is(err, host.ErrRecipeMismatch), errors.Is(err, host.ErrNoVault):
+	case errors.Is(err, calibrate.ErrRecipeChanged), errors.Is(err, host.ErrRecipeMismatch), errors.Is(err, host.ErrNoVault):
 		return server.NewAPIError(server.CodeFailedPrecondition, err.Error())
 	case errors.Is(err, host.ErrNoSearchSource), errors.Is(err, host.ErrEmbeddingFailed), errors.Is(err, context.Canceled):
 		return server.NewAPIError(server.CodeUnavailable, err.Error())

@@ -1,4 +1,4 @@
-package calibration_test
+package calibrate_test
 
 import (
 	"context"
@@ -12,7 +12,8 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest/searchtest"
-	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/usecase/calibration"
+	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/domain/calibration"
+	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/usecase/calibrate"
 )
 
 func calibrate(t *testing.T, search host.SearchIndex, vault host.NoteLookup) (calibration.Outcome, calibration.Calibration, error) {
@@ -21,7 +22,7 @@ func calibrate(t *testing.T, search host.SearchIndex, vault host.NoteLookup) (ca
 	if err != nil {
 		t.Fatal(err)
 	}
-	return calibration.NewCalibrator(newClock()).Calibrate(t.Context(), search, vault, state)
+	return calibrate.NewCalibrator(newClock()).Calibrate(t.Context(), search, vault, state)
 }
 
 func TestCalibrateMeasuresTheNoise(t *testing.T) {
@@ -332,8 +333,8 @@ func TestCalibrateKeepsNothingWhenTheModelChangesDuringTheRun(t *testing.T) {
 			}
 			changing := changingSearch{SearchIndex: search, answer: tc.answer, sample: tc.sample}
 
-			outcome, got, err := calibration.NewCalibrator(newClock()).Calibrate(t.Context(), changing, vault, state)
-			if !errors.Is(err, calibration.ErrRecipeChanged) {
+			outcome, got, err := calibrate.NewCalibrator(newClock()).Calibrate(t.Context(), changing, vault, state)
+			if !errors.Is(err, calibrate.ErrRecipeChanged) {
 				t.Errorf("got %v, want ErrRecipeChanged", err)
 			}
 			if tc.wantMismatch && !errors.Is(err, host.ErrRecipeMismatch) {
@@ -357,7 +358,7 @@ func TestCalibrateKeepsNothingWhenTheModelChangesDuringTheRun(t *testing.T) {
 			return host.SimilaritySample{ChunkCount: 10, SourceCount: 3, Rows: make([][]float64, len(queries))}, nil
 		},
 	}
-	if outcome, _, err := calibration.NewCalibrator(newClock()).Calibrate(t.Context(), shrinking, vault, state); err != nil || outcome != calibration.TooFew {
+	if outcome, _, err := calibrate.NewCalibrator(newClock()).Calibrate(t.Context(), shrinking, vault, state); err != nil || outcome != calibration.TooFew {
 		t.Errorf("shrunk sample gave %v, %v, want TooFew", outcome, err)
 	}
 }
@@ -412,7 +413,7 @@ func TestCalibrateReportsTheFailuresOfTheHost(t *testing.T) {
 				t.Fatal(err)
 			}
 			idx, notes := tc.set(search, vault)
-			outcome, _, err := calibration.NewCalibrator(newClock()).Calibrate(t.Context(), idx, notes, state)
+			outcome, _, err := calibrate.NewCalibrator(newClock()).Calibrate(t.Context(), idx, notes, state)
 			if outcome != 0 || !errors.Is(err, tc.want) {
 				t.Errorf("got outcome %v, err %v, want 0 and %v", outcome, err, tc.want)
 			}
@@ -437,7 +438,7 @@ func TestCalibrateStopsWhenTheContextEnds(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, _, err := calibration.NewCalibrator(newClock()).Calibrate(ctx, search, vault, state); !errors.Is(err, context.Canceled) {
+	if _, _, err := calibrate.NewCalibrator(newClock()).Calibrate(ctx, search, vault, state); !errors.Is(err, context.Canceled) {
 		t.Errorf("got %v, want the cancellation", err)
 	}
 }

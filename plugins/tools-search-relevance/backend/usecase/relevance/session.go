@@ -7,7 +7,7 @@ import (
 	"sync"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
-	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/usecase/calibration"
+	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/domain/calibration"
 )
 
 // ErrNotStarted is a call that reached the calibration before Start.
@@ -36,12 +36,12 @@ func NewSession() *Session {
 	return &Session{mu: sync.Mutex{}, floors: nil, queue: nil}
 }
 
-// StartOver validates the hosts and starts the calibration over them with the clock.
-func (c *Session) StartOver(hosts Hosts, clk calibration.Clock) error {
+// StartOver validates the hosts and starts the calibration over them with the calibrator.
+func (c *Session) StartOver(hosts Hosts, calibrator Calibrator) error {
 	if hosts.Floors.Search == nil || hosts.Floors.GetVault == nil || hosts.Floors.Store == nil || hosts.Queue == nil {
 		return errIncompleteHost
 	}
-	c.Start(New(hosts.Floors, clk), hosts.Queue)
+	c.Start(New(hosts.Floors, calibrator), hosts.Queue)
 	return nil
 }
 
@@ -72,7 +72,7 @@ func (c *Session) Get(ctx context.Context) (State, error) {
 }
 
 // Calibrate measures the shown vault and keeps the result.
-func (c *Session) Calibrate(ctx context.Context) (Outcome, State, error) {
+func (c *Session) Calibrate(ctx context.Context) (calibration.Outcome, State, error) {
 	floors, err := c.GetFloors()
 	if err != nil {
 		return 0, State{}, err

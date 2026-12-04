@@ -12,7 +12,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/api"
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/internal/adapter/floorrecords"
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/internal/adapter/hostclient"
-	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/usecase/calibration"
+	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/usecase/calibrate"
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/usecase/relevance"
 )
 
@@ -25,7 +25,7 @@ type Hosts = relevance.Hosts
 // App is the backend of the plugin. NewApp makes one.
 type App struct {
 	open     func() (Hosts, error)
-	clock    calibration.Clock
+	clock    calibrate.Clock
 	releaser process.Releaser
 
 	calibration *relevance.Session
@@ -50,7 +50,7 @@ func (a *App) Mount(s *server.Server) error {
 	if err != nil {
 		return err
 	}
-	if err := a.calibration.StartOver(hosts, a.clock); err != nil {
+	if err := a.calibration.StartOver(hosts, calibrate.NewCalibrator(a.clock)); err != nil {
 		return err
 	}
 

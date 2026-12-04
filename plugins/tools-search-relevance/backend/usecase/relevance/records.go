@@ -3,7 +3,7 @@ package relevance
 import (
 	"context"
 
-	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/usecase/calibration"
+	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/domain/calibration"
 )
 
 // Record is what the plugin keeps for one vault under one recipe: the floor a person set, if any, and

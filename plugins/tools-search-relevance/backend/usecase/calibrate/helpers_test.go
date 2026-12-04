@@ -1,4 +1,4 @@
-package calibration_test
+package calibrate_test
 
 import (
 	"fmt"
