@@ -14,6 +14,11 @@ import type { PaletteAction, PaletteGroup, PaletteItem } from '../lib/item'
 
 const OPEN: PaletteAction = { id: 'open', text: 'Open note' }
 
+const COMPOSING = [
+  { mark: 'isComposing', init: { isComposing: true } },
+  { mark: 'keyCode 229', init: { keyCode: 229 } },
+]
+
 const item = (id: string): PaletteItem => ({ id, title: id, actions: [OPEN] })
 
 const GROUPS: PaletteGroup[] = [{ id: 'g', title: 'g', items: [item('a'), item('b'), item('c')] }]
@@ -184,6 +189,19 @@ describe('usePaletteKeys', () => {
       const { press, dismiss } = setUp({ isOpen: true })
       expect(press('Escape').defaultPrevented).toBe(true)
       expect(dismiss).toHaveBeenCalledOnce()
+    })
+
+    it.each(COMPOSING)('does not run the row when Enter confirms a composition ($mark)', ({ init }) => {
+      const { active, press, tellChoice } = setUp({ isOpen: true })
+      active.goTo(0)
+      expect(press('Enter', init).defaultPrevented).toBe(false)
+      expect(tellChoice).not.toHaveBeenCalled()
+    })
+
+    it.each(COMPOSING)('keeps the palette open when Escape cancels a composition ($mark)', ({ init }) => {
+      const { press, dismiss } = setUp({ isOpen: true })
+      expect(press('Escape', init).defaultPrevented).toBe(false)
+      expect(dismiss).not.toHaveBeenCalled()
     })
 
     it('keep the keyboard in the field on Tab', () => {

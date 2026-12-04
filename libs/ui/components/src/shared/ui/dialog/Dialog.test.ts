@@ -21,6 +21,11 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
+const COMPOSING = [
+  { mark: 'isComposing', init: { isComposing: true } },
+  { mark: 'keyCode 229', init: { keyCode: 229 } },
+]
+
 describe('Dialog', () => {
   it('names the dialog by its title and draws the hint', () => {
     mountDialog()
@@ -44,6 +49,19 @@ describe('Dialog', () => {
     await getBody().get('[role="dialog"]').trigger('keydown', { key: 'Escape' })
     await getBody().get('[data-slot="dialog-backdrop"]').trigger('click')
     expect(dialog.emitted('cancel')).toHaveLength(2)
+  })
+
+  it.each(COMPOSING)('keeps the dialog open when Escape cancels a composition ($mark)', async ({ init }) => {
+    const dialog = mountDialog()
+    await getBody().get('input').trigger('keydown', { key: 'Escape', ...init })
+    expect(dialog.emitted('cancel')).toBeUndefined()
+  })
+
+  it.each(COMPOSING)('keeps the dialog open when Escape on the page cancels a composition ($mark)', ({ init }) => {
+    const dialog = mountDialog()
+    ;(document.activeElement as HTMLElement).blur()
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, ...init }))
+    expect(dialog.emitted('cancel')).toBeUndefined()
   })
 
   it('emits cancel on Escape when the focus has fallen to the page', () => {

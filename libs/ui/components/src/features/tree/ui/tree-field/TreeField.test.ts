@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import TreeField from './TreeField.vue'
 
+const COMPOSING = [
+  { mark: 'isComposing', init: { isComposing: true } },
+  { mark: 'keyCode 229', init: { keyCode: 229 } },
+]
+
 describe('TreeField', () => {
   it('selects only the stem for a file with an extension', () => {
     const wrapper = mount(TreeField, {
@@ -115,6 +120,23 @@ describe('TreeField', () => {
 
     expect(wrapper.emitted('abandon')).toHaveLength(1)
     expect(wrapper.emitted('rename')).toBeUndefined()
+  })
+
+  it.each(COMPOSING)('does not rename when Enter confirms a composition ($mark)', async ({ init }) => {
+    const wrapper = mount(TreeField, { props: { value: 'old-name.ts', name: 'File name' } })
+
+    await wrapper.find('input').setValue('会議.ts')
+    await wrapper.find('input').trigger('keydown', { key: 'Enter', ...init })
+
+    expect(wrapper.emitted('rename')).toBeUndefined()
+  })
+
+  it.each(COMPOSING)('keeps the rename open when Escape cancels a composition ($mark)', async ({ init }) => {
+    const wrapper = mount(TreeField, { props: { value: 'old-name.ts', name: 'File name' } })
+
+    await wrapper.find('input').trigger('keydown', { key: 'Escape', ...init })
+
+    expect(wrapper.emitted('abandon')).toBeUndefined()
   })
 
   it('emits blur when input loses focus', async () => {

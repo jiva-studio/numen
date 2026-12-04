@@ -40,8 +40,13 @@ const getTexts = (list: ReturnType<typeof mountList>) =>
   getOptions(list).map((one) => one.text().replace(/\s+/g, ' '))
 const getActiveOptionIndex = (list: ReturnType<typeof mountList>) =>
   getOptions(list).findIndex((one) => one.attributes('aria-selected') === 'true')
-const press = (list: ReturnType<typeof mountList>, key: string) =>
-  getInput(list).trigger('keydown', { key })
+const press = (list: ReturnType<typeof mountList>, key: string, init: KeyboardEventInit = {}) =>
+  getInput(list).trigger('keydown', { key, ...init })
+
+const COMPOSING = [
+  { mark: 'isComposing', init: { isComposing: true } },
+  { mark: 'keyCode 229', init: { keyCode: 229 } },
+]
 
 describe('the frame', () => {
   it('holds the search line first and the list after it, in one container', () => {
@@ -229,6 +234,13 @@ describe('the keyboard', () => {
     expect(getActiveOptionIndex(list)).toBe(0)
   })
 
+  it.each(COMPOSING)('does not choose a row when Enter confirms a composition ($mark)', async ({ init }) => {
+    const list = mountList()
+    await press(list, 'ArrowDown')
+    await press(list, 'Enter', init)
+    expect(list.emitted('select')).toBeUndefined()
+  })
+
   it('does nothing on Enter where there is no row', async () => {
     const list = mountList()
     await getInput(list).setValue('zzz')
@@ -300,6 +312,12 @@ describe('being put away', () => {
     const list = mountList()
     await press(list, 'Escape')
     expect(list.emitted('close')).toHaveLength(1)
+  })
+
+  it.each(COMPOSING)('stays open when Escape cancels a composition ($mark)', async ({ init }) => {
+    const list = mountList()
+    await press(list, 'Escape', init)
+    expect(list.emitted('close')).toBeUndefined()
   })
 
   it('asks to close on a press outside, and not on a press inside', () => {
