@@ -2,7 +2,7 @@ import type { VNode } from 'vue'
 import type { Position, Size } from '@/shared/lib/math/geometry'
 import type { ListItem } from './rows'
 
-/** The words of a list: `label` names it, `placeholder` stands on the empty search line, `empty` is shown when nothing is found and `pending` while a search runs. */
+/** The words of a list: `label` names it, `placeholder` is shown in the empty search field, `empty` is shown when nothing is found and `pending` while a search runs. */
 export interface SearchableListWords {
   label: string
   placeholder?: string
