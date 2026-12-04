@@ -1,5 +1,4 @@
-import React from 'react'
-import { COLORS } from '../theme'
+import type React from 'react'
 
 interface NumenLogoProps {
   size?: number

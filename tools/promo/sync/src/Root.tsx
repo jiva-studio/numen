@@ -1,4 +1,4 @@
-import React from 'react'
+import type React from 'react'
 import { Composition } from 'remotion'
 import { NumenSyncPromo } from './NumenSyncPromo'
 import { FPS, HEIGHT, TIMING, WIDTH } from './theme'

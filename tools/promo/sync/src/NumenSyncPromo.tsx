@@ -1,4 +1,4 @@
-import React from 'react'
+import type React from 'react'
 import { AbsoluteFill, Audio, Sequence, interpolate, staticFile, useCurrentFrame } from 'remotion'
 import { Backdrop } from './components/Backdrop'
 import { Scene1Hook } from './scenes/Scene1Hook'
