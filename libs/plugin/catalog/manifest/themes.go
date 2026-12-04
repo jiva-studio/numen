@@ -27,10 +27,14 @@ type Theme struct {
 	File       string
 }
 
-func (c Contributes) listThemeIssues() []error {
+// Themes are the themes a plugin adds.
+type Themes []Theme
+
+// ListIssues returns every rule the themes break, one error each.
+func (t Themes) ListIssues() []error {
 	var issues []error
 	observed := map[string]bool{}
-	for _, declared := range c.Themes {
+	for _, declared := range t {
 		switch {
 		case !categoryNamePattern.MatchString(declared.ID):
 			issues = append(issues, fmt.Errorf("%w: theme id %q is not lowercase words joined by hyphens", ErrInvalidContribution, declared.ID))

@@ -152,9 +152,12 @@ func getAnonymousAssertions(file *ast.File) []token.Pos {
 }
 
 func getManifestIssues(data []byte) []error {
-	parsed, err := manifestjson.Decode(data)
+	_, err := manifestjson.Decode(data)
+	if joined, isJoined := err.(interface{ Unwrap() []error }); isJoined {
+		return joined.Unwrap()
+	}
 	if err != nil {
 		return []error{err}
 	}
-	return parsed.ListIssues()
+	return nil
 }

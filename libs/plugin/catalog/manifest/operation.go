@@ -12,10 +12,14 @@ type Operation struct {
 	Title string
 }
 
-func (m Manifest) listOperationIssues() []error {
+// Operations are the operations of connection types a plugin titles.
+type Operations []Operation
+
+// ListIssues returns every rule the operations break, one error each.
+func (o Operations) ListIssues() []error {
 	var issues []error
 	observed := map[string]bool{}
-	for _, one := range m.Contributes.Operations {
+	for _, one := range o {
 		switch {
 		case !connectionOperationPattern.MatchString(one.Name):
 			issues = append(issues, newOperationIssue("%q is not lowercase words joined by dots", one.Name))

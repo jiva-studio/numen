@@ -25,16 +25,25 @@ type Keybinding struct {
 	When    string
 }
 
-func (m Manifest) listKeybindingIssues() []error {
-	declared := map[string]Command{}
-	for _, command := range m.Contributes.Commands {
-		declared[command.ID] = command
-	}
+// Keybindings are the keys a plugin binds.
+type Keybindings []Keybinding
+
+// ListIssues returns every rule the keybindings break, one error each, besides whether the command a
+// key runs exists and takes the values.
+func (k Keybindings) ListIssues() []error {
 	var issues []error
 	type binding struct{ key, when string }
 	observed := map[binding]bool{}
-	for _, entry := range m.Contributes.Keybindings {
-		issues = append(issues, listKeybindingEntryIssues(entry, declared)...)
+	for _, entry := range k {
+		if !keyPattern.MatchString(entry.Key) {
+			issues = append(
+				issues,
+				fmt.Errorf("%w: key %q is not modifiers (mod, ctrl, alt, shift, meta) and one key name joined by plus signs", ErrInvalidKeybinding, entry.Key),
+			)
+		}
+		if _, err := when.Parse(entry.When); err != nil {
+			issues = append(issues, fmt.Errorf("%w: key %q: when: %w", ErrInvalidKeybinding, entry.Key, err))
+		}
 		key := binding{entry.Key, strings.TrimSpace(entry.When)}
 		if observed[key] {
 			issues = append(issues, fmt.Errorf("%w: key %q is bound twice under the same condition", ErrInvalidKeybinding, entry.Key))
@@ -42,34 +51,4 @@ func (m Manifest) listKeybindingIssues() []error {
 		observed[key] = true
 	}
 	return issues
-}
-
-func listKeybindingEntryIssues(entry Keybinding, declared map[string]Command) []error {
-	var issues []error
-	if !keyPattern.MatchString(entry.Key) {
-		issues = append(
-			issues,
-			fmt.Errorf("%w: key %q is not modifiers (mod, ctrl, alt, shift, meta) and one key name joined by plus signs", ErrInvalidKeybinding, entry.Key),
-		)
-	}
-	if _, err := when.Parse(entry.When); err != nil {
-		issues = append(issues, fmt.Errorf("%w: key %q: when: %w", ErrInvalidKeybinding, entry.Key, err))
-	}
-	command, isDeclared := declared[entry.Command]
-	if !isDeclared && !fullCommandIDPattern.MatchString(entry.Command) {
-		return append(
-			issues,
-			fmt.Errorf(
-				"%w: key %q: command %q is neither declared by the manifest nor the full id of a command",
-				ErrInvalidKeybinding,
-				entry.Key,
-				entry.Command,
-			),
-		)
-	}
-	target := SlotEntry{Command: entry.Command, Values: entry.Values}
-	if isDeclared {
-		return append(issues, listSlotValueIssues(target, command)...)
-	}
-	return append(issues, listForeignValueIssues(target)...)
 }

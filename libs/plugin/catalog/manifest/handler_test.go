@@ -21,15 +21,15 @@ func TestReadManifest_ReadsTheHandlersAndTriggersOfAPlugin(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	handler, ok := m.GetHandler("app:file.createText")
+	handler, ok := m.Contributes.Handlers.Get("app:file.createText")
 	want := manifest.Handler{Command: "app:file.createText", Title: "Read the scan", When: "target.contentType == 'image/png'"}
 	if !ok || handler != want {
 		t.Errorf("handler = %+v, %v; want %+v", handler, ok, want)
 	}
-	if _, ok := m.GetHandler("app:note.create"); ok {
+	if _, ok := m.Contributes.Handlers.Get("app:note.create"); ok {
 		t.Error("a command the plugin does not handle has a handler")
 	}
-	wantTriggers := []manifest.Trigger{{Event: "file.added", Command: "app:file.createText", When: "config.org.example.scans.isAutomatic == true"}}
+	wantTriggers := manifest.Triggers{{Event: "file.added", Command: "app:file.createText", When: "config.org.example.scans.isAutomatic == true"}}
 	if !reflect.DeepEqual(m.Contributes.Triggers, wantTriggers) {
 		t.Errorf("triggers = %+v; want %+v", m.Contributes.Triggers, wantTriggers)
 	}
@@ -97,11 +97,11 @@ func TestReadManifest_ReadsTheTextKindsOfAPlugin(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := []manifest.TextKind{{Kind: "recognition", Title: "Recognized text"}}
+	want := manifest.TextKinds{{Kind: "recognition", Title: "Recognized text"}}
 	if !reflect.DeepEqual(m.Contributes.TextKinds, want) {
 		t.Errorf("text kinds = %+v; want %+v", m.Contributes.TextKinds, want)
 	}
-	if title, ok := m.Contributes.GetTextKindTitle("recognition"); !ok || title != "Recognized text" {
+	if title, ok := m.Contributes.TextKinds.GetTitle("recognition"); !ok || title != "Recognized text" {
 		t.Errorf("title = %q %v", title, ok)
 	}
 }
@@ -126,7 +126,7 @@ func TestReadManifest_ReadsATriggerOfACommandOfThePluginItself(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []manifest.Trigger{{Event: manifest.EventNoteFrontmatterChanged, Command: "scan.refresh", When: "target.isNote"}}
+	want := manifest.Triggers{{Event: manifest.EventNoteFrontmatterChanged, Command: "scan.refresh", When: "target.isNote"}}
 	if !reflect.DeepEqual(m.Contributes.Triggers, want) {
 		t.Errorf("triggers = %+v; want %+v", m.Contributes.Triggers, want)
 	}

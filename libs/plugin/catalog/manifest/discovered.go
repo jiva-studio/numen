@@ -19,7 +19,7 @@ type DiscoveredPlugin struct {
 func FilterByTarget(plugins []DiscoveredPlugin, target string) []DiscoveredPlugin {
 	var matched []DiscoveredPlugin
 	for _, p := range plugins {
-		if p.Manifest.CanTarget(target) {
+		if p.Manifest.Targets.CanRunIn(target) {
 			matched = append(matched, p)
 		}
 	}

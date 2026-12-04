@@ -13,8 +13,8 @@ import (
 
 const recognizeAutomatically = "config.org.example.scans.recognizeAutomatically == true"
 
-func eventsOf(names ...string) []ActivationEvent {
-	events := make([]ActivationEvent, 0, len(names))
+func eventsOf(names ...string) ActivationEvents {
+	events := make(ActivationEvents, 0, len(names))
 	for _, name := range names {
 		events = append(events, ActivationEvent{Event: name})
 	}
@@ -30,50 +30,50 @@ func TestIndexChangedAndFilesChangedAreTheActivationEventsAPluginDeclares(t *tes
 func TestAPluginOnIndexChangedIsActivatedByTheIndexChangeOfAnyVault(t *testing.T) {
 	m := Manifest{ID: "a.b", ActivationEvents: eventsOf(ActivationEventIndexChanged)}
 	for _, event := range []string{"onIndexChanged", "onIndexChanged:01VAULT"} {
-		if !m.IsActivatedBy(event) {
+		if !m.ActivationEvents.IsActivatedBy(event) {
 			t.Errorf("%q does not activate the plugin", event)
 		}
 	}
 	for _, event := range []string{"", "*", "onIndexChanged:", "onIndex", "onIndex:01VAULT"} {
-		if m.IsActivatedBy(event) {
+		if m.ActivationEvents.IsActivatedBy(event) {
 			t.Errorf("%q activates the plugin", event)
 		}
 	}
 }
 func TestAPluginIsActivatedByTheVaultEventsItDeclaresOnly(t *testing.T) {
 	m := Manifest{ID: "a.b", ActivationEvents: eventsOf(ActivationEventFilesChanged)}
-	if !m.IsActivatedBy("onFilesChanged:vault-1") || !m.IsActivatedBy("onFilesChanged") {
+	if !m.ActivationEvents.IsActivatedBy("onFilesChanged:vault-1") || !m.ActivationEvents.IsActivatedBy("onFilesChanged") {
 		t.Error("the declared event does not activate the plugin")
 	}
 	for _, event := range []string{"onFilesChanged:", "onIndexChanged:vault-1", "onFilesChangedX:vault-1"} {
-		if m.IsActivatedBy(event) {
+		if m.ActivationEvents.IsActivatedBy(event) {
 			t.Errorf("%q activates the plugin", event)
 		}
 	}
-	if (Manifest{ID: "a.b", ActivationEvents: eventsOf("onCommand")}).IsActivatedBy("onCommand:run") {
+	if eventsOf("onCommand").IsActivatedBy("onCommand:run") {
 		t.Error("an event no host emits activates the plugin")
 	}
 }
 
 func TestFilesChangedMaskSelectsMatchingTypes(t *testing.T) {
 	m := Manifest{ID: "a.b", ActivationEvents: eventsOf("onFilesChanged:image/*", "onFilesChanged:application/pdf")}
-	if !m.IsActivatedBy("onFilesChanged:vault-1") {
+	if !m.ActivationEvents.IsActivatedBy("onFilesChanged:vault-1") {
 		t.Error("the masked event does not activate the plugin")
 	}
-	if !m.IsTakingFileTypes([]domain.FileType{{Content: "text/markdown"}, {Content: "image/png"}}) || !m.IsTakingFileTypes([]domain.FileType{{Content: "application/pdf"}}) {
+	if !m.ActivationEvents.IsTakingFileTypes([]domain.FileType{{Content: "text/markdown"}, {Content: "image/png"}}) || !m.ActivationEvents.IsTakingFileTypes([]domain.FileType{{Content: "application/pdf"}}) {
 		t.Error("the plugin ignores a type its masks match")
 	}
-	if m.IsTakingFileTypes([]domain.FileType{{Content: "text/markdown"}, {Content: "audio/mpeg"}}) {
+	if m.ActivationEvents.IsTakingFileTypes([]domain.FileType{{Content: "text/markdown"}, {Content: "audio/mpeg"}}) {
 		t.Error("the plugin takes types no mask matches")
 	}
-	if !(Manifest{ID: "a.b", ActivationEvents: eventsOf("onFilesChanged")}).IsTakingFileTypes([]domain.FileType{{Content: "text/markdown"}}) {
+	if !eventsOf("onFilesChanged").IsTakingFileTypes([]domain.FileType{{Content: "text/markdown"}}) {
 		t.Error("a bare event does not take every type")
 	}
-	if !(Manifest{ID: "a.b", ActivationEvents: eventsOf("onIndexChanged")}).IsTakingFileTypes([]domain.FileType{{Content: "text/markdown"}}) {
+	if !eventsOf("onIndexChanged").IsTakingFileTypes([]domain.FileType{{Content: "text/markdown"}}) {
 		t.Error("a plugin with no files event filters its feed")
 	}
 	for _, declared := range []string{"onFilesChanged:", "onFilesChanged:image", "onFilesChanged:note:", "onFilesChanged:note:two words", "onIndexChanged:image/*"} {
-		issues := (Manifest{ID: "a.b", ActivationEvents: eventsOf(declared)}).ListIssues()
+		issues := eventsOf(declared).ListIssues()
 		if !slices.ContainsFunc(issues, func(issue error) bool { return errors.Is(issue, ErrInvalidActivationEvent) }) {
 			t.Errorf("%q is a valid activation event", declared)
 		}
@@ -82,7 +82,7 @@ func TestFilesChangedMaskSelectsMatchingTypes(t *testing.T) {
 
 func TestFilesChangedMasksSelectNoteTypesAndContentTypes(t *testing.T) {
 	m := Manifest{ID: "a.b", ActivationEvents: eventsOf("onFilesChanged:note:link", "onFilesChanged:image/png")}
-	if !m.IsActivatedBy("onFilesChanged:vault-1") {
+	if !m.ActivationEvents.IsActivatedBy("onFilesChanged:vault-1") {
 		t.Fatal("masked event did not match the vault event")
 	}
 	for file, want := range map[domain.FileType]bool{
@@ -91,7 +91,7 @@ func TestFilesChangedMasksSelectNoteTypesAndContentTypes(t *testing.T) {
 		{Content: "image/png"}:                            true,
 		{Content: "image/jpeg"}:                           false,
 	} {
-		if got := m.IsTakingFileTypes([]domain.FileType{file}); got != want {
+		if got := m.ActivationEvents.IsTakingFileTypes([]domain.FileType{file}); got != want {
 			t.Errorf("takes %+v = %v, want %v", file, got, want)
 		}
 	}
@@ -99,13 +99,13 @@ func TestFilesChangedMasksSelectNoteTypesAndContentTypes(t *testing.T) {
 
 func TestAGatedMaskStillSelectsTheRowsOfTheFileChangeFeed(t *testing.T) {
 	m := Manifest{ID: "a.b", ActivationEvents: []ActivationEvent{{Event: "onFilesChanged:application/pdf", When: recognizeAutomatically}}}
-	if !m.IsActivatedBy("onFilesChanged:vault-1") {
+	if !m.ActivationEvents.IsActivatedBy("onFilesChanged:vault-1") {
 		t.Error("a gated event does not match the vault event")
 	}
-	if !m.IsTakingFileTypes([]domain.FileType{{Content: "application/pdf"}}) {
+	if !m.ActivationEvents.IsTakingFileTypes([]domain.FileType{{Content: "application/pdf"}}) {
 		t.Error("a gated mask drops the rows of its type from the feed")
 	}
-	if m.IsTakingFileTypes([]domain.FileType{{Content: "text/markdown"}}) {
+	if m.ActivationEvents.IsTakingFileTypes([]domain.FileType{{Content: "text/markdown"}}) {
 		t.Error("a gated mask takes a type it does not match")
 	}
 }
@@ -130,7 +130,7 @@ func TestListActivationEventsMatchesTheChangedTypes(t *testing.T) {
 		"the index event":               {"onIndexChanged:vault-1", nil, false, []ActivationEvent{index}},
 		"an event it does not declare":  {"onCommand:run", nil, false, nil},
 	} {
-		if got := m.ListActivationEvents(tc.event, tc.types, tc.isFiltered); len(got)+len(tc.want) > 0 && !reflect.DeepEqual(got, tc.want) {
+		if got := m.ActivationEvents.ListMatching(tc.event, tc.types, tc.isFiltered); len(got)+len(tc.want) > 0 && !reflect.DeepEqual(got, tc.want) {
 			t.Errorf("%s: activation events = %+v, want %+v", name, got, tc.want)
 		}
 	}
@@ -139,7 +139,7 @@ func TestListActivationEventsMatchesTheChangedTypes(t *testing.T) {
 func TestListActivationEventsLetsABareFilesEventTakeEveryType(t *testing.T) {
 	bare := ActivationEvent{Event: ActivationEventFilesChanged, When: recognizeAutomatically}
 	m := Manifest{ID: "a.b", ActivationEvents: []ActivationEvent{bare}}
-	if got := m.ListActivationEvents("onFilesChanged:vault-1", []domain.FileType{{Content: "audio/mpeg"}}, true); !reflect.DeepEqual(got, []ActivationEvent{bare}) {
+	if got := m.ActivationEvents.ListMatching("onFilesChanged:vault-1", []domain.FileType{{Content: "audio/mpeg"}}, true); !reflect.DeepEqual(got, []ActivationEvent{bare}) {
 		t.Errorf("activation events = %+v, want [%+v]", got, bare)
 	}
 }
@@ -149,7 +149,7 @@ func TestAnActivationConditionOverConfigIsValid(t *testing.T) {
 		{Event: "onFilesChanged:application/pdf", When: recognizeAutomatically},
 		{Event: ActivationEventIndexChanged, When: "config.app.language == 'en'"},
 	}}
-	if issues := m.ListIssues(); len(issues) != 0 {
+	if issues := m.ActivationEvents.ListIssues(); len(issues) != 0 {
 		t.Errorf("issues = %v, want none", issues)
 	}
 }
@@ -163,7 +163,7 @@ func TestAnActivationConditionThatIsNoConditionOverConfigIsRefused(t *testing.T)
 		"an expression that is no bool": "config.org.example.scans.dpi",
 	} {
 		m := Manifest{ID: "a.b", Backend: Backend{Entrypoint: "bin/a"}, ActivationEvents: []ActivationEvent{{Event: "onFilesChanged:application/pdf", When: condition}}}
-		issues := m.ListIssues()
+		issues := m.ActivationEvents.ListIssues()
 		index := slices.IndexFunc(issues, func(issue error) bool { return errors.Is(issue, ErrInvalidActivationEvent) })
 		if index < 0 {
 			t.Errorf("%s: issues = %v, want ErrInvalidActivationEvent", name, issues)

@@ -56,7 +56,7 @@ func (c *ContentTypes) IsTakingFile(pluginID, path string, noteTypes []domain.No
 			for _, noteType := range noteTypes {
 				types = append(types, domain.FileType{Note: noteType})
 			}
-			return p.Manifest.IsTakingFileTypes(types)
+			return p.Manifest.ActivationEvents.IsTakingFileTypes(types)
 		}
 	}
 	return true

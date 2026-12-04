@@ -14,11 +14,13 @@ import (
 // settings row at the full width of the settings page.
 const MaxSettingDescriptionLength = 64
 
-func listManifestSettingIssues(settings []Setting) []error {
+// ListIssues returns every rule the settings break, one error each, besides the dependencies the options
+// of a setting provision.
+func (s Settings) ListIssues() []error {
 	var issues []error
-	seenKeys := make(map[string]bool, len(settings))
-	for _, s := range settings {
-		key := strings.TrimSpace(s.Key)
+	seenKeys := make(map[string]bool, len(s))
+	for _, one := range s {
+		key := strings.TrimSpace(one.Key)
 		if key == "" {
 			issues = append(issues, ErrEmptySettingKey)
 			continue
@@ -35,12 +37,13 @@ func listManifestSettingIssues(settings []Setting) []error {
 		if strings.Contains(key, ".") {
 			issues = append(issues, fmt.Errorf("%w: %s holds a dot, and a key is one segment of a path", ErrInvalidSettingKey, key))
 		}
-		issues = append(issues, listManifestSettingIssue(s, key)...)
+		issues = append(issues, listSettingIssues(key, one)...)
 	}
-	return append(issues, listDuplicateOperationIssues(settings)...)
+	issues = append(issues, listDuplicateOperationIssues(s)...)
+	return append(issues, s.listLinkIssues()...)
 }
 
-func listManifestSettingIssue(s Setting, key string) []error {
+func listSettingIssues(key string, s Setting) []error {
 	var issues []error
 	if strings.TrimSpace(s.Title) == "" {
 		issues = append(issues, fmt.Errorf("%w: %s", ErrEmptySettingTitle, key))
@@ -57,13 +60,13 @@ func listManifestSettingIssue(s Setting, key string) []error {
 	if s.Type == "range" && s.Min != nil && s.Max != nil && *s.Min > *s.Max {
 		issues = append(issues, fmt.Errorf("%w: %s", ErrRangeInvalidBounds, key))
 	}
-	issues = append(issues, listGenerateSettingIssues(s, key)...)
-	issues = append(issues, listFileSettingIssues(s, key)...)
-	issues = append(issues, listListSettingIssues(s, key)...)
-	return append(issues, listConnectionsSettingIssues(s, key)...)
+	issues = append(issues, listGenerateSettingIssues(key, s)...)
+	issues = append(issues, listFileSettingIssues(key, s)...)
+	issues = append(issues, listListSettingIssues(key, s)...)
+	return append(issues, listConnectionsSettingIssues(key, s)...)
 }
 
-func listGenerateSettingIssues(s Setting, key string) []error {
+func listGenerateSettingIssues(key string, s Setting) []error {
 	if s.Generate == "" {
 		return nil
 	}
@@ -80,7 +83,7 @@ func listGenerateSettingIssues(s Setting, key string) []error {
 	return issues
 }
 
-func listFileSettingIssues(s Setting, key string) []error {
+func listFileSettingIssues(key string, s Setting) []error {
 	var issues []error
 	if len(s.Accept) > 0 && s.Type != SettingTypeFile {
 		issues = append(issues, fmt.Errorf("%w: %s accepts extensions and holds no file", ErrInvalidSetting, key))
@@ -96,36 +99,25 @@ func listFileSettingIssues(s Setting, key string) []error {
 	return issues
 }
 
-func (m Manifest) listSettingLinkIssues() []error {
+func (s Settings) listLinkIssues() []error {
 	var issues []error
 	declared := map[string]Setting{}
-	for _, s := range m.Settings {
-		issues = append(issues, m.listOptionsByIssues(s, declared)...)
-		issues = append(issues, listConditionIssues("setting "+s.Key, s.When, declared)...)
-		for _, options := range m.getAllOptions(s) {
+	for _, one := range s {
+		issues = append(issues, listOptionsByIssues(declared, one)...)
+		issues = append(issues, listConditionIssues("setting "+one.Key, one.When, declared)...)
+		for _, options := range s.ListAllOptions(one) {
 			for _, option := range options {
-				issues = append(issues, m.listOptionIssues(s, option)...)
+				if _, err := when.Parse(option.When); err != nil {
+					issues = append(issues, fmt.Errorf("%w: %s option %q: when %q: %w", ErrInvalidSetting, one.Key, option.Value, option.When, err))
+				}
 			}
 		}
-		declared[s.Key] = s
+		declared[one.Key] = one
 	}
 	return issues
 }
 
-func (m Manifest) listOptionIssues(s Setting, option SettingOption) []error {
-	var issues []error
-	if _, err := when.Parse(option.When); err != nil {
-		issues = append(issues, fmt.Errorf("%w: %s option %q: when %q: %w", ErrInvalidSetting, s.Key, option.Value, option.When, err))
-	}
-	for _, id := range option.Dependencies {
-		if !slices.ContainsFunc(m.Dependencies, func(req DependencyRequirement) bool { return req.ID == id }) {
-			issues = append(issues, fmt.Errorf("%w: %s option %q provisions %q, which the manifest does not declare", ErrInvalidSetting, s.Key, option.Value, id))
-		}
-	}
-	return issues
-}
-
-func (m Manifest) listOptionsByIssues(s Setting, declared map[string]Setting) []error {
+func listOptionsByIssues(declared map[string]Setting, s Setting) []error {
 	if s.OptionsBy == nil {
 		return nil
 	}
@@ -189,7 +181,7 @@ func listFactConditionIssues(subject string, when *Condition, names []string) []
 	return issues
 }
 
-func listConnectionsSettingIssues(s Setting, key string) []error {
+func listConnectionsSettingIssues(key string, s Setting) []error {
 	if s.Type != SettingTypeConnections {
 		var issues []error
 		if len(s.Operations) > 0 {
@@ -217,10 +209,10 @@ func listConnectionsSettingIssues(s Setting, key string) []error {
 	if s.Max == nil || *s.Max < 1 || *s.Max != math.Trunc(*s.Max) {
 		issues = append(issues, fmt.Errorf("%w: %s needs max, the number of rows, as a whole number of at least 1", ErrInvalidSetting, key))
 	}
-	return append(issues, listConnectionsSettingExtraIssues(s, key)...)
+	return append(issues, listConnectionsSettingExtraIssues(key, s)...)
 }
 
-func listConnectionsSettingExtraIssues(s Setting, key string) []error {
+func listConnectionsSettingExtraIssues(key string, s Setting) []error {
 	var issues []error
 	declared := []struct {
 		name  string
@@ -237,7 +229,7 @@ func listConnectionsSettingExtraIssues(s Setting, key string) []error {
 	return issues
 }
 
-func listListSettingIssues(s Setting, key string) []error {
+func listListSettingIssues(key string, s Setting) []error {
 	if s.Type != SettingTypeList {
 		return nil
 	}
@@ -283,7 +275,7 @@ func listListDefaultIssues(value any, key string) []error {
 	return issues
 }
 
-func listDuplicateOperationIssues(settings []Setting) []error {
+func listDuplicateOperationIssues(settings Settings) []error {
 	var issues []error
 	keyOf := map[string]string{}
 	for _, s := range settings {

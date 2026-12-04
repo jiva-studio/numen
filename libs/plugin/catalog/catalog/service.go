@@ -110,7 +110,7 @@ func (s *Service) FindByTabKind(ctx context.Context, kind string) (Entry, error)
 	var found *Entry
 	for i := range listing.Entries {
 		entry := &listing.Entries[i]
-		if entry.Incompatibility != nil || !entry.Contributes.HasTabKind(kind) {
+		if entry.Incompatibility != nil || !entry.Contributes.TabKinds.Has(kind) {
 			continue
 		}
 		if found == nil || (entry.State.IsOnDisk() && !found.State.IsOnDisk()) {

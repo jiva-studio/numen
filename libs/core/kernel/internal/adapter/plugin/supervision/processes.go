@@ -324,7 +324,7 @@ func (p *Processes) launchDefault(ctx context.Context, launch Launch, port int, 
 	if err != nil {
 		return nil, nil, err
 	}
-	cmd.Env = process.SanitizeEnvironment(os.Environ(), pluginVars, plug.Manifest.GetDependencyEnvironment())
+	cmd.Env = process.SanitizeEnvironment(os.Environ(), pluginVars, plug.Manifest.Dependencies.GetEnvironment(plug.Manifest.Settings))
 
 	stdin, err := cmd.StdinPipe()
 	if err != nil {

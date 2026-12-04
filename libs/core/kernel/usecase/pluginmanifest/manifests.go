@@ -182,7 +182,7 @@ func (m Manifests) GetParts(pluginID string) plugindomain.Parts {
 		return plugindomain.Parts{}
 	}
 	return plugindomain.Parts{
-		HasBackend: plugin.Manifest.HasBackend(), HasFrontend: plugin.Manifest.HasFrontend(),
+		HasBackend: plugin.Manifest.Backend.HasEntrypoint(), HasFrontend: plugin.Manifest.Frontend.IsDeclared(),
 		IsSuspended: m.host.IsPluginSuspended(pluginID),
 		Name:        plugin.Manifest.Name, TextKinds: listTextKinds(plugin.Manifest),
 	}

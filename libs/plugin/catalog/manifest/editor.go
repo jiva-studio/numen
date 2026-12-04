@@ -20,13 +20,11 @@ type EditorExtension struct {
 	Description string
 }
 
-func (m Manifest) listEditorIssues() []error {
+// ListIssues returns every rule the editor extensions break, one error each.
+func (e Editor) ListIssues() []error {
 	var issues []error
-	if len(m.Contributes.Editor.Extensions) > 0 && !m.HasFrontend() {
-		issues = append(issues, fmt.Errorf("%w: the plugin declares editor extensions and has no frontend to register them", ErrInvalidContribution))
-	}
 	observed := map[string]bool{}
-	for _, extension := range m.Contributes.Editor.Extensions {
+	for _, extension := range e.Extensions {
 		switch {
 		case !editorExtensionIDPattern.MatchString(extension.ID):
 			issues = append(issues, fmt.Errorf("%w: editor extension id %q is not words in camelCase", ErrInvalidContribution, extension.ID))

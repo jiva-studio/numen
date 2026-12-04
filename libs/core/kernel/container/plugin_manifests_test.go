@@ -109,7 +109,7 @@ func TestThePermissionsTheGuideListsAreTheValidators(t *testing.T) {
 		if name == grant {
 			name = manifest.FormatConnectionsUse("llm.chat")
 		}
-		if err := (manifest.Manifest{Permissions: []string{name}}).ValidatePermissions(); err != nil {
+		if err := errors.Join(manifest.Permissions{name}.ListIssues()...); err != nil {
 			t.Errorf("the validator refuses %s: %v", name, err)
 		}
 	}
@@ -200,11 +200,11 @@ func TestTheCapabilitiesTheGuideListsAreTheValidators(t *testing.T) {
 		t.Error(difference)
 	}
 	for _, name := range valid {
-		if hasIssue(manifest.Manifest{Capabilities: []string{name}}, manifest.ErrInvalidCapability) {
+		if hasIssue(manifest.Capabilities{name}.ListIssues(), manifest.ErrInvalidCapability) {
 			t.Errorf("the validator refuses %s", name)
 		}
 	}
-	if !hasIssue(manifest.Manifest{Capabilities: []string{"not-a-capability"}}, manifest.ErrInvalidCapability) {
+	if !hasIssue(manifest.Capabilities{"not-a-capability"}.ListIssues(), manifest.ErrInvalidCapability) {
 		t.Error("the validator accepts a capability no host resolves")
 	}
 }
@@ -223,12 +223,12 @@ func TestTheActivationEventsTheGuideListsAreTheValidators(t *testing.T) {
 		t.Error(difference)
 	}
 	for _, name := range valid {
-		if hasIssue(manifest.Manifest{ActivationEvents: []manifest.ActivationEvent{{Event: name}}}, manifest.ErrInvalidActivationEvent) {
+		if hasIssue(manifest.ActivationEvents{{Event: name}}.ListIssues(), manifest.ErrInvalidActivationEvent) {
 			t.Errorf("the validator refuses %s", name)
 		}
 	}
 	for _, invalid := range []string{"*", "onStartup", "onFile:pdf", "onCommand:run"} {
-		if !hasIssue(manifest.Manifest{ActivationEvents: []manifest.ActivationEvent{{Event: invalid}}}, manifest.ErrInvalidActivationEvent) {
+		if !hasIssue(manifest.ActivationEvents{{Event: invalid}}.ListIssues(), manifest.ErrInvalidActivationEvent) {
 			t.Errorf("the validator accepts %s", invalid)
 		}
 	}
@@ -260,8 +260,8 @@ func TestShippedPluginsDeclareNoWildcardActivationEvent(t *testing.T) {
 	}
 }
 
-func hasIssue(m manifest.Manifest, rule error) bool {
-	return slices.ContainsFunc(m.ListIssues(), func(issue error) bool { return errors.Is(issue, rule) })
+func hasIssue(issues []error, rule error) bool {
+	return slices.ContainsFunc(issues, func(issue error) bool { return errors.Is(issue, rule) })
 }
 
 func TestWhatTheCapabilityAndEventDocumentationRulesRefuse(t *testing.T) {

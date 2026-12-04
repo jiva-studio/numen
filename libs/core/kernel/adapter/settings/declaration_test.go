@@ -1,6 +1,8 @@
 package settings_test
 
 import (
+	"encoding/json"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -8,6 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 	domainsettings "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
+	"github.com/jiva-studio/numen/libs/plugin/catalog/manifestjson"
 )
 
 func findDeclaredSetting(t *testing.T, key string) manifest.Setting {
@@ -39,19 +42,31 @@ func TestTheShellDeclaresItsSettingsInTheFormatOfAManifest(t *testing.T) {
 }
 
 func TestTheDeclarationOfTheShellBreaksNoRuleOfAManifest(t *testing.T) {
-	declared := settings.GetAppDeclaration()
+	data, err := os.ReadFile("app.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var declaration map[string]any
+	if err := json.Unmarshal(data, &declaration); err != nil {
+		t.Fatal(err)
+	}
+	declared, _ := declaration["settings"].([]any)
 	if len(declared) == 0 {
 		t.Fatal("the shell declares nothing")
 	}
 	// The key of a shell setting is a path joined by dots; a manifest key of a plugin is one segment.
-	flat := make([]manifest.Setting, 0, len(declared))
 	for _, one := range declared {
-		one.Key = strings.ReplaceAll(one.Key, ".", "")
-		flat = append(flat, one)
+		setting, _ := one.(map[string]any)
+		key, _ := setting["key"].(string)
+		setting["key"] = strings.ReplaceAll(key, ".", "")
 	}
-	holder := manifest.Manifest{ID: "md.numen.app", Name: "App", Version: "1.0.0", Settings: flat, SettingGroups: settings.GetAppSettingGroups()}
-	if issues := holder.ListIssues(); len(issues) != 0 {
-		t.Errorf("the declaration breaks %v", issues)
+	declaration["id"], declaration["name"], declaration["version"] = "md.numen.app", "App", "1.0.0"
+	holder, err := json.Marshal(declaration)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := manifestjson.Decode(holder); err != nil {
+		t.Errorf("the declaration breaks %v", err)
 	}
 }
 
@@ -338,9 +353,9 @@ func TestDmabufDefaultsToDisabledAndNamesRestart(t *testing.T) {
 	if declared.When == nil || declared.When.Setting != manifest.FactPlatform || !slices.Equal(declared.When.Is, []string{"linux"}) {
 		t.Errorf("when = %+v, want the setting shown while the platform is linux", declared.When)
 	}
-	shell := manifest.Manifest{Settings: settings.GetAppDeclaration()}
+	shell := manifest.Settings(settings.GetAppDeclaration())
 	for platform, want := range map[string]bool{"linux": true, "darwin": false, "windows": false, "android": false} {
-		if got := shell.IsSettingShownOn(declared, nil, platform); got != want {
+		if got := shell.IsShownOn(declared, nil, platform); got != want {
 			t.Errorf("shown on %s = %v, want %v", platform, got, want)
 		}
 	}

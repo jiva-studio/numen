@@ -33,13 +33,10 @@ func TestManifestRejectsAPageOfASettingsViewThatIsNotKnown(t *testing.T) {
 	}
 }
 
-func TestManifestListIssuesAcceptsTheEmptyPageAndTheIdentityPage(t *testing.T) {
-	m := manifest.Manifest{
-		ID: "a.b", Name: "A", Version: "1.0.0", Frontend: &manifest.Frontend{},
-		SettingsViews: []manifest.SettingsView{{ID: "v", Title: "V", Page: ""}, {ID: "w", Title: "W", Page: "identity"}},
-	}
-
-	if issues := m.ListIssues(); len(issues) != 0 {
-		t.Errorf("ListIssues = %v, want none", issues)
+func TestDecodeAcceptsTheEmptyPageAndTheIdentityPage(t *testing.T) {
+	_, err := manifestjson.Decode([]byte(`{"id":"a.b","name":"A","version":"1.0.0","frontend":{},
+		"settingsViews":[{"id":"v","title":"V","page":""},{"id":"w","title":"W","page":"identity"}]}`))
+	if err != nil {
+		t.Errorf("Decode = %v, want no issue", err)
 	}
 }

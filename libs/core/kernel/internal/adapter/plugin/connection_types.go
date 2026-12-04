@@ -71,7 +71,7 @@ func (r *ConnectionTypes) GetType(typeID string) (connection.Type, bool) {
 	if !isEnabled {
 		return connection.Type{}, false
 	}
-	declared, isDeclared := plugin.Manifest.Contributes.GetConnectionType(localID)
+	declared, isDeclared := plugin.Manifest.Contributes.ConnectionTypes.Get(localID)
 	if !isDeclared {
 		return connection.Type{}, false
 	}

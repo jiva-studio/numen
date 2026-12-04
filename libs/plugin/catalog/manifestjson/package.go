@@ -9,13 +9,10 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
-// ListPackageIssues lists what the plugin folder dir lacks for its manifest: the backend entrypoint
-// or its source backend/main.go, the frontend bundle dist/index.js or its source frontend/index.ts,
-// and the stylesheets of the themes it declares.
-func ListPackageIssues(m manifest.Manifest, dir string) []string {
+func listPackageIssues(m manifest.Manifest, dir string) []string {
 	var issues []string
 	issues = append(issues, listBackendFileIssues(m.Backend, dir)...)
-	issues = append(issues, listFrontendFileIssues(m.HasFrontend(), dir)...)
+	issues = append(issues, listFrontendFileIssues(m.Frontend.IsDeclared(), dir)...)
 	issues = append(issues, listThemeFileIssues(m.Contributes.Themes, dir)...)
 	return issues
 }

@@ -18,24 +18,26 @@ type Reader struct {
 	Rank         domain.HandlerRank
 }
 
-// ListContentHandlers lists the handler of each type each reader of the plugin opens.
-func (m Manifest) ListContentHandlers() []domain.ContentHandler {
+// Readers are the readers a plugin declares.
+type Readers []Reader
+
+// ListContentHandlers returns one handler for each content type of each reader, owned by the plugin of
+// the id.
+func (r Readers) ListContentHandlers(pluginID string) []domain.ContentHandler {
 	var out []domain.ContentHandler
-	for _, reader := range m.Contributes.Readers {
+	for _, reader := range r {
 		for _, one := range reader.ContentTypes {
-			out = append(out, domain.ContentHandler{PluginID: m.ID, ID: reader.ID, Type: one, Rank: reader.Rank})
+			out = append(out, domain.ContentHandler{PluginID: pluginID, ID: reader.ID, Type: one, Rank: reader.Rank})
 		}
 	}
 	return out
 }
 
-func (m Manifest) listReaderIssues() []error {
+// ListIssues returns every rule the readers break, one error each.
+func (r Readers) ListIssues() []error {
 	var issues []error
-	if len(m.Contributes.Readers) > 0 && !m.HasFrontend() {
-		issues = append(issues, fmt.Errorf("%w: the plugin declares readers and has no frontend to show them", ErrInvalidReader))
-	}
 	observed := map[string]bool{}
-	for _, reader := range m.Contributes.Readers {
+	for _, reader := range r {
 		switch {
 		case strings.TrimSpace(reader.ID) == "":
 			issues = append(issues, fmt.Errorf("%w: a reader has no id", ErrInvalidReader))

@@ -2,6 +2,7 @@ package manifest
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -15,10 +16,19 @@ type SettingsTab struct {
 	Title string
 }
 
-func (m Manifest) listSettingsTabIssues() []error {
+// SettingsTabs are the tabs of the settings page a plugin declares.
+type SettingsTabs []SettingsTab
+
+// Has reports whether the tab is the default tab or one the plugin declares.
+func (s SettingsTabs) Has(id string) bool {
+	return id == TabSettings || slices.ContainsFunc(s, func(tab SettingsTab) bool { return tab.ID == id })
+}
+
+// ListIssues returns every rule the tabs break, one error each.
+func (s SettingsTabs) ListIssues() []error {
 	var issues []error
 	declared := map[string]bool{TabSettings: true}
-	for _, tab := range m.SettingsTabs {
+	for _, tab := range s {
 		switch {
 		case strings.TrimSpace(tab.ID) == "":
 			issues = append(issues, fmt.Errorf("%w: a tab has no id", ErrInvalidSettingsView))
@@ -28,11 +38,6 @@ func (m Manifest) listSettingsTabIssues() []error {
 		declared[tab.ID] = true
 		if strings.TrimSpace(tab.Title) == "" {
 			issues = append(issues, fmt.Errorf("%w: the tab %q has no title", ErrInvalidSettingsView, tab.ID))
-		}
-	}
-	for _, view := range m.SettingsViews {
-		if view.Tab != "" && !declared[view.Tab] {
-			issues = append(issues, fmt.Errorf("%w: %q names the tab %q, which the manifest does not declare", ErrInvalidSettingsView, view.ID, view.Tab))
 		}
 	}
 	return issues

@@ -52,7 +52,7 @@ func TestPluginRequirementsExcludeModelsForEveryOption(t *testing.T) {
 		"small": {"speech-runtime", "speech-tool"},
 	} {
 		var got []string
-		for _, req := range m.GetDependencyRequirements("/p", m.ResolveSettings(map[string]any{"model": model})) {
+		for _, req := range m.Dependencies.GetRequirements(m.Settings, "/p", m.Settings.Resolve(map[string]any{"model": model})) {
 			got = append(got, req.ID)
 		}
 		if !slices.Equal(got, want) {
@@ -63,7 +63,7 @@ func TestPluginRequirementsExcludeModelsForEveryOption(t *testing.T) {
 
 func TestTheSizeOfADependencyIsReadFromTheManifest(t *testing.T) {
 	m := readModelManifest(t)
-	req, ok := m.FindModelDependency("large-encoder")
+	req, ok := m.Dependencies.FindModel("large-encoder")
 	if !ok {
 		t.Fatal("large-encoder is not found")
 	}
@@ -74,7 +74,7 @@ func TestTheSizeOfADependencyIsReadFromTheManifest(t *testing.T) {
 
 func TestAPluginFindsOnlyTheModelsItsManifestDeclares(t *testing.T) {
 	m := readModelManifest(t)
-	req, ok := m.FindModelDependency("large-encoder")
+	req, ok := m.Dependencies.FindModel("large-encoder")
 	if !ok {
 		t.Fatal("large-encoder is not found")
 	}
@@ -83,7 +83,7 @@ func TestAPluginFindsOnlyTheModelsItsManifestDeclares(t *testing.T) {
 		t.Errorf("large-encoder = %+v", req)
 	}
 	for _, id := range []string{"speech-runtime", "speech-tool", "absent-model", ""} {
-		if found, ok := m.FindModelDependency(id); ok {
+		if found, ok := m.Dependencies.FindModel(id); ok {
 			t.Errorf("%q is found as a model: %+v", id, found)
 		}
 	}
@@ -92,7 +92,7 @@ func TestAPluginFindsOnlyTheModelsItsManifestDeclares(t *testing.T) {
 func TestADeclaredModelFileIsKeyedByItsChecksumWithItsTitle(t *testing.T) {
 	m := readModelManifest(t)
 	for id, title := range map[string]string{"large-encoder": "Large encoder", "small-decoder": "small-decoder"} {
-		declared, ok := m.FindModelDependency(id)
+		declared, ok := m.Dependencies.FindModel(id)
 		if !ok {
 			t.Fatalf("%s is not found", id)
 		}

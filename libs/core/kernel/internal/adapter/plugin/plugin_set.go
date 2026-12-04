@@ -90,7 +90,7 @@ func (v setView) isEnabled(pluginID string) bool {
 	settings := v.set.values.get(pluginID)
 	p, isKnown := v.set.plugins[pluginID]
 	if isKnown {
-		settings = p.Manifest.ResolveSettings(settings)
+		settings = p.Manifest.Settings.Resolve(settings)
 	}
 	if val, ok := settings[settingEnabled].(bool); ok {
 		return val
@@ -102,7 +102,7 @@ func (v setView) getSettings(pluginID string) map[string]any {
 	result := v.set.values.get(pluginID)
 	p, ok := v.set.plugins[pluginID]
 	if ok {
-		result = p.Manifest.ResolveSettings(result)
+		result = p.Manifest.Settings.Resolve(result)
 	}
 	if result == nil {
 		result = map[string]any{}
@@ -111,7 +111,7 @@ func (v setView) getSettings(pluginID string) map[string]any {
 }
 
 func (v setView) getRequirements(p manifest.DiscoveredPlugin) []manifest.DependencyRequirement {
-	return p.Manifest.GetDependencyRequirements(p.Dir, v.getSettings(p.Manifest.ID))
+	return p.Manifest.Dependencies.GetRequirements(p.Manifest.Settings, p.Dir, v.getSettings(p.Manifest.ID))
 }
 
 func (v setView) enabled() []manifest.DiscoveredPlugin {
@@ -123,7 +123,7 @@ func (v setView) enabled() []manifest.DiscoveredPlugin {
 
 func (v setView) hasBackend(p manifest.DiscoveredPlugin) bool {
 	_, isBuiltIn := v.set.builtIns[p.Manifest.ID]
-	return isBuiltIn || p.Manifest.HasBackend()
+	return isBuiltIn || p.Manifest.Backend.HasEntrypoint()
 }
 
 func (s *PluginSet) getKnownPlugin(pluginID string) (manifest.DiscoveredPlugin, bool) {

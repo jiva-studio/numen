@@ -17,27 +17,64 @@ import (
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
 
-// Read decodes a manifest from JSON input and validates it.
+// Read decodes a manifest from JSON input and returns it only when it breaks no rule; the error of a
+// manifest that breaks rules joins one error for each.
 func Read(r io.Reader) (manifest.Manifest, error) {
 	data, err := io.ReadAll(r)
 	if err != nil {
 		return manifest.Manifest{}, fmt.Errorf("decode manifest: %w", err)
 	}
-	m, err := Decode(data)
+	m, err := decode(data)
 	if err != nil {
 		return manifest.Manifest{}, fmt.Errorf("decode manifest: %w", err)
 	}
-	if err := m.Validate(); err != nil {
+	return check(m)
+}
+
+// Decode decodes a manifest from JSON and returns it only when it breaks no rule; the error of a
+// manifest that breaks rules joins one error for each.
+func Decode(data []byte) (manifest.Manifest, error) {
+	m, err := decode(data)
+	if err != nil {
 		return manifest.Manifest{}, err
 	}
-	if issues := listServiceNameIssues(m); len(issues) > 0 {
-		return manifest.Manifest{}, errors.Join(issues...)
+	return check(m)
+}
+
+// ListIssues returns what is wrong with a plugin whose folder is dir and whose manifest.json holds
+// data, one text each: every rule the manifest breaks, then what the folder lacks for the manifest.
+// The error is that of JSON that is no manifest.
+func ListIssues(data []byte, dir string) ([]string, error) {
+	m, err := decode(data)
+	if err != nil {
+		return nil, err
+	}
+	var issues []string
+	for _, issue := range listIssues(m) {
+		issues = append(issues, issue.Error())
+	}
+	return append(issues, listPackageIssues(m, dir)...), nil
+}
+
+// DecodeSettings decodes the settings and the setting groups of a declaration in the format of a
+// manifest. It checks no rule: the settings of the application name their keys by dotted paths, which a
+// plugin may not.
+func DecodeSettings(data []byte) (manifest.Settings, manifest.SettingGroups, error) {
+	m, err := decode(data)
+	if err != nil {
+		return nil, nil, err
+	}
+	return m.Settings, m.SettingGroups, nil
+}
+
+func check(m manifest.Manifest) (manifest.Manifest, error) {
+	if err := errors.Join(listIssues(m)...); err != nil {
+		return manifest.Manifest{}, err
 	}
 	return m, nil
 }
 
-// Decode decodes a manifest from JSON without validating the rules between its fields.
-func Decode(data []byte) (manifest.Manifest, error) {
+func decode(data []byte) (manifest.Manifest, error) {
 	canonical, unknown, err := normalizeManifest(data)
 	if err != nil {
 		return manifest.Manifest{}, err
@@ -119,7 +156,7 @@ func newManifest(wire *v1.Manifest) (manifest.Manifest, error) {
 		ID:               wire.GetId(),
 		Name:             wire.GetName(),
 		Version:          wire.GetVersion(),
-		Protocol:         int(wire.GetProtocol()),
+		Protocol:         manifest.Protocol(wire.GetProtocol()),
 		Description:      wire.GetDescription(),
 		Capabilities:     wire.GetCapabilities(),
 		Targets:          wire.GetTargets(),
