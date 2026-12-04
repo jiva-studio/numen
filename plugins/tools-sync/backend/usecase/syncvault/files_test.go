@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	"slices"
 	"strings"
 	"testing"
@@ -16,6 +15,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/commit"
@@ -636,10 +636,9 @@ func TestSyncVault_APassThatFailsAfterCommittingARemovalKeepsTheRecordsWithoutTh
 	sync(t, p.a, source)
 	p.afterDelay()
 	p.a.WriteNote(source, "Papers/New.md", "new")
-	deps := p.a.SyncDeps()
-	deps.Remote.Revisions = &failingSecondCommit{RevisionHistory: deps.Remote.Revisions}
+	failing := &failingSecondCommit{RevisionHistory: cloud.NewRevisions(p.a.Cloud)}
 
-	if err := assembly.NewSyncVault(deps, p.a.WireDeps()).Execute(t.Context(), source); err == nil {
+	if err := p.a.NewSyncVaultOverHistory(failing).Execute(t.Context(), source); err == nil {
 		t.Fatal("the pass succeeded, want the failure of the second commit")
 	}
 

@@ -17,8 +17,8 @@ import (
 const vaultID = domain.VaultID("vault-1")
 
 type fixture struct {
-	use    *ReportUnrestored
-	lost   *syncvaulttest.Unrestored
+	use    *ReportUnrestoredFiles
+	lost   *syncvaulttest.UnrestoredStore
 	state  *syncvaulttest.State
 	health *syncvaulttest.Health
 	clock  *syncvaulttest.Clock
@@ -27,10 +27,10 @@ type fixture struct {
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	f := &fixture{
-		lost: &syncvaulttest.Unrestored{}, state: &syncvaulttest.State{}, health: syncvaulttest.NewHealth(),
+		lost: &syncvaulttest.UnrestoredStore{}, state: &syncvaulttest.State{}, health: syncvaulttest.NewHealth(),
 		clock: &syncvaulttest.Clock{Time: time.Date(2026, time.January, 15, 10, 30, 0, 0, time.UTC)},
 	}
-	f.use = NewReportUnrestored(Deps{Unrestored: f.lost, Records: f.state, Health: f.health, Clock: f.clock})
+	f.use = NewReportUnrestoredFiles(Deps{Unrestored: f.lost, Records: f.state, Health: f.health, Clock: f.clock})
 	return f
 }
 
@@ -45,7 +45,7 @@ func (f *fixture) getLostWarning() (health.Item, bool) {
 	item, isThere := f.health.Reported[getLostKey()]
 	return item, isThere
 }
-func TestReportUnrestored_WarnsOfTheFilesRecordedAnHourAgoOrEarlier(t *testing.T) {
+func TestReportUnrestoredFiles_WarnsOfTheFilesRecordedAnHourAgoOrEarlier(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	now := f.clock.Time
@@ -70,7 +70,7 @@ func TestReportUnrestored_WarnsOfTheFilesRecordedAnHourAgoOrEarlier(t *testing.T
 	}
 }
 
-func TestReportUnrestored_ClearsTheWarningWhileNoFileWaitedAnHour(t *testing.T) {
+func TestReportUnrestoredFiles_ClearsTheWarningWhileNoFileWaitedAnHour(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	f.addLost("Books/Guide.pdf", []byte("guide"), []byte("rev-1"), f.clock.Time.Add(-time.Hour+time.Second))
@@ -87,7 +87,7 @@ func TestReportUnrestored_ClearsTheWarningWhileNoFileWaitedAnHour(t *testing.T) 
 	}
 }
 
-func TestReportUnrestored_DropsTheFilesWhoseRecordHasANewHeadOrNoRecord(t *testing.T) {
+func TestReportUnrestoredFiles_DropsTheFilesWhoseRecordHasANewHeadOrNoRecord(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	long := f.clock.Time.Add(-2 * time.Hour)
@@ -109,7 +109,7 @@ func TestReportUnrestored_DropsTheFilesWhoseRecordHasANewHeadOrNoRecord(t *testi
 	}
 }
 
-func TestReportUnrestored_ClearsTheWarningWhenNoFileIsRecorded(t *testing.T) {
+func TestReportUnrestoredFiles_ClearsTheWarningWhenNoFileIsRecorded(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	f.state.ReadRecsErr = errors.New("records read with no file recorded")
@@ -123,7 +123,7 @@ func TestReportUnrestored_ClearsTheWarningWhenNoFileIsRecorded(t *testing.T) {
 	}
 }
 
-func TestReportUnrestored_ReturnsTheErrorsOfTheStoreAndTheRecords(t *testing.T) {
+func TestReportUnrestoredFiles_ReturnsTheErrorsOfTheStoreAndTheRecords(t *testing.T) {
 	t.Parallel()
 	wantErr := errors.New("store unreadable")
 	f := newFixture(t)

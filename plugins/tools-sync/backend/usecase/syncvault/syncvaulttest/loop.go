@@ -11,20 +11,20 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
-// LoopPass records the passes and runs Fn for each.
+// LoopPass records the passes and runs Run for each.
 type LoopPass struct {
 	mu    sync.Mutex
 	Calls []domain.VaultID
-	Fn    func(ctx context.Context, id domain.VaultID) error
+	Run   func(ctx context.Context, id domain.VaultID) error
 }
 
 func (f *LoopPass) Execute(ctx context.Context, id domain.VaultID) error {
 	f.mu.Lock()
 	f.Calls = append(f.Calls, id)
-	fn := f.Fn
+	run := f.Run
 	f.mu.Unlock()
-	if fn != nil {
-		return fn(ctx, id)
+	if run != nil {
+		return run(ctx, id)
 	}
 	return nil
 }
@@ -95,7 +95,7 @@ type LoopHealth struct {
 
 // NewLoopHealth returns a LoopHealth whose clears succeed.
 func NewLoopHealth() *LoopHealth {
-	return &LoopHealth{ClearErrs: map[string]error{}}
+	return &LoopHealth{Reported: nil, Cleared: nil, ReportErr: nil, ClearErrs: map[string]error{}}
 }
 
 func (f *LoopHealth) Report(_ context.Context, item health.Item) error {
@@ -108,7 +108,7 @@ func (f *LoopHealth) Clear(_ context.Context, key string) error {
 	return f.ClearErrs[key]
 }
 
-// LoopClock stands at Time, records the waits and runs WaitFn for each.
+// LoopClock is a clock at Time that records the waits and runs WaitFn for each.
 type LoopClock struct {
 	mu     sync.Mutex
 	Time   time.Time

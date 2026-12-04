@@ -27,12 +27,12 @@ type ChangesReader interface {
 	Execute(ctx context.Context, id domain.VaultID, isSettlingListed bool) (ports.LocalChanges, error)
 }
 
-// MoveCommitter commits moves to the server.
+// MoveCommitter sends moves of files as new revisions and returns the answer of the server for each.
 type MoveCommitter interface {
 	Execute(ctx context.Context, in ports.MoveInput) ([]ports.CommitOutcome, error)
 }
 
-// RemovalCommitter commits removals to the server.
+// RemovalCommitter sends removals of files as deleted revisions and returns the answer of the server for each.
 type RemovalCommitter interface {
 	Execute(ctx context.Context, in transfer.RemoveInput) ([]ports.CommitOutcome, error)
 }

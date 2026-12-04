@@ -31,7 +31,7 @@ func (f *Sweep) Sweep(ctx context.Context, _ domain.VaultID) error {
 	return f.Err
 }
 
-// Pauses answers whether a vault has a pause before many removals.
+// Pauses reports whether a vault has a pause before many removals.
 type Pauses struct {
 	Paused bool
 	Err    error
@@ -42,10 +42,10 @@ func (f *Pauses) HasPending(ctx context.Context, _ domain.VaultID) (bool, error)
 	return f.Paused, f.Err
 }
 
-// Pull records the pulls and answers with Fn, or with Result and Err.
+// Pull records the pulls and answers with Answer, or with Result and Err.
 type Pull struct {
 	Calls  []ports.PullInput
-	Fn     func(call int, in ports.PullInput) (restore.PullResult, error)
+	Answer func(call int, in ports.PullInput) (restore.PullResult, error)
 	Result restore.PullResult
 	Err    error
 }
@@ -53,8 +53,8 @@ type Pull struct {
 func (f *Pull) Execute(ctx context.Context, in ports.PullInput) (restore.PullResult, error) {
 	_ = ctx
 	f.Calls = append(f.Calls, in)
-	if f.Fn != nil {
-		return f.Fn(len(f.Calls), in)
+	if f.Answer != nil {
+		return f.Answer(len(f.Calls), in)
 	}
 	return f.Result, f.Err
 }
@@ -127,10 +127,10 @@ func (f *Guard) Execute(ctx context.Context, in transfer.GuardInput) (transfer.V
 	return f.Verdict, f.Err
 }
 
-// Commit records the commits and answers with Fn, or with Outcomes and Err.
+// Commit records the commits and answers with Answer, or with Outcomes and Err.
 type Commit struct {
 	Inputs   []ports.CommitInput
-	Fn       func(call int, in ports.CommitInput) ([]ports.CommitOutcome, error)
+	Answer   func(call int, in ports.CommitInput) ([]ports.CommitOutcome, error)
 	Outcomes []ports.CommitOutcome
 	Err      error
 }
@@ -138,8 +138,8 @@ type Commit struct {
 func (f *Commit) Execute(ctx context.Context, in ports.CommitInput) ([]ports.CommitOutcome, error) {
 	_ = ctx
 	f.Inputs = append(f.Inputs, in)
-	if f.Fn != nil {
-		return f.Fn(len(f.Calls()), in)
+	if f.Answer != nil {
+		return f.Answer(len(f.Calls()), in)
 	}
 	return f.Outcomes, f.Err
 }
@@ -158,7 +158,7 @@ func (f *Subscription) Execute(ctx context.Context) (subscriptiondomain.State, e
 	return f.State, f.Err
 }
 
-// AccountRecover counts the recoveries of the account.
+// AccountRecover is the recovery of the account in tests: it returns Err and keeps the number of calls in Calls.
 type AccountRecover struct {
 	Calls int
 	Err   error
@@ -170,7 +170,7 @@ func (f *AccountRecover) Execute(ctx context.Context) error {
 	return f.Err
 }
 
-// VaultRecover counts the recoveries of a vault.
+// VaultRecover is the recovery of a vault in tests: it returns Err and keeps the number of calls in Calls.
 type VaultRecover struct {
 	Calls int
 	Err   error
@@ -298,7 +298,7 @@ type Health struct {
 
 // NewHealth returns a Health with no warning.
 func NewHealth() *Health {
-	return &Health{Reported: map[string]health.Item{}}
+	return &Health{Reported: map[string]health.Item{}, Cleared: nil, ReportErr: nil, ClearErr: nil}
 }
 
 func (f *Health) Report(ctx context.Context, item health.Item) error {
@@ -320,7 +320,7 @@ func (f *Health) Clear(ctx context.Context, key string) error {
 	return nil
 }
 
-// Clock stands at Time.
+// Clock is a clock whose time is Time.
 type Clock struct {
 	Time time.Time
 }
@@ -448,18 +448,18 @@ func (f *Epochs) GetRestoreID(ctx context.Context) ([]byte, error) {
 	return f.ID, f.Err
 }
 
-// Unrestored keeps the files a restore left behind in memory.
-type Unrestored struct {
+// UnrestoredStore keeps the files a restore left behind in memory.
+type UnrestoredStore struct {
 	Files   []restore.UnrestoredFile
 	ReadErr error
 	Writes  int
 }
 
-func (u *Unrestored) ReadUnrestoredFiles(context.Context, domain.VaultID) ([]restore.UnrestoredFile, error) {
+func (u *UnrestoredStore) ReadUnrestoredFiles(context.Context, domain.VaultID) ([]restore.UnrestoredFile, error) {
 	return slices.Clone(u.Files), u.ReadErr
 }
 
-func (u *Unrestored) WriteUnrestoredFiles(_ context.Context, _ domain.VaultID, files []restore.UnrestoredFile) error {
+func (u *UnrestoredStore) WriteUnrestoredFiles(_ context.Context, _ domain.VaultID, files []restore.UnrestoredFile) error {
 	u.Writes++
 	u.Files = slices.Clone(files)
 	return nil

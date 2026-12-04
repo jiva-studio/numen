@@ -83,7 +83,6 @@ type failure struct {
 	err   error
 }
 
-// begin starts a round whose passes send or only pull, and forgets what the last round found.
 func (r *Round) begin(isSending bool) {
 	r.isSending, r.isRefused, r.limited, r.retryAfter = isSending, false, nil, 0
 }

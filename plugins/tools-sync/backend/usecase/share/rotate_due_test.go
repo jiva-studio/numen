@@ -256,8 +256,7 @@ func TestSyncVault_RotatesBeforeSendingAgainWhenARemovalOnAnotherComputerLeftThe
 		t.Fatalf("pass of the second computer: %v", err)
 	}
 	w.owner.WriteNote(owned, "Food/Bread.md", "flour")
-	deps := w.owner.SyncDeps()
-	deps.Remote.Revisions = cloud.NewRevisions(&racingCommits{Revisions: w.owner.Cloud, rival: func() {
+	racing := cloud.NewRevisions(&racingCommits{Revisions: w.owner.Cloud, rival: func() {
 		revokePhone(t, w.laptop, w.phone)
 		removal := second.ShareSources()
 		removal.ReaderChains = unreachableChains{}
@@ -266,7 +265,7 @@ func TestSyncVault_RotatesBeforeSendingAgainWhenARemovalOnAnotherComputerLeftThe
 		}
 	}})
 
-	if err := assembly.NewSyncVault(deps, w.owner.WireDeps()).Execute(t.Context(), owned); err != nil {
+	if err := w.owner.NewSyncVaultOverHistory(racing).Execute(t.Context(), owned); err != nil {
 		t.Fatalf("pass of the owner: %v", err)
 	}
 

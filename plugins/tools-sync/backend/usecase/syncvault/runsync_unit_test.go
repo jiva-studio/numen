@@ -175,7 +175,7 @@ func TestRunSyncExecuteLoop(t *testing.T) {
 
 		ctx, cancel := context.WithCancel(t.Context())
 		passNum := 0
-		f.pass.Fn = func(_ context.Context, _ domain.VaultID) error {
+		f.pass.Run = func(_ context.Context, _ domain.VaultID) error {
 			passNum++
 			if passNum == 1 {
 				// First passAll fails -> enters backoff (failures=1, backoff=1m)
@@ -233,7 +233,7 @@ func TestRunSyncWaitsTheRetryAfterOfAServerThatLimitsTheCallsBeforeItPassesAgain
 			f.host.Vaults = []domain.Vault{{ID: "v1", Name: "Notes"}}
 			f.links.Links["v1"] = vaultlink.Link{RemoteVaultID: "r1"}
 			passes := 0
-			f.pass.Fn = func(context.Context, domain.VaultID) error {
+			f.pass.Run = func(context.Context, domain.VaultID) error {
 				passes++
 				return sessiondomain.RateLimitedError{RetryAfter: tc.retryAfter, Cause: errors.New("too many requests")}
 			}
@@ -267,7 +267,7 @@ func TestRunSyncPassesOnAChangeOfFilesOnlyAfterTheRetryAfterOfTheServer(t *testi
 	f.links.Links["v1"] = vaultlink.Link{RemoteVaultID: "r1"}
 	start := f.clock.Now()
 	var passedAt []time.Duration
-	f.pass.Fn = func(context.Context, domain.VaultID) error {
+	f.pass.Run = func(context.Context, domain.VaultID) error {
 		passedAt = append(passedAt, f.clock.Now().Sub(start))
 		if len(passedAt) == 2 {
 			cancel()
@@ -313,7 +313,7 @@ func TestRunSyncWaitsTheLongestRetryAfterOfEveryVaultTheServerLimited(t *testing
 			f.host.Vaults = []domain.Vault{{ID: "v1", Name: "Notes"}, {ID: "v2", Name: "Journal"}}
 			f.links.Links["v1"] = vaultlink.Link{RemoteVaultID: "r1"}
 			f.links.Links["v2"] = vaultlink.Link{RemoteVaultID: "r2"}
-			f.pass.Fn = func(_ context.Context, id domain.VaultID) error {
+			f.pass.Run = func(_ context.Context, id domain.VaultID) error {
 				if id == "v1" {
 					return tc.first
 				}

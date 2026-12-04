@@ -27,22 +27,18 @@ type pass struct {
 	kept         []vaultlink.UploadFailure
 }
 
-// newPass returns the pushes of a pass over the vault with its shares and the files in conflict.
 func newPass(id domain.VaultID, shares []share.Root, conflicts []string) *pass {
 	return &pass{
 		id: id, shares: shares, conflicts: conflicts, isSent: false, isAccepted: false, isStaleEpoch: false, clashes: nil, failures: nil, kept: nil,
 	}
 }
 
-// getResult returns what the pushes learned, with isRetry as whether the server answered that the vault changed under them.
 func (p *pass) getResult(isRetry bool) ports.PushResult {
 	return ports.PushResult{
 		Shares: p.shares, IsSent: p.isSent, IsAccepted: p.isAccepted, IsRetry: isRetry, Clashes: len(p.clashes), Failures: p.failures,
 	}
 }
 
-// holdBack keeps the failures of kept whose file changed and returns the changes without the files that wait
-// after their body was rejected.
 func (p *pass) holdBack(kept []vaultlink.UploadFailure, changes []transfer.Change, now time.Time) []transfer.Change {
 	p.kept = kept
 	p.failures = slices.DeleteFunc(slices.Clone(kept), func(failure vaultlink.UploadFailure) bool {

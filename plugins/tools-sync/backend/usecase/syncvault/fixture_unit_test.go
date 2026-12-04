@@ -71,7 +71,7 @@ func (f *passFixture) newSyncVault() *SyncVault {
 		Links: f.state,
 		Prepare: prepare.NewPrepare(prepare.Deps{
 			Sweep: f.sweep, Pauses: f.pauses, Pull: f.pull, Epochs: f.epochs, RecoverAccount: f.recoverAcc, RecoverVault: f.recoverVlt, Settle: reports, Health: f.health,
-			Unrestored: unrestored.NewReportUnrestored(unrestored.Deps{Unrestored: &syncvaulttest.Unrestored{}, Records: f.state, Health: f.health, Clock: f.clock}),
+			Unrestored: unrestored.NewReportUnrestoredFiles(unrestored.Deps{Unrestored: &syncvaulttest.UnrestoredStore{}, Records: f.state, Health: f.health, Clock: f.clock}),
 		}),
 		Keys: keys,
 		Push: push.NewPush(push.Deps{

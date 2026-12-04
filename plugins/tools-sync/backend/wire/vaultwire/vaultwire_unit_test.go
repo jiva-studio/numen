@@ -15,8 +15,6 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/recovery"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/remote"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	sessiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
@@ -387,17 +385,9 @@ func newVaultWireRig() (*testVaults, *fakeHost, *fakeState, *fakeProgress, *fake
 	cl := &fakeCloudVaults{}
 	fg := &fakeForgetter{}
 	hd := &fakeHeads{heads: map[string][]ports.Head{}}
-	deps := assembly.Deps{
-		Host:     h,
-		State:    st,
-		Progress: prog,
-		Locker:   lock,
-		Crypto:   cr,
-		Identity: id,
-		Remote:   remote.Deps{Chain: ch, Cloud: cl},
-		Forget:   fg,
-	}
-	return newVaults(deps, hd), h, st, prog, lock, cr, id, ch, cl, fg, hd
+	catalogs := assembly.Catalogs{Host: h, Links: st, Locker: lock, Crypto: cr, Identity: id, Chain: ch, Cloud: cl, Forget: fg}
+	list := assembly.Listing{Host: h, State: st, Statuses: prog, Locker: lock, Crypto: cr, Identity: id, Chain: ch, Cloud: cl}
+	return newVaults(catalogs, list, hd), h, st, prog, lock, cr, id, ch, cl, fg, hd
 }
 
 func TestVaultList_ResolveDeletions(t *testing.T) {
@@ -505,15 +495,12 @@ func TestConnections_ListRemoteVaultsConnectAndPreview(t *testing.T) {
 	idPort := &fakeIdentity{id: sessiondomain.Identity{Chain: chainBytes, DeviceSignKey: signKey}}
 	chPort := &fakeChain{chain: chainBytes}
 
-	vaults := newVaults(assembly.Deps{
-		Remote:   remote.Deps{CatalogAccess: cat, CatalogFormat: fakeCatalogFormat{}, Chain: chPort, Cloud: cl},
-		Crypto:   &fakeCrypto{},
-		Identity: idPort,
-		Host:     h,
-		State:    st,
-		Locker:   &fakeLocker{},
-		Restore:  recovery.Deps{Mirror: fakeMirror{}},
-	}, hd)
+	cr, lock := &fakeCrypto{}, &fakeLocker{}
+	vaults := newVaults(
+		assembly.Catalogs{Access: cat, Format: fakeCatalogFormat{}, Chain: chPort, Cloud: cl, Crypto: cr, Identity: idPort, Host: h, Links: st, Locker: lock, Journals: fakeMirror{}},
+		assembly.Listing{Chain: chPort, Cloud: cl, Crypto: cr, Identity: idPort, Host: h, State: st, Locker: lock},
+		hd,
+	)
 
 	// ListRemoteVaults success.
 	listed, err := vaults.ListRemoteVaults(t.Context(), api.ListRemoteVaultsRequest{})

@@ -22,19 +22,19 @@ type Deps struct {
 	Clock      ports.Clock
 }
 
-// ReportUnrestored warns of the files that the recovery could not bring back.
-type ReportUnrestored struct {
+// ReportUnrestoredFiles warns of the files that the recovery could not bring back.
+type ReportUnrestoredFiles struct {
 	deps Deps
 }
 
-// NewReportUnrestored returns the use case over the dependencies.
-func NewReportUnrestored(deps Deps) *ReportUnrestored {
-	return &ReportUnrestored{deps: deps}
+// NewReportUnrestoredFiles returns the use case over the dependencies.
+func NewReportUnrestoredFiles(deps Deps) *ReportUnrestoredFiles {
+	return &ReportUnrestoredFiles{deps: deps}
 }
 
 // Execute forgets the files whose record has a new head or none, and warns of those that waited for a head an hour
 // or longer.
-func (u *ReportUnrestored) Execute(ctx context.Context, id domain.VaultID) error {
+func (u *ReportUnrestoredFiles) Execute(ctx context.Context, id domain.VaultID) error {
 	files, err := u.deps.Unrestored.ReadUnrestoredFiles(ctx, id)
 	if err != nil {
 		return err

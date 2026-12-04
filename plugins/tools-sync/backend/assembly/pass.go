@@ -3,10 +3,11 @@ package assembly
 
 import (
 	"context"
+	"io"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/transfers"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	sharedomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog"
@@ -14,11 +15,9 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/deletions"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/download"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/localchanges"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull/write"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/subscription"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault/open"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault/prepare"
@@ -31,16 +30,142 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/upload"
 )
 
-// PassDeps are what a pass needs besides Deps: the transfers of the bodies of the files, the pause before many
-// removals and the answers to it, the files missed before their removal is sent, and the settling of conflicts.
+// PassDeps are what a pass over a vault is built from besides Deps, one group for each part of the pass that consumes
+// it. Pull.Downloads can share its staging with fetch on demand; NewSyncVault gives Pull the guard of Deletions.
 type PassDeps struct {
-	Transfers    transfers.Deps
-	Pauses       ports.Pauses
-	Pending      ports.PausedStore
-	Approvals    ports.Approvals
+	Passes    Passes
+	Deletions Deletions
+	Changes   Changes
+	Uploads   Uploads
+	Downloads Downloads
+	Pull      PullDeps
+}
+
+// Passes is what the pass over a vault and its own steps work with: readying the vault, pulling and recovering before
+// anything is sent, the passes over received shares, the files a restore could not bring back, and the pushes.
+type Passes struct {
+	Locker     ports.VaultLocker
+	State      State
+	Progress   ports.Statuses
+	Clock      ports.Clock
+	Crypto     ports.Crypto
+	Forget     ports.Forgetter
+	Identity   ports.Identity
+	Chain      ports.Chain
+	Notes      ports.NoteHost
+	Pauses     ports.Pauses
+	Epochs     ports.Epochs
+	Health     ports.Health
+	Unrestored ports.UnrestoredFiles
+	Host       ports.Host
+}
+
+func (g Passes) newOpen(uses open.Deps) *open.OpenVault {
+	uses.Crypto, uses.Forget, uses.Identity, uses.Chain, uses.Notes = g.Crypto, g.Forget, g.Identity, g.Chain, g.Notes
+	return open.NewOpenVault(uses)
+}
+
+func (g Passes) newPrepare(uses prepare.Deps) *prepare.Prepare {
+	uses.Pauses, uses.Epochs, uses.Forget, uses.Health = g.Pauses, g.Epochs, g.Forget, g.Health
+	uses.Unrestored = unrestored.NewReportUnrestoredFiles(unrestored.Deps{Unrestored: g.Unrestored, Records: g.State, Health: g.Health, Clock: g.Clock})
+	return prepare.NewPrepare(uses)
+}
+
+func (g Passes) newReceived(receive received.Receiver) *received.SyncReceivedShares {
+	return received.NewSyncReceivedShares(received.Deps{Receive: receive, Health: g.Health, Progress: g.Progress, Clock: g.Clock})
+}
+
+func (g Passes) newPush(uses push.Deps) *push.Push {
+	uses.State, uses.Crypto, uses.Host, uses.Clock = g.State, g.Crypto, g.Host, g.Clock
+	return push.NewPush(uses)
+}
+
+func (g Passes) newSyncVault(uses syncvault.Deps) *syncvault.SyncVault {
+	uses.Locker, uses.Links, uses.Progress, uses.Clock = g.Locker, g.State, g.Progress, g.Clock
+	return syncvault.NewSyncVault(uses)
+}
+
+// Deletions is what the pause before many removals and the answers of the person to it work with.
+type Deletions struct {
+	Pending   ports.PausedStore
+	Approvals ports.Approvals
+	Health    ports.Health
+	Clock     ports.Clock
+}
+
+// NewGuard returns the guard of removals the steps of a pass ask.
+func (g Deletions) NewGuard() *deletions.GuardDeletions {
+	return deletions.NewGuardDeletions(g.getDeps())
+}
+
+// NewResolveDeletions returns the use case that takes the answer of the person to a pause.
+func (g Deletions) NewResolveDeletions() *deletions.ResolveDeletions {
+	return deletions.NewResolveDeletions(g.getDeps())
+}
+
+func (g Deletions) getDeps() deletions.Deps {
+	return deletions.Deps{Pending: g.Pending, Approvals: g.Approvals, Health: g.Health, Clock: g.Clock}
+}
+
+// Changes is what reading the changes of a vault on this device works with. Absences keeps the files missed before
+// their removal is sent, and RemovalDelay is how long they are missed first.
+type Changes struct {
+	Host         ports.Host
+	State        State
+	Sightings    ports.Sightings
+	Clock        ports.Clock
 	Absences     localchanges.DetectState
 	RemovalDelay func() time.Duration
-	Conflicts    write.Resolver
+}
+
+func (g Changes) newReadChanges() *changes.ReadChanges {
+	return changes.NewReadChanges(changes.Deps{
+		State:  g.State,
+		Scan:   localchanges.NewScanLocalChanges(localchanges.Deps{Host: g.Host, State: g.Sightings, Clock: g.Clock}),
+		Detect: localchanges.NewDetectMoves(localchanges.DetectDeps{Host: g.Host, State: g.Absences, Clock: g.Clock, Delay: g.RemovalDelay}),
+	})
+}
+
+// Uploads is what the commits of a pass and the uploads of the bodies of their files work with.
+type Uploads struct {
+	Uploader       ports.BlobUploader
+	Encoder        ports.BlobEncoder
+	Uploads        ports.Uploads
+	Entries        ports.UploadEntries
+	Digests        ports.Digests
+	Revisions      ports.RevisionHistory
+	RevisionFormat note.RevisionFormat
+	Identity       ports.Identity
+	Crypto         ports.Crypto
+	Host           ports.Host
+	Random         io.Reader
+	Clock          ports.Clock
+}
+
+// NewCommitDeps returns the dependencies of the commits of files, moves and removals.
+func (g Uploads) NewCommitDeps() commit.Deps {
+	uploads := upload.NewUploadFile(upload.Deps{
+		Uploads: g.Uploads, Cipher: g.Encoder, Entries: g.Entries, Crypto: g.Crypto, Host: g.Host, Random: g.Random, Digests: g.Digests,
+	})
+	return commit.Deps{
+		Revisions: g.Revisions, Format: g.RevisionFormat, Blobs: g.Uploader, Sealer: g.Encoder, Identity: g.Identity, Crypto: g.Crypto, Uploads: uploads,
+		Random: g.Random, Clock: g.Clock,
+	}
+}
+
+// Downloads is what staging the files a pull brings down works with.
+type Downloads struct {
+	Blobs   ports.BlobReader
+	Decoder ports.BlobDecoder
+	Entries ports.DownloadEntries
+	Records ports.Records
+	Host    ports.Host
+	Digests ports.Digests
+}
+
+// NewDownloads returns the use case that stages the files the pull brings down.
+func (g Downloads) NewDownloads() *download.DownloadFile {
+	return download.NewDownloadFile(download.Deps{Blobs: g.Blobs, Cipher: g.Decoder, Entries: g.Entries, Records: g.Records, Host: g.Host, Digests: g.Digests})
 }
 
 // SharesReader reads the shares of a vault.
@@ -48,100 +173,41 @@ type SharesReader interface {
 	Execute(ctx context.Context, id domain.VaultID) ([]sharedomain.Root, error)
 }
 
-// NewResolveDeletions returns the use case that takes the answer of the person to a pause.
-func NewResolveDeletions(deps Deps, pass PassDeps) *deletions.ResolveDeletions {
-	return deletions.NewResolveDeletions(newDeletionsDeps(deps, pass))
-}
-
-// NewGuard returns the guard of removals the steps of a pass ask.
-func NewGuard(deps Deps, pass PassDeps) *deletions.GuardDeletions {
-	return deletions.NewGuardDeletions(newDeletionsDeps(deps, pass))
-}
-
-// NewDownloads returns the use case that stages the files the pull brings down.
-func NewDownloads(deps Deps, pass PassDeps) *download.DownloadFile {
-	return download.NewDownloadFile(download.Deps{
-		Blobs: pass.Transfers.DownloadBlobs, Cipher: deps.Remote.BlobDecoder, Entries: pass.Transfers.DownloadEntries, Records: deps.State, Host: deps.Host,
-		Digests: pass.Transfers.Digests,
-	})
-}
-
-func newDeletionsDeps(deps Deps, pass PassDeps) deletions.Deps {
-	return deletions.Deps{Pending: pass.Pending, Approvals: pass.Approvals, Health: deps.Health, Clock: deps.Clock}
-}
-
 // NewSyncVault returns the pass over one vault with the use cases of its steps over the dependencies.
 func NewSyncVault(deps Deps, pass PassDeps) *syncvault.SyncVault {
-	return NewSyncVaultReading(deps, pass, NewReadShares(deps))
+	return NewSyncVaultReading(deps, pass, deps.Sharing.NewReadShares())
 }
 
 // NewSyncVaultReading is NewSyncVault with shares as the way to read the shares of a vault at the start of a pass.
 func NewSyncVaultReading(deps Deps, pass PassDeps, shares SharesReader) *syncvault.SyncVault {
-	downloads := pass.Transfers.Downloads
-	if downloads == nil {
-		downloads = NewDownloads(deps, pass)
+	guard := pass.Deletions.NewGuard()
+	pulling := pass.Pull
+	pulling.Guard = guard
+	if pulling.Downloads == nil {
+		pulling.Downloads = pass.Downloads.NewDownloads()
 	}
-	commits := newCommitDeps(deps, pass)
-	guard := NewGuard(deps, pass)
-	reports := report.NewReporter(deps.Health, subscription.NewReadSubscription(subscription.Deps{Subscriptions: deps.Remote.Subscriptions}))
-	catalogDeps := NewCatalogDeps(deps)
+	pulls := NewPullChanges(pulling)
+	commits := pass.Uploads.NewCommitDeps()
+	reports := report.NewReporter(pass.Passes.Health, deps.Billing.newReadSubscription())
+	catalogDeps := deps.Catalogs.NewCatalogDeps()
 	register := registerAgain{connect: catalog.NewConnectVault(catalogDeps)}
-	pulls := NewPullChanges(PullDeps{
-		Revisions: deps.Remote.Revisions, Format: deps.Remote.RevisionFormat, Crypto: deps.Crypto, Host: deps.Host, State: deps.State,
-		Unrestored: deps.Restore.Unrestored, Guard: guard, Clock: deps.Clock, Health: deps.Health, LazyHeavy: pass.Transfers.LazyHeavy,
-		Retries: pass.Transfers.Retries, Blobs: pass.Transfers.DownloadBlobs, Opener: deps.Remote.BlobDecoder, Downloads: downloads, Conflicts: pass.Conflicts,
-	})
-	sharing := NewShareDeps(deps)
-	keys := sharekeys.NewShareKeys(sharekeys.Deps{Shares: shares, Rewrap: share.NewRewrapFolder(sharing), Rotate: share.NewRotateDueKey(sharing), Health: deps.Health})
-	recovery := newRecoveryDeps(deps, commits, shares)
-	return syncvault.NewSyncVault(syncvault.Deps{
-		Locker: deps.Locker, Links: deps.State,
-		Received: received.NewSyncReceived(received.Deps{Receive: receive.NewPullShare(NewReceiveDeps(deps)), Health: deps.Health, Progress: deps.Progress, Clock: deps.Clock}),
-		Open: open.NewOpenVault(open.Deps{
-			Crypto: deps.Crypto, Forget: deps.Forget, Register: register, Rename: catalog.NewRenameRemoteVault(catalogDeps), Identity: deps.Identity,
-			Chain: deps.Remote.Chain, Notes: deps.Notes, Shares: shares, Warnings: reports,
+	sharing := deps.Sharing.NewShareDeps()
+	keys := sharekeys.NewShareKeys(sharekeys.Deps{Shares: shares, Rewrap: share.NewRewrapFolder(sharing), Rotate: share.NewRotateDueKey(sharing), Health: pass.Passes.Health})
+	recovery := deps.Recovery.newRecoveryDeps(commit.NewCommitRevisions(commits), commit.NewCommitRemovals(commits), shares)
+	return pass.Passes.newSyncVault(syncvault.Deps{
+		Received: pass.Passes.newReceived(receive.NewPullShare(deps.Receiving.NewReceiveDeps())),
+		Open:     pass.Passes.newOpen(open.Deps{Register: register, Rename: catalog.NewRenameRemoteVault(catalogDeps), Shares: shares, Warnings: reports}),
+		Prepare: pass.Passes.newPrepare(prepare.Deps{
+			Sweep: pulling.Downloads, Pull: pulls, RecoverAccount: restore.NewRecoverAccount(recovery), RecoverVault: restore.NewRecoverVault(recovery),
+			Register: register, Settle: reports,
 		}),
-		Prepare: prepare.NewPrepare(prepare.Deps{
-			Sweep: downloads, Pauses: pass.Pauses, Pull: pulls, Epochs: deps.Restore.Epochs, RecoverAccount: restore.NewRecoverAccount(recovery),
-			RecoverVault: restore.NewRecoverVault(recovery), Forget: deps.Forget, Register: register, Settle: reports, Health: deps.Health,
-			Unrestored: unrestored.NewReportUnrestored(unrestored.Deps{Unrestored: deps.Restore.Unrestored, Records: deps.State, Health: deps.Health, Clock: deps.Clock}),
+		Keys: keys,
+		Push: pass.Passes.newPush(push.Deps{
+			Changes: pass.Changes.newReadChanges(), Guard: guard, Move: commit.NewCommitMoves(commits), Remove: commit.NewCommitRemovals(commits),
+			Commit: commit.NewCommitRevisions(commits), Keys: keys,
 		}),
-		Keys:    keys,
-		Push:    newPush(deps, pass, commits, keys, guard),
 		Pull:    pulls,
-		Reports: reports, Progress: deps.Progress, Clock: deps.Clock,
-	})
-}
-
-func newCommitDeps(deps Deps, pass PassDeps) commit.Deps {
-	uploads := upload.NewUploadFile(upload.Deps{
-		Uploads: pass.Transfers.Uploads, Cipher: pass.Transfers.BlobEncoder, Entries: pass.Transfers.UploadEntries, Crypto: deps.Crypto, Host: deps.Host,
-		Random: deps.Random, Digests: pass.Transfers.Digests,
-	})
-	return commit.Deps{
-		Revisions: deps.Remote.Revisions, Format: deps.Remote.RevisionFormat, Blobs: pass.Transfers.BlobUploader, Sealer: pass.Transfers.BlobEncoder,
-		Identity: deps.Identity, Crypto: deps.Crypto, Uploads: uploads, Random: deps.Random, Clock: deps.Clock,
-	}
-}
-
-func newRecoveryDeps(deps Deps, commits commit.Deps, shares SharesReader) restore.Deps {
-	return restore.Deps{
-		Address: deps.Restore.Address, Epochs: deps.Restore.Epochs, Mirror: deps.Restore.Mirror, Catalog: deps.Restore.Catalog, CatalogFormat: deps.Restore.CatalogFormat,
-		Chain: deps.Remote.Chain, Identity: deps.Identity, Revisions: deps.Remote.Revisions, RevisionFormat: deps.Remote.RevisionFormat, Blobs: deps.Restore.BlobLocations,
-		Crypto: deps.Crypto, Host: deps.Host, State: deps.State, Commit: commit.NewCommitRevisions(commits), Remove: commit.NewCommitRemovals(commits), Clock: deps.Clock,
-		Unrestored: deps.Restore.Unrestored, Shares: shares,
-	}
-}
-
-func newPush(deps Deps, pass PassDeps, commits commit.Deps, keys *sharekeys.ShareKeys, guard *deletions.GuardDeletions) *push.Push {
-	return push.NewPush(push.Deps{
-		State: deps.State, Crypto: deps.Crypto, Host: deps.Host, Clock: deps.Clock,
-		Changes: changes.NewReadChanges(changes.Deps{
-			State:  deps.State,
-			Scan:   localchanges.NewScanLocalChanges(localchanges.Deps{Host: deps.Host, State: deps.Progress, Clock: deps.Clock}),
-			Detect: localchanges.NewDetectMoves(localchanges.DetectDeps{Host: deps.Host, State: pass.Absences, Clock: deps.Clock, Delay: pass.RemovalDelay}),
-		}),
-		Guard: guard, Move: commit.NewCommitMoves(commits), Remove: commit.NewCommitRemovals(commits), Commit: commit.NewCommitRevisions(commits), Keys: keys,
+		Reports: reports,
 	})
 }
 

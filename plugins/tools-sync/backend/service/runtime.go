@@ -3,18 +3,11 @@ package service
 import (
 	"context"
 	"errors"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/recovery"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/remote"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/sharing"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/transfers"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/downloadwire"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/invitewire"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/sharewire"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	sessiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	accountadapter "github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/account"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/besthealth"
@@ -41,13 +34,16 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/resolveconflict"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/rotatevaultkeys"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share/readshares"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/shareinvite"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/subscription"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault/round"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/watchchanges"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/downloadwire"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/errorwire"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/invitewire"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/settingswire"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/sharewire"
 )
 
 const (
@@ -138,34 +134,39 @@ func newStores(state *hoststore.State) stores {
 }
 
 func (r *runtime) newSyncDeps(address string, p parts, serverSide *serveradapter.Server, c clouds, s stores) assembly.Deps {
-	catalogSide := cloud.NewCatalog(c.catalog, c.catalog)
+	catalogSide, shares, revisions := cloud.NewCatalog(c.catalog, c.catalog), cloud.NewShares(c.shares, c.blobs), cloud.NewRevisions(c.revisions)
+	id, health, random, format, catalogFormat := p.identity, p.getHealth(), loops.NewRandom(), cloud.RevisionFormat{}, cloud.CatalogFormat{}
 	return assembly.Deps{
-		Crypto: p.identity, Identity: p.identity, Host: p.vaults, Notes: p.vaults, Vaults: p.vaults, State: s.links, Progress: s.progress, Forget: s.links, Locker: s.links,
-		Health: p.getHealth(), Clock: p.clock, Random: loops.NewRandom(),
-		Remote: remote.Deps{
-			CatalogAccess: catalogSide, CatalogFormat: cloud.CatalogFormat{}, Cloud: catalogSide, Challenges: serverSide, Chain: c.account,
-			Revisions: cloud.NewRevisions(c.revisions), RevisionFormat: cloud.RevisionFormat{}, BlobDecoder: blobseal.Cipher{},
-			Subscriptions: cloud.NewSubscriptionAccess(c.subscription), Shop: c.subscription,
-		},
-		Sharing: sharing.Deps{
-			Shares: cloud.NewShares(c.shares, c.blobs), ReaderChains: cloud.NewReaderChains(c.shares), Format: cloud.ShareFormat{}, RevisionFormat: cloud.RevisionFormat{},
-			States: s.progress, Owned: s.account, Box: p.identity, Folders: folders.NewReceivedFolders(r.options.GetReceivedFolder),
-		},
-		Restore: recovery.Deps{
-			Address: address, Epochs: c.restore, Mirror: s.account, Catalog: catalogSide, CatalogFormat: cloud.CatalogFormat{}, BlobLocations: cloud.NewBlobs(c.blobs),
-			Unrestored: s.links,
-		},
+		Catalogs: assembly.Catalogs{Access: catalogSide, Format: catalogFormat, Chain: c.account, Crypto: id, Identity: id, Host: p.vaults, Links: s.links,
+			Journals: s.account, Cloud: catalogSide, Challenges: serverSide, Forget: s.links, Health: health, Random: random, Locker: s.links, Vaults: p.vaults},
+		Listing: assembly.Listing{Host: p.vaults, State: s.links, Statuses: s.progress, Crypto: id, Locker: s.links, Cloud: catalogSide, Identity: id, Chain: c.account},
+		Keys: assembly.Keys{Catalog: catalogSide, CatalogFormat: catalogFormat, Chain: c.account, Crypto: id, Identity: id, Host: p.vaults, Links: s.links,
+			Random: random, Revisions: revisions, RevisionFormat: format, Shares: shares, ShareFormat: cloud.ShareFormat{}},
+		Sharing: assembly.ShareSources{ReaderChains: cloud.NewReaderChains(c.shares), Revisions: revisions, RevisionFormat: format, Chain: c.account, Health: health, Clock: p.clock,
+			Read: readshares.Deps{Shares: shares, OwnedShares: s.account, ShareFormat: cloud.ShareFormat{}, Crypto: id, Identity: id, Links: s.links, States: s.progress, Random: random}},
+		Receiving: assembly.Receiving{Shares: shares, ShareFormat: cloud.ShareFormat{}, RevisionFormat: format, Opener: blobseal.Cipher{}, Crypto: id, Box: id,
+			Identity: id, Host: p.vaults, Notes: p.vaults, State: s.links, Statuses: s.progress, Vaults: p.vaults, Clock: p.clock, Locker: s.links,
+			Folders: folders.NewReceivedFolders(r.options.GetReceivedFolder)},
+		Billing: assembly.Billing{Subscriptions: cloud.NewSubscriptionAccess(c.subscription), Shop: c.subscription, Identity: id, Health: health},
+		Recovery: assembly.Recovery{Address: address, Epochs: c.restore, Mirror: s.account, Catalog: catalogSide, CatalogFormat: catalogFormat,
+			BlobLocations: cloud.NewBlobs(c.blobs), Unrestored: s.links, Chain: c.account, Identity: id, Revisions: revisions, RevisionFormat: format, Crypto: id,
+			Host: p.vaults, State: s.links, Clock: p.clock},
 	}
 }
 
 func (r *runtime) newPassDeps(p parts, c clouds, s stores) assembly.PassDeps {
+	revisions, id, health, blobs := cloud.NewRevisions(c.revisions), p.identity, p.getHealth(), cloud.NewBlobs(c.blobs)
 	return assembly.PassDeps{
-		Transfers: transfers.Deps{
-			BlobUploader: c.blobs, BlobEncoder: blobseal.Cipher{}, Uploads: cloud.NewUploader(c.blobs, p.clock.Now), UploadEntries: s.links,
-			DownloadBlobs: cloud.NewBlobs(c.blobs), DownloadEntries: s.links, Digests: digest.Sha256{}, LazyHeavy: r.options.IsOnDemand(), Downloads: nil, Retries: nil,
-		},
-		Pauses: s.removals, Pending: s.removals, Approvals: s.removals, Absences: s.progress, RemovalDelay: r.options.GetRemovalDelay,
-		Conflicts: resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: p.vaults}),
+		Passes: assembly.Passes{Locker: s.links, State: s.links, Progress: s.progress, Clock: p.clock, Crypto: id, Forget: s.links, Identity: id, Chain: c.account,
+			Notes: p.vaults, Pauses: s.removals, Epochs: c.restore, Health: health, Unrestored: s.links, Host: p.vaults},
+		Deletions: assembly.Deletions{Pending: s.removals, Approvals: s.removals, Health: health, Clock: p.clock},
+		Changes: assembly.Changes{Host: p.vaults, State: s.links, Sightings: s.progress, Clock: p.clock, Absences: s.progress, RemovalDelay: r.options.GetRemovalDelay},
+		Uploads: assembly.Uploads{Clock: p.clock, Uploader: c.blobs, Encoder: blobseal.Cipher{}, Uploads: cloud.NewUploader(c.blobs, p.clock.Now), Entries: s.links,
+			Digests: digest.Sha256{}, Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Identity: id, Crypto: id, Host: p.vaults, Random: loops.NewRandom()},
+		Downloads: assembly.Downloads{Blobs: blobs, Decoder: blobseal.Cipher{}, Entries: s.links, Records: s.links, Host: p.vaults, Digests: digest.Sha256{}},
+		Pull: assembly.PullDeps{Revisions: revisions, Format: cloud.RevisionFormat{}, Crypto: id, Host: p.vaults, State: s.links, Unrestored: s.links, Guard: nil,
+			Clock: p.clock, Health: health, LazyHeavy: r.options.IsOnDemand(), Retries: nil, Blobs: blobs, Opener: blobseal.Cipher{}, Downloads: nil,
+			Conflicts: resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: p.vaults})},
 	}
 }
 
@@ -177,62 +178,45 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 		Jitter: jitter.NewSystem(), Report: logging.ReportSignInFailure})
 	roots, rootsErr := cloud.GetRoots(address, r.options.GetEpochRoot())
 	r.settings.ReportEpochRoot(ctx, rootsErr)
-	c := newClouds(cloud.Config{
-		Address: address, HTTP: newHTTPClient(), Token: keep.GetToken, Refresh: keep.Refresh, Stream: newStreamHTTPClient(),
-		Storage: nil, StorageTimeout: requestTimeout, Clock: p.clock, Jitter: jitter.NewSystem(),
-		Roots: roots, Now: p.clock.Now, Serials: cloud.NewSerials(s.account, address),
-	})
+	c := newClouds(cloud.Config{Address: address, HTTP: newHTTPClient(), Token: keep.GetToken, Refresh: keep.Refresh, Stream: newStreamHTTPClient(), Storage: nil,
+		StorageTimeout: requestTimeout, Clock: p.clock, Jitter: jitter.NewSystem(), Roots: roots, Now: p.clock.Now, Serials: cloud.NewSerials(s.account, address)})
 	deps := r.newSyncDeps(address, p, serverSide, c, s)
 	wired := r.newPassDeps(p, c, s)
-	wired.Transfers.Downloads = assembly.NewDownloads(deps, wired)
+	wired.Pull.Downloads = wired.Downloads.NewDownloads()
 	pass := assembly.NewSyncVault(deps, wired)
-	rounds := round.NewRound(round.Deps{
-		Pass: pass, Host: p.vaults, Links: s.links, Health: p.getHealth(),
-		Warn:     subscription.NewWarn(subscription.WarnDeps{Subscriptions: deps.Remote.Subscriptions, Health: p.getHealth()}),
-		Describe: errorwire.GetText, Report: logging.ReportPassFailure,
-	})
-	loop := syncvault.NewRunSync(syncvault.RunDeps{
-		Round: rounds, Clock: p.clock, Jitter: jitter.NewSystem(), Interval: r.options.GetInterval, Changed: r.wakes.WatchVaults(), Hinted: r.hints.WatchVaults(),
-	})
+	rounds := round.NewRound(round.Deps{Pass: pass, Host: p.vaults, Links: s.links, Health: p.getHealth(), Warn: deps.Billing.NewWarn(), Describe: errorwire.GetText,
+		Report: logging.ReportPassFailure})
+	loop := syncvault.NewRunSync(syncvault.RunDeps{Round: rounds, Clock: p.clock, Jitter: jitter.NewSystem(), Interval: r.options.GetInterval, Changed: r.wakes.WatchVaults(),
+		Hinted: r.hints.WatchVaults()})
 	push := watchchanges.NewWatchChanges(watchchanges.Deps{Hints: c.watch, SignIns: keep, Host: p.vaults, Links: s.links, Waker: r.hints, Clock: p.clock, Jitter: jitter.NewSystem()})
 	watch := join.NewWatch(join.NewJoin(join.Deps{Identity: p.identity, Server: serverSide}), p.clock)
-	fetch := fetchfile.NewFetchFile(fetchfile.Deps{
-		Stage: wired.Transfers.Downloads, Revisions: deps.Remote.Revisions, Format: deps.Remote.RevisionFormat, Opener: deps.Remote.BlobDecoder,
-		Blobs: wired.Transfers.DownloadBlobs, Crypto: p.identity, Host: p.vaults, State: s.links,
-		Shares: assembly.NewReadShares(deps), Identity: p.identity, Chain: c.account,
-	})
+	fetch := fetchfile.NewFetchFile(fetchfile.Deps{Stage: wired.Pull.Downloads, Revisions: wired.Pull.Revisions, Format: wired.Pull.Format, Opener: wired.Pull.Opener,
+		Blobs: wired.Pull.Blobs, Crypto: p.identity, Host: p.vaults, State: s.links, Shares: deps.Sharing.NewReadShares(), Identity: p.identity, Chain: c.account})
 	downloads := downloadwire.New(assembly.NewDownloadUses(fetch, p.vaults, s.links, blobseal.GetReceivedBytes))
 	hub := shareinvite.NewHub()
-	invites := shareinvite.Deps{
-		Relay: cloud.NewRelay(address, newHTTPClient()), Health: p.getHealth(), Clock: p.clock, Identity: p.identity, Device: device.Host{},
-		Sharing: sharewire.NewFolderSharer(assembly.NewSharerUses(deps)), Receiving: sharewire.NewInvitationReceiver(assembly.NewReceiverUses(deps)),
-		Random: deps.Random, Server: address, IsSameAddress: cloud.IsSameAddress,
-	}
+	invites := shareinvite.Deps{Relay: cloud.NewRelay(address, newHTTPClient()), Health: p.getHealth(), Clock: p.clock, Identity: p.identity, Device: device.Host{},
+		Sharing: sharewire.NewFolderSharer(deps.Sharing.NewSharerUses()), Receiving: sharewire.NewInvitationReceiver(deps.Receiving.NewReceiverUses()),
+		Random: deps.Sharing.Read.Random, Server: address, IsSameAddress: cloud.IsSameAddress}
 	backend := NewBackend(deps).
 		WithInvites(invitewire.New(
 			invitewire.NewLinks(assembly.NewLinkUses(invites, hub)), invitewire.NewRequests(assembly.NewRequestUses(invites, hub)),
 			invitewire.NewJoins(assembly.NewJoinUses(invites, hub)),
 		)).
-		WithDeletions(s.removals, assembly.NewResolveDeletions(deps, wired)).
+		WithDeletions(s.removals, wired.Deletions.NewResolveDeletions()).
 		WithTransfers(s.links, s.links).
 		WithAccountData(accountdata.Deps{Identity: p.identity, Challenges: serverSide, Account: c.account, Deletion: keep})
-	life := lifecycle.NewLifecycle(lifecycle.Deps{
-		Pass: pass, Loop: loop, Stream: loops.IdleStream{}, Host: p.vaults, State: s.links, Clock: p.clock, IsUnreachable: cloud.IsUnreachable,
-	})
+	life := lifecycle.NewLifecycle(lifecycle.Deps{Pass: pass, Loop: loop, Stream: loops.IdleStream{}, Host: p.vaults, State: s.links, Clock: p.clock, IsUnreachable: cloud.IsUnreachable})
 	backend.Downloads = downloads
 	backend.Lifecycle.Use(life)
 	loopsOf := map[string]func(context.Context) error{
 		"sign-in": keep.Execute, "restore": watch.Execute,
 		"link": p.newLinkCourier(address).Execute,
-		"chain": chaincourier.NewLoop(chaincourier.Deps{
-			Identity: p.identity, Core: p.client, Chain: c.account, Health: p.getHealth(), Clock: p.clock, Sightings: s.account,
-			Endorse:    endorse.NewEndorse(assembly.NewEndorseDeps(deps)),
-			Boundaries: assembly.NewReadBoundaries(deps),
-		}, p.clock).Execute,
+		"chain": chaincourier.NewLoop(chaincourier.Deps{Identity: p.identity, Core: p.client, Chain: c.account, Health: p.getHealth(), Clock: p.clock, Sightings: s.account,
+			Endorse: endorse.NewEndorse(deps.Keys.NewEndorseDeps(deps.Sharing.NewReadShares())), Boundaries: deps.Keys.NewReadBoundaries()}, p.clock).Execute,
 		"share-invite": shareinvite.NewCourier(hub).Execute,
 		"downloads":    func(ctx context.Context) error { <-ctx.Done(); downloads.Close(); return ctx.Err() },
 		"lifecycle":    func(ctx context.Context) error { <-ctx.Done(); return errors.Join(ctx.Err(), life.Close()) },
-		"rotate":       rotatevaultkeys.NewLoop(rotatevaultkeys.LoopDeps{Deps: assembly.NewRotateDeps(deps), Health: p.getHealth()}, p.clock).Execute,
+		"rotate":       rotatevaultkeys.NewLoop(rotatevaultkeys.LoopDeps{Deps: deps.Keys.NewRotateDeps(), Health: p.getHealth()}, p.clock).Execute,
 		"sync":         loop.Execute,
 		"watch":        push.Execute,
 	}
@@ -240,10 +224,8 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 }
 
 func (p parts) newLinkCourier(address string) *linkcourier.Courier {
-	return linkcourier.NewCourier(linkcourier.Deps{
-		Core: p.client, Relay: cloud.NewRelay(address, newHTTPClient()),
-		Health: p.getHealth(), Clock: p.clock, Server: address, IsSameAddress: cloud.IsSameAddress,
-	})
+	return linkcourier.NewCourier(linkcourier.Deps{Core: p.client, Relay: cloud.NewRelay(address, newHTTPClient()), Health: p.getHealth(), Clock: p.clock, Server: address,
+		IsSameAddress: cloud.IsSameAddress})
 }
 
 func (p parts) getHealth() ports.Health { return besthealth.New(p.health, logging.Warn) }

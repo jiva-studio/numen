@@ -2,10 +2,11 @@ package synctest
 
 import (
 	"context"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
 )
 
@@ -24,7 +25,12 @@ func (e EpochClaim) GetChanges(ctx context.Context, vaultID []byte, sinceSeq uin
 }
 
 func (c *Computer) NewSyncVaultOver(revisions Revisions) *syncvault.SyncVault {
-	deps := c.SyncDeps()
-	deps.Remote.Revisions = cloud.NewRevisions(revisions)
-	return assembly.NewSyncVault(deps, c.WireDeps())
+	return c.NewSyncVaultOverHistory(cloud.NewRevisions(revisions))
+}
+
+// NewSyncVaultOverHistory returns the pass of the computer with every read and commit of revisions going through revisions.
+func (c *Computer) NewSyncVaultOverHistory(revisions ports.RevisionHistory) *syncvault.SyncVault {
+	deps, wired := c.SyncDeps(), c.WireDeps()
+	deps.Sharing.Revisions, deps.Recovery.Revisions, wired.Uploads.Revisions, wired.Pull.Revisions = revisions, revisions, revisions, revisions
+	return assembly.NewSyncVault(deps, wired)
 }

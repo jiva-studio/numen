@@ -56,7 +56,7 @@ func (f *passFixture) countUploads(path string) int {
 
 func TestPassCommitsTheRestOfABatchAndSkipsAFileTheStorageRejected(t *testing.T) {
 	f := newPassFixture(t)
-	f.commit.Fn = rejectScans
+	f.commit.Answer = rejectScans
 	f.addSmallFile("Scan.pdf", []byte("%PDF-1.7"))
 	f.addSmallFile("Groceries.md", []byte("milk"))
 	f.scan.Changes = []transfer.Change{{Path: "Scan.pdf", Hash: "scan-v1", Size: 8}, {Path: "Groceries.md", Hash: "milk", Size: 4}}
@@ -96,11 +96,11 @@ func TestPassCommitsTheRestOfABatchAndSkipsAFileTheStorageRejected(t *testing.T)
 
 func TestPassSendsARejectedFileAgainOnceItsContentChanges(t *testing.T) {
 	f := newPassFixture(t)
-	f.commit.Fn = rejectScans
+	f.commit.Answer = rejectScans
 	f.addSmallFile("Scan.pdf", []byte("%PDF-1.7"))
 	f.scan.Changes = []transfer.Change{{Path: "Scan.pdf", Hash: "scan-v1", Size: 8}}
 	f.runAgain(t)
-	f.commit.Fn = nil
+	f.commit.Answer = nil
 	f.commit.Outcomes = []ports.CommitOutcome{{
 		Path: "Scan.pdf", Status: transfer.Committed, FileID: []byte("scan"), RevID: []byte("rev"),
 		Record: transfer.FileRecord{FileID: []byte("scan"), Path: "Scan.pdf", HeadRev: []byte("rev")},

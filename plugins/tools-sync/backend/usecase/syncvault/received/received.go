@@ -36,22 +36,22 @@ type Deps struct {
 	Clock    ports.Clock
 }
 
-// SyncReceived runs one pass over a vault that receives a share.
-type SyncReceived struct {
+// SyncReceivedShares runs one pass over a vault that receives a share.
+type SyncReceivedShares struct {
 	receive  Receiver
 	health   ports.Health
 	progress ports.Statuses
 	clock    ports.Clock
 }
 
-// NewSyncReceived returns the use case over the dependencies.
-func NewSyncReceived(deps Deps) *SyncReceived {
-	return &SyncReceived{receive: deps.Receive, health: deps.Health, progress: deps.Progress, clock: deps.Clock}
+// NewSyncReceivedShares returns the use case over the dependencies.
+func NewSyncReceivedShares(deps Deps) *SyncReceivedShares {
+	return &SyncReceivedShares{receive: deps.Receive, health: deps.Health, progress: deps.Progress, clock: deps.Clock}
 }
 
 // Execute brings the files of the share into the vault, keeps its warnings and the time of the pass. It returns
 // share.ErrEnded, with the warning raised, once the owner ended the share.
-func (u *SyncReceived) Execute(ctx context.Context, id domain.VaultID) error {
+func (u *SyncReceivedShares) Execute(ctx context.Context, id domain.VaultID) error {
 	result, err := u.receive.Execute(ctx, id)
 	if errors.Is(err, share.ErrEnded) {
 		return errors.Join(err, u.raise(ctx, getKey(keyShareEnded, id), textShareEnded))
@@ -70,25 +70,25 @@ func (u *SyncReceived) Execute(ctx context.Context, id domain.VaultID) error {
 
 func getKey(key string, id domain.VaultID) string { return healthkey.Create(key, string(id)) }
 
-func (u *SyncReceived) raise(ctx context.Context, key, text string) error {
+func (u *SyncReceivedShares) raise(ctx context.Context, key, text string) error {
 	return u.health.Report(ctx, health.Item{Key: key, Severity: health.Warning, Text: text, Detail: "", Action: nil})
 }
 
-func (u *SyncReceived) reportShared(ctx context.Context, id domain.VaultID, conflicts, unverified int) error {
+func (u *SyncReceivedShares) reportShared(ctx context.Context, id domain.VaultID, conflicts, unverified int) error {
 	if err := u.toggle(ctx, getKey(keySharedConflicts, id), conflicts, getSharedConflictText(conflicts)); err != nil {
 		return err
 	}
 	return u.toggle(ctx, getKey(keySharedUnverified, id), unverified, "Some changes of this shared vault could not be verified")
 }
 
-func (u *SyncReceived) toggle(ctx context.Context, key string, count int, text string) error {
+func (u *SyncReceivedShares) toggle(ctx context.Context, key string, count int, text string) error {
 	if count == 0 {
 		return u.health.Clear(ctx, key)
 	}
 	return u.raise(ctx, key, text)
 }
 
-func (u *SyncReceived) reportUnsaved(ctx context.Context, id domain.VaultID, paths []string) error {
+func (u *SyncReceivedShares) reportUnsaved(ctx context.Context, id domain.VaultID, paths []string) error {
 	key := getKey(unsaved.Key, id)
 	if len(paths) == 0 {
 		return u.health.Clear(ctx, key)

@@ -4,11 +4,6 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/recovery"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/remote"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/sharing"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/transfers"
 	"net/http"
 	"sync"
 	"sync/atomic"
@@ -23,6 +18,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	domainsession "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	accountadapter "github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/account"
@@ -56,7 +52,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/subscription"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault/round"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/upload"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/errorwire"
 )
 
@@ -288,38 +283,52 @@ func (c *Computer) LocalChangesDeps() localchanges.Deps {
 }
 
 func (c *Computer) WireDeps() assembly.PassDeps {
-	wired := assembly.PassDeps{
-		Transfers: transfers.Deps{
-			BlobUploader: c.Cloud, BlobEncoder: blobseal.Cipher{}, Uploads: cloud.NewUploader(c.Cloud.BlobAPI, c.Clock.Now), UploadEntries: c.State,
-			DownloadBlobs: cloud.NewBlobs(c.Cloud.BlobAPI), DownloadEntries: c.State, Digests: digest.Sha256{}, LazyHeavy: c.LazyHeavy, Downloads: nil, Retries: c.retries,
+	revisions := cloud.NewRevisions(c.Cloud)
+	return assembly.PassDeps{
+		Passes: assembly.Passes{
+			Locker: c.State, State: c.State, Progress: c.State, Clock: c.Clock, Crypto: c.Account, Forget: c.State, Identity: c.Account, Chain: c.Cloud, Notes: c.Notes,
+			Pauses: c.State, Epochs: c.Cloud, Health: c.NewHealth(), Unrestored: c.State, Host: c.Host,
 		},
-		Pauses: c.State, Pending: c.State, Approvals: c.State, Absences: c.State, RemovalDelay: func() time.Duration { return RemovalDelay },
-		Conflicts: resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: c.Host}),
+		Deletions: c.getDeletions(),
+		Changes: assembly.Changes{
+			Host: c.Host, State: c.State, Sightings: c.State, Clock: c.Clock, Absences: c.State, RemovalDelay: func() time.Duration { return RemovalDelay },
+		},
+		Uploads: c.getUploads(revisions),
+		Downloads: c.getDownloads(),
+		Pull:      c.PullDeps(),
 	}
-	c.downloadsOnce.Do(func() { c.downloads = assembly.NewDownloads(c.SyncDeps(), wired) })
-	wired.Transfers.Downloads = c.downloads
-	return wired
+}
+
+func (c *Computer) getDeletions() assembly.Deletions {
+	return assembly.Deletions{Pending: c.State, Approvals: c.State, Health: c.NewHealth(), Clock: c.Clock}
+}
+
+func (c *Computer) getUploads(revisions ports.RevisionHistory) assembly.Uploads {
+	return assembly.Uploads{
+		Uploader: c.Cloud, Encoder: blobseal.Cipher{}, Uploads: cloud.NewUploader(c.Cloud.BlobAPI, c.Clock.Now), Entries: c.State, Digests: digest.Sha256{},
+		Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Identity: c.Account, Crypto: c.Account, Host: c.Host, Random: rand.Reader, Clock: c.Clock,
+	}
+}
+
+func (c *Computer) getDownloads() assembly.Downloads {
+	return assembly.Downloads{Blobs: cloud.NewBlobs(c.Cloud.BlobAPI), Decoder: blobseal.Cipher{}, Entries: c.State, Records: c.State, Host: c.Host, Digests: digest.Sha256{}}
+}
+
+func (c *Computer) getDownloadFile() *download.DownloadFile {
+	c.downloadsOnce.Do(func() { c.downloads = c.getDownloads().NewDownloads() })
+	return c.downloads
 }
 
 func (c *Computer) CommitDeps() commit.Deps {
-	wired := c.WireDeps()
-	deps := c.SyncDeps()
-	uploads := upload.NewUploadFile(upload.Deps{
-		Uploads: wired.Transfers.Uploads, Cipher: wired.Transfers.BlobEncoder, Entries: c.State, Crypto: c.Account, Host: c.Host, Random: rand.Reader, Digests: digest.Sha256{},
-	})
-	return commit.Deps{
-		Revisions: deps.Remote.Revisions, Format: deps.Remote.RevisionFormat, Blobs: wired.Transfers.BlobUploader, Sealer: wired.Transfers.BlobEncoder,
-		Identity: c.Account, Crypto: c.Account, Uploads: uploads, Random: rand.Reader, Clock: c.Clock,
-	}
+	return c.getUploads(cloud.NewRevisions(c.Cloud)).NewCommitDeps()
 }
 
 // PullDeps returns what the pull of a vault of the computer reads, writes and reports with.
 func (c *Computer) PullDeps() assembly.PullDeps {
-	wired, deps := c.WireDeps(), c.SyncDeps()
 	return assembly.PullDeps{
-		Revisions: deps.Remote.Revisions, Format: deps.Remote.RevisionFormat, Crypto: c.Account, Host: c.Host, State: c.State,
-		Unrestored: c.State, Guard: assembly.NewGuard(deps, wired), Clock: c.Clock, Health: c.NewHealth(), LazyHeavy: c.LazyHeavy,
-		Retries: c.retries, Blobs: wired.Transfers.DownloadBlobs, Opener: deps.Remote.BlobDecoder, Downloads: wired.Transfers.Downloads,
+		Revisions: cloud.NewRevisions(c.Cloud), Format: cloud.RevisionFormat{}, Crypto: c.Account, Host: c.Host, State: c.State,
+		Unrestored: c.State, Guard: c.getDeletions().NewGuard(), Clock: c.Clock, Health: c.NewHealth(), LazyHeavy: c.LazyHeavy,
+		Retries: c.retries, Blobs: cloud.NewBlobs(c.Cloud.BlobAPI), Opener: blobseal.Cipher{}, Downloads: c.getDownloadFile(),
 		Conflicts: resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: c.Host}),
 	}
 }
@@ -329,21 +338,29 @@ func (c *Computer) JoinDeps() join.Deps {
 }
 
 func (c *Computer) SyncDeps() assembly.Deps {
-	catalogSide := cloud.NewCatalog(c.Cloud, c.Cloud)
+	catalogSide, shares, revisions := cloud.NewCatalog(c.Cloud, c.Cloud), cloud.NewShares(c.Cloud, c.Cloud), cloud.NewRevisions(c.Cloud)
 	return assembly.Deps{
-		Crypto: c.Account, Identity: c.Account, Host: c.Host, Notes: c.Notes, Vaults: c.Vaults, State: c.State, Progress: c.State, Forget: c.State, Locker: c.State,
-		Health: c.NewHealth(), Clock: c.Clock, Random: rand.Reader,
-		Remote: remote.Deps{
-			CatalogAccess: catalogSide, CatalogFormat: cloud.CatalogFormat{}, Cloud: catalogSide, Challenges: c.Sessions, Chain: c.Cloud, Revisions: cloud.NewRevisions(c.Cloud),
-			RevisionFormat: cloud.RevisionFormat{}, BlobDecoder: blobseal.Cipher{}, Subscriptions: c.getSubscriptions(), Shop: c.Cloud,
+		Catalogs: assembly.Catalogs{
+			Access: catalogSide, Format: cloud.CatalogFormat{}, Chain: c.Cloud, Crypto: c.Account, Identity: c.Account, Host: c.Host, Links: c.State, Journals: c.State,
+			Cloud: catalogSide, Challenges: c.Sessions, Forget: c.State, Health: c.NewHealth(), Random: rand.Reader, Locker: c.State, Vaults: c.Vaults,
 		},
-		Sharing: sharing.Deps{
-			Shares: cloud.NewShares(c.Cloud, c.Cloud), ReaderChains: cloud.NewReaderChains(c.Cloud), Format: cloud.ShareFormat{}, RevisionFormat: cloud.RevisionFormat{},
-			States: c.State, Owned: c.State, Box: c.Account, Folders: c.Folders,
+		Listing: assembly.Listing{
+			Host: c.Host, State: c.State, Statuses: c.State, Crypto: c.Account, Locker: c.State, Cloud: catalogSide, Identity: c.Account, Chain: c.Cloud,
 		},
-		Restore: recovery.Deps{
+		Keys: assembly.Keys{
+			Catalog: catalogSide, CatalogFormat: cloud.CatalogFormat{}, Chain: c.Cloud, Crypto: c.Account, Identity: c.Account, Host: c.Host, Links: c.State,
+			Random: rand.Reader, Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Shares: shares, ShareFormat: cloud.ShareFormat{},
+		},
+		Sharing: c.ShareSources(),
+		Receiving: assembly.Receiving{
+			Shares: shares, ShareFormat: cloud.ShareFormat{}, RevisionFormat: cloud.RevisionFormat{}, Opener: blobseal.Cipher{}, Crypto: c.Account, Box: c.Account,
+			Identity: c.Account, Host: c.Host, Notes: c.Notes, State: c.State, Statuses: c.State, Vaults: c.Vaults, Folders: c.Folders, Clock: c.Clock, Locker: c.State,
+		},
+		Billing: assembly.Billing{Subscriptions: c.getSubscriptions(), Shop: c.Cloud, Identity: c.Account, Health: c.NewHealth()},
+		Recovery: assembly.Recovery{
 			Address: c.Server.URL, Epochs: c.Cloud, Mirror: c.State, Catalog: catalogSide, CatalogFormat: cloud.CatalogFormat{}, BlobLocations: cloud.NewBlobs(c.Cloud.BlobAPI),
-			Unrestored: c.State,
+			Unrestored: c.State, Chain: c.Cloud, Identity: c.Account, Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Crypto: c.Account, Host: c.Host,
+			State: c.State, Clock: c.Clock,
 		},
 	}
 }
@@ -423,7 +440,7 @@ func (c *Computer) RestoreDeps() restore.Deps {
 		Address: c.Server.URL, Epochs: c.Cloud, Mirror: c.State, Catalog: cloud.NewCatalog(c.Cloud, c.Cloud), CatalogFormat: cloud.CatalogFormat{},
 		Chain: c.Cloud, Identity: c.Account, Revisions: cloud.NewRevisions(c.Cloud),
 		RevisionFormat: cloud.RevisionFormat{}, Blobs: cloud.NewBlobs(c.Cloud.BlobAPI), Crypto: c.Account, Host: c.Host, State: c.State, Commit: commit.NewCommitRevisions(c.CommitDeps()),
-		Remove: commit.NewCommitRemovals(c.CommitDeps()), Clock: c.Clock, Unrestored: c.State, Shares: assembly.NewReadShares(c.SyncDeps()),
+		Remove: commit.NewCommitRemovals(c.CommitDeps()), Clock: c.Clock, Unrestored: c.State, Shares: readshares.NewReadShares(c.ShareSources().Read),
 	}
 }
 

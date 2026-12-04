@@ -234,7 +234,7 @@ func TestPassRunSecondPullAndFinish(t *testing.T) {
 			Status: transfer.Committed,
 			Record: transfer.FileRecord{FileID: []byte{1}, Path: "a.md", BaseHash: note.Hash([]byte("hi"))},
 		}}
-		f.pull.Fn = func(call int, _ ports.PullInput) (restore.PullResult, error) {
+		f.pull.Answer = func(call int, _ ports.PullInput) (restore.PullResult, error) {
 			if call == 1 {
 				return restore.PullResult{Verdict: restore.Same, Resolved: []string{"r1.md"}}, nil
 			}
@@ -258,7 +258,7 @@ func TestPassRunSecondPullAndFinish(t *testing.T) {
 		f.addSmallFile("a.md", []byte("hi"))
 		f.commit.Outcomes = []ports.CommitOutcome{{Path: "a.md", Status: transfer.Committed}}
 		wantErr := errors.New("second pull failed")
-		f.pull.Fn = func(call int, _ ports.PullInput) (restore.PullResult, error) {
+		f.pull.Answer = func(call int, _ ports.PullInput) (restore.PullResult, error) {
 			if call == 2 {
 				return restore.PullResult{}, wantErr
 			}

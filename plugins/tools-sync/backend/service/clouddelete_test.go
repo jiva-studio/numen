@@ -93,7 +93,7 @@ func TestStopSyncingVault_ClosesTheSharesAndKeepsTheVaultLinkedWhenTheServerRefu
 		t.Fatal(err)
 	}
 	deps := w.c.SyncDeps()
-	deps.Remote.Cloud = failingCloud{CloudVaults: deps.Remote.Cloud, err: errors.New("the server is away")}
+	deps.Catalogs.Cloud = failingCloud{CloudVaults: deps.Catalogs.Cloud, err: errors.New("the server is away")}
 	backend := service.NewBackend(deps)
 
 	_, err := backend.Vaults.StopSyncingVault(t.Context(), api.StopSyncingVaultRequest{VaultID: "Test", DeleteCloudCopy: true})

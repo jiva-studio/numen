@@ -12,7 +12,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/remote"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/clock"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/hoststore"
@@ -216,7 +215,7 @@ func TestRuntimeHelpers_ConstructLinkCourierRotateDepsAndHealth(t *testing.T) {
 	if got := p.getHealth(); got == nil {
 		t.Error("getHealth returned nil")
 	}
-	got := assembly.NewRotateDeps(assembly.Deps{Remote: remote.Deps{CatalogFormat: cloud.CatalogFormat{}}, Random: loops.NewRandom()})
+	got := assembly.Keys{CatalogFormat: cloud.CatalogFormat{}, Random: loops.NewRandom()}.NewRotateDeps()
 	if got.Format == nil || got.Random == nil {
 		t.Errorf("NewRotateDeps returned zero fields: %+v", got)
 	}

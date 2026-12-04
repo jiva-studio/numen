@@ -334,7 +334,7 @@ func TestPassSendFilesAndSendBatchAndEditsOverRemovals(t *testing.T) {
 			changes[i] = transfer.Change{Path: p, Size: 1}
 			f.addSmallFile(p, []byte("x"))
 		}
-		f.commit.Fn = func(call int, in ports.CommitInput) ([]ports.CommitOutcome, error) {
+		f.commit.Answer = func(call int, in ports.CommitInput) ([]ports.CommitOutcome, error) {
 			out := make([]ports.CommitOutcome, len(in.Files))
 			for i, fl := range in.Files {
 				status := transfer.Committed
@@ -394,7 +394,7 @@ func TestPassSendFilesAndSendBatchAndEditsOverRemovals(t *testing.T) {
 		f.addSmallFile("clash.md", []byte("c"))
 		f.addSmallFile("stale.md", []byte("s"))
 
-		f.commit.Fn = func(call int, in ports.CommitInput) ([]ports.CommitOutcome, error) {
+		f.commit.Answer = func(call int, in ports.CommitInput) ([]ports.CommitOutcome, error) {
 			if call == 1 {
 				return []ports.CommitOutcome{
 					{Path: "pruned.md", Status: transfer.ParentMismatch, Head: nil},
@@ -454,7 +454,7 @@ func TestPassSendFilesAndSendBatchAndEditsOverRemovals(t *testing.T) {
 		f := newFixture(t)
 		f.addSmallFile("a.md", []byte("a"))
 		wantErr := errors.New("second commit failed")
-		f.commit.Fn = func(call int, _ ports.CommitInput) ([]ports.CommitOutcome, error) {
+		f.commit.Answer = func(call int, _ ports.CommitInput) ([]ports.CommitOutcome, error) {
 			if call == 1 {
 				return []ports.CommitOutcome{{Path: "a.md", Status: transfer.ParentMismatch, Head: nil}}, nil
 			}
@@ -578,13 +578,13 @@ func TestPassOpenVaultAndReadBody(t *testing.T) {
 	})
 }
 
-func TestPushExecuteSendsAgainUnderTheNewKeys(t *testing.T) {
+func TestPushExecute_SendsAgainWithTheNewKeys(t *testing.T) {
 	t.Run("Execute refreshes shares and retries push on StaleEpoch", func(t *testing.T) {
 		f := newFixture(t)
 		f.scan.Changes = []transfer.Change{{Path: "s/a.md", Size: 1}}
 		f.addSmallFile("s/a.md", []byte("a"))
 		f.shares.Shares = []share.Root{{ID: []byte{5}, Folder: "s", Epoch: 2}}
-		f.commit.Fn = func(call int, in ports.CommitInput) ([]ports.CommitOutcome, error) {
+		f.commit.Answer = func(call int, in ports.CommitInput) ([]ports.CommitOutcome, error) {
 			if call == 1 {
 				return []ports.CommitOutcome{{Path: "s/a.md", Status: transfer.StaleEpoch}}, nil
 			}

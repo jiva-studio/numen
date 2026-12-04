@@ -98,7 +98,7 @@ type attempt struct {
 // with the files every pull resolved. A pass whose removals wait for an answer, or whose server went back or holds
 // another history, does not go on.
 func (u *Prepare) Execute(ctx context.Context, in ports.PullInput) (restore.PullResult, bool, error) {
-	a := &attempt{in: in, pulled: restore.PullResult{}, resolved: nil}
+	a := &attempt{in: in, pulled: restore.PullResult{Verdict: 0, EpochID: nil, Applied: nil, Conflicts: nil, Unverified: 0, Resolved: nil, Unsaved: nil}, resolved: nil}
 	if err := u.deps.Sweep.Sweep(ctx, in.VaultID); err != nil {
 		return a.pulled, false, err
 	}

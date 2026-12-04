@@ -10,7 +10,8 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/deletions"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/listheads"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/listvaults"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/accountwire"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/downloadwire"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/invitewire"
@@ -36,22 +37,19 @@ type Backend struct {
 
 // NewBackend returns the backend over the dependencies of a pass.
 func NewBackend(deps assembly.Deps) *Backend {
-	heads := listheads.NewListHeads(listheads.Deps{
-		Keys:  catalog.NewListVaultKeys(assembly.NewCatalogDeps(deps)),
-		Heads: restore.NewListVaultHeads(restore.HeadDeps{Identity: deps.Identity, Chain: deps.Remote.Chain, Revisions: deps.Remote.Revisions, RevisionFormat: deps.Remote.RevisionFormat}),
-	})
-	listing := assembly.NewListing(deps)
+	heads := listheads.NewListHeads(listheads.Deps{Keys: catalog.NewListVaultKeys(deps.Catalogs.NewCatalogDeps()), Heads: deps.Keys.NewListVaultHeads()})
+	listing := deps.Listing.NewListing()
 	return &Backend{
 		Lifecycle: lifecyclewire.New(), Downloads: nil, Invites: nil, listing: listing,
 		Vaults: vaultwire.New(
-			vaultwire.NewVaultList(assembly.NewVaultListUses(deps, listing)),
-			vaultwire.NewConnections(assembly.NewConnectionUses(deps, heads)),
-			vaultwire.NewRemovals(assembly.NewRemovalUses(deps)),
+			vaultwire.NewVaultList(deps.Listing.NewVaultListUses(listing)),
+			vaultwire.NewConnections(deps.Catalogs.NewConnectionUses(heads)),
+			vaultwire.NewRemovals(deps.Catalogs.NewRemovalUses(share.NewCloseShares(deps.Sharing.NewShareDeps()))),
 		),
-		Shares:         sharewire.New(assembly.NewShareUses(deps)),
-		ReceivedShares: sharewire.NewReceivedShares(assembly.NewReceivedUses(deps)),
-		Subscription:   subscriptionwire.New(assembly.NewSubscriptionUses(deps)),
-		Payments:       subscriptionwire.NewPayments(assembly.NewPaymentUses(deps)),
+		Shares:         sharewire.New(deps.Sharing.NewShareUses(deps.Listing.Host)),
+		ReceivedShares: sharewire.NewReceivedShares(receive.NewListReceivedShares(deps.Receiving.NewReceiveDeps()), deps.Catalogs.NewLeave()),
+		Subscription:   subscriptionwire.New(deps.Billing.NewSubscriptionUses()),
+		Payments:       subscriptionwire.NewPayments(deps.Billing.NewPaymentUses()),
 		Account:        accountwire.New(),
 	}
 }
