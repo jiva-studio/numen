@@ -268,7 +268,7 @@ func TestClientTransportAndResponseErrors(t *testing.T) {
 		{"Write", func() error { _, err := rpcClient.Files.Write(ctx, "a.md", []byte("x"), domain.FileStat{}); return err }()},
 		{"Create", rpcClient.Files.Create(ctx, "a.md", []byte("x"))},
 		{"Lock", func() error { _, err := rpcClient.Files.Lock(ctx); return err }()},
-		{"Scan", rpcClient.Vaults.Scan(ctx, []string{"a.md"})},
+		{"Scan", rpcClient.Files.Scan(ctx, []string{"a.md"})},
 		{"GetNotes", func() error { _, err := rpcClient.Notes.GetNotes(ctx, []string{"a.md"}); return err }()},
 		{"GetTypes", func() error { _, err := rpcClient.Notes.GetTypes(ctx, []string{"a.md"}); return err }()},
 		{"ListNamedPaths", func() error { _, err := rpcClient.Notes.ListNamedPaths(ctx, "a"); return err }()},
@@ -369,7 +369,7 @@ func TestClientReadCreateScanLookupCacheAndEnv(t *testing.T) {
 	if err := client.Files.Create(ctx, "a.md", []byte("x")); err != nil {
 		t.Errorf("Create error = %v", err)
 	}
-	if err := client.Vaults.Scan(ctx, []string{"a.md"}); err != nil {
+	if err := client.Files.Scan(ctx, []string{"a.md"}); err != nil {
 		t.Errorf("Scan error = %v", err)
 	}
 	types, err := client.Notes.GetTypes(ctx, []string{"a.md"})
