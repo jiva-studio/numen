@@ -209,6 +209,10 @@ const (
 	linkDangling
 )
 
+// repairAttempts bounds how often a note that another program keeps saving is
+// read again before its link is left reaching nothing.
+const repairAttempts = 3
+
 func (u Move) repair(
 	ctx context.Context, v domain.Vault, in string, address domain.Address, destination string,
 ) (linkState, error) {
@@ -222,6 +226,23 @@ func (u Move) repair(
 	if err != nil {
 		return linkUntouched, err
 	}
+	writer, err := u.writers.OpenNoteWriter(v)
+	if err != nil {
+		return linkUntouched, err
+	}
+	for range repairAttempts {
+		state, err := rewriteNote(ctx, reader, writer, in, address, destination)
+		if !errors.Is(err, edit.ErrStale) {
+			return state, err
+		}
+	}
+	return linkDangling, nil
+}
+
+func rewriteNote(
+	ctx context.Context, reader vaultport.VaultReader, writer vaultport.NoteWriter,
+	in string, address domain.Address, destination string,
+) (linkState, error) {
 	raw, err := reader.Read(ctx, in)
 	if errors.Is(err, edit.ErrNotExist) {
 		// The note that wrote the link went between the backlinks being read
@@ -231,8 +252,8 @@ func (u Move) repair(
 	if err != nil {
 		return linkUntouched, fmt.Errorf("%s cannot be read: %w", in, err)
 	}
-	doc, err := markdown.Open(raw)
-	if err != nil {
+	doc, isParsed := parseNote(raw)
+	if !isParsed {
 		// A note whose frontmatter cannot be read is never written, and the
 		// link it holds is left reaching nothing.
 		return linkDangling, nil
@@ -245,19 +266,21 @@ func (u Move) repair(
 	if err != nil {
 		return linkUntouched, err
 	}
-	moved := inBlock + inProse
-	if moved == 0 {
+	if inBlock+inProse == 0 {
 		return linkUntouched, nil
 	}
-
-	writer, err := u.writers.OpenNoteWriter(v)
-	if err != nil {
-		return linkUntouched, err
-	}
-	if _, err := writer.Write(ctx, in, doc.Bytes(), domain.FileStat{}); err != nil {
+	// The writer lock orders only the writers of this process. The hash of the
+	// bytes read makes a save by another program since the read a stale write.
+	baseline := domain.FileStat{Path: in, Hash: domain.HashContent(raw)}
+	if _, err := writer.Write(ctx, in, doc.Bytes(), baseline); err != nil {
 		return linkUntouched, err
 	}
 	return linkRepaired, nil
+}
+
+func parseNote(raw []byte) (*markdown.Document, bool) {
+	doc, err := markdown.Open(raw)
+	return doc, err == nil
 }
 
 func (u Move) updateIndex(ctx context.Context, v domain.Vault, paths ...string) error {
