@@ -10,6 +10,7 @@ import (
 	_ "image/gif"  // a scan saved as GIF
 	_ "image/jpeg" // a scan saved as JPEG
 	_ "image/png"  // a scan saved as PNG
+	"math"
 	"path"
 	"strings"
 	"sync"
@@ -28,6 +29,10 @@ import (
 // ErrUnreadable is a file that opens as no document the plugin reads.
 var ErrUnreadable = errors.New("the file opens as no document")
 
+// maxPixels bounds a page the plugin holds in memory, four bytes a pixel: an image above it is refused and a PDF page
+// is drawn at a lower DPI.
+const maxPixels = 128 << 20
+
 // Reader opens documents. It starts one PDFium worker with the first PDF and keeps it for its
 // life.
 type Reader struct {
@@ -44,6 +49,14 @@ func NewReader() *Reader {
 func (r *Reader) Open(filePath string, raw []byte) (recognition.Document, error) {
 	if strings.EqualFold(path.Ext(filePath), ".pdf") {
 		return r.openPDF(raw)
+	}
+	declared, _, err := image.DecodeConfig(bytes.NewReader(raw))
+	if err != nil {
+		return nil, fmt.Errorf("%w: %s: %w", ErrUnreadable, filePath, err)
+	}
+	if int64(declared.Width)*int64(declared.Height) > maxPixels {
+		return nil, fmt.Errorf("%w: %s: %d x %d pixels is over the limit of %d", ErrUnreadable, filePath,
+			declared.Width, declared.Height, maxPixels)
 	}
 	drawing, _, err := image.Decode(bytes.NewReader(raw))
 	if err != nil {
@@ -162,9 +175,14 @@ func (d *pdf) RenderPage(index, dpi int) (image.Image, error) {
 	if index < 0 || index >= d.pages {
 		return nil, fmt.Errorf("pdf: page %d of %d", index, d.pages)
 	}
+	page := requests.Page{ByIndex: &requests.PageByIndex{Document: d.ref, Index: index}, ByReference: nil}
+	dpi, err := d.fitDPI(page, dpi)
+	if err != nil {
+		return nil, fmt.Errorf("pdf: page %d: %w", index, err)
+	}
 	rendered, err := d.worker.RenderPageInDPI(&requests.RenderPageInDPI{
 		DPI:         dpi,
-		Page:        requests.Page{ByIndex: &requests.PageByIndex{Document: d.ref, Index: index}, ByReference: nil},
+		Page:        page,
 		RenderFlags: 0,
 		RenderForm:  false,
 		Document:    nil,
@@ -176,11 +194,26 @@ func (d *pdf) RenderPage(index, dpi int) (image.Image, error) {
 	}
 	// The library draws over memory it owns, so the pixels are copied out before it is given back.
 	defer rendered.Cleanup()
-	page, isRGBA := rendered.Result.RenderedImage.(*image.RGBA)
+	drawing, isRGBA := rendered.Result.RenderedImage.(*image.RGBA)
 	if !isRGBA {
 		return nil, fmt.Errorf("pdf: page %d was drawn as %T", index, rendered.Result.RenderedImage)
 	}
-	out := image.NewRGBA(page.Bounds())
-	copy(out.Pix, page.Pix)
+	out := image.NewRGBA(drawing.Bounds())
+	copy(out.Pix, drawing.Pix)
 	return out, nil
+}
+
+func (d *pdf) fitDPI(page requests.Page, dpi int) (int, error) {
+	for dpi > 0 {
+		size, err := d.worker.GetPageSizeInPixels(&requests.GetPageSizeInPixels{Page: page, DPI: dpi, Crop: nil})
+		if err != nil {
+			return 0, fmt.Errorf("%w: %w", ErrUnreadable, err)
+		}
+		pixels := float64(size.Width) * float64(size.Height)
+		if pixels <= maxPixels {
+			return dpi, nil
+		}
+		dpi = min(dpi-1, int(float64(dpi)*math.Sqrt(maxPixels/pixels)))
+	}
+	return 0, fmt.Errorf("%w: the page is over the limit of %d pixels at any DPI", ErrUnreadable, maxPixels)
 }
