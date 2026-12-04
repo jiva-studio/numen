@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"image"
+	"sync/atomic"
 	"testing"
 
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/scan"
@@ -212,5 +213,67 @@ func TestUpdateSettingsReportsCloseError(t *testing.T) {
 
 	if len(reporter.errs) != 1 || !errors.Is(reporter.errs[0], closeErr) {
 		t.Fatalf("reported close errors = %v, want [%v]", reporter.errs, closeErr)
+	}
+}
+
+// blockingRecognizer holds Recognize until release is closed and records whether it was closed meanwhile.
+type blockingRecognizer struct {
+	started, release chan struct{}
+	closed           atomic.Bool
+	closedDuringRun  atomic.Bool
+}
+
+func (b *blockingRecognizer) Close() error {
+	b.closed.Store(true)
+	return nil
+}
+
+func (b *blockingRecognizer) GetRecognitionModel() scan.Model { return scan.Model{} }
+
+func (b *blockingRecognizer) Recognize(context.Context, image.Image) ([]scan.Block, error) {
+	close(b.started)
+	<-b.release
+	b.closedDuringRun.Store(b.closed.Load())
+	return nil, nil
+}
+
+func TestUpdateSettingsKeepsARecognizerInUseOpen(t *testing.T) {
+	running := &blockingRecognizer{started: make(chan struct{}), release: make(chan struct{})}
+	var openedWith []settings.Config
+	models := newHolder(func(_ context.Context, cfg settings.Config) (Recognizer, error) {
+		openedWith = append(openedWith, cfg)
+		if len(openedWith) == 1 {
+			return running, nil
+		}
+		return fakeRecognizer{}, nil
+	})
+	engine, err := models.GetEngine(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error)
+	go func() {
+		_, err := engine.Recognize(t.Context(), nil)
+		done <- err
+	}()
+	<-running.started
+
+	models.UpdateSettings(map[string]string{"dpi": "601"})
+	close(running.release)
+	if err := <-done; err != nil {
+		t.Fatalf("Recognize() = %v", err)
+	}
+
+	if running.closedDuringRun.Load() {
+		t.Fatal("UpdateSettings closed the recognizer while Recognize was running on it")
+	}
+	if !running.closed.Load() {
+		t.Fatal("the replaced recognizer stayed open after the recognition on it returned")
+	}
+	if _, err := models.GetEngine(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if len(openedWith) != 2 || openedWith[1].Recognize.DPI != 601 {
+		t.Fatalf("opened with %+v, want a second recognizer opened at 601 DPI", openedWith)
 	}
 }
