@@ -395,4 +395,21 @@ func TestWriterLifecycleAndFailures(t *testing.T) {
 	}
 }
 
+func TestABookWhoseReadingPanicsIsReportedAsUnreadable(t *testing.T) {
+	files := hosttest.New("vault")
+	texts := hosttest.NewTexts("vault", pluginID)
+	texts.SetStore(pluginID, files.Store())
+	queue := hosttest.NewQueue()
+	// Every call on a nil Vault panics with a nil pointer dereference.
+	broken := func(domain.VaultID) Vault { return struct{ Vault }{Vault: nil} }
+	server := NewWriter(broken, textsOf(texts), storeOf(files), queue, noReport)
+	t.Cleanup(server.Close)
+
+	createText(t, server, Request{Vault: "vault", Path: "broken.epub"})
+
+	if tasks := queue.ListTasks(); len(tasks) != 1 || !strings.Contains(tasks[0].FailureReason, errUnreadable.Error()) {
+		t.Errorf("tasks = %+v, want one failed as unreadable", tasks)
+	}
+}
+
 func noReport(string, error) {}
