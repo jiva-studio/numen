@@ -195,6 +195,17 @@ func (extensionTypes) GetContentType(name string) domain.ContentType {
 
 func (extensionTypes) ListExtensions(domain.ContentType) []string { return nil }
 
+// pdfReader is a set of plugins whose one reader opens PDF files.
+type pdfReader struct{}
+
+func (pdfReader) ListReaderTypes() []domain.ContentType {
+	return []domain.ContentType{"application/pdf"}
+}
+
+func getReaderCatalog() searchquerydomain.Catalog {
+	return searchquerydomain.CreateCatalog(searchquerydomain.ListKinds(pdfReader{}.ListReaderTypes()))
+}
+
 func (w world) newFind(model texts) *searchquery.FindSearchResults {
 	return searchquerytest.New(w.newDeps(model))
 }
@@ -220,11 +231,11 @@ func (w world) newCountedFind(model texts) (*searchquery.FindSearchResults, *cou
 func (w world) newDeps(model texts) searchquerytest.Deps {
 	search := w.db.ChunkSearch()
 	deps := searchquerytest.Deps{
-		Parser: celquery.NewParser(searchquerydomain.DefaultLimits()), Clock: newClock(),
+		Parser: celquery.NewParser(searchquerydomain.DefaultLimits()), Clock: newClock(), GetCatalog: getReaderCatalog,
 		Evaluate: searchquery.EvaluateQueryDeps{
 			Documents: search, Vectors: search, Places: search, Contents: w.db.NoteQueryReads(), Links: w.db.NoteQueryReads(),
 			Matcher: wordmatch.NewMatcher(),
-			Readers: vaultreader.Readers{}, Floors: fixedFloor(testFloor), ContentTypes: extensionTypes{},
+			Readers: vaultreader.Readers{}, Floors: fixedFloor(testFloor), ContentTypes: extensionTypes{}, ReaderTypes: pdfReader{},
 		},
 	}
 	if model != nil {

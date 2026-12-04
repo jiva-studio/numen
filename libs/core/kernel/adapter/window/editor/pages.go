@@ -197,7 +197,7 @@ func (s pageSet) serveVaultAsset(w http.ResponseWriter, r *http.Request, unescap
 		return false
 	}
 	defer closeAndReport(s.window.Window.AddTask, opened.Body)
-	setAssetHeaders(w.Header(), opened.MediaType)
+	setAssetHeaders(w.Header(), opened)
 	http.ServeContent(w, r, path.Base(opened.Path), opened.ModTime, opened.Body)
 	return true
 }

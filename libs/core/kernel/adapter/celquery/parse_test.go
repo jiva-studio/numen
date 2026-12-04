@@ -11,18 +11,24 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/celquery"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
+
+func getReaderCatalog() searchquery.Catalog {
+	return searchquery.CreateCatalog(searchquery.ListKinds([]domain.ContentType{"application/pdf", "application/epub+zip"}))
+}
 
 func parse(text string) (searchquery.Query, error) {
 	limits := searchquery.DefaultLimits()
 	if err := searchquery.CheckQueryText(text, limits); err != nil {
 		return searchquery.Query{}, err
 	}
-	raw, err := celquery.NewParser(limits).ParseQuery(text, searchquery.GetBuiltinCatalog())
+	catalog := getReaderCatalog()
+	raw, err := celquery.NewParser(limits).ParseQuery(text, catalog)
 	if err != nil {
 		return searchquery.Query{}, err
 	}
-	return searchquery.Normalize(raw, limits, time.UTC)
+	return searchquery.Normalize(raw, catalog.Kinds, limits, time.UTC)
 }
 
 func getProblems(t *testing.T, text string) []searchquery.Problem {
@@ -173,7 +179,7 @@ func TestAnUnknownKindListsTheKinds(t *testing.T) {
 	if len(problems) != 1 {
 		t.Fatalf("problems %+v", problems)
 	}
-	for _, kind := range searchquery.ListKinds() {
+	for _, kind := range getReaderCatalog().Kinds {
 		if !strings.Contains(problems[0].Message, `"`+kind+`"`) {
 			t.Errorf("the message %q does not name %s", problems[0].Message, kind)
 		}

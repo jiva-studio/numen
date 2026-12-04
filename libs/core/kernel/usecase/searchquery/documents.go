@@ -14,6 +14,7 @@ type documentReader struct {
 	lister       DocumentQueries
 	contents     NoteContents
 	contentTypes contenttypeport.ContentTypeTable
+	readerTypes  []domain.ContentType
 	req          *searchquery.Evaluation
 	warnings     *warnings
 	sets         []map[string]bool
@@ -32,6 +33,9 @@ func newDocumentReader(u *EvaluateQuery, req *searchquery.Evaluation, warns *war
 	reader := &documentReader{
 		lister: u.documents, contents: u.contents, contentTypes: u.contentTypes, req: req, warnings: warns, calls: calls,
 		documents: map[string]searchquery.Document{},
+	}
+	if u.readerTypes != nil {
+		reader.readerTypes = u.readerTypes.ListReaderTypes()
 	}
 	if u.links != nil {
 		reader.links = &linkFinder{links: u.links, req: req}
@@ -101,7 +105,7 @@ func (r *documentReader) listCandidateDocuments(ctx context.Context) ([]searchqu
 }
 
 func (r *documentReader) fillKind(d searchquery.Document) searchquery.Document {
-	d.Kind = searchquery.GetKind(d.SourceKind, r.contentTypes.GetContentType(d.Path))
+	d.Kind = searchquery.GetKind(d.SourceKind, r.contentTypes.GetContentType(d.Path), r.readerTypes)
 	d.Title = searchquery.GetTitle(d.Path, d.Title)
 	d.IsInSet = r.getMembership(d.Path)
 	r.documents[d.Path] = d
@@ -114,7 +118,7 @@ func (r *documentReader) getDocument(path string, sourceKind domain.SourceKind) 
 	}
 	d := searchquery.Document{
 		Path: path, Title: searchquery.GetTitle(path, ""), SourceKind: sourceKind,
-		Kind: searchquery.GetKind(sourceKind, r.contentTypes.GetContentType(path)),
+		Kind: searchquery.GetKind(sourceKind, r.contentTypes.GetContentType(path), r.readerTypes),
 	}
 	d.IsInSet = r.getMembership(path)
 	return r.calls.withCalls(d)

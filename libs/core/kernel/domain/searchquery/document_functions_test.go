@@ -181,7 +181,7 @@ func TestEqualSetConditionsShareOneIndex(t *testing.T) {
 func TestADateOperandIsReadInTheZoneOfTheQuery(t *testing.T) {
 	zone := getZone(t, "Europe/Moscow")
 	raw := newCompare(searchquery.AttributeModified, searchquery.ComparisonGreaterOrEqual, searchquery.Value{Kind: searchquery.ValueDate, Text: "2026-01-01"})
-	q, err := searchquery.Normalize(raw, searchquery.DefaultLimits(), zone)
+	q, err := searchquery.Normalize(raw, nil, searchquery.DefaultLimits(), zone)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -201,7 +201,7 @@ func TestADateOperandIsReadInTheZoneOfTheQuery(t *testing.T) {
 
 func TestAnInvalidDateAndAnEmptyKeyAreProblems(t *testing.T) {
 	bad := newCompare(searchquery.AttributeModified, searchquery.ComparisonLess, searchquery.Value{Kind: searchquery.ValueDate, Text: "2026-13-01", Position: searchquery.Position{Line: 1, Column: 17}})
-	_, err := searchquery.Normalize(newAnd(bad, newHasProperty(" ")), searchquery.DefaultLimits(), time.UTC)
+	_, err := searchquery.Normalize(newAnd(bad, newHasProperty(" ")), nil, searchquery.DefaultLimits(), time.UTC)
 	parseError, ok := errors.AsType[*searchquery.ParseError](err)
 	if !ok || len(parseError.Problems) != 2 {
 		t.Fatalf("returned %v, want two problems", err)
