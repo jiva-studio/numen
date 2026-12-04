@@ -149,11 +149,11 @@ func NewKeep(deps Deps) *Keep {
 // Execute runs until ctx ends and returns its error.
 func (u *Keep) Execute(ctx context.Context) error {
 	for {
-		wait, isSignedIn := u.signIn(ctx)
+		wait := u.signIn(ctx)
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if !isSignedIn {
+		if u.failures > 0 {
 			if err := u.deps.Clock.Wait(ctx, wait); err != nil {
 				return err
 			}
@@ -165,14 +165,14 @@ func (u *Keep) Execute(ctx context.Context) error {
 	}
 }
 
-func (u *Keep) signIn(ctx context.Context) (time.Duration, bool) {
+func (u *Keep) signIn(ctx context.Context) time.Duration {
 	current, err := u.joinSignIn(ctx)
 	if err != nil {
-		return u.raise(ctx, err), false
+		return u.raise(ctx, err)
 	}
 	u.failures = 0
 	u.clearItems(ctx)
-	return max(current.ExpiresAt.Sub(u.deps.Clock.Now())-renewBeforeExpiry, shortestRenewal), true
+	return max(current.ExpiresAt.Sub(u.deps.Clock.Now())-renewBeforeExpiry, shortestRenewal)
 }
 
 // waitRenewal waits until the session is due for renewal, or until a call finds the session refused and cannot sign in
