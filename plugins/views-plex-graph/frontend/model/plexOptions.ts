@@ -1,7 +1,8 @@
 /**
  * The options a plex tab hands its plex: the look settings, set in the window's type.
  */
-import { optionsForType, resolveOptions, type PlexOptionsInput } from '../plex'
+import { resolveOptions, type PlexOptionsInput } from '../lib/layout/arrange'
+import { optionsForType } from '../plex'
 import type { PlexLook } from '../types'
 
 /** The look at the type size `type`. */

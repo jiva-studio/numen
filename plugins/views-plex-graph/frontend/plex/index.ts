@@ -1,6 +1,12 @@
-/** A graph of notes drawn as a plex, and the relations its edges run between. */
-export { default as Plex } from './ui/Plex.vue'
+/** The drawing of an arranged plex: its notes, the lines between them and the views placed at them, and how it moves from one frame to the next. */
+export { default as PlexView } from './ui/render/PlexView.vue'
+export type { PlexPending } from './ui/render/props'
+export { DEFAULT_BEHAVIOR, getBehavior, getInputStrategies, hasTouchPointer, type PlexBehavior } from './model/behavior'
+export type { ReachStrategy } from './model/interaction/reachStrategy'
+export type { ShowStrategy } from './model/interaction/destination'
+export { useFreeSpace } from './model/sizing/room'
+export type { PlexType, Probe } from './model/sizing/measure'
 export { getOptionsForType as optionsForType, useTypeSize } from './model/sizing/plexScale'
-export { resolveOptions, type PlexOptionsInput } from '../lib/layout/arrange'
-export { getInputStrategies, hasTouchPointer } from './model/behavior'
+export { usePlexTransition, type Clock } from './model/transition'
+export { useWidgetRooms } from './model/useWidgetRooms'
 export { useDrawnWidgets } from './model/useDrawnWidgets'

@@ -9,12 +9,12 @@ import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import Plex from './Plex.vue'
-import { byHandle, createLongPressStrategy } from '../model/interaction/reachStrategy'
-import { byDoubleClick, createDoubleTapStrategy } from '../model/interaction/destination'
-import { APART, TAP } from '../model/interaction/touchTiming'
-import { LONG_PRESS_DELAY } from '../model/interaction/longPress'
-import { build } from '../../lib/layout/fixtures/build'
-import { fixedViewport } from '../../lib/layout/fixtures/viewport'
+import { byHandle, createLongPressStrategy } from '../plex/model/interaction/reachStrategy'
+import { byDoubleClick, createDoubleTapStrategy } from '../plex/model/interaction/destination'
+import { APART, TAP } from '../plex/model/interaction/touchTiming'
+import { LONG_PRESS_DELAY } from '../plex/model/interaction/longPress'
+import { build } from '../lib/layout/fixtures/build'
+import { fixedViewport } from '../lib/layout/fixtures/viewport'
 
 const GRAPH = build('A node', { parent: 1, child: 2, jump: 1 })
 

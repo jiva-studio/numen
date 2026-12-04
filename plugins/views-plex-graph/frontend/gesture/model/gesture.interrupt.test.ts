@@ -2,8 +2,8 @@
 import { effectScope, type EffectScope } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { usePlexGesture } from './gesture'
-import { arrangePlex, DEFAULT_OPTIONS } from '../../../lib/layout/arrange'
-import { build } from '../../../lib/layout/fixtures/build'
+import { arrangePlex, DEFAULT_OPTIONS } from '../../lib/layout/arrange'
+import { build } from '../../lib/layout/fixtures/build'
 
 const frame = arrangePlex(build('A node', { parent: 1, child: 2 }))
 

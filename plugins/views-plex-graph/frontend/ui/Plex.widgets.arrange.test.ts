@@ -4,10 +4,10 @@ import { computed, defineComponent, h, nextTick, ref, watch, type Ref } from 'vu
 import { useSlotLoading } from '@numen/plugin-sdk'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Plex from './Plex.vue'
-import type { NodeRoom, Placement, Size } from '../../lib/layout/arrange'
-import { clusters } from '../../lib/layout/arrange/layout/clusters'
+import type { NodeRoom, Placement, Size } from '../lib/layout/arrange'
+import { clusters } from '../lib/layout/arrange/layout/clusters'
 import type { Clock, Viewport } from '@numen/ui'
-import type { PlexGraph } from '../../types'
+import type { PlexGraph } from '../types'
 
 const FAMILY: PlexGraph = {
   nodes: [

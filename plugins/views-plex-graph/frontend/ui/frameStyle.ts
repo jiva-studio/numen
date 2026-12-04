@@ -1,7 +1,7 @@
 /**
  * The custom properties the drawing of a plex reads, set once on its frame.
  */
-import type { PlexOptions } from '../../lib/layout/arrange'
+import type { PlexOptions } from '../lib/layout/arrange'
 
 /** The lengths of the look that are drawn in CSS and not arranged. */
 export interface FrameLook {

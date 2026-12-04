@@ -3,14 +3,10 @@
  */
 import type { VNode } from 'vue'
 import type { MenuTrigger, Viewport } from '@numen/ui'
-import type { Placement, PlexOptionsInput } from '../../lib/layout/arrange'
-import type { PlacedNode, Position } from '../../lib/layout/node'
-import type { PlexPending } from './render/props'
-import type { ReachStrategy } from '../model/interaction/reachStrategy'
-import type { ShowStrategy } from '../model/interaction/destination'
-import type { Clock } from '../model/transition'
-import type { PlexType, Probe } from '../model/sizing/measure'
-import type { PlexGraph, PlexRelation, PlexDestination, PlexWidget } from '../../types'
+import type { Placement, PlexOptionsInput } from '../lib/layout/arrange'
+import type { PlacedNode, Position } from '../lib/layout/node'
+import type { Clock, PlexPending, PlexType, Probe, ReachStrategy, ShowStrategy } from '../plex'
+import type { PlexGraph, PlexRelation, PlexDestination, PlexWidget } from '../types'
 
 /**
  * With `showPills` off each title is drawn without its pill. `lineWidth` and `outlineWidth` are in pixels. `widgetsAbove` and `widgetsBelow` are the views drawn over and

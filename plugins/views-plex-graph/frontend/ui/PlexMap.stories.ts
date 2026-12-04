@@ -20,8 +20,8 @@ import {
 import { ref } from 'vue'
 import { Menu, type MenuItem } from '@numen/ui'
 import Plex from './Plex.vue'
-import { RELATION_NAMES } from '../../lib/layout/relation'
-import type { PlexRelation, PlexEdge, PlexGraph, PlexNode } from '../../types'
+import { RELATION_NAMES } from '../lib/layout/relation'
+import type { PlexRelation, PlexEdge, PlexGraph, PlexNode } from '../types'
 
 const node = (id: string, title: string, relation: PlexNode['relation']): PlexNode => ({
   id,

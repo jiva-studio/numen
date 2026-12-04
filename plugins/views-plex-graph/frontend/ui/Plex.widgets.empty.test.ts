@@ -3,9 +3,9 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, nextTick, ref, type Ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Plex from './Plex.vue'
-import type { Size } from '../../lib/layout/arrange'
+import type { Size } from '../lib/layout/arrange'
 import type { Clock, Viewport } from '@numen/ui'
-import type { PlexGraph } from '../../types'
+import type { PlexGraph } from '../types'
 
 const FAMILY: PlexGraph = {
   nodes: [

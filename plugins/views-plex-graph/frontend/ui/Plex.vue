@@ -8,18 +8,13 @@
  * graph, and the plex transitions to it.
  */
 import { computed, useSlots, useTemplateRef, watch } from 'vue'
-import PlexView from './render/PlexView.vue'
-import type { PlexEvents, PlexProps, PlexSlots } from './props'
-import { DEFAULT_BEHAVIOR, getBehavior, type PlexBehavior } from '../model/behavior'
-import { useFreeSpace } from '../model/sizing/room'
-import { usePlexTransition } from '../model/transition'
+import { DEFAULT_BEHAVIOR, PlexView, getBehavior, useFreeSpace, usePlexTransition, useWidgetRooms, type PlexBehavior } from '../plex'
+import type { PlexEvents, PlexProps, PlexSlots } from './plexProps'
 import { browserViewport } from '@numen/ui'
-import { formatCount, getRelationName } from '../../lib/layout/relation'
-import { usePlexDrag } from '../model/interaction/drag'
-import { usePlexGesture } from '../model/interaction/gesture'
+import { formatCount, getRelationName } from '../lib/layout/relation'
+import { usePlexDrag, usePlexGesture } from '../gesture'
 import { getFrameStyle } from './frameStyle'
-import { useWidgetRooms } from '../model/useWidgetRooms'
-import type { PlexRelation } from '../../types'
+import type { PlexRelation } from '../types'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(defineProps<PlexProps>(), {

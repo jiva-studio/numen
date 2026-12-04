@@ -4,11 +4,11 @@
  */
 import { win } from '@numen/ui'
 import { computed, onScopeDispose, ref, type ComputedRef, type Ref } from 'vue'
-import { resolveDrop, getRelationWithoutDirection, type Drop } from '../../../lib/layout/arrange'
-import type { PlexOptions } from '../../../lib/layout/arrange'
-import type { PlexFrame } from '../../../lib/layout/frame'
-import type { Position } from '../../../lib/layout/node'
-import type { PlexRelation } from '../../../types'
+import { resolveDrop, getRelationWithoutDirection, type Drop } from '../../lib/layout/arrange'
+import type { PlexOptions } from '../../lib/layout/arrange'
+import type { PlexFrame } from '../../lib/layout/frame'
+import type { Position } from '../../lib/layout/node'
+import type { PlexRelation } from '../../types'
 
 export interface Gesture {
   readonly from: Ref<string | null>
