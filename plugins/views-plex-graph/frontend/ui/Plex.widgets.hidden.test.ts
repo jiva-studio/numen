@@ -162,7 +162,12 @@ describe.each(cases)('the plex that loses %s', (_name, before, after) => {
 
     const plex = await mountPlex(before)
     await plex.setProps({
-      widgets: { getPath: (id: string) => `notes/${id}.md`, above: [], below: [], ...after.widgets },
+      widgets: {
+        getPath: (id: string) => `notes/${id}.md`,
+        above: [],
+        below: [],
+        ...after.widgets,
+      },
     })
     await settle()
 

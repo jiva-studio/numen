@@ -63,20 +63,8 @@ const uid = useId()
 const { attention, setAttention } = useAttention(() => props.frame)
 
 const { lines, isRaised, setOver, getLabel } = useEdgeLines(
-  {
-    get frame() {
-      return props.frame
-    },
-    get highlightLinks() {
-      return look.value.highlightLinks
-    },
-    get gesture() {
-      return reach.value.gesture
-    },
-    get dragging() {
-      return reach.value.dragging
-    },
-  },
+  () => props.frame,
+  () => ({ ...reach.value, highlightLinks: look.value.highlightLinks }),
   uid,
   attention,
 )

@@ -213,7 +213,9 @@ describe('the widgets of the plex that draw nothing', () => {
       widgets: { below: [createEntry('tags', tags), createEntry('related', related)] },
     })
     const both = getLayout(plex)
-    const onlyRelated = await getLayoutOf({ widgets: { below: [createEntry('related', ref(true))] } })
+    const onlyRelated = await getLayoutOf({
+      widgets: { below: [createEntry('related', ref(true))] },
+    })
 
     tags.value = false
     await nextTick()

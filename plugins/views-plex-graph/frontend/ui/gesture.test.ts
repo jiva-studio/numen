@@ -39,7 +39,12 @@ type PlexProps = InstanceType<typeof Plex>['$props']
 
 const mountPlex = async (props: Partial<PlexProps> = {}) => {
   const plex = mount(Plex, {
-    props: { graph: GRAPH, viewport: fixedViewport, ...props, look: { duration: 0, ...props.look } },
+    props: {
+      graph: GRAPH,
+      viewport: fixedViewport,
+      ...props,
+      look: { duration: 0, ...props.look },
+    },
     attachTo: document.body,
   })
   await nextTick()

@@ -95,11 +95,13 @@ describe('gesture roles and ghost', () => {
 
   it('marks only the link target node', () => {
     const view = mountPlexViewDuring({
-      reach: { gesture: gestureOf({
-        from: 'focus',
-        at: { x: 0, y: 200 },
-        outcome: { kind: 'link', from: 'focus', to: 'going', relation: 'child' },
-      }) },
+      reach: {
+        gesture: gestureOf({
+          from: 'focus',
+          at: { x: 0, y: 200 },
+          outcome: { kind: 'link', from: 'focus', to: 'going', relation: 'child' },
+        }),
+      },
     })
     expect(view.findAll('.plex__node--target')).toHaveLength(1)
     expect(view.get('[aria-label^="Going"]').classes()).toContain('plex__node--target')
@@ -107,11 +109,13 @@ describe('gesture roles and ghost', () => {
 
   it('renders the ghost node at the pointer position with the relation name', () => {
     const view = mountPlexViewDuring({
-      reach: { gesture: gestureOf({
-        from: 'focus',
-        at: { x: 40, y: -200 },
-        outcome: { kind: 'create', from: 'focus', relation: 'parent' },
-      }) },
+      reach: {
+        gesture: gestureOf({
+          from: 'focus',
+          at: { x: 40, y: -200 },
+          outcome: { kind: 'create', from: 'focus', relation: 'parent' },
+        }),
+      },
     })
     const ghost = view.get('.plex__node--ghost')
     expect(ghost.attributes('transform')).toBe('translate(40 -200)')

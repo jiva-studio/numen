@@ -17,7 +17,12 @@ import type { PlexGraph } from '../types'
 
 const mountPlex = async (props: Partial<InstanceType<typeof Plex>['$props']> = {}) => {
   const plex = mount(Plex, {
-    props: { graph: graphs.typical, viewport: fixedViewport, ...props, look: { duration: 0, ...props.look } },
+    props: {
+      graph: graphs.typical,
+      viewport: fixedViewport,
+      ...props,
+      look: { duration: 0, ...props.look },
+    },
     attachTo: document.body,
   })
   await nextTick()

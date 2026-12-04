@@ -60,13 +60,6 @@ const plexLook = computed(() => ({
   outlineWidth: look.outlineThickness.value,
 }))
 
-const drag = computed(() => ({ creatable: props.state.canvas.creatable, dragged: dragged.value }))
-
-const widgets = computed(() => {
-  const { above, below, over, getPath } = props.state.canvas.widgets
-  return { above: above.value, below: below.value, over: over.value, getPath }
-})
-
 /* -------------------------------- Handlers -------------------------------- */
 function onActivateNode(node: string) {
   props.state.nodes.activate(node)
@@ -176,9 +169,14 @@ function onDismissLinkInspector() {
       :look="plexLook"
       :behavior="input"
       :names="{ dropName: words.dropName }"
-      :drag="drag"
+      :drag="{ creatable: props.state.canvas.creatable, dragged }"
       :pending="pending"
-      :widgets="widgets"
+      :widgets="{
+        above: props.state.canvas.widgets.above.value,
+        below: props.state.canvas.widgets.below.value,
+        over: props.state.canvas.widgets.over.value,
+        getPath: props.state.canvas.widgets.getPath,
+      }"
       @activate="onActivateNode"
       @create="onCreateNode"
       @link="onLinkNodes"

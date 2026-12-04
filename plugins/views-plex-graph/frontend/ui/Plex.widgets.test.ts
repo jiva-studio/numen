@@ -115,8 +115,8 @@ describe('the widgets of the plex', () => {
     const plex = await mountPlex({
       widgets: {
         above: [widget('parents')],
-      below: [widget('tags')],
-      getPath: getPathOf,
+        below: [widget('tags')],
+        getPath: getPathOf,
       },
     })
 
@@ -130,8 +130,8 @@ describe('the widgets of the plex', () => {
     const plex = await mountPlex({
       widgets: {
         above: [widget('parents'), widget('tags')],
-      below: [widget('related'), widget('children')],
-      getPath: getPathOf,
+        below: [widget('related'), widget('children')],
+        getPath: getPathOf,
       },
     })
 

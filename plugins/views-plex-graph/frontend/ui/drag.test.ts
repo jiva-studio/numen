@@ -237,7 +237,9 @@ describe('while something is being dragged over the plex', () => {
   })
 
   it('says it in the words it was given, not in its own', async () => {
-    const plex = await mountPlex({ names: { dropName: (relation: PlexRelation) => `as ${relation}` } })
+    const plex = await mountPlex({
+      names: { dropName: (relation: PlexRelation) => `as ${relation}` },
+    })
     window.dispatchEvent(pointer('pointermove', 600, 40))
     await plex.vm.$nextTick()
 

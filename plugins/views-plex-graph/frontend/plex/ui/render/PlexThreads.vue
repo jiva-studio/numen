@@ -58,7 +58,10 @@ const ghost = computed(() =>
 const dragging = computed(() =>
   getDraggedShape(
     props.frame,
-    { relation: props.reach.dragging?.relation.value ?? null, to: props.reach.dragging?.at.value ?? null },
+    {
+      relation: props.reach.dragging?.relation.value ?? null,
+      to: props.reach.dragging?.at.value ?? null,
+    },
     {
       dropName: props.names.dropName,
       nodeSize: fieldSize.value,
