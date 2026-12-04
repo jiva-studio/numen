@@ -4,7 +4,7 @@ import type { ConnectionFieldInfo, RowDraft, RowOption } from '@/entities/connec
 import { formatError } from '@/shared/api/errors'
 import type { Result } from '@numen/result'
 import { WORDS as words } from '../words'
-import type { ListRowOptions } from '../lib/types'
+import type { ListRowOptions } from './types'
 
 /**
  * What a row reads from the provider of its connection and how it answers. getRowFields returns none while

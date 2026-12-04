@@ -11,7 +11,7 @@ import {
   type ConnectionTypeInfo,
 } from '@/entities/connection'
 import type { SelectChoice } from '@numen/ui'
-import type { InstallationConnections } from '../lib/types'
+import type { InstallationConnections } from './types'
 import { WORDS as words } from '../words'
 
 const USABILITY_WORDS = {

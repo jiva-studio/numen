@@ -14,7 +14,7 @@ import type {
 } from '@/entities/connection'
 import type { PluginSettingInfo } from '@/entities/settings'
 import type { JsonValue } from '@/shared/api/json'
-import type { InstallationConnections } from '../../lib/types'
+import type { InstallationConnections } from '../../model/types'
 import { createInstallation } from '@/testing/settings/installation'
 import { asFailure, asValue } from '@numen/result'
 import { click, dispose, findButton, findButtons, getRoot } from '@/testing/dom'

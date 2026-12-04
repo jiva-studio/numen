@@ -25,7 +25,7 @@ import { Button, CardActions, ConfirmDialog, IslandCard, Switch, runInBackground
 import type { StoredRow } from '@/entities/connection'
 import type { PluginSettingInfo } from '@/entities/settings'
 import type { JsonValue } from '@/shared/api/json'
-import type { InstallationConnections } from '../../lib/types'
+import type { InstallationConnections } from '../../model/types'
 import { WORDS as words } from '../../words'
 import ConnectionRowEditor from './ConnectionRowEditor.vue'
 import SettingRow from '@/shared/ui/setting-row/SettingRow.vue'
