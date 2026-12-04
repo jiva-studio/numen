@@ -304,7 +304,7 @@ func TestActivationConfiguresThePluginWhenTheCallerCancels(t *testing.T) {
 	}
 }
 
-func TestEnsureActiveGivesNoPluginWhoseFirstSettingsMissedTheStartLimit(t *testing.T) {
+func TestEnsureActiveReturnsNoUnconfiguredPluginAfterTheStartLimit(t *testing.T) {
 	host := newDiscoveredHost(t)
 	policy := lifecycle.DefaultActivationPolicy()
 	policy.Timeout = time.Second
