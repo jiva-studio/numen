@@ -95,11 +95,15 @@ func TestEvent_HandlerRejectionReturnsError(t *testing.T) {
 }
 
 func TestAServerWithoutAnEventHandlerDoesNotAcceptEvents(t *testing.T) {
-	client := newEventClient(serveEvents(t), eventToken)
+	for name, opts := range map[string][]Option{"no handler": nil, "a nil handler": {WithEventHandler(nil)}} {
+		t.Run(name, func(t *testing.T) {
+			client := newEventClient(serveEvents(t, opts...), eventToken)
 
-	_, err := client.DeliverEvent(t.Context(), connect.NewRequest(&v1.DeliverEventRequest{Event: "onIndexChanged:v-1"}))
-	if connect.CodeOf(err) != connect.CodeUnimplemented {
-		t.Fatalf("DeliverEvent() = %v, want %v", err, connect.CodeUnimplemented)
+			_, err := client.DeliverEvent(t.Context(), connect.NewRequest(&v1.DeliverEventRequest{Event: "onIndexChanged:v-1"}))
+			if connect.CodeOf(err) != connect.CodeUnimplemented {
+				t.Fatalf("DeliverEvent() = %v, want %v", err, connect.CodeUnimplemented)
+			}
+		})
 	}
 }
 

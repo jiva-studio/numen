@@ -12,9 +12,13 @@ import (
 type EventHandler func(ctx context.Context, event string) error
 
 // WithEventHandler mounts numen.v1.PluginEventService, which hands each delivered event to fn.
-// A server without one does not accept events.
+// A server without one, or given nil, does not accept events. A server takes one event handler: a
+// second mounts the same service again, which panics like any pattern registered twice.
 func WithEventHandler(fn EventHandler) Option {
 	return func(s *Server) {
+		if fn == nil {
+			return
+		}
 		s.RegisterAuthenticated(numenv1connect.NewPluginEventServiceHandler(eventServer{handle: fn}))
 	}
 }
