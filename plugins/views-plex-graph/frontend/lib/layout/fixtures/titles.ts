@@ -6,7 +6,6 @@
  * "Child 1, Child 2, Child 3" does not show whether labels wrap, collide or
  * read well at a glance, which is the purpose of inspecting one.
  */
-import { getNow } from '@numen/ui'
 const NAMES = [
   'Hexagonal architecture',
   'Ports and adapters',
@@ -85,12 +84,3 @@ function hash(text: string): number {
  */
 export const createName = (stem: string, index: number): string =>
   NAMES[(hash(stem) + index) % NAMES.length]!
-
-/**
- * A name for a node created now, seeded by the creation time.
- *
- * A name available the instant a node exists, so no node is unnamed and no
- * typing is needed to finish a gesture. The final name of a new node is the
- * application's decision; stories use this in its place.
- */
-export const createNowName = (): string => createName(String(getNow()), 0)

@@ -10,12 +10,21 @@ import { EXPANSION_DELAY } from '../plex/model/sizing/expansion'
 import { graphs } from '../lib/layout/fixtures/graphs'
 import { createGraph, walkStart } from '../lib/layout/fixtures/walk'
 import { build, buildAround, type TitledNode } from '../lib/layout/fixtures/build'
-import { createNowName } from '../lib/layout/fixtures/titles'
+import { createName } from '../lib/layout/fixtures/titles'
 import { ring } from '../lib/layout/fixtures/ring'
 import type { Position } from '../lib/layout/node'
 import type { Clock } from '../plex/model/transition'
-import type { MenuTrigger } from '@numen/ui'
+import { getNow, type MenuTrigger } from '@numen/ui'
 import type { PlexEdge, PlexGraph, PlexNode, PlexRelation, PlexDestination } from '../types'
+
+/**
+ * A name for a node created now, seeded by the creation time.
+ *
+ * A name available the instant a node exists, so no node is unnamed and no
+ * typing is needed to finish a gesture. The final name of a new node is the
+ * application's decision; the story uses this in its place.
+ */
+const createNowName = (): string => createName(String(getNow()), 0)
 
 interface Knobs {
   graph: PlexGraph
