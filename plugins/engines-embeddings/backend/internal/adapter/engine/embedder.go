@@ -31,23 +31,17 @@ func getOutputs(pooling string) []string {
 	return []string{"last_hidden_state", "sentence_embedding"}
 }
 
-// Embedder is one model, loaded.
+// Embedder is one model, loaded: the identity its profile gives, the tokenizer, and the sessions that run
+// its passes.
 type Embedder struct {
 	Provider     onnx.Provider
-	name         string
-	origin       string
-	dimensions   int
-	maxTokens    int
-	window       int
-	pooling      string
+	identity     model.ModelInfo
 	batchTexts   int
-	passes       int
 	encoder      *tokenizer.Tokenizer
 	pad          int
 	output       string
 	isTyped      bool
 	isPositioned bool
-	isNormalized bool
 
 	sessions *sessionPool[*ort.Session]
 	paddings *sync.Pool
@@ -109,14 +103,8 @@ func openModel(ctx context.Context, library *onnx.Library, identity model.ModelI
 	first := sessions[0]
 	e := &Embedder{
 		Provider:     provider,
-		name:         identity.Name,
-		origin:       identity.From,
-		dimensions:   identity.Dimensions,
-		maxTokens:    identity.MaxTokens,
-		window:       getWindow(provider, identity.MaxTokens),
-		pooling:      identity.Pooling,
+		identity:     identity,
 		batchTexts:   max(cfg.BatchTexts, 1),
-		passes:       passes,
 		encoder:      encoder,
 		pad:          0,
 		output:       "",
@@ -124,7 +112,6 @@ func openModel(ctx context.Context, library *onnx.Library, identity model.ModelI
 		isPositioned: false,
 		sessions:     newSessionPool(sessions, passes, (*ort.Session).Destroy),
 		paddings:     newPaddingPool(),
-		isNormalized: identity.Handling.Normalize,
 	}
 	if pad, ok := encoder.GetPadID(); ok {
 		e.pad = pad
@@ -136,7 +123,7 @@ func openModel(ctx context.Context, library *onnx.Library, identity model.ModelI
 		return nil, err
 	}
 	e.isTyped, e.isPositioned = inputs.isTyped, inputs.isPositioned
-	if e.output, err = chooseOutput(first.OutputNames, e.pooling); err != nil {
+	if e.output, err = chooseOutput(first.OutputNames, identity.Pooling); err != nil {
 		destroySessions()
 		return nil, fmt.Errorf("%s: %w", cfg.Name, err)
 	}
@@ -181,24 +168,29 @@ func (e *Embedder) Close() error {
 	return nil
 }
 
-// Concurrency is how many batches this embedder runs in parallel.
+// Concurrency is how many batches this embedder runs in parallel: one for each lane of its sessions.
 func (e *Embedder) Concurrency() int {
-	return e.passes
+	return e.sessions.lanes
 }
 
 func (e *Embedder) GetModel() model.ModelInfo {
 	return model.ModelInfo{
-		Name:           e.name,
-		Dimensions:     e.dimensions,
-		MaxTokens:      e.maxTokens,
-		Pooling:        e.pooling,
-		From:           e.origin,
-		Concurrency:    e.passes,
+		Name:           e.identity.Name,
+		Dimensions:     e.identity.Dimensions,
+		MaxTokens:      e.identity.MaxTokens,
+		Pooling:        e.identity.Pooling,
+		From:           e.identity.From,
+		Concurrency:    e.Concurrency(),
 		FloorHint:      0,
 		MinChunkLength: 0,
 		ChunkTokens:    0,
-		Handling:       model.InputFormat{QueryPrefix: "", DocumentPrefix: "", File: "", Normalize: e.isNormalized, ExtraInputs: nil, Tokenizer: e.encoder.GetVersion()},
+		Handling:       model.InputFormat{QueryPrefix: "", DocumentPrefix: "", File: "", Normalize: e.identity.Handling.Normalize, ExtraInputs: nil, Tokenizer: e.encoder.GetVersion()},
 	}
+}
+
+// getWindow returns the longest text in tokens one pass reads.
+func (e *Embedder) getWindow() int {
+	return getWindow(e.Provider, e.identity.MaxTokens)
 }
 
 type sequenceItem struct {
@@ -211,7 +203,7 @@ func (e *Embedder) Embed(ctx context.Context, texts []string) ([][]float32, erro
 	if len(texts) == 0 {
 		return nil, nil
 	}
-	return embedTokens(ctx, e.tokenize(texts), e.batchTexts, e.window, e.forward)
+	return embedTokens(ctx, e.tokenize(texts), e.batchTexts, e.getWindow(), e.forward)
 }
 
 func embedTokens(
@@ -296,16 +288,17 @@ func (e *Embedder) tokenize(texts []string) [][]int {
 
 func (e *Embedder) encode(text string) []int {
 	ids := e.encoder.Encode(text)
-	if len(ids) <= e.window {
+	window := e.getWindow()
+	if len(ids) <= window {
 		return ids
 	}
-	windowTokens := slices.Clone(ids[:e.window])
+	windowTokens := slices.Clone(ids[:window])
 	windowTokens[len(windowTokens)-1] = ids[len(ids)-1]
 	return windowTokens
 }
 
 func (e *Embedder) forward(ctx context.Context, batch [][]int) ([][]float32, error) {
-	rows, seq, padded := padBatch(e.paddings, batch, e.pad, e.window)
+	rows, seq, padded := padBatch(e.paddings, batch, e.pad, e.getWindow())
 	defer e.paddings.Put(padded)
 
 	session, err := e.sessions.acquire(ctx)
@@ -347,7 +340,7 @@ func (e *Embedder) forward(ctx context.Context, batch [][]int) ([][]float32, err
 
 	target, ok := reply[e.output]
 	if !ok {
-		return nil, fmt.Errorf("%s answered without %s", e.name, e.output)
+		return nil, fmt.Errorf("%s answered without %s", e.identity.Name, e.output)
 	}
 	return e.readVectors(target, rows, seq, padded.mask)
 }
@@ -357,8 +350,8 @@ func (e *Embedder) readVectors(target *ort.Value, rows, seq int, mask []int64) (
 	if err != nil {
 		return nil, err
 	}
-	if dims := out[len(out)-1]; dims != int64(e.dimensions) {
-		return nil, fmt.Errorf("%s answered with %d dimensions, expected %d", e.name, dims, e.dimensions)
+	if dims := out[len(out)-1]; dims != int64(e.identity.Dimensions) {
+		return nil, fmt.Errorf("%s answered with %d dimensions, expected %d", e.identity.Name, dims, e.identity.Dimensions)
 	}
 	flat, err := ort.GetTensorData[float32](target)
 	if err != nil {
@@ -366,12 +359,12 @@ func (e *Embedder) readVectors(target *ort.Value, rows, seq int, mask []int64) (
 	}
 
 	if len(out) == 2 {
-		return splitRows(flat, rows, e.dimensions, e.isNormalized)
+		return splitRows(flat, rows, e.identity.Dimensions, e.identity.Handling.Normalize)
 	}
-	if want := rows * seq * e.dimensions; len(flat) != want {
-		return nil, fmt.Errorf("%s returned %d values for %v", e.name, len(flat), out)
+	if want := rows * seq * e.identity.Dimensions; len(flat) != want {
+		return nil, fmt.Errorf("%s returned %d values for %v", e.identity.Name, len(flat), out)
 	}
-	return computePool(e.pooling, tokenOutput{flat: flat, mask: mask, rows: rows, seq: seq, dimensions: e.dimensions}, e.isNormalized)
+	return computePool(e.identity.Pooling, tokenOutput{flat: flat, mask: mask, rows: rows, seq: seq, dimensions: e.identity.Dimensions}, e.identity.Handling.Normalize)
 }
 
 func splitRows(flat []float32, rows, dimensions int, isNormalized bool) ([][]float32, error) {

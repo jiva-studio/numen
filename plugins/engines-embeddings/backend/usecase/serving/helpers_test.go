@@ -19,11 +19,20 @@ import (
 )
 
 func newEmbeddingServer() *Server {
-	return newEmbeddingServerWith(nil)
+	return newServerWith()
 }
 
 func newEmbeddingServerWith(open ports.OpenModels) *Server {
-	return New(Ports{
+	return newServerWith(func(p *Ports) { p.OpenModels = open })
+}
+
+// newServerWith returns a server of the ports of the plugin, with the edits applied to them.
+func newServerWith(edits ...func(p *Ports)) *Server {
+	return New(getTestPorts(edits...))
+}
+
+func getTestPorts(edits ...func(p *Ports)) Ports {
+	p := Ports{
 		Queue: hosttest.NewQueue().EnqueueWork, Machine: process.Process{},
 		Profiles:    profilefiles.GetDefaultDirectory(),
 		Environment: environment.Variables{},
@@ -31,13 +40,31 @@ func newEmbeddingServerWith(open ports.OpenModels) *Server {
 			return mockembedder.Embedder{}, nil
 		},
 		NewMock:    func(logPath string) ports.Embedder { return mockembedder.Embedder{LogPath: logPath} },
-		OpenModels: open,
+		OpenModels: nil,
 		Report:     console.Report,
-	})
+	}
+	for _, edit := range edits {
+		edit(&p)
+	}
+	return p
 }
 
-func (s *Server) updateConfig(values map[string]string) {
-	s.Update(values)
+func withOpenLocal(open ports.OpenEmbedder) func(p *Ports) {
+	return func(p *Ports) { p.OpenLocal = open }
+}
+
+// getOpenedLocal returns the local model the server opens for one batch.
+func getOpenedLocal(t *testing.T, srv func(open ports.OpenEmbedder) *Server) model.LocalModel {
+	t.Helper()
+	var opened model.LocalModel
+	s := srv(func(_ context.Context, _ model.ModelInfo, local model.LocalModel) (ports.Embedder, error) {
+		opened = local
+		return mockembedder.Embedder{}, nil
+	})
+	if _, err := s.EmbedTexts(t.Context(), model.RoleDocument, []string{"text"}); err != nil {
+		t.Fatal(err)
+	}
+	return opened
 }
 
 func isPrecondition(err error) bool {

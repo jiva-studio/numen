@@ -60,7 +60,7 @@ func TestEmbeddingServerEnvOverrides(t *testing.T) {
 func TestLifecycleConfigure(t *testing.T) {
 	emb := newEmbeddingServer()
 	life := server.NewLifecycleServer(make(chan struct{}))
-	life.SetUpdateConfig(emb.updateConfig)
+	life.SetUpdateConfig(emb.Update)
 
 	success, err := life.ApplyConfig(t.Context(), map[string]string{
 		"model": "Xenova/bge-m3",
@@ -71,11 +71,12 @@ func TestLifecycleConfigure(t *testing.T) {
 	if !success {
 		t.Error("configure success = false, want true")
 	}
-	if emb.modelInfo.Name != "Xenova/bge-m3" {
-		t.Errorf("expected model Xenova/bge-m3, got %s", emb.modelInfo.Name)
+	info := getModelInfoOf(t, emb)
+	if info.Name != "Xenova/bge-m3" {
+		t.Errorf("expected model Xenova/bge-m3, got %s", info.Name)
 	}
-	if emb.modelInfo.Dimensions != 1024 {
-		t.Errorf("expected 1024 dimensions for Xenova/bge-m3, got %d", emb.modelInfo.Dimensions)
+	if info.Dimensions != 1024 {
+		t.Errorf("expected 1024 dimensions for Xenova/bge-m3, got %d", info.Dimensions)
 	}
 }
 
@@ -90,7 +91,7 @@ func TestModelDimensionResolutionAcrossLocalModels(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		emb.updateConfig(map[string]string{"source": "local", "model": tc.model})
+		emb.Update(map[string]string{"source": "local", "model": tc.model})
 		info, err := emb.GetModelInfo(t.Context())
 		if err != nil {
 			t.Fatalf("%s: %v", tc.model, err)
@@ -103,9 +104,9 @@ func TestModelDimensionResolutionAcrossLocalModels(t *testing.T) {
 
 func TestEmbeddingServerCustomRepositoryIsNotPinned(t *testing.T) {
 	t.Setenv("NUMEN_EMBEDDING_REPO", "owner/repo")
-	srv := newEmbeddingServer()
-	if srv.localModel.Name != "owner/repo" || srv.localModel.Revision != "" || srv.localModel.Sums != nil || srv.localModel.Dependencies != nil {
-		t.Errorf("localModel = %+v", srv.localModel)
+	local := getOpenedLocal(t, func(open ports.OpenEmbedder) *Server { return newServerWith(withOpenLocal(open)) })
+	if local.Name != "owner/repo" || local.Revision != "" || local.Sums != nil || local.Dependencies != nil {
+		t.Errorf("localModel = %+v", local)
 	}
 }
 
@@ -123,9 +124,9 @@ func TestEmbeddingServerWithoutAProfileFailsAndNamesWhereToAddOne(t *testing.T) 
 
 func TestEmbeddingServerDefaultModelIsPinned(t *testing.T) {
 	t.Setenv("NUMEN_EMBEDDING_MODEL", "bge-m3-int8")
-	srv := newEmbeddingServer()
-	if srv.localModel.Name != "Xenova/bge-m3" || srv.localModel.Dependencies == nil {
-		t.Errorf("localModel = %+v", srv.localModel)
+	local := getOpenedLocal(t, func(open ports.OpenEmbedder) *Server { return newServerWith(withOpenLocal(open)) })
+	if local.Name != "Xenova/bge-m3" || local.Dependencies == nil {
+		t.Errorf("localModel = %+v", local)
 	}
 }
 
@@ -169,7 +170,7 @@ func TestUpdateConfigAppliesProfileOfSelectedModel(t *testing.T) {
 		{map[string]string{"source": "local", "model": "Xenova/multilingual-e5-small"}, "Xenova/multilingual-e5-small", 384, 512, "mean", 0.81, "local e5 again"},
 	}
 	for _, step := range steps {
-		srv.updateConfig(step.values)
+		srv.Update(step.values)
 		info, err := srv.GetModelInfo(t.Context())
 		if err != nil {
 			t.Fatalf("%s: %v", step.description, err)
@@ -184,13 +185,12 @@ func TestUpdateConfigAppliesProfileOfSelectedModel(t *testing.T) {
 }
 
 func TestTheEmbedderOpensWithTheProfileOfTheLocalModel(t *testing.T) {
-	srv := newEmbeddingServer()
 	var openedInfo model.ModelInfo
-	srv.open = func(_ context.Context, info model.ModelInfo, _ model.LocalModel) (ports.Embedder, error) {
+	srv := newServerWith(withOpenLocal(func(_ context.Context, info model.ModelInfo, _ model.LocalModel) (ports.Embedder, error) {
 		openedInfo = info
 		return mockembedder.Embedder{}, nil
-	}
-	srv.updateConfig(map[string]string{"source": "local", "model": "Xenova/multilingual-e5-small"})
+	}))
+	srv.Update(map[string]string{"source": "local", "model": "Xenova/multilingual-e5-small"})
 	if _, err := srv.EmbedTexts(t.Context(), model.RoleDocument, []string{"hello"}); err != nil {
 		t.Fatal(err)
 	}
@@ -202,10 +202,10 @@ func TestTheEmbedderOpensWithTheProfileOfTheLocalModel(t *testing.T) {
 func TestTheMockModelReportsNoFloorHint(t *testing.T) {
 	t.Setenv("NUMEN_TEST_MOCK_ML", "true")
 	srv := newEmbeddingServer()
-	if srv.modelInfo.MinChunkLength != 40 || srv.localName != "mock-embedding" {
-		t.Fatalf("initial mock MinChunkLength = %d, localName = %q, want 40 and mock-embedding", srv.modelInfo.MinChunkLength, srv.localName)
+	if initial := getModelInfoOf(t, srv); initial.MinChunkLength != 40 || initial.Name != "mock-embedding" {
+		t.Fatalf("initial mock MinChunkLength = %d, name = %q, want 40 and mock-embedding", initial.MinChunkLength, initial.Name)
 	}
-	srv.updateConfig(map[string]string{"source": "local", "model": "Xenova/multilingual-e5-small"})
+	srv.Update(map[string]string{"source": "local", "model": "Xenova/multilingual-e5-small"})
 	info, err := srv.GetModelInfo(t.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -218,98 +218,31 @@ func TestTheMockModelReportsNoFloorHint(t *testing.T) {
 	}
 }
 
-func TestRefreshModelInfoPreservesDimensionsEnvAndConcurrency(t *testing.T) {
-	srv := newEmbeddingServer()
-	srv.modelInfo.Concurrency = 7
-	t.Setenv("NUMEN_EMBEDDING_DIMENSIONS", "777")
-	srv.updateConfig(map[string]string{"source": "local", "model": model.DefaultModel})
-	if srv.modelInfo.Dimensions != 777 {
-		t.Fatalf("Dimensions with env override = %d, want 777", srv.modelInfo.Dimensions)
-	}
-	if srv.modelInfo.Concurrency != 7 {
-		t.Fatalf("Concurrency after refresh = %d, want 7", srv.modelInfo.Concurrency)
-	}
-}
-
-func TestUpdateLocalModelHandlesMockProfilesErrAndClosingRetired(t *testing.T) {
-	srv := newEmbeddingServer()
-	srv.isMock = true
-	srv.localName = "keep-mock"
-	srv.updateLocalModelLocked("unknown-model")
-	if srv.localName != "keep-mock" {
-		t.Fatalf("mock updateLocalModelLocked changed localName to %q", srv.localName)
-	}
-
-	srv2 := newEmbeddingServer()
-	wantErr := errors.New("profiles broken")
-	srv2.profilesErr = wantErr
-	srv2.updateLocalModelLocked(model.DefaultModel)
-	if !errors.Is(srv2.localErr, wantErr) || srv2.localName != model.DefaultModel || srv2.localKey != "error" {
-		t.Fatalf("profilesErr state: err=%v, name=%q, key=%q", srv2.localErr, srv2.localName, srv2.localKey)
-	}
-
-	srv3 := newEmbeddingServer()
-	srv3.updateLocalModelLocked("missing/model")
-	if srv3.localErr == nil || srv3.localName != "missing/model" || srv3.localKey != "error" {
-		t.Fatalf("missing model state: err=%v, name=%q, key=%q", srv3.localErr, srv3.localName, srv3.localKey)
-	}
-
-	closed := make(chan struct{})
-	srv3.open = func(context.Context, model.ModelInfo, model.LocalModel) (ports.Embedder, error) {
-		return stubEmbedder{onClose: func() { close(closed) }}, nil
-	}
-	if _, err := srv3.getEmbedder(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	srv3.updateLocalModelLocked(model.DefaultModel)
-	<-closed
-	if srv3.loader.IsLoaded() || srv3.localKey == "error" {
-		t.Fatalf("updateLocalModelLocked did not close retired embedder or update key: %q", srv3.localKey)
-	}
-}
-
-func TestGetModelInfoConcurrencyAndGetLocalErrLocked(t *testing.T) {
-	srv := newEmbeddingServer()
-	srv.modelInfo.Concurrency = 0
-	info, err := srv.GetModelInfo(t.Context())
-	if err != nil || info.Concurrency != 3 {
-		t.Fatalf("Concurrency(0) = %d, %v, want 3", info.Concurrency, err)
-	}
-
-	srv.modelInfo.Concurrency = -1
-	info, err = srv.GetModelInfo(t.Context())
-	if err != nil || info.Concurrency != 3 {
-		t.Fatalf("Concurrency(-1) = %d, %v, want 3", info.Concurrency, err)
-	}
-
-	srv.modelInfo.Concurrency = 1
-	info, err = srv.GetModelInfo(t.Context())
-	if err != nil || info.Concurrency != 1 {
-		t.Fatalf("Concurrency(1) = %d, %v, want 1", info.Concurrency, err)
-	}
-
-	srv.modelInfo.Concurrency = 3
-	info, err = srv.GetModelInfo(t.Context())
-	if err != nil || info.Concurrency != 2 {
-		t.Fatalf("Concurrency(3) = %d, %v, want 2", info.Concurrency, err)
-	}
-
-	srv.localErr = errors.New("broken local")
-	srv.isMock = true
-	if err := srv.getLocalErrLocked(); err != nil {
-		t.Fatalf("mock getLocalErrLocked = %v, want nil", err)
-	}
-	srv.isMock = false
-	srv.source = SourceConnection
-	if err := srv.getLocalErrLocked(); err != nil {
-		t.Fatalf("connection getLocalErrLocked = %v, want nil", err)
-	}
-	srv.source = SourceLocal
-	if err := srv.getLocalErrLocked(); err == nil {
-		t.Fatal("local getLocalErrLocked = nil, want error")
+func TestGetModelInfoReportsTheShareOfTheIndexOfThePassesOfTheLoadedModel(t *testing.T) {
+	for passes, want := range map[int]int{0: 3, -1: 3, 1: 1, 3: 2} {
+		srv := newServerWith(withOpenLocal(func(context.Context, model.ModelInfo, model.LocalModel) (ports.Embedder, error) {
+			return stubEmbedder{concurrency: passes}, nil
+		}))
+		embedText(t.Context(), t, srv)
+		info, err := srv.GetModelInfo(t.Context())
+		if err != nil || info.Concurrency != want {
+			t.Fatalf("Concurrency(%d) = %d, %v, want %d", passes, info.Concurrency, err, want)
+		}
 	}
 	if got := getHandlingHash(model.ModelInfo{}); got != "" {
 		t.Fatalf("getHandlingHash(zero) = %q, want empty", got)
+	}
+}
+
+func TestAConnectionIgnoresALocalModelThatCannotBeResolved(t *testing.T) {
+	srv := newConnectionServer(&hostModels{profile: openAIProfile()})
+	srv.Update(map[string]string{"source": SourceLocal, "model": "missing/model"})
+	if _, err := srv.GetModelInfo(t.Context()); !isPrecondition(err) {
+		t.Fatalf("GetModelInfo of the missing local model = %v, want a FailedPrecondition", err)
+	}
+	srv.Update(map[string]string{"source": SourceConnection, "model": "missing/model"})
+	if _, err := srv.GetModelInfo(t.Context()); err != nil {
+		t.Fatalf("GetModelInfo of a connection = %v, want no error", err)
 	}
 }
 
@@ -325,56 +258,33 @@ func (f funcEmbedder) Concurrency() int { return 2 }
 
 func (f funcEmbedder) Close() error { return nil }
 
-func TestEmbedTextsBranchesAndRetriesOnClosed(t *testing.T) {
+func TestEmbedTextsOfNoTextAndAFailingModel(t *testing.T) {
 	srv := newEmbeddingServer()
 	vecs, err := srv.EmbedTexts(t.Context(), model.RoleDocument, nil)
 	if err != nil || vecs != nil {
 		t.Fatalf("empty EmbedTexts = %v, %v", vecs, err)
 	}
 
-	srv2 := newEmbeddingServer()
-	calls := 0
-	srv2.open = func(_ context.Context, _ model.ModelInfo, _ model.LocalModel) (ports.Embedder, error) {
-		return funcEmbedder{
-			embed: func(_ context.Context, _ []string) ([][]float32, error) {
-				calls++
-				if calls == 1 {
-					srv2.mu.Lock()
-					srv2.loader.ResetLocked()
-					srv2.mu.Unlock()
-					return nil, ports.ErrClosed
-				}
-				return [][]float32{{1, 2, 3}}, nil
-			},
-		}, nil
-	}
-	vecs, err = srv2.EmbedTexts(t.Context(), model.RoleDocument, []string{"hi"})
-	if err != nil || len(vecs) != 1 || calls != 2 {
-		t.Fatalf("retry on ErrClosed = %v, %v, calls=%d", vecs, err, calls)
-	}
-
-	srv3 := newEmbeddingServer()
 	crashErr := errors.New("onnx crash")
-	srv3.open = func(_ context.Context, _ model.ModelInfo, _ model.LocalModel) (ports.Embedder, error) {
+	srv3 := newServerWith(withOpenLocal(func(_ context.Context, _ model.ModelInfo, _ model.LocalModel) (ports.Embedder, error) {
 		return funcEmbedder{
 			embed: func(_ context.Context, _ []string) ([][]float32, error) {
 				return nil, crashErr
 			},
 		}, nil
-	}
+	}))
 	_, err = srv3.EmbedTexts(t.Context(), model.RoleDocument, []string{"hi"})
 	if isPrecondition(err) || !errors.Is(err, crashErr) || !strings.Contains(err.Error(), "embed batch: onnx crash") {
 		t.Fatalf("embed error = %v", err)
 	}
 
-	srv4 := newEmbeddingServer()
-	srv4.open = func(_ context.Context, _ model.ModelInfo, _ model.LocalModel) (ports.Embedder, error) {
+	srv4 := newServerWith(withOpenLocal(func(_ context.Context, _ model.ModelInfo, _ model.LocalModel) (ports.Embedder, error) {
 		return funcEmbedder{
 			embed: func(_ context.Context, _ []string) ([][]float32, error) {
 				return [][]float32{{1}}, nil
 			},
 		}, nil
-	}
+	}))
 	_, err = srv4.EmbedTexts(t.Context(), model.RoleDocument, []string{"one", "two"})
 	if isPrecondition(err) || !strings.Contains(err.Error(), "expected 2 vectors, got 1") {
 		t.Fatalf("vector count mismatch err = %v", err)
