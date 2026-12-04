@@ -2,6 +2,7 @@ package identity_test
 
 import (
 	"context"
+	"encoding/base64"
 	"sync"
 	"testing"
 
@@ -95,4 +96,17 @@ func adoptChain(ctx context.Context, stored *identity.StoredIdentity, raw []byte
 	}
 	_, err = stored.AdoptChain(ctx, state, chain)
 	return err
+}
+
+func (d *storedDevice) readRecord(tb testing.TB) identitylib.Record {
+	tb.Helper()
+	raw, err := base64.RawURLEncoding.DecodeString(d.keys.snapshot()[keyName])
+	if err != nil {
+		tb.Fatal(err)
+	}
+	record, err := identitylib.ParseRecord(raw)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	return record
 }
