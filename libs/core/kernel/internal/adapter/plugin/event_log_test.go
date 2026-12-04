@@ -237,8 +237,6 @@ func TestAPluginWokenByAChangedIndexWasStartedBecauseTheIndexChanged(t *testing.
 	checkStartCause(t, host, "md.test.outline", "index changed")
 }
 
-// launchWritingOutput starts an idle process whose output is the lines before the ready line, the ready line
-// and the lines after it.
 func launchWritingOutput(t *testing.T, before, after string) supervision.Launcher {
 	t.Helper()
 	pingPort := wiretest.ServeHostPing(t)
