@@ -1,0 +1,162 @@
+package commit
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"errors"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/blobseal"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/digest"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/upload"
+)
+
+const (
+	memPartSize                = 16 << 20
+	memVault    domain.VaultID = "Test"
+)
+
+var errConnectionDropped = errors.New("the connection dropped")
+
+type memBlob struct {
+	partCount int
+	done      []int
+}
+
+// memMultipart keeps multipart uploads as the sync server does and drops the connection after a set number of parts.
+type memMultipart struct {
+	blobs        map[string]*memBlob
+	reservations int
+	puts         []int
+	partsLeft    int
+	isDropping   bool
+}
+
+func (m *memMultipart) dropAfter(parts int) { m.partsLeft, m.isDropping = parts, true }
+
+func (m *memMultipart) Start(_ context.Context, vault []byte, storedSize int64) (transfer.Upload, error) {
+	m.reservations++
+	id := []byte{0xb1, byte(m.reservations)}
+	count := int((storedSize + memPartSize - 1) / memPartSize)
+	m.blobs[string(id)] = &memBlob{partCount: count, done: nil}
+	return transfer.Upload{Vault: vault, URL: "", ExpiresAt: time.Time{}, Blob: id, PartSize: memPartSize, PartCount: count, Done: nil}, nil
+}
+
+func (m *memMultipart) Resume(_ context.Context, vault, blob []byte) (transfer.Upload, error) {
+	held, ok := m.blobs[string(blob)]
+	if !ok {
+		return transfer.Upload{}, transfer.ErrUploadGone
+	}
+	return transfer.Upload{Vault: vault, URL: "", ExpiresAt: time.Time{}, Blob: blob, PartSize: memPartSize, PartCount: held.partCount, Done: slices.Clone(held.done)}, nil
+}
+
+func (m *memMultipart) PutPart(_ context.Context, up transfer.Upload, number int, _ []byte) error {
+	if m.isDropping && m.partsLeft == 0 {
+		m.isDropping = false
+		return errConnectionDropped
+	}
+	m.partsLeft--
+	held, ok := m.blobs[string(up.Blob)]
+	if !ok {
+		return transfer.ErrUploadGone
+	}
+	m.puts = append(m.puts, number)
+	held.done = append(held.done, number)
+	return nil
+}
+
+func (m *memMultipart) Finish(context.Context, transfer.Upload) error { return nil }
+
+func (m *memMultipart) Abort(_ context.Context, up transfer.Upload) error {
+	delete(m.blobs, string(up.Blob))
+	return nil
+}
+
+type memUploadEntries struct{ entries []transfer.UploadEntry }
+
+func (m *memUploadEntries) ReadUploads(context.Context, domain.VaultID) ([]transfer.UploadEntry, error) {
+	return slices.Clone(m.entries), nil
+}
+
+func (m *memUploadEntries) WriteUploads(_ context.Context, _ domain.VaultID, entries []transfer.UploadEntry) error {
+	m.entries = slices.Clone(entries)
+	return nil
+}
+
+type memFile struct {
+	ports.Transfers
+	stat    domain.FileStat
+	content []byte
+}
+
+func (m *memFile) ReadBytes(_ context.Context, _ string, start, length int64) (host.ByteRange, error) {
+	end := min(start+length, int64(len(m.content)))
+	return host.ByteRange{Content: m.content[start:end], Stat: m.stat}, nil
+}
+
+type memHost struct {
+	ports.Host
+	file *memFile
+}
+
+func (m *memHost) GetTransfers(domain.VaultID) ports.Transfers { return m.file }
+
+func newVideo(path string, size int) *memFile {
+	content := make([]byte, size)
+	for i := range content {
+		content[i] = byte(i*31 + i>>16)
+	}
+	stat := domain.FileStat{Path: path, Size: int64(size), ModTime: time.Date(2026, time.November, 30, 8, 0, 0, 0, time.UTC), Hash: note.Hash(content)}
+	return &memFile{Transfers: nil, stat: stat, content: content}
+}
+
+func TestBigUploadOfANewFileResumesAfterAnInterruption(t *testing.T) {
+	h := newBatchHarness()
+	server := &memMultipart{blobs: map[string]*memBlob{}, reservations: 0, puts: nil, partsLeft: 0, isDropping: false}
+	entries := &memUploadEntries{entries: nil}
+	video := newVideo("Videos/Trip.bin", 65<<20)
+	h.run.deps.Uploads = upload.NewUploadFile(upload.Deps{
+		Uploads: server, Cipher: blobseal.Cipher{}, Entries: entries, Crypto: h.crypto, Host: &memHost{Host: nil, file: video}, Random: rand.Reader, Digests: digest.Sha256{},
+	})
+	file := transfer.File{Path: video.stat.Path, ModifiedAt: video.stat.ModTime.UnixNano(), Stat: &video.stat}
+	input := ports.CommitInput{VaultID: memVault, Vault: h.run.vault, Files: []transfer.File{file}}
+	use := NewCommitRevisions(h.run.deps)
+
+	for attempt := 1; attempt <= 2; attempt++ {
+		server.dropAfter(2)
+		if _, err := use.Execute(t.Context(), input); !errors.Is(err, errConnectionDropped) {
+			t.Fatalf("attempt %d: err = %v, want the dropped connection", attempt, err)
+		}
+	}
+	if len(entries.entries) != 1 {
+		t.Errorf("upload entries after two interrupted uploads of one new file = %d, want 1", len(entries.entries))
+	}
+	outcomes, err := use.Execute(t.Context(), input)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(outcomes) != 1 || outcomes[0].Status != transfer.Committed {
+		t.Fatalf("outcomes = %+v, want one committed", outcomes)
+	}
+	if want := []int{1, 2, 3, 4, 5}; !slices.Equal(server.puts, want) {
+		t.Errorf("parts sent over three attempts = %v, want %v: each attempt started the upload from the beginning", server.puts, want)
+	}
+	if server.reservations != 1 {
+		t.Errorf("multipart reservations = %d, want the one reservation kept over the interruptions", server.reservations)
+	}
+	if len(entries.entries) != 0 {
+		t.Errorf("upload entries after the commit = %d, want none", len(entries.entries))
+	}
+	if !bytes.Equal(h.revisions.calls[0].revisions[0].BlobID, []byte{0xb1, 1}) {
+		t.Errorf("the revision names blob %x, want the blob of the first reservation", h.revisions.calls[0].revisions[0].BlobID)
+	}
+}
