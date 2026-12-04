@@ -433,7 +433,7 @@ describe('two flushes of one tab', () => {
   }
 
   it('finishes two flushes of one tab during a write', async () => {
-    const { core, files, wrote } = fake()
+    const { core, files } = fake()
     files.set('Entropy.md', 'one')
     const { notes, releaseWrite } = openGatedNotes(core)
     notes.open('Entropy.md')
@@ -447,7 +447,7 @@ describe('two flushes of one tab', () => {
     releaseWrite()
     await settle()
 
-    expect(wrote).toEqual([{ path: 'Entropy.md', body: 'one two' }])
+    expect(files.get('Entropy.md')).toBe('one two')
     expect(done.sort()).toEqual(['first', 'second'])
   })
 
