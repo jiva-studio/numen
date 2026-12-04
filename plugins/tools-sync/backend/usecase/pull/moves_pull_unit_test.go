@@ -711,6 +711,37 @@ func TestApplyFolderMovesBranches(t *testing.T) {
 	})
 }
 
+func TestFolderMoveCountsAFileOnceInAPullPage(t *testing.T) {
+	pf := newPullFixture(t)
+	content := []byte("p")
+	first, metaFirst := pf.apply.makeVaultRevision(t, 1, makeFileID(1), 2, "y/p.md", content)
+	away, _ := pf.apply.makeVaultRevision(t, 2, makeFileID(1), 3, "z/p.md", content)
+	back, _ := pf.apply.makeVaultRevision(t, 3, makeFileID(1), 4, "y/p.md", content)
+	for _, stored := range []*note.StoredRevision{away, back} {
+		stored.Revision.BlobID = first.Revision.BlobID
+		id := pf.apply.format.GetRevisionID(stored.Revision)
+		stored.ID = id[:]
+	}
+	movedFile := makeRecordForRevision(first, metaFirst, "x/p.md", 1)
+	keptFile := transfer.FileRecord{FileID: makeFileID(2), Path: "x/q.md", BaseHash: "hq", BlobID: []byte("q-blob-id-16byte"), Version: 1}
+	pf.apply.r.records = []transfer.FileRecord{movedFile, keptFile}
+	pf.apply.files.stats["x/p.md"] = domain.FileStat{Path: "x/p.md", Hash: metaFirst.Hash}
+	pf.apply.files.stats["x/q.md"] = domain.FileStat{Path: "x/q.md", Hash: "hq"}
+
+	if err := pf.apply.r.applyFolderMoves(t.Context(), []*note.StoredRevision{first, away, back}); err != nil {
+		t.Fatalf("applyFolderMoves() err = %v, want nil", err)
+	}
+
+	for _, call := range pf.transfers.moveCalls {
+		if call.from == "x" {
+			t.Errorf("MoveFile(%q, %q): the folder x moved with q.md although only p.md moved", call.from, call.to)
+		}
+	}
+	if got, _ := pf.apply.r.getRecord(keptFile.FileID); got.Path != "x/q.md" {
+		t.Errorf("record of q.md = %q, want x/q.md where the server keeps it", got.Path)
+	}
+}
+
 func TestPullChangesExecuteSetupErrors(t *testing.T) {
 	t.Run("returns ReadLink error", func(t *testing.T) {
 		pf := newPullFixture(t)
