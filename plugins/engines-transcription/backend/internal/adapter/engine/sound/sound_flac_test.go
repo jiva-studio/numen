@@ -2,7 +2,9 @@ package sound
 
 import (
 	"bytes"
+	"encoding/binary"
 	"math"
+	"runtime"
 	"testing"
 
 	"github.com/mewkiz/flac"
@@ -82,6 +84,37 @@ func TestFlacDurationAndRead(t *testing.T) {
 	}
 	if math.Abs(float64(samples[0])-0.25) > 1e-6 || math.Abs(float64(samples[1])+0.25) > 1e-6 {
 		t.Errorf("samples[0:2] = %v, want [0.25, -0.25]", samples[:2])
+	}
+}
+
+func declareFlacSamples(raw []byte, count uint64) []byte {
+	out := bytes.Clone(raw)
+	// STREAMINFO packs the 36-bit sample count after rate, channels and bits,
+	// 18 bytes into the file.
+	packed := binary.BigEndian.Uint64(out[18:])
+	binary.BigEndian.PutUint64(out[18:], packed&^(1<<36-1)|count)
+	return out
+}
+
+func TestDecodeFlacIgnoresAnInflatedSampleCount(t *testing.T) {
+	const declared = 1 << 30
+	left := make([]int32, 160)
+	left[0] = 16384
+	raw := declareFlacSamples(encodeFlac(t, 16000, left, make([]int32, 160)), declared)
+
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	samples, _, err := decodeFlac(raw)
+	runtime.ReadMemStats(&after)
+
+	if err != nil {
+		t.Fatalf("decodeFlac: %v", err)
+	}
+	if len(samples) != len(left) {
+		t.Errorf("%d samples came out, %d expected", len(samples), len(left))
+	}
+	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > 1<<20 {
+		t.Errorf("decoding %d bytes that declare %d samples allocated %d bytes", len(raw), declared, allocated)
 	}
 }
 
