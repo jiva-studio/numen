@@ -1,6 +1,7 @@
 package indexing_test
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -56,7 +57,7 @@ func TestScanKeepsTheIndexOfAVaultWhoseFolderIsEmpty(t *testing.T) {
 	scan := indexing.NewScanWithVersions(scanner(vaultreader.Readers{}, s.db), s.orphans)
 	res, err := scan.Execute(t.Context(), s.v)
 
-	if err == nil {
+	if !errors.Is(err, indexing.ErrVaultUnavailable) {
 		t.Errorf("a scan of the empty folder in place of the vault returned no error, want the vault reported as unavailable")
 	}
 	if res.Removed != 0 {

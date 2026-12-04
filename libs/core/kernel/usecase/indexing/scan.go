@@ -29,6 +29,7 @@ type Scan struct {
 	maintenance IndexMaintenance
 	sources     ScanSources
 	versions    OrphanVersions
+	identities  VaultIdentities
 
 	Cut chunking.CutNotes
 
@@ -37,6 +38,15 @@ type Scan struct {
 	Walks *Walks
 
 	ShouldRebuildIndex bool
+}
+
+// ErrVaultUnavailable is returned by a scan of a vault whose folder does not carry its identity, as the
+// empty mount point of a drive that is not mounted does not.
+var ErrVaultUnavailable = errors.New("the vault folder is not available")
+
+// VaultIdentities reads the identity a vault folder carries.
+type VaultIdentities interface {
+	GetVaultID(root string) (domain.VaultID, bool, error)
 }
 
 // ScanSources is the source rows a scan reads and moves: the notes cut by another
@@ -70,6 +80,13 @@ func NewScan(
 // lies under its path.
 func NewScanWithVersions(base Scan, versions OrphanVersions) Scan {
 	base.versions = versions
+	return base
+}
+
+// NewScanWithIdentities returns base refusing to change the index of a vault whose folder does not carry its
+// identity while the index holds its notes.
+func NewScanWithIdentities(base Scan, identities VaultIdentities) Scan {
+	base.identities = identities
 	return base
 }
 
@@ -156,6 +173,11 @@ func (u Scan) readWalk(ctx context.Context, v domain.Vault) (vaultWalk, error) {
 	if err != nil {
 		return vaultWalk{}, fmt.Errorf("the index of %s cannot be read: %w", v.Name, err)
 	}
+	if len(recognized) > 0 {
+		if err := u.checkIdentity(v); err != nil {
+			return vaultWalk{}, err
+		}
+	}
 	found, skippedFolders, err := walkVault(ctx, reader)
 	if err != nil {
 		return vaultWalk{}, err
@@ -167,6 +189,20 @@ func (u Scan) readWalk(ctx context.Context, v domain.Vault) (vaultWalk, error) {
 	return vaultWalk{
 		reader: reader, found: found, recognized: recognized, recutPaths: recutPaths, skippedFolders: skippedFolders,
 	}, nil
+}
+
+func (u Scan) checkIdentity(v domain.Vault) error {
+	if u.identities == nil {
+		return nil
+	}
+	id, ok, err := u.identities.GetVaultID(v.Path)
+	if err != nil {
+		return fmt.Errorf("the identity of %s cannot be read: %w", v.Name, err)
+	}
+	if !ok || id != v.ID {
+		return fmt.Errorf("%s at %s: %w", v.Name, v.Path, ErrVaultUnavailable)
+	}
+	return nil
 }
 
 func (u Scan) getRecutPaths(ctx context.Context, v domain.Vault) (map[string]bool, error) {

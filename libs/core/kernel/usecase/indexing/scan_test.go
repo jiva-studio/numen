@@ -71,7 +71,7 @@ func searchNotes(t *testing.T, db *scanIndex, v domain.Vault, query string) []st
 func scanner(readers vaultport.VaultReaders, db *scanIndex) indexing.Scan {
 	scan := indexing.NewScan(readers, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), db.Sources())
 	scan.Walks = &db.walks
-	return scan
+	return indexing.NewScanWithIdentities(scan, vaultreader.Identity{})
 }
 
 func TestScanIndexesEveryNoteOnce(t *testing.T) {
