@@ -186,3 +186,28 @@ func TestAdopt_IsIdempotent(t *testing.T) {
 		t.Errorf("adopting the same chain again: %v", err)
 	}
 }
+
+func TestKeyEpoch_IsTheChainEpochForAnActiveDeviceAndTheLastGivenEpochForARevokedOne(t *testing.T) {
+	t.Parallel()
+	m := newTeam(t)
+	revoked, keys := m.revokeSecond(t)
+	rotated, _, err := revoked.RotateKeys(m.recovery, keys, rand.Reader, epoch().Add(2*time.Hour))
+	if err != nil {
+		t.Fatalf("RotateKeys() = %v", err)
+	}
+	laptop, err := identity.NewState(m.firstRecord(t), rotated)
+	if err != nil {
+		t.Fatal(err)
+	}
+	phone, err := identity.NewState(m.secondRecord(t), rotated)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := laptop.KeyEpoch(); got != 2 {
+		t.Errorf("KeyEpoch() of the active laptop = %d, want 2", got)
+	}
+	if got := phone.KeyEpoch(); got != 0 {
+		t.Errorf("KeyEpoch() of the revoked phone = %d, want 0", got)
+	}
+}

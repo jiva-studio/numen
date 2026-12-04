@@ -380,3 +380,19 @@ func TestHasAccountBoxKey_IsTrueForTheBoxOfEachEpochOnly(t *testing.T) {
 		t.Error("the chain holds the box of another account")
 	}
 }
+
+func TestIsSignedSince_NamesOnlyTheSignersOfTheEntriesAfterAPrefix(t *testing.T) {
+	t.Parallel()
+	m := newTeam(t)
+	chain, _ := m.revokeSecond(t)
+
+	if !chain.IsSignedSince(m.chain, m.first.Public().Sign) {
+		t.Error("the laptop signed the revoke after the prefix, IsSignedSince() = false")
+	}
+	if chain.IsSignedSince(m.chain, m.second.Public().Sign) {
+		t.Error("the phone signed no entry after the prefix, IsSignedSince() = true")
+	}
+	if chain.IsSignedSince(chain, m.first.Public().Sign) {
+		t.Error("no entry follows the chain itself, IsSignedSince() = true")
+	}
+}
