@@ -15,6 +15,8 @@ import (
 )
 
 // records keeps the identity of this device: the record in the key store and the device chain in its file.
+// An adoption writes the chain before the record. An adoption interrupted between the two writes leaves a newer chain with the
+// record of before; an active device holds the keys of the latest epoch, so reading takes the keys the chain wrapped for the device.
 type records struct {
 	keys   pluginport.KeyStore
 	chains ChainStore
@@ -86,7 +88,42 @@ func (r records) readStoredState(ctx context.Context) (identitylib.State, error)
 	if err != nil {
 		return identitylib.State{}, fmt.Errorf("%w: the record does not fit its chain: %w", identitylib.ErrMalformed, err)
 	}
+	state, changed, err := takeChainKeys(state)
+	if err != nil {
+		return identitylib.State{}, err
+	}
+	if changed {
+		if err := r.writeRecord(ctx, state.Record); err != nil {
+			return identitylib.State{}, err
+		}
+	}
 	return state, nil
+}
+
+func takeChainKeys(state identitylib.State) (identitylib.State, bool, error) {
+	if state.Status != identitylib.StatusActive {
+		return state, false, nil
+	}
+	held, err := state.Record.Device.UnwrapAccountKeys(state.Record.Wrapped)
+	if err != nil {
+		return identitylib.State{}, false, fmt.Errorf("%w: the wrapped account keys do not open for the device: %w", identitylib.ErrMalformed, err)
+	}
+	if held.BoxPublicKey() == state.Chain.AccountBoxKey() {
+		return state, false, nil
+	}
+	wrapped, ok := state.Chain.GetWrappedFor(state.Record.Device.SignerKey())
+	if !ok {
+		return state, false, nil
+	}
+	keys, err := state.Record.Device.UnwrapAccountKeys(wrapped)
+	if err != nil {
+		return identitylib.State{}, false, fmt.Errorf("%w: the keys the chain wrapped for the device do not open: %w", identitylib.ErrMalformed, err)
+	}
+	if _, err := state.Chain.OpenKeyHistory(keys); err != nil {
+		return identitylib.State{}, false, fmt.Errorf("%w: the keys the chain wrapped for the device: %w", identitylib.ErrMalformed, err)
+	}
+	state.Record.Wrapped = wrapped
+	return state, true, nil
 }
 
 func (r records) readChain(ctx context.Context) (identitylib.Chain, error) {
@@ -136,10 +173,10 @@ func (r records) adoptState(ctx context.Context, state identitylib.State, chain 
 	if err := raiseHighWater(ctx, r.keys, next.Chain); err != nil {
 		return identitylib.State{}, err
 	}
-	if err := r.writeRecord(ctx, next.Record); err != nil {
+	if err := r.writeChain(ctx, next.Chain); err != nil {
 		return identitylib.State{}, err
 	}
-	if err := r.writeChain(ctx, next.Chain); err != nil {
+	if err := r.writeRecord(ctx, next.Record); err != nil {
 		return identitylib.State{}, err
 	}
 	return next, nil
