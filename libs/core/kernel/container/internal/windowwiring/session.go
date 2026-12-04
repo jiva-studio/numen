@@ -1,9 +1,10 @@
-package container
+package windowwiring
 
 import (
 	"context"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
+	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
@@ -49,9 +50,9 @@ type windowSession struct {
 }
 
 func newWindowSession(
-	parts windowParts, pluginVault windowsession.PluginVaultPath, runner *windowsession.PassRunner, vaultDeps vaultParts, state *editor.Session, page *editor.PageAccess,
+	parts windowParts, pluginVault windowsession.PluginVaultPath, runner *windowsession.PassRunner, vaultDeps vaultwiring.Parts, state *editor.Session, page *editor.PageAccess,
 ) windowSession {
-	identity := windowsession.NewCheckIdentity(createVaultIdentity(vaultDeps.Options))
+	identity := windowsession.NewCheckIdentity(vaultwiring.CreateIdentity(vaultDeps.Options))
 	session := windowsession.NewSession(&state.Runtime, parts.recordOpen, parts.diagnostics, parts.embedderError, runner)
 	guard := &windowsession.Guard{}
 	flush := windowsession.NewPageFlush(page.Window, page.Writes)

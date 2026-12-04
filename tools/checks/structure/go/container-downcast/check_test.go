@@ -23,7 +23,7 @@ func TestContainerDoesNotDowncastPluginHost(t *testing.T) {
 	}
 }
 
-// The rule rejects an assertion to a pointer of package plugin, and passes an
+// The rule rejects an assertion to a pointer of package plugin, in the root and below it, and passes an
 // assertion to an interface of package plugin, to a pointer of another package and one in a test file.
 func TestDowncastRule_RejectsAssertionsToPluginRoles(t *testing.T) {
 	dir := load.WriteTreeFixture(t, map[string]string{
@@ -39,17 +39,21 @@ func roles(host any) {
 
 func check(host any) { _ = host.(*plugin.Discovery) }
 `,
+		"internal/part/part.go": `package part
+
+func roles(host any) { _ = host.(*plugin.Teardown) }
+`,
 	})
 	wrong, read, err := findPluginDowncasts(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"host.go: assertion to *plugin.Discovery"}
+	want := []string{"host.go: assertion to *plugin.Discovery", "part.go: assertion to *plugin.Teardown"}
 	if !slices.Equal(wrong, want) {
 		t.Errorf("the rule rejects %v, want %v", wrong, want)
 	}
-	if read != 1 {
-		t.Errorf("%d files read, want 1", read)
+	if read != 2 {
+		t.Errorf("%d files read, want 2", read)
 	}
 }
 

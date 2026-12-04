@@ -29,7 +29,7 @@ libs/core/kernel/                       the hexagon
 │   │   └── (one folder per other technology: provision, appstate, machine)
 │   ├── adapterlib/              code several adapters share and that is not a port (retry, watchhub, wire)
 │   └── testsupport/             helpers for tests
-└── container/                   the composition root: one package, wiring only
+└── container/                   the composition root, wiring only: entry points here, its parts in internal/
 
 apps/desktop/                    thin shells
 ├── cmd/<binary>/                main: flags, then app.Run

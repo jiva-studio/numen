@@ -6,12 +6,20 @@ import (
 	"go/token"
 	"path/filepath"
 	"strings"
+
+	"github.com/jiva-studio/numen/tools/checks/structure/go/load"
 )
 
 func findPluginDowncasts(dir string) ([]string, int, error) {
-	files, err := filepath.Glob(filepath.Join(dir, "*.go"))
+	entries, err := load.ReadTree(dir)
 	if err != nil {
 		return nil, 0, err
+	}
+	files := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		if strings.HasSuffix(entry.Path, ".go") {
+			files = append(files, filepath.Join(dir, entry.Path))
+		}
 	}
 	var wrong []string
 	read := 0

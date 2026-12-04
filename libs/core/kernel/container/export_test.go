@@ -6,6 +6,9 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostvault"
 	settingsadapter "github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/theme"
+	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/searchwiring"
+	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/settingswiring"
+	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/chunking"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/naming"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
@@ -24,7 +27,7 @@ import (
 
 // Settings reads the settings file; an unconfigured installation returns the default settings.
 func (c TestInstallation) Settings() (settingsadapter.File, error) {
-	return createSettings(c.buildSettingsWiring())
+	return settingswiring.CreateSettings(c.buildSettingsWiring())
 }
 
 // SetSettings returns the configuration with the values of a settings file applied.
@@ -38,40 +41,42 @@ func DefaultSettings() settingsadapter.File { return settingsadapter.DefaultFile
 
 // Themes returns the themes service the window offers.
 func (c TestInstallation) Themes(say func(string)) (*theme.Service, error) {
-	return createThemeService(c.buildSettingsWiring(), Scales{}, say)
+	return settingswiring.CreateThemeService(c.buildSettingsWiring(), 0, 0, say)
 }
 
 // The methods below are the wiring the tests of this package reach from outside it.
 
-func (c TestInstallation) CutNotes() chunking.CutNotes { return cutNotes(indexPlanOf(c).ChunkPolicy) }
+func (c TestInstallation) CutNotes() chunking.CutNotes {
+	return vaultwiring.CutNotes(indexPlanOf(c).ChunkPolicy)
+}
 
 func (c TestInstallation) Embedder(ctx context.Context) (searchsourceport.Source, func() error, error) {
 	source, closeSource, err := sourceOf(c)(ctx, false)
-	return getSourceAccess(source).searchSource, closeSource, err
+	return vaultwiring.GetSourceAccess(source).SearchSource, closeSource, err
 }
 
 func (c TestInstallation) EmbedderReady() bool { return embedderReady(c) }
 
 func (c TestInstallation) Embedders(ctx context.Context) (indexing, asking searchsourceport.Source, closer func() error, why error) {
 	source, closer, err := sourceOf(c)(ctx, true)
-	access := getSourceAccess(source)
-	return access.searchSource, access.searchSource, closer, err
+	access := vaultwiring.GetSourceAccess(source)
+	return access.SearchSource, access.SearchSource, closer, err
 }
 
 func (c TestInstallation) NewSearchOver(queries searchusecase.LexicalQueries, sources []searchusecase.Participant, errorHandler func(error)) searchusecase.Search {
-	return newSearchOver(newTextSearch(indexPlanOf(c), c.machine.ResolvedCompute.Workers), queries, sources, errorHandler, nil)
+	return searchwiring.NewSearchOver(vaultwiring.NewTextSearch(indexPlanOf(c), c.machine.ResolvedCompute.Workers), queries, sources, errorHandler, nil)
 }
 
 func (c TestInstallation) OpenGetSettings() *settings.Get {
-	return openGetSettings(c.buildSettingsWiring())
+	return settingswiring.OpenGetSettings(c.buildSettingsWiring())
 }
 
 func (c TestInstallation) OpenWatchSettings() *settings.WatchSettingChanges {
-	return openWatchSettings(c.buildSettingsWiring())
+	return settingswiring.OpenWatchSettings(c.buildSettingsWiring())
 }
 
 func (c TestInstallation) SubscribeSettingChanges() (<-chan []settingsdomain.Setting, func()) {
-	return getFeed(c.buildSettingsWiring()).Subscribe()
+	return settingswiring.GetFeed(c.buildSettingsWiring()).Subscribe()
 }
 
 // SubscribeAppliedPluginSettings reports when the host finishes applying a settings batch.
@@ -80,7 +85,7 @@ func (c TestInstallation) SubscribeAppliedPluginSettings() (<-chan struct{}, fun
 }
 
 func (c TestInstallation) VaultOpenerWith(db *Index, walking vaultport.VaultReaders, watcher indexing.VaultWatcher) *indexing.VaultOpener {
-	return createVaultOpenerWith(c.buildVaultWiring(), db, walking, watcher)
+	return vaultwiring.CreateVaultOpenerWith(c.buildVaultWiring(), db, walking, watcher)
 }
 
 func (c TestInstallation) VaultWatcher() indexing.VaultWatcher {
@@ -92,14 +97,14 @@ func (c TestInstallation) VaultWatcher() indexing.VaultWatcher {
 func NotesShowingMoves(
 	c TestInstallation, db *Index, index edit.IndexUpdater, showing func() (domain.Vault, bool), view note.MoveView,
 ) NoteUseCases {
-	return createNoteUseCases(c.buildVaultWiring(), db, index, noteViews{Moves: note.NewTellMoveInShownVault(showing, view)})
+	return vaultwiring.CreateNoteUseCases(c.buildVaultWiring(), db, index, vaultwiring.NoteViews{Moves: note.NewTellMoveInShownVault(showing, view)})
 }
 
 func GetNoteChanges(notes NoteUseCases, report note.WriteReporter) hostvault.NoteChanges {
-	return getNoteChanges(notes, report)
+	return vaultwiring.GetNoteChanges(notes, report)
 }
 
-func sourceOf(c TestInstallation) sourceOpener {
+func sourceOf(c TestInstallation) vaultwiring.SourceOpener {
 	return newSourceBinding(c.Execution, c.SafeMode, c.Endpoints, c.Resources)
 }
 
@@ -112,30 +117,32 @@ func notifyHost(c TestInstallation, batch []settingsdomain.Setting) {
 	notifyPlugins(c.buildSettingsWiring(), c.Preferences).Execute(batch)
 }
 
-func settingsGetSettingsAt(c settingsParts, path string) (settingsadapter.File, error) {
-	return createSettingsStore(c).ReadUncheckedAt(path)
+func settingsGetSettingsAt(c settingswiring.Parts, path string) (settingsadapter.File, error) {
+	return settingswiring.CreateSettingsStore(c).ReadUncheckedAt(path)
 }
 
-func Scan(c TestInstallation, db *Index) indexing.Scan { return searchScan(indexPlanOf(c), db) }
+func Scan(c TestInstallation, db *Index) indexing.Scan {
+	return vaultwiring.SearchScan(indexPlanOf(c), db)
+}
 
 func Embed(c TestInstallation, db *Index, source searchsourceport.Source, v domain.Vault) (embedchunks.Embed, error) {
-	return searchEmbed(indexPlanOf(c), db, source, v)
+	return vaultwiring.SearchEmbed(indexPlanOf(c), db, source, v)
 }
 
 func IndexTexts(c TestInstallation, db *Index, v domain.Vault) (indexing.Index, error) {
-	return indexTexts(indexPlanOf(c), db, v, nil)
+	return vaultwiring.IndexTexts(indexPlanOf(c), db, v, nil)
 }
 
 func NewSearch(c TestInstallation, db *Index, asking searchsourceport.Source, errorHandler func(error)) searchusecase.Search {
-	return newSearch(newTextSearch(indexPlanOf(c), c.machine.ResolvedCompute.Workers), db, asking, errorHandler, nil)
+	return searchwiring.NewSearch(vaultwiring.NewTextSearch(indexPlanOf(c), c.machine.ResolvedCompute.Workers), db, asking, errorHandler, nil)
 }
 
 func SyncSetting(c TestInstallation) naming.SyncSetting {
-	return syncSetting(c.buildSettingsWiring())
+	return settingswiring.SyncSetting(c.buildSettingsWiring())
 }
 
 func GetSettingsWriter(c TestInstallation) func(entries []settingsdomain.Setting) error {
-	return getSettingsWriter(c.buildSettingsWiring())
+	return settingswiring.GetSettingsWriter(c.buildSettingsWiring())
 }
 
 // UnsubscribeHost stops the settings subscription of the plugin host before a test ends.
@@ -148,7 +155,7 @@ func VaultReaders(c TestInstallation) vaultport.VaultReaders {
 }
 
 func UpdateIndex(c TestInstallation, db *Index) edit.IndexUpdater {
-	refresh := createRefresh(c.buildVaultWiring(), db, db.Notes())
+	refresh := vaultwiring.CreateRefresh(c.buildVaultWiring(), db, db.Notes())
 	return func(ctx context.Context, v domain.Vault, paths []string) error {
 		_, err := refresh.Execute(ctx, v, paths)
 		return err
@@ -157,26 +164,26 @@ func UpdateIndex(c TestInstallation, db *Index) edit.IndexUpdater {
 
 func Moves(c TestInstallation, ctx context.Context) (<-chan struct{}, error) {
 	access := c.buildVaultWiring()
-	return watchMoves(ctx, access.IndexPath, access.Watcher)
+	return vaultwiring.WatchMoves(ctx, access.IndexPath, access.Watcher)
 }
 
 func Notes(c TestInstallation, db *Index, index edit.IndexUpdater) NoteUseCases {
-	return createNoteUseCases(c.buildVaultWiring(), db, index, noteViews{})
+	return vaultwiring.CreateNoteUseCases(c.buildVaultWiring(), db, index, vaultwiring.NoteViews{})
 }
 
 func VaultOpener(c TestInstallation, db *Index) *indexing.VaultOpener {
-	return createVaultOpener(c.buildVaultWiring(), db)
+	return vaultwiring.CreateVaultOpener(c.buildVaultWiring(), db)
 }
 
 func InstallPluginVault(c TestInstallation, db *Index, current func() (domain.Vault, bool), hooks PluginVaultHooks) error {
-	vaults, err := openVaultRegistry(c.RegistryPath)
+	vaults, err := vaultwiring.OpenRegistry(c.RegistryPath)
 	if err != nil {
 		return err
 	}
 	return installPluginVault(c.buildPluginInstall(), c.buildVaultWiring(), vaults, db, current, hooks)
 }
 
-func indexPlanOf(c TestInstallation) vaultIndexPlan {
+func indexPlanOf(c TestInstallation) vaultwiring.IndexPlan {
 	_, search, _ := buildVaultSearch(c.Config, c.Execution, c.Preferences, c.Resources, nil)
 	return search
 }
@@ -184,7 +191,7 @@ func indexPlanOf(c TestInstallation) vaultIndexPlan {
 func ReadWholeVault(c TestInstallation,
 	ctx context.Context, db *Index, source searchsourceport.Source, v domain.Vault,
 ) (indexing.ReadWholeVault, error) {
-	return readWholeVault(indexPlanOf(c), ctx, db, source, v, GetRefresh(c, db))
+	return vaultwiring.ReadWholeVault(indexPlanOf(c), ctx, db, source, v, GetRefresh(c, db))
 }
 
 type TestInstallation struct {
@@ -201,7 +208,7 @@ func NewTestInstallation(c Config, host *TestPlugins) TestInstallation {
 	return TestInstallation{Config: c, TestPlugins: &TestPlugins{Execution: execution, Preferences: preferences, Endpoints: endpoints}, Resources: NewResources()}
 }
 
-func (c TestInstallation) buildSettingsWiring() settingsParts {
+func (c TestInstallation) buildSettingsWiring() settingswiring.Parts {
 	return createSettingsWiring(c.Config, c.Execution, c.Preferences, c.Resources)
 }
 
@@ -210,7 +217,7 @@ func (c TestInstallation) buildPluginInstall() pluginInstall {
 	return install
 }
 
-func (c TestInstallation) buildVaultWiring() vaultParts {
+func (c TestInstallation) buildVaultWiring() vaultwiring.Parts {
 	_, _, vault := buildVaultSearch(c.Config, c.Execution, c.Preferences, c.Resources, nil)
 	return vault
 }
@@ -227,17 +234,17 @@ func AdaptTestPlugins(management *PluginManagement, supervision *PluginSupervisi
 }
 
 func GetRefresh(c TestInstallation, db *Index) indexing.Refresh {
-	return createRefresh(c.buildVaultWiring(), db, db.Notes())
+	return vaultwiring.CreateRefresh(c.buildVaultWiring(), db, db.Notes())
 }
 
-func (c TestInstallation) openTextVersions(db *Index) *textVersions {
-	return newTextVersions(vaultconfig.Options{ServiceDir: c.ServiceDir}, getRunningExecution(c.Execution, c.SafeMode).Runtime.Listing, GetClock(c.Resources), db)
+func (c TestInstallation) openTextVersions(db *Index) *vaultwiring.TextVersions {
+	return vaultwiring.NewTextVersions(vaultconfig.Options{ServiceDir: c.ServiceDir}, getRunningExecution(c.Execution, c.SafeMode).Runtime.Listing, GetClock(c.Resources), db)
 }
 
 // These aliases let external container tests inspect the composition they exercise.
-type Index = vaultIndex
+type Index = vaultwiring.Index
 type PluginVaultHooks = pluginVaultHooks
-type NoteUseCases = noteUseCases
+type NoteUseCases = vaultwiring.NoteUseCases
 
 func OpenIndex(c Config, res *Resources, ctx context.Context) (*Index, error) {
 	return c.openIndex(res, ctx)

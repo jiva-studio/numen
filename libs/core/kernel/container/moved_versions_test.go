@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	textdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/text"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/derivedfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
@@ -25,8 +26,8 @@ const entropyTalk = "Talks/Entropy.md"
 // movedVersionsScene is a vault with one note whose transcript is recorded, and a refresh of the
 // note's path that runs while the app moves the note, after the file moved and before its text versions did.
 type movedVersionsScene struct {
-	wiring  vaultParts
-	db      *vaultIndex
+	wiring  vaultwiring.Parts
+	db      *vaultwiring.Index
 	v       domain.Vault
 	files   textport.TextFiles
 	version domain.TextVersion
@@ -39,7 +40,7 @@ func newMovedVersionsScene(t *testing.T) *movedVersionsScene {
 	t.Helper()
 	cfg := NewTestInstallation(Config{Paths: Paths{IndexPath: indexfile.GetPath(t)}}, nil)
 	wiring := cfg.buildVaultWiring()
-	db, err := openIndex(wiring, t.Context())
+	db, err := vaultwiring.OpenIndex(wiring, t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}

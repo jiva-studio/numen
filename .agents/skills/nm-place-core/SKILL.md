@@ -37,7 +37,7 @@ Dependencies point from the outside inward: `libs/shared/note/domain` imports no
 - A use case is one business scenario: it takes ports and domain values, orchestrates them and returns a result, and it is the unit of work and of the transaction.
 - A driving adapter receives a request from a person or a program (CLI, window, a plugin calling the host), turns it into the arguments of a use case, calls the use case and turns the result back.
 - A driven adapter implements a port with a technology (SQLite, the filesystem, the OS trash, a plugin process, the machine clock) and decides nothing about notes.
-- The composition root (`libs/core/kernel/container`) is the one package that selects which concrete adapter satisfies which port, creates every use case with its ports, and hands the use cases to the driving adapters.
+- The composition root (`libs/core/kernel/container`, cut into parts under `container/internal`) is the one place that selects which concrete adapter satisfies which port, creates every use case with its ports, and hands the use cases to the driving adapters.
 - An application (`apps/desktop`) parses its flags, builds the `container.Config`, starts the toolkit and routes; it holds no scenario and no rule about notes.
 
 An adapter is driving or driven, never both. A package that would be both is split into two packages whose names say which each is.
@@ -143,7 +143,7 @@ The structural checks live in `tools/checks/structure/go` (one folder per check)
 - an identity or an instant spelled with something other than the core's own term or `time.Time`;
 - an adapter that is both driving and driven;
 - a driving adapter that references anything declared under `port/`;
-- a package declaring an alias of another package's type, and a package below the composition root;
+- a package declaring an alias of another package's type, and a package below the composition root outside `container/internal`;
 - a use case exposing a collaborator in an exported field;
 - a function over the cyclomatic, nesting, length or parameter limits, and any `nolint` or exclusion.
 

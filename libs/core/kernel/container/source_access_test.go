@@ -3,17 +3,18 @@ package container
 import (
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/sourcebridge"
 )
 
 func TestSourceAccessFollowsTheActivePlugin(t *testing.T) {
-	absent := getSourceAccess(nil)
-	if absent.searchSource != nil || absent.watcher != nil || absent.queries != nil || absent.floorHint != nil {
+	absent := vaultwiring.GetSourceAccess(nil)
+	if absent.SearchSource != nil || absent.Watcher != nil || absent.Queries != nil || absent.FloorHint != nil {
 		t.Fatal("the absent source supplied a plugin capability")
 	}
 	source := &sourcebridge.Source{}
-	active := getSourceAccess(source)
-	if active.searchSource != source || active.watcher != source || active.queries != source || active.floorHint == nil {
+	active := vaultwiring.GetSourceAccess(source)
+	if active.SearchSource != source || active.Watcher != source || active.Queries != source || active.FloorHint == nil {
 		t.Fatal("the opened source did not supply every plugin capability")
 	}
 }

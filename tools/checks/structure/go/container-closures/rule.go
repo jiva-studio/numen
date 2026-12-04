@@ -82,35 +82,42 @@ func listGenericFunctions(pkg *packages.Package) (found []load.Finding, function
 	return load.SortFindings(found), functions
 }
 
-func getContainerPackage(pkgs []*packages.Package) *packages.Package {
+func getContainerPackages(pkgs []*packages.Package) []*packages.Package {
+	var found []*packages.Package
 	for _, pkg := range pkgs {
-		if pkg.PkgPath == load.CoreImportPath+"/container" {
-			return pkg
+		if load.IsWithin(pkg.PkgPath, load.CoreImportPath+"/container") {
+			found = append(found, pkg)
 		}
 	}
-	return nil
+	return found
 }
 
 func checkTheContainerAssignsNoCapturedVariable(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
-	pkg := getContainerPackage(load.GetModulePackages(t, workspace, "libs/core/kernel"))
-	if pkg == nil {
+	pkgs := getContainerPackages(load.GetModulePackages(t, workspace, "libs/core/kernel"))
+	if len(pkgs) == 0 {
 		t.Fatal("the container package is not loaded: the rule is checked against nothing")
 	}
-	for _, one := range listCapturedAssignments(pkg) {
-		t.Errorf("%s: %s; the container wires values and a closure does not fill them in later", one.Position, one.Name)
+	for _, pkg := range pkgs {
+		for _, one := range listCapturedAssignments(pkg) {
+			t.Errorf("%s: %s; the container wires values and a closure does not fill them in later", one.Position, one.Name)
+		}
 	}
 }
 
 func checkTheContainerDeclaresNoGenericFunction(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
-	pkg := getContainerPackage(load.GetModulePackages(t, workspace, "libs/core/kernel"))
-	if pkg == nil {
+	pkgs := getContainerPackages(load.GetModulePackages(t, workspace, "libs/core/kernel"))
+	if len(pkgs) == 0 {
 		t.Fatal("the container package is not loaded: the rule is checked against nothing")
 	}
-	found, functions := listGenericFunctions(pkg)
-	for _, one := range found {
-		t.Errorf("%s: %s; the container names the types it wires", one.Position, one.Name)
+	functions := 0
+	for _, pkg := range pkgs {
+		found, read := listGenericFunctions(pkg)
+		for _, one := range found {
+			t.Errorf("%s: %s; the container names the types it wires", one.Position, one.Name)
+		}
+		functions += read
 	}
 	if functions == 0 {
 		t.Fatal("no function of the container read: the rule is checked against nothing")

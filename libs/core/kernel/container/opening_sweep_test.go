@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	textdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/text"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/derivedfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
@@ -18,7 +19,7 @@ import (
 func TestOpeningAVaultRemovesTheTextVersionsOfMissingPaths(t *testing.T) {
 	cfg := NewTestInstallation(Config{Paths: Paths{IndexPath: indexfile.GetPath(t)}}, nil)
 	wiring := cfg.buildVaultWiring()
-	db, err := openIndex(wiring, t.Context())
+	db, err := vaultwiring.OpenIndex(wiring, t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +45,7 @@ func TestOpeningAVaultRemovesTheTextVersionsOfMissingPaths(t *testing.T) {
 	orphan := put("Links/Talk.md", "talk")
 	lecture := put("Links/Lecture.md", "lecture")
 
-	open := createVaultOpener(wiring, db).Begin(t.Context(), v, nil, func(err error) { t.Errorf("the opening reported %v", err) })
+	open := vaultwiring.CreateVaultOpener(wiring, db).Begin(t.Context(), v, nil, func(err error) { t.Errorf("the opening reported %v", err) })
 	if _, err := open.Read(t.Context(), nil); err != nil {
 		t.Fatal(err)
 	}

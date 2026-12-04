@@ -4,11 +4,13 @@ import (
 	"context"
 
 	windowlicense "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/license"
+	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/settingswiring"
+	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	licensingadapter "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/licensing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/license"
 )
 
-func openLicenseUseCases(install pluginInstall, settingsDeps settingsParts, vaultDeps vaultParts) *windowlicense.UseCases {
+func openLicenseUseCases(install pluginInstall, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts) *windowlicense.UseCases {
 	if install.Licenses == nil {
 		return nil
 	}

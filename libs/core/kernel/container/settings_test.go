@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
+	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/settingswiring"
 	machinedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
@@ -34,7 +35,7 @@ func writeSettings(t *testing.T, output string) (TestInstallation, string) {
 func TestTheSettingsReadOutHoldWhatTheFilePreservesOut(t *testing.T) {
 	cfg, path := writeSettings(t, `{"app": {"appearance": {"theme": "mine:sea"}}}`)
 
-	snapshot, err := createSettingsStore(cfg.buildSettingsWiring()).ReadJSON()
+	snapshot, err := settingswiring.CreateSettingsStore(cfg.buildSettingsWiring()).ReadJSON()
 	content, response := snapshot.Content, snapshot.Path
 	if err != nil {
 		t.Fatal(err)
@@ -63,7 +64,7 @@ func TestASettingSavedPreservesTheRestOfTheFileAlone(t *testing.T) {
   "something_this_build_knows_nothing_about": 7
 }`)
 
-	err := getSettingsWriter(cfg.buildSettingsWiring())([]settingsdomain.Setting{
+	err := settingswiring.GetSettingsWriter(cfg.buildSettingsWiring())([]settingsdomain.Setting{
 		{Path: []string{"app", "naming", "syncTitleAndFilename"}, JSON: `false`},
 	})
 	if err != nil {
@@ -94,7 +95,7 @@ func TestASettingSavedPreservesTheRestOfTheFileAlone(t *testing.T) {
 func TestSettingsSavedTogetherAllArrive(t *testing.T) {
 	cfg, path := writeSettings(t, `{}`)
 
-	err := getSettingsWriter(cfg.buildSettingsWiring())([]settingsdomain.Setting{
+	err := settingswiring.GetSettingsWriter(cfg.buildSettingsWiring())([]settingsdomain.Setting{
 		{Path: []string{"app", "appearance", "mode"}, JSON: `"dark"`},
 		{Path: []string{"app", "naming", "syncTitleAndFilename"}, JSON: `false`},
 	})
@@ -192,7 +193,7 @@ func TestWritingAnotherSettingSendsNoProfile(t *testing.T) {
 	host := &profileHost{}
 	cfg.TestPlugins = &TestPlugins{Preferences: &PluginPreferences{Configuration: pluginConfiguration{PluginConfig: host}}}
 
-	err := getSettingsWriter(cfg.buildSettingsWiring())([]settingsdomain.Setting{{Path: []string{"app", "appearance", "mode"}, JSON: `"dark"`}})
+	err := settingswiring.GetSettingsWriter(cfg.buildSettingsWiring())([]settingsdomain.Setting{{Path: []string{"app", "appearance", "mode"}, JSON: `"dark"`}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,7 +220,7 @@ func TestApplySettingsKeepsTheOriginalConfiguration(t *testing.T) {
 
 func TestThePluginsReceiveTheBudgetAndTheNicenessTheHostResolved(t *testing.T) {
 	hw := machinedomain.Specs{LogicalCPUs: 16, PhysicalCPUs: 8, PerformanceCPUs: 8}
-	got := getPluginPerformance(machinedomain.ResolveCompute(machinedomain.ProfileHigh, hw), "cuda")
+	got := settingswiring.GetPluginPerformance(machinedomain.ResolveCompute(machinedomain.ProfileHigh, hw), "cuda")
 
 	if want := (plugindomain.Performance{Provider: "cuda", Profile: "high", Threads: 12, Nice: 5}); got != want {
 		t.Errorf("the plugins receive %+v, want %+v", got, want)
@@ -229,7 +230,7 @@ func TestThePluginsReceiveTheBudgetAndTheNicenessTheHostResolved(t *testing.T) {
 func TestEcoReachesThePluginsAsOneThreadAtTheLowestPriority(t *testing.T) {
 	budget := machinedomain.ResolveCompute(machinedomain.ProfileEco, machinedomain.Specs{})
 	want := plugindomain.Performance{Provider: "cpu", Profile: "eco", Threads: 1, Nice: 19}
-	if got := getPluginPerformance(budget, "cpu"); got != want {
+	if got := settingswiring.GetPluginPerformance(budget, "cpu"); got != want {
 		t.Errorf("eco resolves to %+v", got)
 	}
 }

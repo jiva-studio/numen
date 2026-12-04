@@ -1,9 +1,10 @@
 package container
 
 import (
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
 	"testing"
 	"testing/synctest"
+
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
 )
 
 func TestTwoSessionsSharingAHostCannotRunTwoLocalEngines(t *testing.T) {

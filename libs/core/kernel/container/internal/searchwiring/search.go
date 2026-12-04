@@ -1,29 +1,23 @@
-package container
+// Package searchwiring wires the search of the notes and the search runs of a window.
+package searchwiring
 
 import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostsearch"
+	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/embedqueries"
 	searchusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
 )
 
-type textSearch struct {
-	VaultReaders vaultport.VaultReaders
-	TextReaders  textport.Readers
-	Workers      int
-}
-
-func newSearch(c textSearch, db *vaultIndex, asking searchsourceport.Source, errorHandler func(error), reportAnswered func()) searchusecase.Search {
+func NewSearch(c vaultwiring.TextSearch, db *vaultwiring.Index, asking searchsourceport.Source, errorHandler func(error), reportAnswered func()) searchusecase.Search {
 	var participants []searchusecase.Participant
 	if asking != nil {
 		participants = []searchusecase.Participant{searchusecase.NewSource(asking, db.ChunkSearch())}
 	}
-	return newSearchOver(c, db.ChunkSearch(), participants, errorHandler, reportAnswered)
+	return NewSearchOver(c, db.ChunkSearch(), participants, errorHandler, reportAnswered)
 }
 
-func newSearchOver(c textSearch, queries searchusecase.LexicalQueries, sources []searchusecase.Participant, errorHandler func(error), reportAnswered func()) searchusecase.Search {
+func NewSearchOver(c vaultwiring.TextSearch, queries searchusecase.LexicalQueries, sources []searchusecase.Participant, errorHandler func(error), reportAnswered func()) searchusecase.Search {
 	searching := searchusecase.New(queries, c.VaultReaders, c.TextReaders, sources, errorHandler, reportAnswered)
 	if workers := c.Workers; workers > 0 {
 		searching.Extractors = workers
@@ -31,19 +25,19 @@ func newSearchOver(c textSearch, queries searchusecase.LexicalQueries, sources [
 	return searching
 }
 
-func newFloorPolicy(db *vaultIndex, hint searchusecase.FloorHint, errorHandler func(error)) searchusecase.FloorPolicy {
+func NewFloorPolicy(db *vaultwiring.Index, hint searchusecase.FloorHint, errorHandler func(error)) searchusecase.FloorPolicy {
 	return searchusecase.NewFloorPolicy(db.SearchFloors(), hint, errorHandler)
 }
 
-func buildPluginSearch(c textSearch, db *vaultIndex, source sourceAccess, errorHandler func(error), stats *searchusecase.Stats) hostsearch.Search {
-	policy := newFloorPolicy(db, source.floorHint, errorHandler)
+func BuildPluginSearch(c vaultwiring.TextSearch, db *vaultwiring.Index, source vaultwiring.SourceAccess, errorHandler func(error), stats *searchusecase.Stats) hostsearch.Search {
+	policy := NewFloorPolicy(db, source.FloorHint, errorHandler)
 	return hostsearch.Search{
 		PluginSearch: searchusecase.NewPluginSearch(searchusecase.PluginSearchDeps{
 			Samples: db.SearchFloors(), Nearest: searchusecase.NewGetBestSimilarity(db.ChunkSearch()),
 			Places: searchusecase.NewFindNearest(db.ChunkSearch()), Progress: db.ChunkVectors(),
-			Stats: stats, Policy: policy, Source: source.searchSource, EmbedQueries: newEmbedQueries(source.queries),
+			Stats: stats, Policy: policy, Source: source.SearchSource, EmbedQueries: newEmbedQueries(source.Queries),
 		}),
-		TextSearch: searchusecase.NewSearchText(newSearch(c, db, source.searchSource, errorHandler, nil)),
+		TextSearch: searchusecase.NewSearchText(NewSearch(c, db, source.SearchSource, errorHandler, nil)),
 	}
 }
 

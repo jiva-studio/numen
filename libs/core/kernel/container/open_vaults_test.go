@@ -11,6 +11,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 )
@@ -67,7 +68,7 @@ func makeOpenVaults(t *testing.T) (*indexing.OpenVaults[*Index], []domain.Vault,
 			RegistryPath: filepath.Join(state, "vaults.json"),
 		},
 	}, nil)
-	db, err := openIndex(cfg.buildVaultWiring(), t.Context())
+	db, err := vaultwiring.OpenIndex(cfg.buildVaultWiring(), t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +82,7 @@ func makeOpenVaults(t *testing.T) (*indexing.OpenVaults[*Index], []domain.Vault,
 	vaults := &indexing.OpenVaults[*Index]{
 		CreateOpener: func(i *Index) *indexing.VaultOpener {
 			openings.Add(1)
-			return createVaultOpener(cfg.buildVaultWiring(), i)
+			return vaultwiring.CreateVaultOpener(cfg.buildVaultWiring(), i)
 		},
 		Index:       db,
 		RecordVault: func(domain.Vault) {}, Out: io.Discard,
@@ -94,7 +95,7 @@ func makeSampleVault(t *testing.T, cfg TestInstallation) string {
 	t.Helper()
 
 	root := t.TempDir()
-	if _, err := createVaultIdentity(cfg.buildVaultWiring().Options).EnsureIdentity(root, testsupport.GetEpoch()); err != nil {
+	if _, err := vaultwiring.CreateIdentity(cfg.buildVaultWiring().Options).EnsureIdentity(root, testsupport.GetEpoch()); err != nil {
 		t.Fatal(err)
 	}
 	for name, body := range getOpenVaultsSamples() {

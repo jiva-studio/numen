@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	indexnote "github.com/jiva-studio/numen/libs/core/kernel/adapter/index/note"
+	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
@@ -116,14 +117,14 @@ func TestARefreshAfterTheWalkReportsItsFailure(t *testing.T) {
 		{"a note written under the walk", true, 1},
 	} {
 		cfg := NewTestInstallation(Config{Paths: Paths{IndexPath: indexfile.GetPath(t)}}, nil)
-		db, err := openIndex(cfg.buildVaultWiring(), t.Context())
+		db, err := vaultwiring.OpenIndex(cfg.buildVaultWiring(), t.Context())
 		if err != nil {
 			t.Fatal(err)
 		}
 		testsupport.CloseAfter(t, db)
 		v := vaulttest.NewVault(t, map[string]string{"Leaf.md": "---\ntitle: Leaf\n---\n\n# Leaf\n"})
 
-		opening := createVaultOpener(cfg.buildVaultWiring(), db)
+		opening := vaultwiring.CreateVaultOpener(cfg.buildVaultWiring(), db)
 		broken := errors.New("index unavailable")
 		opening.Refresh = indexing.NewRefreshFrom(indexing.RefreshDeps{
 			Readers: cfg.buildVaultWiring().Readers, Vaults: db.Vaults(), Notes: repositoryAnswering{err: broken},
@@ -164,7 +165,7 @@ func TestARefreshAfterTheWalkReportsItsFailure(t *testing.T) {
 // one ledger by every refresh of the index.
 func TestEveryRefreshOfAnIndexSharesItsLedger(t *testing.T) {
 	cfg := NewTestInstallation(Config{Paths: Paths{IndexPath: indexfile.GetPath(t)}}, nil)
-	db, err := openIndex(cfg.buildVaultWiring(), t.Context())
+	db, err := vaultwiring.OpenIndex(cfg.buildVaultWiring(), t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +175,7 @@ func TestEveryRefreshOfAnIndexSharesItsLedger(t *testing.T) {
 		"Two.md": "---\ntitle: Two\n---\n\n# Two\n",
 	})
 
-	if _, err := createVaultOpener(cfg.buildVaultWiring(), db).GetRefresh().Execute(t.Context(), v, []string{"One.md"}); err != nil {
+	if _, err := vaultwiring.CreateVaultOpener(cfg.buildVaultWiring(), db).GetRefresh().Execute(t.Context(), v, []string{"One.md"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := db.Ledger.Len(); got != 1 {

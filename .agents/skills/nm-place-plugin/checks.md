@@ -33,7 +33,7 @@ Each entry names a check or a lint rule by what it forbids. `make checks LIST=1`
 - The Go lint configuration of the plugin (`.golangci.yml`, `.golangci-structure.yml`): cyclomatic complexity, cognitive complexity, nesting, function length, parameter count, an interface of at most five methods, exhaustive switches and struct literals, no naked returns, no package-level mutable state and no `init`, no discarded errors, `errors.Is`/`errors.As`, US spelling in comments; depguard keeps the domain free of adapters, `os` and `net`.
 - The machine clock (`time.Now`, `time.Since`, `time.Until`) is read only inside a method `Now() time.Time` of a type that implements a declared clock interface. Tests are in scope.
 - No function of a port calls a method of an interface value; an interface's full method set, embedded methods included, stays within the limit.
-- No package lies below the composition root of the core.
+- No package lies below the composition root of the core outside its `internal/` folder.
 
 ## Inside a frontend
 
