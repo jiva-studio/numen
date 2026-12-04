@@ -94,6 +94,15 @@ describe('getWikilinkMarks', () => {
       { from: 13, to: 15, name: 'cm-wikilink-mark' },
     ])
   })
+
+  it('draws a wikilink with an empty alias', () => {
+    const doc = '[[Entropy|]]\n\nelsewhere'
+    expect(collectMarks(doc, doc.length, true)).toStrictEqual([
+      { from: 0, to: 2, name: 'hidden' },
+      { from: 2, to: 9, name: 'cm-wikilink' },
+      { from: 9, to: 12, name: 'hidden' },
+    ])
+  })
 })
 
 describe('renderBracketMatch', () => {
