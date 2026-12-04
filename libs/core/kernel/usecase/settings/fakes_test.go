@@ -142,4 +142,6 @@ type hostFile struct {
 
 func (f hostFile) ReadHostSettings() (settingsdomain.HostSettings, error) { return f.read, f.err }
 
-var eightCores = machineOf{LogicalCPUs: 8, PhysicalCPUs: 8, PerformanceCPUs: 8, TotalRAMMB: 16384}
+func getEightCores() machineOf {
+	return machineOf{LogicalCPUs: 8, PhysicalCPUs: 8, PerformanceCPUs: 8, TotalRAMMB: 16384}
+}

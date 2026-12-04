@@ -20,16 +20,16 @@ func newApplySettingsFile(host *pluginHost, file hostFile, specs machineOf) *set
 
 // The host is given the settings of the plugins and the performance the profile of the file resolves to on
 // the machine, and the caller the compute and the notices of the file.
-func TestApplySettingsFileGivesTheHostTheResolvedProfile(t *testing.T) {
+func TestApplySettingsFileAppliesTheResolvedProfileToTheHost(t *testing.T) {
 	host := &pluginHost{}
 	file := hostFile{read: settingsdomain.HostSettings{
 		Plugins: map[string]map[string]any{"org.example.scans": {"depth": 2.0}},
 		Profile: machine.ProfileEco, Device: "cpu", Notices: []string{"The settings file was upgraded."},
 	}}
 
-	applied, err := newApplySettingsFile(host, file, eightCores).Execute()
+	applied, err := newApplySettingsFile(host, file, getEightCores()).Execute()
 
-	resolved := machine.ResolveCompute(machine.ProfileEco, machine.Specs(eightCores))
+	resolved := machine.ResolveCompute(machine.ProfileEco, machine.Specs(getEightCores()))
 	want := plugin.Performance{Provider: "cpu", Profile: resolved.Profile, Threads: resolved.CoreBudget, Nice: resolved.Nice}
 	if err != nil || applied.Compute != resolved || !slices.Equal(applied.Notices, file.read.Notices) {
 		t.Fatalf("applied = %+v, err = %v", applied, err)
@@ -44,7 +44,7 @@ func TestApplySettingsFileAppliesNothingFromAnUnreadableFile(t *testing.T) {
 	host := &pluginHost{}
 	unreadable := errors.New("settings file unreadable")
 
-	_, err := newApplySettingsFile(host, hostFile{err: unreadable}, eightCores).Execute()
+	_, err := newApplySettingsFile(host, hostFile{err: unreadable}, getEightCores()).Execute()
 
 	if !errors.Is(err, unreadable) || len(host.profiles) != 0 || host.settings != nil || host.persist != nil {
 		t.Errorf("err = %v, profiles = %v, settings = %v", err, host.profiles, host.settings)

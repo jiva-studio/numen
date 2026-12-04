@@ -2,6 +2,7 @@ package container
 
 import (
 	"context"
+	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostvault"
 	settingsadapter "github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
@@ -31,11 +32,12 @@ func (c TestInstallation) Settings() (settingsadapter.File, error) {
 }
 
 // SetSettings returns the configuration with the values of a settings file applied.
-func (c TestInstallation) SetSettings(s settingsadapter.File) TestInstallation {
+func (c TestInstallation) SetSettings(t testing.TB, s settingsadapter.File) TestInstallation {
+	t.Helper()
 	file := hostSettingsFile{Plugins: s.Plugins, Profile: s.Performance.Profile, Device: s.Compute.Device, Notices: s.Header.Notices}
 	applied, err := c.Config.openApplySettings(c.Execution, c.Preferences, c.Resources, file).Execute()
 	if err != nil {
-		panic(err)
+		t.Fatal(err)
 	}
 	c.Config = c.Config.WithAppliedSettings(c.Execution, c.Preferences, c.Resources, applied)
 	return c

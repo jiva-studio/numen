@@ -65,7 +65,7 @@ func openRowsInstallation(t *testing.T) (TestInstallation, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg = cfg.SetSettings(stored)
+	cfg = cfg.SetSettings(t, stored)
 	t.Cleanup(func() { UnsubscribeHost(cfg) })
 	return cfg, path
 }
@@ -149,7 +149,7 @@ func TestAPluginWithoutRowsGetsNoConnection(t *testing.T) {
 	}
 }
 
-// A reader of the setting changes is told that the connections changed once a connection is deleted.
+// A reader of the setting changes is notified that the connections changed once a connection is deleted.
 func TestDeletingAConnectionTellsTheReadersOfTheSettings(t *testing.T) {
 	cfg, _ := openRowsInstallation(t)
 	changes, stop := settingswiring.GetFeed(cfg.buildSettingsWiring()).Subscribe()

@@ -95,7 +95,7 @@ func openInstallation(t *testing.T, body string) (container.TestInstallation, st
 	host := &recordingHost{apply: lent.Preferences.ApplySetting, PluginConfig: lent.Preferences.Configuration.PluginConfig}
 	lent.Preferences.ApplySetting, lent.Preferences.Configuration.PluginConfig = host.applySetting, host
 	cfg := container.NewTestInstallation(container.Config{Paths: container.Paths{SettingsPath: path}}, lent)
-	cfg = cfg.SetSettings(container.DefaultSettings())
+	cfg = cfg.SetSettings(t, container.DefaultSettings())
 	t.Cleanup(func() { container.UnsubscribeHost(cfg) })
 	return cfg, path, host
 }

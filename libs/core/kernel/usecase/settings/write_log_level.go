@@ -7,7 +7,7 @@ import (
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 )
 
-// WriteLogLevel saves the level the log records from.
+// WriteLogLevel keeps the log level in the settings of the application, under logging.level.
 type WriteLogLevel struct {
 	write *WriteSettings
 }

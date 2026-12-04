@@ -228,6 +228,7 @@ linters:
             - "**/adapter/window/**"
             - "**/adapter/mcp/**"
             - "**/adapter/cli/**"
+            - "**/adapter/settingshook/**"
             - "**/adapter/plugin/hostendpoint/**"
             - "**/adapter/plugin/hostsearch/**"
             - "**/adapter/plugin/hosttext/**"

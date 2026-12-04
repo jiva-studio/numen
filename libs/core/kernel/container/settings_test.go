@@ -161,7 +161,7 @@ func TestAConfigurationCarriesEverySectionOfTheSettings(t *testing.T) {
 	response := DefaultSettings()
 	response.Performance = settings.Performance{Profile: machinedomain.ProfileEco}
 
-	got := NewTestInstallation(Config{}, nil).SetSettings(response)
+	got := NewTestInstallation(Config{}, nil).SetSettings(t, response)
 
 	if got.GetMachine().ResolvedCompute.Profile != machinedomain.ProfileEco || got.GetMachine().ResolvedCompute.Workers != 1 {
 		t.Errorf("the compute plan is %+v", got.GetMachine().ResolvedCompute)
@@ -208,7 +208,7 @@ func TestApplySettingsKeepsTheOriginalConfiguration(t *testing.T) {
 	response.Performance = settings.Performance{Profile: machinedomain.ProfileEco}
 	before := NewTestInstallation(Config{}, nil)
 
-	after := before.SetSettings(response)
+	after := before.SetSettings(t, response)
 
 	if after.GetMachine().ResolvedCompute.Workers != 1 {
 		t.Fatalf("the applied configuration plans %+v", after.GetMachine().ResolvedCompute)

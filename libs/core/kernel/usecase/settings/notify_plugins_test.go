@@ -19,7 +19,7 @@ func setting(json string, path ...string) settingsdomain.Setting {
 func newNotifier(host *pluginHost, signal func(), report func(error)) *settings.NotifyPlugins {
 	return settings.NewNotifyPlugins(settings.NotifyPluginsDeps{
 		Codec: jsonCodec{}, Apply: host.UpdatePluginSetting, Config: host,
-		Settings: hostFile{read: settingsdomain.HostSettings{Profile: machine.ProfileHigh, Device: "cuda"}}, Resolve: settings.NewResolveCompute(eightCores),
+		Settings: hostFile{read: settingsdomain.HostSettings{Profile: machine.ProfileHigh, Device: "cuda"}}, Resolve: settings.NewResolveCompute(getEightCores()),
 		Signal: signal, Report: report,
 	})
 }
@@ -55,7 +55,7 @@ func TestNotifyPluginsFollowsTheProfile(t *testing.T) {
 		setting(`"high"`, "app", "performance", "profile"),
 	})
 
-	resolved := machine.ResolveCompute(machine.ProfileHigh, machine.Specs(eightCores))
+	resolved := machine.ResolveCompute(machine.ProfileHigh, machine.Specs(getEightCores()))
 	want := plugin.Performance{Provider: "cuda", Profile: resolved.Profile, Threads: resolved.CoreBudget, Nice: resolved.Nice}
 	if !slices.Equal(host.profiles, []string{machine.ProfileHigh}) || host.latest != want {
 		t.Errorf("profiles = %v, latest = %+v, want %+v", host.profiles, host.latest, want)
@@ -72,7 +72,7 @@ func TestNotifyPluginsReportsAnUnreadableProfile(t *testing.T) {
 	unreadable := errors.New("settings file unreadable")
 	notify := settings.NewNotifyPlugins(settings.NotifyPluginsDeps{
 		Codec: jsonCodec{}, Apply: host.UpdatePluginSetting, Config: host,
-		Settings: hostFile{err: unreadable}, Resolve: settings.NewResolveCompute(eightCores),
+		Settings: hostFile{err: unreadable}, Resolve: settings.NewResolveCompute(getEightCores()),
 		Report: func(err error) { reported = append(reported, err) },
 	})
 
