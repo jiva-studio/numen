@@ -19,10 +19,9 @@ import {
 } from '../plex'
 import type { PlexEvents, PlexProps, PlexSlots } from './plexProps'
 import { browserViewport } from '@numen/ui'
-import { formatCount, getRelationName } from '../lib/layout/relation'
+import { formatCount, getOverflowCounts, getRelationName } from '../lib/layout/relation'
 import { usePlexDrag, usePlexGesture } from '../gesture'
 import { getFrameStyle } from './frameStyle'
-import type { PlexRelation } from '../types'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(defineProps<PlexProps>(), {
@@ -100,9 +99,7 @@ const { frame, waiting, isMoving } = usePlexTransition(
  * The overflow, as `[relation, count]` pairs. The renderer of the plex supplies
  * the labels through the `overflow` slot.
  */
-const overflow = computed(() =>
-  Object.entries(frame.value.overflow).filter(([, count]) => count > 0) as [PlexRelation, number][],
-)
+const overflow = computed(() => getOverflowCounts(frame.value.overflow))
 
 const frameStyle = computed(() => getFrameStyle(props, options.value))
 

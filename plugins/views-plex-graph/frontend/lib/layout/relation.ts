@@ -27,6 +27,12 @@ export const RELATION_NAMES = Object.keys(RELATIONS) as readonly PlexRelation[]
 /** One relation, by name: `parent`, `jump`. */
 export const getRelationName = (relation: PlexRelation): string => RELATIONS[relation].plural[0]
 
+/** The relations that left nodes out, each with how many. */
+export const getOverflowCounts = (
+  overflow: Readonly<Partial<Record<PlexRelation, number>>>,
+): [PlexRelation, number][] =>
+  (Object.entries(overflow) as [PlexRelation, number][]).filter(([, count]) => count > 0)
+
 /** `3 children`, `1 jump`. */
 export const formatCount = (relation: PlexRelation, count: number): string =>
   `${count} ${RELATIONS[relation].plural[count === 1 ? 0 : 1]}`
