@@ -354,7 +354,6 @@ func TestWindowTracker(t *testing.T) {
 	}
 }
 
-// openWindows is a tracker holding the given number of open windows.
 func openWindows(count int) *windowTracker {
 	tracker := newWindowTracker()
 	for range count {
