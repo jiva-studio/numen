@@ -33,7 +33,7 @@ func (assignedAlready) Execute(context.Context, domain.Vault) (ports.AssignedCar
 	return ports.AssignedCardIDs{Unwritten: nil}, nil
 }
 
-// keptStore is a store of the schedules or the counts of a vault, told apart from another by its address.
+// keptStore wraps a store of schedules or counts so that a test compares it by address.
 type keptStore struct {
 	inner ports.ScheduleStore
 }
