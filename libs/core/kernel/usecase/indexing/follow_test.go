@@ -408,16 +408,10 @@ func TestWatchRetriesAFailedRefresh(t *testing.T) {
 	}
 
 	failures := 0
-	for {
-		select {
-		case err := <-reported:
-			if err != nil {
-				failures++
-			}
-			continue
-		default:
+	for len(reported) > 0 {
+		if err := <-reported; err != nil {
+			failures++
 		}
-		break
 	}
 	if failures != 0 {
 		t.Errorf("the failed refresh was reported %d more times, want once", failures)
