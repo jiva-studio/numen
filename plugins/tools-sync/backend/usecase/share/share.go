@@ -172,10 +172,18 @@ func (u *ReadShares) readRoot(ctx context.Context, summary domainshare.Summary, 
 		}
 		position = followed
 	}
+	if position.Version > summary.HeadVersion {
+		// The log moved past the listed head while it was read; the mark of the list belongs to the older head.
+		listed, err := u.readSummary(ctx, summary)
+		if err != nil {
+			return domainshare.Root{}, err
+		}
+		summary.Rotation = listed.Rotation
+	}
 	return domainshare.Root{
 		ID: summary.ShareRootID, VaultID: summary.VaultID, Folder: position.Folder, Epoch: position.Epoch, Keys: position.Keys,
 		Readers: position.Readers, Version: position.Version, HeadID: position.HeadID, IsClosed: summary.IsClosed || position.IsClosed,
-		Phase: domainshare.PhaseActive,
+		Phase: domainshare.PhaseActive, Rotation: summary.Rotation,
 	}, nil
 }
 
@@ -294,17 +302,20 @@ func (b base) getRoot(ctx context.Context, at ref) (domainshare.Root, error) {
 }
 
 // draft is an entry of the share log before its place in the log, its bodies and its signature are set: the key of
-// its epoch, the folder it names the share by, the change its owner body records and the seals that go beside it.
+// its epoch, the folder it names the share by, the change its owner body records and the seals that go beside it. A rotation
+// carries the count of reader revokes its seals were made after, and whether every reader got its current box.
 type draft struct {
-	kind     domainshare.LogKind
-	subject  []byte
-	vaultID  []byte
-	epoch    uint32
-	key      [32]byte
-	folder   string
-	body     domainshare.OwnerBody
-	seals    []*domainshare.MemberSeal
-	previous []byte
+	kind            domainshare.LogKind
+	subject         []byte
+	vaultID         []byte
+	epoch           uint32
+	key             [32]byte
+	folder          string
+	body            domainshare.OwnerBody
+	seals           []*domainshare.MemberSeal
+	previous        []byte
+	readerRevokes   uint64
+	hasCurrentBoxes bool
 }
 
 func (b base) sign(ctx context.Context, vault domain.VaultID, id []byte, version uint64, prev [32]byte, d draft) (*domainshare.LogEntry, error) {
@@ -347,8 +358,8 @@ func (b base) sign(ctx context.Context, vault domain.VaultID, id []byte, version
 	return entry, nil
 }
 
-func (b base) appendEntry(ctx context.Context, entry *domainshare.LogEntry, seals []*domainshare.MemberSeal) error {
-	isCommitted, err := b.deps.Shares.AppendLogEntry(ctx, entry, seals)
+func (b base) appendEntry(ctx context.Context, entry *domainshare.LogEntry, seals []*domainshare.MemberSeal, readerRevokes uint64) error {
+	isCommitted, err := b.deps.Shares.AppendLogEntry(ctx, entry, seals, readerRevokes)
 	if errors.Is(err, domainshare.ErrReaderNotAdded) {
 		return domainshare.ErrReaderNotAdded
 	}
@@ -362,28 +373,60 @@ func (b base) appendEntry(ctx context.Context, entry *domainshare.LogEntry, seal
 }
 
 func (b base) change(ctx context.Context, at ref, build func(root domainshare.Root) (draft, error)) (domainshare.Root, error) {
+	hasRotated := false
 	for range maxTries {
-		root, err := b.getRoot(ctx, at)
+		tried, err := b.changeOnce(ctx, at, build, !hasRotated)
 		if err != nil {
 			return domainshare.Root{}, err
 		}
-		d, err := build(root)
-		if err != nil {
-			return domainshare.Root{}, err
+		if tried.isDone {
+			return tried.root, nil
 		}
-		entry, err := b.sign(ctx, at.vault, root.ID, root.Version+1, root.HeadID, d)
-		if err != nil {
-			return domainshare.Root{}, err
-		}
-		err = b.appendEntry(ctx, entry, d.seals)
-		if err == nil {
-			return root, nil
-		}
-		if !errors.Is(err, errMoved) {
-			return domainshare.Root{}, err
-		}
+		hasRotated = hasRotated || tried.isRotated
 	}
 	return domainshare.Root{}, domainshare.ErrLogBusy
+}
+
+// attempt is one try of change: isRotated says it appended a rotation before the entry, isDone that it appended the entry.
+type attempt struct {
+	root      domainshare.Root
+	isDone    bool
+	isRotated bool
+}
+
+func (b base) changeOnce(ctx context.Context, at ref, build func(root domainshare.Root) (draft, error), mayRotate bool) (attempt, error) {
+	root, err := b.getRoot(ctx, at)
+	if err != nil {
+		return attempt{}, err
+	}
+	d, err := build(root)
+	if err != nil {
+		return attempt{}, err
+	}
+	// A change rotates first at most once: a rotation sealed to an old box leaves the share marked, and the entry waits for no second one.
+	isRotatingFirst := mayRotate && root.IsRotationDue() && !isRekeyOrClose(d.kind)
+	if isRotatingFirst {
+		if d, err = b.newRotation(ctx, root, nil); err != nil {
+			return attempt{}, err
+		}
+	}
+	err = b.commit(ctx, at.vault, root, d)
+	if errors.Is(err, errMoved) {
+		return attempt{root: root, isDone: false, isRotated: false}, nil
+	}
+	return attempt{root: root, isDone: err == nil && !isRotatingFirst, isRotated: err == nil && isRotatingFirst}, err
+}
+
+func (b base) commit(ctx context.Context, vault domain.VaultID, root domainshare.Root, d draft) error {
+	entry, err := b.sign(ctx, vault, root.ID, root.Version+1, root.HeadID, d)
+	if err != nil {
+		return err
+	}
+	return b.appendEntry(ctx, entry, d.seals, d.readerRevokes)
+}
+
+func isRekeyOrClose(kind domainshare.LogKind) bool {
+	return kind == domainshare.LogRotate || kind == domainshare.LogRemoveReader || kind == domainshare.LogClose
 }
 
 func (b base) setPhase(ctx context.Context, id domain.VaultID, shareID []byte, phase domainshare.Phase) error {

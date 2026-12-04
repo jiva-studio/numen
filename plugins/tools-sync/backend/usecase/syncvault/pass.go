@@ -46,6 +46,9 @@ func (p *pass) run(ctx context.Context) error {
 	if isReady, err := p.prepare(ctx); err != nil || !isReady {
 		return err
 	}
+	if err := p.rotateDueKeys(ctx); err != nil {
+		return p.settle(ctx, err)
+	}
 	isRetry, err := p.pushAgain(ctx)
 	if p.isAccepted {
 		if err := p.use.reports.clearRefused(ctx); err != nil {
@@ -463,6 +466,9 @@ func (p *pass) pushAgain(ctx context.Context) (bool, error) {
 	}
 	p.isStaleEpoch = false
 	if p.shares, err = p.use.steps.Shares.Execute(ctx, p.id); err != nil {
+		return false, err
+	}
+	if err := p.rotateDueKeys(ctx); err != nil {
 		return false, err
 	}
 	again, err := p.push(ctx)

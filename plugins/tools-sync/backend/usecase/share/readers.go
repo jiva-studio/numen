@@ -95,6 +95,7 @@ func (u *AddReader) prepareAdd(root domainshare.Root, chain identity.Chain, in A
 		kind: domainshare.LogAddReader, subject: readerRoot, vaultID: nil, epoch: root.Epoch, key: key, folder: root.Folder,
 		body:  domainshare.OwnerBody{Folder: "", Key: nil, Reader: reader, At: time.Time{}},
 		seals: []*domainshare.MemberSeal{{ReaderKey: readerRoot, Sealed: sealed}}, previous: nil,
+		readerRevokes: 0, hasCurrentBoxes: true,
 	}, nil
 }
 
@@ -139,7 +140,7 @@ func (b base) newRotation(ctx context.Context, root domainshare.Root, subject []
 		return draft{}, err
 	}
 	var seals []*domainshare.MemberSeal
-	for _, reader := range targets {
+	for _, reader := range targets.readers {
 		seal, err := b.sealTo(reader, root.ID, next, fresh)
 		if err != nil {
 			return draft{}, err
@@ -153,6 +154,7 @@ func (b base) newRotation(ctx context.Context, root domainshare.Root, subject []
 	return draft{
 		kind: kind, subject: subject, vaultID: nil, epoch: next, key: fresh, folder: root.Folder,
 		body: domainshare.OwnerBody{Folder: "", Key: fresh[:], Reader: nil, At: time.Time{}}, seals: seals, previous: previous,
+		readerRevokes: targets.readerRevokes, hasCurrentBoxes: targets.isCurrent,
 	}, nil
 }
 
@@ -166,9 +168,18 @@ func selectSealTargets(readers []domainshare.Reader, subject []byte) []domainsha
 	return targets
 }
 
-func (b base) refreshBoxes(ctx context.Context, shareID []byte, readers []domainshare.Reader) ([]domainshare.Reader, error) {
+// sealTargets are the readers a new key is sealed to. readerRevokes is the count of reader revokes the server read with their chains,
+// and isCurrent false means a reader keeps the box of the log because its chain could not be read or checked: then readerRevokes is 0,
+// so the server keeps the share marked for a rotation.
+type sealTargets struct {
+	readers       []domainshare.Reader
+	readerRevokes uint64
+	isCurrent     bool
+}
+
+func (b base) refreshBoxes(ctx context.Context, shareID []byte, readers []domainshare.Reader) (sealTargets, error) {
 	if len(readers) == 0 {
-		return readers, nil
+		return sealTargets{readers: readers, readerRevokes: 0, isCurrent: true}, nil
 	}
 	roots := make([][]byte, len(readers))
 	for i, reader := range readers {
@@ -176,13 +187,13 @@ func (b base) refreshBoxes(ctx context.Context, shareID []byte, readers []domain
 	}
 	chains, err := b.deps.ReaderChains.GetReaderChains(ctx, shareID, roots)
 	if err != nil {
-		return readers, b.reportOldBoxes(ctx, err)
+		return sealTargets{readers: readers, readerRevokes: 0, isCurrent: false}, b.reportOldBoxes(ctx, err)
 	}
-	refreshed, failure := applyCurrentBoxes(readers, chains)
+	refreshed, failure := applyCurrentBoxes(readers, chains.Chains)
 	if failure != nil {
-		return refreshed, b.reportOldBoxes(ctx, failure)
+		return sealTargets{readers: refreshed, readerRevokes: 0, isCurrent: false}, b.reportOldBoxes(ctx, failure)
 	}
-	return refreshed, b.deps.Health.Clear(ctx, oldBoxesKey)
+	return sealTargets{readers: refreshed, readerRevokes: chains.ReaderRevokes, isCurrent: true}, b.deps.Health.Clear(ctx, oldBoxesKey)
 }
 
 func applyCurrentBoxes(readers []domainshare.Reader, chains map[string][]byte) ([]domainshare.Reader, error) {
@@ -244,6 +255,7 @@ func (u *StopShare) Execute(ctx context.Context, id domain.VaultID, folder strin
 		return draft{
 			kind: domainshare.LogClose, subject: nil, vaultID: nil, epoch: root.Epoch, key: key, folder: root.Folder,
 			body: domainshare.OwnerBody{Folder: "", Key: nil, Reader: nil, At: time.Time{}}, seals: nil, previous: nil,
+			readerRevokes: 0, hasCurrentBoxes: true,
 		}, nil
 	})
 	return err

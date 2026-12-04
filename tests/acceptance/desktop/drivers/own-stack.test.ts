@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { OwnStack } from './own-stack.js'
 
+const SWEEP_LINE = '{"level":"INFO","msg":"retention sweep","removed":0}\n'
+const LOGS_COMMAND = /^logs --no-color --since \S+ sync$/
+
 const formatTraffic = (received: number, sent = 0): string => 'eth0: ' + received + ' 0 0 0 0 0 0 0 ' + sent
 
 const formatStoppedSample = (received: number, sent = 0, queued = 0): string =>
@@ -178,7 +181,7 @@ describe('stand recovery', () => {
         return probe === undefined ? formatTraffic(10) : waitForAbort(probe)
       }
       commands.push(args.join(' '))
-      return ''
+      return args[0] === 'logs' ? SWEEP_LINE : ''
     })
 
     await stack.bucketTransfer.recordFile('file', 100)
@@ -186,7 +189,7 @@ describe('stand recovery', () => {
     await stack.resetServer()
 
     expect(probe?.aborted).toBe(true)
-    expect(commands).toEqual(['down --volumes --remove-orphans', 'up --detach --wait --pull never'])
+    expect(commands).toEqual(['down --volumes --remove-orphans', 'up --detach --wait --pull never', expect.stringMatching(LOGS_COMMAND)])
   })
 
   it('reads the new root key after recreating the stand', async () => {
@@ -197,6 +200,7 @@ describe('stand recovery', () => {
     const stack = new OwnStack('test', async (args) => {
       commands.push(args.join(' '))
       if (args[0] === 'up') key = newKey
+      if (args[0] === 'logs') return SWEEP_LINE
       return args[0] === 'run' ? key + '\n' : ''
     })
 
@@ -207,8 +211,25 @@ describe('stand recovery', () => {
       'run --rm --no-deps --entrypoint cat keys /keys/root-public.hex',
       'down --volumes --remove-orphans',
       'up --detach --wait --pull never',
+      expect.stringMatching(LOGS_COMMAND),
       'run --rm --no-deps --entrypoint cat keys /keys/root-public.hex',
     ])
+  })
+
+  it('waits after recreating the stand until the new server has run its first retention sweep', async () => {
+    vi.useFakeTimers()
+    let reads = 0
+    const stack = new OwnStack('test', async (args) => {
+      if (args[0] !== 'logs') return ''
+      reads += 1
+      return reads < 3 ? '{"msg":"server listening"}\n' : SWEEP_LINE
+    })
+
+    const reset = stack.resetServer()
+    await vi.advanceTimersByTimeAsync(1_000)
+    await reset
+
+    expect(reads).toBe(3)
   })
 })
 

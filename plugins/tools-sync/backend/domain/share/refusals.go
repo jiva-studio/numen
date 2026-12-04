@@ -3,6 +3,7 @@ package share
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -48,6 +49,8 @@ var (
 	ErrUnknownShare = errors.New("this share does not exist or is not meant for you")
 	// ErrLogBusy means other devices of the owner changed the share log first, every time.
 	ErrLogBusy = errors.New("the share log changed on another device again and again")
+	// ErrRotationPending means a shared folder needs a new key, because a reader revoked a device, and the key could not be changed yet.
+	ErrRotationPending = errors.New("a shared folder waits for a new key after a reader removed a device")
 	// ErrNotShared means the folder has no share to change.
 	ErrNotShared = errors.New("the folder is not shared")
 	// ErrShareFull means the folder has the most active readers a share takes.
@@ -111,3 +114,13 @@ func (e RateLimitedError) Error() string {
 	return fmt.Sprintf("the share is rate limited for %s", e.RetryAfter)
 }
 func (e RateLimitedError) Unwrap() error { return e.Cause }
+
+// RotationPendingError names the shared folders that still wait for a new key; it is ErrRotationPending.
+type RotationPendingError struct {
+	Folders []string
+}
+
+func (e RotationPendingError) Error() string {
+	return fmt.Sprintf("%s: %s", ErrRotationPending, strings.Join(e.Folders, ", "))
+}
+func (e RotationPendingError) Unwrap() error { return ErrRotationPending }

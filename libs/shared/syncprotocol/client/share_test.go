@@ -388,7 +388,7 @@ func (s *shareStub) GetShareReaderChains(_ context.Context, req *connect.Request
 	for _, root := range req.Msg.GetReaderRootSignKeys() {
 		chains = append(chains, &syncv1.ShareReaderChain{ReaderRootSignKey: root, Chain: append([]byte("chain of "), root...)})
 	}
-	return connect.NewResponse(&syncv1.GetShareReaderChainsResponse{Chains: chains}), nil
+	return connect.NewResponse(&syncv1.GetShareReaderChainsResponse{Chains: chains, ReaderRevokes: uint64(9 - len(s.asked))}), nil
 }
 
 func TestGetShareReaderChains_AsksForAHundredKeysAtATime(t *testing.T) {
@@ -399,16 +399,20 @@ func TestGetShareReaderChains_AsksForAHundredKeysAtATime(t *testing.T) {
 		roots[i] = bytes.Repeat([]byte{byte(i)}, 32)
 	}
 
-	chains, err := newShareClient(address).GetShareReaderChains(t.Context(), bytes.Repeat([]byte{1}, 16), roots)
+	served, err := newShareClient(address).GetShareReaderChains(t.Context(), bytes.Repeat([]byte{1}, 16), roots)
 
 	if err != nil {
 		t.Fatal(err)
 	}
+	chains := served.GetChains()
 	if len(stub.asked) != 3 || len(stub.asked[0]) != 100 || len(stub.asked[1]) != 100 || len(stub.asked[2]) != 50 {
 		t.Errorf("%d requests, want 3 of 100, 100 and 50 keys", len(stub.asked))
 	}
 	if len(chains) != 250 || !bytes.Equal(chains[249].GetReaderRootSignKey(), roots[249]) {
 		t.Errorf("%d chains, want one for each of the 250 keys", len(chains))
+	}
+	if served.GetReaderRevokes() != 6 {
+		t.Errorf("reader revokes = %d, want 6, the lowest of the three answers", served.GetReaderRevokes())
 	}
 }
 
@@ -421,5 +425,19 @@ func TestGetShareReaderChains_ReadsAShareTheCallerDoesNotOwnAsNoShare(t *testing
 
 	if !errors.Is(err, syncprotocol.ErrNoShare) {
 		t.Errorf("error = %v, want ErrNoShare", err)
+	}
+}
+
+func TestAppendShareLog_SendsTheReaderRevokesOfTheRotation(t *testing.T) {
+	t.Parallel()
+	stub, address := serveShareStub(t, syncprotocol.Version)
+	stub.appended = &syncv1.AppendShareLogEntryResponse{Committed: true}
+
+	if _, err := newShareClient(address).AppendShareLog(t.Context(), &syncv1.AppendShareLogEntryRequest{Entry: newLogEntry(2), ReaderRevokes: 4}); err != nil {
+		t.Fatal(err)
+	}
+
+	if len(stub.appends) != 1 || stub.appends[0].GetReaderRevokes() != 4 {
+		t.Errorf("appends = %v, want one with 4 reader revokes", stub.appends)
 	}
 }

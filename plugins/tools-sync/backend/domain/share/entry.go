@@ -21,6 +21,13 @@ type MemberSeal struct {
 	Sealed    []byte
 }
 
+// ReaderChains are the chains the server stores for the active readers of a share, by the hex of the root, and the count of device
+// revokes of its readers that the server had recorded when it read them.
+type ReaderChains struct {
+	Chains        map[string][]byte
+	ReaderRevokes uint64
+}
+
 // ReaderSeal is the seal the server keeps for a reader: the key of the epoch of the last entry, sealed to it.
 type ReaderSeal struct {
 	Epoch  uint32
@@ -59,13 +66,14 @@ func (e *LogEntry) getVersion() uint64 {
 	return e.Version
 }
 
-// Summary identifies the current head of an owned share.
+// Summary identifies the current head of an owned share and its rotation mark.
 type Summary struct {
 	ShareRootID []byte
 	VaultID     []byte
 	HeadVersion uint64
 	Epoch       uint32
 	IsClosed    bool
+	Rotation    RotationMark
 }
 
 // LogFormat describes the signed representation of a share log entry.

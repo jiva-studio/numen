@@ -16,6 +16,8 @@ const DUMP = '/tmp/numen-acceptance.dump'
 const GIB = 1024 ** 3
 const START_LIMIT_MS = 90_000
 const REMOVAL_LIMIT_MS = 20_000
+/** The line the server logs when a retention sweep ends. */
+const FIRST_SWEEP = 'retention sweep'
 
 interface RetentionState {
   readonly hasErasure: boolean
@@ -89,14 +91,31 @@ export class OwnStack {
     await this.startServices()
   }
 
-  /** Recreates the stand after a scenario has changed its services or data. */
+  /**
+   * Recreates the stand after a scenario has changed its services or data, and waits for the first retention sweep of the new server: it runs
+   * 5 s after the start, and in the next scenario it would delete the vaults of an account that bought a subscription ended long ago.
+   */
   async resetServer(): Promise<void> {
     try {
       await this.bucketTransfer.reset()
     } finally {
       await this.compose(['down', '--volumes', '--remove-orphans'])
+      const since = new Date()
       await this.compose(['up', '--detach', '--wait', '--pull', 'never'])
+      await this.waitForFirstSweep(since)
     }
+  }
+
+  private async waitForFirstSweep(since: Date): Promise<void> {
+    const deadline = Date.now() + START_LIMIT_MS
+    while (!(await this.readServerLog(since)).includes(FIRST_SWEEP)) {
+      if (Date.now() > deadline) throw new Error('the new sync server ran no retention sweep')
+      await wait(250)
+    }
+  }
+
+  private async readServerLog(since: Date): Promise<string> {
+    return this.compose(['logs', '--no-color', '--since', since.toISOString(), 'sync'])
   }
 
   /** Reads the root key of the running stand, including after it was recreated. */
@@ -183,7 +202,7 @@ export class OwnStack {
   }
 
   async readRetentionLog(since: Date): Promise<string> {
-    const log = await this.compose(['logs', '--no-color', '--since', since.toISOString(), 'sync'])
+    const log = await this.readServerLog(since)
     return log.split('\n').filter((line) => line.includes('retention')).join('\n')
   }
 
