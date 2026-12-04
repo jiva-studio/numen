@@ -31,7 +31,6 @@ const (
 )
 
 var (
-	errClosed        = errors.New("the plugin is stopping")
 	errNotInstalled  = errors.New("antigravity is not installed")
 	errNoOutput      = errors.New("the program ended without output")
 	errEmptyResponse = errors.New("the program ended the answer with no text")
@@ -45,29 +44,22 @@ type Dependencies struct {
 	Launcher   Launcher
 	Tools      Tools
 	ToolServer ToolServer
+	Runs       Runs
 }
 
 // Runner starts the program for each task and answer, and keeps the session of each conversation.
 type Runner struct {
 	deps     Dependencies
 	sessions sessions
-
-	mu        sync.Mutex
-	running   sync.WaitGroup
-	closing   chan struct{}
-	isClosed  bool
-	cleanErrs error
 }
 
 // New creates a Runner, and refuses dependencies that are missing.
 func New(deps Dependencies) (*Runner, error) {
-	if deps.Settings == nil || deps.Program == nil || deps.Models == nil || deps.Launcher == nil || deps.ToolServer == nil {
+	if deps.Settings == nil || deps.Program == nil || deps.Models == nil || deps.Launcher == nil || deps.ToolServer == nil ||
+		deps.Runs == nil {
 		return nil, errors.New("task: every dependency but the tools is required")
 	}
-	return &Runner{
-		deps: deps, sessions: sessions{mu: sync.Mutex{}, byKey: nil, order: nil},
-		mu: sync.Mutex{}, running: sync.WaitGroup{}, closing: make(chan struct{}), isClosed: false, cleanErrs: nil,
-	}, nil
+	return &Runner{deps: deps, sessions: sessions{mu: sync.Mutex{}, byKey: nil, order: nil}}, nil
 }
 
 var _ contract.Runner = (*Runner)(nil)
@@ -90,7 +82,7 @@ func (r *Runner) RunTask(
 	if program == "" {
 		return nil, connection.NewTryNextError(connection.ReasonUnavailable, 0)
 	}
-	runCtx, end, err := r.begin(ctx)
+	runCtx, end, err := r.deps.Runs.Begin(ctx)
 	if err != nil {
 		return nil, connection.NewStopError(connection.ReasonUnavailable)
 	}
@@ -152,13 +144,7 @@ func endTurn(frames *turn, reason string) (*contract.TaskDone, error) {
 }
 
 func (r *Runner) releaseTools(ctx context.Context, served ServedTools) {
-	err := served.Close(context.WithoutCancel(ctx))
-	if err == nil {
-		return
-	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.cleanErrs = errors.Join(r.cleanErrs, err)
+	r.deps.Runs.KeepError(served.Close(context.WithoutCancel(ctx)))
 }
 
 // Answer runs the program once on the prompt, with no tool, in an empty folder, and returns the text of
@@ -168,7 +154,7 @@ func (r *Runner) Answer(ctx context.Context, call connection.Call, prompt string
 	if program == "" {
 		return "", errNotInstalled
 	}
-	runCtx, end, err := r.begin(ctx)
+	runCtx, end, err := r.deps.Runs.Begin(ctx)
 	if err != nil {
 		return "", err
 	}
@@ -318,46 +304,10 @@ func (r *Runner) serveTools(ctx context.Context, listed []*tools.ToolInfo, reque
 	})
 }
 
-func (r *Runner) begin(ctx context.Context) (context.Context, func(), error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.isClosed {
-		return nil, nil, errClosed
-	}
-	r.running.Add(1)
-	runCtx, cancel := context.WithCancel(ctx)
-	ended := make(chan struct{})
-	go func() {
-		select {
-		case <-r.closing:
-			cancel()
-		case <-ended:
-		}
-	}()
-	return runCtx, func() {
-		close(ended)
-		cancel()
-		r.running.Done()
-	}, nil
-}
-
 // Close ends every run, waits for it and refuses further runs. It returns the errors of ending the
 // endpoints of the runs.
 func (r *Runner) Close() error {
-	r.mu.Lock()
-	if r.isClosed {
-		r.mu.Unlock()
-		return nil
-	}
-	r.isClosed = true
-	close(r.closing)
-	r.mu.Unlock()
-	r.running.Wait()
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	err := r.cleanErrs
-	r.cleanErrs = nil
-	return err
+	return r.deps.Runs.Close()
 }
 
 func readFailure(ctx context.Context, err error) error {

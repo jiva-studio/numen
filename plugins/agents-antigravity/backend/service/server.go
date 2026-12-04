@@ -7,6 +7,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-antigravity/backend/internal/adapter/process"
 	"github.com/jiva-studio/numen/plugins/agents-antigravity/backend/usecase/catalog"
 	"github.com/jiva-studio/numen/plugins/agents-antigravity/backend/usecase/completion"
+	"github.com/jiva-studio/numen/plugins/agents-antigravity/backend/usecase/runs"
 	"github.com/jiva-studio/numen/plugins/agents-antigravity/backend/usecase/task"
 )
 
@@ -30,7 +31,7 @@ func newAgent(p parts) (*agent, error) {
 	models := catalog.New(cli, p.isAsync)
 	tasks, err := task.New(task.Dependencies{
 		Settings: values, Program: cli, Models: models, Launcher: process.Launcher{},
-		Tools: p.tools, ToolServer: mcpendpoint.Server{},
+		Tools: p.tools, ToolServer: mcpendpoint.Server{}, Runs: runs.New(),
 	})
 	if err != nil {
 		return nil, err
