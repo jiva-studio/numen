@@ -2,6 +2,7 @@ package refresh_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -41,7 +42,7 @@ func newBatchWorld(t *testing.T) *world {
 func startBatch(t *testing.T, w *world) <-chan error {
 	t.Helper()
 	done := make(chan error, 1)
-	go func() { done <- w.runner.RunDue(t.Context(), testVault) }()
+	go func() { done <- w.batch.RunDue(t.Context(), testVault) }()
 	waitForStart(t, w, tidesQuery)
 	return done
 }
@@ -91,7 +92,7 @@ func TestAnInteractiveRunGoesBeforeTheRestOfTheBatch(t *testing.T) {
 		t.Errorf("started = %v, want the wrecks before the quays and the buoys", started)
 	}
 	for _, notePath := range []string{tidesPath, quaysPath, buoysPath} {
-		if state, err := w.runner.ReadState(t.Context(), testVault, notePath); err != nil || state.Record.ComputedAt.IsZero() {
+		if state, err := w.view.ReadState(t.Context(), testVault, notePath); err != nil || state.Record.ComputedAt.IsZero() {
 			t.Errorf("state of %s = %+v, %v, want the batch to run it", notePath, state, err)
 		}
 	}
@@ -103,7 +104,7 @@ func TestANeverComputedSearchIsRunningWhileQueuedInTheBatch(t *testing.T) {
 	defer release()
 	done := startBatch(t, w)
 
-	state, err := w.runner.ReadState(t.Context(), testVault, buoysPath)
+	state, err := w.view.ReadState(t.Context(), testVault, buoysPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +116,7 @@ func TestANeverComputedSearchIsRunningWhileQueuedInTheBatch(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatalf("RunDue = %v", err)
 	}
-	if w.runner.IsRunning(testVault, buoysPath) {
+	if w.view.IsRunning(testVault, buoysPath) {
 		t.Error("the buoys are running after the batch, want them done")
 	}
 }
@@ -130,22 +131,24 @@ func TestABatchThatEndsWhileWaitingForTheVaultUnqueuesItsSearches(t *testing.T) 
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	done := make(chan error, 1)
-	go func() { done <- w.runner.RunDue(ctx, testVault) }()
+	go func() { done <- w.batch.RunDue(ctx, testVault) }()
 	waitForStart(t, w, tidesQuery)
 	interactive := make(chan struct{})
 	go func() {
 		defer close(interactive)
-		if _, err := w.runner.RunNow(t.Context(), testVault, wrecksPath); err != nil {
+		if _, err := w.interactive.RunNow(t.Context(), testVault, wrecksPath); err != nil {
 			t.Errorf("RunNow = %v", err)
 		}
 	}()
 	waitForStart(t, w, wrecksQuery)
 
 	cancel()
-	<-done
+	if err := <-done; err != nil && !errors.Is(err, context.Canceled) {
+		t.Errorf("RunDue = %v, want nil or context.Canceled", err)
+	}
 
 	for _, notePath := range []string{tidesPath, quaysPath, buoysPath} {
-		if w.runner.IsRunning(testVault, notePath) {
+		if w.view.IsRunning(testVault, notePath) {
 			t.Errorf("%s is running after the batch ended, want none queued", notePath)
 		}
 	}

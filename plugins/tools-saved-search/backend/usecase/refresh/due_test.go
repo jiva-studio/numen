@@ -11,33 +11,33 @@ import (
 
 func TestReadStateReturnsErrorsForReadNonSearchAndStoreFailure(t *testing.T) {
 	t.Run("notes read error", func(t *testing.T) {
-		rig := newFakeRig(10)
+		rig := newFakeRig(t, 10)
 		wantErr := errors.New("disk read failed")
 		rig.notes.readErrs[unitPathA] = wantErr
 
-		_, err := rig.runner.ReadState(t.Context(), unitVault, unitPathA)
+		_, err := rig.view.ReadState(t.Context(), unitVault, unitPathA)
 		if !errors.Is(err, wantErr) {
 			t.Errorf("ReadState err = %v, want %v", err, wantErr)
 		}
 	})
 
 	t.Run("not a search note", func(t *testing.T) {
-		rig := newFakeRig(10)
+		rig := newFakeRig(t, 10)
 		rig.notes.files[unitPathA] = []byte("---\ntype: deck\n---\nHello.\n")
 
-		_, err := rig.runner.ReadState(t.Context(), unitVault, unitPathA)
+		_, err := rig.view.ReadState(t.Context(), unitVault, unitPathA)
 		if !errors.Is(err, searchnote.ErrNotASearch) {
 			t.Errorf("ReadState err = %v, want ErrNotASearch", err)
 		}
 	})
 
 	t.Run("store read error", func(t *testing.T) {
-		rig := newFakeRig(10)
+		rig := newFakeRig(t, 10)
 		rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
 		wantErr := errors.New("store unreadable")
 		rig.store.readErr = wantErr
 
-		_, err := rig.runner.ReadState(t.Context(), unitVault, unitPathA)
+		_, err := rig.view.ReadState(t.Context(), unitVault, unitPathA)
 		if !errors.Is(err, wantErr) {
 			t.Errorf("ReadState err = %v, want %v", err, wantErr)
 		}
@@ -49,10 +49,10 @@ func TestReadStateSelectsProblemsAndStaleFlag(t *testing.T) {
 	staleAt := now.Add(time.Minute)
 
 	t.Run("no record is stale with no problems", func(t *testing.T) {
-		rig := newFakeRig(10)
+		rig := newFakeRig(t, 10)
 		rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
 
-		state, err := rig.runner.ReadState(t.Context(), unitVault, unitPathA)
+		state, err := rig.view.ReadState(t.Context(), unitVault, unitPathA)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -62,7 +62,7 @@ func TestReadStateSelectsProblemsAndStaleFlag(t *testing.T) {
 	})
 
 	t.Run("fresh record is not stale and exposes record errors", func(t *testing.T) {
-		rig := newFakeRig(10)
+		rig := newFakeRig(t, 10)
 		rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
 		rec := newEmptyRecord(unitPathA)
 		rec.QueryHash = resultcache.HashText(unitQueryA)
@@ -70,7 +70,7 @@ func TestReadStateSelectsProblemsAndStaleFlag(t *testing.T) {
 		rec.Errors = []resultcache.Problem{{Line: 1, Column: 3, Message: "bad syntax"}}
 		rig.setRecord(unitIDA+".json", rec)
 
-		state, err := rig.runner.ReadState(t.Context(), unitVault, unitPathA)
+		state, err := rig.view.ReadState(t.Context(), unitVault, unitPathA)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -83,7 +83,7 @@ func TestReadStateSelectsProblemsAndStaleFlag(t *testing.T) {
 	})
 
 	t.Run("stale record is marked stale", func(t *testing.T) {
-		rig := newFakeRig(10)
+		rig := newFakeRig(t, 10)
 		rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
 		rec := newEmptyRecord(unitPathA)
 		rec.QueryHash = resultcache.HashText(unitQueryA)
@@ -91,7 +91,7 @@ func TestReadStateSelectsProblemsAndStaleFlag(t *testing.T) {
 		rec.StaleSince = &staleAt
 		rig.setRecord(unitIDA+".json", rec)
 
-		state, err := rig.runner.ReadState(t.Context(), unitVault, unitPathA)
+		state, err := rig.view.ReadState(t.Context(), unitVault, unitPathA)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -101,7 +101,7 @@ func TestReadStateSelectsProblemsAndStaleFlag(t *testing.T) {
 	})
 
 	t.Run("changed query is stale and drops old record errors", func(t *testing.T) {
-		rig := newFakeRig(10)
+		rig := newFakeRig(t, 10)
 		rig.setSearchNote(unitPathA, unitIDA, unitQueryB)
 		rec := newEmptyRecord(unitPathA)
 		rec.QueryHash = resultcache.HashText(unitQueryA)
@@ -109,7 +109,7 @@ func TestReadStateSelectsProblemsAndStaleFlag(t *testing.T) {
 		rec.Errors = []resultcache.Problem{{Line: 1, Column: 1, Message: "old error"}}
 		rig.setRecord(unitIDA+".json", rec)
 
-		state, err := rig.runner.ReadState(t.Context(), unitVault, unitPathA)
+		state, err := rig.view.ReadState(t.Context(), unitVault, unitPathA)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -119,7 +119,7 @@ func TestReadStateSelectsProblemsAndStaleFlag(t *testing.T) {
 	})
 
 	t.Run("note problems override record errors and zero end position", func(t *testing.T) {
-		rig := newFakeRig(10)
+		rig := newFakeRig(t, 10)
 		rig.notes.files[unitPathA] = []byte("---\nid: " + unitIDA + "\ntype: search\n---\nNo block.\n")
 		rec := newEmptyRecord(unitPathA)
 		rec.QueryHash = resultcache.HashText("")
@@ -127,7 +127,7 @@ func TestReadStateSelectsProblemsAndStaleFlag(t *testing.T) {
 		rec.Errors = []resultcache.Problem{{Line: 2, Column: 4, Message: "record error"}}
 		rig.setRecord(unitIDA+".json", rec)
 
-		state, err := rig.runner.ReadState(t.Context(), unitVault, unitPathA)
+		state, err := rig.view.ReadState(t.Context(), unitVault, unitPathA)
 		if err != nil {
 			t.Fatal(err)
 		}

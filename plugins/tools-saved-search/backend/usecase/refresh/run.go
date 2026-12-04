@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -39,15 +40,30 @@ type found struct {
 	results []host.SearchResult
 }
 
-func (r *Runner) run(ctx context.Context, one job) (resultcache.Record, error) {
-	r.watchers.begin(watchKey{vault: one.vaultID, path: one.path})
+// runWatch tells the watches of a note that a run of it starts and ends.
+type runWatch interface {
+	begin(key watchKey)
+	end(key watchKey, computedAt time.Time)
+}
+
+// runner runs one saved search on the search of the core and writes its result, or the reason it has
+// none, into the cache file of its note. records keeps two writes of one cache file apart.
+type runner struct {
+	log     ports.Log
+	clock   ports.Clock
+	records *sync.Mutex
+	watches runWatch
+}
+
+func (r *runner) run(ctx context.Context, one job) (resultcache.Record, error) {
+	r.watches.begin(watchKey{vault: one.vaultID, path: one.path})
 	return r.runBegun(ctx, one)
 }
 
-func (r *Runner) runBegun(ctx context.Context, one job) (resultcache.Record, error) {
+func (r *runner) runBegun(ctx context.Context, one job) (resultcache.Record, error) {
 	key := watchKey{vault: one.vaultID, path: one.path}
 	var written resultcache.Record
-	defer func() { r.watchers.end(key, written.ComputedAt) }()
+	defer func() { r.watches.end(key, written.ComputedAt) }()
 
 	raw, stat, err := one.vault.Notes.Read(ctx, one.path)
 	if err != nil {
@@ -70,11 +86,11 @@ func (r *Runner) runBegun(ctx context.Context, one job) (resultcache.Record, err
 		written, err = r.recordProblems(ctx, one, name, want, convertSearchProblems(result.state.Errors))
 		return written, err
 	}
-	written, err = r.write(ctx, one.vault, name, newRecord(one.path, want, result, r.now()))
+	written, err = r.write(ctx, one.vault, name, newRecord(one.path, want, result, getNow(r.clock)))
 	return written, err
 }
 
-func (r *Runner) runSearch(ctx context.Context, search ports.Search, start host.SearchStart) (found, error) {
+func (r *runner) runSearch(ctx context.Context, search ports.Search, start host.SearchStart) (found, error) {
 	id, err := search.StartSearch(ctx, start)
 	if err != nil {
 		return found{}, err
@@ -108,7 +124,7 @@ func (r *Runner) runSearch(ctx context.Context, search ports.Search, start host.
 	return found{state: state, results: results}, nil
 }
 
-func (r *Runner) findFileName(ctx context.Context, one job) string {
+func (r *runner) findFileName(ctx context.Context, one job) string {
 	refs, err := one.vault.Lookup.GetNotes(ctx, []string{one.path})
 	if err != nil {
 		return resultcache.GetFileName("", one.path)
@@ -116,7 +132,7 @@ func (r *Runner) findFileName(ctx context.Context, one job) string {
 	return resultcache.GetFileName(refs[one.path].ID, one.path)
 }
 
-func (r *Runner) write(ctx context.Context, vault Vault, name string, record resultcache.Record) (resultcache.Record, error) {
+func (r *runner) write(ctx context.Context, vault Vault, name string, record resultcache.Record) (resultcache.Record, error) {
 	r.records.Lock()
 	defer r.records.Unlock()
 	if err := writeRecord(ctx, vault.Store, name, record); err != nil {
@@ -125,7 +141,7 @@ func (r *Runner) write(ctx context.Context, vault Vault, name string, record res
 	return record, nil
 }
 
-func (r *Runner) recordProblems(ctx context.Context, one job, name string, want target, problems []resultcache.Problem) (resultcache.Record, error) {
+func (r *runner) recordProblems(ctx context.Context, one job, name string, want target, problems []resultcache.Problem) (resultcache.Record, error) {
 	r.records.Lock()
 	defer r.records.Unlock()
 	record, hasRecord, err := readRecord(ctx, one.vault.Store, name)
@@ -135,7 +151,7 @@ func (r *Runner) recordProblems(ctx context.Context, one job, name string, want 
 	if !hasRecord {
 		record = newEmptyRecord(one.path)
 	}
-	now := r.now()
+	now := getNow(r.clock)
 	record.QueryHash, record.Errors = want.queryHash, problems
 	record.FailedAt, record.Failure = &now, getFailure(problems)
 	if record.StaleSince == nil {
@@ -158,7 +174,7 @@ func getFailure(problems []resultcache.Problem) string {
 	return strings.Join(messages, "; ")
 }
 
-func (r *Runner) recordFailure(ctx context.Context, one job, name string, failure error) resultcache.Record {
+func (r *runner) recordFailure(ctx context.Context, one job, name string, failure error) resultcache.Record {
 	if ctx.Err() != nil || errors.Is(failure, host.ErrNotExist) {
 		return resultcache.Record{}
 	}
@@ -171,7 +187,7 @@ func (r *Runner) recordFailure(ctx context.Context, one job, name string, failur
 	if !hasRecord || record.ComputedAt.IsZero() {
 		record = newEmptyRecord(one.path)
 	}
-	now := r.now()
+	now := getNow(r.clock)
 	record.FailedAt, record.Failure = &now, failure.Error()
 	if record.StaleSince == nil {
 		record.StaleSince = &now

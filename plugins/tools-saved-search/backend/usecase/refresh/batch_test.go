@@ -89,7 +89,7 @@ func TestOneFailingSearchDoesNotStopTheOthers(t *testing.T) {
 	addGalesNote(w)
 	w.vault.Refuse(galesPath, errors.New("the disk is busy"))
 
-	if err := w.runner.RunDue(t.Context(), testVault); err != nil {
+	if err := w.batch.RunDue(t.Context(), testVault); err != nil {
 		t.Logf("RunDue = %v", err)
 	}
 
@@ -123,13 +123,13 @@ func TestRunsOfOneVaultDoNotOverlap(t *testing.T) {
 	var group sync.WaitGroup
 	for _, notePath := range []string{stormsPath, galesPath} {
 		group.Go(func() {
-			if _, err := w.runner.RunNow(t.Context(), testVault, notePath); err != nil {
+			if _, err := w.interactive.RunNow(t.Context(), testVault, notePath); err != nil {
 				t.Errorf("RunNow(%s) = %v", notePath, err)
 			}
 		})
 	}
 	group.Go(func() {
-		if err := w.runner.RunDue(t.Context(), testVault); err != nil {
+		if err := w.batch.RunDue(t.Context(), testVault); err != nil {
 			t.Errorf("RunDue = %v", err)
 		}
 	})
@@ -142,12 +142,12 @@ func TestRunsOfOneVaultDoNotOverlap(t *testing.T) {
 
 func TestWatchReportsTheStartAndTheWriteOfARun(t *testing.T) {
 	w := newWorld(t, 0)
-	changes, stop := w.runner.Watch(testVault, stormsPath)
+	changes, stop := w.view.Watch(testVault, stormsPath)
 	defer stop()
 
 	done := make(chan error, 1)
 	go func() {
-		_, err := w.runner.RunNow(t.Context(), testVault, stormsPath)
+		_, err := w.interactive.RunNow(t.Context(), testVault, stormsPath)
 		done <- err
 	}()
 
@@ -167,7 +167,7 @@ func TestWatchReportsTheStartAndTheWriteOfARun(t *testing.T) {
 func TestWatchOfAnotherNoteReceivesNothing(t *testing.T) {
 	w := newWorld(t, 0)
 	addGalesNote(w)
-	changes, stop := w.runner.Watch(testVault, galesPath)
+	changes, stop := w.view.Watch(testVault, galesPath)
 	defer stop()
 
 	w.runNow(t, stormsPath)
@@ -181,7 +181,7 @@ func TestWatchOfAnotherNoteReceivesNothing(t *testing.T) {
 
 func TestWatchReceivesNothingAfterItStops(t *testing.T) {
 	w := newWorld(t, 0)
-	changes, stop := w.runner.Watch(testVault, stormsPath)
+	changes, stop := w.view.Watch(testVault, stormsPath)
 
 	stop()
 	w.runNow(t, stormsPath)

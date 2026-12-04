@@ -213,7 +213,7 @@ func TestCanceledRunRemovesItsSearch(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	w.host.setHook(func() { time.AfterFunc(50*time.Millisecond, cancel) })
 
-	_, err := w.runner.RunNow(ctx, testVault, stormsPath)
+	_, err := w.interactive.RunNow(ctx, testVault, stormsPath)
 
 	if err == nil {
 		t.Fatal("RunNow = nil, want the end of the context")
