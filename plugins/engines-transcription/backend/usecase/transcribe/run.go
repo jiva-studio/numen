@@ -49,6 +49,11 @@ func (t *Transcriber) run(ctx context.Context, vault domain.VaultID, path string
 		vault: vault, path: path, key: getTranscriptionKey(fileHash), fileHash: fileHash,
 		store: transcripts{store: stores}, texts: texts, turn: nil,
 	}
+	unlock, err := t.lockContent(ctx, vault, j.key, func() { t.reportWaiting(ctx, j) })
+	if err != nil {
+		return err
+	}
+	defer unlock()
 	isWhole, err := j.store.hasWhole(ctx, j.key)
 	if err != nil {
 		return err
@@ -135,19 +140,23 @@ func (t *Transcriber) putVersion(ctx context.Context, j *job, file string) error
 }
 
 func (t *Transcriber) takeTurn(ctx context.Context, j *job) error {
-	turn, err := host.InferenceQueue(t.queue.EnqueueWork).Acquire(ctx, host.Work{IsUserStarted: !t.isBackground(getTaskID(j.vault, j.path)), NotifyWaiting: func() {
-		// gomutants:disable-next-line STATEMENT_REMOVE reason="best-effort waiting task status notification"
-		t.reportTask(ctx, host.Task{
-			ID: getTaskID(j.vault, j.path), Title: taskWaiting, Detail: j.path, IsUserStarted: true,
-			// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="indeterminate task progress uses zero counts"
-			CompletedCount: 0, TotalCount: 0, Unit: host.UnitThings, FailureReason: "",
-		})
-	}})
+	turn, err := host.InferenceQueue(t.queue.EnqueueWork).Acquire(ctx, host.Work{
+		IsUserStarted: !t.isBackground(getTaskID(j.vault, j.path)), NotifyWaiting: func() { t.reportWaiting(ctx, j) },
+	})
 	if err != nil {
 		return err
 	}
 	j.turn = turn
 	return nil
+}
+
+func (t *Transcriber) reportWaiting(ctx context.Context, j *job) {
+	// gomutants:disable-next-line STATEMENT_REMOVE reason="best-effort waiting task status notification"
+	t.reportTask(ctx, host.Task{
+		ID: getTaskID(j.vault, j.path), Title: taskWaiting, Detail: j.path, IsUserStarted: true,
+		// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="indeterminate task progress uses zero counts"
+		CompletedCount: 0, TotalCount: 0, Unit: host.UnitThings, FailureReason: "",
+	})
 }
 
 func (t *Transcriber) recognizeSegments(ctx context.Context, j *job, model ports.Recognizer, recording ports.Recording) error {

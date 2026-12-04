@@ -47,6 +47,7 @@ type Transcriber struct {
 	mu         sync.Mutex
 	isClosed   bool
 	running    map[string]bool
+	contents   map[string]chan struct{}
 	background map[string]*runMark
 }
 
@@ -59,7 +60,7 @@ func NewTranscriber(
 	return &Transcriber{
 		files: files, getFolder: stores, getTexts: texts, queue: queue, engines: engines, report: report,
 		closing: make(chan struct{}), closeOnce: sync.Once{}, wg: sync.WaitGroup{},
-		mu: sync.Mutex{}, isClosed: false, running: map[string]bool{}, background: map[string]*runMark{},
+		mu: sync.Mutex{}, isClosed: false, running: map[string]bool{}, contents: map[string]chan struct{}{}, background: map[string]*runMark{},
 	}
 }
 
@@ -186,6 +187,32 @@ func (t *Transcriber) claim(vault domain.VaultID, path string) (string, bool) {
 }
 
 func getRunKey(vault domain.VaultID, path string) string { return string(vault) + "\x00" + path }
+
+func (t *Transcriber) lockContent(ctx context.Context, vault domain.VaultID, key string, notifyWaiting func()) (func(), error) {
+	id := string(vault) + "\x00" + key
+	for {
+		t.mu.Lock()
+		held, isHeld := t.contents[id]
+		if !isHeld {
+			done := make(chan struct{})
+			t.contents[id] = done
+			t.mu.Unlock()
+			return func() {
+				t.mu.Lock()
+				delete(t.contents, id)
+				t.mu.Unlock()
+				close(done)
+			}, nil
+		}
+		t.mu.Unlock()
+		notifyWaiting()
+		select {
+		case <-held:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+}
 
 func (t *Transcriber) isRunning(vault domain.VaultID, path string) bool {
 	t.mu.Lock()
