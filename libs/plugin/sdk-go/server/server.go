@@ -15,6 +15,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/logs"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/internal/processio"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
@@ -67,7 +68,7 @@ type Server struct {
 	onEvent           EventHandler
 	lifecycle         *LifecycleServer
 	mux               *http.ServeMux
-	process           processIO
+	process           *processio.Process
 	closers           closers
 }
 
@@ -129,11 +130,11 @@ func newServer(port int, token string, opts []Option, linked bool) *Server {
 	s := &Server{
 		token:           token,
 		getHostEndpoint: hostcall.ReadEnv,
-		process: processIO{
-			port:    port,
-			stdout:  os.Stdout,
-			stdin:   os.Stdin,
-			signals: []os.Signal{os.Interrupt, syscall.SIGTERM},
+		process: &processio.Process{
+			Port:    port,
+			Stdout:  os.Stdout,
+			Stdin:   os.Stdin,
+			Signals: []os.Signal{os.Interrupt, syscall.SIGTERM},
 		},
 		shutdownTimeout:   2 * time.Second,
 		readHeaderTimeout: 5 * time.Second,
@@ -216,19 +217,19 @@ func (s *Server) SetUpdateConfig(fn func(values map[string]string)) {
 
 // Listen binds the TCP listener and records the allocated port.
 func (s *Server) Listen() (int, error) {
-	return s.process.listen(context.Background())
+	return s.process.Listen(context.Background())
 }
 
 // Port returns the bound port, or the configured port when unbound.
 func (s *Server) Port() int {
-	return s.process.getPort()
+	return s.process.GetPort()
 }
 
 // OpenListener binds 127.0.0.1:0 for the listener the manifest declares under name; the ready line
 // reports its port. Called from mount, before Serve. The server closes the listener when Serve
 // returns, or on Close.
 func (s *Server) OpenListener(name string) (net.Listener, error) {
-	ln, err := s.process.openListener(name)
+	ln, err := s.process.OpenListener(name)
 	if err != nil {
 		return nil, err
 	}
@@ -255,11 +256,11 @@ func (s *Server) ServeContext(ctx context.Context) (err error) {
 	if s.token == "" {
 		return errors.New("empty auth token")
 	}
-	if _, err := s.process.listen(ctx); err != nil {
+	if _, err := s.process.Listen(ctx); err != nil {
 		return err
 	}
 	defer func() {
-		if closeErr := s.process.closeListener(); closeErr != nil {
+		if closeErr := s.process.CloseListener(); closeErr != nil {
 			err = errors.Join(err, closeErr)
 		}
 	}()
@@ -268,14 +269,14 @@ func (s *Server) ServeContext(ctx context.Context) (err error) {
 
 	// gomutants:disable-next-line reason="the capacity of the made value does not change what the function returns"
 	serveErrCh := make(chan error, 1)
-	go serveHTTP(httpSrv, s.process.listener, serveErrCh)
+	go serveHTTP(httpSrv, s.process.GetListener(), serveErrCh)
 
-	if err := s.process.announceReady(); err != nil {
+	if err := s.process.AnnounceReady(); err != nil {
 		return err
 	}
 
-	stdinEOF := s.process.watchStdin()
-	sigCh, stopSignals := s.process.notifySignals()
+	stdinEOF := s.process.WatchStdin()
+	sigCh, stopSignals := s.process.NotifySignals()
 	defer stopSignals()
 
 	served, err := waitForStop(ctx, s.lifecycle.ShutdownTrigger(), sigCh, stdinEOF, serveErrCh)

@@ -70,15 +70,15 @@ func createAPIError(err error) *APIError {
 // manifest `services`; the host forwards every request whose path starts with it to the plugin with
 // the host token, and a method is mounted at POST /<service>/<method>.
 type API struct {
-	server  *Server
-	service string
-	err     error
+	register func(pattern string, handler http.Handler)
+	service  string
+	err      error
 }
 
 // NewAPI creates the API of the service name on the server. An invalid service name is reported by
 // Err and no method is mounted.
 func (s *Server) NewAPI(service string) *API {
-	a := &API{server: s, service: service}
+	a := &API{register: s.RegisterAuthenticated, service: service}
 	if service == "" || strings.ContainsAny(service, "/ {}") {
 		a.err = fmt.Errorf("server: invalid API service name %q", service)
 	}
@@ -113,7 +113,7 @@ func (a *API) mount(method string, handler http.Handler) {
 		a.err = fmt.Errorf("server: invalid API method name %q", method)
 		return
 	}
-	a.server.RegisterAuthenticated(http.MethodPost+" /"+a.service+"/"+method, handler)
+	a.register(http.MethodPost+" /"+a.service+"/"+method, handler)
 }
 
 // Handle mounts a method that reads one request and answers one response, both JSON. Unknown
