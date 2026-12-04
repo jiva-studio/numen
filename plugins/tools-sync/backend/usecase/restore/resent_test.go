@@ -65,7 +65,7 @@ func TestSyncVault_TakesTheFileAnotherComputerSendsAgainAfterTheServerLostIt(t *
 	wantHeadOfServer(t, phone, guide)
 }
 
-func TestSyncVault_TakesTheFileAnotherComputerSendsOnTopOfTheOlderHeadTheServerKept(t *testing.T) {
+func TestSyncVault_TakesTheFileAnotherComputerSendsOnTopOfAnOlderServerHead(t *testing.T) {
 	p := newOwnFirst(t)
 	p.a.Connect(t, source)
 	phone := p.addPhone(t)
@@ -76,7 +76,7 @@ func TestSyncVault_TakesTheFileAnotherComputerSendsOnTopOfTheOlderHeadTheServerK
 
 	syncVault(t, phone, phoneVault)
 	if phone.HasItemKey(pull.KeyRollback) {
-		t.Error("the phone reports a rollback after its recovery, want the older head the server kept skipped")
+		t.Error("the phone reports a rollback after its recovery, want the older server head skipped")
 	}
 	syncVault(t, p.a, source)
 	syncVault(t, phone, phoneVault)
@@ -119,7 +119,7 @@ func pullServing(t *testing.T, phone *synctest.Computer, changes ...*syncv1.Stor
 	}
 }
 
-func TestPullChanges_ReportsARollbackBelowTheHeadTheServerKeptOfAFileTheRecoveryCouldNotSend(t *testing.T) {
+func TestPullChanges_ReportsARollbackBelowTheServerHeadOfAFileTheRecoveryCouldNotSend(t *testing.T) {
 	p := newOwnFirst(t)
 	p.a.Connect(t, source)
 	phone := p.addPhone(t)
@@ -134,7 +134,7 @@ func TestPullChanges_ReportsARollbackBelowTheHeadTheServerKeptOfAFileTheRecovery
 	pullServing(t, phone, older...)
 
 	if !phone.HasItemKey(pull.KeyRollback) {
-		t.Error("no health item names the revision older than the head the server kept")
+		t.Error("no health item names the revision older than the server head at the recovery")
 	}
 	checkStillListed(t, phone, guide, before)
 }

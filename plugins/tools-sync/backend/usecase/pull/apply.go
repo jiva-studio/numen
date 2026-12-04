@@ -49,6 +49,7 @@ type run struct {
 	failures   []error
 	unsaved    []string
 	retries    *Retries
+	unrestored []restore.UnrestoredFile
 }
 
 func (r *run) applyPage(ctx context.Context, page []*note.StoredRevision) error {
@@ -86,7 +87,7 @@ func (r *run) apply(ctx context.Context, stored *note.StoredRevision) error {
 	}
 	rev := stored.Revision
 	record, isKnown := r.getRecord(rev.FileID)
-	if isKnown && bytes.Equal(record.HeadRev, stored.ID) {
+	if r.isKnownHead(stored, record, isKnown) {
 		return nil
 	}
 	if isJump(rev, r.link.GetFloor(rev.FileID), record, isKnown) {
@@ -462,12 +463,28 @@ func (r *run) getKey(epoch uint32) ([32]byte, bool) {
 	return [32]byte(r.keys[at].Key), true
 }
 
+func (r *run) isKnownHead(stored *note.StoredRevision, record transfer.FileRecord, isKnown bool) bool {
+	if !isKnown {
+		return false
+	}
+	if bytes.Equal(record.HeadRev, stored.ID) {
+		return true
+	}
+	lost, isLost := restore.FindWaitingFile(r.unrestored, record.FileID, record.HeadRev)
+	return isLost && bytes.Equal(lost.ServerRev, stored.ID)
+}
+
+// isRegressed compares a file a recovery could not send with the head the server held then, not with the version
+// the server lost.
 func (r *run) isRegressed(rev *note.Revision, record transfer.FileRecord, isKnown bool) bool {
 	floor := r.link.GetFloor(rev.FileID)
-	if isKnown {
-		floor = max(floor, record.Version)
+	if !isKnown {
+		return rev.FileVersion <= floor
 	}
-	return rev.FileVersion <= floor
+	if lost, isLost := restore.FindWaitingFile(r.unrestored, record.FileID, record.HeadRev); isLost {
+		return rev.FileVersion <= max(floor, lost.ServerVersion)
+	}
+	return rev.FileVersion <= max(floor, record.Version)
 }
 
 func (r *run) recordRollback(meta note.Meta, rev *note.Revision) error {
