@@ -201,6 +201,7 @@ A check decides by structure. Where an off-the-shelf tool exists, the check is t
 - `no-suppressions`: §9.
 - `every-path-has-a-layer`: fails on a module that is in no layer.
 - `workspace-lists-every-module`: `go.work` lists every `go.mod`.
+- `go/gomod-replace`: every module of `go.work` that is not a plugin builds each module of the workspace it requires, direct or indirect, through a `replace` to that module's folder, the one for the required version or for every version. So `go build` in the module's folder, `GOWORK=off` and `go mod tidy` compile the code beside it, as `go.work` does. A plugin requires the libraries at a published version and builds none from a folder (`go/plugin-gomod`); it is not read.
 - `json-keys-camelcase`: every JSON key in a plugin manifest, API fixture and TypeScript JSON type is `camelCase`.
 - `plugin-config-golden-parity`: plugin lint configurations match `plugins/.example/` and the root `.golangci.yml`; `eslint.config.js` and `numen-rules.mjs` are byte-identical copies of the golden files.
 - `make plugins_lint` with the golden `eslint.config.js`: a file of a `lib` segment imports no `ui`, `model` or `api` segment at any depth and no `.vue` file (`no-restricted-imports`), and every component passes `numen/max-inline-props`, `numen/vue-script-sections` and `numen/max-script-lines` from `numen-rules.mjs`. `tools/checks/structure/ts/plugins/golden-config.test.mjs` lints planted files in a copy of the template.
