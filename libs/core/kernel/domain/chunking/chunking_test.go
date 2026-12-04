@@ -454,3 +454,21 @@ func TestResolveKeepsAnOverlapNonNegative(t *testing.T) {
 		t.Errorf("overlaps: got %d and %d, want 0 and 0", got.LargeOverlap, got.SmallOverlap)
 	}
 }
+
+func TestSplitBreaksAWordLongerThanTheLimitIntoSmallChunks(t *testing.T) {
+	text := strings.Repeat("漢字仮名", 50)
+	sizes := Sizes{Small: 50, Limit: 40}
+
+	covered := 0
+	for _, large := range Cut(text, nil, sizes, Legibility{}) {
+		for _, small := range large.Small {
+			if n := utf8.RuneCountInString(small.ExtractText(text)); n > sizes.Limit {
+				t.Errorf("small chunk of %d characters, limit %d", n, sizes.Limit)
+			}
+			covered += small.Length
+		}
+	}
+	if covered < len(text) {
+		t.Errorf("small chunks cover %d of %d bytes: a word longer than the limit is dropped", covered, len(text))
+	}
+}

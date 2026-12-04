@@ -1774,3 +1774,22 @@ func TestScalarHelpersAndBoundaries(t *testing.T) {
 		t.Fatalf("scalarLike(CRLF, SingleQuotedStyle) = (%q, %v), want \"a\\r\\nb\"", got, err)
 	}
 }
+
+func TestSetListReplacesAMultiLineFlowSequence(t *testing.T) {
+	d, err := Open([]byte("---\ntags: [port,\n  sea\n  ]\ntitle: T\n---\nbody\n"))
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+
+	if err := d.SetList("tags", []string{"wharf"}); err != nil {
+		t.Fatalf("SetList: %v: the span of tags ends before the closing bracket", err)
+	}
+
+	got := Parse(domain.FileStat{Path: "a.md"}, d.Bytes())
+	if got.FrontmatterErr != "" {
+		t.Fatalf("the note stopped being readable: %s\n%s", got.FrontmatterErr, d.Bytes())
+	}
+	if !reflect.DeepEqual(got.Frontmatter["tags"], []any{"wharf"}) || got.Frontmatter["title"] != "T" {
+		t.Errorf("frontmatter = %v, want tags [wharf] and title T\n%s", got.Frontmatter, d.Bytes())
+	}
+}

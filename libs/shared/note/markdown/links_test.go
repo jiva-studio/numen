@@ -203,3 +203,11 @@ body
 		t.Error("expected FrontmatterErr for 1-char non-mapping frontmatter")
 	}
 }
+
+func TestParseReadsAWikilinkWithAnEscapedPipeInATable(t *testing.T) {
+	n := parse(t, "| [[Note\\|Alias]] | x |\n")
+
+	if len(n.Links) != 1 || n.Links[0].Target.Value != "Note" {
+		t.Errorf("links = %+v, want one link to Note: \\| is an escaped pipe, not part of the target", n.Links)
+	}
+}

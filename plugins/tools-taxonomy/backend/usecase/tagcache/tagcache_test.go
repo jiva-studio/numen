@@ -454,3 +454,27 @@ func TestCacheErrorPathsAndCorruptRecovery(t *testing.T) {
 		}
 	})
 }
+
+func TestANoteMovedWhileItsTagsAreReadKeepsItsTags(t *testing.T) {
+	s := newScene(map[string]string{"a.md": "---\ntags: river\n---\n", "b.md": "---\ntags: river\n---\n"})
+	s.getCounts(t)
+	s.vault.WriteFile("a.md", "---\ntags: [lake]\n---\n")
+	s.reads.hold, s.reads.started = make(chan struct{}), make(chan struct{}, 1)
+	updated := make(chan error, 1)
+	go func() { updated <- s.cache.UpdateVault(t.Context(), "garden") }()
+
+	<-s.reads.started
+	if _, err := s.vault.MoveNotes(t.Context(), []string{"a.md"}, "lakes"); err != nil {
+		t.Fatal(err)
+	}
+	close(s.reads.hold)
+	if err := <-updated; err != nil {
+		t.Fatal(err)
+	}
+	s.reads.hold = nil
+	s.update(t)
+
+	if got := s.readFile(t); len(got["lakes/a.md"]) == 0 {
+		t.Errorf("tags.json holds %v, want tags under lakes/a.md: the read by the old path found no note and dropped them", got)
+	}
+}

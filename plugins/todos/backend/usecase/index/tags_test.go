@@ -105,3 +105,17 @@ func TestTagsFollowANoteThatIsRemovedOrMoved(t *testing.T) {
 		t.Errorf("tags = %v, want %v", got, want)
 	}
 }
+
+func TestListFieldsCountsATagTypedInTwoUnicodeFormsAsOneTag(t *testing.T) {
+	f := newFixture(map[string]string{
+		"a.md": "---\ntags: [café]\n---\nbody",
+		"b.md": "---\ntags: [café]\n---\nbody",
+	})
+	if err := f.index.Scan(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := f.index.ListFields().Tags; len(got) != 1 || got[0].Count != 2 {
+		t.Errorf("tags = %v, want one tag counted twice: the composed and decomposed forms are one tag", formatCounts(got))
+	}
+}

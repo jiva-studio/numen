@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/plugins/tools-templates/backend/domain/mask"
 )
@@ -98,5 +99,22 @@ func TestParseSingleAndGroupBoundaries(t *testing.T) {
 	deep := mask.Parse("Templates/Work/**")[0]
 	if got := deep.Group("Other/a.md"); got != "" {
 		t.Errorf("shallower path Group = %q, want empty", got)
+	}
+}
+
+func TestMatchIsLinearInTheNumberOfAnyFolderSegments(t *testing.T) {
+	masks := mask.Parse(strings.Repeat("**/", 12) + "x.md")
+	path := strings.Repeat("folder/", 24) + "y.md"
+
+	done := make(chan bool, 1)
+	go func() { done <- masks[0].Match(path) }()
+
+	select {
+	case matched := <-done:
+		if matched {
+			t.Errorf("Match(%q) = true, want false", path)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("Match ran over 2 s: each ** retries every folder the next ** already tried")
 	}
 }
