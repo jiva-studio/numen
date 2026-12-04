@@ -212,11 +212,9 @@ func (m Manifests) ListFrontendPluginIDs() []string {
 	return ids
 }
 
-// ListSearchFunctions lists the query functions the manifests of the enabled, uncontested plugins declare, in
-// the order of the plugins. No plugin is started.
-func (m Manifests) ListSearchFunctions() []searchquery.Function {
+func listSearchFunctions(plugins []manifest.DiscoveredPlugin) []searchquery.Function {
 	var found []searchquery.Function
-	for _, plugin := range m.listUncontestedPlugins() {
+	for _, plugin := range plugins {
 		found = append(found, convertSearchFunctions(plugin.Manifest.ID, plugin.Manifest.Contributes.SearchFunctions)...)
 	}
 	return found
@@ -236,9 +234,10 @@ func (m Manifests) ListReaderTypes() []domain.ContentType {
 }
 
 // GetSearchCatalog returns the catalog a query names its functions from: the built-in functions, with the kinds
-// ListReaderTypes lists, followed by the ones ListSearchFunctions lists.
+// ListReaderTypes lists, followed by the query functions the manifests of the enabled, uncontested plugins
+// declare, in the order of the plugins. No plugin is started.
 func (m Manifests) GetSearchCatalog() searchquery.Catalog {
 	return searchquery.MergeCatalog(
-		searchquery.CreateCatalog(searchquery.ListKinds(m.ListReaderTypes())), m.ListSearchFunctions(),
+		searchquery.CreateCatalog(searchquery.ListKinds(m.ListReaderTypes())), listSearchFunctions(m.listUncontestedPlugins()),
 	)
 }
