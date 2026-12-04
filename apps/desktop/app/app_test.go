@@ -259,3 +259,42 @@ func TestApplicationAndWindows(t *testing.T) {
 		t.Error("expected secondary window closing event to decrement tracker")
 	}
 }
+
+// A torn-off window outlives the main window, and the titles and file dialogs
+// requested after the main window closed belong to the window still open.
+func TestTheWindowFrameMovesToAnOpenWindowWhenTheMainWindowCloses(t *testing.T) {
+	opened, _ := windowOn(t)
+	going := &vaultFlush{flush: opened.FlushPending, flushKeepOpen: opened.FlushPendingKeepOpen}
+	application := makeApplication(opened, http.NotFoundHandler(), shutdown.NewSequence(), going, visibility{})
+	window := makeWindow(application, opened)
+	tracker := newWindowTracker()
+	tracker.addWindow()
+	frame := &windowFrame{}
+	connectWindow(t.Context(), application, window, opened, frame, windowHooks{tracker: tracker, going: going})
+	mainDialog := frame.dialog
+
+	if err := frame.DetachTab(t.Context(), windowdomain.DetachedTab{ID: "a", Width: 800, Height: 600}); err != nil {
+		t.Fatalf("DetachTab() = %v, want nil", err)
+	}
+	var torn []any
+	for _, w := range application.Window.GetAll() {
+		if w != window {
+			torn = append(torn, w)
+		}
+	}
+	if len(torn) != 1 {
+		t.Fatalf("the torn-off tab opened %d windows, want 1", len(torn))
+	}
+
+	window.HandleWindowEvent(uint(events.Common.WindowClosing))
+
+	if frame.window == window {
+		t.Fatal("the window frame still points at the main window after it closed")
+	}
+	if torn[0] != any(frame.window) {
+		t.Errorf("the window frame points at %v, want the torn-off window", frame.window)
+	}
+	if frame.dialog == mainDialog {
+		t.Error("the file dialogs still open over the main window after it closed")
+	}
+}

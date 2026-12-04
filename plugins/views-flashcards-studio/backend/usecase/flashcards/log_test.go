@@ -3,10 +3,12 @@ package flashcards_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -613,5 +615,51 @@ func TestTheHistoryCountsTheSameDaysAtAnyHour(t *testing.T) {
 					got.Answered, loadDays*loadPerDay)
 			}
 		})
+	}
+}
+
+// fullDisk is a store whose every append is rejected, as on a full disk.
+type fullDisk struct{ ports.LogStores }
+
+func (f fullDisk) Open(v domain.Vault) (ports.LogStore, error) {
+	store, err := f.LogStores.Open(v)
+	if err != nil {
+		return nil, err
+	}
+	return refusedAppends{LogStore: store}, nil
+}
+
+type refusedAppends struct{ ports.LogStore }
+
+func (refusedAppends) AppendLog(context.Context, string, []byte) error { return errNoSpace }
+
+// The window sends the answers of one run as they are given, so two of them can
+// be appended at once, and the run that stops is read and written by both.
+func TestConcurrentAppendsToAFailingRunAllReturnTheFailure(t *testing.T) {
+	t.Parallel()
+	s := openVault(t, getVault())
+	run, err := flashcards.Log{Stores: fullDisk{LogStores: s.logs}, Entropy: machineclock.Entropy{}}.Open(
+		t.Context(), s.vault, vaulttest.GetEpoch())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	errs := make([]error, 8)
+	var group sync.WaitGroup
+	for i := range errs {
+		group.Go(func() {
+			errs[i] = run.Append(t.Context(), review.Answer{
+				ID:         fmt.Sprintf("01J%d", i),
+				ReviewCard: review.CardID{Card: "k7m2xq9fzp", Template: "Recognize"},
+				At:         vaulttest.GetEpoch(),
+				Rating:     review.Good,
+			})
+		})
+	}
+	group.Wait()
+	for i, err := range errs {
+		if !errors.Is(err, errNoSpace) {
+			t.Errorf("append %d into a full disk came back with %v", i, err)
+		}
 	}
 }

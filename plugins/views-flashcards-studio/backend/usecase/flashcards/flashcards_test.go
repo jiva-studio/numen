@@ -842,6 +842,41 @@ func TestAnAnswerTakenBackInTheSameRunIsNotCounted(t *testing.T) {
 	}
 }
 
+// An answer at 02:00 belongs to the day before while days begin at 04:00, and to
+// its own date once they begin at midnight. The run file has not changed, and the
+// counts kept for it were made under the old start.
+func TestCountReviewsRecountsAfterTheDayStartChanges(t *testing.T) {
+	t.Parallel()
+	s := openVault(t, getVault())
+	on := review.CardID{Card: "k7m2xq9fzp", Template: "Recognize"}
+	at := time.Date(2026, time.March, 10, 2, 0, 0, 0, time.UTC)
+	if _, err := s.run(t, at).Answer(t.Context(), on, review.Good, 0); err != nil {
+		t.Fatal(err)
+	}
+	kept := s.env.Ports.GetScheduleStore("counts")
+
+	atFour := flashcards.NewCountReviews(s.logs, s.schedules, review.Day{Starts: 4 * time.Hour, In: time.UTC}, newFakeClock(at))
+	atFour.Cache = kept
+	before, err := atFour.Execute(t.Context(), s.vault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := before.Days["2026-03-09"].Answered; got != 1 {
+		t.Fatalf("under days beginning at 04:00, 2026-03-09 holds %d answers, want 1", got)
+	}
+
+	atMidnight := flashcards.NewCountReviews(s.logs, s.schedules, review.Day{Starts: 0, In: time.UTC}, newFakeClock(at))
+	atMidnight.Cache = kept
+	after, err := atMidnight.Execute(t.Context(), s.vault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := after.Days["2026-03-10"].Answered; got != 1 {
+		t.Errorf("under days beginning at midnight, 2026-03-10 holds %d answers, want 1; the days are %v",
+			got, after.Days)
+	}
+}
+
 // A cache filled by another scheduler is thrown away and the answers are read
 // again, because the numbers one scheduler carries are its own.
 func TestACacheFilledByAnotherSchedulerIsThrownAway(t *testing.T) {
