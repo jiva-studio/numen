@@ -76,3 +76,37 @@ func TestClosingReportsEveryResourceThatFailedToClose(t *testing.T) {
 		t.Errorf("closing returned %v, want both failures", err)
 	}
 }
+
+func TestAFlushThatKeepsTheWindowOpenLeavesItWritingAndSwitching(t *testing.T) {
+	w := newTestWindow(t, nil)
+	w.open(t, garden())
+
+	if !w.useCases.Closing.FlushKeepOpen.Execute(t.Context()) {
+		t.Fatal("the pages did not flush")
+	}
+	if w.writes.isSealed || w.pages.canceled != 1 {
+		t.Errorf("after the flush writes are sealed %v and the round ended %d times, want open and once", w.writes.isSealed, w.pages.canceled)
+	}
+
+	if err := w.useCases.Switching.Show.Execute(t.Context(), studio(), nil); err != nil {
+		t.Fatalf("the window that stayed open could not show another vault: %v", err)
+	}
+	if !w.useCases.Closing.Flush.Execute(t.Context()) || w.pages.flushes != 3 {
+		t.Errorf("the closing flush ran %d page flushes in all, want 3", w.pages.flushes)
+	}
+}
+
+func TestAFlushThatKeepsTheWindowOpenReturnsFalseWhileAPageAsks(t *testing.T) {
+	w := newTestWindow(t, nil)
+	w.open(t, garden())
+	w.pages.isAsking = true
+
+	if w.useCases.Closing.FlushKeepOpen.Execute(t.Context()) {
+		t.Fatal("the flush ended with a page awaiting an answer")
+	}
+	w.pages.isAsking = false
+
+	if !w.useCases.Closing.FlushKeepOpen.Execute(t.Context()) {
+		t.Error("the flush after the answer did not end")
+	}
+}
