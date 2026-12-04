@@ -20,7 +20,7 @@ type Runs struct {
 	cleanErrs error
 }
 
-// New creates the Runs of the plugin.
+// New creates Runs that accept runs until Close.
 func New() *Runs {
 	return &Runs{mu: sync.Mutex{}, running: sync.WaitGroup{}, closing: make(chan struct{}), isClosed: false, cleanErrs: nil}
 }

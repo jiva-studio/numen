@@ -33,7 +33,7 @@ func TestCloseCancelsARunningRunAndWaitsForIt(t *testing.T) {
 	}
 }
 
-func TestEndedRunLeavesItsParentContext(t *testing.T) {
+func TestEndCancelsOnlyTheRunContext(t *testing.T) {
 	r := New()
 	runCtx, end, err := r.Begin(t.Context())
 	if err != nil {
@@ -48,7 +48,7 @@ func TestEndedRunLeavesItsParentContext(t *testing.T) {
 	}
 }
 
-func TestCloseReturnsTheKeptFailures(t *testing.T) {
+func TestCloseReturnsStoredErrors(t *testing.T) {
 	notEnded := errors.New("the endpoint is still open")
 	r := New()
 	r.KeepError(nil)
@@ -58,7 +58,7 @@ func TestCloseReturnsTheKeptFailures(t *testing.T) {
 	}
 }
 
-func TestCloseWithNothingKeptReturnsNil(t *testing.T) {
+func TestCloseWithoutErrorsReturnsNil(t *testing.T) {
 	r := New()
 	r.KeepError(nil)
 	if err := r.Close(); err != nil {
