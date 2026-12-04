@@ -201,3 +201,19 @@ func TestRedirectProseKeepsALinkInsideALongerFence(t *testing.T) {
 		})
 	}
 }
+
+func TestRedirectProseKeepsALinkInsideAFenceOfAListItem(t *testing.T) {
+	raw := "- Example:\n\n    ```\n    [[Old]]\n    ```\n\n[[Old]]\n"
+	want := "- Example:\n\n    ```\n    [[Old]]\n    ```\n\n[[New]]\n"
+	d, err := Open([]byte(raw))
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	moved, err := d.RedirectProse(domain.ParseAddress("Old"), "New")
+	if err != nil {
+		t.Fatalf("point prose: %v", err)
+	}
+	if got := string(d.Bytes()); moved != 1 || got != want {
+		t.Errorf("the fence of a list item was read as prose: moved = %d, want 1\n want %q\n  got %q", moved, want, got)
+	}
+}

@@ -1,0 +1,141 @@
+package markdown
+
+// Fence tracks the position of a scan of the body: inside a code fence or
+// outside one. It follows the CommonMark rules: a fence is a run of at least three
+// backticks or tildes indented by at most three columns from the start of its
+// block, a backtick fence has no backtick in its info string, and a block closes
+// only on a run of its own character at least as long as the opening one with only
+// blanks after it. The block of a line inside a list item starts at the content
+// column of that item, so the scan has to see every line of the body.
+type Fence struct {
+	mark   byte
+	length int
+	list   int
+}
+
+const (
+	minFenceLength = 3
+	maxBlockIndent = 3
+	tabWidth       = 4
+	maxMarkerSpace = 4
+	maxItemNumber  = 9
+)
+
+// IsCrossedBy follows one line, and reports whether that line opens or closes the
+// fence.
+func (f *Fence) IsCrossedBy(line string) bool { return updateFence(f, line) }
+
+// IsCrossedByBytes follows one line, and reports whether that line opens or closes the
+// fence.
+func (f *Fence) IsCrossedByBytes(line []byte) bool { return updateFence(f, line) }
+
+// IsInside reports whether the scan is inside a fence.
+func (f *Fence) IsInside() bool { return f.mark != 0 }
+
+func updateFence[T string | []byte](f *Fence, line T) bool {
+	start, indent := getIndent(line, 0, 0)
+	text := line[start:]
+	if f.mark != 0 {
+		mark, length, info, ok := readFence(text)
+		if !ok || !f.isBlockIndent(indent) || mark != f.mark || length < f.length || !isBlank(info) {
+			return false
+		}
+		f.mark, f.length = 0, 0
+		return true
+	}
+	if isBlank(text) {
+		return false
+	}
+	if f.isBlockIndent(indent) {
+		if mark, length, _, ok := readFence(text); ok {
+			f.mark, f.length = mark, length
+			return true
+		}
+		if end, ok := readListMarker(text); ok {
+			f.list = getContentColumn(line, start+end, indent+end)
+			return false
+		}
+	}
+	if indent < f.list {
+		f.list = 0
+	}
+	return false
+}
+
+func (f *Fence) isBlockIndent(indent int) bool {
+	return indent <= maxBlockIndent || (f.list > 0 && indent >= f.list && indent-f.list <= maxBlockIndent)
+}
+
+func getIndent[T string | []byte](line T, from, column int) (int, int) {
+	for ; from < len(line); from++ {
+		switch line[from] {
+		case ' ':
+			column++
+		case '\t':
+			column += tabWidth - column%tabWidth
+		default:
+			return from, column
+		}
+	}
+	return from, column
+}
+
+func readListMarker[T string | []byte](text T) (int, bool) {
+	end := 0
+	if text[0] == '-' || text[0] == '+' || text[0] == '*' {
+		end = 1
+	} else {
+		for end < len(text) && end < maxItemNumber && text[end] >= '0' && text[end] <= '9' {
+			end++
+		}
+		if end == 0 || end == len(text) || (text[end] != '.' && text[end] != ')') {
+			return 0, false
+		}
+		end++
+	}
+	if end < len(text) && text[end] != ' ' && text[end] != '\t' && text[end] != '\r' {
+		return 0, false
+	}
+	return end, true
+}
+
+func getContentColumn[T string | []byte](line T, markerEnd, markerColumn int) int {
+	start, column := getIndent(line, markerEnd, markerColumn)
+	if isBlank(line[start:]) || column-markerColumn > maxMarkerSpace {
+		return markerColumn + 1
+	}
+	return column
+}
+
+func readFence[T string | []byte](text T) (mark byte, length int, info T, ok bool) {
+	if len(text) == 0 || (text[0] != '`' && text[0] != '~') {
+		return 0, 0, info, false
+	}
+	mark = text[0]
+	for length < len(text) && text[length] == mark {
+		length++
+	}
+	info = text[length:]
+	if length < minFenceLength || (mark == '`' && hasByte(info, '`')) {
+		return 0, 0, info, false
+	}
+	return mark, length, info, true
+}
+
+func hasByte[T string | []byte](s T, b byte) bool {
+	for i := range len(s) {
+		if s[i] == b {
+			return true
+		}
+	}
+	return false
+}
+
+func isBlank[T string | []byte](s T) bool {
+	for i := range len(s) {
+		if s[i] != ' ' && s[i] != '\t' && s[i] != '\r' {
+			return false
+		}
+	}
+	return true
+}
