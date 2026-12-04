@@ -5,7 +5,7 @@
  * marks its input.
  */
 import { useId } from 'vue'
-import { WORDS as words } from '../../words'
+import { WORDS as words } from '../words'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{

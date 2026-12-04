@@ -3,7 +3,7 @@ import { defineComponent, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { KitProof } from '@/entities/identity'
 import { createFakeCamera } from '@/testing/fakeCamera'
-import { useSheetScan } from '../../model/useSheetScan'
+import { useSheetScan } from '../model/useSheetScan'
 import RestoreSheetsDialog from './RestoreSheetsDialog.vue'
 
 const getWords = (prefix: string): string[] =>

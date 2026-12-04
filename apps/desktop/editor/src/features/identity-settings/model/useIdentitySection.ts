@@ -7,7 +7,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
 import { runInBackground } from '@numen/ui'
 import { formatError } from '@/shared/api/errors'
-import type { InstallationIdentity } from '../types'
+import type { IdentityCalls } from './types'
 import { WORDS as words } from '../words'
 import { useIdentityDelete } from './useIdentityDelete'
 import { useIdentityCall } from './useIdentityCall'
@@ -17,7 +17,7 @@ import { useSetupStage } from './useSetupStage'
 
 type Step = 'idle' | 'setup' | 'restore-words' | 'restore-sheets' | 'restore-typed'
 
-function useLoadOnMount(getIdentity: () => InstallationIdentity, problem: Ref<string>): void {
+function useLoadOnMount(getIdentity: () => IdentityCalls, problem: Ref<string>): void {
   onMounted(() => {
     runInBackground(getIdentity().load(), (caughtError) => {
       problem.value = formatError(caughtError)
@@ -26,7 +26,7 @@ function useLoadOnMount(getIdentity: () => InstallationIdentity, problem: Ref<st
 }
 
 export function useIdentitySection(
-  getIdentity: () => InstallationIdentity,
+  getIdentity: () => IdentityCalls,
   onKept: (recoveryWords: readonly string[]) => void,
 ) {
   const identity = computed(() => getIdentity().identity.value)

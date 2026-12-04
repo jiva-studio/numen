@@ -7,7 +7,7 @@ import { ref, useTemplateRef } from 'vue'
 import { ChevronDown, ExternalLink } from '@lucide/vue'
 import { Button, useOutsidePress } from '@numen/ui'
 import type { LicenseProviderOptionInfo } from '@/entities/license'
-import { WORDS as words } from '../../words'
+import { WORDS as words } from '../words'
 
 /* --------------------------------- Props ---------------------------------- */
 defineProps<{

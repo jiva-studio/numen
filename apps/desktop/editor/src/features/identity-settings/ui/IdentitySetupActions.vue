@@ -5,7 +5,7 @@
  * form the buttons are in.
  */
 import { Button } from '@numen/ui'
-import { WORDS as words } from '../../words'
+import { WORDS as words } from '../words'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 defineProps<{

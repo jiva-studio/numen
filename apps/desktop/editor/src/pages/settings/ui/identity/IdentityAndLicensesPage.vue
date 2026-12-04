@@ -8,11 +8,11 @@ import { computed, onMounted } from 'vue'
 import { runInBackground } from '@numen/ui'
 import { SettingsPage } from '@numen/plugin-manager'
 import { KeyFileRow } from '@/features/key-file'
-import type { InstallationIdentity, InstallationLicenses, InstallationPlugin } from '../../types'
+import { type InstallationLicenses, LicenseCard } from '@/features/license-settings'
+import type { InstallationIdentity, InstallationPlugin } from '../../types'
 import { openKeyFile } from '../../model/openKeyFile'
 import { useIdentityPage } from '../../model/useIdentityPage'
 import { WORDS as words } from '../../words'
-import LicenseCard from '../licenses/LicenseCard.vue'
 import IdentitySection from './IdentitySection.vue'
 
 /* ----------------------------- Props & Emits ------------------------------ */

@@ -3,8 +3,7 @@ import { defineComponent, ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import { asValue, type Result } from '@numen/result'
 import type { IdentityInfo } from '@/entities/identity'
-import type { InstallationIdentity } from '../types'
-import { createInertDevices, createInertKeyFile } from '@/testing/settings/installation'
+import type { IdentityCalls } from './types'
 import { useIdentitySection } from './useIdentitySection'
 
 const RECOVERY_WORDS = [
@@ -25,7 +24,7 @@ const RECOVERY_WORDS = [
 describe('the identity section', () => {
   it('drops the words generated after the section left the page', async () => {
     let finish = undefined as ((answer: Result<readonly string[], string>) => void) | undefined
-    const installation: InstallationIdentity = {
+    const installation: IdentityCalls = {
       identity: ref<IdentityInfo | undefined>(undefined),
       load: vi.fn(() => Promise.resolve()),
       create: vi.fn(),
@@ -35,8 +34,6 @@ describe('the identity section', () => {
         restore: vi.fn(),
         saveKit: vi.fn(),
       },
-      devices: createInertDevices(),
-      keyFile: createInertKeyFile(),
     }
     let section: ReturnType<typeof useIdentitySection> | undefined
     const host = mount(
@@ -63,7 +60,7 @@ describe('the identity section', () => {
 describe('the identity section restoring from words', () => {
   it('aborts the wait for the restored identity when the person cancels', async () => {
     let signal: AbortSignal | undefined
-    const installation: InstallationIdentity = {
+    const installation: IdentityCalls = {
       identity: ref<IdentityInfo | undefined>(undefined),
       load: vi.fn(() => Promise.resolve()),
       create: vi.fn(),
@@ -76,8 +73,6 @@ describe('the identity section restoring from words', () => {
         },
         saveKit: vi.fn(),
       },
-      devices: createInertDevices(),
-      keyFile: createInertKeyFile(),
     }
     let section: ReturnType<typeof useIdentitySection> | undefined
     mount(
@@ -101,7 +96,7 @@ describe('the identity section restoring from words', () => {
   })
 
   it('shows no problem when the person cancels the restore that was waiting', async () => {
-    const installation: InstallationIdentity = {
+    const installation: IdentityCalls = {
       identity: ref<IdentityInfo | undefined>(undefined),
       load: vi.fn(() => Promise.resolve()),
       create: vi.fn(),
@@ -114,8 +109,6 @@ describe('the identity section restoring from words', () => {
           }),
         saveKit: vi.fn(),
       },
-      devices: createInertDevices(),
-      keyFile: createInertKeyFile(),
     }
     let section: ReturnType<typeof useIdentitySection> | undefined
     mount(

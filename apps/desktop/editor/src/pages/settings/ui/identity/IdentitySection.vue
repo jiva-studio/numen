@@ -10,18 +10,20 @@ import { CardActions, IslandCard, Toast, runInBackground, type CardActionItem } 
 import { formatError } from '@/shared/api/errors'
 import type { InstallationIdentity } from '../../types'
 import { useIdentityJoin } from '../../model/useIdentityJoin'
-import { useIdentitySection } from '../../model/useIdentitySection'
-import { useRecoveryKit } from '../../model/useRecoveryKit'
+import {
+  useIdentitySection,
+  useRecoveryKit,
+  RestoreSheetsDialog,
+  RestoreTypedDialog,
+  RestoreWordsDialog,
+  IdentitySetup,
+  RecoveryKitDialog,
+  RecoveryKitRow,
+} from '@/features/identity-settings'
 import { WORDS as words } from '../../words'
 import { JoinDialog } from '@/features/identity-link'
 import { KeyFileHost } from '@/features/key-file'
 import IdentityDetails from './IdentityDetails.vue'
-import RestoreSheetsDialog from './RestoreSheetsDialog.vue'
-import RestoreTypedDialog from './RestoreTypedDialog.vue'
-import RestoreWordsDialog from './RestoreWordsDialog.vue'
-import IdentitySetup from './IdentitySetup.vue'
-import RecoveryKitDialog from './RecoveryKitDialog.vue'
-import RecoveryKitRow from './RecoveryKitRow.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ identity: InstallationIdentity }>()

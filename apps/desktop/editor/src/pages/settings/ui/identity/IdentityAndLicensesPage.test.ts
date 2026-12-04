@@ -19,6 +19,7 @@ import {
 } from '@/testing/settings/installation'
 import SettingsTab from '../SettingsTab.vue'
 import { WORDS as words } from '../../words'
+import { IDENTITY_SETTINGS_WORDS as identityWords } from '@/features/identity-settings'
 
 const NO_IDENTITY = 'Your identity in Numen lives on your own computer'
 
@@ -460,7 +461,7 @@ describe('the page "Identity and licenses"', () => {
 
     await submitRestore(tab)
 
-    expect(getSubmit(tab).text()).toBe(words.restoringNow)
+    expect(getSubmit(tab).text()).toBe(identityWords.restoringNow)
     expect(getSubmit(tab).attributes('disabled')).toBeDefined()
     expect(getProofField(tab).attributes('disabled')).toBeDefined()
     expect(identity.value).toBeUndefined()

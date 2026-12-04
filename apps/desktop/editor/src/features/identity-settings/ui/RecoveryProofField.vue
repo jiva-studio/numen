@@ -4,8 +4,8 @@
  * kit with a sheet on each line. A line under the field says what was recognized, or what is wrong.
  */
 import { computed, useId } from 'vue'
-import type { ProofReading } from '../../model/readProof'
-import { WORDS as words } from '../../words'
+import type { ProofReading } from '../model/readProof'
+import { WORDS as words } from '../words'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{

@@ -1,0 +1,11 @@
+/** The identity of this device: its creation from twelve recovery words, its restore from the words or a kit, its recovery kit and its deletion. */
+export { default as IdentitySetup } from './ui/IdentitySetup.vue'
+export { default as RecoveryKitDialog } from './ui/RecoveryKitDialog.vue'
+export { default as RecoveryKitRow } from './ui/RecoveryKitRow.vue'
+export { default as RestoreSheetsDialog } from './ui/RestoreSheetsDialog.vue'
+export { default as RestoreTypedDialog } from './ui/RestoreTypedDialog.vue'
+export { default as RestoreWordsDialog } from './ui/RestoreWordsDialog.vue'
+export { useIdentitySection } from './model/useIdentitySection'
+export { useRecoveryKit } from './model/useRecoveryKit'
+export { WORDS as IDENTITY_SETTINGS_WORDS } from './words'
+export type { IdentityCalls } from './model/types'
