@@ -5,13 +5,12 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/fitindex"
-
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfake"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/sourcefake"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 )
 
 // servedBy is an embedder whose model names the connection it came from: the type of the connection
@@ -50,7 +49,7 @@ func TestEmbeddingWithAnotherWidthAndAddressWritesNewVectorsAndKeepsTheOldOnes(t
 	}
 
 	fit := &fitRecorder{}
-	fitter := fitindex.New(fit, nil, true)
+	fitter := indexing.NewFitIndex(fit, nil, true)
 	if err := fitter.Execute(ctx, sourcefake.Wrap(large)); err != nil {
 		t.Fatal(err)
 	}

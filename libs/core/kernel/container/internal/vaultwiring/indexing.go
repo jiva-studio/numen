@@ -5,7 +5,6 @@ import (
 	"context"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/embedchunks"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/fitindex"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/none"
 
@@ -13,10 +12,10 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/derivedfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/sourcebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -31,7 +30,7 @@ type NoteProfiles interface {
 }
 
 type ChunkPolicy struct {
-	Chunks   *note.ChunkTokens
+	Chunks   *sourcebridge.ChunkTokens
 	Profiles NoteProfiles
 }
 
@@ -87,20 +86,10 @@ func createScan(walking vaultport.VaultReaders, db *Index, chunks ChunkPolicy, o
 }
 
 func ReadWholeVault(c IndexPlan,
-	ctx context.Context, db *Index, source searchsourceport.Source, v domain.Vault, refresh indexing.Refresh,
-) (indexing.ReadWholeVault, error) {
-	fit := fitindex.New(db.VectorIndex(), c.HandleError, c.ShouldRebuildIndex)
-	if err := fit.Execute(ctx, source); err != nil {
-		return indexing.ReadWholeVault{}, err
-	}
-	return buildReadWholeVault(c, db, source, v, refresh)
-}
-
-func buildReadWholeVault(c IndexPlan,
 	db *Index, source searchsourceport.Source, v domain.Vault, refresh indexing.Refresh,
 ) (indexing.ReadWholeVault, error) {
 	refresh.Force = true
-	texts, err := IndexTexts(c, db, v, file.NewReadNoteAgain(createUnreadableFinder(refresh)).Execute)
+	texts, err := IndexTexts(c, db, v, indexing.NewReadNoteAgain(refresh).Execute)
 	if err != nil {
 		return indexing.ReadWholeVault{}, err
 	}
@@ -108,14 +97,8 @@ func buildReadWholeVault(c IndexPlan,
 	if err != nil {
 		return indexing.ReadWholeVault{}, err
 	}
-	return indexing.NewReadWholeVault(SearchScan(c, db), texts, embed.EmbedWithProgress), nil
-}
-
-func createUnreadableFinder(refresh indexing.Refresh) func(ctx context.Context, v domain.Vault, paths []string) ([]string, error) {
-	return func(ctx context.Context, v domain.Vault, paths []string) ([]string, error) {
-		result, err := refresh.Execute(ctx, v, paths)
-		return result.Unreadable, err
-	}
+	fit := indexing.NewFitIndex(db.VectorIndex(), c.HandleError, c.ShouldRebuildIndex)
+	return indexing.NewReadWholeVault(SearchScan(c, db), texts, embed.EmbedWithProgress).WithFit(fit, source), nil
 }
 
 func SearchEmbed(c IndexPlan, db *Index, source searchsourceport.Source, v domain.Vault) (embedchunks.Embed, error) {

@@ -234,3 +234,11 @@ func (m Manifests) ListReaderTypes() []domain.ContentType {
 	}
 	return found
 }
+
+// GetSearchCatalog returns the catalog a query names its functions from: the built-in functions, with the kinds
+// ListReaderTypes lists, followed by the ones ListSearchFunctions lists.
+func (m Manifests) GetSearchCatalog() searchquery.Catalog {
+	return searchquery.MergeCatalog(
+		searchquery.CreateCatalog(searchquery.ListKinds(m.ListReaderTypes())), m.ListSearchFunctions(),
+	)
+}

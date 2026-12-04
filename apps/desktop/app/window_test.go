@@ -27,7 +27,11 @@ func openWindowAt(t *testing.T, cfg container.Config, root string) *editor.Insta
 	t.Helper()
 	res := container.NewResources()
 	execution, preferences, endpoints := container.PreparePluginHost(nil, nil, nil, false)
-	if _, err := cfg.EnsureVault(res, root, "one", false); err != nil {
+	ensure, err := cfg.OpenEnsureRegistered(res)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ensure.Execute(root, "one", false); err != nil {
 		t.Fatal(err)
 	}
 	toShow, err := cfg.OpenVaultToShow()

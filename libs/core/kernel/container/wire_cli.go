@@ -173,7 +173,7 @@ func prepareCLIScan(i cliIndex, ctx context.Context, v domain.Vault, plan vaultw
 		return indexing.ReadWholeVault{}, err
 	}
 	embedder, why := openCLIEmbedder(i.closers, i.openSource, ctx)
-	read, err := vaultwiring.ReadWholeVault(plan, ctx, i.db, embedder.SearchSource, v, vaultwiring.CreateRefresh(vaultDeps, i.db, i.db.Notes()))
+	read, err := vaultwiring.ReadWholeVault(plan, i.db, embedder.SearchSource, v, vaultwiring.CreateRefresh(vaultDeps, i.db, i.db.Notes()))
 	if err != nil {
 		return indexing.ReadWholeVault{}, err
 	}

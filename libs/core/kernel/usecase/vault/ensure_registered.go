@@ -6,13 +6,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
 
-// EnsureRequest names the folder to have on the list.
-type EnsureRequest struct {
-	Root             string
-	Name             string
-	IsRecordedOpened bool
-}
-
 // EnsureRegistered has a folder on the list of vaults: the vault it already is, or the one it is
 // added as.
 type EnsureRegistered struct {
@@ -30,22 +23,23 @@ func NewEnsureRegistered(
 	return EnsureRegistered{identity: identity, lookup: lookup, adder: adder, recorder: recorder}
 }
 
-// Execute returns the vault the folder is on the list. A vault that is already there is returned as
-// it is, and is not recorded as opened.
-func (u EnsureRegistered) Execute(request EnsureRequest) (domain.Vault, error) {
-	root := u.identity.GetName(request.Root)
-	found, isFound, err := u.lookup.FindVault(root)
+// Execute returns the vault the folder at root is on the list as. A vault that is already there is returned as
+// it is; otherwise the folder is added under name, and it is recorded as the vault opened last when
+// isRecordedOpened is set.
+func (u EnsureRegistered) Execute(root, name string, isRecordedOpened bool) (domain.Vault, error) {
+	named := u.identity.GetName(root)
+	found, isFound, err := u.lookup.FindVault(named)
 	if err != nil {
 		return domain.Vault{}, err
 	}
 	if isFound {
 		return found, nil
 	}
-	added, err := u.adder.Execute(root, request.Name)
+	added, err := u.adder.Execute(named, name)
 	if err != nil {
 		return domain.Vault{}, err
 	}
-	if request.IsRecordedOpened {
+	if isRecordedOpened {
 		if err := u.recorder.RecordOpened(added.ID); err != nil {
 			return domain.Vault{}, err
 		}

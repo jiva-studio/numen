@@ -105,9 +105,11 @@ func (c Config) OpenShell(exec *PluginExecution, prefs *PluginPreferences, endpo
 		ConnectionCalls: connectioncall.NewService(calls, connectionwiring.OpenRowLists(getConnectionPlugins(install, exec), settingsDeps, vaultDeps), searchcancel.NewSearches(GetClock(res))),
 	}
 	connectionwiring.SetModelCalls(getConnectionPlugins(install, exec), settingsDeps, vaultDeps, connectionlog.NewLogNotices().ReportSetAside)
-	vaults := vaultwiring.OpenVaults(vaultDeps, db, log.Out, log.Label, func(v domain.Vault) { ensureindexed.NewReportRead(api.Runs, &api.Changes).Execute(v) })
+	reads := &shell.IndexReads{}
+	vaults := vaultwiring.OpenVaults(vaultDeps, db, log.Out, log.Label, reads.ReportRead)
 	closers := Shell{API: api, CloseVaults: vaults.CloseAndWait, CloseIndex: db.Close}
 	api.Runs = ensureindexed.NewRuns(ctx, vaults.IndexVault)
+	reads.Report = ensureindexed.NewReportRead(api.Runs, &api.Changes)
 	api.Ensure = ensureindexed.New(api.Runs, db.NoteQueries(), api.Window, &api.Changes)
 	vaultList := vaultregistry.NewList(ports.Vaults)
 	api.Vaults = &vaultList

@@ -64,7 +64,11 @@ func openVaultWithWindow(t *testing.T, notes map[string]string) (
 		},
 	})
 	settings.Resources.TextReaders = testsupport.Texts{Readers: vaultreader.Readers{}}
-	if _, err := settings.EnsureVault(settings.Resources, root, "watched", false); err != nil {
+	ensure, err := settings.OpenEnsureRegistered(settings.Resources)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ensure.Execute(root, "watched", false); err != nil {
 		t.Fatal(err)
 	}
 
@@ -310,7 +314,11 @@ func opening(t *testing.T, hold *held, notes map[string]string, sync naming.Sync
 		},
 	})
 	writeNamingSettings(t, cfg.RegistryPath, sync)
-	if _, err := cfg.EnsureVault(cfg.Resources, root, "quitting", false); err != nil {
+	ensure, err := cfg.OpenEnsureRegistered(cfg.Resources)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ensure.Execute(root, "quitting", false); err != nil {
 		t.Fatal(err)
 	}
 

@@ -6,8 +6,6 @@
 package container
 
 import (
-	"context"
-
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/settingswiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
@@ -17,6 +15,7 @@ import (
 	settingsadapter "github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/settingevents"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/sourcehealth"
 	windowlogs "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/logs"
 
 	machinedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
@@ -35,7 +34,6 @@ import (
 
 	keyfileusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/keyfile"
 	logsusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/logs"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
 
 	settingsusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/settings"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/catalog"
@@ -79,7 +77,7 @@ type Resources struct {
 	Stores        identity.Stores
 	ErrorHandler  window.ErrorHandler
 	Now           vaultwiring.Clock
-	Chunks        *note.ChunkTokens
+	Chunks        *sourcebridge.ChunkTokens
 	TextReaders   textport.Readers
 
 	vault         sharedVault
@@ -110,7 +108,7 @@ func GetIdentityProgress(res *Resources) *identity.Progress { return res.progres
 func NewResources() *Resources {
 	gate := identity.NewCreateGate()
 	return &Resources{
-		Chunks:        &note.ChunkTokens{},
+		Chunks:        &sourcebridge.ChunkTokens{},
 		vault:         sharedVault{locks: vaultwriter.NewLocks(), watches: vaultwatch.NewHub()},
 		settingFiles:  settingsadapter.NewFiles(),
 		settingEvents: settingevents.New(),
@@ -244,19 +242,10 @@ func newSourceBinding(exec *PluginExecution, safeMode bool, endpoints *PluginEnd
 		Activator:    runtime.Activator,
 		Plugins:      sourcebridge.PluginAccess{CapabilityResolver: runtime.Resolver, ConfigWatcher: runtime.ConfigWatcher},
 		Descriptions: getPluginEndpoints(endpoints).SourceDescriptions,
+		Chunks:       res.Chunks,
 	}
-	return func(ctx context.Context, isWatching bool) (*sourcebridge.Source, func() error, error) {
-		open := binding.Open
-		if isWatching {
-			open = binding.OpenWatching
-		}
-		source, closeSource, err := open(ctx)
-		if source != nil {
-			res.Chunks.Follow(source, source.WatchDescription)
-			pluginhealth.NewFollowSearchSource(pluginhealth.NewReportSearchSource(exec.Health)).Execute(source)
-		}
-		return source, closeSource, err
-	}
+	follow := pluginhealth.NewFollowSearchSource(pluginhealth.NewReportSearchSource(exec.Health))
+	return sourcehealth.NewOpener(binding.OpenSource, follow).OpenSource
 }
 
 func newPluginInstall(c Config, prefs *PluginPreferences, endpoints *PluginEndpoints, res *Resources) pluginInstall {

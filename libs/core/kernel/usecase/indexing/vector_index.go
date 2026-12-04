@@ -1,4 +1,4 @@
-package fitindex
+package indexing
 
 import "context"
 
