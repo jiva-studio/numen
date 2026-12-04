@@ -116,6 +116,12 @@ export function pickScriptProbeFiles(trackedFiles, dir) {
   return [own.find((file) => !isTest(file)), own.find(isTest)].filter(Boolean);
 }
 
+/** Whether a file belongs directly to `dir`, excluding files owned by a nested configured package. */
+export function isOwnedByPackage(file, dir, configuredDirs) {
+  if (!file.startsWith(`${dir}/`)) return false;
+  return !configuredDirs.some((nested) => nested !== dir && nested.startsWith(`${dir}/`) && file.startsWith(`${nested}/`));
+}
+
 /** Whether a package holds TypeScript, and so resolves the typed rule set. */
 function hasTypeScript(trackedFiles, dir) {
   return trackedFiles.some((file) => file.startsWith(`${dir}/`) && /\.(ts|vue)$/.test(file));
@@ -143,6 +149,7 @@ export async function verifyStrictLintRules() {
   const packages = listLintedPackages(tracked);
   requireMatches("Linted packages", packages.length);
 
+  const configuredDirs = packages.filter((one) => one.hasConfig).map((one) => one.dir);
   const findings = [];
   let probed = 0;
   for (const { dir, hasConfig } of packages) {
@@ -150,8 +157,9 @@ export async function verifyStrictLintRules() {
       findings.push({ file: dir, line: 1, symbol: "package has no eslint.config.js" });
       continue;
     }
-    const isScriptPackage = !hasTypeScript(tracked, dir) && !dir.startsWith("plugins/");
-    const probes = isScriptPackage ? pickScriptProbeFiles(tracked, dir) : pickProbeFiles(tracked, dir);
+    const owned = tracked.filter((file) => isOwnedByPackage(file, dir, configuredDirs));
+    const isScriptPackage = !hasTypeScript(owned, dir) && !dir.startsWith("plugins/");
+    const probes = isScriptPackage ? pickScriptProbeFiles(owned, dir) : pickProbeFiles(owned, dir);
     const required = isScriptPackage ? SCRIPT_STRICT_RULES : STRICT_RULES;
     for (const probe of probes) {
       probed += 1;

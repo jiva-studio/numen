@@ -4,6 +4,7 @@ import {
   SCRIPT_STRICT_RULES,
   STRICT_RULES,
   findStrictRuleGaps,
+  isOwnedByPackage,
   listLibProbes,
   listLintedPackages,
   pickProbeFiles,
@@ -145,4 +146,11 @@ test("a lib segment is probed once per package, at its first source file, and te
     ["apps/desktop/editor", "apps/desktop/editor/src/entities/tab/lib/b.ts"],
     ["plugins/notes", "plugins/notes/frontend/editor/lib/y.ts"],
   ]);
+});
+
+test("files inside a nested configured package belong to the nested package, not its parent", () => {
+  const configured = ["tools", "tools/promo/sync"];
+  assert.equal(isOwnedByPackage("tools/checks/run.mjs", "tools", configured), true);
+  assert.equal(isOwnedByPackage("tools/promo/sync/src/index.ts", "tools", configured), false);
+  assert.equal(isOwnedByPackage("tools/promo/sync/src/index.ts", "tools/promo/sync", configured), true);
 });
