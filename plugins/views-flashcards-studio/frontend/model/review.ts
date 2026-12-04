@@ -10,7 +10,13 @@ import { computed, onScopeDispose, shallowRef, watch, type ComputedRef, type Ref
 import { reviewService as cards } from '../api/client'
 import { useScreens } from './screens'
 import { getDeckName } from '../lib/review'
-import { useReviewDays, useVaultPresets, type ReviewNotices, type VaultCardsDue, type VaultCounts } from '../decks'
+import {
+  useReviewDays,
+  useVaultPresets,
+  type ReviewNotices,
+  type VaultCardsDue,
+  type VaultCounts,
+} from '../decks'
 import { usePanels, useReviewSession, type MountView, type Report } from '../session'
 import type { ConnectionHost, Severity, VaultRelations } from '@numen/plugin-sdk'
 import { createReviewKeys, type ReviewScreen } from './reviewKeys'
