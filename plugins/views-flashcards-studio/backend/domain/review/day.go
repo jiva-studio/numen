@@ -82,7 +82,7 @@ func (d Day) GetMark() string {
 
 func (d Day) getStartTime(y int, m time.Month, day int) time.Time {
 	h, minute := d.getBoundary()
-	open := time.Date(y, m, day, h, minute, 0, 0, d.zone())
+	open := getFirstReading(time.Date(y, m, day, h, minute, 0, 0, d.zone()))
 	// An hour the clock skips over is read by no instant, and the day begins
 	// where the clock jumped to.
 	// gomutants:disable-next-line CONDITIONALS_BOUNDARY,INTEGER_DECREMENT,INTEGER_INCREMENT reason="Adding zero duration at a normal wall clock boundary returns the same instant, and DST gaps are whole minutes."
@@ -90,6 +90,21 @@ func (d Day) getStartTime(y int, m time.Month, day int) time.Time {
 		return open.Add(late)
 	}
 	return open
+}
+
+// An hour the clock goes back over is read twice, and the day begins at the
+// first reading. time.Date picks either reading, depending on the zone.
+func getFirstReading(pos time.Time) time.Time {
+	_, offset := pos.Zone()
+	_, before := pos.Add(-3 * time.Hour).Zone()
+	if before <= offset {
+		return pos
+	}
+	first := pos.Add(-time.Duration(before-offset) * time.Second)
+	if _, at := first.Zone(); at == before && convertToWall(first).Equal(convertToWall(pos)) {
+		return first
+	}
+	return pos
 }
 
 func (d Day) getBoundary() (int, int) {
