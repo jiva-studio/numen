@@ -12,7 +12,7 @@ import { createMockBackgroundTaskHost } from '@numen/plugin-sdk/testing'
 import { createMockManifest } from '@numen/core-client/testing'
 import { STUB_COMPONENT, STUB_CONNECTIONS } from '../testing/stubComponent'
 import { createTestHostDeps, createTestPluginHost, type TestHostDeps } from '../testing/hostDeps'
-import type { NoteBuffer } from './types'
+import { createNoteStore, type NoteStore } from '../testing/noteStore'
 
 const CONVERSATION = 'md.numen.views.agent.chat.conversation'
 
@@ -584,49 +584,16 @@ describe('createPluginHost', () => {
   })
 })
 
-/** The window's store of open notes, reduced to what a view reads, recording the ids it opens and closes. */
-type NoteStore = NoteBuffer & { readonly opened: string[]; readonly closed: string[] }
-
-function createNoteStore(): NoteStore {
-  const paths = new Map<string, string>()
-  const opened: string[] = []
-  const closed: string[] = []
-  const ignore = () => undefined
-  return {
-    opened,
-    closed,
-    open: (id, path) => {
-      opened.push(id)
-      paths.set(id, path)
-    },
-    reload: ignore,
-    close: async (id) => {
-      closed.push(id)
-      return paths.delete(id)
-    },
-    setBody: ignore,
-    save: ignore,
-    keep: ignore,
-    take: ignore,
-    flushPending: async () => undefined,
-    getOpenNote: (id) => {
-      const path = paths.get(id) ?? ''
-      return { path, body: path ? `Body of ${path}` : '', state: 'clean' }
-    },
-    getErrorMessage: () => '',
-  }
-}
-
 describe('a view mounted by a plugin', () => {
   // The note editor view of the notes plugin, reduced: like the real one it shows the state the
   // host passes it, which the host keeps in the window's store of open notes.
-  const createHost = (registerNow = true, store: NoteStore | undefined = createNoteStore()) => {
+  const createHost = (registerNow = true, store: NoteStore | null = createNoteStore()) => {
     const host = createTestPluginHost({
       target: 'desktop.editor',
       registerKind: () => vi.fn(),
       registerExtensionReader: () => vi.fn(),
       openTab: () => Promise.resolve('tab'),
-      getNoteBuffer: () => store,
+      getNoteBuffer: () => store ?? undefined,
     } as unknown as TestHostDeps)
     const notesPlugin = host.lifecycle.createContext(
       'md.numen.notes',
@@ -800,7 +767,7 @@ describe('a view mounted by a plugin', () => {
   })
 
   it('refuses to mount the note editor in a window that keeps no store of notes', async () => {
-    const { createCaller } = createHost(true, undefined)
+    const { createCaller } = createHost(true, null)
     const element = document.createElement('div')
 
     expect(() =>

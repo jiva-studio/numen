@@ -4,6 +4,7 @@ import { NOTE_EDITOR, VAULT_SUMMARY, type ViewCapability } from '@numen/plugin-s
 import { createMockManifest } from '@numen/core-client/testing'
 import { STUB_CONNECTIONS } from '../testing/stubComponent'
 import { createTestPluginHost, type TestHostDeps } from '../testing/hostDeps'
+import { createNoteStore } from '../testing/noteStore'
 
 const CONVERSATION = 'md.numen.views.agent.chat.conversation'
 
@@ -15,6 +16,7 @@ const createHost = () => {
     registerKind: () => vi.fn(),
     registerExtensionReader: () => vi.fn(),
     openTab: () => Promise.resolve('tab'),
+    getNoteBuffer: createNoteStore,
   } as unknown as TestHostDeps)
   const createPlugin = (
     id: string,
