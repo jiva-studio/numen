@@ -1,6 +1,7 @@
 import { parse as parseVue } from '@vue/compiler-sfc'
 import fs from 'node:fs'
 import path from 'node:path'
+import ts from 'typescript'
 import { readPluginManifests } from '../../../../shared/manifests.mjs'
 import { REPO_ROOT, failOnFindings, listShippedFiles, readSource, requireMatches } from '../../../lib/graph.mjs'
 
@@ -47,16 +48,41 @@ export function listCoinedNames(manifests) {
   return names
 }
 
-/** The quoted strings of a Vue template, attribute values and literals of its expressions, with their lines. */
-function readTemplateLiterals(text) {
-  const { descriptor } = parseVue(text)
-  const template = descriptor.template
-  if (!template) return []
-  const offset = template.loc.start.line - 1
+/** The string literals of a template expression, from its TypeScript syntax tree, on the lines of the template. */
+function readExpressionLiterals(expression, line) {
+  const source = ts.createSourceFile('expression.ts', `(${expression})`, ts.ScriptTarget.Latest, true)
   const literals = []
-  template.content.split('\n').forEach((line, index) => {
-    for (const match of line.matchAll(/(["'`])([^"'`\n]*)\1/g)) literals.push({ line: index + 1 + offset, value: match[2] })
-  })
+  const visit = (node) => {
+    const at = () => line + source.getLineAndCharacterOfPosition(node.getStart(source)).line
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) literals.push({ line: at(), value: node.text })
+    else if (ts.isTemplateExpression(node)) literals.push({ line: at(), value: node.head.text })
+    ts.forEachChild(node, visit)
+  }
+  visit(source)
+  return literals
+}
+
+/** The template node types of @vue/compiler-core that hold text: an element, an interpolation, an attribute, a directive. */
+const ELEMENT = 1
+const INTERPOLATION = 5
+const ATTRIBUTE = 6
+const DIRECTIVE = 7
+
+/** The strings of a Vue template, from its syntax tree: the values of its attributes and the literals of its expressions. */
+export function readTemplateLiterals(text) {
+  const { descriptor } = parseVue(text)
+  const literals = []
+  const visit = (node) => {
+    if (node.type === INTERPOLATION) literals.push(...readExpressionLiterals(node.content.content, node.content.loc.start.line))
+    if (node.type === ELEMENT) {
+      for (const prop of node.props) {
+        if (prop.type === ATTRIBUTE && prop.value) literals.push({ line: prop.value.loc.start.line, value: prop.value.content })
+        if (prop.type === DIRECTIVE && prop.exp) literals.push(...readExpressionLiterals(prop.exp.content, prop.exp.loc.start.line))
+      }
+    }
+    for (const child of node.children ?? []) visit(child)
+  }
+  if (descriptor.template?.ast) visit(descriptor.template.ast)
   return literals
 }
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { findPluginNames, isCoinedName, isGoTestSupport, listCoinedNames } from './check.mjs'
+import { findPluginNames, isCoinedName, isGoTestSupport, listCoinedNames, readTemplateLiterals } from './check.mjs'
 
 const manifests = [
   {
@@ -56,6 +56,29 @@ describe('a plugin name in the core, a window or a UI library', () => {
         'libs/ui/workbench/src/features/x/ui/X.vue:9 "md.numen.notes" is the md.numen.notes plugin id',
       ],
     )
+  })
+})
+
+describe('the strings of a template', () => {
+  it('reads attribute values and the literals of bound expressions and interpolations, and no text', () => {
+    const text = [
+      '<script setup lang="ts">',
+      "const kind = 'note'",
+      '</script>',
+      '',
+      '<template>',
+      '  <div data-kind="reader:reader-pdf">',
+      "    <Tab :kind=\"open ? 'card-model' : kind\" />",
+      "    {{ label('application/pdf') }} md.numen.notes",
+      '  </div>',
+      '</template>',
+      '',
+    ].join('\n')
+    assert.deepEqual(readTemplateLiterals(text), [
+      { line: 6, value: 'reader:reader-pdf' },
+      { line: 7, value: 'card-model' },
+      { line: 8, value: 'application/pdf' },
+    ])
   })
 })
 
