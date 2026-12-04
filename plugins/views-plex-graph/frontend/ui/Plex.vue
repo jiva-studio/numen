@@ -8,7 +8,15 @@
  * graph, and the plex transitions to it.
  */
 import { computed, useSlots, useTemplateRef, watch } from 'vue'
-import { DEFAULT_BEHAVIOR, PlexView, getBehavior, useFreeSpace, usePlexTransition, useWidgetRooms, type PlexBehavior } from '../plex'
+import {
+  DEFAULT_BEHAVIOR,
+  PlexView,
+  getBehavior,
+  useFreeSpace,
+  usePlexTransition,
+  useWidgetRooms,
+  type PlexBehavior,
+} from '../plex'
 import type { PlexEvents, PlexProps, PlexSlots } from './plexProps'
 import { browserViewport } from '@numen/ui'
 import { formatCount, getRelationName } from '../lib/layout/relation'

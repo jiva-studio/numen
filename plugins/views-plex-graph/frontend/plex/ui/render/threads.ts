@@ -7,7 +7,12 @@
  */
 import { createThreadPath, type Drop, type Size } from '../../../lib/layout/arrange'
 import type { PlexFrame } from '../../../lib/layout/frame'
-import { createGhostNode, getHandle, type PlacedNode, type Position } from '../../../lib/layout/node'
+import {
+  createGhostNode,
+  getHandle,
+  type PlacedNode,
+  type Position,
+} from '../../../lib/layout/node'
 import type { PlexRelation } from '../../../types'
 
 type Thread = ReturnType<typeof createThreadPath>

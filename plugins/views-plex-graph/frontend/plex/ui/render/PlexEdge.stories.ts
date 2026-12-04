@@ -13,7 +13,12 @@ import { expect } from 'storybook/test'
 import PlexEdgeLine from './PlexEdgeLine.vue'
 import PlexEdgeTitle from './PlexEdgeTitle.vue'
 import { getLines } from '../../../lib/layout/lines'
-import { createTitle, getLabelPlaces, getRise, getShift } from '../../../lib/layout/arrange/edges/labels'
+import {
+  createTitle,
+  getLabelPlaces,
+  getRise,
+  getShift,
+} from '../../../lib/layout/arrange/edges/labels'
 import { getArrow, type EdgeCurve, type PlacedEdge } from '../../../lib/layout/edge'
 import type { EdgeArrow } from '../../../types'
 
