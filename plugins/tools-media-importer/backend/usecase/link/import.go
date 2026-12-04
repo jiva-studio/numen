@@ -44,7 +44,6 @@ type textReader interface {
 	GetTextInfo(ctx context.Context, link Link) (TextInfo, error)
 }
 
-// mediaCopier copies the media of a link.
 type mediaCopier interface {
 	IsCopyable(parsed address.URL) bool
 	Copy(ctx context.Context, link Link, media fetch.Media) (int64, error)

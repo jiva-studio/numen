@@ -42,8 +42,8 @@ func (b *Background) withClosing(ctx context.Context) (context.Context, context.
 	return runCtx, cancel
 }
 
-// start runs run in the background with the values of ctx; Close cancels it and waits for it.
 func (b *Background) start(ctx context.Context, run func(ctx context.Context)) {
+	// run keeps the values of ctx but not its cancellation; Close cancels it and waits for it.
 	b.wg.Go(func() {
 		runCtx, cancel := b.withClosing(context.WithoutCancel(ctx))
 		defer cancel()
@@ -51,7 +51,6 @@ func (b *Background) start(ctx context.Context, run func(ctx context.Context)) {
 	})
 }
 
-// takeTurn waits for the turn of a download started by the person in the host's queue.
 func (b *Background) takeTurn(ctx context.Context) (host.Turn, error) {
 	return b.queue.EnqueueWork(ctx, host.Work{IsUserStarted: true, NotifyWaiting: nil})
 }

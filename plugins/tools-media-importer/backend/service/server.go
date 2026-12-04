@@ -59,9 +59,8 @@ type useCases struct {
 	importer     *link.Importer
 }
 
-// newUseCases builds the use cases of the links of the host. fetcher and settings are evaluated on every
-// fetch, so a changed setting applies to the next one.
 func newUseCases(hosted link.Host, fetcher func() ports.Fetcher, settings func() fetch.Settings) useCases {
+	// fetcher and settings are called on every fetch, so a changed setting applies to the next one.
 	work := link.NewBackground(hosted)
 	notes := link.NewNotes(hosted, work, fetcher)
 	texts := link.NewTextFetch(hosted, work, fetcher, settings)

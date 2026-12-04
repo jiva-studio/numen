@@ -29,7 +29,6 @@ func (s cursorStore) Write(ctx context.Context, name string, content []byte) err
 	return s.folder.Writer.Write(ctx, name, content)
 }
 
-// textFetcher fetches the text of one link.
 type textFetcher interface {
 	FetchText(ctx context.Context, link Link) error
 }

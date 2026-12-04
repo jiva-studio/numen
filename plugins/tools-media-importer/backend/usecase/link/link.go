@@ -22,6 +22,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/markdown"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/address"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/ports"
 )
 
@@ -146,7 +147,6 @@ func getText(value any) string {
 
 func getKey(parsed address.URL) string { return domain.HashContent([]byte(parsed)) }
 
-// getAddress returns the plugin:// address of a file of the plugin's store.
 func getAddress(pluginID, name string) string {
 	// The core resolves plugin://<plugin id>/<path> to the file at path in that plugin's store.
 	return (&url.URL{Scheme: "plugin", Host: pluginID, Path: "/" + name}).String()

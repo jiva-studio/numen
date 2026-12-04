@@ -103,9 +103,8 @@ func (n *Notes) FindOrCreate(ctx context.Context, vault domain.VaultID, folder, 
 	return n.findOrCreate(ctx, vault, folder, raw, nil)
 }
 
-// findOrCreateTitled is FindOrCreate in the vault the host shows, naming a new note after the title of
-// its page.
 func (n *Notes) findOrCreateTitled(ctx context.Context, folder, raw string) (Link, bool, error) {
+	// The empty vault is the vault the host shows; a new note is named after the title of its page.
 	return n.findOrCreate(ctx, "", folder, raw, n.getPageTitle)
 }
 
