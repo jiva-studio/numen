@@ -2,18 +2,19 @@ package wiretest
 
 import (
 	"errors"
+	"os"
 	"os/exec"
 	"testing"
 )
 
 // Kill kills the process of cmd and fails the test when the kill fails.
-// A process that has already exited is ignored; on Windows TerminateProcess answers ERROR_ACCESS_DENIED for it.
+// A process that has already exited is ignored.
 func Kill(tb testing.TB, cmd *exec.Cmd) {
 	tb.Helper()
 	if cmd.Process == nil {
 		return
 	}
-	if err := cmd.Process.Kill(); err != nil && !hasExited(err) {
+	if err := cmd.Process.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
 		tb.Errorf("kill: %v", err)
 	}
 }

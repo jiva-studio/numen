@@ -53,7 +53,7 @@ func CreateTestPluginTree(t *testing.T, dir string) {
 
 func KillProcess(t *testing.T, p *os.Process) {
 	t.Helper()
-	if err := p.Kill(); err != nil && !hasExited(err) {
+	if err := p.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
 		t.Errorf("kill process: %v", err)
 	}
 }
@@ -61,7 +61,7 @@ func KillProcess(t *testing.T, p *os.Process) {
 // ReapProcess waits for a killed process to exit. A process that the host has already waited for is not an error.
 func ReapProcess(t *testing.T, p *os.Process) {
 	t.Helper()
-	if _, err := p.Wait(); err != nil && !IsReaped(err) && !errors.Is(err, syscall.ECHILD) {
+	if _, err := p.Wait(); err != nil && !errors.Is(err, os.ErrProcessDone) && !errors.Is(err, syscall.ECHILD) {
 		t.Errorf("wait for process: %v", err)
 	}
 }

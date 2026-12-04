@@ -63,7 +63,7 @@ func TestEnsureActive_KillsProcessAtActivationTimeout(t *testing.T) {
 		t.Fatalf("expected a handshake timeout, got %v", err)
 	}
 
-	if err := cmd.Process.Signal(os.Kill); !wiretest.IsReaped(err) {
+	if err := cmd.Process.Signal(os.Kill); !errors.Is(err, os.ErrProcessDone) {
 		t.Fatalf("expected the silent process to be killed and reaped, got %v", err)
 	}
 	if state := supervisorOf(host.Management, "org.example.sample").GetState(); state != lifecycle.StateDormant {
@@ -246,7 +246,7 @@ func TestEnsureActiveStopsAStartThatEveryCallerLeft(t *testing.T) {
 
 	sup := supervisorOf(host.Management, "org.example.sample")
 	wiretest.WaitUntil(t, "the abandoned start to end", func() bool { return sup.GetState() == lifecycle.StateDormant })
-	if err := start.process.Signal(os.Kill); !wiretest.IsReaped(err) {
+	if err := start.process.Signal(os.Kill); !errors.Is(err, os.ErrProcessDone) {
 		t.Fatalf("expected the process of the abandoned start to be stopped, got %v", err)
 	}
 }
