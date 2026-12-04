@@ -227,8 +227,6 @@ func openInstallation(
 	return shownInstallation{pages: pages, opened: opened}, nil
 }
 
-// openEditor picks the vault to show and writes the crash of an earlier run into the log before it opens the
-// editor on that vault.
 func openEditor(
 	ctx context.Context, cfg container.Config, services platform.Installation, vault string, frame editor.Frame,
 ) (*editor.Installation, error) {
