@@ -89,7 +89,7 @@ func (r records) readStoredState(ctx context.Context) (identitylib.State, error)
 	return r.takeChainKeys(ctx, state)
 }
 
-// takeChainKeys finishes an adoption cut off after the chain was written and before the record: an active device holds the keys
+// takeChainKeys finishes an adoption interrupted after the chain write and before the record write: an active device holds the keys
 // of the latest epoch, so a record with older keys takes the ones the chain wrapped for the device.
 func (r records) takeChainKeys(ctx context.Context, state identitylib.State) (identitylib.State, error) {
 	if state.Status != identitylib.StatusActive {

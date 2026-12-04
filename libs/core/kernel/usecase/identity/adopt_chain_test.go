@@ -68,7 +68,7 @@ func TestAdoptChain_KeepsAUsableIdentityWhenTheChainWriteFails(t *testing.T) {
 	}
 }
 
-func TestGetIdentity_FinishesAnAdoptionCutOffBetweenTheChainAndTheRecord(t *testing.T) {
+func TestGetIdentity_UpdatesTheRecordKeysToTheNewerChain(t *testing.T) {
 	t.Parallel()
 	device := newLinkDevice("Laptop", testsupport.NewClockAt(getNow()))
 	device.createAccount(t)
@@ -82,7 +82,7 @@ func TestGetIdentity_FinishesAnAdoptionCutOffBetweenTheChainAndTheRecord(t *test
 		t.Fatalf("GetIdentity() with the rotated chain and the record of before = %+v, %v, want key epoch %d", loaded, err, rotated.Epoch())
 	}
 	if _, err := device.seal().Execute(t.Context(), "md.numen.tools.sync", []byte("c"), []byte("milk")); err != nil {
-		t.Errorf("SealData() after the cut-off adoption = %v, want the keys of the rotated chain", err)
+		t.Errorf("SealData() after the interrupted adoption = %v, want the keys of the rotated chain", err)
 	}
 	if err := device.adopt().Execute(t.Context(), rotated.Bytes()); err != nil {
 		t.Errorf("AdoptChain() of the same chain again = %v", err)
