@@ -16,7 +16,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/usecase/calibrate"
 )
 
-func calibrate(t *testing.T, search host.SearchIndex, vault host.NoteLookup) (calibration.Outcome, calibration.Calibration, error) {
+func runCalibration(t *testing.T, search host.SearchIndex, vault host.NoteLookup) (calibration.Outcome, calibration.Calibration, error) {
 	t.Helper()
 	state, err := search.GetEmbeddingState(t.Context())
 	if err != nil {
@@ -32,7 +32,7 @@ func TestCalibrateMeasuresTheNoise(t *testing.T) {
 	search, vault := newHost(0)
 	fill(search, vault, 25, sampledChunksOf(60, 3))
 
-	outcome, got, err := calibrate(t, search, vault)
+	outcome, got, err := runCalibration(t, search, vault)
 	if err != nil || outcome != calibration.Calibrated {
 		t.Fatalf("got %v, %v", outcome, err)
 	}
@@ -60,7 +60,7 @@ func TestCalibrateComparesATitleOnlyWithChunksOfOtherSources(t *testing.T) {
 	chunks := append(sampledChunksOf(60, 2), searchtest.SampledChunk{Path: notePath(1), Vector: []float32{127, 0, 0, 0}})
 	fill(search, vault, 20, chunks)
 
-	_, got, err := calibrate(t, search, vault)
+	_, got, err := runCalibration(t, search, vault)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestCalibrateHasTooFewToMeasure(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			search, vault := newHost(0)
 			fill(search, vault, tc.titles, tc.chunks)
-			outcome, _, err := calibrate(t, search, vault)
+			outcome, _, err := runCalibration(t, search, vault)
 			if err != nil || outcome != calibration.TooFew {
 				t.Fatalf("got %v, %v, want TooFew", outcome, err)
 			}
@@ -101,7 +101,7 @@ func TestCalibrateHasTooFewToMeasure(t *testing.T) {
 func TestCalibrateThresholdsAreInclusive(t *testing.T) {
 	search, vault := newHost(0)
 	fill(search, vault, 20, sampledChunksOf(50, 2))
-	outcome, _, err := calibrate(t, search, vault)
+	outcome, _, err := runCalibration(t, search, vault)
 	if err != nil || outcome != calibration.Calibrated {
 		t.Errorf("20 titles and 50 passages over 2 sources gave %v, %v, want Calibrated", outcome, err)
 	}
@@ -116,13 +116,13 @@ func TestCalibrateCountsOnlyTitlesThatGotAVector(t *testing.T) {
 		return []float32{1, 0, 0, 0}
 	})
 	fill(search, vault, 20, sampledChunksOf(60, 3))
-	outcome, _, err := calibrate(t, search, vault)
+	outcome, _, err := runCalibration(t, search, vault)
 	if err != nil || outcome != calibration.TooFew {
 		t.Errorf("got %v, %v, want TooFew", outcome, err)
 	}
 
 	fill(search, vault, 21, sampledChunksOf(60, 3))
-	outcome, got, err := calibrate(t, search, vault)
+	outcome, got, err := runCalibration(t, search, vault)
 	if err != nil || outcome != calibration.Calibrated || got.QueryCount != 20 {
 		t.Errorf("21 titles with one empty vector gave %v, %+v, %v, want Calibrated with 20 queries", outcome, got, err)
 	}
@@ -183,7 +183,7 @@ func TestCalibrateSamplesAtMostTwoHundredNonBlankTitles(t *testing.T) {
 		},
 	}
 
-	outcome, got, err := calibrate(t, search, lookup)
+	outcome, got, err := runCalibration(t, search, lookup)
 	if err != nil || outcome != calibration.Calibrated || got.QueryCount != 200 {
 		t.Fatalf("got %v, %+v, %v, want 200 queries", outcome, got, err)
 	}
@@ -208,7 +208,7 @@ func TestCalibrateSamplesAtMostTwoHundredNonBlankTitles(t *testing.T) {
 			return refs, nil
 		},
 	}
-	if outcome, _, err := calibrate(t, search, exactBatchLookup); err != nil || outcome != calibration.Calibrated {
+	if outcome, _, err := runCalibration(t, search, exactBatchLookup); err != nil || outcome != calibration.Calibrated {
 		t.Errorf("200 paths with 20 titles gave %v, %v", outcome, err)
 	}
 
@@ -228,7 +228,7 @@ func TestCalibrateSamplesAtMostTwoHundredNonBlankTitles(t *testing.T) {
 			return refs, nil
 		},
 	}
-	if outcome, _, err := calibrate(t, search, fullFirstBatchLookup); err != nil || outcome != calibration.Calibrated {
+	if outcome, _, err := runCalibration(t, search, fullFirstBatchLookup); err != nil || outcome != calibration.Calibrated {
 		t.Errorf("210 titled paths gave %v, %v", outcome, err)
 	}
 }
@@ -253,7 +253,7 @@ func TestCalibrateClipsALongTitleAtTheEmbeddingLimit(t *testing.T) {
 		},
 	}
 
-	outcome, _, err := calibrate(t, search, lookup)
+	outcome, _, err := runCalibration(t, search, lookup)
 	if err != nil || outcome != calibration.Calibrated {
 		t.Fatalf("got %v, %v", outcome, err)
 	}
@@ -424,7 +424,7 @@ func TestCalibrateReportsTheFailuresOfTheHost(t *testing.T) {
 func TestCalibrateRefusesAChunkOfAnotherWidth(t *testing.T) {
 	search, vault := newHost(0)
 	fill(search, vault, 25, append(sampledChunksOf(60, 3), searchtest.SampledChunk{Path: "narrow.md", Vector: []float32{1, 2}}))
-	if outcome, _, err := calibrate(t, search, vault); outcome != 0 || !errors.Is(err, host.ErrInvalidQuery) {
+	if outcome, _, err := runCalibration(t, search, vault); outcome != 0 || !errors.Is(err, host.ErrInvalidQuery) {
 		t.Errorf("got outcome %v, err %v, want 0 and ErrInvalidQuery", outcome, err)
 	}
 }
