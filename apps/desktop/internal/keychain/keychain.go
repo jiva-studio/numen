@@ -30,7 +30,8 @@ var (
 const maxValueBytes = 2560
 
 // Store keeps keys in the system keychain and, where the machine has none, in a file next to the settings file.
-// A store made by NewStore probes the keychain until it is reached. While it is reachable the file is not read, and a key stored in the keychain is removed from the file.
+// A store made by NewStore probes the keychain until it is reached. While it is reachable a key found only in the file is moved into the keychain, and a key stored in the keychain is removed from the file.
+// A file that cannot be opened for lack of its passphrase is skipped while the keychain is reachable.
 // A keychain that is there and refuses fails the call with port.ErrNoKeyStore, and nothing is written to the file.
 // The zero Store is keychain only: a machine without one fails every call with port.ErrNoKeyStore.
 type Store struct {
@@ -88,8 +89,8 @@ func NewStore(dir string, wait machine.Wait) *Store {
 	return &Store{dir: dir, wait: wait, writer: make(chan struct{}, singleSlot)}
 }
 
-// GetKey returns the key stored under the name: the one in the keychain, or, on a machine that has
-// no keychain, the one in the file.
+// GetKey returns the key stored under the name: the one in the keychain, or the one in the file.
+// A key found only in the file while the keychain is reachable is moved into the keychain.
 func (s *Store) GetKey(ctx context.Context, name string) (string, error) {
 	if err := checkName(ctx, name); err != nil {
 		return "", err
@@ -98,10 +99,32 @@ func (s *Store) GetKey(ctx context.Context, name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if isUp {
-		return s.getFromKeychain(ctx, name)
+	if !isUp {
+		return s.readFromFile(ctx, name)
 	}
-	return s.readFromFile(ctx, name)
+	key, err := s.getFromKeychain(ctx, name)
+	if !errors.Is(err, plugin.ErrNoKey) || s.dir == "" {
+		return key, err
+	}
+	return s.moveFromFile(ctx, name, err)
+}
+
+func (s *Store) moveFromFile(ctx context.Context, name string, errNoKey error) (string, error) {
+	key, err := s.readFromFile(ctx, name)
+	if isFileLocked(err) {
+		return "", errNoKey
+	}
+	if err != nil {
+		return "", err
+	}
+	_, err = await(ctx, func() (struct{}, error) { return struct{}{}, s.getBackend().Set(name, key) })
+	if err = mapError(name, err); err != nil {
+		return "", err
+	}
+	if err := s.removeStaleCopy(ctx, name); err != nil {
+		return "", err
+	}
+	return key, nil
 }
 
 // SetKey stores the key under the name and replaces the one already there. A key over the limit of
@@ -134,10 +157,14 @@ func (s *Store) removeStaleCopy(ctx context.Context, name string) error {
 	if _, err := os.Stat(s.getCredentialsFile()); errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
-	if err := s.removeFromFile(ctx, name); !errors.Is(err, plugin.ErrNoKey) {
+	if err := s.removeFromFile(ctx, name); !errors.Is(err, plugin.ErrNoKey) && !isFileLocked(err) {
 		return err
 	}
 	return nil
+}
+
+func isFileLocked(err error) bool {
+	return errors.Is(err, ErrFileBackendNotConfirmed) || errors.Is(err, ErrPassphraseNeeded)
 }
 
 // DeleteKey removes the key stored under the name, from the keychain and from the file.
@@ -160,10 +187,9 @@ func (s *Store) DeleteKey(ctx context.Context, name string) error {
 		}
 	}
 	if s.dir != "" {
-		switch err := s.removeFromFile(ctx, name); {
-		case err == nil:
-			hasRemoved = true
-		case !errors.Is(err, plugin.ErrNoKey):
+		isRemoved, err := s.deleteFromFile(ctx, name, isUp)
+		hasRemoved = hasRemoved || isRemoved
+		if err != nil {
 			failures = append(failures, err)
 		}
 	}
@@ -174,6 +200,17 @@ func (s *Store) DeleteKey(ctx context.Context, name string) error {
 		return fmt.Errorf("%w: %q", plugin.ErrNoKey, name)
 	}
 	return nil
+}
+
+func (s *Store) deleteFromFile(ctx context.Context, name string, isKeychainUp bool) (bool, error) {
+	switch err := s.removeFromFile(ctx, name); {
+	case err == nil:
+		return true, nil
+	case isKeychainUp && isFileLocked(err), errors.Is(err, plugin.ErrNoKey):
+		return false, nil
+	default:
+		return false, err
+	}
 }
 
 func (s *Store) isKeychainReachable(ctx context.Context) (bool, error) {
