@@ -40,7 +40,7 @@ type Passes struct {
 }
 
 // NewOpen returns the step that readies a vault for a pass; register connects it again under a fresh key when the
-// server lost it, and warnings are told of the authors it cannot verify.
+// server lost it, and warnings receive the authors it cannot verify.
 func (g Passes) NewOpen(register open.Registrar, rename open.Renamer, shares open.SharesReader, warnings open.Warnings) *open.OpenVault {
 	return open.NewOpenVault(open.Deps{
 		Crypto: g.Crypto, Forget: g.Forget, Register: register, Rename: rename, Identity: g.Identity, Chain: g.Chain, Notes: g.Notes, Shares: shares,
@@ -76,14 +76,8 @@ func (g Passes) NewPush(
 }
 
 // NewSyncVault returns the pass over one vault, run under the lock of the vault, over its steps.
-func (g Passes) NewSyncVault(
-	receive syncvault.ReceivedSyncer, opener syncvault.Opener, prepare syncvault.Preparer, keys syncvault.ShareKeys, pusher syncvault.Pusher,
-	puller syncvault.Puller, reports syncvault.Reporter,
-) *syncvault.SyncVault {
-	return syncvault.NewSyncVault(syncvault.Deps{
-		Locker: g.Locker, Links: g.State, Received: receive, Open: opener, Prepare: prepare, Keys: keys, Push: pusher, Pull: puller, Reports: reports,
-		Progress: g.Progress, Clock: g.Clock,
-	})
+func (g Passes) NewSyncVault(steps syncvault.Steps) *syncvault.SyncVault {
+	return syncvault.NewSyncVault(syncvault.Deps{Locker: g.Locker, Links: g.State, Steps: steps, Progress: g.Progress, Clock: g.Clock})
 }
 
 // Deletions is what the pause before many removals and the answers of the person to it work with.

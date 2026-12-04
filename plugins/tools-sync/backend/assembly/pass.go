@@ -55,17 +55,17 @@ func NewSyncVaultReading(deps Deps, pass PassDeps, shares SharesReader) *syncvau
 	keys := sharekeys.NewShareKeys(sharekeys.Deps{Shares: shares, Rewrap: share.NewRewrapFolder(sharing), Rotate: share.NewRotateDueKey(sharing), Health: pass.Passes.Health})
 	recovery := deps.Recovery.NewRecoveryDeps(commit.NewCommitRevisions(commits), commit.NewCommitRemovals(commits), shares)
 	steps := pass.Passes
-	return steps.NewSyncVault(
-		steps.NewSyncReceivedShares(receive.NewPullShare(deps.ReceivedShares.NewReceiveDeps())),
-		steps.NewOpen(register, catalog.NewRenameRemoteVault(catalogDeps), shares, reports),
-		steps.NewPrepare(pulling.Downloads, pulls, restore.NewRecoverAccount(recovery), restore.NewRecoverVault(recovery), register, reports),
-		keys,
-		steps.NewPush(
+	return steps.NewSyncVault(syncvault.Steps{
+		Received: steps.NewSyncReceivedShares(receive.NewPullShare(deps.ReceivedShares.NewReceiveDeps())),
+		Open:     steps.NewOpen(register, catalog.NewRenameRemoteVault(catalogDeps), shares, reports),
+		Prepare:  steps.NewPrepare(pulling.Downloads, pulls, restore.NewRecoverAccount(recovery), restore.NewRecoverVault(recovery), register, reports),
+		Keys:     keys,
+		Push: steps.NewPush(
 			pass.Changes.NewReadChanges(), guard, commit.NewCommitMoves(commits), commit.NewCommitRemovals(commits), commit.NewCommitRevisions(commits), keys,
 		),
-		pulls,
-		reports,
-	)
+		Pull:    pulls,
+		Reports: reports,
+	})
 }
 
 // registerAgain registers a vault as a new synced vault with a fresh key.

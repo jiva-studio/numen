@@ -63,6 +63,14 @@ type Reporter interface {
 type Deps struct {
 	Locker   ports.VaultLocker
 	Links    ports.Links
+	Steps    Steps
+	Progress ports.Statuses
+	Clock    ports.Clock
+}
+
+// Steps are the use cases a pass runs. Received alone runs the pass over a vault that receives a share; the others run
+// in the order Open, Prepare, Keys, Push, Pull, and Reports warns of what they found.
+type Steps struct {
 	Received ReceivedSyncer
 	Open     Opener
 	Prepare  Preparer
@@ -70,8 +78,6 @@ type Deps struct {
 	Push     Pusher
 	Pull     Puller
 	Reports  Reporter
-	Progress ports.Statuses
-	Clock    ports.Clock
 }
 
 // SyncVault runs one pass over one vault.
@@ -134,9 +140,9 @@ func (u *SyncVault) execute(ctx context.Context, id domain.VaultID, isSending bo
 		return err
 	}
 	if link.Kind == vaultlink.KindReceived {
-		return u.deps.Received.Execute(ctx, id)
+		return u.deps.Steps.Received.Execute(ctx, id)
 	}
-	opened, isOpen, err := u.deps.Open.Execute(ctx, id, link)
+	opened, isOpen, err := u.deps.Steps.Open.Execute(ctx, id, link)
 	if err != nil || !isOpen {
 		return err
 	}
@@ -144,7 +150,7 @@ func (u *SyncVault) execute(ctx context.Context, id domain.VaultID, isSending bo
 	if !isSending {
 		return u.pullOnly(ctx, p)
 	}
-	if err := u.deps.Keys.Wrap(ctx, id, p.shares); err != nil {
+	if err := u.deps.Steps.Keys.Wrap(ctx, id, p.shares); err != nil {
 		return err
 	}
 	return u.run(ctx, p)
@@ -154,15 +160,15 @@ func (u *SyncVault) run(ctx context.Context, p *pass) error {
 	if isReady, err := u.prepare(ctx, p); err != nil || !isReady {
 		return err
 	}
-	shares, err := u.deps.Keys.Rotate(ctx, p.id, p.shares)
+	shares, err := u.deps.Steps.Keys.Rotate(ctx, p.id, p.shares)
 	if err != nil {
 		return u.settle(ctx, p, err)
 	}
 	p.shares = shares
-	sent, err := u.deps.Push.Execute(ctx, p.getPushInput())
+	sent, err := u.deps.Steps.Push.Execute(ctx, p.getPushInput())
 	p.sent, p.shares = &sent, sent.Shares
 	if sent.IsAccepted {
-		if err := u.deps.Reports.ClearRefused(ctx); err != nil {
+		if err := u.deps.Steps.Reports.ClearRefused(ctx); err != nil {
 			return err
 		}
 	}
@@ -181,7 +187,7 @@ func (u *SyncVault) pullOnly(ctx context.Context, p *pass) error {
 	if isReady, err := u.prepare(ctx, p); err != nil || !isReady {
 		return err
 	}
-	sent, isUnsent, err := u.deps.Push.HasUnsent(ctx, p.getPushInput())
+	sent, isUnsent, err := u.deps.Steps.Push.HasUnsent(ctx, p.getPushInput())
 	if err != nil {
 		return err
 	}
@@ -193,7 +199,7 @@ func (u *SyncVault) pullOnly(ctx context.Context, p *pass) error {
 }
 
 func (u *SyncVault) prepare(ctx context.Context, p *pass) (bool, error) {
-	pulled, isReady, err := u.deps.Prepare.Execute(ctx, p.getPullInput())
+	pulled, isReady, err := u.deps.Steps.Prepare.Execute(ctx, p.getPullInput())
 	if err != nil || !isReady {
 		return false, err
 	}
@@ -202,7 +208,7 @@ func (u *SyncVault) prepare(ctx context.Context, p *pass) (bool, error) {
 }
 
 func (u *SyncVault) pull(ctx context.Context, p *pass) error {
-	result, err := u.deps.Pull.Execute(ctx, p.getPullInput())
+	result, err := u.deps.Steps.Pull.Execute(ctx, p.getPullInput())
 	if err != nil {
 		return err
 	}
@@ -211,7 +217,7 @@ func (u *SyncVault) pull(ctx context.Context, p *pass) error {
 }
 
 func (u *SyncVault) settle(ctx context.Context, p *pass, err error) error {
-	err = u.deps.Reports.Settle(ctx, p.id, err)
+	err = u.deps.Steps.Reports.Settle(ctx, p.id, err)
 	if !errors.Is(err, subscriptiondomain.ErrWritesRefused) {
 		return err
 	}
@@ -235,7 +241,7 @@ func (u *SyncVault) writeStatus(ctx context.Context, p *pass, syncedAt time.Time
 	if p.sent != nil {
 		found.Clashes, found.Failures = p.sent.Clashes, p.sent.Failures
 	}
-	if err := u.deps.Reports.Report(ctx, p.id, found); err != nil {
+	if err := u.deps.Steps.Reports.Report(ctx, p.id, found); err != nil {
 		return err
 	}
 	return u.deps.Progress.WriteStatus(ctx, p.id, ports.Status{LastSyncedAt: syncedAt, ConflictCount: conflicts})

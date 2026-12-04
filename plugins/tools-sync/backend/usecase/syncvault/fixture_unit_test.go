@@ -67,8 +67,7 @@ func (f *passFixture) newSyncVault() *SyncVault {
 	reports := report.NewReporter(f.health, &syncvaulttest.Subscription{State: subscriptiondomain.State{Phase: subscriptiondomain.PhaseReadOnly}})
 	keys := sharekeys.NewShareKeys(sharekeys.Deps{Shares: f.shares, Rewrap: f.rewrap, Health: f.health})
 	files := &syncvaulttest.HostFiles{Stats: map[string]domain.FileStat{}, StatErr: map[string]error{}}
-	return NewSyncVault(Deps{
-		Links: f.state,
+	steps := Steps{
 		Prepare: prepare.NewPrepare(prepare.Deps{
 			Sweep: f.sweep, Pauses: f.pauses, Pull: f.pull, Epochs: f.epochs, RecoverAccount: f.recoverAcc, RecoverVault: f.recoverVlt, Settle: reports, Health: f.health,
 			Unrestored: unrestored.NewReportUnrestoredFiles(unrestored.Deps{Unrestored: &syncvaulttest.UnrestoredStore{}, Records: f.state, Health: f.health, Clock: f.clock}),
@@ -79,8 +78,9 @@ func (f *passFixture) newSyncVault() *SyncVault {
 			Changes: changes.NewReadChanges(changes.Deps{State: f.state, Scan: f.scan, Detect: f.detect}),
 			Guard:   &syncvaulttest.Guard{Verdict: transfer.Go}, Move: &syncvaulttest.Move{}, Remove: &syncvaulttest.Remove{}, Commit: f.commit, Keys: keys,
 		}),
-		Pull: f.pull, Reports: reports, Progress: f.progress, Clock: f.clock,
-	})
+		Pull: f.pull, Reports: reports,
+	}
+	return NewSyncVault(Deps{Links: f.state, Progress: f.progress, Clock: f.clock, Steps: steps})
 }
 
 func (f *passFixture) newPass() *pass {

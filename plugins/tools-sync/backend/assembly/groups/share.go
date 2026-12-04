@@ -44,21 +44,21 @@ func (sources Shares) NewShareDeps() share.Deps {
 }
 
 // NewReadShares returns the use case that reads the shares of a vault.
-func (s Shares) NewReadShares() *readshares.ReadShares {
-	return readshares.NewReadShares(s.Read)
+func (sources Shares) NewReadShares() *readshares.ReadShares {
+	return readshares.NewReadShares(sources.Read)
 }
 
 // NewShareUses returns what the share list of the backend works with; vaults gives the folders whose shares it lists.
-func (s Shares) NewShareUses(vaults share.VaultLister) (*share.ListOpenShares, *share.GetShare, *share.RemoveReader, *share.StopShare) {
-	sharing := s.NewShareDeps()
+func (sources Shares) NewShareUses(vaults share.VaultLister) (*share.ListOpenShares, *share.GetShare, *share.RemoveReader, *share.StopShare) {
+	sharing := sources.NewShareDeps()
 	return share.NewListOpenShares(sharing, vaults), share.NewGetShare(sharing), share.NewRemoveReader(sharing), share.NewStopShare(sharing)
 }
 
 // NewSharerUses returns what an invitation to a folder needs from sharing: the existing share of the folder, the
 // creation of a new one and the links of the synced vaults.
-func (s Shares) NewSharerUses() (*share.GetShare, *share.ShareFolder, ports.Links) {
-	sharing := s.NewShareDeps()
-	return share.NewGetShare(sharing), share.NewShareFolder(sharing), s.Read.Links
+func (sources Shares) NewSharerUses() (*share.GetShare, *share.ShareFolder, ports.Links) {
+	sharing := sources.NewShareDeps()
+	return share.NewGetShare(sharing), share.NewShareFolder(sharing), sources.Read.Links
 }
 
 // ReceivedShares is what the use cases of the shares other accounts give this one work with.
