@@ -1,4 +1,15 @@
-// Package structsize is the check `go/struct-size`.
+// Package structsize is the check `go/struct-size`: it limits the methods and fields of the named types of the
+// kernel, the plugins and the libraries under libs/plugin and libs/shared.
+//
+// The kernel and the plugins limit every type by its layer. A library type is either data or an object
+// (Robert C. Martin, Clean Code, chapter 6 "Objects and Data Structures"): data exposes fields and has no
+// behaviour, an object hides its fields behind behaviour, and a hybrid of both is an anti-pattern. The behaviour
+// of a library type is its method set, methods promoted from embedded fields included, plus every package-level
+// function of its package whose first parameter is the type or a pointer to it: such a function is a method
+// written outside the type, and Move Method for Feature Envy (Martin Fowler, Refactoring) and Information
+// Expert (GRASP) put it on the type. A library type without behaviour describes a format, such as a manifest
+// that is checked once when it is parsed (Alexis King, "Parse, don't validate", 2019), and its field count is
+// not limited. A library type with behaviour takes the method and field limits of an adapter.
 package structsize
 
 import (
@@ -14,10 +25,13 @@ import (
 	"golang.org/x/tools/go/packages"
 )
 
-// structLimit is how many methods and fields one named type of a layer may have.
+// structLimit is how many methods and fields one named type of a layer may have. With isDataUnlimited the
+// package-level functions that take a type as their first parameter count as its methods, and a type with no
+// methods has no field limit.
 type structLimit struct {
-	methods int
-	fields  int
+	methods         int
+	fields          int
+	isDataUnlimited bool
 }
 
 // The limits come from the target hexagon. A driven adapter wraps one technology behind two or three ports and
@@ -55,10 +69,11 @@ const maxConfigMethods = 20
 
 // sizeWalk reads the named types of one package against the limit of its layer.
 type sizeWalk struct {
-	pkg   *packages.Package
-	limit structLimit
-	found []load.Finding
-	read  int
+	pkg       *packages.Package
+	limit     structLimit
+	functions map[*types.TypeName]int
+	found     []load.Finding
+	read      int
 }
 
 func (w *sizeWalk) visit(node ast.Node) bool {
@@ -81,13 +96,24 @@ func (w *sizeWalk) visit(node ast.Node) bool {
 
 func (w *sizeWalk) checkSize(spec *ast.TypeSpec, object *types.TypeName, named *types.Named) {
 	methods := types.NewMethodSet(types.NewPointer(named)).Len()
+	functions := 0
+	if w.limit.isDataUnlimited {
+		functions = w.functions[object]
+	}
 	fields := 0
 	if st, ok := named.Underlying().(*types.Struct); ok {
 		fields = countStructFields(st, w.pkg.Types, map[*types.Struct]bool{})
 	}
-	if methods > w.limit.methods {
+	if methods+functions > w.limit.methods {
+		count := strconv.Itoa(methods+functions) + " methods"
+		if functions > 0 {
+			count += " (" + strconv.Itoa(functions) + " of them package functions)"
+		}
 		w.found = append(w.found, load.NewFinding(w.pkg.Fset, spec.Name.Pos(),
-			w.pkg.Types.Name()+"."+object.Name()+" has "+strconv.Itoa(methods)+" methods, more than "+strconv.Itoa(w.limit.methods)))
+			w.pkg.Types.Name()+"."+object.Name()+" has "+count+", more than "+strconv.Itoa(w.limit.methods)))
+	}
+	if w.limit.isDataUnlimited && methods+functions == 0 {
+		return
 	}
 	if fields > w.limit.fields {
 		w.found = append(w.found, load.NewFinding(w.pkg.Fset, spec.Name.Pos(),
@@ -102,7 +128,7 @@ func getOversizedTypes(pkgs []*packages.Package, getLimit func(path string) (str
 		if !ok {
 			continue
 		}
-		walk.pkg, walk.limit = pkg, limit
+		walk.pkg, walk.limit, walk.functions = pkg, limit, countFirstParameterFunctions(pkg.Types)
 		for _, file := range pkg.Syntax {
 			if !ast.IsGenerated(file) {
 				ast.Inspect(file, walk.visit)
@@ -110,6 +136,31 @@ func getOversizedTypes(pkgs []*packages.Package, getLimit func(path string) (str
 		}
 	}
 	return load.SortFindings(walk.found), walk.read
+}
+
+// countFirstParameterFunctions counts, for each named type of pkg, the package-level functions of pkg whose
+// first parameter is the type or a pointer to it.
+func countFirstParameterFunctions(pkg *types.Package) map[*types.TypeName]int {
+	counts := map[*types.TypeName]int{}
+	scope := pkg.Scope()
+	for _, name := range scope.Names() {
+		function, ok := scope.Lookup(name).(*types.Func)
+		if !ok {
+			continue
+		}
+		params := function.Signature().Params()
+		if params.Len() == 0 {
+			continue
+		}
+		t := types.Unalias(params.At(0).Type())
+		if pointer, ok := t.(*types.Pointer); ok {
+			t = types.Unalias(pointer.Elem())
+		}
+		if named, ok := t.(*types.Named); ok && named.Obj().Pkg() == pkg {
+			counts[named.Origin().Obj()]++
+		}
+	}
+	return counts
 }
 
 func getExportedMethodCount(pkgs []*packages.Package, pkgPath, name string) (int, bool) {
@@ -149,14 +200,15 @@ func getPluginStructLimit(rel string) (structLimit, bool) {
 	return structLimit{}, false
 }
 
-// getLibraryStructLimit gives every package of a library under libs/plugin or libs/shared the limit of an
-// adapter: a library wraps one technology or one contract for the modules built from it. A package whose name
-// ends in "test" is test support and is not read.
+// getLibraryStructLimit gives the types with behaviour of every package of a library under libs/plugin or
+// libs/shared the limit of an adapter, and its data types no field limit: a library wraps one technology or
+// one contract for the modules built from it, and a contract is described by data. A package whose name ends
+// in "test" is test support and is not read.
 func getLibraryStructLimit(rel string) (structLimit, bool) {
 	if strings.HasSuffix(rel[strings.LastIndex(rel, "/")+1:], "test") {
 		return structLimit{}, false
 	}
-	return structLimit{methods: maxAdapterMethods, fields: maxAdapterFields}, true
+	return structLimit{methods: maxAdapterMethods, fields: maxAdapterFields, isDataUnlimited: true}, true
 }
 
 // sizedModule is a module the rule reads, by its path from the repository root, and the limit of a package
