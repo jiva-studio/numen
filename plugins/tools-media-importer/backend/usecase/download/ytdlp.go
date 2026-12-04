@@ -33,9 +33,8 @@ type ytDLP struct {
 
 const defaultProbeTimeout = 2 * time.Minute
 
-// newYtDLP returns the reader of a video site and the copy of its media, which loads the info the reader
-// kept.
 func newYtDLP(c fetch.Config, runner Runner, files Files, paths Paths) (*ytDLP, *videoCopy) {
+	// The copy loads the info the reader kept.
 	command := resolveProgram(c.Video, "yt-dlp", runner)
 	v := &ytDLP{
 		command:      command,
