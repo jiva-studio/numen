@@ -166,4 +166,3 @@ func listCommandArgumentIssues(command Command) []error {
 	}
 	return issues
 }
-

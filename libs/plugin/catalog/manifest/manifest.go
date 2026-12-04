@@ -199,7 +199,6 @@ func listSettingTypes() []string {
 	return []string{settingTypeBoolean, SettingTypeString, SettingTypeNumber, SettingTypeEnum, "range", SettingTypeFile, SettingTypeConnections, SettingTypeList, SettingTypeSlots}
 }
 
-
 // Backend describes the server-side executable of a plugin. A zero IdleStopSeconds takes the idle limit
 // of the host. An empty Lifecycle is LifecycleOnDemand. Requires lists the host conditions the process runs under.
 type Backend struct {

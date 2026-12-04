@@ -3,7 +3,6 @@ package manifestjson
 import (
 	"slices"
 	"testing"
-
 )
 
 func TestAConnectionTypeIsReadWithItsFields(t *testing.T) {
