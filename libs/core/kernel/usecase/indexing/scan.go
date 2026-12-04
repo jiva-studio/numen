@@ -28,8 +28,7 @@ type Scan struct {
 	indexedVal  FileStats
 	maintenance IndexMaintenance
 	sources     ScanSources
-	versions    OrphanVersions
-	identities  VaultIdentities
+	removal     removalPorts
 
 	Cut chunking.CutNotes
 
@@ -47,6 +46,11 @@ var ErrVaultUnavailable = errors.New("the vault folder is not available")
 // VaultIdentities reads the identity a vault folder carries.
 type VaultIdentities interface {
 	GetVaultID(root string) (domain.VaultID, bool, error)
+}
+
+type removalPorts struct {
+	versions   OrphanVersions
+	identities VaultIdentities
 }
 
 // ScanSources is the source rows a scan reads and moves: the notes cut by another
@@ -72,21 +76,21 @@ func NewScan(
 ) Scan {
 	return Scan{
 		readers: readers, vaults: vaults, notes: notes,
-		indexedVal: queries, maintenance: maintenance, sources: sources, versions: noOrphanVersions{},
+		indexedVal: queries, maintenance: maintenance, sources: sources, removal: removalPorts{versions: noOrphanVersions{}},
 	}
 }
 
 // NewScanWithVersions returns base deleting the text versions of every note it removes, and of what
 // lies under its path.
 func NewScanWithVersions(base Scan, versions OrphanVersions) Scan {
-	base.versions = versions
+	base.removal.versions = versions
 	return base
 }
 
 // NewScanWithIdentities returns base refusing to change the index of a vault whose folder carries no
 // vault identity while the index holds its notes.
 func NewScanWithIdentities(base Scan, identities VaultIdentities) Scan {
-	base.identities = identities
+	base.removal.identities = identities
 	return base
 }
 
@@ -192,10 +196,10 @@ func (u Scan) readWalk(ctx context.Context, v domain.Vault) (vaultWalk, error) {
 }
 
 func (u Scan) checkIdentity(v domain.Vault) error {
-	if u.identities == nil {
+	if u.removal.identities == nil {
 		return nil
 	}
-	_, ok, err := u.identities.GetVaultID(v.Path)
+	_, ok, err := u.removal.identities.GetVaultID(v.Path)
 	if err != nil {
 		return fmt.Errorf("the identity of %s cannot be read: %w", v.Name, err)
 	}
@@ -360,7 +364,7 @@ func (u Scan) removeGoneFiles(
 	}
 	res.Removed = len(removed)
 	// A note the walk listed is in the vault, though it is not on this device.
-	if err := deleteOrphanVersions(ctx, u.versions, v, getUnlistedPaths(removed, walk.found)); err != nil {
+	if err := deleteOrphanVersions(ctx, u.removal.versions, v, getUnlistedPaths(removed, walk.found)); err != nil {
 		return fmt.Errorf("the text versions of the deleted notes of %s cannot be removed: %w", v.Name, err)
 	}
 	return nil
