@@ -3,14 +3,15 @@ package review
 import "encoding/json"
 
 // CountsCache is the cache of the counted days, kept by run. It spares a reading of the answers.
+// Day is the mark of the day the answers were counted under: a run falls on other days once the
+// day start or the zone changes.
 type CountsCache struct {
 	V    int        `json:"v"`
+	Day  string     `json:"day"`
 	Runs []RunCache `json:"runs"`
 }
 
-// RunCache is what was counted from one run file of the answers. Name holds the run and the
-// mark of the day the answers were counted under, since the same run falls on other days
-// once the day start or the zone changes.
+// RunCache is what was counted from one run file of the answers.
 type RunCache struct {
 	Name string           `json:"name"`
 	Size int              `json:"size"`

@@ -67,17 +67,17 @@ func (d Day) GetDate(target time.Time) time.Time {
 	return time.Date(y, m, day, 0, 0, 0, 0, time.UTC)
 }
 
-// GetMark names where the days begin: the hour, the zone, and the zone's offsets
-// in January and in July. The machine's own zone is named Local whichever zone
+// GetMark names where the days begin: the hour, the zone's offsets in January and
+// in July, and the zone. The machine's own zone is named Local whichever zone
 // the machine is in, so its offsets are what tell one machine zone from another.
 func (d Day) GetMark() string {
 	in := d.zone()
-	marks := []string{FormatClock(d.Starts), in.String()}
+	marks := []string{FormatClock(d.Starts)}
 	for _, month := range []time.Month{time.January, time.July} {
 		name, offset := time.Date(2026, month, 1, 0, 0, 0, 0, time.UTC).In(in).Zone()
 		marks = append(marks, fmt.Sprintf("%s%+d", name, offset))
 	}
-	return strings.Join(marks, "\t")
+	return strings.Join(append(marks, in.String()), "\t")
 }
 
 func (d Day) getStartTime(y int, m time.Month, day int) time.Time {
@@ -92,9 +92,9 @@ func (d Day) getStartTime(y int, m time.Month, day int) time.Time {
 	return open
 }
 
-// An hour the clock goes back over is read twice, and the day begins at the
-// first reading. time.Date picks either reading, depending on the zone.
 func getFirstReading(pos time.Time) time.Time {
+	// An hour the clock goes back over is read twice, and the day begins at the
+	// first reading. time.Date picks either reading, depending on the zone.
 	_, offset := pos.Zone()
 	_, before := pos.Add(-3 * time.Hour).Zone()
 	if before <= offset {

@@ -65,7 +65,7 @@ export interface SessionDeps {
 }
 
 /**
- * Which opening of a session is on screen. A reply that comes back after a later
+ * Which opening of a session is on screen. A reply returned after a later
  * opening was shown belongs to a session no longer in front of the person.
  */
 interface SessionTurn {

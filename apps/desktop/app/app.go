@@ -12,6 +12,7 @@ import (
 	"path"
 	"runtime"
 	"runtime/debug"
+	"slices"
 	"sync"
 
 	"github.com/jiva-studio/numen/apps/desktop/internal/folderdialog"
@@ -321,11 +322,12 @@ type windowHooks struct {
 // by connectWindow, so it does nothing until then. When the window it titles closes, it moves to a window
 // still open.
 type windowFrame struct {
-	mu     sync.Mutex
-	window *application.WebviewWindow
-	opened *editor.Installation
-	dialog *folderdialog.Dialog
-	detach func(tab windowdomain.DetachedTab) error
+	mu      sync.Mutex
+	windows []*application.WebviewWindow
+	window  *application.WebviewWindow
+	opened  *editor.Installation
+	dialog  *folderdialog.Dialog
+	detach  func(tab windowdomain.DetachedTab) error
 }
 
 func (f *windowFrame) getWindow() (*application.WebviewWindow, *folderdialog.Dialog) {
@@ -334,18 +336,27 @@ func (f *windowFrame) getWindow() (*application.WebviewWindow, *folderdialog.Dia
 	return f.window, f.dialog
 }
 
-func (f *windowFrame) moveFrom(app *application.App, closing *application.WebviewWindow) {
+func (f *windowFrame) trackWindow(window *application.WebviewWindow) {
+	f.mu.Lock()
+	f.windows = append(f.windows, window)
+	f.mu.Unlock()
+	// A hook and not a listener: a listener runs on its own goroutine after the window is gone, and a title or
+	// dialog requested meanwhile would go to the destroyed window. A hook runs after the hooks registered before
+	// it, so a close they cancel leaves the frame in place.
+	window.RegisterHook(events.Common.WindowClosing, func(*application.WindowEvent) {
+		f.removeWindow(window)
+	})
+}
+
+func (f *windowFrame) removeWindow(closing *application.WebviewWindow) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.window != closing {
+	f.windows = slices.DeleteFunc(f.windows, func(one *application.WebviewWindow) bool { return one == closing })
+	if f.window != closing || len(f.windows) == 0 {
 		return
 	}
-	for _, one := range app.Window.GetAll() {
-		if open, isWebview := one.(*application.WebviewWindow); isWebview && open != closing {
-			f.window, f.dialog = open, folderdialog.New(open)
-			return
-		}
-	}
+	open := f.windows[len(f.windows)-1]
+	f.window, f.dialog = open, folderdialog.New(open)
 }
 
 func (f *windowFrame) ShowOpenTabs(open windowdomain.OpenTabs) {
@@ -400,26 +411,15 @@ func detachTab(
 			event.Cancel()
 		}
 	})
-	moveFrameOnClose(app, secWindow, frame)
+	frame.trackWindow(secWindow)
 	secWindow.OnWindowEvent(events.Common.WindowFilesDropped, func(event *application.WindowEvent) {
 		importDroppedFiles(ctx, opened, event)
 	})
 	return nil
 }
 
-// moveFrameOnClose moves the frame in a hook and not in a listener: a listener runs on its own goroutine after
-// the window is gone, and a title or dialog requested meanwhile would go to the destroyed window. A hook runs
-// after the hooks registered before it, so a close they cancel leaves the frame in place.
-func moveFrameOnClose(app *application.App, window *application.WebviewWindow, frame *windowFrame) {
-	window.RegisterHook(events.Common.WindowClosing, func(*application.WindowEvent) {
-		frame.moveFrom(app, window)
-	})
-}
-
 var errNoWindow = errors.New("the application has no window to open")
 
-// connectWindow gives the frame the main window. A closing hook the caller registers on the window before this
-// call decides whether the window closes before the frame leaves it.
 func connectWindow(
 	ctx context.Context, app *application.App, window *application.WebviewWindow, opened *editor.Installation,
 	frame *windowFrame, hooks windowHooks,
@@ -428,7 +428,7 @@ func connectWindow(
 		window: window, opened: opened, dialog: folderdialog.New(window),
 		detach: func(tab windowdomain.DetachedTab) error { return detachTab(ctx, app, opened, frame, hooks, tab) },
 	}
-	moveFrameOnClose(app, window, frame)
+	frame.trackWindow(window)
 
 	window.OnWindowEvent(events.Common.WindowFilesDropped, func(event *application.WindowEvent) {
 		importDroppedFiles(ctx, opened, event)

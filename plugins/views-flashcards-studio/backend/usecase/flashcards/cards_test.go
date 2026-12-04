@@ -1097,6 +1097,7 @@ func TestCountAnswers_EmptyVaultHasNoDueCards(t *testing.T) {
 // say what the cache claims, and to say it under a version of its own.
 type countedCache struct {
 	V    int                `json:"v"`
+	Day  string             `json:"day"`
 	Runs []countedCachedRun `json:"runs"`
 }
 
