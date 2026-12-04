@@ -8,6 +8,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
+	"github.com/jiva-studio/numen/libs/shared/rerank"
 )
 
 const searchFile = `{
@@ -35,7 +36,7 @@ func TestTheRerankingRowsOfTheShellAreReadAndARowOfAMissingConnectionIsDropped(t
 	}
 	world := newRowsWorld()
 	world.stored = cfg
-	setting, err := world.rows().ReadRowSetting(settingsdomain.AppOwner, "llm.rerank")
+	setting, err := world.rows().ReadRowSetting(settingsdomain.AppOwner, rerank.Operation)
 	if err != nil {
 		t.Fatal(err)
 	}

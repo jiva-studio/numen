@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { create, fromBinary, toBinary } from '@bufbuild/protobuf'
 import type { ConnectionCallOptions, ConnectionError, ConnectionHost } from '../../connections'
@@ -17,6 +19,10 @@ import {
   OPERATION_RERANK,
   ProfileSchema,
 } from './index'
+
+const RERANK_OPERATION_FILE = fileURLToPath(
+  new URL('../../../../../shared/rerank/operation.go', import.meta.url),
+)
 
 interface Asked {
   readonly operation: string
@@ -91,8 +97,9 @@ describe('the llm contract', () => {
     await expect(embed(host, { texts: ['quay', 'jetty'] })).rejects.toThrow('1 vectors for 2 texts')
   })
 
-  it('names the rerank operation as the Go contract does', () => {
-    expect(OPERATION_RERANK).toBe('llm.rerank')
+  it('names the rerank operation as rerank.Operation of libs/shared/rerank does', () => {
+    const declaration = readFileSync(RERANK_OPERATION_FILE, 'utf8').match(/const Operation = "([^"]+)"/)
+    expect(declaration?.[1]).toBe(OPERATION_RERANK)
   })
 
   it('asks the profile in the background', async () => {
