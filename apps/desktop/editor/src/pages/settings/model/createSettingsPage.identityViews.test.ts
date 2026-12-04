@@ -5,7 +5,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-import type { ViewComponent } from '@/features/plugin-settings'
+import type { PluginFieldsHost } from '@/features/plugin-settings'
 import { createSettingsStore, SETTINGS_WORDS } from '@/entities/settings'
 import type { WindowTabs } from '@/entities/tab'
 import type { MessageLog } from '@/shared/model/notices/messages'
@@ -33,7 +33,7 @@ const createPlugin = (id: string, views: readonly { id: string; page: string }[]
 })
 
 const createSettings = async (
-  registered: Readonly<Record<string, ReadonlyMap<string, ViewComponent>>>,
+  registered: Readonly<Record<string, ReturnType<PluginFieldsHost['getSettingsViews']>>>,
   plugins: readonly ReturnType<typeof createPlugin>[],
 ) => {
   vi.spyOn(api.configuration.settings, 'getSettings').mockResolvedValue({
