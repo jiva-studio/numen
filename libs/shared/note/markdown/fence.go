@@ -81,22 +81,28 @@ func readIndent[T string | []byte](line T, from, column int) (int, int) {
 }
 
 func readListMarker[T string | []byte](text T) (int, bool) {
-	end := 0
-	if text[0] == '-' || text[0] == '+' || text[0] == '*' {
-		end = 1
-	} else {
-		for end < len(text) && end < maxItemNumber && text[end] >= '0' && text[end] <= '9' {
-			end++
-		}
-		if end == 0 || end == len(text) || (text[end] != '.' && text[end] != ')') {
+	end := 1
+	if text[0] != '-' && text[0] != '+' && text[0] != '*' {
+		var ok bool
+		if end, ok = readOrderedMarker(text); !ok {
 			return 0, false
 		}
-		end++
 	}
-	if end < len(text) && text[end] != ' ' && text[end] != '\t' && text[end] != '\r' {
+	if end < len(text) && !isBlank(text[end:end+1]) {
 		return 0, false
 	}
 	return end, true
+}
+
+func readOrderedMarker[T string | []byte](text T) (int, bool) {
+	end := 0
+	for end < len(text) && end < maxItemNumber && text[end] >= '0' && text[end] <= '9' {
+		end++
+	}
+	if end == 0 || end == len(text) || (text[end] != '.' && text[end] != ')') {
+		return 0, false
+	}
+	return end + 1, true
 }
 
 func getContentColumn[T string | []byte](line T, markerEnd, markerColumn int) int {
