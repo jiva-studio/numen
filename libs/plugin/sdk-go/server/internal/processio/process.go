@@ -16,13 +16,12 @@ import (
 // Process is the side of a plugin process the host sees: the ports it listens on, the ready line on
 // standard output that reports them, standard input whose end means the host is gone, and the signals
 // that stop it. The exported fields are set before the first call: Listen binds Port, 0 for a free one; a nil
-// Stdout writes no ready line and a nil Stdin is never watched; a nil ListenTCP opens with net.ListenConfig.
+// Stdout writes no ready line and a nil Stdin is never watched.
 type Process struct {
-	Port      int
-	Stdout    io.Writer
-	Stdin     io.Reader
-	Signals   []os.Signal
-	ListenTCP func(ctx context.Context, address string) (net.Listener, error)
+	Port    int
+	Stdout  io.Writer
+	Stdin   io.Reader
+	Signals []os.Signal
 
 	listener   net.Listener
 	actualPort int
@@ -43,7 +42,7 @@ func (p *Process) Listen(ctx context.Context) (int, error) {
 	if p.listener != nil {
 		return p.actualPort, nil
 	}
-	ln, err := p.listenTCP(ctx, fmt.Sprintf("127.0.0.1:%d", p.Port))
+	ln, err := listenTCP(ctx, fmt.Sprintf("127.0.0.1:%d", p.Port))
 	if err != nil {
 		return 0, fmt.Errorf("listen on 127.0.0.1:%d: %w", p.Port, err)
 	}
@@ -86,7 +85,7 @@ func (p *Process) OpenListener(name string) (net.Listener, error) {
 			return nil, fmt.Errorf("open listener %s: %w", name, ErrDuplicateListener)
 		}
 	}
-	ln, err := p.listenTCP(context.Background(), "127.0.0.1:0")
+	ln, err := listenTCP(context.Background(), "127.0.0.1:0")
 	if err != nil {
 		return nil, fmt.Errorf("open listener %s: %w", name, err)
 	}
@@ -140,10 +139,7 @@ func (p *Process) NotifySignals() (<-chan os.Signal, func()) {
 	return sigCh, func() { signal.Stop(sigCh) }
 }
 
-func (p *Process) listenTCP(ctx context.Context, address string) (net.Listener, error) {
-	if p.ListenTCP != nil {
-		return p.ListenTCP(ctx, address)
-	}
+func listenTCP(ctx context.Context, address string) (net.Listener, error) {
 	return new(net.ListenConfig).Listen(ctx, "tcp", address)
 }
 

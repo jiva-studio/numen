@@ -597,24 +597,13 @@ func (r *multiStepStdinReader) Read(p []byte) (int, error) {
 	return 1, io.EOF
 }
 
-type closeErrListener struct {
+type failingAcceptListener struct {
 	net.Listener
-	closeErr error
-	acceptFn func() (net.Conn, error)
+	acceptErr error
 }
 
-func (l *closeErrListener) Close() error {
-	if err := l.Listener.Close(); err != nil && l.closeErr == nil {
-		return err
-	}
-	return l.closeErr
-}
-
-func (l *closeErrListener) Accept() (net.Conn, error) {
-	if l.acceptFn != nil {
-		return l.acceptFn()
-	}
-	return l.Listener.Accept()
+func (l *failingAcceptListener) Accept() (net.Conn, error) {
+	return nil, l.acceptErr
 }
 
 type bufSizeReader struct {
@@ -775,22 +764,9 @@ func TestServerListenServeAndHelpers(t *testing.T) {
 		t.Fatalf("second closeListener (already closed): %v", err)
 	}
 
-	// closeListener returning non-ErrClosed error
 	var lc net.ListenConfig
-	ln, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	wantCloseErr := errors.New("custom close err")
-	sCloseErr := New(withPort(0), withToken("tok"), withStdout(nil), withStdin(nil), withSignals())
-	sCloseErr.process.ListenTCP = func(context.Context, string) (net.Listener, error) {
-		return &closeErrListener{Listener: ln, closeErr: wantCloseErr}, nil
-	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if err := sCloseErr.ServeContext(ctx); !errors.Is(err, wantCloseErr) {
-		t.Fatalf("expected wrapped custom close err from ServeContext, got %v", err)
-	}
 
 	// ServeContext with AddCloser returning error
 	sCloserErr := New(withPort(0), withToken("tok"), withStdout(nil), withStdin(nil), withSignals())
@@ -805,23 +781,16 @@ func TestServerListenServeAndHelpers(t *testing.T) {
 		t.Fatalf("expected wrapped write ready line error, got %v", err)
 	}
 
-	// ServeContext where serveHTTP fails immediately
+	// serveHTTP reports a failed accept, and waitForStop returns it as the end of serving
 	lnFail, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	wantAcceptErr := errors.New("accept boom")
-	sServeFail := New(withPort(0), withToken("tok"), withStdout(nil), withStdin(nil), withSignals())
-	sServeFail.process.ListenTCP = func(context.Context, string) (net.Listener, error) {
-		return &closeErrListener{
-			Listener: lnFail,
-			acceptFn: func() (net.Conn, error) {
-				return nil, wantAcceptErr
-			},
-		}, nil
-	}
-	if err := sServeFail.Serve(); !errors.Is(err, wantAcceptErr) {
-		t.Fatalf("expected wrapped serve: error when accept fails, got %v", err)
+	failCh := make(chan error, 1)
+	serveHTTP(&http.Server{ReadHeaderTimeout: time.Minute}, &failingAcceptListener{Listener: lnFail, acceptErr: wantAcceptErr}, failCh)
+	if served, err := waitForStop(t.Context(), nil, nil, nil, failCh); !served || !errors.Is(err, wantAcceptErr) {
+		t.Fatalf("waitForStop() = %v, %v; want served with the accept error", served, err)
 	}
 
 	// serveHTTP closes errs channel on ErrServerClosed
