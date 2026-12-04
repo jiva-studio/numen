@@ -32,7 +32,7 @@ func TestAddReader_AppendsARotationFirstToAShareMarkedForOne(t *testing.T) {
 	_, code := makeReaderAccount(t)
 	addMarkedShareFixture(t, env, 0, newLogReader(anna, "Anna", time.Date(2026, 6, 15, 10, 0, 0, 0, time.UTC)))
 
-	if _, err := NewAddReader(env.deps).Execute(t.Context(), AddReaderInput{VaultID: unitShareVault, Folder: "Food", Code: code, Label: "Bo"}); err != nil {
+	if _, err := NewAddReader(env.deps.wire()).Execute(t.Context(), AddReaderInput{VaultID: unitShareVault, Folder: "Food", Code: code, Label: "Bo"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -56,12 +56,12 @@ func TestRemoveReaderAndStopShare_AppendNoRotationFirst(t *testing.T) {
 	}{
 		"remove a reader": {
 			run: func(env *shareEnv) error {
-				return NewRemoveReader(env.deps).Execute(t.Context(), unitShareVault, "Food", bo.Fingerprint)
+				return NewRemoveReader(env.deps.wire()).Execute(t.Context(), unitShareVault, "Food", bo.Fingerprint)
 			},
 			want: domainshare.LogRemoveReader,
 		},
 		"stop sharing": {
-			run:  func(env *shareEnv) error { return NewStopShare(env.deps).Execute(t.Context(), unitShareVault, "Food") },
+			run:  func(env *shareEnv) error { return NewStopShare(env.deps.wire()).Execute(t.Context(), unitShareVault, "Food") },
 			want: domainshare.LogClose,
 		},
 	}
@@ -91,7 +91,7 @@ func TestAddReader_AppendsNoRotationToAShareThatPassedTheMark(t *testing.T) {
 	removed.RemovedAt = addedAt.Add(time.Hour)
 	addMarkedShareFixture(t, env, 0, newLogReader(annaChain, "Anna", addedAt), removed)
 
-	if _, err := NewAddReader(env.deps).Execute(t.Context(), AddReaderInput{VaultID: unitShareVault, Folder: "Food", Code: code, Label: "Chandra"}); err != nil {
+	if _, err := NewAddReader(env.deps.wire()).Execute(t.Context(), AddReaderInput{VaultID: unitShareVault, Folder: "Food", Code: code, Label: "Chandra"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -102,7 +102,7 @@ func TestAddReader_AppendsNoRotationToAShareThatPassedTheMark(t *testing.T) {
 
 func readMarkedRoot(t *testing.T, env *shareEnv) domainshare.Root {
 	t.Helper()
-	roots, err := NewReadShares(env.deps).Execute(t.Context(), unitShareVault)
+	roots, err := newReadShares(env.deps).Execute(t.Context(), unitShareVault)
 	if err != nil || len(roots) != 1 || !roots[0].IsRotationDue() {
 		t.Fatalf("shares = %+v, error = %v, want one share due for a rotation", roots, err)
 	}
@@ -114,7 +114,7 @@ func TestRotateDueKey_AppendsARotationToAMarkedShare(t *testing.T) {
 	anna, _ := makeReaderAccount(t)
 	addMarkedShareFixture(t, env, 0, newLogReader(anna, "Anna", time.Date(2026, 6, 15, 10, 0, 0, 0, time.UTC)))
 
-	isRotated, err := NewRotateDueKey(env.deps).Execute(t.Context(), unitShareVault, readMarkedRoot(t, env))
+	isRotated, err := NewRotateDueKey(env.deps.wire()).Execute(t.Context(), unitShareVault, readMarkedRoot(t, env))
 
 	if err != nil || !isRotated {
 		t.Fatalf("rotated = %v, error = %v, want a rotation", isRotated, err)
@@ -134,7 +134,7 @@ func TestRotateDueKey_AppendsNothingWhenAnotherComputerOfTheOwnerRotatedFirst(t 
 		return false, nil
 	}
 
-	isRotated, err := NewRotateDueKey(env.deps).Execute(t.Context(), unitShareVault, root)
+	isRotated, err := NewRotateDueKey(env.deps.wire()).Execute(t.Context(), unitShareVault, root)
 
 	if err != nil || isRotated {
 		t.Errorf("rotated = %v, error = %v, want nothing appended once the mark is gone", isRotated, err)
@@ -150,7 +150,7 @@ func TestRotateDueKey_SendsTheReaderRevokesReadWithTheChains(t *testing.T) {
 	addMarkedShareFixture(t, env, 0, newLogReader(anna, "Anna", time.Date(2026, 6, 15, 10, 0, 0, 0, time.UTC)))
 	env.shares.readerRevokes = 5
 
-	if _, err := NewRotateDueKey(env.deps).Execute(t.Context(), unitShareVault, readMarkedRoot(t, env)); err != nil {
+	if _, err := NewRotateDueKey(env.deps.wire()).Execute(t.Context(), unitShareVault, readMarkedRoot(t, env)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -165,7 +165,7 @@ func TestRotateDueKey_AppendsNothingWhileTheChainsOfTheReadersCannotBeRead(t *te
 	addMarkedShareFixture(t, env, 0, newLogReader(anna, "Anna", time.Date(2026, 6, 15, 10, 0, 0, 0, time.UTC)))
 	env.shares.chainsErr = errors.New("the server is unreachable")
 
-	isRotated, err := NewRotateDueKey(env.deps).Execute(t.Context(), unitShareVault, readMarkedRoot(t, env))
+	isRotated, err := NewRotateDueKey(env.deps.wire()).Execute(t.Context(), unitShareVault, readMarkedRoot(t, env))
 
 	if err != nil || isRotated || env.shares.appendCalls != 0 {
 		t.Errorf("rotated = %v, error = %v, %d appends, want none", isRotated, err, env.shares.appendCalls)
@@ -184,7 +184,7 @@ func TestReadShares_ReturnsTheRotationMarkOfTheLogHeadItFollowed(t *testing.T) {
 	listedAfter.Rotation = domainshare.RotationMark{Epoch: 0, IsSet: true}
 	env.shares.summaries, env.shares.later = []domainshare.Summary{listedBefore}, []domainshare.Summary{listedAfter}
 
-	roots, err := NewReadShares(env.deps).Execute(t.Context(), unitShareVault)
+	roots, err := newReadShares(env.deps).Execute(t.Context(), unitShareVault)
 
 	if err != nil || len(roots) != 1 || !roots[0].IsRotationDue() {
 		t.Errorf("shares = %+v, error = %v, want the share due for a rotation: the mark of the head the log was followed to", roots, err)

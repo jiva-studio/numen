@@ -12,7 +12,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/endorse"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/rotatevaultkeys"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
 )
 
 const desk domain.VaultID = "Desk vault"
@@ -202,7 +201,7 @@ func TestEndorse_SealsAShareFileOfTheRevokedPhoneWithTheCurrentShareKeyAfterTheS
 
 	a.revokeAndEndorse(t, a.phone)
 
-	roots, err := share.NewReadShares(a.laptop.ShareDeps()).Execute(t.Context(), laptop)
+	roots, err := a.laptop.ShareDeps().Reader.Execute(t.Context(), laptop)
 	if err != nil || len(roots) != 1 || roots[0].Epoch == 0 {
 		t.Fatalf("shares = %+v, error = %v, want the share of the food at a rotated epoch", roots, err)
 	}

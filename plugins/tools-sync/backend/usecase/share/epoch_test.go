@@ -15,7 +15,7 @@ import (
 // staleShares answers the first read of a pass with the shares as they were, and the later reads as they are.
 type staleShares struct {
 	stale   []domainshare.Root
-	current *usecase.ReadShares
+	current usecase.Reader
 	calls   int
 }
 
@@ -31,7 +31,7 @@ func (w *world) removeAfterReading(t *testing.T) []domainshare.Root {
 	t.Helper()
 	w.shareFolder(t)
 	first := w.addReader(t, w.reader, "Anna")
-	stale, err := usecase.NewReadShares(w.owner.ShareDeps()).Execute(t.Context(), owned)
+	stale, err := w.owner.ShareDeps().Reader.Execute(t.Context(), owned)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func TestPassSealedAtOldEpochReloadsSharesAndCommitsAtNewEpoch(t *testing.T) {
 	w := newWorld(t)
 	stale := w.removeAfterReading(t)
 	w.owner.WriteNote(owned, "Food/Bread.md", "flour")
-	reading := &staleShares{stale: stale, current: usecase.NewReadShares(w.owner.ShareDeps()), calls: 0}
+	reading := &staleShares{stale: stale, current: w.owner.ShareDeps().Reader, calls: 0}
 
 	if err := w.owner.NewSyncVaultReading(reading).Execute(t.Context(), owned); err != nil {
 		t.Fatal(err)

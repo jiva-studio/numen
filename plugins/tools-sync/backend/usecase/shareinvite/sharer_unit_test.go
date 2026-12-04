@@ -330,7 +330,6 @@ func newUnitEnv(person unitPerson) *unitEnv {
 		Random:        rand.Reader,
 		Server:        "https://sync.example.com",
 		IsSameAddress: func(a, b string) bool { return a == b },
-		Hub:           hub,
 	}
 	return &unitEnv{
 		relay: rel, health: hlth, clock: clk, identity: ident,
@@ -347,12 +346,12 @@ func TestWatchOfferStopsOnExitConditions(t *testing.T) {
 	t.Run("exits immediately when context is canceled and clears health with uncanceled context", func(t *testing.T) {
 		t.Parallel()
 		env := newUnitEnv(owner)
-		o := &offer{id: channelID[:], expiresAt: env.clock.now.Add(time.Hour), request: &pending{name: "Phone"}}
+		o := &offer{id: channelID[:], expiresAt: env.clock.now.Add(time.Hour), request: &domainshare.LinkRequest{Name: "Phone"}}
 		env.hub.offers[key] = o
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 
-		watchOffer(ctx, env.deps, o)
+		newOffers(env.deps, env.hub).watch(ctx, o)
 
 		if len(env.relay.waitCalls) != 0 {
 			t.Fatalf("waitCalls = %d, want 0", len(env.relay.waitCalls))
@@ -373,7 +372,7 @@ func TestWatchOfferStopsOnExitConditions(t *testing.T) {
 		env := newUnitEnv(owner)
 		expired := &offer{id: channelID[:], expiresAt: env.clock.now.Add(-time.Second)}
 		env.hub.offers[key] = expired
-		watchOffer(t.Context(), env.deps, expired)
+		newOffers(env.deps, env.hub).watch(t.Context(), expired)
 		if len(env.relay.waitCalls) != 0 {
 			t.Fatalf("expired waitCalls = %d, want 0", len(env.relay.waitCalls))
 		}
@@ -381,7 +380,7 @@ func TestWatchOfferStopsOnExitConditions(t *testing.T) {
 		env2 := newUnitEnv(owner)
 		doneOffer := &offer{id: channelID[:], expiresAt: env2.clock.now.Add(time.Hour), isDone: true}
 		env2.hub.offers[key] = doneOffer
-		watchOffer(t.Context(), env2.deps, doneOffer)
+		newOffers(env2.deps, env2.hub).watch(t.Context(), doneOffer)
 		if len(env2.relay.waitCalls) != 0 {
 			t.Fatalf("done waitCalls = %d, want 0", len(env2.relay.waitCalls))
 		}
@@ -389,7 +388,7 @@ func TestWatchOfferStopsOnExitConditions(t *testing.T) {
 		env3 := newUnitEnv(owner)
 		exact := &offer{id: channelID[:], expiresAt: env3.clock.now}
 		env3.hub.offers[key] = exact
-		watchOffer(t.Context(), env3.deps, exact)
+		newOffers(env3.deps, env3.hub).watch(t.Context(), exact)
 		if len(env3.relay.waitCalls) != 1 {
 			t.Fatalf("exact boundary waitCalls = %d, want 1", len(env3.relay.waitCalls))
 		}
@@ -405,7 +404,7 @@ func TestWatchOfferStopsOnExitConditions(t *testing.T) {
 		}
 		oClosed := &offer{id: channelID[:], expiresAt: envClosed.clock.now.Add(time.Hour)}
 		envClosed.hub.offers[key] = oClosed
-		watchOffer(t.Context(), envClosed.deps, oClosed)
+		newOffers(envClosed.deps, envClosed.hub).watch(t.Context(), oClosed)
 		if len(envClosed.relay.waitCalls) != 1 || len(envClosed.clock.waits) != 0 {
 			t.Fatalf("ErrChannelGone calls = (wait:%d, sleep:%d), want (1, 0)", len(envClosed.relay.waitCalls), len(envClosed.clock.waits))
 		}
@@ -421,7 +420,7 @@ func TestWatchOfferStopsOnExitConditions(t *testing.T) {
 		}
 		oRetry := &offer{id: channelID[:], expiresAt: envRetry.clock.now.Add(time.Hour)}
 		envRetry.hub.offers[key] = oRetry
-		watchOffer(t.Context(), envRetry.deps, oRetry)
+		newOffers(envRetry.deps, envRetry.hub).watch(t.Context(), oRetry)
 		if len(envRetry.relay.waitCalls) != 2 || len(envRetry.clock.waits) != 1 || envRetry.clock.waits[0] != retryAfter {
 			t.Fatalf("retry calls = (wait:%d, sleeps:%v), want (2, [%v])", len(envRetry.relay.waitCalls), envRetry.clock.waits, retryAfter)
 		}
@@ -433,7 +432,7 @@ func TestWatchOfferStopsOnExitConditions(t *testing.T) {
 		envWaitFail.clock.waitFn = func(_ context.Context, _ time.Duration) error { return context.Canceled }
 		oWaitFail := &offer{id: channelID[:], expiresAt: envWaitFail.clock.now.Add(time.Hour)}
 		envWaitFail.hub.offers[key] = oWaitFail
-		watchOffer(t.Context(), envWaitFail.deps, oWaitFail)
+		newOffers(envWaitFail.deps, envWaitFail.hub).watch(t.Context(), oWaitFail)
 		if len(envWaitFail.relay.waitCalls) != 1 || len(envWaitFail.clock.waits) != 1 {
 			t.Fatalf("wait fail calls = (wait:%d, sleeps:%d), want (1, 1)", len(envWaitFail.relay.waitCalls), len(envWaitFail.clock.waits))
 		}
@@ -457,7 +456,7 @@ func TestWatchOfferStopsOnExitConditions(t *testing.T) {
 		o := &offer{id: channelID[:], expiresAt: env.clock.now.Add(time.Hour), displayer: displayer}
 		env.hub.offers[key] = o
 
-		watchOffer(t.Context(), env.deps, o)
+		newOffers(env.deps, env.hub).watch(t.Context(), o)
 
 		if len(env.relay.waitCalls) != 2 {
 			t.Fatalf("waitCalls = %d, want 2", len(env.relay.waitCalls))
@@ -489,7 +488,7 @@ func TestSharer_BindReadAndHealthReporting(t *testing.T) {
 		o := &offer{id: channelID[:], vault: "v1", folder: "Docs", name: "My Vault", owner: owner.fingerprint, displayer: displayer}
 
 		// Invalid first message does not send or bind.
-		receiveAtSharer(t.Context(), env.deps, o, []byte("corrupt"))
+		newOffers(env.deps, env.hub).receive(t.Context(), o, []byte("corrupt"))
 		if o.channel != nil || len(env.relay.sendCalls) != 0 {
 			t.Fatalf("after corrupt first: channel=%v sendCalls=%d", o.channel, len(env.relay.sendCalls))
 		}
@@ -502,7 +501,7 @@ func TestSharer_BindReadAndHealthReporting(t *testing.T) {
 		env.relay.sendFn = func(_ context.Context, _ []byte, _ relay.Side, _ []byte) (uint32, error) {
 			return 0, errors.New("send failed")
 		}
-		receiveAtSharer(t.Context(), env.deps, o, first)
+		newOffers(env.deps, env.hub).receive(t.Context(), o, first)
 		if o.channel != nil || len(env.relay.sendCalls) != 1 {
 			t.Fatalf("after failed send: channel=%v sendCalls=%d", o.channel, len(env.relay.sendCalls))
 		}
@@ -520,7 +519,7 @@ func TestSharer_BindReadAndHealthReporting(t *testing.T) {
 		env.relay.sendFn = nil
 		env.relay.sendCalls = nil
 
-		receiveAtSharer(t.Context(), env.deps, o2, first2)
+		newOffers(env.deps, env.hub).receive(t.Context(), o2, first2)
 		if o2.channel == nil || len(env.relay.sendCalls) != 1 || env.relay.sendCalls[0].to != relay.Scanner {
 			t.Fatalf("after valid bind: channel=%v sendCalls=%+v", o2.channel, env.relay.sendCalls)
 		}
@@ -540,13 +539,13 @@ func TestSharer_BindReadAndHealthReporting(t *testing.T) {
 		env.hub.offers[key] = o
 
 		// Bad ciphertext.
-		receiveAtSharer(t.Context(), env.deps, o, []byte("not-sealed"))
+		newOffers(env.deps, env.hub).receive(t.Context(), o, []byte("not-sealed"))
 		if o.request != nil {
 			t.Fatalf("expected nil request on bad ciphertext")
 		}
 
 		// Bad JSON.
-		receiveAtSharer(t.Context(), env.deps, o, hs.scannerCh.Seal([]byte("{bad-json")))
+		newOffers(env.deps, env.hub).receive(t.Context(), o, hs.scannerCh.Seal([]byte("{bad-json")))
 		if o.request != nil {
 			t.Fatalf("expected nil request on bad JSON")
 		}
@@ -555,7 +554,7 @@ func TestSharer_BindReadAndHealthReporting(t *testing.T) {
 		wrongKind := hs.scannerCh.Seal(domainshare.EncodeLinkMessage(domainshare.LinkMessage{
 			Kind: domainshare.MessageApproved, Chain: reader.chain, Name: "Phone",
 		}))
-		receiveAtSharer(t.Context(), env.deps, o, wrongKind)
+		newOffers(env.deps, env.hub).receive(t.Context(), o, wrongKind)
 		if o.request != nil {
 			t.Fatalf("expected nil request on wrong kind")
 		}
@@ -564,7 +563,7 @@ func TestSharer_BindReadAndHealthReporting(t *testing.T) {
 		badChain := hs.scannerCh.Seal(domainshare.EncodeLinkMessage(domainshare.LinkMessage{
 			Kind: domainshare.MessageJoin, Chain: []byte("corrupt-chain"), Name: "Phone",
 		}))
-		receiveAtSharer(t.Context(), env.deps, o, badChain)
+		newOffers(env.deps, env.hub).receive(t.Context(), o, badChain)
 		if o.request != nil {
 			t.Fatalf("expected nil request on corrupt chain")
 		}
@@ -573,12 +572,12 @@ func TestSharer_BindReadAndHealthReporting(t *testing.T) {
 		validJoin := hs.scannerCh.Seal(domainshare.EncodeLinkMessage(domainshare.LinkMessage{
 			Kind: domainshare.MessageJoin, Chain: reader.chain, Name: "  Anna\tLaptop  ",
 		}))
-		receiveAtSharer(t.Context(), env.deps, o, validJoin)
+		newOffers(env.deps, env.hub).receive(t.Context(), o, validJoin)
 		if o.request == nil {
 			t.Fatal("expected request to be set")
 		}
 		wantCode := hs.displayerCh.GetCodeFor(owner.fingerprint, reader.fingerprint)
-		if o.request.name != "AnnaLaptop" || o.request.fingerprint != reader.fingerprint || o.request.code != wantCode || o.request.isBusy {
+		if o.request.Name != "AnnaLaptop" || o.request.Fingerprint != reader.fingerprint || o.request.Code != wantCode || o.isRequestBusy {
 			t.Fatalf("request = %+v, want name=AnnaLaptop fp=%s code=%s isBusy=false", o.request, reader.fingerprint, wantCode)
 		}
 		if len(env.health.reported) != 1 {
@@ -595,8 +594,8 @@ func TestSharer_BindReadAndHealthReporting(t *testing.T) {
 		secondJoin := hs.scannerCh.Seal(domainshare.EncodeLinkMessage(domainshare.LinkMessage{
 			Kind: domainshare.MessageJoin, Chain: reader2.chain, Name: "Second Device",
 		}))
-		receiveAtSharer(t.Context(), env.deps, o, secondJoin)
-		if o.request.fingerprint != reader.fingerprint || o.request.name != "AnnaLaptop" {
+		newOffers(env.deps, env.hub).receive(t.Context(), o, secondJoin)
+		if o.request.Fingerprint != reader.fingerprint || o.request.Name != "AnnaLaptop" {
 			t.Fatalf("second join overwrote request: %+v", o.request)
 		}
 	})
@@ -608,10 +607,10 @@ func TestSharer_BindReadAndHealthReporting(t *testing.T) {
 		env.health.clearErr = errors.New("clear failed")
 
 		env.hub.offers["no-req"] = &offer{id: []byte{1}, vault: "v1", folder: "F1", name: "V1"}
-		env.hub.offers["done"] = &offer{id: []byte{2}, vault: "v1", folder: "F2", name: "V1", isDone: true, request: &pending{name: "Done"}}
+		env.hub.offers["done"] = &offer{id: []byte{2}, vault: "v1", folder: "F2", name: "V1", isDone: true, request: &domainshare.LinkRequest{Name: "Done"}}
 		env.hub.offers["active"] = &offer{
 			id: []byte{3}, vault: "v2", folder: "Recipes", name: "V2",
-			request: &pending{name: "Tablet", fingerprint: "FP-1", code: "123-456"},
+			request: &domainshare.LinkRequest{Name: "Tablet", Fingerprint: "FP-1", Code: "123-456"},
 		}
 
 		reqs := listRequests(env.hub)
@@ -624,14 +623,14 @@ func TestSharer_BindReadAndHealthReporting(t *testing.T) {
 		}
 
 		// reportWaiting with active request calls Report (and tolerates error).
-		reportWaiting(t.Context(), env.deps)
+		newOffers(env.deps, env.hub).reportWaiting(t.Context())
 		if len(env.health.reported) != 1 || env.health.reported[0].Text != "Tablet wants to read Recipes" {
 			t.Fatalf("reported = %+v", env.health.reported)
 		}
 
 		// Marking done leaves zero requests -> reportWaiting calls Clear (and tolerates error).
 		env.hub.offers["active"].isDone = true
-		reportWaiting(t.Context(), env.deps)
+		newOffers(env.deps, env.hub).reportWaiting(t.Context())
 		if len(env.health.cleared) != 1 || env.health.cleared[0] != HealthKey {
 			t.Fatalf("cleared = %+v, want [%s]", env.health.cleared, HealthKey)
 		}

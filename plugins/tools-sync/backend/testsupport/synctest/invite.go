@@ -17,21 +17,25 @@ import (
 
 const eventuallyLimit = 10 * time.Second
 
-// NewInviteDeps are the dependencies of the use cases of sharing a folder by a link, over the relay of the server of this
-// computer. They share the hub, so a link made through one set of use cases is found by the others.
-func (c *Computer) NewInviteDeps(hub *shareinvite.Hub) shareinvite.Deps {
+// Invites are the dependencies of the use cases of sharing a folder by a link, over the relay of the server of this
+// computer, and the hub they share, so a link made through one set of use cases is found by the others.
+type Invites struct {
+	Deps shareinvite.Deps
+	Hub  *shareinvite.Hub
+}
+
+func (c *Computer) NewInviteDeps() shareinvite.Deps {
 	return shareinvite.Deps{
 		Relay: cloud.NewRelay(c.Server.URL, c.Server.NewHTTP()), Health: c.NewHealth(), Clock: c.Clock, Identity: c.Account,
 		Device: device.Host{}, Sharing: sharewire.NewFolderSharer(share.NewGetShare(c.ShareDeps()), share.NewShareFolder(c.ShareDeps()), c.State),
 		Receiving: sharewire.NewInvitationReceiver(receive.NewReadInvitation(c.ReceiveDeps()), receive.NewAcceptInvitation(c.ReceiveDeps())),
-		Random:    rand.Reader, Server: c.Server.URL, IsSameAddress: cloud.IsSameAddress, Hub: hub,
+		Random:    rand.Reader, Server: c.Server.URL, IsSameAddress: cloud.IsSameAddress,
 	}
 }
 
-func (c *Computer) StartInviteCourier(t *testing.T) shareinvite.Deps {
+func (c *Computer) StartInviteCourier(t *testing.T) Invites {
 	t.Helper()
 	hub := shareinvite.NewHub()
-	deps := c.NewInviteDeps(hub)
 	ctx, stop := context.WithCancel(t.Context())
 	finished := make(chan struct{})
 	go func() {
@@ -44,16 +48,17 @@ func (c *Computer) StartInviteCourier(t *testing.T) shareinvite.Deps {
 		stop()
 		<-finished
 	})
-	return deps
+	return Invites{Deps: c.NewInviteDeps(), Hub: hub}
 }
 
 func (c *Computer) NewInvites(t *testing.T) *invitewire.Invites {
 	t.Helper()
-	deps := c.StartInviteCourier(t)
+	invites := c.StartInviteCourier(t)
+	deps, hub := invites.Deps, invites.Hub
 	return invitewire.New(
-		invitewire.NewLinks(shareinvite.NewStart(deps), shareinvite.NewListInvitations(deps), shareinvite.NewRevoke(deps)),
-		invitewire.NewRequests(shareinvite.NewListRequests(deps), shareinvite.NewApprove(deps), shareinvite.NewDecline(deps)),
-		invitewire.NewJoins(shareinvite.NewReadLink(deps), shareinvite.NewJoin(deps), shareinvite.NewGetStatus(deps)),
+		invitewire.NewLinks(shareinvite.NewStart(deps, hub), shareinvite.NewListInvitations(hub), shareinvite.NewRevoke(deps, hub)),
+		invitewire.NewRequests(shareinvite.NewListRequests(hub), shareinvite.NewApprove(deps, hub), shareinvite.NewDecline(deps, hub)),
+		invitewire.NewJoins(shareinvite.NewReadLink(deps), shareinvite.NewJoin(deps, hub), shareinvite.NewGetStatus(deps, hub)),
 	)
 }
 

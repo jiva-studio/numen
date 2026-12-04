@@ -80,7 +80,7 @@ func TestReadShares_RefusesACachedShareWhoseAuthorARevokeLaterPinsPastTheCachedH
 	}
 	env.useAccount(revoked, account.device.Public().Sign)
 
-	_, err = NewReadShares(env.deps).Execute(t.Context(), unitShareVault)
+	_, err = newReadShares(env.deps).Execute(t.Context(), unitShareVault)
 
 	if !errors.Is(err, domainshare.ErrDamagedLog) {
 		t.Errorf("error = %v, want ErrDamagedLog: the revoke pins the share log of the revoked device past the cached head", err)

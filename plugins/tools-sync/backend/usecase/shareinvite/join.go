@@ -5,11 +5,13 @@ import (
 	"context"
 	"encoding/hex"
 	"errors"
+	"io"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/relay"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
 // Phase is how a request to read a folder stands, as the person who made it sees it.
@@ -57,14 +59,20 @@ type Preview struct {
 }
 
 // ReadLink reads a link without contacting anybody.
-type ReadLink struct{ deps Deps }
+type ReadLink struct {
+	clock         ports.Clock
+	server        string
+	isSameAddress func(a, b string) bool
+}
 
 // NewReadLink returns the use case over the dependencies.
-func NewReadLink(deps Deps) *ReadLink { return &ReadLink{deps: deps} }
+func NewReadLink(deps Deps) *ReadLink {
+	return &ReadLink{clock: deps.Clock, server: deps.Server, isSameAddress: deps.IsSameAddress}
+}
 
 // Execute refuses a link that is damaged, expired or for another server, and returns what it tells.
 func (u *ReadLink) Execute(text string) (Preview, error) {
-	invitation, err := checkLink(u.deps, text)
+	invitation, err := checkLink(text, u.server, u.isSameAddress, u.clock.Now())
 	if err != nil {
 		return Preview{}, err
 	}
@@ -73,15 +81,15 @@ func (u *ReadLink) Execute(text string) (Preview, error) {
 	}, nil
 }
 
-func checkLink(deps Deps, text string) (domainshare.LinkInvitation, error) {
+func checkLink(text, server string, isSameAddress func(a, b string) bool, now time.Time) (domainshare.LinkInvitation, error) {
 	invitation, err := domainshare.ParseLink(text)
 	if err != nil {
 		return domainshare.LinkInvitation{}, err
 	}
-	if !deps.IsSameAddress(invitation.Payload.Server, deps.Server) {
+	if !isSameAddress(invitation.Payload.Server, server) {
 		return domainshare.LinkInvitation{}, domainshare.ErrLinkOtherServer
 	}
-	if deps.Clock.Now().After(invitation.ExpiresAt) {
+	if now.After(invitation.ExpiresAt) {
 		return domainshare.LinkInvitation{}, domainshare.ErrLinkExpired
 	}
 	return invitation, nil
@@ -95,19 +103,34 @@ type JoinRequest struct {
 }
 
 // Join asks the sharer of a link to read the folder.
-type Join struct{ deps Deps }
+type Join struct {
+	hub           *Hub
+	relay         ports.Relay
+	clock         ports.Clock
+	identity      ports.Identity
+	device        ports.Device
+	receiving     ports.InvitationReceiver
+	random        io.Reader
+	server        string
+	isSameAddress func(a, b string) bool
+}
 
-// NewJoin returns the use case over the dependencies.
-func NewJoin(deps Deps) *Join { return &Join{deps: deps} }
+// NewJoin returns the use case over the dependencies and the hub.
+func NewJoin(deps Deps, hub *Hub) *Join {
+	return &Join{
+		hub: hub, relay: deps.Relay, clock: deps.Clock, identity: deps.Identity, device: deps.Device, receiving: deps.Receiving, random: deps.Random,
+		server: deps.Server, isSameAddress: deps.IsSameAddress,
+	}
+}
 
 // Execute checks the link, sends the first message of the handshake and returns; the rest runs in the courier of the
 // plugin. A link of this account itself is ErrOwnIdentity.
 func (u *Join) Execute(ctx context.Context, text, deviceName string) (JoinRequest, error) {
-	invitation, err := checkLink(u.deps, text)
+	invitation, err := checkLink(text, u.server, u.isSameAddress, u.clock.Now())
 	if err != nil {
 		return JoinRequest{}, err
 	}
-	own, err := u.deps.Identity.GetPublicIdentity(ctx)
+	own, err := u.identity.GetPublicIdentity(ctx)
 	if err != nil {
 		return JoinRequest{}, err
 	}
@@ -118,26 +141,26 @@ func (u *Join) Execute(ctx context.Context, text, deviceName string) (JoinReques
 	if chain.Root().Fingerprint().String() == invitation.Fingerprint {
 		return JoinRequest{}, domainshare.ErrOwnIdentity
 	}
-	scanner, first, err := identity.NewLinkScanner(u.deps.Random, invitation.Payload)
+	scanner, first, err := identity.NewLinkScanner(u.random, invitation.Payload)
 	if err != nil {
 		return JoinRequest{}, domainshare.ErrBadLink
 	}
 	id := bytes.Clone(invitation.Payload.Channel[:])
-	if _, err := u.deps.Relay.SendMessage(ctx, id, relay.Displayer, first); err != nil {
+	if _, err := u.relay.SendMessage(ctx, id, relay.Displayer, first); err != nil {
 		if errors.Is(err, relay.ErrChannelGone) {
 			return JoinRequest{}, domainshare.ErrLinkExpired
 		}
 		return JoinRequest{}, err
 	}
 	mine := &join{
-		id: id, invitation: invitation, scanner: scanner, channel: nil, chain: own.Chain, account: chain.Root().Fingerprint().String(), name: domainshare.CleanDeviceName(getDeviceName(u.deps, deviceName)),
+		id: id, invitation: invitation, scanner: scanner, channel: nil, chain: own.Chain, account: chain.Root().Fingerprint().String(), name: domainshare.CleanDeviceName(u.getDeviceName(deviceName)),
 		phase: PhaseConnecting, code: "", failure: nil, hasFinished: false,
 	}
 	key := hex.EncodeToString(id)
-	u.deps.Hub.mu.Lock()
-	u.deps.Hub.joins[key] = mine
-	u.deps.Hub.mu.Unlock()
-	if err := u.deps.Hub.add(ctx, func(run context.Context) { watchJoin(run, u.deps, mine) }); err != nil {
+	u.hub.mu.Lock()
+	u.hub.joins[key] = mine
+	u.hub.mu.Unlock()
+	if err := u.hub.add(ctx, func(run context.Context) { u.watch(run, mine) }); err != nil {
 		return JoinRequest{}, err
 	}
 	return JoinRequest{ID: key, Folder: invitation.Folder, OwnerFingerprint: invitation.Fingerprint}, nil
@@ -154,22 +177,25 @@ type Status struct {
 }
 
 // GetStatus reads a request of this computer.
-type GetStatus struct{ deps Deps }
+type GetStatus struct {
+	hub   *Hub
+	clock ports.Clock
+}
 
-// NewGetStatus returns the use case over the dependencies.
-func NewGetStatus(deps Deps) *GetStatus { return &GetStatus{deps: deps} }
+// NewGetStatus returns the use case over the dependencies and the hub.
+func NewGetStatus(deps Deps, hub *Hub) *GetStatus { return &GetStatus{hub: hub, clock: deps.Clock} }
 
 // Execute returns the phase of the request; the code shows from PhaseWaiting on. A request that was not answered by the
 // time its link expires is PhaseExpired.
 func (u *GetStatus) Execute(id string) (Status, error) {
-	u.deps.Hub.mu.Lock()
-	defer u.deps.Hub.mu.Unlock()
-	mine, isFound := u.deps.Hub.joins[id]
+	u.hub.mu.Lock()
+	defer u.hub.mu.Unlock()
+	mine, isFound := u.hub.joins[id]
 	if !isFound {
 		return Status{}, domainshare.ErrUnknownRequest
 	}
 	phase := mine.phase
-	if !mine.hasFinished && u.deps.Clock.Now().After(mine.invitation.ExpiresAt) {
+	if !mine.hasFinished && u.clock.Now().After(mine.invitation.ExpiresAt) {
 		phase = PhaseExpired
 	}
 	text := ""
@@ -182,41 +208,41 @@ func (u *GetStatus) Execute(id string) (Status, error) {
 	}, nil
 }
 
-func watchJoin(ctx context.Context, deps Deps, mine *join) {
+func (u *Join) watch(ctx context.Context, mine *join) {
 	var after uint32
-	for ctx.Err() == nil && !isJoinFinished(deps.Hub, mine) {
-		if deps.Clock.Now().After(mine.invitation.ExpiresAt) {
-			finishJoin(deps.Hub, mine, PhaseExpired, nil)
+	for ctx.Err() == nil && !isJoinFinished(u.hub, mine) {
+		if u.clock.Now().After(mine.invitation.ExpiresAt) {
+			finishJoin(u.hub, mine, PhaseExpired, nil)
 			return
 		}
-		answer, err := deps.Relay.WaitMessages(ctx, mine.id, relay.Scanner, after, waitFor)
+		answer, err := u.relay.WaitMessages(ctx, mine.id, relay.Scanner, after, waitFor)
 		if err != nil {
-			if !retryJoin(ctx, deps, mine, err) {
+			if !u.retry(ctx, mine, err) {
 				return
 			}
 			continue
 		}
 		for _, one := range answer.Messages {
 			after = max(after, one.Seq)
-			receiveAtJoin(ctx, deps, mine, one.Body)
+			u.receive(ctx, mine, one.Body)
 		}
 		if answer.IsClosed {
-			finishJoin(deps.Hub, mine, PhaseExpired, nil)
+			finishJoin(u.hub, mine, PhaseExpired, nil)
 			return
 		}
 	}
 }
 
-func retryJoin(ctx context.Context, deps Deps, mine *join, failure error) bool {
+func (u *Join) retry(ctx context.Context, mine *join, failure error) bool {
 	switch {
 	case errors.Is(failure, relay.ErrChannelGone):
-		finishJoin(deps.Hub, mine, PhaseExpired, nil)
+		finishJoin(u.hub, mine, PhaseExpired, nil)
 		return false
 	case errors.Is(failure, relay.ErrLinkBusy) && mine.channel == nil:
-		finishJoin(deps.Hub, mine, PhaseUsed, domainshare.ErrLinkUsed)
+		finishJoin(u.hub, mine, PhaseUsed, domainshare.ErrLinkUsed)
 		return false
 	}
-	return deps.Clock.Wait(ctx, retryAfter) == nil
+	return u.clock.Wait(ctx, retryAfter) == nil
 }
 
 func isJoinFinished(hub *Hub, mine *join) bool {
@@ -234,9 +260,9 @@ func finishJoin(hub *Hub, mine *join, phase Phase, failure error) {
 	mine.phase, mine.failure, mine.hasFinished = phase, failure, true
 }
 
-func receiveAtJoin(ctx context.Context, deps Deps, mine *join, body []byte) {
+func (u *Join) receive(ctx context.Context, mine *join, body []byte) {
 	if mine.channel == nil {
-		bindJoin(ctx, deps, mine, body)
+		u.bind(ctx, mine, body)
 		return
 	}
 	plain, err := mine.channel.Open(body)
@@ -249,45 +275,45 @@ func receiveAtJoin(ctx context.Context, deps Deps, mine *join, body []byte) {
 	}
 	switch m.Kind {
 	case domainshare.MessageApproved:
-		accept(ctx, deps, mine, m.Invitation)
+		u.accept(ctx, mine, m.Invitation)
 	case domainshare.MessageDeclined:
-		finishJoin(deps.Hub, mine, PhaseDeclined, domainshare.ErrLinkDeclined)
+		finishJoin(u.hub, mine, PhaseDeclined, domainshare.ErrLinkDeclined)
 	}
 }
 
-func bindJoin(ctx context.Context, deps Deps, mine *join, body []byte) {
+func (u *Join) bind(ctx context.Context, mine *join, body []byte) {
 	channel, err := mine.scanner.Accept(body)
 	if err != nil {
 		return
 	}
 	request := channel.Seal(domainshare.EncodeLinkMessage(domainshare.LinkMessage{Kind: domainshare.MessageJoin, Chain: mine.chain, Name: mine.name, Invitation: ""}))
-	if _, err := deps.Relay.SendMessage(ctx, mine.id, relay.Displayer, request); err != nil {
+	if _, err := u.relay.SendMessage(ctx, mine.id, relay.Displayer, request); err != nil {
 		return
 	}
-	deps.Hub.mu.Lock()
+	u.hub.mu.Lock()
 	mine.channel, mine.code, mine.phase = channel, channel.GetCodeFor(mine.invitation.Fingerprint, mine.account), PhaseWaiting
-	deps.Hub.mu.Unlock()
+	u.hub.mu.Unlock()
 }
 
-func accept(ctx context.Context, deps Deps, mine *join, invitation string) {
-	owner, err := deps.Receiving.GetInvitationOwner(ctx, invitation)
+func (u *Join) accept(ctx context.Context, mine *join, invitation string) {
+	owner, err := u.receiving.GetInvitationOwner(ctx, invitation)
 	if err == nil && owner != mine.invitation.Fingerprint {
 		err = domainshare.ErrLinkMismatch
 	}
 	if err != nil {
-		finishJoin(deps.Hub, mine, PhaseFailed, err)
+		finishJoin(u.hub, mine, PhaseFailed, err)
 		return
 	}
-	if err := deps.Receiving.AcceptInvitation(ctx, invitation); err != nil {
-		finishJoin(deps.Hub, mine, PhaseFailed, err)
+	if err := u.receiving.AcceptInvitation(ctx, invitation); err != nil {
+		finishJoin(u.hub, mine, PhaseFailed, err)
 		return
 	}
-	finishJoin(deps.Hub, mine, PhaseReceived, nil)
+	finishJoin(u.hub, mine, PhaseReceived, nil)
 }
 
-func getDeviceName(deps Deps, given string) string {
+func (u *Join) getDeviceName(given string) string {
 	if given != "" {
 		return given
 	}
-	return deps.Device.GetName()
+	return u.device.GetName()
 }

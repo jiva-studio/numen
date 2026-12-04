@@ -48,6 +48,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/revokebounds"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/rotatevaultkeys"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share/readshares"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/subscription"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/upload"
@@ -402,7 +403,7 @@ func (c *Computer) RestoreDeps() restore.Deps {
 		Address: c.Server.URL, Epochs: c.Cloud, Mirror: c.State, Catalog: cloud.NewCatalog(c.Cloud, c.Cloud), CatalogFormat: cloud.CatalogFormat{},
 		Chain: c.Cloud, Identity: c.Account, Revisions: cloud.NewRevisions(c.Cloud),
 		RevisionFormat: cloud.RevisionFormat{}, Blobs: cloud.NewBlobs(c.Cloud.BlobAPI), Crypto: c.Account, Host: c.Host, State: c.State, Commit: commit.NewCommitRevisions(c.CommitDeps()),
-		Remove: commit.NewCommitRemovals(c.CommitDeps()), Clock: c.Clock, Unrestored: c.State, Shares: share.NewReadShares(assembly.NewShareDeps(c.WireDeps().Deps)),
+		Remove: commit.NewCommitRemovals(c.CommitDeps()), Clock: c.Clock, Unrestored: c.State, Shares: assembly.NewReadShares(c.WireDeps().Deps),
 	}
 }
 
@@ -431,7 +432,7 @@ func (c *Computer) ChainDeps() chaincourier.Deps {
 func (c *Computer) EndorseDeps() endorse.Deps {
 	return endorse.Deps{
 		Identity: c.Account, Catalog: cloud.NewCatalog(c.Cloud, c.Cloud), CatalogFormat: cloud.CatalogFormat{}, Chain: c.Cloud, Crypto: c.Account,
-		Shares: share.NewReadShares(c.ShareDeps()), Revisions: cloud.NewRevisions(c.Cloud), Format: cloud.RevisionFormat{}, Random: rand.Reader,
+		Shares: readshares.NewReadShares(c.ShareSources().Read), Revisions: cloud.NewRevisions(c.Cloud), Format: cloud.RevisionFormat{}, Random: rand.Reader,
 	}
 }
 
@@ -441,12 +442,16 @@ func (c *Computer) LinkDeps() linkcourier.Deps {
 	}
 }
 
-func (c *Computer) ShareDeps() share.Deps {
-	return share.Deps{
-		Shares: cloud.NewShares(c.Cloud, c.Cloud), ReaderChains: cloud.NewReaderChains(c.Cloud),
-		ShareFormat: cloud.ShareFormat{}, Revisions: cloud.NewRevisions(c.Cloud), RevisionFormat: cloud.RevisionFormat{},
-		Chain: c.Cloud, Crypto: c.Account, Identity: c.Account, Links: c.State, States: c.State, OwnedShares: c.State, Health: c.NewHealth(),
-		Clock: c.Clock, Random: rand.Reader,
+func (c *Computer) ShareDeps() share.Deps { return assembly.NewSharing(c.ShareSources()) }
+
+func (c *Computer) ShareSources() assembly.ShareSources {
+	return assembly.ShareSources{
+		Read: readshares.Deps{
+			Shares: cloud.NewShares(c.Cloud, c.Cloud), OwnedShares: c.State, ShareFormat: cloud.ShareFormat{}, Crypto: c.Account, Identity: c.Account, Links: c.State,
+			States: c.State, Random: rand.Reader,
+		},
+		ReaderChains: cloud.NewReaderChains(c.Cloud), Revisions: cloud.NewRevisions(c.Cloud), RevisionFormat: cloud.RevisionFormat{}, Chain: c.Cloud,
+		Health: c.NewHealth(), Clock: c.Clock,
 	}
 }
 

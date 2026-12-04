@@ -11,6 +11,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/identity"
+	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
@@ -23,7 +24,7 @@ const (
 	idSize      = 16
 )
 
-// Deps are what the use cases of sharing by link need.
+// Deps are what the use cases of sharing by link need besides the hub.
 type Deps struct {
 	Relay         ports.Relay
 	Health        ports.Health
@@ -35,7 +36,6 @@ type Deps struct {
 	Random        io.Reader
 	Server        string
 	IsSameAddress func(a, b string) bool
-	Hub           *Hub
 }
 
 // Hub keeps the links and requests of the plugin that run: it lives as long as the plugin does, and holds nothing
@@ -61,27 +61,20 @@ func (h *Hub) add(ctx context.Context, task func(context.Context)) error {
 	}
 }
 
-// offer is a link the sharer made. request is set when a person joined it and sent its identity.
+// offer is a link the sharer made. request is set when a person joined it and sent its identity; isRequestBusy while
+// the sharer answers it.
 type offer struct {
-	id        []byte
-	vault     domain.VaultID
-	folder    string
-	name      string
-	owner     string
-	expiresAt time.Time
-	displayer *identity.LinkDisplayer
-	channel   *identity.LinkChannel
-	request   *pending
-	isDone    bool
-}
-
-// pending is a person who joined a link and waits for the sharer to answer.
-type pending struct {
-	chain       []byte
-	name        string
-	fingerprint string
-	code        string
-	isBusy      bool
+	id            []byte
+	vault         domain.VaultID
+	folder        string
+	name          string
+	owner         string
+	expiresAt     time.Time
+	displayer     *identity.LinkDisplayer
+	channel       *identity.LinkChannel
+	request       *domainshare.LinkRequest
+	isRequestBusy bool
+	isDone        bool
 }
 
 // Request is a person who wants to read a folder, as the sharer lists it.

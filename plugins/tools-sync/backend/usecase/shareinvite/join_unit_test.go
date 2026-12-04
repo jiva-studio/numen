@@ -87,28 +87,28 @@ func TestJoin_ExecuteErrorsAndSuccess(t *testing.T) {
 		env := newUnitEnv(reader)
 		link, _, _ := buildValidShareLink(t, channelID, env.deps.Server, "Docs", owner.fingerprint, env.clock.now.Add(time.Hour))
 
-		if _, err := NewJoin(env.deps).Execute(t.Context(), "invalid", "Laptop"); !errors.Is(err, domainshare.ErrBadLink) {
+		if _, err := NewJoin(env.deps, env.hub).Execute(t.Context(), "invalid", "Laptop"); !errors.Is(err, domainshare.ErrBadLink) {
 			t.Fatalf("bad link err = %v, want ErrBadLink", err)
 		}
 
 		env.identity.err = sentinel
-		if _, err := NewJoin(env.deps).Execute(t.Context(), link, "Laptop"); !errors.Is(err, sentinel) {
+		if _, err := NewJoin(env.deps, env.hub).Execute(t.Context(), link, "Laptop"); !errors.Is(err, sentinel) {
 			t.Fatalf("identity err = %v, want %v", err, sentinel)
 		}
 		env.identity.err = nil
 
 		env.identity.id.Chain = []byte("corrupt-chain")
-		if _, err := NewJoin(env.deps).Execute(t.Context(), link, "Laptop"); err == nil {
+		if _, err := NewJoin(env.deps, env.hub).Execute(t.Context(), link, "Laptop"); err == nil {
 			t.Fatal("expected ParseChain error")
 		}
 		env.identity.id.Chain = owner.chain
-		if _, err := NewJoin(env.deps).Execute(t.Context(), link, "Laptop"); !errors.Is(err, domainshare.ErrOwnIdentity) {
+		if _, err := NewJoin(env.deps, env.hub).Execute(t.Context(), link, "Laptop"); !errors.Is(err, domainshare.ErrOwnIdentity) {
 			t.Fatalf("own identity err = %v, want ErrOwnIdentity", err)
 		}
 		env.identity.id.Chain = reader.chain
 
 		env.deps.Random = unitFailRandom{err: sentinel}
-		if _, err := NewJoin(env.deps).Execute(t.Context(), link, "Laptop"); !errors.Is(err, domainshare.ErrBadLink) {
+		if _, err := NewJoin(env.deps, env.hub).Execute(t.Context(), link, "Laptop"); !errors.Is(err, domainshare.ErrBadLink) {
 			t.Fatalf("scanner random err = %v, want ErrBadLink", err)
 		}
 		env.deps.Random = rand.Reader
@@ -116,14 +116,14 @@ func TestJoin_ExecuteErrorsAndSuccess(t *testing.T) {
 		env.relay.sendFn = func(_ context.Context, _ []byte, _ relay.Side, _ []byte) (uint32, error) {
 			return 0, relay.ErrChannelGone
 		}
-		if _, err := NewJoin(env.deps).Execute(t.Context(), link, "Laptop"); !errors.Is(err, domainshare.ErrLinkExpired) {
+		if _, err := NewJoin(env.deps, env.hub).Execute(t.Context(), link, "Laptop"); !errors.Is(err, domainshare.ErrLinkExpired) {
 			t.Fatalf("ErrChannelGone err = %v, want ErrLinkExpired", err)
 		}
 
 		env.relay.sendFn = func(_ context.Context, _ []byte, _ relay.Side, _ []byte) (uint32, error) {
 			return 0, sentinel
 		}
-		if _, err := NewJoin(env.deps).Execute(t.Context(), link, "Laptop"); !errors.Is(err, sentinel) {
+		if _, err := NewJoin(env.deps, env.hub).Execute(t.Context(), link, "Laptop"); !errors.Is(err, sentinel) {
 			t.Fatalf("send err = %v, want %v", err, sentinel)
 		}
 
@@ -134,7 +134,7 @@ func TestJoin_ExecuteErrorsAndSuccess(t *testing.T) {
 		}
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
-		if _, err := NewJoin(env.deps).Execute(ctx, link, "Laptop"); !errors.Is(err, context.Canceled) {
+		if _, err := NewJoin(env.deps, env.hub).Execute(ctx, link, "Laptop"); !errors.Is(err, context.Canceled) {
 			t.Fatalf("full hub err = %v, want context.Canceled", err)
 		}
 	})
@@ -144,7 +144,7 @@ func TestJoin_ExecuteErrorsAndSuccess(t *testing.T) {
 		env := newUnitEnv(reader)
 		link, _, _ := buildValidShareLink(t, channelID, env.deps.Server, "Docs", owner.fingerprint, env.clock.now.Add(time.Hour))
 
-		req, err := NewJoin(env.deps).Execute(t.Context(), link, "  My\nPhone  ")
+		req, err := NewJoin(env.deps, env.hub).Execute(t.Context(), link, "  My\nPhone  ")
 		if err != nil {
 			t.Fatalf("Execute explicit = %v, want nil", err)
 		}
@@ -166,7 +166,7 @@ func TestJoin_ExecuteErrorsAndSuccess(t *testing.T) {
 		// Empty deviceName falls back to deps.Device.GetName().
 		env2 := newUnitEnv(reader)
 		env2.device.name = "Desk Mac"
-		req2, err := NewJoin(env2.deps).Execute(t.Context(), link, "")
+		req2, err := NewJoin(env2.deps, env2.hub).Execute(t.Context(), link, "")
 		if err != nil {
 			t.Fatalf("Execute fallback = %v, want nil", err)
 		}
@@ -182,7 +182,7 @@ func TestGetStatus_ExecutePhasesExpiryAndError(t *testing.T) {
 	env := newUnitEnv(reader)
 	expiresAt := env.clock.now.Add(10 * time.Minute)
 
-	if _, err := NewGetStatus(env.deps).Execute("missing"); !errors.Is(err, domainshare.ErrUnknownRequest) {
+	if _, err := NewGetStatus(env.deps, env.hub).Execute("missing"); !errors.Is(err, domainshare.ErrUnknownRequest) {
 		t.Fatalf("unknown id err = %v, want ErrUnknownRequest", err)
 	}
 
@@ -191,7 +191,7 @@ func TestGetStatus_ExecutePhasesExpiryAndError(t *testing.T) {
 		phase:      PhaseWaiting,
 		code:       "111-222",
 	}
-	status, err := NewGetStatus(env.deps).Execute("waiting")
+	status, err := NewGetStatus(env.deps, env.hub).Execute("waiting")
 	if err != nil {
 		t.Fatalf("Execute waiting = %v", err)
 	}
@@ -202,14 +202,14 @@ func TestGetStatus_ExecutePhasesExpiryAndError(t *testing.T) {
 
 	// Exact expiry boundary keeps current phase.
 	env.clock.now = expiresAt
-	status, err = NewGetStatus(env.deps).Execute("waiting")
+	status, err = NewGetStatus(env.deps, env.hub).Execute("waiting")
 	if err != nil || status.Phase != PhaseWaiting {
 		t.Fatalf("exact expiry status = (%+v, %v), want PhaseWaiting", status, err)
 	}
 
 	// Past expiry flips unfinished join to PhaseExpired.
 	env.clock.now = expiresAt.Add(time.Second)
-	status, err = NewGetStatus(env.deps).Execute("waiting")
+	status, err = NewGetStatus(env.deps, env.hub).Execute("waiting")
 	if err != nil || status.Phase != PhaseExpired {
 		t.Fatalf("past expiry status = (%+v, %v), want PhaseExpired", status, err)
 	}
@@ -221,7 +221,7 @@ func TestGetStatus_ExecutePhasesExpiryAndError(t *testing.T) {
 		failure:     domainshare.ErrLinkMismatch,
 		hasFinished: true,
 	}
-	status, err = NewGetStatus(env.deps).Execute("failed")
+	status, err = NewGetStatus(env.deps, env.hub).Execute("failed")
 	if err != nil || status.Phase != PhaseFailed || status.Error != domainshare.ErrLinkMismatch.Error() {
 		t.Fatalf("finished status = (%+v, %v)", status, err)
 	}
@@ -240,19 +240,19 @@ func TestWatchJoin_LoopRetriesAndTermination(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 		m1 := &join{id: channelID[:], invitation: domainshare.LinkInvitation{ExpiresAt: env.clock.now.Add(time.Hour)}, phase: PhaseConnecting}
-		watchJoin(ctx, env.deps, m1)
+		NewJoin(env.deps, env.hub).watch(ctx, m1)
 		if len(env.relay.waitCalls) != 0 || m1.hasFinished {
 			t.Fatalf("canceled: waitCalls=%d finished=%v", len(env.relay.waitCalls), m1.hasFinished)
 		}
 
 		m2 := &join{id: channelID[:], invitation: domainshare.LinkInvitation{ExpiresAt: env.clock.now.Add(time.Hour)}, phase: PhaseReceived, hasFinished: true}
-		watchJoin(t.Context(), env.deps, m2)
+		NewJoin(env.deps, env.hub).watch(t.Context(), m2)
 		if len(env.relay.waitCalls) != 0 {
 			t.Fatalf("finished: waitCalls=%d", len(env.relay.waitCalls))
 		}
 
 		m3 := &join{id: channelID[:], invitation: domainshare.LinkInvitation{ExpiresAt: env.clock.now.Add(-time.Second)}, phase: PhaseConnecting}
-		watchJoin(t.Context(), env.deps, m3)
+		NewJoin(env.deps, env.hub).watch(t.Context(), m3)
 		if len(env.relay.waitCalls) != 0 || !m3.hasFinished || m3.phase != PhaseExpired || m3.failure != nil {
 			t.Fatalf("expired: waitCalls=%d phase=%s finished=%v err=%v", len(env.relay.waitCalls), m3.phase, m3.hasFinished, m3.failure)
 		}
@@ -268,7 +268,7 @@ func TestWatchJoin_LoopRetriesAndTermination(t *testing.T) {
 			return relay.Messages{}, relay.ErrChannelGone
 		}
 		m1 := &join{id: channelID[:], invitation: domainshare.LinkInvitation{ExpiresAt: env1.clock.now.Add(time.Hour)}, phase: PhaseConnecting}
-		watchJoin(t.Context(), env1.deps, m1)
+		NewJoin(env1.deps, env1.hub).watch(t.Context(), m1)
 		if m1.phase != PhaseExpired || m1.failure != nil || len(env1.clock.waits) != 0 {
 			t.Fatalf("ErrChannelGone: phase=%s err=%v waits=%v", m1.phase, m1.failure, env1.clock.waits)
 		}
@@ -279,7 +279,7 @@ func TestWatchJoin_LoopRetriesAndTermination(t *testing.T) {
 			return relay.Messages{}, relay.ErrLinkBusy
 		}
 		m2 := &join{id: channelID[:], invitation: domainshare.LinkInvitation{ExpiresAt: env2.clock.now.Add(time.Hour)}, phase: PhaseConnecting}
-		watchJoin(t.Context(), env2.deps, m2)
+		NewJoin(env2.deps, env2.hub).watch(t.Context(), m2)
 		if m2.phase != PhaseUsed || !errors.Is(m2.failure, domainshare.ErrLinkUsed) || len(env2.clock.waits) != 0 {
 			t.Fatalf("ErrLinkBusy unbound: phase=%s err=%v waits=%v", m2.phase, m2.failure, env2.clock.waits)
 		}
@@ -295,7 +295,7 @@ func TestWatchJoin_LoopRetriesAndTermination(t *testing.T) {
 			return relay.Messages{IsClosed: true}, nil
 		}
 		m3 := &join{id: channelID[:], invitation: domainshare.LinkInvitation{ExpiresAt: env3.clock.now.Add(time.Hour)}, channel: hs.scannerCh, phase: PhaseWaiting}
-		watchJoin(t.Context(), env3.deps, m3)
+		NewJoin(env3.deps, env3.hub).watch(t.Context(), m3)
 		if m3.phase != PhaseExpired || len(env3.clock.waits) != 1 || env3.clock.waits[0] != retryAfter {
 			t.Fatalf("ErrLinkBusy bound: phase=%s waits=%v", m3.phase, env3.clock.waits)
 		}
@@ -307,7 +307,7 @@ func TestWatchJoin_LoopRetriesAndTermination(t *testing.T) {
 		}
 		env4.clock.waitFn = func(_ context.Context, _ time.Duration) error { return context.Canceled }
 		m4 := &join{id: channelID[:], invitation: domainshare.LinkInvitation{ExpiresAt: env4.clock.now.Add(time.Hour)}, phase: PhaseConnecting}
-		watchJoin(t.Context(), env4.deps, m4)
+		NewJoin(env4.deps, env4.hub).watch(t.Context(), m4)
 		if len(env4.relay.waitCalls) != 1 || m4.hasFinished {
 			t.Fatalf("wait cancel: waitCalls=%d finished=%v", len(env4.relay.waitCalls), m4.hasFinished)
 		}
@@ -333,7 +333,7 @@ func TestWatchJoin_LoopRetriesAndTermination(t *testing.T) {
 			phase:      PhaseWaiting,
 		}
 
-		watchJoin(t.Context(), env.deps, m)
+		NewJoin(env.deps, env.hub).watch(t.Context(), m)
 
 		if len(env.relay.waitCalls) != 2 {
 			t.Fatalf("waitCalls = %d, want 2", len(env.relay.waitCalls))
@@ -386,7 +386,7 @@ func TestJoin_BindAndReceiveMessages(t *testing.T) {
 		}
 
 		// Invalid reply leaves channel nil.
-		receiveAtJoin(t.Context(), env.deps, m, []byte("corrupt-reply"))
+		NewJoin(env.deps, env.hub).receive(t.Context(), m, []byte("corrupt-reply"))
 		if m.channel != nil || m.phase != PhaseConnecting || len(env.relay.sendCalls) != 0 {
 			t.Fatalf("after corrupt reply: ch=%v phase=%s sends=%d", m.channel, m.phase, len(env.relay.sendCalls))
 		}
@@ -408,7 +408,7 @@ func TestJoin_BindAndReceiveMessages(t *testing.T) {
 		env.relay.sendFn = func(_ context.Context, _ []byte, _ relay.Side, _ []byte) (uint32, error) {
 			return 0, sentinel
 		}
-		receiveAtJoin(t.Context(), env.deps, mFail, reply2)
+		NewJoin(env.deps, env.hub).receive(t.Context(), mFail, reply2)
 		if mFail.channel != nil || mFail.phase != PhaseConnecting {
 			t.Fatalf("after send failure: ch=%v phase=%s", mFail.channel, mFail.phase)
 		}
@@ -416,7 +416,7 @@ func TestJoin_BindAndReceiveMessages(t *testing.T) {
 		// Valid reply with working SendMessage binds channel, sets PhaseWaiting and code, sends MessageJoin.
 		env.relay.sendFn = nil
 		env.relay.sendCalls = nil
-		receiveAtJoin(t.Context(), env.deps, m, reply)
+		NewJoin(env.deps, env.hub).receive(t.Context(), m, reply)
 		if m.channel == nil || m.phase != PhaseWaiting {
 			t.Fatalf("after bind: ch=%v phase=%s", m.channel, m.phase)
 		}
@@ -450,9 +450,9 @@ func TestJoin_BindAndReceiveMessages(t *testing.T) {
 		}
 
 		// Bad ciphertext, bad JSON, unknown kind are ignored.
-		receiveAtJoin(t.Context(), env.deps, m, []byte("not-sealed"))
-		receiveAtJoin(t.Context(), env.deps, m, hs.displayerCh.Seal([]byte("{bad")))
-		receiveAtJoin(t.Context(), env.deps, m, hs.displayerCh.Seal(domainshare.EncodeLinkMessage(domainshare.LinkMessage{Kind: domainshare.MessageJoin})))
+		NewJoin(env.deps, env.hub).receive(t.Context(), m, []byte("not-sealed"))
+		NewJoin(env.deps, env.hub).receive(t.Context(), m, hs.displayerCh.Seal([]byte("{bad")))
+		NewJoin(env.deps, env.hub).receive(t.Context(), m, hs.displayerCh.Seal(domainshare.EncodeLinkMessage(domainshare.LinkMessage{Kind: domainshare.MessageJoin})))
 		if m.hasFinished || m.phase != PhaseWaiting {
 			t.Fatalf("invalid messages changed state: phase=%s finished=%v", m.phase, m.hasFinished)
 		}
@@ -465,7 +465,7 @@ func TestJoin_BindAndReceiveMessages(t *testing.T) {
 			}))
 		}
 		env.receiver.ownerErr = sentinel
-		receiveAtJoin(t.Context(), env.deps, m, sealApproved(hs.displayerCh))
+		NewJoin(env.deps, env.hub).receive(t.Context(), m, sealApproved(hs.displayerCh))
 		if !m.hasFinished || m.phase != PhaseFailed || !errors.Is(m.failure, sentinel) || env.receiver.acceptCalls != 0 {
 			t.Fatalf("ownerErr: phase=%s err=%v acceptCalls=%d", m.phase, m.failure, env.receiver.acceptCalls)
 		}
@@ -474,7 +474,7 @@ func TestJoin_BindAndReceiveMessages(t *testing.T) {
 		env2 := newUnitEnv(reader)
 		env2.receiver.owner = "OTHER-OWNER-FP"
 		m2 := &join{id: channelID[:], invitation: domainshare.LinkInvitation{Fingerprint: owner.fingerprint}, channel: hs.scannerCh, phase: PhaseWaiting}
-		receiveAtJoin(t.Context(), env2.deps, m2, sealApproved(hs.displayerCh))
+		NewJoin(env2.deps, env2.hub).receive(t.Context(), m2, sealApproved(hs.displayerCh))
 		if m2.phase != PhaseFailed || !errors.Is(m2.failure, domainshare.ErrLinkMismatch) || env2.receiver.acceptCalls != 0 {
 			t.Fatalf("mismatch: phase=%s err=%v acceptCalls=%d", m2.phase, m2.failure, env2.receiver.acceptCalls)
 		}
@@ -484,7 +484,7 @@ func TestJoin_BindAndReceiveMessages(t *testing.T) {
 		env3.receiver.owner = owner.fingerprint
 		env3.receiver.acceptErr = sentinel
 		m3 := &join{id: channelID[:], invitation: domainshare.LinkInvitation{Fingerprint: owner.fingerprint}, channel: hs.scannerCh, phase: PhaseWaiting}
-		receiveAtJoin(t.Context(), env3.deps, m3, sealApproved(hs.displayerCh))
+		NewJoin(env3.deps, env3.hub).receive(t.Context(), m3, sealApproved(hs.displayerCh))
 		if m3.phase != PhaseFailed || !errors.Is(m3.failure, sentinel) || env3.receiver.acceptCalls != 1 {
 			t.Fatalf("acceptErr: phase=%s err=%v acceptCalls=%d", m3.phase, m3.failure, env3.receiver.acceptCalls)
 		}
@@ -493,7 +493,7 @@ func TestJoin_BindAndReceiveMessages(t *testing.T) {
 		env4 := newUnitEnv(reader)
 		env4.receiver.owner = owner.fingerprint
 		m4 := &join{id: channelID[:], invitation: domainshare.LinkInvitation{Fingerprint: owner.fingerprint}, channel: hs.scannerCh, phase: PhaseWaiting}
-		receiveAtJoin(t.Context(), env4.deps, m4, sealApproved(hs.displayerCh))
+		NewJoin(env4.deps, env4.hub).receive(t.Context(), m4, sealApproved(hs.displayerCh))
 		if m4.phase != PhaseReceived || m4.failure != nil || env4.receiver.gotOwnerText != "inv-payload" || env4.receiver.gotAcceptText != "inv-payload" {
 			t.Fatalf("received: phase=%s err=%v ownerText=%q acceptText=%q", m4.phase, m4.failure, env4.receiver.gotOwnerText, env4.receiver.gotAcceptText)
 		}
