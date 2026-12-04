@@ -30,7 +30,7 @@ func TestSetPreservesEveryOtherKeyAlone(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	if err := d.AddLink(domain.Link{
+	if err := d.Links().Add(domain.Link{
 		Target: domain.Address{Scheme: domain.SchemeName, Value: "New"},
 		Role:   domain.RoleChild,
 	}); err != nil {
@@ -62,14 +62,14 @@ func TestSetAddsAKeyThatWasNotThere(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	if err := d.SetIdentifier("01J8F3K2M9QRSTVWXYZ012"); err != nil {
+	if err := d.Frontmatter().SetIdentifier("01J8F3K2M9QRSTVWXYZ012"); err != nil {
 		t.Fatalf("set identifier: %v", err)
 	}
 	got := string(d.Bytes())
 	if !strings.Contains(got, "apple: 2\n") || !strings.Contains(got, "id: 01J8F3K2M9QRSTVWXYZ012\n") {
 		t.Fatalf("expected both keys:\n%s", got)
 	}
-	if id, ok := reopen(t, got).GetIdentifier(); !ok || id != "01J8F3K2M9QRSTVWXYZ012" {
+	if id, ok := reopen(t, got).Frontmatter().GetIdentifier(); !ok || id != "01J8F3K2M9QRSTVWXYZ012" {
 		t.Errorf("the identifier did not survive a reopen: %q %v", id, ok)
 	}
 }
@@ -79,7 +79,7 @@ func TestANoteWithNoFrontmatterGrowsOne(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	if err := d.SetIdentifier("01J8"); err != nil {
+	if err := d.Frontmatter().SetIdentifier("01J8"); err != nil {
 		t.Fatalf("set identifier: %v", err)
 	}
 	if got, want := string(d.Bytes()), "---\nid: 01J8\n---\n# Entropy\n"; got != want {
@@ -92,7 +92,7 @@ func TestRemovingEveryLinkConsumesTheKeyOut(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	if _, err := d.RemoveLink(domain.LinkKey{Target: domain.Address{Scheme: domain.SchemeName, Value: "Old"}}); err != nil {
+	if _, err := d.Links().Remove(domain.LinkKey{Target: domain.Address{Scheme: domain.SchemeName, Value: "Old"}}); err != nil {
 		t.Fatalf("remove link: %v", err)
 	}
 	if got, want := string(d.Bytes()), "---\nid: 01J8\n---\nbody\n"; got != want {
@@ -114,7 +114,7 @@ func TestWhatIsSavedIntoACRLFNoteIsCRLF(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	if err := d.AddLink(domain.Link{
+	if err := d.Links().Add(domain.Link{
 		Target: domain.Address{Scheme: domain.SchemeNote, Value: "01J9"},
 		Role:   domain.RoleParent,
 	}); err != nil {
@@ -135,7 +135,7 @@ func TestANameIsSavedAsItself(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	if err := d.AddLink(domain.Link{
+	if err := d.Links().Add(domain.Link{
 		Target: domain.Address{Scheme: domain.SchemeName, Value: "Entropy"},
 		Role:   domain.RoleJump,
 		Label:  "why it matters",
@@ -179,7 +179,7 @@ func TestWritingOneLinkPreservesTheOthersAsBytes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	if err := d.AddLink(domain.Link{
+	if err := d.Links().Add(domain.Link{
 		Target: domain.Address{Scheme: domain.SchemeName, Value: "Work"},
 		Role:   domain.RoleJump,
 	}); err != nil {
@@ -207,7 +207,7 @@ func TestAnEntryCarryingSomebodyElsesKeyIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	_, err = d.UpdateLink(
+	_, err = d.Links().Update(
 		domain.Address{Scheme: domain.SchemeName, Value: "Entropy"},
 		domain.Link{Role: domain.RoleChild},
 	)
@@ -230,7 +230,7 @@ func TestARefusedUpdateWritesNoEntryAtAll(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	changed, err := d.UpdateLink(
+	changed, err := d.Links().Update(
 		domain.Address{Scheme: domain.SchemeName, Value: "Entropy"},
 		domain.Link{Role: domain.RoleChild},
 	)
@@ -261,7 +261,7 @@ func TestPointingALinkSomewhereElseChangesOnlyTheAddress(t *testing.T) {
 		t.Fatalf("open: %v", err)
 	}
 	from := domain.ParseAddress("notes/Entropy")
-	inBlock, err := d.RedirectLinks(from, "Entropy")
+	inBlock, err := d.Links().Redirect(from, "Entropy")
 	if err != nil {
 		t.Fatalf("point links: %v", err)
 	}
@@ -300,7 +300,7 @@ func TestARenameCannotBreakTheNoteThatPointedAtIt(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := d.RedirectLinks(domain.ParseAddress("notes/Old"), name); err != nil {
+			if _, err := d.Links().Redirect(domain.ParseAddress("notes/Old"), name); err != nil {
 				t.Fatalf("point links: %v", err)
 			}
 
@@ -334,7 +334,7 @@ func TestOnlyTheAddressKeyIsRewritten(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	moved, err := d.RedirectLinks(domain.ParseAddress("A"), "B")
+	moved, err := d.Links().Redirect(domain.ParseAddress("A"), "B")
 	if err != nil {
 		t.Fatalf("point links: %v", err)
 	}
@@ -364,10 +364,10 @@ func TestFrontmatterOnOneLineIsRefusedInsteadOfMangled(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	if err := d.SetIdentifier("01J8"); !errors.Is(err, ErrInline) {
+	if err := d.Frontmatter().SetIdentifier("01J8"); !errors.Is(err, ErrInline) {
 		t.Errorf("want ErrInline, got %v", err)
 	}
-	if err := d.AddLink(domain.Link{
+	if err := d.Links().Add(domain.Link{
 		Target: domain.ParseAddress("B"), Role: domain.RoleJump,
 	}); !errors.Is(err, ErrInline) {
 		t.Errorf("want ErrInline from AddLink, got %v", err)
@@ -387,10 +387,10 @@ func TestAValueOnOneLinePreservesTheKeysAroundItWritable(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	if err := d.SetIdentifier("01J8"); err != nil {
+	if err := d.Frontmatter().SetIdentifier("01J8"); err != nil {
 		t.Errorf("write: %v", err)
 	}
-	if err := d.AddLink(domain.Link{
+	if err := d.Links().Add(domain.Link{
 		Target: domain.ParseAddress("B"), Role: domain.RoleJump,
 	}); !errors.Is(err, ErrInline) {
 		t.Errorf("want ErrInline from AddLink, got %v", err)
@@ -419,7 +419,7 @@ func TestANameNoAddressCanSpellIsNotSavedIn(t *testing.T) {
 				t.Fatal(err)
 			}
 			from := domain.ParseAddress("notes/Old")
-			inBlock, err := d.RedirectLinks(from, name)
+			inBlock, err := d.Links().Redirect(from, name)
 			if err != nil {
 				t.Fatalf("point links: %v", err)
 			}
@@ -446,7 +446,7 @@ func TestANoteWithAnUnclosedBlockRejectsAFrontmatterWrite(t *testing.T) {
 	if err != nil {
 		t.Fatalf("reading it is still fine: %v", err)
 	}
-	if err := d.SetIdentifier("01J8"); !errors.Is(err, ErrUnterminated) {
+	if err := d.Frontmatter().SetIdentifier("01J8"); !errors.Is(err, ErrUnterminated) {
 		t.Fatalf("want ErrUnterminated, got %v", err)
 	}
 	if got := string(d.Bytes()); got != raw {
@@ -502,7 +502,7 @@ func TestARenameReachesALinkHoweverItIsQuoted(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			moved, err := d.RedirectLinks(domain.ParseAddress(one.target), "Marrowfield")
+			moved, err := d.Links().Redirect(domain.ParseAddress(one.target), "Marrowfield")
 			if err != nil {
 				t.Fatalf("point links: %v", err)
 			}
@@ -552,7 +552,7 @@ func TestARenameReadsPastAQuoteInsideTheName(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			moved, err := d.RedirectLinks(domain.ParseAddress(one.target), "Marrowfield")
+			moved, err := d.Links().Redirect(domain.ParseAddress(one.target), "Marrowfield")
 			if err != nil {
 				t.Fatalf("point links: %v", err)
 			}
@@ -582,7 +582,7 @@ func TestARenamePreservesABlockScalarAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	moved, err := d.RedirectLinks(domain.ParseAddress("The far corner"), "Marrowfield")
+	moved, err := d.Links().Redirect(domain.ParseAddress("The far corner"), "Marrowfield")
 	if err != nil {
 		t.Fatalf("point links: %v", err)
 	}
@@ -616,7 +616,7 @@ func TestARenamePreservesTheNotationItFound(t *testing.T) {
 				t.Fatal(err)
 			}
 			target := strings.Trim(one.input, `"'`)
-			if _, err := d.RedirectLinks(domain.ParseAddress(target), "Marrowfield"); err != nil {
+			if _, err := d.Links().Redirect(domain.ParseAddress(target), "Marrowfield"); err != nil {
 				t.Fatalf("point links: %v", err)
 			}
 
@@ -641,7 +641,7 @@ func TestALinkSavedAgainInAnotherRoleIsRelatedAgain(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	if err := d.AddLink(domain.Link{
+	if err := d.Links().Add(domain.Link{
 		Target: domain.Address{Scheme: domain.SchemeName, Value: "Entropy"},
 		Role:   domain.RoleParent,
 	}); err != nil {
@@ -673,16 +673,16 @@ func TestAKeyIsSavedWhereTheBlocksOwnKeysExist(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	if err := d.SetValue("minutes_a_day", 35); err != nil {
+	if err := d.Frontmatter().SetValue("minutes_a_day", 35); err != nil {
 		t.Fatalf("set: %v", err)
 	}
-	if err := d.SetValue("new_a_day", 8); err != nil {
+	if err := d.Frontmatter().SetValue("new_a_day", 8); err != nil {
 		t.Fatalf("set: %v", err)
 	}
 
 	got := string(d.Bytes())
 	back := reopen(t, got)
-	if id, ok := back.GetIdentifier(); !ok || id != "01J8" {
+	if id, ok := back.Frontmatter().GetIdentifier(); !ok || id != "01J8" {
 		t.Errorf("the note lost its identity: %q %v\n%s", id, ok, got)
 	}
 	front := Parse(domain.FileStat{Path: "Sanskrit.md"}, []byte(got)).Frontmatter
@@ -714,13 +714,13 @@ func TestAnAnchoredFrontmatterIsRefused(t *testing.T) {
 		Target: domain.Address{Scheme: domain.SchemeName, Value: "New"}, Role: domain.RoleChild,
 	}
 	for name, write := range map[string]func() error{
-		"a value":         func() error { return d.SetValue("retention", 0.9) },
-		"the identifier":  func() error { return d.SetIdentifier("01J9") },
-		"the title":       func() error { return d.SetTitle("Sanskrit") },
-		"a mapping":       func() error { return d.SetMapping("load", []Entry{{Key: "sat", Value: 50}}) },
-		"a list":          func() error { return d.SetList("tags", []string{"study"}) },
-		"a link":          func() error { return d.AddLink(added) },
-		"a key not there": func() error { return d.SetValue("new_a_day", 8) },
+		"a value":         func() error { return d.Frontmatter().SetValue("retention", 0.9) },
+		"the identifier":  func() error { return d.Frontmatter().SetIdentifier("01J9") },
+		"the title":       func() error { return d.Frontmatter().SetTitle("Sanskrit") },
+		"a mapping":       func() error { return d.Frontmatter().SetMapping("load", []Entry{{Key: "sat", Value: 50}}) },
+		"a list":          func() error { return d.Frontmatter().SetList("tags", []string{"study"}) },
+		"a link":          func() error { return d.Links().Add(added) },
+		"a key not there": func() error { return d.Frontmatter().SetValue("new_a_day", 8) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			if err := write(); !errors.Is(err, ErrAnchored) {
@@ -754,19 +754,19 @@ func TestAWritePreservesTheCommentAdjacentTheKey(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	if err := d.SetIdentifier("01J9"); err != nil {
+	if err := d.Frontmatter().SetIdentifier("01J9"); err != nil {
 		t.Fatalf("set identifier: %v", err)
 	}
-	if err := d.SetTitle("New"); err != nil {
+	if err := d.Frontmatter().SetTitle("New"); err != nil {
 		t.Fatalf("set title: %v", err)
 	}
-	if err := d.SetValue("minutes_a_day", 35); err != nil {
+	if err := d.Frontmatter().SetValue("minutes_a_day", 35); err != nil {
 		t.Fatalf("set value: %v", err)
 	}
-	if err := d.SetMapping("load", []Entry{{Key: "sat", Value: 20}}); err != nil {
+	if err := d.Frontmatter().SetMapping("load", []Entry{{Key: "sat", Value: 20}}); err != nil {
 		t.Fatalf("set mapping: %v", err)
 	}
-	if err := d.SetList("tags", []string{"study", "grammar"}); err != nil {
+	if err := d.Frontmatter().SetList("tags", []string{"study", "grammar"}); err != nil {
 		t.Fatalf("set list: %v", err)
 	}
 
@@ -802,7 +802,7 @@ func TestOneTypeNamesOnePlace(t *testing.T) {
 		t.Fatalf("open: %v", err)
 	}
 
-	if err := d.SetLinkOfType(
+	if err := d.Links().SetOfType(
 		"preset", domain.Address{Scheme: domain.SchemeName, Value: "Slow going"}, domain.RoleRef,
 	); err != nil {
 		t.Fatalf("set: %v", err)
@@ -836,7 +836,7 @@ func TestAnUnnamedTypeIsSavedIn(t *testing.T) {
 			if err != nil {
 				t.Fatalf("open: %v", err)
 			}
-			if err := d.SetLinkOfType(
+			if err := d.Links().SetOfType(
 				"preset", domain.Address{Scheme: domain.SchemeName, Value: "Sanskrit"}, domain.RoleRef,
 			); err != nil {
 				t.Fatalf("set: %v", err)
@@ -867,7 +867,7 @@ func TestNamingNoPlaceBelowATypeConsumesTheEntryOut(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	if err := d.SetLinkOfType("preset", domain.Address{}, domain.RoleRef); err != nil {
+	if err := d.Links().SetOfType("preset", domain.Address{}, domain.RoleRef); err != nil {
 		t.Fatalf("set: %v", err)
 	}
 	if got := string(d.Bytes()); got != "---\ntype: sample\n---\nbody\n" {
@@ -883,7 +883,7 @@ func TestAnEntryOfTheTypeCarryingSomebodyElsesKeyIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	err = d.SetLinkOfType(
+	err = d.Links().SetOfType(
 		"preset", domain.Address{Scheme: domain.SchemeName, Value: "Slow going"}, domain.RoleRef)
 	if !errors.Is(err, ErrNotOwned) {
 		t.Fatalf("want ErrNotOwned, got %v", err)
@@ -901,7 +901,7 @@ func TestAnEntryWithNoRoleIsRemainingWhereItExists(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	if err := d.SetLinkOfType(
+	if err := d.Links().SetOfType(
 		"preset", domain.Address{Scheme: domain.SchemeName, Value: "Slow going"}, domain.RoleRef,
 	); err != nil {
 		t.Fatalf("set: %v", err)
@@ -974,7 +974,7 @@ func TestFrontmatterInternalHelpersAndBoundaries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open anchored: %v", err)
 	}
-	if err := anchored.SetScalar("id", ""); !errors.Is(err, ErrAnchored) {
+	if err := anchored.Frontmatter().SetScalar("id", ""); !errors.Is(err, ErrAnchored) {
 		t.Fatalf("SetScalar empty on anchored = %v, want ErrAnchored", err)
 	}
 
@@ -982,57 +982,57 @@ func TestFrontmatterInternalHelpersAndBoundaries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open noFront: %v", err)
 	}
-	if err := noFront.SetScalar("missing", ""); err != nil {
+	if err := noFront.Frontmatter().SetScalar("missing", ""); err != nil {
 		t.Fatalf("SetScalar empty on noFront: %v", err)
 	}
 	if got := string(noFront.Bytes()); got != "# Body\n" {
 		t.Fatalf("noFront changed to %q", got)
 	}
 
-	oneByteRenderDoc := &Document{eol: "\n"}
-	if err := oneByteRenderDoc.appendKey(nil, []byte("\n")); err != nil || string(oneByteRenderDoc.open) != "---\n" {
-		t.Fatalf("appendKey 1-byte = %v, open = %q", err, oneByteRenderDoc.open)
+	oneByteRenderDoc := &Document{front: &yamlBlock{eol: "\n"}}
+	if err := oneByteRenderDoc.front.appendKey(nil, []byte("\n")); err != nil || string(oneByteRenderDoc.front.open) != "---\n" {
+		t.Fatalf("appendKey 1-byte = %v, open = %q", err, oneByteRenderDoc.front.open)
 	}
 
-	oneByteFrontDoc := &Document{open: []byte("---\n"), front: []byte("#"), closeDelimiter: []byte("---\n"), eol: "\n"}
-	if err := oneByteFrontDoc.SetIdentifier("01J8"); err != nil {
+	oneByteFrontDoc := &Document{front: &yamlBlock{open: []byte("---\n"), text: []byte("#"), closeDelimiter: []byte("---\n"), eol: "\n"}}
+	if err := oneByteFrontDoc.Frontmatter().SetIdentifier("01J8"); err != nil {
 		t.Fatalf("SetIdentifier on 1-byte comment front: %v", err)
 	}
-	if id, ok := oneByteFrontDoc.GetIdentifier(); !ok || id != "01J8" {
+	if id, ok := oneByteFrontDoc.Frontmatter().GetIdentifier(); !ok || id != "01J8" {
 		t.Fatalf("Identifier after 1-byte comment front = (%q, %v)", id, ok)
 	}
 
-	spacedOpenDoc := &Document{open: []byte("---\n"), closeDelimiter: []byte("---\n"), eol: "\r\n"}
-	if err := spacedOpenDoc.SetIdentifier("01J8"); err != nil {
+	spacedOpenDoc := &Document{front: &yamlBlock{open: []byte("---\n"), closeDelimiter: []byte("---\n"), eol: "\r\n"}}
+	if err := spacedOpenDoc.Frontmatter().SetIdentifier("01J8"); err != nil {
 		t.Fatalf("SetIdentifier on spacedOpenDoc: %v", err)
 	}
-	if string(spacedOpenDoc.open) != "---\n" {
-		t.Fatalf("spacedOpenDoc overwrote existing open delimiter: %q", spacedOpenDoc.open)
+	if string(spacedOpenDoc.front.open) != "---\n" {
+		t.Fatalf("spacedOpenDoc overwrote existing open delimiter: %q", spacedOpenDoc.front.open)
 	}
 
-	existingNoOpen := &Document{front: []byte("a: 1\n"), eol: "\n"}
-	existingNode, err := existingNoOpen.readMapping()
+	existingNoOpen := &Document{front: &yamlBlock{text: []byte("a: 1\n"), eol: "\n"}}
+	existingNode, err := existingNoOpen.front.readMapping()
 	if err != nil || existingNode == nil {
 		t.Fatalf("readMapping: %v", err)
 	}
-	if err := existingNoOpen.appendKey(existingNode, []byte("b: 2\n")); err != nil {
+	if err := existingNoOpen.front.appendKey(existingNode, []byte("b: 2\n")); err != nil {
 		t.Fatalf("appendKey existingNode: %v", err)
 	}
-	if len(existingNoOpen.open) != 0 {
-		t.Fatalf("existingNoOpen grew open delimiter %q", existingNoOpen.open)
+	if len(existingNoOpen.front.open) != 0 {
+		t.Fatalf("existingNoOpen grew open delimiter %q", existingNoOpen.front.open)
 	}
 
-	indentDoc := &Document{front: []byte("  a: 1\n")}
-	if got := indentDoc.getNodeIndent(&yaml.Node{Kind: yaml.MappingNode}); got != "" {
+	indentDoc := &Document{front: &yamlBlock{text: []byte("  a: 1\n")}}
+	if got := indentDoc.front.getNodeIndent(&yaml.Node{Kind: yaml.MappingNode}); got != "" {
 		t.Fatalf("indent empty Content = %q, want empty", got)
 	}
-	if got := indentDoc.getNodeIndent(&yaml.Node{Content: []*yaml.Node{{Line: 1}}}); got != "  " {
+	if got := indentDoc.front.getNodeIndent(&yaml.Node{Content: []*yaml.Node{{Line: 1}}}); got != "  " {
 		t.Fatalf("indent 1-item Content = %q, want 2 spaces", got)
 	}
-	if got := indentDoc.getNodeIndent(&yaml.Node{Content: []*yaml.Node{{Line: 0}}}); got != "" {
+	if got := indentDoc.front.getNodeIndent(&yaml.Node{Content: []*yaml.Node{{Line: 0}}}); got != "" {
 		t.Fatalf("indent Line 0 = %q, want empty", got)
 	}
-	if got := indentDoc.getNodeIndent(&yaml.Node{Content: []*yaml.Node{{Line: 2}}}); got != "" {
+	if got := indentDoc.front.getNodeIndent(&yaml.Node{Content: []*yaml.Node{{Line: 2}}}); got != "" {
 		t.Fatalf("indent Line==len(lines) = %q, want empty", got)
 	}
 
@@ -1045,14 +1045,14 @@ func TestFrontmatterInternalHelpersAndBoundaries(t *testing.T) {
 }
 
 func TestSpanAndEndLineBoundaries(t *testing.T) {
-	d := &Document{front: []byte("a: 1\nb: 2\n")}
-	if s, e, ok := d.findSpan(nil, "a"); s != 0 || e != 0 || ok {
+	d := &Document{front: &yamlBlock{text: []byte("a: 1\nb: 2\n")}}
+	if s, e, ok := d.front.findSpan(nil, "a"); s != 0 || e != 0 || ok {
 		t.Fatalf("span(nil) = (%d, %d, %v)", s, e, ok)
 	}
-	if s, e, ok := d.findSpan(&yaml.Node{Kind: yaml.MappingNode, Content: []*yaml.Node{{Value: "a"}}}, "a"); s != 0 || e != 0 || ok {
+	if s, e, ok := d.front.findSpan(&yaml.Node{Kind: yaml.MappingNode, Content: []*yaml.Node{{Value: "a"}}}, "a"); s != 0 || e != 0 || ok {
 		t.Fatalf("span(odd Content) = (%d, %d, %v)", s, e, ok)
 	}
-	if s, e, ok := d.findSpan(
+	if s, e, ok := d.front.findSpan(
 		&yaml.Node{Kind: yaml.MappingNode, Content: []*yaml.Node{{Value: "a", Line: 1, Column: 1}, {Value: "1", Line: 1}}},
 		"missing",
 	); s != 0 || e != 0 ||
@@ -1071,14 +1071,14 @@ func TestSpanAndEndLineBoundaries(t *testing.T) {
 			{Value: "2", Line: 2, Column: 4},
 		},
 	}
-	if s, e, ok := d.findSpan(dupSpanNode, "k"); !ok || s != 0 || e != 5 {
+	if s, e, ok := d.front.findSpan(dupSpanNode, "k"); !ok || s != 0 || e != 5 {
 		t.Fatalf("span(dupSpanNode, k) = (%d, %d, %v), want (0, 5, true)", s, e, ok)
 	}
 
-	if s, e, ok := d.findSpan(&yaml.Node{Content: []*yaml.Node{{Value: "a", Line: 0}, {Value: "1", Line: 1}}}, "a"); s != 0 || e != 0 || ok {
+	if s, e, ok := d.front.findSpan(&yaml.Node{Content: []*yaml.Node{{Value: "a", Line: 0}, {Value: "1", Line: 1}}}, "a"); s != 0 || e != 0 || ok {
 		t.Fatalf("span(keyLine 0) = (%d, %d, %v)", s, e, ok)
 	}
-	if s, e, ok := d.findSpan(&yaml.Node{Content: []*yaml.Node{{Value: "a", Line: 3}, {Value: "1", Line: 3}}}, "a"); s != 0 || e != 0 || ok {
+	if s, e, ok := d.front.findSpan(&yaml.Node{Content: []*yaml.Node{{Value: "a", Line: 3}, {Value: "1", Line: 3}}}, "a"); s != 0 || e != 0 || ok {
 		t.Fatalf("span(keyLine>=len(lines)) = (%d, %d, %v)", s, e, ok)
 	}
 
@@ -1086,12 +1086,12 @@ func TestSpanAndEndLineBoundaries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open seqDoc: %v", err)
 	}
-	seqMap, err := seqDoc.readMapping()
+	seqMap, err := seqDoc.front.readMapping()
 	if err != nil {
 		t.Fatalf("readMapping seqDoc: %v", err)
 	}
-	if s, e, ok := seqDoc.findSpan(seqMap, "tags"); !ok || s != 0 || e != len(seqDoc.front) {
-		t.Fatalf("span(seqDoc, tags) = (%d, %d, %v), want (0, %d, true)", s, e, ok, len(seqDoc.front))
+	if s, e, ok := seqDoc.front.findSpan(seqMap, "tags"); !ok || s != 0 || e != len(seqDoc.front.text) {
+		t.Fatalf("span(seqDoc, tags) = (%d, %d, %v), want (0, %d, true)", s, e, ok, len(seqDoc.front.text))
 	}
 
 	zeroValNode := &yaml.Node{
@@ -1100,7 +1100,7 @@ func TestSpanAndEndLineBoundaries(t *testing.T) {
 			{Kind: yaml.ScalarNode, Line: 0},
 		},
 	}
-	if s, e, ok := d.findSpan(zeroValNode, "a"); !ok || s != 0 || e != 5 {
+	if s, e, ok := d.front.findSpan(zeroValNode, "a"); !ok || s != 0 || e != 5 {
 		t.Fatalf("span(zeroValNode) = (%d, %d, %v), want (0, 5, true)", s, e, ok)
 	}
 
@@ -1112,11 +1112,11 @@ func TestSpanAndEndLineBoundaries(t *testing.T) {
 			{Kind: yaml.ScalarNode, Line: 2},
 		},
 	}
-	if s, e, ok := d.findSpan(clampNextNode, "a"); !ok || s != 0 || e != 5 {
+	if s, e, ok := d.front.findSpan(clampNextNode, "a"); !ok || s != 0 || e != 5 {
 		t.Fatalf("span(clampNextNode) = (%d, %d, %v), want (0, 5, true)", s, e, ok)
 	}
 
-	withCommentDoc := &Document{front: []byte("a: 1\n# comment\nb: 2\n")}
+	withCommentDoc := &Document{front: &yamlBlock{text: []byte("a: 1\n# comment\nb: 2\n")}}
 	withCommentNode := &yaml.Node{
 		Content: []*yaml.Node{
 			{Value: "a", Line: 1, Column: 1},
@@ -1125,7 +1125,7 @@ func TestSpanAndEndLineBoundaries(t *testing.T) {
 			{Kind: yaml.ScalarNode, Line: 3, Column: 4},
 		},
 	}
-	if s, e, ok := withCommentDoc.findSpan(withCommentNode, "a"); !ok || s != 0 || e != 5 {
+	if s, e, ok := withCommentDoc.front.findSpan(withCommentNode, "a"); !ok || s != 0 || e != 5 {
 		t.Fatalf("span(withCommentNode) = (%d, %d, %v), want (0, 5, true)", s, e, ok)
 	}
 
@@ -1135,15 +1135,15 @@ func TestSpanAndEndLineBoundaries(t *testing.T) {
 			{Kind: yaml.MappingNode, Line: 10},
 		},
 	}
-	if s, e, ok := d.findSpan(clampLinesNode, "a"); !ok || s != 0 || e != 10 {
+	if s, e, ok := d.front.findSpan(clampLinesNode, "a"); !ok || s != 0 || e != 10 {
 		t.Fatalf("span(clampLinesNode) = (%d, %d, %v), want (0, 10, true)", s, e, ok)
 	}
 
-	lines := getLineOffsets(d.front)
-	if got := d.endLine(lines, nil, 1); got != 0 {
+	lines := getLineOffsets(d.front.text)
+	if got := d.front.endLine(lines, nil, 1); got != 0 {
 		t.Fatalf("endLine(nil) = %d, want 0", got)
 	}
-	if got := d.endLine(lines, &yaml.Node{Line: 0}, 1); got != 0 {
+	if got := d.front.endLine(lines, &yaml.Node{Line: 0}, 1); got != 0 {
 		t.Fatalf("endLine(Line 0) = %d, want 0", got)
 	}
 
@@ -1154,7 +1154,7 @@ func TestSpanAndEndLineBoundaries(t *testing.T) {
 			{Kind: yaml.ScalarNode, Line: 1, Column: 1},
 		},
 	}
-	if got := d.endLineOfMapping(lines, oddMap); got != 1 {
+	if got := d.front.endLineOfMapping(lines, oddMap); got != 1 {
 		t.Fatalf("endLineOfMapping(oddMap) = %d, want 1", got)
 	}
 	evenMap := &yaml.Node{
@@ -1167,45 +1167,45 @@ func TestSpanAndEndLineBoundaries(t *testing.T) {
 			{Kind: yaml.MappingNode, Line: 3},
 		},
 	}
-	if got := d.endLineOfMapping(lines, evenMap); got != 4 {
+	if got := d.front.endLineOfMapping(lines, evenMap); got != 4 {
 		t.Fatalf("endLineOfMapping(evenMap) = %d, want 4", got)
 	}
 
-	scalarDoc := &Document{front: []byte("a: |\n  x\n\n b\nc: 2\n  d: 3\n")}
-	scalarLines := getLineOffsets(scalarDoc.front)
-	if got := scalarDoc.endLineOfScalar(scalarLines, &yaml.Node{Kind: yaml.ScalarNode, Line: 1}, 1); got != 4 {
+	scalarDoc := &Document{front: &yamlBlock{text: []byte("a: |\n  x\n\n b\nc: 2\n  d: 3\n")}}
+	scalarLines := getLineOffsets(scalarDoc.front.text)
+	if got := scalarDoc.front.endLineOfScalar(scalarLines, &yaml.Node{Kind: yaml.ScalarNode, Line: 1}, 1); got != 4 {
 		t.Fatalf("endLineOfScalar = %d, want 4", got)
 	}
-	twoLineDoc := &Document{front: []byte("a: |\n  x\n")}
-	twoLines := getLineOffsets(twoLineDoc.front)
-	if got := twoLineDoc.endLineOfScalar(twoLines, &yaml.Node{Kind: yaml.ScalarNode, Line: 1}, 1); got != 2 {
+	twoLineDoc := &Document{front: &yamlBlock{text: []byte("a: |\n  x\n")}}
+	twoLines := getLineOffsets(twoLineDoc.front.text)
+	if got := twoLineDoc.front.endLineOfScalar(twoLines, &yaml.Node{Kind: yaml.ScalarNode, Line: 1}, 1); got != 2 {
 		t.Fatalf("endLineOfScalar(twoLineDoc) = %d, want 2", got)
 	}
 }
 
 func TestReadMappingAndNodePredicates(t *testing.T) {
-	d := &Document{front: []byte("a: 1\n")}
-	n1, err := d.readMapping()
+	d := &Document{front: &yamlBlock{text: []byte("a: 1\n")}}
+	n1, err := d.front.readMapping()
 	if err != nil || n1 == nil {
 		t.Fatalf("readMapping 1: %v", err)
 	}
-	n2, err := d.readMapping()
+	n2, err := d.front.readMapping()
 	if err != nil || n1 != n2 {
 		t.Fatalf("readMapping did not return cached pointer: %p vs %p", n1, n2)
 	}
 
-	oneCharInvalid := &Document{front: []byte("[")}
-	if _, err := oneCharInvalid.readMapping(); !errors.Is(err, ErrUnreadable) {
+	oneCharInvalid := &Document{front: &yamlBlock{text: []byte("[")}}
+	if _, err := oneCharInvalid.front.readMapping(); !errors.Is(err, ErrUnreadable) {
 		t.Fatalf("readMapping([) = %v, want ErrUnreadable", err)
 	}
 
-	notMapping := &Document{front: []byte("- item\n")}
-	if _, err := notMapping.readMapping(); !errors.Is(err, ErrUnreadable) {
+	notMapping := &Document{front: &yamlBlock{text: []byte("- item\n")}}
+	if _, err := notMapping.front.readMapping(); !errors.Is(err, ErrUnreadable) {
 		t.Fatalf("readMapping(- item) = %v, want ErrUnreadable", err)
 	}
 
-	badWritable := &Document{front: []byte(": bad")}
-	if n, err := badWritable.getWritableNode(); n != nil || !errors.Is(err, ErrUnreadable) {
+	badWritable := &Document{front: &yamlBlock{text: []byte(": bad")}}
+	if n, err := badWritable.front.getWritableNode(); n != nil || !errors.Is(err, ErrUnreadable) {
 		t.Fatalf("getWritableNode(bad) = (%v, %v), want (nil, ErrUnreadable)", n, err)
 	}
 
@@ -1249,41 +1249,41 @@ func TestReadMappingAndNodePredicates(t *testing.T) {
 }
 
 func TestKeysMethodsAndBoundaries(t *testing.T) {
-	emptyDoc := &Document{}
-	if id, ok := emptyDoc.GetIdentifier(); id != "" || ok {
+	emptyDoc := &Document{front: &yamlBlock{}}
+	if id, ok := emptyDoc.Frontmatter().GetIdentifier(); id != "" || ok {
 		t.Fatalf("emptyDoc.Identifier() = (%q, %v)", id, ok)
 	}
-	if title, ok := emptyDoc.GetTitle(); title != "" || ok {
+	if title, ok := emptyDoc.Frontmatter().GetTitle(); title != "" || ok {
 		t.Fatalf("emptyDoc.Title() = (%q, %v)", title, ok)
 	}
-	if list, ok := emptyDoc.List("tags"); list != nil || ok {
-		t.Fatalf("emptyDoc.List() = (%v, %v)", list, ok)
+	if list, ok := emptyDoc.Frontmatter().List("tags"); list != nil || ok {
+		t.Fatalf("emptyDoc.Frontmatter().List() = (%v, %v)", list, ok)
 	}
 
-	badDoc := &Document{front: []byte(": bad")}
-	if id, ok := badDoc.GetIdentifier(); id != "" || ok {
+	badDoc := &Document{front: &yamlBlock{text: []byte(": bad")}}
+	if id, ok := badDoc.Frontmatter().GetIdentifier(); id != "" || ok {
 		t.Fatalf("badDoc.Identifier() = (%q, %v)", id, ok)
 	}
-	if title, ok := badDoc.GetTitle(); title != "" || ok {
+	if title, ok := badDoc.Frontmatter().GetTitle(); title != "" || ok {
 		t.Fatalf("badDoc.Title() = (%q, %v)", title, ok)
 	}
-	if list, ok := badDoc.List("tags"); list != nil || ok {
-		t.Fatalf("badDoc.List() = (%v, %v)", list, ok)
+	if list, ok := badDoc.Frontmatter().List("tags"); list != nil || ok {
+		t.Fatalf("badDoc.Frontmatter().List() = (%v, %v)", list, ok)
 	}
-	if names, ok := badDoc.ListEntryNames("load"); names != nil || ok {
+	if names, ok := badDoc.Frontmatter().ListEntryNames("load"); names != nil || ok {
 		t.Fatalf("badDoc.EntryNames() = (%v, %v)", names, ok)
 	}
 
-	oddMappingDoc := &Document{
+	oddMappingDoc := &Document{front: &yamlBlock{
 		mapping: &yaml.Node{
 			Kind:    yaml.MappingNode,
 			Content: []*yaml.Node{{Kind: yaml.ScalarNode, Value: "id"}},
 		},
-	}
-	if id, ok := oddMappingDoc.GetIdentifier(); id != "" || ok {
+	}}
+	if id, ok := oddMappingDoc.Frontmatter().GetIdentifier(); id != "" || ok {
 		t.Fatalf("oddMappingDoc.Identifier() = (%q, %v)", id, ok)
 	}
-	if title, ok := oddMappingDoc.GetTitle(); title != "" || ok {
+	if title, ok := oddMappingDoc.Frontmatter().GetTitle(); title != "" || ok {
 		t.Fatalf("oddMappingDoc.Title() = (%q, %v)", title, ok)
 	}
 
@@ -1291,10 +1291,10 @@ func TestKeysMethodsAndBoundaries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open valCollisionDoc: %v", err)
 	}
-	if id, ok := valCollisionDoc.GetIdentifier(); !ok || id != "real-id" {
+	if id, ok := valCollisionDoc.Frontmatter().GetIdentifier(); !ok || id != "real-id" {
 		t.Fatalf("valCollisionDoc.Identifier() = (%q, %v), want real-id", id, ok)
 	}
-	if title, ok := valCollisionDoc.GetTitle(); !ok || title != "real-title" {
+	if title, ok := valCollisionDoc.Frontmatter().GetTitle(); !ok || title != "real-title" {
 		t.Fatalf("valCollisionDoc.Title() = (%q, %v), want real-title", title, ok)
 	}
 
@@ -1302,11 +1302,11 @@ func TestKeysMethodsAndBoundaries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open blankTitleDoc: %v", err)
 	}
-	if title, ok := blankTitleDoc.GetTitle(); title != "" || ok {
+	if title, ok := blankTitleDoc.Frontmatter().GetTitle(); title != "" || ok {
 		t.Fatalf("blankTitleDoc.Title() = (%q, %v), want empty/false", title, ok)
 	}
 
-	mixedListDoc := &Document{
+	mixedListDoc := &Document{front: &yamlBlock{
 		mapping: &yaml.Node{
 			Kind: yaml.MappingNode,
 			Content: []*yaml.Node{
@@ -1320,36 +1320,36 @@ func TestKeysMethodsAndBoundaries(t *testing.T) {
 				},
 			},
 		},
-	}
-	if list, ok := mixedListDoc.List("tags"); !ok || !reflect.DeepEqual(list, []string{"keep"}) {
-		t.Fatalf("mixedListDoc.List() = (%v, %v), want [keep]", list, ok)
+	}}
+	if list, ok := mixedListDoc.Frontmatter().List("tags"); !ok || !reflect.DeepEqual(list, []string{"keep"}) {
+		t.Fatalf("mixedListDoc.Frontmatter().List() = (%v, %v), want [keep]", list, ok)
 	}
 
-	if got := emptyDoc.findEntries(nil, "load"); got == nil || got.Kind != yaml.MappingNode {
+	if got := emptyDoc.Frontmatter().findEntries(nil, "load"); got == nil || got.Kind != yaml.MappingNode {
 		t.Fatalf("entries(nil) = %+v, want MappingNode", got)
 	}
 	nullEntryDoc, err := Open([]byte("---\nload:\nscalar: 1\n---\n"))
 	if err != nil {
 		t.Fatalf("Open nullEntryDoc: %v", err)
 	}
-	if names, ok := nullEntryDoc.ListEntryNames("load"); !ok || len(names) != 0 {
+	if names, ok := nullEntryDoc.Frontmatter().ListEntryNames("load"); !ok || len(names) != 0 {
 		t.Fatalf("EntryNames(null load) = (%v, %v), want empty/true", names, ok)
 	}
-	if names, ok := nullEntryDoc.ListEntryNames("missing"); !ok || len(names) != 0 {
+	if names, ok := nullEntryDoc.Frontmatter().ListEntryNames("missing"); !ok || len(names) != 0 {
 		t.Fatalf("EntryNames(missing) = (%v, %v), want empty/true", names, ok)
 	}
-	if names, ok := nullEntryDoc.ListEntryNames("scalar"); ok || names != nil {
+	if names, ok := nullEntryDoc.Frontmatter().ListEntryNames("scalar"); ok || names != nil {
 		t.Fatalf("EntryNames(scalar) = (%v, %v), want nil/false", names, ok)
 	}
 
-	badUnterminated := &Document{isUnterminated: true, front: []byte(": bad")}
-	if err := badUnterminated.SetMapping("load", []Entry{{Key: "a", Value: 1}}); !errors.Is(err, ErrUnreadable) {
+	badUnterminated := &Document{front: &yamlBlock{isUnterminated: true, text: []byte(": bad")}}
+	if err := badUnterminated.Frontmatter().SetMapping("load", []Entry{{Key: "a", Value: 1}}); !errors.Is(err, ErrUnreadable) {
 		t.Fatalf("SetMapping on badUnterminated = %v, want ErrUnreadable", err)
 	}
-	if err := nullEntryDoc.SetMapping("load", []Entry{{Key: "a", Value: failingYAMLMarshaler{}}}); err == nil {
+	if err := nullEntryDoc.Frontmatter().SetMapping("load", []Entry{{Key: "a", Value: failingYAMLMarshaler{}}}); err == nil {
 		t.Fatal("SetMapping with failingYAMLMarshaler succeeded, want error")
 	}
-	if err := nullEntryDoc.SetValue("load", failingYAMLMarshaler{}); err == nil {
+	if err := nullEntryDoc.Frontmatter().SetValue("load", failingYAMLMarshaler{}); err == nil {
 		t.Fatal("SetValue with failingYAMLMarshaler succeeded, want error")
 	}
 
@@ -1357,27 +1357,27 @@ func TestKeysMethodsAndBoundaries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open verbatimDoc: %v", err)
 	}
-	if err := verbatimDoc.SetMapping("load", []Entry{{Key: "missing", IsVerbatim: true}, {Key: "sat", IsVerbatim: true}}); err != nil {
+	if err := verbatimDoc.Frontmatter().SetMapping("load", []Entry{{Key: "missing", IsVerbatim: true}, {Key: "sat", IsVerbatim: true}}); err != nil {
 		t.Fatalf("SetMapping partial verbatim: %v", err)
 	}
-	if names, ok := verbatimDoc.ListEntryNames("load"); !ok || !reflect.DeepEqual(names, []string{"sat"}) {
+	if names, ok := verbatimDoc.Frontmatter().ListEntryNames("load"); !ok || !reflect.DeepEqual(names, []string{"sat"}) {
 		t.Fatalf("EntryNames after partial verbatim = (%v, %v)", names, ok)
 	}
-	if err := verbatimDoc.SetMapping("load", []Entry{{Key: "missing", IsVerbatim: true}}); err != nil {
+	if err := verbatimDoc.Frontmatter().SetMapping("load", []Entry{{Key: "missing", IsVerbatim: true}}); err != nil {
 		t.Fatalf("SetMapping all missing verbatim: %v", err)
 	}
 	if strings.Contains(string(verbatimDoc.Bytes()), "load:") {
 		t.Fatalf("all-missing verbatim did not remove key:\n%s", verbatimDoc.Bytes())
 	}
 
-	if got := emptyDoc.getSpelling("tags"); got == nil || len(got) != 0 {
+	if got := emptyDoc.Frontmatter().getSpelling("tags"); got == nil || len(got) != 0 {
 		t.Fatalf("emptyDoc.getSpelling = %v, want non-nil empty map", got)
 	}
-	if got := badDoc.getSpelling("tags"); got == nil || len(got) != 0 {
+	if got := badDoc.Frontmatter().getSpelling("tags"); got == nil || len(got) != 0 {
 		t.Fatalf("badDoc.getSpelling = %v, want non-nil empty map", got)
 	}
-	if got := nullEntryDoc.getSpelling("scalar"); got == nil || len(got) != 0 {
-		t.Fatalf("nullEntryDoc.getSpelling(scalar) = %v, want non-nil empty map", got)
+	if got := nullEntryDoc.Frontmatter().getSpelling("scalar"); got == nil || len(got) != 0 {
+		t.Fatalf("nullEntryDoc.Frontmatter().getSpelling(scalar) = %v, want non-nil empty map", got)
 	}
 }
 
@@ -1386,54 +1386,54 @@ func TestLinkblockHelpersAndBoundaries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open anchored: %v", err)
 	}
-	if _, err := anchored.block(); !errors.Is(err, ErrAnchored) {
-		t.Fatalf("anchored.block() = %v, want ErrAnchored", err)
+	if _, err := anchored.Links().block(); !errors.Is(err, ErrAnchored) {
+		t.Fatalf("anchored.Links().block() = %v, want ErrAnchored", err)
 	}
-	if err := anchored.SetLink(domain.Link{Target: domain.ParseAddress("A"), Role: domain.RoleJump}); !errors.Is(err, ErrAnchored) {
-		t.Fatalf("anchored.SetLink() = %v, want ErrAnchored", err)
+	if err := anchored.Links().Set(domain.Link{Target: domain.ParseAddress("A"), Role: domain.RoleJump}); !errors.Is(err, ErrAnchored) {
+		t.Fatalf("anchored.Links().Set() = %v, want ErrAnchored", err)
 	}
-	if _, err := anchored.RemoveLink(domain.LinkKey{Target: domain.ParseAddress("A")}); !errors.Is(err, ErrAnchored) {
-		t.Fatalf("anchored.RemoveLink() = %v, want ErrAnchored", err)
+	if _, err := anchored.Links().Remove(domain.LinkKey{Target: domain.ParseAddress("A")}); !errors.Is(err, ErrAnchored) {
+		t.Fatalf("anchored.Links().Remove() = %v, want ErrAnchored", err)
 	}
-	if err := anchored.SetLinkOfType("preset", domain.ParseAddress("A"), domain.RoleRef); !errors.Is(err, ErrAnchored) {
-		t.Fatalf("anchored.SetLinkOfType() = %v, want ErrAnchored", err)
+	if err := anchored.Links().SetOfType("preset", domain.ParseAddress("A"), domain.RoleRef); !errors.Is(err, ErrAnchored) {
+		t.Fatalf("anchored.Links().SetOfType() = %v, want ErrAnchored", err)
 	}
-	if _, err := anchored.UpdateLink(domain.ParseAddress("A"), domain.Link{Role: domain.RoleJump}); !errors.Is(err, ErrAnchored) {
-		t.Fatalf("anchored.UpdateLink() = %v, want ErrAnchored", err)
+	if _, err := anchored.Links().Update(domain.ParseAddress("A"), domain.Link{Role: domain.RoleJump}); !errors.Is(err, ErrAnchored) {
+		t.Fatalf("anchored.Links().Update() = %v, want ErrAnchored", err)
 	}
-	if _, err := anchored.RedirectLinks(domain.ParseAddress("A"), "B"); !errors.Is(err, ErrAnchored) {
-		t.Fatalf("anchored.RedirectLinks() = %v, want ErrAnchored", err)
+	if _, err := anchored.Links().Redirect(domain.ParseAddress("A"), "B"); !errors.Is(err, ErrAnchored) {
+		t.Fatalf("anchored.Links().Redirect() = %v, want ErrAnchored", err)
 	}
 
 	noLinksDoc, err := Open([]byte("---\nid: 01J8\n---\n"))
 	if err != nil {
 		t.Fatalf("Open noLinksDoc: %v", err)
 	}
-	b, err := noLinksDoc.block()
+	b, err := noLinksDoc.Links().block()
 	if err != nil || b.isFound || b.indent != "  " {
-		t.Fatalf("noLinksDoc.block() = (%+v, %v)", b, err)
+		t.Fatalf("noLinksDoc.Links().block() = (%+v, %v)", b, err)
 	}
 
 	nullLinksDoc, err := Open([]byte("---\nlinks:\n---\n"))
 	if err != nil {
 		t.Fatalf("Open nullLinksDoc: %v", err)
 	}
-	b, err = nullLinksDoc.block()
+	b, err = nullLinksDoc.Links().block()
 	if err != nil || !b.isFound || b.indent != "  " {
-		t.Fatalf("nullLinksDoc.block() = (%+v, %v)", b, err)
+		t.Fatalf("nullLinksDoc.Links().block() = (%+v, %v)", b, err)
 	}
-	if n, err := nullLinksDoc.RemoveLink(
+	if n, err := nullLinksDoc.Links().Remove(
 		domain.LinkKey{Target: domain.ParseAddress("A")},
 	); err != nil || n != 0 ||
 		!strings.Contains(string(nullLinksDoc.Bytes()), "links:") {
 		t.Fatalf("nullLinksDoc.RemoveLink = (%d, %v), bytes = %q", n, err, nullLinksDoc.Bytes())
 	}
-	if err := nullLinksDoc.SetLinkOfType("preset", domain.Address{}, domain.RoleRef); err != nil || !strings.Contains(string(nullLinksDoc.Bytes()), "links:") {
+	if err := nullLinksDoc.Links().SetOfType("preset", domain.Address{}, domain.RoleRef); err != nil || !strings.Contains(string(nullLinksDoc.Bytes()), "links:") {
 		t.Fatalf("nullLinksDoc.SetLinkOfType empty = %v, bytes = %q", err, nullLinksDoc.Bytes())
 	}
 
-	nilItemsDoc := &Document{
-		front: []byte("links:\n"),
+	nilItemsDoc := &Document{front: &yamlBlock{
+		text: []byte("links:\n"),
 		mapping: &yaml.Node{
 			Kind: yaml.MappingNode,
 			Content: []*yaml.Node{
@@ -1441,13 +1441,13 @@ func TestLinkblockHelpersAndBoundaries(t *testing.T) {
 				nil,
 			},
 		},
-	}
-	if b, err := nilItemsDoc.block(); err != nil || !b.isFound || b.indent != "  " {
-		t.Fatalf("nilItemsDoc.block() = (%+v, %v)", b, err)
+	}}
+	if b, err := nilItemsDoc.Links().block(); err != nil || !b.isFound || b.indent != "  " {
+		t.Fatalf("nilItemsDoc.Links().block() = (%+v, %v)", b, err)
 	}
 
-	emptySeqDoc := &Document{
-		front: []byte("links:\n"),
+	emptySeqDoc := &Document{front: &yamlBlock{
+		text: []byte("links:\n"),
 		mapping: &yaml.Node{
 			Kind: yaml.MappingNode,
 			Content: []*yaml.Node{
@@ -1455,12 +1455,12 @@ func TestLinkblockHelpersAndBoundaries(t *testing.T) {
 				{Kind: yaml.SequenceNode, Line: 1, Column: 1},
 			},
 		},
-	}
-	if b, err := emptySeqDoc.block(); err != nil || b.indent != "  " {
-		t.Fatalf("emptySeqDoc.block() = (%+v, %v)", b, err)
+	}}
+	if b, err := emptySeqDoc.Links().block(); err != nil || b.indent != "  " {
+		t.Fatalf("emptySeqDoc.Links().block() = (%+v, %v)", b, err)
 	}
 
-	entriesDoc := &Document{front: []byte("  - to: A\n    role: jump\n  - to: B\n    role: parent\n")}
+	entriesDoc := &Document{front: &yamlBlock{text: []byte("  - to: A\n    role: jump\n  - to: B\n    role: parent\n")}}
 	seqItems := &yaml.Node{
 		Kind:   yaml.SequenceNode,
 		Column: 3,
@@ -1485,7 +1485,7 @@ func TestLinkblockHelpersAndBoundaries(t *testing.T) {
 			{Kind: yaml.MappingNode, Line: 6},
 		},
 	}
-	gotEntries, gotIndent := entriesDoc.readBlockEntries(seqItems, 25)
+	gotEntries, gotIndent := entriesDoc.Links().readBlockEntries(seqItems, 25)
 	if len(gotEntries) != 2 || gotIndent != "  " {
 		t.Fatalf("readBlockEntries = (%d, %q), want (2, \"  \")", len(gotEntries), gotIndent)
 	}
@@ -1504,7 +1504,7 @@ func TestLinkblockHelpersAndBoundaries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open addDoc: %v", err)
 	}
-	if err := addDoc.AddLink(domain.Link{
+	if err := addDoc.Links().Add(domain.Link{
 		Target: domain.ParseAddress("A"),
 		Role:   domain.RoleParent,
 		Type:   "target",
@@ -1514,7 +1514,7 @@ func TestLinkblockHelpersAndBoundaries(t *testing.T) {
 	if !strings.Contains(string(addDoc.Bytes()), "# keep comment") {
 		t.Fatalf("AddLink unchanged rewrote entry:\n%s", addDoc.Bytes())
 	}
-	if err := addDoc.AddLink(domain.Link{
+	if err := addDoc.Links().Add(domain.Link{
 		Target: domain.ParseAddress("A"),
 		Role:   domain.RoleChild,
 		Type:   "target",
@@ -1532,7 +1532,7 @@ func TestLinkblockHelpersAndBoundaries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open setLinkDoc: %v", err)
 	}
-	if err := setLinkDoc.SetLink(
+	if err := setLinkDoc.Links().Set(
 		domain.Link{Target: domain.ParseAddress("NewA"), Role: domain.RoleRef},
 		domain.ParseAddress("OldA"),
 	); err != nil {
@@ -1547,7 +1547,7 @@ func TestLinkblockHelpersAndBoundaries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open unownedSetDoc: %v", err)
 	}
-	if err := unownedSetDoc.SetLink(domain.Link{Target: domain.ParseAddress("A"), Role: domain.RoleRef}); !errors.Is(err, ErrNotOwned) {
+	if err := unownedSetDoc.Links().Set(domain.Link{Target: domain.ParseAddress("A"), Role: domain.RoleRef}); !errors.Is(err, ErrNotOwned) {
 		t.Fatalf("SetLink on unowned = %v, want ErrNotOwned", err)
 	}
 
@@ -1555,7 +1555,7 @@ func TestLinkblockHelpersAndBoundaries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open removeRoleDoc: %v", err)
 	}
-	removedCount, err := removeRoleDoc.RemoveLink(domain.LinkKey{Target: domain.ParseAddress("A"), Role: domain.RoleChild})
+	removedCount, err := removeRoleDoc.Links().Remove(domain.LinkKey{Target: domain.ParseAddress("A"), Role: domain.RoleChild})
 	if err != nil || removedCount != 1 {
 		t.Fatalf("RemoveLink by role = (%d, %v), want 1", removedCount, err)
 	}
@@ -1575,7 +1575,7 @@ func TestLinkblockHelpersAndBoundaries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open multiPresetDoc: %v", err)
 	}
-	if err := multiPresetDoc.SetLinkOfType("preset", domain.ParseAddress("P3"), domain.RoleRef); err != nil {
+	if err := multiPresetDoc.Links().SetOfType("preset", domain.ParseAddress("P3"), domain.RoleRef); err != nil {
 		t.Fatalf("SetLinkOfType multiPresetDoc: %v", err)
 	}
 	if strings.Count(string(multiPresetDoc.Bytes()), "type: preset") != 1 || !strings.Contains(string(multiPresetDoc.Bytes()), "to: P3") {
@@ -1612,7 +1612,7 @@ func TestLinkblockHelpersAndBoundaries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open updateOrderDoc: %v", err)
 	}
-	if n, err := updateOrderDoc.UpdateLink(domain.ParseAddress("Target"), domain.Link{Role: domain.RoleChild}); err != nil || n != 1 {
+	if n, err := updateOrderDoc.Links().Update(domain.ParseAddress("Target"), domain.Link{Role: domain.RoleChild}); err != nil || n != 1 {
 		t.Fatalf("UpdateLink = (%d, %v), want 1", n, err)
 	}
 
@@ -1624,7 +1624,7 @@ func TestLinkblockHelpersAndBoundaries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Open redirectOrderDoc: %v", err)
 	}
-	if moved, err := redirectOrderDoc.RedirectLinks(domain.ParseAddress("Target"), "Moved"); err != nil || moved != 1 {
+	if moved, err := redirectOrderDoc.Links().Redirect(domain.ParseAddress("Target"), "Moved"); err != nil || moved != 1 {
 		t.Fatalf("RedirectLinks = (%d, %v), want 1", moved, err)
 	}
 
@@ -1676,51 +1676,51 @@ func TestLinkblockHelpersAndBoundaries(t *testing.T) {
 }
 
 func TestScalarHelpersAndBoundaries(t *testing.T) {
-	d := &Document{front: []byte("\"actual\"\n")}
-	if s, e, ok := d.findScalarSpan(&yaml.Node{Kind: yaml.MappingNode}); s != 0 || e != 0 || ok {
+	d := &Document{front: &yamlBlock{text: []byte("\"actual\"\n")}}
+	if s, e, ok := d.front.findScalarSpan(&yaml.Node{Kind: yaml.MappingNode}); s != 0 || e != 0 || ok {
 		t.Fatalf("scalarSpan(MappingNode) = (%d, %d, %v)", s, e, ok)
 	}
-	if s, e, ok := d.findScalarSpan(&yaml.Node{Kind: yaml.ScalarNode, Style: yaml.LiteralStyle, Line: 1, Column: 1}); s != 0 || e != 0 || ok {
+	if s, e, ok := d.front.findScalarSpan(&yaml.Node{Kind: yaml.ScalarNode, Style: yaml.LiteralStyle, Line: 1, Column: 1}); s != 0 || e != 0 || ok {
 		t.Fatalf("scalarSpan(LiteralStyle) = (%d, %d, %v)", s, e, ok)
 	}
-	if s, e, ok := d.findScalarSpan(
+	if s, e, ok := d.front.findScalarSpan(
 		&yaml.Node{Kind: yaml.ScalarNode, Style: yaml.DoubleQuotedStyle, Line: 1, Column: 1, Value: "mismatch"},
 	); s != 0 || e != 0 ||
 		ok {
 		t.Fatalf("scalarSpan(mismatch) = (%d, %d, %v)", s, e, ok)
 	}
 
-	if pos, ok := d.readScalarStart(&yaml.Node{Kind: yaml.SequenceNode}); pos != 0 || ok {
+	if pos, ok := d.front.readScalarStart(&yaml.Node{Kind: yaml.SequenceNode}); pos != 0 || ok {
 		t.Fatalf("readScalarStart(SequenceNode) = (%d, %v)", pos, ok)
 	}
-	if pos, ok := d.readScalarStart(&yaml.Node{Kind: yaml.ScalarNode, Line: 0, Column: 1}); pos != 0 || ok {
+	if pos, ok := d.front.readScalarStart(&yaml.Node{Kind: yaml.ScalarNode, Line: 0, Column: 1}); pos != 0 || ok {
 		t.Fatalf("readScalarStart(Line 0) = (%d, %v)", pos, ok)
 	}
-	if pos, ok := d.readScalarStart(&yaml.Node{Kind: yaml.ScalarNode, Line: 2, Column: 1}); pos != 0 || ok {
+	if pos, ok := d.front.readScalarStart(&yaml.Node{Kind: yaml.ScalarNode, Line: 2, Column: 1}); pos != 0 || ok {
 		t.Fatalf("readScalarStart(Line>=len) = (%d, %v)", pos, ok)
 	}
-	if pos, ok := d.readScalarStart(&yaml.Node{Kind: yaml.ScalarNode, Line: 1, Column: 0}); pos != 0 || ok {
+	if pos, ok := d.front.readScalarStart(&yaml.Node{Kind: yaml.ScalarNode, Line: 1, Column: 0}); pos != 0 || ok {
 		t.Fatalf("readScalarStart(Column 0) = (%d, %v)", pos, ok)
 	}
-	if pos, ok := d.readScalarStart(&yaml.Node{Kind: yaml.ScalarNode, Line: 1, Column: 1}); !ok || pos != 0 {
+	if pos, ok := d.front.readScalarStart(&yaml.Node{Kind: yaml.ScalarNode, Line: 1, Column: 1}); !ok || pos != 0 {
 		t.Fatalf("readScalarStart(1, 1) = (%d, %v), want (0, true)", pos, ok)
 	}
 
-	noBreakDoc := &Document{front: []byte("abc")}
-	if pos, ok := noBreakDoc.readScalarStart(&yaml.Node{Kind: yaml.ScalarNode, Line: 1, Column: 10}); pos != 0 || ok {
+	noBreakDoc := &Document{front: &yamlBlock{text: []byte("abc")}}
+	if pos, ok := noBreakDoc.front.readScalarStart(&yaml.Node{Kind: yaml.ScalarNode, Line: 1, Column: 10}); pos != 0 || ok {
 		t.Fatalf("readScalarStart(past end) = (%d, %v), want (0, false)", pos, ok)
 	}
 
-	if end, ok := noBreakDoc.findScalarEnd(&yaml.Node{Style: 0, Value: "abcd"}, 0); end != 0 || ok {
+	if end, ok := noBreakDoc.front.findScalarEnd(&yaml.Node{Style: 0, Value: "abcd"}, 0); end != 0 || ok {
 		t.Fatalf("findScalarEnd(past end) = (%d, %v)", end, ok)
 	}
-	if end, ok := noBreakDoc.findScalarEnd(&yaml.Node{Style: 0, Value: "abc"}, 0); !ok || end != 3 {
+	if end, ok := noBreakDoc.front.findScalarEnd(&yaml.Node{Style: 0, Value: "abc"}, 0); !ok || end != 3 {
 		t.Fatalf("findScalarEnd(exact end) = (%d, %v), want (3, true)", end, ok)
 	}
-	if end, ok := noBreakDoc.findScalarEnd(&yaml.Node{Style: 0, Value: "abd"}, 0); end != 0 || ok {
+	if end, ok := noBreakDoc.front.findScalarEnd(&yaml.Node{Style: 0, Value: "abd"}, 0); end != 0 || ok {
 		t.Fatalf("findScalarEnd(mismatch) = (%d, %v)", end, ok)
 	}
-	if end, ok := d.findScalarEnd(&yaml.Node{Style: yaml.TaggedStyle, Value: "actual"}, 0); end != 0 || ok {
+	if end, ok := d.front.findScalarEnd(&yaml.Node{Style: yaml.TaggedStyle, Value: "actual"}, 0); end != 0 || ok {
 		t.Fatalf("findScalarEnd(TaggedStyle) = (%d, %v), want (0, false)", end, ok)
 	}
 
@@ -1781,7 +1781,7 @@ func TestSetListReplacesAMultiLineFlowSequence(t *testing.T) {
 		t.Fatalf("open: %v", err)
 	}
 
-	if err := d.SetList("tags", []string{"wharf"}); err != nil {
+	if err := d.Frontmatter().SetList("tags", []string{"wharf"}); err != nil {
 		t.Fatalf("SetList: %v: the span of tags ends before the closing bracket", err)
 	}
 

@@ -39,7 +39,7 @@ func FuzzSetTitle(f *testing.F) {
 		if err != nil {
 			return
 		}
-		if err := d.SetTitle(title); err != nil {
+		if err := d.Frontmatter().SetTitle(title); err != nil {
 			return
 		}
 		checkWriteInsideKey(t, raw, string(d.Bytes()), "title")
@@ -56,7 +56,7 @@ func FuzzAddLink(f *testing.F) {
 		if err != nil {
 			return
 		}
-		if err := d.AddLink(domain.Link{
+		if err := d.Links().Add(domain.Link{
 			Target: domain.ParseAddress(to), Role: domain.RoleRef,
 		}); err != nil {
 			return
@@ -82,7 +82,7 @@ func FuzzUpdateLink(f *testing.F) {
 			return
 		}
 		was := string(d.Bytes())
-		if _, err := d.UpdateLink(domain.ParseAddress(to), domain.Link{Role: domain.LinkRole(role)}); err != nil {
+		if _, err := d.Links().Update(domain.ParseAddress(to), domain.Link{Role: domain.LinkRole(role)}); err != nil {
 			if got := string(d.Bytes()); got != was {
 				t.Fatalf("a rejected change was written\n was %q\n now %q", was, got)
 			}
@@ -102,7 +102,7 @@ func FuzzSetBody(f *testing.F) {
 		if err != nil {
 			return
 		}
-		head := string(d.bom) + string(d.open) + string(d.front) + string(d.closeDelimiter)
+		head := string(d.bom) + string(d.front.open) + string(d.front.text) + string(d.front.closeDelimiter)
 		if err := d.SetBody(body); err != nil {
 			return
 		}

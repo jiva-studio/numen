@@ -161,7 +161,7 @@ func setAddress(ctx context.Context, vault Vault, link Link, key, value string) 
 	if err != nil {
 		return err
 	}
-	if err := doc.SetScalar(key, value); err != nil {
+	if err := doc.Frontmatter().SetScalar(key, value); err != nil {
 		return err
 	}
 	content := doc.Bytes()

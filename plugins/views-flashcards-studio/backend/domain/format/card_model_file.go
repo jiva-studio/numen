@@ -45,14 +45,14 @@ func (f *CardModelFile) WriteIdentifier(identifier string) (bool, error) {
 // Fields returns the fields the card model currently declares, in declaration
 // order.
 func (f *CardModelFile) Fields() []string {
-	names, _ := f.doc.List(fieldsKey)
+	names, _ := f.doc.Frontmatter().List(fieldsKey)
 	return names
 }
 
 // SetFields writes the fields the card model declares from now on. Every other key
 // of the frontmatter is left as the bytes it arrived as.
 func (f *CardModelFile) SetFields(names []string) error {
-	return f.doc.SetList(fieldsKey, names)
+	return f.doc.Frontmatter().SetList(fieldsKey, names)
 }
 
 // RenameField renames one declared field in place. It returns ErrNoSuchField when the card

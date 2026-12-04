@@ -263,7 +263,7 @@ func rewriteNote(
 		// link it holds is left reaching nothing.
 		return linkDangling, nil
 	}
-	inBlock, err := doc.RedirectLinks(address, destination)
+	inBlock, err := doc.Links().Redirect(address, destination)
 	if isUneditable(err) {
 		// A frontmatter that cannot be changed a key at a time is never
 		// written, and the link it holds is left reaching nothing.

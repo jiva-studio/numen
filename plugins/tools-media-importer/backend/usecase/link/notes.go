@@ -66,11 +66,11 @@ func (n *Notes) createNoteAs(ctx context.Context, vault domain.VaultID, folder s
 		return Link{}, err
 	}
 	// gomutants:disable-next-line BRANCH_IF reason="SetScalar on valid frontmatter keys of a new document cannot fail"
-	if err := errors.Join(doc.SetScalar(typeKey, string(NoteType)), doc.SetScalar(urlKey, string(parsed))); err != nil {
+	if err := errors.Join(doc.Frontmatter().SetScalar(typeKey, string(NoteType)), doc.Frontmatter().SetScalar(urlKey, string(parsed))); err != nil {
 		return Link{}, err
 	}
 	if title != "" {
-		if err := doc.SetTitle(title); err != nil {
+		if err := doc.Frontmatter().SetTitle(title); err != nil {
 			return Link{}, err
 		}
 	}
@@ -81,7 +81,7 @@ func (n *Notes) createNoteAs(ctx context.Context, vault domain.VaultID, folder s
 		return Link{}, err
 	} else if ok {
 		// gomutants:disable-next-line BRANCH_IF reason="SetScalar on a valid frontmatter key of a new document cannot fail"
-		if err := doc.SetScalar(pageKey, getAddress(n.pluginID, page)); err != nil {
+		if err := doc.Frontmatter().SetScalar(pageKey, getAddress(n.pluginID, page)); err != nil {
 			return Link{}, err
 		}
 	}

@@ -12,7 +12,7 @@ import (
 // after `#` are preserved, and so is everything else.
 // A note whose frontmatter block is never closed returns ErrUnterminated and is unchanged.
 func (d *Document) RedirectProse(from domain.Address, to string) (int, error) {
-	if d.isUnterminated {
+	if d.front.isUnterminated {
 		return 0, ErrUnterminated
 	}
 	// A wikilink ends at the first `[` or `]`, so a target holding one would be no link.

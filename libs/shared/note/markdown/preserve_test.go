@@ -115,13 +115,13 @@ func TestWhatTheApplicationDoesNotOwnIsCachedVerbatim(t *testing.T) {
 		for at, write := range writes {
 			switch write {
 			case "title":
-				err = doc.SetTitle(rapid.SampledFrom([]string{
+				err = doc.Frontmatter().SetTitle(rapid.SampledFrom([]string{
 					"Entropy", "TCP/IP", "a: b", "  spaced  ", "многословие",
 				}).Draw(t, "title"))
 			case "id":
-				err = doc.SetIdentifier(listIdentifiers()[at%len(listIdentifiers())])
+				err = doc.Frontmatter().SetIdentifier(listIdentifiers()[at%len(listIdentifiers())])
 			case "fields":
-				err = doc.SetList("fields", rapid.SliceOfN(rapid.SampledFrom([]string{
+				err = doc.Frontmatter().SetList("fields", rapid.SliceOfN(rapid.SampledFrom([]string{
 					"Height", "Weight", "Shoulder height",
 				}), 0, 3).Draw(t, "names"))
 			case "body":
@@ -186,24 +186,24 @@ func TestAnOwnedKeyReadsBackAsItWasSaved(t *testing.T) {
 		}), 0, 3).Draw(t, "names")
 		identifier := rapid.SampledFrom(listIdentifiers()).Draw(t, "id")
 
-		if err := doc.SetTitle(title); err != nil {
+		if err := doc.Frontmatter().SetTitle(title); err != nil {
 			return
 		}
-		if err := doc.SetIdentifier(identifier); err != nil {
+		if err := doc.Frontmatter().SetIdentifier(identifier); err != nil {
 			return
 		}
-		if err := doc.SetList("fields", names); err != nil {
+		if err := doc.Frontmatter().SetList("fields", names); err != nil {
 			return
 		}
 
-		if got, target := doc.GetTitle(); got != strings.TrimSpace(title) || !target {
+		if got, target := doc.Frontmatter().GetTitle(); got != strings.TrimSpace(title) || !target {
 			t.Fatalf("a note written as %q is called %q", title, got)
 		}
-		if got, targetVal := doc.GetIdentifier(); got != identifier || !targetVal {
+		if got, targetVal := doc.Frontmatter().GetIdentifier(); got != identifier || !targetVal {
 			t.Fatalf("a note stamped %q carries %q", identifier, got)
 		}
 		// A key written no names at all is a key the note does not carry.
-		got, targetItem := doc.List("fields")
+		got, targetItem := doc.Frontmatter().List("fields")
 		if targetItem != (len(names) > 0) || !equal(got, names) {
 			t.Fatalf("a note written the fields %v holds %v, %v", names, got, targetItem)
 		}

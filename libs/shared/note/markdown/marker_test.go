@@ -41,7 +41,7 @@ func TestAMarkerRoundTrips(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := doc.AddLink(domain.Link{
+	if err := doc.Links().Add(domain.Link{
 		Target: domain.ParseAddress("B"), Role: domain.RoleJump, Marker: domain.MarkerArrow,
 	}); err != nil {
 		t.Fatal(err)
@@ -61,7 +61,7 @@ func TestARecordWithoutAMarkerWritesNoMarkerKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := doc.AddLink(domain.Link{Target: domain.ParseAddress("B"), Role: domain.RoleJump}); err != nil {
+	if err := doc.Links().Add(domain.Link{Target: domain.ParseAddress("B"), Role: domain.RoleJump}); err != nil {
 		t.Fatal(err)
 	}
 	if got := string(doc.Bytes()); strings.Contains(got, "marker") {
@@ -75,7 +75,7 @@ func TestAnEntryWithAnUnknownMarkerIsNotRewritten(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = doc.SetLink(domain.Link{Target: domain.ParseAddress("B"), Role: domain.RoleJump})
+	err = doc.Links().Set(domain.Link{Target: domain.ParseAddress("B"), Role: domain.RoleJump})
 	if !errors.Is(err, markdown.ErrNotOwned) {
 		t.Fatalf("err = %v, want ErrNotOwned", err)
 	}
@@ -91,7 +91,7 @@ func TestSetLinkReplacesTheRecordOfATargetAndType(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := doc.SetLink(domain.Link{
+	if err := doc.Links().Set(domain.Link{
 		Target: domain.ParseAddress("B"), Role: domain.RoleJump, Type: "requires", Marker: domain.MarkerArrow,
 	}); err != nil {
 		t.Fatal(err)
@@ -114,7 +114,7 @@ func TestSetLinkKeepsAnEmptyLabelWithAMarker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := doc.SetLink(domain.Link{
+	if err := doc.Links().Set(domain.Link{
 		Target: domain.ParseAddress("B"), Role: domain.RoleJump, Marker: domain.MarkerArrow,
 	}); err != nil {
 		t.Fatal(err)
@@ -130,7 +130,7 @@ func TestSetLinkFindsARecordOfAnotherAddress(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := doc.SetLink(
+	if err := doc.Links().Set(
 		domain.Link{Target: domain.ParseAddress("B"), Role: domain.RoleJump},
 		domain.ParseAddress("notes/B"),
 	); err != nil {
@@ -148,7 +148,7 @@ func TestRemoveLinkAddressesATypeAndKeepsTheOthers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	removed, err := doc.RemoveLink(domain.LinkKey{Target: domain.ParseAddress("B")})
+	removed, err := doc.Links().Remove(domain.LinkKey{Target: domain.ParseAddress("B")})
 	if err != nil || removed != 1 {
 		t.Fatalf("removed %d, err %v", removed, err)
 	}
@@ -169,7 +169,7 @@ func TestRemoveTargetLinksRemovesEntriesOfEveryType(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		removed, err := doc.RemoveTargetLinks(domain.ParseAddress("B"), role)
+		removed, err := doc.Links().RemoveTarget(domain.ParseAddress("B"), role)
 		if err != nil || removed != tc.removed {
 			t.Errorf("role %q: removed %d, err %v", role, removed, err)
 		}
@@ -184,7 +184,7 @@ func TestRemoveTargetLinksRemovesBlockWithLastEntry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if removed, err := doc.RemoveTargetLinks(domain.ParseAddress("B"), ""); err != nil || removed != 2 {
+	if removed, err := doc.Links().RemoveTarget(domain.ParseAddress("B"), ""); err != nil || removed != 2 {
 		t.Fatalf("removed %d, err %v", removed, err)
 	}
 	if got := string(doc.Bytes()); got != "---\ntitle: A\n---\nbody\n" {

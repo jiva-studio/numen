@@ -33,7 +33,7 @@ func (v *Vault) AddLinks(ctx context.Context, additions []host.LinkAddition) ([]
 		positions := groups[from]
 		stat, err := v.editLinks(ctx, from, additions[positions[0]].Baseline, func(doc *notesmarkdown.Document) error {
 			for _, i := range positions {
-				if err := doc.AddLink(additions[i].Link); err != nil {
+				if err := doc.Links().Add(additions[i].Link); err != nil {
 					return err
 				}
 			}
@@ -71,7 +71,7 @@ func (v *Vault) UpdateLinks(
 	v.world.mu.Lock()
 	defer v.world.mu.Unlock()
 	return v.editLinks(ctx, from, baseline, func(doc *notesmarkdown.Document) error {
-		changed, err := doc.UpdateLink(to, change)
+		changed, err := doc.Links().Update(to, change)
 		if err != nil {
 			return err
 		}
@@ -90,7 +90,7 @@ func (v *Vault) RemoveLinks(
 	v.world.mu.Lock()
 	defer v.world.mu.Unlock()
 	return v.editLinks(ctx, from, baseline, func(doc *notesmarkdown.Document) error {
-		removed, err := doc.RemoveTargetLinks(to, role)
+		removed, err := doc.Links().RemoveTarget(to, role)
 		if err != nil {
 			return err
 		}

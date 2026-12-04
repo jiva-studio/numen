@@ -155,7 +155,7 @@ func writeTitle(content []byte, title string, exact bool) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := doc.SetTitle(title); err != nil {
+	if err := doc.Frontmatter().SetTitle(title); err != nil {
 		return nil, err
 	}
 	return doc.Bytes(), nil
@@ -167,7 +167,7 @@ func writeLinks(content []byte, links []domain.Link) ([]byte, error) {
 		return nil, err
 	}
 	for _, link := range links {
-		if err := doc.AddLink(link); err != nil {
+		if err := doc.Links().Add(link); err != nil {
 			return nil, err
 		}
 	}

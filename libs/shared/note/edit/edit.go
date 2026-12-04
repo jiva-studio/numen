@@ -170,12 +170,12 @@ func (e Edit) getExpectedStat(path string, on domain.FileStat, looked error) (do
 }
 
 func (e Edit) addIdentifier(doc *markdown.Document) error {
-	if _, carried := doc.GetIdentifier(); carried || e.ShouldOverwrite {
+	if _, carried := doc.Frontmatter().GetIdentifier(); carried || e.ShouldOverwrite {
 		return nil
 	}
 	identifier, err := ulid.NewGenerator(e.Entropy).NewID(e.Clock.Now())
 	if err != nil {
 		return err
 	}
-	return doc.SetIdentifier(identifier)
+	return doc.Frontmatter().SetIdentifier(identifier)
 }

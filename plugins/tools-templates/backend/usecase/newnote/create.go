@@ -211,7 +211,7 @@ func (r render) getContent(ctx context.Context) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalidNote, err)
 	}
-	if err := doc.SetIdentifier(r.data.ID); err != nil {
+	if err := doc.Frontmatter().SetIdentifier(r.data.ID); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalidNote, err)
 	}
 	return doc.Bytes(), nil

@@ -180,20 +180,20 @@ func writeSettings(doc *markdown.Document, p, was review.Preset) error {
 			continue
 		}
 		// gomutants:disable-next-line BRANCH_IF reason="Setting primitive frontmatter values on a parsed preset document does not fail."
-		if err := doc.SetValue(one.key, one.value); err != nil {
+		if err := doc.Frontmatter().SetValue(one.key, one.value); err != nil {
 			return err
 		}
 	}
 	if maps.Equal(p.Load, was.Load) {
 		return nil
 	}
-	entries, mapping := doc.ListEntryNames(loadKey)
+	entries, mapping := doc.Frontmatter().ListEntryNames(loadKey)
 	// A `load` written in any form other than a week of days belongs to the user
 	// and is kept unchanged.
 	if !mapping {
 		return nil
 	}
-	return doc.SetMapping(loadKey, readShares(entries, p.Load, was.Load))
+	return doc.Frontmatter().SetMapping(loadKey, readShares(entries, p.Load, was.Load))
 }
 
 func writeByDate(doc *markdown.Document, p, was review.Preset) error {
@@ -201,9 +201,9 @@ func writeByDate(doc *markdown.Document, p, was review.Preset) error {
 		return nil
 	}
 	if p.By.IsZero() {
-		return doc.SetScalar(byDateKey, "")
+		return doc.Frontmatter().SetScalar(byDateKey, "")
 	}
-	return doc.SetDay(byDateKey, p.By)
+	return doc.Frontmatter().SetDay(byDateKey, p.By)
 }
 
 func readShares(entries []string, load, read map[time.Weekday]int) []markdown.Entry {

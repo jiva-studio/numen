@@ -82,7 +82,7 @@ func (b brokenWriters) Lock(ctx context.Context, v domain.Vault) (func(), error)
 	return b.VaultWriters.Lock(ctx, v)
 }
 
-func titleHeat(d *markdown.Document) error { return d.SetTitle("Heat") }
+func titleHeat(d *markdown.Document) error { return d.Frontmatter().SetTitle("Heat") }
 
 func (c changeFixture) exists(path string) bool {
 	_, err := os.Stat(filepath.Join(c.vault.Path, filepath.FromSlash(path)))

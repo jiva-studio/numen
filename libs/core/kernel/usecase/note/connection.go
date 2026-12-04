@@ -131,14 +131,14 @@ func (e connectionEditor) setChange(
 		if side == nil {
 			for _, target := range addresses {
 				for _, role := range getConnectionRoles() {
-					if _, err := doc.RemoveLink(domain.LinkKey{Target: target, Role: role, Type: kind}); err != nil {
+					if _, err := doc.Links().Remove(domain.LinkKey{Target: target, Role: role, Type: kind}); err != nil {
 						return err
 					}
 				}
 			}
 			return nil
 		}
-		return doc.SetLink(domain.Link{
+		return doc.Links().Set(domain.Link{
 			Target: addresses[0], Role: side.Role, Type: side.Type, Note: side.Note,
 			Label: side.Label, Marker: side.Marker,
 		}, addresses[1:]...)
