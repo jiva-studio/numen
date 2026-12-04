@@ -13,6 +13,7 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
@@ -60,6 +61,8 @@ func (s *VaultReader) Root() string { return s.root }
 // What the vault's ignore rules name is skipped, and so is the service folder,
 // named separately because its name is a setting and a name without a leading
 // dot must still be skipped.
+// A folder below the root that cannot be listed is skipped and passed to
+// vault.ReportSkippedFolder; a root that cannot be listed fails the walk.
 func (s *VaultReader) WalkFiles(ctx context.Context, fn func(domain.FileStat) error) error {
 	return filepath.WalkDir(s.root, func(p string, d fs.DirEntry, err error) error {
 		if errors.Is(err, fs.ErrNotExist) {
@@ -67,6 +70,12 @@ func (s *VaultReader) WalkFiles(ctx context.Context, fn func(domain.FileStat) er
 			// gone between reading the directory and reaching it is not an
 			// error: the next scan sees whatever it became.
 			return nil
+		}
+		if err != nil && p != s.root && d != nil && d.IsDir() {
+			// A vault at the root of a drive holds folders nobody may list,
+			// such as lost+found or System Volume Information.
+			vault.ReportSkippedFolder(ctx, s.getRelPath(p))
+			return fs.SkipDir
 		}
 		if err != nil {
 			return err
