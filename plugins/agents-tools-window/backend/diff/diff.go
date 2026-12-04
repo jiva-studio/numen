@@ -100,61 +100,210 @@ func splitLines(content string) []string {
 }
 
 func computeEditScript(orig, prop []string) []editItem {
-	table := buildLcsTable(orig, prop)
-	return buildEditScript(orig, prop, table)
+	builder := &editScriptBuilder{script: nil}
+	builder.addDiff(orig, prop)
+	return groupDeletesFirst(builder.script)
 }
 
-func buildLcsTable(orig, prop []string) [][]int {
-	origLen := len(orig)
-	propLen := len(prop)
+type editScriptBuilder struct {
+	script []editItem
+}
 
-	table := make([][]int, origLen+1)
-	for i := range table {
-		table[i] = make([]int, propLen+1)
+func (b *editScriptBuilder) addDiff(orig, prop []string) {
+	prefix := countCommonPrefix(orig, prop)
+	b.addLines(opEqual, orig[:prefix])
+	orig, prop = orig[prefix:], prop[prefix:]
+
+	suffix := countCommonSuffix(orig, prop)
+	tail := orig[len(orig)-suffix:]
+	orig, prop = orig[:len(orig)-suffix], prop[:len(prop)-suffix]
+
+	b.addMiddle(orig, prop)
+	b.addLines(opEqual, tail)
+}
+
+func (b *editScriptBuilder) addMiddle(orig, prop []string) {
+	x, y, found := findMiddleSnake(orig, prop)
+	if !found {
+		b.addLines(opDelete, orig)
+		b.addLines(opInsert, prop)
+		return
 	}
+	b.addDiff(orig[:x], prop[:y])
+	b.addDiff(orig[x:], prop[y:])
+}
 
-	for i := origLen - 1; i >= 0; i-- {
-		for j := propLen - 1; j >= 0; j-- {
-			if orig[i] == prop[j] {
-				table[i][j] = table[i+1][j+1] + 1
-			} else {
-				table[i][j] = max(table[i+1][j], table[i][j+1])
+func (b *editScriptBuilder) addLines(kind editKind, lines []string) {
+	for _, line := range lines {
+		b.script = append(b.script, editItem{kind: kind, text: line})
+	}
+}
+
+func countCommonPrefix(orig, prop []string) int {
+	limit := min(len(orig), len(prop))
+	count := 0
+	for count < limit && orig[count] == prop[count] {
+		count++
+	}
+	return count
+}
+
+func countCommonSuffix(orig, prop []string) int {
+	limit := min(len(orig), len(prop))
+	count := 0
+	for count < limit && orig[len(orig)-1-count] == prop[len(prop)-1-count] {
+		count++
+	}
+	return count
+}
+
+// snakeSearch runs Myers' forward and reverse searches at once and keeps one
+// furthest-reaching row per direction, so a search over n and m lines takes
+// O(n+m) memory instead of the O(n·m) of an LCS table.
+type snakeSearch struct {
+	orig      []string
+	prop      []string
+	delta     int
+	offset    int
+	isOdd     bool
+	forward   []int
+	reverse   []int
+	fwdStart  int
+	fwdEnd    int
+	backStart int
+	backEnd   int
+}
+
+func findMiddleSnake(orig, prop []string) (int, int, bool) {
+	if len(orig) == 0 || len(prop) == 0 {
+		return 0, 0, false
+	}
+	search := newSnakeSearch(orig, prop)
+	for d := range search.offset {
+		if x, y, found := search.stepForward(d); found {
+			return x, y, true
+		}
+		if x, y, found := search.stepReverse(d); found {
+			return x, y, true
+		}
+	}
+	return 0, 0, false
+}
+
+func newSnakeSearch(orig, prop []string) *snakeSearch {
+	maxD := (len(orig) + len(prop) + 1) / 2
+	forward := make([]int, 2*maxD+2)
+	reverse := make([]int, 2*maxD+2)
+	for i := range forward {
+		forward[i] = -1
+		reverse[i] = -1
+	}
+	forward[maxD+1] = 0
+	reverse[maxD+1] = 0
+	delta := len(orig) - len(prop)
+	return &snakeSearch{
+		orig:      orig,
+		prop:      prop,
+		delta:     delta,
+		offset:    maxD,
+		isOdd:     delta%2 != 0,
+		forward:   forward,
+		reverse:   reverse,
+		fwdStart:  0,
+		fwdEnd:    0,
+		backStart: 0,
+		backEnd:   0,
+	}
+}
+
+func (s *snakeSearch) stepForward(d int) (int, int, bool) {
+	for k := -d + s.fwdStart; k <= d-s.fwdEnd; k += 2 {
+		x := findDiagonalStart(s.forward, s.offset+k, k, d)
+		y := x - k
+		for x < len(s.orig) && y < len(s.prop) && s.orig[x] == s.prop[y] {
+			x++
+			y++
+		}
+		s.forward[s.offset+k] = x
+		switch {
+		case x > len(s.orig):
+			s.fwdEnd += 2
+		case y > len(s.prop):
+			s.fwdStart += 2
+		case s.isOdd && s.hasReverseOverlap(k, x):
+			return x, y, true
+		}
+	}
+	return 0, 0, false
+}
+
+func (s *snakeSearch) stepReverse(d int) (int, int, bool) {
+	n, m := len(s.orig), len(s.prop)
+	for k := -d + s.backStart; k <= d-s.backEnd; k += 2 {
+		x := findDiagonalStart(s.reverse, s.offset+k, k, d)
+		y := x - k
+		for x < n && y < m && s.orig[n-x-1] == s.prop[m-y-1] {
+			x++
+			y++
+		}
+		s.reverse[s.offset+k] = x
+		switch {
+		case x > n:
+			s.backEnd += 2
+		case y > m:
+			s.backStart += 2
+		case !s.isOdd:
+			if fx, fy, found := s.findForwardOverlap(k, x); found {
+				return fx, fy, true
 			}
 		}
 	}
-	return table
+	return 0, 0, false
 }
 
-func buildEditScript(orig, prop []string, table [][]int) []editItem {
-	origLen := len(orig)
-	propLen := len(prop)
-	var script []editItem
-	i, j := 0, 0
+func (s *snakeSearch) hasReverseOverlap(k, x int) bool {
+	index := s.offset + s.delta - k
+	if index < 0 || index >= len(s.reverse) || s.reverse[index] == -1 {
+		return false
+	}
+	return x >= len(s.orig)-s.reverse[index]
+}
 
-	for i < origLen && j < propLen {
-		switch {
-		case orig[i] == prop[j]:
-			script = append(script, editItem{kind: opEqual, text: orig[i]})
-			i++
-			j++
-		case table[i+1][j] >= table[i][j+1]:
-			script = append(script, editItem{kind: opDelete, text: orig[i]})
-			i++
-		default:
-			script = append(script, editItem{kind: opInsert, text: prop[j]})
-			j++
+func (s *snakeSearch) findForwardOverlap(k, x int) (int, int, bool) {
+	index := s.offset + s.delta - k
+	if index < 0 || index >= len(s.forward) || s.forward[index] == -1 {
+		return 0, 0, false
+	}
+	fx := s.forward[index]
+	if fx < len(s.orig)-x {
+		return 0, 0, false
+	}
+	return fx, fx - (index - s.offset), true
+}
+
+func findDiagonalStart(row []int, index, k, d int) int {
+	if k == -d || (k != d && row[index-1] < row[index+1]) {
+		return row[index+1]
+	}
+	return row[index-1] + 1
+}
+
+func groupDeletesFirst(script []editItem) []editItem {
+	grouped := make([]editItem, 0, len(script))
+	var inserts []editItem
+	for _, item := range script {
+		switch item.kind {
+		case opDelete:
+			grouped = append(grouped, item)
+		case opInsert:
+			inserts = append(inserts, item)
+		case opEqual:
+			grouped = append(grouped, inserts...)
+			inserts = inserts[:0]
+			grouped = append(grouped, item)
 		}
 	}
-
-	for i < origLen {
-		script = append(script, editItem{kind: opDelete, text: orig[i]})
-		i++
-	}
-	for j < propLen {
-		script = append(script, editItem{kind: opInsert, text: prop[j]})
-		j++
-	}
-	return script
+	return append(grouped, inserts...)
 }
 
 type hunkCollector struct {
