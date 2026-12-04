@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/chunking"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
@@ -105,6 +106,7 @@ func (u Scan) run(
 		return vaultreading.ScanResult{}, err
 	}
 
+	res.Unreadable = walk.skippedFolders
 	group := u.newGroup(v, &res, onProgress)
 	observed, err := u.indexChanged(ctx, walk, &group, &res)
 	if err != nil {
@@ -130,12 +132,14 @@ func (u Scan) run(
 }
 
 // vaultWalk is what a scan has read of a vault before it saves a note: the reader of its files, the
-// files found, the file stats the index holds, and the paths of the notes to cut again.
+// files found, the file stats the index holds, the paths of the notes to cut again, and how many folders it
+// could not list.
 type vaultWalk struct {
-	reader     vaultport.VaultReader
-	found      []domain.FileStat
-	recognized map[string]domain.FileStat
-	recutPaths map[string]bool
+	reader         vaultport.VaultReader
+	found          []domain.FileStat
+	recognized     map[string]domain.FileStat
+	recutPaths     map[string]bool
+	skippedFolders int
 }
 
 func (u Scan) readWalk(ctx context.Context, v domain.Vault) (vaultWalk, error) {
@@ -152,7 +156,7 @@ func (u Scan) readWalk(ctx context.Context, v domain.Vault) (vaultWalk, error) {
 	if err != nil {
 		return vaultWalk{}, fmt.Errorf("the index of %s cannot be read: %w", v.Name, err)
 	}
-	found, err := walkVault(ctx, reader)
+	found, skippedFolders, err := walkVault(ctx, reader)
 	if err != nil {
 		return vaultWalk{}, err
 	}
@@ -160,7 +164,9 @@ func (u Scan) readWalk(ctx context.Context, v domain.Vault) (vaultWalk, error) {
 	if err != nil {
 		return vaultWalk{}, err
 	}
-	return vaultWalk{reader: reader, found: found, recognized: recognized, recutPaths: recutPaths}, nil
+	return vaultWalk{
+		reader: reader, found: found, recognized: recognized, recutPaths: recutPaths, skippedFolders: skippedFolders,
+	}, nil
 }
 
 func (u Scan) getRecutPaths(ctx context.Context, v domain.Vault) (map[string]bool, error) {
@@ -179,16 +185,18 @@ func (u Scan) getRecutPaths(ctx context.Context, v domain.Vault) (map[string]boo
 	return recutPaths, nil
 }
 
-func walkVault(ctx context.Context, reader vaultport.VaultReader) ([]domain.FileStat, error) {
+func walkVault(ctx context.Context, reader vaultport.VaultReader) ([]domain.FileStat, int, error) {
 	var found []domain.FileStat
+	skippedFolders := 0
+	ctx = vault.WithSkippedFolders(ctx, func(string) { skippedFolders++ })
 	if err := reader.WalkFiles(ctx, func(ref domain.FileStat) error {
 		found = append(found, ref)
 		return nil
 	}); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	slices.SortFunc(found, func(a, b domain.FileStat) int { return b.ModTime.Compare(a.ModTime) })
-	return found, nil
+	return found, skippedFolders, nil
 }
 
 func (u Scan) newGroup(v domain.Vault, res *vaultreading.ScanResult, onProgress func(vaultreading.ScanResult)) grouper {
