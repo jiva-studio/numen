@@ -39,7 +39,7 @@ func closeAfterFlush(
 	retry func(),
 ) bool {
 	s.hide()
-	if flush(ctx) {
+	if flush(context.WithoutCancel(ctx)) {
 		return true
 	}
 	s.show()

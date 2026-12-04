@@ -29,10 +29,7 @@ func (r *CloseRequests) flush(ctx context.Context, isFinal bool, flush func(cont
 	for {
 		attempt, isOwner := r.join(isFinal)
 		if isOwner {
-			bound, cancel := context.WithTimeout(ctx, closeTimeout)
-			isFlushed := flush(bound)
-			cancel()
-			r.finish(attempt, isFlushed)
+			r.runFlush(ctx, attempt, flush)
 		} else {
 			<-attempt.ready
 		}
@@ -58,4 +55,12 @@ func (r *CloseRequests) finish(attempt *closeAttempt, isFlushed bool) {
 	attempt.isFlushed = isFlushed
 	r.current = nil
 	close(attempt.ready)
+}
+
+func (r *CloseRequests) runFlush(ctx context.Context, attempt *closeAttempt, flush func(context.Context) bool) {
+	isFlushed := false
+	defer func() { r.finish(attempt, isFlushed) }()
+	bound, cancel := context.WithTimeout(ctx, closeTimeout)
+	defer cancel()
+	isFlushed = flush(bound)
 }

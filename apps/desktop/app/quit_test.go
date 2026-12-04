@@ -445,3 +445,22 @@ func TestHandleWindowClosingKeepsTheVaultOpenUntilTheLastWindow(t *testing.T) {
 		t.Errorf("the last close closed the vault %d times and kept it open %d times in all, want 1 and 1", final.getSettledCount(), keepOpen.getSettledCount())
 	}
 }
+
+// contextVault flushes only while the context it is given is live.
+type contextVault struct{}
+
+func (contextVault) FlushPending(ctx context.Context) bool         { return ctx.Err() == nil }
+func (contextVault) FlushPendingKeepOpen(ctx context.Context) bool { return ctx.Err() == nil }
+func (contextVault) CanQuit() bool                                 { return false }
+
+func TestWindowCloseFlushesAfterTheApplicationContextIsCancelled(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	if !closeWindow(ctx, contextVault{}, makeScreen().sight(), func(context.Context) bool {
+		t.Error("a flushed vault was waited on for an answer")
+		return false
+	}, noRetry(t)) {
+		t.Fatal("the cancelled application context stopped the flush of the closing window")
+	}
+}

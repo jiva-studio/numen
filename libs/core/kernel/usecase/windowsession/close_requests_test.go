@@ -126,3 +126,22 @@ func TestACloseFlushEndsAtTheCloseTimeoutWhenAPageDoesNotAnswer(t *testing.T) {
 		t.Errorf("the silent page was asked until %v, want the close timeout", end)
 	}
 }
+
+func TestCloseRequestsAfterAPanickingFlushRunTheirOwn(t *testing.T) {
+	var requests CloseRequests
+	func() {
+		defer func() {
+			if recover() == nil {
+				t.Fatal("the flush did not panic")
+			}
+		}()
+		requests.flush(t.Context(), true, func(context.Context) bool { panic("page flush failed") })
+	}()
+
+	next := startFlush(t, func(ctx context.Context) bool {
+		return requests.flush(ctx, true, func(context.Context) bool { return true })
+	})
+	if !receiveFlush(t, next) {
+		t.Error("the close request after a panicking flush was not flushed")
+	}
+}
