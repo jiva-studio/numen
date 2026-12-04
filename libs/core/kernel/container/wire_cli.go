@@ -189,11 +189,11 @@ func openCLISearchSource(i cliIndex, ctx context.Context, v domain.Vault, vaultD
 		return sourceAccess{}, err
 	}
 	embedder, why := openCLIEmbedder(i.closers, i.openSource, ctx)
-	reportSearchFallback(i.report, why)
+	reportError(i.report, why)
 	return embedder, nil
 }
 
-func reportSearchFallback(errorHandler window.ErrorHandler, err error) {
+func reportError(errorHandler window.ErrorHandler, err error) {
 	if err != nil && errorHandler != nil {
 		errorHandler(err)
 	}
