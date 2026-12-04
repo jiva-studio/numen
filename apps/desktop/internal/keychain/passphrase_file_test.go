@@ -361,3 +361,25 @@ func TestAHeaderWithTheDefaultCostIsRead(t *testing.T) {
 		t.Errorf("readHeader = %+v, %v, want the default cost", params, err)
 	}
 }
+
+func TestAFailedChangeToAPassphraseKeepsThePlaintextMode(t *testing.T) {
+	useNoKeychain(t)
+	dir := t.TempDir()
+	store := newTestStore(dir)
+	if err := store.SetKey(t.Context(), entryName, seedValue); err != nil {
+		t.Fatal(err)
+	}
+	canceled := errors.New("the prompt was canceled")
+
+	err := store.ChangeFileMode(t.Context(), func() { store.UsePassphraseFile(failingSource{err: canceled}) })
+
+	if !errors.Is(err, canceled) {
+		t.Fatalf("ChangeFileMode = %v, want the prompt error", err)
+	}
+	if state, stateErr := store.GetFileState(t.Context()); stateErr != nil || state.Mode != FileModePlaintext {
+		t.Errorf("mode = %d (%v) after the file was not written, want plaintext (%d) as the file is", state.Mode, stateErr, FileModePlaintext)
+	}
+	if got, getErr := store.GetKey(t.Context(), entryName); getErr != nil || got != seedValue {
+		t.Errorf("GetKey = %q, %v, want the seed of the plaintext file", got, getErr)
+	}
+}

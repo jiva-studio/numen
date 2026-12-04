@@ -544,3 +544,57 @@ func TestRecoverVault_SendsNothingForAFileThatIsNotDownloadedWhoseBodyTheServerL
 	}
 	checkStillListed(t, phone, "Books/Guide.pdf", row)
 }
+
+func readSharedHead(t *testing.T, c *synctest.Computer, path string) *syncv1.StoredRevision {
+	t.Helper()
+	row, isThere := c.GetFileRow(t, source, path)
+	if !isThere {
+		t.Fatalf("no record of %s", path)
+	}
+	head, isThere := readHead(t, c, source, readFileID(t, row))
+	if !isThere {
+		t.Fatalf("server holds no head of %s", path)
+	}
+	return head
+}
+
+func TestRecoverVault_SendsANoteOfASharedFolderWithTheShareRoot(t *testing.T) {
+	t.Parallel()
+	p := newFirst(t)
+	p.a.Connect(t, source)
+	p.a.WriteNote(source, "Food/Soup.md", "carrots")
+	syncVault(t, p.a, source)
+	if err := p.a.CreateShare(t.Context(), source, "Food"); err != nil {
+		t.Fatal(err)
+	}
+	p.a.WriteNote(source, "Food/Bread.md", "flour")
+	syncVault(t, p.a, source)
+	before := readSharedHead(t, p.a, "Food/Bread.md")
+	if len(before.GetRevision().GetShareRootId()) != 16 {
+		t.Fatalf("the head of Food/Bread.md has share root %x before the recovery, want the share", before.GetRevision().GetShareRootId())
+	}
+	records, err := p.a.State.ReadRecords(t.Context(), source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range records {
+		if records[i].Path == "Food/Bread.md" {
+			records[i].HeadRev, records[i].Version = []byte("a head the server lost"), records[i].Version+1
+		}
+	}
+	if err := p.a.State.WriteRecords(t.Context(), source, records); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := usecase.NewRecoverVault(p.a.RestoreDeps()).Execute(t.Context(), source); err != nil {
+		t.Fatal(err)
+	}
+
+	after := readSharedHead(t, p.a, "Food/Bread.md")
+	if bytes.Equal(after.GetRevId(), before.GetRevId()) {
+		t.Fatal("the recovery did not send Food/Bread.md again")
+	}
+	if got, want := after.GetRevision().GetShareRootId(), before.GetRevision().GetShareRootId(); !bytes.Equal(got, want) {
+		t.Errorf("the recovered head of Food/Bread.md has share root %x, want %x of the share of Food", got, want)
+	}
+}

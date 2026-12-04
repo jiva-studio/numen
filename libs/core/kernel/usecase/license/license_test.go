@@ -1,6 +1,7 @@
 package license_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -238,5 +239,36 @@ func TestActivateRejectsNonActiveProviderStatus(t *testing.T) {
 	})
 	if !errors.Is(err, license.ErrExpired) {
 		t.Fatalf("Activate() error = %v, want ErrExpired", err)
+	}
+}
+
+func TestListRevalidatesAStaleLicenseAfterTheRequestEnds(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 11, 18, 12, 0, 0, 0, time.UTC)
+	validator := &fakeValidator{
+		activateResult:  license.ActivationResult{Provider: "creem", InstanceID: "li_7", Status: license.StatusActive},
+		validateResult:  license.ValidationResult{Status: license.StatusActive},
+		validateStarted: make(chan struct{}),
+	}
+	clock := &fakeClock{now: now}
+	deps := licenseusecase.NewDeps(
+		&fakeDeclarations{plugins: syncPlugins()}, newFakeKeyStore(), validator,
+		fakeMachine{fingerprint: "fp-local", instanceName: "akd-laptop"}, clock, newFakeChangeHub(),
+	)
+	if _, err := licenseusecase.NewActivate(deps).Execute(t.Context(), licenseusecase.ActivateRequest{LicenseID: "sync", Key: "CREEM-ABCD-814A"}); err != nil {
+		t.Fatalf("Activate() error = %v", err)
+	}
+	clock.set(now.Add(2 * time.Hour))
+	request, answered := context.WithCancel(t.Context())
+	answered()
+
+	if _, err := licenseusecase.NewList(deps).Execute(request); err != nil {
+		t.Fatalf("List() error = %v", err)
+	}
+
+	select {
+	case <-validator.validateStarted:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the stale license was not revalidated: the check ended with the request that listed it")
 	}
 }
