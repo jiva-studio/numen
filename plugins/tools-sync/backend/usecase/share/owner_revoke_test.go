@@ -81,10 +81,10 @@ func TestSyncVault_RotatesTheKeyOfTheSharedFolderAfterTheOwnerRevokesTheirPhone(
 		t.Fatalf("log head = %v at epoch %d, want a ROTATE at epoch 1", head.GetKind(), head.GetEpoch())
 	}
 	phoneCrypto := w.phone.ShareDeps().Crypto
-	if _, err := phoneCrypto.OpenData(t.Context(), domainshare.GetOwnerBodyContext(shareID, 1), entries[0].GetOwnerBody()); err != nil {
+	if _, err := phoneCrypto.OpenData(t.Context(), domainshare.GetOwnerBodyContext(shareID, 1), entries[0].GetEncOwnerBody()); err != nil {
 		t.Fatalf("the phone cannot open the key of epoch 0 it held before the revoke: %v", err)
 	}
-	if _, err := phoneCrypto.OpenData(t.Context(), domainshare.GetOwnerBodyContext(shareID, head.GetVersion()), head.GetOwnerBody()); err == nil {
+	if _, err := phoneCrypto.OpenData(t.Context(), domainshare.GetOwnerBodyContext(shareID, head.GetVersion()), head.GetEncOwnerBody()); err == nil {
 		t.Error("the revoked phone opens the key of the rotation")
 	}
 	var epochs []uint32
