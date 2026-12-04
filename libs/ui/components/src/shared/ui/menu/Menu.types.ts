@@ -2,6 +2,7 @@ import type { VNode } from 'vue'
 import type { Position, Size } from '@/shared/lib/math/geometry'
 import type { MenuItem, MenuTrigger } from './items/item'
 
+/** `bounds` is the area the menu is kept inside: its `viewport` is the browser window when it is null, and its `margin` the space kept clear at its edges. */
 export interface MenuProps {
   items: readonly MenuItem[]
   at: Position
@@ -9,7 +10,6 @@ export interface MenuProps {
   trigger?: MenuTrigger
   current?: string | null
   from?: HTMLElement | SVGElement | null
-  /** The area the menu is kept inside: `viewport` is the browser window when it is null, and `margin` the space kept clear at its edges. */
   bounds?: { viewport?: Size | null; margin?: number }
   hasGroups?: boolean
   asking?: number

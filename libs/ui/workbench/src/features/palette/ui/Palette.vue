@@ -27,9 +27,9 @@ import { PaletteActions } from './palette-actions'
 import { PaletteField } from './palette-field'
 import { PaletteFrame } from './palette-frame'
 import { PaletteResults } from './palette-results'
-import { ACTION_WORDS } from '../lib/actions'
 import { type PaletteItemId } from '../lib/item'
 import { getCommandKeyChord, getShortcuts, isActionsChord } from '../lib/keys'
+import { resolvePaletteWords } from '../lib/words'
 import { useActiveItem } from '../model/activeItem'
 import { usePaletteKeys } from '../model/keys'
 import { useMultiPick } from '../model/multiPick'
@@ -93,14 +93,7 @@ defineSlots<{
 /* ---------------------------------- State --------------------------------- */
 const uid = useId()
 
-/** The words the caller gave, over the ones a palette says when it is given none. */
-const shown = computed(() => ({
-  name: 'Palette',
-  placeholder: 'Search',
-  crumb: '',
-  actions: ACTION_WORDS,
-  ...props.words,
-}))
+const shown = computed(() => resolvePaletteWords(props.words))
 
 const field = useTemplateRef<InstanceType<typeof PaletteField>>('field')
 
