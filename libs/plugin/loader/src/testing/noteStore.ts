@@ -1,4 +1,4 @@
-import type { NoteBuffer } from '../hosting/types'
+import type { NoteBuffer } from '../hosting'
 
 /** The window's store of open notes, reduced to what a view reads, recording the ids it opens and closes. */
 export type NoteStore = NoteBuffer & { readonly opened: string[]; readonly closed: string[] }
