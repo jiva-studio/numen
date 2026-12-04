@@ -689,6 +689,79 @@ describe('reloading a note', () => {
   })
 })
 
+describe('navigating a tab that holds text the vault does not have', () => {
+  const navigate = async (notes: ReturnType<typeof openNotes>, id: string, next: string) => {
+    await notes.flushPending(id)
+    notes.reload(id, next)
+    await settle()
+  }
+
+  it('keeps the text of a stale tab when it navigates to another note', async () => {
+    const { core, files, wrote } = fake()
+    files.set('Entropy.md', 'one')
+    files.set('Enthalpy.md', 'heat content')
+    const notes = openNotes(core, { limits: quick })
+    notes.open('Entropy.md')
+    await settle()
+    notes.setBody('Entropy.md', 'mine')
+    files.set('Entropy.md', 'theirs')
+    notes.save('Entropy.md')
+    await settle()
+    expect(notes.getOpenNote('Entropy.md').state).toBe('stale')
+
+    await navigate(notes, 'Entropy.md', 'Enthalpy.md')
+
+    expect(notes.getOpenNote('Entropy.md')).toMatchObject({
+      path: 'Entropy.md',
+      body: 'mine',
+      state: 'stale',
+    })
+    expect(notes.stale('Entropy.md')?.says).toBe('saving paused: the note changed on disk')
+    expect(wrote).toHaveLength(1)
+  })
+
+  it('keeps the unsaved text of a gone tab when it navigates to another note', async () => {
+    const { core, files, wrote } = fake()
+    files.set('Entropy.md', 'one')
+    files.set('Enthalpy.md', 'heat content')
+    const notes = openNotes(core, { limits: quick })
+    notes.open('Entropy.md')
+    await settle()
+    files.delete('Entropy.md')
+    notes.applyPathChanges(['Entropy.md'])
+    await settle()
+    notes.setBody('Entropy.md', 'mine')
+    await settle()
+    expect(notes.getOpenNote('Entropy.md').state).toBe('gone')
+
+    await navigate(notes, 'Entropy.md', 'Enthalpy.md')
+
+    expect(notes.getOpenNote('Entropy.md')).toMatchObject({
+      path: 'Entropy.md',
+      body: 'mine',
+      state: 'gone',
+    })
+    expect(wrote).toEqual([])
+  })
+
+  it('moves a clean tab to the other note', async () => {
+    const { core, files } = fake()
+    files.set('Entropy.md', 'one')
+    files.set('Enthalpy.md', 'heat content')
+    const notes = openNotes(core, { limits: quick })
+    notes.open('Entropy.md')
+    await settle()
+
+    await navigate(notes, 'Entropy.md', 'Enthalpy.md')
+
+    expect(notes.getOpenNote('Entropy.md')).toMatchObject({
+      path: 'Enthalpy.md',
+      body: 'heat content',
+      state: 'clean',
+    })
+  })
+})
+
 describe('a reader of one open note', () => {
   /** Two notes open, each with a computed that counts how often it is evaluated. */
   const createReaders = async () => {
