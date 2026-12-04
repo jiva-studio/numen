@@ -75,3 +75,25 @@ func TestDetectMovesFindsNoRemovalForAnAbsentFileWhenAFileWithItsNameInAnotherCa
 		t.Errorf("after the delay moves = %+v, removals = %+v, want neither for a file the vault lists as absent", waited.Moves, waited.Removals)
 	}
 }
+
+func TestDetectMovesFindsNoRemovalForAnIgnoredFileWhenAFileWithItsNameInAnotherCaseAppears(t *testing.T) {
+	df := newDetectFixture()
+	record := makeDetectRecord(1, "Notes/Plan.md", "buy milk")
+	df.files.statErr["Notes/Plan.md"] = host.ErrNotANote
+	df.state.sightings["Notes/plan.md"] = makeSettledSnapshot(df.clock.now, "call the bank")
+	df.files.stats["Notes/plan.md"] = domain.FileStat{Path: "Notes/plan.md", Size: int64(len("call the bank"))}
+	in := transfer.ScanInput{VaultID: "v1", Records: []transfer.FileRecord{record}}
+
+	if _, err := df.uc.Execute(t.Context(), in); err != nil {
+		t.Fatal(err)
+	}
+	df.clock.now = df.clock.now.Add(df.delay)
+	waited, err := df.uc.Execute(t.Context(), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(waited.Moves) != 0 || len(waited.Removals) != 0 {
+		t.Errorf("after the delay moves = %+v, removals = %+v, want neither for a file the vault ignores", waited.Moves, waited.Removals)
+	}
+}
