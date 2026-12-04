@@ -18,7 +18,7 @@ func TestRemoveTempFilesKeepsAHiddenFileWithoutATarget(t *testing.T) {
 		"Delta/.photo.jpg.31415":  "half a jpeg",
 		"Delta/.Nile.md.2718281":  "# Nile\n\nHalf of a sa",
 		"Delta/.env.1":            "TOKEN=1",
-		"Delta/.config.2024":      "colour = green",
+		"Delta/.config.2024":      "color = green",
 		"Delta/.map.jpg.16180339": "a map whose picture is gone",
 	})
 
