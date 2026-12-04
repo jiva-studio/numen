@@ -2380,9 +2380,9 @@ body > footer a:hover {
 
 .promo-lightbox__frame {
   position: relative;
-  width: min(92vw, calc(88dvh * 16 / 9));
+  width: fit-content;
+  max-width: 92vw;
   max-height: 88dvh;
-  aspect-ratio: 16 / 9;
   border: 1px solid var(--border-strong);
   border-radius: 1rem;
   overflow: hidden;
@@ -2392,9 +2392,10 @@ body > footer a:hover {
 
 .promo-lightbox__video {
   display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
+  width: auto;
+  height: auto;
+  max-width: calc(92vw - 2px);
+  max-height: calc(88dvh - 2px);
 }
 
 .promo-lightbox__close {
