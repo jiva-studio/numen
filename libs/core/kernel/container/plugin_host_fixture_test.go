@@ -9,7 +9,10 @@ import (
 
 func newPluginHost(t *testing.T, target string, dirs ...string) *TestPlugins {
 	t.Helper()
-	execution, preferences, endpoints, err := NewPluginHost("", NewResources(), func(error) {}, target, dirs...)
+	res := NewResources()
+	management, supervision := NewPluginRoles(GetClock(res), target, dirs...)
+	OpenPluginAccount(res, management, supervision).Follow(t.Context())
+	execution, preferences, endpoints, err := NewPluginHost("", res, management, supervision, func(error) {})
 	if err != nil {
 		t.Fatal(err)
 	}

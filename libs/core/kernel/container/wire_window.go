@@ -6,6 +6,7 @@ import (
 	"io"
 
 	indexnote "github.com/jiva-studio/numen/libs/core/kernel/adapter/index/note"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostevents"
 	settingsadapter "github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 	windowconnection "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
@@ -100,7 +101,7 @@ func openWindowPlugins(
 	install pluginInstall, exec *PluginExecution, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts, db *vaultwiring.Index, openSource vaultwiring.SourceOpener,
 ) windowwiring.Plugins {
 	tasks := run.NewTasks()
-	exec.Runtime.SetOnFailureCleared(func(string) { settingsDeps.PluginChanges.Signal() })
+	exec.Runtime.SetOnFailureCleared(hostevents.NewFailureClearing(settingsDeps.PluginChanges).SignalCleared)
 	reportDependencies(exec.Watch.dependencyReporter, tasks, vaultDeps.RecordLog)
 	openPluginWork(install, exec, tasks)
 	connectionwiring.SetModelCalls(getConnectionPlugins(install, exec), settingsDeps, vaultDeps, run.NewConnectionNoticeTasks(tasks).Execute)

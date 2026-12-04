@@ -13,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/cli"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/none"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/work"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/appstate"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
@@ -23,6 +24,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/embedchunks"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
 	vaults "github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/check"
@@ -55,7 +57,7 @@ type stubSession struct {
 	Indexed        func(ctx context.Context, options cli.IndexOptions) (cli.IndexRun, error)
 	PluginCommands func() cli.PluginCommands
 	closes         *closeList
-	failures       []string
+	failed         []work.Task
 }
 
 // closeList is what a test session closes, last opened first.
@@ -64,7 +66,11 @@ type closeList struct{ fns []func() error }
 func (l *closeList) add(closer func() error) { l.fns = append(l.fns, closer) }
 
 func (d stubSession) session() cli.Session {
-	return cli.NewSession(d.OpenVaults, d.OpenIndexed, d.GetPluginCommands, d.Close)
+	tasks := run.NewTasks()
+	for _, task := range d.failed {
+		tasks.Set(task)
+	}
+	return cli.NewSession(d.OpenVaults, d.OpenIndexed, d.GetPluginCommands, tasks, d.Close)
 }
 
 func (d stubSession) OpenVaults() (cli.Vaults, error) {
@@ -88,15 +94,15 @@ func (d stubSession) GetPluginCommands() cli.PluginCommands {
 	return d.PluginCommands()
 }
 
-func (d stubSession) Close() ([]string, error) {
+func (d stubSession) Close() error {
 	var err error
 	if d.closes == nil {
-		return d.failures, nil
+		return nil
 	}
 	for _, closeOne := range slices.Backward(d.closes.fns) {
 		err = errors.Join(err, closeOne())
 	}
-	return d.failures, err
+	return err
 }
 
 var errNotProvided = errors.New("the test provided no such part")

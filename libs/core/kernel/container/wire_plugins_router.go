@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostevents"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/license"
@@ -31,9 +32,9 @@ import (
 )
 
 func reportDependencies(watch dependencyReporter, tasks *run.Tasks, record func(domainlogs.Entry)) {
-	show := run.NewDependencyTasks(tasks)
+	show := hostevents.NewDependencyReport(run.NewDependencyTasks(tasks), watch.CancelDependency)
 	watch.ObserveDependencies(func(req manifest.DependencyRequirement, status plugindomain.DependencyStatus) {
-		show.Execute(req, status, func() { watch.CancelDependency(req) })
+		show.Report(req, status)
 		supervision.RecordDependencyStatus(record, req.ID, status)
 	})
 }
@@ -69,14 +70,11 @@ const pluginGracePeriod = 2 * time.Second
 // errSafeMode is an installation started in safe mode, which starts no plugin.
 var errSafeMode = errors.New("numen is running in safe mode")
 
-// NewPluginHost creates and initializes a plugin host for the target and search directories on the installation clock.
+// NewPluginHost initializes the plugin roles NewPluginRoles created and connects them to their consumers.
 // The host provisions the dependencies the plugins declare. The host is returned also when the discovery of the
 // plugins failed, with the failure. report receives the problems the host meets outside a call, such as a failed
 // shutdown of a plugin.
-func NewPluginHost(indexPath string, res *Resources, report func(error), target string, dirs ...string) (*PluginExecution, *PluginPreferences, *PluginEndpoints, error) {
-	management, supervision := NewPluginRoles(GetClock(res), target, dirs...)
-	supervision.Account = openAccount(res)
-	requireAccount(management, supervision.Account)
+func NewPluginHost(indexPath string, res *Resources, management *PluginManagement, supervision *PluginSupervision, report func(error)) (*PluginExecution, *PluginPreferences, *PluginEndpoints, error) {
 	err := InitializePluginRoles(indexPath, res, management, supervision, report)
 	exec, prefs, endpoints := CreatePluginHost(management, supervision)
 	return exec, prefs, endpoints, err

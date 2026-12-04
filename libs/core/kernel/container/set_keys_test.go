@@ -55,8 +55,10 @@ func TestSetKeys_PublishesThePresenceOfTheReplacementStore(t *testing.T) {
 	identity.NewPublishPresence(openAccount(res), sink, refresh).Follow(t.Context())
 
 	SetKeys(res, memoryKeys{"identity": "record"})
+	GetIdentityProgress(res).NotifyChange()
 
 	testsupport.WaitFor(t, func() bool { return sink.isMet() && refresh.getCount() > 0 })
 	SetKeys(res, memoryKeys{})
+	GetIdentityProgress(res).NotifyChange()
 	testsupport.WaitFor(t, func() bool { return !sink.isMet() })
 }

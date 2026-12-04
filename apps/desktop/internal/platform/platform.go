@@ -6,6 +6,7 @@
 package platform
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -56,9 +57,12 @@ func NewPluginServices(target string) Installation {
 	passphrase := &keychain.Passphrase{}
 	applyCredentialsFile(store, passphrase)
 	container.SetKeys(res, store)
+	container.GetIdentityProgress(res).NotifyChange()
 	res.KeyFile = keychain.NewKeyFile(store, passphrase)
 	res.Stores.Chains = getChainStore()
-	execution, preferences, endpoints, discoverErr := container.NewPluginHost(GetConfig().IndexPath, res, reportPluginHost, target, dirs...)
+	management, supervision := container.NewPluginRoles(container.GetClock(res), target, dirs...)
+	container.OpenPluginAccount(res, management, supervision).Follow(context.Background())
+	execution, preferences, endpoints, discoverErr := container.NewPluginHost(GetConfig().IndexPath, res, management, supervision, reportPluginHost)
 	reportPluginFailure("discover plugins", discoverErr)
 	container.NewErrorLog(GetConfig(), res, "Numen could not discover its plugins")(discoverErr)
 	cacheRoot, dataRoot := getStorageRoots(runtime.GOOS, os.Getenv, os.UserCacheDir, os.UserHomeDir)
