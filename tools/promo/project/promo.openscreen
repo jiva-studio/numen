@@ -4,17 +4,32 @@
     "id": "proj_7912003e-e6fe-46e4-89b7-7d39638e41ba",
     "title": "Numen Promo",
     "createdAt": "2026-12-03T16:50:15.212202Z",
-    "updatedAt": "2026-12-03T16:50:15.212202Z",
-    "primaryAssetId": "asset_ac5f9616-75ef-408e-8e6b-5967bc33156e"
+    "updatedAt": "2026-12-04T12:26:39.040Z",
+    "primaryAssetId": "asset_7971f6c4-4d3e-4040-84d3-d2eefa8f7fb3"
   },
   "assets": [
+    {
+      "id": "asset_7971f6c4-4d3e-4040-84d3-d2eefa8f7fb3",
+      "kind": "video",
+      "label": "intro-hook.mp4",
+      "originalPath": "assets/cards/intro-hook.mp4",
+      "durationSec": 12.2,
+      "sizeBytes": 9201239,
+      "video": {
+        "codec": "h264",
+        "width": 2560,
+        "height": 1440,
+        "fps": 60
+      },
+      "cameraTrack": null
+    },
     {
       "id": "asset_ac5f9616-75ef-408e-8e6b-5967bc33156e",
       "kind": "video",
       "label": "card-1.mp4",
       "originalPath": "assets/cards/card-1.mp4",
       "durationSec": 1.4,
-      "sizeBytes": 150151,
+      "sizeBytes": 254258,
       "video": {
         "codec": "h264",
         "width": 2560,
@@ -44,7 +59,7 @@
       "label": "card-2.mp4",
       "originalPath": "assets/cards/card-2.mp4",
       "durationSec": 1.2,
-      "sizeBytes": 167604,
+      "sizeBytes": 299535,
       "video": {
         "codec": "h264",
         "width": 2560,
@@ -74,7 +89,7 @@
       "label": "card-3.mp4",
       "originalPath": "assets/cards/card-3.mp4",
       "durationSec": 1.2,
-      "sizeBytes": 107806,
+      "sizeBytes": 195854,
       "video": {
         "codec": "h264",
         "width": 2560,
@@ -104,7 +119,7 @@
       "label": "card-4.mp4",
       "originalPath": "assets/cards/card-4.mp4",
       "durationSec": 1.2,
-      "sizeBytes": 127857,
+      "sizeBytes": 232181,
       "video": {
         "codec": "h264",
         "width": 2560,
@@ -134,7 +149,7 @@
       "label": "card-5.mp4",
       "originalPath": "assets/cards/card-5.mp4",
       "durationSec": 1.2,
-      "sizeBytes": 146060,
+      "sizeBytes": 264382,
       "video": {
         "codec": "h264",
         "width": 2560,
@@ -164,7 +179,7 @@
       "label": "card-6.mp4",
       "originalPath": "assets/cards/card-6.mp4",
       "durationSec": 1.2,
-      "sizeBytes": 105560,
+      "sizeBytes": 188876,
       "video": {
         "codec": "h264",
         "width": 2560,
@@ -178,8 +193,8 @@
       "kind": "video",
       "label": "scene-6.mp4",
       "originalPath": "assets/scenes/scene-6.mp4",
-      "durationSec": 7.166667,
-      "sizeBytes": 3919977,
+      "durationSec": 7.2,
+      "sizeBytes": 8664278,
       "video": {
         "codec": "h264",
         "width": 2560,
@@ -193,8 +208,8 @@
       "kind": "video",
       "label": "card-7.mp4",
       "originalPath": "assets/cards/card-7.mp4",
-      "durationSec": 5,
-      "sizeBytes": 351101,
+      "durationSec": 5.0,
+      "sizeBytes": 973646,
       "video": {
         "codec": "h264",
         "width": 2560,
@@ -208,8 +223,8 @@
       "kind": "audio",
       "label": "voiceover.mp3",
       "originalPath": "assets/audio/voiceover.mp3",
-      "durationSec": 51.5,
-      "sizeBytes": 1237293,
+      "durationSec": 77.15,
+      "sizeBytes": 1853037,
       "audio": {
         "codec": "mp3",
         "sampleRate": 48000,
@@ -222,12 +237,42 @@
       "kind": "audio",
       "label": "music.mp3",
       "originalPath": "assets/audio/music.mp3",
-      "durationSec": 51.5,
-      "sizeBytes": 1236717,
+      "durationSec": 77.15,
+      "sizeBytes": 1853037,
       "audio": {
         "codec": "mp3",
         "sampleRate": 48000,
         "channels": 2
+      },
+      "cameraTrack": null
+    },
+    {
+      "id": "asset_a24fd9b6-1cfb-4005-b842-ba7e3a429789",
+      "kind": "video",
+      "label": "card-books.mp4",
+      "originalPath": "assets/cards/card-books.mp4",
+      "durationSec": 1.2,
+      "sizeBytes": 310288,
+      "video": {
+        "codec": "h264",
+        "width": 2560,
+        "height": 1440,
+        "fps": 60
+      },
+      "cameraTrack": null
+    },
+    {
+      "id": "asset_5b130555-29c0-4f3d-b440-2a3f63e3461d",
+      "kind": "video",
+      "label": "scene-books.mp4",
+      "originalPath": "assets/scenes/scene-books.mp4",
+      "durationSec": 11.933333,
+      "sizeBytes": 13389392,
+      "video": {
+        "codec": "h264",
+        "width": 2560,
+        "height": 1440,
+        "fps": 60
       },
       "cameraTrack": null
     }
@@ -237,12 +282,23 @@
   "timeline": {
     "clips": [
       {
+        "id": "clip_99ef070a-cb35-4972-a5fc-67b5a2f6d660",
+        "assetId": "asset_7971f6c4-4d3e-4040-84d3-d2eefa8f7fb3",
+        "sourceStartSec": 0,
+        "sourceEndSec": 12.2,
+        "timelineStartSec": 0.0,
+        "timelineEndSec": 12.2,
+        "wordRefs": [],
+        "origin": "user",
+        "reason": "Intro - Turn information into knowledge"
+      },
+      {
         "id": "clip_dff88282-6ab7-4661-829b-a8bcc3bd52b3",
         "assetId": "asset_ac5f9616-75ef-408e-8e6b-5967bc33156e",
         "sourceStartSec": 0,
         "sourceEndSec": 1.4,
-        "timelineStartSec": 0,
-        "timelineEndSec": 1.4,
+        "timelineStartSec": 12.2,
+        "timelineEndSec": 13.6,
         "wordRefs": [],
         "origin": "user",
         "reason": "Title 1 - Write your notes"
@@ -252,8 +308,8 @@
         "assetId": "asset_78e39a54-4fb3-4fa5-93f1-bcf65fe21c25",
         "sourceStartSec": 0,
         "sourceEndSec": 4.85,
-        "timelineStartSec": 1.4,
-        "timelineEndSec": 6.25,
+        "timelineStartSec": 13.6,
+        "timelineEndSec": 18.45,
         "wordRefs": [],
         "origin": "user",
         "reason": "Scene 1 - Write your notes"
@@ -263,8 +319,8 @@
         "assetId": "asset_94f77abf-e039-433c-8989-b6560a61c3d3",
         "sourceStartSec": 0,
         "sourceEndSec": 1.2,
-        "timelineStartSec": 6.25,
-        "timelineEndSec": 7.45,
+        "timelineStartSec": 18.45,
+        "timelineEndSec": 19.65,
         "wordRefs": [],
         "origin": "user",
         "reason": "Title 2 - Navigate by meaning"
@@ -274,8 +330,8 @@
         "assetId": "asset_d27abce9-c749-4f04-b3df-ce7aac551547",
         "sourceStartSec": 0,
         "sourceEndSec": 6.933333,
-        "timelineStartSec": 7.45,
-        "timelineEndSec": 14.383333,
+        "timelineStartSec": 19.65,
+        "timelineEndSec": 26.583333,
         "wordRefs": [],
         "origin": "user",
         "reason": "Scene 2 - Navigate by meaning"
@@ -285,8 +341,8 @@
         "assetId": "asset_208d300c-0a53-4fc1-b5a0-db209ee6cfb4",
         "sourceStartSec": 0,
         "sourceEndSec": 1.2,
-        "timelineStartSec": 14.383333,
-        "timelineEndSec": 15.583333,
+        "timelineStartSec": 26.583333,
+        "timelineEndSec": 27.783333,
         "wordRefs": [],
         "origin": "user",
         "reason": "Title 3 - Ask your vault"
@@ -296,8 +352,8 @@
         "assetId": "asset_d8d7caa2-8b38-4f4a-900a-160eda44b2b0",
         "sourceStartSec": 0,
         "sourceEndSec": 6.133333,
-        "timelineStartSec": 15.583333,
-        "timelineEndSec": 21.716666,
+        "timelineStartSec": 27.783333,
+        "timelineEndSec": 33.916666,
         "wordRefs": [],
         "origin": "user",
         "reason": "Scene 3 - Ask your vault"
@@ -307,8 +363,8 @@
         "assetId": "asset_61e7ee5e-d8d0-477e-89cc-dc46f7996bad",
         "sourceStartSec": 0,
         "sourceEndSec": 1.2,
-        "timelineStartSec": 21.716666,
-        "timelineEndSec": 22.916666,
+        "timelineStartSec": 33.916666,
+        "timelineEndSec": 35.116666,
         "wordRefs": [],
         "origin": "user",
         "reason": "Title 4 - Control your vault"
@@ -318,8 +374,8 @@
         "assetId": "asset_f3d7cf88-c363-4218-9929-f14030f87cbb",
         "sourceStartSec": 0,
         "sourceEndSec": 10.183333,
-        "timelineStartSec": 22.916666,
-        "timelineEndSec": 33.099999,
+        "timelineStartSec": 35.116666,
+        "timelineEndSec": 45.299999,
         "wordRefs": [],
         "origin": "user",
         "reason": "Scene 4 - Control your vault"
@@ -329,8 +385,8 @@
         "assetId": "asset_dbbd97b8-5b90-4dac-a3a9-5c9b548c1934",
         "sourceStartSec": 0,
         "sourceEndSec": 1.2,
-        "timelineStartSec": 33.099999,
-        "timelineEndSec": 34.299999,
+        "timelineStartSec": 45.299999,
+        "timelineEndSec": 46.499999,
         "wordRefs": [],
         "origin": "user",
         "reason": "Title 5 - Listen & transcribe"
@@ -340,19 +396,41 @@
         "assetId": "asset_3ed5c2b4-92bf-405e-9c81-1aa682e1a1f1",
         "sourceStartSec": 0,
         "sourceEndSec": 4.116667,
-        "timelineStartSec": 34.299999,
-        "timelineEndSec": 38.416666,
+        "timelineStartSec": 46.499999,
+        "timelineEndSec": 50.616666,
         "wordRefs": [],
         "origin": "user",
         "reason": "Scene 5 - Listen & transcribe"
+      },
+      {
+        "id": "clip_69ab15d1-551d-4d8e-9355-bf5c25edbca1",
+        "assetId": "asset_a24fd9b6-1cfb-4005-b842-ba7e3a429789",
+        "sourceStartSec": 0,
+        "sourceEndSec": 1.2,
+        "timelineStartSec": 50.616666,
+        "timelineEndSec": 51.816666,
+        "wordRefs": [],
+        "origin": "user",
+        "reason": "Title - Read & search books"
+      },
+      {
+        "id": "clip_dca61bbb-66b5-4d31-9f10-56b1e68c02ae",
+        "assetId": "asset_5b130555-29c0-4f3d-b440-2a3f63e3461d",
+        "sourceStartSec": 0,
+        "sourceEndSec": 11.933333,
+        "timelineStartSec": 51.816666,
+        "timelineEndSec": 63.749999,
+        "wordRefs": [],
+        "origin": "user",
+        "reason": "Scene - Read & search books"
       },
       {
         "id": "clip_08d09341-1ee7-4627-9f1e-945d93eb8d3c",
         "assetId": "asset_1384f753-3121-4903-8733-b66526c57c3d",
         "sourceStartSec": 0,
         "sourceEndSec": 1.2,
-        "timelineStartSec": 38.416666,
-        "timelineEndSec": 39.616666,
+        "timelineStartSec": 63.749999,
+        "timelineEndSec": 64.949999,
         "wordRefs": [],
         "origin": "user",
         "reason": "Title 6 - Make it yours"
@@ -361,9 +439,9 @@
         "id": "clip_175315a3-6842-43e9-8a27-497248521de1",
         "assetId": "asset_46e70953-a7a8-40e5-9c5f-c2ca0198001e",
         "sourceStartSec": 0,
-        "sourceEndSec": 7.166667,
-        "timelineStartSec": 39.616666,
-        "timelineEndSec": 46.783333,
+        "sourceEndSec": 7.2,
+        "timelineStartSec": 64.949999,
+        "timelineEndSec": 72.149999,
         "wordRefs": [],
         "origin": "user",
         "reason": "Scene 6 - Make it yours"
@@ -372,9 +450,9 @@
         "id": "clip_931a1e84-3e7c-4539-80ea-227439ca579c",
         "assetId": "asset_b993f661-6095-4e4b-8e9e-9c8a7d951e5a",
         "sourceStartSec": 0,
-        "sourceEndSec": 5,
-        "timelineStartSec": 46.783333,
-        "timelineEndSec": 51.783333,
+        "sourceEndSec": 5.0,
+        "timelineStartSec": 72.149999,
+        "timelineEndSec": 77.149999,
         "wordRefs": [],
         "origin": "user",
         "reason": "Outro - Numen"
@@ -394,10 +472,10 @@
       "id": "audio_a4aa4849-306e-4e66-87f4-01ef62ec7bec",
       "trackId": "audio_a4aa4849-306e-4e66-87f4-01ef62ec7bec",
       "startMs": 0,
-      "endMs": 51500,
+      "endMs": 77150,
       "assetId": "asset_a02ca9c7-60b5-48f4-b457-2c48c29bf4f9",
       "kind": "voiceover",
-      "durationSec": 51.5,
+      "durationSec": 77.149999,
       "offsetMs": 0,
       "gainDb": 0,
       "loop": false,
@@ -411,10 +489,10 @@
       "id": "audio_3b8db840-50cc-4f89-9dc6-96897e42aefc",
       "trackId": "audio_3b8db840-50cc-4f89-9dc6-96897e42aefc",
       "startMs": 0,
-      "endMs": 51500,
+      "endMs": 77150,
       "assetId": "asset_3d23fee4-0cfb-4dc2-853f-1c50ded42095",
       "kind": "music",
-      "durationSec": 51.5,
+      "durationSec": 77.149999,
       "offsetMs": 0,
       "gainDb": -9,
       "loop": false,
