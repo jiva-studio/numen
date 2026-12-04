@@ -87,10 +87,10 @@ func TestFlacDurationAndRead(t *testing.T) {
 	}
 }
 
-// declareFlacSamples rewrites the 36-bit sample count that STREAMINFO packs
-// after rate, channels and bits, 18 bytes into the file.
 func declareFlacSamples(raw []byte, count uint64) []byte {
 	out := bytes.Clone(raw)
+	// STREAMINFO packs the 36-bit sample count after rate, channels and bits,
+	// 18 bytes into the file.
 	packed := binary.BigEndian.Uint64(out[18:])
 	binary.BigEndian.PutUint64(out[18:], packed&^(1<<36-1)|count)
 	return out
