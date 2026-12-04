@@ -8,6 +8,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
 
@@ -62,7 +63,7 @@ func TestOneWalkOfAVaultRunsAtATime(t *testing.T) {
 	target := newBlockedWalk()
 	readers := blockedWalks{reader: target}
 	db := openIndex(t)
-	v := domain.Vault{ID: "one", Path: t.TempDir()}
+	v := vaulttest.NewVault(t, nil)
 
 	isDone := make(chan error, 2)
 	first, second := scanner(readers, db), scanner(readers, db)
@@ -94,7 +95,7 @@ func TestWalksIntoTwoIndexesDoNotWaitOnEachOther(t *testing.T) {
 	t.Parallel()
 	target := newBlockedWalk()
 	readers := blockedWalks{reader: target}
-	v := domain.Vault{ID: "one", Path: t.TempDir()}
+	v := vaulttest.NewVault(t, nil)
 
 	isDone := make(chan error, 2)
 	for _, db := range []*scanIndex{openIndex(t), openIndex(t)} {
