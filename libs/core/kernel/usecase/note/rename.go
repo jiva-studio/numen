@@ -146,13 +146,9 @@ func (u Move) WriteFilenameAsTitle(ctx context.Context, v domain.Vault, path str
 	switch {
 	case errors.Is(err, errFilenameNamesIt):
 		return nil
-	case errors.Is(err, markdown.ErrUnreadable),
-		errors.Is(err, markdown.ErrInline),
-		errors.Is(err, markdown.ErrUnterminated),
-		errors.Is(err, markdown.ErrAnchored):
+	case isUneditable(err):
 		// A note whose frontmatter cannot be read is never written, and its
-		// file is renamed like any other. These four are the whole of what a
-		// frontmatter that cannot be changed a key at a time answers with.
+		// file is renamed like any other.
 		return nil
 	}
 	return err

@@ -16,7 +16,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
-	"github.com/jiva-studio/numen/libs/shared/note/markdown"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/noteport"
@@ -280,9 +279,7 @@ func TestAMoveNothingPointsAtAsksNothingAboutLinks(t *testing.T) {
 // the file stays at its new path.
 func TestAMoveThatFailsAfterTheFileLandedReturnsWhatFailed(t *testing.T) {
 	boom := errors.New("the vault would not do it")
-	unterminated := "---\nlinks:\n  - to: physics/Entropy.md\n    role: parent\n# Heat\n"
 	for name, c := range map[string]struct {
-		before     func(t *testing.T, c changeFixture)
 		parts      func(c changeFixture) moveParts
 		want       error
 		isRepaired bool
@@ -325,14 +322,6 @@ func TestAMoveThatFailsAfterTheFileLandedReturnsWhatFailed(t *testing.T) {
 			},
 			want: boom,
 		},
-		"the note holding the link opens a frontmatter block it never closes": {
-			before: func(t *testing.T, c changeFixture) {
-				t.Helper()
-				c.overwrite(t, "physics/Heat.md", unterminated)
-			},
-			parts: func(changeFixture) moveParts { return moveParts{} },
-			want:  markdown.ErrUnterminated,
-		},
 		"the index cannot be updated": {
 			parts: func(changeFixture) moveParts {
 				return moveParts{hasIndex: true, index: func(context.Context, domain.Vault, []string) error { return boom }}
@@ -343,9 +332,6 @@ func TestAMoveThatFailsAfterTheFileLandedReturnsWhatFailed(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			c2 := openLinkedVault(t)
-			if c.before != nil {
-				c.before(t, c2)
-			}
 			before := c2.read(t, "physics/Heat.md")
 
 			res, err := c2.moveOf(c.parts(c2)).Execute(t.Context(), c2.vault, "physics/Entropy.md", "archive/Thermodynamics.md")
@@ -549,19 +535,28 @@ func TestAMoveNamesTheNoteItCouldNotRead(t *testing.T) {
 	}
 }
 
-// A note whose frontmatter is written on one line cannot be repaired a key at a
-// time, and is not written.
-func TestANoteWithInlineFrontmatterIsReportedAndNotSaved(t *testing.T) {
-	c := openLinkedVault(t)
-	inline := "---\n{title: Heat, links: []}\n---\n# Heat\n"
-	c.overwrite(t, "physics/Heat.md", inline)
+// A note whose frontmatter cannot be changed a key at a time is reported as
+// dangling, and is not written.
+func TestANoteWithUneditableFrontmatterIsReportedAndNotSaved(t *testing.T) {
+	for name, heat := range map[string]string{
+		"written on one line": "---\n{title: Heat, links: []}\n---\n# Heat\n",
+		"never closed":        "---\nlinks:\n  - to: physics/Entropy.md\n    role: parent\n# Heat\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := openLinkedVault(t)
+			c.overwrite(t, "physics/Heat.md", heat)
 
-	_, err := c.move().Execute(t.Context(), c.vault, "physics/Entropy.md", "archive/Thermodynamics.md")
-	if !errors.Is(err, markdown.ErrInline) {
-		t.Fatalf("got %v", err)
-	}
-	if got := c.read(t, "physics/Heat.md"); got != inline {
-		t.Errorf("the note was written:\n%s", got)
+			res, err := c.move().Execute(t.Context(), c.vault, "physics/Entropy.md", "archive/Thermodynamics.md")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(res.Dangling, []string{"physics/Heat.md"}) {
+				t.Errorf("the notes left with a link to nothing are %v", res.Dangling)
+			}
+			if got := c.read(t, "physics/Heat.md"); got != heat {
+				t.Errorf("the note was written:\n%s", got)
+			}
+		})
 	}
 }
 
