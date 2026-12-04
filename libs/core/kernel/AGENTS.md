@@ -36,7 +36,7 @@ Each check is a folder of `tools/checks/structure/go`.
 
 | The rule                                                                 | The check           |
 | ------------------------------------------------------------------------ | ------------------- |
-| The core does not access the machine: no `os`, no filesystem, no network | `go/machine-access` |
+| The core does not access the machine: no `os`, no filesystem, no network, also not through a library of `libs/` that imports one | `go/machine-access` |
 | Nothing reads the machine's clock — an instant is passed as an argument  | `go/machine-clock`  |
 | Nothing logs                                                             | `go/loggers`        |
 
