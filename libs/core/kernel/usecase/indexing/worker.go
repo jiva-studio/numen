@@ -269,8 +269,7 @@ type Session struct {
 	pending map[string]domain.Vault
 }
 
-// newSession directs the writes committed to w to v before its first scan starts.
-func newSession(w *Worker, v domain.Vault) *Session {
+func newVaultSession(w *Worker, v domain.Vault) *Session {
 	signals := w.wakes.Load().getVaultWakes(v.ID)
 	w.wakes.Store(signals)
 	return &Session{host: w, signals: signals, vault: v}
@@ -281,7 +280,7 @@ func newSession(w *Worker, v domain.Vault) *Session {
 func (w *Worker) OpenSession(v domain.Vault) (
 	run func(ctx context.Context, rebuild bool, read ReadNotes), reportVersionsChanged func(v domain.Vault, path string),
 ) {
-	session := newSession(w, v)
+	session := newVaultSession(w, v)
 	return session.Run, session.ReportVersionsChanged
 }
 

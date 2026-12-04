@@ -81,7 +81,7 @@ func newPass(
 		Quiet:       time.Hour,
 		CreateTimer: time.After,
 	})
-	session := newSession(worker, v)
+	session := newVaultSession(worker, v)
 	return &testPass{pass: worker.newPass(session, false), worker: worker, session: session}
 }
 
@@ -464,7 +464,7 @@ func TestAWakeForNotesIsLeftOnceWhateverTheNumberOfChanges(t *testing.T) {
 func TestVersionChangeRequestsExtractionOfTheFileAgain(t *testing.T) {
 	worker := NewWorker(Config{Quiet: time.Hour, CreateTimer: time.After})
 	v := domain.Vault{ID: "v1"}
-	session := newSession(worker, v)
+	session := newVaultSession(worker, v)
 
 	session.ReportVersionsChanged(v, "books/scan.pdf")
 	session.ReportVersionsChanged(v, "books/scan.pdf")
