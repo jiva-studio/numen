@@ -206,12 +206,14 @@ func (u Refresh) Execute(ctx context.Context, v domain.Vault, paths []string) (R
 		return RefreshResult{}, fmt.Errorf("the moved files of %s cannot be followed: %w", v.Name, err)
 	}
 	recorded := make(map[string]*ledgerEntry)
-	run := refreshRun{
-		v: v, reader: reader, group: &group, recorded: recorded, edited: edited, renamed: renamed, res: &res,
-	}
+	run := refreshRun{v: v, reader: reader, group: &group, recorded: recorded, edited: edited, res: &res}
 	for _, path := range paths {
 		if err := ctx.Err(); err != nil {
 			return res, err
+		}
+		if renamed[path] {
+			res.Removed = append(res.Removed, path)
+			continue
 		}
 		if err := u.refreshPath(ctx, &run, path); err != nil {
 			return res, err
@@ -249,16 +251,11 @@ type refreshRun struct {
 	group    *grouper
 	recorded map[string]*ledgerEntry
 	edited   map[string]bool
-	renamed  map[string]bool
 	res      *RefreshResult
 }
 
 func (u Refresh) refreshPath(ctx context.Context, run *refreshRun, path string) error {
 	v, reader, group, recorded, res := run.v, run.reader, run.group, run.recorded, run.res
-	if run.renamed[path] {
-		res.Removed = append(res.Removed, path)
-		return nil
-	}
 	ref, isNote := u.statNote(ctx, reader, path, res)
 	if !isNote {
 		return nil
