@@ -15,17 +15,13 @@ import (
 
 // Process is the side of a plugin process the host sees: the ports it listens on, the ready line on
 // standard output that reports them, standard input whose end means the host is gone, and the signals
-// that stop it. The exported fields are set before the first call.
+// that stop it. The exported fields are set before the first call: Listen binds Port, 0 for a free one; a nil
+// Stdout writes no ready line and a nil Stdin is never watched; a nil ListenTCP opens with net.ListenConfig.
 type Process struct {
-	// Port is the port Listen binds; 0 binds a free one.
-	Port int
-	// Stdout receives the ready line; nil writes none.
-	Stdout io.Writer
-	// Stdin is watched for its end; nil is never watched.
-	Stdin io.Reader
-	// Signals are the signals NotifySignals delivers.
-	Signals []os.Signal
-	// ListenTCP opens a loopback TCP listener on address; nil uses net.ListenConfig.
+	Port      int
+	Stdout    io.Writer
+	Stdin     io.Reader
+	Signals   []os.Signal
 	ListenTCP func(ctx context.Context, address string) (net.Listener, error)
 
 	listener   net.Listener
@@ -39,7 +35,8 @@ type listenerPort struct {
 	port int
 }
 
-var errDuplicateListener = errors.New("the listener is already open")
+// ErrDuplicateListener is the failure of OpenListener for a name it opened before.
+var ErrDuplicateListener = errors.New("the listener is already open")
 
 // Listen binds 127.0.0.1 on Port once and returns the bound port; a later call returns the same port.
 func (p *Process) Listen(ctx context.Context) (int, error) {
@@ -73,7 +70,7 @@ func (p *Process) GetPort() int {
 	return p.Port
 }
 
-// CloseListener closes the listener Listen bound; a listener already closed is not an error.
+// CloseListener returns nil when the listener Listen bound was already closed.
 func (p *Process) CloseListener() error {
 	if err := p.listener.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
 		return fmt.Errorf("close listener: %w", err)
@@ -86,7 +83,7 @@ func (p *Process) CloseListener() error {
 func (p *Process) OpenListener(name string) (net.Listener, error) {
 	for _, entry := range p.listeners {
 		if entry.name == name {
-			return nil, fmt.Errorf("open listener %s: %w", name, errDuplicateListener)
+			return nil, fmt.Errorf("open listener %s: %w", name, ErrDuplicateListener)
 		}
 	}
 	ln, err := p.listenTCP(context.Background(), "127.0.0.1:0")
