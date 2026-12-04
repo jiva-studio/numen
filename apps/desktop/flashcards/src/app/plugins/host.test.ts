@@ -191,7 +191,9 @@ describe('createShellHost', () => {
     expect(cards.host.vault.vaults?.getState()).toStrictEqual(services.vaults.getState())
     expect(bar.host.ui.window?.getState()).toStrictEqual(services.window.getState())
     expect(cards.host.ui.commands?.getIds()).toStrictEqual(services.commands.getIds())
-    expect(cards.host.work.backgroundTasks?.watch(() => undefined)).toBe(NOTHING)
+    const watch = vi.spyOn(services.backgroundTasks, 'watch')
+    cards.host.work.backgroundTasks?.watch(() => undefined)
+    expect(watch).toHaveBeenCalledOnce()
     expect(cards.host.work.connections).toBeDefined()
   })
 
