@@ -278,3 +278,63 @@ func TestARefreshReindexesANoteMovedAndEditedToTheSameSizeAndTime(t *testing.T) 
 		}
 	}
 }
+
+func listIndexedPaths(t *testing.T, db *scanIndex, v domain.Vault) []string {
+	t.Helper()
+	stats, err := db.NoteQueries().GetFileStats(t.Context(), v.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	paths := make([]string, 0, len(stats))
+	for path := range stats {
+		paths = append(paths, path)
+	}
+	slices.Sort(paths)
+	return paths
+}
+
+func TestRefreshFollowsACaseOnlyRename(t *testing.T) {
+	t.Parallel()
+	refresh, db, v := newRefresh(t, map[string]string{
+		"Entropy.md": entropyNote,
+		"Index.md":   "# Index\n\nSee [[Entropy]].\n",
+	})
+	source, after := getNoteSourceID(t, db, v, "Entropy.md"), getFeedSeq(t, db, v)
+
+	moveFile(t, v, "Entropy.md", "entropy.md")
+	if _, err := os.Stat(filepath.Join(v.Path, "Entropy.md")); err != nil {
+		t.Skip("the file system is case-sensitive: the old name is gone after the rename, which only a case-insensitive one (APFS, NTFS) keeps finding")
+	}
+	if _, err := refresh.Execute(t.Context(), v, []string{"Entropy.md", "entropy.md"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, want := listIndexedPaths(t, db, v), []string{"Index.md", "entropy.md"}; !slices.Equal(got, want) {
+		t.Errorf("one note on disk, the index holds %v, want %v", got, want)
+	}
+	backlinks, err := db.NoteQueries().ListBacklinks(t.Context(), v.ID, "entropy.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(backlinks) != 1 || backlinks[0].From != "Index.md" {
+		t.Errorf("the renamed note has backlinks %+v, want the one from Index.md", backlinks)
+	}
+	assertOneMove(t, db, v, after, "entropy.md", source)
+}
+
+func TestRefreshKeepsTwoNotesThatDifferOnlyInCase(t *testing.T) {
+	t.Parallel()
+	refresh, db, v := newRefresh(t, map[string]string{"Entropy.md": entropyNote})
+	if _, err := os.Stat(filepath.Join(v.Path, "entropy.md")); err == nil {
+		t.Skip("the file system is case-insensitive: Entropy.md and entropy.md are one file there")
+	}
+
+	writeFile(t, v, "entropy.md", "# entropy\n\nA second note.\n")
+	if _, err := refresh.Execute(t.Context(), v, []string{"entropy.md"}); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, want := listIndexedPaths(t, db, v), []string{"Entropy.md", "entropy.md"}; !slices.Equal(got, want) {
+		t.Errorf("two notes on disk, the index holds %v, want %v", got, want)
+	}
+}
