@@ -131,8 +131,11 @@ export interface WriteLimits {
 
 export const DEFAULT_WRITE_LIMITS: WriteLimits = { quiet: 800, bound: 5000 }
 
-/** A tab as it opens: nothing read yet, and the first read issued. */
-export const openTab = (path: string): Transition => ({
+/**
+ * A tab as it opens: nothing read yet, and the first read issued. A tab reloaded under the same id
+ * starts past its previous generation, so a read still in flight for the previous note is stale.
+ */
+export const openTab = (path: string, reading = 1): Transition => ({
   tab: {
     path,
     savedText: null,
@@ -143,8 +146,8 @@ export const openTab = (path: string): Transition => ({
     isDeleted: false,
     isStale: false,
     since: null,
-    reading: 1,
+    reading,
     error: null,
   },
-  effects: [{ kind: 'read', path, generation: 1 }],
+  effects: [{ kind: 'read', path, generation: reading }],
 })
