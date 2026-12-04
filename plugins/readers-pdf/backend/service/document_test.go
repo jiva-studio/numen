@@ -122,3 +122,49 @@ func newDocumentServer(t *testing.T, vault *hosttest.Vault) *DocumentServer {
 	t.Helper()
 	return NewDocumentServer(newReader(t, vault, hosttest.NewTexts("vault", testsupport.PluginID)))
 }
+
+func TestGetDocumentReturnsTheStatOfTheFile(t *testing.T) {
+	vault := hosttest.New("vault")
+	vault.WriteFile("books/tiny.pdf", string(testsupport.ReadFixture(t, "tiny.pdf")))
+	documents := newDocumentServer(t, vault)
+
+	got, err := documents.GetDocument(t.Context(), api.GetDocumentRequest{Path: "books/tiny.pdf"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, stat, err := vault.Read(t.Context(), "books/tiny.pdf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := api.FileStat{Path: "books/tiny.pdf", Size: stat.Size, Mtime: stat.ModTime.UnixNano()}
+	if got.Stat == nil {
+		t.Fatalf("GetDocument returned no stat of books/tiny.pdf, want %+v", want)
+	}
+	if *got.Stat != want {
+		t.Errorf("GetDocument returned the stat %+v, want %+v", *got.Stat, want)
+	}
+}
+
+func TestGetDocumentReturnsAnotherStatForAReplacedFile(t *testing.T) {
+	vault := hosttest.New("vault")
+	vault.WriteFile("books/book.pdf", string(testsupport.ReadFixture(t, "tiny.pdf")))
+	documents := newDocumentServer(t, vault)
+	first, err := documents.GetDocument(t.Context(), api.GetDocumentRequest{Path: "books/book.pdf"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	vault.WriteFile("books/book.pdf", string(testsupport.ReadFixture(t, "labels.pdf")))
+	second, err := documents.GetDocument(t.Context(), api.GetDocumentRequest{Path: "books/book.pdf"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if first.Stat == nil || second.Stat == nil {
+		t.Fatalf("GetDocument returned the stats %v and %v for two versions of books/book.pdf, want both set", first.Stat, second.Stat)
+	}
+	if *first.Stat == *second.Stat {
+		t.Errorf("GetDocument returned the same stat %+v for two versions of books/book.pdf", *first.Stat)
+	}
+}

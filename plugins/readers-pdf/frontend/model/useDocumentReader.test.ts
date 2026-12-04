@@ -380,3 +380,35 @@ describe('a document the documents service fails to open', () => {
     expect(message).not.toContain('Load failed')
   })
 })
+
+describe('a document replaced on disk', () => {
+  const answerWith =
+    (stat: { path: string; size: number; mtime: number }): typeof fetch =>
+    async () =>
+      new Response(JSON.stringify({ pages: [{ width: 612, height: 792 }], stat }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+
+  const openFirstPage = async (answer: typeof fetch): Promise<string> => {
+    const api = createApi('md.numen.readers.pdf', { origin: 'http://core.invalid', fetch: answer })
+    const readItem = useDocumentReader(createDocuments(api), 'Books/Birds.pdf')
+    readItem.view.widen(800)
+    await readItem.actions.goToPage(0)
+    const picture = readItem.view.picture.value
+    readItem.close()
+    return picture
+  }
+
+  it('requests new page URLs for the replaced file', async () => {
+    const before = await openFirstPage(
+      answerWith({ path: 'Books/Birds.pdf', size: 1024, mtime: 1_700_000_000_000_000_000 }),
+    )
+    const after = await openFirstPage(
+      answerWith({ path: 'Books/Birds.pdf', size: 2048, mtime: 1_700_000_060_000_000_000 }),
+    )
+
+    expect(before).not.toBe('')
+    expect(after).not.toBe(before)
+  })
+})
