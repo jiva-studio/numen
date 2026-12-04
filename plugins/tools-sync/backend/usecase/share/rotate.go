@@ -1,6 +1,7 @@
 package share
 
 import (
+	"bytes"
 	"context"
 	"errors"
 
@@ -36,4 +37,17 @@ func (u *RotateDueKey) Execute(ctx context.Context, id domain.VaultID, root doma
 		return false, nil
 	}
 	return err == nil, err
+}
+
+func (u *ReadShares) readSummary(ctx context.Context, old domainshare.Summary) (domainshare.Summary, error) {
+	summaries, err := u.deps.Shares.ListOwnedShares(ctx)
+	if err != nil {
+		return domainshare.Summary{}, err
+	}
+	for _, summary := range summaries {
+		if bytes.Equal(summary.ShareRootID, old.ShareRootID) {
+			return summary, nil
+		}
+	}
+	return old, nil
 }

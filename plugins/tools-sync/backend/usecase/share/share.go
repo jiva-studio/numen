@@ -172,6 +172,14 @@ func (u *ReadShares) readRoot(ctx context.Context, summary domainshare.Summary, 
 		}
 		position = followed
 	}
+	if position.Version > summary.HeadVersion {
+		// The log moved past the listed head while it was read; the mark of the list belongs to the older head.
+		listed, err := u.readSummary(ctx, summary)
+		if err != nil {
+			return domainshare.Root{}, err
+		}
+		summary.Rotation = listed.Rotation
+	}
 	return domainshare.Root{
 		ID: summary.ShareRootID, VaultID: summary.VaultID, Folder: position.Folder, Epoch: position.Epoch, Keys: position.Keys,
 		Readers: position.Readers, Version: position.Version, HeadID: position.HeadID, IsClosed: summary.IsClosed || position.IsClosed,
