@@ -175,6 +175,10 @@ func (c *ConfigPush) awaitFirstConfigure(pluginID string) {
 	c.delivery.AwaitFirstConfigure(pluginID)
 }
 
+func (c *ConfigPush) waitConfigured(ctx context.Context, pluginID string) error {
+	return c.delivery.WaitFirstConfigure(ctx, pluginID)
+}
+
 func (c *ConfigPush) configureActivated(ctx context.Context, pluginID string) error {
 	if lockErr := c.delivery.Lock(ctx); lockErr != nil {
 		c.delivery.ClearFirstConfigure(pluginID)
