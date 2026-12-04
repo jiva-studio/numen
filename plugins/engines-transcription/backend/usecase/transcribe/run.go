@@ -7,11 +7,23 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/runs"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/transcript"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/ports"
 )
 
-func (t *Transcriber) transcribe(ctx context.Context, vault domain.VaultID, path string, read readRecording, release func()) error {
+// transcription runs one claimed recording through the model into the plugin's folder and the text
+// versions of its vault, and reports its progress as a task.
+type transcription struct {
+	getFolder func(domain.VaultID) Folder
+	getTexts  func(domain.VaultID) host.TextVersions
+	queue     host.Queue
+	engines   Engines
+	report    func(what string, err error)
+	runs      *runs.Registry
+}
+
+func (t *transcription) transcribe(ctx context.Context, vault domain.VaultID, path string, read readRecording, release func()) error {
 	err := t.run(ctx, vault, path, read)
 	release()
 	switch {
@@ -38,7 +50,7 @@ type job struct {
 	turn     host.Turn
 }
 
-func (t *Transcriber) run(ctx context.Context, vault domain.VaultID, path string, read readRecording) (err error) {
+func (t *transcription) run(ctx context.Context, vault domain.VaultID, path string, read readRecording) (err error) {
 	raw, err := read(ctx)
 	if err != nil {
 		return fmt.Errorf("read %s: %w", path, err)
@@ -49,7 +61,7 @@ func (t *Transcriber) run(ctx context.Context, vault domain.VaultID, path string
 		vault: vault, path: path, key: getTranscriptionKey(fileHash), fileHash: fileHash,
 		store: transcripts{store: stores}, texts: texts, turn: nil,
 	}
-	unlock, err := t.lockContent(ctx, vault, j.key, func() { t.reportWaiting(ctx, j) })
+	unlock, err := t.runs.LockContent(ctx, vault, j.key, func() { t.reportWaiting(ctx, j) })
 	if err != nil {
 		return err
 	}
@@ -59,7 +71,7 @@ func (t *Transcriber) run(ctx context.Context, vault domain.VaultID, path string
 		return err
 	}
 	if isWhole {
-		return t.putWholeVersion(ctx, j)
+		return putWholeVersion(ctx, j)
 	}
 
 	if isSkipped, err := t.settleFailure(ctx, j); err != nil || isSkipped {
@@ -92,11 +104,11 @@ func (t *Transcriber) run(ctx context.Context, vault domain.VaultID, path string
 	if err != nil {
 		return err
 	}
-	return t.putVersion(ctx, j, getFileName(j.key))
+	return putVersion(ctx, j, getFileName(j.key))
 }
 
-func (t *Transcriber) settleFailure(ctx context.Context, j *job) (bool, error) {
-	if t.isBackground(getTaskID(j.vault, j.path)) {
+func (t *transcription) settleFailure(ctx context.Context, j *job) (bool, error) {
+	if t.runs.IsBackground(getTaskID(j.vault, j.path)) {
 		return j.store.hasFailed(ctx, j.key)
 	}
 	return false, j.store.clearFailure(ctx, j.key)
@@ -109,7 +121,7 @@ func rememberFailure(ctx context.Context, j *job, err error) error {
 	return errors.Join(err, j.store.writeFailure(ctx, j.key, err))
 }
 
-func (t *Transcriber) recognizeJob(ctx context.Context, j *job, model ports.Recognizer, raw []byte) (err error) {
+func (t *transcription) recognizeJob(ctx context.Context, j *job, model ports.Recognizer, raw []byte) (err error) {
 	recording, err := model.Open(ctx, raw)
 	if err != nil {
 		return fmt.Errorf("%s cannot be opened: %w", j.path, err)
@@ -119,7 +131,7 @@ func (t *Transcriber) recognizeJob(ctx context.Context, j *job, model ports.Reco
 	return t.recognizeSegments(ctx, j, model, recording)
 }
 
-func (t *Transcriber) putWholeVersion(ctx context.Context, j *job) error {
+func putWholeVersion(ctx context.Context, j *job) error {
 	listing, err := j.texts.ListVersions(ctx, j.path)
 	if err != nil {
 		return err
@@ -129,19 +141,19 @@ func (t *Transcriber) putWholeVersion(ctx context.Context, j *job) error {
 			return nil
 		}
 	}
-	return t.putVersion(ctx, j, getFileName(j.key))
+	return putVersion(ctx, j, getFileName(j.key))
 }
 
-func (t *Transcriber) putVersion(ctx context.Context, j *job, file string) error {
+func putVersion(ctx context.Context, j *job, file string) error {
 	_, err := j.texts.PutVersion(ctx, host.TextPut{
 		Path: j.path, Key: j.key, Source: "", Kind: textKind, InputHash: j.fileHash, File: file,
 	})
 	return err
 }
 
-func (t *Transcriber) takeTurn(ctx context.Context, j *job) error {
+func (t *transcription) takeTurn(ctx context.Context, j *job) error {
 	turn, err := host.InferenceQueue(t.queue.EnqueueWork).Acquire(ctx, host.Work{
-		IsUserStarted: !t.isBackground(getTaskID(j.vault, j.path)), NotifyWaiting: func() { t.reportWaiting(ctx, j) },
+		IsUserStarted: !t.runs.IsBackground(getTaskID(j.vault, j.path)), NotifyWaiting: func() { t.reportWaiting(ctx, j) },
 	})
 	if err != nil {
 		return err
@@ -150,7 +162,7 @@ func (t *Transcriber) takeTurn(ctx context.Context, j *job) error {
 	return nil
 }
 
-func (t *Transcriber) reportWaiting(ctx context.Context, j *job) {
+func (t *transcription) reportWaiting(ctx context.Context, j *job) {
 	// gomutants:disable-next-line STATEMENT_REMOVE reason="best-effort waiting task status notification"
 	t.reportTask(ctx, host.Task{
 		ID: getTaskID(j.vault, j.path), Title: taskWaiting, Detail: j.path, IsUserStarted: true,
@@ -159,7 +171,7 @@ func (t *Transcriber) reportWaiting(ctx context.Context, j *job) {
 	})
 }
 
-func (t *Transcriber) recognizeSegments(ctx context.Context, j *job, model ports.Recognizer, recording ports.Recording) error {
+func (t *transcription) recognizeSegments(ctx context.Context, j *job, model ports.Recognizer, recording ports.Recording) error {
 	from, err := j.store.readProgress(ctx, j.key)
 	if err != nil {
 		return err
@@ -178,7 +190,7 @@ func (t *Transcriber) recognizeSegments(ctx context.Context, j *job, model ports
 			return err
 		}
 		from = reached
-		if err := t.putVersion(ctx, j, getPartialName(j.key)); err != nil {
+		if err := putVersion(ctx, j, getPartialName(j.key)); err != nil {
 			return err
 		}
 		if err := t.yieldTurn(ctx, j); err != nil {
@@ -187,7 +199,7 @@ func (t *Transcriber) recognizeSegments(ctx context.Context, j *job, model ports
 	}
 }
 
-func (t *Transcriber) yieldTurn(ctx context.Context, j *job) error {
+func (t *transcription) yieldTurn(ctx context.Context, j *job) error {
 	select {
 	case <-j.turn.WatchWaiting():
 	default:
@@ -219,24 +231,24 @@ func recognizeBatch(
 	return cues, reached, nil
 }
 
-func (t *Transcriber) reportProgress(ctx context.Context, vault domain.VaultID, path string, heard, length int) {
+func (t *transcription) reportProgress(ctx context.Context, vault domain.VaultID, path string, heard, length int) {
 	t.reportTask(ctx, host.Task{
 		ID: getTaskID(vault, path), Title: taskTranscribing, Detail: path,
 		CompletedCount: int64(heard / 1000), TotalCount: int64(length / 1000), Unit: host.UnitSeconds, IsUserStarted: true, FailureReason: "",
 	})
 }
 
-func (t *Transcriber) reportTask(ctx context.Context, task host.Task) {
-	task.IsUserStarted = !t.isBackground(task.ID)
+func (t *transcription) reportTask(ctx context.Context, task host.Task) {
+	task.IsUserStarted = !t.runs.IsBackground(task.ID)
 	// gomutants:disable-next-line CONDITIONALS_NEGATION,BRANCH_IF reason="best-effort stderr diagnostic log does not affect transcription control flow"
 	if err := t.queue.ReportTask(context.WithoutCancel(ctx), task); err != nil {
-		t.reportError("show the task "+task.ID, err)
+		t.report("show the task "+task.ID, err)
 	}
 }
 
-func (t *Transcriber) finishTask(ctx context.Context, vault domain.VaultID, path string) {
+func (t *transcription) finishTask(ctx context.Context, vault domain.VaultID, path string) {
 	// gomutants:disable-next-line CONDITIONALS_NEGATION,BRANCH_IF reason="best-effort stderr diagnostic log does not affect transcription control flow"
 	if err := t.queue.FinishTask(context.WithoutCancel(ctx), getTaskID(vault, path)); err != nil {
-		t.reportError("finish the task of "+path, err)
+		t.report("finish the task of "+path, err)
 	}
 }

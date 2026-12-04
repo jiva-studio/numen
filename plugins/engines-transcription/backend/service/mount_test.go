@@ -97,7 +97,7 @@ func TestNewOpenerNonMockErrorAndActiveTranscriberClose(t *testing.T) {
 
 func TestRequestRunsStartErrorAndRunningStates(t *testing.T) {
 	w := newWire(t)
-	reqs := transcribe.NewRequests(w.transcriber, func(id domain.VaultID) transcribe.Vault { return w.vault.With(id) })
+	reqs := transcribe.NewRequests(w.transcriber, func(id domain.VaultID) transcribe.Vault { return w.vault.With(id) }, func(id domain.VaultID) host.TextVersions { return w.texts.With(id) })
 	runs := requestRuns{requests: reqs}
 
 	// Empty vault returns error.

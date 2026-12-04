@@ -34,14 +34,23 @@ type Outcome struct {
 // Requests starts the transcription of one recording of a vault, or reports the transcription that is
 // already there.
 type Requests struct {
-	transcriber *Transcriber
+	transcriber transcriptions
 	getVault    func(domain.VaultID) Vault
+	getTexts    func(domain.VaultID) host.TextVersions
+}
+
+// transcriptions starts the transcription of a recording and reports whether one runs.
+type transcriptions interface {
+	Start(ctx context.Context, vault domain.VaultID, path string) (bool, error)
+	StartInBackground(ctx context.Context, vault domain.VaultID, path string) (bool, error)
+	isRunning(vault domain.VaultID, path string) bool
+	getClaimVault(ctx context.Context, vault domain.VaultID) (domain.VaultID, error)
 }
 
 // NewRequests returns the requests over the transcriber, which check the requested recordings
-// through the vault.
-func NewRequests(transcriber *Transcriber, vaults func(domain.VaultID) Vault) *Requests {
-	return &Requests{transcriber: transcriber, getVault: vaults}
+// through the vault and find the transcripts already there among the text versions.
+func NewRequests(transcriber *Transcriber, vaults func(domain.VaultID) Vault, texts func(domain.VaultID) host.TextVersions) *Requests {
+	return &Requests{transcriber: transcriber, getVault: vaults, getTexts: texts}
 }
 
 // IsRunning reports whether a transcription of the recording of the vault runs.
@@ -89,7 +98,7 @@ func (r *Requests) create(
 	if r.transcriber.isRunning(vault, path) {
 		return out, nil
 	}
-	version, isDone, err := r.transcriber.findLiveVersionOfWholeTranscript(ctx, vault, path)
+	version, isDone, err := r.findLiveVersionOfWholeTranscript(ctx, vault, path)
 	if err != nil {
 		return Outcome{}, err
 	}
@@ -105,4 +114,27 @@ func (r *Requests) create(
 		out.State = StateStarted
 	}
 	return out, nil
+}
+
+func (r *Requests) findLiveVersionOfWholeTranscript(ctx context.Context, vault domain.VaultID, path string) (domain.TextVersion, bool, error) {
+	listing, err := r.getTexts(vault).ListVersions(ctx, path)
+	if err != nil {
+		return domain.TextVersion{}, false, err
+	}
+	byID := make(map[domain.TextVersionID]domain.TextVersion, len(listing.Versions))
+	for _, version := range listing.Versions {
+		byID[version.GetID()] = version
+	}
+	live := byID[listing.Live]
+	for id := listing.Live; ; {
+		version, isFound := byID[id]
+		if !isFound {
+			return domain.TextVersion{}, false, nil
+		}
+		if version.PluginID == PluginID && isWholeFile(version) {
+			return live, true, nil
+		}
+		delete(byID, id)
+		id = version.Source
+	}
 }

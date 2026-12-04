@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/engine/resample"
+	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/engine/segmenter"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/engine/signal"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/engine/sound"
 )
@@ -12,9 +13,10 @@ import (
 // A recording is an audio file opened for transcription. Its length is read from
 // the header, and its samples are decoded when the speech segments are requested.
 type recording struct {
-	owner  *Transcriber
-	raw    []byte
-	length int
+	cutter  *segmenter.Segmenter
+	workers int
+	raw     []byte
+	length  int
 
 	segments []Audio
 	isCut    bool
@@ -28,7 +30,8 @@ func (t *Transcriber) Open(_ context.Context, raw []byte) (Recording, error) {
 		return nil, err
 	}
 	return &recording{
-		owner:    t,
+		cutter:   t.cutter,
+		workers:  t.workers,
 		raw:      raw,
 		length:   length,
 		segments: nil,
@@ -70,11 +73,11 @@ func (r *recording) cut(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	pos, err := resample.Convert(ctx, samples, rate, signal.SampleRate, r.owner.workers)
+	pos, err := resample.Convert(ctx, samples, rate, signal.SampleRate, r.workers)
 	if err != nil {
 		return err
 	}
-	cut, err := r.owner.cutter.Split(ctx, pos)
+	cut, err := r.cutter.Split(ctx, pos)
 	if err != nil {
 		return err
 	}
