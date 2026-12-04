@@ -1,6 +1,9 @@
 package diff
 
 import (
+	"fmt"
+	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -196,4 +199,72 @@ func TestCountChanges(t *testing.T) {
 	if deletions != 1 {
 		t.Errorf("deletions = %d, want 1", deletions)
 	}
+}
+
+func TestCreateUnifiedStaysSmallForLongNotes(t *testing.T) {
+	var note, proposal strings.Builder
+	for i := range 6000 {
+		line := "line " + strconv.Itoa(i)
+		note.WriteString(line + "\n")
+		if i%3 == 0 {
+			proposal.WriteString("edited " + line + "\n")
+		} else {
+			proposal.WriteString(line + "\n")
+		}
+	}
+
+	var before, after runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&before)
+	diffText, additions, deletions := CreateUnified("notes/long.md", note.String(), proposal.String())
+	runtime.ReadMemStats(&after)
+
+	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > 64<<20 {
+		t.Errorf("the diff of a 6000-line note against a 6000-line proposal allocated %d MB, want under 64 MB", allocated>>20)
+	}
+	if additions != 2000 || deletions != 2000 {
+		t.Errorf("got +%d, -%d; want +2000, -2000", additions, deletions)
+	}
+	applied, err := applyUnified(note.String(), diffText)
+	if err != nil {
+		t.Fatalf("apply the diff to the note: %v", err)
+	}
+	if applied != proposal.String() {
+		t.Errorf("the note with the diff applied differs from the proposal")
+	}
+}
+
+func applyUnified(original, diffText string) (string, error) {
+	origLines := splitLines(original)
+	var result []string
+	next := 0
+	for _, line := range splitLines(diffText) {
+		switch {
+		case strings.HasPrefix(line, "---"), strings.HasPrefix(line, "+++"):
+		case strings.HasPrefix(line, "@@"):
+			var origStart, origLen, propStart, propLen int
+			if _, err := fmt.Sscanf(line, "@@ -%d,%d +%d,%d @@", &origStart, &origLen, &propStart, &propLen); err != nil {
+				return "", fmt.Errorf("read hunk header %q: %w", line, err)
+			}
+			if origStart-1 < next {
+				return "", fmt.Errorf("hunk %q starts before line %d", line, next+1)
+			}
+			result = append(result, origLines[next:origStart-1]...)
+			next = origStart - 1
+		case strings.HasPrefix(line, "+"):
+			result = append(result, line[1:])
+		case strings.HasPrefix(line, "-"), strings.HasPrefix(line, " "):
+			if next >= len(origLines) || origLines[next] != line[1:] {
+				return "", fmt.Errorf("line %d of the note is not %q", next+1, line[1:])
+			}
+			if line[0] == ' ' {
+				result = append(result, line[1:])
+			}
+			next++
+		default:
+			return "", fmt.Errorf("unknown diff line %q", line)
+		}
+	}
+	result = append(result, origLines[next:]...)
+	return strings.Join(result, "\n") + "\n", nil
 }
