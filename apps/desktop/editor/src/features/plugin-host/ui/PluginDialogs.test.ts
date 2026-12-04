@@ -36,7 +36,7 @@ describe('PluginDialogs', () => {
     expect(host.textContent).toBe('fine')
   })
 
-  it('hands the error of the dialog that throws to the error handler of the window', () => {
+  it('calls the error handler of the window with the error of the dialog that throws', () => {
     const { errorHandler } = mountDialogs([{ id: 2, options: { component: broken } }])
     expect(errorHandler.mock.calls).toEqual([
       [new Error('the plugin dialog is broken'), expect.anything(), expect.any(String)],
