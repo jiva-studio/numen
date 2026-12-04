@@ -3,8 +3,10 @@ package plugin_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -119,5 +121,127 @@ func TestACanceledCallerDoesNotRecordAFailedStart(t *testing.T) {
 	}
 	if supervisorOf(host.Management, "org.example.sample").Failure.IsFailed() {
 		t.Fatal("a canceled caller recorded a failed start")
+	}
+}
+
+type slowStart struct {
+	process  *os.Process
+	ready    *io.PipeWriter
+	launches *atomic.Int32
+}
+
+func setSlowStart(t *testing.T, host *pluginhost.Host) slowStart {
+	t.Helper()
+	cmd := wiretest.NewIdleCommand(t.Context())
+	if err := cmd.Start(); err != nil {
+		t.Fatalf("start mock proc failed: %v", err)
+	}
+	t.Cleanup(func() { wiretest.KillProcess(t, cmd.Process) })
+	stdout, ready := io.Pipe()
+	t.Cleanup(func() {
+		if err := ready.Close(); err != nil {
+			t.Errorf("close pipe: %v", err)
+		}
+	})
+	var launches atomic.Int32
+	host.Supervision.Processes.SetLauncher(func(_ context.Context, _ manifest.DiscoveredPlugin, _ int, _ string) (*os.Process, io.ReadCloser, error) {
+		if launches.Add(1) > 1 {
+			return nil, nil, errors.New("the plugin was launched a second time")
+		}
+		return cmd.Process, stdout, nil
+	})
+	return slowStart{process: cmd.Process, ready: ready, launches: &launches}
+}
+
+type activationResult struct {
+	endpoint transport.Endpoint
+	err      error
+}
+
+func ensureActiveInBackground(ctx context.Context, host *pluginhost.Host) <-chan activationResult {
+	result := make(chan activationResult, 1)
+	go func() {
+		endpoint, err := host.Management.Activation.EnsureActive(ctx, "org.example.sample", getTestHolder())
+		result <- activationResult{endpoint: endpoint, err: err}
+	}()
+	return result
+}
+
+func receiveActivation(t *testing.T, result <-chan activationResult, caller string) activationResult {
+	t.Helper()
+	select {
+	case got := <-result:
+		return got
+	case <-time.After(5 * time.Second):
+		t.Fatalf("the %s caller did not return", caller)
+		return activationResult{}
+	}
+}
+
+func joinTheStart(t *testing.T, start slowStart, host *pluginhost.Host) <-chan activationResult {
+	t.Helper()
+	wiretest.WaitUntil(t, "the plugin to be launched", func() bool { return start.launches.Load() == 1 })
+	result := ensureActiveInBackground(t.Context(), host)
+	time.Sleep(100 * time.Millisecond)
+	return result
+}
+
+func TestEnsureActiveKeepsTheStartForAnotherCaller(t *testing.T) {
+	host := newDiscoveredHost(t)
+	start := setSlowStart(t, host)
+	pingPort := wiretest.ServeHostPing(t)
+	firstCtx, cancelFirst := context.WithCancel(t.Context())
+	first := ensureActiveInBackground(firstCtx, host)
+	second := joinTheStart(t, start, host)
+
+	cancelFirst()
+	receiveActivation(t, first, "first")
+	_, writeErr := fmt.Fprintf(start.ready, "NUMEN_READY port=%d\n", pingPort)
+
+	got := receiveActivation(t, second, "second")
+	if got.err != nil {
+		t.Fatalf("the second caller lost the shared start when the first caller was canceled: %v (ready line: %v)", got.err, writeErr)
+	}
+	if got.endpoint.Port != pingPort {
+		t.Fatalf("expected the endpoint of the started plugin on port %d, got %+v", pingPort, got.endpoint)
+	}
+	if state := supervisorOf(host.Management, "org.example.sample").GetState(); state != lifecycle.StateActive {
+		t.Fatalf("expected the plugin to run, got %v", state)
+	}
+}
+
+func TestEnsureActiveReturnsTheCancellationOfACanceledCaller(t *testing.T) {
+	host := newDiscoveredHost(t)
+	start := setSlowStart(t, host)
+	ctx, cancel := context.WithCancel(t.Context())
+	result := ensureActiveInBackground(ctx, host)
+	wiretest.WaitUntil(t, "the plugin to be launched", func() bool { return start.launches.Load() == 1 })
+
+	cancel()
+	got := receiveActivation(t, result, "canceled")
+	if !errors.Is(got.err, context.Canceled) || errors.Is(got.err, transport.ErrHandshakeTimeout) {
+		t.Fatalf("expected the caller's own cancellation, got %v", got.err)
+	}
+}
+
+func TestEnsureActiveStopsAStartThatEveryCallerLeft(t *testing.T) {
+	host := newDiscoveredHost(t)
+	start := setSlowStart(t, host)
+	firstCtx, cancelFirst := context.WithCancel(t.Context())
+	first := ensureActiveInBackground(firstCtx, host)
+	wiretest.WaitUntil(t, "the plugin to be launched", func() bool { return start.launches.Load() == 1 })
+	secondCtx, cancelSecond := context.WithCancel(t.Context())
+	second := ensureActiveInBackground(secondCtx, host)
+	time.Sleep(100 * time.Millisecond)
+
+	cancelFirst()
+	cancelSecond()
+	receiveActivation(t, first, "first")
+	receiveActivation(t, second, "second")
+
+	sup := supervisorOf(host.Management, "org.example.sample")
+	wiretest.WaitUntil(t, "the abandoned start to end", func() bool { return sup.GetState() == lifecycle.StateDormant })
+	if err := start.process.Signal(os.Kill); !errors.Is(err, os.ErrProcessDone) {
+		t.Fatalf("expected the process of the abandoned start to be stopped, got %v", err)
 	}
 }
