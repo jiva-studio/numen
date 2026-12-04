@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -636,5 +637,54 @@ func TestANameAnotherFileExistsAtIsRefused(t *testing.T) {
 	}
 	if err := w.Move(ctx, "Note.md", "Other.md"); !errors.Is(err, vault.ErrAlreadyExists) {
 		t.Errorf("want ErrAlreadyExists, got %v", err)
+	}
+}
+
+func TestAReadOnlyNoteIsNotOverwritten(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a read-only file on Windows refuses the rename already")
+	}
+	w, root := openWriter(t)
+	ctx := t.Context()
+	if err := w.Create(ctx, "Rivers.md", []byte("# Rivers\n")); err != nil {
+		t.Fatal(err)
+	}
+	note := filepath.Join(root, "Rivers.md")
+	if err := os.Chmod(note, 0o444); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := w.Write(ctx, "Rivers.md", []byte("# Rivers\n\nThe delta.\n"), domain.FileStat{})
+
+	body, readErr := os.ReadFile(note)
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	if err == nil || string(body) != "# Rivers\n" {
+		t.Errorf("a note without write permission was written over: error %v, the note holds %q", err, body)
+	}
+}
+
+func TestWritingAHardLinkedNoteKeepsTheLink(t *testing.T) {
+	w, root := openWriter(t)
+	ctx := t.Context()
+	if err := w.Create(ctx, "Rivers.md", []byte("# Rivers\n")); err != nil {
+		t.Fatal(err)
+	}
+	other := filepath.Join(t.TempDir(), "Rivers.md")
+	if err := os.Link(filepath.Join(root, "Rivers.md"), other); err != nil {
+		t.Skipf("the filesystem makes no hard links here: %v", err)
+	}
+
+	if _, err := w.Write(ctx, "Rivers.md", []byte("# Rivers\n\nThe delta.\n"), domain.FileStat{}); err != nil {
+		t.Fatal(err)
+	}
+
+	body, err := os.ReadFile(other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(body) != "# Rivers\n\nThe delta.\n" {
+		t.Errorf("the other name of the note still holds %q", body)
 	}
 }

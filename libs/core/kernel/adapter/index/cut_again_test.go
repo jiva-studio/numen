@@ -180,3 +180,37 @@ func TestReplaceChunks_RetainsRowsOfRepeatedText(t *testing.T) {
 			"and %d texts were cut away", retained, twice, removed)
 	}
 }
+
+// A large chunk is indexed for its words while it is a leaf, and the small chunks inside it are
+// indexed instead when it has them. A large chunk whose text is unchanged follows a change of that state.
+func TestAReusedLargeChunkFollowsItsLeafStateInTheWordIndex(t *testing.T) {
+	db := openDB(t)
+	text := "compost rots down"
+	alone := []chunk.Chunk{{Start: 0, Length: len(text), Text: text}}
+	divided := []chunk.Chunk{{Start: 0, Length: len(text), Text: text, Small: []chunk.Chunk{
+		{Start: 0, Length: 7, Text: "compost"},
+		{Start: 7, Length: 10, Text: " rots down"},
+	}}}
+	source := cutSource(t, db, "library/heap.epub", alone)
+	large := getSourceRows(t, db, source)[textOf{hash: hashText(text)}]
+	if len(large) != 1 {
+		t.Fatalf("the large chunk is held on %v", large)
+	}
+	indexed := func() int {
+		return countRows(t, db, `SELECT count(*) FROM chunks_fts WHERE rowid = ?`, large[0])
+	}
+
+	if err := db.Chunks().ReplaceChunks(t.Context(), getFirstVault().ID, "book", "library/heap.epub", divided); err != nil {
+		t.Fatal(err)
+	}
+	if n := indexed(); n != 0 {
+		t.Errorf("the large chunk is indexed for its words beside the small chunks inside it")
+	}
+
+	if err := db.Chunks().ReplaceChunks(t.Context(), getFirstVault().ID, "book", "library/heap.epub", alone); err != nil {
+		t.Fatal(err)
+	}
+	if n := indexed(); n != 1 {
+		t.Errorf("the large chunk is a leaf again and is indexed %d times for its words", n)
+	}
+}
