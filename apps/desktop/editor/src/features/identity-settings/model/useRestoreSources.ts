@@ -6,7 +6,7 @@
 import type { Ref } from 'vue'
 import type { Result } from '@numen/result'
 import type { KitProof } from '@/entities/identity'
-import type { InstallationIdentity } from '../types'
+import type { IdentityCalls } from './types'
 import { createIdentityRestore } from './createIdentityRestore'
 import { readWordsOnly } from './readProof'
 import { useRecoveryProof } from './useRecoveryProof'
@@ -16,7 +16,7 @@ import { useTypedSheets } from './useTypedSheets'
 type Run = <T>(call: () => Promise<Result<T, string>>) => Promise<Result<T, string>>
 
 interface RestoreSourcesOptions {
-  getIdentity: () => InstallationIdentity
+  getIdentity: () => IdentityCalls
   run: Run
   problem: Ref<string>
   isBusy: () => boolean

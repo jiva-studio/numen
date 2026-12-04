@@ -5,8 +5,8 @@
  */
 import { computed } from 'vue'
 import { Button, QrScanner, StageList, type ScannerCamera } from '@numen/ui'
-import { getRestoreStages } from '../../model/getRestoreStages'
-import { WORDS as words } from '../../words'
+import { getRestoreStages } from '../model/getRestoreStages'
+import { WORDS as words } from '../words'
 import IdentityDialog from './IdentityDialog.vue'
 
 /* --------------------------------- Props ---------------------------------- */

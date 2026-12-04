@@ -6,11 +6,11 @@
  */
 import { onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import type { KitProof } from '@/entities/identity'
-import type { InstallationIdentity } from '../types'
+import type { IdentityCalls } from './types'
 import { useIdentityCall } from './useIdentityCall'
 import { useRecoveryProof } from './useRecoveryProof'
 
-export function useRecoveryKit(getIdentity: () => InstallationIdentity) {
+export function useRecoveryKit(getIdentity: () => IdentityCalls) {
   const call = useIdentityCall()
   const { problem, isBusy, run } = call
   const proof = useRecoveryProof(problem)

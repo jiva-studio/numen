@@ -7,8 +7,8 @@
 import { Button } from '@numen/ui'
 import type { LicenseInfo } from '@/entities/license'
 import type { Result } from '@numen/result'
-import { useLicenseCard } from '../../model/useLicensesPage'
-import { WORDS as words } from '../../words'
+import { useLicenseCard } from '../model/useLicensesPage'
+import { WORDS as words } from '../words'
 import LicenseBuyMenu from './LicenseBuyMenu.vue'
 
 /* --------------------------------- Props ---------------------------------- */

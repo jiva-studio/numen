@@ -5,8 +5,8 @@
  */
 import { computed, useId } from 'vue'
 import { Button } from '@numen/ui'
-import type { ProofReading } from '../../model/readProof'
-import { WORDS as words } from '../../words'
+import type { ProofReading } from '../model/readProof'
+import { WORDS as words } from '../words'
 import IdentityDialog from './IdentityDialog.vue'
 
 /* --------------------------------- Props ---------------------------------- */

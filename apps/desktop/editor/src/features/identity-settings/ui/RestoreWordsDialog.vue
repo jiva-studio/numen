@@ -1,12 +1,12 @@
 <script setup lang="ts">
 /**
- * The dialog that asks for the 12 recovery words or two sheets of an earlier kit before a new
- * recovery kit is saved as a PDF.
+ * The dialog that restores an identity from the 12 recovery words in one field. The restore waits until
+ * the 12 words are in.
  */
 import { computed } from 'vue'
 import { Button } from '@numen/ui'
-import type { ProofReading } from '../../model/readProof'
-import { WORDS as words } from '../../words'
+import type { ProofReading } from '../model/readProof'
+import { WORDS as words } from '../words'
 import IdentityDialog from './IdentityDialog.vue'
 import RecoveryProofField from './RecoveryProofField.vue'
 
@@ -20,7 +20,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'change', value: string): void
-  (e: 'download'): void
+  (e: 'restore'): void
   (e: 'cancel'): void
 }>()
 
@@ -30,9 +30,10 @@ const isComplete = computed(() => props.reading.proof !== undefined)
 
 <template>
   <IdentityDialog
-    :title="words.kitDialogTitle"
-    :hint="words.kitProofHint"
-    @submit="emit('download')"
+    :title="words.identityRestoreWords"
+    :hint="words.restoreWordsHint"
+    :caution="words.restoreUnverifiedNote"
+    @submit="emit('restore')"
     @cancel="emit('cancel')"
   >
     <RecoveryProofField
@@ -40,6 +41,7 @@ const isComplete = computed(() => props.reading.proof !== undefined)
       :reading="reading"
       :problem="problem"
       :is-disabled="isBusy"
+      :placeholder="words.proofWordsPlaceholder"
       @change="(value) => emit('change', value)"
     />
     <template #actions>
@@ -47,7 +49,7 @@ const isComplete = computed(() => props.reading.proof !== undefined)
         {{ words.identityCancel }}
       </Button>
       <Button type="submit" variant="solid" :disabled="isBusy || !isComplete">
-        {{ isBusy ? words.kitDownloading : words.kitDownload }}
+        {{ isBusy ? words.restoringNow : words.restoreAction }}
       </Button>
     </template>
   </IdentityDialog>

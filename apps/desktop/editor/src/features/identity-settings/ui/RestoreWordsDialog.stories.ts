@@ -4,8 +4,8 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, within } from 'storybook/test'
 import { ref } from 'vue'
-import { readWordsOnly } from '../../model/readProof'
-import { useRecoveryProof } from '../../model/useRecoveryProof'
+import { readWordsOnly } from '../model/readProof'
+import { useRecoveryProof } from '../model/useRecoveryProof'
 import RestoreWordsDialog from './RestoreWordsDialog.vue'
 
 interface Knobs {

@@ -16,12 +16,11 @@ import type {
   PluginFieldsHost,
   SlotGroup,
 } from '@/features/plugin-settings'
-import type { IdentityInfo, KitProof } from '@/entities/identity'
+import type { IdentityCalls } from '@/features/identity-settings'
 import type { KeyFileStore } from '@/entities/key-file'
 import type { DeviceCalls } from '@/features/identity-link'
-import type { LicenseInfo } from '@/entities/license'
+import type { InstallationLicenses } from '@/features/license-settings'
 import type { PluginInfo, PluginSettingGroupInfo, PluginSettingInfo } from '@/entities/settings'
-import type { Result } from '@numen/result'
 
 /** What this installation is configured as, as the window already holds it. */
 export interface Installation {
@@ -69,33 +68,10 @@ interface InstallationPluginFiles {
   getReadme(pluginId: string): Promise<string>
 }
 
-/**
- * The identity of this device. The recovery words and the sheets of a kit pass through the calls that
- * take them and are not held here; the sheets of a new kit stay in the core.
- */
-export interface InstallationIdentity {
+/** The identity of this device, the key file that guards it and the devices linked to it. */
+export interface InstallationIdentity extends IdentityCalls {
   readonly keyFile: KeyFileStore
-  readonly identity: Readonly<Ref<IdentityInfo | undefined>>
   readonly devices: DeviceCalls
-  load(): Promise<void>
-  create(words: readonly string[]): Promise<Result<IdentityInfo, string>>
-  delete(): Promise<Result<void, string>>
-  readonly recovery: {
-    generateWords(): Promise<Result<readonly string[], string>>
-    restore(proof: KitProof, signal?: AbortSignal): Promise<Result<IdentityInfo, string>>
-    saveKit(proof: KitProof): Promise<Result<boolean, string>>
-  }
-}
-
-/**
- * The licenses declared by the installed plugins, and their activation state on this machine.
- */
-export interface InstallationLicenses {
-  readonly list: Readonly<Ref<readonly LicenseInfo[]>>
-  load(): Promise<void>
-  watch(signal: AbortSignal): Promise<void>
-  activate(licenseId: string, key: string): Promise<Result<LicenseInfo, string>>
-  deactivate(licenseId: string): Promise<Result<LicenseInfo, string>>
 }
 
 /** What the settings tab holds. */

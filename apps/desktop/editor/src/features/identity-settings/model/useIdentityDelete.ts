@@ -3,12 +3,12 @@
  */
 import { ref } from 'vue'
 import type { Result } from '@numen/result'
-import type { InstallationIdentity } from '../types'
+import type { IdentityCalls } from './types'
 
 type Run = <T>(call: () => Promise<Result<T, string>>) => Promise<Result<T, string>>
 
 export function useIdentityDelete(
-  getIdentity: () => InstallationIdentity,
+  getIdentity: () => IdentityCalls,
   run: Run,
   isBusy: () => boolean,
 ) {
