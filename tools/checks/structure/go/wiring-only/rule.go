@@ -1,4 +1,9 @@
 // Package wiringonly is the check `go/wiring-only`.
+//
+// A use case type is a type a package under the use case layer declares that is not an interface. Built and
+// connected, a use case runs when a driving adapter calls it, not while the composition root wires it, so the root
+// calls no method of one, and a function literal of the root that calls one is a driving adapter written in the
+// root. A method whose one result is its receiver type, such as `WithAbsent`, builds the use case and is wiring.
 package wiringonly
 
 import (
@@ -77,11 +82,6 @@ func getPrintFindings(pkg *packages.Package, file *ast.File) []load.Finding {
 	return found
 }
 
-// getUseCaseCallFindings finds the calls of a method of a use case type: a type a package under usecases declares
-// that is not an interface. A method whose one result is its receiver type, such as `WithAbsent`, builds the use case
-// and is wiring. Built and connected, a use case runs when a driving adapter calls it, not while the
-// composition root wires it, and a function literal of the root that calls one is a driving adapter written in
-// the root.
 func getUseCaseCallFindings(pkg *packages.Package, file *ast.File, usecases string) []load.Finding {
 	var found []load.Finding
 	ast.Inspect(file, func(node ast.Node) bool {
