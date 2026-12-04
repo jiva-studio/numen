@@ -42,8 +42,8 @@ defineExpose({ focus: (how?: Parameters<HTMLElement['focus']>[0]) => field.value
 /* --------------------------------- State ---------------------------------- */
 const field = useTemplateRef<InstanceType<typeof Textarea>>('field')
 
-const said = computed(() => ({ ...COMPOSER_WORDS, ...props.words }))
-const chosen = computed(() => ({ ...NO_CHOICES, ...props.choices }))
+const labels = computed(() => ({ ...COMPOSER_WORDS, ...props.words }))
+const selection = computed(() => ({ ...NO_CHOICES, ...props.choices }))
 
 const state = computed(() => getComposerState(text.value, props.isAnswerPending))
 const descriptor = computed(() => COMPOSER_STATES[state.value])
@@ -83,23 +83,23 @@ function onSelectReasoning(id: string) {
   <div class="composer numen text-ink flex flex-col font-sans text-base transition-colors">
     <!-- Multi-line expanding text input -->
     <p v-if="isAgentMissing" class="composer__empty text-hushed">
-      {{ said.noAgentMessage }}
+      {{ labels.noAgentMessage }}
       <button type="button" class="composer__link cursor-pointer" @click="emit('open-settings')">
-        {{ said.openSettings }}
+        {{ labels.openSettings }}
       </button>
     </p>
     <div v-else class="composer__grow grid min-w-0">
       <div class="composer__mirror">{{ text }}&nbsp;</div>
       <div v-if="!text" class="composer__placeholder text-hushed" aria-hidden="true">
-        {{ said.placeholder }}
+        {{ labels.placeholder }}
       </div>
       <Textarea
         ref="field"
         v-model="text"
         rows="1"
         class="composer__field resize-none overflow-y-auto rounded-none border-0 bg-transparent p-0 placeholder:text-transparent"
-        :placeholder="said.placeholder"
-        :aria-label="said.placeholder"
+        :placeholder="labels.placeholder"
+        :aria-label="labels.placeholder"
         :disabled="isDisabled"
         @keydown="onKeydown"
       />
@@ -109,24 +109,24 @@ function onSelectReasoning(id: string) {
     <div class="composer__toolbar flex min-w-0 items-center justify-between gap-2 pt-2">
       <div class="composer__selectors flex min-w-0 flex-1 items-center gap-1.5">
         <AgentModelSelector
-          v-if="isAgentMissing || chosen.options.length > 0"
-          :options="chosen.options"
-          :selected-agent-id="chosen.selectedAgentId"
-          :selected-model-id="chosen.selectedModelId"
-          :empty-label="said.noAgent"
-          :pending-agent-ids="chosen.pendingAgentIds"
-          :loading-label="said.loading"
-          :failed-agent-ids="chosen.failedAgentIds"
-          :failed-label="said.failed"
+          v-if="isAgentMissing || selection.options.length > 0"
+          :options="selection.options"
+          :selected-agent-id="selection.selectedAgentId"
+          :selected-model-id="selection.selectedModelId"
+          :empty-label="labels.noAgent"
+          :pending-agent-ids="selection.pendingAgentIds"
+          :loading-label="labels.loading"
+          :failed-agent-ids="selection.failedAgentIds"
+          :failed-label="labels.failed"
           :is-disabled="isDisabled || isAnswerPending"
           @select="onSelectModel"
           @open="emit('open-choices')"
         />
         <ReasoningSelector
-          v-if="chosen.reasoningLevels.length > 0"
-          :levels="chosen.reasoningLevels"
-          :selected-id="chosen.selectedReasoningId"
-          :name="said.reasoning"
+          v-if="selection.reasoningLevels.length > 0"
+          :levels="selection.reasoningLevels"
+          :selected-id="selection.selectedReasoningId"
+          :name="labels.reasoning"
           :is-disabled="isDisabled || isAnswerPending"
           @select="onSelectReasoning"
           @open="emit('open-choices')"
@@ -137,8 +137,8 @@ function onSelectReasoning(id: string) {
         class="composer__action shrink-0"
         :action="descriptor.action"
         :is-disabled="barred"
-        :send-label="said.send"
-        :stop-label="said.stop"
+        :send-label="labels.send"
+        :stop-label="labels.stop"
         @press="onAct"
       />
     </div>
