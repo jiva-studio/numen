@@ -68,7 +68,7 @@ func TestALinkedHandlerWhoseMountFailsIsNotMade(t *testing.T) {
 	}
 }
 
-// The Shutdown RPC runs what the mount added with OnClose, last added first, once.
+// The Shutdown RPC runs what the mount added with AddCloser, last added first, once.
 func TestALinkedHandlerRunsItsClosersWhenTheHostShutsItDown(t *testing.T) {
 	var closed []string
 	handler, err := NewLinkedHandler(map[string]string{tokenVar: "linked-token"}, func(s *Server) error {
@@ -106,7 +106,7 @@ func TestALinkedHandlerWhoseMountFailsClosesWhatItAdded(t *testing.T) {
 	}
 }
 
-// Close joins the errors of the functions OnClose added, last added first, and returns the same
+// Close joins the errors of the functions AddCloser added, last added first, and returns the same
 // result on a later call.
 func TestCloseJoinsTheErrorsOfItsClosers(t *testing.T) {
 	first, second := errors.New("first failed"), errors.New("second failed")

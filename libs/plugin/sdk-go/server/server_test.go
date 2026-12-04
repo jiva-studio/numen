@@ -451,7 +451,7 @@ func TestServerAnswersHTTP1AndUnencryptedHTTP2(t *testing.T) {
 	}
 }
 
-// A server that serves on a port runs what OnClose added when Serve returns.
+// A server that serves on a port runs what AddCloser added when Serve returns.
 func TestServerRunsItsClosersWhenServeReturns(t *testing.T) {
 	s := New(withPort(0), withToken("closer-token"), withStdout(io.Discard), withStdin(nil))
 	closed := 0
@@ -792,7 +792,7 @@ func TestServerListenServeAndHelpers(t *testing.T) {
 		t.Fatalf("expected wrapped custom close err from ServeContext, got %v", err)
 	}
 
-	// ServeContext with OnClose returning error
+	// ServeContext with AddCloser returning error
 	sCloserErr := New(withPort(0), withToken("tok"), withStdout(nil), withStdin(nil), withSignals())
 	sCloserErr.AddCloser(func() error { return errors.New("closer boom") })
 	if err := sCloserErr.ServeContext(ctx); err == nil || !strings.Contains(err.Error(), "closer boom") {
