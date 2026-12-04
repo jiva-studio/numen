@@ -21,7 +21,6 @@ func (c *ChunkTokens) Get() int {
 	return int(c.tokens.Load())
 }
 
-// follow holds the chunk size of the source, and again each time its description changes.
 func (c *ChunkTokens) follow(source *Source) {
 	c.Set(source.Describe().ChunkTokens)
 	source.WatchDescription(func() { c.Set(source.Describe().ChunkTokens) })

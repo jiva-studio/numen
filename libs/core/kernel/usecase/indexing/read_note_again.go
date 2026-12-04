@@ -12,7 +12,7 @@ import (
 // ErrNoteUnreadable is the error of a note read again whose file could not be read.
 var ErrNoteUnreadable = errors.New("the note could not be read")
 
-// ReadNoteAgain reads a note of a vault into the index again.
+// ReadNoteAgain fails on a note whose file cannot be read, where a pass over the vault skips it.
 type ReadNoteAgain struct {
 	refresh Refresher
 }
