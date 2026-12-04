@@ -19,9 +19,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
-// KeyRollback is the health item of a revision from the server that is older than the head this device holds.
-const KeyRollback = "rollback-detected"
-
 const maxHeldChanges = 100_000
 
 var errBlobMissing = errors.New("the server has no blob for a revision")
@@ -49,6 +46,7 @@ type run struct {
 	failures   []error
 	unsaved    []string
 	retries    *Retries
+	unrestored []restore.UnrestoredFile
 }
 
 func (r *run) applyPage(ctx context.Context, page []*note.StoredRevision) error {
@@ -86,7 +84,7 @@ func (r *run) apply(ctx context.Context, stored *note.StoredRevision) error {
 	}
 	rev := stored.Revision
 	record, isKnown := r.getRecord(rev.FileID)
-	if isKnown && bytes.Equal(record.HeadRev, stored.ID) {
+	if r.isKnownHead(stored, record, isKnown) {
 		return nil
 	}
 	if isJump(rev, r.link.GetFloor(rev.FileID), record, isKnown) {
@@ -462,38 +460,9 @@ func (r *run) getKey(epoch uint32) ([32]byte, bool) {
 	return [32]byte(r.keys[at].Key), true
 }
 
-func (r *run) isRegressed(rev *note.Revision, record transfer.FileRecord, isKnown bool) bool {
-	floor := r.link.GetFloor(rev.FileID)
-	if isKnown {
-		floor = max(floor, record.Version)
-	}
-	return rev.FileVersion <= floor
-}
-
-func (r *run) recordRollback(meta note.Meta, rev *note.Revision) error {
-	if err := checkRoom(len(r.rolledBack)); err != nil {
-		return err
-	}
-	text := meta.Path
-	if rev.IsDeleted {
-		text = fmt.Sprintf("%x", rev.FileID)
-	}
-	r.rolledBack = append(r.rolledBack, text)
-	return nil
-}
-
 func checkRoom(held int) error {
 	if held >= maxHeldChanges {
 		return note.ErrTooManyPages
 	}
 	return nil
-}
-
-func (r *run) reportRollbacks(ctx context.Context) error {
-	if len(r.rolledBack) == 0 {
-		return r.deps.Health.Clear(ctx, KeyRollback)
-	}
-	return r.deps.Health.Report(ctx, health.Item{
-		Key: KeyRollback, Severity: health.Error, Text: "The sync server sent an older version of a file", Detail: r.rolledBack[0], Action: nil,
-	})
 }

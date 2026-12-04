@@ -311,7 +311,7 @@ func (c *Computer) PullDeps() pull.Deps {
 	return pull.Deps{
 		Revisions: wired.Revisions, Format: wired.RevisionFormat, Opener: wired.BlobDecoder, Blobs: wired.DownloadBlobs, Crypto: c.Account, Host: c.Host, State: c.State, Downloads: wired.Downloads,
 		Guard: assembly.NewGuard(wired), Health: c.NewHealth(),
-		Conflicts: resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: c.Host}), Clock: c.Clock, LazyHeavy: c.LazyHeavy, Retries: c.retries,
+		Conflicts: resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: c.Host}), Clock: c.Clock, Unrestored: c.State, LazyHeavy: c.LazyHeavy, Retries: c.retries,
 	}
 }
 

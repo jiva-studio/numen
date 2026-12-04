@@ -46,3 +46,22 @@ func TestGetUnrestoredDetail_NamesThePathsInOrderWithinTheLimit(t *testing.T) {
 		t.Errorf("detail cut to 3 bytes = %q, want %q without a broken letter", got, want)
 	}
 }
+
+func TestFindWaitingFile_ReturnsTheFileWhoseRecordHasTheHeadOfTheRecovery(t *testing.T) {
+	t.Parallel()
+	files := []restore.UnrestoredFile{
+		{FileID: id(1), Path: "Books/Guide.pdf", HeadRev: id(2), RecordedAt: 1, ServerRev: id(5), ServerVersion: 4},
+		{FileID: id(3), Path: "Books/Receipt.pdf", HeadRev: id(4), RecordedAt: 1, ServerRev: nil, ServerVersion: 0},
+	}
+
+	got, isFound := restore.FindWaitingFile(files, id(1), id(2))
+	if !isFound || got.Path != "Books/Guide.pdf" || got.ServerVersion != 4 {
+		t.Errorf("waiting file = %+v (found: %v), want Books/Guide.pdf", got, isFound)
+	}
+	if got, isFound := restore.FindWaitingFile(files, id(1), id(6)); isFound {
+		t.Errorf("waiting file = %+v, want none for a record whose head moved", got)
+	}
+	if got, isFound := restore.FindWaitingFile(files, id(7), id(2)); isFound {
+		t.Errorf("waiting file = %+v, want none for another file", got)
+	}
+}

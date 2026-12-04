@@ -67,6 +67,7 @@ type pullUnitState struct {
 	updateLinkCalls   int
 	writeRecordsCalls int
 	updateLinkFn      func(link *vaultlink.Link, change func(*vaultlink.Link) error) error
+	unrestored        []restore.UnrestoredFile
 }
 
 func (f *pullUnitState) ReadLink(_ context.Context, _ domain.VaultID) (vaultlink.Link, error) {
@@ -246,18 +247,19 @@ func newPullFixture(t *testing.T) *pullFixture {
 	af.r.moves = transfersFake
 
 	deps := Deps{
-		Revisions: revReader,
-		Format:    fmtFake,
-		Opener:    af.opener,
-		Blobs:     af.blobs,
-		Crypto:    cryptoFake,
-		Host:      hostFake,
-		State:     stateFake,
-		Downloads: dlFake,
-		Guard:     guardFake,
-		Conflicts: af.conflicts,
-		Clock:     af.clock,
-		Health:    af.health,
+		Revisions:  revReader,
+		Format:     fmtFake,
+		Opener:     af.opener,
+		Blobs:      af.blobs,
+		Crypto:     cryptoFake,
+		Host:       hostFake,
+		State:      stateFake,
+		Downloads:  dlFake,
+		Guard:      guardFake,
+		Conflicts:  af.conflicts,
+		Clock:      af.clock,
+		Health:     af.health,
+		Unrestored: stateFake,
 	}
 	return &pullFixture{
 		apply:     af,
@@ -1054,4 +1056,13 @@ func TestPullRunSaveHoldAndFinish(t *testing.T) {
 			t.Errorf("isBlobFailure(other/nil) = true, want false")
 		}
 	})
+}
+
+func (f *pullUnitState) ReadUnrestoredFiles(_ context.Context, _ domain.VaultID) ([]restore.UnrestoredFile, error) {
+	return slices.Clone(f.unrestored), nil
+}
+
+func (f *pullUnitState) WriteUnrestoredFiles(_ context.Context, _ domain.VaultID, files []restore.UnrestoredFile) error {
+	f.unrestored = slices.Clone(files)
+	return nil
 }
