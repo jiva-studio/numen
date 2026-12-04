@@ -644,6 +644,56 @@ func TestDownloadStopsACopyThatGrowsPastTheLargestCopy(t *testing.T) {
 	}
 }
 
+type mergingFiles struct {
+	*fakeFiles
+	checked chan struct{}
+	merged  atomic.Bool
+}
+
+const mebibyte = 1 << 20
+
+func (f *mergingFiles) ReadDir(string) ([]FileEntry, error) {
+	if f.merged.Load() {
+		return []FileEntry{{Name: "copy.mp4", Size: 80 * mebibyte}}, nil
+	}
+	select {
+	case f.checked <- struct{}{}:
+	default:
+	}
+	return []FileEntry{
+		{Name: "copy.f137.mp4", Size: 60 * mebibyte},
+		{Name: "copy.f140.m4a", Size: 20 * mebibyte},
+		{Name: "copy.temp.mp4", Size: 70 * mebibyte},
+	}, nil
+}
+
+func (f *mergingFiles) CopyFile(string, io.Writer) error {
+	return nil
+}
+
+func TestDownloadLetsYtDLPMergeTheVideoAndTheSoundOfACopyWithinTheLimit(t *testing.T) {
+	files := &mergingFiles{fakeFiles: newFakeFiles(), checked: make(chan struct{}, 1)}
+	runner := &scriptRunner{
+		runFn: func(ctx context.Context, _, _ []string, _ io.Writer, _ ...string) ([]byte, string, error) {
+			for range 3 {
+				select {
+				case <-files.checked:
+				case <-ctx.Done():
+					return nil, "", errors.New("signal: killed")
+				}
+			}
+			files.merged.Store(true)
+			return nil, "", nil
+		},
+	}
+	y := newYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}, CopyMaxSize: 100 * mebibyte}, runner, files, fakePaths{})
+	y.sizeCheckInterval = time.Millisecond
+
+	if _, err := y.Download(t.Context(), "https://youtu.be/mergemill01", fetch.MediaVideo, io.Discard); err != nil {
+		t.Errorf("a copy merged from 60 MiB of video and 20 MiB of sound under a limit of 100 MiB returned %v, want no error", err)
+	}
+}
+
 func TestDownloadReportsACopyYtDLPSkippedForItsSizeAsTooLarge(t *testing.T) {
 	runner := &scriptRunner{
 		runFn: func(context.Context, []string, []string, io.Writer, ...string) ([]byte, string, error) {
