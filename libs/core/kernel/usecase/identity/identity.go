@@ -33,10 +33,12 @@ type Deps struct {
 	createLock CreateGate
 }
 
-// Stores are the key store and the chain store that one installation keeps its identity in.
+// Stores are the key store and the chain store that one installation keeps its identity in, and the gate that lets
+// one creation of the identity run at a time over them.
 type Stores struct {
-	Keys   pluginport.KeyStore
-	Chains ChainStore
+	Keys       pluginport.KeyStore
+	Chains     ChainStore
+	CreateGate CreateGate
 }
 
 // SharedKeys is the key store of an installation with the lock that serializes the creation of an identity

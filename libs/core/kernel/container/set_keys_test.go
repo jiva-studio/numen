@@ -49,7 +49,7 @@ func TestSetKeys_PublishesThePresenceOfTheReplacementStore(t *testing.T) {
 	res := &Resources{
 		Stores:   identity.Stores{Keys: memoryKeys{}, Chains: &memoryChain{}},
 		Now:      testsupport.NewClockAt(time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)),
-		identity: sharedIdentity{progress: identity.NewProgress()},
+		progress: identity.NewProgress(),
 	}
 	sink, refresh := &presenceSink{}, &countedRefreshes{}
 	identity.NewPublishPresence(openAccount(res), sink, refresh).Follow(t.Context())

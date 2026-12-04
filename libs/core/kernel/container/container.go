@@ -87,15 +87,8 @@ type Resources struct {
 	settingEvents *settingevents.Events
 	subscriptions settingsusecase.Subscriptions
 	logEntries    *logsusecase.Entries
-	identity      sharedIdentity
+	progress      *identity.Progress
 	absentFiles   vaultport.AbsentFiles
-}
-
-// sharedIdentity holds what the identity use cases of one installation share: what they have in progress and the
-// gate that lets one of them create the identity at a time.
-type sharedIdentity struct {
-	progress   *identity.Progress
-	createGate identity.CreateGate
 }
 
 // sharedVault holds what every vault of one installation shares: the write locks and the watches.
@@ -112,7 +105,7 @@ func SetKeys(res *Resources, store pluginport.KeyStore) {
 }
 
 // GetIdentityProgress returns what the identity use cases of the installation have in progress.
-func GetIdentityProgress(res *Resources) *identity.Progress { return res.identity.progress }
+func GetIdentityProgress(res *Resources) *identity.Progress { return res.progress }
 
 func NewResources() *Resources {
 	gate := identity.NewCreateGate()
@@ -123,7 +116,8 @@ func NewResources() *Resources {
 		settingEvents: settingevents.New(),
 		subscriptions: settingsusecase.Subscriptions{Changes: settingsusecase.PluginChanges{}, Hosts: settingsusecase.HostSubscriptions{}},
 		logEntries:    logsusecase.NewEntries(),
-		identity:      sharedIdentity{progress: identity.NewProgressWithGate(gate), createGate: gate},
+		Stores:        identity.Stores{CreateGate: gate},
+		progress:      identity.NewProgressWithGate(gate),
 	}
 }
 
@@ -274,6 +268,6 @@ func newPluginInstall(c Config, prefs *PluginPreferences, endpoints *PluginEndpo
 		SafeMode:        c.SafeMode,
 		Endpoints:       getPluginEndpoints(endpoints),
 		PluginCatalog:   res.PluginCatalog,
-		Keys:            identity.SharedKeys{Store: res.Stores.Keys, CreateLock: res.identity.createGate},
+		Keys:            identity.SharedKeys{Store: res.Stores.Keys, CreateLock: res.Stores.CreateGate},
 	}
 }
