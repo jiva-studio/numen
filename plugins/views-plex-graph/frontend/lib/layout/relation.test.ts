@@ -1,6 +1,12 @@
 /** The words a relation is counted in. */
 import { describe, expect, it } from 'vitest'
-import { formatCount, getOverflowCounts, getRelationName, RELATIONS, RELATION_NAMES } from './relation'
+import {
+  formatCount,
+  getOverflowCounts,
+  getRelationName,
+  RELATIONS,
+  RELATION_NAMES,
+} from './relation'
 
 describe('counting a relation', () => {
   it('lists only the relations that left nodes out', () => {
