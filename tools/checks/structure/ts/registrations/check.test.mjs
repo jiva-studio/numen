@@ -42,7 +42,7 @@ describe("a registration is read once", () => {
   });
 
   it("reads the registration functions of the plugin host", () => {
-    const file = "libs/plugin/loader/src/hosting/guards/registrations.ts";
+    const file = "libs/plugin/loader/src/plugin-context/guards/registrations.ts";
     const found = findRegistrationsReadTwice(fs.readFileSync(path.join(REPO_ROOT, file), "utf8"), file);
     assert.ok(found.read >= 1);
   });

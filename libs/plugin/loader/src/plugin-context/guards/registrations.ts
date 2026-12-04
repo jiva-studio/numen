@@ -15,7 +15,7 @@ import {
   type TabKindRegistration,
   type ViewRegistration,
 } from '@numen/plugin-sdk'
-import type { PluginContextHost } from '../types'
+import type { PluginContextHost } from '../contextHostTypes'
 import {
   requireDeclaredCommand,
   requireDeclaredDropTypes,

@@ -16,7 +16,7 @@ import {
 import { asValue } from '@numen/result'
 import { createMockCommandsHost } from '@numen/plugin-sdk/testing'
 import { createPluginParts } from './context'
-import type { PluginContextHost } from './types'
+import type { PluginContextHost } from './contextHostTypes'
 import { createTestContextHost } from '../testing/contextHost'
 
 const createEmptyHost = (): PluginContextHost => createTestContextHost()

@@ -46,7 +46,7 @@ import {
 } from './pane/pluginView'
 import { createLineReveal } from './customTabReveal'
 import { createNoteWriter, startNoteRead } from './customTabNote'
-import type { PluginHostDeps } from './types'
+import type { TabKindHost } from './noteHost'
 import { pickDeclaredParts, type DeclaredParts } from './pluginTabKind'
 import { createBufferedNoteState } from './customTabBuffer'
 
@@ -178,7 +178,7 @@ export function createReaderTabKind(
 
 interface CustomTabStateDeps {
   readonly pluginId: string
-  readonly hostDeps?: Pick<PluginHostDeps, 'kinds'> | undefined
+  readonly hostDeps?: Pick<TabKindHost, 'kinds'> | undefined
 }
 
 function createCustomTabState(targetPath: string, deps: CustomTabStateDeps) {
@@ -268,7 +268,7 @@ function resolveCustomTabTarget(state: CustomTabState, registration: CustomTabRe
 function notifyCustomTabShown(
   state: CustomTabState,
   id: string | undefined,
-  deps: Pick<PluginHostDeps, 'window'>,
+  deps: Pick<TabKindHost, 'window'>,
 ): void {
   state.measure()
   if (!id) return
@@ -276,7 +276,7 @@ function notifyCustomTabShown(
 }
 
 /** What a custom tab kind reads of the window, the context of its plugin, and whether it edits notes. */
-type CustomTabKindDeps = Pick<PluginHostDeps, 'window' | 'kinds' | 'vault'> & {
+type CustomTabKindDeps = Pick<TabKindHost, 'window' | 'kinds' | 'vault'> & {
   readonly styles: PluginStyles
   readonly getContext?: (() => PluginContext | undefined) | undefined
   readonly isNoteEditor?: boolean

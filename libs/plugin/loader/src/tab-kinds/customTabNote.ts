@@ -2,7 +2,7 @@
  * How a plugin's note tab reads its note and shows the failures of its writes.
  */
 import type { Ref } from 'vue'
-import type { HostKinds } from './types'
+import type { NoteReader, NoteWriter } from './noteHost'
 const getErrorMessage = (err: unknown): string => (err instanceof Error ? err.message : String(err))
 
 /**
@@ -11,7 +11,7 @@ const getErrorMessage = (err: unknown): string => (err instanceof Error ? err.me
  */
 export const createNoteWriter = (
   path: string,
-  writeNote: HostKinds['writeNote'],
+  writeNote: NoteWriter | undefined,
   errorMessage: Ref<string>,
 ): ((body: string) => void) => {
   let writes = 0
@@ -42,7 +42,7 @@ export interface NoteReadState {
   readonly hasEdited: () => boolean
 }
 
-type NoteRead = Awaited<ReturnType<NonNullable<HostKinds['readNote']>>>
+type NoteRead = Awaited<ReturnType<NoteReader>>
 
 const splitRead = (result: NoteRead): { body?: string; error?: string } => {
   if (typeof result === 'string') return { body: result }
@@ -68,7 +68,7 @@ const failRead = (err: unknown, state: NoteReadState): void => {
 /** The body the first read gives, unless the tab was edited while it was in flight. */
 export const startNoteRead = (
   path: string,
-  readNote: NonNullable<HostKinds['readNote']>,
+  readNote: NoteReader,
   state: NoteReadState,
 ): void => {
   readNote(path)

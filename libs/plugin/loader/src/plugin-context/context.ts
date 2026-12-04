@@ -39,7 +39,7 @@ import { SERVICE_RULES } from './guards/servicePermissions'
 import { createSubscriptionList, type SubscriptionList } from './guards/subscriptions'
 import { createSlotViewRegistration } from './guards/slotContext'
 import type { PluginParts } from '../host'
-import type { PluginContextHost } from './types'
+import type { PluginContextHost } from './contextHostTypes'
 
 function trackSubscription(subscriptions: SubscriptionList, disposable: Disposable): Disposable {
   subscriptions.add(disposable)

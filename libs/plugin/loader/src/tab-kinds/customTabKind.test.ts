@@ -21,7 +21,7 @@ import {
 } from './pane/pluginView'
 import { adoptHostStyles, parseStatePath, PANE_LAYOUT_STYLE } from './pane/paneHost'
 import type { PluginContext, ReaderHandle, TabKindRegistration } from '@numen/plugin-sdk'
-import type { NoteBuffer } from './types'
+import type { NoteBuffer } from './noteHost'
 import { STUB_COMPONENT } from '../testing/stubComponent'
 import { createTestHostDeps, type TestHostDeps } from '../testing/hostDeps'
 
