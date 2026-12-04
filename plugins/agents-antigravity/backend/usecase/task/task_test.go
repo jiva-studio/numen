@@ -13,6 +13,7 @@ import (
 	contract "github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/agents-antigravity/backend/domain/settings"
+	"github.com/jiva-studio/numen/plugins/agents-antigravity/backend/usecase/runs"
 )
 
 type stubProgram struct {
@@ -103,6 +104,7 @@ func newValidDeps() Dependencies {
 		Launcher:   &stubLauncher{proc: &stubProcess{output: io.NopCloser(strings.NewReader(""))}},
 		Tools:      &stubTools{},
 		ToolServer: &stubToolServer{served: &stubServed{url: "http://127.0.0.1:9999", token: "tok"}},
+		Runs:       runs.New(),
 	}
 }
 
@@ -234,7 +236,7 @@ func TestRunnerNewDetectRunTaskAndAnswer(t *testing.T) {
 	if listLimit != 10*time.Second || maxLine != 4<<20 {
 		t.Fatalf("constants = (%v, %d)", listLimit, maxLine)
 	}
-	for i := range 5 {
+	for i := range 6 {
 		deps := newValidDeps()
 		switch i {
 		case 0:
@@ -247,6 +249,8 @@ func TestRunnerNewDetectRunTaskAndAnswer(t *testing.T) {
 			deps.Launcher = nil
 		case 4:
 			deps.ToolServer = nil
+		case 5:
+			deps.Runs = nil
 		}
 		if _, err := New(deps); err == nil {
 			t.Errorf("case %d: expected error for missing dep", i)
@@ -347,12 +351,12 @@ func TestRunnerNewDetectRunTaskAndAnswer(t *testing.T) {
 		t.Errorf("canceled Answer = %v, want context.Canceled", err)
 	}
 
-	// Closed runner returns errClosed.
+	// Closed runner returns runs.ErrClosed.
 	if err := rAns4.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := rAns4.Answer(t.Context(), connection.Call{}, "hi"); !errors.Is(err, errClosed) {
-		t.Errorf("closed Answer = %v, want errClosed", err)
+	if _, err := rAns4.Answer(t.Context(), connection.Call{}, "hi"); !errors.Is(err, runs.ErrClosed) {
+		t.Errorf("closed Answer = %v, want runs.ErrClosed", err)
 	}
 }
 
