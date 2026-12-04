@@ -117,7 +117,7 @@ describe('a change to the vault', () => {
           listRelatedNotes: async ([path = '']) => {
             await new Promise<void>((resolve) => answers.push(resolve))
             return [
-              { focus: { path, title: path }, focusType: 'note', related: [], connections: [] },
+              { focus: { path, title: path }, focusType: 'note', related: [], noteConnections: [] },
             ]
           },
         }),

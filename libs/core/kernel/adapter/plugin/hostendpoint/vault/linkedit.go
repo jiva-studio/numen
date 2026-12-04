@@ -41,7 +41,7 @@ func (e *arrangeCalls) AddLinks(
 	for i, one := range req.Msg.GetLinks() {
 		additions[i] = plugin.LinkAddition{From: one.GetFrom(), Baseline: readFileStat(one.GetBaseline()), Link: domain.Link{
 			Target: domain.ParseAddress(one.GetTo()), Role: readRole(one.GetRole()),
-			Type: one.GetType(), Label: one.GetLabel(), Why: one.GetNote(),
+			Type: one.GetType(), Label: one.GetLabel(), Note: one.GetNote(),
 		}}
 	}
 	added, err := vault.LinkEditor.AddLinks(ctx, additions)
@@ -80,7 +80,7 @@ func (e *arrangeCalls) UpdateLinks(
 		return connect.NewResponse(&v1.HostLinkServiceUpdateLinksResponse{Error: noVault}), nil
 	}
 	m := req.Msg
-	change := domain.Link{Role: readRole(m.GetRole()), Type: m.GetType(), Label: m.GetLabel(), Why: m.GetNote()}
+	change := domain.Link{Role: readRole(m.GetRole()), Type: m.GetType(), Label: m.GetLabel(), Note: m.GetNote()}
 	stat, err := vault.LinkEditor.UpdateLinks(ctx, m.GetFrom(), domain.ParseAddress(m.GetTo()), change, readFileStat(m.GetBaseline()))
 	entry, code, callErr := writeLinkEdit(ctx, stat, err)
 	if callErr != nil || code != 0 {

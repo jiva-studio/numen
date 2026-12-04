@@ -47,25 +47,25 @@ service NoteService {
   // An empty title takes the lowest free "Untitled note N".
   rpc CreateNote(CreateNoteRequest) returns (CreateNoteResponse);
 
-  // GetConnection is the relationship between two notes as a whole: the record
+  // GetNoteConnection is the relationship between two notes as a whole: the record
   // each note writes about the other.
-  rpc GetConnection(GetConnectionRequest) returns (GetConnectionResponse);
+  rpc GetNoteConnection(GetNoteConnectionRequest) returns (GetNoteConnectionResponse);
 
-  // SaveConnection makes the records between two notes exactly the ones given,
-  // in both notes or in neither. A connection that would put a note above
+  // SaveNoteConnection makes the records between two notes exactly the ones given,
+  // in both notes or in neither. A note connection that would put a note above
   // itself in the hierarchy is not saved.
-  rpc SaveConnection(SaveConnectionRequest) returns (SaveConnectionResponse);
+  rpc SaveNoteConnection(SaveNoteConnectionRequest) returns (SaveNoteConnectionResponse);
 
-  // DeleteConnectionSide removes the record one note writes about another. The other note
+  // DeleteNoteConnectionSide removes the record one note writes about another. The other note
   // is left alone.
-  rpc DeleteConnectionSide(DeleteConnectionSideRequest) returns (DeleteConnectionSideResponse);
+  rpc DeleteNoteConnectionSide(DeleteNoteConnectionSideRequest) returns (DeleteNoteConnectionSideResponse);
 
-  // DeleteConnection removes the records two notes write about each other.
-  rpc DeleteConnection(DeleteConnectionRequest) returns (DeleteConnectionResponse);
+  // DeleteNoteConnection removes the records two notes write about each other.
+  rpc DeleteNoteConnection(DeleteNoteConnectionRequest) returns (DeleteNoteConnectionResponse);
 
-  // CreateConnectionSide makes one note write a record about another and keeps the record
+  // CreateNoteConnectionSide makes one note write a record about another and keeps the record
   // the other note already writes.
-  rpc CreateConnectionSide(CreateConnectionSideRequest) returns (CreateConnectionSideResponse);
+  rpc CreateNoteConnectionSide(CreateNoteConnectionSideRequest) returns (CreateNoteConnectionSideResponse);
 
   // CreateRelatedNote makes a note joined to an existing one. The new note
   // writes the record about the existing note, with the inverse role, and is
@@ -132,12 +132,12 @@ message NoteGraph {
   // what it is. Empty for an ordinary note.
   string focus_type = 3;
 
-  // One connection for every line the client draws: a pair of the drawn notes
+  // One note connection for every line the client draws: a pair of the drawn notes
   // (the focus and its related notes) that a record joins, whether the focus is one
-  // of them or not. A hierarchical connection has the parent as first and the
+  // of them or not. A hierarchical note connection has the parent as first and the
   // child as second, and each side holds the label and the marker of the record
   // written in that note.
-  repeated Connection connections = 4;
+  repeated NoteConnection note_connections = 4;
 
   // The kind of tab the note in focus opens in, chosen as FileKind.tab_kind is.
   // Empty where none holds.
@@ -166,7 +166,7 @@ enum LinkDirection {
 }
 
 // RelatedNote is one note joined to the one in focus. The records that join notes
-// are in NoteGraph.connections.
+// are in NoteGraph.note_connections.
 message RelatedNote {
   Note note = 1;
   Relation relation = 2;
@@ -185,7 +185,7 @@ message RelatedNote {
 
   // The path of the related note this item belongs to, set for a note found by depth 2.
   // `relation` and `direction` are then relative to that note, not to the focus, and
-  // no connection record joins the item: connections are of depth 1 only. The same path
+  // no record joins the item: note connections are of depth 1 only. The same path
   // can be an item of several related notes. Empty for a note related to the focus.
   string related_to = 9;
 }
@@ -392,8 +392,8 @@ message CreateNoteResponse {
   bool is_name_exhausted = 4;
 }
 
-// ConnectionSide is the record one note writes about the other in a connection.
-message ConnectionSide {
+// NoteConnectionSide is the record one note writes about the other in a note connection.
+message NoteConnectionSide {
   Role role = 1;
   string type = 2;
   string note = 3;
@@ -401,53 +401,53 @@ message ConnectionSide {
   Marker marker = 5;
 }
 
-// Connection is the relationship between two notes as a whole. Each note writes
+// NoteConnection is the relationship between two notes as a whole. Each note writes
 // at most one record about the other; the roles of two records are inverse of
 // each other.
-message Connection {
+message NoteConnection {
   string first = 1;
   string second = 2;
   // What the second note is to the first. A record written without a role takes
   // this role, or its inverse for the record of the second note. A reply always
-  // carries it when the connection holds a record.
+  // carries it when the note connection holds a record.
   Role role = 5;
   // The record written in the first note about the second. Absent when the
   // first note writes none.
-  optional ConnectionSide first_side = 3;
+  optional NoteConnectionSide first_side = 3;
   // The record written in the second note about the first.
-  optional ConnectionSide second_side = 4;
+  optional NoteConnectionSide second_side = 4;
 }
 
-message GetConnectionRequest {
+message GetNoteConnectionRequest {
   string first = 1;
   string second = 2;
   // Only the records of this type. Empty names the records that carry none.
   string type = 3;
 }
 
-message GetConnectionResponse {
-  Connection connection = 1;
+message GetNoteConnectionResponse {
+  NoteConnection note_connection = 1;
   ErrorCode error = 2;
 }
 
-message SaveConnectionRequest {
-  Connection connection = 1;
+message SaveNoteConnectionRequest {
+  NoteConnection note_connection = 1;
 }
 
-message SaveConnectionResponse {
+message SaveNoteConnectionResponse {
   ErrorCode error = 1;
 
-  // Set when the connection was not saved because it is not one: a role no
+  // Set when the note connection was not saved because it is not one: a role no
   // connection carries, roles that are not inverse of each other, or a note
   // joined to itself.
   bool is_invalid = 2;
 
-  // Set when the connection was not saved because it would put a note above
+  // Set when the note connection was not saved because it would put a note above
   // itself in the hierarchy.
   bool is_cycle = 3;
 }
 
-message DeleteConnectionSideRequest {
+message DeleteNoteConnectionSideRequest {
   // The note the record is written in.
   string path = 1;
   // The note the record is about.
@@ -456,33 +456,33 @@ message DeleteConnectionSideRequest {
   string type = 3;
 }
 
-message DeleteConnectionSideResponse {
+message DeleteNoteConnectionSideResponse {
   ErrorCode error = 1;
 }
 
-message DeleteConnectionRequest {
+message DeleteNoteConnectionRequest {
   string first = 1;
   string second = 2;
   string type = 3;
 }
 
-message DeleteConnectionResponse {
+message DeleteNoteConnectionResponse {
   ErrorCode error = 1;
 }
 
-message CreateConnectionSideRequest {
+message CreateNoteConnectionSideRequest {
   // The note that writes the record.
   string from = 1;
   // The note the record is about.
   string to = 2;
-  ConnectionSide side = 3;
+  NoteConnectionSide side = 3;
 }
 
-message CreateConnectionSideResponse {
+message CreateNoteConnectionSideResponse {
   ErrorCode error = 1;
 
-  // Set when the record was not written because the connection is not valid,
-  // as in SaveConnectionResponse.
+  // Set when the record was not written because the note connection is not valid,
+  // as in SaveNoteConnectionResponse.
   bool is_invalid = 2;
 
   // Set when the record was not written because it would close a cycle in the

@@ -134,7 +134,7 @@ func TestSavingAConnectionWithoutASideRemovesThatRecord(t *testing.T) {
 func TestSavingAConnectionKeepsTheTypeAndTheReasonItIsGiven(t *testing.T) {
 	t.Parallel()
 	c := openChangeFixture(t, map[string]string{"Heat.md": heatNote, "Entropy.md": entropyNote})
-	side := &domain.Side{Role: domain.RoleParent, Type: "requires", Why: "only eigenvectors"}
+	side := &domain.Side{Role: domain.RoleParent, Type: "requires", Note: "only eigenvectors"}
 	if _, err := c.saveConnection().Execute(t.Context(), c.vault,
 		domain.Connection{A: "Heat.md", B: "Entropy.md", AB: side}); err != nil {
 		t.Fatal(err)
@@ -144,7 +144,7 @@ func TestSavingAConnectionKeepsTheTypeAndTheReasonItIsGiven(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.AB == nil || got.AB.Type != "requires" || got.AB.Why != "only eigenvectors" {
+	if got.AB == nil || got.AB.Type != "requires" || got.AB.Note != "only eigenvectors" {
 		t.Errorf("A to B = %+v", got.AB)
 	}
 	if untyped := c.connection(t, "Heat.md", "Entropy.md"); untyped.AB != nil {

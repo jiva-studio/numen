@@ -6,11 +6,11 @@
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, within } from 'storybook/test'
-import type { Connection } from '@numen/plugin-sdk'
+import type { NoteConnection } from '@numen/plugin-sdk'
 import PlexLinkInspectorPopover from './PlexLinkInspectorPopover.vue'
 import { WORDS as words } from '../words'
 
-const createConnection = (more: Partial<Connection>): Connection => ({
+const createNoteConnection = (more: Partial<NoteConnection>): NoteConnection => ({
   first: 'Harbour.md',
   second: 'Lighthouse.md',
   role: 'jump',
@@ -20,7 +20,7 @@ const createConnection = (more: Partial<Connection>): Connection => ({
   ...more,
 })
 
-const createRequest = (connection: Connection) => ({
+const createRequest = (connection: NoteConnection) => ({
   nodeA: { id: 'a', title: 'Harbour', path: 'Harbour.md' },
   nodeB: { id: 'b', title: 'Lighthouse', path: 'Lighthouse.md' },
   connection,
@@ -33,7 +33,7 @@ const meta = {
   parameters: { layout: 'fullscreen' },
   args: {
     request: createRequest(
-      createConnection({ firstSide: { label: 'guides ships in', marker: null, reason: '' } }),
+      createNoteConnection({ firstSide: { label: 'guides ships in', marker: null, note: '' } }),
     ),
   },
 } satisfies Meta<typeof PlexLinkInspectorPopover>
@@ -63,7 +63,7 @@ export const NoDirection: Story = {
 export const Forward: Story = {
   args: {
     request: createRequest(
-      createConnection({ firstSide: { label: 'guides ships in', marker: 'arrow', reason: '' } }),
+      createNoteConnection({ firstSide: { label: 'guides ships in', marker: 'arrow', note: '' } }),
     ),
   },
   play: async ({ canvasElement }) => {
@@ -75,7 +75,7 @@ export const Forward: Story = {
 export const Backward: Story = {
   args: {
     request: createRequest(
-      createConnection({ secondSide: { label: 'shelters', marker: 'arrow', reason: '' } }),
+      createNoteConnection({ secondSide: { label: 'shelters', marker: 'arrow', note: '' } }),
     ),
   },
   play: async ({ canvasElement }) => {
@@ -87,9 +87,9 @@ export const Backward: Story = {
 export const BothDirections: Story = {
   args: {
     request: createRequest(
-      createConnection({
-        firstSide: { label: 'guides ships in', marker: 'arrow', reason: '' },
-        secondSide: { label: 'shelters', marker: 'arrow', reason: '' },
+      createNoteConnection({
+        firstSide: { label: 'guides ships in', marker: 'arrow', note: '' },
+        secondSide: { label: 'shelters', marker: 'arrow', note: '' },
       }),
     ),
   },
@@ -122,9 +122,9 @@ export const CycleDirection: Story = {
 export const TurnArrowsOfTwoRecords: Story = {
   args: {
     request: createRequest(
-      createConnection({
-        firstSide: { label: 'guides ships in', marker: null, reason: '' },
-        secondSide: { label: 'shelters', marker: null, reason: '' },
+      createNoteConnection({
+        firstSide: { label: 'guides ships in', marker: null, note: '' },
+        secondSide: { label: 'shelters', marker: null, note: '' },
       }),
     ),
   },

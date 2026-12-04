@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Connection, ConnectionSide, LinkMarker } from '@numen/plugin-sdk'
+import type { NoteConnection, NoteConnectionSide, LinkMarker } from '@numen/plugin-sdk'
 import type { NoteGraph, NoteRelation } from '../types'
 import { areNoteGraphsEqual, convertNoteGraph, getNoteTypes, getTabKinds } from './picture'
 import { createNodeIdMap } from './nodeIdMap'
@@ -10,15 +10,15 @@ type RelatedNoteRow = [path: string, relation: NoteRelation]
 /** A record one note writes about the other: its label and what it draws at the other note. */
 type Stated = readonly [label: string, marker: LinkMarker | null]
 
-const toSide = (record: Stated | null): ConnectionSide | null =>
-  record === null ? null : { label: record[0], marker: record[1], reason: '' }
+const toSide = (record: Stated | null): NoteConnectionSide | null =>
+  record === null ? null : { label: record[0], marker: record[1], note: '' }
 
 const createLine = (
   first: string,
   second: string,
   firstRecord: Stated | null = null,
   secondRecord: Stated | null = null,
-): Connection => ({
+): NoteConnection => ({
   first,
   second,
   role: 'child',
@@ -30,12 +30,12 @@ const createLine = (
 const createNoteGraph = (
   focus: string,
   rows: RelatedNoteRow[],
-  lines: Connection[] = [],
+  lines: NoteConnection[] = [],
 ): NoteGraph => ({
   focus: { path: focus, title: focus },
   focusType: 'note',
   related: rows.map(([path, relation]) => ({ path, title: path, type: 'note', relation })),
-  connections: lines,
+  noteConnections: lines,
 })
 
 const renderImage = (noteGraph: NoteGraph) => {
@@ -328,7 +328,7 @@ describe('what each note of a noteGraph is', () => {
       focus: { path: 'Words.md', title: 'Words' },
       focusType: 'sample',
       related: [{ path: 'Forms.md', title: 'Forms', type: 'form', relation: 'child' }],
-      connections: [],
+      noteConnections: [],
     }
 
     expect([...getNoteTypes(noteGraph)]).toStrictEqual([
@@ -342,7 +342,7 @@ describe('what each note of a noteGraph is', () => {
       focus: { path: '', title: '' },
       focusType: 'sample',
       related: [],
-      connections: [],
+      noteConnections: [],
     }
 
     expect(getNoteTypes(noteGraph).size).toBe(0)
@@ -360,7 +360,7 @@ describe('two note graphs drawing one picture', () => {
       { path: 'Above.md', title: 'Above', type: 'note', relation: 'parent' },
       { path: 'Beside.md', title: 'Beside', type: 'note', relation: 'sibling' },
     ],
-    connections: [
+    noteConnections: [
       createLine('Above.md', 'Here.md', null, ['part of', null]),
       createLine('Above.md', 'Beside.md', ['next to', null]),
     ],
@@ -373,11 +373,11 @@ describe('two note graphs drawing one picture', () => {
   }
 
   /** The noteGraph held, its connection at `index` replaced. */
-  const withLine = (index: number, line: Connection): NoteGraph => {
+  const withLine = (index: number, line: NoteConnection): NoteGraph => {
     const one = target()
     return {
       ...one,
-      connections: one.connections.map((current, position) =>
+      noteConnections: one.noteConnections.map((current, position) =>
         position === index ? line : current,
       ),
     }
@@ -419,7 +419,7 @@ describe('two note graphs drawing one picture', () => {
   })
 
   it('are not two answers with a different number of lines', () => {
-    const other = { ...target(), connections: target().connections.slice(0, 1) }
+    const other = { ...target(), noteConnections: target().noteConnections.slice(0, 1) }
 
     expect(areNoteGraphsEqual(target(), other)).toBe(false)
   })
@@ -433,7 +433,7 @@ describe('two note graphs drawing one picture', () => {
     expect(areNoteGraphsEqual(target(), changed(more))).toBe(false)
   })
 
-  it.each<[string, Connection]>([
+  it.each<[string, NoteConnection]>([
     ['first note', createLine('Other.md', 'Beside.md', ['next to', null])],
     ['second note', createLine('Above.md', 'Other.md', ['next to', null])],
     ['label of the first record', createLine('Above.md', 'Beside.md', ['far from', null])],
@@ -456,7 +456,7 @@ const createDeepNoteGraph = (
   focus: string,
   rows: RelatedNoteRow[],
   items: ItemRow[],
-  lines: Connection[] = [],
+  lines: NoteConnection[] = [],
 ): NoteGraph => {
   const base = createNoteGraph(focus, rows, lines)
   return {
@@ -586,7 +586,7 @@ describe('references in the picture', () => {
         direction: 'both',
       },
     ],
-    connections: [createLine('Here.md', 'Below.md', ['part', null])],
+    noteConnections: [createLine('Here.md', 'Below.md', ['part', null])],
   })
 
   const draw = (noteGraph: NoteGraph, mode: Mode) => {
@@ -658,7 +658,7 @@ describe('references in the picture', () => {
     const bare: NoteGraph = {
       ...noteGraph,
       related: [{ path: 'Bare.md', title: 'Bare', type: 'note', relation: 'reference' }],
-      connections: [],
+      noteConnections: [],
     }
 
     const both = draw(bare, 'both')

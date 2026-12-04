@@ -17,7 +17,7 @@ const UNKNOWN: NoteGraph = {
   focus: { path: '', title: '' },
   focusType: 'note',
   related: [],
-  connections: [],
+  noteConnections: [],
 }
 
 const getRelatedOf = (path: string) => `${path}/related.md`
@@ -28,7 +28,7 @@ const createGraph = (path: string): NoteGraph => ({
   related: [
     { path: getRelatedOf(path), title: 'related', relation: 'child' as const, type: 'note' },
   ],
-  connections: [],
+  noteConnections: [],
 })
 
 interface Call {

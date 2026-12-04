@@ -18,7 +18,7 @@ import type { FileApi } from '@/entities/file'
 import type { NoteApi, NoteCreator } from '@/entities/note'
 import { formatError } from '@/shared/api/errors'
 import type { MessageWriter } from '@/shared/model/notices/messages'
-import type { ConnectionRole } from '@numen/plugin-loader'
+import type { NoteConnectionRole } from '@numen/plugin-loader'
 import { formatNames, joinAll } from '../lib/voice'
 import { NOTE_WORDS, type NoteWords } from '../words'
 
@@ -72,7 +72,7 @@ const findNoteKind = async (path: string, deps: NoteCommandsDeps): Promise<strin
 const createNoteCommand = async (
   invocation: CommandInvocation,
   deps: NoteCommandsDeps,
-  relation: ConnectionRole | null,
+  relation: NoteConnectionRole | null,
 ): Promise<string | void> => {
   if (!invocation.name) {
     if (invocation.target.isFolder) return deps.making.createUntitledNote(invocation.target.path)

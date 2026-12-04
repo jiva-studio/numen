@@ -12,10 +12,10 @@ const refuse = (): Promise<never> =>
 /** The relationships offered to plugins, with the wikilinks resolved over `notes`. */
 export const createWindowRelations = (notes: WindowClients['notes']): VaultRelations => ({
   roles: [],
-  getConnection: refuse,
-  saveConnection: refuse,
-  deleteConnectionSide: refuse,
-  deleteConnection: refuse,
+  getNoteConnection: refuse,
+  saveNoteConnection: refuse,
+  deleteNoteConnectionSide: refuse,
+  deleteNoteConnection: refuse,
   join: refuse,
   createRelated: refuse,
   listBacklinks: refuse,

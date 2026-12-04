@@ -74,7 +74,7 @@ export function createHost({ opening = 'Opening.md', linked = {} }: HostOptions 
         focus: { path, title: path.replace(/\.md$/, '') },
         focusType: NOTE_TYPE,
         related: [],
-        connections: [],
+        noteConnections: [],
       }))
     },
     getHeadings: async () => new Map(),
@@ -95,11 +95,11 @@ export function createHost({ opening = 'Opening.md', linked = {} }: HostOptions 
       recorded.joined.push([from, to, side.role])
       return asValue(undefined)
     },
-    getConnection: async (first, second, type = '') =>
+    getNoteConnection: async (first, second, type = '') =>
       asValue({ first, second, role: null, type, firstSide: null, secondSide: null }),
-    saveConnection: async () => asValue(undefined),
-    deleteConnectionSide: async () => asValue(undefined),
-    deleteConnection: async () => asValue(undefined),
+    saveNoteConnection: async () => asValue(undefined),
+    deleteNoteConnectionSide: async () => asValue(undefined),
+    deleteNoteConnection: async () => asValue(undefined),
     listBacklinks: async () => [],
     resolveLinks: async () => [],
   }

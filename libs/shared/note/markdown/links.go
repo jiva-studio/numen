@@ -88,7 +88,7 @@ func getFrontmatterLinks(frontmatter map[string]any) ([]domain.Link, []string) {
 			Target: domain.ParseAddress(to),
 			Role:   role,
 			Type:   readTrimmedText(fields["type"]),
-			Why:    readTrimmedText(fields["note"]),
+			Note:   readTrimmedText(fields["note"]),
 			Label:  readTrimmedText(fields["label"]),
 			Marker: marker,
 		})

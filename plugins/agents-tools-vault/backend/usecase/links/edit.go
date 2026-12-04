@@ -90,7 +90,7 @@ func (u *UseCase) Update(ctx context.Context, in LinkChange) (NoteEdit, error) {
 	if err != nil {
 		return NoteEdit{}, err
 	}
-	change := domain.Link{Role: role, Type: in.Type, Why: in.Note, Label: in.Label, Marker: domain.MarkerNone}
+	change := domain.Link{Role: role, Type: in.Type, Note: in.Note, Label: in.Label, Marker: domain.MarkerNone}
 	stat, err := u.editor.UpdateLinks(ctx, in.From, target, change, baseline)
 	if err != nil {
 		return NoteEdit{}, describeWriteError(in.From, err)
@@ -125,7 +125,7 @@ func newAddition(in LinkChange) (host.LinkAddition, error) {
 		Target: domain.ParseAddress(in.Address),
 		Role:   domain.LinkRole(in.Role),
 		Type:   in.Type,
-		Why:    in.Note,
+		Note:   in.Note,
 		Label:  in.Label,
 		Marker: domain.MarkerNone,
 	}

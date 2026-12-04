@@ -252,7 +252,7 @@ func readLink(l *v1.HostLink) domain.ResolvedLink {
 			Target: domain.Address{Scheme: l.GetTargetScheme(), Value: l.GetTargetValue()},
 			Role:   readRole(l.GetRole()),
 			Type:   l.GetLinkType(),
-			Why:    l.GetNote(),
+			Note:   l.GetNote(),
 			Label:  l.GetLabel(),
 			Marker: readMarker(l.GetMarker()),
 		},

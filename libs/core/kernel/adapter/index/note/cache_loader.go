@@ -72,7 +72,7 @@ func loadVaultLinks(ctx context.Context, db *sql.DB, vault int64) (loaded vaultL
 		var path, role, marker, folded string
 		var l domain.ResolvedLink
 		if err := rows.Scan(&path, &l.Target.Scheme, &l.Target.Value, &role,
-			&l.Type, &l.Why, &l.Label, &marker, &folded); err != nil {
+			&l.Type, &l.Note, &l.Label, &marker, &folded); err != nil {
 			return vaultLinks{}, err
 		}
 		l.From = path

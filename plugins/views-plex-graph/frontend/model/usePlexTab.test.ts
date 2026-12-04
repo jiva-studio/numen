@@ -607,7 +607,7 @@ const inVault = async (focus: string, initialRelatedNotes: readonly RelatedNoteR
             type: 'note' as const,
             relation: one.relation,
           })),
-          connections: relatedItems.map((one) => createLine(path, one)),
+          noteConnections: relatedItems.map((one) => createLine(path, one)),
         },
       ]
     },

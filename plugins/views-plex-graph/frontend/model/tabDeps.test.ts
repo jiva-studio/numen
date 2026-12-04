@@ -3,11 +3,11 @@
  * and the notes of the vault.
  */
 import { describe, expect, it } from 'vitest'
-import type { Connection } from '@numen/plugin-sdk'
+import type { NoteConnection } from '@numen/plugin-sdk'
 import { createHost } from '../fixtures/host'
 import { createPlexTabDeps } from './tabDeps'
 
-const emptyConnection: Connection = {
+const emptyConnection: NoteConnection = {
   first: 'One.md',
   second: 'Two.md',
   role: null,
@@ -99,12 +99,12 @@ describe('what else a plex tab asks of the window', () => {
       ok: true,
       value: undefined,
     })
-    expect(await deps.editor.getConnection('One.md', 'Two.md')).toMatchObject({ ok: true })
-    expect(await deps.editor.saveConnection(emptyConnection)).toStrictEqual({
+    expect(await deps.editor.getNoteConnection('One.md', 'Two.md')).toMatchObject({ ok: true })
+    expect(await deps.editor.saveNoteConnection(emptyConnection)).toStrictEqual({
       ok: true,
       value: undefined,
     })
-    expect(await deps.editor.deleteConnection('One.md', 'Two.md')).toStrictEqual({
+    expect(await deps.editor.deleteNoteConnection('One.md', 'Two.md')).toStrictEqual({
       ok: true,
       value: undefined,
     })

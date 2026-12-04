@@ -188,7 +188,7 @@ func convertRelatedNotesToWire(found query.RelatedNotesView) *v1.NoteGraph {
 		})
 	}
 	for _, connection := range found.Connections {
-		out.Connections = append(out.Connections, wire.ConvertConnectionToWire(connection))
+		out.NoteConnections = append(out.NoteConnections, wire.ConvertConnectionToWire(connection))
 	}
 	return out
 }
@@ -236,7 +236,7 @@ func newNamedLink(l *v1.Link) (note.NamedLink, error) {
 	if !ok {
 		return note.NamedLink{}, fmt.Errorf("no link has the marker %v", l.GetMarker())
 	}
-	return note.NamedLink{To: l.GetTo(), Role: role, Type: l.GetType(), Why: l.GetNote(), Label: l.GetLabel(), Marker: marker}, nil
+	return note.NamedLink{To: l.GetTo(), Role: role, Type: l.GetType(), Note: l.GetNote(), Label: l.GetLabel(), Marker: marker}, nil
 }
 
 func convertNoteToWire(n domain.NoteRef) *v1.Note {

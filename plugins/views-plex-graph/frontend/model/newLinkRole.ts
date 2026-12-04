@@ -1,4 +1,4 @@
-import type { ConnectionRole } from '@numen/plugin-sdk'
+import type { NoteConnectionRole } from '@numen/plugin-sdk'
 
 /** The role a connection takes when a record is added to one that has none. */
-export const NEW_LINK_ROLE: ConnectionRole = 'jump'
+export const NEW_LINK_ROLE: NoteConnectionRole = 'jump'

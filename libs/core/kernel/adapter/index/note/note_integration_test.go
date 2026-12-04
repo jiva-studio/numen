@@ -77,7 +77,7 @@ func seedVault(t *testing.T, repo *note.Repository) {
 				Links: []domain.Link{
 					// Duplicate ref + parent to beta.md exercises dedupe upgrade.
 					{Target: domain.Address{Scheme: domain.SchemeName, Value: "beta"}, Role: domain.RoleRef},
-					{Target: domain.Address{Scheme: domain.SchemeName, Value: "beta"}, Role: domain.RoleParent, Type: "series", Why: "root", Label: "Beta"},
+					{Target: domain.Address{Scheme: domain.SchemeName, Value: "beta"}, Role: domain.RoleParent, Type: "series", Note: "root", Label: "Beta"},
 					// Multiple note-ID targets exercise preloadIdentifiers.
 					{Target: domain.Address{Scheme: domain.SchemeNote, Value: "note-beta"}, Role: domain.RoleJump},
 					{Target: domain.Address{Scheme: domain.SchemeNote, Value: "note-other-vault"}, Role: domain.RoleRef},

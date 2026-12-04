@@ -5,7 +5,7 @@
  * a relation and edges between them and has no concept of a note; the schema
  * has no concept of drawing.
  */
-import type { Connection, ConnectionSide, LinkDirection } from '@numen/plugin-sdk'
+import type { NoteConnection, NoteConnectionSide, LinkDirection } from '@numen/plugin-sdk'
 import type {
   NoteGraph,
   NoteType,
@@ -46,11 +46,11 @@ export function getTabKinds(noteGraph: NoteGraph): ReadonlyMap<string, string> {
  * second points at the first.
  */
 interface Written {
-  readonly side: ConnectionSide | null
+  readonly side: NoteConnectionSide | null
   readonly end: EdgeArrow
 }
 
-const getRecords = (connection: Connection): Written[] => [
+const getRecords = (connection: NoteConnection): Written[] => [
   { side: connection.firstSide, end: 'to' },
   { side: connection.secondSide, end: 'from' },
 ]
@@ -69,7 +69,7 @@ function getEdgeLabels(records: readonly Written[]): EdgeLabel[] {
   return labels
 }
 
-function createEdge(connection: Connection, token: (path: string) => string): PlexEdge {
+function createEdge(connection: NoteConnection, token: (path: string) => string): PlexEdge {
   const records = getRecords(connection)
   const labels = getEdgeLabels(records)
   const arrows = records.filter(isPointing).map((record) => record.end)
@@ -130,7 +130,7 @@ export function convertNoteGraph(
     nodes.push({ id: token(related.path), title: related.title, relation: related.relation })
   }
 
-  const edges: PlexEdge[] = noteGraph.connections
+  const edges: PlexEdge[] = noteGraph.noteConnections
     .filter(({ first, second }) => visiblePaths.has(first) && visiblePaths.has(second))
     .map((connection) => createEdge(connection, token))
 
@@ -141,12 +141,15 @@ export function convertNoteGraph(
   return { nodes, edges }
 }
 
-const areSidesEqual = (one: ConnectionSide | null, other: ConnectionSide | null): boolean =>
+const areSidesEqual = (
+  one: NoteConnectionSide | null,
+  other: NoteConnectionSide | null,
+): boolean =>
   one === null || other === null
     ? one === other
     : one.label === other.label && one.marker === other.marker
 
-const areConnectionsEqual = (one: Connection, other: Connection): boolean =>
+const areConnectionsEqual = (one: NoteConnection, other: NoteConnection): boolean =>
   one.first === other.first &&
   one.second === other.second &&
   areSidesEqual(one.firstSide, other.firstSide) &&
@@ -163,7 +166,7 @@ export function areNoteGraphsEqual(one: NoteGraph | null, other: NoteGraph | nul
   if (one.focus.title !== other.focus.title) return false
   if (one.focusType !== other.focusType) return false
   if (one.related.length !== other.related.length) return false
-  if (one.connections.length !== other.connections.length) return false
+  if (one.noteConnections.length !== other.noteConnections.length) return false
 
   return (
     one.related.every((related, index) => {
@@ -177,8 +180,8 @@ export function areNoteGraphsEqual(one: NoteGraph | null, other: NoteGraph | nul
         related.relatedTo === comparison.relatedTo
       )
     }) &&
-    one.connections.every((connection, index) =>
-      areConnectionsEqual(connection, other.connections[index]!),
+    one.noteConnections.every((connection, index) =>
+      areConnectionsEqual(connection, other.noteConnections[index]!),
     )
   )
 }

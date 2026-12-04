@@ -22,7 +22,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file numen/v1/note.proto.
  */
 export const file_numen_v1_note: GenFile = /*@__PURE__*/
-  fileDesc("ChNudW1lbi92MS9ub3RlLnByb3RvEghudW1lbi52MSI3CgROb3RlEgwKBHBhdGgYASABKAkSDQoFdGl0bGUYAiABKAkSEgoKaWRlbnRpZmllchgDIAEoCSIXChVHZXRPcGVuaW5nTm90ZVJlcXVlc3QiRAoWR2V0T3BlbmluZ05vdGVSZXNwb25zZRIhCgRub3RlGAEgASgLMg4ubnVtZW4udjEuTm90ZUgAiAEBQgcKBV9ub3RlIjcKF0xpc3RSZWxhdGVkTm90ZXNSZXF1ZXN0Eg0KBXBhdGhzGAEgAygJEg0KBWRlcHRoGAIgASgNIj8KGExpc3RSZWxhdGVkTm90ZXNSZXNwb25zZRIjCgZncmFwaHMYASADKAsyEy5udW1lbi52MS5Ob3RlR3JhcGgirwEKCU5vdGVHcmFwaBIdCgVmb2N1cxgBIAEoCzIOLm51bWVuLnYxLk5vdGUSLAoNcmVsYXRlZF9ub3RlcxgCIAMoCzIVLm51bWVuLnYxLlJlbGF0ZWROb3RlEhIKCmZvY3VzX3R5cGUYAyABKAkSKQoLY29ubmVjdGlvbnMYBCADKAsyFC5udW1lbi52MS5Db25uZWN0aW9uEhYKDmZvY3VzX3RhYl9raW5kGAUgASgJIrEBCgtSZWxhdGVkTm90ZRIcCgRub3RlGAEgASgLMg4ubnVtZW4udjEuTm90ZRIkCghyZWxhdGlvbhgCIAEoDjISLm51bWVuLnYxLlJlbGF0aW9uEgwKBHR5cGUYBiABKAkSEAoIdGFiX2tpbmQYByABKAkSKgoJZGlyZWN0aW9uGAggASgOMhcubnVtZW4udjEuTGlua0RpcmVjdGlvbhISCgpyZWxhdGVkX3RvGAkgASgJIloKF1Jlc29sdmVBZGRyZXNzZXNSZXF1ZXN0EgwKBGZyb20YASABKAkSEQoJYWRkcmVzc2VzGAIgAygJEgwKBHRleHQYAyABKAkSEAoIdmF1bHRfaWQYBCABKAkidAoYUmVzb2x2ZUFkZHJlc3Nlc1Jlc3BvbnNlEjUKEnJlc29sdmVkX2FkZHJlc3NlcxgBIAMoCzIZLm51bWVuLnYxLlJlc29sdmVkQWRkcmVzcxIhCgVsaW5rcxgCIAMoCzISLm51bWVuLnYxLlRleHRMaW5rIjYKCFRleHRMaW5rEgsKA3JhdxgBIAEoCRIPCgdhZGRyZXNzGAIgASgJEgwKBHRleHQYAyABKAkibAoPUmVzb2x2ZWRBZGRyZXNzEg8KB2FkZHJlc3MYASABKAkSDAoEcGF0aBgCIAEoCRIQCgh2YXVsdF9pZBgDIAEoCRISCgppc19jcm9zc2VkGAQgASgIEhQKDGlzX2FtYmlndW91cxgFIAEoCCIkChNMaXN0SGVhZGluZ3NSZXF1ZXN0Eg0KBXBhdGhzGAEgAygJIkAKFExpc3RIZWFkaW5nc1Jlc3BvbnNlEigKCGhlYWRpbmdzGAEgAygLMhYubnVtZW4udjEuTm90ZUhlYWRpbmdzIkEKDE5vdGVIZWFkaW5ncxIMCgRwYXRoGAEgASgJEiMKCGhlYWRpbmdzGAIgAygLMhEubnVtZW4udjEuSGVhZGluZyI0CgdIZWFkaW5nEgwKBHRleHQYASABKAkSDAoEbGluZRgCIAEoBRINCgVsZXZlbBgDIAEoBSIfCg9SZWFkTm90ZVJlcXVlc3QSDAoEcGF0aBgBIAEoCSJ+ChBSZWFkTm90ZVJlc3BvbnNlEgwKBGJvZHkYASABKAkSIgoFZXJyb3IYAiABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSKgoJZmlsZV9zdGF0GAMgASgLMhIubnVtZW4udjEuRmlsZVN0YXRIAIgBAUIMCgpfZmlsZV9zdGF0IkQKDFJlYWRCYXNlbGluZRINCgVwcm9zZRgBIAEoCRIlCglmaWxlX3N0YXQYAiABKAsyEi5udW1lbi52MS5GaWxlU3RhdCJqChBXcml0ZU5vdGVSZXF1ZXN0EgwKBHBhdGgYASABKAkSDAoEYm9keRgCIAEoCRItCghiYXNlbGluZRgDIAEoCzIWLm51bWVuLnYxLlJlYWRCYXNlbGluZUgAiAEBQgsKCV9iYXNlbGluZSKMAQoRV3JpdGVOb3RlUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSKgoJZmlsZV9zdGF0GAIgASgLMhIubnVtZW4udjEuRmlsZVN0YXRIAIgBARIZChFpc19pbmRleF9vdXRkYXRlZBgDIAEoCEIMCgpfZmlsZV9zdGF0In0KBExpbmsSCgoCdG8YASABKAkSHAoEcm9sZRgCIAEoDjIOLm51bWVuLnYxLlJvbGUSDQoFbGFiZWwYAyABKAkSDAoEdHlwZRgEIAEoCRIMCgRub3RlGAUgASgJEiAKBm1hcmtlchgGIAEoDjIQLm51bWVuLnYxLk1hcmtlciJPChFDcmVhdGVOb3RlUmVxdWVzdBINCgV0aXRsZRgBIAEoCRIMCgRwYXRoGAIgASgJEh0KBWxpbmtzGAMgAygLMg4ubnVtZW4udjEuTGluayJ8ChJDcmVhdGVOb3RlUmVzcG9uc2USDAoEcGF0aBgBIAEoCRIiCgVlcnJvchgCIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIZChFpc19pbmRleF9vdXRkYXRlZBgDIAEoCBIZChFpc19uYW1lX2V4aGF1c3RlZBgEIAEoCCJ7Cg5Db25uZWN0aW9uU2lkZRIcCgRyb2xlGAEgASgOMg4ubnVtZW4udjEuUm9sZRIMCgR0eXBlGAIgASgJEgwKBG5vdGUYAyABKAkSDQoFbGFiZWwYBCABKAkSIAoGbWFya2VyGAUgASgOMhAubnVtZW4udjEuTWFya2VyIs8BCgpDb25uZWN0aW9uEg0KBWZpcnN0GAEgASgJEg4KBnNlY29uZBgCIAEoCRIcCgRyb2xlGAUgASgOMg4ubnVtZW4udjEuUm9sZRIxCgpmaXJzdF9zaWRlGAMgASgLMhgubnVtZW4udjEuQ29ubmVjdGlvblNpZGVIAIgBARIyCgtzZWNvbmRfc2lkZRgEIAEoCzIYLm51bWVuLnYxLkNvbm5lY3Rpb25TaWRlSAGIAQFCDQoLX2ZpcnN0X3NpZGVCDgoMX3NlY29uZF9zaWRlIkMKFEdldENvbm5lY3Rpb25SZXF1ZXN0Eg0KBWZpcnN0GAEgASgJEg4KBnNlY29uZBgCIAEoCRIMCgR0eXBlGAMgASgJImUKFUdldENvbm5lY3Rpb25SZXNwb25zZRIoCgpjb25uZWN0aW9uGAEgASgLMhQubnVtZW4udjEuQ29ubmVjdGlvbhIiCgVlcnJvchgCIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSJBChVTYXZlQ29ubmVjdGlvblJlcXVlc3QSKAoKY29ubmVjdGlvbhgBIAEoCzIULm51bWVuLnYxLkNvbm5lY3Rpb24iYgoWU2F2ZUNvbm5lY3Rpb25SZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRISCgppc19pbnZhbGlkGAIgASgIEhAKCGlzX2N5Y2xlGAMgASgIIkUKG0RlbGV0ZUNvbm5lY3Rpb25TaWRlUmVxdWVzdBIMCgRwYXRoGAEgASgJEgoKAnRvGAIgASgJEgwKBHR5cGUYAyABKAkiQgocRGVsZXRlQ29ubmVjdGlvblNpZGVSZXNwb25zZRIiCgVlcnJvchgBIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSJGChdEZWxldGVDb25uZWN0aW9uUmVxdWVzdBINCgVmaXJzdBgBIAEoCRIOCgZzZWNvbmQYAiABKAkSDAoEdHlwZRgDIAEoCSI+ChhEZWxldGVDb25uZWN0aW9uUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiXwobQ3JlYXRlQ29ubmVjdGlvblNpZGVSZXF1ZXN0EgwKBGZyb20YASABKAkSCgoCdG8YAiABKAkSJgoEc2lkZRgDIAEoCzIYLm51bWVuLnYxLkNvbm5lY3Rpb25TaWRlImgKHENyZWF0ZUNvbm5lY3Rpb25TaWRlUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSEgoKaXNfaW52YWxpZBgCIAEoCBIQCghpc19jeWNsZRgDIAEoCCKFAQoYQ3JlYXRlUmVsYXRlZE5vdGVSZXF1ZXN0EgwKBGZyb20YASABKAkSHAoEcm9sZRgCIAEoDjIOLm51bWVuLnYxLlJvbGUSDQoFdGl0bGUYAyABKAkSDAoEdHlwZRgEIAEoCRIgCgZtYXJrZXIYBSABKA4yEC5udW1lbi52MS5NYXJrZXIigwEKGUNyZWF0ZVJlbGF0ZWROb3RlUmVzcG9uc2USDAoEcGF0aBgBIAEoCRIiCgVlcnJvchgCIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIZChFpc19pbmRleF9vdXRkYXRlZBgDIAEoCBIZChFpc19uYW1lX2V4aGF1c3RlZBgEIAEoCCIkChRMaXN0QmFja2xpbmtzUmVxdWVzdBIMCgRwYXRoGAEgASgJIrgBCghCYWNrbGluaxIcCgRmcm9tGAEgASgLMg4ubnVtZW4udjEuTm90ZRIcCgRyb2xlGAIgASgOMg4ubnVtZW4udjEuUm9sZRIjCgtzb3VyY2Vfcm9sZRgDIAEoDjIOLm51bWVuLnYxLlJvbGUSDAoEdHlwZRgEIAEoCRIMCgRub3RlGAUgASgJEg0KBWxhYmVsGAYgASgJEiAKBm1hcmtlchgHIAEoDjIQLm51bWVuLnYxLk1hcmtlciI+ChVMaXN0QmFja2xpbmtzUmVzcG9uc2USJQoJYmFja2xpbmtzGAEgAygLMhIubnVtZW4udjEuQmFja2xpbmsiMAoRUmVuYW1lTm90ZVJlcXVlc3QSDAoEcGF0aBgBIAEoCRINCgV0aXRsZRgCIAEoCSLrAQoSUmVuYW1lTm90ZVJlc3BvbnNlEgwKBHBhdGgYASABKAkSDQoFdGl0bGUYAiABKAkSKQoLbmFtZV9zb3VyY2UYAyABKA4yFC5udW1lbi52MS5OYW1lU291cmNlEi4KC21vdmVfcmVzdWx0GAQgASgLMhQubnVtZW4udjEuTW92ZVJlc3VsdEgAiAEBEiIKBWVycm9yGAUgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEhkKEWlzX2luZGV4X291dGRhdGVkGAYgASgIEg4KBmRldGFpbBgHIAEoCUIOCgxfbW92ZV9yZXN1bHQiEwoRV2F0Y2hFZGl0c1JlcXVlc3QicgoSV2F0Y2hFZGl0c1Jlc3BvbnNlEg4KBmNoYW5nZRgBIAEoCRIMCgRwYXRoGAIgASgJEh4KBXJhbmdlGAMgASgLMg8ubnVtZW4udjEuUmFuZ2USDAoEdGV4dBgEIAEoCRIQCghpc19maW5hbBgFIAEoCCqOAQoIUmVsYXRpb24SGAoUUkVMQVRJT05fVU5TUEVDSUZJRUQQABITCg9SRUxBVElPTl9QQVJFTlQQARISCg5SRUxBVElPTl9DSElMRBACEhEKDVJFTEFUSU9OX0pVTVAQAxIUChBSRUxBVElPTl9TSUJMSU5HEAQSFgoSUkVMQVRJT05fUkVGRVJFTkNFEAUqggEKDUxpbmtEaXJlY3Rpb24SHgoaTElOS19ESVJFQ1RJT05fVU5TUEVDSUZJRUQQABIbChdMSU5LX0RJUkVDVElPTl9PVVRHT0lORxABEhsKF0xJTktfRElSRUNUSU9OX0lOQ09NSU5HEAISFwoTTElOS19ESVJFQ1RJT05fQk9USBADKm8KBFJvbGUSFAoQUk9MRV9VTlNQRUNJRklFRBAAEg8KC1JPTEVfUEFSRU5UEAESDgoKUk9MRV9DSElMRBACEg0KCVJPTEVfSlVNUBADEgwKCFJPTEVfUkVGEAQSEwoPUk9MRV9BVFRBQ0hNRU5UEAUqMgoGTWFya2VyEhYKEk1BUktFUl9VTlNQRUNJRklFRBAAEhAKDE1BUktFUl9BUlJPVxABKmAKCk5hbWVTb3VyY2USGwoXTkFNRV9TT1VSQ0VfVU5TUEVDSUZJRUQQABIbChdOQU1FX1NPVVJDRV9GUk9OVE1BVFRFUhABEhgKFE5BTUVfU09VUkNFX0ZJTEVOQU1FEAIyzQoKC05vdGVTZXJ2aWNlElMKDkdldE9wZW5pbmdOb3RlEh8ubnVtZW4udjEuR2V0T3BlbmluZ05vdGVSZXF1ZXN0GiAubnVtZW4udjEuR2V0T3BlbmluZ05vdGVSZXNwb25zZRJZChBMaXN0UmVsYXRlZE5vdGVzEiEubnVtZW4udjEuTGlzdFJlbGF0ZWROb3Rlc1JlcXVlc3QaIi5udW1lbi52MS5MaXN0UmVsYXRlZE5vdGVzUmVzcG9uc2USWQoQUmVzb2x2ZUFkZHJlc3NlcxIhLm51bWVuLnYxLlJlc29sdmVBZGRyZXNzZXNSZXF1ZXN0GiIubnVtZW4udjEuUmVzb2x2ZUFkZHJlc3Nlc1Jlc3BvbnNlEk0KDExpc3RIZWFkaW5ncxIdLm51bWVuLnYxLkxpc3RIZWFkaW5nc1JlcXVlc3QaHi5udW1lbi52MS5MaXN0SGVhZGluZ3NSZXNwb25zZRJBCghSZWFkTm90ZRIZLm51bWVuLnYxLlJlYWROb3RlUmVxdWVzdBoaLm51bWVuLnYxLlJlYWROb3RlUmVzcG9uc2USRAoJV3JpdGVOb3RlEhoubnVtZW4udjEuV3JpdGVOb3RlUmVxdWVzdBobLm51bWVuLnYxLldyaXRlTm90ZVJlc3BvbnNlEkcKCkNyZWF0ZU5vdGUSGy5udW1lbi52MS5DcmVhdGVOb3RlUmVxdWVzdBocLm51bWVuLnYxLkNyZWF0ZU5vdGVSZXNwb25zZRJQCg1HZXRDb25uZWN0aW9uEh4ubnVtZW4udjEuR2V0Q29ubmVjdGlvblJlcXVlc3QaHy5udW1lbi52MS5HZXRDb25uZWN0aW9uUmVzcG9uc2USUwoOU2F2ZUNvbm5lY3Rpb24SHy5udW1lbi52MS5TYXZlQ29ubmVjdGlvblJlcXVlc3QaIC5udW1lbi52MS5TYXZlQ29ubmVjdGlvblJlc3BvbnNlEmUKFERlbGV0ZUNvbm5lY3Rpb25TaWRlEiUubnVtZW4udjEuRGVsZXRlQ29ubmVjdGlvblNpZGVSZXF1ZXN0GiYubnVtZW4udjEuRGVsZXRlQ29ubmVjdGlvblNpZGVSZXNwb25zZRJZChBEZWxldGVDb25uZWN0aW9uEiEubnVtZW4udjEuRGVsZXRlQ29ubmVjdGlvblJlcXVlc3QaIi5udW1lbi52MS5EZWxldGVDb25uZWN0aW9uUmVzcG9uc2USZQoUQ3JlYXRlQ29ubmVjdGlvblNpZGUSJS5udW1lbi52MS5DcmVhdGVDb25uZWN0aW9uU2lkZVJlcXVlc3QaJi5udW1lbi52MS5DcmVhdGVDb25uZWN0aW9uU2lkZVJlc3BvbnNlElwKEUNyZWF0ZVJlbGF0ZWROb3RlEiIubnVtZW4udjEuQ3JlYXRlUmVsYXRlZE5vdGVSZXF1ZXN0GiMubnVtZW4udjEuQ3JlYXRlUmVsYXRlZE5vdGVSZXNwb25zZRJQCg1MaXN0QmFja2xpbmtzEh4ubnVtZW4udjEuTGlzdEJhY2tsaW5rc1JlcXVlc3QaHy5udW1lbi52MS5MaXN0QmFja2xpbmtzUmVzcG9uc2USRwoKUmVuYW1lTm90ZRIbLm51bWVuLnYxLlJlbmFtZU5vdGVSZXF1ZXN0GhwubnVtZW4udjEuUmVuYW1lTm90ZVJlc3BvbnNlEkkKCldhdGNoRWRpdHMSGy5udW1lbi52MS5XYXRjaEVkaXRzUmVxdWVzdBocLm51bWVuLnYxLldhdGNoRWRpdHNSZXNwb25zZTABQkhaRmdpdGh1Yi5jb20vaml2YS1zdHVkaW8vbnVtZW4vbGlicy9zaGFyZWQvcHJvdG9jb2wvZ2VuL251bWVuL3YxO251bWVudjFiBnByb3RvMw", [file_numen_v1_file, file_numen_v1_shared]);
+  fileDesc("ChNudW1lbi92MS9ub3RlLnByb3RvEghudW1lbi52MSI3CgROb3RlEgwKBHBhdGgYASABKAkSDQoFdGl0bGUYAiABKAkSEgoKaWRlbnRpZmllchgDIAEoCSIXChVHZXRPcGVuaW5nTm90ZVJlcXVlc3QiRAoWR2V0T3BlbmluZ05vdGVSZXNwb25zZRIhCgRub3RlGAEgASgLMg4ubnVtZW4udjEuTm90ZUgAiAEBQgcKBV9ub3RlIjcKF0xpc3RSZWxhdGVkTm90ZXNSZXF1ZXN0Eg0KBXBhdGhzGAEgAygJEg0KBWRlcHRoGAIgASgNIj8KGExpc3RSZWxhdGVkTm90ZXNSZXNwb25zZRIjCgZncmFwaHMYASADKAsyEy5udW1lbi52MS5Ob3RlR3JhcGgiuAEKCU5vdGVHcmFwaBIdCgVmb2N1cxgBIAEoCzIOLm51bWVuLnYxLk5vdGUSLAoNcmVsYXRlZF9ub3RlcxgCIAMoCzIVLm51bWVuLnYxLlJlbGF0ZWROb3RlEhIKCmZvY3VzX3R5cGUYAyABKAkSMgoQbm90ZV9jb25uZWN0aW9ucxgEIAMoCzIYLm51bWVuLnYxLk5vdGVDb25uZWN0aW9uEhYKDmZvY3VzX3RhYl9raW5kGAUgASgJIrEBCgtSZWxhdGVkTm90ZRIcCgRub3RlGAEgASgLMg4ubnVtZW4udjEuTm90ZRIkCghyZWxhdGlvbhgCIAEoDjISLm51bWVuLnYxLlJlbGF0aW9uEgwKBHR5cGUYBiABKAkSEAoIdGFiX2tpbmQYByABKAkSKgoJZGlyZWN0aW9uGAggASgOMhcubnVtZW4udjEuTGlua0RpcmVjdGlvbhISCgpyZWxhdGVkX3RvGAkgASgJIloKF1Jlc29sdmVBZGRyZXNzZXNSZXF1ZXN0EgwKBGZyb20YASABKAkSEQoJYWRkcmVzc2VzGAIgAygJEgwKBHRleHQYAyABKAkSEAoIdmF1bHRfaWQYBCABKAkidAoYUmVzb2x2ZUFkZHJlc3Nlc1Jlc3BvbnNlEjUKEnJlc29sdmVkX2FkZHJlc3NlcxgBIAMoCzIZLm51bWVuLnYxLlJlc29sdmVkQWRkcmVzcxIhCgVsaW5rcxgCIAMoCzISLm51bWVuLnYxLlRleHRMaW5rIjYKCFRleHRMaW5rEgsKA3JhdxgBIAEoCRIPCgdhZGRyZXNzGAIgASgJEgwKBHRleHQYAyABKAkibAoPUmVzb2x2ZWRBZGRyZXNzEg8KB2FkZHJlc3MYASABKAkSDAoEcGF0aBgCIAEoCRIQCgh2YXVsdF9pZBgDIAEoCRISCgppc19jcm9zc2VkGAQgASgIEhQKDGlzX2FtYmlndW91cxgFIAEoCCIkChNMaXN0SGVhZGluZ3NSZXF1ZXN0Eg0KBXBhdGhzGAEgAygJIkAKFExpc3RIZWFkaW5nc1Jlc3BvbnNlEigKCGhlYWRpbmdzGAEgAygLMhYubnVtZW4udjEuTm90ZUhlYWRpbmdzIkEKDE5vdGVIZWFkaW5ncxIMCgRwYXRoGAEgASgJEiMKCGhlYWRpbmdzGAIgAygLMhEubnVtZW4udjEuSGVhZGluZyI0CgdIZWFkaW5nEgwKBHRleHQYASABKAkSDAoEbGluZRgCIAEoBRINCgVsZXZlbBgDIAEoBSIfCg9SZWFkTm90ZVJlcXVlc3QSDAoEcGF0aBgBIAEoCSJ+ChBSZWFkTm90ZVJlc3BvbnNlEgwKBGJvZHkYASABKAkSIgoFZXJyb3IYAiABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSKgoJZmlsZV9zdGF0GAMgASgLMhIubnVtZW4udjEuRmlsZVN0YXRIAIgBAUIMCgpfZmlsZV9zdGF0IkQKDFJlYWRCYXNlbGluZRINCgVwcm9zZRgBIAEoCRIlCglmaWxlX3N0YXQYAiABKAsyEi5udW1lbi52MS5GaWxlU3RhdCJqChBXcml0ZU5vdGVSZXF1ZXN0EgwKBHBhdGgYASABKAkSDAoEYm9keRgCIAEoCRItCghiYXNlbGluZRgDIAEoCzIWLm51bWVuLnYxLlJlYWRCYXNlbGluZUgAiAEBQgsKCV9iYXNlbGluZSKMAQoRV3JpdGVOb3RlUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSKgoJZmlsZV9zdGF0GAIgASgLMhIubnVtZW4udjEuRmlsZVN0YXRIAIgBARIZChFpc19pbmRleF9vdXRkYXRlZBgDIAEoCEIMCgpfZmlsZV9zdGF0In0KBExpbmsSCgoCdG8YASABKAkSHAoEcm9sZRgCIAEoDjIOLm51bWVuLnYxLlJvbGUSDQoFbGFiZWwYAyABKAkSDAoEdHlwZRgEIAEoCRIMCgRub3RlGAUgASgJEiAKBm1hcmtlchgGIAEoDjIQLm51bWVuLnYxLk1hcmtlciJPChFDcmVhdGVOb3RlUmVxdWVzdBINCgV0aXRsZRgBIAEoCRIMCgRwYXRoGAIgASgJEh0KBWxpbmtzGAMgAygLMg4ubnVtZW4udjEuTGluayJ8ChJDcmVhdGVOb3RlUmVzcG9uc2USDAoEcGF0aBgBIAEoCRIiCgVlcnJvchgCIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIZChFpc19pbmRleF9vdXRkYXRlZBgDIAEoCBIZChFpc19uYW1lX2V4aGF1c3RlZBgEIAEoCCJ/ChJOb3RlQ29ubmVjdGlvblNpZGUSHAoEcm9sZRgBIAEoDjIOLm51bWVuLnYxLlJvbGUSDAoEdHlwZRgCIAEoCRIMCgRub3RlGAMgASgJEg0KBWxhYmVsGAQgASgJEiAKBm1hcmtlchgFIAEoDjIQLm51bWVuLnYxLk1hcmtlciLbAQoOTm90ZUNvbm5lY3Rpb24SDQoFZmlyc3QYASABKAkSDgoGc2Vjb25kGAIgASgJEhwKBHJvbGUYBSABKA4yDi5udW1lbi52MS5Sb2xlEjUKCmZpcnN0X3NpZGUYAyABKAsyHC5udW1lbi52MS5Ob3RlQ29ubmVjdGlvblNpZGVIAIgBARI2CgtzZWNvbmRfc2lkZRgEIAEoCzIcLm51bWVuLnYxLk5vdGVDb25uZWN0aW9uU2lkZUgBiAEBQg0KC19maXJzdF9zaWRlQg4KDF9zZWNvbmRfc2lkZSJHChhHZXROb3RlQ29ubmVjdGlvblJlcXVlc3QSDQoFZmlyc3QYASABKAkSDgoGc2Vjb25kGAIgASgJEgwKBHR5cGUYAyABKAkicgoZR2V0Tm90ZUNvbm5lY3Rpb25SZXNwb25zZRIxCg9ub3RlX2Nvbm5lY3Rpb24YASABKAsyGC5udW1lbi52MS5Ob3RlQ29ubmVjdGlvbhIiCgVlcnJvchgCIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZSJOChlTYXZlTm90ZUNvbm5lY3Rpb25SZXF1ZXN0EjEKD25vdGVfY29ubmVjdGlvbhgBIAEoCzIYLm51bWVuLnYxLk5vdGVDb25uZWN0aW9uImYKGlNhdmVOb3RlQ29ubmVjdGlvblJlc3BvbnNlEiIKBWVycm9yGAEgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEhIKCmlzX2ludmFsaWQYAiABKAgSEAoIaXNfY3ljbGUYAyABKAgiSQofRGVsZXRlTm90ZUNvbm5lY3Rpb25TaWRlUmVxdWVzdBIMCgRwYXRoGAEgASgJEgoKAnRvGAIgASgJEgwKBHR5cGUYAyABKAkiRgogRGVsZXRlTm90ZUNvbm5lY3Rpb25TaWRlUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiSgobRGVsZXRlTm90ZUNvbm5lY3Rpb25SZXF1ZXN0Eg0KBWZpcnN0GAEgASgJEg4KBnNlY29uZBgCIAEoCRIMCgR0eXBlGAMgASgJIkIKHERlbGV0ZU5vdGVDb25uZWN0aW9uUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUiZwofQ3JlYXRlTm90ZUNvbm5lY3Rpb25TaWRlUmVxdWVzdBIMCgRmcm9tGAEgASgJEgoKAnRvGAIgASgJEioKBHNpZGUYAyABKAsyHC5udW1lbi52MS5Ob3RlQ29ubmVjdGlvblNpZGUibAogQ3JlYXRlTm90ZUNvbm5lY3Rpb25TaWRlUmVzcG9uc2USIgoFZXJyb3IYASABKA4yEy5udW1lbi52MS5FcnJvckNvZGUSEgoKaXNfaW52YWxpZBgCIAEoCBIQCghpc19jeWNsZRgDIAEoCCKFAQoYQ3JlYXRlUmVsYXRlZE5vdGVSZXF1ZXN0EgwKBGZyb20YASABKAkSHAoEcm9sZRgCIAEoDjIOLm51bWVuLnYxLlJvbGUSDQoFdGl0bGUYAyABKAkSDAoEdHlwZRgEIAEoCRIgCgZtYXJrZXIYBSABKA4yEC5udW1lbi52MS5NYXJrZXIigwEKGUNyZWF0ZVJlbGF0ZWROb3RlUmVzcG9uc2USDAoEcGF0aBgBIAEoCRIiCgVlcnJvchgCIAEoDjITLm51bWVuLnYxLkVycm9yQ29kZRIZChFpc19pbmRleF9vdXRkYXRlZBgDIAEoCBIZChFpc19uYW1lX2V4aGF1c3RlZBgEIAEoCCIkChRMaXN0QmFja2xpbmtzUmVxdWVzdBIMCgRwYXRoGAEgASgJIrgBCghCYWNrbGluaxIcCgRmcm9tGAEgASgLMg4ubnVtZW4udjEuTm90ZRIcCgRyb2xlGAIgASgOMg4ubnVtZW4udjEuUm9sZRIjCgtzb3VyY2Vfcm9sZRgDIAEoDjIOLm51bWVuLnYxLlJvbGUSDAoEdHlwZRgEIAEoCRIMCgRub3RlGAUgASgJEg0KBWxhYmVsGAYgASgJEiAKBm1hcmtlchgHIAEoDjIQLm51bWVuLnYxLk1hcmtlciI+ChVMaXN0QmFja2xpbmtzUmVzcG9uc2USJQoJYmFja2xpbmtzGAEgAygLMhIubnVtZW4udjEuQmFja2xpbmsiMAoRUmVuYW1lTm90ZVJlcXVlc3QSDAoEcGF0aBgBIAEoCRINCgV0aXRsZRgCIAEoCSLrAQoSUmVuYW1lTm90ZVJlc3BvbnNlEgwKBHBhdGgYASABKAkSDQoFdGl0bGUYAiABKAkSKQoLbmFtZV9zb3VyY2UYAyABKA4yFC5udW1lbi52MS5OYW1lU291cmNlEi4KC21vdmVfcmVzdWx0GAQgASgLMhQubnVtZW4udjEuTW92ZVJlc3VsdEgAiAEBEiIKBWVycm9yGAUgASgOMhMubnVtZW4udjEuRXJyb3JDb2RlEhkKEWlzX2luZGV4X291dGRhdGVkGAYgASgIEg4KBmRldGFpbBgHIAEoCUIOCgxfbW92ZV9yZXN1bHQiEwoRV2F0Y2hFZGl0c1JlcXVlc3QicgoSV2F0Y2hFZGl0c1Jlc3BvbnNlEg4KBmNoYW5nZRgBIAEoCRIMCgRwYXRoGAIgASgJEh4KBXJhbmdlGAMgASgLMg8ubnVtZW4udjEuUmFuZ2USDAoEdGV4dBgEIAEoCRIQCghpc19maW5hbBgFIAEoCCqOAQoIUmVsYXRpb24SGAoUUkVMQVRJT05fVU5TUEVDSUZJRUQQABITCg9SRUxBVElPTl9QQVJFTlQQARISCg5SRUxBVElPTl9DSElMRBACEhEKDVJFTEFUSU9OX0pVTVAQAxIUChBSRUxBVElPTl9TSUJMSU5HEAQSFgoSUkVMQVRJT05fUkVGRVJFTkNFEAUqggEKDUxpbmtEaXJlY3Rpb24SHgoaTElOS19ESVJFQ1RJT05fVU5TUEVDSUZJRUQQABIbChdMSU5LX0RJUkVDVElPTl9PVVRHT0lORxABEhsKF0xJTktfRElSRUNUSU9OX0lOQ09NSU5HEAISFwoTTElOS19ESVJFQ1RJT05fQk9USBADKm8KBFJvbGUSFAoQUk9MRV9VTlNQRUNJRklFRBAAEg8KC1JPTEVfUEFSRU5UEAESDgoKUk9MRV9DSElMRBACEg0KCVJPTEVfSlVNUBADEgwKCFJPTEVfUkVGEAQSEwoPUk9MRV9BVFRBQ0hNRU5UEAUqMgoGTWFya2VyEhYKEk1BUktFUl9VTlNQRUNJRklFRBAAEhAKDE1BUktFUl9BUlJPVxABKmAKCk5hbWVTb3VyY2USGwoXTkFNRV9TT1VSQ0VfVU5TUEVDSUZJRUQQABIbChdOQU1FX1NPVVJDRV9GUk9OVE1BVFRFUhABEhgKFE5BTUVfU09VUkNFX0ZJTEVOQU1FEAIyiQsKC05vdGVTZXJ2aWNlElMKDkdldE9wZW5pbmdOb3RlEh8ubnVtZW4udjEuR2V0T3BlbmluZ05vdGVSZXF1ZXN0GiAubnVtZW4udjEuR2V0T3BlbmluZ05vdGVSZXNwb25zZRJZChBMaXN0UmVsYXRlZE5vdGVzEiEubnVtZW4udjEuTGlzdFJlbGF0ZWROb3Rlc1JlcXVlc3QaIi5udW1lbi52MS5MaXN0UmVsYXRlZE5vdGVzUmVzcG9uc2USWQoQUmVzb2x2ZUFkZHJlc3NlcxIhLm51bWVuLnYxLlJlc29sdmVBZGRyZXNzZXNSZXF1ZXN0GiIubnVtZW4udjEuUmVzb2x2ZUFkZHJlc3Nlc1Jlc3BvbnNlEk0KDExpc3RIZWFkaW5ncxIdLm51bWVuLnYxLkxpc3RIZWFkaW5nc1JlcXVlc3QaHi5udW1lbi52MS5MaXN0SGVhZGluZ3NSZXNwb25zZRJBCghSZWFkTm90ZRIZLm51bWVuLnYxLlJlYWROb3RlUmVxdWVzdBoaLm51bWVuLnYxLlJlYWROb3RlUmVzcG9uc2USRAoJV3JpdGVOb3RlEhoubnVtZW4udjEuV3JpdGVOb3RlUmVxdWVzdBobLm51bWVuLnYxLldyaXRlTm90ZVJlc3BvbnNlEkcKCkNyZWF0ZU5vdGUSGy5udW1lbi52MS5DcmVhdGVOb3RlUmVxdWVzdBocLm51bWVuLnYxLkNyZWF0ZU5vdGVSZXNwb25zZRJcChFHZXROb3RlQ29ubmVjdGlvbhIiLm51bWVuLnYxLkdldE5vdGVDb25uZWN0aW9uUmVxdWVzdBojLm51bWVuLnYxLkdldE5vdGVDb25uZWN0aW9uUmVzcG9uc2USXwoSU2F2ZU5vdGVDb25uZWN0aW9uEiMubnVtZW4udjEuU2F2ZU5vdGVDb25uZWN0aW9uUmVxdWVzdBokLm51bWVuLnYxLlNhdmVOb3RlQ29ubmVjdGlvblJlc3BvbnNlEnEKGERlbGV0ZU5vdGVDb25uZWN0aW9uU2lkZRIpLm51bWVuLnYxLkRlbGV0ZU5vdGVDb25uZWN0aW9uU2lkZVJlcXVlc3QaKi5udW1lbi52MS5EZWxldGVOb3RlQ29ubmVjdGlvblNpZGVSZXNwb25zZRJlChREZWxldGVOb3RlQ29ubmVjdGlvbhIlLm51bWVuLnYxLkRlbGV0ZU5vdGVDb25uZWN0aW9uUmVxdWVzdBomLm51bWVuLnYxLkRlbGV0ZU5vdGVDb25uZWN0aW9uUmVzcG9uc2UScQoYQ3JlYXRlTm90ZUNvbm5lY3Rpb25TaWRlEikubnVtZW4udjEuQ3JlYXRlTm90ZUNvbm5lY3Rpb25TaWRlUmVxdWVzdBoqLm51bWVuLnYxLkNyZWF0ZU5vdGVDb25uZWN0aW9uU2lkZVJlc3BvbnNlElwKEUNyZWF0ZVJlbGF0ZWROb3RlEiIubnVtZW4udjEuQ3JlYXRlUmVsYXRlZE5vdGVSZXF1ZXN0GiMubnVtZW4udjEuQ3JlYXRlUmVsYXRlZE5vdGVSZXNwb25zZRJQCg1MaXN0QmFja2xpbmtzEh4ubnVtZW4udjEuTGlzdEJhY2tsaW5rc1JlcXVlc3QaHy5udW1lbi52MS5MaXN0QmFja2xpbmtzUmVzcG9uc2USRwoKUmVuYW1lTm90ZRIbLm51bWVuLnYxLlJlbmFtZU5vdGVSZXF1ZXN0GhwubnVtZW4udjEuUmVuYW1lTm90ZVJlc3BvbnNlEkkKCldhdGNoRWRpdHMSGy5udW1lbi52MS5XYXRjaEVkaXRzUmVxdWVzdBocLm51bWVuLnYxLldhdGNoRWRpdHNSZXNwb25zZTABQkhaRmdpdGh1Yi5jb20vaml2YS1zdHVkaW8vbnVtZW4vbGlicy9zaGFyZWQvcHJvdG9jb2wvZ2VuL251bWVuL3YxO251bWVudjFiBnByb3RvMw", [file_numen_v1_file, file_numen_v1_shared]);
 
 /**
  * Note is a note as something else refers to it.
@@ -170,15 +170,15 @@ export type NoteGraph = Message<"numen.v1.NoteGraph"> & {
   focusType: string;
 
   /**
-   * One connection for every line the client draws: a pair of the drawn notes
+   * One note connection for every line the client draws: a pair of the drawn notes
    * (the focus and its related notes) that a record joins, whether the focus is one
-   * of them or not. A hierarchical connection has the parent as first and the
+   * of them or not. A hierarchical note connection has the parent as first and the
    * child as second, and each side holds the label and the marker of the record
    * written in that note.
    *
-   * @generated from field: repeated numen.v1.Connection connections = 4;
+   * @generated from field: repeated numen.v1.NoteConnection note_connections = 4;
    */
-  connections: Connection[];
+  noteConnections: NoteConnection[];
 
   /**
    * The kind of tab the note in focus opens in, chosen as FileKind.tab_kind is.
@@ -198,7 +198,7 @@ export const NoteGraphSchema: GenMessage<NoteGraph> = /*@__PURE__*/
 
 /**
  * RelatedNote is one note joined to the one in focus. The records that join notes
- * are in NoteGraph.connections.
+ * are in NoteGraph.note_connections.
  *
  * @generated from message numen.v1.RelatedNote
  */
@@ -240,7 +240,7 @@ export type RelatedNote = Message<"numen.v1.RelatedNote"> & {
   /**
    * The path of the related note this item belongs to, set for a note found by depth 2.
    * `relation` and `direction` are then relative to that note, not to the focus, and
-   * no connection record joins the item: connections are of depth 1 only. The same path
+   * no record joins the item: note connections are of depth 1 only. The same path
    * can be an item of several related notes. Empty for a note related to the focus.
    *
    * @generated from field: string related_to = 9;
@@ -780,11 +780,11 @@ export const CreateNoteResponseSchema: GenMessage<CreateNoteResponse> = /*@__PUR
   messageDesc(file_numen_v1_note, 22);
 
 /**
- * ConnectionSide is the record one note writes about the other in a connection.
+ * NoteConnectionSide is the record one note writes about the other in a note connection.
  *
- * @generated from message numen.v1.ConnectionSide
+ * @generated from message numen.v1.NoteConnectionSide
  */
-export type ConnectionSide = Message<"numen.v1.ConnectionSide"> & {
+export type NoteConnectionSide = Message<"numen.v1.NoteConnectionSide"> & {
   /**
    * @generated from field: numen.v1.Role role = 1;
    */
@@ -812,20 +812,20 @@ export type ConnectionSide = Message<"numen.v1.ConnectionSide"> & {
 };
 
 /**
- * Describes the message numen.v1.ConnectionSide.
- * Use `create(ConnectionSideSchema)` to create a new message.
+ * Describes the message numen.v1.NoteConnectionSide.
+ * Use `create(NoteConnectionSideSchema)` to create a new message.
  */
-export const ConnectionSideSchema: GenMessage<ConnectionSide> = /*@__PURE__*/
+export const NoteConnectionSideSchema: GenMessage<NoteConnectionSide> = /*@__PURE__*/
   messageDesc(file_numen_v1_note, 23);
 
 /**
- * Connection is the relationship between two notes as a whole. Each note writes
+ * NoteConnection is the relationship between two notes as a whole. Each note writes
  * at most one record about the other; the roles of two records are inverse of
  * each other.
  *
- * @generated from message numen.v1.Connection
+ * @generated from message numen.v1.NoteConnection
  */
-export type Connection = Message<"numen.v1.Connection"> & {
+export type NoteConnection = Message<"numen.v1.NoteConnection"> & {
   /**
    * @generated from field: string first = 1;
    */
@@ -839,7 +839,7 @@ export type Connection = Message<"numen.v1.Connection"> & {
   /**
    * What the second note is to the first. A record written without a role takes
    * this role, or its inverse for the record of the second note. A reply always
-   * carries it when the connection holds a record.
+   * carries it when the note connection holds a record.
    *
    * @generated from field: numen.v1.Role role = 5;
    */
@@ -849,29 +849,29 @@ export type Connection = Message<"numen.v1.Connection"> & {
    * The record written in the first note about the second. Absent when the
    * first note writes none.
    *
-   * @generated from field: optional numen.v1.ConnectionSide first_side = 3;
+   * @generated from field: optional numen.v1.NoteConnectionSide first_side = 3;
    */
-  firstSide?: ConnectionSide | undefined;
+  firstSide?: NoteConnectionSide | undefined;
 
   /**
    * The record written in the second note about the first.
    *
-   * @generated from field: optional numen.v1.ConnectionSide second_side = 4;
+   * @generated from field: optional numen.v1.NoteConnectionSide second_side = 4;
    */
-  secondSide?: ConnectionSide | undefined;
+  secondSide?: NoteConnectionSide | undefined;
 };
 
 /**
- * Describes the message numen.v1.Connection.
- * Use `create(ConnectionSchema)` to create a new message.
+ * Describes the message numen.v1.NoteConnection.
+ * Use `create(NoteConnectionSchema)` to create a new message.
  */
-export const ConnectionSchema: GenMessage<Connection> = /*@__PURE__*/
+export const NoteConnectionSchema: GenMessage<NoteConnection> = /*@__PURE__*/
   messageDesc(file_numen_v1_note, 24);
 
 /**
- * @generated from message numen.v1.GetConnectionRequest
+ * @generated from message numen.v1.GetNoteConnectionRequest
  */
-export type GetConnectionRequest = Message<"numen.v1.GetConnectionRequest"> & {
+export type GetNoteConnectionRequest = Message<"numen.v1.GetNoteConnectionRequest"> & {
   /**
    * @generated from field: string first = 1;
    */
@@ -891,20 +891,20 @@ export type GetConnectionRequest = Message<"numen.v1.GetConnectionRequest"> & {
 };
 
 /**
- * Describes the message numen.v1.GetConnectionRequest.
- * Use `create(GetConnectionRequestSchema)` to create a new message.
+ * Describes the message numen.v1.GetNoteConnectionRequest.
+ * Use `create(GetNoteConnectionRequestSchema)` to create a new message.
  */
-export const GetConnectionRequestSchema: GenMessage<GetConnectionRequest> = /*@__PURE__*/
+export const GetNoteConnectionRequestSchema: GenMessage<GetNoteConnectionRequest> = /*@__PURE__*/
   messageDesc(file_numen_v1_note, 25);
 
 /**
- * @generated from message numen.v1.GetConnectionResponse
+ * @generated from message numen.v1.GetNoteConnectionResponse
  */
-export type GetConnectionResponse = Message<"numen.v1.GetConnectionResponse"> & {
+export type GetNoteConnectionResponse = Message<"numen.v1.GetNoteConnectionResponse"> & {
   /**
-   * @generated from field: numen.v1.Connection connection = 1;
+   * @generated from field: numen.v1.NoteConnection note_connection = 1;
    */
-  connection?: Connection | undefined;
+  noteConnection?: NoteConnection | undefined;
 
   /**
    * @generated from field: numen.v1.ErrorCode error = 2;
@@ -913,40 +913,40 @@ export type GetConnectionResponse = Message<"numen.v1.GetConnectionResponse"> & 
 };
 
 /**
- * Describes the message numen.v1.GetConnectionResponse.
- * Use `create(GetConnectionResponseSchema)` to create a new message.
+ * Describes the message numen.v1.GetNoteConnectionResponse.
+ * Use `create(GetNoteConnectionResponseSchema)` to create a new message.
  */
-export const GetConnectionResponseSchema: GenMessage<GetConnectionResponse> = /*@__PURE__*/
+export const GetNoteConnectionResponseSchema: GenMessage<GetNoteConnectionResponse> = /*@__PURE__*/
   messageDesc(file_numen_v1_note, 26);
 
 /**
- * @generated from message numen.v1.SaveConnectionRequest
+ * @generated from message numen.v1.SaveNoteConnectionRequest
  */
-export type SaveConnectionRequest = Message<"numen.v1.SaveConnectionRequest"> & {
+export type SaveNoteConnectionRequest = Message<"numen.v1.SaveNoteConnectionRequest"> & {
   /**
-   * @generated from field: numen.v1.Connection connection = 1;
+   * @generated from field: numen.v1.NoteConnection note_connection = 1;
    */
-  connection?: Connection | undefined;
+  noteConnection?: NoteConnection | undefined;
 };
 
 /**
- * Describes the message numen.v1.SaveConnectionRequest.
- * Use `create(SaveConnectionRequestSchema)` to create a new message.
+ * Describes the message numen.v1.SaveNoteConnectionRequest.
+ * Use `create(SaveNoteConnectionRequestSchema)` to create a new message.
  */
-export const SaveConnectionRequestSchema: GenMessage<SaveConnectionRequest> = /*@__PURE__*/
+export const SaveNoteConnectionRequestSchema: GenMessage<SaveNoteConnectionRequest> = /*@__PURE__*/
   messageDesc(file_numen_v1_note, 27);
 
 /**
- * @generated from message numen.v1.SaveConnectionResponse
+ * @generated from message numen.v1.SaveNoteConnectionResponse
  */
-export type SaveConnectionResponse = Message<"numen.v1.SaveConnectionResponse"> & {
+export type SaveNoteConnectionResponse = Message<"numen.v1.SaveNoteConnectionResponse"> & {
   /**
    * @generated from field: numen.v1.ErrorCode error = 1;
    */
   error: ErrorCode;
 
   /**
-   * Set when the connection was not saved because it is not one: a role no
+   * Set when the note connection was not saved because it is not one: a role no
    * connection carries, roles that are not inverse of each other, or a note
    * joined to itself.
    *
@@ -955,7 +955,7 @@ export type SaveConnectionResponse = Message<"numen.v1.SaveConnectionResponse"> 
   isInvalid: boolean;
 
   /**
-   * Set when the connection was not saved because it would put a note above
+   * Set when the note connection was not saved because it would put a note above
    * itself in the hierarchy.
    *
    * @generated from field: bool is_cycle = 3;
@@ -964,16 +964,16 @@ export type SaveConnectionResponse = Message<"numen.v1.SaveConnectionResponse"> 
 };
 
 /**
- * Describes the message numen.v1.SaveConnectionResponse.
- * Use `create(SaveConnectionResponseSchema)` to create a new message.
+ * Describes the message numen.v1.SaveNoteConnectionResponse.
+ * Use `create(SaveNoteConnectionResponseSchema)` to create a new message.
  */
-export const SaveConnectionResponseSchema: GenMessage<SaveConnectionResponse> = /*@__PURE__*/
+export const SaveNoteConnectionResponseSchema: GenMessage<SaveNoteConnectionResponse> = /*@__PURE__*/
   messageDesc(file_numen_v1_note, 28);
 
 /**
- * @generated from message numen.v1.DeleteConnectionSideRequest
+ * @generated from message numen.v1.DeleteNoteConnectionSideRequest
  */
-export type DeleteConnectionSideRequest = Message<"numen.v1.DeleteConnectionSideRequest"> & {
+export type DeleteNoteConnectionSideRequest = Message<"numen.v1.DeleteNoteConnectionSideRequest"> & {
   /**
    * The note the record is written in.
    *
@@ -997,16 +997,16 @@ export type DeleteConnectionSideRequest = Message<"numen.v1.DeleteConnectionSide
 };
 
 /**
- * Describes the message numen.v1.DeleteConnectionSideRequest.
- * Use `create(DeleteConnectionSideRequestSchema)` to create a new message.
+ * Describes the message numen.v1.DeleteNoteConnectionSideRequest.
+ * Use `create(DeleteNoteConnectionSideRequestSchema)` to create a new message.
  */
-export const DeleteConnectionSideRequestSchema: GenMessage<DeleteConnectionSideRequest> = /*@__PURE__*/
+export const DeleteNoteConnectionSideRequestSchema: GenMessage<DeleteNoteConnectionSideRequest> = /*@__PURE__*/
   messageDesc(file_numen_v1_note, 29);
 
 /**
- * @generated from message numen.v1.DeleteConnectionSideResponse
+ * @generated from message numen.v1.DeleteNoteConnectionSideResponse
  */
-export type DeleteConnectionSideResponse = Message<"numen.v1.DeleteConnectionSideResponse"> & {
+export type DeleteNoteConnectionSideResponse = Message<"numen.v1.DeleteNoteConnectionSideResponse"> & {
   /**
    * @generated from field: numen.v1.ErrorCode error = 1;
    */
@@ -1014,16 +1014,16 @@ export type DeleteConnectionSideResponse = Message<"numen.v1.DeleteConnectionSid
 };
 
 /**
- * Describes the message numen.v1.DeleteConnectionSideResponse.
- * Use `create(DeleteConnectionSideResponseSchema)` to create a new message.
+ * Describes the message numen.v1.DeleteNoteConnectionSideResponse.
+ * Use `create(DeleteNoteConnectionSideResponseSchema)` to create a new message.
  */
-export const DeleteConnectionSideResponseSchema: GenMessage<DeleteConnectionSideResponse> = /*@__PURE__*/
+export const DeleteNoteConnectionSideResponseSchema: GenMessage<DeleteNoteConnectionSideResponse> = /*@__PURE__*/
   messageDesc(file_numen_v1_note, 30);
 
 /**
- * @generated from message numen.v1.DeleteConnectionRequest
+ * @generated from message numen.v1.DeleteNoteConnectionRequest
  */
-export type DeleteConnectionRequest = Message<"numen.v1.DeleteConnectionRequest"> & {
+export type DeleteNoteConnectionRequest = Message<"numen.v1.DeleteNoteConnectionRequest"> & {
   /**
    * @generated from field: string first = 1;
    */
@@ -1041,16 +1041,16 @@ export type DeleteConnectionRequest = Message<"numen.v1.DeleteConnectionRequest"
 };
 
 /**
- * Describes the message numen.v1.DeleteConnectionRequest.
- * Use `create(DeleteConnectionRequestSchema)` to create a new message.
+ * Describes the message numen.v1.DeleteNoteConnectionRequest.
+ * Use `create(DeleteNoteConnectionRequestSchema)` to create a new message.
  */
-export const DeleteConnectionRequestSchema: GenMessage<DeleteConnectionRequest> = /*@__PURE__*/
+export const DeleteNoteConnectionRequestSchema: GenMessage<DeleteNoteConnectionRequest> = /*@__PURE__*/
   messageDesc(file_numen_v1_note, 31);
 
 /**
- * @generated from message numen.v1.DeleteConnectionResponse
+ * @generated from message numen.v1.DeleteNoteConnectionResponse
  */
-export type DeleteConnectionResponse = Message<"numen.v1.DeleteConnectionResponse"> & {
+export type DeleteNoteConnectionResponse = Message<"numen.v1.DeleteNoteConnectionResponse"> & {
   /**
    * @generated from field: numen.v1.ErrorCode error = 1;
    */
@@ -1058,16 +1058,16 @@ export type DeleteConnectionResponse = Message<"numen.v1.DeleteConnectionRespons
 };
 
 /**
- * Describes the message numen.v1.DeleteConnectionResponse.
- * Use `create(DeleteConnectionResponseSchema)` to create a new message.
+ * Describes the message numen.v1.DeleteNoteConnectionResponse.
+ * Use `create(DeleteNoteConnectionResponseSchema)` to create a new message.
  */
-export const DeleteConnectionResponseSchema: GenMessage<DeleteConnectionResponse> = /*@__PURE__*/
+export const DeleteNoteConnectionResponseSchema: GenMessage<DeleteNoteConnectionResponse> = /*@__PURE__*/
   messageDesc(file_numen_v1_note, 32);
 
 /**
- * @generated from message numen.v1.CreateConnectionSideRequest
+ * @generated from message numen.v1.CreateNoteConnectionSideRequest
  */
-export type CreateConnectionSideRequest = Message<"numen.v1.CreateConnectionSideRequest"> & {
+export type CreateNoteConnectionSideRequest = Message<"numen.v1.CreateNoteConnectionSideRequest"> & {
   /**
    * The note that writes the record.
    *
@@ -1083,30 +1083,30 @@ export type CreateConnectionSideRequest = Message<"numen.v1.CreateConnectionSide
   to: string;
 
   /**
-   * @generated from field: numen.v1.ConnectionSide side = 3;
+   * @generated from field: numen.v1.NoteConnectionSide side = 3;
    */
-  side?: ConnectionSide | undefined;
+  side?: NoteConnectionSide | undefined;
 };
 
 /**
- * Describes the message numen.v1.CreateConnectionSideRequest.
- * Use `create(CreateConnectionSideRequestSchema)` to create a new message.
+ * Describes the message numen.v1.CreateNoteConnectionSideRequest.
+ * Use `create(CreateNoteConnectionSideRequestSchema)` to create a new message.
  */
-export const CreateConnectionSideRequestSchema: GenMessage<CreateConnectionSideRequest> = /*@__PURE__*/
+export const CreateNoteConnectionSideRequestSchema: GenMessage<CreateNoteConnectionSideRequest> = /*@__PURE__*/
   messageDesc(file_numen_v1_note, 33);
 
 /**
- * @generated from message numen.v1.CreateConnectionSideResponse
+ * @generated from message numen.v1.CreateNoteConnectionSideResponse
  */
-export type CreateConnectionSideResponse = Message<"numen.v1.CreateConnectionSideResponse"> & {
+export type CreateNoteConnectionSideResponse = Message<"numen.v1.CreateNoteConnectionSideResponse"> & {
   /**
    * @generated from field: numen.v1.ErrorCode error = 1;
    */
   error: ErrorCode;
 
   /**
-   * Set when the record was not written because the connection is not valid,
-   * as in SaveConnectionResponse.
+   * Set when the record was not written because the note connection is not valid,
+   * as in SaveNoteConnectionResponse.
    *
    * @generated from field: bool is_invalid = 2;
    */
@@ -1122,10 +1122,10 @@ export type CreateConnectionSideResponse = Message<"numen.v1.CreateConnectionSid
 };
 
 /**
- * Describes the message numen.v1.CreateConnectionSideResponse.
- * Use `create(CreateConnectionSideResponseSchema)` to create a new message.
+ * Describes the message numen.v1.CreateNoteConnectionSideResponse.
+ * Use `create(CreateNoteConnectionSideResponseSchema)` to create a new message.
  */
-export const CreateConnectionSideResponseSchema: GenMessage<CreateConnectionSideResponse> = /*@__PURE__*/
+export const CreateNoteConnectionSideResponseSchema: GenMessage<CreateNoteConnectionSideResponse> = /*@__PURE__*/
   messageDesc(file_numen_v1_note, 34);
 
 /**
@@ -1727,59 +1727,59 @@ export const NoteService: GenService<{
     output: typeof CreateNoteResponseSchema;
   },
   /**
-   * GetConnection is the relationship between two notes as a whole: the record
+   * GetNoteConnection is the relationship between two notes as a whole: the record
    * each note writes about the other.
    *
-   * @generated from rpc numen.v1.NoteService.GetConnection
+   * @generated from rpc numen.v1.NoteService.GetNoteConnection
    */
-  getConnection: {
+  getNoteConnection: {
     methodKind: "unary";
-    input: typeof GetConnectionRequestSchema;
-    output: typeof GetConnectionResponseSchema;
+    input: typeof GetNoteConnectionRequestSchema;
+    output: typeof GetNoteConnectionResponseSchema;
   },
   /**
-   * SaveConnection makes the records between two notes exactly the ones given,
-   * in both notes or in neither. A connection that would put a note above
+   * SaveNoteConnection makes the records between two notes exactly the ones given,
+   * in both notes or in neither. A note connection that would put a note above
    * itself in the hierarchy is not saved.
    *
-   * @generated from rpc numen.v1.NoteService.SaveConnection
+   * @generated from rpc numen.v1.NoteService.SaveNoteConnection
    */
-  saveConnection: {
+  saveNoteConnection: {
     methodKind: "unary";
-    input: typeof SaveConnectionRequestSchema;
-    output: typeof SaveConnectionResponseSchema;
+    input: typeof SaveNoteConnectionRequestSchema;
+    output: typeof SaveNoteConnectionResponseSchema;
   },
   /**
-   * DeleteConnectionSide removes the record one note writes about another. The other note
+   * DeleteNoteConnectionSide removes the record one note writes about another. The other note
    * is left alone.
    *
-   * @generated from rpc numen.v1.NoteService.DeleteConnectionSide
+   * @generated from rpc numen.v1.NoteService.DeleteNoteConnectionSide
    */
-  deleteConnectionSide: {
+  deleteNoteConnectionSide: {
     methodKind: "unary";
-    input: typeof DeleteConnectionSideRequestSchema;
-    output: typeof DeleteConnectionSideResponseSchema;
+    input: typeof DeleteNoteConnectionSideRequestSchema;
+    output: typeof DeleteNoteConnectionSideResponseSchema;
   },
   /**
-   * DeleteConnection removes the records two notes write about each other.
+   * DeleteNoteConnection removes the records two notes write about each other.
    *
-   * @generated from rpc numen.v1.NoteService.DeleteConnection
+   * @generated from rpc numen.v1.NoteService.DeleteNoteConnection
    */
-  deleteConnection: {
+  deleteNoteConnection: {
     methodKind: "unary";
-    input: typeof DeleteConnectionRequestSchema;
-    output: typeof DeleteConnectionResponseSchema;
+    input: typeof DeleteNoteConnectionRequestSchema;
+    output: typeof DeleteNoteConnectionResponseSchema;
   },
   /**
-   * CreateConnectionSide makes one note write a record about another and keeps the record
+   * CreateNoteConnectionSide makes one note write a record about another and keeps the record
    * the other note already writes.
    *
-   * @generated from rpc numen.v1.NoteService.CreateConnectionSide
+   * @generated from rpc numen.v1.NoteService.CreateNoteConnectionSide
    */
-  createConnectionSide: {
+  createNoteConnectionSide: {
     methodKind: "unary";
-    input: typeof CreateConnectionSideRequestSchema;
-    output: typeof CreateConnectionSideResponseSchema;
+    input: typeof CreateNoteConnectionSideRequestSchema;
+    output: typeof CreateNoteConnectionSideResponseSchema;
   },
   /**
    * CreateRelatedNote makes a note joined to an existing one. The new note

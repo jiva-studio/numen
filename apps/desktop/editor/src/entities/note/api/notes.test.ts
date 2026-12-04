@@ -312,7 +312,7 @@ describe('a noteGraph', () => {
         {
           focus: { path: 'a.md', title: 'A' },
           relatedNotes: [],
-          connections: [],
+          noteConnections: [],
         },
       ],
     })
@@ -379,7 +379,7 @@ describe('a noteGraph', () => {
               relation: NOTE_RELATION.PARENT,
             },
           ],
-          connections: [
+          noteConnections: [
             {
               first: 'Allotments.md',
               second: 'Rota.md',
@@ -403,14 +403,14 @@ describe('a noteGraph', () => {
     expect(noteGraph.related).toEqual([
       { path: 'Allotments.md', title: 'Allotments', type: 'note', relation: 'parent' },
     ])
-    expect(noteGraph.connections).toEqual([
+    expect(noteGraph.noteConnections).toEqual([
       {
         first: 'Allotments.md',
         second: 'Rota.md',
         role: 'child',
         type: '',
-        firstSide: { label: 'contains rota', marker: 'arrow', reason: '' },
-        secondSide: { label: 'part of', marker: null, reason: '' },
+        firstSide: { label: 'contains rota', marker: 'arrow', note: '' },
+        secondSide: { label: 'part of', marker: null, note: '' },
       },
     ])
   })

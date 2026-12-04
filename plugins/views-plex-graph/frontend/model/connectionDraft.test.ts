@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Connection, ConnectionSide } from '@numen/plugin-sdk'
+import type { NoteConnection, NoteConnectionSide } from '@numen/plugin-sdk'
 import { NEW_LINK_ROLE } from './newLinkRole'
 import {
   addReverseSide,
@@ -8,11 +8,11 @@ import {
   getNextDirection,
   getRows,
   isConnectionEmpty,
-  deleteConnectionSide,
+  deleteNoteConnectionSide,
   setSideLabel,
 } from './connectionDraft'
 
-const connection = (more: Partial<Connection> = {}): Connection => ({
+const connection = (more: Partial<NoteConnection> = {}): NoteConnection => ({
   first: 'Harbour.md',
   second: 'Lighthouse.md',
   role: 'child',
@@ -22,10 +22,10 @@ const connection = (more: Partial<Connection> = {}): Connection => ({
   ...more,
 })
 
-const side = (label: string, marker: ConnectionSide['marker'] = null): ConnectionSide => ({
+const side = (label: string, marker: NoteConnectionSide['marker'] = null): NoteConnectionSide => ({
   label,
   marker,
-  reason: 'kept',
+  note: 'kept',
 })
 
 const undirected = connection({ firstSide: side('guides') })
@@ -64,7 +64,7 @@ describe('cycleDirection', () => {
     expect(rotateDirection(undirected, 'first')).toStrictEqual(forward)
   })
 
-  it('moves a forward record to the second note with its label and reason', () => {
+  it('moves a forward record to the second note with its label and note', () => {
     expect(rotateDirection(forward, 'first')).toStrictEqual(backward)
   })
 
@@ -128,7 +128,7 @@ describe('addReverseSide', () => {
     expect(addReverseSide(undirected)).toStrictEqual(
       connection({
         firstSide: side('guides', 'arrow'),
-        secondSide: { label: '', marker: 'arrow', reason: '' },
+        secondSide: { label: '', marker: 'arrow', note: '' },
       }),
     )
   })
@@ -136,7 +136,7 @@ describe('addReverseSide', () => {
   it('adds the record of the first note when only the second writes one', () => {
     expect(addReverseSide(backward)).toStrictEqual(
       connection({
-        firstSide: { label: '', marker: 'arrow', reason: '' },
+        firstSide: { label: '', marker: 'arrow', note: '' },
         secondSide: side('guides', 'arrow'),
       }),
     )
@@ -144,7 +144,7 @@ describe('addReverseSide', () => {
 
   it('adds an undirected record of the first note to a draft with none', () => {
     const draft = addReverseSide(connection())
-    expect(draft.firstSide).toStrictEqual({ label: '', marker: null, reason: '' })
+    expect(draft.firstSide).toStrictEqual({ label: '', marker: null, note: '' })
     expect(draft.secondSide).toBeNull()
     expect(draft.role).toBe('child')
   })
@@ -159,11 +159,11 @@ describe('addReverseSide', () => {
   })
 })
 
-describe('deleteConnectionSide and setSideLabel', () => {
+describe('deleteNoteConnectionSide and setSideLabel', () => {
   it('removes the record of one note and keeps the other', () => {
     const both = addReverseSide(forward)
-    expect(deleteConnectionSide(both, 'second')).toStrictEqual(forward)
-    expect(getRows(deleteConnectionSide(both, 'first')).map((row) => row.direction)).toEqual([
+    expect(deleteNoteConnectionSide(both, 'second')).toStrictEqual(forward)
+    expect(getRows(deleteNoteConnectionSide(both, 'first')).map((row) => row.direction)).toEqual([
       'backward',
     ])
   })

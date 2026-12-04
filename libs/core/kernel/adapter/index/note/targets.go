@@ -41,7 +41,7 @@ func (q *QueryReads) ListLinksByName(ctx context.Context, vaultID domain.VaultID
 		for rows.Next() {
 			var l domain.ResolvedLink
 			var role, marker string
-			if err := rows.Scan(&l.From, &l.Target.Scheme, &l.Target.Value, &role, &l.Type, &l.Why, &l.Label, &marker); err != nil {
+			if err := rows.Scan(&l.From, &l.Target.Scheme, &l.Target.Value, &role, &l.Type, &l.Note, &l.Label, &marker); err != nil {
 				return nil, err
 			}
 			l.Role = domain.LinkRole(role)

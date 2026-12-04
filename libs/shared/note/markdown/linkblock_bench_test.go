@@ -41,7 +41,7 @@ func BenchmarkLinkBlock(b *testing.B) {
 				if err != nil {
 					b.Fatal(err)
 				}
-				if _, err := doc.UpdateLink(target, domain.Link{Role: domain.LinkRole("parent"), Why: "changed"}); err != nil {
+				if _, err := doc.UpdateLink(target, domain.Link{Role: domain.LinkRole("parent"), Note: "changed"}); err != nil {
 					b.Fatal(err)
 				}
 			}

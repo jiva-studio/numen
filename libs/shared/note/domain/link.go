@@ -124,7 +124,7 @@ type Link struct {
 
 	Type string
 
-	Why string
+	Note string
 
 	Label string
 

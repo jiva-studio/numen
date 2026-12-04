@@ -39,7 +39,7 @@ const createGraph = (
     focus: { path, title: getTitle(path) },
     focusType: 'note',
     related: [...own, ...beyond],
-    connections: [],
+    noteConnections: [],
   }
 }
 

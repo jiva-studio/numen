@@ -63,7 +63,7 @@ func TestAddLinksWritesTheLinksIntoTheFrontmatterAndKeepsTheBody(t *testing.T) {
 	baseline := statOf(t, v, basaltPath)
 
 	results, err := v.AddLinks(t.Context(), []host.LinkAddition{{From: basaltPath, Baseline: baseline, Link: domain.Link{
-		Target: nameAddress("Granite"), Role: domain.RoleJump, Type: "relative", Label: "cousin", Why: "both are igneous",
+		Target: nameAddress("Granite"), Role: domain.RoleJump, Type: "relative", Label: "cousin", Note: "both are igneous",
 	}}})
 	if err != nil {
 		t.Fatal(err)
@@ -76,7 +76,7 @@ func TestAddLinksWritesTheLinksIntoTheFrontmatterAndKeepsTheBody(t *testing.T) {
 		t.Errorf("the result has the stat %+v, want the stat of the note now, %+v", results[0].Stat, now)
 	}
 	link, ok := findRockLink(linksOf(t, v, basaltPath), "Granite", domain.RoleJump)
-	if !ok || link.Type != "relative" || link.Label != "cousin" || link.Why != "both are igneous" {
+	if !ok || link.Type != "relative" || link.Label != "cousin" || link.Note != "both are igneous" {
 		t.Errorf("the links of %s are %+v, want a jump to Granite of type relative labeled cousin with its note", basaltPath, linksOf(t, v, basaltPath))
 	}
 	if content, _ := v.ReadContent(basaltPath); !strings.HasSuffix(content, basaltBody) || !strings.Contains(content, "title: Basalt") {
@@ -166,7 +166,7 @@ func TestUpdateLinksChangesTheFieldsGivenAndKeepsTheOthers(t *testing.T) {
 	}
 
 	link, ok := findRockLink(linksOf(t, v, basaltPath), "Granite", domain.RoleJump)
-	if !ok || link.Type != "sibling" || link.Label != "cousin" || link.Why != "both are igneous" {
+	if !ok || link.Type != "sibling" || link.Label != "cousin" || link.Note != "both are igneous" {
 		t.Errorf("the links of %s are %+v, want the jump to Granite of type sibling with its label and note kept", basaltPath, linksOf(t, v, basaltPath))
 	}
 	if now := statOf(t, v, basaltPath); !stat.ModTime.Equal(now.ModTime) || stat.Size != now.Size {
@@ -178,14 +178,14 @@ func TestUpdateLinksChangesTheRoleLabelAndNoteKeepingTheTarget(t *testing.T) {
 	v := newRockVault(granitePair)
 
 	_, err := v.UpdateLinks(t.Context(), basaltPath, nameAddress("Granite"),
-		domain.Link{Role: domain.RoleRef, Label: "kin", Why: "cooled from magma"}, statOf(t, v, basaltPath))
+		domain.Link{Role: domain.RoleRef, Label: "kin", Note: "cooled from magma"}, statOf(t, v, basaltPath))
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	links := linksOf(t, v, basaltPath)
 	link, ok := findRockLink(links, "Granite", domain.RoleRef)
-	if !ok || link.Label != "kin" || link.Why != "cooled from magma" || link.Type != "relative" {
+	if !ok || link.Label != "kin" || link.Note != "cooled from magma" || link.Type != "relative" {
 		t.Errorf("the links of %s are %+v, want a ref to Granite labeled kin with the new note and the type kept", basaltPath, links)
 	}
 	if _, ok := findRockLink(links, "Granite", domain.RoleJump); ok {

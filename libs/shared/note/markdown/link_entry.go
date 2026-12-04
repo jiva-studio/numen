@@ -27,7 +27,7 @@ func renderEntry(l domain.Link, indent, eol string) ([]byte, error) {
 		To:     l.Target.GetWritten(),
 		Role:   string(l.Role),
 		Type:   l.Type,
-		Note:   l.Why,
+		Note:   l.Note,
 		Label:  l.Label,
 		Marker: string(l.Marker),
 	}}); err != nil {
@@ -68,7 +68,7 @@ func linkOf(item *yaml.Node) domain.Link {
 		case "type":
 			l.Type = value
 		case "note":
-			l.Why = value
+			l.Note = value
 		case "label":
 			l.Label = value
 		case "marker":

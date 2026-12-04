@@ -2,18 +2,18 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
 import { ArrowLeft, ArrowLeftRight, ArrowRight, Minus } from '@lucide/vue'
-import type { Connection } from '@numen/plugin-sdk'
+import type { NoteConnection } from '@numen/plugin-sdk'
 import PlexLinkInspectorPopover from './PlexLinkInspectorPopover.vue'
 import type { LinkInspectorRequest } from '../types'
 import { WORDS as words } from '../words'
 
 describe('PlexLinkInspectorPopover component', () => {
-  const connection: Connection = {
+  const connection: NoteConnection = {
     first: 'notes/harbour.md',
     second: 'notes/lighthouse.md',
     role: 'child',
     type: '',
-    firstSide: { label: 'guides ships', marker: null, reason: 'kept' },
+    firstSide: { label: 'guides ships', marker: null, note: 'kept' },
     secondSide: null,
   }
 
@@ -32,7 +32,7 @@ describe('PlexLinkInspectorPopover component', () => {
 
   type Wrapper = ReturnType<typeof mountPopover>
 
-  const saved = (wrapper: Wrapper) => wrapper.emitted('save')?.[0]?.[0] as Connection
+  const saved = (wrapper: Wrapper) => wrapper.emitted('save')?.[0]?.[0] as NoteConnection
 
   const directionButtons = (wrapper: Wrapper) => wrapper.findAll('.plex-link-row__dir-btn')
 
@@ -124,7 +124,7 @@ describe('PlexLinkInspectorPopover component', () => {
 
     expect(saved(wrapper)).toStrictEqual({
       ...connection,
-      firstSide: { label: 'guides ships', marker: 'arrow', reason: 'kept' },
+      firstSide: { label: 'guides ships', marker: 'arrow', note: 'kept' },
     })
     wrapper.unmount()
   })
@@ -139,7 +139,7 @@ describe('PlexLinkInspectorPopover component', () => {
       ...connection,
       role: 'child',
       firstSide: null,
-      secondSide: { label: 'guides ships', marker: 'arrow', reason: 'kept' },
+      secondSide: { label: 'guides ships', marker: 'arrow', note: 'kept' },
     })
     wrapper.unmount()
   })
@@ -200,7 +200,7 @@ describe('PlexLinkInspectorPopover component', () => {
       ...defaultRequest,
       connection: {
         ...connection,
-        secondSide: { label: 'shelters it', marker: null, reason: '' },
+        secondSide: { label: 'shelters it', marker: null, note: '' },
       },
     })
     expect(getIcons(wrapper)).toEqual(['—', '—'])
@@ -216,8 +216,8 @@ describe('PlexLinkInspectorPopover component', () => {
     await clickDone(wrapper)
     expect(saved(wrapper)).toStrictEqual({
       ...connection,
-      firstSide: { label: 'guides ships', marker: 'arrow', reason: 'kept' },
-      secondSide: { label: 'shelters it', marker: null, reason: '' },
+      firstSide: { label: 'guides ships', marker: 'arrow', note: 'kept' },
+      secondSide: { label: 'shelters it', marker: null, note: '' },
     })
     wrapper.unmount()
   })
@@ -230,8 +230,8 @@ describe('PlexLinkInspectorPopover component', () => {
 
     expect(saved(wrapper)).toStrictEqual({
       ...connection,
-      firstSide: { label: 'guides ships', marker: 'arrow', reason: 'kept' },
-      secondSide: { label: 'shelters it', marker: 'arrow', reason: '' },
+      firstSide: { label: 'guides ships', marker: 'arrow', note: 'kept' },
+      secondSide: { label: 'shelters it', marker: 'arrow', note: '' },
     })
     wrapper.unmount()
   })
@@ -269,7 +269,7 @@ describe('PlexLinkInspectorPopover component', () => {
     expect(saved(wrapper)).toStrictEqual({
       ...connection,
       firstSide: null,
-      secondSide: { label: '', marker: 'arrow', reason: '' },
+      secondSide: { label: '', marker: 'arrow', note: '' },
     })
     wrapper.unmount()
   })
@@ -297,13 +297,13 @@ describe('PlexLinkInspectorPopover component', () => {
     await clickDone(wrapper)
     expect(saved(wrapper)).toStrictEqual({
       ...connection,
-      firstSide: { label: '', marker: null, reason: '' },
+      firstSide: { label: '', marker: null, note: '' },
     })
     wrapper.unmount()
   })
 
   it('gives a connection with no records the new link role once a row is added', async () => {
-    const empty: Connection = { ...connection, role: null, firstSide: null }
+    const empty: NoteConnection = { ...connection, role: null, firstSide: null }
     const wrapper = mountPopover({ ...defaultRequest, connection: empty })
     expect(wrapper.find('.plex-link-popover__empty-state').exists()).toBe(true)
 
@@ -319,8 +319,8 @@ describe('PlexLinkInspectorPopover component', () => {
       ...defaultRequest,
       connection: {
         ...connection,
-        firstSide: { label: 'guides ships', marker: 'arrow', reason: '' },
-        secondSide: { label: 'shelters it', marker: 'arrow', reason: '' },
+        firstSide: { label: 'guides ships', marker: 'arrow', note: '' },
+        secondSide: { label: 'shelters it', marker: 'arrow', note: '' },
       },
     })
 
@@ -338,7 +338,7 @@ describe('PlexLinkInspectorPopover component', () => {
       ...defaultRequest,
       connection: {
         ...connection,
-        secondSide: { label: 'shelters it', marker: null, reason: '' },
+        secondSide: { label: 'shelters it', marker: null, note: '' },
       },
     })
 

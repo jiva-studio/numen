@@ -89,7 +89,7 @@ func TestTheClientSendsEachLinkAdditionWithItsBaselineAndRole(t *testing.T) {
 	_, err := linkingClient(t, l).Links.AddLinks(t.Context(), []host.LinkAddition{
 		{From: "Deltas.md", Baseline: getReadBaseline(), Link: domain.Link{
 			Target: domain.Address{Scheme: domain.SchemeName, Value: "Danube"},
-			Role:   domain.RoleParent, Type: "tributary", Label: "the Danube", Why: "it ends in the Danube delta",
+			Role:   domain.RoleParent, Type: "tributary", Label: "the Danube", Note: "it ends in the Danube delta",
 		}},
 		{From: "Deltas.md", Baseline: getReadBaseline(), Link: domain.Link{
 			Target: domain.Address{Scheme: domain.SchemeNote, Value: "01JRIVERRHINE"}, Role: domain.RoleJump,
@@ -151,7 +151,7 @@ func TestTheClientSendsTheChangeOfTheLinksToATarget(t *testing.T) {
 	l := &linking{}
 
 	stat, err := linkingClient(t, l).Links.UpdateLinks(t.Context(), "Deltas.md", domain.Address{Scheme: domain.SchemeName, Value: "Danube"},
-		domain.Link{Role: domain.RoleChild, Type: "distributary", Label: "Danube arm", Why: "the delta splits the river"}, getReadBaseline())
+		domain.Link{Role: domain.RoleChild, Type: "distributary", Label: "Danube arm", Note: "the delta splits the river"}, getReadBaseline())
 	if err != nil {
 		t.Fatal(err)
 	}
