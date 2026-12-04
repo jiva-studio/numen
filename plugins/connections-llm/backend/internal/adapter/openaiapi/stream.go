@@ -72,7 +72,7 @@ func readLines(ctx context.Context, reader *bufio.Reader) <-chan streamLine {
 	go func() {
 		defer close(lines)
 		for {
-			raw, err := reader.ReadBytes('\n')
+			raw, err := readLine(reader)
 			select {
 			case lines <- streamLine{raw: raw, err: err}:
 			case <-ctx.Done():
@@ -84,6 +84,20 @@ func readLines(ctx context.Context, reader *bufio.Reader) <-chan streamLine {
 		}
 	}()
 	return lines
+}
+
+func readLine(reader *bufio.Reader) ([]byte, error) {
+	var line []byte
+	for {
+		piece, err := reader.ReadSlice('\n')
+		if len(line)+len(piece) > maxResponseBytes {
+			return nil, &streamError{err: connection.NewStopError(connection.ReasonUnavailable)}
+		}
+		line = append(line, piece...)
+		if !errors.Is(err, bufio.ErrBufferFull) {
+			return line, err
+		}
+	}
 }
 
 func readWholeReply(reader *bufio.Reader, state *chatReader) (*llm.ChatFinish, error) {
