@@ -94,7 +94,9 @@ describe('the connections between notes', () => {
         firstSide: { type: '', note: '', label: '', marker: NOTE_MARKER.ARROW },
       },
     })
-    expect(request.saveNoteConnection.mock.calls.at(-1)?.[0].noteConnection.secondSide).toBeUndefined()
+    expect(
+      request.saveNoteConnection.mock.calls.at(-1)?.[0].noteConnection.secondSide,
+    ).toBeUndefined()
   })
 
   it('are named by why the core refused them', async () => {

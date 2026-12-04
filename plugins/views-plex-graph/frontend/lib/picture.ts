@@ -141,7 +141,10 @@ export function convertNoteGraph(
   return { nodes, edges }
 }
 
-const areSidesEqual = (one: NoteConnectionSide | null, other: NoteConnectionSide | null): boolean =>
+const areSidesEqual = (
+  one: NoteConnectionSide | null,
+  other: NoteConnectionSide | null,
+): boolean =>
   one === null || other === null
     ? one === other
     : one.label === other.label && one.marker === other.marker

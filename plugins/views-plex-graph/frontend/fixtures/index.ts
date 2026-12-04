@@ -5,7 +5,13 @@
  * every request the editor made is kept in order.
  */
 import { ref } from 'vue'
-import { asFailure, asValue, NOTE_TYPE, type NoteConnection, type LinkMarker } from '@numen/plugin-sdk'
+import {
+  asFailure,
+  asValue,
+  NOTE_TYPE,
+  type NoteConnection,
+  type LinkMarker,
+} from '@numen/plugin-sdk'
 import type { PlexEditor, PlexView, NoteGraph, NoteType, PathRename, PlexRelation } from '../types'
 
 /** A tick that lets whatever a gesture requested from the vault resolve. */

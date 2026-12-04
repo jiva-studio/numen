@@ -26,7 +26,11 @@ const BLANK_SIDE: NoteConnectionSide = { label: '', marker: null, note: '' }
 const getSide = (draft: NoteConnection, key: SideKey): NoteConnectionSide | null =>
   key === 'first' ? draft.firstSide : draft.secondSide
 
-const withSide = (draft: NoteConnection, key: SideKey, side: NoteConnectionSide | null): NoteConnection =>
+const withSide = (
+  draft: NoteConnection,
+  key: SideKey,
+  side: NoteConnectionSide | null,
+): NoteConnection =>
   key === 'first' ? { ...draft, firstSide: side } : { ...draft, secondSide: side }
 
 const getDirection = (key: SideKey, side: NoteConnectionSide): LinkDirection => {
