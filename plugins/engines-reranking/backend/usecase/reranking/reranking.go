@@ -11,6 +11,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
+	"github.com/jiva-studio/numen/plugins/engines-reranking/backend/domain/modelslot"
 	"github.com/jiva-studio/numen/plugins/engines-reranking/backend/domain/profile"
 	"github.com/jiva-studio/numen/plugins/engines-reranking/backend/ports"
 )
@@ -18,20 +19,13 @@ import (
 // detectedName is the name of the one connection the plugin detects.
 const detectedName = "Local reranker"
 
-// modelLoader keeps the model of one profile loaded for the calls that score with it.
-type modelLoader interface {
-	// acquire returns the loaded model of the profile; the caller passes it to release.
-	acquire(ctx context.Context, p profile.Profile) (*loadedModel, error)
-	release(model *loadedModel)
-	close() error
-}
-
 // Reranker scores documents against a query with the model of the profile a row names.
 type Reranker struct {
 	queue  host.InferenceQueue
 	source ports.ProfileSource
 	report func(what string, err error)
-	models modelLoader
+	open   ports.OpenScorer
+	models *modelslot.Slot[ports.Scorer]
 }
 
 // New returns a Reranking that reads profiles from source, opens models with open and reports what fails to
@@ -40,7 +34,7 @@ func New(source ports.ProfileSource, open ports.OpenScorer, queue host.Inference
 	if _, err := source.Load(func(string, error) {}); err != nil {
 		return nil, err
 	}
-	return &Reranker{source: source, report: report, queue: queue, models: newLoader(open, report)}, nil
+	return &Reranker{source: source, report: report, queue: queue, open: open, models: modelslot.New[ports.Scorer](report)}, nil
 }
 
 // Rerank scores each document against the query with the model the row names. No document is no load.
@@ -55,17 +49,17 @@ func (r *Reranker) Rerank(ctx context.Context, call connection.Call, query strin
 	if err != nil {
 		return nil, err
 	}
-	model, err := r.models.acquire(ctx, p)
+	scorer, release, err := r.acquireModel(ctx, p)
 	if err != nil {
 		return nil, err
 	}
-	defer r.models.release(model)
+	defer release()
 	turn, err := r.queue.Acquire(ctx, host.Work{IsUserStarted: call.Priority == connection.PriorityInteractive})
 	if err != nil {
 		return nil, err
 	}
 	defer func() { err = errors.Join(err, turn.Release()) }()
-	scores, err = model.scorer.ScorePairs(ctx, query, documents)
+	scores, err = scorer.ScorePairs(ctx, query, documents)
 	if err == nil && len(scores) != len(documents) {
 		err = fmt.Errorf("the model answered %d scores for %d documents", len(scores), len(documents))
 	}
@@ -77,6 +71,22 @@ func (r *Reranker) Rerank(ctx context.Context, call connection.Call, query strin
 		return nil, connection.NewTryNextError(connection.ReasonUnavailable, 0)
 	}
 	return scores, nil
+}
+
+// acquireModel returns the loaded model of the profile and the function that ends its use. The call that
+// starts a load reports its failure.
+func (r *Reranker) acquireModel(ctx context.Context, p profile.Profile) (ports.Scorer, func(), error) {
+	scorer, release, err := r.models.Acquire(ctx, getKey(p), func(loadCtx context.Context) (ports.Scorer, error) {
+		scorer, err := r.open(loadCtx, p)
+		if err != nil {
+			r.report(p.ID, err)
+		}
+		return scorer, err
+	})
+	if errors.Is(err, modelslot.ErrClosed) || errors.Is(err, modelslot.ErrNotLoaded) {
+		return nil, nil, connection.NewTryNextError(connection.ReasonUnavailable, 0)
+	}
+	return scorer, release, err
 }
 
 func (r *Reranker) getProfile(model string) (profile.Profile, error) {
@@ -129,5 +139,5 @@ func (r *Reranker) DetectConnections(ctx context.Context, _ connection.Call) ([]
 
 // Close stops a load in progress and closes the loaded model.
 func (r *Reranker) Close() error {
-	return r.models.close()
+	return r.models.Close()
 }
