@@ -24,7 +24,7 @@ type provider struct {
 	progress vaultdomain.DownloadProgress
 }
 
-func (p *provider) GetFetchProgress(_ context.Context, v domain.Vault, path string) (vaultdomain.DownloadProgress, error) {
+func (p *provider) GetDownloadProgress(_ context.Context, v domain.Vault, path string) (vaultdomain.DownloadProgress, error) {
 	p.calls = append(p.calls, "progress "+string(v.ID)+" "+path)
 	return p.progress, p.err
 }

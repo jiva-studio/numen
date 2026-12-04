@@ -70,17 +70,17 @@ func TestGetDownloads_ListsNothingWhenNoDownloadRuns(t *testing.T) {
 	}
 }
 
-func TestGetFetchProgress_NoDownloadRuns_IsNotKnown(t *testing.T) {
+func TestGetDownloadProgress_NoDownloadRuns_IsNotKnown(t *testing.T) {
 	w := synctest.NewPhoneWorld(t)
 	w.WriteGuide(t, guidePath)
 	downloads := newDownloads(w)
 
-	got, err := downloads.GetFetchProgress(t.Context(), api.GetFetchProgressRequest{VaultID: string(synctest.PhoneVault), Path: guidePath})
+	got, err := downloads.GetDownloadProgress(t.Context(), api.GetDownloadProgressRequest{VaultID: string(synctest.PhoneVault), Path: guidePath})
 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != (api.GetFetchProgressResponse{IsKnown: false, BytesDone: 0, BytesTotal: 0}) {
+	if got != (api.GetDownloadProgressResponse{IsKnown: false, BytesDone: 0, BytesTotal: 0}) {
 		t.Errorf("got %+v, want nothing known", got)
 	}
 }

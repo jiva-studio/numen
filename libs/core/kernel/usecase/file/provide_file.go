@@ -13,8 +13,8 @@ type FileProvider interface {
 	FetchFile(ctx context.Context, v domain.Vault, path string) error
 	// DropDownload takes the bytes of the file at path off the device and lists the file as absent again.
 	DropDownload(ctx context.Context, v domain.Vault, path string) error
-	// GetFetchProgress says how far the download of the file at path has come.
-	GetFetchProgress(ctx context.Context, v domain.Vault, path string) (vaultdomain.DownloadProgress, error)
+	// GetDownloadProgress says how far the download of the file at path has come.
+	GetDownloadProgress(ctx context.Context, v domain.Vault, path string) (vaultdomain.DownloadProgress, error)
 }
 
 // FetchFile brings the bytes of an absent file onto the device by the file provider.
@@ -48,5 +48,5 @@ func NewGetDownloadProgress(provider FileProvider) *GetDownloadProgress {
 
 // Execute returns the progress of the download of the file at path, or the failure of the provider.
 func (u *GetDownloadProgress) Execute(ctx context.Context, v domain.Vault, path string) (vaultdomain.DownloadProgress, error) {
-	return u.provider.GetFetchProgress(ctx, v, path)
+	return u.provider.GetDownloadProgress(ctx, v, path)
 }

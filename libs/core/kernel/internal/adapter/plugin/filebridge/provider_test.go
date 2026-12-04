@@ -49,11 +49,11 @@ func (s *storage) DropDownload(
 	return connect.NewResponse(&v1.FileProviderServiceDropDownloadResponse{}), s.err
 }
 
-func (s *storage) GetFetchProgress(
-	_ context.Context, r *connect.Request[v1.GetFetchProgressRequest],
-) (*connect.Response[v1.GetFetchProgressResponse], error) {
+func (s *storage) GetDownloadProgress(
+	_ context.Context, r *connect.Request[v1.FileProviderServiceGetDownloadProgressRequest],
+) (*connect.Response[v1.FileProviderServiceGetDownloadProgressResponse], error) {
 	s.record("progress " + r.Msg.GetVaultId() + " " + r.Msg.GetPath())
-	return connect.NewResponse(&v1.GetFetchProgressResponse{IsKnown: true, BytesDone: 3 << 20, BytesTotal: 10 << 20}), s.err
+	return connect.NewResponse(&v1.FileProviderServiceGetDownloadProgressResponse{IsKnown: true, BytesDone: 3 << 20, BytesTotal: 10 << 20}), s.err
 }
 
 func (s *storage) record(call string) {
@@ -154,13 +154,13 @@ func TestAFileCannotBeFetchedWhenNoPluginProvidesFiles(t *testing.T) {
 	}
 }
 
-func TestGetFetchProgress_PluginAnswers_ReturnsTheBytesOfThePlugin(t *testing.T) {
+func TestGetDownloadProgress_PluginAnswers_ReturnsTheBytesOfThePlugin(t *testing.T) {
 	plugin := &storage{}
 	host := startHost(t, providerManifest, func(mux *http.ServeMux) {
 		mux.Handle(numenv1connect.NewFileProviderServiceHandler(plugin))
 	})
 
-	got, err := newProvider(host).GetFetchProgress(t.Context(), domain.Vault{ID: "v-1"}, "Books/Guide.pdf")
+	got, err := newProvider(host).GetDownloadProgress(t.Context(), domain.Vault{ID: "v-1"}, "Books/Guide.pdf")
 
 	if err != nil {
 		t.Fatal(err)

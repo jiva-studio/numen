@@ -53,9 +53,9 @@ func (d *Downloads) GetDownloads(ctx context.Context, _ api.GetDownloadsRequest)
 	return api.GetDownloadsResponse{Downloads: listed}, nil
 }
 
-// GetFetchProgress says how many bytes of the running download of the file at the path of the vault have come. No download
+// GetDownloadProgress says how many bytes of the running download of the file at the path of the vault have come. No download
 // of the path running is not known.
-func (d *Downloads) GetFetchProgress(ctx context.Context, request api.GetFetchProgressRequest) (api.GetFetchProgressResponse, error) {
+func (d *Downloads) GetDownloadProgress(ctx context.Context, request api.GetDownloadProgressRequest) (api.GetDownloadProgressResponse, error) {
 	progress, err := d.progress.Execute(ctx, domain.VaultID(request.VaultID), request.Path)
-	return api.GetFetchProgressResponse{IsKnown: progress.IsKnown, BytesDone: progress.BytesDone, BytesTotal: progress.BytesTotal}, err
+	return api.GetDownloadProgressResponse{IsKnown: progress.IsKnown, BytesDone: progress.BytesDone, BytesTotal: progress.BytesTotal}, err
 }

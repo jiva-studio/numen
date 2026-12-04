@@ -39,6 +39,14 @@ A pair of window and host methods merges when one handler answers both from the 
 - `VaultService.GetVaultState` and `GetCurrentVault` answer for one window: its vault, its scan and its id by `window_id`. `HostVaultService.GetHostVault` answers for the plugin's identity, with the vault unset when none is shown. Mounting `VaultService` whole on the host endpoint would need a host `WatchVaultChanges`, which no plugin asks for.
 - `NoteService.ResolveAddresses` resolves addresses and the wikilinks of a text across vaults (`vault_id`, `is_crossed`). `HostLinkService.ResolveLinks` resolves the links of one note path into `HostLink`s. `MediaService.ResolveAddress` resolves a media address and is another subject.
 - `FileService.ReadTextFile` and `WriteTextFile` move the UTF-8 text of a file of the vault the window shows, with a size limit and `is_index_outdated`. `HostFileService.ReadFile` and `WriteFile` move the bytes of a file of the vault the plugin's identity works in.
+- `WorkspaceService.ReadOpenTabs` gives a window back the tabs and the layout written for its vault, so it opens them again. `HostWindowService.ReadOpenTabs` tells a plugin which tabs the window shows and which one is active, as `OpenTab`s without the layout.
+- `FileService.MoveFile` and `RemoveFile` act on the vault the window shows and answer with the move, the trash path, the notes left dangling and `is_index_outdated`. `HostFileService.MoveFile` and `RemoveFile` act on the vault the plugin's identity works in, against a `baseline` of the file, and answer with a count.
+- `NoteService.ListBacklinks` answers a window with `Backlink`s: the note each link is written in and its role on both sides. `HostLinkService.ListBacklinks` answers a plugin with `HostLink`s, resolved as its other link calls answer, and an error code.
+- `ProviderConnectionService.ListRowOptions` serves the Connections page: any connection by id, for the operations the page names, with the provider's detail when the list fails. `ConnectionCallService.ListRowOptions` serves a plugin: a connection among the rows of one of its operations, and nothing about a connection outside them.
+
+## A service the core answers through a provider shares its method names
+
+A window or host service that the core answers by calling a plugin's provider service names each method as the provider service does, so one call reads the same at both ends: `FileService` and `FileProviderService` (`FetchFile`, `DropDownload`, `GetDownloadProgress`), `RemoteVaultService` and `VaultProviderService` (`ListRemoteVaults`), `ConnectionCallService` and `ProviderService` (`Call`). Their messages carry the service prefix on the provider side (`FileProviderServiceFetchFileRequest`). Any other method name two services share is a pair listed above.
 
 ## An error code is a successful response; a status code is not
 
