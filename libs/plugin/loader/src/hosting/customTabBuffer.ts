@@ -80,6 +80,12 @@ function createLinkFollower(deps: LinkDeps | undefined, getPath: () => string) {
   }
 }
 
+async function reloadNote(buffer: NoteBuffer, id: string, nextPath: string): Promise<string> {
+  await buffer.flushPending(id).catch(() => undefined)
+  buffer.reload(id, nextPath)
+  return buffer.getOpenNote(id).path
+}
+
 /**
  * Opens the note at `targetPath` in the store under the tab id, and closes it there when the tab's
  * scope ends. The store writes what is unsaved before it lets the note go.
@@ -123,10 +129,11 @@ export function createBufferedNoteState(
     save: () => buffer.save(id),
     navigate: (nextPath: string, nextTitle?: string): void => {
       if (!nextPath || nextPath === state.path) return
-      buffer
-        .flushPending(id)
-        .catch(() => undefined)
-        .then(() => buffer.reload(id, nextPath))
+      const back = { path: state.path, title: state.title }
+      reloadNote(buffer, id, nextPath)
+        .then((kept) => {
+          if (kept === back.path && kept !== state.path) setPath(back.path, back.title)
+        })
         .catch(() => undefined)
       setPath(nextPath, nextTitle)
     },

@@ -762,6 +762,30 @@ describe('createBufferedNoteState', () => {
     expect(reveal).toHaveBeenCalledExactlyOnceWith(9)
   })
 
+  it('stays on its note when the store keeps the text of a stale tab', async () => {
+    const { buffer, noteRef } = createMockBuffer()
+    noteRef.value = { path: 'notes/Entropy.md', body: 'mine', state: 'stale' }
+    const scope = effectScope()
+    const state = scope.run(() =>
+      createBufferedNoteState(
+        { targetPath: 'notes/Entropy.md', id: 'tab-entropy', buffer },
+        { pluginId: 'md.numen.notes', title: 'Entropy (draft)' },
+      ),
+    )!
+
+    state.navigate('notes/Enthalpy.md', 'Enthalpy')
+    await new Promise((r) => setTimeout(r, 0))
+
+    expect(buffer.reload).toHaveBeenCalledWith('tab-entropy', 'notes/Enthalpy.md')
+    expect(state).toMatchObject({
+      at: 'notes/Entropy.md',
+      path: 'notes/Entropy.md',
+      title: 'Entropy (draft)',
+    })
+    expect(state.fileConflict.value).toBe('stale')
+    scope.stop()
+  })
+
   it('binds note tab state, wikilinks, link following, navigation, and scope disposal', async () => {
     const { buffer, noteRef, errRef } = createMockBuffer()
     const findNotes = vi.fn(async (q: string) =>
