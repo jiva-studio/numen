@@ -589,3 +589,85 @@ func TestABuiltInPluginIsNotGivenTheVariablesOfTheHostProcess(t *testing.T) {
 		}
 	}
 }
+
+// newerProtocolProbe answers Ping with a protocol after the host's and counts the shutdown requests it receives.
+type newerProtocolProbe struct {
+	*configured
+}
+
+func (newerProtocolProbe) Ping(
+	_ context.Context,
+	_ *connect.Request[v1.PingRequest],
+) (*connect.Response[v1.PingResponse], error) {
+	return connect.NewResponse(&v1.PingResponse{Protocol: manifest.ProtocolVersion + 1}), nil
+}
+
+func TestABuiltInPluginThatFailsTheProtocolCheckIsShutDownInProcess(t *testing.T) {
+	host := newBuiltInHost(t)
+	probe := newerProtocolProbe{configured: &configured{}}
+	registerBuiltIn(t, host.Management, newBuiltInManifest(firstBuiltInID), func(map[string]string) (http.Handler, error) {
+		mux := http.NewServeMux()
+		mux.Handle(numenv1connect.NewPluginLifecycleServiceHandler(probe))
+		return mux, nil
+	})
+
+	if _, err := host.Management.Activation.EnsureActive(t.Context(), firstBuiltInID, getTestHolder()); !errors.Is(err, manifest.ErrUnsupportedProtocol) {
+		t.Fatalf("EnsureActive() = %v, want %v", err, manifest.ErrUnsupportedProtocol)
+	}
+
+	probe.mu.Lock()
+	defer probe.mu.Unlock()
+	if probe.shutdowns != 1 {
+		t.Fatalf("the handler of the refused built-in plugin was shut down %d times, want once", probe.shutdowns)
+	}
+}
+
+func TestABuiltInStartAbortedBeforeItIsAttachedRemovesItsClient(t *testing.T) {
+	host := newBuiltInHost(t)
+	backend := newBuiltInBackend()
+	registerBuiltIn(t, host.Management, newBuiltInManifest(firstBuiltInID), backend.serve("first tools"))
+	p, _ := host.Management.Registry.GetPlugin(firstBuiltInID)
+	sup := supervisorOf(host.Management, firstBuiltInID)
+
+	if _, err := host.Supervision.Processes.Start(t.Context(), plugin.GetLaunch(host.Management.Registry, p), sup); !errors.Is(err, lifecycle.ErrActivationAborted) {
+		t.Fatalf("Start() = %v, want %v", err, lifecycle.ErrActivationAborted)
+	}
+
+	endpoint := transport.Endpoint{Host: "inprocess", Port: 0, Token: backend.lastVars(t)["NUMEN_PLUGIN_TOKEN"]}
+	if isClientKept(host, endpoint) {
+		t.Error("the host keeps the client of the built-in plugin whose start was aborted")
+	}
+}
+
+func TestAHeaderSetAfterTheFirstWriteDoesNotChangeTheResponse(t *testing.T) {
+	changed := make(chan struct{})
+	release := make(chan struct{})
+	defer close(release)
+	transport := transport.NewInProcessTransport(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if err := http.NewResponseController(w).Flush(); err != nil {
+			t.Error(err)
+		}
+		w.Header().Set("Grpc-Status", "13")
+		close(changed)
+		<-release
+	}))
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://inprocess/", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := transport.RoundTrip(req)
+	if err != nil {
+		t.Fatalf("RoundTrip: %v", err)
+	}
+	defer func() {
+		if err := resp.Body.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+
+	<-changed
+
+	if got := resp.Header.Get("Grpc-Status"); got != "" {
+		t.Errorf("the response header holds Grpc-Status %q the handler set after its first write, want the header as it was sent", got)
+	}
+}
