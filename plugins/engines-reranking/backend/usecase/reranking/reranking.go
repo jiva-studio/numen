@@ -18,12 +18,20 @@ import (
 // detectedName is the name of the one connection the plugin detects.
 const detectedName = "Local reranker"
 
+// modelLoader keeps the model of one profile loaded for the calls that score with it.
+type modelLoader interface {
+	// acquire returns the loaded model of the profile; the caller passes it to release.
+	acquire(ctx context.Context, p profile.Profile) (*loadedModel, error)
+	release(model *loadedModel)
+	close() error
+}
+
 // Reranker scores documents against a query with the model of the profile a row names.
 type Reranker struct {
 	queue  host.InferenceQueue
 	source ports.ProfileSource
 	report func(what string, err error)
-	models *loader
+	models modelLoader
 }
 
 // New returns a Reranking that reads profiles from source, opens models with open and reports what fails to
