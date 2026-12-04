@@ -65,12 +65,12 @@ func (p *osWatch) isCovering(dir string, isRecursive bool) bool {
 	return dir == p.dir && !isRecursive
 }
 
-func (p *osWatch) forward() {
+func (p *osWatch) forward(raw <-chan notify.EventInfo, quit <-chan struct{}) {
 	for {
 		select {
-		case <-p.quit:
+		case <-quit:
 			return
-		case event := <-p.raw:
+		case event := <-raw:
 			p.mu.Lock()
 			for one := range p.followers {
 				if !one.isFollowing(event.Path()) {
@@ -209,7 +209,7 @@ func (h *Hub) start(p *osWatch) error {
 		return fmt.Errorf("watch %s: %w", p.dir, err)
 	}
 	h.placed[p] = struct{}{}
-	go p.forward()
+	go p.forward(p.raw, p.quit)
 	return nil
 }
 
