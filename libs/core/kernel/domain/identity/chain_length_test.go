@@ -2,6 +2,7 @@ package identity_test
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/identity"
@@ -27,18 +28,15 @@ func TestCheckChainLength_RefusesOnlyAChainShorterThanTheLongestHeld(t *testing.
 
 func TestNormalizeDeviceName_DropsControlCharactersAndCutsAtACharacterBoundary(t *testing.T) {
 	t.Parallel()
-	long := ""
-	for range identity.MaxDeviceNameLength {
-		long += "é"
+	long := strings.Repeat("é", identity.MaxDeviceNameLength)
+	cases := []struct{ name, want string }{
+		{name: " Work\tLaptop\n", want: "WorkLaptop"},
+		{name: "Phone\xff", want: "Phone"},
+		{name: long, want: long[:identity.MaxDeviceNameLength]},
 	}
-	cases := map[string]string{
-		"  Work\tLaptop\n ": "WorkLaptop",
-		"Phone\xff":         "Phone",
-		long:                long[:identity.MaxDeviceNameLength],
-	}
-	for name, want := range cases {
-		if got := identity.NormalizeDeviceName(name); got != want {
-			t.Errorf("NormalizeDeviceName(%q) = %q, want %q", name, got, want)
+	for _, c := range cases {
+		if got := identity.NormalizeDeviceName(c.name); got != c.want {
+			t.Errorf("NormalizeDeviceName(%q) = %q, want %q", c.name, got, c.want)
 		}
 	}
 }

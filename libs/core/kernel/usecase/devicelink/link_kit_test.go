@@ -105,8 +105,7 @@ func (d *linkDevice) adopt() *devicelink.AdoptChain { return devicelink.NewAdopt
 func (d *linkDevice) public() *identity.GetPublicIdentity {
 	return identity.NewGetPublicIdentity(d.deps)
 }
-func (d *linkDevice) seal() *identity.SealData         { return identity.NewSealData(d.deps) }
-func (d *linkDevice) remove() *identity.DeleteIdentity { return identity.NewDeleteIdentity(d.deps) }
+func (d *linkDevice) seal() *identity.SealData { return identity.NewSealData(d.deps) }
 
 // createAccount creates the identity of a new account on the device with words the core made, and keeps the words.
 func (d *linkDevice) createAccount(tb testing.TB) identitydomain.Identity {

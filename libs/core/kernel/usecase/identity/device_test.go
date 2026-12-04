@@ -60,9 +60,6 @@ func (d *storedDevice) get() *identity.GetIdentity       { return identity.NewGe
 func (d *storedDevice) stored() *identity.StoredIdentity { return identity.NewStoredIdentity(d.deps) }
 func (d *storedDevice) seal() *identity.SealData         { return identity.NewSealData(d.deps) }
 func (d *storedDevice) remove() *identity.DeleteIdentity { return identity.NewDeleteIdentity(d.deps) }
-func (d *storedDevice) public() *identity.GetPublicIdentity {
-	return identity.NewGetPublicIdentity(d.deps)
-}
 
 func (d *storedDevice) createAccount(tb testing.TB) identitydomain.Identity {
 	tb.Helper()
