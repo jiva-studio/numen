@@ -101,8 +101,7 @@ func TestKeep_RaisesTheRevokeACallFindsBeforeTheSessionIsDueForRenewal(t *testin
 
 	err := keep.Refresh(t.Context(), keep.GetToken())
 
-	var revoked domain.DeviceRevokedError
-	if !errors.As(err, &revoked) {
+	if revoked, isRevoked := errors.AsType[domain.DeviceRevokedError](err); !isRevoked || len(revoked.Chain) == 0 {
 		t.Fatalf("Refresh = %v, want the refusal of a revoked device", err)
 	}
 	eventually(t, "the item that says the device was revoked", func() bool { return p.second.HasItemKey("device-revoked") })
