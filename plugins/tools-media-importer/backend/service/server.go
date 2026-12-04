@@ -51,7 +51,6 @@ func openHostAt(endpoint hostcall.Endpoint) link.Host {
 
 // useCases is the use cases of the links of one host, sharing one background work.
 type useCases struct {
-	work         *link.Background
 	notes        *link.Notes
 	texts        *link.TextFetch
 	copies       *link.MediaCopy
@@ -59,14 +58,13 @@ type useCases struct {
 	importer     *link.Importer
 }
 
-func newUseCases(hosted link.Host, fetcher func() ports.Fetcher, settings func() fetch.Settings) useCases {
+func newUseCases(hosted link.Host, work *link.Background, fetcher func() ports.Fetcher, settings func() fetch.Settings) useCases {
 	// fetcher and settings are called on every fetch, so a changed setting applies to the next one.
-	work := link.NewBackground(hosted)
 	notes := link.NewNotes(hosted, work, fetcher)
 	texts := link.NewTextFetch(hosted, work, fetcher, settings)
 	copies := link.NewMediaCopy(hosted, work, fetcher, settings)
 	return useCases{
-		work: work, notes: notes, texts: texts, copies: copies,
+		notes: notes, texts: texts, copies: copies,
 		missingTexts: link.NewMissingTexts(hosted, work, texts, settings),
 		importer:     link.NewImporter(work, notes, texts, copies),
 	}
@@ -95,7 +93,8 @@ func (a *App) HandleEvent(ctx context.Context, event string) error {
 func (a *App) Mount(s *server.Server, hosted link.Host, isMock bool) error {
 	tools := download.Tools{Runner: process.Runner{}, Files: tempfiles.Files{}, Paths: tempfiles.Files{}, Web: webpage.New()}
 	f := fetchers.New(func(programs fetch.Config) ports.Fetcher { return download.Open(isMock, tools, programs) })
-	links := newUseCases(hosted, f.GetFetcher, f.GetSettings)
+	work := link.NewBackground(hosted)
+	links := newUseCases(hosted, work, f.GetFetcher, f.GetSettings)
 	a.missingTexts = links.missingTexts
 	commands, err := newCommands(links)
 	// gomutants:disable-next-line BRANCH_IF reason="newCommands with static command IDs never returns an error"
@@ -117,7 +116,7 @@ func (a *App) Mount(s *server.Server, hosted link.Host, isMock bool) error {
 	command.Mount(s, commands)
 	registry.Mount(s)
 	s.AddCloser(func() error {
-		links.work.Close()
+		work.Close()
 		return f.Close()
 	})
 	return nil

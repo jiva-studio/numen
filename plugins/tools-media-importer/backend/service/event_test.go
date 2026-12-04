@@ -19,13 +19,15 @@ func TestAFilesChangedEventDownloadsTheMissingCaptionsOfALinkNote(t *testing.T) 
 	texts := hosttest.NewTexts(vault.Vault().ID, PluginID)
 	texts.SetStore(PluginID, vault.Store())
 	tasks := queuetest.NewLog()
-	links := newUseCases(link.Host{
+	hosted := link.Host{
 		PluginID: PluginID, GetVault: vaultsOf(vault), Store: foldersOf(vault), GetTexts: textsOf(texts),
 		Queue: tasks, Clock: newFakeClock(time.Unix(1_700_000_000, 0)), Entropy: random.Entropy{},
-	},
+	}
+	work := link.NewBackground(hosted)
+	links := newUseCases(hosted, work,
 		func() ports.Fetcher { return download.NewMock(webpage.New()) },
 		func() fetch.Settings { return fetch.Settings{IsTextDownloadAutomatic: true} })
-	t.Cleanup(links.work.Close)
+	t.Cleanup(work.Close)
 	note := "---\ntype: link\nurl: " + videoAddress + "\n---\n"
 	vault.WriteFile("links/mill.md", note)
 	texts.WriteFile("links/mill.md", []byte(note))
@@ -38,7 +40,7 @@ func TestAFilesChangedEventDownloadsTheMissingCaptionsOfALinkNote(t *testing.T) 
 		t.Fatal(err)
 	}
 	tasks.WaitForEnd(t, "text:"+string(vault.Vault().ID)+":links/mill.md")
-	links.work.Close()
+	work.Close()
 
 	listing, err := texts.ListVersions(t.Context(), "links/mill.md")
 	if err != nil {

@@ -40,10 +40,11 @@ func newMockLinks(t *testing.T) (useCases, *hosttest.Store, link.Host, *queuetes
 		Clock:    newFakeClock(time.Unix(1_700_000_000, 0)),
 		Entropy:  random.Entropy{},
 	}
-	links := newUseCases(hosted,
+	work := link.NewBackground(hosted)
+	links := newUseCases(hosted, work,
 		func() ports.Fetcher { return download.NewMock(webpage.New()) },
 		func() fetch.Settings { return fetch.Settings{IsAutomatic: true} })
-	t.Cleanup(links.work.Close)
+	t.Cleanup(work.Close)
 	return links, store, hosted, tasks
 }
 
@@ -218,10 +219,11 @@ func TestCommandErrorPaths(t *testing.T) {
 		Entropy:  random.Entropy{},
 	}
 	cf := &configurableFetcher{}
-	links := newUseCases(hosted,
+	work := link.NewBackground(hosted)
+	links := newUseCases(hosted, work,
 		func() ports.Fetcher { return cf },
 		func() fetch.Settings { return fetch.Settings{IsAutomatic: true} })
-	t.Cleanup(links.work.Close)
+	t.Cleanup(work.Close)
 	commands, err := newCommands(links)
 	if err != nil {
 		t.Fatal(err)
@@ -298,10 +300,11 @@ func newConfiguredCommands(t *testing.T, cf *configurableFetcher) (*command.Regi
 		Clock:    newFakeClock(time.Unix(1_700_000_000, 0)),
 		Entropy:  random.Entropy{},
 	}
-	links := newUseCases(hosted,
+	work := link.NewBackground(hosted)
+	links := newUseCases(hosted, work,
 		func() ports.Fetcher { return cf },
 		func() fetch.Settings { return fetch.Settings{IsAutomatic: true} })
-	t.Cleanup(links.work.Close)
+	t.Cleanup(work.Close)
 	commands, err := newCommands(links)
 	if err != nil {
 		t.Fatal(err)
