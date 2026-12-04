@@ -94,7 +94,7 @@ func TestRotateDueKey_AppendsNothingWhenAnotherComputerOfTheOwnerRotatedForTheEp
 	}
 }
 
-func TestRemoveReader_LeavesTheShareNotDueForTheEpochOfTheAccount(t *testing.T) {
+func TestRemoveReader_EndsTheRotationDueForTheEpochOfTheAccount(t *testing.T) {
 	env := newShareEnv(t)
 	annaChain, _ := makeReaderAccount(t)
 	boChain, _ := makeReaderAccount(t)
