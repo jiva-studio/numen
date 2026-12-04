@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -22,7 +23,7 @@ import (
 // folder passed as a content URI. A file, a socket and a system call are the
 // same category. Taking a path apart and joining it is string arithmetic and is allowed.
 func TestCorePackagesDoNotAccessMachineDirectly(t *testing.T) {
-	wrong, err := findMachineAccess("..")
+	wrong, err := findMachineAccess("..", load.RepoRootDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +39,7 @@ func TestMachineAccessWalk_FindsThePlantedFiles(t *testing.T) {
 		"usecase/note/note.go":   "package note\n\nimport (\n\t\"os\"\n\t\"path/filepath\"\n)\n\nvar _ = os.Args\n\nfunc run() { _, _ = filepath.Abs(\".\") }\n",
 		"adapter/files/files.go": "package files\n\nimport \"os\"\n\nvar _ = os.Args\n",
 	})
-	wrong, err := findMachineAccess(root)
+	wrong, err := findMachineAccess(root, root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,15 +50,16 @@ func TestMachineAccessWalk_FindsThePlantedFiles(t *testing.T) {
 
 // TestMachineAccessWalk_FailsOnAnEmptyTree verifies that a root without a core file is an error, not a pass.
 func TestMachineAccessWalk_FailsOnAnEmptyTree(t *testing.T) {
-	if _, err := findMachineAccess(t.TempDir()); err == nil {
+	if _, err := findMachineAccess(t.TempDir(), t.TempDir()); err == nil {
 		t.Error("a walk over a tree without a core file passed")
 	}
 }
 
-func findMachineAccess(root string) ([]string, error) {
+func findMachineAccess(root, repoRoot string) ([]string, error) {
 	// Fails when it reads no file.
 	var wrong []string
 	var read int
+	libraries := newLibraryReach(repoRoot)
 	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") {
 			return err
@@ -78,6 +80,11 @@ func findMachineAccess(root string) ([]string, error) {
 			}
 			if isMachinePackage(to) {
 				wrong = append(wrong, path+" is compiled from "+to)
+			}
+			if machine, err := libraries.getMachineImport(to); err != nil {
+				return err
+			} else if machine != "" {
+				wrong = append(wrong, path+" is compiled from "+to+", which reaches "+machine)
 			}
 		}
 		ast.Inspect(file, func(node ast.Node) bool {
@@ -101,4 +108,36 @@ func findMachineAccess(root string) ([]string, error) {
 
 func TestMain(m *testing.M) {
 	os.Exit(load.RunTests(m))
+}
+
+// TestMachineAccessWalk_FollowsTheLibraries runs the walk over a planted repository: a use case that imports a
+// library which writes files through os, itself or through a second library, accesses the machine; a use case
+// that imports a library of pure functions does not.
+func TestMachineAccessWalk_FollowsTheLibraries(t *testing.T) {
+	const shared = "github.com/jiva-studio/numen/libs/shared/"
+	repo := load.WriteTreeFixture(t, map[string]string{
+		"libs/core/kernel/usecase/save/save.go":   "package save\n\nimport _ \"" + shared + "atomicfile\"\n",
+		"libs/core/kernel/usecase/copy/copy.go":   "package copy\n\nimport _ \"" + shared + "backup\"\n",
+		"libs/core/kernel/usecase/count/count.go": "package count\n\nimport _ \"" + shared + "words\"\n",
+		"libs/core/kernel/adapter/disk/disk.go":   "package disk\n\nimport _ \"" + shared + "atomicfile\"\n",
+		"libs/shared/atomicfile/write.go":         "package atomicfile\n\nimport \"os\"\n\nvar _ = os.Args\n",
+		"libs/shared/atomicfile/write_test.go":    "package atomicfile\n\nimport \"net\"\n\nvar _ = net.IPv4len\n",
+		"libs/shared/backup/backup.go":            "package backup\n\nimport _ \"" + shared + "atomicfile\"\n",
+		"libs/shared/words/words.go":              "package words\n\nimport \"strings\"\n\nvar _ = strings.Fields\n",
+	})
+	wrong, err := findMachineAccess(filepath.Join(repo, "libs/core/kernel"), repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"usecase/copy/copy.go is compiled from " + shared + "backup, which reaches " + shared + "atomicfile → os",
+		"usecase/save/save.go is compiled from " + shared + "atomicfile, which reaches os",
+	}
+	var got []string
+	for _, one := range wrong {
+		got = append(got, strings.TrimPrefix(one, filepath.Join(repo, "libs/core/kernel")+"/"))
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("the walk found %v, want %v", got, want)
+	}
 }
