@@ -3,12 +3,8 @@ import { cards } from './api/cards'
 import { presets } from './api/presets.wire'
 import { useDeckTabs, createCardModelTabs } from './editor'
 import { usePresetTab } from './preset'
-import {
-  createNotices,
-  createReviewKind,
-  createVaultCounts,
-  createVaultSummaryView,
-} from './review'
+import { createNotices, createVaultCounts, createVaultSummaryView } from './decks'
+import { createReviewKind } from './ui/reviewKind'
 
 export {
   DECK,
@@ -21,7 +17,7 @@ export {
   type CardModelTabState,
 } from './editor'
 export { PRESET, PresetTab, usePresetTab, type PresetTabState } from './preset'
-export { REVIEW } from './review'
+export { REVIEW } from './ui/reviewKind'
 
 export function activate(plugin: PluginContext, host: HostServices): void {
   const { workspace } = host.ui
