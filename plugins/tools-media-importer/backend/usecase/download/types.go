@@ -23,8 +23,9 @@ type Provider interface {
 	GetText(ctx context.Context, address string, want fetch.PreferredCaptions) (fetch.Text, error)
 }
 
-// Player is a provider that also fetches the bytes of the media to play.
+// Player fetches the bytes of the media to play at the addresses it handles.
 type Player interface {
+	CanHandle(address string) bool
 	Download(ctx context.Context, address string, media fetch.Media, into io.Writer) (fetch.Copy, error)
 }
 

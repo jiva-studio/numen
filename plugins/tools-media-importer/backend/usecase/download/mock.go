@@ -15,7 +15,7 @@ type mockVideo struct{}
 // NewMock is a downloader that answers a video site with the mock and reads every other page as
 // itself.
 func NewMock(web Web) *Downloader {
-	return &Downloader{providers: []Provider{mockVideo{}, NewPages(web)}}
+	return &Downloader{providers: []Provider{mockVideo{}, NewPages(web)}, players: []Player{mockVideo{}}}
 }
 
 // mockSeconds is how long the clip runs.
