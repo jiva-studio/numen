@@ -15,7 +15,11 @@ const missing = (props: Record<string, unknown> = {}) =>
     props: {
       modelValue: '',
       isAgentMissing: true,
-      words: { noAgent: 'No agent', noAgentMessage: 'No agent is set up.', openSettings: 'Open settings' },
+      words: {
+        noAgent: 'No agent',
+        noAgentMessage: 'No agent is set up.',
+        openSettings: 'Open settings',
+      },
       ...props,
     },
   })

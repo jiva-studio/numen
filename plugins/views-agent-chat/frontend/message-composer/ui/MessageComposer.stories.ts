@@ -102,7 +102,11 @@ export const AwkwardText: Story = { render: renderComposers(LINK, DEVANAGARI, AR
 export const NoAgent: Story = {
   args: {
     isAgentMissing: true,
-    words: { noAgent: 'No agent', noAgentMessage: 'No agent is set up.', openSettings: 'Open settings' },
+    words: {
+      noAgent: 'No agent',
+      noAgentMessage: 'No agent is set up.',
+      openSettings: 'Open settings',
+    },
   },
   render: renderComposers(''),
   play: async ({ canvasElement, args }) => {
