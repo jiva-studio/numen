@@ -298,6 +298,11 @@ func deleteMoveTarget(ctx context.Context, tx *sqlwrite.Transaction, vault int64
 		if err := Clear(ctx, tx, source.id); err != nil {
 			return err
 		}
+		for _, name := range []string{"clear_heading_names", "delete_title_name"} {
+			if err := exec(ctx, tx, name, source.id); err != nil {
+				return err
+			}
+		}
 		if err := changefeed.RecordRemoved(ctx, tx, vault, source.id); err != nil {
 			return err
 		}

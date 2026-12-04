@@ -2,6 +2,7 @@ package indexing
 
 import (
 	"context"
+	"errors"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
@@ -18,7 +19,8 @@ type WriteRecorder interface {
 
 // VaultOpener opens a vault for this installation: the walk that brings the
 // index up to date with it, the watch that keeps it up to date while open,
-// the reconciliation a write requests, and the sweep of the text versions of the paths it no longer holds.
+// the reconciliation a write requests, the sweep of the text versions of the paths it no longer holds and
+// of the temporary copies saves that did not finish left.
 type VaultOpener struct {
 	ShouldRebuild bool
 
@@ -26,7 +28,25 @@ type VaultOpener struct {
 	scan     Rebuildable
 	Buffered WriteRecorder
 	Refresh  Refresher
-	sweep    *SweepVersions
+	sweep    sweeper
+}
+
+// TempFiles deletes the temporary copies that saves which did not finish left in a vault.
+type TempFiles interface {
+	RemoveTempFiles(ctx context.Context, v domain.Vault) error
+}
+
+type sweeper interface {
+	removeLeftovers(ctx context.Context, v domain.Vault) error
+}
+
+type vaultSweep struct {
+	versions *SweepVersions
+	temps    TempFiles
+}
+
+func (s vaultSweep) removeLeftovers(ctx context.Context, v domain.Vault) error {
+	return errors.Join(s.versions.Execute(ctx, v), s.temps.RemoveTempFiles(ctx, v))
 }
 
 // Rebuildable is the walk of a vault, which can be set to rebuild the index instead of trusting it.
@@ -34,17 +54,17 @@ type Rebuildable interface {
 	SetRebuild(rebuild bool) Scan
 }
 
-// ConfigureVaultOpener constructs a VaultOpener with the given watcher, scan, buffered repository, refresh and
-// sweep.
+// ConfigureVaultOpener constructs a VaultOpener with the given watcher, scan, buffered repository, refresh,
+// sweep and temporary copies.
 func ConfigureVaultOpener(
-	watcher VaultWatcher, scan Rebuildable, buffered WriteRecorder, refresh Refresher, sweep *SweepVersions,
+	watcher VaultWatcher, scan Rebuildable, buffered WriteRecorder, refresh Refresher, sweep *SweepVersions, temps TempFiles,
 ) *VaultOpener {
 	return &VaultOpener{
 		watcher:  watcher,
 		scan:     scan,
 		Buffered: buffered,
 		Refresh:  refresh,
-		sweep:    sweep,
+		sweep:    vaultSweep{versions: sweep, temps: temps},
 	}
 }
 
@@ -81,7 +101,7 @@ type OpenVault struct {
 	buffered     WriteRecorder
 	refresh      Refresher
 	scan         progressScanner
-	sweep        *SweepVersions
+	sweep        sweeper
 	vault        domain.Vault
 	errorHandler window.ErrorHandler
 	watching     runner
@@ -104,7 +124,7 @@ type runner interface {
 func (o *OpenVault) GetUnwatchedReason() error { return o.unwatched }
 
 // Read traverses the vault into the index and returns what the walk did. It then deletes the text versions of the
-// paths the index and the vault no longer hold.
+// paths the index and the vault no longer hold, and the temporary copies saves that did not finish left.
 func (o *OpenVault) Read(ctx context.Context, during func()) (vaultreading.ScanResult, error) {
 	o.buffered.StartRecording()
 
@@ -121,7 +141,7 @@ func (o *OpenVault) Read(ctx context.Context, during func()) (vaultreading.ScanR
 	if _, err := o.refresh.Execute(ctx, o.vault, recSession); err != nil {
 		o.handleError(err)
 	}
-	if err := o.sweep.Execute(ctx, o.vault); err != nil {
+	if err := o.sweep.removeLeftovers(ctx, o.vault); err != nil {
 		o.handleError(err)
 	}
 	return res, nil

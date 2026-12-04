@@ -256,3 +256,33 @@ func TestASourceThatIsNoNoteMovesWithoutBeingNamed(t *testing.T) {
 		t.Errorf("the vault holds %v", got)
 	}
 }
+
+func TestAMoveOverANoteDeletesTheDisplacedTitleAndHeadings(t *testing.T) {
+	s := newStore(t)
+	s.saveNote(repoVaultA, "Draft.md", "Draft", true)
+	displacedNote := domain.Note{
+		FileStat:    domain.FileStat{Path: "Final.md", Kind: domain.KindNote, Size: 10, ModTime: time.Unix(100, 0)},
+		Title:       "Kelvin",
+		Frontmatter: map[string]any{"title": "Kelvin"},
+		Body:        "## Carnot cycle\n\nwords of Kelvin",
+		Headings:    []domain.Heading{{Level: 2, Text: "Carnot cycle"}},
+	}
+	if err := s.db.Notes().Save(t.Context(), repoVaultA, chunking.CutNotes{}.Execute([]domain.Note{displacedNote})); err != nil {
+		t.Fatal(err)
+	}
+	displaced := s.sourceRow(repoVaultA, "Final.md")
+	if n := s.count(`SELECT count(*) FROM headings_fts WHERE headings_fts MATCH 'Carnot'`); n != 1 {
+		t.Fatalf("the heading of the note is indexed %d times before the move", n)
+	}
+
+	if err := s.db.Chunks().MoveSources(t.Context(), repoVaultA, "Draft.md", "Final.md"); err != nil {
+		t.Fatal(err)
+	}
+
+	if n := s.count(`SELECT count(*) FROM titles_fts WHERE rowid = ?`, displaced); n != 0 {
+		t.Error("the title of the displaced note is still indexed")
+	}
+	if n := s.count(`SELECT count(*) FROM headings_fts WHERE headings_fts MATCH 'Carnot'`); n != 0 {
+		t.Error("the heading of the displaced note is still indexed")
+	}
+}

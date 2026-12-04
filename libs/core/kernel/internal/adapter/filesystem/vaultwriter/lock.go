@@ -26,10 +26,12 @@ type Locks struct {
 // VaultWriters.Lock around several steps. A write takes write itself, so a caller that holds hold can
 // still write. version is the number of writes the vault has taken: a write raises it under write, and
 // a read of it takes no lock. moves is held by every move of files in progress, one unit each, and whole by
-// what must not run while files are on their way.
+// what must not run while files are on their way. copies is held shared by every write that fills a temporary
+// copy beside its target, and whole by the removal of a copy a write that did not finish left.
 type vaultLock struct {
 	hold    chan struct{}
 	write   sync.Mutex
+	copies  sync.RWMutex
 	version atomic.Uint64
 	moves   *semaphore.Weighted
 }

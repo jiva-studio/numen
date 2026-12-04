@@ -188,3 +188,24 @@ func TestACoarseQueryTheVectorsOfAnotherRecipeCannotAnswerIsReportedAsThat(t *te
 		t.Errorf("got %v, want the vectors to be reported as kept under another recipe", err)
 	}
 }
+
+// A short source is one large chunk holding one small chunk of the same text. The coarse index holds
+// rows for small chunks alone, refilled or not.
+func TestARefilledCoarseIndexHasNoRowForALargeChunk(t *testing.T) {
+	db := openDB(t)
+	text := "a short note"
+	cutSource(t, db, "library/short.epub", []chunk.Chunk{{Start: 0, Length: len(text), Text: text, Small: []chunk.Chunk{
+		{Start: 0, Length: len(text), Text: text},
+	}}})
+	fit(t, db, testRecipe)
+	if saved := saveSeededVectorsUnder(t, db, getFirstVault(), testRecipe, 0x0f); saved != 1 {
+		t.Fatalf("%d vectors were saved, want the one of the small chunk", saved)
+	}
+
+	fit(t, db, otherRecipe)
+	fit(t, db, testRecipe)
+
+	if n := countRows(t, db, `SELECT count(*) FROM chunks_vec WHERE chunk_id IN (SELECT id FROM chunks WHERE parent_id IS NULL)`); n != 0 {
+		t.Errorf("the refilled coarse index holds %d rows for large chunks", n)
+	}
+}

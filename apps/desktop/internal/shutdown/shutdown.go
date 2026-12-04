@@ -8,6 +8,8 @@ package shutdown
 import (
 	"fmt"
 	"io"
+	"os"
+	"runtime/debug"
 	"sync"
 )
 
@@ -23,13 +25,25 @@ func NewSequence(steps ...func()) *Sequence {
 }
 
 // Run runs each step in turn. Every call after the first does nothing, and one
-// arriving while the steps are running waits for them.
+// arriving while the steps are running waits for them. A step that panics is
+// reported on stderr and the next step runs.
 func (s *Sequence) Run() {
 	s.once.Do(func() {
 		for _, step := range s.steps {
-			step()
+			runStep(step, os.Stderr)
 		}
 	})
+}
+
+func runStep(step func(), out io.Writer) {
+	defer func() {
+		if fault := recover(); fault != nil {
+			if _, err := fmt.Fprintf(out, "shutdown: a step panicked: %v\n%s", fault, debug.Stack()); err != nil {
+				return
+			}
+		}
+	}()
+	step()
 }
 
 // Report is a step that runs fn and hands its fault to report.

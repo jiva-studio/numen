@@ -29,6 +29,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwatch"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/settingevents"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/themefiles"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/indexport"
@@ -183,7 +184,7 @@ func (w readingParts) OpenVaultWith(
 	scan.Walks = db.Walks()
 	buffered := &indexnote.BufferedNoteRepository{NoteRepository: db.Stores.Notes}
 	return indexing.ConfigureVaultOpener(watcher, scan, buffered, w.makeRefresh(db, buffered),
-		indexing.NewSweepVersions(w.GetVaultReaders(), db.Source.SourceRecords, retainedVersions{}, ".trash"))
+		indexing.NewSweepVersions(w.GetVaultReaders(), db.Source.SourceRecords, retainedVersions{}, ".trash"), vaultwriter.VaultWriters{})
 }
 
 // retainedVersions deletes no text versions.
