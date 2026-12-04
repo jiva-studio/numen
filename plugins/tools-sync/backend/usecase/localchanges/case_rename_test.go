@@ -3,6 +3,7 @@ package localchanges
 import (
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 )
@@ -49,5 +50,28 @@ func TestDetectMovesFindsNoMoveBetweenTwoFilesWhoseNamesDifferOnlyInCase(t *test
 
 	if len(found.Moves) != 0 || len(found.Removals) != 0 {
 		t.Errorf("moves = %+v, removals = %+v, want neither while both files are on disk", found.Moves, found.Removals)
+	}
+}
+
+func TestDetectMovesFindsNoRemovalForAnAbsentFileWhenAFileWithItsNameInAnotherCaseAppears(t *testing.T) {
+	df := newDetectFixture()
+	record := makeDetectRecord(1, "Notes/Plan.md", "buy milk")
+	df.absent.files = []host.AbsentFile{{Path: "Notes/Plan.md", Hash: record.BaseHash, Size: record.Size}}
+	df.files.statErr["Notes/Plan.md"] = host.ErrFileAbsent
+	df.state.sightings["Notes/plan.md"] = makeSettledSnapshot(df.clock.now, "call the bank")
+	df.files.stats["Notes/plan.md"] = domain.FileStat{Path: "Notes/plan.md", Size: int64(len("call the bank"))}
+	in := transfer.ScanInput{VaultID: "v1", Records: []transfer.FileRecord{record}}
+
+	if _, err := df.uc.Execute(t.Context(), in); err != nil {
+		t.Fatal(err)
+	}
+	df.clock.now = df.clock.now.Add(df.delay)
+	waited, err := df.uc.Execute(t.Context(), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(waited.Moves) != 0 || len(waited.Removals) != 0 {
+		t.Errorf("after the delay moves = %+v, removals = %+v, want neither for a file the vault lists as absent", waited.Moves, waited.Removals)
 	}
 }
