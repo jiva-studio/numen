@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"sync/atomic"
 	"testing"
@@ -13,7 +15,10 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
+
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
@@ -243,5 +248,58 @@ func TestEnsureActiveStopsAStartThatEveryCallerLeft(t *testing.T) {
 	wiretest.WaitUntil(t, "the abandoned start to end", func() bool { return sup.GetState() == lifecycle.StateDormant })
 	if err := start.process.Signal(os.Kill); !errors.Is(err, os.ErrProcessDone) {
 		t.Fatalf("expected the process of the abandoned start to be stopped, got %v", err)
+	}
+}
+
+func setConfiguredStart(t *testing.T, host *pluginhost.Host) *configured {
+	t.Helper()
+	probe := &configured{}
+	mux := http.NewServeMux()
+	mux.Handle(numenv1connect.NewPluginLifecycleServiceHandler(probe))
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+	port := wiretest.GetPort(t, server)
+	host.Supervision.Processes.SetLauncher(func(ctx context.Context, _ manifest.DiscoveredPlugin, _ int, _ string) (*os.Process, io.ReadCloser, error) {
+		cmd := wiretest.NewIdleCommand(context.WithoutCancel(ctx))
+		if err := cmd.Start(); err != nil {
+			return nil, nil, err
+		}
+		t.Cleanup(func() { wiretest.KillProcess(t, cmd.Process) })
+		stdout, ready := io.Pipe()
+		go func() {
+			if _, err := fmt.Fprintf(ready, "NUMEN_READY port=%d\n", port); err != nil {
+				_ = ready.CloseWithError(err)
+			}
+		}()
+		return cmd.Process, stdout, nil
+	})
+	return probe
+}
+
+func TestActivationConfiguresThePluginWhenTheCallerCancels(t *testing.T) {
+	host := newDiscoveredHost(t)
+	probe := setConfiguredStart(t, host)
+	settingsDelivery := plugin.GetDelivery(host.Management.Config)
+	if err := settingsDelivery.Lock(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	first := ensureActiveInBackground(ctx, host)
+	sup := supervisorOf(host.Management, "org.example.sample")
+	wiretest.WaitUntil(t, "the plugin to start", func() bool { return sup.GetState() == lifecycle.StateActive })
+
+	cancel()
+	select {
+	case <-first:
+	case <-time.After(500 * time.Millisecond):
+	}
+	settingsDelivery.Unlock()
+	got := receiveActivation(t, ensureActiveInBackground(t.Context(), host), "later")
+
+	if got.err != nil {
+		t.Fatalf("the later caller did not get the plugin: %v", got.err)
+	}
+	if probe.count() == 0 {
+		t.Fatal("the later caller got a running plugin that never received its settings")
 	}
 }
