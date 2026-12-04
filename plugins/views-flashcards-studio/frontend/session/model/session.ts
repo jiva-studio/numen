@@ -64,6 +64,15 @@ export interface SessionDeps {
   now?(): number
 }
 
+/**
+ * Which opening of a session is on screen. A reply returned after a later
+ * opening was shown belongs to a session no longer in front of the person.
+ */
+interface SessionTurn {
+  requested: number
+  shown: number
+}
+
 function useSessionCards() {
   const request = shallowRef<readonly ReviewCard[]>([])
   const cardIndex = ref(0)
@@ -163,10 +172,12 @@ function createAnswerActions(deps: {
   cards: ReturnType<typeof useSessionCards>
   writing: Ref<boolean>
   put: { get: () => number; set: (time: number) => void }
+  turn: SessionTurn
 }) {
   const answer = async (how: Grade) => {
     const one = deps.cards.queue.card.value
     if (!one || !deps.cards.queue.isAnswerShown.value || deps.writing.value) return
+    const opened = deps.turn.shown
     const elapsedMs = deps.now() - deps.put.get()
     deps.writing.value = true
     try {
@@ -179,7 +190,7 @@ function createAnswerActions(deps: {
         how,
         elapsedMs,
       })
-      if (!ans) return
+      if (!ans || deps.turn.shown !== opened) return
       deps.cards.queue.answers.value.push(ans)
     } finally {
       deps.writing.value = false
@@ -192,6 +203,7 @@ function createAnswerActions(deps: {
   const takeBack = async () => {
     const last = deps.cards.queue.answers.value[deps.cards.queue.answers.value.length - 1]
     if (last === undefined || deps.writing.value) return
+    const opened = deps.turn.shown
     deps.writing.value = true
     try {
       const ok = await revertAnswer({
@@ -201,7 +213,7 @@ function createAnswerActions(deps: {
         run: deps.run.value,
         answer: last,
       })
-      if (!ok) return
+      if (!ok || deps.turn.shown !== opened) return
     } finally {
       deps.writing.value = false
     }
@@ -222,12 +234,14 @@ function createSessionOpener(deps: {
   vault: Ref<string>
   run: Ref<string>
   setPut: (time: number) => void
+  turn: SessionTurn
 }) {
   const start = async (
     id: string,
     deck: string,
     preset?: string | undefined,
   ): Promise<Report | null> => {
+    const ticket = ++deps.turn.requested
     const startedSession = await openSession({
       cards: deps.cardsClient,
       reportError: deps.reportError,
@@ -235,7 +249,8 @@ function createSessionOpener(deps: {
       deck,
       ...(preset !== undefined ? { preset } : {}),
     })
-    if (!startedSession) return null
+    if (!startedSession || ticket < deps.turn.shown) return null
+    deps.turn.shown = ticket
     deps.vault.value = id
     deps.run.value = startedSession.run
     deps.cards.queue.cardList.value = startedSession.cards
@@ -262,6 +277,7 @@ export function useReviewSession(deps: SessionDeps) {
   const writing = ref(false)
   let displayedAt = now()
   const cards = useSessionCards()
+  const turn: SessionTurn = { requested: 0, shown: 0 }
 
   const opener = createSessionOpener({
     cardsClient: deps.cards,
@@ -270,6 +286,7 @@ export function useReviewSession(deps: SessionDeps) {
     cards,
     vault,
     run,
+    turn,
     setPut: (time) => {
       displayedAt = time
     },
@@ -283,6 +300,7 @@ export function useReviewSession(deps: SessionDeps) {
     run,
     cards,
     writing,
+    turn,
     put: {
       get: () => displayedAt,
       set: (time) => {

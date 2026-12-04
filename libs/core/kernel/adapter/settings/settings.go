@@ -93,14 +93,10 @@ func (f *Files) OpenAt(path string, into Document) error {
 	}
 	raw, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		// An unconfigured installation is written with its effective values, including
-		// the size the desktop requests. A machine that cannot write the file runs with
-		// the same settings.
-		into.GetAppearance().InterfaceScale = getDesktopScale()
-		if err := f.write(path, into); err != nil && !isUnwritable(err) {
-			warn(into, "%s: cannot write the file: %v; the default settings apply and are not saved", path, err)
+		if !errors.Is(f.createDefaults(path, into), errWrittenMeanwhile) {
+			return nil
 		}
-		return nil
+		raw, err = os.ReadFile(path)
 	}
 	if err != nil {
 		return err
@@ -117,6 +113,41 @@ func (f *Files) OpenAt(path string, into Document) error {
 	return nil
 }
 
+var errWrittenMeanwhile = errors.New("the settings file was written by another process")
+
+func (f *Files) createDefaults(path string, into Document) error {
+	// An unconfigured installation is written with its effective values, including
+	// the size the desktop requests. A machine that cannot write the file runs with
+	// the same settings.
+	appearance := into.GetAppearance()
+	was := appearance.InterfaceScale
+	appearance.InterfaceScale = getDesktopScale()
+	err := f.writeAbsent(path, into)
+	switch {
+	case errors.Is(err, errWrittenMeanwhile):
+		appearance.InterfaceScale = was
+	case err != nil && !isUnwritable(err):
+		warn(into, "%s: cannot write the file: %v; the default settings apply and are not saved", path, err)
+	}
+	return err
+}
+
+func (f *Files) writeAbsent(path string, target Document) error {
+	raw, err := json.MarshalIndent(target, "", "  ")
+	if err != nil {
+		return err
+	}
+	_, err = f.run(path, func(path string) error {
+		// Every writer holds the lock, so a file found under it was written by another
+		// process that opened the installation at the same time.
+		if _, err := os.Stat(path); err == nil {
+			return errWrittenMeanwhile
+		}
+		return writeFileAtomically(path, append(raw, '\n'))
+	})
+	return err
+}
+
 func raiseVersion(into Document) {
 	if version := into.GetVersion(); *version < DefaultVersion {
 		*version = DefaultVersion
@@ -125,17 +156,6 @@ func raiseVersion(into Document) {
 
 func warn(into Document, response string, about ...any) {
 	into.AddNotice(fmt.Sprintf(response, about...))
-}
-
-func (f *Files) write(path string, target Document) error {
-	raw, err := json.MarshalIndent(target, "", "  ")
-	if err != nil {
-		return err
-	}
-	_, err = f.run(path, func(path string) error {
-		return writeFileAtomically(path, append(raw, '\n'))
-	})
-	return err
 }
 
 // GetAdjacentPath returns the path of name in the folder of the registry file, and false while no registry path is

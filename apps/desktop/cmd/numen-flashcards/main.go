@@ -15,6 +15,7 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
+	"github.com/jiva-studio/numen/apps/desktop/app"
 	"github.com/jiva-studio/numen/apps/desktop/internal/frame"
 	"github.com/jiva-studio/numen/apps/desktop/internal/platform"
 	"github.com/jiva-studio/numen/apps/desktop/internal/shutdown"
@@ -47,7 +48,18 @@ func main() {
 
 	if err := run(cfg, services, debug); err != nil {
 		fmt.Fprintln(os.Stderr, appName+":", err)
+		reportStartFailure(cfg, services, debug, err)
 		os.Exit(1)
+	}
+}
+
+func reportStartFailure(cfg container.Config, services platform.Installation, debug debugOptions, why error) {
+	container.NewErrorLog(cfg, services.Resources, "Numen flashcards could not start")(why)
+	if debug.isServingHTTP() {
+		return
+	}
+	if err := app.ShowStartFailure(cfg, why); err != nil {
+		fmt.Fprintln(os.Stderr, appName+":", err)
 	}
 }
 
@@ -108,7 +120,7 @@ func run(cfg container.Config, services platform.Installation, debug debugOption
 }
 
 func runApplication(handler http.Handler, target *shutdown.Sequence) error {
-	app := application.New(application.Options{
+	shown := application.New(application.Options{
 		Name: appName,
 		Assets: application.AssetOptions{
 			Handler: handler,
@@ -119,7 +131,7 @@ func runApplication(handler http.Handler, target *shutdown.Sequence) error {
 		// Runs on the thread the window is drawn on, once the application has stopped dispatching.
 		PostShutdown: target.Run,
 	})
-	app.Window.NewWithOptions(frame.ApplyPlatformFrame(application.WebviewWindowOptions{
+	shown.Window.NewWithOptions(frame.ApplyPlatformFrame(application.WebviewWindowOptions{
 		Title:  "numen — flashcards",
 		Width:  760,
 		Height: 720,
@@ -129,7 +141,7 @@ func runApplication(handler http.Handler, target *shutdown.Sequence) error {
 			application.PermissionMicrophone: application.PermissionDeny,
 		},
 	}))
-	return app.Run()
+	return shown.Run()
 }
 
 func notifyUser(message string) {

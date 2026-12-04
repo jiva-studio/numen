@@ -1000,3 +1000,44 @@ func TestACurveAnswersTheCallersCancellation(t *testing.T) {
 		t.Errorf("a canceled curve said %v", err)
 	}
 }
+
+func loadZone(t *testing.T, name string) *time.Location {
+	t.Helper()
+	in, err := time.LoadLocation(name)
+	if err != nil {
+		t.Skipf("this machine carries no zone database: %v", err)
+	}
+	return in
+}
+
+// A day with no zone of its own is counted in the machine's zone, so a machine
+// moved to another zone puts the boundaries of its days elsewhere and the
+// schedules kept under the old ones are stale. The test is not parallel because
+// it changes the zone of the whole process.
+func TestTheScheduleCacheIsWorkedOutAgainAfterTheMachinesZoneChanges(t *testing.T) {
+	was := time.Local
+	t.Cleanup(func() { time.Local = was })
+	time.Local = loadZone(t, "America/New_York")
+
+	s := openVault(t, getVault())
+	on := review.CardID{Card: "k7m2xq9fzp", Template: "Recognize"}
+	if _, err := s.run(t, vaulttest.GetEpoch()).Answer(t.Context(), on, review.Good, 0); err != nil {
+		t.Fatal(err)
+	}
+	counts := &loadCounts{}
+	schedules := flashcards.NewSchedules(s.logs, review.NewFSRS(), getToday(), s.standings, s.presets)
+	schedules.Cache = countingKept{inner: s.env.Ports.GetScheduleStore("zones"), on: counts}
+	if _, err := schedules.Execute(t.Context(), s.vault); err != nil {
+		t.Fatal(err)
+	}
+
+	time.Local = loadZone(t, "Asia/Tokyo")
+	*counts = loadCounts{}
+	if _, err := schedules.Execute(t.Context(), s.vault); err != nil {
+		t.Fatal(err)
+	}
+	if counts.Rewritten != 1 {
+		t.Errorf("the cache kept under New York days was rewritten %d times under Tokyo days, want 1",
+			counts.Rewritten)
+	}
+}

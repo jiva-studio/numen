@@ -98,11 +98,7 @@ func (u assigner) createPlainAssignment() assignment {
 }
 
 func (u assigner) getDayStartMark() string {
-	in := "local"
-	if u.day.In != nil {
-		in = u.day.In.String()
-	}
-	return "day\t" + review.FormatClock(u.day.Starts) + "\t" + in
+	return "day\t" + u.day.GetMark()
 }
 
 func (u Schedules) getAssignment(ctx context.Context, v domain.Vault) (assignment, error) {

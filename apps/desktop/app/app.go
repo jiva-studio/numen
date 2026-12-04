@@ -82,7 +82,7 @@ func Run(opt *Options) error {
 	if opt.Debug.isServingHTTP() {
 		return err
 	}
-	if dialogErr := failWithDialog(cfg, err); dialogErr != nil {
+	if dialogErr := ShowStartFailure(cfg, err); dialogErr != nil {
 		return errors.Join(err, dialogErr)
 	}
 	return err
@@ -196,13 +196,12 @@ func run(cfg container.Config, services platform.Installation, vault string, sca
 	app.Menu.SetApplicationMenu(makeApplicationMenu(runtime.GOOS))
 	window = makeWindow(app, installation)
 	tracker.addWindow()
-	connectWindow(ctx, app, window, installation, frame, windowHooks{tracker: tracker})
-
 	window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
 		if !handleWindowClosing(ctx, tracker, installation, observed, installation.WaitForFlush, window.Close) {
 			event.Cancel()
 		}
 	})
+	connectWindow(ctx, app, window, installation, frame, windowHooks{tracker: tracker})
 
 	return app.Run()
 }
@@ -332,7 +331,8 @@ type windowHooks struct {
 }
 
 func detachTab(
-	ctx context.Context, app *application.App, opened *editor.Installation, hooks windowHooks, tab windowdomain.DetachedTab,
+	ctx context.Context, app *application.App, opened *editor.Installation, frame *windowframe.Frame, hooks windowHooks,
+	tab windowdomain.DetachedTab,
 ) error {
 	hooks.tracker.addWindow()
 	secWindow := makeSecondaryWindow(app, opened, tab)
@@ -345,6 +345,7 @@ func detachTab(
 			event.Cancel()
 		}
 	})
+	frame.TrackWindow(secWindow)
 	secWindow.OnWindowEvent(events.Common.WindowFilesDropped, func(event *application.WindowEvent) {
 		importDroppedFiles(ctx, opened, event)
 	})
@@ -355,7 +356,7 @@ func connectWindow(
 	ctx context.Context, app *application.App, window *application.WebviewWindow, opened *editor.Installation,
 	frame *windowframe.Frame, hooks windowHooks,
 ) {
-	frame.Connect(window, opened, func(tab windowdomain.DetachedTab) error { return detachTab(ctx, app, opened, hooks, tab) })
+	frame.Connect(window, opened, func(tab windowdomain.DetachedTab) error { return detachTab(ctx, app, opened, frame, hooks, tab) })
 
 	window.OnWindowEvent(events.Common.WindowFilesDropped, func(event *application.WindowEvent) {
 		importDroppedFiles(ctx, opened, event)

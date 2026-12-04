@@ -473,3 +473,92 @@ describe('a session keeping its own time', () => {
     expect(response.map((one) => one.durationMs)).toEqual([3000])
   })
 })
+
+function createDeferred<T>() {
+  let resolve: (value: T) => void = () => undefined
+  const promise = new Promise<T>((then) => {
+    resolve = then
+  })
+  return { promise, resolve }
+}
+
+type Deferred<T> = ReturnType<typeof createDeferred<T>>
+
+function createWaitingSession() {
+  const starts: Deferred<SessionStart>[] = []
+  const answers: Deferred<{ answer: string }>[] = []
+  const undos: Deferred<UndoReviewResponse>[] = []
+  const wait = <T>(into: Deferred<T>[]) => {
+    const one = createDeferred<T>()
+    into.push(one)
+    return one.promise
+  }
+  const cards: SessionClient = {
+    startSession: () => wait(starts),
+    recordReview: () => wait(answers),
+    undoReview: () => wait(undos),
+  }
+  const one = useReviewSession({ cards, reportError: () => undefined, now: () => 1000 })
+  return { one, starts, answers, undos }
+}
+
+const firstRun = { ...opening('one', 'two'), run: 'flashcards/01A.jsonl' }
+const secondRun = { ...opening('three', 'four'), run: 'flashcards/01B.jsonl' }
+
+// A session opened again while a request of the one before is out is the session
+// in front of the person: a reply to a request of the one before leaves it alone.
+describe('a session opened while the one before still waits on the vault', () => {
+  it('stays at its first card when an answer of the one before is written', async () => {
+    const { one, starts, answers } = createWaitingSession()
+    const opened = one.opener.start('01VAULT', '')
+    starts.at(0)?.resolve(firstRun)
+    await opened
+    one.show()
+    const answered = one.answering.answer('good')
+
+    const reopened = one.opener.start('01VAULT', '')
+    starts.at(1)?.resolve(secondRun)
+    await reopened
+    answers.at(0)?.resolve({ answer: '011' })
+    await answered
+
+    expect(one.ids.run.value).toBe('flashcards/01B.jsonl')
+    expect(one.cards.queue.card.value?.address.cardId).toBe('three')
+    expect(one.cards.queue.answers.value).toEqual([])
+  })
+
+  it('stays at its first card when an answer of the one before is taken back', async () => {
+    const { one, starts, answers, undos } = createWaitingSession()
+    const opened = one.opener.start('01VAULT', '')
+    starts.at(0)?.resolve(firstRun)
+    await opened
+    one.show()
+    const answered = one.answering.answer('good')
+    answers.at(0)?.resolve({ answer: '011' })
+    await answered
+    const takenBack = one.answering.takeBack()
+
+    const reopened = one.opener.start('01VAULT', '')
+    starts.at(1)?.resolve(secondRun)
+    await reopened
+    undos.at(0)?.resolve({})
+    await takenBack
+
+    expect(one.cards.queue.card.value?.address.cardId).toBe('three')
+    expect(one.cards.queue.isAnswerShown.value).toBe(false)
+  })
+
+  it('keeps the cards of the later opening when the earlier one answers last', async () => {
+    const { one, starts } = createWaitingSession()
+    const earlier = one.opener.start('01VAULT', 'decks/Words.md')
+    const later = one.opener.start('01VAULT', 'decks/Mammals.md')
+
+    starts.at(1)?.resolve(secondRun)
+    await later
+    starts.at(0)?.resolve(firstRun)
+    await earlier
+
+    expect(one.ids.run.value).toBe('flashcards/01B.jsonl')
+    expect(one.cards.queue.card.value?.address.cardId).toBe('three')
+  })
+})

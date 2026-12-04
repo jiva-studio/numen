@@ -25,8 +25,9 @@ type ReviewCounts struct {
 // CountReviews is how much of a vault was answered on each day it was reviewed.
 // A day's total is a sum, so it is worked out one file at a time: a run arriving from another
 // machine adds to the days it holds and disturbs nothing counted before. The cache is kept by
-// run, so a file of the name and length it was read at is not read again. A schedule cannot do
-// this, since where an answer leaves a card depends on every answer before it.
+// run, so a file of the name and length it was read at is not read again while the day start
+// and the zone stay the same. A schedule cannot do this, since where an answer leaves a card
+// depends on every answer before it.
 type CountReviews struct {
 	logs      ports.LogStores
 	Cache     ports.ScheduleStore
@@ -65,7 +66,7 @@ func (u CountReviews) Execute(ctx context.Context, v domain.Vault) (ReviewCounts
 
 	run := reviewCounter{
 		was: u.readRememberedRuns(ctx, v),
-		now: review.CountsCache{V: countedVersion, Runs: nil},
+		now: review.CountsCache{V: countedVersion, Day: u.day.GetMark(), Runs: nil},
 		// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="Streak is always overwritten from the day tallies before return."
 		out:        ReviewCounts{Days: make(map[string]review.Tally), Due: nil, Retained: nil, Streak: 0, Answered: 0},
 		countedIDs: make(map[string]bool),
@@ -230,7 +231,7 @@ func (u CountReviews) readRememberedRuns(ctx context.Context, v domain.Vault) ma
 		return nil
 	}
 	was, err := review.DecodeCounts(raw)
-	if err != nil || was.V != countedVersion {
+	if err != nil || was.V != countedVersion || was.Day != u.day.GetMark() {
 		return nil
 	}
 	out := make(map[string]review.RunCache, len(was.Runs))

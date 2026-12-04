@@ -532,3 +532,41 @@ func TestAnAnswerTakenBackIsNotCountedAsRecall(t *testing.T) {
 		t.Errorf("an answer taken back was counted: %+v", got["2026-08-08"])
 	}
 }
+
+func newYork(t *testing.T) *time.Location {
+	t.Helper()
+	in, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Skipf("this machine carries no zone database: %v", err)
+	}
+	return in
+}
+
+func checkGetDateAgreesWithGetStart(t *testing.T, day review.Day, from, to time.Time) {
+	t.Helper()
+	for pos := from; pos.Before(to); pos = pos.Add(15 * time.Minute) {
+		started := day.GetStart(pos).In(day.In).Format(review.DayLayout)
+		if named := day.GetName(pos); named != started {
+			t.Errorf("%v (%v) is named %s, but the day holding it began on %s",
+				pos.In(day.In), pos.UTC(), named, started)
+		}
+	}
+}
+
+// On the night the clocks go back, the hour from 01:00 to 02:00 happens twice.
+// A day beginning at 01:30 begins once, so 01:15 after the change is past the start.
+func TestGetDateKeepsTheRepeatedHourOnOneDay(t *testing.T) {
+	day := review.Day{Starts: time.Hour + 30*time.Minute, In: newYork(t)}
+
+	checkGetDateAgreesWithGetStart(t, day,
+		time.Date(2026, 11, 1, 3, 0, 0, 0, time.UTC), time.Date(2026, 11, 1, 9, 0, 0, 0, time.UTC))
+}
+
+// On the night the clocks go forward, 02:30 is never on the wall, so the day
+// beginning then begins after the jump, and the name follows that instant.
+func TestGetDateFollowsTheStartOfADayThatBeginsInTheSkippedHour(t *testing.T) {
+	day := review.Day{Starts: 2*time.Hour + 30*time.Minute, In: newYork(t)}
+
+	checkGetDateAgreesWithGetStart(t, day,
+		time.Date(2026, 3, 8, 4, 0, 0, 0, time.UTC), time.Date(2026, 3, 8, 10, 0, 0, 0, time.UTC))
+}
