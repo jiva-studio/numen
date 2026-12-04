@@ -8,5 +8,4 @@ interface Press {
  * Whether the key press belongs to an input method composition, so the input method handles it. WebKit sends the
  * keydown that ends a composition with isComposing false and keyCode 229.
  */
-export const isComposingKey = (press: Press): boolean =>
-  press.isComposing || press.keyCode === 229
+export const isComposingKey = (press: Press): boolean => press.isComposing || press.keyCode === 229

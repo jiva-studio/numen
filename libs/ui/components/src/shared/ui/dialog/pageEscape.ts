@@ -12,8 +12,9 @@ export function usePageEscape(
   onEscape: () => void,
 ): void {
   const onKey = (event: KeyboardEvent): void => {
+    if (isComposingKey(event)) return
     const isOnPage = event.target === doc.body || event.target === doc.documentElement
-    if (event.key !== 'Escape' || isComposingKey(event) || !isOnPage || !backdrop.value || isInert(backdrop.value)) return
+    if (event.key !== 'Escape' || !isOnPage || !backdrop.value || isInert(backdrop.value)) return
     onEscape()
   }
 
