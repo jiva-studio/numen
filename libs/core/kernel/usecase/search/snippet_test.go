@@ -279,7 +279,7 @@ func TestGetTextAroundOpensOnHitWhenNoWordMatched(t *testing.T) {
 	}
 }
 
-func TestCutSnippetsSkipsAHitPastTheEndOfTheText(t *testing.T) {
+func TestSnippetsIgnoreAHitPastTheEndOfTheText(t *testing.T) {
 	other := domain.SearchResult{Text: "Entropy never decreases in a closed system.", MatchOffset: 0}
 
 	for _, c := range []struct {
