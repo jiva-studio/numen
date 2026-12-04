@@ -11,8 +11,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 )
 
-// unmount moves the vault folder aside and leaves an empty folder at its path, as an unmounted
-// drive leaves its mount point. It returns where the vault folder went.
 func (s *versionScene) unmount(t *testing.T) string {
 	t.Helper()
 	drive := filepath.Join(testsupport.CreateTempDir(t), "drive")
