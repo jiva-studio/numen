@@ -58,7 +58,7 @@ const createVault = (initial: Readonly<Record<string, readonly Neighbor[]>>) => 
           focus: { path, title: getTitle(path) },
           focusType: 'note',
           related: [...own.map((one) => toRelated(one)), ...beyond],
-          connections: [],
+          noteConnections: [],
         }
       })
     },

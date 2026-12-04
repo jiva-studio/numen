@@ -29,6 +29,7 @@ const panel = useTemplateRef<HTMLElement>('panel')
 const active = doc.activeElement
 const opener = active instanceof HTMLElement ? active : null
 usePageEscape(backdrop, () => emit('cancel'))
+let isPressInside = false
 
 /* ---------------------------------- Hooks --------------------------------- */
 let restorePage: (() => void) | undefined
@@ -43,6 +44,15 @@ onBeforeUnmount(() => {
 })
 
 /* -------------------------------- Handlers -------------------------------- */
+function onPress(event: PointerEvent): void {
+  isPressInside = event.target !== event.currentTarget
+}
+
+function onBackdropClick(): void {
+  if (!isPressInside) emit('cancel')
+  isPressInside = false
+}
+
 function onEscape(event: KeyboardEvent): void {
   if (!isComposingKey(event)) emit('cancel')
 }
@@ -83,7 +93,8 @@ function focusFirst(): void {
     data-slot="dialog-backdrop"
     class="dialog-backdrop"
     :data-scope="scope"
-    @click.self="emit('cancel')"
+    @pointerdown="onPress"
+    @click.self="onBackdropClick"
     @keydown.esc="onEscape"
     @keydown.tab="onKeepFocus"
   >

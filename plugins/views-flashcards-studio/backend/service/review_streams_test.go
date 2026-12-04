@@ -434,6 +434,7 @@ func readThrough(handler *API, readers ports.VaultReaders) {
 	flash := handler.getFlashReview()
 	flash.Counts.CardsDue = flashcards.NewCountCardsDue(
 		flashcards.NewListReviewCards(readers, shared.Notes, cards.NewRead(readers, shared.Links)),
+		shared.Notes,
 		flash.Schedules.Schedules, flash.Schedules.OpenPresetReads, flash.Day, handler.now,
 	)
 }

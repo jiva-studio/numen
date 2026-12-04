@@ -129,7 +129,7 @@ func TestAListSettingStoredAsAStringInTheFileIsReadAndIgnoredWithANotice(t *test
 		t.Errorf("the notices are %q", cfg.Header.Notices)
 	}
 	declared := manifest.Manifest{ID: listPluginID, Settings: getListSettings()}
-	inForce := declared.ResolveSettings(cfg.GetOwner(listPluginID))
+	inForce := declared.Settings.Resolve(cfg.GetOwner(listPluginID))
 	if !reflect.DeepEqual(inForce["ignoredFolders"], []any{"templates"}) {
 		t.Errorf("the value in force is %#v, want the default", inForce["ignoredFolders"])
 	}
@@ -139,7 +139,7 @@ func TestAPluginIsConfiguredWithAListSettingAsItsJSONText(t *testing.T) {
 	cfg := openList(t, `{"`+listPluginID+`":{"ignoredFolders":["a","b"]}}`)
 
 	declared := manifest.Manifest{ID: listPluginID, Settings: getListSettings()}
-	values := plugindomain.FormatSettingValues(declared.ResolveSettings(cfg.GetOwner(listPluginID)))
+	values := plugindomain.FormatSettingValues(declared.Settings.Resolve(cfg.GetOwner(listPluginID)))
 
 	if values["ignoredFolders"] != `["a","b"]` {
 		t.Errorf("the value configured is %q, want the JSON text of the list", values["ignoredFolders"])

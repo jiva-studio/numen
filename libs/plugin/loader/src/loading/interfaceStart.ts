@@ -24,23 +24,30 @@ function createDeadline(): { readonly late: Promise<'late'>; readonly cancel: ()
   return { late, cancel: () => clearTimeout(timer) }
 }
 
+async function startOnceKnown<Loaded>(
+  deps: InterfaceStartDeps<Loaded>,
+  id: string,
+  isInterface: Promise<boolean>,
+): Promise<void> {
+  if (await isInterface) await deps.start(id, await deps.load(id))
+}
+
 /**
  * Starts the plugins of the window slots, all read at once and activated in the order of the list,
  * each after the one before it until INTERFACE_WAIT_MS has passed, and from then on without waiting
- * for a late one. Settles once they have all started or INTERFACE_WAIT_MS has passed, which also
- * covers telling them apart. The plugins that fill no slot of the window are left idle.
+ * for a late one. A plugin whose manifest is read after INTERFACE_WAIT_MS starts once it is read.
+ * Settles once they have all started or INTERFACE_WAIT_MS has passed, which also covers telling
+ * them apart; `started` settles once each has started or failed. The plugins that fill no slot of
+ * the window are left idle.
  */
 export async function startInterfacePlugins<Loaded>(
   deps: InterfaceStartDeps<Loaded>,
 ): Promise<InterfaceStart> {
   const deadline = createDeadline()
   try {
-    const kinds = await Promise.all(
-      deps.ids.map((id) =>
-        Promise.race([deps.isInterface(id).catch(() => false), deadline.late.then(() => false)]),
-      ),
-    )
-    const first = deps.ids.filter((_, index) => kinds[index])
+    const answers = deps.ids.map((id) => deps.isInterface(id).catch(() => false))
+    const kinds = await Promise.all(answers.map((answer) => Promise.race([answer, deadline.late])))
+    const first = deps.ids.filter((_, index) => kinds[index] === true)
     const loads = first.map((id) => deps.load(id))
     let isLate = false
     const runs: Promise<void>[] = []
@@ -48,6 +55,10 @@ export async function startInterfacePlugins<Loaded>(
       const run = (loads[index] as Promise<Loaded>).then((loaded) => deps.start(id, loaded))
       runs.push(run)
       if (!isLate) isLate = (await Promise.race([run, deadline.late])) === 'late'
+    }
+    for (const [index, id] of deps.ids.entries()) {
+      const answer = answers[index] as Promise<boolean>
+      if (kinds[index] === 'late') runs.push(startOnceKnown(deps, id, answer))
     }
     const started = Promise.all(runs).then(() => undefined)
     await Promise.race([started, deadline.late])

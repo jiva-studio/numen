@@ -184,7 +184,7 @@ func newRequestFixtureWithFiles(t *testing.T, wrap func(Files) Files) *requestFi
 			s.reportedMu.Unlock()
 		})
 	t.Cleanup(s.transcriber.Close)
-	s.requests = NewRequests(s.transcriber, func(id domain.VaultID) Vault { return s.vault.With(id) })
+	s.requests = NewRequests(s.transcriber, func(id domain.VaultID) Vault { return s.vault.With(id) }, textsOf(s.texts))
 	return s
 }
 
@@ -351,7 +351,7 @@ func (s *requestFixture) putTranscript(t *testing.T, isWhole bool) domain.TextVe
 		vault: "Lectures", path: lecture, key: key, fileHash: fileHash,
 		store: transcriptStore, texts: s.texts, turn: nil,
 	}
-	if err := s.transcriber.putVersion(t.Context(), j, file); err != nil {
+	if err := putVersion(t.Context(), j, file); err != nil {
 		t.Fatal(err)
 	}
 	listing, err := s.texts.ListVersions(t.Context(), lecture)
@@ -766,7 +766,7 @@ func (s *requestFixture) countReads(t *testing.T) *readCounts {
 		func(context.Context) (ports.Recognizer, error) { return s.blocking, nil }, noReport)
 	t.Cleanup(s.transcriber.Close)
 	counted := countingVault{Vault: s.vault, counts: counts}
-	s.requests = NewRequests(s.transcriber, func(id domain.VaultID) Vault { return counted.With(id) })
+	s.requests = NewRequests(s.transcriber, func(id domain.VaultID) Vault { return counted.With(id) }, textsOf(s.texts))
 	return counts
 }
 
@@ -864,7 +864,7 @@ func TestRequestAndStartErrorBranches(t *testing.T) {
 
 	// Create while running returns StateRunning even when a whole transcript version exists.
 	s.putTranscript(t, true)
-	key, claimed := s.transcriber.claim("Lectures", lecture)
+	key, claimed := s.transcriber.runs.Claim("Lectures", lecture)
 	if !claimed {
 		t.Fatal("expected claim to succeed")
 	}
@@ -885,7 +885,7 @@ func TestRequestAndStartErrorBranches(t *testing.T) {
 		func(context.Context) (ports.Recognizer, error) { return s.model, nil },
 		noReport,
 	)
-	reqListErr := NewRequests(trListErr, func(id domain.VaultID) Vault { return s.vault.With(id) })
+	reqListErr := NewRequests(trListErr, func(id domain.VaultID) Vault { return s.vault.With(id) }, func(domain.VaultID) host.TextVersions { return ft })
 	if _, err := reqListErr.Create(ctx, "Lectures", lecture); !errors.Is(err, errBoom) {
 		t.Fatalf("expected ListVersions errBoom from Create, got %v", err)
 	}
@@ -942,7 +942,7 @@ func (s *requestFixture) runFailingInBackground(t *testing.T) {
 	case <-time.After(workDeadline):
 		t.Fatalf("no task failed within %v", workDeadline)
 	}
-	s.transcriber.wg.Wait()
+	s.transcriber.runs.Wait()
 	s.model.isBroken = false
 }
 
@@ -959,7 +959,7 @@ func TestBackgroundStartSkipsUnchangedFailedRecording(t *testing.T) {
 	if _, err := s.transcriber.StartInBackground(t.Context(), "", lecture); err != nil {
 		t.Fatal(err)
 	}
-	s.transcriber.wg.Wait()
+	s.transcriber.runs.Wait()
 
 	if opened := s.getOpenedCount(); opened != 0 {
 		t.Errorf("the failed recording was opened %d times, want 0", opened)
@@ -974,7 +974,7 @@ func TestBackgroundStartRetriesChangedFailedRecording(t *testing.T) {
 	if _, err := s.transcriber.StartInBackground(t.Context(), "", lecture); err != nil {
 		t.Fatal(err)
 	}
-	s.transcriber.wg.Wait()
+	s.transcriber.runs.Wait()
 
 	if opened := s.getOpenedCount(); opened != 1 {
 		t.Errorf("the changed recording was opened %d times, want 1", opened)
@@ -988,7 +988,7 @@ func TestStartRetriesFailedRecording(t *testing.T) {
 	if _, err := s.transcriber.Start(t.Context(), "", lecture); err != nil {
 		t.Fatal(err)
 	}
-	s.transcriber.wg.Wait()
+	s.transcriber.runs.Wait()
 
 	if _, text := s.readLiveVersionAndText(t); text != "first words\nsecond words\n" {
 		t.Errorf("the retried transcript reads %q", text)

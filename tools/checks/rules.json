@@ -434,6 +434,23 @@
       "target": "extractable-requirements"
     },
     {
+      "name": "go/gomod-replace",
+      "paths": [
+        "**/go.mod",
+        "go.work"
+      ],
+      "tags": [
+        "structure",
+        "go",
+        "core",
+        "library",
+        "fast"
+      ],
+      "selftest": "structure/go/gomod-replace/check_test.go",
+      "runner": "go",
+      "target": "gomod-replace"
+    },
+    {
       "name": "go/handler-clock",
       "paths": [
         "plugins/*/backend/wire/**",
@@ -604,6 +621,8 @@
       "name": "go/machine-access",
       "paths": [
         "libs/core/kernel/**",
+        "libs/shared/**/*.go",
+        "libs/plugin/**/*.go",
         "go.work"
       ],
       "tags": [
@@ -1433,6 +1452,31 @@
       "runner": "verifiers",
       "module": "structure/ts/lint-config/check.mjs",
       "export": "LINT_CONFIG_VERIFIERS"
+    },
+    {
+      "name": "ts/plugin-names",
+      "paths": [
+        "plugins/*/manifest.json",
+        "libs/core/kernel/**/*.go",
+        "apps/desktop/editor/src/**",
+        "apps/desktop/flashcards/src/**",
+        "libs/ui/components/src/**",
+        "libs/ui/workbench/src/**"
+      ],
+      "tags": [
+        "structure",
+        "go",
+        "ts",
+        "core",
+        "window",
+        "library",
+        "plugin",
+        "fast"
+      ],
+      "selftest": "structure/ts/plugin-names/check.test.mjs",
+      "runner": "verifiers",
+      "module": "structure/ts/plugin-names/check.mjs",
+      "export": "PLUGIN_NAMES_VERIFIERS"
     },
     {
       "name": "ts/plugins",

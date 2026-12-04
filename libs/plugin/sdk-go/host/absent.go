@@ -43,22 +43,22 @@ type AbsentFiles interface {
 	EvictFile(ctx context.Context, path, expectedHash string) error
 }
 
-var _ AbsentFiles = (*Client)(nil)
+var _ AbsentFiles = (*FileClient)(nil)
 
-func (c *Client) PutAbsentFiles(ctx context.Context, files []AbsentFile) error {
+func (c *FileClient) PutAbsentFiles(ctx context.Context, files []AbsentFile) error {
 	sent := make([]*v1.HostAbsentFile, len(files))
 	for i, file := range files {
 		sent[i] = &v1.HostAbsentFile{Path: file.Path, Size: file.Size, ModifiedUnixMs: file.ModTime.UnixMilli(), Hash: file.Hash}
 	}
-	res, err := c.vaults.PutAbsentFiles(ctx, request(c, &v1.PutAbsentFilesRequest{Files: sent}))
+	res, err := c.vaults.PutAbsentFiles(ctx, request(c.vault, &v1.PutAbsentFilesRequest{Files: sent}))
 	if err != nil {
 		return readError(err)
 	}
 	return fail(res.Msg.GetError())
 }
 
-func (c *Client) ListAbsentFiles(ctx context.Context) ([]AbsentFile, error) {
-	res, err := c.vaults.ListAbsentFiles(ctx, request(c, &v1.ListAbsentFilesRequest{}))
+func (c *FileClient) ListAbsentFiles(ctx context.Context) ([]AbsentFile, error) {
+	res, err := c.vaults.ListAbsentFiles(ctx, request(c.vault, &v1.ListAbsentFilesRequest{}))
 	if err != nil {
 		return nil, readError(err)
 	}
@@ -72,16 +72,16 @@ func (c *Client) ListAbsentFiles(ctx context.Context) ([]AbsentFile, error) {
 	return listed, nil
 }
 
-func (c *Client) FillFile(ctx context.Context, path, storeName string) error {
-	res, err := c.vaults.FillFile(ctx, request(c, &v1.FillFileRequest{Path: path, StoreName: storeName}))
+func (c *FileClient) FillFile(ctx context.Context, path, storeName string) error {
+	res, err := c.vaults.FillFile(ctx, request(c.vault, &v1.FillFileRequest{Path: path, StoreName: storeName}))
 	if err != nil {
 		return readError(err)
 	}
 	return fail(res.Msg.GetError())
 }
 
-func (c *Client) EvictFile(ctx context.Context, path, expectedHash string) error {
-	res, err := c.vaults.EvictFile(ctx, request(c, &v1.EvictFileRequest{Path: path, ExpectedHash: expectedHash}))
+func (c *FileClient) EvictFile(ctx context.Context, path, expectedHash string) error {
+	res, err := c.vaults.EvictFile(ctx, request(c.vault, &v1.EvictFileRequest{Path: path, ExpectedHash: expectedHash}))
 	if err != nil {
 		return readError(err)
 	}

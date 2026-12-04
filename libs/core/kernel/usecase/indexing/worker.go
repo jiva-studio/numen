@@ -269,11 +269,19 @@ type Session struct {
 	pending map[string]domain.Vault
 }
 
-// NewSession directs committed writes to this vault before its first scan starts.
-func (w *Worker) NewSession(v domain.Vault) *Session {
+func newVaultSession(w *Worker, v domain.Vault) *Session {
 	signals := w.wakes.Load().getVaultWakes(v.ID)
 	w.wakes.Store(signals)
 	return &Session{host: w, signals: signals, vault: v}
+}
+
+// OpenSession directs committed writes to this vault before its first scan starts. It returns the run of the
+// passes over the vault and the request that cuts a file again from its live text version.
+func (w *Worker) OpenSession(v domain.Vault) (
+	run func(ctx context.Context, rebuild bool, read ReadNotes), reportVersionsChanged func(v domain.Vault, path string),
+) {
+	session := newVaultSession(w, v)
+	return session.Run, session.ReportVersionsChanged
 }
 
 // RequestCut requests that the source at a path be cut again from its text. A

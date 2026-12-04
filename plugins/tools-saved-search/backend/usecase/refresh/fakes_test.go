@@ -5,6 +5,7 @@ import (
 	"maps"
 	"slices"
 	"sync"
+	"testing"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
@@ -288,18 +289,25 @@ func (t *fakeTasks) FinishTask(_ context.Context, id string) error {
 }
 
 type fakeRig struct {
-	notes    *fakeNotes
-	lookup   *fakeLookup
-	store    *fakeStore
-	search   *fakeSearch
-	tasks    *fakeTasks
-	log      *fakeLog
-	clock    *fakeClock
-	settings Settings
-	runner   *Runner
+	notes       *fakeNotes
+	lookup      *fakeLookup
+	store       *fakeStore
+	search      *fakeSearch
+	tasks       *fakeTasks
+	log         *fakeLog
+	clock       *fakeClock
+	settings    Settings
+	batch       *Batch
+	interactive *Interactive
+	view        *View
+	runs        *runner
+	locks       *vaultLocks
+	watchers    *watchers
+	timers      *timers
 }
 
-func newFakeRig(refreshMinutes int) *fakeRig {
+func newFakeRig(t *testing.T, refreshMinutes int) *fakeRig {
+	t.Helper()
 	rig := &fakeRig{
 		notes:    &fakeNotes{files: map[string][]byte{}, readErrs: map[string]error{}},
 		lookup:   &fakeLookup{refs: map[string]domain.NoteRef{}},
@@ -310,7 +318,7 @@ func newFakeRig(refreshMinutes int) *fakeRig {
 		clock:    &fakeClock{now: getUnitTime()},
 		settings: Settings{RefreshMinutes: refreshMinutes},
 	}
-	rig.runner = New(Dependencies{
+	rig.batch, rig.interactive, rig.view = New(Dependencies{
 		Open: func(_ domain.VaultID) Vault {
 			return Vault{Notes: rig.notes, Lookup: rig.lookup, Search: rig.search, Store: rig.store}
 		},
@@ -318,6 +326,10 @@ func newFakeRig(refreshMinutes int) *fakeRig {
 		Log:   rig.log,
 		Timer: clock.System{},
 	}, func() Settings { return rig.settings }, rig.clock)
+	rig.runs = getPart[*runner](t, rig.batch.runs)
+	rig.locks = getPart[*vaultLocks](t, rig.batch.locks)
+	rig.watchers = getPart[*watchers](t, rig.batch.watches)
+	rig.timers = getPart[*timers](t, rig.batch.timers)
 	return rig
 }
 
@@ -350,4 +362,13 @@ func (r *fakeRig) readRecord(name string) (resultcache.Record, bool) {
 		return resultcache.Record{}, false
 	}
 	return resultcache.Decode(raw)
+}
+
+func getPart[T any](t *testing.T, part any) T {
+	t.Helper()
+	got, isPart := part.(T)
+	if !isPart {
+		t.Fatalf("the part is %T", part)
+	}
+	return got
 }

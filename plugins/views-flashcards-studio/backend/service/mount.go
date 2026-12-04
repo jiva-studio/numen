@@ -72,11 +72,15 @@ func (b *Backend) BuildCommands() (*command.Registry, error) {
 func (b *Backend) BuildTools() (*tools.Registry, error) {
 	selector := func(id domain.VaultID) host.VaultSelector { return b.getHostVault(id).Selector }
 	cfg := b.getCardsConfig()
-	set := cards.NewUseCases(cfg)
-	return cardtools.New(
-		selector, set, cards.NewEditCardModel(set.Read, set.Write), cards.NewAgentRename(cfg),
-		deckedit.NewCardUseCases(set.Read, set.Write), deckedit.NewSectionUseCases(set.Read, set.Write),
-	).BuildRegistry()
+	read := cards.NewRead(cfg.Readers, cfg.Links)
+	write := cards.NewWrite(cfg.Readers, cfg.Writers, cfg.Links, cfg.Index, cfg.Now, cfg.Entropy)
+	create := cards.NewCreate(cfg.Writers, cfg.Index, cfg.Now, cfg.Entropy)
+	deckCards := deckedit.NewCardUseCases(read, write)
+	return cardtools.BuildRegistry(
+		cardtools.NewReadTools(selector, cards.NewList(cfg.Readers, cfg.CardModels), read, deckCards.GetCardPage),
+		cardtools.NewDeckTools(selector, create, deckCards, deckedit.NewSectionUseCases(read, write)),
+		cardtools.NewCardModelTools(selector, create, cards.NewEditCardModel(read, write), cards.NewAgentRename(cfg)),
+	)
 }
 
 // Handlers returns the handlers of the JSON methods.

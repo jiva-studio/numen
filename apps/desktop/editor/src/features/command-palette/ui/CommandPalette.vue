@@ -6,9 +6,10 @@
  * The two share a field, and which one is active determines what is drawn in it
  * and what a keystroke in it means. The keys of the window open and close each.
  */
+import { computed } from 'vue'
 import { Search } from '@lucide/vue'
 import { reportFailure, runInBackground } from '@numen/ui'
-import { Palette, type ActionWords } from '@numen/workbench'
+import { Palette, type ActionWords, type PaletteWords } from '@numen/workbench'
 import { findRowIcon } from '../model/rowIcons'
 import { usePaletteInput } from '../model/usePaletteInput'
 import { WORDS as windowWords } from '@/shared/ui/words'
@@ -34,6 +35,15 @@ const { field, type, choose, dismiss, goBack } = usePaletteInput({
   runChoice: props.runChoice,
   findPlaceholder: () => words.find,
 })
+
+/** The words of the palette, of the question of a plugin while one is asked. */
+const paletteWords = computed<PaletteWords>(() => ({
+  name: words.find,
+  placeholder: props.picker.question.value?.placeholder ?? field.value.placeholder,
+  heading: props.picker.question.value?.heading,
+  crumb: field.value.crumb,
+  actions: actionWords,
+}))
 
 /* -------------------------------- Handlers -------------------------------- */
 function onType(text: string): void {
@@ -64,13 +74,9 @@ function getRowIcon(id: string) {
     :is-open="field.open || picker.multi.value !== undefined || picker.question.value !== undefined"
     :multi="picker.multi.value"
     :is-busy="field.isBusy"
-    :placeholder="picker.question.value?.placeholder ?? field.placeholder"
-    :heading="picker.question.value?.heading"
-    :crumb="field.crumb"
+    :words="paletteWords"
     :step="picker.question.value?.step ?? field.step"
     :opens-on="field.opensOn"
-    :name="words.find"
-    :action-words="actionWords"
     @update:model-value="onType"
     @choose="onChoose"
     @submit="picker.question.value?.submit()"

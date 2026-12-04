@@ -28,9 +28,20 @@ type Schedules struct {
 	Report       func(what string, err error)
 	scheduler    review.Scheduler
 	day          review.Day
-	reviewCards  ListReviewCards
+	reviewCards  reviewCardSource
 	presets      OpenPresetReads
 	GetScheduler func(retention float64) review.Scheduler
+}
+
+// OpenPresetReads opens runs of reads over the presets each deck of a vault is scheduled by.
+type OpenPresetReads interface {
+	Execute() ports.PresetReads
+}
+
+// reviewCardSource lists the review cards of a vault, and refuses a vault the index does not carry
+// with ErrNotCarried.
+type reviewCardSource interface {
+	Execute(ctx context.Context, v domain.Vault) ([]ReviewCard, error)
 }
 
 // NewSchedules is what a vault's cards are placed through: where its answers
@@ -41,7 +52,7 @@ func NewSchedules(
 	logs ports.LogStores,
 	scheduler review.Scheduler,
 	day review.Day,
-	reviewCards ListReviewCards,
+	reviewCards reviewCardSource,
 	presets OpenPresetReads,
 ) Schedules {
 	return Schedules{
@@ -50,9 +61,12 @@ func NewSchedules(
 	}
 }
 
-// ReviewCards returns the ListReviewCards Schedules reads through.
-func (u Schedules) ReviewCards() ListReviewCards {
-	return u.reviewCards
+func (u Schedules) getAssigner() assigner {
+	return assigner{scheduler: u.scheduler, day: u.day, getAt: u.GetScheduler}
+}
+
+func (u Schedules) readLog(ctx context.Context, v domain.Vault) (ReviewLog, error) {
+	return Log{Stores: u.logs, Entropy: nil}.Read(ctx, v)
 }
 
 // assignment is the scheduler each review card is computed by, and the mark that
@@ -68,33 +82,42 @@ type assignment struct {
 	mark   string
 }
 
-func (u Schedules) createPlainAssignment() assignment {
+// assigner works out the assignment of a vault: scheduler places a card no preset names, getAt gives
+// the scheduler of a preset's retention target, and day is part of the mark.
+type assigner struct {
+	scheduler review.Scheduler
+	day       review.Day
+	getAt     func(retention float64) review.Scheduler
+}
+
+func (u assigner) createPlainAssignment() assignment {
 	return assignment{
 		policy: review.ScheduleBy(u.scheduler),
 		mark:   getMark([]string{u.scheduler.GetName(), u.getDayStartMark(), review.NewDefaultPreset().GetPlacing()}),
 	}
 }
 
-func (u Schedules) getDayStartMark() string {
+func (u assigner) getDayStartMark() string {
 	return "day\t" + u.day.GetMark()
 }
 
 func (u Schedules) getAssignment(ctx context.Context, v domain.Vault) (assignment, error) {
+	asks := u.getAssigner()
 	reads := u.presets.Execute()
-	if !reads.HasLinks() || u.reviewCards.notes == nil {
-		return u.createPlainAssignment(), nil
+	if !reads.HasLinks() {
+		return asks.createPlainAssignment(), nil
 	}
 	reviewCards, err := u.reviewCards.Execute(ctx, v)
 	if errors.Is(err, ErrNotCarried) {
-		return u.createPlainAssignment(), nil
+		return asks.createPlainAssignment(), nil
 	}
 	if err != nil {
 		return assignment{}, err
 	}
-	return u.getAssignmentFrom(ctx, v, reads, reviewCards)
+	return asks.getAssignmentFrom(ctx, v, reads, reviewCards)
 }
 
-func (u Schedules) getAssignmentFrom(
+func (u assigner) getAssignmentFrom(
 	ctx context.Context, v domain.Vault, reads ports.PresetReads, reviewCards []ReviewCard,
 ) (assignment, error) {
 	out := u.createPlainAssignment()
@@ -147,9 +170,9 @@ func getMark(lines []string) string {
 	return hex.EncodeToString(sum.Sum(nil))
 }
 
-func (u Schedules) getScheduler(retention float64) review.Scheduler {
-	if u.GetScheduler != nil {
-		return u.GetScheduler(retention)
+func (u assigner) getScheduler(retention float64) review.Scheduler {
+	if u.getAt != nil {
+		return u.getAt(retention)
 	}
 	return review.NewFSRSAt(retention)
 }
@@ -158,12 +181,10 @@ func (u Schedules) getScheduler(retention float64) review.Scheduler {
 func (u Schedules) Execute(
 	ctx context.Context, v domain.Vault,
 ) (map[review.CardID]review.Schedule, error) {
-	log := Log{Stores: u.logs, Entropy: nil}
-
 	// The listing comes first, and the files are read only when the cache does
 	// not answer: reading the folder is what a launch does anyway, and reading
 	// every answer in it is what the cache is for.
-	files, err := log.GetLogFiles(ctx, v)
+	files, err := Log{Stores: u.logs, Entropy: nil}.GetLogFiles(ctx, v)
 	if err != nil {
 		return nil, err
 	}
@@ -175,7 +196,7 @@ func (u Schedules) Execute(
 		return out, nil
 	}
 
-	target, err := log.Read(ctx, v)
+	target, err := u.readLog(ctx, v)
 	if err != nil {
 		return nil, err
 	}

@@ -28,6 +28,14 @@ type ServedTools interface {
 	Close(ctx context.Context) error
 }
 
+// Runs gives each run a context that Close cancels, and keeps the failures to end the endpoint of a run
+// for Close to return.
+type Runs interface {
+	Begin(ctx context.Context) (context.Context, func(), error)
+	KeepError(err error)
+	Close() error
+}
+
 // Run is what one run of the program is started with. ToolsURL is empty for a run that only answers.
 type Run struct {
 	Prompt     string

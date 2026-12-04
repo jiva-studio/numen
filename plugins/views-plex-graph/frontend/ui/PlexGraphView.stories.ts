@@ -4,7 +4,7 @@
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, waitFor, within } from 'storybook/test'
-import type { Connection } from '@numen/plugin-sdk'
+import type { NoteConnection } from '@numen/plugin-sdk'
 import { defineComponent, h, ref } from 'vue'
 import PlexGraphView from './PlexGraphView.vue'
 import { createPlexKind } from '../model/kind'
@@ -14,7 +14,7 @@ import { createLine, viewOn, type RelatedNoteInput } from '../fixtures'
 const createTab = (
   focus: string,
   relatedNotes: readonly RelatedNoteInput[],
-  { lines = [], noteRoom }: { lines?: readonly Connection[]; noteRoom?: number } = {},
+  { lines = [], noteRoom }: { lines?: readonly NoteConnection[]; noteRoom?: number } = {},
 ) =>
   defineComponent({
     name: 'PlexKindTab',

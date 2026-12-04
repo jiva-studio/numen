@@ -25,7 +25,7 @@ func (d declaredModels) FindModelDependency(pluginID, id string) (manifest.Depen
 	if !ok {
 		return manifest.DependencyRequirement{}, false
 	}
-	return m.FindModelDependency(id)
+	return m.Dependencies.FindModel(id)
 }
 
 func readSpeechManifest(t *testing.T) manifest.Manifest {

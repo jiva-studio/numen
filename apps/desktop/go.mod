@@ -61,7 +61,7 @@ require (
 
 require (
 	github.com/go-pdf/fpdf v0.9.0 // indirect
-	github.com/jiva-studio/numen/libs/shared/licensing v0.0.0-20261127113406-6f5033c49490 // indirect
+	github.com/jiva-studio/numen/libs/shared/licensing v0.0.0 // indirect
 	rsc.io/qr v0.2.0 // indirect
 )
 
@@ -74,3 +74,5 @@ replace github.com/jiva-studio/numen/libs/shared/note => ../../libs/shared/note
 replace github.com/jiva-studio/numen/libs/shared/atomicfile => ../../libs/shared/atomicfile
 
 replace github.com/jiva-studio/numen/libs/shared/identity => ../../libs/shared/identity
+
+replace github.com/jiva-studio/numen/libs/shared/licensing => ../../libs/shared/licensing

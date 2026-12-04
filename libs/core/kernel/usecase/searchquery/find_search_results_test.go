@@ -144,9 +144,31 @@ func TestAKindAloneReturnsOneWholeFilePerDocumentByPath(t *testing.T) {
 		t.Fatalf("found %v, want the two pdfs by path", getPaths(got))
 	}
 	for _, r := range got.Results {
-		if !r.IsWholeFile() || r.Score != nil || r.Document.Kind != searchquerydomain.KindPDF || r.Document.Title == "" {
+		if !r.IsWholeFile() || r.Score != nil || r.Document.Kind != "pdf" || r.Document.Title == "" {
 			t.Errorf("the result is %+v, want a whole pdf with a title and no score", r)
 		}
+	}
+}
+
+func TestAFileOfAnApplicationTypeNoReaderDeclaresIsOfKindFile(t *testing.T) {
+	w := newWorld(t, nil)
+	if err := w.db.Chunks().SaveSource(t.Context(), w.v.ID, chunk.Source{Path: "books/a.pdf", Kind: "file", Size: 4, MTime: 1, ContentHash: "h"}); err != nil {
+		t.Fatal(err)
+	}
+	deps := w.newDeps(nil)
+	deps.GetCatalog, deps.Evaluate.Kinds.ReaderTypes = searchquerydomain.GetBuiltinCatalog, nil
+	find := searchquerytest.New(deps)
+
+	_, err := find.Execute(t.Context(), w.v, searchquerydomain.Request{Text: `kind == "pdf"`})
+	if parseError, _ := errors.AsType[*searchquerydomain.ParseError](err); parseError == nil {
+		t.Errorf("kind == pdf with no reader of PDFs returned %v, want a parse error", err)
+	}
+	got, err := find.Execute(t.Context(), w.v, searchquerydomain.Request{Text: `kind == "file"`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Results) != 1 || got.Results[0].Document.Path != "books/a.pdf" {
+		t.Errorf("kind == file found %v, want the PDF", getPaths(got))
 	}
 }
 

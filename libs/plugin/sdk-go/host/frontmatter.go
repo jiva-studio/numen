@@ -43,8 +43,8 @@ type FrontmatterPage struct {
 	Cursor        FileChangeCursor
 }
 
-func (c *Client) ReadFrontmatter(ctx context.Context, q FrontmatterQuery) (FrontmatterPage, error) {
-	res, err := c.notes.ReadFrontmatter(ctx, request(c, &v1.ReadFrontmatterRequest{
+func (c *NoteClient) ReadFrontmatter(ctx context.Context, q FrontmatterQuery) (FrontmatterPage, error) {
+	res, err := c.notes.ReadFrontmatter(ctx, request(c.vault, &v1.ReadFrontmatterRequest{
 		Paths: q.Paths, Keys: q.Keys, PageSize: int32(min(q.PageSize, 1<<30)), PageToken: q.PageToken,
 	}))
 	if connect.CodeOf(err) == connect.CodeInvalidArgument {
@@ -84,7 +84,7 @@ type FrontmatterResult struct {
 // WriteFrontmatter sets, replaces and removes top-level frontmatter keys of notes in one call, and
 // returns one result per write, in order. A stale or failed note costs the others nothing. It needs
 // vault:write, accepts at most 1000 notes, and returns ErrNoVault while the host shows no vault.
-func (c *Client) WriteFrontmatter(ctx context.Context, writes []FrontmatterWrite) ([]FrontmatterResult, error) {
+func (c *NoteClient) WriteFrontmatter(ctx context.Context, writes []FrontmatterWrite) ([]FrontmatterResult, error) {
 	notes := make([]*v1.NoteFrontmatterWrite, len(writes))
 	for i, one := range writes {
 		values := one.Values
@@ -97,7 +97,7 @@ func (c *Client) WriteFrontmatter(ctx context.Context, writes []FrontmatterWrite
 		}
 		notes[i] = &v1.NoteFrontmatterWrite{Path: one.Path, Values: raw, Baseline: writeFileStat(one.Baseline)}
 	}
-	res, err := c.notes.WriteFrontmatter(ctx, request(c, &v1.WriteFrontmatterRequest{Notes: notes}))
+	res, err := c.notes.WriteFrontmatter(ctx, request(c.vault, &v1.WriteFrontmatterRequest{Notes: notes}))
 	if err != nil {
 		if connect.CodeOf(err) == connect.CodePermissionDenied {
 			return nil, fmt.Errorf("%w: %w", ErrPermissionDenied, err)

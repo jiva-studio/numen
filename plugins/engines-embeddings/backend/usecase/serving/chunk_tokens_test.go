@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/model"
-	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/profilefiles"
 )
 
 func getReportedChunkTokens(t *testing.T, srv *Server) int {
@@ -20,7 +19,7 @@ func getReportedChunkTokens(t *testing.T, srv *Server) int {
 
 func TestGetModelInfoReportsTheDefaultChunkTokensOfALocalModelOf512(t *testing.T) {
 	srv := newEmbeddingServer()
-	srv.updateConfig(map[string]string{"source": "local", "model": model.DefaultModel})
+	srv.Update(map[string]string{"source": "local", "model": model.DefaultModel})
 	info, err := srv.GetModelInfo(t.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -38,7 +37,7 @@ func TestGetModelInfoReportsTheDefaultChunkTokensBeforeTheHostConfiguresThePlugi
 
 func TestGetModelInfoNeverReportsMoreChunkTokensThanTheModelReads(t *testing.T) {
 	srv := newEmbeddingServer()
-	srv.updateConfig(map[string]string{"source": "local", "model": model.DefaultModel, "chunkTokens": "1000"})
+	srv.Update(map[string]string{"source": "local", "model": model.DefaultModel, "chunkTokens": "1000"})
 	if got := getReportedChunkTokens(t, srv); got != 512 {
 		t.Errorf("chunk tokens for 1000 on a model of 512 = %d, want 512", got)
 	}
@@ -47,7 +46,7 @@ func TestGetModelInfoNeverReportsMoreChunkTokensThanTheModelReads(t *testing.T) 
 func TestGetModelInfoReportsTheRequestedChunkTokensWithinTheBounds(t *testing.T) {
 	srv := newEmbeddingServer()
 	for value, want := range map[string]int{"abc": 256, "0": 16, "15": 16, "300": 300, "256.9": 256} {
-		srv.updateConfig(map[string]string{"source": "local", "model": model.DefaultModel, "chunkTokens": value})
+		srv.Update(map[string]string{"source": "local", "model": model.DefaultModel, "chunkTokens": value})
 		if got := getReportedChunkTokens(t, srv); got != want {
 			t.Errorf("configured %q: reported %d, want %d", value, got, want)
 		}
@@ -55,20 +54,19 @@ func TestGetModelInfoReportsTheRequestedChunkTokensWithinTheBounds(t *testing.T)
 }
 
 func TestAModelOfALowerLimitLowersChunkTokensAndTheOldModelRestoresThem(t *testing.T) {
-	srv := newEmbeddingServer()
 	dir := useProfileFolder(t)
-	srv.profileSrc = profilefiles.GetDefaultDirectory()
+	srv := newEmbeddingServer()
 	values := map[string]string{"source": "local", "model": model.DefaultModel, "chunkTokens": "400"}
 
-	srv.updateConfig(values)
+	srv.Update(values)
 	first := getReportedChunkTokens(t, srv)
 	writeFile(t, filepath.Join(dir, "small.json"), `{"id":"Xenova/multilingual-e5-small","maxTokens":256}`)
-	srv.updateConfig(map[string]string{"source": "local", "model": model.DefaultModel})
+	srv.Update(map[string]string{"source": "local", "model": model.DefaultModel})
 	lowered := getReportedChunkTokens(t, srv)
 	if err := os.Remove(filepath.Join(dir, "small.json")); err != nil {
 		t.Fatal(err)
 	}
-	srv.updateConfig(map[string]string{"source": "local", "model": model.DefaultModel})
+	srv.Update(map[string]string{"source": "local", "model": model.DefaultModel})
 	restored := getReportedChunkTokens(t, srv)
 
 	if first != 400 || lowered != 256 || restored != 400 {
@@ -78,12 +76,12 @@ func TestAModelOfALowerLimitLowersChunkTokensAndTheOldModelRestoresThem(t *testi
 
 func TestAChangeOfChunkTokensDoesNotChangeTheModelNorItsHandling(t *testing.T) {
 	srv := newEmbeddingServer()
-	srv.updateConfig(map[string]string{"source": "local", "model": model.DefaultModel, "chunkTokens": "256"})
+	srv.Update(map[string]string{"source": "local", "model": model.DefaultModel, "chunkTokens": "256"})
 	before, err := srv.GetModelInfo(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv.updateConfig(map[string]string{"source": "local", "model": model.DefaultModel, "chunkTokens": "128"})
+	srv.Update(map[string]string{"source": "local", "model": model.DefaultModel, "chunkTokens": "128"})
 	after, err := srv.GetModelInfo(t.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -103,11 +101,11 @@ func TestTheMockModelReportsChunkTokensLimitedByItsMaxTokens(t *testing.T) {
 	if got := getReportedChunkTokens(t, srv); got != 256 {
 		t.Errorf("initial mock chunk tokens = %d, want 256", got)
 	}
-	srv.updateConfig(map[string]string{"chunkTokens": "300"})
+	srv.Update(map[string]string{"chunkTokens": "300"})
 	if got := getReportedChunkTokens(t, srv); got != 300 {
 		t.Errorf("mock chunk tokens = %d, want 300", got)
 	}
-	srv.updateConfig(map[string]string{"chunkTokens": "2000"})
+	srv.Update(map[string]string{"chunkTokens": "2000"})
 	if got := getReportedChunkTokens(t, srv); got != 512 {
 		t.Errorf("mock chunk tokens for 2000 = %d, want its limit 512", got)
 	}

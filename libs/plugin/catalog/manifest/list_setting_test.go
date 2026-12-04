@@ -15,7 +15,7 @@ func TestAListSettingWithADefaultOfDistinctStringsIsAccepted(t *testing.T) {
 		t.Fatalf("err = %v, want none", err)
 	}
 
-	declared, ok := m.GetSetting("folders")
+	declared, ok := m.Settings.Get("folders")
 	if !ok || declared.Type != manifest.SettingTypeList {
 		t.Fatalf("the list setting = %+v, %v", declared, ok)
 	}

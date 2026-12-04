@@ -14,7 +14,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/dropdownload"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/lifecycle"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
 )
 
@@ -30,8 +29,8 @@ func NewPhone(t *testing.T, server *Server, clock *Clock, vault string, words []
 func (c *Computer) FetchDeps() fetchfile.Deps {
 	return fetchfile.Deps{
 		Stage: c.WireDeps().Downloads, Revisions: cloud.NewRevisions(c.Cloud), Format: cloud.RevisionFormat{},
-		Opener: c.SyncDeps().BlobDecoder, Blobs: cloud.NewBlobs(c.Cloud), Crypto: c.Account, Host: c.Host, State: c.State,
-		Shares: share.NewReadShares(c.ShareDeps()), Identity: c.Account, Chain: c.Cloud,
+		Opener: c.SyncDeps().BlobDecoder, Blobs: cloud.NewBlobs(c.Cloud.BlobAPI), Crypto: c.Account, Host: c.Host, State: c.State,
+		Shares: c.ShareDeps().Reader, Identity: c.Account, Chain: c.Cloud,
 	}
 }
 

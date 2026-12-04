@@ -1,17 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
-import { defineComponent, h, nextTick, ref, type PropType } from 'vue'
+import { defineComponent, h, nextTick, type PropType } from 'vue'
 import { mount } from '@vue/test-utils'
-import { createCustomTabKind, pickCustomTabParts } from './customTabKind'
+import { createCustomTabKind, pickCustomTabParts } from '../tab-kinds'
 import { createPluginStyles } from '../styles'
 import {
   NOTE_EDITOR,
   type NoteEditorContext,
-  type VaultNotes,
+  type NoteTabState,
 } from '@numen/plugin-sdk'
 import { createMockBackgroundTaskHost } from '@numen/plugin-sdk/testing'
 import { createMockManifest } from '@numen/core-client/testing'
 import { STUB_COMPONENT, STUB_CONNECTIONS } from '../testing/stubComponent'
 import { createTestHostDeps, createTestPluginHost, type TestHostDeps } from '../testing/hostDeps'
+import { createNoteStore, type NoteStore } from '../testing/noteStore'
 
 const CONVERSATION = 'md.numen.views.agent.chat.conversation'
 
@@ -584,16 +585,15 @@ describe('createPluginHost', () => {
 })
 
 describe('a view mounted by a plugin', () => {
-  // The note editor view of the notes plugin, reduced: like the real one it reads the note of
-  // context.path unconditionally, through the notes service of the plugin that registered it.
-  const createHost = (registerNow = true) => {
-    const read = vi.fn(async (path: string) => ({ body: `Body of ${path}` }))
+  // The note editor view of the notes plugin, reduced: like the real one it shows the state the
+  // host passes it, which the host keeps in the window's store of open notes.
+  const createHost = (registerNow = true, store: NoteStore | null = createNoteStore()) => {
     const host = createTestPluginHost({
       target: 'desktop.editor',
       registerKind: () => vi.fn(),
       registerExtensionReader: () => vi.fn(),
       openTab: () => Promise.resolve('tab'),
-      getNotes: () => ({ read }) as unknown as VaultNotes,
+      getNoteBuffer: () => store ?? undefined,
     } as unknown as TestHostDeps)
     const notesPlugin = host.lifecycle.createContext(
       'md.numen.notes',
@@ -611,15 +611,11 @@ describe('a view mounted by a plugin', () => {
       notesPlugin.plugin.register.view({
         capability: NOTE_EDITOR,
         component: defineComponent({
-          props: { context: { type: Object as PropType<NoteEditorContext>, required: true } },
-          setup(props) {
-            const body = ref('')
-            notesPlugin.host.vault.notes!.read(props.context.path).then(
-              (one) => (body.value = one.body),
-              (error: unknown) => (body.value = `Failed: ${String(error)}`),
-            )
-            return () => h('div', body.value)
+          props: {
+            context: { type: Object as PropType<NoteEditorContext>, required: true },
+            state: { type: Object as PropType<NoteTabState>, required: true },
           },
+          setup: (props) => () => h('div', props.state.body.value),
         }),
       })
       chatPlugin.plugin.register.view({
@@ -633,7 +629,7 @@ describe('a view mounted by a plugin', () => {
         'md.numen.caller',
         createMockManifest('md.numen.caller', { name: 'Caller', permissions }),
       )
-    return { read, createCaller, registerViews }
+    return { opened: store?.opened ?? [], createCaller, registerViews }
   }
   const settle = async () => {
     await new Promise((resolve) => setTimeout(resolve, 20))
@@ -641,7 +637,7 @@ describe('a view mounted by a plugin', () => {
   }
 
   it('refuses to mount a view with a note path to a plugin without vault:read', async () => {
-    const { read, createCaller } = createHost()
+    const { opened, createCaller } = createHost()
     const element = document.createElement('div')
 
     expect(() =>
@@ -649,12 +645,12 @@ describe('a view mounted by a plugin', () => {
     ).toThrow(/vault:read/)
     await settle()
 
-    expect(read).not.toHaveBeenCalled()
+    expect(opened).toStrictEqual([])
     expect(element.textContent).toBe('')
   })
 
   it('refuses to mount the note editor with an empty context to a plugin without vault:read', async () => {
-    const { read, createCaller } = createHost()
+    const { opened, createCaller } = createHost()
     const element = document.createElement('div')
 
     expect(() => createCaller([]).host.ui.mountView(NOTE_EDITOR, element, { path: '' })).toThrow(
@@ -662,12 +658,12 @@ describe('a view mounted by a plugin', () => {
     )
     await settle()
 
-    expect(read).not.toHaveBeenCalled()
+    expect(opened).toStrictEqual([])
     expect(element.textContent).toBe('')
   })
 
   it('refuses to mount the note editor with a path that reads falsy first and set afterwards', async () => {
-    const { read, createCaller } = createHost()
+    const { opened, createCaller } = createHost()
     const element = document.createElement('div')
     let reads = 0
     const context: NoteEditorContext = {
@@ -681,12 +677,12 @@ describe('a view mounted by a plugin', () => {
     )
     await settle()
 
-    expect(read).not.toHaveBeenCalled()
+    expect(opened).toStrictEqual([])
     expect(element.textContent).toBe('')
   })
 
   it('refuses to mount the note editor with a context that hides its path from in', async () => {
-    const { read, createCaller } = createHost()
+    const { opened, createCaller } = createHost()
     const element = document.createElement('div')
     const context = new Proxy({} as NoteEditorContext, {
       has: () => false,
@@ -698,12 +694,12 @@ describe('a view mounted by a plugin', () => {
     )
     await settle()
 
-    expect(read).not.toHaveBeenCalled()
+    expect(opened).toStrictEqual([])
     expect(element.textContent).toBe('')
   })
 
   it('refuses to mount the note editor whose path is set after the mount, before the view exists', async () => {
-    const { read, createCaller, registerViews } = createHost(false)
+    const { opened, createCaller, registerViews } = createHost(false)
     const element = document.createElement('div')
     const context: { path?: string } = {}
 
@@ -714,12 +710,12 @@ describe('a view mounted by a plugin', () => {
     registerViews()
     await settle()
 
-    expect(read).not.toHaveBeenCalled()
+    expect(opened).toStrictEqual([])
     expect(element.textContent).toBe('')
   })
 
   it('refuses to mount the note editor to a plugin that holds vault:read and not vault:write', () => {
-    const { read, createCaller } = createHost()
+    const { opened, createCaller } = createHost()
     const element = document.createElement('div')
 
     expect(() =>
@@ -727,7 +723,7 @@ describe('a view mounted by a plugin', () => {
         path: 'Notes/Example.md',
       }),
     ).toThrow(/vault:write/)
-    expect(read).not.toHaveBeenCalled()
+    expect(opened).toStrictEqual([])
   })
 
   it('mounts a view with a note path for a plugin with vault:read and vault:write', async () => {
@@ -740,8 +736,52 @@ describe('a view mounted by a plugin', () => {
     await vi.waitFor(() => expect(element.textContent).toBe('Body of Notes/Example.md'))
   })
 
+  it('holds the note of the view in the store of the window until the view is disposed', async () => {
+    const store = createNoteStore()
+    const { createCaller } = createHost(true, store)
+    const element = document.createElement('div')
+
+    const view = createCaller(['vault:read', 'vault:write']).host.ui.mountView(
+      NOTE_EDITOR,
+      element,
+      { path: 'Notes/Example.md' },
+    )
+    const [id] = store.opened
+    view.dispose()
+    await settle()
+
+    expect(store.opened).toStrictEqual([id])
+    expect(store.closed).toStrictEqual([id])
+    expect(element.textContent).toBe('')
+  })
+
+  it('gives two views of one note two entries of the store', () => {
+    const store = createNoteStore()
+    const { createCaller } = createHost(true, store)
+    const caller = createCaller(['vault:read', 'vault:write'])
+
+    caller.host.ui.mountView(NOTE_EDITOR, document.createElement('div'), { path: 'a.md' })
+    caller.host.ui.mountView(NOTE_EDITOR, document.createElement('div'), { path: 'a.md' })
+
+    expect(new Set(store.opened).size).toBe(2)
+  })
+
+  it('refuses to mount the note editor in a window that keeps no store of notes', async () => {
+    const { createCaller } = createHost(true, null)
+    const element = document.createElement('div')
+
+    expect(() =>
+      createCaller(['vault:read', 'vault:write']).host.ui.mountView(NOTE_EDITOR, element, {
+        path: 'Notes/Example.md',
+      }),
+    ).toThrow(/no store of notes/)
+    await settle()
+
+    expect(element.textContent).toBe('')
+  })
+
   it('mounts the conversation view for a plugin without vault:read', async () => {
-    const { read, createCaller } = createHost()
+    const { opened, createCaller } = createHost()
     const element = document.createElement('div')
 
     expect(() =>
@@ -750,6 +790,6 @@ describe('a view mounted by a plugin', () => {
     await settle()
 
     expect(element.textContent).toBe('conversation')
-    expect(read).not.toHaveBeenCalled()
+    expect(opened).toStrictEqual([])
   })
 })

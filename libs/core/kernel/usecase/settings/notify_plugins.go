@@ -6,28 +6,31 @@ import (
 	"slices"
 	"strings"
 
+	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 )
 
 // NotifyPlugins gives the plugins the settings that changed.
 type NotifyPlugins struct {
-	codec          ValueCodec
-	apply          PluginSettingApplier
-	config         PluginConfig
-	resolveProfile ProfileResolver
-	signal         func()
-	report         func(error)
+	codec    ValueCodec
+	apply    PluginSettingApplier
+	config   PluginConfig
+	settings HostSettingsReader
+	resolve  *ResolveCompute
+	signal   func()
+	report   func(error)
 }
 
 // NotifyPluginsDeps is what NotifyPlugins is made of. Signal is called once the plugins have received the
 // batch. It is optional.
 type NotifyPluginsDeps struct {
-	Codec          ValueCodec
-	Apply          PluginSettingApplier
-	Config         PluginConfig
-	ResolveProfile ProfileResolver
-	Signal         func()
-	Report         func(error)
+	Codec    ValueCodec
+	Apply    PluginSettingApplier
+	Config   PluginConfig
+	Settings HostSettingsReader
+	Resolve  *ResolveCompute
+	Signal   func()
+	Report   func(error)
 }
 
 // NewNotifyPlugins makes the use case.
@@ -38,7 +41,7 @@ func NewNotifyPlugins(deps NotifyPluginsDeps) *NotifyPlugins {
 	}
 	return &NotifyPlugins{
 		codec: deps.Codec, apply: deps.Apply, config: deps.Config,
-		resolveProfile: deps.ResolveProfile, signal: signal, report: deps.Report,
+		settings: deps.Settings, resolve: deps.Resolve, signal: signal, report: deps.Report,
 	}
 }
 
@@ -51,7 +54,7 @@ func (u *NotifyPlugins) Execute(batch []settingsdomain.Setting) {
 		if len(one.Path) != 3 || one.Path[0] != settingsdomain.AppOwner || one.Path[1] != "performance" {
 			continue
 		}
-		performance, err := u.resolveProfile()
+		performance, err := u.readPerformance()
 		if err != nil {
 			u.report(fmt.Errorf("read performance settings: %w", err))
 			return
@@ -83,4 +86,12 @@ func (u *NotifyPlugins) updatePluginSettings(entries []settingsdomain.Setting) {
 			u.report(fmt.Errorf("update plugin setting %s: %w", strings.Join(one.Path, "."), err))
 		}
 	}
+}
+
+func (u *NotifyPlugins) readPerformance() (plugindomain.Performance, error) {
+	read, err := u.settings.ReadHostSettings()
+	if err != nil {
+		return plugindomain.Performance{}, err
+	}
+	return getPluginPerformance(u.resolve.Execute(read.Profile), read.Device), nil
 }

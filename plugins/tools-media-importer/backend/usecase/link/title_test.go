@@ -10,7 +10,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
 )
 
-func dropAll(t *testing.T, l *Links, urls ...string) []string {
+func dropAll(t *testing.T, l *testLinks, urls ...string) []string {
 	t.Helper()
 	paths, failed := l.CreateLinks(t.Context(), "talks", urls)
 	l.Close()

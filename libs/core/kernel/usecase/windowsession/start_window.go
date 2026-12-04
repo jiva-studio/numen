@@ -13,8 +13,8 @@ type rebuilder interface {
 	Execute(ctx context.Context)
 }
 
-// ModelFollow records the model of the embedder when it changes, wakes the indexing of the sources and
-// builds the passes again when the size of a chunk changed.
+// ModelFollow records the model of the embedder when the window starts and each time it changes, wakes the
+// indexing of the sources and builds the passes again when the size of a chunk changed.
 type ModelFollow struct {
 	model    ModelSource
 	wake     IndexWake
@@ -32,6 +32,7 @@ func (f ModelFollow) start(ctx context.Context) {
 	if f.model == nil {
 		return
 	}
+	f.recorder.RecordModel(f.model.Describe())
 	f.model.SubscribeModelChange(func(isChunkSizeChanged bool) {
 		f.recorder.RecordModel(f.model.Describe())
 		if f.wake != nil {

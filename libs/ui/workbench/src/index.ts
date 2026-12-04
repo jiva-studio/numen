@@ -29,7 +29,13 @@ export type { AppearanceWords, Mode, ThemeSource, WindowAppearance } from './fea
 
 export { Palette } from './features/palette'
 export { getCommandKeyChord } from './features/palette'
-export type { ActionWords, PaletteItem, PaletteGroup, PaletteMultiProps } from './features/palette'
+export type {
+  ActionWords,
+  PaletteItem,
+  PaletteGroup,
+  PaletteMultiProps,
+  PaletteWords,
+} from './features/palette'
 
 /** One list of notices for a window, given by the parts it hosts. */
 export { createNoticeQueue, type NoticeQueue } from './features/notices'

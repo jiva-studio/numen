@@ -98,4 +98,7 @@ export const WORDS = {
   actions: 'Actions',
   /** The action on a plugin task that failed for want of configuration. */
   configure: 'Configure in settings',
+  resetSettingOf: (name: string) => `Reset ${name} to its default`,
+  /** The info button of a setting with details, and the popover it opens. */
+  aboutSetting: (name: string) => `About ${name}`,
 }

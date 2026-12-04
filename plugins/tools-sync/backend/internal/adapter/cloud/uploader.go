@@ -20,7 +20,7 @@ const partURLBatch = 50
 
 // Uploader sends a body to the sync server in one request or in parts, the way the server wants it for its size.
 type Uploader struct {
-	cloud *Cloud
+	blobs *BlobAPI
 	now   func() time.Time
 
 	mu   sync.Mutex
@@ -28,14 +28,14 @@ type Uploader struct {
 }
 
 // NewUploader returns the uploader over the server. now reads the clock the expiry of a part URL is judged by.
-func NewUploader(cloud *Cloud, now func() time.Time) *Uploader {
-	return &Uploader{cloud: cloud, now: now, mu: sync.Mutex{}, urls: map[string]*syncv1.PartUpload{}}
+func NewUploader(blobs *BlobAPI, now func() time.Time) *Uploader {
+	return &Uploader{blobs: blobs, now: now, mu: sync.Mutex{}, urls: map[string]*syncv1.PartUpload{}}
 }
 
 // Start reserves the blob of a body of the stored size.
 func (u *Uploader) Start(ctx context.Context, vault []byte, storedSize int64) (transfer.Upload, error) {
 	if storedSize <= syncprotocol.MaxBlobSize {
-		reserved, err := u.cloud.ReserveBlobs(ctx, vault, []uint64{uint64(storedSize)})
+		reserved, err := u.blobs.ReserveBlobs(ctx, vault, []uint64{uint64(storedSize)})
 		if err != nil {
 			return transfer.Upload{}, err
 		}
@@ -47,8 +47,8 @@ func (u *Uploader) Start(ctx context.Context, vault []byte, storedSize int64) (t
 		}, nil
 	}
 	partSize := syncprotocol.GetPartSize(storedSize)
-	reserved, err := call(ctx, u.cloud, func() (*syncv1.ReserveMultipartBlobResponse, error) {
-		return u.cloud.blobs.ReserveMultipartBlob(ctx, vault, uint64(storedSize), uint64(partSize))
+	reserved, err := call(ctx, u.blobs.session, func() (*syncv1.ReserveMultipartBlobResponse, error) {
+		return u.blobs.blobs.ReserveMultipartBlob(ctx, vault, uint64(storedSize), uint64(partSize))
 	})
 	if err != nil {
 		return transfer.Upload{}, err
@@ -60,7 +60,7 @@ func (u *Uploader) Start(ctx context.Context, vault []byte, storedSize int64) (t
 
 // Resume asks the server which parts of the blob it holds. A blob the server does not know is transfer.ErrUploadGone.
 func (u *Uploader) Resume(ctx context.Context, vault, blob []byte) (transfer.Upload, error) {
-	parts, err := call(ctx, u.cloud, func() ([]*syncv1.PartInfo, error) { return u.cloud.blobs.ListParts(ctx, vault, blob) })
+	parts, err := call(ctx, u.blobs.session, func() ([]*syncv1.PartInfo, error) { return u.blobs.blobs.ListParts(ctx, vault, blob) })
 	if errors.Is(err, syncprotocol.ErrNoVault) {
 		return transfer.Upload{}, transfer.ErrUploadGone
 	}
@@ -78,14 +78,14 @@ func (u *Uploader) Resume(ctx context.Context, vault, blob []byte) (transfer.Upl
 // failure while its URL is usable.
 func (u *Uploader) PutPart(ctx context.Context, up transfer.Upload, number int, body []byte) error {
 	if up.URL != "" {
-		return u.cloud.PutBlob(ctx, transfer.BlobReservation{ID: up.Blob, URL: up.URL, Size: uint64(len(body)), ExpiresAt: up.ExpiresAt}, body)
+		return u.blobs.PutBlob(ctx, transfer.BlobReservation{ID: up.Blob, URL: up.URL, Size: uint64(len(body)), ExpiresAt: up.ExpiresAt}, body)
 	}
 	part, err := u.getPartURL(ctx, up, number)
 	if err != nil {
 		return err
 	}
-	return u.cloud.putWithRetries(ctx, readExpiry(part.GetExpiresAt()), func() error {
-		return classifyError(syncclient.PutPart(ctx, u.cloud.storage, part.GetUrl(), body))
+	return u.blobs.putWithRetries(ctx, readExpiry(part.GetExpiresAt()), func() error {
+		return classifyError(syncclient.PutPart(ctx, u.blobs.storage, part.GetUrl(), body))
 	})
 }
 
@@ -102,8 +102,8 @@ func (u *Uploader) getPartURL(ctx context.Context, up transfer.Upload, number in
 	for next := uint32(number); next <= uint32(last); next++ {
 		numbers = append(numbers, next)
 	}
-	uploads, err := call(ctx, u.cloud, func() ([]*syncv1.PartUpload, error) {
-		return u.cloud.blobs.GetPartUrls(ctx, up.Vault, up.Blob, numbers)
+	uploads, err := call(ctx, u.blobs.session, func() ([]*syncv1.PartUpload, error) {
+		return u.blobs.blobs.GetPartUrls(ctx, up.Vault, up.Blob, numbers)
 	})
 	if err != nil {
 		return nil, err
@@ -147,8 +147,8 @@ func (u *Uploader) Finish(ctx context.Context, up transfer.Upload) error {
 		return nil
 	}
 	defer u.evictURLs(up.Blob)
-	_, err := call(ctx, u.cloud, func() (struct{}, error) {
-		return struct{}{}, u.cloud.blobs.CompleteMultipartBlob(ctx, up.Vault, up.Blob)
+	_, err := call(ctx, u.blobs.session, func() (struct{}, error) {
+		return struct{}{}, u.blobs.blobs.CompleteMultipartBlob(ctx, up.Vault, up.Blob)
 	})
 	return err
 }
@@ -159,19 +159,19 @@ func (u *Uploader) Abort(ctx context.Context, up transfer.Upload) error {
 		return nil
 	}
 	defer u.evictURLs(up.Blob)
-	_, err := call(ctx, u.cloud, func() (struct{}, error) {
-		return struct{}{}, u.cloud.blobs.AbortMultipartBlob(ctx, up.Vault, up.Blob)
+	_, err := call(ctx, u.blobs.session, func() (struct{}, error) {
+		return struct{}{}, u.blobs.blobs.AbortMultipartBlob(ctx, up.Vault, up.Blob)
 	})
 	return err
 }
 
 // Blobs reads blobs from the sync server whole or from a byte on.
-type Blobs struct{ cloud *Cloud }
+type Blobs struct{ blobs *BlobAPI }
 
-func NewBlobs(cloud *Cloud) *Blobs { return &Blobs{cloud: cloud} }
+func NewBlobs(blobs *BlobAPI) *Blobs { return &Blobs{blobs: blobs} }
 
 func (b *Blobs) getURL(ctx context.Context, vault, blob []byte) (string, error) {
-	downloads, err := b.cloud.GetBlobUrls(ctx, vault, [][]byte{blob})
+	downloads, err := b.blobs.GetBlobUrls(ctx, vault, [][]byte{blob})
 	if err != nil {
 		return "", err
 	}
@@ -187,7 +187,7 @@ func (b *Blobs) GetBlob(ctx context.Context, vault, blob []byte) ([]byte, error)
 	if err != nil {
 		return nil, err
 	}
-	return b.cloud.GetBlob(ctx, url)
+	return b.blobs.GetBlob(ctx, url)
 }
 
 func (b *Blobs) OpenBlob(ctx context.Context, vault, blob []byte, from int64) (io.ReadCloser, error) {
@@ -195,7 +195,7 @@ func (b *Blobs) OpenBlob(ctx context.Context, vault, blob []byte, from int64) (i
 	if err != nil {
 		return nil, err
 	}
-	body, err := syncclient.GetBlobRange(ctx, b.cloud.storage, url, from)
+	body, err := syncclient.GetBlobRange(ctx, b.blobs.storage, url, from)
 	if err != nil {
 		return nil, classifyError(err)
 	}
@@ -203,7 +203,7 @@ func (b *Blobs) OpenBlob(ctx context.Context, vault, blob []byte, from int64) (i
 }
 
 func (b *Blobs) GetBlobLocations(ctx context.Context, vaultID []byte, ids [][]byte) ([]transfer.BlobLocation, error) {
-	downloads, err := b.cloud.GetBlobUrls(ctx, vaultID, ids)
+	downloads, err := b.blobs.GetBlobUrls(ctx, vaultID, ids)
 	if gone, isGone := errors.AsType[syncprotocol.BlobMissingError](err); isGone {
 		return nil, transfer.LostBlobsError{IDs: gone.IDs, Cause: err}
 	}

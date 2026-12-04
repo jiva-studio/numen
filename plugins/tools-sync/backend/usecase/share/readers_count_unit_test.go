@@ -69,7 +69,7 @@ func (l *ownerLog) append(t *testing.T, kind domainshare.LogKind, subject, previ
 	if err != nil {
 		t.Fatal(err)
 	}
-	if entry.OwnerBody, err = l.env.deps.Crypto.SealData(t.Context(), domainshare.GetOwnerBodyContext(l.shareID, entry.Version), raw); err != nil {
+	if entry.OwnerBody, err = l.env.deps.Read.Crypto.SealData(t.Context(), domainshare.GetOwnerBodyContext(l.shareID, entry.Version), raw); err != nil {
 		t.Fatal(err)
 	}
 	if entry.ShareBody, err = domainshare.SealBody(rand.Reader, key, l.shareID, entry.Epoch, domainshare.Body{Name: "Food"}); err != nil {
@@ -130,7 +130,7 @@ func TestReadShares_ReplaysTheWholeLogWithoutACacheAndListsTheRemovedReaders(t *
 	l.add(t, "Bo")
 	l.remove(t, "Anna")
 
-	roots, err := NewReadShares(env.deps).Execute(t.Context(), unitShareVault)
+	roots, err := newReadShares(env.deps).Execute(t.Context(), unitShareVault)
 
 	if err != nil {
 		t.Fatal(err)
@@ -157,12 +157,12 @@ func TestReadShares_ReadsNoLogWhenTheCachedEntryIsTheHead(t *testing.T) {
 	env := newShareEnv(t)
 	l := newOwnerLog(t, env)
 	l.add(t, "Anna")
-	if _, err := NewReadShares(env.deps).Execute(t.Context(), unitShareVault); err != nil {
+	if _, err := newReadShares(env.deps).Execute(t.Context(), unitShareVault); err != nil {
 		t.Fatal(err)
 	}
 	calls := env.shares.getLogCalls
 
-	roots, err := NewReadShares(env.deps).Execute(t.Context(), unitShareVault)
+	roots, err := newReadShares(env.deps).Execute(t.Context(), unitShareVault)
 
 	if err != nil || len(roots) != 1 || len(roots[0].Readers) != 1 || roots[0].Version != 2 {
 		t.Fatalf("roots = %+v, error = %v, want the share with Anna at version 2", roots, err)
@@ -177,12 +177,12 @@ func TestReadShares_ReadsOnlyTheEntriesFromTheCachedOneOn(t *testing.T) {
 	l := newOwnerLog(t, env)
 	l.add(t, "Anna")
 	l.add(t, "Bo")
-	if _, err := NewReadShares(env.deps).Execute(t.Context(), unitShareVault); err != nil {
+	if _, err := newReadShares(env.deps).Execute(t.Context(), unitShareVault); err != nil {
 		t.Fatal(err)
 	}
 	l.add(t, "Cy")
 
-	roots, err := NewReadShares(env.deps).Execute(t.Context(), unitShareVault)
+	roots, err := newReadShares(env.deps).Execute(t.Context(), unitShareVault)
 
 	if err != nil || len(roots) != 1 || len(roots[0].Readers) != 3 || roots[0].Version != 4 {
 		t.Fatalf("roots = %+v, error = %v, want the share with three readers at version 4", roots, err)
@@ -197,7 +197,7 @@ func TestReadShares_RefusesALogTheServerTookBackPastTheCachedEntry(t *testing.T)
 	l := newOwnerLog(t, env)
 	l.add(t, "Anna")
 	l.add(t, "Bo")
-	if _, err := NewReadShares(env.deps).Execute(t.Context(), unitShareVault); err != nil {
+	if _, err := newReadShares(env.deps).Execute(t.Context(), unitShareVault); err != nil {
 		t.Fatal(err)
 	}
 	key := hex.EncodeToString(l.shareID)
@@ -205,7 +205,7 @@ func TestReadShares_RefusesALogTheServerTookBackPastTheCachedEntry(t *testing.T)
 	l.add(t, "Cy")
 	l.add(t, "Dee")
 
-	_, err := NewReadShares(env.deps).Execute(t.Context(), unitShareVault)
+	_, err := newReadShares(env.deps).Execute(t.Context(), unitShareVault)
 
 	if !errors.Is(err, domainshare.ErrRolledBack) {
 		t.Errorf("error = %v, want ErrRolledBack for another entry at the cached version", err)
@@ -221,7 +221,7 @@ func TestAddReader_RefusesAFolderWithTheMostReadersBeforeItAppends(t *testing.T)
 	_, code := makeReaderAccount(t)
 	input := AddReaderInput{VaultID: unitShareVault, Folder: "Food", Code: code, Label: "One more"}
 
-	_, err := NewAddReader(env.deps).Execute(t.Context(), input)
+	_, err := NewAddReader(env.deps.wire()).Execute(t.Context(), input)
 
 	if !errors.Is(err, domainshare.ErrShareFull) {
 		t.Fatalf("error = %v, want ErrShareFull", err)
@@ -230,7 +230,7 @@ func TestAddReader_RefusesAFolderWithTheMostReadersBeforeItAppends(t *testing.T)
 		t.Errorf("%d appends, want none", env.shares.appendCalls)
 	}
 	l.remove(t, "Reader 00000")
-	if _, err := NewAddReader(env.deps).Execute(t.Context(), input); err != nil {
+	if _, err := NewAddReader(env.deps.wire()).Execute(t.Context(), input); err != nil {
 		t.Errorf("after one removal: error = %v, want the reader added: removed readers do not count", err)
 	}
 }
@@ -240,7 +240,7 @@ func TestAddReader_RefusesANameOver200BytesBeforeItAppends(t *testing.T) {
 	newOwnerLog(t, env)
 	_, code := makeReaderAccount(t)
 
-	_, err := NewAddReader(env.deps).Execute(t.Context(), AddReaderInput{
+	_, err := NewAddReader(env.deps.wire()).Execute(t.Context(), AddReaderInput{
 		VaultID: unitShareVault, Folder: "Food", Code: code, Label: strings.Repeat("a", 201),
 	})
 
@@ -254,7 +254,7 @@ func TestAddReader_SealsTheKeyNextToTheEntryAndRecordsTheAccountBoxKey(t *testin
 	l := newOwnerLog(t, env)
 	chain, code := makeReaderAccount(t)
 
-	if _, err := NewAddReader(env.deps).Execute(t.Context(), AddReaderInput{
+	if _, err := NewAddReader(env.deps.wire()).Execute(t.Context(), AddReaderInput{
 		VaultID: unitShareVault, Folder: "Food", Code: code, Label: "Anna",
 	}); err != nil {
 		t.Fatal(err)
@@ -285,7 +285,7 @@ func TestRemoveReader_SealsTheNewKeyToEachActiveReaderAndToNoOther(t *testing.T)
 	cy := l.add(t, "Cy")
 	l.remove(t, "Bo")
 
-	if err := NewRemoveReader(env.deps).Execute(t.Context(), unitShareVault, "Food", anna.fingerprint); err != nil {
+	if err := NewRemoveReader(env.deps.wire()).Execute(t.Context(), unitShareVault, "Food", anna.fingerprint); err != nil {
 		t.Fatal(err)
 	}
 
@@ -327,7 +327,7 @@ func TestReadShares_CachesAShareOfTenThousandReadersAndManyEpochsPastTheHostSeal
 	readShares(t, env)
 	calls := env.shares.getLogCalls
 
-	err := NewRemoveReader(env.deps).Execute(t.Context(), unitShareVault, "Food", l.readers["Reader 09999"].fingerprint)
+	err := NewRemoveReader(env.deps.wire()).Execute(t.Context(), unitShareVault, "Food", l.readers["Reader 09999"].fingerprint)
 
 	if err != nil {
 		t.Fatalf("the removal of a reader of a share with 10 000 readers and 201 epochs: %v", err)
@@ -335,7 +335,7 @@ func TestReadShares_CachesAShareOfTenThousandReadersAndManyEpochsPastTheHostSeal
 	if env.shares.getLogCalls != calls {
 		t.Errorf("%d reads of the log with the head cached, want none", env.shares.getLogCalls-calls)
 	}
-	roots, err := NewReadShares(env.deps).Execute(t.Context(), unitShareVault)
+	roots, err := newReadShares(env.deps).Execute(t.Context(), unitShareVault)
 	if err != nil || len(roots) != 1 || len(roots[0].Readers) != 10_000 || roots[0].Epoch != 201 {
 		t.Fatalf("error = %v, want one share with 10 000 readers at epoch 201", err)
 	}
@@ -359,7 +359,7 @@ func TestShareLogEntries_KeepOneSizeWhateverTheNumberOfReadersAndEpochs(t *testi
 	var fingerprints []string
 	for i := range 200 {
 		chain, code := makeReaderAccount(t)
-		if _, err := NewAddReader(env.deps).Execute(t.Context(), AddReaderInput{
+		if _, err := NewAddReader(env.deps.wire()).Execute(t.Context(), AddReaderInput{
 			VaultID: unitShareVault, Folder: "Food", Code: code, Label: fmt.Sprintf("Reader %03d", i),
 		}); err != nil {
 			t.Fatalf("add reader %d: %v", i, err)
@@ -367,7 +367,7 @@ func TestShareLogEntries_KeepOneSizeWhateverTheNumberOfReadersAndEpochs(t *testi
 		fingerprints = append(fingerprints, chain.Root().Fingerprint().String())
 	}
 	for i := range 100 {
-		if err := NewRemoveReader(env.deps).Execute(t.Context(), unitShareVault, "Food", fingerprints[i]); err != nil {
+		if err := NewRemoveReader(env.deps.wire()).Execute(t.Context(), unitShareVault, "Food", fingerprints[i]); err != nil {
 			t.Fatalf("remove reader %d: %v", i, err)
 		}
 	}
@@ -387,7 +387,7 @@ func TestShareLogEntries_KeepOneSizeWhateverTheNumberOfReadersAndEpochs(t *testi
 	if len(sizes[domainshare.LogAddReader]) != 200 || len(sizes[domainshare.LogRemoveReader]) != 100 {
 		t.Errorf("%d adds and %d removals, want 200 and 100", len(sizes[domainshare.LogAddReader]), len(sizes[domainshare.LogRemoveReader]))
 	}
-	overview, err := NewGetShare(env.deps).Execute(t.Context(), unitShareVault, "Food")
+	overview, err := NewGetShare(env.deps.wire()).Execute(t.Context(), unitShareVault, "Food")
 	removed := 0
 	for _, reader := range overview.Readers {
 		if !reader.IsActive() {

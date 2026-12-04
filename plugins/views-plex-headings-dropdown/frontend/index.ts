@@ -56,19 +56,31 @@ export function activate(plugin: PluginContext, host: HostServices): void {
     )
   }
   const cache = new Map<string, readonly NoteHeading[]>()
-  const subscription = host.events.onVaultChange(() => cache.clear())
+  let vaultVersion = 0
+  const subscription = host.events.onVaultChange(() => {
+    vaultVersion += 1
+    cache.clear()
+  })
   plugin.identity.subscriptions.push(subscription)
   const source: HeadingsSource = {
     notes: {
       getHeadings: async (paths) => {
-        const missing = paths.filter((path) => !cache.has(path))
+        const found = new Map<string, readonly NoteHeading[]>()
+        for (const path of paths) {
+          const headings = cache.get(path)
+          if (headings) found.set(path, headings)
+        }
+        const missing = paths.filter((path) => !found.has(path))
         if (missing.length > 0) {
+          const readAt = vaultVersion
           const loaded = await notes.getHeadings(missing)
           for (const path of missing) {
-            cache.set(path, loaded.get(path) ?? [])
+            const headings = loaded.get(path) ?? []
+            found.set(path, headings)
+            if (readAt === vaultVersion) cache.set(path, headings)
           }
         }
-        return new Map(paths.map((path) => [path, cache.get(path) ?? []]))
+        return new Map(paths.map((path) => [path, found.get(path) ?? []]))
       },
     },
     settings: readSettings(plugin),

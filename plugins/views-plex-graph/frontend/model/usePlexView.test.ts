@@ -12,14 +12,14 @@ const answer = (path: string): NoteGraph => ({
   focus: { path, title: path },
   focusType: 'note',
   related: [],
-  connections: [],
+  noteConnections: [],
 })
 
 const createEmptyNoteGraph = (): NoteGraph => ({
   focus: { path: '', title: '' },
   focusType: 'note',
   related: [],
-  connections: [],
+  noteConnections: [],
 })
 
 const fake = (read: (path: string) => Promise<NoteGraph>): RelatedNoteQueries => ({
@@ -253,7 +253,7 @@ describe('a vault that changed somewhere else', () => {
           type: 'note' as const,
           relation: 'child' as const,
         })),
-        connections: [],
+        noteConnections: [],
       })),
     )
     await plex.go('Entropy.md')

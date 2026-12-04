@@ -48,7 +48,7 @@ func openDisabledCourier(t *testing.T) (container.TestInstallation, string, *rec
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg = cfg.SetSettings(selected)
+	cfg = cfg.SetSettings(t, selected)
 	t.Cleanup(func() { container.UnsubscribeHost(cfg) })
 	if token, ok := pluginHost.Management.Settings.GetPluginSettings(courierPlugin)["token"]; ok {
 		t.Fatalf("the disabled plugin holds the token %v after load", token)

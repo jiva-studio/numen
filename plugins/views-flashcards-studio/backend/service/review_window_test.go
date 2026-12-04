@@ -87,9 +87,9 @@ func setNow(handler *API, now time.Time) {
 	flash := handler.getFlashReview()
 	schedules, deckPresets := flash.Schedules.Schedules, flash.Schedules.OpenPresetReads
 	flash.Reviews.Record = flashcards.NewRecord(pos, machineclock.Entropy{})
-	flash.Counts.CardsDue = flashcards.NewCountCardsDue(schedules.ReviewCards(), schedules, deckPresets, day, pos)
+	flash.Counts.CardsDue = flashcards.NewCountCardsDue(flash.Reviews.ReviewCards, handler.notes, schedules, deckPresets, day, pos)
 	flash.Reviews.Start = flashcards.NewStartSession(flashcards.NewSession(
-		flash.Reviews.AssignCardIDs, schedules.ReviewCards(), schedules, deckPresets, day, pos), flash.Reviews.Log, handler.runs, pos)
+		flash.Reviews.AssignCardIDs, flash.Reviews.ReviewCards, schedules, deckPresets, day, pos), flash.Reviews.Log, handler.runs, pos)
 	counted := flashcards.NewCountReviews(flash.Reviews.Log.Stores, schedules, day, pos)
 	counted.Cache, counted.Report = flash.Counts.Counted.Cache, flash.Counts.Counted.Report
 	flash.Counts.Counted = counted
@@ -158,7 +158,7 @@ func countSessionCards(due *api.VaultCardsDue, decks []string) int {
 
 func readPresetConfig(t *testing.T, handler *API, v domain.Vault, path string) review.Preset {
 	t.Helper()
-	found, err := handler.getFlashReview().Schedules.Presets.Read.Execute(t.Context(), v, path)
+	found, err := handler.getFlashReview().Schedules.Presets.reads.Read.Execute(t.Context(), v, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +167,7 @@ func readPresetConfig(t *testing.T, handler *API, v domain.Vault, path string) r
 
 func writePreset(t *testing.T, handler *API, v domain.Vault, path string, p review.Preset) {
 	t.Helper()
-	if _, err := handler.getFlashReview().Schedules.Presets.Save.Execute(t.Context(), v, path, p, domain.FileStat{}); err != nil {
+	if _, err := handler.getFlashReview().Schedules.Presets.edits.Save.Execute(t.Context(), v, path, p, domain.FileStat{}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -183,7 +183,7 @@ func getCurve(t *testing.T, handler *API, v domain.Vault, path string, p review.
 
 func curves(handler *API) flashcards.ProjectCurve {
 	c := flashcards.NewProjectCurve(
-		handler.getFlashReview().Schedules.Schedules.ReviewCards(),
+		handler.getFlashReview().Reviews.ReviewCards,
 		handler.getFlashReview().Schedules.Schedules,
 		handler.getFlashReview().Schedules.OpenPresetReads,
 		handler.getFlashReview().Day,

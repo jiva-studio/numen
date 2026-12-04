@@ -1,12 +1,40 @@
 <script setup lang="ts">
 /* --------------------------------- Props ---------------------------------- */
+import { computed } from 'vue'
 import Agent from './Agent.vue'
-import type { AgentModelOption } from '../message-composer'
+import type { AgentModelOption, ComposerChoices, ComposerWords } from '../message-composer'
 import type { Turn } from '../types'
 import { WORDS as words } from '../words'
 import type { AgentTabState } from '../model/useAgentConversation'
 
 const props = defineProps<{ state: AgentTabState }>()
+
+const composerWords: ComposerWords = {
+  placeholder: words.ask,
+  send: words.send,
+  stop: words.stop,
+  reasoning: words.reasoning,
+  noAgent: words.noAgent,
+  noAgentMessage: words.noAgentMessage,
+  openSettings: words.openSettings,
+  loading: words.loading,
+  failed: words.modelsFailed,
+}
+
+/* --------------------------------- State ---------------------------------- */
+const choices = computed<Partial<ComposerChoices>>(() => {
+  const agents = props.state.agents
+  if (!agents) return {}
+  return {
+    options: agents.offered.options.value,
+    selectedAgentId: agents.selected.agentId.value,
+    selectedModelId: agents.selected.modelId.value,
+    reasoningLevels: agents.offered.reasoningLevels.value,
+    selectedReasoningId: agents.selected.reasoningId.value,
+    pendingAgentIds: agents.offered.pendingAgentIds.value,
+    failedAgentIds: agents.offered.failedAgentIds.value,
+  }
+})
 
 /* -------------------------------- Handlers -------------------------------- */
 function onUpdateQuestion(text: string) {
@@ -48,23 +76,9 @@ function onOpenChoices() {
     :turns="props.state.addresses.turns.value"
     :is-answer-pending="props.state.conversation.isAnswerPending.value"
     :can-submit="props.state.agents?.selected.canSubmit.value ?? true"
-    :placeholder="words.ask"
-    :send-label="words.send"
-    :stop-label="words.stop"
-    :options="props.state.agents?.offered.options.value ?? []"
-    :selected-agent-id="props.state.agents?.selected.agentId.value ?? ''"
-    :selected-model-id="props.state.agents?.selected.modelId.value ?? ''"
-    :reasoning-levels="props.state.agents?.offered.reasoningLevels.value ?? []"
-    :selected-reasoning-id="props.state.agents?.selected.reasoningId.value ?? ''"
-    :reasoning-name="words.reasoning"
     :is-agent-missing="props.state.agents?.offered.isAgentMissing.value ?? false"
-    :no-agent-label="words.noAgent"
-    :no-agent-message="words.noAgentMessage"
-    :open-settings-label="words.openSettings"
-    :pending-agent-ids="props.state.agents?.offered.pendingAgentIds.value ?? []"
-    :loading-label="words.loading"
-    :failed-agent-ids="props.state.agents?.offered.failedAgentIds.value ?? []"
-    :failed-label="words.modelsFailed"
+    :words="composerWords"
+    :choices="choices"
     @update:model-value="onUpdateQuestion"
     @submit="onSubmit"
     @stop="onStop"

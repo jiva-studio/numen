@@ -177,7 +177,7 @@ func TestPagesProviderGetsTheArticleText(t *testing.T) {
 	if isVideoSite("http://\x00") {
 		t.Fatal("invalid URL treated as video site")
 	}
-	y := newYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"sh", "-c", "echo 2025.01.01"}}}, process.Runner{}, nil, nil)
+	y, _ := newYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"sh", "-c", "echo 2025.01.01"}}}, process.Runner{}, nil, nil)
 	if y.probeTimeout != 2*time.Minute {
 		t.Errorf("probeTimeout = %v, want 2m", y.probeTimeout)
 	}

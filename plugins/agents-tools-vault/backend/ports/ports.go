@@ -41,11 +41,15 @@ type LinkLookup interface {
 	ListBacklinks(ctx context.Context, to string) ([]domain.ResolvedLink, error)
 }
 
-// NoteArranger renames, moves and removes notes, and checks the vault for problems.
+// NoteArranger renames, moves and removes notes.
 type NoteArranger interface {
 	RenameNote(ctx context.Context, path, title string) (host.NoteRename, error)
 	MoveNotes(ctx context.Context, paths []string, folder string) ([]host.NoteMove, error)
 	RemoveNotes(ctx context.Context, paths []string) ([]host.NoteRemoval, error)
+}
+
+// ProblemLister runs the checks of the vault.
+type ProblemLister interface {
 	GetProblems(ctx context.Context, checks []string) (host.VaultProblems, error)
 }
 

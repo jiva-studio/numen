@@ -15,15 +15,15 @@ import { NumberField, Select, Switch } from '@numen/ui'
 
 import type { PluginInfo, PluginSettingInfo, SettingEdit } from '@/entities/settings'
 import type { LicenseInfo } from '@/entities/license'
-import { getSettingAt as at } from '@/pages/settings/testing/settingAt'
+import { getSettingAt as at } from '@/testing/settings/settingAt'
 import {
   createInstallation,
   createSettingsState,
   type InstallationOverrides,
-} from '@/pages/settings/testing/installation'
+} from '@/testing/settings/installation'
 import { asFailure, asValue } from '@numen/result'
 import SettingsTab from './SettingsTab.vue'
-import SettingRow from './setting-row/SettingRow.vue'
+import SettingRow from '@/shared/ui/setting-row/SettingRow.vue'
 import type { Installation } from '../types'
 import { WORDS as words } from '../words'
 

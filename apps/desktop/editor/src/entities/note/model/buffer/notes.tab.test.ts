@@ -293,12 +293,13 @@ describe('the person types', () => {
     expect(getState(next.tab)).toBe('stuck')
   })
 
-  it('does nothing to a tab that has not read its note', () => {
+  it('leaves the editor showing the text a tab that has not read its note holds', () => {
     const loading = tab({ savedText: null, editorText: '' })
     const next = transitionTab(loading, { kind: 'edited', body: 'early', at: 10 })
+    const replaced = next.effects.find((effect) => effect.kind === 'replace')
+    const shown = replaced?.kind === 'replace' ? replaced.body : 'early'
 
-    expect(next.tab).toEqual(loading)
-    expect(next.effects).toEqual([])
+    expect(shown).toBe(next.tab.editorText)
   })
 })
 

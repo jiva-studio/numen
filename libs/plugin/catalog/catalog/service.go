@@ -110,7 +110,7 @@ func (s *Service) FindByTabKind(ctx context.Context, kind string) (Entry, error)
 	var found *Entry
 	for i := range listing.Entries {
 		entry := &listing.Entries[i]
-		if entry.Incompatibility != nil || !entry.Contributes.HasTabKind(kind) {
+		if entry.Incompatibility != nil || !entry.Contributes.TabKinds.Has(kind) {
 			continue
 		}
 		if found == nil || (entry.State.IsOnDisk() && !found.State.IsOnDisk()) {
@@ -128,7 +128,7 @@ func (s *Service) FindByTabKind(ctx context.Context, kind string) (Entry, error)
 // *manifest.IncompatibleError that says why.
 func (s *Service) PrepareInstall(ctx context.Context, id string) (Entry, error) {
 	entry, err := s.Get(ctx, id)
-	if errors.Is(err, ErrNotFound) {
+	if err != nil && entry.ID == "" {
 		return Entry{}, err
 	}
 	switch {

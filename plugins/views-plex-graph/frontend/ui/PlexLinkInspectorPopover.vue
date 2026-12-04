@@ -6,7 +6,7 @@
 import { computed, ref, useTemplateRef } from 'vue'
 import { ArrowLeftRight, X } from '@lucide/vue'
 import { Tooltip, useOutsidePress, useTooltip } from '@numen/ui'
-import type { Connection } from '@numen/plugin-sdk'
+import type { NoteConnection } from '@numen/plugin-sdk'
 import type { LinkInspectorRequest } from '../types'
 import {
   addReverseSide,
@@ -14,7 +14,7 @@ import {
   getNextDirection,
   getRows,
   isConnectionEmpty,
-  deleteConnectionSide,
+  deleteNoteConnectionSide,
   setSideLabel,
   type SideKey,
 } from '../model/connectionDraft'
@@ -28,14 +28,14 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  (event: 'save', connection: Connection): void
+  (event: 'save', connection: NoteConnection): void
   (event: 'remove' | 'dismiss'): void
 }>()
 
 /* --------------------------------- State ---------------------------------- */
 const popover = useTemplateRef<HTMLDivElement>('popover')
 const closeTip = useTooltip()
-const draft = ref<Connection>(props.request.connection)
+const draft = ref<NoteConnection>(props.request.connection)
 const rows = computed(() => getRows(draft.value))
 
 const { positionStyle } = usePopoverPosition({
@@ -80,7 +80,7 @@ function onAddReverse() {
 }
 
 function onRemoveRow(key: SideKey) {
-  draft.value = deleteConnectionSide(draft.value, key)
+  draft.value = deleteNoteConnectionSide(draft.value, key)
 }
 
 function onDone() {

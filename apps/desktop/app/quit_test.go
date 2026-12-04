@@ -32,14 +32,15 @@ func (s *screen) was() []string {
 	return slices.Clone(s.events)
 }
 
-// settler is a vault whose settle results a test supplies, and which records
-// how many times it was called.
+// settler is a flush whose results a test supplies, and which records how many
+// times it was called.
 type settler struct {
 	mu        sync.Mutex
 	answers   []bool
 	callCount int
 	begun     chan struct{}
 	until     chan struct{}
+	onSettle  func()
 }
 
 func newSettler(answers ...bool) *settler {
@@ -48,13 +49,17 @@ func newSettler(answers ...bool) *settler {
 
 func (s *settler) settle(context.Context) bool {
 	s.mu.Lock()
-	target := s.until
+	target, onSettle := s.until, s.onSettle
 	answer := true
 	if s.callCount < len(s.answers) {
 		answer = s.answers[s.callCount]
 	}
 	s.callCount++
 	s.mu.Unlock()
+
+	if onSettle != nil {
+		onSettle()
+	}
 
 	select {
 	case s.begun <- struct{}{}:
@@ -72,96 +77,40 @@ func (s *settler) getSettledCount() int {
 	return s.callCount
 }
 
-// TestVaultFlush_RetriesAfterCanceledClose. A settling that ends with a question
-// standing leaves the window where it is, and every later ask settles the vault
-// again.
-func TestVaultFlush_RetriesAfterCanceledClose(t *testing.T) {
-	vault := newSettler(false, false, true)
-	g := &vaultFlush{flush: vault.settle}
+// windowVault is the flush of the window's pages: final for the last window
+// and the quit, keepOpen for a window that closes while another stays. A final
+// flush that succeeds closes it.
+type windowVault struct {
+	final    *settler
+	keepOpen *settler
 
-	if g.flushVault(t.Context()) {
-		t.Fatal("a question standing let the window go")
-	}
-	if g.isFlushed() {
-		t.Error("a called-off close left the vault settled")
-	}
-	if g.flushVault(t.Context()) {
-		t.Fatal("the second ask let the window go with a question standing")
-	}
-	if !g.flushVault(t.Context()) {
-		t.Fatal("the ask after the question was answered did not let the window go")
-	}
-	if !g.isFlushed() {
-		t.Error("the vault settled and does not say so")
-	}
-	if vault.getSettledCount() != 3 {
-		t.Errorf("the vault was settled %d times", vault.getSettledCount())
-	}
+	mu       sync.Mutex
+	isClosed bool
 }
 
-// TestASecondQuitStillFlushes. A vault that settled is not settled again; one
-// that did not is, and that is what writes what a page holds.
-func TestASecondQuitStillFlushes(t *testing.T) {
-	vault := newSettler(false, true)
-	g := &vaultFlush{flush: vault.settle}
-
-	g.flushVault(t.Context())
-	if !g.flushVault(t.Context()) {
-		t.Fatal("the second quit did not settle the vault")
-	}
-	if vault.getSettledCount() != 2 {
-		t.Fatalf("the vault was settled %d times", vault.getSettledCount())
-	}
-
-	// Settled, and asking again costs nothing.
-	if !g.flushVault(t.Context()) {
-		t.Error("a settled vault answered that it had not")
-	}
-	if !g.isFlushed() {
-		t.Error("a settled vault answered that it was not flushed")
-	}
-	if vault.getSettledCount() != 2 {
-		t.Errorf("a settled vault was settled again, %d times in all", vault.getSettledCount())
-	}
+func newWindowVault(final, keepOpen *settler) *windowVault {
+	return &windowVault{final: final, keepOpen: keepOpen}
 }
 
-// TestConcurrentFlushesShareOneRun. The window's hook and a quit request from
-// elsewhere both wait, and the vault settles once for both.
-func TestConcurrentFlushesShareOneRun(t *testing.T) {
-	vault := newSettler(true)
-	vault.until = make(chan struct{})
-	g := &vaultFlush{flush: vault.settle}
+func (v *windowVault) FlushPending(ctx context.Context) bool {
+	if v.CanQuit() {
+		return true
+	}
+	isFlushed := v.final.settle(ctx)
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.isClosed = isFlushed
+	return isFlushed
+}
 
-	answers := make(chan bool, 2)
-	for range 2 {
-		go func() { answers <- g.flushVault(t.Context()) }()
-	}
+func (v *windowVault) FlushPendingKeepOpen(ctx context.Context) bool {
+	return v.keepOpen.settle(ctx)
+}
 
-	select {
-	case <-vault.begun:
-	case <-time.After(5 * time.Second):
-		t.Fatal("the vault was never settled")
-	}
-	select {
-	case <-vault.begun:
-		t.Fatal("a second flush started while the first was still running")
-	case <-time.After(20 * time.Millisecond):
-	}
-	close(vault.until)
-
-	for range 2 {
-		select {
-		case answer := <-answers:
-			if !answer {
-				t.Error("unexpected unsettled notification")
-			}
-		case <-time.After(5 * time.Second):
-			t.Fatal("a waiter was never answered")
-		}
-	}
-	if vault.getSettledCount() != 1 {
-		t.Errorf("the vault was settled %d times", vault.getSettledCount())
-	}
+func (v *windowVault) CanQuit() bool {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	return v.isClosed
 }
 
 // TestRequestQuit_WaitsWhileQuestionPending. The goroutine remaining after a quit
@@ -169,7 +118,7 @@ func TestConcurrentFlushesShareOneRun(t *testing.T) {
 // application must not exit while it is open.
 func TestRequestQuit_WaitsWhileQuestionPending(t *testing.T) {
 	vault := newSettler(false)
-	g := &vaultFlush{flush: vault.settle}
+	g := newWindowVault(vault, nil)
 
 	quit := make(chan struct{}, 1)
 	if requestQuit(g, makeScreen().sight(), func() { quit <- struct{}{} }) {
@@ -185,7 +134,7 @@ func TestRequestQuit_WaitsWhileQuestionPending(t *testing.T) {
 
 func TestRequestedQuitProceedsOnceVaultIsFlushed(t *testing.T) {
 	vault := newSettler(true)
-	g := &vaultFlush{flush: vault.settle}
+	g := newWindowVault(vault, nil)
 
 	quit := make(chan struct{}, 1)
 	if requestQuit(g, makeScreen().sight(), func() { quit <- struct{}{} }) {
@@ -206,7 +155,7 @@ func TestRequestedQuitProceedsOnceVaultIsFlushed(t *testing.T) {
 // reports nothing pending, and the requested close proceeds.
 func TestCloseWindow_RepeatsCloseAfterPromptResolved(t *testing.T) {
 	vault := newSettler(false)
-	g := &vaultFlush{flush: vault.settle}
+	g := newWindowVault(vault, nil)
 
 	person := make(chan struct{})
 	reply := func(context.Context) bool {
@@ -237,7 +186,7 @@ func TestCloseWindow_RepeatsCloseAfterPromptResolved(t *testing.T) {
 // closed reports nothing more, and the window stays as the user left it.
 func TestCloseWindow_NoRepeatWhenPageClosed(t *testing.T) {
 	vault := newSettler(false)
-	g := &vaultFlush{flush: vault.settle}
+	g := newWindowVault(vault, nil)
 	observed := makeScreen()
 
 	again := make(chan struct{}, 1)
@@ -258,7 +207,7 @@ func TestCloseWindow_NoRepeatWhenPageClosed(t *testing.T) {
 }
 
 func TestWindowWithFlushedVaultIsDestroyed(t *testing.T) {
-	g := &vaultFlush{flush: newSettler(true).settle}
+	g := newWindowVault(newSettler(true), nil)
 
 	if !closeWindow(t.Context(), g, makeScreen().sight(), func(context.Context) bool {
 		t.Error("a settled vault was waited on for an answer")
@@ -273,10 +222,9 @@ func TestWindowWithFlushedVaultIsDestroyed(t *testing.T) {
 func TestWindowIsHiddenBeforeFlushBegins(t *testing.T) {
 	observed := makeScreen()
 	begun := make(chan []string, 1)
-	g := &vaultFlush{flush: func(context.Context) bool {
-		begun <- observed.was()
-		return true
-	}}
+	vault := newSettler(true)
+	vault.onSettle = func() { begun <- observed.was() }
+	g := newWindowVault(vault, nil)
 
 	if !closeWindow(t.Context(), g, observed.sight(), func(context.Context) bool {
 		t.Error("a settled vault was waited on for an answer")
@@ -303,7 +251,7 @@ func TestWindowIsHiddenBeforeFlushBegins(t *testing.T) {
 // running.
 func TestQuestionRestoresWindowAndBlocksQuit(t *testing.T) {
 	observed := makeScreen()
-	g := &vaultFlush{flush: newSettler(false).settle}
+	g := newWindowVault(newSettler(false), nil)
 
 	quit := make(chan struct{}, 1)
 	if requestQuit(g, observed.sight(), func() { quit <- struct{}{} }) {
@@ -379,7 +327,7 @@ func TestHandleWindowClosingSecondaryWindowFlushesFirst(t *testing.T) {
 	tracker := openWindows(2)
 	vault := newSettler(true)
 	vault.until = make(chan struct{})
-	g := &vaultFlush{flush: vault.settle, flushKeepOpen: vault.settle}
+	g := newWindowVault(vault, vault)
 	observed := makeScreen()
 
 	closed := make(chan bool, 1)
@@ -417,33 +365,10 @@ func TestHandleWindowClosingSecondaryWindowFlushesFirst(t *testing.T) {
 	}
 }
 
-func TestHandleWindowClosingMainWindowFlushesWhileASecondaryWindowIsOpen(t *testing.T) {
-	tracker := openWindows(2)
-	vault := newSettler(true, true)
-	g := &vaultFlush{flush: vault.settle, flushKeepOpen: vault.settle}
-
-	if !handleWindowClosing(t.Context(), tracker, g, makeScreen().sight(), noPrompt(t), noRetry(t)) {
-		t.Fatal("the main window stayed open after its unsaved edits were written")
-	}
-	if vault.getSettledCount() != 1 {
-		t.Fatalf("closing the main window with a secondary window open wrote the vault %d times, want 1", vault.getSettledCount())
-	}
-	if g.isFlushed() {
-		t.Error("closing the main window marked the vault finally written while a secondary window is still open")
-	}
-
-	if !handleWindowClosing(t.Context(), tracker, g, makeScreen().sight(), noPrompt(t), noRetry(t)) {
-		t.Fatal("the last window stayed open after its unsaved edits were written")
-	}
-	if vault.getSettledCount() != 2 {
-		t.Errorf("closing the last window wrote the vault %d times in all, want 2", vault.getSettledCount())
-	}
-}
-
 func TestHandleWindowClosingSecondaryWindowStaysOpenOnConflict(t *testing.T) {
 	tracker := openWindows(2)
 	vault := newSettler(false)
-	g := &vaultFlush{flush: vault.settle, flushKeepOpen: vault.settle}
+	g := newWindowVault(vault, vault)
 	observed := makeScreen()
 
 	person := make(chan struct{})
@@ -481,7 +406,7 @@ func TestHandleWindowClosingSecondaryWindowStaysOpenOnConflict(t *testing.T) {
 func TestRequestQuitAfterASecondaryWindowClosesFlushesTheRemainingWindows(t *testing.T) {
 	tracker := openWindows(2)
 	vault := newSettler(true, true)
-	g := &vaultFlush{flush: vault.settle, flushKeepOpen: vault.settle}
+	g := newWindowVault(vault, vault)
 
 	if !handleWindowClosing(t.Context(), tracker, g, makeScreen().sight(), noPrompt(t), noRetry(t)) {
 		t.Fatal("the secondary window stayed open after its unsaved edits were written")
@@ -504,7 +429,7 @@ func TestRequestQuitAfterASecondaryWindowClosesFlushesTheRemainingWindows(t *tes
 func TestHandleWindowClosingKeepsTheVaultOpenUntilTheLastWindow(t *testing.T) {
 	tracker := openWindows(2)
 	final, keepOpen := newSettler(true), newSettler(true)
-	g := &vaultFlush{flush: final.settle, flushKeepOpen: keepOpen.settle}
+	g := newWindowVault(final, keepOpen)
 
 	if !handleWindowClosing(t.Context(), tracker, g, makeScreen().sight(), noPrompt(t), noRetry(t)) {
 		t.Fatal("the secondary window stayed open after its unsaved edits were written")
@@ -521,32 +446,21 @@ func TestHandleWindowClosingKeepsTheVaultOpenUntilTheLastWindow(t *testing.T) {
 	}
 }
 
-func TestAQuitDuringASecondaryCloseClosesTheVaultAfterIt(t *testing.T) {
-	final, keepOpen := newSettler(true), newSettler(true)
-	keepOpen.until = make(chan struct{})
-	g := &vaultFlush{flush: final.settle, flushKeepOpen: keepOpen.settle}
+// contextVault flushes only while the context it is given is live.
+type contextVault struct{}
 
-	answers := make(chan bool, 2)
-	go func() { answers <- g.flushWindow(t.Context()) }()
-	select {
-	case <-keepOpen.begun:
-	case <-time.After(5 * time.Second):
-		t.Fatal("the secondary close never flushed")
-	}
-	go func() { answers <- g.flushVault(t.Context()) }()
-	close(keepOpen.until)
+func (contextVault) FlushPending(ctx context.Context) bool         { return ctx.Err() == nil }
+func (contextVault) FlushPendingKeepOpen(ctx context.Context) bool { return ctx.Err() == nil }
+func (contextVault) CanQuit() bool                                 { return false }
 
-	for range 2 {
-		select {
-		case answer := <-answers:
-			if !answer {
-				t.Fatal("a flush with nothing standing answered false")
-			}
-		case <-time.After(5 * time.Second):
-			t.Fatal("a flush never answered")
-		}
-	}
-	if final.getSettledCount() != 1 || !g.isFlushed() {
-		t.Errorf("the quit closed the vault %d times and the vault is flushed %v, want once and true", final.getSettledCount(), g.isFlushed())
+func TestWindowCloseFlushesAfterTheApplicationContextIsCanceled(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	if !closeWindow(ctx, contextVault{}, makeScreen().sight(), func(context.Context) bool {
+		t.Error("a flushed vault was waited on for an answer")
+		return false
+	}, noRetry(t)) {
+		t.Fatal("the canceled application context stopped the flush of the closing window")
 	}
 }

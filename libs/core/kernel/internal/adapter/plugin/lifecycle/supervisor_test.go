@@ -479,3 +479,27 @@ func TestSupervisorPermissionsAreTheDeclaredOnes(t *testing.T) {
 		t.Errorf("expected undeclared permission %s to be false", manifest.PermissionVaultWrite)
 	}
 }
+
+func TestTheShutdownOfAnInProcessPluginCanReadTheSupervisor(t *testing.T) {
+	sup := New(nil)
+	sup.ActivateInProcess(getUseLease(), testsupport.GetEpoch())
+	isBlocked := false
+	shutdown := func(context.Context) error {
+		read := make(chan ProcessState, 1)
+		go func() { read <- sup.GetState() }()
+		select {
+		case <-read:
+		case <-time.After(2 * time.Second):
+			isBlocked = true
+		}
+		return nil
+	}
+
+	if err := sup.Teardown(t.Context(), time.Millisecond, shutdown); err != nil {
+		t.Fatalf("Teardown: %v", err)
+	}
+
+	if isBlocked {
+		t.Fatal("the Shutdown call of an in-process plugin waited on the supervisor lock that Teardown holds")
+	}
+}

@@ -1,6 +1,9 @@
 package searchquery
 
-import "slices"
+import (
+	"slices"
+	"strings"
+)
 
 // The names the builtin catalog declares.
 const (
@@ -62,23 +65,29 @@ type Function struct {
 	ArgNames     []string
 }
 
-// Catalog lists the functions and variables a query may name.
+// Catalog lists the functions and variables a query may name, and the kinds a query may compare kind with.
 type Catalog struct {
 	Functions []Function
+	Kinds     []string
 }
 
-// GetBuiltinCatalog lists words and meaning, which decide per chunk, the functions and variables that decide per
-// document: kind, path, title, noteType, modified, size, date, property, hasProperty, hasHeading and the link
-// functions, and the stages rerank, top and sortBy.
+// GetBuiltinCatalog is the catalog of CreateCatalog over the kinds of the core alone.
 func GetBuiltinCatalog() Catalog {
+	return CreateCatalog(ListKinds(nil))
+}
+
+// CreateCatalog lists words and meaning, which decide per chunk, the functions and variables that decide per
+// document: kind, path, title, noteType, modified, size, date, property, hasProperty, hasHeading and the link
+// functions, and the stages rerank, top and sortBy. kind compares with one of the kinds.
+func CreateCatalog(kinds []string) Catalog {
 	return Catalog{Functions: slices.Concat(
 		getTextFunctions(),
-		getScopeVariables(),
+		getScopeVariables(kinds),
 		getStageFunctions(),
 		getDocumentVariables(),
 		getDocumentFunctions(),
 		getLinkCatalog(),
-	)}
+	), Kinds: slices.Clone(kinds)}
 }
 
 func getTextFunctions() []Function {
@@ -98,13 +107,13 @@ func getTextFunctions() []Function {
 	}
 }
 
-func getScopeVariables() []Function {
+func getScopeVariables(kinds []string) []Function {
 	return []Function{
 		{
 			Name: VariableKind, Result: TypeString, Level: LevelDocument, IsVariable: true,
 			Summary:     "the type of the file",
-			Description: "The type of the file: note, pdf, epub, audio, video, image or file.",
-			Example:     `kind == "pdf"`,
+			Description: "The type of the file: " + joinWithOr(kinds) + ".",
+			Example:     `kind == "audio"`,
 		},
 		{
 			Name: VariablePath, Result: TypeString, Level: LevelDocument, IsVariable: true,
@@ -137,7 +146,7 @@ func getStageFunctions() []Function {
 			Overloads:   [][]ValueType{{TypeString}, {TypeString, TypeString}},
 			Summary:     "put the results in another order",
 			Description: `Puts the results in order by score, path, title, modified or size. Score, modified and size go highest, newest or largest first, path and title from A to Z; add "asc" or "desc" to choose the direction.`,
-			Example:     `(kind == "pdf").sortBy("modified")`,
+			Example:     `(kind == "audio").sortBy("modified")`,
 		},
 	}
 }
@@ -207,4 +216,11 @@ func (c Catalog) FindFunction(name string) (Function, bool) {
 		}
 	}
 	return Function{}, false
+}
+
+func joinWithOr(words []string) string {
+	if len(words) < 2 {
+		return strings.Join(words, "")
+	}
+	return strings.Join(words[:len(words)-1], ", ") + " or " + words[len(words)-1]
 }

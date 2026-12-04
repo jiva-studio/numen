@@ -23,8 +23,9 @@ type Provider interface {
 	GetText(ctx context.Context, address string, want fetch.PreferredCaptions) (fetch.Text, error)
 }
 
-// Player is a provider that also fetches the bytes of the media to play.
+// Player fetches the bytes of the media to play at the addresses it handles.
 type Player interface {
+	CanHandle(address string) bool
 	Download(ctx context.Context, address string, media fetch.Media, into io.Writer) (fetch.Copy, error)
 }
 
@@ -42,9 +43,10 @@ type Paths interface {
 	Join(dir, name string) string
 }
 
-// Clock gets the current time.
+// Clock gets the current time and starts timers.
 type Clock interface {
 	Now() time.Time
+	StartTimer(d time.Duration) <-chan time.Time
 }
 
 // Web fetches the page published at an address.
@@ -52,11 +54,17 @@ type Web interface {
 	Fetch(ctx context.Context, target string) (io.ReadCloser, error)
 }
 
+// FileEntry is a file of a folder and the bytes it holds.
+type FileEntry struct {
+	Name string
+	Size int64
+}
+
 // Files manages temporary files and directories for a download.
 type Files interface {
 	WriteTemp(pattern string, content []byte) (string, error)
-	ReadFile(path string) ([]byte, error)
-	ReadDir(dir string) ([]string, error)
 	CopyFile(path string, into io.Writer) error
+	Delete(path string) error
+	ReadDir(dir string) ([]FileEntry, error)
 	WithTempDir(pattern string, fn func(dir string) error) error
 }

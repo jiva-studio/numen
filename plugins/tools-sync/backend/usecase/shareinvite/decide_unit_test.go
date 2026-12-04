@@ -24,11 +24,11 @@ func TestListRequestsAndInvitations_SortingAndFiltering(t *testing.T) {
 
 	env.hub.offers["id-c"] = &offer{
 		id: []byte{3}, vault: "v1", folder: "C", expiresAt: exp1,
-		request: &pending{name: "Dev C", fingerprint: "FP-C", code: "333"},
+		request: &domainshare.LinkRequest{Name: "Dev C", Fingerprint: "FP-C", Code: "333"},
 	}
 	env.hub.offers["id-a"] = &offer{
 		id: []byte{1}, vault: "v1", folder: "A", expiresAt: exp2,
-		request: &pending{name: "Dev A", fingerprint: "FP-A", code: "111"},
+		request: &domainshare.LinkRequest{Name: "Dev A", Fingerprint: "FP-A", Code: "111"},
 	}
 	env.hub.offers["id-b"] = &offer{
 		id: []byte{2}, vault: "v1", folder: "B", expiresAt: exp1,
@@ -36,15 +36,15 @@ func TestListRequestsAndInvitations_SortingAndFiltering(t *testing.T) {
 	}
 	env.hub.offers["id-done"] = &offer{
 		id: []byte{4}, vault: "v1", folder: "D", expiresAt: exp1,
-		request: &pending{name: "Done"}, isDone: true,
+		request: &domainshare.LinkRequest{Name: "Done"}, isDone: true,
 	}
 
-	reqs := NewListRequests(env.deps).Execute(t.Context())
+	reqs := NewListRequests(env.hub).Execute(t.Context())
 	if len(reqs) != 2 || reqs[0].ID != "id-a" || reqs[1].ID != "id-c" {
 		t.Fatalf("ListRequests = %+v, want [id-a, id-c]", reqs)
 	}
 
-	invs := NewListInvitations(env.deps).Execute(t.Context())
+	invs := NewListInvitations(env.hub).Execute(t.Context())
 	if len(invs) != 3 {
 		t.Fatalf("ListInvitations = %+v, want 3 items", invs)
 	}
@@ -71,31 +71,32 @@ func TestApprove_ExecuteClaimValidationAndAddReader(t *testing.T) {
 		t.Parallel()
 		env := newUnitEnv(owner)
 
-		if err := NewApprove(env.deps).Execute(t.Context(), "missing", "FP"); !errors.Is(err, domainshare.ErrUnknownRequest) {
+		if err := NewApprove(env.deps, env.hub).Execute(t.Context(), "missing", "FP"); !errors.Is(err, domainshare.ErrUnknownRequest) {
 			t.Fatalf("missing err = %v, want ErrUnknownRequest", err)
 		}
 
-		env.hub.offers["done"] = &offer{id: channelID[:], expiresAt: env.clock.now.Add(time.Hour), isDone: true, request: &pending{fingerprint: "FP"}}
-		if err := NewApprove(env.deps).Execute(t.Context(), "done", "FP"); !errors.Is(err, domainshare.ErrUnknownRequest) {
+		env.hub.offers["done"] = &offer{id: channelID[:], expiresAt: env.clock.now.Add(time.Hour), isDone: true, request: &domainshare.LinkRequest{Fingerprint: "FP"}}
+		if err := NewApprove(env.deps, env.hub).Execute(t.Context(), "done", "FP"); !errors.Is(err, domainshare.ErrUnknownRequest) {
 			t.Fatalf("done err = %v, want ErrUnknownRequest", err)
 		}
 
 		env.hub.offers["no-req"] = &offer{id: channelID[:], expiresAt: env.clock.now.Add(time.Hour)}
-		if err := NewApprove(env.deps).Execute(t.Context(), "no-req", "FP"); !errors.Is(err, domainshare.ErrUnknownRequest) {
+		if err := NewApprove(env.deps, env.hub).Execute(t.Context(), "no-req", "FP"); !errors.Is(err, domainshare.ErrUnknownRequest) {
 			t.Fatalf("no-req err = %v, want ErrUnknownRequest", err)
 		}
 
-		env.hub.offers["busy"] = &offer{id: channelID[:], expiresAt: env.clock.now.Add(time.Hour), request: &pending{fingerprint: "FP", isBusy: true}}
-		if err := NewApprove(env.deps).Execute(t.Context(), "busy", "FP"); !errors.Is(err, domainshare.ErrUnknownRequest) {
+		env.hub.offers["busy"] = &offer{id: channelID[:], expiresAt: env.clock.now.Add(time.Hour), request: &domainshare.LinkRequest{Fingerprint: "FP"}, isRequestBusy: true}
+		if err := NewApprove(env.deps, env.hub).Execute(t.Context(), "busy", "FP"); !errors.Is(err, domainshare.ErrUnknownRequest) {
 			t.Fatalf("busy err = %v, want ErrUnknownRequest", err)
 		}
 
-		expiredPending := &pending{fingerprint: "FP"}
-		env.hub.offers["expired"] = &offer{id: channelID[:], expiresAt: env.clock.now.Add(-time.Second), request: expiredPending}
-		if err := NewApprove(env.deps).Execute(t.Context(), "expired", "FP"); !errors.Is(err, domainshare.ErrLinkExpired) {
+		expiredPending := &domainshare.LinkRequest{Fingerprint: "FP"}
+		expired := &offer{id: channelID[:], expiresAt: env.clock.now.Add(-time.Second), request: expiredPending}
+		env.hub.offers["expired"] = expired
+		if err := NewApprove(env.deps, env.hub).Execute(t.Context(), "expired", "FP"); !errors.Is(err, domainshare.ErrLinkExpired) {
 			t.Fatalf("expired err = %v, want ErrLinkExpired", err)
 		}
-		if expiredPending.isBusy {
+		if expired.isRequestBusy {
 			t.Fatal("expired claim must not leave isBusy true")
 		}
 	})
@@ -104,23 +105,23 @@ func TestApprove_ExecuteClaimValidationAndAddReader(t *testing.T) {
 		t.Parallel()
 		env := newUnitEnv(owner)
 		hs := buildUnitHandshake(t, channelID, env.deps.Server)
-		p := &pending{chain: reader.chain, name: "Anna Laptop", fingerprint: reader.fingerprint, code: "123-456"}
+		p := &domainshare.LinkRequest{Chain: reader.chain, Name: "Anna Laptop", Fingerprint: reader.fingerprint, Code: "123-456"}
 		o := &offer{
 			id: channelID[:], vault: "v1", folder: "Docs", name: "My Vault",
 			expiresAt: env.clock.now, channel: hs.displayerCh, request: p,
 		}
 		env.hub.offers[key] = o
 
-		if err := NewApprove(env.deps).Execute(t.Context(), key, "WRONG"); !errors.Is(err, domainshare.ErrFingerprintNotConfirmed) {
+		if err := NewApprove(env.deps, env.hub).Execute(t.Context(), key, "WRONG"); !errors.Is(err, domainshare.ErrFingerprintNotConfirmed) {
 			t.Fatalf("wrong fp err = %v, want ErrFingerprintNotConfirmed", err)
 		}
-		if p.isBusy || o.isDone || len(env.sharing.calls) != 0 {
-			t.Fatalf("after wrong fp: isBusy=%v isDone=%v shareCalls=%d", p.isBusy, o.isDone, len(env.sharing.calls))
+		if o.isRequestBusy || o.isDone || len(env.sharing.calls) != 0 {
+			t.Fatalf("after wrong fp: isBusy=%v isDone=%v shareCalls=%d", o.isRequestBusy, o.isDone, len(env.sharing.calls))
 		}
 
 		// Normalized case and extra spaces matches and approves.
 		normalized := "  " + strings.ToLower(strings.Join(strings.Fields(reader.fingerprint), "   ")) + "  "
-		if err := NewApprove(env.deps).Execute(t.Context(), key, normalized); err != nil {
+		if err := NewApprove(env.deps, env.hub).Execute(t.Context(), key, normalized); err != nil {
 			t.Fatalf("Execute approve = %v, want nil", err)
 		}
 		if !o.isDone {
@@ -157,7 +158,7 @@ func TestApprove_ExecuteClaimValidationAndAddReader(t *testing.T) {
 		// Long fingerprint (> 6 chars) truncated to fingerprintTag (6).
 		envLong := newUnitEnv(owner)
 		hsLong := buildUnitHandshake(t, channelID, envLong.deps.Server)
-		pLong := &pending{chain: reader.chain, name: "Laptop", fingerprint: "000000111111"}
+		pLong := &domainshare.LinkRequest{Chain: reader.chain, Name: "Laptop", Fingerprint: "000000111111"}
 		oLong := &offer{id: channelID[:], vault: "v1", folder: "Docs", expiresAt: envLong.clock.now.Add(time.Hour), channel: hsLong.displayerCh, request: pLong}
 		envLong.hub.offers[key] = oLong
 		envLong.sharing.shareFn = func(_ context.Context, _ domain.VaultID, _, _, label string) (string, error) {
@@ -166,7 +167,7 @@ func TestApprove_ExecuteClaimValidationAndAddReader(t *testing.T) {
 			}
 			return "retried-invite", nil
 		}
-		if err := NewApprove(envLong.deps).Execute(t.Context(), key, "000000111111"); err != nil {
+		if err := NewApprove(envLong.deps, envLong.hub).Execute(t.Context(), key, "000000111111"); err != nil {
 			t.Fatalf("long fp retry err = %v", err)
 		}
 		if len(envLong.sharing.calls) != 2 || envLong.sharing.calls[1].label != "Laptop (000000)" {
@@ -176,7 +177,7 @@ func TestApprove_ExecuteClaimValidationAndAddReader(t *testing.T) {
 		// Short fingerprint (< 6 chars) uses full fingerprint without out-of-bounds panic.
 		envShort := newUnitEnv(owner)
 		hsShort := buildUnitHandshake(t, channelID, envShort.deps.Server)
-		pShort := &pending{chain: reader.chain, name: "Phone", fingerprint: "XYZ"}
+		pShort := &domainshare.LinkRequest{Chain: reader.chain, Name: "Phone", Fingerprint: "XYZ"}
 		oShort := &offer{id: channelID[:], vault: "v1", folder: "Docs", expiresAt: envShort.clock.now.Add(time.Hour), channel: hsShort.displayerCh, request: pShort}
 		envShort.hub.offers[key] = oShort
 		envShort.sharing.shareFn = func(_ context.Context, _ domain.VaultID, _, _, label string) (string, error) {
@@ -185,14 +186,14 @@ func TestApprove_ExecuteClaimValidationAndAddReader(t *testing.T) {
 			}
 			return "", sentinel
 		}
-		if err := NewApprove(envShort.deps).Execute(t.Context(), key, "XYZ"); !errors.Is(err, sentinel) {
+		if err := NewApprove(envShort.deps, envShort.hub).Execute(t.Context(), key, "XYZ"); !errors.Is(err, sentinel) {
 			t.Fatalf("short fp retry fail err = %v, want %v", err, sentinel)
 		}
 		if len(envShort.sharing.calls) != 2 || envShort.sharing.calls[1].label != "Phone (XYZ)" {
 			t.Fatalf("short fp labels = %+v, want second label 'Phone (XYZ)'", envShort.sharing.calls)
 		}
-		if pShort.isBusy || oShort.isDone {
-			t.Fatalf("after ShareWithReader error: isBusy=%v isDone=%v, want false/false", pShort.isBusy, oShort.isDone)
+		if oShort.isRequestBusy || oShort.isDone {
+			t.Fatalf("after ShareWithReader error: isBusy=%v isDone=%v, want false/false", oShort.isRequestBusy, oShort.isDone)
 		}
 	})
 
@@ -205,9 +206,9 @@ func TestApprove_ExecuteClaimValidationAndAddReader(t *testing.T) {
 		envSendErr.relay.sendFn = func(_ context.Context, _ []byte, _ relay.Side, _ []byte) (uint32, error) {
 			return 0, sentinel
 		}
-		o1 := &offer{id: channelID[:], expiresAt: envSendErr.clock.now.Add(time.Hour), channel: hs.displayerCh, request: &pending{chain: reader.chain, name: "A", fingerprint: "FP"}}
+		o1 := &offer{id: channelID[:], expiresAt: envSendErr.clock.now.Add(time.Hour), channel: hs.displayerCh, request: &domainshare.LinkRequest{Chain: reader.chain, Name: "A", Fingerprint: "FP"}}
 		envSendErr.hub.offers[key] = o1
-		if err := NewApprove(envSendErr.deps).Execute(t.Context(), key, "FP"); !errors.Is(err, sentinel) {
+		if err := NewApprove(envSendErr.deps, envSendErr.hub).Execute(t.Context(), key, "FP"); !errors.Is(err, sentinel) {
 			t.Fatalf("SendMessage err = %v, want %v", err, sentinel)
 		}
 		if len(envSendErr.relay.closeCalls) != 0 {
@@ -217,9 +218,9 @@ func TestApprove_ExecuteClaimValidationAndAddReader(t *testing.T) {
 		// CloseChannel ErrChannelGone treated as nil with no retry queued.
 		envCloseOK := newUnitEnv(owner)
 		envCloseOK.relay.closeFn = func(_ context.Context, _ []byte) error { return relay.ErrChannelGone }
-		o2 := &offer{id: channelID[:], expiresAt: envCloseOK.clock.now.Add(time.Hour), channel: hs.displayerCh, request: &pending{chain: reader.chain, name: "A", fingerprint: "FP"}}
+		o2 := &offer{id: channelID[:], expiresAt: envCloseOK.clock.now.Add(time.Hour), channel: hs.displayerCh, request: &domainshare.LinkRequest{Chain: reader.chain, Name: "A", Fingerprint: "FP"}}
 		envCloseOK.hub.offers[key] = o2
-		if err := NewApprove(envCloseOK.deps).Execute(t.Context(), key, "FP"); err != nil {
+		if err := NewApprove(envCloseOK.deps, envCloseOK.hub).Execute(t.Context(), key, "FP"); err != nil {
 			t.Fatalf("CloseChannel ErrChannelGone err = %v, want nil", err)
 		}
 		if len(envCloseOK.hub.tasks) != 0 {
@@ -229,9 +230,9 @@ func TestApprove_ExecuteClaimValidationAndAddReader(t *testing.T) {
 		// CloseChannel generic error still returns nil and queues retryCloseChannel task.
 		envCloseRetry := newUnitEnv(owner)
 		envCloseRetry.relay.closeFn = func(_ context.Context, _ []byte) error { return sentinel }
-		o3 := &offer{id: channelID[:], expiresAt: envCloseRetry.clock.now.Add(time.Hour), channel: hs.displayerCh, request: &pending{chain: reader.chain, name: "A", fingerprint: "FP"}}
+		o3 := &offer{id: channelID[:], expiresAt: envCloseRetry.clock.now.Add(time.Hour), channel: hs.displayerCh, request: &domainshare.LinkRequest{Chain: reader.chain, Name: "A", Fingerprint: "FP"}}
 		envCloseRetry.hub.offers[key] = o3
-		if err := NewApprove(envCloseRetry.deps).Execute(t.Context(), key, "FP"); err != nil {
+		if err := NewApprove(envCloseRetry.deps, envCloseRetry.hub).Execute(t.Context(), key, "FP"); err != nil {
 			t.Fatalf("CloseChannel retry err = %v, want nil", err)
 		}
 		if len(envCloseRetry.hub.tasks) != 1 {
@@ -250,7 +251,7 @@ func TestRetryCloseChannel_BackoffAndStopConditions(t *testing.T) {
 	t.Run("stops after first successful retry", func(t *testing.T) {
 		t.Parallel()
 		env := newUnitEnv(owner)
-		retryCloseChannel(t.Context(), env.deps, &offer{id: channelID[:]})
+		newOffers(env.deps, env.hub).retryCloseChannel(t.Context(), &offer{id: channelID[:]})
 		if !slices.Equal(env.clock.waits, []time.Duration{retryAfter}) || len(env.relay.closeCalls) != 1 {
 			t.Fatalf("waits=%v closeCalls=%d", env.clock.waits, len(env.relay.closeCalls))
 		}
@@ -260,7 +261,7 @@ func TestRetryCloseChannel_BackoffAndStopConditions(t *testing.T) {
 		t.Parallel()
 		envFail := newUnitEnv(owner)
 		envFail.relay.closeFn = func(_ context.Context, _ []byte) error { return sentinel }
-		retryCloseChannel(t.Context(), envFail.deps, &offer{id: channelID[:]})
+		newOffers(envFail.deps, envFail.hub).retryCloseChannel(t.Context(), &offer{id: channelID[:]})
 		if !slices.Equal(envFail.clock.waits, wantAllDelays) || len(envFail.relay.closeCalls) != 3 {
 			t.Fatalf("all-fail waits=%v closeCalls=%d", envFail.clock.waits, len(envFail.relay.closeCalls))
 		}
@@ -274,7 +275,7 @@ func TestRetryCloseChannel_BackoffAndStopConditions(t *testing.T) {
 			}
 			return relay.ErrChannelGone
 		}
-		retryCloseChannel(t.Context(), envSecond.deps, &offer{id: channelID[:]})
+		newOffers(envSecond.deps, envSecond.hub).retryCloseChannel(t.Context(), &offer{id: channelID[:]})
 		if !slices.Equal(envSecond.clock.waits, wantAllDelays[:2]) || len(envSecond.relay.closeCalls) != 2 {
 			t.Fatalf("second-ok waits=%v closeCalls=%d", envSecond.clock.waits, len(envSecond.relay.closeCalls))
 		}
@@ -284,7 +285,7 @@ func TestRetryCloseChannel_BackoffAndStopConditions(t *testing.T) {
 		t.Parallel()
 		env := newUnitEnv(owner)
 		env.clock.waitFn = func(_ context.Context, _ time.Duration) error { return context.Canceled }
-		retryCloseChannel(t.Context(), env.deps, &offer{id: channelID[:]})
+		newOffers(env.deps, env.hub).retryCloseChannel(t.Context(), &offer{id: channelID[:]})
 		if len(env.clock.waits) != 1 || len(env.relay.closeCalls) != 0 {
 			t.Fatalf("wait-err waits=%v closeCalls=%d", env.clock.waits, len(env.relay.closeCalls))
 		}
@@ -301,20 +302,20 @@ func TestDeclineAndRevoke_Execute(t *testing.T) {
 	t.Run("Decline validates claim, marks done, clears health, sends MessageDeclined, and releases busy", func(t *testing.T) {
 		t.Parallel()
 		env := newUnitEnv(owner)
-		if err := NewDecline(env.deps).Execute(t.Context(), "missing"); !errors.Is(err, domainshare.ErrUnknownRequest) {
+		if err := NewDecline(env.deps, env.hub).Execute(t.Context(), "missing"); !errors.Is(err, domainshare.ErrUnknownRequest) {
 			t.Fatalf("missing decline err = %v, want ErrUnknownRequest", err)
 		}
 
 		hs := buildUnitHandshake(t, channelID, env.deps.Server)
-		p := &pending{name: "Phone", fingerprint: "FP"}
+		p := &domainshare.LinkRequest{Name: "Phone", Fingerprint: "FP"}
 		o := &offer{id: channelID[:], expiresAt: env.clock.now.Add(time.Hour), channel: hs.displayerCh, request: p}
 		env.hub.offers[key] = o
 
-		if err := NewDecline(env.deps).Execute(t.Context(), key); err != nil {
+		if err := NewDecline(env.deps, env.hub).Execute(t.Context(), key); err != nil {
 			t.Fatalf("Decline = %v, want nil", err)
 		}
-		if !o.isDone || p.isBusy {
-			t.Fatalf("after decline: isDone=%v isBusy=%v, want true/false", o.isDone, p.isBusy)
+		if !o.isDone || o.isRequestBusy {
+			t.Fatalf("after decline: isDone=%v isBusy=%v, want true/false", o.isDone, o.isRequestBusy)
 		}
 		if len(env.health.cleared) != 1 || env.health.cleared[0] != HealthKey {
 			t.Fatalf("health cleared = %v", env.health.cleared)
@@ -342,14 +343,14 @@ func TestDeclineAndRevoke_Execute(t *testing.T) {
 		env.relay.sendFn = func(_ context.Context, _ []byte, _ relay.Side, _ []byte) (uint32, error) {
 			return 0, sentinel
 		}
-		p := &pending{name: "Phone", fingerprint: "FP"}
+		p := &domainshare.LinkRequest{Name: "Phone", Fingerprint: "FP"}
 		o := &offer{id: channelID[:], expiresAt: env.clock.now.Add(time.Hour), channel: hs.displayerCh, request: p}
 		env.hub.offers[key] = o
 
-		if err := NewDecline(env.deps).Execute(t.Context(), key); !errors.Is(err, sentinel) {
+		if err := NewDecline(env.deps, env.hub).Execute(t.Context(), key); !errors.Is(err, sentinel) {
 			t.Fatalf("Decline send err = %v, want %v", err, sentinel)
 		}
-		if p.isBusy {
+		if o.isRequestBusy {
 			t.Fatal("Decline must release isBusy even on send error")
 		}
 	})
@@ -357,19 +358,19 @@ func TestDeclineAndRevoke_Execute(t *testing.T) {
 	t.Run("Revoke rejects unknown/done, marks done, clears health, and maps CloseChannel results", func(t *testing.T) {
 		t.Parallel()
 		env := newUnitEnv(owner)
-		if err := NewRevoke(env.deps).Execute(t.Context(), "missing"); !errors.Is(err, domainshare.ErrUnknownRequest) {
+		if err := NewRevoke(env.deps, env.hub).Execute(t.Context(), "missing"); !errors.Is(err, domainshare.ErrUnknownRequest) {
 			t.Fatalf("missing revoke err = %v, want ErrUnknownRequest", err)
 		}
 
 		env.hub.offers["done"] = &offer{id: channelID[:], isDone: true}
-		if err := NewRevoke(env.deps).Execute(t.Context(), "done"); !errors.Is(err, domainshare.ErrUnknownRequest) {
+		if err := NewRevoke(env.deps, env.hub).Execute(t.Context(), "done"); !errors.Is(err, domainshare.ErrUnknownRequest) {
 			t.Fatalf("done revoke err = %v, want ErrUnknownRequest", err)
 		}
 
-		o1 := &offer{id: channelID[:], request: &pending{name: "Phone"}}
+		o1 := &offer{id: channelID[:], request: &domainshare.LinkRequest{Name: "Phone"}}
 		env.hub.offers["active-1"] = o1
 		env.relay.closeFn = func(_ context.Context, _ []byte) error { return relay.ErrChannelGone }
-		if err := NewRevoke(env.deps).Execute(t.Context(), "active-1"); err != nil {
+		if err := NewRevoke(env.deps, env.hub).Execute(t.Context(), "active-1"); err != nil {
 			t.Fatalf("revoke ErrChannelGone err = %v, want nil", err)
 		}
 		if !o1.isDone || len(env.health.cleared) != 1 || env.health.cleared[0] != HealthKey {
@@ -379,7 +380,7 @@ func TestDeclineAndRevoke_Execute(t *testing.T) {
 		o2 := &offer{id: channelID[:]}
 		env.hub.offers["active-2"] = o2
 		env.relay.closeFn = func(_ context.Context, _ []byte) error { return sentinel }
-		if err := NewRevoke(env.deps).Execute(t.Context(), "active-2"); !errors.Is(err, sentinel) {
+		if err := NewRevoke(env.deps, env.hub).Execute(t.Context(), "active-2"); !errors.Is(err, sentinel) {
 			t.Fatalf("revoke close err = %v, want %v", err, sentinel)
 		}
 		if !o2.isDone {

@@ -15,6 +15,11 @@ import (
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 )
 
+const (
+	oldBoxesKey  = "share-reader-keys"
+	oldBoxesText = "Could not check the current keys of the readers of a shared folder"
+)
+
 // boxReader is a reader whose account revoked its laptop after the owner added it: keys is what the laptop still holds, fresh what the
 // remaining devices hold, and revoked the chain the server stores after the revoke.
 type boxReader struct {
@@ -44,7 +49,7 @@ func (l *ownerLog) addRevokingReader(t *testing.T, label string) boxReader {
 
 func (l *ownerLog) removeAs(t *testing.T, label string) []*domainshare.MemberSeal {
 	t.Helper()
-	if err := NewRemoveReader(l.env.deps).Execute(t.Context(), unitShareVault, "Food", l.readers[label].fingerprint); err != nil {
+	if err := NewRemoveReader(l.env.deps.wire()).Execute(t.Context(), unitShareVault, "Food", l.readers[label].fingerprint); err != nil {
 		t.Fatal(err)
 	}
 	return l.env.shares.appendedSeals[len(l.env.shares.appendedSeals)-1]

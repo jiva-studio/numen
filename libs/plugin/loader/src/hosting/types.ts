@@ -33,7 +33,7 @@ import type {
 } from '@numen/plugin-sdk'
 import type { Manifest } from '@numen/core-client'
 import type { ContributionMatch } from '../loading'
-import type { AnyTabKind, SourceReader } from './tabKinds'
+import type { AnyTabKind, NoteBuffer, NoteReader, NoteWriter, SourceReader } from '../tab-kinds'
 import type { DeclaredSlotEntry, DeclaredSlotPoint, SlotCommandLook, SlotLayout } from '../slots'
 import type { WhenValues, WhenReader } from '../when'
 import type { HealthReports } from '../pluginHealth'
@@ -213,9 +213,8 @@ export interface HostKinds {
   ) => (() => void) | void
   readonly closeTabsForPlugin: (pluginId: string) => void
   readonly getNoteBuffer: () => NoteBuffer | undefined
-  readonly readNote:
-    ((path: string) => Promise<{ body?: string; error?: string } | string | undefined>) | undefined
-  readonly writeNote: ((path: string, body: string) => Promise<void>) | undefined
+  readonly readNote: NoteReader | undefined
+  readonly writeNote: NoteWriter | undefined
 }
 
 /** The tabs of the window. */
@@ -261,30 +260,6 @@ export interface PluginHostDeps {
   readonly work: HostWork
 }
 
-/**
- * The window's store of open notes, by the id of the tab each is open in: it writes after typing
- * settles, against the file the tab read, and holds the text when the file changed on disk.
- */
-export interface NoteBuffer {
-  open(id: string, path: string): void
-  reload(id: string, path: string): void
-  close(id: string): Promise<boolean>
-  setBody(id: string, body: string): void
-  save(id: string): void
-  /** Writes the text on screen over the file that changed on disk. */
-  keep(id: string): void
-  /** Reads the file that changed on disk, dropping the text on screen. */
-  take(id: string): void
-  flushPending(id: string): Promise<void>
-  getOpenNote(id: string): {
-    readonly path: string
-    readonly body: string
-    readonly state: string
-    readonly isReadOnly?: boolean
-  }
-  getErrorMessage(id: string): string
-}
-
 /** What the host runs with: the deps of the window, with the one reader of its conditions. */
 export interface HostDeps extends PluginHostDeps {
   readonly commands: HostCommands & { readonly whenReader: WhenReader }
@@ -298,4 +273,4 @@ export type {
   ContextViewHost,
   ContextWorkHost,
   PluginContextHost,
-} from './contextHostTypes'
+} from '../plugin-context'

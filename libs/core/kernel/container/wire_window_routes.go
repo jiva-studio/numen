@@ -20,6 +20,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/windowwiring"
 	domainlogs "github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/logfiles"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
@@ -77,9 +78,25 @@ func (c Config) RecordStart(res *Resources, build domainlogs.Build) {
 	}
 }
 
+// CrashReport writes the crash an earlier run left behind into the log beside the index, and HandleError takes
+// what stops it.
+type CrashReport struct {
+	Report      *logsusecase.ReportCrash
+	HandleError window.ErrorHandler
+}
+
+// OpenCrashReport returns the report of the crash of an earlier run, which an application runs before it opens
+// a window.
+func (c Config) OpenCrashReport(res *Resources) CrashReport {
+	record := openRecordLog(c.IndexPath, getLogEntries(res), res.settingFiles.GetLogLevel, GetClock(res))
+	return CrashReport{
+		Report:      logsusecase.NewReportCrash(crashfile.NewBesideIndex(c.IndexPath), record),
+		HandleError: getErrorHandler(c.IndexPath, res),
+	}
+}
+
 func mountLogs(w *windowwiring.Routes, entries *logsusecase.Entries, install pluginInstall, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts) {
 	record := openRecordLog(vaultDeps.IndexPath, entries, settingsDeps.SettingsFiles.GetLogLevel, vaultDeps.Clock)
-	reportError(settingsDeps.HandleError, logsusecase.NewReportCrash(crashfile.NewBesideIndex(vaultDeps.IndexPath), record).Execute())
 	w.Page.Gate.SetCallTrace(vaultDeps.Clock, vaultDeps.RecordLog)
 	install.Endpoints.Lender.Update(func(l *hostendpoint.Lent) { l.Logs = record })
 	watch := logsusecase.NewWatch(entries, logfiles.NewBesideIndex(vaultDeps.IndexPath), vaultDeps.Clock)

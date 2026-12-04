@@ -31,7 +31,7 @@ interface NoteGraphWire {
     readonly direction?: NoteLinkDirectionCode
     readonly relatedTo?: string
   }[]
-  readonly connections: readonly ConnectionWire[]
+  readonly noteConnections: readonly ConnectionWire[]
 }
 
 /**
@@ -116,5 +116,5 @@ export const mapNoteGraph = (answer: NoteGraphWire): NoteGraph => ({
       },
     ]
   }),
-  connections: answer.connections.map((one) => mapConnection(one, '')),
+  noteConnections: answer.noteConnections.map((one) => mapConnection(one, '')),
 })

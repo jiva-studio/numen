@@ -21,14 +21,14 @@ func TestAManifestDeclaresTheTabsFeatureAndCategoryOfThePlugin(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if !slices.Equal(m.Contributes.ListTabKinds(), []string{"plex", "reader:media-player"}) {
-		t.Errorf("tab kinds = %v", m.Contributes.ListTabKinds())
+	if !slices.Equal(m.Contributes.TabKinds.ListKinds(), []string{"plex", "reader:media-player"}) {
+		t.Errorf("tab kinds = %v", m.Contributes.TabKinds.ListKinds())
 	}
-	kind, ok := m.Contributes.GetTabKind("plex")
+	kind, ok := m.Contributes.TabKinds.Get("plex")
 	if !ok || kind.Title != "Plex" || kind.Icon != "waypoints" {
 		t.Errorf("the plex kind = %+v, %v", kind, ok)
 	}
-	if m.Contributes.HasTabKind("deck") || m.Contributes.Feature != "plex graph" || m.Contributes.Category != "views" {
+	if m.Contributes.TabKinds.Has("deck") || m.Contributes.Feature != "plex graph" || m.Contributes.Category != "views" {
 		t.Errorf("contributes = %+v", m.Contributes)
 	}
 }
@@ -41,8 +41,8 @@ func TestATabKindDeclaresTheNotesItOpensAndItsRank(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	deck, _ := m.Contributes.GetTabKind("deck")
-	note, _ := m.Contributes.GetTabKind("note")
+	deck, _ := m.Contributes.TabKinds.Get("deck")
+	note, _ := m.Contributes.TabKinds.Get("note")
 	if deck.When != "target.noteType == 'deck'" || deck.Rank != domain.RankDefault {
 		t.Errorf("the deck kind = %+v, want its condition and the default rank", deck)
 	}

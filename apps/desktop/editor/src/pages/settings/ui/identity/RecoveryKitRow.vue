@@ -8,7 +8,7 @@ import { Download } from '@lucide/vue'
 import { Button, Spinner, Tooltip, useTooltip } from '@numen/ui'
 import { computed } from 'vue'
 import { WORDS as words } from '../../words'
-import SettingRow from '../setting-row/SettingRow.vue'
+import SettingRow from '@/shared/ui/setting-row/SettingRow.vue'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 const props = defineProps<{ problem: string; isBusy: boolean }>()

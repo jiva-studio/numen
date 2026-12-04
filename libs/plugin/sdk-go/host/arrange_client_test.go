@@ -144,17 +144,17 @@ func (a *fakeArrangeHost) OpenVault(
 	return connect.NewResponse(&v1.OpenVaultResponse{Error: a.vaultsError, Detail: a.vaultsDetail}), nil
 }
 
-func newFakeArrangeClient(t *testing.T, a *fakeArrangeHost) *host.Client {
+func newFakeArrangeClient(t *testing.T, a *fakeArrangeHost) *host.Host {
 	t.Helper()
 	server := httptest.NewServer(handler(a))
 	t.Cleanup(server.Close)
-	return host.NewClient(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"})
+	return host.NewHost(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"})
 }
 
 func TestTheClientRenamesANoteAndReadsTheMove(t *testing.T) {
 	a := &fakeArrangeHost{}
 
-	renamed, err := newFakeArrangeClient(t, a).RenameNote(t.Context(), "Danube.md", "Donau")
+	renamed, err := newFakeArrangeClient(t, a).Notes.RenameNote(t.Context(), "Danube.md", "Donau")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +179,7 @@ func TestClientReturnsTheErrorCodeOfARejectedRename(t *testing.T) {
 		v1.ErrorCode_ERROR_CODE_CONFLICT:       host.ErrStale,
 		v1.ErrorCode_ERROR_CODE_INVALID_NAME:   domain.ErrInvalidName,
 	} {
-		_, err := newFakeArrangeClient(t, &fakeArrangeHost{noteError: code}).RenameNote(t.Context(), "Danube.md", "Donau")
+		_, err := newFakeArrangeClient(t, &fakeArrangeHost{noteError: code}).Notes.RenameNote(t.Context(), "Danube.md", "Donau")
 		if !errors.Is(err, want) {
 			t.Errorf("error %s: got %v, want %v", code, err, want)
 		}
@@ -189,7 +189,7 @@ func TestClientReturnsTheErrorCodeOfARejectedRename(t *testing.T) {
 func TestTheClientMovesNotesAndReturnsEachFailure(t *testing.T) {
 	a := &fakeArrangeHost{}
 
-	moves, err := newFakeArrangeClient(t, a).MoveNotes(t.Context(), []string{"Danube.md", "Nowhere.md", "Rivers", "Deltas.md"}, "Rivers")
+	moves, err := newFakeArrangeClient(t, a).Notes.MoveNotes(t.Context(), []string{"Danube.md", "Nowhere.md", "Rivers", "Deltas.md"}, "Rivers")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +212,7 @@ func TestTheClientMovesNotesAndReturnsEachFailure(t *testing.T) {
 }
 
 func TestTheClientRemovesNotesAndReturnsAFolderAsNotANote(t *testing.T) {
-	removals, err := newFakeArrangeClient(t, &fakeArrangeHost{}).RemoveNotes(t.Context(), []string{"Danube.md", "Rivers", "Nowhere.md"})
+	removals, err := newFakeArrangeClient(t, &fakeArrangeHost{}).Notes.RemoveNotes(t.Context(), []string{"Danube.md", "Rivers", "Nowhere.md"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -234,7 +234,7 @@ func TestTheClientRemovesNotesAndReturnsAFolderAsNotANote(t *testing.T) {
 func TestTheClientRunsTheNamedChecks(t *testing.T) {
 	a := &fakeArrangeHost{}
 
-	problems, err := newFakeArrangeClient(t, a).GetProblems(t.Context(), []string{"ambiguous", "dangling"})
+	problems, err := newFakeArrangeClient(t, a).Vaults.GetProblems(t.Context(), []string{"ambiguous", "dangling"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,7 +254,7 @@ func TestTheClientRunsTheNamedChecks(t *testing.T) {
 }
 
 func TestTheClientReadsTheIdentifierOfEachNote(t *testing.T) {
-	notes, err := newFakeArrangeClient(t, &fakeArrangeHost{}).GetNotes(t.Context(), []string{"Danube.md"})
+	notes, err := newFakeArrangeClient(t, &fakeArrangeHost{}).Notes.GetNotes(t.Context(), []string{"Danube.md"})
 
 	if err != nil || notes["Danube.md"].ID != "01JRIVERDANUBE" {
 		t.Errorf("the notes came back as %+v (%v), want Danube.md with id 01JRIVERDANUBE", notes, err)
@@ -262,7 +262,7 @@ func TestTheClientReadsTheIdentifierOfEachNote(t *testing.T) {
 }
 
 func TestTheClientListsTheVaultsAndMarksAMissingFolder(t *testing.T) {
-	known, err := newFakeArrangeClient(t, &fakeArrangeHost{}).GetVaultList(t.Context())
+	known, err := newFakeArrangeClient(t, &fakeArrangeHost{}).Vaults.GetVaultList(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -281,10 +281,10 @@ func TestTheClientChangesTheListOfVaults(t *testing.T) {
 	client := newFakeArrangeClient(t, a)
 	ctx := t.Context()
 
-	added, addErr := client.AddVault(ctx, "/vaults/Seas", "Seas")
-	renamed, renameErr := client.RenameVault(ctx, "v2", "Ponds")
-	folder, removeErr := client.RemoveVault(ctx, "v2")
-	openErr := client.OpenVault(ctx, "v1")
+	added, addErr := client.Vaults.AddVault(ctx, "/vaults/Seas", "Seas")
+	renamed, renameErr := client.Vaults.RenameVault(ctx, "v2", "Ponds")
+	folder, removeErr := client.Vaults.RemoveVault(ctx, "v2")
+	openErr := client.Vaults.OpenVault(ctx, "v1")
 
 	if addErr != nil || added != (domain.Vault{ID: "v3", Name: "Seas", Path: "/vaults/Seas"}) {
 		t.Errorf("the added vault came back as %+v (%v)", added, addErr)
@@ -318,10 +318,10 @@ func TestClientReturnsEachVaultErrorCodeWithTheDetail(t *testing.T) {
 		client := newFakeArrangeClient(t, &fakeArrangeHost{vaultsError: code, vaultsDetail: "vault v2: refused by the core"})
 		ctx := t.Context()
 
-		_, addErr := client.AddVault(ctx, "/vaults/Seas", "")
-		_, renameErr := client.RenameVault(ctx, "v2", "Ponds")
-		_, removeErr := client.RemoveVault(ctx, "v2")
-		openErr := client.OpenVault(ctx, "v2")
+		_, addErr := client.Vaults.AddVault(ctx, "/vaults/Seas", "")
+		_, renameErr := client.Vaults.RenameVault(ctx, "v2", "Ponds")
+		_, removeErr := client.Vaults.RemoveVault(ctx, "v2")
+		openErr := client.Vaults.OpenVault(ctx, "v2")
 
 		for call, err := range map[string]error{"AddVault": addErr, "RenameVault": renameErr, "RemoveVault": removeErr, "OpenVault": openErr} {
 			if !errors.Is(err, want) {
@@ -350,9 +350,9 @@ func TestTheClientReturnsTheCoreMessageOfARejectedFolder(t *testing.T) {
 	const detail = "/Users/river is the user's home directory, and a vault is a folder inside it"
 	server := httptest.NewServer(handler(&addVaultErrorHost{detail: detail}))
 	t.Cleanup(server.Close)
-	client := host.NewClient(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"})
+	client := host.NewHost(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"})
 
-	_, err := client.AddVault(t.Context(), "/Users/river", "")
+	_, err := client.Vaults.AddVault(t.Context(), "/Users/river", "")
 
 	if !errors.Is(err, host.ErrVaultUnreadable) {
 		t.Errorf("AddVault of the home folder returned %v, want ErrVaultUnreadable", err)
@@ -379,9 +379,9 @@ func TestClientReturnsUnsavedChangesWithCoreMessageOfOpen(t *testing.T) {
 	const detail = "open vault v2: the window has unsaved changes and is prompting the user; retry after the prompt closes"
 	server := httptest.NewServer(handler(&openVaultErrorHost{detail: detail}))
 	t.Cleanup(server.Close)
-	client := host.NewClient(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"})
+	client := host.NewHost(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"})
 
-	err := client.OpenVault(t.Context(), "v2")
+	err := client.Vaults.OpenVault(t.Context(), "v2")
 
 	if !errors.Is(err, host.ErrUnsavedChanges) {
 		t.Errorf("OpenVault of a window with unsaved changes returned %v, want ErrUnsavedChanges", err)

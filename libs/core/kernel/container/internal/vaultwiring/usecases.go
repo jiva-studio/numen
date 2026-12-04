@@ -132,7 +132,7 @@ func CreateVaultOpenerWith(c Parts,
 	buffered := &indexnote.BufferedNoteRepository{NoteRepository: db.Notes()}
 	scan := createScan(vaultreader.IdentifiedReaders{Readers: walking, Options: c.Options}, db, c.ChunkPolicy, orphans)
 	return indexing.ConfigureVaultOpener(watcher, scan, buffered, CreateRefresh(c, db, buffered),
-		indexing.NewSweepVersions(c.Readers, db.Sources(), orphans, note.TrashDir))
+		indexing.NewSweepVersions(c.Readers, db.Sources(), orphans, note.TrashDir), c.Writers)
 }
 
 func CreateRefresh(c Parts, db *Index, notes noteport.NoteRepository) indexing.Refresh {

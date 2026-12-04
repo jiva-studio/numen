@@ -21,13 +21,13 @@ const (
 // argumentAddress is the argument of link.import that holds the web address.
 const argumentAddress = "address"
 
-func newCommands(links *link.Links) (*command.Registry, error) {
+func newCommands(links useCases) (*command.Registry, error) {
 	commands := command.New()
 	for id, run := range map[string]command.Run{
-		commandImport:        newImportCommand(links),
-		commandCreateText:    newDownloadTextCommand(links),
-		commandDownloadMedia: newDownloadCopyCommand(links),
-		commandDeleteMedia:   newDeleteCopyCommand(links),
+		commandImport:        newImportCommand(links.notes),
+		commandCreateText:    newDownloadTextCommand(links.notes, links.texts),
+		commandDownloadMedia: newDownloadCopyCommand(links.notes, links.copies),
+		commandDeleteMedia:   newDeleteCopyCommand(links.notes, links.copies),
 	} {
 		// gomutants:disable-next-line BRANCH_IF reason="registering distinct static command IDs on a new registry cannot fail"
 		if err := commands.Add(id, run); err != nil {
@@ -37,9 +37,9 @@ func newCommands(links *link.Links) (*command.Registry, error) {
 	return commands, nil
 }
 
-func newImportCommand(links *link.Links) command.Run {
+func newImportCommand(notes *link.Notes) command.Run {
 	return func(ctx context.Context, req command.Request) (command.Result, error) {
-		found, isFound, err := links.FindOrCreate(ctx, "", "", req.Arguments.GetString(argumentAddress))
+		found, isFound, err := notes.FindOrCreate(ctx, "", "", req.Arguments.GetString(argumentAddress))
 		if err != nil {
 			return command.Result{}, err
 		}
@@ -50,30 +50,30 @@ func newImportCommand(links *link.Links) command.Run {
 	}
 }
 
-func newDownloadTextCommand(links *link.Links) command.Run {
+func newDownloadTextCommand(notes *link.Notes, texts *link.TextFetch) command.Run {
 	return func(ctx context.Context, req command.Request) (command.Result, error) {
-		found, err := links.Read(ctx, req.Path)
+		found, err := notes.Read(ctx, req.Path)
 		if err != nil {
 			return command.Result{}, err
 		}
-		if err := links.StartTextFetch(ctx, found); err != nil {
+		if err := texts.StartTextFetch(ctx, found); err != nil {
 			return command.Result{}, err
 		}
 		return command.Result{Message: "Fetching the text of " + req.Path, OpenedPath: ""}, nil
 	}
 }
 
-func newDownloadCopyCommand(links *link.Links) command.Run {
+func newDownloadCopyCommand(notes *link.Notes, copies *link.MediaCopy) command.Run {
 	return func(ctx context.Context, req command.Request) (command.Result, error) {
 		media, err := getMedia(req.ItemID)
 		if err != nil {
 			return command.Result{}, err
 		}
-		found, err := links.Read(ctx, req.Path)
+		found, err := notes.Read(ctx, req.Path)
 		if err != nil {
 			return command.Result{}, err
 		}
-		size, isStarted, err := links.StartMediaCopy(ctx, found, media)
+		size, isStarted, err := copies.StartMediaCopy(ctx, found, media)
 		if errors.Is(err, link.ErrBeingFetched) {
 			return command.Result{Message: "Already downloading the media of " + req.Path, OpenedPath: ""}, nil
 		}
@@ -87,13 +87,13 @@ func newDownloadCopyCommand(links *link.Links) command.Run {
 	}
 }
 
-func newDeleteCopyCommand(links *link.Links) command.Run {
+func newDeleteCopyCommand(notes *link.Notes, copies *link.MediaCopy) command.Run {
 	return func(ctx context.Context, req command.Request) (command.Result, error) {
-		found, err := links.Read(ctx, req.Path)
+		found, err := notes.Read(ctx, req.Path)
 		if err != nil {
 			return command.Result{}, err
 		}
-		if err := links.DeleteCopy(ctx, found); err != nil {
+		if err := copies.DeleteCopy(ctx, found); err != nil {
 			return command.Result{}, err
 		}
 		return command.Result{Message: "Deleted the media of " + req.Path, OpenedPath: ""}, nil

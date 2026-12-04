@@ -18,9 +18,6 @@ import type {
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(defineProps<SearchableListProps & SearchableListPopupProps>(), {
-  placeholder: 'Search',
-  emptyText: 'Nothing found',
-  pendingText: 'Searching',
   maxRows: 8,
   isFiltered: true,
   isPending: false,

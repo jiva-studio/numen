@@ -74,10 +74,12 @@ func (p *Processes) GetLaunchVars(
 	if err != nil {
 		return nil, fmt.Errorf("launch plugin %s: %w", pluginID, err)
 	}
-	return p.getEnvironmentVars(ctx, pluginID, vaultPath, processPort, token, runtimeVars), nil
+	return p.getEnvironmentVars(ctx, pluginID, vaultPath, processPort, token, runtimeVars)
 }
 
-func (p *Processes) getEnvironmentVars(ctx context.Context, pluginID, vaultPath string, processPort int, token string, runtimeVars []string) []string {
+func (p *Processes) getEnvironmentVars(
+	ctx context.Context, pluginID, vaultPath string, processPort int, token string, runtimeVars []string,
+) ([]string, error) {
 	hostPort, err := p.services.OpenHostEndpoint(ctx)
 	if err != nil {
 		p.report(fmt.Errorf("open host endpoint for plugin %s: %w", pluginID, err))
@@ -85,12 +87,12 @@ func (p *Processes) getEnvironmentVars(ctx context.Context, pluginID, vaultPath 
 	}
 	storageVars, err := p.storage.GetVars(pluginID)
 	if err != nil {
-		p.report(err)
+		return nil, fmt.Errorf("prepare the folders of plugin %s: %w", pluginID, err)
 	}
 	return process.GetPluginVars(pluginID, process.LaunchEnvironment{
 		VaultPath: vaultPath, Port: processPort, HostPort: hostPort, Token: token, RuntimeVars: runtimeVars,
 		StorageVars: storageVars,
-	})
+	}), nil
 }
 
 func (p *Processes) startBuiltIn(ctx context.Context, launch Launch, sup *lifecycle.Supervisor) (transport.Endpoint, error) {
@@ -104,8 +106,11 @@ func (p *Processes) startBuiltIn(ctx context.Context, launch Launch, sup *lifecy
 		return CreateNoEndpoint(), fmt.Errorf("launch plugin %s: %w", plug.Manifest.ID, err)
 	}
 	vars := make(map[string]string)
-	launchVars := p.getEnvironmentVars(ctx, plug.Manifest.ID, launch.VaultPath, 0, token, runtimeVars)
-	for _, entry := range process.SanitizeEnvironment(os.Environ(), launchVars, plug.Manifest.GetDependencyEnvironment()) {
+	launchVars, err := p.getEnvironmentVars(ctx, plug.Manifest.ID, launch.VaultPath, 0, token, runtimeVars)
+	if err != nil {
+		return CreateNoEndpoint(), err
+	}
+	for _, entry := range process.SanitizeEnvironment(os.Environ(), launchVars, plug.Manifest.Dependencies.GetEnvironment(plug.Manifest.Settings)) {
 		name, value, _ := strings.Cut(entry, "=")
 		vars[name] = value
 	}
@@ -117,12 +122,11 @@ func (p *Processes) startBuiltIn(ctx context.Context, launch Launch, sup *lifecy
 	endpoint := transport.Endpoint{Host: "inprocess", Port: 0, Token: token}
 	p.sups.Clients().Add(token, transport.NewInProcessTransport(handler))
 	if err := transport.CheckPluginProtocol(ctx, p.sups.Clients().Get(endpoint), plug.Manifest, endpoint); err != nil {
-		p.sups.Clients().Remove(token)
 		shutdownBuiltIn(ctx, p, endpoint)
 		return CreateNoEndpoint(), err
 	}
 
-	if err := p.sups.AttachInProcess(plug.Manifest.ID, sup, endpoint, launch.Lease, p.clock.Now()); err != nil {
+	if err := p.sups.AttachInProcess(plug.Manifest.ID, sup, launch.Start, endpoint, launch.Lease, p.clock.Now()); err != nil {
 		shutdownBuiltIn(ctx, p, endpoint)
 		return CreateNoEndpoint(), err
 	}
@@ -135,6 +139,7 @@ func shutdownBuiltIn(ctx context.Context, p *Processes, endpoint transport.Endpo
 			p.report(fmt.Errorf("shut down the handler of built-in plugin that was not activated: %w", err))
 		}
 	}
+	p.sups.Clients().Remove(endpoint.Token)
 }
 
 func exportRuntimeVars(ctx context.Context, p *Processes, requirements []manifest.DependencyRequirement) ([]string, error) {

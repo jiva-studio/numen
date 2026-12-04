@@ -109,7 +109,7 @@ func newConnectionServer(host *hostModels) *Server {
 func TestAConnectionSourceReportsTheModelOfTheProfileBeforeAnyTextIsEmbedded(t *testing.T) {
 	host := &hostModels{profile: openAIProfile()}
 	srv := newConnectionServer(host)
-	srv.updateConfig(connectionValues())
+	srv.Update(connectionValues())
 
 	info := getModelInfoOf(t, srv)
 
@@ -127,13 +127,13 @@ func TestAConnectionSourceReportsTheModelOfTheProfileBeforeAnyTextIsEmbedded(t *
 func TestAnotherAddressOrWidthChangesTheModelReported(t *testing.T) {
 	host := &hostModels{profile: openAIProfile()}
 	srv := newConnectionServer(host)
-	srv.updateConfig(connectionValues())
+	srv.Update(connectionValues())
 	before := getModelInfoOf(t, srv)
 
 	moved := openAIProfile()
 	moved.Source = "md.numen.connections.llm/openai-compatible http://127.0.0.1:11434/v1"
 	host.setProfile(moved)
-	srv.updateConfig(connectionValues())
+	srv.Update(connectionValues())
 	if after := getModelInfoOf(t, srv); after.From == before.From || after.Dimensions != before.Dimensions {
 		t.Errorf("another address: from %q to %q, width %d to %d", before.From, after.From, before.Dimensions, after.Dimensions)
 	}
@@ -141,7 +141,7 @@ func TestAnotherAddressOrWidthChangesTheModelReported(t *testing.T) {
 	narrow := moved
 	narrow.Dimensions = 768
 	host.setProfile(narrow)
-	srv.updateConfig(connectionValues())
+	srv.Update(connectionValues())
 	if after := getModelInfoOf(t, srv); after.Dimensions != 768 {
 		t.Errorf("another width: %d, want 768", after.Dimensions)
 	}
@@ -155,8 +155,8 @@ func TestThePrefixesOfTheProfileChangeTheHandlingHash(t *testing.T) {
 	other := &hostModels{profile: prefixed}
 
 	first, second := newConnectionServer(unprefixed), newConnectionServer(other)
-	first.updateConfig(connectionValues())
-	second.updateConfig(connectionValues())
+	first.Update(connectionValues())
+	second.Update(connectionValues())
 
 	if a, b := getModelInfoOf(t, first).Handling, getModelInfoOf(t, second).Handling; a == b || b == "" {
 		t.Errorf("handling %q without prefixes and %q with them, want two different values", a, b)
@@ -172,7 +172,7 @@ func TestTheProfileIsReadOncePerConfiguration(t *testing.T) {
 		openCalls++
 		return host, nil
 	})
-	srv.updateConfig(connectionValues())
+	srv.Update(connectionValues())
 
 	for range 3 {
 		getModelInfoOf(t, srv)
@@ -180,7 +180,7 @@ func TestTheProfileIsReadOncePerConfiguration(t *testing.T) {
 	if got := host.countProfileCalls(); got != 1 {
 		t.Fatalf("the profile was asked for %d times, want 1", got)
 	}
-	srv.updateConfig(connectionValues())
+	srv.Update(connectionValues())
 	getModelInfoOf(t, srv)
 	if got := host.countProfileCalls(); got != 2 {
 		t.Errorf("the profile was asked for %d times after a configuration, want 2", got)
@@ -194,7 +194,7 @@ func TestTheProfileIsReadOncePerConfiguration(t *testing.T) {
 func TestAProfileThatFailedIsAskedForAgain(t *testing.T) {
 	host := &hostModels{profile: openAIProfile(), profileErr: ports.ConnectionError{Err: errors.New("OpenAI: unreachable")}}
 	srv := newConnectionServer(host)
-	srv.updateConfig(connectionValues())
+	srv.Update(connectionValues())
 	if _, err := srv.GetModelInfo(t.Context()); err == nil {
 		t.Fatal("no error while the connection is unreachable")
 	}
@@ -213,7 +213,7 @@ func TestTextsAreEmbeddedWithThePrefixAndTheRoleOfTheirKind(t *testing.T) {
 	profile.QueryPrefix, profile.DocumentPrefix = "query: ", "passage: "
 	host := &hostModels{profile: profile}
 	srv := newConnectionServer(host)
-	srv.updateConfig(connectionValues())
+	srv.Update(connectionValues())
 
 	if _, err := srv.EmbedTexts(t.Context(), model.RoleDocument, []string{"a", "b"}); err != nil {
 		t.Fatal(err)
@@ -237,7 +237,7 @@ func TestTextsAreEmbeddedWithThePrefixAndTheRoleOfTheirKind(t *testing.T) {
 func TestTheVectorsOfTheConnectionAreReturnedInTheOrderOfTheTexts(t *testing.T) {
 	host := &hostModels{profile: openAIProfile()}
 	srv := newConnectionServer(host)
-	srv.updateConfig(connectionValues())
+	srv.Update(connectionValues())
 
 	vectors, err := srv.EmbedTexts(t.Context(), model.RoleDocument, []string{"a", "b", "c"})
 	if err != nil {
@@ -252,7 +252,7 @@ func TestTheVectorsOfTheConnectionAreReturnedInTheOrderOfTheTexts(t *testing.T) 
 func TestVectorsOfAnotherWidthThanTheProfileAreRefused(t *testing.T) {
 	host := &hostModels{profile: openAIProfile(), width: 8}
 	srv := newConnectionServer(host)
-	srv.updateConfig(connectionValues())
+	srv.Update(connectionValues())
 
 	_, err := srv.EmbedTexts(t.Context(), model.RoleDocument, []string{"a"})
 
@@ -270,7 +270,7 @@ func TestFailuresOfTheConnectionAreFailedPreconditionsThatNameTheReason(t *testi
 	failure := ports.ConnectionError{Err: errors.New("OpenRouter: payment required")}
 	host := &hostModels{profile: openAIProfile(), embedErr: failure}
 	srv := newConnectionServer(host)
-	srv.updateConfig(connectionValues())
+	srv.Update(connectionValues())
 
 	_, err := srv.EmbedTexts(t.Context(), model.RoleDocument, []string{"a"})
 
@@ -281,7 +281,7 @@ func TestFailuresOfTheConnectionAreFailedPreconditionsThatNameTheReason(t *testi
 	host.embedErr = nil
 	host.profileErr = failure
 	host.mu.Unlock()
-	srv.updateConfig(connectionValues())
+	srv.Update(connectionValues())
 	if _, err := srv.GetModelInfo(t.Context()); !isPrecondition(err) || !strings.Contains(err.Error(), "payment required") {
 		t.Errorf("model info err = %v, want a failed precondition naming the reason", err)
 	}
@@ -293,7 +293,7 @@ func TestFailuresOfTheConnectionAreFailedPreconditionsThatNameTheReason(t *testi
 func TestACanceledCallKeepsItsContextError(t *testing.T) {
 	host := &hostModels{profile: openAIProfile(), embedErr: context.Canceled}
 	srv := newConnectionServer(host)
-	srv.updateConfig(connectionValues())
+	srv.Update(connectionValues())
 
 	_, err := srv.EmbedTexts(t.Context(), model.RoleDocument, []string{"a"})
 
@@ -306,7 +306,7 @@ func TestACanceledCallKeepsItsContextError(t *testing.T) {
 func TestAFreshInstallStaysOnTheLocalModel(t *testing.T) {
 	host := &hostModels{profile: openAIProfile()}
 	srv := newConnectionServer(host)
-	srv.updateConfig(map[string]string{})
+	srv.Update(map[string]string{})
 
 	info := getModelInfoOf(t, srv)
 
@@ -323,15 +323,15 @@ func TestTheSourceSwitchesBetweenTheLocalModelAndTheConnection(t *testing.T) {
 	host := &hostModels{profile: openAIProfile()}
 	srv := newConnectionServer(host)
 
-	srv.updateConfig(connectionValues())
+	srv.Update(connectionValues())
 	if info := getModelInfoOf(t, srv); info.Name != "text-embedding-3-small" {
 		t.Fatalf("connection: %s", info.Name)
 	}
-	srv.updateConfig(map[string]string{"source": "local", "model": "Xenova/bge-m3"})
+	srv.Update(map[string]string{"source": "local", "model": "Xenova/bge-m3"})
 	if info := getModelInfoOf(t, srv); info.Name != "Xenova/bge-m3" || info.Dimensions != 1024 || info.From == openAIProfile().Source {
 		t.Errorf("local: %+v", info)
 	}
-	srv.updateConfig(connectionValues())
+	srv.Update(connectionValues())
 	if info := getModelInfoOf(t, srv); info.Name != "text-embedding-3-small" {
 		t.Errorf("connection again: %s", info.Name)
 	}
@@ -341,7 +341,7 @@ func TestTheSourceSwitchesBetweenTheLocalModelAndTheConnection(t *testing.T) {
 func TestTheRemovedProviderSettingIsIgnored(t *testing.T) {
 	host := &hostModels{profile: openAIProfile()}
 	srv := newConnectionServer(host)
-	srv.updateConfig(map[string]string{"provider": "openai", "baseUrl": "https://example.org/v1"})
+	srv.Update(map[string]string{"provider": "openai", "baseUrl": "https://example.org/v1"})
 
 	info := getModelInfoOf(t, srv)
 
@@ -358,11 +358,11 @@ func TestTheMockModelServesTheLocalSourceOnly(t *testing.T) {
 	host := &hostModels{profile: openAIProfile()}
 	srv := newConnectionServer(host)
 
-	srv.updateConfig(map[string]string{"source": "local"})
+	srv.Update(map[string]string{"source": "local"})
 	if info := getModelInfoOf(t, srv); info.Name != "mock-embedding" {
 		t.Fatalf("local: %s", info.Name)
 	}
-	srv.updateConfig(connectionValues())
+	srv.Update(connectionValues())
 	if info := getModelInfoOf(t, srv); info.Name != "text-embedding-3-small" {
 		t.Errorf("connection: %s", info.Name)
 	}
@@ -370,7 +370,7 @@ func TestTheMockModelServesTheLocalSourceOnly(t *testing.T) {
 
 func TestAHostThatCannotBeReachedIsReportedWhenTheModelIsRead(t *testing.T) {
 	srv := newEmbeddingServerWith(func() (ports.Models, error) { return nil, errors.New("no host") })
-	srv.updateConfig(connectionValues())
+	srv.Update(connectionValues())
 
 	_, err := srv.GetModelInfo(t.Context())
 
@@ -379,7 +379,7 @@ func TestAHostThatCannotBeReachedIsReportedWhenTheModelIsRead(t *testing.T) {
 	}
 
 	nilOpenSrv := newEmbeddingServerWith(nil)
-	nilOpenSrv.updateConfig(connectionValues())
+	nilOpenSrv.Update(connectionValues())
 	if _, err := nilOpenSrv.GetModelInfo(t.Context()); err == nil || !strings.Contains(err.Error(), "not available") || !isPrecondition(err) {
 		t.Errorf("nilOpenSrv err = %v", err)
 	}
@@ -392,7 +392,7 @@ func TestTheChunkSettingsApplyToTheConnection(t *testing.T) {
 	srv := newConnectionServer(host)
 	values := map[string]string{"minChunkLength": "120", "chunkTokens": "20000"}
 	maps.Copy(values, connectionValues())
-	srv.updateConfig(values)
+	srv.Update(values)
 
 	info := getModelInfoOf(t, srv)
 
@@ -404,14 +404,16 @@ func TestTheChunkSettingsApplyToTheConnection(t *testing.T) {
 // The model of the connection runs elsewhere: the local model is not loaded for it.
 func TestTheConnectionSourceNeverOpensTheLocalModel(t *testing.T) {
 	host := &hostModels{profile: openAIProfile()}
-	srv := newConnectionServer(host)
-	srv.queue = nil
 	isOpened := false
-	srv.open = func(context.Context, model.ModelInfo, model.LocalModel) (ports.Embedder, error) {
-		isOpened = true
-		return funcEmbedder{embed: nil}, nil
-	}
-	srv.updateConfig(connectionValues())
+	srv := newServerWith(func(p *Ports) {
+		p.OpenModels = func() (ports.Models, error) { return host, nil }
+		p.Queue = nil
+		p.OpenLocal = func(context.Context, model.ModelInfo, model.LocalModel) (ports.Embedder, error) {
+			isOpened = true
+			return funcEmbedder{embed: nil}, nil
+		}
+	})
+	srv.Update(connectionValues())
 
 	if _, err := srv.EmbedTexts(t.Context(), model.RoleDocument, []string{"a"}); err != nil {
 		t.Fatal(err)
@@ -427,7 +429,7 @@ func TestTheConnectionSourceNeverOpensTheLocalModel(t *testing.T) {
 func TestAProfileThatArrivesAfterTheCallerStoppedWaitingIsUsedByTheNextCall(t *testing.T) {
 	host := &hostModels{profile: openAIProfile(), hold: make(chan struct{})}
 	srv := newConnectionServer(host)
-	srv.updateConfig(connectionValues())
+	srv.Update(connectionValues())
 
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
@@ -445,14 +447,14 @@ func TestAProfileThatArrivesAfterTheCallerStoppedWaitingIsUsedByTheNextCall(t *t
 	canceledFetch := make(chan struct{})
 	cancelHost := &cancelableProfileHost{started: make(chan struct{}), canceled: canceledFetch}
 	cancelSrv := newEmbeddingServerWith(func() (ports.Models, error) { return cancelHost, nil })
-	cancelSrv.updateConfig(connectionValues())
+	cancelSrv.Update(connectionValues())
 	firstErr := make(chan error, 1)
 	go func() {
 		_, err := cancelSrv.GetModelInfo(t.Context())
 		firstErr <- err
 	}()
 	<-cancelHost.started
-	cancelSrv.updateConfig(connectionValues())
+	cancelSrv.Update(connectionValues())
 	<-canceledFetch
 	if err := <-firstErr; !errors.Is(err, context.Canceled) {
 		t.Fatalf("first fetch after reset err = %v, want context.Canceled", err)
@@ -483,7 +485,7 @@ func TestAConnectionRecipeIgnoresTheTokenizerVersion(t *testing.T) {
 	prefixed.QueryPrefix, prefixed.DocumentPrefix = "query: ", "passage: "
 	srv := newConnectionServer(&hostModels{profile: prefixed})
 	t.Cleanup(func() { closeServer(t, srv) })
-	srv.updateConfig(connectionValues())
+	srv.Update(connectionValues())
 	if _, err := srv.EmbedTexts(t.Context(), model.RoleDocument, []string{"a note"}); err != nil {
 		t.Fatal(err)
 	}

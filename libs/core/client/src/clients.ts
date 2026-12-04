@@ -10,7 +10,7 @@ import {
   ContributionService,
   ErrorCode as ProtoErrorCode,
   FileService,
-  FolderDialogService,
+  FileDialogService,
   FlushResult,
   IdentityService,
   KeyFileService,
@@ -50,8 +50,8 @@ export const createWorkspaceRpc = (transport: Transport) =>
 export const createFileRpc = (transport: Transport) => createClient(FileService, transport)
 export const createSearchRpc = (transport: Transport) => createClient(SearchService, transport)
 export const createVaultsRpc = (transport: Transport) => createClient(VaultsService, transport)
-export const createFolderDialogRpc = (transport: Transport) =>
-  createClient(FolderDialogService, transport)
+export const createFileDialogRpc = (transport: Transport) =>
+  createClient(FileDialogService, transport)
 export const createSettingsRpc = (transport: Transport) => createClient(SettingsService, transport)
 export const createWindowRpc = (transport: Transport) => createClient(WindowService, transport)
 export const createThemeRpc = (transport: Transport) => createClient(ThemeService, transport)

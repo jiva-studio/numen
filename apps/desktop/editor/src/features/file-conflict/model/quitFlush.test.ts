@@ -732,4 +732,31 @@ describe('a handler that fails', () => {
 
     expect(fakeCore.reportedResults.at(-1)).toEqual({ token: '2', result: 'written' })
   })
+
+  it('reports the state of the new flush after a failed one', async () => {
+    const mockStream = createMockStream()
+    const fakeCore = createFakeCore(mockStream.read)
+    const going = createFileFlush(fakeCore.core)
+    let calls = 0
+    let finishWrite: () => void = () => undefined
+    going.addHandler(async () => {
+      calls += 1
+      if (calls === 1) throw new Error('the buffer would not write')
+      await new Promise<void>((done) => {
+        finishWrite = done
+      })
+    })
+    going.start().catch(rethrow)
+    mockStream.send({ token: '1', flush: true })
+    await settle()
+
+    mockStream.send({ token: '2', flush: true })
+    await settle()
+    const underSecond = () => fakeCore.reportedResults.filter((one) => one.token === '2')
+
+    expect(underSecond()).toEqual([])
+    finishWrite()
+    await settle()
+    expect(underSecond()).toEqual([{ token: '2', result: 'written' }])
+  })
 })

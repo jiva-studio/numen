@@ -34,7 +34,7 @@ func TestListOpenShares_Execute(t *testing.T) {
 		env.shares.summaries = append(env.shares.summaries, domainshare.Summary{ShareRootID: closed, VaultID: env.remote, HeadVersion: 2})
 		env.shares.logs[hex.EncodeToString(closed)] = []*domainshare.LogEntry{created, ended}
 
-		listed, err := NewListOpenShares(env.deps, fakeVaultLister{vaults: []domain.Vault{{ID: unitShareVault}}}).Execute(t.Context())
+		listed, err := NewListOpenShares(env.deps.wire(), fakeVaultLister{vaults: []domain.Vault{{ID: unitShareVault}}}).Execute(t.Context())
 		if err != nil {
 			t.Fatalf("Execute err = %v", err)
 		}
@@ -46,7 +46,7 @@ func TestListOpenShares_Execute(t *testing.T) {
 	t.Run("lists nothing for a vault with no shares", func(t *testing.T) {
 		t.Parallel()
 		env := newShareEnv(t)
-		listed, err := NewListOpenShares(env.deps, fakeVaultLister{vaults: []domain.Vault{{ID: unitShareVault}}}).Execute(t.Context())
+		listed, err := NewListOpenShares(env.deps.wire(), fakeVaultLister{vaults: []domain.Vault{{ID: unitShareVault}}}).Execute(t.Context())
 		if err != nil || listed == nil || len(listed) != 0 {
 			t.Fatalf("got (%+v, %v), want an empty list", listed, err)
 		}
@@ -55,11 +55,11 @@ func TestListOpenShares_Execute(t *testing.T) {
 	t.Run("propagates the errors of the vaults and of the shares", func(t *testing.T) {
 		t.Parallel()
 		env := newShareEnv(t)
-		if _, err := NewListOpenShares(env.deps, fakeVaultLister{err: sentinel}).Execute(t.Context()); !errors.Is(err, sentinel) {
+		if _, err := NewListOpenShares(env.deps.wire(), fakeVaultLister{err: sentinel}).Execute(t.Context()); !errors.Is(err, sentinel) {
 			t.Fatalf("vaults err = %v, want %v", err, sentinel)
 		}
 		env.shares.listErr = sentinel
-		if _, err := NewListOpenShares(env.deps, fakeVaultLister{vaults: []domain.Vault{{ID: unitShareVault}}}).Execute(t.Context()); !errors.Is(err, sentinel) {
+		if _, err := NewListOpenShares(env.deps.wire(), fakeVaultLister{vaults: []domain.Vault{{ID: unitShareVault}}}).Execute(t.Context()); !errors.Is(err, sentinel) {
 			t.Fatalf("shares err = %v, want %v", err, sentinel)
 		}
 	})

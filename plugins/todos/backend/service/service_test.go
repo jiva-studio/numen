@@ -22,14 +22,13 @@ import (
 	"github.com/jiva-studio/numen/plugins/todos/backend/ports"
 	"github.com/jiva-studio/numen/plugins/todos/backend/testsupport"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/complete"
-	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/index"
 )
 
 const today = "2026-11-14"
 
 type app struct {
 	vault *hosttest.Vault
-	index *index.Index
+	index testsupport.Tasks
 	web   *httptest.Server
 }
 
@@ -48,12 +47,13 @@ func startWithWriter(t *testing.T, notes map[string]string, getWriter func(*host
 	if getWriter != nil {
 		writer = getWriter(vault)
 	}
-	tasks := testsupport.NewIndex(vault, vault, vault)
+	tasks := testsupport.NewTasks(vault, vault, vault)
 	if err := tasks.Scan(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	handler, err := server.NewLinkedHandler(map[string]string{"NUMEN_PLUGIN_TOKEN": "plugin-token"}, func(s *server.Server) error {
-		return mount(t.Context(), s, tasks, complete.New(vault, writer, tasks, ports.NewWriteLock()), fakeLog{})
+		indexed := taskIndex{scanner: tasks.Scanner, query: tasks.Query}
+		return mount(t.Context(), s, indexed, complete.New(vault, writer, tasks.Scanner, ports.NewWriteLock()), fakeLog{})
 	})
 	if err != nil {
 		t.Fatal(err)

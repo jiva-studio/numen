@@ -565,3 +565,23 @@ func TestReadPartsPaginationAndCorrectWindows(t *testing.T) {
 		t.Errorf("correctScan error = %d, %v", uncorr, err)
 	}
 }
+
+func TestFailuresOfOnePathInTwoVaultsAreShownAsTwoTasks(t *testing.T) {
+	s := newScene(t)
+	scan := s.holdScan(t)
+	chemistry := hosttest.New("Chemistry")
+	s.vault.LinkBeside(chemistry)
+	s.texts.With("Chemistry").WriteFile(scanPath, []byte("the scan"))
+	s.model.failure = errors.New("the model is away")
+
+	if _, err := s.run.Proofread(t.Context(), Request{Vault: "Physics", Path: scanPath, Source: scan.GetID()}); !errors.Is(err, s.model.failure) {
+		t.Fatalf("the proofreading in Physics returned %v, want the model's failure", err)
+	}
+	if _, err := s.run.Proofread(t.Context(), Request{Vault: "Chemistry", Path: scanPath}); !errors.Is(err, errNoText) {
+		t.Fatalf("the proofreading in Chemistry returned %v, want %v", err, errNoText)
+	}
+
+	if tasks := s.queue.ListTasks(); len(tasks) != 2 {
+		t.Errorf("the queue shows %+v, want one failed task for %s in each vault", tasks, scanPath)
+	}
+}

@@ -15,11 +15,11 @@ func TestMarkStaleKeepsTheFirstStaleTime(t *testing.T) {
 	w.runDueSearches(t)
 
 	firstMark := w.clock.Advance(time.Minute)
-	if err := w.runner.MarkStale(t.Context(), testVault); err != nil {
+	if err := w.batch.MarkStale(t.Context(), testVault); err != nil {
 		t.Fatal(err)
 	}
 	w.clock.Advance(4 * time.Minute)
-	if err := w.runner.MarkStale(t.Context(), testVault); err != nil {
+	if err := w.batch.MarkStale(t.Context(), testVault); err != nil {
 		t.Fatal(err)
 	}
 
@@ -31,7 +31,7 @@ func TestMarkStaleKeepsTheFirstStaleTime(t *testing.T) {
 func TestMarkStaleCreatesNoCache(t *testing.T) {
 	w := newWorld(t, 10)
 
-	if err := w.runner.MarkStale(t.Context(), testVault); err != nil {
+	if err := w.batch.MarkStale(t.Context(), testVault); err != nil {
 		t.Fatal(err)
 	}
 
@@ -59,11 +59,11 @@ func TestStaleMarkPersistsAcrossRunners(t *testing.T) {
 	w.runDueSearches(t)
 	w.addWinterNote()
 	w.clock.Advance(time.Minute)
-	if err := w.runner.MarkStale(t.Context(), testVault); err != nil {
+	if err := w.batch.MarkStale(t.Context(), testVault); err != nil {
 		t.Fatal(err)
 	}
 
-	w.runner = w.newRunner()
+	w.startRunner()
 	w.clock.Set(getStartTime().Add(10 * time.Minute))
 	w.runDueSearches(t)
 
@@ -133,10 +133,10 @@ func TestHostFailureKeepsTheLastGoodResults(t *testing.T) {
 
 	w.host.setFailure(errors.New("the search of the host stopped"))
 	failedAt := w.clock.Advance(time.Minute)
-	if err := w.runner.MarkStale(t.Context(), testVault); err != nil {
+	if err := w.batch.MarkStale(t.Context(), testVault); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.runner.RunDue(t.Context(), testVault); err != nil {
+	if err := w.batch.RunDue(t.Context(), testVault); err != nil {
 		t.Logf("RunDue = %v", err)
 	}
 

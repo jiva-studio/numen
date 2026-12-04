@@ -53,19 +53,19 @@ type linksCalls interface {
 
 // connectionsCalls are the calls the Connections part answers: it reads and changes the relationship between two notes.
 type connectionsCalls interface {
-	GetConnection(
-		ctx context.Context, r *connect.Request[v1.GetConnectionRequest],
-	) (*connect.Response[v1.GetConnectionResponse], error)
-	SaveConnection(
-		ctx context.Context, r *connect.Request[v1.SaveConnectionRequest],
-	) (*connect.Response[v1.SaveConnectionResponse], error)
-	DeleteConnectionSide(
-		ctx context.Context, r *connect.Request[v1.DeleteConnectionSideRequest],
-	) (*connect.Response[v1.DeleteConnectionSideResponse], error)
-	DeleteConnection(
-		ctx context.Context, r *connect.Request[v1.DeleteConnectionRequest],
-	) (*connect.Response[v1.DeleteConnectionResponse], error)
-	CreateConnectionSide(
-		ctx context.Context, r *connect.Request[v1.CreateConnectionSideRequest],
-	) (*connect.Response[v1.CreateConnectionSideResponse], error)
+	GetNoteConnection(
+		ctx context.Context, r *connect.Request[v1.GetNoteConnectionRequest],
+	) (*connect.Response[v1.GetNoteConnectionResponse], error)
+	SaveNoteConnection(
+		ctx context.Context, r *connect.Request[v1.SaveNoteConnectionRequest],
+	) (*connect.Response[v1.SaveNoteConnectionResponse], error)
+	DeleteNoteConnectionSide(
+		ctx context.Context, r *connect.Request[v1.DeleteNoteConnectionSideRequest],
+	) (*connect.Response[v1.DeleteNoteConnectionSideResponse], error)
+	DeleteNoteConnection(
+		ctx context.Context, r *connect.Request[v1.DeleteNoteConnectionRequest],
+	) (*connect.Response[v1.DeleteNoteConnectionResponse], error)
+	CreateNoteConnectionSide(
+		ctx context.Context, r *connect.Request[v1.CreateNoteConnectionSideRequest],
+	) (*connect.Response[v1.CreateNoteConnectionSideResponse], error)
 }

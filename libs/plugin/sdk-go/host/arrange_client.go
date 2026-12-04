@@ -63,8 +63,8 @@ func readVault(v *v1.Vault) domain.Vault {
 	return domain.Vault{ID: domain.VaultID(v.GetId()), Name: v.GetName(), Path: v.GetPath(), ManagedBy: v.GetManagedBy()}
 }
 
-func (c *Client) RenameNote(ctx context.Context, path, title string) (NoteRename, error) {
-	res, err := c.notes.RenameNote(ctx, request(c, &v1.HostNoteServiceRenameNoteRequest{Path: path, Title: title}))
+func (c *NoteClient) RenameNote(ctx context.Context, path, title string) (NoteRename, error) {
+	res, err := c.notes.RenameNote(ctx, request(c.vault, &v1.HostNoteServiceRenameNoteRequest{Path: path, Title: title}))
 	if err != nil {
 		return NoteRename{}, readError(err)
 	}
@@ -84,8 +84,8 @@ func (c *Client) RenameNote(ctx context.Context, path, title string) (NoteRename
 	return out, nil
 }
 
-func (c *Client) MoveNotes(ctx context.Context, paths []string, folder string) ([]NoteMove, error) {
-	res, err := c.notes.MoveNotes(ctx, request(c, &v1.HostNoteServiceMoveNotesRequest{Paths: paths, Folder: folder}))
+func (c *NoteClient) MoveNotes(ctx context.Context, paths []string, folder string) ([]NoteMove, error) {
+	res, err := c.notes.MoveNotes(ctx, request(c.vault, &v1.HostNoteServiceMoveNotesRequest{Paths: paths, Folder: folder}))
 	if err != nil {
 		return nil, readError(err)
 	}
@@ -103,8 +103,8 @@ func (c *Client) MoveNotes(ctx context.Context, paths []string, folder string) (
 	return out, nil
 }
 
-func (c *Client) RemoveNotes(ctx context.Context, paths []string) ([]NoteRemoval, error) {
-	res, err := c.notes.RemoveNotes(ctx, request(c, &v1.HostNoteServiceRemoveNotesRequest{Paths: paths}))
+func (c *NoteClient) RemoveNotes(ctx context.Context, paths []string) ([]NoteRemoval, error) {
+	res, err := c.notes.RemoveNotes(ctx, request(c.vault, &v1.HostNoteServiceRemoveNotesRequest{Paths: paths}))
 	if err != nil {
 		return nil, readError(err)
 	}
@@ -123,8 +123,8 @@ func (c *Client) RemoveNotes(ctx context.Context, paths []string) ([]NoteRemoval
 	return out, nil
 }
 
-func (c *Client) GetProblems(ctx context.Context, checks []string) (VaultProblems, error) {
-	res, err := c.vaults.ListVaultProblems(ctx, request(c, &v1.ListVaultProblemsRequest{Checks: checks}))
+func (c *VaultClient) GetProblems(ctx context.Context, checks []string) (VaultProblems, error) {
+	res, err := c.vaults.ListVaultProblems(ctx, request(c.vault, &v1.ListVaultProblemsRequest{Checks: checks}))
 	if err != nil {
 		return VaultProblems{}, readError(err)
 	}
@@ -144,8 +144,8 @@ func (c *Client) GetProblems(ctx context.Context, checks []string) (VaultProblem
 	return VaultProblems{Checks: res.Msg.GetChecks(), Found: found}, nil
 }
 
-func (c *Client) GetVaultList(ctx context.Context) ([]VaultEntry, error) {
-	res, err := c.list.ListVaults(ctx, request(c, &v1.ListVaultsRequest{}))
+func (c *VaultClient) GetVaultList(ctx context.Context) ([]VaultEntry, error) {
+	res, err := c.list.ListVaults(ctx, request(c.vault, &v1.ListVaultsRequest{}))
 	if err != nil {
 		return nil, readError(err)
 	}
@@ -159,14 +159,14 @@ func (c *Client) GetVaultList(ctx context.Context) ([]VaultEntry, error) {
 	return out, nil
 }
 
-func (c *Client) AddVault(ctx context.Context, root, name string) (domain.Vault, error) {
+func (c *VaultClient) AddVault(ctx context.Context, root, name string) (domain.Vault, error) {
 	return c.AddManagedVault(ctx, root, name, "")
 }
 
 // AddManagedVault is AddVault for a vault that only the plugin with the id managedBy writes. The id is the id of
 // this plugin, and the plugin needs the permission vault:manage.
-func (c *Client) AddManagedVault(ctx context.Context, root, name, managedBy string) (domain.Vault, error) {
-	res, err := c.list.AddVault(ctx, request(c, &v1.AddVaultRequest{Path: root, Name: name, ManagedBy: managedBy}))
+func (c *VaultClient) AddManagedVault(ctx context.Context, root, name, managedBy string) (domain.Vault, error) {
+	res, err := c.list.AddVault(ctx, request(c.vault, &v1.AddVaultRequest{Path: root, Name: name, ManagedBy: managedBy}))
 	if err != nil {
 		return domain.Vault{}, readError(err)
 	}
@@ -176,8 +176,8 @@ func (c *Client) AddManagedVault(ctx context.Context, root, name, managedBy stri
 	return readVault(res.Msg.GetVault()), nil
 }
 
-func (c *Client) RenameVault(ctx context.Context, id domain.VaultID, name string) (domain.Vault, error) {
-	res, err := c.list.RenameVault(ctx, request(c, &v1.RenameVaultRequest{Id: string(id), Name: name}))
+func (c *VaultClient) RenameVault(ctx context.Context, id domain.VaultID, name string) (domain.Vault, error) {
+	res, err := c.list.RenameVault(ctx, request(c.vault, &v1.RenameVaultRequest{Id: string(id), Name: name}))
 	if err != nil {
 		return domain.Vault{}, readError(err)
 	}
@@ -187,8 +187,8 @@ func (c *Client) RenameVault(ctx context.Context, id domain.VaultID, name string
 	return readVault(res.Msg.GetVault()), nil
 }
 
-func (c *Client) RemoveVault(ctx context.Context, id domain.VaultID) (string, error) {
-	res, err := c.list.RemoveVault(ctx, request(c, &v1.RemoveVaultRequest{Id: string(id)}))
+func (c *VaultClient) RemoveVault(ctx context.Context, id domain.VaultID) (string, error) {
+	res, err := c.list.RemoveVault(ctx, request(c.vault, &v1.RemoveVaultRequest{Id: string(id)}))
 	if err != nil {
 		return "", readError(err)
 	}
@@ -198,23 +198,23 @@ func (c *Client) RemoveVault(ctx context.Context, id domain.VaultID) (string, er
 	return res.Msg.GetPath(), nil
 }
 
-func (c *Client) OpenVault(ctx context.Context, id domain.VaultID) error {
-	res, err := c.list.OpenVault(ctx, request(c, &v1.OpenVaultRequest{Id: string(id)}))
+func (c *VaultClient) OpenVault(ctx context.Context, id domain.VaultID) error {
+	res, err := c.list.OpenVault(ctx, request(c.vault, &v1.OpenVaultRequest{Id: string(id)}))
 	if err != nil {
 		return readError(err)
 	}
 	return getVaultsError(res.Msg.GetError(), res.Msg.GetDetail())
 }
 
-func (c *Client) AddLinks(ctx context.Context, additions []LinkAddition) ([]LinkResult, error) {
+func (c *LinkClient) AddLinks(ctx context.Context, additions []LinkAddition) ([]LinkResult, error) {
 	links := make([]*v1.HostLinkAddition, len(additions))
 	for i, one := range additions {
 		links[i] = &v1.HostLinkAddition{
 			From: one.From, Baseline: writeFileStat(one.Baseline), To: one.Link.Target.GetWritten(),
-			Role: writeRole(one.Link.Role), Type: one.Link.Type, Label: one.Link.Label, Note: one.Link.Why,
+			Role: writeRole(one.Link.Role), Type: one.Link.Type, Label: one.Link.Label, Note: one.Link.Note,
 		}
 	}
-	res, err := c.links.AddLinks(ctx, request(c, &v1.HostLinkServiceAddLinksRequest{Links: links}))
+	res, err := c.links.AddLinks(ctx, request(c.vault, &v1.HostLinkServiceAddLinksRequest{Links: links}))
 	if err != nil {
 		return nil, readError(err)
 	}
@@ -232,15 +232,15 @@ func (c *Client) AddLinks(ctx context.Context, additions []LinkAddition) ([]Link
 	return out, nil
 }
 
-func (c *Client) UpdateLinks(
+func (c *LinkClient) UpdateLinks(
 	ctx context.Context, from string, to domain.Address, change domain.Link, baseline domain.FileStat,
 ) (domain.FileStat, error) {
 	if err := checkRole(change.Role); err != nil {
 		return domain.FileStat{}, err
 	}
-	res, err := c.links.UpdateLinks(ctx, request(c, &v1.HostLinkServiceUpdateLinksRequest{
+	res, err := c.links.UpdateLinks(ctx, request(c.vault, &v1.HostLinkServiceUpdateLinksRequest{
 		From: from, To: to.GetWritten(), Baseline: writeFileStat(baseline),
-		Role: writeRole(change.Role), Type: change.Type, Label: change.Label, Note: change.Why,
+		Role: writeRole(change.Role), Type: change.Type, Label: change.Label, Note: change.Note,
 	}))
 	if err != nil {
 		return domain.FileStat{}, readError(err)
@@ -251,13 +251,13 @@ func (c *Client) UpdateLinks(
 	return readFileStat(res.Msg.GetStat()), nil
 }
 
-func (c *Client) RemoveLinks(
+func (c *LinkClient) RemoveLinks(
 	ctx context.Context, from string, to domain.Address, role domain.LinkRole, baseline domain.FileStat,
 ) (domain.FileStat, error) {
 	if err := checkRole(role); err != nil {
 		return domain.FileStat{}, err
 	}
-	res, err := c.links.RemoveLinks(ctx, request(c, &v1.HostLinkServiceRemoveLinksRequest{
+	res, err := c.links.RemoveLinks(ctx, request(c.vault, &v1.HostLinkServiceRemoveLinksRequest{
 		From: from, To: to.GetWritten(), Baseline: writeFileStat(baseline), Role: writeRole(role),
 	}))
 	if err != nil {

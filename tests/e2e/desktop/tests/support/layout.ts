@@ -3,7 +3,7 @@
  * the gestures they make in the window.
  */
 import { expect, type APIRequestContext, type Locator, type Page } from 'playwright/test'
-import { callRPC, getConnection, createNote, writeNote, destroyNote } from './vault.js'
+import { callRPC, getNoteConnection, createNote, writeNote, destroyNote } from './vault.js'
 
 /** Creates a note of that title in the folder holding the body given, and returns its path. */
 export const createNoteWithBody = async (
@@ -23,7 +23,7 @@ export const getConnectionSides = async (
   first: string,
   second: string,
 ): Promise<{ first: boolean; second: boolean }> => {
-  const connection = await getConnection(request, first, second)
+  const connection = await getNoteConnection(request, first, second)
   return { first: connection.firstSide !== undefined, second: connection.secondSide !== undefined }
 }
 

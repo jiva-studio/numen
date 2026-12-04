@@ -13,6 +13,7 @@ import (
 	connectionusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection/modelcalltest"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchquery/searchquerytest"
+	"github.com/jiva-studio/numen/libs/shared/rerank"
 )
 
 const rerankAddress = "https://rerank.test/v1"
@@ -35,7 +36,7 @@ func newRerankingQuery(t *testing.T) stubSession {
 	t.Helper()
 	w := modelcalltest.New()
 	reranker := w.AddReranker(t, "Harbor reranker", rerankAddress)
-	w.Rows.Set(settingsdomain.AppOwner, modelcalltest.RerankOperation, connection.Row{ConnectionID: reranker.ID, Options: map[string]string{"model": "rerank-small"}})
+	w.Rows.Set(settingsdomain.AppOwner, rerank.Operation, connection.Row{ConnectionID: reranker.ID, Options: map[string]string{"model": "rerank-small"}})
 	w.Provider.Answer(rerankAddress, answerEachPassage)
 	return newQuerySession(t, func(db *index.DB, deps *searchquerytest.Deps) {
 		deps.Stages.Calls = connectionusecase.NewCalls(

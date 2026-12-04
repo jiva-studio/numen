@@ -138,7 +138,7 @@ func TestLinkAddSendsOneHostCallPerNoteAndWritesNoFile(t *testing.T) {
 	if first.From != "Rocks/Basalt.md" || !isSameBaseline(first.Baseline, basaltStat) {
 		t.Errorf("the first addition is from %s against %+v, want Rocks/Basalt.md against %+v", first.From, first.Baseline, basaltStat)
 	}
-	if l := first.Link; l.Target.Value != "Fossils" || l.Role != domain.RoleJump || l.Type != "source" || l.Label != "older" || l.Why != "shells in the lava" {
+	if l := first.Link; l.Target.Value != "Fossils" || l.Role != domain.RoleJump || l.Type != "source" || l.Label != "older" || l.Note != "shells in the lava" {
 		t.Errorf("the first link is %+v, want a jump to Fossils of type source labeled older with its note", l)
 	}
 	if second := calls.additions[0][1]; second.From != "Minerals.md" || second.Link.Target.Value != "Granite" || second.Link.Role != domain.RoleChild {
@@ -254,7 +254,7 @@ func TestLinkUpdateSendsTheChangeToTheHostAndWritesNoFile(t *testing.T) {
 	if got.From != "Rocks/Basalt.md" || got.To.Value != "Minerals" || !isSameBaseline(got.Baseline, stat) {
 		t.Errorf("UpdateLinks got from %s to %+v against %+v, want Rocks/Basalt.md to Minerals against %+v", got.From, got.To, got.Baseline, stat)
 	}
-	if c := got.Change; c.Role != domain.RoleRef || c.Type != "source" || c.Label != "made of" || c.Why != "its crystals" {
+	if c := got.Change; c.Role != domain.RoleRef || c.Type != "source" || c.Label != "made of" || c.Note != "its crystals" {
 		t.Errorf("the change is %+v, want role ref, type source, label made of and its note", c)
 	}
 	if out.Path != "Rocks/Basalt.md" || out.Fingerprint == "" {
@@ -386,6 +386,6 @@ func TestLinkRemoveRejectsAnUnknownRoleBeforeCallingTheHost(t *testing.T) {
 func (l linkHostVault) vaults() func(domain.VaultID) service.Vault {
 	return func(id domain.VaultID) service.Vault {
 		on := l.With(id)
-		return service.Vault{Files: on, Writer: on, Index: on, Notes: on, Links: on, Arranger: on, Editor: on, Selector: on}
+		return service.Vault{Files: on, Writer: on, Index: on, Notes: on, Links: on, Arranger: on, Problems: on, Editor: on, Selector: on}
 	}
 }

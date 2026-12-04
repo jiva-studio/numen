@@ -38,6 +38,13 @@ type Flusher interface {
 	Execute(ctx context.Context) bool
 }
 
+// FinalFlush has every page write what only it holds for the close of the window, and reports, without
+// waiting for a flush that runs, whether one has written every page.
+type FinalFlush interface {
+	Execute(ctx context.Context) bool
+	IsClosed() bool
+}
+
 // Closer stops the passes behind the vault and closes what the window holds open.
 type Closer interface {
 	Execute(ctx context.Context) error
@@ -51,7 +58,7 @@ type Importer interface {
 // Lifecycle switches, flushes and closes an open window.
 type Lifecycle struct {
 	Show          Shower
-	Flush         Flusher
+	Flush         FinalFlush
 	FlushKeepOpen Flusher
 	Close         Closer
 }
@@ -143,6 +150,12 @@ func (o *Installation) FlushPending(ctx context.Context) bool {
 // stays. It returns false when a page holds work that needs user confirmation.
 func (o *Installation) FlushPendingKeepOpen(ctx context.Context) bool {
 	return o.lifecycle.FlushKeepOpen.Execute(ctx)
+}
+
+// CanQuit reports whether the window has flushed for its close, so the application may quit. It does
+// not wait for a flush that runs.
+func (o *Installation) CanQuit() bool {
+	return o.lifecycle.Flush.IsClosed()
 }
 
 // WaitForFlush waits for every page to write its pending data. The wait is on

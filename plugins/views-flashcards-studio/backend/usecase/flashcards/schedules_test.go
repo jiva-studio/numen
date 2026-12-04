@@ -464,48 +464,6 @@ func TestACardFallingOnADayAtNoneOfTheLoadExistsOver(t *testing.T) {
 	}
 }
 
-type mockScheduler struct {
-	name string
-}
-
-func (m mockScheduler) GetName() string { return m.name }
-func (m mockScheduler) Next(s review.Schedule, pos time.Time, _ review.Rating) review.Schedule {
-	s.Last = pos
-	s.Due = pos.Add(24 * time.Hour)
-	s.Reps++
-	return s
-}
-func (m mockScheduler) ComputeEndings(s review.Schedule, pos time.Time) (good, again review.Schedule) {
-	good = m.Next(s, pos, review.Good)
-	again = m.Next(s, pos, review.Again)
-	return good, again
-}
-func (m mockScheduler) IsSpaced(_ review.Schedule) bool { return true }
-
-type mockAlgorithm struct {
-	calledWith []float64
-}
-
-func (m *mockAlgorithm) GetName() string { return "mock-algo" }
-func (m *mockAlgorithm) CreateScheduler(retention float64) review.Scheduler {
-	m.calledWith = append(m.calledWith, retention)
-	return mockScheduler{name: "mock-algo"}
-}
-
-func TestScheduleAlgorithmPluggable(t *testing.T) {
-	algo := &mockAlgorithm{}
-	flashcards.NewUseCases(flashcards.Config{
-		Scheduler:         algo,
-		NewCardIDAssigner: func(flashcards.IndexUpdate) ports.CardIDAssigner { return nil },
-	}, func(flashcards.IndexUpdate, review.Day) (presets.UseCases, flashcards.OpenPresetReads) {
-		return presets.UseCases{}, presets.OpenReads{}
-	})
-
-	if len(algo.calledWith) == 0 {
-		t.Fatal("expected scheduler algorithm CreateScheduler to be called")
-	}
-}
-
 // A warm request over a vault of two hundred cards answered over thirty days.
 // The counts below measure the work of a request and not its size, so a small
 // vault gives the same counts as a large one.
@@ -723,7 +681,7 @@ func loadAt(tb testing.TB, now ports.Clock, cards, days, perDay int) loaded {
 		schedules: schedules,
 		logs:      logs,
 		counter: flashcards.NewCountCardsDue(
-			s.standings, schedules, s.presets,
+			s.standings, s.notes, schedules, s.presets,
 			getToday(), now,
 		),
 		sat: flashcards.NewSession(
@@ -950,7 +908,7 @@ func TestCountingAVaultReadsItsDecksOnce(t *testing.T) {
 	})
 
 	schedules := flashcards.NewSchedules(s.logs, review.NewFSRS(), getToday(), standings, deckPresets)
-	counter := flashcards.NewCountCardsDue(standings, schedules, deckPresets, getToday(), newFakeClock(getSaturday()))
+	counter := flashcards.NewCountCardsDue(standings, s.notes, schedules, deckPresets, getToday(), newFakeClock(getSaturday()))
 
 	if _, err := counter.Execute(t.Context(), s.vault); err != nil {
 		t.Fatal(err)
@@ -988,7 +946,7 @@ func TestAPresetIsOpenedOncePerCall(t *testing.T) {
 	})
 
 	schedules := flashcards.NewSchedules(s.logs, review.NewFSRS(), getToday(), s.standings, deckPresets)
-	counter := flashcards.NewCountCardsDue(s.standings, schedules, deckPresets, getToday(), newFakeClock(getSaturday()))
+	counter := flashcards.NewCountCardsDue(s.standings, s.notes, schedules, deckPresets, getToday(), newFakeClock(getSaturday()))
 
 	if _, err := counter.Execute(t.Context(), s.vault); err != nil {
 		t.Fatal(err)
@@ -1013,7 +971,7 @@ func TestTheAnswerLogIsReadOnce(t *testing.T) {
 		tallied{LogStores: s.logs, reads: reads},
 		review.NewFSRS(), getToday(), s.standings, s.presets,
 	)
-	counter := flashcards.NewCountCardsDue(s.standings, schedules, s.presets, getToday(), newFakeClock(getSaturday()))
+	counter := flashcards.NewCountCardsDue(s.standings, s.notes, schedules, s.presets, getToday(), newFakeClock(getSaturday()))
 
 	if _, err := counter.Execute(t.Context(), s.vault); err != nil {
 		t.Fatal(err)

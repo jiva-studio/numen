@@ -243,3 +243,18 @@ func TestTheUserCanMoveTheModelsFolder(t *testing.T) {
 		t.Errorf("models directory %s and %s, want %s", host.Supervision.Storage.GetModelsDir(), getVar(t, vars, "NUMEN_MODELS_DIR"), moved)
 	}
 }
+
+func TestALaunchFailsWhenThePluginFoldersCannotBeCreated(t *testing.T) {
+	host := newDiscoveredHost(t)
+	notAFolder := filepath.Join(t.TempDir(), "cache")
+	if err := os.WriteFile(notAFolder, []byte("a file"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	host.Supervision.Storage.SetStorageRoots(notAFolder, t.TempDir())
+
+	vars, err := host.Supervision.Processes.GetLaunchVars(t.Context(), "org.example.sample", nil, host.Management.Mode.GetVaultPath(), 5, "t")
+
+	if err == nil {
+		t.Fatalf("GetLaunchVars() under a cache root that is a file = %v, want an error", vars)
+	}
+}

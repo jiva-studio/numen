@@ -504,7 +504,7 @@ const screen = ({
         v-model="typed"
         :groups="groups"
         is-open
-        :placeholder="placeholder"
+        :words="{ placeholder }"
       />
 
     </div>

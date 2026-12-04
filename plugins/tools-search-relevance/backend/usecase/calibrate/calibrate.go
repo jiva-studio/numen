@@ -1,0 +1,168 @@
+// Package calibrate measures where the model in use puts text about different things in a vault: the
+// similarities between note titles and the passages of other notes, and the floor a passage has to reach
+// above them to answer a search by meaning.
+package calibrate
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/domain/calibration"
+	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/utf8text"
+)
+
+const (
+	// titleSample is how many note titles a calibration takes from the vault at most.
+	titleSample = 200
+
+	// minQueries, minChunks and minSources are what a vault has to hold before a measurement is
+	// meaningful.
+	minQueries = 20
+	minChunks  = 50
+	minSources = 2
+)
+
+// ErrRecipeChanged is a calibration whose model changed while it ran. The similarities it measured
+// belong to no single recipe and are not kept.
+var ErrRecipeChanged = errors.New("the embedding model changed during the calibration")
+
+// Clock reads the time.
+type Clock interface {
+	Now() time.Time
+}
+
+// Calibrator measures where the model in use puts text about different things in a vault.
+//
+// The note titles are the queries. The host compares each with the passages of every other note, and
+// those pairs are not about each other: the similarities between them are the noise a floor has to
+// stand above.
+type Calibrator struct {
+	clock Clock
+}
+
+// NewCalibrator returns the calibrator that stamps its measurements with the clock.
+func NewCalibrator(clock Clock) Calibrator {
+	return Calibrator{clock: clock}
+}
+
+// Calibrate measures the vault the search and the notes work, under the recipe of the state.
+func (c Calibrator) Calibrate(ctx context.Context, index host.SearchIndex, notes host.NoteLookup, state host.EmbeddingState) (calibration.Outcome, calibration.Calibration, error) {
+	titles, err := readTitles(ctx, notes)
+	if err != nil {
+		return 0, calibration.Calibration{}, err
+	}
+	if len(titles) < minQueries {
+		return calibration.TooFew, calibration.Calibration{}, nil
+	}
+	counts, err := index.SampleSimilarities(ctx, state.Recipe, nil)
+	if err != nil {
+		return 0, calibration.Calibration{}, fmt.Errorf("sample the passages: %w", err)
+	}
+	if isTooSmall(counts) {
+		return calibration.TooFew, calibration.Calibration{}, nil
+	}
+
+	queries, err := embedTitles(ctx, index, state.Recipe, titles)
+	if err != nil {
+		return 0, calibration.Calibration{}, err
+	}
+	sample, err := index.SampleSimilarities(ctx, state.Recipe, queries)
+	switch {
+	case errors.Is(err, host.ErrRecipeMismatch):
+		return 0, calibration.Calibration{}, fmt.Errorf("%w: %w", ErrRecipeChanged, err)
+	case err != nil:
+		return 0, calibration.Calibration{}, fmt.Errorf("sample the similarities: %w", err)
+	case len(sample.Rows) != len(queries):
+		return 0, calibration.Calibration{}, fmt.Errorf("sample the similarities: %d rows for %d queries", len(sample.Rows), len(queries))
+	}
+	if isTooSmall(sample) {
+		return calibration.TooFew, calibration.Calibration{}, nil
+	}
+	similarities, measured := collectNoise(queries, sample)
+	if measured < minQueries {
+		return calibration.TooFew, calibration.Calibration{}, nil
+	}
+
+	stats := Summarize(similarities)
+	return calibration.Calibrated, calibration.Calibration{
+		Floor:          stats.Floor,
+		Median:         stats.Median,
+		Spread:         stats.Spread,
+		Histogram:      stats.Histogram,
+		QueryCount:     measured,
+		ChunkCount:     sample.ChunkCount,
+		CalibratedTime: c.clock.Now(),
+	}, nil
+}
+
+func isTooSmall(sample host.SimilaritySample) bool {
+	return sample.ChunkCount < minChunks || sample.SourceCount < minSources
+}
+
+type noteTitle struct {
+	path string
+	text string
+}
+
+func readTitles(ctx context.Context, notes host.NoteLookup) ([]noteTitle, error) {
+	paths, err := notes.ListPathsOfType(ctx, domain.TypeNote)
+	if err != nil {
+		return nil, fmt.Errorf("list the notes: %w", err)
+	}
+	titles := make([]noteTitle, 0, min(len(paths), titleSample))
+	for start := 0; start < len(paths) && len(titles) < titleSample; start += titleSample {
+		batch := paths[start:min(start+titleSample, len(paths))]
+		refs, err := notes.GetNotes(ctx, batch)
+		if err != nil {
+			return nil, fmt.Errorf("read the note titles: %w", err)
+		}
+		for _, path := range batch {
+			if ref, found := refs[path]; found && strings.TrimSpace(ref.Title) != "" && len(titles) < titleSample {
+				titles = append(titles, noteTitle{path: path, text: ref.Title})
+			}
+		}
+	}
+	return titles, nil
+}
+
+func embedTitles(ctx context.Context, index host.SearchIndex, recipe string, titles []noteTitle) ([]host.SimilarityQuery, error) {
+	texts := make([]string, len(titles))
+	for i, title := range titles {
+		texts[i] = utf8text.Truncate(title.text, host.MaxEmbeddedBytes)
+	}
+	embedded, err := index.EmbedTexts(ctx, texts)
+	switch {
+	case errors.Is(err, host.ErrRecipeMismatch):
+		return nil, fmt.Errorf("%w: %w", ErrRecipeChanged, err)
+	case err != nil:
+		return nil, fmt.Errorf("embed the titles: %w", err)
+	case embedded.Recipe != recipe:
+		return nil, ErrRecipeChanged
+	case len(embedded.Vectors) != len(titles):
+		return nil, fmt.Errorf("embed the titles: %w: %d vectors for %d titles", host.ErrEmbeddingFailed, len(embedded.Vectors), len(titles))
+	}
+	queries := make([]host.SimilarityQuery, len(titles))
+	for i, title := range titles {
+		queries[i] = host.SimilarityQuery{Path: title.path, Vector: embedded.Vectors[i]}
+	}
+	return queries, nil
+}
+
+func collectNoise(queries []host.SimilarityQuery, sample host.SimilaritySample) ([]float64, int) {
+	// gomutants:disable-next-line ARITHMETIC_BASE reason="Slice capacity hint does not affect collected values."
+	similarities := make([]float64, 0, len(queries)*sample.ChunkCount)
+	measured := 0
+	for i, query := range queries {
+		if len(query.Vector) == 0 {
+			continue
+		}
+		measured++
+		similarities = append(similarities, sample.Rows[i]...)
+	}
+	return similarities, measured
+}

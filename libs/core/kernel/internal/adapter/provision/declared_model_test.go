@@ -43,7 +43,7 @@ func (d declaredManifests) FindModelDependency(pluginID, id string) (manifest.De
 	if !ok {
 		return manifest.DependencyRequirement{}, false
 	}
-	return m.FindModelDependency(id)
+	return m.Dependencies.FindModel(id)
 }
 
 type modelServer struct {

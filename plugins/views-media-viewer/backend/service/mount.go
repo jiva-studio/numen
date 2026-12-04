@@ -14,11 +14,11 @@ import (
 
 // Mount binds the recorder to the vault file writer.
 func Mount(s *server.Server) error {
-	files, err := host.NewClientFromEnv()
+	vaults, err := host.NewHostFromEnv()
 	if err != nil {
 		return err
 	}
-	recorder := save.New(func(id domain.VaultID) save.Files { return files.With(id) })
+	recorder := save.New(func(id domain.VaultID) save.Files { return vaults.Files.With(id) })
 	methods := s.NewAPI(api.Service)
 	server.Handle(methods, api.SaveRecording, func(ctx context.Context, req api.SaveRequest) (api.SaveResponse, error) {
 		return saveRecording(ctx, recorder, req)

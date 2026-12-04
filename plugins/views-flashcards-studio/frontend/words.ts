@@ -46,3 +46,11 @@ export const WORDS = {
   /** The decks the new name did not reach, each keeping the heading it had. */
   notWritten: (paths: readonly string[]) => `Old heading kept in: ${paths.join(', ')}.`,
 }
+
+/** The text the review shows while a vault's count is pending. */
+export const REVIEW_WORDS = {
+  /** A vault whose count has not arrived because it is still being read into the index. */
+  indexing: 'Indexing the vault',
+  /** A vault whose count has not arrived yet. */
+  counting: 'Counting the cards',
+} as const

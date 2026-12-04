@@ -2,6 +2,9 @@ package container
 
 import (
 	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -65,5 +68,34 @@ func TestOpeningAVaultRemovesTheTextVersionsOfMissingPaths(t *testing.T) {
 		if hasFile := !errors.Is(err, textdomain.ErrNoText); hasFile != one.isPresent {
 			t.Errorf("the file %s of %s is present %v, want %v (%v)", one.textVersion.File, one.textVersion.Path, hasFile, one.isPresent, err)
 		}
+	}
+}
+
+// A save writes the note to a hidden copy beside it and renames the copy over the note; a crash in
+// between leaves the copy, and the next opening of the vault removes it.
+func TestOpeningAVaultRemovesTheCopyACrashedSaveLeft(t *testing.T) {
+	cfg := NewTestInstallation(Config{Paths: Paths{IndexPath: indexfile.GetPath(t)}}, nil)
+	wiring := cfg.buildVaultWiring()
+	db, err := vaultwiring.OpenIndex(wiring, t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	testsupport.CloseAfter(t, db)
+	v := vaulttest.NewVault(t, map[string]string{
+		"Rivers.md":                  "# Rivers\n",
+		"Deltas/.Nile.md.2718281828": "# Nile\n\nHalf of a sa",
+		"Deltas/.Nile.md.draft":      "# Nile, a hidden draft\n",
+	})
+
+	open := vaultwiring.CreateVaultOpener(wiring, db).Begin(t.Context(), v, nil, func(err error) { t.Errorf("the opening reported %v", err) })
+	if _, err := open.Read(t.Context(), nil); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := os.Stat(filepath.Join(v.Path, "Deltas", ".Nile.md.2718281828")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the copy a crashed save left is still in the vault (%v)", err)
+	}
+	if _, err := os.Stat(filepath.Join(v.Path, "Deltas", ".Nile.md.draft")); err != nil {
+		t.Errorf("a hidden file that is no copy of a save was removed: %v", err)
 	}
 }

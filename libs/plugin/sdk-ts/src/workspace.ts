@@ -30,7 +30,7 @@ export type LinkDirection = 'outgoing' | 'incoming' | 'both'
 // LinkMarker is what a link record draws at the end that points at its target. A link without one draws nothing there.
 export type LinkMarker = 'arrow'
 
-// RelatedNote is one note joined to the note in focus. Its direction is present for a 'reference' only. Its relatedTo is the path of the related note it belongs to, set for a note found by depth 2 (its relation and direction are then relative to that note, not to the focus) and absent for a note related to the focus. A note found by depth 2 has no connection record, it may also be related to the focus, and its path can repeat in NoteGraph.related, once under each related note it belongs to. The records that join notes are in NoteGraph.connections.
+// RelatedNote is one note joined to the note in focus. Its direction is present for a 'reference' only. Its relatedTo is the path of the related note it belongs to, set for a note found by depth 2 (its relation and direction are then relative to that note, not to the focus) and absent for a note related to the focus. A note found by depth 2 has no connection record, it may also be related to the focus, and its path can repeat in NoteGraph.related, once under each related note it belongs to. The records that join notes are in NoteGraph.noteConnections.
 export interface RelatedNote {
   readonly path: string
   readonly title: string
@@ -50,7 +50,7 @@ export interface NoteGraph {
   readonly focusType: NoteType
   readonly focusTabKind?: string
   readonly related: readonly RelatedNote[]
-  readonly connections: readonly Connection[]
+  readonly noteConnections: readonly NoteConnection[]
 }
 
 // VaultNotes is what a plugin reads of the notes of the vault, and writes to them.
@@ -73,43 +73,43 @@ export interface VaultNotes {
   readProperties(path: string): Promise<Readonly<Record<string, JsonValue>>>
 }
 
-// ConnectionRole is what the second note of a connection is to the first: its parent, its child, or a jump.
+// NoteConnectionRole is what the second note of a connection is to the first: its parent, its child, or a jump.
 // The role of the other note is derived by the core.
-export type ConnectionRole = 'parent' | 'child' | 'jump'
+export type NoteConnectionRole = 'parent' | 'child' | 'jump'
 
-// LinkRole is the role of a link as written: a ConnectionRole, a mention in prose, or an attachment.
-export type LinkRole = ConnectionRole | 'ref' | 'attachment'
+// LinkRole is the role of a link as written: a NoteConnectionRole, a mention in prose, or an attachment.
+export type LinkRole = NoteConnectionRole | 'ref' | 'attachment'
 
-// ConnectionSide is the record one note writes about the other in a connection.
-export interface ConnectionSide {
+// NoteConnectionSide is the record one note writes about the other in a connection.
+export interface NoteConnectionSide {
   readonly label: string
   readonly marker: LinkMarker | null
-  readonly reason: string
+  readonly note: string
 }
 
-// Connection is the relationship between two notes as a whole: up to two records, one written in each note.
-export interface Connection {
+// NoteConnection is the relationship between two notes as a whole: up to two records, one written in each note.
+export interface NoteConnection {
   readonly first: string
   readonly second: string
-  readonly role: ConnectionRole | null
+  readonly role: NoteConnectionRole | null
   readonly type: string
-  readonly firstSide: ConnectionSide | null
-  readonly secondSide: ConnectionSide | null
+  readonly firstSide: NoteConnectionSide | null
+  readonly secondSide: NoteConnectionSide | null
 }
 
 // RelationJoin is the record one note is made to write about another.
 export interface RelationJoin {
-  readonly role: ConnectionRole
+  readonly role: NoteConnectionRole
   readonly type?: string
   readonly label?: string
   readonly marker?: LinkMarker
-  readonly reason?: string
+  readonly note?: string
 }
 
 // RelatedNoteRequest is a note to make joined to an existing one.
 export interface RelatedNoteRequest {
   readonly from: string
-  readonly role: ConnectionRole
+  readonly role: NoteConnectionRole
   readonly title?: string
   readonly type?: string
   readonly marker?: LinkMarker
@@ -121,7 +121,7 @@ export interface Backlink {
   readonly role: LinkRole | null
   readonly sourceRole: LinkRole | null
   readonly type: string
-  readonly reason: string
+  readonly note: string
   readonly label: string
   readonly marker: LinkMarker | null
 }
@@ -133,23 +133,23 @@ export type RelationError = ErrorCode | 'invalid' | 'cycle' | 'nameExhausted'
 // VaultRelations is what a plugin reads and writes of the relationships between notes. The core derives the
 // role each note writes and enforces the rules of the hierarchy.
 export interface VaultRelations {
-  readonly roles: readonly ConnectionRole[]
+  readonly roles: readonly NoteConnectionRole[]
   // The relationship between two notes, restricted to the records of one type.
-  getConnection(
+  getNoteConnection(
     first: string,
     second: string,
     type?: string,
-  ): Promise<Result<Connection, RelationError>>
+  ): Promise<Result<NoteConnection, RelationError>>
   // Makes the records between two notes exactly the ones given, in both notes or in neither.
-  saveConnection(connection: Connection): Promise<Result<void, RelationError>>
+  saveNoteConnection(connection: NoteConnection): Promise<Result<void, RelationError>>
   // Removes the record one note writes about another and leaves the other note alone.
-  deleteConnectionSide(
+  deleteNoteConnectionSide(
     from: string,
     to: string,
     type?: string,
   ): Promise<Result<void, RelationError>>
   // Removes the records two notes write about each other.
-  deleteConnection(
+  deleteNoteConnection(
     first: string,
     second: string,
     type?: string,

@@ -13,6 +13,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
+	"github.com/jiva-studio/numen/libs/shared/rerank"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
 	connectionuse "github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
@@ -496,8 +497,6 @@ type noTitles struct{}
 
 func (noTitles) ListOperationTitles() []manifest.Operation { return nil }
 
-const RerankOperation = "llm.rerank"
-
 // AddReranker creates a connection of the type reranker of the first plugin, which serves llm.rerank only,
 // runs one call at a time and whose calls go to the address.
 func (w *World) AddReranker(t *testing.T, name, address string) Entry {
@@ -508,7 +507,7 @@ func (w *World) AddReranker(t *testing.T, name, address string) Entry {
 		address := manifest.ConnectionField{Key: addressField, Type: textField, Title: addressTitle, IsAddress: true, IsRequired: true}
 		parallelRequests := manifest.ConnectionField{Key: manifest.ConnectionParallelRequests, Type: numberField, Title: parallelRequestsTitle, Default: float64(1)}
 		w.Types.list = append(w.Types.list, connection.Type{PluginID: ProviderPluginID, PluginName: ProviderPluginID, IsAvailable: true, Declaration: manifest.ConnectionType{
-			ID: typeName, Title: "Reranker", Operations: []string{RerankOperation}, Fields: []manifest.ConnectionField{address, parallelRequests},
+			ID: typeName, Title: "Reranker", Operations: []string{rerank.Operation}, Fields: []manifest.ConnectionField{address, parallelRequests},
 		}})
 	}
 	return w.Add(t, typeID, name, address, "")

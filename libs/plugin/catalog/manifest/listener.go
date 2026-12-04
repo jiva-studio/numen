@@ -21,14 +21,15 @@ type Listener struct {
 	PortSetting string
 }
 
-func (m Manifest) listListenerIssues() []error {
+// Listeners are the ports a plugin asks the host to bind.
+type Listeners []Listener
+
+// ListIssues returns every rule the listeners break, one error each, besides whether a port setting
+// is a number setting of the plugin.
+func (l Listeners) ListIssues() []error {
 	var issues []error
-	listeners := m.Contributes.Listeners
-	if len(listeners) > 0 && !m.HasBackend() {
-		issues = append(issues, fmt.Errorf("%w: the plugin declares listeners and has no backend to serve them", ErrInvalidContribution))
-	}
 	seenNames := map[string]bool{}
-	for _, declared := range listeners {
+	for _, declared := range l {
 		switch {
 		case !listenerNamePattern.MatchString(declared.Name):
 			issues = append(issues, fmt.Errorf("%w: listener %q is not lowercase words joined by hyphens", ErrInvalidContribution, declared.Name))
@@ -36,24 +37,12 @@ func (m Manifest) listListenerIssues() []error {
 			issues = append(issues, fmt.Errorf("%w: listener %q is declared twice", ErrInvalidContribution, declared.Name))
 		}
 		seenNames[declared.Name] = true
-		if err := m.checkListenerPort(declared); err != nil {
-			issues = append(issues, err)
+		switch {
+		case declared.Port != 0 && declared.PortSetting != "":
+			issues = append(issues, fmt.Errorf("%w: listener %q has both a port and a port setting", ErrInvalidContribution, declared.Name))
+		case declared.PortSetting == "" && (declared.Port < MinListenerPort || declared.Port > MaxListenerPort):
+			issues = append(issues, fmt.Errorf("%w: listener %q has port %d, outside %d to %d, and no port setting", ErrInvalidContribution, declared.Name, declared.Port, MinListenerPort, MaxListenerPort))
 		}
 	}
 	return issues
-}
-
-func (m Manifest) checkListenerPort(declared Listener) error {
-	switch {
-	case declared.Port != 0 && declared.PortSetting != "":
-		return fmt.Errorf("%w: listener %q has both a port and a port setting", ErrInvalidContribution, declared.Name)
-	case declared.PortSetting != "":
-		setting, ok := m.GetSetting(declared.PortSetting)
-		if !ok || setting.Type != settingTypeNumber {
-			return fmt.Errorf("%w: listener %q has port setting %q, which is not a number setting of the plugin", ErrInvalidContribution, declared.Name, declared.PortSetting)
-		}
-	case declared.Port < MinListenerPort || declared.Port > MaxListenerPort:
-		return fmt.Errorf("%w: listener %q has port %d, outside %d to %d, and no port setting", ErrInvalidContribution, declared.Name, declared.Port, MinListenerPort, MaxListenerPort)
-	}
-	return nil
 }

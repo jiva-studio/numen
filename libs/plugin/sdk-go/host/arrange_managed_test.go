@@ -19,7 +19,7 @@ func (a *fakeArrangeHost) getManagedBy() string {
 func TestTheClientAddsAManagedVaultAndSendsTheManager(t *testing.T) {
 	a := &fakeArrangeHost{}
 
-	added, err := newFakeArrangeClient(t, a).AddManagedVault(t.Context(), "/shared/Food", "Food", "md.numen.tools.sync")
+	added, err := newFakeArrangeClient(t, a).Vaults.AddManagedVault(t.Context(), "/shared/Food", "Food", "md.numen.tools.sync")
 
 	if err != nil || added.ID != "v3" || added.Name != "Food" {
 		t.Fatalf("the added vault came back as %+v (%v)", added, err)
@@ -35,7 +35,7 @@ func TestTheClientAddsAManagedVaultAndSendsTheManager(t *testing.T) {
 func TestTheClientSendsNoManagerForAnOrdinaryVault(t *testing.T) {
 	a := &fakeArrangeHost{}
 
-	if _, err := newFakeArrangeClient(t, a).AddVault(t.Context(), "/vaults/Seas", "Seas"); err != nil {
+	if _, err := newFakeArrangeClient(t, a).Vaults.AddVault(t.Context(), "/vaults/Seas", "Seas"); err != nil {
 		t.Fatal(err)
 	}
 

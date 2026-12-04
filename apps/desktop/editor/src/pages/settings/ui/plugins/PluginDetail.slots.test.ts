@@ -3,8 +3,8 @@ import { ref, shallowRef } from 'vue'
 import { mount } from '@vue/test-utils'
 import type { JsonValue } from '@/shared/api/json'
 import type { PluginInfo } from '@/entities/settings'
-import { createInstallation, createPluginInfo } from '../../testing/installation'
-import { getSettingAt as at } from '../../testing/settingAt'
+import { createInstallation, createPluginInfo } from '@/testing/settings/installation'
+import { getSettingAt as at } from '@/testing/settings/settingAt'
 import PluginDetail from './PluginDetail.vue'
 
 beforeEach(() => {

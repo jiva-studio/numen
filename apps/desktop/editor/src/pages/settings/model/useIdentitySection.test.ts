@@ -4,7 +4,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { asValue, type Result } from '@numen/result'
 import type { IdentityInfo } from '@/entities/identity'
 import type { InstallationIdentity } from '../types'
-import { createInertDevices, createInertKeyFile } from '../testing/installation'
+import { createInertDevices, createInertKeyFile } from '@/testing/settings/installation'
 import { useIdentitySection } from './useIdentitySection'
 
 const RECOVERY_WORDS = [

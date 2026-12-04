@@ -1,5 +1,5 @@
-// Package settingswire reports the settings of the sync server address and of the epoch root key through a health item
-// when one of them is not valid.
+// Package settingswire reads the settings of Numen Sync, and reports the settings of the sync server address and of the
+// epoch root key through a health item when one of them is not valid.
 package settingswire
 
 import (

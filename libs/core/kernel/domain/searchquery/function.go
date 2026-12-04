@@ -52,10 +52,10 @@ type FunctionAnswer struct {
 // FoundPaths are, for some calls of a query by their index, every path the call holds for.
 type FoundPaths map[int][]string
 
-// MergeCatalog returns the built-in functions followed by the contributed ones. A contributed function whose
-// name is already in the catalog is left out.
+// MergeCatalog returns the built-in functions followed by the contributed ones, with the kinds of the built-in
+// catalog. A contributed function whose name is already in the catalog is left out.
 func MergeCatalog(builtin Catalog, contributed []Function) Catalog {
-	merged := Catalog{Functions: slices.Clone(builtin.Functions)}
+	merged := Catalog{Functions: slices.Clone(builtin.Functions), Kinds: slices.Clone(builtin.Kinds)}
 	for _, f := range contributed {
 		if _, isTaken := merged.FindFunction(f.Name); !isTaken {
 			merged.Functions = append(merged.Functions, f)

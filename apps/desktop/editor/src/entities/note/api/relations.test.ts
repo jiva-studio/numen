@@ -9,11 +9,11 @@ import { createLinkApi } from './notes'
 import { createRelations } from './relations'
 
 const request = {
-  getConnection: vi.fn(),
-  saveConnection: vi.fn(),
-  deleteConnectionSide: vi.fn(),
-  deleteConnection: vi.fn(),
-  createConnectionSide: vi.fn(),
+  getNoteConnection: vi.fn(),
+  saveNoteConnection: vi.fn(),
+  deleteNoteConnectionSide: vi.fn(),
+  deleteNoteConnection: vi.fn(),
+  createNoteConnectionSide: vi.fn(),
   createRelatedNote: vi.fn(),
   listBacklinks: vi.fn(),
   resolveAddresses: vi.fn(),
@@ -25,8 +25,8 @@ const getRelations = () => createRelations(clients.notes, createLinkApi(clients.
 describe('the connections between notes', () => {
   it('are read with the role the core derived, and the markers of their records', async () => {
     const relations = getRelations()
-    request.getConnection.mockResolvedValue({
-      connection: {
+    request.getNoteConnection.mockResolvedValue({
+      noteConnection: {
         first: 'a.md',
         second: 'b.md',
         role: NOTE_ROLE.PARENT,
@@ -35,9 +35,9 @@ describe('the connections between notes', () => {
       },
     })
 
-    const read = await relations.getConnection('a.md', 'b.md', 'preset')
+    const read = await relations.getNoteConnection('a.md', 'b.md', 'preset')
 
-    expect(request.getConnection.mock.calls.at(-1)?.[0]).toMatchObject({
+    expect(request.getNoteConnection.mock.calls.at(-1)?.[0]).toMatchObject({
       first: 'a.md',
       second: 'b.md',
       type: 'preset',
@@ -49,24 +49,24 @@ describe('the connections between notes', () => {
         second: 'b.md',
         role: 'parent',
         type: 'preset',
-        firstSide: { label: 'under', marker: 'arrow', reason: 'why' },
-        secondSide: { label: '', marker: null, reason: '' },
+        firstSide: { label: 'under', marker: 'arrow', note: 'why' },
+        secondSide: { label: '', marker: null, note: '' },
       },
     })
 
-    request.getConnection.mockResolvedValueOnce({ error: NOTE_ERROR_CODE.NOT_FOUND })
-    expect(await relations.getConnection('a.md', 'b.md')).toEqual({
+    request.getNoteConnection.mockResolvedValueOnce({ error: NOTE_ERROR_CODE.NOT_FOUND })
+    expect(await relations.getNoteConnection('a.md', 'b.md')).toEqual({
       ok: false,
       error: 'notFound',
     })
-    expect(request.getConnection.mock.calls.at(-1)?.[0]).toMatchObject({
+    expect(request.getNoteConnection.mock.calls.at(-1)?.[0]).toMatchObject({
       first: 'a.md',
       second: 'b.md',
       type: '',
     })
 
-    request.getConnection.mockResolvedValueOnce({})
-    expect(await relations.getConnection('a.md', 'b.md')).toEqual({
+    request.getNoteConnection.mockResolvedValueOnce({})
+    expect(await relations.getNoteConnection('a.md', 'b.md')).toEqual({
       ok: false,
       error: 'unreadable',
     })
@@ -74,27 +74,29 @@ describe('the connections between notes', () => {
 
   it('are saved in one request, with no role on their records', async () => {
     const relations = getRelations()
-    request.saveConnection.mockResolvedValue({})
+    request.saveNoteConnection.mockResolvedValue({})
 
-    const saved = await relations.saveConnection({
+    const saved = await relations.saveNoteConnection({
       first: 'a.md',
       second: 'b.md',
       role: 'child',
       type: '',
-      firstSide: { label: '', marker: 'arrow', reason: '' },
+      firstSide: { label: '', marker: 'arrow', note: '' },
       secondSide: null,
     })
 
     expect(saved).toEqual({ ok: true, value: undefined })
-    expect(request.saveConnection.mock.calls.at(-1)?.[0]).toMatchObject({
-      connection: {
+    expect(request.saveNoteConnection.mock.calls.at(-1)?.[0]).toMatchObject({
+      noteConnection: {
         first: 'a.md',
         second: 'b.md',
         role: NOTE_ROLE.CHILD,
         firstSide: { type: '', note: '', label: '', marker: NOTE_MARKER.ARROW },
       },
     })
-    expect(request.saveConnection.mock.calls.at(-1)?.[0].connection.secondSide).toBeUndefined()
+    expect(
+      request.saveNoteConnection.mock.calls.at(-1)?.[0].noteConnection.secondSide,
+    ).toBeUndefined()
   })
 
   it('are named by why the core refused them', async () => {
@@ -107,34 +109,34 @@ describe('the connections between notes', () => {
       firstSide: null,
       secondSide: null,
     } as const
-    request.saveConnection.mockResolvedValueOnce({ isCycle: true })
-    expect(await relations.saveConnection(connection)).toEqual({ ok: false, error: 'cycle' })
-    request.saveConnection.mockResolvedValueOnce({ isInvalid: true })
-    expect(await relations.saveConnection(connection)).toEqual({ ok: false, error: 'invalid' })
-    request.saveConnection.mockResolvedValueOnce({ error: NOTE_ERROR_CODE.NOT_FOUND })
-    expect(await relations.saveConnection(connection)).toEqual({ ok: false, error: 'notFound' })
+    request.saveNoteConnection.mockResolvedValueOnce({ isCycle: true })
+    expect(await relations.saveNoteConnection(connection)).toEqual({ ok: false, error: 'cycle' })
+    request.saveNoteConnection.mockResolvedValueOnce({ isInvalid: true })
+    expect(await relations.saveNoteConnection(connection)).toEqual({ ok: false, error: 'invalid' })
+    request.saveNoteConnection.mockResolvedValueOnce({ error: NOTE_ERROR_CODE.NOT_FOUND })
+    expect(await relations.saveNoteConnection(connection)).toEqual({ ok: false, error: 'notFound' })
   })
 
   it('have one side, or both, removed under the type of the records', async () => {
     const relations = getRelations()
-    request.deleteConnectionSide.mockResolvedValue({})
-    request.deleteConnection.mockResolvedValue({})
+    request.deleteNoteConnectionSide.mockResolvedValue({})
+    request.deleteNoteConnection.mockResolvedValue({})
 
-    expect(await relations.deleteConnectionSide('a.md', 'b.md', 'preset')).toEqual({
+    expect(await relations.deleteNoteConnectionSide('a.md', 'b.md', 'preset')).toEqual({
       ok: true,
       value: undefined,
     })
-    expect(await relations.deleteConnection('a.md', 'b.md')).toEqual({
+    expect(await relations.deleteNoteConnection('a.md', 'b.md')).toEqual({
       ok: true,
       value: undefined,
     })
 
-    expect(request.deleteConnectionSide.mock.calls.at(-1)?.[0]).toMatchObject({
+    expect(request.deleteNoteConnectionSide.mock.calls.at(-1)?.[0]).toMatchObject({
       path: 'a.md',
       to: 'b.md',
       type: 'preset',
     })
-    expect(request.deleteConnection.mock.calls.at(-1)?.[0]).toMatchObject({
+    expect(request.deleteNoteConnection.mock.calls.at(-1)?.[0]).toMatchObject({
       first: 'a.md',
       second: 'b.md',
       type: '',
@@ -143,13 +145,13 @@ describe('the connections between notes', () => {
 
   it('have one record written under the wire role and marker', async () => {
     const relations = getRelations()
-    request.createConnectionSide.mockResolvedValue({})
+    request.createNoteConnectionSide.mockResolvedValue({})
 
     expect(
       await relations.join('a.md', 'b.md', { role: 'jump', label: 'see', marker: 'arrow' }),
     ).toEqual({ ok: true, value: undefined })
 
-    expect(request.createConnectionSide.mock.calls.at(-1)?.[0]).toMatchObject({
+    expect(request.createNoteConnectionSide.mock.calls.at(-1)?.[0]).toMatchObject({
       from: 'a.md',
       to: 'b.md',
       side: { role: NOTE_ROLE.JUMP, type: '', note: '', label: 'see', marker: NOTE_MARKER.ARROW },
@@ -158,10 +160,10 @@ describe('the connections between notes', () => {
     await relations.join('a.md', 'b.md', {
       role: 'child',
       type: 'preset',
-      reason: 'because',
+      note: 'because',
       label: 'part',
     })
-    expect(request.createConnectionSide.mock.calls.at(-1)?.[0]).toMatchObject({
+    expect(request.createNoteConnectionSide.mock.calls.at(-1)?.[0]).toMatchObject({
       from: 'a.md',
       to: 'b.md',
       side: {
@@ -239,7 +241,7 @@ describe('the connections between notes', () => {
         role: 'parent',
         sourceRole: 'child',
         type: '',
-        reason: '',
+        note: '',
         label: 'under',
         marker: 'arrow',
       },

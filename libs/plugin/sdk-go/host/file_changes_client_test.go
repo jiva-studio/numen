@@ -41,17 +41,17 @@ func (h *feedHost) ListFileChanges(
 	}), nil
 }
 
-func feedClientTo(t *testing.T, h *feedHost) *host.Client {
+func feedClientTo(t *testing.T, h *feedHost) *host.Host {
 	t.Helper()
 	server := httptest.NewServer(handler(h))
 	t.Cleanup(server.Close)
-	return host.NewClient(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"})
+	return host.NewHost(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"})
 }
 
 func TestListFileChangesSendsTheCursorAndReadsTheChanges(t *testing.T) {
 	h := &feedHost{}
 
-	page, err := feedClientTo(t, h).With("v2").ListFileChanges(t.Context(), host.FileChangeQuery{
+	page, err := feedClientTo(t, h).With("v2").Files.ListFileChanges(t.Context(), host.FileChangeQuery{
 		Since: host.FileChangeCursor{FeedID: "feed-1", Seq: 3}, Events: []string{host.EventFileMoved}, Limit: 5,
 	})
 
@@ -69,7 +69,7 @@ func TestListFileChangesSendsTheCursorAndReadsTheChanges(t *testing.T) {
 }
 
 func TestListFileChangesOfAnInvalidQueryIsItsOwnError(t *testing.T) {
-	_, err := feedClientTo(t, &feedHost{refused: true}).ListFileChanges(t.Context(), host.FileChangeQuery{})
+	_, err := feedClientTo(t, &feedHost{refused: true}).Files.ListFileChanges(t.Context(), host.FileChangeQuery{})
 
 	if !errors.Is(err, host.ErrInvalidFileChangeQuery) {
 		t.Errorf("got %v, want ErrInvalidFileChangeQuery", err)
@@ -82,7 +82,7 @@ func TestListFileChangesReadsTheHashSizeAndModificationTime(t *testing.T) {
 		Hash: "ab12", Size: 321, Mtime: 1_700_000_000_000_000_123,
 	}}
 
-	page, err := feedClientTo(t, h).With("v2").ListFileChanges(t.Context(), host.FileChangeQuery{Events: []string{host.EventFileChanged}})
+	page, err := feedClientTo(t, h).With("v2").Files.ListFileChanges(t.Context(), host.FileChangeQuery{Events: []string{host.EventFileChanged}})
 
 	if err != nil {
 		t.Fatal(err)

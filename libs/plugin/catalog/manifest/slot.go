@@ -77,18 +77,24 @@ func (e SlotEntry) getValuesKey() string {
 	return strings.Join(parts, "&")
 }
 
-func (m Manifest) listSlotIssues() []error {
-	declared := map[string]Command{}
-	for _, command := range m.Contributes.Commands {
-		declared[command.ID] = command
-	}
+// SlotEntries are the entries a plugin places in slots and submenus.
+type SlotEntries []SlotEntry
+
+// HasViews reports whether an entry places a view.
+func (s SlotEntries) HasViews() bool {
+	return slices.ContainsFunc(s, func(entry SlotEntry) bool { return entry.View != "" })
+}
+
+// ListIssues returns every rule the entries break, one error each, besides whether the command an
+// entry places exists and takes the values.
+func (s SlotEntries) ListIssues() []error {
 	var issues []error
 	type placement struct{ slot, kind, id, values string }
 	observed := map[placement]bool{}
 	submenus := map[string]bool{}
 	windowViews := map[string]bool{}
-	for _, entry := range m.Contributes.Slots {
-		issues = append(issues, listSlotEntryIssues(entry, declared)...)
+	for _, entry := range s {
+		issues = append(issues, listSlotEntryIssues(entry)...)
 		kind, id := entry.getPlacement()
 		key := placement{entry.Slot, kind, id, entry.getValuesKey()}
 		if kind != "" && observed[key] {
@@ -109,20 +115,7 @@ func (m Manifest) listSlotIssues() []error {
 	return issues
 }
 
-func listSlotCommandIssues(entry SlotEntry, declared map[string]Command) []error {
-	var issues []error
-	command, isDeclared := declared[entry.Command]
-	if !isDeclared && !fullCommandIDPattern.MatchString(entry.Command) {
-		issues = append(issues, fmt.Errorf("%w: command %q is neither declared by the manifest nor the full id of a command", ErrInvalidSlotEntry, entry.Command))
-	}
-	issues = append(issues, listSlotLookIssues(entry)...)
-	if isDeclared {
-		return append(issues, listSlotValueIssues(entry, command)...)
-	}
-	return append(issues, listForeignValueIssues(entry)...)
-}
-
-func listSlotEntryIssues(entry SlotEntry, declared map[string]Command) []error {
+func listSlotEntryIssues(entry SlotEntry) []error {
 	var issues []error
 	if strings.TrimSpace(entry.Slot) == "" {
 		issues = append(issues, fmt.Errorf("%w: an entry has no slot", ErrInvalidSlotEntry))
@@ -137,7 +130,7 @@ func listSlotEntryIssues(entry SlotEntry, declared map[string]Command) []error {
 	}
 	switch {
 	case entry.Command != "":
-		issues = append(issues, listSlotCommandIssues(entry, declared)...)
+		issues = append(issues, listSlotLookIssues(entry)...)
 	case entry.View != "":
 		issues = append(issues, listUnplacedValuesIssues(entry, "view", entry.View)...)
 		if !tabKindPattern.MatchString(entry.View) {
@@ -152,8 +145,24 @@ func listSlotEntryIssues(entry SlotEntry, declared map[string]Command) []error {
 	return issues
 }
 
-func listSlotValueIssues(entry SlotEntry, command Command) []error {
-	return wrapSlotIssues(ListDeclaredValueIssues(command, entry.Command, entry.Values))
+// CanRun reports whether the id names a command a plugin can place or bind: one the manifest declares,
+// or the full id of a command.
+func (c Commands) CanRun(id string) bool {
+	_, isDeclared := c.Get(id)
+	return isDeclared || fullCommandIDPattern.MatchString(id)
+}
+
+// ListValueIssues returns an error for each name of values that is no argument of the command of the id:
+// an argument a command of the manifest declares, or one commands.json declares for an app: command. A value
+// of another command is not checked.
+func (c Commands) ListValueIssues(id string, values map[string]string) []error {
+	if command, isDeclared := c.Get(id); isDeclared {
+		return wrapSlotIssues(ListDeclaredValueIssues(command, id, values))
+	}
+	if len(values) == 0 || !strings.HasPrefix(id, "app:") {
+		return nil
+	}
+	return wrapSlotIssues(ListAppValueIssues(id, values))
 }
 
 // ListDeclaredValueIssues returns an error for each name of values that the command, run under the
@@ -184,13 +193,6 @@ func listSlotLookIssues(entry SlotEntry) []error {
 		issues = append(issues, fmt.Errorf("%w: command %q has icon %q, which is not lowercase words joined by hyphens", ErrInvalidSlotEntry, entry.Command, entry.Icon))
 	}
 	return issues
-}
-
-func listForeignValueIssues(entry SlotEntry) []error {
-	if len(entry.Values) == 0 || !strings.HasPrefix(entry.Command, "app:") {
-		return nil
-	}
-	return wrapSlotIssues(ListAppValueIssues(entry.Command, entry.Values))
 }
 
 // ListAppValueIssues returns an error for each name of values that the app: command does not accept,
@@ -247,23 +249,18 @@ func listSubmenuIssues(entry SlotEntry) []error {
 	return issues
 }
 
-func (c Contributes) hasSlotViews() bool {
-	for _, entry := range c.Slots {
-		if entry.View != "" {
-			return true
-		}
-	}
-	return false
-}
-
 func isHostDrawnSlot(name string) bool {
 	return name == SlotTabStripContext || name == SlotPaletteSearchResult || name == SlotPaletteNote
 }
 
-func listSlotPointNameIssues(points []SlotPoint) []error {
+// SlotPoints are the slots a plugin draws.
+type SlotPoints []SlotPoint
+
+// ListIssues returns every rule the slot points break, one error each, besides the setting that keeps them.
+func (s SlotPoints) ListIssues() []error {
 	var issues []error
 	named := map[string]bool{}
-	for _, point := range points {
+	for _, point := range s {
 		switch {
 		case !submenuIDPattern.MatchString(point.Slot):
 			issues = append(issues, fmt.Errorf("%w: %q is not words joined by dots", ErrInvalidSlotPoint, point.Slot))
@@ -278,28 +275,4 @@ func listSlotPointNameIssues(points []SlotPoint) []error {
 		}
 	}
 	return issues
-}
-
-func (m Manifest) listSlotSettingIssues() []error {
-	settings := 0
-	for _, setting := range m.Settings {
-		if setting.Type == SettingTypeSlots {
-			settings++
-		}
-	}
-	var issues []error
-	if len(m.Contributes.SlotPoints) > 0 && settings == 0 {
-		issues = append(issues, fmt.Errorf("%w: the plugin declares slot points and no setting of the type %s to keep them in", ErrInvalidSlotPoint, SettingTypeSlots))
-	}
-	if len(m.Contributes.SlotPoints) == 0 && settings > 0 {
-		issues = append(issues, fmt.Errorf("%w: the plugin declares a setting of the type %s and no slot point", ErrInvalidSlotPoint, SettingTypeSlots))
-	}
-	if settings > 1 {
-		issues = append(issues, fmt.Errorf("%w: the plugin declares %d settings of the type %s, and keeps its slots in one", ErrInvalidSlotPoint, settings, SettingTypeSlots))
-	}
-	return issues
-}
-
-func (m Manifest) listSlotPointIssues() []error {
-	return append(listSlotPointNameIssues(m.Contributes.SlotPoints), m.listSlotSettingIssues()...)
 }

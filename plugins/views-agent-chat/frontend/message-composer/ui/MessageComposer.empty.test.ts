@@ -15,9 +15,11 @@ const missing = (props: Record<string, unknown> = {}) =>
     props: {
       modelValue: '',
       isAgentMissing: true,
-      noAgentLabel: 'No agent',
-      noAgentMessage: 'No agent is set up.',
-      openSettingsLabel: 'Open settings',
+      words: {
+        noAgent: 'No agent',
+        noAgentMessage: 'No agent is set up.',
+        openSettings: 'Open settings',
+      },
       ...props,
     },
   })
@@ -56,7 +58,7 @@ describe('the composer where an agent can answer', () => {
     const wrapper = missing({
       isAgentMissing: false,
       canSubmit: false,
-      options: [OPTION],
+      choices: { options: [OPTION] },
       modelValue: 'hello',
     })
     expect(wrapper.get('.disc button').attributes('disabled')).toBeDefined()
@@ -66,7 +68,7 @@ describe('the composer where an agent can answer', () => {
   })
 
   it('keeps the input and shows no message', () => {
-    const wrapper = missing({ isAgentMissing: false, options: [OPTION] })
+    const wrapper = missing({ isAgentMissing: false, choices: { options: [OPTION] } })
     expect(wrapper.find('textarea').exists()).toBe(true)
     expect(wrapper.find('.composer__empty').exists()).toBe(false)
     expect(wrapper.get('.model-selector__pill').text()).toBe('Claude Code · Sonnet')

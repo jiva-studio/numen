@@ -32,7 +32,7 @@ func newWorld(t *testing.T) *world {
 
 func listVaults(t *testing.T, backend *service.Backend) []api.Vault {
 	t.Helper()
-	response, err := backend.ListVaults(t.Context(), api.ListVaultsRequest{})
+	response, err := backend.Vaults.ListVaults(t.Context(), api.ListVaultsRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +41,7 @@ func listVaults(t *testing.T, backend *service.Backend) []api.Vault {
 
 func connect(t *testing.T, backend *service.Backend, request api.ConnectVaultRequest) error {
 	t.Helper()
-	_, err := backend.ConnectVault(t.Context(), request)
+	_, err := backend.Vaults.ConnectVault(t.Context(), request)
 	return err
 }
 
@@ -85,7 +85,7 @@ func TestConnectVault_ConnectsAVaultAsANewSyncedVault(t *testing.T) {
 	if vaults := listVaults(t, backend); len(vaults) != 1 || vaults[0].State != api.StateConnected {
 		t.Errorf("vaults = %+v, want Test connected", vaults)
 	}
-	remote, err := backend.ListRemoteVaults(t.Context(), api.ListRemoteVaultsRequest{})
+	remote, err := backend.Vaults.ListRemoteVaults(t.Context(), api.ListRemoteVaultsRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +99,7 @@ func TestConnectVault_ConnectsAFolderOfASecondComputerToAnExistingVault(t *testi
 	w.c.Connect(t, "Test")
 	second := synctest.NewSecondComputer(t, w.server, w.clock, "Copy", w.words)
 	backend := service.NewBackend(second.SyncDeps())
-	remote, err := backend.ListRemoteVaults(t.Context(), api.ListRemoteVaultsRequest{})
+	remote, err := backend.Vaults.ListRemoteVaults(t.Context(), api.ListRemoteVaultsRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +152,7 @@ func TestGetStatus_ReportsAnIdentityAndAReachableServer(t *testing.T) {
 	w := newWorld(t)
 	backend := service.NewBackend(w.c.SyncDeps())
 
-	status, err := backend.GetStatus(t.Context(), api.GetStatusRequest{})
+	status, err := backend.Vaults.GetStatus(t.Context(), api.GetStatusRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +167,7 @@ func TestGetStatus_WarnsThatThisDeviceHasNoIdentity(t *testing.T) {
 	w.c.Fake.RemoveIdentity()
 	backend := service.NewBackend(w.c.SyncDeps())
 
-	status, err := backend.GetStatus(t.Context(), api.GetStatusRequest{})
+	status, err := backend.Vaults.GetStatus(t.Context(), api.GetStatusRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +182,7 @@ func TestGetStatus_ReportsAServerThatIsAway(t *testing.T) {
 	w.server.SetDown(true)
 	backend := service.NewBackend(w.c.SyncDeps())
 
-	status, err := backend.GetStatus(t.Context(), api.GetStatusRequest{})
+	status, err := backend.Vaults.GetStatus(t.Context(), api.GetStatusRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -204,7 +204,7 @@ func newJoiningWorld(t *testing.T) (*world, *service.Backend, string) {
 	}
 	second := synctest.NewSecondComputer(t, w.server, w.clock, "Copy", w.words)
 	backend := service.NewBackend(second.SyncDeps())
-	remote, err := backend.ListRemoteVaults(t.Context(), api.ListRemoteVaultsRequest{})
+	remote, err := backend.Vaults.ListRemoteVaults(t.Context(), api.ListRemoteVaultsRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -217,7 +217,7 @@ func newJoiningWorld(t *testing.T) (*world, *service.Backend, string) {
 func TestPreviewConnect_CountsTheNotesWithAnotherTextOnEachSide(t *testing.T) {
 	_, backend, remoteID := newJoiningWorld(t)
 
-	response, err := backend.GetConnectPreview(t.Context(), api.PreviewConnectRequest{VaultID: "Copy", RemoteID: remoteID})
+	response, err := backend.Vaults.GetConnectPreview(t.Context(), api.PreviewConnectRequest{VaultID: "Copy", RemoteID: remoteID})
 
 	if err != nil {
 		t.Fatal(err)
@@ -230,7 +230,7 @@ func TestPreviewConnect_CountsTheNotesWithAnotherTextOnEachSide(t *testing.T) {
 func TestPreviewConnect_DoesNotConnectTheVault(t *testing.T) {
 	_, backend, remoteID := newJoiningWorld(t)
 
-	if _, err := backend.GetConnectPreview(t.Context(), api.PreviewConnectRequest{VaultID: "Copy", RemoteID: remoteID}); err != nil {
+	if _, err := backend.Vaults.GetConnectPreview(t.Context(), api.PreviewConnectRequest{VaultID: "Copy", RemoteID: remoteID}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -242,7 +242,7 @@ func TestPreviewConnect_DoesNotConnectTheVault(t *testing.T) {
 func TestPreviewConnect_RefusesAnIdThatIsNotAnId(t *testing.T) {
 	_, backend, _ := newJoiningWorld(t)
 
-	_, err := backend.GetConnectPreview(t.Context(), api.PreviewConnectRequest{VaultID: "Copy", RemoteID: "not an id"})
+	_, err := backend.Vaults.GetConnectPreview(t.Context(), api.PreviewConnectRequest{VaultID: "Copy", RemoteID: "not an id"})
 
 	if err == nil {
 		t.Error("PreviewConnect of a bad id succeeded, want an error")
@@ -274,7 +274,7 @@ func TestConnectVault_ConnectsOnlyOneFolderToAVaultWhenTwoRequestsRace(t *testin
 	meeting := &meetingHost{Host: deps.Host}
 	deps.Host = meeting
 	backend := service.NewBackend(deps)
-	remote, err := backend.ListRemoteVaults(t.Context(), api.ListRemoteVaultsRequest{})
+	remote, err := backend.Vaults.ListRemoteVaults(t.Context(), api.ListRemoteVaultsRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}

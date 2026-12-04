@@ -8,7 +8,6 @@ import (
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
-	usecase "github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
 )
 
 // ownerRevokeWorld is a folder the owner shares from a laptop with Bo; the owner also signed in on a phone.
@@ -42,7 +41,7 @@ func newOwnerRevokeWorld(t *testing.T) *ownerRevokeWorld {
 
 func (w *ownerRevokeWorld) readShareLog(t *testing.T, folder string) (*syncv1.GetShareLogResponse, []byte) {
 	t.Helper()
-	roots, err := usecase.NewReadShares(w.owner.ShareDeps()).Execute(t.Context(), owned)
+	roots, err := w.owner.ShareDeps().Reader.Execute(t.Context(), owned)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +79,7 @@ func TestSyncVault_RotatesTheKeyOfTheSharedFolderAfterTheOwnerRevokesTheirPhone(
 	if head.GetKind() != syncv1.ShareLogKind_SHARE_LOG_KIND_ROTATE || head.GetEpoch() != 1 {
 		t.Fatalf("log head = %v at epoch %d, want a ROTATE at epoch 1", head.GetKind(), head.GetEpoch())
 	}
-	phoneCrypto := w.phone.ShareDeps().Crypto
+	phoneCrypto := w.phone.ShareSources().Read.Crypto
 	if _, err := phoneCrypto.OpenData(t.Context(), domainshare.GetOwnerBodyContext(shareID, 1), entries[0].GetEncOwnerBody()); err != nil {
 		t.Fatalf("the phone cannot open the key of epoch 0 it held before the revoke: %v", err)
 	}

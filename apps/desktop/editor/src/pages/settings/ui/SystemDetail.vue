@@ -8,11 +8,12 @@
  */
 import { computed } from 'vue'
 import { SettingsPage } from '@numen/plugin-manager'
-import PluginSettings from './plugins/PluginSettings.vue'
+import { PluginSettings, type InstallationSettings } from '@/features/plugin-settings'
 import PluginConnectionSections from './plugins/PluginConnectionSections.vue'
 import { getAppSettingPage, type AppSettingPage } from '../lib/appSettingPage'
 import type { PluginInfo } from '@/entities/settings'
-import type { InstallationConnections, InstallationPlugin, InstallationSettings } from '../types'
+import type { InstallationConnections } from '@/features/connection-settings'
+import type { InstallationPlugin } from '../types'
 import { WORDS as words } from '../words'
 
 /* --------------------------------- Props ---------------------------------- */

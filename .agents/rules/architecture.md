@@ -21,20 +21,29 @@ numen/
 │   │   │   ├── adapter/          # cli, index, settings, window: the adapters the core exposes
 │   │   │   ├── container/        # the composition root
 │   │   │   └── internal/         # packages that nothing outside the kernel may import; adapter/plugin is the plugin adapter
-│   │   ├── client/               # TypeScript: the client of the core for the windows and the plugin loader; private
-│   │   └── protocol/             # the schema, and the Go and TypeScript generated from it
-│   ├── note/                     # Go: what a note is and how it is written; plugins use it through the plugin SDK
-│   │   ├── domain/               # entities, value objects, identifiers, invariants
-│   │   ├── markdown/             # reading and editing a note's file
-│   │   ├── textfile/             # the format of a text version's file
-│   │   └── ulid/                 # the identifiers of notes
+│   │   └── client/               # TypeScript: the client of the core for the windows and the plugin loader; private
 │   ├── plugin/
 │   │   ├── sdk-go/               # Go: what a native plugin backend is built from; contracts/ holds the operation shapes (llm, acp)
 │   │   ├── sdk-ts/               # TypeScript: what a plugin frontend is built from; src/contracts/ holds the same shapes
 │   │   ├── loader/               # TypeScript: the loader of plugin frontends
 │   │   ├── manager/              # Vue: the plugin list and the plugin page, data in by props and results out by events
 │   │   └── catalog/              # Go: the plugin catalog, its manifests and their sources
-│   ├── shared/                   # Go libraries that plugins of more than one family import and that do not depend on numen: onnx (the ONNX Runtime layer), tokenizer (Hugging Face tokenizers), identity (keys and the device chain, shared with the sync server), syncprotocol (the sign-in protocol of Numen Sync, shared with the sync server)
+│   ├── shared/                   # libraries that do not depend on numen; each is a leaf (§11 (n)); plugins import the Go libraries other than note and protocol (§11 (b))
+│   │   ├── atomicfile/           # Go: replacing a file atomically
+│   │   ├── identity/             # Go: keys and the device chain, shared with the sync server
+│   │   ├── licensing/            # Go: checking, activating and deactivating a license with Creem and Dodo Payments
+│   │   ├── note/                 # Go: what a note is and how it is written; not for plugins, which use it through the plugin SDK
+│   │   │   ├── domain/           # entities, value objects, identifiers, invariants
+│   │   │   ├── markdown/         # reading and editing a note's file
+│   │   │   ├── edit/             # reading and changing a note held in a vault
+│   │   │   ├── textfile/         # the format of a text version's file
+│   │   │   └── ulid/             # the identifiers of notes
+│   │   ├── onnx/                 # Go: the ONNX Runtime layer
+│   │   ├── protocol/             # Go and TypeScript (`@numen/protocol`): the schema, and the code generated from it; not for plugins, which use it through the plugin SDK
+│   │   ├── rerank/               # Go and TypeScript (`@numen/rerank`): the messages of the operation `llm.rerank`; a plugin frontend takes them through the plugin SDK
+│   │   ├── result/               # TypeScript (`@numen/result`): `Result`, `ErrorCode` and the words of an error; a plugin takes them through the plugin SDK
+│   │   ├── syncprotocol/         # Go: the protocol of Numen Sync, shared with the sync server
+│   │   └── tokenizer/            # Go: Hugging Face tokenizers
 │   └── ui/                       # Vue 3: `components` holds components that do not use the domain, `workbench` the window chrome
 ├── plugins/                      # one folder per plugin: manifest.json, backend/ (Go), frontend/ (Vue)
 └── apps/
@@ -192,12 +201,14 @@ A check decides by structure. Where an off-the-shelf tool exists, the check is t
 - `no-suppressions`: §9.
 - `every-path-has-a-layer`: fails on a module that is in no layer.
 - `workspace-lists-every-module`: `go.work` lists every `go.mod`.
+- `go/gomod-replace`: every module of `go.work` that is not a plugin builds each module of the workspace it requires, direct or indirect, through a `replace` to that module's folder, the one for the required version or for every version. So `go build` in the module's folder, `GOWORK=off` and `go mod tidy` compile the code beside it, as `go.work` does. A plugin requires the libraries at a published version and builds none from a folder (`go/plugin-gomod`); it is not read.
 - `json-keys-camelcase`: every JSON key in a plugin manifest, API fixture and TypeScript JSON type is `camelCase`.
 - `plugin-config-golden-parity`: plugin lint configurations match `plugins/.example/` and the root `.golangci.yml`; `eslint.config.js` and `numen-rules.mjs` are byte-identical copies of the golden files.
 - `make plugins_lint` with the golden `eslint.config.js`: a file of a `lib` segment imports no `ui`, `model` or `api` segment at any depth and no `.vue` file (`no-restricted-imports`), and every component passes `numen/max-inline-props`, `numen/vue-script-sections` and `numen/max-script-lines` from `numen-rules.mjs`. `tools/checks/structure/ts/plugins/golden-config.test.mjs` lints planted files in a copy of the template.
 - `plugin-backend-layers`: the layers inside a plugin backend point inward. Plugin use cases can import `libs/shared/identity` for device chains, signing, key derivation and link codes. The check rejects imports of `libs/shared/syncprotocol` and its subpackages in use cases. It rejects Sync protocol client imports in domain packages.
 - `go/plugin-boundary` and `go/plugin-isolation-packages` (`make checks TAGS=plugin,go`): apply the dependency rule of §11 to the type-checked import graph on 14 platform targets. A `go.mod` requires a plugin only when the non-test code of its own module passes a package of that plugin to `RegisterBuiltIn`, which links the plugin into the binary.
 - `plugins-leakage`: manifest schema and static non-leakage.
+- `ts/plugin-names`: the non-test code of `libs/core/kernel`, `apps/desktop/editor/src`, `apps/desktop/flashcards/src`, `libs/ui/components/src` and `libs/ui/workbench/src` holds no string literal equal to a name a plugin coins in its manifest: its id, a tab kind, a reader id or content type, a text kind or a note type. A name of one plain word is a word of the product and is not counted. Go, scripts and the attributes and expressions of templates are read from their syntax trees; the names come from `plugins/*/manifest.json`.
 - `plugins-use-main-entry`: the SDK and the UI library are imported through their declared entries.
 - `make plugins_lint`: no `@/**` and no `@plugins/**` in a plugin frontend.
 - `plugins-isolation-capture`: a file under `plugins/(X)/` references no other plugin.

@@ -1,10 +1,6 @@
 export { createPluginHost } from './host'
 export type { PluginHost } from './hostApi'
-export { requireMountAccess } from './guards/viewPermissions'
-export { createCustomTabKind, pickCustomTabParts } from './customTabKind'
-export { useCapturedError } from './pane/pluginView'
 export type {
-  NoteBuffer,
   PluginHostDeps,
   HostCommands,
   HostSlots,
@@ -16,7 +12,6 @@ export type {
   CommandDeclaration,
   HandlerDeclaration,
 } from './types'
-export type { AnyTabKind, SourceReader, TabKind } from './tabKinds'
 export { createWindowHost, type WindowControls } from './windowHost'
 export {
   NO_COMMANDS,

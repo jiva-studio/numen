@@ -1,5 +1,5 @@
-// Package loops keeps the background work of a plugin running: the session over the server of a setting, the
-// interval between passes, the wake of a vault and the entropy of the machine.
+// Package loops keeps the background work of a plugin running: the session over the server of a setting, the wake of
+// a vault and the entropy of the machine.
 package loops
 
 import (
@@ -7,12 +7,9 @@ import (
 	"crypto/rand"
 	"io"
 	"log/slog"
-	"math"
 	"net"
 	"net/http"
-	"strconv"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -22,31 +19,6 @@ const streamConnectTimeout = 10 * time.Second
 
 // Random reads the entropy of the machine.
 func NewRandom() io.Reader { return rand.Reader }
-
-// Interval is the time between two passes, in whole seconds of at least one.
-type Interval struct {
-	secs     atomic.Int64
-	fallback int64
-}
-
-// NewInterval returns an interval that is fallback seconds until it is set.
-func NewInterval(fallback int64) *Interval {
-	i := &Interval{secs: atomic.Int64{}, fallback: fallback}
-	i.secs.Store(fallback)
-	return i
-}
-
-// Set reads seconds from text, and takes the fallback for a text that is not a number of at least one.
-func (i *Interval) Set(text string) {
-	if secs, err := strconv.ParseInt(text, 10, 64); err == nil && secs >= 1 && secs <= int64(math.MaxInt64/int64(time.Second)) {
-		i.secs.Store(secs)
-		return
-	}
-	i.secs.Store(i.fallback)
-}
-
-// Get returns the time between two passes.
-func (i *Interval) Get() time.Duration { return time.Duration(i.secs.Load()) * time.Second }
 
 // Wakes carries the vaults whose files changed to the loop that passes over them.
 type Wakes struct{ vaults chan domain.VaultID }
@@ -172,19 +144,10 @@ func NewStreamHTTP(headerTimeout time.Duration) *http.Client {
 	}}
 }
 
-// Text is a text setting that the loops read while the host may set it again.
-type Text struct{ value atomic.Pointer[string] }
+// IdleStream is the stream of a server that sends no hints: it holds until the sync stops.
+type IdleStream struct{}
 
-// NewText returns an empty text.
-func NewText() *Text { return &Text{value: atomic.Pointer[string]{}} }
-
-// Set replaces the text.
-func (t *Text) Set(text string) { t.value.Store(&text) }
-
-// Get returns the text, empty until it is set.
-func (t *Text) Get() string {
-	if text := t.value.Load(); text != nil {
-		return *text
-	}
-	return ""
+func (IdleStream) Watch(ctx context.Context, _ func(domain.VaultID)) error {
+	<-ctx.Done()
+	return ctx.Err()
 }

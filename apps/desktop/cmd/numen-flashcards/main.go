@@ -79,10 +79,11 @@ func run(cfg container.Config, services platform.Installation, debug debugOption
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
 
-	cfg, _, err := cfg.ApplySettings(services.Execution, services.Preferences, services.Resources)
+	applied, err := cfg.OpenApplySettings(services.Execution, services.Preferences, services.Resources).Execute()
 	if err != nil {
 		return err
 	}
+	cfg = cfg.WithAppliedSettings(services.Execution, services.Preferences, services.Resources, applied)
 	if err := debug.registerVault(cfg, services.Resources); err != nil {
 		return err
 	}

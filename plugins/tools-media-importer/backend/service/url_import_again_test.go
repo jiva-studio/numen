@@ -75,11 +75,12 @@ func newRefetchFixture(t *testing.T, fetchErr error) *importFixture {
 		Clock:   newFakeClock(time.Unix(1_700_000_000, 0)),
 		Entropy: random.Entropy{},
 	}
-	links := link.New(hosted,
+	work := link.NewBackground(hosted)
+	links := newUseCases(hosted, work,
 		func() ports.Fetcher { return sites },
 		func() fetch.Settings { return fetch.Settings{IsAutomatic: true} })
-	t.Cleanup(links.Close)
-	registry, err := NewTools(links).BuildRegistry()
+	t.Cleanup(work.Close)
+	registry, err := NewTools(links.importer).BuildRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}

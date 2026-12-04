@@ -37,7 +37,7 @@ func TestGetSubscription_ReportsNoPhaseAndAsksNoServerWhenThisDeviceHasNoIdentit
 	w.c.Fake.RemoveIdentity()
 	backend := service.NewBackend(w.c.SyncDeps())
 
-	got, err := backend.GetSubscription(t.Context(), api.GetSubscriptionRequest{})
+	got, err := backend.Subscription.GetSubscription(t.Context(), api.GetSubscriptionRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +54,7 @@ func TestGetSubscription_ReportsNoSubscriptionForANewAccount(t *testing.T) {
 	w := newBillingWorld(t)
 	backend := service.NewBackend(w.c.SyncDeps())
 
-	got, err := backend.GetSubscription(t.Context(), api.GetSubscriptionRequest{})
+	got, err := backend.Subscription.GetSubscription(t.Context(), api.GetSubscriptionRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func TestGetSubscription_ReportsTheActivePhaseWithTheTimesAsRFC3339(t *testing.T
 	w := newWorld(t)
 	backend := service.NewBackend(w.c.SyncDeps())
 
-	got, err := backend.GetSubscription(t.Context(), api.GetSubscriptionRequest{})
+	got, err := backend.Subscription.GetSubscription(t.Context(), api.GetSubscriptionRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +99,7 @@ func TestGetSubscription_ReportsEachPhaseTheServerSets(t *testing.T) {
 		w.c.SetPhase(t, one.admin)
 		backend := service.NewBackend(w.c.SyncDeps())
 
-		got, err := backend.GetSubscription(t.Context(), api.GetSubscriptionRequest{})
+		got, err := backend.Subscription.GetSubscription(t.Context(), api.GetSubscriptionRequest{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -118,7 +118,7 @@ func TestGetSubscription_ReturnsTheErrorOfAServerThatIsAway(t *testing.T) {
 	w.server.SetDown(true)
 	backend := service.NewBackend(w.c.SyncDeps())
 
-	_, err := backend.GetSubscription(t.Context(), api.GetSubscriptionRequest{})
+	_, err := backend.Subscription.GetSubscription(t.Context(), api.GetSubscriptionRequest{})
 
 	if !errors.Is(err, syncprotocol.ErrUnreachable) && !errors.Is(err, sessiondomain.ErrUnreachable) {
 		t.Errorf("error = %v, want an unreachable server", err)
@@ -129,7 +129,7 @@ func TestCreateCheckout_ReturnsThePaymentPageAndTheSubscriptionIsActiveAfterPaym
 	w := newBillingWorld(t)
 	backend := service.NewBackend(w.c.SyncDeps())
 
-	got, err := backend.CreateCheckout(t.Context(), api.CreateCheckoutRequest{Plan: "prod_plus"})
+	got, err := backend.Payments.CreateCheckout(t.Context(), api.CreateCheckoutRequest{Plan: "prod_plus"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +138,7 @@ func TestCreateCheckout_ReturnsThePaymentPageAndTheSubscriptionIsActiveAfterPaym
 		t.Fatalf("checkout url = %q, want a page of the payment provider", got.CheckoutURL)
 	}
 	pay(t, w, got.CheckoutURL)
-	state, err := backend.GetSubscription(t.Context(), api.GetSubscriptionRequest{})
+	state, err := backend.Subscription.GetSubscription(t.Context(), api.GetSubscriptionRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +152,7 @@ func TestCreateCheckout_ReturnsAlreadySubscribedWhileTheSubscriptionIsActive(t *
 	w.c.SetPhase(t, "active")
 	backend := service.NewBackend(w.c.SyncDeps())
 
-	_, err := backend.CreateCheckout(t.Context(), api.CreateCheckoutRequest{Plan: "prod_plus"})
+	_, err := backend.Payments.CreateCheckout(t.Context(), api.CreateCheckoutRequest{Plan: "prod_plus"})
 
 	if !errors.Is(err, syncprotocol.ErrAlreadySubscribed) {
 		t.Errorf("error = %v, want ErrAlreadySubscribed", err)
@@ -164,7 +164,7 @@ func TestCreateCheckout_ReturnsNoIdentityAndAsksNoServerWhenThisDeviceHasNoIdent
 	w.c.Fake.RemoveIdentity()
 	backend := service.NewBackend(w.c.SyncDeps())
 
-	_, err := backend.CreateCheckout(t.Context(), api.CreateCheckoutRequest{Plan: "prod_plus"})
+	_, err := backend.Payments.CreateCheckout(t.Context(), api.CreateCheckoutRequest{Plan: "prod_plus"})
 
 	if !errors.Is(err, sessiondomain.ErrNoIdentity) {
 		t.Errorf("error = %v, want ErrNoIdentity", err)
@@ -180,7 +180,7 @@ func TestGetStatus_ReportsNoSubscriptionItem(t *testing.T) {
 	before := w.server.CountCalls(syncv1connect.SubscriptionServiceGetSubscriptionProcedure)
 	backend := service.NewBackend(w.c.SyncDeps())
 
-	status, err := backend.GetStatus(t.Context(), api.GetStatusRequest{})
+	status, err := backend.Vaults.GetStatus(t.Context(), api.GetStatusRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -197,7 +197,7 @@ const gib = 1 << 30
 
 func payFor(t *testing.T, w *world, backend *service.Backend, plan string) {
 	t.Helper()
-	got, err := backend.CreateCheckout(t.Context(), api.CreateCheckoutRequest{Plan: plan})
+	got, err := backend.Payments.CreateCheckout(t.Context(), api.CreateCheckoutRequest{Plan: plan})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +208,7 @@ func TestListPlans_ReturnsThePlansOfTheServerAscendingByQuota(t *testing.T) {
 	w := newBillingWorld(t)
 	backend := service.NewBackend(w.c.SyncDeps())
 
-	got, err := backend.ListPlans(t.Context(), api.ListPlansRequest{})
+	got, err := backend.Subscription.ListPlans(t.Context(), api.ListPlansRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -233,7 +233,7 @@ func TestListPlans_ReturnsNoIdentityAndAsksNoServerWhenThisDeviceHasNoIdentity(t
 	w.c.Fake.RemoveIdentity()
 	backend := service.NewBackend(w.c.SyncDeps())
 
-	_, err := backend.ListPlans(t.Context(), api.ListPlansRequest{})
+	_, err := backend.Subscription.ListPlans(t.Context(), api.ListPlansRequest{})
 
 	if !errors.Is(err, sessiondomain.ErrNoIdentity) {
 		t.Errorf("error = %v, want ErrNoIdentity", err)
@@ -249,7 +249,7 @@ func TestGetSubscription_ReportsThePlanAfterThePersonPaidForIt(t *testing.T) {
 
 	payFor(t, w, backend, "prod_plus")
 
-	got, err := backend.GetSubscription(t.Context(), api.GetSubscriptionRequest{})
+	got, err := backend.Subscription.GetSubscription(t.Context(), api.GetSubscriptionRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -268,7 +268,7 @@ func TestGetSubscription_ReportsTheUsedBytes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := backend.GetSubscription(t.Context(), api.GetSubscriptionRequest{})
+	got, err := backend.Subscription.GetSubscription(t.Context(), api.GetSubscriptionRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -282,7 +282,7 @@ func TestCreateCheckout_RefusesAnUnknownPlan(t *testing.T) {
 	w := newBillingWorld(t)
 	backend := service.NewBackend(w.c.SyncDeps())
 
-	_, err := backend.CreateCheckout(t.Context(), api.CreateCheckoutRequest{Plan: "gold"})
+	_, err := backend.Payments.CreateCheckout(t.Context(), api.CreateCheckoutRequest{Plan: "gold"})
 
 	if !errors.Is(err, syncprotocol.ErrUnknownPlan) {
 		t.Errorf("error = %v, want ErrUnknownPlan", err)
@@ -294,7 +294,7 @@ func TestChangePlan_ReturnsTheSubscriptionOnTheNewPlan(t *testing.T) {
 	backend := service.NewBackend(w.c.SyncDeps())
 	payFor(t, w, backend, "prod_basic")
 
-	got, err := backend.ChangePlan(t.Context(), api.ChangePlanRequest{Plan: "prod_pro"})
+	got, err := backend.Subscription.ChangePlan(t.Context(), api.ChangePlanRequest{Plan: "prod_pro"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -302,7 +302,7 @@ func TestChangePlan_ReturnsTheSubscriptionOnTheNewPlan(t *testing.T) {
 	if got.Subscription.Plan != "prod_pro" || got.Subscription.QuotaBytes != 250*gib || got.Subscription.Phase != api.PhaseActive || !got.Subscription.HasIdentity {
 		t.Errorf("subscription = %+v, want active on the plan pro with 250 GiB", got.Subscription)
 	}
-	state, err := backend.GetSubscription(t.Context(), api.GetSubscriptionRequest{})
+	state, err := backend.Subscription.GetSubscription(t.Context(), api.GetSubscriptionRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -316,7 +316,7 @@ func TestChangePlan_RefusesThePlanTheAccountHas(t *testing.T) {
 	backend := service.NewBackend(w.c.SyncDeps())
 	payFor(t, w, backend, "prod_plus")
 
-	_, err := backend.ChangePlan(t.Context(), api.ChangePlanRequest{Plan: "prod_plus"})
+	_, err := backend.Subscription.ChangePlan(t.Context(), api.ChangePlanRequest{Plan: "prod_plus"})
 
 	if !errors.Is(err, syncprotocol.ErrSamePlan) {
 		t.Errorf("error = %v, want ErrSamePlan", err)
@@ -329,7 +329,7 @@ func TestChangePlan_RefusesAnAccountWithoutAnActiveSubscription(t *testing.T) {
 		backend := service.NewBackend(w.c.SyncDeps())
 		w.c.SetPhase(t, phase)
 
-		_, err := backend.ChangePlan(t.Context(), api.ChangePlanRequest{Plan: "prod_pro"})
+		_, err := backend.Subscription.ChangePlan(t.Context(), api.ChangePlanRequest{Plan: "prod_pro"})
 
 		if !errors.Is(err, syncprotocol.ErrNoActiveSubscription) {
 			t.Errorf("phase %s: error = %v, want ErrNoActiveSubscription", phase, err)
@@ -342,7 +342,7 @@ func TestChangePlan_ReturnsNoIdentityAndAsksNoServerWhenThisDeviceHasNoIdentity(
 	w.c.Fake.RemoveIdentity()
 	backend := service.NewBackend(w.c.SyncDeps())
 
-	_, err := backend.ChangePlan(t.Context(), api.ChangePlanRequest{Plan: "prod_plus"})
+	_, err := backend.Subscription.ChangePlan(t.Context(), api.ChangePlanRequest{Plan: "prod_plus"})
 
 	if !errors.Is(err, sessiondomain.ErrNoIdentity) {
 		t.Errorf("error = %v, want ErrNoIdentity", err)
@@ -357,7 +357,7 @@ func TestCreatePortalSession_ReturnsThePortalPageOfTheServerAfterPayment(t *test
 	backend := service.NewBackend(w.c.SyncDeps())
 	payFor(t, w, backend, "prod_basic")
 
-	got, err := backend.CreatePortalSession(t.Context(), api.CreatePortalSessionRequest{})
+	got, err := backend.Payments.CreatePortalSession(t.Context(), api.CreatePortalSessionRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -371,7 +371,7 @@ func TestCreatePortalSession_RefusesAnAccountThatNeverPaid(t *testing.T) {
 	w := newBillingWorld(t)
 	backend := service.NewBackend(w.c.SyncDeps())
 
-	_, err := backend.CreatePortalSession(t.Context(), api.CreatePortalSessionRequest{})
+	_, err := backend.Payments.CreatePortalSession(t.Context(), api.CreatePortalSessionRequest{})
 
 	if !errors.Is(err, syncprotocol.ErrNoActiveSubscription) {
 		t.Errorf("error = %v, want ErrNoActiveSubscription", err)
@@ -383,13 +383,13 @@ func TestGetSubscription_ShowsTheSecondDeviceOfTheAccountTheSubscriptionTheFirst
 	first := service.NewBackend(w.c.SyncDeps())
 	other := synctest.NewSecondComputer(t, w.server, w.clock, "Other", w.words)
 	second := service.NewBackend(other.SyncDeps())
-	checkout, err := first.CreateCheckout(t.Context(), api.CreateCheckoutRequest{Plan: "prod_plus"})
+	checkout, err := first.Payments.CreateCheckout(t.Context(), api.CreateCheckoutRequest{Plan: "prod_plus"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	pay(t, w, checkout.CheckoutURL)
 
-	got, err := second.GetSubscription(t.Context(), api.GetSubscriptionRequest{})
+	got, err := second.Subscription.GetSubscription(t.Context(), api.GetSubscriptionRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -403,11 +403,11 @@ func TestListPlans_ListsThePlansOfAnAccountThatHasNoSubscription(t *testing.T) {
 	w := newBillingWorld(t)
 	backend := service.NewBackend(w.c.SyncDeps())
 
-	subscription, err := backend.GetSubscription(t.Context(), api.GetSubscriptionRequest{})
+	subscription, err := backend.Subscription.GetSubscription(t.Context(), api.GetSubscriptionRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	plans, err := backend.ListPlans(t.Context(), api.ListPlansRequest{})
+	plans, err := backend.Subscription.ListPlans(t.Context(), api.ListPlansRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}

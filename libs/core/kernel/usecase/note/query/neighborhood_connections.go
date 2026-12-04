@@ -188,7 +188,7 @@ func createConnection(key pairKey, records []record) domain.Connection {
 	connection := domain.Connection{A: parent, B: child}
 	for _, r := range records {
 		side := &domain.Side{
-			Role: r.link.Role, Type: r.link.Type, Why: r.link.Why, Label: r.link.Label, Marker: r.link.Marker,
+			Role: r.link.Role, Type: r.link.Type, Note: r.link.Note, Label: r.link.Label, Marker: r.link.Marker,
 		}
 		switch {
 		case r.author == parent && r.link.Role == roleOfChild && connection.AB == nil:

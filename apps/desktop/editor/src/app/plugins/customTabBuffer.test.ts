@@ -63,8 +63,8 @@ function openNoteTab(path: string) {
     pickCustomTabParts({ kind: 'note', component: blank, title: 'Note' }),
     {
       styles: createPluginStyles(),
-      window: { ...NO_WINDOW, target: 'desktop.editor' },
-      kinds: { ...NO_KINDS, registerKind: () => () => undefined, getNoteBuffer: () => notes },
+      window: NO_WINDOW,
+      kinds: { ...NO_KINDS, getNoteBuffer: () => notes },
       vault: NO_VAULT,
       isNoteEditor: true,
     },
@@ -269,8 +269,8 @@ describe('note tab restored from the saved path', () => {
           pickCustomTabParts({ kind: 'note', component: blank, title: 'Note' }),
           {
             styles: createPluginStyles(),
-            window: { ...NO_WINDOW, target: 'desktop.editor' },
-            kinds: { ...NO_KINDS, registerKind: () => () => undefined },
+            window: NO_WINDOW,
+            kinds: NO_KINDS,
             vault: NO_VAULT,
           },
         ).address?.getOpenTab?.(first.state) ?? { path: '' }

@@ -8,7 +8,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	windowdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/window"
-	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 func windowOn(t *testing.T) (*editor.Installation, container.Config) {
@@ -31,8 +30,15 @@ func openWindowAt(t *testing.T, cfg container.Config, root string) *editor.Insta
 	if _, err := cfg.EnsureVault(res, root, "one", false); err != nil {
 		t.Fatal(err)
 	}
-
-	opened, err := cfg.OpenWindow(execution, preferences, endpoints, res, t.Context(), container.WindowRequest{Named: "one", Out: io.Discard})
+	toShow, err := cfg.OpenVaultToShow()
+	if err != nil {
+		t.Fatal(err)
+	}
+	shown, err := toShow.Execute("one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	opened, err := cfg.OpenWindow(execution, preferences, endpoints, res, t.Context(), container.WindowRequest{Vault: shown, Out: io.Discard})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,49 +48,6 @@ func openWindowAt(t *testing.T, cfg container.Config, root string) *editor.Insta
 		}
 	})
 	return opened
-}
-
-// TestTheWindowIsNamedAfterTheFileInFrontOfThePerson checks that the page
-// reports which tab it is showing, and the window is named after the file of
-// that tab.
-func TestTheWindowIsNamedAfterTheFileInFrontOfThePerson(t *testing.T) {
-	vault := domain.Vault{ID: "one", Name: "Notes"}
-	for name, c := range map[string]struct {
-		vault domain.Vault
-		open  windowdomain.OpenTabs
-		want  string
-	}{
-		"a note in front": {
-			vault: vault,
-			open: windowdomain.OpenTabs{
-				ActiveID: "two",
-				Tabs: []windowdomain.Tab{
-					{ID: "one", Kind: "plex", Path: "Entropy.md"},
-					{ID: "two", Kind: "note", Path: "Reading/Order.md"},
-				},
-			},
-			want: "numen — Order.md",
-		},
-		"a tab holding no file": {
-			vault: vault,
-			open: windowdomain.OpenTabs{
-				ActiveID: "one",
-				Tabs:     []windowdomain.Tab{{ID: "one", Kind: "settings"}},
-			},
-			want: "numen — Notes",
-		},
-		"a window with nothing open": {vault: vault, want: "numen — Notes"},
-		"a window standing on no vault": {
-			open: windowdomain.OpenTabs{ActiveID: "one", Tabs: []windowdomain.Tab{{ID: "one", Kind: "files"}}},
-			want: "numen",
-		},
-	} {
-		t.Run(name, func(t *testing.T) {
-			if got := getWindowTitle(c.vault, c.open); got != c.want {
-				t.Errorf("the window is called %q", got)
-			}
-		})
-	}
 }
 
 func TestGetSecondaryWindowURL(t *testing.T) {

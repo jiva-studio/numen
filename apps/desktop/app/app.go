@@ -9,23 +9,19 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"path"
 	"runtime"
 	"runtime/debug"
-	"slices"
-	"sync"
 
-	"github.com/jiva-studio/numen/apps/desktop/internal/folderdialog"
+	"github.com/jiva-studio/numen/apps/desktop/internal/filedialog"
 	"github.com/jiva-studio/numen/apps/desktop/internal/frame"
 	"github.com/jiva-studio/numen/apps/desktop/internal/platform"
 	"github.com/jiva-studio/numen/apps/desktop/internal/shutdown"
 	"github.com/jiva-studio/numen/apps/desktop/internal/version"
+	"github.com/jiva-studio/numen/apps/desktop/internal/windowframe"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/crashfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
-	"github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
 	windowdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/window"
-	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
@@ -124,12 +120,12 @@ type scaleSettings struct{ interfaceScale, textScale float64 }
 
 func (s scaleSettings) validate() error {
 	if s.interfaceScale > 0 {
-		if err := container.CheckInterfaceScale("-interface-scale", s.interfaceScale); err != nil {
+		if err := container.NewCheckInterfaceScale().Execute("-interface-scale", s.interfaceScale); err != nil {
 			return err
 		}
 	}
 	if s.textScale > 0 {
-		return container.CheckTextScale("-text-scale", s.textScale)
+		return container.NewCheckTextScale().Execute("-text-scale", s.textScale)
 	}
 	return nil
 }
@@ -149,30 +145,30 @@ func run(cfg container.Config, services platform.Installation, vault string, sca
 		return err
 	}
 
-	if err := folderdialog.SetSchemasDir(); err != nil {
+	if err := filedialog.SetSchemasDir(); err != nil {
 		return err
 	}
 
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
 
-	cfg, notices, err := cfg.ApplySettings(services.Execution, services.Preferences, services.Resources)
+	applied, err := cfg.OpenApplySettings(services.Execution, services.Preferences, services.Resources).Execute()
 	if err != nil {
 		return err
 	}
+	cfg = cfg.WithAppliedSettings(services.Execution, services.Preferences, services.Resources, applied)
 	cfg.RecordStart(services.Resources, version.GetBuild())
 	applyMemoryLimit(cfg.GetMachine().ResolvedCompute.MemoryLimitMB, debug.SetMemoryLimit, os.LookupEnv)
 
-	frame := &windowFrame{}
+	frame := &windowframe.Frame{}
 	cfg.Scales = container.Scales{InterfaceScale: scaleFlags.interfaceScale, TextScale: scaleFlags.textScale}
 	displayed, err := openInstallation(ctx, cfg, services, vault, debugOpts.getFrame(frame))
 	if err != nil {
 		return err
 	}
 	pages, installation := displayed.pages, displayed.opened
-	installation.Report(notices)
+	installation.Report(applied.Notices)
 
-	going := &vaultFlush{flush: installation.FlushPending, flushKeepOpen: installation.FlushPendingKeepOpen}
 	shutdownSeq := shutdown.NewSequence(
 		shutdown.Report(installation.Close, reportShutdown(os.Stderr, cfg, services.Resources, "", "Numen could not close the vault")),
 		pluginsStop.Run,
@@ -180,7 +176,7 @@ func run(cfg container.Config, services platform.Installation, vault string, sca
 	)
 
 	defer func() {
-		going.flushVault(ctx)
+		installation.FlushPending(ctx)
 		shutdownSeq.Run()
 	}()
 
@@ -195,17 +191,17 @@ func run(cfg container.Config, services platform.Installation, vault string, sca
 		show: func() { window.Show() },
 	}
 
-	app := makeApplication(installation, pages, shutdownSeq, going, observed)
+	app := makeApplication(installation, pages, shutdownSeq, observed)
 	enableMediaCapture(app)
 	app.Menu.SetApplicationMenu(makeApplicationMenu(runtime.GOOS))
 	window = makeWindow(app, installation)
 	tracker.addWindow()
 	window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
-		if !handleWindowClosing(ctx, tracker, going, observed, installation.WaitForFlush, window.Close) {
+		if !handleWindowClosing(ctx, tracker, installation, observed, installation.WaitForFlush, window.Close) {
 			event.Cancel()
 		}
 	})
-	connectWindow(ctx, app, window, installation, frame, windowHooks{tracker: tracker, going: going})
+	connectWindow(ctx, app, window, installation, frame, windowHooks{tracker: tracker})
 
 	return app.Run()
 }
@@ -222,16 +218,34 @@ func openInstallation(
 	if err != nil {
 		return shownInstallation{}, err
 	}
-	opened, err := cfg.OpenEditor(services.Execution, services.Preferences, services.Endpoints, services.Resources, ctx, container.WindowRequest{Named: vault, Out: os.Stdout, Frame: frame})
+	opened, err := openEditor(ctx, cfg, services, vault, frame)
 	if err != nil {
 		return shownInstallation{}, err
 	}
 	return shownInstallation{pages: pages, opened: opened}, nil
 }
 
+func openEditor(
+	ctx context.Context, cfg container.Config, services platform.Installation, vault string, frame editor.Frame,
+) (*editor.Installation, error) {
+	toShow, err := cfg.OpenVaultToShow()
+	if err != nil {
+		return nil, err
+	}
+	first, err := toShow.Execute(vault)
+	if err != nil {
+		return nil, err
+	}
+	crash := cfg.OpenCrashReport(services.Resources)
+	if err := crash.Report.Execute(); err != nil {
+		crash.HandleError(err)
+	}
+	return cfg.OpenEditor(services.Execution, services.Preferences, services.Endpoints, services.Resources, ctx, container.WindowRequest{Vault: first, Out: os.Stdout, Frame: frame})
+}
+
 func makeApplication(
 	opened *editor.Installation, pages http.Handler, shutdownSeq *shutdown.Sequence,
-	going *vaultFlush, windowVis visibility,
+	windowVis visibility,
 ) *application.App {
 	return application.New(application.Options{
 		Name: appName,
@@ -243,7 +257,7 @@ func makeApplication(
 		},
 		PostShutdown: shutdownSeq.Run,
 		ShouldQuit: func() bool {
-			return requestQuit(going, windowVis, func() { application.Get().Quit() })
+			return requestQuit(opened, windowVis, func() { application.Get().Quit() })
 		},
 	})
 }
@@ -254,7 +268,7 @@ func makeWindow(app *application.App, opened *editor.Installation) *application.
 
 func getMainWindowOptions(opened *editor.Installation) application.WebviewWindowOptions {
 	return frame.ApplyPlatformFrame(application.WebviewWindowOptions{
-		Title:          getWindowTitle(opened.GetCurrentVault(), opened.GetOpenTabs()),
+		Title:          windowframe.GetTitle(opened.GetCurrentVault(), opened.GetOpenTabs()),
 		Width:          1280,
 		Height:         860,
 		URL:            "/",
@@ -292,7 +306,7 @@ const (
 
 func getSecondaryWindowOptions(opened *editor.Installation, tab windowdomain.DetachedTab) application.WebviewWindowOptions {
 	opts := frame.ApplyPlatformFrame(application.WebviewWindowOptions{
-		Title:          getWindowTitle(opened.GetCurrentVault(), opened.GetOpenTabs()),
+		Title:          windowframe.GetTitle(opened.GetCurrentVault(), opened.GetOpenTabs()),
 		Width:          secondaryWindowWidth,
 		Height:         secondaryWindowHeight,
 		URL:            getSecondaryWindowURL(tab),
@@ -314,90 +328,10 @@ func getSecondaryWindowOptions(opened *editor.Installation, tab windowdomain.Det
 // windowHooks holds what a window needs to close and to follow the vault.
 type windowHooks struct {
 	tracker *windowTracker
-	going   *vaultFlush
-}
-
-// windowFrame is the application window around the editor: it titles the main window after the open tabs and
-// opens a window of its own for a torn-off tab. It is made before the editor opens and is given the windows
-// by connectWindow, so it does nothing until then. When the window it titles closes, it moves to a window
-// still open.
-type windowFrame struct {
-	mu      sync.Mutex
-	windows []*application.WebviewWindow
-	window  *application.WebviewWindow
-	opened  *editor.Installation
-	dialog  *folderdialog.Dialog
-	detach  func(tab windowdomain.DetachedTab) error
-}
-
-func (f *windowFrame) getWindow() (*application.WebviewWindow, *folderdialog.Dialog) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.window, f.dialog
-}
-
-func (f *windowFrame) trackWindow(window *application.WebviewWindow) {
-	f.mu.Lock()
-	f.windows = append(f.windows, window)
-	f.mu.Unlock()
-	// A hook and not a listener: a listener runs on its own goroutine after the window is destroyed, and a title or
-	// dialog requested meanwhile would be sent to the destroyed window. A hook runs after the hooks registered
-	// before it, so a close they cancel keeps the frame on this window.
-	window.RegisterHook(events.Common.WindowClosing, func(*application.WindowEvent) {
-		f.removeWindow(window)
-	})
-}
-
-func (f *windowFrame) removeWindow(closing *application.WebviewWindow) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.windows = slices.DeleteFunc(f.windows, func(one *application.WebviewWindow) bool { return one == closing })
-	if f.window != closing || len(f.windows) == 0 {
-		return
-	}
-	open := f.windows[len(f.windows)-1]
-	f.window, f.dialog = open, folderdialog.New(open)
-}
-
-func (f *windowFrame) ShowOpenTabs(open windowdomain.OpenTabs) {
-	if window, _ := f.getWindow(); window != nil {
-		window.SetTitle(getWindowTitle(f.opened.GetCurrentVault(), open))
-	}
-}
-
-func (f *windowFrame) ChooseFolder(ctx context.Context, title, startingAt string) (string, bool, error) {
-	_, dialog := f.getWindow()
-	if dialog == nil {
-		return "", false, machine.ErrNoFolderDialog
-	}
-	return dialog.ChooseFolder(ctx, title, startingAt)
-}
-
-func (f *windowFrame) ChooseFile(ctx context.Context, title, startingAt string, accept []string) (string, bool, error) {
-	_, dialog := f.getWindow()
-	if dialog == nil {
-		return "", false, machine.ErrNoFolderDialog
-	}
-	return dialog.ChooseFile(ctx, title, startingAt, accept)
-}
-
-func (f *windowFrame) ChooseSaveFile(ctx context.Context, title, name string, accept []string) (string, bool, error) {
-	_, dialog := f.getWindow()
-	if dialog == nil {
-		return "", false, machine.ErrNoFolderDialog
-	}
-	return dialog.ChooseSaveFile(ctx, title, name, accept)
-}
-
-func (f *windowFrame) DetachTab(_ context.Context, tab windowdomain.DetachedTab) error {
-	if f.detach == nil {
-		return errNoWindow
-	}
-	return f.detach(tab)
 }
 
 func detachTab(
-	ctx context.Context, app *application.App, opened *editor.Installation, frame *windowFrame, hooks windowHooks,
+	ctx context.Context, app *application.App, opened *editor.Installation, frame *windowframe.Frame, hooks windowHooks,
 	tab windowdomain.DetachedTab,
 ) error {
 	hooks.tracker.addWindow()
@@ -407,28 +341,22 @@ func detachTab(
 		show: func() { secWindow.Show() },
 	}
 	secWindow.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
-		if !handleWindowClosing(ctx, hooks.tracker, hooks.going, secSeen, opened.WaitForFlush, secWindow.Close) {
+		if !handleWindowClosing(ctx, hooks.tracker, opened, secSeen, opened.WaitForFlush, secWindow.Close) {
 			event.Cancel()
 		}
 	})
-	frame.trackWindow(secWindow)
+	frame.TrackWindow(secWindow)
 	secWindow.OnWindowEvent(events.Common.WindowFilesDropped, func(event *application.WindowEvent) {
 		importDroppedFiles(ctx, opened, event)
 	})
 	return nil
 }
 
-var errNoWindow = errors.New("the application has no window to open")
-
 func connectWindow(
 	ctx context.Context, app *application.App, window *application.WebviewWindow, opened *editor.Installation,
-	frame *windowFrame, hooks windowHooks,
+	frame *windowframe.Frame, hooks windowHooks,
 ) {
-	*frame = windowFrame{
-		window: window, opened: opened, dialog: folderdialog.New(window),
-		detach: func(tab windowdomain.DetachedTab) error { return detachTab(ctx, app, opened, frame, hooks, tab) },
-	}
-	frame.trackWindow(window)
+	frame.Connect(window, opened, func(tab windowdomain.DetachedTab) error { return detachTab(ctx, app, opened, frame, hooks, tab) })
 
 	window.OnWindowEvent(events.Common.WindowFilesDropped, func(event *application.WindowEvent) {
 		importDroppedFiles(ctx, opened, event)
@@ -448,13 +376,3 @@ func importDroppedFiles(ctx context.Context, opened *editor.Installation, event 
 }
 
 const droppedInto = "data-file-drop-target"
-
-func getWindowTitle(v domain.Vault, open windowdomain.OpenTabs) string {
-	if front, target := open.GetActiveTab(); target && front.Path != "" {
-		return "numen — " + path.Base(front.Path)
-	}
-	if v.Name == "" {
-		return appName
-	}
-	return "numen — " + v.Name
-}

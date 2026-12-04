@@ -44,8 +44,8 @@ func newVaultID(t *testing.T) []byte {
 	return id
 }
 
-func newCloud(c *synctest.Computer, token string, refresh func(context.Context) error) *cloud.Cloud {
-	return cloud.New(cloud.Config{
+func newCloud(c *synctest.Computer, token string, refresh func(context.Context) error) *synctest.Cloud {
+	return synctest.NewCloudFor(cloud.Config{
 		Address: c.Server.URL, HTTP: c.NewHTTP(), Token: func() string { return token }, Refresh: func(ctx context.Context, _ string) error { return refresh(ctx) }, Roots: c.Roots,
 		Now: c.Clock.Now, Clock: c.Clock, Jitter: synctest.NewJitter(0),
 	})
@@ -256,7 +256,7 @@ func TestCloud_SignsInAgainOnceAndReportsAnAccountWithoutASubscriptionOnAPlanCha
 func TestCloud_WatchKeepsAStreamAliveLongerThanTheTimeoutOfTheRequestClient(t *testing.T) {
 	served := httptest.NewServer(slowwatchtest.NewHandler(500 * time.Millisecond))
 	t.Cleanup(served.Close)
-	hints := cloud.New(cloud.Config{
+	hints := synctest.NewCloudFor(cloud.Config{
 		Address: served.URL, HTTP: &http.Client{Timeout: 100 * time.Millisecond}, Stream: &http.Client{},
 		Token: func() string { return "t" }, Refresh: nil, Now: synctest.NewClock(synctest.GetStart()).Now,
 	})
@@ -377,7 +377,7 @@ func TestCloud_ReadsTheRestoreEpochAndTheKeyThatSignsIt(t *testing.T) {
 func TestCloud_NamesTheRefusedTokenWhenItSignsInAgain(t *testing.T) {
 	c, _ := newWorld(t)
 	var failed []string
-	stale := cloud.New(cloud.Config{
+	stale := synctest.NewCloudFor(cloud.Config{
 		Address: c.Server.URL, HTTP: c.NewHTTP(), Token: func() string { return "not a session" }, Roots: c.Roots,
 		Refresh: func(_ context.Context, token string) error {
 			failed = append(failed, token)

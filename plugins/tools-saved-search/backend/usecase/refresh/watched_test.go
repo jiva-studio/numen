@@ -10,7 +10,7 @@ import (
 
 func (w *world) watchStorms(t *testing.T) func() {
 	t.Helper()
-	_, stop := w.runner.Watch(testVault, stormsPath)
+	_, stop := w.view.Watch(testVault, stormsPath)
 	t.Cleanup(stop)
 	return stop
 }

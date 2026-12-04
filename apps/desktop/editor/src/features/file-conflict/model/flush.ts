@@ -137,6 +137,7 @@ function createFlushReporter(
   }
 
   function startWrites() {
+    failed = false
     const pendingWrites = Promise.allSettled(
       [...handlers].map((one) => new Promise<void | readonly Conflict[]>((done) => done(one()))),
     )

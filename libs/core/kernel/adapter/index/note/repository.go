@@ -211,7 +211,7 @@ func insertLinks(ctx context.Context, tx *sqlwrite.Transaction, row int64, links
 	for i, l := range links {
 		if _, err := tx.ExecContext(ctx, getStatement("insert_link"), row, i,
 			l.Target.Scheme, l.Target.Value, domain.NormalizeName(domain.LinkName(l.Target.Value)),
-			string(l.Role), newNullableValue(l.Type), newNullableValue(l.Why), newNullableValue(l.Label),
+			string(l.Role), newNullableValue(l.Type), newNullableValue(l.Note), newNullableValue(l.Label),
 			newNullableValue(string(l.Marker)),
 		); err != nil {
 			return fmt.Errorf("store what this note points at: %w", err)

@@ -44,15 +44,15 @@ func (a *canceledArranging) RemoveNotes(
 	}}), nil
 }
 
-func canceledClient(t *testing.T) *host.Client {
+func canceledClient(t *testing.T) *host.Host {
 	t.Helper()
 	server := httptest.NewServer(handler(&canceledArranging{}))
 	t.Cleanup(server.Close)
-	return host.NewClient(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"})
+	return host.NewHost(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"})
 }
 
 func TestClientReturnsMoveSkippedByCancelAsNotAttempted(t *testing.T) {
-	moves, err := canceledClient(t).MoveNotes(t.Context(), []string{"Danube.md", "Rivers/Rhine.md"}, "Archive")
+	moves, err := canceledClient(t).Notes.MoveNotes(t.Context(), []string{"Danube.md", "Rivers/Rhine.md"}, "Archive")
 	if err != nil {
 		t.Fatalf("the move failed as a whole: %v", err)
 	}
@@ -70,7 +70,7 @@ func TestClientReturnsMoveSkippedByCancelAsNotAttempted(t *testing.T) {
 }
 
 func TestClientReturnsRemovalSkippedByCancelAsNotAttempted(t *testing.T) {
-	removals, err := canceledClient(t).RemoveNotes(t.Context(), []string{"Danube.md", "Rivers/Rhine.md"})
+	removals, err := canceledClient(t).Notes.RemoveNotes(t.Context(), []string{"Danube.md", "Rivers/Rhine.md"})
 	if err != nil {
 		t.Fatalf("the removal failed as a whole: %v", err)
 	}

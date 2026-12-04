@@ -8,18 +8,18 @@ import { PluginDetail as PluginDetailView } from '@numen/plugin-manager'
 import type { PluginInfo } from '@/entities/settings'
 import type { JsonValue } from '@/shared/api/json'
 import { usePluginDetail, usePluginSwitch } from '../../model/usePluginDetail'
-import { usePluginFields } from '../../model/usePluginFields'
-import type {
-  InstallationConnections,
-  InstallationPlugin,
-  InstallationSettings,
-  MarkedSetting,
-} from '../../types'
+import {
+  usePluginFields,
+  PluginSettings,
+  PluginSlots,
+  SettingsViews,
+  type InstallationSettings,
+  type MarkedSetting,
+} from '@/features/plugin-settings'
+import type { InstallationConnections } from '@/features/connection-settings'
+import type { InstallationPlugin } from '../../types'
 import PluginConnectionSections from './PluginConnectionSections.vue'
 import PluginProcessDetails from './PluginProcessDetails.vue'
-import PluginSettings from './PluginSettings.vue'
-import PluginSlots from './PluginSlots.vue'
-import SettingsViews from './SettingsViews.vue'
 import { getManagedHealth, getMarkedSettings } from '../../lib/pluginHealth'
 import { keepEqual } from '../../lib/keepEqual'
 

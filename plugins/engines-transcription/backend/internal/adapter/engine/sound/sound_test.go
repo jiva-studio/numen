@@ -323,3 +323,12 @@ func TestInt16DecoderMatchesPerSampleDecoder(t *testing.T) {
 		}
 	}
 }
+
+func TestAnIntegerWavWiderThanThirtyTwoBitsIsRefused(t *testing.T) {
+	for _, bits := range []int{64, 72, 128} {
+		samples, rate, err := Read(encodeCustomWav(1, 1, 16000, bits, nil, make([]byte, bits/8)))
+		if err == nil {
+			t.Errorf("a wav of %d-bit integer samples read as %v at %d hertz, want an error", bits, samples, rate)
+		}
+	}
+}

@@ -31,7 +31,7 @@ func TestDeleteCloudData_EndsTheSessionAndKeepsTheNextAccountEmpty(t *testing.T)
 		t.Fatal("the original account has no catalog entries")
 	}
 
-	if _, err := backend.DeleteCloudData(t.Context(), api.DeleteCloudDataRequest{}); err != nil {
+	if _, err := backend.Account.DeleteCloudData(t.Context(), api.DeleteCloudDataRequest{}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -51,7 +51,7 @@ func TestDeleteCloudData_KeepsTheNotesOfTheVaultsOnThisDevice(t *testing.T) {
 	w.c.Connect(t, "Test")
 	w.c.WriteNote("Test", "a.md", "# Plan")
 
-	if _, err := backend.DeleteCloudData(t.Context(), api.DeleteCloudDataRequest{}); err != nil {
+	if _, err := backend.Account.DeleteCloudData(t.Context(), api.DeleteCloudDataRequest{}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -64,7 +64,7 @@ func TestDeleteCloudData_AsksNoServerWhenThisDeviceHasNoIdentity(t *testing.T) {
 	backend, w := newAccountBackend(t)
 	w.c.Fake.RemoveIdentity()
 
-	_, err := backend.DeleteCloudData(t.Context(), api.DeleteCloudDataRequest{})
+	_, err := backend.Account.DeleteCloudData(t.Context(), api.DeleteCloudDataRequest{})
 
 	if !errors.Is(err, sessiondomain.ErrNoIdentity) {
 		t.Errorf("error = %v, want ErrNoIdentity", err)
@@ -76,15 +76,15 @@ func TestDeleteCloudData_AsksNoServerWhenThisDeviceHasNoIdentity(t *testing.T) {
 
 func TestGetAccountState_ReturnsDeletedOnceThisDeviceDeletedTheCloudData(t *testing.T) {
 	backend, _ := newAccountBackend(t)
-	before, err := backend.GetAccountState(t.Context(), api.GetAccountStateRequest{})
+	before, err := backend.Account.GetAccountState(t.Context(), api.GetAccountStateRequest{})
 	if err != nil || !before.HasIdentity || before.IsDeleted || before.Account == "" {
 		t.Fatalf("state before = %+v, %v, want an identity whose cloud data is not deleted", before, err)
 	}
-	if _, err := backend.DeleteCloudData(t.Context(), api.DeleteCloudDataRequest{}); err != nil {
+	if _, err := backend.Account.DeleteCloudData(t.Context(), api.DeleteCloudDataRequest{}); err != nil {
 		t.Fatal(err)
 	}
 
-	after, err := backend.GetAccountState(t.Context(), api.GetAccountStateRequest{})
+	after, err := backend.Account.GetAccountState(t.Context(), api.GetAccountStateRequest{})
 
 	if err != nil || !after.IsDeleted || after.Account != before.Account {
 		t.Errorf("state after = %+v, %v, want the cloud data of %s deleted", after, err, before.Account)
@@ -95,7 +95,7 @@ func TestGetAccountState_ReportsNoIdentityWithoutAnError(t *testing.T) {
 	backend, w := newAccountBackend(t)
 	w.c.Fake.RemoveIdentity()
 
-	got, err := backend.GetAccountState(t.Context(), api.GetAccountStateRequest{})
+	got, err := backend.Account.GetAccountState(t.Context(), api.GetAccountStateRequest{})
 
 	if err != nil || got != (api.GetAccountStateResponse{}) {
 		t.Errorf("state = %+v, %v, want an empty answer", got, err)
@@ -106,7 +106,7 @@ func TestExportAccountData_ReturnsTheDocumentOfTheServer(t *testing.T) {
 	backend, w := newAccountBackend(t)
 	w.c.Connect(t, "Test")
 
-	answer, err := backend.ExportAccountData(t.Context(), api.ExportAccountDataRequest{})
+	answer, err := backend.Account.ExportAccountData(t.Context(), api.ExportAccountDataRequest{})
 
 	if err != nil {
 		t.Fatal(err)
@@ -129,7 +129,7 @@ func TestExportAccountData_AsksNoServerWhenThisDeviceHasNoIdentity(t *testing.T)
 	backend, w := newAccountBackend(t)
 	w.c.Fake.RemoveIdentity()
 
-	_, err := backend.ExportAccountData(t.Context(), api.ExportAccountDataRequest{})
+	_, err := backend.Account.ExportAccountData(t.Context(), api.ExportAccountDataRequest{})
 
 	if !errors.Is(err, sessiondomain.ErrNoIdentity) {
 		t.Errorf("error = %v, want ErrNoIdentity", err)
@@ -142,15 +142,15 @@ func TestExportAccountData_AsksNoServerWhenThisDeviceHasNoIdentity(t *testing.T)
 func TestGetSubscription_ReportsNoSubscriptionAfterCloudDataDeletion(t *testing.T) {
 	backend, _ := newAccountBackend(t)
 	request := api.GetSubscriptionRequest{}
-	before, err := backend.GetSubscription(t.Context(), request)
+	before, err := backend.Subscription.GetSubscription(t.Context(), request)
 	if err != nil || before.Phase != api.PhaseActive || before.Plan == "" {
 		t.Fatalf("subscription before deletion = %+v, %v, want an active plan", before, err)
 	}
-	if _, err := backend.DeleteCloudData(t.Context(), api.DeleteCloudDataRequest{}); err != nil {
+	if _, err := backend.Account.DeleteCloudData(t.Context(), api.DeleteCloudDataRequest{}); err != nil {
 		t.Fatal(err)
 	}
 
-	after, err := backend.GetSubscription(t.Context(), request)
+	after, err := backend.Subscription.GetSubscription(t.Context(), request)
 
 	want := api.GetSubscriptionResponse{HasIdentity: true, Phase: api.PhaseNone}
 	if err != nil || !reflect.DeepEqual(after, want) {

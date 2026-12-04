@@ -73,8 +73,8 @@ func describeLink(from domain.Vault, l domain.ResolvedLink) string {
 	if l.Type != "" {
 		line += "  [" + l.Type + "]"
 	}
-	if l.Why != "" {
-		line += "  — " + l.Why
+	if l.Note != "" {
+		line += "  — " + l.Note
 	}
 	return line
 }

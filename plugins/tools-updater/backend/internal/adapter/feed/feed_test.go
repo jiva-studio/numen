@@ -173,3 +173,36 @@ func TestFetchFailsOnAnEndpointThatIsNoWebAddress(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckEndpointRefusesAPlainHTTPAddress(t *testing.T) {
+	if err := CheckEndpoint("http://dl.numen.md/latest/latest.json"); err == nil {
+		t.Error("CheckEndpoint accepted a plain http feed on a remote host")
+	}
+}
+
+func TestFetchRefusesARedirectFromHTTPSToHTTP(t *testing.T) {
+	var plainRequested bool
+	client := New()
+	client.http.Transport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		if req.URL.Scheme == "http" {
+			plainRequested = true
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Body:       io.NopCloser(strings.NewReader(`{"version":"2026.10.1","build":950,"channel":"stable"}`)),
+				Request:    req,
+			}, nil
+		}
+		return &http.Response{
+			StatusCode: http.StatusFound,
+			Header:     http.Header{"Location": []string{"http://dl.numen.md/latest/latest.json"}},
+			Body:       http.NoBody,
+			Request:    req,
+		}, nil
+	})
+
+	_, err := client.Fetch(t.Context(), "https://dl.numen.md/latest/latest.json")
+
+	if err == nil || plainRequested {
+		t.Errorf("Fetch followed a redirect to plain http: error = %v, http requested = %v", err, plainRequested)
+	}
+}

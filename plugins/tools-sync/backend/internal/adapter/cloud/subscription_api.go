@@ -1,0 +1,53 @@
+package cloud
+
+import (
+	"context"
+
+	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
+)
+
+// SubscriptionAPI is the subscription of the account on the sync server.
+type SubscriptionAPI struct {
+	session      credentials
+	subscription *syncclient.SubscriptionClient
+}
+
+// NewSubscriptionAPI returns the subscription of the server of the config.
+func NewSubscriptionAPI(cfg Config) *SubscriptionAPI {
+	return &SubscriptionAPI{session: newCredentials(cfg), subscription: syncclient.NewSubscriptionClient(cfg.Address, cfg.HTTP, cfg.Token)}
+}
+
+func (c *SubscriptionAPI) GetSubscription(ctx context.Context) (syncprotocol.Subscription, error) {
+	return call(ctx, c.session, func() (syncprotocol.Subscription, error) { return c.subscription.GetSubscription(ctx) })
+}
+
+// CreateCheckout returns the address of a payment page for the plan.
+func (c *SubscriptionAPI) CreateCheckout(ctx context.Context, plan string) (string, error) {
+	return call(ctx, c.session, func() (string, error) { return c.subscription.CreateCheckout(ctx, plan) })
+}
+
+// ListPlans returns the plans the server sells, ascending by quota.
+func (c *SubscriptionAPI) ListPlans(ctx context.Context) ([]syncprotocol.Plan, error) {
+	return call(ctx, c.session, func() ([]syncprotocol.Plan, error) { return c.subscription.ListPlans(ctx) })
+}
+
+// ChangePlan moves the active subscription to the plan and returns the subscription after the change.
+func (c *SubscriptionAPI) ChangePlan(ctx context.Context, plan string) (syncprotocol.Subscription, error) {
+	return call(ctx, c.session, func() (syncprotocol.Subscription, error) { return c.subscription.ChangePlan(ctx, plan) })
+}
+
+// CreatePortalSession returns the address of the page where the person manages the subscription.
+func (c *SubscriptionAPI) CreatePortalSession(ctx context.Context) (string, error) {
+	return call(ctx, c.session, func() (string, error) { return c.subscription.CreatePortalSession(ctx) })
+}
+
+// UnlinkSubscription releases the subscription the account was given and returns the subscription of the account.
+func (c *SubscriptionAPI) UnlinkSubscription(ctx context.Context) (syncprotocol.Subscription, error) {
+	return call(ctx, c.session, func() (syncprotocol.Subscription, error) { return c.subscription.UnlinkSubscription(ctx) })
+}
+
+// LinkSubscription gives the subscription of the license key to the account and returns the subscription of the account.
+func (c *SubscriptionAPI) LinkSubscription(ctx context.Context, licenseKey string) (syncprotocol.Subscription, error) {
+	return call(ctx, c.session, func() (syncprotocol.Subscription, error) { return c.subscription.LinkSubscription(ctx, licenseKey) })
+}

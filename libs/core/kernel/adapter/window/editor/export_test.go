@@ -26,6 +26,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/port/contenttypeport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
 
@@ -55,6 +56,7 @@ type Services struct {
 	readers     vaultport.VaultReaders
 	pluginFiles *file.OpenPluginFile
 	mediaTypes  *file.GetMediaType
+	readerTypes contenttypeport.ReaderTypes
 
 	resolve *file.ResolveAddress
 
@@ -165,7 +167,7 @@ func (s *Services) readFiles(readers vaultport.VaultReaders, openPluginFile *fil
 }
 
 func (s *Services) findVaults(find vaultport.VaultLookup) {
-	s.server.open = file.NewOpenVaultFile(find, file.NewOpenFile(s.readers), s.pluginFiles, s.mediaTypes)
+	s.server.open = file.NewOpenVaultFile(find, file.NewOpenFile(s.readers), s.pluginFiles, s.mediaTypes, s.readerTypes)
 }
 
 // ViewOf is the view of the window as the core asks it to show something.

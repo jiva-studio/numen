@@ -287,3 +287,15 @@ func TestTheCatalogRejectsAnInvalidDeclaredProtocol(t *testing.T) {
 	_, err := service.PrepareInstall(t.Context(), plugin.ID)
 	assertRefusal(t, err, manifest.ReasonProtocol)
 }
+
+func TestPrepareInstallReportsACanceledContext(t *testing.T) {
+	service := newService(t, catalogtest.NewFakeSource("remote", entry("org.example.a", "1.0.0", catalog.StateAvailable)))
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	prepared, err := service.PrepareInstall(ctx, "org.example.a")
+
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("PrepareInstall on a canceled context = %+v, %v; want context.Canceled", prepared, err)
+	}
+}

@@ -14,8 +14,8 @@ func configureLocations(cfg container.Config, execution *container.PluginExecuti
 	cfg.ServiceDir = where.ServiceDir
 	cfg.SafeMode = where.SafeMode
 	execution.Runtime.SetSafeMode(cfg.SafeMode)
-	if applied, _, err := cfg.ApplySettings(execution, preferences, res); err == nil {
-		cfg = applied
+	if applied, err := cfg.OpenApplySettings(execution, preferences, res).Execute(); err == nil {
+		cfg = cfg.WithAppliedSettings(execution, preferences, res, applied)
 	}
 	return cfg
 }

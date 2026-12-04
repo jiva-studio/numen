@@ -13,7 +13,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/boundarytest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive"
-	usecase "github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
 )
 
 const copied domain.VaultID = "Copy"
@@ -44,7 +43,7 @@ func newRevokeWorldAt(t *testing.T, boundaryAhead uint64) *revokeWorld {
 	}
 	second := synctest.NewSecondComputer(t, server, clock, string(copied), words)
 	second.ConnectExisting(t, copied, first.Link(t, owned).RemoteVaultID)
-	roots, err := usecase.NewReadShares(second.ShareDeps()).Execute(t.Context(), copied)
+	roots, err := second.ShareDeps().Reader.Execute(t.Context(), copied)
 	if err != nil || len(roots) != 1 {
 		t.Fatalf("shares = %+v, error = %v, want the share of the first computer", roots, err)
 	}

@@ -47,10 +47,14 @@ func listKnownLicenseProviders() []string {
 	return []string{LicenseProviderCreem, LicenseProviderDodo}
 }
 
-func (m Manifest) listLicenseIssues() []error {
+// Licenses are the licenses a plugin contributes to.
+type Licenses []License
+
+// ListIssues returns every rule the licenses break, one error each.
+func (l Licenses) ListIssues() []error {
 	var issues []error
 	observed := map[string]bool{}
-	for _, one := range m.Contributes.Licenses {
+	for _, one := range l {
 		switch {
 		case !licenseIDPattern.MatchString(one.ID):
 			issues = append(issues, newLicenseIssue("id %q is not lowercase words joined by hyphens", one.ID))

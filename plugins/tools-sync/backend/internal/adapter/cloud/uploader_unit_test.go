@@ -170,7 +170,7 @@ func writeConnectError(t *testing.T, w http.ResponseWriter, status int, code, me
 	}
 }
 
-func newUploaderTestRig(t *testing.T, stub *blobStub, refresh func(context.Context) error) (*Cloud, *Uploader, *Blobs, *unitClock, string) {
+func newUploaderTestRig(t *testing.T, stub *blobStub, refresh func(context.Context) error) (*BlobAPI, *Uploader, *Blobs, *unitClock, string) {
 	t.Helper()
 	stub.t = t
 	srv := httptest.NewServer(stub)
@@ -179,7 +179,7 @@ func newUploaderTestRig(t *testing.T, stub *blobStub, refresh func(context.Conte
 	if refresh == nil {
 		refresh = func(context.Context) error { return nil }
 	}
-	c := New(Config{
+	c := NewBlobAPI(Config{
 		Address: srv.URL,
 		HTTP:    srv.Client(),
 		Storage: srv.Client(),

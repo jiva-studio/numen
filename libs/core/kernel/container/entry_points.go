@@ -3,7 +3,6 @@ package container
 import (
 	"context"
 	"io"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/connectioncall"
@@ -20,12 +19,11 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchcancel"
 	vaultregistry "github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/registry"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/windowsession"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-// OpenEditor opens the registry and the cache, builds the editor window over them, opens the vault named, or
-// the one shown last when none is named, and connects the plugins to the vault and the window. frame is the application
+// OpenEditor opens the registry and the cache, builds the editor window over them, opens the vault of the
+// request, and connects the plugins to the vault and the window. frame is the application
 // window around the editor, or nil.
 func (c Config) OpenEditor(
 	exec *PluginExecution, prefs *PluginPreferences, endpoints *PluginEndpoints, res *Resources, ctx context.Context, opening WindowRequest,
@@ -145,6 +143,3 @@ func followShell(settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts,
 	api.Themes = service
 	return themesErr
 }
-
-// FlushTimeout is how long a page may take to write its unsaved data when the vault closes.
-func FlushTimeout() time.Duration { return windowsession.FlushTimeout }

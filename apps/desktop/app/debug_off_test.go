@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/jiva-studio/numen/apps/desktop/internal/windowframe"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 )
 
@@ -28,7 +29,7 @@ func TestDebugOffStubs(t *testing.T) {
 	if err := d.serveHTTP(t.Context(), container.NewResources(), nil, http.NotFoundHandler()); err != nil {
 		t.Errorf("serveHTTP() = %v, want nil", err)
 	}
-	f := &windowFrame{}
+	f := &windowframe.Frame{}
 	if got := d.getFrame(f); got != f {
 		t.Errorf("getFrame() = %v, want original frame", got)
 	}

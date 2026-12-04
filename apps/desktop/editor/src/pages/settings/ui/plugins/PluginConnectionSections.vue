@@ -12,9 +12,10 @@ import {
   useEnumFields,
   usePendingPluginSettings,
   usePluginFields,
-} from '../../model/usePluginFields'
-import type { InstallationConnections, InstallationSettings, PluginFieldsHost } from '../../types'
-import ConnectionRows from './connection-rows/ConnectionRows.vue'
+  type InstallationSettings,
+  type PluginFieldsHost,
+} from '@/features/plugin-settings'
+import { ConnectionRows, type InstallationConnections } from '@/features/connection-settings'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 const props = defineProps<{

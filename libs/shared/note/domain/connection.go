@@ -47,7 +47,7 @@ func IsConnectionRole(r LinkRole) bool {
 type Side struct {
 	Role   LinkRole
 	Type   string
-	Why    string
+	Note   string
 	Label  string
 	Marker LinkMarker
 }
@@ -212,7 +212,7 @@ func FindSide(links []ResolvedLink, vaultID VaultID, to, kind string) *Side {
 		if l.ToVault != vaultID || l.To != to || l.Type != kind || !IsConnectionRole(l.Role) {
 			continue
 		}
-		return &Side{Role: l.Role, Type: l.Type, Why: l.Why, Label: l.Label, Marker: l.Marker}
+		return &Side{Role: l.Role, Type: l.Type, Note: l.Note, Label: l.Label, Marker: l.Marker}
 	}
 	return nil
 }

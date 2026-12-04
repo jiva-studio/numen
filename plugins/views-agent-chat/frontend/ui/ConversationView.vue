@@ -2,9 +2,10 @@
 /**
  * The view of the `conversation` capability, drawn into a panel of the plugin that mounts it.
  */
-import { useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import type { ConversationContext } from '../types'
 import Agent from './Agent.vue'
+import type { ComposerChoices, ComposerWords } from '../message-composer'
 import { WORDS as words } from '../words'
 import { useConversationView } from '../model/useConversationView'
 
@@ -18,6 +19,25 @@ defineExpose({ focus: () => agent.value?.focus({ preventScroll: true }) })
 const view = useConversationView(props.context)
 const agent = useTemplateRef<InstanceType<typeof Agent>>('agent')
 
+const composerWords: Partial<ComposerWords> = {
+  placeholder: view.placeholder,
+  send: words.send,
+  stop: words.stop,
+  reasoning: words.reasoning,
+  loading: words.loading,
+  failed: words.modelsFailed,
+}
+
+const choices = computed<ComposerChoices>(() => ({
+  options: view.agents.offered.options.value,
+  selectedAgentId: view.agents.selected.agentId.value,
+  selectedModelId: view.agents.selected.modelId.value,
+  reasoningLevels: view.agents.offered.reasoningLevels.value,
+  selectedReasoningId: view.agents.selected.reasoningId.value,
+  pendingAgentIds: view.agents.offered.pendingAgentIds.value,
+  failedAgentIds: view.agents.offered.failedAgentIds.value,
+}))
+
 const onOpenChoices = () => {
   view.agents.listChoices().catch(() => undefined)
 }
@@ -30,20 +50,9 @@ const onOpenChoices = () => {
     :model-value="view.question.value"
     :turns="view.turns.value"
     :is-answer-pending="view.isAnswerPending.value"
-    :placeholder="view.placeholder"
     :can-submit="view.agents.selected.canSubmit.value"
-    :options="view.agents.offered.options.value"
-    :selected-agent-id="view.agents.selected.agentId.value"
-    :selected-model-id="view.agents.selected.modelId.value"
-    :reasoning-levels="view.agents.offered.reasoningLevels.value"
-    :selected-reasoning-id="view.agents.selected.reasoningId.value"
-    :reasoning-name="words.reasoning"
-    :pending-agent-ids="view.agents.offered.pendingAgentIds.value"
-    :loading-label="words.loading"
-    :failed-agent-ids="view.agents.offered.failedAgentIds.value"
-    :failed-label="words.modelsFailed"
-    :send-label="words.send"
-    :stop-label="words.stop"
+    :words="composerWords"
+    :choices="choices"
     @update:model-value="view.setQuestion"
     @submit="view.send"
     @stop="view.stop"

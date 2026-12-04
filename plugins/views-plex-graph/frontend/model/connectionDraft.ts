@@ -2,7 +2,7 @@
  * The draft of the connection the link inspector edits, and the rows it shows for it. Each
  * function returns a new draft; which roles the two records carry is the core's to decide.
  */
-import type { Connection, ConnectionSide } from '@numen/plugin-sdk'
+import type { NoteConnection, NoteConnectionSide } from '@numen/plugin-sdk'
 import { NEW_LINK_ROLE } from './newLinkRole'
 
 /** Which of the two records of a connection: the one the first note writes, or the second. */
@@ -17,25 +17,29 @@ export type LinkDirection = 'none' | 'forward' | 'backward'
 /** One row of the inspector: one record of the connection and the way it points. */
 export interface ConnectionRow {
   readonly key: SideKey
-  readonly side: ConnectionSide
+  readonly side: NoteConnectionSide
   readonly direction: LinkDirection
 }
 
-const BLANK_SIDE: ConnectionSide = { label: '', marker: null, reason: '' }
+const BLANK_SIDE: NoteConnectionSide = { label: '', marker: null, note: '' }
 
-const getSide = (draft: Connection, key: SideKey): ConnectionSide | null =>
+const getSide = (draft: NoteConnection, key: SideKey): NoteConnectionSide | null =>
   key === 'first' ? draft.firstSide : draft.secondSide
 
-const withSide = (draft: Connection, key: SideKey, side: ConnectionSide | null): Connection =>
+const withSide = (
+  draft: NoteConnection,
+  key: SideKey,
+  side: NoteConnectionSide | null,
+): NoteConnection =>
   key === 'first' ? { ...draft, firstSide: side } : { ...draft, secondSide: side }
 
-const getDirection = (key: SideKey, side: ConnectionSide): LinkDirection => {
+const getDirection = (key: SideKey, side: NoteConnectionSide): LinkDirection => {
   if (side.marker !== 'arrow') return 'none'
   return key === 'first' ? 'forward' : 'backward'
 }
 
 /** The rows the inspector shows: the record of the first note, then that of the second. */
-export function getRows(draft: Connection): ConnectionRow[] {
+export function getRows(draft: NoteConnection): ConnectionRow[] {
   const rows: ConnectionRow[] = []
   if (draft.firstSide) {
     rows.push({
@@ -81,7 +85,7 @@ export function getNextDirection(
  * gains or loses its own arrow, so none of them moves. A draft without that record is returned
  * as it is.
  */
-export function rotateDirection(draft: Connection, key: SideKey): Connection {
+export function rotateDirection(draft: NoteConnection, key: SideKey): NoteConnection {
   const rows = getRows(draft)
   const row = rows.length > 1 ? rows.find((candidate) => candidate.key === key) : rows[0]
   if (!row) return draft
@@ -104,7 +108,7 @@ export function rotateDirection(draft: Connection, key: SideKey): Connection {
  * one with a single record gets the record of the other note with an empty label, and both point
  * at the note they are about.
  */
-export function addReverseSide(draft: Connection): Connection {
+export function addReverseSide(draft: NoteConnection): NoteConnection {
   const role = draft.role ?? NEW_LINK_ROLE
   const { firstSide, secondSide } = draft
   if (firstSide && secondSide) return draft
@@ -118,26 +122,26 @@ export function addReverseSide(draft: Connection): Connection {
 }
 
 /** The draft without the record of one note. */
-export const deleteConnectionSide = (draft: Connection, key: SideKey): Connection =>
+export const deleteNoteConnectionSide = (draft: NoteConnection, key: SideKey): NoteConnection =>
   withSide(draft, key, null)
 
 /** The draft with the label of one record replaced. A note that writes no record has no label. */
-export function setSideLabel(draft: Connection, key: SideKey, label: string): Connection {
+export function setSideLabel(draft: NoteConnection, key: SideKey, label: string): NoteConnection {
   const side = getSide(draft, key)
   return side === null ? draft : withSide(draft, key, { ...side, label })
 }
 
 /** Whether neither note writes a record. */
-export const isConnectionEmpty = (draft: Connection): boolean =>
+export const isConnectionEmpty = (draft: NoteConnection): boolean =>
   draft.firstSide === null && draft.secondSide === null
 
-const isSideEqual = (one: ConnectionSide | null, other: ConnectionSide | null): boolean =>
+const isSideEqual = (one: NoteConnectionSide | null, other: NoteConnectionSide | null): boolean =>
   one === null || other === null
     ? one === other
-    : one.label === other.label && one.marker === other.marker && one.reason === other.reason
+    : one.label === other.label && one.marker === other.marker && one.note === other.note
 
 /** Whether two drafts say the same thing. */
-export const areConnectionsEqual = (one: Connection, other: Connection): boolean =>
+export const areConnectionsEqual = (one: NoteConnection, other: NoteConnection): boolean =>
   one.role === other.role &&
   one.type === other.type &&
   isSideEqual(one.firstSide, other.firstSide) &&

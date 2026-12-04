@@ -1,6 +1,7 @@
 package transport
 
 import (
+	"bufio"
 	"context"
 	"strings"
 	"testing"
@@ -52,7 +53,7 @@ func TestWaitForPasseshakeSuccess(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
 	defer cancel()
 
-	handshake, err := WaitForHandshake(ctx, strings.NewReader(input))
+	handshake, err := WaitForHandshake(ctx, bufio.NewReader(strings.NewReader(input)))
 	if err != nil {
 		t.Fatalf("expected success, got error: %v", err)
 	}
@@ -66,7 +67,7 @@ func TestWaitForPasseshakeFailure(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
 	defer cancel()
 
-	_, err := WaitForHandshake(ctx, strings.NewReader(input))
+	_, err := WaitForHandshake(ctx, bufio.NewReader(strings.NewReader(input)))
 	if err == nil {
 		t.Fatal("expected error, got nil")
 	}

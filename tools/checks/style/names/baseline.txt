@@ -1,6 +1,6 @@
 libs/core/kernel/adapter/window/editor/file/files.go	EmptyTrash
-libs/plugin/loader/src/hosting/guards/registrations.ts	slotView
-libs/plugin/loader/src/hosting/tabKinds.ts	identity
+libs/plugin/loader/src/plugin-context/guards/registrations.ts	slotView
+libs/plugin/loader/src/tab-kinds/tabKinds.ts	identity
 libs/plugin/sdk-ts/src/types.ts	command
 libs/plugin/sdk-ts/src/types.ts	editorExtension
 libs/plugin/sdk-ts/src/types.ts	headings
@@ -16,7 +16,7 @@ plugins/readers-pdf/frontend/reader/ui/Reader.types.ts	highlights
 plugins/readers-pdf/frontend/reader/ui/Reader.types.ts	otherHighlights
 plugins/readers-pdf/frontend/reader/ui/Reader.types.ts	picture
 plugins/views-flashcards-studio/frontend/lib/wire/review.ts	rating
-plugins/views-flashcards-studio/frontend/review/model/session/session.ts	rating
+plugins/views-flashcards-studio/frontend/session/model/session.ts	rating
 plugins/views-plex-graph/frontend/plex/model/useNodeHandlers.ts	attend
 plugins/views-plex-graph/frontend/plex/model/useNodeHandlers.ts	menu
 plugins/views-plex-graph/frontend/plex/ui/props.ts	relationName

@@ -5,7 +5,13 @@
  * every request the editor made is kept in order.
  */
 import { ref } from 'vue'
-import { asFailure, asValue, NOTE_TYPE, type Connection, type LinkMarker } from '@numen/plugin-sdk'
+import {
+  asFailure,
+  asValue,
+  NOTE_TYPE,
+  type NoteConnection,
+  type LinkMarker,
+} from '@numen/plugin-sdk'
 import type { PlexEditor, PlexView, NoteGraph, NoteType, PathRename, PlexRelation } from '../types'
 
 /** A tick that lets whatever a gesture requested from the vault resolve. */
@@ -31,13 +37,13 @@ export type RelatedNoteInput = string | RelatedNoteSpec
 const toSide = (label: string | undefined, marker: LinkMarker | undefined) =>
   label === undefined && marker === undefined
     ? null
-    : { label: label ?? '', marker: marker ?? null, reason: '' }
+    : { label: label ?? '', marker: marker ?? null, note: '' }
 
 /**
  * The line a related note is drawn by, as the vault answers it: from a parent to
  * its child, and from the related note to the focus for a jump.
  */
-export const createLine = (focus: string, spec: RelatedNoteSpec): Connection => {
+export const createLine = (focus: string, spec: RelatedNoteSpec): NoteConnection => {
   const relation = spec.relation ?? 'child'
   const named = relation === 'sibling' ? (spec.through ?? '') : focus
   const ownSide = toSide(spec.label, spec.marker)
@@ -57,7 +63,7 @@ const createNoteGraph = (
   focus: string,
   relatedNotes: readonly RelatedNoteInput[] = [],
   types: Types = {},
-  lines: readonly Connection[] = [],
+  lines: readonly NoteConnection[] = [],
 ): NoteGraph => {
   const specs = relatedNotes.map((item) => (typeof item === 'string' ? { path: item } : item))
   const focusKind = types[focus]
@@ -72,7 +78,7 @@ const createNoteGraph = (
       ...(types[spec.path] ? { tabKind: types[spec.path] } : {}),
       ...(spec.direction ? { direction: spec.direction } : {}),
     })),
-    connections: [
+    noteConnections: [
       ...specs
         .filter((spec) => spec.relation !== 'reference')
         .map((spec) => createLine(focus, spec)),
@@ -87,7 +93,7 @@ export const viewOn = (
   initialPath: string,
   relatedNotes: readonly RelatedNoteInput[] = [],
   types: Types = {},
-  lines: readonly Connection[] = [],
+  lines: readonly NoteConnection[] = [],
 ) => {
   const went: string[] = []
   const view: PlexView = {
@@ -118,10 +124,10 @@ export const viewOn = (
 }
 
 /** A vault that accepts every note creation request, and records the requests. */
-export const createVault = (takes = true, connection: Connection | null = null) => {
+export const createVault = (takes = true, connection: NoteConnection | null = null) => {
   const createdItem: [string, string][] = []
   const joined: [string, string, string, string?][] = []
-  const saved: Connection[] = []
+  const saved: NoteConnection[] = []
   const removed: [string, string][] = []
   /** The notes this vault will write no link to, which a test names. */
   const notJoinedPaths = new Set<string>()
@@ -135,7 +141,7 @@ export const createVault = (takes = true, connection: Connection | null = null) 
       else joined.push([from, to, side.role])
       return takes && !notJoinedPaths.has(to) ? asValue(undefined) : asFailure('notFound')
     },
-    getConnection: async (first, second, type = '') =>
+    getNoteConnection: async (first, second, type = '') =>
       asValue(
         connection ?? {
           first,
@@ -146,11 +152,11 @@ export const createVault = (takes = true, connection: Connection | null = null) 
           secondSide: null,
         },
       ),
-    saveConnection: async (saving) => {
+    saveNoteConnection: async (saving) => {
       saved.push(saving)
       return takes ? asValue(undefined) : asFailure('cycle')
     },
-    deleteConnection: async (first, second) => {
+    deleteNoteConnection: async (first, second) => {
       removed.push([first, second])
       return takes ? asValue(undefined) : asFailure('notFound')
     },

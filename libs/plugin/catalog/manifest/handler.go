@@ -3,7 +3,6 @@ package manifest
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/jiva-studio/numen/libs/plugin/catalog/when"
@@ -32,9 +31,12 @@ type Trigger struct {
 	When    string
 }
 
-// GetHandler returns the plugin's handler of the shared command, and false where it has none.
-func (m Manifest) GetHandler(command string) (Handler, bool) {
-	for _, declared := range m.Contributes.Handlers {
+// Handlers are the plugin's handlers of shared commands.
+type Handlers []Handler
+
+// Get returns the plugin's handler of the shared command, and false where it has none.
+func (h Handlers) Get(command string) (Handler, bool) {
+	for _, declared := range h {
 		if declared.Command == command {
 			return declared, true
 		}
@@ -42,10 +44,11 @@ func (m Manifest) GetHandler(command string) (Handler, bool) {
 	return Handler{}, false
 }
 
-func (m Manifest) listHandlerIssues() []error {
+// ListIssues returns every rule the handlers break, one error each.
+func (h Handlers) ListIssues() []error {
 	var issues []error
 	observed := map[string]bool{}
-	for _, declared := range m.Contributes.Handlers {
+	for _, declared := range h {
 		switch {
 		case !IsSharedCommand(declared.Command):
 			issues = append(issues, fmt.Errorf("%w: %q is no shared command", ErrInvalidHandler, declared.Command))
@@ -60,31 +63,23 @@ func (m Manifest) listHandlerIssues() []error {
 			issues = append(issues, fmt.Errorf("%w: the handler of %q: when: %w", ErrInvalidHandler, declared.Command, err))
 		}
 	}
-	if len(m.Contributes.Handlers) > 0 && !m.HasBackend() && !m.HasFrontend() {
-		issues = append(issues, fmt.Errorf("%w: the plugin declares handlers and has no frontend or backend to run them", ErrInvalidHandler))
-	}
 	return issues
 }
 
-func (m Manifest) listTriggerIssues() []error {
+// Triggers are the triggers a plugin declares.
+type Triggers []Trigger
+
+// ListIssues returns every rule the triggers break, one error each, besides whether the plugin handles
+// the command a trigger runs.
+func (t Triggers) ListIssues() []error {
 	var issues []error
-	for _, declared := range m.Contributes.Triggers {
+	for _, declared := range t {
 		if !IsEvent(declared.Event) {
 			issues = append(issues, fmt.Errorf("%w: %q is no event", ErrInvalidTrigger, declared.Event))
-		}
-		if !m.isTriggerCommand(declared.Command) {
-			issues = append(issues, fmt.Errorf("%w: on %q runs %q, which the plugin does not handle", ErrInvalidTrigger, declared.Event, declared.Command))
 		}
 		if _, err := when.Parse(declared.When); err != nil {
 			issues = append(issues, fmt.Errorf("%w: on %q: when: %w", ErrInvalidTrigger, declared.Event, err))
 		}
 	}
 	return issues
-}
-
-func (m Manifest) isTriggerCommand(command string) bool {
-	if _, isHandled := m.GetHandler(command); isHandled {
-		return true
-	}
-	return slices.ContainsFunc(m.Contributes.Commands, func(one Command) bool { return one.ID == command })
 }

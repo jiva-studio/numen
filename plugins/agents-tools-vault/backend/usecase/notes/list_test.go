@@ -15,7 +15,7 @@ func TestList(t *testing.T) {
 	errRefs := errors.New("refs failed")
 
 	t.Run("validates limit and offset bounds", func(t *testing.T) {
-		uc := notes.New(&stubFileReader{}, &stubFileWriter{}, &stubIndexer{}, &stubNoteLookup{}, &stubResolver{})
+		uc := notes.NewFinder(&stubFileReader{}, &stubNoteLookup{})
 		if _, err := uc.List(t.Context(), "", -1, 0); err == nil {
 			t.Fatal("expected error for negative limit")
 		}
@@ -33,7 +33,7 @@ func TestList(t *testing.T) {
 				return nil, errList
 			},
 		}
-		uc := notes.New(&stubFileReader{}, &stubFileWriter{}, &stubIndexer{}, lookupListErr, &stubResolver{})
+		uc := notes.NewFinder(&stubFileReader{}, lookupListErr)
 		if _, err := uc.List(t.Context(), "", 0, 0); !errors.Is(err, errList) {
 			t.Fatalf("got error %v, want %v", err, errList)
 		}
@@ -46,7 +46,7 @@ func TestList(t *testing.T) {
 				return nil, errRefs
 			},
 		}
-		ucRefs := notes.New(&stubFileReader{}, &stubFileWriter{}, &stubIndexer{}, lookupRefsErr, &stubResolver{})
+		ucRefs := notes.NewFinder(&stubFileReader{}, lookupRefsErr)
 		if _, err := ucRefs.List(t.Context(), "", 0, 0); !errors.Is(err, errRefs) {
 			t.Fatalf("got error %v, want %v", err, errRefs)
 		}
@@ -70,7 +70,7 @@ func TestList(t *testing.T) {
 				return out, nil
 			},
 		}
-		uc := notes.New(&stubFileReader{}, &stubFileWriter{}, &stubIndexer{}, lookup, &stubResolver{})
+		uc := notes.NewFinder(&stubFileReader{}, lookup)
 
 		page1, err := uc.List(t.Context(), "caf\u00e9", 2, 0)
 		if err != nil {
@@ -97,7 +97,7 @@ func TestListTitles(t *testing.T) {
 	errRefs := errors.New("refs failed")
 
 	t.Run("rejects batch larger than 50", func(t *testing.T) {
-		uc := notes.New(&stubFileReader{}, &stubFileWriter{}, &stubIndexer{}, &stubNoteLookup{}, &stubResolver{})
+		uc := notes.NewFinder(&stubFileReader{}, &stubNoteLookup{})
 		tooMany := make([]string, 51)
 		_, _, err := uc.ListTitles(t.Context(), tooMany)
 		if err == nil || !strings.Contains(err.Error(), "at most 50") {
@@ -111,7 +111,7 @@ func TestListTitles(t *testing.T) {
 				return nil, errRefs
 			},
 		}
-		uc := notes.New(&stubFileReader{}, &stubFileWriter{}, &stubIndexer{}, lookup, &stubResolver{})
+		uc := notes.NewFinder(&stubFileReader{}, lookup)
 		if _, _, err := uc.ListTitles(t.Context(), []string{"notes/a.md"}); !errors.Is(err, errRefs) {
 			t.Fatalf("got error %v, want %v", err, errRefs)
 		}
@@ -125,7 +125,7 @@ func TestListTitles(t *testing.T) {
 				}, nil
 			},
 		}
-		uc := notes.New(&stubFileReader{}, &stubFileWriter{}, &stubIndexer{}, lookup, &stubResolver{})
+		uc := notes.NewFinder(&stubFileReader{}, lookup)
 		found, missing, err := uc.ListTitles(t.Context(), []string{"notes/a.md", "notes/missing.md"})
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
@@ -143,7 +143,7 @@ func TestResolveName(t *testing.T) {
 	errLookup := errors.New("lookup failed")
 
 	t.Run("rejects empty name", func(t *testing.T) {
-		uc := notes.New(&stubFileReader{}, &stubFileWriter{}, &stubIndexer{}, &stubNoteLookup{}, &stubResolver{})
+		uc := notes.NewFinder(&stubFileReader{}, &stubNoteLookup{})
 		if _, err := uc.ResolveName(t.Context(), "   "); err == nil {
 			t.Fatal("expected error for empty name")
 		}
@@ -155,14 +155,14 @@ func TestResolveName(t *testing.T) {
 				return nil, errLookup
 			},
 		}
-		uc := notes.New(&stubFileReader{}, &stubFileWriter{}, &stubIndexer{}, lookup, &stubResolver{})
+		uc := notes.NewFinder(&stubFileReader{}, lookup)
 		if _, err := uc.ResolveName(t.Context(), "alpha"); !errors.Is(err, errLookup) {
 			t.Fatalf("got error %v, want wrapped %v", err, errLookup)
 		}
 	})
 
 	t.Run("converts nil slice to empty slice and returns matches", func(t *testing.T) {
-		ucNil := notes.New(&stubFileReader{}, &stubFileWriter{}, &stubIndexer{}, &stubNoteLookup{}, &stubResolver{})
+		ucNil := notes.NewFinder(&stubFileReader{}, &stubNoteLookup{})
 		got, err := ucNil.ResolveName(t.Context(), "missing")
 		if err != nil || got == nil || len(got) != 0 {
 			t.Fatalf("ResolveName(missing) = (%#v, %v), want non-nil empty slice", got, err)
@@ -173,7 +173,7 @@ func TestResolveName(t *testing.T) {
 				return []string{"notes/alpha.md"}, nil
 			},
 		}
-		uc := notes.New(&stubFileReader{}, &stubFileWriter{}, &stubIndexer{}, lookup, &stubResolver{})
+		uc := notes.NewFinder(&stubFileReader{}, lookup)
 		got, err = uc.ResolveName(t.Context(), "alpha")
 		if err != nil || len(got) != 1 || got[0] != "notes/alpha.md" {
 			t.Fatalf("ResolveName(alpha) = (%v, %v)", got, err)

@@ -10,6 +10,7 @@ import (
 
 type pipeResponseWriter struct {
 	header      http.Header
+	sent        http.Header
 	code        int
 	headerReady chan struct{}
 	once        sync.Once
@@ -29,25 +30,26 @@ func (w *pipeResponseWriter) Header() http.Header {
 	return w.header
 }
 
-func (w *pipeResponseWriter) Write(b []byte) (int, error) {
+func (w *pipeResponseWriter) sendHeader(code int) {
 	w.once.Do(func() {
+		w.code = code
+		w.sent = w.header.Clone()
 		close(w.headerReady)
 	})
+}
+
+func (w *pipeResponseWriter) Write(b []byte) (int, error) {
+	w.sendHeader(http.StatusOK)
 	return w.pw.Write(b)
 }
 
 // Flush sends the response header, so a handler that streams is heard before it ends.
 func (w *pipeResponseWriter) Flush() {
-	w.once.Do(func() {
-		close(w.headerReady)
-	})
+	w.sendHeader(http.StatusOK)
 }
 
 func (w *pipeResponseWriter) WriteHeader(code int) {
-	w.code = code
-	w.once.Do(func() {
-		close(w.headerReady)
-	})
+	w.sendHeader(code)
 }
 
 // InProcessTransport dispatches HTTP requests directly to an in-memory handler.
@@ -70,9 +72,7 @@ func (t *InProcessTransport) RoundTrip(req *http.Request) (*http.Response, error
 	go func() {
 		defer func() {
 			stop()
-			rw.once.Do(func() {
-				close(rw.headerReady)
-			})
+			rw.sendHeader(http.StatusOK)
 			if r := recover(); r != nil {
 				_ = pw.CloseWithError(fmt.Errorf("panic in in-process handler: %v", r))
 			} else {
@@ -91,7 +91,7 @@ func (t *InProcessTransport) RoundTrip(req *http.Request) (*http.Response, error
 	resp := &http.Response{
 		StatusCode: rw.code,
 		Status:     fmt.Sprintf("%d %s", rw.code, http.StatusText(rw.code)),
-		Header:     rw.header,
+		Header:     rw.sent,
 		Body:       pr,
 		Request:    req,
 		Proto:      "HTTP/1.1",

@@ -16,10 +16,10 @@ func TestManifestDeclaresARuntimeAsADependency(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if !slices.Equal(m.GetDependencyEnvironment(), []string{"GPU_*", "LIB_PATH"}) {
-		t.Errorf("environment = %v, want [GPU_* LIB_PATH]", m.GetDependencyEnvironment())
+	if !slices.Equal(m.Dependencies.GetEnvironment(m.Settings), []string{"GPU_*", "LIB_PATH"}) {
+		t.Errorf("environment = %v, want [GPU_* LIB_PATH]", m.Dependencies.GetEnvironment(m.Settings))
 	}
-	got := m.GetDependencyRequirements("/p", nil)
+	got := m.Dependencies.GetRequirements(m.Settings, "/p", nil)
 	if len(got) != 1 || got[0].Kind != manifest.DependencyKindRuntime || got[0].PluginDir != "/p" {
 		t.Errorf("requirements = %+v", got)
 	}
@@ -42,7 +42,7 @@ func TestARuntimeIsFetchedFromTheSourceOfThePlatform(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req := m.GetDependencyRequirements("/p", nil)[0]
+	req := m.Dependencies.GetRequirements(m.Settings, "/p", nil)[0]
 	linuxSource, ok := req.GetSource("linux", "amd64")
 	if !ok || linuxSource.SourceURL != "https://a.org/l.tgz" || !slices.Equal(linuxSource.GetURLs(), []string{"https://a.org/l.tgz", "https://b.org/l.tgz"}) {
 		t.Errorf("linux source = %+v, %v", linuxSource, ok)

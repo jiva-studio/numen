@@ -20,7 +20,7 @@ func TestASettingOfRowsIsReadFromAManifest(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	declared, ok := m.GetSetting("connections")
+	declared, ok := m.Settings.Get("connections")
 	if !ok || declared.Type != manifest.SettingTypeConnections || !slices.Equal(declared.Operations, []string{"llm.complete"}) {
 		t.Fatalf("the connections setting = %+v, %v", declared, ok)
 	}
@@ -36,11 +36,11 @@ func TestASettingOfRowsFollowsTheConditionOfAnotherSetting(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	local := m.ResolveSettings(map[string]any{"connections": []any{}})
+	local := m.Settings.Resolve(map[string]any{"connections": []any{}})
 	if _, isKept := local["connections"]; isKept {
 		t.Errorf("under source local the rows are in force: %v", local)
 	}
-	remote := m.ResolveSettings(map[string]any{"source": "connection", "connections": []any{}})
+	remote := m.Settings.Resolve(map[string]any{"source": "connection", "connections": []any{}})
 	if _, isKept := remote["connections"]; !isKept {
 		t.Errorf("under source connection the rows are left out: %v", remote)
 	}
@@ -93,8 +93,8 @@ func TestASettingOfRowsThatDiscoversIsReadFromAManifest(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	agents, _ := m.GetSetting("agents")
-	completions, _ := m.GetSetting("completions")
+	agents, _ := m.Settings.Get("agents")
+	completions, _ := m.Settings.Get("completions")
 	if !agents.Discover {
 		t.Error("the setting that declares discover does not discover")
 	}

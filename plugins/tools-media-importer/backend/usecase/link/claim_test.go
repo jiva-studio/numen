@@ -24,28 +24,28 @@ import (
 )
 
 func TestTheSameAddressInAnotherVaultIsOtherWork(t *testing.T) {
-	l := &Links{running: map[string]chan struct{}{}}
+	c := newClaims()
 	physics := Link{Vault: "Physics", Key: "k1"}
 	chemistry := Link{Vault: "Chemistry", Key: "k1"}
 
-	if !l.claim("text", physics, physics.Key) || !l.claim("text", chemistry, chemistry.Key) {
+	if !c.claim(physics) || !c.claim(chemistry) {
 		t.Fatal("a fetch of one address in a second vault waits for the first")
 	}
-	if l.claim("text", physics, physics.Key) {
+	if c.claim(physics) {
 		t.Error("a second fetch of one address in one vault is let run")
 	}
-	l.release("text", physics, physics.Key)
-	if !l.claim("text", physics, physics.Key) {
+	c.release(physics)
+	if !c.claim(physics) {
 		t.Error("a released fetch is still held")
 	}
-	l.release("text", physics, physics.Key)
-	if err := l.waitClaim(t.Context(), "copy", physics, physics.Key); err != nil {
+	c.release(physics)
+	if err := c.waitClaim(t.Context(), physics); err != nil {
 		t.Fatal(err)
 	}
-	if l.claim("copy", physics, physics.Key) {
+	if c.claim(physics) {
 		t.Error("waitClaim did not record the running claim")
 	}
-	l.release("copy", physics, physics.Key)
+	c.release(physics)
 }
 
 func TestTimeSelectorEncodeRejectsNaN(t *testing.T) {
@@ -455,7 +455,7 @@ func TestStoreWriterLimitsAndChunks(t *testing.T) {
 	}
 }
 
-func createTestLinks() (l *Links, v *hosttest.Vault, hv *hookVault, hs *hookStore, ht *hookTexts, hq *hookQueue, sf *stubFetcher, copyMaxSize *int64) {
+func createTestLinks() (l *testLinks, v *hosttest.Vault, hv *hookVault, hs *hookStore, ht *hookTexts, hq *hookQueue, sf *stubFetcher, copyMaxSize *int64) {
 	v = hosttest.New("Mills")
 	hv = &hookVault{Vault: v}
 	hs = &hookStore{Store: v.Store()}
@@ -471,7 +471,7 @@ func createTestLinks() (l *Links, v *hosttest.Vault, hv *hookVault, hs *hookStor
 		copyBytes: []byte("data"),
 	}
 	copyMaxSize = new(int64)
-	l = New(Host{GetVault: func(id domain.VaultID) Vault {
+	l = newTestLinks(Host{GetVault: func(id domain.VaultID) Vault {
 		// A link names the vault it was made in, so the hooks answer for that vault too.
 		if id == "" || id == v.Vault().ID {
 			return Vault{Files: hv, Writer: hv}
@@ -496,20 +496,20 @@ func TestLinksCloseReadAndStoreScoping(t *testing.T) {
 
 	// Scoping with empty vs non-empty Vault.
 	hs.setWithVault("dirty")
-	_ = l.getStore(Link{Vault: ""})
+	_ = l.MediaCopy.getStore("")
 	if got := hs.getWithVault(); got != "" {
 		t.Errorf("getStore(empty) asked for the folder of %q", got)
 	}
-	_ = l.getStore(Link{Vault: "v-1"})
+	_ = l.MediaCopy.getStore("v-1")
 	if got := hs.getWithVault(); got != "v-1" {
 		t.Errorf("getStore(v-1) withVault = %q", got)
 	}
 	ht.setWithVault("dirty")
-	_ = l.getTexts(Link{Vault: ""})
+	_ = l.TextFetch.getTexts("")
 	if got := ht.getWithVault(); got != "" {
 		t.Errorf("getTexts(empty) asked for the texts of %q", got)
 	}
-	_ = l.getTexts(Link{Vault: "v-1"})
+	_ = l.TextFetch.getTexts("v-1")
 	if got := ht.getWithVault(); got != "v-1" {
 		t.Errorf("getTexts(v-1) withVault = %q", got)
 	}
@@ -569,7 +569,7 @@ func TestLinksFetchCopyAndDeleteErrorBranches(t *testing.T) {
 	ctx := t.Context()
 	l, v, hv, hs, ht, hq, sf, maxSize := createTestLinks()
 	var reported []string
-	l.host.Report = func(what string, _ error) {
+	l.Background.report = func(what string, _ error) {
 		reported = append(reported, what)
 	}
 	t.Cleanup(l.Close)
@@ -595,17 +595,17 @@ func TestLinksFetchCopyAndDeleteErrorBranches(t *testing.T) {
 	hv.scanErr = nil
 
 	// Claim contention on FetchText and Copy.
-	l.claim("text", made, made.Key)
+	l.TextFetch.claims.claim(made)
 	if err := l.FetchText(ctx, made); !errors.Is(err, ErrBeingFetched) {
 		t.Errorf("FetchText while claimed = %v, want ErrBeingFetched", err)
 	}
-	l.release("text", made, made.Key)
+	l.TextFetch.claims.release(made)
 
-	l.claim("copy", made, made.Key)
+	l.MediaCopy.claims.claim(made)
 	if size, err := l.Copy(ctx, made, fetch.MediaVideo); !errors.Is(err, ErrBeingFetched) || size != 0 {
 		t.Errorf("Copy while claimed = (%d, %v), want (0, ErrBeingFetched)", size, err)
 	}
-	l.release("copy", made, made.Key)
+	l.MediaCopy.claims.release(made)
 
 	// readRecord error paths.
 	hs.readErr = func(name string) error {
@@ -748,21 +748,21 @@ func TestLinksFetchCopyAndDeleteErrorBranches(t *testing.T) {
 	}
 
 	// setAddress, publishCopy, and deleteUnreferencedCopies when store has no copies.
-	if err := l.setAddress(ctx, Link{Path: "links/missing.md"}, mediaKey, "x"); !errors.Is(err, host.ErrNotExist) {
+	if err := setAddress(ctx, l.MediaCopy.getVault(""), Link{Path: "links/missing.md"}, mediaKey, "x"); !errors.Is(err, host.ErrNotExist) {
 		t.Errorf("setAddress(missing) = %v, want ErrNotExist", err)
 	}
 	v.WriteFile("links/unterminated.md", "---\ntype: link\n")
-	if err := l.setAddress(ctx, Link{Path: "links/unterminated.md"}, mediaKey, "x"); err == nil {
+	if err := setAddress(ctx, l.MediaCopy.getVault(""), Link{Path: "links/unterminated.md"}, mediaKey, "x"); err == nil {
 		t.Error("setAddress(unterminated frontmatter) succeeded")
 	}
-	if err := l.setAddress(ctx, made, mediaKey, ""); err != nil {
+	if err := setAddress(ctx, l.MediaCopy.getVault(""), made, mediaKey, ""); err != nil {
 		t.Fatal(err)
 	}
 	hv.writeErr = boom
-	if err := l.setAddress(ctx, made, mediaKey, ""); err != nil {
+	if err := setAddress(ctx, l.MediaCopy.getVault(""), made, mediaKey, ""); err != nil {
 		t.Errorf("setAddress(unchanged) called Write and returned %v", err)
 	}
-	if err := l.setAddress(ctx, made, mediaKey, "plugin://plug/x"); !errors.Is(err, boom) {
+	if err := setAddress(ctx, l.MediaCopy.getVault(""), made, mediaKey, "plugin://plug/x"); !errors.Is(err, boom) {
 		t.Errorf("setAddress(writeErr) = %v, want %v", err, boom)
 	}
 	if err := l.publishCopy(ctx, made, "x.mp4"); !errors.Is(err, boom) {
@@ -795,11 +795,11 @@ func TestLinksFetchCopyAndDeleteErrorBranches(t *testing.T) {
 	}
 
 	// DeleteCopy and deleteUnreferencedCopies error branches when a copy is present.
-	l.claim("copy", made, made.Key)
-	if err := l.DeleteCopy(canceledCtx, made); !errors.Is(err, context.Canceled) || l.claim("copy", made, made.Key) {
+	l.MediaCopy.claims.claim(made)
+	if err := l.DeleteCopy(canceledCtx, made); !errors.Is(err, context.Canceled) || l.MediaCopy.claims.claim(made) {
 		t.Errorf("DeleteCopy(waitClaim canceled) = %v or released claim", err)
 	}
-	l.release("copy", made, made.Key)
+	l.MediaCopy.claims.release(made)
 
 	if err := l.DeleteCopy(ctx, Link{Path: "links/missing.md", Key: made.Key}); !errors.Is(err, host.ErrNotExist) {
 		t.Errorf("DeleteCopy(missing note) = %v, want ErrNotExist", err)
@@ -817,7 +817,7 @@ func TestLinksFetchCopyAndDeleteErrorBranches(t *testing.T) {
 		}
 		return nil
 	}
-	if _, err := l.listMediaAddresses(ctx, made); !errors.Is(err, boom) {
+	if _, err := listMediaAddresses(ctx, hv, made); !errors.Is(err, boom) {
 		t.Errorf("listMediaAddresses(readErr) = %v, want %v", err, boom)
 	}
 	hv.readErr = nil
@@ -871,4 +871,25 @@ func newFakeClock(start time.Time) *clocktest.Fake {
 	source := new(clocktest.Fake)
 	source.Set(start)
 	return source
+}
+
+// testLinks is the use cases of the package over one host, built as the service builds them.
+type testLinks struct {
+	*Background
+	*Notes
+	*TextFetch
+	*MediaCopy
+	*MissingTexts
+	*Importer
+}
+
+func newTestLinks(h Host, fetcher func() ports.Fetcher, settings func() fetch.Settings) *testLinks {
+	work := NewBackground(h)
+	notes := NewNotes(h, work, fetcher)
+	texts := NewTextFetch(h, work, fetcher, settings)
+	copies := NewMediaCopy(h, work, fetcher, settings)
+	return &testLinks{
+		Background: work, Notes: notes, TextFetch: texts, MediaCopy: copies,
+		MissingTexts: NewMissingTexts(h, work, texts, settings), Importer: NewImporter(work, notes, texts, copies),
+	}
 }

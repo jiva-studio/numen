@@ -8,7 +8,7 @@ import { formatError } from '@/shared/api/errors'
 import type { NoteApi } from '../api/notes'
 import {
   getRelationErrorWords,
-  type ConnectionRole,
+  type NoteConnectionRole,
   type VaultRelations,
 } from '@numen/plugin-loader'
 import type { MessageWriter } from '@/shared/model/notices/messages'
@@ -45,7 +45,7 @@ export function createNoteWriter(api: NoteMakingApi, writeMessage: MessageWriter
   async function createRelatedNote(
     title: string,
     from: string,
-    role: ConnectionRole,
+    role: NoteConnectionRole,
   ): Promise<NoteRef | null> {
     try {
       const made = await api.relations.createRelated({ from, role, title })
@@ -70,7 +70,7 @@ export function createNoteWriter(api: NoteMakingApi, writeMessage: MessageWriter
   async function createWithTitle(
     title: string,
     from: string,
-    relation: ConnectionRole | null,
+    relation: NoteConnectionRole | null,
   ): Promise<NoteRef | null> {
     if (relation === null) return createInFolder(title, '')
     return createRelatedNote(title, from, relation)

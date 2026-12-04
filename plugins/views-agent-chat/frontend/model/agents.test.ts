@@ -183,7 +183,7 @@ describe('the agents a chat offers', () => {
     const choice = useAgentChoice(connections, list)
     const wrapper = mount(() =>
       h(MessageComposer, {
-        reasoningLevels: choice.offered.reasoningLevels.value,
+        choices: { reasoningLevels: choice.offered.reasoningLevels.value },
         onSelectReasoning: choice.selectReasoningLevel,
       }),
     )

@@ -85,32 +85,46 @@ func (s *Reader) ReadBookMarkup(ctx context.Context, path, document string) (str
 // ReadBookEntry returns the bytes of one entry of an EPUB's archive. A baseline that does not name
 // the bytes of the file fails with KindFailedPrecondition.
 func (s *Reader) ReadBookEntry(ctx context.Context, path, entry string, baseline *Baseline) ([]byte, error) {
+	file, err := s.ReadBookEntryFile(ctx, path, entry, baseline)
+	return file.Body, err
+}
+
+// EntryFile is the bytes of one entry of an EPUB's archive and what its manifest calls them, "" where
+// the manifest does not name the entry.
+type EntryFile struct {
+	Body      []byte
+	MediaType string
+}
+
+// ReadBookEntryFile returns the bytes of one entry of an EPUB's archive with the media type its
+// manifest gives them, and fails as ReadBookEntry does.
+func (s *Reader) ReadBookEntryFile(ctx context.Context, path, entry string, baseline *Baseline) (EntryFile, error) {
 	if path == "" {
-		return nil, newError(KindInvalidArgument, "path required")
+		return EntryFile{}, newError(KindInvalidArgument, "path required")
 	}
 	if entry == "" {
-		return nil, newError(KindInvalidArgument, "entry required")
+		return EntryFile{}, newError(KindInvalidArgument, "entry required")
 	}
 	files := s.getVault(getVault(ctx))
 	book, err := s.books.acquire(ctx, files, getVault(ctx), path)
 	if err != nil {
 		if errors.Is(err, errCacheClosed) {
-			return nil, newError(KindUnavailable, fmt.Sprintf("read book %s: %v", path, err))
+			return EntryFile{}, newError(KindUnavailable, fmt.Sprintf("read book %s: %v", path, err))
 		}
 		if errors.Is(err, errReadFile) {
-			return nil, readVaultError(path, err)
+			return EntryFile{}, readVaultError(path, err)
 		}
-		return nil, newReadError(err)
+		return EntryFile{}, newReadError(err)
 	}
 	defer s.books.release(book)
 	if baseline != nil && !isStatOf(*baseline, book.size, book.mtime) {
-		return nil, newError(KindFailedPrecondition, fmt.Sprintf("read book %s: the file changed", path))
+		return EntryFile{}, newError(KindFailedPrecondition, fmt.Sprintf("read book %s: the file changed", path))
 	}
 	body, err := book.archive.ReadEntry(entry)
 	if err != nil {
-		return nil, newError(KindNotFound, err.Error())
+		return EntryFile{}, newError(KindNotFound, err.Error())
 	}
-	return body, nil
+	return EntryFile{Body: body, MediaType: book.archive.GetMediaType(entry)}, nil
 }
 
 func isStatOf(named Baseline, size, mtime int64) bool {

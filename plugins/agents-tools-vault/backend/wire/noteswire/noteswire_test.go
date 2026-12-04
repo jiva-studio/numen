@@ -67,17 +67,13 @@ func (s *stubResolver) Resolve(_ context.Context, name string) string { return n
 
 func TestNotesWireHandlers(t *testing.T) {
 	hash := strings.Repeat("a", 64)
-	uc := notes.New(
-		&stubFileReader{
-			readFn: func(_ context.Context, path string) ([]byte, domain.FileStat, error) {
-				return []byte("# Top\n\nAlpha body"), domain.FileStat{Path: path, Hash: hash}, nil
-			},
+	reader := &stubFileReader{
+		readFn: func(_ context.Context, path string) ([]byte, domain.FileStat, error) {
+			return []byte("# Top\n\nAlpha body"), domain.FileStat{Path: path, Hash: hash}, nil
 		},
-		&stubFileWriter{hash: hash},
-		&stubIndexer{},
-		&stubNoteLookup{},
-		&stubResolver{},
-	)
+	}
+	uc := notes.New(reader, &stubFileWriter{hash: hash}, &stubIndexer{}, &stubResolver{})
+	finder := notes.NewFinder(reader, &stubNoteLookup{})
 
 	if _, err := noteswire.ReadNote(t.Context(), uc, api.NoteReadInput{}); err == nil {
 		t.Fatal("expected ReadNote error for empty path")
@@ -106,34 +102,34 @@ func TestNotesWireHandlers(t *testing.T) {
 
 	canceled, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := noteswire.SearchNotes(canceled, uc, api.NoteSearchInput{Query: "alpha"}); err == nil {
+	if _, err := noteswire.SearchNotes(canceled, finder, api.NoteSearchInput{Query: "alpha"}); err == nil {
 		t.Fatal("expected SearchNotes error for canceled context")
 	}
-	searchOut, err := noteswire.SearchNotes(t.Context(), uc, api.NoteSearchInput{Query: "alpha", Limit: 5})
+	searchOut, err := noteswire.SearchNotes(t.Context(), finder, api.NoteSearchInput{Query: "alpha", Limit: 5})
 	if err != nil || searchOut.Total != 1 || len(searchOut.Matches) != 1 {
 		t.Fatalf("SearchNotes = (%+v, %v)", searchOut, err)
 	}
 
-	if _, err := noteswire.ListNotes(t.Context(), uc, api.NoteListInput{Limit: -1}); err == nil {
+	if _, err := noteswire.ListNotes(t.Context(), finder, api.NoteListInput{Limit: -1}); err == nil {
 		t.Fatal("expected ListNotes error for negative limit")
 	}
-	listOut, err := noteswire.ListNotes(t.Context(), uc, api.NoteListInput{})
+	listOut, err := noteswire.ListNotes(t.Context(), finder, api.NoteListInput{})
 	if err != nil || listOut.Total != 1 || len(listOut.Notes) != 1 {
 		t.Fatalf("ListNotes = (%+v, %v)", listOut, err)
 	}
 
-	if _, err := noteswire.ListTitles(t.Context(), uc, api.NoteTitleListInput{Paths: make([]string, 51)}); err == nil {
+	if _, err := noteswire.ListTitles(t.Context(), finder, api.NoteTitleListInput{Paths: make([]string, 51)}); err == nil {
 		t.Fatal("expected ListTitles error for oversized batch")
 	}
-	titlesOut, err := noteswire.ListTitles(t.Context(), uc, api.NoteTitleListInput{Paths: []string{"notes/alpha.md", "notes/missing.md"}})
+	titlesOut, err := noteswire.ListTitles(t.Context(), finder, api.NoteTitleListInput{Paths: []string{"notes/alpha.md", "notes/missing.md"}})
 	if err != nil || len(titlesOut.Notes) != 1 || len(titlesOut.MissingPaths) != 1 {
 		t.Fatalf("ListTitles = (%+v, %v)", titlesOut, err)
 	}
 
-	if _, err := noteswire.ResolveName(t.Context(), uc, api.NoteResolveInput{}); err == nil {
+	if _, err := noteswire.ResolveName(t.Context(), finder, api.NoteResolveInput{}); err == nil {
 		t.Fatal("expected ResolveName error for empty name")
 	}
-	resolveOut, err := noteswire.ResolveName(t.Context(), uc, api.NoteResolveInput{Name: "alpha"})
+	resolveOut, err := noteswire.ResolveName(t.Context(), finder, api.NoteResolveInput{Name: "alpha"})
 	if err != nil || len(resolveOut.Paths) != 1 {
 		t.Fatalf("ResolveName = (%+v, %v)", resolveOut, err)
 	}

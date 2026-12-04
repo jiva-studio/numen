@@ -21,7 +21,7 @@ func TestTheInputHashDiffersByInstructionAndIsEqualForEqualInputs(t *testing.T) 
 
 func TestTheRecipeHashIsEqualForTheSameServiceAndDiffersByEachPart(t *testing.T) {
 	base := operationresult.RerankRecipe{
-		Fingerprint: "md.example/server https://one.test", ProviderVersion: "1.0.0",
+		Operation: "example.rank", Fingerprint: "md.example/server https://one.test", ProviderVersion: "1.0.0",
 		Options: map[string]string{"model": "rerank-1", "b": "x"}, MaxRerankedBytes: 4096,
 	}
 	same := base
@@ -30,6 +30,7 @@ func TestTheRecipeHashIsEqualForTheSameServiceAndDiffersByEachPart(t *testing.T)
 		t.Error("the same recipe hashes apart")
 	}
 	changes := []func(r *operationresult.RerankRecipe){
+		func(r *operationresult.RerankRecipe) { r.Operation = "example.score" },
 		func(r *operationresult.RerankRecipe) { r.Fingerprint = "md.example/server https://two.test" },
 		func(r *operationresult.RerankRecipe) { r.ProviderVersion = "1.0.1" },
 		func(r *operationresult.RerankRecipe) { r.Options = map[string]string{"model": "rerank-2", "b": "x"} },

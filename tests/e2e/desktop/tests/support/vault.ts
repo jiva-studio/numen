@@ -169,21 +169,21 @@ interface ConnectionRecord {
 }
 
 /** The relationship between two notes, as the core reads it from both. */
-interface Connection {
+interface NoteConnection {
   readonly role?: string
   readonly firstSide?: ConnectionRecord
   readonly secondSide?: ConnectionRecord
 }
 
 /** The connection between two notes: what the second is to the first, and the records of each. */
-export const getConnection = async (
+export const getNoteConnection = async (
   request: APIRequestContext,
   first: string,
   second: string,
-): Promise<Connection> => {
-  const answer = await callRPC(request, 'NoteService/GetConnection', { first, second })
-  if (answer['error']) throw new Error(`GetConnection refused: ${JSON.stringify(answer)}`)
-  return (answer['connection'] as Connection | undefined) ?? {}
+): Promise<NoteConnection> => {
+  const answer = await callRPC(request, 'NoteService/GetNoteConnection', { first, second })
+  if (answer['error']) throw new Error(`GetNoteConnection refused: ${JSON.stringify(answer)}`)
+  return (answer['noteConnection'] as NoteConnection | undefined) ?? {}
 }
 
 /** The paths of the notes whose links point at the note. */

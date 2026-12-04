@@ -39,10 +39,11 @@ func run() (code int) {
 		}
 	}()
 
-	cfg, _, err := cfg.ApplySettings(services.Execution, services.Preferences, services.Resources)
+	applied, err := cfg.OpenApplySettings(services.Execution, services.Preferences, services.Resources).Execute()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "numen-cli:", err)
 		return 1
 	}
+	cfg = cfg.WithAppliedSettings(services.Execution, services.Preferences, services.Resources, applied)
 	return cli.Execute(context.Background(), os.Stdout, os.Stderr, os.Args[1:], makeDeps(cfg, services))
 }

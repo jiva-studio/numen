@@ -228,7 +228,7 @@ func TestAddLinksSendsOneCallAndReturnsOneResultPerLink(t *testing.T) {
 	want := []plugin.LinkAddition{
 		{From: "Danube.md", Baseline: readFileStat(danube), Link: domain.Link{
 			Target: domain.Address{Scheme: domain.SchemeName, Value: "Deltas"}, Role: domain.RoleChild,
-			Type: "delta", Label: "ends in", Why: "the river ends in the delta",
+			Type: "delta", Label: "ends in", Note: "the river ends in the delta",
 		}},
 		{From: "Rivers/Rhine.md", Baseline: readFileStat(rhine), Link: domain.Link{
 			Target: domain.Address{Scheme: domain.SchemeNote, Value: "01JRIVERDanube"}, Role: domain.RoleJump,
@@ -357,9 +357,9 @@ func TestUpdateLinksPassesTheChangeAndReturnsTheFileStat(t *testing.T) {
 		t.Fatalf("the vault received the updates %v, want one", vault.updates)
 	}
 	got := vault.updates[0]
-	wantChange := domain.Link{Role: domain.RoleJump, Type: "outflow", Label: "flows from", Why: "the delta is the mouth of the river"}
+	wantChange := domain.Link{Role: domain.RoleJump, Type: "outflow", Label: "flows from", Note: "the delta is the mouth of the river"}
 	if got.from != "Deltas.md" || got.to != (domain.Address{Scheme: domain.SchemeName, Value: "Danube"}) ||
-		got.change.Role != wantChange.Role || got.change.Type != wantChange.Type || got.change.Label != wantChange.Label || got.change.Why != wantChange.Why ||
+		got.change.Role != wantChange.Role || got.change.Type != wantChange.Type || got.change.Label != wantChange.Label || got.change.Note != wantChange.Note ||
 		got.baseline.Size != baseline.GetSize() || got.baseline.ModTime.UnixNano() != baseline.GetMtime() {
 		t.Errorf("the update was sent to the vault as %+v, want Deltas.md to name://Danube with %+v over the baseline %v", got, wantChange, baseline)
 	}

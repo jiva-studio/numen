@@ -39,11 +39,11 @@ type URLImportOutput struct {
 
 // Tools serves url_import.
 type Tools struct {
-	links *link.Links
+	importer *link.Importer
 }
 
-func NewTools(links *link.Links) *Tools {
-	return &Tools{links: links}
+func NewTools(importer *link.Importer) *Tools {
+	return &Tools{importer: importer}
 }
 
 // BuildRegistry registers and returns the import tool.
@@ -74,7 +74,7 @@ func (t *Tools) importURL(ctx context.Context, in URLImportInput) (URLImportOutp
 	if vault == "" {
 		return URLImportOutput{}, errNoVault
 	}
-	made, err := t.links.ImportURL(ctx, link.ImportRequest{
+	made, err := t.importer.ImportURL(ctx, link.ImportRequest{
 		Vault: vault, Folder: in.Folder, URL: in.URL, ShouldDownloadVideo: in.ShouldDownloadVideo,
 	})
 	if err != nil {

@@ -10,7 +10,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/todos/backend/filter"
 	"github.com/jiva-studio/numen/plugins/todos/backend/todo"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/complete"
-	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/index"
+	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/query"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/today"
 )
 
@@ -21,7 +21,7 @@ const (
 
 // Tasks lists the tasks of the index.
 type Tasks interface {
-	List(today string, f filter.Filter, limit int) index.TaskList
+	List(today string, f filter.Filter, limit int) query.TaskList
 }
 
 // Editor changes the task lines of a note.

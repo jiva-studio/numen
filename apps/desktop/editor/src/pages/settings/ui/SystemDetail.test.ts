@@ -7,10 +7,9 @@ import { ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import { NumberField, Select, Slider, Switch } from '@numen/ui'
 import SystemDetail from './SystemDetail.vue'
-import SettingRow from './setting-row/SettingRow.vue'
-import ConnectionRows from './plugins/connection-rows/ConnectionRows.vue'
-import { ListField } from './list-field'
-import { createInstallation } from '@/pages/settings/testing/installation'
+import SettingRow from '@/shared/ui/setting-row/SettingRow.vue'
+import { ConnectionRows } from '@/features/connection-settings'
+import { createInstallation } from '@/testing/settings/installation'
 import type { PluginSettingGroupInfo, PluginSettingInfo, SettingEdit } from '@/entities/settings'
 
 beforeEach(() => {
@@ -765,14 +764,14 @@ describe('a list setting of the shell', () => {
     const { wrapper } = createPage('search', [FOLDERS])
 
     expect(
-      findRow(wrapper, 'Ignored folders').findComponent(ListField).props('items'),
+      findRow(wrapper, 'Ignored folders').findComponent({ name: 'ListField' }).props('items'),
     ).toStrictEqual(['templates'])
   })
 
   it('writes the item added to a list setting of the app under the owner app', () => {
     const { wrapper, writes } = createPage('search', [FOLDERS])
 
-    findRow(wrapper, 'Ignored folders').findComponent(ListField).vm.$emit('add', 'drafts')
+    findRow(wrapper, 'Ignored folders').findComponent({ name: 'ListField' }).vm.$emit('add', 'drafts')
 
     expect(
       writes.map((one) => ({ at: one.at, value: JSON.parse(one.value) as unknown })),

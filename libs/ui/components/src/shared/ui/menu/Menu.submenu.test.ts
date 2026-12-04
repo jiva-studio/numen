@@ -312,7 +312,7 @@ describe('putting a submenu away', () => {
 describe('the size of a menu that changes while it is open', () => {
   it('is measured again when its items change', async () => {
     const measure = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-    const menu = mountMenu({ at: { x: 750, y: 10 }, viewport: { width: 800, height: 600 } })
+    const menu = mountMenu({ at: { x: 750, y: 10 }, bounds: { viewport: { width: 800, height: 600 } } })
     await settle()
     measure.mockClear()
 

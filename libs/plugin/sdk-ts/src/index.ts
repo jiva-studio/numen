@@ -53,10 +53,10 @@ export type {
   RelatedNote,
   NoteGraph,
   VaultNotes,
-  ConnectionRole,
+  NoteConnectionRole,
   LinkRole,
-  ConnectionSide,
-  Connection,
+  NoteConnectionSide,
+  NoteConnection,
   RelationJoin,
   RelatedNoteRequest,
   Backlink,
@@ -86,6 +86,7 @@ export type {
   MountedView,
   VaultSummaryContext,
   NoteEditorContext,
+  NoteEditorViewProps,
 } from './views'
 export { isUnsavedBuffersError, UnsavedBuffersError } from './buffers'
 export type { UnsavedBuffer, FileBuffers, BufferHost, FileConflict } from './buffers'

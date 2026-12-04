@@ -31,7 +31,7 @@ func (v syncingVault) Create(ctx context.Context, path string, content []byte) e
 	return nil
 }
 
-func createSyncTestLinks(t *testing.T) (*Links, *hosttest.Vault, *hosttest.Texts, *queuetest.Log, *stubFetcher) {
+func createSyncTestLinks(t *testing.T) (*testLinks, *hosttest.Vault, *hosttest.Texts, *queuetest.Log, *stubFetcher) {
 	t.Helper()
 	v := hosttest.New("Mills")
 	texts := hosttest.NewTexts(v.Vault().ID, "plug")
@@ -45,7 +45,7 @@ func createSyncTestLinks(t *testing.T) (*Links, *hosttest.Vault, *hosttest.Texts
 		copyRes:   fetch.Copy{MediaType: "video/mp4", Extension: ".mp4"},
 		copyBytes: []byte("data"),
 	}
-	l := New(Host{
+	l := newTestLinks(Host{
 		PluginID: "plug",
 		GetVault: func(domain.VaultID) Vault { return Vault{Files: sv, Writer: sv, Feed: v} },
 		Store:    func(domain.VaultID) Folder { return Folder{Files: v.Store(), Writer: v.Store()} },
@@ -217,7 +217,7 @@ func TestStartTextFetchStartCopyAndTextReaders(t *testing.T) {
 
 	var reported []string
 	var repMu sync.Mutex
-	l2.host.Report = func(what string, _ error) {
+	l2.Background.report = func(what string, _ error) {
 		repMu.Lock()
 		reported = append(reported, what)
 		repMu.Unlock()
@@ -246,7 +246,7 @@ func TestConfigureStartsReviewWhenAutomaticTurnsOn(t *testing.T) {
 	}
 	var mu sync.Mutex
 	auto := false
-	l := New(Host{
+	l := newTestLinks(Host{
 		PluginID: "plug",
 		GetVault: func(domain.VaultID) Vault { return Vault{Files: sv, Writer: sv, Feed: v} },
 		Store:    func(domain.VaultID) Folder { return Folder{Files: v.Store(), Writer: v.Store()} },

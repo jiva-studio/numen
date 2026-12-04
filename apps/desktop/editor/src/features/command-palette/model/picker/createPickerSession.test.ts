@@ -23,6 +23,8 @@ const COLORED: readonly PickerItem[] = [
   { id: 'cedar', title: 'Cedar', state: 'set', color: 'var(--numen-tag-3)' },
 ]
 
+const SHRUBS: readonly PickerItem[] = [{ id: 'gorse', title: 'Gorse', state: 'unset' }]
+
 describe('a picker session', () => {
   it('has nothing to draw before a plugin opens a list', () => {
     expect(createPickerSession().multi.value).toBeUndefined()
@@ -133,6 +135,54 @@ describe('a picker session', () => {
 
     session.dismiss()
     await opening
+  })
+
+  it('ignores the answer to a toggle that arrives after the list was opened again', async () => {
+    let answer: (item: PickerItem) => void = () => undefined
+    const session = createPickerSession()
+    const first = session.open(
+      createOptions({
+        onToggle: () =>
+          new Promise<PickerItem>((resolve) => {
+            answer = resolve
+          }),
+      }),
+    )
+    const toggling = session.toggle('birch')
+    const second = session.open(createOptions({ title: 'Shrubs', items: SHRUBS }))
+
+    answer({ id: 'birch', title: 'Birch', state: 'set' })
+    await toggling
+
+    expect(session.multi.value?.items).toStrictEqual(SHRUBS)
+
+    session.dismiss()
+    await first
+    await second
+  })
+
+  it('ignores the answer to a create that arrives after the list was opened again', async () => {
+    let answer: (item: PickerItem) => void = () => undefined
+    const session = createPickerSession()
+    const first = session.open(
+      createOptions({
+        onCreate: () =>
+          new Promise<PickerItem>((resolve) => {
+            answer = resolve
+          }),
+      }),
+    )
+    const creating = session.create('Harbour')
+    const second = session.open(createOptions({ title: 'Shrubs', items: SHRUBS }))
+
+    answer({ id: 'harbour', title: 'Harbour', state: 'set' })
+    await creating
+
+    expect(session.multi.value?.items).toStrictEqual(SHRUBS)
+
+    session.dismiss()
+    await first
+    await second
   })
 
   it('settles the open call and draws nothing once it is dismissed', async () => {

@@ -18,7 +18,7 @@ export const vaultAnswers = {
     }),
     watchVaultChanges: vaultChanges.stream,
   },
-  folderDialog: {
+  fileDialog: {
     chooseFolder: () => {
       requests.chose += 1
       return { isChosen: false, path: '' }

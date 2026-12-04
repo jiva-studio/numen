@@ -37,17 +37,17 @@ func (r *rangeReading) ReadFile(_ context.Context, req *connect.Request[v1.ReadF
 	}), nil
 }
 
-func rangeClient(t *testing.T, r *rangeReading) *host.Client {
+func rangeClient(t *testing.T, r *rangeReading) *host.Host {
 	t.Helper()
 	server := httptest.NewServer(handler(r))
 	t.Cleanup(server.Close)
-	return host.NewClient(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"})
+	return host.NewHost(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"})
 }
 
 func TestTheClientReadsARangeOfAFileWithItsStartAndStat(t *testing.T) {
 	r := &rangeReading{}
 
-	got, err := rangeClient(t, r).ReadRange(t.Context(), "Glaciers.md", 10, 300)
+	got, err := rangeClient(t, r).Files.ReadRange(t.Context(), "Glaciers.md", 10, 300)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func TestTheClientReadsARangeOfAFileWithItsStartAndStat(t *testing.T) {
 func TestTheClientSendsALengthOfZeroAsSet(t *testing.T) {
 	r := &rangeReading{}
 
-	if _, err := rangeClient(t, r).ReadRange(t.Context(), "Glaciers.md", 0, 0); err != nil {
+	if _, err := rangeClient(t, r).Files.ReadRange(t.Context(), "Glaciers.md", 0, 0); err != nil {
 		t.Fatal(err)
 	}
 
@@ -81,7 +81,7 @@ func TestClientReturnsTheErrorOfARejectedRange(t *testing.T) {
 		v1.ErrorCode_ERROR_CODE_NOT_FOUND: host.ErrNotExist,
 		v1.ErrorCode_ERROR_CODE_NO_VAULT:  host.ErrNoVault,
 	} {
-		_, err := rangeClient(t, &rangeReading{code: code}).ReadRange(t.Context(), "Moraine.bin", 0, 100)
+		_, err := rangeClient(t, &rangeReading{code: code}).Files.ReadRange(t.Context(), "Moraine.bin", 0, 100)
 		if !errors.Is(err, want) {
 			t.Errorf("error %s: got %v, want %v", code, err, want)
 		}

@@ -18,7 +18,7 @@ type NamedLink struct {
 	To     string
 	Role   domain.LinkRole
 	Type   string
-	Why    string
+	Note   string
 	Label  string
 	Marker domain.LinkMarker
 }
@@ -32,7 +32,7 @@ func resolveNamedLink(ctx context.Context, names edit.NameQueries, v domain.Vaul
 		return domain.Link{}, fmt.Errorf("%w: %w", ErrInvalidLink, err)
 	}
 	return domain.Link{
-		Target: target, Role: link.Role, Type: link.Type, Why: link.Why, Label: link.Label, Marker: link.Marker,
+		Target: target, Role: link.Role, Type: link.Type, Note: link.Note, Label: link.Label, Marker: link.Marker,
 	}, nil
 }
 

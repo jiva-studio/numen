@@ -78,7 +78,7 @@ func (r *Registry) FindModelDependency(pluginID, id string) (manifest.Dependency
 	if !ok {
 		return manifest.DependencyRequirement{}, false
 	}
-	return p.Manifest.FindModelDependency(id)
+	return p.Manifest.Dependencies.FindModel(id)
 }
 
 // IsPluginEnabled reports whether the settings of the plugin leave it enabled.
@@ -99,7 +99,7 @@ func (r *Registry) ResolveCapability(capability string) (manifest.DiscoveredPlug
 	isSafe := r.mode.IsSafeMode()
 	reason := plugindomain.NotInstalled
 	for _, p := range v.ordered() {
-		if !p.Manifest.HasCapability(capability) {
+		if !p.Manifest.Capabilities.Has(capability) {
 			continue
 		}
 		if isSafe || !v.isEnabled(p.Manifest.ID) {
@@ -121,7 +121,7 @@ func (r *Registry) ResolveService(service string) (manifest.DiscoveredPlugin, bo
 	v, release := r.set.getView()
 	defer release()
 	for _, p := range v.enabled() {
-		if p.Manifest.HasService(service) {
+		if p.Manifest.Services.Has(service) {
 			return p, true
 		}
 	}
@@ -135,7 +135,7 @@ func (r *Registry) ResolveNoteProfile(noteType domain.NoteType) (domain.NoteProf
 	v, release := r.set.getView()
 	defer release()
 	for _, p := range v.enabled() {
-		if declared, found := p.Manifest.GetNoteType(string(noteType)); found {
+		if declared, found := p.Manifest.Contributes.NoteTypes.Get(string(noteType)); found {
 			return declared.GetProfile(), true
 		}
 	}

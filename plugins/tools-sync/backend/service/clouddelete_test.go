@@ -10,7 +10,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/service"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
-	usecaseshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
 )
 
 type failingCloud struct {
@@ -36,7 +35,7 @@ func syncedWorld(t *testing.T) (*world, *service.Backend, api.RemoteVault) {
 
 func listRemote(t *testing.T, backend *service.Backend) []api.RemoteVault {
 	t.Helper()
-	remote, err := backend.ListRemoteVaults(t.Context(), api.ListRemoteVaultsRequest{})
+	remote, err := backend.Vaults.ListRemoteVaults(t.Context(), api.ListRemoteVaultsRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +48,7 @@ func TestListRemoteVaults_ListsTheSizeInTheCloudAndAVaultThatStoppedSyncing(t *t
 		t.Errorf("size = %d, want the bytes of the synced note", remote.SizeBytes)
 	}
 
-	if _, err := backend.StopSyncingVault(t.Context(), api.StopSyncingVaultRequest{VaultID: "Test"}); err != nil {
+	if _, err := backend.Vaults.StopSyncingVault(t.Context(), api.StopSyncingVaultRequest{VaultID: "Test"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -65,7 +64,7 @@ func TestStopSyncingVault_DeletingTheCloudCopyRemovesTheVaultFromTheCloudAndKeep
 		t.Fatal(err)
 	}
 
-	_, err := backend.StopSyncingVault(t.Context(), api.StopSyncingVaultRequest{VaultID: "Test", DeleteCloudCopy: true})
+	_, err := backend.Vaults.StopSyncingVault(t.Context(), api.StopSyncingVaultRequest{VaultID: "Test", DeleteCloudCopy: true})
 
 	if err != nil {
 		t.Fatal(err)
@@ -97,7 +96,7 @@ func TestStopSyncingVault_ClosesTheSharesAndKeepsTheVaultLinkedWhenTheServerRefu
 	deps.Cloud = failingCloud{CloudVaults: deps.Cloud, err: errors.New("the server is away")}
 	backend := service.NewBackend(deps)
 
-	_, err := backend.StopSyncingVault(t.Context(), api.StopSyncingVaultRequest{VaultID: "Test", DeleteCloudCopy: true})
+	_, err := backend.Vaults.StopSyncingVault(t.Context(), api.StopSyncingVaultRequest{VaultID: "Test", DeleteCloudCopy: true})
 
 	if err == nil {
 		t.Fatal("the method did not fail")
@@ -105,7 +104,7 @@ func TestStopSyncingVault_ClosesTheSharesAndKeepsTheVaultLinkedWhenTheServerRefu
 	if vaults := listVaults(t, backend); vaults[0].State != api.StateConnected {
 		t.Errorf("state = %q, want connected", vaults[0].State)
 	}
-	roots, err := usecaseshare.NewReadShares(w.c.ShareDeps()).Execute(t.Context(), "Test")
+	roots, err := w.c.ShareDeps().Reader.Execute(t.Context(), "Test")
 	if err != nil || len(roots) != 1 || !roots[0].IsClosed {
 		t.Errorf("shares = %+v, %v, want one, closed", roots, err)
 	}
@@ -121,7 +120,7 @@ func TestStopSyncingVault_AnotherDeviceDropsTheLinkOfADeletedCloudCopy(t *testin
 		t.Fatal(err)
 	}
 
-	if _, err := backend.StopSyncingVault(t.Context(), api.StopSyncingVaultRequest{VaultID: "Test", DeleteCloudCopy: true}); err != nil {
+	if _, err := backend.Vaults.StopSyncingVault(t.Context(), api.StopSyncingVaultRequest{VaultID: "Test", DeleteCloudCopy: true}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -142,11 +141,11 @@ func TestStopSyncingVault_AnotherDeviceDropsTheLinkOfADeletedCloudCopy(t *testin
 
 func TestDeleteCloudVault_DeletesAVaultThatIsNotSyncedOnThisDevice(t *testing.T) {
 	w, backend, remote := syncedWorld(t)
-	if _, err := backend.StopSyncingVault(t.Context(), api.StopSyncingVaultRequest{VaultID: "Test"}); err != nil {
+	if _, err := backend.Vaults.StopSyncingVault(t.Context(), api.StopSyncingVaultRequest{VaultID: "Test"}); err != nil {
 		t.Fatal(err)
 	}
 
-	_, err := backend.DeleteCloudVault(t.Context(), api.DeleteCloudVaultRequest{RemoteID: remote.RemoteID})
+	_, err := backend.Vaults.DeleteCloudVault(t.Context(), api.DeleteCloudVaultRequest{RemoteID: remote.RemoteID})
 
 	if err != nil {
 		t.Fatal(err)
@@ -157,10 +156,10 @@ func TestDeleteCloudVault_DeletesAVaultThatIsNotSyncedOnThisDevice(t *testing.T)
 	if usage, err := w.c.Cloud.GetVaultUsage(t.Context()); err != nil || len(usage) != 0 {
 		t.Errorf("server usage = %v, %v, want none", usage, err)
 	}
-	if _, err := backend.DeleteCloudVault(t.Context(), api.DeleteCloudVaultRequest{RemoteID: remote.RemoteID}); err != nil {
+	if _, err := backend.Vaults.DeleteCloudVault(t.Context(), api.DeleteCloudVaultRequest{RemoteID: remote.RemoteID}); err != nil {
 		t.Errorf("a second deletion failed: %v", err)
 	}
-	if _, err := backend.DeleteCloudVault(t.Context(), api.DeleteCloudVaultRequest{RemoteID: "zz"}); err == nil {
+	if _, err := backend.Vaults.DeleteCloudVault(t.Context(), api.DeleteCloudVaultRequest{RemoteID: "zz"}); err == nil {
 		t.Error("an id that is not hexadecimal was accepted")
 	}
 }

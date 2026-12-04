@@ -141,3 +141,25 @@ func TestPrint(t *testing.T) {
 		Print(failingWriter{}, "numen", "plugins")(errors.New("boom"))
 	})
 }
+
+// A step that panics, as the stop of a plugin can, leaves the steps after it to run: the index is
+// still flushed.
+func TestTheStepsAfterAPanickingStepStillRun(t *testing.T) {
+	var ran []string
+	mark := func(what string) func() { return func() { ran = append(ran, what) } }
+	var stopPlugin func()
+	steps := NewSequence(mark("page"), func() { stopPlugin() }, mark("index"))
+
+	func() {
+		defer func() {
+			if fault := recover(); fault != nil {
+				t.Errorf("the panic of a step left the sequence: %v", fault)
+			}
+		}()
+		steps.Run()
+	}()
+
+	if want := []string{"page", "index"}; !slices.Equal(ran, want) {
+		t.Errorf("the steps that ran were %v, want %v", ran, want)
+	}
+}

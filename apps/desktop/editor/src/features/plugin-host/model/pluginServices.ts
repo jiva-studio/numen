@@ -188,7 +188,7 @@ export function createVaultNotes(deps: VaultNotesDeps): CachedVaultNotes {
             focus: { path: '', title: '' },
             focusType: 'note',
             related: [],
-            connections: [],
+            noteConnections: [],
           },
       )
     },

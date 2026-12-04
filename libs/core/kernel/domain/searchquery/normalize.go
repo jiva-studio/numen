@@ -27,9 +27,10 @@ func CheckQueryText(text string, limits Limits) error {
 
 // Normalize turns the tree a parser emitted into a Query: negations pushed to the leaves by De Morgan,
 // nested groups of one operator flattened, and equal conditions given one index. A tree that breaks a rule
-// of the language returns a *ParseError with every problem. A date without an offset is read in zone.
-func Normalize(raw RawNode, limits Limits, zone *time.Location) (Query, error) {
-	n := normalizer{limits: limits, zone: zone}
+// of the language, a kind that is not among kinds included, returns a *ParseError with every problem. A date
+// without an offset is read in zone.
+func Normalize(raw RawNode, kinds []string, limits Limits, zone *time.Location) (Query, error) {
+	n := normalizer{kinds: kinds, limits: limits, zone: zone}
 	root := n.convert(raw, false)
 	n.checkHasPositiveLeaf(root)
 	q := Query{Root: root, Conditions: n.conditions, Sets: n.sets, Calls: n.calls, IsSearchResults: hasChunkLeaf(root)}
@@ -41,6 +42,7 @@ func Normalize(raw RawNode, limits Limits, zone *time.Location) (Query, error) {
 }
 
 type normalizer struct {
+	kinds      []string
 	limits     Limits
 	zone       *time.Location
 	sets       []SetCondition
@@ -141,8 +143,8 @@ func (n *normalizer) addCondition(raw RawLeaf, isPositive bool) int {
 
 func (n *normalizer) checkKinds(raw RawLeaf) {
 	for _, kind := range raw.Kinds {
-		if !IsKind(kind) {
-			n.addProblem(raw.Position, fmt.Sprintf(messageKind, strings.Join(quoteAll(ListKinds()), ", ")))
+		if !slices.Contains(n.kinds, kind) {
+			n.addProblem(raw.Position, fmt.Sprintf(messageKind, strings.Join(quoteAll(n.kinds), ", ")))
 			return
 		}
 	}

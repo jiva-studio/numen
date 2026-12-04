@@ -21,12 +21,8 @@ import (
 )
 
 const (
-	settingInterval       = "syncIntervalSeconds"
-	settingRemovalDelay   = "removalDelaySeconds"
-	settingReceivedFolder = "receivedFolder"
-	settingOnDemand       = "downloadOnDemand"
-	requestTimeout        = 30 * time.Second
-	streamHeaderTimeout   = 30 * time.Second
+	requestTimeout      = 30 * time.Second
+	streamHeaderTimeout = 30 * time.Second
 )
 
 // App is the backend of Numen Sync: Mount registers its methods and keeps the sync running, and HandleEvent wakes
@@ -46,7 +42,7 @@ func (a *App) Mount(s *server.Server) error {
 	if err != nil {
 		return err
 	}
-	vaults := hostvault.New(host.NewClient(endpoint), host.NewStoreClient(endpoint), vaultnames.New())
+	vaults := hostvault.New(host.NewHost(endpoint), host.NewStoreClient(endpoint), vaultnames.New())
 	client := account.NewClient(endpoint)
 	a.runtime = newRuntime(parts{
 		identity: accountadapter.New(client),

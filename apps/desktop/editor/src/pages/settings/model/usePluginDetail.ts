@@ -12,9 +12,13 @@ import { formatError } from '@/shared/api/errors'
 import type { JsonValue } from '@/shared/api/json'
 import { keepEqual } from '../lib/keepEqual'
 import { createManagedFromEntries } from '../lib/pluginListing'
-import { hasPluginSettings } from '../lib/pluginSettings'
-import type { InstallationPlugin, InstallationSettings, SlotGroup } from '../types'
-import { createPluginSettings } from './createPluginSettings'
+import {
+  hasPluginSettings,
+  createPluginSettings,
+  type InstallationSettings,
+  type SlotGroup,
+} from '@/features/plugin-settings'
+import type { InstallationPlugin } from '../types'
 
 export interface PluginDetailDeps {
   readonly getSettings: () => InstallationSettings

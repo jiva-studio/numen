@@ -228,10 +228,12 @@ linters:
             - "**/adapter/window/**"
             - "**/adapter/mcp/**"
             - "**/adapter/cli/**"
+            - "**/adapter/settingshook/**"
             - "**/adapter/plugin/hostendpoint/**"
             - "**/adapter/plugin/hostsearch/**"
             - "**/adapter/plugin/hosttext/**"
             - "**/adapter/plugin/hostvault/**"
+            - "**/adapter/plugin/hostevents/**"
             - "**/adapter/window/theme/**"
             - "**/internal/adapterlib/wire/**"
             - "**/internal/adapterlib/connectioncall/**"
@@ -262,6 +264,8 @@ linters:
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/none"
               desc: "the plugin adapter reaches the world through use case contracts, not through another adapter"
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
+              desc: "the plugin adapter reaches the world through use case contracts, not through another adapter"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/settingshook"
               desc: "the plugin adapter reaches the world through use case contracts, not through another adapter"
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/vaultabsent"
               desc: "the plugin adapter reaches the world through use case contracts, not through another adapter"
@@ -328,6 +332,8 @@ linters:
               desc: "a bridge to a plugin does not use the host side that serves plugin calls"
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostvault"
               desc: "a bridge to a plugin does not use the host side that serves plugin calls"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostevents"
+              desc: "a bridge to a plugin does not use the host side that serves plugin calls"
         plugin-sourcebridge:
           list-mode: lax
           files:
@@ -355,6 +361,8 @@ linters:
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostsearch"
               desc: "a bridge to a plugin does not use the host side that serves plugin calls"
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostvault"
+              desc: "a bridge to a plugin does not use the host side that serves plugin calls"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostevents"
               desc: "a bridge to a plugin does not use the host side that serves plugin calls"
         plugin-providerbridge:
           list-mode: lax
@@ -384,6 +392,8 @@ linters:
               desc: "a bridge to a plugin does not use the host side that serves plugin calls"
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostvault"
               desc: "a bridge to a plugin does not use the host side that serves plugin calls"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostevents"
+              desc: "a bridge to a plugin does not use the host side that serves plugin calls"
         plugin-servicebridge:
           list-mode: lax
           files:
@@ -411,6 +421,8 @@ linters:
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostsearch"
               desc: "a bridge to a plugin does not use the host side that serves plugin calls"
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostvault"
+              desc: "a bridge to a plugin does not use the host side that serves plugin calls"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostevents"
               desc: "a bridge to a plugin does not use the host side that serves plugin calls"
 
         plugin-toolbridge:
@@ -441,6 +453,8 @@ linters:
               desc: "a bridge to a plugin does not use the host side that serves plugin calls"
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostvault"
               desc: "a bridge to a plugin does not use the host side that serves plugin calls"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostevents"
+              desc: "a bridge to a plugin does not use the host side that serves plugin calls"
 
         plugin-searchfunctionbridge:
           list-mode: lax
@@ -469,6 +483,8 @@ linters:
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostsearch"
               desc: "a bridge to a plugin does not use the host side that serves plugin calls"
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostvault"
+              desc: "a bridge to a plugin does not use the host side that serves plugin calls"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostevents"
               desc: "a bridge to a plugin does not use the host side that serves plugin calls"
 
         plugin-filebridge:
@@ -499,6 +515,8 @@ linters:
               desc: "a bridge to a plugin does not use the host side that serves plugin calls"
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostvault"
               desc: "a bridge to a plugin does not use the host side that serves plugin calls"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostevents"
+              desc: "a bridge to a plugin does not use the host side that serves plugin calls"
 
         plugin-vaultbridge:
           list-mode: lax
@@ -528,6 +546,8 @@ linters:
               desc: "a bridge to a plugin does not use the host side that serves plugin calls"
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostvault"
               desc: "a bridge to a plugin does not use the host side that serves plugin calls"
+            - pkg: "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostevents"
+              desc: "a bridge to a plugin does not use the host side that serves plugin calls"
 
         # A host package answers what a plugin calls on the core. It uses no bridge to a plugin.
         plugin-host-side:
@@ -537,6 +557,7 @@ linters:
             - "**/adapter/plugin/hosttext/**"
             - "**/adapter/plugin/hostsearch/**"
             - "**/adapter/plugin/hostvault/**"
+            - "**/adapter/plugin/hostevents/**"
             - "!$test"
           deny:
             - pkg: "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/bridge"

@@ -27,7 +27,7 @@ func newMultipartWorld(t *testing.T) (*synctest.Computer, *synctest.Server, *clo
 	if _, err := c.Cloud.AppendCatalogEntry(t.Context(), c.NewCatalogEntry(t, nil, vault, true, []byte("sealed body"))); err != nil {
 		t.Fatal(err)
 	}
-	return c, server, cloud.NewUploader(c.Cloud, c.Clock.Now), vault
+	return c, server, cloud.NewUploader(c.Cloud.BlobAPI, c.Clock.Now), vault
 }
 
 func TestUploader_AnotherUploadGetsItsPartURLWhileTheRequestOfOneIsOpen(t *testing.T) {

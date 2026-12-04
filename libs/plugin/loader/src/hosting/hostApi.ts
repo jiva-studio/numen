@@ -11,7 +11,7 @@ import type { SlotHost } from '@numen/plugin-sdk'
 import type { SlotViewRegistry } from '../slot-views'
 import type { KeybindingRegistry, KeybindingSource } from '../keybindings'
 import type { CommandApi } from './commandApi'
-import type { ContextSettingHost, PluginContextHost } from './contextHostTypes'
+import type { ContextSettingHost, PluginContextHost } from '../plugin-context'
 
 /** How a plugin is created, marked and taken away, and the settings it reads. */
 export interface PluginLifecycle {

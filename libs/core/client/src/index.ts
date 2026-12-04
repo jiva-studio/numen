@@ -5,7 +5,7 @@ export {
   createFileRpc,
   createSearchRpc,
   createVaultsRpc,
-  createFolderDialogRpc,
+  createFileDialogRpc,
   createSettingsRpc,
   createWindowRpc,
   createThemeRpc,

@@ -71,12 +71,21 @@ func (c *Core) Start(dir string) (int, error) {
 	res := makeResources(os.Stderr)
 	if keys := c.getKeyStore(); keys != nil {
 		container.SetKeys(res, keys)
+		container.GetIdentityProgress(res).NotifyChange()
 	}
 	execution, preferences, endpoints := container.PreparePluginHost(nil, nil, nil, cfg.SafeMode)
 
 	// The list holds a folder under the name it resolves to, and that is the
 	// name the vault is opened by.
 	filed, err := registerVault(cfg, res, root)
+	if err != nil {
+		return 0, err
+	}
+	toShow, err := cfg.OpenVaultToShow()
+	if err != nil {
+		return 0, err
+	}
+	first, err := toShow.Execute(filed)
 	if err != nil {
 		return 0, err
 	}
@@ -87,7 +96,7 @@ func (c *Core) Start(dir string) (int, error) {
 	// folder cannot be created, only the default theme is loaded. A theme
 	// named in the settings that is missing from the catalog is reported on
 	// the platform log.
-	opened, err := cfg.OpenWindow(execution, preferences, endpoints, res, ctx, container.WindowRequest{Named: filed, Out: os.Stderr})
+	opened, err := cfg.OpenWindow(execution, preferences, endpoints, res, ctx, container.WindowRequest{Vault: first, Out: os.Stderr})
 	if err != nil {
 		stop()
 		return 0, err

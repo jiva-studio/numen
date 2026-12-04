@@ -8,6 +8,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -42,19 +43,15 @@ func (f *fakeFiles) WriteTemp(pattern string, content []byte) (string, error) {
 	return name, nil
 }
 
-func (f *fakeFiles) ReadFile(p string) ([]byte, error) {
-	data, ok := f.files[p]
-	if !ok {
-		return nil, errors.New("not found: " + p)
-	}
-	return data, nil
-}
-
-func (f *fakeFiles) ReadDir(dir string) ([]string, error) {
+func (f *fakeFiles) ReadDir(dir string) ([]FileEntry, error) {
 	if f.readDirErr != nil {
 		return nil, f.readDirErr
 	}
-	return f.dirs[dir], nil
+	entries := make([]FileEntry, 0, len(f.dirs[dir]))
+	for _, name := range f.dirs[dir] {
+		entries = append(entries, FileEntry{Name: name, Size: int64(len(f.files[path.Join(dir, name)]))})
+	}
+	return entries, nil
 }
 
 func (f *fakeFiles) CopyFile(p string, into io.Writer) error {
@@ -67,6 +64,11 @@ func (f *fakeFiles) CopyFile(p string, into io.Writer) error {
 	}
 	_, err := into.Write(data)
 	return err
+}
+
+func (f *fakeFiles) Delete(p string) error {
+	delete(f.files, p)
+	return nil
 }
 
 func (f *fakeFiles) WithTempDir(pattern string, fn func(dir string) error) error {
@@ -177,7 +179,7 @@ func TestPageProviderGetMetadata(t *testing.T) {
 }
 
 func TestYtDLPCanHandleAndVersionFallback(t *testing.T) {
-	absent := newYtDLP(fetch.NewDefaultConfig(), &scriptRunner{}, newFakeFiles(), fakePaths{})
+	absent := newTestYtDLP(fetch.NewDefaultConfig(), &scriptRunner{}, newFakeFiles(), fakePaths{})
 	if absent.CanHandle("https://youtu.be/abc") {
 		t.Error("absent yt-dlp should not handle video URL")
 	}
@@ -185,7 +187,7 @@ func TestYtDLPCanHandleAndVersionFallback(t *testing.T) {
 		t.Errorf("absent yt-dlp version = %q, want empty", got)
 	}
 
-	failing := newYtDLP(
+	failing := newTestYtDLP(
 		fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}},
 		&scriptRunner{runFn: func(context.Context, []string, []string, io.Writer, ...string) ([]byte, string, error) {
 			return nil, "boom", errors.New("exit 1")
@@ -210,7 +212,7 @@ func TestYtDLPMetadataCachingAndErrors(t *testing.T) {
 			return infoJSON, "", nil
 		},
 	}
-	y := newYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}}, runner, files, fakePaths{})
+	y := newTestYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}}, runner, files, fakePaths{})
 
 	meta, err := y.GetMetadata(ctx, "https://youtu.be/abc")
 	if err != nil {
@@ -254,7 +256,7 @@ func TestYtDLPMetadataCachingAndErrors(t *testing.T) {
 			return []byte("{bad"), "", nil
 		},
 	}
-	yBad := newYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}}, badRunner, newFakeFiles(), fakePaths{})
+	yBad := newTestYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}}, badRunner, newFakeFiles(), fakePaths{})
 	if _, err := yBad.GetMetadata(ctx, "https://youtu.be/bad"); err == nil {
 		t.Error("GetMetadata(bad JSON) returned nil error")
 	}
@@ -265,7 +267,7 @@ func TestYtDLPMetadataCachingAndErrors(t *testing.T) {
 			return nil, "network error", errors.New("exit 1")
 		},
 	}
-	yErr := newYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}}, errRunner, newFakeFiles(), fakePaths{})
+	yErr := newTestYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}}, errRunner, newFakeFiles(), fakePaths{})
 	if _, err := yErr.GetMetadata(ctx, "https://youtu.be/err"); err == nil {
 		t.Error("GetMetadata(runner error) returned nil error")
 	}
@@ -288,7 +290,7 @@ func TestYtDLPGetTextAndSubtitles(t *testing.T) {
 			return nil, "", nil
 		},
 	}
-	y := newYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}}, runner, files, fakePaths{})
+	y := newTestYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}}, runner, files, fakePaths{})
 
 	text, err := y.GetText(ctx, "https://youtu.be/abc", fetch.PreferredCaptions{Languages: []string{"en"}})
 	if err != nil {
@@ -304,13 +306,13 @@ func TestYtDLPGetTextAndSubtitles(t *testing.T) {
 			return []byte(`{"title":"Silent"}`), "", nil
 		},
 	}
-	yNoCap := newYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}}, noCapRunner, newFakeFiles(), fakePaths{})
+	yNoCap := newTestYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}}, noCapRunner, newFakeFiles(), fakePaths{})
 	if _, err := yNoCap.GetText(ctx, "https://youtu.be/silent", fetch.PreferredCaptions{}); !errors.Is(err, fetch.ErrNothingDownloaded) {
 		t.Errorf("GetText(no captions) = %v, want ErrNothingDownloaded", err)
 	}
 
 	// GetMetadata error propagates.
-	failMeta := newYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}}, &scriptRunner{
+	failMeta := newTestYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}}, &scriptRunner{
 		runFn: func(context.Context, []string, []string, io.Writer, ...string) ([]byte, string, error) {
 			return nil, "boom", errors.New("exit 1")
 		},
@@ -325,21 +327,21 @@ func TestYtDLPGetTextAndSubtitles(t *testing.T) {
 			return nil, "sub err", errors.New("exit 1")
 		},
 	}
-	ySubFail := newYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}}, subFailRunner, newFakeFiles(), fakePaths{})
+	ySubFail := newTestYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}}, subFailRunner, newFakeFiles(), fakePaths{})
 	if _, err := ySubFail.fetchSubtitles(ctx, "https://youtu.be/abc", "en"); err == nil {
 		t.Error("fetchSubtitles(run error) returned nil error")
 	}
 
 	filesReadDirErr := newFakeFiles()
 	filesReadDirErr.readDirErr = errors.New("readdir failed")
-	yReadDir := newYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}}, &scriptRunner{}, filesReadDirErr, fakePaths{})
+	yReadDir := newTestYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}}, &scriptRunner{}, filesReadDirErr, fakePaths{})
 	if _, err := yReadDir.fetchSubtitles(ctx, "https://youtu.be/abc", "en"); !errors.Is(err, fetch.ErrNothingDownloaded) {
 		t.Errorf("fetchSubtitles(readDirErr) = %v, want ErrNothingDownloaded", err)
 	}
 
 	filesNoWords := newFakeFiles()
 	filesNoWords.dirs["/tmp/numen-words-1"] = []string{"unrelated.vtt"}
-	yNoWords := newYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}}, &scriptRunner{}, filesNoWords, fakePaths{})
+	yNoWords := newTestYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}}, &scriptRunner{}, filesNoWords, fakePaths{})
 	if _, err := yNoWords.fetchSubtitles(ctx, "https://youtu.be/abc", "en"); !errors.Is(err, fetch.ErrNothingDownloaded) {
 		t.Errorf("fetchSubtitles(no words file) = %v, want ErrNothingDownloaded", err)
 	}
@@ -347,7 +349,7 @@ func TestYtDLPGetTextAndSubtitles(t *testing.T) {
 	filesBadJSON := newFakeFiles()
 	filesBadJSON.dirs["/tmp/numen-words-1"] = []string{"words.en.json3"}
 	filesBadJSON.files["/tmp/numen-words-1/words.en.json3"] = []byte("{bad")
-	yBadJSON := newYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}}, &scriptRunner{}, filesBadJSON, fakePaths{})
+	yBadJSON := newTestYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}}, &scriptRunner{}, filesBadJSON, fakePaths{})
 	if _, err := yBadJSON.fetchSubtitles(ctx, "https://youtu.be/abc", "en"); err == nil {
 		t.Error("fetchSubtitles(bad JSON) returned nil error")
 	}
@@ -355,7 +357,7 @@ func TestYtDLPGetTextAndSubtitles(t *testing.T) {
 	filesEmptyCues := newFakeFiles()
 	filesEmptyCues.dirs["/tmp/numen-words-1"] = []string{"words.en.json3"}
 	filesEmptyCues.files["/tmp/numen-words-1/words.en.json3"] = []byte(`{"events":[]}`)
-	yEmptyCues := newYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}}, &scriptRunner{}, filesEmptyCues, fakePaths{})
+	yEmptyCues := newTestYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}}, &scriptRunner{}, filesEmptyCues, fakePaths{})
 	if _, err := yEmptyCues.fetchSubtitles(ctx, "https://youtu.be/abc", "en"); !errors.Is(err, fetch.ErrNothingDownloaded) {
 		t.Errorf("fetchSubtitles(empty cues) = %v, want ErrNothingDownloaded", err)
 	}
@@ -368,7 +370,7 @@ func TestYtDLPDownload(t *testing.T) {
 	files.files["/tmp/numen-copy-1/copy.mp4"] = []byte("mp4-bytes")
 
 	runner := &scriptRunner{}
-	y := newYtDLP(
+	y := newTestYtDLP(
 		fetch.Config{
 			Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}},
 			Sound: fetch.Tool{Command: []string{"/bin/ffmpeg"}},
@@ -388,7 +390,7 @@ func TestYtDLPDownload(t *testing.T) {
 	}
 
 	// Runner error with active context.
-	yRunErr := newYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}}, &scriptRunner{
+	yRunErr := newTestYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}}, &scriptRunner{
 		runFn: func(context.Context, []string, []string, io.Writer, ...string) ([]byte, string, error) {
 			return nil, "fatal line", errors.New("exit 1")
 		},
@@ -407,14 +409,14 @@ func TestYtDLPDownload(t *testing.T) {
 	// ReadDir error.
 	filesReadDirErr := newFakeFiles()
 	filesReadDirErr.readDirErr = errors.New("readdir boom")
-	yReadDir := newYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}}, &scriptRunner{}, filesReadDirErr, fakePaths{})
+	yReadDir := newTestYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}}, &scriptRunner{}, filesReadDirErr, fakePaths{})
 	if _, err := yReadDir.Download(ctx, "https://youtu.be/abc", fetch.MediaVideo, io.Discard); err == nil {
 		t.Error("Download(readDirErr) returned nil error")
 	}
 
 	// Wrong number of output files -> ErrNothingDownloaded.
 	filesEmptyDir := newFakeFiles()
-	yEmptyDir := newYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}}, &scriptRunner{}, filesEmptyDir, fakePaths{})
+	yEmptyDir := newTestYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}}, &scriptRunner{}, filesEmptyDir, fakePaths{})
 	if _, err := yEmptyDir.Download(ctx, "https://youtu.be/abc", fetch.MediaVideo, io.Discard); !errors.Is(err, fetch.ErrNothingDownloaded) {
 		t.Errorf("Download(empty dir) = %v, want ErrNothingDownloaded", err)
 	}
@@ -423,7 +425,7 @@ func TestYtDLPDownload(t *testing.T) {
 	filesCopyErr := newFakeFiles()
 	filesCopyErr.dirs["/tmp/numen-copy-1"] = []string{"copy.mp4"}
 	filesCopyErr.copyFileErr = errors.New("copy boom")
-	yCopyErr := newYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}}, &scriptRunner{}, filesCopyErr, fakePaths{})
+	yCopyErr := newTestYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}}, &scriptRunner{}, filesCopyErr, fakePaths{})
 	if _, err := yCopyErr.Download(ctx, "https://youtu.be/abc", fetch.MediaVideo, io.Discard); err == nil {
 		t.Error("Download(copyFileErr) returned nil error")
 	}
@@ -524,7 +526,7 @@ func TestChooseLanguage(t *testing.T) {
 
 const millVideo = "https://youtu.be/tidal-mill"
 
-func newMillVideoFetcher(t *testing.T) (*ytDLP, *scriptRunner, *clocktest.Fake) {
+func newMillVideoFetcher(t *testing.T) (testYtDLP, *scriptRunner, *clocktest.Fake) {
 	t.Helper()
 	files := newFakeFiles()
 	files.dirs["/tmp/numen-copy-1"] = []string{"copy.mp4"}
@@ -539,8 +541,8 @@ func newMillVideoFetcher(t *testing.T) (*ytDLP, *scriptRunner, *clocktest.Fake) 
 	}
 	source := new(clocktest.Fake)
 	source.Set(time.Date(2026, time.December, 4, 9, 0, 0, 0, time.UTC))
-	y := newYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}}, runner, files, fakePaths{})
-	y.clock = source
+	y := newTestYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}}, runner, files, fakePaths{})
+	y.setClock(source)
 	if _, err := y.GetMetadata(t.Context(), millVideo); err != nil {
 		t.Fatalf("GetMetadata: %v", err)
 	}
@@ -586,4 +588,171 @@ func TestDownloadUsesTheSavedInfoWithinItsLifetime(t *testing.T) {
 	if probes := countInfoProbes(runner.calls); probes != 1 {
 		t.Errorf("yt-dlp read the info %d times, want 1", probes)
 	}
+}
+
+func TestReadingTheInfoAgainDeletesTheExpiredInfoFile(t *testing.T) {
+	y, _, source := newMillVideoFetcher(t)
+	source.Advance(6 * time.Hour)
+
+	if _, err := y.GetMetadata(t.Context(), millVideo); err != nil {
+		t.Fatalf("GetMetadata: %v", err)
+	}
+
+	files, ok := y.files.(*fakeFiles)
+	if !ok {
+		t.Fatalf("the fetcher keeps files in %T", y.files)
+	}
+	var kept []string
+	for name := range files.files {
+		if strings.HasPrefix(path.Base(name), "numen-info-") {
+			kept = append(kept, name)
+		}
+	}
+	if len(kept) != 1 {
+		t.Errorf("the temporary folder keeps the info files %v, want only the one read last", kept)
+	}
+}
+
+type growingFiles struct {
+	*fakeFiles
+	size atomic.Int64
+}
+
+func (f *growingFiles) ReadDir(string) ([]FileEntry, error) {
+	return []FileEntry{{Name: "copy.mp4.part", Size: f.size.Load()}}, nil
+}
+
+func TestDownloadStopsACopyThatGrowsPastTheLargestCopy(t *testing.T) {
+	files := &growingFiles{fakeFiles: newFakeFiles()}
+	runner := &scriptRunner{
+		runFn: func(ctx context.Context, _, _ []string, _ io.Writer, _ ...string) ([]byte, string, error) {
+			files.size.Store(4096)
+			<-ctx.Done()
+			return nil, "", errors.New("signal: killed")
+		},
+	}
+	y := newTestYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}, CopyMaxSize: 1000}, runner, files, fakePaths{})
+	y.copy.sizeCheckInterval = time.Millisecond
+
+	_, err := y.Download(t.Context(), "https://youtu.be/livemill01", fetch.MediaVideo, io.Discard)
+
+	if !errors.Is(err, fetch.ErrTooLarge) {
+		t.Errorf("a download that grew to 4096 bytes past a limit of 1000 returned %v, want %v", err, fetch.ErrTooLarge)
+	}
+	if call := runner.calls[0]; !slices.Contains(call, "--max-filesize") || !slices.Contains(call, "1000") {
+		t.Errorf("yt-dlp ran with %v, want --max-filesize 1000", call)
+	}
+}
+
+type mergingFiles struct {
+	*fakeFiles
+	checked chan struct{}
+	merged  atomic.Bool
+}
+
+const mebibyte = 1 << 20
+
+func (f *mergingFiles) ReadDir(string) ([]FileEntry, error) {
+	if f.merged.Load() {
+		return []FileEntry{{Name: "copy.mp4", Size: 80 * mebibyte}}, nil
+	}
+	select {
+	case f.checked <- struct{}{}:
+	default:
+	}
+	return []FileEntry{
+		{Name: "copy.f137.mp4", Size: 60 * mebibyte},
+		{Name: "copy.f140.m4a", Size: 20 * mebibyte},
+		{Name: "copy.temp.mp4", Size: 70 * mebibyte},
+	}, nil
+}
+
+func (f *mergingFiles) CopyFile(string, io.Writer) error {
+	return nil
+}
+
+func TestDownloadLetsYtDLPMergeTheVideoAndTheSoundOfACopyWithinTheLimit(t *testing.T) {
+	files := &mergingFiles{fakeFiles: newFakeFiles(), checked: make(chan struct{}, 1)}
+	runner := &scriptRunner{
+		runFn: func(ctx context.Context, _, _ []string, _ io.Writer, _ ...string) ([]byte, string, error) {
+			for range 3 {
+				select {
+				case <-files.checked:
+				case <-ctx.Done():
+					return nil, "", errors.New("signal: killed")
+				}
+			}
+			files.merged.Store(true)
+			return nil, "", nil
+		},
+	}
+	y := newTestYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}, CopyMaxSize: 100 * mebibyte}, runner, files, fakePaths{})
+	y.copy.sizeCheckInterval = time.Millisecond
+
+	if _, err := y.Download(t.Context(), "https://youtu.be/mergemill01", fetch.MediaVideo, io.Discard); err != nil {
+		t.Errorf("a copy merged from 60 MiB of video and 20 MiB of sound under a limit of 100 MiB returned %v, want no error", err)
+	}
+}
+
+func TestDownloadReportsACopyYtDLPSkippedForItsSizeAsTooLarge(t *testing.T) {
+	runner := &scriptRunner{
+		runFn: func(context.Context, []string, []string, io.Writer, ...string) ([]byte, string, error) {
+			return nil, "[download] File is larger than max-filesize (5000 bytes > 1000 bytes). Aborting.", nil
+		},
+	}
+	y := newTestYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}, CopyMaxSize: 1000}, runner, newFakeFiles(), fakePaths{})
+
+	if _, err := y.Download(t.Context(), "https://youtu.be/bigmill01", fetch.MediaVideo, io.Discard); !errors.Is(err, fetch.ErrTooLarge) {
+		t.Errorf("a download yt-dlp skipped for its size returned %v, want %v", err, fetch.ErrTooLarge)
+	}
+}
+
+func TestDownloadWithoutALimitPassesNoMaxFilesize(t *testing.T) {
+	y, runner, _ := newMillVideoFetcher(t)
+
+	if _, err := y.Download(t.Context(), millVideo, fetch.MediaVideo, io.Discard); err != nil {
+		t.Fatalf("Download: %v", err)
+	}
+
+	if call := runner.calls[len(runner.calls)-1]; slices.Contains(call, "--max-filesize") {
+		t.Errorf("yt-dlp ran with %v, want no --max-filesize without a limit", call)
+	}
+}
+
+func TestCloseDeletesTheSavedInfoFiles(t *testing.T) {
+	y, _, _ := newMillVideoFetcher(t)
+
+	if err := y.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+
+	files, ok := y.files.(*fakeFiles)
+	if !ok {
+		t.Fatalf("the fetcher keeps files in %T", y.files)
+	}
+	for name := range files.files {
+		if strings.HasPrefix(path.Base(name), "numen-info-") {
+			t.Errorf("the temporary folder keeps %s after Close", name)
+		}
+	}
+}
+
+// testYtDLP is the reader of a video site and the copy of its media, which Downloader holds apart.
+type testYtDLP struct {
+	*ytDLP
+	copy *videoCopy
+}
+
+func newTestYtDLP(c fetch.Config, runner Runner, files Files, paths Paths) testYtDLP {
+	reader, copies := newYtDLP(c, runner, files, paths)
+	return testYtDLP{ytDLP: reader, copy: copies}
+}
+
+func (y testYtDLP) Download(ctx context.Context, target string, media fetch.Media, into io.Writer) (fetch.Copy, error) {
+	return y.copy.Download(ctx, target, media, into)
+}
+
+func (y testYtDLP) setClock(source Clock) {
+	y.clock = source
+	y.copy.clock = source
 }

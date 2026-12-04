@@ -15,6 +15,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/none"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/work"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
@@ -158,9 +159,9 @@ func TestLinksDescribesWhereEachLinkGoes(t *testing.T) {
 	refLink := newResolvedLink(domain.RoleRef, domain.SchemeName, "Hives", "Hives.md")
 	refLink.Type = "kin"
 	reasoned := newResolvedLink(domain.RoleRef, domain.SchemeName, "Hives", "Hives.md")
-	reasoned.Why = "they share a queen"
+	reasoned.Note = "they share a queen"
 	both := newResolvedLink(domain.RoleRef, domain.SchemeName, "Hives", "Hives.md")
-	both.Type, both.Why = "kin", "they share a queen"
+	both.Type, both.Note = "kin", "they share a queen"
 
 	for name, c := range map[string]struct {
 		link domain.ResolvedLink
@@ -697,7 +698,10 @@ func TestScanReadsEverySourceOfAVaultOfANoteAPdfAndARecording(t *testing.T) {
 // the command succeeded.
 func TestAFailedBackgroundTaskIsAWarningAndKeepsTheExitCode(t *testing.T) {
 	t.Parallel()
-	provided := stubSession{failures: []string{"Thumbnails: Make thumbnails: no space left"}}
+	provided := stubSession{failed: []work.Task{
+		{ID: "thumbnails", PluginName: "Thumbnails", Title: "Make thumbnails", Error: "no space left"},
+		{ID: "scan", Title: "Scan", Count: 3, Total: 10},
+	}}
 
 	out, stderr, err := runWithStderr(t, provided, "help")
 	if err != nil {

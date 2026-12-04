@@ -1,5 +1,5 @@
 // Package service is the backend of the saved search plugin: it builds the host clients, the settings and
-// the runner of the saved searches, registers the tools and the service of the tab, and
+// the runs of the saved searches, registers the tools and the service of the tab, and
 // handles the index changes of the host.
 package service
 
@@ -38,9 +38,11 @@ type App struct {
 
 // parts are what the hosts are worked through, built once.
 type parts struct {
-	hosts  Hosts
-	runner *refresh.Runner
-	notes  *savedsearch.UseCase
+	hosts       Hosts
+	batch       *refresh.Batch
+	interactive *refresh.Interactive
+	view        *refresh.View
+	notes       *savedsearch.UseCase
 }
 
 // NewApp returns the backend that connects to the host the process was launched for when it is mounted;
@@ -96,17 +98,17 @@ func (a *App) HandleEvent(ctx context.Context, event string) error {
 	if err != nil {
 		return err
 	}
-	if err := built.runner.MarkStale(ctx, vault); err != nil {
+	if err := built.batch.MarkStale(ctx, vault); err != nil {
 		return err
 	}
-	built.runner.StartRunDue(context.WithoutCancel(ctx), vault)
+	built.batch.StartRunDue(context.WithoutCancel(ctx), vault)
 	return nil
 }
 
 func (a *App) updateSettings(ctx context.Context, built *parts, values map[string]string) {
 	a.settings.Update(values)
-	for _, vault := range built.runner.ListVaults() {
-		built.runner.StartRunDue(context.WithoutCancel(ctx), vault)
+	for _, vault := range built.batch.ListVaults() {
+		built.batch.StartRunDue(context.WithoutCancel(ctx), vault)
 	}
 }
 
@@ -123,15 +125,15 @@ func (a *App) getParts() (*parts, error) {
 }
 
 func (a *App) newParts(hosts Hosts) *parts {
-	runner := refresh.New(refresh.Dependencies{Open: hosts.Open, Tasks: hosts.Tasks, Log: logging.Log{}, Timer: a.timer}, a.settings.GetSettings, a.clock)
+	batch, interactive, view := refresh.New(refresh.Dependencies{Open: hosts.Open, Tasks: hosts.Tasks, Log: logging.Log{}, Timer: a.timer}, a.settings.GetSettings, a.clock)
 	notes := savedsearch.New(savedsearch.Dependencies{
 		Open:        func(id domain.VaultID) ports.Notes { return hosts.Open(id).Notes },
-		Runner:      runner,
+		Runner:      interactive,
 		GetSettings: a.getNoteSettings,
 		Clock:       a.clock,
 		Entropy:     random.Entropy{},
 	})
-	return &parts{hosts: hosts, runner: runner, notes: notes}
+	return &parts{hosts: hosts, batch: batch, interactive: interactive, view: view, notes: notes}
 }
 
 func (a *App) getNoteSettings() savedsearch.Settings {
@@ -139,7 +141,7 @@ func (a *App) getNoteSettings() savedsearch.Settings {
 }
 
 func openFromEnv() (Hosts, error) {
-	client, err := host.NewClientFromEnv()
+	client, err := host.NewHostFromEnv()
 	if err != nil {
 		return Hosts{}, err
 	}
@@ -157,7 +159,14 @@ func openFromEnv() (Hosts, error) {
 	}
 	open := func(id domain.VaultID) refresh.Vault {
 		vault := client.With(id)
-		return refresh.Vault{Notes: vault, Lookup: vault, Search: search.With(id), Store: store.With(id)}
+		return refresh.Vault{Notes: noteFiles{vault.Files, vault.Notes}, Lookup: vault.Notes, Search: search.With(id), Store: store.With(id)}
 	}
-	return Hosts{Open: open, Window: client, Tasks: queue}, nil
+	return Hosts{Open: open, Window: client.Vaults, Tasks: queue}, nil
+}
+
+// noteFiles reads, writes and scans the files of a vault through its file client, and lists its notes of a
+// type through its note client.
+type noteFiles struct {
+	*host.FileClient
+	*host.NoteClient
 }

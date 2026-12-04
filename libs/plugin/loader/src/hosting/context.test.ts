@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createMockManifest } from '@numen/core-client/testing'
+import type { TaskHost } from '@numen/plugin-sdk'
+import { createMockBackgroundTaskHost, createMockProcessHost } from '@numen/plugin-sdk/testing'
 import type { Manifest } from '@numen/core-client'
 import { createUiServiceBridge, createWorkServiceBridge } from './bridge/services'
 import { createSettingBridge } from './bridge/contextHosts'
-import { createPluginParts } from './context'
+import { createPluginParts } from '../plugin-context'
 import type { PluginContextHost } from './types'
 import { createTestContextHost } from '../testing/contextHost'
 import { fillHostDeps } from '../testing/hostDeps'
@@ -506,5 +508,51 @@ describe('host service bridges', () => {
     expect(uiWithCommands.commandAccess.getPermission?.('md.decl:run')).toBe('vault:read')
     expect(uiWithCommands.commandAccess.getPermission?.('md.tree:open')).toBe('vault:write')
     expect(uiWithCommands.commandAccess.getPermission?.('md.other:noop')).toBeUndefined()
+  })
+})
+
+describe('the work of a plugin', () => {
+  it('stops telling the plugin of tasks and processes once the plugin is disposed', () => {
+    const taskWatchers = new Set<() => void>()
+    const tasks: TaskHost = {
+      watch: (handler) => {
+        const watcher = () => handler([])
+        taskWatchers.add(watcher)
+        return { dispose: () => taskWatchers.delete(watcher) }
+      },
+      watchAll: (handler) => {
+        const watcher = () => handler([])
+        taskWatchers.add(watcher)
+        return { dispose: () => taskWatchers.delete(watcher) }
+      },
+    }
+    const backgroundTasks = createMockBackgroundTaskHost()
+    const processes = createMockProcessHost()
+    const host = createTestContextHost({
+      work: {
+        getTasks: () => tasks,
+        getBackgroundTasks: () => backgroundTasks,
+        getProcesses: () => processes,
+      },
+    })
+    const context = createPluginParts('md.numen.views.tasks', host, {
+      id: 'md.numen.views.tasks',
+      name: 'Tasks',
+      version: '1.0.0',
+      permissions: ['vault:read', 'plugins:read'],
+    })
+    const heard = vi.fn()
+    context.host.work.tasks!.watch(heard)
+    context.host.work.tasks!.watchAll(heard)
+    context.host.work.backgroundTasks!.watch(heard)
+    context.host.work.processes!.watch(heard)
+    heard.mockClear()
+
+    context.subscriptions.disposeAll()
+    backgroundTasks.setTasks([])
+
+    expect(taskWatchers.size).toBe(0)
+    expect(processes.countWatchers()).toBe(0)
+    expect(heard).not.toHaveBeenCalled()
   })
 })

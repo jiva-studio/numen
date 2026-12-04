@@ -6,20 +6,19 @@ import (
 	"slices"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/contenttypeport"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 type documentReader struct {
-	lister       DocumentQueries
-	contents     NoteContents
-	contentTypes contenttypeport.ContentTypeTable
-	req          *searchquery.Evaluation
-	warnings     *warnings
-	sets         []map[string]bool
-	documents    map[string]searchquery.Document
-	links        *linkFinder
-	calls        documentCalls
+	lister    DocumentQueries
+	contents  NoteContents
+	kinds     queryKinds
+	req       *searchquery.Evaluation
+	warnings  *warnings
+	sets      []map[string]bool
+	documents map[string]searchquery.Document
+	links     *linkFinder
+	calls     documentCalls
 }
 
 // documentCalls marks the calls of the plugin functions a document matches.
@@ -30,7 +29,7 @@ type documentCalls interface {
 
 func newDocumentReader(u *EvaluateQuery, req *searchquery.Evaluation, warns *warnings, calls documentCalls) *documentReader {
 	reader := &documentReader{
-		lister: u.documents, contents: u.contents, contentTypes: u.contentTypes, req: req, warnings: warns, calls: calls,
+		lister: u.documents, contents: u.contents, kinds: u.kinds.startQuery(), req: req, warnings: warns, calls: calls,
 		documents: map[string]searchquery.Document{},
 	}
 	if u.links != nil {
@@ -101,7 +100,7 @@ func (r *documentReader) listCandidateDocuments(ctx context.Context) ([]searchqu
 }
 
 func (r *documentReader) fillKind(d searchquery.Document) searchquery.Document {
-	d.Kind = searchquery.GetKind(d.SourceKind, r.contentTypes.GetContentType(d.Path))
+	d.Kind = r.kinds.getKind(d.SourceKind, d.Path)
 	d.Title = searchquery.GetTitle(d.Path, d.Title)
 	d.IsInSet = r.getMembership(d.Path)
 	r.documents[d.Path] = d
@@ -114,7 +113,7 @@ func (r *documentReader) getDocument(path string, sourceKind domain.SourceKind) 
 	}
 	d := searchquery.Document{
 		Path: path, Title: searchquery.GetTitle(path, ""), SourceKind: sourceKind,
-		Kind: searchquery.GetKind(sourceKind, r.contentTypes.GetContentType(path)),
+		Kind: r.kinds.getKind(sourceKind, path),
 	}
 	d.IsInSet = r.getMembership(path)
 	return r.calls.withCalls(d)

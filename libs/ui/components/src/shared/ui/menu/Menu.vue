@@ -19,10 +19,9 @@ const props = withDefaults(defineProps<MenuProps>(), {
   trigger: 'pointer',
   current: null,
   from: null,
-  viewport: null,
+  bounds: () => ({}),
   hasGroups: false,
   asking: 0,
-  margin: 8,
   to: 'body',
   name: 'Menu',
   getTime: () => getNow(),
@@ -41,8 +40,8 @@ const submenuRef = useTemplateRef<{ getElement?: () => HTMLElement | null }>('su
 
 const { setSize, resetSize, menuStyle } = useMenuPlacement({
   getPosition: () => props.at,
-  getViewport: () => props.viewport,
-  getMargin: () => props.margin,
+  getViewport: () => props.bounds.viewport ?? null,
+  getMargin: () => props.bounds.margin ?? 8,
   getAskedWidth: () => props.asking,
 })
 
@@ -169,8 +168,7 @@ function measure(): void {
       :items="submenu.active.value.items"
       :at="submenu.active.value.at"
       :from="submenu.active.value.from"
-      :viewport="viewport"
-      :margin="margin"
+      :bounds="bounds"
       :to="to"
       :get-time="getTime"
       :has-groups="hasGroups"

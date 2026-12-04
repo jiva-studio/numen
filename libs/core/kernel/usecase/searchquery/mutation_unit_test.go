@@ -708,10 +708,10 @@ func TestDocumentReaderSetsAndLoadDocuments(t *testing.T) {
 		docs: []searchquery.Document{{Path: "b.md", Title: "B", SourceKind: domain.KindNote}},
 	}
 	r = &documentReader{
-		lister:       lister,
-		contentTypes: &stubContentTypes{},
-		calls:        &stubDocumentCalls{},
-		documents:    map[string]searchquery.Document{"a.md": {Path: "a.md"}},
+		lister:    lister,
+		kinds:     queryKinds{contentTypes: &stubContentTypes{}},
+		calls:     &stubDocumentCalls{},
+		documents: map[string]searchquery.Document{"a.md": {Path: "a.md"}},
 		req: &searchquery.Evaluation{
 			Vault: domain.Vault{ID: "v1"},
 			Query: searchquery.Query{Root: searchquery.Node{Operator: searchquery.OperatorLeaf, Leaf: searchquery.Leaf{Kind: searchquery.LeafWords}}},
@@ -876,12 +876,12 @@ func TestDocumentsListAndFill(t *testing.T) {
 
 	// listScopeDocuments: every document, narrowed empty set, and limit exceeded.
 	r := &documentReader{
-		lister:       lister,
-		contentTypes: &stubContentTypes{},
-		calls:        &stubDocumentCalls{},
-		documents:    map[string]searchquery.Document{},
-		sets:         []map[string]bool{{}},
-		req:          &searchquery.Evaluation{Vault: domain.Vault{ID: "v1"}, Limits: searchquery.Limits{MaxDocuments: 1}},
+		lister:    lister,
+		kinds:     queryKinds{contentTypes: &stubContentTypes{}},
+		calls:     &stubDocumentCalls{},
+		documents: map[string]searchquery.Document{},
+		sets:      []map[string]bool{{}},
+		req:       &searchquery.Evaluation{Vault: domain.Vault{ID: "v1"}, Limits: searchquery.Limits{MaxDocuments: 1}},
 	}
 	docs, listed, err := r.listScopeDocuments(ctx, searchquery.Scope{Predicate: searchquery.Node{Operator: searchquery.OperatorAnd}})
 	if err != nil || listed || docs != nil {

@@ -10,9 +10,13 @@ import (
 // ErrInvalidFrame is a frame origin that is not an https origin.
 var ErrInvalidFrame = errors.New("invalid frame origin")
 
-func (m Manifest) listFrameIssues() []error {
+// FrameOrigins are the origins a plugin shows in frames.
+type FrameOrigins []string
+
+// ListIssues returns an error for each origin that is not an https origin.
+func (f FrameOrigins) ListIssues() []error {
 	var issues []error
-	for _, origin := range m.Contributes.FrameOrigins {
+	for _, origin := range f {
 		if !domain.IsHTTPSOrigin(origin) {
 			issues = append(issues, fmt.Errorf("%w: %q is not https://host", ErrInvalidFrame, origin))
 		}

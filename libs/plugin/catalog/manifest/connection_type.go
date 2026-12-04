@@ -80,8 +80,12 @@ func (t ConnectionType) HasOperation(operation string) bool {
 	return slices.Contains(t.Operations, operation)
 }
 
-func (c Contributes) GetConnectionType(id string) (ConnectionType, bool) {
-	for _, one := range c.ConnectionTypes {
+// ConnectionTypes are the kinds of connection a plugin provides.
+type ConnectionTypes []ConnectionType
+
+// Get returns the type of the local id, and false where the plugin provides none.
+func (c ConnectionTypes) Get(id string) (ConnectionType, bool) {
+	for _, one := range c {
 		if one.ID == id {
 			return one, true
 		}
@@ -107,13 +111,14 @@ func SplitConnectionTypeID(typeID string) (pluginID, id string, isValid bool) {
 func listReservedConnectionFieldKeys() []string { return []string{"type", "name", "id"} }
 
 func listConnectionFieldTypes() []string {
-	return []string{SettingTypeString, settingTypeNumber, settingTypeBoolean, SettingTypeEnum, SettingTypeFile, ConnectionFieldSecret}
+	return []string{SettingTypeString, SettingTypeNumber, settingTypeBoolean, SettingTypeEnum, SettingTypeFile, ConnectionFieldSecret}
 }
 
-func (m Manifest) listConnectionTypeIssues() []error {
+// ListIssues returns every rule the types break, one error each.
+func (c ConnectionTypes) ListIssues() []error {
 	var issues []error
 	observed := map[string]bool{}
-	for _, one := range m.Contributes.ConnectionTypes {
+	for _, one := range c {
 		switch {
 		case !connectionTypeIDPattern.MatchString(one.ID):
 			issues = append(issues, newConnectionIssue("type id %q is not lowercase words joined by hyphens", one.ID))
@@ -218,7 +223,7 @@ func listConnectionFieldValueIssues(typeID string, field ConnectionField) []erro
 }
 
 func listParallelRequestsIssues(typeID string, field ConnectionField) []error {
-	if field.Type != settingTypeNumber || field.Min == nil || *field.Min < 1 || field.Step == nil || *field.Step != 1 {
+	if field.Type != SettingTypeNumber || field.Min == nil || *field.Min < 1 || field.Step == nil || *field.Step != 1 {
 		return []error{newConnectionIssue("type %q: %s is a number with a min of at least 1 and a step of 1", typeID, ConnectionParallelRequests)}
 	}
 	if field.Default == nil {

@@ -312,14 +312,15 @@ func (a *Activation) ensureActiveDuringDiscovery(
 		return endpoint, nil
 	}
 	run := func(startCtx context.Context) (transport.Endpoint, func(), error) {
-		return a.startProcess(startCtx, start.plugin, start.sup, lease)
+		return a.startProcess(startCtx, *start, lease)
 	}
-	return a.starts.run(ctx, start.sup.GetActivatingChan(), a.mode.GetClosedChan(), run, a.scan.releaseStart)
+	return a.starts.run(ctx, start.signal, a.mode.GetClosedChan(), run, a.scan.releaseStart)
 }
 
 type claimedStart struct {
 	plugin manifest.DiscoveredPlugin
 	sup    *lifecycle.Supervisor
+	signal <-chan struct{}
 }
 
 func (a *Activation) claimActivation(
@@ -347,26 +348,28 @@ func (a *Activation) claimActivation(
 			return nil, supervision.CreateNoEndpoint(), errHostClosed
 		}
 		if err := ctx.Err(); err != nil {
-			a.failures.FailActivation(ctx, p.Manifest.ID, p.Manifest.Name, sup, err)
+			a.failures.FailActivation(ctx, p.Manifest.ID, p.Manifest.Name, sup, claim.Start, err)
 			return nil, supervision.CreateNoEndpoint(), err
 		}
 
-		return &claimedStart{plugin: p, sup: sup}, supervision.CreateNoEndpoint(), nil
+		return &claimedStart{plugin: p, sup: sup, signal: claim.Start}, supervision.CreateNoEndpoint(), nil
 	}
 }
 
 func (a *Activation) startProcess(
-	ctx context.Context, p manifest.DiscoveredPlugin, sup *lifecycle.Supervisor, lease lifecycle.Lease,
+	ctx context.Context, start claimedStart, lease lifecycle.Lease,
 ) (transport.Endpoint, func(), error) {
+	p := start.plugin
 	launch := a.set.getLaunch(p)
 	launch.Lease = lease
-	endpoint, err := a.processes.Start(ctx, launch, sup)
+	launch.Start = start.signal
+	endpoint, err := a.processes.Start(ctx, launch, start.sup)
 	if err != nil {
-		a.failures.FailActivation(ctx, p.Manifest.ID, p.Manifest.Name, sup, err)
+		a.failures.FailActivation(ctx, p.Manifest.ID, p.Manifest.Name, start.sup, start.signal, err)
 		return endpoint, nil, err
 	}
 	a.config.awaitFirstConfigure(p.Manifest.ID)
-	a.failures.Clear(p.Manifest.ID, sup)
+	a.failures.Clear(p.Manifest.ID, start.sup)
 	// The process outlives a caller that leaves now; a later caller must find it configured.
 	configureCtx, cancel := detachConfigure(ctx, a.processes.GetActivationTimeout(), a.mode.GetClosedChan())
 	defer cancel()

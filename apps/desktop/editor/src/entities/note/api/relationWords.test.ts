@@ -42,7 +42,7 @@ describe('a connection', () => {
       second: 'b',
       role: 'parent',
       type: 'preset',
-      firstSide: { label: '', marker: 'arrow', reason: 'why' },
+      firstSide: { label: '', marker: 'arrow', note: 'why' },
       secondSide: null,
     })
 

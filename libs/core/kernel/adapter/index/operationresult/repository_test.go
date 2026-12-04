@@ -9,10 +9,11 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/indexfile"
+	"github.com/jiva-studio/numen/libs/shared/rerank"
 )
 
 const (
-	operation = "llm.rerank"
+	operation = rerank.Operation
 	recipe    = "recipe-one"
 )
 

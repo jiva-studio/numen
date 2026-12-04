@@ -61,7 +61,7 @@ func (r *resolution) readLinksAt(ctx context.Context, from []string) (_ map[stri
 		var path, role, marker string
 		var l domain.ResolvedLink
 		if err := rows.Scan(&path, &l.Target.Scheme, &l.Target.Value, &role,
-			&l.Type, &l.Why, &l.Label, &marker); err != nil {
+			&l.Type, &l.Note, &l.Label, &marker); err != nil {
 			return nil, nil, nil, err
 		}
 		l.From = path
@@ -203,7 +203,7 @@ func (r *resolution) getBacklinkCandidatesAt(ctx context.Context, identifiers, b
 		var role, marker string
 		var position int
 		if err := rows.Scan(&l.From, &l.Target.Scheme, &l.Target.Value, &role,
-			&l.Type, &l.Why, &l.Label, &marker, &position); err != nil {
+			&l.Type, &l.Note, &l.Label, &marker, &position); err != nil {
 			return nil, err
 		}
 		l.Role = domain.LinkRole(role)

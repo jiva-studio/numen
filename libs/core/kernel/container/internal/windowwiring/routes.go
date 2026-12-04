@@ -174,7 +174,7 @@ func newPluginVaultList(
 ) pluginvault.ListAccess {
 	return pluginvault.NewListAccess(
 		vault.NewAddVault(changes.Add, readers), vault.NewRenameVault(lookup, changes.Rename, readers), changes.Remove, open,
-		registry.NewFolderCheck(readers), func() domain.VaultID { return runtime.GetCurrentVault().ID },
+		registry.NewFolderCheck(readers), runtime.GetCurrentVault,
 	)
 }
 
@@ -189,30 +189,18 @@ func getReadVault(searchDeps vaultwiring.IndexPlan, vaultDeps vaultwiring.Parts,
 }
 
 func (s Startup) newIndexWorker(
-	searchDeps vaultwiring.IndexPlan, vaultDeps vaultwiring.Parts, runtime *windowsession.Runtime, tasks windowport.Tasks,
-	embedding *indexing.EmbeddingSetup, indexChanged func(context.Context, domain.Vault),
+	searchDeps vaultwiring.IndexPlan, vaultDeps vaultwiring.Parts, source searchsourceport.Source, counts indexing.GetVectorCounts,
+	events indexing.Events, indexChanged indexing.IndexChangeHandler,
 ) *indexing.Worker {
 	return indexing.NewWorker(indexing.Config{
 		Reading:      getReadVault(searchDeps, vaultDeps, s.DB),
-		Source:       embedding.GetSource(),
-		VectorCounts: indexing.NewVectorCounts(embedding, runtime).Execute,
+		Source:       source,
+		VectorCounts: counts,
 		IndexChanged: indexChanged,
-		Events:       windowsession.NewIndexEvents(runtime, tasks, s.Out, vaultDeps.RecordLog),
+		Events:       events,
 		Quiet:        indexing.QuietPeriod,
 		CreateTimer:  vaultDeps.Clock.StartTimer,
 	})
-}
-
-func newIndexSession(worker *indexing.Worker) func(domain.Vault) windowsession.IndexSession {
-	return func(v domain.Vault) windowsession.IndexSession {
-		session := worker.NewSession(v)
-		return windowsession.IndexSession{
-			Run: func(ctx context.Context, rebuild bool, read windowsession.ReadNotes) {
-				session.Run(ctx, rebuild, indexing.ReadNotes(read))
-			},
-			ReportVersionsChanged: session.ReportVersionsChanged,
-		}
-	}
 }
 
 func getTextVersions(versions *vaultwiring.TextVersions) windowsession.TextVersions {
@@ -222,27 +210,9 @@ func getTextVersions(versions *vaultwiring.TextVersions) windowsession.TextVersi
 	return nil
 }
 
-func startVault(vaultDeps vaultwiring.Parts, db *vaultwiring.Index, current *indexing.CurrentRefresh) windowsession.VaultPassesFunc {
-	return func(
-		ctx context.Context, v domain.Vault, rebuild bool, report windowsession.Reporters,
-	) windowsession.StartedPasses {
-		opening := vaultwiring.CreateVaultOpener(vaultDeps, db)
-		opening.ShouldRebuild = rebuild
-		var changed func(indexing.VaultChanges)
-		if report.NotifyChanged != nil {
-			changed = func(m indexing.VaultChanges) { report.NotifyChanged(m.Paths, m.Assets, m.ShouldReload) }
-		}
-
-		open := opening.Begin(ctx, v, changed, report.Failed)
-		refresh := opening.GetRefresh()
-		return windowsession.StartedPasses{
-			Read:      open.Read,
-			Run:       open.Run,
-			Unwatched: open.GetUnwatchedReason(),
-			Publish:   func() { current.Publish(refresh) },
-			Retire:    current.Retire,
-		}
-	}
+func newVaultPasses(vaultDeps vaultwiring.Parts, db *vaultwiring.Index, current *indexing.CurrentRefresh) windowsession.VaultPassesFunc {
+	createOpener := func() *indexing.VaultOpener { return vaultwiring.CreateVaultOpener(vaultDeps, db) }
+	return editor.NewVaultStarts(indexing.NewStartVault(createOpener, current)).StartVault
 }
 
 func mountRemoteVaults(w *Routes, ports registry.Ports, add vault.Add, plugins Plugins, now machineport.Clock) {

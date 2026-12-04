@@ -39,10 +39,10 @@ func getFailure(err error) (connectionFailure, error) {
 	return connectionFailure{code: reason}, nil
 }
 
-// GetConnection answers the relationship between two notes as a whole.
-func (h *Connections) GetConnection(
-	ctx context.Context, r *connect.Request[v1.GetConnectionRequest],
-) (*connect.Response[v1.GetConnectionResponse], error) {
+// GetNoteConnection answers the relationship between two notes as a whole.
+func (h *Connections) GetNoteConnection(
+	ctx context.Context, r *connect.Request[v1.GetNoteConnectionRequest],
+) (*connect.Response[v1.GetNoteConnectionResponse], error) {
 	showing, err := getShownVault(h.vault)
 	if err != nil {
 		return nil, err
@@ -51,19 +51,19 @@ func (h *Connections) GetConnection(
 	if err != nil {
 		return nil, wire.NewInternalError(err)
 	}
-	return connect.NewResponse(&v1.GetConnectionResponse{Connection: wire.ConvertConnectionToWire(found)}), nil
+	return connect.NewResponse(&v1.GetNoteConnectionResponse{NoteConnection: wire.ConvertConnectionToWire(found)}), nil
 }
 
-// SaveConnection replaces the records between two notes in both notes or in
+// SaveNoteConnection replaces the records between two notes in both notes or in
 // neither.
-func (h *Connections) SaveConnection(
-	ctx context.Context, r *connect.Request[v1.SaveConnectionRequest],
-) (*connect.Response[v1.SaveConnectionResponse], error) {
+func (h *Connections) SaveNoteConnection(
+	ctx context.Context, r *connect.Request[v1.SaveNoteConnectionRequest],
+) (*connect.Response[v1.SaveNoteConnectionResponse], error) {
 	showing, err := getShownVault(h.vault)
 	if err != nil {
 		return nil, err
 	}
-	saving, err := wire.ConvertConnectionFromWire(r.Msg.GetConnection())
+	saving, err := wire.ConvertConnectionFromWire(r.Msg.GetNoteConnection())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
@@ -73,15 +73,15 @@ func (h *Connections) SaveConnection(
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1.SaveConnectionResponse{
+	return connect.NewResponse(&v1.SaveNoteConnectionResponse{
 		Error: failure.code, IsInvalid: failure.isInvalid, IsCycle: failure.isCycle,
 	}), nil
 }
 
-// DeleteConnectionSide removes the record one note writes about another.
-func (h *Connections) DeleteConnectionSide(
-	ctx context.Context, r *connect.Request[v1.DeleteConnectionSideRequest],
-) (*connect.Response[v1.DeleteConnectionSideResponse], error) {
+// DeleteNoteConnectionSide removes the record one note writes about another.
+func (h *Connections) DeleteNoteConnectionSide(
+	ctx context.Context, r *connect.Request[v1.DeleteNoteConnectionSideRequest],
+) (*connect.Response[v1.DeleteNoteConnectionSideResponse], error) {
 	showing, err := getShownVault(h.vault)
 	if err != nil {
 		return nil, err
@@ -95,13 +95,13 @@ func (h *Connections) DeleteConnectionSide(
 	if failure.isInvalid || failure.isCycle {
 		return nil, connect.NewError(connect.CodeInvalidArgument, domain.ErrInvalidConnection)
 	}
-	return connect.NewResponse(&v1.DeleteConnectionSideResponse{Error: failure.code}), nil
+	return connect.NewResponse(&v1.DeleteNoteConnectionSideResponse{Error: failure.code}), nil
 }
 
-// DeleteConnection removes the records two notes write about each other.
-func (h *Connections) DeleteConnection(
-	ctx context.Context, r *connect.Request[v1.DeleteConnectionRequest],
-) (*connect.Response[v1.DeleteConnectionResponse], error) {
+// DeleteNoteConnection removes the records two notes write about each other.
+func (h *Connections) DeleteNoteConnection(
+	ctx context.Context, r *connect.Request[v1.DeleteNoteConnectionRequest],
+) (*connect.Response[v1.DeleteNoteConnectionResponse], error) {
 	showing, err := getShownVault(h.vault)
 	if err != nil {
 		return nil, err
@@ -115,13 +115,13 @@ func (h *Connections) DeleteConnection(
 	if failure.isInvalid || failure.isCycle {
 		return nil, connect.NewError(connect.CodeInvalidArgument, domain.ErrInvalidConnection)
 	}
-	return connect.NewResponse(&v1.DeleteConnectionResponse{Error: failure.code}), nil
+	return connect.NewResponse(&v1.DeleteNoteConnectionResponse{Error: failure.code}), nil
 }
 
-// CreateConnectionSide makes one note write a record about another.
-func (h *Connections) CreateConnectionSide(
-	ctx context.Context, r *connect.Request[v1.CreateConnectionSideRequest],
-) (*connect.Response[v1.CreateConnectionSideResponse], error) {
+// CreateNoteConnectionSide makes one note write a record about another.
+func (h *Connections) CreateNoteConnectionSide(
+	ctx context.Context, r *connect.Request[v1.CreateNoteConnectionSideRequest],
+) (*connect.Response[v1.CreateNoteConnectionSideResponse], error) {
 	showing, err := getShownVault(h.vault)
 	if err != nil {
 		return nil, err
@@ -136,7 +136,7 @@ func (h *Connections) CreateConnectionSide(
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1.CreateConnectionSideResponse{
+	return connect.NewResponse(&v1.CreateNoteConnectionSideResponse{
 		Error: failure.code, IsInvalid: failure.isInvalid, IsCycle: failure.isCycle,
 	}), nil
 }
@@ -199,7 +199,7 @@ func (h *Links) ListBacklinks(
 			Role:       wire.ConvertRoleToWire(b.Role),
 			SourceRole: wire.ConvertRoleToWire(b.SourceRole),
 			Type:       b.Type,
-			Note:       b.Why,
+			Note:       b.Note,
 			Label:      b.Label,
 			Marker:     wire.ConvertMarkerToWire(b.Marker),
 		})

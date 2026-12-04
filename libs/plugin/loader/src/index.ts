@@ -48,10 +48,10 @@ export {
   type CommandNote,
   type CommandTarget,
   type CommandsHost,
-  type Connection,
+  type NoteConnection,
   type ConnectionHost,
-  type ConnectionRole,
-  type ConnectionSide,
+  type NoteConnectionRole,
+  type NoteConnectionSide,
   type Disposable,
   type EditorSettings,
   type FileBuffers,
@@ -108,8 +108,6 @@ export {
 } from './background-tasks'
 export { createPluginTasks } from './pluginTasks'
 export {
-  createCustomTabKind,
-  pickCustomTabParts,
   createPluginHost,
   createWindowHost,
   NO_COMMANDS,
@@ -120,12 +118,8 @@ export {
   NO_VAULT,
   NO_WINDOW,
   NO_WORK,
-  requireMountAccess,
-  useCapturedError,
-  type AnyTabKind,
   type CommandDeclaration,
   type HandlerDeclaration,
-  type NoteBuffer,
   type PluginHost,
   type PluginHostDeps,
   type HostCommands,
@@ -135,10 +129,18 @@ export {
   type HostVault,
   type HostWork,
   type PluginPaletteCommand,
-  type SourceReader,
-  type TabKind,
   type WindowControls,
 } from './hosting'
+export { requireMountAccess } from './plugin-context'
+export {
+  createCustomTabKind,
+  pickCustomTabParts,
+  useCapturedError,
+  type AnyTabKind,
+  type NoteBuffer,
+  type SourceReader,
+  type TabKind,
+} from './tab-kinds'
 export {
   createSlotRegistry,
   readManifestSlotEntries,

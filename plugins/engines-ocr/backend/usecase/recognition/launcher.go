@@ -32,7 +32,7 @@ type Outcome struct {
 
 // Launcher starts recognitions that run until they end or Close.
 type Launcher struct {
-	recognitions *Recognition
+	recognitions recognitions
 	pluginID     string
 
 	wg sync.WaitGroup
@@ -42,11 +42,21 @@ type Launcher struct {
 	running  map[string]context.CancelFunc
 }
 
+// recognitions runs the recognition of a file and answers what is known of it: whether the file exists,
+// whether a run holds it and whether a recognition of it is live.
+type recognitions interface {
+	Start(ctx context.Context, req Request) (<-chan struct{}, bool, error)
+	IsRunning(ctx context.Context, vault domain.VaultID, filePath string) (bool, error)
+	GetVaultID(ctx context.Context, vault domain.VaultID) (domain.VaultID, error)
+	StatFile(ctx context.Context, vault domain.VaultID, filePath string) (domain.FileStat, error)
+	FindLiveDerivedVersion(ctx context.Context, vault domain.VaultID, filePath, pluginID string) (domain.TextVersion, bool, error)
+}
+
 // NewLauncher returns a launcher of the recognitions. pluginID names the plugin whose text versions count as
 // the recognition of a file.
-func NewLauncher(recognitions *Recognition, pluginID string) *Launcher {
+func NewLauncher(runs recognitions, pluginID string) *Launcher {
 	return &Launcher{
-		recognitions: recognitions,
+		recognitions: runs,
 		pluginID:     pluginID,
 		wg:           sync.WaitGroup{},
 		mu:           sync.Mutex{},

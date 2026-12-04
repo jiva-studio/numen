@@ -21,7 +21,7 @@ func writeLink(l domain.ResolvedLink) *v1.HostLink {
 		Label:        l.Label,
 		IsAmbiguous:  l.IsAmbiguous,
 		Role:         wire.ConvertRoleToWire(l.Role),
-		Note:         l.Why,
+		Note:         l.Note,
 		Marker:       wire.ConvertMarkerToWire(l.Marker),
 	}
 }

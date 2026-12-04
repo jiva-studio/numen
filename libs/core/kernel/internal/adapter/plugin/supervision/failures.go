@@ -142,9 +142,10 @@ func (f *Failures) list(failure plugindomain.Failure) {
 	f.events.ReportFailure(failure)
 }
 
-// FailActivation sets a plugin whose start failed dormant, and records and lists the failure unless ctx ended.
-func (f *Failures) FailActivation(ctx context.Context, pluginID, name string, sup *lifecycle.Supervisor, cause error) {
-	if sup.GetState() != lifecycle.StateActivating {
+// FailActivation sets a plugin whose start failed dormant, and records and lists the failure unless ctx ended. A start
+// the supervisor no longer runs, named by its signal, changes nothing.
+func (f *Failures) FailActivation(ctx context.Context, pluginID, name string, sup *lifecycle.Supervisor, start <-chan struct{}, cause error) {
+	if !isActivatingFor(sup, start) {
 		return
 	}
 	sup.SetDormant(cause)

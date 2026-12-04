@@ -41,6 +41,8 @@ var (
 	ErrCannotOpen = errors.New("the shared data cannot be opened")
 	// ErrBadCode means a reader code or an invitation does not parse.
 	ErrBadCode = errors.New("this is not a reader code or an invitation")
+	// ErrNoKey means the share has no key for its current epoch.
+	ErrNoKey = errors.New("the share has no key for its epoch")
 	// errNoPreviousEpoch means the first epoch has no epoch before it.
 	errNoPreviousEpoch = errors.New("the first epoch has no previous key")
 )

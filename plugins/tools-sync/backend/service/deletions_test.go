@@ -53,7 +53,7 @@ func TestListVaults_ShowsNoPauseForAVaultWhoseRemovalsDoNotWait(t *testing.T) {
 func TestResolveDeletions_AcceptsTheAnswerOfThePersonAndClearsThePause(t *testing.T) {
 	backend, w := newPausedBackend(t)
 
-	if _, err := backend.ResolveDeletions(t.Context(), api.ResolveDeletionsRequest{VaultID: "Test", Choice: "keep"}); err != nil {
+	if _, err := backend.Vaults.ResolveDeletions(t.Context(), api.ResolveDeletionsRequest{VaultID: "Test", Choice: "keep"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -69,16 +69,16 @@ func TestResolveDeletions_AcceptsTheAnswerOfThePersonAndClearsThePause(t *testin
 func TestResolveDeletions_RefusesAChoiceItDoesNotKnowAndAVaultWithNothingToAnswer(t *testing.T) {
 	backend, _ := newPausedBackend(t)
 
-	if _, err := backend.ResolveDeletions(t.Context(), api.ResolveDeletionsRequest{VaultID: "Test", Choice: "later"}); err == nil {
+	if _, err := backend.Vaults.ResolveDeletions(t.Context(), api.ResolveDeletionsRequest{VaultID: "Test", Choice: "later"}); err == nil {
 		t.Error("an unknown choice was taken")
 	}
 	if vaults := listVaults(t, backend); vaults[0].PausedDeletions == nil {
 		t.Error("an unknown choice cleared the pause")
 	}
-	if _, err := backend.ResolveDeletions(t.Context(), api.ResolveDeletionsRequest{VaultID: "Test", Choice: "remove"}); err != nil {
+	if _, err := backend.Vaults.ResolveDeletions(t.Context(), api.ResolveDeletionsRequest{VaultID: "Test", Choice: "remove"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := backend.ResolveDeletions(t.Context(), api.ResolveDeletionsRequest{VaultID: "Test", Choice: "remove"}); !errors.Is(err, deletions.ErrNothingPending) {
+	if _, err := backend.Vaults.ResolveDeletions(t.Context(), api.ResolveDeletionsRequest{VaultID: "Test", Choice: "remove"}); !errors.Is(err, deletions.ErrNothingPending) {
 		t.Errorf("an answer with nothing pending = %v, want ErrNothingPending", err)
 	}
 }

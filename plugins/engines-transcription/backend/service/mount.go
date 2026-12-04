@@ -56,7 +56,7 @@ func mount(s *server.Server, hosted hostclient.Host, cfg settings.Config, isMock
 	holder := model.NewHolder(cfg, newOpener(engine.NewRuntime(), isMock, hosted.FetchDependency, modelprocess.NewModelSessions(s, env.ReportError)), env)
 	report := env.ReportError
 	transcriber := transcribe.NewTranscriber(hostclient.NewFiles(hosted.GetVault), hosted.Store, hosted.GetTexts, hosted.Queue, holder.GetRecognizer, report)
-	requests := transcribe.NewRequests(transcriber, func(id domain.VaultID) transcribe.Vault { return hosted.GetVault(id) })
+	requests := transcribe.NewRequests(transcriber, func(id domain.VaultID) transcribe.Vault { return hosted.GetVault(id) }, hosted.GetTexts)
 	feeds := func(id domain.VaultID) feed.Vault {
 		return feed.Vault{Feed: hosted.GetVault(id), Store: hosted.Store(id)}
 	}

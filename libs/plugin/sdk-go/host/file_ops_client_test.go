@@ -51,11 +51,11 @@ func (h *fileOpsHost) PlaceFile(_ context.Context, req *connect.Request[v1.Place
 	}), nil
 }
 
-func fileOpsClient(t *testing.T, h *fileOpsHost) *host.Client {
+func fileOpsClient(t *testing.T, h *fileOpsHost) *host.Host {
 	t.Helper()
 	server := httptest.NewServer(handler(h))
 	t.Cleanup(server.Close)
-	return host.NewClient(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"})
+	return host.NewHost(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"})
 }
 
 func getBaselineStat() *domain.FileStat {
@@ -65,7 +65,7 @@ func getBaselineStat() *domain.FileStat {
 func TestTheClientMovesAFileWithTheBaselineOfTheFileAndTheVaultItNames(t *testing.T) {
 	h := &fileOpsHost{}
 
-	got, err := fileOpsClient(t, h).With("v2").MoveFile(t.Context(), "Scans/Delta.pdf", "Atlas/Delta.pdf", getBaselineStat())
+	got, err := fileOpsClient(t, h).With("v2").Files.MoveFile(t.Context(), "Scans/Delta.pdf", "Atlas/Delta.pdf", getBaselineStat())
 
 	if err != nil || got.Count != 7 {
 		t.Fatalf("the move returned %+v (%v), want a count of 7", got, err)
@@ -81,7 +81,7 @@ func TestTheClientMovesAFileWithTheBaselineOfTheFileAndTheVaultItNames(t *testin
 func TestTheClientMovesAFolderWithNoBaseline(t *testing.T) {
 	h := &fileOpsHost{}
 
-	if _, err := fileOpsClient(t, h).MoveFile(t.Context(), "Scans", "Atlas", nil); err != nil {
+	if _, err := fileOpsClient(t, h).Files.MoveFile(t.Context(), "Scans", "Atlas", nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -94,7 +94,7 @@ func TestMoveFileSendsTheDestinationBaseline(t *testing.T) {
 	h := &fileOpsHost{}
 	baseline := &domain.FileStat{Path: "report.md", Hash: "h1"}
 
-	if _, err := fileOpsClient(t, h).MoveFile(t.Context(), "Report.md", baseline.Path, baseline); err != nil {
+	if _, err := fileOpsClient(t, h).Files.MoveFile(t.Context(), "Report.md", baseline.Path, baseline); err != nil {
 		t.Fatal(err)
 	}
 	if got := h.moved.GetBaseline(); got.GetPath() != baseline.Path || got.GetHash() != baseline.Hash {
@@ -105,12 +105,12 @@ func TestMoveFileSendsTheDestinationBaseline(t *testing.T) {
 func TestTheClientRemovesAFileAndReturnsTheCount(t *testing.T) {
 	h := &fileOpsHost{}
 
-	got, err := fileOpsClient(t, h).RemoveFile(t.Context(), "Scans", nil)
+	got, err := fileOpsClient(t, h).Files.RemoveFile(t.Context(), "Scans", nil)
 
 	if err != nil || got.Count != 3 || h.gone.GetPath() != "Scans" || h.gone.GetBaseline() != nil {
 		t.Errorf("the removal returned %+v (%v) after %v, want 3 and no baseline", got, err, h.gone)
 	}
-	if _, err := fileOpsClient(t, h).RemoveFile(t.Context(), "Delta.pdf", getBaselineStat()); err != nil || h.gone.GetBaseline().GetHash() != "h1" {
+	if _, err := fileOpsClient(t, h).Files.RemoveFile(t.Context(), "Delta.pdf", getBaselineStat()); err != nil || h.gone.GetBaseline().GetHash() != "h1" {
 		t.Errorf("the removal of a file sent %v (%v), want its baseline", h.gone, err)
 	}
 }
@@ -118,7 +118,7 @@ func TestTheClientRemovesAFileAndReturnsTheCount(t *testing.T) {
 func TestTheClientReadsBytesAsTheyAreWithTheStatOfTheFile(t *testing.T) {
 	h := &fileOpsHost{}
 
-	got, err := fileOpsClient(t, h).ReadBytes(t.Context(), "Scans/Delta.pdf", 1<<33, 4<<20)
+	got, err := fileOpsClient(t, h).Files.ReadBytes(t.Context(), "Scans/Delta.pdf", 1<<33, 4<<20)
 
 	if err != nil {
 		t.Fatal(err)
@@ -134,7 +134,7 @@ func TestTheClientReadsBytesAsTheyAreWithTheStatOfTheFile(t *testing.T) {
 func TestTheClientPlacesAStagedFileAndReturnsTheStatOfTheFile(t *testing.T) {
 	h := &fileOpsHost{}
 
-	got, err := fileOpsClient(t, h).PlaceFile(t.Context(), "ab.part", "Scans/Delta.pdf", "feed", getBaselineStat())
+	got, err := fileOpsClient(t, h).Files.PlaceFile(t.Context(), "ab.part", "Scans/Delta.pdf", "feed", getBaselineStat())
 
 	if err != nil || got.Path != "Scans/Delta.pdf" || got.Hash != "feed" {
 		t.Fatalf("the placement returned %+v (%v)", got, err)
@@ -142,7 +142,7 @@ func TestTheClientPlacesAStagedFileAndReturnsTheStatOfTheFile(t *testing.T) {
 	if h.placed.GetName() != "ab.part" || h.placed.GetPath() != "Scans/Delta.pdf" || h.placed.GetExpectedHash() != "feed" || h.placed.GetBaseline().GetHash() != "h1" {
 		t.Errorf("the host received %v", h.placed)
 	}
-	if _, err := fileOpsClient(t, h).PlaceFile(t.Context(), "ab.part", "New.pdf", "feed", nil); err != nil || h.placed.GetBaseline() != nil {
+	if _, err := fileOpsClient(t, h).Files.PlaceFile(t.Context(), "ab.part", "New.pdf", "feed", nil); err != nil || h.placed.GetBaseline() != nil {
 		t.Errorf("a placement with no baseline sent %v (%v)", h.placed.GetBaseline(), err)
 	}
 }
@@ -160,10 +160,10 @@ func TestTheClientReturnsTheErrorOfEachFileCall(t *testing.T) {
 	} {
 		client := fileOpsClient(t, &fileOpsHost{code: code})
 		ctx := t.Context()
-		_, moveErr := client.MoveFile(ctx, "a", "b", nil)
-		_, removeErr := client.RemoveFile(ctx, "a", nil)
-		_, readErr := client.ReadBytes(ctx, "a", 0, 1)
-		_, placeErr := client.PlaceFile(ctx, "a.part", "a", "h", nil)
+		_, moveErr := client.Files.MoveFile(ctx, "a", "b", nil)
+		_, removeErr := client.Files.RemoveFile(ctx, "a", nil)
+		_, readErr := client.Files.ReadBytes(ctx, "a", 0, 1)
+		_, placeErr := client.Files.PlaceFile(ctx, "a.part", "a", "h", nil)
 		for call, err := range map[string]error{"move": moveErr, "remove": removeErr, "read": readErr, "place": placeErr} {
 			if !errors.Is(err, want) {
 				t.Errorf("%s with %s: got %v, want %v", call, code, err, want)
@@ -176,9 +176,9 @@ func TestTheClientReturnsUnknownVaultWhenTheHostDoesNotKnowTheVaultItNames(t *te
 	failing := &notFoundHost{}
 	server := httptest.NewServer(handler(failing))
 	t.Cleanup(server.Close)
-	client := host.NewClient(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"}).With("nobody")
+	client := host.NewHost(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"}).With("nobody")
 
-	if _, err := client.ReadBytes(t.Context(), "a", 0, 1); !errors.Is(err, host.ErrUnknownVault) {
+	if _, err := client.Files.ReadBytes(t.Context(), "a", 0, 1); !errors.Is(err, host.ErrUnknownVault) {
 		t.Errorf("a ranged read of an unknown vault was %v, want ErrUnknownVault", err)
 	}
 }

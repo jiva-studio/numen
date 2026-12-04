@@ -23,10 +23,13 @@ func studio() domain.Vault {
 	return domain.Vault{ID: "v-studio", Name: "Studio", Path: "/vaults/Studio"}
 }
 
-// pageSet is the pages of a window: they write at once unless one holds an unanswered question.
+// pageSet is the pages of a window: they write at once unless one holds an unanswered question. Silent
+// pages answer only when the request ends.
 type pageSet struct {
 	mu        sync.Mutex
 	isAsking  bool
+	isSilent  bool
+	silentEnd error
 	flushes   int
 	canceled  int
 	log       *eventLog
@@ -40,14 +43,21 @@ type heldFlush struct {
 	gate    chan struct{}
 }
 
-func (p *pageSet) RequestFlush(context.Context) bool {
+func (p *pageSet) RequestFlush(ctx context.Context) bool {
 	p.mu.Lock()
 	p.flushes++
 	p.log.add("flush")
 	hold := p.hold
 	p.hold = nil
-	isAsking := p.isAsking
+	isAsking, isSilent := p.isAsking, p.isSilent
 	p.mu.Unlock()
+	if isSilent {
+		<-ctx.Done()
+		p.mu.Lock()
+		p.silentEnd = ctx.Err()
+		p.mu.Unlock()
+		return true
+	}
 	if hold != nil {
 		close(hold.entered)
 		<-hold.gate
@@ -79,6 +89,12 @@ func (p *pageSet) release() {
 	hold := p.releasing
 	p.mu.Unlock()
 	close(hold.gate)
+}
+
+func (p *pageSet) getFlushCount() int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.flushes
 }
 
 func (p *pageSet) CancelFlush() {
@@ -363,8 +379,9 @@ func NewUseCases(rt *Runtime, tabs *TabReports, deps Deps) *UseCases {
 		switchFunc(func(context.Context, domain.Vault, *PluginOpen) error { return errNoVaultSwitch }),
 	)
 	s.guard, s.identity = guard, NewCheckIdentity(deps.Vault.Identity)
-	s.Closing.Flush = NewFlushPending(guard, flush)
-	s.Closing.FlushKeepOpen = NewFlushKeepOpen(guard, flush)
+	closes := &CloseRequests{}
+	s.Closing.Flush = NewFlushPending(guard, flush, closes)
+	s.Closing.FlushKeepOpen = NewFlushKeepOpen(guard, flush, closes)
 	s.Closing.Close = NewCloseWindow(deps.Shutdown.Door, session, deps.Shutdown.Closers...)
 	follow := NewModelFollow(deps.Index.Model, deps.Index.Wake, rt, s.Switching.Rebuild)
 	s.Start = NewStartWindow(diag, deps.EmbedderError, follow, session, deps.IsRebuilding)

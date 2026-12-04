@@ -1,14 +1,12 @@
-package manifestjson_test
+package manifestjson
 
 import (
 	"slices"
 	"testing"
-
-	"github.com/jiva-studio/numen/libs/plugin/catalog/manifestjson"
 )
 
 func TestAConnectionTypeIsReadWithItsFields(t *testing.T) {
-	m, err := manifestjson.Decode([]byte(`{"id":"a.b","contributes":{"connectionTypes":[
+	m, err := decode([]byte(`{"id":"a.b","contributes":{"connectionTypes":[
 		{"id":"local","title":"Local","description":"d","operations":["llm.complete","llm.embed"],"fields":[
 			{"key":"baseUrl","type":"string","title":"Address","description":"where","isAddress":true,"required":true,"default":"http://localhost:11434/v1"},
 			{"key":"mode","type":"enum","title":"Mode","options":["a",{"value":"b","title":"B"}]},
@@ -37,7 +35,7 @@ func TestAConnectionTypeIsReadWithItsFields(t *testing.T) {
 }
 
 func TestAnUnknownKeyInAConnectionTypeIsAWarning(t *testing.T) {
-	m, err := manifestjson.Decode([]byte(`{"id":"a.b","contributes":{"connectionTypes":[
+	m, err := decode([]byte(`{"id":"a.b","contributes":{"connectionTypes":[
 		{"id":"x","extra":1,"fields":[{"key":"k","other":2}]}]}}`))
 	if err != nil {
 		t.Fatal(err)

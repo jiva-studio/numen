@@ -47,7 +47,7 @@ func (s *stubNoteArranger) GetProblems(ctx context.Context, checks []string) (ho
 
 func TestRename(t *testing.T) {
 	t.Run("rejects empty path", func(t *testing.T) {
-		uc := arrange.New(&stubNoteArranger{})
+		uc := arrange.New(&stubNoteArranger{}, &stubNoteArranger{})
 		if _, err := uc.Rename(t.Context(), "  ", "New Title"); err == nil {
 			t.Fatal("expected error for empty path")
 		}
@@ -63,7 +63,7 @@ func TestRename(t *testing.T) {
 				return want, nil
 			},
 		}
-		uc := arrange.New(arranger)
+		uc := arrange.New(arranger, arranger)
 		got, err := uc.Rename(t.Context(), "notes/old.md", "New Title")
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
@@ -76,14 +76,14 @@ func TestRename(t *testing.T) {
 
 func TestMove(t *testing.T) {
 	t.Run("rejects empty paths", func(t *testing.T) {
-		uc := arrange.New(&stubNoteArranger{})
+		uc := arrange.New(&stubNoteArranger{}, &stubNoteArranger{})
 		if _, err := uc.Move(t.Context(), nil, "archive"); err == nil {
 			t.Fatal("expected error for empty paths")
 		}
 	})
 
 	t.Run("rejects empty folder", func(t *testing.T) {
-		uc := arrange.New(&stubNoteArranger{})
+		uc := arrange.New(&stubNoteArranger{}, &stubNoteArranger{})
 		_, err := uc.Move(t.Context(), []string{"notes/a.md"}, "   ")
 		if err == nil || !strings.Contains(err.Error(), "folder is empty") {
 			t.Fatalf("got error %v, want empty folder error", err)
@@ -98,7 +98,7 @@ func TestMove(t *testing.T) {
 				return []host.NoteMove{{}}, nil
 			},
 		}
-		uc := arrange.New(arranger)
+		uc := arrange.New(arranger, arranger)
 
 		if _, err := uc.Move(t.Context(), []string{"notes/a.md"}, " /archive/sub/ "); err != nil {
 			t.Fatalf("unexpected error: %v", err)
@@ -120,7 +120,7 @@ func TestRemoveAndListProblems(t *testing.T) {
 	errHost := errors.New("host error")
 
 	t.Run("Remove rejects empty paths", func(t *testing.T) {
-		uc := arrange.New(&stubNoteArranger{})
+		uc := arrange.New(&stubNoteArranger{}, &stubNoteArranger{})
 		if _, err := uc.Remove(t.Context(), []string{}); err == nil {
 			t.Fatal("expected error for empty paths")
 		}
@@ -135,7 +135,7 @@ func TestRemoveAndListProblems(t *testing.T) {
 				return []host.NoteRemoval{{Path: "notes/a.md", TrashPath: ".trash/a.md"}}, nil
 			},
 		}
-		uc := arrange.New(arranger)
+		uc := arrange.New(arranger, arranger)
 		got, err := uc.Remove(t.Context(), []string{"notes/a.md"})
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
@@ -154,7 +154,7 @@ func TestRemoveAndListProblems(t *testing.T) {
 				return host.VaultProblems{Checks: checks}, nil
 			},
 		}
-		uc := arrange.New(arranger)
+		uc := arrange.New(arranger, arranger)
 		got, err := uc.ListProblems(t.Context(), []string{"dangling"})
 		if err != nil || len(got.Checks) != 1 || got.Checks[0] != "dangling" {
 			t.Fatalf("ListProblems = (%+v, %v), want checks [dangling]", got, err)

@@ -110,7 +110,7 @@ func TestTranscriberOpenAndGetSegments(t *testing.T) {
 	}
 
 	// Uncut recording error paths: bad audio in sound.Read, canceled context in resample, cutter error.
-	badRec := &recording{owner: tr, raw: []byte("corrupt")}
+	badRec := &recording{cutter: tr.cutter, workers: tr.workers, raw: []byte("corrupt")}
 	if _, err := badRec.GetSegments(t.Context(), 0, 0); err == nil {
 		t.Error("cut(corrupt) succeeded, want error")
 	}
@@ -118,12 +118,12 @@ func TestTranscriberOpenAndGetSegments(t *testing.T) {
 	canceled, cancel := context.WithCancel(t.Context())
 	cancel()
 	wav8k := makeWavBytes(8000, 1, make([]int16, 800))
-	cancelRec := &recording{owner: tr, raw: wav8k}
+	cancelRec := &recording{cutter: tr.cutter, workers: tr.workers, raw: wav8k}
 	if _, err := cancelRec.GetSegments(canceled, 0, 0); !errors.Is(err, context.Canceled) {
 		t.Errorf("cut(canceled) = %v, want context.Canceled", err)
 	}
 
-	cutFailRec := &recording{owner: tr, raw: wav}
+	cutFailRec := &recording{cutter: tr.cutter, workers: tr.workers, raw: wav}
 	if _, err := cutFailRec.GetSegments(t.Context(), 0, 0); err == nil {
 		t.Error("cut without ORT succeeded, want error")
 	}

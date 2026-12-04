@@ -21,6 +21,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection/modelcalltest"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchquery"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchquery/searchquerytest"
+	"github.com/jiva-studio/numen/libs/shared/rerank"
 )
 
 const (
@@ -49,7 +50,7 @@ func (s *services) setRows(entries ...modelcalltest.Entry) {
 	for i, one := range entries {
 		rows[i] = connection.Row{ConnectionID: one.ID, Options: map[string]string{"model": "rerank-" + one.Name}}
 	}
-	s.world.Rows.Set(settingsdomain.AppOwner, modelcalltest.RerankOperation, rows...)
+	s.world.Rows.Set(settingsdomain.AppOwner, rerank.Operation, rows...)
 }
 
 func (s *services) answerBy(address string, score func(text string) float32) {

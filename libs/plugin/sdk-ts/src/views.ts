@@ -1,5 +1,5 @@
 import type { Component } from 'vue'
-import type { Disposable } from './types'
+import type { Disposable, NoteTabState } from './types'
 
 // ViewRegistration declares a view another plugin mounts by its capability, without knowing which
 // plugin draws it. The manifest lists the capability under `contributes.viewCapabilities`, only one
@@ -43,4 +43,12 @@ export const NOTE_EDITOR = 'note-editor'
 // NoteEditorContext is what a plugin or a window passes the note editor view it mounts.
 export interface NoteEditorContext {
   readonly path: string
+}
+
+// NoteEditorViewProps is what the host passes the view of NOTE_EDITOR: the context of the mount, and
+// the host's store of the note at its path, the same state a note tab is passed. The host writes
+// unsaved text when the window quits and holds it when the file changed on disk.
+export interface NoteEditorViewProps {
+  readonly context: NoteEditorContext
+  readonly state: NoteTabState
 }

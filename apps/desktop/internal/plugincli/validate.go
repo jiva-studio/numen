@@ -21,16 +21,11 @@ func Validate(targetPath string) ([]string, error) {
 		return nil, fmt.Errorf("read manifest at %s: %w", manifestPath, err)
 	}
 
-	m, err := manifestjson.Decode(data)
+	issues, err := manifestjson.ListIssues(data, pluginDir)
 	if err != nil {
 		return []string{fmt.Sprintf("invalid json in manifest: %v", err)}, nil
 	}
-
-	var issues []string
-	for _, issue := range m.ListIssues() {
-		issues = append(issues, issue.Error())
-	}
-	return append(issues, manifestjson.ListPackageIssues(m, pluginDir)...), nil
+	return issues, nil
 }
 
 func resolveManifestPath(targetPath string) (manifestPath, pluginDir string, err error) {

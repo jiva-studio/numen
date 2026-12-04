@@ -62,8 +62,7 @@ provideDialogHost(content)
     v-model="appearance.query.value"
     :groups="appearance.groups.value"
     :is-open="appearance.isOpen.value"
-    :placeholder="APPEARANCE_WORDS.palettePlaceholder"
-    :name="APPEARANCE_WORDS.paletteName"
+    :words="{ placeholder: APPEARANCE_WORDS.palettePlaceholder, name: APPEARANCE_WORDS.paletteName }"
     @choose="appearance.onChoose"
     @dismiss="appearance.onDismiss"
   />

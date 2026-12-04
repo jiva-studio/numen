@@ -53,7 +53,7 @@ func newReaderRevokeWorld(t *testing.T) *readerRevokeWorld {
 
 func (w *readerRevokeWorld) readShareID(t *testing.T) []byte {
 	t.Helper()
-	roots, err := usecase.NewReadShares(w.owner.ShareDeps()).Execute(t.Context(), owned)
+	roots, err := w.owner.ShareDeps().Reader.Execute(t.Context(), owned)
 	if err != nil || len(roots) != 1 {
 		t.Fatalf("shares = %+v, error = %v, want the one share", roots, err)
 	}
@@ -260,9 +260,9 @@ func TestSyncVault_RotatesBeforeSendingAgainWhenARemovalOnAnotherComputerLeftThe
 	deps := w.owner.WireDeps()
 	deps.Revisions = cloud.NewRevisions(&racingCommits{Revisions: w.owner.Cloud, rival: func() {
 		revokePhone(t, w.laptop, w.phone)
-		removal := second.ShareDeps()
+		removal := second.ShareSources()
 		removal.ReaderChains = unreachableChains{}
-		if err := usecase.NewRemoveReader(removal).Execute(t.Context(), owned, folder, w.bo.ReaderFingerprint); err != nil {
+		if err := usecase.NewRemoveReader(assembly.NewSharing(removal)).Execute(t.Context(), owned, folder, w.bo.ReaderFingerprint); err != nil {
 			t.Fatalf("removal on the second computer: %v", err)
 		}
 	}})

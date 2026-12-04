@@ -28,6 +28,7 @@ func ApplyDebugIdentityFiles(address string, res *container.Resources) bool {
 	}
 	store := keychain.NewDebugFileStore(folder)
 	container.SetKeys(res, store)
+	container.GetIdentityProgress(res).NotifyChange()
 	res.KeyFile = keychain.NewKeyFile(store, &keychain.Passphrase{})
 	res.Stores.Chains = identityfile.Open(folder)
 	return true

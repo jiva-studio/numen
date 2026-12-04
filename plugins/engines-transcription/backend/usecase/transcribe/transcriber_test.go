@@ -29,8 +29,8 @@ func transcribeNow(ctx context.Context, tr *Transcriber, vault domain.VaultID, p
 	if err != nil {
 		return err
 	}
-	key, isClaimed := tr.claim(claimed, path)
-	if !isClaimed && tr.isClosing() {
+	key, isClaimed := tr.runs.Claim(claimed, path)
+	if !isClaimed && tr.runs.IsClosed() {
 		return fmt.Errorf("%s: %w", path, errClosed)
 	}
 	if !isClaimed {
@@ -597,11 +597,11 @@ func TestTranscriberErrorPathsAndProgressBoundaries(t *testing.T) {
 	errBoom := errors.New("boom")
 
 	// Duplicate claim returns ErrAlreadyTranscribing.
-	key, ok := s.transcriber.claim(s.vault.Vault().ID, lecture)
+	key, ok := s.transcriber.runs.Claim(s.vault.Vault().ID, lecture)
 	if !ok {
 		t.Fatal("expected first claim to succeed")
 	}
-	if _, ok2 := s.transcriber.claim(s.vault.Vault().ID, lecture); ok2 {
+	if _, ok2 := s.transcriber.runs.Claim(s.vault.Vault().ID, lecture); ok2 {
 		t.Fatal("expected second claim while running to fail")
 	}
 	if err := transcribeNow(ctx, s.transcriber, s.vault.Vault().ID, lecture); !errors.Is(err, ErrAlreadyTranscribing) {
@@ -651,7 +651,7 @@ func TestTranscriberErrorPathsAndProgressBoundaries(t *testing.T) {
 	// putWholeVersion branches: ListVersions error, non-matching versions vs matching version, PutVersion error.
 	ft := &faultyTexts{TextVersions: s.texts, listErr: errBoom}
 	j := &job{path: lecture, key: "k1", fileHash: "h1", texts: ft}
-	if err := s.transcriber.putWholeVersion(ctx, j); !errors.Is(err, errBoom) {
+	if err := putWholeVersion(ctx, j); !errors.Is(err, errBoom) {
 		t.Fatalf("expected listErr, got %v", err)
 	}
 	ft.listErr = nil
@@ -662,7 +662,7 @@ func TestTranscriberErrorPathsAndProgressBoundaries(t *testing.T) {
 			{Key: "k1", PluginID: PluginID, File: getFileName("k1")},
 		},
 	}
-	if err := s.transcriber.putWholeVersion(ctx, j); err != nil || ft.puts != 0 {
+	if err := putWholeVersion(ctx, j); err != nil || ft.puts != 0 {
 		t.Fatalf("expected existing matching version to skip PutVersion, puts=%d, err=%v", ft.puts, err)
 	}
 	ft.listRes = host.TextVersionList{
@@ -672,7 +672,7 @@ func TestTranscriberErrorPathsAndProgressBoundaries(t *testing.T) {
 		},
 	}
 	ft.putErr = errBoom
-	if err := s.transcriber.putWholeVersion(ctx, j); !errors.Is(err, errBoom) || ft.puts != 1 {
+	if err := putWholeVersion(ctx, j); !errors.Is(err, errBoom) || ft.puts != 1 {
 		t.Fatalf("expected non-matching versions to call PutVersion and return putErr, puts=%d, err=%v", ft.puts, err)
 	}
 
@@ -844,15 +844,9 @@ func TestTranscriberErrorPathsAndProgressBoundaries(t *testing.T) {
 			},
 		},
 	}
-	trCycle := NewTranscriber(
-		vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s2.vault.With(id) }},
-		storesOf(s2.store),
-		func(domain.VaultID) host.TextVersions { return ftCycle },
-		s2.queue,
-		func(context.Context) (ports.Recognizer, error) { return s2.model, nil },
-		noReport,
-	)
-	if _, isDone, err := trCycle.findLiveVersionOfWholeTranscript(ctx, "Lectures", lecture); err != nil || isDone {
+	reqCycle := NewRequests(s2.transcriber, func(id domain.VaultID) Vault { return s2.vault.With(id) },
+		func(domain.VaultID) host.TextVersions { return ftCycle })
+	if _, isDone, err := reqCycle.findLiveVersionOfWholeTranscript(ctx, "Lectures", lecture); err != nil || isDone {
 		t.Fatalf("expected (false, nil) on version source cycle, got (%v, %v)", isDone, err)
 	}
 
@@ -866,8 +860,8 @@ func TestTranscriberErrorPathsAndProgressBoundaries(t *testing.T) {
 		func(context.Context) (ports.Recognizer, error) { return s2.model, nil },
 		noReport,
 	)
-	trProgress.reportProgress(ctx, "Lectures", lecture, 999, 1998)
-	trProgress.reportProgress(ctx, "Lectures", lecture, 1000, 2000)
+	trProgress.transcription.reportProgress(ctx, "Lectures", lecture, 999, 1998)
+	trProgress.transcription.reportProgress(ctx, "Lectures", lecture, 1000, 2000)
 	if len(fqProgress.tasks) != 2 {
 		t.Fatalf("expected 2 progress tasks, got %d", len(fqProgress.tasks))
 	}

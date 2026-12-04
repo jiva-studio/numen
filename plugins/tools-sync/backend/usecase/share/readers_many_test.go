@@ -46,7 +46,7 @@ func (w *world) joinReaders(t *testing.T, count int) []joinedReader {
 
 func (w *world) readShareID(t *testing.T) []byte {
 	t.Helper()
-	roots, err := usecase.NewReadShares(w.owner.ShareDeps()).Execute(t.Context(), owned)
+	roots, err := w.owner.ShareDeps().Reader.Execute(t.Context(), owned)
 	if err != nil || len(roots) != 1 {
 		t.Fatalf("shares of the owner = %d, error = %v, want one", len(roots), err)
 	}

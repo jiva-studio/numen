@@ -2,6 +2,7 @@ package download
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"slices"
@@ -13,12 +14,14 @@ import (
 // Downloader is the providers installed on this machine, tried in order.
 type Downloader struct {
 	providers []Provider
+	players   []Player
 }
 
 // New is a downloader for this machine: yt-dlp on the video sites, and every other page read as an
 // article.
 func New(c fetch.Config, runner Runner, files Files, paths Paths, web Web) *Downloader {
-	return &Downloader{providers: []Provider{newYtDLP(c, runner, files, paths), NewPages(web)}}
+	reader, copies := newYtDLP(c, runner, files, paths)
+	return &Downloader{providers: []Provider{reader, NewPages(web)}, players: []Player{copies}}
 }
 
 // CanHandle reports whether any provider handles the address.
@@ -41,15 +44,15 @@ func (f *Downloader) findProvider(pos string) (Provider, error) {
 }
 
 func (f *Downloader) findPlayer(pos string) (Player, error) {
-	delta, err := f.findProvider(pos)
-	if err != nil {
+	if _, err := f.findProvider(pos); err != nil {
 		return nil, err
 	}
-	plays, is := delta.(Player)
-	if !is {
-		return nil, fetch.ErrNothingDownloaded
+	for _, one := range f.players {
+		if one.CanHandle(pos) {
+			return one, nil
+		}
 	}
-	return plays, nil
+	return nil, fetch.ErrNothingDownloaded
 }
 
 // GetDownloadModel returns tool identity for the address.
@@ -142,6 +145,17 @@ func getLastLine(response string) string {
 		}
 	}
 	return "it said nothing"
+}
+
+// Close deletes the files its providers keep between fetches.
+func (f *Downloader) Close() error {
+	var errs []error
+	for _, one := range f.providers {
+		if closer, ok := one.(io.Closer); ok {
+			errs = append(errs, closer.Close())
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // CanCopy reports whether the provider of the address copies what is published there.

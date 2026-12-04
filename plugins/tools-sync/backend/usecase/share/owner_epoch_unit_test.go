@@ -17,7 +17,7 @@ func addShareOfEpochFixture(t *testing.T, env *shareEnv, readers ...domainshare.
 
 func isShareDue(t *testing.T, env *shareEnv) bool {
 	t.Helper()
-	roots, err := NewReadShares(env.deps).Execute(t.Context(), unitShareVault)
+	roots, err := newReadShares(env.deps).Execute(t.Context(), unitShareVault)
 	if err != nil || len(roots) != 1 {
 		t.Fatalf("shares = %+v, error = %v, want one share", roots, err)
 	}
@@ -50,12 +50,12 @@ func TestRotateDueKey_RotatesAShareWhoseKeyIsOfAnEarlierEpochOfTheAccount(t *tes
 	anna, _ := makeReaderAccount(t)
 	addShareOfEpochFixture(t, env, newLogReader(anna, "Anna", time.Date(2026, 6, 15, 10, 0, 0, 0, time.UTC)))
 	env.id.id.KeyEpoch = 1
-	roots, err := NewReadShares(env.deps).Execute(t.Context(), unitShareVault)
+	roots, err := newReadShares(env.deps).Execute(t.Context(), unitShareVault)
 	if err != nil || len(roots) != 1 {
 		t.Fatalf("shares = %+v, error = %v, want one share", roots, err)
 	}
 
-	isRotated, err := NewRotateDueKey(env.deps).Execute(t.Context(), unitShareVault, roots[0])
+	isRotated, err := NewRotateDueKey(env.deps.wire()).Execute(t.Context(), unitShareVault, roots[0])
 
 	if err != nil || !isRotated {
 		t.Fatalf("rotated = %v, error = %v, want a rotation", isRotated, err)
@@ -73,7 +73,7 @@ func TestRotateDueKey_AppendsNothingWhenAnotherComputerOfTheOwnerRotatedForTheEp
 	anna, _ := makeReaderAccount(t)
 	addShareOfEpochFixture(t, env, newLogReader(anna, "Anna", time.Date(2026, 6, 15, 10, 0, 0, 0, time.UTC)))
 	env.id.id.KeyEpoch = 1
-	roots, err := NewReadShares(env.deps).Execute(t.Context(), unitShareVault)
+	roots, err := newReadShares(env.deps).Execute(t.Context(), unitShareVault)
 	if err != nil || len(roots) != 1 {
 		t.Fatalf("shares = %+v, error = %v, want one share", roots, err)
 	}
@@ -84,7 +84,7 @@ func TestRotateDueKey_AppendsNothingWhenAnotherComputerOfTheOwnerRotatedForTheEp
 		return false, nil
 	}
 
-	isRotated, err := NewRotateDueKey(env.deps).Execute(t.Context(), unitShareVault, roots[0])
+	isRotated, err := NewRotateDueKey(env.deps.wire()).Execute(t.Context(), unitShareVault, roots[0])
 
 	if err != nil || isRotated {
 		t.Errorf("rotated = %v, error = %v, want nothing appended once the other rotation is followed", isRotated, err)
@@ -106,7 +106,7 @@ func TestRemoveReader_EndsTheRotationDueForTheEpochOfTheAccount(t *testing.T) {
 		t.Fatal("the share is not due before the removal")
 	}
 
-	if err := NewRemoveReader(env.deps).Execute(t.Context(), unitShareVault, "Food", bo.Fingerprint); err != nil {
+	if err := NewRemoveReader(env.deps.wire()).Execute(t.Context(), unitShareVault, "Food", bo.Fingerprint); err != nil {
 		t.Fatal(err)
 	}
 

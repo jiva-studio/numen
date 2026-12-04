@@ -22,15 +22,25 @@ type Model = scan.Model
 // Recognizer executes OCR recognition models on images.
 type Recognizer struct {
 	LayoutProvider onnx.Provider
-	shape          *Layout
-	lines          *paddle.Engine
-	findRegions    func(image.Image) ([]Region, error)
-	read           func(image.Image) ([]read.RecResult, error)
+	layout         regionFinder
+	lines          lineReader
 	body           map[string]bool
 	head           map[string]int
 	margin         int
 	jobs           int
 	model          Model
+}
+
+// regionFinder is the layout model: it divides a page into its parts.
+type regionFinder interface {
+	FindRegions(page image.Image) ([]Region, error)
+	Close() error
+}
+
+// lineReader is the line model: it finds and reads the lines of one part of a page.
+type lineReader interface {
+	RunOCR(crop image.Image) ([]read.RecResult, error)
+	Destroy()
 }
 
 // Open loads the layout and PaddleOCR recognition models through the library.
@@ -82,10 +92,8 @@ func Open(ctx context.Context, library *onnx.Library, cfg settings.Config, fetch
 
 	return &Recognizer{
 		LayoutProvider: actual,
-		shape:          layout,
+		layout:         layout,
 		lines:          lines,
-		findRegions:    layout.FindRegions,
-		read:           lines.RunOCR,
 		body:           createSet(cfg.Regions.GetBody()),
 		head:           getDepths(cfg.Regions.GetHead()),
 		margin:         cfg.Layout.GetMargin(),
@@ -107,15 +115,15 @@ func (r *Recognizer) Close() error {
 	if r.lines != nil {
 		r.lines.Destroy()
 	}
-	if r.shape != nil {
-		return r.shape.Close()
+	if r.layout != nil {
+		return r.layout.Close()
 	}
 	return nil
 }
 
 // Recognize extracts layout regions and text lines from a page image.
 func (r *Recognizer) Recognize(ctx context.Context, page image.Image) ([]Block, error) {
-	regions, err := r.findRegions(page)
+	regions, err := r.layout.FindRegions(page)
 	if err != nil {
 		return nil, err
 	}
@@ -128,7 +136,7 @@ func (r *Recognizer) Recognize(ctx context.Context, page image.Image) ([]Block, 
 	results := make([]outcome, len(targets))
 
 	runBoundedJobs(ctx, len(targets), r.jobs, func(pos int) {
-		found, err := r.read(targets[pos].crop)
+		found, err := r.lines.RunOCR(targets[pos].crop)
 		results[pos] = outcome{found: found, err: err}
 	})
 

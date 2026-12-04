@@ -5,6 +5,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
+	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/ports"
 	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/usecase/arrange"
 	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/usecase/files"
 	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/usecase/library"
@@ -15,12 +16,14 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/usecase/vaults"
 )
 
-// call holds what one tool call reads of the vault it names.
+// call holds what one tool call reads of the vault it names, and the installation's vaults that the
+// vault tools list and open.
 type call struct {
-	tools   *Tools
-	current domain.VaultID
-	vault   Vault
-	texts   Library
+	current  domain.VaultID
+	vault    Vault
+	texts    Library
+	list     ports.VaultList
+	getVault func(domain.VaultID) Vault
 }
 
 func (t *Tools) open(ctx context.Context) (*call, error) {
@@ -28,15 +31,20 @@ func (t *Tools) open(ctx context.Context) (*call, error) {
 	if id == "" {
 		return nil, errNoVault
 	}
-	c := &call{tools: t, current: domain.VaultID(id), vault: t.getVault(domain.VaultID(id)), texts: Library{Versions: nil, Texts: nil, Search: nil, Queries: nil}}
+	current := domain.VaultID(id)
+	c := &call{current: current, vault: t.getVault(current), texts: Library{Versions: nil, Texts: nil, Search: nil, Queries: nil}, list: t.list, getVault: t.getVault}
 	if t.getLibrary != nil {
-		c.texts = t.getLibrary(c.current)
+		c.texts = t.getLibrary(current)
 	}
 	return c, nil
 }
 
 func (c *call) createNotes() *notes.UseCase {
-	return notes.New(c.vault.Files, c.vault.Writer, c.vault.Index, c.vault.Notes, notepath.NewResolver(c.vault.Notes, c.vault.Files))
+	return notes.New(c.vault.Files, c.vault.Writer, c.vault.Index, notepath.NewResolver(c.vault.Notes, c.vault.Files))
+}
+
+func (c *call) createFinder() *notes.Finder {
+	return notes.NewFinder(c.vault.Files, c.vault.Notes)
 }
 
 func (c *call) createFiles() *files.UseCase {
@@ -48,7 +56,7 @@ func (c *call) createLinks() *links.UseCase {
 }
 
 func (c *call) createArrange() *arrange.UseCase {
-	return arrange.New(c.vault.Arranger)
+	return arrange.New(c.vault.Arranger, c.vault.Problems)
 }
 
 func (c *call) createLibrary() *library.UseCase {
@@ -57,10 +65,10 @@ func (c *call) createLibrary() *library.UseCase {
 
 func (c *call) createVaults() *vaults.UseCase {
 	open := func(id domain.VaultID) vaults.Vault {
-		vault := c.tools.getVault(id)
+		vault := c.getVault(id)
 		return vaults.Vault{Selector: vault.Selector, Notes: vault.Notes}
 	}
-	return vaults.New(c.current, c.tools.list, open)
+	return vaults.New(c.current, c.list, open)
 }
 
 func (c *call) createQuery() *query.UseCase {

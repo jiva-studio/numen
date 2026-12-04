@@ -11,7 +11,6 @@ import (
 
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/model"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/mockembedder"
-	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/profilefiles"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/ports"
 )
 
@@ -31,21 +30,19 @@ func (r recording) Embed(ctx context.Context, texts []string) ([][]float32, erro
 
 func newRecordingServer(t *testing.T) (*Server, *[]string) {
 	t.Helper()
-	srv := newEmbeddingServer()
 	useProfileFolder(t)
-	srv.profileSrc = profilefiles.GetDefaultDirectory()
 	var mu sync.Mutex
 	var received []string
-	srv.open = func(context.Context, model.ModelInfo, model.LocalModel) (ports.Embedder, error) {
+	srv := newServerWith(withOpenLocal(func(context.Context, model.ModelInfo, model.LocalModel) (ports.Embedder, error) {
 		return recording{mu: &mu, texts: &received}, nil
-	}
+	}))
 	t.Cleanup(func() { closeServer(t, srv) })
 	return srv, &received
 }
 
 func TestALocalModelReadsDocumentsAndQueriesWithTheirOwnPrefix(t *testing.T) {
 	srv, texts := newRecordingServer(t)
-	srv.updateConfig(map[string]string{"source": "local", "model": model.DefaultModel})
+	srv.Update(map[string]string{"source": "local", "model": model.DefaultModel})
 
 	if _, err := srv.EmbedTexts(t.Context(), model.RoleDocument, []string{"a note", "another"}); err != nil {
 		t.Fatal(err)
@@ -66,7 +63,7 @@ func TestAModelWithAQueryPrefixNeverRunsAQueryWithoutIt(t *testing.T) {
 	}
 	for _, p := range profiles.GetCurated() {
 		srv, texts := newRecordingServer(t)
-		srv.updateConfig(map[string]string{"source": "local", "model": p.ID})
+		srv.Update(map[string]string{"source": "local", "model": p.ID})
 		if _, err := srv.EmbedTexts(t.Context(), model.RoleQuery, []string{"question"}); err != nil {
 			t.Fatalf("%s: %v", p.ID, err)
 		}
@@ -78,7 +75,7 @@ func TestAModelWithAQueryPrefixNeverRunsAQueryWithoutIt(t *testing.T) {
 
 func TestAnUnsetRoleIsADocument(t *testing.T) {
 	srv, texts := newRecordingServer(t)
-	srv.updateConfig(map[string]string{"source": "local", "model": model.DefaultModel})
+	srv.Update(map[string]string{"source": "local", "model": model.DefaultModel})
 	var role model.Role
 	if _, err := srv.EmbedTexts(t.Context(), role, []string{"text"}); err != nil {
 		t.Fatal(err)
@@ -89,13 +86,12 @@ func TestAnUnsetRoleIsADocument(t *testing.T) {
 }
 
 func TestTheRecipeHandlingChangesWithTheProfileAndNotWithMinChunkLength(t *testing.T) {
-	srv := newEmbeddingServer()
 	dir := useProfileFolder(t)
-	srv.profileSrc = profilefiles.GetDefaultDirectory()
+	srv := newEmbeddingServer()
 	handling := func(values map[string]string) string {
 		t.Helper()
 		values["source"], values["model"] = "local", model.DefaultModel
-		srv.updateConfig(values)
+		srv.Update(values)
 		info, err := srv.GetModelInfo(t.Context())
 		if err != nil {
 			t.Fatal(err)
@@ -127,24 +123,22 @@ func TestTheRecipeHandlingChangesWithTheProfileAndNotWithMinChunkLength(t *testi
 }
 
 func TestAChangeOfTheProfileDropsTheLoadedModel(t *testing.T) {
-	srv := newEmbeddingServer()
 	dir := useProfileFolder(t)
-	srv.profileSrc = profilefiles.GetDefaultDirectory()
 	openCount := 0
-	srv.open = func(context.Context, model.ModelInfo, model.LocalModel) (ports.Embedder, error) {
+	srv := newServerWith(withOpenLocal(func(context.Context, model.ModelInfo, model.LocalModel) (ports.Embedder, error) {
 		openCount++
 		return mockembedder.Embedder{}, nil
-	}
+	}))
 	t.Cleanup(func() { closeServer(t, srv) })
-	srv.updateConfig(map[string]string{"source": "local", "model": model.DefaultModel})
+	srv.Update(map[string]string{"source": "local", "model": model.DefaultModel})
 	embedText(t.Context(), t, srv)
-	srv.updateConfig(map[string]string{"source": "local", "model": model.DefaultModel})
+	srv.Update(map[string]string{"source": "local", "model": model.DefaultModel})
 	embedText(t.Context(), t, srv)
 	if openCount != 1 {
 		t.Fatalf("an unchanged profile opened the model %d times", openCount)
 	}
 	writeFile(t, filepath.Join(dir, "e5.json"), `{"id":"Xenova/multilingual-e5-small","documentPrefix":"doc: "}`)
-	srv.updateConfig(map[string]string{"source": "local", "model": model.DefaultModel})
+	srv.Update(map[string]string{"source": "local", "model": model.DefaultModel})
 	embedText(t.Context(), t, srv)
 	if openCount != 2 {
 		t.Errorf("a changed profile opened the model %d times in all, want 2", openCount)
@@ -152,14 +146,12 @@ func TestAChangeOfTheProfileDropsTheLoadedModel(t *testing.T) {
 }
 
 func TestAChangeOfTheFilesOfTheProfileOpensTheModelAgain(t *testing.T) {
-	srv := newEmbeddingServer()
 	dir := useProfileFolder(t)
-	srv.profileSrc = profilefiles.GetDefaultDirectory()
 	var opened []model.LocalModel
-	srv.open = func(_ context.Context, _ model.ModelInfo, local model.LocalModel) (ports.Embedder, error) {
+	srv := newServerWith(withOpenLocal(func(_ context.Context, _ model.ModelInfo, local model.LocalModel) (ports.Embedder, error) {
 		opened = append(opened, local)
 		return mockembedder.Embedder{}, nil
-	}
+	}))
 	t.Cleanup(func() { closeServer(t, srv) })
 	entries := []string{
 		`{"id":"Xenova/multilingual-e5-small","dependencies":{"onnx/model_quantized.onnx":"g1","tokenizer.json":"t1"}}`,
@@ -169,7 +161,7 @@ func TestAChangeOfTheFilesOfTheProfileOpensTheModelAgain(t *testing.T) {
 
 	for _, entry := range entries {
 		writeFile(t, filepath.Join(dir, "e5.json"), entry)
-		srv.updateConfig(map[string]string{"source": "local", "model": model.DefaultModel})
+		srv.Update(map[string]string{"source": "local", "model": model.DefaultModel})
 		embedText(t.Context(), t, srv)
 	}
 
@@ -183,19 +175,19 @@ func TestAChangeOfTheFilesOfTheProfileOpensTheModelAgain(t *testing.T) {
 }
 
 func TestAUserProfileAddsALocalModelWithoutRecompiling(t *testing.T) {
-	srv := newEmbeddingServer()
 	dir := useProfileFolder(t)
-	srv.profileSrc = profilefiles.GetDefaultDirectory()
 	var reportedWhat string
 	var reportedErr error
-	srv.report = func(what string, err error) {
-		reportedWhat = what
-		reportedErr = err
-	}
+	srv := newServerWith(func(p *Ports) {
+		p.Report = func(what string, err error) {
+			reportedWhat = what
+			reportedErr = err
+		}
+	})
 	writeFile(t, filepath.Join(dir, "mine.json"), `{"id":"owner/mine","dims":96,"maxTokens":300,"pooling":"last","onnxFile":"onnx/model.onnx","tokenizer":"bpe","queryPrefix":"Q: "}`)
 	brokenPath := filepath.Join(dir, "broken.json")
 	writeFile(t, brokenPath, `{"id":`)
-	srv.updateConfig(map[string]string{"source": "local", "model": "owner/mine"})
+	srv.Update(map[string]string{"source": "local", "model": "owner/mine"})
 
 	if reportedWhat != "embeddings: skipped the model profile "+brokenPath || reportedErr == nil {
 		t.Fatalf("reported = %q, %v; want skipped %s", reportedWhat, reportedErr, brokenPath)
@@ -210,10 +202,9 @@ func TestAUserProfileAddsALocalModelWithoutRecompiling(t *testing.T) {
 }
 
 func TestTheModelOfAUserProfileThatWasRemovedFailsWithAClearError(t *testing.T) {
-	srv := newEmbeddingServer()
 	dir := useProfileFolder(t)
-	srv.profileSrc = profilefiles.GetDefaultDirectory()
-	srv.updateConfig(map[string]string{"source": "local", "model": "owner/gone"})
+	srv := newEmbeddingServer()
+	srv.Update(map[string]string{"source": "local", "model": "owner/gone"})
 	_, err := srv.EmbedTexts(t.Context(), model.RoleDocument, []string{"text"})
 	if !isPrecondition(err) || !strings.Contains(err.Error(), dir) {
 		t.Errorf("error = %v, want FailedPrecondition that names %s", err, dir)
@@ -225,14 +216,18 @@ func TestTheEnvironmentOverridesTheChosenProfile(t *testing.T) {
 	t.Setenv("NUMEN_EMBEDDING_MAX_TOKENS", "128")
 	t.Setenv("NUMEN_EMBEDDING_POOLING", "last")
 	t.Setenv("NUMEN_EMBEDDING_FILE", "model_other.onnx")
-	srv := newEmbeddingServer()
-	srv.updateConfig(map[string]string{"source": "local", "model": model.DefaultModel})
+	var srv *Server
+	local := getOpenedLocal(t, func(open ports.OpenEmbedder) *Server {
+		srv = newServerWith(withOpenLocal(open))
+		srv.Update(map[string]string{"source": "local", "model": model.DefaultModel})
+		return srv
+	})
 	info, err := srv.GetModelInfo(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if info.Dimensions != 100 || info.MaxTokens != 128 || info.Pooling != "last" || srv.localModel.File != "model_other.onnx" {
-		t.Errorf("info %+v, file %q", info, srv.localModel.File)
+	if info.Dimensions != 100 || info.MaxTokens != 128 || info.Pooling != "last" || local.File != "model_other.onnx" {
+		t.Errorf("info %+v, file %q", info, local.File)
 	}
 	if info.Handling == "" {
 		t.Error("the handling is gone")
@@ -282,19 +277,18 @@ func newUnopenedServer(t *testing.T, profiles map[string]string) *Server {
 	for name, content := range profiles {
 		writeFile(t, filepath.Join(dir, name), content)
 	}
-	srv := newEmbeddingServer()
 	// The model fails the test when it is opened: the recipe is read from the profile alone.
-	srv.open = func(context.Context, model.ModelInfo, model.LocalModel) (ports.Embedder, error) {
+	srv := newServerWith(withOpenLocal(func(context.Context, model.ModelInfo, model.LocalModel) (ports.Embedder, error) {
 		t.Error("reading the recipe opened the model")
 		return mockembedder.Embedder{}, nil
-	}
+	}))
 	t.Cleanup(func() { closeServer(t, srv) })
 	return srv
 }
 
 func getRecipeOf(t *testing.T, srv *Server, name string) string {
 	t.Helper()
-	srv.updateConfig(map[string]string{"source": "local", "model": name})
+	srv.Update(map[string]string{"source": "local", "model": name})
 	return getModelInfoOf(t, srv).GetRecipe()
 }
 

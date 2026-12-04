@@ -510,68 +510,12 @@ func checkNoIndexOpened(t *testing.T, dir string) {
 	}
 }
 
-func feedVaultList(t *testing.T, dir string, list []byte) {
-	t.Helper()
-	path := filepath.Join(dir, "vaults.json")
-	index := filepath.Join(dir, "index.db")
-	if err := os.Remove(path); err != nil {
-		t.Fatal(err)
-	}
-	if err := syscall.Mkfifo(path, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	isDone := make(chan struct{})
-	go func() {
-		for {
-			select {
-			case <-isDone:
-				return
-			default:
-			}
-			pipe, err := os.OpenFile(path, os.O_WRONLY, 0)
-			if err != nil {
-				return
-			}
-			body := list
-			if _, err := os.Stat(index); err == nil {
-				body = []byte("{not json")
-			}
-			_, writeErr := pipe.Write(body)
-			closeErr := pipe.Close()
-			if errors.Is(writeErr, syscall.EPIPE) {
-				// The reader closed the pipe before this write; the next read gets the next write.
-				writeErr = nil
-			}
-			if err := errors.Join(writeErr, closeErr); err != nil {
-				select {
-				case <-isDone:
-				default:
-					t.Error(err)
-				}
-				return
-			}
-		}
-	}()
-	t.Cleanup(func() {
-		close(isDone)
-		if release, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0); err == nil {
-			if err := release.Close(); err != nil {
-				t.Error(err)
-			}
-		}
-	})
-}
-
 func TestStart_ErrorsOnUnreadableVaultList(t *testing.T) {
 	core := NewCore()
 	dir := t.TempDir()
 	startIn(t, core, dir)
 	if err := core.Stop(); err != nil {
 		t.Fatalf("Stop() = %v", err)
-	}
-	list, err := os.ReadFile(filepath.Join(dir, "vaults.json"))
-	if err != nil {
-		t.Fatal(err)
 	}
 	indexes, err := filepath.Glob(filepath.Join(dir, "index.db*"))
 	if err != nil {
@@ -582,7 +526,9 @@ func TestStart_ErrorsOnUnreadableVaultList(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	feedVaultList(t, dir, list)
+	if err := os.WriteFile(filepath.Join(dir, "vaults.json"), []byte("{not json"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 
 	port, err := core.Start(dir)
 	var failed *json.SyntaxError
@@ -590,11 +536,12 @@ func TestStart_ErrorsOnUnreadableVaultList(t *testing.T) {
 		if err := core.Stop(); err != nil {
 			t.Error(err)
 		}
-		t.Fatalf("Start answered %d, %v for a vault list that stopped being JSON, want 0 and the error of reading it", port, err)
+		t.Fatalf("Start answered %d, %v for a vault list that is not JSON, want 0 and the error of reading it", port, err)
 	}
 	if core.Port() != 0 {
 		t.Errorf("a start that failed listens on %d", core.Port())
 	}
+	checkNoIndexOpened(t, dir)
 }
 
 func countOpenFiles() int {

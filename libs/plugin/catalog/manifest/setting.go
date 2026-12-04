@@ -44,6 +44,33 @@ type OptionsBy struct {
 	Options map[string]SettingOptions
 }
 
+// ListOptions returns the lists of options under each value of the other setting, in the order of the
+// values. A nil OptionsBy lists none.
+func (o *OptionsBy) ListOptions() []SettingOptions {
+	if o == nil {
+		return nil
+	}
+	lists := make([]SettingOptions, 0, len(o.Options))
+	for _, key := range slices.Sorted(maps.Keys(o.Options)) {
+		lists = append(lists, o.Options[key])
+	}
+	return lists
+}
+
+// HasOption reports whether an option of the value is listed under any value of the other setting.
+func (o *OptionsBy) HasOption(value string) bool {
+	// gomutants:disable-next-line BRANCH_IF reason="caller checks OptionsBy != nil"
+	if o == nil {
+		return false
+	}
+	for _, list := range o.Options {
+		if _, ok := list.Find(value); ok {
+			return true
+		}
+	}
+	return false
+}
+
 // FactPlatform is the operating system of the host, darwin, linux or windows, which a condition may
 // name in place of a setting, as the `app.platform` of the conditions of the window does.
 const FactPlatform = "app.platform"
@@ -59,10 +86,14 @@ type Condition struct {
 	Is      []string
 }
 
-func (m Manifest) GetSetting(key string) (Setting, bool) {
-	for _, s := range m.Settings {
-		if s.Key == key {
-			return s, true
+// Settings are the settings a plugin declares, in the order they are declared.
+type Settings []Setting
+
+// Get returns the setting of the key, and false where none is declared.
+func (s Settings) Get(key string) (Setting, bool) {
+	for _, one := range s {
+		if one.Key == key {
+			return one, true
 		}
 	}
 	return Setting{}, false
@@ -84,104 +115,90 @@ func FormatSettingValue(value any) string {
 	return fmt.Sprint(value)
 }
 
-// GetSettingOptions returns the options of the setting under the values given.
-func (m Manifest) GetSettingOptions(s Setting, values map[string]any) SettingOptions {
-	if s.OptionsBy == nil {
-		return s.Options
+// GetOptions returns the options of the setting under the values given.
+func (s Settings) GetOptions(setting Setting, values map[string]any) SettingOptions {
+	if setting.OptionsBy == nil {
+		return setting.Options
 	}
-	return s.OptionsBy.Options[FormatSettingValue(values[s.OptionsBy.Setting])]
+	return setting.OptionsBy.Options[FormatSettingValue(values[setting.OptionsBy.Setting])]
 }
 
-// ResolveSettings returns the values in force from the values stored: each setting holds its stored
-// value, else its default; a setting whose options follow another holds the first of its options
-// where its value is not among them; a setting whose condition fails is left out. Values of keys the
-// manifest does not declare are kept.
-func (m Manifest) ResolveSettings(stored map[string]any) map[string]any {
-	return m.ResolveSettingsOn(stored, runtime.GOOS)
+// Resolve returns the values in force from the values stored: each setting holds its stored value,
+// else its default; a setting whose options follow another holds the first of its options where its
+// value is not among them; a setting whose condition fails is left out. Values of keys the manifest
+// does not declare are kept.
+func (s Settings) Resolve(stored map[string]any) map[string]any {
+	return s.ResolveOn(stored, runtime.GOOS)
 }
 
-// ResolveSettingsOn is ResolveSettings on the platform given, which the conditions that name
-// FactPlatform read.
-func (m Manifest) ResolveSettingsOn(stored map[string]any, platform string) map[string]any {
+// ResolveOn is Resolve on the platform given, which the conditions that name FactPlatform read.
+func (s Settings) ResolveOn(stored map[string]any, platform string) map[string]any {
 	values := maps.Clone(stored)
 	if values == nil {
 		values = map[string]any{}
 	}
-	for _, s := range m.Settings {
-		if value, ok := m.resolveValue(s, values); ok {
-			values[s.Key] = value
+	for _, one := range s {
+		if value, ok := s.resolveValue(one, values); ok {
+			values[one.Key] = value
 		} else {
-			delete(values, s.Key)
+			delete(values, one.Key)
 		}
 	}
-	for _, s := range m.Settings {
+	for _, one := range s {
 		// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="cycle detection bound exceeds any valid setting chain"
-		if !m.isActive(s.When, values, platform, 0) {
-			delete(values, s.Key)
+		if !s.isActive(one.When, values, platform, 0) {
+			delete(values, one.Key)
 		}
 	}
 	return values
 }
 
-func (m Manifest) resolveValue(s Setting, values map[string]any) (any, bool) {
-	value, ok := values[s.Key]
-	if s.OptionsBy == nil {
-		if !ok && s.Default != nil {
-			return s.Default, true
+func (s Settings) resolveValue(setting Setting, values map[string]any) (any, bool) {
+	value, ok := values[setting.Key]
+	if setting.OptionsBy == nil {
+		if !ok && setting.Default != nil {
+			return setting.Default, true
 		}
 		return value, ok
 	}
-	options := m.GetSettingOptions(s, values)
+	options := s.GetOptions(setting, values)
 	// gomutants:disable-next-line EXPRESSION_REMOVE reason="nil value when not ok is rejected by isAcceptedOptionValue"
-	if ok && s.isAcceptedOptionValue(options, value) {
+	if ok && isAcceptedOptionValue(options, value, setting.Type, setting.OptionsBy) {
 		return value, true
 	}
 	if len(options) > 0 {
 		return options[0].Value, true
 	}
-	if s.Default != nil {
-		return s.Default, true
+	if setting.Default != nil {
+		return setting.Default, true
 	}
 	return nil, false
 }
 
-func (s Setting) isAcceptedOptionValue(options SettingOptions, value any) bool {
+func isAcceptedOptionValue(options SettingOptions, value any, settingType string, by *OptionsBy) bool {
 	if _, isOption := options.Find(FormatSettingValue(value)); isOption {
 		return true
 	}
-	if s.Type != SettingTypeString {
+	if settingType != SettingTypeString {
 		return false
 	}
 	str, isStr := value.(string)
-	return isStr && str != "" && !s.hasOptionInAnyGroup(str)
+	return isStr && str != "" && !by.HasOption(str)
 }
 
-func (s Setting) hasOptionInAnyGroup(value string) bool {
-	// gomutants:disable-next-line BRANCH_IF reason="caller checks OptionsBy != nil"
-	if s.OptionsBy == nil {
-		return false
-	}
-	for _, list := range s.OptionsBy.Options {
-		if _, ok := list.Find(value); ok {
-			return true
-		}
-	}
-	return false
+// IsShown reports whether the condition of the setting holds under the values in force that Resolve
+// returned, and the conditions of the settings it reads.
+func (s Settings) IsShown(setting Setting, resolved map[string]any) bool {
+	return s.IsShownOn(setting, resolved, runtime.GOOS)
 }
 
-// IsSettingShown reports whether the condition of the setting holds under the values in force that
-// ResolveSettings returned, and the conditions of the settings it reads.
-func (m Manifest) IsSettingShown(s Setting, resolved map[string]any) bool {
-	return m.IsSettingShownOn(s, resolved, runtime.GOOS)
-}
-
-// IsSettingShownOn takes the platform as runtime.GOOS names it (darwin, linux, windows), which a test passes to see another system.
-func (m Manifest) IsSettingShownOn(s Setting, resolved map[string]any, platform string) bool {
+// IsShownOn takes the platform as runtime.GOOS names it (darwin, linux, windows), which a test passes to see another system.
+func (s Settings) IsShownOn(setting Setting, resolved map[string]any, platform string) bool {
 	// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="cycle detection bound exceeds any valid setting chain"
-	return m.isActive(s.When, resolved, platform, 0)
+	return s.isActive(setting.When, resolved, platform, 0)
 }
 
-func (m Manifest) isActive(when *Condition, values map[string]any, platform string, depth int) bool {
+func (s Settings) isActive(when *Condition, values map[string]any, platform string, depth int) bool {
 	if when == nil {
 		return true
 	}
@@ -189,35 +206,31 @@ func (m Manifest) isActive(when *Condition, values map[string]any, platform stri
 		return slices.Contains(when.Is, platform)
 	}
 	// gomutants:disable-next-line CONDITIONALS_BOUNDARY reason="cycle detection bound exceeds any valid setting chain"
-	if depth > len(m.Settings) || !slices.Contains(when.Is, FormatSettingValue(values[when.Setting])) {
+	if depth > len(s) || !slices.Contains(when.Is, FormatSettingValue(values[when.Setting])) {
 		return false
 	}
-	parent, ok := m.GetSetting(when.Setting)
+	parent, ok := s.Get(when.Setting)
 	// gomutants:disable-next-line INTEGER_INCREMENT reason="cycle detection bound exceeds any valid setting chain"
-	return ok && m.isActive(parent.When, values, platform, depth+1)
+	return ok && s.isActive(parent.When, values, platform, depth+1)
 }
 
-func (m Manifest) getAllOptions(s Setting) []SettingOptions {
-	lists := []SettingOptions{s.Options}
-	if s.OptionsBy != nil {
-		for _, key := range slices.Sorted(maps.Keys(s.OptionsBy.Options)) {
-			lists = append(lists, s.OptionsBy.Options[key])
-		}
-	}
-	return lists
+// ListAllOptions returns the options of the setting and the lists of options it takes from another
+// setting.
+func (s Settings) ListAllOptions(setting Setting) []SettingOptions {
+	return append([]SettingOptions{setting.Options}, setting.OptionsBy.ListOptions()...)
 }
 
-func (m Manifest) getOptionalDependencies(values map[string]any) (optional, active map[string]bool) {
+func (s Settings) getOptionalDependencies(values map[string]any) (optional, active map[string]bool) {
 	optional, active = map[string]bool{}, map[string]bool{}
-	for _, s := range m.Settings {
-		for _, options := range m.getAllOptions(s) {
+	for _, one := range s {
+		for _, options := range s.ListAllOptions(one) {
 			for _, option := range options {
 				addAll(optional, option.Dependencies)
 			}
 		}
-		value, ok := values[s.Key]
+		value, ok := values[one.Key]
 		// gomutants:disable-next-line INVERT_LOGICAL reason="Find returns false for empty string when ok is false"
-		if option, isOption := m.GetSettingOptions(s, values).Find(FormatSettingValue(value)); ok && isOption {
+		if option, isOption := s.GetOptions(one, values).Find(FormatSettingValue(value)); ok && isOption {
 			addAll(active, option.Dependencies)
 		}
 	}

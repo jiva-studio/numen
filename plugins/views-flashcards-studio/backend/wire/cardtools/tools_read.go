@@ -4,14 +4,36 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/format"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/cards"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/cards/deckedit"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/note"
 )
 
-func (t *Tools) addCardCurrentGet(registry *tools.Registry) error {
+// ReadTools are the tools that read: the card open in the review window, the card models of a vault,
+// one card model, and the cards of a deck.
+type ReadTools struct {
+	vaults      vaultSource
+	list        cards.List
+	read        cards.Read
+	getCardPage deckedit.GetCardPage
+}
+
+// NewReadTools looks up the vault of each call through getVault.
+func NewReadTools(
+	getVault func(domain.VaultID) host.VaultSelector, list cards.List, read cards.Read, getCardPage deckedit.GetCardPage,
+) *ReadTools {
+	return &ReadTools{vaults: getVault, list: list, read: read, getCardPage: getCardPage}
+}
+
+func (t *ReadTools) listAdds() []func(*tools.Registry) error {
+	return []func(*tools.Registry) error{t.addCardCurrentGet, t.addCardCardModelList, t.addCardCardModelRead, t.addCardRead}
+}
+
+func (t *ReadTools) addCardCurrentGet(registry *tools.Registry) error {
 	return tools.Add(registry, tools.Spec{
 		Name:  "card_current_get",
 		Title: "Get the open card",
@@ -36,7 +58,7 @@ type cardModelListOutput struct {
 	Total      int         `json:"total" jsonschema:"the number of card models in the vault; larger than the list length when the list is truncated at the limit"`
 }
 
-func (t *Tools) addCardCardModelList(registry *tools.Registry) error {
+func (t *ReadTools) addCardCardModelList(registry *tools.Registry) error {
 	return tools.Add(registry, tools.Spec{
 		Name:  "card_model_list",
 		Title: "List card models",
@@ -50,7 +72,7 @@ func (t *Tools) addCardCardModelList(registry *tools.Registry) error {
 	}, t.listCardCardModels)
 }
 
-func (t *Tools) listCardCardModels(ctx context.Context, in cardModelListInput) (cardModelListOutput, error) {
+func (t *ReadTools) listCardCardModels(ctx context.Context, in cardModelListInput) (cardModelListOutput, error) {
 	if in.Limit > maxCardModels {
 		return cardModelListOutput{}, fmt.Errorf("ask for at most %d card models at a time", maxCardModels)
 	}
@@ -58,11 +80,11 @@ func (t *Tools) listCardCardModels(ctx context.Context, in cardModelListInput) (
 	if in.Limit > 0 {
 		limit = in.Limit
 	}
-	v, err := t.getToolVault(ctx)
+	v, err := t.vaults.getVault(ctx)
 	if err != nil {
 		return cardModelListOutput{}, err
 	}
-	cardModels, count, err := t.cards.List.Execute(ctx, v, limit)
+	cardModels, count, err := t.list.Execute(ctx, v, limit)
 	if err != nil {
 		return cardModelListOutput{}, err
 	}
@@ -87,7 +109,7 @@ type cardModelReadOutput struct {
 	Fingerprint string         `json:"fingerprint" jsonschema:"pass to card_model_edit; a write against a changed card model is rejected"`
 }
 
-func (t *Tools) addCardCardModelRead(registry *tools.Registry) error {
+func (t *ReadTools) addCardCardModelRead(registry *tools.Registry) error {
 	return tools.Add(registry, tools.Spec{
 		Name:  "card_model_read",
 		Title: "Read a card model",
@@ -97,12 +119,12 @@ func (t *Tools) addCardCardModelRead(registry *tools.Registry) error {
 	}, t.readCardCardModel)
 }
 
-func (t *Tools) readCardCardModel(ctx context.Context, in cardModelReadInput) (cardModelReadOutput, error) {
-	v, err := t.getToolVault(ctx)
+func (t *ReadTools) readCardCardModel(ctx context.Context, in cardModelReadInput) (cardModelReadOutput, error) {
+	v, err := t.vaults.getVault(ctx)
 	if err != nil {
 		return cardModelReadOutput{}, err
 	}
-	s, err := t.cards.Read.ReadCardModel(ctx, v, in.Path)
+	s, err := t.read.ReadCardModel(ctx, v, in.Path)
 	if err != nil {
 		return cardModelReadOutput{}, err
 	}
@@ -142,7 +164,7 @@ type cardReadOutput struct {
 	Fingerprint string    `json:"fingerprint" jsonschema:"pass to a card write tool; a write against a changed deck is rejected"`
 }
 
-func (t *Tools) addCardRead(registry *tools.Registry) error {
+func (t *ReadTools) addCardRead(registry *tools.Registry) error {
 	return tools.Add(registry, tools.Spec{
 		Name:  "card_read",
 		Title: "Read cards",
@@ -156,7 +178,7 @@ func (t *Tools) addCardRead(registry *tools.Registry) error {
 	}, t.readCards)
 }
 
-func (t *Tools) readCards(ctx context.Context, in cardReadInput) (cardReadOutput, error) {
+func (t *ReadTools) readCards(ctx context.Context, in cardReadInput) (cardReadOutput, error) {
 	// The limit applies to the number of cards one call reads.
 	if in.CardID == "" && in.Limit > maxCards {
 		return cardReadOutput{}, fmt.Errorf("read at most %d cards at a time", maxCards)
@@ -165,11 +187,11 @@ func (t *Tools) readCards(ctx context.Context, in cardReadInput) (cardReadOutput
 	if limit <= 0 {
 		limit = maxCards
 	}
-	v, err := t.getToolVault(ctx)
+	v, err := t.vaults.getVault(ctx)
 	if err != nil {
 		return cardReadOutput{}, err
 	}
-	read, err := t.deckCards.GetCardPage.Execute(ctx, v, deckedit.Query{
+	read, err := t.getCardPage.Execute(ctx, v, deckedit.Query{
 		Path: in.Path, From: in.Offset, Limit: limit, CardID: in.CardID, Fields: in.Fields,
 	})
 	if err != nil {

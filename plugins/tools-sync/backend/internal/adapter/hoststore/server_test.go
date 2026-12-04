@@ -30,7 +30,7 @@ func newVault(t *testing.T) (*hoststore.State, synctest.Host, domain.VaultID) {
 func TestWriteLink_StoresTheAddressOfTheSyncServer(t *testing.T) {
 	state, host, id := newVault(t)
 
-	if err := state.WithServer("HTTPS://Sync.Numen.md:443/").WriteLink(t.Context(), id, vaultlink.Link{RemoteVaultID: "00"}); err != nil {
+	if err := hoststore.NewLinks(state.WithServer("HTTPS://Sync.Numen.md:443/")).WriteLink(t.Context(), id, vaultlink.Link{RemoteVaultID: "00"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -49,16 +49,16 @@ func TestWriteLink_StoresTheAddressOfTheSyncServer(t *testing.T) {
 
 func TestReadLink_AVaultLinkedWithAnotherSyncServerIsNotConnected(t *testing.T) {
 	state, _, id := newVault(t)
-	if err := state.WithServer(localServer).WriteLink(t.Context(), id, vaultlink.Link{RemoteVaultID: "00", ServerSeq: 12}); err != nil {
+	if err := hoststore.NewLinks(state.WithServer(localServer)).WriteLink(t.Context(), id, vaultlink.Link{RemoteVaultID: "00", ServerSeq: 12}); err != nil {
 		t.Fatal(err)
 	}
 
-	_, err := state.WithServer(publicServer).ReadLink(t.Context(), id)
+	_, err := hoststore.NewLinks(state.WithServer(publicServer)).ReadLink(t.Context(), id)
 
 	if !errors.Is(err, vaultlink.ErrOtherServer) || !errors.Is(err, vaultlink.ErrNotConnected) {
 		t.Errorf("ReadLink = %v, want ErrOtherServer, which is ErrNotConnected", err)
 	}
-	link, err := state.WithServer(localServer).ReadLink(t.Context(), id)
+	link, err := hoststore.NewLinks(state.WithServer(localServer)).ReadLink(t.Context(), id)
 	if err != nil || link.ServerSeq != 12 {
 		t.Errorf("ReadLink on the first server = %+v, %v, want the kept link at seq 12", link, err)
 	}
@@ -66,11 +66,11 @@ func TestReadLink_AVaultLinkedWithAnotherSyncServerIsNotConnected(t *testing.T) 
 
 func TestReadLink_ALinkWithNoSyncServerIsNotConnected(t *testing.T) {
 	state, _, id := newVault(t)
-	if err := state.WriteLink(t.Context(), id, vaultlink.Link{RemoteVaultID: "00"}); err != nil {
+	if err := hoststore.NewLinks(state).WriteLink(t.Context(), id, vaultlink.Link{RemoteVaultID: "00"}); err != nil {
 		t.Fatal(err)
 	}
 
-	_, err := state.WithServer(publicServer).ReadLink(t.Context(), id)
+	_, err := hoststore.NewLinks(state.WithServer(publicServer)).ReadLink(t.Context(), id)
 
 	if !errors.Is(err, vaultlink.ErrOtherServer) {
 		t.Errorf("ReadLink = %v, want ErrOtherServer", err)
@@ -79,11 +79,11 @@ func TestReadLink_ALinkWithNoSyncServerIsNotConnected(t *testing.T) {
 
 func TestUpdateLink_DoesNotChangeTheLinkOfAnotherSyncServer(t *testing.T) {
 	state, _, id := newVault(t)
-	if err := state.WithServer(localServer).WriteLink(t.Context(), id, vaultlink.Link{RemoteVaultID: "00", ServerSeq: 12}); err != nil {
+	if err := hoststore.NewLinks(state.WithServer(localServer)).WriteLink(t.Context(), id, vaultlink.Link{RemoteVaultID: "00", ServerSeq: 12}); err != nil {
 		t.Fatal(err)
 	}
 
-	err := state.WithServer(publicServer).UpdateLink(t.Context(), id, func(link *vaultlink.Link) error {
+	err := hoststore.NewLinks(state.WithServer(publicServer)).UpdateLink(t.Context(), id, func(link *vaultlink.Link) error {
 		link.ServerSeq = 0
 		return nil
 	})
@@ -91,7 +91,7 @@ func TestUpdateLink_DoesNotChangeTheLinkOfAnotherSyncServer(t *testing.T) {
 	if !errors.Is(err, vaultlink.ErrOtherServer) {
 		t.Errorf("UpdateLink = %v, want ErrOtherServer", err)
 	}
-	if link, err := state.WithServer(localServer).ReadLink(t.Context(), id); err != nil || link.ServerSeq != 12 {
+	if link, err := hoststore.NewLinks(state.WithServer(localServer)).ReadLink(t.Context(), id); err != nil || link.ServerSeq != 12 {
 		t.Errorf("link = %+v, %v, want seq 12 unchanged", link, err)
 	}
 }
@@ -99,15 +99,15 @@ func TestUpdateLink_DoesNotChangeTheLinkOfAnotherSyncServer(t *testing.T) {
 func TestReadJournal_SkipsTheJournalOfAnotherSyncServer(t *testing.T) {
 	state, _, _ := newVault(t)
 	journal := restore.Journal{Kind: restore.KindCatalog, Entries: [][]byte{[]byte("entry")}}
-	if err := state.WithServer(localServer).WriteJournal(t.Context(), journal); err != nil {
+	if err := hoststore.NewAccount(state.WithServer(localServer)).WriteJournal(t.Context(), journal); err != nil {
 		t.Fatal(err)
 	}
 
-	other, err := state.WithServer(publicServer).ReadJournal(t.Context(), restore.KindCatalog)
+	other, err := hoststore.NewAccount(state.WithServer(publicServer)).ReadJournal(t.Context(), restore.KindCatalog)
 	if err != nil || len(other.Entries) != 0 {
 		t.Errorf("journal of the new server = %d entries, %v, want none", len(other.Entries), err)
 	}
-	same, err := state.WithServer(localServer).ReadJournal(t.Context(), restore.KindCatalog)
+	same, err := hoststore.NewAccount(state.WithServer(localServer)).ReadJournal(t.Context(), restore.KindCatalog)
 	if err != nil || len(same.Entries) != 1 {
 		t.Errorf("journal of the first server = %d entries, %v, want 1", len(same.Entries), err)
 	}
@@ -123,11 +123,11 @@ func TestForgetVault_RemovesTheAbsentFileEntriesOfTheVault(t *testing.T) {
 	if err := host.GetAbsent(id).PutAbsentFiles(t.Context(), listed); err != nil {
 		t.Fatal(err)
 	}
-	if err := state.WithServer(localServer).WriteLink(t.Context(), id, vaultlink.Link{RemoteVaultID: "00"}); err != nil {
+	if err := hoststore.NewLinks(state.WithServer(localServer)).WriteLink(t.Context(), id, vaultlink.Link{RemoteVaultID: "00"}); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := state.WithServer(localServer).ForgetVault(t.Context(), id); err != nil {
+	if err := hoststore.NewLinks(state.WithServer(localServer)).ForgetVault(t.Context(), id); err != nil {
 		t.Fatal(err)
 	}
 

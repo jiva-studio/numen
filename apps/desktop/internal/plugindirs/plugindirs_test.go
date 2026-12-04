@@ -113,3 +113,14 @@ func TestPluginDiscoveryDevMode(t *testing.T) {
 		t.Fatalf("expected dev discovery to include %s, got %v", cwdPlugins, dirs)
 	}
 }
+
+func TestGetDirsSplitsAListOfPluginFolders(t *testing.T) {
+	first := filepath.Join(t.TempDir(), "first")
+	second := filepath.Join(t.TempDir(), "second")
+	t.Setenv("NUMEN_PLUGINS_PATH", first+string(os.PathListSeparator)+second)
+
+	dirs := GetDirs()
+	if len(dirs) < 2 || dirs[0] != first || dirs[1] != second {
+		t.Errorf("the folders searched first are %v, want %s and %s", dirs, first, second)
+	}
+}

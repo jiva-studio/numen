@@ -101,7 +101,7 @@ func TestSetLinkReplacesTheRecordOfATargetAndType(t *testing.T) {
 		t.Fatalf("links = %+v", n.Links)
 	}
 	got := n.Links[0]
-	if got.Role != domain.RoleJump || got.Marker != domain.MarkerArrow || got.Label != "" || got.Why != "" {
+	if got.Role != domain.RoleJump || got.Marker != domain.MarkerArrow || got.Label != "" || got.Note != "" {
 		t.Errorf("the record was not replaced whole: %+v", got)
 	}
 	if n.Links[1].Type != "preset" {

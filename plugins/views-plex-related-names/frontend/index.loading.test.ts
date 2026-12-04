@@ -48,7 +48,7 @@ const createGraph = (path: string): NoteGraph => ({
   related: [
     { path: 'notes/Rootstock list.md', title: 'Rootstock list', relation: 'child', type: 'note' },
   ],
-  connections: [],
+  noteConnections: [],
 })
 
 const setup = (initialSettings: Record<string, JsonValue> = {}) => {

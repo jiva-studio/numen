@@ -12,7 +12,7 @@ import {
   createConnectionClient,
   createContributionRpc,
   createFileRpc,
-  createFolderDialogRpc,
+  createFileDialogRpc,
   createIdentityClient,
   createIdentityRpc,
   createKeyFileClient,
@@ -59,7 +59,7 @@ export const createVaultClients = (transport: Transport) => {
     texts: createTextRpc(editor),
     search: createSearchRpc(createCallerTransport('search', transport)),
     vaultsService: createVaultsRpc(transport),
-    folderDialog: createFolderDialogRpc(transport),
+    fileDialog: createFileDialogRpc(transport),
     remoteVaults: createRemoteVaultRpc(transport),
   }
 }

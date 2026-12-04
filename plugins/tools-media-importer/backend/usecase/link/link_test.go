@@ -43,6 +43,7 @@ type sites struct {
 	started     chan struct{}
 	startedOnce sync.Once
 	gate        chan struct{}
+	sound       fetch.Copy
 }
 
 func (s *sites) CanCopy(address string) bool { return address == videoAddress }
@@ -89,6 +90,9 @@ func (s *sites) Download(_ context.Context, _ string, media fetch.Media, into io
 		return fetch.Copy{}, errors.New("the site hung up")
 	}
 	_, err := into.Write(rest)
+	if media == fetch.MediaAudio && s.sound.Extension != "" {
+		return s.sound, err
+	}
 	if media == fetch.MediaAudio {
 		return fetch.Copy{MediaType: "audio/mp4", Extension: ".m4a"}, err
 	}
@@ -101,7 +105,7 @@ type world struct {
 	texts *hosttest.Texts
 	queue *queuetest.Log
 	sites *sites
-	links *link.Links
+	links links
 	limit int64
 
 	isTextAutomatic atomic.Bool
@@ -114,7 +118,7 @@ func newWorld(t *testing.T) *world {
 		vault: vault, store: vault.Store(), texts: hosttest.NewTexts(vault.Vault().ID, pluginID),
 		queue: queuetest.NewLog(), sites: &sites{clip: bytes.Repeat([]byte("frame "), 1000)},
 	}
-	w.links = link.New(link.Host{PluginID: pluginID, GetVault: vaultsOf(vault), Store: foldersOf(vault), GetTexts: textsOf(w.texts), Queue: w.queue,
+	w.links = newLinks(link.Host{PluginID: pluginID, GetVault: vaultsOf(vault), Store: foldersOf(vault), GetTexts: textsOf(w.texts), Queue: w.queue,
 		Clock: newFakeClock(time.Unix(1_700_000_000, 0)), Entropy: random.Entropy{}},
 		func() ports.Fetcher { return w.sites },
 		func() fetch.Settings {
@@ -651,4 +655,25 @@ func newFakeClock(start time.Time) *clocktest.Fake {
 	source := new(clocktest.Fake)
 	source.Set(start)
 	return source
+}
+
+// links is the use cases of the package over one host, built as the service builds them.
+type links struct {
+	*link.Background
+	*link.Notes
+	*link.TextFetch
+	*link.MediaCopy
+	*link.MissingTexts
+	*link.Importer
+}
+
+func newLinks(h link.Host, fetcher func() ports.Fetcher, settings func() fetch.Settings) links {
+	work := link.NewBackground(h)
+	notes := link.NewNotes(h, work, fetcher)
+	texts := link.NewTextFetch(h, work, fetcher, settings)
+	copies := link.NewMediaCopy(h, work, fetcher, settings)
+	return links{
+		Background: work, Notes: notes, TextFetch: texts, MediaCopy: copies,
+		MissingTexts: link.NewMissingTexts(h, work, texts, settings), Importer: link.NewImporter(work, notes, texts, copies),
+	}
 }

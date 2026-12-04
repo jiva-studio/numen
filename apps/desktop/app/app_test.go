@@ -13,6 +13,7 @@ import (
 
 	"github.com/jiva-studio/numen/apps/desktop/internal/platform"
 	"github.com/jiva-studio/numen/apps/desktop/internal/shutdown"
+	"github.com/jiva-studio/numen/apps/desktop/internal/windowframe"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
 	windowdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/window"
@@ -164,7 +165,7 @@ func TestOpenInstallation(t *testing.T) {
 			RegistryPath: filepath.Join(dir, "vaults.json"),
 		},
 	}
-	displayed, err := openInstallation(t.Context(), cfg, makeTestServices(), "", &windowFrame{})
+	displayed, err := openInstallation(t.Context(), cfg, makeTestServices(), "", &windowframe.Frame{})
 	if err == nil {
 		t.Cleanup(func() {
 			if closeErr := displayed.opened.Close(); closeErr != nil {
@@ -175,43 +176,11 @@ func TestOpenInstallation(t *testing.T) {
 	}
 }
 
-func TestWindowFrame_UnconnectedAndDetach(t *testing.T) {
-	f := &windowFrame{}
-	f.ShowOpenTabs(windowdomain.OpenTabs{})
-
-	if _, ok, err := f.ChooseFolder(t.Context(), "Pick", ""); ok || !errors.Is(err, machine.ErrNoFolderDialog) {
-		t.Errorf("ChooseFolder() = (%v, %v), want (false, ErrNoFolderDialog)", ok, err)
-	}
-	if _, ok, err := f.ChooseFile(t.Context(), "Pick", "", nil); ok || !errors.Is(err, machine.ErrNoFolderDialog) {
-		t.Errorf("ChooseFile() = (%v, %v), want (false, ErrNoFolderDialog)", ok, err)
-	}
-	if _, ok, err := f.ChooseSaveFile(t.Context(), "Save", "note.md", nil); ok || !errors.Is(err, machine.ErrNoFolderDialog) {
-		t.Errorf("ChooseSaveFile() = (%v, %v), want (false, ErrNoFolderDialog)", ok, err)
-	}
-	if err := f.DetachTab(t.Context(), windowdomain.DetachedTab{ID: "t1"}); !errors.Is(err, errNoWindow) {
-		t.Errorf("DetachTab() without handler = %v, want errNoWindow", err)
-	}
-
-	var detached windowdomain.DetachedTab
-	f.detach = func(tab windowdomain.DetachedTab) error {
-		detached = tab
-		return nil
-	}
-	want := windowdomain.DetachedTab{ID: "t2"}
-	if err := f.DetachTab(t.Context(), want); err != nil {
-		t.Errorf("DetachTab() with handler = %v, want nil", err)
-	}
-	if detached.ID != want.ID {
-		t.Errorf("detached tab ID = %q, want %q", detached.ID, want.ID)
-	}
-}
-
 func TestApplicationAndWindows(t *testing.T) {
 	opened, _ := windowOn(t)
-	going := &vaultFlush{flush: opened.FlushPending, flushKeepOpen: opened.FlushPendingKeepOpen}
 	seq := shutdown.NewSequence()
 
-	application := makeApplication(opened, http.NotFoundHandler(), seq, going, visibility{})
+	application := makeApplication(opened, http.NotFoundHandler(), seq, visibility{})
 	if application == nil {
 		t.Fatal("makeApplication() returned nil")
 	}
@@ -229,8 +198,8 @@ func TestApplicationAndWindows(t *testing.T) {
 
 	tracker := newWindowTracker()
 	tracker.addWindow()
-	frame := &windowFrame{}
-	connectWindow(t.Context(), application, window, opened, frame, windowHooks{tracker: tracker, going: going})
+	frame := &windowframe.Frame{}
+	connectWindow(t.Context(), application, window, opened, frame, windowHooks{tracker: tracker})
 
 	frame.ShowOpenTabs(windowdomain.OpenTabs{
 		ActiveID: "a",
@@ -264,14 +233,13 @@ func TestApplicationAndWindows(t *testing.T) {
 // requested after the main window closed belong to the window still open.
 func TestTheWindowFrameMovesToAnOpenWindowWhenTheMainWindowCloses(t *testing.T) {
 	opened, _ := windowOn(t)
-	going := &vaultFlush{flush: opened.FlushPending, flushKeepOpen: opened.FlushPendingKeepOpen}
-	application := makeApplication(opened, http.NotFoundHandler(), shutdown.NewSequence(), going, visibility{})
+	application := makeApplication(opened, http.NotFoundHandler(), shutdown.NewSequence(), visibility{})
 	window := makeWindow(application, opened)
 	tracker := newWindowTracker()
 	tracker.addWindow()
-	frame := &windowFrame{}
-	connectWindow(t.Context(), application, window, opened, frame, windowHooks{tracker: tracker, going: going})
-	mainDialog := frame.dialog
+	frame := &windowframe.Frame{}
+	connectWindow(t.Context(), application, window, opened, frame, windowHooks{tracker: tracker})
+	_, mainDialog := frame.GetWindow()
 	before := map[any]bool{}
 	for _, w := range application.Window.GetAll() {
 		before[w] = true
@@ -292,13 +260,14 @@ func TestTheWindowFrameMovesToAnOpenWindowWhenTheMainWindowCloses(t *testing.T) 
 
 	window.HandleWindowEvent(uint(events.Common.WindowClosing))
 
-	if frame.window == window {
+	now, dialog := frame.GetWindow()
+	if now == window {
 		t.Fatal("the window frame still points at the main window after it closed")
 	}
-	if torn[0] != any(frame.window) {
-		t.Errorf("the window frame points at %v, want the torn-off window", frame.window)
+	if torn[0] != any(now) {
+		t.Errorf("the window frame points at %v, want the torn-off window", now)
 	}
-	if frame.dialog == mainDialog {
+	if dialog == mainDialog {
 		t.Error("the file dialogs still open over the main window after it closed")
 	}
 }

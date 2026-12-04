@@ -310,6 +310,25 @@ describe('a pointer that leaves', () => {
 
     expect(requested).toStrictEqual([[HEAT], [HEAT]])
   })
+
+  it('reads again after a vault change that came while a read was in flight', async () => {
+    vi.useFakeTimers()
+    const { show, requested, answers, host } = setup()
+    let late: (headings: NoteHeading[]) => void = () => undefined
+    answers.set(HEAT, new Promise<NoteHeading[]>((resolve) => (late = resolve)))
+    const wrapper = show(HEAT)
+    await rest(wrapper)
+
+    host.events.emitVaultChange({ paths: [HEAT] })
+    late(sections(3))
+    await settle()
+    await leave(wrapper)
+    answers.set(HEAT, [{ text: 'Fresh', level: 1, line: 2 }])
+    await rest(wrapper)
+
+    expect(requested).toStrictEqual([[HEAT], [HEAT]])
+    expect(getTexts(wrapper)).toStrictEqual(['Fresh'])
+  })
 })
 
 describe('the limit of the headings', () => {
@@ -450,6 +469,20 @@ describe('the wheel on the list', () => {
 
     expect(getTexts(wrapper)[0]).toBe('Section 1')
     expect(document.querySelectorAll('.headings__more')).toHaveLength(0)
+  })
+
+  it('fills every row of the window when a higher limit leaves fewer headings below it', async () => {
+    vi.useFakeTimers()
+    const { show, context } = setup({ [HEAT]: sections(9) }, { headingLimit: 4 })
+    const wrapper = show(HEAT)
+    await rest(wrapper)
+    for (let step = 0; step < 5; step++) await wheel(wrapper, 1)
+
+    context.setSetting('headingLimit', 8)
+    await settle()
+
+    expect(getTexts(wrapper)).toHaveLength(8)
+    expect(getTexts(wrapper).at(-1)).toBe('Section 9')
   })
 
   it('opens at the top each time the list is shown', async () => {

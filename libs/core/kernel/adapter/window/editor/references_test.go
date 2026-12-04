@@ -43,7 +43,7 @@ func TestTheRelatedNotesOfANoteTellWhichWayAReferenceIsLinked(t *testing.T) {
 			t.Errorf("%s is %v, want %v", path, got[path], w)
 		}
 	}
-	for _, c := range graphOf(t, related.Msg).GetConnections() {
+	for _, c := range graphOf(t, related.Msg).GetNoteConnections() {
 		if c.GetFirst() == "Entropy.md" || c.GetSecond() == "Entropy.md" || c.GetFirst() == "Work.md" || c.GetSecond() == "Work.md" {
 			t.Errorf("a reference has a connection record: %v", c)
 		}

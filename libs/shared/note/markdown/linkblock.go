@@ -114,8 +114,8 @@ func (d *Document) AddLink(add domain.Link) error {
 		next.Role = add.Role
 		next.Label = add.Label
 		next.Marker = add.Marker
-		if add.Why != "" {
-			next.Why = add.Why
+		if add.Note != "" {
+			next.Note = add.Note
 		}
 		if next == e.link {
 			return nil
@@ -312,8 +312,8 @@ func applyLinkChange(orig, change domain.Link) domain.Link {
 	if change.Type != "" {
 		next.Type = change.Type
 	}
-	if change.Why != "" {
-		next.Why = change.Why
+	if change.Note != "" {
+		next.Note = change.Note
 	}
 	if change.Label != "" {
 		next.Label = change.Label

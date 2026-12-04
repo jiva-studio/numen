@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -73,7 +74,7 @@ func TestStartAfterFailureResumesFromTheProgress(t *testing.T) {
 	if _, err := s.transcriber.Start(t.Context(), s.vault.Vault().ID, lecture); err != nil {
 		t.Fatal(err)
 	}
-	s.transcriber.wg.Wait()
+	s.transcriber.runs.Wait()
 
 	if starts := s.model.getSegmentStarts(); slices.Contains(starts, 0) {
 		t.Errorf("the recording was asked for segments from %v, want every run to resume from 1000", starts)
@@ -93,7 +94,7 @@ func TestBackgroundStartSkipsFailedPartialTranscript(t *testing.T) {
 	if _, err := s.transcriber.StartInBackground(t.Context(), s.vault.Vault().ID, lecture); err != nil {
 		t.Fatal(err)
 	}
-	s.transcriber.wg.Wait()
+	s.transcriber.runs.Wait()
 
 	if s.model.opened != 1 {
 		t.Errorf("the recording was opened %d times, want only by the failed run", s.model.opened)
@@ -169,5 +170,38 @@ func TestUnreadableStateFolderFailsTheStateOperations(t *testing.T) {
 	}
 	if err := store.appendBatch(ctx, "k", []transcript.Cue{{Text: "hi", From: 0, To: 100}}, 100); !errors.Is(err, errDisk) {
 		t.Errorf("appendBatch = %v, want errDisk", err)
+	}
+}
+
+func readProgressOrPanic(t *testing.T, store transcripts, key string) (ms int, err error) {
+	t.Helper()
+	defer func() {
+		if failure := recover(); failure != nil {
+			t.Fatalf("readProgress panicked: %v", failure)
+		}
+	}()
+	return store.readProgress(t.Context(), key)
+}
+
+func TestNegativeSizeInTheStateStartsTheTranscriptOver(t *testing.T) {
+	s := newScene(t)
+	key := getLectureKey()
+	s.store.WriteFile(key+".partial.jsonl", []byte(`{"text":"heard before\n","selector":{"t":[0,1]}}`+"\n"))
+	s.store.WriteFile(key+".state.json", []byte(`{"ms":500,"size":-5}`))
+
+	if ms, err := readProgressOrPanic(t, transcripts{store: s.store}, key); ms != 0 || err != nil {
+		t.Errorf("readProgress = (%d, %v), want (0, nil) for a state of negative size", ms, err)
+	}
+}
+
+func TestPartialTranscriptShorterThanItsStateStartsTheTranscriptOver(t *testing.T) {
+	s := newScene(t)
+	key := getLectureKey()
+	partial := []byte(`{"text":"heard before\n","selector":{"t":[0,1]}}` + "\n")
+	s.store.WriteFile(key+".partial.jsonl", partial)
+	s.store.WriteFile(key+".state.json", []byte(`{"ms":500,"size":`+strconv.Itoa(len(partial)*4)+`}`))
+
+	if ms, err := readProgressOrPanic(t, transcripts{store: s.store}, key); ms != 0 || err != nil {
+		t.Errorf("readProgress = (%d, %v), want (0, nil) for a partial transcript of %d bytes and a state of %d", ms, err, len(partial), len(partial)*4)
 	}
 }

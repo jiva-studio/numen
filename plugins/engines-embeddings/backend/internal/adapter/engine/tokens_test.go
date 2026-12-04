@@ -88,7 +88,7 @@ func TestE5TokensMatchHuggingFace(t *testing.T) {
 	}
 	handling := profile.GetHandling()
 	encoder := loadTestTokenizer(t, path)
-	e := &Embedder{encoder: encoder, window: profile.GetTokens()}
+	e := &Embedder{encoder: encoder, identity: model.ModelInfo{MaxTokens: profile.GetTokens()}}
 
 	roles := map[string]model.Role{"query": model.RoleQuery, "document": model.RoleDocument}
 	isCut := false
@@ -102,7 +102,7 @@ func TestE5TokensMatchHuggingFace(t *testing.T) {
 		if !slices.Equal(got, c.IDs) {
 			t.Errorf("%s %q: ids %v, want %v", c.Role, shortenText(c.Text), got, c.IDs)
 		}
-		isCut = isCut || len(c.IDs) == e.window
+		isCut = isCut || len(c.IDs) == e.getWindow()
 	}
 	if !isCut {
 		t.Error("no case fills the window of 512: the cut is not compared")
@@ -113,14 +113,14 @@ func TestE5TokensMatchHuggingFace(t *testing.T) {
 }
 
 func TestEmbedderReportsTokenizerVersionForUnigramTokenizer(t *testing.T) {
-	e := &Embedder{encoder: loadTestTokenizer(t, getE5TokenizerPath(t)), window: model.MaxChunkTokens}
+	e := &Embedder{encoder: loadTestTokenizer(t, getE5TokenizerPath(t)), identity: model.ModelInfo{MaxTokens: model.MaxChunkTokens}}
 	if e.GetTokenizerVersion() == "" {
 		t.Error("an embedder that reads E5 with the Unigram tokenizer reports no tokenizer version")
 	}
 }
 
 func TestEmbedderReportsNoTokenizerVersionForDelegatedBPETokenizer(t *testing.T) {
-	e := &Embedder{encoder: loadTestTokenizer(t, filepath.Join("testdata", "bpe.json")), window: model.MaxChunkTokens}
+	e := &Embedder{encoder: loadTestTokenizer(t, filepath.Join("testdata", "bpe.json")), identity: model.ModelInfo{MaxTokens: model.MaxChunkTokens}}
 	if got := e.GetTokenizerVersion(); got != "" {
 		t.Errorf("an embedder that reads a BPE model reports tokenizer version %q, want none", got)
 	}

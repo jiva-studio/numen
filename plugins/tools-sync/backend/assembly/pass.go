@@ -62,7 +62,7 @@ func newDeletionsDeps(deps PassDeps) deletions.Deps {
 
 // NewSyncVault returns the pass over one vault with the use cases of its steps over the dependencies.
 func NewSyncVault(deps PassDeps) *syncvault.SyncVault {
-	return NewSyncVaultReading(deps, share.NewReadShares(NewShareDeps(deps.Deps)))
+	return NewSyncVaultReading(deps, NewReadShares(deps.Deps))
 }
 
 // NewSyncVaultReading is NewSyncVault with shares as the way to read the shares of a vault at the start of a pass.

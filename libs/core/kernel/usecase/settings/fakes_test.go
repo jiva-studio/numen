@@ -85,6 +85,7 @@ type pluginHost struct {
 	updates  []string
 	checks   []string
 	profiles []string
+	latest   plugin.Performance
 	settings map[string]map[string]any
 	persist  plugin.PersistHandler
 	reason   error
@@ -108,6 +109,7 @@ func (h *pluginHost) SetPerformance(_ context.Context, performance plugin.Perfor
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.profiles = append(h.profiles, performance.Profile)
+	h.latest = performance
 }
 
 func (h *pluginHost) SetPersistHandler(handler plugin.PersistHandler) { h.persist = handler }
@@ -131,4 +133,15 @@ func (jsonCodec) Decode(text string) (any, error) {
 func (jsonCodec) Encode(value any) (string, error) {
 	encoded, err := json.Marshal(value)
 	return string(encoded), err
+}
+
+type hostFile struct {
+	read settingsdomain.HostSettings
+	err  error
+}
+
+func (f hostFile) ReadHostSettings() (settingsdomain.HostSettings, error) { return f.read, f.err }
+
+func getEightCores() machineOf {
+	return machineOf{LogicalCPUs: 8, PhysicalCPUs: 8, PerformanceCPUs: 8, TotalRAMMB: 16384}
 }

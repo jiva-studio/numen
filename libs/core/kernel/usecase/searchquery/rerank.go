@@ -46,7 +46,7 @@ type rerankResult struct {
 }
 
 func (rr reranker) score(ctx context.Context, in rerankInput) (rerankResult, error) {
-	rows, err := rr.rows.ListRows(settingsdomain.AppOwner, operationresult.OperationRerank)
+	rows, err := rr.rows.ListRows(settingsdomain.AppOwner, rerank.Operation)
 	if err != nil {
 		return rerankResult{}, err
 	}
@@ -91,14 +91,14 @@ func (rr reranker) scoreWith(ctx context.Context, row modelcall.Row, in rerankIn
 		return rerankResult{}, errUnavailable
 	}
 	recipe := operationresult.GetRerankRecipeHash(operationresult.RerankRecipe{
-		Fingerprint: resolved.Fingerprint, ProviderVersion: resolved.PluginVersion, Options: row.Options,
-		MaxRerankedBytes: rr.limits.MaxRerankedBytes,
+		Operation: rerank.Operation, Fingerprint: resolved.Fingerprint, ProviderVersion: resolved.PluginVersion,
+		Options: row.Options, MaxRerankedBytes: rr.limits.MaxRerankedBytes,
 	})
 	hashes := make([]string, len(in.texts))
 	for i, text := range in.texts {
 		hashes[i] = operationresult.GetRerankInputHash(in.query, in.instruction, text)
 	}
-	stored, err := rr.results.FindResults(ctx, operationresult.OperationRerank, recipe, hashes, rr.clock.Now())
+	stored, err := rr.results.FindResults(ctx, rerank.Operation, recipe, hashes, rr.clock.Now())
 	if err != nil {
 		return rerankResult{}, err
 	}
@@ -117,7 +117,7 @@ func (rr reranker) scoreWith(ctx context.Context, row modelcall.Row, in rerankIn
 	for _, i := range missing {
 		outputs[hashes[i]] = operationresult.EncodeScore(scores[i])
 	}
-	if err := rr.results.SaveResults(ctx, operationresult.OperationRerank, recipe, outputs, rr.clock.Now()); err != nil {
+	if err := rr.results.SaveResults(ctx, rerank.Operation, recipe, outputs, rr.clock.Now()); err != nil {
 		return rerankResult{}, err
 	}
 	return rerankResult{scores: scores, report: report}, nil
@@ -157,7 +157,7 @@ func (rr reranker) callBatch(ctx context.Context, row modelcall.Row, in rerankIn
 		return err
 	}
 	done, err := rr.calls.Call(ctx, settingsdomain.AppOwner, modelcall.Request{
-		Operation: operationresult.OperationRerank, Payload: payload,
+		Operation: rerank.Operation, Payload: payload,
 		Priority:  in.priority,
 		Preferred: &modelcall.PreferredRow{ConnectionID: row.ConnectionID, Options: row.Options, IsExclusive: true},
 	}, func([]byte) error { return nil })

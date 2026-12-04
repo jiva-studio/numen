@@ -30,14 +30,16 @@ func isTitleNamespace(key string) bool {
 	return false
 }
 
-// A Package is the package document, read down to what a reader needs.
+// A Package is the package document, read down to what a reader needs. MediaTypes is what the
+// manifest calls each file it names, by its path in the archive.
 type Package struct {
-	Title     string
-	base      string
-	Spine     []SpineItem
-	SpineStep int
-	NCX       string
-	Nav       string
+	Title      string
+	base       string
+	Spine      []SpineItem
+	SpineStep  int
+	NCX        string
+	Nav        string
+	MediaTypes map[string]string
 
 	Layout    Layout
 	Direction Direction
@@ -104,6 +106,7 @@ func readManifest(read *Package, doc *rawPackageDocument) map[string]manifestIte
 		}
 		pos := href.Resolve(read.base, entry.Href)
 		manifest[entry.ID] = manifestItem{path: pos, mediaType: entry.MediaType}
+		read.MediaTypes[pos] = entry.MediaType
 
 		switch {
 		case entry.MediaType == mediaNCX:
@@ -199,14 +202,15 @@ func Read(files map[string]*zip.File, opfPath string) (Package, error) {
 	}
 
 	read := Package{
-		Title:     "",
-		base:      path.Dir(opfPath),
-		Spine:     nil,
-		SpineStep: 0,
-		NCX:       "",
-		Nav:       "",
-		Layout:    Reflowable,
-		Direction: parseDirection(document.Spine.Direction),
+		Title:      "",
+		base:       path.Dir(opfPath),
+		Spine:      nil,
+		SpineStep:  0,
+		NCX:        "",
+		Nav:        "",
+		MediaTypes: map[string]string{},
+		Layout:     Reflowable,
+		Direction:  parseDirection(document.Spine.Direction),
 	}
 	readPackageMetadata(&read, &document)
 	manifest := readManifest(&read, &document)

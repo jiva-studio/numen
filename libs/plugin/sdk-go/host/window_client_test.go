@@ -71,20 +71,20 @@ func (h *windowHost) ReadOpenTabs(_ context.Context, req *connect.Request[v1.Hos
 	}), nil
 }
 
-func dialWindow(t *testing.T, h *windowHost) *host.Client {
+func dialWindow(t *testing.T, h *windowHost) *host.Host {
 	t.Helper()
 	mux := http.NewServeMux()
 	mux.Handle(numenv1connect.NewHostWindowServiceHandler(h))
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
-	return host.NewClient(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"})
+	return host.NewHost(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"})
 }
 
 func TestClientFocusesANoteAndReadsWhatTheHostFocused(t *testing.T) {
 	h := &windowHost{}
 	c := dialWindow(t, h)
 
-	got, err := c.FocusNote(t.Context(), "notes/Heron.md")
+	got, err := c.Window.FocusNote(t.Context(), "notes/Heron.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +101,7 @@ func TestClientSendsTheSpansInTheirOrder(t *testing.T) {
 	h := &windowHost{}
 	c := dialWindow(t, h)
 
-	if err := c.FocusFile(t.Context(), "library/Birds.pdf", []host.ByteSpan{{Start: 1500, Length: 80}, {Start: 400, Length: 700}}); err != nil {
+	if err := c.Window.FocusFile(t.Context(), "library/Birds.pdf", []host.ByteSpan{{Start: 1500, Length: 80}, {Start: 400, Length: 700}}); err != nil {
 		t.Fatal(err)
 	}
 	if len(h.focusRequests) != 1 {
@@ -119,7 +119,7 @@ func TestClientReadsTheOpenTabsWithThePlaceEachReaderReported(t *testing.T) {
 	h := &windowHost{}
 	c := dialWindow(t, h)
 
-	tabs, activeID, err := c.ReadOpenTabs(t.Context())
+	tabs, activeID, err := c.Window.ReadOpenTabs(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,16 +155,16 @@ func TestClientReturnsTheErrorsOfTheWindowCalls(t *testing.T) {
 			c := dialWindow(t, tc.h)
 			ctx := t.Context()
 
-			if _, err := c.FocusNote(ctx, "notes/Heron.md"); !errors.Is(err, tc.want) {
+			if _, err := c.Window.FocusNote(ctx, "notes/Heron.md"); !errors.Is(err, tc.want) {
 				t.Errorf("FocusNote got %v, want %v", err, tc.want)
 			}
-			if err := c.FocusFile(ctx, "library/Birds.pdf", nil); !errors.Is(err, tc.want) {
+			if err := c.Window.FocusFile(ctx, "library/Birds.pdf", nil); !errors.Is(err, tc.want) {
 				t.Errorf("FocusFile got %v, want %v", err, tc.want)
 			}
 			if errors.Is(tc.want, host.ErrNotExist) {
 				return
 			}
-			if _, _, err := c.ReadOpenTabs(ctx); !errors.Is(err, tc.want) {
+			if _, _, err := c.Window.ReadOpenTabs(ctx); !errors.Is(err, tc.want) {
 				t.Errorf("ReadOpenTabs got %v, want %v", err, tc.want)
 			}
 		})
@@ -175,7 +175,7 @@ func TestClientReturnsAnInvalidSpanAsTheHostRejectedIt(t *testing.T) {
 	h := &windowHost{status: connect.NewError(connect.CodeInvalidArgument, errors.New("highlight at most 8 places of one document"))}
 	c := dialWindow(t, h)
 
-	err := c.FocusFile(t.Context(), "library/Birds.pdf", []host.ByteSpan{{Start: -1, Length: 4}})
+	err := c.Window.FocusFile(t.Context(), "library/Birds.pdf", []host.ByteSpan{{Start: -1, Length: 4}})
 	if connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("got %v, want the invalid argument the host returned", err)
 	}

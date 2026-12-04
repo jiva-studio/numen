@@ -23,10 +23,14 @@ type LegalDocument struct {
 	URL   string
 }
 
-func (m Manifest) listLegalDocumentIssues() []error {
+// LegalDocuments are the legal documents a plugin is offered under.
+type LegalDocuments []LegalDocument
+
+// ListIssues returns every rule the legal documents break, one error each.
+func (l LegalDocuments) ListIssues() []error {
 	var issues []error
 	observed := map[string]bool{}
-	for _, one := range m.Legal {
+	for _, one := range l {
 		switch {
 		case !legalDocumentIDPattern.MatchString(one.ID):
 			issues = append(issues, newLegalDocumentIssue("id %q is not lowercase words joined by hyphens", one.ID))
