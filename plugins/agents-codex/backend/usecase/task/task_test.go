@@ -418,7 +418,11 @@ func TestAnswerEndsAfterAnOverlongOutputLine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = runner.Close() })
+	t.Cleanup(func() {
+		if err := runner.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	answered := make(chan error, 1)
@@ -431,8 +435,7 @@ func TestAnswerEndsAfterAnOverlongOutputLine(t *testing.T) {
 	case err = <-answered:
 	case <-time.After(10 * time.Second):
 		cancel()
-		<-answered
-		t.Fatal("Answer did not return within 10 s after the program wrote a line over the limit and kept writing")
+		t.Fatalf("Answer did not return within 10 s after the program wrote a line over the limit and kept writing; canceled, it returned %v", <-answered)
 	}
 	if err == nil || !strings.Contains(err.Error(), "too long") {
 		t.Errorf("Answer error = %v, want one that says the output line was too long", err)
