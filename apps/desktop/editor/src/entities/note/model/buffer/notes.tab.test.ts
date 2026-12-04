@@ -1039,7 +1039,7 @@ describe('a note that is no longer there', () => {
     expect(read.tab.editorText).toBe('theirs')
   })
 
-  it('keeps unsaved text of a deleted note when the file comes back', () => {
+  it('keeps unsaved text of a deleted note when its file is restored', () => {
     const back = transitionTab(applyMissingRead({ editorText: 'mine', since: 10 }), {
       kind: 'changed',
       paths: ['Note.md'],
