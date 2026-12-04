@@ -61,28 +61,27 @@ func (m Mask) Match(path string) bool {
 }
 
 func matchSegments(pattern, parts []string) bool {
-	if len(pattern) == 0 {
-		return len(parts) == 0
+	// next[j] is whether pattern[i+1:] matches parts[j:]; one row per pattern segment keeps ** linear.
+	next := make([]bool, len(parts)+1)
+	next[len(parts)] = true
+	for i := len(pattern) - 1; i >= 0; i-- {
+		current := make([]bool, len(parts)+1)
+		for j := len(parts); j >= 0; j-- {
+			switch {
+			case pattern[i] == anyFolders:
+				current[j] = next[j] || (j < len(parts) && current[j+1])
+			case j < len(parts):
+				current[j] = next[j+1] && isSegmentMatch(pattern[i], parts[j])
+			}
+		}
+		next = current
 	}
-	if pattern[0] == anyFolders {
-		return matchAnyFolders(pattern[1:], parts)
-	}
-	if len(parts) == 0 {
-		return false
-	}
-	if ok, err := pathpkg.Match(pattern[0], parts[0]); err != nil || !ok {
-		return false
-	}
-	return matchSegments(pattern[1:], parts[1:])
+	return next[0]
 }
 
-func matchAnyFolders(rest, parts []string) bool {
-	for skipped := 0; skipped <= len(parts); skipped++ {
-		if matchSegments(rest, parts[skipped:]) {
-			return true
-		}
-	}
-	return false
+func isSegmentMatch(pattern, part string) bool {
+	ok, err := pathpkg.Match(pattern, part)
+	return err == nil && ok
 }
 
 func (m Mask) getStaticFolder() []string {

@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 
+	"golang.org/x/text/unicode/norm"
+
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 )
 
@@ -89,7 +91,8 @@ func (i *Index) replaceTags(paths []string, found map[string][]string) bool {
 }
 
 func (i *Index) countTags(tags []string, step int) {
-	for _, tag := range tags {
+	for _, typed := range tags {
+		tag := norm.NFC.String(typed)
 		key := strings.ToLower(tag)
 		i.tags[key] += step
 		if i.tags[key] <= 0 {

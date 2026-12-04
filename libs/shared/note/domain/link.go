@@ -87,7 +87,8 @@ func ParseAddress(raw string) Address {
 	target = strings.TrimSuffix(target, "]]")
 
 	if alias := strings.IndexByte(target, '|'); alias >= 0 {
-		target = target[:alias]
+		// Inside a table the pipe of a wikilink is written \| so that it does not end the cell.
+		target = strings.TrimSuffix(target[:alias], `\`)
 	}
 	if fragment := strings.IndexByte(target, '#'); fragment >= 0 {
 		target = target[:fragment]

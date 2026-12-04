@@ -49,9 +49,9 @@ func Parse(ref domain.FileStat, raw []byte) domain.Note {
 
 func readFrontmatter(raw []byte) ([]byte, map[string]any, string) {
 	frontmatter, body, ok := splitFrontmatter(raw)
-	// gomutants:disable-next-line BRANCH_IF reason="when ok is false splitFrontmatter returns frontmatter nil and body equal to raw"
+	// gomutants:disable-next-line BRANCH_IF reason="when ok is false frontmatter is nil and the empty-frontmatter branch returns the same body"
 	if !ok {
-		return raw, nil, ""
+		return body, nil, ""
 	}
 	// gomutants:disable-next-line BRANCH_IF,INTEGER_DECREMENT reason="yaml.Unmarshal on whitespace-only bytes leaves parsed nil with no error"
 	if len(bytes.TrimSpace(frontmatter)) == 0 {
@@ -95,17 +95,15 @@ func parseNoteType(fm map[string]any) (domain.NoteType, string) {
 }
 
 func splitFrontmatter(raw []byte) (frontmatter, body []byte, ok bool) {
-	// A byte order mark is stripped for the comparison and kept in the body,
-	// because the body is what gets indexed and searched, not what gets parsed.
 	rest := bytes.TrimPrefix(raw, []byte("\xef\xbb\xbf"))
 
 	before, after0, ok := bytes.Cut(rest, []byte{'\n'})
 	// gomutants:disable-next-line CONDITIONALS_BOUNDARY,INTEGER_INCREMENT reason="at idx 0 rest[:0] is empty and fails isFrontmatterDelimiter on the next line"
 	if !ok {
-		return nil, raw, false
+		return nil, rest, false
 	}
 	if !isFrontmatterDelimiter(before) {
-		return nil, raw, false
+		return nil, rest, false
 	}
 
 	after := after0
@@ -130,7 +128,7 @@ func splitFrontmatter(raw []byte) (frontmatter, body []byte, ok bool) {
 		}
 		if !more {
 			// Unterminated block: not frontmatter at all.
-			return nil, raw, false
+			return nil, rest, false
 		}
 		scan = remainder
 	}
@@ -186,10 +184,12 @@ func parseHeading(text string) (level int, heading string, ok bool) {
 
 func trimClosingMarks(content string) string {
 	text := strings.TrimRight(content, " \t")
-	text = strings.TrimRight(text, "#")
-	text = strings.TrimRight(text, " \t")
-	if text == "" {
+	unmarked := strings.TrimRight(text, "#")
+	if unmarked == "" {
 		return content[:1]
+	}
+	if last := unmarked[len(unmarked)-1]; last == ' ' || last == '\t' {
+		return strings.TrimRight(unmarked, " \t")
 	}
 	return text
 }

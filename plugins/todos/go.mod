@@ -5,6 +5,7 @@ go 1.26.11
 require (
 	github.com/jiva-studio/numen/libs/plugin/sdk-go v0.0.0
 	github.com/jiva-studio/numen/libs/plugin/sdk-go/host v0.0.0
+	golang.org/x/text v0.43.0
 )
 
 require (

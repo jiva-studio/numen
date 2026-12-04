@@ -159,39 +159,56 @@ func (v *vaultTags) load(ctx context.Context, vault Vault, from changes.Source) 
 }
 
 func (v *vaultTags) apply(ctx context.Context, vault Vault, batch []host.FileChange) error {
-	var reread []host.FileChange
-	for _, change := range batch {
-		switch change.Event {
-		case host.EventFileRemoved:
-			delete(v.notes, change.SourceID)
-		case host.EventFileMoved:
-			if note, ok := v.notes[change.SourceID]; ok {
-				note.Path = change.Path
-				v.notes[change.SourceID] = note
-			}
-		case host.EventNoteFrontmatterChanged:
-			reread = append(reread, change)
+	order, paths := v.applyPathChanges(batch)
+	for part := range slices.Chunk(order, readPathLimit) {
+		named := make([]string, 0, len(part))
+		for _, id := range part {
+			named = append(named, paths[id])
 		}
-	}
-	for part := range slices.Chunk(reread, readPathLimit) {
-		paths := make([]string, 0, len(part))
-		for _, change := range part {
-			paths = append(paths, change.Path)
-		}
-		found, err := readTags(ctx, vault.Frontmatter, paths)
+		found, read, err := readTags(ctx, vault.Frontmatter, named)
 		if err != nil {
-			return fmt.Errorf("read the tags of %d notes: %w", len(paths), err)
+			return fmt.Errorf("read the tags of %d notes: %w", len(named), err)
 		}
-		for _, change := range part {
-			delete(v.notes, change.SourceID)
+		for _, id := range part {
+			if !read[id] {
+				// The note moved or was removed after the feed was read, and its new path is in a later batch.
+				return v.review(ctx, vault)
+			}
+			delete(v.notes, id)
 		}
 		maps.Copy(v.notes, found)
 	}
 	return write(ctx, vault.Store, v.notes)
 }
 
+func (v *vaultTags) applyPathChanges(batch []host.FileChange) ([]int64, map[int64]string) {
+	var order []int64
+	paths := map[int64]string{}
+	for _, change := range batch {
+		switch change.Event {
+		case host.EventFileRemoved:
+			delete(v.notes, change.SourceID)
+			delete(paths, change.SourceID)
+		case host.EventFileMoved:
+			if note, ok := v.notes[change.SourceID]; ok {
+				note.Path = change.Path
+				v.notes[change.SourceID] = note
+			}
+			if _, ok := paths[change.SourceID]; ok {
+				paths[change.SourceID] = change.Path
+			}
+		case host.EventNoteFrontmatterChanged:
+			if _, ok := paths[change.SourceID]; !ok {
+				order = append(order, change.SourceID)
+			}
+			paths[change.SourceID] = change.Path
+		}
+	}
+	return slices.DeleteFunc(order, func(id int64) bool { _, ok := paths[id]; return !ok }), paths
+}
+
 func (v *vaultTags) review(ctx context.Context, vault Vault) error {
-	notes, err := readTags(ctx, vault.Frontmatter, nil)
+	notes, _, err := readTags(ctx, vault.Frontmatter, nil)
 	if err != nil {
 		return fmt.Errorf("read the tags of the notes: %w", err)
 	}
@@ -199,21 +216,22 @@ func (v *vaultTags) review(ctx context.Context, vault Vault) error {
 	return write(ctx, vault.Store, v.notes)
 }
 
-func readTags(ctx context.Context, frontmatter Frontmatter, paths []string) (map[int64]tagfile.Note, error) {
-	notes := map[int64]tagfile.Note{}
+func readTags(ctx context.Context, frontmatter Frontmatter, paths []string) (map[int64]tagfile.Note, map[int64]bool, error) {
+	notes, read := map[int64]tagfile.Note{}, map[int64]bool{}
 	query := host.FrontmatterQuery{Paths: paths, Keys: []string{tags.FrontmatterKey}}
 	for {
 		page, err := frontmatter.ReadFrontmatter(ctx, query)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		for _, note := range page.Notes {
+			read[note.SourceID] = true
 			if found := tags.Parse(note.Values[tags.FrontmatterKey]); len(found) > 0 {
 				notes[note.SourceID] = tagfile.Note{Path: note.Path, Tags: found}
 			}
 		}
 		if page.NextPageToken == "" {
-			return notes, nil
+			return notes, read, nil
 		}
 		query.PageToken = page.NextPageToken
 	}

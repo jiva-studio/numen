@@ -199,17 +199,42 @@ func createWholeTextChunks(text string, divisions []division, s Sizes, l Legibil
 
 func createSmallChunks(text string, words []word, location string, s Sizes, l Legibility) []Chunk {
 	var out []Chunk
+	split := map[int]bool{}
 	for _, item := range getOverlappingRanges(len(words), s.Small, s.SmallOverlap) {
 		for _, piece := range splitAtLimit(text, words, item, s.Limit) {
 			c := getRangeChunk(words, piece, location)
 			body := c.ExtractText(text)
-			if utf8.RuneCountInString(body) > s.Limit || !isLegible(body, l) {
+			if utf8.RuneCountInString(body) <= s.Limit {
+				if isLegible(body, l) {
+					out = append(out, c)
+				}
 				continue
 			}
-			out = append(out, c)
+			if piece[1]-piece[0] > 1 || split[c.Start] {
+				continue
+			}
+			split[c.Start] = true
+			for _, part := range splitWordAtLimit(text, c, s.Limit) {
+				if isLegible(part.ExtractText(text), l) {
+					out = append(out, part)
+				}
+			}
 		}
 	}
 	return out
+}
+
+func splitWordAtLimit(text string, c Chunk, limit int) []Chunk {
+	var out []Chunk
+	start, runes := c.Start, 0
+	for i := range text[c.Start : c.Start+c.Length] {
+		if runes == limit {
+			out = append(out, Chunk{Start: start, Length: c.Start + i - start, Location: c.Location})
+			start, runes = c.Start+i, 0
+		}
+		runes++
+	}
+	return append(out, Chunk{Start: start, Length: c.Start + c.Length - start, Location: c.Location})
 }
 
 func enclose(large, small []Chunk) []Chunk {

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"gopkg.in/yaml.v3"
 )
@@ -212,6 +213,11 @@ func (d *Document) endLine(lines []int, node *yaml.Node, column int) int {
 	if node == nil || node.Line < 1 {
 		return 0
 	}
+	if node.Style&yaml.FlowStyle != 0 && (node.Kind == yaml.MappingNode || node.Kind == yaml.SequenceNode) {
+		if last, found := d.endLineOfFlow(lines, node); found {
+			return last
+		}
+	}
 	switch node.Kind {
 	case yaml.MappingNode:
 		return d.endLineOfMapping(lines, node)
@@ -357,4 +363,75 @@ func hasFlowStyle(node *yaml.Node) bool {
 		return true
 	}
 	return slices.ContainsFunc(node.Content, hasFlowStyle)
+}
+
+func (d *Document) endLineOfFlow(lines []int, node *yaml.Node) (int, bool) {
+	if node.Line >= len(lines) {
+		return 0, false
+	}
+	// yaml.Node counts columns in characters, not bytes.
+	pos := lines[node.Line-1]
+	for range node.Column - 1 {
+		_, size := utf8.DecodeRune(d.front[pos:])
+		pos += size
+	}
+	end, found := findFlowEnd(d.front, pos)
+	if !found {
+		return 0, false
+	}
+	line, _ := slices.BinarySearch(lines, end+1)
+	return line, true
+}
+
+func findFlowEnd(text []byte, start int) (int, bool) {
+	if start >= len(text) || (text[start] != '[' && text[start] != '{') {
+		return 0, false
+	}
+	depth := 0
+	for i := start; i < len(text); i++ {
+		switch text[i] {
+		case '[', '{':
+			depth++
+		case ']', '}':
+			depth--
+			if depth == 0 {
+				return i, true
+			}
+		case '"', '\'':
+			if isTokenStart(text, i) {
+				i = skipQuoted(text, i)
+			}
+		case '#':
+			if isTokenStart(text, i) {
+				i = skipLine(text, i)
+			}
+		}
+	}
+	return 0, false
+}
+
+func isTokenStart(text []byte, i int) bool {
+	return i == 0 || bytes.IndexByte([]byte("[{,: \t\r\n"), text[i-1]) >= 0
+}
+
+func skipQuoted(text []byte, open int) int {
+	quote := text[open]
+	for i := open + 1; i < len(text); i++ {
+		switch {
+		case quote == '"' && text[i] == '\\':
+			i++
+		case quote == '\'' && text[i] == '\'' && i+1 < len(text) && text[i+1] == '\'':
+			i++
+		case text[i] == quote:
+			return i
+		}
+	}
+	return len(text)
+}
+
+func skipLine(text []byte, from int) int {
+	if next := bytes.IndexByte(text[from:], '\n'); next >= 0 {
+		return from + next
+	}
+	return len(text)
 }
