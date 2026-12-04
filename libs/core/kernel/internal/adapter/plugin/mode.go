@@ -8,12 +8,13 @@ type Mode struct {
 	mu        sync.RWMutex
 	isSafe    bool
 	isClosed  bool
+	closedCh  chan struct{}
 	vaultPath string
 }
 
 // NewMode creates the mode of a host that is neither in safe mode nor shut down, with no vault.
 func NewMode() *Mode {
-	return &Mode{}
+	return &Mode{closedCh: make(chan struct{})}
 }
 
 // IsSafeMode reports whether the host operates in safe recovery mode.
@@ -28,6 +29,11 @@ func (m *Mode) IsClosed() bool {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	return m.isClosed
+}
+
+// GetClosedChan returns a channel closed when the host shuts down.
+func (m *Mode) GetClosedChan() <-chan struct{} {
+	return m.closedCh
 }
 
 // SetVaultPath sets the active vault root path for path traversal checks.
@@ -53,5 +59,8 @@ func (m *Mode) setSafe(enabled bool) {
 func (m *Mode) close() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if !m.isClosed {
+		close(m.closedCh)
+	}
 	m.isClosed = true
 }

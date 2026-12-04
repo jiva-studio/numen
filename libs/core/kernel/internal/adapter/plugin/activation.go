@@ -29,10 +29,11 @@ type activationPlugins interface {
 	getLaunch(p manifest.DiscoveredPlugin) supervision.Launch
 }
 
-// hostState reports whether the host is shut down or in safe mode.
+// hostState reports whether the host is shut down or in safe mode, and signals when it shuts down.
 type hostState interface {
 	IsClosed() bool
 	IsSafeMode() bool
+	GetClosedChan() <-chan struct{}
 }
 
 // startHold holds the set of plugins against a scan of the folders while a plugin starts.
@@ -60,6 +61,7 @@ type Activation struct {
 	config     configPusher
 	clock      machineport.Clock
 	requires   *Requirements
+	starts     *sharedStarts
 
 	startMu     sync.Mutex
 	handleStart func(pluginID string)
@@ -85,7 +87,7 @@ type ActivationDeps struct {
 func NewActivation(d ActivationDeps) *Activation {
 	return &Activation{
 		set: d.Set, enablement: d.Enablement, scan: d.Scan, mode: d.Mode, sups: d.Supervisors, processes: d.Processes,
-		failures: d.Failures, config: d.Config, clock: d.Clock, requires: d.Requirements,
+		failures: d.Failures, config: d.Config, clock: d.Clock, requires: d.Requirements, starts: newSharedStarts(),
 	}
 }
 
@@ -226,6 +228,8 @@ func (a *Activation) awaitActivation(
 	ctx context.Context, pluginID string, sup *lifecycle.Supervisor, lease lifecycle.Lease,
 ) (transport.Endpoint, bool, error) {
 	waitCh := sup.GetActivatingChan()
+	a.starts.join(waitCh)
+	defer a.starts.leave(waitCh)
 	select {
 	case <-ctx.Done():
 		return supervision.CreateNoEndpoint(), false, ctx.Err()
@@ -312,35 +316,96 @@ func (a *Activation) ensureActiveDuringDiscovery(
 	ctx context.Context, pluginID string, lease lifecycle.Lease,
 ) (transport.Endpoint, error) {
 	a.scan.holdStart()
-	defer a.scan.releaseStart()
+	start, endpoint, err := a.claimActivation(ctx, pluginID, lease)
+	if start == nil {
+		a.scan.releaseStart()
+		return endpoint, err
+	}
+	return a.runActivation(ctx, *start, lease)
+}
 
+type claimedStart struct {
+	plugin manifest.DiscoveredPlugin
+	sup    *lifecycle.Supervisor
+}
+
+func (a *Activation) claimActivation(
+	ctx context.Context, pluginID string, lease lifecycle.Lease,
+) (*claimedStart, transport.Endpoint, error) {
 	for {
 		p, sup, err := a.prepareSupervisor(pluginID)
 		if err != nil {
-			return supervision.CreateNoEndpoint(), err
+			return nil, supervision.CreateNoEndpoint(), err
 		}
 
 		claim := a.sups.Begin(pluginID, sup, lease, a.clock.Now())
 		if claim.Running {
-			return claim.Endpoint, nil
+			return nil, claim.Endpoint, nil
 		}
 		if !claim.Started {
 			endpoint, isDone, err := a.settlePluginInState(ctx, pluginID, sup, claim.State, lease)
 			if isDone {
-				return endpoint, err
+				return nil, endpoint, err
 			}
 			continue
 		}
 		if a.mode.IsClosed() {
 			sup.SetDormant(errHostClosed)
-			return supervision.CreateNoEndpoint(), errHostClosed
+			return nil, supervision.CreateNoEndpoint(), errHostClosed
 		}
 
-		return a.runActivation(ctx, p, sup, lease)
+		return &claimedStart{plugin: p, sup: sup}, supervision.CreateNoEndpoint(), nil
 	}
 }
 
-func (a *Activation) runActivation(
+type startResult struct {
+	endpoint transport.Endpoint
+	err      error
+}
+
+func (a *Activation) runActivation(ctx context.Context, start claimedStart, lease lifecycle.Lease) (transport.Endpoint, error) {
+	p, sup := start.plugin, start.sup
+	if err := ctx.Err(); err != nil {
+		a.failures.FailActivation(ctx, p.Manifest.ID, p.Manifest.Name, sup, err)
+		a.scan.releaseStart()
+		return supervision.CreateNoEndpoint(), err
+	}
+	key := sup.GetActivatingChan()
+	startCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	a.starts.begin(key, sup, cancel)
+	result := make(chan startResult, 1)
+	go func() {
+		defer a.scan.releaseStart()
+		defer cancel()
+		go cancelOnClose(startCtx, cancel, a.mode.GetClosedChan())
+		endpoint, err := a.startProcess(startCtx, p, sup, lease)
+		var releaseStarter func()
+		if err == nil {
+			releaseStarter = func() { a.sups.Release(p.Manifest.ID, endpoint.Token, lease, a.clock.Now()) }
+		}
+		a.starts.finish(key, releaseStarter)
+		result <- startResult{endpoint: endpoint, err: err}
+	}()
+
+	select {
+	case r := <-result:
+		a.starts.leave(key)
+		return r.endpoint, r.err
+	case <-ctx.Done():
+		a.starts.abandon(key)
+		return supervision.CreateNoEndpoint(), ctx.Err()
+	}
+}
+
+func cancelOnClose(ctx context.Context, cancel context.CancelFunc, closed <-chan struct{}) {
+	select {
+	case <-closed:
+		cancel()
+	case <-ctx.Done():
+	}
+}
+
+func (a *Activation) startProcess(
 	ctx context.Context, p manifest.DiscoveredPlugin, sup *lifecycle.Supervisor, lease lifecycle.Lease,
 ) (transport.Endpoint, error) {
 	launch := a.set.getLaunch(p)
