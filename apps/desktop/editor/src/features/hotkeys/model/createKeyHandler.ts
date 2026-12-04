@@ -3,6 +3,7 @@
  * declare.
  */
 import { COMMAND, type CommandTarget, type Values } from '@/shared/model/command'
+import { win } from '@numen/ui'
 import type { WindowTabs } from '@/entities/tab'
 
 /** What a key bound to a command of the application reaches. */
@@ -36,12 +37,15 @@ export function createAppKeyRunner(parts: AppKeyParts): (command: string, values
   }
 }
 
+const isModalOpen = (page: Document = win.document): boolean =>
+  page.querySelector('[aria-modal="true"]') !== null
+
 export function createKeyHandler(parts: KeyHandlerParts): (event: KeyboardEvent) => void {
   const { windowTabs } = parts
 
   /** The one handler of keys: the tabs first, then the registry of the keybindings. */
   return (event: KeyboardEvent) => {
-    if (event.defaultPrevented) return
+    if (event.defaultPrevented || isModalOpen()) return
     if (windowTabs.panes.onKeyPress(event)) return event.preventDefault()
     if (parts.handleShortcut(event, parts.getTarget, parts.runApp)) event.preventDefault()
   }
