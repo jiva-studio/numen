@@ -88,36 +88,42 @@ func (r records) readStoredState(ctx context.Context) (identitylib.State, error)
 	if err != nil {
 		return identitylib.State{}, fmt.Errorf("%w: the record does not fit its chain: %w", identitylib.ErrMalformed, err)
 	}
-	return r.takeChainKeys(ctx, state)
+	state, changed, err := takeChainKeys(state)
+	if err != nil {
+		return identitylib.State{}, err
+	}
+	if changed {
+		if err := r.writeRecord(ctx, state.Record); err != nil {
+			return identitylib.State{}, err
+		}
+	}
+	return state, nil
 }
 
-func (r records) takeChainKeys(ctx context.Context, state identitylib.State) (identitylib.State, error) {
+func takeChainKeys(state identitylib.State) (identitylib.State, bool, error) {
 	if state.Status != identitylib.StatusActive {
-		return state, nil
+		return state, false, nil
 	}
 	held, err := state.Record.Device.UnwrapAccountKeys(state.Record.Wrapped)
 	if err != nil {
-		return identitylib.State{}, fmt.Errorf("%w: the wrapped account keys do not open for the device: %w", identitylib.ErrMalformed, err)
+		return identitylib.State{}, false, fmt.Errorf("%w: the wrapped account keys do not open for the device: %w", identitylib.ErrMalformed, err)
 	}
 	if held.BoxPublicKey() == state.Chain.AccountBoxKey() {
-		return state, nil
+		return state, false, nil
 	}
 	wrapped, ok := state.Chain.GetWrappedFor(state.Record.Device.SignerKey())
 	if !ok {
-		return state, nil
+		return state, false, nil
 	}
 	keys, err := state.Record.Device.UnwrapAccountKeys(wrapped)
 	if err != nil {
-		return identitylib.State{}, fmt.Errorf("%w: the keys the chain wrapped for the device do not open: %w", identitylib.ErrMalformed, err)
+		return identitylib.State{}, false, fmt.Errorf("%w: the keys the chain wrapped for the device do not open: %w", identitylib.ErrMalformed, err)
 	}
 	if _, err := state.Chain.OpenKeyHistory(keys); err != nil {
-		return identitylib.State{}, fmt.Errorf("%w: the keys the chain wrapped for the device: %w", identitylib.ErrMalformed, err)
+		return identitylib.State{}, false, fmt.Errorf("%w: the keys the chain wrapped for the device: %w", identitylib.ErrMalformed, err)
 	}
 	state.Record.Wrapped = wrapped
-	if err := r.writeRecord(ctx, state.Record); err != nil {
-		return identitylib.State{}, err
-	}
-	return state, nil
+	return state, true, nil
 }
 
 func (r records) readChain(ctx context.Context) (identitylib.Chain, error) {
