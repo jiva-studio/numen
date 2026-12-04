@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"sync"
+	"syscall"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -62,7 +63,7 @@ func KillGroup(proc *os.Process) error {
 	delete(jobs.byPID, proc.Pid)
 	jobs.mu.Unlock()
 	if !ok {
-		if err := proc.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
+		if err := proc.Kill(); err != nil && !hasExited(err) {
 			return fmt.Errorf("kill process %d: %w", proc.Pid, err)
 		}
 		return nil
@@ -72,4 +73,10 @@ func KillGroup(proc *os.Process) error {
 		return errors.Join(fmt.Errorf("terminate the job object of process %d: %w", proc.Pid, err), windows.CloseHandle(job))
 	}
 	return windows.CloseHandle(job)
+}
+
+// os.Process answers a kill with EINVAL once Wait has released its handle, and TerminateProcess answers
+// ERROR_ACCESS_DENIED for a process that has exited.
+func hasExited(err error) bool {
+	return errors.Is(err, os.ErrProcessDone) || errors.Is(err, syscall.EINVAL) || errors.Is(err, windows.ERROR_ACCESS_DENIED)
 }
