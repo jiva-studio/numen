@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/usecase/calibration"
 )
 
 // ErrNotStarted is a call that reached the calibration before Start.
@@ -36,7 +37,7 @@ func NewSession() *Session {
 }
 
 // StartOver validates the hosts and starts the calibration over them with the clock.
-func (c *Session) StartOver(hosts Hosts, clk Clock) error {
+func (c *Session) StartOver(hosts Hosts, clk calibration.Clock) error {
 	if hosts.Floors.Search == nil || hosts.Floors.GetVault == nil || hosts.Floors.Store == nil || hosts.Queue == nil {
 		return errIncompleteHost
 	}

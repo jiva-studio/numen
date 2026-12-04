@@ -1,6 +1,7 @@
-// Package relevance decides the similarity a passage has to reach to answer a search by meaning,
-// measures it on a vault, and keeps the result in the host.
-package relevance
+// Package calibration measures where the model in use puts text about different things in a vault: the
+// similarities between note titles and the passages of other notes, and the floor a passage has to reach
+// above them to answer a search by meaning.
+package calibration
 
 import (
 	"context"
@@ -8,10 +9,10 @@ import (
 	"fmt"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/utf8text"
 )
 
 const (
@@ -152,7 +153,7 @@ func readTitles(ctx context.Context, notes host.NoteLookup) ([]noteTitle, error)
 func embedTitles(ctx context.Context, index host.SearchIndex, recipe string, titles []noteTitle) ([]host.SimilarityQuery, error) {
 	texts := make([]string, len(titles))
 	for i, title := range titles {
-		texts[i] = truncateText(title.text, host.MaxEmbeddedBytes)
+		texts[i] = utf8text.Truncate(title.text, host.MaxEmbeddedBytes)
 	}
 	embedded, err := index.EmbedTexts(ctx, texts)
 	switch {
@@ -170,17 +171,6 @@ func embedTitles(ctx context.Context, index host.SearchIndex, recipe string, tit
 		queries[i] = host.SimilarityQuery{Path: title.path, Vector: embedded.Vectors[i]}
 	}
 	return queries, nil
-}
-
-func truncateText(text string, limit int) string {
-	if len(text) <= limit {
-		return text
-	}
-	end := limit
-	for end > 0 && !utf8.RuneStart(text[end]) {
-		end--
-	}
-	return text[:end]
 }
 
 func collectNoise(queries []host.SimilarityQuery, sample host.SimilaritySample) ([]float64, int) {

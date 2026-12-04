@@ -1,3 +1,5 @@
+// Package relevance decides the similarity a passage has to reach to answer a search by meaning in a
+// vault, has the host apply it, and keeps what it was derived from.
 package relevance
 
 import (
@@ -9,6 +11,8 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/usecase/calibration"
+	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/utf8text"
 )
 
 // defaultFloor is the floor shown where the installation has no model to take one from. The host
@@ -37,7 +41,7 @@ type State struct {
 	AutomaticFloor float64
 	IsManual       bool
 	ManualFloor    float64
-	Calibration    *Calibration
+	Calibration    *calibration.Calibration
 }
 
 // ProbeResult is what a probe measured.
@@ -64,14 +68,14 @@ type Search struct {
 // Floors measures, sets and applies the search floor of the vaults.
 type Floors struct {
 	host       Host
-	calibrator Calibrator
+	calibrator calibration.Calibrator
 
 	mu sync.Mutex
 }
 
 // New returns the floors over the host, with measurements stamped by the clock.
-func New(h Host, clock Clock) *Floors {
-	return &Floors{host: h, calibrator: NewCalibrator(clock), mu: sync.Mutex{}}
+func New(h Host, clock calibration.Clock) *Floors {
+	return &Floors{host: h, calibrator: calibration.NewCalibrator(clock), mu: sync.Mutex{}}
 }
 
 // scope is the search, the notes and the records of one vault.
@@ -150,7 +154,7 @@ func getAutomaticFloor(record Record, applied host.SearchFloor) float64 {
 
 // Calibrate measures the vault and keeps the result. The host applies the measured floor unless the
 // person set one. A vault with too few notes is unchanged.
-func (f *Floors) Calibrate(ctx context.Context, vault domain.VaultID) (Outcome, State, error) {
+func (f *Floors) Calibrate(ctx context.Context, vault domain.VaultID) (calibration.Outcome, State, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	s := f.open(vault)
@@ -158,12 +162,12 @@ func (f *Floors) Calibrate(ctx context.Context, vault domain.VaultID) (Outcome, 
 	if err != nil {
 		return 0, State{}, fmt.Errorf("read the embedding state: %w", err)
 	}
-	outcome, calibration, err := f.calibrator.Calibrate(ctx, s.search.Index, s.notes, embedding)
+	outcome, measured, err := f.calibrator.Calibrate(ctx, s.search.Index, s.notes, embedding)
 	if err != nil {
 		return 0, State{}, err
 	}
-	if outcome == Calibrated {
-		if err := f.keep(ctx, s, embedding.Recipe, calibration); err != nil {
+	if outcome == calibration.Calibrated {
+		if err := f.keep(ctx, s, embedding.Recipe, measured); err != nil {
 			return 0, State{}, err
 		}
 	}
@@ -171,13 +175,13 @@ func (f *Floors) Calibrate(ctx context.Context, vault domain.VaultID) (Outcome, 
 	return outcome, state, err
 }
 
-func (f *Floors) keep(ctx context.Context, s scope, recipe string, calibration Calibration) error {
+func (f *Floors) keep(ctx context.Context, s scope, recipe string, measured calibration.Calibration) error {
 	record, _, err := s.records.Read(ctx, recipe)
 	if err != nil {
 		return err
 	}
 	record.Recipe = recipe
-	record.Calibration = &calibration
+	record.Calibration = &measured
 	if err := s.records.Write(ctx, record); err != nil {
 		return err
 	}
@@ -252,7 +256,7 @@ func (f *Floors) Probe(ctx context.Context, vault domain.VaultID, query string) 
 	if strings.TrimSpace(query) == "" {
 		return ProbeResult{BestSimilarity: 0, Floor: applied.Floor, DoesPass: false}, nil
 	}
-	embedded, err := s.search.Index.EmbedTexts(ctx, []string{truncateText(query, host.MaxEmbeddedBytes)})
+	embedded, err := s.search.Index.EmbedTexts(ctx, []string{utf8text.Truncate(query, host.MaxEmbeddedBytes)})
 	if err != nil {
 		return ProbeResult{}, fmt.Errorf("embed the query: %w", err)
 	}
@@ -291,10 +295,10 @@ func (f *Floors) Ensure(ctx context.Context, vault domain.VaultID) error {
 	if found && (record.IsManual || record.Calibration != nil) {
 		return apply(ctx, s, record)
 	}
-	outcome, calibration, err := f.calibrator.Calibrate(ctx, s.search.Index, s.notes, embedding)
+	outcome, measured, err := f.calibrator.Calibrate(ctx, s.search.Index, s.notes, embedding)
 	// gomutants:disable-next-line EXPRESSION_REMOVE reason="Failed calibration always returns a zero outcome."
-	if err != nil || outcome != Calibrated {
+	if err != nil || outcome != calibration.Calibrated {
 		return err
 	}
-	return f.keep(ctx, s, embedding.Recipe, calibration)
+	return f.keep(ctx, s, embedding.Recipe, measured)
 }

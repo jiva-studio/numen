@@ -7,6 +7,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/api"
+	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/usecase/calibration"
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/usecase/relevance"
 )
 
@@ -19,7 +20,7 @@ func convertError(err error) error {
 		return errNotMounted
 	case errors.Is(err, host.ErrInvalidFloor):
 		return server.NewAPIError(server.CodeInvalidArgument, err.Error())
-	case errors.Is(err, relevance.ErrRecipeChanged), errors.Is(err, host.ErrRecipeMismatch), errors.Is(err, host.ErrNoVault):
+	case errors.Is(err, calibration.ErrRecipeChanged), errors.Is(err, host.ErrRecipeMismatch), errors.Is(err, host.ErrNoVault):
 		return server.NewAPIError(server.CodeFailedPrecondition, err.Error())
 	case errors.Is(err, host.ErrNoSearchSource), errors.Is(err, host.ErrEmbeddingFailed), errors.Is(err, context.Canceled):
 		return server.NewAPIError(server.CodeUnavailable, err.Error())
@@ -55,7 +56,7 @@ func convertState(state relevance.State) api.GetFloorResponse {
 	return out
 }
 
-func convertCalibrate(outcome relevance.Outcome, state relevance.State) api.CalibrateFloorResponse {
+func convertCalibrate(outcome calibration.Outcome, state relevance.State) api.CalibrateFloorResponse {
 	return api.CalibrateFloorResponse{
 		Outcome: convertOutcome(outcome),
 		State:   convertState(state),
@@ -84,11 +85,11 @@ func convertSource(source relevance.Source) api.Source {
 	return api.SourceDefault
 }
 
-func convertOutcome(outcome relevance.Outcome) api.Outcome {
+func convertOutcome(outcome calibration.Outcome) api.Outcome {
 	switch outcome {
-	case relevance.Calibrated:
+	case calibration.Calibrated:
 		return api.OutcomeCalibrated
-	case relevance.TooFew:
+	case calibration.TooFew:
 		return api.OutcomeTooFew
 	}
 	return api.OutcomeTooFew

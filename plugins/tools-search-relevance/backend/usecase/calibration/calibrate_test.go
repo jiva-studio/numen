@@ -1,4 +1,4 @@
-package relevance_test
+package calibration_test
 
 import (
 	"context"
@@ -12,27 +12,27 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest/searchtest"
-	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/usecase/relevance"
+	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/usecase/calibration"
 )
 
-func calibrate(t *testing.T, search host.SearchIndex, vault host.NoteLookup) (relevance.Outcome, relevance.Calibration, error) {
+func calibrate(t *testing.T, search host.SearchIndex, vault host.NoteLookup) (calibration.Outcome, calibration.Calibration, error) {
 	t.Helper()
 	state, err := search.GetEmbeddingState(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	return relevance.NewCalibrator(newClock()).Calibrate(t.Context(), search, vault, state)
+	return calibration.NewCalibrator(newClock()).Calibrate(t.Context(), search, vault, state)
 }
 
 func TestCalibrateMeasuresTheNoise(t *testing.T) {
-	if relevance.Calibrated != 1 || relevance.TooFew != 2 {
-		t.Fatalf("outcomes %d and %d, want 1 and 2", relevance.Calibrated, relevance.TooFew)
+	if calibration.Calibrated != 1 || calibration.TooFew != 2 {
+		t.Fatalf("outcomes %d and %d, want 1 and 2", calibration.Calibrated, calibration.TooFew)
 	}
 	search, vault := newHost(0)
 	fill(search, vault, 25, sampledChunksOf(60, 3))
 
 	outcome, got, err := calibrate(t, search, vault)
-	if err != nil || outcome != relevance.Calibrated {
+	if err != nil || outcome != calibration.Calibrated {
 		t.Fatalf("got %v, %v", outcome, err)
 	}
 	// Every pair has similarity 0.5, so the median is 0.5 and the spread is the minimum.
@@ -87,7 +87,7 @@ func TestCalibrateHasTooFewToMeasure(t *testing.T) {
 			search, vault := newHost(0)
 			fill(search, vault, tc.titles, tc.chunks)
 			outcome, _, err := calibrate(t, search, vault)
-			if err != nil || outcome != relevance.TooFew {
+			if err != nil || outcome != calibration.TooFew {
 				t.Fatalf("got %v, %v, want TooFew", outcome, err)
 			}
 			if batches := search.EmbeddedBatches(); len(batches) != 0 {
@@ -101,7 +101,7 @@ func TestCalibrateThresholdsAreInclusive(t *testing.T) {
 	search, vault := newHost(0)
 	fill(search, vault, 20, sampledChunksOf(50, 2))
 	outcome, _, err := calibrate(t, search, vault)
-	if err != nil || outcome != relevance.Calibrated {
+	if err != nil || outcome != calibration.Calibrated {
 		t.Errorf("20 titles and 50 passages over 2 sources gave %v, %v, want Calibrated", outcome, err)
 	}
 }
@@ -116,13 +116,13 @@ func TestCalibrateCountsOnlyTitlesThatGotAVector(t *testing.T) {
 	})
 	fill(search, vault, 20, sampledChunksOf(60, 3))
 	outcome, _, err := calibrate(t, search, vault)
-	if err != nil || outcome != relevance.TooFew {
+	if err != nil || outcome != calibration.TooFew {
 		t.Errorf("got %v, %v, want TooFew", outcome, err)
 	}
 
 	fill(search, vault, 21, sampledChunksOf(60, 3))
 	outcome, got, err := calibrate(t, search, vault)
-	if err != nil || outcome != relevance.Calibrated || got.QueryCount != 20 {
+	if err != nil || outcome != calibration.Calibrated || got.QueryCount != 20 {
 		t.Errorf("21 titles with one empty vector gave %v, %+v, %v, want Calibrated with 20 queries", outcome, got, err)
 	}
 }
@@ -183,7 +183,7 @@ func TestCalibrateSamplesAtMostTwoHundredNonBlankTitles(t *testing.T) {
 	}
 
 	outcome, got, err := calibrate(t, search, lookup)
-	if err != nil || outcome != relevance.Calibrated || got.QueryCount != 200 {
+	if err != nil || outcome != calibration.Calibrated || got.QueryCount != 200 {
 		t.Fatalf("got %v, %+v, %v, want 200 queries", outcome, got, err)
 	}
 	batch := search.EmbeddedBatches()[0]
@@ -207,7 +207,7 @@ func TestCalibrateSamplesAtMostTwoHundredNonBlankTitles(t *testing.T) {
 			return refs, nil
 		},
 	}
-	if outcome, _, err := calibrate(t, search, exactBatchLookup); err != nil || outcome != relevance.Calibrated {
+	if outcome, _, err := calibrate(t, search, exactBatchLookup); err != nil || outcome != calibration.Calibrated {
 		t.Errorf("200 paths with 20 titles gave %v, %v", outcome, err)
 	}
 
@@ -227,7 +227,7 @@ func TestCalibrateSamplesAtMostTwoHundredNonBlankTitles(t *testing.T) {
 			return refs, nil
 		},
 	}
-	if outcome, _, err := calibrate(t, search, fullFirstBatchLookup); err != nil || outcome != relevance.Calibrated {
+	if outcome, _, err := calibrate(t, search, fullFirstBatchLookup); err != nil || outcome != calibration.Calibrated {
 		t.Errorf("210 titled paths gave %v, %v", outcome, err)
 	}
 }
@@ -253,7 +253,7 @@ func TestCalibrateClipsALongTitleAtTheEmbeddingLimit(t *testing.T) {
 	}
 
 	outcome, _, err := calibrate(t, search, lookup)
-	if err != nil || outcome != relevance.Calibrated {
+	if err != nil || outcome != calibration.Calibrated {
 		t.Fatalf("got %v, %v", outcome, err)
 	}
 	embedded := search.EmbeddedBatches()[0]
@@ -332,8 +332,8 @@ func TestCalibrateKeepsNothingWhenTheModelChangesDuringTheRun(t *testing.T) {
 			}
 			changing := changingSearch{SearchIndex: search, answer: tc.answer, sample: tc.sample}
 
-			outcome, got, err := relevance.NewCalibrator(newClock()).Calibrate(t.Context(), changing, vault, state)
-			if !errors.Is(err, relevance.ErrRecipeChanged) {
+			outcome, got, err := calibration.NewCalibrator(newClock()).Calibrate(t.Context(), changing, vault, state)
+			if !errors.Is(err, calibration.ErrRecipeChanged) {
 				t.Errorf("got %v, want ErrRecipeChanged", err)
 			}
 			if tc.wantMismatch && !errors.Is(err, host.ErrRecipeMismatch) {
@@ -357,7 +357,7 @@ func TestCalibrateKeepsNothingWhenTheModelChangesDuringTheRun(t *testing.T) {
 			return host.SimilaritySample{ChunkCount: 10, SourceCount: 3, Rows: make([][]float64, len(queries))}, nil
 		},
 	}
-	if outcome, _, err := relevance.NewCalibrator(newClock()).Calibrate(t.Context(), shrinking, vault, state); err != nil || outcome != relevance.TooFew {
+	if outcome, _, err := calibration.NewCalibrator(newClock()).Calibrate(t.Context(), shrinking, vault, state); err != nil || outcome != calibration.TooFew {
 		t.Errorf("shrunk sample gave %v, %v, want TooFew", outcome, err)
 	}
 }
@@ -412,7 +412,7 @@ func TestCalibrateReportsTheFailuresOfTheHost(t *testing.T) {
 				t.Fatal(err)
 			}
 			idx, notes := tc.set(search, vault)
-			outcome, _, err := relevance.NewCalibrator(newClock()).Calibrate(t.Context(), idx, notes, state)
+			outcome, _, err := calibration.NewCalibrator(newClock()).Calibrate(t.Context(), idx, notes, state)
 			if outcome != 0 || !errors.Is(err, tc.want) {
 				t.Errorf("got outcome %v, err %v, want 0 and %v", outcome, err, tc.want)
 			}
@@ -437,7 +437,7 @@ func TestCalibrateStopsWhenTheContextEnds(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, _, err := relevance.NewCalibrator(newClock()).Calibrate(ctx, search, vault, state); !errors.Is(err, context.Canceled) {
+	if _, _, err := calibration.NewCalibrator(newClock()).Calibrate(ctx, search, vault, state); !errors.Is(err, context.Canceled) {
 		t.Errorf("got %v, want the cancellation", err)
 	}
 }

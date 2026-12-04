@@ -58,14 +58,6 @@ func fill(search *searchtest.Search, vault *hosttest.Vault, notes int, chunks []
 	search.SetProgress(int64(len(chunks)), int64(len(chunks)))
 }
 
-func sum(counts []int) int {
-	total := 0
-	for _, count := range counts {
-		total += count
-	}
-	return total
-}
-
 func abs(x float64) float64 {
 	if x < 0 {
 		return -x

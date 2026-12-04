@@ -13,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest/searchtest"
+	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/usecase/calibration"
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/usecase/relevance"
 )
 
@@ -148,18 +149,18 @@ func TestTheSamplesOfTheCoreGiveTheSameFloorInThePlugin(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			outcome, got, err := relevance.NewCalibrator(newClock()).Calibrate(t.Context(), search, vault, state)
+			outcome, got, err := calibration.NewCalibrator(newClock()).Calibrate(t.Context(), search, vault, state)
 			if err != nil {
 				t.Fatal(err)
 			}
 			want := fixture.Expected
 			if want.Outcome == "too-few" {
-				if outcome != relevance.TooFew {
+				if outcome != calibration.TooFew {
 					t.Fatalf("outcome %v, want TooFew", outcome)
 				}
 				return
 			}
-			if outcome != relevance.Calibrated {
+			if outcome != calibration.Calibrated {
 				t.Fatalf("outcome %v, want Calibrated", outcome)
 			}
 			const tolerance = 1e-9
@@ -190,7 +191,7 @@ func TestTheFloorOfTheCoreIsStoredByTheFloorsOfThePlugin(t *testing.T) {
 			floors := relevance.New(relevance.Host{Search: searchOf(search), GetVault: func(id domain.VaultID) host.NoteLookup { return vault.With(id) }, Store: foldersOf(vault)}, newClock())
 
 			outcome, state, err := floors.Calibrate(t.Context(), "")
-			if err != nil || outcome != relevance.Calibrated {
+			if err != nil || outcome != calibration.Calibrated {
 				t.Fatalf("got %v, %v", outcome, err)
 			}
 			stored, found := search.GetStoredFloor(modelRecipe)

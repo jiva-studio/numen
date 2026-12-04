@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/api"
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/internal/adapter/floorrecords"
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/internal/adapter/hostclient"
+	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/usecase/calibration"
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/usecase/relevance"
 )
 
@@ -24,7 +25,7 @@ type Hosts = relevance.Hosts
 // App is the backend of the plugin. NewApp makes one.
 type App struct {
 	open     func() (Hosts, error)
-	clock    relevance.Clock
+	clock    calibration.Clock
 	releaser process.Releaser
 
 	calibration *relevance.Session
