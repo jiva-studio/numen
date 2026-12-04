@@ -60,7 +60,8 @@ func OpenForWriting(root string, opts vaultconfig.Options) (*VaultWriter, error)
 const newFileMode fs.FileMode = 0o644
 
 // Write replaces a note. A baseline that is not the zero stat must have the hash of the note on disk, read at
-// the write, or the write changes nothing and returns edit.ErrStale.
+// the write, or the write changes nothing and returns edit.ErrStale. A note with other hard links is written in
+// place to keep the links, which a crash during the write can leave cut short.
 func (w *VaultWriter) Write(ctx context.Context, path string, content []byte, stat domain.FileStat) (vault.WriteResult, error) {
 	return replacement{vault: w, isWritable: w.isWritableNote}.write(ctx, path, content, stat)
 }

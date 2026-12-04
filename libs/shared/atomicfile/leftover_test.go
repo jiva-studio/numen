@@ -31,7 +31,7 @@ func TestRemoveLeftoverDeletesTheCopyOfAWriteThatDidNotFinish(t *testing.T) {
 	}
 }
 
-func TestIsTempNameKnowsTheNameOfACopy(t *testing.T) {
+func TestGetTempTargetReadsTheTargetOfACopy(t *testing.T) {
 	file, name, err := createTempFile(openTestRoot(t, t.TempDir()), ".", getTempPattern("Nile.md"), getRandomSuffix)
 	if err != nil {
 		t.Fatal(err)
@@ -39,11 +39,11 @@ func TestIsTempNameKnowsTheNameOfACopy(t *testing.T) {
 	if err := file.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if !IsTempName(name) {
-		t.Errorf("%s, the name of a copy, is not known as one", name)
+	if target, ok := GetTempTarget(name); !ok || target != "Nile.md" {
+		t.Errorf("%s, the name of a copy, gives the target %q (%v)", name, target, ok)
 	}
 	for _, other := range []string{"Nile.md", ".Nile.md", ".Nile.md.draft", ".2718281828", "Nile.md.2718281828", ".Nile.md.99999999999"} {
-		if IsTempName(other) {
+		if _, ok := GetTempTarget(other); ok {
 			t.Errorf("%s is taken for the name of a copy", other)
 		}
 	}
