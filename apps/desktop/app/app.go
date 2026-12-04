@@ -12,6 +12,7 @@ import (
 	"path"
 	"runtime"
 	"runtime/debug"
+	"sync"
 
 	"github.com/jiva-studio/numen/apps/desktop/internal/folderdialog"
 	"github.com/jiva-studio/numen/apps/desktop/internal/frame"
@@ -84,7 +85,7 @@ func Run(opt *Options) error {
 	if opt.Debug.isServingHTTP() {
 		return err
 	}
-	if dialogErr := failWithDialog(cfg, err); dialogErr != nil {
+	if dialogErr := ShowStartFailure(cfg, err); dialogErr != nil {
 		return errors.Join(err, dialogErr)
 	}
 	return err
@@ -198,13 +199,12 @@ func run(cfg container.Config, services platform.Installation, vault string, sca
 	app.Menu.SetApplicationMenu(makeApplicationMenu(runtime.GOOS))
 	window = makeWindow(app, installation)
 	tracker.addWindow()
-	connectWindow(ctx, app, window, installation, frame, windowHooks{tracker: tracker, going: going})
-
 	window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
 		if !handleWindowClosing(ctx, tracker, going, observed, installation.WaitForFlush, window.Close) {
 			event.Cancel()
 		}
 	})
+	connectWindow(ctx, app, window, installation, frame, windowHooks{tracker: tracker, going: going})
 
 	return app.Run()
 }
@@ -318,39 +318,64 @@ type windowHooks struct {
 
 // windowFrame is the application window around the editor: it titles the main window after the open tabs and
 // opens a window of its own for a torn-off tab. It is made before the editor opens and is given the windows
-// by connectWindow, so it does nothing until then.
+// by connectWindow, so it does nothing until then. When the window it titles closes, it moves to a window
+// still open.
 type windowFrame struct {
+	mu     sync.Mutex
 	window *application.WebviewWindow
 	opened *editor.Installation
 	dialog *folderdialog.Dialog
 	detach func(tab windowdomain.DetachedTab) error
 }
 
+func (f *windowFrame) getWindow() (*application.WebviewWindow, *folderdialog.Dialog) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.window, f.dialog
+}
+
+func (f *windowFrame) moveFrom(app *application.App, closing *application.WebviewWindow) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.window != closing {
+		return
+	}
+	for _, one := range app.Window.GetAll() {
+		if open, isWebview := one.(*application.WebviewWindow); isWebview && open != closing {
+			f.window, f.dialog = open, folderdialog.New(open)
+			return
+		}
+	}
+}
+
 func (f *windowFrame) ShowOpenTabs(open windowdomain.OpenTabs) {
-	if f.window != nil {
-		f.window.SetTitle(getWindowTitle(f.opened.GetCurrentVault(), open))
+	if window, _ := f.getWindow(); window != nil {
+		window.SetTitle(getWindowTitle(f.opened.GetCurrentVault(), open))
 	}
 }
 
 func (f *windowFrame) ChooseFolder(ctx context.Context, title, startingAt string) (string, bool, error) {
-	if f.dialog == nil {
+	_, dialog := f.getWindow()
+	if dialog == nil {
 		return "", false, machine.ErrNoFolderDialog
 	}
-	return f.dialog.ChooseFolder(ctx, title, startingAt)
+	return dialog.ChooseFolder(ctx, title, startingAt)
 }
 
 func (f *windowFrame) ChooseFile(ctx context.Context, title, startingAt string, accept []string) (string, bool, error) {
-	if f.dialog == nil {
+	_, dialog := f.getWindow()
+	if dialog == nil {
 		return "", false, machine.ErrNoFolderDialog
 	}
-	return f.dialog.ChooseFile(ctx, title, startingAt, accept)
+	return dialog.ChooseFile(ctx, title, startingAt, accept)
 }
 
 func (f *windowFrame) ChooseSaveFile(ctx context.Context, title, name string, accept []string) (string, bool, error) {
-	if f.dialog == nil {
+	_, dialog := f.getWindow()
+	if dialog == nil {
 		return "", false, machine.ErrNoFolderDialog
 	}
-	return f.dialog.ChooseSaveFile(ctx, title, name, accept)
+	return dialog.ChooseSaveFile(ctx, title, name, accept)
 }
 
 func (f *windowFrame) DetachTab(_ context.Context, tab windowdomain.DetachedTab) error {
@@ -361,7 +386,8 @@ func (f *windowFrame) DetachTab(_ context.Context, tab windowdomain.DetachedTab)
 }
 
 func detachTab(
-	ctx context.Context, app *application.App, opened *editor.Installation, hooks windowHooks, tab windowdomain.DetachedTab,
+	ctx context.Context, app *application.App, opened *editor.Installation, frame *windowFrame, hooks windowHooks,
+	tab windowdomain.DetachedTab,
 ) error {
 	hooks.tracker.addWindow()
 	secWindow := makeSecondaryWindow(app, opened, tab)
@@ -374,22 +400,35 @@ func detachTab(
 			event.Cancel()
 		}
 	})
+	moveFrameOnClose(app, secWindow, frame)
 	secWindow.OnWindowEvent(events.Common.WindowFilesDropped, func(event *application.WindowEvent) {
 		importDroppedFiles(ctx, opened, event)
 	})
 	return nil
 }
 
+// moveFrameOnClose moves the frame in a hook and not in a listener: a listener runs on its own goroutine after
+// the window is gone, and a title or dialog requested meanwhile would go to the destroyed window. A hook runs
+// after the hooks registered before it, so a close they cancel leaves the frame in place.
+func moveFrameOnClose(app *application.App, window *application.WebviewWindow, frame *windowFrame) {
+	window.RegisterHook(events.Common.WindowClosing, func(*application.WindowEvent) {
+		frame.moveFrom(app, window)
+	})
+}
+
 var errNoWindow = errors.New("the application has no window to open")
 
+// connectWindow gives the frame the main window. A closing hook the caller registers on the window before this
+// call decides whether the window closes before the frame leaves it.
 func connectWindow(
 	ctx context.Context, app *application.App, window *application.WebviewWindow, opened *editor.Installation,
 	frame *windowFrame, hooks windowHooks,
 ) {
 	*frame = windowFrame{
 		window: window, opened: opened, dialog: folderdialog.New(window),
-		detach: func(tab windowdomain.DetachedTab) error { return detachTab(ctx, app, opened, hooks, tab) },
+		detach: func(tab windowdomain.DetachedTab) error { return detachTab(ctx, app, opened, frame, hooks, tab) },
 	}
+	moveFrameOnClose(app, window, frame)
 
 	window.OnWindowEvent(events.Common.WindowFilesDropped, func(event *application.WindowEvent) {
 		importDroppedFiles(ctx, opened, event)

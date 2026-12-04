@@ -19,7 +19,9 @@ import (
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 )
 
-func failWithDialog(cfg container.Config, why error) error {
+// ShowStartFailure shows why a window could not start in a window of its own, and returns when the person
+// closes it.
+func ShowStartFailure(cfg container.Config, why error) error {
 	page, err := fatalReport{}.buildPage(cfg, why)
 	if err != nil {
 		return err

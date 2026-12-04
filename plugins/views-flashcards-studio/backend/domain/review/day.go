@@ -60,17 +60,24 @@ func (d Day) GetStart(target time.Time) time.Time {
 }
 
 // GetDate is the date of the day containing target, as a plain date. A day is
-// named and numbered from this date, so it is one day of review regardless of
-// clock changes at its boundaries.
+// named and numbered from the date of the instant it began, so it is one day of
+// review regardless of clock changes at its boundaries.
 func (d Day) GetDate(target time.Time) time.Time {
-	local := target.In(d.zone())
-	y, m, day := local.Date()
-	date := time.Date(y, m, day, 0, 0, 0, 0, time.UTC)
-	h, minute := d.getBoundary()
-	if local.Hour() < h || (local.Hour() == h && local.Minute() < minute) {
-		return date.AddDate(0, 0, -1)
+	y, m, day := d.GetStart(target).In(d.zone()).Date()
+	return time.Date(y, m, day, 0, 0, 0, 0, time.UTC)
+}
+
+// GetMark names where the days begin: the hour, the zone, and the zone's offsets
+// in January and in July. The machine's own zone is named Local whichever zone
+// the machine is in, so its offsets are what tell one machine zone from another.
+func (d Day) GetMark() string {
+	in := d.zone()
+	marks := []string{FormatClock(d.Starts), in.String()}
+	for _, month := range []time.Month{time.January, time.July} {
+		name, offset := time.Date(2026, month, 1, 0, 0, 0, 0, time.UTC).In(in).Zone()
+		marks = append(marks, fmt.Sprintf("%s%+d", name, offset))
 	}
-	return date
+	return strings.Join(marks, "\t")
 }
 
 func (d Day) getStartTime(y int, m time.Month, day int) time.Time {

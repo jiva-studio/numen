@@ -8,7 +8,9 @@ type CountsCache struct {
 	Runs []RunCache `json:"runs"`
 }
 
-// RunCache is what was counted from one run file of the answers.
+// RunCache is what was counted from one run file of the answers. Name holds the run and the
+// mark of the day the answers were counted under, since the same run falls on other days
+// once the day start or the zone changes.
 type RunCache struct {
 	Name string           `json:"name"`
 	Size int              `json:"size"`

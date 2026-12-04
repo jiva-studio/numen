@@ -141,11 +141,12 @@ func (u Log) Open(_ context.Context, v domain.Vault, now time.Time) (*LogWriter,
 	if err != nil {
 		return nil, err
 	}
-	return &LogWriter{store: store, run: id, stopped: nil}, nil
+	return &LogWriter{mu: sync.Mutex{}, store: store, run: id, stopped: nil}, nil
 }
 
 // LogWriter is one session of review, and the file it appends to.
 type LogWriter struct {
+	mu      sync.Mutex
 	store   ports.LogStore
 	run     string
 	stopped error
@@ -159,6 +160,8 @@ func (r *LogWriter) GetName() string { return r.run }
 // An append is not atomic: a machine that stopped mid-line leaves a tail no
 // newline closes, and reading the file back leaves that line out.
 func (r *LogWriter) Append(ctx context.Context, a review.Answer) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	if r.stopped != nil {
 		return r.stopped
 	}
