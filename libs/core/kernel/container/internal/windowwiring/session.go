@@ -31,8 +31,14 @@ type windowCases struct {
 	start      windowsession.StartWindow
 	show       windowsession.ShowVault
 	openPlugin windowsession.OpenPluginVault
-	flush      windowsession.FlushPending
-	close      windowsession.CloseWindow
+	shutdown   windowShutdown
+}
+
+// windowShutdown are the use cases that flush and close a window.
+type windowShutdown struct {
+	flush         windowsession.FlushPending
+	flushKeepOpen windowsession.FlushKeepOpen
+	close         windowsession.CloseWindow
 }
 
 // windowTools are the use cases a window offers beside its lifecycle.
@@ -65,13 +71,16 @@ func newWindowSession(
 			start:      windowsession.NewStartWindow(parts.diagnostics, parts.embedderError, follow, session, parts.shouldRebuild),
 			show:       show,
 			openPlugin: windowsession.NewOpenPluginVault(guard, parts.lookup, identity, page.Window, switching),
-			flush:      windowsession.NewFlushPending(guard, flush),
-			close: windowsession.NewCloseWindow(
-				page.Gate, session,
-				page.Media.ClosePlaying,
-				func(context.Context) error { return parts.closeEmbedder() },
-				func(context.Context) error { return parts.closeIndex() },
-			),
+			shutdown: windowShutdown{
+				flush:         windowsession.NewFlushPending(guard, flush),
+				flushKeepOpen: windowsession.NewFlushKeepOpen(guard, flush),
+				close: windowsession.NewCloseWindow(
+					page.Gate, session,
+					page.Media.ClosePlaying,
+					func(context.Context) error { return parts.closeEmbedder() },
+					func(context.Context) error { return parts.closeIndex() },
+				),
+			},
 		},
 		tools: windowTools{
 			importFiles: vault.NewImportFiles(

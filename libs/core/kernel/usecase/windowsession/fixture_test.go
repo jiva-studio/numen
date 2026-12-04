@@ -334,8 +334,9 @@ type UseCases struct {
 		Rebuild    RebuildSession
 	}
 	Closing struct {
-		Flush FlushPending
-		Close CloseWindow
+		Flush         FlushPending
+		FlushKeepOpen FlushKeepOpen
+		Close         CloseWindow
 	}
 	guard    *Guard
 	identity CheckIdentity
@@ -363,6 +364,7 @@ func NewUseCases(rt *Runtime, tabs *TabReports, deps Deps) *UseCases {
 	)
 	s.guard, s.identity = guard, NewCheckIdentity(deps.Vault.Identity)
 	s.Closing.Flush = NewFlushPending(guard, flush)
+	s.Closing.FlushKeepOpen = NewFlushKeepOpen(guard, flush)
 	s.Closing.Close = NewCloseWindow(deps.Shutdown.Door, session, deps.Shutdown.Closers...)
 	follow := NewModelFollow(deps.Index.Model, deps.Index.Wake, rt, s.Switching.Rebuild)
 	s.Start = NewStartWindow(diag, deps.EmbedderError, follow, session, deps.IsRebuilding)
