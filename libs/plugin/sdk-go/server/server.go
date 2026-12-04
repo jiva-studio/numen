@@ -65,7 +65,6 @@ type Server struct {
 	getHostEndpoint   func() (hostcall.Endpoint, error)
 	shutdownTimeout   time.Duration
 	readHeaderTimeout time.Duration
-	onEvent           EventHandler
 	lifecycle         *LifecycleServer
 	mux               *http.ServeMux
 	process           *processio.Process
@@ -151,9 +150,6 @@ func newServer(port int, token string, opts []Option, linked bool) *Server {
 	s.lifecycle = NewLifecycleServer(make(chan struct{}), lifecycleOpts...)
 
 	s.RegisterAuthenticated(numenv1connect.NewPluginLifecycleServiceHandler(lifecycleHandler{state: s.lifecycle}))
-	if s.onEvent != nil {
-		s.RegisterAuthenticated(numenv1connect.NewPluginEventServiceHandler(eventServer{handle: s.onEvent}))
-	}
 
 	return s
 }

@@ -8,14 +8,14 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
-// EventHandler receives an event the plugin's manifest subscribes to in activationEvents. An error it
+// EventHandler receives an event the plugin's manifest subscribes to in activationEvents.
 type EventHandler func(ctx context.Context, event string) error
 
 // WithEventHandler mounts numen.v1.PluginEventService, which hands each delivered event to fn.
 // A server without one does not accept events.
 func WithEventHandler(fn EventHandler) Option {
 	return func(s *Server) {
-		s.onEvent = fn
+		s.RegisterAuthenticated(numenv1connect.NewPluginEventServiceHandler(eventServer{handle: fn}))
 	}
 }
 
@@ -25,7 +25,8 @@ type eventServer struct {
 	handle EventHandler
 }
 
-// that carries its text; the call itself succeeds.
+// DeliverEvent answers an error of the handler as ERROR_CODE_INTERNAL with the error text; the call
+// itself succeeds.
 func (s eventServer) DeliverEvent(
 	ctx context.Context,
 	req *connect.Request[v1.DeliverEventRequest],
