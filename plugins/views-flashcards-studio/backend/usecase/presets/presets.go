@@ -47,8 +47,8 @@ type Config struct {
 	LinkWriter ports.LinkWriter
 }
 
-// UseCases is what reads the presets of a vault on one day of review: one preset, and the preset a
-// deck is scheduled by. Each says whether its preset stops scheduling on that day.
+// UseCases reads the presets of a vault on one day of review: one preset, and the preset a deck
+// is scheduled by, each with the reasons it stops scheduling on that day.
 type UseCases struct {
 	Read       Read
 	GetForDeck GetForDeck

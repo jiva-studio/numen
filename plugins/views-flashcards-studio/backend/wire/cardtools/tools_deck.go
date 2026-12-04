@@ -22,10 +22,10 @@ type DeckTools struct {
 
 // NewDeckTools creates the tools that edit decks.
 func NewDeckTools(
-	vaults func(domain.VaultID) host.VaultSelector, create cards.Create,
+	getVault func(domain.VaultID) host.VaultSelector, create cards.Create,
 	deckCards deckedit.CardUseCases, sections deckedit.SectionUseCases,
 ) *DeckTools {
-	return &DeckTools{vaults: vaults, create: create, cards: deckCards, sections: sections}
+	return &DeckTools{vaults: getVault, create: create, cards: deckCards, sections: sections}
 }
 
 func (t *DeckTools) addTools(registry *tools.Registry) error {

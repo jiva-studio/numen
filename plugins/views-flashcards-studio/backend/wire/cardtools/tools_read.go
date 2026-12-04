@@ -24,9 +24,9 @@ type ReadTools struct {
 
 // NewReadTools creates the tools that read cards and card models.
 func NewReadTools(
-	vaults func(domain.VaultID) host.VaultSelector, list cards.List, read cards.Read, getCardPage deckedit.GetCardPage,
+	getVault func(domain.VaultID) host.VaultSelector, list cards.List, read cards.Read, getCardPage deckedit.GetCardPage,
 ) *ReadTools {
-	return &ReadTools{vaults: vaults, list: list, read: read, getCardPage: getCardPage}
+	return &ReadTools{vaults: getVault, list: list, read: read, getCardPage: getCardPage}
 }
 
 func (t *ReadTools) addTools(registry *tools.Registry) error {
