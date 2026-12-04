@@ -28,8 +28,8 @@ func NewCardModelTools(
 	return &CardModelTools{vaults: getVault, create: create, editModel: editModel, renameField: renameField}
 }
 
-func (t *CardModelTools) addTools(registry *tools.Registry) error {
-	return addEach(registry, t.addCardCardModelCreate, t.addCardCardModelEdit, t.addCardFieldRename)
+func (t *CardModelTools) listAdds() []func(*tools.Registry) error {
+	return []func(*tools.Registry) error{t.addCardCardModelCreate, t.addCardCardModelEdit, t.addCardFieldRename}
 }
 
 type cardModelCreateInput struct {

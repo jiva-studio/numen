@@ -29,8 +29,8 @@ func NewReadTools(
 	return &ReadTools{vaults: getVault, list: list, read: read, getCardPage: getCardPage}
 }
 
-func (t *ReadTools) addTools(registry *tools.Registry) error {
-	return addEach(registry, t.addCardCurrentGet, t.addCardCardModelList, t.addCardCardModelRead, t.addCardRead)
+func (t *ReadTools) listAdds() []func(*tools.Registry) error {
+	return []func(*tools.Registry) error{t.addCardCurrentGet, t.addCardCardModelList, t.addCardCardModelRead, t.addCardRead}
 }
 
 func (t *ReadTools) addCardCurrentGet(registry *tools.Registry) error {

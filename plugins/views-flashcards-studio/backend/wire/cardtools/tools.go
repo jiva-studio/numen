@@ -4,6 +4,7 @@ package cardtools
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -40,19 +41,11 @@ func (s vaultSource) getVault(ctx context.Context) (domain.Vault, error) {
 // deck edits, then the card model edits.
 func BuildRegistry(read *ReadTools, decks *DeckTools, cardModels *CardModelTools) (*tools.Registry, error) {
 	registry := tools.New()
-	// gomutants:disable-next-line BRANCH_IF reason="Static tool specifications with distinct names always register on a new registry."
-	if err := addEach(registry, read.addTools, decks.addTools, cardModels.addTools); err != nil {
-		return nil, err
-	}
-	return registry, nil
-}
-
-func addEach(registry *tools.Registry, adds ...func(*tools.Registry) error) error {
-	for _, add := range adds {
+	for _, add := range slices.Concat(read.listAdds(), decks.listAdds(), cardModels.listAdds()) {
 		// gomutants:disable-next-line BRANCH_IF reason="Static tool specifications with distinct names always register on a new registry."
 		if err := add(registry); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return nil
+	return registry, nil
 }

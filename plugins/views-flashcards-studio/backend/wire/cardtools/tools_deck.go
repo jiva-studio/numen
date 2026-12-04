@@ -28,11 +28,11 @@ func NewDeckTools(
 	return &DeckTools{vaults: getVault, create: create, cards: deckCards, sections: sections}
 }
 
-func (t *DeckTools) addTools(registry *tools.Registry) error {
-	return addEach(registry,
+func (t *DeckTools) listAdds() []func(*tools.Registry) error {
+	return []func(*tools.Registry) error{
 		t.addCardAdd, t.addCardEdit, t.addCardValueRemove, t.addCardRemove,
 		t.addCardSectionAdd, t.addCardSectionRename, t.addCardSectionRemove, t.addCardDeckCreate,
-	)
+	}
 }
 
 func checkCardSize(vs []FieldValue) error {
