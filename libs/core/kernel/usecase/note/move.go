@@ -68,8 +68,10 @@ func (u Move) Execute(ctx context.Context, v domain.Vault, from, to string) (dom
 	if err := domain.CheckPath(to); err != nil {
 		return res, err
 	}
-	if err := domain.CheckNoteName(to); err != nil {
-		return res, err
+	if domain.GetBasename(to) != domain.GetBasename(from) {
+		if err := domain.CheckNoteName(to); err != nil {
+			return res, err
+		}
 	}
 
 	// Backlinks are read before the move; afterwards nothing points at the old
