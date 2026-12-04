@@ -47,6 +47,8 @@ export function useTranscriptDraft(how: DraftOptions) {
   let isPending = false
   /** A write of the words that has not answered yet. */
   let isWriting = false
+  /** Words typed during the write in flight when the tab closed. */
+  let closingBody: string | undefined
   /** The debounce before keep() writes the edited words back. */
   let writeTimer: ReturnType<typeof setTimeout> | undefined
   /** The wait after which the view may go after the words again. */
@@ -64,6 +66,7 @@ export function useTranscriptDraft(how: DraftOptions) {
     writeTimer = undefined
     if (!canWrite()) return
     const body = prose.value
+    const was = cues.value
     isPending = false
     isWriting = true
     try {
@@ -78,7 +81,11 @@ export function useTranscriptDraft(how: DraftOptions) {
       }
     } finally {
       isWriting = false
-      if (isOpen() && prose.value !== body) {
+      if (closingBody !== undefined) {
+        const last = closingBody
+        closingBody = undefined
+        if (last !== body) write(applyCues(applyCues(was, body), last)).catch(reportFailure)
+      } else if (isOpen() && prose.value !== body) {
         isPending = true
         writeTimer = setTimeout(keepInBackground, idleMs)
       }
@@ -133,6 +140,7 @@ export function useTranscriptDraft(how: DraftOptions) {
     clearTimeout(followTimer)
     clearTimeout(writeTimer)
     writeTimer = undefined
+    if (isWriting && isPending && isEditable.value) closingBody = prose.value
     prose.value = ''
   }
 
