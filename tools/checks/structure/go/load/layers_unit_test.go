@@ -64,6 +64,7 @@ func TestLayerPredicatesAndFamilyGrouping(t *testing.T) {
 		want bool
 	}{
 		{"usecase/connectiontest", true},
+		{"usecase/test", true},
 		{"github.com/jiva-studio/numen/libs/core/kernel/usecase/connectiontest", true},
 		{"usecase/connection", false},
 		{"domain/connectiontest", false},
@@ -96,17 +97,26 @@ func TestHasHandlerNameSupportsAliasedAndMissingImports(t *testing.T) {
 		t.Error("HasHandlerName returned true without schema import")
 	}
 
-	aliased, err := parser.ParseFile(token.NewFileSet(), "b.go", "package p\nimport api \""+Schema+"\"\nvar _ api.NoteServiceHandler\n", 0)
+	aliased, err := parser.ParseFile(token.NewFileSet(), "b.go", "package p\nimport api \""+Schema+"\"\nfunc f() { var _ api.NoteServiceHandler }\n", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !HasHandlerName(aliased) {
 		t.Error("HasHandlerName returned false for aliased schema import")
 	}
+
+	wrongPkg, err := parser.ParseFile(token.NewFileSet(), "c.go", "package p\nimport \""+Schema+"\"\nimport \"other\"\nvar _ other.NoteServiceHandler\nvar _ numenv1connect.NoteServiceClient\n", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if HasHandlerName(wrongPkg) {
+		t.Error("HasHandlerName returned true for non-schema handler and non-handler client")
+	}
 }
 
 func TestGetTypeNameAndGetFieldsNamed(t *testing.T) {
 	src := `package p
+type NotStruct int
 type Sample struct {
 	VaultID string
 	NoteID  pkg.ID
@@ -114,7 +124,9 @@ type Sample struct {
 	Title   string
 	PtrID   *string
 }
-type NotStruct int
+type Second struct {
+	UserID string
+}
 `
 	file, err := parser.ParseFile(token.NewFileSet(), "s.go", src, 0)
 	if err != nil {
@@ -125,6 +137,7 @@ type NotStruct int
 		{In: "Sample", Field: "VaultID", Spelled: "string"},
 		{In: "Sample", Field: "NoteID", Spelled: "pkg.ID"},
 		{In: "Sample", Field: "PtrID", Spelled: ""},
+		{In: "Second", Field: "UserID", Spelled: "string"},
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("GetFieldsNamed() = %+v, want %+v", got, want)
@@ -161,7 +174,7 @@ func TestListDrivingReadTreeAndParseSourceFiles(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListDriving: %v", err)
 	}
-	if !driving["adapter/rpc"] || !driving["internal/adapterlib/api"] || driving["adapter/db"] || driving["domain/note"] {
+	if len(driving) != 2 || !driving["adapter/rpc"] || !driving["internal/adapterlib/api"] || driving["adapter/db"] || driving["domain/note"] {
 		t.Errorf("ListDriving() = %v, want only adapter/rpc and internal/adapterlib/api", driving)
 	}
 
@@ -171,6 +184,13 @@ func TestListDrivingReadTreeAndParseSourceFiles(t *testing.T) {
 	}
 
 	badRoot := t.TempDir()
+	goodFile := filepath.Join(badRoot, "adapter", "aaa", "good.go")
+	if err := os.MkdirAll(filepath.Dir(goodFile), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(goodFile, []byte("package aaa\nimport _ \""+Module+"usecase/note\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	badFile := filepath.Join(badRoot, "adapter", "broken", "bad.go")
 	if err := os.MkdirAll(filepath.Dir(badFile), 0o750); err != nil {
 		t.Fatal(err)
