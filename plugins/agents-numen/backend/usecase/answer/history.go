@@ -13,6 +13,10 @@ const (
 	maxConversations = 8
 	// idleLimit is how long a conversation is kept after its last turn.
 	idleLimit = 30 * time.Minute
+	// historyBudget is how many bytes of a request the system message, the kept turns and the question may
+	// take together, about 64k tokens at 4 bytes a token: a connection of llm.chat does not tell the
+	// context window of its models.
+	historyBudget = 256 * 1024
 )
 
 // keptTranscript is the transcript of one conversation and when its last turn ended.
@@ -82,4 +86,29 @@ func (h *history) forgetOldest() {
 		}
 	}
 	delete(h.conversations, oldest)
+}
+
+func trimHistory(kept []conversation.Message, budget int) []conversation.Message {
+	size := measureMessages(kept)
+	start := 0
+	for start < len(kept) && size > budget {
+		end := start + 1
+		for end < len(kept) && kept[end].Role != "user" {
+			end++
+		}
+		size -= measureMessages(kept[start:end])
+		start = end
+	}
+	return kept[start:]
+}
+
+func measureMessages(messages []conversation.Message) int {
+	size := 0
+	for _, message := range messages {
+		size += len(message.Role) + len(message.Text) + len(message.ToolCallID)
+		for _, call := range message.ToolCalls {
+			size += len(call.ID) + len(call.Name) + len(call.Arguments)
+		}
+	}
+	return size
 }
