@@ -18,8 +18,8 @@ import {
   NO_VAULT,
   NO_WINDOW,
   NO_WORK,
+  type NoteTabState,
 } from '@numen/plugin-loader'
-import { NOTE_EDITOR, type NoteEditorContext, type NoteTabState } from '@numen/plugin-sdk'
 import { asFailure, asValue } from '@numen/result'
 import { createNoteEditors } from '@/features/file-conflict'
 import { createAnsweredApi } from '@/testing/coreAnswers'
@@ -27,13 +27,14 @@ import { createNoteAnswers } from '@/testing/noteCore'
 import { createTestTabs } from '@/testing/tabs'
 import { createMessageLog } from '@/shared/model/notices/messages'
 
+const NOTE_EDITOR = 'note-editor'
+
 const stat = (body: string): string => `1:0: 1 at:${body}`
 
 const settle = async () => {
   for (let i = 0; i < 10; i++) await new Promise((resolve) => setTimeout(resolve, 0))
 }
 
-/** The vault on disk, the quit of the core, and what the window reported to it. */
 function createCore() {
   const files = new Map<string, string>()
   const reported: number[] = []
@@ -73,7 +74,6 @@ let closeWindow: () => void = () => undefined
 
 afterEach(() => closeWindow())
 
-/** The window with the notes plugin's view of the note-editor capability, mounted by another plugin. */
 function openNoteEditorView(path: string, core: ReturnType<typeof createCore>) {
   const editors = createNoteEditors({
     api: {
@@ -112,7 +112,7 @@ function openNoteEditorView(path: string, core: ReturnType<typeof createCore>) {
       capability: NOTE_EDITOR,
       component: defineComponent({
         props: {
-          context: { type: Object as PropType<NoteEditorContext>, required: true },
+          context: { type: Object as PropType<{ readonly path: string }>, required: true },
           state: { type: Object as PropType<NoteTabState>, required: true },
         },
         setup(props) {

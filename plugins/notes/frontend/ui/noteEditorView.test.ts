@@ -19,7 +19,6 @@ afterEach(() => {
   wrapper = null
 })
 
-/** The host's store of the note Shed.md, recording what the view asks of it. */
 function createStoredNote(body = 'A bell over the door.\n') {
   const calls: string[] = []
   const fileConflict = ref<FileConflict>(null)

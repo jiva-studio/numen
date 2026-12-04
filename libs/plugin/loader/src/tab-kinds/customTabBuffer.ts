@@ -7,7 +7,7 @@
  */
 import { computed, onScopeDispose, shallowReactive, watch } from 'vue'
 import type { Manifest } from '@numen/core-client'
-import type { EditorHandle, NoteTabState } from '@numen/plugin-sdk'
+import type { EditorHandle, FileConflict, NoteTabState } from '@numen/plugin-sdk'
 import { extractFilename, stripMarkdownExtension } from './pane/pluginView'
 import { createLineReveal } from './customTabReveal'
 import type { NoteBuffer, TabKindHost } from './noteHost'
@@ -17,9 +17,6 @@ export const isNoteEditorKind = (manifest: Manifest | undefined, kind: string): 
   manifest?.contributes?.tabKinds.some((one) => one.kind === kind && one.isNoteEditor) ?? false
 
 const getDefaultName = (path: string): string => stripMarkdownExtension(extractFilename(path))
-
-/** Why the saving of a note stopped: its file changed on disk, or is no longer there. */
-export type FileConflict = 'stale' | 'gone' | null
 
 const getFileConflict = (state: string): FileConflict =>
   state === 'stale' || state === 'gone' ? state : null
@@ -86,11 +83,6 @@ async function reloadNote(buffer: NoteBuffer, id: string, nextPath: string): Pro
   return buffer.getOpenNote(id).path
 }
 
-/**
- * Opens the note at `targetPath` in the store under `id` and closes it there when the scope ends;
- * the store writes what is unsaved before it lets the note go. Answers the note as the store holds
- * it and the parts of a NoteTabState read from it, with links resolved from the path `getPath` gives.
- */
 function openStoredNote(
   { targetPath, id, buffer }: BufferedNoteTarget,
   deps: LinkDeps | undefined,
@@ -127,7 +119,8 @@ function openStoredNote(
 
 /**
  * The state of a plugin's note tab: the note at `targetPath`, held in the store under the tab id
- * while the tab's scope lasts, followed to a new path when its file is renamed.
+ * while the tab's scope lasts, followed to a new path when its file is renamed. When the scope ends
+ * the store writes what is unsaved before it lets the note go.
  */
 export function createBufferedNoteState(target: BufferedNoteTarget, options: BufferedNoteOptions) {
   const { targetPath, id, buffer } = target
@@ -173,7 +166,8 @@ export function createBufferedNoteState(target: BufferedNoteTarget, options: Buf
 
 /**
  * The state of a view of NOTE_EDITOR: the note at `targetPath`, held in the store under `id` while
- * the scope lasts, followed to a new path when its file is renamed.
+ * the scope lasts, followed to a new path when its file is renamed. When the scope ends the store
+ * writes what is unsaved before it lets the note go.
  */
 export function createNoteEditorViewState(
   target: BufferedNoteTarget,

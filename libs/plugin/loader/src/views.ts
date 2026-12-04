@@ -50,6 +50,7 @@ interface Mount {
   readonly element: HTMLElement
   readonly context: object
   readonly state: object | undefined
+  readonly scope: EffectScope
   instance?: ViewInstance | undefined
 }
 
@@ -137,6 +138,28 @@ function createMountState(
   }
 }
 
+function requireInheritedPermissions(access: MountAccess, view: DeclaredView | undefined): void {
+  for (const permission of access.inherits ? (view?.vaultPermissions ?? []) : []) {
+    access.requirePerm(permission, 'mountView')
+  }
+}
+
+function openMount(
+  deps: ViewRegistryDeps,
+  request: Pick<Mount, 'capability' | 'element' | 'context' | 'access'>,
+  draw: (mount: Mount) => void,
+): Mount {
+  const { scope, state } = createMountState(deps, request.capability, request.context)
+  const mount: Mount = { ...request, state, scope }
+  try {
+    draw(mount)
+  } catch (error) {
+    scope.stop()
+    throw error
+  }
+  return mount
+}
+
 function startDeclaringPlugins(deps: ViewRegistryDeps, capability: string): void {
   deps
     .startPluginsOf?.((manifest) =>
@@ -200,17 +223,8 @@ export function createViewRegistry(deps: ViewRegistryDeps) {
     ...[context, access]: [context: object, access: MountAccess]
   ): MountedView => {
     const declaredView = declared.find((one) => one.registration.capability === capability)
-    for (const permission of access.inherits ? (declaredView?.vaultPermissions ?? []) : []) {
-      access.requirePerm(permission, 'mountView')
-    }
-    const { scope, state } = createMountState(deps, capability, context)
-    const mount: Mount = { capability, element, context, state, access }
-    try {
-      draw(mount)
-    } catch (error) {
-      scope.stop()
-      throw error
-    }
+    requireInheritedPermissions(access, declaredView)
+    const mount = openMount(deps, { capability, element, context, access }, draw)
     mounts.add(mount)
     if (!declaredView) startDeclaringPlugins(deps, capability)
     return {
@@ -218,7 +232,7 @@ export function createViewRegistry(deps: ViewRegistryDeps) {
       dispose: () => {
         mounts.delete(mount)
         eraseView(mount)
-        scope.stop()
+        mount.scope.stop()
       },
     }
   }
