@@ -68,7 +68,7 @@ func TestDrawPageDrawsNothingForARequestThatWasGivenUp(t *testing.T) {
 func TestGetPagesListsTheSizeOfEachPage(t *testing.T) {
 	vault := hosttest.CreateOnDisk(t, "vault", map[string]string{"tiny.pdf": string(testsupport.ReadFixture(t, "tiny.pdf"))})
 
-	pages, err := newReader(t, vault).GetPages(t.Context(), "", "tiny.pdf")
+	pages, _, err := newReader(t, vault).GetPages(t.Context(), "", "tiny.pdf")
 
 	if err != nil || len(pages) != 2 || pages[0].Width <= 0 || pages[0].Height <= 0 {
 		t.Errorf("pages %+v, error %v, want the two pages of the file with their sizes", pages, err)
@@ -79,12 +79,12 @@ func TestGetPagesNamesTheFailureToOpenAFile(t *testing.T) {
 	vault := hosttest.CreateOnDisk(t, "vault", map[string]string{"broken.pdf": "not a pdf"})
 	reader := newReader(t, vault)
 
-	_, err := reader.GetPages(t.Context(), "", "broken.pdf")
+	_, _, err := reader.GetPages(t.Context(), "", "broken.pdf")
 	if !errors.Is(err, ErrOpen) || !errors.Is(err, pdf.ErrNotPDF) {
 		t.Errorf("error %v, want ErrOpen wrapping ErrNotPDF", err)
 	}
 
-	_, missingErr := reader.GetPages(t.Context(), "", "missing.pdf")
+	_, _, missingErr := reader.GetPages(t.Context(), "", "missing.pdf")
 	if !errors.Is(missingErr, host.ErrNotExist) {
 		t.Errorf("missing error %v, want ErrNotExist", missingErr)
 	}

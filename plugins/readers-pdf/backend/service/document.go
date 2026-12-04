@@ -30,16 +30,16 @@ func (s *DocumentServer) Mount(service *server.API) error {
 	return service.Err()
 }
 
-// GetDocument returns the size of each page of the PDF.
+// GetDocument returns the size of each page of the PDF and the stat of the file it read.
 func (s *DocumentServer) GetDocument(ctx context.Context, req api.GetDocumentRequest) (api.GetDocumentResponse, error) {
 	if req.Path == "" {
 		return api.GetDocumentResponse{}, server.NewAPIError(server.CodeInvalidArgument, "path required")
 	}
-	pages, err := s.reader.GetPages(ctx, host.GetRequestVault(server.GetHeader(ctx)), req.Path)
+	pages, stat, err := s.reader.GetPages(ctx, host.GetRequestVault(server.GetHeader(ctx)), req.Path)
 	if err != nil {
 		return api.GetDocumentResponse{}, getAPIError(err)
 	}
-	out := api.GetDocumentResponse{Pages: make([]api.Page, 0, len(pages)), Stat: nil}
+	out := api.GetDocumentResponse{Pages: make([]api.Page, 0, len(pages)), Stat: &api.FileStat{Path: stat.Path, Size: stat.Size, Mtime: stat.ModTime.UnixNano()}}
 	for _, page := range pages {
 		out.Pages = append(out.Pages, api.Page{Width: page.Width, Height: page.Height})
 	}
