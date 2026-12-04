@@ -212,19 +212,19 @@ func (w world) newFind(model texts) *searchquery.FindSearchResults {
 
 // countedVectors counts the approximate searches it passes to the index.
 type countedVectors struct {
-	searchquery.VectorQueries
+	searchquery.ChunkQueries
 	coarseSearches int
 }
 
 func (c *countedVectors) FindCoarseCandidates(ctx context.Context, vaultID domain.VaultID, q source.CoarseQuery) ([]domain.ChunkID, error) {
 	c.coarseSearches++
-	return c.VectorQueries.FindCoarseCandidates(ctx, vaultID, q)
+	return c.ChunkQueries.FindCoarseCandidates(ctx, vaultID, q)
 }
 
 func (w world) newCountedFind(model texts) (*searchquery.FindSearchResults, *countedVectors) {
 	deps := w.newDeps(model)
-	counted := &countedVectors{VectorQueries: deps.Evaluate.Vectors}
-	deps.Evaluate.Vectors = counted
+	counted := &countedVectors{ChunkQueries: deps.Evaluate.Chunks}
+	deps.Evaluate.Chunks = counted
 	return searchquerytest.New(deps), counted
 }
 
@@ -233,7 +233,7 @@ func (w world) newDeps(model texts) searchquerytest.Deps {
 	deps := searchquerytest.Deps{
 		Parser: celquery.NewParser(searchquerydomain.DefaultLimits()), Clock: newClock(), GetCatalog: getReaderCatalog,
 		Evaluate: searchquery.EvaluateQueryDeps{
-			Documents: search, Vectors: search, Places: search, Contents: w.db.NoteQueryReads(), Links: w.db.NoteQueryReads(),
+			Documents: search, Chunks: search, Contents: w.db.NoteQueryReads(), Links: w.db.NoteQueryReads(),
 			Matcher: wordmatch.NewMatcher(),
 			Readers: vaultreader.Readers{}, Floors: fixedFloor(testFloor), Kinds: searchquery.DocumentKinds{ContentTypes: extensionTypes{}, ReaderTypes: pdfReader{}},
 		},

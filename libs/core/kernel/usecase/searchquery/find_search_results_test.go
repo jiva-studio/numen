@@ -160,8 +160,7 @@ func TestAFileOfAnApplicationTypeNoReaderDeclaresIsOfKindFile(t *testing.T) {
 	find := searchquerytest.New(deps)
 
 	_, err := find.Execute(t.Context(), w.v, searchquerydomain.Request{Text: `kind == "pdf"`})
-	var parseError *searchquerydomain.ParseError
-	if !errors.As(err, &parseError) {
+	if parseError, _ := errors.AsType[*searchquerydomain.ParseError](err); parseError == nil {
 		t.Errorf("kind == pdf with no reader of PDFs returned %v, want a parse error", err)
 	}
 	got, err := find.Execute(t.Context(), w.v, searchquerydomain.Request{Text: `kind == "file"`})

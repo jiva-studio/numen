@@ -28,8 +28,7 @@ func newFindSearchResults(
 	search := db.ChunkSearch()
 	evaluate := searchqueryusecase.NewEvaluateQuery(searchqueryusecase.EvaluateQueryDeps{
 		Documents: search,
-		Vectors:   search,
-		Places:    search,
+		Chunks:    search,
 		Contents:  db.NoteQueryReads(),
 		Links:     db.NoteQueryReads(),
 		Functions: ports.functions,

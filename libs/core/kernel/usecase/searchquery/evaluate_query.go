@@ -14,8 +14,7 @@ import (
 // Texts reads the text of notes only.
 type EvaluateQueryDeps struct {
 	Documents DocumentQueries
-	Vectors   VectorQueries
-	Places    ChunkPlaces
+	Chunks    ChunkQueries
 	Contents  NoteContents
 	Links     LinkReaders
 	Functions SearchFunctions
@@ -30,8 +29,7 @@ type EvaluateQueryDeps struct {
 // EvaluateQuery evaluates a parsed query over the index of one vault.
 type EvaluateQuery struct {
 	documents DocumentQueries
-	vectors   VectorQueries
-	places    ChunkPlaces
+	chunks    ChunkQueries
 	contents  NoteContents
 	links     LinkReaders
 	functions SearchFunctions
@@ -46,7 +44,7 @@ type EvaluateQuery struct {
 // NewEvaluateQuery creates the use case over the index.
 func NewEvaluateQuery(deps EvaluateQueryDeps) *EvaluateQuery {
 	return &EvaluateQuery{
-		documents: deps.Documents, vectors: deps.Vectors, places: deps.Places, contents: deps.Contents,
+		documents: deps.Documents, chunks: deps.Chunks, contents: deps.Contents,
 		links: deps.Links, functions: deps.Functions, matcher: deps.Matcher, readers: deps.Readers, texts: deps.Texts, source: deps.Source, floors: deps.Floors,
 		kinds: deps.Kinds,
 	}
