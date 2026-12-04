@@ -218,16 +218,16 @@ const (
 
 // IsCrossedBy follows one line, and reports whether that line opens or closes the
 // fence.
-func (f *Fence) IsCrossedBy(line string) bool { return crossFence(f, line) }
+func (f *Fence) IsCrossedBy(line string) bool { return updateFence(f, line) }
 
 // IsCrossedByBytes follows one line, and reports whether that line opens or closes the
 // fence.
-func (f *Fence) IsCrossedByBytes(line []byte) bool { return crossFence(f, line) }
+func (f *Fence) IsCrossedByBytes(line []byte) bool { return updateFence(f, line) }
 
 // IsInside reports whether the scan is inside a fence.
 func (f *Fence) IsInside() bool { return f.mark != 0 }
 
-func crossFence[T string | []byte](f *Fence, line T) bool {
+func updateFence[T string | []byte](f *Fence, line T) bool {
 	mark, length, info, ok := readFence(line)
 	switch {
 	case !ok:
