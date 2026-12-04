@@ -537,3 +537,50 @@ func TestMoveRejectsInvalidFileName(t *testing.T) {
 		}
 	}
 }
+
+// A link is read up to the first `[` or `]`, so a move to a name holding one
+// would rewrite every link to the note into text that is no link.
+func TestMoveRefusesANameWithABracket(t *testing.T) {
+	const heat = "# Heat\nSee [[Entropy]].\n"
+	for _, to := range []string{"physics/Chapter [1].md", "physics/[draft.md", "physics/draft].md"} {
+		isolate(t)
+		c := openChangeFixture(t, map[string]string{
+			"physics/Entropy.md": "A measure of disorder.\n",
+			"physics/Heat.md":    heat,
+		})
+
+		res, err := c.move().Execute(t.Context(), c.vault, "physics/Entropy.md", to)
+
+		if !errors.Is(err, domain.ErrInvalidName) {
+			t.Errorf("Execute to %q = %v, want the invalid name error", to, err)
+		}
+		if res.IsMoved {
+			t.Errorf("the note moved to %q", to)
+		}
+		if got := c.read(t, "physics/Heat.md"); got != heat {
+			t.Errorf("the move to %q rewrote the link into:\n%s", to, got)
+		}
+	}
+}
+
+// A note already named with a bracket keeps its name when it moves to another
+// folder, so the move goes through and the links to it are left as written.
+func TestANoteNamedWithABracketMovesToAnotherFolder(t *testing.T) {
+	const heat = "---\nlinks:\n  - to: Chapter [1]\n    role: parent\n---\n# Heat\n"
+	c := openChangeFixture(t, map[string]string{
+		"physics/Chapter [1].md": "A measure of disorder.\n",
+		"physics/Heat.md":        heat,
+	})
+
+	res, err := c.move().Execute(t.Context(), c.vault, "physics/Chapter [1].md", "archive/Chapter [1].md")
+
+	if err != nil || !res.IsMoved {
+		t.Fatalf("Execute = %+v, %v", res, err)
+	}
+	if !c.exists("archive/Chapter [1].md") {
+		t.Error("the note is not in the archive")
+	}
+	if got := c.read(t, "physics/Heat.md"); got != heat {
+		t.Errorf("the link was rewritten into:\n%s", got)
+	}
+}

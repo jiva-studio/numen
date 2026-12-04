@@ -51,10 +51,10 @@ func TestFilenameAndLengthBoundary(t *testing.T) {
 	if got, exact := GetReducedFilename(`a/b\c:d*e?f"g<h>i|j#k`); got != "a-b-c-d-e-f-g-h-i-j-k" || exact {
 		t.Errorf("GetReducedFilename reserved = %q, %v", got, exact)
 	}
-	if got, exact := GetReducedFilename("Notes [[draft]]"); got != "Notes [draft]" || exact {
+	if got, exact := GetReducedFilename("Notes [[draft]]"); got != "Notes --draft--" || exact {
 		t.Errorf("GetReducedFilename brackets = %q, %v", got, exact)
 	}
-	if got, exact := GetReducedFilename("a [1980] note"); got != "a [1980] note" || !exact {
+	if got, exact := GetReducedFilename("a [1980] note"); got != "a -1980- note" || exact {
 		t.Errorf("GetReducedFilename single brackets = %q, %v", got, exact)
 	}
 	if got, exact := GetReducedFilename("En\x00tro\npy"); got != "Entropy" || exact {
