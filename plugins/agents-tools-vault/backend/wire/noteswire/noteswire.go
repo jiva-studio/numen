@@ -43,8 +43,8 @@ func ListHeadings(ctx context.Context, u *notes.UseCase, in api.NoteHeadingListI
 	return api.NoteHeadingListOutput{Path: path, Headings: items}, nil
 }
 
-func SearchNotes(ctx context.Context, u *notes.UseCase, in api.NoteSearchInput) (api.NoteSearchOutput, error) {
-	matches, total, err := u.Search(ctx, in.Query, in.Limit)
+func SearchNotes(ctx context.Context, f *notes.Finder, in api.NoteSearchInput) (api.NoteSearchOutput, error) {
+	matches, total, err := f.Search(ctx, in.Query, in.Limit)
 	if err != nil {
 		return api.NoteSearchOutput{}, err
 	}
@@ -58,8 +58,8 @@ func SearchNotes(ctx context.Context, u *notes.UseCase, in api.NoteSearchInput) 
 	return api.NoteSearchOutput{Query: in.Query, Matches: out, Total: total}, nil
 }
 
-func ListNotes(ctx context.Context, u *notes.UseCase, in api.NoteListInput) (api.NoteListOutput, error) {
-	page, err := u.List(ctx, in.Folder, in.Limit, in.Offset)
+func ListNotes(ctx context.Context, f *notes.Finder, in api.NoteListInput) (api.NoteListOutput, error) {
+	page, err := f.List(ctx, in.Folder, in.Limit, in.Offset)
 	if err != nil {
 		return api.NoteListOutput{}, err
 	}
@@ -70,8 +70,8 @@ func ListNotes(ctx context.Context, u *notes.UseCase, in api.NoteListInput) (api
 	return api.NoteListOutput{Notes: entries, Total: page.Total, NextOffset: page.NextOffset}, nil
 }
 
-func ListTitles(ctx context.Context, u *notes.UseCase, in api.NoteTitleListInput) (api.NoteTitleListOutput, error) {
-	found, missing, err := u.ListTitles(ctx, in.Paths)
+func ListTitles(ctx context.Context, f *notes.Finder, in api.NoteTitleListInput) (api.NoteTitleListOutput, error) {
+	found, missing, err := f.ListTitles(ctx, in.Paths)
 	if err != nil {
 		return api.NoteTitleListOutput{}, err
 	}
@@ -82,8 +82,8 @@ func ListTitles(ctx context.Context, u *notes.UseCase, in api.NoteTitleListInput
 	return out, nil
 }
 
-func ResolveName(ctx context.Context, u *notes.UseCase, in api.NoteResolveInput) (api.NoteResolveOutput, error) {
-	paths, err := u.ResolveName(ctx, in.Name)
+func ResolveName(ctx context.Context, f *notes.Finder, in api.NoteResolveInput) (api.NoteResolveOutput, error) {
+	paths, err := f.ResolveName(ctx, in.Name)
 	if err != nil {
 		return api.NoteResolveOutput{}, err
 	}

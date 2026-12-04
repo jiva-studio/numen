@@ -9,6 +9,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/folder"
+	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/ports"
 	"golang.org/x/text/unicode/norm"
 )
 
@@ -17,6 +18,17 @@ const (
 	maxListLimit     = 500
 	maxTitleBatch    = 50
 )
+
+// Finder lists, names and searches the notes of one vault.
+type Finder struct {
+	reader ports.FileReader
+	lookup ports.NoteLookup
+}
+
+// NewFinder creates a Finder over the notes of one vault; reader reads the text a search scores.
+func NewFinder(reader ports.FileReader, lookup ports.NoteLookup) *Finder {
+	return &Finder{reader: reader, lookup: lookup}
+}
 
 // NoteTitle is the path, title and identifier of a note; ID is empty for a note without one.
 type NoteTitle struct {
@@ -34,12 +46,12 @@ type NotePage struct {
 }
 
 // List returns one page of the notes of the vault or of a folder, ordered by path.
-func (u *UseCase) List(ctx context.Context, folderName string, limitGiven, offset int) (NotePage, error) {
+func (f *Finder) List(ctx context.Context, folderName string, limitGiven, offset int) (NotePage, error) {
 	limit, err := getListLimit(limitGiven, offset)
 	if err != nil {
 		return NotePage{}, err
 	}
-	paths, err := u.lookup.ListPathsOfType(ctx, domain.TypeNote)
+	paths, err := f.lookup.ListPathsOfType(ctx, domain.TypeNote)
 	if err != nil {
 		return NotePage{}, err
 	}
@@ -53,7 +65,7 @@ func (u *UseCase) List(ctx context.Context, folderName string, limitGiven, offse
 	start := min(offset, total)
 	end := min(start+limit, total)
 	page := paths[start:end]
-	refs, err := u.lookup.GetNotes(ctx, page)
+	refs, err := f.lookup.GetNotes(ctx, page)
 	if err != nil {
 		return NotePage{}, err
 	}
@@ -84,11 +96,11 @@ func getListLimit(limit, offset int) (int, error) {
 }
 
 // ListTitles returns the title and identifier of each note named by path, and the paths that name no note.
-func (u *UseCase) ListTitles(ctx context.Context, paths []string) (found []NoteTitle, missing []string, err error) {
+func (f *Finder) ListTitles(ctx context.Context, paths []string) (found []NoteTitle, missing []string, err error) {
 	if len(paths) > maxTitleBatch {
 		return nil, nil, fmt.Errorf("%d paths given, at most %d are allowed", len(paths), maxTitleBatch)
 	}
-	refs, err := u.lookup.GetNotes(ctx, paths)
+	refs, err := f.lookup.GetNotes(ctx, paths)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -105,11 +117,11 @@ func (u *UseCase) ListTitles(ctx context.Context, paths []string) (found []NoteT
 }
 
 // ResolveName returns the paths of the notes with a file name, which is what a wikilink names.
-func (u *UseCase) ResolveName(ctx context.Context, name string) ([]string, error) {
+func (f *Finder) ResolveName(ctx context.Context, name string) ([]string, error) {
 	if strings.TrimSpace(name) == "" {
 		return nil, errors.New("name is required")
 	}
-	paths, err := u.lookup.ListNamedPaths(ctx, name)
+	paths, err := f.lookup.ListNamedPaths(ctx, name)
 	if err != nil {
 		return nil, fmt.Errorf("%s cannot be resolved: %w", name, err)
 	}
