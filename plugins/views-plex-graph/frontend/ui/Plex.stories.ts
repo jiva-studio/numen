@@ -17,13 +17,6 @@ import type { Clock } from '../plex/model/transition'
 import { getNow, type MenuTrigger } from '@numen/ui'
 import type { PlexEdge, PlexGraph, PlexNode, PlexRelation, PlexDestination } from '../types'
 
-/**
- * A name for a node created now, seeded by the creation time.
- *
- * A name available the instant a node exists, so no node is unnamed and no
- * typing is needed to finish a gesture. The final name of a new node is the
- * application's decision; the story uses this in its place.
- */
 const createNowName = (): string => createName(String(getNow()), 0)
 
 interface Knobs {

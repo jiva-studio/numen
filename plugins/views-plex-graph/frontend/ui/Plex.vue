@@ -101,9 +101,7 @@ const { frame, waiting, isMoving } = usePlexTransition(
  * the labels through the `overflow` slot.
  */
 const overflow = computed(() =>
-  (Object.entries(frame.value.overflow) as [PlexRelation, number][]).filter(
-    ([, count]) => count > 0,
-  ),
+  Object.entries(frame.value.overflow).filter(([, count]) => count > 0) as [PlexRelation, number][],
 )
 
 const frameStyle = computed(() => getFrameStyle(props, options.value))
