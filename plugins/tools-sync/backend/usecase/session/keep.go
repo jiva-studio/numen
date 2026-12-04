@@ -20,6 +20,7 @@ const (
 	longestRetry         = 5 * time.Minute
 	hostCallTimeout      = 30 * time.Second
 	signInTimeout        = 2 * time.Minute
+	challengeLifetime    = 60 * time.Second
 )
 
 // Identity is the identity of this device, which the host keeps.
@@ -319,6 +320,7 @@ func (u *Keep) signInOnce(ctx context.Context) (domain.Session, error) {
 	if err != nil {
 		return domain.Session{}, err
 	}
+	started := u.deps.Clock.Now()
 	challenge, err := u.deps.Server.GetChallenge(ctx, public.DeviceSignKey)
 	if err != nil {
 		return domain.Session{}, err
@@ -344,7 +346,14 @@ func (u *Keep) signInOnce(ctx context.Context) (domain.Session, error) {
 	u.token = current.Token
 	close(u.signedIn)
 	u.signedIn = make(chan struct{})
+	current.ExpiresAt = started.Add(current.ExpiresAt.Sub(getIssuedBy(challenge)))
 	return current, nil
+}
+
+// getIssuedBy returns the latest time on the clock of the server at which it could have issued the challenge. The server
+// gives each challenge 60 seconds and writes its expiry in whole seconds, rounded down.
+func getIssuedBy(challenge domain.Challenge) time.Time {
+	return challenge.ExpiresAt.Add(time.Second - challengeLifetime)
 }
 
 func (u *Keep) raise(ctx context.Context, cause error) time.Duration {

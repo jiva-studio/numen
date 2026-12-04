@@ -63,10 +63,12 @@ type Identity struct {
 	IsRevoked          bool
 }
 
-// Challenge is what the server asks this device to sign: its id, and the bytes to sign.
+// Challenge is what the server asks this device to sign: its id, the bytes to sign and its expiry on the clock of
+// the server.
 type Challenge struct {
-	ID      []byte
-	Message []byte
+	ID        []byte
+	Message   []byte
+	ExpiresAt time.Time
 }
 
 // Proof is what the server checks to give a session.

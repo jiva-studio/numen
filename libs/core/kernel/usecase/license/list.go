@@ -2,9 +2,12 @@ package license
 
 import (
 	"context"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/license"
 )
+
+const revalidateTimeout = time.Minute
 
 // List returns every license declared by the installed plugins together with its activation state
 // on this machine.
@@ -38,12 +41,14 @@ func (u *List) Execute(ctx context.Context) ([]license.Info, error) {
 	u.gate.Unlock()
 
 	if len(staleIDs) > 0 && u.validator != nil {
-		go u.revalidateInBackground(ctx, staleIDs)
+		go u.revalidateInBackground(context.WithoutCancel(ctx), staleIDs)
 	}
 	return infos, nil
 }
 
 func (u *List) revalidateInBackground(ctx context.Context, licenseIDs []string) {
+	ctx, cancel := context.WithTimeout(ctx, revalidateTimeout)
+	defer cancel()
 	verify := NewVerify(Deps{base: u.operation})
 	for _, id := range licenseIDs {
 		if ctx.Err() != nil {

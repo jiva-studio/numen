@@ -41,7 +41,7 @@ func (s *Server) GetChallenge(ctx context.Context, deviceSignKey []byte) (sessio
 	if err != nil {
 		return session.Challenge{}, readError(err)
 	}
-	return session.Challenge{ID: challenge.ID, Message: challenge.Message}, nil
+	return session.Challenge{ID: challenge.ID, Message: challenge.Message, ExpiresAt: challenge.ExpiresAt}, nil
 }
 
 // SignIn sends the proof and returns the session the server gives.
@@ -95,7 +95,7 @@ func (s *Server) GetChainReadChallenge(ctx context.Context, rootSignKey []byte) 
 	if err != nil {
 		return session.Challenge{}, readError(err)
 	}
-	return session.Challenge{ID: challenge.ID, Message: challenge.Message}, nil
+	return session.Challenge{ID: challenge.ID, Message: challenge.Message, ExpiresAt: challenge.ExpiresAt}, nil
 }
 
 // GetAccountChainByRoot returns the chain the server stores for the account of the root key, and false when it
@@ -112,7 +112,7 @@ func (s *Server) GetAccountDeleteChallenge(ctx context.Context, deviceSignKey []
 	if err != nil {
 		return session.Challenge{}, readError(err)
 	}
-	return session.Challenge{ID: challenge.ID, Message: challenge.Message}, nil
+	return session.Challenge{ID: challenge.ID, Message: challenge.Message, ExpiresAt: challenge.ExpiresAt}, nil
 }
 
 // GetVaultDeleteChallenge runs the checks of GetChallenge. A signature over its message deletes the vault and nothing
@@ -122,5 +122,5 @@ func (s *Server) GetVaultDeleteChallenge(ctx context.Context, deviceSignKey, vau
 	if err != nil {
 		return session.Challenge{}, readError(err)
 	}
-	return session.Challenge{ID: challenge.ID, Message: challenge.Message}, nil
+	return session.Challenge{ID: challenge.ID, Message: challenge.Message, ExpiresAt: challenge.ExpiresAt}, nil
 }

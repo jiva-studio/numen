@@ -206,6 +206,7 @@ func (p *pass) sendMoves(ctx context.Context, vault transfer.Vault, records []tr
 	if err != nil {
 		return records, false, err
 	}
+	p.markStaleEpoch(outcomes)
 	return p.apply(records, outcomes), hasMismatch(outcomes), nil
 }
 
@@ -217,6 +218,7 @@ func (p *pass) sendRemovals(ctx context.Context, vault transfer.Vault, records, 
 	if err != nil {
 		return records, false, err
 	}
+	p.markStaleEpoch(outcomes)
 	isRetry := false
 	for _, outcome := range outcomes {
 		p.isAccepted = p.isAccepted || outcome.Status == transfer.Committed
@@ -305,8 +307,12 @@ func (p *pass) sendBatch(ctx context.Context, vault transfer.Vault, records []tr
 	}
 	p.recordClashes(outcomes)
 	p.recordFailures(changes, outcomes)
-	p.isStaleEpoch = p.isStaleEpoch || slices.ContainsFunc(outcomes, func(o ports.CommitOutcome) bool { return o.Status == transfer.StaleEpoch })
+	p.markStaleEpoch(outcomes)
 	return p.apply(records, outcomes), hasMismatch(outcomes), nil
+}
+
+func (p *pass) markStaleEpoch(outcomes []ports.CommitOutcome) {
+	p.isStaleEpoch = p.isStaleEpoch || slices.ContainsFunc(outcomes, func(o ports.CommitOutcome) bool { return o.Status == transfer.StaleEpoch })
 }
 
 func (p *pass) recordClashes(outcomes []ports.CommitOutcome) {

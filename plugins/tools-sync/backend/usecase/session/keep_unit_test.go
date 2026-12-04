@@ -67,8 +67,9 @@ func (f *fakeServer) GetChallenge(ctx context.Context, deviceSignKey []byte) (do
 		return f.challengeFn(ctx, deviceSignKey)
 	}
 	return domain.Challenge{
-		ID:      []byte("chal-id"),
-		Message: []byte("chal-msg"),
+		ID:        []byte("chal-id"),
+		Message:   []byte("chal-msg"),
+		ExpiresAt: getFixedNow().Add(challengeLifetime),
 	}, nil
 }
 
@@ -342,7 +343,7 @@ func TestKeepSignInRenewalDurationBounds(t *testing.T) {
 		expiresIn time.Duration
 		wantWait  time.Duration
 	}{
-		{name: "normal expiry subtracts renewBeforeExpiry", expiresIn: 10 * time.Minute, wantWait: 9 * time.Minute},
+		{name: "normal expiry subtracts renewBeforeExpiry and the second the server rounds away", expiresIn: 10 * time.Minute, wantWait: 9*time.Minute - time.Second},
 		{name: "boundary expiry equals shortestRenewal", expiresIn: 65 * time.Second, wantWait: shortestRenewal},
 		{name: "short expiry clamps to shortestRenewal", expiresIn: 30 * time.Second, wantWait: shortestRenewal},
 		{name: "expired session clamps to shortestRenewal", expiresIn: -10 * time.Second, wantWait: shortestRenewal},
@@ -380,8 +381,8 @@ func TestKeepBackOffExponentialCapAndReset(t *testing.T) {
 			}
 		}
 		h.server.signInFn = nil
-		if got := h.keep.signIn(t.Context()); got != 9*time.Minute {
-			t.Errorf("success wait = %v, want 9m", got)
+		if got := h.keep.signIn(t.Context()); got != 9*time.Minute-time.Second {
+			t.Errorf("success wait = %v, want 8m59s", got)
 		}
 		h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) {
 			return domain.Session{}, domain.ErrUnreachable
@@ -648,7 +649,7 @@ func TestKeepExecuteLoopAndCancellation(t *testing.T) {
 			if attempt <= 2 {
 				return domain.Challenge{}, domain.ErrUnreachable
 			}
-			return domain.Challenge{ID: []byte("c1"), Message: []byte("m1")}, nil
+			return domain.Challenge{ID: []byte("c1"), Message: []byte("m1"), ExpiresAt: getFixedNow().Add(challengeLifetime)}, nil
 		}
 
 		ctx, cancel := context.WithCancel(t.Context())
@@ -665,7 +666,7 @@ func TestKeepExecuteLoopAndCancellation(t *testing.T) {
 		if !errors.Is(err, context.Canceled) {
 			t.Fatalf("Execute err = %v, want context.Canceled", err)
 		}
-		wantWaits := []time.Duration{30 * time.Second, 1 * time.Minute, 9 * time.Minute}
+		wantWaits := []time.Duration{30 * time.Second, 1 * time.Minute, 9*time.Minute - time.Second}
 		if !slices.Equal(h.clock.waits, wantWaits) {
 			t.Errorf("waits = %v, want %v", h.clock.waits, wantWaits)
 		}

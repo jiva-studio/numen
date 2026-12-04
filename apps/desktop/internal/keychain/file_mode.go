@@ -76,19 +76,42 @@ func (s *Store) GetFileState(ctx context.Context) (FileState, error) {
 }
 
 // ChangeFileMode reads the keys the file holds with the mode in force, calls apply to change the mode, and
-// writes the keys again in the new mode. A file that cannot be read keeps its mode.
+// writes the keys again in the new mode. A file that cannot be read or written again keeps its mode.
 func (s *Store) ChangeFileMode(ctx context.Context, apply func()) error {
 	return s.changeEntries(ctx, func() error {
 		entries, err := s.readEntries(ctx)
 		if err != nil {
 			return err
 		}
+		kept := s.getModeState()
 		apply()
 		if len(entries) == 0 {
 			return nil
 		}
-		return s.writeEntries(ctx, entries, s.getFileMode())
+		if err := s.writeEntries(ctx, entries, s.getFileMode()); err != nil {
+			s.setModeState(kept)
+			return err
+		}
+		return nil
 	})
+}
+
+type modeState struct {
+	mode       FileMode
+	source     PassphraseSource
+	passphrase string
+}
+
+func (s *Store) getModeState() modeState {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return modeState{mode: s.fileMode, source: s.source, passphrase: s.passphrase}
+}
+
+func (s *Store) setModeState(state modeState) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.fileMode, s.source, s.passphrase = state.mode, state.source, state.passphrase
 }
 
 // CheckFile reads the credentials file with the passphrase the source gives, so that a wrong passphrase

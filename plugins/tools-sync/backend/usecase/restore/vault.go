@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	domainrestore "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
@@ -38,6 +39,7 @@ type recovery struct {
 	listed  map[string]string
 	removed []vaultlink.RemovedFile
 	lost    []domainrestore.UnrestoredFile
+	shares  []share.Root
 }
 
 // Execute runs the recovery of the vault, continuing what an earlier run left in the link. The content of this
@@ -73,7 +75,13 @@ func (u *RecoverVault) Execute(ctx context.Context, id domain.VaultID) error {
 	if err := u.markMissingBlobs(ctx, remote, found, records); err != nil {
 		return err
 	}
-	run := &recovery{deps: u.deps, id: id, vault: vault, link: link, records: records, hashes: nil, absent: map[string]bool{}, listed: nil, removed: nil, lost: nil}
+	shares, err := u.deps.Shares.Execute(ctx, id)
+	if err != nil {
+		return err
+	}
+	run := &recovery{
+		deps: u.deps, id: id, vault: vault, link: link, records: records, hashes: nil, absent: map[string]bool{}, listed: nil, removed: nil, lost: nil, shares: shares,
+	}
 	if run.hashes, err = run.readHashes(ctx, found); err != nil {
 		return err
 	}
@@ -309,7 +317,7 @@ func (r *recovery) sendAsNew(ctx context.Context, file transfer.File) error {
 }
 
 func (r *recovery) commit(ctx context.Context, files []transfer.File) ([]ports.CommitOutcome, error) {
-	outcomes, err := r.deps.Commit.Execute(ctx, ports.CommitInput{VaultID: r.id, Vault: r.vault, Files: files, Shares: nil})
+	outcomes, err := r.deps.Commit.Execute(ctx, ports.CommitInput{VaultID: r.id, Vault: r.vault, Files: files, Shares: r.shares})
 	if err != nil {
 		return nil, err
 	}
