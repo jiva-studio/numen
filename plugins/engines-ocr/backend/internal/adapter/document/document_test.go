@@ -151,7 +151,6 @@ func TestOpenRejectsInvalidBytes(t *testing.T) {
 	}
 }
 
-// declareImageSize returns a PNG of one pixel whose header declares width × height pixels.
 func declareImageSize(t *testing.T, width, height uint32) []byte {
 	t.Helper()
 	var raw bytes.Buffer
@@ -185,7 +184,6 @@ func TestOpenRefusesAnImageOverThePixelLimit(t *testing.T) {
 	}
 }
 
-// pdfOfOnePage returns a PDF whose one blank page is side × side points.
 func pdfOfOnePage(side int) []byte {
 	objects := []string{
 		"<< /Type /Catalog /Pages 2 0 R >>",
