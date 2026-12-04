@@ -7,6 +7,7 @@
  * keyboard focus goes after the typing ends.
  */
 import { useTemplateRef } from 'vue'
+import { isComposingKey } from '@/shared/lib/dom/composition'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(
@@ -37,6 +38,8 @@ const field = useTemplateRef<HTMLInputElement>('field')
 
 /* -------------------------------- Handlers -------------------------------- */
 function onKey(event: KeyboardEvent): void {
+  if (isComposingKey(event)) return
+
   if (event.key === 'Enter') {
     event.preventDefault()
     emit('rename', (event.currentTarget as HTMLInputElement).value)

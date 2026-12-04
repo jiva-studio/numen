@@ -4,6 +4,7 @@
  */
 import { onBeforeUnmount, onMounted, type ShallowRef } from 'vue'
 import { doc } from '@/shared/api/dom'
+import { isComposingKey } from '@/shared/lib/dom/composition'
 import { isInert } from './inertOutside'
 
 export function usePageEscape(
@@ -12,7 +13,7 @@ export function usePageEscape(
 ): void {
   const onKey = (event: KeyboardEvent): void => {
     const isOnPage = event.target === doc.body || event.target === doc.documentElement
-    if (event.key !== 'Escape' || !isOnPage || !backdrop.value || isInert(backdrop.value)) return
+    if (event.key !== 'Escape' || isComposingKey(event) || !isOnPage || !backdrop.value || isInert(backdrop.value)) return
     onEscape()
   }
 

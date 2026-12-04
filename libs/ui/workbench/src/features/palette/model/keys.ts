@@ -6,7 +6,7 @@
  * Keys without a palette action go to the field, where the user types.
  */
 import { nextTick, onBeforeUnmount, onMounted, watch, type Ref, type ShallowRef } from 'vue'
-import { stepTo } from '@numen/ui'
+import { isComposingKey, stepTo } from '@numen/ui'
 import { canLandOn, findKeptPlace, type PaletteAction } from '../lib/item'
 import { isActionsChord } from '../lib/keys'
 import type { PaletteFieldHandle } from './fieldHandle'
@@ -62,6 +62,8 @@ function pressEnter(event: KeyboardEvent, context: KeyContext): void {
 }
 
 function handlePaletteKey(event: KeyboardEvent, context: KeyContext): void {
+  if (isComposingKey(event)) return
+
   if (isActionsChord(event)) {
     context.openActions(event)
     return

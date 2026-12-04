@@ -9,6 +9,7 @@
  * to be closed.
  */
 import { computed, provide, useId, useTemplateRef, watch } from 'vue'
+import { isComposingKey } from '@/shared/lib/dom/composition'
 import { useOutsidePress } from '../menu'
 import SearchableListRows from './SearchableListRows.vue'
 import type { SearchableListProps, SearchableListSlots } from './SearchableList.types'
@@ -90,6 +91,7 @@ watch(model, (next) => {
 
 /* -------------------------------- Handlers -------------------------------- */
 function onKey(event: KeyboardEvent): void {
+  if (isComposingKey(event)) return
   if (event.key === 'Escape') {
     event.stopPropagation()
     event.preventDefault()
