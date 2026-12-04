@@ -13,14 +13,15 @@ type Progress struct {
 }
 
 // NewProgress returns a progress with no restore, no link and no revoke.
-func NewProgress() *Progress {
+func NewProgress() *Progress { return NewProgressWithGate(NewCreateGate()) }
+
+// NewProgressWithGate returns a progress with no restore, no link and no revoke whose use cases create the identity
+// one at a time through gate.
+func NewProgressWithGate(gate CreateGate) *Progress {
 	signal := &changeSignal{}
 	store := newPendingStore(signal)
-	return &Progress{restores: store, pending: store, links: newLinkStore(signal), gate: NewCreateGate(), created: &generatedWords{}, changes: signal}
+	return &Progress{restores: store, pending: store, links: newLinkStore(signal), gate: gate, created: &generatedWords{}, changes: signal}
 }
-
-// GetCreateGate returns the gate that serializes the check for an absent identity and the write of one over every use case of this progress.
-func (p *Progress) GetCreateGate() CreateGate { return p.gate }
 
 // NotifyChange tells the listeners that the identity may have changed without a use case, as when the key store is replaced.
 func (p *Progress) NotifyChange() { p.changes.notify() }

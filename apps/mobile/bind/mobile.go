@@ -71,6 +71,7 @@ func (c *Core) Start(dir string) (int, error) {
 	res := makeResources(os.Stderr)
 	if keys := c.getKeyStore(); keys != nil {
 		container.SetKeys(res, keys)
+		container.GetIdentityProgress(res).NotifyChange()
 	}
 	execution, preferences, endpoints := container.PreparePluginHost(nil, nil, nil, cfg.SafeMode)
 

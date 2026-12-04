@@ -67,7 +67,8 @@ func OpenCLI(c Config, exec *PluginExecution, prefs *PluginPreferences, endpoint
 			plugins := getRunningExecution(exec, c.SafeMode).Runtime.Listing
 			return getCLIPluginCommands(commands, newCLIPluginWork(install, exec, r), plugins, plan.ChunkPolicy, vaultDeps)
 		},
-		func() ([]string, error) { return closeCLI(r) },
+		r.tasks,
+		func() error { return closeCLI(r) },
 	)
 }
 
@@ -245,10 +246,10 @@ func openCLIPluginWork(
 	return run.CloseAfterWork(ctx, pluginWork, db.Close), nil
 }
 
-func closeCLI(r *cliRun) ([]string, error) {
+func closeCLI(r *cliRun) error {
 	var err error
 	for _, closeOne := range slices.Backward(r.closers) {
 		err = errors.Join(err, closeOne())
 	}
-	return cli.FormatTaskFailures(r.tasks.List()), err
+	return err
 }

@@ -97,17 +97,18 @@ type sharedVault struct {
 	watches *vaultwatch.Hub
 }
 
-// SetKeys sets the key store of res and tells the listeners of the identity, so that what depends on its presence
-// follows the new store. The identity record is read from store once and kept until it is written through
-// Resources.Stores.Keys.
+// SetKeys sets the key store of res. The identity record is read from store once and kept until it is written
+// through Resources.Stores.Keys. What depends on the presence of the identity follows the new store once the
+// progress GetIdentityProgress returns tells its change.
 func SetKeys(res *Resources, store pluginport.KeyStore) {
 	res.Stores.Keys = identity.CacheKeys(store)
-	if res.progress != nil {
-		res.progress.NotifyChange()
-	}
 }
 
+// GetIdentityProgress returns what the identity use cases of the installation have in progress.
+func GetIdentityProgress(res *Resources) *identity.Progress { return res.progress }
+
 func NewResources() *Resources {
+	gate := identity.NewCreateGate()
 	return &Resources{
 		Chunks:        &note.ChunkTokens{},
 		vault:         sharedVault{locks: vaultwriter.NewLocks(), watches: vaultwatch.NewHub()},
@@ -115,15 +116,9 @@ func NewResources() *Resources {
 		settingEvents: settingevents.New(),
 		subscriptions: settingsusecase.Subscriptions{Changes: settingsusecase.PluginChanges{}, Hosts: settingsusecase.HostSubscriptions{}},
 		logEntries:    logsusecase.NewEntries(),
-		progress:      identity.NewProgress(),
+		Stores:        identity.Stores{CreateGate: gate},
+		progress:      identity.NewProgressWithGate(gate),
 	}
-}
-
-func getCreateGate(res *Resources) identity.CreateGate {
-	if res.progress == nil {
-		return nil
-	}
-	return res.progress.GetCreateGate()
 }
 
 func getLogEntries(res *Resources) *logsusecase.Entries {
@@ -273,6 +268,6 @@ func newPluginInstall(c Config, prefs *PluginPreferences, endpoints *PluginEndpo
 		SafeMode:        c.SafeMode,
 		Endpoints:       getPluginEndpoints(endpoints),
 		PluginCatalog:   res.PluginCatalog,
-		Keys:            identity.SharedKeys{Store: res.Stores.Keys, CreateLock: getCreateGate(res)},
+		Keys:            identity.SharedKeys{Store: res.Stores.Keys, CreateLock: res.Stores.CreateGate},
 	}
 }
