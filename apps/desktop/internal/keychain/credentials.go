@@ -143,6 +143,11 @@ func (s *Store) encodeEntries(ctx context.Context, entries map[string]string, mo
 	return encryptEntries(entries, passphrase, s.getKDFParams())
 }
 
+func (s *Store) isFileEncrypted() bool {
+	raw, err := os.ReadFile(s.getCredentialsFile())
+	return err == nil && isEncryptedFile(raw)
+}
+
 func (s *Store) isFilePlaintext() bool {
 	raw, err := os.ReadFile(s.getCredentialsFile())
 	return err == nil && !isEncryptedFile(raw)

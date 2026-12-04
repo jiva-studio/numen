@@ -4,7 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
+
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 )
 
 // ErrFileBackendNotConfirmed is returned when a key would go to the credentials file and the app has chosen neither a passphrase nor a plaintext file.
@@ -55,11 +58,16 @@ func (s *Store) UsePassphraseFile(source PassphraseSource) {
 	s.fileMode, s.source, s.passphrase = FileModePassphrase, source, ""
 }
 
-// GetFileState returns how this store keeps keys where the keychain cannot be reached.
+// GetFileState returns how this store keeps keys where the keychain cannot be reached. While the keychain is
+// reachable, an encrypted file whose passphrase this run has not been given is locked: it can still hold keys
+// that move into the keychain once it is unlocked.
 func (s *Store) GetFileState(ctx context.Context) (FileState, error) {
 	isUp, err := s.isKeychainReachable(ctx)
-	if err != nil || isUp {
+	if err != nil {
 		return FileState{}, err
+	}
+	if isUp {
+		return s.getLeftoverFileState(), nil
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -73,6 +81,46 @@ func (s *Store) GetFileState(ctx context.Context) (FileState, error) {
 		state.IsLocked = s.passphrase == ""
 	}
 	return state, nil
+}
+
+func (s *Store) getLeftoverFileState() FileState {
+	if s.getFileMode() != FileModePassphrase || s.hasPassphrase() || !s.isFileEncrypted() {
+		return FileState{}
+	}
+	return FileState{IsInUse: true, Mode: FileModePassphrase, Warning: "", IsLocked: true}
+}
+
+// MoveFileKeys moves the keys of the credentials file into the keychain and removes the file, while the
+// keychain is reachable. A key the keychain holds already stays as it is and its copy in the file is dropped.
+func (s *Store) MoveFileKeys(ctx context.Context) error {
+	isUp, err := s.isKeychainReachable(ctx)
+	if err != nil || !isUp || s.dir == "" {
+		return err
+	}
+	return s.changeEntries(ctx, func() error {
+		entries, err := s.readEntries(ctx)
+		if err != nil {
+			return err
+		}
+		for name, key := range entries {
+			if err := s.moveToKeychain(ctx, name, key); err != nil {
+				return err
+			}
+		}
+		if err := os.Remove(s.getCredentialsFile()); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("remove the credentials file: %w", err)
+		}
+		return nil
+	})
+}
+
+func (s *Store) moveToKeychain(ctx context.Context, name, key string) error {
+	_, err := s.getFromKeychain(ctx, name)
+	if !errors.Is(err, plugin.ErrNoKey) {
+		return err
+	}
+	_, err = await(ctx, func() (struct{}, error) { return struct{}{}, s.getBackend().Set(name, key) })
+	return mapError(name, err)
 }
 
 // ChangeFileMode reads the keys the file holds with the mode in force, calls apply to change the mode, and
@@ -163,6 +211,12 @@ func (s *Store) getPassphrase(ctx context.Context) (string, error) {
 	s.passphrase = passphrase
 	s.mu.Unlock()
 	return passphrase, nil
+}
+
+func (s *Store) hasPassphrase() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.passphrase != ""
 }
 
 func (s *Store) forgetPassphrase() {

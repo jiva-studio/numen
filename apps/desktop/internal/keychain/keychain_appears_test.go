@@ -2,6 +2,8 @@ package keychain
 
 import (
 	"errors"
+	"io/fs"
+	"os"
 	"testing"
 
 	"github.com/zalando/go-keyring"
@@ -58,5 +60,40 @@ func TestDeleteKeyIgnoresAnOldEncryptedFile(t *testing.T) {
 	}
 	if _, err := keyring.Get(service, otherEntry); !errors.Is(err, keyring.ErrNotFound) {
 		t.Errorf("the keychain still holds the deleted key: %v", err)
+	}
+}
+
+func TestKeyFileIsLockedWithKeysInTheEncryptedFileAndAReachableKeychain(t *testing.T) {
+	dir := t.TempDir()
+	writeEncryptedFileWithoutKeychain(t, dir)
+	file, store := newKeyFile(dir)
+	store.UsePassphraseFile(file.passphrase)
+
+	state, err := file.GetState(t.Context())
+	if err != nil || !state.IsLocked {
+		t.Fatalf("state = %+v, %v, want a locked file: the encrypted file still holds a key to move into the keychain", state, err)
+	}
+	if err := file.Unlock(t.Context(), passphraseOne); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := store.GetKey(t.Context(), entryName)
+
+	if err != nil || got != seedValue {
+		t.Fatalf("GetKey = %q, %v after the passphrase is given, want the key from the encrypted file", got, err)
+	}
+	raw, err := os.ReadFile(credentialsPath(dir))
+	if errors.Is(err, fs.ErrNotExist) {
+		return
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries, err := decryptEntries(raw, passphraseOne)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := entries[entryName]; ok {
+		t.Errorf("the encrypted file still holds %s after the key moved into the keychain", entryName)
 	}
 }
