@@ -2,7 +2,7 @@
  * What the link inspector shows of the core, and the one call a save makes.
  */
 import { describe, expect, it } from 'vitest'
-import type { Connection } from '@numen/plugin-sdk'
+import { asValue, type Connection } from '@numen/plugin-sdk'
 import { createNodeIdMap } from '../lib/nodeIdMap'
 import { createVault, viewOn } from '../fixtures'
 import { addReverseSide, rotateDirection, setSideLabel } from './connectionDraft'
@@ -117,6 +117,49 @@ describe('opening the link inspector', () => {
 
     await inspector.openLinkInspector(line('Child.md'), { x: 1, y: 2 })
     expect(inspector.linkInspector.value?.nodeB.path).toBe('Child.md')
+  })
+
+  it('drops the answer for a line that was clicked before the last one', async () => {
+    const plex = viewOn('Root.md', ['Child.md', 'Sibling.md'])
+    const map = createNodeIdMap()
+    const answers = new Map<string, () => void>()
+    const inspector = useLinkInspector(
+      plex.view,
+      {
+        editor: {
+          ...createVault(true, null).editor,
+          getConnection: (first, second) =>
+            new Promise((resolve) => {
+              answers.set(second, () =>
+                resolve(
+                  asValue({
+                    first,
+                    second,
+                    role: null,
+                    type: '',
+                    firstSide: null,
+                    secondSide: null,
+                  }),
+                ),
+              )
+            }),
+        },
+        showMessage: () => undefined,
+      },
+      map,
+      (path) => path,
+    )
+    const line = (path: string) => `${map.getNodeId('Root.md')} ${map.getNodeId(path)}`
+
+    const first = inspector.openLinkInspector(line('Child.md'), { x: 1, y: 2 })
+    const second = inspector.openLinkInspector(line('Sibling.md'), { x: 3, y: 4 })
+    answers.get('Sibling.md')?.()
+    await second
+    answers.get('Child.md')?.()
+    await first
+
+    expect(inspector.linkInspector.value?.nodeB.path).toBe('Sibling.md')
+    expect(inspector.linkInspector.value?.connection.second).toBe('Sibling.md')
   })
 
   it('closes on dismissal', async () => {

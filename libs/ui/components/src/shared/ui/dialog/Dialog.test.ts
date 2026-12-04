@@ -17,6 +17,11 @@ const mountDialog = (props: Record<string, unknown> = {}) =>
 
 const getBody = () => new DOMWrapper(document.body)
 
+const pressAndRelease = async (target: Pick<DOMWrapper<Element>, 'trigger'>) => {
+  for (const kind of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'])
+    await target.trigger(kind)
+}
+
 afterEach(() => {
   document.body.innerHTML = ''
 })
@@ -47,8 +52,21 @@ describe('Dialog', () => {
     await getBody().get('[role="dialog"]').trigger('click')
     expect(dialog.emitted('cancel')).toBeUndefined()
     await getBody().get('[role="dialog"]').trigger('keydown', { key: 'Escape' })
-    await getBody().get('[data-slot="dialog-backdrop"]').trigger('click')
+    await pressAndRelease(getBody().get('[data-slot="dialog-backdrop"]'))
     expect(dialog.emitted('cancel')).toHaveLength(2)
+  })
+
+  it('closes the dialog only when the press started on the backdrop', async () => {
+    const dialog = mountDialog()
+    const backdrop = getBody().get('[data-slot="dialog-backdrop"]')
+
+    await getBody().get('input').trigger('pointerdown')
+    await getBody().get('input').trigger('mousedown')
+    await backdrop.trigger('pointerup')
+    await backdrop.trigger('mouseup')
+    await backdrop.trigger('click')
+
+    expect(dialog.emitted('cancel')).toBeUndefined()
   })
 
   it.each(COMPOSING)(

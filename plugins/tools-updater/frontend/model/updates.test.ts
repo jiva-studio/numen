@@ -300,6 +300,32 @@ describe('changing the settings', () => {
     expect(check).toHaveBeenCalledTimes(2)
     expect(updates.announced.value).toBeNull()
   })
+
+  it('keeps the short wait of a feed change when the check of the old feed answers after it', async () => {
+    const clock = createFakeTimer()
+    let answerOld: (status: Status) => void = () => undefined
+    const check = vi.fn(
+      () =>
+        new Promise<{ ok: true; value: Status }>((resolve) => {
+          answerOld = (value) => resolve({ ok: true, value })
+        }),
+    )
+    const updates = createUpdates({
+      api: { check },
+      app: APP,
+      openExternal: async () => ({ ok: true, value: null }),
+      getIntervalHours: () => 4,
+      timer: clock.timer,
+    })
+    await startAndCheck(updates, clock)
+
+    updates.schedule.checkSoon()
+    answerOld(AVAILABLE)
+    await flush()
+
+    expect(updates.status.value).toEqual({ state: 'unchecked' })
+    expect(clock.delays()).toEqual([SETTLE_DELAY_MS])
+  })
 })
 
 describe('stopping the checks', () => {

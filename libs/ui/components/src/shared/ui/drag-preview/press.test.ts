@@ -150,6 +150,21 @@ describe('usePressDrag', () => {
     press.scope.stop()
   })
 
+  it('keeps a press that starts in the frame after a drop', () => {
+    const press = createPress()
+    press.startPress('a row', pointer('pointerdown', 10, 10))
+    window.dispatchEvent(pointer('pointermove', 40, 60))
+    window.dispatchEvent(pointer('pointerup', 40, 60))
+
+    press.startPress('another row', pointer('pointerdown', 10, 10))
+    press.frame()
+
+    expect(press.dragging.value).toEqual({ item: 'another row', hasMoved: false })
+    window.dispatchEvent(pointer('pointermove', 40, 60))
+    expect(press.dragging.value).toEqual({ item: 'another row', hasMoved: true })
+    press.scope.stop()
+  })
+
   it('ignores pointermove after pointerup', () => {
     const press = createPress()
     press.startPress('a row', pointer('pointerdown', 10, 10))
