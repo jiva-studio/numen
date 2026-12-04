@@ -271,8 +271,8 @@ func TestConnectVault_ConnectsOnlyOneFolderToAVaultWhenTwoRequestsRace(t *testin
 	second := synctest.NewSecondComputer(t, w.server, w.clock, "Copy", w.words)
 	second.AddVault(t, "Copy two")
 	deps := second.SyncDeps()
-	meeting := &meetingHost{Host: deps.Host}
-	deps.Host = meeting
+	meeting := &meetingHost{Host: deps.Catalogs.Host}
+	deps.Catalogs.Host, deps.Listing.Host = meeting, meeting
 	backend := service.NewBackend(deps)
 	remote, err := backend.Vaults.ListRemoteVaults(t.Context(), api.ListRemoteVaultsRequest{})
 	if err != nil {
