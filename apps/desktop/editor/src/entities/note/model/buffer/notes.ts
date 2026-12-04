@@ -184,7 +184,7 @@ function createNoteOpening(context: NoteStoreContext) {
       const tab = tabs.get(id)
       if (tab && isHoldingText(tab)) return
       discardTab(context, id)
-      applyTabTransition(context, id, openTab(path))
+      applyTabTransition(context, id, openTab(path, (tab?.reading ?? 0) + 1))
     },
     close,
   }
