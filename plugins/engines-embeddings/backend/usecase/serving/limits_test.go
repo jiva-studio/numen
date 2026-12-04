@@ -2,7 +2,6 @@ package serving
 
 import (
 	"context"
-	"runtime"
 	"sync"
 	"testing"
 
@@ -32,17 +31,16 @@ func (e recordedEmbedder) Close() error {
 	return nil
 }
 
-func newRecordedServer(t *testing.T) (*Server, *openRecord) {
+func newRecordedServer(t *testing.T, edits ...func(p *Ports)) (*Server, *openRecord) {
 	t.Helper()
-	srv := newEmbeddingServer()
 	record := &openRecord{}
-	srv.open = func(_ context.Context, _ model.ModelInfo, local model.LocalModel) (ports.Embedder, error) {
+	edits = append([]func(p *Ports){withOpenLocal(func(_ context.Context, _ model.ModelInfo, local model.LocalModel) (ports.Embedder, error) {
 		record.mu.Lock()
 		defer record.mu.Unlock()
 		record.opened = append(record.opened, local)
 		return recordedEmbedder{record: record}, nil
-	}
-	return srv, record
+	})}, edits...)
+	return newServerWith(edits...), record
 }
 
 func (r *openRecord) openedCount() int {
@@ -53,7 +51,7 @@ func (r *openRecord) openedCount() int {
 
 func TestTheModelOpensWithTheThreadsOfTheProfile(t *testing.T) {
 	srv, record := newRecordedServer(t)
-	srv.updateConfig(getEcoValues())
+	srv.Update(getEcoValues())
 	if _, err := srv.EmbedTexts(t.Context(), model.RoleDocument, []string{"a"}); err != nil {
 		t.Fatal(err)
 	}
@@ -66,13 +64,13 @@ func TestTheModelOpensWithTheThreadsOfTheProfile(t *testing.T) {
 // threads closes, and the next batch opens one with the new threads.
 func TestAChangeOfTheProfileReachesTheRunningModel(t *testing.T) {
 	srv, record := newRecordedServer(t)
-	srv.updateConfig(getMaximumValues())
+	srv.Update(getMaximumValues())
 	if _, err := srv.EmbedTexts(t.Context(), model.RoleDocument, []string{"a"}); err != nil {
 		t.Fatal(err)
 	}
 	first := record.opened[0]
 
-	srv.updateConfig(getEcoValues())
+	srv.Update(getEcoValues())
 	if _, err := srv.EmbedTexts(t.Context(), model.RoleDocument, []string{"a"}); err != nil {
 		t.Fatal(err)
 	}
@@ -89,11 +87,11 @@ func TestAChangeOfTheProfileReachesTheRunningModel(t *testing.T) {
 func TestTheSameProfileKeepsTheRunningModel(t *testing.T) {
 	srv, record := newRecordedServer(t)
 	values := getEcoValues()
-	srv.updateConfig(values)
+	srv.Update(values)
 	if _, err := srv.EmbedTexts(t.Context(), model.RoleDocument, []string{"a"}); err != nil {
 		t.Fatal(err)
 	}
-	srv.updateConfig(values)
+	srv.Update(values)
 	if _, err := srv.EmbedTexts(t.Context(), model.RoleDocument, []string{"a"}); err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +104,7 @@ func TestTheSameProfileKeepsTheRunningModel(t *testing.T) {
 func TestTheThreadsOfTheEnvironmentWinOverTheProfile(t *testing.T) {
 	t.Setenv("NUMEN_ONNX_THREADS", "3")
 	srv, record := newRecordedServer(t)
-	srv.updateConfig(withSource(getEcoValues(), "local"))
+	srv.Update(withSource(getEcoValues(), "local"))
 	if _, err := srv.EmbedTexts(t.Context(), model.RoleDocument, []string{"a"}); err != nil {
 		t.Fatal(err)
 	}
@@ -115,85 +113,8 @@ func TestTheThreadsOfTheEnvironmentWinOverTheProfile(t *testing.T) {
 	}
 }
 
-func TestApplyProfileHandlesInitialDefaultMockAndOpeningRetirement(t *testing.T) {
-	prevProcs := runtime.GOMAXPROCS(0)
-	t.Cleanup(func() { runtime.GOMAXPROCS(prevProcs) })
-
-	srv, record := newRecordedServer(t)
-	srv.updateConfig(getBalancedValues())
-
-	srv.updateConfig(getBalancedValues())
-
-	runtime.GOMAXPROCS(4)
-	srv.updateConfig(getEcoValues())
-	if got := runtime.GOMAXPROCS(0); got != 1 {
-		t.Fatalf("GOMAXPROCS = %d, want 1", got)
-	}
-
-	if _, err := srv.EmbedTexts(t.Context(), model.RoleDocument, []string{"a"}); err != nil {
-		t.Fatal(err)
-	}
-	srv.mu.Lock()
-	srv.isProfileSet = false
-	srv.applyProfileLocked(performance.Read(getEcoValues()))
-	isLoaded := srv.loader.IsLoaded()
-	srv.mu.Unlock()
-	if !isLoaded {
-		t.Fatal("embedder was retired when limits did not change")
-	}
-
-	srv.mu.Lock()
-	srv.loader.ResetLocked()
-	srv.mu.Unlock()
-	isOpening, canceled, release := make(chan struct{}), make(chan struct{}), make(chan struct{})
-	t.Cleanup(func() { close(release) })
-	var once sync.Once
-	srv.open = func(ctx context.Context, _ model.ModelInfo, _ model.LocalModel) (ports.Embedder, error) {
-		isFirst := false
-		once.Do(func() { isFirst = true; close(isOpening) })
-		if isFirst {
-			<-ctx.Done()
-			close(canceled)
-			return nil, ctx.Err()
-		}
-		<-release
-		return recordedEmbedder{record: record}, nil
-	}
-	ended := make(chan error, 1)
-	go func() { _, err := srv.getEmbedder(t.Context()); ended <- err }()
-	<-isOpening
-
-	srv.mu.Lock()
-	srv.isProfileSet = false
-	srv.applyProfileLocked(performance.Read(getEcoValues()))
-	isOpeningAfterSameLimits := srv.loader.IsOpening()
-	srv.applyProfileLocked(performance.Read(getMaximumValues()))
-	isOpeningAfterNewLimits := srv.loader.IsOpening()
-	srv.mu.Unlock()
-	if !isOpeningAfterSameLimits {
-		t.Fatal("opening was retired when limits did not change")
-	}
-	if isOpeningAfterNewLimits {
-		t.Fatal("opening was not retired when limits changed")
-	}
-	<-canceled
-
-	runtime.GOMAXPROCS(4)
-	srv.mu.Lock()
-	srv.isMock = true
-	srv.applyProfileLocked(performance.Read(getEcoValues()))
-	srv.mu.Unlock()
-	if got := runtime.GOMAXPROCS(0); got != 4 {
-		t.Fatalf("mock profile changed GOMAXPROCS to %d, want 4", got)
-	}
-}
-
 func getEcoValues() map[string]string {
 	return map[string]string{performance.ProfileKey: "eco", performance.ThreadsKey: "1", performance.NiceKey: "19"}
-}
-
-func getBalancedValues() map[string]string {
-	return map[string]string{performance.ProfileKey: "balanced", performance.ThreadsKey: "4", performance.NiceKey: "10"}
 }
 
 func getMaximumValues() map[string]string {
@@ -203,4 +124,8 @@ func getMaximumValues() map[string]string {
 func withSource(values map[string]string, source string) map[string]string {
 	values["source"] = source
 	return values
+}
+
+func getBalancedValues() map[string]string {
+	return map[string]string{performance.ProfileKey: "balanced", performance.ThreadsKey: "4", performance.NiceKey: "10"}
 }

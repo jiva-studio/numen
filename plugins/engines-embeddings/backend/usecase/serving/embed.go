@@ -2,13 +2,11 @@ package serving
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 
+	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/chunking"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/limits"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/model"
-	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/ports"
 )
 
 // defaultPasses is the passes a model is taken to run when it names none.
@@ -59,12 +57,12 @@ func (s *Server) GetModelInfo(ctx context.Context) (ModelInfo, error) {
 		s.mu.Unlock()
 		return s.getConnectionModelInfo(ctx)
 	}
-	info := s.modelInfo
-	localErr := s.getLocalErrLocked()
+	minChunkLength, chunkTokens := s.minChunkLength, s.chunkTokens
 	s.mu.Unlock()
-	if localErr != nil {
-		return ModelInfo{}, PreconditionError{Err: localErr}
+	if err := s.local.getError(); err != nil {
+		return ModelInfo{}, PreconditionError{Err: err}
 	}
+	info := s.local.getModel()
 	passes := info.Concurrency
 	if passes <= 0 {
 		passes = defaultPasses
@@ -77,8 +75,8 @@ func (s *Server) GetModelInfo(ctx context.Context) (ModelInfo, error) {
 		From:           info.From,
 		Concurrency:    limits.GetIndexShare(passes),
 		FloorHint:      info.FloorHint,
-		MinChunkLength: info.MinChunkLength,
-		ChunkTokens:    info.ChunkTokens,
+		MinChunkLength: minChunkLength,
+		ChunkTokens:    chunking.ClampTokens(chunkTokens, info.MaxTokens),
 		Handling:       getHandlingHash(info),
 	}, nil
 }
@@ -88,26 +86,6 @@ func getHandlingHash(info model.ModelInfo) string {
 		return ""
 	}
 	return info.Handling.Hash(info.MaxTokens)
-}
-
-func (s *Server) getLocalErr() error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.getLocalErrLocked()
-}
-
-func (s *Server) getLocalErrLocked() error {
-	if s.isMock || s.isConnectionLocked() {
-		return nil
-	}
-	return s.localErr
-}
-
-func (s *Server) applyHandling(role model.Role, texts []string) []string {
-	s.mu.Lock()
-	handling := s.modelInfo.Handling
-	s.mu.Unlock()
-	return handling.Apply(role, texts)
 }
 
 // EmbedTexts returns one vector per text, made for the role. A local model reads the texts with the
@@ -125,37 +103,8 @@ func (s *Server) EmbedTexts(ctx context.Context, role model.Role, texts []string
 		return s.embedThroughConnection(ctx, role, texts)
 	}
 
-	if err := s.getLocalErr(); err != nil {
+	if err := s.local.getError(); err != nil {
 		return nil, PreconditionError{Err: err}
 	}
-	texts = s.applyHandling(role, texts)
-	emb, err := s.getEmbedder(ctx)
-	if err != nil {
-		return nil, err
-	}
-
-	denseVectors, err := s.embedBatch(ctx, emb, role, texts)
-	if errors.Is(err, ports.ErrClosed) {
-		// A change of the performance profile retired the model while this batch waited for a pass.
-		if emb, err = s.getEmbedder(ctx); err == nil {
-			denseVectors, err = s.embedBatch(ctx, emb, role, texts)
-		}
-	}
-	if err != nil {
-		return nil, fmt.Errorf("embed batch: %w", err)
-	}
-	if len(denseVectors) != len(texts) {
-		return nil, fmt.Errorf("expected %d vectors, got %d", len(texts), len(denseVectors))
-	}
-
-	return denseVectors, nil
-}
-
-func (s *Server) embedBatch(ctx context.Context, emb ports.Embedder, role model.Role, texts []string) (vectors [][]float32, err error) {
-	turn, err := s.queue.Acquire(ctx, host.Work{IsUserStarted: role == model.RoleQuery})
-	if err != nil {
-		return nil, err
-	}
-	defer func() { err = errors.Join(err, turn.Release()) }()
-	return emb.Embed(ctx, texts)
+	return s.local.embed(ctx, role, texts)
 }
