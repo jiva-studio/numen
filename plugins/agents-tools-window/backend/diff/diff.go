@@ -192,8 +192,8 @@ func findMiddleSnake(orig, prop []string) (int, int, bool) {
 
 func newSnakeSearch(orig, prop []string) *snakeSearch {
 	maxD := (len(orig) + len(prop) + 1) / 2
-	forward := make([]int, 2*maxD)
-	reverse := make([]int, 2*maxD)
+	forward := make([]int, 2*maxD+2)
+	reverse := make([]int, 2*maxD+2)
 	for i := range forward {
 		forward[i] = -1
 		reverse[i] = -1
