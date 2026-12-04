@@ -54,10 +54,10 @@ type Launch struct {
 	Generations *indexgeneration.Generations
 }
 
-// Startup is the window to open: the vault named, the output, the frame, and the registry and index it opens over.
+// Startup is the window to open: the vault it shows, the output, the frame, and the registry and index it opens over.
 type Startup struct {
 	IsEditor bool
-	Named    string
+	Vault    domain.Vault
 	Out      io.Writer
 	Frame    editor.Frame
 	Ports    registry.Ports
@@ -104,9 +104,10 @@ func Build(
 	state := editor.NewSession(s.Frame)
 	page := editor.NewPageAccess(tasks, state)
 	events := &editor.Events{Emit: plugins.Events.EmitEvent}
-	state.Runtime.RecordModel(embedding.Describe())
 	generations := indexgeneration.New(strconv.FormatInt(vaultDeps.Clock.Now().UnixNano(), 36))
-	indexer := s.newIndexWorker(searchDeps, vaultDeps, &state.Runtime, page.Window, embedding, emitIndexChanged(generations, events))
+	counts := indexing.NewVectorCounts(embedding, &state.Runtime).Execute
+	indexEvents := windowsession.NewIndexEvents(&state.Runtime, page.Window, s.Out, vaultDeps.RecordLog)
+	indexer := s.newIndexWorker(searchDeps, vaultDeps, source.SearchSource, counts, indexEvents, editor.NewIndexChanges(generations, events).ReportIndexChanged)
 	writeWake := indexing.WriteWake(indexer.WakeWrittenVault)
 
 	// A note saved by the user is refreshed in the index before the save returns,
@@ -119,9 +120,9 @@ func Build(
 
 	diag := windowsession.NewDiagnostics(s.Out, page.Window)
 	runner := windowsession.NewPassRunner(windowsession.PassRunnerConfig{
-		Failures: &state.Runtime, Diag: diag, Closing: ctx.Done(), NewSession: newIndexSession(indexer),
+		Failures: &state.Runtime, Diag: diag, Closing: ctx.Done(), NewSession: editor.NewIndexSessions(indexer).OpenIndexSession,
 		Reporter: windowsession.NewChangeReporter(&state.Notices.ChangeEvents, indexer, getTextVersions(vaultDeps.TextVersions), diag),
-		Passes:   startVault(vaultDeps, db, current), Triggers: plugins.Triggers, StartFeed: plugins.StartFeed,
+		Passes:   newVaultPasses(vaultDeps, db, current), Triggers: plugins.Triggers, StartFeed: plugins.StartFeed,
 		Report: editor.ReportVault(vaultDeps.RecordLog),
 	})
 	parts := windowParts{
@@ -168,11 +169,4 @@ func newWindowNotes(
 
 func CreateView(notices *editor.Notices) windowsession.View {
 	return windowsession.NewView(&notices.Places, &notices.Edits, &notices.ChangeEvents)
-}
-
-func emitIndexChanged(generations *indexgeneration.Generations, events *editor.Events) func(context.Context, domain.Vault) {
-	return func(ctx context.Context, v domain.Vault) {
-		generations.BumpGeneration(v.ID)
-		events.EmitIndexChanged(ctx, v)
-	}
 }

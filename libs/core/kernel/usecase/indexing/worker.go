@@ -276,6 +276,15 @@ func (w *Worker) NewSession(v domain.Vault) *Session {
 	return &Session{host: w, signals: signals, vault: v}
 }
 
+// OpenSession directs committed writes to this vault before its first scan starts. It returns the run of the
+// passes over the vault and the request that cuts a file again from its live text version.
+func (w *Worker) OpenSession(v domain.Vault) (
+	run func(ctx context.Context, rebuild bool, read ReadNotes), reportVersionsChanged func(v domain.Vault, path string),
+) {
+	session := w.NewSession(v)
+	return session.Run, session.ReportVersionsChanged
+}
+
 // RequestCut requests that the source at a path be cut again from its text. A
 // source is cut once however many batches wrote it.
 func (s *Session) RequestCut(v domain.Vault, path string) {

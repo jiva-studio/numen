@@ -31,8 +31,15 @@ func openWindowAt(t *testing.T, cfg container.Config, root string) *editor.Insta
 	if _, err := cfg.EnsureVault(res, root, "one", false); err != nil {
 		t.Fatal(err)
 	}
-
-	opened, err := cfg.OpenWindow(execution, preferences, endpoints, res, t.Context(), container.WindowRequest{Named: "one", Out: io.Discard})
+	toShow, err := cfg.OpenVaultToShow()
+	if err != nil {
+		t.Fatal(err)
+	}
+	shown, err := toShow.Execute("one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	opened, err := cfg.OpenWindow(execution, preferences, endpoints, res, t.Context(), container.WindowRequest{Vault: shown, Out: io.Discard})
 	if err != nil {
 		t.Fatal(err)
 	}

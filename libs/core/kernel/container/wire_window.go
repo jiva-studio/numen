@@ -28,10 +28,11 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginhealth"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/registry"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // OpenWindow opens the registry and the cache, builds the services of the editor window over
-// them, and opens the vault named, or the one shown last when none is named.
+// them, and opens the vault of the request.
 func (c Config) OpenWindow(exec *PluginExecution, prefs *PluginPreferences, endpoints *PluginEndpoints, res *Resources, ctx context.Context, opening WindowRequest) (*editor.Installation, error) {
 	db, err := c.openIndex(res, ctx)
 	if err != nil {
@@ -52,11 +53,6 @@ func (c Config) openWindow(
 	install := newPluginInstall(c, prefs, endpoints, res)
 	versions := getWindowVersions(c, exec, res, startup)
 	settingsDeps, searchDeps, vaultDeps := buildVaultSearch(c, exec, prefs, res, versions)
-	ports := startup.Ports
-	first, err := registry.NewGetVaultToShow(ports.Lookup, ports.Vaults, ports.Last).Execute(startup.Named)
-	if err != nil {
-		return nil, errors.Join(err, db.Close())
-	}
 	plugins := openWindowPlugins(install, exec, settingsDeps, vaultDeps, db, newSourceBinding(exec, c.SafeMode, install.Endpoints, res))
 	themes := c.openThemes(settingsDeps, plugins.Tasks)
 	pluginServices := servicebridge.Open(exec.Runtime.Activator, exec.Runtime.Resolver, exec.Runtime.Listing)
@@ -74,7 +70,7 @@ func (c Config) openWindow(
 	mountIdentity(opened, install, vaultDeps, res, editor.GetFrameDialog(startup.Frame))
 	mountKeyFile(opened, res)
 	mountLogs(opened, getLogEntries(res), install, settingsDeps, vaultDeps)
-	opened.Start(ctx, first, launch.Server, launch.Start, startup.Out)
+	opened.Start(ctx, startup.Vault, launch.Server, launch.Start, startup.Out)
 	return connectWindow(ctx, install, exec, vaultDeps, opened, startup)
 }
 
@@ -87,12 +83,13 @@ func getWindowVersions(c Config, exec *PluginExecution, res *Resources, startup 
 }
 
 func newWindowStartup(opening WindowRequest, ports registry.Ports, db *vaultwiring.Index, isEditor bool) windowwiring.Startup {
-	return windowwiring.Startup{IsEditor: isEditor, Named: opening.Named, Out: opening.Out, Frame: opening.Frame, Ports: ports, DB: db}
+	return windowwiring.Startup{IsEditor: isEditor, Vault: opening.Vault, Out: opening.Out, Frame: opening.Frame, Ports: ports, DB: db}
 }
 
-// WindowRequest names the vault to show, the output and the optional editor frame.
+// WindowRequest names the vault to show, the output and the optional editor frame. The vault is the one
+// OpenVaultToShow picks; with none, the window shows no vault.
 type WindowRequest struct {
-	Named string
+	Vault domain.Vault
 	Out   io.Writer
 	Frame editor.Frame
 }
@@ -151,4 +148,14 @@ func GetUnknownVaultName(err error) (string, bool) {
 		return "", false
 	}
 	return unknown.Name, true
+}
+
+// OpenVaultToShow opens the registry and returns the use case that picks the vault a window opens on: the one
+// named, else the one shown last, else the first on the list. An application runs it before it opens the window.
+func (c Config) OpenVaultToShow() (registry.GetVaultToShow, error) {
+	ports, err := vaultwiring.OpenRegistry(c.RegistryPath)
+	if err != nil {
+		return registry.GetVaultToShow{}, err
+	}
+	return registry.NewGetVaultToShow(ports.Lookup, ports.Vaults, ports.Last), nil
 }

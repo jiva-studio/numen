@@ -14,6 +14,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
@@ -34,7 +35,7 @@ func TestAVaultReportsNoOperationsOnceItIsRead(t *testing.T) {
 	if _, err := cfg.EnsureVault(cfg.Resources, root, "alpha", false); err != nil {
 		t.Fatal(err)
 	}
-	installation, err := cfg.OpenWindow(cfg.Execution, cfg.Preferences, cfg.Endpoints, cfg.Resources, t.Context(), container.WindowRequest{Named: "", Out: os.Stderr})
+	installation, err := cfg.OpenWindow(cfg.Execution, cfg.Preferences, cfg.Endpoints, cfg.Resources, t.Context(), container.WindowRequest{Vault: getVaultToShow(t, cfg.Config), Out: os.Stderr})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,4 +57,17 @@ func TestAVaultReportsNoOperationsOnceItIsRead(t *testing.T) {
 		}
 	}
 	t.Fatalf("task stream ended before the work finished: %v", tasks.Err())
+}
+
+func getVaultToShow(t *testing.T, cfg container.Config) domain.Vault {
+	t.Helper()
+	toShow, err := cfg.OpenVaultToShow()
+	if err != nil {
+		t.Fatal(err)
+	}
+	shown, err := toShow.Execute("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return shown
 }

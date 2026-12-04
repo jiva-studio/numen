@@ -220,7 +220,19 @@ func openInstallation(
 	if err != nil {
 		return shownInstallation{}, err
 	}
-	opened, err := cfg.OpenEditor(services.Execution, services.Preferences, services.Endpoints, services.Resources, ctx, container.WindowRequest{Named: vault, Out: os.Stdout, Frame: frame})
+	toShow, err := cfg.OpenVaultToShow()
+	if err != nil {
+		return shownInstallation{}, err
+	}
+	first, err := toShow.Execute(vault)
+	if err != nil {
+		return shownInstallation{}, err
+	}
+	crash := cfg.OpenCrashReport(services.Resources)
+	if err := crash.Report.Execute(); err != nil {
+		crash.HandleError(err)
+	}
+	opened, err := cfg.OpenEditor(services.Execution, services.Preferences, services.Endpoints, services.Resources, ctx, container.WindowRequest{Vault: first, Out: os.Stdout, Frame: frame})
 	if err != nil {
 		return shownInstallation{}, err
 	}

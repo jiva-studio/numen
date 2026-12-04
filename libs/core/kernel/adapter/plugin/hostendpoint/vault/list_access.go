@@ -17,13 +17,13 @@ type ListAccess struct {
 	remove          vaults.Remove
 	open            windowsession.OpenPluginVault
 	missing         registry.FolderCheck
-	getCurrentVault func() domain.VaultID
+	getCurrentVault func() domain.Vault
 }
 
 // NewListAccess makes the list over the use cases, and current, the vault the window shows.
 func NewListAccess(
 	add *vaults.AddVault, rename *vaults.RenameVault, remove vaults.Remove, open windowsession.OpenPluginVault,
-	missing registry.FolderCheck, getCurrentVault func() domain.VaultID,
+	missing registry.FolderCheck, getCurrentVault func() domain.Vault,
 ) ListAccess {
 	return ListAccess{add: add, rename: rename, remove: remove, open: open, missing: missing, getCurrentVault: getCurrentVault}
 }
@@ -42,7 +42,7 @@ func (l ListAccess) RenameVault(ctx context.Context, id domain.VaultID, name str
 
 // RemoveVault removes the vault from the list and from the index, and does not delete its folder.
 func (l ListAccess) RemoveVault(ctx context.Context, id domain.VaultID) error {
-	return l.remove.Execute(ctx, string(id), l.getCurrentVault(), false)
+	return l.remove.Execute(ctx, string(id), l.getCurrentVault().ID, false)
 }
 
 // OpenVault shows the vault the id names in the window.
