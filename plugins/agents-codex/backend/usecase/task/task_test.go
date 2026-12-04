@@ -4,15 +4,21 @@ import (
 	"context"
 	"errors"
 	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	contract "github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/agents-codex/backend/domain/settings"
+	"github.com/jiva-studio/numen/plugins/agents-codex/backend/internal/adapter/codexcli"
 	"github.com/jiva-studio/numen/plugins/agents-codex/backend/internal/adapter/tempdir"
 	"github.com/jiva-studio/numen/plugins/agents-codex/backend/usecase/task"
 )
@@ -379,5 +385,67 @@ func TestAnswerAndRunProgramBranches(t *testing.T) {
 	}
 	if _, err := runner.RunTask(t.Context(), connection.Call{}, &contract.TaskRequest{Prompt: "hi"}, func(*contract.TaskFrame) error { return nil }); !connection.IsStop(err) {
 		t.Errorf("RunTask after Close = %v, want StopError", err)
+	}
+}
+
+const overlongLineScript = `echo $$ > "$0"; head -c 5000000 /dev/zero | tr '\0' a; echo; yes '{"type":"turn.started"}'`
+
+// shellCommands runs overlongLineScript for every run; the script writes its process group to groupFile.
+type shellCommands struct{ groupFile string }
+
+func (c shellCommands) MakeToolsCommand(task.Spec) task.Command {
+	return task.Command{Path: "/bin/sh", Args: []string{"-c", overlongLineScript, c.groupFile}}
+}
+
+func (c shellCommands) MakeAnswerCommand(task.Spec) (task.Command, error) {
+	return task.Command{Path: "/bin/sh", Args: []string{"-c", overlongLineScript, c.groupFile}}, nil
+}
+
+func isProcessGroupRunning(t *testing.T, group string) bool {
+	t.Helper()
+	return exec.CommandContext(t.Context(), "/bin/sh", "-c", "kill -0 -"+group+" 2>/dev/null").Run() == nil
+}
+
+func TestAnswerEndsAfterAnOverlongOutputLine(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the program is a shell script")
+	}
+	groupFile := filepath.Join(t.TempDir(), "group")
+	runner, err := task.New(task.Dependencies{
+		Settings: &settings.Settings{}, Finder: stubFinder{path: "/bin/sh"}, Commands: shellCommands{groupFile: groupFile},
+		Launcher: codexcli.Launcher{}, ToolServer: stuckServer{}, TempDirs: newTempDirs(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = runner.Close() })
+	ctx, cancel := context.WithCancel(t.Context())
+	t.Cleanup(cancel)
+	answered := make(chan error, 1)
+	go func() {
+		_, err := runner.Answer(ctx, connection.Call{}, "", "Summarize the note Entropy.")
+		answered <- err
+	}()
+
+	select {
+	case err = <-answered:
+	case <-time.After(10 * time.Second):
+		cancel()
+		<-answered
+		t.Fatal("Answer did not return within 10 s after the program wrote a line over the limit and kept writing")
+	}
+	if err == nil || !strings.Contains(err.Error(), "too long") {
+		t.Errorf("Answer error = %v, want one that says the output line was too long", err)
+	}
+	group, err := os.ReadFile(groupFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for isProcessGroupRunning(t, strings.TrimSpace(string(group))) {
+		if time.Now().After(deadline) {
+			t.Fatal("the program of the run is still running after Answer returned")
+		}
+		time.Sleep(50 * time.Millisecond)
 	}
 }
