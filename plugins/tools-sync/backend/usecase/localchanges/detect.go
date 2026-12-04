@@ -59,8 +59,12 @@ func (u *DetectMoves) Execute(ctx context.Context, in transfer.ScanInput) (trans
 	if err != nil {
 		return transfer.Scan{}, err
 	}
+	sighted := map[string]bool{}
+	for path := range seen {
+		sighted[strings.ToLower(path)] = true
+	}
 	scan := transfer.Scan{}
-	moves, err := u.keepGone(ctx, in, matchMoves(candidates, fresh, listed))
+	moves, err := u.keepGone(ctx, in, sighted, matchMoves(candidates, fresh, listed))
 	if err != nil {
 		return transfer.Scan{}, err
 	}
@@ -69,7 +73,7 @@ func (u *DetectMoves) Execute(ctx context.Context, in transfer.ScanInput) (trans
 	for _, move := range scan.Moves {
 		moved[move.Record.Path] = true
 	}
-	removals, kept, err := u.findRemovals(ctx, in, gone, moved, since)
+	removals, kept, err := u.findRemovals(ctx, in, sighted, gone, moved, since)
 	if err != nil {
 		return transfer.Scan{}, err
 	}
@@ -81,7 +85,8 @@ func (u *DetectMoves) Execute(ctx context.Context, in transfer.ScanInput) (trans
 }
 
 func (u *DetectMoves) findRemovals(
-	ctx context.Context, in transfer.ScanInput, gone []transfer.FileRecord, moved map[string]bool, since map[string]int64,
+	ctx context.Context, in transfer.ScanInput, sighted map[string]bool, gone []transfer.FileRecord, moved map[string]bool,
+	since map[string]int64,
 ) ([]transfer.FileRecord, map[string]int64, error) {
 	now := u.deps.Clock.Now().UnixNano()
 	kept := map[string]int64{}
@@ -98,7 +103,7 @@ func (u *DetectMoves) findRemovals(
 		if time.Duration(now-first) < u.deps.Delay() {
 			continue
 		}
-		isGone, err := u.isGone(ctx, in, record)
+		isGone, err := u.isGone(ctx, in, sighted, record)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -109,7 +114,12 @@ func (u *DetectMoves) findRemovals(
 	return removals, kept, nil
 }
 
-func (u *DetectMoves) isGone(ctx context.Context, in transfer.ScanInput, record transfer.FileRecord) (bool, error) {
+func (u *DetectMoves) isGone(ctx context.Context, in transfer.ScanInput, sighted map[string]bool, record transfer.FileRecord) (bool, error) {
+	// The record's own spelling has no sighting; on a case-insensitive file system a stat of it still finds the file
+	// renamed to another case, so a sighting of that other case means the record's name is gone.
+	if sighted[strings.ToLower(record.Path)] {
+		return true, nil
+	}
 	_, err := u.deps.Host.GetFiles(in.VaultID).StatFile(ctx, record.Path)
 	if errors.Is(err, host.ErrFileAbsent) {
 		return false, nil
@@ -215,10 +225,10 @@ func matchListed(gone []transfer.FileRecord, listed []host.AbsentFile, goneCount
 	return moves
 }
 
-func (u *DetectMoves) keepGone(ctx context.Context, in transfer.ScanInput, moves []transfer.Move) ([]transfer.Move, error) {
+func (u *DetectMoves) keepGone(ctx context.Context, in transfer.ScanInput, sighted map[string]bool, moves []transfer.Move) ([]transfer.Move, error) {
 	var kept []transfer.Move
 	for _, move := range moves {
-		isGone, err := u.isGone(ctx, in, move.Record)
+		isGone, err := u.isGone(ctx, in, sighted, move.Record)
 		if err != nil {
 			return nil, err
 		}
