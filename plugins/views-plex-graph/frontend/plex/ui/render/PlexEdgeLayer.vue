@@ -6,7 +6,7 @@
  */
 import PlexEdgeLine from './PlexEdgeLine.vue'
 import PlexEdgeTitle from './PlexEdgeTitle.vue'
-import type { EdgeLine } from '../../lib/lines'
+import type { EdgeLine } from '../../../lib/layout/lines'
 import { useLayerLines } from './lines'
 
 const props = defineProps<{

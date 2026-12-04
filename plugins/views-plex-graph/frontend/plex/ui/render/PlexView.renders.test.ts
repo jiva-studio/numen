@@ -4,11 +4,11 @@ import { defineComponent, h, markRaw, nextTick, ref } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import PlexNodeView from './PlexNodeView.vue'
 import PlexView from './PlexView.vue'
-import { arrangePlex, DEFAULT_OPTIONS } from '../../lib/arrange'
-import type { Drop } from '../../lib/arrange'
-import type { PlacedNode, Position } from '../../lib/node'
+import { arrangePlex, DEFAULT_OPTIONS } from '../../../lib/layout/arrange'
+import type { Drop } from '../../../lib/layout/arrange'
+import type { PlacedNode, Position } from '../../../lib/layout/node'
 import type { PlexRelation } from '../../../types'
-import { build } from '../../fixtures/build'
+import { build } from '../../../lib/layout/fixtures/build'
 
 const frame = arrangePlex(build('Hub', { parent: 2, child: 6, jump: 2 }))
 

@@ -1,7 +1,7 @@
 /** The listeners of each drawn note, created once per note, so a note keeps the same functions while it is drawn and is not redrawn for them. */
 import type { MenuTrigger } from '@numen/ui'
 import { watch } from 'vue'
-import type { Position } from '../lib/node'
+import type { Position } from '../../lib/layout/node'
 import type { PlexDestination } from '../../types'
 
 /** What a note reports, each with the id of the note. */

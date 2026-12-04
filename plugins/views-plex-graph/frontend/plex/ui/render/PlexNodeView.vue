@@ -23,7 +23,7 @@ import { useNodeState } from '../../model/useNodeState'
 import { getNodeEvents } from '../../model/interaction/nodeEvents'
 import { useNodePress } from '../../model/interaction/press'
 import { useExpandedSizes } from '../../model/useExpandedSizes'
-import { createAriaLabel, type Position } from '../../lib/node'
+import { createAriaLabel, type Position } from '../../../lib/layout/node'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(defineProps<PlexNodeProps>(), {

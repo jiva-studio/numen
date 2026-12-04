@@ -2,9 +2,9 @@
 import { effectScope } from 'vue'
 import { describe, expect, it } from 'vitest'
 import { usePlexTransition, type PlexTransitionOptions } from './transition'
-import type { ArrangeInput } from '../lib/arrange'
-import { build } from '../fixtures/build'
-import { graphs } from '../fixtures/graphs'
+import type { ArrangeInput } from '../../lib/layout/arrange'
+import { build } from '../../lib/layout/fixtures/build'
+import { graphs } from '../../lib/layout/fixtures/graphs'
 import { stubClock } from '../../fixtures/clock'
 import type { PlexGraph } from '../../types'
 

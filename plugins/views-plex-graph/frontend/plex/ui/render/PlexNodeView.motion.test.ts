@@ -2,9 +2,9 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import PlexNodeView from './PlexNodeView.vue'
-import { interpolatePlex } from '../../lib/arrange'
-import type { PlexFrame } from '../../lib/frame'
-import type { PlacedNode } from '../../lib/node'
+import { interpolatePlex } from '../../../lib/layout/arrange'
+import type { PlexFrame } from '../../../lib/layout/frame'
+import type { PlacedNode } from '../../../lib/layout/node'
 
 const REST_HEIGHT = 36
 

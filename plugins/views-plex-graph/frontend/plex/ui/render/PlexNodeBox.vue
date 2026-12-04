@@ -7,7 +7,7 @@
  */
 import { Comment, computed, Fragment, Text, useSlots, type VNode } from 'vue'
 import type { ExpandedBox } from '../../model/sizing/expansion'
-import { getScale, type PlacedNode } from '../../lib/node'
+import { getScale, type PlacedNode } from '../../../lib/layout/node'
 
 const props = withDefaults(
   defineProps<{

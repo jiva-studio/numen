@@ -2,9 +2,14 @@ import { mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import { describe, expect, it } from 'vitest'
 import PlexView from './PlexView.vue'
-import { arrangePlex, createPath, DEFAULT_OPTIONS, interpolatePlex } from '../../lib/arrange'
-import type { Drop } from '../../lib/arrange'
-import type { Position } from '../../lib/node'
+import {
+  arrangePlex,
+  createPath,
+  DEFAULT_OPTIONS,
+  interpolatePlex,
+} from '../../../lib/layout/arrange'
+import type { Drop } from '../../../lib/layout/arrange'
+import type { Position } from '../../../lib/layout/node'
 import type { PlexGraph } from '../../../types'
 
 const gestureOf = (state: { from?: string; at?: Position; outcome?: Drop }) => ({

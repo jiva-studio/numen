@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import PlexNodeWidgets from './PlexNodeWidgets.vue'
-import type { PlacedNode } from '../../lib/node'
+import type { PlacedNode } from '../../../lib/layout/node'
 
 const node: PlacedNode = {
   id: 'one',

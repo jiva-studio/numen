@@ -2,17 +2,29 @@
  * Props and events of the plex drawing: the edge layer between nodes, and one
  * node.
  */
-import type { VNode } from 'vue'
+import type { Ref, VNode } from 'vue'
 import type { Clock, MenuTrigger } from '@numen/ui'
-import type { PlexFrame } from '../../lib/frame'
-import type { GestureRole, PlacedNode, Position } from '../../lib/node'
+import type { Drop } from '../../../lib/layout/arrange'
+import type { PlexFrame } from '../../../lib/layout/frame'
+import type { GestureRole, PlacedNode, Position } from '../../../lib/layout/node'
 import type { ExpandedBox } from '../../model/sizing/expansion'
 import type { Attention } from '../../model/useAttention'
-import type { PlexDragState } from '../../model/interaction/drag'
-import type { Gesture } from '../../model/interaction/gesture'
 import type { PlexBehavior } from '../../model/behavior'
 import type { PlexRelation, PlexDestination, PlexWidget } from '../../../types'
 import type { WidgetSide } from '../../model/useWidgetRooms'
+
+/** A gesture reaching out from a node, as the drawing reads it: where it began, where the pointer is, and what it would end in. */
+export interface DrawnGesture {
+  readonly from: Ref<string | null>
+  readonly at: Ref<Position | null>
+  readonly outcome: Ref<Drop | null>
+}
+
+/** An item dragged over the plex from outside it, as the drawing reads it. */
+export interface DrawnDrag {
+  readonly at: Ref<Position | null>
+  readonly relation: Ref<PlexRelation | null>
+}
 
 export interface PlexPending {
   from: string
@@ -40,8 +52,8 @@ export interface PlexViewProps {
   waiting?: readonly PlacedNode[] | undefined
   clock?: Clock | undefined
   behavior?: PlexBehavior
-  gesture?: Gesture | undefined
-  dragging?: PlexDragState | undefined
+  gesture?: DrawnGesture | undefined
+  dragging?: DrawnDrag | undefined
   pending?: PlexPending | null
   dropName?: (relation: PlexRelation) => string
   curvature?: number | undefined

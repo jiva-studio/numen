@@ -5,9 +5,14 @@
  * that it has no name yet and shows the relation it would take, in the words it
  * was given.
  */
-import { createThreadPath, type Drop, type Size } from '../../lib/arrange'
-import type { PlexFrame } from '../../lib/frame'
-import { createGhostNode, getHandle, type PlacedNode, type Position } from '../../lib/node'
+import { createThreadPath, type Drop, type Size } from '../../../lib/layout/arrange'
+import type { PlexFrame } from '../../../lib/layout/frame'
+import {
+  createGhostNode,
+  getHandle,
+  type PlacedNode,
+  type Position,
+} from '../../../lib/layout/node'
 import type { PlexRelation } from '../../../types'
 
 type Thread = ReturnType<typeof createThreadPath>

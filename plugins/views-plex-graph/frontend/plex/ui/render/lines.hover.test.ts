@@ -2,8 +2,8 @@
 import { effectScope, nextTick, reactive } from 'vue'
 import { describe, expect, it } from 'vitest'
 import { useEdgeLines } from './lines'
-import { arrangePlex } from '../../lib/arrange'
-import { build } from '../../fixtures/build'
+import { arrangePlex } from '../../../lib/layout/arrange'
+import { build } from '../../../lib/layout/fixtures/build'
 
 const hubFrame = arrangePlex(build('Hub', { child: 3 }))
 const narrow = arrangePlex(build('Hub', { child: 1 }))

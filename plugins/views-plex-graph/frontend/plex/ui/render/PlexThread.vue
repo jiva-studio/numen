@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** The line a gesture drags behind it, and the node dropping there would leave. */
 import PlexNodeView from './PlexNodeView.vue'
-import type { PlacedNode } from '../../lib/node'
+import type { PlacedNode } from '../../../lib/layout/node'
 
 defineProps<{
   d: string

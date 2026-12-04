@@ -1,5 +1,5 @@
 import { computed, type Ref } from 'vue'
-import type { GestureRole, PlacedNode, Position } from '../lib/node'
+import type { GestureRole, PlacedNode, Position } from '../../lib/layout/node'
 import type { ExpandedBox } from './sizing/expansion'
 
 /** The props of the face a node draws, from its props and the state it works out. */

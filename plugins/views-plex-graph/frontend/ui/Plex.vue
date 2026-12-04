@@ -1,0 +1,227 @@
+<script setup lang="ts">
+/**
+ * The plex: one focused node, with all other nodes placed by their relation to it.
+ *
+ * Takes a graph and emits an identifier when one is chosen. It does not
+ * fetch data, does not interpret what an identifier addresses, and does not
+ * compute who is related to whom. The caller answers `activate` with the next
+ * graph, and the plex transitions to it.
+ */
+import { computed, useSlots, useTemplateRef, watch } from 'vue'
+import {
+  DEFAULT_BEHAVIOR,
+  PlexView,
+  getBehavior,
+  useFreeSpace,
+  usePlexTransition,
+  useWidgetRooms,
+  type PlexBehavior,
+} from '../plex'
+import type { PlexEvents, PlexProps, PlexSlots } from './plexProps'
+import { browserViewport } from '@numen/ui'
+import { formatCount, getOverflowCounts, getRelationName } from '../lib/layout/relation'
+import { usePlexDrag, usePlexGesture } from '../gesture'
+import { getFrameStyle } from './frameStyle'
+
+/* --------------------------------- Props ---------------------------------- */
+const props = withDefaults(defineProps<PlexProps>(), {
+  showEdgeLabels: true,
+  showPills: true,
+  highlightLinks: false,
+  lineWidth: 2,
+  outlineWidth: 1,
+  duration: 420,
+  clock: () => DEFAULT_BEHAVIOR.clock,
+  viewport: () => browserViewport,
+  creatable: () => ['parent', 'child', 'jump'],
+  dragThreshold: 8,
+  expansionDelay: DEFAULT_BEHAVIOR.expansionDelay,
+  reaching: () => DEFAULT_BEHAVIOR.reaching,
+  showing: () => DEFAULT_BEHAVIOR.showing,
+  relationName: getRelationName,
+  pending: null,
+  dragged: () => [],
+  dropName: getRelationName,
+})
+
+/* --------------------------------- Events --------------------------------- */
+const emit = defineEmits<PlexEvents>()
+
+defineExpose({
+  get isMoving() {
+    return isMoving.value
+  },
+  /** Restores keyboard focus to a node. */
+  focusNode: (id: string) => view.value?.focusNode(id),
+})
+
+defineSlots<PlexSlots>()
+
+/* --------------------------------- State ---------------------------------- */
+const frameElement = useTemplateRef<HTMLElement>('frame')
+/** The drawing, which a drag crossing the plex is measured against. */
+const view = useTemplateRef<InstanceType<typeof PlexView>>('view')
+
+const slots = useSlots()
+
+const { room, isMeasured, options, measures, widen } = useFreeSpace(
+  frameElement,
+  props,
+  () => !!slots.icon,
+)
+
+/** How the nodes behave, handed down as one. */
+const behavior = computed<PlexBehavior>(() => getBehavior(props))
+
+const rooms = useWidgetRooms(options, props)
+
+const { frame, waiting, isMoving } = usePlexTransition(
+  () => props.graph,
+  () => ({
+    options: options.value,
+    placement: props.placement,
+    measure: measures.value?.node,
+    measureLabel: measures.value?.measureLabel,
+    labelType: measures.value?.labelType,
+    room: rooms.getNodeRoom.value,
+  }),
+  {
+    getDuration: () => props.duration,
+    clock: props.clock,
+    isReady: rooms.areLoaded,
+    // The size of the window decides which nodes are shown, so nothing is arranged before it is reported.
+    isActive: () => isMeasured.value,
+    hasWidgets: () => rooms.hasWidgets(),
+  },
+)
+
+/**
+ * The overflow, as `[relation, count]` pairs. The renderer of the plex supplies
+ * the labels through the `overflow` slot.
+ */
+const overflow = computed(() => getOverflowCounts(frame.value.overflow))
+
+const frameStyle = computed(() => getFrameStyle(props, options.value))
+
+/**
+ * A caller that allows no relation has disabled the gesture, so no handle is
+ * shown. Pointer position over a node is handled by the node and does not
+ * affect this.
+ */
+const canReach = computed(() => props.creatable.length > 0)
+
+/**
+ * Dragging out from a node.
+ *
+ * The plex reports the shape of the gesture: where it started, which way it
+ * went and what it ended on. Whether a parent may be created, and what
+ * creating one writes, is decided by the application.
+ */
+const gesture = usePlexGesture({
+  getFrame: () => frame.value,
+  getOptions: () => options.value,
+  getRelations: () => props.creatable,
+  getThreshold: () => props.dragThreshold,
+  commit: (drop) => {
+    if (drop.kind === 'create') emit('create', drop.from, drop.relation)
+    else emit('link', drop.from, drop.to, drop.relation)
+  },
+})
+
+/**
+ * An item dragged onto the plex from outside it.
+ *
+ * The plex determines which relation the drop evaluates to, measured from the
+ * focus, and reports it. It does not inspect the dragged item.
+ */
+const dragging = usePlexDrag({
+  getSurface: () => view.value?.svg ?? null,
+  getDragged: () => props.dragged,
+  getFrame: () => frame.value,
+  getOptions: () => options.value,
+  getViewport: () => room.value,
+  getAllowedRelations: () => props.creatable,
+  getThreshold: () => props.dragThreshold,
+  commit: (dragged, relation) => emit('bring', dragged, relation),
+})
+
+/* --------------------------------- Hooks ---------------------------------- */
+/**
+ * A graph is drawn from the node it is seen from, so every node walks
+ * to a new relation when another one arrives. A menu is anchored where one of them
+ * was.
+ */
+watch(
+  () => props.graph,
+  () => emit('dismiss'),
+)
+</script>
+
+<template>
+  <div
+    ref="frame"
+    class="plex-frame numen"
+    :data-moving="isMoving || undefined"
+    :style="frameStyle"
+  >
+    <PlexView
+      ref="view"
+      :frame="frame"
+      :viewport="room"
+      :node-size="options.nodeSize"
+      :curvature="options.routing.curvature"
+      :show-edge-labels="showEdgeLabels"
+      :show-pills="showPills"
+      :highlight-links="highlightLinks && !isMoving"
+      :can-reach="canReach"
+      :relation-name="relationName"
+      :widen="widen"
+      :widgets-above="widgetsAbove"
+      :widgets-below="widgetsBelow"
+      :widgets-over="widgetsOver"
+      :get-path="getPath"
+      :set-widgets="rooms.setWidgets"
+      :set-ready="rooms.setReady"
+      :waiting="waiting"
+      :clock="clock"
+      :behavior="behavior"
+      :gesture="gesture"
+      :dragging="dragging"
+      :pending="pending"
+      :drop-name="dropName"
+      @activate="emit('activate', $event)"
+      @show="(id, showing) => emit('show', id, showing)"
+      @reach="gesture.begin"
+      @ask="gesture.ask"
+      @menu="(id, at, trigger) => emit('menu', id, at, trigger)"
+      @edge-menu="(pair, at) => emit('edge-menu', pair, at)"
+    >
+      <template v-if="$slots.icon" #icon="{ node }"><slot name="icon" :node="node" /></template>
+    </PlexView>
+    <div v-if="overflow.length" class="plex-frame__overflow" role="status">
+      <slot name="overflow" :overflow="overflow">
+        {{ overflow.map(([relation, count]) => formatCount(relation, count)).join(', ') }} not shown
+      </slot>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.plex-frame {
+  position: relative;
+  inline-size: 100%;
+  block-size: 100%;
+  background: var(--numen-surface);
+}
+
+.plex-frame__overflow {
+  position: absolute;
+  user-select: none;
+  -webkit-user-select: none;
+  inset-block-end: var(--numen-inset);
+  inset-inline-start: var(--numen-inset-wide);
+  color: var(--numen-edge-label);
+  font-family: var(--numen-font-sans);
+  font-size: var(--numen-edge-label-size);
+}
+</style>

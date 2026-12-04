@@ -1,8 +1,8 @@
 /** The line a reach drags starts where the handle is drawn. */
 import { describe, expect, it } from 'vitest'
 import { getPendingThread, getReachThread } from './threads'
-import type { PlexFrame } from '../../lib/frame'
-import { HANDLE_RADIUS, type PlacedNode } from '../../lib/node'
+import type { PlexFrame } from '../../../lib/layout/frame'
+import { HANDLE_RADIUS, type PlacedNode } from '../../../lib/layout/node'
 
 const node: PlacedNode = {
   id: 'b',

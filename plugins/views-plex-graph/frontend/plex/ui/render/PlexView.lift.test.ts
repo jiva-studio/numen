@@ -5,7 +5,7 @@
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import PlexView from './PlexView.vue'
-import { arrangePlex, DEFAULT_OPTIONS } from '../../lib/arrange'
+import { arrangePlex, DEFAULT_OPTIONS } from '../../../lib/layout/arrange'
 import { DEFAULT_BEHAVIOR } from '../../model/behavior'
 import { EXPANSION_DURATION } from '../../model/sizing/expansionDuration'
 import { stubClock } from '../../../fixtures/clock'

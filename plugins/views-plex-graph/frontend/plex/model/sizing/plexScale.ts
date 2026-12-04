@@ -7,7 +7,7 @@
  */
 import { doc, hasDocument } from '@numen/ui'
 import { onScopeDispose, ref, type Ref } from 'vue'
-import { DEFAULT_OPTIONS, type PlexOptions } from '../../lib/arrange'
+import { DEFAULT_OPTIONS, type PlexOptions } from '../../../lib/layout/arrange'
 import { DESIGNED_TYPE, scaleOptions } from './typeScale'
 
 /** A plex drawn to hold a label set at this size. */

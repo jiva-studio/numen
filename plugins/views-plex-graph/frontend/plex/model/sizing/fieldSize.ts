@@ -4,7 +4,7 @@
  */
 import { doc, hasDocument } from '@numen/ui'
 import { onScopeDispose, ref, type Ref } from 'vue'
-import type { Size } from '../../lib/arrange'
+import type { Size } from '../../../lib/layout/arrange'
 import { DESIGNED_FIELD } from './designedField'
 
 /** A box the size of the quick link field. */

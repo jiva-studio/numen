@@ -7,7 +7,7 @@ import plugin, { activate, PlexGraphView, PLEX } from './index'
 import { createHost } from './fixtures/host'
 import { settle } from './fixtures'
 import type { NoteGraph, PlexTabState } from './types'
-import { Plex } from './plex'
+import Plex from './ui/Plex.vue'
 
 const createContext = () => {
   const { host, requested } = createHost({ opening: 'Root.md' })

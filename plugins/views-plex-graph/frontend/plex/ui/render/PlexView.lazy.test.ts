@@ -2,9 +2,9 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import PlexView from './PlexView.vue'
-import { arrangePlex, DEFAULT_OPTIONS, interpolatePlex } from '../../lib/arrange'
-import { build } from '../../fixtures/build'
-import type { PlacedNode } from '../../lib/node'
+import { arrangePlex, DEFAULT_OPTIONS, interpolatePlex } from '../../../lib/layout/arrange'
+import { build } from '../../../lib/layout/fixtures/build'
+import type { PlacedNode } from '../../../lib/layout/node'
 
 const FRAMES = 8
 

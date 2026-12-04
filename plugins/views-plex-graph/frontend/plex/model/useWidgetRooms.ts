@@ -1,7 +1,7 @@
 /** The room each node keeps over and under its pill for the widgets of plugins, as their measured height, and whether their views have loaded. */
 import { computed, onScopeDispose, shallowRef, type ComputedRef, type Ref } from 'vue'
 import { measureRect } from '@numen/ui'
-import { NO_ROOM, type NodeRoom, type PlexOptions } from '../lib/arrange'
+import { NO_ROOM, type NodeRoom, type PlexOptions } from '../../lib/layout/arrange'
 import type { PlexNode, PlexWidget } from '../../types'
 
 export type WidgetSide = 'above' | 'below'

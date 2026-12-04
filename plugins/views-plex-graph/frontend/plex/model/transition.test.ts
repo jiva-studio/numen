@@ -2,11 +2,11 @@
 import { effectScope, ref } from 'vue'
 import { describe, expect, it } from 'vitest'
 import { usePlexTransition as baseUsePlexTransition, type Clock } from './transition'
-import { arrangePlex, NO_ROOM, type ArrangeInput, type Placement } from '../lib/arrange'
-import { clusters } from '../lib/arrange/layout/clusters'
-import { graphs } from '../fixtures/graphs'
+import { arrangePlex, NO_ROOM, type ArrangeInput, type Placement } from '../../lib/layout/arrange'
+import { clusters } from '../../lib/layout/arrange/layout/clusters'
+import { graphs } from '../../lib/layout/fixtures/graphs'
 import { stubClock } from '../../fixtures/clock'
-import type { PlacedNode } from '../lib/node'
+import type { PlacedNode } from '../../lib/layout/node'
 import type { PlexGraph } from '../../types'
 
 const usePlexTransition = (
