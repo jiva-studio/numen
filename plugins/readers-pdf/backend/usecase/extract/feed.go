@@ -23,6 +23,11 @@ type Feed struct {
 	Store   changes.Store
 }
 
+// TextWriter writes the text layer of a file unless it has one made from its content as it is.
+type TextWriter interface {
+	WriteMissingText(ctx context.Context, req Request) error
+}
+
 func getFollowedEvents() []string {
 	return []string{host.EventFileAdded, host.EventFileChanged, host.EventFileMoved, host.EventFileRemoved}
 }
@@ -31,7 +36,7 @@ func getFollowedEvents() []string {
 // changed. A moved file keeps its text layer, which the host moves with it, and a removed one takes
 // it away. A file that has a text layer made from its content as it is gets none again.
 type Follower struct {
-	writer  *Writer
+	writer  TextWriter
 	getFeed func(domain.VaultID) Feed
 	report  func(what string, err error)
 
@@ -50,7 +55,7 @@ type run struct {
 
 // NewFollower returns the follower of the feeds of the vaults that writes through writer. report
 // receives the failures of the background work.
-func NewFollower(writer *Writer, feeds func(domain.VaultID) Feed, report func(what string, err error)) *Follower {
+func NewFollower(writer TextWriter, feeds func(domain.VaultID) Feed, report func(what string, err error)) *Follower {
 	return &Follower{
 		writer: writer, getFeed: feeds, report: report,
 		wg: sync.WaitGroup{}, mu: sync.Mutex{}, isClosed: false, runs: map[domain.VaultID]*run{},

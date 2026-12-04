@@ -26,6 +26,12 @@ type Files interface {
 	GetVault(ctx context.Context) (domain.Vault, error)
 }
 
+// layerSource reads the text layer of PDF content.
+type layerSource interface {
+	readLayer(hash string, raw []byte) (layer, error)
+	getSegments(read layer) ([]domain.TextSegment, error)
+}
+
 // Writer writes the text layer of the vault's PDF files into the plugin's folder as text
 // versions: every word with its page and the rectangle it covers in its selector. Each layer is
 // written as background work in the host's queue.
@@ -40,10 +46,9 @@ type Writer struct {
 
 	mu       sync.Mutex
 	isClosed bool
-	last     layer
 	running  map[string]context.CancelFunc
 
-	workers *pdf.Workers
+	layers layerSource
 }
 
 // Request names the file whose text layer is written, in the vault Vault names; empty is the
@@ -62,8 +67,8 @@ func NewWriter(
 ) *Writer {
 	return &Writer{
 		getVault: getVault, getTexts: texts, store: store, queue: queue, report: report,
-		wg: sync.WaitGroup{}, mu: sync.Mutex{}, isClosed: false, last: layer{hash: "", raw: nil, book: nil},
-		running: map[string]context.CancelFunc{}, workers: workers,
+		wg: sync.WaitGroup{}, mu: sync.Mutex{}, isClosed: false,
+		running: map[string]context.CancelFunc{}, layers: newLayerReader(workers),
 	}
 }
 
@@ -93,23 +98,7 @@ func (s *Writer) readLayer(ctx context.Context, files host.FileReader, path stri
 	if err != nil {
 		return layer{}, err
 	}
-	hash := domain.HashContent(raw)
-	s.mu.Lock()
-	last := s.last
-	s.mu.Unlock()
-	// gomutants:disable-next-line EXPRESSION_REMOVE,CONDITIONALS_NEGATION reason="last.book is non-nil whenever last.hash matches a non-empty content hash"
-	if last.book != nil && last.hash == hash {
-		return last, nil
-	}
-	book, err := s.workers.Read(raw)
-	if err != nil {
-		return layer{}, fmt.Errorf("%w: %w", errUnreadable, err)
-	}
-	read := layer{hash: hash, raw: raw, book: book}
-	s.mu.Lock()
-	s.last = read
-	s.mu.Unlock()
-	return read, nil
+	return s.layers.readLayer(domain.HashContent(raw), raw)
 }
 
 // CreateText starts writing the text layer of a file as a version made from the file, and returns.
@@ -192,7 +181,7 @@ func (s *Writer) putLayer(ctx context.Context, req Request, task host.Task) (err
 	if !read.hasText() {
 		return nil
 	}
-	segments, err := read.getSegments(s.workers)
+	segments, err := s.layers.getSegments(read)
 	if err != nil {
 		return fmt.Errorf("%w: read the words of %s: %w", errUnreadable, req.Path, err)
 	}
