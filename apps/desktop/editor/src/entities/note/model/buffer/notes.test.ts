@@ -441,14 +441,15 @@ describe('two flushes of one tab', () => {
 
     notes.setBody('Entropy.md', 'one two')
     const done: string[] = []
-    void notes.flushPending('Entropy.md').then(() => done.push('first'))
+    const first = notes.flushPending('Entropy.md').then(() => done.push('first'))
     await settle()
-    void notes.flushPending('Entropy.md').then(() => done.push('second'))
+    const second = notes.flushPending('Entropy.md').then(() => done.push('second'))
     releaseWrite()
     await settle()
 
     expect(files.get('Entropy.md')).toBe('one two')
     expect(done.sort()).toEqual(['first', 'second'])
+    await Promise.all([first, second])
   })
 
   it('moves a tab that navigates during a quit flush, and finishes the quit flush', async () => {
@@ -461,9 +462,11 @@ describe('two flushes of one tab', () => {
 
     notes.setBody('Entropy.md', 'one two')
     let isQuitFlushed = false
-    void notes.flush().then(() => (isQuitFlushed = true))
+    const quitting = notes.flush().then(() => (isQuitFlushed = true))
     await settle()
-    void notes.flushPending('Entropy.md').then(() => notes.reload('Entropy.md', 'Enthalpy.md'))
+    const navigating = notes
+      .flushPending('Entropy.md')
+      .then(() => notes.reload('Entropy.md', 'Enthalpy.md'))
     releaseWrite()
     await settle()
 
@@ -472,7 +475,8 @@ describe('two flushes of one tab', () => {
       body: 'heat content',
     })
     expect(isQuitFlushed).toBe(true)
-  })
+    expect(isQuitFlushed).toBe(true)
+    await Promise.all([quitting, navigating])
 })
 
 describe('where a note remains', () => {
