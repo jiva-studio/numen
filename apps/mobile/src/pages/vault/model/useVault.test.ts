@@ -51,4 +51,64 @@ describe('the note being written', () => {
 
     wrapper.unmount()
   })
+
+  it('reports an error and closes the active note when its own read fails', async () => {
+    vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
+      const method = String(input instanceof Request ? input.url : input)
+        .split('/')
+        .pop()
+      if (method === 'ReadNote') {
+        return Promise.resolve(createResponse({ error: NOTE_ERROR_CODE.NOT_FOUND }))
+      }
+      return Promise.resolve(createResponse({}))
+    })
+    let vault!: ReturnType<typeof useVault>
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          vault = useVault()
+          return () => h('div')
+        },
+      }),
+    )
+    await flushPromises()
+
+    vault.editingPath.value = 'Missing.md'
+    await flushPromises()
+
+    expect(vault.errorMessage.value).not.toBe('')
+    expect(vault.editingPath.value).toBeNull()
+    expect(vault.editor.value).toBeUndefined()
+
+    wrapper.unmount()
+  })
+
+  it('creates no editor while the core has not started or when editingPath is cleared', async () => {
+    vi.stubGlobal('fetch', () => Promise.resolve(createResponse({})))
+    let vault!: ReturnType<typeof useVault>
+    const wrapper = mount(
+      defineComponent({
+        setup() {
+          vault = useVault()
+          return () => h('div')
+        },
+      }),
+    )
+
+    // Before startCore resolves, core.value is null.
+    vault.editingPath.value = 'Early.md'
+    await Promise.resolve()
+    expect(vault.editor.value).toBeUndefined()
+
+    await flushPromises()
+    vault.editingPath.value = 'A.md'
+    await flushPromises()
+    expect(vault.editor.value).toBeDefined()
+
+    vault.editingPath.value = null
+    await flushPromises()
+    expect(vault.editor.value).toBeUndefined()
+
+    wrapper.unmount()
+  })
 })
