@@ -88,9 +88,9 @@ const mountPlex = async (props: Partial<InstanceType<typeof Plex>['$props']> = {
   const plex = mount(Plex, {
     props: {
       graph: FAMILY,
-      duration: 0,
       viewport: createViewport({ width: 1200, height: 1200 }),
       ...props,
+      look: { duration: 0, ...props.look },
     },
     attachTo: document.body,
   })
@@ -113,9 +113,11 @@ const readWidgets = (plex: Awaited<ReturnType<typeof mountPlex>>, name: string, 
 describe('the widgets of the plex', () => {
   it('are drawn above and below every node, the focus included, each given the path the caller names for the node', async () => {
     const plex = await mountPlex({
-      widgetsAbove: [widget('parents')],
-      widgetsBelow: [widget('tags')],
+      widgets: {
+        above: [widget('parents')],
+      below: [widget('tags')],
       getPath: getPathOf,
+      },
     })
 
     for (const node of FAMILY.nodes) {
@@ -126,9 +128,11 @@ describe('the widgets of the plex', () => {
 
   it('are drawn in the order of the entries on each side of a node', async () => {
     const plex = await mountPlex({
-      widgetsAbove: [widget('parents'), widget('tags')],
-      widgetsBelow: [widget('related'), widget('children')],
+      widgets: {
+        above: [widget('parents'), widget('tags')],
+      below: [widget('related'), widget('children')],
       getPath: getPathOf,
+      },
     })
 
     const forNode = plex
@@ -140,13 +144,13 @@ describe('the widgets of the plex', () => {
   })
 
   it('are drawn with no more than the notes the plex shows', async () => {
-    const plex = await mountPlex({ widgetsAbove: [widget('tags')], getPath: getPathOf })
+    const plex = await mountPlex({ widgets: { above: [widget('tags')], getPath: getPathOf } })
 
     expect(plex.findAll('[data-widget="tags"]')).toHaveLength(FAMILY.nodes.length)
   })
 
   it('are not drawn where no plugin places any', async () => {
-    const plex = await mountPlex({ getPath: getPathOf })
+    const plex = await mountPlex({ widgets: { getPath: getPathOf } })
 
     expect(plex.find('[data-widget]').exists()).toBe(false)
   })
@@ -156,7 +160,7 @@ describe('the widgets of the plex', () => {
     const gapWithout = getY(without, 'Watershed') - getY(without, 'Hydrology')
     without.unmount()
 
-    const plex = await mountPlex({ widgetsBelow: [widget('tags')], getPath: getPathOf })
+    const plex = await mountPlex({ widgets: { below: [widget('tags')], getPath: getPathOf } })
     const gapWith = getY(plex, 'Watershed') - getY(plex, 'Hydrology')
 
     expect(gapWith).toBeGreaterThanOrEqual(gapWithout + WIDGET_HEIGHT)
@@ -167,7 +171,7 @@ describe('the widgets of the plex', () => {
     const gapWithout = getY(without, 'River delta') - getY(without, 'Watershed')
     without.unmount()
 
-    const plex = await mountPlex({ widgetsAbove: [widget('parents')], getPath: getPathOf })
+    const plex = await mountPlex({ widgets: { above: [widget('parents')], getPath: getPathOf } })
     const gapWith = getY(plex, 'River delta') - getY(plex, 'Watershed')
 
     expect(gapWith).toBeGreaterThanOrEqual(gapWithout + WIDGET_HEIGHT)
@@ -180,7 +184,7 @@ describe('the widgets of the focus', () => {
     const gapWithout = getY(without, 'River delta') - getY(without, 'Watershed')
     without.unmount()
 
-    const plex = await mountPlex({ widgetsBelow: [widget('tags')], getPath: getPathOf })
+    const plex = await mountPlex({ widgets: { below: [widget('tags')], getPath: getPathOf } })
     const gapWith = getY(plex, 'River delta') - getY(plex, 'Watershed')
 
     expect(gapWith).toBeGreaterThanOrEqual(gapWithout + WIDGET_HEIGHT)
@@ -191,7 +195,7 @@ describe('the widgets of the focus', () => {
     const gapWithout = getY(without, 'Watershed') - getY(without, 'Hydrology')
     without.unmount()
 
-    const plex = await mountPlex({ widgetsAbove: [widget('parents')], getPath: getPathOf })
+    const plex = await mountPlex({ widgets: { above: [widget('parents')], getPath: getPathOf } })
     const gapWith = getY(plex, 'Watershed') - getY(plex, 'Hydrology')
 
     expect(gapWith).toBeGreaterThanOrEqual(gapWithout + WIDGET_HEIGHT)

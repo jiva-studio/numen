@@ -134,8 +134,8 @@ const map = ({ creatable = [], menu = null }: MapScreen) => ({
     <div style="height: 100vh">
       <Plex
         :graph="graph"
-        :creatable="creatable"
-        :duration="420"
+        :drag="{ creatable }"
+        :look="{ duration: 420 }"
       />
       <Menu v-if="menu" :items="MENU" :at="menu" is-open name="What can be done to this note">
         <template #icon="{ id }">
@@ -221,7 +221,7 @@ export const EveryLine: Story = {
     components: { Plex },
     setup: () => ({ graph: ref(EVERY_LINE) }),
     template:
-      '<div style="height: 100vh"><Plex :graph="graph" :creatable="[]" :duration="0" :options="{ room: 40 }" /></div>',
+      '<div style="height: 100vh"><Plex :graph="graph" :drag="{ creatable: [] }" :look="{ duration: 0 }" :options="{ room: 40 }" /></div>',
   }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -272,7 +272,7 @@ export const InTheWindow: Story = {
     setup: () => ({ graph: ref<PlexGraph>(WIDE), creatable: RELATION_NAMES }),
     template: `
       <div style="height: 100%">
-        <Plex :graph="graph" :creatable="creatable" :duration="420" />
+        <Plex :graph="graph" :drag="{ creatable }" :look="{ duration: 420 }" />
       </div>
     `,
   }),
@@ -301,7 +301,7 @@ export const OnWindows: Story = {
     setup: () => ({ graph: ref<PlexGraph>(WIDE), creatable: RELATION_NAMES }),
     template: `
       <div style="height: 100%">
-        <Plex :graph="graph" :creatable="creatable" :duration="420" />
+        <Plex :graph="graph" :drag="{ creatable }" :look="{ duration: 420 }" />
       </div>
     `,
   }),

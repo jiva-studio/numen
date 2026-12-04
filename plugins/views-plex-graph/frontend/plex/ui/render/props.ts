@@ -3,7 +3,7 @@
  * node.
  */
 import type { Ref, VNode } from 'vue'
-import type { Clock, MenuTrigger } from '@numen/ui'
+import type { MenuTrigger } from '@numen/ui'
 import type { Drop } from '../../../lib/layout/arrange'
 import type { PlexFrame } from '../../../lib/layout/frame'
 import type { GestureRole, PlacedNode, Position } from '../../../lib/layout/node'
@@ -12,6 +12,7 @@ import type { Attention } from '../../model/useAttention'
 import type { PlexBehavior } from '../../model/behavior'
 import type { PlexRelation, PlexDestination, PlexWidget } from '../../../types'
 import type { WidgetSide } from '../../model/useWidgetRooms'
+import { getRelationName } from '../../../lib/layout/relation'
 
 /** A gesture reaching out from a node, as the drawing reads it: where it began, where the pointer is, and what it would end in. */
 export interface DrawnGesture {
@@ -31,32 +32,72 @@ export interface PlexPending {
   at: Position
 }
 
-/** `waiting` holds the nodes whose widgets are drawn, unseen, until the layout is arranged. `gesture` and `dragging` are passed as the refs they are, so the pointer moving through them redraws the lines it draws and not the notes. */
+/** How the drawing looks: the titles along the lines, the pill under each title, and the links of the note the pointer is over raised. */
+export interface PlexDrawnLook {
+  readonly showEdgeLabels: boolean
+  readonly showPills: boolean
+  readonly highlightLinks: boolean
+}
+
+export const DEFAULT_DRAWN_LOOK: PlexDrawnLook = {
+  showEdgeLabels: true,
+  showPills: true,
+  highlightLinks: false,
+}
+
+/** The words of a relation: on a line drawn out of a node, and on an item dropped onto the plex. */
+export interface PlexNames {
+  readonly relationName: (relation: PlexRelation) => string
+  readonly dropName: (relation: PlexRelation) => string
+}
+
+export const DEFAULT_NAMES: PlexNames = { relationName: getRelationName, dropName: getRelationName }
+
+/**
+ * The views of plugins drawn with every node: `above` and `below` over and under it, `over` across the whole of it in
+ * the layer above the nodes, each given the path `getPath` answers for the node.
+ */
+export interface PlexWidgets {
+  readonly above?: readonly PlexWidget[] | undefined
+  readonly below?: readonly PlexWidget[] | undefined
+  readonly over?: readonly PlexWidget[] | undefined
+  readonly getPath?: ((id: string) => string) | undefined
+}
+
+/** Where the widgets of a side report their element, to be measured, and whether their views have loaded. */
+export interface PlexWidgetReports {
+  readonly setWidgets: (id: string, side: WidgetSide, element: Element | null) => void
+  readonly setReady: (id: string, side: WidgetSide, isReady: boolean | null) => void
+}
+
+/**
+ * Reaching out of a node and dragging onto the plex: whether a node offers its handle, the gesture out of a node, an
+ * item dragged in from outside, and the node a reach is making. `gesture` and `dragging` are the refs they are, so
+ * the pointer moving through them redraws the lines it draws and not the notes.
+ */
+export interface PlexReach {
+  readonly canReach: boolean
+  readonly gesture?: DrawnGesture | undefined
+  readonly dragging?: DrawnDrag | undefined
+  readonly pending?: PlexPending | null | undefined
+}
+
+export const DEFAULT_REACH: PlexReach = { canReach: true, pending: null }
+
+/** `waiting` holds the nodes whose widgets are drawn, unseen, until the layout is arranged. The widgets wait on the clock of `behavior`. */
 export interface PlexViewProps {
   frame: PlexFrame
   viewport: { width: number; height: number }
   nodeSize: { width: number; height: number }
-  ghostSize?: { width: number; height: number } | undefined
-  showEdgeLabels?: boolean
-  showPills?: boolean
-  highlightLinks?: boolean
-  canReach?: boolean
-  relationName?: (relation: PlexRelation) => string
-  widen?: ((node: PlacedNode) => ExpandedBox | null) | undefined
-  widgetsAbove?: readonly PlexWidget[] | undefined
-  widgetsBelow?: readonly PlexWidget[] | undefined
-  widgetsOver?: readonly PlexWidget[] | undefined
-  getPath?: ((id: string) => string) | undefined
-  setWidgets?: ((id: string, side: WidgetSide, element: Element | null) => void) | undefined
-  setReady?: ((id: string, side: WidgetSide, isReady: boolean | null) => void) | undefined
-  waiting?: readonly PlacedNode[] | undefined
-  clock?: Clock | undefined
-  behavior?: PlexBehavior
-  gesture?: DrawnGesture | undefined
-  dragging?: DrawnDrag | undefined
-  pending?: PlexPending | null
-  dropName?: (relation: PlexRelation) => string
   curvature?: number | undefined
+  look?: Partial<PlexDrawnLook>
+  names?: Partial<PlexNames>
+  widen?: ((node: PlacedNode) => ExpandedBox | null) | undefined
+  widgets?: PlexWidgets | undefined
+  widgetReports?: PlexWidgetReports | undefined
+  waiting?: readonly PlacedNode[] | undefined
+  behavior?: Partial<PlexBehavior>
+  reach?: Partial<PlexReach>
 }
 
 export interface PlexViewEvents {

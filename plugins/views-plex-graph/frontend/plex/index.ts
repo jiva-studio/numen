@@ -1,6 +1,13 @@
 /** The drawing of an arranged plex: its notes, the lines between them and the views placed at them, and how it moves from one frame to the next. */
 export { default as PlexView } from './ui/render/PlexView.vue'
-export type { PlexPending } from './ui/render/props'
+export {
+  DEFAULT_DRAWN_LOOK,
+  DEFAULT_NAMES,
+  type PlexDrawnLook,
+  type PlexNames,
+  type PlexPending,
+  type PlexWidgets,
+} from './ui/render/props'
 export {
   DEFAULT_BEHAVIOR,
   getBehavior,
@@ -16,3 +23,4 @@ export { getOptionsForType as optionsForType, useTypeSize } from './model/sizing
 export { usePlexTransition, type Clock } from './model/transition'
 export { useWidgetRooms } from './model/useWidgetRooms'
 export { useDrawnWidgets } from './model/useDrawnWidgets'
+export { useFilled, useSameObject } from './model/useFilled'

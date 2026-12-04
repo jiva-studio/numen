@@ -6,29 +6,25 @@ import PlexNodeWidgets from './PlexNodeWidgets.vue'
 import PlexThreads from './PlexThreads.vue'
 import { LIFT_LAYER, NODE_SIZES, OVER_LAYER } from './layer'
 import { useEdgeLines } from './lines'
-import type { PlexDrawnSlots, PlexViewEvents, PlexViewProps } from './props'
+import {
+  DEFAULT_DRAWN_LOOK,
+  DEFAULT_NAMES,
+  DEFAULT_REACH,
+  type PlexDrawnSlots,
+  type PlexViewEvents,
+  type PlexViewProps,
+} from './props'
 import type { GestureRole, PlacedNode } from '../../../lib/layout/node'
-import { getRelationName } from '../../../lib/layout/relation'
 import type { PlexWidget } from '../../../types'
 import { DEFAULT_BEHAVIOR } from '../../model/behavior'
 import { useAttention } from '../../model/useAttention'
 import { useNodeHandlers } from '../../model/useNodeHandlers'
 import { useNodeViews } from '../../model/useNodeViews'
 import { useNodeSizes } from '../../model/useNodeSizes'
+import { useFilled } from '../../model/useFilled'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = withDefaults(defineProps<PlexViewProps>(), {
-  showEdgeLabels: true,
-  showPills: true,
-  highlightLinks: false,
-  canReach: true,
-  relationName: getRelationName,
-  behavior: () => DEFAULT_BEHAVIOR,
-  gesture: undefined,
-  dragging: undefined,
-  pending: null,
-  dropName: getRelationName,
-})
+const props = defineProps<PlexViewProps>()
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<PlexViewEvents>()
@@ -43,6 +39,11 @@ defineExpose({
 })
 
 /* --------------------------------- State ---------------------------------- */
+const look = useFilled(DEFAULT_DRAWN_LOOK, () => props.look)
+const names = useFilled(DEFAULT_NAMES, () => props.names)
+const behavior = useFilled(DEFAULT_BEHAVIOR, () => props.behavior)
+const reach = useFilled(DEFAULT_REACH, () => props.reach)
+
 const svg = useTemplateRef<SVGSVGElement>('svg')
 
 const { holdNode, focusNode } = useNodeViews()
@@ -61,7 +62,24 @@ const uid = useId()
 
 const { attention, setAttention } = useAttention(() => props.frame)
 
-const { lines, isRaised, setOver, getLabel } = useEdgeLines(props, uid, attention)
+const { lines, isRaised, setOver, getLabel } = useEdgeLines(
+  {
+    get frame() {
+      return props.frame
+    },
+    get highlightLinks() {
+      return look.value.highlightLinks
+    },
+    get gesture() {
+      return reach.value.gesture
+    },
+    get dragging() {
+      return reach.value.dragging
+    },
+  },
+  uid,
+  attention,
+)
 
 const getNodeHandlers = useNodeHandlers(
   {
@@ -76,7 +94,7 @@ const getNodeHandlers = useNodeHandlers(
 )
 
 const NO_WIDGETS: readonly PlexWidget[] = []
-const overlayEntries = computed(() => props.widgetsOver ?? NO_WIDGETS)
+const overlayEntries = computed(() => props.widgets?.over ?? NO_WIDGETS)
 
 const stacked = computed(() => [...props.frame.nodes, ...(props.waiting ?? [])])
 const waitingIds = computed(() => new Set(props.waiting?.map((node) => node.id)))
@@ -99,11 +117,11 @@ const roles = computed<Map<string, GestureRole>>((previous) => {
 
 /* -------------------------------- Helpers --------------------------------- */
 const getRole = (node: PlacedNode): GestureRole => {
-  const outcome = props.gesture?.outcome.value
-  const from = props.gesture?.from.value ?? null
+  const outcome = reach.value.gesture?.outcome.value
+  const from = reach.value.gesture?.from.value ?? null
   if (outcome?.kind === 'link' && outcome.to === node.id) return 'target'
   if (from === node.id) return 'source'
-  return props.canReach && from === null ? 'open' : 'closed'
+  return reach.value.canReach && from === null ? 'open' : 'closed'
 }
 </script>
 
@@ -116,7 +134,7 @@ const getRole = (node: PlacedNode): GestureRole => {
     role="group"
     aria-label="Related notes"
   >
-    <defs v-if="showEdgeLabels">
+    <defs v-if="look.showEdgeLabels">
       <template v-for="line in lines" :key="`along:${line.key}`">
         <path v-for="title in line.titles" :id="title.path" :key="title.path" :d="title.line" />
       </template>
@@ -126,7 +144,7 @@ const getRole = (node: PlacedNode): GestureRole => {
       layer="resting"
       :lines="lines"
       :is-raised="isRaised"
-      :show-edge-labels="showEdgeLabels"
+      :show-edge-labels="look.showEdgeLabels"
     />
 
     <g>
@@ -147,11 +165,11 @@ const getRole = (node: PlacedNode): GestureRole => {
     </g>
 
     <PlexEdgeLayer
-      v-if="showEdgeLabels"
+      v-if="look.showEdgeLabels"
       layer="titles"
       :lines="lines"
       :is-raised="isRaised"
-      :show-edge-labels="showEdgeLabels"
+      :show-edge-labels="look.showEdgeLabels"
     />
 
     <!-- Over the other lines, and under every node. -->
@@ -159,7 +177,7 @@ const getRole = (node: PlacedNode): GestureRole => {
       layer="raised"
       :lines="lines"
       :is-raised="isRaised"
-      :show-edge-labels="showEdgeLabels"
+      :show-edge-labels="look.showEdgeLabels"
     />
 
     <g
@@ -174,12 +192,12 @@ const getRole = (node: PlacedNode): GestureRole => {
         :node="node"
         :gesture-role="roles.get(node.id) ?? 'closed'"
         :behavior="behavior"
-        :show-pills="showPills"
+        :show-pills="look.showPills"
         :rest-height="nodeSize.height"
         :viewport-width="viewport.width"
         :attention="attention"
         :overlay="overlayEntries"
-        :path="getPath?.(node.id) ?? ''"
+        :path="widgets?.getPath?.(node.id) ?? ''"
         :viewport="viewport"
         v-on="getNodeHandlers(node.id)"
       >
@@ -190,12 +208,12 @@ const getRole = (node: PlacedNode): GestureRole => {
         :key="side"
         :node="node"
         :side="side"
-        :entries="(side === 'above' ? widgetsAbove : widgetsBelow) ?? []"
-        :path="getPath?.(node.id) ?? ''"
+        :entries="(side === 'above' ? widgets?.above : widgets?.below) ?? []"
+        :path="widgets?.getPath?.(node.id) ?? ''"
         :width="nodeSize.width"
-        :clock="clock"
-        @widgets="setWidgets?.(node.id, side, $event)"
-        @ready="setReady?.(node.id, side, $event)"
+        :clock="behavior.clock"
+        @widgets="widgetReports?.setWidgets(node.id, side, $event)"
+        @ready="widgetReports?.setReady(node.id, side, $event)"
       />
     </g>
 
@@ -208,14 +226,10 @@ const getRole = (node: PlacedNode): GestureRole => {
     <PlexThreads
       :frame="frame"
       :viewport="viewport"
-      :show-pills="showPills"
-      :ghost-size="ghostSize"
-      :relation-name="relationName"
-      :gesture="gesture"
-      :dragging="dragging"
-      :pending="pending"
-      :drop-name="dropName"
       :curvature="curvature"
+      :show-pills="look.showPills"
+      :names="names"
+      :reach="reach"
     />
   </svg>
 </template>

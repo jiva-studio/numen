@@ -52,6 +52,21 @@ const pending = computed(() =>
   quickLink.value ? { from: quickLink.value.from, at: quickLink.value.at } : null,
 )
 
+const plexLook = computed(() => ({
+  showPills: look.showPills.value,
+  highlightLinks: look.highlightLinks.value,
+  duration: look.animationLength.value,
+  lineWidth: look.lineThickness.value,
+  outlineWidth: look.outlineThickness.value,
+}))
+
+const drag = computed(() => ({ creatable: props.state.canvas.creatable, dragged: dragged.value }))
+
+const widgets = computed(() => {
+  const { above, below, over, getPath } = props.state.canvas.widgets
+  return { above: above.value, below: below.value, over: over.value, getPath }
+})
+
 /* -------------------------------- Handlers -------------------------------- */
 function onActivateNode(node: string) {
   props.state.nodes.activate(node)
@@ -158,21 +173,12 @@ function onDismissLinkInspector() {
       class="plex__image"
       :graph="graph!"
       :options="options"
-      :show-pills="look.showPills.value"
-      :highlight-links="look.highlightLinks.value"
-      :reaching="input.reaching"
-      :showing="input.showing"
-      :duration="look.animationLength.value"
-      :line-width="look.lineThickness.value"
-      :outline-width="look.outlineThickness.value"
-      :creatable="props.state.canvas.creatable"
+      :look="plexLook"
+      :behavior="input"
+      :names="{ dropName: words.dropName }"
+      :drag="drag"
       :pending="pending"
-      :dragged="dragged"
-      :drop-name="words.dropName"
-      :widgets-above="props.state.canvas.widgets.above.value"
-      :widgets-below="props.state.canvas.widgets.below.value"
-      :widgets-over="props.state.canvas.widgets.over.value"
-      :get-path="props.state.canvas.widgets.getPath"
+      :widgets="widgets"
       @activate="onActivateNode"
       @create="onCreateNode"
       @link="onLinkNodes"

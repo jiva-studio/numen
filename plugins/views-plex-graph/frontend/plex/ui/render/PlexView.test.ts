@@ -87,7 +87,7 @@ describe('gesture roles and ghost', () => {
     })
 
   it('shows the handle only on the source node during a gesture', async () => {
-    const view = mountPlexViewDuring({ gesture: gestureOf({ from: 'staying' }) })
+    const view = mountPlexViewDuring({ reach: { gesture: gestureOf({ from: 'staying' }) } })
     await view.get('[aria-label^="Going"]').trigger('pointerenter')
     expect(view.findAll('.plex__handle')).toHaveLength(1)
     expect(view.get('[aria-label^="Staying"]').find('.plex__handle').exists()).toBe(true)
@@ -95,11 +95,11 @@ describe('gesture roles and ghost', () => {
 
   it('marks only the link target node', () => {
     const view = mountPlexViewDuring({
-      gesture: gestureOf({
+      reach: { gesture: gestureOf({
         from: 'focus',
         at: { x: 0, y: 200 },
         outcome: { kind: 'link', from: 'focus', to: 'going', relation: 'child' },
-      }),
+      }) },
     })
     expect(view.findAll('.plex__node--target')).toHaveLength(1)
     expect(view.get('[aria-label^="Going"]').classes()).toContain('plex__node--target')
@@ -107,11 +107,11 @@ describe('gesture roles and ghost', () => {
 
   it('renders the ghost node at the pointer position with the relation name', () => {
     const view = mountPlexViewDuring({
-      gesture: gestureOf({
+      reach: { gesture: gestureOf({
         from: 'focus',
         at: { x: 40, y: -200 },
         outcome: { kind: 'create', from: 'focus', relation: 'parent' },
-      }),
+      }) },
     })
     const ghost = view.get('.plex__node--ghost')
     expect(ghost.attributes('transform')).toBe('translate(40 -200)')
@@ -170,7 +170,7 @@ describe('the links of a hovered note', () => {
         frame,
         viewport: VIEWPORT,
         nodeSize: DEFAULT_OPTIONS.nodeSize,
-        highlightLinks: true,
+        look: { highlightLinks: true },
         ...props,
       },
     })
@@ -225,7 +225,7 @@ describe('the links of a hovered note', () => {
   })
 
   it('lifts nothing while the setting is off', async () => {
-    const view = createLinkedView({ highlightLinks: false })
+    const view = createLinkedView({ look: { highlightLinks: false } })
     await note(view, 'Below').trigger('pointerenter')
 
     expect(raised(view)).toStrictEqual([])
@@ -233,7 +233,7 @@ describe('the links of a hovered note', () => {
 
   it('lifts nothing while a connection is dragged out of a note', async () => {
     const view = createLinkedView({
-      gesture: gestureOf({ from: 'focus', at: { x: 0, y: 0 } }),
+      reach: { gesture: gestureOf({ from: 'focus', at: { x: 0, y: 0 } }) },
     })
     await note(view, 'Below').trigger('pointerenter')
 

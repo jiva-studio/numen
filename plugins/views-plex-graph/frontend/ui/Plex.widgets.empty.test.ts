@@ -123,11 +123,11 @@ const mountPlex = async (props: Partial<InstanceType<typeof Plex>['$props']> = {
   const plex = mount(Plex, {
     props: {
       graph: FAMILY,
-      duration: 0,
-      clock,
       viewport: createViewport({ width: 1200, height: 1200 }),
-      getPath: (id: string) => `notes/${id}.md`,
       ...props,
+      look: { duration: 0, ...props.look },
+      behavior: { clock },
+      widgets: { getPath: (id: string) => `notes/${id}.md`, ...props.widgets },
     },
     attachTo: document.body,
   })
@@ -153,8 +153,10 @@ describe('the widgets of the plex that draw nothing', () => {
     const nothing = ref(false)
 
     const plex = await mountPlex({
-      widgetsAbove: [createEntry('parents', nothing)],
-      widgetsBelow: [createEntry('tags', nothing)],
+      widgets: {
+        above: [createEntry('parents', nothing)],
+        below: [createEntry('tags', nothing)],
+      },
     })
 
     expect(getLayout(plex)).toStrictEqual(bare)
@@ -163,11 +165,13 @@ describe('the widgets of the plex that draw nothing', () => {
   it('keep the nodes where they are when only some of the sides draw nothing', async () => {
     const drawing = ref(true)
     const nothing = ref(false)
-    const onlyBelow = await getLayoutOf({ widgetsBelow: [createEntry('tags', drawing)] })
+    const onlyBelow = await getLayoutOf({ widgets: { below: [createEntry('tags', drawing)] } })
 
     const plex = await mountPlex({
-      widgetsAbove: [createEntry('parents', nothing)],
-      widgetsBelow: [createEntry('tags', drawing)],
+      widgets: {
+        above: [createEntry('parents', nothing)],
+        below: [createEntry('tags', drawing)],
+      },
     })
 
     expect(getLayout(plex)).toStrictEqual(onlyBelow)
@@ -175,9 +179,9 @@ describe('the widgets of the plex that draw nothing', () => {
 
   it('move the nodes once, to where they are with the widget drawing from the start, when the widget starts drawing', async () => {
     const bare = await getLayoutOf({})
-    const drawn = await getLayoutOf({ widgetsBelow: [createEntry('tags', ref(true))] })
+    const drawn = await getLayoutOf({ widgets: { below: [createEntry('tags', ref(true))] } })
     const drawing = ref(false)
-    const plex = await mountPlex({ widgetsBelow: [createEntry('tags', drawing)] })
+    const plex = await mountPlex({ widgets: { below: [createEntry('tags', drawing)] } })
     const before = getLayout(plex)
 
     drawing.value = true
@@ -192,7 +196,7 @@ describe('the widgets of the plex that draw nothing', () => {
   it('give the room back when the last widget stops drawing', async () => {
     const bare = await getLayoutOf({})
     const drawing = ref(true)
-    const plex = await mountPlex({ widgetsBelow: [createEntry('tags', drawing)] })
+    const plex = await mountPlex({ widgets: { below: [createEntry('tags', drawing)] } })
     expect(getLayout(plex)).not.toStrictEqual(bare)
 
     drawing.value = false
@@ -206,10 +210,10 @@ describe('the widgets of the plex that draw nothing', () => {
     const tags = ref(true)
     const related = ref(true)
     const plex = await mountPlex({
-      widgetsBelow: [createEntry('tags', tags), createEntry('related', related)],
+      widgets: { below: [createEntry('tags', tags), createEntry('related', related)] },
     })
     const both = getLayout(plex)
-    const onlyRelated = await getLayoutOf({ widgetsBelow: [createEntry('related', ref(true))] })
+    const onlyRelated = await getLayoutOf({ widgets: { below: [createEntry('related', ref(true))] } })
 
     tags.value = false
     await nextTick()
