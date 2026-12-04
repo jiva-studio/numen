@@ -194,7 +194,7 @@ func (w riffWave) readSample(raw []byte) (float32, error) {
 		// Eight bit samples are written without a sign, silence in the
 		// middle of their range.
 		return (float32(raw[0]) - 128) / 128, nil
-	case w.format == wavInteger:
+	case w.format == wavInteger && w.bits <= 32:
 		return float32(readSignedSample(raw)) / float32(int64(1)<<(w.bits-1)), nil
 	default:
 		return 0, fmt.Errorf("the wav recording writes its samples as %d of %d bits", w.format, w.bits)

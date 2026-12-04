@@ -42,3 +42,14 @@ func TestTextsAreDownloadedAutomaticallyOnlyWithTheSettingOn(t *testing.T) {
 		t.Error("the setting off still downloads texts automatically")
 	}
 }
+
+func TestTheProgramsTakeTheLargestCopy(t *testing.T) {
+	values := getDefaultValues()
+	if values.Programs.CopyMaxSize != defaultCopyMaxSize {
+		t.Errorf("the programs take a largest copy of %d by default, want %d", values.Programs.CopyMaxSize, defaultCopyMaxSize)
+	}
+	values = parseValues(map[string]string{"copyMaxSizeMb": "20"}, values)
+	if values.Programs.CopyMaxSize != 20<<20 {
+		t.Errorf("the programs take a largest copy of %d, want %d", values.Programs.CopyMaxSize, 20<<20)
+	}
+}

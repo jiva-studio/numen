@@ -45,11 +45,21 @@ func (m *Methods) ReadBookMarkup(ctx context.Context, req api.ReadBookMarkupRequ
 
 // ReadBookEntry answers the bytes of one entry of a book's archive.
 func (m *Methods) ReadBookEntry(ctx context.Context, req api.ReadBookEntryRequest) (api.ReadBookEntryResponse, error) {
-	body, err := m.reader.ReadBookEntry(ctx, req.Path, req.Entry, BuildBaseline(req.Baseline))
+	file, err := m.ReadBookEntryFile(ctx, req)
 	if err != nil {
-		return api.ReadBookEntryResponse{}, BuildAPIError(err)
+		return api.ReadBookEntryResponse{}, err
 	}
-	return api.ReadBookEntryResponse{Body: body}, nil
+	return api.ReadBookEntryResponse{Body: file.Body}, nil
+}
+
+// ReadBookEntryFile answers the bytes of one entry of a book's archive with the media type its manifest
+// gives them.
+func (m *Methods) ReadBookEntryFile(ctx context.Context, req api.ReadBookEntryRequest) (books.EntryFile, error) {
+	file, err := m.reader.ReadBookEntryFile(ctx, req.Path, req.Entry, BuildBaseline(req.Baseline))
+	if err != nil {
+		return books.EntryFile{}, BuildAPIError(err)
+	}
+	return file, nil
 }
 
 // GetCfi answers the EPUB CFI of the character at an offset of a book's text.

@@ -209,22 +209,28 @@ func readEntry(files map[string]*zip.File, name string) ([]byte, error) {
 // stays open. Only the requested entry is read, and any number of goroutines may
 // request entries at once while the reader serves concurrent reads.
 type Archive struct {
-	files map[string]*zip.File
+	files      map[string]*zip.File
+	mediaTypes map[string]string
 }
 
 // OpenArchive indexes the EPUB behind r, of size bytes, and rejects what
 // Read rejects.
 func OpenArchive(r io.ReaderAt, size int64) (*Archive, error) {
-	files, _, err := openPackage(r, size)
+	files, pkg, err := openPackage(r, size)
 	if err != nil {
 		return nil, err
 	}
-	return &Archive{files: files}, nil
+	return &Archive{files: files, mediaTypes: pkg.MediaTypes}, nil
 }
 
 // ReadEntry is the bytes of one entry of the archive, as Book.ReadEntry answers them.
 func (a *Archive) ReadEntry(name string) ([]byte, error) {
 	return readEntry(a.files, name)
+}
+
+// GetMediaType returns what the manifest calls the entry, or "" where the manifest does not name it.
+func (a *Archive) GetMediaType(name string) string {
+	return a.mediaTypes[path.Clean(name)]
 }
 
 // A Location is where an offset in the text falls.

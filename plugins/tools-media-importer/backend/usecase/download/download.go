@@ -2,6 +2,7 @@ package download
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"slices"
@@ -142,6 +143,17 @@ func getLastLine(response string) string {
 		}
 	}
 	return "it said nothing"
+}
+
+// Close deletes the files its providers keep between fetches.
+func (f *Downloader) Close() error {
+	var errs []error
+	for _, one := range f.providers {
+		if closer, ok := one.(io.Closer); ok {
+			errs = append(errs, closer.Close())
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // CanCopy reports whether the provider of the address copies what is published there.

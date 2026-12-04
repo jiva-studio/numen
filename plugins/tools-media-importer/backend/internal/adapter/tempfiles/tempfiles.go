@@ -4,8 +4,11 @@ package tempfiles
 import (
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
+
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/download"
 )
 
 // Files reads and writes temporary files and directories on the machine.
@@ -24,22 +27,33 @@ func (Files) WriteTemp(pattern string, content []byte) (string, error) {
 	return tempFile.Name(), nil
 }
 
-// ReadFile reads the named file and returns the contents.
-func (Files) ReadFile(path string) ([]byte, error) {
-	return os.ReadFile(path)
-}
-
-// ReadDir reads the named directory and returns the names of its entries.
-func (Files) ReadDir(dir string) ([]string, error) {
+// ReadDir reads the named directory and returns its entries and the bytes each holds. An entry deleted
+// while it is read is left out.
+func (Files) ReadDir(dir string) ([]download.FileEntry, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, err
 	}
-	names := make([]string, len(entries))
-	for i, entry := range entries {
-		names[i] = entry.Name()
+	out := make([]download.FileEntry, 0, len(entries))
+	for _, entry := range entries {
+		info, err := entry.Info()
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, download.FileEntry{Name: entry.Name(), Size: info.Size()})
 	}
-	return names, nil
+	return out, nil
+}
+
+// Delete deletes the named file. A file that is not there is deleted already.
+func (Files) Delete(path string) error {
+	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
 }
 
 func (Files) CopyFile(path string, into io.Writer) (err error) {

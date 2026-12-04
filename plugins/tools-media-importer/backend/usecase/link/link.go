@@ -50,7 +50,7 @@ var (
 	ErrNotCopyable = errors.New("nothing on this machine copies what this address publishes")
 
 	// ErrTooLarge is a copy larger than the settings let one be.
-	ErrTooLarge = errors.New("the copy is larger than a copy may be")
+	ErrTooLarge = fetch.ErrTooLarge
 )
 
 // Clock gets the current time.

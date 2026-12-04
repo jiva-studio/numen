@@ -16,8 +16,10 @@ type values struct {
 }
 
 func getDefaultValues() values {
+	programs := fetch.NewDefaultConfig()
+	programs.CopyMaxSize = defaultCopyMaxSize
 	return values{
-		Programs: fetch.NewDefaultConfig(),
+		Programs: programs,
 		Fetch:    fetch.Settings{Captions: nil, IsAutomatic: true, CopyMaxSize: defaultCopyMaxSize, IsTextDownloadAutomatic: false},
 	}
 }
@@ -41,6 +43,7 @@ func parseValues(settings map[string]string, current values) values {
 	}
 	if mb, err := strconv.ParseInt(settings["copyMaxSizeMb"], 10, 64); err == nil && mb >= 0 {
 		current.Fetch.CopyMaxSize = mb << 20
+		current.Programs.CopyMaxSize = current.Fetch.CopyMaxSize
 	}
 	return current
 }

@@ -56,7 +56,7 @@ func New(h Host, kinds map[domain.TextKind]bool, ask AskModel, getConfig func() 
 // is shown as a task until the file is proofread again.
 func (p *Proofreader) Proofread(ctx context.Context, req Request) (Result, error) {
 	task := host.Task{
-		ID: "proofread:" + req.Path, Title: "Proofreading " + path.Base(req.Path), Detail: req.Path,
+		ID: "proofread:" + string(req.Vault) + ":" + req.Path, Title: "Proofreading " + path.Base(req.Path), Detail: req.Path,
 		CompletedCount: 0, TotalCount: 0, Unit: host.UnitThings, FailureReason: "", IsUserStarted: true,
 	}
 	res, err := p.proofread(ctx, req, &task)

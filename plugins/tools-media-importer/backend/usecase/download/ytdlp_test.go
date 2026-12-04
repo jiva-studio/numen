@@ -8,6 +8,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -42,19 +43,15 @@ func (f *fakeFiles) WriteTemp(pattern string, content []byte) (string, error) {
 	return name, nil
 }
 
-func (f *fakeFiles) ReadFile(p string) ([]byte, error) {
-	data, ok := f.files[p]
-	if !ok {
-		return nil, errors.New("not found: " + p)
-	}
-	return data, nil
-}
-
-func (f *fakeFiles) ReadDir(dir string) ([]string, error) {
+func (f *fakeFiles) ReadDir(dir string) ([]FileEntry, error) {
 	if f.readDirErr != nil {
 		return nil, f.readDirErr
 	}
-	return f.dirs[dir], nil
+	entries := make([]FileEntry, 0, len(f.dirs[dir]))
+	for _, name := range f.dirs[dir] {
+		entries = append(entries, FileEntry{Name: name, Size: int64(len(f.files[path.Join(dir, name)]))})
+	}
+	return entries, nil
 }
 
 func (f *fakeFiles) CopyFile(p string, into io.Writer) error {
@@ -67,6 +64,11 @@ func (f *fakeFiles) CopyFile(p string, into io.Writer) error {
 	}
 	_, err := into.Write(data)
 	return err
+}
+
+func (f *fakeFiles) Delete(p string) error {
+	delete(f.files, p)
+	return nil
 }
 
 func (f *fakeFiles) WithTempDir(pattern string, fn func(dir string) error) error {
@@ -585,5 +587,152 @@ func TestDownloadUsesTheSavedInfoWithinItsLifetime(t *testing.T) {
 	}
 	if probes := countInfoProbes(runner.calls); probes != 1 {
 		t.Errorf("yt-dlp read the info %d times, want 1", probes)
+	}
+}
+
+func TestReadingTheInfoAgainDeletesTheExpiredInfoFile(t *testing.T) {
+	y, _, source := newMillVideoFetcher(t)
+	source.Advance(6 * time.Hour)
+
+	if _, err := y.GetMetadata(t.Context(), millVideo); err != nil {
+		t.Fatalf("GetMetadata: %v", err)
+	}
+
+	files, ok := y.files.(*fakeFiles)
+	if !ok {
+		t.Fatalf("the fetcher keeps files in %T", y.files)
+	}
+	var kept []string
+	for name := range files.files {
+		if strings.HasPrefix(path.Base(name), "numen-info-") {
+			kept = append(kept, name)
+		}
+	}
+	if len(kept) != 1 {
+		t.Errorf("the temporary folder keeps the info files %v, want only the one read last", kept)
+	}
+}
+
+type growingFiles struct {
+	*fakeFiles
+	size atomic.Int64
+}
+
+func (f *growingFiles) ReadDir(string) ([]FileEntry, error) {
+	return []FileEntry{{Name: "copy.mp4.part", Size: f.size.Load()}}, nil
+}
+
+func TestDownloadStopsACopyThatGrowsPastTheLargestCopy(t *testing.T) {
+	files := &growingFiles{fakeFiles: newFakeFiles()}
+	runner := &scriptRunner{
+		runFn: func(ctx context.Context, _, _ []string, _ io.Writer, _ ...string) ([]byte, string, error) {
+			files.size.Store(4096)
+			<-ctx.Done()
+			return nil, "", errors.New("signal: killed")
+		},
+	}
+	y := newYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}, CopyMaxSize: 1000}, runner, files, fakePaths{})
+	y.sizeCheckInterval = time.Millisecond
+
+	_, err := y.Download(t.Context(), "https://youtu.be/livemill01", fetch.MediaVideo, io.Discard)
+
+	if !errors.Is(err, fetch.ErrTooLarge) {
+		t.Errorf("a download that grew to 4096 bytes past a limit of 1000 returned %v, want %v", err, fetch.ErrTooLarge)
+	}
+	if call := runner.calls[0]; !slices.Contains(call, "--max-filesize") || !slices.Contains(call, "1000") {
+		t.Errorf("yt-dlp ran with %v, want --max-filesize 1000", call)
+	}
+}
+
+type mergingFiles struct {
+	*fakeFiles
+	checked chan struct{}
+	merged  atomic.Bool
+}
+
+const mebibyte = 1 << 20
+
+func (f *mergingFiles) ReadDir(string) ([]FileEntry, error) {
+	if f.merged.Load() {
+		return []FileEntry{{Name: "copy.mp4", Size: 80 * mebibyte}}, nil
+	}
+	select {
+	case f.checked <- struct{}{}:
+	default:
+	}
+	return []FileEntry{
+		{Name: "copy.f137.mp4", Size: 60 * mebibyte},
+		{Name: "copy.f140.m4a", Size: 20 * mebibyte},
+		{Name: "copy.temp.mp4", Size: 70 * mebibyte},
+	}, nil
+}
+
+func (f *mergingFiles) CopyFile(string, io.Writer) error {
+	return nil
+}
+
+func TestDownloadLetsYtDLPMergeTheVideoAndTheSoundOfACopyWithinTheLimit(t *testing.T) {
+	files := &mergingFiles{fakeFiles: newFakeFiles(), checked: make(chan struct{}, 1)}
+	runner := &scriptRunner{
+		runFn: func(ctx context.Context, _, _ []string, _ io.Writer, _ ...string) ([]byte, string, error) {
+			for range 3 {
+				select {
+				case <-files.checked:
+				case <-ctx.Done():
+					return nil, "", errors.New("signal: killed")
+				}
+			}
+			files.merged.Store(true)
+			return nil, "", nil
+		},
+	}
+	y := newYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}, CopyMaxSize: 100 * mebibyte}, runner, files, fakePaths{})
+	y.sizeCheckInterval = time.Millisecond
+
+	if _, err := y.Download(t.Context(), "https://youtu.be/mergemill01", fetch.MediaVideo, io.Discard); err != nil {
+		t.Errorf("a copy merged from 60 MiB of video and 20 MiB of sound under a limit of 100 MiB returned %v, want no error", err)
+	}
+}
+
+func TestDownloadReportsACopyYtDLPSkippedForItsSizeAsTooLarge(t *testing.T) {
+	runner := &scriptRunner{
+		runFn: func(context.Context, []string, []string, io.Writer, ...string) ([]byte, string, error) {
+			return nil, "[download] File is larger than max-filesize (5000 bytes > 1000 bytes). Aborting.", nil
+		},
+	}
+	y := newYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}, CopyMaxSize: 1000}, runner, newFakeFiles(), fakePaths{})
+
+	if _, err := y.Download(t.Context(), "https://youtu.be/bigmill01", fetch.MediaVideo, io.Discard); !errors.Is(err, fetch.ErrTooLarge) {
+		t.Errorf("a download yt-dlp skipped for its size returned %v, want %v", err, fetch.ErrTooLarge)
+	}
+}
+
+func TestDownloadWithoutALimitPassesNoMaxFilesize(t *testing.T) {
+	y, runner, _ := newMillVideoFetcher(t)
+
+	if _, err := y.Download(t.Context(), millVideo, fetch.MediaVideo, io.Discard); err != nil {
+		t.Fatalf("Download: %v", err)
+	}
+
+	if call := runner.calls[len(runner.calls)-1]; slices.Contains(call, "--max-filesize") {
+		t.Errorf("yt-dlp ran with %v, want no --max-filesize without a limit", call)
+	}
+}
+
+func TestCloseDeletesTheSavedInfoFiles(t *testing.T) {
+	y, _, _ := newMillVideoFetcher(t)
+
+	if err := y.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+
+	files, ok := y.files.(*fakeFiles)
+	if !ok {
+		t.Fatalf("the fetcher keeps files in %T", y.files)
+	}
+	for name := range files.files {
+		if strings.HasPrefix(path.Base(name), "numen-info-") {
+			t.Errorf("the temporary folder keeps %s after Close", name)
+		}
 	}
 }
