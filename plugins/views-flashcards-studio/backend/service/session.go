@@ -11,8 +11,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/wire/apierror"
 )
 
-// vaultSession is what the backend and its handlers share about the vault a call works on: how to reach
-// a vault by identity, the vault the window shows, and the title of a note in it.
+// vaultSession is what the backend and its handlers share about the vault a call works on.
 type vaultSession struct {
 	getHostVault func(domain.VaultID) ports.HostVault
 	notes        hostports.Notes
