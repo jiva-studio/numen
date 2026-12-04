@@ -10,6 +10,7 @@ import { computed, useId, useTemplateRef } from 'vue'
 import { runInBackground } from '@/shared/lib/async/background'
 import { reportFailure } from '@/shared/api/report'
 import { joinClasses } from '@/shared/lib/dom/classes'
+import { isComposingKey } from '@/shared/lib/dom/composition'
 import { DEFAULT_BOUNDS, useNumberEntry } from './number'
 import type { NumberFieldProps } from './NumberField.types'
 
@@ -56,6 +57,7 @@ const element = useTemplateRef<HTMLInputElement>('element')
 const onInput = (event: Event) => setText((event.target as HTMLInputElement).value)
 
 const onKeyDown = (event: KeyboardEvent) => {
+  if (isComposingKey(event)) return
   if (event.key === 'Enter') {
     runInBackground(commit(), reportFailure)
     return

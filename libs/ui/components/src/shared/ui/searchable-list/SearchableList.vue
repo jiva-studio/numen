@@ -9,6 +9,7 @@
  * to be closed.
  */
 import { computed, provide, useId, useTemplateRef, watch } from 'vue'
+import { isComposingKey } from '@/shared/lib/dom/composition'
 import { useOutsidePress } from '../menu'
 import SearchableListRows from './SearchableListRows.vue'
 import type { SearchableListProps, SearchableListSlots } from './SearchableList.types'
@@ -90,6 +91,7 @@ watch(model, (next) => {
 
 /* -------------------------------- Handlers -------------------------------- */
 function onKey(event: KeyboardEvent): void {
+  if (isComposingKey(event)) return
   if (event.key === 'Escape') {
     event.stopPropagation()
     event.preventDefault()
@@ -104,8 +106,7 @@ function onKey(event: KeyboardEvent): void {
     moveToEnd(event.key === 'Home')
   } else if (event.key === 'Enter') {
     event.preventDefault()
-    const row = rows.value[activeIndex.value]
-    if (row) onChoose(row.key)
+    chooseActiveRow()
   }
 }
 
@@ -117,6 +118,11 @@ function onChoose(key: string): void {
     model.value = row.item.id
     emit('select', row.item.id)
   }
+}
+
+function chooseActiveRow(): void {
+  const row = rows.value[activeIndex.value]
+  if (row) onChoose(row.key)
 }
 </script>
 

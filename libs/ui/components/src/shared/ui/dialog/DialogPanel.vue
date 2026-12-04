@@ -2,6 +2,7 @@
 /** The backdrop and the panel of one open dialog: its markup, the focus inside it and the keys that cancel it. */
 import { onBeforeUnmount, onMounted, useId, useTemplateRef, watch } from 'vue'
 import { doc } from '@/shared/api/dom'
+import { isComposingKey } from '@/shared/lib/dom/composition'
 import type { DialogEvents, DialogPanelProps } from './Dialog.types'
 import { getTabbables } from './focusables'
 import { makeOutsideInert } from './inertOutside'
@@ -42,6 +43,10 @@ onBeforeUnmount(() => {
 })
 
 /* -------------------------------- Handlers -------------------------------- */
+function onEscape(event: KeyboardEvent): void {
+  if (!isComposingKey(event)) emit('cancel')
+}
+
 function onKeepFocus(event: KeyboardEvent): void {
   const items = getControls()
   const first = items[0]
@@ -79,7 +84,7 @@ function focusFirst(): void {
     class="dialog-backdrop"
     :data-scope="scope"
     @click.self="emit('cancel')"
-    @keydown.esc="emit('cancel')"
+    @keydown.esc="onEscape"
     @keydown.tab="onKeepFocus"
   >
     <component

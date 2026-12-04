@@ -19,6 +19,11 @@ const mountField = (props: Partial<FieldProps> = {}) =>
 const getEmittedEvents = (field: ReturnType<typeof mountField>): readonly unknown[] =>
   (field.emitted('update:modelValue') ?? []).map((response) => (response as unknown[])[0])
 
+const COMPOSING = [
+  { mark: 'isComposing', init: { isComposing: true } },
+  { mark: 'keyCode 229', init: { keyCode: 229 } },
+]
+
 describe('what is typed', () => {
   it('remains as it was typed while it is being typed', async () => {
     const field = mountField()
@@ -414,6 +419,18 @@ describe('the Enter key', () => {
 
     expect(field.get('input').element.value).toBe('45')
   })
+
+  it.each(COMPOSING)(
+    'does not commit when Enter confirms a composition ($mark)',
+    async ({ init }) => {
+      const field = mountField({ modelValue: 20 })
+      await field.get('input').setValue('45')
+      await field.get('input').trigger('keydown', { key: 'Enter', ...init })
+      await flushPromises()
+
+      expect(field.emitted('commit')).toBeUndefined()
+    },
+  )
 })
 
 describe('what a caller reaches the field by', () => {

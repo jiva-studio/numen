@@ -28,6 +28,7 @@ export { SearchableList, SearchableListPopup } from './shared/ui/searchable-list
 export type { ListItem } from './shared/ui/searchable-list'
 
 export { isTyping } from './shared/lib/dom/typing'
+export { isComposingKey } from './shared/lib/dom/composition'
 
 export { KeyCap, getKeyChord } from './shared/ui/key-cap'
 export type { Keystroke } from './shared/ui/key-cap'
