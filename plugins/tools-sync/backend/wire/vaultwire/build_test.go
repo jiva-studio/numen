@@ -8,7 +8,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/listvaults"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/preview"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/unlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/vaultstatus"
 )
@@ -19,20 +18,20 @@ type testVaults struct {
 	listing listvaults.Deps
 }
 
-func newVaults(deps syncvault.Deps, heads preview.Heads) *testVaults {
+func newVaults(deps Deps, heads preview.Heads) *testVaults {
 	catalogDeps := catalog.Deps{
-		Catalog: deps.CatalogAccess, Format: deps.CatalogFormat, Chain: deps.Chain, Crypto: deps.Crypto, Identity: deps.Identity, Host: deps.Host, State: deps.State,
-		Journals: deps.Restore.Mirror, Cloud: deps.Cloud, Challenges: deps.Challenges, Forget: deps.Forget, Health: deps.Health,
+		Catalog: deps.Remote.CatalogAccess, Format: deps.Remote.CatalogFormat, Chain: deps.Remote.Chain, Crypto: deps.Crypto, Identity: deps.Identity, Host: deps.Host, State: deps.State,
+		Journals: deps.Restore.Mirror, Cloud: deps.Remote.Cloud, Challenges: deps.Remote.Challenges, Forget: deps.Forget, Health: deps.Health,
 		Random: deps.Random, Locker: deps.Locker,
 	}
 	listing := listvaults.Deps{
-		Host: deps.Host, Links: deps.State, Records: deps.State, Statuses: deps.Progress, Crypto: deps.Crypto, Locker: deps.Locker, Cloud: deps.Cloud,
+		Host: deps.Host, Links: deps.State, Records: deps.State, Statuses: deps.Progress, Crypto: deps.Crypto, Locker: deps.Locker, Cloud: deps.Remote.Cloud,
 		Pending: nil, Downloads: nil, Uploads: nil,
 	}
 	deleting := catalog.NewDeleteCloudVault(catalogDeps, share.NewCloseShares(assembly.NewShareDeps(deps)))
 	return &testVaults{
 		Vaults: New(
-			NewVaultList(listvaults.NewListVaults(listing), vaultstatus.NewGetStatus(vaultstatus.Deps{Identity: deps.Identity, Chain: deps.Chain, Host: deps.Host, Statuses: deps.Progress})),
+			NewVaultList(listvaults.NewListVaults(listing), vaultstatus.NewGetStatus(vaultstatus.Deps{Identity: deps.Identity, Chain: deps.Remote.Chain, Host: deps.Host, Statuses: deps.Progress})),
 			NewConnections(catalog.NewListRemoteVaults(catalogDeps), catalog.NewConnectVault(catalogDeps), preview.NewPreviewConnect(preview.Deps{Heads: heads, Host: deps.Host})),
 			NewRemovals(unlink.NewStopSync(unlink.Deps{Links: deps.State, Forget: deps.Forget, Vaults: deps.Vaults, Cloud: deleting, Locker: deps.Locker}), deleting),
 		),

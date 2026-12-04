@@ -11,7 +11,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/listheads"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/listvaults"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/accountwire"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/downloadwire"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/invitewire"
@@ -36,10 +35,10 @@ type Backend struct {
 }
 
 // NewBackend returns the backend over the dependencies of a pass.
-func NewBackend(deps syncvault.Deps) *Backend {
+func NewBackend(deps assembly.Deps) *Backend {
 	heads := listheads.NewListHeads(listheads.Deps{
 		Keys:  catalog.NewListVaultKeys(assembly.NewCatalogDeps(deps)),
-		Heads: restore.NewListVaultHeads(restore.HeadDeps{Identity: deps.Identity, Chain: deps.Chain, Revisions: deps.Revisions, RevisionFormat: deps.RevisionFormat}),
+		Heads: restore.NewListVaultHeads(restore.HeadDeps{Identity: deps.Identity, Chain: deps.Remote.Chain, Revisions: deps.Remote.Revisions, RevisionFormat: deps.Remote.RevisionFormat}),
 	})
 	listing := assembly.NewListing(deps)
 	return &Backend{

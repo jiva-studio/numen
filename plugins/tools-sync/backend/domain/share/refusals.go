@@ -3,6 +3,7 @@ package share
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -124,3 +125,18 @@ func (e RotationPendingError) Error() string {
 	return fmt.Sprintf("%s: %s", ErrRotationPending, strings.Join(e.Folders, ", "))
 }
 func (e RotationPendingError) Unwrap() error { return ErrRotationPending }
+
+// RotationPendingKey is the prefix of the key of the warning of the shared folders of a vault that wait for a new key.
+const RotationPendingKey = "share-rotation-pending"
+
+// GetRotationPendingText is what the warning of shared folders that wait for a new key says.
+func GetRotationPendingText(folders []string) string {
+	quoted := make([]string, len(folders))
+	for i, folder := range folders {
+		quoted[i] = strconv.Quote(folder)
+	}
+	if len(folders) == 1 {
+		return fmt.Sprintf("The shared folder %s needs a new key before notes are sent; Numen Sync tries again on the next sync", quoted[0])
+	}
+	return fmt.Sprintf("The shared folders %s need a new key before notes are sent; Numen Sync tries again on the next sync", strings.Join(quoted, ", "))
+}

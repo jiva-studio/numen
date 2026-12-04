@@ -24,7 +24,7 @@ func (e EpochClaim) GetChanges(ctx context.Context, vaultID []byte, sinceSeq uin
 }
 
 func (c *Computer) NewSyncVaultOver(revisions Revisions) *syncvault.SyncVault {
-	wired := c.WireDeps()
-	wired.Revisions = cloud.NewRevisions(revisions)
-	return assembly.NewSyncVault(wired)
+	deps := c.SyncDeps()
+	deps.Remote.Revisions = cloud.NewRevisions(revisions)
+	return assembly.NewSyncVault(deps, c.WireDeps())
 }

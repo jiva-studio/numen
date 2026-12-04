@@ -28,8 +28,8 @@ func NewPhone(t *testing.T, server *Server, clock *Clock, vault string, words []
 
 func (c *Computer) FetchDeps() fetchfile.Deps {
 	return fetchfile.Deps{
-		Stage: c.WireDeps().Downloads, Revisions: cloud.NewRevisions(c.Cloud), Format: cloud.RevisionFormat{},
-		Opener: c.SyncDeps().BlobDecoder, Blobs: cloud.NewBlobs(c.Cloud.BlobAPI), Crypto: c.Account, Host: c.Host, State: c.State,
+		Stage: c.WireDeps().Transfers.Downloads, Revisions: cloud.NewRevisions(c.Cloud), Format: cloud.RevisionFormat{},
+		Opener: c.SyncDeps().Remote.BlobDecoder, Blobs: cloud.NewBlobs(c.Cloud.BlobAPI), Crypto: c.Account, Host: c.Host, State: c.State,
 		Shares: c.ShareDeps().Reader, Identity: c.Account, Chain: c.Cloud,
 	}
 }

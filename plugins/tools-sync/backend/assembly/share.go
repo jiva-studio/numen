@@ -7,7 +7,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share/readshares"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share/rewrap"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share/sharelog"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
 )
 
 // ShareSources are the stores, servers and sources the parts of sharing read and write through.
@@ -41,22 +40,22 @@ func NewSharing(sources ShareSources) share.Deps {
 	}
 }
 
-// NewShareDeps returns the dependencies of the use cases of sharing over those of a pass.
-func NewShareDeps(deps syncvault.Deps) share.Deps {
+// NewShareDeps returns the dependencies of the use cases of sharing.
+func NewShareDeps(deps Deps) share.Deps {
 	return NewSharing(ShareSources{
-		Read: newReadSharesDeps(deps), ReaderChains: deps.ReaderChains, Revisions: deps.Revisions, RevisionFormat: deps.RevisionFormat, Chain: deps.Chain,
+		Read: newReadSharesDeps(deps), ReaderChains: deps.Sharing.ReaderChains, Revisions: deps.Remote.Revisions, RevisionFormat: deps.Remote.RevisionFormat, Chain: deps.Remote.Chain,
 		Health: deps.Health, Clock: deps.Clock,
 	})
 }
 
-// NewReadShares returns the use case that reads the shares of a vault over the dependencies of a pass.
-func NewReadShares(deps syncvault.Deps) *readshares.ReadShares {
+// NewReadShares returns the use case that reads the shares of a vault.
+func NewReadShares(deps Deps) *readshares.ReadShares {
 	return readshares.NewReadShares(newReadSharesDeps(deps))
 }
 
-func newReadSharesDeps(deps syncvault.Deps) readshares.Deps {
+func newReadSharesDeps(deps Deps) readshares.Deps {
 	return readshares.Deps{
-		Shares: deps.Shares, OwnedShares: deps.OwnedShares, ShareFormat: deps.ShareFormat, Crypto: deps.Crypto, Identity: deps.Identity, Links: deps.State,
-		States: deps.ShareStates, Random: deps.Random,
+		Shares: deps.Sharing.Shares, OwnedShares: deps.Sharing.Owned, ShareFormat: deps.Sharing.Format, Crypto: deps.Crypto, Identity: deps.Identity, Links: deps.State,
+		States: deps.Sharing.States, Random: deps.Random,
 	}
 }

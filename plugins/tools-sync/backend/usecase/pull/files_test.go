@@ -547,13 +547,13 @@ func TestPullChanges_PlacesABigFileOnceAndShowsNoFileAtItsPathUntilItIsWhole(t *
 	wired := p.b.WireDeps()
 	reads := 0
 	deps.Downloads = download.NewDownloadFile(download.Deps{
-		Blobs: watchedBlobs{BlobReader: wired.DownloadBlobs, check: func() {
+		Blobs: watchedBlobs{BlobReader: wired.Transfers.DownloadBlobs, check: func() {
 			reads++
 			if _, isThere := p.b.ReadNote(target, trip.GetPath()); isThere {
 				t.Error("a file was in the vault while it was still being received")
 			}
 		}},
-		Cipher: wired.BlobDecoder, Entries: p.b.State, Records: p.b.State, Host: p.b.Host, Digests: wired.Digests,
+		Cipher: p.b.SyncDeps().Remote.BlobDecoder, Entries: p.b.State, Records: p.b.State, Host: p.b.Host, Digests: wired.Transfers.Digests,
 	})
 
 	result, err := assembly.NewPullChanges(deps).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})

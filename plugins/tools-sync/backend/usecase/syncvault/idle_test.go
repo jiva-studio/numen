@@ -125,15 +125,15 @@ func TestSyncVault_ThePushReadsOnlyTheNotesOfOneBatchBeforeItCommitsThem(t *test
 	spy := p.a.Spy()
 	p.writeMany(t, 450)
 	p.a.Clock.Advance(time.Minute)
-	deps := p.a.WireDeps()
+	deps := p.a.SyncDeps()
 	readAtFirstCommit := -1
-	deps.Revisions = &commitProbe{RevisionHistory: deps.Revisions, onCommit: func() {
+	deps.Remote.Revisions = &commitProbe{RevisionHistory: deps.Remote.Revisions, onCommit: func() {
 		if readAtFirstCommit < 0 {
 			readAtFirstCommit = spy.GetReadCalls()
 		}
 	}}
 
-	if err := assembly.NewSyncVault(deps).Execute(t.Context(), source); err != nil {
+	if err := assembly.NewSyncVault(deps, p.a.WireDeps()).Execute(t.Context(), source); err != nil {
 		t.Fatal(err)
 	}
 

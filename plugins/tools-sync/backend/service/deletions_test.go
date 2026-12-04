@@ -23,7 +23,7 @@ func newPausedBackend(t *testing.T) (*service.Backend, *world) {
 	if err := w.c.State.WritePending(t.Context(), "Test", paused); err != nil {
 		t.Fatal(err)
 	}
-	backend := service.NewBackend(w.c.SyncDeps()).WithDeletions(w.c.State, assembly.NewResolveDeletions(w.c.WireDeps()))
+	backend := service.NewBackend(w.c.SyncDeps()).WithDeletions(w.c.State, assembly.NewResolveDeletions(w.c.SyncDeps(), w.c.WireDeps()))
 	return backend, w
 }
 
@@ -41,7 +41,7 @@ func TestListVaults_ShowsTheRemovalsOfAVaultThatWaitForAnAnswer(t *testing.T) {
 func TestListVaults_ShowsNoPauseForAVaultWhoseRemovalsDoNotWait(t *testing.T) {
 	w := newWorld(t)
 	w.c.Connect(t, "Test")
-	backend := service.NewBackend(w.c.SyncDeps()).WithDeletions(w.c.State, assembly.NewResolveDeletions(w.c.WireDeps()))
+	backend := service.NewBackend(w.c.SyncDeps()).WithDeletions(w.c.State, assembly.NewResolveDeletions(w.c.SyncDeps(), w.c.WireDeps()))
 
 	vaults := listVaults(t, backend)
 

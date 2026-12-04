@@ -4,90 +4,50 @@ package syncvault
 
 import (
 	"context"
-	"io"
+	"errors"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	subscriptiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/subscription"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/trust"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault/open"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault/push"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault/report"
 )
 
 // ErrNotConnected means the vault has no synced vault to sync with.
 var ErrNotConnected = vaultlink.ErrNotConnected
 
-// State is the link and the records a pass keeps of the vault.
-type State interface {
-	ports.Links
-	ports.Records
+// ReceivedSyncer runs a pass over a vault that receives a share.
+type ReceivedSyncer interface {
+	Execute(ctx context.Context, id domain.VaultID) error
 }
 
-// Progress is how the last pass over the vault ended and the notes it saw.
-type Progress interface {
-	ports.Statuses
-	ports.Sightings
+// Opener readies a synced vault of this device for a pass, and reports whether the pass goes on.
+type Opener interface {
+	Execute(ctx context.Context, id domain.VaultID, link vaultlink.Link) (open.Opened, bool, error)
 }
 
-// Deps are what a pass needs.
-type Deps struct {
-	CatalogAccess       ports.CatalogAccess
-	CatalogFormat       vaultlink.CatalogFormat
-	Chain               ports.Chain
-	Revisions           ports.RevisionHistory
-	RevisionFormat      note.RevisionFormat
-	BlobDecoder         ports.BlobDecoder
-	Crypto              ports.Crypto
-	Identity            ports.Identity
-	Host                ports.Host
-	Notes               ports.NoteHost
-	State               State
-	Progress            Progress
-	Health              ports.Health
-	Clock               ports.Clock
-	Random              io.Reader
-	Subscriptions       ports.Subscriptions
-	Shop                ports.Shop
-	Pauses              ports.Pauses
-	Restore             RestoreDeps
-	Shares              ports.Shares
-	ReaderChains        ports.ReaderChains
-	ShareFormat         share.LogFormat
-	ShareRevisionFormat note.ShareRevisionFormat
-	ShareStates         ports.ShareStates
-	OwnedShares         ports.OwnedShares
-	Box                 ports.Box
-	Vaults              ports.VaultList
-	Folders             ports.Folders
-	Forget              ports.Forgetter
-	Locker              ports.VaultLocker
-	Cloud               ports.CloudVaults
-	Challenges          ports.DeleteChallenges
+// Preparer readies a pass before anything is sent: it pulls, recovers after a restored server, and reports whether
+// the pass goes on.
+type Preparer interface {
+	Execute(ctx context.Context, in ports.PullInput) (restore.PullResult, bool, error)
 }
 
-// RestoreDeps are where the recovery after a restored server reads the epoch and keeps the pinned key, the copies of
-// the logs and the files it could not bring back. Address is the address of the server, the name its key is pinned under.
-type RestoreDeps struct {
-	Address       string
-	Epochs        ports.Epochs
-	Catalog       ports.CatalogReplay
-	CatalogFormat vaultlink.CatalogFormat
-	BlobLocations ports.BlobLocations
-	Mirror        ports.Mirror
-	Unrestored    ports.UnrestoredFiles
+// ShareKeys keeps the keys of the shares current: Wrap wraps the keys of new shares, Rotate rotates the due ones.
+type ShareKeys interface {
+	Wrap(ctx context.Context, id domain.VaultID, shares []share.Root) error
+	Rotate(ctx context.Context, id domain.VaultID, shares []share.Root) ([]share.Root, error)
 }
 
-// Renamer gives the synced vault the name of its local vault, and reports whether it did.
-type Renamer interface {
-	Execute(ctx context.Context, id domain.VaultID) (bool, error)
-}
-
-// Sweeper deletes the staged files of the vault that no download names.
-type Sweeper interface {
-	Sweep(ctx context.Context, vault domain.VaultID) error
+// Pusher sends the changes of a vault, and reports whether it has changes to send.
+type Pusher interface {
+	Execute(ctx context.Context, p *push.Pass) (bool, error)
+	HasUnsent(ctx context.Context, p *push.Pass) (bool, error)
 }
 
 // Puller brings the changes of the server into the vault.
@@ -95,105 +55,58 @@ type Puller interface {
 	Execute(ctx context.Context, in ports.PullInput) (restore.PullResult, error)
 }
 
-// Scanner lists the notes that changed on this device.
-type Scanner interface {
-	Execute(ctx context.Context, in transfer.ScanInput) ([]transfer.Change, error)
+// Reporter keeps the warnings of a pass.
+type Reporter interface {
+	Settle(ctx context.Context, id domain.VaultID, err error) error
+	Report(ctx context.Context, id domain.VaultID, found report.Found) error
+	ClearRefused(ctx context.Context) error
 }
 
-// Detector finds the files that moved and the ones that are gone.
-type Detector interface {
-	Execute(ctx context.Context, in transfer.ScanInput) (transfer.Scan, error)
-}
-
-type MoveCommitter interface {
-	Execute(ctx context.Context, in ports.MoveInput) ([]ports.CommitOutcome, error)
-}
-
-type RemovalCommitter interface {
-	Execute(ctx context.Context, in transfer.RemoveInput) ([]ports.CommitOutcome, error)
-}
-
-// Guard reports whether a pass may send removals.
-type Guard interface {
-	Execute(ctx context.Context, in transfer.GuardInput) (transfer.Verdict, error)
-}
-
-// Committer commits files to the server.
-type Committer interface {
-	Execute(ctx context.Context, in ports.CommitInput) ([]ports.CommitOutcome, error)
-}
-
-// SubscriptionReader reads the subscription of the account from the server.
-type SubscriptionReader interface {
-	Execute(ctx context.Context) (subscriptiondomain.State, error)
-}
-
-// AccountRecoverer recovers the logs of the account after the server was restored.
-type AccountRecoverer interface {
-	Execute(ctx context.Context) error
-}
-
-// VaultRecoverer recovers the notes of one vault after the server was restored.
-type VaultRecoverer interface {
-	Execute(ctx context.Context, id domain.VaultID) error
-}
-
-// SharesReader reads the shares of a vault.
-type SharesReader interface {
-	Execute(ctx context.Context, id domain.VaultID) ([]share.Root, error)
-}
-
-// Rewrapper rewraps the files of a share.
-type Rewrapper interface {
-	Execute(ctx context.Context, id domain.VaultID, root share.Root) error
-}
-
-// Rotator rotates the key of a share one of whose readers revoked a device, and reports whether it appended a rotation.
-type Rotator interface {
-	Execute(ctx context.Context, id domain.VaultID, root share.Root) (bool, error)
-}
-
-// Receiver brings the files of a received share into its vault.
-type Receiver interface {
-	Execute(ctx context.Context, id domain.VaultID) (restore.PullResult, error)
-}
-
-// Registrar registers a vault as a new synced vault with a fresh key.
-type Registrar interface {
-	Execute(ctx context.Context, id domain.VaultID) error
-}
-
-// Steps are the use cases a pass runs.
-type Steps struct {
-	Register       Registrar
-	Rename         Renamer
-	Sweep          Sweeper
-	Pull           Puller
-	Scan           Scanner
-	Commit         Committer
-	Detect         Detector
-	Move           MoveCommitter
-	Remove         RemovalCommitter
-	Guard          Guard
-	Subscription   SubscriptionReader
-	RecoverAccount AccountRecoverer
-	RecoverVault   VaultRecoverer
-	Shares         SharesReader
-	Rewrap         Rewrapper
-	Rotate         Rotator
-	Receive        Receiver
+// Deps are what a pass needs: the lock and the link of the vault, its steps, and where it keeps how it ended.
+type Deps struct {
+	Locker   ports.VaultLocker
+	Links    ports.Links
+	Received ReceivedSyncer
+	Open     Opener
+	Prepare  Preparer
+	Keys     ShareKeys
+	Push     Pusher
+	Pull     Puller
+	Reports  Reporter
+	Progress ports.Statuses
+	Clock    ports.Clock
 }
 
 // SyncVault runs one pass over one vault.
 type SyncVault struct {
-	deps    Deps
-	steps   Steps
-	reports reporter
+	deps Deps
 }
 
-// NewSyncVault returns the use case over the dependencies and the steps of a pass.
-func NewSyncVault(deps Deps, steps Steps) *SyncVault {
-	return &SyncVault{deps: deps, steps: steps, reports: reporter{health: deps.Health, subscription: steps.Subscription}}
+// NewSyncVault returns the use case over the dependencies.
+func NewSyncVault(deps Deps) *SyncVault {
+	return &SyncVault{deps: deps}
+}
+
+// pass is one pass over one vault: the authors whose revisions it trusts, the shares of the vault, what the pulls
+// found, and the pushes once they start.
+type pass struct {
+	id         domain.VaultID
+	authors    trust.Authors
+	shares     []share.Root
+	conflicts  []string
+	resolved   int
+	unverified int
+	sent       *push.Pass
+}
+
+func (p *pass) getPullInput() ports.PullInput {
+	return ports.PullInput{VaultID: p.id, IsAuthor: p.authors.IsTrusted, Shares: p.shares}
+}
+
+func (p *pass) addPulled(result restore.PullResult) {
+	p.conflicts = result.Conflicts
+	p.resolved += len(result.Resolved)
+	p.unverified = result.Unverified
 }
 
 // Execute pulls, then pushes, and keeps the warnings of the vault. It returns ErrNotConnected for a vault that is
@@ -215,64 +128,115 @@ func (u *SyncVault) execute(ctx context.Context, id domain.VaultID, isSending bo
 		return err
 	}
 	defer unlock()
-	link, err := u.deps.State.ReadLink(ctx, id)
+	link, err := u.deps.Links.ReadLink(ctx, id)
 	if err != nil {
 		return err
 	}
 	if link.Kind == vaultlink.KindReceived {
-		return u.executeReceived(ctx, id)
+		return u.deps.Received.Execute(ctx, id)
 	}
-	if isForeign, err := ports.IsKeyForeign(ctx, u.deps.Crypto, link); isForeign || err != nil {
-		return u.dropForeign(ctx, id, isForeign, err)
-	}
-	if _, err := u.steps.Rename.Execute(ctx, id); err != nil {
+	opened, isOpen, err := u.deps.Open.Execute(ctx, id, link)
+	if err != nil || !isOpen {
 		return err
 	}
-	authors, err := u.getAuthors(ctx)
-	if err != nil {
-		return err
-	}
-	if _, err := u.deps.Notes.GetNotes(id).EnsureIndexed(ctx); err != nil {
-		return err
-	}
-	shares, err := u.steps.Shares.Execute(ctx, id)
-	if err != nil {
-		return err
-	}
-	p := &pass{
-		use: u, id: id, authors: authors, shares: shares, conflicts: nil, resolved: 0, clashes: nil, unverified: 0, verdict: restore.Same, epochID: nil,
-		isSent: false, isStaleEpoch: false, isAccepted: false, failures: nil, keptFailures: nil,
-	}
+	p := &pass{id: id, authors: opened.Authors, shares: opened.Shares, conflicts: nil, resolved: 0, unverified: 0, sent: nil}
 	if !isSending {
-		return p.pullOnly(ctx)
+		return u.pullOnly(ctx, p)
 	}
-	if err := p.wrapKeysForShares(ctx); err != nil {
+	if err := u.deps.Keys.Wrap(ctx, id, p.shares); err != nil {
 		return err
 	}
-	return p.run(ctx)
+	return u.run(ctx, p)
 }
 
-func (u *SyncVault) getAuthors(ctx context.Context) (trust.Authors, error) {
-	own, err := u.deps.Identity.GetPublicIdentity(ctx)
-	if err != nil {
-		return trust.Authors{}, err
+func (u *SyncVault) run(ctx context.Context, p *pass) error {
+	if isReady, err := u.prepare(ctx, p); err != nil || !isReady {
+		return err
 	}
-	stored, err := u.deps.Chain.GetAccountChain(ctx)
+	shares, err := u.deps.Keys.Rotate(ctx, p.id, p.shares)
 	if err != nil {
-		return trust.Authors{}, err
+		return u.settle(ctx, p, err)
 	}
-	return trust.NewAuthors(own.Chain, stored)
+	p.shares = shares
+	p.sent = push.NewPass(p.id, p.shares, p.conflicts)
+	isRetry, err := u.deps.Push.Execute(ctx, p.sent)
+	p.shares = p.sent.GetShares()
+	if p.sent.IsAccepted() {
+		if err := u.deps.Reports.ClearRefused(ctx); err != nil {
+			return err
+		}
+	}
+	if err != nil {
+		return u.settle(ctx, p, err)
+	}
+	if isRetry || p.sent.IsSent() {
+		if err := u.pull(ctx, p); err != nil {
+			return err
+		}
+	}
+	return u.writeStatus(ctx, p, u.deps.Clock.Now(), true)
 }
 
-func (u *SyncVault) dropForeign(ctx context.Context, id domain.VaultID, isForeign bool, err error) error {
-	if !isForeign {
+func (u *SyncVault) pullOnly(ctx context.Context, p *pass) error {
+	if isReady, err := u.prepare(ctx, p); err != nil || !isReady {
 		return err
 	}
-	if err := u.deps.Forget.ForgetVault(ctx, id); err != nil {
+	p.sent = push.NewPass(p.id, p.shares, p.conflicts)
+	isUnsent, err := u.deps.Push.HasUnsent(ctx, p.sent)
+	if err != nil {
 		return err
 	}
-	if err := u.steps.Register.Execute(ctx, id); err != nil {
+	if isUnsent {
+		return u.finishRefused(ctx, p)
+	}
+	return u.writeStatus(ctx, p, u.deps.Clock.Now(), true)
+}
+
+func (u *SyncVault) prepare(ctx context.Context, p *pass) (bool, error) {
+	pulled, isReady, err := u.deps.Prepare.Execute(ctx, p.getPullInput())
+	if err != nil || !isReady {
+		return false, err
+	}
+	p.addPulled(pulled)
+	return true, nil
+}
+
+func (u *SyncVault) pull(ctx context.Context, p *pass) error {
+	result, err := u.deps.Pull.Execute(ctx, p.getPullInput())
+	if err != nil {
 		return err
 	}
-	return u.reports.raise(ctx, getKey(keyOtherIdentity, id), textOtherIdentity)
+	p.addPulled(result)
+	return nil
+}
+
+func (u *SyncVault) settle(ctx context.Context, p *pass, err error) error {
+	err = u.deps.Reports.Settle(ctx, p.id, err)
+	if !errors.Is(err, subscriptiondomain.ErrWritesRefused) {
+		return err
+	}
+	return u.finishRefused(ctx, p)
+}
+
+func (u *SyncVault) finishRefused(ctx context.Context, p *pass) error {
+	status, err := u.deps.Progress.ReadStatus(ctx, p.id)
+	if err != nil {
+		return err
+	}
+	if err := u.writeStatus(ctx, p, status.LastSyncedAt, false); err != nil {
+		return err
+	}
+	return subscriptiondomain.ErrWritesRefused
+}
+
+func (u *SyncVault) writeStatus(ctx context.Context, p *pass, syncedAt time.Time, isSent bool) error {
+	conflicts := len(p.conflicts) + p.resolved
+	found := report.Found{Conflicts: conflicts, Unverified: p.unverified, Clashes: 0, IsClashKnown: isSent, Failures: nil}
+	if p.sent != nil {
+		found.Clashes, found.Failures = p.sent.CountClashes(), p.sent.GetFailures()
+	}
+	if err := u.deps.Reports.Report(ctx, p.id, found); err != nil {
+		return err
+	}
+	return u.deps.Progress.WriteStatus(ctx, p.id, ports.Status{LastSyncedAt: syncedAt, ConflictCount: conflicts})
 }

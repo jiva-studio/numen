@@ -636,10 +636,10 @@ func TestSyncVault_APassThatFailsAfterCommittingARemovalKeepsTheRecordsWithoutTh
 	sync(t, p.a, source)
 	p.afterDelay()
 	p.a.WriteNote(source, "Papers/New.md", "new")
-	deps := p.a.WireDeps()
-	deps.Revisions = &failingSecondCommit{RevisionHistory: deps.Revisions}
+	deps := p.a.SyncDeps()
+	deps.Remote.Revisions = &failingSecondCommit{RevisionHistory: deps.Remote.Revisions}
 
-	if err := assembly.NewSyncVault(deps).Execute(t.Context(), source); err == nil {
+	if err := assembly.NewSyncVault(deps, p.a.WireDeps()).Execute(t.Context(), source); err == nil {
 		t.Fatal("the pass succeeded, want the failure of the second commit")
 	}
 

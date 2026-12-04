@@ -1,4 +1,4 @@
-package syncvault
+package push
 
 import (
 	"testing"

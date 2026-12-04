@@ -5,6 +5,10 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/recovery"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/remote"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/sharing"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/transfers"
 	"net/http"
 	"sync"
 	"sync/atomic"
@@ -283,66 +287,72 @@ func (c *Computer) LocalChangesDeps() localchanges.Deps {
 }
 
 func (c *Computer) WireDeps() assembly.PassDeps {
-	uploader := cloud.NewUploader(c.Cloud.BlobAPI, c.Clock.Now)
 	wired := assembly.PassDeps{
-		Deps: c.SyncDeps(), BlobUploader: c.Cloud,
-		BlobEncoder: blobseal.Cipher{}, Uploads: uploader, UploadEntries: c.State, DownloadBlobs: cloud.NewBlobs(c.Cloud.BlobAPI), DownloadEntries: c.State,
-		Pending: c.State, Approvals: c.State, Absences: c.State, RemovalDelay: func() time.Duration { return RemovalDelay }, Digests: digest.Sha256{},
-		Conflicts: resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: c.Host}), LazyHeavy: c.LazyHeavy,
-		Downloads: nil, Retries: c.retries,
+		Transfers: transfers.Deps{
+			BlobUploader: c.Cloud, BlobEncoder: blobseal.Cipher{}, Uploads: cloud.NewUploader(c.Cloud.BlobAPI, c.Clock.Now), UploadEntries: c.State,
+			DownloadBlobs: cloud.NewBlobs(c.Cloud.BlobAPI), DownloadEntries: c.State, Digests: digest.Sha256{}, LazyHeavy: c.LazyHeavy, Downloads: nil, Retries: c.retries,
+		},
+		Pauses: c.State, Pending: c.State, Approvals: c.State, Absences: c.State, RemovalDelay: func() time.Duration { return RemovalDelay },
+		Conflicts: resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: c.Host}),
 	}
-	c.downloadsOnce.Do(func() { c.downloads = assembly.NewDownloads(wired) })
-	wired.Downloads = c.downloads
+	c.downloadsOnce.Do(func() { c.downloads = assembly.NewDownloads(c.SyncDeps(), wired) })
+	wired.Transfers.Downloads = c.downloads
 	return wired
 }
 
 func (c *Computer) CommitDeps() commit.Deps {
 	wired := c.WireDeps()
+	deps := c.SyncDeps()
 	uploads := upload.NewUploadFile(upload.Deps{
-		Uploads: wired.Uploads, Cipher: wired.BlobEncoder, Entries: c.State, Crypto: c.Account, Host: c.Host, Random: rand.Reader, Digests: digest.Sha256{},
+		Uploads: wired.Transfers.Uploads, Cipher: wired.Transfers.BlobEncoder, Entries: c.State, Crypto: c.Account, Host: c.Host, Random: rand.Reader, Digests: digest.Sha256{},
 	})
 	return commit.Deps{
-		Revisions: wired.Revisions, Format: wired.RevisionFormat, Blobs: wired.BlobUploader, Sealer: wired.BlobEncoder,
+		Revisions: deps.Remote.Revisions, Format: deps.Remote.RevisionFormat, Blobs: wired.Transfers.BlobUploader, Sealer: wired.Transfers.BlobEncoder,
 		Identity: c.Account, Crypto: c.Account, Uploads: uploads, Random: rand.Reader, Clock: c.Clock,
 	}
 }
 
 // PullDeps returns what the pull of a vault of the computer reads, writes and reports with.
 func (c *Computer) PullDeps() assembly.PullDeps {
-	wired := c.WireDeps()
+	wired, deps := c.WireDeps(), c.SyncDeps()
 	return assembly.PullDeps{
-		Revisions: wired.Revisions, Format: wired.RevisionFormat, Crypto: c.Account, Host: c.Host, State: c.State,
-		Unrestored: c.State, Guard: assembly.NewGuard(wired), Clock: c.Clock, Health: c.NewHealth(), LazyHeavy: c.LazyHeavy,
-		Retries: c.retries, Blobs: wired.DownloadBlobs, Opener: wired.BlobDecoder, Downloads: wired.Downloads,
+		Revisions: deps.Remote.Revisions, Format: deps.Remote.RevisionFormat, Crypto: c.Account, Host: c.Host, State: c.State,
+		Unrestored: c.State, Guard: assembly.NewGuard(deps, wired), Clock: c.Clock, Health: c.NewHealth(), LazyHeavy: c.LazyHeavy,
+		Retries: c.retries, Blobs: wired.Transfers.DownloadBlobs, Opener: deps.Remote.BlobDecoder, Downloads: wired.Transfers.Downloads,
 		Conflicts: resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: c.Host}),
 	}
 }
+
 func (c *Computer) JoinDeps() join.Deps {
 	return join.Deps{Identity: c.Account, Server: c.Sessions}
 }
 
-func (c *Computer) SyncDeps() syncvault.Deps {
+func (c *Computer) SyncDeps() assembly.Deps {
 	catalogSide := cloud.NewCatalog(c.Cloud, c.Cloud)
-	return syncvault.Deps{
-		CatalogAccess: catalogSide, CatalogFormat: cloud.CatalogFormat{},
-		Chain: c.Cloud, Revisions: cloud.NewRevisions(c.Cloud), RevisionFormat: cloud.RevisionFormat{}, BlobDecoder: blobseal.Cipher{}, Crypto: c.Account, Identity: c.Account,
-		Host: c.Host, Notes: c.Notes, State: c.State, Progress: c.State, Health: c.NewHealth(), Clock: c.Clock, Random: rand.Reader, Subscriptions: c.getSubscriptions(), Shop: c.Cloud,
-		Pauses: c.State, Restore: syncvault.RestoreDeps{
-			Address: c.Server.URL, Epochs: c.Cloud, Mirror: c.State, Catalog: catalogSide,
-			CatalogFormat: cloud.CatalogFormat{}, BlobLocations: cloud.NewBlobs(c.Cloud.BlobAPI), Unrestored: c.State,
+	return assembly.Deps{
+		Crypto: c.Account, Identity: c.Account, Host: c.Host, Notes: c.Notes, Vaults: c.Vaults, State: c.State, Progress: c.State, Forget: c.State, Locker: c.State,
+		Health: c.NewHealth(), Clock: c.Clock, Random: rand.Reader,
+		Remote: remote.Deps{
+			CatalogAccess: catalogSide, CatalogFormat: cloud.CatalogFormat{}, Cloud: catalogSide, Challenges: c.Sessions, Chain: c.Cloud, Revisions: cloud.NewRevisions(c.Cloud),
+			RevisionFormat: cloud.RevisionFormat{}, BlobDecoder: blobseal.Cipher{}, Subscriptions: c.getSubscriptions(), Shop: c.Cloud,
 		},
-		Shares: cloud.NewShares(c.Cloud, c.Cloud), ReaderChains: cloud.NewReaderChains(c.Cloud),
-		ShareFormat: cloud.ShareFormat{}, ShareRevisionFormat: cloud.RevisionFormat{}, ShareStates: c.State, OwnedShares: c.State,
-		Box: c.Account, Vaults: c.Vaults, Folders: c.Folders, Forget: c.State, Cloud: catalogSide, Challenges: c.Sessions, Locker: c.State,
+		Sharing: sharing.Deps{
+			Shares: cloud.NewShares(c.Cloud, c.Cloud), ReaderChains: cloud.NewReaderChains(c.Cloud), Format: cloud.ShareFormat{}, RevisionFormat: cloud.RevisionFormat{},
+			States: c.State, Owned: c.State, Box: c.Account, Folders: c.Folders,
+		},
+		Restore: recovery.Deps{
+			Address: c.Server.URL, Epochs: c.Cloud, Mirror: c.State, Catalog: catalogSide, CatalogFormat: cloud.CatalogFormat{}, BlobLocations: cloud.NewBlobs(c.Cloud.BlobAPI),
+			Unrestored: c.State,
+		},
 	}
 }
 
 func (c *Computer) NewSyncVault() *syncvault.SyncVault {
-	return assembly.NewSyncVault(c.WireDeps())
+	return assembly.NewSyncVault(c.SyncDeps(), c.WireDeps())
 }
 
-func (c *Computer) NewSyncVaultReading(shares syncvault.SharesReader) *syncvault.SyncVault {
-	return assembly.NewSyncVaultReading(c.WireDeps(), shares)
+func (c *Computer) NewSyncVaultReading(shares assembly.SharesReader) *syncvault.SyncVault {
+	return assembly.NewSyncVaultReading(c.SyncDeps(), c.WireDeps(), shares)
 }
 
 func (c *Computer) Sync(ctx context.Context, id domain.VaultID) error {
@@ -404,7 +414,7 @@ func (c *Computer) RestoreDeps() restore.Deps {
 		Address: c.Server.URL, Epochs: c.Cloud, Mirror: c.State, Catalog: cloud.NewCatalog(c.Cloud, c.Cloud), CatalogFormat: cloud.CatalogFormat{},
 		Chain: c.Cloud, Identity: c.Account, Revisions: cloud.NewRevisions(c.Cloud),
 		RevisionFormat: cloud.RevisionFormat{}, Blobs: cloud.NewBlobs(c.Cloud.BlobAPI), Crypto: c.Account, Host: c.Host, State: c.State, Commit: commit.NewCommitRevisions(c.CommitDeps()),
-		Remove: commit.NewCommitRemovals(c.CommitDeps()), Clock: c.Clock, Unrestored: c.State, Shares: assembly.NewReadShares(c.WireDeps().Deps),
+		Remove: commit.NewCommitRemovals(c.CommitDeps()), Clock: c.Clock, Unrestored: c.State, Shares: assembly.NewReadShares(c.SyncDeps()),
 	}
 }
 

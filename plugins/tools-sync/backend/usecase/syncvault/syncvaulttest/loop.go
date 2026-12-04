@@ -1,0 +1,167 @@
+package syncvaulttest
+
+import (
+	"context"
+	"sync"
+	"time"
+
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+)
+
+// LoopPass records the passes and runs Fn for each.
+type LoopPass struct {
+	mu    sync.Mutex
+	Calls []domain.VaultID
+	Fn    func(ctx context.Context, id domain.VaultID) error
+}
+
+func (f *LoopPass) Execute(ctx context.Context, id domain.VaultID) error {
+	f.mu.Lock()
+	f.Calls = append(f.Calls, id)
+	fn := f.Fn
+	f.mu.Unlock()
+	if fn != nil {
+		return fn(ctx, id)
+	}
+	return nil
+}
+
+func (f *LoopPass) Pull(ctx context.Context, id domain.VaultID) error { return f.Execute(ctx, id) }
+
+// LoopHost lists Vaults and counts the listings.
+type LoopHost struct {
+	Vaults []domain.Vault
+	Err    error
+	Calls  int
+}
+
+func (f *LoopHost) GetVaults(_ context.Context) ([]domain.Vault, error) {
+	f.Calls++
+	if f.Err != nil {
+		return nil, f.Err
+	}
+	return append([]domain.Vault(nil), f.Vaults...), nil
+}
+
+func (f *LoopHost) GetFiles(domain.VaultID) ports.Files         { return nil }
+func (f *LoopHost) GetAbsent(domain.VaultID) ports.Absent       { return nil }
+func (f *LoopHost) GetTransfers(domain.VaultID) ports.Transfers { return nil }
+func (f *LoopHost) Store(domain.VaultID) ports.Store            { return nil }
+
+// Links keeps the links of the vaults in memory.
+type Links struct {
+	Links map[domain.VaultID]vaultlink.Link
+	Errs  map[domain.VaultID]error
+}
+
+// NewLinks returns Links with no vault.
+func NewLinks() *Links {
+	return &Links{
+		Links: map[domain.VaultID]vaultlink.Link{},
+		Errs:  map[domain.VaultID]error{},
+	}
+}
+
+func (f *Links) ReadLink(_ context.Context, id domain.VaultID) (vaultlink.Link, error) {
+	if err, isSet := f.Errs[id]; isSet {
+		return vaultlink.Link{}, err
+	}
+	link, isFound := f.Links[id]
+	if !isFound {
+		return vaultlink.Link{}, vaultlink.ErrNotConnected
+	}
+	return link, nil
+}
+
+func (f *Links) WriteLink(_ context.Context, id domain.VaultID, link vaultlink.Link) error {
+	f.Links[id] = link
+	return nil
+}
+
+func (f *Links) UpdateLink(_ context.Context, _ domain.VaultID, _ func(*vaultlink.Link) error) error {
+	return nil
+}
+
+// LoopHealth records every reported and cleared warning.
+type LoopHealth struct {
+	Reported  []health.Item
+	Cleared   []string
+	ReportErr error
+	ClearErrs map[string]error
+}
+
+// NewLoopHealth returns a LoopHealth whose clears succeed.
+func NewLoopHealth() *LoopHealth {
+	return &LoopHealth{ClearErrs: map[string]error{}}
+}
+
+func (f *LoopHealth) Report(_ context.Context, item health.Item) error {
+	f.Reported = append(f.Reported, item)
+	return f.ReportErr
+}
+
+func (f *LoopHealth) Clear(_ context.Context, key string) error {
+	f.Cleared = append(f.Cleared, key)
+	return f.ClearErrs[key]
+}
+
+// LoopClock stands at Time, records the waits and runs WaitFn for each.
+type LoopClock struct {
+	mu     sync.Mutex
+	Time   time.Time
+	Waits  []time.Duration
+	WaitFn func(ctx context.Context, d time.Duration) error
+}
+
+func (f *LoopClock) Now() time.Time {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.Time
+}
+
+// Advance moves the clock on by d.
+func (f *LoopClock) Advance(d time.Duration) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.Time = f.Time.Add(d)
+}
+
+func (f *LoopClock) Wait(ctx context.Context, d time.Duration) error {
+	f.mu.Lock()
+	f.Waits = append(f.Waits, d)
+	fn := f.WaitFn
+	f.mu.Unlock()
+	if fn != nil {
+		return fn(ctx, d)
+	}
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+// Jitter records its limits and picks with PickFn, or zero.
+type Jitter struct {
+	Limits []time.Duration
+	PickFn func(limit time.Duration) time.Duration
+}
+
+func (f *Jitter) Pick(limit time.Duration) time.Duration {
+	f.Limits = append(f.Limits, limit)
+	if f.PickFn != nil {
+		return f.PickFn(limit)
+	}
+	return 0
+}
+
+// Warner counts its calls and returns Err.
+type Warner struct {
+	Calls int
+	Err   error
+}
+
+func (f *Warner) Execute(_ context.Context) error {
+	f.Calls++
+	return f.Err
+}
