@@ -280,6 +280,45 @@ describe('a draft whose words are typed over', () => {
     expect(pending.calls).toHaveLength(1)
   })
 
+  it('keeps the edit typed during the write when the tab closes', async () => {
+    const pending = createPendingWrite()
+    const { draft, state } = createDraft({ write: pending.write })
+
+    draft.setProse(EDITED)
+    const first = draft.keep()
+    draft.setProse(EDITED_AGAIN)
+    const last = draft.keep()
+    state.open = false
+    draft.stop()
+    pending.answers[0]!.resolve()
+    await first
+    await vi.advanceTimersByTimeAsync(TEST_WRITE_IDLE_MS)
+    for (const answer of pending.answers.slice(1)) answer.resolve()
+    await last
+
+    expect(pending.calls.map((next) => next[0]!.text)).toStrictEqual([
+      'The first thing meant.',
+      'The first thing meant twice.',
+    ])
+  })
+
+  it('writes nothing more when the tab closes with no edit after the write', async () => {
+    const pending = createPendingWrite()
+    const { draft, state } = createDraft({ write: pending.write })
+
+    draft.setProse(EDITED)
+    const first = draft.keep()
+    const last = draft.keep()
+    state.open = false
+    draft.stop()
+    pending.answers[0]!.resolve()
+    await first
+    await vi.advanceTimersByTimeAsync(TEST_WRITE_IDLE_MS)
+    await last
+
+    expect(pending.calls).toHaveLength(1)
+  })
+
   it('leaves the recording as it was when the tab closed during the write', async () => {
     const pending = createPendingWrite()
     const { draft, state, cues, error } = createDraft({

@@ -215,6 +215,33 @@ describe('a recording tab that closes', () => {
     expect(state.isWatched).toBe(false)
     expect(tab.content.cues.value).toStrictEqual([])
   })
+
+  it('writes the edit typed during a write once that write answers', async () => {
+    const setup = createRecordings()
+    const answers: (() => void)[] = []
+    setup.recordings.writeTranscript = (_, next) => {
+      setup.state.writes.push(next)
+      return answers.length === 0
+        ? new Promise<void>((resolve) => {
+            answers.push(resolve)
+          })
+        : Promise.resolve()
+    }
+    const { tab, state } = open(setup)
+    await tab.content.firstRead
+
+    tab.draft.setProse('The first thing said.\nThe second thing, put right.')
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    tab.draft.setProse('The first thing, put right.\nThe second thing, put right.')
+    tab.lifecycle.close()
+    answers[0]!()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    expect(state.writes.map((next) => next.map((cue) => cue.text))).toStrictEqual([
+      ['The first thing said.', 'The second thing, put right.'],
+      ['The first thing, put right.', 'The second thing, put right.'],
+    ])
+  })
 })
 
 describe('a line chosen by its time', () => {
