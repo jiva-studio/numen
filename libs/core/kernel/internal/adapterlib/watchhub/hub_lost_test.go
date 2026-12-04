@@ -9,7 +9,7 @@ import (
 )
 
 // An event that finds the channel of a follower full is dropped, and the follower is sent a loss signal.
-func TestAFollowerWithAFullChannelHearsThatItLostAnEvent(t *testing.T) {
+func TestAFollowerWithAFullChannelReceivesALossSignal(t *testing.T) {
 	dirs := makeTree(t, "vault")
 	system := newFakeSystem(t)
 	h := newHub(system)
@@ -33,7 +33,7 @@ func TestAFollowerWithAFullChannelHearsThatItLostAnEvent(t *testing.T) {
 }
 
 // A follower whose channel has room is sent no loss signal.
-func TestAFollowerThatKeepsUpHearsOfNoLoss(t *testing.T) {
+func TestAFollowerThatKeepsUpReceivesNoLossSignal(t *testing.T) {
 	dirs := makeTree(t, "vault")
 	system := newFakeSystem(t)
 	h := newHub(system)
