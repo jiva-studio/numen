@@ -38,7 +38,6 @@ func newRevokedPair(t *testing.T) *devicePair {
 	return p
 }
 
-// revokeSecond makes the first computer revoke the second and publish the revoke.
 func (p *devicePair) revokeSecond(t *testing.T) {
 	t.Helper()
 	if err := p.first.Fake.RevokeDevice(p.second.Fake.Public().DeviceSignKey); err != nil {
@@ -49,7 +48,6 @@ func (p *devicePair) revokeSecond(t *testing.T) {
 	}
 }
 
-// startKeep runs the keep of the second computer until the test ends.
 func (p *devicePair) startKeep(t *testing.T) *session.Keep {
 	t.Helper()
 	keep := session.NewKeep(session.Deps{
@@ -103,7 +101,8 @@ func TestKeep_RaisesTheRevokeACallFindsBeforeTheSessionIsDueForRenewal(t *testin
 
 	err := keep.Refresh(t.Context(), keep.GetToken())
 
-	if _, isRevoked := errors.AsType[domain.DeviceRevokedError](err); !isRevoked {
+	var revoked domain.DeviceRevokedError
+	if !errors.As(err, &revoked) {
 		t.Fatalf("Refresh = %v, want the refusal of a revoked device", err)
 	}
 	eventually(t, "the item that says the device was revoked", func() bool { return p.second.HasItemKey("device-revoked") })

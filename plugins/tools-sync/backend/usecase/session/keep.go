@@ -130,8 +130,7 @@ type Keep struct {
 	deletions uint64
 	signedIn  chan struct{}
 	running   *sharedSignIn
-	// refused wakes the wait for the renewal when a call found the session refused and the sign-in after it failed.
-	refused chan struct{}
+	refused   chan struct{}
 }
 
 // sharedSignIn is a sign-in that the callers of the same moment share. done closes when session and err are set.
@@ -178,8 +177,6 @@ func (u *Keep) signIn(ctx context.Context) time.Duration {
 	return max(current.ExpiresAt.Sub(u.deps.Clock.Now())-renewBeforeExpiry, shortestRenewal)
 }
 
-// waitRenewal waits until the session is due for renewal, or until a call finds the session refused and cannot sign in
-// again: the calls only return the refusal, so the sign-in that follows raises it, such as a revoke of this device.
 func (u *Keep) waitRenewal(ctx context.Context, wait time.Duration) error {
 	waitCtx, cancel := context.WithCancel(ctx)
 	var group sync.WaitGroup
