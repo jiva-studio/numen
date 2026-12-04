@@ -38,7 +38,7 @@ const { fields } = useRowChoices({
   getRow: () => props.row,
   getRowFields: () => props.rowFields,
   getOperations: () => props.operations,
-  getListRowOptions: () => props.listRowOptions,
+  getListRowOptions: () => props.connections.listRowOptions,
 })
 
 const isAdding = ref(false)
@@ -163,9 +163,9 @@ function onFieldChoose(index: number, value: string): void {
 
     <ConnectionDialog
       v-if="isAdding"
-      :types="types"
-      :create="create"
-      :update="update"
+      :types="connections.types.value"
+      :create="connections.edits.create"
+      :update="connections.edits.update"
       @saved="onConnectionSaved"
       @close="isAdding = false"
     />
