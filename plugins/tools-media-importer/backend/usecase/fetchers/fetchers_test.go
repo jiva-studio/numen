@@ -88,3 +88,36 @@ func newHolder(isMock bool) *Holder {
 	tools := download.Tools{Runner: process.Runner{}, Files: tempfiles.Files{}, Paths: tempfiles.Files{}, Web: webpage.New()}
 	return New(func(programs fetch.Config) ports.Fetcher { return download.Open(isMock, tools, programs) })
 }
+
+type closingFetcher struct {
+	ports.Fetcher
+	closed int
+}
+
+func (f *closingFetcher) Close() error {
+	f.closed++
+	return nil
+}
+
+func TestCloseClosesTheDownloadersTheSettingsReplaced(t *testing.T) {
+	var opened []*closingFetcher
+	h := New(func(fetch.Config) ports.Fetcher {
+		one := &closingFetcher{}
+		opened = append(opened, one)
+		return one
+	})
+	h.UpdateConfig(map[string]string{"copyMaxSizeMb": "20"})
+	h.UpdateConfig(map[string]string{"copyMaxSizeMb": "30"})
+
+	if opened[0].closed != 0 {
+		t.Errorf("the settings update closed the replaced downloader %d times, want it open for its running fetches", opened[0].closed)
+	}
+	if err := h.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	for i, one := range opened {
+		if one.closed != 1 {
+			t.Errorf("downloader %d was closed %d times, want 1", i, one.closed)
+		}
+	}
+}
