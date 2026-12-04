@@ -14,10 +14,10 @@ func TestCommittedWritesWakeOnlyThePassOverTheirVault(t *testing.T) {
 	writes := WriteWake(worker.WakeWrittenVault)
 	first := domain.Vault{ID: "first"}
 	second := domain.Vault{ID: "second"}
-	session := worker.NewSession(first)
+	session := newSession(worker, first)
 	writes.ReportWrites(first.ID, nil)
 	prior := worker.newPass(session, false)
-	current := worker.newPass(worker.NewSession(second), false)
+	current := worker.newPass(newSession(worker, second), false)
 	writes.ReportWrites(first.ID, nil)
 	writes.ReportWrites(second.ID)
 	writes.ReportWrites(second.ID, errors.New("stale baseline"))

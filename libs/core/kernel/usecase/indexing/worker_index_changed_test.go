@@ -173,7 +173,7 @@ func newSession(withSource bool) *session {
 		Quiet:       QuietPeriod,
 		CreateTimer: s.steps.startTimer,
 	})
-	s.run = s.worker.NewSession(s.v)
+	s.run = newSession(s.worker, s.v)
 	return s
 }
 

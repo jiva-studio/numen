@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/jiva-studio/numen/apps/desktop/internal/windowframe"
 )
 
 const earlierCrash = "panic: assignment to entry in nil map\n\ngoroutine 42 [running]:\nmain.indexVault()\n"
@@ -48,7 +50,7 @@ func TestTheCrashOfAnEarlierRunIsLoggedBeforeTheVaultOpens(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	installation, err := openEditor(t.Context(), cfg, services, "one", &windowFrame{})
+	installation, err := openEditor(t.Context(), cfg, services, "one", &windowframe.Frame{})
 	if err != nil {
 		t.Fatal(err)
 	}

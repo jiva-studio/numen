@@ -82,17 +82,9 @@ func (w wiring) startSession(
 	diag := windowsession.NewDiagnostics(opts.out, state.Window)
 	runner := windowsession.NewPassRunner(windowsession.PassRunnerConfig{
 		Failures: &state.Runtime, Diag: diag,
-		NewSession: func(v domain.Vault) windowsession.IndexSession {
-			indexed := worker.NewSession(v)
-			return windowsession.IndexSession{
-				Run: func(ctx context.Context, rebuild bool, read windowsession.ReadNotes) {
-					indexed.Run(ctx, rebuild, read)
-				},
-				ReportVersionsChanged: indexed.ReportVersionsChanged,
-			}
-		},
-		Reporter: windowsession.NewChangeReporter(&state.Notices.ChangeEvents, worker, nil, diag),
-		Passes:   windowsession.VaultPassesFunc(passes.StartVault),
+		NewSession: NewIndexSessions(worker).OpenIndexSession,
+		Reporter:   windowsession.NewChangeReporter(&state.Notices.ChangeEvents, worker, nil, diag),
+		Passes:     windowsession.VaultPassesFunc(passes.StartVault),
 	})
 	session := windowsession.NewSession(&state.Runtime, noRecord{}, diag, nil, runner)
 	guard := &windowsession.Guard{}
