@@ -106,7 +106,7 @@ func (s *Writer) readBook(ctx context.Context, files host.FileReader, path strin
 	// One malformed book fails its own text only; the plugin keeps reading the others.
 	defer func() {
 		if r := recover(); r != nil {
-			read, err = bookText{}, fmt.Errorf("%w: %v", errUnreadable, r)
+			read, err = bookText{hash: "", text: "", segments: nil}, fmt.Errorf("%w: %v", errUnreadable, r)
 		}
 	}()
 	raw, _, err := files.Read(ctx, path)

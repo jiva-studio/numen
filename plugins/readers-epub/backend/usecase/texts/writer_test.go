@@ -405,7 +405,7 @@ func TestABookWhoseReadingPanicsIsReportedAsUnreadable(t *testing.T) {
 	server := NewWriter(broken, textsOf(texts), storeOf(files), queue, noReport)
 	t.Cleanup(server.Close)
 
-	createText(t, server, Request{Path: "broken.epub"})
+	createText(t, server, Request{Vault: "vault", Path: "broken.epub"})
 
 	if tasks := queue.ListTasks(); len(tasks) != 1 || !strings.Contains(tasks[0].FailureReason, errUnreadable.Error()) {
 		t.Errorf("tasks = %+v, want one failed as unreadable", tasks)
