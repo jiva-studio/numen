@@ -62,15 +62,14 @@ type folderMove struct{ from, to string }
 func (r *run) applyFolderMoves(ctx context.Context, page []*note.StoredRevision) error {
 	last := map[string]int{}
 	for i, stored := range page {
-		last[string(stored.Revision.FileID)] = i
+		if stored != nil && stored.Revision != nil {
+			last[string(stored.Revision.FileID)] = i
+		}
 	}
 	groups := map[folderMove][]transfer.FileRecord{}
 	for i, stored := range page {
-		if last[string(stored.Revision.FileID)] != i {
-			continue
-		}
 		meta, checkErr := r.check(stored)
-		if checkErr != nil {
+		if checkErr != nil || last[string(stored.Revision.FileID)] != i {
 			continue
 		}
 		record, isKnown := r.getRecord(stored.Revision.FileID)
