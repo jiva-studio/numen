@@ -159,7 +159,7 @@ func openFromEnv() (Hosts, error) {
 		vault := client.With(id)
 		return refresh.Vault{Notes: noteFiles{vault.Files, vault.Notes}, Lookup: vault.Notes, Search: search.With(id), Store: store.With(id)}
 	}
-	return Hosts{Open: open, Window: client.Window, Tasks: queue}, nil
+	return Hosts{Open: open, Window: client.Vaults, Tasks: queue}, nil
 }
 
 // noteFiles reads, writes and scans the files of a vault through its file client, and lists its notes of a
