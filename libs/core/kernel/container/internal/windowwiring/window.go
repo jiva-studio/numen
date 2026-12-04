@@ -155,7 +155,9 @@ func Build(
 	}
 }
 
-func newWindowNotes(vaultDeps vaultwiring.Parts, db *vaultwiring.Index, state *editor.Session, views vaultwiring.NoteViews, current *indexing.CurrentRefresh, wake indexing.WriteWake) (vaultwiring.NoteUseCases, hostvault.NoteChanges) {
+func newWindowNotes(
+	vaultDeps vaultwiring.Parts, db *vaultwiring.Index, state *editor.Session, views vaultwiring.NoteViews, current *indexing.CurrentRefresh, wake indexing.WriteWake,
+) (vaultwiring.NoteUseCases, hostvault.NoteChanges) {
 	update := indexing.NewUpdateIndex(current.Get).Execute
 	moves := note.NewTellMoveInShownVault(state.GetShownVault, CreateView(state.Notices))
 	views.Moves = moves

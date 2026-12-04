@@ -230,7 +230,9 @@ func getCLIPluginCommands(commands pluginCommandUseCases, openWork cliPluginWork
 	}
 }
 
-func openCLIPluginWork(openWork cliPluginWork, ctx context.Context, v domain.Vault, plugins textversion.TextPlugins, chunks vaultwiring.ChunkPolicy, vaultDeps vaultwiring.Parts) (func() error, error) {
+func openCLIPluginWork(
+	openWork cliPluginWork, ctx context.Context, v domain.Vault, plugins textversion.TextPlugins, chunks vaultwiring.ChunkPolicy, vaultDeps vaultwiring.Parts,
+) (func() error, error) {
 	db, err := vaultwiring.OpenIndex(vaultDeps, ctx)
 	if err != nil {
 		return nil, err

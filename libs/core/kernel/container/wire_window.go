@@ -43,7 +43,9 @@ func (c Config) OpenWindow(exec *PluginExecution, prefs *PluginPreferences, endp
 	return c.openWindow(exec, prefs, endpoints, res, ctx, newWindowStartup(opening, ports, db, false))
 }
 
-func (c Config) openWindow(exec *PluginExecution, prefs *PluginPreferences, endpoints *PluginEndpoints, res *Resources, ctx context.Context, startup windowwiring.Startup) (*editor.Installation, error) {
+func (c Config) openWindow(
+	exec *PluginExecution, prefs *PluginPreferences, endpoints *PluginEndpoints, res *Resources, ctx context.Context, startup windowwiring.Startup,
+) (*editor.Installation, error) {
 	exec = getPluginExecution(exec)
 	db := startup.DB
 	install := newPluginInstall(c, prefs, endpoints, res)
@@ -94,7 +96,9 @@ type WindowRequest struct {
 	Frame editor.Frame
 }
 
-func openWindowPlugins(install pluginInstall, exec *PluginExecution, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts, db *vaultwiring.Index, openSource vaultwiring.SourceOpener) windowwiring.Plugins {
+func openWindowPlugins(
+	install pluginInstall, exec *PluginExecution, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts, db *vaultwiring.Index, openSource vaultwiring.SourceOpener,
+) windowwiring.Plugins {
 	tasks := run.NewTasks()
 	exec.Runtime.SetOnFailureCleared(func(string) { settingsDeps.PluginChanges.Signal() })
 	reportDependencies(exec.Watch.dependencyReporter, tasks, vaultDeps.RecordLog)

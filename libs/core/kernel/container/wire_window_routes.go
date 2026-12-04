@@ -87,7 +87,9 @@ func mountLogs(w *windowwiring.Routes, entries *logsusecase.Entries, install plu
 	w.Installation.Mount(editor.NewRoute(windowlogs.NewRoute(handler, w.Page.Gate.CountQuestions())))
 }
 
-func getTriggerSource(install pluginInstall, exec *PluginExecution, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts, frontmatter *indexnote.FrontmatterChanges) windowsession.TriggerSource {
+func getTriggerSource(
+	install pluginInstall, exec *PluginExecution, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts, frontmatter *indexnote.FrontmatterChanges,
+) windowsession.TriggerSource {
 	return windowsession.TriggerSource{
 		Open: func() windowsession.TriggerRunner {
 			if triggers := openTriggers(install, exec, settingsDeps, vaultDeps); triggers != nil {

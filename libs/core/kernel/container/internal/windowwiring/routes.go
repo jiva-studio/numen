@@ -45,7 +45,9 @@ import (
 )
 
 func MountMedia(w *Routes, vaultDeps vaultwiring.Parts) {
-	resolve := file.NewResolveAddress(file.NewStatFile(vaultDeps.Readers), vaultwiring.OpenPluginFile(vaultDeps.Options), vaultwiring.GetMediaType(), w.Page.Media.GetMediaAddress, w.Page.Media.GetPluginFileAddress)
+	resolve := file.NewResolveAddress(
+		file.NewStatFile(vaultDeps.Readers), vaultwiring.OpenPluginFile(vaultDeps.Options), vaultwiring.GetMediaType(), w.Page.Media.GetMediaAddress, w.Page.Media.GetPluginFileAddress,
+	)
 	handler := mediawindow.NewHandler(&w.Session.Runtime, resolve)
 	w.Installation.Mount(editor.NewRoute(mediawindow.NewRoute(handler, w.Page.Gate.CountQuestions())))
 }
@@ -147,7 +149,8 @@ func MountSettings(w *Routes, settingsDeps settingswiring.Parts, dialog editor.P
 	if dialog != nil {
 		choice = windowsettings.NewPathChooser(settings.NewChoosePluginPath(dialog, settingsDeps.Infos.GetPluginInfos, settingswiring.GetSettingsWriter(settingsDeps)))
 	}
-	handler := windowsettings.NewHandler(windowsettings.NewValues(settingswiring.OpenGetSettings(settingsDeps), settingswiring.OpenWriteSettings(settingsDeps), settingswiring.OpenWatchSettings(settingsDeps)), choice)
+	values := windowsettings.NewValues(settingswiring.OpenGetSettings(settingsDeps), settingswiring.OpenWriteSettings(settingsDeps), settingswiring.OpenWatchSettings(settingsDeps))
+	handler := windowsettings.NewHandler(values, choice)
 	w.Installation.Mount(editor.NewRoute(windowsettings.NewRoute(handler, w.Page.Gate.CountQuestions())))
 }
 
@@ -186,7 +189,8 @@ func getReadVault(searchDeps vaultwiring.IndexPlan, vaultDeps vaultwiring.Parts,
 }
 
 func (s Startup) newIndexWorker(
-	searchDeps vaultwiring.IndexPlan, vaultDeps vaultwiring.Parts, runtime *windowsession.Runtime, tasks windowport.Tasks, embedding *indexing.EmbeddingSetup, indexChanged func(context.Context, domain.Vault),
+	searchDeps vaultwiring.IndexPlan, vaultDeps vaultwiring.Parts, runtime *windowsession.Runtime, tasks windowport.Tasks,
+	embedding *indexing.EmbeddingSetup, indexChanged func(context.Context, domain.Vault),
 ) *indexing.Worker {
 	return indexing.NewWorker(indexing.Config{
 		Reading:      getReadVault(searchDeps, vaultDeps, s.DB),

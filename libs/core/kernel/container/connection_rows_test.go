@@ -85,7 +85,8 @@ func TestTheConnectionsListWhereTheirRowsAre(t *testing.T) {
 func TestDeletingAConnectionRemovesTheRowsThatNameItFromTheFile(t *testing.T) {
 	cfg, path := openRowsInstallation(t)
 
-	removed, err := connectionwiring.OpenConnectionUseCases(getConnectionPlugins(cfg.buildPluginInstall(), cfg.Execution), cfg.buildSettingsWiring(), cfg.buildVaultWiring()).Delete.Execute(t.Context(), rowsConnection)
+	useCases := connectionwiring.OpenConnectionUseCases(getConnectionPlugins(cfg.buildPluginInstall(), cfg.Execution), cfg.buildSettingsWiring(), cfg.buildVaultWiring())
+	removed, err := useCases.Delete.Execute(t.Context(), rowsConnection)
 
 	if err != nil {
 		t.Fatal(err)
