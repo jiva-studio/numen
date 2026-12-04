@@ -2,6 +2,7 @@ export { createPluginHost } from './host'
 export type { PluginHost } from './hostApi'
 export { requireMountAccess } from './guards/viewPermissions'
 export { createCustomTabKind, pickCustomTabParts } from './customTabKind'
+export { useCapturedError } from './pane/pluginView'
 export type {
   NoteBuffer,
   PluginHostDeps,
