@@ -374,3 +374,10 @@ func formatCounts(counts []index.FieldCount) []string {
 	}
 	return out
 }
+
+// ListFields and Watch are the index's; the queries offer the same names.
+func (t *persistent) ListFields() index.Fields { return t.Index.ListFields() }
+
+func (t *persistent) Watch(ctx context.Context, send func(index.State) error) error {
+	return t.Revision.Watch(ctx, send)
+}

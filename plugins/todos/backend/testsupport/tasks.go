@@ -2,6 +2,8 @@
 package testsupport
 
 import (
+	"context"
+
 	"github.com/jiva-studio/numen/plugins/todos/backend/index"
 	"github.com/jiva-studio/numen/plugins/todos/backend/ports"
 	"github.com/jiva-studio/numen/plugins/todos/backend/todo"
@@ -27,4 +29,11 @@ func NewTasks(files ports.FileReader, notes ports.NoteLister, front ports.Frontm
 		Scanner:  scan.New(scan.Sources{Files: files, Notes: notes, Front: front, Parse: todo.ParseNote}, store, revision),
 		Query:    query.New(store, revision),
 	}
+}
+
+// ListFields and Watch are the index's; the queries offer the same names.
+func (t Tasks) ListFields() index.Fields { return t.Index.ListFields() }
+
+func (t Tasks) Watch(ctx context.Context, send func(index.State) error) error {
+	return t.Revision.Watch(ctx, send)
 }

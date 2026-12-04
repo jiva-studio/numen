@@ -1246,3 +1246,10 @@ func TestCheckNoteRecordFailureDropAndIsSameEdgeCases(t *testing.T) {
 		}
 	})
 }
+
+// ListFields and Watch are the index's; the queries offer the same names.
+func (t *tasks) ListFields() index.Fields { return t.Index.ListFields() }
+
+func (t *tasks) Watch(ctx context.Context, send func(index.State) error) error {
+	return t.Revision.Watch(ctx, send)
+}
