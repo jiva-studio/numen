@@ -537,3 +537,28 @@ func TestMoveRejectsInvalidFileName(t *testing.T) {
 		}
 	}
 }
+
+// A link is read up to the first `[` or `]`, so a move to a name holding one
+// would rewrite every link to the note into text that is no link.
+func TestMoveRefusesANameWithABracket(t *testing.T) {
+	const heat = "# Heat\nSee [[Entropy]].\n"
+	for _, to := range []string{"physics/Chapter [1].md", "physics/[draft.md", "physics/draft].md"} {
+		isolate(t)
+		c := openChangeFixture(t, map[string]string{
+			"physics/Entropy.md": "A measure of disorder.\n",
+			"physics/Heat.md":    heat,
+		})
+
+		res, err := c.move().Execute(t.Context(), c.vault, "physics/Entropy.md", to)
+
+		if !errors.Is(err, domain.ErrInvalidName) {
+			t.Errorf("Execute to %q = %v, want the invalid name error", to, err)
+		}
+		if res.IsMoved {
+			t.Errorf("the note moved to %q", to)
+		}
+		if got := c.read(t, "physics/Heat.md"); got != heat {
+			t.Errorf("the move to %q rewrote the link into:\n%s", to, got)
+		}
+	}
+}
