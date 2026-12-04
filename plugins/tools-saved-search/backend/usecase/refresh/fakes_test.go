@@ -306,7 +306,7 @@ type fakeRig struct {
 	timers      *timers
 }
 
-func newFakeRig(t testing.TB, refreshMinutes int) *fakeRig {
+func newFakeRig(t *testing.T, refreshMinutes int) *fakeRig {
 	t.Helper()
 	rig := &fakeRig{
 		notes:    &fakeNotes{files: map[string][]byte{}, readErrs: map[string]error{}},
@@ -364,7 +364,7 @@ func (r *fakeRig) readRecord(name string) (resultcache.Record, bool) {
 	return resultcache.Decode(raw)
 }
 
-func getPart[T any](t testing.TB, part any) T {
+func getPart[T any](t *testing.T, part any) T {
 	t.Helper()
 	got, isPart := part.(T)
 	if !isPart {

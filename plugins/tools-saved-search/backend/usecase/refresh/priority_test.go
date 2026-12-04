@@ -2,6 +2,7 @@ package refresh_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -142,7 +143,9 @@ func TestABatchThatEndsWhileWaitingForTheVaultUnqueuesItsSearches(t *testing.T) 
 	waitForStart(t, w, wrecksQuery)
 
 	cancel()
-	<-done
+	if err := <-done; err != nil && !errors.Is(err, context.Canceled) {
+		t.Errorf("RunDue = %v, want nil or context.Canceled", err)
+	}
 
 	for _, notePath := range []string{tidesPath, quaysPath, buoysPath} {
 		if w.view.IsRunning(testVault, notePath) {
