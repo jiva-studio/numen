@@ -86,7 +86,7 @@ func TestADownloadWritesOnlyTheVaultItStartedIn(t *testing.T) {
 	texts := hosttest.NewTexts(mills.Vault().ID, pluginID)
 	fetched := &sites{clip: bytes.Repeat([]byte("frame "), 100), started: make(chan struct{}), gate: make(chan struct{})}
 	tasks := queuetest.NewLog()
-	links := link.New(link.Host{
+	links := newLinks(link.Host{
 		PluginID: pluginID, GetVault: func(id domain.VaultID) link.Vault {
 			if id == "" {
 				current := currentVault{Vault: mills, current: current}

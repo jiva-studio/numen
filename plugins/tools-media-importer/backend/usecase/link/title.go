@@ -17,19 +17,19 @@ const (
 	maxSuffix    = 999
 )
 
-func (l *Links) getPageTitle(ctx context.Context, parsed address.URL) string {
-	fetchCtx, cancel := l.withClosing(ctx)
+func (n *Notes) getPageTitle(ctx context.Context, parsed address.URL) string {
+	fetchCtx, cancel := n.work.withClosing(ctx)
 	defer cancel()
 	fetchCtx, cancelTimeout := context.WithTimeout(fetchCtx, titleTimeout)
 	defer cancelTimeout()
-	meta, err := l.getFetcher().GetMetadata(fetchCtx, string(parsed))
+	meta, err := n.getFetcher().GetMetadata(fetchCtx, string(parsed))
 	if err != nil {
 		return ""
 	}
 	return strings.TrimSpace(meta.Title)
 }
 
-func (l *Links) createTitledNote(ctx context.Context, vault domain.VaultID, folder string, parsed address.URL, title string) (Link, error) {
+func (n *Notes) createTitledNote(ctx context.Context, vault domain.VaultID, folder string, parsed address.URL, title string) (Link, error) {
 	base, isExact, err := domain.CreateFilename(title)
 	if title == "" || err != nil {
 		base, isExact, err = domain.CreateFilename(string(parsed))
@@ -46,7 +46,7 @@ func (l *Links) createTitledNote(ctx context.Context, vault domain.VaultID, fold
 		if suffix > 0 {
 			name = fmt.Sprintf("%s %d", base, suffix)
 		}
-		made, err := l.createNoteAs(ctx, vault, folder, parsed, name, title)
+		made, err := n.createNoteAs(ctx, vault, folder, parsed, name, title)
 		if !errors.Is(err, host.ErrAlreadyExists) {
 			return made, err
 		}

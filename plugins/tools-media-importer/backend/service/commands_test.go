@@ -24,7 +24,7 @@ import (
 // videoAddress is an address the mock downloader takes for a video site.
 const videoAddress = "https://www.youtube.com/watch?v=tidalmill01"
 
-func newMockLinks(t *testing.T) (*link.Links, *hosttest.Store, link.Host, *queuetest.Log) {
+func newMockLinks(t *testing.T) (useCases, *hosttest.Store, link.Host, *queuetest.Log) {
 	t.Helper()
 	vault := hosttest.New("Mills")
 	store := vault.Store()
@@ -40,10 +40,10 @@ func newMockLinks(t *testing.T) (*link.Links, *hosttest.Store, link.Host, *queue
 		Clock:    newFakeClock(time.Unix(1_700_000_000, 0)),
 		Entropy:  random.Entropy{},
 	}
-	links := link.New(hosted,
+	links := newUseCases(hosted,
 		func() ports.Fetcher { return download.NewMock(webpage.New()) },
 		func() fetch.Settings { return fetch.Settings{IsAutomatic: true} })
-	t.Cleanup(links.Close)
+	t.Cleanup(links.work.Close)
 	return links, store, hosted, tasks
 }
 
@@ -218,10 +218,10 @@ func TestCommandErrorPaths(t *testing.T) {
 		Entropy:  random.Entropy{},
 	}
 	cf := &configurableFetcher{}
-	links := link.New(hosted,
+	links := newUseCases(hosted,
 		func() ports.Fetcher { return cf },
 		func() fetch.Settings { return fetch.Settings{IsAutomatic: true} })
-	t.Cleanup(links.Close)
+	t.Cleanup(links.work.Close)
 	commands, err := newCommands(links)
 	if err != nil {
 		t.Fatal(err)
@@ -257,11 +257,11 @@ func TestCommandErrorPaths(t *testing.T) {
 	// link.downloadMedia when Copy is already in progress (ErrBeingFetched).
 	cf.startedCh = make(chan struct{})
 	cf.blockCh = make(chan struct{})
-	foundLink, err := links.Read(t.Context(), res.OpenedPath)
+	foundLink, err := links.notes.Read(t.Context(), res.OpenedPath)
 	if err != nil {
 		t.Fatal(err)
 	}
-	links.StartCopy(t.Context(), foundLink, fetch.MediaVideo)
+	links.copies.StartCopy(t.Context(), foundLink, fetch.MediaVideo)
 	<-cf.startedCh
 	ans, callErr := commands.RunCommand(t.Context(), command.Request{Command: commandDownloadMedia, Path: res.OpenedPath})
 	close(cf.blockCh)
@@ -298,10 +298,10 @@ func newConfiguredCommands(t *testing.T, cf *configurableFetcher) (*command.Regi
 		Clock:    newFakeClock(time.Unix(1_700_000_000, 0)),
 		Entropy:  random.Entropy{},
 	}
-	links := link.New(hosted,
+	links := newUseCases(hosted,
 		func() ports.Fetcher { return cf },
 		func() fetch.Settings { return fetch.Settings{IsAutomatic: true} })
-	t.Cleanup(links.Close)
+	t.Cleanup(links.work.Close)
 	commands, err := newCommands(links)
 	if err != nil {
 		t.Fatal(err)

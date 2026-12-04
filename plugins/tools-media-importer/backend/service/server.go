@@ -49,19 +49,43 @@ func openHostAt(endpoint hostcall.Endpoint) link.Host {
 	}
 }
 
+// useCases is the use cases of the links of one host, sharing one background work.
+type useCases struct {
+	work         *link.Background
+	notes        *link.Notes
+	texts        *link.TextFetch
+	copies       *link.MediaCopy
+	missingTexts *link.MissingTexts
+	importer     *link.Importer
+}
+
+// newUseCases builds the use cases of the links of the host. fetcher and settings are evaluated on every
+// fetch, so a changed setting applies to the next one.
+func newUseCases(hosted link.Host, fetcher func() ports.Fetcher, settings func() fetch.Settings) useCases {
+	work := link.NewBackground(hosted)
+	notes := link.NewNotes(hosted, work, fetcher)
+	texts := link.NewTextFetch(hosted, work, fetcher, settings)
+	copies := link.NewMediaCopy(hosted, work, fetcher, settings)
+	return useCases{
+		work: work, notes: notes, texts: texts, copies: copies,
+		missingTexts: link.NewMissingTexts(hosted, work, texts, settings),
+		importer:     link.NewImporter(work, notes, texts, copies),
+	}
+}
+
 // App is the backend of the plugin: Mount registers its services, and HandleEvent downloads the missing
 // captions the file change feed names on each onFilesChanged event.
 type App struct {
-	links *link.Links
+	missingTexts *link.MissingTexts
 }
 
-func NewApp() *App { return &App{links: nil} }
+func NewApp() *App { return &App{missingTexts: nil} }
 
 // HandleEvent downloads, in the background, the missing captions of the link notes the file change feed
 // names on an onFilesChanged event, and ignores any other event.
 func (a *App) HandleEvent(ctx context.Context, event string) error {
-	if _, ok := host.ReadFilesChangedEvent(event); ok && a.links != nil {
-		a.links.StartMissingTextFetch(ctx, false)
+	if _, ok := host.ReadFilesChangedEvent(event); ok && a.missingTexts != nil {
+		a.missingTexts.StartMissingTextFetch(ctx, false)
 	}
 	return nil
 }
@@ -72,29 +96,29 @@ func (a *App) HandleEvent(ctx context.Context, event string) error {
 func (a *App) Mount(s *server.Server, hosted link.Host, isMock bool) error {
 	tools := download.Tools{Runner: process.Runner{}, Files: tempfiles.Files{}, Paths: tempfiles.Files{}, Web: webpage.New()}
 	f := fetchers.New(func(programs fetch.Config) ports.Fetcher { return download.Open(isMock, tools, programs) })
-	links := link.New(hosted, f.GetFetcher, f.GetSettings)
-	a.links = links
+	links := newUseCases(hosted, f.GetFetcher, f.GetSettings)
+	a.missingTexts = links.missingTexts
 	commands, err := newCommands(links)
 	// gomutants:disable-next-line BRANCH_IF reason="newCommands with static command IDs never returns an error"
 	if err != nil {
 		return err
 	}
 	s.SetConfigure(func(ctx context.Context, values map[string]string) error {
-		links.Configure(ctx, func() { f.UpdateConfig(values) })
+		a.missingTexts.Configure(ctx, func() { f.UpdateConfig(values) })
 		return nil
 	})
 	// gomutants:disable-next-line BRANCH_IF reason="mountAPI with static service and method constants never returns an error"
 	if err := mountAPI(s, links); err != nil {
 		return err
 	}
-	registry, err := NewTools(links).BuildRegistry()
+	registry, err := NewTools(links.importer).BuildRegistry()
 	if err != nil {
 		return err
 	}
 	command.Mount(s, commands)
 	registry.Mount(s)
 	s.AddCloser(func() error {
-		links.Close()
+		links.work.Close()
 		return f.Close()
 	})
 	return nil
