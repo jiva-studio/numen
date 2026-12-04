@@ -23,8 +23,18 @@ func closeWindow(
 	confirm func(context.Context) bool,
 	retry func(),
 ) bool {
+	return closeAfterFlush(ctx, g.flushVault, s, confirm, retry)
+}
+
+func closeAfterFlush(
+	ctx context.Context,
+	flush func(context.Context) bool,
+	s visibility,
+	confirm func(context.Context) bool,
+	retry func(),
+) bool {
 	s.hide()
-	if g.flushVault(ctx) {
+	if flush(ctx) {
 		return true
 	}
 	s.show()
@@ -52,6 +62,12 @@ func (t *windowTracker) addWindow() {
 	t.count++
 }
 
+func (t *windowTracker) isLastWindow() bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.count <= 1
+}
+
 func (t *windowTracker) closeSecondaryWindow() bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -70,10 +86,14 @@ func handleWindowClosing(
 	confirm func(context.Context) bool,
 	retry func(),
 ) bool {
-	if tracker.closeSecondaryWindow() {
-		return true
+	if tracker.isLastWindow() {
+		return closeWindow(ctx, g, s, confirm, retry)
 	}
-	return closeWindow(ctx, g, s, confirm, retry)
+	if !closeAfterFlush(ctx, g.flushWindow, s, confirm, retry) {
+		return false
+	}
+	tracker.closeSecondaryWindow()
+	return true
 }
 
 func requestQuit(g *vaultFlush, s visibility, quit func()) bool {
@@ -109,9 +129,18 @@ type vaultFlush struct {
 type flushAttempt struct {
 	ready     chan struct{}
 	isFlushed bool
+	isFinal   bool
 }
 
 func (g *vaultFlush) flushVault(ctx context.Context) bool {
+	return g.startFlush(ctx, true)
+}
+
+func (g *vaultFlush) flushWindow(ctx context.Context) bool {
+	return g.startFlush(ctx, false)
+}
+
+func (g *vaultFlush) startFlush(ctx context.Context, isFinal bool) bool {
 	g.mu.Lock()
 	if g.isDone {
 		g.mu.Unlock()
@@ -123,6 +152,7 @@ func (g *vaultFlush) flushVault(ctx context.Context) bool {
 		g.turn = this
 		go g.run(ctx, this)
 	}
+	this.isFinal = this.isFinal || isFinal
 	g.mu.Unlock()
 
 	<-this.ready
@@ -145,6 +175,6 @@ func (g *vaultFlush) run(parent context.Context, this *flushAttempt) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	this.isFlushed = resolved
-	g.isDone = resolved
+	g.isDone = resolved && this.isFinal
 	g.turn = nil
 }
