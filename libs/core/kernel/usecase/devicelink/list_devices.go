@@ -15,7 +15,7 @@ type ListDevices struct {
 
 // NewListDevices returns the use case that lists the devices of the account.
 func NewListDevices(d Deps) *ListDevices {
-	return &ListDevices{record: d.record, links: d.links.store}
+	return &ListDevices{record: d.record, links: d.links}
 }
 
 // Execute returns the active devices of the chain of this device in the order they were added. A device whose revoke waits for the

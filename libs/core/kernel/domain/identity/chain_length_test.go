@@ -26,7 +26,7 @@ func TestCheckChainLength_RefusesOnlyAChainShorterThanTheLongestHeld(t *testing.
 	}
 }
 
-func TestNormalizeDeviceName_DropsControlCharactersAndCutsAtACharacterBoundary(t *testing.T) {
+func TestNormalizeDeviceName_DropsControlCharactersAndTruncatesAtACharacterBoundary(t *testing.T) {
 	t.Parallel()
 	long := strings.Repeat("é", identity.MaxDeviceNameLength)
 	cases := []struct{ name, want string }{

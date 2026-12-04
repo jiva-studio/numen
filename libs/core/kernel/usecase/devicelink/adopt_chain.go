@@ -16,7 +16,7 @@ type AdoptChain struct {
 
 // NewAdoptChain returns the use case that adopts a chain.
 func NewAdoptChain(d Deps) *AdoptChain {
-	return &AdoptChain{links: d.links.store, record: d.record}
+	return &AdoptChain{links: d.links, record: d.record}
 }
 
 // Execute takes the chain when it is the chain of this device or a longer one that extends it (identitylib.ErrNotExtension otherwise).

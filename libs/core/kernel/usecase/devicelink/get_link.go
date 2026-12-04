@@ -13,7 +13,7 @@ type GetLink struct {
 }
 
 // NewGetLink returns the use case that shows the link in progress.
-func NewGetLink(d Deps) *GetLink { return &GetLink{links: d.links.store, clock: d.clock} }
+func NewGetLink(d Deps) *GetLink { return &GetLink{links: d.links, clock: d.clock} }
 
 // Execute returns the link, or ErrNoLink when none is in progress or the person canceled it. A link that ran for ten minutes ends here.
 func (u *GetLink) Execute(_ context.Context) (identitydomain.Link, error) {

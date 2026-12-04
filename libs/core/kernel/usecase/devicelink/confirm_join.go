@@ -16,7 +16,7 @@ type ConfirmJoin struct {
 
 // NewConfirmJoin returns the use case that joins the account or declines it.
 func NewConfirmJoin(d Deps) *ConfirmJoin {
-	return &ConfirmJoin{links: d.links.store, clock: d.clock, record: d.record}
+	return &ConfirmJoin{links: d.links, clock: d.clock, record: d.record}
 }
 
 // Execute keeps the chain and then the record when the person approves, and tells the host; a decline keeps nothing.

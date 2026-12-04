@@ -14,7 +14,7 @@ type CancelLink struct {
 
 // NewCancelLink returns the use case that cancels the link.
 func NewCancelLink(d Deps) *CancelLink {
-	return &CancelLink{links: d.links.store, clock: d.clock}
+	return &CancelLink{links: d.links, clock: d.clock}
 }
 
 // Execute tells the other side, closes the channel and forgets the link. A link that already ended is forgotten without a word;

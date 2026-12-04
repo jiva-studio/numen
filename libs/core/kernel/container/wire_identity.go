@@ -15,7 +15,7 @@ func openIdentityUseCases(install pluginInstall, vaultDeps vaultwiring.Parts, re
 	if install.Keys.Store == nil || res.Stores.Chains == nil {
 		return nil
 	}
-	deps := identity.NewDeps(install.Keys.Store, licensingadapter.NewAdapter(nil), vaultDeps.Clock).WithProgress(res.progress).WithChains(res.Stores.Chains).WithCreateLock(install.Keys.CreateLock)
+	deps := identity.NewDeps(install.Keys.Store, licensingadapter.NewAdapter(nil), vaultDeps.Clock).WithProgress(res.Stores.Progress).WithChains(res.Stores.Chains).WithCreateLock(install.Keys.CreateLock)
 	links := devicelink.NewDeps(identity.NewStoredIdentity(deps), licensingadapter.NewAdapter(nil), vaultDeps.Clock, res.links)
 	return &windowidentity.UseCases{
 		Identity: windowidentity.IdentityUseCases{
@@ -44,7 +44,7 @@ func openIdentityUseCases(install pluginInstall, vaultDeps vaultwiring.Parts, re
 }
 
 func openAccount(res *Resources) *identity.Account {
-	return identity.NewAccount(func() pluginport.KeyStore { return res.Stores.Keys }, licensingadapter.NewAdapter(nil), GetClock(res), res.progress, res.Stores.Chains)
+	return identity.NewAccount(func() pluginport.KeyStore { return res.Stores.Keys }, licensingadapter.NewAdapter(nil), GetClock(res), res.Stores.Progress, res.Stores.Chains)
 }
 
 func openAccountLink(res *Resources, account *identity.Account) *devicelink.AccountLink {

@@ -18,7 +18,7 @@ type SetLinkChannel struct {
 
 // NewSetLinkChannel returns the use case that gives the link its channel.
 func NewSetLinkChannel(d Deps) *SetLinkChannel {
-	return &SetLinkChannel{links: d.links.store, clock: d.clock, random: d.random}
+	return &SetLinkChannel{links: d.links, clock: d.clock, random: d.random}
 }
 
 // Execute makes the key and the secret of the QR code for the channel of 16 bytes. It returns ErrNoLink when no link waits for a channel.

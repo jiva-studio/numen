@@ -16,7 +16,7 @@ type PutRevokeBoundaries struct {
 
 // NewPutRevokeBoundaries returns the use case that signs the pending revoke again with its boundaries.
 func NewPutRevokeBoundaries(d Deps) *PutRevokeBoundaries {
-	return &PutRevokeBoundaries{links: d.links.store, revocation: d.getRevocation()}
+	return &PutRevokeBoundaries{links: d.links, revocation: d.getRevocation()}
 }
 
 // Execute signs the pending revoke of the device again with the boundaries and returns the chain to publish, which replaces the

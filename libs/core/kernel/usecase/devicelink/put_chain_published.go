@@ -15,7 +15,7 @@ type PutPublishedChain struct {
 
 // NewPutChainPublished returns the use case that takes the answer of the server.
 func NewPutChainPublished(d Deps) *PutPublishedChain {
-	return &PutPublishedChain{links: d.links.store, host: d.getHost(), revocation: d.getRevocation()}
+	return &PutPublishedChain{links: d.links, host: d.getHost(), revocation: d.getRevocation()}
 }
 
 // Execute goes on with the link or the revoke that waited: when the server accepted the chain it is kept, the host sends the grant and a

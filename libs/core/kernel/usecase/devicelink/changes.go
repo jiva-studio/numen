@@ -25,3 +25,8 @@ func (s *changeSignal) notify() {
 }
 
 type changeNotifier interface{ notify() }
+
+type changeSource interface {
+	changeNotifier
+	subscribe(listener func())
+}

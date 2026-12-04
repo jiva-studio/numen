@@ -46,13 +46,13 @@ type Deps struct {
 	names  DeviceName
 	clock  Clock
 	random io.Reader
-	links  *Links
+	links  linkHold
 }
 
 // NewDeps returns the dependencies of the link use cases over the identity record and the links in progress. Keys
 // are drawn from crypto/rand.
 func NewDeps(record IdentityRecord, names DeviceName, clock Clock, links *Links) Deps {
-	return Deps{record: record, names: names, clock: clock, random: rand.Reader, links: links}
+	return Deps{record: record, names: names, clock: clock, random: rand.Reader, links: links.store}
 }
 
 func (d Deps) getHost() linkHost {
@@ -66,8 +66,8 @@ func (d Deps) getRevocation() revocation {
 // Links keeps in memory the link and the revoke in progress. The use cases of the windows and of the plugins of one
 // installation share one.
 type Links struct {
-	store  *linkStore
-	signal *changeSignal
+	store  linkHold
+	signal changeSource
 }
 
 // NewLinks returns links with no link and no revoke in progress.

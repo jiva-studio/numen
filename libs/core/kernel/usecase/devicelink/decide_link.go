@@ -14,7 +14,7 @@ type DecideLink struct {
 
 // NewDecideLink returns the use case that answers the new device.
 func NewDecideLink(d Deps) *DecideLink {
-	return &DecideLink{links: d.links.store, host: d.getHost()}
+	return &DecideLink{links: d.links, host: d.getHost()}
 }
 
 // Execute declines the new device, or approves it. After an approval the chain that lists the device goes to the server and the device gets

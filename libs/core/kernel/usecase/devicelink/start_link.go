@@ -21,7 +21,7 @@ type StartLink struct {
 
 // NewStartLink returns the use case that starts a link.
 func NewStartLink(d Deps) *StartLink {
-	return &StartLink{links: d.links.store, record: d.record, names: d.names, clock: d.clock, random: d.random}
+	return &StartLink{links: d.links, record: d.record, names: d.names, clock: d.clock, random: d.random}
 }
 
 // Execute starts a link in the mode: show makes a QR code once the courier gave the link a channel, scan reads the text of a QR code.

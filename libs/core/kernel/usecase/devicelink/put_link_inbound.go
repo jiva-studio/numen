@@ -15,7 +15,7 @@ type PutLinkInbound struct {
 
 // NewPutLinkInbound returns the use case that takes a blob from the courier.
 func NewPutLinkInbound(d Deps) *PutLinkInbound {
-	return &PutLinkInbound{links: d.links.store, clock: d.clock, host: d.getHost()}
+	return &PutLinkInbound{links: d.links, clock: d.clock, host: d.getHost()}
 }
 
 // Execute takes a blob that came from the relay. A blob that does not authenticate is dropped, so someone who knows the channel

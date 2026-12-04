@@ -14,7 +14,7 @@ type GetChainPublish struct {
 
 // NewGetChainPublish returns the use case that tells the courier which chain to publish.
 func NewGetChainPublish(d Deps) *GetChainPublish {
-	return &GetChainPublish{links: d.links.store, clock: d.clock}
+	return &GetChainPublish{links: d.links, clock: d.clock}
 }
 
 // Execute returns the chain a link or a revoke waits to have accepted, or none.

@@ -15,7 +15,7 @@ type GetLinkWork struct {
 
 // NewGetLinkWork returns the use case that tells the courier what to carry.
 func NewGetLinkWork(d Deps) *GetLinkWork {
-	return &GetLinkWork{links: d.links.store, clock: d.clock}
+	return &GetLinkWork{links: d.links, clock: d.clock}
 }
 
 // Execute drops the blobs the version sinceVersion covers and returns the work: the channel to make or use, the blobs to post to the other side

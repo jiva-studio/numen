@@ -17,7 +17,7 @@ type RevokeDevice struct {
 
 // NewRevokeDevice returns the use case that revokes a device.
 func NewRevokeDevice(d Deps) *RevokeDevice {
-	return &RevokeDevice{links: d.links.store, revocation: d.getRevocation()}
+	return &RevokeDevice{links: d.links, revocation: d.getRevocation()}
 }
 
 // Execute makes the chain that revokes the device with the fingerprint and the keys of the next epoch, and keeps them in memory until the
