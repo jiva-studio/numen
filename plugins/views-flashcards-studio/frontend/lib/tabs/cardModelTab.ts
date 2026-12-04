@@ -1,18 +1,18 @@
 /**
  * The state of an open card model tab, which the tab hands the editor it draws.
  */
-import type { Computed } from '../../types'
+import type { ComputedRef } from 'vue'
 import type { Half } from '../cards'
 import type { OpenNote } from '../buffer/types'
 import type { Marks } from '../marks'
 import type { BufferCardModel } from './cardModel'
 
-type CardModelDataState = Computed<{
-  readonly note: OpenNote
-  readonly cardModel: BufferCardModel
-  readonly marks: Marks
-  readonly errorMessage: string
-}>
+interface CardModelDataState {
+  readonly note: ComputedRef<OpenNote>
+  readonly cardModel: ComputedRef<BufferCardModel>
+  readonly marks: ComputedRef<Marks>
+  readonly errorMessage: ComputedRef<string>
+}
 
 interface CardModelFieldActions {
   addField(name: string): void

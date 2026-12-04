@@ -13,8 +13,8 @@ import {
   parseCardModel,
   createBufferCardModel,
   writeTemplate,
-  type BufferCardModel,
 } from './card-model'
+import type { BufferCardModel } from '../../../lib/tabs'
 import type { VaultCardModel } from '../../../types'
 
 const createIds = () => {
