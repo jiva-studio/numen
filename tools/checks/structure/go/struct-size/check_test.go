@@ -211,23 +211,17 @@ func TestMain(m *testing.M) {
 }
 
 // A plugin's use cases, driving and driven adapters and composition root take the limits of the same layers of
-// the kernel, its domain and its test support take none, and every package of a library takes the adapter's.
+// the kernel, its domain and its test support take none, and every package of a library takes the adapter's
+// for a type with behaviour.
 func TestStructSizeRule_GivesPluginLayersAndLibrariesTheKernelLimits(t *testing.T) {
-	fields := func(n int) string {
-		var names []string
-		for i := range n {
-			names = append(names, "f"+strconv.Itoa(i))
-		}
-		return "struct{ " + strings.Join(names, ", ") + " int }"
-	}
 	dir := load.WriteTreeFixture(t, map[string]string{
-		"backend/usecase/pull/pull.go":            "package pull\n\ntype Deps " + fields(13) + "\n",
-		"backend/usecase/pulltest/pulltest.go":    "package pulltest\n\ntype World " + fields(40) + "\n",
-		"backend/service/sync/sync.go":            "package sync\n\ntype Service " + fields(16) + "\n",
-		"backend/internal/adapter/cloud/cloud.go": "package cloud\n\ntype Client " + fields(16) + "\n",
-		"backend/wire/wire.go":                    "package wire\n\ntype Parts " + fields(16) + "\n",
-		"backend/assembly/assembly.go":            "package assembly\n\ntype Uses " + fields(16) + "\n",
-		"backend/domain/domain.go":                "package domain\n\ntype Vault " + fields(40) + "\n",
+		"backend/usecase/pull/pull.go":            "package pull\n\ntype Deps " + getStructOfFields(13) + "\n",
+		"backend/usecase/pulltest/pulltest.go":    "package pulltest\n\ntype World " + getStructOfFields(40) + "\n",
+		"backend/service/sync/sync.go":            "package sync\n\ntype Service " + getStructOfFields(16) + "\n",
+		"backend/internal/adapter/cloud/cloud.go": "package cloud\n\ntype Client " + getStructOfFields(16) + "\n",
+		"backend/wire/wire.go":                    "package wire\n\ntype Parts " + getStructOfFields(16) + "\n",
+		"backend/assembly/assembly.go":            "package assembly\n\ntype Uses " + getStructOfFields(16) + "\n",
+		"backend/domain/domain.go":                "package domain\n\ntype Vault " + getStructOfFields(40) + "\n",
 	})
 	found, _ := getOversizedTypes(load.LoadFixture(t, dir), func(path string) (structLimit, bool) {
 		return getPluginStructLimit(strings.TrimPrefix(path, "fixture/"))
@@ -244,8 +238,8 @@ func TestStructSizeRule_GivesPluginLayersAndLibrariesTheKernelLimits(t *testing.
 	}
 
 	library := load.WriteTreeFixture(t, map[string]string{
-		"manifest/manifest.go":       "package manifest\n\ntype Manifest " + fields(16) + "\n",
-		"catalogtest/catalogtest.go": "package catalogtest\n\ntype World " + fields(40) + "\n",
+		"manifest/manifest.go":       "package manifest\n\ntype Manifest " + getStructOfFields(16) + "\n\nfunc (Manifest) Check() {}\n",
+		"catalogtest/catalogtest.go": "package catalogtest\n\ntype World " + getStructOfFields(40) + "\n",
 	})
 	found, _ = getOversizedTypes(load.LoadFixture(t, library), func(path string) (structLimit, bool) {
 		return getLibraryStructLimit(strings.TrimPrefix(path, "fixture/"))
@@ -254,4 +248,61 @@ func TestStructSizeRule_GivesPluginLayersAndLibrariesTheKernelLimits(t *testing.
 	if got := load.FormatFindings(found); !slices.Equal(got, want) {
 		t.Errorf("the rule rejects %v, want %v", got, want)
 	}
+}
+
+// A library type without methods and without package functions that take it first is data and has no field
+// limit. A method, own or promoted from an embedded field, makes it an object with the adapter's limits, and a
+// package function counts as a method when the type or a pointer to it is its first parameter. The kernel and
+// the plugins count no package functions.
+func TestStructSizeRule_SeparatesLibraryDataFromObjects(t *testing.T) {
+	library := load.WriteTreeFixture(t, map[string]string{
+		"format/data.go":   "package format\n\ntype Data " + getStructOfFields(30) + "\n",
+		"format/parsed.go": "package format\n\ntype Parsed " + getStructOfFields(30) + "\n\nfunc (Parsed) Check() {}\n",
+		"format/envy.go": "package format\n\ntype Envy struct{ name string }\n\n" +
+			getFunctionList("readEnvy", "e *Envy, n int") + "\n",
+		"format/second.go": "package format\n\ntype Second " + getStructOfFields(30) + "\n\n" +
+			getFunctionList("readSecond", "n int, s *Second") + "\n",
+		"format/holder.go": "package format\n\ntype Holder struct {\n\tBase\n\t" +
+			strings.TrimSuffix(strings.TrimPrefix(getStructOfFields(29), "struct{ "), " }") + "\n}\n\ntype Base struct{}\n\nfunc (Base) Close() {}\n",
+	})
+	found, _ := getOversizedTypes(load.LoadFixture(t, library), func(path string) (structLimit, bool) {
+		return getLibraryStructLimit(strings.TrimPrefix(path, "fixture/"))
+	})
+	want := []string{
+		"envy.go:3 format.Envy has 25 methods (25 of them package functions), more than 20",
+		"holder.go:3 format.Holder has 29 fields, more than 15",
+		"parsed.go:3 format.Parsed has 30 fields, more than 15",
+	}
+	if got := load.FormatFindings(found); !slices.Equal(got, want) {
+		t.Errorf("the rule rejects %v, want %v", got, want)
+	}
+
+	plugin := load.WriteTreeFixture(t, map[string]string{
+		"backend/service/sync/sync.go": "package sync\n\ntype Service struct{ name string }\n\n" +
+			getFunctionList("readService", "s *Service") + "\n",
+	})
+	found, _ = getOversizedTypes(load.LoadFixture(t, plugin), func(path string) (structLimit, bool) {
+		return getPluginStructLimit(strings.TrimPrefix(path, "fixture/"))
+	})
+	if got := load.FormatFindings(found); len(got) != 0 {
+		t.Errorf("the rule rejects %v in a plugin, want nothing", got)
+	}
+}
+
+// getStructOfFields returns a struct type of n int fields.
+func getStructOfFields(n int) string {
+	var names []string
+	for i := range n {
+		names = append(names, "f"+strconv.Itoa(i))
+	}
+	return "struct{ " + strings.Join(names, ", ") + " int }"
+}
+
+// getFunctionList returns 25 package functions named prefix0 to prefix24 that take params.
+func getFunctionList(prefix, params string) string {
+	var lines []string
+	for i := range 25 {
+		lines = append(lines, "func "+prefix+strconv.Itoa(i)+"("+params+") {}")
+	}
+	return strings.Join(lines, "\n")
 }
