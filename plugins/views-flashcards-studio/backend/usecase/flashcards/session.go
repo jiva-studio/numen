@@ -47,8 +47,8 @@ type Session struct {
 	now         ports.Clock
 }
 
-// todaySchedules is where a vault's answers leave its cards, read for the day a session or a count
-// stands in: the answers, the scheduler each card is placed by, and the schedules they come to.
+// todaySchedules is where a vault's answers leave its cards, read for the day of a session or a count:
+// the answers, the scheduler each card is placed by, and the schedules they come to.
 type todaySchedules interface {
 	readLog(ctx context.Context, v domain.Vault) (ReviewLog, error)
 	getAssigner() assigner

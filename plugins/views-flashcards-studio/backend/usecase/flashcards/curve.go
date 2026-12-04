@@ -36,7 +36,7 @@ const MostAhead = projection.MostAhead
 // It reads the vault's answers once and projects them forward at every place of
 // the goal's range. Nothing here writes.
 type ProjectCurve struct {
-	reviewCards  deckCards
+	reviewCards  deckReviewCards
 	schedules    replayedSchedules
 	presets      OpenPresetReads
 	day          review.Day
@@ -45,8 +45,8 @@ type ProjectCurve struct {
 	Cores        int
 }
 
-// deckCards is the decks of a vault and the review cards of some of them.
-type deckCards interface {
+// deckReviewCards is the decks of a vault and the review cards of some of them.
+type deckReviewCards interface {
 	GetDeckPaths(ctx context.Context, v domain.Vault) ([]string, error)
 	GetReviewCards(ctx context.Context, v domain.Vault, paths []string) []ReviewCard
 }
@@ -63,7 +63,7 @@ type replayedSchedules interface {
 // each deck is scheduled by, where one day of review gives way to the next, and
 // what time it is.
 func NewProjectCurve(
-	reviewCards deckCards, schedules replayedSchedules, presets OpenPresetReads,
+	reviewCards deckReviewCards, schedules replayedSchedules, presets OpenPresetReads,
 	day review.Day, now ports.Clock,
 ) ProjectCurve {
 	return ProjectCurve{

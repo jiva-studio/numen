@@ -80,13 +80,13 @@ func (u CountReviews) Execute(ctx context.Context, v domain.Vault) (ReviewCounts
 	}
 
 	// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="The upcoming and retained cards do not read Skipped."
-	read := ReviewLog{Answers: run.answers, getHistory: newHistory(run.answers), Files: run.files, Skipped: 0}
+	answered := ReviewLog{Answers: run.answers, getHistory: newHistory(run.answers), Files: run.files, Skipped: 0}
 	u.remember(ctx, v, run.now)
 	run.out.Streak = review.CountStreak(u.day, run.out.Days, u.now.Now())
 
 	// The upcoming cards and the retained cards are both computed from the answers
 	// in the order they were given, so they are requested together.
-	due, retained, err := u.getDueAndRetained(ctx, v, read)
+	due, retained, err := u.getDueAndRetained(ctx, v, answered)
 	if err != nil {
 		return ReviewCounts{}, err
 	}
