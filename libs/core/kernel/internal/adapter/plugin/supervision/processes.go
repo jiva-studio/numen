@@ -209,14 +209,15 @@ func (p *Processes) SetActivationPolicy(policy lifecycle.ActivationPolicy) {
 	p.policy = policy
 }
 
-func (p *Processes) getActivationTimeout() time.Duration {
+// GetActivationTimeout returns the deadline of the start of a plugin; zero sets none.
+func (p *Processes) GetActivationTimeout() time.Duration {
 	p.mu.RLock()
 	defer p.mu.RUnlock()
 	return p.policy.Timeout
 }
 
 func (p *Processes) waitForReady(ctx context.Context, stdout io.Reader) (transport.Handshake, error) {
-	if timeout := p.getActivationTimeout(); timeout > 0 {
+	if timeout := p.GetActivationTimeout(); timeout > 0 {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, timeout)
 		defer cancel()
