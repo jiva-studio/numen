@@ -52,7 +52,9 @@ func TestOpenDerivedValidationAndBasicOperations(t *testing.T) {
 		t.Fatalf("Open = (%d, %v), want (11, nil)", size, err)
 	}
 	gotBytes, err := io.ReadAll(rc)
-	_ = rc.Close()
+	if closeErr := rc.Close(); closeErr != nil {
+		t.Fatalf("rc.Close: %v", closeErr)
+	}
 	if err != nil || string(gotBytes) != "hello world" {
 		t.Fatalf("Open read = (%q, %v)", string(gotBytes), err)
 	}
@@ -133,7 +135,11 @@ func TestOpenDerivedValidationAndBasicOperations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = osRoot.Close() }()
+	t.Cleanup(func() {
+		if closeErr := osRoot.Close(); closeErr != nil {
+			t.Errorf("osRoot.Close: %v", closeErr)
+		}
+	})
 	f, err := osRoot.OpenFile("t.bin", os.O_CREATE|os.O_WRONLY, 0o644)
 	if err != nil {
 		t.Fatal(err)
