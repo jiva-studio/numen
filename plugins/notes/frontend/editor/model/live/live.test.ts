@@ -536,6 +536,18 @@ describe('the marks drawn for the lines on screen', () => {
     view.destroy()
   })
 
+  it('keep the heading drawn after the caret leaves a wikilink with an empty alias', () => {
+    const doc = '[[Entropy|]]\n\n# Heat\n\nelsewhere'
+    const { view } = open(doc, [{ from: 0, to: doc.length }])
+    view.dispatch({ selection: { anchor: doc.length } })
+    const drawn: string[] = []
+    view.plugin(live)?.decorations.between(0, doc.length, (_from, _to, deco) => {
+      drawn.push((deco.spec as { class?: string }).class ?? 'hidden')
+    })
+    expect(drawn).toContain('cm-heading cm-heading-1')
+    view.destroy()
+  })
+
   it('are none while nothing is on screen', () => {
     const { view } = open(DOC, [])
     expect(getPlugin(view).decorations.size).toBe(0)
