@@ -20,44 +20,6 @@ type target struct {
 	queryHash  string
 }
 
-// State is a saved search as the view reads it: the note as it is now, the problems of the note or of
-// its last run counted from the first line of the query, its cache, and whether a run will replace the cache or is on its way.
-type State struct {
-	Definition searchnote.Definition
-	Problems   []resultcache.Problem
-	Record     resultcache.Record
-	HasRecord  bool
-	IsStale    bool
-	IsRunning  bool
-}
-
-// ReadState reads the note and its cache without a run. A note of another type returns
-// searchnote.ErrNotASearch.
-func (r *Runner) ReadState(ctx context.Context, vault domain.VaultID, notePath string) (State, error) {
-	v := r.open(vault)
-	raw, stat, err := v.Notes.Read(ctx, notePath)
-	if err != nil {
-		return State{}, err
-	}
-	if !searchnote.IsSearch(stat, raw) {
-		return State{}, searchnote.ErrNotASearch
-	}
-	want := readTarget(stat, raw)
-	record, hasRecord, err := readRecord(ctx, v.Store, resultcache.GetFileName(want.definition.ID, notePath))
-	if err != nil {
-		return State{}, err
-	}
-	problems := want.problems
-	if len(problems) == 0 && hasRecord && !isChanged(want, record) {
-		problems = record.Errors
-	}
-	return State{
-		Definition: want.definition, Problems: problems, Record: record, HasRecord: hasRecord,
-		IsStale:   !hasRecord || record.StaleSince != nil || isChanged(want, record),
-		IsRunning: r.IsRunning(vault, notePath),
-	}, nil
-}
-
 func readTarget(stat domain.FileStat, raw []byte) target {
 	definition, problems := searchnote.Read(stat, raw)
 	return target{definition: definition, problems: convertProblems(problems), queryHash: resultcache.HashText(definition.Query)}

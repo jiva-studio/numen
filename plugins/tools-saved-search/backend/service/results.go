@@ -18,7 +18,7 @@ func getResults(ctx context.Context, built *parts, req api.GetResultsRequest) (a
 	if err != nil {
 		return api.GetResultsResponse{}, err
 	}
-	state, err := built.runner.ReadState(ctx, vault, req.Path)
+	state, err := built.view.ReadState(ctx, vault, req.Path)
 	if err != nil {
 		return api.GetResultsResponse{}, convertNoteError(req.Path, err)
 	}
@@ -30,9 +30,9 @@ func watchResults(ctx context.Context, built *parts, req api.WatchResultsRequest
 	if err != nil {
 		return err
 	}
-	changes, stop := built.runner.Watch(vault, req.Path)
+	changes, stop := built.view.Watch(vault, req.Path)
 	defer stop()
-	state, err := built.runner.ReadState(ctx, vault, req.Path)
+	state, err := built.view.ReadState(ctx, vault, req.Path)
 	if err != nil {
 		return convertNoteError(req.Path, err)
 	}
@@ -43,8 +43,8 @@ func watchResults(ctx context.Context, built *parts, req api.WatchResultsRequest
 	if err := send(api.ResultsChange{ComputedAt: formatTime(computedAt), IsRunning: state.IsRunning}); err != nil {
 		return err
 	}
-	built.runner.StartRunIfDue(ctx, vault, req.Path)
-	built.runner.StartRunDue(ctx, vault)
+	built.interactive.StartRunIfDue(ctx, vault, req.Path)
+	built.batch.StartRunDue(ctx, vault)
 	for {
 		select {
 		case <-ctx.Done():

@@ -36,5 +36,6 @@ func (a *App) NewCommands() (*command.Registry, error) {
 }
 
 func (a *App) Wait() {
-	a.parts.runner.Wait()
+	a.parts.batch.Wait()
+	a.parts.interactive.Wait()
 }

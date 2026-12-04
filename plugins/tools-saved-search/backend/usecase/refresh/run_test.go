@@ -38,7 +38,7 @@ func TestRunSearchWaitPageSizePollingPaginationAndErrors(t *testing.T) {
 			}
 		}
 
-		rec, err := rig.runner.RunNow(t.Context(), unitVault, unitPathA)
+		rec, err := rig.interactive.RunNow(t.Context(), unitVault, unitPathA)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -76,7 +76,7 @@ func TestRunSearchWaitPageSizePollingPaginationAndErrors(t *testing.T) {
 			}, nil
 		}
 
-		rec, err := rig.runner.RunNow(t.Context(), unitVault, unitPathA)
+		rec, err := rig.interactive.RunNow(t.Context(), unitVault, unitPathA)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -91,7 +91,7 @@ func TestRunSearchWaitPageSizePollingPaginationAndErrors(t *testing.T) {
 		wantErr := errors.New("start failed")
 		rig.search.startErr = wantErr
 
-		_, err := rig.runner.RunNow(t.Context(), unitVault, unitPathA)
+		_, err := rig.interactive.RunNow(t.Context(), unitVault, unitPathA)
 		if !errors.Is(err, wantErr) {
 			t.Errorf("err = %v, want %v", err, wantErr)
 		}
@@ -105,7 +105,7 @@ func TestRunSearchWaitPageSizePollingPaginationAndErrors(t *testing.T) {
 			return host.SearchState{IsRunning: true}, wantErr
 		}
 
-		_, err := rig.runner.RunNow(t.Context(), unitVault, unitPathA)
+		_, err := rig.interactive.RunNow(t.Context(), unitVault, unitPathA)
 		if !errors.Is(err, wantErr) {
 			t.Errorf("err = %v, want %v", err, wantErr)
 		}
@@ -124,7 +124,7 @@ func TestRunSearchWaitPageSizePollingPaginationAndErrors(t *testing.T) {
 			}, nil
 		}
 
-		rec, err := rig.runner.RunNow(t.Context(), unitVault, unitPathA)
+		rec, err := rig.interactive.RunNow(t.Context(), unitVault, unitPathA)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -144,7 +144,7 @@ func TestRunSearchWaitPageSizePollingPaginationAndErrors(t *testing.T) {
 			return host.SearchState{}, wantErr
 		}
 
-		_, err := rig.runner.RunNow(t.Context(), unitVault, unitPathA)
+		_, err := rig.interactive.RunNow(t.Context(), unitVault, unitPathA)
 		if !errors.Is(err, wantErr) {
 			t.Errorf("err = %v, want %v", err, wantErr)
 		}
@@ -155,7 +155,7 @@ func TestRunSearchWaitPageSizePollingPaginationAndErrors(t *testing.T) {
 		rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
 		rig.search.deleteErr = errors.New("delete failed")
 
-		if _, err := rig.runner.RunNow(t.Context(), unitVault, unitPathA); err != nil {
+		if _, err := rig.interactive.RunNow(t.Context(), unitVault, unitPathA); err != nil {
 			t.Fatal(err)
 		}
 		if msgs := rig.log.getMessages(); !slices.Contains(msgs, "saved search: remove a search") {
@@ -174,10 +174,10 @@ func TestRunNotifiesWatchersOnBegin(t *testing.T) {
 	rec.StaleSince = &staleAt
 	rig.setRecord(unitIDA+".json", rec)
 
-	changes, stop := rig.runner.Watch(unitVault, unitPathA)
+	changes, stop := rig.view.Watch(unitVault, unitPathA)
 	defer stop()
 
-	if err := rig.runner.RunDue(t.Context(), unitVault); err != nil {
+	if err := rig.batch.RunDue(t.Context(), unitVault); err != nil {
 		t.Fatal(err)
 	}
 	first := <-changes
@@ -194,7 +194,7 @@ func TestRunBegunResultAndErrors(t *testing.T) {
 		readErr := errors.New("read failed")
 		rig.notes.readErrs[unitPathA] = readErr
 
-		written, err := rig.runner.RunNow(t.Context(), unitVault, unitPathA)
+		written, err := rig.interactive.RunNow(t.Context(), unitVault, unitPathA)
 		if !errors.Is(err, readErr) {
 			t.Fatalf("err = %v, want %v", err, readErr)
 		}
@@ -212,7 +212,7 @@ func TestRunBegunResultAndErrors(t *testing.T) {
 		readErr := errors.New("read failed")
 		rig.notes.readErrs[unitPathA] = readErr
 
-		_, err := rig.runner.RunNow(t.Context(), unitVault, unitPathA)
+		_, err := rig.interactive.RunNow(t.Context(), unitVault, unitPathA)
 		if !errors.Is(err, readErr) {
 			t.Fatalf("err = %v, want %v", err, readErr)
 		}
@@ -226,7 +226,7 @@ func TestRunBegunResultAndErrors(t *testing.T) {
 		rig := newFakeRig(0)
 		rig.notes.files[unitPathA] = []byte("---\nid: " + unitIDA + "\ntype: search\n---\nNo block.\n")
 
-		written, err := rig.runner.RunNow(t.Context(), unitVault, unitPathA)
+		written, err := rig.interactive.RunNow(t.Context(), unitVault, unitPathA)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -236,14 +236,14 @@ func TestRunBegunResultAndErrors(t *testing.T) {
 
 		readErr := errors.New("store read failed")
 		rig.store.readErr = readErr
-		if _, err := rig.runner.RunNow(t.Context(), unitVault, unitPathA); !errors.Is(err, readErr) {
+		if _, err := rig.interactive.RunNow(t.Context(), unitVault, unitPathA); !errors.Is(err, readErr) {
 			t.Errorf("err on store read failure = %v, want %v", err, readErr)
 		}
 		rig.store.readErr = nil
 
 		writeErr := errors.New("store write failed")
 		rig.store.writeErr = writeErr
-		if _, err := rig.runner.RunNow(t.Context(), unitVault, unitPathA); !errors.Is(err, writeErr) {
+		if _, err := rig.interactive.RunNow(t.Context(), unitVault, unitPathA); !errors.Is(err, writeErr) {
 			t.Errorf("err on store write failure = %v, want %v", err, writeErr)
 		}
 	})
@@ -254,7 +254,7 @@ func TestRunBegunResultAndErrors(t *testing.T) {
 		searchErr := errors.New("search crashed")
 		rig.search.startErr = searchErr
 
-		written, err := rig.runner.RunNow(t.Context(), unitVault, unitPathA)
+		written, err := rig.interactive.RunNow(t.Context(), unitVault, unitPathA)
 		if !errors.Is(err, searchErr) {
 			t.Fatalf("err = %v, want %v", err, searchErr)
 		}
@@ -270,7 +270,7 @@ func TestRunBegunResultAndErrors(t *testing.T) {
 			return host.SearchState{Errors: []host.SearchProblem{{Line: 1, Column: 2, Message: "bad token"}}}, nil
 		}
 
-		written, err := rig.runner.RunNow(t.Context(), unitVault, unitPathA)
+		written, err := rig.interactive.RunNow(t.Context(), unitVault, unitPathA)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -280,7 +280,7 @@ func TestRunBegunResultAndErrors(t *testing.T) {
 
 		writeErr := errors.New("write failed")
 		rig.store.writeErr = writeErr
-		if _, err := rig.runner.RunNow(t.Context(), unitVault, unitPathA); !errors.Is(err, writeErr) {
+		if _, err := rig.interactive.RunNow(t.Context(), unitVault, unitPathA); !errors.Is(err, writeErr) {
 			t.Errorf("err on write failure = %v, want %v", err, writeErr)
 		}
 	})
@@ -291,7 +291,7 @@ func TestRunBegunResultAndErrors(t *testing.T) {
 		writeErr := errors.New("write failed")
 		rig.store.writeErr = writeErr
 
-		if _, err := rig.runner.RunNow(t.Context(), unitVault, unitPathA); !errors.Is(err, writeErr) {
+		if _, err := rig.interactive.RunNow(t.Context(), unitVault, unitPathA); !errors.Is(err, writeErr) {
 			t.Errorf("err = %v, want %v", err, writeErr)
 		}
 	})
@@ -306,7 +306,7 @@ func TestRecordFailureBranches(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 
-		rec := rig.runner.recordFailure(ctx, rig.runner.newInteractiveJob(unitVault, unitPathA), unitIDA+".json", errors.New("boom"))
+		rec := rig.runs.recordFailure(ctx, rig.interactive.newInteractiveJob(unitVault, unitPathA), unitIDA+".json", errors.New("boom"))
 		if rec.Failure != "" || len(rig.store.files) != 0 {
 			t.Errorf("rec=%+v files=%d, want nothing written on canceled ctx", rec, len(rig.store.files))
 		}
@@ -314,7 +314,7 @@ func TestRecordFailureBranches(t *testing.T) {
 
 	t.Run("not exist failure writes nothing", func(t *testing.T) {
 		rig := newFakeRig(0)
-		rec := rig.runner.recordFailure(t.Context(), rig.runner.newInteractiveJob(unitVault, unitPathA), unitIDA+".json", host.ErrNotExist)
+		rec := rig.runs.recordFailure(t.Context(), rig.interactive.newInteractiveJob(unitVault, unitPathA), unitIDA+".json", host.ErrNotExist)
 		if rec.Failure != "" || len(rig.store.files) != 0 {
 			t.Errorf("rec=%+v files=%d, want nothing written on ErrNotExist", rec, len(rig.store.files))
 		}
@@ -323,7 +323,7 @@ func TestRecordFailureBranches(t *testing.T) {
 	t.Run("store read error returns empty record", func(t *testing.T) {
 		rig := newFakeRig(0)
 		rig.store.readErr = errors.New("store read error")
-		rec := rig.runner.recordFailure(t.Context(), rig.runner.newInteractiveJob(unitVault, unitPathA), unitIDA+".json", errors.New("boom"))
+		rec := rig.runs.recordFailure(t.Context(), rig.interactive.newInteractiveJob(unitVault, unitPathA), unitIDA+".json", errors.New("boom"))
 		if rec.Failure != "" {
 			t.Errorf("rec = %+v, want empty record on store read error", rec)
 		}
@@ -335,7 +335,7 @@ func TestRecordFailureBranches(t *testing.T) {
 		old.Errors = []resultcache.Problem{{Line: 1, Column: 1, Message: "old"}}
 		rig.setRecord(unitIDA+".json", old)
 
-		rec := rig.runner.recordFailure(t.Context(), rig.runner.newInteractiveJob(unitVault, unitPathA), unitIDA+".json", errors.New("boom"))
+		rec := rig.runs.recordFailure(t.Context(), rig.interactive.newInteractiveJob(unitVault, unitPathA), unitIDA+".json", errors.New("boom"))
 		if len(rec.Errors) != 0 || rec.Path != unitPathA || rec.StaleSince == nil || !rec.StaleSince.Equal(now) {
 			t.Errorf("rec = %+v, want reset record with stale set to now", rec)
 		}
@@ -347,13 +347,13 @@ func TestRecordFailureBranches(t *testing.T) {
 		good.ComputedAt = now.Add(-time.Hour)
 		rig.setRecord(unitIDA+".json", good)
 
-		first := rig.runner.recordFailure(t.Context(), rig.runner.newInteractiveJob(unitVault, unitPathA), unitIDA+".json", errors.New("first"))
+		first := rig.runs.recordFailure(t.Context(), rig.interactive.newInteractiveJob(unitVault, unitPathA), unitIDA+".json", errors.New("first"))
 		if first.StaleSince == nil || !first.StaleSince.Equal(now) {
 			t.Fatalf("first StaleSince = %v, want %v", first.StaleSince, now)
 		}
 
 		rig.clock.advance(5 * time.Minute)
-		second := rig.runner.recordFailure(t.Context(), rig.runner.newInteractiveJob(unitVault, unitPathA), unitIDA+".json", errors.New("second"))
+		second := rig.runs.recordFailure(t.Context(), rig.interactive.newInteractiveJob(unitVault, unitPathA), unitIDA+".json", errors.New("second"))
 		if second.StaleSince == nil || !second.StaleSince.Equal(now) {
 			t.Errorf("second StaleSince = %v, want preserved %v", second.StaleSince, now)
 		}
@@ -362,7 +362,7 @@ func TestRecordFailureBranches(t *testing.T) {
 	t.Run("store write error returns empty record", func(t *testing.T) {
 		rig := newFakeRig(0)
 		rig.store.writeErr = errors.New("write error")
-		rec := rig.runner.recordFailure(t.Context(), rig.runner.newInteractiveJob(unitVault, unitPathA), unitIDA+".json", errors.New("boom"))
+		rec := rig.runs.recordFailure(t.Context(), rig.interactive.newInteractiveJob(unitVault, unitPathA), unitIDA+".json", errors.New("boom"))
 		if rec.Failure != "" {
 			t.Errorf("rec = %+v, want empty record on store write error", rec)
 		}

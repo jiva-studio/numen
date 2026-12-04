@@ -159,14 +159,16 @@ func (r *recordingTasks) getFinishedIDs() []string {
 }
 
 type world struct {
-	vault    *hosttest.Vault
-	searches *searchtest.Searches
-	host     *countingSearch
-	tasks    *recordingTasks
-	clock    *clocktest.Fake
-	mu       sync.Mutex
-	settings refresh.Settings
-	runner   *refresh.Runner
+	vault       *hosttest.Vault
+	searches    *searchtest.Searches
+	host        *countingSearch
+	tasks       *recordingTasks
+	clock       *clocktest.Fake
+	mu          sync.Mutex
+	settings    refresh.Settings
+	batch       *refresh.Batch
+	interactive *refresh.Interactive
+	view        *refresh.View
 }
 
 func newWorld(t *testing.T, refreshMinutes int) *world {
@@ -186,12 +188,12 @@ func newWorld(t *testing.T, refreshMinutes int) *world {
 	w.setStorms(passage("Harbor/Gale.md", galeText, 0.9), passage("Logbooks/1911.md", mooringText, 0.6))
 	searches.SetAnswer(galesQuery, host.SearchState{Results: []host.SearchResult{passage("Harbor/Gale.md", galeText, 1)}, ScoreKind: "words"})
 	searches.SetAnswer(brokenQuery, host.SearchState{Errors: []host.SearchProblem{{Line: 1, Column: 20, Message: "Syntax error: unexpected end of input"}}})
-	w.runner = w.newRunner()
+	w.startRunner()
 	return w
 }
 
-func (w *world) newRunner() *refresh.Runner {
-	return refresh.New(refresh.Dependencies{Open: w.open, Tasks: w.tasks, Log: slog.Default(), Timer: w.clock}, w.getSettings, w.clock)
+func (w *world) startRunner() {
+	w.batch, w.interactive, w.view = refresh.New(refresh.Dependencies{Open: w.open, Tasks: w.tasks, Log: slog.Default(), Timer: w.clock}, w.getSettings, w.clock)
 }
 
 func (w *world) open(id domain.VaultID) refresh.Vault {
@@ -223,14 +225,14 @@ func (w *world) getStartCount() int {
 
 func (w *world) runDueSearches(t *testing.T) {
 	t.Helper()
-	if err := w.runner.RunDue(t.Context(), testVault); err != nil {
+	if err := w.batch.RunDue(t.Context(), testVault); err != nil {
 		t.Fatalf("RunDue = %v", err)
 	}
 }
 
 func (w *world) changeIndex(t *testing.T) {
 	t.Helper()
-	if err := w.runner.MarkStale(t.Context(), testVault); err != nil {
+	if err := w.batch.MarkStale(t.Context(), testVault); err != nil {
 		t.Fatalf("MarkStale = %v", err)
 	}
 	w.runDueSearches(t)
@@ -238,7 +240,7 @@ func (w *world) changeIndex(t *testing.T) {
 
 func (w *world) runNow(t *testing.T, notePath string) resultcache.Record {
 	t.Helper()
-	record, err := w.runner.RunNow(t.Context(), testVault, notePath)
+	record, err := w.interactive.RunNow(t.Context(), testVault, notePath)
 	if err != nil {
 		t.Fatalf("RunNow(%s) = %v", notePath, err)
 	}

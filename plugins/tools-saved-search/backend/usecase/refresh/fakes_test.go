@@ -288,15 +288,21 @@ func (t *fakeTasks) FinishTask(_ context.Context, id string) error {
 }
 
 type fakeRig struct {
-	notes    *fakeNotes
-	lookup   *fakeLookup
-	store    *fakeStore
-	search   *fakeSearch
-	tasks    *fakeTasks
-	log      *fakeLog
-	clock    *fakeClock
-	settings Settings
-	runner   *Runner
+	notes       *fakeNotes
+	lookup      *fakeLookup
+	store       *fakeStore
+	search      *fakeSearch
+	tasks       *fakeTasks
+	log         *fakeLog
+	clock       *fakeClock
+	settings    Settings
+	batch       *Batch
+	interactive *Interactive
+	view        *View
+	runs        *runner
+	locks       *vaultLocks
+	watchers    *watchers
+	timers      *timers
 }
 
 func newFakeRig(refreshMinutes int) *fakeRig {
@@ -310,7 +316,7 @@ func newFakeRig(refreshMinutes int) *fakeRig {
 		clock:    &fakeClock{now: getUnitTime()},
 		settings: Settings{RefreshMinutes: refreshMinutes},
 	}
-	rig.runner = New(Dependencies{
+	rig.batch, rig.interactive, rig.view = New(Dependencies{
 		Open: func(_ domain.VaultID) Vault {
 			return Vault{Notes: rig.notes, Lookup: rig.lookup, Search: rig.search, Store: rig.store}
 		},
@@ -318,7 +324,17 @@ func newFakeRig(refreshMinutes int) *fakeRig {
 		Log:   rig.log,
 		Timer: clock.System{},
 	}, func() Settings { return rig.settings }, rig.clock)
+	rig.runs = rig.batch.runs.(*runner)
+	rig.locks = rig.batch.locks.(*vaultLocks)
+	rig.watchers = rig.batch.watches.(*watchers)
+	rig.timers = rig.batch.timers.(*timers)
 	return rig
+}
+
+// wait returns when the runs the batch and the interactive runs started in the background have ended.
+func (r *fakeRig) wait() {
+	r.batch.Wait()
+	r.interactive.Wait()
 }
 
 func (r *fakeRig) setSearchNote(path, id, query string) {
