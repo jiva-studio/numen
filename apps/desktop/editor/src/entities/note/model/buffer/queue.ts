@@ -83,18 +83,19 @@ function createQueueTimers(dispatch: NoteQueueDeps['dispatch']) {
 export function createNoteQueue(deps: NoteQueueDeps) {
   const { api, dispatch, hasTab, resumeClosing } = deps
   const { startTimer, cancelTimer } = createQueueTimers(dispatch)
-  const flushWaiters = new Map<string, () => void>()
+  const flushWaiters = new Map<string, (() => void)[]>()
 
   const resolveFlush = (id: string): void => {
-    flushWaiters.get(id)?.()
+    const waiting = flushWaiters.get(id) ?? []
     // Stryker disable next-line CallExpression: a stale waiter is a resolved promise callback, and calling it again changes nothing
     flushWaiters.delete(id)
+    for (const isDone of waiting) isDone()
   }
 
   const flushPending = (id: string): Promise<void> =>
     new Promise((isDone) => {
       if (!hasTab(id)) return isDone()
-      flushWaiters.set(id, isDone)
+      flushWaiters.set(id, [...(flushWaiters.get(id) ?? []), isDone])
       dispatch(id, { kind: 'flush' })
     })
 
