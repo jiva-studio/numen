@@ -41,7 +41,7 @@ const (
 	MethodFetchFile                = "FetchFile"
 	MethodDropDownload             = "DropDownload"
 	MethodGetDownloads             = "GetDownloads"
-	MethodGetFetchProgress         = "GetFetchProgress"
+	MethodGetDownloadProgress      = "GetDownloadProgress"
 	MethodSuspend                  = "Suspend"
 	MethodResume                   = "Resume"
 )
@@ -297,14 +297,14 @@ type GetDownloadsResponse struct {
 	Downloads []Download `json:"downloads"`
 }
 
-// GetFetchProgressRequest asks how far the download of the file at Path of the vault has come.
-type GetFetchProgressRequest struct {
+// GetDownloadProgressRequest asks how far the download of the file at Path of the vault has come.
+type GetDownloadProgressRequest struct {
 	VaultID string `json:"vaultId"`
 	Path    string `json:"path"`
 }
 
-// GetFetchProgressResponse is how far a running download has come. IsKnown is false when none runs.
-type GetFetchProgressResponse struct {
+// GetDownloadProgressResponse is how far a running download has come. IsKnown is false when none runs.
+type GetDownloadProgressResponse struct {
 	IsKnown    bool  `json:"isKnown"`
 	BytesDone  int64 `json:"bytesDone"`
 	BytesTotal int64 `json:"bytesTotal"`
