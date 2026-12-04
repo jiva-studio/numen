@@ -1,17 +1,17 @@
 /**
  * The state of an open card model tab, which the tab hands the editor it draws.
  */
-import type { ComputedRef } from '../../types'
+import type { Recomputed } from './recomputed'
 import type { Half } from '../cards'
 import type { OpenNote } from '../buffer/types'
 import type { Marks } from '../marks'
 import type { BufferCardModel } from './cardModel'
 
 interface CardModelDataState {
-  readonly note: ComputedRef<OpenNote>
-  readonly cardModel: ComputedRef<BufferCardModel>
-  readonly marks: ComputedRef<Marks>
-  readonly errorMessage: ComputedRef<string>
+  readonly note: Recomputed<OpenNote>
+  readonly cardModel: Recomputed<BufferCardModel>
+  readonly marks: Recomputed<Marks>
+  readonly errorMessage: Recomputed<string>
 }
 
 interface CardModelFieldActions {

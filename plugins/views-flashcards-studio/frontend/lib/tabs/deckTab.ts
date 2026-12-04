@@ -1,7 +1,7 @@
 /**
  * The state of an open deck tab, which the tab hands the editor it draws.
  */
-import type { ComputedRef } from '../../types'
+import type { Recomputed } from './recomputed'
 import type { OpenNote } from '../buffer/types'
 import type { Marks } from '../marks'
 import type { DeckCard, DeckSection, CardModel } from '../cards'
@@ -22,18 +22,18 @@ export interface Choice {
 
 /** Reactive data state of an open deck tab. */
 interface DeckDataState {
-  readonly note: ComputedRef<OpenNote>
-  readonly deck: ComputedRef<BufferDeck>
-  readonly deckCards: ComputedRef<readonly DeckCard[]>
-  readonly sections: ComputedRef<readonly DeckSection[]>
-  readonly cardModels: ComputedRef<readonly CardModel[]>
-  readonly marks: ComputedRef<Marks>
-  readonly errorMessage: ComputedRef<string>
+  readonly note: Recomputed<OpenNote>
+  readonly deck: Recomputed<BufferDeck>
+  readonly deckCards: Recomputed<readonly DeckCard[]>
+  readonly sections: Recomputed<readonly DeckSection[]>
+  readonly cardModels: Recomputed<readonly CardModel[]>
+  readonly marks: Recomputed<Marks>
+  readonly errorMessage: Recomputed<string>
 }
 
 interface DeckScheduleState {
-  readonly scheduled: ComputedRef<DeckPreset>
-  readonly choices: ComputedRef<readonly Choice[]>
+  readonly scheduled: Recomputed<DeckPreset>
+  readonly choices: Recomputed<readonly Choice[]>
   setSchedule(preset: string): void
 }
 

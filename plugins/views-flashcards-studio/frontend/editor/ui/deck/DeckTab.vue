@@ -19,15 +19,17 @@ import type { DeckTabState } from '../../../lib/tabs'
 const props = defineProps<{ state: DeckTabState }>()
 
 /* --------------------------------- State ---------------------------------- */
-const { deckCards, marks, errorMessage, note, sections, cardModels } = props.state.data
-const { choices, scheduled } = props.state.schedule
+const { data, schedule } = props.state
 
 /** Validation errors against cards as reported by deck marks. */
-const validationErrors = computed(() => ({ at: marks.value.at, ['under']: marks.value.bySection }))
+const validationErrors = computed(() => ({
+  at: data.marks.value.at,
+  ['under']: data.marks.value.bySection,
+}))
 
 /* -------------------------------- Handlers -------------------------------- */
 function onChooseSchedule(path: string) {
-  props.state.schedule.setSchedule(path)
+  schedule.setSchedule(path)
 }
 
 function onAddCard(cardModel: string, section: string | null) {
@@ -69,7 +71,7 @@ function onTake() {
 /* -------------------------------- Helpers --------------------------------- */
 function buildBlankCard(cardModel: string) {
   return cardBlanks(
-    cardFields(cardModels.value.find((one) => one.name === cardModel)?.fields ?? []),
+    cardFields(data.cardModels.value.find((one) => one.name === cardModel)?.fields ?? []),
   )
 }
 </script>
@@ -77,26 +79,30 @@ function buildBlankCard(cardModel: string) {
 <template>
   <div class="deck-tab">
     <FileConflictPrompt
-      :error-message="errorMessage"
-      :conflict="parseFileConflict(note.state)"
+      :error-message="data.errorMessage.value"
+      :conflict="parseFileConflict(data.note.value.state)"
       :words="words"
       @keep="onKeep"
       @take="onTake"
     />
 
-    <ul v-if="marks.whole.length" class="caution wrong" :aria-label="words.problems">
-      <li v-for="(text, at) in marks.whole" :key="at">{{ text }}</li>
+    <ul v-if="data.marks.value.whole.length" class="caution wrong" :aria-label="words.problems">
+      <li v-for="(text, at) in data.marks.value.whole" :key="at">{{ text }}</li>
     </ul>
 
-    <DeckScheduleBar :scheduled="scheduled" :choices="choices" @choose="onChooseSchedule" />
+    <DeckScheduleBar
+      :scheduled="schedule.scheduled.value"
+      :choices="schedule.choices.value"
+      @choose="onChooseSchedule"
+    />
 
     <!-- The editor takes no input until the file is read. -->
-    <fieldset class="deck-tab__body" :disabled="!note.isRead">
+    <fieldset class="deck-tab__body" :disabled="!data.note.value.isRead">
       <DeckEditor
         class="deck-tab__grid"
-        :cards="deckCards"
-        :sections="sections"
-        :card-models="cardModels"
+        :cards="data.deckCards.value"
+        :sections="data.sections.value"
+        :card-models="data.cardModels.value"
         :name="words.deck"
         :wrong="validationErrors"
         @add="onAddCard"

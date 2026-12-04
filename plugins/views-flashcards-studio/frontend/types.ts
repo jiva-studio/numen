@@ -1,8 +1,5 @@
 import type { Result } from '@numen/plugin-sdk'
 
-/** A value the tab recomputes as its file changes, as the editor it draws reads it. */
-export type { ComputedRef } from 'vue'
-
 /** Where a deck, a card model or a preset was filed, or why none was made. */
 type CreateResult = Result<{ readonly path: string }, ErrorCode>
 
