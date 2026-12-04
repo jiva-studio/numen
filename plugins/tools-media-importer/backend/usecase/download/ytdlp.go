@@ -9,7 +9,6 @@ import (
 	"net/url"
 	"path"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -19,50 +18,48 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/ytdlp"
 )
 
+// ytDLP reads what a video site publishes with yt-dlp: the info of a video and its captions. It keeps
+// the info it read in files, for the copy and the captions to load instead of asking the site again.
 type ytDLP struct {
-	command           program
-	sound             program
-	runner            Runner
-	files             Files
-	paths             Paths
-	getVersion        func() string
-	probeTimeout      time.Duration
-	clock             Clock
-	infoMu            sync.Mutex
-	infoCache         map[string]savedInfo
-	maxSize           int64
-	sizeCheckInterval time.Duration
-}
-
-type savedInfo struct {
-	path   string
-	readAt time.Time
+	command      program
+	runner       Runner
+	files        Files
+	paths        Paths
+	getVersion   func() string
+	probeTimeout time.Duration
+	clock        Clock
+	info         *ytdlp.InfoFiles
 }
 
 const defaultProbeTimeout = 2 * time.Minute
 
-// infoLifetime stays well under the six hours after which YouTube stops serving the signed format URLs
-// that the saved info holds.
-const infoLifetime = time.Hour
-
-func newYtDLP(c fetch.Config, runner Runner, files Files, paths Paths) *ytDLP {
+// newYtDLP returns the reader of a video site and the copy of its media, which loads the info the reader
+// kept.
+func newYtDLP(c fetch.Config, runner Runner, files Files, paths Paths) (*ytDLP, *videoCopy) {
 	command := resolveProgram(c.Video, "yt-dlp", runner)
 	v := &ytDLP{
+		command:      command,
+		runner:       runner,
+		files:        files,
+		paths:        paths,
+		getVersion:   nil,
+		probeTimeout: defaultProbeTimeout,
+		clock:        clock.System{},
+		info:         ytdlp.NewInfoFiles(),
+	}
+	v.getVersion = sync.OnceValue(v.readVersion)
+	copies := &videoCopy{
 		command:           command,
 		sound:             resolveProgram(c.Sound, "ffmpeg", runner),
 		runner:            runner,
 		files:             files,
 		paths:             paths,
-		getVersion:        nil,
-		probeTimeout:      defaultProbeTimeout,
 		clock:             clock.System{},
-		infoMu:            sync.Mutex{},
-		infoCache:         make(map[string]savedInfo),
+		getTarget:         v.getTarget,
 		maxSize:           c.CopyMaxSize,
 		sizeCheckInterval: time.Second,
 	}
-	v.getVersion = sync.OnceValue(v.readVersion)
-	return v
+	return v, copies
 }
 
 func (v *ytDLP) CanHandle(target string) bool { return isVideoSite(target) && v.command.isPresent() }
@@ -85,7 +82,7 @@ func (v *ytDLP) readVersion() string {
 }
 
 func (v *ytDLP) readInfo(ctx context.Context, pos string) ([]byte, error) {
-	if saved, ok := v.getSavedInfo(pos); ok {
+	if saved, ok := v.info.Get(pos, v.clock.Now()); ok {
 		if raw, err := v.readFile(saved); err == nil {
 			return raw, nil
 		}
@@ -110,23 +107,7 @@ func (v *ytDLP) cacheInfo(pos string, output []byte) error {
 	if err != nil {
 		return err
 	}
-	now := v.clock.Now()
-	v.infoMu.Lock()
-	stale := v.takeStaleInfo(pos, now)
-	v.infoCache[pos] = savedInfo{path: saved, readAt: now}
-	v.infoMu.Unlock()
-	return v.deleteInfo(stale)
-}
-
-func (v *ytDLP) takeStaleInfo(pos string, now time.Time) []string {
-	var stale []string
-	for one, saved := range v.infoCache {
-		if one == pos || now.Sub(saved.readAt) >= infoLifetime {
-			stale = append(stale, saved.path)
-			delete(v.infoCache, one)
-		}
-	}
-	return stale
+	return v.deleteInfo(v.info.Put(pos, saved, v.clock.Now()))
 }
 
 func (v *ytDLP) deleteInfo(paths []string) error {
@@ -139,28 +120,11 @@ func (v *ytDLP) deleteInfo(paths []string) error {
 
 // Close deletes the info files it saved.
 func (v *ytDLP) Close() error {
-	v.infoMu.Lock()
-	saved := make([]string, 0, len(v.infoCache))
-	for _, one := range v.infoCache {
-		saved = append(saved, one.path)
-	}
-	clear(v.infoCache)
-	v.infoMu.Unlock()
-	return v.deleteInfo(saved)
-}
-
-func (v *ytDLP) getSavedInfo(pos string) (string, bool) {
-	v.infoMu.Lock()
-	saved, ok := v.infoCache[pos]
-	v.infoMu.Unlock()
-	if !ok || v.clock.Now().Sub(saved.readAt) >= infoLifetime {
-		return "", false
-	}
-	return saved.path, true
+	return v.deleteInfo(v.info.TakeAll())
 }
 
 func (v *ytDLP) getTarget(pos string) []string {
-	if saved, ok := v.getSavedInfo(pos); ok {
+	if saved, ok := v.info.Get(pos, v.clock.Now()); ok {
 		if err := v.files.CopyFile(saved, io.Discard); err == nil {
 			return []string{"--load-info-json", saved}
 		}
@@ -267,92 +231,6 @@ func getFormatArguments(media fetch.Media) []string {
 		return []string{"-f", soundFormat}
 	}
 	return []string{"-f", copyFormat, "--merge-output-format", "mp4"}
-}
-
-func (v *ytDLP) Download(ctx context.Context, target string, media fetch.Media, into io.Writer) (fetch.Copy, error) {
-	var result fetch.Copy
-	err := v.files.WithTempDir("numen-copy-", func(folder string) error {
-		combined, err := v.runDownload(ctx, folder, v.getDownloadArguments(folder, target, media))
-		if err != nil {
-			return err
-		}
-		entries, err := v.files.ReadDir(folder)
-		if err != nil {
-			return err
-		}
-		if len(entries) != 1 {
-			return getNoCopyError(combined)
-		}
-		name := v.paths.Join(folder, entries[0].Name)
-		if err := v.files.CopyFile(name, into); err != nil {
-			return err
-		}
-		result = fetch.Copy{MediaType: getMediaType(entries[0].Name), Extension: path.Ext(entries[0].Name)}
-		return nil
-	})
-	if err != nil {
-		return fetch.Copy{}, err
-	}
-	return result, nil
-}
-
-func (v *ytDLP) getDownloadArguments(folder, target string, media fetch.Media) []string {
-	arguments := append(getFormatArguments(media), "--no-playlist", "-o", v.paths.Join(folder, "copy.%(ext)s"))
-	if v.maxSize > 0 {
-		arguments = append(arguments, "--max-filesize", strconv.FormatInt(v.maxSize, 10))
-	}
-	arguments = append(arguments, v.getTarget(target)...)
-	if where := v.sound.getPath(); where != "" {
-		arguments = append([]string{"--ffmpeg-location", where}, arguments...)
-	}
-	return arguments
-}
-
-func (v *ytDLP) runDownload(ctx context.Context, folder string, arguments []string) (string, error) {
-	// --max-filesize alone lets through a live stream and a file whose size the site does not declare.
-	running, stop := context.WithCancelCause(ctx)
-	defer stop(nil)
-	var watching sync.WaitGroup
-	if v.maxSize > 0 {
-		watching.Go(func() { v.watchFileSize(running, folder, stop) })
-	}
-	_, combined, err := v.runner.Run(running, v.command.command, v.command.env, nil, arguments...)
-	stop(nil)
-	watching.Wait()
-	if err == nil {
-		return combined, nil
-	}
-	if cause := context.Cause(running); errors.Is(cause, fetch.ErrTooLarge) {
-		return combined, cause
-	}
-	if ctxErr := ctx.Err(); ctxErr != nil {
-		return combined, ctxErr
-	}
-	return combined, fmt.Errorf("%w: %s", err, getLastLine(combined))
-}
-
-func (v *ytDLP) watchFileSize(ctx context.Context, folder string, stop context.CancelCauseFunc) {
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-v.clock.StartTimer(v.sizeCheckInterval):
-			if size, err := v.getLargestFileSize(folder); err == nil && size > v.maxSize {
-				stop(fmt.Errorf("%w: %d bytes", fetch.ErrTooLarge, size))
-				return
-			}
-		}
-	}
-}
-
-func (v *ytDLP) getLargestFileSize(folder string) (int64, error) {
-	// The copy is one file; while yt-dlp merges, the video, the sound and the merged output sit side by side.
-	entries, err := v.files.ReadDir(folder)
-	var size int64
-	for _, entry := range entries {
-		size = max(size, entry.Size)
-	}
-	return size, err
 }
 
 func (v *ytDLP) readFile(name string) ([]byte, error) {
