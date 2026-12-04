@@ -673,7 +673,6 @@ describe('a save that failed', () => {
   })
 })
 
-
 describe('a note of a vault that is read only', () => {
   it('opens as read only and as one that is not, by what the window reports of its vault', async () => {
     const { core, files } = fake()
@@ -752,6 +751,36 @@ describe('reloading a note', () => {
     notes.reload('Heat.md', 'Cold.md')
     await settle()
     expect(notes.getOpenNote('Heat.md').body).toBe('second body')
+  })
+
+  it('drops a read of the previous note after a reload', async () => {
+    const { core, files } = fake()
+    files.set('Heat.md', 'first body')
+    files.set('Cold.md', 'second body')
+    const reads: { path: string; answer: () => void }[] = []
+    const notes = openNotes(
+      {
+        ...core,
+        read: (path) =>
+          new Promise((done) => {
+            reads.push({ path, answer: () => done(core.read(path)) })
+          }),
+      },
+      { limits: quick },
+    )
+    notes.open('tab', 'Heat.md')
+    await settle()
+    await notes.flushPending('tab')
+    notes.reload('tab', 'Cold.md')
+    await settle()
+    expect(reads.map((read) => read.path)).toEqual(['Heat.md', 'Cold.md'])
+
+    reads[1]!.answer()
+    await settle()
+    reads[0]!.answer()
+    await settle()
+
+    expect(notes.getOpenNote('tab')).toMatchObject({ path: 'Cold.md', body: 'second body' })
   })
 })
 
