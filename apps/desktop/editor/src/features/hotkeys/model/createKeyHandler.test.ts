@@ -1,5 +1,5 @@
 /** The keys of the window: the tabs take a key first, then the keybindings the plugins declare. */
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import {
   createPluginHost,
@@ -59,9 +59,10 @@ const setup = (keybindings: readonly DeclaredKeybinding[], takesKey = false) => 
     runCommand: vi.fn(),
     runWithValues: vi.fn(),
   }
+  const onKeyPress = vi.fn(() => takesKey)
   syncKeybindings(host.keybindings, ref(keybindings), ref([]))
   const onKeyDown = createKeyHandler({
-    windowTabs: { panes: { onKeyPress: () => takesKey } },
+    windowTabs: { panes: { onKeyPress } },
     runApp: createAppKeyRunner({ ...calls, getTarget: () => TARGET }),
     getTarget: () => TARGET,
     handleShortcut: (event, _getTarget, runApp) =>
@@ -81,7 +82,7 @@ const setup = (keybindings: readonly DeclaredKeybinding[], takesKey = false) => 
     onKeyDown(event)
     return event
   }
-  return { press, onKeyDown, ...calls }
+  return { press, onKeyDown, onKeyPress, ...calls }
 }
 
 describe('a key press', () => {
@@ -149,5 +150,67 @@ describe('the command a key is bound to', () => {
       kind: 'plex',
     })
     expect(one.runCommand).not.toHaveBeenCalled()
+  })
+})
+
+describe('a key press while a modal dialog is open', () => {
+  const openDialog = () => {
+    const dialog = document.createElement('div')
+    dialog.setAttribute('role', 'dialog')
+    dialog.setAttribute('aria-modal', 'true')
+    const answer = document.createElement('button')
+    answer.textContent = 'Delete'
+    dialog.append(answer)
+    document.body.append(dialog)
+    return { dialog, answer }
+  }
+
+  const pressOn = (one: ReturnType<typeof setup>, element: Element, init: KeyboardEventInit) => {
+    window.addEventListener('keydown', one.onKeyDown)
+    const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })
+    element.dispatchEvent(event)
+    window.removeEventListener('keydown', one.onKeyDown)
+    return event
+  }
+
+  afterEach(() => document.body.replaceChildren())
+
+  it('runs no hotkey while a modal dialog is open', () => {
+    const one = setup([bind('mod+w', COMMAND.closeTab)])
+    const { answer } = openDialog()
+
+    const event = pressOn(one, answer, { code: 'KeyW', ctrlKey: true })
+
+    expect(one.runCommand, 'Ctrl+W in the dialog closed the tab behind it').not.toHaveBeenCalled()
+    expect(event.defaultPrevented).toBe(false)
+  })
+
+  it('gives the tabs no key pressed inside a modal dialog', () => {
+    const one = setup([], true)
+    const { answer } = openDialog()
+
+    const event = pressOn(one, answer, { code: 'Digit3', key: '3' })
+
+    expect(one.onKeyPress, 'the tab behind the dialog took the key 3').not.toHaveBeenCalled()
+    expect(event.defaultPrevented).toBe(false)
+  })
+
+  it('opens no palette over a modal dialog', () => {
+    const one = setup([bind('mod+p', COMMAND.openCommands)])
+    openDialog()
+
+    pressOn(one, document.body, { code: 'KeyP', ctrlKey: true })
+
+    expect(one.toggleCommands, 'Ctrl+P opened the palette over the dialog').not.toHaveBeenCalled()
+  })
+
+  it('runs the hotkey again once the modal dialog is closed', () => {
+    const one = setup([bind('mod+w', COMMAND.closeTab)])
+    const { dialog } = openDialog()
+    dialog.remove()
+
+    pressOn(one, document.body, { code: 'KeyW', ctrlKey: true })
+
+    expect(one.runCommand).toHaveBeenCalledExactlyOnceWith(COMMAND.closeTab, TARGET)
   })
 })
