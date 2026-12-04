@@ -187,11 +187,9 @@ func (s *Store) DeleteKey(ctx context.Context, name string) error {
 		}
 	}
 	if s.dir != "" {
-		switch err := s.removeFromFile(ctx, name); {
-		case err == nil:
-			hasRemoved = true
-		case isUp && isFileLocked(err):
-		case !errors.Is(err, plugin.ErrNoKey):
+		isRemoved, err := s.deleteFromFile(ctx, name, isUp)
+		hasRemoved = hasRemoved || isRemoved
+		if err != nil {
 			failures = append(failures, err)
 		}
 	}
@@ -202,6 +200,17 @@ func (s *Store) DeleteKey(ctx context.Context, name string) error {
 		return fmt.Errorf("%w: %q", plugin.ErrNoKey, name)
 	}
 	return nil
+}
+
+func (s *Store) deleteFromFile(ctx context.Context, name string, isKeychainUp bool) (bool, error) {
+	switch err := s.removeFromFile(ctx, name); {
+	case err == nil:
+		return true, nil
+	case isKeychainUp && isFileLocked(err), errors.Is(err, plugin.ErrNoKey):
+		return false, nil
+	default:
+		return false, err
+	}
 }
 
 func (s *Store) isKeychainReachable(ctx context.Context) (bool, error) {
