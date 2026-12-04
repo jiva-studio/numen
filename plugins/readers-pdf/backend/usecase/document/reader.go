@@ -41,15 +41,16 @@ type Page struct {
 	Height float64
 }
 
-// GetPages returns the size of each page of the PDF file in the vault, in order.
-func (r *Reader) GetPages(ctx context.Context, vault domain.VaultID, path string) (pages []Page, err error) {
-	raw, _, err := r.getFiles(vault).Read(ctx, path)
+// GetPages returns the size of each page of the PDF file in the vault, in order, and the stat of the
+// bytes it read.
+func (r *Reader) GetPages(ctx context.Context, vault domain.VaultID, path string) (pages []Page, stat domain.FileStat, err error) {
+	raw, stat, err := r.getFiles(vault).Read(ctx, path)
 	if err != nil {
-		return nil, err
+		return nil, domain.FileStat{}, err
 	}
 	scan, err := r.workers.OpenBytes(raw)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrOpen, err)
+		return nil, domain.FileStat{}, fmt.Errorf("%w: %w", ErrOpen, err)
 	}
 	defer func() {
 		if closeErr := scan.Close(); closeErr != nil {
@@ -62,9 +63,9 @@ func (r *Reader) GetPages(ctx context.Context, vault domain.VaultID, path string
 	for i := range pageCount {
 		w, h, err := scan.GetPageSize(i)
 		if err != nil {
-			return nil, fmt.Errorf("%w: %w", ErrPageSize, err)
+			return nil, domain.FileStat{}, fmt.Errorf("%w: %w", ErrPageSize, err)
 		}
 		pages = append(pages, Page{Width: w, Height: h})
 	}
-	return pages, nil
+	return pages, stat, nil
 }
