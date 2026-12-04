@@ -93,7 +93,7 @@ func (s failingRecordWrite) SetKey(ctx context.Context, name, key string) error 
 	return s.fakeKeyStore.SetKey(ctx, name, key)
 }
 
-func TestGetIdentity_TakesTheKeysOfTheWinningForkWhenTheRecordHoldsTheKeysOfTheDiscardedRotation(t *testing.T) {
+func TestGetIdentity_UpdatesTheRecordKeysOfADiscardedForkToTheWinningFork(t *testing.T) {
 	t.Parallel()
 	clock := testsupport.NewClockAt(getNow())
 	device := newLinkDevice("Laptop", clock)
