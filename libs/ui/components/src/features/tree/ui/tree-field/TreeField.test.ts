@@ -122,22 +122,28 @@ describe('TreeField', () => {
     expect(wrapper.emitted('rename')).toBeUndefined()
   })
 
-  it.each(COMPOSING)('does not rename when Enter confirms a composition ($mark)', async ({ init }) => {
-    const wrapper = mount(TreeField, { props: { value: 'old-name.ts', name: 'File name' } })
+  it.each(COMPOSING)(
+    'does not rename when Enter confirms a composition ($mark)',
+    async ({ init }) => {
+      const wrapper = mount(TreeField, { props: { value: 'old-name.ts', name: 'File name' } })
 
-    await wrapper.find('input').setValue('会議.ts')
-    await wrapper.find('input').trigger('keydown', { key: 'Enter', ...init })
+      await wrapper.find('input').setValue('会議.ts')
+      await wrapper.find('input').trigger('keydown', { key: 'Enter', ...init })
 
-    expect(wrapper.emitted('rename')).toBeUndefined()
-  })
+      expect(wrapper.emitted('rename')).toBeUndefined()
+    },
+  )
 
-  it.each(COMPOSING)('keeps the rename open when Escape cancels a composition ($mark)', async ({ init }) => {
-    const wrapper = mount(TreeField, { props: { value: 'old-name.ts', name: 'File name' } })
+  it.each(COMPOSING)(
+    'keeps the rename open when Escape cancels a composition ($mark)',
+    async ({ init }) => {
+      const wrapper = mount(TreeField, { props: { value: 'old-name.ts', name: 'File name' } })
 
-    await wrapper.find('input').trigger('keydown', { key: 'Escape', ...init })
+      await wrapper.find('input').trigger('keydown', { key: 'Escape', ...init })
 
-    expect(wrapper.emitted('abandon')).toBeUndefined()
-  })
+      expect(wrapper.emitted('abandon')).toBeUndefined()
+    },
+  )
 
   it('emits blur when input loses focus', async () => {
     const wrapper = mount(TreeField, {

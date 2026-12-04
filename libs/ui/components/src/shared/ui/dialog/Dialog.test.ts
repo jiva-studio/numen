@@ -51,18 +51,28 @@ describe('Dialog', () => {
     expect(dialog.emitted('cancel')).toHaveLength(2)
   })
 
-  it.each(COMPOSING)('keeps the dialog open when Escape cancels a composition ($mark)', async ({ init }) => {
-    const dialog = mountDialog()
-    await getBody().get('input').trigger('keydown', { key: 'Escape', ...init })
-    expect(dialog.emitted('cancel')).toBeUndefined()
-  })
+  it.each(COMPOSING)(
+    'keeps the dialog open when Escape cancels a composition ($mark)',
+    async ({ init }) => {
+      const dialog = mountDialog()
+      await getBody()
+        .get('input')
+        .trigger('keydown', { key: 'Escape', ...init })
+      expect(dialog.emitted('cancel')).toBeUndefined()
+    },
+  )
 
-  it.each(COMPOSING)('keeps the dialog open when Escape on the page cancels a composition ($mark)', ({ init }) => {
-    const dialog = mountDialog()
-    ;(document.activeElement as HTMLElement).blur()
-    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, ...init }))
-    expect(dialog.emitted('cancel')).toBeUndefined()
-  })
+  it.each(COMPOSING)(
+    'keeps the dialog open when Escape on the page cancels a composition ($mark)',
+    ({ init }) => {
+      const dialog = mountDialog()
+      ;(document.activeElement as HTMLElement).blur()
+      document.body.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, ...init }),
+      )
+      expect(dialog.emitted('cancel')).toBeUndefined()
+    },
+  )
 
   it('emits cancel on Escape when the focus has fallen to the page', () => {
     const dialog = mountDialog()

@@ -420,14 +420,17 @@ describe('the Enter key', () => {
     expect(field.get('input').element.value).toBe('45')
   })
 
-  it.each(COMPOSING)('does not commit when Enter confirms a composition ($mark)', async ({ init }) => {
-    const field = mountField({ modelValue: 20 })
-    await field.get('input').setValue('45')
-    await field.get('input').trigger('keydown', { key: 'Enter', ...init })
-    await flushPromises()
+  it.each(COMPOSING)(
+    'does not commit when Enter confirms a composition ($mark)',
+    async ({ init }) => {
+      const field = mountField({ modelValue: 20 })
+      await field.get('input').setValue('45')
+      await field.get('input').trigger('keydown', { key: 'Enter', ...init })
+      await flushPromises()
 
-    expect(field.emitted('commit')).toBeUndefined()
-  })
+      expect(field.emitted('commit')).toBeUndefined()
+    },
+  )
 })
 
 describe('what a caller reaches the field by', () => {

@@ -234,12 +234,15 @@ describe('the keyboard', () => {
     expect(getActiveOptionIndex(list)).toBe(0)
   })
 
-  it.each(COMPOSING)('does not choose a row when Enter confirms a composition ($mark)', async ({ init }) => {
-    const list = mountList()
-    await press(list, 'ArrowDown')
-    await press(list, 'Enter', init)
-    expect(list.emitted('select')).toBeUndefined()
-  })
+  it.each(COMPOSING)(
+    'does not choose a row when Enter confirms a composition ($mark)',
+    async ({ init }) => {
+      const list = mountList()
+      await press(list, 'ArrowDown')
+      await press(list, 'Enter', init)
+      expect(list.emitted('select')).toBeUndefined()
+    },
+  )
 
   it('does nothing on Enter where there is no row', async () => {
     const list = mountList()

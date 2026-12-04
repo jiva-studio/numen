@@ -191,18 +191,26 @@ describe('usePaletteKeys', () => {
       expect(dismiss).toHaveBeenCalledOnce()
     })
 
-    it.each(COMPOSING)('does not run the row when Enter confirms a composition ($mark)', ({ init }) => {
-      const { active, press, tellChoice } = setUp({ isOpen: true })
-      active.goTo(0)
-      expect(press('Enter', init).defaultPrevented).toBe(false)
-      expect(tellChoice).not.toHaveBeenCalled()
-    })
+    it.each(COMPOSING)(
+      'does not run the row when Enter confirms a composition ($mark)',
+      ({ init }) => {
+        const { active, press, tellChoice } = setUp({ isOpen: true })
+        active.goTo(0)
+        const event = press('Enter', init)
+        expect(tellChoice).not.toHaveBeenCalled()
+        expect(event.defaultPrevented).toBe(false)
+      },
+    )
 
-    it.each(COMPOSING)('keeps the palette open when Escape cancels a composition ($mark)', ({ init }) => {
-      const { press, dismiss } = setUp({ isOpen: true })
-      expect(press('Escape', init).defaultPrevented).toBe(false)
-      expect(dismiss).not.toHaveBeenCalled()
-    })
+    it.each(COMPOSING)(
+      'keeps the palette open when Escape cancels a composition ($mark)',
+      ({ init }) => {
+        const { press, dismiss } = setUp({ isOpen: true })
+        const event = press('Escape', init)
+        expect(dismiss).not.toHaveBeenCalled()
+        expect(event.defaultPrevented).toBe(false)
+      },
+    )
 
     it('keep the keyboard in the field on Tab', () => {
       const { press, dismiss } = setUp({ isOpen: true })
