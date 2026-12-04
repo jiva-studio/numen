@@ -678,7 +678,7 @@ func TestReadShares_ExecuteAndReadRoot(t *testing.T) {
 		var k0 [32]byte
 		summary := domainshare.Summary{ShareRootID: shareID, VaultID: nil, HeadVersion: 1}
 		readRoot := func(env *shareEnv, summary domainshare.Summary) (domainshare.Root, error) {
-			return NewReadShares(env.deps).readRoot(t.Context(), summary, env.acc.chain, &ownedCache{rows: nil, isChanged: false})
+			return NewReadShares(env.deps).readRoot(t.Context(), summary, env.id.id, &ownedCache{rows: nil, isChanged: false})
 		}
 
 		t.Run("an uncached share at version 3 is read from version 0", func(t *testing.T) {

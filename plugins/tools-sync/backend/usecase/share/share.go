@@ -11,6 +11,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/trust"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
@@ -139,7 +140,7 @@ func (u *ReadShares) ReadRemote(ctx context.Context, remote []byte) ([]domainsha
 		if !bytes.Equal(summary.VaultID, remote) {
 			continue
 		}
-		root, err := u.readRoot(ctx, summary, own.Chain, cache)
+		root, err := u.readRoot(ctx, summary, own, cache)
 		if err != nil {
 			return nil, err
 		}
@@ -160,10 +161,10 @@ func getPhase(states []domainshare.Progress, id []byte) domainshare.Phase {
 	return domainshare.PhaseActive
 }
 
-func (u *ReadShares) readRoot(ctx context.Context, summary domainshare.Summary, ownChain []byte, cache *ownedCache) (domainshare.Root, error) {
+func (u *ReadShares) readRoot(ctx context.Context, summary domainshare.Summary, own session.Identity, cache *ownedCache) (domainshare.Root, error) {
 	position, isCached := u.readCachedPosition(ctx, cache, summary.ShareRootID)
 	if !isCached || position.Version != summary.HeadVersion {
-		followed, err := u.follow(ctx, summary.ShareRootID, ownChain, position, isCached)
+		followed, err := u.follow(ctx, summary.ShareRootID, own.Chain, position, isCached)
 		if err != nil {
 			return domainshare.Root{}, err
 		}
@@ -183,7 +184,7 @@ func (u *ReadShares) readRoot(ctx context.Context, summary domainshare.Summary, 
 	return domainshare.Root{
 		ID: summary.ShareRootID, VaultID: summary.VaultID, Folder: position.Folder, Epoch: position.Epoch, Keys: position.Keys,
 		Readers: position.Readers, Version: position.Version, HeadID: position.HeadID, IsClosed: summary.IsClosed || position.IsClosed,
-		Phase: domainshare.PhaseActive, Rotation: summary.Rotation,
+		Phase: domainshare.PhaseActive, Rotation: summary.Rotation, Account: domainshare.AccountEpochs{Key: position.KeyAccountEpoch, Device: own.KeyEpoch},
 	}, nil
 }
 
@@ -319,6 +320,14 @@ type draft struct {
 }
 
 func (b base) sign(ctx context.Context, vault domain.VaultID, id []byte, version uint64, prev [32]byte, d draft) (*domainshare.LogEntry, error) {
+	author, err := b.deps.Identity.GetPublicIdentity(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(d.body.Key) > 0 {
+		// Read before the body is sealed: the epoch of the keys that seal it is this one or a later one, never an earlier one.
+		d.body.AccountEpoch = author.KeyEpoch
+	}
 	d.body.At = b.deps.Clock.Now().UTC()
 	owner, err := d.body.Encode()
 	if err != nil {
@@ -333,10 +342,6 @@ func (b base) sign(ctx context.Context, vault domain.VaultID, id []byte, version
 		return nil, err
 	}
 	sealedShare, err := domainshare.SealBody(b.deps.Random, d.key, id, d.epoch, name)
-	if err != nil {
-		return nil, err
-	}
-	author, err := b.deps.Identity.GetPublicIdentity(ctx)
 	if err != nil {
 		return nil, err
 	}

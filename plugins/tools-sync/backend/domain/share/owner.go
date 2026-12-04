@@ -140,12 +140,14 @@ func (r Reader) GetCurrentBox(raw []byte) ([32]byte, error) {
 
 // OwnerBody is what the owner seals into a log entry for its own devices: the change of that entry only. CREATE holds
 // the folder and the key of epoch 0, ADD_READER the reader, REMOVE_READER and ROTATE the key of the new epoch, UPDATE
-// the folder, CLOSE only the time. Its size depends on no count of readers or epochs.
+// the folder, CLOSE only the time. Its size depends on no count of readers or epochs. AccountEpoch is the epoch of the account
+// keys of the device that sealed a body holding a key: a device of a later epoch finds the key held by a revoked device.
 type OwnerBody struct {
-	Folder string    `json:"folder,omitempty"`
-	Key    []byte    `json:"key,omitempty"`
-	Reader *Reader   `json:"reader,omitempty"`
-	At     time.Time `json:"at"`
+	Folder       string    `json:"folder,omitempty"`
+	Key          []byte    `json:"key,omitempty"`
+	Reader       *Reader   `json:"reader,omitempty"`
+	AccountEpoch uint32    `json:"accountEpoch,omitempty"`
+	At           time.Time `json:"at"`
 }
 
 // Encode returns the JSON of the body.
@@ -179,6 +181,14 @@ type Root struct {
 	IsClosed bool
 	Phase    Phase
 	Rotation RotationMark
+	Account  AccountEpochs
+}
+
+// AccountEpochs are the epoch of the account keys the current key of a share was sealed under, 0 for a key whose entry records none,
+// and the epoch of the account keys of this device. A device revoked since the key was sealed holds the key.
+type AccountEpochs struct {
+	Key    uint32
+	Device uint32
 }
 
 // RotationMark is the epoch of a share at which one of its readers revoked a device. The revoked device holds the key of that epoch,
@@ -188,9 +198,13 @@ type RotationMark struct {
 	IsSet bool
 }
 
-// IsRotationDue reports whether the key of the open share must be rotated: a reader revoked a device at the current epoch or later.
+// IsRotationDue reports whether the key of the open share must be rotated: a reader revoked a device at the current epoch or later, or
+// the owner revoked a device since the key was sealed.
 func (r Root) IsRotationDue() bool {
-	return r.Rotation.IsSet && !r.IsClosed && r.Epoch <= r.Rotation.Epoch
+	if r.IsClosed {
+		return false
+	}
+	return (r.Rotation.IsSet && r.Epoch <= r.Rotation.Epoch) || r.Account.Key < r.Account.Device
 }
 
 // GetKey returns the key of the current epoch.

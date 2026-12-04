@@ -11,7 +11,8 @@ import (
 
 var errNotDue = errors.New("the share needs no rotation")
 
-// RotateDueKey rotates the key of a share one of whose readers revoked a device.
+// RotateDueKey rotates the key of a share that a revoked device may hold: a reader revoked a device, or the owner revoked one since the
+// key was sealed.
 type RotateDueKey struct{ base }
 
 // NewRotateDueKey returns the use case over the dependencies.
