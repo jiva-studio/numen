@@ -5,9 +5,9 @@ import type { WindowClients } from '@/shared/api/clients'
 export type TextSaver = (options: SaveTextOptions) => Promise<SavedText | undefined>
 
 export const createTextSaver =
-  (folderDialog: WindowClients['folderDialog']): TextSaver =>
+  (fileDialog: WindowClients['fileDialog']): TextSaver =>
   async ({ title, fileName, content, extension }) => {
-    const answer = await folderDialog.saveTextFile({
+    const answer = await fileDialog.saveTextFile({
       title,
       fileName,
       content,

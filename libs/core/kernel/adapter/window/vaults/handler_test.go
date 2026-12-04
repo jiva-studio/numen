@@ -116,7 +116,7 @@ func (f *folders) getRequestedPaths() (string, string) {
 // and a client asking about them the way the window does.
 type onTheList struct {
 	client   numenv1connect.VaultsServiceClient
-	dialogs  numenv1connect.FolderDialogServiceClient
+	dialogs  numenv1connect.FileDialogServiceClient
 	registry *appstate.VaultRegistry
 	rows     *vaultRows
 	bin      *bin
@@ -179,7 +179,7 @@ func onAList(t *testing.T) *onTheList {
 	)
 	mux := http.NewServeMux()
 	mux.Handle(numenv1connect.NewVaultsServiceHandler(handler))
-	mux.Handle(numenv1connect.NewFolderDialogServiceHandler(&Dialog{chooseFolder: chooseFolder, saveText: picker.NewSaveText(f.dialog, filesystem.TextFiles{})}))
+	mux.Handle(numenv1connect.NewFileDialogServiceHandler(&Dialog{chooseFolder: chooseFolder, saveText: picker.NewSaveText(f.dialog, filesystem.TextFiles{})}))
 	server := httptest.NewUnstartedServer(mux)
 	server.EnableHTTP2 = true
 	server.StartTLS()
@@ -187,7 +187,7 @@ func onAList(t *testing.T) *onTheList {
 	t.Cleanup(server.Close)
 
 	f.client = numenv1connect.NewVaultsServiceClient(server.Client(), server.URL)
-	f.dialogs = numenv1connect.NewFolderDialogServiceClient(server.Client(), server.URL)
+	f.dialogs = numenv1connect.NewFileDialogServiceClient(server.Client(), server.URL)
 	return f
 }
 
@@ -642,7 +642,7 @@ func TestAnInstallationWithNoFolderDialogAnswersUnimplemented(t *testing.T) {
 	mux.Handle(numenv1connect.NewVaultsServiceHandler(NewHandler(f, nil, nil, nil, nil, nil)))
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
-	dialogs := numenv1connect.NewFolderDialogServiceClient(server.Client(), server.URL)
+	dialogs := numenv1connect.NewFileDialogServiceClient(server.Client(), server.URL)
 
 	_, err := dialogs.ChooseFolder(t.Context(), connect.NewRequest(&v1.ChooseFolderRequest{}))
 

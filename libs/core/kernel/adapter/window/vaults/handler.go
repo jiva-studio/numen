@@ -71,10 +71,10 @@ func NewRoute(handler *Handler, counted connect.HandlerOption) (string, http.Han
 	return numenv1connect.NewVaultsServiceHandler(handler, counted)
 }
 
-// NewDialogRoute is where the folder dialog service answers: its path and the handler of its calls. Each call
+// NewDialogRoute is where the file dialog service answers: its path and the handler of its calls. Each call
 // goes through counted. A build with no native folder dialog does not mount it, and a client gets Unimplemented.
 func NewDialogRoute(choose FolderChooser, save TextSaver, counted connect.HandlerOption) (string, http.Handler) {
-	return numenv1connect.NewFolderDialogServiceHandler(&Dialog{chooseFolder: choose, saveText: save}, counted)
+	return numenv1connect.NewFileDialogServiceHandler(&Dialog{chooseFolder: choose, saveText: save}, counted)
 }
 
 // ListVaults returns every vault of the installation. The active vault is

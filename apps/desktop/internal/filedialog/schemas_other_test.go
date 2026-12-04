@@ -1,6 +1,6 @@
 //go:build !linux
 
-package folderdialog
+package filedialog
 
 import "testing"
 

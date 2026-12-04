@@ -1,5 +1,5 @@
-// Package folderdialog shows the dialog in which the user picks a folder.
-package folderdialog
+// Package filedialog shows the dialogs in which the user picks a folder or a file.
+package filedialog
 
 import (
 	"context"

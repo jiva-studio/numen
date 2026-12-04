@@ -1,4 +1,4 @@
-package folderdialog
+package filedialog
 
 import (
 	"errors"
@@ -93,7 +93,7 @@ func TestChooseReturnsErrNoFolderDialogWithoutSchemasOnLinux(t *testing.T) {
 
 func TestChooseWhenApplicationNotStarted(t *testing.T) {
 	ensureSchemasForDialogTest(t)
-	_ = application.New(application.Options{Name: "folderdialog-test"})
+	_ = application.New(application.Options{Name: "filedialog-test"})
 
 	d := New(nil)
 	startDir := t.TempDir()

@@ -13,7 +13,7 @@ import (
 	"runtime"
 	"runtime/debug"
 
-	"github.com/jiva-studio/numen/apps/desktop/internal/folderdialog"
+	"github.com/jiva-studio/numen/apps/desktop/internal/filedialog"
 	"github.com/jiva-studio/numen/apps/desktop/internal/frame"
 	"github.com/jiva-studio/numen/apps/desktop/internal/platform"
 	"github.com/jiva-studio/numen/apps/desktop/internal/shutdown"
@@ -147,7 +147,7 @@ func run(cfg container.Config, services platform.Installation, vault string, sca
 		return err
 	}
 
-	if err := folderdialog.SetSchemasDir(); err != nil {
+	if err := filedialog.SetSchemasDir(); err != nil {
 		return err
 	}
 
@@ -322,7 +322,7 @@ type windowHooks struct {
 type windowFrame struct {
 	window *application.WebviewWindow
 	opened *editor.Installation
-	dialog *folderdialog.Dialog
+	dialog *filedialog.Dialog
 	detach func(tab windowdomain.DetachedTab) error
 }
 
@@ -387,7 +387,7 @@ func connectWindow(
 	frame *windowFrame, hooks windowHooks,
 ) {
 	*frame = windowFrame{
-		window: window, opened: opened, dialog: folderdialog.New(window),
+		window: window, opened: opened, dialog: filedialog.New(window),
 		detach: func(tab windowdomain.DetachedTab) error { return detachTab(ctx, app, opened, hooks, tab) },
 	}
 

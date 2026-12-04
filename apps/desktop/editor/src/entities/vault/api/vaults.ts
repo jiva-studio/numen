@@ -56,15 +56,15 @@ const mapNoValue = (from: { error?: WireErrorCodeValue | undefined }): VaultActi
 
 /**
  * The vaults this installation holds over `vaultsService`, in the shape the window requests them, and
- * the folder dialog of this machine over `folderDialog`.
+ * the folder dialog of this machine over `fileDialog`.
  */
 export const createVaults = (
   vaultsService: WindowClients['vaultsService'],
-  folderDialog: WindowClients['folderDialog'],
+  fileDialog: WindowClients['fileDialog'],
 ): Vaults => ({
   list: async () => (await vaultsService.listVaults({})).vaults.map(mapVault),
   choose: async (title) => {
-    const answer = await folderDialog.chooseFolder({ title, startFolder: '' })
+    const answer = await fileDialog.chooseFolder({ title, startFolder: '' })
     return answer.isChosen ? answer.path : ''
   },
   add: async (path, called) => mapVaultResult(await vaultsService.addVault({ path, name: called })),

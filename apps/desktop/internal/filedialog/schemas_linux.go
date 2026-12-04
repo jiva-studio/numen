@@ -1,4 +1,4 @@
-package folderdialog
+package filedialog
 
 import (
 	"os"

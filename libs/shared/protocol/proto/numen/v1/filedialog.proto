@@ -4,8 +4,8 @@ package numen.v1;
 
 option go_package = "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1";
 
-// FolderDialogService is this machine's own folder dialog, in front of the person using the window.
-service FolderDialogService {
+// FileDialogService is this machine's own file and folder dialogs, in front of the person using the window.
+service FileDialogService {
   // ChooseFolder puts this machine's own folder dialog in front of the person
   // and answers with the folder they chose. A person who closes the dialog has
   // chosen nothing, and the answer says so.
