@@ -60,6 +60,10 @@ func (w *stubWorker) RenderPageInDPI(req *requests.RenderPageInDPI) (*responses.
 	}, nil
 }
 
+func (w *stubWorker) GetPageSizeInPixels(*requests.GetPageSizeInPixels) (*responses.GetPageSizeInPixels, error) {
+	return &responses.GetPageSizeInPixels{Page: 0, Width: 1, Height: 1, PointToPixelRatio: 1}, nil
+}
+
 func (w *stubWorker) Close() error {
 	return w.closeErr
 }

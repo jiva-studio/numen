@@ -3,11 +3,16 @@ package document_test
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
+	"fmt"
+	"hash/crc32"
 	"image"
 	"image/png"
 	"io"
 	"os"
+	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/wasm"
@@ -143,6 +148,81 @@ func TestOpenRejectsInvalidBytes(t *testing.T) {
 		if path == "c.png" && !errors.Is(err, image.ErrFormat) {
 			t.Errorf("invalid image error = %v, want image.ErrFormat", err)
 		}
+	}
+}
+
+func declareImageSize(t *testing.T, width, height uint32) []byte {
+	t.Helper()
+	var raw bytes.Buffer
+	if err := png.Encode(&raw, image.NewGray(image.Rect(0, 0, 1, 1))); err != nil {
+		t.Fatal(err)
+	}
+	out := raw.Bytes()
+	const chunk = 8 + 4 // the PNG signature, then the length of the header chunk
+	binary.BigEndian.PutUint32(out[chunk+4:], width)
+	binary.BigEndian.PutUint32(out[chunk+8:], height)
+	binary.BigEndian.PutUint32(out[chunk+4+13:], crc32.ChecksumIEEE(out[chunk:chunk+4+13]))
+	return out
+}
+
+func TestOpenRefusesAnImageOverThePixelLimit(t *testing.T) {
+	reader := newReader(t)
+	raw := declareImageSize(t, 60000, 60000)
+
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	_, err := reader.Open("scans/poster.png", raw)
+	runtime.ReadMemStats(&after)
+
+	if !errors.Is(err, document.ErrUnreadable) {
+		t.Errorf("a PNG declaring 60000 x 60000 pixels opened with %v, want ErrUnreadable", err)
+	}
+	const allowed = 64 << 20
+	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > allowed {
+		t.Errorf("opening a PNG of %d bytes declaring 60000 x 60000 pixels allocated %d MB, want at most %d MB",
+			len(raw), allocated>>20, allowed>>20)
+	}
+}
+
+func pdfOfOnePage(side int) []byte {
+	objects := []string{
+		"<< /Type /Catalog /Pages 2 0 R >>",
+		"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+		fmt.Sprintf("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %d %d] >>", side, side),
+	}
+	var out strings.Builder
+	out.WriteString("%PDF-1.4\n")
+	offsets := make([]int, 0, len(objects))
+	for number, body := range objects {
+		offsets = append(offsets, out.Len())
+		fmt.Fprintf(&out, "%d 0 obj\n%s\nendobj\n", number+1, body)
+	}
+	table := out.Len()
+	fmt.Fprintf(&out, "xref\n0 %d\n0000000000 65535 f \n", len(objects)+1)
+	for _, offset := range offsets {
+		fmt.Fprintf(&out, "%010d 00000 n \n", offset)
+	}
+	fmt.Fprintf(&out, "trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n", len(objects)+1, table)
+	return []byte(out.String())
+}
+
+func TestRenderPageShrinksOrRefusesAPageOverThePixelLimit(t *testing.T) {
+	const allowed = 128 << 20
+	for _, side := range []int{3000, 14400} {
+		t.Run(fmt.Sprint(side), func(t *testing.T) {
+			doc := open(t, "books/atlas.pdf", pdfOfOnePage(side))
+
+			page, err := doc.RenderPage(0, 300)
+			if err != nil {
+				if !errors.Is(err, document.ErrUnreadable) {
+					t.Fatalf("a page of %d points at 300 DPI failed with %v, want ErrUnreadable or a smaller drawing", side, err)
+				}
+				return
+			}
+			if size := page.Bounds().Size(); size.X*size.Y > allowed {
+				t.Errorf("a page of %d points at 300 DPI was drawn as %v, want at most %d pixels", side, size, allowed)
+			}
+		})
 	}
 }
 
