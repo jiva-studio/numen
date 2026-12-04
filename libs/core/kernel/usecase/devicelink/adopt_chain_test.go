@@ -21,7 +21,7 @@ func (failingChainWrite) Write(context.Context, []byte) error { return errDiskFu
 
 func rotateWithRecoveryKey(tb testing.TB, recovery identitylib.RecoveryKey, base identitylib.Chain) identitylib.Chain {
 	tb.Helper()
-	current, err := recovery.UnwrapAccountKeys(base.WrappedForRecovery())
+	current, err := recovery.UnwrapAccountKeys(base.GetKeyHistory().WrappedForRecovery())
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestAdoptChain_KeepsAUsableIdentityWhenTheChainWriteFails(t *testing.T) {
 	if err := device.adopt().Execute(t.Context(), rotated.Bytes()); err != nil {
 		t.Fatalf("second AdoptChain() = %v", err)
 	}
-	if adopted, err := device.get().Execute(t.Context()); err != nil || adopted.KeyEpoch != rotated.Epoch() {
-		t.Errorf("GetIdentity() after the second adoption = %+v, %v, want key epoch %d", adopted, err, rotated.Epoch())
+	if adopted, err := device.get().Execute(t.Context()); err != nil || adopted.KeyEpoch != rotated.GetKeyHistory().Epoch() {
+		t.Errorf("GetIdentity() after the second adoption = %+v, %v, want key epoch %d", adopted, err, rotated.GetKeyHistory().Epoch())
 	}
 }

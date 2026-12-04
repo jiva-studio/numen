@@ -159,8 +159,8 @@ func TestCompleteRestore_RotatesTheKeysSoTheKeysWrappedForTheWordsAreNotInUse(t 
 		t.Errorf("epoch = %d, want %d with new account keys", after.GetKeyHistory().Epoch(), before.GetKeyHistory().Epoch()+1)
 	}
 	state, err := phone.stored.ReadState(t.Context())
-	if err != nil || len(state.Chain.ListDevices()) != 2 {
-		t.Errorf("devices = %+v, error = %v, want both devices in the chain for the person to check", state.Chain.ListDevices(), err)
+	if err != nil || len(state.Chain.GetRoster().ListActive()) != 2 {
+		t.Errorf("devices = %+v, error = %v, want both devices in the chain for the person to check", state.Chain.GetRoster().ListActive(), err)
 	}
 }
 

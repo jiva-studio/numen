@@ -49,15 +49,15 @@ func TestGetIdentity_UpdatesTheRecordKeysOfADiscardedForkToTheWinningFork(t *tes
 	device.deps = healthy
 
 	loaded, err := device.get().Execute(t.Context())
-	if err != nil || loaded.KeyEpoch != winner.Epoch() {
-		t.Fatalf("GetIdentity() with the winning fork and the record of the discarded rotation = %+v, %v, want key epoch %d", loaded, err, winner.Epoch())
+	if err != nil || loaded.KeyEpoch != winner.GetKeyHistory().Epoch() {
+		t.Fatalf("GetIdentity() with the winning fork and the record of the discarded rotation = %+v, %v, want key epoch %d", loaded, err, winner.GetKeyHistory().Epoch())
 	}
 	record := device.readRecord(t)
 	held, err := record.Device.UnwrapAccountKeys(record.Wrapped)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if held.BoxPublicKey() != winner.AccountBoxKey() {
+	if held.BoxPublicKey() != winner.GetKeyHistory().AccountBoxKey() {
 		t.Error("the record still holds the account keys of the discarded rotation, want the keys the winning fork wrapped for the device")
 	}
 	if err := adoptChain(t.Context(), device.stored(), winner.Bytes()); err != nil {
