@@ -3,6 +3,7 @@ package windowsession
 import (
 	"context"
 	"errors"
+	"runtime"
 	"testing"
 	"time"
 )
@@ -127,21 +128,22 @@ func TestACloseFlushEndsAtTheCloseTimeoutWhenAPageDoesNotAnswer(t *testing.T) {
 	}
 }
 
-func TestCloseRequestsAfterAPanickingFlushRunTheirOwn(t *testing.T) {
+func TestCloseRequestsAfterAnAbandonedFlushRunTheirOwn(t *testing.T) {
 	var requests CloseRequests
-	func() {
-		defer func() {
-			if recover() == nil {
-				t.Fatal("the flush did not panic")
-			}
-		}()
-		requests.flush(t.Context(), true, func(context.Context) bool { panic("page flush failed") })
+	abandoned := make(chan struct{})
+	go func() {
+		defer close(abandoned)
+		requests.flush(t.Context(), true, func(context.Context) bool {
+			runtime.Goexit()
+			return true
+		})
 	}()
+	<-abandoned
 
 	next := startFlush(t, func(ctx context.Context) bool {
 		return requests.flush(ctx, true, func(context.Context) bool { return true })
 	})
 	if !receiveFlush(t, next) {
-		t.Error("the close request after a panicking flush was not flushed")
+		t.Error("the close request after an abandoned flush was not flushed")
 	}
 }

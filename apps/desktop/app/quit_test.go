@@ -453,7 +453,7 @@ func (contextVault) FlushPending(ctx context.Context) bool         { return ctx.
 func (contextVault) FlushPendingKeepOpen(ctx context.Context) bool { return ctx.Err() == nil }
 func (contextVault) CanQuit() bool                                 { return false }
 
-func TestWindowCloseFlushesAfterTheApplicationContextIsCancelled(t *testing.T) {
+func TestWindowCloseFlushesAfterTheApplicationContextIsCanceled(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
@@ -461,6 +461,6 @@ func TestWindowCloseFlushesAfterTheApplicationContextIsCancelled(t *testing.T) {
 		t.Error("a flushed vault was waited on for an answer")
 		return false
 	}, noRetry(t)) {
-		t.Fatal("the cancelled application context stopped the flush of the closing window")
+		t.Fatal("the canceled application context stopped the flush of the closing window")
 	}
 }
