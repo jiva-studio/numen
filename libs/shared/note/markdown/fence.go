@@ -33,7 +33,7 @@ func (f *Fence) IsCrossedByBytes(line []byte) bool { return updateFence(f, line)
 func (f *Fence) IsInside() bool { return f.mark != 0 }
 
 func updateFence[T string | []byte](f *Fence, line T) bool {
-	start, indent := getIndent(line, 0, 0)
+	start, indent := readIndent(line, 0, 0)
 	text := line[start:]
 	if f.mark != 0 {
 		mark, length, info, ok := readFence(text)
@@ -66,7 +66,7 @@ func (f *Fence) isBlockIndent(indent int) bool {
 	return indent <= maxBlockIndent || (f.list > 0 && indent >= f.list && indent-f.list <= maxBlockIndent)
 }
 
-func getIndent[T string | []byte](line T, from, column int) (int, int) {
+func readIndent[T string | []byte](line T, from, column int) (int, int) {
 	for ; from < len(line); from++ {
 		switch line[from] {
 		case ' ':
@@ -100,7 +100,7 @@ func readListMarker[T string | []byte](text T) (int, bool) {
 }
 
 func getContentColumn[T string | []byte](line T, markerEnd, markerColumn int) int {
-	start, column := getIndent(line, markerEnd, markerColumn)
+	start, column := readIndent(line, markerEnd, markerColumn)
 	if isBlank(line[start:]) || column-markerColumn > maxMarkerSpace {
 		return markerColumn + 1
 	}
