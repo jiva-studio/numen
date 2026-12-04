@@ -3,6 +3,7 @@ package answer_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -57,7 +58,8 @@ type toolCall struct {
 
 // fakeTools are two tools of the host: one that reads a note and one that fails.
 type fakeTools struct {
-	listErr error
+	noteText string
+	listErr  error
 	onList  func()
 	onCall  func()
 	called  []toolCall
@@ -83,6 +85,9 @@ func (f *fakeTools) CallTool(_ context.Context, name, arguments string, scope co
 	}
 	if name == "note_write" {
 		return conversation.ToolResult{Text: "error: the note is locked", IsError: true}
+	}
+	if f.noteText != "" {
+		return conversation.ToolResult{Text: f.noteText}
 	}
 	return conversation.ToolResult{Text: "result of " + name}
 }
@@ -628,6 +633,64 @@ func TestAClosedAnswererRejectsNewTasks(t *testing.T) {
 	_, _, err := run(t, answerer, &acp.TaskRequest{Prompt: "hi"})
 
 	assertUnavailable(t, err)
+}
+
+func TestGetMessagesKeepsTheHistoryWithinTheBudget(t *testing.T) {
+	const questions = 200
+	chat := &scriptedChat{}
+	for i := 1; i <= questions; i++ {
+		chat.replies = append(chat.replies, noteCallReply(fmt.Sprint("read-", i), "note_read", "Trips/Ferry.md"), textReply("It leaves at dawn."))
+	}
+	tools := &fakeTools{noteText: strings.Repeat("The ferry leaves the pier at dawn. ", 120)}
+	answerer, _ := newAnswerer(t, chat, tools)
+
+	for i := 1; i <= questions; i++ {
+		runTaskToEnd(t, answerer, &acp.TaskRequest{Prompt: fmt.Sprint("Question ", i, ": when does the ferry leave?"), Conversation: "ferry"})
+	}
+
+	half, last := chat.turns[questions-2].Messages, chat.turns[2*questions-2].Messages
+	if halfSize, lastSize := measureRequest(half), measureRequest(last); lastSize > halfSize+2*len(tools.noteText) {
+		t.Errorf("the request of question %d holds %d bytes and of question %d %d bytes: the history is sent without a bound", questions/2, halfSize, questions, lastSize)
+	}
+	assertWholeTurns(t, last, fmt.Sprint("Question ", questions, ":"))
+}
+
+func measureRequest(messages []conversation.Message) int {
+	size := 0
+	for _, message := range messages {
+		size += len(message.Text)
+		for _, call := range message.ToolCalls {
+			size += len(call.Arguments)
+		}
+	}
+	return size
+}
+
+func assertWholeTurns(t *testing.T, messages []conversation.Message, prompt string) {
+	t.Helper()
+	if messages[0].Role != "system" || messages[1].Role != "user" {
+		t.Errorf("the request starts with %s and %s, want the instructions and then a question", messages[0].Role, messages[1].Role)
+	}
+	if strings.HasPrefix(messages[1].Text, "Question 1:") {
+		t.Errorf("the request still holds the first question: the oldest turns are not left out")
+	}
+	if newest := messages[len(messages)-1]; newest.Role != "user" || !strings.HasPrefix(newest.Text, prompt) {
+		t.Errorf("the request ends with %+v, want the newest question", newest)
+	}
+	calls := map[string]int{}
+	for _, message := range messages {
+		for _, call := range message.ToolCalls {
+			calls[call.ID]++
+		}
+		if message.Role == "tool" {
+			calls[message.ToolCallID]--
+		}
+	}
+	for id, unanswered := range calls {
+		if unanswered != 0 {
+			t.Errorf("the tool call %s is sent without its result, or its result without the call", id)
+		}
+	}
 }
 
 func newFakeClock(start time.Time) *clocktest.Fake {
