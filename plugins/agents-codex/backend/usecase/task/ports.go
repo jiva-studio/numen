@@ -28,6 +28,15 @@ type ServedTools interface {
 	Close(ctx context.Context) error
 }
 
+// Runs gives each run a context that Close cancels and the folder the tasks run in, and keeps the
+// failures to stop serving the tools of a task for Close to return.
+type Runs interface {
+	Begin(ctx context.Context) (context.Context, func(), error)
+	GetDir() (string, error)
+	KeepError(err error)
+	Close() error
+}
+
 // Finder finds the Codex program on the machine.
 type Finder interface {
 	// Find returns the program: the custom path when it is runnable, else the program found on the
