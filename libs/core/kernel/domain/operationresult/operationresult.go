@@ -13,12 +13,11 @@ import (
 	"slices"
 )
 
-// OperationRerank is the operation whose results a rerank stage stores.
-const OperationRerank = "llm.rerank"
-
-// RerankRecipe is what makes two rerank scores of one text comparable: the connection by its type and
-// address, the version of the plugin that provides the type, the options of the row and the cut of a text.
+// RerankRecipe is what makes two rerank scores of one text comparable: the operation, the connection by its
+// type and address, the version of the plugin that provides the type, the options of the row and the cut of
+// a text.
 type RerankRecipe struct {
+	Operation        string
 	Fingerprint      string
 	ProviderVersion  string
 	Options          map[string]string
@@ -32,7 +31,7 @@ func GetRerankRecipeHash(r RerankRecipe) string {
 	for _, key := range slices.Sorted(maps.Keys(r.Options)) {
 		options = append(options, [2]string{key, r.Options[key]})
 	}
-	return getHash([]any{OperationRerank, r.Fingerprint, r.ProviderVersion, options, r.MaxRerankedBytes})
+	return getHash([]any{r.Operation, r.Fingerprint, r.ProviderVersion, options, r.MaxRerankedBytes})
 }
 
 // GetRerankInputHash returns the hex SHA-256 of the canonical JSON of the query, the instruction and the

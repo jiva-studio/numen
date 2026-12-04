@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { create, fromBinary, toBinary } from '@bufbuild/protobuf'
 import type { ConnectionCallOptions, ConnectionError, ConnectionHost } from '../../connections'
@@ -17,6 +19,14 @@ import {
   OPERATION_RERANK,
   ProfileSchema,
 } from './index'
+
+const APP_SETTINGS_FILE = fileURLToPath(
+  new URL('../../../../../core/kernel/adapter/settings/app.json', import.meta.url),
+)
+
+interface DeclaredSettings {
+  readonly settings: readonly { readonly key: string; readonly operations?: readonly string[] }[]
+}
 
 interface Asked {
   readonly operation: string
@@ -91,8 +101,10 @@ describe('the llm contract', () => {
     await expect(embed(host, { texts: ['quay', 'jetty'] })).rejects.toThrow('1 vectors for 2 texts')
   })
 
-  it('names the rerank operation as the Go contract does', () => {
-    expect(OPERATION_RERANK).toBe('llm.rerank')
+  it('names the rerank operation as the setting search.reranking of the core does', () => {
+    const declared = JSON.parse(readFileSync(APP_SETTINGS_FILE, 'utf8')) as DeclaredSettings
+    const reranking = declared.settings.find((setting) => setting.key === 'search.reranking')
+    expect(reranking?.operations).toStrictEqual([OPERATION_RERANK])
   })
 
   it('asks the profile in the background', async () => {

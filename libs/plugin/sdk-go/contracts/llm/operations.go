@@ -1,11 +1,13 @@
 package llm
 
+import "github.com/jiva-studio/numen/libs/shared/rerank"
+
 // The names of the operations of the contract.
 const (
 	OperationComplete  = "llm.complete"
 	OperationChat      = "llm.chat"
 	OperationEmbed     = "llm.embed"
-	OperationRerank    = "llm.rerank"
+	OperationRerank    = rerank.Operation
 	OperationProfile   = "llm.profile"
 	OperationModels    = "llm.models"
 	OperationReasoning = "llm.reasoning"
