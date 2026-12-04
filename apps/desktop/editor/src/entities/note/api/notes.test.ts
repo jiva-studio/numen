@@ -409,8 +409,8 @@ describe('a noteGraph', () => {
         second: 'Rota.md',
         role: 'child',
         type: '',
-        firstSide: { label: 'contains rota', marker: 'arrow', reason: '' },
-        secondSide: { label: 'part of', marker: null, reason: '' },
+        firstSide: { label: 'contains rota', marker: 'arrow', note: '' },
+        secondSide: { label: 'part of', marker: null, note: '' },
       },
     ])
   })

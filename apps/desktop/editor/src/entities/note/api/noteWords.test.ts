@@ -102,8 +102,8 @@ describe('mapNoteGraph', () => {
           second: 'Here.md',
           role: 'child',
           type: '',
-          firstSide: { label: 'holds', marker: 'arrow', reason: '' },
-          secondSide: { label: 'part of', marker: null, reason: '' },
+          firstSide: { label: 'holds', marker: 'arrow', note: '' },
+          secondSide: { label: 'part of', marker: null, note: '' },
         },
       ],
     })
