@@ -1,23 +1,10 @@
-import type {
-  ConnectionChange,
-  ConnectionDraft,
-  ConnectionFieldInfo,
-  ConnectionInfo,
-  ConnectionTypeInfo,
-  RowDraft,
-  RowOption,
-} from '@/entities/connection'
-import type { Result } from '@numen/result'
-import type { SelectChoice } from '../../../types'
-
-/*
- * The calls are written as function types: Vue reads an indexed method signature as its return
- * type and checks the prop for a Promise.
- */
+import type { ConnectionFieldInfo, RowDraft } from '@/entities/connection'
+import type { InstallationConnections, SelectChoice } from '../../../types'
 
 /**
  * What a row of a setting of rows is drawn from. A row of a setting that holds one row (isSingle) cannot be
- * moved or removed. types are the types the dialog of a new connection offers.
+ * moved or removed. connections answers the values of a row field and the types, creation and change of the
+ * dialog of a new connection.
  */
 export interface ConnectionRowEditorProps {
   row: RowDraft
@@ -31,13 +18,5 @@ export interface ConnectionRowEditorProps {
   isHeld: boolean
   isDragging: boolean
   isDropTarget: boolean
-  types: readonly ConnectionTypeInfo[]
-  create: (draft: ConnectionDraft) => Promise<Result<ConnectionInfo, string>>
-  update: (change: ConnectionChange) => Promise<Result<ConnectionInfo, string>>
-  listRowOptions?: (
-    connectionId: string,
-    field: string,
-    options: Readonly<Record<string, string>>,
-    operations: readonly string[],
-  ) => Promise<Result<readonly RowOption[], string>>
+  connections: InstallationConnections
 }
