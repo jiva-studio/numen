@@ -116,13 +116,13 @@ func (u *DetectMoves) findRemovals(
 
 func (u *DetectMoves) isGone(ctx context.Context, in transfer.ScanInput, sighted map[string]bool, record transfer.FileRecord) (bool, error) {
 	_, err := u.deps.Host.GetFiles(in.VaultID).StatFile(ctx, record.Path)
-	if errors.Is(err, host.ErrFileAbsent) {
-		return false, nil
-	}
 	// The record's own spelling has no sighting; on a case-insensitive file system a stat of it still finds the file
 	// renamed to another case, so a sighting of that other case means the record's name is gone.
-	if sighted[strings.ToLower(record.Path)] {
-		return true, nil
+	if err == nil {
+		return sighted[strings.ToLower(record.Path)], nil
+	}
+	if errors.Is(err, host.ErrFileAbsent) {
+		return false, nil
 	}
 	if errors.Is(err, host.ErrNotExist) || errors.Is(err, host.ErrIsFolder) {
 		return true, nil
