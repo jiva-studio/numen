@@ -31,16 +31,23 @@ type CountReviews struct {
 	logs      ports.LogStores
 	Cache     ports.ScheduleStore
 	Report    func(what string, err error)
-	schedules Schedules
+	schedules loggedSchedules
 	day       review.Day
 	now       ports.Clock
+}
+
+// loggedSchedules is where the answers of a log already read leave the cards of a vault, and the scheduler a
+// card of no preset is placed by.
+type loggedSchedules interface {
+	GetFromLog(ctx context.Context, v domain.Vault, log ReviewLog) (map[review.CardID]review.Schedule, error)
+	getAssigner() assigner
 }
 
 // NewCountReviews is what a vault's days are counted through: where its answers
 // are kept, where those answers have left each review card, where one day of
 // review gives way to the next, and what time it is.
 func NewCountReviews(
-	logs ports.LogStores, schedules Schedules, day review.Day, now ports.Clock,
+	logs ports.LogStores, schedules loggedSchedules, day review.Day, now ports.Clock,
 ) CountReviews {
 	return CountReviews{logs: logs, Cache: nil, Report: nil, schedules: schedules, day: day, now: now}
 }
@@ -62,9 +69,9 @@ func (u CountReviews) Execute(ctx context.Context, v domain.Vault) (ReviewCounts
 		// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="Streak is always overwritten from the day tallies before return."
 		out:        ReviewCounts{Days: make(map[string]review.Tally), Due: nil, Retained: nil, Streak: 0, Answered: 0},
 		countedIDs: make(map[string]bool),
-		coming:     u.schedules.scheduler != nil,
-		// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="ReviewCounter does not read Skipped from its internal ReviewLog."
-		log: ReviewLog{Answers: nil, getHistory: nil, Files: nil, Skipped: 0},
+		coming:     u.schedules.getAssigner().scheduler != nil,
+		answers:    nil,
+		files:      nil,
 	}
 	for _, file := range files {
 		if err := u.countFile(ctx, log, store, file, &run); err != nil {
@@ -72,14 +79,14 @@ func (u CountReviews) Execute(ctx context.Context, v domain.Vault) (ReviewCounts
 		}
 	}
 
-	// gomutants:disable-next-line STATEMENT_REMOVE reason="GetHistory computes the same ordered answers when the memoized function is nil."
-	run.log.getHistory = newHistory(run.log.Answers)
+	// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="The upcoming and retained cards do not read Skipped."
+	read := ReviewLog{Answers: run.answers, getHistory: newHistory(run.answers), Files: run.files, Skipped: 0}
 	u.remember(ctx, v, run.now)
 	run.out.Streak = review.CountStreak(u.day, run.out.Days, u.now.Now())
 
 	// The upcoming cards and the retained cards are both computed from the answers
 	// in the order they were given, so they are requested together.
-	due, retained, err := u.getDueAndRetained(ctx, v, run.log)
+	due, retained, err := u.getDueAndRetained(ctx, v, read)
 	if err != nil {
 		return ReviewCounts{}, err
 	}
@@ -95,7 +102,8 @@ type reviewCounter struct {
 	out        ReviewCounts
 	countedIDs map[string]bool
 	coming     bool
-	log        ReviewLog
+	answers    []review.Answer
+	files      []ports.Entry
 }
 
 func (u CountReviews) countFile(
@@ -123,8 +131,8 @@ func (u CountReviews) countFile(
 	}
 	run.now.Runs = append(run.now.Runs, one)
 	if didOpen && !ran.IsGone && !ran.IsUnreadable {
-		run.log.Answers = append(run.log.Answers, ran.Answers...)
-		run.log.Files = append(run.log.Files, ports.Entry{Run: file.Run, Size: ran.Size})
+		run.answers = append(run.answers, ran.Answers...)
+		run.files = append(run.files, ports.Entry{Run: file.Run, Size: ran.Size})
 	}
 
 	if !isRepeated(one.IDs, run.countedIDs) {
@@ -192,7 +200,8 @@ func (u CountReviews) getDueAndRetained(
 	ctx context.Context, v domain.Vault, target ReviewLog,
 ) (map[string]int, map[string]review.RecallTally, error) {
 	falls := make(map[string]int)
-	if u.schedules.scheduler == nil {
+	scheduler := u.schedules.getAssigner().scheduler
+	if scheduler == nil {
 		return falls, nil, nil
 	}
 
@@ -209,7 +218,7 @@ func (u CountReviews) getDueAndRetained(
 		}
 		falls[u.day.GetName(s.Due)]++
 	}
-	return falls, target.GetHistory().GetRetained(u.schedules.scheduler, u.day), nil
+	return falls, target.GetHistory().GetRetained(scheduler, u.day), nil
 }
 
 func (u CountReviews) readRememberedRuns(ctx context.Context, v domain.Vault) map[string]review.RunCache {
@@ -248,10 +257,15 @@ func (u CountReviews) remember(ctx context.Context, v domain.Vault, now review.C
 
 // GetReviewDays is the days of a vault that fall inside a stretch.
 type GetReviewDays struct {
-	counted CountReviews
+	counted reviewCounts
 }
 
-func NewGetReviewDays(counted CountReviews) GetReviewDays {
+// reviewCounts is how much of a vault was answered on each day.
+type reviewCounts interface {
+	Execute(ctx context.Context, v domain.Vault) (ReviewCounts, error)
+}
+
+func NewGetReviewDays(counted reviewCounts) GetReviewDays {
 	return GetReviewDays{counted: counted}
 }
 

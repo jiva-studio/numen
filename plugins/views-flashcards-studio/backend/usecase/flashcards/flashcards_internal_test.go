@@ -132,15 +132,6 @@ func (s stubNoteQueries) GetCardModels(context.Context, domain.VaultID) ([]ports
 	return nil, nil
 }
 
-type stubProblemQueries struct {
-	err      error
-	problems []domain.VaultProblem
-}
-
-func (s stubProblemQueries) ListParseProblems(_ context.Context, _ domain.VaultID) ([]domain.VaultProblem, error) {
-	return s.problems, s.err
-}
-
 type stubLogStores struct {
 	openErr error
 	store   ports.LogStore
@@ -201,14 +192,6 @@ func (s *stubScheduleStore) Write(_ context.Context, id domain.VaultID, data []b
 	}
 	s.data[id] = slices.Clone(data)
 	return nil
-}
-
-type stubAlgorithm struct{}
-
-func (stubAlgorithm) GetName() string { return "stub" }
-
-func (stubAlgorithm) CreateScheduler(retention float64) review.Scheduler {
-	return review.NewFSRSAt(retention)
 }
 
 func TestBudgetInternals(t *testing.T) {
@@ -488,42 +471,34 @@ func TestCardsDueInternalsAndErrors(t *testing.T) {
 		t.Fatalf("unexpected getCardsDue: %+v", presetDue)
 	}
 
-	uNoNotes := NewCountCardsDue(ListReviewCards{}, Schedules{}, presets.OpenReads{}, day, newFakeClock(now))
+	uNoNotes := NewCountCardsDue(ListReviewCards{}, nil, Schedules{}, presets.OpenReads{}, day, newFakeClock(now))
 	gotNoNotes, err := uNoNotes.getPresets(ctx, v, nil, bDue, dueMap, newMap)
 	if err != nil || len(gotNoNotes) != 1 || gotNoNotes[0].Decks != 0 {
 		t.Fatalf("expected getPresets without notes to return out directly, got %+v, %v", gotNoNotes, err)
 	}
 
-	uDeckErr := NewCountCardsDue(ListReviewCards{
-		notes: stubNoteQueries{pathsErr: map[domain.NoteType]error{format.TypeDeck: errBoom}},
-	}, Schedules{}, presets.OpenReads{}, day, newFakeClock(now))
+	uDeckErr := NewCountCardsDue(ListReviewCards{}, stubNoteQueries{pathsErr: map[domain.NoteType]error{format.TypeDeck: errBoom}}, Schedules{}, presets.OpenReads{}, day, newFakeClock(now))
 	if _, err := uDeckErr.getPresets(ctx, v, nil, bDue, dueMap, newMap); !errors.Is(err, errBoom) {
 		t.Fatalf("expected deck paths error from getPresets, got %v", err)
 	}
 
-	uForDeckErr := NewCountCardsDue(ListReviewCards{
-		notes: stubNoteQueries{paths: map[domain.NoteType][]string{format.TypeDeck: {"decks/A.md"}}},
-	}, Schedules{}, presets.OpenReads{}, day, newFakeClock(now))
+	uForDeckErr := NewCountCardsDue(ListReviewCards{}, stubNoteQueries{paths: map[domain.NoteType][]string{format.TypeDeck: {"decks/A.md"}}}, Schedules{}, presets.OpenReads{}, day, newFakeClock(now))
 	readsLinkErr := presets.NewOpenReads(presets.Config{Links: stubLinkQueries{linksErr: errBoom}}).Execute()
 	if _, err := uForDeckErr.getPresets(ctx, v, readsLinkErr, bDue, dueMap, newMap); !errors.Is(err, errBoom) {
 		t.Fatalf("expected GetForDeck error from getPresets, got %v", err)
 	}
 
-	uPresetPathsErr := NewCountCardsDue(ListReviewCards{
-		notes: stubNoteQueries{
-			paths:    map[domain.NoteType][]string{format.TypeDeck: nil},
-			pathsErr: map[domain.NoteType]error{format.TypePreset: errBoom},
-		},
+	uPresetPathsErr := NewCountCardsDue(ListReviewCards{}, stubNoteQueries{
+		paths:    map[domain.NoteType][]string{format.TypeDeck: nil},
+		pathsErr: map[domain.NoteType]error{format.TypePreset: errBoom},
 	}, Schedules{}, presets.OpenReads{}, day, newFakeClock(now))
 	if _, err := uPresetPathsErr.getPresets(ctx, v, presets.OpenReads{}.Execute(), bDue, dueMap, newMap); !errors.Is(err, errBoom) {
 		t.Fatalf("expected preset paths error from getPresets, got %v", err)
 	}
 
-	uPresetReadErr := NewCountCardsDue(ListReviewCards{
-		notes: stubNoteQueries{
-			paths: map[domain.NoteType][]string{
-				format.TypePreset: {"P.md", "Q.md"},
-			},
+	uPresetReadErr := NewCountCardsDue(ListReviewCards{}, stubNoteQueries{
+		paths: map[domain.NoteType][]string{
+			format.TypePreset: {"P.md", "Q.md"},
 		},
 	}, Schedules{}, presets.OpenReads{}, day, newFakeClock(now))
 	readsOpenErr := presets.NewOpenReads(presets.Config{Readers: stubVaultReaders{openErr: errBoom}, Now: newFakeClock(now)}).Execute()
@@ -546,10 +521,11 @@ func TestCardsDueInternalsAndErrors(t *testing.T) {
 		Day:     day,
 	})
 	sched := NewSchedules(env.Ports.Logs, review.NewFSRS(), day, rc, deckPresets)
-	dueUC := NewCountCardsDue(rc, sched, deckPresets, day, newFakeClock(now))
+	dueUC := NewCountCardsDue(rc, env.Queries, sched, deckPresets, day, newFakeClock(now))
 
 	if _, err := NewCountCardsDue(
 		NewListReviewCards(env.Ports.Readers, stubNoteQueries{hasErr: errBoom}, cards.NewRead(env.Ports.Readers, env.Queries)),
+		stubNoteQueries{hasErr: errBoom},
 		sched, deckPresets, day, newFakeClock(now),
 	).readInputs(ctx, v); !errors.Is(err, errBoom) {
 		t.Fatalf("expected reviewCards error in readInputs, got %v", err)
@@ -557,6 +533,7 @@ func TestCardsDueInternalsAndErrors(t *testing.T) {
 
 	if _, err := NewCountCardsDue(
 		rc,
+		env.Queries,
 		NewSchedules(stubLogStores{openErr: errBoom}, review.NewFSRS(), day, rc, deckPresets),
 		deckPresets, day, newFakeClock(now),
 	).readInputs(ctx, env.Vault); !errors.Is(err, errBoom) {
@@ -573,6 +550,7 @@ func TestCardsDueInternalsAndErrors(t *testing.T) {
 	})
 	if _, err := NewCountCardsDue(
 		rc,
+		env.Queries,
 		NewSchedules(env.Ports.Logs, review.NewFSRS(), day, rc, badPresets),
 		badPresets, day, newFakeClock(now),
 	).readInputs(ctx, env.Vault); !errors.Is(err, errBoom) {
@@ -594,7 +572,7 @@ func TestCardsDueInternalsAndErrors(t *testing.T) {
 		Now:     newFakeClock(now),
 	})
 	schedEmpty := NewSchedules(env.Ports.Logs, review.NewFSRS(), day, rcEmpty, presetsOpenFail)
-	if _, err := NewCountCardsDue(rcEmpty, schedEmpty, presetsOpenFail, day, newFakeClock(now)).Execute(ctx, env.Vault); !errors.Is(err, errBoom) {
+	if _, err := NewCountCardsDue(rcEmpty, notesWithBadPreset, schedEmpty, presetsOpenFail, day, newFakeClock(now)).Execute(ctx, env.Vault); !errors.Is(err, errBoom) {
 		t.Fatalf("expected getPresets error in CountCardsDue.Execute, got %v", err)
 	}
 	_ = dueUC
@@ -655,7 +633,7 @@ func TestCardsDueCancellationPaths(t *testing.T) {
 		},
 		cards.NewRead(stubVaultReaders{reader: stubVaultReader{}}, nil),
 	)
-	uCancelAfterRC := NewCountCardsDue(rcCancel, Schedules{}, presets.OpenReads{}, day, newFakeClock(now))
+	uCancelAfterRC := NewCountCardsDue(rcCancel, cancelingNoteQueries{stubNoteQueries: stubNoteQueries{has: true}, cancel: cancel1}, Schedules{}, presets.OpenReads{}, day, newFakeClock(now))
 	if _, err := uCancelAfterRC.readInputs(ctx1, v); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected context.Canceled after reviewCards.Execute, got %v", err)
 	}
@@ -671,7 +649,7 @@ func TestCardsDueCancellationPaths(t *testing.T) {
 		review.NewFSRS(), day, rcOk, presets.OpenReads{},
 	)
 	schedCancel.Cache = &cancelingScheduleStore{cancel: cancel2}
-	uCancelAfterSched := NewCountCardsDue(rcOk, schedCancel, presets.OpenReads{}, day, newFakeClock(now))
+	uCancelAfterSched := NewCountCardsDue(rcOk, stubNoteQueries{has: true}, schedCancel, presets.OpenReads{}, day, newFakeClock(now))
 	if _, err := uCancelAfterSched.readInputs(ctx2, v); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected context.Canceled after getSchedulesCached, got %v", err)
 	}
@@ -1420,35 +1398,6 @@ func TestUseCasesSchedulesAndSessionInternals(t *testing.T) {
 	now := time.Date(2026, 6, 10, 12, 0, 0, 0, time.UTC)
 	errBoom := errors.New("boom")
 
-	schedCache := &stubScheduleStore{}
-	dayCountCache := &stubScheduleStore{}
-	probs := stubProblemQueries{}
-	reviewSet, scheduleSet, countSet := NewUseCases(Config{
-		Schedules:         schedCache,
-		DayCounts:         dayCountCache,
-		Day:               review.Day{Starts: 3 * time.Hour, In: nil},
-		Now:               newFakeClock(now),
-		Cores:             4,
-		Scheduler:         stubAlgorithm{},
-		NewCardIDAssigner: func(IndexUpdate) ports.CardIDAssigner { return nil },
-	}, func(index IndexUpdate, day review.Day) (presets.UseCases, OpenPresetReads) {
-		cfg := presets.Config{Problems: probs, Index: index, Day: day, Now: newFakeClock(now)}
-		return presets.NewUseCases(cfg), presets.NewOpenReads(cfg)
-	})
-	if reviewSet.ReviewCards.Cores != 4 || scheduleSet.Curves.Cores != 4 {
-		t.Fatalf("expected Cores=4 propagated to ReviewCards and Curves, got %d, %d",
-			reviewSet.ReviewCards.Cores, scheduleSet.Curves.Cores)
-	}
-	if countSet.CardsDue.day.Starts != 3*time.Hour {
-		t.Fatalf("expected a day start of 3h, got %v", countSet.CardsDue.day.Starts)
-	}
-	if scheduleSet.Schedules.Cache != schedCache || countSet.Counted.Cache != dayCountCache {
-		t.Fatal("expected Schedules.Cache and Counted.Cache wired")
-	}
-	if scheduleSet.Schedules.GetScheduler == nil || scheduleSet.Curves.GetScheduler == nil || scheduleSet.Schedules.scheduler == nil {
-		t.Fatal("expected custom Scheduler wired to Schedules and Curves")
-	}
-
 	if keptVersion != 2 {
 		t.Fatalf("expected keptVersion == 2, got %d", keptVersion)
 	}
@@ -1459,8 +1408,8 @@ func TestUseCasesSchedulesAndSessionInternals(t *testing.T) {
 	loc := time.FixedZone("IST", 19800)
 	dayLoc := review.Day{Starts: 2 * time.Hour, In: loc}
 	sPlain := NewSchedules(stubLogStores{openErr: errBoom}, review.NewFSRS(), dayLoc, ListReviewCards{}, presets.OpenReads{})
-	if !strings.HasSuffix(sPlain.getDayStartMark(), "\tIST") {
-		t.Fatalf("expected timezone name in getDayStartMark, got %q", sPlain.getDayStartMark())
+	if !strings.HasSuffix(sPlain.getAssigner().getDayStartMark(), "\tIST") {
+		t.Fatalf("expected timezone name in getDayStartMark, got %q", sPlain.getAssigner().getDayStartMark())
 	}
 	if getMark([]string{"ab", "c"}) == getMark([]string{"a", "bc"}) {
 		t.Fatal("expected getMark newline separator to distinguish [ab,c] from [a,bc]")
@@ -1502,15 +1451,15 @@ func TestUseCasesSchedulesAndSessionInternals(t *testing.T) {
 		t.Fatalf("expected log.Read error in Schedules.Execute, got %v", err)
 	}
 
-	if got, err := sPlain.getAssignmentFrom(ctx, v, nil, nil); err != nil || got.mark == "" {
+	if got, err := sPlain.getAssigner().getAssignmentFrom(ctx, v, nil, nil); err != nil || got.mark == "" {
 		t.Fatalf("expected plain assignment when reads is nil, got %+v, %v", got, err)
 	}
-	if got, err := sPlain.getAssignmentFrom(ctx, v, presets.OpenReads{}.Execute(), nil); err != nil || got.mark == "" {
+	if got, err := sPlain.getAssigner().getAssignmentFrom(ctx, v, presets.OpenReads{}.Execute(), nil); err != nil || got.mark == "" {
 		t.Fatalf("expected plain assignment when reads.links is nil, got %+v, %v", got, err)
 	}
 	c1 := ReviewCard{ID: review.CardID{Card: "c1", Template: "T"}, Deck: "decks/A.md"}
 	c2 := ReviewCard{ID: review.CardID{Card: "c2", Template: "T"}, Deck: "decks/A.md"}
-	if _, err := sPlain.getAssignmentFrom(
+	if _, err := sPlain.getAssigner().getAssignmentFrom(
 		ctx, v, presets.NewOpenReads(presets.Config{Links: stubLinkQueries{linksErr: errBoom}}).Execute(), []ReviewCard{c1},
 	); !errors.Is(err, errBoom) {
 		t.Fatalf("expected GetForDeck error in getAssignmentFrom, got %v", err)
@@ -1535,7 +1484,7 @@ func TestUseCasesSchedulesAndSessionInternals(t *testing.T) {
 		Now: newFakeClock(now),
 	}).
 		Execute()
-	if _, err := sPlain.getAssignmentFrom(ctx, v, readsOnce, []ReviewCard{c1, c2}); err != nil {
+	if _, err := sPlain.getAssigner().getAssignmentFrom(ctx, v, readsOnce, []ReviewCard{c1, c2}); err != nil {
 		t.Fatal(err)
 	}
 	if readsCount != 1 {

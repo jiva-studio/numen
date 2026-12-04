@@ -177,7 +177,7 @@ func (s vaulted) newCountCardsDue(day review.Day) flashcards.CountCardsDue {
 
 func (s vaulted) newCountCardsDueAt(day review.Day, now ports.Clock) flashcards.CountCardsDue {
 	return flashcards.NewCountCardsDue(
-		s.standings, s.schedules, s.presets, day, now,
+		s.standings, s.notes, s.schedules, s.presets, day, now,
 	)
 }
 
@@ -1021,7 +1021,7 @@ func TestReviewsBudgetDividesAcrossDecksAndColdCacheSkipsExtraStat(t *testing.T)
 		Links:   flakyLinks,
 		Now:     vaulttest.NewClock(),
 	})
-	flakyDue := flashcards.NewCountCardsDue(s.standings, s.schedules, flakyPresets, getToday(), vaulttest.NewClock())
+	flakyDue := flashcards.NewCountCardsDue(s.standings, s.notes, s.schedules, flakyPresets, getToday(), vaulttest.NewClock())
 	if _, err := flakyDue.Execute(t.Context(), s.vault); err == nil {
 		t.Fatal("expected error from getAssignmentFrom when GetForDeck fails")
 	}

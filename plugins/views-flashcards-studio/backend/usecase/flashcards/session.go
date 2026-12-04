@@ -40,15 +40,23 @@ type SessionResult struct {
 // Session builds and orders the cards for a review session.
 type Session struct {
 	cardIDs     ports.CardIDAssigner
-	reviewCards ListReviewCards
-	schedules   Schedules
+	reviewCards reviewCardSource
+	schedules   todaySchedules
 	presets     OpenPresetReads
 	day         review.Day
 	now         ports.Clock
 }
 
+// todaySchedules is where a vault's answers leave its cards, read for the day a session or a count
+// stands in: the answers, the scheduler each card is placed by, and the schedules they come to.
+type todaySchedules interface {
+	readLog(ctx context.Context, v domain.Vault) (ReviewLog, error)
+	getAssigner() assigner
+	getSchedulesCached(ctx context.Context, v domain.Vault, target ReviewLog, asks assignment) map[review.CardID]review.Schedule
+}
+
 func NewSession(
-	cardIDs ports.CardIDAssigner, reviewCards ListReviewCards, schedules Schedules, presets OpenPresetReads,
+	cardIDs ports.CardIDAssigner, reviewCards reviewCardSource, schedules todaySchedules, presets OpenPresetReads,
 	day review.Day, now ports.Clock,
 ) Session {
 	return Session{
@@ -73,12 +81,13 @@ func (u Session) Execute(
 		return SessionResult{}, err
 	}
 
-	target, err := Log{Stores: u.schedules.logs, Entropy: nil}.Read(ctx, v)
+	target, err := u.schedules.readLog(ctx, v)
 	if err != nil {
 		return SessionResult{}, err
 	}
 	reads := u.presets.Execute()
-	asks, err := u.schedules.getAssignmentFrom(ctx, v, reads, reviewCards)
+	assign := u.schedules.getAssigner()
+	asks, err := assign.getAssignmentFrom(ctx, v, reads, reviewCards)
 	if err != nil {
 		return SessionResult{}, err
 	}
@@ -87,7 +96,7 @@ func (u Session) Execute(
 	now := u.now.Now()
 	day, err := getBudgets(ctx, v, budgetInputs{
 		reads: reads, day: u.day, reviewCards: reviewCards, schedules: schedules, log: target,
-		delta: u.schedules.scheduler, getScheduler: u.schedules.getScheduler, now: now,
+		delta: assign.scheduler, getScheduler: assign.getScheduler, now: now,
 	})
 	// gomutants:disable-next-line BRANCH_IF reason="PresetReads cache is already populated for all reviewCard decks by getAssignmentFrom."
 	if err != nil {

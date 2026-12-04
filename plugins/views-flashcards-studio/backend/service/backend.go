@@ -7,6 +7,7 @@ import (
 	"context"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/assembly"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/clock"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/hostclient"
@@ -26,7 +27,7 @@ type Config struct {
 	Scheduler ports.ScheduleAlgorithm
 }
 
-type flashReview = flashcards.UseCases[presetUseCases]
+type flashReview = assembly.UseCases[presetUseCases]
 
 // presetUseCases is the presets of one day of review: its reads, and the edits through its index update.
 type presetUseCases struct {
@@ -42,7 +43,7 @@ type Backend struct {
 	entropy ports.Entropy
 	cfg     Config
 	runs    *flashcards.RunRegistry
-	flash   *flashcards.Current[presetUseCases]
+	flash   *assembly.Current[presetUseCases]
 }
 
 // New makes the backend over the host's vault.
@@ -52,7 +53,7 @@ func New(cfg Config) *Backend {
 		vaultSession: &vaultSession{getHostVault: cfg.GetVault, notes: hostPorts.Notes}, ports: hostPorts,
 		now: cfg.Now, entropy: clock.Entropy{}, cfg: cfg, runs: flashcards.NewRunRegistry(), flash: nil,
 	}
-	b.flash = flashcards.NewCurrent(b.getFlashConfig(), b.newPresets)
+	b.flash = assembly.NewCurrent(b.getFlashConfig(), b.newPresets)
 	return b
 }
 
@@ -60,9 +61,9 @@ func (b *Backend) updateIndex(ctx context.Context, v domain.Vault, paths []strin
 	return b.getHostVault(v.ID).Index.Scan(ctx, paths)
 }
 
-func (b *Backend) getFlashConfig() flashcards.Config {
+func (b *Backend) getFlashConfig() assembly.Config {
 	c := b.getCardsConfig()
-	return flashcards.Config{
+	return assembly.Config{
 		Readers: c.Readers, Notes: b.ports.Notes, Cards: cards.NewRead(c.Readers, c.Links), NewCardIDAssigner: c.NewCardIDAssigner,
 		Index: b.updateIndex, Logs: b.ports.Logs, Schedules: b.ports.GetScheduleStore("schedules"), DayCounts: b.ports.GetScheduleStore("days"),
 		Report: hostclient.ReportError, Day: review.Day{Starts: 0, In: nil}, Now: b.now, Entropy: b.entropy, Runs: b.runs, Cores: b.cfg.Cores,
@@ -70,7 +71,7 @@ func (b *Backend) getFlashConfig() flashcards.Config {
 	}
 }
 
-func (b *Backend) newPresets(index flashcards.IndexUpdate, day review.Day) (presetUseCases, flashcards.OpenPresetReads) {
+func (b *Backend) newPresets(index assembly.IndexUpdate, day review.Day) (presetUseCases, flashcards.OpenPresetReads) {
 	cfg := presets.Config{Readers: b.ports.Readers, Writers: b.ports.Writers, Links: b.ports.Links, Notes: b.ports.Notes,
 		Problems: b.ports.Problems, Index: index, Now: b.now, Day: day, LinkWriter: b.getCardsConfig().NewLinkWriter(index)}
 	return presetUseCases{reads: presets.NewUseCases(cfg), edits: presets.NewEdits(cfg)}, presets.NewOpenReads(cfg)
