@@ -194,12 +194,21 @@ func (u Refresh) Execute(ctx context.Context, v domain.Vault, paths []string) (R
 		return u.notes.Save(ctx, v.ID, u.Cut.Execute(notes))
 	}}
 
-	edited, err := u.followMoves(ctx, v, reader, paths)
+	// A case-insensitive file system (APFS, NTFS) still stats Note.md after a
+	// rename to note.md; only a folder listing gives the name as stored. On a
+	// case-sensitive one both names of such a pair are listed, so none is renamed.
+	renamed, err := findCaseRenamed(ctx, reader, paths)
+	if err != nil {
+		return RefreshResult{}, fmt.Errorf("the renamed files of %s cannot be listed: %w", v.Name, err)
+	}
+	edited, err := u.followMoves(ctx, v, reader, paths, renamed)
 	if err != nil {
 		return RefreshResult{}, fmt.Errorf("the moved files of %s cannot be followed: %w", v.Name, err)
 	}
 	recorded := make(map[string]*ledgerEntry)
-	run := refreshRun{v: v, reader: reader, group: &group, recorded: recorded, edited: edited, res: &res}
+	run := refreshRun{
+		v: v, reader: reader, group: &group, recorded: recorded, edited: edited, renamed: renamed, res: &res,
+	}
 	for _, path := range paths {
 		if err := ctx.Err(); err != nil {
 			return res, err
@@ -240,11 +249,16 @@ type refreshRun struct {
 	group    *grouper
 	recorded map[string]*ledgerEntry
 	edited   map[string]bool
+	renamed  map[string]bool
 	res      *RefreshResult
 }
 
 func (u Refresh) refreshPath(ctx context.Context, run *refreshRun, path string) error {
 	v, reader, group, recorded, res := run.v, run.reader, run.group, run.recorded, run.res
+	if run.renamed[path] {
+		res.Removed = append(res.Removed, path)
+		return nil
+	}
 	ref, isNote := u.statNote(ctx, reader, path, res)
 	if !isNote {
 		return nil
@@ -338,8 +352,10 @@ func (u Refresh) dropSources(ctx context.Context, v domain.Vault, paths []string
 	return nil
 }
 
-func (u Refresh) followMoves(ctx context.Context, v domain.Vault, reader vaultport.VaultReader, paths []string) (map[string]bool, error) {
-	gone, present := splitGonePaths(ctx, reader, paths)
+func (u Refresh) followMoves(
+	ctx context.Context, v domain.Vault, reader vaultport.VaultReader, paths []string, renamed map[string]bool,
+) (map[string]bool, error) {
+	gone, present := splitGonePaths(ctx, reader, paths, renamed)
 	if len(gone) == 0 || len(present) == 0 {
 		return nil, nil
 	}
@@ -369,10 +385,16 @@ func (u Refresh) followMoves(ctx context.Context, v domain.Vault, reader vaultpo
 	return edited, nil
 }
 
-func splitGonePaths(ctx context.Context, reader vaultport.VaultReader, paths []string) ([]string, []domain.FileStat) {
+func splitGonePaths(
+	ctx context.Context, reader vaultport.VaultReader, paths []string, renamed map[string]bool,
+) ([]string, []domain.FileStat) {
 	var gone []string
 	var present []domain.FileStat
 	for _, path := range paths {
+		if renamed[path] {
+			gone = append(gone, path)
+			continue
+		}
 		ref, err := reader.StatFile(ctx, path)
 		// refreshPath reports a path that is not a note or cannot be read.
 		switch {
