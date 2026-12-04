@@ -82,21 +82,16 @@ type call[V any] struct {
 
 // Cache keeps keyed values of type V in memory and on disk.
 type Cache[V any] struct {
-	mu             sync.Mutex
-	diskMu         sync.Mutex
-	name           string
-	dir            string
-	ttl            time.Duration
-	failureBackoff time.Duration
-	timeout        time.Duration
-	isAsync        bool
-	isDiskEnabled  bool
-	clock          Clock
-	handleError    func(error)
-	entries        map[string]entry[V]
-	failed         map[string]bool
-	failedAt       map[string]time.Time
-	inFlight       map[string]*call[V]
+	mu          sync.Mutex
+	ttl         time.Duration
+	timeout     time.Duration
+	isAsync     bool
+	clock       Clock
+	handleError func(error)
+	entries     map[string]entry[V]
+	inFlight    map[string]*call[V]
+	failures    failureLog
+	disk        diskStore[V]
 }
 
 func New[V any](name string, opts ...Option) *Cache[V] {
@@ -111,19 +106,20 @@ func New[V any](name string, opts ...Option) *Cache[V] {
 		cfg.clock = clock.System{}
 	}
 	return &Cache[V]{
-		name:           name,
-		dir:            cfg.dir,
-		ttl:            cfg.ttl,
-		failureBackoff: cfg.failureBackoff,
-		timeout:        cfg.timeout,
-		isAsync:        cfg.isAsync,
-		isDiskEnabled:  cfg.isDiskEnabled,
-		clock:          cfg.clock,
-		handleError:    cfg.handleError,
-		entries:        make(map[string]entry[V]),
-		failed:         make(map[string]bool),
-		failedAt:       make(map[string]time.Time),
-		inFlight:       make(map[string]*call[V]),
+		ttl:         cfg.ttl,
+		timeout:     cfg.timeout,
+		isAsync:     cfg.isAsync,
+		clock:       cfg.clock,
+		handleError: cfg.handleError,
+		entries:     make(map[string]entry[V]),
+		inFlight:    make(map[string]*call[V]),
+		failures:    failureLog{backoff: cfg.failureBackoff, failedAt: make(map[string]time.Time)},
+		disk: diskStore[V]{
+			name:        name,
+			dir:         cfg.dir,
+			isEnabled:   cfg.isDiskEnabled,
+			handleError: cfg.handleError,
+		},
 	}
 }
 
@@ -147,12 +143,11 @@ func (c *Cache[V]) Put(key string, value V) {
 	c.mu.Lock()
 	c.ensureMapsLocked()
 	c.entries[key] = entry[V]{value: value, fetchedAt: now}
-	delete(c.failed, key)
-	delete(c.failedAt, key)
-	shouldWrite := c.shouldUseDiskLocked()
+	c.failures.clear(key)
+	shouldWrite := c.disk.isActive(c.isAsync)
 	c.mu.Unlock()
 	if shouldWrite {
-		c.writeDiskEntry(key, entry[V]{value: value, fetchedAt: now})
+		c.disk.write(key, entry[V]{value: value, fetchedAt: now})
 	}
 }
 
@@ -171,7 +166,7 @@ func (c *Cache[V]) Values() map[string]V {
 func (c *Cache[V]) HasFailed(key string) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.failed[key]
+	return c.failures.hasFailed(key)
 }
 
 // Get returns the cached value for key, loading it with load when absent or expired.
@@ -183,7 +178,7 @@ func (c *Cache[V]) Get(ctx context.Context, key string, load func(context.Contex
 		c.mu.Unlock()
 		return current.value, true, nil
 	}
-	if c.isBackingOffLocked(key) {
+	if c.failures.isBackingOff(key, c.getNowLocked()) {
 		c.mu.Unlock()
 		return current.value, found, nil
 	}
@@ -215,12 +210,6 @@ func (c *Cache[V]) ensureMapsLocked() {
 	if c.entries == nil {
 		c.entries = make(map[string]entry[V])
 	}
-	if c.failed == nil {
-		c.failed = make(map[string]bool)
-	}
-	if c.failedAt == nil {
-		c.failedAt = make(map[string]time.Time)
-	}
 	if c.inFlight == nil {
 		c.inFlight = make(map[string]*call[V])
 	}
@@ -231,20 +220,6 @@ func (c *Cache[V]) isFreshLocked(fetchedAt time.Time) bool {
 		return true
 	}
 	return c.getNowLocked().Sub(fetchedAt) < c.ttl
-}
-
-func (c *Cache[V]) isBackingOffLocked(key string) bool {
-	if c.failureBackoff <= 0 || !c.failed[key] {
-		return false
-	}
-	return c.getNowLocked().Sub(c.failedAt[key]) < c.failureBackoff
-}
-
-func (c *Cache[V]) shouldUseDiskLocked() bool {
-	if c.name == "" {
-		return false
-	}
-	return c.isAsync || c.isDiskEnabled || c.dir != ""
 }
 
 func (c *Cache[V]) getAsyncLocked(key string, current V, found bool, load func(context.Context) (V, error)) (V, bool) {
@@ -258,7 +233,7 @@ func (c *Cache[V]) getAsyncLocked(key string, current V, found bool, load func(c
 		var zero V
 		return zero, false
 	}
-	if c.shouldUseDiskLocked() {
+	if c.disk.isActive(c.isAsync) {
 		return c.loadDiskAndRefreshLocked(key, load)
 	}
 	c.enqueueAsyncLoadLocked(key, load)
@@ -269,7 +244,7 @@ func (c *Cache[V]) getAsyncLocked(key string, current V, found bool, load func(c
 
 func (c *Cache[V]) loadDiskAndRefreshLocked(key string, load func(context.Context) (V, error)) (V, bool) {
 	c.mu.Unlock()
-	stored, ok := c.readDiskEntry(key)
+	stored, ok := c.disk.read(key)
 	c.mu.Lock()
 	if ok {
 		if _, exists := c.entries[key]; !exists {
@@ -315,7 +290,7 @@ func (c *Cache[V]) getSyncLocked(ctx context.Context, key string, found bool, lo
 		c.mu.Unlock()
 		return waitInFlight(ctx, inflight)
 	}
-	if !found && c.shouldUseDiskLocked() {
+	if !found && c.disk.isActive(c.isAsync) {
 		return c.loadDiskOrFetchSyncLocked(ctx, key, load)
 	}
 	return c.startSyncLoadLocked(ctx, key, load)
@@ -323,7 +298,7 @@ func (c *Cache[V]) getSyncLocked(ctx context.Context, key string, found bool, lo
 
 func (c *Cache[V]) loadDiskOrFetchSyncLocked(ctx context.Context, key string, load func(context.Context) (V, error)) (V, bool, error) {
 	c.mu.Unlock()
-	stored, isStored := c.readDiskEntry(key)
+	stored, isStored := c.disk.read(key)
 	c.mu.Lock()
 	if isStored {
 		if _, exists := c.entries[key]; !exists {
@@ -377,18 +352,17 @@ func (c *Cache[V]) finishLoad(ctx context.Context, key string, inflight *call[V]
 	if err == nil {
 		// The value is written before it is visible, so a reader that sees it finds it on disk.
 		c.mu.Lock()
-		shouldWrite := c.shouldUseDiskLocked()
+		shouldWrite := c.disk.isActive(c.isAsync)
 		c.mu.Unlock()
 		if shouldWrite {
-			c.writeDiskEntry(key, entry[V]{value: val, fetchedAt: now})
+			c.disk.write(key, entry[V]{value: val, fetchedAt: now})
 		}
 	}
 	c.mu.Lock()
 	delete(c.inFlight, key)
 	if err != nil {
 		if ctx.Err() == nil {
-			c.failed[key] = true
-			c.failedAt[key] = now
+			c.failures.record(key, now)
 		}
 		inflight.err = err
 		close(inflight.readyCh)
@@ -397,8 +371,7 @@ func (c *Cache[V]) finishLoad(ctx context.Context, key string, inflight *call[V]
 		return zero, false, err
 	}
 	c.entries[key] = entry[V]{value: val, fetchedAt: now}
-	delete(c.failed, key)
-	delete(c.failedAt, key)
+	c.failures.clear(key)
 	inflight.value = val
 	close(inflight.readyCh)
 	c.mu.Unlock()

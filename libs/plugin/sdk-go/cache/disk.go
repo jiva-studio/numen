@@ -8,24 +8,41 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"sync"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/atomicfile"
 )
 
-func (c *Cache[V]) cachePath() (string, error) {
-	// gomutants:disable-next-line reason="shouldUseDiskLocked returns false for a cache without a name, so the callers that reach the disk have a name and this guard repeats that check"
-	if c.name == "" {
+// diskStore keeps the entries of a named cache in one JSON file, so a value survives a restart of the plugin.
+type diskStore[V any] struct {
+	mu          sync.Mutex
+	name        string
+	dir         string
+	isEnabled   bool
+	handleError func(error)
+}
+
+func (s *diskStore[V]) isActive(isAsync bool) bool {
+	if s.name == "" {
+		return false
+	}
+	return isAsync || s.isEnabled || s.dir != ""
+}
+
+func (s *diskStore[V]) getPath() (string, error) {
+	// gomutants:disable-next-line reason="isActive returns false for a cache without a name, so the callers that reach the disk have a name and this guard repeats that check"
+	if s.name == "" {
 		return "", errors.New("cache name is empty")
 	}
-	if c.dir != "" {
-		return filepath.Join(c.dir, c.name+".json"), nil
+	if s.dir != "" {
+		return filepath.Join(s.dir, s.name+".json"), nil
 	}
 	dir, err := GetPluginDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(dir, c.name+".json"), nil
+	return filepath.Join(dir, s.name+".json"), nil
 }
 
 const (
@@ -70,15 +87,15 @@ type diskEntry[V any] struct {
 	FetchedAt time.Time `json:"fetchedAt"`
 }
 
-func (c *Cache[V]) readDiskEntry(key string) (entry[V], bool) {
-	path, err := c.cachePath()
+func (s *diskStore[V]) read(key string) (entry[V], bool) {
+	path, err := s.getPath()
 	// gomutants:disable-next-line reason="without the return the empty path makes ReadFile fail and take the same return a few lines below"
 	if err != nil {
 		return entry[V]{}, false
 	}
-	c.diskMu.Lock()
+	s.mu.Lock()
 	data, err := os.ReadFile(path)
-	c.diskMu.Unlock()
+	s.mu.Unlock()
 	// gomutants:disable-next-line reason="without the return the empty data makes the decode below fail and take the same return"
 	if err != nil {
 		return entry[V]{}, false
@@ -95,27 +112,27 @@ func (c *Cache[V]) readDiskEntry(key string) (entry[V], bool) {
 	return entry[V]{value: stored.Value, fetchedAt: stored.FetchedAt}, true
 }
 
-func (c *Cache[V]) writeDiskEntry(key string, one entry[V]) {
+func (s *diskStore[V]) write(key string, one entry[V]) {
 	if !isPersistable(one.value) {
 		return
 	}
-	if err := c.storeDiskEntry(key, one); err != nil {
-		c.reportError(fmt.Errorf("write cache entry %q: %w", key, err))
+	if err := s.store(key, one); err != nil {
+		s.reportError(fmt.Errorf("write cache entry %q: %w", key, err))
 	}
 }
 
-func (c *Cache[V]) storeDiskEntry(key string, one entry[V]) error {
-	path, err := c.cachePath()
+func (s *diskStore[V]) store(key string, one entry[V]) error {
+	path, err := s.getPath()
 	if err != nil {
 		return err
 	}
-	c.diskMu.Lock()
-	defer c.diskMu.Unlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
 
 	all := make(map[string]diskEntry[V])
 	if existing, readErr := os.ReadFile(path); readErr == nil {
 		if unmarshalErr := json.Unmarshal(existing, &all); unmarshalErr != nil {
-			c.reportError(fmt.Errorf("read cache file %s: %w", path, unmarshalErr))
+			s.reportError(fmt.Errorf("read cache file %s: %w", path, unmarshalErr))
 			all = make(map[string]diskEntry[V])
 		}
 	}
@@ -140,4 +157,10 @@ func isPersistable[V any](val V) bool {
 		return rv.Len() > 0
 	}
 	return !rv.IsZero()
+}
+
+func (s *diskStore[V]) reportError(err error) {
+	if s.handleError != nil {
+		s.handleError(err)
+	}
 }
