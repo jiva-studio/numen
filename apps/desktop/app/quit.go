@@ -118,7 +118,8 @@ func getQuitBound() time.Duration { return container.FlushTimeout() }
 // A flush that ends awaiting a user decision leaves the vault unchanged, and
 // the next request starts another flush.
 type vaultFlush struct {
-	flush func(context.Context) bool
+	flush         func(context.Context) bool
+	flushKeepOpen func(context.Context) bool
 
 	mu     sync.Mutex
 	turn   *flushAttempt
@@ -141,22 +142,26 @@ func (g *vaultFlush) flushWindow(ctx context.Context) bool {
 }
 
 func (g *vaultFlush) startFlush(ctx context.Context, isFinal bool) bool {
-	g.mu.Lock()
-	if g.isDone {
+	for {
+		g.mu.Lock()
+		if g.isDone {
+			g.mu.Unlock()
+			return true
+		}
+		this := g.turn
+		if this == nil {
+			this = &flushAttempt{ready: make(chan struct{}), isFinal: isFinal}
+			g.turn = this
+			go g.run(ctx, this)
+		}
 		g.mu.Unlock()
-		return true
-	}
-	this := g.turn
-	if this == nil {
-		this = &flushAttempt{ready: make(chan struct{})}
-		g.turn = this
-		go g.run(ctx, this)
-	}
-	this.isFinal = this.isFinal || isFinal
-	g.mu.Unlock()
 
-	<-this.ready
-	return this.isFlushed
+		<-this.ready
+		// Only a final flush closes the vault, so a final request that met a keep-open one runs its own.
+		if this.isFinal || !isFinal {
+			return this.isFlushed
+		}
+	}
 }
 
 func (g *vaultFlush) isFlushed() bool {
@@ -170,7 +175,11 @@ func (g *vaultFlush) run(parent context.Context, this *flushAttempt) {
 
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), getQuitBound())
 	defer cancel()
-	resolved := g.flush(ctx)
+	flush := g.flushKeepOpen
+	if this.isFinal {
+		flush = g.flush
+	}
+	resolved := flush(ctx)
 
 	g.mu.Lock()
 	defer g.mu.Unlock()

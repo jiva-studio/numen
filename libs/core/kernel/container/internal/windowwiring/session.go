@@ -28,11 +28,12 @@ type windowParts struct {
 
 // windowCases are the use cases that run a window from its start to its close.
 type windowCases struct {
-	start      windowsession.StartWindow
-	show       windowsession.ShowVault
-	openPlugin windowsession.OpenPluginVault
-	flush      windowsession.FlushPending
-	close      windowsession.CloseWindow
+	start         windowsession.StartWindow
+	show          windowsession.ShowVault
+	openPlugin    windowsession.OpenPluginVault
+	flush         windowsession.FlushPending
+	flushKeepOpen windowsession.FlushKeepOpen
+	close         windowsession.CloseWindow
 }
 
 // windowTools are the use cases a window offers beside its lifecycle.
@@ -62,10 +63,11 @@ func newWindowSession(
 	switching := windowsession.NewSwitchVault(show, pluginVault, &state.Tabs, state.ShowOpenTabs)
 	return windowSession{
 		cases: windowCases{
-			start:      windowsession.NewStartWindow(parts.diagnostics, parts.embedderError, follow, session, parts.shouldRebuild),
-			show:       show,
-			openPlugin: windowsession.NewOpenPluginVault(guard, parts.lookup, identity, page.Window, switching),
-			flush:      windowsession.NewFlushPending(guard, flush),
+			start:         windowsession.NewStartWindow(parts.diagnostics, parts.embedderError, follow, session, parts.shouldRebuild),
+			show:          show,
+			openPlugin:    windowsession.NewOpenPluginVault(guard, parts.lookup, identity, page.Window, switching),
+			flush:         windowsession.NewFlushPending(guard, flush),
+			flushKeepOpen: windowsession.NewFlushKeepOpen(guard, flush),
 			close: windowsession.NewCloseWindow(
 				page.Gate, session,
 				page.Media.ClosePlaying,

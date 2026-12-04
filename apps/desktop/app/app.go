@@ -170,7 +170,7 @@ func run(cfg container.Config, services platform.Installation, vault string, sca
 	pages, installation := displayed.pages, displayed.opened
 	installation.Report(notices)
 
-	going := &vaultFlush{flush: installation.FlushPending}
+	going := &vaultFlush{flush: installation.FlushPending, flushKeepOpen: installation.FlushPendingKeepOpen}
 	shutdownSeq := shutdown.NewSequence(
 		shutdown.Report(installation.Close, reportShutdown(os.Stderr, cfg, services.Resources, "", "Numen could not close the vault")),
 		pluginsStop.Run,

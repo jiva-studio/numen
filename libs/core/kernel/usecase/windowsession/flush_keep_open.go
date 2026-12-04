@@ -1,0 +1,39 @@
+package windowsession
+
+import (
+	"context"
+	"errors"
+
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
+)
+
+// FlushKeepOpen has every page write what only it holds and leaves the window open: one of the
+// application windows closes while the others go on writing in the same vault.
+type FlushKeepOpen struct {
+	guard *Guard
+	flush *PageFlush
+}
+
+// NewFlushKeepOpen makes the use case over the guard of the window and the flush of its pages.
+func NewFlushKeepOpen(guard *Guard, flush *PageFlush) FlushKeepOpen {
+	return FlushKeepOpen{guard: guard, flush: flush}
+}
+
+// Execute flushes the pages, then takes writes again and ends the round. It returns false, with no
+// write discarded, when a page holds work that needs user confirmation or another flush runs.
+func (u FlushKeepOpen) Execute(ctx context.Context) bool {
+	switch err := u.guard.tryBegin(); {
+	case errors.Is(err, window.ErrClosing):
+		return true
+	case err != nil:
+		return false
+	}
+	defer u.guard.endKeepOpen()
+
+	if !u.flush.Execute(ctx) {
+		return false
+	}
+	u.flush.ReopenWrites()
+	u.flush.EndRound()
+	return true
+}

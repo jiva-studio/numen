@@ -50,9 +50,10 @@ type Importer interface {
 
 // Lifecycle switches, flushes and closes an open window.
 type Lifecycle struct {
-	Show  Shower
-	Flush Flusher
-	Close Closer
+	Show          Shower
+	Flush         Flusher
+	FlushKeepOpen Flusher
+	Close         Closer
 }
 
 // Installation is a window put together and running: the pieces the services
@@ -135,6 +136,13 @@ func (o *Installation) Show(ctx context.Context, v domain.Vault, open *windowses
 // user confirmation.
 func (o *Installation) FlushPending(ctx context.Context) bool {
 	return o.lifecycle.Flush.Execute(ctx)
+}
+
+// FlushPendingKeepOpen has every page write what only it holds and keeps the
+// vault open for writes and switches, for a window that closes while another
+// stays. It returns false when a page holds work that needs user confirmation.
+func (o *Installation) FlushPendingKeepOpen(ctx context.Context) bool {
+	return o.lifecycle.FlushKeepOpen.Execute(ctx)
 }
 
 // WaitForFlush waits for every page to write its pending data. The wait is on

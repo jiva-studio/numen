@@ -379,7 +379,7 @@ func TestHandleWindowClosingSecondaryWindowFlushesFirst(t *testing.T) {
 	tracker := openWindows(2)
 	vault := newSettler(true)
 	vault.until = make(chan struct{})
-	g := &vaultFlush{flush: vault.settle}
+	g := &vaultFlush{flush: vault.settle, flushKeepOpen: vault.settle}
 	observed := makeScreen()
 
 	closed := make(chan bool, 1)
@@ -420,7 +420,7 @@ func TestHandleWindowClosingSecondaryWindowFlushesFirst(t *testing.T) {
 func TestHandleWindowClosingMainWindowFlushesWhileASecondaryWindowIsOpen(t *testing.T) {
 	tracker := openWindows(2)
 	vault := newSettler(true, true)
-	g := &vaultFlush{flush: vault.settle}
+	g := &vaultFlush{flush: vault.settle, flushKeepOpen: vault.settle}
 
 	if !handleWindowClosing(t.Context(), tracker, g, makeScreen().sight(), noPrompt(t), noRetry(t)) {
 		t.Fatal("the main window stayed open after its unsaved edits were written")
@@ -442,7 +442,8 @@ func TestHandleWindowClosingMainWindowFlushesWhileASecondaryWindowIsOpen(t *test
 
 func TestHandleWindowClosingSecondaryWindowStaysOpenOnConflict(t *testing.T) {
 	tracker := openWindows(2)
-	g := &vaultFlush{flush: newSettler(false).settle}
+	vault := newSettler(false)
+	g := &vaultFlush{flush: vault.settle, flushKeepOpen: vault.settle}
 	observed := makeScreen()
 
 	person := make(chan struct{})
@@ -480,7 +481,7 @@ func TestHandleWindowClosingSecondaryWindowStaysOpenOnConflict(t *testing.T) {
 func TestRequestQuitAfterASecondaryWindowClosesFlushesTheRemainingWindows(t *testing.T) {
 	tracker := openWindows(2)
 	vault := newSettler(true, true)
-	g := &vaultFlush{flush: vault.settle}
+	g := &vaultFlush{flush: vault.settle, flushKeepOpen: vault.settle}
 
 	if !handleWindowClosing(t.Context(), tracker, g, makeScreen().sight(), noPrompt(t), noRetry(t)) {
 		t.Fatal("the secondary window stayed open after its unsaved edits were written")
@@ -497,5 +498,55 @@ func TestRequestQuitAfterASecondaryWindowClosesFlushesTheRemainingWindows(t *tes
 	}
 	if vault.getSettledCount() != 2 {
 		t.Errorf("the vault was written %d times for a secondary close and a quit, want 2", vault.getSettledCount())
+	}
+}
+
+func TestHandleWindowClosingKeepsTheVaultOpenUntilTheLastWindow(t *testing.T) {
+	tracker := openWindows(2)
+	final, keepOpen := newSettler(true), newSettler(true)
+	g := &vaultFlush{flush: final.settle, flushKeepOpen: keepOpen.settle}
+
+	if !handleWindowClosing(t.Context(), tracker, g, makeScreen().sight(), noPrompt(t), noRetry(t)) {
+		t.Fatal("the secondary window stayed open after its unsaved edits were written")
+	}
+	if final.getSettledCount() != 0 || keepOpen.getSettledCount() != 1 {
+		t.Fatalf("the secondary close closed the vault %d times and kept it open %d times, want 0 and 1", final.getSettledCount(), keepOpen.getSettledCount())
+	}
+
+	if !handleWindowClosing(t.Context(), tracker, g, makeScreen().sight(), noPrompt(t), noRetry(t)) {
+		t.Fatal("the last window stayed open after its unsaved edits were written")
+	}
+	if final.getSettledCount() != 1 || keepOpen.getSettledCount() != 1 {
+		t.Errorf("the last close closed the vault %d times and kept it open %d times in all, want 1 and 1", final.getSettledCount(), keepOpen.getSettledCount())
+	}
+}
+
+func TestAQuitDuringASecondaryCloseClosesTheVaultAfterIt(t *testing.T) {
+	final, keepOpen := newSettler(true), newSettler(true)
+	keepOpen.until = make(chan struct{})
+	g := &vaultFlush{flush: final.settle, flushKeepOpen: keepOpen.settle}
+
+	answers := make(chan bool, 2)
+	go func() { answers <- g.flushWindow(t.Context()) }()
+	select {
+	case <-keepOpen.begun:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the secondary close never flushed")
+	}
+	go func() { answers <- g.flushVault(t.Context()) }()
+	close(keepOpen.until)
+
+	for range 2 {
+		select {
+		case answer := <-answers:
+			if !answer {
+				t.Fatal("a flush with nothing standing answered false")
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("a flush never answered")
+		}
+	}
+	if final.getSettledCount() != 1 || !g.isFlushed() {
+		t.Errorf("the quit closed the vault %d times and the vault is flushed %v, want once and true", final.getSettledCount(), g.isFlushed())
 	}
 }
