@@ -136,7 +136,9 @@ interface InstallationPluginFiles {
 
 /**
  * The connections to services and programs, and what the rows of connections on a plugin page are
- * filled from. A value of a secret is entered once and is never read back.
+ * filled from. A value of a secret is entered once and is never read back. listRowOptions answers the
+ * values a row field of the type of a connection can take, from the provider of its type, for the values
+ * the row holds so far; operations are the operations the setting of rows is used for.
  */
 export interface InstallationConnections {
   readonly list: Readonly<Ref<readonly ConnectionInfo[]>>
@@ -145,10 +147,6 @@ export interface InstallationConnections {
   /** Reads the types and the connections. */
   load(): Promise<void>
   readonly edits: ConnectionEdits
-  /**
-   * The values a row field of the type of a connection can take, from the provider of its type, for the
-   * values the row holds so far. `operations` are the operations the setting of rows is used for.
-   */
   readonly listRowOptions: (
     connectionId: string,
     field: string,
