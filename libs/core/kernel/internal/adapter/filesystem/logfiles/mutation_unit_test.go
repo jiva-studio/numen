@@ -10,12 +10,14 @@ import (
 )
 
 func TestLogFilesEdgeCasesAndHelpers(t *testing.T) {
+	day := time.Date(2026, 12, 4, 10, 0, 0, 0, time.UTC)
+
 	// Nil and empty dir discard safely.
 	var nilFiles *Files
 	if err := nilFiles.WriteEntry(logs.Entry{Message: "x"}); err != nil {
 		t.Errorf("nilFiles.WriteEntry = %v", err)
 	}
-	if got, err := nilFiles.ReadRecent(time.Now(), 10); err != nil || got != nil {
+	if got, err := nilFiles.ReadRecent(day, 10); err != nil || got != nil {
 		t.Errorf("nilFiles.ReadRecent = (%v, %v)", got, err)
 	}
 	emptyStore := NewBesideIndex("")
@@ -29,7 +31,6 @@ func TestLogFilesEdgeCasesAndHelpers(t *testing.T) {
 
 	dir := t.TempDir()
 	store := NewFiles(dir)
-	day := time.Date(2026, 12, 4, 10, 0, 0, 0, time.UTC)
 
 	// ReadRecent with limit <= 0 or missing file returns nil, nil.
 	if got, err := store.ReadRecent(day, 0); err != nil || got != nil {

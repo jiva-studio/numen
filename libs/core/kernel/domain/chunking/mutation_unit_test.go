@@ -53,7 +53,7 @@ func TestChunkingBoundariesAndHelpers(t *testing.T) {
 	// Cut with Whole across multiple divisions and CutChunks builder.
 	wholeText := "alpha beta gamma delta epsilon zeta"
 	parts := []domain.PartStart{{Offset: 0, Title: "Intro"}, {Offset: 17, Title: "Body"}}
-	chunks := CutChunks(wholeText, parts, Sizes{Large: Whole, Small: 2, SmallOverlap: 1, Limit: 20}, Legibility{Alphabetic: -1, Dirty: -1}, func(c Chunk, isLarge bool) domain.Chunk {
+	chunks := CutChunks(wholeText, parts, Sizes{Large: Whole, Small: 2, SmallOverlap: 1, Limit: 20}, Legibility{Alphabetic: -1, Dirty: -1}, func(c Chunk, _ bool) domain.Chunk {
 		return domain.Chunk{Start: c.Start, Length: c.Length, Location: c.Location}
 	})
 	if len(chunks) != 1 || len(chunks[0].Small) < 3 {
