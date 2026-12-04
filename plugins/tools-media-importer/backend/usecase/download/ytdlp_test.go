@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
-
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
 )
 
