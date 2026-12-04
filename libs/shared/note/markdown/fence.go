@@ -10,7 +10,7 @@ package markdown
 type Fence struct {
 	mark   byte
 	length int
-	list   int
+	lists  []int
 }
 
 const (
@@ -35,9 +35,10 @@ func (f *Fence) IsInside() bool { return f.mark != 0 }
 func updateFence[T string | []byte](f *Fence, line T) bool {
 	start, indent := readIndent(line, 0, 0)
 	text := line[start:]
+	isBlock := indent-f.getBlockColumn(indent) <= maxBlockIndent
 	if f.mark != 0 {
 		mark, length, info, ok := readFence(text)
-		if !ok || !f.isBlockIndent(indent) || mark != f.mark || length < f.length || !isBlank(info) {
+		if !ok || !isBlock || mark != f.mark || length < f.length || !isBlank(info) {
 			return false
 		}
 		f.mark, f.length = 0, 0
@@ -46,24 +47,33 @@ func updateFence[T string | []byte](f *Fence, line T) bool {
 	if isBlank(text) {
 		return false
 	}
-	if f.isBlockIndent(indent) {
-		if mark, length, _, ok := readFence(text); ok {
-			f.mark, f.length = mark, length
-			return true
-		}
-		if end, ok := readListMarker(text); ok {
-			f.list = getContentColumn(line, start+end, indent+end)
-			return false
-		}
+	f.closeLists(indent)
+	if !isBlock {
+		return false
 	}
-	if indent < f.list {
-		f.list = 0
+	if mark, length, _, ok := readFence(text); ok {
+		f.mark, f.length = mark, length
+		return true
+	}
+	if end, ok := readListMarker(text); ok {
+		f.lists = append(f.lists, getContentColumn(line, start+end, indent+end))
 	}
 	return false
 }
 
-func (f *Fence) isBlockIndent(indent int) bool {
-	return indent <= maxBlockIndent || (f.list > 0 && indent >= f.list && indent-f.list <= maxBlockIndent)
+func (f *Fence) getBlockColumn(indent int) int {
+	for i := len(f.lists) - 1; i >= 0; i-- {
+		if f.lists[i] <= indent {
+			return f.lists[i]
+		}
+	}
+	return 0
+}
+
+func (f *Fence) closeLists(indent int) {
+	for len(f.lists) > 0 && f.lists[len(f.lists)-1] > indent {
+		f.lists = f.lists[:len(f.lists)-1]
+	}
 }
 
 func readIndent[T string | []byte](line T, from, column int) (int, int) {
