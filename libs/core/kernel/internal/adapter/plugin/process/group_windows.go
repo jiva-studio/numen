@@ -56,7 +56,9 @@ func assignJob(job windows.Handle, pid int) error {
 }
 
 // KillGroup terminates the job object of the process, which ends the process and the processes it started, and
-// closes the job. A process without a job is killed alone. A process that no longer runs is no error.
+// closes the job. A process without a job is killed alone. A process that no longer runs is no error: os.Process
+// answers a kill with EINVAL once Wait has released its handle, and TerminateProcess answers ERROR_ACCESS_DENIED
+// for a process that has exited.
 func KillGroup(proc *os.Process) error {
 	jobs.mu.Lock()
 	job, ok := jobs.byPID[proc.Pid]
@@ -75,8 +77,6 @@ func KillGroup(proc *os.Process) error {
 	return windows.CloseHandle(job)
 }
 
-// os.Process answers a kill with EINVAL once Wait has released its handle, and TerminateProcess answers
-// ERROR_ACCESS_DENIED for a process that has exited.
 func hasExited(err error) bool {
 	return errors.Is(err, os.ErrProcessDone) || errors.Is(err, syscall.EINVAL) || errors.Is(err, windows.ERROR_ACCESS_DENIED)
 }

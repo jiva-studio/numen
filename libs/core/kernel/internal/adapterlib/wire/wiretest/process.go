@@ -7,7 +7,7 @@ import (
 )
 
 // Kill kills the process of cmd and fails the test when the kill fails.
-// A process that has already exited is ignored.
+// A process that has already exited is ignored; on Windows TerminateProcess answers ERROR_ACCESS_DENIED for it.
 func Kill(tb testing.TB, cmd *exec.Cmd) {
 	tb.Helper()
 	if cmd.Process == nil {
