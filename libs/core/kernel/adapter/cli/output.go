@@ -55,7 +55,6 @@ func (r *reporter) Err() error {
 	return r.err
 }
 
-// formatTaskFailures lists each failed task with its owner and title for the closing report.
 func formatTaskFailures(tasks []work.Task) []string {
 	var failed []string
 	for _, task := range tasks {
