@@ -153,7 +153,7 @@ func TestADeleteRemovesTheEntryFromTheCredentialsFileAndKeepsTheOthers(t *testin
 	}
 }
 
-func TestAKeychainThatAppearsLaterIsUsedAndTheFileStillAnswersForItsKeys(t *testing.T) {
+func TestAKeychainThatAppearsLaterIsUsedAndTakesTheKeysOfTheFile(t *testing.T) {
 	useNoKeychain(t)
 	dir := t.TempDir()
 	store := newTestStore(dir)
@@ -168,8 +168,11 @@ func TestAKeychainThatAppearsLaterIsUsedAndTheFileStillAnswersForItsKeys(t *test
 	if got, err := keyring.Get(service, otherEntry); err != nil || got != valueTwo {
 		t.Errorf("a write after the keychain appeared did not reach it: %q, %v", got, err)
 	}
-	if _, err := store.GetKey(t.Context(), entryName); !errors.Is(err, plugin.ErrNoKey) {
-		t.Errorf("a key kept in the file read as %v while the keychain is reachable, want ErrNoKey", err)
+	if got, err := store.GetKey(t.Context(), entryName); err != nil || got != valueOne {
+		t.Errorf("a key kept in the file read as %q, %v while the keychain is reachable, want %q", got, err, valueOne)
+	}
+	if got, err := keyring.Get(service, entryName); err != nil || got != valueOne {
+		t.Errorf("the keychain holds %q, %v after the read, want the key moved from the file", got, err)
 	}
 }
 
@@ -246,7 +249,7 @@ func TestWithAReachableKeychainTheCredentialsFileIsNotCreated(t *testing.T) {
 	}
 }
 
-func TestTheCredentialsFileIsNotReadWhileTheKeychainIsReachable(t *testing.T) {
+func TestAKeyOnlyInTheCredentialsFileMovesIntoTheReachableKeychain(t *testing.T) {
 	keyring.MockInit()
 	dir := t.TempDir()
 	if err := os.MkdirAll(filepath.Dir(credentialsPath(dir)), 0o700); err != nil {
@@ -257,8 +260,14 @@ func TestTheCredentialsFileIsNotReadWhileTheKeychainIsReachable(t *testing.T) {
 	}
 	store := newTestStore(dir)
 
-	if _, err := store.GetKey(t.Context(), entryName); !errors.Is(err, plugin.ErrNoKey) {
-		t.Errorf("error = %v, want ErrNoKey: the file is not read while the keychain is reachable", err)
+	if got, err := store.GetKey(t.Context(), entryName); err != nil || got != valueOne {
+		t.Errorf("read %q, %v, want the value of the file", got, err)
+	}
+	if got, err := keyring.Get(service, entryName); err != nil || got != valueOne {
+		t.Errorf("the keychain holds %q, %v, want the key moved from the file", got, err)
+	}
+	if got := readCredentials(t, dir); len(got) != 0 {
+		t.Errorf("the file holds %v after the key moved to the keychain, want no entries", got)
 	}
 	if err := keyring.Set(service, entryName, valueTwo); err != nil {
 		t.Fatal(err)
