@@ -1445,6 +1445,31 @@
       "export": "LINT_CONFIG_VERIFIERS"
     },
     {
+      "name": "ts/plugin-names",
+      "paths": [
+        "plugins/*/manifest.json",
+        "libs/core/kernel/**/*.go",
+        "apps/desktop/editor/src/**",
+        "apps/desktop/flashcards/src/**",
+        "libs/ui/components/src/**",
+        "libs/ui/workbench/src/**"
+      ],
+      "tags": [
+        "structure",
+        "go",
+        "ts",
+        "core",
+        "window",
+        "library",
+        "plugin",
+        "fast"
+      ],
+      "selftest": "structure/ts/plugin-names/check.test.mjs",
+      "runner": "verifiers",
+      "module": "structure/ts/plugin-names/check.mjs",
+      "export": "PLUGIN_NAMES_VERIFIERS"
+    },
+    {
       "name": "ts/plugins",
       "paths": [
         "**/eslint.config.{js,mjs}",
