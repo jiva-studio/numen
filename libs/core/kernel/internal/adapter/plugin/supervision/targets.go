@@ -31,6 +31,16 @@ func takeTarget(s *Supervisors, pluginID string) (Target, bool) {
 	return takeTargetLocked(s, pluginID, sup, sup.Child.GetProcessID()), true
 }
 
+func takeTargetByToken(s *Supervisors, pluginID, token string) (Target, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sup, ok := s.byPlugin[pluginID]
+	if !ok || token == "" || getEndpointLocked(s, pluginID).Token != token {
+		return Target{}, false
+	}
+	return takeTargetLocked(s, pluginID, sup, sup.Child.GetProcessID()), true
+}
+
 func takeIdleTargets(s *Supervisors, defaultLimit time.Duration, now time.Time) []Target {
 	s.mu.Lock()
 	defer s.mu.Unlock()

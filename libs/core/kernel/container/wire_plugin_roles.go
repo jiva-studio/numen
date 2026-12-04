@@ -66,7 +66,7 @@ func NewPluginRoles(clock supervision.Clock, target string, dirs ...string) (*Pl
 	requirements := plugin.NewRequirements()
 	activation := plugin.NewActivation(plugin.ActivationDeps{
 		Set: set, Enablement: registry, Scan: scan, Mode: mode, Supervisors: sups, Processes: processes, Failures: failures,
-		Config: config, Clock: clock, Requirements: requirements,
+		Config: config, Stopper: stopper, Clock: clock, Requirements: requirements,
 	})
 	events := plugin.NewEvents(plugin.EventsDeps{
 		Set: set, Mode: mode, Supervisors: sups, Activation: activation, Clock: clock, Report: errs.Report, Requirements: requirements,

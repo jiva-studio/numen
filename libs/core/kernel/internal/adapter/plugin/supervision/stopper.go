@@ -67,6 +67,21 @@ func (s *Stopper) StopPlugin(ctx context.Context, pluginID string) error {
 	return nil
 }
 
+// StopProcess stops the process of the plugin that runs under the token and forgets its endpoint. A later
+// process of the plugin, under another token, is left running.
+func (s *Stopper) StopProcess(ctx context.Context, pluginID, token string) error {
+	target, ok := takeTargetByToken(s.sups, pluginID, token)
+	if !ok {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, stopPluginTimeout)
+	defer cancel()
+	if err := s.stopTarget(ctx, target, stopPluginGracePeriod); err != nil && !errors.Is(err, lifecycle.ErrProcessNotRunning) {
+		return fmt.Errorf("stop plugin %s: %w", pluginID, err)
+	}
+	return nil
+}
+
 func (s *Stopper) stopTarget(ctx context.Context, target Target, gracePeriod time.Duration) error {
 	rpcShutdown := createRPCShutdown(target.Endpoint, s.sups.Clients().Get(target.Endpoint), gracePeriod)
 	err := target.Sup.Teardown(ctx, gracePeriod, rpcShutdown)
