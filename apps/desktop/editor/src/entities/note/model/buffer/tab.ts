@@ -206,7 +206,10 @@ const applyFlush = (tab: Tab): Transition => {
     return { tab: going.tab, effects: [{ kind: 'cancelTimer' }, ...going.effects] }
   }
   if (state === 'saving') {
-    return { tab: { ...tab, hasPendingWrite: isDirty(tab) }, effects: [{ kind: 'cancelTimer' }] }
+    return {
+      tab: { ...tab, hasPendingWrite: tab.editorText !== tab.pendingWrite },
+      effects: [{ kind: 'cancelTimer' }],
+    }
   }
   return { tab, effects: [{ kind: 'cancelTimer' }] }
 }
@@ -253,7 +256,10 @@ const applyClose = (tab: Tab): Transition => {
     return { tab: going.tab, effects: [...going.effects, { kind: 'keepOpen' }] }
   }
   if (state === 'saving') {
-    return { tab: { ...tab, hasPendingWrite: isDirty(tab) }, effects: [{ kind: 'keepOpen' }] }
+    return {
+      tab: { ...tab, hasPendingWrite: tab.editorText !== tab.pendingWrite },
+      effects: [{ kind: 'keepOpen' }],
+    }
   }
   return { tab, effects: [{ kind: 'close' }] }
 }
