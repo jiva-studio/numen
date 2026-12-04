@@ -340,9 +340,9 @@ func (f *windowFrame) trackWindow(window *application.WebviewWindow) {
 	f.mu.Lock()
 	f.windows = append(f.windows, window)
 	f.mu.Unlock()
-	// A hook and not a listener: a listener runs on its own goroutine after the window is gone, and a title or
-	// dialog requested meanwhile would go to the destroyed window. A hook runs after the hooks registered before
-	// it, so a close they cancel leaves the frame in place.
+	// A hook and not a listener: a listener runs on its own goroutine after the window is destroyed, and a title or
+	// dialog requested meanwhile would be sent to the destroyed window. A hook runs after the hooks registered
+	// before it, so a close they cancel keeps the frame on this window.
 	window.RegisterHook(events.Common.WindowClosing, func(*application.WindowEvent) {
 		f.removeWindow(window)
 	})
