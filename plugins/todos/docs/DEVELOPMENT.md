@@ -5,7 +5,7 @@ For contributors. The user manual is the [README](../README.md).
 ## Layout
 
 - `backend/todo`: parser and line edits (`ParseNote`, tick and untick). Fields are read from tokens of the task text; `rec:` is parsed but not part of the release.
-- `backend/usecase/index`: the in-memory index of tasks and tags, one entry per note, and its revision.
+- `backend/index`: the in-memory index of tasks and tags, one entry per note, and its revision.
 - `backend/usecase/scan`: reads the notes and the `tags` frontmatter key into the index. `backend/usecase/query`: lists and counts the tasks of the index.
 - `backend/usecase/persist`: keeps the index as a snapshot in the plugin's vault store folder and brings it current from the file change feed on start.
 - `backend/api`, `backend/wire`, `backend/service`: Connect-RPC services, the search functions and the tools.

@@ -4,9 +4,9 @@ package todos
 import (
 	"github.com/jiva-studio/numen/plugins/todos/backend/api"
 	"github.com/jiva-studio/numen/plugins/todos/backend/filter"
+	"github.com/jiva-studio/numen/plugins/todos/backend/index"
 	"github.com/jiva-studio/numen/plugins/todos/backend/todo"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/complete"
-	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/index"
 )
 
 // EncodeTask returns the message of a task. Its lists are never nil, so they encode as [].

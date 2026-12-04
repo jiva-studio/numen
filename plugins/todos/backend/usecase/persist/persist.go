@@ -13,8 +13,8 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/changes"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/todos/backend/index"
 	"github.com/jiva-studio/numen/plugins/todos/backend/ports"
-	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/index"
 )
 
 // SaveDelay is how long the index waits after a change before it writes its snapshot, so a burst of

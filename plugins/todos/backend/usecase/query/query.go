@@ -5,8 +5,8 @@ import (
 	"slices"
 
 	"github.com/jiva-studio/numen/plugins/todos/backend/filter"
+	"github.com/jiva-studio/numen/plugins/todos/backend/index"
 	"github.com/jiva-studio/numen/plugins/todos/backend/todo"
-	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/index"
 )
 
 // Summary counts the open tasks.

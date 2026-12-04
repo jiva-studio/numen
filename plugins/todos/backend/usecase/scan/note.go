@@ -9,8 +9,8 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/todos/backend/index"
 	"github.com/jiva-studio/numen/plugins/todos/backend/ports"
-	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/index"
 )
 
 // maxReads is how many notes are read at once.

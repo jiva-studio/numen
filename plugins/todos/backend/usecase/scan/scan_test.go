@@ -16,9 +16,9 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/todos/backend/filter"
+	"github.com/jiva-studio/numen/plugins/todos/backend/index"
 	"github.com/jiva-studio/numen/plugins/todos/backend/ports"
 	"github.com/jiva-studio/numen/plugins/todos/backend/todo"
-	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/index"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/query"
 )
 
@@ -957,7 +957,7 @@ func TestRefreshHandlesInitialScanRenamesOnlyAndFullCheckErrors(t *testing.T) {
 			t.Errorf("Refresh(all) lister error = %v, want %v", err, errBoom)
 		}
 		idx.notes = vault
-		idx.front = errFrontmatter{err: errBoom}
+		idx.tags.front = errFrontmatter{err: errBoom}
 		if err := idx.Refresh(t.Context(), nil, nil); !errors.Is(err, errBoom) {
 			t.Errorf("Refresh(all) frontmatter error = %v, want %v", err, errBoom)
 		}
@@ -1013,8 +1013,6 @@ func TestWatchReturnsSendError(t *testing.T) {
 }
 
 func TestVisitPreservesChangedAndFirstErrorAndContextCancellation(t *testing.T) {
-	f := newFixture(nil)
-
 	t.Run("changed remains true when a later check returns false", func(t *testing.T) {
 		firstDone := make(chan struct{})
 		changed, err := visit(t.Context(), []string{"a.md", "b.md"}, func(_ context.Context, path string) (bool, error) {
