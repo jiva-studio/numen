@@ -8,8 +8,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
-	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/cards"
-	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/cards/deckedit"
 )
 
 var errNoVault = errors.New("the call names no vault")
@@ -23,59 +21,39 @@ const (
 	requestedTemplate = "md.numen.views.flashcards.studio/template"
 )
 
-// Tools provides MCP tools for interacting with flashcards.
-type Tools struct {
-	getVault     func(domain.VaultID) host.VaultSelector
-	cards        cards.UseCases
-	editModel    cards.EditCardModel
-	bounded      cards.RenameField
-	deckCards    deckedit.CardUseCases
-	deckSections deckedit.SectionUseCases
-}
+// vaultSource finds the selector of a vault by its id.
+type vaultSource func(domain.VaultID) host.VaultSelector
 
-// New creates a Tools instance. The rename an agent runs is bounded; the one in cards is not.
-func New(
-	getVault func(domain.VaultID) host.VaultSelector, cards cards.UseCases, editModel cards.EditCardModel, bounded cards.RenameField,
-	deckCards deckedit.CardUseCases, deckSections deckedit.SectionUseCases,
-) *Tools {
-	return &Tools{getVault: getVault, cards: cards, editModel: editModel, bounded: bounded, deckCards: deckCards, deckSections: deckSections}
-}
-
-func (t *Tools) BuildRegistry() (*tools.Registry, error) {
-	registry := tools.New()
-	for _, add := range []func(*tools.Registry) error{
-		t.addCardCurrentGet,
-		t.addCardCardModelList,
-		t.addCardCardModelRead,
-		t.addCardRead,
-		t.addCardAdd,
-		t.addCardEdit,
-		t.addCardValueRemove,
-		t.addCardRemove,
-		t.addCardSectionAdd,
-		t.addCardSectionRename,
-		t.addCardSectionRemove,
-		t.addCardDeckCreate,
-		t.addCardCardModelCreate,
-		t.addCardCardModelEdit,
-		t.addCardFieldRename,
-	} {
-		// gomutants:disable-next-line BRANCH_IF reason="Static tool specifications with distinct names always register on a new registry."
-		if err := add(registry); err != nil {
-			return nil, err
-		}
-	}
-	return registry, nil
-}
-
-func (t *Tools) getToolVault(ctx context.Context) (domain.Vault, error) {
+// getVault returns the vault the agent's call runs in.
+func (s vaultSource) getVault(ctx context.Context) (domain.Vault, error) {
 	id := tools.GetVault(ctx)
 	if id == "" {
 		return domain.Vault{}, errNoVault
 	}
-	v, err := t.getVault(domain.VaultID(id)).GetVault(ctx)
+	v, err := s(domain.VaultID(id)).GetVault(ctx)
 	if errors.Is(err, host.ErrUnknownVault) {
 		return domain.Vault{}, errors.New("the agent vault is not registered in this installation")
 	}
 	return v, err
+}
+
+// BuildRegistry registers the tools that read cards and card models, the tools that edit decks, and
+// the tools that make and change card models.
+func BuildRegistry(read *ReadTools, decks *DeckTools, cardModels *CardModelTools) (*tools.Registry, error) {
+	registry := tools.New()
+	// gomutants:disable-next-line BRANCH_IF reason="Static tool specifications with distinct names always register on a new registry."
+	if err := addEach(registry, read.addTools, decks.addTools, cardModels.addTools); err != nil {
+		return nil, err
+	}
+	return registry, nil
+}
+
+func addEach(registry *tools.Registry, adds ...func(*tools.Registry) error) error {
+	for _, add := range adds {
+		// gomutants:disable-next-line BRANCH_IF reason="Static tool specifications with distinct names always register on a new registry."
+		if err := add(registry); err != nil {
+			return err
+		}
+	}
+	return nil
 }

@@ -4,10 +4,36 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/cards"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/cards/deckedit"
 )
+
+// DeckTools are the tools that edit decks: they add, edit and remove the cards of a deck, add,
+// rename and remove its sections, and create an empty deck.
+type DeckTools struct {
+	vaults   vaultSource
+	create   cards.Create
+	cards    deckedit.CardUseCases
+	sections deckedit.SectionUseCases
+}
+
+// NewDeckTools creates the tools that edit decks.
+func NewDeckTools(
+	vaults func(domain.VaultID) host.VaultSelector, create cards.Create,
+	deckCards deckedit.CardUseCases, sections deckedit.SectionUseCases,
+) *DeckTools {
+	return &DeckTools{vaults: vaults, create: create, cards: deckCards, sections: sections}
+}
+
+func (t *DeckTools) addTools(registry *tools.Registry) error {
+	return addEach(registry,
+		t.addCardAdd, t.addCardEdit, t.addCardValueRemove, t.addCardRemove,
+		t.addCardSectionAdd, t.addCardSectionRename, t.addCardSectionRemove, t.addCardDeckCreate,
+	)
+}
 
 func checkCardSize(vs []FieldValue) error {
 	if size := countBytes(vs); size > maxBytes {
@@ -16,14 +42,14 @@ func checkCardSize(vs []FieldValue) error {
 	return nil
 }
 
-func (t *Tools) writeDeck(
+func (t *DeckTools) writeDeck(
 	ctx context.Context, path, stat string, edit func(v domain.Vault, version deckedit.DeckVersion) (deckedit.EditResult, error),
 ) (WriteOutcome, error) {
 	read, err := parseFingerprint(stat)
 	if err != nil {
 		return WriteOutcome{}, err
 	}
-	v, err := t.getToolVault(ctx)
+	v, err := t.vaults.getVault(ctx)
 	if err != nil {
 		return WriteOutcome{}, err
 	}
@@ -42,7 +68,7 @@ type cardAddInput struct {
 	Fingerprint  string       `json:"fingerprint" jsonschema:"the deck fingerprint returned by card_read; a write against a changed deck is rejected"`
 }
 
-func (t *Tools) addCardAdd(registry *tools.Registry) error {
+func (t *DeckTools) addCardAdd(registry *tools.Registry) error {
 	return tools.Add(registry, tools.Spec{
 		Effect: tools.ReadWrite,
 		Name:   "card_add",
@@ -57,14 +83,14 @@ func (t *Tools) addCardAdd(registry *tools.Registry) error {
 	}, t.writeCardAdd)
 }
 
-func (t *Tools) writeCardAdd(ctx context.Context, in cardAddInput) (WriteOutcome, error) {
+func (t *DeckTools) writeCardAdd(ctx context.Context, in cardAddInput) (WriteOutcome, error) {
 	if err := checkCardSize(in.Values); err != nil {
 		return WriteOutcome{}, err
 	}
 	var added deckedit.AddedCard
 	content, err := t.writeDeck(ctx, in.Path, in.Fingerprint, func(v domain.Vault, pos deckedit.DeckVersion) (deckedit.EditResult, error) {
 		var err error
-		added, err = t.deckCards.AddCard.Execute(ctx, v, pos, in.CardModel, convertValues(in.Values), in.SectionIndex)
+		added, err = t.cards.AddCard.Execute(ctx, v, pos, in.CardModel, convertValues(in.Values), in.SectionIndex)
 		return added.EditResult, err
 	})
 	if err != nil {
@@ -82,7 +108,7 @@ type cardEditInput struct {
 	Fingerprint string       `json:"fingerprint" jsonschema:"the deck fingerprint returned by card_read; a write against a changed deck is rejected"`
 }
 
-func (t *Tools) addCardEdit(registry *tools.Registry) error {
+func (t *DeckTools) addCardEdit(registry *tools.Registry) error {
 	return tools.Add(registry, tools.Spec{
 		Effect: tools.ReadWrite,
 		Name:   "card_edit",
@@ -98,12 +124,12 @@ func (t *Tools) addCardEdit(registry *tools.Registry) error {
 	}, t.writeCardEdit)
 }
 
-func (t *Tools) writeCardEdit(ctx context.Context, in cardEditInput) (WriteOutcome, error) {
+func (t *DeckTools) writeCardEdit(ctx context.Context, in cardEditInput) (WriteOutcome, error) {
 	if err := checkCardSize(in.Values); err != nil {
 		return WriteOutcome{}, err
 	}
 	return t.writeDeck(ctx, in.Path, in.Fingerprint, func(v domain.Vault, pos deckedit.DeckVersion) (deckedit.EditResult, error) {
-		return t.deckCards.EditCard.Execute(ctx, v, pos, in.CardID, in.CardModel, convertValues(in.Values))
+		return t.cards.EditCard.Execute(ctx, v, pos, in.CardID, in.CardModel, convertValues(in.Values))
 	})
 }
 
@@ -114,7 +140,7 @@ type cardValueRemoveInput struct {
 	Fingerprint string `json:"fingerprint" jsonschema:"the deck fingerprint returned by card_read; a write against a changed deck is rejected"`
 }
 
-func (t *Tools) addCardValueRemove(registry *tools.Registry) error {
+func (t *DeckTools) addCardValueRemove(registry *tools.Registry) error {
 	return tools.Add(registry, tools.Spec{
 		Effect: tools.ReadWrite,
 		Name:   "card_value_remove",
@@ -128,7 +154,7 @@ func (t *Tools) addCardValueRemove(registry *tools.Registry) error {
 			"The fingerprint from `card_read` is required; a write against a changed deck is rejected.",
 	}, func(ctx context.Context, in cardValueRemoveInput) (WriteOutcome, error) {
 		return t.writeDeck(ctx, in.Path, in.Fingerprint, func(v domain.Vault, pos deckedit.DeckVersion) (deckedit.EditResult, error) {
-			return t.deckCards.RemoveCardValue.Execute(ctx, v, pos, in.CardID, in.Field)
+			return t.cards.RemoveCardValue.Execute(ctx, v, pos, in.CardID, in.Field)
 		})
 	})
 }
@@ -139,7 +165,7 @@ type cardRemoveInput struct {
 	Fingerprint string `json:"fingerprint" jsonschema:"the deck fingerprint returned by card_read; a write against a changed deck is rejected"`
 }
 
-func (t *Tools) addCardRemove(registry *tools.Registry) error {
+func (t *DeckTools) addCardRemove(registry *tools.Registry) error {
 	return tools.Add(registry, tools.Spec{
 		Effect: tools.ReadWrite,
 		Name:   "card_remove",
@@ -152,7 +178,7 @@ func (t *Tools) addCardRemove(registry *tools.Registry) error {
 			"The fingerprint from `card_read` is required; a write against a changed deck is rejected.",
 	}, func(ctx context.Context, in cardRemoveInput) (WriteOutcome, error) {
 		return t.writeDeck(ctx, in.Path, in.Fingerprint, func(v domain.Vault, pos deckedit.DeckVersion) (deckedit.EditResult, error) {
-			return t.deckCards.RemoveCard.Execute(ctx, v, pos, in.CardID)
+			return t.cards.RemoveCard.Execute(ctx, v, pos, in.CardID)
 		})
 	})
 }
@@ -163,7 +189,7 @@ type cardSectionAddInput struct {
 	Fingerprint string `json:"fingerprint" jsonschema:"the deck fingerprint returned by card_read; a write against a changed deck is rejected"`
 }
 
-func (t *Tools) addCardSectionAdd(registry *tools.Registry) error {
+func (t *DeckTools) addCardSectionAdd(registry *tools.Registry) error {
 	return tools.Add(registry, tools.Spec{
 		Effect: tools.ReadWrite,
 		Name:   "card_section_add",
@@ -174,7 +200,7 @@ func (t *Tools) addCardSectionAdd(registry *tools.Registry) error {
 			"The fingerprint from `card_read` is required; a write against a changed deck is rejected.",
 	}, func(ctx context.Context, in cardSectionAddInput) (WriteOutcome, error) {
 		return t.writeDeck(ctx, in.Path, in.Fingerprint, func(v domain.Vault, pos deckedit.DeckVersion) (deckedit.EditResult, error) {
-			return t.deckSections.AddSection.Execute(ctx, v, pos, in.Name)
+			return t.sections.AddSection.Execute(ctx, v, pos, in.Name)
 		})
 	})
 }
@@ -186,7 +212,7 @@ type cardSectionRenameInput struct {
 	Fingerprint  string `json:"fingerprint" jsonschema:"the deck fingerprint returned by card_read; a write against a changed deck is rejected"`
 }
 
-func (t *Tools) addCardSectionRename(registry *tools.Registry) error {
+func (t *DeckTools) addCardSectionRename(registry *tools.Registry) error {
 	return tools.Add(registry, tools.Spec{
 		Effect: tools.ReadWrite,
 		Name:   "card_section_rename",
@@ -198,7 +224,7 @@ func (t *Tools) addCardSectionRename(registry *tools.Registry) error {
 			"The fingerprint from `card_read` is required; a write against a changed deck is rejected.",
 	}, func(ctx context.Context, in cardSectionRenameInput) (WriteOutcome, error) {
 		return t.writeDeck(ctx, in.Path, in.Fingerprint, func(v domain.Vault, pos deckedit.DeckVersion) (deckedit.EditResult, error) {
-			return t.deckSections.RenameSection.Execute(ctx, v, pos, in.SectionIndex, in.Name)
+			return t.sections.RenameSection.Execute(ctx, v, pos, in.SectionIndex, in.Name)
 		})
 	})
 }
@@ -209,7 +235,7 @@ type cardSectionRemoveInput struct {
 	Fingerprint  string `json:"fingerprint" jsonschema:"the deck fingerprint returned by card_read; a write against a changed deck is rejected"`
 }
 
-func (t *Tools) addCardSectionRemove(registry *tools.Registry) error {
+func (t *DeckTools) addCardSectionRemove(registry *tools.Registry) error {
 	return tools.Add(registry, tools.Spec{
 		Effect: tools.ReadWrite,
 		Name:   "card_section_remove",
@@ -222,48 +248,30 @@ func (t *Tools) addCardSectionRemove(registry *tools.Registry) error {
 			"The fingerprint from `card_read` is required; a write against a changed deck is rejected.",
 	}, func(ctx context.Context, in cardSectionRemoveInput) (WriteOutcome, error) {
 		return t.writeDeck(ctx, in.Path, in.Fingerprint, func(v domain.Vault, pos deckedit.DeckVersion) (deckedit.EditResult, error) {
-			return t.deckSections.RemoveSection.Execute(ctx, v, pos, in.SectionIndex)
+			return t.sections.RemoveSection.Execute(ctx, v, pos, in.SectionIndex)
 		})
 	})
 }
 
-type cardModelEditInput struct {
-	Path        string         `json:"path" jsonschema:"the path of the card model to edit, relative to the vault folder"`
-	Fields      []string       `json:"fields" jsonschema:"the field names, in order; the heading of a card is taken from the first field"`
-	Templates   []CardTemplate `json:"templates" jsonschema:"the templates that render the cards of this card model"`
-	Fingerprint string         `json:"fingerprint" jsonschema:"the card model fingerprint returned by card_model_read; a write against a changed card model is rejected"`
+type deckCreateInput struct {
+	Title  string `json:"title" jsonschema:"the title of the deck"`
+	Folder string `json:"folder,omitempty" jsonschema:"the folder to create it in, relative to the vault folder; the root by default"`
 }
 
-func (t *Tools) addCardCardModelEdit(registry *tools.Registry) error {
+func (t *DeckTools) addCardDeckCreate(registry *tools.Registry) error {
 	return tools.Add(registry, tools.Spec{
+		Name:  "card_deck_create",
+		Title: "Create a deck",
+		Description: "Create an empty deck; add cards with `card_add`. A deck is a file of " +
+			"cards and is marked as a deck from creation, before it has any card. Create decks " +
+			"here: a note created with `note_create` is an ordinary note, and `card_add` writes " +
+			"only into a deck. The file is named after the title.",
 		Effect: tools.ReadWrite,
-		Name:   "card_model_edit",
-		Title:  "Edit a card model",
-		Description: "Change the field names and templates of a card model in place. Pass the " +
-			"fingerprint from `card_model_read`; a write against a changed card model is rejected.",
-	}, t.writeCardCardModelEdit)
-}
-
-func (t *Tools) writeCardCardModelEdit(ctx context.Context, in cardModelEditInput) (WriteOutcome, error) {
-	fp, err := parseFingerprint(in.Fingerprint)
-	if err != nil {
-		return WriteOutcome{}, err
-	}
-	v, err := t.getToolVault(ctx)
-	if err != nil {
-		return WriteOutcome{}, err
-	}
-	edited, err := t.editModel.Execute(ctx, v, in.Path, newCardTemplates(in.Templates), in.Fields, fp)
-	if err != nil {
-		return WriteOutcome{}, err
-	}
-	if !edited.IsEdited() {
-		return WriteOutcome{}, describeCardModelRead(in.Path, edited.Outcome)
-	}
-	return WriteOutcome{
-		Path:        in.Path,
-		Fingerprint: buildFingerprint(edited.FileStat),
-		Total:       0,
-		CardID:      "",
-	}, nil
+	}, func(ctx context.Context, in deckCreateInput) (CreatedNote, error) {
+		v, err := t.vaults.getVault(ctx)
+		if err != nil {
+			return CreatedNote{}, err
+		}
+		return newNoteCreated(t.create.CreateDeck(ctx, v, cards.New{Title: in.Title, Body: "", Path: in.Folder, Fields: nil, Templates: nil}))
+	})
 }

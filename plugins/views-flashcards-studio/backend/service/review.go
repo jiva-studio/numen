@@ -108,7 +108,7 @@ func (h *reviewHandler) GetVaultDeckPreset(
 	if err != nil {
 		return nil, err
 	}
-	found, err := h.getFlashReview().Schedules.Presets.GetForDeck.Execute(ctx, v, req.Deck)
+	found, err := h.getFlashReview().Schedules.Presets.reads.GetForDeck.Execute(ctx, v, req.Deck)
 	return presetwire.NewVaultDeckPresetResponse(found, err, h.newTitler(ctx, v))
 }
 
