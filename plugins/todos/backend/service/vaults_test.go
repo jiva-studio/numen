@@ -56,7 +56,7 @@ func newTwoVaults(t *testing.T) *twoVaults {
 		Tasks: tasks.Query, Editor: editor,
 		Completer: complete.NewSetListedTaskDone(editor, complete.New(w.a, w.a, tasks.Scanner, lock), getday.New(testClock{})),
 	}
-	w.vaults = NewVaults(func(context.Context) (domain.VaultID, error) { return "a", nil }, tasks.Query, tasks.Revision, scope)
+	w.vaults = NewVaults(func(context.Context) (domain.VaultID, error) { return "a", nil }, tasks.Query, scope)
 	return w
 }
 

@@ -3,8 +3,8 @@ package todos
 
 import (
 	"github.com/jiva-studio/numen/plugins/todos/backend/api"
-	"github.com/jiva-studio/numen/plugins/todos/backend/domain/index"
 	"github.com/jiva-studio/numen/plugins/todos/backend/filter"
+	"github.com/jiva-studio/numen/plugins/todos/backend/index"
 	"github.com/jiva-studio/numen/plugins/todos/backend/todo"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/complete"
 )
@@ -86,4 +86,23 @@ func ClampLimit(asked, defaultLimit, maxLimit int) int {
 // ParseNote returns the tasks of a note in the order of its lines.
 func ParseNote(raw []byte) ([]todo.Task, error) {
 	return todo.ParseNote(raw)
+}
+
+// DecodeRenames returns the notes that the request says moved.
+func DecodeRenames(renamed []api.Rename) []index.Rename {
+	renames := make([]index.Rename, 0, len(renamed))
+	for _, rename := range renamed {
+		renames = append(renames, index.Rename{From: rename.From, To: rename.To})
+	}
+	return renames
+}
+
+// NewIndex returns an empty index of the tasks.
+func NewIndex() *index.Index {
+	return index.New()
+}
+
+// NewRevision returns the revision of an index that is not ready yet; onChange is called after each change.
+func NewRevision(onChange func()) *index.Revision {
+	return index.NewRevision(onChange)
 }

@@ -2,10 +2,11 @@
 package query
 
 import (
+	"context"
 	"slices"
 
-	"github.com/jiva-studio/numen/plugins/todos/backend/domain/index"
 	"github.com/jiva-studio/numen/plugins/todos/backend/filter"
+	"github.com/jiva-studio/numen/plugins/todos/backend/index"
 	"github.com/jiva-studio/numen/plugins/todos/backend/todo"
 )
 
@@ -35,11 +36,13 @@ type PathList struct {
 // Entries is the entries of the index the queries read.
 type Entries interface {
 	ListEntries() map[string]index.Entry
+	ListFields() index.Fields
 }
 
 // States tells the revision and the readiness of the index.
 type States interface {
 	GetState() index.State
+	Watch(ctx context.Context, send func(index.State) error) error
 }
 
 // Query reads the tasks of the index. It reads the state before the entries, so the revision it
@@ -116,4 +119,20 @@ func (q *Query) Summarize(today string) Summary {
 		}
 	}
 	return summary
+}
+
+// ListFields returns the projects and the contexts of the tasks, the most used first.
+func (q *Query) ListFields() index.Fields {
+	return q.entries.ListFields()
+}
+
+// IsReady reports whether every note was read once.
+func (q *Query) IsReady() bool {
+	return q.states.GetState().IsReady
+}
+
+// Watch sends the revision of the index and whether it is ready, once at the start and after each
+// change, until ctx is done or send fails.
+func (q *Query) Watch(ctx context.Context, send func(revision uint64, isReady bool) error) error {
+	return q.states.Watch(ctx, func(state index.State) error { return send(state.Revision, state.IsReady) })
 }

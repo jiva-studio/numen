@@ -12,7 +12,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/todos/backend/api"
-	"github.com/jiva-studio/numen/plugins/todos/backend/domain/index"
 	"github.com/jiva-studio/numen/plugins/todos/backend/internal/adapter/clock"
 	hostadapter "github.com/jiva-studio/numen/plugins/todos/backend/internal/adapter/host"
 	logadapter "github.com/jiva-studio/numen/plugins/todos/backend/internal/adapter/log"
@@ -65,7 +64,7 @@ func listTasks(tasks *query.Query) func(context.Context, api.ListTasksRequest) (
 	}
 }
 
-func listFields(tasks *index.Index) func(context.Context, api.ListFieldsRequest) (api.ListFieldsResponse, error) {
+func listFields(tasks *query.Query) func(context.Context, api.ListFieldsRequest) (api.ListFieldsResponse, error) {
 	return func(_ context.Context, _ api.ListFieldsRequest) (api.ListFieldsResponse, error) {
 		return todos.EncodeFields(tasks.ListFields()), nil
 	}
@@ -73,21 +72,17 @@ func listFields(tasks *index.Index) func(context.Context, api.ListFieldsRequest)
 
 func refreshIndex(tasks *scan.Scanner) func(context.Context, api.RefreshIndexRequest) (api.RefreshIndexResponse, error) {
 	return func(ctx context.Context, req api.RefreshIndexRequest) (api.RefreshIndexResponse, error) {
-		renames := make([]index.Rename, 0, len(req.Renamed))
-		for _, rename := range req.Renamed {
-			renames = append(renames, index.Rename{From: rename.From, To: rename.To})
-		}
-		if err := tasks.Refresh(ctx, req.Paths, renames); err != nil {
+		if err := tasks.Refresh(ctx, req.Paths, todos.DecodeRenames(req.Renamed)); err != nil {
 			return api.RefreshIndexResponse{}, convertError("refresh the index", err)
 		}
 		return api.RefreshIndexResponse{}, nil
 	}
 }
 
-func watchTasks(revision *index.Revision) func(context.Context, api.WatchTasksRequest, func(api.WatchTasksMessage) error) error {
+func watchTasks(tasks *query.Query) func(context.Context, api.WatchTasksRequest, func(api.WatchTasksMessage) error) error {
 	return func(ctx context.Context, _ api.WatchTasksRequest, send func(api.WatchTasksMessage) error) error {
-		return revision.Watch(ctx, func(state index.State) error {
-			return send(api.WatchTasksMessage{Revision: state.Revision, IsReady: state.IsReady})
+		return tasks.Watch(ctx, func(revision uint64, isReady bool) error {
+			return send(api.WatchTasksMessage{Revision: revision, IsReady: isReady})
 		})
 	}
 }
@@ -140,12 +135,10 @@ func mountAgentSurface(s *server.Server, vaults *Vaults, getToday getday.GetToda
 	return nil
 }
 
-// taskIndex is the index of the tasks with the use cases that fill it and read it.
+// taskIndex is the use cases that fill the index of the tasks and read it.
 type taskIndex struct {
-	store    *index.Index
-	revision *index.Revision
-	scanner  *scan.Scanner
-	query    *query.Query
+	scanner *scan.Scanner
+	query   *query.Query
 }
 
 func mount(ctx context.Context, s *server.Server, tasks taskIndex, done *complete.SetTaskDone, log ports.Log) error {
@@ -166,10 +159,10 @@ func mount(ctx context.Context, s *server.Server, tasks taskIndex, done *complet
 	a := s.NewAPI(api.Service)
 	server.Handle(a, api.MethodGetSummary, getSummary(tasks.query))
 	server.Handle(a, api.MethodListTasks, listTasks(tasks.query))
-	server.Handle(a, api.MethodListFields, listFields(tasks.store))
+	server.Handle(a, api.MethodListFields, listFields(tasks.query))
 	server.Handle(a, api.MethodRefreshIndex, refreshIndex(tasks.scanner))
 	server.Handle(a, api.MethodSetTaskDone, setTaskDone(done))
-	server.Stream(a, api.MethodWatchTasks, watchTasks(tasks.revision))
+	server.Stream(a, api.MethodWatchTasks, watchTasks(tasks.query))
 	return a.Err()
 }
 
@@ -191,18 +184,18 @@ func Mount(s *server.Server) error {
 		return err
 	}
 	log := logadapter.Slog{}
-	store := index.New()
+	store := todos.NewIndex()
 	saver := persist.NewSaver(store, snapshot.New(""), clock.System{}.StartTimer, log)
-	revision := index.NewRevision(saver.Schedule)
+	revision := todos.NewRevision(saver.Schedule)
 	scanner := scan.New(scan.Sources{Files: vault, Notes: vault, Front: vault, Parse: todos.ParseNote}, store, revision)
-	tasks := taskIndex{store: store, revision: revision, scanner: scanner, query: query.New(store, revision)}
+	tasks := taskIndex{scanner: scanner, query: query.New(store, revision)}
 	keeper := persist.NewKeeper(saver, revision, scanner, persist.Feed{Changes: vault, Cursors: snapshot.NewCursorStore})
 	lock := ports.NewWriteLock()
 	done := complete.New(vault, vault, scanner, lock)
 	editor := edit.New(vault, vault, scanner, lock)
 	getToday := getday.New(clock.System{})
 	listed := complete.NewSetListedTaskDone(editor, done, getToday)
-	vaults := NewVaults(vault.GetVaultID, tasks.query, revision, tasktools.Scope{Tasks: tasks.query, Editor: editor, Completer: listed})
+	vaults := NewVaults(vault.GetVaultID, tasks.query, tasktools.Scope{Tasks: tasks.query, Editor: editor, Completer: listed})
 	ctx := getClosedContext(s)
 	if err := mount(ctx, s, tasks, done, log); err != nil {
 		return err
