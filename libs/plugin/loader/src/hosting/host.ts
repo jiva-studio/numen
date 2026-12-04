@@ -12,7 +12,7 @@ import { createPluginStyles, type PluginStyles } from '../styles'
 import { createViewRegistry } from '../views'
 import type { PluginParts } from '../host'
 import { createPluginParts } from '../plugin-context'
-import { isNoteEditorKind } from '../tab-kinds'
+import { createViewStateFactory, isNoteEditorKind } from '../tab-kinds'
 import { addListener, notifyListeners, reportError, requestPluginStart } from './events'
 import { createCommandApi } from './commandApi'
 import { createWhenReader } from '../when'
@@ -276,7 +276,11 @@ export function createPluginHost(windowDeps: PluginHostDeps): PluginHost {
     requestPlugin: (pluginId) => requestPluginStart(deps, pluginId),
   })
   const contextHost = createHostContextBridge(deps, registry, {
-    views: createViewRegistry({ ...deps.plugins, styles }),
+    views: createViewRegistry({
+      ...deps.plugins,
+      styles,
+      createViewState: createViewStateFactory(deps),
+    }),
     drops: createDropRegistry(deps.plugins),
     editorExtensions: createEditorExtensionRegistry({
       reportError: (pluginId, error) => reportError(deps, pluginId, error),

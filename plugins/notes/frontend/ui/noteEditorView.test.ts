@@ -1,13 +1,11 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import type { Component } from 'vue'
+import { ref, type Component } from 'vue'
 import { EditorView } from '@codemirror/view'
-import { NOTE_EDITOR } from '@numen/plugin-sdk'
+import { NOTE_EDITOR, type FileConflict, type NoteTabState } from '@numen/plugin-sdk'
 import { createNoteEditorView } from './noteEditorView'
 import { createNoteEditorEnvironment } from '../model/createNoteEditorEnvironment'
 import { createEditorSettingsContext } from '../testing/editorSettings'
-
-const reported = (text: string): Error => Object.assign(new Error(text), { name: 'ReportedError' })
 
 const environment = createNoteEditorEnvironment(
   createEditorSettingsContext({ lineNumbers: false, softWrap: true }).context.settings,
@@ -21,17 +19,28 @@ afterEach(() => {
   wrapper = null
 })
 
-const createNotes = (body = 'A bell over the door.\n') => ({
-  read: vi.fn(() => Promise.resolve({ body, at: 'first' })),
-  writeBody: vi.fn((_path: string, _text: string, _observed: { body: string; at: string }) =>
-    Promise.resolve('next'),
-  ),
-})
+function createStoredNote(body = 'A bell over the door.\n') {
+  const calls: string[] = []
+  const fileConflict = ref<FileConflict>(null)
+  const errorMessage = ref('')
+  const state: NoteTabState = {
+    path: 'Shed.md',
+    body: ref(body),
+    isLoading: ref(false),
+    errorMessage,
+    fileConflict,
+    updateBody: (text) => calls.push(`update ${text}`),
+    save: () => calls.push('save'),
+    keepMine: () => calls.push('keep'),
+    takeFile: () => calls.push('take'),
+  }
+  return { state, calls, fileConflict, errorMessage }
+}
 
-const open = async (notes: ReturnType<typeof createNotes>, path = 'Shed.md') => {
-  const view = createNoteEditorView(notes, environment)
+const open = async (state: NoteTabState) => {
+  const view = createNoteEditorView(environment)
   wrapper = mount(view.component as Component, {
-    props: { context: { path } },
+    props: { context: { path: state.path }, state },
     attachTo: document.body,
   })
   await flushPromises()
@@ -42,75 +51,48 @@ const open = async (notes: ReturnType<typeof createNotes>, path = 'Shed.md') => 
 
 describe('createNoteEditorView', () => {
   it('declares the note-editor capability', () => {
-    expect(createNoteEditorView(createNotes(), environment).capability).toBe(NOTE_EDITOR)
+    expect(createNoteEditorView(environment).capability).toBe(NOTE_EDITOR)
   })
 
-  it('shows the note at the path of its context', async () => {
-    const notes = createNotes()
+  it('shows the note the host keeps for the path of its context', async () => {
+    const { state } = createStoredNote()
 
-    const editor = await open(notes)
+    const editor = await open(state)
 
-    expect(notes.read).toHaveBeenCalledWith('Shed.md')
     expect(editor.state.doc.toString()).toBe('A bell over the door.\n')
   })
 
-  it('writes an edit back to the note', async () => {
-    const notes = createNotes()
-    const editor = await open(notes)
+  it('passes an edit to the host store of the note', async () => {
+    const { state, calls } = createStoredNote()
+    const editor = await open(state)
 
     editor.dispatch({ changes: { from: 0, insert: 'Rain. ' } })
     await flushPromises()
 
-    expect(notes.writeBody).toHaveBeenLastCalledWith('Shed.md', 'Rain. A bell over the door.\n', {
-      body: 'A bell over the door.\n',
-      at: 'first',
-    })
+    expect(calls).toContain('update Rain. A bell over the door.\n')
   })
 
-  it('keeps an external edit on disk and shows the conflict alongside the local draft', async () => {
-    let disk = 'original'
-    const notes = createNotes(disk)
-    notes.writeBody.mockImplementation(async (_path, text, observed) => {
-      if (observed.body !== disk) throw reported('The note changed on disk.')
-      disk = text
-      return 'next'
-    })
-    const editor = await open(notes)
-    disk = 'external edit'
-    editor.dispatch({ changes: { from: 0, to: editor.state.doc.length, insert: 'local draft' } })
+  it('offers keep-mine and take-file when the host reports the file changed on disk', async () => {
+    const { state, calls, fileConflict } = createStoredNote()
+    await open(state)
+
+    fileConflict.value = 'stale'
     await flushPromises()
-    expect(disk).toBe('external edit')
-    expect(editor.state.doc.toString()).toBe('local draft')
-    expect(wrapper!.get('[role="alert"]').text()).toContain('changed on disk')
+    const answers = wrapper!.get('[role="alert"]').findAll('button')
+    await answers[0]!.trigger('click')
+    await answers[1]!.trigger('click')
+
+    expect(answers.map((one) => one.text())).toStrictEqual(['Keep my version', 'Use disk version'])
+    expect(calls.filter((one) => one === 'keep' || one === 'take')).toStrictEqual(['keep', 'take'])
   })
 
-  it('uses the fingerprint returned by the preceding save for an edit typed in flight', async () => {
-    const notes = createNotes('a')
-    let finish!: (at: string) => void
-    notes.writeBody.mockImplementationOnce(
-      () =>
-        new Promise((resolve) => {
-          finish = resolve
-        }),
-    )
-    const editor = await open(notes)
-    editor.dispatch({ changes: { from: 1, insert: 'b' } })
-    editor.dispatch({ changes: { from: 2, insert: 'c' } })
-    expect(notes.writeBody).toHaveBeenCalledTimes(1)
-    finish('second')
+  it('shows why the host could not read or write the note', async () => {
+    const { state, errorMessage } = createStoredNote()
+    await open(state)
+
+    errorMessage.value = 'The note is too large to edit here.'
     await flushPromises()
-    expect(notes.writeBody).toHaveBeenLastCalledWith('Shed.md', 'abc', {
-      body: 'ab',
-      at: 'second',
-    })
-  })
 
-  it('shows why the note could not be read', async () => {
-    const notes = createNotes()
-    notes.read.mockResolvedValueOnce({ body: '', error: 'the note is gone' } as never)
-
-    await open(notes)
-
-    expect(wrapper!.get('[role="alert"]').text()).toContain('the note is gone')
+    expect(wrapper!.get('[role="alert"]').text()).toContain('The note is too large to edit here.')
   })
 })

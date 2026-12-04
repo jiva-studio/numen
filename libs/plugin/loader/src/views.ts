@@ -5,9 +5,10 @@
  * One plugin at a time draws a capability: a second registration of it throws. A mount waits for a
  * declaration of its capability, which starts the plugin that declares it, and goes back to waiting
  * when the plugin that drew it is disposed. Each view is its own Vue application, given the mounting plugin's context as
- * its `context` prop, behind the stylesheet of the plugin that declared it.
+ * its `context` prop and, for a capability the window keeps state for, that state as its `state` prop, behind the
+ * stylesheet of the plugin that declared it.
  */
-import { createApp, type App, type Component } from 'vue'
+import { createApp, effectScope, type App, type Component, type EffectScope } from 'vue'
 import type { Disposable, MountedView } from '@numen/plugin-sdk'
 import type { ContributionMatch } from './loading'
 import type { PluginStyles, StyleRoot } from './styles'
@@ -48,6 +49,8 @@ interface Mount {
   readonly access: MountAccess
   readonly element: HTMLElement
   readonly context: object
+  readonly state: object | undefined
+  readonly scope: EffectScope
   instance?: ViewInstance | undefined
 }
 
@@ -84,7 +87,8 @@ function drawView(styles: PluginStyles, mount: Mount, view: DeclaredView): ViewI
   const release = styles.adopt(view.pluginId, mount.element.getRootNode() as StyleRoot)
   const nodes = release ? [root] : [...createStyle(styles, view.pluginId), root]
   mount.element.append(...nodes)
-  const app = createApp(view.registration.component, { context: mount.context })
+  const props = mount.state ? { context: mount.context, state: mount.state } : { context: mount.context }
+  const app = createApp(view.registration.component, props)
   try {
     const exposed = app.mount(root) as { focus?: () => void }
     return { view, app, nodes, exposed, release }
@@ -110,6 +114,50 @@ function eraseView(mount: Mount): void {
 export interface ViewRegistryDeps {
   readonly styles: PluginStyles
   readonly startPluginsOf?: (match: ContributionMatch) => Promise<void>
+  readonly createViewState?: ViewStateFactory
+}
+
+/**
+ * Makes the state the window keeps for a mount of a capability, or nothing for a capability it keeps
+ * none for. It runs in an effect scope that stops when the mount is disposed, and throws where the
+ * window cannot keep the state, which refuses the mount.
+ */
+export type ViewStateFactory = (capability: string, context: object) => object | undefined
+
+function createMountState(
+  deps: ViewRegistryDeps,
+  capability: string,
+  context: object,
+): { readonly scope: EffectScope; readonly state: object | undefined } {
+  const scope = effectScope(true)
+  try {
+    return { scope, state: scope.run(() => deps.createViewState?.(capability, context)) }
+  } catch (error) {
+    scope.stop()
+    throw error
+  }
+}
+
+function requireInheritedPermissions(access: MountAccess, view: DeclaredView | undefined): void {
+  for (const permission of access.inherits ? (view?.vaultPermissions ?? []) : []) {
+    access.requirePerm(permission, 'mountView')
+  }
+}
+
+function openMount(
+  deps: ViewRegistryDeps,
+  request: Pick<Mount, 'capability' | 'element' | 'context' | 'access'>,
+  draw: (mount: Mount) => void,
+): Mount {
+  const { scope, state } = createMountState(deps, request.capability, request.context)
+  const mount: Mount = { ...request, state, scope }
+  try {
+    draw(mount)
+  } catch (error) {
+    scope.stop()
+    throw error
+  }
+  return mount
 }
 
 function startDeclaringPlugins(deps: ViewRegistryDeps, capability: string): void {
@@ -175,11 +223,8 @@ export function createViewRegistry(deps: ViewRegistryDeps) {
     ...[context, access]: [context: object, access: MountAccess]
   ): MountedView => {
     const declaredView = declared.find((one) => one.registration.capability === capability)
-    for (const permission of access.inherits ? (declaredView?.vaultPermissions ?? []) : []) {
-      access.requirePerm(permission, 'mountView')
-    }
-    const mount: Mount = { capability, element, context, access }
-    draw(mount)
+    requireInheritedPermissions(access, declaredView)
+    const mount = openMount(deps, { capability, element, context, access }, draw)
     mounts.add(mount)
     if (!declaredView) startDeclaringPlugins(deps, capability)
     return {
@@ -187,6 +232,7 @@ export function createViewRegistry(deps: ViewRegistryDeps) {
       dispose: () => {
         mounts.delete(mount)
         eraseView(mount)
+        mount.scope.stop()
       },
     }
   }
