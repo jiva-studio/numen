@@ -131,7 +131,10 @@ type Box[T any] struct {
 	}
 
 	// TypeParam bound vs unbound and deep stack guard.
-	boxNamed := modelPkg.Types.Scope().Lookup("Box").Type().(*types.Named)
+	boxNamed, ok := modelPkg.Types.Scope().Lookup("Box").Type().(*types.Named)
+	if !ok {
+		t.Fatal("Box is not *types.Named")
+	}
 	tp := boxNamed.TypeParams().At(0)
 	if unbound := b.getShape(tp, nil); unbound.Kind != kindOther {
 		t.Errorf("unbound TypeParam = %+v, want other", unbound)
@@ -146,7 +149,10 @@ type Box[T any] struct {
 	}
 
 	// listEnumValues on universe named type (Pkg() == nil).
-	errNamed := types.Universe.Lookup("error").Type().(*types.Named)
+	errNamed, ok := types.Universe.Lookup("error").Type().(*types.Named)
+	if !ok {
+		t.Fatal("error is not *types.Named")
+	}
 	if vals := listEnumValues(errNamed); vals != nil {
 		t.Errorf("listEnumValues(error) = %v, want nil", vals)
 	}
