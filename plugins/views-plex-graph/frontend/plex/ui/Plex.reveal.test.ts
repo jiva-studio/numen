@@ -4,7 +4,7 @@ import { computed, defineComponent, h, markRaw, nextTick, ref, watch, type Ref }
 import { useSlotLoading } from '@numen/plugin-sdk'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Plex from './Plex.vue'
-import type { Size } from '../lib/arrange'
+import type { Size } from '../../lib/layout/arrange'
 import type { Clock, Viewport } from '@numen/ui'
 import type { PlexGraph } from '../../types'
 

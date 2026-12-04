@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import PlexNodeView from './PlexNodeView.vue'
 import { DEFAULT_BEHAVIOR } from '../../model/behavior'
 import { stubClock } from '../../../fixtures/clock'
-import type { PlacedNode } from '../../lib/node'
+import type { PlacedNode } from '../../../lib/layout/node'
 
 const node: PlacedNode = {
   id: 'one',

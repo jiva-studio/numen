@@ -2,8 +2,8 @@
 import { describe, expect, it } from 'vitest'
 import { arrangePlex } from './arrange'
 import { NO_ROOM } from './layout/placement'
-import { CLUSTER_FRAMES } from '../../fixtures/clusterFrames'
-import { graphs } from '../../fixtures/graphs'
+import { CLUSTER_FRAMES } from '../fixtures/clusterFrames'
+import { graphs } from '../fixtures/graphs'
 import type { PlexFrame } from '../frame'
 import type { PlexNode } from '../../../types'
 

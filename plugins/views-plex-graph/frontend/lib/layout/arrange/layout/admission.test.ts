@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { admitNodes, countOverflow } from './admission'
 import type { NodesByRelation } from './placement'
-import { createRandom } from '../../../fixtures/random'
+import { createRandom } from '../../fixtures/random'
 import { RELATION_NAMES } from '../../relation'
 import type { PlacedNode } from '../../node'
 import type { PlexNode, PlexRelation } from '../../../../types'

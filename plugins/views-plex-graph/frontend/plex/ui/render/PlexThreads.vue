@@ -7,7 +7,7 @@ import { computed } from 'vue'
 import PlexThread from './PlexThread.vue'
 import type { PlexViewProps } from './props'
 import { getDraggedShape, getPendingThread, getReachGhost, getReachThread } from './threads'
-import { getRelationName } from '../../lib/relation'
+import { getRelationName } from '../../../lib/layout/relation'
 import { useFieldSize } from '../../model/sizing/fieldSize'
 
 const props = withDefaults(

@@ -1,9 +1,9 @@
 import { computed, ref, watch } from 'vue'
 import type { PlexDragState } from '../../model/interaction/drag'
 import type { Gesture } from '../../model/interaction/gesture'
-import { createEdgeLabel, buildEdgeKey } from '../../lib/edge'
-import { getLines, type EdgeLine } from '../../lib/lines'
-import type { PlexFrame } from '../../lib/frame'
+import { createEdgeLabel, buildEdgeKey } from '../../../lib/layout/edge'
+import { getLines, type EdgeLine } from '../../../lib/layout/lines'
+import type { PlexFrame } from '../../../lib/layout/frame'
 import type { Attention } from '../../model/useAttention'
 
 /** What the lines are drawn from: the frame, and whether the note the pointer is over highlights its lines. */

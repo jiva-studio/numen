@@ -1,6 +1,6 @@
 /** The expanded box of a note of the frame, worked out when requested and kept until the frame or the sizes change. */
 import { computed } from 'vue'
-import type { PlacedNode } from '../lib/node'
+import type { PlacedNode } from '../../lib/layout/node'
 import type { ExpandedBox } from './sizing/expansion'
 
 export interface NodeSizesSource {

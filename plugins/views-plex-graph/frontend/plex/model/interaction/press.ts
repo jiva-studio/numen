@@ -11,7 +11,7 @@ import {
   type GestureRole,
   type PlacedNode,
   type Position,
-} from '../../lib/node'
+} from '../../../lib/layout/node'
 import type { MenuTrigger } from '@numen/ui'
 import type { PlexBehavior } from '../behavior'
 import { getDestination, mergeListeners } from './destination'

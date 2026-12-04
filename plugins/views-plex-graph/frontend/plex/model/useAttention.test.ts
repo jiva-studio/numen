@@ -2,8 +2,8 @@
 import { nextTick, ref } from 'vue'
 import { describe, expect, it } from 'vitest'
 import { useAttention } from './useAttention'
-import { arrangePlex } from '../lib/arrange'
-import { build } from '../fixtures/build'
+import { arrangePlex } from '../../lib/layout/arrange'
+import { build } from '../../lib/layout/fixtures/build'
 
 const whole = arrangePlex(build('Hub', { child: 3 }))
 const [first, second] = whole.nodes

@@ -6,7 +6,7 @@
  *
  * pressing it must never reach that.
  */
-import { HANDLE_RADIUS, type Position } from '../../lib/node'
+import { HANDLE_RADIUS, type Position } from '../../../lib/layout/node'
 import { isPress } from '../../lib/keys'
 
 withDefaults(

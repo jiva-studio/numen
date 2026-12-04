@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** One edge: the curve, and the arrowheads it ends in where it carries any. */
-import { ARROWHEAD_PATH } from '../../lib/arrange'
-import type { EdgeLine } from '../../lib/lines'
+import { ARROWHEAD_PATH } from '../../../lib/layout/arrange'
+import type { EdgeLine } from '../../../lib/layout/lines'
 
 withDefaults(
   defineProps<{

@@ -1,4 +1,4 @@
-import type { PlexEdge, PlexGraph, PlexNode, PlexNodeRelation } from '../../types'
+import type { PlexEdge, PlexGraph, PlexNode, PlexNodeRelation } from '../../../types'
 /**
  * Graphs to build against, handwritten and deliberately awkward.
  *

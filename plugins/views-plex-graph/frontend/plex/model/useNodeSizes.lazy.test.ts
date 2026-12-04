@@ -2,8 +2,8 @@
 import { nextTick, reactive } from 'vue'
 import { describe, expect, it, vi } from 'vitest'
 import { useNodeSizes } from './useNodeSizes'
-import { arrangePlex } from '../lib/arrange'
-import { build } from '../fixtures/build'
+import { arrangePlex } from '../../lib/layout/arrange'
+import { build } from '../../lib/layout/fixtures/build'
 
 const frame = arrangePlex(build('Hub', { child: 3 }))
 

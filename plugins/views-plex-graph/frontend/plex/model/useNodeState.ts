@@ -1,6 +1,6 @@
 /** What a node is drawn as, from the node, its role in a gesture and whether it is attended to. */
 import { computed, type Ref } from 'vue'
-import type { GestureRole, PlacedNode } from '../lib/node'
+import type { GestureRole, PlacedNode } from '../../lib/layout/node'
 import type { PlexBehavior } from './behavior'
 import type { ExpandedBox } from './sizing/expansion'
 

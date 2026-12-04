@@ -4,8 +4,8 @@
  */
 import type { VNode } from 'vue'
 import type { Clock, MenuTrigger } from '@numen/ui'
-import type { PlexFrame } from '../../lib/frame'
-import type { GestureRole, PlacedNode, Position } from '../../lib/node'
+import type { PlexFrame } from '../../../lib/layout/frame'
+import type { GestureRole, PlacedNode, Position } from '../../../lib/layout/node'
 import type { ExpandedBox } from '../../model/sizing/expansion'
 import type { Attention } from '../../model/useAttention'
 import type { PlexDragState } from '../../model/interaction/drag'

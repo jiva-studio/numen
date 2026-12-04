@@ -10,8 +10,8 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { computed } from 'vue'
 import PlexNodeView from './PlexNodeView.vue'
-import type { GestureRole, PlacedNode } from '../../lib/node'
-import { RELATION_NAMES } from '../../lib/relation'
+import type { GestureRole, PlacedNode } from '../../../lib/layout/node'
+import { RELATION_NAMES } from '../../../lib/layout/relation'
 import type { PlexNodeRelation, PlexDestination } from '../../../types'
 
 interface Knobs {

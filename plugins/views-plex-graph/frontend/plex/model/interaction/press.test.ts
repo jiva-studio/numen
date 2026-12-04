@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { useNodePress, type NodePressProps, type NodePressReport } from './press'
 import { byDoubleClick } from './destination'
 import type { ReachStrategy } from './reachStrategy'
-import type { GestureRole, PlacedNode, Position } from '../../lib/node'
+import type { GestureRole, PlacedNode, Position } from '../../../lib/layout/node'
 
 const NODE: PlacedNode = {
   id: 'one',

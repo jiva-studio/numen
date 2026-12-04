@@ -1,4 +1,4 @@
-import type { Placement } from '../lib/arrange/layout/placement'
+import type { Placement } from '../arrange/layout/placement'
 
 /**
  * A stand-in for a real mind map. It sets coordinates and inherits everything

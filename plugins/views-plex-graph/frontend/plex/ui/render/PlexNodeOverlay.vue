@@ -7,7 +7,7 @@
  * pointer events: a view takes those of the elements it sets `pointer-events` on.
  */
 import { computed } from 'vue'
-import { getScale, type PlacedNode } from '../../lib/node'
+import { getScale, type PlacedNode } from '../../../lib/layout/node'
 import type { PlexWidget } from '../../../types'
 
 const props = defineProps<{

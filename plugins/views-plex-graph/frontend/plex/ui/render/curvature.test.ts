@@ -1,7 +1,7 @@
 /** The line dragged out of a node bows as much as a connection does. */
 import { describe, expect, it } from 'vitest'
-import { createThreadPath } from '../../lib/arrange'
-import type { PlexFrame } from '../../lib/frame'
+import { createThreadPath } from '../../../lib/layout/arrange'
+import type { PlexFrame } from '../../../lib/layout/frame'
 import { getDraggedShape, getPendingThread, getReachThread } from './threads'
 
 const getNumbers = (path: string): number[] =>

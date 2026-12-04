@@ -7,8 +7,8 @@
 import { effectScope, type EffectScope } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getPosition, usePlexGesture } from './gesture'
-import { arrangePlex, DEFAULT_OPTIONS, type Drop } from '../../lib/arrange'
-import { build } from '../../fixtures/build'
+import { arrangePlex, DEFAULT_OPTIONS, type Drop } from '../../../lib/layout/arrange'
+import { build } from '../../../lib/layout/fixtures/build'
 import type { PlexRelation } from '../../../types'
 
 const frame = arrangePlex(build('A node', { parent: 1, child: 2, jump: 1 }))

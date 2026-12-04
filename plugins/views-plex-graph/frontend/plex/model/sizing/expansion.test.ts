@@ -5,7 +5,7 @@ import { getExpandedBox } from './expansion'
 import { EXPANSION_DURATION } from './expansionDuration'
 import { useExpansion } from './useExpansion'
 import { stubClock } from '../../../fixtures/clock'
-import type { PlacedNode } from '../../lib/node'
+import type { PlacedNode } from '../../../lib/layout/node'
 
 const WINDOW = { width: 1200, height: 800 }
 const MARGIN = 16

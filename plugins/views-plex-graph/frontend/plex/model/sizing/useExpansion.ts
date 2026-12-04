@@ -1,5 +1,5 @@
 import { onScopeDispose, ref, watch, type Ref } from 'vue'
-import { easeOut, lerp } from '../../lib/arrange'
+import { easeOut, lerp } from '../../../lib/layout/arrange'
 import { browserClock, type Clock } from '../transition'
 import { EXPANSION_DURATION } from './expansionDuration'
 

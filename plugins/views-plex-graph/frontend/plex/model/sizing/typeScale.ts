@@ -1,4 +1,4 @@
-import type { PlexOptions, Size } from '../../lib/arrange'
+import type { PlexOptions, Size } from '../../../lib/layout/arrange'
 
 /**
  * The size a node's label is set at with nothing multiplying it, which is the

@@ -2,12 +2,12 @@
 import { describe, expect, it } from 'vitest'
 import { arrangePlex } from './arrange'
 import { DEFAULT_OPTIONS } from './options'
-import { graphs } from '../../fixtures/graphs'
+import { graphs } from '../fixtures/graphs'
 import type { PlexFrame } from '../frame'
 import type { PlacedNode } from '../node'
 import { clusters } from './layout/clusters'
 import type { Placement } from './layout/placement'
-import { build } from '../../fixtures/build'
+import { build } from '../fixtures/build'
 import type { PlexGraph, PlexNode, PlexRelation, PlexNodeRelation } from '../../../types'
 
 const every = Object.entries(graphs)

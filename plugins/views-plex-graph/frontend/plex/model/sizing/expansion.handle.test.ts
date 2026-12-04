@@ -2,7 +2,7 @@
 import { effectScope } from 'vue'
 import { describe, expect, it } from 'vitest'
 import { useOpenBox } from './expansion'
-import { HANDLE_RADIUS, type PlacedNode } from '../../lib/node'
+import { HANDLE_RADIUS, type PlacedNode } from '../../../lib/layout/node'
 import { stubClock } from '../../../fixtures/clock'
 
 const node: PlacedNode = {

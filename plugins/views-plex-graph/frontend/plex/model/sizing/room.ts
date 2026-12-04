@@ -14,8 +14,8 @@ import {
   type Probe,
   type TitleRoom,
 } from './measure'
-import { resolveOptions, type PlexOptionsInput, type Size } from '../../lib/arrange'
-import type { PlacedNode } from '../../lib/node'
+import { resolveOptions, type PlexOptionsInput, type Size } from '../../../lib/layout/arrange'
+import type { PlacedNode } from '../../../lib/layout/node'
 import type { Viewport } from '@numen/ui'
 
 /** The assumed size of the plex until it has been measured. */

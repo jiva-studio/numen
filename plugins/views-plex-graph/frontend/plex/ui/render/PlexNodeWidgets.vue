@@ -13,7 +13,7 @@ import { browserClock, type Clock } from '@numen/ui'
 import PlexWidgetEntry from './PlexWidgetEntry.vue'
 import { useDrawnWidgets } from '../../model/useDrawnWidgets'
 import { useWidgetsLoading } from '../../model/useWidgetsLoading'
-import type { PlacedNode } from '../../lib/node'
+import type { PlacedNode } from '../../../lib/layout/node'
 import type { PlexWidget } from '../../../types'
 
 const props = withDefaults(

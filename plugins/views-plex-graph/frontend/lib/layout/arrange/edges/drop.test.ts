@@ -4,7 +4,7 @@ import { arrangePlex } from '../arrange'
 import { getDropRelation, resolveDrop } from './drop'
 import { findNode, getRelationTowards } from './aim'
 import { DEFAULT_OPTIONS, resolveOptions } from '../options'
-import { build } from '../../../fixtures/build'
+import { build } from '../../fixtures/build'
 import type { PlexFrame } from '../../frame'
 import type { PlexRelation } from '../../../../types'
 

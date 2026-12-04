@@ -1,9 +1,9 @@
 /** A frame moving towards each new graph. */
 import { onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue'
-import type { PlacedNode } from '../lib/node'
-import { arrangePlex, easeOut, interpolatePlex, type NodeRoom } from '../lib/arrange'
-import type { ArrangeInput } from '../lib/arrange'
-import { isFrameMoved, type PlexFrame } from '../lib/frame'
+import type { PlacedNode } from '../../lib/layout/node'
+import { arrangePlex, easeOut, interpolatePlex, type NodeRoom } from '../../lib/layout/arrange'
+import type { ArrangeInput } from '../../lib/layout/arrange'
+import { isFrameMoved, type PlexFrame } from '../../lib/layout/frame'
 import { browserClock, type Clock } from '@numen/ui'
 import type { PlexGraph } from '../../types'
 

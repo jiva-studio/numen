@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { arrangePlex } from '../arrange'
 import { DEFAULT_OPTIONS, resolveOptions } from '../options'
-import { build } from '../../../fixtures/build'
+import { build } from '../../fixtures/build'
 import { getRelationTowards } from './aim'
 import { resolveDrop } from './drop'
 

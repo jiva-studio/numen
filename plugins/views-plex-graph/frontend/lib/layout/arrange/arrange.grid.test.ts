@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest'
 import { arrangePlex } from './arrange'
 import { DEFAULT_OPTIONS } from './options'
-import { build, type RelationCounts } from '../../fixtures/build'
+import { build, type RelationCounts } from '../fixtures/build'
 import { getFootprint, getFootprintCenterY, type NodeRoom } from './layout/placement'
 import type { PlexFrame } from '../frame'
 import type { PlacedNode } from '../node'

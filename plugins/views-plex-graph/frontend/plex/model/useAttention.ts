@@ -1,6 +1,6 @@
 /** The node the pointer is over: it brings the links of that node forward. */
 import { reactive, watch } from 'vue'
-import type { PlexFrame } from '../lib/frame'
+import type { PlexFrame } from '../../lib/layout/frame'
 
 export interface Attention {
   node: string | null

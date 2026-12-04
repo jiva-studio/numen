@@ -10,8 +10,8 @@ import { mount } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import Plex from './Plex.vue'
-import { build } from '../fixtures/build'
-import { fixedViewport } from '../fixtures/viewport'
+import { build } from '../../lib/layout/fixtures/build'
+import { fixedViewport } from '../../lib/layout/fixtures/viewport'
 import type { PlexRelation } from '../../types'
 
 const GRAPH = build('A node', { parent: 1, child: 2, jump: 1 })

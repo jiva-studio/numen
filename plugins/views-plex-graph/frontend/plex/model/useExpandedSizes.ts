@@ -1,6 +1,6 @@
 /** The expanded box of a note, worked out only while it is expanded: on, or open. */
 import { computed } from 'vue'
-import type { GestureRole, PlacedNode } from '../lib/node'
+import type { GestureRole, PlacedNode } from '../../lib/layout/node'
 import type { PlexBehavior } from './behavior'
 import type { ExpandedBox } from './sizing/expansion'
 import type { NodeSizes } from './useNodeSizes'

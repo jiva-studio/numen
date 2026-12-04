@@ -13,8 +13,8 @@ import { byHandle, createLongPressStrategy } from '../model/interaction/reachStr
 import { byDoubleClick, createDoubleTapStrategy } from '../model/interaction/destination'
 import { APART, TAP } from '../model/interaction/touchTiming'
 import { LONG_PRESS_DELAY } from '../model/interaction/longPress'
-import { build } from '../fixtures/build'
-import { fixedViewport } from '../fixtures/viewport'
+import { build } from '../../lib/layout/fixtures/build'
+import { fixedViewport } from '../../lib/layout/fixtures/viewport'
 
 const GRAPH = build('A node', { parent: 1, child: 2, jump: 1 })
 

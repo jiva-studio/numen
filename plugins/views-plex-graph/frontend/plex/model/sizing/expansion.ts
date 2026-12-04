@@ -5,10 +5,10 @@
  * The opening is rendered frame by frame, off the same clock the plex moves on.
  */
 import { computed } from 'vue'
-import { lerp, type Size } from '../../lib/arrange'
+import { lerp, type Size } from '../../../lib/layout/arrange'
 import { browserClock, type Clock } from '../transition'
 import { useExpansion } from './useExpansion'
-import { getHandle, type PlacedNode } from '../../lib/node'
+import { getHandle, type PlacedNode } from '../../../lib/layout/node'
 
 /** How long a pointer stays on a box before it opens, in milliseconds. */
 export const EXPANSION_DELAY = 500

@@ -8,8 +8,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, shallowRef, type ShallowRef } from 'vue'
 import { useFreeSpace, type PlexSizingProps } from './room'
 import type { PlexMetrics, TitleRoom } from './measure'
-import type { PlacedNode } from '../../lib/node'
-import { type Size } from '../../lib/arrange'
+import type { PlacedNode } from '../../../lib/layout/node'
+import { type Size } from '../../../lib/layout/arrange'
 import type { Viewport } from '@numen/ui'
 
 const stand = vi.hoisted(() => ({

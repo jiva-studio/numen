@@ -5,7 +5,7 @@ import { getFootprint, getFootprintCenterY, type NodeRoom } from './layout/place
 import { resolveOptions } from './options'
 import { RELATION_NAMES } from '../relation'
 import type { PlacedNode } from '../node'
-import { createRandom } from '../../fixtures/random'
+import { createRandom } from '../fixtures/random'
 import type { PlexEdge, PlexGraph, PlexNode, PlexRelation } from '../../../types'
 
 const ROUNDS = 120

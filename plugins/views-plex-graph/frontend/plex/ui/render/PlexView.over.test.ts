@@ -7,7 +7,7 @@ import { mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, describe, expect, it } from 'vitest'
 import { defineComponent, h, markRaw, nextTick, type Component } from 'vue'
 import PlexView from './PlexView.vue'
-import { arrangePlex, DEFAULT_OPTIONS, interpolatePlex } from '../../lib/arrange'
+import { arrangePlex, DEFAULT_OPTIONS, interpolatePlex } from '../../../lib/layout/arrange'
 import type { PlexGraph } from '../../../types'
 
 const graph: PlexGraph = {

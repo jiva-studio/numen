@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
 import { getOptionsForType, useTypeSize } from './plexScale'
 import { DESIGNED_TYPE, scaleOptions } from './typeScale'
-import { arrangePlex, DEFAULT_OPTIONS, type PlexOptions } from '../../lib/arrange'
-import { build } from '../../fixtures/build'
+import { arrangePlex, DEFAULT_OPTIONS, type PlexOptions } from '../../../lib/layout/arrange'
+import { build } from '../../../lib/layout/fixtures/build'
 
 const HALF_AGAIN = 1.5
 

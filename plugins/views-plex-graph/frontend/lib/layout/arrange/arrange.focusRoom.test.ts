@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { arrangePlex, type ArrangeInput } from './arrange'
 import { NO_ROOM, type NodeRoom } from './layout/placement'
-import { build } from '../../fixtures/build'
+import { build } from '../fixtures/build'
 import type { PlacedNode } from '../node'
 import type { PlexNode } from '../../../types'
 
