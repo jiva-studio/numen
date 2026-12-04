@@ -74,7 +74,11 @@ func openTwoVaultsWith(t *testing.T, open openTestWindow) *showing {
 	first := newListedVault(t, cfg, "one", map[string]string{entropy: noteNamed("Entropy")})
 	second := newListedVault(t, cfg, "two", map[string]string{enthalpy: noteNamed("Enthalpy")})
 
-	installation, err := open(cfg.Config, cfg.Execution, cfg.Preferences, cfg.Endpoints, cfg.Resources, t.Context(), container.WindowRequest{Named: "one", Out: os.Stderr})
+	shown, err := getVaultToShow(cfg.Config, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	installation, err := open(cfg.Config, cfg.Execution, cfg.Preferences, cfg.Endpoints, cfg.Resources, t.Context(), container.WindowRequest{Vault: shown, Out: os.Stderr})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -738,7 +742,7 @@ func openInstallation(t *testing.T) (*editor.Installation, *index.DB) {
 	}
 
 	index := openWindowIndex(t, cfg)
-	installation, err := cfg.OpenWindow(cfg.Execution, cfg.Preferences, cfg.Endpoints, cfg.Resources, t.Context(), container.WindowRequest{Named: "one", Out: io.Discard})
+	installation, err := openRegisteredWindow(cfg, t.Context(), "one", io.Discard)
 	if err != nil {
 		t.Fatal(err)
 	}

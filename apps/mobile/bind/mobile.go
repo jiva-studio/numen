@@ -81,6 +81,14 @@ func (c *Core) Start(dir string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
+	toShow, err := cfg.OpenVaultToShow()
+	if err != nil {
+		return 0, err
+	}
+	first, err := toShow.Execute(filed)
+	if err != nil {
+		return 0, err
+	}
 
 	ctx, stop := context.WithCancel(context.Background())
 	// The themes come from the installation. The config has no plugin host, so
@@ -88,7 +96,7 @@ func (c *Core) Start(dir string) (int, error) {
 	// folder cannot be created, only the default theme is loaded. A theme
 	// named in the settings that is missing from the catalog is reported on
 	// the platform log.
-	opened, err := cfg.OpenWindow(execution, preferences, endpoints, res, ctx, container.WindowRequest{Named: filed, Out: os.Stderr})
+	opened, err := cfg.OpenWindow(execution, preferences, endpoints, res, ctx, container.WindowRequest{Vault: first, Out: os.Stderr})
 	if err != nil {
 		stop()
 		return 0, err

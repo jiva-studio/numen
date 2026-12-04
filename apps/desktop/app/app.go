@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"path"
 	"runtime"
 	"runtime/debug"
 
@@ -18,12 +17,11 @@ import (
 	"github.com/jiva-studio/numen/apps/desktop/internal/platform"
 	"github.com/jiva-studio/numen/apps/desktop/internal/shutdown"
 	"github.com/jiva-studio/numen/apps/desktop/internal/version"
+	"github.com/jiva-studio/numen/apps/desktop/internal/windowframe"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/crashfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
-	"github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
 	windowdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/window"
-	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 )
@@ -161,7 +159,7 @@ func run(cfg container.Config, services platform.Installation, vault string, sca
 	cfg.RecordStart(services.Resources, version.GetBuild())
 	applyMemoryLimit(cfg.GetMachine().ResolvedCompute.MemoryLimitMB, debug.SetMemoryLimit, os.LookupEnv)
 
-	frame := &windowFrame{}
+	frame := &windowframe.Frame{}
 	cfg.Scales = container.Scales{InterfaceScale: scaleFlags.interfaceScale, TextScale: scaleFlags.textScale}
 	displayed, err := openInstallation(ctx, cfg, services, vault, debugOpts.getFrame(frame))
 	if err != nil {
@@ -220,11 +218,29 @@ func openInstallation(
 	if err != nil {
 		return shownInstallation{}, err
 	}
-	opened, err := cfg.OpenEditor(services.Execution, services.Preferences, services.Endpoints, services.Resources, ctx, container.WindowRequest{Named: vault, Out: os.Stdout, Frame: frame})
+	opened, err := openEditor(ctx, cfg, services, vault, frame)
 	if err != nil {
 		return shownInstallation{}, err
 	}
 	return shownInstallation{pages: pages, opened: opened}, nil
+}
+
+func openEditor(
+	ctx context.Context, cfg container.Config, services platform.Installation, vault string, frame editor.Frame,
+) (*editor.Installation, error) {
+	toShow, err := cfg.OpenVaultToShow()
+	if err != nil {
+		return nil, err
+	}
+	first, err := toShow.Execute(vault)
+	if err != nil {
+		return nil, err
+	}
+	crash := cfg.OpenCrashReport(services.Resources)
+	if err := crash.Report.Execute(); err != nil {
+		crash.HandleError(err)
+	}
+	return cfg.OpenEditor(services.Execution, services.Preferences, services.Endpoints, services.Resources, ctx, container.WindowRequest{Vault: first, Out: os.Stdout, Frame: frame})
 }
 
 func makeApplication(
@@ -252,7 +268,7 @@ func makeWindow(app *application.App, opened *editor.Installation) *application.
 
 func getMainWindowOptions(opened *editor.Installation) application.WebviewWindowOptions {
 	return frame.ApplyPlatformFrame(application.WebviewWindowOptions{
-		Title:          getWindowTitle(opened.GetCurrentVault(), opened.GetOpenTabs()),
+		Title:          windowframe.GetTitle(opened.GetCurrentVault(), opened.GetOpenTabs()),
 		Width:          1280,
 		Height:         860,
 		URL:            "/",
@@ -290,7 +306,7 @@ const (
 
 func getSecondaryWindowOptions(opened *editor.Installation, tab windowdomain.DetachedTab) application.WebviewWindowOptions {
 	opts := frame.ApplyPlatformFrame(application.WebviewWindowOptions{
-		Title:          getWindowTitle(opened.GetCurrentVault(), opened.GetOpenTabs()),
+		Title:          windowframe.GetTitle(opened.GetCurrentVault(), opened.GetOpenTabs()),
 		Width:          secondaryWindowWidth,
 		Height:         secondaryWindowHeight,
 		URL:            getSecondaryWindowURL(tab),
@@ -314,50 +330,6 @@ type windowHooks struct {
 	tracker *windowTracker
 }
 
-// windowFrame is the application window around the editor: it titles the main window after the open tabs and
-// opens a window of its own for a torn-off tab. It is made before the editor opens and is given the windows
-// by connectWindow, so it does nothing until then.
-type windowFrame struct {
-	window *application.WebviewWindow
-	opened *editor.Installation
-	dialog *filedialog.Dialog
-	detach func(tab windowdomain.DetachedTab) error
-}
-
-func (f *windowFrame) ShowOpenTabs(open windowdomain.OpenTabs) {
-	if f.window != nil {
-		f.window.SetTitle(getWindowTitle(f.opened.GetCurrentVault(), open))
-	}
-}
-
-func (f *windowFrame) ChooseFolder(ctx context.Context, title, startingAt string) (string, bool, error) {
-	if f.dialog == nil {
-		return "", false, machine.ErrNoFolderDialog
-	}
-	return f.dialog.ChooseFolder(ctx, title, startingAt)
-}
-
-func (f *windowFrame) ChooseFile(ctx context.Context, title, startingAt string, accept []string) (string, bool, error) {
-	if f.dialog == nil {
-		return "", false, machine.ErrNoFolderDialog
-	}
-	return f.dialog.ChooseFile(ctx, title, startingAt, accept)
-}
-
-func (f *windowFrame) ChooseSaveFile(ctx context.Context, title, name string, accept []string) (string, bool, error) {
-	if f.dialog == nil {
-		return "", false, machine.ErrNoFolderDialog
-	}
-	return f.dialog.ChooseSaveFile(ctx, title, name, accept)
-}
-
-func (f *windowFrame) DetachTab(_ context.Context, tab windowdomain.DetachedTab) error {
-	if f.detach == nil {
-		return errNoWindow
-	}
-	return f.detach(tab)
-}
-
 func detachTab(
 	ctx context.Context, app *application.App, opened *editor.Installation, hooks windowHooks, tab windowdomain.DetachedTab,
 ) error {
@@ -378,16 +350,11 @@ func detachTab(
 	return nil
 }
 
-var errNoWindow = errors.New("the application has no window to open")
-
 func connectWindow(
 	ctx context.Context, app *application.App, window *application.WebviewWindow, opened *editor.Installation,
-	frame *windowFrame, hooks windowHooks,
+	frame *windowframe.Frame, hooks windowHooks,
 ) {
-	*frame = windowFrame{
-		window: window, opened: opened, dialog: filedialog.New(window),
-		detach: func(tab windowdomain.DetachedTab) error { return detachTab(ctx, app, opened, hooks, tab) },
-	}
+	frame.Connect(window, opened, func(tab windowdomain.DetachedTab) error { return detachTab(ctx, app, opened, hooks, tab) })
 
 	window.OnWindowEvent(events.Common.WindowFilesDropped, func(event *application.WindowEvent) {
 		importDroppedFiles(ctx, opened, event)
@@ -407,13 +374,3 @@ func importDroppedFiles(ctx context.Context, opened *editor.Installation, event 
 }
 
 const droppedInto = "data-file-drop-target"
-
-func getWindowTitle(v domain.Vault, open windowdomain.OpenTabs) string {
-	if front, target := open.GetActiveTab(); target && front.Path != "" {
-		return "numen — " + path.Base(front.Path)
-	}
-	if v.Name == "" {
-		return appName
-	}
-	return "numen — " + v.Name
-}

@@ -55,8 +55,16 @@ func startCore(dir string, errOut io.Writer) (*linkedCore, error) {
 	if err != nil {
 		return nil, errors.Join(err, container.StopPlugins(execution.Watch, context.Background()))
 	}
+	toShow, err := cfg.OpenVaultToShow()
+	if err != nil {
+		return nil, errors.Join(err, container.StopPlugins(execution.Watch, context.Background()))
+	}
+	first, err := toShow.Execute(shown.Path)
+	if err != nil {
+		return nil, errors.Join(err, container.StopPlugins(execution.Watch, context.Background()))
+	}
 	ctx, stop := context.WithCancel(context.Background())
-	opened, err := cfg.OpenWindow(execution, preferences, endpoints, res, ctx, container.WindowRequest{Named: shown.Path, Out: errOut})
+	opened, err := cfg.OpenWindow(execution, preferences, endpoints, res, ctx, container.WindowRequest{Vault: first, Out: errOut})
 	if err != nil {
 		stop()
 		return nil, errors.Join(err, container.StopPlugins(execution.Watch, context.Background()))

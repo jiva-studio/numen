@@ -13,6 +13,7 @@ import (
 
 	"github.com/jiva-studio/numen/apps/desktop/internal/platform"
 	"github.com/jiva-studio/numen/apps/desktop/internal/shutdown"
+	"github.com/jiva-studio/numen/apps/desktop/internal/windowframe"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
 	windowdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/window"
@@ -164,7 +165,7 @@ func TestOpenInstallation(t *testing.T) {
 			RegistryPath: filepath.Join(dir, "vaults.json"),
 		},
 	}
-	displayed, err := openInstallation(t.Context(), cfg, makeTestServices(), "", &windowFrame{})
+	displayed, err := openInstallation(t.Context(), cfg, makeTestServices(), "", &windowframe.Frame{})
 	if err == nil {
 		t.Cleanup(func() {
 			if closeErr := displayed.opened.Close(); closeErr != nil {
@@ -172,37 +173,6 @@ func TestOpenInstallation(t *testing.T) {
 			}
 		})
 		t.Fatal("openInstallation() with directory index = nil, want error")
-	}
-}
-
-func TestWindowFrame_UnconnectedAndDetach(t *testing.T) {
-	f := &windowFrame{}
-	f.ShowOpenTabs(windowdomain.OpenTabs{})
-
-	if _, ok, err := f.ChooseFolder(t.Context(), "Pick", ""); ok || !errors.Is(err, machine.ErrNoFolderDialog) {
-		t.Errorf("ChooseFolder() = (%v, %v), want (false, ErrNoFolderDialog)", ok, err)
-	}
-	if _, ok, err := f.ChooseFile(t.Context(), "Pick", "", nil); ok || !errors.Is(err, machine.ErrNoFolderDialog) {
-		t.Errorf("ChooseFile() = (%v, %v), want (false, ErrNoFolderDialog)", ok, err)
-	}
-	if _, ok, err := f.ChooseSaveFile(t.Context(), "Save", "note.md", nil); ok || !errors.Is(err, machine.ErrNoFolderDialog) {
-		t.Errorf("ChooseSaveFile() = (%v, %v), want (false, ErrNoFolderDialog)", ok, err)
-	}
-	if err := f.DetachTab(t.Context(), windowdomain.DetachedTab{ID: "t1"}); !errors.Is(err, errNoWindow) {
-		t.Errorf("DetachTab() without handler = %v, want errNoWindow", err)
-	}
-
-	var detached windowdomain.DetachedTab
-	f.detach = func(tab windowdomain.DetachedTab) error {
-		detached = tab
-		return nil
-	}
-	want := windowdomain.DetachedTab{ID: "t2"}
-	if err := f.DetachTab(t.Context(), want); err != nil {
-		t.Errorf("DetachTab() with handler = %v, want nil", err)
-	}
-	if detached.ID != want.ID {
-		t.Errorf("detached tab ID = %q, want %q", detached.ID, want.ID)
 	}
 }
 
@@ -228,7 +198,7 @@ func TestApplicationAndWindows(t *testing.T) {
 
 	tracker := newWindowTracker()
 	tracker.addWindow()
-	frame := &windowFrame{}
+	frame := &windowframe.Frame{}
 	connectWindow(t.Context(), application, window, opened, frame, windowHooks{tracker: tracker})
 
 	frame.ShowOpenTabs(windowdomain.OpenTabs{
