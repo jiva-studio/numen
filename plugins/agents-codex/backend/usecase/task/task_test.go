@@ -444,11 +444,12 @@ func TestAnswerEndsAfterAnOverlongOutputLine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.After(5 * time.Second)
 	for isProcessGroupRunning(t, strings.TrimSpace(string(group))) {
-		if time.Now().After(deadline) {
+		select {
+		case <-deadline:
 			t.Fatal("the program of the run is still running after Answer returned")
+		case <-time.After(50 * time.Millisecond):
 		}
-		time.Sleep(50 * time.Millisecond)
 	}
 }
