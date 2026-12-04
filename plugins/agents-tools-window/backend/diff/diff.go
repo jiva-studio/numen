@@ -158,8 +158,7 @@ func countCommonSuffix(orig, prop []string) int {
 }
 
 // snakeSearch runs Myers' forward and reverse searches at once and keeps one
-// furthest-reaching row per direction, so a search over n and m lines takes
-// O(n+m) memory instead of the O(n·m) of an LCS table.
+// furthest-reaching row per direction: O(n+m) memory for n and m lines.
 type snakeSearch struct {
 	orig      []string
 	prop      []string
