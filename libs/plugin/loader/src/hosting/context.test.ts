@@ -5,7 +5,7 @@ import { createMockBackgroundTaskHost, createMockProcessHost } from '@numen/plug
 import type { Manifest } from '@numen/core-client'
 import { createUiServiceBridge, createWorkServiceBridge } from './bridge/services'
 import { createSettingBridge } from './bridge/contextHosts'
-import { createPluginParts } from './context'
+import { createPluginParts } from '../plugin-context'
 import type { PluginContextHost } from './types'
 import { createTestContextHost } from '../testing/contextHost'
 import { fillHostDeps } from '../testing/hostDeps'

@@ -1,6 +1,6 @@
 libs/core/kernel/adapter/window/editor/file/files.go	EmptyTrash
-libs/plugin/loader/src/hosting/guards/registrations.ts	slotView
-libs/plugin/loader/src/hosting/tabKinds.ts	identity
+libs/plugin/loader/src/plugin-context/guards/registrations.ts	slotView
+libs/plugin/loader/src/tab-kinds/tabKinds.ts	identity
 libs/plugin/sdk-ts/src/types.ts	command
 libs/plugin/sdk-ts/src/types.ts	editorExtension
 libs/plugin/sdk-ts/src/types.ts	headings

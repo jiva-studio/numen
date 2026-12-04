@@ -14,7 +14,7 @@ import type {
 } from '@numen/plugin-sdk'
 import { shallowRef } from 'vue'
 import type { Manifest } from '@numen/core-client'
-import type { HostedParts } from './context'
+import type { HostedParts } from '../plugin-context'
 import type { SlotViewRegistry } from '../slot-views'
 import type { PluginListener } from './events'
 import type { PluginHostDeps } from './types'

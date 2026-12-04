@@ -10,7 +10,7 @@ import type { Manifest } from '@numen/core-client'
 import type { EditorHandle } from '@numen/plugin-sdk'
 import { extractFilename, stripMarkdownExtension } from './pane/pluginView'
 import { createLineReveal } from './customTabReveal'
-import type { NoteBuffer, PluginHostDeps } from './types'
+import type { NoteBuffer, TabKindHost } from './noteHost'
 
 /** Whether the manifest declares the tab kind as the editor of the text of a note. */
 export const isNoteEditorKind = (manifest: Manifest | undefined, kind: string): boolean =>
@@ -25,7 +25,7 @@ const getFileConflict = (state: string): FileConflict =>
   state === 'stale' || state === 'gone' ? state : null
 
 /** What a note tab reads of the window: the notes, how a link resolves, and the workspace that opens it. */
-type LinkDeps = Pick<PluginHostDeps, 'vault' | 'window'>
+type LinkDeps = Pick<TabKindHost, 'vault' | 'window'>
 
 export interface BufferedNoteOptions {
   readonly pluginId: string

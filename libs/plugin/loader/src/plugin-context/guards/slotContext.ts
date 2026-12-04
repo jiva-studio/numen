@@ -3,7 +3,7 @@
  */
 import type { Disposable, SlotViewRegistration } from '@numen/plugin-sdk'
 import { getDeclaredSlots, type SlotViewManifest } from '../../slot-views'
-import type { PluginContextHost } from '../types'
+import type { PluginContextHost } from '../contextHostTypes'
 
 export interface SlotContextPlugin {
   readonly pluginId: string

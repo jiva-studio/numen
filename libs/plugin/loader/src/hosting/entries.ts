@@ -11,9 +11,14 @@ import type {
   TextRange,
 } from '@numen/plugin-sdk'
 import { reportError } from './events'
-import { createReaderTabKind, createCustomTabKind, pickCustomTabParts } from './customTabKind'
-import { getReaderKindId } from './tabKinds'
-import { createDeclaredTabKind, isDeclaredTabKind } from './pluginTabKind'
+import {
+  createCustomTabKind,
+  createDeclaredTabKind,
+  createReaderTabKind,
+  getReaderKindId,
+  isDeclaredTabKind,
+  pickCustomTabParts,
+} from '../tab-kinds'
 import type { PluginStyles } from '../styles'
 import type { EditorPlacement, PluginHostDeps } from './types'
 

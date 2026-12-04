@@ -31,7 +31,7 @@ import {
 } from '@numen/plugin-sdk'
 import { createPluginParts } from '../context'
 import { SERVICE_RULES, type RulesOf } from './servicePermissions'
-import type { PluginContextHost } from '../types'
+import type { PluginContextHost } from '../contextHostTypes'
 import { createTestContextHost, type ContextHostParts } from '../../testing/contextHost'
 
 interface Rule {

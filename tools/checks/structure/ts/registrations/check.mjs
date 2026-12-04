@@ -4,7 +4,7 @@ import ts from "typescript";
 import { REPO_ROOT, failOnFindings, requireMatches } from "../../../lib/graph.mjs";
 
 /** The file that hands the registrations of a plugin to the host. */
-const REGISTRATIONS_FILE = "libs/plugin/loader/src/hosting/guards/registrations.ts";
+const REGISTRATIONS_FILE = "libs/plugin/loader/src/plugin-context/guards/registrations.ts";
 
 const isFunctionLike = (node) => ts.isArrowFunction(node) || ts.isFunctionExpression(node) || ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node);
 
