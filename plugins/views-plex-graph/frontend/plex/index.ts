@@ -8,7 +8,12 @@ export {
   type PlexPending,
   type PlexWidgets,
 } from './ui/render/props'
-export { DEFAULT_BEHAVIOR, getInputStrategies, hasTouchPointer, type PlexBehavior } from './model/behavior'
+export {
+  DEFAULT_BEHAVIOR,
+  getInputStrategies,
+  hasTouchPointer,
+  type PlexBehavior,
+} from './model/behavior'
 export type { ReachStrategy } from './model/interaction/reachStrategy'
 export type { ShowStrategy } from './model/interaction/destination'
 export { useFreeSpace } from './model/sizing/room'

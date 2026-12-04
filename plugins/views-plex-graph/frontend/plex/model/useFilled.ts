@@ -2,9 +2,8 @@
 import { computed, type ComputedRef } from 'vue'
 
 /**
- * The object `get` answers, or the previous one when every value is the same. A caller that writes a group in
- * its template hands over a new object on every render; the parts drawn from the group redraw only when a value
- * in it changes.
+ * The object `get` answers, or the previous one when every value is the same. A group written in a template
+ * is a new object on every render; the parts drawn from the group redraw only when a value in it changes.
  */
 export function useSameObject<T extends object>(get: () => T): ComputedRef<T> {
   return computed<T>((previous) => {
@@ -22,7 +21,7 @@ export function useSameObject<T extends object>(get: () => T): ComputedRef<T> {
 type Given<T> = { readonly [K in keyof T]?: T[K] | undefined }
 
 /** The defaults, each replaced by the value given for it. A value given as `undefined` keeps the default. */
-export const fillDefaults = <T extends object>(defaults: T, given: Given<T> | undefined): T => {
+const fillDefaults = <T extends object>(defaults: T, given: Given<T> | undefined): T => {
   const filled = { ...defaults }
   for (const key of Object.keys(given ?? {}) as (keyof T)[]) {
     const value = given?.[key]

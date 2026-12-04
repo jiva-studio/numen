@@ -30,7 +30,8 @@ export function useEdgeLines(
       (getRaising().gesture?.from.value ?? null) === null &&
       (getRaising().dragging?.at.value ?? null) === null,
   )
-  const getNodeToHighlight = () => (getRaising().highlightLinks && isIdle.value ? attention.node : null)
+  const getNodeToHighlight = () =>
+    getRaising().highlightLinks && isIdle.value ? attention.node : null
   const lines = computed(() => getLines(getFrame().edges, uid))
   const overKey = ref<string | null>(null)
 

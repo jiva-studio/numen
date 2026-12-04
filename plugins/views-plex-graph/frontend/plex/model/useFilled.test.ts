@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { shallowRef } from 'vue'
-import { fillDefaults, useFilled } from './useFilled'
+import { useFilled } from './useFilled'
 
 interface Look {
   showPills: boolean
@@ -11,18 +11,21 @@ const DEFAULTS: Look = { showPills: true, duration: 420 }
 
 describe('a group of props over its defaults', () => {
   it('takes each value given and keeps the default of the rest', () => {
-    expect(fillDefaults(DEFAULTS, { duration: 0 })).toStrictEqual({ showPills: true, duration: 0 })
+    expect(useFilled(DEFAULTS, () => ({ duration: 0 })).value).toStrictEqual({
+      showPills: true,
+      duration: 0,
+    })
   })
 
   it('keeps the default of a value given as undefined', () => {
-    expect(fillDefaults(DEFAULTS, { duration: undefined })).toStrictEqual(DEFAULTS)
+    expect(useFilled(DEFAULTS, () => ({ duration: undefined })).value).toStrictEqual(DEFAULTS)
   })
 
   it('is the defaults when nothing is given', () => {
-    expect(fillDefaults(DEFAULTS, undefined)).toStrictEqual(DEFAULTS)
+    expect(useFilled(DEFAULTS, () => undefined).value).toStrictEqual(DEFAULTS)
   })
 
-  it('stays the same object when the caller hands over a new object of the same values', () => {
+  it('keeps the same object for a new group of the same values', () => {
     const given = shallowRef<Partial<Look>>({ duration: 0 })
     const look = useFilled(DEFAULTS, () => given.value)
     const first = look.value
