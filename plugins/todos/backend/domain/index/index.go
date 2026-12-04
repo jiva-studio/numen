@@ -4,6 +4,7 @@ package index
 
 import (
 	"crypto/sha256"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -40,7 +41,7 @@ func New() *Index {
 	return &Index{mu: sync.Mutex{}, notes: newNotes(), ignored: nil}
 }
 
-// Get returns the entry of the note at path.
+// Get returns the entry of the note at path, and false for a note the index has not read.
 func (i *Index) Get(path string) (Entry, bool) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
@@ -158,9 +159,7 @@ func (i *Index) ListEntries() map[string]Entry {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 	copied := make(map[string]Entry, len(i.notes.entries))
-	for path, one := range i.notes.entries {
-		copied[path] = one
-	}
+	maps.Copy(copied, i.notes.entries)
 	return copied
 }
 

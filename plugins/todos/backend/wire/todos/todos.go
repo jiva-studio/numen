@@ -3,8 +3,8 @@ package todos
 
 import (
 	"github.com/jiva-studio/numen/plugins/todos/backend/api"
+	"github.com/jiva-studio/numen/plugins/todos/backend/domain/index"
 	"github.com/jiva-studio/numen/plugins/todos/backend/filter"
-	"github.com/jiva-studio/numen/plugins/todos/backend/index"
 	"github.com/jiva-studio/numen/plugins/todos/backend/todo"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/complete"
 )

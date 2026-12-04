@@ -4,8 +4,8 @@ package query
 import (
 	"slices"
 
+	"github.com/jiva-studio/numen/plugins/todos/backend/domain/index"
 	"github.com/jiva-studio/numen/plugins/todos/backend/filter"
-	"github.com/jiva-studio/numen/plugins/todos/backend/index"
 	"github.com/jiva-studio/numen/plugins/todos/backend/todo"
 )
 

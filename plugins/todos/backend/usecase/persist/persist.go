@@ -13,7 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/changes"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/plugins/todos/backend/index"
+	"github.com/jiva-studio/numen/plugins/todos/backend/domain/index"
 	"github.com/jiva-studio/numen/plugins/todos/backend/ports"
 )
 
@@ -32,7 +32,7 @@ type After func(delay time.Duration, fn func()) (cancel func())
 type CursorStore func(get func() host.FileChangeCursor, set func(host.FileChangeCursor)) changes.Store
 
 // Saver writes the snapshot of the index: SaveDelay after a change, or at once. It keeps the cursor
-// of the file change feed the snapshot stands at. A write that fails after the delay is reported to
+// of the file change feed that the snapshot reflects. A write that fails after the delay is reported to
 // the log.
 type Saver struct {
 	store     *index.Index
@@ -44,7 +44,7 @@ type Saver struct {
 	cursor    host.FileChangeCursor
 }
 
-// NewSaver returns the saver of the index to the snapshots.
+// NewSaver returns a saver with no write pending and no cursor yet.
 func NewSaver(store *index.Index, snapshots ports.Snapshots, after After, log ports.Log) *Saver {
 	return &Saver{store: store, snapshots: snapshots, after: after, log: log, mu: sync.Mutex{}, cancel: nil, cursor: host.FileChangeCursor{}}
 }

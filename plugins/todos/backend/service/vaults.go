@@ -5,7 +5,7 @@ import (
 	"errors"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/plugins/todos/backend/index"
+	"github.com/jiva-studio/numen/plugins/todos/backend/domain/index"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/query"
 	"github.com/jiva-studio/numen/plugins/todos/backend/wire/queryfns"
 	"github.com/jiva-studio/numen/plugins/todos/backend/wire/tasktools"
