@@ -86,6 +86,9 @@ func NewCreateFile(writers FileCreator, index edit.IndexUpdater) CreateFile {
 // Execute writes the file, or returns vault.ErrAlreadyExists when the path holds one. A file that was
 // written and not indexed returns edit.ErrIndexOutdated.
 func (u CreateFile) Execute(ctx context.Context, v domain.Vault, path string, content []byte) error {
+	if err := vaultport.CheckWrite(ctx, v); err != nil {
+		return err
+	}
 	if err := u.writers.CreateFile(ctx, v, path, content); err != nil {
 		return err
 	}
