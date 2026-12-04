@@ -248,10 +248,11 @@ func TestParseIndexesNoLinkInsideALongerFence(t *testing.T) {
 
 func TestParseIndexesNoLinkInsideAFenceOfAListItem(t *testing.T) {
 	cases := map[string]string{
-		"spaces":        "- Example:\n\n    ```\n    [[Inside]]\n    ```\n\n[[Outside]]\n",
-		"nested tabs":   "- Recipes\n\t- Example:\n\t\t```\n\t\t[[Inside]]\n\t\t```\n[[Outside]]\n",
-		"numbered item": "1.  Example:\n\n     ~~~\n     [[Inside]]\n     ~~~\n[[Outside]]\n",
-		"parent item":   "- Outer\n  - Inner\n\n  Outer paragraph\n\n    ```\n    [[Inside]]\n    ```\n[[Outside]]\n",
+		"spaces":         "- Example:\n\n    ```\n    [[Inside]]\n    ```\n\n[[Outside]]\n",
+		"nested tabs":    "- Recipes\n\t- Example:\n\t\t```\n\t\t[[Inside]]\n\t\t```\n[[Outside]]\n",
+		"numbered item":  "1.  Example:\n\n     ~~~\n     [[Inside]]\n     ~~~\n[[Outside]]\n",
+		"parent item":    "- Outer\n  - Inner\n\n  Outer paragraph\n\n    ```\n    [[Inside]]\n    ```\n[[Outside]]\n",
+		"compact nested": "- - Example:\n\n      ```\n      [[Inside]]\n      ```\n[[Outside]]\n",
 	}
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {

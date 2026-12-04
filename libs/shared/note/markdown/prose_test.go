@@ -212,6 +212,10 @@ func TestRedirectProseKeepsALinkInsideAFenceOfAListItem(t *testing.T) {
 			raw:  "- Outer\n  - Inner\n\n  Outer paragraph\n\n    ```\n    [[Old]]\n    ```\n[[Old]]\n",
 			want: "- Outer\n  - Inner\n\n  Outer paragraph\n\n    ```\n    [[Old]]\n    ```\n[[New]]\n",
 		},
+		"compact nested": {
+			raw:  "- - Example:\n\n      ```\n      [[Old]]\n      ```\n[[Old]]\n",
+			want: "- - Example:\n\n      ```\n      [[Old]]\n      ```\n[[New]]\n",
+		},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {

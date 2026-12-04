@@ -57,10 +57,23 @@ func updateFence[T string | []byte](f *Fence, line T) bool {
 		f.mark, f.length = mark, length
 		return true
 	}
-	if end, ok := readListMarker(text); ok {
-		f.lists = append(f.lists, getContentColumn(line, start+end, indent+end))
-	}
+	openListItems(f, line, start, indent)
 	return false
+}
+
+func openListItems[T string | []byte](f *Fence, line T, start, indent int) {
+	for start < len(line) {
+		end, ok := readListMarker(line[start:])
+		if !ok {
+			return
+		}
+		column := getContentColumn(line, start+end, indent+end)
+		f.lists = append(f.lists, column)
+		start, indent = readIndent(line, start+end, indent+end)
+		if indent != column {
+			return
+		}
+	}
 }
 
 func (f *Fence) getBlockColumn(indent int) int {
