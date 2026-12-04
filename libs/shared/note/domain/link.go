@@ -206,14 +206,14 @@ type AmbiguousLink struct {
 
 // IsNameable reports whether a filename can be written as an address that
 // resolves back to it.
-// `#`, `|`, `://` and `]]` are read as link punctuation, so a note named with
+// `#`, `|`, `://`, `[` and `]` are read as link punctuation, so a note named with
 // any of them is addressed by its identifier or not at all.
 func IsNameable(name string) bool {
 	// gomutants:disable-next-line EXPRESSION_REMOVE reason="ParseAddress trims surrounding space so untrimmed names also fail the final equality check"
 	if strings.TrimSpace(name) != name || name == "" || strings.ContainsAny(name, "\n\r") {
 		return false
 	}
-	if strings.Contains(name, "[[") || strings.Contains(name, "]]") {
+	if strings.ContainsAny(name, "[]") {
 		return false
 	}
 	return ParseAddress(name) == Address{Scheme: SchemeName, Value: name}

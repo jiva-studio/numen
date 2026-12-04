@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
 // The file tree renames a file, and the note in it is called by the name the
@@ -290,5 +291,34 @@ func TestARenameOntoATakenNamePreservesTheNoteCalledWhatItWas(t *testing.T) {
 	}
 	if got := f.title(t, "Entropy.md"); got != "Entropy" {
 		t.Errorf("the vault shows it as %q", got)
+	}
+}
+
+// A link is read up to the first `[` or `]`, so the file tree gives no note a name
+// holding one, while a folder holding one moves with its notes.
+func TestTheFileTreeRefusesANoteNameWithABracket(t *testing.T) {
+	t.Parallel()
+	const heat = "# Heat\nSee [[Entropy]].\n"
+	f := openFiling(t, map[string]string{
+		"physics/Entropy.md": "A measure of disorder.\n",
+		"physics/Heat.md":    heat,
+	})
+
+	moved, err := f.move().Execute(t.Context(), f.vault, "physics/Entropy.md", "physics/Chapter [1].md")
+
+	if !errors.Is(err, domain.ErrInvalidName) {
+		t.Errorf("the rename = %v, want the invalid name error", err)
+	}
+	if moved.IsMoved {
+		t.Error("the note was renamed")
+	}
+	if got := f.read(t, "physics/Heat.md"); got != heat {
+		t.Errorf("the rename rewrote the link into:\n%s", got)
+	}
+	if _, err := f.move().Execute(t.Context(), f.vault, "physics", "[physics]"); err != nil {
+		t.Errorf("the folder did not move: %v", err)
+	}
+	if got := f.read(t, "[physics]/Heat.md"); got != heat {
+		t.Errorf("the folder move rewrote the link into:\n%s", got)
 	}
 }

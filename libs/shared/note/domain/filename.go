@@ -49,33 +49,25 @@ func GetReducedFilename(title string) (name string, exact bool) {
 
 func sanitizeRunes(title string) string {
 	var b strings.Builder
-	var last rune
 	for _, r := range strings.TrimSpace(title) {
 		if unicode.IsControl(r) {
 			continue
 		}
 		if isReservedRune(r) {
 			r = '-'
-		} else if isDuplicateBracket(r, last) {
-			continue
 		}
 		b.WriteRune(r)
-		last = r
 	}
 	return b.String()
 }
 
 func isReservedRune(r rune) bool {
 	switch r {
-	case '/', '\\', ':', '*', '?', '"', '<', '>', '|', '#':
+	case '/', '\\', ':', '*', '?', '"', '<', '>', '|', '#', '[', ']':
 		return true
 	default:
 		return false
 	}
-}
-
-func isDuplicateBracket(r, last rune) bool {
-	return (r == '[' || r == ']') && r == last
 }
 
 func isDevice(name string) bool {
@@ -123,6 +115,15 @@ func CheckPath(path string) error {
 			}
 			return fmt.Errorf("%w: %q ends in a space or a dot", ErrInvalidName, path)
 		}
+	}
+	return nil
+}
+
+// CheckNoteName rejects a note path whose name holds `[` or `]`: a wikilink ends
+// at the first of them, so a link rewritten to that name would be no link.
+func CheckNoteName(path string) error {
+	if strings.ContainsAny(GetBasename(path), "[]") {
+		return fmt.Errorf("%w: %q holds a bracket, which no link to the note can carry", ErrInvalidName, path)
 	}
 	return nil
 }

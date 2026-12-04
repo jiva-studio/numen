@@ -154,8 +154,8 @@ func TestAFilenamePreservesWhatALinkCanBeSavedWith(t *testing.T) {
 	for title, want := range map[string]string{
 		"C#":              "C-",
 		"Issue #42":       "Issue -42",
-		"Notes [[draft]]": "Notes [draft]",
-		"a [1980] note":   "a [1980] note",
+		"Notes [[draft]]": "Notes --draft--",
+		"a [1980] note":   "a -1980- note",
 		"Either|Or":       "Either-Or",
 		"TCP/IP":          "TCP-IP",
 		"Ṛtu":             "Ṛtu",
