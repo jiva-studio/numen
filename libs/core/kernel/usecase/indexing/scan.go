@@ -40,8 +40,8 @@ type Scan struct {
 	ShouldRebuildIndex bool
 }
 
-// ErrVaultUnavailable is returned by a scan of a vault whose folder does not carry its identity, as the
-// empty mount point of a drive that is not mounted does not.
+// ErrVaultUnavailable is returned by a scan of a vault whose folder carries no vault identity, such as the
+// empty mount point of a drive that is not mounted.
 var ErrVaultUnavailable = errors.New("the vault folder is not available")
 
 // VaultIdentities reads the identity a vault folder carries.
@@ -83,8 +83,8 @@ func NewScanWithVersions(base Scan, versions OrphanVersions) Scan {
 	return base
 }
 
-// NewScanWithIdentities returns base refusing to change the index of a vault whose folder does not carry its
-// identity while the index holds its notes.
+// NewScanWithIdentities returns base refusing to change the index of a vault whose folder carries no
+// vault identity while the index holds its notes.
 func NewScanWithIdentities(base Scan, identities VaultIdentities) Scan {
 	base.identities = identities
 	return base
@@ -195,11 +195,11 @@ func (u Scan) checkIdentity(v domain.Vault) error {
 	if u.identities == nil {
 		return nil
 	}
-	id, ok, err := u.identities.GetVaultID(v.Path)
+	_, ok, err := u.identities.GetVaultID(v.Path)
 	if err != nil {
 		return fmt.Errorf("the identity of %s cannot be read: %w", v.Name, err)
 	}
-	if !ok || id != v.ID {
+	if !ok {
 		return fmt.Errorf("%s at %s: %w", v.Name, v.Path, ErrVaultUnavailable)
 	}
 	return nil
