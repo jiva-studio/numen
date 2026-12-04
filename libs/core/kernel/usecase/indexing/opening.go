@@ -2,6 +2,7 @@ package indexing
 
 import (
 	"context"
+	"errors"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
@@ -27,7 +28,7 @@ type VaultOpener struct {
 	scan     Rebuildable
 	Buffered WriteRecorder
 	Refresh  Refresher
-	sweep    vaultSweep
+	sweep    sweeper
 }
 
 // TempFiles deletes the temporary copies that saves which did not finish left in a vault.
@@ -35,9 +36,17 @@ type TempFiles interface {
 	RemoveTempFiles(ctx context.Context, v domain.Vault) error
 }
 
+type sweeper interface {
+	Execute(ctx context.Context, v domain.Vault) error
+}
+
 type vaultSweep struct {
 	versions *SweepVersions
 	temps    TempFiles
+}
+
+func (s vaultSweep) Execute(ctx context.Context, v domain.Vault) error {
+	return errors.Join(s.versions.Execute(ctx, v), s.temps.RemoveTempFiles(ctx, v))
 }
 
 // Rebuildable is the walk of a vault, which can be set to rebuild the index instead of trusting it.
@@ -92,7 +101,7 @@ type OpenVault struct {
 	buffered     WriteRecorder
 	refresh      Refresher
 	scan         progressScanner
-	sweep        vaultSweep
+	sweep        sweeper
 	vault        domain.Vault
 	errorHandler window.ErrorHandler
 	watching     runner
@@ -132,10 +141,7 @@ func (o *OpenVault) Read(ctx context.Context, during func()) (vaultreading.ScanR
 	if _, err := o.refresh.Execute(ctx, o.vault, recSession); err != nil {
 		o.handleError(err)
 	}
-	if err := o.sweep.versions.Execute(ctx, o.vault); err != nil {
-		o.handleError(err)
-	}
-	if err := o.sweep.temps.RemoveTempFiles(ctx, o.vault); err != nil {
+	if err := o.sweep.Execute(ctx, o.vault); err != nil {
 		o.handleError(err)
 	}
 	return res, nil
