@@ -16,6 +16,7 @@ import (
 // Uploader sends a file too big to read whole.
 type Uploader interface {
 	Execute(ctx context.Context, in transfer.UploadInput) (transfer.UploadResult, error)
+	FindNewFileID(ctx context.Context, vault domain.VaultID, path string) ([]byte, error)
 	Forget(ctx context.Context, vault domain.VaultID, fileID []byte) error
 }
 

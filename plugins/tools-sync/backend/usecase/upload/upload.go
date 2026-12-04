@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"slices"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -37,6 +38,20 @@ func NewUploadFile(deps Deps) *UploadFile { return &UploadFile{deps: deps} }
 // Execute sends the file whole or in parts and returns what its revision names.
 func (u *UploadFile) Execute(ctx context.Context, in transfer.UploadInput) (transfer.UploadResult, error) {
 	return (&run{deps: u.deps, in: in, plain: nil}).execute(ctx)
+}
+
+// FindNewFileID returns the id of a file never committed whose upload to the path is kept, or nil when there is none,
+// so that a new file keeps one id, and one reservation, over every attempt to send it.
+func (u *UploadFile) FindNewFileID(ctx context.Context, vault domain.VaultID, path string) ([]byte, error) {
+	entries, err := u.deps.Entries.ReadUploads(ctx, vault)
+	if err != nil {
+		return nil, err
+	}
+	at := slices.IndexFunc(entries, func(e transfer.UploadEntry) bool { return e.Path == path && len(e.ParentRev) == 0 })
+	if at < 0 {
+		return nil, nil
+	}
+	return entries[at].FileID, nil
 }
 
 // Forget drops the kept state of the upload of a file once its revision is committed.

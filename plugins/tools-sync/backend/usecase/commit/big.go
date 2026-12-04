@@ -16,11 +16,9 @@ func (r *batchRun) executeBig(ctx context.Context, vaultID domain.VaultID, file 
 	if err != nil {
 		return ports.CommitOutcome{}, fmt.Errorf("commit %s: %w", file.Path, err)
 	}
-	fileID := file.FileID
-	if len(fileID) == 0 {
-		if fileID, err = note.NewID(r.deps.Random, 16); err != nil {
-			return ports.CommitOutcome{}, err
-		}
+	fileID, err := r.getFileID(ctx, vaultID, path, file.FileID)
+	if err != nil {
+		return ports.CommitOutcome{}, err
 	}
 	sent, err := r.deps.Uploads.Execute(ctx, transfer.UploadInput{
 		Vault: vaultID, RemoteID: r.vault.ID, Path: path, Stat: *file.Stat, FileID: fileID, ParentRev: file.ParentRev,
@@ -71,4 +69,15 @@ func (r *batchRun) executeBig(ctx context.Context, vaultID domain.VaultID, file 
 		return outcome, r.deps.Uploads.Forget(ctx, vaultID, fileID)
 	}
 	return outcome, nil
+}
+
+func (r *batchRun) getFileID(ctx context.Context, vaultID domain.VaultID, path string, fileID []byte) ([]byte, error) {
+	if len(fileID) > 0 {
+		return fileID, nil
+	}
+	kept, err := r.deps.Uploads.FindNewFileID(ctx, vaultID, path)
+	if err != nil || len(kept) > 0 {
+		return kept, err
+	}
+	return note.NewID(r.deps.Random, 16)
 }
