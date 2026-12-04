@@ -8,11 +8,19 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchrun"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
 	searchqueryusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/searchquery"
 )
+
+// searchRunEndpoint answers HostSearchRunService for the plugins that call the host.
+type searchRunEndpoint struct {
+	searchEndpoint
+}
+
+var _ numenv1connect.HostSearchRunServiceHandler = (*searchRunEndpoint)(nil)
 
 func (c searchCall) getRunErrorCode(needsVault bool) v1.ErrorCode {
 	if c.search == nil || c.search.Runs == nil {
@@ -39,7 +47,7 @@ func answerRun(ctx context.Context, err error) (v1.ErrorCode, error) {
 	return 0, connect.NewError(connect.CodeInternal, err)
 }
 
-func (e *searchEndpoint) StartSearch(
+func (e *searchRunEndpoint) StartSearch(
 	ctx context.Context, req *connect.Request[v1.StartSearchRequest],
 ) (*connect.Response[v1.StartSearchResponse], error) {
 	call, err := e.begin(req.Header(), true)
@@ -60,7 +68,7 @@ func (e *searchEndpoint) StartSearch(
 	return connect.NewResponse(&v1.StartSearchResponse{Id: string(id)}), nil
 }
 
-func (e *searchEndpoint) GetSearch(
+func (e *searchRunEndpoint) GetSearch(
 	ctx context.Context, req *connect.Request[v1.GetSearchRequest],
 ) (*connect.Response[v1.GetSearchResponse], error) {
 	call, err := e.begin(req.Header(), false)
@@ -85,7 +93,7 @@ func (e *searchEndpoint) GetSearch(
 	return connect.NewResponse(&v1.GetSearchResponse{Search: state}), nil
 }
 
-func (e *searchEndpoint) DeleteSearch(
+func (e *searchRunEndpoint) DeleteSearch(
 	ctx context.Context, req *connect.Request[v1.DeleteSearchRequest],
 ) (*connect.Response[v1.DeleteSearchResponse], error) {
 	call, err := e.begin(req.Header(), false)
@@ -99,7 +107,7 @@ func (e *searchEndpoint) DeleteSearch(
 	return connect.NewResponse(&v1.DeleteSearchResponse{Error: code}), err
 }
 
-func (e *searchEndpoint) ListSearchFunctions(
+func (e *searchRunEndpoint) ListSearchFunctions(
 	_ context.Context, req *connect.Request[v1.ListSearchFunctionsRequest],
 ) (*connect.Response[v1.ListSearchFunctionsResponse], error) {
 	call, err := e.begin(req.Header(), false)

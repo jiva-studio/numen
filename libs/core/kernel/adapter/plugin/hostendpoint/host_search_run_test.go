@@ -73,7 +73,7 @@ func newCallersRunning(run searchqueryusecase.RunQuery) *callers {
 func TestTheSearchCallsNeedIndexRead(t *testing.T) {
 	fakeCallers, _ := newRunCallers(t)
 	fakeCallers.confined = true
-	client := newSearchClient(t, fakeCallers, "token-a")
+	client := newSearchRunClient(t, fakeCallers, "token-a")
 	ctx := t.Context()
 	_, startErr := client.StartSearch(ctx, connect.NewRequest(&v1.StartSearchRequest{Query: `words("tide")`}))
 	_, getErr := client.GetSearch(ctx, connect.NewRequest(&v1.GetSearchRequest{Id: "x"}))
@@ -91,7 +91,7 @@ func TestTheSearchCallsNeedIndexRead(t *testing.T) {
 
 func TestASearchRoundTripsItsStateAndAnotherPluginCannotReadIt(t *testing.T) {
 	fakeCallers, q := newRunCallers(t)
-	client := newSearchClient(t, fakeCallers, "token-a")
+	client := newSearchRunClient(t, fakeCallers, "token-a")
 	ctx := t.Context()
 	started, err := client.StartSearch(ctx, connect.NewRequest(&v1.StartSearchRequest{Query: `words("tide").rerank()`, Priority: v1.Priority_PRIORITY_INTERACTIVE}))
 	if err != nil || started.Msg.GetError() != 0 || started.Msg.GetId() == "" {
@@ -117,7 +117,7 @@ func TestASearchRoundTripsItsStateAndAnotherPluginCannotReadIt(t *testing.T) {
 	if !whole.GetIsWholeFile() || whole.GetByteRange() != nil || whole.Score != nil || whole.GetText() != "# Sea" {
 		t.Errorf("whole file %v", whole)
 	}
-	other := newSearchClient(t, fakeCallers, "token-c")
+	other := newSearchRunClient(t, fakeCallers, "token-c")
 	read, err := other.GetSearch(ctx, connect.NewRequest(&v1.GetSearchRequest{Id: started.Msg.GetId()}))
 	if err != nil || read.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NOT_FOUND {
 		t.Errorf("read by another plugin %v (%v), want SEARCH_NOT_FOUND", read.Msg, err)
@@ -136,7 +136,7 @@ func TestAProblemOverARangeArrivesWithItsEnd(t *testing.T) {
 	fakeCallers := newCallersRunning(func(context.Context, domain.Vault, searchquery.Request) (searchquery.SearchResults, error) {
 		return searchquery.SearchResults{}, &searchquery.ParseError{Problems: []searchquery.Problem{problem}}
 	})
-	client := newSearchClient(t, fakeCallers, "token-a")
+	client := newSearchRunClient(t, fakeCallers, "token-a")
 	started, err := client.StartSearch(t.Context(), connect.NewRequest(&v1.StartSearchRequest{Query: `meaning("a") && Кришна`}))
 	if err != nil {
 		t.Fatal(err)
@@ -153,7 +153,7 @@ func TestAProblemOverARangeArrivesWithItsEnd(t *testing.T) {
 
 func TestListSearchFunctionsListsTheLanguage(t *testing.T) {
 	fakeCallers, _ := newRunCallers(t)
-	client := newSearchClient(t, fakeCallers, "token-a")
+	client := newSearchRunClient(t, fakeCallers, "token-a")
 	got, err := client.ListSearchFunctions(t.Context(), connect.NewRequest(&v1.ListSearchFunctionsRequest{}))
 	if err != nil || got.Msg.GetRevision() != searchquery.GetCatalogRevision(searchquery.GetBuiltinCatalog()) {
 		t.Fatalf("listing %v (%v)", got.Msg, err)
@@ -172,7 +172,7 @@ func TestListSearchFunctionsListsTheLanguage(t *testing.T) {
 
 func TestAHostWithoutSearchesAnswersNoModel(t *testing.T) {
 	fakeCallers := newSearchCallers(&recordingSearch{})
-	client := newSearchClient(t, fakeCallers, "token-a")
+	client := newSearchRunClient(t, fakeCallers, "token-a")
 	got, err := client.StartSearch(t.Context(), connect.NewRequest(&v1.StartSearchRequest{Query: `words("tide")`}))
 	if err != nil || got.Msg.GetError() != v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE {
 		t.Fatalf("start %v (%v), want NO_SEARCH_SOURCE", got.Msg, err)

@@ -14,9 +14,11 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
-// SearchClient works the search index and the search floor through HostSearchService and SearchService.
+// SearchClient works the search index and the search floor through HostSearchService and SearchService, and runs queries
+// of the search language through HostSearchRunService.
 type SearchClient struct {
 	rpc        numenv1connect.HostSearchServiceClient
+	runs       numenv1connect.HostSearchRunServiceClient
 	textSearch numenv1connect.SearchServiceClient
 	vault      string
 }
@@ -45,6 +47,7 @@ func newSearchClientOver(httpClient connect.HTTPClient, endpoint hostcall.Endpoi
 	opts := transport.BuildOptions(endpoint)
 	return &SearchClient{
 		rpc:        numenv1connect.NewHostSearchServiceClient(httpClient, endpoint.BaseURL, opts...),
+		runs:       numenv1connect.NewHostSearchRunServiceClient(httpClient, endpoint.BaseURL, opts...),
 		textSearch: numenv1connect.NewSearchServiceClient(httpClient, endpoint.BaseURL, opts...),
 	}
 }
