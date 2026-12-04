@@ -58,8 +58,7 @@ func (s *fakeServedTools) closedCount() int {
 }
 
 func TestConversationToolsPromptAndNotes(t *testing.T) {
-	clk := newFakeClock()
-	conv := newConversation("k1", clk.Now())
+	conv := newConversation()
 
 	conv.setTools([]*tools.ToolInfo{
 		{Name: "b_tool", Instructions: []string{"First rule.", "Shared rule."}},
@@ -96,8 +95,7 @@ func TestConversationToolsPromptAndNotes(t *testing.T) {
 }
 
 func TestConversationSetSessionWhenClosedAndIdempotentClose(t *testing.T) {
-	clk := newFakeClock()
-	conv := newConversation("k1", clk.Now())
+	conv := newConversation()
 
 	// Close when session is nil is a no-op, and second close is idempotent.
 	if err := conv.close(t.Context(), false); err != nil {
@@ -122,15 +120,15 @@ func TestConversationSetSessionWhenClosedAndIdempotentClose(t *testing.T) {
 
 func TestPoolEmptyKeyAcquireAndRelease(t *testing.T) {
 	clk := newFakeClock()
-	p := newPool(clk)
+	p := newPool[*conversation](clk)
 
-	conv, isNew, isKept, err := p.acquire(t.Context(), "")
+	conv, isNew, isKept, err := p.acquire(t.Context(), "", newConversation)
 	if err != nil || !isNew || isKept {
 		t.Fatalf("acquire('') = (%v, %v, %v, %v), want (conv, true, false, nil)", conv, isNew, isKept, err)
 	}
 	errServed := errors.New("ephemeral close error")
 	served := &fakeServedTools{closeErr: errServed}
-	if err := conv.setSession(t.Context(), openStubSession(t, nil), served); err != nil {
+	if err := conv.value.setSession(t.Context(), openStubSession(t, nil), served); err != nil {
 		t.Fatal(err)
 	}
 	p.release(t.Context(), conv, isKept, false)
@@ -148,9 +146,9 @@ func TestPoolEmptyKeyAcquireAndRelease(t *testing.T) {
 
 func TestPoolAcquireWaitCanceledAndBrokenReacquire(t *testing.T) {
 	clk := newFakeClock()
-	p := newPool(clk)
+	p := newPool[*conversation](clk)
 
-	first, isNew, isKept, err := p.acquire(t.Context(), "conv-1")
+	first, isNew, isKept, err := p.acquire(t.Context(), "conv-1", newConversation)
 	if err != nil || !isNew || !isKept {
 		t.Fatalf("first acquire = (%v, %v, %v, %v)", first, isNew, isKept, err)
 	}
@@ -158,22 +156,22 @@ func TestPoolAcquireWaitCanceledAndBrokenReacquire(t *testing.T) {
 	// While first holds the turn token, a second acquire with canceled context fails with ctx.Err().
 	canceledCtx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, _, _, err := p.acquire(canceledCtx, "conv-1"); !errors.Is(err, context.Canceled) {
+	if _, _, _, err := p.acquire(canceledCtx, "conv-1", newConversation); !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled acquire = %v, want context.Canceled", err)
 	}
 
 	// A third acquire waits for first; when first releases as broken (isGone=true), third creates a new conv.
 	done := make(chan struct{})
-	var second *conversation
+	var second *entry[*conversation]
 	var secondNew, secondKept bool
 	var secondErr error
 	go func() {
 		defer close(done)
-		second, secondNew, secondKept, secondErr = p.acquire(t.Context(), "conv-1")
+		second, secondNew, secondKept, secondErr = p.acquire(t.Context(), "conv-1", newConversation)
 	}()
 
 	// Release first as broken (forced stop).
-	if err := first.setSession(t.Context(), openStubSession(t, nil), nil); err != nil {
+	if err := first.value.setSession(t.Context(), openStubSession(t, nil), nil); err != nil {
 		t.Fatal(err)
 	}
 	p.release(t.Context(), first, isKept, true)
@@ -190,13 +188,13 @@ func TestPoolAcquireWaitCanceledAndBrokenReacquire(t *testing.T) {
 
 func TestPoolEvictionAndFullActivePool(t *testing.T) {
 	clk := newFakeClock()
-	p := newPool(clk)
+	p := newPool[*conversation](clk)
 
 	// Fill pool with maxSessions (8) active conversations.
-	active := make([]*conversation, 0, maxSessions)
+	active := make([]*entry[*conversation], 0, maxSessions)
 	for i := range maxSessions {
 		clk.advance(time.Second)
-		conv, isNew, isKept, err := p.acquire(t.Context(), fmt.Sprintf("k-%d", i))
+		conv, isNew, isKept, err := p.acquire(t.Context(), fmt.Sprintf("k-%d", i), newConversation)
 		if err != nil || !isNew || !isKept {
 			t.Fatalf("acquire k-%d = (%v, %v, %v)", i, isNew, isKept, err)
 		}
@@ -204,7 +202,7 @@ func TestPoolEvictionAndFullActivePool(t *testing.T) {
 	}
 
 	// When all 8 are active, 9th acquire has no room -> isKept=false.
-	overflow, isNew, isKept, err := p.acquire(t.Context(), "k-overflow")
+	overflow, isNew, isKept, err := p.acquire(t.Context(), "k-overflow", newConversation)
 	if err != nil || !isNew || isKept {
 		t.Fatalf("overflow acquire = (%v, %v, %v), want (true, false, nil)", isNew, isKept, err)
 	}
@@ -217,7 +215,7 @@ func TestPoolEvictionAndFullActivePool(t *testing.T) {
 	p.release(t.Context(), active[1], true, false)
 
 	// Acquiring k-new evicts active[0].
-	newest, isNew, isKept, err := p.acquire(t.Context(), "k-new")
+	newest, isNew, isKept, err := p.acquire(t.Context(), "k-new", newConversation)
 	if err != nil || !isNew || !isKept || newest == nil {
 		t.Fatalf("k-new acquire = (%v, %v, %v, %v), want (conv, true, true, nil)", newest, isNew, isKept, err)
 	}
@@ -231,32 +229,32 @@ func TestPoolEvictionAndFullActivePool(t *testing.T) {
 	}
 
 	// Acquire on closed pool returns errClosed.
-	if _, _, _, err := p.acquire(t.Context(), "after-close"); !errors.Is(err, errClosed) {
+	if _, _, _, err := p.acquire(t.Context(), "after-close", newConversation); !errors.Is(err, errClosed) {
 		t.Fatalf("acquire after close = %v, want errClosed", err)
 	}
 }
 
 func TestPoolCloseIdleConversations(t *testing.T) {
 	clk := newFakeClock()
-	p := newPool(clk)
+	p := newPool[*conversation](clk)
 
-	oldConv, _, _, err := p.acquire(t.Context(), "old")
+	oldConv, _, _, err := p.acquire(t.Context(), "old", newConversation)
 	if err != nil {
 		t.Fatal(err)
 	}
 	oldServed := &fakeServedTools{}
-	if err := oldConv.setSession(t.Context(), openStubSession(t, nil), oldServed); err != nil {
+	if err := oldConv.value.setSession(t.Context(), openStubSession(t, nil), oldServed); err != nil {
 		t.Fatal(err)
 	}
 	p.release(t.Context(), oldConv, true, false)
 
 	clk.advance(20 * time.Minute)
-	freshConv, _, _, err := p.acquire(t.Context(), "fresh")
+	freshConv, _, _, err := p.acquire(t.Context(), "fresh", newConversation)
 	if err != nil {
 		t.Fatal(err)
 	}
 	freshServed := &fakeServedTools{}
-	if err := freshConv.setSession(t.Context(), openStubSession(t, nil), freshServed); err != nil {
+	if err := freshConv.value.setSession(t.Context(), openStubSession(t, nil), freshServed); err != nil {
 		t.Fatal(err)
 	}
 	p.release(t.Context(), freshConv, true, false)

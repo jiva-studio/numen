@@ -17,25 +17,46 @@ const idleLimit = 30 * time.Minute
 
 var errClosed = errors.New("the plugin is stopping")
 
+// closer is a value the pool keeps: a forced close ends it while a turn still runs.
+type closer interface {
+	close(ctx context.Context, isForced bool) error
+}
+
+// entry is a value the pool holds for a key. A turn holds the token of turn while it runs. lastUsed and
+// isGone are guarded by the lock of the pool.
+type entry[T closer] struct {
+	value    T
+	key      string
+	turn     chan struct{}
+	lastUsed time.Time
+	isGone   bool
+}
+
+func newEntry[T closer](value T, key string, now time.Time) *entry[T] {
+	e := &entry[T]{value: value, key: key, turn: make(chan struct{}, 1), lastUsed: now, isGone: false}
+	e.turn <- struct{}{}
+	return e
+}
+
 // pool keeps the sessions of conversations by key. The errors of closing a session outside closeIdleConversations
 // and close are kept until one of them returns them: a task does not fail on the session of another, nor
 // on its own after its turn has ended. An empty key is a conversation of its own that the pool does not
 // keep, and is closed once its turn ends. A full pool makes room by closing the least recently used idle
 // conversation; when every kept conversation runs a turn, there is no room. A conversation whose session
 // broke has its program stopped when its turn ends.
-type pool struct {
+type pool[T closer] struct {
 	clock     Clock
 	mu        sync.Mutex
-	kept      map[string]*conversation
+	kept      map[string]*entry[T]
 	isClosed  bool
 	closeErrs error
 }
 
-func newPool(clock Clock) *pool {
-	return &pool{clock: clock, mu: sync.Mutex{}, kept: map[string]*conversation{}, isClosed: false, closeErrs: nil}
+func newPool[T closer](clock Clock) *pool[T] {
+	return &pool[T]{clock: clock, mu: sync.Mutex{}, kept: map[string]*entry[T]{}, isClosed: false, closeErrs: nil}
 }
 
-func (p *pool) keepError(err error) {
+func (p *pool[T]) keepError(err error) {
 	if err == nil {
 		return
 	}
@@ -44,7 +65,7 @@ func (p *pool) keepError(err error) {
 	p.closeErrs = errors.Join(p.closeErrs, err)
 }
 
-func (p *pool) takeErrors() error {
+func (p *pool[T]) takeErrors() error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	err := p.closeErrs
@@ -52,9 +73,9 @@ func (p *pool) takeErrors() error {
 	return err
 }
 
-func (p *pool) acquire(ctx context.Context, key string) (c *conversation, isNew, isKept bool, err error) {
+func (p *pool[T]) acquire(ctx context.Context, key string, create func() T) (e *entry[T], isNew, isKept bool, err error) {
 	if key == "" {
-		return newConversation("", p.clock.Now()), true, false, nil
+		return newEntry(create(), "", p.clock.Now()), true, false, nil
 	}
 	for {
 		p.mu.Lock()
@@ -64,13 +85,13 @@ func (p *pool) acquire(ctx context.Context, key string) (c *conversation, isNew,
 		}
 		found := p.kept[key]
 		if found == nil {
-			created := newConversation(key, p.clock.Now())
+			created := newEntry(create(), key, p.clock.Now())
 			evicted, hasRoom := p.makeRoom()
 			if hasRoom {
 				p.kept[key] = created
 			}
 			p.mu.Unlock()
-			p.keepError(closeConversation(ctx, evicted))
+			p.keepError(closeEntry(ctx, evicted))
 			return created, true, hasRoom, nil
 		}
 		p.mu.Unlock()
@@ -89,12 +110,12 @@ func (p *pool) acquire(ctx context.Context, key string) (c *conversation, isNew,
 	}
 }
 
-func (p *pool) makeRoom() (*conversation, bool) {
+func (p *pool[T]) makeRoom() (*entry[T], bool) {
 	if len(p.kept) < maxSessions {
 		return nil, true
 	}
 	kept := slices.Collect(maps.Values(p.kept))
-	slices.SortFunc(kept, func(a, b *conversation) int { return a.lastUsed.Compare(b.lastUsed) })
+	slices.SortFunc(kept, func(a, b *entry[T]) int { return a.lastUsed.Compare(b.lastUsed) })
 	for _, one := range kept {
 		if p.tryTake(one) {
 			return one, true
@@ -103,37 +124,37 @@ func (p *pool) makeRoom() (*conversation, bool) {
 	return nil, false
 }
 
-func (p *pool) tryTake(c *conversation) bool {
+func (p *pool[T]) tryTake(e *entry[T]) bool {
 	select {
-	case c.turn <- struct{}{}:
+	case e.turn <- struct{}{}:
 	default:
 		return false
 	}
-	delete(p.kept, c.key)
-	c.isGone = true
+	delete(p.kept, e.key)
+	e.isGone = true
 	return true
 }
 
-func (p *pool) release(ctx context.Context, c *conversation, isKept, isBroken bool) {
+func (p *pool[T]) release(ctx context.Context, e *entry[T], isKept, isBroken bool) {
 	p.mu.Lock()
-	c.lastUsed = p.clock.Now()
-	isClosing := !isKept || isBroken || c.isGone
-	if isKept && isClosing && p.kept[c.key] == c {
-		delete(p.kept, c.key)
+	e.lastUsed = p.clock.Now()
+	isClosing := !isKept || isBroken || e.isGone
+	if isKept && isClosing && p.kept[e.key] == e {
+		delete(p.kept, e.key)
 	}
 	if isClosing {
-		c.isGone = true
+		e.isGone = true
 	}
 	p.mu.Unlock()
-	<-c.turn
+	<-e.turn
 	if isClosing {
-		p.keepError(c.close(ctx, isBroken))
+		p.keepError(e.value.close(ctx, isBroken))
 	}
 }
 
-func (p *pool) closeIdleConversations(ctx context.Context) error {
+func (p *pool[T]) closeIdleConversations(ctx context.Context) error {
 	now := p.clock.Now()
-	var idle []*conversation
+	var idle []*entry[T]
 	p.mu.Lock()
 	for _, one := range p.kept {
 		if now.Sub(one.lastUsed) >= idleLimit && p.tryTake(one) {
@@ -143,17 +164,17 @@ func (p *pool) closeIdleConversations(ctx context.Context) error {
 	p.mu.Unlock()
 	err := p.takeErrors()
 	for _, one := range idle {
-		err = errors.Join(err, closeConversation(ctx, one))
+		err = errors.Join(err, closeEntry(ctx, one))
 	}
 	return err
 }
 
-func (p *pool) close(ctx context.Context) error {
+func (p *pool[T]) close(ctx context.Context) error {
 	p.mu.Lock()
 	p.isClosed = true
 	kept := p.kept
-	p.kept = map[string]*conversation{}
-	var idle, running []*conversation
+	p.kept = map[string]*entry[T]{}
+	var idle, running []*entry[T]
 	for _, one := range kept {
 		one.isGone = true
 		select {
@@ -166,18 +187,18 @@ func (p *pool) close(ctx context.Context) error {
 	p.mu.Unlock()
 	err := p.takeErrors()
 	for _, one := range idle {
-		err = errors.Join(err, closeConversation(ctx, one))
+		err = errors.Join(err, closeEntry(ctx, one))
 	}
 	for _, one := range running {
-		err = errors.Join(err, one.close(ctx, true))
+		err = errors.Join(err, one.value.close(ctx, true))
 	}
 	return err
 }
 
-func closeConversation(ctx context.Context, c *conversation) error {
-	if c == nil {
+func closeEntry[T closer](ctx context.Context, e *entry[T]) error {
+	if e == nil {
 		return nil
 	}
-	<-c.turn
-	return c.close(ctx, false)
+	<-e.turn
+	return e.value.close(ctx, false)
 }
