@@ -16,7 +16,8 @@ const libraries = "github.com/jiva-studio/numen/libs/"
 const kernel = "github.com/jiva-studio/numen/libs/core/kernel"
 
 // libraryReach finds the machine package a library package of this repository imports, itself or through
-// another library package. It reads the non-test files of each package once.
+// another library package, as the chain of imports that ends at it, or "" when it reaches none. It reads
+// the non-test files of each package once.
 type libraryReach struct {
 	repoRoot string
 	reached  map[string]string
@@ -26,8 +27,6 @@ func newLibraryReach(repoRoot string) *libraryReach {
 	return &libraryReach{repoRoot: repoRoot, reached: map[string]string{}}
 }
 
-// getMachineImport returns the chain of imports from the library package to a machine package, or "" when
-// the package is no library package or reaches none.
 func (r *libraryReach) getMachineImport(importPath string) (string, error) {
 	if !strings.HasPrefix(importPath, libraries) || importPath == kernel || strings.HasPrefix(importPath, kernel+"/") {
 		return "", nil
