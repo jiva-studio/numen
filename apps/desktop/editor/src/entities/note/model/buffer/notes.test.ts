@@ -475,8 +475,8 @@ describe('two flushes of one tab', () => {
       body: 'heat content',
     })
     expect(isQuitFlushed).toBe(true)
-    expect(isQuitFlushed).toBe(true)
     await Promise.all([quitting, navigating])
+  })
 })
 
 describe('where a note remains', () => {
