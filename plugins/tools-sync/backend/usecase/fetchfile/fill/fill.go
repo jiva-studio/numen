@@ -111,6 +111,7 @@ func (u *Fill) Execute(ctx context.Context, progress *Progress, id domain.VaultI
 	}
 	return u.place(ctx, t, rev, plain)
 }
+
 func (u *Fill) place(ctx context.Context, t target, rev *note.Revision, plain []byte) error {
 	store := u.deps.Host.Store(t.id)
 	name := note.GetFetchPlainName(t.record.FileID)
