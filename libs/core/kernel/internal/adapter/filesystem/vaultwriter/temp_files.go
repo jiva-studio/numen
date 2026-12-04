@@ -13,7 +13,8 @@ import (
 )
 
 // RemoveTempFiles deletes the temporary copies that saves which did not finish left in the folders of
-// the vault the writer writes to. A folder that cannot be read is passed over.
+// the vault the writer writes to. A copy a write of this process is filling stays: the writes that fill
+// one hold the copies lock shared. A folder that cannot be read is passed over.
 func (w VaultWriters) RemoveTempFiles(ctx context.Context, v domain.Vault) (err error) {
 	opened, err := w.Open(v)
 	if err != nil {
@@ -30,20 +31,27 @@ func (w VaultWriters) RemoveTempFiles(ctx context.Context, v domain.Vault) (err 
 			return ctxErr
 		}
 		switch {
-		case err != nil && entry != nil && entry.IsDir():
-			return fs.SkipDir
 		case err != nil:
-			return nil
-		case entry.IsDir() && path != "." && !opened.isWritableFolder(path):
+			return skipUnreadable(entry)
+		case entry.IsDir() && path != "." && (opened.opts.IsService(pathpkg.Base(path)) || opened.ignored.IsMatch(path+"/")):
 			return fs.SkipDir
-		case entry.Type().IsRegular():
-			failed = errors.Join(failed, atomicfile.RemoveLeftover(root, filepath.FromSlash(path)))
+		case entry.Type().IsRegular() && atomicfile.IsTempName(entry.Name()):
+			failed = errors.Join(failed, removeLeftover(opened.lock, root, filepath.FromSlash(path)))
 		}
 		return nil
 	})
 	return errors.Join(walkErr, failed)
 }
 
-func (w *VaultWriter) isWritableFolder(path string) bool {
-	return !w.opts.IsService(pathpkg.Base(path)) && !w.ignored.IsMatch(path+"/")
+func removeLeftover(lock *vaultLock, root *os.Root, name string) error {
+	lock.copies.Lock()
+	defer lock.copies.Unlock()
+	return atomicfile.RemoveLeftover(root, name)
+}
+
+func skipUnreadable(entry fs.DirEntry) error {
+	if entry != nil && entry.IsDir() {
+		return fs.SkipDir
+	}
+	return nil
 }

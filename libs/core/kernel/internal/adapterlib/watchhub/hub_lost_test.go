@@ -8,7 +8,7 @@ import (
 	"github.com/rjeczalik/notify"
 )
 
-// An event that finds the channel of a follower full is dropped, and the follower hears that it lost one.
+// An event that finds the channel of a follower full is dropped, and the follower is sent a loss signal.
 func TestAFollowerWithAFullChannelHearsThatItLostAnEvent(t *testing.T) {
 	dirs := makeTree(t, "vault")
 	system := newFakeSystem(t)
@@ -27,12 +27,12 @@ func TestAFollowerWithAFullChannelHearsThatItLostAnEvent(t *testing.T) {
 	select {
 	case <-lost:
 	case <-time.After(2 * time.Second):
-		t.Fatal("the follower did not hear that an event was dropped")
+		t.Fatal("the follower was sent no loss signal for a dropped event")
 	}
 	expectEvent(t, c, filepath.Join(dirs["vault"], "Rivers.md"))
 }
 
-// A follower whose channel has room hears of no loss.
+// A follower whose channel has room is sent no loss signal.
 func TestAFollowerThatKeepsUpHearsOfNoLoss(t *testing.T) {
 	dirs := makeTree(t, "vault")
 	system := newFakeSystem(t)
@@ -52,7 +52,7 @@ func TestAFollowerThatKeepsUpHearsOfNoLoss(t *testing.T) {
 
 	select {
 	case <-lost:
-		t.Error("a follower that kept up heard of a loss")
+		t.Error("a follower that kept up was sent a loss signal")
 	default:
 	}
 }

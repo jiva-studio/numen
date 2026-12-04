@@ -2,11 +2,9 @@ package atomicfile
 
 import (
 	"errors"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -33,40 +31,6 @@ func TestRemoveLeftoverDeletesTheCopyOfAWriteThatDidNotFinish(t *testing.T) {
 	}
 }
 
-func TestRemoveLeftoverKeepsTheCopyAWriteIsFilling(t *testing.T) {
-	dir := t.TempDir()
-	root := openTestRoot(t, dir)
-	isKept := false
-	from := readerFunc(func([]byte) (int, error) {
-		entries, err := os.ReadDir(dir)
-		if err != nil {
-			return 0, err
-		}
-		for _, entry := range entries {
-			if !strings.HasPrefix(entry.Name(), ".Nile.md.") {
-				continue
-			}
-			if err := RemoveLeftover(root, entry.Name()); err != nil {
-				return 0, err
-			}
-			_, err := os.Stat(filepath.Join(dir, entry.Name()))
-			isKept = err == nil
-		}
-		return 0, io.EOF
-	})
-
-	if _, err := replace(root, "Nile.md", from, 0o644, root.Rename, (*os.File).Sync); err != nil {
-		t.Fatal(err)
-	}
-	if !isKept {
-		t.Error("the copy a write was filling was removed")
-	}
-}
-
-type readerFunc func([]byte) (int, error)
-
-func (read readerFunc) Read(p []byte) (int, error) { return read(p) }
-
 func TestIsTempNameKnowsTheNameOfACopy(t *testing.T) {
 	file, name, err := createTempFile(openTestRoot(t, t.TempDir()), ".", getTempPattern("Nile.md"), getRandomSuffix)
 	if err != nil {
@@ -75,11 +39,11 @@ func TestIsTempNameKnowsTheNameOfACopy(t *testing.T) {
 	if err := file.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if !isTempName(name) {
+	if !IsTempName(name) {
 		t.Errorf("%s, the name of a copy, is not known as one", name)
 	}
 	for _, other := range []string{"Nile.md", ".Nile.md", ".Nile.md.draft", ".2718281828", "Nile.md.2718281828", ".Nile.md.99999999999"} {
-		if isTempName(other) {
+		if IsTempName(other) {
 			t.Errorf("%s is taken for the name of a copy", other)
 		}
 	}

@@ -27,13 +27,17 @@ type VaultOpener struct {
 	scan     Rebuildable
 	Buffered WriteRecorder
 	Refresh  Refresher
-	sweep    *SweepVersions
-	temps    TempFiles
+	sweep    vaultSweep
 }
 
 // TempFiles deletes the temporary copies that saves which did not finish left in a vault.
 type TempFiles interface {
 	RemoveTempFiles(ctx context.Context, v domain.Vault) error
+}
+
+type vaultSweep struct {
+	versions *SweepVersions
+	temps    TempFiles
 }
 
 // Rebuildable is the walk of a vault, which can be set to rebuild the index instead of trusting it.
@@ -51,8 +55,7 @@ func ConfigureVaultOpener(
 		scan:     scan,
 		Buffered: buffered,
 		Refresh:  refresh,
-		sweep:    sweep,
-		temps:    temps,
+		sweep:    vaultSweep{versions: sweep, temps: temps},
 	}
 }
 
@@ -74,7 +77,6 @@ func (o *VaultOpener) Begin(
 		refresh:      o.Refresh,
 		scan:         scan,
 		sweep:        o.sweep,
-		temps:        o.temps,
 		vault:        v,
 		errorHandler: errorHandler,
 	}
@@ -90,8 +92,7 @@ type OpenVault struct {
 	buffered     WriteRecorder
 	refresh      Refresher
 	scan         progressScanner
-	sweep        *SweepVersions
-	temps        TempFiles
+	sweep        vaultSweep
 	vault        domain.Vault
 	errorHandler window.ErrorHandler
 	watching     runner
@@ -131,10 +132,10 @@ func (o *OpenVault) Read(ctx context.Context, during func()) (vaultreading.ScanR
 	if _, err := o.refresh.Execute(ctx, o.vault, recSession); err != nil {
 		o.handleError(err)
 	}
-	if err := o.sweep.Execute(ctx, o.vault); err != nil {
+	if err := o.sweep.versions.Execute(ctx, o.vault); err != nil {
 		o.handleError(err)
 	}
-	if err := o.temps.RemoveTempFiles(ctx, o.vault); err != nil {
+	if err := o.sweep.temps.RemoveTempFiles(ctx, o.vault); err != nil {
 		o.handleError(err)
 	}
 	return res, nil

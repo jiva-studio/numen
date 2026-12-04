@@ -193,8 +193,6 @@ func (h *rows) getRemovedHashes() []string {
 	return slices.Compact(out)
 }
 
-// updateLeafWords indexes a kept large chunk for its words while it is a leaf, and takes it out of
-// that index while small chunks inside it are indexed instead.
 func updateLeafWords(ctx context.Context, tx *sqlwrite.Transaction, row int64, text string, isLeaf bool) error {
 	if isLeaf {
 		if _, err := tx.ExecContext(ctx, getStatement("insert_missing_fts"), row, text); err != nil {

@@ -309,9 +309,13 @@ func TestAWatchRestoredAfterAFailedPlacementDrainsItsInnerFolders(t *testing.T) 
 	}
 
 	inner := getInnerChannel(t, h)
-	deadline := time.Now().Add(2 * time.Second)
-	for len(inner) > 0 && time.Now().Before(deadline) {
-		time.Sleep(10 * time.Millisecond)
+	timeout := time.After(2 * time.Second)
+	for isWaiting := true; isWaiting && len(inner) > 0; {
+		select {
+		case <-timeout:
+			isWaiting = false
+		case <-time.After(10 * time.Millisecond):
+		}
 	}
 	if n := len(inner); n > 0 {
 		t.Errorf("%d events wait in the channel of the inner folders, and nothing drains it", n)

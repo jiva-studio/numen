@@ -220,6 +220,8 @@ func (w *VaultWriter) Import(ctx context.Context, path string, content io.Reader
 	if err := createParents(root, filepath.Dir(name), path); err != nil {
 		return err
 	}
+	w.lock.copies.RLock()
+	defer w.lock.copies.RUnlock()
 	_, err = atomicfile.ReplaceUnder(ctx, root, name, content, newFileMode, func(rename func() error) error {
 		w.lock.write.Lock()
 		defer w.lock.write.Unlock()
@@ -253,6 +255,8 @@ func (w *VaultWriter) Replace(ctx context.Context, path string, content io.Reade
 	if info.IsDir() {
 		return fmt.Errorf("replace %s: it is a directory", path)
 	}
+	w.lock.copies.RLock()
+	defer w.lock.copies.RUnlock()
 	_, err = atomicfile.ReplaceUnder(ctx, root, name, content, info.Mode().Perm(), func(rename func() error) error {
 		w.lock.write.Lock()
 		defer w.lock.write.Unlock()

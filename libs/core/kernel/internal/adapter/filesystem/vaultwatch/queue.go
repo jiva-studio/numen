@@ -41,7 +41,6 @@ func (q *queue) put(event notify.EventInfo) {
 	q.wake()
 }
 
-// drop forgets the queued events and records the overflow, for events lost before they reached the queue.
 func (q *queue) drop() {
 	q.mu.Lock()
 	q.events, q.isOver = nil, true
