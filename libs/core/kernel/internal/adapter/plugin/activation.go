@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"sync"
+	"time"
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
@@ -46,6 +47,7 @@ type startHold interface {
 type configPusher interface {
 	awaitFirstConfigure(pluginID string)
 	configureActivated(ctx context.Context, pluginID string) error
+	waitFirstConfigure(ctx context.Context, pluginID string) error
 }
 
 // Activation starts the process of a plugin when something asks for it, counts the callers that
@@ -300,7 +302,14 @@ func (a *Activation) ensureActiveDuringDiscovery(
 	start, endpoint, err := a.claimActivation(ctx, pluginID, lease)
 	if start == nil {
 		a.scan.releaseStart()
-		return endpoint, err
+		if err != nil {
+			return endpoint, err
+		}
+		if err := a.config.waitFirstConfigure(ctx, pluginID); err != nil {
+			a.sups.Release(pluginID, endpoint.Token, lease, a.clock.Now())
+			return supervision.CreateNoEndpoint(), err
+		}
+		return endpoint, nil
 	}
 	run := func(startCtx context.Context) (transport.Endpoint, func(), error) {
 		return a.startProcess(startCtx, start.plugin, start.sup, lease)
@@ -358,10 +367,25 @@ func (a *Activation) startProcess(
 	}
 	a.config.awaitFirstConfigure(p.Manifest.ID)
 	a.failures.Clear(p.Manifest.ID, sup)
-	if err := a.config.configureActivated(ctx, p.Manifest.ID); err != nil {
+	// The process outlives a caller that leaves now; a later caller must find it configured.
+	configureCtx, cancel := detachConfigure(ctx, a.processes.GetActivationTimeout(), a.mode.GetClosedChan())
+	defer cancel()
+	if err := a.config.configureActivated(configureCtx, p.Manifest.ID); err != nil {
 		a.sups.Release(p.Manifest.ID, endpoint.Token, lease, a.clock.Now())
 		return supervision.CreateNoEndpoint(), nil, err
 	}
 	a.reportStart(p.Manifest.ID)
 	return endpoint, func() { a.sups.Release(p.Manifest.ID, endpoint.Token, lease, a.clock.Now()) }, nil
+}
+
+func detachConfigure(ctx context.Context, timeout time.Duration, closed <-chan struct{}) (context.Context, context.CancelFunc) {
+	configureCtx := context.WithoutCancel(ctx)
+	var cancel context.CancelFunc
+	if timeout > 0 {
+		configureCtx, cancel = context.WithTimeout(configureCtx, timeout)
+	} else {
+		configureCtx, cancel = context.WithCancel(configureCtx)
+	}
+	go cancelOnClose(configureCtx, cancel, closed)
+	return configureCtx, cancel
 }
