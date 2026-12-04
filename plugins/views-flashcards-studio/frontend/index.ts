@@ -1,21 +1,15 @@
 import { definePlugin, type HostServices, type PluginContext } from '@numen/plugin-sdk'
 import { cards } from './api/cards'
 import { presets } from './api/presets.wire'
-import { useDeckTabs, createCardModelTabs } from './editor'
+import { useDeckTabs, createCardModelTabs } from './model/cardFileTabs'
 import { usePresetTab } from './preset'
 import { createNotices, createVaultCounts, createVaultSummaryView } from './decks'
 import { createReviewKind } from './ui/reviewKind'
 
-export {
-  DECK,
-  CARD_MODEL,
-  DeckTab,
-  CardModelTab,
-  useDeckTabs,
-  createCardModelTabs,
-  type DeckTabState,
-  type CardModelTabState,
-} from './editor'
+export { DECK, CARD_MODEL } from './card-files'
+export { DeckTab, CardModelTab } from './editor'
+export { useDeckTabs, createCardModelTabs } from './model/cardFileTabs'
+export type { DeckTabState, CardModelTabState } from './lib/tabs'
 export { PRESET, PresetTab, usePresetTab, type PresetTabState } from './preset'
 export { REVIEW } from './ui/reviewKind'
 

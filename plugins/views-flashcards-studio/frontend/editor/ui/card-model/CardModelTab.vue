@@ -5,10 +5,10 @@
 import { computed } from 'vue'
 import { type InsertionPoint, type Half } from '../../../lib/cards'
 import { CardModelEditor } from '../cards/card-model-editor'
-import { parseFileConflict } from '../../lib/buffer/state'
+import { parseFileConflict } from '../../../lib/buffer/state'
 import FileConflictPrompt from '../FileConflictPrompt.vue'
 import { WORDS as words } from '../../../words'
-import type { CardModelTabState } from '../../model/card-model/types'
+import type { CardModelTabState } from '../../../lib/tabs'
 
 // --- Props & Emits ---
 const props = defineProps<{ state: CardModelTabState }>()
