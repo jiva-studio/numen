@@ -114,9 +114,10 @@ func (u *FindSearchResults) parse(text string, zone *time.Location) (searchquery
 	if err := searchquery.CheckQueryText(text, u.Limits); err != nil {
 		return searchquery.Query{}, err
 	}
-	raw, err := u.parser.ParseQuery(text, u.getCatalog())
+	catalog := u.getCatalog()
+	raw, err := u.parser.ParseQuery(text, catalog)
 	if err != nil {
 		return searchquery.Query{}, err
 	}
-	return searchquery.Normalize(raw, u.Limits, zone)
+	return searchquery.Normalize(raw, catalog.Kinds, u.Limits, zone)
 }

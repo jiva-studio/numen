@@ -15,7 +15,7 @@ import (
 // The messages of the shapes the language does not accept.
 const (
 	messageCondition = "A query is a condition over meaning, words, the document functions and the link functions"
-	messageKind      = `Compare kind with a text in quotes: kind == "pdf", kind != "pdf" or kind in ["pdf", "epub"]`
+	messageKind      = `Compare kind with a text in quotes: kind == "audio", kind != "audio" or kind in ["audio", "video"]`
 	messagePath      = `Use path as path.startsWith("folder/")`
 	messageLiteral   = "%s takes a text in quotes"
 	messageTitle     = `Compare title with a text in quotes: title == "x", title in ["x", "y"], title.startsWith("x"), title.endsWith("x") or title.contains("x")`

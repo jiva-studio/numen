@@ -27,18 +27,17 @@ func newFindSearchResults(
 	limits, stageLimits := readSearchLimits(settingsDeps, errorHandler)
 	search := db.ChunkSearch()
 	evaluate := searchqueryusecase.NewEvaluateQuery(searchqueryusecase.EvaluateQueryDeps{
-		Documents:    search,
-		Vectors:      search,
-		Places:       search,
-		Contents:     db.NoteQueryReads(),
-		Links:        db.NoteQueryReads(),
-		Functions:    ports.functions,
-		Matcher:      wordmatch.NewMatcher(),
-		Readers:      searchDeps.VaultReaders,
-		Texts:        searchDeps.TextReaders,
-		Source:       source.Queries,
-		Floors:       searchwiring.NewFloorPolicy(db, source.FloorHint, errorHandler),
-		ContentTypes: ports.contentTypes,
+		Documents: search,
+		Chunks:    search,
+		Contents:  db.NoteQueryReads(),
+		Links:     db.NoteQueryReads(),
+		Functions: ports.functions,
+		Matcher:   wordmatch.NewMatcher(),
+		Readers:   searchDeps.VaultReaders,
+		Texts:     searchDeps.TextReaders,
+		Source:    source.Queries,
+		Floors:    searchwiring.NewFloorPolicy(db, source.FloorHint, errorHandler),
+		Kinds:     searchqueryusecase.DocumentKinds{ContentTypes: ports.contentTypes, ReaderTypes: ports.readerTypes},
 	})
 	stages := searchqueryusecase.NewApplyStages(searchqueryusecase.ApplyStagesDeps{
 		Calls:   ports.calls,
@@ -73,6 +72,7 @@ func readSearchLimits(settingsDeps settingswiring.Parts, errorHandler func(error
 type queryPorts struct {
 	functions    searchqueryusecase.SearchFunctions
 	contentTypes contenttypeport.ContentTypeTable
+	readerTypes  contenttypeport.ReaderTypes
 	getCatalog   func() searchquerydomain.Catalog
 	clock        machineport.Clock
 	resolve      connectionport.ResolveConnection
@@ -81,7 +81,7 @@ type queryPorts struct {
 }
 
 func openQueryPorts(install pluginInstall, exec *PluginExecution, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts) queryPorts {
-	ports := queryPorts{functions: searchfunctionbridge.Open(exec.Runtime.Activator), contentTypes: exec.Watch.ContentTypeTable,
+	ports := queryPorts{functions: searchfunctionbridge.Open(exec.Runtime.Activator), contentTypes: exec.Watch.ContentTypeTable, readerTypes: exec.Runtime.Manifests,
 		getCatalog: searchwiring.GetSearchCatalog(exec.Runtime.Manifests), clock: vaultDeps.Clock, rows: none.RerankRows{}}
 	connections, ok := connectionwiring.OpenConnectionDeps(getConnectionPlugins(install, exec), settingsDeps, vaultDeps)
 	if !ok {

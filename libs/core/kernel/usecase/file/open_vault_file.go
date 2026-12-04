@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/contenttype"
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/contenttypeport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
@@ -38,10 +40,12 @@ func getMediaType(types MediaTyper, path string) string {
 	return types.Execute(path)
 }
 
-// VaultFile is a file open to read and the media type it is served under.
+// VaultFile is a file open to read, the media type it is served under and whether the window shows it rather
+// than downloads it.
 type VaultFile struct {
 	OpenedFile
-	MediaType string
+	MediaType     string
+	IsShownInline bool
 }
 
 // OpenVaultFile opens a file of the vault an address names, or a file in the store of a plugin of it.
@@ -50,12 +54,14 @@ type OpenVaultFile struct {
 	open       *OpenFile
 	openPlugin pluginFileOpener
 	types      MediaTyper
+	readers    contenttypeport.ReaderTypes
 }
 
 // NewOpenVaultFile returns the use case over the registry of vaults, the opening of a file, the opening of a
-// file of a plugin, which may be nothing, and the table of media types.
-func NewOpenVaultFile(find vaultport.VaultLookup, open *OpenFile, openPlugin *OpenPluginFile, types MediaTyper) *OpenVaultFile {
-	return &OpenVaultFile{find: find, open: open, openPlugin: getPluginFileOpener(openPlugin), types: types}
+// file of a plugin, which may be nothing, the table of media types and the types the readers declare, which
+// may be nothing.
+func NewOpenVaultFile(find vaultport.VaultLookup, open *OpenFile, openPlugin *OpenPluginFile, types MediaTyper, readers contenttypeport.ReaderTypes) *OpenVaultFile {
+	return &OpenVaultFile{find: find, open: open, openPlugin: getPluginFileOpener(openPlugin), types: types, readers: readers}
 }
 
 // Execute opens the file at the path of the vault with the id, which is the vault the window shows or a
@@ -70,7 +76,7 @@ func (u *OpenVaultFile) Execute(ctx context.Context, showing domain.Vault, id, p
 	if err != nil {
 		return VaultFile{}, err
 	}
-	return VaultFile{OpenedFile: opened, MediaType: getMediaType(u.types, opened.Path)}, nil
+	return u.createVaultFile(opened), nil
 }
 
 // ExecuteLatest opens the file at the path of the vault shown, as it is now. The caller closes the body.
@@ -79,7 +85,7 @@ func (u *OpenVaultFile) ExecuteLatest(ctx context.Context, shown domain.Vault, p
 	if err != nil {
 		return VaultFile{}, err
 	}
-	return VaultFile{OpenedFile: opened, MediaType: getMediaType(u.types, opened.Path)}, nil
+	return u.createVaultFile(opened), nil
 }
 
 // VaultPluginFile is a file of a plugin's store open to read and the media type it is served under.
@@ -100,4 +106,13 @@ func (u *OpenVaultFile) ExecutePluginFile(ctx context.Context, showing domain.Va
 		return VaultPluginFile{}, err
 	}
 	return VaultPluginFile{PluginFile: opened, MediaType: getMediaType(u.types, path)}, nil
+}
+
+func (u *OpenVaultFile) createVaultFile(opened OpenedFile) VaultFile {
+	mediaType := getMediaType(u.types, opened.Path)
+	var readerTypes []domain.ContentType
+	if u.readers != nil {
+		readerTypes = u.readers.ListReaderTypes()
+	}
+	return VaultFile{OpenedFile: opened, MediaType: mediaType, IsShownInline: contenttype.IsShownInline(domain.ContentType(mediaType), readerTypes)}
 }

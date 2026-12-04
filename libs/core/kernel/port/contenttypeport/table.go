@@ -1,4 +1,5 @@
-// Package contenttypeport declares what the core needs to know the content type of a file.
+// Package contenttypeport declares what the core needs to know the content type of a file and the types the
+// readers of the plugins open.
 package contenttypeport
 
 import "github.com/jiva-studio/numen/libs/shared/note/domain"

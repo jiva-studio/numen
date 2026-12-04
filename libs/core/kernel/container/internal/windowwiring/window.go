@@ -13,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/windowstate"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/contenttypeport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/windowport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexgeneration"
@@ -80,6 +81,7 @@ type Plugins struct {
 	Files           file.FileProvider
 	RemoteVaults    vaultusecase.RemoteVaultProvider
 	NewVaultsFolder vaultusecase.NewVaultsFolder
+	ReaderTypes     contenttypeport.ReaderTypes
 }
 
 // Search is what the search of one window reads: its index, its search source and the kinds of its tabs.
@@ -132,7 +134,7 @@ func Build(
 		embedderError: why, closeEmbedder: closeEmbedder, closeIndex: db.Close,
 	}
 	session := newWindowSession(parts, plugins.Vault, runner, vaultDeps, state, page)
-	openFile := file.NewOpenVaultFile(ports.Lookup, file.NewOpenFile(vaultDeps.Readers), vaultwiring.OpenPluginFile(vaultDeps.Options), vaultwiring.GetMediaType())
+	openFile := file.NewOpenVaultFile(ports.Lookup, file.NewOpenFile(vaultDeps.Readers), vaultwiring.OpenPluginFile(vaultDeps.Options), vaultwiring.GetMediaType(), plugins.ReaderTypes)
 	inst := editor.NewInstallation(page, editor.Lifecycle{
 		Show:  session.cases.show,
 		Flush: session.cases.shutdown.flush, FlushKeepOpen: session.cases.shutdown.flushKeepOpen, Close: session.cases.shutdown.close,

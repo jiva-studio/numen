@@ -110,6 +110,7 @@ func openWindowPlugins(
 		Files:           filebridge.NewProvider(exec.Runtime.Activator, exec.Runtime.Resolver),
 		RemoteVaults:    vaultbridge.NewProvider(exec.Runtime.Activator, exec.Runtime.Resolver),
 		NewVaultsFolder: settingsadapter.NewNewVaultsFolderReader(func() (settingsadapter.File, error) { return settingswiring.CreateSettings(settingsDeps) }, settingsDeps.HandleError),
+		ReaderTypes:     exec.Runtime.Manifests,
 	}
 }
 

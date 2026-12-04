@@ -3,6 +3,7 @@ package searchquery_test
 import (
 	"errors"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -40,9 +41,13 @@ func newNot(child searchquery.RawNode) searchquery.RawNode {
 	return searchquery.RawNode{Operator: searchquery.OperatorNot, Children: []searchquery.RawNode{child}}
 }
 
+func getReaderKinds() []string {
+	return searchquery.ListKinds([]domain.ContentType{"application/pdf"})
+}
+
 func normalize(t *testing.T, raw searchquery.RawNode) searchquery.Query {
 	t.Helper()
-	q, err := searchquery.Normalize(raw, searchquery.DefaultLimits(), time.UTC)
+	q, err := searchquery.Normalize(raw, getReaderKinds(), searchquery.DefaultLimits(), time.UTC)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +63,7 @@ func getNote(path string) searchquery.Document {
 }
 
 func getPDF(path string) searchquery.Document {
-	return searchquery.Document{Path: path, SourceKind: domain.KindFile, Kind: searchquery.KindPDF}
+	return searchquery.Document{Path: path, SourceKind: domain.KindFile, Kind: "pdf"}
 }
 
 func TestEvaluateReturnsTheMinimumForAndAndTheMaximumOfMatchingChildrenForOr(t *testing.T) {
@@ -196,20 +201,53 @@ func TestSortOrdersEqualRoundedScoresByPathThenStartAndWholeFilesLast(t *testing
 	}
 }
 
-func TestGetKindNamesTheKindFromTheSourceKindAndTheMimeType(t *testing.T) {
+func TestGetKindNamesAFileByItsTopLevelTypeOrByTheApplicationTypeAReaderDeclares(t *testing.T) {
+	scrolls := []domain.ContentType{"application/x-scroll", "application/x-tablet+zip", "application/*"}
 	for _, c := range []struct {
 		source domain.SourceKind
 		mime   domain.ContentType
 		want   string
 	}{
 		{domain.KindNote, "text/markdown", searchquery.KindNote},
-		{domain.KindFile, "application/pdf", searchquery.KindPDF},
+		{domain.KindFile, "application/x-scroll", "x-scroll"},
+		{domain.KindFile, "application/x-tablet+zip", "x-tablet"},
+		{domain.KindFile, "application/x-codex", searchquery.KindFile},
 		{domain.KindFile, "audio/mp4", searchquery.KindAudio},
+		{domain.KindFile, "video/webm", searchquery.KindVideo},
+		{domain.KindFile, "image/png", searchquery.KindImage},
+		{domain.KindFile, "text/plain", searchquery.KindFile},
 		{domain.KindFile, domain.UnknownContentType, searchquery.KindFile},
 	} {
-		if got := searchquery.GetKind(c.source, c.mime); got != c.want {
+		if got := searchquery.GetKind(c.source, c.mime, scrolls); got != c.want {
 			t.Errorf("GetKind(%s, %s) = %s, want %s", c.source, c.mime, got, c.want)
 		}
+	}
+	if got := searchquery.GetKind(domain.KindFile, "application/x-scroll", nil); got != searchquery.KindFile {
+		t.Errorf("with no reader a scroll is of kind %s, want file", got)
+	}
+}
+
+func TestListKindsAddsTheKindOfEachApplicationTypeAReaderDeclaresAfterTheKindsOfTheCore(t *testing.T) {
+	got := searchquery.ListKinds([]domain.ContentType{
+		"application/x-tablet+zip", "audio/x-chant", "application/x-scroll", "application/x-tablet", "application/*", "application/note", "text/x-verse",
+	})
+	want := []string{"note", "audio", "video", "image", "file", "x-scroll", "x-tablet"}
+	if !slices.Equal(got, want) {
+		t.Errorf("ListKinds = %v, want %v", got, want)
+	}
+	if got := searchquery.ListKinds(nil); !slices.Equal(got, want[:5]) {
+		t.Errorf("with no reader ListKinds = %v, want the kinds of the core", got)
+	}
+}
+
+func TestNormalizeRejectsAKindNoReaderDeclares(t *testing.T) {
+	_, err := searchquery.Normalize(newKind("x-scroll"), searchquery.ListKinds(nil), searchquery.DefaultLimits(), time.UTC)
+	parseError, ok := errors.AsType[*searchquery.ParseError](err)
+	if !ok || len(parseError.Problems) != 1 || !strings.Contains(parseError.Problems[0].Message, `"note", "audio", "video", "image", "file"`) {
+		t.Fatalf("kind == x-scroll with no reader returned %v, want one problem that lists the kinds", err)
+	}
+	if _, err := searchquery.Normalize(newKind("x-scroll"), searchquery.ListKinds([]domain.ContentType{"application/x-scroll"}), searchquery.DefaultLimits(), time.UTC); err != nil {
+		t.Errorf("kind == x-scroll with a reader of scrolls returned %v", err)
 	}
 }
 
@@ -265,10 +303,10 @@ func TestNormalizeRejectsTheSeventeenthDistinctCondition(t *testing.T) {
 	for i := range 16 {
 		children = append(children, newWords("w"+strconv.Itoa(i+1)))
 	}
-	if _, err := searchquery.Normalize(newOr(children...), searchquery.DefaultLimits(), time.UTC); err != nil {
+	if _, err := searchquery.Normalize(newOr(children...), nil, searchquery.DefaultLimits(), time.UTC); err != nil {
 		t.Errorf("16 conditions: %v", err)
 	}
-	_, err := searchquery.Normalize(newOr(append(children, newWords("w17"))...), searchquery.DefaultLimits(), time.UTC)
+	_, err := searchquery.Normalize(newOr(append(children, newWords("w17"))...), nil, searchquery.DefaultLimits(), time.UTC)
 	if parseError, ok := errors.AsType[*searchquery.ParseError](err); !ok || len(parseError.Problems) != 1 {
 		t.Errorf("17 conditions: %v", err)
 	}
@@ -277,8 +315,23 @@ func TestNormalizeRejectsTheSeventeenthDistinctCondition(t *testing.T) {
 func TestNormalizeCountsTheSpacesAroundAConditionTextInItsSize(t *testing.T) {
 	limits := searchquery.DefaultLimits()
 	padded := strings.Repeat(" ", limits.MaxConditionBytes) + "x"
-	_, err := searchquery.Normalize(newWords(padded), limits, time.UTC)
+	_, err := searchquery.Normalize(newWords(padded), nil, limits, time.UTC)
 	if parseError, ok := errors.AsType[*searchquery.ParseError](err); !ok || len(parseError.Problems) == 0 {
 		t.Errorf("a text of %d bytes: %v", len(padded), err)
+	}
+}
+
+func TestTheCatalogNamesTheKindsAReaderDeclaresAndAMergeKeepsThem(t *testing.T) {
+	kinds := searchquery.ListKinds([]domain.ContentType{"application/x-scroll"})
+	merged := searchquery.MergeCatalog(searchquery.CreateCatalog(kinds), []searchquery.Function{{Name: "shelved", Result: searchquery.TypeBool, Level: searchquery.LevelDocument}})
+	kind, found := merged.FindFunction(searchquery.VariableKind)
+	if !found || kind.Description != "The type of the file: note, audio, video, image, file or x-scroll." {
+		t.Errorf("kind is described as %q", kind.Description)
+	}
+	if !slices.Equal(merged.Kinds, kinds) {
+		t.Errorf("the merged catalog compares kind with %v, want %v", merged.Kinds, kinds)
+	}
+	if searchquery.GetCatalogRevision(merged) == searchquery.GetCatalogRevision(searchquery.MergeCatalog(searchquery.GetBuiltinCatalog(), nil)) {
+		t.Error("a catalog with a kind of a reader has the revision of one without")
 	}
 }

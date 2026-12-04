@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
@@ -217,6 +218,19 @@ func (m Manifests) ListSearchFunctions() []searchquery.Function {
 	var found []searchquery.Function
 	for _, plugin := range m.listUncontestedPlugins() {
 		found = append(found, convertSearchFunctions(plugin.Manifest.ID, plugin.Manifest.Contributes.SearchFunctions)...)
+	}
+	return found
+}
+
+// ListReaderTypes lists the content types the readers of the enabled plugins declare, in the order of the
+// plugins and of their readers. A plugin whose contributions conflict with an earlier plugin's is left out
+// whole. No plugin is started.
+func (m Manifests) ListReaderTypes() []domain.ContentType {
+	var found []domain.ContentType
+	for _, plugin := range m.listUncontestedPlugins() {
+		for _, handler := range plugin.Manifest.ListContentHandlers() {
+			found = append(found, handler.Type)
+		}
 	}
 	return found
 }

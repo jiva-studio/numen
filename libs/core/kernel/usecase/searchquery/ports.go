@@ -25,6 +25,13 @@ type DocumentQueries interface {
 	ListDocuments(ctx context.Context, vaultID domain.VaultID, q searchquery.DocumentQuery) ([]searchquery.Document, error)
 }
 
+// ChunkQueries reads the chunks of the index for a search by meaning: the vectors nearest a query and the chunks that
+// enclose a found one.
+type ChunkQueries interface {
+	VectorQueries
+	ChunkPlaces
+}
+
 // VectorQueries reads vectors for a search by meaning.
 type VectorQueries interface {
 	// FindCoarseCandidates returns the chunks whose one-bit vectors are nearest the query, nearest first.

@@ -12,7 +12,7 @@ import (
 const shelfPlugin = "md.test.shelf"
 
 func getShelfCatalog() searchquery.Catalog {
-	return searchquery.MergeCatalog(searchquery.GetBuiltinCatalog(), []searchquery.Function{
+	return searchquery.MergeCatalog(getReaderCatalog(), []searchquery.Function{
 		{Name: "shelved", Args: []searchquery.ValueType{searchquery.TypeString}, ArgNames: []string{"shelf"}, Result: searchquery.TypeBool, Level: searchquery.LevelDocument, PluginID: shelfPlugin},
 		{Name: "isShelved", Args: []searchquery.ValueType{}, ArgNames: []string{}, Result: searchquery.TypeBool, Level: searchquery.LevelDocument, PluginID: shelfPlugin},
 	})
@@ -24,7 +24,7 @@ func parseOver(text string, catalog searchquery.Catalog) (searchquery.Query, err
 	if err != nil {
 		return searchquery.Query{}, err
 	}
-	return searchquery.Normalize(raw, limits, time.UTC)
+	return searchquery.Normalize(raw, catalog.Kinds, limits, time.UTC)
 }
 
 func TestAPluginFunctionParsesToOneCallWithItsNamedArguments(t *testing.T) {

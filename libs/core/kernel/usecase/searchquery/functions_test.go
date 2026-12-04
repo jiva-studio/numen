@@ -77,7 +77,7 @@ func (p *shelfPlugin) FindDocuments(ctx context.Context, call searchquerydomain.
 }
 
 func getShelfCatalog() searchquerydomain.Catalog {
-	return searchquerydomain.MergeCatalog(searchquerydomain.GetBuiltinCatalog(), []searchquerydomain.Function{
+	return searchquerydomain.MergeCatalog(getReaderCatalog(), []searchquerydomain.Function{
 		{
 			Name: "shelved", Args: []searchquerydomain.ValueType{searchquerydomain.TypeString}, ArgNames: []string{"shelf"},
 			Result: searchquerydomain.TypeBool, Level: searchquerydomain.LevelDocument, PluginID: shelfPluginID,

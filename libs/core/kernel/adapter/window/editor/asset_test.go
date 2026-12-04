@@ -14,9 +14,15 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-func openAssetWindow(t *testing.T, vault domain.Vault) http.Handler {
+// declaredReaders are the types the readers of the enabled plugins declare.
+type declaredReaders []domain.ContentType
+
+func (d declaredReaders) ListReaderTypes() []domain.ContentType { return d }
+
+func openAssetWindow(t *testing.T, vault domain.Vault, readers ...domain.ContentType) http.Handler {
 	t.Helper()
 	api := newBareServices()
+	api.readerTypes = declaredReaders(readers)
 	api.readFiles(vaultreader.Readers{}, nil, file.NewGetMediaType(contenttype.Open()))
 	api.state.Runtime.SetVault(vault)
 	return api.NewHandler(http.NotFoundHandler())
@@ -65,7 +71,12 @@ func writeAssetFile(t *testing.T, path, content string) {
 	}
 }
 
-func TestAssetHeadersFollowTheExtension(t *testing.T) {
+func TestAnAssetIsShownOnlyWhenItIsAPictureOrAReaderDeclaresItsType(t *testing.T) {
+	vault := domain.Vault{ID: "v", Name: "v", Path: filepath.Join(t.TempDir(), "vault")}
+	names := []string{"kiln.png", "KILN.PNG", "talk.mp3", "talk.aac", "clip.webm", "book.pdf", "page.html", "page.xhtml", "script.js", "notes.md", "plain.txt", "no-extension"}
+	for _, name := range names {
+		writeAssetFile(t, filepath.Join(vault.Path, name), "bytes")
+	}
 	cases := []struct {
 		name, wantType string
 		wantDownload   bool
@@ -73,15 +84,19 @@ func TestAssetHeadersFollowTheExtension(t *testing.T) {
 		{"kiln.png", "image/png", false},
 		{"KILN.PNG", "image/png", false},
 		{"talk.mp3", "audio/mpeg", false},
+		{"talk.aac", "audio/aac", false},
+		{"clip.webm", "application/octet-stream", true},
+		{"book.pdf", "application/pdf", false},
 		{"page.html", "application/octet-stream", true},
+		{"page.xhtml", "application/octet-stream", true},
 		{"script.js", "application/octet-stream", true},
 		{"notes.md", "application/octet-stream", true},
+		{"plain.txt", "application/octet-stream", true},
 		{"no-extension", "application/octet-stream", true},
 	}
-	types := file.NewGetMediaType(contenttype.Open())
+	handler := openAssetWindow(t, vault, "audio/*", "application/pdf", "text/html", "application/xhtml+xml", "text/javascript", "text/plain", "text/markdown")
 	for _, c := range cases {
-		head := http.Header{}
-		setAssetHeaders(head, types.Execute(c.name))
+		head := askAsset(t, handler, c.name).Header()
 		if got := head.Get("Content-Type"); got != c.wantType {
 			t.Errorf("%s: type %q, want %q", c.name, got, c.wantType)
 		}
@@ -94,10 +109,24 @@ func TestAssetHeadersFollowTheExtension(t *testing.T) {
 	}
 }
 
+func TestAnAssetOfAnApplicationTypeIsDownloadedWhenNoReaderDeclaresIt(t *testing.T) {
+	vault := domain.Vault{ID: "v", Name: "v", Path: filepath.Join(t.TempDir(), "vault")}
+	writeAssetFile(t, filepath.Join(vault.Path, "book.pdf"), "%PDF")
+
+	head := askAsset(t, openAssetWindow(t, vault), "book.pdf").Header()
+
+	if head.Get("Content-Type") != "application/octet-stream" || head.Get("Content-Disposition") != "attachment" {
+		t.Errorf("a PDF with no reader is served as %q, %q", head.Get("Content-Type"), head.Get("Content-Disposition"))
+	}
+}
+
 func TestAnSVGIsSandboxedWhenOpenedAsAPage(t *testing.T) {
-	head := http.Header{}
-	setAssetHeaders(head, file.NewGetMediaType(contenttype.Open()).Execute("diagram.svg"))
-	if got := head.Get("Content-Security-Policy"); !strings.Contains(got, "sandbox") {
-		t.Fatalf("policy %q does not sandbox the picture", got)
+	vault := domain.Vault{ID: "v", Name: "v", Path: filepath.Join(t.TempDir(), "vault")}
+	writeAssetFile(t, filepath.Join(vault.Path, "diagram.svg"), "<svg/>")
+
+	head := askAsset(t, openAssetWindow(t, vault), "diagram.svg").Header()
+
+	if got := head.Get("Content-Security-Policy"); head.Get("Content-Type") != "image/svg+xml" || !strings.Contains(got, "sandbox") {
+		t.Fatalf("served as %q under policy %q, want a sandboxed picture", head.Get("Content-Type"), got)
 	}
 }
