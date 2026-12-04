@@ -20,15 +20,23 @@ export const SHELF = getShelfBase(import.meta.env.PUBLIC_NUMEN_DOWNLOADS_BASE)
 function getPromoVideoUrl(
   override: string | undefined,
   downloadsBase: string | undefined,
+  filename: string,
 ): string {
   if (override?.trim()) return override.trim()
   const base = downloadsBase?.replace(/\/+$/, '').replace(/\/(latest|nightly)$/, '')
-  return `${base || 'https://dl.numen.md'}/promo/numen-promo.mp4?v=2`
+  return `${base || 'https://dl.numen.md'}/promo/${filename}`
 }
 
 export const PROMO_VIDEO = getPromoVideoUrl(
   import.meta.env.PUBLIC_NUMEN_PROMO_VIDEO,
   import.meta.env.PUBLIC_NUMEN_DOWNLOADS_BASE,
+  'numen-promo.mp4?v=2',
+)
+
+export const SYNC_PROMO_VIDEO = getPromoVideoUrl(
+  import.meta.env.PUBLIC_NUMEN_SYNC_PROMO_VIDEO,
+  import.meta.env.PUBLIC_NUMEN_DOWNLOADS_BASE,
+  'numen-sync-promo.mp4',
 )
 
 export const BUILDS = [

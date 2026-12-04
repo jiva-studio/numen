@@ -1,14 +1,25 @@
 ---
-/** Wraps a hero screenshot with a corner play button and a modal video lightbox. */
+/** Wraps a hero screenshot with a corner play button and optional modal video lightbox. */
+import PromoLightbox from './PromoLightbox.astro'
+
 interface Props {
   src: string
   label?: string
+  includeLightbox?: boolean
+  pillOnHover?: boolean
+  class?: string
 }
 
-const { src, label = 'Watch demo' } = Astro.props
+const {
+  src,
+  label = 'Watch demo',
+  includeLightbox = true,
+  pillOnHover = false,
+  class: className,
+} = Astro.props
 ---
 
-<div class="hero-video">
+<div class:list={['hero-video', pillOnHover && 'hero-video--pill-on-hover', className]}>
   <slot />
   <button
     type="button"
@@ -25,22 +36,4 @@ const { src, label = 'Watch demo' } = Astro.props
   </button>
 </div>
 
-<dialog class="promo-lightbox" data-promo-lightbox aria-label={label}>
-  <div class="promo-lightbox__stage" data-promo-outside>
-    <div class="promo-lightbox__frame">
-      <button type="button" class="promo-lightbox__close" data-promo-close aria-label="Close video">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-          <path d="M18 6 6 18M6 6l12 12" />
-        </svg>
-      </button>
-      <video
-        class="promo-lightbox__video"
-        data-promo-video
-        data-src={src}
-        controls
-        playsinline
-        preload="none"
-      ></video>
-    </div>
-  </div>
-</dialog>
+{includeLightbox && <PromoLightbox src={src} label={label} />}

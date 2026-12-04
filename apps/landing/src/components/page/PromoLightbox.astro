@@ -1,0 +1,29 @@
+---
+/** Modal video lightbox opened by any [data-promo-open] trigger on the page. */
+interface Props {
+  src: string
+  label?: string
+}
+
+const { src, label = 'Watch demo' } = Astro.props
+---
+
+<dialog class="promo-lightbox" data-promo-lightbox aria-label={label}>
+  <div class="promo-lightbox__stage" data-promo-outside>
+    <div class="promo-lightbox__frame">
+      <button type="button" class="promo-lightbox__close" data-promo-close aria-label="Close video">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12" />
+        </svg>
+      </button>
+      <video
+        class="promo-lightbox__video"
+        data-promo-video
+        data-src={src}
+        controls
+        playsinline
+        preload="none"
+      ></video>
+    </div>
+  </div>
+</dialog>
