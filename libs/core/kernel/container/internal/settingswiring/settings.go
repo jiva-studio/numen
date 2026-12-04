@@ -4,17 +4,14 @@ package settingswiring
 import (
 	"cmp"
 	"fmt"
-	"strconv"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/none"
 	settingsadapter "github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/settingshook"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/theme"
 	domainlogs "github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
-	machinedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/naming"
-	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
-	themedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/theme"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwatch"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/settingevents"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/themefiles"
@@ -78,19 +75,13 @@ func getRegistries(c Parts) settingsdomain.Registries {
 }
 
 func getThemeRegistry(c Parts) settingsadapter.RegistryOptions {
-	return settingsadapter.BuildThemeRegistry(func() []themedomain.Theme { return listThemes(c) })
+	folder := themefiles.NewFolder(func() (themefiles.Files, error) { return openThemeFiles(c) }, c.HandleError)
+	list := themeusecase.NewListThemes(themeusecase.Sources{Presets: folder, Own: folder, Plugins: themefiles.NewPluginThemes(c.Infos)})
+	return settingsadapter.BuildThemeRegistry(settingshook.NewThemes(list).ListThemes)
 }
 
-func listThemes(c Parts) []themedomain.Theme {
-	files, err := openThemeFiles(c)
-	if err != nil {
-		c.HandleError(err)
-	}
-	return themeusecase.NewListThemes(getThemeSources(c, files)).Execute()
-}
-
-func ListAppSettings(c Parts) []plugindomain.Setting {
-	return settingsusecase.NewListAppSettings(settingsadapter.JSONCodec{}, CreateSettingsStore(c), settingsadapter.Defaults{}, settingsadapter.AppDeclaration{}, getThemeRegistry(c)).Execute()
+func newListAppSettings(c Parts) *settingsusecase.ListAppSettings {
+	return settingsusecase.NewListAppSettings(settingsadapter.JSONCodec{}, CreateSettingsStore(c), settingsadapter.Defaults{}, settingsadapter.AppDeclaration{}, getThemeRegistry(c))
 }
 
 func SyncSetting(c Parts) naming.SyncSetting {
@@ -104,10 +95,7 @@ func SyncSetting(c Parts) naming.SyncSetting {
 }
 
 func WriteLogLevel(c Parts) func(domainlogs.Level) error {
-	write := OpenWriteSettings(c)
-	return func(level domainlogs.Level) error {
-		return write.Execute([]settingsdomain.Setting{{Path: []string{settingsdomain.AppOwner, "logging", "level"}, JSON: strconv.Quote(level.String())}})
-	}
+	return settingsusecase.NewWriteLogLevel(OpenWriteSettings(c)).Execute
 }
 
 func GetSettingsWriter(c Parts) func(entries []settingsdomain.Setting) error {
@@ -119,7 +107,7 @@ func GetSettingsFile(c Parts) (string, error) {
 }
 
 func OpenWatchSettings(c Parts) *settingsusecase.WatchSettingChanges {
-	return settingsusecase.NewWatchSettingChanges(func() (<-chan []settingsdomain.Setting, func()) { return GetFeed(c).Subscribe() })
+	return settingsusecase.NewWatchSettingChanges(GetFeed(c).Subscribe)
 }
 
 func CreateSettingsStore(c Parts) *settingsadapter.Store {
@@ -158,9 +146,6 @@ func openThemeFiles(c Parts) (themefiles.Files, error) {
 	return themefiles.Open(c.Watches.GetShared())
 }
 
-func GetPluginPerformance(compute machinedomain.ResolvedCompute, provider string) plugindomain.Performance {
-	return plugindomain.Performance{Provider: provider, Profile: compute.Profile, Threads: compute.CoreBudget, Nice: compute.Nice}
-}
 func getPluginChangeSubscriber(c Parts) themeusecase.PluginChangeSubscriber {
 	if c.PluginChanges == nil {
 		return nil
@@ -187,11 +172,11 @@ type SettingDeclarer interface {
 
 func GetWhenConfig(settingsDeps Parts, plugins pluginmanifest.PluginLister) pluginport.WhenConfig {
 	return settingsadapter.WhenConfig{
-		ListAppSettings: func() []plugindomain.Setting { return ListAppSettings(settingsDeps) },
+		ListAppSettings: settingshook.NewAppSettings(newListAppSettings(settingsDeps)).ListAppSettings,
 		ListPlugins:     plugins.GetPluginInfos,
 	}
 }
 
 func OpenGetSettings(s Parts) *settingsusecase.Get {
-	return settingsusecase.NewGet(CreateSettingsStore(s).ReadJSON, s.Infos.GetPluginInfos, func() []plugindomain.Setting { return ListAppSettings(s) }, settingsadapter.GetAppSettingGroups)
+	return settingsusecase.NewGet(CreateSettingsStore(s).ReadJSON, s.Infos.GetPluginInfos, newListAppSettings(s).Execute, settingsadapter.GetAppSettingGroups)
 }

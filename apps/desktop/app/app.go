@@ -120,12 +120,12 @@ type scaleSettings struct{ interfaceScale, textScale float64 }
 
 func (s scaleSettings) validate() error {
 	if s.interfaceScale > 0 {
-		if err := container.CheckInterfaceScale("-interface-scale", s.interfaceScale); err != nil {
+		if err := container.NewCheckInterfaceScale().Execute("-interface-scale", s.interfaceScale); err != nil {
 			return err
 		}
 	}
 	if s.textScale > 0 {
-		return container.CheckTextScale("-text-scale", s.textScale)
+		return container.NewCheckTextScale().Execute("-text-scale", s.textScale)
 	}
 	return nil
 }
@@ -152,10 +152,11 @@ func run(cfg container.Config, services platform.Installation, vault string, sca
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
 
-	cfg, notices, err := cfg.ApplySettings(services.Execution, services.Preferences, services.Resources)
+	applied, err := cfg.OpenApplySettings(services.Execution, services.Preferences, services.Resources).Execute()
 	if err != nil {
 		return err
 	}
+	cfg = cfg.WithAppliedSettings(services.Execution, services.Preferences, services.Resources, applied)
 	cfg.RecordStart(services.Resources, version.GetBuild())
 	applyMemoryLimit(cfg.GetMachine().ResolvedCompute.MemoryLimitMB, debug.SetMemoryLimit, os.LookupEnv)
 
@@ -166,7 +167,7 @@ func run(cfg container.Config, services platform.Installation, vault string, sca
 		return err
 	}
 	pages, installation := displayed.pages, displayed.opened
-	installation.Report(notices)
+	installation.Report(applied.Notices)
 
 	shutdownSeq := shutdown.NewSequence(
 		shutdown.Report(installation.Close, reportShutdown(os.Stderr, cfg, services.Resources, "", "Numen could not close the vault")),

@@ -217,20 +217,3 @@ func TestApplySettingsKeepsTheOriginalConfiguration(t *testing.T) {
 		t.Errorf("the configuration the call was made on changed to %+v", got)
 	}
 }
-
-func TestThePluginsReceiveTheBudgetAndTheNicenessTheHostResolved(t *testing.T) {
-	hw := machinedomain.Specs{LogicalCPUs: 16, PhysicalCPUs: 8, PerformanceCPUs: 8}
-	got := settingswiring.GetPluginPerformance(machinedomain.ResolveCompute(machinedomain.ProfileHigh, hw), "cuda")
-
-	if want := (plugindomain.Performance{Provider: "cuda", Profile: "high", Threads: 12, Nice: 5}); got != want {
-		t.Errorf("the plugins receive %+v, want %+v", got, want)
-	}
-}
-
-func TestEcoReachesThePluginsAsOneThreadAtTheLowestPriority(t *testing.T) {
-	budget := machinedomain.ResolveCompute(machinedomain.ProfileEco, machinedomain.Specs{})
-	want := plugindomain.Performance{Provider: "cpu", Profile: "eco", Threads: 1, Nice: 19}
-	if got := settingswiring.GetPluginPerformance(budget, "cpu"); got != want {
-		t.Errorf("eco resolves to %+v", got)
-	}
-}

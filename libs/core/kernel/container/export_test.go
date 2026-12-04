@@ -32,8 +32,19 @@ func (c TestInstallation) Settings() (settingsadapter.File, error) {
 
 // SetSettings returns the configuration with the values of a settings file applied.
 func (c TestInstallation) SetSettings(s settingsadapter.File) TestInstallation {
-	c.Config = applySettingsFile(c.Config, c.Execution, c.Preferences, c.Resources, s)
+	file := hostSettingsFile{Plugins: s.Plugins, Profile: s.Performance.Profile, Device: s.Compute.Device, Notices: s.Header.Notices}
+	applied, err := c.Config.openApplySettings(c.Execution, c.Preferences, c.Resources, file).Execute()
+	if err != nil {
+		panic(err)
+	}
+	c.Config = c.Config.WithAppliedSettings(c.Execution, c.Preferences, c.Resources, applied)
 	return c
+}
+
+type hostSettingsFile settingsdomain.HostSettings
+
+func (f hostSettingsFile) ReadHostSettings() (settingsdomain.HostSettings, error) {
+	return settingsdomain.HostSettings(f), nil
 }
 
 // DefaultSettings returns the settings of an unconfigured installation.

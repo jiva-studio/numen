@@ -85,6 +85,21 @@ func (s *Store) ReadUncheckedAt(path string) (File, error) {
 	return target, nil
 }
 
+// ReadHostSettings reads the file at its path as ReadCheckedAt does and returns what the plugin host is given.
+func (s *Store) ReadHostSettings() (settingsdomain.HostSettings, error) {
+	path, err := s.getPath()
+	if err != nil {
+		return settingsdomain.HostSettings{}, err
+	}
+	file, err := s.ReadCheckedAt(path)
+	if err != nil {
+		return settingsdomain.HostSettings{}, err
+	}
+	return settingsdomain.HostSettings{
+		Plugins: file.Plugins, Profile: file.Performance.Profile, Device: file.Compute.Device, Notices: file.Header.Notices,
+	}, nil
+}
+
 // ReadCheckedAt reads the file at path and leaves out the values that no declaration accepts.
 func (s *Store) ReadCheckedAt(path string) (File, error) {
 	target, err := s.ReadUncheckedAt(path)
