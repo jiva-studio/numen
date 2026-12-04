@@ -346,6 +346,16 @@ func (s *VaultReader) StatFile(ctx context.Context, path string) (domain.FileSta
 	if !info.Mode().IsRegular() {
 		return domain.FileStat{}, s.getNotANoteError(path)
 	}
+	// A case-insensitive file system (APFS, NTFS) finds note.md when asked for
+	// Note.md. On a case-sensitive one a successful stat implies the entry with
+	// the exact name, so the check never fires there.
+	mismatched, err := isCaseMismatched(filepath.Dir(target), filepath.Base(target))
+	if err != nil {
+		return domain.FileStat{}, err
+	}
+	if mismatched {
+		return domain.FileStat{}, fmt.Errorf("%s: %w", path, edit.ErrNotExist)
+	}
 	return domain.FileStat{
 		Path:    path,
 		Kind:    kind,
@@ -353,6 +363,21 @@ func (s *VaultReader) StatFile(ctx context.Context, path string) (domain.FileSta
 		ModTime: info.ModTime(),
 		FileID:  getFileID(info),
 	}, nil
+}
+
+func isCaseMismatched(dir, name string) (bool, error) {
+	f, err := os.Open(dir)
+	if err != nil {
+		return false, err
+	}
+	names, err := f.Readdirnames(-1)
+	if err := errors.Join(err, f.Close()); err != nil {
+		return false, err
+	}
+	if slices.Contains(names, name) {
+		return false, nil
+	}
+	return slices.ContainsFunc(names, func(entry string) bool { return strings.EqualFold(entry, name) }), nil
 }
 
 func (s *VaultReader) getNotANoteError(path string) error {
