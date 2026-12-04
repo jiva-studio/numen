@@ -9,7 +9,7 @@ import {
   type PluginHealth,
 } from '@numen/plugin-manager'
 import { usePluginsList } from '../../model/usePluginsList'
-import type { InstallationSettings } from '../../types'
+import type { InstallationSettings } from '@/features/plugin-settings'
 import type { CatalogEntry } from '@/entities/plugin'
 import type { PluginInfo } from '@/entities/settings'
 import { WORDS as words } from '../../words'

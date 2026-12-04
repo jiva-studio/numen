@@ -6,7 +6,7 @@ import { computed, ref, watch } from 'vue'
 import type { CatalogEntry } from '@/entities/plugin'
 import { write, type PluginInfo } from '@/entities/settings'
 import { createManagedFromEntries } from '../lib/pluginListing'
-import type { InstallationSettings } from '../types'
+import type { InstallationSettings } from '@/features/plugin-settings'
 
 export interface PluginsListDeps {
   readonly getSettings: () => Pick<InstallationSettings, 'getSetting' | 'write'>

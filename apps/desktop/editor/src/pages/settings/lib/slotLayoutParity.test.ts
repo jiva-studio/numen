@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ref } from 'vue'
+import { mount } from '@vue/test-utils'
+import { Switch } from '@numen/ui'
 import {
   collapseSeparators,
   createSlotRegistry,
@@ -8,7 +10,7 @@ import {
 import type { DeclaredSlot } from '@/entities/plugin'
 import { createSlotGroups } from '@/features/plugin-host'
 import type { JsonValue } from '@/shared/api/json'
-import { getSlotRows } from './slotLayout'
+import { PluginSlots } from '@/features/plugin-settings'
 
 const SLOT = 'bar.buttons'
 const DRAWER = 'org.example.bar'
@@ -39,18 +41,30 @@ const drawn = (layout: Layout | undefined) =>
     .map((item) => (item.kind === 'separator' ? '|' : item.key))
 
 const listed = (layout: Layout | undefined) => {
-  const contributors = createSlotGroups({
+  const groups = createSlotGroups({
     slots: ref(entries),
     contributions: {
       slotPoints: ref([{ pluginId: DRAWER, slot: SLOT, title: 'Buttons', menu: false }]),
     },
-  })(DRAWER).flatMap((group) =>
-    group.contributors.map((one) => ({ ...one, pluginName: one.pluginId })),
+  })(DRAWER).map((group) => ({
+    ...group,
+    contributors: group.contributors.map((one) => ({ ...one, pluginName: one.pluginId })),
+  }))
+  const keys = new Map<string, string>()
+  for (const one of groups.flatMap((group) => group.contributors)) {
+    if (!keys.has(one.label)) keys.set(one.label, one.key)
+  }
+  const page = mount(PluginSlots, { props: { groups, layout: layout as unknown as JsonValue } })
+  const rows = page.findAll('li').map((row) =>
+    row.find('hr').exists()
+      ? { kind: 'separator' as const }
+      : {
+          kind: 'entry' as const,
+          key: keys.get(row.get('.plugin-slots__label').text()) ?? '',
+          isHidden: row.getComponent(Switch).props('modelValue') !== true,
+        },
   )
-  const rows = getSlotRows(
-    { slot: SLOT, title: 'Buttons', contributors },
-    layout as unknown as JsonValue,
-  )
+  page.unmount()
   const shown = rows.filter((row) => row.kind === 'separator' || !row.isHidden)
   return collapseSeparators(shown, (row) => row.kind === 'separator').map((row) =>
     row.kind === 'separator' ? '|' : row.key,
