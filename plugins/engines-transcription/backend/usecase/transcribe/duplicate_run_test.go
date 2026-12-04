@@ -1,6 +1,7 @@
 package transcribe
 
 import (
+	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -50,9 +51,10 @@ func (s *scene) readLiveText(t *testing.T, path string) (string, error) {
 	return text.Text, err
 }
 
-func (s *scene) waitForTitle(id, title string, grace time.Duration) {
-	deadline := time.Now().Add(grace)
-	for time.Now().Before(deadline) {
+func (s *scene) waitForTitle(ctx context.Context, id, title string, grace time.Duration) {
+	ctx, cancel := context.WithTimeout(ctx, grace)
+	defer cancel()
+	for ctx.Err() == nil {
 		i := slices.IndexFunc(s.queue.ListTasks(), func(task host.Task) bool { return task.ID == id && task.Title == title })
 		if i >= 0 {
 			return
@@ -83,8 +85,8 @@ func TestTwoCopiesOfOneRecordingShareOneRun(t *testing.T) {
 			t.Fatalf("starting %s returned %v, %v", path, isStarted, err)
 		}
 	}
-	s.waitForTitle(getTaskID(vault, lecture), taskWaiting, 2*time.Second)
-	s.waitForTitle(getTaskID(vault, lectureBackup), taskWaiting, 2*time.Second)
+	s.waitForTitle(t.Context(), getTaskID(vault, lecture), taskWaiting, 2*time.Second)
+	s.waitForTitle(t.Context(), getTaskID(vault, lectureBackup), taskWaiting, 2*time.Second)
 	if err := held.Release(); err != nil {
 		t.Fatal(err)
 	}
