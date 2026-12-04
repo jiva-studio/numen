@@ -39,7 +39,7 @@ type Requests struct {
 	getTexts    func(domain.VaultID) host.TextVersions
 }
 
-// transcriptions starts the transcription of a recording and tells whether one runs.
+// transcriptions starts the transcription of a recording and reports whether one runs.
 type transcriptions interface {
 	Start(ctx context.Context, vault domain.VaultID, path string) (bool, error)
 	StartInBackground(ctx context.Context, vault domain.VaultID, path string) (bool, error)

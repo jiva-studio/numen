@@ -51,7 +51,7 @@ func (r *Registry) Wait() {
 	r.wg.Wait()
 }
 
-// CancelOnClose returns a context of ctx that Close cancels.
+// CancelOnClose derives from ctx a context that Close also cancels.
 func (r *Registry) CancelOnClose(ctx context.Context) (context.Context, context.CancelFunc) {
 	runCtx, cancel := context.WithCancel(ctx)
 	go func() {

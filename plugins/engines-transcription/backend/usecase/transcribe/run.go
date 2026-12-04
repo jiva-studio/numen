@@ -7,9 +7,9 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/runs"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/transcript"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/ports"
-	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/usecase/transcribe/runs"
 )
 
 // transcription runs one claimed recording through the model into the plugin's folder and the text

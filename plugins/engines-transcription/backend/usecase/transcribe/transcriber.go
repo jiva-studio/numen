@@ -11,7 +11,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/usecase/transcribe/runs"
+	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/runs"
 )
 
 // PluginID is the identity the manifest gives the plugin.
