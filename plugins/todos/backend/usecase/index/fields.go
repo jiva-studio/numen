@@ -26,10 +26,10 @@ type Fields struct {
 func (i *Index) ListFields() Fields {
 	i.mu.Lock()
 	defer i.mu.Unlock()
-	return Fields{Projects: rank(i.projects, nil), Contexts: rank(i.contexts, nil), Tags: rank(i.tags, i.spelling)}
+	return Fields{Projects: rank(i.notes.projects, nil), Contexts: rank(i.notes.contexts, nil), Tags: rank(i.notes.tags.counts, i.notes.tags.spelling)}
 }
 
-func rank(counts map[string]int, spelling map[string]string) []FieldCount {
+func rank(counts counts, spelling map[string]string) []FieldCount {
 	ranked := make([]FieldCount, 0, len(counts))
 	for name, count := range counts {
 		if spelled, isSpelled := spelling[name]; isSpelled {

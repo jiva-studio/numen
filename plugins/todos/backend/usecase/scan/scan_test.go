@@ -1,4 +1,4 @@
-package index
+package scan
 
 import (
 	"context"
@@ -16,7 +16,10 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/todos/backend/filter"
+	"github.com/jiva-studio/numen/plugins/todos/backend/ports"
 	"github.com/jiva-studio/numen/plugins/todos/backend/todo"
+	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/index"
+	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/query"
 )
 
 const today = "2026-11-14"
@@ -83,11 +86,29 @@ func (p *parser) count() int {
 	return p.calls
 }
 
+// tasks is the index with the scanner that fills it and the queries that read it.
+type tasks struct {
+	*index.Index
+	*index.Revision
+	*Scanner
+	*query.Query
+}
+
+func newTasks(files ports.FileReader, notes ports.NoteLister, front ports.Frontmatter, parse ParseFunc) *tasks {
+	store := index.New()
+	revision := index.NewRevision(nil)
+	return &tasks{
+		Index: store, Revision: revision,
+		Scanner: New(Sources{Files: files, Notes: notes, Front: front, Parse: parse}, store, revision),
+		Query: query.New(store, revision),
+	}
+}
+
 type fixture struct {
 	vault  *hosttest.Vault
 	reader *reader
 	parser *parser
-	index  *Index
+	index  *tasks
 }
 
 func newFixture(notes map[string]string) *fixture {
@@ -97,7 +118,7 @@ func newFixture(notes map[string]string) *fixture {
 	}
 	files := newReader(vault)
 	counted := new(parser)
-	return &fixture{vault: vault, reader: files, parser: counted, index: New(files, vault, vault, counted.parse)}
+	return &fixture{vault: vault, reader: files, parser: counted, index: newTasks(files, vault, vault, counted.parse)}
 }
 
 func (f *fixture) scan(t *testing.T) {
@@ -114,7 +135,7 @@ func (f *fixture) refresh(t *testing.T, paths ...string) {
 	}
 }
 
-func texts(listing TaskList) []string {
+func texts(listing query.TaskList) []string {
 	out := []string{}
 	for _, task := range listing.Tasks {
 		out = append(out, task.Path+": "+task.Text)
@@ -122,7 +143,7 @@ func texts(listing TaskList) []string {
 	return out
 }
 
-func (f *fixture) list(filters ...filter.Filter) TaskList {
+func (f *fixture) list(filters ...filter.Filter) query.TaskList {
 	chosen := filter.Filter{}
 	if len(filters) > 0 {
 		chosen = filters[0]
@@ -152,7 +173,7 @@ func TestAScanOfANewIndexReturnsTheSameTasks(t *testing.T) {
 	f := newFixture(map[string]string{"a.md": "- [ ] one\n- [x] two\n", "b.md": "- [ ] three +p @c (A)"})
 	f.scan(t)
 
-	again := New(f.reader, f.vault, f.vault, todo.ParseNote)
+	again := newTasks(f.reader, f.vault, f.vault, todo.ParseNote)
 	if err := again.Scan(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +193,7 @@ func TestSummarizeCountsOpenTasksOverdueDueTodayAndWithNoDate(t *testing.T) {
 
 	got := f.index.Summarize(today)
 
-	want := Summary{IsReady: true, OverdueCount: 2, TodayCount: 1, NextSevenDaysCount: 1, NoDateCount: 2, UnreadableCount: 0}
+	want := query.Summary{IsReady: true, OverdueCount: 2, TodayCount: 1, NextSevenDaysCount: 1, NoDateCount: 2, UnreadableCount: 0}
 	if got != want {
 		t.Errorf("summary = %+v, want %+v", got, want)
 	}
@@ -319,7 +340,7 @@ func TestARenameMovesTheTasksOfANoteAndADeleteDropsThem(t *testing.T) {
 
 	f.vault.Remove("old.md")
 	f.vault.WriteFile("new.md", "- [ ] moved")
-	if err := f.index.Refresh(t.Context(), []string{"new.md"}, []Rename{{From: "old.md", To: "new.md"}}); err != nil {
+	if err := f.index.Refresh(t.Context(), []string{"new.md"}, []index.Rename{{From: "old.md", To: "new.md"}}); err != nil {
 		t.Fatal(err)
 	}
 	f.vault.Remove("gone.md")
@@ -436,22 +457,22 @@ func TestWatchSendsTheStateAtOnceAndAfterEachChangeOfTheIndex(t *testing.T) {
 	f.scan(t)
 	ctx, stop := context.WithCancel(t.Context())
 	defer stop()
-	states := make(chan State, 8)
+	states := make(chan index.State, 8)
 	finished := make(chan error, 1)
 	go func() {
-		finished <- f.index.Watch(ctx, func(state State) error {
+		finished <- f.index.Watch(ctx, func(state index.State) error {
 			states <- state
 			return nil
 		})
 	}()
-	next := func() State {
+	next := func() index.State {
 		t.Helper()
 		select {
 		case state := <-states:
 			return state
 		case <-time.After(10 * time.Second):
 			t.Fatal("no state was sent")
-			return State{}
+			return index.State{}
 		}
 	}
 
@@ -472,7 +493,7 @@ func TestWatchSendsTheStateAtOnceAndAfterEachChangeOfTheIndex(t *testing.T) {
 	}
 }
 
-func formatCounts(counts []FieldCount) []string {
+func formatCounts(counts []index.FieldCount) []string {
 	out := []string{}
 	for _, one := range counts {
 		out = append(out, fmt.Sprintf("%s=%d", one.Name, one.Count))
@@ -542,7 +563,7 @@ func TestListFieldsDropsTheCountsOfANoteThatIsRenamedAwayAndStaysTheSameWhenItMo
 
 	f.vault.Remove("old.md")
 	f.vault.WriteFile("new.md", "- [ ] moved +home")
-	if err := f.index.Refresh(t.Context(), []string{"new.md"}, []Rename{{From: "old.md", To: "new.md"}}); err != nil {
+	if err := f.index.Refresh(t.Context(), []string{"new.md"}, []index.Rename{{From: "old.md", To: "new.md"}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -557,7 +578,7 @@ func TestRenameOverAnEntryDropsItsCounts(t *testing.T) {
 
 	f.vault.Remove("a.md")
 	f.vault.WriteFile("b.md", "- [ ] one +alpha\n")
-	if err := f.index.Refresh(t.Context(), []string{"b.md"}, []Rename{{From: "a.md", To: "b.md"}}); err != nil {
+	if err := f.index.Refresh(t.Context(), []string{"b.md"}, []index.Rename{{From: "a.md", To: "b.md"}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -578,7 +599,7 @@ func TestRenameIntoAnIgnoredFolderDropsTheTasks(t *testing.T) {
 
 	f.vault.Remove("Draft.md")
 	f.vault.WriteFile("templates/Draft.md", "- [ ] outline +book\n")
-	renames := []Rename{{From: "Draft.md", To: "templates/Draft.md"}}
+	renames := []index.Rename{{From: "Draft.md", To: "templates/Draft.md"}}
 	if err := f.index.Refresh(t.Context(), []string{"templates/Draft.md"}, renames); err != nil {
 		t.Fatal(err)
 	}
@@ -614,7 +635,7 @@ func TestListPathsDuringRenames(t *testing.T) {
 	})
 	from, to := "a.md", "b.md"
 	for range 500 {
-		if err := f.index.Refresh(t.Context(), nil, []Rename{{From: from, To: to}}); err != nil {
+		if err := f.index.Refresh(t.Context(), nil, []index.Rename{{From: from, To: to}}); err != nil {
 			t.Error(err)
 			break
 		}
@@ -803,7 +824,7 @@ func TestScanPropagatesErrorsFromListerReaderAndFrontmatter(t *testing.T) {
 
 	t.Run("lister error", func(t *testing.T) {
 		vault := hosttest.New("notes")
-		idx := New(vault, errNoteLister{err: errBoom}, vault, todo.ParseNote)
+		idx := newTasks(vault, errNoteLister{err: errBoom}, vault, todo.ParseNote)
 		if err := idx.Scan(t.Context()); !errors.Is(err, errBoom) {
 			t.Errorf("Scan error = %v, want %v", err, errBoom)
 		}
@@ -826,7 +847,7 @@ func TestScanPropagatesErrorsFromListerReaderAndFrontmatter(t *testing.T) {
 	t.Run("frontmatter error", func(t *testing.T) {
 		vault := hosttest.New("notes")
 		vault.WriteFile("a.md", "- [ ] one")
-		idx := New(vault, vault, errFrontmatter{err: errBoom}, todo.ParseNote)
+		idx := newTasks(vault, vault, errFrontmatter{err: errBoom}, todo.ParseNote)
 		if err := idx.Scan(t.Context()); !errors.Is(err, errBoom) {
 			t.Errorf("Scan error = %v, want %v", err, errBoom)
 		}
@@ -855,14 +876,14 @@ func TestRefreshHandlesInitialScanRenamesOnlyAndFullCheckErrors(t *testing.T) {
 		f.scan(t)
 		rev := f.index.GetState().Revision
 
-		if err := f.index.Refresh(t.Context(), nil, []Rename{{From: "missing.md", To: "phantom.md"}}); err != nil {
+		if err := f.index.Refresh(t.Context(), nil, []index.Rename{{From: "missing.md", To: "phantom.md"}}); err != nil {
 			t.Fatalf("Refresh unknown rename: %v", err)
 		}
 		if got := f.index.GetState().Revision; got != rev {
 			t.Errorf("revision after unknown rename = %d, want %d", got, rev)
 		}
 
-		renames := []Rename{
+		renames := []index.Rename{
 			{From: "missing.md", To: "phantom.md"},
 			{From: "old.md", To: "new.md"},
 		}
@@ -909,7 +930,7 @@ func TestRefreshHandlesInitialScanRenamesOnlyAndFullCheckErrors(t *testing.T) {
 		vault := hosttest.New("notes")
 		vault.WriteFile("a.md", "- [ ] one")
 		override := &statOverrideReader{reader: newReader(vault)}
-		idx := New(override, vault, vault, todo.ParseNote)
+		idx := newTasks(override, vault, vault, todo.ParseNote)
 		if err := idx.Scan(t.Context()); err != nil {
 			t.Fatal(err)
 		}
@@ -983,7 +1004,7 @@ func TestWatchReturnsSendError(t *testing.T) {
 	f.scan(t)
 	errStop := errors.New("stop")
 
-	err := f.index.Watch(t.Context(), func(_ State) error {
+	err := f.index.Watch(t.Context(), func(_ index.State) error {
 		return errStop
 	})
 	if !errors.Is(err, errStop) {
@@ -996,7 +1017,7 @@ func TestVisitPreservesChangedAndFirstErrorAndContextCancellation(t *testing.T) 
 
 	t.Run("changed remains true when a later check returns false", func(t *testing.T) {
 		firstDone := make(chan struct{})
-		changed, err := f.index.visit(t.Context(), []string{"a.md", "b.md"}, func(_ context.Context, path string) (bool, error) {
+		changed, err := visit(t.Context(), []string{"a.md", "b.md"}, func(_ context.Context, path string) (bool, error) {
 			if path == "a.md" {
 				defer close(firstDone)
 				return true, nil
@@ -1012,7 +1033,7 @@ func TestVisitPreservesChangedAndFirstErrorAndContextCancellation(t *testing.T) 
 	t.Run("first error is kept when a later check succeeds", func(t *testing.T) {
 		errFirst := errors.New("first")
 		firstDone := make(chan struct{})
-		_, err := f.index.visit(t.Context(), []string{"a.md", "b.md"}, func(_ context.Context, path string) (bool, error) {
+		_, err := visit(t.Context(), []string{"a.md", "b.md"}, func(_ context.Context, path string) (bool, error) {
 			if path == "a.md" {
 				defer close(firstDone)
 				return false, errFirst
@@ -1028,7 +1049,7 @@ func TestVisitPreservesChangedAndFirstErrorAndContextCancellation(t *testing.T) 
 	t.Run("already canceled context returns context error", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
-		_, err := f.index.visit(ctx, []string{"a.md"}, func(_ context.Context, _ string) (bool, error) {
+		_, err := visit(ctx, []string{"a.md"}, func(_ context.Context, _ string) (bool, error) {
 			return false, nil
 		})
 		if !errors.Is(err, context.Canceled) {
@@ -1039,7 +1060,7 @@ func TestVisitPreservesChangedAndFirstErrorAndContextCancellation(t *testing.T) 
 	t.Run("check error takes precedence over context cancellation", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		errFirst := errors.New("first")
-		_, err := f.index.visit(ctx, []string{"a.md"}, func(_ context.Context, _ string) (bool, error) {
+		_, err := visit(ctx, []string{"a.md"}, func(_ context.Context, _ string) (bool, error) {
 			cancel()
 			return false, errFirst
 		})
@@ -1055,7 +1076,7 @@ func TestCheckNoteRecordFailureDropAndIsSameEdgeCases(t *testing.T) {
 	vault.WriteFile("empty.md", "no tasks")
 	baseReader := newReader(vault)
 	override := &statOverrideReader{reader: baseReader}
-	idx := New(override, vault, vault, todo.ParseNote)
+	idx := newTasks(override, vault, vault, todo.ParseNote)
 	if err := idx.Scan(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -1143,14 +1164,14 @@ func TestCheckNoteRecordFailureDropAndIsSameEdgeCases(t *testing.T) {
 	})
 
 	t.Run("ErrUnknownVault and canceled context are returned by recordFailure", func(t *testing.T) {
-		changed, err := idx.recordFailure(t.Context(), "a.md", host.ErrUnknownVault)
+		changed, err := idx.reader.recordFailure(t.Context(), "a.md", host.ErrUnknownVault)
 		if changed || !errors.Is(err, host.ErrUnknownVault) {
 			t.Errorf("recordFailure(ErrUnknownVault) = %v, %v, want false, ErrUnknownVault", changed, err)
 		}
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 		errOther := errors.New("other")
-		changed, err = idx.recordFailure(ctx, "a.md", errOther)
+		changed, err = idx.reader.recordFailure(ctx, "a.md", errOther)
 		if changed || !errors.Is(err, errOther) {
 			t.Errorf("recordFailure(canceled) = %v, %v, want false, %v", changed, err, errOther)
 		}
@@ -1199,10 +1220,10 @@ func TestCheckNoteRecordFailureDropAndIsSameEdgeCases(t *testing.T) {
 	})
 
 	t.Run("drop on empty known note or unknown note returns false", func(t *testing.T) {
-		if idx.drop("empty.md") {
+		if idx.reader.drop("empty.md") {
 			t.Error("drop(empty.md) = true, want false")
 		}
-		if idx.drop("never-existed.md") {
+		if idx.reader.drop("never-existed.md") {
 			t.Error("drop(never-existed.md) = true, want false")
 		}
 	})
@@ -1210,19 +1231,19 @@ func TestCheckNoteRecordFailureDropAndIsSameEdgeCases(t *testing.T) {
 	t.Run("isSame distinguishes unreadability, length, nil-vs-empty, and task content", func(t *testing.T) {
 		taskA := todo.Task{Text: "a", Status: todo.StatusOpen}
 		taskB := todo.Task{Text: "b", Status: todo.StatusOpen}
-		if isSame(entry{isUnreadable: true}, entry{isUnreadable: false}) {
+		if isSame(index.Entry{IsUnreadable: true}, index.Entry{IsUnreadable: false}) {
 			t.Error("unreadable vs readable should differ")
 		}
-		if isSame(entry{tasks: []todo.Task{taskA}}, entry{tasks: nil}) {
+		if isSame(index.Entry{Tasks: []todo.Task{taskA}}, index.Entry{Tasks: nil}) {
 			t.Error("different lengths should differ")
 		}
-		if !isSame(entry{tasks: nil}, entry{tasks: []todo.Task{}}) {
+		if !isSame(index.Entry{Tasks: nil}, index.Entry{Tasks: []todo.Task{}}) {
 			t.Error("nil and empty task slices should be equal")
 		}
-		if !isSame(entry{tasks: []todo.Task{taskA}}, entry{tasks: []todo.Task{taskA}}) {
+		if !isSame(index.Entry{Tasks: []todo.Task{taskA}}, index.Entry{Tasks: []todo.Task{taskA}}) {
 			t.Error("identical tasks should be equal")
 		}
-		if isSame(entry{tasks: []todo.Task{taskA}}, entry{tasks: []todo.Task{taskB}}) {
+		if isSame(index.Entry{Tasks: []todo.Task{taskA}}, index.Entry{Tasks: []todo.Task{taskB}}) {
 			t.Error("different tasks should differ")
 		}
 	})

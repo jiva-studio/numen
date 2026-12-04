@@ -13,7 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/servertest"
 	"github.com/jiva-studio/numen/plugins/todos/backend/testsupport"
-	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/index"
+	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/query"
 	getday "github.com/jiva-studio/numen/plugins/todos/backend/usecase/today"
 	"github.com/jiva-studio/numen/plugins/todos/backend/wire/queryfns"
 )
@@ -30,7 +30,7 @@ func (fixedClock) Now() time.Time {
 }
 
 // oneVault answers every call with the tasks of one vault.
-type oneVault struct{ tasks *index.Index }
+type oneVault struct{ tasks *query.Query }
 
 func (o oneVault) GetTasks(context.Context, string) (queryfns.Tasks, error) { return o.tasks, nil }
 
@@ -56,11 +56,11 @@ func newClient(t *testing.T) *searchfunctiontest.Client {
 	for path, content := range getNotes() {
 		vault.WriteFile(path, content)
 	}
-	tasks := testsupport.NewIndex(vault, vault, vault)
+	tasks := testsupport.NewTasks(vault, vault, vault)
 	if err := tasks.Scan(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	registry, err := queryfns.New(oneVault{tasks: tasks}, getday.New(fixedClock{}))
+	registry, err := queryfns.New(oneVault{tasks: tasks.Query}, getday.New(fixedClock{}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +182,7 @@ func TestInvalidArgumentsFailTheQueryWithAMessage(t *testing.T) {
 
 func TestAnAnswerBeforeTheFirstScanCarriesAWarning(t *testing.T) {
 	vault := hosttest.New("notes")
-	registry, err := queryfns.New(oneVault{tasks: testsupport.NewIndex(vault, vault, vault)}, getday.New(fixedClock{}))
+	registry, err := queryfns.New(oneVault{tasks: testsupport.NewTasks(vault, vault, vault).Query}, getday.New(fixedClock{}))
 	if err != nil {
 		t.Fatal(err)
 	}

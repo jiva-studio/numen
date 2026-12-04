@@ -1,10 +1,9 @@
-package index
+package scan
 
 import (
 	"reflect"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/todos/backend/filter"
 )
 
@@ -63,46 +62,6 @@ func TestTagsOfANoteAreNotTagsOfItsTasks(t *testing.T) {
 
 	if len(got) != 1 || len(got[0].Contexts) != 0 || len(got[0].Projects) != 0 {
 		t.Errorf("tasks = %+v, want one without projects and contexts", got)
-	}
-}
-
-func TestAWarmStartKeepsTheTagsAndReadsAFrontmatterChangeWithNoTaskChange(t *testing.T) {
-	vault := hosttest.New("notes")
-	vault.WriteFile("a.md", "---\ntags: [port]\n---\n- [ ] one\n")
-	vault.WriteFile("b.md", "---\ntags: [sea]\n---\n- [ ] two\n")
-	snapshots, clock := new(memorySnapshots), new(timers)
-	first, _ := persisted(vault, snapshots, clock)
-	start(t, first)
-	flush(t, first)
-
-	vault.WriteFile("b.md", "---\ntags: [quay]\n---\n- [ ] two\n")
-	second, files := persisted(vault, snapshots, clock)
-	start(t, second)
-
-	if got := files.readsOf("a.md"); got != 0 {
-		t.Errorf("reads of the unchanged note = %d, want 0", got)
-	}
-	if got, want := formatCounts(second.ListFields().Tags), []string{"port=1", "quay=1"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("tags = %v, want %v", got, want)
-	}
-}
-
-func TestTagsFollowANoteThatIsRemovedOrMoved(t *testing.T) {
-	vault := hosttest.New("notes")
-	vault.WriteFile("a.md", "---\ntags: [port]\n---\nbody")
-	vault.WriteFile("b.md", "---\ntags: [sea]\n---\nbody")
-	snapshots, clock := new(memorySnapshots), new(timers)
-	one, _ := persisted(vault, snapshots, clock)
-	start(t, one)
-
-	vault.Remove("b.md")
-	if _, err := vault.MoveNotes(t.Context(), []string{"a.md"}, "inbox"); err != nil {
-		t.Fatal(err)
-	}
-	flush(t, one)
-
-	if got, want := formatCounts(one.ListFields().Tags), []string{"port=1"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("tags = %v, want %v", got, want)
 	}
 }
 

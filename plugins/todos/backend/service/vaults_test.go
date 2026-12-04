@@ -46,17 +46,17 @@ func newTwoVaults(t *testing.T) *twoVaults {
 	}
 	w.b = w.a.With(added.ID)
 	w.b.WriteFile("n.md", "- [ ] in b\n- [ ] more in b\n")
-	tasks := testsupport.NewIndex(w.a, w.a, w.a)
+	tasks := testsupport.NewTasks(w.a, w.a, w.a)
 	if err := tasks.Scan(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	lock := ports.NewWriteLock()
-	editor := edit.New(w.a, w.a, tasks, lock)
+	editor := edit.New(w.a, w.a, tasks.Scanner, lock)
 	scope := tasktools.Scope{
-		Tasks: tasks, Editor: editor,
-		Completer: complete.NewSetListedTaskDone(editor, complete.New(w.a, w.a, tasks, lock), getday.New(testClock{})),
+		Tasks: tasks.Query, Editor: editor,
+		Completer: complete.NewSetListedTaskDone(editor, complete.New(w.a, w.a, tasks.Scanner, lock), getday.New(testClock{})),
 	}
-	w.vaults = NewVaults(func(context.Context) (domain.VaultID, error) { return "a", nil }, tasks, scope)
+	w.vaults = NewVaults(func(context.Context) (domain.VaultID, error) { return "a", nil }, tasks.Query, tasks.Revision, scope)
 	return w
 }
 
