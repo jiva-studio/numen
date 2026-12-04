@@ -14,19 +14,20 @@ import (
 
 // CountCardsDue calculates daily card review metrics across decks and presets in a vault.
 type CountCardsDue struct {
-	reviewCards ListReviewCards
-	schedules   Schedules
+	reviewCards reviewCardSource
+	notes       ports.TypePathQueries
+	schedules   todaySchedules
 	presets     OpenPresetReads
 	day         review.Day
 	now         ports.Clock
 }
 
 func NewCountCardsDue(
-	reviewCards ListReviewCards, schedules Schedules, presets OpenPresetReads,
+	reviewCards reviewCardSource, notes ports.TypePathQueries, schedules todaySchedules, presets OpenPresetReads,
 	day review.Day, now ports.Clock,
 ) CountCardsDue {
 	return CountCardsDue{
-		reviewCards: reviewCards, schedules: schedules, presets: presets, day: day, now: now,
+		reviewCards: reviewCards, notes: notes, schedules: schedules, presets: presets, day: day, now: now,
 	}
 }
 
@@ -74,12 +75,13 @@ func (u CountCardsDue) readInputs(ctx context.Context, v domain.Vault) (dueInput
 	if err := ctx.Err(); err != nil {
 		return dueInputs{}, err
 	}
-	log, err := Log{Stores: u.schedules.logs, Entropy: nil}.Read(ctx, v)
+	log, err := u.schedules.readLog(ctx, v)
 	if err != nil {
 		return dueInputs{}, err
 	}
 	reads := u.presets.Execute()
-	asks, err := u.schedules.getAssignmentFrom(ctx, v, reads, reviewCards)
+	assign := u.schedules.getAssigner()
+	asks, err := assign.getAssignmentFrom(ctx, v, reads, reviewCards)
 	if err != nil {
 		return dueInputs{}, err
 	}
@@ -91,7 +93,7 @@ func (u CountCardsDue) readInputs(ctx context.Context, v domain.Vault) (dueInput
 	now := u.now.Now()
 	day, err := getBudgets(ctx, v, budgetInputs{
 		reads: reads, day: u.day, reviewCards: reviewCards, schedules: schedules, log: log,
-		delta: u.schedules.scheduler, getScheduler: u.schedules.getScheduler, now: now,
+		delta: assign.scheduler, getScheduler: assign.getScheduler, now: now,
 	})
 	// gomutants:disable-next-line BRANCH_IF reason="PresetReads cache is already populated for all reviewCard decks by getAssignmentFrom."
 	if err != nil {
@@ -161,11 +163,11 @@ func (u CountCardsDue) getPresets(
 	due, newCards map[string]int,
 ) ([]review.PresetCardsDue, error) {
 	out := day.getCardsDue(due, newCards)
-	if u.reviewCards.notes == nil {
+	if u.notes == nil {
 		return out, nil
 	}
 
-	decks, err := u.reviewCards.notes.ListPathsOfType(ctx, v.ID, format.TypeDeck)
+	decks, err := u.notes.ListPathsOfType(ctx, v.ID, format.TypeDeck)
 	if err != nil {
 		return nil, err
 	}
@@ -184,7 +186,7 @@ func (u CountCardsDue) getPresets(
 		pointed[out[item].Preset] = true
 	}
 
-	paths, err := u.reviewCards.notes.ListPathsOfType(ctx, v.ID, format.TypePreset)
+	paths, err := u.notes.ListPathsOfType(ctx, v.ID, format.TypePreset)
 	if err != nil {
 		return nil, err
 	}

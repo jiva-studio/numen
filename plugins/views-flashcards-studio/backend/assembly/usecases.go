@@ -1,4 +1,6 @@
-package flashcards
+// Package assembly builds the use cases that run a vault's cards from their dependencies, for the
+// day of review in force.
+package assembly
 
 import (
 	"context"
@@ -7,45 +9,41 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/edit"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/flashcards"
 )
 
 // ReviewUseCases is what a session of review does: lists the cards, gives the ones that carry no
 // card id one, starts a session and opens the run that keeps its answers, and writes an answer.
 type ReviewUseCases struct {
-	ReviewCards   ListReviewCards
+	ReviewCards   flashcards.ListReviewCards
 	AssignCardIDs ports.CardIDAssigner
-	Start         StartSession
-	Record        Record
-	Log           *Log
+	Start         flashcards.StartSession
+	Record        flashcards.Record
+	Log           *flashcards.Log
 }
 
 // ScheduleUseCases is what decides when a card is asked: where each card stands, the runs of
 // preset reads the schedules share, the presets of the vault and the curve of load a preset projects.
 type ScheduleUseCases[P any] struct {
-	Schedules       Schedules
-	OpenPresetReads OpenPresetReads
+	Schedules       flashcards.Schedules
+	OpenPresetReads flashcards.OpenPresetReads
 	Presets         P
-	Curves          ProjectCurve
+	Curves          flashcards.ProjectCurve
 }
 
 // CountUseCases is what counts a vault: the cards due now and the reviews answered on each day.
 type CountUseCases struct {
-	CardsDue      CountCardsDue
-	Counted       CountReviews
-	GetReviewDays GetReviewDays
+	CardsDue      flashcards.CountCardsDue
+	Counted       flashcards.CountReviews
+	GetReviewDays flashcards.GetReviewDays
 }
 
 // IndexUpdate brings the named notes of a vault up to date in the index.
 type IndexUpdate = edit.IndexUpdater
 
-// OpenPresetReads opens runs of reads over the presets each deck of a vault is scheduled by.
-type OpenPresetReads interface {
-	Execute() ports.PresetReads
-}
-
 // NewPresets makes the presets for a day of review over the index update the use cases pass it:
 // the use cases on the presets and the opener of the runs of preset reads the schedules share.
-type NewPresets[P any] func(index IndexUpdate, day review.Day) (P, OpenPresetReads)
+type NewPresets[P any] func(index IndexUpdate, day review.Day) (P, flashcards.OpenPresetReads)
 
 // Notes is what the use cases built from a Config ask the index of a vault's notes.
 type Notes interface {
@@ -71,7 +69,7 @@ type Config struct {
 	Day               review.Day
 	Now               ports.Clock
 	Entropy           ports.Entropy
-	Runs              *RunRegistry
+	Runs              *flashcards.RunRegistry
 	Cores             int
 	Scheduler         ports.ScheduleAlgorithm
 }
@@ -80,7 +78,7 @@ type Config struct {
 // presets newPresets makes for the day of review. They share one list of review cards, so a deck,
 // a card model or a preset the use cases write is forgotten before the index is updated for it.
 func NewUseCases[P any](cfg Config, newPresets NewPresets[P]) (ReviewUseCases, ScheduleUseCases[P], CountUseCases) {
-	reviewCards := NewListReviewCards(cfg.Readers, cfg.Notes, cfg.Cards)
+	reviewCards := flashcards.NewListReviewCards(cfg.Readers, cfg.Notes, cfg.Cards)
 	reviewCards.Cores = cfg.Cores
 	updateIndex := func(ctx context.Context, v domain.Vault, paths []string) error {
 		reviewCards.Invalidate(v.ID, paths...)
@@ -99,35 +97,36 @@ func NewUseCases[P any](cfg Config, newPresets NewPresets[P]) (ReviewUseCases, S
 		defaultScheduler = cfg.Scheduler.CreateScheduler(review.NewDefaultPreset().Retention)
 		createScheduler = cfg.Scheduler.CreateScheduler
 	}
-	schedules := NewSchedules(cfg.Logs, defaultScheduler, cfg.Day, reviewCards, deckPresets)
+	schedules := flashcards.NewSchedules(cfg.Logs, defaultScheduler, cfg.Day, reviewCards, deckPresets)
 	schedules.Cache = cfg.Schedules
 	schedules.Report = cfg.Report
 	if createScheduler != nil {
 		schedules.GetScheduler = createScheduler
 	}
 
-	counted := NewCountReviews(cfg.Logs, schedules, cfg.Day, cfg.Now)
+	counted := flashcards.NewCountReviews(cfg.Logs, schedules, cfg.Day, cfg.Now)
 	counted.Cache = cfg.DayCounts
 	counted.Report = cfg.Report
 
-	curves := NewProjectCurve(reviewCards, schedules, deckPresets, cfg.Day, cfg.Now)
+	curves := flashcards.NewProjectCurve(reviewCards, schedules, deckPresets, cfg.Day, cfg.Now)
 	curves.Cores = cfg.Cores
 	if createScheduler != nil {
 		curves.GetScheduler = createScheduler
 	}
 
-	log := &Log{Stores: cfg.Logs, Entropy: cfg.Entropy}
+	log := &flashcards.Log{Stores: cfg.Logs, Entropy: cfg.Entropy}
+	session := flashcards.NewSession(assigning, reviewCards, schedules, deckPresets, cfg.Day, cfg.Now)
 	return ReviewUseCases{
 			ReviewCards:   reviewCards,
 			AssignCardIDs: assigning,
-			Start:         NewStartSession(NewSession(assigning, reviewCards, schedules, deckPresets, cfg.Day, cfg.Now), log, cfg.Runs, cfg.Now),
-			Record:        NewRecord(cfg.Now, cfg.Entropy),
+			Start:         flashcards.NewStartSession(session, log, cfg.Runs, cfg.Now),
+			Record:        flashcards.NewRecord(cfg.Now, cfg.Entropy),
 			Log:           log,
 		},
 		ScheduleUseCases[P]{Schedules: schedules, OpenPresetReads: deckPresets, Presets: presets, Curves: curves},
 		CountUseCases{
-			CardsDue:      NewCountCardsDue(reviewCards, schedules, deckPresets, cfg.Day, cfg.Now),
+			CardsDue:      flashcards.NewCountCardsDue(reviewCards, cfg.Notes, schedules, deckPresets, cfg.Day, cfg.Now),
 			Counted:       counted,
-			GetReviewDays: NewGetReviewDays(counted),
+			GetReviewDays: flashcards.NewGetReviewDays(counted),
 		}
 }

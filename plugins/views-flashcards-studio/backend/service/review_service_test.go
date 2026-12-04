@@ -223,7 +223,7 @@ func TestSomethingMovingReachesThePage(t *testing.T) {
 func TestAReportedChangeForgetsTheCardsAlreadyParsed(t *testing.T) {
 	handler, target, installation := newAPIOn(t, getDeck())
 	v := target[0]
-	reviewCards := handler.getFlashReview().Schedules.Schedules.ReviewCards()
+	reviewCards := handler.getFlashReview().Reviews.ReviewCards
 
 	before, err := reviewCards.Execute(t.Context(), v)
 	if err != nil || len(before) != 1 {

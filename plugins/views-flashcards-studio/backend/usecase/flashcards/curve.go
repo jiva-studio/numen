@@ -36,8 +36,8 @@ const MostAhead = projection.MostAhead
 // It reads the vault's answers once and projects them forward at every place of
 // the goal's range. Nothing here writes.
 type ProjectCurve struct {
-	reviewCards  ListReviewCards
-	schedules    Schedules
+	reviewCards  deckReviewCards
+	schedules    replayedSchedules
 	presets      OpenPresetReads
 	day          review.Day
 	now          ports.Clock
@@ -45,11 +45,25 @@ type ProjectCurve struct {
 	Cores        int
 }
 
+// deckReviewCards is the decks of a vault and the review cards of some of them.
+type deckReviewCards interface {
+	GetDeckPaths(ctx context.Context, v domain.Vault) ([]string, error)
+	GetReviewCards(ctx context.Context, v domain.Vault, paths []string) []ReviewCard
+}
+
+// replayedSchedules is where a vault's answers leave its cards, replayed afresh: the answers, the
+// scheduler each card is placed by, and the schedules they come to.
+type replayedSchedules interface {
+	readLog(ctx context.Context, v domain.Vault) (ReviewLog, error)
+	getAssigner() assigner
+	getSchedules(target ReviewLog, asks assignment) map[review.CardID]review.Schedule
+}
+
 // NewProjectCurve is what a preset's one control is projected through: what
 // each deck is scheduled by, where one day of review gives way to the next, and
 // what time it is.
 func NewProjectCurve(
-	reviewCards ListReviewCards, schedules Schedules, presets OpenPresetReads,
+	reviewCards deckReviewCards, schedules replayedSchedules, presets OpenPresetReads,
 	day review.Day, now ports.Clock,
 ) ProjectCurve {
 	return ProjectCurve{
@@ -99,14 +113,15 @@ func (u ProjectCurve) Execute(
 		return Curve{}, err
 	}
 	reviewCards := u.reviewCards.GetReviewCards(ctx, v, scheduled)
-	target, err := Log{Stores: u.schedules.logs, Entropy: nil}.Read(ctx, v)
+	target, err := u.schedules.readLog(ctx, v)
 	if err != nil {
 		return Curve{}, err
 	}
 	// A deck is queried once for the preset that schedules it, however many review
 	// cards it holds, and a preset note is opened once however many decks name it.
 	reads := u.presets.Execute()
-	asks, err := u.schedules.getAssignmentFrom(ctx, v, reads, reviewCards)
+	assign := u.schedules.getAssigner()
+	asks, err := assign.getAssignmentFrom(ctx, v, reads, reviewCards)
 	if err != nil {
 		return Curve{}, err
 	}
@@ -126,7 +141,7 @@ func (u ProjectCurve) Execute(
 		return Curve{}, err
 	}
 
-	cost, costed := review.GetCostUnder(u.schedules.scheduler, target.Answers, presets)[path]
+	cost, costed := review.GetCostUnder(assign.scheduler, target.Answers, presets)[path]
 	if !costed {
 		cost = review.GetDefaultCost()
 	}

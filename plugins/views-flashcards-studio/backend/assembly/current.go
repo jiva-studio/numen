@@ -1,4 +1,4 @@
-package flashcards
+package assembly
 
 import (
 	"sync/atomic"
@@ -19,16 +19,21 @@ type UseCases[P any] struct {
 // time while calls run, and the use cases are built again for it; calls already running finish under
 // the use cases they began under.
 type Current[P any] struct {
-	config     Config
-	newPresets NewPresets[P]
-	active     atomic.Pointer[UseCases[P]]
+	createUseCases func(day review.Day) *UseCases[P]
+	active         atomic.Pointer[UseCases[P]]
 }
 
 // NewCurrent builds the review use cases from the config and the presets newPresets makes, and
 // holds them.
 func NewCurrent[P any](cfg Config, newPresets NewPresets[P]) *Current[P] {
-	c := &Current[P]{config: cfg, newPresets: newPresets, active: atomic.Pointer[UseCases[P]]{}}
-	c.active.Store(c.createUseCases(cfg))
+	createUseCases := func(day review.Day) *UseCases[P] {
+		next := cfg
+		next.Day = day
+		reviews, schedules, counts := NewUseCases(next, newPresets)
+		return &UseCases[P]{Reviews: reviews, Schedules: schedules, Counts: counts, Day: day}
+	}
+	c := &Current[P]{createUseCases: createUseCases, active: atomic.Pointer[UseCases[P]]{}}
+	c.active.Store(createUseCases(cfg.Day))
 	return c
 }
 
@@ -37,12 +42,5 @@ func (c *Current[P]) Get() *UseCases[P] { return c.active.Load() }
 
 // SetDayStart builds the review use cases again with the time past midnight at which a day of review begins.
 func (c *Current[P]) SetDayStart(starts time.Duration) {
-	cfg := c.config
-	cfg.Day = review.Day{Starts: starts, In: nil}
-	c.active.Store(c.createUseCases(cfg))
-}
-
-func (c *Current[P]) createUseCases(cfg Config) *UseCases[P] {
-	reviews, schedules, counts := NewUseCases(cfg, c.newPresets)
-	return &UseCases[P]{Reviews: reviews, Schedules: schedules, Counts: counts, Day: cfg.Day}
+	c.active.Store(c.createUseCases(review.Day{Starts: starts, In: nil}))
 }
