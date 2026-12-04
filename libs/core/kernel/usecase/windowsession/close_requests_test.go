@@ -7,7 +7,6 @@ import (
 	"time"
 )
 
-// startFlush runs flush in the background and returns the channel its result arrives on.
 func startFlush(t *testing.T, flush func(context.Context) bool) <-chan bool {
 	t.Helper()
 	result := make(chan bool, 1)
@@ -26,7 +25,6 @@ func receiveFlush(t *testing.T, result <-chan bool) bool {
 	}
 }
 
-// waitForJoin gives a close request started in the background time to reach the flush that runs.
 func waitForJoin() { <-time.After(50 * time.Millisecond) }
 
 func TestCloseRequestsDuringACloseFlushShareItsResult(t *testing.T) {
@@ -66,7 +64,7 @@ func TestAWindowCloseDuringAQuitSharesItsResult(t *testing.T) {
 	if count := w.pages.getFlushCount(); count != 1 {
 		t.Errorf("the quit and the window close flushed the pages %d times, want 1", count)
 	}
-	if !w.useCases.Closing.IsClosed.Execute() {
+	if !w.useCases.Closing.CanQuit.Execute() {
 		t.Error("the window is not closed after the quit flushed it")
 	}
 }
@@ -88,7 +86,7 @@ func TestAQuitDuringAWindowCloseFlushesAgainAfterIt(t *testing.T) {
 	if count := w.pages.getFlushCount(); count != 2 {
 		t.Errorf("the window close and the quit flushed the pages %d times, want 2", count)
 	}
-	if !w.useCases.Closing.IsClosed.Execute() {
+	if !w.useCases.Closing.CanQuit.Execute() {
 		t.Error("the window is not closed after the quit flushed it")
 	}
 }
@@ -99,14 +97,14 @@ func TestOnlyAQuitThatWritesEveryPageClosesTheWindow(t *testing.T) {
 	closing := w.useCases.Closing
 
 	w.pages.isAsking = true
-	if closing.Flush.Execute(t.Context()) || closing.IsClosed.Execute() {
+	if closing.Flush.Execute(t.Context()) || closing.CanQuit.Execute() {
 		t.Fatal("a quit with a page awaiting an answer closed the window")
 	}
 	w.pages.isAsking = false
-	if !closing.FlushKeepOpen.Execute(t.Context()) || closing.IsClosed.Execute() {
+	if !closing.FlushKeepOpen.Execute(t.Context()) || closing.CanQuit.Execute() {
 		t.Fatal("a window close while another window stays closed the window")
 	}
-	if !closing.Flush.Execute(t.Context()) || !closing.IsClosed.Execute() {
+	if !closing.Flush.Execute(t.Context()) || !closing.CanQuit.Execute() {
 		t.Error("the window is not closed after a quit wrote every page")
 	}
 }

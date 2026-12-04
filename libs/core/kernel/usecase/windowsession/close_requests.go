@@ -11,7 +11,8 @@ import (
 const closeTimeout = 3 * time.Second
 
 // closeRequests lets the close requests that arrive while a close flush runs wait for that flush and
-// share its result.
+// share its result. Only a final flush closes the window, so a final request that met a keep-open flush
+// runs its own after it.
 type closeRequests struct {
 	mu      sync.Mutex
 	current *closeAttempt
@@ -24,13 +25,14 @@ type closeAttempt struct {
 	isFinal   bool
 }
 
-// flush runs flush for a close request, or waits for the one that runs and returns its result. Only a
-// final flush closes the window, so a final request that met a keep-open flush runs its own after it.
 func (r *closeRequests) flush(ctx context.Context, isFinal bool, flush func(context.Context) bool) bool {
 	for {
 		attempt, isOwner := r.join(isFinal)
 		if isOwner {
-			r.finish(attempt, runBounded(ctx, flush))
+			bound, cancel := context.WithTimeout(ctx, closeTimeout)
+			isFlushed := flush(bound)
+			cancel()
+			r.finish(attempt, isFlushed)
 		} else {
 			<-attempt.ready
 		}
@@ -56,10 +58,4 @@ func (r *closeRequests) finish(attempt *closeAttempt, isFlushed bool) {
 	attempt.isFlushed = isFlushed
 	r.current = nil
 	close(attempt.ready)
-}
-
-func runBounded(ctx context.Context, flush func(context.Context) bool) bool {
-	bound, cancel := context.WithTimeout(ctx, closeTimeout)
-	defer cancel()
-	return flush(bound)
 }

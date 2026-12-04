@@ -38,7 +38,7 @@ type windowCases struct {
 type windowShutdown struct {
 	flush         windowsession.FlushPending
 	flushKeepOpen windowsession.FlushKeepOpen
-	isClosed      windowsession.IsWindowClosed
+	canQuit       windowsession.CanQuit
 	close         windowsession.CloseWindow
 }
 
@@ -75,7 +75,7 @@ func newWindowSession(
 			shutdown: windowShutdown{
 				flush:         windowsession.NewFlushPending(guard, flush),
 				flushKeepOpen: windowsession.NewFlushKeepOpen(guard, flush),
-				isClosed:      windowsession.NewIsWindowClosed(guard),
+				canQuit:       windowsession.NewCanQuit(guard),
 				close: windowsession.NewCloseWindow(
 					page.Gate, session,
 					page.Media.ClosePlaying,

@@ -93,7 +93,7 @@ func newWindowVault(final, keepOpen *settler) *windowVault {
 }
 
 func (v *windowVault) FlushPending(ctx context.Context) bool {
-	if v.IsClosed() {
+	if v.CanQuit() {
 		return true
 	}
 	isFlushed := v.final.settle(ctx)
@@ -107,7 +107,7 @@ func (v *windowVault) FlushPendingKeepOpen(ctx context.Context) bool {
 	return v.keepOpen.settle(ctx)
 }
 
-func (v *windowVault) IsClosed() bool {
+func (v *windowVault) CanQuit() bool {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	return v.isClosed

@@ -38,8 +38,8 @@ type Flusher interface {
 	Execute(ctx context.Context) bool
 }
 
-// ClosedChecker reports whether the window has flushed for its close, without waiting for a flush that runs.
-type ClosedChecker interface {
+// QuitCheck reports whether the window has flushed for its close, without waiting for a flush that runs.
+type QuitCheck interface {
 	Execute() bool
 }
 
@@ -58,7 +58,7 @@ type Lifecycle struct {
 	Show          Shower
 	Flush         Flusher
 	FlushKeepOpen Flusher
-	IsClosed      ClosedChecker
+	CanQuit       QuitCheck
 	Close         Closer
 }
 
@@ -151,10 +151,10 @@ func (o *Installation) FlushPendingKeepOpen(ctx context.Context) bool {
 	return o.lifecycle.FlushKeepOpen.Execute(ctx)
 }
 
-// IsClosed reports whether the window has flushed for its close. It does not wait for a flush that
-// runs.
-func (o *Installation) IsClosed() bool {
-	return o.lifecycle.IsClosed.Execute()
+// CanQuit reports whether the window has flushed for its close, so the application may quit. It does
+// not wait for a flush that runs.
+func (o *Installation) CanQuit() bool {
+	return o.lifecycle.CanQuit.Execute()
 }
 
 // WaitForFlush waits for every page to write its pending data. The wait is on

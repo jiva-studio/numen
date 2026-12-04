@@ -18,7 +18,7 @@ type visibility struct {
 type vaultFlush interface {
 	FlushPending(ctx context.Context) bool
 	FlushPendingKeepOpen(ctx context.Context) bool
-	IsClosed() bool
+	CanQuit() bool
 }
 
 func closeWindow(
@@ -102,7 +102,7 @@ func handleWindowClosing(
 }
 
 func requestQuit(g vaultFlush, s visibility, quit func()) bool {
-	if g.IsClosed() {
+	if g.CanQuit() {
 		return true
 	}
 	go func() {

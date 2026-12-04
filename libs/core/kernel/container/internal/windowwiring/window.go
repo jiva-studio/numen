@@ -135,7 +135,7 @@ func Build(
 	inst := editor.NewInstallation(page, editor.Lifecycle{
 		Show:  session.cases.show,
 		Flush: session.cases.shutdown.flush, FlushKeepOpen: session.cases.shutdown.flushKeepOpen,
-		IsClosed: session.cases.shutdown.isClosed, Close: session.cases.shutdown.close,
+		CanQuit: session.cases.shutdown.canQuit, Close: session.cases.shutdown.close,
 	}, session.tools.importFiles, openFile, pages...)
 
 	window := &Routes{Installation: inst, Session: state, Page: page}
