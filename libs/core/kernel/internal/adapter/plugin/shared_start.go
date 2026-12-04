@@ -11,7 +11,7 @@ import (
 
 // sharedStarts counts the callers that wait for each start of a plugin process, by the channel the supervisor
 // closes when that start ends. A start runs on a context of its own: it is canceled when the last caller stops waiting
-// before any caller took the plugin. A starter canceled before its start succeeded has its lease returned once no
+// before any caller took the plugin, and when the host shuts down. A starter canceled before its start succeeded has its lease returned once no
 // caller waits for the start.
 type sharedStarts struct {
 	mu     sync.Mutex
@@ -135,8 +135,6 @@ type startResult struct {
 	err      error
 }
 
-// run runs start on a context of its own that the shutdown of the host also cancels, as the first caller that waits
-// for it. releaseHold is called once start ends.
 func (s *sharedStarts) run(
 	ctx context.Context, key, closed <-chan struct{},
 	start func(ctx context.Context) (transport.Endpoint, func(), error), releaseHold func(),
@@ -173,8 +171,6 @@ func cancelOnClose(ctx context.Context, cancel context.CancelFunc, closed <-chan
 	}
 }
 
-// await waits for the start of the plugin under sup that another caller runs and takes the plugin with acquire once
-// the start ends. A start canceled because no caller waited for it any longer ends with no endpoint and no error.
 func (s *sharedStarts) await(
 	ctx context.Context, sup *lifecycle.Supervisor, acquire func() (transport.Endpoint, bool),
 ) (transport.Endpoint, bool, error) {
