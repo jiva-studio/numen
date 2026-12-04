@@ -123,7 +123,9 @@ type Approve struct {
 }
 
 // NewApprove returns the use case over the dependencies and the hub.
-func NewApprove(deps Deps, hub *Hub) *Approve { return &Approve{offers: newOffers(deps, hub), sharing: deps.Sharing} }
+func NewApprove(deps Deps, hub *Hub) *Approve {
+	return &Approve{offers: newOffers(deps, hub), sharing: deps.Sharing}
+}
 
 // Execute shares the folder if it is not shared yet, adds the person as a reader, and sends the person the invitation
 // over the channel of the link. The link is used up. The fingerprint is the one the sharer confirmed with the person and must be the

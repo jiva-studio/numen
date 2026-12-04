@@ -61,7 +61,9 @@ func TestRemoveReaderAndStopShare_AppendNoRotationFirst(t *testing.T) {
 			want: domainshare.LogRemoveReader,
 		},
 		"stop sharing": {
-			run:  func(env *shareEnv) error { return NewStopShare(env.deps.wire()).Execute(t.Context(), unitShareVault, "Food") },
+			run: func(env *shareEnv) error {
+				return NewStopShare(env.deps.wire()).Execute(t.Context(), unitShareVault, "Food")
+			},
 			want: domainshare.LogClose,
 		},
 	}
