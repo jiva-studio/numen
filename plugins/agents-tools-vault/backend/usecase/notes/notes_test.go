@@ -107,7 +107,7 @@ func TestReadErrorsAndSuccess(t *testing.T) {
 	hash := strings.Repeat("a", 64)
 
 	t.Run("empty path returns error", func(t *testing.T) {
-		uc := notes.New(&stubFileReader{}, &stubFileWriter{}, &stubIndexer{}, &stubNoteLookup{}, &stubResolver{})
+		uc := notes.New(&stubFileReader{}, &stubFileWriter{}, &stubIndexer{}, &stubResolver{})
 		if _, err := uc.Read(t.Context(), "   "); err == nil {
 			t.Fatal("expected error for empty path")
 		}
@@ -119,7 +119,7 @@ func TestReadErrorsAndSuccess(t *testing.T) {
 				return nil, domain.FileStat{}, errRead
 			},
 		}
-		uc := notes.New(reader, &stubFileWriter{}, &stubIndexer{}, &stubNoteLookup{}, &stubResolver{})
+		uc := notes.New(reader, &stubFileWriter{}, &stubIndexer{}, &stubResolver{})
 		_, err := uc.Read(t.Context(), "notes/a.md")
 		if !errors.Is(err, errRead) {
 			t.Fatalf("got error %v, want wrapped %v", err, errRead)
@@ -135,7 +135,7 @@ func TestReadErrorsAndSuccess(t *testing.T) {
 		resolver := &stubResolver{
 			resolveFn: func(_ context.Context, _ string) string { return "notes/hello.md" },
 		}
-		uc := notes.New(reader, &stubFileWriter{}, &stubIndexer{}, &stubNoteLookup{}, resolver)
+		uc := notes.New(reader, &stubFileWriter{}, &stubIndexer{}, resolver)
 		got, err := uc.Read(t.Context(), "hello")
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
@@ -156,14 +156,14 @@ func TestWriteValidationAndErrors(t *testing.T) {
 	errStat := errors.New("stat error")
 
 	t.Run("empty path returns error", func(t *testing.T) {
-		uc := notes.New(&stubFileReader{}, &stubFileWriter{}, &stubIndexer{}, &stubNoteLookup{}, &stubResolver{})
+		uc := notes.New(&stubFileReader{}, &stubFileWriter{}, &stubIndexer{}, &stubResolver{})
 		if _, err := uc.Write(t.Context(), "  ", &body, ""); err == nil {
 			t.Fatal("expected error for empty path")
 		}
 	})
 
 	t.Run("nil text returns error", func(t *testing.T) {
-		uc := notes.New(&stubFileReader{}, &stubFileWriter{}, &stubIndexer{}, &stubNoteLookup{}, &stubResolver{})
+		uc := notes.New(&stubFileReader{}, &stubFileWriter{}, &stubIndexer{}, &stubResolver{})
 		if _, err := uc.Write(t.Context(), "notes/a.md", nil, ""); err == nil {
 			t.Fatal("expected error for nil text")
 		}
@@ -187,7 +187,7 @@ func TestWriteValidationAndErrors(t *testing.T) {
 				return nil
 			},
 		}
-		uc := notes.New(&stubFileReader{}, writer, indexer, &stubNoteLookup{}, &stubResolver{})
+		uc := notes.New(&stubFileReader{}, writer, indexer, &stubResolver{})
 		got, err := uc.Write(t.Context(), "notes/plain", &body, "")
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
@@ -207,7 +207,7 @@ func TestWriteValidationAndErrors(t *testing.T) {
 		indexer := &stubIndexer{
 			scanFn: func(_ context.Context, _ []string) error { return errIndex },
 		}
-		uc := notes.New(&stubFileReader{}, &stubFileWriter{}, indexer, &stubNoteLookup{}, &stubResolver{})
+		uc := notes.New(&stubFileReader{}, &stubFileWriter{}, indexer, &stubResolver{})
 		_, err := uc.Write(t.Context(), "notes/a.md", &body, "")
 		if !errors.Is(err, errIndex) {
 			t.Fatalf("got error %v, want wrapped %v", err, errIndex)
@@ -222,7 +222,7 @@ func TestWriteValidationAndErrors(t *testing.T) {
 				return domain.FileStat{}, nil
 			},
 		}
-		uc := notes.New(&stubFileReader{}, writer, &stubIndexer{}, &stubNoteLookup{}, &stubResolver{})
+		uc := notes.New(&stubFileReader{}, writer, &stubIndexer{}, &stubResolver{})
 		if _, err := uc.Write(t.Context(), "notes/a.md", &body, "not-a-hash"); err == nil {
 			t.Fatal("expected error for invalid fingerprint")
 		}
@@ -240,7 +240,7 @@ func TestWriteValidationAndErrors(t *testing.T) {
 				return domain.FileStat{}, host.ErrStale
 			},
 		}
-		uc := notes.New(&stubFileReader{}, writer, &stubIndexer{}, &stubNoteLookup{}, &stubResolver{})
+		uc := notes.New(&stubFileReader{}, writer, &stubIndexer{}, &stubResolver{})
 		_, err := uc.Write(t.Context(), "notes/a.md", &body, validToken)
 		if !errors.Is(err, host.ErrStale) {
 			t.Fatalf("got error %v, want wrapped host.ErrStale", err)
@@ -256,7 +256,7 @@ func TestWriteValidationAndErrors(t *testing.T) {
 				return domain.FileStat{}, errDisk
 			},
 		}
-		uc := notes.New(&stubFileReader{}, writer, &stubIndexer{}, &stubNoteLookup{}, &stubResolver{})
+		uc := notes.New(&stubFileReader{}, writer, &stubIndexer{}, &stubResolver{})
 		_, err := uc.Write(t.Context(), "notes/a.md", &body, validToken)
 		if !errors.Is(err, errDisk) {
 			t.Fatalf("got error %v, want wrapped %v", err, errDisk)
@@ -269,7 +269,7 @@ func TestWriteValidationAndErrors(t *testing.T) {
 				return domain.FileStat{Path: path, Hash: resultHash}, nil
 			},
 		}
-		uc := notes.New(&stubFileReader{}, writer, &stubIndexer{}, &stubNoteLookup{}, &stubResolver{})
+		uc := notes.New(&stubFileReader{}, writer, &stubIndexer{}, &stubResolver{})
 		got, err := uc.Write(t.Context(), "notes/a.md", &body, validToken)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
@@ -290,7 +290,7 @@ func TestWriteValidationAndErrors(t *testing.T) {
 				return nil
 			},
 		}
-		uc := notes.New(&stubFileReader{}, writer, &stubIndexer{}, &stubNoteLookup{}, &stubResolver{})
+		uc := notes.New(&stubFileReader{}, writer, &stubIndexer{}, &stubResolver{})
 		_, err := uc.Write(t.Context(), "notes/a.md", &body, "")
 		if !errors.Is(err, errDisk) {
 			t.Fatalf("got error %v, want wrapped %v", err, errDisk)
@@ -309,7 +309,7 @@ func TestWriteValidationAndErrors(t *testing.T) {
 				return errCreate
 			},
 		}
-		uc := notes.New(&stubFileReader{}, writer, &stubIndexer{}, &stubNoteLookup{}, &stubResolver{})
+		uc := notes.New(&stubFileReader{}, writer, &stubIndexer{}, &stubResolver{})
 		_, err := uc.Write(t.Context(), "notes/a.md", &body, "")
 		if !errors.Is(err, errCreate) {
 			t.Fatalf("got error %v, want wrapped %v", err, errCreate)
@@ -328,7 +328,7 @@ func TestWriteValidationAndErrors(t *testing.T) {
 				return domain.FileStat{}, errStat
 			},
 		}
-		uc := notes.New(reader, writer, &stubIndexer{}, &stubNoteLookup{}, &stubResolver{})
+		uc := notes.New(reader, writer, &stubIndexer{}, &stubResolver{})
 		_, err := uc.Write(t.Context(), "notes/a.md", &body, "")
 		if !errors.Is(err, errStat) {
 			t.Fatalf("got error %v, want wrapped %v", err, errStat)
@@ -347,7 +347,7 @@ func TestWriteValidationAndErrors(t *testing.T) {
 				return domain.FileStat{Path: path, Hash: resultHash}, nil
 			},
 		}
-		uc := notes.New(reader, writer, &stubIndexer{}, &stubNoteLookup{}, &stubResolver{})
+		uc := notes.New(reader, writer, &stubIndexer{}, &stubResolver{})
 		got, err := uc.Write(t.Context(), "notes/new.md", &body, "")
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
@@ -362,7 +362,7 @@ func TestListHeadings(t *testing.T) {
 	errRead := errors.New("read failed")
 
 	t.Run("empty path returns error", func(t *testing.T) {
-		uc := notes.New(&stubFileReader{}, &stubFileWriter{}, &stubIndexer{}, &stubNoteLookup{}, &stubResolver{})
+		uc := notes.New(&stubFileReader{}, &stubFileWriter{}, &stubIndexer{}, &stubResolver{})
 		if _, _, err := uc.ListHeadings(t.Context(), "   "); err == nil {
 			t.Fatal("expected error for empty path")
 		}
@@ -374,7 +374,7 @@ func TestListHeadings(t *testing.T) {
 				return nil, domain.FileStat{}, errRead
 			},
 		}
-		uc := notes.New(reader, &stubFileWriter{}, &stubIndexer{}, &stubNoteLookup{}, &stubResolver{})
+		uc := notes.New(reader, &stubFileWriter{}, &stubIndexer{}, &stubResolver{})
 		_, _, err := uc.ListHeadings(t.Context(), "notes/doc.md")
 		if !errors.Is(err, errRead) {
 			t.Fatalf("got error %v, want wrapped %v", err, errRead)
@@ -390,7 +390,7 @@ func TestListHeadings(t *testing.T) {
 		resolver := &stubResolver{
 			resolveFn: func(_ context.Context, _ string) string { return "notes/doc.md" },
 		}
-		uc := notes.New(reader, &stubFileWriter{}, &stubIndexer{}, &stubNoteLookup{}, resolver)
+		uc := notes.New(reader, &stubFileWriter{}, &stubIndexer{}, resolver)
 		path, headings, err := uc.ListHeadings(t.Context(), "doc")
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
@@ -417,7 +417,7 @@ func TestSearchErrorsAndRanking(t *testing.T) {
 				return nil, nil
 			},
 		}
-		uc := notes.New(&stubFileReader{}, &stubFileWriter{}, &stubIndexer{}, lookup, &stubResolver{})
+		uc := notes.NewFinder(&stubFileReader{}, lookup)
 		matches, total, err := uc.Search(t.Context(), "   ", 10)
 		if err != nil || total != 0 || len(matches) != 0 {
 			t.Fatalf("Search = (%v, %d, %v), want ([], 0, nil)", matches, total, err)
@@ -433,7 +433,7 @@ func TestSearchErrorsAndRanking(t *testing.T) {
 				return nil, errList
 			},
 		}
-		uc := notes.New(&stubFileReader{}, &stubFileWriter{}, &stubIndexer{}, lookup, &stubResolver{})
+		uc := notes.NewFinder(&stubFileReader{}, lookup)
 		_, _, err := uc.Search(t.Context(), "alpha", 10)
 		if !errors.Is(err, errList) {
 			t.Fatalf("got error %v, want %v", err, errList)
@@ -451,7 +451,7 @@ func TestSearchErrorsAndRanking(t *testing.T) {
 				return []string{"notes/alpha.md"}, nil
 			},
 		}
-		uc := notes.New(&stubFileReader{}, &stubFileWriter{}, &stubIndexer{}, lookup, &stubResolver{})
+		uc := notes.NewFinder(&stubFileReader{}, lookup)
 		matches, total, err := uc.Search(t.Context(), "alpha", 10)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
@@ -470,7 +470,7 @@ func TestSearchErrorsAndRanking(t *testing.T) {
 				return nil, errList
 			},
 		}
-		uc := notes.New(&stubFileReader{}, &stubFileWriter{}, &stubIndexer{}, lookup, &stubResolver{})
+		uc := notes.NewFinder(&stubFileReader{}, lookup)
 		matches, total, err := uc.Search(t.Context(), "alpha", 10)
 		if err != nil || total != 1 || len(matches) != 1 {
 			t.Fatalf("Search = (%+v, %d, %v), want 1 match", matches, total, err)
@@ -486,7 +486,7 @@ func TestSearchErrorsAndRanking(t *testing.T) {
 				return nil, errRefs
 			},
 		}
-		uc := notes.New(&stubFileReader{}, &stubFileWriter{}, &stubIndexer{}, lookup, &stubResolver{})
+		uc := notes.NewFinder(&stubFileReader{}, lookup)
 		_, _, err := uc.Search(t.Context(), "alpha", 10)
 		if !errors.Is(err, errRefs) {
 			t.Fatalf("got error %v, want %v", err, errRefs)
@@ -501,7 +501,7 @@ func TestSearchErrorsAndRanking(t *testing.T) {
 				return []string{"notes/alpha.md"}, nil
 			},
 		}
-		uc := notes.New(&stubFileReader{}, &stubFileWriter{}, &stubIndexer{}, lookup, &stubResolver{})
+		uc := notes.NewFinder(&stubFileReader{}, lookup)
 		_, _, err := uc.Search(ctx, "alpha", 10)
 		if !errors.Is(err, context.Canceled) {
 			t.Fatalf("got error %v, want context.Canceled", err)
@@ -540,7 +540,7 @@ func TestSearchErrorsAndRanking(t *testing.T) {
 				}
 			},
 		}
-		uc := notes.New(reader, &stubFileWriter{}, &stubIndexer{}, lookup, &stubResolver{})
+		uc := notes.NewFinder(reader, lookup)
 
 		matches, total, err := uc.Search(t.Context(), "alpha", 3)
 		if err != nil {

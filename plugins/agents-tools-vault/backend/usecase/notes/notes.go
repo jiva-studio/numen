@@ -41,18 +41,17 @@ type Heading struct {
 	Start int
 }
 
-// UseCase works the notes of one vault.
+// UseCase reads and writes the notes of one vault.
 type UseCase struct {
 	reader   ports.FileReader
 	writer   ports.FileWriter
 	index    ports.Indexer
-	lookup   ports.NoteLookup
 	resolver ports.NotePathResolver
 }
 
 // New creates a UseCase over the notes of one vault; resolver finds the note an agent names.
-func New(reader ports.FileReader, writer ports.FileWriter, index ports.Indexer, lookup ports.NoteLookup, resolver ports.NotePathResolver) *UseCase {
-	return &UseCase{reader: reader, writer: writer, index: index, lookup: lookup, resolver: resolver}
+func New(reader ports.FileReader, writer ports.FileWriter, index ports.Indexer, resolver ports.NotePathResolver) *UseCase {
+	return &UseCase{reader: reader, writer: writer, index: index, resolver: resolver}
 }
 
 // Read returns a note with its title, body, frontmatter and fingerprint.

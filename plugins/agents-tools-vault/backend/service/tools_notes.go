@@ -21,19 +21,19 @@ func createNoteTools() []registration {
 			"Search the notes of the vault by title, path and text. It does not search books, "+
 				"PDFs, scans or recordings: library_search finds the text of those.",
 			noteLinkSentence, resultLinkSentence, noFileLinkSentence, searchScopeSentence, userWordsSentence),
-			(*call).createNotes, noteswire.SearchNotes),
+			(*call).createFinder, noteswire.SearchNotes),
 		bind(createReadSpec("note_list", "List Notes",
 			"List the paths and titles of the notes in the vault or in one folder, ordered by path. The result is paged with limit and offset and gives the total count.",
 			noteListSentence),
-			(*call).createNotes, noteswire.ListNotes),
+			(*call).createFinder, noteswire.ListNotes),
 		bind(createReadSpec("note_title_list", "Get Note Titles",
 			"Get the titles and identifiers of up to 50 notes by their paths. Paths that name no note are returned in missingPaths.",
 			noteTitleListSentence),
-			(*call).createNotes, noteswire.ListTitles),
+			(*call).createFinder, noteswire.ListTitles),
 		bind(createReadSpec("note_resolve", "Resolve Note Name",
 			"Get the paths of every note with the given file name, which is what a wikilink names. More than one path means the name is ambiguous.",
 			noteResolveSentence),
-			(*call).createNotes, noteswire.ResolveName),
+			(*call).createFinder, noteswire.ResolveName),
 	}
 }
 

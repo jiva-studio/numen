@@ -20,21 +20,21 @@ type SearchMatch struct {
 
 // Search ranks the notes of the vault by how their title, path and text contain the words of the query.
 // It returns the best matches up to the limit and the number of notes that match.
-func (u *UseCase) Search(ctx context.Context, text string, limitGiven int) ([]SearchMatch, int, error) {
+func (f *Finder) Search(ctx context.Context, text string, limitGiven int) ([]SearchMatch, int, error) {
 	query := notescore.ParseQuery(text)
 	if query.IsEmpty() {
 		return []SearchMatch{}, 0, nil
 	}
 	limit := notescore.GetLimit(limitGiven)
-	paths, err := u.findPaths(ctx)
+	paths, err := f.findPaths(ctx)
 	if err != nil {
 		return nil, 0, err
 	}
-	refs, err := u.lookup.GetNotes(ctx, paths)
+	refs, err := f.lookup.GetNotes(ctx, paths)
 	if err != nil {
 		return nil, 0, err
 	}
-	matches, err := u.score(ctx, query, paths, refs)
+	matches, err := f.score(ctx, query, paths, refs)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -46,15 +46,15 @@ func (u *UseCase) Search(ctx context.Context, text string, limitGiven int) ([]Se
 	return matches, total, nil
 }
 
-func (u *UseCase) findPaths(ctx context.Context) ([]string, error) {
-	paths, err := u.lookup.ListPathsOfType(ctx, domain.TypeNote)
+func (f *Finder) findPaths(ctx context.Context) ([]string, error) {
+	paths, err := f.lookup.ListPathsOfType(ctx, domain.TypeNote)
 	if err == nil && len(paths) > 0 {
 		return paths, nil
 	}
-	return u.lookup.ListPathsOfType(ctx, "")
+	return f.lookup.ListPathsOfType(ctx, "")
 }
 
-func (u *UseCase) score(ctx context.Context, query notescore.Query, paths []string, refs map[string]domain.NoteRef) ([]SearchMatch, error) {
+func (f *Finder) score(ctx context.Context, query notescore.Query, paths []string, refs map[string]domain.NoteRef) ([]SearchMatch, error) {
 	var matches []SearchMatch
 	for _, path := range paths {
 		if err := ctx.Err(); err != nil {
@@ -64,7 +64,7 @@ func (u *UseCase) score(ctx context.Context, query notescore.Query, paths []stri
 		if ref, ok := refs[path]; ok && ref.Title != "" {
 			title = ref.Title
 		}
-		textScore, snippet, line := u.scoreText(ctx, query, path)
+		textScore, snippet, line := f.scoreText(ctx, query, path)
 		if score := query.ScoreName(title, path) + textScore; score > 0 {
 			matches = append(matches, SearchMatch{Path: path, Title: title, Snippet: snippet, Line: line, Score: score})
 		}
@@ -72,8 +72,8 @@ func (u *UseCase) score(ctx context.Context, query notescore.Query, paths []stri
 	return matches, nil
 }
 
-func (u *UseCase) scoreText(ctx context.Context, query notescore.Query, path string) (score int, snippet string, line int) {
-	data, stat, err := u.reader.Read(ctx, path)
+func (f *Finder) scoreText(ctx context.Context, query notescore.Query, path string) (score int, snippet string, line int) {
+	data, stat, err := f.reader.Read(ctx, path)
 	if err != nil {
 		return 0, "", 0
 	}
