@@ -37,7 +37,7 @@ func openDocument(t *testing.T, raw string) *markdown.Document {
 // the block comes out of a write as the bytes it went in as.
 func TestWritingOneKeyPreservesTheRestOfTheBlockAsItWas(t *testing.T) {
 	doc := openDocument(t, block)
-	if err := doc.SetList("fields", []string{"Height", "Shoulder height", "Weight"}); err != nil {
+	if err := doc.Frontmatter().SetList("fields", []string{"Height", "Shoulder height", "Weight"}); err != nil {
 		t.Fatalf("set: %v", err)
 	}
 
@@ -63,13 +63,13 @@ func TestWritingOneKeyPreservesTheRestOfTheBlockAsItWas(t *testing.T) {
 // is not a name.
 func TestAListIsRead(t *testing.T) {
 	doc := openDocument(t, "---\nfields:\n  - Height\n  - 12\n  - Weight\n---\n")
-	got, found := doc.List("fields")
+	got, found := doc.Frontmatter().List("fields")
 	if !found || !slices.Equal(got, []string{"Height", "Weight"}) {
 		t.Errorf("list = %v, %v", got, found)
 	}
 
 	doc = openDocument(t, "---\nfields: Height\n---\n")
-	if got, found := doc.List("fields"); found || got != nil {
+	if got, found := doc.Frontmatter().List("fields"); found || got != nil {
 		t.Errorf("a key holding no list came back as one: %v", got)
 	}
 }
@@ -78,7 +78,7 @@ func TestAListIsRead(t *testing.T) {
 // survives a write keeps its original spelling.
 func TestANamePreservesTheWayItWasSaved(t *testing.T) {
 	doc := openDocument(t, "---\nfields:\n  - \"Height\"\n  - 'Weight'\n---\n")
-	if err := doc.SetList("fields", []string{"Height", "Weight", "Life span"}); err != nil {
+	if err := doc.Frontmatter().SetList("fields", []string{"Height", "Weight", "Life span"}); err != nil {
 		t.Fatalf("set: %v", err)
 	}
 
@@ -92,7 +92,7 @@ func TestANamePreservesTheWayItWasSaved(t *testing.T) {
 // takes it away again.
 func TestAKeyArrivesAndPreserves(t *testing.T) {
 	doc := openDocument(t, "---\nid: 01J8F3K2M9QRSTVWXYZ012\n---\n\n# Entropy\n")
-	if err := doc.SetList("fields", []string{"Height"}); err != nil {
+	if err := doc.Frontmatter().SetList("fields", []string{"Height"}); err != nil {
 		t.Fatalf("set: %v", err)
 	}
 	want := "---\nid: 01J8F3K2M9QRSTVWXYZ012\nfields:\n  - Height\n---\n\n# Entropy\n"
@@ -100,7 +100,7 @@ func TestAKeyArrivesAndPreserves(t *testing.T) {
 		t.Errorf("wrote\n%q\nwant\n%q", got, want)
 	}
 
-	if err := doc.SetList("fields", nil); err != nil {
+	if err := doc.Frontmatter().SetList("fields", nil); err != nil {
 		t.Fatalf("unset: %v", err)
 	}
 	want = "---\nid: 01J8F3K2M9QRSTVWXYZ012\n---\n\n# Entropy\n"
@@ -112,7 +112,7 @@ func TestAKeyArrivesAndPreserves(t *testing.T) {
 // A scalar key is written the same way, and an empty value takes it away.
 func TestAScalarKeyIsSaved(t *testing.T) {
 	doc := openDocument(t, "---\nid: 01J8F3K2M9QRSTVWXYZ012\nmine: keep me verbatim\n---\n")
-	if err := doc.SetScalar("type", "sample"); err != nil {
+	if err := doc.Frontmatter().SetScalar("type", "sample"); err != nil {
 		t.Fatalf("set: %v", err)
 	}
 	want := "---\nid: 01J8F3K2M9QRSTVWXYZ012\nmine: keep me verbatim\ntype: sample\n---\n"
@@ -120,7 +120,7 @@ func TestAScalarKeyIsSaved(t *testing.T) {
 		t.Errorf("wrote\n%q\nwant\n%q", got, want)
 	}
 
-	if err := doc.SetScalar("type", ""); err != nil {
+	if err := doc.Frontmatter().SetScalar("type", ""); err != nil {
 		t.Fatalf("unset: %v", err)
 	}
 	if got := string(doc.Bytes()); strings.Contains(got, "type") {
@@ -131,7 +131,7 @@ func TestAScalarKeyIsSaved(t *testing.T) {
 // A file written with \r\n keeps it, line for line.
 func TestAKeyConsumesTheFilesOwnLineEnding(t *testing.T) {
 	doc := openDocument(t, strings.ReplaceAll(block, "\n", "\r\n"))
-	if err := doc.SetList("fields", []string{"Height", "Life span"}); err != nil {
+	if err := doc.Frontmatter().SetList("fields", []string{"Height", "Life span"}); err != nil {
 		t.Fatalf("set: %v", err)
 	}
 
@@ -148,10 +148,10 @@ func TestAKeyConsumesTheFilesOwnLineEnding(t *testing.T) {
 // of all of them, so nothing in it is changed.
 func TestAnInlineBlockIsRefused(t *testing.T) {
 	doc := openDocument(t, "---\n{type: form, fields: [Height]}\n---\n")
-	if err := doc.SetList("fields", []string{"Height", "Weight"}); !errors.Is(err, markdown.ErrInline) {
+	if err := doc.Frontmatter().SetList("fields", []string{"Height", "Weight"}); !errors.Is(err, markdown.ErrInline) {
 		t.Errorf("set = %v, want it rejected", err)
 	}
-	if err := doc.SetScalar("type", "sample"); !errors.Is(err, markdown.ErrInline) {
+	if err := doc.Frontmatter().SetScalar("type", "sample"); !errors.Is(err, markdown.ErrInline) {
 		t.Errorf("set = %v, want it rejected", err)
 	}
 }

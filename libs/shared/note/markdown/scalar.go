@@ -10,48 +10,48 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-func (d *Document) findScalarSpan(node *yaml.Node) (start, end int, ok bool) {
-	start, ok = d.readScalarStart(node)
+func (y *yamlBlock) findScalarSpan(node *yaml.Node) (start, end int, ok bool) {
+	start, ok = y.readScalarStart(node)
 	if !ok {
 		return 0, 0, false
 	}
-	end, ok = d.findScalarEnd(node, start)
+	end, ok = y.findScalarEnd(node, start)
 	if !ok {
 		return 0, 0, false
 	}
-	if !isValidScalarSpan(d.front, start, end, node.Value) {
+	if !isValidScalarSpan(y.text, start, end, node.Value) {
 		return 0, 0, false
 	}
 	return start, end, true
 }
 
-func (d *Document) readScalarStart(node *yaml.Node) (int, bool) {
+func (y *yamlBlock) readScalarStart(node *yaml.Node) (int, bool) {
 	if node.Kind != yaml.ScalarNode {
 		return 0, false
 	}
-	lines := getLineOffsets(d.front)
+	lines := getLineOffsets(y.text)
 	if node.Line < 1 || node.Line >= len(lines) || node.Column < 1 {
 		return 0, false
 	}
-	start := getColumnOffset(d.front, lines, node.Line, node.Column)
-	if start >= len(d.front) {
+	start := getColumnOffset(y.text, lines, node.Line, node.Column)
+	if start >= len(y.text) {
 		return 0, false
 	}
 	return start, true
 }
 
-func (d *Document) findScalarEnd(node *yaml.Node, start int) (int, bool) {
+func (y *yamlBlock) findScalarEnd(node *yaml.Node, start int) (int, bool) {
 	switch {
 	case node.Style == 0:
 		end := start + len(node.Value)
-		if end > len(d.front) || string(d.front[start:end]) != node.Value {
+		if end > len(y.text) || string(y.text[start:end]) != node.Value {
 			return 0, false
 		}
 		return end, true
 	case node.Style&yaml.SingleQuotedStyle != 0:
-		return findQuotedEnd(d.front, start, '\'')
+		return findQuotedEnd(y.text, start, '\'')
 	case node.Style&yaml.DoubleQuotedStyle != 0:
-		return findQuotedEnd(d.front, start, '"')
+		return findQuotedEnd(y.text, start, '"')
 	default:
 		return 0, false
 	}

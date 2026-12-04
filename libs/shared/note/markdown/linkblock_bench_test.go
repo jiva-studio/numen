@@ -29,7 +29,7 @@ func BenchmarkLinkBlock(b *testing.B) {
 				if err != nil {
 					b.Fatal(err)
 				}
-				if err := doc.AddLink(domain.Link{Target: domain.ParseAddress("[[Fresh]]"), Role: domain.LinkRole("parent")}); err != nil {
+				if err := doc.Links().Add(domain.Link{Target: domain.ParseAddress("[[Fresh]]"), Role: domain.LinkRole("parent")}); err != nil {
 					b.Fatal(err)
 				}
 			}
@@ -41,7 +41,7 @@ func BenchmarkLinkBlock(b *testing.B) {
 				if err != nil {
 					b.Fatal(err)
 				}
-				if _, err := doc.UpdateLink(target, domain.Link{Role: domain.LinkRole("parent"), Note: "changed"}); err != nil {
+				if _, err := doc.Links().Update(target, domain.Link{Role: domain.LinkRole("parent"), Note: "changed"}); err != nil {
 					b.Fatal(err)
 				}
 			}
@@ -53,7 +53,7 @@ func BenchmarkLinkBlock(b *testing.B) {
 				if err != nil {
 					b.Fatal(err)
 				}
-				if _, err := doc.RemoveLink(domain.LinkKey{Target: target}); err != nil {
+				if _, err := doc.Links().Remove(domain.LinkKey{Target: target}); err != nil {
 					b.Fatal(err)
 				}
 			}

@@ -124,7 +124,7 @@ func TestWriteFrontmatterAddsABlockToANoteWithoutFrontmatter(t *testing.T) {
 		t.Fatalf("Execute returned %+v (%v), want one written note", written, err)
 	}
 	body := c.read(t, "Plain.md")
-	if names, _ := readKeys(t, body).List("tags"); !slices.Equal(names, []string{"river"}) || !strings.HasSuffix(body, "# Plain\n\nJust prose.\n") {
+	if names, _ := readKeys(t, body).Frontmatter().List("tags"); !slices.Equal(names, []string{"river"}) || !strings.HasSuffix(body, "# Plain\n\nJust prose.\n") {
 		t.Errorf("the note is %q, want the tag in a block and the prose kept", body)
 	}
 }
@@ -180,7 +180,7 @@ func TestWriteFrontmatterWritesANoteWhoseBaselineIsTheStateOnDisk(t *testing.T) 
 	if err != nil || len(written) != 1 || written[0].Err != nil {
 		t.Fatalf("Execute returned %+v (%v), want one written note", written, err)
 	}
-	if title, _ := readKeys(t, c.read(t, "River.md")).GetTitle(); title != "Rivers" {
+	if title, _ := readKeys(t, c.read(t, "River.md")).Frontmatter().GetTitle(); title != "Rivers" {
 		t.Errorf("the title is %q, want Rivers", title)
 	}
 }
@@ -205,7 +205,7 @@ func TestAFailedWriteFrontmatterCostsTheOtherNotesNothing(t *testing.T) {
 		t.Error("a note that is not there was written")
 	}
 	for _, path := range []string{"River.md", "Lake.md"} {
-		if names, _ := readKeys(t, c.read(t, path)).List("tags"); len(names) == 0 {
+		if names, _ := readKeys(t, c.read(t, path)).Frontmatter().List("tags"); len(names) == 0 {
 			t.Errorf("%s has no tag after the call", path)
 		}
 	}

@@ -17,7 +17,7 @@ func TestAWritePreservingUnreadableFrontmatterIsRefused(t *testing.T) {
 			if err != nil {
 				t.Fatalf("open: %v", err)
 			}
-			if err := d.SetTitle("New"); !errors.Is(err, ErrUnreadable) {
+			if err := d.Frontmatter().SetTitle("New"); !errors.Is(err, ErrUnreadable) {
 				t.Errorf("want ErrUnreadable, got %v", err)
 			}
 			if got := string(d.Bytes()); got != raw {

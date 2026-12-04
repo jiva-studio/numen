@@ -114,18 +114,18 @@ func (u Create) make(ctx context.Context, v domain.Vault, kind domain.NoteType, 
 		return CreateNoteResult{}, err
 	}
 	// gomutants:disable-next-line BRANCH_IF reason="Freshly created document frontmatter always accepts SetScalar."
-	if err := doc.SetScalar(typeKey, string(kind)); err != nil {
+	if err := doc.Frontmatter().SetScalar(typeKey, string(kind)); err != nil {
 		return CreateNoteResult{}, err
 	}
 	// gomutants:disable-next-line BRANCH_IF reason="Freshly created document frontmatter always accepts SetList."
-	if err := doc.SetList(fieldsKey, in.Fields); err != nil {
+	if err := doc.Frontmatter().SetList(fieldsKey, in.Fields); err != nil {
 		return CreateNoteResult{}, err
 	}
 	// A note is shown by its `title`, else by its filename, so the key is
 	// written only where the filename cannot carry the whole name.
 	if !exact {
 		// gomutants:disable-next-line BRANCH_IF reason="Freshly created document frontmatter always accepts SetTitle."
-		if err := doc.SetTitle(title); err != nil {
+		if err := doc.Frontmatter().SetTitle(title); err != nil {
 			return CreateNoteResult{}, err
 		}
 	}

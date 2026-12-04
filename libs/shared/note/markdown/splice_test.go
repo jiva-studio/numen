@@ -18,7 +18,7 @@ func TestBytesBelongingToNoKeySurviveAWrite(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	if err := d.SetTitle("New"); err != nil {
+	if err := d.Frontmatter().SetTitle("New"); err != nil {
 		t.Fatalf("set title: %v", err)
 	}
 

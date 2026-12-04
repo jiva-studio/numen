@@ -24,7 +24,7 @@ func TestLinksThatAreNotABlockSequenceAreRefused(t *testing.T) {
 			if err != nil {
 				t.Fatalf("open: %v", err)
 			}
-			err = d.AddLink(domain.Link{Target: domain.ParseAddress("P"), Role: domain.RoleRef, Type: "preset"})
+			err = d.Links().Add(domain.Link{Target: domain.ParseAddress("P"), Role: domain.RoleRef, Type: "preset"})
 			if !errors.Is(err, ErrInline) {
 				t.Errorf("want ErrInline, got %v", err)
 			}
@@ -41,7 +41,7 @@ func TestAnEmptyLinksKeyConsumesTheFirstEntry(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	if err := d.AddLink(domain.Link{
+	if err := d.Links().Add(domain.Link{
 		Target: domain.ParseAddress("P"), Role: domain.RoleRef, Type: "preset",
 	}); err != nil {
 		t.Fatalf("add: %v", err)
@@ -61,7 +61,7 @@ func TestAddAndUpdateLinkWithLabelAndRole(t *testing.T) {
 	}
 
 	// 1. Add child link with label "one"
-	if err := doc.AddLink(domain.Link{
+	if err := doc.Links().Add(domain.Link{
 		Target: domain.ParseAddress("Q"),
 		Role:   domain.RoleChild,
 		Label:  "one",
@@ -74,7 +74,7 @@ func TestAddAndUpdateLinkWithLabelAndRole(t *testing.T) {
 	}
 
 	// 2. Update existing link to have label "two" and role "jump"
-	if err := doc.AddLink(domain.Link{
+	if err := doc.Links().Add(domain.Link{
 		Target: domain.ParseAddress("Q"),
 		Role:   domain.RoleJump,
 		Label:  "two",
@@ -87,7 +87,7 @@ func TestAddAndUpdateLinkWithLabelAndRole(t *testing.T) {
 	}
 
 	// 3. Remove link
-	if _, err := doc.RemoveLink(domain.LinkKey{Target: domain.ParseAddress("Q"), Role: domain.RoleJump}); err != nil {
+	if _, err := doc.Links().Remove(domain.LinkKey{Target: domain.ParseAddress("Q"), Role: domain.RoleJump}); err != nil {
 		t.Fatalf("remove link: %v", err)
 	}
 	parsed = Parse(domain.FileStat{Path: "Bhagavad-gita.md"}, doc.Bytes())
@@ -104,7 +104,7 @@ func TestAKeyAfterLinksSurvivesAnEditWithATrailingComment(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	if err := doc.AddLink(domain.Link{Target: domain.ParseAddress("B"), Role: domain.RoleRef}); err != nil {
+	if err := doc.Links().Add(domain.Link{Target: domain.ParseAddress("B"), Role: domain.RoleRef}); err != nil {
 		t.Fatalf("add link: %v", err)
 	}
 
@@ -126,7 +126,7 @@ func TestAddLinkWithComplexLabelContainingColonsAndQuotes(t *testing.T) {
 	}
 
 	complexLabel := "Part 1: The Creation: Section A (with \"quotes\" & symbols 🚀)"
-	if err := doc.AddLink(domain.Link{
+	if err := doc.Links().Add(domain.Link{
 		Target: domain.ParseAddress("Canto1"),
 		Role:   domain.RoleChild,
 		Label:  complexLabel,

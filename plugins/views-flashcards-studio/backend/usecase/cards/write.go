@@ -111,8 +111,8 @@ func (u Write) WriteCardModel(
 		}
 		// A card model already declaring these, in this order, keeps the bytes the
 		// person wrote them as.
-		if declared, _ := doc.List(fieldsKey); !slices.Equal(declared, fields) {
-			return doc.SetList(fieldsKey, fields)
+		if declared, _ := doc.Frontmatter().List(fieldsKey); !slices.Equal(declared, fields) {
+			return doc.Frontmatter().SetList(fieldsKey, fields)
 		}
 		return nil
 	})
