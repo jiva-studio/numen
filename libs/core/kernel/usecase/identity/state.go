@@ -15,6 +15,8 @@ import (
 )
 
 // records keeps the identity of this device: the record in the key store and the device chain in its file.
+// An adoption writes the chain before the record. An adoption interrupted between the two writes leaves a newer chain with the
+// record of before; an active device holds the keys of the latest epoch, so reading takes the keys the chain wrapped for the device.
 type records struct {
 	keys   pluginport.KeyStore
 	chains ChainStore
@@ -89,8 +91,6 @@ func (r records) readStoredState(ctx context.Context) (identitylib.State, error)
 	return r.takeChainKeys(ctx, state)
 }
 
-// takeChainKeys finishes an adoption interrupted after the chain write and before the record write: an active device holds the keys
-// of the latest epoch, so a record with older keys takes the ones the chain wrapped for the device.
 func (r records) takeChainKeys(ctx context.Context, state identitylib.State) (identitylib.State, error) {
 	if state.Status != identitylib.StatusActive {
 		return state, nil
