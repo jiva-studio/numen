@@ -48,11 +48,11 @@ func TestTheCrashOfAnEarlierRunIsLoggedBeforeTheVaultOpens(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	displayed, err := openInstallation(t.Context(), cfg, services, "one", &windowFrame{})
+	installation, err := openEditor(t.Context(), cfg, services, "one", &windowFrame{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := displayed.opened.Close(); err != nil {
+	if err := installation.Close(); err != nil {
 		t.Fatal(err)
 	}
 

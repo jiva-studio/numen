@@ -14,12 +14,12 @@ type IndexSessions struct {
 	worker *indexing.Worker
 }
 
-// NewIndexSessions returns the sessions of the worker.
+// NewIndexSessions returns the sessions over one worker, which every vault the window shows shares.
 func NewIndexSessions(worker *indexing.Worker) IndexSessions {
 	return IndexSessions{worker: worker}
 }
 
-// OpenIndexSession opens the indexing of v.
+// OpenIndexSession directs the writes committed from now on to v; its run lasts until its context ends.
 func (s IndexSessions) OpenIndexSession(v domain.Vault) windowsession.IndexSession {
 	run, reportVersionsChanged := s.worker.OpenSession(v)
 	return windowsession.IndexSession{

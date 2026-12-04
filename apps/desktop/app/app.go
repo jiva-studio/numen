@@ -220,23 +220,31 @@ func openInstallation(
 	if err != nil {
 		return shownInstallation{}, err
 	}
-	toShow, err := cfg.OpenVaultToShow()
+	opened, err := openEditor(ctx, cfg, services, vault, frame)
 	if err != nil {
 		return shownInstallation{}, err
 	}
+	return shownInstallation{pages: pages, opened: opened}, nil
+}
+
+// openEditor picks the vault to show and writes the crash of an earlier run into the log before it opens the
+// editor on that vault.
+func openEditor(
+	ctx context.Context, cfg container.Config, services platform.Installation, vault string, frame editor.Frame,
+) (*editor.Installation, error) {
+	toShow, err := cfg.OpenVaultToShow()
+	if err != nil {
+		return nil, err
+	}
 	first, err := toShow.Execute(vault)
 	if err != nil {
-		return shownInstallation{}, err
+		return nil, err
 	}
 	crash := cfg.OpenCrashReport(services.Resources)
 	if err := crash.Report.Execute(); err != nil {
 		crash.HandleError(err)
 	}
-	opened, err := cfg.OpenEditor(services.Execution, services.Preferences, services.Endpoints, services.Resources, ctx, container.WindowRequest{Vault: first, Out: os.Stdout, Frame: frame})
-	if err != nil {
-		return shownInstallation{}, err
-	}
-	return shownInstallation{pages: pages, opened: opened}, nil
+	return cfg.OpenEditor(services.Execution, services.Preferences, services.Endpoints, services.Resources, ctx, container.WindowRequest{Vault: first, Out: os.Stdout, Frame: frame})
 }
 
 func makeApplication(
