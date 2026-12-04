@@ -434,6 +434,23 @@
       "target": "extractable-requirements"
     },
     {
+      "name": "go/gomod-replace",
+      "paths": [
+        "**/go.mod",
+        "go.work"
+      ],
+      "tags": [
+        "structure",
+        "go",
+        "core",
+        "library",
+        "fast"
+      ],
+      "selftest": "structure/go/gomod-replace/check_test.go",
+      "runner": "go",
+      "target": "gomod-replace"
+    },
+    {
       "name": "go/handler-clock",
       "paths": [
         "plugins/*/backend/wire/**",
