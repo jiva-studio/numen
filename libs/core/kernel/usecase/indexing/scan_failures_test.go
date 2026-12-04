@@ -13,6 +13,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -378,7 +379,7 @@ func TestAWalkWaitingForItsTurnStopsWhenCanceled(t *testing.T) {
 	target := newBlockedWalk()
 	readers := blockedWalks{reader: target}
 	db := openIndex(t)
-	v := domain.Vault{ID: "one", Path: t.TempDir()}
+	v := vaulttest.NewVault(t, nil)
 
 	first := scanner(readers, db)
 	isDone := make(chan error, 1)

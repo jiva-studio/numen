@@ -69,7 +69,7 @@ func searchNotes(t *testing.T, db *scanIndex, v domain.Vault, query string) []st
 }
 
 func scanner(readers vaultport.VaultReaders, db *scanIndex) indexing.Scan {
-	scan := indexing.NewScan(readers, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), db.Sources())
+	scan := indexing.NewScan(vaultreader.IdentifiedReaders{Readers: readers}, db.Vaults(), db.Notes(), db.NoteQueries(), db.Maintenance(), db.Sources())
 	scan.Walks = &db.walks
 	return scan
 }
@@ -639,7 +639,7 @@ func TestNewestNotesAreIndexedFirst(t *testing.T) {
 	// Checks the order in which notes reach the index: the index contents
 	// part-way through are whole groups, which does not show the order.
 	content := &groupedWrites{}
-	scan := indexing.NewScan(readers, db.Vaults(), content, db.NoteQueries(), db.Maintenance(), db.Sources())
+	scan := indexing.NewScan(vaultreader.IdentifiedReaders{Readers: readers}, db.Vaults(), content, db.NoteQueries(), db.Maintenance(), db.Sources())
 	scan.Walks = &db.walks
 	if _, err := scan.Execute(ctx, v); err != nil {
 		t.Fatal(err)
