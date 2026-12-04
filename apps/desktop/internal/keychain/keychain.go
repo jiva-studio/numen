@@ -118,8 +118,11 @@ func (s *Store) moveFromFile(ctx context.Context, name string, errNoKey error) (
 		return "", err
 	}
 	_, err = await(ctx, func() (struct{}, error) { return struct{}{}, s.getBackend().Set(name, key) })
-	if err == nil {
-		_ = s.removeStaleCopy(ctx, name)
+	if err = mapError(name, err); err != nil {
+		return "", err
+	}
+	if err := s.removeStaleCopy(ctx, name); err != nil {
+		return "", err
 	}
 	return key, nil
 }
