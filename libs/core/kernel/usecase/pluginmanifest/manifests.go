@@ -228,7 +228,7 @@ func (m Manifests) ListSearchFunctions() []searchquery.Function {
 func (m Manifests) ListReaderTypes() []domain.ContentType {
 	var found []domain.ContentType
 	for _, plugin := range m.listUncontestedPlugins() {
-		for _, handler := range plugin.Manifest.ListContentHandlers() {
+		for _, handler := range plugin.Manifest.Contributes.Readers.ListContentHandlers(plugin.Manifest.ID) {
 			found = append(found, handler.Type)
 		}
 	}
