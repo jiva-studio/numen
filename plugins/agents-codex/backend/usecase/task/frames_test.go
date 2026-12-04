@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -17,6 +16,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/agents-codex/backend/domain/settings"
 	"github.com/jiva-studio/numen/plugins/agents-codex/backend/internal/adapter/tempdir"
+	"github.com/jiva-studio/numen/plugins/agents-codex/backend/usecase/runs"
 )
 
 func TestConstantsAndFailureMessages(t *testing.T) {
@@ -250,104 +250,24 @@ func (noopServer) Serve(context.Context, []*tools.ToolInfo, Invoke) (ServedTools
 	return nil, nil
 }
 
-func TestRunnerBeginCloseAndDirLifecycle(t *testing.T) {
+func TestRunnerNewDependenciesAndReadFailure(t *testing.T) {
 	validDeps := Dependencies{
 		Settings: &settings.Settings{}, Finder: noopFinder{}, Commands: noopCommands{},
-		Launcher: noopLauncher{}, ToolServer: noopServer{}, TempDirs: tempdir.Folders{Pattern: "numen-codex-tasks-*"},
+		Launcher: noopLauncher{}, ToolServer: noopServer{}, Runs: runs.New(tempdir.Folders{Pattern: "numen-codex-tasks-*"}),
 	}
 	for name, mutate := range map[string]func(*Dependencies){
-		"no settings":     func(d *Dependencies) { d.Settings = nil },
-		"no finder":       func(d *Dependencies) { d.Finder = nil },
-		"no commands":     func(d *Dependencies) { d.Commands = nil },
-		"no launcher":     func(d *Dependencies) { d.Launcher = nil },
-		"no tool server":  func(d *Dependencies) { d.ToolServer = nil },
-		"no temp folders": func(d *Dependencies) { d.TempDirs = nil },
+		"no settings":    func(d *Dependencies) { d.Settings = nil },
+		"no finder":      func(d *Dependencies) { d.Finder = nil },
+		"no commands":    func(d *Dependencies) { d.Commands = nil },
+		"no launcher":    func(d *Dependencies) { d.Launcher = nil },
+		"no tool server": func(d *Dependencies) { d.ToolServer = nil },
+		"no runs":        func(d *Dependencies) { d.Runs = nil },
 	} {
 		deps := validDeps
 		mutate(&deps)
 		if _, err := New(deps); err == nil {
 			t.Errorf("%s: New accepted missing dependency", name)
 		}
-	}
-
-	r, err := New(validDeps)
-	if err != nil || r.nextRun != 0 {
-		t.Fatalf("New = (%v, %v), nextRun = %d", r, err, r.nextRun)
-	}
-
-	ctx1, end1, err := r.begin(t.Context())
-	if err != nil || r.nextRun != 1 || len(r.cancels) != 1 {
-		t.Fatalf("begin 1: err=%v nextRun=%d cancels=%d", err, r.nextRun, len(r.cancels))
-	}
-	end1()
-	if ctx1.Err() == nil || len(r.cancels) != 0 {
-		t.Errorf("after end1: ctxErr=%v cancels=%d", ctx1.Err(), len(r.cancels))
-	}
-
-	// getDir creates and reuses one temp directory, and Close removes it.
-	dir1, err := r.getDir()
-	if err != nil || dir1 == "" {
-		t.Fatalf("getDir 1 = %q, %v", dir1, err)
-	}
-	dir2, err := r.getDir()
-	if err != nil || dir2 != dir1 {
-		t.Fatalf("getDir 2 = %q, %v, want %q", dir2, err, dir1)
-	}
-
-	// Start two concurrent runs and verify Close cancels both and waits for them.
-	runA, endA, err := r.begin(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	runB, endB, err := r.begin(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	go func() {
-		<-runA.Done()
-		endA()
-	}()
-	go func() {
-		<-runB.Done()
-		endB()
-	}()
-
-	cleanSentinel := errors.New("clean failed")
-	r.cleanErrs = cleanSentinel
-	if err := r.Close(); !errors.Is(err, cleanSentinel) {
-		t.Errorf("first Close = %v, want %v", err, cleanSentinel)
-	}
-	if _, err := os.Stat(dir1); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("dir %q still exists after Close: %v", dir1, err)
-	}
-	// Second Close returns nil immediately.
-	if err := r.Close(); err != nil {
-		t.Errorf("second Close = %v, want nil", err)
-	}
-	if _, _, err := r.begin(t.Context()); !errors.Is(err, errClosed) {
-		t.Errorf("begin after Close = %v, want errClosed", err)
-	}
-
-	// Close reports an error when os.RemoveAll fails (e.g. "." cannot be removed).
-	r2, err := New(validDeps)
-	if err != nil {
-		t.Fatal(err)
-	}
-	r2.dir = "."
-	if err := r2.Close(); err == nil {
-		t.Error("Close with dir='.' succeeded, want error")
-	}
-
-	// getDir reports an error when TMPDIR does not exist.
-	r3, err := New(validDeps)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, env := range []string{"TMPDIR", "TMP", "TEMP"} {
-		t.Setenv(env, "/dev/null/nonexistent")
-	}
-	if _, err := r3.getDir(); err == nil {
-		t.Error("getDir with invalid TMPDIR succeeded, want error")
 	}
 
 	// readFailure preserves TryNext and Stop errors and wraps others into StopError.

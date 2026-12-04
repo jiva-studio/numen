@@ -6,7 +6,6 @@ import (
 	"bufio"
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"maps"
 	"slices"
@@ -20,7 +19,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/agents-codex/backend/codexevent"
 	"github.com/jiva-studio/numen/plugins/agents-codex/backend/domain/settings"
-	"github.com/jiva-studio/numen/plugins/agents-codex/backend/ports"
 )
 
 const (
@@ -31,7 +29,6 @@ const (
 )
 
 var (
-	errClosed        = errors.New("the plugin is stopping")
 	errNotInstalled  = errors.New("codex is not installed")
 	errNoOutput      = errors.New("the program ended without output")
 	errEmptyResponse = errors.New("the program ended the answer with no text")
@@ -45,36 +42,22 @@ type Dependencies struct {
 	Launcher   Launcher
 	Tools      Tools
 	ToolServer ToolServer
-	TempDirs   ports.TempDirs
+	Runs       Runs
 }
 
-// Runner starts the program for each task and answer, and keeps the thread of each conversation. The
-// tasks of a Runner run in a folder of its own, which Close removes; Close also returns the failures to
-// stop serving the tools of a task.
+// Runner starts the program for each task and answer, and keeps the thread of each conversation.
 type Runner struct {
 	deps    Dependencies
 	threads sessions
-
-	mu        sync.Mutex
-	running   sync.WaitGroup
-	cancels   map[uint64]context.CancelFunc
-	nextRun   uint64
-	isClosed  bool
-	dir       string
-	cleanErrs error
 }
 
 // New creates a Runner, and refuses dependencies that are missing.
 func New(deps Dependencies) (*Runner, error) {
 	if deps.Settings == nil || deps.Finder == nil || deps.Commands == nil || deps.Launcher == nil || deps.ToolServer == nil ||
-		deps.TempDirs == nil {
+		deps.Runs == nil {
 		return nil, errors.New("task: every dependency but the tools is required")
 	}
-	return &Runner{
-		deps: deps, threads: sessions{mu: sync.Mutex{}, byKey: nil, order: nil},
-		mu: sync.Mutex{}, running: sync.WaitGroup{}, cancels: map[uint64]context.CancelFunc{}, nextRun: 0,
-		isClosed: false, dir: "", cleanErrs: nil,
-	}, nil
+	return &Runner{deps: deps, threads: sessions{mu: sync.Mutex{}, byKey: nil, order: nil}}, nil
 }
 
 var _ contract.Runner = (*Runner)(nil)
@@ -99,7 +82,7 @@ func (r *Runner) RunTask(
 	if program == "" {
 		return nil, connection.NewTryNextError(connection.ReasonUnavailable, 0)
 	}
-	runCtx, end, err := r.begin(ctx)
+	runCtx, end, err := r.deps.Runs.Begin(ctx)
 	if err != nil {
 		return nil, connection.NewStopError(connection.ReasonUnavailable)
 	}
@@ -150,11 +133,7 @@ func (r *Runner) releaseTools(ctx context.Context, served ServedTools) {
 	if served == nil {
 		return
 	}
-	if err := served.Close(context.WithoutCancel(ctx)); err != nil {
-		r.mu.Lock()
-		defer r.mu.Unlock()
-		r.cleanErrs = errors.Join(r.cleanErrs, err)
-	}
+	r.deps.Runs.KeepError(served.Close(context.WithoutCancel(ctx)))
 }
 
 func endTask(ctx, runCtx context.Context, frames *turn, reason string, err error) (*contract.TaskDone, error) {
@@ -192,7 +171,7 @@ func (r *Runner) makeTaskCommand(spec Spec, served ServedTools) (Command, error)
 	if served == nil {
 		return r.deps.Commands.MakeAnswerCommand(spec)
 	}
-	dir, err := r.getDir()
+	dir, err := r.deps.Runs.GetDir()
 	if err != nil {
 		return Command{}, err
 	}
@@ -209,7 +188,7 @@ func (r *Runner) Answer(ctx context.Context, call connection.Call, instructions,
 	if program == "" {
 		return "", errNotInstalled
 	}
-	runCtx, end, err := r.begin(ctx)
+	runCtx, end, err := r.deps.Runs.Begin(ctx)
 	if err != nil {
 		return "", err
 	}
@@ -349,62 +328,10 @@ func (r *Runner) listTools(ctx context.Context) ([]*tools.ToolInfo, error) {
 	return listed.Tools, nil
 }
 
-func (r *Runner) begin(ctx context.Context) (context.Context, func(), error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.isClosed {
-		return nil, nil, errClosed
-	}
-	r.running.Add(1)
-	runCtx, cancel := context.WithCancel(ctx)
-	r.nextRun++
-	run := r.nextRun
-	r.cancels[run] = cancel
-	return runCtx, func() {
-		r.mu.Lock()
-		delete(r.cancels, run)
-		r.mu.Unlock()
-		cancel()
-		r.running.Done()
-	}, nil
-}
-
-func (r *Runner) getDir() (string, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.dir == "" {
-		dir, err := r.deps.TempDirs.Create()
-		if err != nil {
-			return "", fmt.Errorf("create the folder the program runs in: %w", err)
-		}
-		r.dir = dir
-	}
-	return r.dir, nil
-}
-
 // Close ends every run, waits for it, refuses further runs and removes the folder of the tasks. It returns
 // the failures to stop serving the tools of the tasks.
 func (r *Runner) Close() error {
-	r.mu.Lock()
-	if r.isClosed {
-		r.mu.Unlock()
-		return nil
-	}
-	r.isClosed = true
-	for _, cancel := range r.cancels {
-		cancel()
-	}
-	r.mu.Unlock()
-	r.running.Wait()
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.dir == "" {
-		return r.cleanErrs
-	}
-	if err := r.deps.TempDirs.Remove(r.dir); err != nil {
-		return errors.Join(r.cleanErrs, fmt.Errorf("remove the folder of the tasks: %w", err))
-	}
-	return r.cleanErrs
+	return r.deps.Runs.Close()
 }
 
 func readFailure(ctx context.Context, err error) error {
