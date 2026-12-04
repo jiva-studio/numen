@@ -20,9 +20,13 @@ import {
   ProfileSchema,
 } from './index'
 
-const RERANK_OPERATION_FILE = fileURLToPath(
-  new URL('../../../../../shared/rerank/operation.go', import.meta.url),
+const APP_SETTINGS_FILE = fileURLToPath(
+  new URL('../../../../../core/kernel/adapter/settings/app.json', import.meta.url),
 )
+
+interface DeclaredSettings {
+  readonly settings: readonly { readonly key: string; readonly operations?: readonly string[] }[]
+}
 
 interface Asked {
   readonly operation: string
@@ -97,9 +101,10 @@ describe('the llm contract', () => {
     await expect(embed(host, { texts: ['quay', 'jetty'] })).rejects.toThrow('1 vectors for 2 texts')
   })
 
-  it('names the rerank operation as rerank.Operation of libs/shared/rerank does', () => {
-    const declaration = readFileSync(RERANK_OPERATION_FILE, 'utf8').match(/const Operation = "([^"]+)"/)
-    expect(declaration?.[1]).toBe(OPERATION_RERANK)
+  it('names the rerank operation as the setting search.reranking of the core does', () => {
+    const declared = JSON.parse(readFileSync(APP_SETTINGS_FILE, 'utf8')) as DeclaredSettings
+    const reranking = declared.settings.find((setting) => setting.key === 'search.reranking')
+    expect(reranking?.operations).toStrictEqual([OPERATION_RERANK])
   })
 
   it('asks the profile in the background', async () => {
