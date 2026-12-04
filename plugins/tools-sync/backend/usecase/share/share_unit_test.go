@@ -185,6 +185,7 @@ func (f *stubRevisionFormat) VerifySignature(key, signature, message []byte) boo
 
 type stubShareOwner struct {
 	summaries     []domainshare.Summary
+	later         []domainshare.Summary
 	listErr       error
 	logs          map[string][]*domainshare.LogEntry
 	logChain      []byte
@@ -220,7 +221,11 @@ func (s *stubShareOwner) ListOwnedShares(_ context.Context) ([]domainshare.Summa
 	if s.listErr != nil {
 		return nil, s.listErr
 	}
-	return slices.Clone(s.summaries), nil
+	listed := slices.Clone(s.summaries)
+	if s.later != nil {
+		s.summaries, s.later = s.later, nil
+	}
+	return listed, nil
 }
 
 func (s *stubShareOwner) GetLog(_ context.Context, shareID []byte, sinceVersion uint64) (domainshare.LogPage, error) {

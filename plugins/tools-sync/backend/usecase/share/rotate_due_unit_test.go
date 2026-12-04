@@ -171,3 +171,22 @@ func TestRotateDueKey_AppendsNothingWhileTheChainsOfTheReadersCannotBeRead(t *te
 		t.Errorf("rotated = %v, error = %v, %d appends, want none", isRotated, err, env.shares.appendCalls)
 	}
 }
+
+func TestReadShares_TakesTheRotationMarkOfTheHeadItFollowed(t *testing.T) {
+	env := newShareEnv(t)
+	anna, _ := makeReaderAccount(t)
+	addActiveShareFixture(t, env, bytes.Repeat([]byte{0x61}, 16), "Food", [32]byte(bytes.Repeat([]byte{0x62}, 32)),
+		[]domainshare.Reader{newLogReader(anna, "Anna", time.Date(2026, 6, 15, 10, 0, 0, 0, time.UTC))}, domainshare.PhaseActive)
+	head := env.shares.summaries[0]
+	listedBefore := head
+	listedBefore.HeadVersion--
+	listedAfter := head
+	listedAfter.Rotation = domainshare.RotationMark{Epoch: 0, IsSet: true}
+	env.shares.summaries, env.shares.later = []domainshare.Summary{listedBefore}, []domainshare.Summary{listedAfter}
+
+	roots, err := NewReadShares(env.deps).Execute(t.Context(), unitShareVault)
+
+	if err != nil || len(roots) != 1 || !roots[0].IsRotationDue() {
+		t.Errorf("shares = %+v, error = %v, want the share due for a rotation: the mark of the head the log was followed to", roots, err)
+	}
+}
