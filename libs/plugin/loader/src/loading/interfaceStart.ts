@@ -35,9 +35,10 @@ async function startOnceKnown<Loaded>(
 /**
  * Starts the plugins of the window slots, all read at once and activated in the order of the list,
  * each after the one before it until INTERFACE_WAIT_MS has passed, and from then on without waiting
- * for a late one. A plugin whose manifest is read after INTERFACE_WAIT_MS starts once it is read,
- * outside `started`. Settles once they have all started or INTERFACE_WAIT_MS has passed, which
- * also covers telling them apart. The plugins that fill no slot of the window are left idle.
+ * for a late one. A plugin whose manifest is read after INTERFACE_WAIT_MS starts once it is read.
+ * Settles once they have all started or INTERFACE_WAIT_MS has passed, which also covers telling
+ * them apart; `started` settles once each has started or failed. The plugins that fill no slot of
+ * the window are left idle.
  */
 export async function startInterfacePlugins<Loaded>(
   deps: InterfaceStartDeps<Loaded>,
@@ -56,7 +57,8 @@ export async function startInterfacePlugins<Loaded>(
       if (!isLate) isLate = (await Promise.race([run, deadline.late])) === 'late'
     }
     for (const [index, id] of deps.ids.entries()) {
-      if (kinds[index] === 'late') void startOnceKnown(deps, id, answers[index] as Promise<boolean>)
+      const answer = answers[index] as Promise<boolean>
+      if (kinds[index] === 'late') runs.push(startOnceKnown(deps, id, answer))
     }
     const started = Promise.all(runs).then(() => undefined)
     await Promise.race([started, deadline.late])
