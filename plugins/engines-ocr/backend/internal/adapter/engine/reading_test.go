@@ -37,16 +37,16 @@ func BenchmarkRecognizePage(b *testing.B) {
 			rects[i] = image.Rect(10, 10+i*100, 500, 90+i*100)
 		}
 		return &Recognizer{
-			findRegions: partsOf(rects...),
-			body:        map[string]bool{"text": true},
-			head:        map[string]int{},
-			margin:      10,
-			read: func(image.Image) ([]read.RecResult, error) {
+			layout: partsOf(rects...),
+			body:   map[string]bool{"text": true},
+			head:   map[string]int{},
+			margin: 10,
+			lines: readLinesFunc(func(image.Image) ([]read.RecResult, error) {
 				time.Sleep(1 * time.Millisecond)
 				return []read.RecResult{
 					{Text: "what the page says", Score: 0.9, Box: [4]int{0, 0, 100, 20}},
 				}, nil
-			},
+			}),
 		}
 	}
 	ctx := b.Context()
@@ -90,12 +90,12 @@ func TestAPageNothingCouldBeReadOnIsAFailure(t *testing.T) {
 	broken := errors.New("the session is gone")
 
 	r := &Recognizer{
-		findRegions: partsOf(image.Rect(10, 10, 590, 400), image.Rect(10, 410, 590, 790)),
-		body:        map[string]bool{"text": true},
-		head:        map[string]int{},
-		read: func(image.Image) ([]read.RecResult, error) {
+		layout: partsOf(image.Rect(10, 10, 590, 400), image.Rect(10, 410, 590, 790)),
+		body:   map[string]bool{"text": true},
+		head:   map[string]int{},
+		lines: readLinesFunc(func(image.Image) ([]read.RecResult, error) {
 			return nil, broken
-		},
+		}),
 	}
 
 	if _, err := r.Recognize(t.Context(), page); !errors.Is(err, broken) {
@@ -108,15 +108,15 @@ func TestOnePartThatCouldNotBeReadPreservesTheRest(t *testing.T) {
 	var request atomic.Int32
 
 	r := &Recognizer{
-		findRegions: partsOf(image.Rect(10, 10, 590, 400), image.Rect(10, 410, 590, 790)),
-		body:        map[string]bool{"text": true},
-		head:        map[string]int{},
-		read: func(image.Image) ([]read.RecResult, error) {
+		layout: partsOf(image.Rect(10, 10, 590, 400), image.Rect(10, 410, 590, 790)),
+		body:   map[string]bool{"text": true},
+		head:   map[string]int{},
+		lines: readLinesFunc(func(image.Image) ([]read.RecResult, error) {
 			if request.Add(1) == 1 {
 				return nil, errors.New("the first part")
 			}
 			return []read.RecResult{{Text: "what the page says", Score: 0.9, Box: [4]int{0, 0, 100, 20}}}, nil
-		},
+		}),
 	}
 
 	blocks, err := r.Recognize(t.Context(), page)
@@ -132,14 +132,14 @@ func TestMultiRegionPreservesReadingOrder(t *testing.T) {
 	page := image.NewRGBA(image.Rect(0, 0, 600, 800))
 
 	r := &Recognizer{
-		findRegions: partsOf(
+		layout: partsOf(
 			image.Rect(10, 10, 590, 100),
 			image.Rect(10, 110, 590, 250),
 			image.Rect(10, 260, 590, 450),
 		),
 		body: map[string]bool{"text": true},
 		head: map[string]int{},
-		read: func(img image.Image) ([]read.RecResult, error) {
+		lines: readLinesFunc(func(img image.Image) ([]read.RecResult, error) {
 			h := img.Bounds().Dy()
 			switch {
 			case h < 120:
@@ -151,7 +151,7 @@ func TestMultiRegionPreservesReadingOrder(t *testing.T) {
 			default:
 				return []read.RecResult{{Text: "third section", Score: 0.9, Box: [4]int{0, 0, 100, 20}}}, nil
 			}
-		},
+		}),
 	}
 
 	blocks, err := r.Recognize(t.Context(), page)
@@ -175,12 +175,12 @@ func TestRecognizeContextCanceled(t *testing.T) {
 	cancel()
 
 	r := &Recognizer{
-		findRegions: partsOf(image.Rect(10, 10, 590, 400), image.Rect(10, 410, 590, 790)),
-		body:        map[string]bool{"text": true},
-		head:        map[string]int{},
-		read: func(image.Image) ([]read.RecResult, error) {
+		layout: partsOf(image.Rect(10, 10, 590, 400), image.Rect(10, 410, 590, 790)),
+		body:   map[string]bool{"text": true},
+		head:   map[string]int{},
+		lines: readLinesFunc(func(image.Image) ([]read.RecResult, error) {
 			return []read.RecResult{{Text: "text", Score: 0.9, Box: [4]int{0, 0, 100, 20}}}, nil
-		},
+		}),
 	}
 
 	if _, err := r.Recognize(ctx, page); !errors.Is(err, context.Canceled) {
@@ -188,7 +188,7 @@ func TestRecognizeContextCanceled(t *testing.T) {
 	}
 }
 
-func partsOf(rects ...image.Rectangle) func(image.Image) ([]Region, error) {
+func partsOf(rects ...image.Rectangle) findRegionsFunc {
 	return func(image.Image) ([]Region, error) {
 		out := make([]Region, 0, len(rects))
 		for _, rect := range rects {
@@ -250,11 +250,11 @@ func TestCropRegionEmpty(t *testing.T) {
 	}
 }
 
-func labeled(parts ...Region) func(image.Image) ([]Region, error) {
+func labeled(parts ...Region) findRegionsFunc {
 	return func(image.Image) ([]Region, error) { return parts, nil }
 }
 
-func oneLine(text string) func(image.Image) ([]read.RecResult, error) {
+func oneLine(text string) readLinesFunc {
 	return func(image.Image) ([]read.RecResult, error) {
 		return []read.RecResult{{Text: text, Score: 0.9, Box: [4]int{0, 0, 100, 20}}}, nil
 	}
@@ -263,9 +263,9 @@ func oneLine(text string) func(image.Image) ([]read.RecResult, error) {
 func TestALayoutThatFailsIsThePagesFailure(t *testing.T) {
 	broken := errors.New("the layout model is gone")
 	r := &Recognizer{
-		findRegions: func(image.Image) ([]Region, error) { return nil, broken },
-		body:        map[string]bool{"text": true},
-		read:        oneLine("what the page says"),
+		layout: findRegionsFunc(func(image.Image) ([]Region, error) { return nil, broken }),
+		body:   map[string]bool{"text": true},
+		lines:  oneLine("what the page says"),
 	}
 
 	blocks, err := r.Recognize(t.Context(), image.NewRGBA(image.Rect(0, 0, 600, 800)))
@@ -281,17 +281,17 @@ func TestAPartOfAnUnwantedKindIsNotRead(t *testing.T) {
 	var mu sync.Mutex
 	var heights []int
 	r := &Recognizer{
-		findRegions: labeled(
+		layout: labeled(
 			Region{Label: "header", Rect: image.Rect(10, 10, 590, 60)},
 			Region{Label: "text", Rect: image.Rect(10, 100, 590, 400)},
 		),
 		body: map[string]bool{"text": true},
-		read: func(img image.Image) ([]read.RecResult, error) {
+		lines: readLinesFunc(func(img image.Image) ([]read.RecResult, error) {
 			mu.Lock()
 			heights = append(heights, img.Bounds().Dy())
 			mu.Unlock()
 			return []read.RecResult{{Text: "what the page says", Score: 0.9, Box: [4]int{0, 0, 100, 20}}}, nil
-		},
+		}),
 	}
 
 	blocks, err := r.Recognize(t.Context(), image.NewRGBA(image.Rect(0, 0, 600, 800)))
@@ -310,14 +310,14 @@ func TestAPartOutsideThePageIsNotRead(t *testing.T) {
 	var mu sync.Mutex
 	var request []image.Image
 	r := &Recognizer{
-		findRegions: partsOf(image.Rect(700, 900, 800, 950), image.Rect(10, 10, 590, 400)),
-		body:        map[string]bool{"text": true},
-		read: func(img image.Image) ([]read.RecResult, error) {
+		layout: partsOf(image.Rect(700, 900, 800, 950), image.Rect(10, 10, 590, 400)),
+		body:   map[string]bool{"text": true},
+		lines: readLinesFunc(func(img image.Image) ([]read.RecResult, error) {
 			mu.Lock()
 			request = append(request, img)
 			mu.Unlock()
 			return []read.RecResult{{Text: "what the page says", Score: 0.9, Box: [4]int{0, 0, 100, 20}}}, nil
-		},
+		}),
 	}
 
 	blocks, err := r.Recognize(t.Context(), image.NewRGBA(image.Rect(0, 0, 600, 800)))
@@ -336,9 +336,9 @@ func TestAPageWithNothingToReadReturnsNothing(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	r := &Recognizer{
-		findRegions: labeled(Region{Label: "header", Rect: image.Rect(10, 10, 590, 60)}),
-		body:        map[string]bool{"text": true},
-		read:        oneLine("never asked"),
+		layout: labeled(Region{Label: "header", Rect: image.Rect(10, 10, 590, 60)}),
+		body:   map[string]bool{"text": true},
+		lines:  oneLine("never asked"),
 	}
 
 	blocks, err := r.Recognize(ctx, image.NewRGBA(image.Rect(0, 0, 600, 800)))
@@ -349,11 +349,11 @@ func TestAPageWithNothingToReadReturnsNothing(t *testing.T) {
 
 func TestABoxIsAddressedFromThePage(t *testing.T) {
 	r := &Recognizer{
-		findRegions: partsOf(image.Rect(50, 60, 590, 400)),
-		body:        map[string]bool{"text": true},
-		read: func(image.Image) ([]read.RecResult, error) {
+		layout: partsOf(image.Rect(50, 60, 590, 400)),
+		body:   map[string]bool{"text": true},
+		lines: readLinesFunc(func(image.Image) ([]read.RecResult, error) {
 			return []read.RecResult{{Text: "what the page says", Score: 0.9, Box: [4]int{3, 5, 40, 70}}}, nil
-		},
+		}),
 	}
 
 	blocks, err := r.Recognize(t.Context(), image.NewRGBA(image.Rect(0, 0, 600, 800)))
@@ -371,9 +371,9 @@ func TestABoxIsAddressedFromThePage(t *testing.T) {
 func TestAPageOfOnePartThatCouldNotBeReadIsAFailure(t *testing.T) {
 	broken := errors.New("the session is gone")
 	r := &Recognizer{
-		findRegions: partsOf(image.Rect(10, 10, 590, 400)),
-		body:        map[string]bool{"text": true},
-		read:        func(image.Image) ([]read.RecResult, error) { return nil, broken },
+		layout: partsOf(image.Rect(10, 10, 590, 400)),
+		body:   map[string]bool{"text": true},
+		lines:  readLinesFunc(func(image.Image) ([]read.RecResult, error) { return nil, broken }),
 	}
 
 	if _, err := r.Recognize(t.Context(), image.NewRGBA(image.Rect(0, 0, 600, 800))); !errors.Is(err, broken) {
@@ -383,9 +383,9 @@ func TestAPageOfOnePartThatCouldNotBeReadIsAFailure(t *testing.T) {
 
 func TestAPageOfPartsThatSayNothingIsBlank(t *testing.T) {
 	r := &Recognizer{
-		findRegions: partsOf(image.Rect(10, 10, 590, 400)),
-		body:        map[string]bool{"text": true},
-		read:        func(image.Image) ([]read.RecResult, error) { return nil, nil },
+		layout: partsOf(image.Rect(10, 10, 590, 400)),
+		body:   map[string]bool{"text": true},
+		lines:  readLinesFunc(func(image.Image) ([]read.RecResult, error) { return nil, nil }),
 	}
 
 	blocks, err := r.Recognize(t.Context(), image.NewRGBA(image.Rect(0, 0, 600, 800)))
@@ -844,3 +844,17 @@ func TestMeasureVerticalOverlap(t *testing.T) {
 		})
 	}
 }
+
+// findRegionsFunc stands in for the layout model with the parts it returns.
+type findRegionsFunc func(image.Image) ([]Region, error)
+
+func (f findRegionsFunc) FindRegions(page image.Image) ([]Region, error) { return f(page) }
+
+func (findRegionsFunc) Close() error { return nil }
+
+// readLinesFunc stands in for the line model with the lines it reads.
+type readLinesFunc func(image.Image) ([]read.RecResult, error)
+
+func (f readLinesFunc) RunOCR(crop image.Image) ([]read.RecResult, error) { return f(crop) }
+
+func (readLinesFunc) Destroy() {}
