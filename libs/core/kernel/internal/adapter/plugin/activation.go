@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"sync"
+	"sync/atomic"
 	"time"
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
@@ -72,8 +72,7 @@ type Activation struct {
 	requires   *Requirements
 	starts     *sharedStarts
 
-	startMu     sync.Mutex
-	handleStart func(pluginID string)
+	handleStart atomic.Pointer[func(pluginID string)]
 }
 
 // ActivationDeps are what an Activation starts a plugin from: the set of plugins, the answer whether a plugin is enabled,
@@ -105,17 +104,12 @@ func NewActivation(d ActivationDeps) *Activation {
 // SetOnStart sets what is called after the process of a plugin started and took its configuration; it returns at
 // once and does its work on a goroutine of its own. It replaces what was set before.
 func (a *Activation) SetOnStart(handleStart func(pluginID string)) {
-	a.startMu.Lock()
-	defer a.startMu.Unlock()
-	a.handleStart = handleStart
+	a.handleStart.Store(&handleStart)
 }
 
 func (a *Activation) reportStart(pluginID string) {
-	a.startMu.Lock()
-	handleStart := a.handleStart
-	a.startMu.Unlock()
-	if handleStart != nil {
-		handleStart(pluginID)
+	if handleStart := a.handleStart.Load(); handleStart != nil && *handleStart != nil {
+		(*handleStart)(pluginID)
 	}
 }
 
