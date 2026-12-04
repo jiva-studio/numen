@@ -14,9 +14,8 @@ export { createNotices, type ReviewNotices } from './model/notices'
 export { useReviewDays } from './model/reviewDays'
 export { useVaultPresets } from './model/presets'
 export { canStart } from './lib/progress'
-export type { Preset, Settings } from './lib/types'
-export type { BudgetKeys, DeckCardsDue, VaultCardsDue } from './lib/vault/types'
-export type { Tally } from './lib/heatmap/tally'
+export type { Preset } from './lib/types'
+export type { VaultCardsDue } from './lib/vault/types'
 
 /** The cards due in each vault, as the view a window mounts beside it on its list. */
 export function createVaultSummaryView(counts: VaultCounts): ViewRegistration {

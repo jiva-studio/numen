@@ -8,16 +8,12 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { addDays, getDayName } from '../lib/day'
 import { h, type VNode } from 'vue'
-import {
-  Decks,
-  type BudgetKeys,
-  type DeckCardsDue,
-  type Preset,
-  type Settings,
-  type Tally as HeatmapTally,
-  type VaultCardsDue,
-} from '../decks'
-import { Session, type ReviewCard } from '../session'
+import { Decks } from '../decks'
+import { Session } from '../session'
+import type { Tally as HeatmapTally } from '../decks/lib/heatmap/tally'
+import type { Preset, Settings } from '../decks/lib/types'
+import type { BudgetKeys, DeckCardsDue, VaultCardsDue } from '../decks/lib/vault/types'
+import type { ReviewCard } from '../session/lib/cards'
 
 const dayBefore = (day: string, back: number): string => addDays(day, -back)
 

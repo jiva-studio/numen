@@ -168,7 +168,7 @@ vi.mock('../api/client', async (original) => ({
 
 const { useReview } = await import('./review')
 const { createVaultCounts } = await import('../decks')
-const { mountEmptyView } = await import('../session')
+const { mountEmptyView } = await import('../session/model/views')
 
 type Review = ReturnType<typeof useReview>
 

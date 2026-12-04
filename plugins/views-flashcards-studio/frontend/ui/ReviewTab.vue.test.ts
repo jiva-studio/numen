@@ -88,7 +88,7 @@ vi.mock('../api/client', async (original) => ({
 const { default: ReviewTab } = await import('./ReviewTab.vue')
 const { useReview } = await import('../model/review')
 const { createVaultCounts } = await import('../decks')
-const { mountEmptyView } = await import('../session')
+const { mountEmptyView } = await import('../session/model/views')
 const { Decks } = await import('../decks')
 
 type Review = ReturnType<typeof useReview>
