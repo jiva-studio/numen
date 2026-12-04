@@ -184,8 +184,7 @@ func (u *ReadShares) readRoot(ctx context.Context, summary domainshare.Summary, 
 	return domainshare.Root{
 		ID: summary.ShareRootID, VaultID: summary.VaultID, Folder: position.Folder, Epoch: position.Epoch, Keys: position.Keys,
 		Readers: position.Readers, Version: position.Version, HeadID: position.HeadID, IsClosed: summary.IsClosed || position.IsClosed,
-		Phase: domainshare.PhaseActive, Rotation: summary.Rotation,
-		Account: domainshare.AccountEpochs{Key: position.KeyAccountEpoch, Device: own.KeyEpoch},
+		Phase: domainshare.PhaseActive, Rotation: summary.Rotation, Account: domainshare.AccountEpochs{Key: position.KeyAccountEpoch, Device: own.KeyEpoch},
 	}, nil
 }
 
