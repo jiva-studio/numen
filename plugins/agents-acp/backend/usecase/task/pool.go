@@ -73,8 +73,6 @@ func (p *pool[T]) takeErrors() error {
 	return err
 }
 
-// acquire returns the entry of key holding the token of its turn; create makes the value of an entry the
-// pool holds none for.
 func (p *pool[T]) acquire(ctx context.Context, key string, create func() T) (e *entry[T], isNew, isKept bool, err error) {
 	if key == "" {
 		return newEntry(create(), "", p.clock.Now()), true, false, nil
