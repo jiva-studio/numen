@@ -11,7 +11,7 @@ import (
 
 func TestReadStateReturnsErrorsForReadNonSearchAndStoreFailure(t *testing.T) {
 	t.Run("notes read error", func(t *testing.T) {
-		rig := newFakeRig(10)
+		rig := newFakeRig(t, 10)
 		wantErr := errors.New("disk read failed")
 		rig.notes.readErrs[unitPathA] = wantErr
 
@@ -22,7 +22,7 @@ func TestReadStateReturnsErrorsForReadNonSearchAndStoreFailure(t *testing.T) {
 	})
 
 	t.Run("not a search note", func(t *testing.T) {
-		rig := newFakeRig(10)
+		rig := newFakeRig(t, 10)
 		rig.notes.files[unitPathA] = []byte("---\ntype: deck\n---\nHello.\n")
 
 		_, err := rig.view.ReadState(t.Context(), unitVault, unitPathA)
@@ -32,7 +32,7 @@ func TestReadStateReturnsErrorsForReadNonSearchAndStoreFailure(t *testing.T) {
 	})
 
 	t.Run("store read error", func(t *testing.T) {
-		rig := newFakeRig(10)
+		rig := newFakeRig(t, 10)
 		rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
 		wantErr := errors.New("store unreadable")
 		rig.store.readErr = wantErr
@@ -49,7 +49,7 @@ func TestReadStateSelectsProblemsAndStaleFlag(t *testing.T) {
 	staleAt := now.Add(time.Minute)
 
 	t.Run("no record is stale with no problems", func(t *testing.T) {
-		rig := newFakeRig(10)
+		rig := newFakeRig(t, 10)
 		rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
 
 		state, err := rig.view.ReadState(t.Context(), unitVault, unitPathA)
@@ -62,7 +62,7 @@ func TestReadStateSelectsProblemsAndStaleFlag(t *testing.T) {
 	})
 
 	t.Run("fresh record is not stale and exposes record errors", func(t *testing.T) {
-		rig := newFakeRig(10)
+		rig := newFakeRig(t, 10)
 		rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
 		rec := newEmptyRecord(unitPathA)
 		rec.QueryHash = resultcache.HashText(unitQueryA)
@@ -83,7 +83,7 @@ func TestReadStateSelectsProblemsAndStaleFlag(t *testing.T) {
 	})
 
 	t.Run("stale record is marked stale", func(t *testing.T) {
-		rig := newFakeRig(10)
+		rig := newFakeRig(t, 10)
 		rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
 		rec := newEmptyRecord(unitPathA)
 		rec.QueryHash = resultcache.HashText(unitQueryA)
@@ -101,7 +101,7 @@ func TestReadStateSelectsProblemsAndStaleFlag(t *testing.T) {
 	})
 
 	t.Run("changed query is stale and drops old record errors", func(t *testing.T) {
-		rig := newFakeRig(10)
+		rig := newFakeRig(t, 10)
 		rig.setSearchNote(unitPathA, unitIDA, unitQueryB)
 		rec := newEmptyRecord(unitPathA)
 		rec.QueryHash = resultcache.HashText(unitQueryA)
@@ -119,7 +119,7 @@ func TestReadStateSelectsProblemsAndStaleFlag(t *testing.T) {
 	})
 
 	t.Run("note problems override record errors and zero end position", func(t *testing.T) {
-		rig := newFakeRig(10)
+		rig := newFakeRig(t, 10)
 		rig.notes.files[unitPathA] = []byte("---\nid: " + unitIDA + "\ntype: search\n---\nNo block.\n")
 		rec := newEmptyRecord(unitPathA)
 		rec.QueryHash = resultcache.HashText("")

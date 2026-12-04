@@ -15,7 +15,7 @@ import (
 
 func TestRunSearchWaitPageSizePollingPaginationAndErrors(t *testing.T) {
 	t.Run("polling and pagination merge staleness and check read parameters", func(t *testing.T) {
-		rig := newFakeRig(0)
+		rig := newFakeRig(t, 0)
 		rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
 		rig.search.onGet = func(_ context.Context, _ string, read host.SearchRead, call int) (host.SearchState, error) {
 			switch call {
@@ -60,7 +60,7 @@ func TestRunSearchWaitPageSizePollingPaginationAndErrors(t *testing.T) {
 	})
 
 	t.Run("first page stale stays stale when second page is fresh", func(t *testing.T) {
-		rig := newFakeRig(0)
+		rig := newFakeRig(t, 0)
 		rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
 		rig.search.onGet = func(_ context.Context, _ string, _ host.SearchRead, call int) (host.SearchState, error) {
 			if call == 1 {
@@ -86,7 +86,7 @@ func TestRunSearchWaitPageSizePollingPaginationAndErrors(t *testing.T) {
 	})
 
 	t.Run("start error returns immediately", func(t *testing.T) {
-		rig := newFakeRig(0)
+		rig := newFakeRig(t, 0)
 		rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
 		wantErr := errors.New("start failed")
 		rig.search.startErr = wantErr
@@ -98,7 +98,7 @@ func TestRunSearchWaitPageSizePollingPaginationAndErrors(t *testing.T) {
 	})
 
 	t.Run("get error while IsRunning stops polling loop", func(t *testing.T) {
-		rig := newFakeRig(0)
+		rig := newFakeRig(t, 0)
 		rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
 		wantErr := errors.New("get failed")
 		rig.search.onGet = func(_ context.Context, _ string, _ host.SearchRead, _ int) (host.SearchState, error) {
@@ -115,7 +115,7 @@ func TestRunSearchWaitPageSizePollingPaginationAndErrors(t *testing.T) {
 	})
 
 	t.Run("errors on first page stop pagination", func(t *testing.T) {
-		rig := newFakeRig(0)
+		rig := newFakeRig(t, 0)
 		rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
 		rig.search.onGet = func(_ context.Context, _ string, _ host.SearchRead, _ int) (host.SearchState, error) {
 			return host.SearchState{
@@ -134,7 +134,7 @@ func TestRunSearchWaitPageSizePollingPaginationAndErrors(t *testing.T) {
 	})
 
 	t.Run("page 2 error returns error", func(t *testing.T) {
-		rig := newFakeRig(0)
+		rig := newFakeRig(t, 0)
 		rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
 		wantErr := errors.New("page 2 failed")
 		rig.search.onGet = func(_ context.Context, _ string, _ host.SearchRead, call int) (host.SearchState, error) {
@@ -151,7 +151,7 @@ func TestRunSearchWaitPageSizePollingPaginationAndErrors(t *testing.T) {
 	})
 
 	t.Run("delete search error is logged", func(t *testing.T) {
-		rig := newFakeRig(0)
+		rig := newFakeRig(t, 0)
 		rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
 		rig.search.deleteErr = errors.New("delete failed")
 
@@ -165,7 +165,7 @@ func TestRunSearchWaitPageSizePollingPaginationAndErrors(t *testing.T) {
 }
 
 func TestRunNotifiesWatchersOnBegin(t *testing.T) {
-	rig := newFakeRig(0)
+	rig := newFakeRig(t, 0)
 	rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
 	staleAt := getUnitTime().Add(-time.Minute)
 	rec := newEmptyRecord(unitPathA)
@@ -189,7 +189,7 @@ func TestRunNotifiesWatchersOnBegin(t *testing.T) {
 
 func TestRunBegunResultAndErrors(t *testing.T) {
 	t.Run("notes read error records failure using lookup ID", func(t *testing.T) {
-		rig := newFakeRig(0)
+		rig := newFakeRig(t, 0)
 		rig.lookup.refs[unitPathA] = domain.NoteRef{ID: unitIDA}
 		readErr := errors.New("read failed")
 		rig.notes.readErrs[unitPathA] = readErr
@@ -207,7 +207,7 @@ func TestRunBegunResultAndErrors(t *testing.T) {
 	})
 
 	t.Run("notes read error falls back to path hash when lookup fails", func(t *testing.T) {
-		rig := newFakeRig(0)
+		rig := newFakeRig(t, 0)
 		rig.lookup.err = errors.New("lookup failed")
 		readErr := errors.New("read failed")
 		rig.notes.readErrs[unitPathA] = readErr
@@ -223,7 +223,7 @@ func TestRunBegunResultAndErrors(t *testing.T) {
 	})
 
 	t.Run("note problems return written record and propagate store errors", func(t *testing.T) {
-		rig := newFakeRig(0)
+		rig := newFakeRig(t, 0)
 		rig.notes.files[unitPathA] = []byte("---\nid: " + unitIDA + "\ntype: search\n---\nNo block.\n")
 
 		written, err := rig.interactive.RunNow(t.Context(), unitVault, unitPathA)
@@ -249,7 +249,7 @@ func TestRunBegunResultAndErrors(t *testing.T) {
 	})
 
 	t.Run("search error returns written failure record", func(t *testing.T) {
-		rig := newFakeRig(0)
+		rig := newFakeRig(t, 0)
 		rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
 		searchErr := errors.New("search crashed")
 		rig.search.startErr = searchErr
@@ -264,7 +264,7 @@ func TestRunBegunResultAndErrors(t *testing.T) {
 	})
 
 	t.Run("search problems return written record and propagate write error", func(t *testing.T) {
-		rig := newFakeRig(0)
+		rig := newFakeRig(t, 0)
 		rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
 		rig.search.onGet = func(_ context.Context, _ string, _ host.SearchRead, _ int) (host.SearchState, error) {
 			return host.SearchState{Errors: []host.SearchProblem{{Line: 1, Column: 2, Message: "bad token"}}}, nil
@@ -286,7 +286,7 @@ func TestRunBegunResultAndErrors(t *testing.T) {
 	})
 
 	t.Run("good search propagates store write error", func(t *testing.T) {
-		rig := newFakeRig(0)
+		rig := newFakeRig(t, 0)
 		rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
 		writeErr := errors.New("write failed")
 		rig.store.writeErr = writeErr
@@ -301,7 +301,7 @@ func TestRecordFailureBranches(t *testing.T) {
 	now := getUnitTime()
 
 	t.Run("canceled context writes nothing", func(t *testing.T) {
-		rig := newFakeRig(0)
+		rig := newFakeRig(t, 0)
 		rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
@@ -313,7 +313,7 @@ func TestRecordFailureBranches(t *testing.T) {
 	})
 
 	t.Run("not exist failure writes nothing", func(t *testing.T) {
-		rig := newFakeRig(0)
+		rig := newFakeRig(t, 0)
 		rec := rig.runs.recordFailure(t.Context(), rig.interactive.newInteractiveJob(unitVault, unitPathA), unitIDA+".json", host.ErrNotExist)
 		if rec.Failure != "" || len(rig.store.files) != 0 {
 			t.Errorf("rec=%+v files=%d, want nothing written on ErrNotExist", rec, len(rig.store.files))
@@ -321,7 +321,7 @@ func TestRecordFailureBranches(t *testing.T) {
 	})
 
 	t.Run("store read error returns empty record", func(t *testing.T) {
-		rig := newFakeRig(0)
+		rig := newFakeRig(t, 0)
 		rig.store.readErr = errors.New("store read error")
 		rec := rig.runs.recordFailure(t.Context(), rig.interactive.newInteractiveJob(unitVault, unitPathA), unitIDA+".json", errors.New("boom"))
 		if rec.Failure != "" {
@@ -330,7 +330,7 @@ func TestRecordFailureBranches(t *testing.T) {
 	})
 
 	t.Run("uncomputed record is reset so old errors are cleared", func(t *testing.T) {
-		rig := newFakeRig(0)
+		rig := newFakeRig(t, 0)
 		old := newEmptyRecord(unitPathA)
 		old.Errors = []resultcache.Problem{{Line: 1, Column: 1, Message: "old"}}
 		rig.setRecord(unitIDA+".json", old)
@@ -342,7 +342,7 @@ func TestRecordFailureBranches(t *testing.T) {
 	})
 
 	t.Run("computed record sets StaleSince if nil and preserves it if set", func(t *testing.T) {
-		rig := newFakeRig(0)
+		rig := newFakeRig(t, 0)
 		good := newEmptyRecord(unitPathA)
 		good.ComputedAt = now.Add(-time.Hour)
 		rig.setRecord(unitIDA+".json", good)
@@ -360,7 +360,7 @@ func TestRecordFailureBranches(t *testing.T) {
 	})
 
 	t.Run("store write error returns empty record", func(t *testing.T) {
-		rig := newFakeRig(0)
+		rig := newFakeRig(t, 0)
 		rig.store.writeErr = errors.New("write error")
 		rec := rig.runs.recordFailure(t.Context(), rig.interactive.newInteractiveJob(unitVault, unitPathA), unitIDA+".json", errors.New("boom"))
 		if rec.Failure != "" {

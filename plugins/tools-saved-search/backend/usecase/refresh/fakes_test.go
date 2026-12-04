@@ -2,10 +2,10 @@ package refresh
 
 import (
 	"context"
-	"fmt"
 	"maps"
 	"slices"
 	"sync"
+	"testing"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
@@ -306,7 +306,8 @@ type fakeRig struct {
 	timers      *timers
 }
 
-func newFakeRig(refreshMinutes int) *fakeRig {
+func newFakeRig(t testing.TB, refreshMinutes int) *fakeRig {
+	t.Helper()
 	rig := &fakeRig{
 		notes:    &fakeNotes{files: map[string][]byte{}, readErrs: map[string]error{}},
 		lookup:   &fakeLookup{refs: map[string]domain.NoteRef{}},
@@ -325,10 +326,10 @@ func newFakeRig(refreshMinutes int) *fakeRig {
 		Log:   rig.log,
 		Timer: clock.System{},
 	}, func() Settings { return rig.settings }, rig.clock)
-	rig.runs = getPart[*runner](rig.batch.runs)
-	rig.locks = getPart[*vaultLocks](rig.batch.locks)
-	rig.watchers = getPart[*watchers](rig.batch.watches)
-	rig.timers = getPart[*timers](rig.batch.timers)
+	rig.runs = getPart[*runner](t, rig.batch.runs)
+	rig.locks = getPart[*vaultLocks](t, rig.batch.locks)
+	rig.watchers = getPart[*watchers](t, rig.batch.watches)
+	rig.timers = getPart[*timers](t, rig.batch.timers)
 	return rig
 }
 
@@ -363,10 +364,11 @@ func (r *fakeRig) readRecord(name string) (resultcache.Record, bool) {
 	return resultcache.Decode(raw)
 }
 
-func getPart[T any](part any) T {
+func getPart[T any](t testing.TB, part any) T {
+	t.Helper()
 	got, isPart := part.(T)
 	if !isPart {
-		panic(fmt.Sprintf("the part is %T", part))
+		t.Fatalf("the part is %T", part)
 	}
 	return got
 }
