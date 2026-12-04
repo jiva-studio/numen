@@ -15,7 +15,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/todos/backend/testsupport"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/complete"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/edit"
-	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/index"
 	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/today"
 	"github.com/jiva-studio/numen/plugins/todos/backend/wire/tasktools"
 )
@@ -40,7 +39,7 @@ const homeNote = "# Home\n" +
 type session struct {
 	registry *tools.Registry
 	vault    *hosttest.Vault
-	tasks    *index.Index
+	tasks    testsupport.Tasks
 }
 
 func newSession(t *testing.T) *session {
@@ -48,16 +47,16 @@ func newSession(t *testing.T) *session {
 	vault := hosttest.New("notes")
 	vault.WriteFile("Home.md", homeNote)
 	vault.WriteFile("work/Plan.md", "- [ ] ship release +work due:2026-11-20\n")
-	tasks := testsupport.NewIndex(vault, vault, vault)
+	tasks := testsupport.NewTasks(vault, vault, vault)
 	if err := tasks.Scan(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	lock := ports.NewWriteLock()
-	editor := edit.New(vault, vault, tasks, lock)
+	editor := edit.New(vault, vault, tasks.Scanner, lock)
 	scope := tasktools.Scope{
-		Tasks:     tasks,
+		Tasks:     tasks.Query,
 		Editor:    editor,
-		Completer: complete.NewSetListedTaskDone(editor, complete.New(vault, vault, tasks, lock), today.New(fixedClock{})),
+		Completer: complete.NewSetListedTaskDone(editor, complete.New(vault, vault, tasks.Scanner, lock), today.New(fixedClock{})),
 	}
 	registry, err := tasktools.New(oneVault{scope: scope}, today.New(fixedClock{})).BuildRegistry()
 	if err != nil {

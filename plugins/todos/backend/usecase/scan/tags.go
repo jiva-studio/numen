@@ -1,4 +1,4 @@
-package index
+package scan
 
 import (
 	"context"
@@ -6,9 +6,9 @@ import (
 	"strconv"
 	"strings"
 
-	"golang.org/x/text/unicode/norm"
-
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/plugins/todos/backend/index"
+	"github.com/jiva-studio/numen/plugins/todos/backend/ports"
 )
 
 const (
@@ -16,47 +16,42 @@ const (
 	readPathLimit = 1000
 )
 
-func (i *Index) refreshTags(ctx context.Context, paths []string) error {
+// tagReader reads the tags of the notes from their frontmatter into the index.
+type tagReader struct {
+	front ports.Frontmatter
+	store *index.Index
+}
+
+func (r *tagReader) refresh(ctx context.Context, paths []string) (bool, error) {
 	changed := false
 	for part := range slices.Chunk(slices.Compact(slices.Sorted(slices.Values(paths))), readPathLimit) {
-		found, err := i.readTags(ctx, part)
+		found, err := r.readTags(ctx, part)
 		if err != nil {
-			return err
+			return false, err
 		}
-		changed = i.replaceTags(part, found) || changed
+		changed = r.store.ReplaceTags(part, found) || changed
 	}
-	if changed {
-		i.mu.Lock()
-		i.bump()
-		i.mu.Unlock()
-	}
-	return nil
+	return changed, nil
 }
 
-func (i *Index) refreshAllTags(ctx context.Context) error {
-	found, err := i.readTags(ctx, nil)
+func (r *tagReader) refreshAll(ctx context.Context) (bool, error) {
+	found, err := r.readTags(ctx, nil)
 	if err != nil {
-		return err
+		return false, err
 	}
-	i.mu.Lock()
-	paths := make([]string, 0, len(i.entries))
-	for path := range i.entries {
+	entries := r.store.ListEntries()
+	paths := make([]string, 0, len(entries))
+	for path := range entries {
 		paths = append(paths, path)
 	}
-	i.mu.Unlock()
-	if i.replaceTags(paths, found) {
-		i.mu.Lock()
-		i.bump()
-		i.mu.Unlock()
-	}
-	return nil
+	return r.store.ReplaceTags(paths, found), nil
 }
 
-func (i *Index) readTags(ctx context.Context, paths []string) (map[string][]string, error) {
+func (r *tagReader) readTags(ctx context.Context, paths []string) (map[string][]string, error) {
 	found := map[string][]string{}
 	query := host.FrontmatterQuery{Paths: paths, Keys: []string{tagsKey}}
 	for {
-		page, err := i.front.ReadFrontmatter(ctx, query)
+		page, err := r.front.ReadFrontmatter(ctx, query)
 		if err != nil {
 			return nil, err
 		}
@@ -69,38 +64,6 @@ func (i *Index) readTags(ctx context.Context, paths []string) (map[string][]stri
 			return found, nil
 		}
 		query.PageToken = page.NextPageToken
-	}
-}
-
-func (i *Index) replaceTags(paths []string, found map[string][]string) bool {
-	i.mu.Lock()
-	defer i.mu.Unlock()
-	isChanged := false
-	for _, path := range paths {
-		known, isKnown := i.entries[path]
-		if !isKnown || slices.Equal(known.tags, found[path]) {
-			continue
-		}
-		i.countTags(known.tags, -1)
-		known.tags = found[path]
-		i.countTags(known.tags, 1)
-		i.entries[path] = known
-		isChanged = true
-	}
-	return isChanged
-}
-
-func (i *Index) countTags(tags []string, step int) {
-	for _, typed := range tags {
-		tag := norm.NFC.String(typed)
-		key := strings.ToLower(tag)
-		i.tags[key] += step
-		if i.tags[key] <= 0 {
-			delete(i.tags, key)
-			delete(i.spelling, key)
-		} else if spelled, isSpelled := i.spelling[key]; !isSpelled || tag < spelled {
-			i.spelling[key] = tag
-		}
 	}
 }
 

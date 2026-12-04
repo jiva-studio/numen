@@ -1,19 +1,24 @@
-package index
+package persist
 
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"slices"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/todos/backend/filter"
+	"github.com/jiva-studio/numen/plugins/todos/backend/index"
 	"github.com/jiva-studio/numen/plugins/todos/backend/internal/adapter/snapshot"
 	"github.com/jiva-studio/numen/plugins/todos/backend/ports"
 	"github.com/jiva-studio/numen/plugins/todos/backend/todo"
+	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/query"
+	"github.com/jiva-studio/numen/plugins/todos/backend/usecase/scan"
 )
 
 type memorySnapshots struct {
@@ -81,9 +86,27 @@ func (c *timers) fire() int {
 	return fired
 }
 
-func persisted(vault *hosttest.Vault, snapshots *memorySnapshots, clock *timers) (*Index, *reader) {
+func persisted(vault *hosttest.Vault, snapshots *memorySnapshots, clock *timers) (*persistent, *reader) {
 	files := newReader(vault)
-	return NewPersistent(files, vault, vault, todo.ParseNote, Persistence{Snapshots: snapshots, Feed: vault, After: clock.after, Cursors: snapshot.NewCursorStore, Log: new(recordingLog)}), files
+	return newPersistent(files, vault, snapshots, clock, new(recordingLog)), files
+}
+
+// persistent is the index with its keeper, the scanner that fills it and the queries that read it.
+type persistent struct {
+	*Keeper
+	*scan.Scanner
+	*query.Query
+	*index.Index
+	*index.Revision
+}
+
+func newPersistent(files ports.FileReader, vault *hosttest.Vault, snapshots *memorySnapshots, clock *timers, log ports.Log) *persistent {
+	store := index.New()
+	saver := NewSaver(store, snapshots, clock.after, log)
+	revision := index.NewRevision(saver.Schedule)
+	scanner := scan.New(scan.Sources{Files: files, Notes: vault, Front: vault, Parse: todo.ParseNote}, store, revision)
+	keeper := NewKeeper(saver, revision, scanner, Feed{Changes: vault, Cursors: snapshot.NewCursorStore})
+	return &persistent{Keeper: keeper, Scanner: scanner, Query: query.New(store, revision), Index: store, Revision: revision}
 }
 
 type recordingLog struct {
@@ -103,21 +126,21 @@ func (l *recordingLog) reported() []string {
 	return slices.Clone(l.messages)
 }
 
-func flush(t *testing.T, one *Index) {
+func flush(t *testing.T, one *persistent) {
 	t.Helper()
 	if err := one.Flush(t.Context()); err != nil {
 		t.Fatalf("Flush: %v", err)
 	}
 }
 
-func start(t *testing.T, one *Index) {
+func start(t *testing.T, one *persistent) {
 	t.Helper()
 	if err := one.Start(t.Context()); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
 }
 
-func listed(one *Index) []string {
+func listed(one *persistent) []string {
 	return texts(one.List(today, filter.Filter{}, 1000))
 }
 
@@ -242,9 +265,7 @@ func TestPersist_ReportsAFailedSaveAfterTheDelayToTheLog(t *testing.T) {
 	vault := hosttest.New("notes")
 	vault.WriteFile("a.md", "- [ ] one\n")
 	snapshots, clock, log := &memorySnapshots{failure: errors.New("disk full")}, new(timers), new(recordingLog)
-	one := NewPersistent(newReader(vault), vault, vault, todo.ParseNote, Persistence{
-		Snapshots: snapshots, Feed: vault, After: clock.after, Cursors: snapshot.NewCursorStore, Log: log,
-	})
+	one := newPersistent(newReader(vault), vault, snapshots, clock, log)
 	start(t, one)
 	vault.WriteFile("a.md", "- [ ] two\n")
 	if err := one.Refresh(t.Context(), []string{"a.md"}, nil); err != nil {
@@ -270,4 +291,93 @@ func TestPersist_FlushReturnsAFailedSave(t *testing.T) {
 	if !errors.Is(err, failure) {
 		t.Errorf("Flush = %v, want the failed save", err)
 	}
+}
+func TestAWarmStartKeepsTheTagsAndReadsAFrontmatterChangeWithNoTaskChange(t *testing.T) {
+	vault := hosttest.New("notes")
+	vault.WriteFile("a.md", "---\ntags: [port]\n---\n- [ ] one\n")
+	vault.WriteFile("b.md", "---\ntags: [sea]\n---\n- [ ] two\n")
+	snapshots, clock := new(memorySnapshots), new(timers)
+	first, _ := persisted(vault, snapshots, clock)
+	start(t, first)
+	flush(t, first)
+
+	vault.WriteFile("b.md", "---\ntags: [quay]\n---\n- [ ] two\n")
+	second, files := persisted(vault, snapshots, clock)
+	start(t, second)
+
+	if got := files.readsOf("a.md"); got != 0 {
+		t.Errorf("reads of the unchanged note = %d, want 0", got)
+	}
+	if got, want := formatCounts(second.ListFields().Tags), []string{"port=1", "quay=1"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("tags = %v, want %v", got, want)
+	}
+}
+
+func TestTagsFollowANoteThatIsRemovedOrMoved(t *testing.T) {
+	vault := hosttest.New("notes")
+	vault.WriteFile("a.md", "---\ntags: [port]\n---\nbody")
+	vault.WriteFile("b.md", "---\ntags: [sea]\n---\nbody")
+	snapshots, clock := new(memorySnapshots), new(timers)
+	one, _ := persisted(vault, snapshots, clock)
+	start(t, one)
+
+	vault.Remove("b.md")
+	if _, err := vault.MoveNotes(t.Context(), []string{"a.md"}, "inbox"); err != nil {
+		t.Fatal(err)
+	}
+	flush(t, one)
+
+	if got, want := formatCounts(one.ListFields().Tags), []string{"port=1"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("tags = %v, want %v", got, want)
+	}
+}
+
+
+const today = "2026-11-14"
+
+// reader is the vault of the test with the reads counted.
+type reader struct {
+	*hosttest.Vault
+	mu    sync.Mutex
+	reads map[string]int
+}
+
+func newReader(vault *hosttest.Vault) *reader {
+	return &reader{Vault: vault, reads: map[string]int{}}
+}
+
+func (r *reader) Read(ctx context.Context, path string) ([]byte, domain.FileStat, error) {
+	r.mu.Lock()
+	r.reads[path]++
+	r.mu.Unlock()
+	return r.Vault.Read(ctx, path)
+}
+
+func (r *reader) readsOf(path string) int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.reads[path]
+}
+
+func texts(listing query.TaskList) []string {
+	out := []string{}
+	for _, task := range listing.Tasks {
+		out = append(out, task.Path+": "+task.Text)
+	}
+	return out
+}
+
+func formatCounts(counts []index.FieldCount) []string {
+	out := make([]string, 0, len(counts))
+	for _, c := range counts {
+		out = append(out, fmt.Sprintf("%s=%d", c.Name, c.Count))
+	}
+	return out
+}
+
+// ListFields and Watch are the index's; the queries offer the same names.
+func (t *persistent) ListFields() index.Fields { return t.Index.ListFields() }
+
+func (t *persistent) Watch(ctx context.Context, send func(index.State) error) error {
+	return t.Revision.Watch(ctx, send)
 }
