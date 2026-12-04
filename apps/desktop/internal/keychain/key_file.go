@@ -96,10 +96,14 @@ func (k *KeyFile) UsePassphrase(ctx context.Context, passphrase string) error {
 	return k.check(ctx)
 }
 
-// Unlock gives the passphrase of the encrypted file for this run.
+// Unlock gives the passphrase of the encrypted file for this run. While the keychain is reachable, the keys
+// of the file move into it.
 func (k *KeyFile) Unlock(ctx context.Context, passphrase string) error {
 	k.passphrase.Set(passphrase)
-	return k.check(ctx)
+	if err := k.check(ctx); err != nil {
+		return err
+	}
+	return k.store.MoveFileKeys(ctx)
 }
 
 func (k *KeyFile) check(ctx context.Context) error {
