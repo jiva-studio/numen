@@ -241,7 +241,9 @@ func (r *Runner) runProgram(ctx context.Context, cmd Command, sink codexevent.Si
 	if cmd.Release != nil {
 		defer func() { err = errors.Join(err, cmd.Release()) }()
 	}
-	proc, err := r.deps.Launcher.Start(ctx, cmd)
+	runCtx, stop := context.WithCancel(ctx)
+	defer stop()
+	proc, err := r.deps.Launcher.Start(runCtx, cmd)
 	if err != nil {
 		return "", connection.NewTryNextError(connection.ReasonUnavailable, 0)
 	}
@@ -252,6 +254,9 @@ func (r *Runner) runProgram(ctx context.Context, cmd Command, sink codexevent.Si
 	var closeErr error
 	select {
 	case result = <-scanned:
+		if result.hasFailed() {
+			stop()
+		}
 	case <-ctx.Done():
 		closeErr = stdout.Close()
 		result = <-scanned
@@ -279,6 +284,8 @@ type scanResult struct {
 	sendErr error
 	scanErr error
 }
+
+func (s scanResult) hasFailed() bool { return s.sendErr != nil || s.scanErr != nil }
 
 func scanOutput(stdout io.Reader, sink codexevent.Sink) scanResult {
 	counted := &countingSink{sink: sink, count: 0}
