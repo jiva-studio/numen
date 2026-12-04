@@ -4,6 +4,8 @@ package structsize
 import (
 	"go/ast"
 	"go/types"
+	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -131,15 +133,91 @@ func getExportedMethodCount(pkgs []*packages.Package, pkgPath, name string) (int
 	return 0, false
 }
 
+// getPluginStructLimit gives the layers of a plugin backend the limits of the same layers of the kernel: a
+// package of backend/usecase is a use case, backend/service is the driving adapter, backend/internal/adapter
+// holds the driven adapters, and backend/wire and backend/assembly are the composition root.
+func getPluginStructLimit(rel string) (structLimit, bool) {
+	switch {
+	case load.IsUseCaseTestSupport(rel):
+		return structLimit{}, false
+	case load.IsWithin(rel, "backend/usecase"):
+		return structLimit{methods: maxUseCaseMethods, fields: maxUseCaseFields}, true
+	case load.IsWithin(rel, "backend/service"), load.IsWithin(rel, "backend/internal/adapter"),
+		load.IsWithin(rel, "backend/wire"), load.IsWithin(rel, "backend/assembly"):
+		return structLimit{methods: maxAdapterMethods, fields: maxAdapterFields}, true
+	}
+	return structLimit{}, false
+}
+
+// getLibraryStructLimit gives every package of a library under libs/plugin or libs/shared the limit of an
+// adapter: a library wraps one technology or one contract for the modules built from it. A package whose name
+// ends in "test" is test support and is not read.
+func getLibraryStructLimit(rel string) (structLimit, bool) {
+	if strings.HasSuffix(rel[strings.LastIndex(rel, "/")+1:], "test") {
+		return structLimit{}, false
+	}
+	return structLimit{methods: maxAdapterMethods, fields: maxAdapterFields}, true
+}
+
+// sizedModule is a module the rule reads, by its path from the repository root, and the limit of a package
+// of it by the package's path inside the module.
+type sizedModule struct {
+	rel      string
+	getLimit func(rel string) (structLimit, bool)
+}
+
+// listSizedModules returns the kernel, every plugin, and the libraries under libs/plugin and libs/shared.
+func listSizedModules(t *testing.T, workspace load.WorkspacePackages) []sizedModule {
+	t.Helper()
+	root, err := filepath.Abs(load.RepoRootDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var modules []sizedModule
+	for dir := range workspace {
+		rel, err := filepath.Rel(root, dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rel = filepath.ToSlash(rel)
+		switch {
+		case rel == "libs/core/kernel":
+			modules = append(modules, sizedModule{rel: rel, getLimit: getStructLimit})
+		case strings.HasPrefix(rel, "plugins/"):
+			modules = append(modules, sizedModule{rel: rel, getLimit: getPluginStructLimit})
+		case strings.HasPrefix(rel, "libs/plugin/"), strings.HasPrefix(rel, "libs/shared/"):
+			modules = append(modules, sizedModule{rel: rel, getLimit: getLibraryStructLimit})
+		}
+	}
+	slices.SortFunc(modules, func(a, b sizedModule) int { return strings.Compare(a.rel, b.rel) })
+	return modules
+}
+
+func hasModule(modules []sizedModule, prefix string) bool {
+	return slices.ContainsFunc(modules, func(m sizedModule) bool { return load.IsWithin(m.rel, prefix) })
+}
+
 func Check(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
-	pkgs := load.GetModulePackages(t, workspace, "libs/core/kernel")
-	found, read := getOversizedTypes(pkgs, func(path string) (structLimit, bool) {
-		return getStructLimit(strings.TrimPrefix(strings.TrimPrefix(path, load.CoreImportPath), "/"))
-	})
-	for _, one := range found {
-		t.Errorf("%s: %s", one.Position, one.Name)
+	modules := listSizedModules(t, workspace)
+	if !hasModule(modules, "libs/core/kernel") || !hasModule(modules, "plugins") || !hasModule(modules, "libs/plugin") || !hasModule(modules, "libs/shared") {
+		t.Fatalf("%d modules read: the kernel, the plugins, libs/plugin or libs/shared is missing", len(modules))
 	}
+	read := 0
+	for _, module := range modules {
+		prefix := load.NumenRoot + module.rel
+		found, count := getOversizedTypes(load.GetModulePackages(t, workspace, module.rel), func(path string) (structLimit, bool) {
+			if !load.IsWithin(path, prefix) {
+				return structLimit{}, false
+			}
+			return module.getLimit(strings.TrimPrefix(strings.TrimPrefix(path, prefix), "/"))
+		})
+		for _, one := range found {
+			t.Errorf("%s: %s", one.Position, one.Name)
+		}
+		read += count
+	}
+	pkgs := load.GetModulePackages(t, workspace, "libs/core/kernel")
 	count, ok := getExportedMethodCount(pkgs, load.CoreImportPath+"/container", "Config")
 	if !ok {
 		t.Fatal("container.Config is not declared: the rule on its methods is checked against nothing")

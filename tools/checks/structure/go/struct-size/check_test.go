@@ -3,6 +3,7 @@ package structsize
 import (
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -207,4 +208,50 @@ func (Hider) Serve() {}
 
 func TestMain(m *testing.M) {
 	os.Exit(load.RunTests(m))
+}
+
+// A plugin's use cases, driving and driven adapters and composition root take the limits of the same layers of
+// the kernel, its domain and its test support take none, and every package of a library takes the adapter's.
+func TestStructSizeRule_GivesPluginLayersAndLibrariesTheKernelLimits(t *testing.T) {
+	fields := func(n int) string {
+		var names []string
+		for i := range n {
+			names = append(names, "f"+strconv.Itoa(i))
+		}
+		return "struct{ " + strings.Join(names, ", ") + " int }"
+	}
+	dir := load.WriteTreeFixture(t, map[string]string{
+		"backend/usecase/pull/pull.go":            "package pull\n\ntype Deps " + fields(13) + "\n",
+		"backend/usecase/pulltest/pulltest.go":    "package pulltest\n\ntype World " + fields(40) + "\n",
+		"backend/service/sync/sync.go":            "package sync\n\ntype Service " + fields(16) + "\n",
+		"backend/internal/adapter/cloud/cloud.go": "package cloud\n\ntype Client " + fields(16) + "\n",
+		"backend/wire/wire.go":                    "package wire\n\ntype Parts " + fields(16) + "\n",
+		"backend/assembly/assembly.go":            "package assembly\n\ntype Uses " + fields(16) + "\n",
+		"backend/domain/domain.go":                "package domain\n\ntype Vault " + fields(40) + "\n",
+	})
+	found, _ := getOversizedTypes(load.LoadFixture(t, dir), func(path string) (structLimit, bool) {
+		return getPluginStructLimit(strings.TrimPrefix(path, "fixture/"))
+	})
+	want := []string{
+		"assembly.go:3 assembly.Uses has 16 fields, more than 15",
+		"cloud.go:3 cloud.Client has 16 fields, more than 15",
+		"pull.go:3 pull.Deps has 13 fields, more than 12",
+		"sync.go:3 sync.Service has 16 fields, more than 15",
+		"wire.go:3 wire.Parts has 16 fields, more than 15",
+	}
+	if got := load.FormatFindings(found); !slices.Equal(got, want) {
+		t.Errorf("the rule rejects %v, want %v", got, want)
+	}
+
+	library := load.WriteTreeFixture(t, map[string]string{
+		"manifest/manifest.go":       "package manifest\n\ntype Manifest " + fields(16) + "\n",
+		"catalogtest/catalogtest.go": "package catalogtest\n\ntype World " + fields(40) + "\n",
+	})
+	found, _ = getOversizedTypes(load.LoadFixture(t, library), func(path string) (structLimit, bool) {
+		return getLibraryStructLimit(strings.TrimPrefix(path, "fixture/"))
+	})
+	want = []string{"manifest.go:3 manifest.Manifest has 16 fields, more than 15"}
+	if got := load.FormatFindings(found); !slices.Equal(got, want) {
+		t.Errorf("the rule rejects %v, want %v", got, want)
+	}
 }
