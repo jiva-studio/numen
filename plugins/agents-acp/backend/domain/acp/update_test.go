@@ -44,32 +44,26 @@ func TestRawToolUpdateUnmarshalAndServedTool(t *testing.T) {
 		}
 	})
 
-	t.Run("wrapped server arguments unwrap tool name and arguments", func(t *testing.T) {
+	t.Run("input naming the server names no served tool", func(t *testing.T) {
 		raw := rawToolUpdate{
 			ToolCallID: "t1",
 			RawInput:   json.RawMessage(`{"server":"numen","tool":"note_read","arguments":{"path":"a.md"}}`),
 		}
 		name, args := raw.readServedTool()
-		if name != "note_read" || string(args) != `{"path":"a.md"}` {
-			t.Fatalf("readServedTool = (%q, %s), want (note_read, {\"path\":\"a.md\"})", name, args)
+		if name != "" || string(args) != `{"server":"numen","tool":"note_read","arguments":{"path":"a.md"}}` {
+			t.Fatalf("readServedTool = (%q, %s), want no name and the input as it is", name, args)
 		}
 	})
 
-	t.Run("non-matching wrapped server or empty tool does not unwrap", func(t *testing.T) {
-		otherServer := rawToolUpdate{
-			RawInput: json.RawMessage(`{"server":"other","tool":"note_read","arguments":{"a":1}}`),
+	t.Run("a bare name names no served tool", func(t *testing.T) {
+		bare := "note_read"
+		raw := rawToolUpdate{
+			Name:     &bare,
+			RawInput: json.RawMessage(`{"a":1}`),
 		}
-		name, args := otherServer.readServedTool()
-		if name != "" || string(args) != `{"server":"other","tool":"note_read","arguments":{"a":1}}` {
-			t.Fatalf("otherServer = (%q, %s)", name, args)
-		}
-
-		emptyTool := rawToolUpdate{
-			RawInput: json.RawMessage(`{"server":"numen","tool":"","arguments":{"a":1}}`),
-		}
-		name, args = emptyTool.readServedTool()
-		if name != "" || string(args) != `{"server":"numen","tool":"","arguments":{"a":1}}` {
-			t.Fatalf("emptyTool = (%q, %s)", name, args)
+		name, args := raw.readServedTool()
+		if name != "" || string(args) != `{"a":1}` {
+			t.Fatalf("readServedTool = (%q, %s), want (\"\", {\"a\":1})", name, args)
 		}
 	})
 

@@ -53,9 +53,9 @@ type PlanEntry struct {
 }
 
 // ToolUpdate is a tool_call (IsStart) or a tool_call_update. A field left nil or empty keeps what the
-// call had. Name is the tool without the prefix the agent adds to a tool of the MCP server of the session:
-// Claude Code names it in _meta, Codex wraps the arguments with the server and the tool, and other agents
-// name it in name. Arguments are the arguments of the tool as one JSON value. Diffs are the diff entries of
+// call had. Name is a tool of the MCP server of the session without the mcp__numen__ prefix the agent adds
+// to it, read from the tool name Claude Code puts in _meta or from name. It is empty for any other call:
+// the input and a bare name can be written by the model, so they do not identify the server. Arguments are the arguments of the tool as one JSON value. Diffs are the diff entries of
 // the content the agent reports.
 type ToolUpdate struct {
 	ID        string
@@ -134,17 +134,10 @@ func (r *rawToolUpdate) readServedTool() (string, json.RawMessage) {
 	if name, isServed := cutServerPrefix(r.ClaudeCodeToolName); isServed {
 		return name, arguments
 	}
-	var wrapped struct {
-		Server    string          `json:"server"`
-		Tool      string          `json:"tool"`
-		Arguments json.RawMessage `json:"arguments"`
-	}
-	if arguments != nil && json.Unmarshal(arguments, &wrapped) == nil && wrapped.Server == ServerName && wrapped.Tool != "" {
-		return wrapped.Tool, wrapped.Arguments
-	}
-	if r.Name != nil && *r.Name != "" {
-		name, _ := cutServerPrefix(*r.Name)
-		return name, arguments
+	if r.Name != nil {
+		if name, isServed := cutServerPrefix(*r.Name); isServed {
+			return name, arguments
+		}
 	}
 	return "", arguments
 }

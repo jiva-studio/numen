@@ -278,7 +278,7 @@ func (a *fakeAgent) requestWrites() {
 
 func (a *fakeAgent) callTools() {
 	a.update(map[string]any{
-		"sessionUpdate": "tool_call", "toolCallId": "c0", "name": "note_read", "title": `{"path":"Garden.md"}`,
+		"sessionUpdate": "tool_call", "toolCallId": "c0", "name": "mcp__numen__note_read", "title": `{"path":"Garden.md"}`,
 		"kind": "read", "status": "pending", "rawInput": map[string]any{"path": "Garden.md"},
 	})
 	a.askPermission("t0", map[string]any{"toolCallId": "c0", "title": `{"path":"Garden.md"}`})
