@@ -40,8 +40,6 @@ type DeviceWrap struct {
 
 // RevokeDevice returns a chain that revokes the device and the keys of the next epoch; the receiver is not changed.
 // The current keys are sealed under the new key encryption key, so the chain keeps the history of the keys. The revoke records a
-// RevokeDevice returns a chain that revokes the device and the keys of the next epoch; the receiver is not changed.
-// The current keys are sealed under the new key encryption key, so the chain keeps the history of the keys. The revoke records a
 // sorted copy of the boundaries.
 func (c Chain) RevokeDevice(by Signer, current AccountKeys, device ed25519.PublicKey, boundaries []LogPosition, random io.Reader, at time.Time) (Chain, AccountKeys, error) {
 	if len(c.entries) == 0 {
