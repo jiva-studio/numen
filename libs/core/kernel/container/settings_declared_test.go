@@ -11,11 +11,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/settingswiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 )
 
 func writeAt(cfg TestInstallation, json string, path ...string) error {
-	return getSettingsWriter(cfg.buildSettingsWiring())([]settings.Setting{{Path: path, JSON: json}})
+	return settingswiring.GetSettingsWriter(cfg.buildSettingsWiring())([]settings.Setting{{Path: path, JSON: json}})
 }
 
 func TestAProfileThatIsNoOptionIsRefusedAndNotSent(t *testing.T) {
@@ -89,7 +90,7 @@ func TestAKeyAPluginDoesNotDeclareIsRefused(t *testing.T) {
 
 func TestAWriteOfSeveralSettingsIsRefusedWholeWhenOneIsRefused(t *testing.T) {
 	cfg, path := writeSettings(t, `{}`)
-	err := getSettingsWriter(cfg.buildSettingsWiring())([]settings.Setting{
+	err := settingswiring.GetSettingsWriter(cfg.buildSettingsWiring())([]settings.Setting{
 		{Path: []string{"app", "appearance", "mode"}, JSON: `"dark"`},
 		{Path: []string{"app", "appearance", "textScale"}, JSON: `9`},
 	})

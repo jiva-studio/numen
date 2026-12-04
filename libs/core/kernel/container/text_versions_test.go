@@ -9,6 +9,8 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/searchwiring"
+	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/derivedfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
@@ -50,12 +52,12 @@ func putTranscript(t *testing.T, db *Index, v domain.Vault, words string) domain
 	return version
 }
 
-func readIntoIndex(t *testing.T, s vaultIndexPlan, db *Index, v domain.Vault) {
+func readIntoIndex(t *testing.T, s vaultwiring.IndexPlan, db *Index, v domain.Vault) {
 	t.Helper()
-	if _, err := searchScan(s, db).Execute(t.Context(), v); err != nil {
+	if _, err := vaultwiring.SearchScan(s, db).Execute(t.Context(), v); err != nil {
 		t.Fatal(err)
 	}
-	extract, err := indexTexts(s, db, v, nil)
+	extract, err := vaultwiring.IndexTexts(s, db, v, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +81,7 @@ func newTalkVault(t *testing.T) domain.Vault {
 func TestATranscriptOfAPluginNotInstalledIsLiveAndFound(t *testing.T) {
 	v := newTalkVault(t)
 	cfg := NewTestInstallation(Config{Paths: Paths{IndexPath: filepath.Join(t.TempDir(), "index.db")}}, nil)
-	db, err := openIndex(cfg.buildVaultWiring(), t.Context())
+	db, err := vaultwiring.OpenIndex(cfg.buildVaultWiring(), t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +91,7 @@ func TestATranscriptOfAPluginNotInstalledIsLiveAndFound(t *testing.T) {
 	version := putTranscript(t, db, v, "The heron waits by the reeds.\n")
 
 	readIntoIndex(t, s, db, v)
-	found, err := newSearch(newTextSearch(s, 0), db, nil, nil, nil).Execute(t.Context(), v, "heron", search.Parameters{})
+	found, err := searchwiring.NewSearch(vaultwiring.NewTextSearch(s, 0), db, nil, nil, nil).Execute(t.Context(), v, "heron", search.Parameters{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +104,7 @@ func TestRebuildingTheIndexKeepsTheTextVersions(t *testing.T) {
 	v := newTalkVault(t)
 	path := filepath.Join(t.TempDir(), "index.db")
 	cfg := NewTestInstallation(Config{Paths: Paths{IndexPath: path}}, nil)
-	db, err := openIndex(cfg.buildVaultWiring(), t.Context())
+	db, err := vaultwiring.OpenIndex(cfg.buildVaultWiring(), t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +114,7 @@ func TestRebuildingTheIndexKeepsTheTextVersions(t *testing.T) {
 	}
 
 	cfg.ShouldRebuildIndex = true
-	db, err = openIndex(cfg.buildVaultWiring(), t.Context())
+	db, err = vaultwiring.OpenIndex(cfg.buildVaultWiring(), t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +145,7 @@ func TestRebuildingTheIndexKeepsTheTextVersions(t *testing.T) {
 func TestRenamingAFileKeepsItsTextVersions(t *testing.T) {
 	v := newTalkVault(t)
 	cfg := NewTestInstallation(Config{Paths: Paths{IndexPath: filepath.Join(t.TempDir(), "index.db")}}, nil)
-	db, err := openIndex(cfg.buildVaultWiring(), t.Context())
+	db, err := vaultwiring.OpenIndex(cfg.buildVaultWiring(), t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,11 +177,11 @@ func TestRenamingAFileKeepsItsTextVersions(t *testing.T) {
 	}
 }
 
-func newTalkIndex(t *testing.T) (vaultIndexPlan, vaultParts, *Index, domain.Vault, domain.TextVersion) {
+func newTalkIndex(t *testing.T) (vaultwiring.IndexPlan, vaultwiring.Parts, *Index, domain.Vault, domain.TextVersion) {
 	t.Helper()
 	v := newTalkVault(t)
 	cfg := NewTestInstallation(Config{Paths: Paths{IndexPath: filepath.Join(t.TempDir(), "index.db")}}, nil)
-	db, err := openIndex(cfg.buildVaultWiring(), t.Context())
+	db, err := vaultwiring.OpenIndex(cfg.buildVaultWiring(), t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,9 +193,9 @@ func newTalkIndex(t *testing.T) (vaultIndexPlan, vaultParts, *Index, domain.Vaul
 	return s, vaultDeps, db, v, version
 }
 
-func refreshPaths(t *testing.T, vaultDeps vaultParts, db *Index, v domain.Vault, paths ...string) {
+func refreshPaths(t *testing.T, vaultDeps vaultwiring.Parts, db *Index, v domain.Vault, paths ...string) {
 	t.Helper()
-	if _, err := createRefresh(vaultDeps, db, db.Notes()).Execute(t.Context(), v, paths); err != nil {
+	if _, err := vaultwiring.CreateRefresh(vaultDeps, db, db.Notes()).Execute(t.Context(), v, paths); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -219,7 +221,7 @@ func TestRenamingAFileOnDiskMovesItsTextVersions(t *testing.T) {
 	if len(listing.Versions) != 1 || listing.Live != version.GetID() || listing.Versions[0].Path != renamed {
 		t.Fatalf("after the rename on disk the talk has %+v, want its transcript live at the new path", listing)
 	}
-	found, err := newSearch(newTextSearch(s, 0), db, nil, nil, nil).Execute(t.Context(), v, "heron", search.Parameters{})
+	found, err := searchwiring.NewSearch(vaultwiring.NewTextSearch(s, 0), db, nil, nil, nil).Execute(t.Context(), v, "heron", search.Parameters{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -247,7 +249,7 @@ func TestDeletingAFileOnDiskRemovesItsTextVersions(t *testing.T) {
 	if len(listing.Versions) != 0 {
 		t.Fatalf("after the delete the talk's path has %+v, want no versions", listing)
 	}
-	found, err := newSearch(newTextSearch(s, 0), db, nil, nil, nil).Execute(t.Context(), v, "heron", search.Parameters{})
+	found, err := searchwiring.NewSearch(vaultwiring.NewTextSearch(s, 0), db, nil, nil, nil).Execute(t.Context(), v, "heron", search.Parameters{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -297,12 +299,12 @@ func TestDeletingPluginDataRemovesItsFolderAndVersions(t *testing.T) {
 	if err := repo.SaveVersion(t.Context(), subtitles); err != nil {
 		t.Fatal(err)
 	}
-	extract, err := indexTexts(s, db, v, nil)
+	extract, err := vaultwiring.IndexTexts(s, db, v, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	vaultDeps.TextVersions.Changes.SetListener(cutOnChange{t: t, extract: extract})
-	data := openPluginData(vaultDeps.Options, vaultDeps.TextVersions)
+	data := vaultwiring.OpenPluginData(vaultDeps.Options, vaultDeps.TextVersions)
 
 	if err := data.DeletePluginData(t.Context(), v, transcriber); err != nil {
 		t.Fatal(err)
@@ -318,14 +320,14 @@ func TestDeletingPluginDataRemovesItsFolderAndVersions(t *testing.T) {
 	if err != nil || len(listing.Versions) != 1 || listing.Live != subtitles.GetID() {
 		t.Fatalf("after the delete the talk has %+v (%v), want the other plugin's version alone and live", listing, err)
 	}
-	found, err := newSearch(newTextSearch(s, 0), db, nil, nil, nil).Execute(t.Context(), v, "heron", search.Parameters{})
+	found, err := searchwiring.NewSearch(vaultwiring.NewTextSearch(s, 0), db, nil, nil, nil).Execute(t.Context(), v, "heron", search.Parameters{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(found) != 0 {
 		t.Fatalf("found %+v, want the deleted transcript out of the index", found)
 	}
-	found, err = newSearch(newTextSearch(s, 0), db, nil, nil, nil).Execute(t.Context(), v, "kingfisher", search.Parameters{})
+	found, err = searchwiring.NewSearch(vaultwiring.NewTextSearch(s, 0), db, nil, nil, nil).Execute(t.Context(), v, "kingfisher", search.Parameters{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -338,7 +340,7 @@ func TestRenamingAFileWhileTheCoreIsStoppedMovesItsTextVersions(t *testing.T) {
 	v := newTalkVault(t)
 	path := filepath.Join(t.TempDir(), "index.db")
 	cfg := NewTestInstallation(Config{Paths: Paths{IndexPath: path}}, nil)
-	db, err := openIndex(cfg.buildVaultWiring(), t.Context())
+	db, err := vaultwiring.OpenIndex(cfg.buildVaultWiring(), t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -354,7 +356,7 @@ func TestRenamingAFileWhileTheCoreIsStoppedMovesItsTextVersions(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	db, err = openIndex(cfg.buildVaultWiring(), t.Context())
+	db, err = vaultwiring.OpenIndex(cfg.buildVaultWiring(), t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -374,7 +376,7 @@ func TestRenamingAFileWhileTheCoreIsStoppedMovesItsTextVersions(t *testing.T) {
 	if len(listing.Versions) != 1 || listing.Live != version.GetID() {
 		t.Fatalf("after the rescan the talk has %+v, want its transcript live at the new path", listing)
 	}
-	found, err := newSearch(newTextSearch(s, 0), db, nil, nil, nil).Execute(t.Context(), v, "heron", search.Parameters{})
+	found, err := searchwiring.NewSearch(vaultwiring.NewTextSearch(s, 0), db, nil, nil, nil).Execute(t.Context(), v, "heron", search.Parameters{})
 	if err != nil {
 		t.Fatal(err)
 	}

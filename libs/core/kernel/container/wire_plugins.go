@@ -2,6 +2,8 @@ package container
 
 import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
+	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/searchwiring"
+	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	searchquerydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
@@ -30,8 +32,8 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-func installCurrentVault(install pluginInstall, vaultDeps vaultParts, db *vaultIndex, v domain.Vault) error {
-	registry, err := openVaultRegistry(vaultDeps.RegistryPath)
+func installCurrentVault(install pluginInstall, vaultDeps vaultwiring.Parts, db *vaultwiring.Index, v domain.Vault) error {
+	registry, err := vaultwiring.OpenRegistry(vaultDeps.RegistryPath)
 	if err != nil {
 		return err
 	}
@@ -201,7 +203,7 @@ func lendHostEndpoint(management *PluginManagement, processes *PluginSupervision
 	services := hostendpoint.NewServices(lender.Get)
 	toolHost := plugin.NewToolHost(management.Activation, management.Registry)
 	manifests := pluginmanifest.Open(management.Registry, management.Registry, processes.Failures)
-	revision := func() string { return searchquerydomain.GetCatalogRevision(getSearchCatalog(manifests)()) }
+	revision := func() string { return searchquerydomain.GetCatalogRevision(searchwiring.GetSearchCatalog(manifests)()) }
 	tools := toolbridge.NewCatalog(toolHost, toolHost, processes.Storage, revision, processes.Clock, toolbridge.GetErrorOutput())
 	callers := hostendpoint.Callers{
 		Dependencies: hostendpoint.DependencyUseCases{

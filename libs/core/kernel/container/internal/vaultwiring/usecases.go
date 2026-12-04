@@ -1,4 +1,4 @@
-package container
+package vaultwiring
 
 import (
 	"context"
@@ -31,11 +31,11 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
 )
 
-func openIndex(c vaultParts, ctx context.Context) (*vaultIndex, error) {
-	return openIndexAt(ctx, c.IndexPath, index.WithQueryLog(c.Clock, c.RecordLog))
+func OpenIndex(c Parts, ctx context.Context) (*Index, error) {
+	return OpenIndexAt(ctx, c.IndexPath, index.WithQueryLog(c.Clock, c.RecordLog))
 }
 
-func openIndexAt(ctx context.Context, indexPath string, queryLog index.Option) (*vaultIndex, error) {
+func OpenIndexAt(ctx context.Context, indexPath string, queryLog index.Option) (*Index, error) {
 	path, err := indexfolder.Prepare(indexPath)
 	if err != nil {
 		return nil, err
@@ -44,10 +44,10 @@ func openIndexAt(ctx context.Context, indexPath string, queryLog index.Option) (
 	if err != nil {
 		return nil, err
 	}
-	return &vaultIndex{DB: db, File: path, Ledger: indexing.NewLedger(), Versions: version.NewIndexVersions(db.TextVersions())}, nil
+	return &Index{DB: db, File: path, Ledger: indexing.NewLedger(), Versions: version.NewIndexVersions(db.TextVersions())}, nil
 }
 
-func watchMoves(ctx context.Context, indexPath string, watcher vaultwatch.Watcher) (<-chan struct{}, error) {
+func WatchMoves(ctx context.Context, indexPath string, watcher vaultwatch.Watcher) (<-chan struct{}, error) {
 	path, err := indexfolder.Prepare(indexPath)
 	if err != nil {
 		return nil, err
@@ -55,13 +55,13 @@ func watchMoves(ctx context.Context, indexPath string, watcher vaultwatch.Watche
 	return watcher.WatchFile(ctx, path)
 }
 
-// noteViews configures move notifications and write admission for note operations.
-type noteViews struct {
+// NoteViews configures move notifications and write admission for note operations.
+type NoteViews struct {
 	Moves     note.TellMove
 	Admission vaultport.WriteAdmission
 }
 
-func createNoteUseCases(c vaultParts, db *vaultIndex, index edit.IndexUpdater, views noteViews) noteUseCases {
+func CreateNoteUseCases(c Parts, db *Index, index edit.IndexUpdater, views NoteViews) NoteUseCases {
 	names, links := db.NoteQueries(), db.NoteQueries()
 	indexed := db.Sources()
 
@@ -82,22 +82,22 @@ func createNoteUseCases(c vaultParts, db *vaultIndex, index edit.IndexUpdater, v
 		Admission: views.Admission,
 	}
 
-	return noteUseCases{
-		Edit: noteTextUseCases{
+	return NoteUseCases{
+		Edit: NoteTextUseCases{
 			Read:    note.NewRead(c.Readers),
 			Write:   note.NewWrite(c.Readers, c.Writers, index, c.Clock, views.Admission),
 			Create:  create,
 			Linking: linking,
 		},
-		Properties: noteProperties{Frontmatter: note.NewWriteFrontmatter(c.Readers, c.Writers, index, c.Clock)},
-		Place: notePlacementUseCases{
+		Properties: NoteProperties{Frontmatter: note.NewWriteFrontmatter(c.Readers, c.Writers, index, c.Clock)},
+		Place: NotePlacementUseCases{
 			Move:       mover,
 			Rename:     note.NewRename(moveDeps, mover, views.Admission),
 			Remove:     remove,
 			RemoveNote: note.NewRemoveNote(remove, c.Readers),
 			EmptyTrash: note.NewEmptyTrash(c.Writers, newOrphanVersions(c.Readers, c.Writers, db), views.Admission),
 		},
-		Connect: noteRelationUseCases{
+		Connect: NoteRelationUseCases{
 			SaveConnection:       note.NewSaveConnection(connecting),
 			DeleteConnectionSide: note.NewDeleteConnectionSide(connecting),
 			DeleteConnection:     note.NewDeleteConnection(connecting),
@@ -107,7 +107,7 @@ func createNoteUseCases(c vaultParts, db *vaultIndex, index edit.IndexUpdater, v
 	}
 }
 
-func createQueryUseCases(db *vaultIndex) query.UseCases {
+func CreateQueryUseCases(db *Index) query.UseCases {
 	links := db.NoteQueries()
 	return query.UseCases{
 		Refer: query.LinkQueries{
@@ -121,40 +121,40 @@ func createQueryUseCases(db *vaultIndex) query.UseCases {
 	}
 }
 
-func createVaultOpener(c vaultParts, db *vaultIndex) *indexing.VaultOpener {
-	return createVaultOpenerWith(c, db, c.Readers, c.Watcher)
+func CreateVaultOpener(c Parts, db *Index) *indexing.VaultOpener {
+	return CreateVaultOpenerWith(c, db, c.Readers, c.Watcher)
 }
 
-func createVaultOpenerWith(c vaultParts,
-	db *vaultIndex, walking vaultport.VaultReaders, watcher indexing.VaultWatcher,
+func CreateVaultOpenerWith(c Parts,
+	db *Index, walking vaultport.VaultReaders, watcher indexing.VaultWatcher,
 ) *indexing.VaultOpener {
 	orphans := newOrphanVersions(c.Readers, c.Writers, db)
 	buffered := &indexnote.BufferedNoteRepository{NoteRepository: db.Notes()}
-	return indexing.ConfigureVaultOpener(watcher, createScan(walking, db, c.ChunkPolicy, orphans), buffered, createRefresh(c, db, buffered),
+	return indexing.ConfigureVaultOpener(watcher, createScan(walking, db, c.ChunkPolicy, orphans), buffered, CreateRefresh(c, db, buffered),
 		indexing.NewSweepVersions(c.Readers, db.Sources(), orphans, note.TrashDir))
 }
 
-func createRefresh(c vaultParts, db *vaultIndex, notes noteport.NoteRepository) indexing.Refresh {
+func CreateRefresh(c Parts, db *Index, notes noteport.NoteRepository) indexing.Refresh {
 	return indexing.NewRefreshFrom(indexing.RefreshDeps{
 		Readers: c.Readers, Vaults: db.Vaults(), Notes: notes, Queries: db.Sources(), Sources: db.Sources(),
-		Versions: newOrphanVersions(c.Readers, c.Writers, db), Now: c.Clock, Cut: cutNotes(c.ChunkPolicy), Ledger: db.Ledger,
+		Versions: newOrphanVersions(c.Readers, c.Writers, db), Now: c.Clock, Cut: CutNotes(c.ChunkPolicy), Ledger: db.Ledger,
 	})
 }
 
-func newOrphanVersions(readers vaultport.VaultReaders, writers vaultwriter.VaultWriters, db *vaultIndex) textversion.TrashVersions {
+func newOrphanVersions(readers vaultport.VaultReaders, writers vaultwriter.VaultWriters, db *Index) textversion.TrashVersions {
 	return textversion.NewTrashVersions(db.Versions, derivedfile.TextStores{Options: writers.Options}, readers, writers)
 }
 
-func newTextVersions(options vaultconfig.Options, plugins textversion.TextPlugins, clock machineport.Clock, db *vaultIndex) *textVersions {
+func NewTextVersions(options vaultconfig.Options, plugins textversion.TextPlugins, clock machineport.Clock, db *Index) *TextVersions {
 	files := derivedfile.TextStores{Options: options, Decoded: derivedfile.NewDecodedTexts(derivedfile.DefaultDecodedBudget)}
 	stores, readers := db.Versions, vaultreader.Readers{Options: options}
 	texts := textversion.NewTexts(stores, files, readers, clock)
 	changes := textversion.NewChanges(texts)
 	versions := textversion.NewVersions(stores, files, plugins, clock, changes)
-	return &textVersions{Versions: versions, Texts: texts, Changes: changes}
+	return &TextVersions{Versions: versions, Texts: texts, Changes: changes}
 }
 
-func getTextReaders(readers textport.Readers, versions *textVersions) textport.Readers {
+func GetTextReaders(readers textport.Readers, versions *TextVersions) textport.Readers {
 	if readers != nil {
 		return readers
 	}
@@ -164,7 +164,7 @@ func getTextReaders(readers textport.Readers, versions *textVersions) textport.R
 	return versions.Texts
 }
 
-func setPluginTexts(lender *hostendpoint.Lender, versions *textVersions) {
+func SetPluginTexts(lender *hostendpoint.Lender, versions *TextVersions) {
 	if versions == nil {
 		lender.Update(func(l *hostendpoint.Lent) { l.Texts = nil })
 		return
@@ -173,24 +173,24 @@ func setPluginTexts(lender *hostendpoint.Lender, versions *textVersions) {
 	lender.Update(func(l *hostendpoint.Lent) { l.Texts = texts })
 }
 
-func openPluginData(options vaultconfig.Options, versions *textVersions) *textversion.PluginData {
+func OpenPluginData(options vaultconfig.Options, versions *TextVersions) *textversion.PluginData {
 	if versions == nil {
 		return nil
 	}
 	return textversion.NewPluginData(versions.Versions, derivedfile.PluginStores{Options: options})
 }
 
-func openPluginFile(options vaultconfig.Options) *file.OpenPluginFile {
+func OpenPluginFile(options vaultconfig.Options) *file.OpenPluginFile {
 	return file.NewOpenPluginFile(derivedfile.PluginStores{Options: options})
 }
 
-func getMediaType() *file.GetMediaType {
+func GetMediaType() *file.GetMediaType {
 	return file.NewGetMediaType(contenttype.Open())
 }
 
-func openVaults(c vaultParts, db *vaultIndex, out io.Writer, label string, record func(domain.Vault)) *indexing.OpenVaults[*vaultIndex] {
-	return &indexing.OpenVaults[*vaultIndex]{
-		CreateOpener: func(i *vaultIndex) *indexing.VaultOpener { return createVaultOpener(c, i) }, Index: db, Out: out, Label: label,
+func OpenVaults(c Parts, db *Index, out io.Writer, label string, record func(domain.Vault)) *indexing.OpenVaults[*Index] {
+	return &indexing.OpenVaults[*Index]{
+		CreateOpener: func(i *Index) *indexing.VaultOpener { return CreateVaultOpener(c, i) }, Index: db, Out: out, Label: label,
 		RecordVault: record,
 	}
 }

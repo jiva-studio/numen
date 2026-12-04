@@ -4,6 +4,10 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/celquery"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/wordmatch"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/none"
+	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/connectionwiring"
+	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/searchwiring"
+	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/settingswiring"
+	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	searchquerydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/searchfunctionbridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
@@ -18,7 +22,7 @@ import (
 const operationResultRows = 200_000
 
 func newFindSearchResults(
-	ports queryPorts, settingsDeps settingsParts, searchDeps textSearch, db *vaultIndex, source sourceAccess, errorHandler func(error),
+	ports queryPorts, settingsDeps settingswiring.Parts, searchDeps vaultwiring.TextSearch, db *vaultwiring.Index, source vaultwiring.SourceAccess, errorHandler func(error),
 ) *searchqueryusecase.FindSearchResults {
 	limits, stageLimits := readSearchLimits(settingsDeps, errorHandler)
 	search := db.ChunkSearch()
@@ -32,8 +36,8 @@ func newFindSearchResults(
 		Matcher:      wordmatch.NewMatcher(),
 		Readers:      searchDeps.VaultReaders,
 		Texts:        searchDeps.TextReaders,
-		Source:       source.queries,
-		Floors:       newFloorPolicy(db, source.floorHint, errorHandler),
+		Source:       source.Queries,
+		Floors:       searchwiring.NewFloorPolicy(db, source.FloorHint, errorHandler),
 		ContentTypes: ports.contentTypes,
 	})
 	stages := searchqueryusecase.NewApplyStages(searchqueryusecase.ApplyStagesDeps{
@@ -57,8 +61,8 @@ func newFindSearchResults(
 	})
 }
 
-func readSearchLimits(settingsDeps settingsParts, errorHandler func(error)) (searchquerydomain.Limits, searchquerydomain.StageLimits) {
-	file, err := createSettingsStore(settingsDeps).ReadCheckedFile()
+func readSearchLimits(settingsDeps settingswiring.Parts, errorHandler func(error)) (searchquerydomain.Limits, searchquerydomain.StageLimits) {
+	file, err := settingswiring.CreateSettingsStore(settingsDeps).ReadCheckedFile()
 	if err != nil {
 		reportSearchFallback(errorHandler, err)
 		return searchquerydomain.DefaultLimits(), searchquerydomain.DefaultStageLimits()
@@ -76,15 +80,15 @@ type queryPorts struct {
 	calls        connectionport.ModelCalls
 }
 
-func openQueryPorts(install pluginInstall, exec *PluginExecution, settingsDeps settingsParts, vaultDeps vaultParts) queryPorts {
+func openQueryPorts(install pluginInstall, exec *PluginExecution, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts) queryPorts {
 	ports := queryPorts{functions: searchfunctionbridge.Open(exec.Runtime.Activator), contentTypes: exec.Watch.ContentTypeTable,
-		getCatalog: getSearchCatalog(exec.Runtime.Manifests), clock: vaultDeps.Clock, rows: none.RerankRows{}}
-	connections, ok := openConnectionDeps(install, exec, settingsDeps, vaultDeps)
+		getCatalog: searchwiring.GetSearchCatalog(exec.Runtime.Manifests), clock: vaultDeps.Clock, rows: none.RerankRows{}}
+	connections, ok := connectionwiring.OpenConnectionDeps(getConnectionPlugins(install, exec), settingsDeps, vaultDeps)
 	if !ok {
 		return ports
 	}
 	ports.resolve = connection.NewResolve(connections).Execute
-	ports.rows = connection.NewRows(ports.resolve, connection.NewListRows(connections, openConnectionRows(install, exec, settingsDeps, vaultDeps)).Execute, nil)
-	ports.calls = getForwardedCalls(settingsDeps.ConnectionTypes, install.Endpoints.Endpoint)
+	ports.rows = connection.NewRows(ports.resolve, connection.NewListRows(connections, connectionwiring.OpenConnectionRows(getConnectionPlugins(install, exec), settingsDeps, vaultDeps)).Execute, nil)
+	ports.calls = connectionwiring.GetForwardedCalls(settingsDeps.ConnectionTypes, install.Endpoints.Endpoint)
 	return ports
 }

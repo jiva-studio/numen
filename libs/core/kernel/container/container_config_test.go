@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/settingswiring"
+	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 
@@ -52,7 +54,7 @@ func TestAnInstallationNamingNoClockReadsTheMachinesOwn(t *testing.T) {
 func TestReadSettings_InvalidJSONReturnsPath(t *testing.T) {
 	cfg, path := writeSettings(t, `{not json`)
 
-	snapshot, err := createSettingsStore(cfg.buildSettingsWiring()).ReadJSON()
+	snapshot, err := settingswiring.CreateSettingsStore(cfg.buildSettingsWiring()).ReadJSON()
 	content, response := snapshot.Content, snapshot.Path
 	if err == nil {
 		t.Fatalf("settings that are not JSON were read out as %q", content)
@@ -65,10 +67,10 @@ func TestReadSettings_InvalidJSONReturnsPath(t *testing.T) {
 func TestWithNoFolderForSettingsNothingIsReadOrSaved(t *testing.T) {
 	isolateWithNoHome(t)
 
-	if snapshot, err := createSettingsStore(createSettingsWiring(Config{}, nil, nil, NewResources())).ReadJSON(); err == nil || snapshot.Path != "" {
+	if snapshot, err := settingswiring.CreateSettingsStore(createSettingsWiring(Config{}, nil, nil, NewResources())).ReadJSON(); err == nil || snapshot.Path != "" {
 		t.Errorf("settings were read from %q: %v", snapshot.Path, err)
 	}
-	err := getSettingsWriter(createSettingsWiring(Config{}, nil, nil, NewResources()))([]settings.Setting{
+	err := settingswiring.GetSettingsWriter(createSettingsWiring(Config{}, nil, nil, NewResources()))([]settings.Setting{
 		{Path: []string{"app", "naming", "syncTitleAndFilename"}, JSON: `false`},
 	})
 	if err == nil {
@@ -84,7 +86,7 @@ func TestSettingsFile_DefaultsToUserConfigDir(t *testing.T) {
 	}
 	want = filepath.Join(want, "numen", "numen.json")
 
-	got, err := getSettingsFile(createSettingsWiring(Config{}, nil, nil, NewResources()))
+	got, err := settingswiring.GetSettingsFile(createSettingsWiring(Config{}, nil, nil, NewResources()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +99,7 @@ func TestSettingsFile_FollowsRegistryDirectory(t *testing.T) {
 	isolate(t)
 	registry := filepath.Join(t.TempDir(), "registry.json")
 
-	got, err := getSettingsFile(createSettingsWiring(Config{
+	got, err := settingswiring.GetSettingsFile(createSettingsWiring(Config{
 		Paths: Paths{RegistryPath: registry},
 	}, nil, nil, NewResources()))
 	if err != nil {
@@ -153,7 +155,7 @@ func TestAnIndexWhoseFolderCannotBeMadeIsAReason(t *testing.T) {
 	if err == nil || got != "" {
 		t.Errorf("the index is at %q: %v", got, err)
 	}
-	if _, err := openIndex(NewTestInstallation(Config{
+	if _, err := vaultwiring.OpenIndex(NewTestInstallation(Config{
 		Paths: Paths{IndexPath: filepath.Join(file, "index.db")},
 	}, nil).buildVaultWiring(), t.Context()); err == nil {
 		t.Error("an index was opened where its folder cannot be made")
@@ -176,7 +178,7 @@ func TestHandleError_CallsConfiguredHandler(t *testing.T) {
 func TestWithNoFolderForSettingsTheFileIsNotSaved(t *testing.T) {
 	isolateWithNoHome(t)
 
-	err := getSettingsWriter(createSettingsWiring(Config{}, nil, nil, NewResources()))([]settings.Setting{{Path: []string{"app", "naming", "syncTitleAndFilename"}, JSON: `false`}})
+	err := settingswiring.GetSettingsWriter(createSettingsWiring(Config{}, nil, nil, NewResources()))([]settings.Setting{{Path: []string{"app", "naming", "syncTitleAndFilename"}, JSON: `false`}})
 	if err == nil || !strings.Contains(err.Error(), "HOME") {
 		t.Errorf("got %v", err)
 	}
@@ -185,7 +187,7 @@ func TestWithNoFolderForSettingsTheFileIsNotSaved(t *testing.T) {
 func TestASettingThatIsNotJSONIsNotASetting(t *testing.T) {
 	cfg, path := writeSettings(t, `{}`)
 
-	err := getSettingsWriter(cfg.buildSettingsWiring())([]settings.Setting{{Path: []string{"app", "naming", "syncTitleAndFilename"}, JSON: `nope`}})
+	err := settingswiring.GetSettingsWriter(cfg.buildSettingsWiring())([]settings.Setting{{Path: []string{"app", "naming", "syncTitleAndFilename"}, JSON: `nope`}})
 	if !errors.Is(err, settings.ErrNotASetting) {
 		t.Errorf("got %v", err)
 	}
@@ -206,7 +208,7 @@ func TestRegistry_UsesConfiguredPathElseConfigDir(t *testing.T) {
 	named := filepath.Join(t.TempDir(), "vaults.json")
 	type placed interface{ Path() string }
 
-	got, err := openVaultRegistry(named)
+	got, err := vaultwiring.OpenRegistry(named)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,7 +216,7 @@ func TestRegistry_UsesConfiguredPathElseConfigDir(t *testing.T) {
 		t.Errorf("the registry is %#v, and it was pointed at %q", got, named)
 	}
 
-	got, err = openVaultRegistry("")
+	got, err = vaultwiring.OpenRegistry("")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -229,10 +231,10 @@ func TestRegistry_UsesConfiguredPathElseConfigDir(t *testing.T) {
 
 func TestEveryFolderOfTheMachineIsGivenAnIdentityAndATrash(t *testing.T) {
 	isolate(t)
-	if createVaultIdentity(NewTestInstallation(Config{}, nil).buildVaultWiring().Options) == nil {
+	if vaultwiring.CreateIdentity(NewTestInstallation(Config{}, nil).buildVaultWiring().Options) == nil {
 		t.Error("folders are given no identity")
 	}
-	if createTrash(NewTestInstallation(Config{}, nil).buildVaultWiring().Clock) == nil {
+	if vaultwiring.CreateTrash(NewTestInstallation(Config{}, nil).buildVaultWiring().Clock) == nil {
 		t.Error("what is deleted has nowhere to go")
 	}
 }
@@ -241,7 +243,7 @@ func TestTheVaultWaitsOnTheClockTheInstallationNamed(t *testing.T) {
 	named := testsupport.NewClock()
 	resources := NewResources()
 	resources.Now = named
-	quiet := openVaultAccess(Paths{}, GetClock(resources), resources.vault.locks, resources.vault.watches, nil).Clock.StartTimer(indexing.QuietPeriod)
+	quiet := vaultwiring.OpenAccess(Paths{}, GetClock(resources), resources.vault.locks, resources.vault.watches, nil).Clock.StartTimer(indexing.QuietPeriod)
 	named.Advance(indexing.QuietPeriod)
 	select {
 	case <-quiet:

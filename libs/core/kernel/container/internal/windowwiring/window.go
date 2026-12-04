@@ -1,0 +1,176 @@
+// Package windowwiring builds the editor window: its session, its routes and the use cases they call.
+package windowwiring
+
+import (
+	"context"
+	"io"
+	"strconv"
+
+	pluginvault "github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint/vault"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostvault"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
+	windowvault "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/vault"
+	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/windowstate"
+	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/windowport"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexgeneration"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
+	vaultusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/registry"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/windowsession"
+	"github.com/jiva-studio/numen/libs/shared/note/domain"
+)
+
+// TabKinds are the use cases that name the kind of a file for the tabs of a window.
+type TabKinds struct {
+	Files  *file.GetFileKinds
+	Choice *plugin.TabKindChoice
+	List   windowport.TabKinds
+}
+
+type Routes struct {
+	*editor.Installation
+	Session *editor.Session
+	Page    *editor.PageAccess
+	Plugins PluginAccess
+}
+
+type PluginAccess struct {
+	WriteWake indexing.WriteWake
+	Notes     hostvault.NoteChanges
+	Vaults    pluginvault.ListAccess
+	ShowTab   windowsession.ShowTab
+}
+
+type Launch struct {
+	Start       windowsession.StartWindow
+	Server      *editor.FileServer
+	CloseSource func() error
+	Source      vaultwiring.SourceAccess
+	Generations *indexgeneration.Generations
+}
+
+// Startup is the window to open: the vault named, the output, the frame, and the registry and index it opens over.
+type Startup struct {
+	IsEditor bool
+	Named    string
+	Out      io.Writer
+	Frame    editor.Frame
+	Ports    registry.Ports
+	DB       *vaultwiring.Index
+}
+
+// Events emits an event to the plugins.
+type Events interface {
+	EmitEvent(event string)
+}
+
+type Plugins struct {
+	OpenSource      vaultwiring.SourceOpener
+	Tasks           *run.Tasks
+	Events          Events
+	Vault           windowsession.PluginVaultPath
+	Triggers        windowsession.TriggerSource
+	StartFeed       func(context.Context, domain.Vault) func()
+	Kinds           TabKinds
+	Files           file.FileProvider
+	RemoteVaults    vaultusecase.RemoteVaultProvider
+	NewVaultsFolder vaultusecase.NewVaultsFolder
+}
+
+// Search is what the search of one window reads: its index, its search source and the kinds of its tabs.
+type Search struct {
+	Index  *vaultwiring.Index
+	Source vaultwiring.SourceAccess
+	Kinds  windowport.TabKinds
+}
+
+func Build(
+	s Startup, ctx context.Context, plugins Plugins, searchDeps vaultwiring.IndexPlan, vaultDeps vaultwiring.Parts, pages ...editor.Option,
+) (*Routes, Launch) {
+	db, ports := s.DB, s.Ports
+	tasks := plugins.Tasks
+	// Opened once, for as long as the window is. A local model is fetched and
+	// compiled behind this, so the window is drawn while it arrives. A source that cannot describe itself
+	// yet is opened all the same: the search item of its plugin shows why, and the source joins search and
+	// indexing once a configuration of its plugin lets it describe itself.
+	embedder, closeEmbedder, why := plugins.OpenSource(ctx, true)
+	source := vaultwiring.GetSourceAccess(embedder)
+	embedding := indexing.NewEmbedding(source.SearchSource, source.Watcher, db.ChunkVectors())
+	state := editor.NewSession(s.Frame)
+	page := editor.NewPageAccess(tasks, state)
+	events := &editor.Events{Emit: plugins.Events.EmitEvent}
+	state.Runtime.RecordModel(embedding.Describe())
+	generations := indexgeneration.New(strconv.FormatInt(vaultDeps.Clock.Now().UnixNano(), 36))
+	indexer := s.newIndexWorker(searchDeps, vaultDeps, &state.Runtime, page.Window, embedding, emitIndexChanged(generations, events))
+	writeWake := indexing.WriteWake(indexer.WakeWrittenVault)
+
+	// A note saved by the user is refreshed in the index before the save returns,
+	// so the vault reflects its content without waiting for the watcher.
+	current := &indexing.CurrentRefresh{CreateFallback: func() indexing.Refresher {
+		return vaultwiring.CreateRefresh(vaultDeps, db, db.Notes())
+	}}
+	notes, pluginNotes := newWindowNotes(vaultDeps, db, state, vaultwiring.NoteViews{Admission: page.Writes.AdmitWrite}, current, writeWake)
+	moves := vaultwiring.CreateVaultUseCases(vaultDeps, ports, db)
+
+	diag := windowsession.NewDiagnostics(s.Out, page.Window)
+	runner := windowsession.NewPassRunner(windowsession.PassRunnerConfig{
+		Failures: &state.Runtime, Diag: diag, Closing: ctx.Done(), NewSession: newIndexSession(indexer),
+		Reporter: windowsession.NewChangeReporter(&state.Notices.ChangeEvents, indexer, getTextVersions(vaultDeps.TextVersions), diag),
+		Passes:   startVault(vaultDeps, db, current), Triggers: plugins.Triggers, StartFeed: plugins.StartFeed,
+		Report: editor.ReportVault(vaultDeps.RecordLog),
+	})
+	parts := windowParts{
+		shouldRebuild: searchDeps.ShouldRebuildIndex,
+		indexer:       indexer, embedding: embedding,
+		recordOpen: ports.Recorder, lookup: ports.Lookup, importFiles: moves.Tree.Import, diagnostics: diag,
+		embedderError: why, closeEmbedder: closeEmbedder, closeIndex: db.Close,
+	}
+	session := newWindowSession(parts, plugins.Vault, runner, vaultDeps, state, page)
+	openFile := file.NewOpenVaultFile(ports.Lookup, file.NewOpenFile(vaultDeps.Readers), vaultwiring.OpenPluginFile(vaultDeps.Options), vaultwiring.GetMediaType())
+	inst := editor.NewInstallation(page, editor.Lifecycle{
+		Show:  session.cases.show,
+		Flush: session.cases.flush, Close: session.cases.close,
+	}, session.tools.importFiles, openFile, pages...)
+
+	window := &Routes{Installation: inst, Session: state, Page: page}
+	handler := windowvault.NewHandler(window.Session, window.Session.Notices)
+	window.Installation.Mount(editor.NewRoute(windowvault.NewRoute(handler, window.Page.Gate.CountQuestions())))
+	mountWorkspace(window, db)
+	window.Installation.Mount(editor.NewRoute(windowstate.NewRoute(window.Page.Window, window.Page.Gate.CountQuestions())))
+	mountFile(window, vaultDeps, db, plugins, &notes.Place, textWrites{index: indexing.NewUpdateIndex(current.Get).Execute, wake: writeWake})
+	mountNote(window, &notes, db, plugins.Kinds.List, writeWake)
+	mountVaults(window, ports, vaultDeps.Readers, moves.Change, session.open, editor.GetFrameDialog(s.Frame))
+	mountRemoteVaults(window, ports, moves.Change.Add, plugins, vaultDeps.Clock)
+	window.Plugins = PluginAccess{
+		WriteWake: writeWake, Notes: pluginNotes, Vaults: newPluginVaultList(&state.Runtime, moves.Change, ports.Lookup, vaultDeps.Readers, session.cases.openPlugin), ShowTab: session.tools.showTab,
+	}
+	return window, Launch{
+		Start:  session.cases.start,
+		Server: editor.NewFileServer(&state.Runtime, page.Window, openFile), CloseSource: closeEmbedder, Source: source, Generations: generations,
+	}
+}
+
+func newWindowNotes(vaultDeps vaultwiring.Parts, db *vaultwiring.Index, state *editor.Session, views vaultwiring.NoteViews, current *indexing.CurrentRefresh, wake indexing.WriteWake) (vaultwiring.NoteUseCases, hostvault.NoteChanges) {
+	update := indexing.NewUpdateIndex(current.Get).Execute
+	moves := note.NewTellMoveInShownVault(state.GetShownVault, CreateView(state.Notices))
+	views.Moves = moves
+	notes := vaultwiring.CreateNoteUseCases(vaultDeps, db, update, views)
+	pluginNotes := vaultwiring.CreateNoteUseCases(vaultDeps, db, update, vaultwiring.NoteViews{Moves: moves})
+	return notes, vaultwiring.GetNoteChanges(pluginNotes, wake.ReportWrites)
+}
+
+func CreateView(notices *editor.Notices) windowsession.View {
+	return windowsession.NewView(&notices.Places, &notices.Edits, &notices.ChangeEvents)
+}
+
+func emitIndexChanged(generations *indexgeneration.Generations, events *editor.Events) func(context.Context, domain.Vault) {
+	return func(ctx context.Context, v domain.Vault) {
+		generations.BumpGeneration(v.ID)
+		events.EmitIndexChanged(ctx, v)
+	}
+}

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	textdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/text"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/derivedfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
@@ -25,8 +26,8 @@ const entropyTalk = "Talks/Entropy.md"
 // movedVersionsScene is a vault with one note whose transcript is recorded, and a refresh of the
 // note's path that runs while the app moves the note, after the file moved and before its text versions did.
 type movedVersionsScene struct {
-	wiring  vaultParts
-	db      *vaultIndex
+	wiring  vaultwiring.Parts
+	db      *vaultwiring.Index
 	v       domain.Vault
 	files   textport.TextFiles
 	version domain.TextVersion
@@ -39,7 +40,7 @@ func newMovedVersionsScene(t *testing.T) *movedVersionsScene {
 	t.Helper()
 	cfg := NewTestInstallation(Config{Paths: Paths{IndexPath: indexfile.GetPath(t)}}, nil)
 	wiring := cfg.buildVaultWiring()
-	db, err := openIndex(wiring, t.Context())
+	db, err := vaultwiring.OpenIndex(wiring, t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +90,7 @@ func (s *movedVersionsScene) refreshDuringMove(ctx context.Context, t *testing.T
 func (s *movedVersionsScene) requireVersionAt(t *testing.T, path string) {
 	t.Helper()
 	<-s.done
-	found, err := s.db.TextVersions().GetVersions(t.Context(), s.v.ID, path)
+	found, err := s.DB.TextVersions().GetVersions(t.Context(), s.v.ID, path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,8 +142,8 @@ func (m sourcesMovedDuringRefresh) MoveSources(ctx context.Context, vaultID doma
 // runs between the move of the file and the move of its text versions.
 func TestTrashingANoteDuringARefreshKeepsItsTextVersions(t *testing.T) {
 	s := newMovedVersionsScene(t)
-	filer := versionsMovedDuringRefresh{VersionMover: s.db.Sources(), scene: s, t: t}
-	remove := note.NewRemove(s.wiring.Writers, s.db.NoteQueries(), s.db.Sources(), filer, nil, nil)
+	filer := versionsMovedDuringRefresh{VersionMover: s.DB.Sources(), scene: s, t: t}
+	remove := note.NewRemove(s.wiring.Writers, s.DB.NoteQueries(), s.DB.Sources(), filer, nil, nil)
 
 	res, err := remove.Execute(t.Context(), s.v, entropyTalk)
 	if err != nil {
@@ -158,11 +159,11 @@ func TestMovingANoteDuringARefreshKeepsItsTextVersions(t *testing.T) {
 	s := newMovedVersionsScene(t)
 	const to = "Lectures/Heat.md"
 	move := note.NewMove(note.MoveDeps{
-		Readers: s.wiring.Readers, Writers: s.wiring.Writers, Links: s.db.NoteQueries(), Names: s.db.NoteQueries(),
-		Sources: sourcesMovedDuringRefresh{SourceRepository: s.db.Sources(), scene: s, t: t}, Now: s.wiring.Clock,
+		Readers: s.wiring.Readers, Writers: s.wiring.Writers, Links: s.DB.NoteQueries(), Names: s.DB.NoteQueries(),
+		Sources: sourcesMovedDuringRefresh{SourceRepository: s.DB.Sources(), scene: s, t: t}, Now: s.wiring.Clock,
 	})
 
-	if _, _, err := note.NewMoveFile(move, s.db.Sources(), nil).Execute(t.Context(), s.v, entropyTalk, to); err != nil {
+	if _, _, err := note.NewMoveFile(move, s.DB.Sources(), nil).Execute(t.Context(), s.v, entropyTalk, to); err != nil {
 		t.Fatal(err)
 	}
 
@@ -175,8 +176,8 @@ func TestRenamingANoteDuringARefreshKeepsItsTextVersions(t *testing.T) {
 	s := newMovedVersionsScene(t)
 	const to = "Talks/Heat.md"
 	move := note.NewMove(note.MoveDeps{
-		Readers: s.wiring.Readers, Writers: s.wiring.Writers, Links: s.db.NoteQueries(), Names: s.db.NoteQueries(),
-		Sources: sourcesMovedDuringRefresh{SourceRepository: s.db.Sources(), scene: s, t: t}, Now: s.wiring.Clock,
+		Readers: s.wiring.Readers, Writers: s.wiring.Writers, Links: s.DB.NoteQueries(), Names: s.DB.NoteQueries(),
+		Sources: sourcesMovedDuringRefresh{SourceRepository: s.DB.Sources(), scene: s, t: t}, Now: s.wiring.Clock,
 	})
 
 	if _, err := move.Execute(t.Context(), s.v, entropyTalk, to); err != nil {

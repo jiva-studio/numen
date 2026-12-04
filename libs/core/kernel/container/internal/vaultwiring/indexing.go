@@ -1,4 +1,4 @@
-package container
+package vaultwiring
 
 import (
 	"cmp"
@@ -24,13 +24,18 @@ import (
 // coreFolder is the folder of a vault's store that holds the core's own files.
 const coreFolder = "core"
 
-type noteChunkPolicy struct {
-	Chunks   *note.ChunkTokens
-	Profiles pluginResolver
+// NoteProfiles finds the profile a note type is cut by.
+type NoteProfiles interface {
+	ResolveNoteProfile(noteType domain.NoteType) (domain.NoteProfile, bool)
 }
 
-type vaultIndexPlan struct {
-	ChunkPolicy        noteChunkPolicy
+type ChunkPolicy struct {
+	Chunks   *note.ChunkTokens
+	Profiles NoteProfiles
+}
+
+type IndexPlan struct {
+	ChunkPolicy        ChunkPolicy
 	ShouldRebuildIndex bool
 	VaultReaders       vaultport.VaultReaders
 	Writers            vaultwriter.VaultWriters
@@ -38,11 +43,17 @@ type vaultIndexPlan struct {
 	HandleError        func(error)
 }
 
-func newTextSearch(plan vaultIndexPlan, workers int) textSearch {
-	return textSearch{VaultReaders: plan.VaultReaders, TextReaders: plan.TextReaders, Workers: workers}
+type TextSearch struct {
+	VaultReaders vaultport.VaultReaders
+	TextReaders  textport.Readers
+	Workers      int
 }
 
-func cutNotes(c noteChunkPolicy) chunking.CutNotes {
+func NewTextSearch(plan IndexPlan, workers int) TextSearch {
+	return TextSearch{VaultReaders: plan.VaultReaders, TextReaders: plan.TextReaders, Workers: workers}
+}
+
+func CutNotes(c ChunkPolicy) chunking.CutNotes {
 	cutter := chunking.NewCutNotes(c.Chunks.Get())
 	if c.Profiles != nil {
 		cutter.FindProfile = c.Profiles.ResolveNoteProfile
@@ -50,16 +61,16 @@ func cutNotes(c noteChunkPolicy) chunking.CutNotes {
 	return cutter
 }
 
-func setNoteCut(c noteChunkPolicy, scan *indexing.Scan) {
-	scan.Cut = cutNotes(c)
+func setNoteCut(c ChunkPolicy, scan *indexing.Scan) {
+	scan.Cut = CutNotes(c)
 	scan.ShouldRecut = c.Chunks.Get() > 0
 }
 
-func searchScan(c vaultIndexPlan, db *vaultIndex) indexing.Scan {
+func SearchScan(c IndexPlan, db *Index) indexing.Scan {
 	return createScan(c.VaultReaders, db, c.ChunkPolicy, newOrphanVersions(c.VaultReaders, c.Writers, db)).SetRebuild(c.ShouldRebuildIndex)
 }
 
-func createScan(walking vaultport.VaultReaders, db *vaultIndex, chunks noteChunkPolicy, orphans indexing.OrphanVersions) indexing.Scan {
+func createScan(walking vaultport.VaultReaders, db *Index, chunks ChunkPolicy, orphans indexing.OrphanVersions) indexing.Scan {
 	scan := indexing.NewScan(
 		walking,
 		db.Vaults(),
@@ -73,8 +84,8 @@ func createScan(walking vaultport.VaultReaders, db *vaultIndex, chunks noteChunk
 	return indexing.NewScanWithVersions(scan, orphans)
 }
 
-func readWholeVault(c vaultIndexPlan,
-	ctx context.Context, db *vaultIndex, source searchsourceport.Source, v domain.Vault, refresh indexing.Refresh,
+func ReadWholeVault(c IndexPlan,
+	ctx context.Context, db *Index, source searchsourceport.Source, v domain.Vault, refresh indexing.Refresh,
 ) (indexing.ReadWholeVault, error) {
 	fit := fitindex.New(db.VectorIndex(), c.HandleError, c.ShouldRebuildIndex)
 	if err := fit.Execute(ctx, source); err != nil {
@@ -83,19 +94,19 @@ func readWholeVault(c vaultIndexPlan,
 	return buildReadWholeVault(c, db, source, v, refresh)
 }
 
-func buildReadWholeVault(c vaultIndexPlan,
-	db *vaultIndex, source searchsourceport.Source, v domain.Vault, refresh indexing.Refresh,
+func buildReadWholeVault(c IndexPlan,
+	db *Index, source searchsourceport.Source, v domain.Vault, refresh indexing.Refresh,
 ) (indexing.ReadWholeVault, error) {
 	refresh.Force = true
-	texts, err := indexTexts(c, db, v, file.NewReadNoteAgain(createUnreadableFinder(refresh)).Execute)
+	texts, err := IndexTexts(c, db, v, file.NewReadNoteAgain(createUnreadableFinder(refresh)).Execute)
 	if err != nil {
 		return indexing.ReadWholeVault{}, err
 	}
-	embed, err := searchEmbed(c, db, source, v)
+	embed, err := SearchEmbed(c, db, source, v)
 	if err != nil {
 		return indexing.ReadWholeVault{}, err
 	}
-	return indexing.NewReadWholeVault(searchScan(c, db), texts, embed.EmbedWithProgress), nil
+	return indexing.NewReadWholeVault(SearchScan(c, db), texts, embed.EmbedWithProgress), nil
 }
 
 func createUnreadableFinder(refresh indexing.Refresh) func(ctx context.Context, v domain.Vault, paths []string) ([]string, error) {
@@ -105,7 +116,7 @@ func createUnreadableFinder(refresh indexing.Refresh) func(ctx context.Context, 
 	}
 }
 
-func searchEmbed(c vaultIndexPlan, db *vaultIndex, source searchsourceport.Source, v domain.Vault) (embedchunks.Embed, error) {
+func SearchEmbed(c IndexPlan, db *Index, source searchsourceport.Source, v domain.Vault) (embedchunks.Embed, error) {
 	store, err := derivedfile.OpenDerived(v.Path, c.Writers.Options, coreFolder)
 	if err != nil {
 		return embedchunks.Embed{}, err
@@ -113,13 +124,13 @@ func searchEmbed(c vaultIndexPlan, db *vaultIndex, source searchsourceport.Sourc
 	return embedchunks.NewEmbed(c.VaultReaders, db.Sources(), db.Sources(), store.NewIndexClaim(coreFolder+"/indexing"), c.TextReaders, cmp.Or[searchsourceport.Source](source, none.SearchSource{})), nil
 }
 
-func indexTexts(
-	c vaultIndexPlan, db *vaultIndex, v domain.Vault, readNote func(ctx context.Context, v domain.Vault, path string) error,
+func IndexTexts(
+	c IndexPlan, db *Index, v domain.Vault, readNote func(ctx context.Context, v domain.Vault, path string) error,
 ) (indexing.Index, error) {
 	if _, err := c.VaultReaders.Open(v); err != nil {
 		return indexing.Index{}, err
 	}
-	cutter := cutNotes(c.ChunkPolicy)
+	cutter := CutNotes(c.ChunkPolicy)
 	index := indexing.NewIndex(indexing.IndexDeps{
 		Readers: c.VaultReaders, Sources: db.Sources(), Records: db.Sources(), Backlog: db.Sources(), Lookup: db.Sources(),
 		Texts: c.TextReaders, Sizes: cutter.Sizes, Legibility: cutter.Legibility, ShouldRebuildIndex: c.ShouldRebuildIndex,

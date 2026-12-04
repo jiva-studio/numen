@@ -1,11 +1,12 @@
-package container
+package vaultwiring
 
 import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostvault"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
 )
 
-func getPluginLookups(db *vaultIndex) hostvault.Lookups {
+func GetPluginLookups(db *Index) hostvault.Lookups {
 	queries, frontmatter, feed := db.NoteQueries(), db.NoteQueryReads(), db.FileChanges()
 	return hostvault.Lookups{
 		Notes: hostvault.Notes{
@@ -23,5 +24,13 @@ func getPluginLookups(db *vaultIndex) hostvault.Lookups {
 			Backlinks: query.NewListBacklinks(queries),
 			Targets:   query.NewResolveLinks(queries),
 		},
+	}
+}
+
+func GetNoteChanges(notes NoteUseCases, report note.WriteReporter) hostvault.NoteChanges {
+	return hostvault.NoteChanges{
+		Rename: note.NewReportedRename(notes.Place.Rename, report), Move: note.NewReportedMove(notes.Place.Move, report),
+		Remove: note.NewReportedRemoveNote(notes.Place.RemoveNote, report), Links: notes.Edit.Linking,
+		AddLinks: note.NewAddLinks(notes.Edit.Linking),
 	}
 }

@@ -3,6 +3,7 @@ package container
 import (
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/indexfolder"
 )
 
@@ -15,4 +16,4 @@ func newPluginHost(t *testing.T, target string, dirs ...string) *TestPlugins {
 	return &TestPlugins{Execution: execution, Preferences: preferences, Endpoints: endpoints}
 }
 
-func prepareIndexPath(c vaultParts) (string, error) { return indexfolder.Prepare(c.IndexPath) }
+func prepareIndexPath(c vaultwiring.Parts) (string, error) { return indexfolder.Prepare(c.IndexPath) }

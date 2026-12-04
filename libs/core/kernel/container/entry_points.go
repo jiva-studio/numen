@@ -9,6 +9,10 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/connectioncall"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/shell"
+	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/connectionwiring"
+	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/settingswiring"
+	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
+	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/windowwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/connectionlog"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/servicebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/ensureindexed"
@@ -30,11 +34,11 @@ func (c Config) OpenEditor(
 	if err != nil {
 		return nil, err
 	}
-	return c.openWindow(exec, prefs, endpoints, res, ctx, windowStartup{opening: opening, ports: ports, db: db, isEditor: true})
+	return c.openWindow(exec, prefs, endpoints, res, ctx, newWindowStartup(opening, ports, db, true))
 }
 
-func (c Config) openRegistryIndex(res *Resources, ctx context.Context) (vaultregistry.Ports, *vaultIndex, error) {
-	ports, err := openVaultRegistry(c.RegistryPath)
+func (c Config) openRegistryIndex(res *Resources, ctx context.Context) (vaultregistry.Ports, *vaultwiring.Index, error) {
+	ports, err := vaultwiring.OpenRegistry(c.RegistryPath)
 	if err != nil {
 		return ports, nil, err
 	}
@@ -46,23 +50,23 @@ func connectWindow(
 	ctx context.Context,
 	install pluginInstall,
 	exec *PluginExecution,
-	vaultDeps vaultParts,
-	opened *windowRoutes,
-	startup windowStartup,
+	vaultDeps vaultwiring.Parts,
+	opened *windowwiring.Routes,
+	startup windowwiring.Startup,
 ) (*editor.Installation, error) {
-	if !startup.isEditor {
+	if !startup.IsEditor {
 		return opened.Installation, nil
 	}
-	state := opened.session
-	access := opened.plugins
+	state := opened.Session
+	access := opened.Plugins
 	exec.Runtime.pluginBinding.SetVaultPath(state.GetCurrentVault().Path)
-	hooks := pluginVaultHooks{WriteWake: access.writeWake, ReportListed: state.ReportFilesListed, Notes: &access.notes}
-	if err := installPluginVault(install, vaultDeps, startup.ports, startup.db, state.GetShownVault, hooks); err != nil {
+	hooks := pluginVaultHooks{WriteWake: access.WriteWake, ReportListed: state.ReportFilesListed, Notes: &access.Notes}
+	if err := installPluginVault(install, vaultDeps, startup.Ports, startup.DB, state.GetShownVault, hooks); err != nil {
 		return nil, err
 	}
-	install.Endpoints.Lender.Update(func(l *hostendpoint.Lent) { l.VaultList = access.vaults })
-	setPluginTexts(install.Endpoints.Lender, vaultDeps.TextVersions)
-	shareEditorWindow(startup.db, opened, access.showTab, install, vaultDeps)
+	install.Endpoints.Lender.Update(func(l *hostendpoint.Lent) { l.VaultList = access.Vaults })
+	vaultwiring.SetPluginTexts(install.Endpoints.Lender, vaultDeps.TextVersions)
+	windowwiring.ShareEditorWindow(startup.DB, opened, access.ShowTab, install.Endpoints.Lender, vaultDeps)
 	exec.Watch.KeepAll(ctx)
 	return opened.Installation, nil
 }
@@ -95,15 +99,15 @@ func (c Config) OpenShell(exec *PluginExecution, prefs *PluginPreferences, endpo
 	settingsDeps, _, vaultDeps := buildVaultSearch(c, exec, prefs, res, nil)
 
 	log := opening.Log
-	calls := getForwardedCalls(settingsDeps.ConnectionTypes, install.Endpoints.Endpoint)
+	calls := connectionwiring.GetForwardedCalls(settingsDeps.ConnectionTypes, install.Endpoints.Endpoint)
 	api := &shell.API{
 		Window:          shell.NewWindow(opening.Target, run.NewTasks()),
 		Frontends:       shell.NewFrontendPlugins(exec.Runtime.Manifests.ListFrontendPluginIDs, func(id string) (string, bool) { return getPluginDir(exec.Runtime.Resolver, id) }),
 		PluginServices:  servicebridge.Open(exec.Runtime.Activator, exec.Runtime.Resolver, exec.Runtime.Listing),
-		ConnectionCalls: connectioncall.NewService(calls, openRowLists(install, exec, settingsDeps, vaultDeps), searchcancel.NewSearches(GetClock(res))),
+		ConnectionCalls: connectioncall.NewService(calls, connectionwiring.OpenRowLists(getConnectionPlugins(install, exec), settingsDeps, vaultDeps), searchcancel.NewSearches(GetClock(res))),
 	}
-	setModelCalls(install, exec, settingsDeps, vaultDeps, connectionlog.NewLogNotices().ReportSetAside)
-	vaults := openVaults(vaultDeps, db, log.Out, log.Label, func(v domain.Vault) { ensureindexed.NewReportRead(api.Runs, &api.Changes).Execute(v) })
+	connectionwiring.SetModelCalls(getConnectionPlugins(install, exec), settingsDeps, vaultDeps, connectionlog.NewLogNotices().ReportSetAside)
+	vaults := vaultwiring.OpenVaults(vaultDeps, db, log.Out, log.Label, func(v domain.Vault) { ensureindexed.NewReportRead(api.Runs, &api.Changes).Execute(v) })
 	closers := Shell{API: api, CloseVaults: vaults.CloseAndWait, CloseIndex: db.Close}
 	api.Runs = ensureindexed.NewRuns(ctx, vaults.IndexVault)
 	api.Ensure = ensureindexed.New(api.Runs, db.NoteQueries(), api.Window, &api.Changes)
@@ -126,14 +130,14 @@ type ShellLog struct {
 	Notify func(message string)
 }
 
-func followShell(settingsDeps settingsParts, vaultDeps vaultParts, ctx context.Context, api *shell.API, label string, notify func(message string)) error {
-	changes, err := watchMoves(ctx, vaultDeps.IndexPath, vaultDeps.Watcher)
+func followShell(settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts, ctx context.Context, api *shell.API, label string, notify func(message string)) error {
+	changes, err := vaultwiring.WatchMoves(ctx, vaultDeps.IndexPath, vaultDeps.Watcher)
 	if err != nil {
 		notify(label + ": the index is not being followed: " + err.Error())
 	} else {
 		api.ReportChangesFrom(ctx, changes)
 	}
-	service, themesErr := createThemeService(settingsDeps, Scales{}, func(response string) {
+	service, themesErr := settingswiring.CreateThemeService(settingsDeps, 0, 0, func(response string) {
 		if response != "" {
 			notify("themes: " + response)
 		}

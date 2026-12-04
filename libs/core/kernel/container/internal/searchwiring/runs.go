@@ -1,12 +1,9 @@
-package container
+package searchwiring
 
 import (
-	"context"
-
-	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
+	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	searchquerydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
 	searchrundomain "github.com/jiva-studio/numen/libs/core/kernel/domain/searchrun"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/windowport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexgeneration"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginmanifest"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
@@ -14,25 +11,11 @@ import (
 	queryusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/searchquery"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchslot"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchstore"
-	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
-func emitIndexChanged(generations *indexgeneration.Generations, events *editor.Events) func(context.Context, domain.Vault) {
-	return func(ctx context.Context, v domain.Vault) {
-		generations.BumpGeneration(v.ID)
-		events.EmitIndexChanged(ctx, v)
-	}
-}
-
-type windowSearch struct {
-	index  *vaultIndex
-	source sourceAccess
-	kinds  windowport.TabKinds
-}
-
-func newSearchRuns(
+func NewSearchRuns(
 	tasks *run.Tasks, generations *indexgeneration.Generations, find *queryusecase.FindSearchResults,
-	resolver pluginResolver, manifests pluginmanifest.Manifests, clock TimeSource,
+	names func(pluginID string) string, manifests pluginmanifest.Manifests, clock vaultwiring.Clock,
 ) *queryusecase.SearchRuns {
 	runs := queryusecase.NewSearchRuns(queryusecase.Deps{
 		Store:       searchstore.New(),
@@ -44,14 +27,14 @@ func newSearchRuns(
 		Slots:       searchslot.New(searchrundomain.DefaultPolicy().MaxRunning),
 		Generations: generations,
 		Run:         find.Execute,
-		Names:       getPluginNames(resolver),
-		GetCatalog:  getSearchCatalog(manifests),
+		Names:       names,
+		GetCatalog:  GetSearchCatalog(manifests),
 		MaxResults:  find.Limits.MaxLimit,
 	})
 	return &runs
 }
 
-func getSearchCatalog(manifests pluginmanifest.Manifests) func() searchquerydomain.Catalog {
+func GetSearchCatalog(manifests pluginmanifest.Manifests) func() searchquerydomain.Catalog {
 	return func() searchquerydomain.Catalog {
 		return searchquerydomain.MergeCatalog(searchquerydomain.GetBuiltinCatalog(), manifests.ListSearchFunctions())
 	}
