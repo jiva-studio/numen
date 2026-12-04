@@ -28,7 +28,7 @@ type Scan struct {
 	indexedVal  FileStats
 	maintenance IndexMaintenance
 	sources     ScanSources
-	removal     removalPorts
+	versions    OrphanVersions
 
 	Cut chunking.CutNotes
 
@@ -46,11 +46,6 @@ var ErrVaultUnavailable = errors.New("the vault folder is not available")
 // VaultIdentities reads the identity a vault folder carries.
 type VaultIdentities interface {
 	GetVaultID(root string) (domain.VaultID, bool, error)
-}
-
-type removalPorts struct {
-	versions   OrphanVersions
-	identities VaultIdentities
 }
 
 // ScanSources is the source rows a scan reads and moves: the notes cut by another
@@ -76,22 +71,38 @@ func NewScan(
 ) Scan {
 	return Scan{
 		readers: readers, vaults: vaults, notes: notes,
-		indexedVal: queries, maintenance: maintenance, sources: sources, removal: removalPorts{versions: noOrphanVersions{}},
+		indexedVal: queries, maintenance: maintenance, sources: sources, versions: noOrphanVersions{},
 	}
 }
 
 // NewScanWithVersions returns base deleting the text versions of every note it removes, and of what
 // lies under its path.
 func NewScanWithVersions(base Scan, versions OrphanVersions) Scan {
-	base.removal.versions = versions
+	base.versions = versions
 	return base
 }
 
-// NewScanWithIdentities returns base refusing to change the index of a vault whose folder carries no
-// vault identity while the index holds its notes.
+// NewScanWithIdentities returns base refusing to walk a vault whose folder carries no vault identity.
+// Every vault on the list was given one when it was added.
 func NewScanWithIdentities(base Scan, identities VaultIdentities) Scan {
-	base.removal.identities = identities
+	base.readers = identityReaders{inner: base.readers, identities: identities}
 	return base
+}
+
+type identityReaders struct {
+	inner      vaultport.VaultReaders
+	identities VaultIdentities
+}
+
+func (r identityReaders) Open(v domain.Vault) (vaultport.VaultReader, error) {
+	_, ok, err := r.identities.GetVaultID(v.Path)
+	if err != nil {
+		return nil, fmt.Errorf("the identity of %s cannot be read: %w", v.Name, err)
+	}
+	if !ok {
+		return nil, fmt.Errorf("%s at %s: %w", v.Name, v.Path, ErrVaultUnavailable)
+	}
+	return r.inner.Open(v)
 }
 
 // ScanWithProgress runs Execute with onProgress reporting each group when non-nil.
@@ -177,11 +188,6 @@ func (u Scan) readWalk(ctx context.Context, v domain.Vault) (vaultWalk, error) {
 	if err != nil {
 		return vaultWalk{}, fmt.Errorf("the index of %s cannot be read: %w", v.Name, err)
 	}
-	if len(recognized) > 0 {
-		if err := u.checkIdentity(v); err != nil {
-			return vaultWalk{}, err
-		}
-	}
 	found, skippedFolders, err := walkVault(ctx, reader)
 	if err != nil {
 		return vaultWalk{}, err
@@ -193,20 +199,6 @@ func (u Scan) readWalk(ctx context.Context, v domain.Vault) (vaultWalk, error) {
 	return vaultWalk{
 		reader: reader, found: found, recognized: recognized, recutPaths: recutPaths, skippedFolders: skippedFolders,
 	}, nil
-}
-
-func (u Scan) checkIdentity(v domain.Vault) error {
-	if u.removal.identities == nil {
-		return nil
-	}
-	_, ok, err := u.removal.identities.GetVaultID(v.Path)
-	if err != nil {
-		return fmt.Errorf("the identity of %s cannot be read: %w", v.Name, err)
-	}
-	if !ok {
-		return fmt.Errorf("%s at %s: %w", v.Name, v.Path, ErrVaultUnavailable)
-	}
-	return nil
 }
 
 func (u Scan) getRecutPaths(ctx context.Context, v domain.Vault) (map[string]bool, error) {
@@ -364,7 +356,7 @@ func (u Scan) removeGoneFiles(
 	}
 	res.Removed = len(removed)
 	// A note the walk listed is in the vault, though it is not on this device.
-	if err := deleteOrphanVersions(ctx, u.removal.versions, v, getUnlistedPaths(removed, walk.found)); err != nil {
+	if err := deleteOrphanVersions(ctx, u.versions, v, getUnlistedPaths(removed, walk.found)); err != nil {
 		return fmt.Errorf("the text versions of the deleted notes of %s cannot be removed: %w", v.Name, err)
 	}
 	return nil
