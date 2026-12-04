@@ -1,24 +1,33 @@
 ---
-/** The Sync hero picture: the vault in a Mac window above a Windows window, and on a phone beside them. */
+/** The Sync hero picture: the vault in a Mac window and on a phone beside it, each opening the demo video. */
 import PluginShot from './PluginShot.astro'
+import PromoVideoTrigger from './PromoVideoTrigger.astro'
+import { SYNC_PROMO_VIDEO } from './site'
 ---
 
 <div class="sync-stage">
-  <div class="sync-stage__windows">
+  <PromoVideoTrigger
+    src={SYNC_PROMO_VIDEO}
+    label="Watch demo"
+    class="sync-stage__desktop"
+  >
     <PluginShot
       class="sync-stage__window"
       path="plugins/tools-sync/screenshots/sync-mac"
       alt="The vault on a Mac"
     />
+  </PromoVideoTrigger>
+  <PromoVideoTrigger
+    src={SYNC_PROMO_VIDEO}
+    label="Watch demo"
+    includeLightbox={false}
+    pillOnHover
+    class="sync-stage__phone-wrap"
+  >
     <PluginShot
-      class="sync-stage__window"
-      path="plugins/tools-sync/screenshots/sync-note-plex-windows"
-      alt="The same vault on a Windows PC"
+      class="sync-stage__phone"
+      path="plugins/tools-sync/screenshots/sync-note-phone"
+      alt="The same note on a phone"
     />
-  </div>
-  <PluginShot
-    class="sync-stage__phone"
-    path="plugins/tools-sync/screenshots/sync-note-phone"
-    alt="The same note on a phone"
-  />
+  </PromoVideoTrigger>
 </div>

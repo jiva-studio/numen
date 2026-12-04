@@ -1,0 +1,22 @@
+{
+  "name": "@numen/promo-sync",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Remotion promo video project for Numen Sync (numen.md/sync)",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts NumenSyncPromo out/numen-sync-promo.mp4 --codec=h264 --crf=20 --pixel-format=yuv420p",
+    "still": "remotion still src/index.ts NumenSyncPromo"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.290",
+    "lucide-react": "^0.511.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "remotion": "^4.0.290"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "typescript": "^5.8.0"
+  }
+}

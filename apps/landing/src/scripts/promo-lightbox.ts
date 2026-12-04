@@ -5,19 +5,24 @@
  */
 export function initPromoLightbox(): void {
   const dialog = document.querySelector<HTMLDialogElement>('[data-promo-lightbox]')
-  const trigger = document.querySelector<HTMLButtonElement>('[data-promo-open]')
+  const triggers = document.querySelectorAll<HTMLButtonElement>('[data-promo-open]')
   const video = dialog?.querySelector<HTMLVideoElement>('[data-promo-video]')
-  if (!dialog || !trigger || !video) return
+  if (!dialog || triggers.length === 0 || !video) return
 
-  trigger.addEventListener('click', () => {
-    const src = video.dataset['src']
-    if (src && video.getAttribute('src') !== src) {
-      video.src = src
-    }
-    dialog.showModal()
-    dialog.querySelector<HTMLElement>('[data-promo-close]')?.focus()
-    video.play().catch(() => undefined)
-  })
+  let lastTrigger: HTMLButtonElement | null = null
+
+  for (const trigger of triggers) {
+    trigger.addEventListener('click', () => {
+      lastTrigger = trigger
+      const src = video.dataset['src']
+      if (src && video.getAttribute('src') !== src) {
+        video.src = src
+      }
+      dialog.showModal()
+      dialog.querySelector<HTMLElement>('[data-promo-close]')?.focus()
+      video.play().catch(() => undefined)
+    })
+  }
 
   dialog.querySelector('[data-promo-close]')?.addEventListener('click', () => dialog.close())
 
@@ -31,6 +36,6 @@ export function initPromoLightbox(): void {
 
   dialog.addEventListener('close', () => {
     video.pause()
-    trigger.focus()
+    lastTrigger?.focus()
   })
 }

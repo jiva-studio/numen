@@ -1098,34 +1098,35 @@ a.mega-card:hover {
   container-type: inline-size;
 }
 
-/* Two windows lie on each other: the Windows one behind, shifted up and right; the Mac one in front, shifted down and left. */
-.sync-stage__windows {
-  position: relative;
+.sync-stage__desktop {
+  display: flex;
   flex: 1 1 0;
   min-width: 0;
-  aspect-ratio: 1 / 0.63;
 }
 
 .feature__media.sync-stage__window {
-  position: absolute;
-  width: 92%;
+  width: 100%;
 }
 
-.feature__media.sync-stage__window:first-child {
-  bottom: 0;
-  left: 0;
-  z-index: 1;
+.feature__media.sync-stage__window img {
+  height: 100%;
+  object-fit: cover;
 }
 
-.feature__media.sync-stage__window:last-child {
-  top: 0;
-  right: 0;
+.sync-stage__phone-wrap {
+  display: flex;
+  flex: none;
+  width: var(--phone);
+}
+
+.sync-stage__phone-wrap .hero-video__trigger {
+  border-radius: 1.6rem;
 }
 
 .feature__media.sync-stage__phone {
   display: flex;
-  flex: none;
-  width: var(--phone);
+  width: 100%;
+  height: 100%;
   padding: 0.4rem;
   border: 1px solid var(--border-strong);
   border-radius: 1.6rem;
@@ -1143,9 +1144,13 @@ a.mega-card:hover {
 }
 
 @container (max-width: 30rem) {
+  .feature__media.sync-stage__phone,
+  .sync-stage__phone-wrap .hero-video__trigger {
+    border-radius: 1.1rem;
+  }
+
   .feature__media.sync-stage__phone {
     padding: 0.25rem;
-    border-radius: 1.1rem;
   }
 
   .feature__media.sync-stage__phone img {
@@ -2303,13 +2308,14 @@ body > footer a:hover {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.6rem 1.05rem;
+  padding: 0.65rem 1.1rem;
   border: 1px solid color-mix(in srgb, var(--on-accent) 18%, transparent);
   border-radius: 999px;
   background: color-mix(in srgb, var(--deep) 88%, transparent);
   color: var(--on-accent);
   font-size: 0.9rem;
   font-weight: 700;
+  line-height: 1;
   letter-spacing: -0.01em;
   box-shadow: var(--lightbox-shadow);
   backdrop-filter: blur(10px);
@@ -2322,6 +2328,22 @@ body > footer a:hover {
 .hero-video__trigger:hover .hero-video__pill {
   transform: translateY(-1px) scale(1.04);
   background: var(--deep);
+}
+
+.hero-video--pill-on-hover .hero-video__pill {
+  opacity: 0;
+  transform: translateY(4px) scale(0.96);
+  transition:
+    opacity 180ms ease,
+    transform 180ms ease,
+    background-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.hero-video--pill-on-hover .hero-video__trigger:hover .hero-video__pill,
+.hero-video--pill-on-hover .hero-video__trigger:focus-visible .hero-video__pill {
+  opacity: 1;
+  transform: translateY(-1px) scale(1.04);
 }
 
 .hero-video__icon {
