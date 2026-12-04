@@ -1,4 +1,9 @@
 // Package gomodreplace is the check `go/gomod-replace`, run on the tree with the planted violations that prove it.
+//
+// A pinned commit of a module of this repository builds a copy that is not the code beside it, so `go build` in
+// the module's own folder and `go test` under go.work compile two different versions of the same library.
+// Plugins are not read: a plugin requires the libraries of this repository at a published version and builds
+// none from a folder (go/plugin-gomod), so go.work alone joins it to them.
 package gomodreplace
 
 import (
@@ -13,11 +18,6 @@ import (
 	"golang.org/x/mod/modfile"
 )
 
-// getUnreplacedRequirements returns the requirements of the go.mod of the module in dir that name a module of
-// the workspace without a replace that builds it from that module's folder. workspace maps the path of each
-// module of the workspace to its folder. A pinned commit of a module of this repository builds a copy that is
-// not the code beside it, so `go build` in the module's own folder and `go test` under go.work compile two
-// different versions of the same library.
 func getUnreplacedRequirements(dir string, file *modfile.File, workspace map[string]string) []string {
 	replaced := map[string]string{}
 	for _, one := range file.Replace {
@@ -38,7 +38,6 @@ func getUnreplacedRequirements(dir string, file *modfile.File, workspace map[str
 	return found
 }
 
-// readWorkspace returns the go.mod of each module of go.work by its folder, and the folder of each by its path.
 func readWorkspace(t *testing.T) (map[string]*modfile.File, map[string]string) {
 	t.Helper()
 	files := map[string]*modfile.File{}
@@ -51,8 +50,6 @@ func readWorkspace(t *testing.T) (map[string]*modfile.File, map[string]string) {
 	return files, folders
 }
 
-// isPlugin reports a plugin module: a plugin requires the libraries of this repository at a published version
-// and builds none from a folder (go/plugin-gomod), so go.work alone joins it to them.
 func isPlugin(dir string) bool {
 	root, err := filepath.Abs(load.RepoRootDir)
 	if err != nil {
