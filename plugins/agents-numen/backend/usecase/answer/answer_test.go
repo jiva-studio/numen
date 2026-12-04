@@ -60,9 +60,9 @@ type toolCall struct {
 type fakeTools struct {
 	noteText string
 	listErr  error
-	onList  func()
-	onCall  func()
-	called  []toolCall
+	onList   func()
+	onCall   func()
+	called   []toolCall
 }
 
 func (f *fakeTools) ListTools(context.Context) ([]conversation.Tool, error) {
