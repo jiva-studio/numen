@@ -3,6 +3,8 @@ package vaultwriter
 import (
 	"bytes"
 	"context"
+	"io/fs"
+	"os"
 	"path/filepath"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -52,11 +54,43 @@ func (r replacement) write(ctx context.Context, path string, content []byte, sta
 	if err := createParents(root, filepath.Dir(name), path); err != nil {
 		return vault.WriteResult{}, err
 	}
-	written, err := atomicfile.Replace(ctx, root, name, bytes.NewReader(content), mode)
+	written, err := replaceFile(ctx, root, name, content, mode)
 	if err != nil {
 		return vault.WriteResult{}, err
 	}
 	version := w.lock.version.Add(1)
 	replaced := domain.FileStat{Path: path, Size: written.Size, ModTime: written.ModTime, Hash: written.Hash, Version: version}
 	return vault.WriteResult{Stat: replaced, Version: version}, nil
+}
+
+// replaceFile writes a file that has other names in place: a rename would give this name a new file
+// and leave the old content under the others.
+func replaceFile(ctx context.Context, root *os.Root, name string, content []byte, mode fs.FileMode) (atomicfile.Stat, error) {
+	linked, err := isHardLinked(root, name)
+	if err != nil {
+		return atomicfile.Stat{}, err
+	}
+	if !linked {
+		return atomicfile.Replace(ctx, root, name, bytes.NewReader(content), mode)
+	}
+	return writeInPlace(root, name, content)
+}
+
+func writeInPlace(root *os.Root, name string, content []byte) (_ atomicfile.Stat, err error) {
+	file, err := root.OpenFile(name, os.O_WRONLY|os.O_TRUNC, 0)
+	if err != nil {
+		return atomicfile.Stat{}, err
+	}
+	defer closeAndJoin(&err, file)
+	if _, err := file.Write(content); err != nil {
+		return atomicfile.Stat{}, err
+	}
+	if err := file.Sync(); err != nil {
+		return atomicfile.Stat{}, err
+	}
+	info, err := file.Stat()
+	if err != nil {
+		return atomicfile.Stat{}, err
+	}
+	return atomicfile.Stat{Size: info.Size(), ModTime: info.ModTime(), Hash: domain.HashContent(content)}, nil
 }

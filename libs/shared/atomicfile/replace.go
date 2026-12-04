@@ -78,11 +78,12 @@ func replace(
 	sync func(*os.File) error,
 ) (stat Stat, err error) {
 	dir := filepath.Dir(target)
-	tmp, pos, err := createTempFile(root, dir, getTempPattern(filepath.Base(target)), getRandomSuffix)
+	tmp, pos, forget, err := createCopy(root, dir, getTempPattern(filepath.Base(target)))
 	if err != nil {
 		return Stat{}, err
 	}
 	defer func() {
+		forget()
 		if removeErr := root.Remove(pos); !errors.Is(removeErr, fs.ErrNotExist) {
 			err = errors.Join(err, removeErr)
 		}

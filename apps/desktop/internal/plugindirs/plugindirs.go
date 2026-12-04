@@ -30,8 +30,10 @@ func GetDirs() []string {
 		}
 	}
 
-	if custom := os.Getenv("NUMEN_PLUGINS_PATH"); custom != "" {
-		addDir(custom)
+	for _, custom := range filepath.SplitList(os.Getenv("NUMEN_PLUGINS_PATH")) {
+		if custom != "" {
+			addDir(custom)
+		}
 	}
 
 	execPath, err := os.Executable()

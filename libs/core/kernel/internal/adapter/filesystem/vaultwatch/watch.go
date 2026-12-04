@@ -64,7 +64,8 @@ func (w Watcher) WatchVault(
 	shape.SetBeforeRead(w.Hub.Place)
 
 	raw := make(chan notify.EventInfo, handover)
-	stop, err := w.Hub.Watch(reader.Root(), true, raw)
+	dropped := make(chan struct{}, 1)
+	stop, err := w.Hub.WatchReportingLoss(reader.Root(), true, raw, dropped)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -83,6 +84,7 @@ func (w Watcher) WatchVault(
 		defer close(debounced)
 		queue := newQueue(Backlog)
 		go forwardEvents(ctx, raw, queue)
+		go forwardLoss(ctx, dropped, queue)
 		debounce(ctx, shape, opts, queue, debounced, removed)
 	}()
 

@@ -18,7 +18,8 @@ type WriteRecorder interface {
 
 // VaultOpener opens a vault for this installation: the walk that brings the
 // index up to date with it, the watch that keeps it up to date while open,
-// the reconciliation a write requests, and the sweep of the text versions of the paths it no longer holds.
+// the reconciliation a write requests, the sweep of the text versions of the paths it no longer holds and
+// of the temporary copies saves that did not finish left.
 type VaultOpener struct {
 	ShouldRebuild bool
 
@@ -27,6 +28,12 @@ type VaultOpener struct {
 	Buffered WriteRecorder
 	Refresh  Refresher
 	sweep    *SweepVersions
+	temps    TempFiles
+}
+
+// TempFiles deletes the temporary copies that saves which did not finish left in a vault.
+type TempFiles interface {
+	RemoveTempFiles(ctx context.Context, v domain.Vault) error
 }
 
 // Rebuildable is the walk of a vault, which can be set to rebuild the index instead of trusting it.
@@ -34,10 +41,10 @@ type Rebuildable interface {
 	SetRebuild(rebuild bool) Scan
 }
 
-// ConfigureVaultOpener constructs a VaultOpener with the given watcher, scan, buffered repository, refresh and
-// sweep.
+// ConfigureVaultOpener constructs a VaultOpener with the given watcher, scan, buffered repository, refresh,
+// sweep and temporary copies.
 func ConfigureVaultOpener(
-	watcher VaultWatcher, scan Rebuildable, buffered WriteRecorder, refresh Refresher, sweep *SweepVersions,
+	watcher VaultWatcher, scan Rebuildable, buffered WriteRecorder, refresh Refresher, sweep *SweepVersions, temps TempFiles,
 ) *VaultOpener {
 	return &VaultOpener{
 		watcher:  watcher,
@@ -45,6 +52,7 @@ func ConfigureVaultOpener(
 		Buffered: buffered,
 		Refresh:  refresh,
 		sweep:    sweep,
+		temps:    temps,
 	}
 }
 
@@ -66,6 +74,7 @@ func (o *VaultOpener) Begin(
 		refresh:      o.Refresh,
 		scan:         scan,
 		sweep:        o.sweep,
+		temps:        o.temps,
 		vault:        v,
 		errorHandler: errorHandler,
 	}
@@ -82,6 +91,7 @@ type OpenVault struct {
 	refresh      Refresher
 	scan         progressScanner
 	sweep        *SweepVersions
+	temps        TempFiles
 	vault        domain.Vault
 	errorHandler window.ErrorHandler
 	watching     runner
@@ -104,7 +114,7 @@ type runner interface {
 func (o *OpenVault) GetUnwatchedReason() error { return o.unwatched }
 
 // Read traverses the vault into the index and returns what the walk did. It then deletes the text versions of the
-// paths the index and the vault no longer hold.
+// paths the index and the vault no longer hold, and the temporary copies saves that did not finish left.
 func (o *OpenVault) Read(ctx context.Context, during func()) (vaultreading.ScanResult, error) {
 	o.buffered.StartRecording()
 
@@ -122,6 +132,9 @@ func (o *OpenVault) Read(ctx context.Context, during func()) (vaultreading.ScanR
 		o.handleError(err)
 	}
 	if err := o.sweep.Execute(ctx, o.vault); err != nil {
+		o.handleError(err)
+	}
+	if err := o.temps.RemoveTempFiles(ctx, o.vault); err != nil {
 		o.handleError(err)
 	}
 	return res, nil

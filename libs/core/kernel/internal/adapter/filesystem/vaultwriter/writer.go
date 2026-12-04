@@ -55,8 +55,8 @@ func OpenForWriting(root string, opts vaultconfig.Options) (*VaultWriter, error)
 	return &VaultWriter{root: abs, opts: opts, ignored: opts.CompileIgnoring(), lock: newVaultLock()}, nil
 }
 
-// newFileMode is the mode of a created note. An existing note keeps its mode,
-// which may be read-only.
+// newFileMode is the mode of a created note. An existing note keeps its mode, and one without
+// write permission is not written.
 const newFileMode fs.FileMode = 0o644
 
 // Write replaces a note. A baseline that is not the zero stat must have the hash of the note on disk, read at

@@ -41,6 +41,14 @@ func (q *queue) put(event notify.EventInfo) {
 	q.wake()
 }
 
+// drop forgets the queued events and records the overflow, for events lost before they reached the queue.
+func (q *queue) drop() {
+	q.mu.Lock()
+	q.events, q.isOver = nil, true
+	q.mu.Unlock()
+	q.wake()
+}
+
 func (q *queue) stop() {
 	q.mu.Lock()
 	q.isDone = true
@@ -74,6 +82,17 @@ func forwardEvents(ctx context.Context, raw <-chan notify.EventInfo, into *queue
 				return
 			}
 			into.put(event)
+		}
+	}
+}
+
+func forwardLoss(ctx context.Context, dropped <-chan struct{}, into *queue) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-dropped:
+			into.drop()
 		}
 	}
 }

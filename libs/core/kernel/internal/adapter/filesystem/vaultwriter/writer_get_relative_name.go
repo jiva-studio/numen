@@ -295,6 +295,9 @@ func getWriteMode(ctx context.Context, root *os.Root, name, path string, stat do
 		if stale {
 			return 0, fmt.Errorf("write %s: %w", path, edit.ErrStale)
 		}
+		if info.Mode().Perm()&0o200 == 0 {
+			return 0, fmt.Errorf("write %s: %w", path, fs.ErrPermission)
+		}
 		return info.Mode().Perm(), nil
 	case errors.Is(err, fs.ErrNotExist):
 		// A missing note cannot have changed, so a caller holding a stat for it gets

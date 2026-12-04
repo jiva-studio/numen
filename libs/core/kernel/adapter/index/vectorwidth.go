@@ -78,7 +78,7 @@ func fillCoarse(ctx context.Context, tx *sqlwrite.Transaction, dims int, recipe 
 	rows, err := tx.QueryContext(ctx,
 		`SELECT c.id, c.vault_id, v.embedding
 		 FROM vectors v JOIN chunks c ON unhex(c.hash) = v.hash
-		 WHERE v.recipe = ? AND length(v.embedding) = ?`, recipe, dims)
+		 WHERE v.recipe = ? AND length(v.embedding) = ? AND c.parent_id IS NOT NULL`, recipe, dims)
 	if err != nil {
 		return fmt.Errorf("the vectors the recipe holds: %w", err)
 	}

@@ -27,7 +27,15 @@ type follower struct {
 	dir         string
 	isRecursive bool
 	c           chan<- notify.EventInfo
+	lost        chan<- struct{}
 	watch       *osWatch
+}
+
+func (f *follower) signalLost() {
+	select {
+	case f.lost <- struct{}{}:
+	default:
+	}
 }
 
 func (f *follower) isFollowing(path string) bool {
@@ -71,6 +79,7 @@ func (p *osWatch) forward() {
 				select {
 				case one.c <- event:
 				default:
+					one.signalLost()
 				}
 			}
 			p.mu.Unlock()
@@ -113,8 +122,16 @@ var ErrNoHub = errors.New("a watch was asked of no hub")
 func NewHub() *Hub { return newHub(notifySystem{}) }
 
 // Watch reports to c each event at dir and the entries in it, or anywhere under it when recursive,
-// until stop is called. dir names an existing folder.
+// until stop is called. dir names an existing folder. An event that finds c full is dropped.
 func (h *Hub) Watch(dir string, isRecursive bool, c chan<- notify.EventInfo) (stop func(), err error) {
+	return h.WatchReportingLoss(dir, isRecursive, c, nil)
+}
+
+// WatchReportingLoss is Watch that also sends to lost, without waiting, each time an event is dropped
+// because c was full, so the follower can read the folder again.
+func (h *Hub) WatchReportingLoss(
+	dir string, isRecursive bool, c chan<- notify.EventInfo, lost chan<- struct{},
+) (stop func(), err error) {
 	if h == nil {
 		return nil, ErrNoHub
 	}
@@ -122,7 +139,7 @@ func (h *Hub) Watch(dir string, isRecursive bool, c chan<- notify.EventInfo) (st
 	if err != nil {
 		return nil, err
 	}
-	one := &follower{dir: canonical, isRecursive: isRecursive, c: c}
+	one := &follower{dir: canonical, isRecursive: isRecursive, c: c, lost: lost}
 
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -200,6 +217,7 @@ func (h *Hub) removePlacement(p *osWatch) {
 	h.system.Stop(p.raw)
 	if p.inner != nil {
 		h.system.Stop(p.inner)
+		p.inner = nil
 	}
 	close(p.quit)
 	delete(h.placed, p)

@@ -73,6 +73,11 @@ func (w chunkWriter) writeChunk(ctx context.Context, c Chunk, parent any, isLeaf
 			c.Start, c.Length, parent, newNullableValue(c.Location), row); err != nil {
 			return 0, fmt.Errorf("move a chunk to where its text now is: %w", err)
 		}
+		if parent == nil {
+			if err := updateLeafWords(ctx, tx, row, c.Text, isLeaf); err != nil {
+				return 0, err
+			}
+		}
 		if err := writeSectionNames(ctx, tx, row, c); err != nil {
 			return 0, err
 		}
@@ -186,4 +191,19 @@ func (h *rows) getRemovedHashes() []string {
 	}
 	slices.Sort(out)
 	return slices.Compact(out)
+}
+
+// updateLeafWords indexes a kept large chunk for its words while it is a leaf, and takes it out of
+// that index while small chunks inside it are indexed instead.
+func updateLeafWords(ctx context.Context, tx *sqlwrite.Transaction, row int64, text string, isLeaf bool) error {
+	if isLeaf {
+		if _, err := tx.ExecContext(ctx, getStatement("insert_missing_fts"), row, text); err != nil {
+			return fmt.Errorf("index a chunk that has become a leaf for its words: %w", err)
+		}
+		return nil
+	}
+	if _, err := tx.ExecContext(ctx, getStatement("delete_fts"), row); err != nil {
+		return fmt.Errorf("take a chunk with chunks inside it out of the word index: %w", err)
+	}
+	return nil
 }
