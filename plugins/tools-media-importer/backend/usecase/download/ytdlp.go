@@ -314,7 +314,7 @@ func (v *ytDLP) runDownload(ctx context.Context, folder string, arguments []stri
 	defer stop(nil)
 	var watching sync.WaitGroup
 	if v.maxSize > 0 {
-		watching.Go(func() { v.watchFolderSize(running, folder, stop) })
+		watching.Go(func() { v.watchFileSize(running, folder, stop) })
 	}
 	_, combined, err := v.runner.Run(running, v.command.command, v.command.env, nil, arguments...)
 	stop(nil)
@@ -331,13 +331,13 @@ func (v *ytDLP) runDownload(ctx context.Context, folder string, arguments []stri
 	return combined, fmt.Errorf("%w: %s", err, getLastLine(combined))
 }
 
-func (v *ytDLP) watchFolderSize(ctx context.Context, folder string, stop context.CancelCauseFunc) {
+func (v *ytDLP) watchFileSize(ctx context.Context, folder string, stop context.CancelCauseFunc) {
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-v.clock.StartTimer(v.sizeCheckInterval):
-			if size, err := v.getFolderSize(folder); err == nil && size > v.maxSize {
+			if size, err := v.getLargestFileSize(folder); err == nil && size > v.maxSize {
 				stop(fmt.Errorf("%w: %d bytes", fetch.ErrTooLarge, size))
 				return
 			}
@@ -345,11 +345,12 @@ func (v *ytDLP) watchFolderSize(ctx context.Context, folder string, stop context
 	}
 }
 
-func (v *ytDLP) getFolderSize(folder string) (int64, error) {
+func (v *ytDLP) getLargestFileSize(folder string) (int64, error) {
+	// The copy is one file; while yt-dlp merges, the video, the sound and the merged output sit side by side.
 	entries, err := v.files.ReadDir(folder)
 	var size int64
 	for _, entry := range entries {
-		size += entry.Size
+		size = max(size, entry.Size)
 	}
 	return size, err
 }
