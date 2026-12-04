@@ -45,7 +45,6 @@ func (r *deviceSet) apply(entry Entry) {
 	}
 }
 
-// verify checks the rules of the kind of an entry whose signer and signature are already checked.
 func (r *deviceSet) verify(entry Entry, i int) error {
 	switch entry.Kind {
 	case KindAddDevice:

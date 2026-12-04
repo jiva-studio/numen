@@ -130,8 +130,6 @@ func (k KeyHistory) getAccountBox(epoch uint32) [32]byte {
 	return entries[0].Genesis.AccountBox
 }
 
-// getKeyEpoch returns the epoch of the keys the chain last gave the device: the epoch it was added in or the epoch of the
-// last key change that wrapped keys for it, up to its revoke.
 func (k KeyHistory) getKeyEpoch(sign ed25519.PublicKey) uint32 {
 	entries := k.chain.entries
 	var epoch, held uint32
@@ -153,7 +151,6 @@ func (k KeyHistory) getKeyEpoch(sign ed25519.PublicKey) uint32 {
 	return held
 }
 
-// getKeyIndex returns the index of the last entry that gave the device keys, by adding it or by wrapping keys for it; -1 for none.
 func (k KeyHistory) getKeyIndex(sign ed25519.PublicKey) int {
 	entries := k.chain.entries
 	found := -1
@@ -171,8 +168,6 @@ func (k KeyHistory) getKeyIndex(sign ed25519.PublicKey) int {
 	return found
 }
 
-// makeNextEpoch makes the account keys of the next epoch and the key change that records them: wrapped for the recovery key and
-// for each remaining device, with the current keys sealed under them.
 func (k KeyHistory) makeNextEpoch(current AccountKeys, remaining []Device, random io.Reader) (*Revoke, AccountKeys, error) {
 	fresh, err := NewAccountKeys(random)
 	if err != nil {

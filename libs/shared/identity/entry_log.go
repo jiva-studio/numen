@@ -12,7 +12,6 @@ import (
 // entryLog is the entries of a chain in order: it encodes, hashes and signs each entry and checks it against the entry before.
 type entryLog []Entry
 
-// appendSigned returns a copy of the log with the entry linked to the last one, dated no earlier than it, and signed by the signer.
 func (l entryLog) appendSigned(by Signer, entry Entry, at time.Time) entryLog {
 	last := l[len(l)-1]
 	entry.Seq = last.Seq + 1
@@ -44,7 +43,6 @@ func (l entryLog) getMark(length int) Mark {
 	return Mark{Length: length, Head: [markHeadSize]byte(head[:markHeadSize])}
 }
 
-// getKeyChange returns the keys of the next epoch that the entry at i starts: the revoke of a device or a rotation; nil for any other entry.
 func (l entryLog) getKeyChange(i int) *Revoke {
 	if l[i].Kind == KindRevokeDevice || l[i].Kind == KindRotateKeys {
 		return l[i].Revoke
@@ -82,7 +80,6 @@ func (l entryLog) verifyGenesis() (ed25519.PublicKey, error) {
 	return entry.Genesis.Recovery.Sign, nil
 }
 
-// verify checks the entry at i against the devices the entries before it list; the genesis sets those devices up.
 func (l entryLog) verify(i int, state *deviceSet) error {
 	entry := l[i]
 	if (i == 0) != (entry.Kind == KindGenesis) {
