@@ -48,7 +48,9 @@ func TestShareLogEntries_KeepTheOwnerBodyOfAMemberChangeAtMost2KiBAfter300Change
 		}
 	}
 	at := domainshare.FolderRef{Vault: unitShareVault, Folder: "Food", Missing: domainshare.ErrNotShared}
-	if _, err := newWriter(env.deps).Change(t.Context(), at, func(root domainshare.Root) (domainshare.LogDraft, error) { return newRotation(env.deps).Prepare(t.Context(), root, nil) }); err != nil {
+	if _, err := newWriter(env.deps).Change(t.Context(), at, func(root domainshare.Root) (domainshare.LogDraft, error) {
+		return newRotation(env.deps).Prepare(t.Context(), root, nil)
+	}); err != nil {
 		t.Fatalf("rotate: %v", err)
 	}
 
