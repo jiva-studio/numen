@@ -134,8 +134,7 @@ func Build(
 	openFile := file.NewOpenVaultFile(ports.Lookup, file.NewOpenFile(vaultDeps.Readers), vaultwiring.OpenPluginFile(vaultDeps.Options), vaultwiring.GetMediaType())
 	inst := editor.NewInstallation(page, editor.Lifecycle{
 		Show:  session.cases.show,
-		Flush: session.cases.shutdown.flush, FlushKeepOpen: session.cases.shutdown.flushKeepOpen,
-		CanQuit: session.cases.shutdown.canQuit, Close: session.cases.shutdown.close,
+		Flush: session.cases.shutdown.flush, FlushKeepOpen: session.cases.shutdown.flushKeepOpen, Close: session.cases.shutdown.close,
 	}, session.tools.importFiles, openFile, pages...)
 
 	window := &Routes{Installation: inst, Session: state, Page: page}

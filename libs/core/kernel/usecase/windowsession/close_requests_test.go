@@ -64,7 +64,7 @@ func TestAWindowCloseDuringAQuitSharesItsResult(t *testing.T) {
 	if count := w.pages.getFlushCount(); count != 1 {
 		t.Errorf("the quit and the window close flushed the pages %d times, want 1", count)
 	}
-	if !w.useCases.Closing.CanQuit.Execute() {
+	if !w.useCases.Closing.Flush.IsClosed() {
 		t.Error("the window is not closed after the quit flushed it")
 	}
 }
@@ -86,7 +86,7 @@ func TestAQuitDuringAWindowCloseFlushesAgainAfterIt(t *testing.T) {
 	if count := w.pages.getFlushCount(); count != 2 {
 		t.Errorf("the window close and the quit flushed the pages %d times, want 2", count)
 	}
-	if !w.useCases.Closing.CanQuit.Execute() {
+	if !w.useCases.Closing.Flush.IsClosed() {
 		t.Error("the window is not closed after the quit flushed it")
 	}
 }
@@ -97,14 +97,14 @@ func TestOnlyAQuitThatWritesEveryPageClosesTheWindow(t *testing.T) {
 	closing := w.useCases.Closing
 
 	w.pages.isAsking = true
-	if closing.Flush.Execute(t.Context()) || closing.CanQuit.Execute() {
+	if closing.Flush.Execute(t.Context()) || closing.Flush.IsClosed() {
 		t.Fatal("a quit with a page awaiting an answer closed the window")
 	}
 	w.pages.isAsking = false
-	if !closing.FlushKeepOpen.Execute(t.Context()) || closing.CanQuit.Execute() {
+	if !closing.FlushKeepOpen.Execute(t.Context()) || closing.Flush.IsClosed() {
 		t.Fatal("a window close while another window stays closed the window")
 	}
-	if !closing.Flush.Execute(t.Context()) || !closing.CanQuit.Execute() {
+	if !closing.Flush.Execute(t.Context()) || !closing.Flush.IsClosed() {
 		t.Error("the window is not closed after a quit wrote every page")
 	}
 }

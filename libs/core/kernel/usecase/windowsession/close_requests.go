@@ -10,10 +10,10 @@ import (
 // behind, and a page with a pending user prompt counts as answered.
 const closeTimeout = 3 * time.Second
 
-// closeRequests lets the close requests that arrive while a close flush runs wait for that flush and
+// CloseRequests lets the close requests that arrive while a close flush runs wait for that flush and
 // share its result. Only a final flush closes the window, so a final request that met a keep-open flush
-// runs its own after it.
-type closeRequests struct {
+// runs its own after it. The zero value has no flush running.
+type CloseRequests struct {
 	mu      sync.Mutex
 	current *closeAttempt
 }
@@ -25,7 +25,7 @@ type closeAttempt struct {
 	isFinal   bool
 }
 
-func (r *closeRequests) flush(ctx context.Context, isFinal bool, flush func(context.Context) bool) bool {
+func (r *CloseRequests) flush(ctx context.Context, isFinal bool, flush func(context.Context) bool) bool {
 	for {
 		attempt, isOwner := r.join(isFinal)
 		if isOwner {
@@ -42,7 +42,7 @@ func (r *closeRequests) flush(ctx context.Context, isFinal bool, flush func(cont
 	}
 }
 
-func (r *closeRequests) join(isFinal bool) (*closeAttempt, bool) {
+func (r *CloseRequests) join(isFinal bool) (*closeAttempt, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.current != nil {
@@ -52,7 +52,7 @@ func (r *closeRequests) join(isFinal bool) (*closeAttempt, bool) {
 	return r.current, true
 }
 
-func (r *closeRequests) finish(attempt *closeAttempt, isFlushed bool) {
+func (r *CloseRequests) finish(attempt *closeAttempt, isFlushed bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	attempt.isFlushed = isFlushed

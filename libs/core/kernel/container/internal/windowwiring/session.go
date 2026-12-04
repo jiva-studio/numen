@@ -38,7 +38,6 @@ type windowCases struct {
 type windowShutdown struct {
 	flush         windowsession.FlushPending
 	flushKeepOpen windowsession.FlushKeepOpen
-	canQuit       windowsession.CanQuit
 	close         windowsession.CloseWindow
 }
 
@@ -63,6 +62,7 @@ func newWindowSession(
 	session := windowsession.NewSession(&state.Runtime, parts.recordOpen, parts.diagnostics, parts.embedderError, runner)
 	guard := &windowsession.Guard{}
 	flush := windowsession.NewPageFlush(page.Window, page.Writes)
+	closes := &windowsession.CloseRequests{}
 	rebuild := windowsession.NewRebuildSession(guard, session)
 	show := windowsession.NewShowVault(guard, session, identity, flush, &state.Notices.ChangeEvents)
 	follow := windowsession.NewModelFollow(parts.embedding, parts.indexer, &state.Runtime, rebuild)
@@ -73,9 +73,8 @@ func newWindowSession(
 			show:       show,
 			openPlugin: windowsession.NewOpenPluginVault(guard, parts.lookup, identity, page.Window, switching),
 			shutdown: windowShutdown{
-				flush:         windowsession.NewFlushPending(guard, flush),
-				flushKeepOpen: windowsession.NewFlushKeepOpen(guard, flush),
-				canQuit:       windowsession.NewCanQuit(guard),
+				flush:         windowsession.NewFlushPending(guard, flush, closes),
+				flushKeepOpen: windowsession.NewFlushKeepOpen(guard, flush, closes),
 				close: windowsession.NewCloseWindow(
 					page.Gate, session,
 					page.Media.ClosePlaying,

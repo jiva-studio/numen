@@ -9,13 +9,15 @@ import (
 
 // FlushPending has every page write what only it holds, then waits for the writes already taken.
 type FlushPending struct {
-	guard *Guard
-	flush *PageFlush
+	guard  *Guard
+	flush  *PageFlush
+	closes *CloseRequests
 }
 
-// NewFlushPending makes the use case over the guard of the window and the flush of its pages.
-func NewFlushPending(guard *Guard, flush *PageFlush) FlushPending {
-	return FlushPending{guard: guard, flush: flush}
+// NewFlushPending makes the use case over the guard of the window, the flush of its pages and the close
+// requests it shares a running flush with.
+func NewFlushPending(guard *Guard, flush *PageFlush, closes *CloseRequests) FlushPending {
+	return FlushPending{guard: guard, flush: flush, closes: closes}
 }
 
 // Execute flushes the pages within the close timeout. Calling it again returns true immediately.
@@ -24,7 +26,13 @@ func NewFlushPending(guard *Guard, flush *PageFlush) FlushPending {
 // that flush and returns its result; one that arrives while a vault switch
 // flushes returns false: the window stays, and the next close flushes again.
 func (u FlushPending) Execute(ctx context.Context) bool {
-	return u.guard.closes.flush(ctx, true, u.flushOnce)
+	return u.closes.flush(ctx, true, u.flushOnce)
+}
+
+// IsClosed reports whether a flush has written every page for the close. It does not wait for a flush
+// that runs.
+func (u FlushPending) IsClosed() bool {
+	return u.guard.isClosed()
 }
 
 func (u FlushPending) flushOnce(ctx context.Context) bool {

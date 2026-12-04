@@ -11,8 +11,7 @@ import (
 // Guard is whether a flush of pending writes is running and whether the window has closed. Vault
 // swaps and window close both flush, one at a time. The zero value is a window that is open and idle.
 //
-// A window that has closed shows no other vault. Close requests that arrive while a close flush runs
-// share its result.
+// A window that has closed shows no other vault.
 type Guard struct {
 	mu         sync.Mutex
 	isBusy     bool
@@ -20,7 +19,6 @@ type Guard struct {
 	pluginOpen *PluginOpen
 
 	switching sync.Mutex
-	closes    closeRequests
 }
 
 // PluginOpen tracks a running plugin-initiated vault open; a user flush cancels it. A vault switch
