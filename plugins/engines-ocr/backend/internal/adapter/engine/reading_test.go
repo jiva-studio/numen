@@ -845,14 +845,14 @@ func TestMeasureVerticalOverlap(t *testing.T) {
 	}
 }
 
-// findRegionsFunc stands in for the layout model with the parts it returns.
+// findRegionsFunc is a layout model that returns the regions its function returns.
 type findRegionsFunc func(image.Image) ([]Region, error)
 
 func (f findRegionsFunc) FindRegions(page image.Image) ([]Region, error) { return f(page) }
 
 func (findRegionsFunc) Close() error { return nil }
 
-// readLinesFunc stands in for the line model with the lines it reads.
+// readLinesFunc is a line model that returns the lines its function returns.
 type readLinesFunc func(image.Image) ([]read.RecResult, error)
 
 func (f readLinesFunc) RunOCR(crop image.Image) ([]read.RecResult, error) { return f(crop) }
