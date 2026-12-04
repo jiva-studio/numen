@@ -7,7 +7,7 @@ import (
 
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive/sharepull"
 )
 
 // limitedShares is the share service of a server that limits the downloads of the share.
@@ -25,9 +25,9 @@ func TestPullShare_StopsOnDownloadLimitAndPullsNoteOnNextPass(t *testing.T) {
 	w.owner.WriteNote(owned, "Food/Bread.md", "flour")
 	w.syncOwner(t)
 	limited := w.reader.ReceiveDeps()
-	limited.Shares = limitedShares{ShareReader: limited.Shares}
+	limited.Pull.Shares = limitedShares{ShareReader: limited.Pull.Shares}
 
-	result, err := receive.NewPullShare(limited).Execute(t.Context(), received.VaultID)
+	result, err := sharepull.NewPullShare(limited.Pull).Execute(t.Context(), received.VaultID)
 
 	if err != nil {
 		t.Fatalf("a limited download is no failure of the pass: %v", err)

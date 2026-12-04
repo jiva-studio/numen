@@ -87,7 +87,7 @@ func (w *revokeWorld) accept(t *testing.T, reader *synctest.Computer, text strin
 		t.Fatal(err)
 	}
 	deps := reader.ReceiveDeps()
-	deps.Shares = servedChain{ShareReader: deps.Shares, chain: owner.Chain}
+	deps.Pull.Shares = servedChain{ShareReader: deps.Pull.Shares, chain: owner.Chain}
 	return receive.NewAcceptInvitation(deps).Execute(t.Context(), text)
 }
 

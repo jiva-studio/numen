@@ -2,15 +2,14 @@ package receive
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/identity"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive/sharepull"
 )
 
 // The states of a received share.
@@ -23,27 +22,16 @@ const (
 	StateEnded = "ended"
 )
 
-// Deps are what the use cases of receiving need.
+// Deps are what the use cases of receiving need. The use cases take the shares, the box, the format of the share
+// log, the crypto, the identity, the host and the links of the pull.
 type Deps struct {
-	Shares         ports.ShareReader
-	ShareFormat    domainshare.LogFormat
-	RevisionFormat note.ShareRevisionFormat
-	Opener         ports.BlobOpener
-	Crypto         ports.Crypto
-	Box            ports.Box
-	Identity       ports.Identity
-	Host           ports.Host
-	Notes          ports.NoteHost
-	Links          ports.Links
-	Records        ports.Records
-	Statuses       ports.Statuses
-	Vaults         ports.VaultList
-	Folders        ports.Folders
-	Clock          ports.Clock
-	Locker         ports.VaultLocker
+	Pull     sharepull.Deps
+	Statuses ports.Statuses
+	Vaults   ports.VaultList
+	Folders  ports.Folders
+	Clock    ports.Clock
+	Locker   ports.VaultLocker
 }
-
-type base struct{ deps Deps }
 
 // ReaderCode is the code a person gives the owner of a share, and the fingerprint of its account.
 type ReaderCode struct {
@@ -52,14 +40,14 @@ type ReaderCode struct {
 }
 
 // GetReaderCode makes the reader code of this account.
-type GetReaderCode struct{ base }
+type GetReaderCode struct{ identity ports.Identity }
 
 // NewGetReaderCode returns the use case over the dependencies.
-func NewGetReaderCode(deps Deps) *GetReaderCode { return &GetReaderCode{base: base{deps: deps}} }
+func NewGetReaderCode(deps Deps) *GetReaderCode { return &GetReaderCode{identity: deps.Pull.Identity} }
 
 // Execute returns the chain of this account as a code, with the fingerprint the two people compare.
 func (u *GetReaderCode) Execute(ctx context.Context) (ReaderCode, error) {
-	own, err := u.deps.Identity.GetPublicIdentity(ctx)
+	own, err := u.identity.GetPublicIdentity(ctx)
 	if err != nil {
 		return ReaderCode{}, err
 	}
@@ -80,22 +68,26 @@ type ReceivedShare struct {
 	ConflictCount    int
 }
 
-type ListReceivedShares struct{ base }
+type ListReceivedShares struct {
+	host     ports.Host
+	links    ports.Links
+	statuses ports.Statuses
+}
 
 // NewListReceivedShares returns the use case over the dependencies.
 func NewListReceivedShares(deps Deps) *ListReceivedShares {
-	return &ListReceivedShares{base: base{deps: deps}}
+	return &ListReceivedShares{host: deps.Pull.Host, links: deps.Pull.Links, statuses: deps.Statuses}
 }
 
 // Execute returns the received shares in the order of the vault list.
 func (u *ListReceivedShares) Execute(ctx context.Context) ([]ReceivedShare, error) {
-	vaults, err := u.deps.Host.GetVaults(ctx)
+	vaults, err := u.host.GetVaults(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var listed []ReceivedShare
 	for _, vault := range vaults {
-		link, isReceived, err := u.readReceivedLink(ctx, vault.ID)
+		link, isReceived, err := sharepull.ReadReceivedLink(ctx, u.links, vault.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -112,7 +104,7 @@ func (u *ListReceivedShares) Execute(ctx context.Context) ([]ReceivedShare, erro
 }
 
 func (u *ListReceivedShares) describe(ctx context.Context, vault domain.Vault, link vaultlink.Link) (ReceivedShare, error) {
-	status, err := u.deps.Statuses.ReadStatus(ctx, vault.ID)
+	status, err := u.statuses.ReadStatus(ctx, vault.ID)
 	if err != nil {
 		return ReceivedShare{}, err
 	}
@@ -131,18 +123,4 @@ func (u *ListReceivedShares) describe(ctx context.Context, vault domain.Vault, l
 		VaultID: vault.ID, Name: vault.Name, OwnerFingerprint: chain.Root().Fingerprint().String(), State: state, LastSyncedAt: status.LastSyncedAt,
 		ConflictCount: status.ConflictCount,
 	}, nil
-}
-
-func (b base) readReceivedLink(ctx context.Context, id domain.VaultID) (vaultlink.Link, bool, error) {
-	link, err := b.deps.Links.ReadLink(ctx, id)
-	if err != nil {
-		if errors.Is(err, vaultlink.ErrNotConnected) {
-			return vaultlink.Link{}, false, nil
-		}
-		return vaultlink.Link{}, false, err
-	}
-	if link.Kind != vaultlink.KindReceived || link.Received == nil {
-		return vaultlink.Link{}, false, nil
-	}
-	return link, true, nil
 }

@@ -54,7 +54,7 @@ func TestRecoverVault_RecordsTheFilesThatAreNotDownloadedAndThatTheServerLost(t 
 	}
 	p.restoreAndAnnounce(t, kept)
 
-	if err := usecase.NewRecoverVault(phone.RestoreDeps()).Execute(t.Context(), phoneVault); err != nil {
+	if err := usecase.NewRecoverVault(phone.RecoverVaultDeps()).Execute(t.Context(), phoneVault); err != nil {
 		t.Fatal(err)
 	}
 
@@ -68,7 +68,7 @@ func TestRecoverVault_RecordsNothingWhenTheServerHasTheHeadsOfTheFilesThatAreNot
 	phone := p.addPhone(t)
 	p.writeAbsentFile(t, phone, "Books/Guide.pdf", 5<<20)
 
-	if err := usecase.NewRecoverVault(phone.RestoreDeps()).Execute(t.Context(), phoneVault); err != nil {
+	if err := usecase.NewRecoverVault(phone.RecoverVaultDeps()).Execute(t.Context(), phoneVault); err != nil {
 		t.Fatal(err)
 	}
 

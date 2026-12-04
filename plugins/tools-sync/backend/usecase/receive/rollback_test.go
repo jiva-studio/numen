@@ -17,6 +17,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive/sharepull"
 )
 
 // olderLog is a server that serves the share log as it was: only the entries up to a version, and the owner chain it
@@ -69,8 +70,8 @@ func (w *world) shareID(t *testing.T, id domain.VaultID) []byte {
 func (w *world) pullWith(t *testing.T, id domain.VaultID, shares ports.ShareReader) error {
 	t.Helper()
 	deps := w.reader.ReceiveDeps()
-	deps.Shares = shares
-	_, err := receive.NewPullShare(deps).Execute(t.Context(), id)
+	deps.Pull.Shares = shares
+	_, err := sharepull.NewPullShare(deps.Pull).Execute(t.Context(), id)
 	return err
 }
 
@@ -85,7 +86,7 @@ func TestPullShare_RejectsLogMissingReaderLastEntry(t *testing.T) {
 	}
 	held := w.reader.Link(t, received.VaultID).Received.ServerVersion
 
-	err := w.pullWith(t, received.VaultID, olderLog{ShareReader: w.reader.ReceiveDeps().Shares, last: held - 1, chain: nil, fork: false})
+	err := w.pullWith(t, received.VaultID, olderLog{ShareReader: w.reader.ReceiveDeps().Pull.Shares, last: held - 1, chain: nil, fork: false})
 
 	if !errors.Is(err, share.ErrRolledBack) {
 		t.Errorf("error = %v, want ErrRolledBack for a log that ends before the entry the reader holds", err)
@@ -102,7 +103,7 @@ func TestPullShare_RejectsLogWithDifferentEntryAtReaderPosition(t *testing.T) {
 	received := w.receive(t, w.reader, w.shareWith(t, w.reader, "Anna"))
 	held := w.reader.Link(t, received.VaultID).Received.ServerVersion
 
-	err := w.pullWith(t, received.VaultID, olderLog{ShareReader: w.reader.ReceiveDeps().Shares, last: held, chain: nil, fork: true})
+	err := w.pullWith(t, received.VaultID, olderLog{ShareReader: w.reader.ReceiveDeps().Pull.Shares, last: held, chain: nil, fork: true})
 
 	if !errors.Is(err, share.ErrRolledBack) {
 		t.Errorf("error = %v, want ErrRolledBack for an entry whose id differs from the stored one", err)
@@ -123,9 +124,9 @@ func TestPullShare_ErrorsOnRevisionOfEpochAboveKnownLog(t *testing.T) {
 	w.syncOwner(t)
 	held := staying.Link(t, stayingVault.VaultID).Received.ServerVersion
 	deps := staying.ReceiveDeps()
-	deps.Shares = olderLog{ShareReader: staying.ReceiveDeps().Shares, last: held, chain: nil, fork: false}
+	deps.Pull.Shares = olderLog{ShareReader: staying.ReceiveDeps().Pull.Shares, last: held, chain: nil, fork: false}
 
-	_, err := receive.NewPullShare(deps).Execute(t.Context(), stayingVault.VaultID)
+	_, err := sharepull.NewPullShare(deps.Pull).Execute(t.Context(), stayingVault.VaultID)
 
 	if !errors.Is(err, share.ErrRolledBack) {
 		t.Errorf("error = %v, want ErrRolledBack for a revision of epoch 1 while the log held ends at epoch 0", err)
@@ -142,7 +143,7 @@ func TestPullShare_RefusesAFileServedAtAnOlderRevisionThanTheReaderSaw(t *testin
 	w.owner.WriteNote(owned, "Food/Soup.md", "carrots")
 	w.syncOwner(t)
 	received := w.receive(t, w.reader, w.shareWith(t, w.reader, "Anna"))
-	older, err := w.reader.ReceiveDeps().Shares.GetSharePage(t.Context(), w.shareID(t, received.VaultID), 0, 0)
+	older, err := w.reader.ReceiveDeps().Pull.Shares.GetSharePage(t.Context(), w.shareID(t, received.VaultID), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +153,7 @@ func TestPullShare_RefusesAFileServedAtAnOlderRevisionThanTheReaderSaw(t *testin
 		t.Fatal(err)
 	}
 
-	err = w.pullWith(t, received.VaultID, olderChanges{ShareReader: w.reader.ReceiveDeps().Shares, page: older})
+	err = w.pullWith(t, received.VaultID, olderChanges{ShareReader: w.reader.ReceiveDeps().Pull.Shares, page: older})
 
 	if !errors.Is(err, share.ErrRolledBack) {
 		t.Errorf("error = %v, want ErrRolledBack for a file served at its first revision again", err)
@@ -165,12 +166,12 @@ func TestPullShare_AcceptsTheSameRevisionServedAgain(t *testing.T) {
 	w.owner.WriteNote(owned, "Food/Soup.md", "carrots")
 	w.syncOwner(t)
 	received := w.receive(t, w.reader, w.shareWith(t, w.reader, "Anna"))
-	page, err := w.reader.ReceiveDeps().Shares.GetSharePage(t.Context(), w.shareID(t, received.VaultID), 0, 0)
+	page, err := w.reader.ReceiveDeps().Pull.Shares.GetSharePage(t.Context(), w.shareID(t, received.VaultID), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if err := w.pullWith(t, received.VaultID, olderChanges{ShareReader: w.reader.ReceiveDeps().Shares, page: page}); err != nil {
+	if err := w.pullWith(t, received.VaultID, olderChanges{ShareReader: w.reader.ReceiveDeps().Pull.Shares, page: page}); err != nil {
 		t.Errorf("a head served twice is no rollback: %v", err)
 	}
 }
@@ -186,7 +187,7 @@ func TestPullShare_RefusesAnOwnerChainOlderThanTheOneStored(t *testing.T) {
 	w.owner.WriteNote(owned, "Food/Soup.md", "carrots")
 	w.syncOwner(t)
 	received := w.receive(t, reader, w.shareWith(t, reader, "Anna"))
-	page, err := reader.ReceiveDeps().Shares.GetLog(t.Context(), w.shareID(t, received.VaultID), 0)
+	page, err := reader.ReceiveDeps().Pull.Shares.GetLog(t.Context(), w.shareID(t, received.VaultID), 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +200,7 @@ func TestPullShare_RefusesAnOwnerChainOlderThanTheOneStored(t *testing.T) {
 	w.owner.WriteNote(owned, "Food/Bread.md", "flour")
 	w.syncOwner(t)
 
-	err = w.pullWith(t, received.VaultID, olderLog{ShareReader: reader.ReceiveDeps().Shares, last: held, chain: before, fork: false})
+	err = w.pullWith(t, received.VaultID, olderLog{ShareReader: reader.ReceiveDeps().Pull.Shares, last: held, chain: before, fork: false})
 
 	if err == nil {
 		t.Error("a pass over an owner chain shorter than the stored one succeeded, want a refusal")
@@ -225,7 +226,7 @@ func TestPullShare_KeepsAChangeOfTheLinkMadeWhileItRuns(t *testing.T) {
 	received := w.receive(t, w.reader, w.shareWith(t, w.reader, "Anna"))
 	w.owner.WriteNote(owned, "Food/Stew.md", "beef")
 	w.syncOwner(t)
-	shares := renamingShares{ShareReader: w.reader.ReceiveDeps().Shares, rename: func() {
+	shares := renamingShares{ShareReader: w.reader.ReceiveDeps().Pull.Shares, rename: func() {
 		err := w.reader.State.UpdateLink(t.Context(), received.VaultID, func(link *vaultlink.Link) error {
 			link.CatalogName = "Renamed"
 			return nil
@@ -256,7 +257,7 @@ func TestAcceptInvitation_RefusesAnOwnerChainShorterThanTheOneOfTheInvitation(t 
 	w.owner.WriteNote(owned, "Food/Soup.md", "carrots")
 	w.syncOwner(t)
 	received := w.receive(t, reader, w.shareWith(t, reader, "Anna"))
-	page, err := reader.ReceiveDeps().Shares.GetLog(t.Context(), w.shareID(t, received.VaultID), 0)
+	page, err := reader.ReceiveDeps().Pull.Shares.GetLog(t.Context(), w.shareID(t, received.VaultID), 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -268,7 +269,7 @@ func TestAcceptInvitation_RefusesAnOwnerChainShorterThanTheOneOfTheInvitation(t 
 	second := synctest.NewReaderComputer(t, server, clock, "Second")
 	invitation := w.shareWith(t, second, "Bo")
 	deps := second.ReceiveDeps()
-	deps.Shares = olderLog{ShareReader: second.ReceiveDeps().Shares, last: math.MaxUint64, chain: before, fork: false}
+	deps.Pull.Shares = olderLog{ShareReader: second.ReceiveDeps().Pull.Shares, last: math.MaxUint64, chain: before, fork: false}
 
 	_, err = receive.NewAcceptInvitation(deps).Execute(t.Context(), invitation.Text)
 
@@ -338,10 +339,10 @@ func TestPullShare_WritesTheFileBeforeItPersistsTheRecordOfIt(t *testing.T) {
 	w.owner.WriteNote(owned, "Food/Bread.md", "flour")
 	w.syncOwner(t)
 	deps := w.reader.ReceiveDeps()
-	spy := &fileCheckingRecords{Records: deps.Records, read: func(path string) bool { _, ok := w.reader.ReadNote(received.VaultID, path); return ok }, missing: nil}
-	deps.Records = spy
+	spy := &fileCheckingRecords{Records: deps.Pull.Records, read: func(path string) bool { _, ok := w.reader.ReadNote(received.VaultID, path); return ok }, missing: nil}
+	deps.Pull.Records = spy
 
-	if _, err := receive.NewPullShare(deps).Execute(t.Context(), received.VaultID); err != nil {
+	if _, err := sharepull.NewPullShare(deps.Pull).Execute(t.Context(), received.VaultID); err != nil {
 		t.Fatal(err)
 	}
 
@@ -356,7 +357,7 @@ func TestPullShare_RefusesAFileServedAtAVersionBelowTheNewestEvenAfterManyNewerR
 	w.owner.WriteNote(owned, "Food/Soup.md", "carrots")
 	w.syncOwner(t)
 	received := w.receive(t, w.reader, w.shareWith(t, w.reader, "Anna"))
-	older, err := w.reader.ReceiveDeps().Shares.GetSharePage(t.Context(), w.shareID(t, received.VaultID), 0, 0)
+	older, err := w.reader.ReceiveDeps().Pull.Shares.GetSharePage(t.Context(), w.shareID(t, received.VaultID), 0, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -368,7 +369,7 @@ func TestPullShare_RefusesAFileServedAtAVersionBelowTheNewestEvenAfterManyNewerR
 		}
 	}
 
-	err = w.pullWith(t, received.VaultID, olderChanges{ShareReader: w.reader.ReceiveDeps().Shares, page: older})
+	err = w.pullWith(t, received.VaultID, olderChanges{ShareReader: w.reader.ReceiveDeps().Pull.Shares, page: older})
 
 	if !errors.Is(err, share.ErrRolledBack) {
 		t.Errorf("error = %v, want ErrRolledBack for a file served at its first version after twelve newer ones", err)

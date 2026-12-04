@@ -19,6 +19,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/ownstacktest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	usecase "github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore/resend"
 )
 
 const (
@@ -96,7 +97,7 @@ func TestRecoverAccount_RefusesAServerThatAnnouncedNoRestore(t *testing.T) {
 	p := newFirst(t)
 	p.a.Connect(t, source)
 
-	err := usecase.NewRecoverAccount(p.a.RestoreDeps()).Execute(t.Context())
+	err := usecase.NewRecoverAccount(p.a.RecoverAccountDeps()).Execute(t.Context())
 
 	if !errors.Is(err, usecase.ErrEpochUntrusted) {
 		t.Errorf("Execute = %v, want ErrEpochUntrusted", err)
@@ -113,7 +114,7 @@ func TestRecoverVault_SendsNothingForAServerThatHasTheHeadsThisDeviceRecorded(t 
 	}
 	heads := p.a.ReadChanges(t, p.a.GetRemoteID(t, source))
 
-	if err := usecase.NewRecoverVault(p.a.RestoreDeps()).Execute(t.Context(), source); err != nil {
+	if err := usecase.NewRecoverVault(p.a.RecoverVaultDeps()).Execute(t.Context(), source); err != nil {
 		t.Fatal(err)
 	}
 
@@ -137,7 +138,7 @@ func isSameEntry(t *testing.T, a, b *syncv1.CatalogEntry) bool {
 }
 
 type renamingCommitter struct {
-	usecase.Committer
+	resend.Committer
 	rename func()
 }
 
@@ -156,8 +157,8 @@ func TestRecoverVault_SkipsRevisionWithBadSignature(t *testing.T) {
 	if err := other.Sync(t.Context(), target); err != nil {
 		t.Fatal(err)
 	}
-	forged := p.a.RestoreDeps()
-	forged.Revisions = cloud.NewRevisions(synctest.ForgedSignatures{Revisions: p.a.Cloud})
+	forged := p.a.RecoverVaultDeps()
+	forged.Heads.Revisions = cloud.NewRevisions(synctest.ForgedSignatures{Revisions: p.a.Cloud})
 
 	if err := usecase.NewRecoverVault(forged).Execute(t.Context(), source); err != nil {
 		t.Fatal(err)
@@ -166,7 +167,7 @@ func TestRecoverVault_SkipsRevisionWithBadSignature(t *testing.T) {
 		t.Fatalf("note = %q, want none: its revision has a bad signature", text)
 	}
 
-	if err := usecase.NewRecoverVault(p.a.RestoreDeps()).Execute(t.Context(), source); err != nil {
+	if err := usecase.NewRecoverVault(p.a.RecoverVaultDeps()).Execute(t.Context(), source); err != nil {
 		t.Fatal(err)
 	}
 	if err := p.a.Sync(t.Context(), source); err != nil {
@@ -189,7 +190,7 @@ func TestRecoverAccount_SendsTheCachedCatalogEntriesTheServerLost(t *testing.T) 
 	p.a.Connect(t, source)
 	p.restoreAndAnnounce(t, kept)
 
-	err := usecase.NewRecoverAccount(p.a.RestoreDeps()).Execute(t.Context())
+	err := usecase.NewRecoverAccount(p.a.RecoverAccountDeps()).Execute(t.Context())
 
 	if err != nil {
 		t.Fatal(err)
@@ -207,7 +208,7 @@ func TestRecoverAccount_RefusesAnAnnouncementNoKnownRootVouchesForAndSendsNothin
 	p.restoreAndAnnounce(t, kept)
 	p.a.ClearRoots()
 
-	err := usecase.NewRecoverAccount(p.a.RestoreDeps()).Execute(t.Context())
+	err := usecase.NewRecoverAccount(p.a.RecoverAccountDeps()).Execute(t.Context())
 
 	if !errors.Is(err, usecase.ErrEpochUntrusted) {
 		t.Errorf("Execute = %v, want ErrEpochUntrusted", err)
@@ -222,7 +223,7 @@ func TestRecoverAccount_SendsTheCatalogAgainToAServerThatLostTheAccountDataAndAn
 	p.a.Connect(t, source)
 	p.own.DeleteAccountData(t)
 
-	err := usecase.NewRecoverAccount(p.a.RestoreDeps()).Execute(t.Context())
+	err := usecase.NewRecoverAccount(p.a.RecoverAccountDeps()).Execute(t.Context())
 
 	if err != nil {
 		t.Fatal(err)
@@ -240,7 +241,7 @@ func TestRecoverAccount_StopsWhenTheLogOfTheServerDiffersFromTheCache(t *testing
 	other := synctest.NewSecondComputer(t, p.server, p.clock, target, p.words)
 	other.Connect(t, target)
 
-	err := usecase.NewRecoverAccount(p.a.RestoreDeps()).Execute(t.Context())
+	err := usecase.NewRecoverAccount(p.a.RecoverAccountDeps()).Execute(t.Context())
 
 	if !errors.Is(err, usecase.ErrDiverged) {
 		t.Errorf("Execute = %v, want ErrDiverged", err)
@@ -261,7 +262,7 @@ func TestRecoverVault_WritesTheEpochIDToTheLinkOnlyAfterTheLastNote(t *testing.T
 	p.restoreAndAnnounce(t, kept)
 	p.server.LoseNextResponse("/CommitRevisions")
 
-	err := usecase.NewRecoverVault(p.a.RestoreDeps()).Execute(t.Context(), source)
+	err := usecase.NewRecoverVault(p.a.RecoverVaultDeps()).Execute(t.Context(), source)
 
 	if err == nil {
 		t.Fatal("recovery with the response of the commit lost succeeded, want an error")
@@ -281,7 +282,7 @@ func TestRecoverVault_KeepsAChangeOfTheLinkMadeWhileItRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.restoreAndAnnounce(t, kept)
-	deps := p.a.RestoreDeps()
+	deps := p.a.RecoverVaultDeps()
 	deps.Commit = renamingCommitter{Committer: deps.Commit, rename: func() {
 		err := p.a.State.UpdateLink(t.Context(), source, func(link *vaultlink.Link) error {
 			link.CatalogName = "Renamed"
@@ -316,7 +317,7 @@ func TestRecoverAccount_DropsTheCachedCatalogOfAnotherIdentityAndSendsNothing(t 
 	}
 	p.own.DeleteAccountData(t)
 
-	err = usecase.NewRecoverAccount(p.a.RestoreDeps()).Execute(t.Context())
+	err = usecase.NewRecoverAccount(p.a.RecoverAccountDeps()).Execute(t.Context())
 
 	if !errors.Is(err, usecase.ErrForeignJournal) {
 		t.Errorf("Execute = %v, want ErrForeignJournal", err)
@@ -333,8 +334,8 @@ func TestRecoverVault_RefusesAnEpochIdThatTheSignedAnnouncementDoesNotName(t *te
 	p := newOwnFirst(t)
 	p.a.Connect(t, source)
 	p.own.CreateRestoreEpoch(t)
-	claimed := p.a.RestoreDeps()
-	claimed.Revisions = cloud.NewRevisions(synctest.EpochClaim{Revisions: p.a.Cloud, ID: bytes.Repeat([]byte{0xAB}, 16)})
+	claimed := p.a.RecoverVaultDeps()
+	claimed.Heads.Revisions = cloud.NewRevisions(synctest.EpochClaim{Revisions: p.a.Cloud, ID: bytes.Repeat([]byte{0xAB}, 16)})
 
 	err := usecase.NewRecoverVault(claimed).Execute(t.Context(), source)
 
@@ -351,7 +352,7 @@ func TestRecoverVault_StoresTheEpochIdOfTheSignedAnnouncement(t *testing.T) {
 	p.a.Connect(t, source)
 	announced := p.own.CreateRestoreEpoch(t)
 
-	if err := usecase.NewRecoverVault(p.a.RestoreDeps()).Execute(t.Context(), source); err != nil {
+	if err := usecase.NewRecoverVault(p.a.RecoverVaultDeps()).Execute(t.Context(), source); err != nil {
 		t.Fatal(err)
 	}
 
@@ -442,7 +443,7 @@ func TestRecoverVault_KeepsAFileThatIsNotDownloadedWhenTheServerHasItsHead(t *te
 	before := p.a.ReadChanges(t, p.a.GetRemoteID(t, source))
 	commits := p.server.CountCalls(syncv1connect.RevisionServiceCommitRevisionsProcedure)
 
-	if err := usecase.NewRecoverVault(phone.RestoreDeps()).Execute(t.Context(), phoneVault); err != nil {
+	if err := usecase.NewRecoverVault(phone.RecoverVaultDeps()).Execute(t.Context(), phoneVault); err != nil {
 		t.Fatal(err)
 	}
 
@@ -477,7 +478,7 @@ func TestRecoverVault_SendsNoRemovalForAFileThatIsNotDownloadedAndThatTheServerL
 			p.own.RollBack(t, kept)
 			announced := p.own.CreateRestoreEpoch(t)
 
-			if err := usecase.NewRecoverVault(phone.RestoreDeps()).Execute(t.Context(), phoneVault); err != nil {
+			if err := usecase.NewRecoverVault(phone.RecoverVaultDeps()).Execute(t.Context(), phoneVault); err != nil {
 				t.Fatal(err)
 			}
 
@@ -505,7 +506,7 @@ func TestRecoverVault_SendsTheOtherNotesOfAVaultWithAFileThatIsNotDownloaded(t *
 	}
 	p.restoreAndAnnounce(t, kept)
 
-	if err := usecase.NewRecoverVault(phone.RestoreDeps()).Execute(t.Context(), phoneVault); err != nil {
+	if err := usecase.NewRecoverVault(phone.RecoverVaultDeps()).Execute(t.Context(), phoneVault); err != nil {
 		t.Fatal(err)
 	}
 
@@ -532,7 +533,7 @@ func TestRecoverVault_SendsNothingForAFileThatIsNotDownloadedWhoseBodyTheServerL
 	p.a.DropBlob(t, remote, head.GetRevision().GetBlobId())
 	commits := p.server.CountCalls(syncv1connect.RevisionServiceCommitRevisionsProcedure)
 
-	if err := usecase.NewRecoverVault(phone.RestoreDeps()).Execute(t.Context(), phoneVault); err != nil {
+	if err := usecase.NewRecoverVault(phone.RecoverVaultDeps()).Execute(t.Context(), phoneVault); err != nil {
 		t.Fatal(err)
 	}
 
@@ -586,7 +587,7 @@ func TestRecoverVault_SendsANoteOfASharedFolderWithTheShareRoot(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := usecase.NewRecoverVault(p.a.RestoreDeps()).Execute(t.Context(), source); err != nil {
+	if err := usecase.NewRecoverVault(p.a.RecoverVaultDeps()).Execute(t.Context(), source); err != nil {
 		t.Fatal(err)
 	}
 

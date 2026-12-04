@@ -10,6 +10,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/unlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/vaultstatus"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog/cataloglog"
 )
 
 // testVaults are the methods over the use cases the tests build from the dependencies of a pass, as the service does.
@@ -20,8 +21,8 @@ type testVaults struct {
 
 func newVaults(deps syncvault.Deps, heads preview.Heads) *testVaults {
 	catalogDeps := catalog.Deps{
-		Catalog: deps.CatalogAccess, Format: deps.CatalogFormat, Chain: deps.Chain, Crypto: deps.Crypto, Identity: deps.Identity, Host: deps.Host, State: deps.State,
-		Journals: deps.Restore.Mirror, Cloud: deps.Cloud, Challenges: deps.Challenges, Forget: deps.Forget, Health: deps.Health,
+		Log: cataloglog.Deps{Catalog: deps.CatalogAccess, Format: deps.CatalogFormat, Chain: deps.Chain, Crypto: deps.Crypto, Identity: deps.Identity, Journals: deps.Restore.Mirror},
+		Host: deps.Host, State: deps.State, Cloud: deps.Cloud, Challenges: deps.Challenges, Forget: deps.Forget, Health: deps.Health,
 		Random: deps.Random, Locker: deps.Locker,
 	}
 	listing := listvaults.Deps{

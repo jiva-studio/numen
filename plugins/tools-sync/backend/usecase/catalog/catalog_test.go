@@ -105,7 +105,7 @@ func TestListRemoteVaults_KeepsUnknownFieldsInTheCatalogJournal(t *testing.T) {
 		return entries
 	}}
 	deps := second.CatalogDeps()
-	deps.Catalog = cloud.NewCatalog(source, second.Cloud)
+	deps.Log.Catalog = cloud.NewCatalog(source, second.Cloud)
 	if _, err := catalog.NewListRemoteVaults(deps).Execute(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -256,7 +256,7 @@ func TestConnectVault_ReadsTheCatalogAgainWhenAnotherDeviceAppendedFirst(t *test
 		second.Connect(t, "Other")
 	}
 	deps := w.first.CatalogDeps()
-	deps.Catalog = cloud.NewCatalog(racing, w.first.Cloud)
+	deps.Log.Catalog = cloud.NewCatalog(racing, w.first.Cloud)
 
 	if err := catalog.NewConnectVault(deps).Execute(t.Context(), catalog.ConnectInput{VaultID: "Test", Mode: catalog.ModeNew}); err != nil {
 		t.Fatal(err)
@@ -287,7 +287,7 @@ func TestConnectVault_FailsAfterThreeLostRaces(t *testing.T) {
 		second.Connect(t, domain.VaultID(name))
 	}
 	deps := w.first.CatalogDeps()
-	deps.Catalog = cloud.NewCatalog(racing, w.first.Cloud)
+	deps.Log.Catalog = cloud.NewCatalog(racing, w.first.Cloud)
 
 	err := catalog.NewConnectVault(deps).Execute(t.Context(), catalog.ConnectInput{VaultID: "Test", Mode: catalog.ModeNew})
 
@@ -421,7 +421,7 @@ func TestListRemoteVaults_RefusesACatalogThatIsNotValid(t *testing.T) {
 			w.first.Connect(t, "Test")
 			w.first.Connect(t, "Work")
 			deps := w.first.CatalogDeps()
-			deps.Catalog = cloud.NewCatalog(&tamperedCatalog{Cloud: w.first.Cloud, change: func(entries []*syncv1.CatalogEntry) []*syncv1.CatalogEntry { return change(t, w, entries) }}, w.first.Cloud)
+			deps.Log.Catalog = cloud.NewCatalog(&tamperedCatalog{Cloud: w.first.Cloud, change: func(entries []*syncv1.CatalogEntry) []*syncv1.CatalogEntry { return change(t, w, entries) }}, w.first.Cloud)
 
 			_, err := catalog.NewListRemoteVaults(deps).Execute(t.Context())
 

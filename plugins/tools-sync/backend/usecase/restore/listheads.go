@@ -4,37 +4,28 @@ import (
 	"context"
 	"sort"
 
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	domain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore/serverheads"
 )
 
-// HeadDeps are what ListVaultHeads needs.
-type HeadDeps struct {
-	Identity       ports.Identity
-	Chain          ports.Chain
-	Revisions      ports.RevisionReader
-	RevisionFormat note.RevisionFormat
-}
-
 // ListVaultHeads lists the heads of the live files of a synced vault the way a recovery reads them.
-type ListVaultHeads struct{ reader headReader }
+type ListVaultHeads struct{ reader serverheads.Reader }
 
 // NewListVaultHeads returns the use case over the dependencies.
-func NewListVaultHeads(deps HeadDeps) *ListVaultHeads {
-	return &ListVaultHeads{reader: headReader{identity: deps.Identity, chain: deps.Chain, revisions: deps.Revisions, format: deps.RevisionFormat}}
+func NewListVaultHeads(deps serverheads.Deps) *ListVaultHeads {
+	return &ListVaultHeads{reader: serverheads.NewReader(deps)}
 }
 
 // Execute reads every page of the vault from the first revision and returns the live files whose revision verified and
 // whose path could be opened with a key of the vault, by path.
 func (u *ListVaultHeads) Execute(ctx context.Context, vault transfer.Vault) ([]domain.Head, error) {
-	found, err := u.reader.read(ctx, vault)
+	found, err := u.reader.Read(ctx, vault)
 	if err != nil {
 		return nil, err
 	}
-	live := make([]domain.Head, 0, len(found.byFile))
-	for _, head := range found.byFile {
+	live := make([]domain.Head, 0, len(found.ByFile))
+	for _, head := range found.ByFile {
 		if !head.IsDeleted && head.Path != "" {
 			live = append(live, head)
 		}

@@ -8,6 +8,8 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog/cataloglog"
 )
 
 // ShareCloser closes the shares of a vault of this device.
@@ -17,13 +19,23 @@ type ShareCloser interface {
 
 // DeleteCloudVault deletes a synced vault of the account from the cloud.
 type DeleteCloudVault struct {
-	reader reader
-	shares ShareCloser
+	log        *cataloglog.Log
+	identity   ports.Identity
+	host       ports.Host
+	state      ports.Links
+	cloud      ports.CloudVaults
+	challenges ports.DeleteChallenges
+	forget     ports.Forgetter
+	locker     ports.VaultLocker
+	shares     ShareCloser
 }
 
 // NewDeleteCloudVault returns the use case over the dependencies.
 func NewDeleteCloudVault(deps Deps, shares ShareCloser) *DeleteCloudVault {
-	return &DeleteCloudVault{reader: reader{deps: deps}, shares: shares}
+	return &DeleteCloudVault{
+		log: cataloglog.NewLog(deps.Log), identity: deps.Log.Identity, host: deps.Host, state: deps.State, cloud: deps.Cloud, challenges: deps.Challenges,
+		forget: deps.Forget, locker: deps.Locker, shares: shares,
+	}
 }
 
 // Execute closes the shares of the vault on this device, signs the delete challenge of the server with the key of this
@@ -61,11 +73,11 @@ func (u *DeleteCloudVault) ExecuteHeld(ctx context.Context, remoteID string, hel
 	if err := u.markRemoved(ctx, id); err != nil {
 		return err
 	}
-	if err := u.reader.deps.Cloud.Delete(ctx, id, challenge.ID, signature); err != nil {
+	if err := u.cloud.Delete(ctx, id, challenge.ID, signature); err != nil {
 		return err
 	}
 	for _, vault := range linked {
-		if err := u.reader.deps.Forget.ForgetVault(ctx, vault); err != nil {
+		if err := u.forget.ForgetVault(ctx, vault); err != nil {
 			return err
 		}
 	}
@@ -73,20 +85,20 @@ func (u *DeleteCloudVault) ExecuteHeld(ctx context.Context, remoteID string, hel
 }
 
 func (u *DeleteCloudVault) signDelete(ctx context.Context, vaultID []byte) (session.Challenge, []byte, error) {
-	public, err := u.reader.deps.Identity.GetPublicIdentity(ctx)
+	public, err := u.identity.GetPublicIdentity(ctx)
 	if err != nil {
 		return session.Challenge{}, nil, err
 	}
-	challenge, err := u.reader.deps.Challenges.GetVaultDeleteChallenge(ctx, public.DeviceSignKey, vaultID)
+	challenge, err := u.challenges.GetVaultDeleteChallenge(ctx, public.DeviceSignKey, vaultID)
 	if err != nil {
 		return session.Challenge{}, nil, err
 	}
-	signature, err := u.reader.deps.Identity.SignAsDevice(ctx, challenge.Message)
+	signature, err := u.identity.SignAsDevice(ctx, challenge.Message)
 	return challenge, signature, err
 }
 
 func (u *DeleteCloudVault) listLinkedVaults(ctx context.Context, remoteID string) ([]domain.VaultID, error) {
-	links, err := u.reader.readLinks(ctx)
+	links, err := readLinks(ctx, u.host, u.state)
 	if err != nil {
 		return nil, err
 	}
@@ -111,7 +123,7 @@ func (u *DeleteCloudVault) lockLinked(ctx context.Context, linked []domain.Vault
 		if vault == held {
 			continue
 		}
-		unlock, err := u.reader.deps.Locker.LockVault(ctx, vault)
+		unlock, err := u.locker.LockVault(ctx, vault)
 		if err != nil {
 			unlockAll()
 			return nil, err
@@ -122,18 +134,18 @@ func (u *DeleteCloudVault) lockLinked(ctx context.Context, linked []domain.Vault
 }
 
 func (u *DeleteCloudVault) markRemoved(ctx context.Context, id []byte) error {
-	entries, err := u.reader.read(ctx)
+	entries, err := u.log.Read(ctx)
 	if err != nil {
 		return err
 	}
-	last := getLastEntry(entries, id)
+	last := cataloglog.GetLastEntry(entries, id)
 	if last == nil {
 		return nil
 	}
-	body, err := u.reader.openBody(ctx, last)
+	body, err := u.log.OpenBody(ctx, last)
 	if err != nil || body.Removed {
 		return err
 	}
 	removed := vaultlink.CatalogBody{LocalID: "", Name: "", Key: nil, Keys: nil, Removed: true}
-	return u.reader.appendEntry(ctx, entryInput{vaultID: id, isCreating: false, body: removed})
+	return u.log.AppendEntry(ctx, cataloglog.EntryInput{VaultID: id, IsCreating: false, Body: removed})
 }

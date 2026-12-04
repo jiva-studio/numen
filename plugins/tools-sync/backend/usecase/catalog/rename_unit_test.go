@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog/cataloglog"
 )
 
 type fakeRenameLinks struct {
@@ -128,14 +129,9 @@ func newRenameFixture(t *testing.T) *renameFixture {
 		vaultKey: vaultKey,
 	}
 	f.uc = NewRenameRemoteVault(Deps{
-		Catalog:  f.catalog,
-		Format:   fakeConnectFormat{},
-		Chain:    f.chain,
-		Crypto:   f.crypto,
-		Identity: f.identity,
+		Log: cataloglog.Deps{Catalog: f.catalog, Format: fakeConnectFormat{}, Chain: f.chain, Crypto: f.crypto, Identity: f.identity, Journals: f.journals},
 		Host:     f.host,
 		State:    f.links,
-		Journals: f.journals,
 		Forget:   f.forget,
 	})
 	return f
@@ -398,22 +394,4 @@ func TestRenameRemoteVault_RenameStepErrors(t *testing.T) {
 			t.Fatalf("got (%v, %v), want (true, %v)", renamed, err, wantErr)
 		}
 	})
-}
-
-func TestGetLastEntry_ReturnsLatestMatchingEntry(t *testing.T) {
-	idA := bytes.Repeat([]byte{0x01}, 16)
-	idB := bytes.Repeat([]byte{0x02}, 16)
-	e1 := &vaultlink.CatalogEntry{Version: 1, VaultID: idA}
-	e2 := &vaultlink.CatalogEntry{Version: 2, VaultID: idB}
-	e3 := &vaultlink.CatalogEntry{Version: 3, VaultID: idA}
-
-	if got := getLastEntry([]*vaultlink.CatalogEntry{e1, e2, e3}, idA); got != e3 {
-		t.Fatalf("got %v, want e3", got)
-	}
-	if got := getLastEntry([]*vaultlink.CatalogEntry{e1, e2, e3}, idB); got != e2 {
-		t.Fatalf("got %v, want e2", got)
-	}
-	if got := getLastEntry([]*vaultlink.CatalogEntry{e1, e2}, bytes.Repeat([]byte{0x03}, 16)); got != nil {
-		t.Fatalf("got %v, want nil", got)
-	}
 }

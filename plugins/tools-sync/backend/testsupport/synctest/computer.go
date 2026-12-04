@@ -52,6 +52,9 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/upload"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/errorwire"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog/cataloglog"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore/serverheads"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive/sharepull"
 )
 
 // Host is the host of a computer for the plugin: the vaults of the installation and the files and the store
@@ -272,8 +275,9 @@ func (c *Computer) NewHealth() *health.Client { return health.NewClient(c.health
 func (c *Computer) CatalogDeps() catalog.Deps {
 	catalogSide := cloud.NewCatalog(c.Cloud, c.Cloud)
 	return catalog.Deps{
-		Catalog: catalogSide, Format: cloud.CatalogFormat{}, Chain: c.Cloud, Crypto: c.Account, Identity: c.Account, Host: c.Host, State: c.State, Journals: c.State,
-		Cloud: catalogSide, Challenges: c.Sessions, Forget: c.State, Health: c.NewHealth(), Random: rand.Reader, Locker: c.State,
+		Log: cataloglog.Deps{Catalog: catalogSide, Format: cloud.CatalogFormat{}, Chain: c.Cloud, Crypto: c.Account, Identity: c.Account, Journals: c.State},
+		Host: c.Host, State: c.State, Cloud: catalogSide, Challenges: c.Sessions, Forget: c.State, Health: c.NewHealth(), Random: rand.Reader,
+		Locker: c.State,
 	}
 }
 
@@ -389,7 +393,7 @@ func (c *Computer) PreviewDeps() preview.Deps {
 	return preview.Deps{
 		Heads: listheads.NewListHeads(listheads.Deps{
 			Keys: catalog.NewListVaultKeys(c.CatalogDeps()),
-			Heads: restore.NewListVaultHeads(restore.HeadDeps{
+			Heads: restore.NewListVaultHeads(serverheads.Deps{
 				Identity: c.Account, Chain: c.Cloud, Revisions: cloud.NewRevisions(c.Cloud), RevisionFormat: cloud.RevisionFormat{},
 			}),
 		}),
@@ -397,11 +401,16 @@ func (c *Computer) PreviewDeps() preview.Deps {
 	}
 }
 
-func (c *Computer) RestoreDeps() restore.Deps {
-	return restore.Deps{
-		Address: c.Server.URL, Epochs: c.Cloud, Mirror: c.State, Catalog: cloud.NewCatalog(c.Cloud, c.Cloud), CatalogFormat: cloud.CatalogFormat{},
-		Chain: c.Cloud, Identity: c.Account, Revisions: cloud.NewRevisions(c.Cloud),
-		RevisionFormat: cloud.RevisionFormat{}, Blobs: cloud.NewBlobs(c.Cloud), Crypto: c.Account, Host: c.Host, State: c.State, Commit: commit.NewCommitRevisions(c.CommitDeps()),
+func (c *Computer) RecoverAccountDeps() restore.AccountDeps {
+	return restore.AccountDeps{
+		Epochs: c.Cloud, Mirror: c.State, Catalog: cloud.NewCatalog(c.Cloud, c.Cloud), CatalogFormat: cloud.CatalogFormat{}, Chain: c.Cloud, Identity: c.Account,
+	}
+}
+
+func (c *Computer) RecoverVaultDeps() restore.VaultDeps {
+	return restore.VaultDeps{
+		Heads:  serverheads.Deps{Identity: c.Account, Chain: c.Cloud, Revisions: cloud.NewRevisions(c.Cloud), RevisionFormat: cloud.RevisionFormat{}},
+		Epochs: c.Cloud, Blobs: cloud.NewBlobs(c.Cloud), Crypto: c.Account, Host: c.Host, State: c.State, Commit: commit.NewCommitRevisions(c.CommitDeps()),
 		Remove: commit.NewCommitRemovals(c.CommitDeps()), Clock: c.Clock, Unrestored: c.State, Shares: share.NewReadShares(assembly.NewShareDeps(c.WireDeps().Deps)),
 	}
 }
@@ -452,9 +461,11 @@ func (c *Computer) ShareDeps() share.Deps {
 
 func (c *Computer) ReceiveDeps() receive.Deps {
 	return receive.Deps{
-		Shares: cloud.NewShares(c.Cloud, c.Cloud), ShareFormat: cloud.ShareFormat{}, RevisionFormat: cloud.RevisionFormat{}, Opener: blobseal.Cipher{},
-		Crypto: c.Account, Box: c.Account, Identity: c.Account, Host: c.Host, Notes: c.Notes, Links: c.State,
-		Records: c.State, Statuses: c.State, Vaults: c.Vaults, Folders: c.Folders, Clock: c.Clock, Locker: c.State,
+		Pull: sharepull.Deps{
+			Shares: cloud.NewShares(c.Cloud, c.Cloud), ShareFormat: cloud.ShareFormat{}, RevisionFormat: cloud.RevisionFormat{}, Opener: blobseal.Cipher{},
+			Crypto: c.Account, Box: c.Account, Identity: c.Account, Host: c.Host, Notes: c.Notes, Links: c.State, Records: c.State,
+		},
+		Statuses: c.State, Vaults: c.Vaults, Folders: c.Folders, Clock: c.Clock, Locker: c.State,
 	}
 }
 

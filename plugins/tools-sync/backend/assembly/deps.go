@@ -8,13 +8,15 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/revokebounds"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog/cataloglog"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive/sharepull"
 )
 
 // NewCatalogDeps returns the dependencies of the use cases of the catalog over those of a pass.
 func NewCatalogDeps(deps syncvault.Deps) catalog.Deps {
 	return catalog.Deps{
-		Catalog: deps.CatalogAccess, Format: deps.CatalogFormat, Chain: deps.Chain, Crypto: deps.Crypto, Identity: deps.Identity, Host: deps.Host, State: deps.State,
-		Journals: deps.Restore.Mirror, Cloud: deps.Cloud, Challenges: deps.Challenges, Forget: deps.Forget, Health: deps.Health,
+		Log: cataloglog.Deps{Catalog: deps.CatalogAccess, Format: deps.CatalogFormat, Chain: deps.Chain, Crypto: deps.Crypto, Identity: deps.Identity, Journals: deps.Restore.Mirror},
+		Host: deps.Host, State: deps.State, Cloud: deps.Cloud, Challenges: deps.Challenges, Forget: deps.Forget, Health: deps.Health,
 		Random: deps.Random, Locker: deps.Locker,
 	}
 }
@@ -38,8 +40,11 @@ func NewShareDeps(deps syncvault.Deps) share.Deps {
 // NewReceiveDeps returns the dependencies of the use cases of receiving over those of a pass.
 func NewReceiveDeps(deps syncvault.Deps) receive.Deps {
 	return receive.Deps{
-		Shares: deps.Shares, ShareFormat: deps.ShareFormat, RevisionFormat: deps.ShareRevisionFormat, Opener: deps.BlobDecoder, Crypto: deps.Crypto, Box: deps.Box, Identity: deps.Identity, Host: deps.Host,
-		Notes: deps.Notes, Links: deps.State, Records: deps.State, Statuses: deps.Progress, Vaults: deps.Vaults, Folders: deps.Folders, Clock: deps.Clock, Locker: deps.Locker,
+		Pull: sharepull.Deps{
+			Shares: deps.Shares, ShareFormat: deps.ShareFormat, RevisionFormat: deps.ShareRevisionFormat, Opener: deps.BlobDecoder, Crypto: deps.Crypto, Box: deps.Box,
+			Identity: deps.Identity, Host: deps.Host, Notes: deps.Notes, Links: deps.State, Records: deps.State,
+		},
+		Statuses: deps.Progress, Vaults: deps.Vaults, Folders: deps.Folders, Clock: deps.Clock, Locker: deps.Locker,
 	}
 }
 

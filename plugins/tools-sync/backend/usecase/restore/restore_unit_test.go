@@ -191,7 +191,7 @@ func newRecoverFixture(t *testing.T) *recoverFixture {
 		chain:     &fakeAccountChain{raw: chainBytes},
 		deviceKey: deviceKey,
 	}
-	f.uc = NewRecoverAccount(Deps{
+	f.uc = NewRecoverAccount(AccountDeps{
 		Epochs:        f.epochs,
 		Mirror:        f.mirror,
 		Catalog:       f.catalog,

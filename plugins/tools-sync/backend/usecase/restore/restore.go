@@ -9,13 +9,13 @@ import (
 	"fmt"
 
 	hostdomain "github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	domain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/trust"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore/resend"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore/serverheads"
 )
 
 // ErrEpochUntrusted is domain.ErrEpochUntrusted: the announcement of the server has no valid certificate of a known root key.
@@ -27,41 +27,34 @@ var ErrDiverged = domain.ErrDiverged
 // ErrForeignJournal is domain.ErrForeignJournal: the copy of the catalog on this device is not a catalog the account chain trusts; it was dropped and nothing is replayed.
 var ErrForeignJournal = domain.ErrForeignJournal
 
-// Committer commits notes to the server.
-type Committer interface {
-	Execute(ctx context.Context, in ports.CommitInput) ([]ports.CommitOutcome, error)
-}
-
-// Remover commits the removal of notes to the server.
-type Remover interface {
-	Execute(ctx context.Context, in transfer.RemoveInput) ([]ports.CommitOutcome, error)
-}
-
 // SharesReader reads the shares of a vault.
 type SharesReader interface {
 	Execute(ctx context.Context, id hostdomain.VaultID) ([]share.Root, error)
 }
 
-// Deps are what the use cases need. Address is the address of the server, the name its key is pinned under.
-type Deps struct {
-	Address        string
-	Epochs         ports.Epochs
-	Mirror         ports.Mirror
-	Catalog        ports.CatalogReplay
-	CatalogFormat  vaultlink.CatalogFormat
-	Chain          ports.Chain
-	Identity       ports.Identity
-	Revisions      ports.RevisionReader
-	RevisionFormat note.RevisionFormat
-	Blobs          ports.BlobLocations
-	Crypto         ports.Crypto
-	Host           ports.Host
-	State          State
-	Commit         Committer
-	Remove         Remover
-	Clock          ports.Clock
-	Unrestored     ports.UnrestoredFiles
-	Shares         SharesReader
+// AccountDeps are what RecoverAccount needs.
+type AccountDeps struct {
+	Epochs        ports.Epochs
+	Mirror        ports.Mirror
+	Catalog       ports.CatalogReplay
+	CatalogFormat vaultlink.CatalogFormat
+	Chain         ports.Chain
+	Identity      ports.Identity
+}
+
+// VaultDeps are what RecoverVault needs.
+type VaultDeps struct {
+	Heads      serverheads.Deps
+	Epochs     ports.Epochs
+	Blobs      ports.BlobLocations
+	Crypto     ports.Crypto
+	Host       ports.Host
+	State      State
+	Commit     resend.Committer
+	Remove     resend.Remover
+	Clock      ports.Clock
+	Unrestored ports.UnrestoredFiles
+	Shares     SharesReader
 }
 
 // State is the link and the records of a vault.
@@ -71,10 +64,10 @@ type State interface {
 }
 
 // RecoverAccount requires an announcement that a known root key vouches for, unless the server holds no catalog entry at all, signs in again with the chain of this device and sends the catalog entries the server lost.
-type RecoverAccount struct{ deps Deps }
+type RecoverAccount struct{ deps AccountDeps }
 
 // NewRecoverAccount returns the use case over the dependencies.
-func NewRecoverAccount(deps Deps) *RecoverAccount { return &RecoverAccount{deps: deps} }
+func NewRecoverAccount(deps AccountDeps) *RecoverAccount { return &RecoverAccount{deps: deps} }
 
 // Execute returns ErrEpochUntrusted for a missing announcement of a server that holds catalog entries, a forged or an expired one and ErrDiverged for a log that differs from
 // the copy, and sends nothing in either case.
@@ -148,7 +141,7 @@ func (u *RecoverAccount) checkAuthors(ctx context.Context, cache domain.Journal)
 		}
 		entries[i] = entry
 	}
-	authors, err := getAuthors(ctx, u.deps.Identity, u.deps.Chain)
+	authors, err := serverheads.ReadAuthors(ctx, u.deps.Identity, u.deps.Chain)
 	if err != nil {
 		return err
 	}

@@ -6,13 +6,21 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/trust"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive/sharelog"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive/sharepull"
 )
+
+func getStatus(result restore.PullResult, now time.Time) ports.Status {
+	return ports.Status{LastSyncedAt: now, ConflictCount: len(result.Conflicts)}
+}
 
 // openedInvitation is an invitation that is for this account, with the chain of the owner it names, verified.
 type openedInvitation struct {
@@ -27,12 +35,27 @@ type followedLog struct {
 	ownerChain []byte
 }
 
-func (b base) open(ctx context.Context, text string) (openedInvitation, error) {
+// invitations reads invitations against the identity of this account and the share logs they name.
+type invitations struct {
+	identity ports.Identity
+	host     ports.Host
+	links    ports.Links
+	shares   ports.ShareReader
+	log      sharelog.Follower
+}
+
+func newInvitations(deps sharepull.Deps) invitations {
+	return invitations{
+		identity: deps.Identity, host: deps.Host, links: deps.Links, shares: deps.Shares, log: sharelog.NewFollower(deps.Box, deps.ShareFormat),
+	}
+}
+
+func (b invitations) open(ctx context.Context, text string) (openedInvitation, error) {
 	invitation, err := domainshare.ParseInvitation(text)
 	if err != nil {
 		return openedInvitation{}, err
 	}
-	own, err := b.deps.Identity.GetPublicIdentity(ctx)
+	own, err := b.identity.GetPublicIdentity(ctx)
 	if err != nil {
 		return openedInvitation{}, err
 	}
@@ -50,13 +73,13 @@ func (b base) open(ctx context.Context, text string) (openedInvitation, error) {
 	return openedInvitation{invitation: invitation, ownerChain: ownerChain, reader: reader}, nil
 }
 
-func (b base) findReceivedLink(ctx context.Context, shareID []byte) (domain.VaultID, vaultlink.Link, bool, error) {
-	vaults, err := b.deps.Host.GetVaults(ctx)
+func (b invitations) findReceivedLink(ctx context.Context, shareID []byte) (domain.VaultID, vaultlink.Link, bool, error) {
+	vaults, err := b.host.GetVaults(ctx)
 	if err != nil {
 		return "", vaultlink.Link{}, false, err
 	}
 	for _, vault := range vaults {
-		link, isReceived, err := b.readReceivedLink(ctx, vault.ID)
+		link, isReceived, err := sharepull.ReadReceivedLink(ctx, b.links, vault.ID)
 		if err != nil {
 			return "", vaultlink.Link{}, false, err
 		}
@@ -67,8 +90,8 @@ func (b base) findReceivedLink(ctx context.Context, shareID []byte) (domain.Vaul
 	return "", vaultlink.Link{}, false, nil
 }
 
-func (b base) follow(ctx context.Context, o openedInvitation) (followedLog, error) {
-	page, err := b.deps.Shares.GetLog(ctx, o.invitation.ShareRootID, 0)
+func (b invitations) follow(ctx context.Context, o openedInvitation) (followedLog, error) {
+	page, err := b.shares.GetLog(ctx, o.invitation.ShareRootID, 0)
 	if errors.Is(err, domainshare.ErrNoShare) {
 		return followedLog{}, domainshare.ErrUnknownShare
 	}
@@ -76,24 +99,14 @@ func (b base) follow(ctx context.Context, o openedInvitation) (followedLog, erro
 		return followedLog{}, err
 	}
 	chain := page.OwnerChain
-	if err := refuseShorterChain(o.invitation.OwnerChain, chain); err != nil {
-		return followedLog{}, err
-	}
-	authors, err := trust.NewAuthors(o.invitation.OwnerChain, chain)
+	position, _, err := b.log.Follow(ctx, sharelog.Request{
+		ShareRootID: o.invitation.ShareRootID, Reader: o.reader.Root().Sign, StoredChain: o.invitation.OwnerChain, ServedChain: chain,
+		Entries: page.Entries, Seal: page.Seal,
+		From: domainshare.Position{VaultID: nil, Version: 0, HeadID: [32]byte{}, Epoch: 0, Commitment: nil, Keys: nil, Name: "", IsActive: false, IsEnded: false},
+	})
 	if err != nil {
 		return followedLog{}, err
 	}
-	rules := domainshare.Rules{
-		ShareRootID: o.invitation.ShareRootID, Reader: o.reader.Root().Sign, Authors: authors, Open: b.deps.Box.OpenBox, Format: b.deps.ShareFormat,
-		LogID: trust.GetShareLogID(o.invitation.ShareRootID),
-	}
-	follower := domainshare.NewFollower(rules, domainshare.Position{
-		VaultID: nil, Version: 0, HeadID: [32]byte{}, Epoch: 0, Commitment: nil, Keys: nil, Name: "", IsActive: false, IsEnded: false,
-	})
-	if err := follower.Follow(ctx, page.Entries, page.Seal); err != nil {
-		return followedLog{}, err
-	}
-	position := follower.GetPosition()
 	if position.IsEnded {
 		return followedLog{}, domainshare.ErrEnded
 	}
@@ -112,10 +125,10 @@ type Preview struct {
 }
 
 // ReadInvitation shows what an invitation offers.
-type ReadInvitation struct{ base }
+type ReadInvitation struct{ invitations }
 
 // NewReadInvitation returns the use case over the dependencies.
-func NewReadInvitation(deps Deps) *ReadInvitation { return &ReadInvitation{base: base{deps: deps}} }
+func NewReadInvitation(deps Deps) *ReadInvitation { return &ReadInvitation{invitations: newInvitations(deps.Pull)} }
 
 // Execute verifies the invitation and the share log it names, and stores nothing. An invitation for another account
 // is ErrNotForThisAccount.
@@ -152,13 +165,22 @@ type AcceptedShare struct {
 
 // AcceptInvitation receives the folder of an invitation as a vault of this computer.
 type AcceptInvitation struct {
-	base
-	pull *PullShare
+	invitations
+	crypto   ports.Crypto
+	folders  ports.Folders
+	vaults   ports.VaultList
+	locker   ports.VaultLocker
+	statuses ports.Statuses
+	clock    ports.Clock
+	pull     *sharepull.PullShare
 }
 
 // NewAcceptInvitation returns the use case over the dependencies.
 func NewAcceptInvitation(deps Deps) *AcceptInvitation {
-	return &AcceptInvitation{base: base{deps: deps}, pull: NewPullShare(deps)}
+	return &AcceptInvitation{
+		invitations: newInvitations(deps.Pull), crypto: deps.Pull.Crypto, folders: deps.Folders, vaults: deps.Vaults, locker: deps.Locker,
+		statuses: deps.Statuses, clock: deps.Clock, pull: sharepull.NewPullShare(deps.Pull),
+	}
 }
 
 // Execute verifies the invitation, makes the folder, adds it to the vault list as a vault only this plugin writes,
@@ -202,15 +224,15 @@ func checkReceivedLink(link vaultlink.Link, isReceived bool, o openedInvitation)
 }
 
 func (u *AcceptInvitation) receive(ctx context.Context, o openedInvitation, read followedLog) (AcceptedShare, error) {
-	folder, err := u.deps.Folders.MakeReceivedFolder(ctx, domainshare.CleanName(read.position.Name))
+	folder, err := u.folders.MakeReceivedFolder(ctx, domainshare.CleanName(read.position.Name))
 	if err != nil {
 		return AcceptedShare{}, err
 	}
-	vault, err := u.deps.Vaults.AddManagedVault(ctx, folder.Path, folder.Name, domainshare.PluginID)
+	vault, err := u.vaults.AddManagedVault(ctx, folder.Path, folder.Name, domainshare.PluginID)
 	if err != nil {
 		return AcceptedShare{}, err
 	}
-	unlock, err := u.deps.Locker.LockVault(ctx, vault.ID)
+	unlock, err := u.locker.LockVault(ctx, vault.ID)
 	if err != nil {
 		return AcceptedShare{}, u.dropVault(ctx, vault.ID, err)
 	}
@@ -225,19 +247,19 @@ func (u *AcceptInvitation) receive(ctx context.Context, o openedInvitation, read
 }
 
 func (u *AcceptInvitation) dropVault(ctx context.Context, id domain.VaultID, cause error) error {
-	if _, err := u.deps.Vaults.RemoveVault(context.WithoutCancel(ctx), id); err != nil {
+	if _, err := u.vaults.RemoveVault(context.WithoutCancel(ctx), id); err != nil {
 		return errors.Join(cause, fmt.Errorf("remove the vault of the share: %w", err))
 	}
 	return cause
 }
 
 func (u *AcceptInvitation) joinAgain(ctx context.Context, id domain.VaultID, o openedInvitation, read followedLog) (AcceptedShare, error) {
-	unlock, err := u.deps.Locker.LockVault(ctx, id)
+	unlock, err := u.locker.LockVault(ctx, id)
 	if err != nil {
 		return AcceptedShare{}, err
 	}
 	defer unlock()
-	err = u.deps.Links.UpdateLink(ctx, id, func(fresh *vaultlink.Link) error {
+	err = u.links.UpdateLink(ctx, id, func(fresh *vaultlink.Link) error {
 		var seen map[string]vaultlink.SeenRevision
 		if fresh.Received != nil {
 			seen = fresh.Received.Seen
@@ -263,7 +285,7 @@ func (u *AcceptInvitation) runFirstPass(ctx context.Context, id domain.VaultID) 
 	if err != nil {
 		return err
 	}
-	return u.deps.Statuses.WriteStatus(ctx, id, getStatus(result, u.deps.Clock.Now()))
+	return u.statuses.WriteStatus(ctx, id, getStatus(result, u.clock.Now()))
 }
 
 func (u *AcceptInvitation) buildReceivedRecord(ctx context.Context, o openedInvitation, read followedLog, seen map[string]vaultlink.SeenRevision) (vaultlink.ShareRecord, error) {
@@ -271,7 +293,7 @@ func (u *AcceptInvitation) buildReceivedRecord(ctx context.Context, o openedInvi
 	if err != nil {
 		return vaultlink.ShareRecord{}, err
 	}
-	sealed, err := u.deps.Crypto.SealData(ctx, vaultlink.GetStateKeyContext(o.invitation.ShareRootID), keys)
+	sealed, err := u.crypto.SealData(ctx, vaultlink.GetStateKeyContext(o.invitation.ShareRootID), keys)
 	if err != nil {
 		return vaultlink.ShareRecord{}, fmt.Errorf("seal the keys of the share: %w", err)
 	}
@@ -292,5 +314,5 @@ func (u *AcceptInvitation) writeLink(ctx context.Context, id domain.VaultID, o o
 		RestoreEpochID: nil, Recovery: nil, Removed: nil, Retired: nil,
 		Kind: vaultlink.KindReceived, Received: &received, UploadFailures: nil,
 	}
-	return u.deps.Links.WriteLink(ctx, id, link)
+	return u.links.WriteLink(ctx, id, link)
 }

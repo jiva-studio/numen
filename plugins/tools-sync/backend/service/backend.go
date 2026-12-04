@@ -19,6 +19,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/sharewire"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/subscriptionwire"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/vaultwire"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore/serverheads"
 )
 
 // Backend answers the methods of the settings view.
@@ -39,7 +40,7 @@ type Backend struct {
 func NewBackend(deps syncvault.Deps) *Backend {
 	heads := listheads.NewListHeads(listheads.Deps{
 		Keys:  catalog.NewListVaultKeys(assembly.NewCatalogDeps(deps)),
-		Heads: restore.NewListVaultHeads(restore.HeadDeps{Identity: deps.Identity, Chain: deps.Chain, Revisions: deps.Revisions, RevisionFormat: deps.RevisionFormat}),
+		Heads: restore.NewListVaultHeads(serverheads.Deps{Identity: deps.Identity, Chain: deps.Chain, Revisions: deps.Revisions, RevisionFormat: deps.RevisionFormat}),
 	})
 	listing := assembly.NewListing(deps)
 	return &Backend{

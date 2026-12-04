@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog/cataloglog"
 )
 
 type fakeCloudVaults struct {
@@ -95,14 +96,9 @@ func newListFixture(t *testing.T) *listFixture {
 		cloud:    &fakeCloudVaults{},
 	}
 	f.deps = Deps{
-		Catalog:  f.catalog,
-		Format:   fakeConnectFormat{},
-		Chain:    f.chain,
-		Crypto:   f.crypto,
-		Identity: f.identity,
+		Log: cataloglog.Deps{Catalog: f.catalog, Format: fakeConnectFormat{}, Chain: f.chain, Crypto: f.crypto, Identity: f.identity, Journals: f.journals},
 		Host:     f.host,
 		State:    f.links,
-		Journals: f.journals,
 		Cloud:    f.cloud,
 	}
 	return f

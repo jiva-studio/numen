@@ -23,6 +23,8 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore/serverheads"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore/recoverystate"
 )
 
 func signTestRevision(key, message []byte) []byte {
@@ -484,13 +486,10 @@ func newRestoreFixture(t *testing.T) *restoreFixture {
 	}
 }
 
-func (f *restoreFixture) deps() Deps {
-	return Deps{
+func (f *restoreFixture) deps() VaultDeps {
+	return VaultDeps{
+		Heads:          serverheads.Deps{Identity: f.identity, Chain: f.chain, Revisions: f.revisions, RevisionFormat: f.format},
 		Epochs:         f.epochs,
-		Chain:          f.chain,
-		Identity:       f.identity,
-		Revisions:      f.revisions,
-		RevisionFormat: f.format,
 		Blobs:          f.blobs,
 		Crypto:         f.crypto,
 		Host:           f.host,
@@ -1280,6 +1279,7 @@ func TestRecovery_GetAdoptedRecordAndGetRemovalCreateEmptyRecordWhenMissing(t *t
 	fileID := makeTestID(0x77)
 	revID := makeTestID(0x88)
 	run := &recovery{
+		state:  recoverystate.New(vaultlink.Link{}, nil),
 		hashes: map[string]string{"new.md": "hash-new"},
 	}
 
@@ -1305,9 +1305,9 @@ func TestRecovery_GetAdoptedRecordAndGetRemovalCreateEmptyRecordWhenMissing(t *t
 		t.Errorf("removal = %+v, want populated removal record", removal)
 	}
 
-	run.setRecord(adopted)
-	if len(run.records) != 1 || !bytes.Equal(run.records[0].FileID, fileID) {
-		t.Fatalf("records = %+v, want 1 appended record", run.records)
+	run.state.SetRecord(adopted)
+	if records := run.state.ListRecords(); len(records) != 1 || !bytes.Equal(records[0].FileID, fileID) {
+		t.Fatalf("records = %+v, want 1 appended record", records)
 	}
 }
 

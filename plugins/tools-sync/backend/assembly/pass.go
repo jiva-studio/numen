@@ -13,12 +13,13 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/download"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/localchanges"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/subscription"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/upload"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore/serverheads"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive/sharepull"
 )
 
 // PassDeps configure a sync pass and its file transfers. Downloads can share staging with fetch on demand.
@@ -79,14 +80,16 @@ func NewSyncVaultReading(deps PassDeps, shares syncvault.SharesReader) *syncvaul
 		Revisions: deps.Revisions, Format: deps.RevisionFormat, Blobs: deps.BlobUploader, Sealer: deps.BlobEncoder,
 		Identity: deps.Identity, Crypto: deps.Crypto, Uploads: uploads, Random: deps.Random, Clock: deps.Clock,
 	}
-	recovery := restore.Deps{
-		Address: deps.Restore.Address, Epochs: deps.Restore.Epochs, Mirror: deps.Restore.Mirror,
-		Catalog: deps.Restore.Catalog, CatalogFormat: deps.Restore.CatalogFormat, Chain: deps.Chain, Identity: deps.Identity,
-		Revisions: deps.Revisions, RevisionFormat: deps.RevisionFormat, Blobs: deps.Restore.BlobLocations, Crypto: deps.Crypto, Host: deps.Host,
-		State: deps.State, Commit: commit.NewCommitRevisions(commitDeps), Remove: commit.NewCommitRemovals(commitDeps), Clock: deps.Clock,
+	recoverAccount := restore.NewRecoverAccount(restore.AccountDeps{
+		Epochs: deps.Restore.Epochs, Mirror: deps.Restore.Mirror, Catalog: deps.Restore.Catalog, CatalogFormat: deps.Restore.CatalogFormat, Chain: deps.Chain,
+		Identity: deps.Identity,
+	})
+	recovery := restore.VaultDeps{
+		Heads:  serverheads.Deps{Identity: deps.Identity, Chain: deps.Chain, Revisions: deps.Revisions, RevisionFormat: deps.RevisionFormat},
+		Epochs: deps.Restore.Epochs, Blobs: deps.Restore.BlobLocations, Crypto: deps.Crypto, Host: deps.Host, State: deps.State,
+		Commit: commit.NewCommitRevisions(commitDeps), Remove: commit.NewCommitRemovals(commitDeps), Clock: deps.Clock,
 		Unrestored: deps.Restore.Unrestored, Shares: shares,
 	}
-	recoverAccount := restore.NewRecoverAccount(recovery)
 	sharing := NewShareDeps(deps.Deps)
 	return syncvault.NewSyncVault(deps.Deps, syncvault.Steps{
 		Register: registerAgain{connect: catalog.NewConnectVault(NewCatalogDeps(deps.Deps))},
@@ -109,7 +112,7 @@ func NewSyncVaultReading(deps PassDeps, shares syncvault.SharesReader) *syncvaul
 		Shares:         shares,
 		Rewrap:         share.NewRewrapFolder(sharing),
 		Rotate:         share.NewRotateDueKey(sharing),
-		Receive:        receive.NewPullShare(NewReceiveDeps(deps.Deps)),
+		Receive:        sharepull.NewPullShare(NewReceiveDeps(deps.Deps).Pull),
 	})
 }
 

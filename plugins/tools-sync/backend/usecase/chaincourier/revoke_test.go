@@ -331,7 +331,7 @@ func TestListRemoteVaults_RefusesACatalogEntryTheRevokedComputerSignedAfterThePu
 	entries := a.desktop.ReadCatalog(t)
 	forged := a.laptop.NewCatalogEntry(t, entries[len(entries)-1], entries[0].GetVaultId(), false, entries[0].GetEncBody())
 	deps := a.desktop.CatalogDeps()
-	deps.Catalog = cloud.NewCatalog(boundarytest.ExtendedCatalog{Cloud: a.desktop.Cloud, Extra: []*syncv1.CatalogEntry{forged}}, a.desktop.Cloud)
+	deps.Log.Catalog = cloud.NewCatalog(boundarytest.ExtendedCatalog{Cloud: a.desktop.Cloud, Extra: []*syncv1.CatalogEntry{forged}}, a.desktop.Cloud)
 
 	_, err := catalog.NewListRemoteVaults(deps).Execute(t.Context())
 
