@@ -72,8 +72,6 @@ func (s *VaultReader) WalkFiles(ctx context.Context, fn func(domain.FileStat) er
 			return nil
 		}
 		if err != nil && p != s.root && d != nil && d.IsDir() {
-			// A vault at the root of a drive holds folders nobody may list,
-			// such as lost+found or System Volume Information.
 			vault.ReportSkippedFolder(ctx, s.getRelPath(p))
 			return fs.SkipDir
 		}
