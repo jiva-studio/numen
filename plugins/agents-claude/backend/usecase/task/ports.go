@@ -32,8 +32,11 @@ type Reasoning interface {
 	GetReasoning(model, requested string) string
 }
 
-// TempDirs creates the folder the runs start in and removes it.
-type TempDirs interface {
-	Create() (string, error)
-	Remove(dir string) error
+// Runs gives each run a context that Close cancels and the folder the runs start in, and keeps the
+// failures to release what a run held for Close to return.
+type Runs interface {
+	Begin(ctx context.Context) (context.Context, func(), error)
+	GetDir() (string, error)
+	KeepError(err error)
+	Close() error
 }

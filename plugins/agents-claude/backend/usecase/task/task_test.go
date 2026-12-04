@@ -16,6 +16,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/domain/settings"
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/ports"
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/stream"
+	"github.com/jiva-studio/numen/plugins/agents-claude/backend/usecase/runs"
 )
 
 type stubFinder struct{ path string }
@@ -137,7 +138,7 @@ func newValidDeps() Dependencies {
 		Environment: stubEnv{vars: []string{"PATH=/usr/bin", "CLAUDECODE=1"}},
 		Tools:       &stubTools{},
 		ToolServer:  &stubToolServer{served: &stubServed{url: "http://127.0.0.1:9999", token: "tok"}},
-		TempDirs:    &stubTempDirs{dir: "/tmp/run-dir"},
+		Runs:        runs.New(&stubTempDirs{dir: "/tmp/run-dir"}),
 	}
 }
 
@@ -368,7 +369,7 @@ func TestRunnerNewDependenciesAndDetectConnections(t *testing.T) {
 		case 6:
 			deps.ToolServer = nil
 		case 7:
-			deps.TempDirs = nil
+			deps.Runs = nil
 		}
 		if _, err := New(deps); err == nil {
 			t.Errorf("case %d: expected error for missing dependency", i)
