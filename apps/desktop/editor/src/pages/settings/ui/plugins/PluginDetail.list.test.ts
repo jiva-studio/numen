@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import PluginDetail from './PluginDetail.vue'
-import { ListField } from '../list-field'
 import { createInstallation, createPluginInfo } from '@/testing/settings/installation'
 import { getSettingAt as at } from '@/testing/settings/settingAt'
 import type { PluginInfo, PluginSettingInfo, SettingEdit } from '@/entities/settings'
@@ -62,7 +61,7 @@ const createListDetail = (file: JsonObject = {}, plugin: PluginInfo = TASKS) => 
       plugin,
     },
   })
-  const getField = () => wrapper.getComponent(ListField)
+  const getField = () => wrapper.getComponent({ name: 'ListField' })
   const readWrites = () =>
     writes.map((one) => ({ at: one.at, value: JSON.parse(one.value) as JsonValue }))
   return { wrapper, getField, readWrites }

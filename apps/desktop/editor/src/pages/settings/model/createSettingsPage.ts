@@ -29,9 +29,9 @@ import {
 } from '@/entities/plugin'
 import { runInBackground } from '@numen/ui'
 import { formatError } from '@/shared/api/errors'
-import { getIdentityViews } from '../lib/settingsViews'
+import { getIdentityViews, type InstallationSettings } from '@/features/plugin-settings'
 import { useSettingsTabKind } from '../useSettingsTabKind'
-import type { Installation, InstallationPlugin, InstallationSettings } from '../types'
+import type { Installation, InstallationPlugin } from '../types'
 import type { MessageLog } from '@/shared/model/notices/messages'
 import type { WindowTabs } from '@/entities/tab'
 
