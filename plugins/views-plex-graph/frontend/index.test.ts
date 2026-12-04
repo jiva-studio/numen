@@ -219,11 +219,13 @@ describe('the look of an open plex', () => {
       noteRoom: 12,
     })
 
-    expect(getPlex().props('showPills')).toBe(false)
-    expect(getPlex().props('highlightLinks')).toBe(false)
-    expect(getPlex().props('duration')).toBe(900)
-    expect(getPlex().props('lineWidth')).toBe(3)
-    expect(getPlex().props('outlineWidth')).toBe(1.5)
+    expect(getPlex().props('look')).toStrictEqual({
+      showPills: false,
+      highlightLinks: false,
+      duration: 900,
+      lineWidth: 3,
+      outlineWidth: 1.5,
+    })
     expect(getPlex().props('options')).toMatchObject({
       focusScale: 1.6,
       padding: { inline: 4, block: 3.5 },
@@ -235,11 +237,13 @@ describe('the look of an open plex', () => {
   it('gives the open plex the default look where nothing is set', async () => {
     const { getPlex } = await openPlex()
 
-    expect(getPlex().props('showPills')).toBe(true)
-    expect(getPlex().props('highlightLinks')).toBe(true)
-    expect(getPlex().props('duration')).toBe(420)
-    expect(getPlex().props('lineWidth')).toBe(2)
-    expect(getPlex().props('outlineWidth')).toBe(1)
+    expect(getPlex().props('look')).toStrictEqual({
+      showPills: true,
+      highlightLinks: true,
+      duration: 420,
+      lineWidth: 2,
+      outlineWidth: 1,
+    })
     expect(getPlex().props('options')).toMatchObject({
       focusScale: 1.22,
       padding: { inline: 10, block: 9.25 },
@@ -275,9 +279,7 @@ describe('the look of an open plex', () => {
     ctx.setSetting('noteRoom', 20)
     await nextTick()
 
-    expect(getPlex().props('duration')).toBe(1000)
-    expect(getPlex().props('lineWidth')).toBe(3)
-    expect(getPlex().props('outlineWidth')).toBe(1)
+    expect(getPlex().props('look')).toMatchObject({ duration: 1000, lineWidth: 3, outlineWidth: 1 })
     expect(getPlex().props('options')).toMatchObject({
       focusScale: 2,
       padding: { inline: 20, block: 2 },
@@ -288,13 +290,13 @@ describe('the look of an open plex', () => {
 
   it('passes the line thickness to the lines and the outline thickness to the pills', async () => {
     const { ctx, getPlex } = await openPlex({ lineThickness: 3, outlineThickness: 1 })
-    expect([getPlex().props('lineWidth'), getPlex().props('outlineWidth')]).toStrictEqual([3, 1])
+    expect(getPlex().props('look')).toMatchObject({ lineWidth: 3, outlineWidth: 1 })
 
     ctx.setSetting('lineThickness', 1)
     ctx.setSetting('outlineThickness', 3)
     await nextTick()
 
-    expect([getPlex().props('lineWidth'), getPlex().props('outlineWidth')]).toStrictEqual([1, 3])
+    expect(getPlex().props('look')).toMatchObject({ lineWidth: 1, outlineWidth: 3 })
   })
 
   it('moves at once once Animation is set to 0', async () => {
@@ -303,7 +305,7 @@ describe('the look of an open plex', () => {
     ctx.setSetting('animationLength', 0)
     await nextTick()
 
-    expect(getPlex().props('duration')).toBe(0)
+    expect(getPlex().props('look')).toMatchObject({ duration: 0 })
   })
 })
 

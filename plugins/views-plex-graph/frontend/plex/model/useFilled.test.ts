@@ -15,7 +15,7 @@ describe('a group of props over its defaults', () => {
   })
 
   it('keeps the default of a value given as undefined', () => {
-    expect(fillDefaults(DEFAULTS, { duration: undefined } as Partial<Look>)).toStrictEqual(DEFAULTS)
+    expect(fillDefaults(DEFAULTS, { duration: undefined })).toStrictEqual(DEFAULTS)
   })
 
   it('is the defaults when nothing is given', () => {
