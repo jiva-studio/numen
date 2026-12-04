@@ -711,7 +711,7 @@ func TestCountReviewsInternalsAndErrors(t *testing.T) {
 	}
 
 	// Test countFile with cached run that has repeated IDs and was not opened initially (coming == false),
-	// and also test gone/unreadable files not appended to run.log.Answers.
+	// and also test gone/unreadable files not appended to run.answers.
 	storeRepeated := stubLogStore{
 		entries: []ports.Entry{
 			{Run: "01-gone", Size: 10},
@@ -757,8 +757,8 @@ func TestCountReviewsInternalsAndErrors(t *testing.T) {
 	if runState.out.Answered != 2 {
 		t.Fatalf("expected 2 unique answers counted across repeated cached run, got %d", runState.out.Answered)
 	}
-	if len(runState.log.Answers) != 1 {
-		t.Fatalf("expected only opened valid run appended when coming=false, got %d", len(runState.log.Answers))
+	if len(runState.answers) != 1 {
+		t.Fatalf("expected only opened valid run appended when coming=false, got %d", len(runState.answers))
 	}
 
 	// Test countFile error on lazy read when !didOpen and isRepeated is true.
