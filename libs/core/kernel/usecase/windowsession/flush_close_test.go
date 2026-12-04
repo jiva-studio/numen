@@ -77,7 +77,7 @@ func TestClosingReportsEveryResourceThatFailedToClose(t *testing.T) {
 	}
 }
 
-func TestAFlushThatKeepsTheWindowOpenLeavesItWritingAndSwitching(t *testing.T) {
+func TestFlushKeepOpenAcceptsWritesAndVaultSwitches(t *testing.T) {
 	w := newTestWindow(t, nil)
 	w.open(t, garden())
 
@@ -96,7 +96,7 @@ func TestAFlushThatKeepsTheWindowOpenLeavesItWritingAndSwitching(t *testing.T) {
 	}
 }
 
-func TestAFlushThatKeepsTheWindowOpenReturnsFalseWhileAPageAsks(t *testing.T) {
+func TestFlushKeepOpenReturnsFalseWhileAPageAsks(t *testing.T) {
 	w := newTestWindow(t, nil)
 	w.open(t, garden())
 	w.pages.isAsking = true
