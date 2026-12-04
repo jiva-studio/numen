@@ -15,7 +15,6 @@ export interface ComposerWords {
   readonly failed: string
 }
 
-// Stryker disable StringLiteral: interface copy
 export const COMPOSER_WORDS: ComposerWords = {
   placeholder: 'Write a message',
   send: 'Send',
