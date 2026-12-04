@@ -52,7 +52,7 @@ func TestCloseCancelsARunningRunAndWaitsForIt(t *testing.T) {
 	}
 }
 
-func TestEndedRunLeavesItsParentContext(t *testing.T) {
+func TestEndCancelsOnlyTheRunContext(t *testing.T) {
 	r := New(&spyTempDirs{dir: "/tmp/runs"})
 	runCtx, end, err := r.Begin(t.Context())
 	if err != nil {
@@ -107,7 +107,7 @@ func TestGetDirReportsAFolderNotCreated(t *testing.T) {
 	}
 }
 
-func TestCloseReturnsTheKeptFailuresAndTheFolderNotRemoved(t *testing.T) {
+func TestCloseJoinsStoredErrorsWithTheRemoveError(t *testing.T) {
 	notReleased := errors.New("the tools are still served")
 	notRemoved := errors.New("folder busy")
 	r := New(&spyTempDirs{dir: "/tmp/runs", removeErr: notRemoved})
@@ -122,7 +122,7 @@ func TestCloseReturnsTheKeptFailuresAndTheFolderNotRemoved(t *testing.T) {
 	}
 }
 
-func TestCloseWithNothingKeptReturnsNil(t *testing.T) {
+func TestCloseWithoutErrorsReturnsNil(t *testing.T) {
 	r := New(&spyTempDirs{dir: "/tmp/runs"})
 	r.KeepError(nil)
 	_, end, err := r.Begin(t.Context())
