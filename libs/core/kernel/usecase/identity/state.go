@@ -86,6 +86,37 @@ func (r records) readStoredState(ctx context.Context) (identitylib.State, error)
 	if err != nil {
 		return identitylib.State{}, fmt.Errorf("%w: the record does not fit its chain: %w", identitylib.ErrMalformed, err)
 	}
+	return r.takeChainKeys(ctx, state)
+}
+
+// takeChainKeys finishes an adoption cut off after the chain was written and before the record: an active device holds the keys
+// of the latest epoch, so a record with older keys takes the ones the chain wrapped for the device.
+func (r records) takeChainKeys(ctx context.Context, state identitylib.State) (identitylib.State, error) {
+	if state.Status != identitylib.StatusActive {
+		return state, nil
+	}
+	held, err := state.Record.Device.UnwrapAccountKeys(state.Record.Wrapped)
+	if err != nil {
+		return identitylib.State{}, fmt.Errorf("%w: the wrapped account keys do not open for the device: %w", identitylib.ErrMalformed, err)
+	}
+	if held.BoxPublicKey() == state.Chain.AccountBoxKey() {
+		return state, nil
+	}
+	wrapped, ok := state.Chain.GetWrappedFor(state.Record.Device.SignerKey())
+	if !ok {
+		return state, nil
+	}
+	keys, err := state.Record.Device.UnwrapAccountKeys(wrapped)
+	if err != nil {
+		return identitylib.State{}, fmt.Errorf("%w: the keys the chain wrapped for the device do not open: %w", identitylib.ErrMalformed, err)
+	}
+	if _, err := state.Chain.OpenKeyHistory(keys); err != nil {
+		return identitylib.State{}, fmt.Errorf("%w: the keys the chain wrapped for the device: %w", identitylib.ErrMalformed, err)
+	}
+	state.Record.Wrapped = wrapped
+	if err := r.writeRecord(ctx, state.Record); err != nil {
+		return identitylib.State{}, err
+	}
 	return state, nil
 }
 
@@ -136,10 +167,10 @@ func (r records) adoptState(ctx context.Context, state identitylib.State, chain 
 	if err := raiseHighWater(ctx, r.keys, next.Chain); err != nil {
 		return identitylib.State{}, err
 	}
-	if err := r.writeRecord(ctx, next.Record); err != nil {
+	if err := r.writeChain(ctx, next.Chain); err != nil {
 		return identitylib.State{}, err
 	}
-	if err := r.writeChain(ctx, next.Chain); err != nil {
+	if err := r.writeRecord(ctx, next.Record); err != nil {
 		return identitylib.State{}, err
 	}
 	return next, nil
