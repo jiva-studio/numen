@@ -308,9 +308,8 @@ func (v *ytDLP) getDownloadArguments(folder, target string, media fetch.Media) [
 	return arguments
 }
 
-// runDownload runs yt-dlp into folder and stops it once the folder holds more than a copy may be:
-// --max-filesize alone lets through a live stream and a file whose size the site does not declare.
 func (v *ytDLP) runDownload(ctx context.Context, folder string, arguments []string) (string, error) {
+	// --max-filesize alone lets through a live stream and a file whose size the site does not declare.
 	running, stop := context.WithCancelCause(ctx)
 	defer stop(nil)
 	var watching sync.WaitGroup
@@ -361,9 +360,8 @@ func (v *ytDLP) readFile(name string) ([]byte, error) {
 	return into.Bytes(), err
 }
 
-// getNoCopyError is why yt-dlp left no copy: it says "File is larger than max-filesize" when it skips one
-// whose declared size passes the limit.
 func getNoCopyError(combined string) error {
+	// yt-dlp says "File is larger than max-filesize" when it skips a file whose declared size passes the limit.
 	if strings.Contains(combined, "max-filesize") {
 		return fmt.Errorf("%w: %s", fetch.ErrTooLarge, getLastLine(combined))
 	}
