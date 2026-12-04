@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull/report"
 )
 
 func (p *pair) fillFloors(t *testing.T, count int) {
@@ -38,7 +38,7 @@ func TestPullChanges_KeepsTheRemovalOfAFileWhenTenThousandMoreFilesWereRemovedAf
 	if _, isThere := p.b.ReadNote(target, "Draft.md"); isThere {
 		t.Error("the removed note came back from an old revision after thousands of later removals")
 	}
-	if !p.b.HasItemKey(pull.KeyRollback) {
+	if !p.b.HasItemKey(report.KeyRollback) {
 		t.Error("no health item names the old revision of the removed note")
 	}
 }
@@ -58,7 +58,7 @@ func TestPullChanges_KeepsTheRemovalUntilTheEndOfTheRetentionOfItsFloor(t *testi
 	if _, isThere := p.b.ReadNote(target, "Draft.md"); isThere {
 		t.Error("the removed note came back before the retention of its floor ended")
 	}
-	if !p.b.HasItemKey(pull.KeyRollback) {
+	if !p.b.HasItemKey(report.KeyRollback) {
 		t.Error("no health item names the old revision of the removed note")
 	}
 }

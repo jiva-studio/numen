@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
@@ -77,7 +78,7 @@ func trustAll([]byte) bool { return true }
 
 func (p *pair) pull(t *testing.T, authors func([]byte) bool) restore.PullResult {
 	t.Helper()
-	result, err := pull.NewPullChanges(p.b.PullDeps()).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: authors})
+	result, err := assembly.NewPullChanges(p.b.PullDeps()).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: authors})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,7 +190,7 @@ func TestPullChanges_RejectsABlobThatDiffersFromItsHash(t *testing.T) {
 	p.push(t, "Shopping list.md", "milk", nil)
 	p.server.SetBlobCorruption(true)
 
-	_, err := pull.NewPullChanges(p.b.PullDeps()).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})
+	_, err := assembly.NewPullChanges(p.b.PullDeps()).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})
 
 	if !errors.Is(err, pull.ErrCorruptBlob) {
 		t.Errorf("error = %v, want ErrCorruptBlob", err)
@@ -294,7 +295,7 @@ func TestPullChanges_AppliesTheOtherNotesWhenOneBlobIsMissing(t *testing.T) {
 	deps := p.b.PullDeps()
 	deps.Blobs = &missingFirstBlob{BlobReader: deps.Blobs}
 
-	_, err := pull.NewPullChanges(deps).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})
+	_, err := assembly.NewPullChanges(deps).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})
 	if err == nil {
 		t.Fatal("pull reported no error for a missing blob")
 	}
@@ -316,7 +317,7 @@ func TestPullChanges_DownloadsANoteAgainAfterAStopBetweenTheBaseAndTheWrite(t *t
 	deps := p.b.PullDeps()
 	deps.Host = powerLossHost{Host: p.b.Host}
 	deps.State = &recordsLostAfterOneWrite{State: deps.State}
-	if _, err := pull.NewPullChanges(deps).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll}); err != nil {
+	if _, err := assembly.NewPullChanges(deps).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll}); err != nil {
 		t.Fatalf("pull = %v, want the file the host could not write skipped and no error", err)
 	}
 	if text, _ := p.b.ReadNote(target, "Shopping list.md"); text != "milk" {

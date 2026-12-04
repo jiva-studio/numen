@@ -1,0 +1,140 @@
+package pull
+
+import (
+	"context"
+	"slices"
+
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+)
+
+// run is one pull of one vault.
+type run struct {
+	state    State
+	clock    ports.Clock
+	vault    domain.VaultID
+	link     *vaultlink.Link
+	records  *transfer.Table
+	progress *restore.Progress
+	parts    RunParts
+}
+
+func (r *run) execute(ctx context.Context) error {
+	since := r.link.ServerSeq
+	for pages := 1; ; pages++ {
+		current, err := r.parts.Pages.Fetch(ctx, since)
+		if err != nil {
+			return err
+		}
+		if !r.progress.IsSame() {
+			return nil
+		}
+		if current.IsReset {
+			return r.reconcile(ctx)
+		}
+		if err := r.parts.Applier.ApplyPage(ctx, current.Changes); err != nil {
+			return err
+		}
+		r.progress.Advance(current.NextSeq)
+		if err := r.save(ctx); err != nil {
+			return err
+		}
+		if !current.HasMore {
+			return r.finish(ctx)
+		}
+		if err := r.parts.Pages.CheckNext(pages, since, current); err != nil {
+			return err
+		}
+		since = current.NextSeq
+	}
+}
+
+func (r *run) finish(ctx context.Context) error {
+	isSettled, err := r.parts.Removals.Settle(ctx)
+	if err != nil {
+		return err
+	}
+	if isSettled {
+		if err := r.save(ctx); err != nil {
+			return err
+		}
+	}
+	if err := r.parts.Report.ReportUnsaved(ctx); err != nil {
+		return err
+	}
+	return r.parts.Report.JoinFailures()
+}
+
+func (r *run) saveRecords(ctx context.Context) error {
+	return r.state.WriteRecords(ctx, r.vault, r.records.List())
+}
+
+func (r *run) save(ctx context.Context) error {
+	if err := r.saveRecords(ctx); err != nil {
+		return err
+	}
+	r.link.ServerSeq = r.progress.GetPosition()
+	if floor, isWaiting := r.parts.Removals.GetFloor(); isWaiting {
+		r.link.ServerSeq = min(r.link.ServerSeq, floor)
+	}
+	return r.state.UpdateLink(ctx, r.vault, func(fresh *vaultlink.Link) error {
+		fresh.ServerSeq = r.link.ServerSeq
+		fresh.MergeRetired(r.link.Retired)
+		fresh.PruneFloors(r.clock.Now())
+		return nil
+	})
+}
+
+func (r *run) reconcile(ctx context.Context) error {
+	present, isComplete, err := r.readListing(ctx)
+	if err != nil || !isComplete {
+		return err
+	}
+	r.forgetAbsent(present)
+	if err := r.save(ctx); err != nil {
+		return err
+	}
+	return r.finish(ctx)
+}
+
+func (r *run) readListing(ctx context.Context) (map[string]bool, bool, error) {
+	present := map[string]bool{}
+	for pages, since := 1, uint64(0); ; pages++ {
+		current, err := r.parts.Pages.Fetch(ctx, since)
+		if err != nil {
+			return nil, false, err
+		}
+		if !r.progress.IsSame() {
+			return nil, false, nil
+		}
+		for _, stored := range current.Changes {
+			present[string(stored.GetFileID())] = true
+		}
+		if err := r.parts.Applier.ApplyPage(ctx, current.Changes); err != nil {
+			return nil, false, err
+		}
+		r.progress.Advance(current.NextSeq)
+		if err := r.saveRecords(ctx); err != nil {
+			return nil, false, err
+		}
+		if !current.HasMore {
+			return present, true, nil
+		}
+		if err := r.parts.Pages.CheckNext(pages, since, current); err != nil {
+			return nil, false, err
+		}
+		since = current.NextSeq
+	}
+}
+
+func (r *run) forgetAbsent(present map[string]bool) {
+	for _, record := range slices.Clone(r.records.List()) {
+		if !present[string(record.FileID)] {
+			r.link.MergeRetired([]vaultlink.RetiredFile{vaultlink.CreateRetiredFile(record.FileID, record.Version, r.clock.Now())})
+			r.records.Remove(record.FileID)
+		}
+	}
+}

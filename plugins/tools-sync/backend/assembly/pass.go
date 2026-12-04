@@ -6,13 +6,14 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/commit"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/deletions"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/download"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/localchanges"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull/write"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
@@ -35,10 +36,10 @@ type PassDeps struct {
 	Absences        localchanges.DetectState
 	RemovalDelay    func() time.Duration
 	Digests         ports.Digests
-	Conflicts       pull.Resolver
+	Conflicts       write.Resolver
 	LazyHeavy       bool
 	Downloads       *download.DownloadFile
-	Retries         *pull.Retries
+	Retries         *transfer.Retries
 }
 
 // NewResolveDeletions returns the use case that takes the answer of the person to a pause.
@@ -92,10 +93,10 @@ func NewSyncVaultReading(deps PassDeps, shares syncvault.SharesReader) *syncvaul
 		Register: registerAgain{connect: catalog.NewConnectVault(NewCatalogDeps(deps.Deps))},
 		Rename:   catalog.NewRenameRemoteVault(NewCatalogDeps(deps.Deps)),
 		Sweep:    downloads,
-		Pull: pull.NewPullChanges(pull.Deps{
-			Revisions: deps.Revisions, Format: deps.RevisionFormat, Opener: deps.BlobDecoder, Blobs: deps.DownloadBlobs, Crypto: deps.Crypto, Host: deps.Host, State: deps.State,
-			Downloads: downloads, Guard: guard, Health: deps.Health,
-			Conflicts: deps.Conflicts, Clock: deps.Clock, Unrestored: deps.Restore.Unrestored, LazyHeavy: deps.LazyHeavy, Retries: deps.Retries,
+		Pull: NewPullChanges(PullDeps{
+			Revisions: deps.Revisions, Format: deps.RevisionFormat, Crypto: deps.Crypto, Host: deps.Host, State: deps.State,
+			Unrestored: deps.Restore.Unrestored, Guard: guard, Clock: deps.Clock, Health: deps.Health, LazyHeavy: deps.LazyHeavy,
+			Retries: deps.Retries, Blobs: deps.DownloadBlobs, Opener: deps.BlobDecoder, Downloads: downloads, Conflicts: deps.Conflicts,
 		}),
 		Scan:           localchanges.NewScanLocalChanges(localchanges.Deps{Host: deps.Host, State: deps.Progress, Clock: deps.Clock}),
 		Detect:         localchanges.NewDetectMoves(localchanges.DetectDeps{Host: deps.Host, State: deps.Absences, Clock: deps.Clock, Delay: deps.RemovalDelay}),
