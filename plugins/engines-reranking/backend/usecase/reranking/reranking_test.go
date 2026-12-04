@@ -700,7 +700,10 @@ func TestCloseCancelsAndWaitsForActiveLoad(t *testing.T) {
 		t.Error("Close did not cancel the load context")
 	}
 	select {
-	case <-callErr:
+	case err := <-callErr:
+		if err == nil {
+			t.Error("the blocked call scored after Close, want an error")
+		}
 	case <-time.After(waitLimit):
 		t.Fatal("blocked call did not return after Close")
 	}
