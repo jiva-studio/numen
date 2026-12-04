@@ -16,13 +16,22 @@ import (
 // cardsHandler answers about the decks and card models a vault is arranged into.
 type cardsHandler struct {
 	*vaultSession
-	cards cards.UseCases
+	read        cards.Read
+	list        cards.List
+	write       cards.Write
+	create      cards.Create
+	renameField cards.RenameField
 }
 
 func (b *Backend) newCardsHandler() *cardsHandler {
+	cfg := b.getCardsConfig()
 	return &cardsHandler{
 		vaultSession: b.vaultSession,
-		cards:        cards.NewUseCases(b.getCardsConfig()),
+		read:         cards.NewRead(cfg.Readers, cfg.Links),
+		list:         cards.NewList(cfg.Readers, cfg.CardModels),
+		write:        cards.NewWrite(cfg.Readers, cfg.Writers, cfg.Links, cfg.Index, cfg.Now, cfg.Entropy),
+		create:       cards.NewCreate(cfg.Writers, cfg.Index, cfg.Now, cfg.Entropy),
+		renameField:  cards.NewRenameField(cfg, cards.UnboundedDecks),
 	}
 }
 
@@ -31,14 +40,14 @@ func (h *cardsHandler) ListCardModels(ctx context.Context, req *api.ListCardMode
 	if err != nil {
 		return nil, err
 	}
-	found, total, err := h.cards.List.Execute(ctx, showing, cardwire.GetLimit(req.Limit))
+	found, total, err := h.list.Execute(ctx, showing, cardwire.GetLimit(req.Limit))
 	return cardwire.NewListResponse(found, total, err)
 }
 
 func (h *cardsHandler) CreateCardModel(ctx context.Context, req *api.CreateCardModelRequest) (*api.CreateCardModelResponse, error) {
 	made, code, indexOutdated, err := h.createCardNote(ctx, func(showing domain.Vault, in cards.New) (cards.CreateNoteResult, error) {
 		in.Fields = req.Fields
-		return h.cards.Create.CreateCardModel(ctx, showing, in)
+		return h.create.CreateCardModel(ctx, showing, in)
 	}, req.Title, req.Path)
 	if err != nil {
 		return nil, err
@@ -48,7 +57,7 @@ func (h *cardsHandler) CreateCardModel(ctx context.Context, req *api.CreateCardM
 
 func (h *cardsHandler) CreateDeck(ctx context.Context, req *api.CreateDeckRequest) (*api.CreateDeckResponse, error) {
 	made, code, indexOutdated, err := h.createCardNote(ctx, func(showing domain.Vault, in cards.New) (cards.CreateNoteResult, error) {
-		return h.cards.Create.CreateDeck(ctx, showing, in)
+		return h.create.CreateDeck(ctx, showing, in)
 	}, req.Title, req.Path)
 	if err != nil {
 		return nil, err
@@ -63,7 +72,7 @@ func (h *cardsHandler) RenameCardModelField(
 	if err != nil {
 		return nil, err
 	}
-	renamed, err := h.cards.RenameField.Execute(ctx, showing, cards.Rename{
+	renamed, err := h.renameField.Execute(ctx, showing, cards.Rename{
 		CardModel: req.Path, From: req.From, To: req.To, FileStat: filewire.GetStat(req.Baseline),
 	})
 	return cardwire.ConvertRename(renamed, err)
@@ -74,7 +83,7 @@ func (h *cardsHandler) ReadCardModel(ctx context.Context, req *api.ReadCardModel
 	if err != nil {
 		return nil, err
 	}
-	found, err := h.cards.Read.ReadCardModel(ctx, showing, req.Path)
+	found, err := h.read.ReadCardModel(ctx, showing, req.Path)
 	return cardwire.NewReadCardModelResponse(found, err, h.newTitler(ctx, showing))
 }
 
@@ -83,7 +92,7 @@ func (h *cardsHandler) ReadDeck(ctx context.Context, req *api.ReadDeckRequest) (
 	if err != nil {
 		return nil, err
 	}
-	found, err := h.cards.Read.ReadDeck(ctx, showing, req.Path)
+	found, err := h.read.ReadDeck(ctx, showing, req.Path)
 	return cardwire.NewReadDeckResponse(found, err, h.newTitler(ctx, showing))
 }
 
@@ -96,7 +105,7 @@ func (h *cardsHandler) WriteDeck(ctx context.Context, req *api.WriteDeckRequest)
 	if err != nil {
 		return nil, apierror.NewError(server.CodeInvalidArgument, err)
 	}
-	wrote, err := h.cards.Write.WriteDeck(ctx, showing, req.Path, body, filewire.GetStat(req.Baseline))
+	wrote, err := h.write.WriteDeck(ctx, showing, req.Path, body, filewire.GetStat(req.Baseline))
 	return cardwire.NewWriteDeckResponse(wrote.FileStat, err)
 }
 
@@ -110,6 +119,6 @@ func (h *cardsHandler) WriteCardModel(ctx context.Context, req *api.WriteCardMod
 	if err != nil {
 		return nil, apierror.NewError(server.CodeInvalidArgument, err)
 	}
-	pos, err := h.cards.Write.WriteCardModel(ctx, showing, req.Path, body, req.Fields, filewire.GetStat(req.Baseline))
+	pos, err := h.write.WriteCardModel(ctx, showing, req.Path, body, req.Fields, filewire.GetStat(req.Baseline))
 	return cardwire.NewWriteCardModelResponse(pos, err)
 }

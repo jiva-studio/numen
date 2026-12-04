@@ -26,7 +26,13 @@ type Config struct {
 	Scheduler ports.ScheduleAlgorithm
 }
 
-type flashReview = flashcards.UseCases[presets.UseCases]
+type flashReview = flashcards.UseCases[presetUseCases]
+
+// presetUseCases is the presets of one day of review: its reads, and the edits through its index update.
+type presetUseCases struct {
+	reads presets.UseCases
+	edits presets.Edits
+}
 
 // Backend answers the cards, the presets and the review.
 type Backend struct {
@@ -36,7 +42,7 @@ type Backend struct {
 	entropy ports.Entropy
 	cfg     Config
 	runs    *flashcards.RunRegistry
-	flash   *flashcards.Current[presets.UseCases]
+	flash   *flashcards.Current[presetUseCases]
 }
 
 // New makes the backend over the host's vault.
@@ -64,10 +70,10 @@ func (b *Backend) getFlashConfig() flashcards.Config {
 	}
 }
 
-func (b *Backend) newPresets(index flashcards.IndexUpdate, day review.Day) (presets.UseCases, flashcards.OpenPresetReads) {
+func (b *Backend) newPresets(index flashcards.IndexUpdate, day review.Day) (presetUseCases, flashcards.OpenPresetReads) {
 	cfg := presets.Config{Readers: b.ports.Readers, Writers: b.ports.Writers, Links: b.ports.Links, Notes: b.ports.Notes,
 		Problems: b.ports.Problems, Index: index, Now: b.now, Day: day, LinkWriter: b.getCardsConfig().NewLinkWriter(index)}
-	return presets.NewUseCases(cfg), presets.NewOpenReads(cfg)
+	return presetUseCases{reads: presets.NewUseCases(cfg), edits: presets.NewEdits(cfg)}, presets.NewOpenReads(cfg)
 }
 
 func (b *Backend) getCardsConfig() cards.Config {

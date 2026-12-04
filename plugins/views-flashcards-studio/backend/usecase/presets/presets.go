@@ -47,21 +47,29 @@ type Config struct {
 	LinkWriter ports.LinkWriter
 }
 
-// UseCases is what the presets of a vault do: read one preset, find the preset of a deck, list
-// them, put a deck on one and save the settings of one.
+// UseCases reads the presets of a vault on one day of review: one preset, and the preset a deck
+// is scheduled by, each with the reasons it stops scheduling on that day.
 type UseCases struct {
 	Read       Read
 	GetForDeck GetForDeck
-	List       List
-	Point      Point
-	Save       Save
 }
 
-// NewUseCases builds the use cases over one Config, so each reads a preset at the same day and clock.
+// NewUseCases builds the reads over one Config, so each reads a preset at the same day and clock.
 func NewUseCases(cfg Config) UseCases {
-	return UseCases{
-		Read: NewRead(cfg), GetForDeck: NewGetForDeck(cfg), List: NewList(cfg), Point: NewPoint(cfg), Save: NewSave(cfg),
-	}
+	return UseCases{Read: NewRead(cfg), GetForDeck: NewGetForDeck(cfg)}
+}
+
+// Edits is what changes the presets of a vault: it lists the presets a deck can be put on, puts a
+// deck on one, and saves the settings of one.
+type Edits struct {
+	List  List
+	Point Point
+	Save  Save
+}
+
+// NewEdits builds the edits over one Config, so each brings the index up to date the same way.
+func NewEdits(cfg Config) Edits {
+	return Edits{List: NewList(cfg), Point: NewPoint(cfg), Save: NewSave(cfg)}
 }
 
 func getStopReasons(p review.Preset, day review.Day, clock ports.Clock) (review.StopReason, review.StopReason) {
