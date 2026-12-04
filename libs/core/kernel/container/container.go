@@ -8,6 +8,7 @@ package container
 import (
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/settingswiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/devicelink"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vaultabsent"
@@ -86,6 +87,7 @@ type Resources struct {
 	subscriptions settingsusecase.Subscriptions
 	logEntries    *logsusecase.Entries
 	progress      *identity.Progress
+	links         *devicelink.Links
 	absentFiles   vaultport.AbsentFiles
 }
 
@@ -116,6 +118,7 @@ func NewResources() *Resources {
 		logEntries:    logsusecase.NewEntries(),
 		Stores:        identity.Stores{CreateGate: gate},
 		progress:      identity.NewProgressWithGate(gate),
+		links:         devicelink.NewLinks(),
 	}
 }
 

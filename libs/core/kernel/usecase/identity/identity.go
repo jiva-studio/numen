@@ -7,20 +7,14 @@ import (
 	"encoding/base64"
 	"errors"
 	"io"
-	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 	identitylib "github.com/jiva-studio/numen/libs/shared/identity"
 )
 
-const (
-	keyName       = "identity"
-	maxDeviceName = 64
-)
+const keyName = "identity"
 
 // Deps groups the collaborators the identity use cases are made from; each use case keeps the ones it calls. Copies
 // of one Deps share one Progress.
@@ -88,32 +82,6 @@ func (d Deps) getBuilder() stateBuilder {
 	return stateBuilder{names: d.names, clock: d.getClock(), random: d.random}
 }
 
-func (d Deps) getHost() linkHost {
-	return linkHost{records: d.records, clock: d.getClock()}
-}
-
-func (d Deps) getRevocation() revocation {
-	return revocation{records: d.records, clock: d.getClock(), random: d.random}
-}
-
-func normalizeEntryName(name string) string {
-	name = strings.ToValidUTF8(name, "")
-	name = strings.TrimSpace(strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) {
-			return -1
-		}
-		return r
-	}, name))
-	if len(name) <= maxDeviceName {
-		return name
-	}
-	cut := maxDeviceName
-	for cut > 0 && !utf8.RuneStart(name[cut]) {
-		cut--
-	}
-	return name[:cut]
-}
-
 func isNoKey(err error) bool { return errors.Is(err, plugindomain.ErrNoKey) }
 
 func encodeRecord(record identitylib.Record) string {
@@ -124,10 +92,9 @@ func (d Deps) getCompletion() restoreCompletion {
 	return restoreCompletion{records: d.records, restores: d.progress.restores, builder: d.getBuilder(), gate: d.createLock}
 }
 
-// Clock is the time source of an installation: the time now and a signal after a delay.
+// Clock is the time source of an installation.
 type Clock interface {
 	Now() time.Time
-	StartTimer(d time.Duration) <-chan time.Time
 }
 
 func (d Deps) getClock() Clock { return d.records.clock }
