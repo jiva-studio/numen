@@ -1,7 +1,7 @@
 import type { Surrounds } from '../../types'
 
 /** One template as the window holds it: the file's content, under its own identity. */
-export interface BufferTemplate {
+interface BufferTemplate {
   readonly id: string
   readonly name: string
   readonly preamble: string

@@ -4,7 +4,6 @@
  * card model listing is compared card model by card model.
  */
 import { describe, expect, it } from 'vitest'
-import type { BufferSection } from '../../../lib/tabs'
 import type { BufferCard, BufferDeck } from '../../../lib/tabs'
 import { applyReadHeadings, applyScreenIds, areDecksEqual, areCardModelChoicesEqual } from './view'
 import type { CardModelSummary } from '../../../types'
@@ -20,6 +19,8 @@ const card = (overrides: Partial<BufferCard> = {}): BufferCard => ({
   values: [{ field: 'Name', text: 'Llama' }],
   ...overrides,
 })
+
+type BufferSection = BufferDeck['sections'][number]
 
 const section = (overrides: Partial<BufferSection> = {}): BufferSection => ({
   id: 'screen-section',
