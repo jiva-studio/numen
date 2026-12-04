@@ -172,7 +172,7 @@ func TestRotateDueKey_AppendsNothingWhileTheChainsOfTheReadersCannotBeRead(t *te
 	}
 }
 
-func TestReadShares_TakesTheRotationMarkOfTheHeadItFollowed(t *testing.T) {
+func TestReadShares_ReturnsTheRotationMarkOfTheLogHeadItFollowed(t *testing.T) {
 	env := newShareEnv(t)
 	anna, _ := makeReaderAccount(t)
 	addActiveShareFixture(t, env, bytes.Repeat([]byte{0x61}, 16), "Food", [32]byte(bytes.Repeat([]byte{0x62}, 32)),
