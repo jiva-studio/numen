@@ -15,7 +15,8 @@ func (d *Document) RedirectProse(from domain.Address, to string) (int, error) {
 	if d.isUnterminated {
 		return 0, ErrUnterminated
 	}
-	if !domain.IsNameable(to) {
+	// A wikilink ends at the first `[` or `]`, so a target holding one would be no link.
+	if !domain.IsNameable(to) || strings.ContainsAny(to, "[]") {
 		return 0, nil
 	}
 	var out strings.Builder
