@@ -93,3 +93,42 @@ func TestFilesErrors(t *testing.T) {
 		t.Errorf("WithTempDir(cbErr) = %v, want %v", err, cbErr)
 	}
 }
+
+func TestDeleteRemovesTheFileAndTakesAMissingOneAsDeleted(t *testing.T) {
+	var f Files
+	name := filepath.Join(t.TempDir(), "numen-info-mill.json")
+	if err := os.WriteFile(name, []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := f.Delete(name); err != nil {
+		t.Fatalf("Delete: %v", err)
+	}
+	if _, err := os.Stat(name); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the file is still there after Delete (%v)", err)
+	}
+	if err := f.Delete(name); err != nil {
+		t.Errorf("Delete of a file that is not there = %v, want nil", err)
+	}
+}
+
+func TestGetFolderSizeCountsTheFilesOfTheFolderAndItsFolders(t *testing.T) {
+	var f Files
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "copy.f137.mp4.part"), make([]byte, 300), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(dir, "fragments"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "fragments", "frag1"), make([]byte, 200), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if size, err := f.GetFolderSize(dir); size != 500 || err != nil {
+		t.Errorf("GetFolderSize = %d, %v, want 500, nil", size, err)
+	}
+	if _, err := f.GetFolderSize(filepath.Join(dir, "missing")); err != nil {
+		t.Errorf("GetFolderSize of a folder that is not there = %v, want nil", err)
+	}
+}

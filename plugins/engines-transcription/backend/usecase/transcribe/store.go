@@ -79,6 +79,12 @@ func (t transcripts) readProgress(ctx context.Context, key string) (int, error) 
 	if err != nil {
 		return 0, err
 	}
+	if state.Size < 0 || int64(len(partial)) < state.Size {
+		if err := t.store.Delete(ctx, getPartialName(key)); err != nil {
+			return 0, err
+		}
+		return 0, t.writeState(ctx, key, transcript.State{MS: 0, Size: 0, Failure: state.Failure})
+	}
 	// gomutants:disable-next-line CONDITIONALS_BOUNDARY reason="writing partial[:state.Size] when len(partial) equals state.Size writes identical bytes"
 	if int64(len(partial)) > state.Size {
 		if err := t.store.Write(ctx, getPartialName(key), partial[:state.Size]); err != nil {

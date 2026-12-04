@@ -7,6 +7,9 @@ import "errors"
 // ErrNothingDownloaded is returned when an address responded but contains nothing of what was requested.
 var ErrNothingDownloaded = errors.New("nothing of the sort is published there")
 
+// ErrTooLarge is a copy larger than the settings let one be.
+var ErrTooLarge = errors.New("the copy is larger than a copy may be")
+
 // Model names what downloaded, and is kept along with what it brought back.
 type Model struct {
 	Tool     string

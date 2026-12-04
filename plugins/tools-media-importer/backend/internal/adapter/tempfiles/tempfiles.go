@@ -4,6 +4,7 @@ package tempfiles
 import (
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 )
@@ -40,6 +41,38 @@ func (Files) ReadDir(dir string) ([]string, error) {
 		names[i] = entry.Name()
 	}
 	return names, nil
+}
+
+// Delete deletes the named file. A file that is not there is deleted already.
+func (Files) Delete(path string) error {
+	if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+// GetFolderSize returns the bytes the files of dir and its folders hold. A file deleted during the
+// walk is not counted.
+func (Files) GetFolderSize(dir string) (int64, error) {
+	var size int64
+	err := filepath.WalkDir(dir, func(_ string, entry fs.DirEntry, err error) error {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		info, err := entry.Info()
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		size += info.Size()
+		return nil
+	})
+	return size, err
 }
 
 func (Files) CopyFile(path string, into io.Writer) (err error) {

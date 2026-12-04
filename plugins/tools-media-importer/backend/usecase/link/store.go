@@ -141,7 +141,8 @@ func isCopyOf(name, key string) bool {
 
 func isCopyExt(ext string) bool {
 	switch ext {
-	case ".mp4", ".m4a", ".webm", ".mp3", ".ogg", ".wav", ".flac":
+	case ".mp4", ".webm", ".aac", ".aif", ".aiff", ".alac", ".flac", ".m4a", ".m4b", ".m4p", ".mp3",
+		".oga", ".ogg", ".opus", ".wav", ".weba":
 		return true
 	}
 	return false

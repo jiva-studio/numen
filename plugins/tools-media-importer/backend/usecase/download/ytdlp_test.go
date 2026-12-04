@@ -8,6 +8,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -67,6 +68,21 @@ func (f *fakeFiles) CopyFile(p string, into io.Writer) error {
 	}
 	_, err := into.Write(data)
 	return err
+}
+
+func (f *fakeFiles) Delete(p string) error {
+	delete(f.files, p)
+	return nil
+}
+
+func (f *fakeFiles) GetFolderSize(dir string) (int64, error) {
+	var size int64
+	for name, content := range f.files {
+		if strings.HasPrefix(name, dir+"/") {
+			size += int64(len(content))
+		}
+	}
+	return size, nil
 }
 
 func (f *fakeFiles) WithTempDir(pattern string, fn func(dir string) error) error {
@@ -608,5 +624,77 @@ func TestReadingTheInfoAgainDeletesTheExpiredInfoFile(t *testing.T) {
 	}
 	if len(kept) != 1 {
 		t.Errorf("the temporary folder keeps the info files %v, want only the one read last", kept)
+	}
+}
+
+type growingFiles struct {
+	*fakeFiles
+	size atomic.Int64
+}
+
+func (f *growingFiles) GetFolderSize(string) (int64, error) { return f.size.Load(), nil }
+
+func TestDownloadStopsACopyThatGrowsPastTheLargestCopy(t *testing.T) {
+	files := &growingFiles{fakeFiles: newFakeFiles()}
+	runner := &scriptRunner{
+		runFn: func(ctx context.Context, _, _ []string, _ io.Writer, _ ...string) ([]byte, string, error) {
+			files.size.Store(4096)
+			<-ctx.Done()
+			return nil, "", errors.New("signal: killed")
+		},
+	}
+	y := newYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}, CopyMaxSize: 1000}, runner, files, fakePaths{})
+	y.sizeCheckInterval = time.Millisecond
+
+	_, err := y.Download(t.Context(), "https://youtu.be/livemill01", fetch.MediaVideo, io.Discard)
+
+	if !errors.Is(err, fetch.ErrTooLarge) {
+		t.Errorf("a download that grew to 4096 bytes past a limit of 1000 returned %v, want %v", err, fetch.ErrTooLarge)
+	}
+	if call := runner.calls[0]; !slices.Contains(call, "--max-filesize") || !slices.Contains(call, "1000") {
+		t.Errorf("yt-dlp ran with %v, want --max-filesize 1000", call)
+	}
+}
+
+func TestDownloadReportsACopyYtDLPSkippedForItsSizeAsTooLarge(t *testing.T) {
+	runner := &scriptRunner{
+		runFn: func(context.Context, []string, []string, io.Writer, ...string) ([]byte, string, error) {
+			return nil, "[download] File is larger than max-filesize (5000 bytes > 1000 bytes). Aborting.", nil
+		},
+	}
+	y := newYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}, CopyMaxSize: 1000}, runner, newFakeFiles(), fakePaths{})
+
+	if _, err := y.Download(t.Context(), "https://youtu.be/bigmill01", fetch.MediaVideo, io.Discard); !errors.Is(err, fetch.ErrTooLarge) {
+		t.Errorf("a download yt-dlp skipped for its size returned %v, want %v", err, fetch.ErrTooLarge)
+	}
+}
+
+func TestDownloadWithoutALimitPassesNoMaxFilesize(t *testing.T) {
+	y, runner, _ := newMillVideoFetcher(t)
+
+	if _, err := y.Download(t.Context(), millVideo, fetch.MediaVideo, io.Discard); err != nil {
+		t.Fatalf("Download: %v", err)
+	}
+
+	if call := runner.calls[len(runner.calls)-1]; slices.Contains(call, "--max-filesize") {
+		t.Errorf("yt-dlp ran with %v, want no --max-filesize without a limit", call)
+	}
+}
+
+func TestCloseDeletesTheSavedInfoFiles(t *testing.T) {
+	y, _, _ := newMillVideoFetcher(t)
+
+	if err := y.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+
+	files, ok := y.files.(*fakeFiles)
+	if !ok {
+		t.Fatalf("the fetcher keeps files in %T", y.files)
+	}
+	for name := range files.files {
+		if strings.HasPrefix(path.Base(name), "numen-info-") {
+			t.Errorf("the temporary folder keeps %s after Close", name)
+		}
 	}
 }

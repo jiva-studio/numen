@@ -52,11 +52,18 @@ type Web interface {
 	Fetch(ctx context.Context, target string) (io.ReadCloser, error)
 }
 
-// Files manages temporary files and directories for a download.
-type Files interface {
+// TempFiles writes, reads and deletes temporary files.
+type TempFiles interface {
 	WriteTemp(pattern string, content []byte) (string, error)
 	ReadFile(path string) ([]byte, error)
+	Delete(path string) error
+}
+
+// Files manages temporary files and directories for a download.
+type Files interface {
+	TempFiles
 	ReadDir(dir string) ([]string, error)
+	GetFolderSize(dir string) (int64, error)
 	CopyFile(path string, into io.Writer) error
 	WithTempDir(pattern string, fn func(dir string) error) error
 }

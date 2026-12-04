@@ -95,7 +95,7 @@ func (a *App) Mount(s *server.Server, hosted link.Host, isMock bool) error {
 	registry.Mount(s)
 	s.AddCloser(func() error {
 		links.Close()
-		return nil
+		return f.Close()
 	})
 	return nil
 }

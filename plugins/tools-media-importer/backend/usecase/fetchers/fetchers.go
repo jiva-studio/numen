@@ -3,6 +3,7 @@
 package fetchers
 
 import (
+	"io"
 	"sync"
 
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
@@ -46,4 +47,14 @@ func (h *Holder) UpdateConfig(settings map[string]string) {
 	defer h.mu.Unlock()
 	h.values = parseValues(settings, h.values)
 	h.current = h.open(h.values.Programs)
+}
+
+// Close closes the current downloader where it holds anything to close.
+func (h *Holder) Close() error {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	if closer, ok := h.current.(io.Closer); ok {
+		return closer.Close()
+	}
+	return nil
 }
