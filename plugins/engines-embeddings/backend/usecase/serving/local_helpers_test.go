@@ -9,8 +9,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/ports"
 )
 
-// newTestModel returns the local model of the ports of the plugin, opened with open, and closes it at the
-// end of the test.
 func newTestModel(t *testing.T, open ports.OpenEmbedder) *localModel {
 	t.Helper()
 	m := newLocalModel(getTestPorts(withOpenLocal(open)))
@@ -35,7 +33,6 @@ func getCatalog(t *testing.T, m *localModel) *catalog {
 	return c
 }
 
-// getLoader returns the loader of m; the caller holds the lock of m.
 func getLoader(t *testing.T, m *localModel) *modelLoader[modelSpec] {
 	t.Helper()
 	l, ok := m.loader.(*modelLoader[modelSpec])

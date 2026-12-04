@@ -10,8 +10,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/ports"
 )
 
-// embed returns one vector per text, made for the role: the model reads the texts with the prefix its
-// profile names for the role. A query waits for a pass as a person's action, a document in the background.
 func (m *localModel) embed(ctx context.Context, role model.Role, texts []string) ([][]float32, error) {
 	m.mu.Lock()
 	info, _ := m.getIdentityLocked()

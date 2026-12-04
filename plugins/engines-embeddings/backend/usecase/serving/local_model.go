@@ -30,7 +30,6 @@ type localModel struct {
 	loader  embedderLoader
 	open    ports.OpenEmbedder
 	isMock  bool
-	// limits is nil until the first settings arrive.
 	limits      *performance.Limits
 	concurrency int
 }

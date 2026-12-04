@@ -125,3 +125,7 @@ func withSource(values map[string]string, source string) map[string]string {
 	values["source"] = source
 	return values
 }
+
+func getBalancedValues() map[string]string {
+	return map[string]string{performance.ProfileKey: "balanced", performance.ThreadsKey: "4", performance.NiceKey: "10"}
+}

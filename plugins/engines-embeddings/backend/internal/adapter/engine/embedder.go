@@ -188,7 +188,6 @@ func (e *Embedder) GetModel() model.ModelInfo {
 	}
 }
 
-// getWindow returns the longest text in tokens one pass reads.
 func (e *Embedder) getWindow() int {
 	return getWindow(e.Provider, e.identity.MaxTokens)
 }

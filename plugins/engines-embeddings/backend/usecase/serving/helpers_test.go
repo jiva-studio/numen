@@ -26,7 +26,6 @@ func newEmbeddingServerWith(open ports.OpenModels) *Server {
 	return newServerWith(func(p *Ports) { p.OpenModels = open })
 }
 
-// newServerWith returns a server of the ports of the plugin, with the edits applied to them.
 func newServerWith(edits ...func(p *Ports)) *Server {
 	return New(getTestPorts(edits...))
 }
@@ -53,7 +52,6 @@ func withOpenLocal(open ports.OpenEmbedder) func(p *Ports) {
 	return func(p *Ports) { p.OpenLocal = open }
 }
 
-// getOpenedLocal returns the local model the server opens for one batch.
 func getOpenedLocal(t *testing.T, srv func(open ports.OpenEmbedder) *Server) model.LocalModel {
 	t.Helper()
 	var opened model.LocalModel
