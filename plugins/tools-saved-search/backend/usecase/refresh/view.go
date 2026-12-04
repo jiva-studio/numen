@@ -19,7 +19,7 @@ type State struct {
 	IsRunning  bool
 }
 
-// viewWatch adds the watches of a note and tells whether a run of it is on its way.
+// viewWatch adds the watches of a note and reports whether a run of it is on its way.
 type viewWatch interface {
 	add(key watchKey, onLast func()) (<-chan Change, func())
 	isRunning(key watchKey) bool

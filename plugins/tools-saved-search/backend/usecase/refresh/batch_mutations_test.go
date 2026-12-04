@@ -429,14 +429,14 @@ func TestStartRunDueStartRunIfDueStartRunNowAndCheckQuery(t *testing.T) {
 		rig := newFakeRig(0)
 		rig.setSearchNote(unitPathA, unitIDA, unitQueryA)
 		rig.batch.StartRunDue(t.Context(), unitVault)
-		rig.wait()
+		rig.interactive.Wait()
 		if len(rig.search.started) != 1 || len(rig.log.getMessages()) != 0 {
 			t.Errorf("started=%d logs=%v, want 1 search and no logs", len(rig.search.started), rig.log.getMessages())
 		}
 
 		rig.notes.listErr = errors.New("list failed")
 		rig.batch.StartRunDue(t.Context(), unitVault)
-		rig.wait()
+		rig.interactive.Wait()
 		if msgs := rig.log.getMessages(); !slices.Contains(msgs, "saved search: run the due searches") {
 			t.Errorf("logs = %v, want StartRunDue error log", msgs)
 		}
@@ -448,14 +448,14 @@ func TestStartRunDueStartRunIfDueStartRunNowAndCheckQuery(t *testing.T) {
 
 		// Due: runs search.
 		rig.interactive.StartRunIfDue(t.Context(), unitVault, unitPathA)
-		rig.wait()
+		rig.interactive.Wait()
 		if len(rig.search.started) != 1 || len(rig.log.getMessages()) != 0 {
 			t.Errorf("due: started=%d logs=%v, want 1 search and no logs", len(rig.search.started), rig.log.getMessages())
 		}
 
 		// Not due: skips search.
 		rig.interactive.StartRunIfDue(t.Context(), unitVault, unitPathA)
-		rig.wait()
+		rig.interactive.Wait()
 		if len(rig.search.started) != 1 {
 			t.Errorf("not due: started=%d, want still 1", len(rig.search.started))
 		}
@@ -468,7 +468,7 @@ func TestStartRunDueStartRunIfDueStartRunNowAndCheckQuery(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 		rig.interactive.StartRunIfDue(ctx, unitVault, unitPathA)
-		rig.wait()
+		rig.interactive.Wait()
 		unlock()
 		if msgs := rig.log.getMessages(); !slices.Contains(msgs, "saved search: run an opened search") {
 			t.Errorf("lock err logs = %v, want opened-search debug log", msgs)
@@ -481,7 +481,7 @@ func TestStartRunDueStartRunIfDueStartRunNowAndCheckQuery(t *testing.T) {
 		rig.log.mu.Unlock()
 		rig.search.startErr = errors.New("search failed")
 		rig.interactive.StartRunIfDue(t.Context(), unitVault, unitPathA)
-		rig.wait()
+		rig.interactive.Wait()
 		if msgs := rig.log.getMessages(); !slices.Contains(msgs, "saved search: run an opened search") {
 			t.Errorf("search err logs = %v, want opened-search debug log", msgs)
 		}
@@ -499,14 +499,14 @@ func TestStartRunDueStartRunIfDueStartRunNowAndCheckQuery(t *testing.T) {
 			t.Error("IsRunning = false immediately after StartRunNow while lock held")
 		}
 		unlock()
-		rig.wait()
+		rig.interactive.Wait()
 		if len(rig.log.getMessages()) != 0 {
 			t.Errorf("unexpected logs on success: %v", rig.log.getMessages())
 		}
 
 		rig.search.startErr = errors.New("edit run failed")
 		rig.interactive.StartRunNow(t.Context(), unitVault, unitPathA)
-		rig.wait()
+		rig.interactive.Wait()
 		if msgs := rig.log.getMessages(); !slices.Contains(msgs, "saved search: run an edited search") {
 			t.Errorf("logs = %v, want edited-search debug log", msgs)
 		}

@@ -38,7 +38,7 @@ type batchLock interface {
 	list() []domain.VaultID
 }
 
-// batchWatch shows the notes without a good run as running while a batch is to run them, and tells
+// batchWatch shows the notes without a good run as running while a batch is to run them, and reports
 // whether a tab of a note is open.
 type batchWatch interface {
 	queue(key watchKey)
@@ -326,9 +326,4 @@ func (b *Batch) StartRunDue(ctx context.Context, vault domain.VaultID) {
 // ListVaults returns, in order, the vaults whose searches the runs have run.
 func (b *Batch) ListVaults() []domain.VaultID {
 	return b.locks.list()
-}
-
-// Wait returns when the runs Batch started in the background have ended.
-func (b *Batch) Wait() {
-	b.started.Wait()
 }

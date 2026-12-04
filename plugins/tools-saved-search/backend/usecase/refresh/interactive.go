@@ -16,7 +16,7 @@ type interactiveLock interface {
 	lockInteractive(ctx context.Context, vault domain.VaultID) (func(), error)
 }
 
-// interactiveWatch tells the watches of a note that a run or a check of it starts and ends, and whether a
+// interactiveWatch tells the watches of a note that a run or a check of it starts and ends, and reports whether a
 // tab of it is open.
 type interactiveWatch interface {
 	runWatch
@@ -138,7 +138,7 @@ func (i *Interactive) CheckNoteQuery(ctx context.Context, vault domain.VaultID, 
 	return i.CheckQuery(ctx, vault, query)
 }
 
-// Wait returns when the runs Interactive started in the background have ended.
+// Wait returns when the runs started in the background have ended, those of the batch included.
 func (i *Interactive) Wait() {
 	i.started.Wait()
 }

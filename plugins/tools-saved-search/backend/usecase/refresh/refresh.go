@@ -49,14 +49,14 @@ type Dependencies struct {
 // process over the dependencies, with the settings at the time of each run. The three share the order of
 // the runs of each vault and the watches of the notes.
 func New(dependencies Dependencies, settings func() Settings, clock ports.Clock) (*Batch, *Interactive, *View) {
-	locks, watches, edits, records := newVaultLocks(), newWatchers(), newEdits(), &sync.Mutex{}
+	locks, watches, edits, records, started := newVaultLocks(), newWatchers(), newEdits(), &sync.Mutex{}, &sync.WaitGroup{}
 	runs := &runner{log: dependencies.Log, clock: clock, records: records, watches: watches}
 	batch := &Batch{
 		open: dependencies.Open, tasks: dependencies.Tasks, log: dependencies.Log, getSettings: settings, clock: clock,
-		records: records, started: &sync.WaitGroup{}, locks: locks, watches: watches, timers: newTimers(dependencies.Timer), runs: runs,
+		records: records, started: started, locks: locks, watches: watches, timers: newTimers(dependencies.Timer), runs: runs,
 	}
 	interactive := &Interactive{
-		open: dependencies.Open, log: dependencies.Log, getSettings: settings, clock: clock, started: &sync.WaitGroup{},
+		open: dependencies.Open, log: dependencies.Log, getSettings: settings, clock: clock, started: started,
 		locks: locks, watches: watches, edits: edits, runs: runs,
 	}
 	return batch, interactive, &View{open: dependencies.Open, watches: watches, edits: edits}

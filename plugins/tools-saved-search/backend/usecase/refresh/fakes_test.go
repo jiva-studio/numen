@@ -2,6 +2,7 @@ package refresh
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"slices"
 	"sync"
@@ -324,17 +325,11 @@ func newFakeRig(refreshMinutes int) *fakeRig {
 		Log:   rig.log,
 		Timer: clock.System{},
 	}, func() Settings { return rig.settings }, rig.clock)
-	rig.runs = rig.batch.runs.(*runner)
-	rig.locks = rig.batch.locks.(*vaultLocks)
-	rig.watchers = rig.batch.watches.(*watchers)
-	rig.timers = rig.batch.timers.(*timers)
+	rig.runs = getPart[*runner](rig.batch.runs)
+	rig.locks = getPart[*vaultLocks](rig.batch.locks)
+	rig.watchers = getPart[*watchers](rig.batch.watches)
+	rig.timers = getPart[*timers](rig.batch.timers)
 	return rig
-}
-
-// wait returns when the runs the batch and the interactive runs started in the background have ended.
-func (r *fakeRig) wait() {
-	r.batch.Wait()
-	r.interactive.Wait()
 }
 
 func (r *fakeRig) setSearchNote(path, id, query string) {
@@ -366,4 +361,12 @@ func (r *fakeRig) readRecord(name string) (resultcache.Record, bool) {
 		return resultcache.Record{}, false
 	}
 	return resultcache.Decode(raw)
+}
+
+func getPart[T any](part any) T {
+	got, isPart := part.(T)
+	if !isPart {
+		panic(fmt.Sprintf("the part is %T", part))
+	}
+	return got
 }
