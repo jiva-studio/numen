@@ -18,7 +18,7 @@ import (
 
 func TestStopSyncing_WaitsForTheHolderOfTheVaultBeforeForgettingIt(t *testing.T) {
 	vault := hosttest.CreateOnDisk(t, "first", nil)
-	state := hoststore.New(synctest.Host{Root: vault})
+	state := hoststore.NewLinks(hoststore.New(synctest.Host{Root: vault}))
 	id := vault.Vault().ID
 	if err := state.WriteLink(t.Context(), id, vaultlink.Link{RemoteVaultID: "00"}); err != nil {
 		t.Fatal(err)
@@ -53,7 +53,7 @@ func (refusingVaults) RemoveVault(context.Context, domain.VaultID) (string, erro
 
 func TestLeave_RestoresTheLinkFromTheStartWhenTheHostKeepsTheVault(t *testing.T) {
 	vault := hosttest.CreateOnDisk(t, "first", nil)
-	state := hoststore.New(synctest.Host{Root: vault})
+	state := hoststore.NewLinks(hoststore.New(synctest.Host{Root: vault}))
 	id := vault.Vault().ID
 	if err := state.WriteLink(t.Context(), id, vaultlink.Link{RemoteVaultID: "00", Kind: vaultlink.KindReceived, ServerSeq: 7}); err != nil {
 		t.Fatal(err)

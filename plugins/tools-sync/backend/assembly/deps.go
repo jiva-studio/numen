@@ -6,6 +6,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/listvaults"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/revokebounds"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/rotatevaultkeys"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
 )
@@ -55,5 +56,12 @@ func NewEndorseDeps(deps syncvault.Deps) endorse.Deps {
 	return endorse.Deps{
 		Identity: deps.Identity, Catalog: deps.CatalogAccess, CatalogFormat: deps.CatalogFormat, Chain: deps.Chain, Crypto: deps.Crypto,
 		Shares: share.NewReadShares(NewShareDeps(deps)), Revisions: deps.Revisions, Format: deps.RevisionFormat, Random: deps.Random,
+	}
+}
+
+// NewRotateDeps returns the dependencies of the rotation of the vault keys over those of a pass.
+func NewRotateDeps(deps syncvault.Deps) rotatevaultkeys.Deps {
+	return rotatevaultkeys.Deps{
+		Catalog: deps.CatalogAccess, Format: deps.CatalogFormat, Chain: deps.Chain, Crypto: deps.Crypto, Identity: deps.Identity, Host: deps.Host, State: deps.State, Random: deps.Random,
 	}
 }

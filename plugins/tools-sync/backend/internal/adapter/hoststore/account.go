@@ -10,6 +10,13 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 )
 
+// Account is what the vaults keep of the account in a copy each: the pinned keys of the servers, the journals of the
+// restore, the sightings of the chain entries and the shares the account owns.
+type Account struct{ state *State }
+
+// NewAccount returns the account data kept in the files of every vault of state.
+func NewAccount(state *State) *Account { return &Account{state: state} }
+
 const pinsFile = "pins.json"
 
 type pinsDocument struct {
@@ -36,14 +43,14 @@ func (s *State) listVaults(ctx context.Context) ([]domain.VaultID, error) {
 }
 
 // ReadPin returns the key pinned for the server at the address, nil when none is.
-func (s *State) ReadPin(ctx context.Context, address string) ([]byte, error) {
-	ids, err := s.listVaults(ctx)
+func (s *Account) ReadPin(ctx context.Context, address string) ([]byte, error) {
+	ids, err := s.state.listVaults(ctx)
 	if err != nil {
 		return nil, err
 	}
 	for _, id := range ids {
 		var document pinsDocument
-		if _, err := s.read(ctx, id, pinsFile, &document); err != nil {
+		if _, err := s.state.read(ctx, id, pinsFile, &document); err != nil {
 			return nil, err
 		}
 		if key := document.Keys[address]; len(key) > 0 {
@@ -54,10 +61,10 @@ func (s *State) ReadPin(ctx context.Context, address string) ([]byte, error) {
 }
 
 // WritePin pins the key for the address in every vault. The reads and the writes of all vaults run as one step, so two pins written at once both stay.
-func (s *State) WritePin(ctx context.Context, address string, key []byte) error {
-	s.pins.Lock()
-	defer s.pins.Unlock()
-	ids, err := s.listVaults(ctx)
+func (s *Account) WritePin(ctx context.Context, address string, key []byte) error {
+	s.state.pins.Lock()
+	defer s.state.pins.Unlock()
+	ids, err := s.state.listVaults(ctx)
 	if err != nil {
 		return err
 	}
@@ -68,14 +75,14 @@ func (s *State) WritePin(ctx context.Context, address string, key []byte) error 
 	kept := 0
 	for _, id := range ids {
 		var document pinsDocument
-		if _, err := s.read(ctx, id, pinsFile, &document); err != nil {
+		if _, err := s.state.read(ctx, id, pinsFile, &document); err != nil {
 			return err
 		}
 		if document.Keys == nil {
 			document.Keys = map[string][]byte{}
 		}
 		document.Keys[address] = key
-		isKept, err := s.writeCopy(ctx, id, pinsFile, document)
+		isKept, err := s.state.writeCopy(ctx, id, pinsFile, document)
 		if err != nil {
 			return err
 		}
@@ -105,18 +112,18 @@ func checkAnyKept(kept int) error {
 
 // ReadJournal returns the longest copy of the log of the kind that any vault holds for the sync server of s, empty when
 // there is none.
-func (s *State) ReadJournal(ctx context.Context, kind restore.Kind) (restore.Journal, error) {
-	ids, err := s.listVaults(ctx)
+func (s *Account) ReadJournal(ctx context.Context, kind restore.Kind) (restore.Journal, error) {
+	ids, err := s.state.listVaults(ctx)
 	if err != nil {
 		return restore.Journal{}, err
 	}
 	longest := restore.Journal{Kind: kind, Entries: nil}
 	for _, id := range ids {
 		var document journalDocument
-		if _, err := s.read(ctx, id, getJournalFile(kind), &document); err != nil {
+		if _, err := s.state.read(ctx, id, getJournalFile(kind), &document); err != nil {
 			return restore.Journal{}, err
 		}
-		if document.Server == s.server && len(document.Entries) > len(longest.Entries) {
+		if document.Server == s.state.server && len(document.Entries) > len(longest.Entries) {
 			longest.Entries = document.Entries
 		}
 	}
@@ -124,8 +131,8 @@ func (s *State) ReadJournal(ctx context.Context, kind restore.Kind) (restore.Jou
 }
 
 // WriteJournal replaces the copy of the log of the journal's kind in every vault with the one of the sync server of s.
-func (s *State) WriteJournal(ctx context.Context, journal restore.Journal) error {
-	ids, err := s.listVaults(ctx)
+func (s *Account) WriteJournal(ctx context.Context, journal restore.Journal) error {
+	ids, err := s.state.listVaults(ctx)
 	if err != nil {
 		return err
 	}
@@ -135,7 +142,7 @@ func (s *State) WriteJournal(ctx context.Context, journal restore.Journal) error
 	}
 	kept := 0
 	for _, id := range ids {
-		isKept, err := s.writeCopy(ctx, id, getJournalFile(journal.Kind), journalDocument{Server: s.server, Entries: journal.Entries})
+		isKept, err := s.state.writeCopy(ctx, id, getJournalFile(journal.Kind), journalDocument{Server: s.state.server, Entries: journal.Entries})
 		if err != nil {
 			return err
 		}
@@ -156,15 +163,15 @@ type entrySightingsDocument struct {
 }
 
 // ReadEntrySightings returns the earliest time any vault holds for each entry, nil when no vault holds a copy.
-func (s *State) ReadEntrySightings(ctx context.Context) (map[string]int64, error) {
-	ids, err := s.listVaults(ctx)
+func (s *Account) ReadEntrySightings(ctx context.Context) (map[string]int64, error) {
+	ids, err := s.state.listVaults(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var merged map[string]int64
 	for _, id := range ids {
 		var document entrySightingsDocument
-		found, err := s.read(ctx, id, entrySightingsFile, &document)
+		found, err := s.state.read(ctx, id, entrySightingsFile, &document)
 		if err != nil {
 			return nil, err
 		}
@@ -185,14 +192,14 @@ func (s *State) ReadEntrySightings(ctx context.Context) (map[string]int64, error
 }
 
 // WriteEntrySightings replaces the copy of the sightings in every vault.
-func (s *State) WriteEntrySightings(ctx context.Context, seen map[string]int64) error {
-	ids, err := s.listVaults(ctx)
+func (s *Account) WriteEntrySightings(ctx context.Context, seen map[string]int64) error {
+	ids, err := s.state.listVaults(ctx)
 	if err != nil {
 		return err
 	}
 	kept := 0
 	for _, id := range ids {
-		isKept, err := s.writeCopy(ctx, id, entrySightingsFile, entrySightingsDocument{Seen: seen})
+		isKept, err := s.state.writeCopy(ctx, id, entrySightingsFile, entrySightingsDocument{Seen: seen})
 		if err != nil {
 			return err
 		}

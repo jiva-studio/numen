@@ -9,7 +9,6 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 )
 
@@ -93,7 +92,7 @@ func ListShareRootIDs(t *testing.T, c *synctest.Computer) [][]byte {
 
 // ForgedShareLog serves the share logs of the server with one byte of the signature of each last entry flipped.
 type ForgedShareLog struct {
-	*cloud.Cloud
+	*synctest.Cloud
 }
 
 func (f ForgedShareLog) GetShareLog(ctx context.Context, shareRootID []byte, sinceVersion uint64) (*syncv1.GetShareLogResponse, error) {
@@ -109,7 +108,7 @@ func (f ForgedShareLog) GetShareLog(ctx context.Context, shareRootID []byte, sin
 
 // ExtendedCatalog serves the catalog of the server with the entries after it, as a server that took them would.
 type ExtendedCatalog struct {
-	*cloud.Cloud
+	*synctest.Cloud
 
 	Extra []*syncv1.CatalogEntry
 }

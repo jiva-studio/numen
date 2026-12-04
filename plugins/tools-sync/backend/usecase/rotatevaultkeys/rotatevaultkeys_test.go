@@ -147,7 +147,7 @@ func TestExecute_AVaultAlreadyRotatedCostsNoCallToTheServer(t *testing.T) {
 }
 
 type forgedCatalog struct {
-	*cloud.Cloud
+	*synctest.Cloud
 
 	forge func(entries []*syncv1.CatalogEntry) []*syncv1.CatalogEntry
 }

@@ -49,14 +49,14 @@ func fileID(n int) []byte { return binary.BigEndian.AppendUint32(nil, uint32(n))
 
 func TestUpdateLink_TwoWritersLoseNoUpdate(t *testing.T) {
 	state, _, id := newStateWithCounter(t)
-	if err := state.WriteLink(t.Context(), id, vaultlink.Link{RemoteVaultID: "00"}); err != nil {
+	if err := hoststore.NewLinks(state).WriteLink(t.Context(), id, vaultlink.Link{RemoteVaultID: "00"}); err != nil {
 		t.Fatal(err)
 	}
 	const writers = 40
 	var group sync.WaitGroup
 	for n := range writers {
 		group.Go(func() {
-			err := state.UpdateLink(t.Context(), id, func(link *vaultlink.Link) error {
+			err := hoststore.NewLinks(state).UpdateLink(t.Context(), id, func(link *vaultlink.Link) error {
 				if n%2 == 0 {
 					link.AddRemoved(vaultlink.RemovedFile{FileID: fileID(n), Version: uint64(n + 1)})
 				} else {
@@ -71,7 +71,7 @@ func TestUpdateLink_TwoWritersLoseNoUpdate(t *testing.T) {
 	}
 	group.Wait()
 
-	link, err := state.ReadLink(t.Context(), id)
+	link, err := hoststore.NewLinks(state).ReadLink(t.Context(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +83,7 @@ func TestUpdateLink_TwoWritersLoseNoUpdate(t *testing.T) {
 func TestUpdateLink_ANotConnectedVaultIsRefused(t *testing.T) {
 	state, _, id := newStateWithCounter(t)
 
-	err := state.UpdateLink(t.Context(), id, func(*vaultlink.Link) error { return nil })
+	err := hoststore.NewLinks(state).UpdateLink(t.Context(), id, func(*vaultlink.Link) error { return nil })
 
 	if !errors.Is(err, vaultlink.ErrNotConnected) {
 		t.Errorf("err = %v, want ErrNotConnected", err)
@@ -93,20 +93,20 @@ func TestUpdateLink_ANotConnectedVaultIsRefused(t *testing.T) {
 func TestWriteLink_SkipsAnUnchangedLink(t *testing.T) {
 	state, writes, id := newStateWithCounter(t)
 	link := vaultlink.Link{RemoteVaultID: "00", ServerSeq: 4}
-	if err := state.WriteLink(t.Context(), id, link); err != nil {
+	if err := hoststore.NewLinks(state).WriteLink(t.Context(), id, link); err != nil {
 		t.Fatal(err)
 	}
-	read, err := state.ReadLink(t.Context(), id)
+	read, err := hoststore.NewLinks(state).ReadLink(t.Context(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
 	before := writes.Load()
 
-	if err := state.WriteLink(t.Context(), id, read); err != nil {
+	if err := hoststore.NewLinks(state).WriteLink(t.Context(), id, read); err != nil {
 		t.Fatal(err)
 	}
 	read.ServerSeq = 5
-	if err := state.WriteLink(t.Context(), id, read); err != nil {
+	if err := hoststore.NewLinks(state).WriteLink(t.Context(), id, read); err != nil {
 		t.Fatal(err)
 	}
 
@@ -121,7 +121,7 @@ func TestLockVault_AllowsOnePassAtATime(t *testing.T) {
 	var group sync.WaitGroup
 	for range 8 {
 		group.Go(func() {
-			unlock, err := state.LockVault(t.Context(), id)
+			unlock, err := hoststore.NewLinks(state).LockVault(t.Context(), id)
 			if err != nil {
 				t.Error(err)
 				return
@@ -142,7 +142,7 @@ func TestLockVault_AllowsOnePassAtATime(t *testing.T) {
 
 func TestLockVault_AWaitingPassStopsWithItsContext(t *testing.T) {
 	state, _, id := newStateWithCounter(t)
-	unlock, err := state.LockVault(t.Context(), id)
+	unlock, err := hoststore.NewLinks(state).LockVault(t.Context(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,25 +150,25 @@ func TestLockVault_AWaitingPassStopsWithItsContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 
-	if _, err := state.LockVault(ctx, id); err == nil {
+	if _, err := hoststore.NewLinks(state).LockVault(ctx, id); err == nil {
 		t.Error("a canceled wait got the vault")
 	}
 }
 
 func TestForgetVault_DeletesTheShareStatesOfTheVault(t *testing.T) {
 	state, _, id := newStateWithCounter(t)
-	if err := state.WriteLink(t.Context(), id, vaultlink.Link{RemoteVaultID: "00"}); err != nil {
+	if err := hoststore.NewLinks(state).WriteLink(t.Context(), id, vaultlink.Link{RemoteVaultID: "00"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := state.WriteShareStates(t.Context(), id, []share.Progress{{ShareRootID: "aa"}}); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := state.ForgetVault(t.Context(), id); err != nil {
+	if err := hoststore.NewProgress(state).WriteShareStates(t.Context(), id, []share.Progress{{ShareRootID: "aa"}}); err != nil {
 		t.Fatal(err)
 	}
 
-	states, err := state.ReadShareStates(t.Context(), id)
+	if err := hoststore.NewLinks(state).ForgetVault(t.Context(), id); err != nil {
+		t.Fatal(err)
+	}
+
+	states, err := hoststore.NewProgress(state).ReadShareStates(t.Context(), id)
 	if err != nil || len(states) != 0 {
 		t.Errorf("share states = %v, %v, want none after the vault is forgotten", states, err)
 	}

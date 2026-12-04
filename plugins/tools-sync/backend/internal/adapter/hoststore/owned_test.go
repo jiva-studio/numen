@@ -47,11 +47,11 @@ func TestWriteOwnedShares_KeepsASealedStateThatAnotherStateOpens(t *testing.T) {
 		}},
 		IsClosed: false,
 	}
-	if err := newState(first, second).WriteOwnedShares(t.Context(), []share.OwnedShare{sealOwnedShare(t, keys, shareID, position)}); err != nil {
+	if err := hoststore.NewAccount(newState(first, second)).WriteOwnedShares(t.Context(), []share.OwnedShare{sealOwnedShare(t, keys, shareID, position)}); err != nil {
 		t.Fatal(err)
 	}
 
-	rows, err := hoststore.New(synctest.Host{Root: first}).ReadOwnedShares(t.Context())
+	rows, err := hoststore.NewAccount(hoststore.New(synctest.Host{Root: first})).ReadOwnedShares(t.Context())
 	if err != nil || len(rows) != 1 || rows[0].Version != 4 || rows[0].ShareRootID != hex.EncodeToString(shareID) {
 		t.Fatalf("rows = %+v, error = %v, want the row of the share at version 4", rows, err)
 	}
@@ -80,15 +80,15 @@ func TestWriteOwnedShares_KeepsTheRowOfAHigherVersionAndTheRowsOfOtherShares(t *
 	state := newState(hosttest.CreateOnDisk(t, "first", nil))
 	food, books := bytes.Repeat([]byte{7}, 16), bytes.Repeat([]byte{8}, 16)
 	newer := sealOwnedShare(t, keys, food, share.OwnerPosition{Version: 6, HeadID: [32]byte{6}})
-	if err := state.WriteOwnedShares(t.Context(), []share.OwnedShare{newer, sealOwnedShare(t, keys, books, share.OwnerPosition{Version: 2})}); err != nil {
+	if err := hoststore.NewAccount(state).WriteOwnedShares(t.Context(), []share.OwnedShare{newer, sealOwnedShare(t, keys, books, share.OwnerPosition{Version: 2})}); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := state.WriteOwnedShares(t.Context(), []share.OwnedShare{sealOwnedShare(t, keys, food, share.OwnerPosition{Version: 5})}); err != nil {
+	if err := hoststore.NewAccount(state).WriteOwnedShares(t.Context(), []share.OwnedShare{sealOwnedShare(t, keys, food, share.OwnerPosition{Version: 5})}); err != nil {
 		t.Fatal(err)
 	}
 
-	rows, err := state.ReadOwnedShares(t.Context())
+	rows, err := hoststore.NewAccount(state).ReadOwnedShares(t.Context())
 	if err != nil || len(rows) != 2 {
 		t.Fatalf("rows = %+v, error = %v, want the rows of both shares", rows, err)
 	}

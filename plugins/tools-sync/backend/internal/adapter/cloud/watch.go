@@ -13,9 +13,20 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
+// WatchAPI is the stream of change hints of the sync server.
+type WatchAPI struct {
+	session credentials
+	watch   *syncclient.WatchClient
+}
+
+// NewWatchAPI returns the hints of the server of the config, over its stream client.
+func NewWatchAPI(cfg Config) *WatchAPI {
+	return &WatchAPI{session: newCredentials(cfg), watch: syncclient.NewWatchClient(cfg.Address, cfg.Stream, cfg.Token)}
+}
+
 // Watch opens the stream of change hints. An open the server refuses for want of a session signs in again once.
-func (c *Cloud) Watch(ctx context.Context) (ports.Watch, error) {
-	stream, err := call(ctx, c, func() (*syncclient.WatchStream, error) { return c.watch.WatchChanges(ctx) })
+func (c *WatchAPI) Watch(ctx context.Context) (ports.Watch, error) {
+	stream, err := call(ctx, c.session, func() (*syncclient.WatchStream, error) { return c.watch.WatchChanges(ctx) })
 	if err != nil {
 		return nil, err
 	}

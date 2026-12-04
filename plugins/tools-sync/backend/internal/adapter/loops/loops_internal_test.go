@@ -38,46 +38,6 @@ func TestNewRandom_ReadsBytes(t *testing.T) {
 	}
 }
 
-func TestInterval_InitialFallbackBoundsAndReset(t *testing.T) {
-	t.Parallel()
-	interval := NewInterval(30)
-	if got := interval.Get(); got != 30*time.Second {
-		t.Fatalf("initial Get() = %v, want 30s", got)
-	}
-
-	interval.Set("1")
-	if got := interval.Get(); got != time.Second {
-		t.Errorf("after Set(1), Get() = %v, want 1s", got)
-	}
-
-	interval.Set("0")
-	if got := interval.Get(); got != 30*time.Second {
-		t.Errorf("after Set(0), Get() = %v, want fallback 30s", got)
-	}
-
-	interval.Set("5")
-	interval.Set("not-a-number")
-	if got := interval.Get(); got != 30*time.Second {
-		t.Errorf("after Set(invalid), Get() = %v, want fallback 30s", got)
-	}
-
-	interval.Set("5")
-	interval.Set("-3")
-	if got := interval.Get(); got != 30*time.Second {
-		t.Errorf("after Set(-3), Get() = %v, want fallback 30s", got)
-	}
-
-	interval.Set("9223372036")
-	if got := interval.Get(); got != 9223372036*time.Second {
-		t.Errorf("after Set(max), Get() = %v, want 9223372036s", got)
-	}
-
-	interval.Set("9223372037")
-	if got := interval.Get(); got != 30*time.Second {
-		t.Errorf("after Set(max+1), Get() = %v, want fallback 30s", got)
-	}
-}
-
 func TestWakes_DeliversAndDropsWhenFull(t *testing.T) {
 	t.Parallel()
 	wakes := NewWakes(1)

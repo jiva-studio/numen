@@ -71,13 +71,13 @@ func (c *stepClock) Wait(ctx context.Context, d time.Duration) error {
 	return ctx.Err()
 }
 
-func newStorageCloud(t *testing.T, statuses ...int) (*cloud.Cloud, *bucket, *stepClock, string) {
+func newStorageCloud(t *testing.T, statuses ...int) (*synctest.Cloud, *bucket, *stepClock, string) {
 	t.Helper()
 	storage := &bucket{t: t, statuses: statuses}
 	server := httptest.NewServer(storage)
 	t.Cleanup(server.Close)
 	clock := &stepClock{now: synctest.GetStart()}
-	c := cloud.New(cloud.Config{Address: server.URL, StorageTimeout: time.Minute, Now: clock.Now, Clock: clock, Jitter: synctest.NewJitter(1)})
+	c := synctest.NewCloudFor(cloud.Config{Address: server.URL, StorageTimeout: time.Minute, Now: clock.Now, Clock: clock, Jitter: synctest.NewJitter(1)})
 	return c, storage, clock, server.URL + "/blob"
 }
 
