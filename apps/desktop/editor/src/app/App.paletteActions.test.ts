@@ -59,7 +59,7 @@ describe('the actions that create a note, chosen on the window', () => {
 
     expect(requests.made).toStrictEqual(['Entropy'])
     expect(window.findComponent(Palette).props('isOpen')).toBe(false)
-    expect(window.findComponent(Palette).props('crumb')).toBe('')
+    expect(window.findComponent(Palette).props('words')?.crumb).toBe('')
   })
 
   it('makes no note on the choice of an action that is no command of the row', async () => {

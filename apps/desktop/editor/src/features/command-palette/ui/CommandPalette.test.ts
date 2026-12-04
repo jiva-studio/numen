@@ -422,8 +422,7 @@ describe('a question of a plugin', () => {
     await flushPromises()
 
     const palette = field.findComponent(Palette)
-    expect(palette.props('placeholder')).toBe('Search')
-    expect(palette.props('heading')).toBe('Level')
+    expect(palette.props('words')).toMatchObject({ placeholder: 'Search', heading: 'Level' })
     expect(palette.props('groups')?.[0]?.items.map((one) => one.id)).toEqual(['high'])
 
     await choose('high', 'high')
@@ -452,8 +451,7 @@ describe('a text question of a plugin', () => {
     const palette = field.findComponent(Palette)
     expect(palette.props()).toMatchObject({
       modelValue: 'Meeting 2',
-      placeholder: 'Kickoff · Name',
-      heading: 'Kickoff · Name',
+      words: { placeholder: 'Kickoff · Name', heading: 'Kickoff · Name' },
       groups: [],
     })
 

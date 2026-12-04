@@ -2,5 +2,6 @@
 export { default as Palette } from './ui/Palette.vue'
 export { getCommandKeyChord } from './lib/keys'
 export type { ActionWords } from './lib/actions'
+export type { PaletteWords } from './lib/words'
 export type { PaletteGroup, PaletteItem } from './lib/item'
 export type { PaletteMultiProps } from './lib/multi'

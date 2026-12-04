@@ -209,9 +209,11 @@ function onRunCommand(
     <SearchableListPopup
       v-if="isListOpen"
       v-bind="popup"
-      :label="TITLE_BAR_WORDS.switcher"
-      :placeholder="TITLE_BAR_WORDS.search"
-      :empty-text="TITLE_BAR_WORDS.nothing"
+      :words="{
+        label: TITLE_BAR_WORDS.switcher,
+        placeholder: TITLE_BAR_WORDS.search,
+        empty: TITLE_BAR_WORDS.nothing,
+      }"
       :from="trigger"
       @select="select"
       @close="close"

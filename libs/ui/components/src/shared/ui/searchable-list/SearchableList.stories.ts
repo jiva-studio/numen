@@ -74,9 +74,7 @@ const meta: Meta<Knobs> = {
         <SearchableList
           v-model="current"
           :items="args.items"
-          :label="args.label"
-          :placeholder="args.placeholder"
-          :empty-text="args.emptyText"
+          :words="{ label: args.label, placeholder: args.placeholder, empty: args.emptyText }"
           :max-rows="args.maxRows"
           :is-pending="args.isPending"
           :is-filtered="args.isFiltered"
@@ -161,7 +159,7 @@ export const FollowsTheItemInForce: Story = {
     template: `
       <div class="numen" style="padding:2rem;inline-size:22rem;background:var(--numen-surface);color:var(--numen-ink)">
         <button type="button" @click="current = 'shelf-49'">Go to shelf 50</button>
-        <SearchableList v-model="current" :items="items" label="Shelves" placeholder="Search shelves" />
+        <SearchableList v-model="current" :items="items" :words="{ label: 'Shelves', placeholder: 'Search shelves' }" />
       </div>
     `,
   }),
@@ -250,8 +248,7 @@ export const Popup: Story = {
     template: `
       <SearchableListPopup
         :items="args.items"
-        :label="args.label"
-        :placeholder="args.placeholder"
+        :words="{ label: args.label, placeholder: args.placeholder }"
         :at="{ x: 24, y: 24 }"
         :asking="240"
         @select="args.onSelect"
@@ -288,7 +285,7 @@ export const ClosesFromItsTrigger: Story = {
       <SearchableListPopup
         v-if="isOpen"
         :items="args.items"
-        :label="args.label"
+        :words="{ label: args.label }"
         :at="{ x: 24, y: 64 }"
         :from="trigger"
         @select="onClose"

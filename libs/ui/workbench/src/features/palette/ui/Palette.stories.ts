@@ -18,6 +18,7 @@ import { ARABIC, DEVANAGARI, GRAPHEMES, LONG, RUSSIAN } from '@/shared/fixtures/
 interface Knobs {
   groups: readonly PaletteGroup[]
   placeholder: string
+  heading?: string
   crumb: string
   step: string
   opensOn: string
@@ -147,11 +148,9 @@ const renderOverWindow = (args: Knobs) => ({
         v-model="typed"
         :groups="args.groups"
         :is-open="open"
-        :placeholder="args.placeholder"
-        :crumb="args.crumb"
+        :words="{ placeholder: args.placeholder, heading: args.heading, crumb: args.crumb, name: args.name }"
         :step="args.step"
         :opens-on="args.opensOn"
-        :name="args.name"
         @choose="args.onChoose"
         @light="args.onLight"
         @back="args.onBack"
@@ -882,8 +881,7 @@ export const Steps: Story = {
           :groups="step === 'find' ? [NAMED] : []"
           :is-open="open"
           :step="step"
-          :crumb="crumb"
-          :placeholder="step === 'find' ? 'Search' : 'The new name'"
+          :words="{ crumb, placeholder: step === 'find' ? 'Search' : 'The new name' }"
           @choose="choose"
           @back="goBack"
           @dismiss="args.onDismiss"
