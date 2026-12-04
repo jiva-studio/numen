@@ -3,13 +3,14 @@
  * loaded them, then wraps lines and numbers them as they say, and follows a change in an editor
  * that is open. The context is the one a window gives; the editors are the real ones.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import type { Component } from 'vue'
+import { ref, type Component } from 'vue'
 import { EditorView } from '@codemirror/view'
 import {
   NOTE_EDITOR,
   type HostServices,
+  type NoteTabState,
   type PluginContext,
   type ViewRegistration,
 } from '@numen/plugin-sdk'
@@ -21,11 +22,6 @@ let wrapper: VueWrapper | null = null
 afterEach(() => {
   wrapper?.unmount()
   wrapper = null
-})
-
-const createNotes = () => ({
-  read: vi.fn(() => Promise.resolve({ body: 'A bell over the door.\n' })),
-  write: vi.fn(() => Promise.resolve()),
 })
 
 const findEditor = (): EditorView | null => {
@@ -165,17 +161,25 @@ describe('the editor of a note tab', () => {
 })
 
 describe('the editor of the note-editor view', () => {
-  const register = (notes = createNotes()) => {
+  const register = () => {
     const settings = createEditorSettingsContext(undefined)
-    activate(settings.context, { vault: { notes }, ui: {} } as unknown as HostServices)
+    activate(settings.context, { vault: {}, ui: {} } as unknown as HostServices)
     const view = settings.views.find((one) => one.capability === NOTE_EDITOR)
     if (!view) throw new Error('no note-editor view registered')
-    return { ...settings, view, notes }
+    return { ...settings, view }
   }
 
   const open = async (view: ViewRegistration) => {
+    const state: NoteTabState = {
+      path: 'Shed.md',
+      body: ref('A bell over the door.\n'),
+      isLoading: ref(false),
+      errorMessage: ref(''),
+      updateBody: () => undefined,
+      save: () => undefined,
+    }
     wrapper = mount(view.component as Component, {
-      props: { context: { path: 'Shed.md' } },
+      props: { context: { path: 'Shed.md' }, state },
       attachTo: document.body,
     })
     await flushPromises()

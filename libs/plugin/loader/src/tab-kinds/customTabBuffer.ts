@@ -1,5 +1,5 @@
 /**
- * The state of a plugin's note tab bound to the window's store of open notes.
+ * The state of a plugin's note tab, and of a view of NOTE_EDITOR, bound to the window's store of open notes.
  *
  * The store writes after typing settles, against the file the tab last read. A file that changed on
  * disk under unsaved text pauses the saving until the person keeps their text or takes the file's;
@@ -7,7 +7,7 @@
  */
 import { computed, onScopeDispose, shallowReactive, watch } from 'vue'
 import type { Manifest } from '@numen/core-client'
-import type { EditorHandle } from '@numen/plugin-sdk'
+import type { EditorHandle, NoteTabState } from '@numen/plugin-sdk'
 import { extractFilename, stripMarkdownExtension } from './pane/pluginView'
 import { createLineReveal } from './customTabReveal'
 import type { NoteBuffer, TabKindHost } from './noteHost'
@@ -87,12 +87,14 @@ async function reloadNote(buffer: NoteBuffer, id: string, nextPath: string): Pro
 }
 
 /**
- * Opens the note at `targetPath` in the store under the tab id, and closes it there when the tab's
- * scope ends. The store writes what is unsaved before it lets the note go.
+ * Opens the note at `targetPath` in the store under `id` and closes it there when the scope ends;
+ * the store writes what is unsaved before it lets the note go. Answers the note as the store holds
+ * it and the parts of a NoteTabState read from it, with links resolved from the path `getPath` gives.
  */
-export function createBufferedNoteState(
+function openStoredNote(
   { targetPath, id, buffer }: BufferedNoteTarget,
-  options: BufferedNoteOptions,
+  deps: LinkDeps | undefined,
+  getPath: () => string,
 ) {
   buffer.open(id, targetPath)
   onScopeDispose(() => {
@@ -102,20 +104,12 @@ export function createBufferedNoteState(
   const note = computed(() => buffer.getOpenNote(id))
   const lines = createLineReveal(() => note.value.state !== 'loading')
 
-  const state = shallowReactive({
-    at: targetPath,
-    path: targetPath,
-    pluginId: options.pluginId,
-    title: options.title || getDefaultName(targetPath),
-    note: computed((): { path: string; body: string } => ({
-      path: note.value.path || state.path,
-      body: note.value.body,
-    })),
+  const parts = {
     body: computed(() => note.value.body),
     isLoading: computed(() => note.value.state === 'loading'),
     errorMessage: computed(() => buffer.getErrorMessage(id)),
-    wikilinks: createWikilinks(options.deps, (): string => state.path),
-    followLink: createLinkFollower(options.deps, (): string => state.path),
+    wikilinks: createWikilinks(deps, getPath),
+    followLink: createLinkFollower(deps, getPath),
     fileConflict: computed(() => getFileConflict(note.value.state)),
     isReadOnly: computed(() => note.value.isReadOnly === true),
     keepMine: () => buffer.keep(id),
@@ -127,6 +121,28 @@ export function createBufferedNoteState(
     measure: lines.measure,
     updateBody: (body: string) => buffer.setBody(id, body),
     save: () => buffer.save(id),
+  }
+  return { note, parts }
+}
+
+/**
+ * The state of a plugin's note tab: the note at `targetPath`, held in the store under the tab id
+ * while the tab's scope lasts, followed to a new path when its file is renamed.
+ */
+export function createBufferedNoteState(target: BufferedNoteTarget, options: BufferedNoteOptions) {
+  const { targetPath, id, buffer } = target
+  const { note, parts } = openStoredNote(target, options.deps, (): string => state.path)
+
+  const state = shallowReactive({
+    at: targetPath,
+    path: targetPath,
+    pluginId: options.pluginId,
+    title: options.title || getDefaultName(targetPath),
+    note: computed((): { path: string; body: string } => ({
+      path: note.value.path || state.path,
+      body: note.value.body,
+    })),
+    ...parts,
     navigate: (nextPath: string, nextTitle?: string): void => {
       if (!nextPath || nextPath === state.path) return
       const back = { path: state.path, title: state.title }
@@ -149,6 +165,27 @@ export function createBufferedNoteState(
     () => note.value.path,
     (moved) => {
       if (moved && moved !== state.path) setPath(moved)
+    },
+  )
+
+  return state
+}
+
+/**
+ * The state of a view of NOTE_EDITOR: the note at `targetPath`, held in the store under `id` while
+ * the scope lasts, followed to a new path when its file is renamed.
+ */
+export function createNoteEditorViewState(
+  target: BufferedNoteTarget,
+  deps: LinkDeps | undefined,
+): NoteTabState {
+  const { note, parts } = openStoredNote(target, deps, (): string => state.path)
+  const state = shallowReactive({ path: target.targetPath, ...parts })
+
+  watch(
+    () => note.value.path,
+    (moved) => {
+      if (moved) state.path = moved
     },
   )
 

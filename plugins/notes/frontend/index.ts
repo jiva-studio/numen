@@ -22,7 +22,7 @@ export function activate(plugin: PluginContext, host: HostServices): void {
     icon: createNamedIcon('file-text'),
   })
 
-  if (host.vault.notes) plugin.register.view(createNoteEditorView(host.vault.notes, environment))
+  plugin.register.view(createNoteEditorView(environment))
 }
 
 export function deactivate(): void {

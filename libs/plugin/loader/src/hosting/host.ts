@@ -10,6 +10,7 @@ import { createSlotRegistry } from '../slots'
 import { createSlotViewRegistry } from '../slot-views'
 import { createPluginStyles, type PluginStyles } from '../styles'
 import { createViewRegistry } from '../views'
+import { createViewStateFactory } from './noteEditorViewState'
 import type { PluginParts } from '../host'
 import { createPluginParts } from '../plugin-context'
 import { isNoteEditorKind } from '../tab-kinds'
@@ -276,7 +277,11 @@ export function createPluginHost(windowDeps: PluginHostDeps): PluginHost {
     requestPlugin: (pluginId) => requestPluginStart(deps, pluginId),
   })
   const contextHost = createHostContextBridge(deps, registry, {
-    views: createViewRegistry({ ...deps.plugins, styles }),
+    views: createViewRegistry({
+      ...deps.plugins,
+      styles,
+      createViewState: createViewStateFactory(deps),
+    }),
     drops: createDropRegistry(deps.plugins),
     editorExtensions: createEditorExtensionRegistry({
       reportError: (pluginId, error) => reportError(deps, pluginId, error),
