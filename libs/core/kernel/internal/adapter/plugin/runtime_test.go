@@ -60,9 +60,9 @@ func newRuntimeCatalog() *fakeCatalog {
 }
 
 func newRuntimeRequirements(dir string) []manifest.DependencyRequirement {
-	return manifest.Manifest{Dependencies: []manifest.DependencyRequirement{
+	return manifest.Dependencies{
 		{ID: sampleRuntime, Kind: manifest.DependencyKindRuntime},
-	}}.GetDependencyRequirements(dir, nil)
+	}.GetRequirements(nil, dir, nil)
 }
 
 func TestThePluginEnvironmentCarriesTheRuntime(t *testing.T) {
@@ -120,7 +120,8 @@ func TestADeclaredDependencyInjectsItsEnvironment(t *testing.T) {
 	}})
 	manifest := manifest.Manifest{Dependencies: []manifest.DependencyRequirement{{ID: "whisper", Kind: manifest.DependencyKindDataset}}}
 
-	vars, err := host.Supervision.Processes.GetLaunchVars(t.Context(), "md.numen.a", manifest.GetDependencyRequirements("/plugins/a", nil), host.Management.Mode.GetVaultPath(), 5, "t")
+	requirements := manifest.Dependencies.GetRequirements(manifest.Settings, "/plugins/a", nil)
+	vars, err := host.Supervision.Processes.GetLaunchVars(t.Context(), "md.numen.a", requirements, host.Management.Mode.GetVaultPath(), 5, "t")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,7 +192,8 @@ func TestALaunchedPluginIsGivenThePlannedPathOfAMissingDependency(t *testing.T) 
 	host.Supervision.Dependencies.Replace(catalog)
 	declared := manifest.Manifest{Dependencies: []manifest.DependencyRequirement{{ID: "whisper", Kind: manifest.DependencyKindDataset}}}
 
-	vars, err := host.Supervision.Processes.GetLaunchVars(t.Context(), "md.numen.a", declared.GetDependencyRequirements("/plugins/a", nil), host.Management.Mode.GetVaultPath(), 5, "t")
+	requirements := declared.Dependencies.GetRequirements(declared.Settings, "/plugins/a", nil)
+	vars, err := host.Supervision.Processes.GetLaunchVars(t.Context(), "md.numen.a", requirements, host.Management.Mode.GetVaultPath(), 5, "t")
 
 	if err != nil {
 		t.Fatal(err)

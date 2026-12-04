@@ -1,4 +1,4 @@
-package manifestjson_test
+package manifestjson
 
 import (
 	"encoding/json"
@@ -13,7 +13,6 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
-	"github.com/jiva-studio/numen/libs/plugin/catalog/manifestjson"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
@@ -156,7 +155,7 @@ func collectSetInMessage(message protoreflect.Message, present map[string]bool) 
 }
 
 func TestTheSampleManifestIsReadWithEveryFieldMapped(t *testing.T) {
-	m, err := manifestjson.Decode([]byte(everyFieldManifest))
+	m, err := decode([]byte(everyFieldManifest))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +184,7 @@ func TestTheSampleManifestIsReadWithEveryFieldMapped(t *testing.T) {
 	if m.Contributes.TabKinds[0].Rank != domain.RankAlternate {
 		t.Errorf("tabKind rank = %q", m.Contributes.TabKinds[0].Rank)
 	}
-	defaultRankManifest, err := manifestjson.Decode([]byte(`{"contributes":{"tabKinds":[{"kind":"a"}],"noteTypes":[{"type":"link"}]}}`))
+	defaultRankManifest, err := decode([]byte(`{"contributes":{"tabKinds":[{"kind":"a"}],"noteTypes":[{"type":"link"}]}}`))
 	if err != nil || defaultRankManifest.Contributes.TabKinds[0].Rank != domain.RankDefault || defaultRankManifest.Contributes.NoteTypes[0].Headings != nil {
 		t.Errorf("defaults = %+v, %v", defaultRankManifest.Contributes, err)
 	}
@@ -233,7 +232,7 @@ func isUnmappedByDesign(name string) bool {
 }
 
 func TestOnlyTheJSONNameOfAFieldIsRead(t *testing.T) {
-	m, err := manifestjson.Decode([]byte(`{"id":"a.b","activation_events":[{"event":"on-edit"}],"settings_views":[{"id":"v"}]}`))
+	m, err := decode([]byte(`{"id":"a.b","activation_events":[{"event":"on-edit"}],"settings_views":[{"id":"v"}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -244,7 +243,7 @@ func TestOnlyTheJSONNameOfAFieldIsRead(t *testing.T) {
 }
 
 func TestARepeatedKeyResolvesToItsLastValue(t *testing.T) {
-	m, err := manifestjson.Decode([]byte(`{"id":"a.b","description":"first","description":"last"}`))
+	m, err := decode([]byte(`{"id":"a.b","description":"first","description":"last"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -255,91 +254,91 @@ func TestARepeatedKeyResolvesToItsLastValue(t *testing.T) {
 }
 
 func TestDataAfterTheManifestIsRefused(t *testing.T) {
-	if _, err := manifestjson.Decode([]byte(`{"id":"a.b"} {"id":"c.d"}`)); err == nil || !strings.Contains(err.Error(), "unexpected data after the manifest") {
+	if _, err := decode([]byte(`{"id":"a.b"} {"id":"c.d"}`)); err == nil || !strings.Contains(err.Error(), "unexpected data after the manifest") {
 		t.Errorf("data after the manifest error = %v", err)
 	}
 	var syntaxErr *json.SyntaxError
-	if _, err := manifestjson.Decode([]byte(`{invalid}`)); !errors.As(err, &syntaxErr) {
+	if _, err := decode([]byte(`{invalid}`)); !errors.As(err, &syntaxErr) {
 		t.Errorf("expected json.SyntaxError from Decode, got %v", err)
 	}
-	if _, err := manifestjson.Read(strings.NewReader(`{invalid}`)); !errors.As(err, &syntaxErr) || !strings.Contains(err.Error(), "decode manifest:") {
+	if _, err := Read(strings.NewReader(`{invalid}`)); !errors.As(err, &syntaxErr) || !strings.Contains(err.Error(), "decode manifest:") {
 		t.Errorf("expected wrapped json.SyntaxError from Read, got %v", err)
 	}
 	readErr := errors.New("read failed")
-	if _, err := manifestjson.Read(iotest.ErrReader(readErr)); !errors.Is(err, readErr) {
+	if _, err := Read(iotest.ErrReader(readErr)); !errors.Is(err, readErr) {
 		t.Errorf("expected wrapped reader error from Read, got %v", err)
 	}
 }
 
 func TestAnOptionOfNoValueShapeIsRefused(t *testing.T) {
-	if _, err := manifestjson.Decode(
+	if _, err := decode(
 		[]byte(`{"settings":[{"key":"k","options":[1]}]}`),
 	); err == nil || !strings.Contains(err.Error(), `setting "k"`) ||
 		!strings.Contains(err.Error(), "options must be a list") || errors.Unwrap(err) == nil {
 		t.Errorf("a number was accepted as an option: %v", err)
 	}
-	_, objOptErr := manifestjson.Decode([]byte(`{"settings":[{"key":"k","options":[{"value":1}]}]}`))
+	_, objOptErr := decode([]byte(`{"settings":[{"key":"k","options":[{"value":1}]}]}`))
 	type multiUnwrap interface{ Unwrap() []error }
 	innerMulti, hasMulti := errors.Unwrap(objOptErr).(multiUnwrap)
 	if objOptErr == nil || !strings.Contains(objOptErr.Error(), "options must be a list") || !hasMulti || len(innerMulti.Unwrap()) != 2 {
 		t.Errorf("an option with numeric value was accepted or not doubly wrapped: %v", objOptErr)
 	}
-	if _, err := manifestjson.Decode(
+	if _, err := decode(
 		[]byte(`{"settings":[{"key":"k","optionsBy":{"setting":"p","options":{"a":[1]}}}]}`),
 	); err == nil || !strings.Contains(err.Error(), `setting "k"`) ||
 		!strings.Contains(err.Error(), `options under "a"`) || errors.Unwrap(errors.Unwrap(err)) == nil {
 		t.Errorf("an invalid optionsBy option was accepted: %v", err)
 	}
-	if _, err := manifestjson.Decode(
+	if _, err := decode(
 		[]byte(`{"contributes":{"noteTypes":[{"type":"link","headings":["bad"]}]}}`),
 	); err == nil ||
 		!strings.Contains(err.Error(), `note type "link"`) || errors.Unwrap(err) == nil {
 		t.Errorf("a string heading was accepted: %v", err)
 	}
-	if _, err := manifestjson.Decode(
+	if _, err := decode(
 		[]byte(`{"contributes":{"noteTypes":[{"type":"link","headings":[1.5]}]}}`),
 	); err == nil ||
 		!strings.Contains(err.Error(), `note type "link"`) {
 		t.Errorf("a fractional heading was accepted: %v", err)
 	}
-	if _, err := manifestjson.Decode(
+	if _, err := decode(
 		[]byte(`{"contributes":{"connectionTypes":[{"id":"x","fields":[{"key":"f","options":[1]}]}]}}`),
 	); err == nil || !strings.Contains(err.Error(), `connection type "x"`) || !strings.Contains(err.Error(), `field "f"`) ||
 		errors.Unwrap(errors.Unwrap(err)) == nil {
 		t.Errorf("an invalid connection field option was accepted: %v", err)
 	}
-	if _, err := manifestjson.Decode(
+	if _, err := decode(
 		[]byte(`{"contributes":{"connectionTypes":[{"id":"x","rowFields":[{"key":"r","options":[1]}]}]}}`),
 	); err == nil || !strings.Contains(err.Error(), `connection type "x": row field "r"`) ||
 		errors.Unwrap(errors.Unwrap(err)) == nil {
 		t.Errorf("an invalid connection rowField option was accepted: %v", err)
 	}
-	if _, err := manifestjson.Decode(
+	if _, err := decode(
 		[]byte(`{"contributes":{"slots":[{"slot":"a"},{"slot":"b","order":"1"}]}}`),
 	); !errors.Is(err, manifest.ErrInvalidSlotEntry) || errors.Unwrap(err) == nil {
 		t.Errorf("string slot order error = %v, want ErrInvalidSlotEntry", err)
 	}
-	m, err := manifestjson.Decode([]byte(`{"contributes":{"noteTypes":[{"type":"link","headings":[]}]}}`))
+	m, err := decode([]byte(`{"contributes":{"noteTypes":[{"type":"link","headings":[]}]}}`))
 	if err != nil || len(m.Contributes.NoteTypes) != 1 || m.Contributes.NoteTypes[0].Headings == nil || len(*m.Contributes.NoteTypes[0].Headings) != 0 {
 		t.Errorf("empty headings = %+v, %v", m.Contributes.NoteTypes, err)
 	}
 }
 
 func TestANumberOutsideTheRangeOfAFieldIsRefused(t *testing.T) {
-	_, err := manifestjson.Decode([]byte(`{"protocol":4294967296}`))
+	_, err := decode([]byte(`{"protocol":4294967296}`))
 	if err == nil {
 		t.Error("a limit that overflows was accepted")
 	}
 }
 
 func TestAKeyOfTheWrongTypeIsRefused(t *testing.T) {
-	if _, err := manifestjson.Decode([]byte(`{"id":"a.b","contributes":{"readers":"markdown"}}`)); err == nil {
+	if _, err := decode([]byte(`{"id":"a.b","contributes":{"readers":"markdown"}}`)); err == nil {
 		t.Error("a string was accepted as a list of readers")
 	}
 }
 
 func TestKeysTheSchemaDoesNotNameAreReportedAsWarnings(t *testing.T) {
-	m, err := manifestjson.Decode([]byte(`{"id":"a.b","unrelated":{},"contributes":{"tabKinds":[{"kind":"k","title":"K","shape":1}],
+	m, err := decode([]byte(`{"id":"a.b","unrelated":{},"contributes":{"tabKinds":[{"kind":"k","title":"K","shape":1}],
 		"extra":true},"settings":[{"key":"s","type":"enum","title":"S","default":{"nested":1},"options":["a",{"value":"b","hint":"h"}],
 		"optionsBy":{"setting":"s","options":{"a":[{"value":"x","hint":"h"}]}}}]}`))
 	if err != nil {
@@ -358,7 +357,7 @@ func TestKeysTheSchemaDoesNotNameAreReportedAsWarnings(t *testing.T) {
 }
 
 func TestAManifestWithOnlyKnownKeysHasNoWarnings(t *testing.T) {
-	m, err := manifestjson.Decode([]byte(everyFieldManifest))
+	m, err := decode([]byte(everyFieldManifest))
 	if err != nil {
 		t.Fatal(err)
 	}

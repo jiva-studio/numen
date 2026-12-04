@@ -22,7 +22,7 @@ func TestAPermissionToUseConnectionsNamesItsOperations(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got := m.ListConnectionsUse(); !slices.Equal(got, []string{"llm.chat", "llm.profile"}) {
+	if got := m.Permissions.ListConnectionsUse(); !slices.Equal(got, []string{"llm.chat", "llm.profile"}) {
 		t.Errorf("ListConnectionsUse() = %v, want [llm.chat llm.profile]", got)
 	}
 }

@@ -62,7 +62,7 @@ func NewEntry(source string, state State, m manifest.Manifest) Entry {
 		Contributes:     m.Contributes,
 		Source:          source,
 		State:           state,
-		Requirements:    m.GetRequirements(),
+		Requirements:    manifest.NewRequirements(m.Targets, m.Protocol),
 		Incompatibility: nil,
 		Warnings:        slices.Clone(m.Warnings),
 	}

@@ -46,11 +46,11 @@ func readTestManifest(t *testing.T) Manifest {
 // Options read from plain values and from objects alike.
 func TestOptionsAreReadFromValuesAndFromObjects(t *testing.T) {
 	m := readTestManifest(t)
-	provider, _ := m.GetSetting("provider")
+	provider, _ := m.Settings.Get("provider")
 	if got := provider.Options[1]; got.Value != "remote" || got.GetTitle() != "remote" {
 		t.Errorf("provider option = %+v, want the value remote as its own title", got)
 	}
-	model, _ := m.GetSetting("model")
+	model, _ := m.Settings.Get("model")
 	if got := model.Options[1]; got.Value != "small" || got.GetTitle() != "Small" || !slices.Equal(got.Dependencies, []string{"small-weights"}) {
 		t.Errorf("model option = %+v", got)
 	}
@@ -71,7 +71,7 @@ func TestASettingWhoseOptionsFollowAnotherFallsBackToTheirFirst(t *testing.T) {
 		"a value no model has":      {map[string]any{"language": "xx"}, "auto"},
 		"a value of the wrong type": {map[string]any{"language": 3.0}, "auto"},
 	} {
-		if got := m.ResolveSettings(tc.stored)["language"]; got != tc.want {
+		if got := m.Settings.Resolve(tc.stored)["language"]; got != tc.want {
 			t.Errorf("%s: language = %v, want %s", name, got, tc.want)
 		}
 	}
@@ -105,7 +105,7 @@ func TestResolveSettings_OptionsByFollowsProvider(t *testing.T) {
 		"custom model under local":     {map[string]any{"provider": "local", "model": "org/custom-onnx"}, "org/custom-onnx"},
 		"empty model under local":      {map[string]any{"provider": "local", "model": ""}, "Xenova/bge-m3"},
 	} {
-		if got := m.ResolveSettings(tc.stored)["model"]; got != tc.want {
+		if got := m.Settings.Resolve(tc.stored)["model"]; got != tc.want {
 			t.Errorf("%s: model = %v, want %s", name, got, tc.want)
 		}
 	}
@@ -115,7 +115,7 @@ func TestResolveSettings_OptionsByFollowsProvider(t *testing.T) {
 func TestASettingWhoseConditionFailsIsLeftOut(t *testing.T) {
 	m := readTestManifest(t)
 	stored := map[string]any{"url": "https://mine.example.org", "enabled": true}
-	values := m.ResolveSettings(stored)
+	values := m.Settings.Resolve(stored)
 	if _, ok := values["url"]; ok {
 		t.Errorf("url is passed under the local provider: %v", values)
 	}
@@ -129,7 +129,7 @@ func TestASettingWhoseConditionFailsIsLeftOut(t *testing.T) {
 		t.Errorf("the stored value changed: %v", stored)
 	}
 	stored["provider"] = "remote"
-	if got := m.ResolveSettings(stored)["url"]; got != "https://mine.example.org" {
+	if got := m.Settings.Resolve(stored)["url"]; got != "https://mine.example.org" {
 		t.Errorf("url under the remote provider = %v", got)
 	}
 }
@@ -146,7 +146,7 @@ func TestTheDependenciesOfTheChosenOptionAreRequired(t *testing.T) {
 			stored["model"] = model
 		}
 		var got []string
-		for _, req := range m.GetDependencyRequirements("/p", m.ResolveSettings(stored)) {
+		for _, req := range m.Dependencies.GetRequirements(m.Settings, "/p", m.Settings.Resolve(stored)) {
 			if req.PluginDir != "/p" {
 				t.Errorf("PluginDir = %q, want /p", req.PluginDir)
 			}
@@ -211,7 +211,7 @@ func TestSettingAndManifestValidationEdgeCases(t *testing.T) {
 	}
 
 	m := readTestManifest(t)
-	if got := m.ResolveSettings(nil); got["provider"] != "local" {
+	if got := m.Settings.Resolve(nil); got["provider"] != "local" {
 		t.Errorf("ResolveSettings(nil) = %v", got)
 	}
 
@@ -226,7 +226,7 @@ func TestSettingAndManifestValidationEdgeCases(t *testing.T) {
 		},
 		Dependencies: []DependencyRequirement{{ID: "dep1", Kind: DependencyKindDataset}},
 	}
-	resolved := emptyOptsManifest.ResolveSettings(map[string]any{"model": "m1"})
+	resolved := emptyOptsManifest.Settings.Resolve(map[string]any{"model": "m1"})
 	if _, ok := resolved["model"]; ok {
 		t.Errorf("expected stale model from another group to be deleted when active group has no options and no default: %v", resolved)
 	}
@@ -239,13 +239,13 @@ func TestSettingAndManifestValidationEdgeCases(t *testing.T) {
 			}},
 		},
 	}
-	if got := emptyOptsWithDefault.ResolveSettings(nil)["model"]; got != "fallback" {
+	if got := emptyOptsWithDefault.Settings.Resolve(nil)["model"]; got != "fallback" {
 		t.Errorf("expected fallback default when active group has no options, got %v", got)
 	}
-	if reqs := emptyOptsManifest.GetDependencyRequirements("/p", map[string]any{"provider": "local", "model": "m1"}); len(reqs) != 1 || reqs[0].ID != "dep1" {
+	if reqs := emptyOptsManifest.Dependencies.GetRequirements(emptyOptsManifest.Settings, "/p", map[string]any{"provider": "local", "model": "m1"}); len(reqs) != 1 || reqs[0].ID != "dep1" {
 		t.Errorf("expected dep1 when m1 is active: %v", reqs)
 	}
-	if reqs := emptyOptsManifest.GetDependencyRequirements("/p", map[string]any{"provider": "custom"}); len(reqs) != 0 {
+	if reqs := emptyOptsManifest.Dependencies.GetRequirements(emptyOptsManifest.Settings, "/p", map[string]any{"provider": "custom"}); len(reqs) != 0 {
 		t.Errorf("expected no deps when custom is active: %v", reqs)
 	}
 
@@ -256,7 +256,7 @@ func TestSettingAndManifestValidationEdgeCases(t *testing.T) {
 			{Key: "b", Type: SettingTypeString, Default: "y", When: &Condition{Setting: "missing", Is: []string{"x"}}},
 		},
 	}
-	cyclicResolved := cyclic.ResolveSettings(map[string]any{"a": "x", "b": "y", "missing": "x"})
+	cyclicResolved := cyclic.Settings.Resolve(map[string]any{"a": "x", "b": "y", "missing": "x"})
 	if _, ok := cyclicResolved["a"]; ok {
 		t.Errorf("cyclic setting should be inactive: %v", cyclicResolved)
 	}
@@ -381,7 +381,7 @@ func TestAnOptionMayCarryACondition(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	setting, _ := m.GetSetting("a")
+	setting, _ := m.Settings.Get("a")
 	if got := setting.Options[0].When; got != "app.platform == 'linux'" {
 		t.Errorf("When = %q", got)
 	}
@@ -441,10 +441,10 @@ func TestASettingMayBeShownOnAPlatform(t *testing.T) {
 	}
 	a := m.Settings[0]
 	for platform, want := range map[string]bool{"linux": true, "darwin": true, "windows": false, "android": false} {
-		if got := m.IsSettingShownOn(a, map[string]any{}, platform); got != want {
+		if got := m.Settings.IsShownOn(a, map[string]any{}, platform); got != want {
 			t.Errorf("shown on %s = %v, want %v", platform, got, want)
 		}
-		if _, held := m.ResolveSettingsOn(map[string]any{"a": true}, platform)["a"]; held != want {
+		if _, held := m.Settings.ResolveOn(map[string]any{"a": true}, platform)["a"]; held != want {
 			t.Errorf("handed to the plugin on %s = %v, want %v", platform, held, want)
 		}
 	}
@@ -455,7 +455,7 @@ func TestAPlatformConditionIsReadWithTheHostPlatform(t *testing.T) {
 	if err != nil {
 		t.Skipf("%s is no platform of conditions: %v", runtime.GOOS, err)
 	}
-	if !m.IsSettingShown(m.Settings[0], nil) {
+	if !m.Settings.IsShown(m.Settings[0], nil) {
 		t.Errorf("a setting shown on %s is hidden on it", runtime.GOOS)
 	}
 }
@@ -468,7 +468,7 @@ func TestPlatformConditionHidesSettingOnOtherSystems(t *testing.T) {
 		t.Fatal(err)
 	}
 	b := m.Settings[1]
-	if !m.IsSettingShownOn(b, map[string]any{"a": true}, "linux") || m.IsSettingShownOn(b, map[string]any{"a": true}, "darwin") {
+	if !m.Settings.IsShownOn(b, map[string]any{"a": true}, "linux") || m.Settings.IsShownOn(b, map[string]any{"a": true}, "darwin") {
 		t.Error("a setting that reads a setting hidden by the platform is not hidden with it")
 	}
 }

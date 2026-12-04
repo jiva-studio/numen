@@ -52,19 +52,19 @@ func TestReadManifest(t *testing.T) {
 	if m.ID != "md.numen.engines.ocr" {
 		t.Errorf("got id %q, want md.numen.engines.ocr", m.ID)
 	}
-	if !m.CanTarget("desktop.editor") {
+	if !m.Targets.CanRunIn("desktop.editor") {
 		t.Errorf("expected target desktop.editor to be accepted")
 	}
-	if m.CanTarget("desktop.samples") {
+	if m.Targets.CanRunIn("desktop.samples") {
 		t.Errorf("expected target desktop.samples to be rejected")
 	}
-	if !m.HasCapability("tools") {
+	if !m.Capabilities.Has("tools") {
 		t.Errorf("expected capability tools")
 	}
-	if !m.IsActivatedBy("onIndexChanged:vault-1") || m.IsActivatedBy("onIndexChanged:") || m.IsActivatedBy("onSearchSource") {
+	if !m.ActivationEvents.IsActivatedBy("onIndexChanged:vault-1") || m.ActivationEvents.IsActivatedBy("onIndexChanged:") || m.ActivationEvents.IsActivatedBy("onSearchSource") {
 		t.Errorf("unexpected activation matching for %v", m.ActivationEvents)
 	}
-	if !m.HasService("md.numen.engines.ocr") || !m.HasFrontend() {
+	if !m.Services.Has("md.numen.engines.ocr") || !m.Frontend.IsDeclared() {
 		t.Errorf("expected the service and the frontend")
 	}
 }
@@ -272,16 +272,16 @@ func TestManifestAcceptsCurrentProtocolAndAbsentProtocol(t *testing.T) {
 		if err != nil {
 			t.Errorf("%s: unexpected error: %v", raw, err)
 		}
-		if got := m.GetProtocol(); got != 1 {
-			t.Errorf("%s: GetProtocol() = %d, want 1", raw, got)
+		if got := m.Protocol.GetVersion(); got != 1 {
+			t.Errorf("%s: GetVersion() = %d, want 1", raw, got)
 		}
 	}
 }
 
-func TestManifestListIssuesReportsEveryViolation(t *testing.T) {
-	m := manifest.Manifest{ID: "bad id", Version: "x", Permissions: []string{"shell", "clipboard"}}
+func TestDecodeReportsEveryViolation(t *testing.T) {
+	_, err := manifestjson.Decode([]byte(`{"id":"bad id","version":"x","permissions":["shell","clipboard"]}`))
 
-	issues := m.ListIssues()
+	issues := listJoinedIssues(err)
 
 	for _, want := range []error{manifest.ErrInvalidID, manifest.ErrEmptyName, semver.ErrInvalid, manifest.ErrInvalidPermission} {
 		if !slices.ContainsFunc(issues, func(e error) bool { return errors.Is(e, want) }) {
@@ -290,9 +290,6 @@ func TestManifestListIssuesReportsEveryViolation(t *testing.T) {
 	}
 	if len(issues) != 5 {
 		t.Errorf("got %d issues, want 5: %v", len(issues), issues)
-	}
-	if err := m.Validate(); !errors.Is(err, manifest.ErrInvalidID) || !errors.Is(err, manifest.ErrEmptyName) {
-		t.Errorf("Validate must join every issue, got %v", err)
 	}
 }
 
@@ -309,9 +306,9 @@ func TestManifestReadsSettingsViews(t *testing.T) {
 	}
 }
 
-func TestManifestListIssuesReportsASettingsViewOfNoFrontend(t *testing.T) {
-	m := manifest.Manifest{ID: "a.b", Name: "A", Version: "1.0.0", SettingsViews: []manifest.SettingsView{{ID: "v", Title: "T"}}}
-	if issues := m.ListIssues(); len(issues) != 1 || !errors.Is(issues[0], manifest.ErrInvalidSettingsView) {
+func TestDecodeReportsASettingsViewOfNoFrontend(t *testing.T) {
+	_, err := manifestjson.Decode([]byte(`{"id":"a.b","name":"A","version":"1.0.0","settingsViews":[{"id":"v","title":"T"}]}`))
+	if issues := listJoinedIssues(err); len(issues) != 1 || !errors.Is(issues[0], manifest.ErrInvalidSettingsView) {
 		t.Errorf("ListIssues = %v, want one ErrInvalidSettingsView", issues)
 	}
 }
@@ -382,7 +379,7 @@ func TestAManifestDeclaresDependencies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := m.GetDependencyRequirements("/p", nil)
+	got := m.Dependencies.GetRequirements(m.Settings, "/p", nil)
 	if len(got) != 2 || got[0].Kind != manifest.DependencyKindRuntime || got[0].ID != "sample-runtime" || got[1].ID != "whisper" ||
 		got[1].Metadata["fileName"] != "w.bin" ||
 		got[1].PluginDir != "/p" {
@@ -503,4 +500,14 @@ func TestTheHostProtocolVersionIsTheOneOfTheProtocolLibrary(t *testing.T) {
 	if manifest.ProtocolVersion != protocol.PluginProtocolVersion {
 		t.Errorf("manifest.ProtocolVersion = %d, protocol.PluginProtocolVersion = %d", manifest.ProtocolVersion, protocol.PluginProtocolVersion)
 	}
+}
+
+func listJoinedIssues(err error) []error {
+	if joined, isJoined := err.(interface{ Unwrap() []error }); isJoined {
+		return joined.Unwrap()
+	}
+	if err != nil {
+		return []error{err}
+	}
+	return nil
 }

@@ -47,9 +47,10 @@ type Requirements struct {
 	Protocol int
 }
 
-// GetRequirements returns what the plugin requires of the application.
-func (m Manifest) GetRequirements() Requirements {
-	return Requirements{Targets: slices.Clone(m.Targets), Protocol: m.GetProtocol()}
+// NewRequirements returns what a plugin that runs in the targets under the protocol requires of the
+// application.
+func NewRequirements(targets Targets, protocol Protocol) Requirements {
+	return Requirements{Targets: slices.Clone(targets), Protocol: protocol.GetVersion()}
 }
 
 // Check returns an *IncompatibleError for the first requirement the environment fails, and nil when
@@ -62,9 +63,4 @@ func (r Requirements) Check(env Environment) error {
 		return &IncompatibleError{Reason: ReasonProtocol, Detail: fmt.Sprintf("uses protocol %d, the application uses %d", getDeclaredProtocol(r.Protocol), ProtocolVersion)}
 	}
 	return nil
-}
-
-// CheckCompatibility returns an *IncompatibleError for the first requirement the environment fails.
-func (m Manifest) CheckCompatibility(env Environment) error {
-	return m.GetRequirements().Check(env)
 }

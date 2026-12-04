@@ -1,15 +1,14 @@
-package manifestjson_test
+package manifestjson
 
 import (
 	"reflect"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
-	"github.com/jiva-studio/numen/libs/plugin/catalog/manifestjson"
 )
 
 func TestDecodeReadsLicensesAndProviders(t *testing.T) {
-	m, err := manifestjson.Decode([]byte(`{
+	m, err := decode([]byte(`{
 		"id": "md.example.supporter",
 		"name": "Supporter",
 		"version": "1.0.0",
@@ -37,7 +36,7 @@ func TestDecodeReadsLicensesAndProviders(t *testing.T) {
 	}
 
 	grace := 45
-	want := []manifest.License{
+	want := manifest.Licenses{
 		{
 			ID:               "supporter",
 			Title:            "Supporter",

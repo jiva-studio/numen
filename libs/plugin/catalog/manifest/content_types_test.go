@@ -27,7 +27,7 @@ func TestReadManifestReadsReaders(t *testing.T) {
 		{PluginID: "org.example.reader", ID: "sample", Type: "application/x-example-sample", Rank: domain.RankDefault},
 		{PluginID: "org.example.reader", ID: "audio", Type: "audio/*", Rank: domain.RankAlternate},
 	}
-	if got := m.ListContentHandlers(); !slices.Equal(got, want) {
+	if got := m.Contributes.Readers.ListContentHandlers(m.ID); !slices.Equal(got, want) {
 		t.Errorf("ListContentHandlers = %+v; want %+v", got, want)
 	}
 }

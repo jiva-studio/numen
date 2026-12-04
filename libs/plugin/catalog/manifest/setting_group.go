@@ -3,6 +3,7 @@ package manifest
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -17,10 +18,19 @@ type SettingGroup struct {
 	Title string
 }
 
-func (m Manifest) listSettingGroupIssues() []error {
+// SettingGroups are the islands of the settings page a plugin declares.
+type SettingGroups []SettingGroup
+
+// Has reports whether a group of the id is declared.
+func (s SettingGroups) Has(id string) bool {
+	return slices.ContainsFunc(s, func(group SettingGroup) bool { return group.ID == id })
+}
+
+// ListIssues returns every rule the groups break, one error each.
+func (s SettingGroups) ListIssues() []error {
 	var issues []error
 	declared := map[string]bool{}
-	for _, group := range m.SettingGroups {
+	for _, group := range s {
 		switch {
 		case strings.TrimSpace(group.ID) == "":
 			issues = append(issues, fmt.Errorf("%w: a group has no id", ErrInvalidSettingGroup))
@@ -32,11 +42,6 @@ func (m Manifest) listSettingGroupIssues() []error {
 		declared[group.ID] = true
 		if strings.TrimSpace(group.Title) == "" {
 			issues = append(issues, fmt.Errorf("%w: %q has no title", ErrInvalidSettingGroup, group.ID))
-		}
-	}
-	for _, setting := range m.Settings {
-		if setting.Group != "" && !declared[setting.Group] {
-			issues = append(issues, fmt.Errorf("%w: %s names the group %q, which the manifest does not declare", ErrInvalidSettingGroup, setting.Key, setting.Group))
 		}
 	}
 	return issues

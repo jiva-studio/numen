@@ -135,7 +135,7 @@ func (e *Events) listActivatedBy(event string) []string {
 	readConfig := sync.OnceValue(e.readWhenConfig)
 	candidates := make([]string, 0)
 	for _, p := range e.listDeclaringPlugins(event, types, isFiltered) {
-		if e.isAnyConditionTrue(p.Manifest.ListActivationEvents(event, types, isFiltered), readConfig) && e.requires.GetUnmet(p.Manifest.Backend) == "" {
+		if e.isAnyConditionTrue(p.Manifest.ActivationEvents.ListMatching(event, types, isFiltered), readConfig) && e.requires.GetUnmet(p.Manifest.Backend) == "" {
 			candidates = append(candidates, p.Manifest.ID)
 		}
 	}
@@ -147,7 +147,7 @@ func (e *Events) listDeclaringPlugins(event string, types []domain.FileType, isF
 	defer release()
 	var declaring []manifest.DiscoveredPlugin
 	for _, p := range v.enabled() {
-		if len(p.Manifest.ListActivationEvents(event, types, isFiltered)) > 0 {
+		if len(p.Manifest.ActivationEvents.ListMatching(event, types, isFiltered)) > 0 {
 			declaring = append(declaring, p)
 		}
 	}

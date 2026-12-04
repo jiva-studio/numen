@@ -31,11 +31,11 @@ func CheckPluginProtocol(ctx context.Context, httpClient *http.Client, m manifes
 		return fmt.Errorf("ping plugin %s: %w", m.ID, err)
 	}
 	reported := int(resp.Msg.GetProtocol())
-	if declared := m.GetProtocol(); reported != declared {
+	if declared := m.Protocol.GetVersion(); reported != declared {
 		return fmt.Errorf("%w: plugin %s uses protocol %d, its manifest declares %d",
 			manifest.ErrUnsupportedProtocol, m.ID, reported, declared)
 	}
-	if !manifest.IsProtocolCompatible(m.Protocol, manifest.ProtocolVersion) {
+	if !manifest.IsProtocolCompatible(int(m.Protocol), manifest.ProtocolVersion) {
 		return fmt.Errorf("%w: plugin %s uses protocol %d, this host uses %d",
 			manifest.ErrUnsupportedProtocol, m.ID, reported, manifest.ProtocolVersion)
 	}

@@ -188,7 +188,7 @@ func (s *Settings) CheckPluginSetting(pluginID, key string, value any) error {
 	if !ok {
 		return nil
 	}
-	declared, ok := p.Manifest.GetSetting(key)
+	declared, ok := p.Manifest.Settings.Get(key)
 	if !ok || declared.Type != manifest.SettingTypeFile {
 		return nil
 	}

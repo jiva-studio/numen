@@ -88,7 +88,7 @@ func TestEnsureActive_ActivatesPluginWithHostProtocol(t *testing.T) {
 func TestCheckPluginProtocol_RejectsUnsupportedProtocol(t *testing.T) {
 	newer := manifest.ProtocolVersion + 1
 	endpoint := transport.Endpoint{Host: "127.0.0.1", Port: wiretest.ServePing(t, int32(newer)), Token: ""}
-	declared := manifest.Manifest{ID: "md.numen.newer", Protocol: newer}
+	declared := manifest.Manifest{ID: "md.numen.newer", Protocol: manifest.Protocol(newer)}
 
 	err := transport.CheckPluginProtocol(t.Context(), transport.NewClients().Get(endpoint), declared, endpoint)
 	if !errors.Is(err, manifest.ErrUnsupportedProtocol) || !strings.Contains(err.Error(), "this host uses 1") {

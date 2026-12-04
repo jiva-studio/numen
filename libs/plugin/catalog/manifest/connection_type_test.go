@@ -34,7 +34,7 @@ func TestAManifestDeclaresTheConnectionTypesOfThePlugin(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	declared, ok := m.Contributes.GetConnectionType("openrouter")
+	declared, ok := m.Contributes.ConnectionTypes.Get("openrouter")
 	if !ok || declared.Title != "OpenRouter" || !declared.HasOperation("llm.embed") || declared.HasOperation("llm.chat") {
 		t.Fatalf("the openrouter type = %+v, %v", declared, ok)
 	}
@@ -56,7 +56,7 @@ func TestAManifestDeclaresTheConnectionTypesOfThePlugin(t *testing.T) {
 	if _, ok := declared.GetRowField("missing"); ok {
 		t.Error("a row field the type does not declare was found")
 	}
-	if _, ok := m.Contributes.GetConnectionType("missing"); ok {
+	if _, ok := m.Contributes.ConnectionTypes.Get("missing"); ok {
 		t.Error("a type the manifest does not declare was found")
 	}
 

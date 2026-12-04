@@ -35,28 +35,33 @@ type TabKind struct {
 
 // Contributes is what a plugin adds to the application, known before the frontend of the plugin is loaded.
 type Contributes struct {
-	TabKinds         []TabKind
+	TabKinds         TabKinds
 	Feature          string
 	Category         string
-	Themes           []Theme
-	Readers          []Reader
-	NoteTypes        []NoteType
-	FrameOrigins     []string
-	Commands         []Command
-	Slots            []SlotEntry
-	SlotPoints       []SlotPoint
-	Handlers         []Handler
-	Triggers         []Trigger
-	TextKinds        []TextKind
-	Listeners        []Listener
-	Keybindings      []Keybinding
-	ViewCapabilities []string
-	DropHandlers     []DropHandler
-	ConnectionTypes  []ConnectionType
-	Operations       []Operation
+	Themes           Themes
+	Readers          Readers
+	NoteTypes        NoteTypes
+	FrameOrigins     FrameOrigins
+	Commands         Commands
+	Slots            SlotEntries
+	SlotPoints       SlotPoints
+	Handlers         Handlers
+	Triggers         Triggers
+	TextKinds        TextKinds
+	Listeners        Listeners
+	Keybindings      Keybindings
+	ViewCapabilities ViewCapabilities
+	DropHandlers     DropHandlers
+	ConnectionTypes  ConnectionTypes
+	Operations       Operations
 	SearchFunctions  searchfunction.Set
-	Licenses         []License
+	Licenses         Licenses
 	Editor           Editor
+}
+
+// IsValidCategory reports whether the category is empty or lowercase words joined by hyphens.
+func IsValidCategory(category string) bool {
+	return category == "" || categoryNamePattern.MatchString(category)
 }
 
 // DropHandler lists the data types of a drag from outside the window that the plugin's frontend takes.
@@ -64,16 +69,22 @@ type DropHandler struct {
 	Types []string
 }
 
+// DropHandlers are the drop handlers a plugin declares.
+type DropHandlers []DropHandler
+
 // TextKind is the readable name of one kind of text version the plugin makes.
 type TextKind struct {
 	Kind  string
 	Title string
 }
 
-// GetTextKindTitle returns the name the plugin declares for the kind of text version, and false where
-// it declares none.
-func (c Contributes) GetTextKindTitle(kind string) (string, bool) {
-	for _, declared := range c.TextKinds {
+// TextKinds are the kinds of text version a plugin names.
+type TextKinds []TextKind
+
+// GetTitle returns the name the plugin declares for the kind of text version, and false where it
+// declares none.
+func (t TextKinds) GetTitle(kind string) (string, bool) {
+	for _, declared := range t {
 		if declared.Kind == kind {
 			return declared.Title, true
 		}
@@ -81,14 +92,37 @@ func (c Contributes) GetTextKindTitle(kind string) (string, bool) {
 	return "", false
 }
 
-// HasTabKind reports whether the plugin registers the kind of tab.
-func (c Contributes) HasTabKind(kind string) bool {
-	_, ok := c.GetTabKind(kind)
+// ListIssues returns every rule the text kinds break, one error each.
+func (t TextKinds) ListIssues() []error {
+	var issues []error
+	observed := map[string]bool{}
+	for _, declared := range t {
+		switch {
+		case strings.TrimSpace(declared.Kind) == "":
+			issues = append(issues, fmt.Errorf("%w: a text kind has no kind", ErrInvalidContribution))
+		case observed[declared.Kind]:
+			issues = append(issues, fmt.Errorf("%w: text kind %q is declared twice", ErrInvalidContribution, declared.Kind))
+		}
+		observed[declared.Kind] = true
+		if strings.TrimSpace(declared.Title) == "" {
+			issues = append(issues, fmt.Errorf("%w: text kind %q has no title", ErrInvalidContribution, declared.Kind))
+		}
+	}
+	return issues
+}
+
+// TabKinds are the kinds of tab a plugin's frontend registers.
+type TabKinds []TabKind
+
+// Has reports whether the plugin registers the kind of tab.
+func (t TabKinds) Has(kind string) bool {
+	_, ok := t.Get(kind)
 	return ok
 }
 
-func (c Contributes) GetTabKind(kind string) (TabKind, bool) {
-	for _, declared := range c.TabKinds {
+// Get returns the declaration of the kind of tab, and false where the plugin registers none.
+func (t TabKinds) Get(kind string) (TabKind, bool) {
+	for _, declared := range t {
 		if declared.Kind == kind {
 			return declared, true
 		}
@@ -96,60 +130,20 @@ func (c Contributes) GetTabKind(kind string) (TabKind, bool) {
 	return TabKind{}, false
 }
 
-// ListTabKinds returns the ids of the kinds of tab the plugin registers.
-func (c Contributes) ListTabKinds() []string {
-	kinds := make([]string, 0, len(c.TabKinds))
-	for _, declared := range c.TabKinds {
+// ListKinds returns the ids of the kinds of tab the plugin registers.
+func (t TabKinds) ListKinds() []string {
+	kinds := make([]string, 0, len(t))
+	for _, declared := range t {
 		kinds = append(kinds, declared.Kind)
 	}
 	return kinds
 }
 
-func (m Manifest) listContributionIssues() []error {
-	var issues []error
-	c := m.Contributes
-	issues = append(issues, m.listFrontendIssues()...)
-	issues = append(issues, listTabKindIssues(c.TabKinds)...)
-	if c.Category != "" && !categoryNamePattern.MatchString(c.Category) {
-		issues = append(issues, fmt.Errorf("%w: category %q is not lowercase words joined by hyphens", ErrInvalidContribution, c.Category))
-	}
-	if c.Feature != strings.TrimSpace(c.Feature) {
-		issues = append(issues, fmt.Errorf("%w: feature %q has surrounding space", ErrInvalidContribution, c.Feature))
-	}
-	issues = append(issues, c.listThemeIssues()...)
-	issues = append(issues, m.listReaderIssues()...)
-	issues = append(issues, m.listSlotIssues()...)
-	issues = append(issues, m.listSlotPointIssues()...)
-	issues = append(issues, m.listHandlerIssues()...)
-	issues = append(issues, m.listTriggerIssues()...)
-	issues = append(issues, listTextKindIssues(c.TextKinds)...)
-	issues = append(issues, m.listListenerIssues()...)
-	issues = append(issues, m.listKeybindingIssues()...)
-	issues = append(issues, m.listViewCapabilityIssues()...)
-	issues = append(issues, m.listDropHandlerIssues()...)
-	issues = append(issues, m.listConnectionTypeIssues()...)
-	issues = append(issues, m.listOperationIssues()...)
-	issues = append(issues, m.listSearchFunctionIssues()...)
-	issues = append(issues, m.listLicenseIssues()...)
-	issues = append(issues, m.listEditorIssues()...)
-	return append(issues, m.listFrameIssues()...)
-}
-
-func (m Manifest) listFrontendIssues() []error {
-	var issues []error
-	if len(m.Contributes.TabKinds) > 0 && !m.HasFrontend() {
-		issues = append(issues, fmt.Errorf("%w: the plugin declares tab kinds and has no frontend to register them", ErrInvalidContribution))
-	}
-	if m.Contributes.hasSlotViews() && !m.HasFrontend() {
-		issues = append(issues, fmt.Errorf("%w: the plugin places views in slots and has no frontend to register them", ErrInvalidContribution))
-	}
-	return issues
-}
-
-func listTabKindIssues(kinds []TabKind) []error {
+// ListIssues returns every rule the tab kinds break, one error each.
+func (t TabKinds) ListIssues() []error {
 	var issues []error
 	observed := map[string]bool{}
-	for _, declared := range kinds {
+	for _, declared := range t {
 		switch {
 		case !tabKindPattern.MatchString(declared.Kind):
 			issues = append(issues, fmt.Errorf("%w: tab kind %q is not lowercase words", ErrInvalidContribution, declared.Kind))
@@ -186,42 +180,26 @@ func listTabKindIssues(kinds []TabKind) []error {
 	return issues
 }
 
-func listTextKindIssues(kinds []TextKind) []error {
-	var issues []error
-	observed := map[string]bool{}
-	for _, declared := range kinds {
-		switch {
-		case strings.TrimSpace(declared.Kind) == "":
-			issues = append(issues, fmt.Errorf("%w: a text kind has no kind", ErrInvalidContribution))
-		case observed[declared.Kind]:
-			issues = append(issues, fmt.Errorf("%w: text kind %q is declared twice", ErrInvalidContribution, declared.Kind))
-		}
-		observed[declared.Kind] = true
-		if strings.TrimSpace(declared.Title) == "" {
-			issues = append(issues, fmt.Errorf("%w: text kind %q has no title", ErrInvalidContribution, declared.Kind))
-		}
-	}
-	return issues
-}
-
 // GetApplicationViewCapabilities returns the kinds of view the application defines. A plugin draws one for
 // others to mount only when its manifest lists the kind under contributes.viewCapabilities.
 func GetApplicationViewCapabilities() []string {
 	return []string{"note-editor", "vault-summary"}
 }
 
-func (m Manifest) listViewCapabilityIssues() []error {
+// ViewCapabilities are the kinds of view a plugin draws for others to mount.
+type ViewCapabilities []string
+
+// ListIssues returns an error for each view capability declared twice, and for each that is neither
+// a kind the application defines nor the plugin id, a dot and a name.
+func (v ViewCapabilities) ListIssues(pluginID string) []error {
 	var issues []error
-	if len(m.Contributes.ViewCapabilities) > 0 && !m.HasFrontend() {
-		issues = append(issues, fmt.Errorf("%w: the plugin declares view capabilities and has no frontend to register them", ErrInvalidContribution))
-	}
 	observed := map[string]bool{}
-	for _, capability := range m.Contributes.ViewCapabilities {
+	for _, capability := range v {
 		if observed[capability] {
 			issues = append(issues, fmt.Errorf("%w: view capability %q is declared twice", ErrInvalidContribution, capability))
 		}
 		observed[capability] = true
-		if !m.isViewCapabilityAllowed(capability) {
+		if !isViewCapabilityAllowed(pluginID, capability) {
 			issues = append(
 				issues,
 				fmt.Errorf(
@@ -229,7 +207,7 @@ func (m Manifest) listViewCapabilityIssues() []error {
 					ErrInvalidContribution,
 					capability,
 					strings.Join(GetApplicationViewCapabilities(), ", "),
-					m.ID+".",
+					pluginID+".",
 				),
 			)
 		}
@@ -237,21 +215,19 @@ func (m Manifest) listViewCapabilityIssues() []error {
 	return issues
 }
 
-func (m Manifest) isViewCapabilityAllowed(capability string) bool {
+func isViewCapabilityAllowed(pluginID, capability string) bool {
 	if slices.Contains(GetApplicationViewCapabilities(), capability) {
 		return true
 	}
-	rest, isOwn := strings.CutPrefix(capability, m.ID+".")
+	rest, isOwn := strings.CutPrefix(capability, pluginID+".")
 	return isOwn && rest != "" && tabKindPattern.MatchString(rest)
 }
 
-func (m Manifest) listDropHandlerIssues() []error {
+// ListIssues returns every rule the drop handlers break, one error each.
+func (d DropHandlers) ListIssues() []error {
 	var issues []error
-	if len(m.Contributes.DropHandlers) > 0 && !m.HasFrontend() {
-		issues = append(issues, fmt.Errorf("%w: the plugin declares drop handlers and has no frontend to register them", ErrInvalidContribution))
-	}
 	observed := map[string]bool{}
-	for _, handler := range m.Contributes.DropHandlers {
+	for _, handler := range d {
 		if len(handler.Types) == 0 {
 			issues = append(issues, fmt.Errorf("%w: a drop handler lists no types", ErrInvalidContribution))
 		}
@@ -277,10 +253,14 @@ type NoteType struct {
 	IDPattern       string
 }
 
-func (m Manifest) listNoteTypeIssues() []error {
+// NoteTypes are the types of note a plugin gives meaning to.
+type NoteTypes []NoteType
+
+// ListIssues returns every rule the note types break, one error each.
+func (n NoteTypes) ListIssues() []error {
 	var issues []error
 	observed := map[string]bool{}
-	for _, declared := range m.Contributes.NoteTypes {
+	for _, declared := range n {
 		switch {
 		case !manifestNoteTypePattern.MatchString(declared.Type):
 			issues = append(issues, fmt.Errorf("%w: %q", ErrInvalidNoteType, declared.Type))
@@ -318,7 +298,7 @@ func (t NoteType) GetProfile() domain.NoteProfile {
 	}
 	profile.IDHeadingLevels = slices.Clone(t.IDHeadingLevels)
 	if t.IDPattern != "" {
-		// listNoteTypeIssues rejects a pattern that does not compile.
+		// NoteTypes.ListIssues rejects a pattern that does not compile.
 		if pattern, err := regexp.Compile("^(?:" + t.IDPattern + ")$"); err == nil {
 			profile.IDPattern = pattern
 		}
@@ -326,9 +306,9 @@ func (t NoteType) GetProfile() domain.NoteProfile {
 	return profile
 }
 
-// GetNoteType is the declaration of a type of note the plugin gives meaning to.
-func (m Manifest) GetNoteType(noteType string) (NoteType, bool) {
-	for _, declared := range m.Contributes.NoteTypes {
+// Get returns the declaration of the type of note, and false where the plugin declares none.
+func (n NoteTypes) Get(noteType string) (NoteType, bool) {
+	for _, declared := range n {
 		if declared.Type == noteType {
 			return declared, true
 		}

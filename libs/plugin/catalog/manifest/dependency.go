@@ -121,13 +121,16 @@ func GetDependencyKinds() []DependencyKind {
 	return []DependencyKind{DependencyKindRuntime, DependencyKindModel, DependencyKindBinary, DependencyKindDataset}
 }
 
-// GetDependencyRequirements is the requirements of the plugin under the settings in force: its
-// dependencies other than models, which the plugin fetches on request. A dependency an option of a
-// setting provisions is a requirement only while that option is in force.
-func (m Manifest) GetDependencyRequirements(pluginDir string, values map[string]any) []DependencyRequirement {
-	optional, active := m.getOptionalDependencies(values)
-	out := make([]DependencyRequirement, 0, len(m.Dependencies))
-	for _, req := range m.Dependencies {
+// Dependencies are the dependencies a plugin declares.
+type Dependencies []DependencyRequirement
+
+// GetRequirements is the requirements of the plugin under the settings in force: its dependencies other
+// than models, which the plugin fetches on request. A dependency an option of a setting provisions is a
+// requirement only while that option is in force.
+func (d Dependencies) GetRequirements(settings Settings, pluginDir string, values map[string]any) []DependencyRequirement {
+	optional, active := settings.getOptionalDependencies(values)
+	out := make([]DependencyRequirement, 0, len(d))
+	for _, req := range d {
 		if req.Kind == DependencyKindModel || (optional[req.ID] && !active[req.ID]) {
 			continue
 		}
@@ -137,11 +140,11 @@ func (m Manifest) GetDependencyRequirements(pluginDir string, values map[string]
 	return out
 }
 
-// GetDependencyEnvironment is the host variables, names and prefixes ending in *, that the
-// dependencies of the plugin pass to its process.
-func (m Manifest) GetDependencyEnvironment() []string {
+// GetEnvironment is the host variables, names and prefixes ending in *, that the dependencies pass to
+// the process of the plugin, under the defaults of its settings.
+func (d Dependencies) GetEnvironment(settings Settings) []string {
 	var entries []string
-	for _, req := range m.GetDependencyRequirements("", nil) {
+	for _, req := range d.GetRequirements(settings, "", nil) {
 		for _, entry := range req.Environment {
 			if !slices.Contains(entries, entry) {
 				entries = append(entries, entry)
@@ -151,10 +154,16 @@ func (m Manifest) GetDependencyEnvironment() []string {
 	return entries
 }
 
-func (m Manifest) listDependencyIssues() []error {
+// Has reports whether a dependency of the id is declared.
+func (d Dependencies) Has(id string) bool {
+	return slices.ContainsFunc(d, func(req DependencyRequirement) bool { return req.ID == id })
+}
+
+// ListIssues returns every rule the dependencies break, one error each.
+func (d Dependencies) ListIssues() []error {
 	var issues []error
-	observed := make(map[string]bool, len(m.Dependencies))
-	for _, req := range m.Dependencies {
+	observed := make(map[string]bool, len(d))
+	for _, req := range d {
 		switch {
 		case req.ID == "":
 			issues = append(issues, fmt.Errorf("%w: id cannot be empty", ErrInvalidDependency))
@@ -303,15 +312,15 @@ func getModelTitle(address string) string {
 	return host + " model"
 }
 
-// FindModelDependency returns the dependency of kind model that the manifest declares under id.
-func (m Manifest) FindModelDependency(id string) (DependencyRequirement, bool) {
-	i := slices.IndexFunc(m.Dependencies, func(req DependencyRequirement) bool {
+// FindModel returns the dependency of kind model declared under id.
+func (d Dependencies) FindModel(id string) (DependencyRequirement, bool) {
+	i := slices.IndexFunc(d, func(req DependencyRequirement) bool {
 		return id != "" && req.ID == id && req.Kind == DependencyKindModel
 	})
 	if i < 0 {
 		return DependencyRequirement{}, false
 	}
-	return m.Dependencies[i], true
+	return d[i], true
 }
 
 // NewDeclaredModelFile returns the requirement that fetches a model a manifest declares. It is stored

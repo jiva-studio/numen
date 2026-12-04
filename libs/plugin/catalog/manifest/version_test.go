@@ -84,7 +84,7 @@ func TestAnIncompatibleManifestReportsItsReason(t *testing.T) {
 		{"a newer protocol", manifest.Manifest{Protocol: manifest.ProtocolVersion + 1}, manifest.Environment{Target: "desktop.editor"}, manifest.ReasonProtocol},
 	}
 	for _, one := range cases {
-		err := one.m.CheckCompatibility(one.env)
+		err := manifest.NewRequirements(one.m.Targets, one.m.Protocol).Check(one.env)
 
 		var incompatible *manifest.IncompatibleError
 		if !errors.As(err, &incompatible) || incompatible.Reason != one.reason || incompatible.Detail == "" {
@@ -100,13 +100,13 @@ func TestAPluginRunsWhereItsRequirementsAreMet(t *testing.T) {
 	if manifest.ProtocolVersion != 1 {
 		t.Fatalf("ProtocolVersion = %d, want 1", manifest.ProtocolVersion)
 	}
-	if got := (manifest.Manifest{}).GetProtocol(); got != 1 {
-		t.Errorf("GetProtocol() = %d, want 1", got)
+	if got := (manifest.Manifest{}).Protocol.GetVersion(); got != 1 {
+		t.Errorf("GetVersion() = %d, want 1", got)
 	}
-	if got := (manifest.Manifest{Protocol: 2}).GetProtocol(); got != 2 {
-		t.Errorf("GetProtocol(2) = %d, want 2", got)
+	if got := manifest.Protocol(2).GetVersion(); got != 2 {
+		t.Errorf("GetVersion(2) = %d, want 2", got)
 	}
-	if !(manifest.Manifest{}).CanTarget("desktop.editor") {
+	if !(manifest.Manifest{}).Targets.CanRunIn("desktop.editor") {
 		t.Error("empty targets should support any target")
 	}
 	m, err := manifestjson.Read(strings.NewReader(
@@ -116,10 +116,10 @@ func TestAPluginRunsWhereItsRequirementsAreMet(t *testing.T) {
 	}
 
 	env := manifest.Environment{Target: "desktop.editor"}
-	if err := m.CheckCompatibility(env); err != nil {
+	if err := manifest.NewRequirements(m.Targets, m.Protocol).Check(env); err != nil {
 		t.Errorf("%+v: %v", env, err)
 	}
-	if !m.CanTarget("desktop.editor") || m.CanTarget("desktop.flashcards") {
+	if !m.Targets.CanRunIn("desktop.editor") || m.Targets.CanRunIn("desktop.flashcards") {
 		t.Error("Supports does not follow the targets")
 	}
 }

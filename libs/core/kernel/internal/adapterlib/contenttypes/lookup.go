@@ -109,7 +109,7 @@ func (l *Lookup) listOpenedTypes(plugins []manifest.DiscoveredPlugin, pluginID s
 	}
 	var handlers []domain.ContentHandler
 	for _, p := range plugins {
-		handlers = append(handlers, p.Manifest.ListContentHandlers()...)
+		handlers = append(handlers, p.Manifest.Contributes.Readers.ListContentHandlers(p.Manifest.ID)...)
 	}
 	var extensions []string
 	for _, one := range handlers {

@@ -80,11 +80,11 @@ func ListSettings(declared manifest.Manifest, values map[string]any) []Setting {
 			}
 		}
 		setting := NewSetting(one, defaultJSON, one.Options)
-		setting.ActiveOptions = declared.GetSettingOptions(one, values)
+		setting.ActiveOptions = declared.Settings.GetOptions(one, values)
 		if len(setting.ActiveOptions) == 0 {
 			setting.ActiveOptions = setting.Options
 		}
-		setting.IsShown = declared.IsSettingShown(one, values)
+		setting.IsShown = declared.Settings.IsShown(one, values)
 		setting.IsDiscovering = isDiscovering(one, values)
 		if value, ok := values[one.Key]; ok {
 			if encoded, err := json.Marshal(value); err == nil {

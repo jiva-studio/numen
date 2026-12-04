@@ -21,7 +21,7 @@ func TestAManifestOfThemesOnlyNeedsNeitherBackendNorFrontend(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if m.HasBackend() || m.HasFrontend() {
+	if m.Backend.HasEntrypoint() || m.Frontend.IsDeclared() {
 		t.Fatalf("the manifest declares a runnable part: %+v %+v", m.Backend, m.Frontend)
 	}
 	want := []manifest.Theme{

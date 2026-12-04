@@ -21,7 +21,7 @@ func TestAnActivationEventIsReadWithItsCondition(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := []manifest.ActivationEvent{
+	want := manifest.ActivationEvents{
 		{Event: "onFilesChanged:application/pdf", When: "config.org.example.scans.recognizeAutomatically == true"},
 		{Event: "onFilesChanged:text/markdown"},
 	}

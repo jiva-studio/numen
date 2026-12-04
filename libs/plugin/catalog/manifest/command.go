@@ -83,10 +83,24 @@ func (c Command) GetArgument(name string) (CommandArgument, bool) {
 	return CommandArgument{}, false
 }
 
-func (m Manifest) listCommandIssues() []error {
+// Commands are the commands a manifest declares.
+type Commands []Command
+
+// Get returns the command of the id, and false where the manifest declares none.
+func (c Commands) Get(id string) (Command, bool) {
+	i := slices.IndexFunc(c, func(one Command) bool { return one.ID == id })
+	if i < 0 {
+		return Command{}, false
+	}
+	return c[i], true
+}
+
+// ListIssues returns every rule the commands break, one error each. A command whose permission is not
+// one a manifest may declare is an issue; whether the manifest requests it is not checked here.
+func (c Commands) ListIssues() []error {
 	var issues []error
 	observed := map[string]bool{}
-	for _, command := range m.Contributes.Commands {
+	for _, command := range c {
 		switch {
 		case !manifestCommandPattern.MatchString(command.ID):
 			issues = append(issues, fmt.Errorf("%w: id %q is not an object and an action, each in camelCase, with a dot between them", ErrInvalidCommand, command.ID))
@@ -98,7 +112,9 @@ func (m Manifest) listCommandIssues() []error {
 			issues = append(issues, fmt.Errorf("%w: %q has no title", ErrInvalidCommand, command.ID))
 		}
 		issues = append(issues, listCommandWhenIssues(command)...)
-		issues = append(issues, m.listCommandPermissionIssues(command)...)
+		if command.Permission != "" && !slices.Contains(ListPluginPermissions(), command.Permission) {
+			issues = append(issues, fmt.Errorf("%w: %q: %w: %s", ErrInvalidCommand, command.ID, ErrInvalidPermission, command.Permission))
+		}
 		issues = append(issues, listCommandArgumentIssues(command)...)
 		issues = append(issues, listCommandConfirmationIssues(command)...)
 	}
@@ -149,17 +165,4 @@ func listCommandArgumentIssues(command Command) []error {
 		}
 	}
 	return issues
-}
-
-func (m Manifest) listCommandPermissionIssues(command Command) []error {
-	if command.Permission == "" {
-		return nil
-	}
-	if !slices.Contains(ListPluginPermissions(), command.Permission) {
-		return []error{fmt.Errorf("%w: %q: %w: %s", ErrInvalidCommand, command.ID, ErrInvalidPermission, command.Permission)}
-	}
-	if !m.HasPermission(command.Permission) {
-		return []error{fmt.Errorf("%w: %q: %w: %s is missing from permissions", ErrInvalidCommand, command.ID, ErrInvalidPermission, command.Permission)}
-	}
-	return nil
 }

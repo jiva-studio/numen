@@ -21,13 +21,14 @@ type SettingsView struct {
 	Tab   string
 }
 
-func (m Manifest) listSettingsViewIssues() []error {
+// SettingsViews are the settings views a plugin declares.
+type SettingsViews []SettingsView
+
+// ListIssues returns every rule the views break, one error each, besides the tab a view names.
+func (s SettingsViews) ListIssues() []error {
 	var issues []error
-	if len(m.SettingsViews) > 0 && !m.HasFrontend() {
-		issues = append(issues, fmt.Errorf("%w: the plugin declares settings views and has no frontend to draw them", ErrInvalidSettingsView))
-	}
 	observed := map[string]bool{}
-	for _, view := range m.SettingsViews {
+	for _, view := range s {
 		switch {
 		case strings.TrimSpace(view.ID) == "":
 			issues = append(issues, fmt.Errorf("%w: a view has no id", ErrInvalidSettingsView))
