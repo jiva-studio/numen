@@ -114,4 +114,3 @@ func (c *videoCopy) getLargestFileSize(folder string) (int64, error) {
 	}
 	return size, err
 }
-
