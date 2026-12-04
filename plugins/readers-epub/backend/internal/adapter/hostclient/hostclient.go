@@ -12,9 +12,15 @@ import (
 	"github.com/jiva-studio/numen/plugins/readers-epub/backend/usecase/texts"
 )
 
+// vaultFiles reads the files of a vault through its file client, and its name through its vault client.
+type vaultFiles struct {
+	*host.FileClient
+	*host.VaultClient
+}
+
 // Host is the clients of the host the plugin works through.
 type Host struct {
-	files *host.Client
+	vaults *host.Host
 	texts *host.TextClient
 	store *host.StoreClient
 	queue host.Queue
@@ -30,7 +36,7 @@ func OpenFromEnv() (*Host, error) {
 	if err != nil {
 		return nil, err
 	}
-	files, err := host.NewClientFromEnv()
+	vaults, err := host.NewHostFromEnv()
 	if err != nil {
 		return nil, err
 	}
@@ -38,16 +44,16 @@ func OpenFromEnv() (*Host, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Host{files: files, texts: textClient, store: store, queue: queue}, nil
+	return &Host{vaults: vaults, texts: textClient, store: store, queue: queue}, nil
 }
 
 func (h *Host) OpenFiles(id domain.VaultID) host.FileReader {
-	return h.files.With(id)
+	return h.vaults.Files.With(id)
 }
 
 // OpenVault returns the files and the name of a vault.
 func (h *Host) OpenVault(id domain.VaultID) texts.Vault {
-	return h.files.With(id)
+	return vaultFiles{h.vaults.Files.With(id), h.vaults.Vaults.With(id)}
 }
 
 func (h *Host) OpenTexts(id domain.VaultID) host.TextVersions {
@@ -72,9 +78,9 @@ func (*Host) ReportError(what string, err error) {
 
 // OpenFeed returns the file change feed of a vault and the plugin's store folder of it.
 func (h *Host) OpenFeed(id domain.VaultID) texts.Feed {
-	return texts.Feed{Changes: h.files.With(id), Store: h.store.With(id)}
+	return texts.Feed{Changes: h.vaults.Files.With(id), Store: h.store.With(id)}
 }
 
 func (h *Host) GetShownVault(ctx context.Context) (domain.Vault, error) {
-	return h.files.GetVault(ctx)
+	return h.vaults.Vaults.GetVault(ctx)
 }

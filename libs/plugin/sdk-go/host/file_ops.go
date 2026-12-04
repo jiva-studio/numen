@@ -31,8 +31,8 @@ type ByteRange struct {
 
 // MoveFile moves a file with a source baseline. A destination baseline checks that
 // both spellings refer to the same file and changes its spelling without editing its bytes.
-func (c *Client) MoveFile(ctx context.Context, from, to string, baseline *domain.FileStat) (MoveFileResult, error) {
-	res, err := c.files.MoveFile(ctx, request(c, &v1.HostFileServiceMoveFileRequest{From: from, To: to, Baseline: writeFileStat(readBaseline(baseline))}))
+func (c *FileClient) MoveFile(ctx context.Context, from, to string, baseline *domain.FileStat) (MoveFileResult, error) {
+	res, err := c.files.MoveFile(ctx, request(c.vault, &v1.HostFileServiceMoveFileRequest{From: from, To: to, Baseline: writeFileStat(readBaseline(baseline))}))
 	if err != nil {
 		return MoveFileResult{}, readError(err)
 	}
@@ -42,8 +42,8 @@ func (c *Client) MoveFile(ctx context.Context, from, to string, baseline *domain
 	return MoveFileResult{Count: int(res.Msg.GetMovedCount())}, nil
 }
 
-func (c *Client) RemoveFile(ctx context.Context, path string, baseline *domain.FileStat) (RemoveFileResult, error) {
-	res, err := c.files.RemoveFile(ctx, request(c, &v1.HostFileServiceRemoveFileRequest{Path: path, Baseline: writeFileStat(readBaseline(baseline))}))
+func (c *FileClient) RemoveFile(ctx context.Context, path string, baseline *domain.FileStat) (RemoveFileResult, error) {
+	res, err := c.files.RemoveFile(ctx, request(c.vault, &v1.HostFileServiceRemoveFileRequest{Path: path, Baseline: writeFileStat(readBaseline(baseline))}))
 	if err != nil {
 		return RemoveFileResult{}, readError(err)
 	}
@@ -53,8 +53,8 @@ func (c *Client) RemoveFile(ctx context.Context, path string, baseline *domain.F
 	return RemoveFileResult{Count: int(res.Msg.GetRemovedCount())}, nil
 }
 
-func (c *Client) ReadBytes(ctx context.Context, path string, start, length int64) (ByteRange, error) {
-	res, err := c.files.ReadFileRange(ctx, request(c, &v1.ReadFileRangeRequest{Path: path, Start: start, Length: length}))
+func (c *FileClient) ReadBytes(ctx context.Context, path string, start, length int64) (ByteRange, error) {
+	res, err := c.files.ReadFileRange(ctx, request(c.vault, &v1.ReadFileRangeRequest{Path: path, Start: start, Length: length}))
 	if err != nil {
 		return ByteRange{}, readError(err)
 	}
@@ -64,8 +64,8 @@ func (c *Client) ReadBytes(ctx context.Context, path string, start, length int64
 	return ByteRange{Content: res.Msg.GetContent(), Stat: readFileStat(res.Msg.GetStat())}, nil
 }
 
-func (c *Client) PlaceFile(ctx context.Context, name, path, expectedHash string, baseline *domain.FileStat) (domain.FileStat, error) {
-	res, err := c.files.PlaceFile(ctx, request(c, &v1.PlaceFileRequest{
+func (c *FileClient) PlaceFile(ctx context.Context, name, path, expectedHash string, baseline *domain.FileStat) (domain.FileStat, error) {
+	res, err := c.files.PlaceFile(ctx, request(c.vault, &v1.PlaceFileRequest{
 		Name: name, Path: path, ExpectedHash: expectedHash, Baseline: writeFileStat(readBaseline(baseline)),
 	}))
 	if err != nil {

@@ -15,10 +15,10 @@ func OpenFromEnv(newRecords func(relevance.Folder) relevance.Records) (relevance
 	if err != nil {
 		return relevance.Hosts{}, err
 	}
-	client := host.NewClient(endpoint)
+	client := host.NewHost(endpoint)
 	search := host.NewSearchClient(endpoint)
 	store := host.NewStoreClient(endpoint)
-	notes := func(id domain.VaultID) host.NoteLookup { return client.With(id) }
+	notes := func(id domain.VaultID) host.NoteLookup { return client.Notes.With(id) }
 	return relevance.Hosts{
 		Floors: relevance.Host{
 			Search: func(id domain.VaultID) relevance.Search {

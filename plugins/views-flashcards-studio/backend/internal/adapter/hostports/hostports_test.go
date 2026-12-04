@@ -22,6 +22,8 @@ func (w failingWriter) Create(context.Context, string, []byte) error { return w.
 
 func (w failingWriter) Lock(context.Context) (func() error, error) { return nil, w.err }
 
+func (w failingWriter) Scan(context.Context, []string) error { return w.err }
+
 func openWriter(t *testing.T, failure error) ports.VaultWriter {
 	t.Helper()
 	writers := hostports.Writers{GetVault: func(domain.VaultID) ports.HostVault {

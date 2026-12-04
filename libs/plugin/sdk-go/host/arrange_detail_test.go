@@ -49,15 +49,15 @@ func (a *noCodeErrorHost) RemoveNotes(
 	}}), nil
 }
 
-func newNoCodeErrorClient(t *testing.T) *host.Client {
+func newNoCodeErrorClient(t *testing.T) *host.Host {
 	t.Helper()
 	server := httptest.NewServer(handler(&noCodeErrorHost{}))
 	t.Cleanup(server.Close)
-	return host.NewClient(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"})
+	return host.NewHost(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"})
 }
 
 func TestTheClientKeepsTheDetailOfARenameThatFailedWithNoCode(t *testing.T) {
-	_, err := newNoCodeErrorClient(t).RenameNote(t.Context(), "Broken.md", "Mended")
+	_, err := newNoCodeErrorClient(t).Notes.RenameNote(t.Context(), "Broken.md", "Mended")
 
 	if err == nil || !strings.Contains(err.Error(), diskFull) {
 		t.Errorf("the rename returned %v, want an error containing %q", err, diskFull)
@@ -65,7 +65,7 @@ func TestTheClientKeepsTheDetailOfARenameThatFailedWithNoCode(t *testing.T) {
 }
 
 func TestTheClientKeepsTheDetailOfEachMoveEntryInItsError(t *testing.T) {
-	moves, err := newNoCodeErrorClient(t).MoveNotes(t.Context(), []string{"Danube.md", "Broken.md", "Nowhere.md"}, "Archive")
+	moves, err := newNoCodeErrorClient(t).Notes.MoveNotes(t.Context(), []string{"Danube.md", "Broken.md", "Nowhere.md"}, "Archive")
 	if err != nil {
 		t.Fatalf("the move failed as a whole: %v", err)
 	}
@@ -82,7 +82,7 @@ func TestTheClientKeepsTheDetailOfEachMoveEntryInItsError(t *testing.T) {
 }
 
 func TestTheClientKeepsTheDetailOfARemovalEntryInItsError(t *testing.T) {
-	removals, err := newNoCodeErrorClient(t).RemoveNotes(t.Context(), []string{"Danube.md", "Broken.md"})
+	removals, err := newNoCodeErrorClient(t).Notes.RemoveNotes(t.Context(), []string{"Danube.md", "Broken.md"})
 	if err != nil {
 		t.Fatalf("the removal failed as a whole: %v", err)
 	}
@@ -108,13 +108,13 @@ func getVaultsErrors() map[v1.ErrorCode]error {
 	}
 }
 
-func changeVaults(t *testing.T, client *host.Client) map[string]error {
+func changeVaults(t *testing.T, client *host.Host) map[string]error {
 	t.Helper()
 	ctx := t.Context()
-	_, addErr := client.AddVault(ctx, "/vaults/Seas", "")
-	_, renameErr := client.RenameVault(ctx, "v2", "Ponds")
-	_, removeErr := client.RemoveVault(ctx, "v2")
-	openErr := client.OpenVault(ctx, "v2")
+	_, addErr := client.Vaults.AddVault(ctx, "/vaults/Seas", "")
+	_, renameErr := client.Vaults.RenameVault(ctx, "v2", "Ponds")
+	_, removeErr := client.Vaults.RemoveVault(ctx, "v2")
+	openErr := client.Vaults.OpenVault(ctx, "v2")
 	return map[string]error{"AddVault": addErr, "RenameVault": renameErr, "RemoveVault": removeErr, "OpenVault": openErr}
 }
 
@@ -170,9 +170,9 @@ func TestANoteErrorWithADetailHasTheDetailAsItsText(t *testing.T) {
 	const detail = "Rivers/Donau.md already exists; Rivers/Danube.md is unchanged"
 	server := httptest.NewServer(handler(&detailedRenaming{code: v1.ErrorCode_ERROR_CODE_ALREADY_EXISTS, detail: detail}))
 	t.Cleanup(server.Close)
-	client := host.NewClient(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"})
+	client := host.NewHost(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"})
 
-	_, err := client.RenameNote(t.Context(), "Rivers/Danube.md", "Donau")
+	_, err := client.Notes.RenameNote(t.Context(), "Rivers/Danube.md", "Donau")
 
 	if !errors.Is(err, host.ErrAlreadyExists) {
 		t.Errorf("the rename returned %v, want ErrAlreadyExists", err)

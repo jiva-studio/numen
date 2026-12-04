@@ -139,7 +139,7 @@ func (a *App) getNoteSettings() savedsearch.Settings {
 }
 
 func openFromEnv() (Hosts, error) {
-	client, err := host.NewClientFromEnv()
+	client, err := host.NewHostFromEnv()
 	if err != nil {
 		return Hosts{}, err
 	}
@@ -157,7 +157,14 @@ func openFromEnv() (Hosts, error) {
 	}
 	open := func(id domain.VaultID) refresh.Vault {
 		vault := client.With(id)
-		return refresh.Vault{Notes: vault, Lookup: vault, Search: search.With(id), Store: store.With(id)}
+		return refresh.Vault{Notes: noteFiles{vault.Files, vault.Notes}, Lookup: vault.Notes, Search: search.With(id), Store: store.With(id)}
 	}
-	return Hosts{Open: open, Window: client, Tasks: queue}, nil
+	return Hosts{Open: open, Window: client.Window, Tasks: queue}, nil
+}
+
+// noteFiles reads, writes and scans the files of a vault through its file client, and lists its notes of a
+// type through its note client.
+type noteFiles struct {
+	*host.FileClient
+	*host.NoteClient
 }

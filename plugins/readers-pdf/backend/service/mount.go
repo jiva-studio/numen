@@ -37,7 +37,7 @@ func (a *App) Mount(s *server.Server) error {
 	if err != nil {
 		return err
 	}
-	files, err := host.NewClientFromEnv()
+	vaults, err := host.NewHostFromEnv()
 	if err != nil {
 		return err
 	}
@@ -45,7 +45,7 @@ func (a *App) Mount(s *server.Server) error {
 	if err != nil {
 		return err
 	}
-	a.follower, err = mountClients(s, files, texts, store, queue)
+	a.follower, err = mountClients(s, vaults, texts, store, queue)
 	return err
 }
 
@@ -60,28 +60,28 @@ func (a *App) HandleEvent(ctx context.Context, event string) error {
 }
 
 func mountClients(
-	s *server.Server, files *host.Client, texts *host.TextClient, store *host.StoreClient, queue host.Queue,
+	s *server.Server, vaults *host.Host, texts *host.TextClient, store *host.StoreClient, queue host.Queue,
 ) (*extract.Follower, error) {
 	workers := pdfworkers.New(clock.StartTimer)
 	s.SetUpdateConfig(func(values map[string]string) { pdfworkers.Configure(workers, values) })
 	reader := document.NewReader(
-		func(id domain.VaultID) host.FileReader { return files.With(id) },
+		func(id domain.VaultID) host.FileReader { return vaults.Files.With(id) },
 		func(id domain.VaultID) document.LiveTexts { return texts.With(id) },
 		workers,
 	)
 	writer := extract.NewWriter(
-		func(id domain.VaultID) extract.Files { return files.With(id) },
+		func(id domain.VaultID) extract.Files { return vaultFiles{vaults.Files.With(id), vaults.Vaults.With(id)} },
 		func(id domain.VaultID) host.TextVersions { return texts.With(id) },
 		func(id domain.VaultID) host.StoreWriter { return store.With(id) },
 		queue, workers, pdfworkers.ReportError,
 	)
 	follower := extract.NewFollower(writer, func(id domain.VaultID) extract.Feed {
-		return extract.Feed{Changes: files.With(id), Store: store.With(id)}
+		return extract.Feed{Changes: vaults.Files.With(id), Store: store.With(id)}
 	}, pdfworkers.ReportError)
 	if err := mount(s, reader, writer, follower, pdfworkers.ReportError); err != nil {
 		return nil, err
 	}
-	followShownVault(s, files, follower)
+	followShownVault(s, vaults.Vaults, follower)
 	return follower, nil
 }
 
@@ -119,4 +119,10 @@ func followShownVault(s *server.Server, shown ShownVault, follower *extract.Foll
 		<-done
 		return nil
 	})
+}
+
+// vaultFiles reads the files of a vault through its file client, and its name through its vault client.
+type vaultFiles struct {
+	*host.FileClient
+	*host.VaultClient
 }

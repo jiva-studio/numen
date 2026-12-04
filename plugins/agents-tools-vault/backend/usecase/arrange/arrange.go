@@ -13,11 +13,12 @@ import (
 // UseCase arranges the notes of one vault.
 type UseCase struct {
 	arranger ports.NoteArranger
+	problems ports.ProblemLister
 }
 
-// New creates a UseCase over the arranger of one vault.
-func New(arranger ports.NoteArranger) *UseCase {
-	return &UseCase{arranger: arranger}
+// New creates a UseCase over the arranger and the checks of one vault.
+func New(arranger ports.NoteArranger, problems ports.ProblemLister) *UseCase {
+	return &UseCase{arranger: arranger, problems: problems}
 }
 
 // Rename gives a note a new title and moves its file to the file name of the title.
@@ -50,7 +51,7 @@ func (u *UseCase) Remove(ctx context.Context, paths []string) ([]host.NoteRemova
 
 // ListProblems runs the checks named, or the default checks, and lists what they find.
 func (u *UseCase) ListProblems(ctx context.Context, checks []string) (host.VaultProblems, error) {
-	return u.arranger.GetProblems(ctx, checks)
+	return u.problems.GetProblems(ctx, checks)
 }
 
 func checkPaths(paths []string) error {

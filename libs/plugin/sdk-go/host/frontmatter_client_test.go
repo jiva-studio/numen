@@ -51,17 +51,17 @@ func (h *frontmatterHost) ReadFrontmatter(
 	}), nil
 }
 
-func frontmatterClientTo(t *testing.T, h *frontmatterHost) *host.Client {
+func frontmatterClientTo(t *testing.T, h *frontmatterHost) *host.Host {
 	t.Helper()
 	server := httptest.NewServer(handler(h))
 	t.Cleanup(server.Close)
-	return host.NewClient(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"})
+	return host.NewHost(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"})
 }
 
 func TestReadFrontmatterSendsTheQueryAndReadsTheValues(t *testing.T) {
 	h := &frontmatterHost{}
 
-	page, err := frontmatterClientTo(t, h).With("v2").ReadFrontmatter(t.Context(), host.FrontmatterQuery{
+	page, err := frontmatterClientTo(t, h).With("v2").Notes.ReadFrontmatter(t.Context(), host.FrontmatterQuery{
 		Paths: []string{"a.md", "b.md"}, Keys: []string{"tags"}, PageSize: 2, PageToken: "0.md",
 	})
 
@@ -79,7 +79,7 @@ func TestReadFrontmatterSendsTheQueryAndReadsTheValues(t *testing.T) {
 }
 
 func TestReadFrontmatterOverTheLimitsIsItsOwnError(t *testing.T) {
-	_, err := frontmatterClientTo(t, &frontmatterHost{refused: true}).ReadFrontmatter(t.Context(), host.FrontmatterQuery{})
+	_, err := frontmatterClientTo(t, &frontmatterHost{refused: true}).Notes.ReadFrontmatter(t.Context(), host.FrontmatterQuery{})
 
 	if !errors.Is(err, host.ErrInvalidFrontmatterQuery) || connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("got %v, want wrapped ErrInvalidFrontmatterQuery with CodeInvalidArgument", err)
@@ -88,7 +88,7 @@ func TestReadFrontmatterOverTheLimitsIsItsOwnError(t *testing.T) {
 
 func TestReadFrontmatterClampsPageSizeAndHandlesErrors(t *testing.T) {
 	h := &frontmatterHost{}
-	if _, err := frontmatterClientTo(t, h).ReadFrontmatter(t.Context(), host.FrontmatterQuery{PageSize: (1 << 30) + 1}); err != nil {
+	if _, err := frontmatterClientTo(t, h).Notes.ReadFrontmatter(t.Context(), host.FrontmatterQuery{PageSize: (1 << 30) + 1}); err != nil {
 		t.Fatal(err)
 	}
 	if h.asked.GetPageSize() != 1<<30 {
@@ -96,19 +96,19 @@ func TestReadFrontmatterClampsPageSizeAndHandlesErrors(t *testing.T) {
 	}
 
 	_, err := frontmatterClientTo(t, &frontmatterHost{rpcErr: connect.NewError(connect.CodeNotFound, errors.New("missing"))}).
-		ReadFrontmatter(t.Context(), host.FrontmatterQuery{})
+		Notes.ReadFrontmatter(t.Context(), host.FrontmatterQuery{})
 	if !errors.Is(err, host.ErrUnknownVault) {
 		t.Errorf("rpc error = %v, want ErrUnknownVault", err)
 	}
 
 	_, err = frontmatterClientTo(t, &frontmatterHost{callError: v1.ErrorCode_ERROR_CODE_NO_VAULT}).
-		ReadFrontmatter(t.Context(), host.FrontmatterQuery{})
+		Notes.ReadFrontmatter(t.Context(), host.FrontmatterQuery{})
 	if !errors.Is(err, host.ErrNoVault) {
 		t.Errorf("response error = %v, want ErrNoVault", err)
 	}
 
 	_, err = frontmatterClientTo(t, &frontmatterHost{isBadJSON: true}).
-		ReadFrontmatter(t.Context(), host.FrontmatterQuery{})
+		Notes.ReadFrontmatter(t.Context(), host.FrontmatterQuery{})
 	if syntaxErr, ok := errors.AsType[*json.SyntaxError](err); !ok {
 		t.Fatalf("bad json error = %v (%v), want wrapped *json.SyntaxError", err, syntaxErr)
 	}

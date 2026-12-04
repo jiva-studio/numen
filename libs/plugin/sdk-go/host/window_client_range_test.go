@@ -17,7 +17,7 @@ func TestClientRejectsSpanPast32BitsWithoutCallingHost(t *testing.T) {
 			h := &windowHost{}
 			c := dialWindow(t, h)
 
-			if err := c.FocusFile(t.Context(), "library/Birds.pdf", []host.ByteSpan{span}); err == nil {
+			if err := c.Window.FocusFile(t.Context(), "library/Birds.pdf", []host.ByteSpan{span}); err == nil {
 				t.Error("the passage was sent")
 			}
 			if len(h.focusRequests) != 0 {

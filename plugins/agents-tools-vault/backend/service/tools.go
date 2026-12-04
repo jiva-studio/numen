@@ -29,6 +29,7 @@ type Vault struct {
 	Notes    ports.NoteLookup
 	Links    ports.LinkLookup
 	Arranger ports.NoteArranger
+	Problems ports.ProblemLister
 	Editor   ports.LinkEditor
 	Selector ports.VaultSelector
 }

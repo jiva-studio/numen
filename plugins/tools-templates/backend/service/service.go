@@ -97,5 +97,5 @@ func Mount(s *server.Server) error {
 	if err != nil {
 		return err
 	}
-	return mount(s, host.NewClient(endpoint), clock.System{}, random.NewIDs())
+	return mount(s, host.NewHost(endpoint).Files, clock.System{}, random.NewIDs())
 }

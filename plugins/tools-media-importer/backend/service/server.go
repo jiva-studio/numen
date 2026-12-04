@@ -28,14 +28,14 @@ import (
 const PluginID = "md.numen.tools.media.importer"
 
 func openHostAt(endpoint hostcall.Endpoint) link.Host {
-	client := host.NewClient(endpoint)
+	client := host.NewHost(endpoint)
 	store := host.NewStoreClient(endpoint)
 	texts := host.NewTextClient(endpoint)
 	return link.Host{
 		PluginID: PluginID,
 		GetVault: func(id domain.VaultID) link.Vault {
 			on := client.With(id)
-			return link.Vault{Files: on, Writer: on, Feed: on}
+			return link.Vault{Files: vaultFiles{on.Files, on.Vaults, on.Notes}, Writer: on.Files, Feed: on.Files}
 		},
 		Store: func(id domain.VaultID) link.Folder {
 			on := store.With(id)
@@ -107,4 +107,12 @@ func (a *App) MountFromEnv(s *server.Server) error {
 		return err
 	}
 	return a.Mount(s, openHostAt(endpoint), environment.IsMockModel())
+}
+
+// vaultFiles reads and scans the files of a vault through its file client, names the vault through its
+// vault client, and lists its notes of a type through its note client.
+type vaultFiles struct {
+	*host.FileClient
+	*host.VaultClient
+	*host.NoteClient
 }

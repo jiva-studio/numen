@@ -41,20 +41,20 @@ func (h *activateHost) ActivateTab(_ context.Context, req *connect.Request[v1.Ac
 	}), nil
 }
 
-func dialActivate(t *testing.T, h *activateHost) *host.Client {
+func dialActivate(t *testing.T, h *activateHost) *host.Host {
 	t.Helper()
 	mux := http.NewServeMux()
 	mux.Handle(numenv1connect.NewHostWindowServiceHandler(h))
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
-	return host.NewClient(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"})
+	return host.NewHost(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"})
 }
 
 func TestClientActivateTabReturnsTheTabWithItsPlaceAndTheActiveID(t *testing.T) {
 	h := &activateHost{}
 	c := dialActivate(t, h)
 
-	tab, activeID, err := c.ActivateTab(t.Context(), "tab-4")
+	tab, activeID, err := c.Window.ActivateTab(t.Context(), "tab-4")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +80,7 @@ func TestClientActivateTabReturnsTheErrorsOfTheHost(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			c := dialActivate(t, tc.h)
-			if _, _, err := c.ActivateTab(t.Context(), "tab-9"); !errors.Is(err, tc.want) {
+			if _, _, err := c.Window.ActivateTab(t.Context(), "tab-9"); !errors.Is(err, tc.want) {
 				t.Errorf("ActivateTab got %v, want %v", err, tc.want)
 			}
 		})
@@ -91,7 +91,7 @@ func TestClientActivateTabReturnsErrorWhenTabNotShownInTime(t *testing.T) {
 	h := &activateHost{status: connect.NewError(connect.CodeDeadlineExceeded, errors.New(`the window did not show the tab "tab-4" in time`))}
 	c := dialActivate(t, h)
 
-	tab, activeID, err := c.ActivateTab(t.Context(), "tab-4")
+	tab, activeID, err := c.Window.ActivateTab(t.Context(), "tab-4")
 	if err == nil {
 		t.Fatalf("ActivateTab returned %+v with %q active, want an error", tab, activeID)
 	}

@@ -48,12 +48,12 @@ func (s *stubArranger) GetProblems(ctx context.Context, checks []string) (host.V
 }
 
 func TestRenameNote(t *testing.T) {
-	ucErr := arrange.New(&stubArranger{})
+	ucErr := arrange.New(&stubArranger{}, &stubArranger{})
 	if _, err := arrangewire.RenameNote(t.Context(), ucErr, api.NoteRenameInput{Path: ""}); err == nil {
 		t.Fatal("expected error for empty path")
 	}
 
-	uc := arrange.New(&stubArranger{
+	uc := newArrange(&stubArranger{
 		renameFn: func(_ context.Context, _, _ string) (host.NoteRename, error) {
 			return host.NoteRename{
 				Path:        "notes/new.md",
@@ -79,12 +79,12 @@ func TestRenameNote(t *testing.T) {
 }
 
 func TestMoveNotes(t *testing.T) {
-	ucErr := arrange.New(&stubArranger{})
+	ucErr := arrange.New(&stubArranger{}, &stubArranger{})
 	if _, err := arrangewire.MoveNotes(t.Context(), ucErr, api.NoteMoveInput{}); err == nil {
 		t.Fatal("expected error for empty paths")
 	}
 
-	uc := arrange.New(&stubArranger{
+	uc := newArrange(&stubArranger{
 		moveFn: func(_ context.Context, _ []string, _ string) ([]host.NoteMove, error) {
 			return []host.NoteMove{
 				{Move: domain.MoveResult{From: "a.md", To: "dir/a.md", IsMoved: true, Repaired: []string{"r.md"}}},
@@ -106,12 +106,12 @@ func TestMoveNotes(t *testing.T) {
 }
 
 func TestRemoveNotes(t *testing.T) {
-	ucErr := arrange.New(&stubArranger{})
+	ucErr := arrange.New(&stubArranger{}, &stubArranger{})
 	if _, err := arrangewire.RemoveNotes(t.Context(), ucErr, api.NoteRemoveInput{}); err == nil {
 		t.Fatal("expected error for empty paths")
 	}
 
-	uc := arrange.New(&stubArranger{
+	uc := newArrange(&stubArranger{
 		removeFn: func(_ context.Context, _ []string) ([]host.NoteRemoval, error) {
 			return []host.NoteRemoval{
 				{Path: "a.md", TrashPath: ".trash/a.md", BrokenLinks: []string{"b.md"}},
@@ -132,7 +132,7 @@ func TestRemoveNotes(t *testing.T) {
 
 func TestListProblems(t *testing.T) {
 	errCheck := errors.New("check failed")
-	ucErr := arrange.New(&stubArranger{
+	ucErr := newArrange(&stubArranger{
 		problemsFn: func(_ context.Context, _ []string) (host.VaultProblems, error) {
 			return host.VaultProblems{}, errCheck
 		},
@@ -141,7 +141,7 @@ func TestListProblems(t *testing.T) {
 		t.Fatalf("got error %v, want %v", err, errCheck)
 	}
 
-	uc := arrange.New(&stubArranger{
+	uc := newArrange(&stubArranger{
 		problemsFn: func(_ context.Context, _ []string) (host.VaultProblems, error) {
 			return host.VaultProblems{
 				Checks: nil,
@@ -169,4 +169,8 @@ func TestListProblems(t *testing.T) {
 	if out.Checks == nil || len(out.Problems) != 2 || out.Problems[0].Address == "" || out.Problems[1].Address != "" {
 		t.Fatalf("unexpected output: %+v", out)
 	}
+}
+
+func newArrange(stub *stubArranger) *arrange.UseCase {
+	return arrange.New(stub, stub)
 }

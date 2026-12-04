@@ -15,7 +15,7 @@ const listFunctionsTime = 3 * time.Second
 // Mount registers the vault tools on s, working the vault through the host the environment names.
 // warn receives the error of a query tool that starts without the functions of the search language.
 func Mount(s *server.Server, warn func(error)) error {
-	client, err := host.NewClientFromEnv()
+	client, err := host.NewHostFromEnv()
 	if err != nil {
 		return err
 	}
@@ -30,13 +30,13 @@ func Mount(s *server.Server, warn func(error)) error {
 	return mount(s, client, texts, search, warn)
 }
 
-func mount(s *server.Server, client *host.Client, texts *host.TextClient, search *host.SearchClient, warn func(error)) error {
+func mount(s *server.Server, client *host.Host, texts *host.TextClient, search *host.SearchClient, warn func(error)) error {
 	functions, err := listFunctions(search)
 	if err != nil {
 		warn(err)
 	}
 	registry, err := New(createVaultGetter(client)).WithLibrary(createLibraryGetter(texts, search), functions).
-		WithFunctionLister(search.ListSearchFunctions).WithVaultList(client).BuildRegistry()
+		WithFunctionLister(search.ListSearchFunctions).WithVaultList(client.Vaults).BuildRegistry()
 	if err != nil {
 		return err
 	}
@@ -54,10 +54,10 @@ func listFunctions(search *host.SearchClient) (host.SearchFunctions, error) {
 	return functions, nil
 }
 
-func createVaultGetter(client *host.Client) func(domain.VaultID) Vault {
+func createVaultGetter(client *host.Host) func(domain.VaultID) Vault {
 	return func(id domain.VaultID) Vault {
 		on := client.With(id)
-		return Vault{Files: on, Writer: on, Index: on, Notes: on, Links: on, Arranger: on, Editor: on, Selector: on}
+		return Vault{Files: on.Files, Writer: on.Files, Index: on.Files, Notes: on.Notes, Links: on.Links, Arranger: on.Notes, Problems: on.Vaults, Editor: on.Links, Selector: on.Vaults}
 	}
 }
 

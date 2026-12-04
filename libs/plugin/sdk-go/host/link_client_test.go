@@ -72,11 +72,11 @@ func (l *linking) RemoveLinks(
 	return connect.NewResponse(&v1.HostLinkServiceRemoveLinksResponse{Stat: &v1.FileStat{Path: "Deltas.md", Size: 40, Mtime: 4000, IsNote: true}}), nil
 }
 
-func linkingClient(t *testing.T, l *linking) *host.Client {
+func linkingClient(t *testing.T, l *linking) *host.Host {
 	t.Helper()
 	server := httptest.NewServer(handler(l))
 	t.Cleanup(server.Close)
-	return host.NewClient(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"})
+	return host.NewHost(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"})
 }
 
 func getReadBaseline() domain.FileStat {
@@ -86,7 +86,7 @@ func getReadBaseline() domain.FileStat {
 func TestTheClientSendsEachLinkAdditionWithItsBaselineAndRole(t *testing.T) {
 	l := &linking{}
 
-	_, err := linkingClient(t, l).AddLinks(t.Context(), []host.LinkAddition{
+	_, err := linkingClient(t, l).Links.AddLinks(t.Context(), []host.LinkAddition{
 		{From: "Deltas.md", Baseline: getReadBaseline(), Link: domain.Link{
 			Target: domain.Address{Scheme: domain.SchemeName, Value: "Danube"},
 			Role:   domain.RoleParent, Type: "tributary", Label: "the Danube", Why: "it ends in the Danube delta",
@@ -127,7 +127,7 @@ func TestTheClientReturnsOneResultPerLinkAdditionInOrder(t *testing.T) {
 		{From: "Broken.md", Link: domain.Link{Target: domain.Address{Scheme: domain.SchemeName, Value: "Danube"}, Role: domain.RoleRef}},
 	}
 
-	results, err := linkingClient(t, &linking{}).AddLinks(t.Context(), additions)
+	results, err := linkingClient(t, &linking{}).Links.AddLinks(t.Context(), additions)
 	if err != nil {
 		t.Fatalf("the additions failed as a whole: %v", err)
 	}
@@ -150,7 +150,7 @@ func TestTheClientReturnsOneResultPerLinkAdditionInOrder(t *testing.T) {
 func TestTheClientSendsTheChangeOfTheLinksToATarget(t *testing.T) {
 	l := &linking{}
 
-	stat, err := linkingClient(t, l).UpdateLinks(t.Context(), "Deltas.md", domain.Address{Scheme: domain.SchemeName, Value: "Danube"},
+	stat, err := linkingClient(t, l).Links.UpdateLinks(t.Context(), "Deltas.md", domain.Address{Scheme: domain.SchemeName, Value: "Danube"},
 		domain.Link{Role: domain.RoleChild, Type: "distributary", Label: "Danube arm", Why: "the delta splits the river"}, getReadBaseline())
 	if err != nil {
 		t.Fatal(err)
@@ -173,7 +173,7 @@ func TestTheClientSendsTheRemovalOfTheLinksToATargetWithItsRole(t *testing.T) {
 	for role, want := range map[domain.LinkRole]v1.Role{"": v1.Role_ROLE_UNSPECIFIED, domain.RoleParent: v1.Role_ROLE_PARENT} {
 		l := &linking{}
 
-		stat, err := linkingClient(t, l).RemoveLinks(t.Context(), "Deltas.md", domain.Address{Scheme: domain.SchemeNote, Value: "01JRIVERDANUBE"}, role, getReadBaseline())
+		stat, err := linkingClient(t, l).Links.RemoveLinks(t.Context(), "Deltas.md", domain.Address{Scheme: domain.SchemeNote, Value: "01JRIVERDANUBE"}, role, getReadBaseline())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -192,8 +192,8 @@ func TestTheClientReturnsAStaleLinkEditAsErrStaleWithTheDetail(t *testing.T) {
 	client := linkingClient(t, &linking{editError: v1.ErrorCode_ERROR_CODE_CONFLICT, editDetail: staleDetail})
 	target := domain.Address{Scheme: domain.SchemeName, Value: "Danube"}
 
-	_, updateErr := client.UpdateLinks(t.Context(), "Deltas.md", target, domain.Link{Role: domain.RoleChild}, getReadBaseline())
-	_, removeErr := client.RemoveLinks(t.Context(), "Deltas.md", target, "", getReadBaseline())
+	_, updateErr := client.Links.UpdateLinks(t.Context(), "Deltas.md", target, domain.Link{Role: domain.RoleChild}, getReadBaseline())
+	_, removeErr := client.Links.RemoveLinks(t.Context(), "Deltas.md", target, "", getReadBaseline())
 
 	for call, err := range map[string]error{"UpdateLinks": updateErr, "RemoveLinks": removeErr} {
 		if !errors.Is(err, host.ErrStale) || !strings.Contains(err.Error(), staleDetail) {
@@ -207,8 +207,8 @@ func TestTheClientKeepsTheDetailOfALinkEditThatFailed(t *testing.T) {
 	client := linkingClient(t, &linking{editError: v1.ErrorCode_ERROR_CODE_INTERNAL, editDetail: detail})
 	target := domain.Address{Scheme: domain.SchemeName, Value: "Danube"}
 
-	_, updateErr := client.UpdateLinks(t.Context(), "Deltas.md", target, domain.Link{Role: domain.RoleChild}, getReadBaseline())
-	_, removeErr := client.RemoveLinks(t.Context(), "Deltas.md", target, "", getReadBaseline())
+	_, updateErr := client.Links.UpdateLinks(t.Context(), "Deltas.md", target, domain.Link{Role: domain.RoleChild}, getReadBaseline())
+	_, removeErr := client.Links.RemoveLinks(t.Context(), "Deltas.md", target, "", getReadBaseline())
 
 	for call, err := range map[string]error{"UpdateLinks": updateErr, "RemoveLinks": removeErr} {
 		if err == nil || !strings.Contains(err.Error(), detail) {
@@ -221,9 +221,9 @@ func TestTheClientReturnsNoVaultForEveryLinkEdit(t *testing.T) {
 	client := linkingClient(t, &linking{callError: v1.ErrorCode_ERROR_CODE_NO_VAULT})
 	target := domain.Address{Scheme: domain.SchemeName, Value: "Danube"}
 
-	_, addErr := client.AddLinks(t.Context(), []host.LinkAddition{{From: "Deltas.md", Link: domain.Link{Target: target, Role: domain.RoleRef}}})
-	_, updateErr := client.UpdateLinks(t.Context(), "Deltas.md", target, domain.Link{Role: domain.RoleChild}, getReadBaseline())
-	_, removeErr := client.RemoveLinks(t.Context(), "Deltas.md", target, "", getReadBaseline())
+	_, addErr := client.Links.AddLinks(t.Context(), []host.LinkAddition{{From: "Deltas.md", Link: domain.Link{Target: target, Role: domain.RoleRef}}})
+	_, updateErr := client.Links.UpdateLinks(t.Context(), "Deltas.md", target, domain.Link{Role: domain.RoleChild}, getReadBaseline())
+	_, removeErr := client.Links.RemoveLinks(t.Context(), "Deltas.md", target, "", getReadBaseline())
 
 	for call, err := range map[string]error{"AddLinks": addErr, "UpdateLinks": updateErr, "RemoveLinks": removeErr} {
 		if !errors.Is(err, host.ErrNoVault) {
