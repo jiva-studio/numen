@@ -153,7 +153,7 @@ func TestADeleteRemovesTheEntryFromTheCredentialsFileAndKeepsTheOthers(t *testin
 	}
 }
 
-func TestAKeychainThatAppearsLaterIsUsedAndHoldsTheKeysOfTheFile(t *testing.T) {
+func TestAKeychainThatAppearsLaterIsUsedAndReceivesTheKeysOfTheFile(t *testing.T) {
 	useNoKeychain(t)
 	dir := t.TempDir()
 	store := newTestStore(dir)
