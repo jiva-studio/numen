@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { writeRows, type StoredRow } from '@/entities/connection'
 import type { JsonValue } from '@/shared/api/json'
-import type { InstallationConnections } from '../types'
+import type { InstallationConnections } from '../lib/types'
 import { useIndexQuestion } from './useIndexQuestion'
 
 const rowOf = (connection: string, model: string): StoredRow => ({

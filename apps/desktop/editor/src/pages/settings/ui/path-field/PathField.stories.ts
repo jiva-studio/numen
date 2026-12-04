@@ -5,7 +5,7 @@
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, userEvent, within } from 'storybook/test'
-import SettingRow from '../setting-row/SettingRow.vue'
+import SettingRow from '@/shared/ui/setting-row/SettingRow.vue'
 import { WORDS } from '../../words'
 import PathField from './PathField.vue'
 

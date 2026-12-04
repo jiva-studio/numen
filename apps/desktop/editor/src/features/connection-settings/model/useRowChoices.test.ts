@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
 import type { ConnectionFieldInfo, RowDraft, RowOption } from '@/entities/connection'
 import type { Result } from '@numen/result'
-import type { ListRowOptions } from '../types'
+import type { ListRowOptions } from '../lib/types'
 import { WORDS as words } from '../words'
 import { useRowChoices } from './useRowChoices'
 

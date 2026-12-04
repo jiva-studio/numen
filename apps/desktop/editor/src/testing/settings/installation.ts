@@ -2,7 +2,7 @@ import { fn } from 'storybook/test'
 import { ref } from 'vue'
 import { asFailure, asValue } from '@numen/result'
 import { createMockPluginInfo } from '@numen/plugin-manager/testing'
-import type { Installation, SettingsTabState } from '../types'
+import type { Installation, SettingsTabState } from '@/pages/settings'
 import type { CatalogEntry } from '@/entities/plugin'
 import { createKeyFileStore } from '@/entities/key-file'
 

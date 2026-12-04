@@ -2,7 +2,7 @@
  * The enum and option-backed settings of a plugin: the options under the values
  * in force, their select choices with detail subtitles, and the active value.
  */
-import type { SelectChoice } from '../types'
+import type { SelectChoice } from '@numen/ui'
 import { createWhenReader } from '@numen/plugin-loader'
 import type { PluginInfo, PluginSettingInfo, PluginSettingOption } from '@/entities/settings'
 import type { JsonValue } from '@/shared/api/json'

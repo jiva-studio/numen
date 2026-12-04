@@ -2,7 +2,7 @@ import { ref } from 'vue'
 import { runInBackground } from '@numen/ui'
 import { getRowKey, readRows, type StoredRow } from '@/entities/connection'
 import type { JsonValue } from '@/shared/api/json'
-import type { InstallationConnections } from '../types'
+import type { InstallationConnections } from '../lib/types'
 
 /**
  * The operation of a setting of rows whose change indexes the vault again: its rows hold the model the

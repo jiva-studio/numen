@@ -16,7 +16,7 @@
  */
 import { computed, onMounted, ref, useTemplateRef, watch, type VNode } from 'vue'
 import { Info, RotateCcw, TriangleAlert } from '@lucide/vue'
-import { WORDS as words } from '../../words'
+import { WORDS as words } from '../words'
 import InfoPopover from './InfoPopover.vue'
 import RowAction from './RowAction.vue'
 import type { SettingRowProps } from './SettingRow.types'

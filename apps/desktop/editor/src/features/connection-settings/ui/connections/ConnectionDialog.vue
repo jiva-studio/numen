@@ -7,7 +7,7 @@
  * as one types. A saved connection is announced with `saved` before the dialog closes.
  */
 import { computed } from 'vue'
-import { Dialog, Select } from '@numen/ui'
+import { Dialog, Select, type SelectChoice } from '@numen/ui'
 import type {
   ConnectionChange,
   ConnectionDraft,
@@ -15,7 +15,6 @@ import type {
   ConnectionTypeInfo,
 } from '@/entities/connection'
 import type { Result } from '@numen/result'
-import type { SelectChoice } from '../../types'
 import { useConnectionForm } from '../../model/connectionForm'
 import { WORDS as words } from '../../words'
 import ConnectionDialogActions from './ConnectionDialogActions.vue'

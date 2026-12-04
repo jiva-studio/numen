@@ -8,7 +8,7 @@ import type {
   RowOption,
 } from '@/entities/connection'
 import type { Result } from '@numen/result'
-import type { SelectChoice } from '../../../types'
+import type { SelectChoice } from '@numen/ui'
 
 /*
  * The calls are written as function types: Vue reads an indexed method signature as its return

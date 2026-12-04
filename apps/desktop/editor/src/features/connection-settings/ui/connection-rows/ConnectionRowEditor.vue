@@ -10,15 +10,14 @@
  */
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { GripVertical, X } from '@lucide/vue'
-import { Button, Select, Tooltip, runInBackground, useTooltip } from '@numen/ui'
+import { Button, Select, Tooltip, runInBackground, useTooltip, type SelectChoice } from '@numen/ui'
 import type { ConnectionInfo, StoredRow } from '@/entities/connection'
-import { WORDS as words } from '../../../words'
+import { WORDS as words } from '../../words'
 import type { ConnectionRowEditorProps } from './ConnectionRowEditor.types'
-import { getFieldPatch } from '../../../model/getFieldPatch'
-import { openSelect } from '../../../model/openSelect'
-import { useRowChoices } from '../../../model/useRowChoices'
-import type { SelectChoice } from '../../../types'
-import ConnectionDialog from '../../connections/ConnectionDialog.vue'
+import { getFieldPatch } from '../../model/getFieldPatch'
+import { openSelect } from '../../model/openSelect'
+import { useRowChoices } from '../../model/useRowChoices'
+import ConnectionDialog from '../connections/ConnectionDialog.vue'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 const props = defineProps<ConnectionRowEditorProps>()

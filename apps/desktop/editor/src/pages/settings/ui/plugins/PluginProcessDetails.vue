@@ -2,7 +2,7 @@
 import type { ProcessHost } from '@numen/plugin-loader'
 import { useProcessDetails } from '../../model/useProcessDetails'
 import { WORDS as words } from '../../words'
-import SettingRow from '../setting-row/SettingRow.vue'
+import SettingRow from '@/shared/ui/setting-row/SettingRow.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{

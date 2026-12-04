@@ -17,12 +17,12 @@ import type { PluginHealthItem } from '@/entities/plugin'
 import type { PluginInfo, SettingEdit } from '@/entities/settings'
 import type { JsonValue } from '@/shared/api/json'
 import { SETTINGS } from '@/entities/tab'
-import { createInstallation, createSettingsState } from '@/pages/settings/testing/installation'
+import { createInstallation, createSettingsState } from '@/testing/settings/installation'
 import {
   SHIPPED_CATALOG,
   SHIPPED_PLUGINS,
   SHIPPED_READMES,
-} from '@/pages/settings/testing/shippedPlugins'
+} from '@/testing/settings/shippedPlugins'
 
 /** Every tab this file draws, under the identity the window opens it at. */
 const TABS: readonly Tab[] = [{ id: SETTINGS, title: 'Settings' }]

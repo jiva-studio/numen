@@ -7,10 +7,10 @@ import { ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { WindowHandle } from '@/entities/tab'
 import type { PluginHealthItem } from '@/entities/plugin'
-import { createInstallation, createPluginInfo } from '../testing/installation'
+import { createInstallation, createPluginInfo } from '@/testing/settings/installation'
 import { useSettingsTabKind } from '../useSettingsTabKind'
 import SettingsTab from './SettingsTab.vue'
-import SettingRow from './setting-row/SettingRow.vue'
+import SettingRow from '@/shared/ui/setting-row/SettingRow.vue'
 
 const ATLAS = createPluginInfo('org.example.atlas', 'Atlas', {
   settings: [
