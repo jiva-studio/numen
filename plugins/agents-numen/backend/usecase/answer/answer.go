@@ -173,13 +173,14 @@ func (a *Answerer) readModelError(ctx context.Context, err error, send func(*acp
 }
 
 func (a *Answerer) getMessages(id string, task *acp.TaskRequest, offered []conversation.Tool) []conversation.Message {
-	kept := a.history.get(id)
-	messages := make([]conversation.Message, 0, len(kept)+2)
+	question := conversation.Message{Role: "user", Text: writePrompt(task), ToolCalls: nil, ToolCallID: ""}
+	var messages []conversation.Message
 	if instructions := joinInstructions(offered); instructions != "" {
 		messages = append(messages, conversation.Message{Role: "system", Text: instructions, ToolCalls: nil, ToolCallID: ""})
 	}
-	messages = append(messages, kept...)
-	return append(messages, conversation.Message{Role: "user", Text: writePrompt(task), ToolCalls: nil, ToolCallID: ""})
+	budget := historyBudget - measureMessages(messages) - measureMessages([]conversation.Message{question})
+	messages = append(messages, trimHistory(a.history.get(id), budget)...)
+	return append(messages, question)
 }
 
 func joinInstructions(offered []conversation.Tool) string {
