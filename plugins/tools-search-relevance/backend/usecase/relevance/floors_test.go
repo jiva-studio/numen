@@ -10,7 +10,9 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest/searchtest"
+	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/domain/calibration"
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/internal/adapter/floorrecords"
+	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/usecase/calibrate"
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/usecase/relevance"
 )
 
@@ -18,7 +20,11 @@ func newFloors(t *testing.T, hint float64) (*relevance.Floors, *searchtest.Searc
 	t.Helper()
 	search, vault := newHost(hint)
 	fill(search, vault, 25, sampledChunksOf(60, 3))
-	return relevance.New(relevance.Host{Search: searchOf(search), GetVault: func(id domain.VaultID) host.NoteLookup { return vault.With(id) }, Store: foldersOf(vault)}, newClock()), search, vault
+	return relevance.New(relevance.Host{
+		Search:   searchOf(search),
+		GetVault: func(id domain.VaultID) host.NoteLookup { return vault.With(id) },
+		Store:    foldersOf(vault),
+	}, calibrate.NewCalibrator(newClock())), search, vault
 }
 
 func TestGetShowsTheHintOfTheModelBeforeAnythingIsStored(t *testing.T) {
@@ -59,7 +65,7 @@ func TestCalibrateKeepsTheMeasurementAndTheHostAppliesItsFloor(t *testing.T) {
 	floors, search, _ := newFloors(t, 0.4)
 
 	outcome, state, err := floors.Calibrate(t.Context(), "")
-	if err != nil || outcome != relevance.Calibrated {
+	if err != nil || outcome != calibration.Calibrated {
 		t.Fatalf("got %v, %v", outcome, err)
 	}
 	if state.Source != relevance.SourceCalibrated || abs(state.Floor-0.52) > 1e-6 || state.Calibration == nil ||
@@ -82,7 +88,7 @@ func TestCalibrateOfAVaultWithTooFewNotesChangesNothing(t *testing.T) {
 	fill(search, vault, 5, sampledChunksOf(10, 2))
 
 	outcome, state, err := floors.Calibrate(t.Context(), "")
-	if err != nil || outcome != relevance.TooFew {
+	if err != nil || outcome != calibration.TooFew {
 		t.Fatalf("got %v, %v", outcome, err)
 	}
 	if state.Source != relevance.SourceModel || state.Calibration != nil {
@@ -443,7 +449,7 @@ func TestGetAndEnsureIgnoreNonPositiveStoredFloors(t *testing.T) {
 		records := floorrecords.New(vault.Store())
 		if err := records.Write(t.Context(), relevance.Record{
 			Recipe:      modelRecipe,
-			Calibration: &relevance.Calibration{Floor: calFloor},
+			Calibration: &calibration.Calibration{Floor: calFloor},
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -465,7 +471,7 @@ func TestGetAndEnsureIgnoreNonPositiveStoredFloors(t *testing.T) {
 				Recipe:      modelRecipe,
 				IsManual:    false,
 				ManualFloor: 0.5,
-				Calibration: &relevance.Calibration{Floor: 0.55},
+				Calibration: &calibration.Calibration{Floor: 0.55},
 			},
 			wantStored: 0.55,
 			wantFound:  true,
@@ -476,7 +482,7 @@ func TestGetAndEnsureIgnoreNonPositiveStoredFloors(t *testing.T) {
 				Recipe:      modelRecipe,
 				IsManual:    true,
 				ManualFloor: 0,
-				Calibration: &relevance.Calibration{Floor: 0.55},
+				Calibration: &calibration.Calibration{Floor: 0.55},
 			},
 			wantStored: 0.55,
 			wantFound:  true,
@@ -487,7 +493,7 @@ func TestGetAndEnsureIgnoreNonPositiveStoredFloors(t *testing.T) {
 				Recipe:      modelRecipe,
 				IsManual:    true,
 				ManualFloor: -0.5,
-				Calibration: &relevance.Calibration{Floor: 0.55},
+				Calibration: &calibration.Calibration{Floor: 0.55},
 			},
 			wantStored: 0.55,
 			wantFound:  true,
@@ -497,7 +503,7 @@ func TestGetAndEnsureIgnoreNonPositiveStoredFloors(t *testing.T) {
 			record: relevance.Record{
 				Recipe:      modelRecipe,
 				IsManual:    false,
-				Calibration: &relevance.Calibration{Floor: -0.5},
+				Calibration: &calibration.Calibration{Floor: -0.5},
 			},
 			wantStored: 0,
 			wantFound:  false,
@@ -618,7 +624,7 @@ func TestFloorsPropagatesEveryHostAndStoreFailure(t *testing.T) {
 				st.Store = vault.Store().With(id)
 				return floorrecords.New(st)
 			},
-		}, newClock())
+		}, calibrate.NewCalibrator(newClock()))
 	}
 
 	if _, err := newFaulty(func(s *faultSearch, _ *faultStore, _ *searchtest.Search) {
@@ -754,12 +760,12 @@ func (s *unfoundRecordStore) Write(_ context.Context, record relevance.Record) e
 func TestEnsureIgnoresRecordWhenNotFound(t *testing.T) {
 	search, vault := newHost(0.4)
 	fill(search, vault, 25, sampledChunksOf(60, 3))
-	records := &unfoundRecordStore{record: relevance.Record{Recipe: modelRecipe, Calibration: &relevance.Calibration{Floor: 0.9}}}
+	records := &unfoundRecordStore{record: relevance.Record{Recipe: modelRecipe, Calibration: &calibration.Calibration{Floor: 0.9}}}
 	floors := relevance.New(relevance.Host{
 		Search:   searchOf(search),
 		GetVault: func(id domain.VaultID) host.NoteLookup { return vault.With(id) },
 		Store:    func(domain.VaultID) relevance.Records { return records },
-	}, newClock())
+	}, calibrate.NewCalibrator(newClock()))
 
 	if err := floors.Ensure(t.Context(), ""); err != nil {
 		t.Fatal(err)

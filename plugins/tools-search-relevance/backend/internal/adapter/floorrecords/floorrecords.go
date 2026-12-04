@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/domain/calibration"
 	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/usecase/relevance"
 )
 
@@ -65,7 +66,7 @@ func (r storeRecords) Read(ctx context.Context, recipe string) (relevance.Record
 	}
 	record := relevance.Record{Recipe: file.Recipe, IsManual: file.IsManual, ManualFloor: file.ManualFloor, Calibration: nil}
 	if c := file.Calibration; c != nil {
-		record.Calibration = &relevance.Calibration{
+		record.Calibration = &calibration.Calibration{
 			Floor: c.Floor, Median: c.Median, Spread: c.Spread, Histogram: c.Histogram,
 			QueryCount: c.QueryCount, ChunkCount: c.ChunkCount,
 			CalibratedTime: time.Unix(c.CalibratedAt, 0).UTC(),

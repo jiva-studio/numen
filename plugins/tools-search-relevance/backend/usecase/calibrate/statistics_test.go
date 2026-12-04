@@ -1,11 +1,11 @@
-package relevance_test
+package calibrate_test
 
 import (
 	"math"
 	"slices"
 	"testing"
 
-	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/usecase/relevance"
+	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/usecase/calibrate"
 )
 
 func TestSummarizeAKnownDistribution(t *testing.T) {
@@ -14,7 +14,7 @@ func TestSummarizeAKnownDistribution(t *testing.T) {
 	for i := range sample {
 		sample[i] = float64(i) / 100
 	}
-	got := relevance.Summarize(sample)
+	got := calibrate.Summarize(sample)
 
 	wantSpread := 0.5 / 1.349
 	if math.Abs(got.Median-0.5) > 1e-9 {
@@ -45,7 +45,7 @@ func TestSummarizeAKnownDistribution(t *testing.T) {
 func TestSummarizeFloorIsMedianPlusTwoSpreads(t *testing.T) {
 	// Quartiles 0.25 and 0.35 around a median of 0.3.
 	sample := []float64{0.2, 0.25, 0.3, 0.35, 0.4}
-	got := relevance.Summarize(sample)
+	got := calibrate.Summarize(sample)
 
 	wantSpread := (0.35 - 0.25) / 1.349
 	want := 0.3 + 2*wantSpread
@@ -68,7 +68,7 @@ func TestSummarizeClampsTheFloorAndTheSpread(t *testing.T) {
 		{"negative similarities take the lower bound", []float64{-0.5, -0.4, -0.3}, 0.10, 0.1 / 1.349},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got := relevance.Summarize(tc.sample)
+			got := calibrate.Summarize(tc.sample)
 			if math.Abs(got.Floor-tc.wantFloor) > 1e-9 {
 				t.Errorf("floor = %v, want %v", got.Floor, tc.wantFloor)
 			}
@@ -80,7 +80,7 @@ func TestSummarizeClampsTheFloorAndTheSpread(t *testing.T) {
 }
 
 func TestSummarizeHistogramClampsToTheRange(t *testing.T) {
-	got := relevance.Summarize([]float64{math.NaN(), -0.3, 0, 0.049, 0.05, 0.5, 0.999, 1, 1.4})
+	got := calibrate.Summarize([]float64{math.NaN(), -0.3, 0, 0.049, 0.05, 0.5, 0.999, 1, 1.4})
 	want := make([]int, 20)
 	want[0] = 4  // NaN, -0.3, 0, 0.049
 	want[1] = 1  // 0.05
@@ -93,14 +93,14 @@ func TestSummarizeHistogramClampsToTheRange(t *testing.T) {
 
 func TestSummarizeDoesNotChangeTheSample(t *testing.T) {
 	sample := []float64{0.9, 0.1, 0.5}
-	relevance.Summarize(sample)
+	calibrate.Summarize(sample)
 	if !slices.Equal(sample, []float64{0.9, 0.1, 0.5}) {
 		t.Errorf("the sample was reordered: %v", sample)
 	}
 }
 
 func TestSummarizeAnEmptySampleHasTheLowerBound(t *testing.T) {
-	got := relevance.Summarize(nil)
+	got := calibrate.Summarize(nil)
 	if got.Median != 0 || got.Spread != 0.01 || got.Floor != 0.10 || len(got.Histogram) != 20 {
 		t.Errorf("got %+v", got)
 	}

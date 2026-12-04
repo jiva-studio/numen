@@ -1,6 +1,10 @@
 package relevance
 
-import "context"
+import (
+	"context"
+
+	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/domain/calibration"
+)
 
 // Record is what the plugin keeps for one vault under one recipe: the floor a person set, if any, and
 // the last measurement. The statistics of a measurement are kept here and nowhere else.
@@ -8,7 +12,7 @@ type Record struct {
 	Recipe      string
 	IsManual    bool
 	ManualFloor float64
-	Calibration *Calibration
+	Calibration *calibration.Calibration
 }
 
 // Records keeps the record of each recipe of one vault.

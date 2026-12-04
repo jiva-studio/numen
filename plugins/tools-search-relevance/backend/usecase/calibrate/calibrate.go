@@ -1,6 +1,7 @@
-// Package relevance decides the similarity a passage has to reach to answer a search by meaning,
-// measures it on a vault, and keeps the result in the host.
-package relevance
+// Package calibrate measures where the model in use puts text about different things in a vault: the
+// similarities between note titles and the passages of other notes, and the floor a passage has to reach
+// above them to answer a search by meaning.
+package calibrate
 
 import (
 	"context"
@@ -8,10 +9,11 @@ import (
 	"fmt"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/domain/calibration"
+	"github.com/jiva-studio/numen/plugins/tools-search-relevance/backend/utf8text"
 )
 
 const (
@@ -28,27 +30,6 @@ const (
 // ErrRecipeChanged is a calibration whose model changed while it ran. The similarities it measured
 // belong to no single recipe and are not kept.
 var ErrRecipeChanged = errors.New("the embedding model changed during the calibration")
-
-// Outcome is how a calibration ended when it did not fail.
-type Outcome int
-
-const (
-	// Calibrated: the floor was measured.
-	Calibrated Outcome = iota + 1
-	// TooFew: the vault holds too few embedded notes to measure, and nothing was measured.
-	TooFew
-)
-
-// Calibration is what one measurement of a vault under one recipe found.
-type Calibration struct {
-	Floor          float64
-	Median         float64
-	Spread         float64
-	Histogram      []int
-	QueryCount     int
-	ChunkCount     int
-	CalibratedTime time.Time
-}
 
 // Clock reads the time.
 type Clock interface {
@@ -70,45 +51,45 @@ func NewCalibrator(clock Clock) Calibrator {
 }
 
 // Calibrate measures the vault the search and the notes work, under the recipe of the state.
-func (c Calibrator) Calibrate(ctx context.Context, index host.SearchIndex, notes host.NoteLookup, state host.EmbeddingState) (Outcome, Calibration, error) {
+func (c Calibrator) Calibrate(ctx context.Context, index host.SearchIndex, notes host.NoteLookup, state host.EmbeddingState) (calibration.Outcome, calibration.Calibration, error) {
 	titles, err := readTitles(ctx, notes)
 	if err != nil {
-		return 0, Calibration{}, err
+		return 0, calibration.Calibration{}, err
 	}
 	if len(titles) < minQueries {
-		return TooFew, Calibration{}, nil
+		return calibration.TooFew, calibration.Calibration{}, nil
 	}
 	counts, err := index.SampleSimilarities(ctx, state.Recipe, nil)
 	if err != nil {
-		return 0, Calibration{}, fmt.Errorf("sample the passages: %w", err)
+		return 0, calibration.Calibration{}, fmt.Errorf("sample the passages: %w", err)
 	}
 	if isTooSmall(counts) {
-		return TooFew, Calibration{}, nil
+		return calibration.TooFew, calibration.Calibration{}, nil
 	}
 
 	queries, err := embedTitles(ctx, index, state.Recipe, titles)
 	if err != nil {
-		return 0, Calibration{}, err
+		return 0, calibration.Calibration{}, err
 	}
 	sample, err := index.SampleSimilarities(ctx, state.Recipe, queries)
 	switch {
 	case errors.Is(err, host.ErrRecipeMismatch):
-		return 0, Calibration{}, fmt.Errorf("%w: %w", ErrRecipeChanged, err)
+		return 0, calibration.Calibration{}, fmt.Errorf("%w: %w", ErrRecipeChanged, err)
 	case err != nil:
-		return 0, Calibration{}, fmt.Errorf("sample the similarities: %w", err)
+		return 0, calibration.Calibration{}, fmt.Errorf("sample the similarities: %w", err)
 	case len(sample.Rows) != len(queries):
-		return 0, Calibration{}, fmt.Errorf("sample the similarities: %d rows for %d queries", len(sample.Rows), len(queries))
+		return 0, calibration.Calibration{}, fmt.Errorf("sample the similarities: %d rows for %d queries", len(sample.Rows), len(queries))
 	}
 	if isTooSmall(sample) {
-		return TooFew, Calibration{}, nil
+		return calibration.TooFew, calibration.Calibration{}, nil
 	}
 	similarities, measured := collectNoise(queries, sample)
 	if measured < minQueries {
-		return TooFew, Calibration{}, nil
+		return calibration.TooFew, calibration.Calibration{}, nil
 	}
 
 	stats := Summarize(similarities)
-	return Calibrated, Calibration{
+	return calibration.Calibrated, calibration.Calibration{
 		Floor:          stats.Floor,
 		Median:         stats.Median,
 		Spread:         stats.Spread,
@@ -152,7 +133,7 @@ func readTitles(ctx context.Context, notes host.NoteLookup) ([]noteTitle, error)
 func embedTitles(ctx context.Context, index host.SearchIndex, recipe string, titles []noteTitle) ([]host.SimilarityQuery, error) {
 	texts := make([]string, len(titles))
 	for i, title := range titles {
-		texts[i] = truncateText(title.text, host.MaxEmbeddedBytes)
+		texts[i] = utf8text.Truncate(title.text, host.MaxEmbeddedBytes)
 	}
 	embedded, err := index.EmbedTexts(ctx, texts)
 	switch {
@@ -170,17 +151,6 @@ func embedTitles(ctx context.Context, index host.SearchIndex, recipe string, tit
 		queries[i] = host.SimilarityQuery{Path: title.path, Vector: embedded.Vectors[i]}
 	}
 	return queries, nil
-}
-
-func truncateText(text string, limit int) string {
-	if len(text) <= limit {
-		return text
-	}
-	end := limit
-	for end > 0 && !utf8.RuneStart(text[end]) {
-		end--
-	}
-	return text[:end]
 }
 
 func collectNoise(queries []host.SimilarityQuery, sample host.SimilaritySample) ([]float64, int) {
