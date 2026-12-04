@@ -544,7 +544,7 @@ func TestAnUnreadableFolderDoesNotStopAScan(t *testing.T) {
 		t.Skip("chmod 000 does not deny read on Windows or as root")
 	}
 	ctx := t.Context()
-	root := vaulttest.CreateVaultDir(t)
+	root := vaulttest.CopyVault(t)
 	locked := filepath.Join(root, "lost+found")
 	if err := os.Mkdir(locked, 0o000); err != nil {
 		t.Fatal(err)
