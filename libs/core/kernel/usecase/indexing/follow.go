@@ -2,6 +2,7 @@ package indexing
 
 import (
 	"context"
+	"slices"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
@@ -62,6 +63,7 @@ type Watch struct {
 	vault    domain.Vault
 	changes  <-chan []string
 	lostChan <-chan struct{}
+	failed   []string
 }
 
 // Run acts on everything the watch has collected, and goes on until ctx is
@@ -76,11 +78,14 @@ func (f *Watch) Run(ctx context.Context) {
 			if !watching {
 				return
 			}
+			paths = mergePaths(f.failed, paths)
 			res, err := f.follow.refresh.Execute(ctx, f.vault, paths)
 			if err != nil {
+				f.failed = paths
 				f.handleError(err)
 				continue
 			}
+			f.failed = nil
 			f.handleError(nil)
 			f.reportChanges(VaultChanges{Paths: res.GetChangedPaths(), Assets: res.Assets})
 
@@ -91,12 +96,22 @@ func (f *Watch) Run(ctx context.Context) {
 				f.handleError(err)
 				continue
 			}
+			f.failed = nil
 			f.handleError(nil)
 			// The scan starts from the top, so every change is among the files the walk
 			// finds.
 			f.reportChanges(VaultChanges{ShouldReload: true})
 		}
 	}
+}
+
+func mergePaths(failed, paths []string) []string {
+	if len(failed) == 0 {
+		return paths
+	}
+	merged := slices.Concat(failed, paths)
+	slices.Sort(merged)
+	return slices.Compact(merged)
 }
 
 func (f *Watch) reportChanges(m VaultChanges) {
