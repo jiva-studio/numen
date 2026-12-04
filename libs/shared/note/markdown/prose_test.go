@@ -173,3 +173,31 @@ func TestRedirectProseAndParseHelpers(t *testing.T) {
 		t.Error("hasCodeSpanIn boundary failure")
 	}
 }
+
+func TestRedirectProseKeepsALinkInsideALongerFence(t *testing.T) {
+	cases := map[string]struct{ raw, want string }{
+		"backticks": {
+			raw:  "````md\n```\n[[Old]]\n```\n````\n[[Old]]\n",
+			want: "````md\n```\n[[Old]]\n```\n````\n[[New]]\n",
+		},
+		"tildes": {
+			raw:  "~~~~md\n~~~\n[[Old]]\n~~~\n~~~~\n[[Old]]\n",
+			want: "~~~~md\n~~~\n[[Old]]\n~~~\n~~~~\n[[New]]\n",
+		},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			d, err := Open([]byte(c.raw))
+			if err != nil {
+				t.Fatalf("open: %v", err)
+			}
+			moved, err := d.RedirectProse(domain.ParseAddress("Old"), "New")
+			if err != nil {
+				t.Fatalf("point prose: %v", err)
+			}
+			if got := string(d.Bytes()); moved != 1 || got != c.want {
+				t.Errorf("a shorter inner fence closed the example: moved = %d, want 1\n want %q\n  got %q", moved, c.want, got)
+			}
+		})
+	}
+}
