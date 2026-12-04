@@ -93,7 +93,7 @@ func (u *AddReader) prepareAdd(root domainshare.Root, chain identity.Chain, in A
 	}
 	return draft{
 		kind: domainshare.LogAddReader, subject: readerRoot, vaultID: nil, epoch: root.Epoch, key: key, folder: root.Folder,
-		body:  domainshare.OwnerBody{Folder: "", Key: nil, Reader: reader, At: time.Time{}},
+		body:  domainshare.OwnerBody{Folder: "", Key: nil, Reader: reader, AccountEpoch: 0, At: time.Time{}},
 		seals: []*domainshare.MemberSeal{{ReaderKey: readerRoot, Sealed: sealed}}, previous: nil,
 		readerRevokes: 0, hasCurrentBoxes: true,
 	}, nil
@@ -153,7 +153,7 @@ func (b base) newRotation(ctx context.Context, root domainshare.Root, subject []
 	}
 	return draft{
 		kind: kind, subject: subject, vaultID: nil, epoch: next, key: fresh, folder: root.Folder,
-		body: domainshare.OwnerBody{Folder: "", Key: fresh[:], Reader: nil, At: time.Time{}}, seals: seals, previous: previous,
+		body: domainshare.OwnerBody{Folder: "", Key: fresh[:], Reader: nil, AccountEpoch: 0, At: time.Time{}}, seals: seals, previous: previous,
 		readerRevokes: targets.readerRevokes, hasCurrentBoxes: targets.isCurrent,
 	}, nil
 }
@@ -254,7 +254,7 @@ func (u *StopShare) Execute(ctx context.Context, id domain.VaultID, folder strin
 		}
 		return draft{
 			kind: domainshare.LogClose, subject: nil, vaultID: nil, epoch: root.Epoch, key: key, folder: root.Folder,
-			body: domainshare.OwnerBody{Folder: "", Key: nil, Reader: nil, At: time.Time{}}, seals: nil, previous: nil,
+			body: domainshare.OwnerBody{Folder: "", Key: nil, Reader: nil, AccountEpoch: 0, At: time.Time{}}, seals: nil, previous: nil,
 			readerRevokes: 0, hasCurrentBoxes: true,
 		}, nil
 	})

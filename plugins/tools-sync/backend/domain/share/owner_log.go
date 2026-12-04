@@ -80,16 +80,17 @@ func OpenOwnerPosition(key [32]byte, shareID, sealed []byte) (OwnerPosition, err
 }
 
 // OwnerPosition is what the owner knows of a share log it has verified: its last entry, the folder, the key of every
-// epoch and every reader, the removed ones too.
+// epoch and every reader, the removed ones too. KeyAccountEpoch is the account epoch the owner body of the last entry that set a key records.
 type OwnerPosition struct {
-	VaultID  []byte   `json:"vaultId"`
-	Version  uint64   `json:"version"`
-	HeadID   [32]byte `json:"headId"`
-	Epoch    uint32   `json:"epoch"`
-	Folder   string   `json:"folder"`
-	Keys     Keys     `json:"keys"`
-	Readers  []Reader `json:"readers"`
-	IsClosed bool     `json:"isClosed"`
+	VaultID         []byte   `json:"vaultId"`
+	Version         uint64   `json:"version"`
+	HeadID          [32]byte `json:"headId"`
+	Epoch           uint32   `json:"epoch"`
+	Folder          string   `json:"folder"`
+	Keys            Keys     `json:"keys"`
+	Readers         []Reader `json:"readers"`
+	IsClosed        bool     `json:"isClosed"`
+	KeyAccountEpoch uint32   `json:"keyAccountEpoch,omitempty"`
 }
 
 // Encode returns the JSON of the position.
@@ -167,6 +168,7 @@ func (f *OwnerFollower) change(entry *LogEntry, body OwnerBody) error {
 		if err := f.addKey(entry, body.Key); err != nil {
 			return err
 		}
+		f.position.KeyAccountEpoch = body.AccountEpoch
 	}
 	switch entry.Kind {
 	case LogCreate:
