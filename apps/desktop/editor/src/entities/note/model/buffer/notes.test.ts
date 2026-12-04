@@ -1202,3 +1202,62 @@ describe('the open note of an id the store does not hold', () => {
     expect(notes.getOpenNote('note:dd.md').path).toBe('')
   })
 })
+
+describe('a note closed while its write is in flight', () => {
+  const openGatedNotes = (core: Notes) => {
+    const reads: string[] = []
+    let releaseWrite: () => void = vi.fn()
+    const writeGate = new Promise<void>((done) => {
+      releaseWrite = done
+    })
+    const notes = openNotes(
+      {
+        read: async (path) => (reads.push(path), core.read(path)),
+        write: async (path, body, seen) => {
+          await writeGate
+          return core.write(path, body, seen)
+        },
+      },
+      { limits: { quiet: 10_000, bound: 10_000 } },
+    )
+    return { notes, reads, releaseWrite: () => releaseWrite() }
+  }
+
+  const closeDuringSave = async (notes: ReturnType<typeof openNotes>, release: () => void) => {
+    notes.open('Heat.md')
+    await settle()
+    notes.setBody('Heat.md', 'one two')
+    notes.save('Heat.md')
+    expect(notes.getOpenNote('Heat.md').state).toBe('saving')
+    const closed = notes.close('Heat.md')
+    await settle()
+    release()
+    await closed
+    await settle()
+  }
+
+  it('removes a note closed while its write is in flight', async () => {
+    const { core, files } = fake()
+    files.set('Heat.md', 'one')
+    const { notes, releaseWrite } = openGatedNotes(core)
+
+    await closeDuringSave(notes, releaseWrite)
+
+    expect(files.get('Heat.md')).toBe('one two')
+    expect(notes.getOpenIds()).toEqual([])
+    expect(notes.has('Heat.md')).toBe(false)
+  })
+
+  it('does not read the closed note again on a change in the vault', async () => {
+    const { core, files } = fake()
+    files.set('Heat.md', 'one')
+    const { notes, reads, releaseWrite } = openGatedNotes(core)
+    await closeDuringSave(notes, releaseWrite)
+
+    files.set('Heat.md', 'somebody else')
+    notes.applyPathChanges(['Heat.md'])
+    await settle()
+
+    expect(reads).toEqual(['Heat.md'])
+  })
+})
