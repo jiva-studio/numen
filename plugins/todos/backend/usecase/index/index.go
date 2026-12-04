@@ -342,12 +342,19 @@ func (i *Index) moveEntries(renames []Rename) []string {
 		if !found {
 			continue
 		}
-		delete(i.entries, rename.From)
-		for n := range one.tasks {
-			one.tasks[n].Path = rename.To
-		}
-		i.entries[rename.To] = one
 		moved = append(moved, rename.To)
+		if isUnder(i.ignored, rename.To) {
+			i.removeEntry(rename.From)
+			continue
+		}
+		delete(i.entries, rename.From)
+		i.removeEntry(rename.To)
+		tasks := slices.Clone(one.tasks)
+		for n := range tasks {
+			tasks[n].Path = rename.To
+		}
+		one.tasks = tasks
+		i.entries[rename.To] = one
 	}
 	return moved
 }
