@@ -1,3 +1,4 @@
+// Package connectionwiring wires the connections and the model calls the plugins serve.
 package connectionwiring
 
 import (

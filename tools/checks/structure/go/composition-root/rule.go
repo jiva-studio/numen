@@ -18,7 +18,8 @@ func getRootSubpackages(pkgs []*packages.Package, rootPath string) ([]load.Findi
 		if pkg.PkgPath == rootPath {
 			isRootRead = true
 		}
-		if !strings.HasPrefix(pkg.PkgPath, rootPath+"/") || len(pkg.Syntax) == 0 {
+		isBelow := strings.HasPrefix(pkg.PkgPath, rootPath+"/")
+		if !isBelow || load.IsWithin(pkg.PkgPath, rootPath+"/internal") || len(pkg.Syntax) == 0 {
 			continue
 		}
 		files := slices.Clone(pkg.Syntax)
@@ -34,7 +35,7 @@ func Check(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
 	found, isRootRead := getRootSubpackages(load.GetModulePackages(t, workspace, "libs/core/kernel"), load.CoreImportPath+"/container")
 	for _, one := range found {
-		t.Errorf("%s: %s is a package below the composition root; the root is the one package container", one.Position, one.Name)
+		t.Errorf("%s: %s is a package below the composition root outside its internal folder; the root is the package container, and the parts it is cut into are internal to it", one.Position, one.Name)
 	}
 	if !isRootRead {
 		t.Fatal("the package container was not read: the rule is checked against nothing")

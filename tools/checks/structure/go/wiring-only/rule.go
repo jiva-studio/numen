@@ -93,7 +93,7 @@ func getComplexityFindings(pkg *packages.Package, file *ast.File) (found []load.
 
 func getWiringFindings(pkgs []*packages.Package, path string) (found []load.Finding, functions int) {
 	for _, pkg := range pkgs {
-		if pkg.PkgPath != path {
+		if !load.IsWithin(pkg.PkgPath, path) {
 			continue
 		}
 		for _, file := range pkg.Syntax {

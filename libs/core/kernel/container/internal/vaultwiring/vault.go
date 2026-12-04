@@ -1,3 +1,4 @@
+// Package vaultwiring wires the vaults of an installation: the index, the notes, the text versions and indexing.
 package vaultwiring
 
 import (

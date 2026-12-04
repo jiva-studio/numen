@@ -58,7 +58,7 @@ func mountPlugin(w *windowwiring.Routes, install pluginInstall, exec *PluginExec
 	w.Installation.Mount(editor.NewRoute(windowplugin.NewRoute(handler, w.Page.Gate.CountQuestions())))
 }
 
-func openRecordLog(indexPath string, entries *logsusecase.Entries, getLevel func() domainlogs.Level, timer TimeSource) *logsusecase.Record {
+func openRecordLog(indexPath string, entries *logsusecase.Entries, getLevel func() domainlogs.Level, timer vaultwiring.Clock) *logsusecase.Record {
 	return logsusecase.NewRecord(entries, logfiles.NewBesideIndex(indexPath), getLevel, timer)
 }
 

@@ -1,3 +1,4 @@
+// Package settingswiring wires the settings file, its change feed and the themes.
 package settingswiring
 
 import (

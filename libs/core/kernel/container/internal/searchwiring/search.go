@@ -1,3 +1,4 @@
+// Package searchwiring wires the search of the notes and the search runs of a window.
 package searchwiring
 
 import (

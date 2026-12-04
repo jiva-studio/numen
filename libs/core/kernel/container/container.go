@@ -2,7 +2,7 @@
 // concrete adapter satisfies which port.
 //
 // Use cases above it work with the interfaces in core/port. To replace the index or
-// the vault reader, only this package changes.
+// the vault reader, only this package and its parts under internal/ change.
 package container
 
 import (
