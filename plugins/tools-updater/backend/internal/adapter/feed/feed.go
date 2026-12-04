@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"time"
@@ -19,7 +20,10 @@ const requestTimeout = 10 * time.Second
 // maxManifestBytes bounds the body read from the endpoint.
 const maxManifestBytes = 1 << 20
 
-// ErrNotWebAddress is an endpoint that is not an absolute http or https address.
+// maxRedirects is the redirect limit of net/http, kept by the redirect check that replaces its default.
+const maxRedirects = 10
+
+// ErrNotWebAddress is an endpoint that is not an absolute https address, or http on the loopback host.
 var ErrNotWebAddress = errors.New("the endpoint is not a web address")
 
 // ErrStatus is an answer of the endpoint that is not 200.
@@ -32,14 +36,40 @@ type Client struct {
 
 // New returns a client that fetches over the network with the proxy of the environment.
 func New() *Client {
-	return &Client{http: &http.Client{Timeout: requestTimeout}}
+	return &Client{http: &http.Client{Timeout: requestTimeout, CheckRedirect: checkRedirect}}
 }
 
-// CheckEndpoint reports whether the endpoint is an absolute http or https address.
+// CheckEndpoint reports whether the endpoint is an absolute https address, or an http address on the
+// loopback host for a feed served on the same machine.
 func CheckEndpoint(endpoint string) error {
 	parsed, err := url.Parse(endpoint)
-	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+	if err != nil || !isSecure(parsed) {
 		return fmt.Errorf("%w: %q", ErrNotWebAddress, endpoint)
+	}
+	return nil
+}
+
+func isSecure(address *url.URL) bool {
+	if address.Host == "" {
+		return false
+	}
+	return address.Scheme == "https" || (address.Scheme == "http" && isLoopback(address.Hostname()))
+}
+
+func isLoopback(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+func checkRedirect(req *http.Request, via []*http.Request) error {
+	if !isSecure(req.URL) {
+		return fmt.Errorf("%w: redirect to %q", ErrNotWebAddress, req.URL.String())
+	}
+	if len(via) >= maxRedirects {
+		return fmt.Errorf("stopped after %d redirects", maxRedirects)
 	}
 	return nil
 }

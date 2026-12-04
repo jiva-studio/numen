@@ -62,6 +62,7 @@ export function createUpdates(deps: UpdateDeps): Updates {
   let handle: number | undefined
   let isStopped = true
   let failureCount = 0
+  let checkId = 0
 
   const announced = computed(() => {
     const update = status.value.update
@@ -102,7 +103,16 @@ export function createUpdates(deps: UpdateDeps): Updates {
   }
 
   function runCheck(): void {
-    deps.api.check(deps.app).then(settle, retry)
+    const id = ++checkId
+    const isCurrent = () => id === checkId
+    deps.api.check(deps.app).then(
+      (result) => {
+        if (isCurrent()) settle(result)
+      },
+      () => {
+        if (isCurrent()) retry()
+      },
+    )
   }
 
   const open = (url: string | undefined): Promise<Result<null, Failure<OpenExternalErrorCode>>> =>
@@ -123,6 +133,7 @@ export function createUpdates(deps: UpdateDeps): Updates {
       },
       reschedule: () => wait(getIntervalMs(deps.getIntervalHours())),
       checkSoon: () => {
+        checkId += 1
         failureCount = 0
         status.value = { state: 'unchecked' }
         wait(SETTLE_DELAY_MS)

@@ -62,12 +62,16 @@ export function createPickerSession(): PickerSession {
 
   const toggle = async (id: string): Promise<void> => {
     const current = options.value
-    if (current) replace(await current.onToggle(id))
+    if (!current) return
+    const item = await current.onToggle(id)
+    if (options.value === current) replace(item)
   }
 
   const create = async (text: string): Promise<void> => {
     const current = options.value
-    if (current) replace(await current.onCreate(text))
+    if (!current) return
+    const item = await current.onCreate(text)
+    if (options.value === current) replace(item)
   }
 
   return {
