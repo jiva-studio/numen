@@ -123,3 +123,14 @@ func TestABodyThatEndsEarlyIsTracedAsAFailureOfTheRead(t *testing.T) {
 		t.Errorf("err = %v, entries = %v", err, *entries)
 	}
 }
+
+func TestTruncateBodyRedactsAKeyAcrossTheSizeLimit(t *testing.T) {
+	key := "sk-0123456789abcdef"
+	body := strings.Repeat("x", maxLoggedBodyBytes-len(key)+1) + key + `"}`
+
+	got := truncateBody([]byte(body), key)
+
+	if strings.Contains(got, key[:len(key)-1]) {
+		t.Errorf("the logged body ends with %q, the key without its last character", got[len(got)-len(key)-len("…"):])
+	}
+}
