@@ -10,7 +10,7 @@
  * a toggle for the highlighted row, or a create for the row that makes an item from the typed text, and
  * the palette stays open.
  *
- * A `heading` is the question the field answers: a label above the field, outside the list, that names
+ * A `words.heading` is the question the field answers: a label above the field, outside the list, that names
  * the field and is read out when it changes.
  *
  * Enter with no row to choose emits `submit` with the text as typed, for a step that is a line of text.
@@ -42,14 +42,11 @@ const props = withDefaults(defineProps<PaletteProps>(), {
   groups: () => [],
   isOpen: false,
   isBusy: false,
-  placeholder: 'Search',
-  crumb: '',
+  words: () => ({}),
   step: '',
   opensOn: '',
   from: null,
   to: 'body',
-  name: 'Palette',
-  actionWords: () => ACTION_WORDS,
   actionKey: () => getCommandKeyChord(getUserAgent()),
 })
 
@@ -95,6 +92,15 @@ defineSlots<{
 
 /* ---------------------------------- State --------------------------------- */
 const uid = useId()
+
+/** The words the caller gave, over the ones a palette says when it is given none. */
+const shown = computed(() => ({
+  name: 'Palette',
+  placeholder: 'Search',
+  crumb: '',
+  actions: ACTION_WORDS,
+  ...props.words,
+}))
 
 const field = useTemplateRef<InstanceType<typeof PaletteField>>('field')
 
@@ -168,19 +174,19 @@ function reveal(): void {
 <template>
   <PaletteFrame
     v-if="isOpen"
-    :name="name"
+    :name="shown.name"
     :to="to"
     @keydown="onActionKey"
     @ground="onBackdrop"
     @press="onPress"
   >
     <p
-      v-if="heading"
+      v-if="shown.heading"
       :id="`${uid}-heading`"
       class="palette__heading caps-numen text-small text-hushed"
       data-palette="heading"
     >
-      {{ heading }}
+      {{ shown.heading }}
     </p>
 
     <PaletteField
@@ -190,17 +196,17 @@ function reveal(): void {
       :here="isPanelOpen ? -1 : here"
       :is-expanded="placed.length !== 0"
       :is-busy="isBusy"
-      :placeholder="multi?.placeholder ?? placeholder"
-      :name="name"
-      :crumb="crumb"
-      :heading-id="heading ? `${uid}-heading` : undefined"
+      :placeholder="multi?.placeholder ?? shown.placeholder"
+      :name="shown.name"
+      :crumb="shown.crumb"
+      :heading-id="shown.heading ? `${uid}-heading` : undefined"
     />
 
     <!-- What a search returned, where it returned nothing. It
          stands here for as long as the palette does, so what lands in it is
          read out. -->
     <span class="sr-only" aria-live="polite" data-palette="announcement">
-      {{ [heading, announcement].filter(Boolean).join('. ') }}
+      {{ [shown.heading, announcement].filter(Boolean).join('. ') }}
     </span>
 
     <PaletteResults
@@ -209,7 +215,7 @@ function reveal(): void {
       :groups="placed"
       :here="here"
       :uid="uid"
-      :name="name"
+      :name="shown.name"
       :is-multiple="multi !== undefined"
       @point-at="onOver"
       @choose="chooseAt"
@@ -233,7 +239,7 @@ function reveal(): void {
       v-if="isPanelOpen"
       v-model:open="isPanelOpen"
       :actions="actions"
-      :words="actionWords"
+      :words="shown.actions"
       @choose="chooseAction"
     />
 
@@ -243,7 +249,7 @@ function reveal(): void {
       v-if="actions.length"
       :hinted="hinted"
       :action-key="actionKey"
-      :name="actionWords.name"
+      :name="shown.actions.name"
     />
   </PaletteFrame>
 </template>

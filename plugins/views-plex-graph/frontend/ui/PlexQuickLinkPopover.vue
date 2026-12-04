@@ -52,8 +52,7 @@ watch(query, (text) => setQuery(text))
       v-model:query="query"
       class="plex-quick-link__frame"
       :items="items"
-      :label="words.quickLinkLabel"
-      :placeholder="words.quickLinkPlaceholder"
+      :words="{ label: words.quickLinkLabel, placeholder: words.quickLinkPlaceholder }"
       :is-filtered="false"
       :is-pending="isLoading"
       has-action

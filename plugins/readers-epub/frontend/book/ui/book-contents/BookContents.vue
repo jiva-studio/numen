@@ -68,9 +68,7 @@ const getLevel = (id: string): number =>
   <SearchableList
     :items="items"
     :model-value="current"
-    :label="words.contents"
-    :placeholder="words.find"
-    :empty-text="words.nothing"
+    :words="{ label: words.contents, placeholder: words.find, empty: words.nothing }"
     :max-rows="VISIBLE_LINES"
     @select="onSelect"
     @close="emit('close')"

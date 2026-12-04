@@ -19,9 +19,6 @@ import { useListRows } from './useListRows'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(defineProps<SearchableListProps>(), {
-  placeholder: 'Search',
-  emptyText: 'Nothing found',
-  pendingText: 'Searching',
   maxRows: 8,
   isFiltered: true,
   isPending: false,
@@ -53,6 +50,14 @@ const input = useTemplateRef<HTMLInputElement>('input')
 const rowList = useTemplateRef<InstanceType<typeof SearchableListRows>>('rowList')
 
 const listId = useId()
+
+/** The words the caller gave, over the ones a list says when it is given none. */
+const shown = computed(() => ({
+  placeholder: 'Search',
+  empty: 'Nothing found',
+  pending: 'Searching',
+  ...props.words,
+}))
 
 const { rows, queryText, isListOpen, activeKey, activeIndex, moveBy, moveToEnd, findRow } =
   useListRows({
@@ -132,7 +137,7 @@ function chooseActiveRow(): void {
     class="searchable-list numen"
     data-numen-searchable-list
     role="group"
-    :aria-label="label"
+    :aria-label="words.label"
     :aria-busy="isPending"
     :style="{ '--rows': maxRows }"
   >
@@ -145,11 +150,11 @@ function chooseActiveRow(): void {
       autocomplete="off"
       spellcheck="false"
       aria-autocomplete="list"
-      :aria-label="placeholder"
+      :aria-label="shown.placeholder"
       :aria-expanded="rows.length > 0"
       :aria-controls="listId"
       :aria-activedescendant="rows.length > 0 ? `${listId}-${activeIndex}` : undefined"
-      :placeholder="placeholder"
+      :placeholder="shown.placeholder"
       @keydown="onKey"
     />
 
@@ -162,12 +167,12 @@ function chooseActiveRow(): void {
           :active-index="activeIndex"
           :current="currentIds"
           :list-id="listId"
-          :label="label"
+          :label="words.label"
           @choose="onChoose"
           @hover="activeKey = $event"
         />
         <p v-else-if="isListOpen" class="searchable-list__status" role="status">
-          {{ isPending ? pendingText : emptyText }}
+          {{ isPending ? shown.pending : shown.empty }}
         </p>
       </div>
     </div>

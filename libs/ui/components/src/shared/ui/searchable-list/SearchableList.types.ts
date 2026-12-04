@@ -2,12 +2,17 @@ import type { VNode } from 'vue'
 import type { Position, Size } from '@/shared/lib/math/geometry'
 import type { ListItem } from './rows'
 
-export interface SearchableListProps {
-  items: readonly ListItem[]
+/** The words of a list: `label` names it, `placeholder` stands on the empty search line, `empty` is shown when nothing is found and `pending` while a search runs. */
+export interface SearchableListWords {
   label: string
   placeholder?: string
-  emptyText?: string
-  pendingText?: string
+  empty?: string
+  pending?: string
+}
+
+export interface SearchableListProps {
+  items: readonly ListItem[]
+  words: SearchableListWords
   maxRows?: number
   isFiltered?: boolean
   isPending?: boolean

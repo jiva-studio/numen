@@ -20,7 +20,7 @@ const mountPopup = (props: Partial<PopupProps> = {}) => {
         { id: 'small', text: 'Small' },
         { id: 'large', text: 'Large' },
       ],
-      label: 'Sizes',
+      words: { label: 'Sizes' },
       at: { x: 40, y: 60 },
       ...props,
     },

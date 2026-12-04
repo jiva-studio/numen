@@ -946,10 +946,12 @@ describe('what the action panel is called', () => {
   it('is returned by whoever offers it', async () => {
     mountPalette({
       groups: AVAILABLE_GROUPS,
-      actionWords: {
-        name: 'What you can do',
-        placeholder: 'Look for something',
-        silence: 'Nothing like that here',
+      words: {
+        actions: {
+          name: 'What you can do',
+          placeholder: 'Look for something',
+          silence: 'Nothing like that here',
+        },
       },
     })
     await settle()
@@ -972,7 +974,7 @@ describe('what the action panel is called', () => {
 
 describe('a heading over the field', () => {
   it('draws it above the field, outside the list, and names the field with it', async () => {
-    mountPalette({ groups: AVAILABLE_GROUPS, heading: 'New name' })
+    mountPalette({ groups: AVAILABLE_GROUPS, words: { heading: 'New name' } })
     await settle()
 
     const heading = document.body.querySelector('[data-palette="heading"]')
@@ -993,7 +995,7 @@ describe('a heading over the field', () => {
   })
 
   it('reads it out through the announcement', async () => {
-    mountPalette({ groups: [], heading: 'New name' })
+    mountPalette({ groups: [], words: { heading: 'New name' } })
     await settle()
 
     expect(document.body.querySelector('[data-palette="announcement"]')?.textContent).toBe(
@@ -1013,7 +1015,7 @@ describe('a heading over the field', () => {
 
 describe('one step of several', () => {
   it('says which step the field is on, and says it describes the field', async () => {
-    mountPalette({ groups: AVAILABLE_GROUPS, crumb: 'New name for «Entropy»' })
+    mountPalette({ groups: AVAILABLE_GROUPS, words: { crumb: 'New name for «Entropy»' } })
     await settle()
 
     const crumb = document.body.querySelector('[data-palette="crumb"]')

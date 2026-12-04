@@ -21,7 +21,7 @@ let mounted: { unmount: () => void } | null = null
 
 const mountList = (props: Partial<ListProps> = {}, slots: Record<string, string> = {}) => {
   const list = mount(SearchableList, {
-    props: { items: MODELS, label: 'Models', placeholder: 'Search models', ...props },
+    props: { items: MODELS, words: { label: 'Models', placeholder: 'Search models' }, ...props },
     slots,
     attachTo: document.body,
   })
@@ -82,7 +82,7 @@ describe('the rows', () => {
   })
 
   it('say so where no item is left', async () => {
-    const list = mountList({ emptyText: 'No models' })
+    const list = mountList({ words: { label: 'Models', empty: 'No models' } })
     await getInput(list).setValue('zzz')
     expect(getOptions(list)).toHaveLength(0)
     expect(list.get('[role="status"]').text()).toBe('No models')
@@ -92,7 +92,7 @@ describe('the rows', () => {
   })
 
   it('say that an answer is awaited where none is there yet', () => {
-    const list = mountList({ items: [], isPending: true, pendingText: 'Searching' })
+    const list = mountList({ items: [], isPending: true, words: { label: 'Models', pending: 'Searching' } })
     expect(list.get('[role="status"]').text()).toBe('Searching')
     expect(list.get('[data-numen-searchable-list]').attributes('aria-busy')).toBe('true')
   })
