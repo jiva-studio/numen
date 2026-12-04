@@ -354,43 +354,149 @@ func TestWindowTracker(t *testing.T) {
 	}
 }
 
-// TestHandleWindowClosingSecondaryWindowClosesWithoutFlushing. Closing a secondary
-// window leaves the vault untouched, while closing the last window flushes it.
-func TestHandleWindowClosingSecondaryWindowClosesWithoutFlushing(t *testing.T) {
+// openWindows is a tracker holding the given number of open windows.
+func openWindows(count int) *windowTracker {
 	tracker := newWindowTracker()
-	tracker.addWindow()
-	tracker.addWindow()
+	for range count {
+		tracker.addWindow()
+	}
+	return tracker
+}
 
-	settler := newSettler(true)
-	g := &vaultFlush{flush: settler.settle}
+func noPrompt(t *testing.T) func(context.Context) bool {
+	t.Helper()
+	return func(context.Context) bool {
+		t.Error("a written vault was waited on for an answer")
+		return false
+	}
+}
+
+func noRetry(t *testing.T) func() {
+	t.Helper()
+	return func() { t.Error("a written vault asked for the close again") }
+}
+
+func TestHandleWindowClosingSecondaryWindowFlushesFirst(t *testing.T) {
+	tracker := openWindows(2)
+	vault := newSettler(true)
+	vault.until = make(chan struct{})
+	g := &vaultFlush{flush: vault.settle}
 	observed := makeScreen()
 
-	closed := handleWindowClosing(t.Context(), tracker, g, observed.sight(), func(context.Context) bool {
-		t.Error("secondary window close should not wait for flush answers")
-		return false
-	}, func() {
-		t.Error("secondary window close should not retry")
-	})
+	closed := make(chan bool, 1)
+	go func() {
+		closed <- handleWindowClosing(t.Context(), tracker, g, observed.sight(), noPrompt(t), noRetry(t))
+	}()
 
-	if !closed {
-		t.Fatal("secondary window closing should succeed immediately")
+	select {
+	case <-vault.begun:
+	case answer := <-closed:
+		t.Fatalf("the secondary window closed (%v) without writing its unsaved edits", answer)
+	case <-time.After(5 * time.Second):
+		t.Fatal("the secondary window close never wrote its unsaved edits")
 	}
-	if settler.getSettledCount() != 0 {
-		t.Errorf("vault should not have flushed on secondary window close, got %d flushes", settler.getSettledCount())
+	select {
+	case <-closed:
+		t.Fatal("the secondary window closed before its unsaved edits were written")
+	case <-time.After(50 * time.Millisecond):
 	}
-	if tracker.count > 1 {
-		t.Error("tracker should now report last window remaining")
+	close(vault.until)
+
+	select {
+	case answer := <-closed:
+		if !answer {
+			t.Fatal("the secondary window stayed open after its unsaved edits were written")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the secondary window never closed after its unsaved edits were written")
+	}
+	if was := observed.was(); !slices.Equal(was, []string{"hide"}) {
+		t.Errorf("the secondary window was %v, want [hide]", was)
+	}
+	if tracker.count != 1 {
+		t.Errorf("%d windows are counted open after the secondary window closed, want 1", tracker.count)
+	}
+}
+
+func TestHandleWindowClosingMainWindowFlushesWhileASecondaryWindowIsOpen(t *testing.T) {
+	tracker := openWindows(2)
+	vault := newSettler(true, true)
+	g := &vaultFlush{flush: vault.settle}
+
+	if !handleWindowClosing(t.Context(), tracker, g, makeScreen().sight(), noPrompt(t), noRetry(t)) {
+		t.Fatal("the main window stayed open after its unsaved edits were written")
+	}
+	if vault.getSettledCount() != 1 {
+		t.Fatalf("closing the main window with a secondary window open wrote the vault %d times, want 1", vault.getSettledCount())
+	}
+	if g.isFlushed() {
+		t.Error("closing the main window marked the vault finally written while a secondary window is still open")
 	}
 
-	// Now close the last remaining window
-	lastClosed := handleWindowClosing(t.Context(), tracker, g, observed.sight(), func(context.Context) bool {
-		return false
-	}, func() {})
-
-	if !lastClosed {
-		t.Fatal("last window closing should succeed when vault flushes")
+	if !handleWindowClosing(t.Context(), tracker, g, makeScreen().sight(), noPrompt(t), noRetry(t)) {
+		t.Fatal("the last window stayed open after its unsaved edits were written")
 	}
-	if settler.getSettledCount() != 1 {
-		t.Errorf("vault should have flushed once on last window close, got %d flushes", settler.getSettledCount())
+	if vault.getSettledCount() != 2 {
+		t.Errorf("closing the last window wrote the vault %d times in all, want 2", vault.getSettledCount())
+	}
+}
+
+func TestHandleWindowClosingSecondaryWindowStaysOpenOnConflict(t *testing.T) {
+	tracker := openWindows(2)
+	g := &vaultFlush{flush: newSettler(false).settle}
+	observed := makeScreen()
+
+	person := make(chan struct{})
+	asked := make(chan struct{}, 1)
+	reply := func(context.Context) bool {
+		asked <- struct{}{}
+		<-person
+		return true
+	}
+	again := make(chan struct{}, 1)
+
+	if handleWindowClosing(t.Context(), tracker, g, observed.sight(), reply, func() { again <- struct{}{} }) {
+		t.Fatal("the secondary window closed with a conflict standing")
+	}
+	if was := observed.was(); !slices.Equal(was, []string{"hide", "show"}) {
+		t.Errorf("the secondary window with a conflict was %v, want [hide show]", was)
+	}
+	if tracker.count != 2 {
+		t.Errorf("%d windows are counted open while the secondary window shows a conflict, want 2", tracker.count)
+	}
+
+	select {
+	case <-asked:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the secondary window never showed the conflict prompt")
+	}
+	close(person)
+	select {
+	case <-again:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the secondary window close was never asked for again after the conflict was answered")
+	}
+}
+
+func TestRequestQuitAfterASecondaryWindowClosesFlushesTheRemainingWindows(t *testing.T) {
+	tracker := openWindows(2)
+	vault := newSettler(true, true)
+	g := &vaultFlush{flush: vault.settle}
+
+	if !handleWindowClosing(t.Context(), tracker, g, makeScreen().sight(), noPrompt(t), noRetry(t)) {
+		t.Fatal("the secondary window stayed open after its unsaved edits were written")
+	}
+
+	quit := make(chan struct{}, 1)
+	if requestQuit(g, makeScreen().sight(), func() { quit <- struct{}{} }) {
+		t.Fatal("the quit went without writing the windows that are left")
+	}
+	select {
+	case <-quit:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the quit was never asked for again")
+	}
+	if vault.getSettledCount() != 2 {
+		t.Errorf("the vault was written %d times for a secondary close and a quit, want 2", vault.getSettledCount())
 	}
 }
