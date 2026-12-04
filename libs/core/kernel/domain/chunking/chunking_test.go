@@ -426,21 +426,21 @@ func TestSplitUsesTheDefaultSizes(t *testing.T) {
 }
 
 // TestCutDefaultLimit is the rule that a small chunk holds at most a thousand
-// characters when the caller names no limit.
+// characters when the caller names no limit, and a longer word is cut at it.
 func TestSplitDefaultLimit(t *testing.T) {
 	tests := []struct {
-		name      string
-		runes     int
-		preserved bool
+		name   string
+		runes  int
+		chunks int
 	}{
-		{name: "a word at the limit is indexed", runes: 1000, preserved: true},
-		{name: "a word over the limit is not", runes: 1001, preserved: false},
+		{name: "a word at the limit is one chunk", runes: 1000, chunks: 1},
+		{name: "a word over the limit is cut at the limit", runes: 1001, chunks: 2},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			out := Cut(strings.Repeat("a", test.runes), nil, Sizes{}, Legibility{})
-			if got := countSmallChunks(out) > 0; got != test.preserved {
-				t.Errorf("small chunk kept: got %v, want %v", got, test.preserved)
+			if got := countSmallChunks(out); got != test.chunks {
+				t.Errorf("small chunks: got %d, want %d", got, test.chunks)
 			}
 		})
 	}

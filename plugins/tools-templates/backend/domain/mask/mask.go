@@ -3,6 +3,7 @@ package mask
 
 import (
 	pathpkg "path"
+	"slices"
 	"strings"
 )
 
@@ -61,17 +62,17 @@ func (m Mask) Match(path string) bool {
 }
 
 func matchSegments(pattern, parts []string) bool {
-	// next[j] is whether pattern[i+1:] matches parts[j:]; one row per pattern segment keeps ** linear.
+	// next[j] is whether the segments after the current one match parts[j:]; one row per segment keeps ** linear.
 	next := make([]bool, len(parts)+1)
 	next[len(parts)] = true
-	for i := len(pattern) - 1; i >= 0; i-- {
+	for _, segment := range slices.Backward(pattern) {
 		current := make([]bool, len(parts)+1)
 		for j := len(parts); j >= 0; j-- {
 			switch {
-			case pattern[i] == anyFolders:
+			case segment == anyFolders:
 				current[j] = next[j] || (j < len(parts) && current[j+1])
 			case j < len(parts):
-				current[j] = next[j+1] && isSegmentMatch(pattern[i], parts[j])
+				current[j] = next[j+1] && isSegmentMatch(segment, parts[j])
 			}
 		}
 		next = current
