@@ -352,18 +352,24 @@ func (p *Processes) launchDefault(ctx context.Context, launch Launch, port int, 
 	if err := process.SetNice(cmd.Process.Pid, p.getNice()); err != nil && !errors.Is(err, process.ErrNiceDenied) {
 		p.report(fmt.Errorf("set priority of %s: %w", plug.Manifest.ID, err))
 	}
-	if err := process.ApplyLimits(cmd.Process.Pid, p.GetProcessLimits()); err != nil {
+	if err := confineProcess(cmd.Process.Pid, p.GetProcessLimits()); err != nil {
 		killProcess(p.report, cmd.Process, plug.Manifest.ID)
-		return nil, nil, errors.Join(fmt.Errorf("apply process limits: %w", err), stdin.Close(), stdout.Close())
-	}
-	if err := process.CreateGroup(cmd.Process.Pid); err != nil {
-		killProcess(p.report, cmd.Process, plug.Manifest.ID)
-		return nil, nil, errors.Join(fmt.Errorf("create the process group: %w", err), stdin.Close(), stdout.Close())
+		return nil, nil, errors.Join(err, stdin.Close(), stdout.Close())
 	}
 
 	go forwardOutput(stderr, p.Output.get(), plug.Manifest.ID, domainlogs.LevelWarning, tail)
 	p.HoldStdin(plug.Manifest.ID, cmd.Process.Pid, stdin)
 	return cmd.Process, stdout, nil
+}
+
+func confineProcess(pid int, limits process.Limits) error {
+	if err := process.ApplyLimits(pid, limits); err != nil {
+		return fmt.Errorf("apply process limits: %w", err)
+	}
+	if err := process.CreateGroup(pid); err != nil {
+		return fmt.Errorf("create the process group: %w", err)
+	}
+	return nil
 }
 
 func checkReportedListeners(m manifest.Manifest, reported map[string]int) error {
