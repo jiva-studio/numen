@@ -228,16 +228,21 @@ func (a *Activation) awaitActivation(
 	ctx context.Context, pluginID string, sup *lifecycle.Supervisor, lease lifecycle.Lease,
 ) (transport.Endpoint, bool, error) {
 	waitCh := sup.GetActivatingChan()
-	a.starts.join(waitCh)
-	defer a.starts.leave(waitCh)
+	start := a.starts.join(waitCh)
 	select {
 	case <-ctx.Done():
+		a.starts.leave(waitCh, false)
 		return supervision.CreateNoEndpoint(), false, ctx.Err()
 	case <-waitCh:
 	}
 
-	if endpoint, ok := a.sups.AcquireRunning(pluginID, sup, lease, a.clock.Now()); ok {
+	endpoint, ok := a.sups.AcquireRunning(pluginID, sup, lease, a.clock.Now())
+	a.starts.leave(waitCh, ok)
+	if ok {
 		return endpoint, true, nil
+	}
+	if a.starts.isCanceled(start) {
+		return supervision.CreateNoEndpoint(), false, nil
 	}
 	if err := sup.GetActivationError(); err != nil {
 		return supervision.CreateNoEndpoint(), false, err
@@ -372,7 +377,7 @@ func (a *Activation) runActivation(ctx context.Context, start claimedStart, leas
 	}
 	key := sup.GetActivatingChan()
 	startCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
-	a.starts.begin(key, sup, cancel)
+	a.starts.begin(key, cancel)
 	result := make(chan startResult, 1)
 	go func() {
 		defer a.scan.releaseStart()
@@ -389,10 +394,12 @@ func (a *Activation) runActivation(ctx context.Context, start claimedStart, leas
 
 	select {
 	case r := <-result:
-		a.starts.leave(key)
+		a.starts.leave(key, false)
 		return r.endpoint, r.err
 	case <-ctx.Done():
-		a.starts.abandon(key)
+		if a.starts.abandon(key) {
+			<-result
+		}
 		return supervision.CreateNoEndpoint(), ctx.Err()
 	}
 }

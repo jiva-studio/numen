@@ -3,13 +3,11 @@ package plugin
 import (
 	"context"
 	"sync"
-
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
 )
 
 // sharedStarts counts the callers that wait for each start of a plugin process, by the channel the supervisor
 // closes when that start ends. A start runs on a context of its own: it is canceled when the last caller leaves
-// before the process is attached. A starter that left a start that succeeded has its lease returned once no
+// before any caller took the plugin. A starter that left a start that succeeded has its lease returned once no
 // caller waits any more.
 type sharedStarts struct {
 	mu     sync.Mutex
@@ -17,9 +15,10 @@ type sharedStarts struct {
 }
 
 type sharedStart struct {
-	sup            *lifecycle.Supervisor
 	waiters        int
 	cancel         context.CancelFunc
+	isTaken        bool
+	isCanceled     bool
 	isFinished     bool
 	isStarterGone  bool
 	releaseStarter func()
@@ -38,58 +37,70 @@ func (s *sharedStarts) getLocked(key <-chan struct{}) *sharedStart {
 	return start
 }
 
-func (s *sharedStarts) begin(key <-chan struct{}, sup *lifecycle.Supervisor, cancel context.CancelFunc) {
+func (s *sharedStarts) begin(key <-chan struct{}, cancel context.CancelFunc) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	start := s.getLocked(key)
-	start.sup = sup
 	start.cancel = cancel
 	start.waiters++
 }
 
-func (s *sharedStarts) join(key <-chan struct{}) {
+func (s *sharedStarts) join(key <-chan struct{}) *sharedStart {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.getLocked(key).waiters++
+	start := s.getLocked(key)
+	start.waiters++
+	return start
 }
 
-func (s *sharedStarts) leave(key <-chan struct{}) {
+func (s *sharedStarts) isCanceled(start *sharedStart) bool {
 	s.mu.Lock()
-	run := s.leaveLocked(key)
-	s.mu.Unlock()
-	if run != nil {
-		run()
-	}
+	defer s.mu.Unlock()
+	return start.isCanceled
 }
 
-func (s *sharedStarts) abandon(key <-chan struct{}) {
+func (s *sharedStarts) leave(key <-chan struct{}, isTaken bool) {
 	s.mu.Lock()
-	s.starts[key].isStarterGone = true
-	run := s.leaveLocked(key)
-	s.mu.Unlock()
-	if run != nil {
-		run()
-	}
-}
-
-func (s *sharedStarts) leaveLocked(key <-chan struct{}) func() {
 	start := s.starts[key]
+	start.isTaken = start.isTaken || isTaken
+	run := s.leaveLocked(key, start)
+	s.mu.Unlock()
+	if run != nil {
+		run()
+	}
+}
+
+func (s *sharedStarts) abandon(key <-chan struct{}) bool {
+	s.mu.Lock()
+	start := s.starts[key]
+	start.isStarterGone = true
+	run := s.leaveLocked(key, start)
+	isCanceled := start.isCanceled
+	s.mu.Unlock()
+	if run != nil {
+		run()
+	}
+	return isCanceled
+}
+
+func (s *sharedStarts) leaveLocked(key <-chan struct{}, start *sharedStart) func() {
 	start.waiters--
 	if start.waiters > 0 {
 		return nil
 	}
-	if !start.isFinished {
-		if start.cancel == nil {
-			delete(s.starts, key)
-			return nil
-		}
-		if start.sup.GetState() == lifecycle.StateActivating {
-			return start.cancel
-		}
+	if start.isFinished {
+		delete(s.starts, key)
+		return start.getRelease()
+	}
+	if start.cancel == nil {
+		delete(s.starts, key)
 		return nil
 	}
-	delete(s.starts, key)
-	return start.getRelease()
+	if start.isTaken {
+		return nil
+	}
+	start.isCanceled = true
+	return start.cancel
 }
 
 func (s *sharedStarts) finish(key <-chan struct{}, releaseStarter func()) {
