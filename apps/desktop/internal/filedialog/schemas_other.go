@@ -1,6 +1,6 @@
 //go:build !linux
 
-package folderdialog
+package filedialog
 
 // SetSchemasDir does nothing: only Linux needs the schemas.
 func SetSchemasDir() error { return nil }

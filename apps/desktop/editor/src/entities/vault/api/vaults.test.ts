@@ -18,7 +18,7 @@ const requestLog = {
 
 const getVaults = () => {
   const clients = createHandledClients(requestLog)
-  return createVaults(clients.vaultsService, clients.folderDialog)
+  return createVaults(clients.vaultsService, clients.fileDialog)
 }
 
 beforeEach(() => {

@@ -59,7 +59,7 @@ export function createWindowApi(transports: WindowTransports) {
   const settingsClients = createSettingsClients(transport)
   const pluginClients = createPluginHostClients(transport)
   const linkApi = createLinkApi(vaultClients.notes)
-  const vaults = createVaults(vaultClients.vaultsService, vaultClients.folderDialog)
+  const vaults = createVaults(vaultClients.vaultsService, vaultClients.fileDialog)
   const windowVaultApi = createShownVaultApi(workspaceClients.windowService)
   const file = createFileApi(vaultClients.files)
   const download = createDownloadApi(vaultClients.files)
@@ -78,7 +78,7 @@ export function createWindowApi(transports: WindowTransports) {
       listVaults: createVaultListReader({ vaults, getShownVault: windowVaultApi.getShownVault }),
     },
     window: {
-      saveText: createTextSaver(vaultClients.folderDialog),
+      saveText: createTextSaver(vaultClients.fileDialog),
       recordMessage: createMessageRecorder(createWindowLogClient(workspaceClients.logService)),
       focus: createFocusApi(workspaceClients.workspace),
       quit: createQuitApi(workspaceClients.windowService),
