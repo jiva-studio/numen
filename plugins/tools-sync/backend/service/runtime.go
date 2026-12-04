@@ -44,6 +44,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/shareinvite"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/subscription"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault/round"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/watchchanges"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/errorwire"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/settingswire"
@@ -185,10 +186,13 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 	wired := r.newPassDeps(p, c, s)
 	wired.Transfers.Downloads = assembly.NewDownloads(deps, wired)
 	pass := assembly.NewSyncVault(deps, wired)
-	loop := syncvault.NewRunSync(syncvault.RunDeps{
-		Pass: pass, Host: p.vaults, State: s.links, Health: p.getHealth(), Clock: p.clock, Jitter: jitter.NewSystem(), Hinted: r.hints.WatchVaults(),
+	rounds := round.NewRound(round.Deps{
+		Pass: pass, Host: p.vaults, Links: s.links, Health: p.getHealth(),
 		Warn:     subscription.NewWarn(subscription.WarnDeps{Subscriptions: deps.Remote.Subscriptions, Health: p.getHealth()}),
-		Interval: r.options.GetInterval, Changed: r.wakes.WatchVaults(), Describe: errorwire.GetText, Report: logging.ReportPassFailure,
+		Describe: errorwire.GetText, Report: logging.ReportPassFailure,
+	})
+	loop := syncvault.NewRunSync(syncvault.RunDeps{
+		Round: rounds, Clock: p.clock, Jitter: jitter.NewSystem(), Interval: r.options.GetInterval, Changed: r.wakes.WatchVaults(), Hinted: r.hints.WatchVaults(),
 	})
 	push := watchchanges.NewWatchChanges(watchchanges.Deps{Hints: c.watch, SignIns: keep, Host: p.vaults, Links: s.links, Waker: r.hints, Clock: p.clock, Jitter: jitter.NewSystem()})
 	watch := join.NewWatch(join.NewJoin(join.Deps{Identity: p.identity, Server: serverSide}), p.clock)

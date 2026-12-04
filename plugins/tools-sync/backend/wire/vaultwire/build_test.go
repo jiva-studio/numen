@@ -18,7 +18,7 @@ type testVaults struct {
 	listing listvaults.Deps
 }
 
-func newVaults(deps Deps, heads preview.Heads) *testVaults {
+func newVaults(deps assembly.Deps, heads preview.Heads) *testVaults {
 	catalogDeps := catalog.Deps{
 		Catalog: deps.Remote.CatalogAccess, Format: deps.Remote.CatalogFormat, Chain: deps.Remote.Chain, Crypto: deps.Crypto, Identity: deps.Identity, Host: deps.Host, State: deps.State,
 		Journals: deps.Restore.Mirror, Cloud: deps.Remote.Cloud, Challenges: deps.Remote.Challenges, Forget: deps.Forget, Health: deps.Health,

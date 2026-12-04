@@ -28,7 +28,7 @@ func (r refresh) Refresh(ctx context.Context, id domain.VaultID) ([]share.Root, 
 
 type fixture struct {
 	use       *Push
-	p         *Pass
+	p         *pass
 	scan      *syncvaulttest.Scan
 	detect    *syncvaulttest.Detect
 	move      *syncvaulttest.Move
@@ -61,7 +61,7 @@ func newFixture(t *testing.T) *fixture {
 		Changes: changes.NewReadChanges(changes.Deps{State: f.state, Scan: f.scan, Detect: f.detect}),
 		Guard:   f.guard, Move: f.move, Remove: f.remove, Commit: f.commit, Keys: refresh{shares: f.shares},
 	})
-	f.p = NewPass(vaultID, nil, nil)
+	f.p = newPass(vaultID, nil, nil)
 	return f
 }
 

@@ -594,7 +594,7 @@ func TestPushExecuteSendsAgainUnderTheNewKeys(t *testing.T) {
 			return []ports.CommitOutcome{{Path: "s/a.md", Status: transfer.PathTaken}}, nil
 		}
 
-		isRetry, err := f.use.Execute(t.Context(), f.p)
+		isRetry, err := f.use.execute(t.Context(), f.p)
 		if err != nil || !isRetry {
 			t.Fatalf("Execute() = (%v, %v), want (true, nil)", isRetry, err)
 		}
@@ -611,7 +611,7 @@ func TestPushExecuteSendsAgainUnderTheNewKeys(t *testing.T) {
 		wantErr := errors.New("shares fetch failed")
 		f.shares.Err = wantErr
 
-		isRetry, err := f.use.Execute(t.Context(), f.p)
+		isRetry, err := f.use.execute(t.Context(), f.p)
 		if isRetry || !errors.Is(err, wantErr) {
 			t.Fatalf("Execute() = (%v, %v), want (false, %v)", isRetry, err, wantErr)
 		}

@@ -55,6 +55,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share/readshares"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/subscription"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault/round"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/upload"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/errorwire"
 )
@@ -368,12 +369,20 @@ func NewPendingComputer(t *testing.T, server *Server, clock *Clock, vault string
 	return c
 }
 
+// RoundDeps returns what a round of the sync loop of the computer passes with.
+func (c *Computer) RoundDeps() round.Deps {
+	return round.Deps{
+		Pass: c.NewSyncVault(), Host: c.Host, Links: c.State, Health: c.NewHealth(),
+		Warn:     subscription.NewWarn(subscription.WarnDeps{Subscriptions: c.getSubscriptions(), Health: c.NewHealth()}),
+		Describe: errorwire.GetText, Report: func(context.Context, domain.VaultID, error) {},
+	}
+}
+
+// RunDeps returns what the sync loop of the computer needs, with its rounds over RoundDeps.
 func (c *Computer) RunDeps(interval time.Duration, changed <-chan domain.VaultID) syncvault.RunDeps {
 	return syncvault.RunDeps{
-		Pass: c.NewSyncVault(), Host: c.Host, State: c.State, Health: c.NewHealth(), Clock: c.Clock, Jitter: NewJitter(1), Hinted: nil,
-		Warn:     subscription.NewWarn(subscription.WarnDeps{Subscriptions: c.getSubscriptions(), Health: c.NewHealth()}),
+		Round: round.NewRound(c.RoundDeps()), Clock: c.Clock, Jitter: NewJitter(1), Hinted: nil,
 		Interval: func() time.Duration { return interval }, Changed: changed,
-		Describe: errorwire.GetText, Report: func(context.Context, domain.VaultID, error) {},
 	}
 }
 

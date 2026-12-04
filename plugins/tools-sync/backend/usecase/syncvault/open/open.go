@@ -45,12 +45,6 @@ type Deps struct {
 	Warnings Warnings
 }
 
-// Opened is a vault ready for a pass: the authors whose revisions it trusts and its shares.
-type Opened struct {
-	Authors trust.Authors
-	Shares  []share.Root
-}
-
 // OpenVault readies a synced vault of this device for a pass.
 type OpenVault struct {
 	deps Deps
@@ -63,8 +57,8 @@ func NewOpenVault(deps Deps) *OpenVault {
 
 // Execute readies the vault of the link and reports whether the pass goes on. A vault whose key another identity
 // sealed is registered again with a fresh key and warned of, and the pass ends there.
-func (u *OpenVault) Execute(ctx context.Context, id domain.VaultID, link vaultlink.Link) (Opened, bool, error) {
-	var opened Opened
+func (u *OpenVault) Execute(ctx context.Context, id domain.VaultID, link vaultlink.Link) (ports.OpenedVault, bool, error) {
+	var opened ports.OpenedVault
 	if isForeign, err := ports.IsKeyForeign(ctx, u.deps.Crypto, link); isForeign || err != nil {
 		return opened, false, u.dropForeign(ctx, id, isForeign, err)
 	}
@@ -82,7 +76,7 @@ func (u *OpenVault) Execute(ctx context.Context, id domain.VaultID, link vaultli
 	if err != nil {
 		return opened, false, err
 	}
-	return Opened{Authors: authors, Shares: shares}, true, nil
+	return ports.OpenedVault{Authors: authors, Shares: shares}, true, nil
 }
 
 func (u *OpenVault) getAuthors(ctx context.Context) (trust.Authors, error) {

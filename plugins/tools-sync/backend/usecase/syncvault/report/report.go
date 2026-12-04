@@ -48,16 +48,6 @@ func NewReporter(health ports.Health, subscription SubscriptionReader) *Reporter
 	return &Reporter{health: health, subscription: subscription}
 }
 
-// Found is what a pass found to warn of. The server tells the clashes in its answers to commits, so a pass whose
-// changes stay unsent does not know them, IsClashKnown is false, and their warning stays as it is.
-type Found struct {
-	Conflicts    int
-	Unverified   int
-	Clashes      int
-	IsClashKnown bool
-	Failures     []vaultlink.UploadFailure
-}
-
 func getKey(key string, id hostdomain.VaultID) string { return healthkey.Create(key, string(id)) }
 
 func (r *Reporter) raise(ctx context.Context, key, text string) error {
@@ -106,7 +96,7 @@ func (r *Reporter) Settle(ctx context.Context, id hostdomain.VaultID, err error)
 }
 
 // Report raises the warnings of what a pass over the vault found and clears those of what it did not.
-func (r *Reporter) Report(ctx context.Context, id hostdomain.VaultID, found Found) error {
+func (r *Reporter) Report(ctx context.Context, id hostdomain.VaultID, found ports.PassFindings) error {
 	if err := r.health.Clear(ctx, domain.WarningKey); err != nil {
 		return err
 	}
@@ -132,7 +122,7 @@ func (r *Reporter) ClearRefused(ctx context.Context) error {
 	return r.health.Clear(ctx, domain.RefusedKey)
 }
 
-func (r *Reporter) toggleClashes(ctx context.Context, id hostdomain.VaultID, found Found) error {
+func (r *Reporter) toggleClashes(ctx context.Context, id hostdomain.VaultID, found ports.PassFindings) error {
 	if !found.IsClashKnown {
 		return nil
 	}

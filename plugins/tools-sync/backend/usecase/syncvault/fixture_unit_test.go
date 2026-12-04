@@ -8,6 +8,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	subscriptiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/subscription"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
@@ -41,6 +42,7 @@ type passFixture struct {
 	health     *syncvaulttest.Health
 	clock      *syncvaulttest.Clock
 	epochs     *syncvaulttest.Epochs
+	transfers  *syncvaulttest.HostTransfers
 }
 
 func newPassFixture(t *testing.T) *passFixture {
@@ -54,6 +56,7 @@ func newPassFixture(t *testing.T) *passFixture {
 		}},
 		progress: &syncvaulttest.Progress{}, health: syncvaulttest.NewHealth(),
 		clock:    &syncvaulttest.Clock{Time: time.Date(2026, time.January, 15, 10, 30, 0, 0, time.UTC)}, epochs: &syncvaulttest.Epochs{},
+		transfers: &syncvaulttest.HostTransfers{Ranges: map[string]host.ByteRange{}, ReadErr: map[string]error{}},
 	}
 	f.use = f.newSyncVault()
 	f.p = f.newPass()
@@ -64,7 +67,6 @@ func (f *passFixture) newSyncVault() *SyncVault {
 	reports := report.NewReporter(f.health, &syncvaulttest.Subscription{State: subscriptiondomain.State{Phase: subscriptiondomain.PhaseReadOnly}})
 	keys := sharekeys.NewShareKeys(sharekeys.Deps{Shares: f.shares, Rewrap: f.rewrap, Health: f.health})
 	files := &syncvaulttest.HostFiles{Stats: map[string]domain.FileStat{}, StatErr: map[string]error{}}
-	transfers := &syncvaulttest.HostTransfers{Ranges: map[string]host.ByteRange{}, ReadErr: map[string]error{}}
 	return NewSyncVault(Deps{
 		Links: f.state,
 		Prepare: prepare.NewPrepare(prepare.Deps{
@@ -73,7 +75,7 @@ func (f *passFixture) newSyncVault() *SyncVault {
 		}),
 		Keys: keys,
 		Push: push.NewPush(push.Deps{
-			State: f.state, Crypto: &syncvaulttest.Crypto{}, Host: &syncvaulttest.Host{Files: files, Transfers: transfers}, Clock: f.clock,
+			State: f.state, Crypto: &syncvaulttest.Crypto{}, Host: &syncvaulttest.Host{Files: files, Transfers: f.transfers}, Clock: f.clock,
 			Changes: changes.NewReadChanges(changes.Deps{State: f.state, Scan: f.scan, Detect: f.detect}),
 			Guard:   &syncvaulttest.Guard{Verdict: transfer.Go}, Move: &syncvaulttest.Move{}, Remove: &syncvaulttest.Remove{}, Commit: f.commit, Keys: keys,
 		}),
@@ -83,4 +85,8 @@ func (f *passFixture) newSyncVault() *SyncVault {
 
 func (f *passFixture) newPass() *pass {
 	return &pass{id: domain.VaultID("vault-1"), authors: trust.Authors{}, shares: nil, conflicts: nil, resolved: 0, unverified: 0, sent: nil}
+}
+
+func (f *passFixture) addSmallFile(filePath string, content []byte) {
+	f.transfers.Ranges[filePath] = host.ByteRange{Content: content, Stat: domain.FileStat{Path: filePath, Size: int64(len(content)), Hash: note.Hash(content)}}
 }

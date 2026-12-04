@@ -83,8 +83,8 @@ type failure struct {
 	err   error
 }
 
-// Begin starts a round whose passes send or only pull, and forgets what the last round found.
-func (r *Round) Begin(isSending bool) {
+// begin starts a round whose passes send or only pull, and forgets what the last round found.
+func (r *Round) begin(isSending bool) {
 	r.isSending, r.isRefused, r.limited, r.retryAfter = isSending, false, nil, 0
 }
 
@@ -102,8 +102,9 @@ func (r *Round) RaiseLimited(ctx context.Context, wait time.Duration) error {
 	return r.warnings.raiseFailed(ctx, r.limited.vault, sessiondomain.RateLimitedError{RetryAfter: wait, Cause: r.limited.err})
 }
 
-// PassAll passes over every vault and reports whether the round failed.
-func (r *Round) PassAll(ctx context.Context) (bool, error) {
+// PassAll starts a round whose passes send or only pull, passes over every vault and reports whether the round failed.
+func (r *Round) PassAll(ctx context.Context, isSending bool) (bool, error) {
+	r.begin(isSending)
 	vaults, err := r.host.GetVaults(ctx)
 	if err != nil {
 		return r.finish(ctx, &failure{vault: domain.Vault{}, err: err}, false)
@@ -124,8 +125,9 @@ func (r *Round) PassAll(ctx context.Context) (bool, error) {
 	return false, r.warnings.health.Clear(ctx, subscriptiondomain.RefusedKey)
 }
 
-// PassOne passes over the vault and reports whether the round failed.
-func (r *Round) PassOne(ctx context.Context, id domain.VaultID) (bool, error) {
+// PassOne starts a round whose passes send or only pull, passes over the vault and reports whether the round failed.
+func (r *Round) PassOne(ctx context.Context, id domain.VaultID, isSending bool) (bool, error) {
+	r.begin(isSending)
 	isConnected, err := r.passVault(ctx, id)
 	if err == nil {
 		return r.finish(ctx, nil, isConnected)

@@ -6,7 +6,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
@@ -33,15 +32,6 @@ type Deps struct {
 	Detect Detector
 }
 
-// Found is what changed in a vault: the records of its synced files, the files whose content changed, the moves
-// and the removals, and the files whose body the storage rejected before.
-type Found struct {
-	Records  []transfer.FileRecord
-	Changes  []transfer.Change
-	Scan     transfer.Scan
-	Failures []vaultlink.UploadFailure
-}
-
 // ReadChanges reads what changed on this device in a synced vault.
 type ReadChanges struct {
 	deps Deps
@@ -53,8 +43,8 @@ func NewReadChanges(deps Deps) *ReadChanges {
 }
 
 // Execute reads the changes of the vault. isSettlingListed is that of transfer.ScanInput.
-func (u *ReadChanges) Execute(ctx context.Context, id domain.VaultID, isSettlingListed bool) (Found, error) {
-	var found Found
+func (u *ReadChanges) Execute(ctx context.Context, id domain.VaultID, isSettlingListed bool) (ports.LocalChanges, error) {
+	var found ports.LocalChanges
 	records, err := u.deps.State.ReadRecords(ctx, id)
 	if err != nil {
 		return found, err
@@ -72,7 +62,7 @@ func (u *ReadChanges) Execute(ctx context.Context, id domain.VaultID, isSettling
 	if err != nil {
 		return found, err
 	}
-	return Found{Records: records, Changes: changes, Scan: scan, Failures: link.UploadFailures}, nil
+	return ports.LocalChanges{Records: records, Changes: changes, Scan: scan, Failures: link.UploadFailures}, nil
 }
 
 func getBases(records []transfer.FileRecord) map[string]string {

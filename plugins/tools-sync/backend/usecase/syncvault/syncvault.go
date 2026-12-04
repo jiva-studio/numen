@@ -14,9 +14,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/trust"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault/open"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault/push"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault/report"
 )
 
 // ErrNotConnected means the vault has no synced vault to sync with.
@@ -29,7 +26,7 @@ type ReceivedSyncer interface {
 
 // Opener readies a synced vault of this device for a pass, and reports whether the pass goes on.
 type Opener interface {
-	Execute(ctx context.Context, id domain.VaultID, link vaultlink.Link) (open.Opened, bool, error)
+	Execute(ctx context.Context, id domain.VaultID, link vaultlink.Link) (ports.OpenedVault, bool, error)
 }
 
 // Preparer readies a pass before anything is sent: it pulls, recovers after a restored server, and reports whether
@@ -44,10 +41,10 @@ type ShareKeys interface {
 	Rotate(ctx context.Context, id domain.VaultID, shares []share.Root) ([]share.Root, error)
 }
 
-// Pusher sends the changes of a vault, and reports whether it has changes to send.
+// Pusher sends the changes of a vault and returns what the pushes learned, or reports whether it has changes to send.
 type Pusher interface {
-	Execute(ctx context.Context, p *push.Pass) (bool, error)
-	HasUnsent(ctx context.Context, p *push.Pass) (bool, error)
+	Execute(ctx context.Context, in ports.PushInput) (ports.PushResult, error)
+	HasUnsent(ctx context.Context, in ports.PushInput) (ports.PushResult, bool, error)
 }
 
 // Puller brings the changes of the server into the vault.
@@ -58,7 +55,7 @@ type Puller interface {
 // Reporter keeps the warnings of a pass.
 type Reporter interface {
 	Settle(ctx context.Context, id domain.VaultID, err error) error
-	Report(ctx context.Context, id domain.VaultID, found report.Found) error
+	Report(ctx context.Context, id domain.VaultID, found ports.PassFindings) error
 	ClearRefused(ctx context.Context) error
 }
 
@@ -96,11 +93,15 @@ type pass struct {
 	conflicts  []string
 	resolved   int
 	unverified int
-	sent       *push.Pass
+	sent       *ports.PushResult
 }
 
 func (p *pass) getPullInput() ports.PullInput {
 	return ports.PullInput{VaultID: p.id, IsAuthor: p.authors.IsTrusted, Shares: p.shares}
+}
+
+func (p *pass) getPushInput() ports.PushInput {
+	return ports.PushInput{VaultID: p.id, Shares: p.shares, Conflicts: p.conflicts}
 }
 
 func (p *pass) addPulled(result restore.PullResult) {
@@ -158,10 +159,9 @@ func (u *SyncVault) run(ctx context.Context, p *pass) error {
 		return u.settle(ctx, p, err)
 	}
 	p.shares = shares
-	p.sent = push.NewPass(p.id, p.shares, p.conflicts)
-	isRetry, err := u.deps.Push.Execute(ctx, p.sent)
-	p.shares = p.sent.GetShares()
-	if p.sent.IsAccepted() {
+	sent, err := u.deps.Push.Execute(ctx, p.getPushInput())
+	p.sent, p.shares = &sent, sent.Shares
+	if sent.IsAccepted {
 		if err := u.deps.Reports.ClearRefused(ctx); err != nil {
 			return err
 		}
@@ -169,7 +169,7 @@ func (u *SyncVault) run(ctx context.Context, p *pass) error {
 	if err != nil {
 		return u.settle(ctx, p, err)
 	}
-	if isRetry || p.sent.IsSent() {
+	if sent.IsRetry || sent.IsSent {
 		if err := u.pull(ctx, p); err != nil {
 			return err
 		}
@@ -181,11 +181,11 @@ func (u *SyncVault) pullOnly(ctx context.Context, p *pass) error {
 	if isReady, err := u.prepare(ctx, p); err != nil || !isReady {
 		return err
 	}
-	p.sent = push.NewPass(p.id, p.shares, p.conflicts)
-	isUnsent, err := u.deps.Push.HasUnsent(ctx, p.sent)
+	sent, isUnsent, err := u.deps.Push.HasUnsent(ctx, p.getPushInput())
 	if err != nil {
 		return err
 	}
+	p.sent = &sent
 	if isUnsent {
 		return u.finishRefused(ctx, p)
 	}
@@ -231,9 +231,9 @@ func (u *SyncVault) finishRefused(ctx context.Context, p *pass) error {
 
 func (u *SyncVault) writeStatus(ctx context.Context, p *pass, syncedAt time.Time, isSent bool) error {
 	conflicts := len(p.conflicts) + p.resolved
-	found := report.Found{Conflicts: conflicts, Unverified: p.unverified, Clashes: 0, IsClashKnown: isSent, Failures: nil}
+	found := ports.PassFindings{Conflicts: conflicts, Unverified: p.unverified, Clashes: 0, IsClashKnown: isSent, Failures: nil}
 	if p.sent != nil {
-		found.Clashes, found.Failures = p.sent.CountClashes(), p.sent.GetFailures()
+		found.Clashes, found.Failures = p.sent.Clashes, p.sent.Failures
 	}
 	if err := u.deps.Reports.Report(ctx, p.id, found); err != nil {
 		return err

@@ -7,36 +7,29 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault/round"
 )
 
-// Warner tells what the subscription means for the changes.
-type Warner interface {
-	Execute(ctx context.Context) error
-}
-
-// Pass is one pass over one vault. Execute pulls and sends, Pull only pulls. Both return subscription.ErrWritesRefused
-// when changes of the vault stay unsent because the server refuses the writes of the account.
-type Pass interface {
-	Execute(ctx context.Context, id domain.VaultID) error
-	Pull(ctx context.Context, id domain.VaultID) error
+// Round runs one round of the loop: a pass over every connected vault, or over the one vault that changed, whose passes
+// send or only pull, and reports whether the round failed. IsRefused and GetRetryAfter tell what the last round found:
+// whether the server refused the writes of one of its passes, and the longest wait a server that limits the calls named.
+// RaiseLimited warns of its pass the server refused to keep its limits, with wait as the time before the next pass.
+type Round interface {
+	PassAll(ctx context.Context, isSending bool) (bool, error)
+	PassOne(ctx context.Context, id domain.VaultID, isSending bool) (bool, error)
+	IsRefused() bool
+	GetRetryAfter() time.Duration
+	RaiseLimited(ctx context.Context, wait time.Duration) error
 }
 
 // RunDeps are what the loop needs. Interval is read before each wait. Changed names a vault whose files changed, and
 // Hinted a vault the server has changes of. Jitter picks the random part of a wait after a failed pass.
 type RunDeps struct {
-	Pass     Pass
-	Host     ports.Host
-	State    ports.Links
-	Health   ports.Health
+	Round    Round
 	Clock    ports.Clock
 	Jitter   ports.Jitter
-	Warn     Warner
 	Interval func() time.Duration
 	Changed  <-chan domain.VaultID
 	Hinted   <-chan domain.VaultID
-	Describe func(err error) string
-	Report   func(ctx context.Context, vault domain.VaultID, err error)
 }
 
 // MaxBackoff is the longest wait after failed passes.
@@ -54,16 +47,14 @@ type RunSync struct {
 	interval func() time.Duration
 	changed  <-chan domain.VaultID
 	hinted   <-chan domain.VaultID
-	round    *round.Round
+	round    Round
 }
 
 // NewRunSync returns the use case over the dependencies.
 func NewRunSync(deps RunDeps) *RunSync {
 	return &RunSync{
 		clock: deps.Clock, jitter: deps.Jitter, interval: deps.Interval, changed: deps.Changed, hinted: deps.Hinted,
-		round: round.NewRound(round.Deps{
-			Pass: deps.Pass, Host: deps.Host, Links: deps.State, Health: deps.Health, Warn: deps.Warn, Describe: deps.Describe, Report: deps.Report,
-		}),
+		round: deps.Round,
 	}
 }
 
@@ -106,16 +97,15 @@ func (u *RunSync) runLoop(ctx context.Context) error {
 
 func (u *RunSync) runRound(ctx context.Context, plan schedule, id domain.VaultID, kind wakeKind) (schedule, error) {
 	isSending := plan.refusals == 0 || !u.clock.Now().Before(plan.sendAt)
-	u.round.Begin(isSending)
 	var isFailed bool
 	var err error
 	if kind == wakeTimer {
-		isFailed, err = u.round.PassAll(ctx)
+		isFailed, err = u.round.PassAll(ctx, isSending)
 	} else {
 		if kind == wakeChange && plan.failures > 0 {
 			plan = u.reschedule(plan, false)
 		}
-		isFailed, err = u.round.PassOne(ctx, id)
+		isFailed, err = u.round.PassOne(ctx, id, isSending)
 	}
 	if err != nil {
 		return plan, err

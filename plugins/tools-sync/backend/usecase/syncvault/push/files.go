@@ -26,7 +26,7 @@ type files struct {
 	clock   ports.Clock
 }
 
-func (f *files) send(ctx context.Context, p *Pass, vault transfer.Vault, records []transfer.FileRecord, changes []transfer.Change) ([]transfer.FileRecord, bool, error) {
+func (f *files) send(ctx context.Context, p *pass, vault transfer.Vault, records []transfer.FileRecord, changes []transfer.Change) ([]transfer.FileRecord, bool, error) {
 	isRetry := false
 	for len(changes) > 0 {
 		batch, rest := takeBatch(changes)
@@ -56,7 +56,7 @@ func takeBatch(changes []transfer.Change) (batch, rest []transfer.Change) {
 	return changes, nil
 }
 
-func (f *files) sendBatch(ctx context.Context, p *Pass, vault transfer.Vault, records []transfer.FileRecord, changes []transfer.Change) ([]transfer.FileRecord, bool, error) {
+func (f *files) sendBatch(ctx context.Context, p *pass, vault transfer.Vault, records []transfer.FileRecord, changes []transfer.Change) ([]transfer.FileRecord, bool, error) {
 	read, err := f.readFiles(ctx, p, records, changes)
 	if err != nil || len(read) == 0 {
 		return records, false, err
@@ -120,7 +120,7 @@ func getEditsOverRemovals(read []transfer.File, outcomes []ports.CommitOutcome) 
 	return again
 }
 
-func (f *files) readFiles(ctx context.Context, p *Pass, records []transfer.FileRecord, changes []transfer.Change) ([]transfer.File, error) {
+func (f *files) readFiles(ctx context.Context, p *pass, records []transfer.FileRecord, changes []transfer.Change) ([]transfer.File, error) {
 	var read []transfer.File
 	for _, change := range changes {
 		if slices.Contains(p.conflicts, change.Path) {
