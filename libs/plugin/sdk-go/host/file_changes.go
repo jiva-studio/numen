@@ -60,8 +60,8 @@ type FileChangeLister interface {
 	ListFileChanges(ctx context.Context, q FileChangeQuery) (FileChangePage, error)
 }
 
-func (c *Client) ListFileChanges(ctx context.Context, q FileChangeQuery) (FileChangePage, error) {
-	res, err := c.files.ListFileChanges(ctx, request(c, &v1.ListFileChangesRequest{
+func (c *FileClient) ListFileChanges(ctx context.Context, q FileChangeQuery) (FileChangePage, error) {
+	res, err := c.files.ListFileChanges(ctx, request(c.vault, &v1.ListFileChangesRequest{
 		Since: newCursorMessage(q.Since), Events: q.Events, Limit: int32(min(q.Limit, 1<<30)),
 	}))
 	if connect.CodeOf(err) == connect.CodeInvalidArgument {

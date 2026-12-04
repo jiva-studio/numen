@@ -46,7 +46,7 @@ func (a *App) Mount(s *server.Server) error {
 	if err != nil {
 		return err
 	}
-	vaults := hostvault.New(host.NewClient(endpoint), host.NewStoreClient(endpoint), vaultnames.New())
+	vaults := hostvault.New(host.NewHost(endpoint), host.NewStoreClient(endpoint), vaultnames.New())
 	client := account.NewClient(endpoint)
 	a.runtime = newRuntime(parts{
 		identity: accountadapter.New(client),

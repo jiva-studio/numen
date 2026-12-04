@@ -19,9 +19,9 @@ func connectHost(endpoint hostcall.Endpoint, err error) Host {
 	if err != nil {
 		return Host{}
 	}
-	client := host.NewClient(endpoint)
-	files := func(vault domain.VaultID) host.FileReader { return client.With(vault) }
-	return Host{GetFiles: files, Window: client}
+	client := host.NewHost(endpoint)
+	files := func(vault domain.VaultID) host.FileReader { return client.Files.With(vault) }
+	return Host{GetFiles: files, Window: client.Window}
 }
 
 func mount(s *server.Server, registry *tools.Registry, on Host) error {

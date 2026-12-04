@@ -43,11 +43,11 @@ func (a *absentHost) EvictFile(_ context.Context, req *connect.Request[v1.EvictF
 	return connect.NewResponse(&v1.EvictFileResponse{Error: a.code}), nil
 }
 
-func clientToAbsent(t *testing.T, a *absentHost) *host.Client {
+func clientToAbsent(t *testing.T, a *absentHost) *host.Host {
 	t.Helper()
 	server := httptest.NewServer(handler(a))
 	t.Cleanup(server.Close)
-	return host.NewClient(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"})
+	return host.NewHost(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"})
 }
 
 func TestStoreAbsentFilesSendsEachFileAndTheVaultOfTheClient(t *testing.T) {
@@ -55,7 +55,7 @@ func TestStoreAbsentFilesSendsEachFileAndTheVaultOfTheClient(t *testing.T) {
 	modified := time.UnixMilli(1_700_000_000_123)
 	files := []host.AbsentFile{{Path: "Books/Guide.pdf", Size: 5 << 20, ModTime: modified, Hash: "ab12"}}
 	client := clientToAbsent(t, a).With("v1")
-	if err := client.PutAbsentFiles(t.Context(), files); err != nil {
+	if err := client.Files.PutAbsentFiles(t.Context(), files); err != nil {
 		t.Fatal(err)
 	}
 	if len(a.put) != 1 || a.put[0].GetPath() != "Books/Guide.pdf" || a.put[0].GetSize() != 5<<20 ||
@@ -66,7 +66,7 @@ func TestStoreAbsentFilesSendsEachFileAndTheVaultOfTheClient(t *testing.T) {
 
 func TestListAbsentFilesReadsEachFile(t *testing.T) {
 	a := &absentHost{put: []*v1.HostAbsentFile{{Path: "a.pdf", Size: 3, ModifiedUnixMs: 1_700_000_000_123, Hash: "ff"}}}
-	got, err := clientToAbsent(t, a).ListAbsentFiles(t.Context())
+	got, err := clientToAbsent(t, a).Files.ListAbsentFiles(t.Context())
 	want := host.AbsentFile{Path: "a.pdf", Size: 3, ModTime: time.UnixMilli(1_700_000_000_123), Hash: "ff"}
 	if err != nil || len(got) != 1 || got[0].Path != want.Path || got[0].Size != want.Size || !got[0].ModTime.Equal(want.ModTime) || got[0].Hash != want.Hash {
 		t.Fatalf("got %+v, %v, want %+v", got, err, want)
@@ -76,10 +76,10 @@ func TestListAbsentFilesReadsEachFile(t *testing.T) {
 func TestFillFileAndEvictFileSendTheirArguments(t *testing.T) {
 	a := &absentHost{}
 	client := clientToAbsent(t, a)
-	if err := client.FillFile(t.Context(), "a.pdf", "a.part"); err != nil {
+	if err := client.Files.FillFile(t.Context(), "a.pdf", "a.part"); err != nil {
 		t.Fatal(err)
 	}
-	if err := client.EvictFile(t.Context(), "a.pdf", "ff"); err != nil {
+	if err := client.Files.EvictFile(t.Context(), "a.pdf", "ff"); err != nil {
 		t.Fatal(err)
 	}
 	if a.filled.GetPath() != "a.pdf" || a.filled.GetStoreName() != "a.part" || a.evicted.GetPath() != "a.pdf" || a.evicted.GetExpectedHash() != "ff" {
@@ -97,9 +97,9 @@ func TestEachCodeOfAbsentFilesIsItsOwnError(t *testing.T) {
 	for code, want := range cases {
 		client := clientToAbsent(t, &absentHost{code: code})
 		for name, err := range map[string]error{
-			"put":   client.PutAbsentFiles(t.Context(), nil),
-			"fill":  client.FillFile(t.Context(), "a.pdf", "a.part"),
-			"evict": client.EvictFile(t.Context(), "a.pdf", "ff"),
+			"put":   client.Files.PutAbsentFiles(t.Context(), nil),
+			"fill":  client.Files.FillFile(t.Context(), "a.pdf", "a.part"),
+			"evict": client.Files.EvictFile(t.Context(), "a.pdf", "ff"),
 		} {
 			if !errors.Is(err, want) {
 				t.Errorf("%s with %s returned %v, want %v", name, code, err, want)

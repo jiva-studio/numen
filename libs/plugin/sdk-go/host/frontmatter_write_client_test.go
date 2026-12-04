@@ -49,18 +49,18 @@ func (h *frontmatterWriter) WriteFrontmatter(
 	}}), nil
 }
 
-func frontmatterWriterClient(t *testing.T, h *frontmatterWriter) *host.Client {
+func frontmatterWriterClient(t *testing.T, h *frontmatterWriter) *host.Host {
 	t.Helper()
 	server := httptest.NewServer(handler(h))
 	t.Cleanup(server.Close)
-	return host.NewClient(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"})
+	return host.NewHost(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"})
 }
 
 func TestWriteFrontmatterSendsThePathsTheValuesAsJSONAndTheBaselines(t *testing.T) {
 	h := &frontmatterWriter{}
 	baseline := domain.FileStat{Path: "a.md", Kind: domain.KindNote, Size: 40, ModTime: time.Unix(0, 1000)}
 
-	_, err := frontmatterWriterClient(t, h).With("v2").WriteFrontmatter(t.Context(), []host.FrontmatterWrite{
+	_, err := frontmatterWriterClient(t, h).With("v2").Notes.WriteFrontmatter(t.Context(), []host.FrontmatterWrite{
 		{Path: "a.md", Values: map[string]any{"tags": []string{"river", "lake"}, "status": nil, "rating": 3}, Baseline: baseline},
 		{Path: "b.md", Values: map[string]any{"tags": nil}},
 		{Path: "c.md", Values: map[string]any{}},
@@ -90,7 +90,7 @@ func TestWriteFrontmatterSendsThePathsTheValuesAsJSONAndTheBaselines(t *testing.
 }
 
 func TestWriteFrontmatterAnswersOnePerNoteAndTellsAStaleNoteFromAFailedOne(t *testing.T) {
-	results, err := frontmatterWriterClient(t, &frontmatterWriter{}).WriteFrontmatter(t.Context(), []host.FrontmatterWrite{
+	results, err := frontmatterWriterClient(t, &frontmatterWriter{}).Notes.WriteFrontmatter(t.Context(), []host.FrontmatterWrite{
 		{Path: "a.md", Values: map[string]any{"tags": "river"}},
 		{Path: "b.md", Values: map[string]any{"tags": "river"}},
 		{Path: "c.md", Values: map[string]any{"tags": "river"}},
@@ -116,7 +116,7 @@ func TestWriteFrontmatterAnswersOnePerNoteAndTellsAStaleNoteFromAFailedOne(t *te
 func TestWriteFrontmatterWithoutAVaultIsNoVault(t *testing.T) {
 	h := &frontmatterWriter{callError: v1.ErrorCode_ERROR_CODE_NO_VAULT}
 
-	results, err := frontmatterWriterClient(t, h).WriteFrontmatter(t.Context(), []host.FrontmatterWrite{{Path: "a.md", Values: map[string]any{"tags": "river"}}})
+	results, err := frontmatterWriterClient(t, h).Notes.WriteFrontmatter(t.Context(), []host.FrontmatterWrite{{Path: "a.md", Values: map[string]any{"tags": "river"}}})
 
 	if !errors.Is(err, host.ErrNoVault) || len(results) != 0 {
 		t.Errorf("got %v and %v, want ErrNoVault and no results", results, err)
@@ -124,7 +124,7 @@ func TestWriteFrontmatterWithoutAVaultIsNoVault(t *testing.T) {
 }
 
 func TestWriteFrontmatterWithoutVaultWriteIsDenied(t *testing.T) {
-	_, err := frontmatterWriterClient(t, &frontmatterWriter{denied: true}).WriteFrontmatter(t.Context(), []host.FrontmatterWrite{{Path: "a.md", Values: map[string]any{"tags": "river"}}})
+	_, err := frontmatterWriterClient(t, &frontmatterWriter{denied: true}).Notes.WriteFrontmatter(t.Context(), []host.FrontmatterWrite{{Path: "a.md", Values: map[string]any{"tags": "river"}}})
 
 	if !errors.Is(err, host.ErrPermissionDenied) || connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Errorf("got %v, want wrapped ErrPermissionDenied with CodePermissionDenied", err)
@@ -133,7 +133,7 @@ func TestWriteFrontmatterWithoutVaultWriteIsDenied(t *testing.T) {
 
 func TestWriteFrontmatterNormalizesNilValuesAndHandlesErrors(t *testing.T) {
 	h := &frontmatterWriter{}
-	if _, err := frontmatterWriterClient(t, h).WriteFrontmatter(t.Context(), []host.FrontmatterWrite{
+	if _, err := frontmatterWriterClient(t, h).Notes.WriteFrontmatter(t.Context(), []host.FrontmatterWrite{
 		{Path: "nil.md", Values: nil},
 	}); err != nil {
 		t.Fatal(err)
@@ -142,7 +142,7 @@ func TestWriteFrontmatterNormalizesNilValuesAndHandlesErrors(t *testing.T) {
 		t.Errorf("nil values encoded as %q, want {}", got)
 	}
 
-	_, err := frontmatterWriterClient(t, &frontmatterWriter{}).WriteFrontmatter(t.Context(), []host.FrontmatterWrite{
+	_, err := frontmatterWriterClient(t, &frontmatterWriter{}).Notes.WriteFrontmatter(t.Context(), []host.FrontmatterWrite{
 		{Path: "bad.md", Values: map[string]any{"ch": make(chan int)}},
 	})
 	if typeErr, ok := errors.AsType[*json.UnsupportedTypeError](err); !ok || !strings.Contains(err.Error(), "bad.md") {
@@ -150,7 +150,7 @@ func TestWriteFrontmatterNormalizesNilValuesAndHandlesErrors(t *testing.T) {
 	}
 
 	_, err = frontmatterWriterClient(t, &frontmatterWriter{rpcErr: connect.NewError(connect.CodeNotFound, errors.New("missing"))}).
-		WriteFrontmatter(t.Context(), []host.FrontmatterWrite{{Path: "a.md", Values: map[string]any{"k": "v"}}})
+		Notes.WriteFrontmatter(t.Context(), []host.FrontmatterWrite{{Path: "a.md", Values: map[string]any{"k": "v"}}})
 	if !errors.Is(err, host.ErrUnknownVault) {
 		t.Errorf("rpc error = %v, want ErrUnknownVault", err)
 	}

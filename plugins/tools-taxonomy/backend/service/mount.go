@@ -22,11 +22,11 @@ import (
 type Open func(id domain.VaultID) tagcache.Vault
 
 func openHostAt(endpoint hostcall.Endpoint) Open {
-	client := host.NewClient(endpoint)
+	client := host.NewHost(endpoint)
 	store := host.NewStoreClient(endpoint)
 	return func(id domain.VaultID) tagcache.Vault {
 		vault := client.With(id)
-		return tagcache.Vault{Frontmatter: vault, Feed: vault, Store: store.With(id), Properties: vault}
+		return tagcache.Vault{Frontmatter: vault.Notes, Feed: vault.Files, Store: store.With(id), Properties: vault.Notes}
 	}
 }
 

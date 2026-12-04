@@ -47,16 +47,16 @@ func (a *App) Mount(s *server.Server) error {
 	if err != nil {
 		return err
 	}
-	vault := host.NewClient(endpoint)
+	vault := host.NewHost(endpoint)
 	store := host.NewStoreClient(endpoint)
 	texts := host.NewTextClient(endpoint)
 	queue := host.NewQueueClient(endpoint)
 	fetch := host.NewDependencyClient(endpoint).FetchDependency
 	env := process.Process{}
 	holder := engines.NewHolder(env.GetConfig(), newOpener(engine.NewLibrary(), env.IsMockML, fetch, modelprocess.NewModelSessions(s, env.ReportError)), env)
-	feeds := func(id domain.VaultID) feed.Vault { return feed.Vault{Feed: vault.With(id), Store: store.With(id)} }
+	feeds := func(id domain.VaultID) feed.Vault { return feed.Vault{Feed: vault.Files.With(id), Store: store.With(id)} }
 	auto, err := mount(s, recognition.Host{
-		GetVault:  func(id domain.VaultID) recognition.Files { return vault.With(id) },
+		GetVault:  func(id domain.VaultID) recognition.Files { return vaultFiles{vault.Files.With(id), vault.Vaults.With(id)} },
 		Store:     func(id domain.VaultID) recognition.Folder { return store.With(id) },
 		GetTexts:  func(id domain.VaultID) host.TextVersions { return texts.With(id) },
 		Queue:     queue,
@@ -142,4 +142,10 @@ func (r launchRuns) Start(ctx context.Context, vault domain.VaultID, path string
 
 func (r launchRuns) IsRunning(ctx context.Context, vault domain.VaultID, path string) (bool, error) {
 	return r.launcher.IsRunning(ctx, vault, path)
+}
+
+// vaultFiles reads the files of a vault through its file client, and its name through its vault client.
+type vaultFiles struct {
+	*host.FileClient
+	*host.VaultClient
 }

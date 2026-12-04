@@ -491,6 +491,6 @@ func TestNoteRenameToAnEmptyTitleReturnsTheHostError(t *testing.T) {
 func (l limitedBatchVault) vaults() func(domain.VaultID) service.Vault {
 	return func(id domain.VaultID) service.Vault {
 		on := l.With(id)
-		return service.Vault{Files: on, Writer: on, Index: on, Notes: on, Links: on, Arranger: on, Editor: on, Selector: on}
+		return service.Vault{Files: on, Writer: on, Index: on, Notes: on, Links: on, Arranger: on, Problems: on, Editor: on, Selector: on}
 	}
 }

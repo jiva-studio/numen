@@ -58,7 +58,7 @@ func New(cfg Config) *Backend {
 }
 
 func (b *Backend) updateIndex(ctx context.Context, v domain.Vault, paths []string) error {
-	return b.getHostVault(v.ID).Index.Scan(ctx, paths)
+	return b.getHostVault(v.ID).Writer.Scan(ctx, paths)
 }
 
 func (b *Backend) getFlashConfig() assembly.Config {

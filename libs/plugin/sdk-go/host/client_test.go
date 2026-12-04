@@ -84,17 +84,17 @@ func (a *answering) UnlockVault(_ context.Context, req *connect.Request[v1.Unloc
 	return connect.NewResponse(&v1.UnlockVaultResponse{}), nil
 }
 
-func clientTo(t *testing.T, a *answering) *host.Client {
+func clientTo(t *testing.T, a *answering) *host.Host {
 	t.Helper()
 	mux := httptest.NewServer(handler(a))
 	t.Cleanup(mux.Close)
-	return host.NewClient(hostcall.Endpoint{BaseURL: mux.URL, Token: "tok"})
+	return host.NewHost(hostcall.Endpoint{BaseURL: mux.URL, Token: "tok"})
 }
 
 func TestTheClientPresentsItsTokenAndReadsTheFingerprint(t *testing.T) {
 	a := &answering{}
 
-	fp, err := clientTo(t, a).StatFile(t.Context(), "n.md")
+	fp, err := clientTo(t, a).Files.StatFile(t.Context(), "n.md")
 
 	want := domain.FileStat{Path: "n.md", Kind: domain.KindFile, Size: 7, ModTime: time.Unix(0, 1_700_000_000_123_456_789), Hash: "ab12", Version: 9}
 	if err != nil || fp != want || a.authHeader != "Bearer tok" {
@@ -114,7 +114,7 @@ func TestEachCodeOfTheHostIsItsOwnError(t *testing.T) {
 		v1.ErrorCode_ERROR_CODE_IS_FOLDER:      host.ErrIsFolder,
 	}
 	for code, want := range cases {
-		_, err := clientTo(t, &answering{code: code}).StatFile(t.Context(), "n.md")
+		_, err := clientTo(t, &answering{code: code}).Files.StatFile(t.Context(), "n.md")
 		if !errors.Is(err, want) {
 			t.Errorf("code %s: got %v, want %v", code, err, want)
 		}
@@ -125,7 +125,7 @@ func TestAWriteSendsTheBaselineAndReportsStale(t *testing.T) {
 	a := &answering{code: v1.ErrorCode_ERROR_CODE_CONFLICT}
 	baseline := domain.FileStat{Path: "n.md", Size: 3, ModTime: time.Unix(5, 6)}
 
-	_, err := clientTo(t, a).Write(t.Context(), "n.md", []byte("abc"), baseline)
+	_, err := clientTo(t, a).Files.Write(t.Context(), "n.md", []byte("abc"), baseline)
 
 	if !errors.Is(err, host.ErrStale) || len(a.baselines) != 1 || a.baselines[0].GetMtime() != baseline.ModTime.UnixNano() {
 		t.Errorf("got %v and %v", err, a.baselines)
@@ -136,7 +136,7 @@ func TestAWriteSendsTheHashOfTheBaseline(t *testing.T) {
 	a := &answering{}
 	baseline := domain.FileStat{Path: "n.md", Size: 3, ModTime: time.Unix(5, 6), Hash: "cd34", Version: 4}
 
-	_, err := clientTo(t, a).Write(t.Context(), "n.md", []byte("abc"), baseline)
+	_, err := clientTo(t, a).Files.Write(t.Context(), "n.md", []byte("abc"), baseline)
 
 	if err != nil || len(a.baselines) != 1 || a.baselines[0].GetHash() != "cd34" || a.baselines[0].GetVersion() != 4 {
 		t.Errorf("got %v and %v", err, a.baselines)
@@ -146,7 +146,7 @@ func TestAWriteSendsTheHashOfTheBaseline(t *testing.T) {
 func TestAWriteWithTheZeroBaselineSendsNoBaseline(t *testing.T) {
 	a := &answering{}
 
-	_, err := clientTo(t, a).Write(t.Context(), "n.md", []byte("abc"), domain.FileStat{})
+	_, err := clientTo(t, a).Files.Write(t.Context(), "n.md", []byte("abc"), domain.FileStat{})
 
 	if err != nil || len(a.baselines) != 1 || a.baselines[0] != nil {
 		t.Errorf("got %v and %v", err, a.baselines)
@@ -154,7 +154,7 @@ func TestAWriteWithTheZeroBaselineSendsNoBaseline(t *testing.T) {
 }
 
 func TestGetLink_PreservesHostFields(t *testing.T) {
-	links, err := clientTo(t, &answering{}).ListLinks(t.Context(), "a.md")
+	links, err := clientTo(t, &answering{}).Links.ListLinks(t.Context(), "a.md")
 
 	want := domain.ResolvedLink{
 		Link:        domain.Link{Target: domain.Address{Scheme: "name", Value: "B"}, Type: "cites", Label: "see"},
@@ -171,7 +171,7 @@ func TestGetLink_PreservesHostFields(t *testing.T) {
 func TestReleasingTheLockPassesItBack(t *testing.T) {
 	a := &answering{}
 
-	release, err := clientTo(t, a).Lock(t.Context())
+	release, err := clientTo(t, a).Files.Lock(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,8 +188,8 @@ func TestClient_SendsVaultIdentityHeader(t *testing.T) {
 	a := &answering{}
 	client := clientTo(t, a)
 
-	got, err := client.With("v2").GetVault(t.Context())
-	_, unknown := client.With("nobody").GetVault(t.Context())
+	got, err := client.With("v2").Vaults.GetVault(t.Context())
+	_, unknown := client.With("nobody").Vaults.GetVault(t.Context())
 
 	if err != nil || got.ID != "v2" || a.named != "nobody" {
 		t.Errorf("got %+v (%v), the header was %q", got, err, a.named)
@@ -197,14 +197,14 @@ func TestClient_SendsVaultIdentityHeader(t *testing.T) {
 	if !errors.Is(unknown, host.ErrUnknownVault) {
 		t.Errorf("an unknown vault was answered %v", unknown)
 	}
-	displayed, err := client.GetVault(t.Context())
+	displayed, err := client.Vaults.GetVault(t.Context())
 	if err != nil || a.named != "" || displayed.ID != "" {
 		t.Errorf("the shown vault was asked for with the header %q (%+v, %v)", a.named, displayed, err)
 	}
 }
 
 func TestEveryKnownVaultIsListed(t *testing.T) {
-	vaults, err := clientTo(t, &answering{}).GetVaults(t.Context())
+	vaults, err := clientTo(t, &answering{}).Vaults.GetVaults(t.Context())
 
 	if err != nil || len(vaults) != 2 || vaults[1] != (domain.Vault{ID: "b", Name: "B", Path: "/b"}) {
 		t.Errorf("got %+v (%v)", vaults, err)
@@ -212,7 +212,7 @@ func TestEveryKnownVaultIsListed(t *testing.T) {
 }
 
 func TestWhereTheIndexExistsReachesWithItsReason(t *testing.T) {
-	state, err := clientTo(t, &answering{}).EnsureIndexed(t.Context())
+	state, err := clientTo(t, &answering{}).Vaults.EnsureIndexed(t.Context())
 
 	if err != nil || state != (host.IndexState{Status: host.IndexFailed, Reason: "disk"}) {
 		t.Errorf("got %+v (%v)", state, err)
@@ -223,7 +223,7 @@ func TestAWatchOfMovesBeginsAfterTheFirstMessage(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 
-	moves, err := clientTo(t, &answering{}).WatchIndexChanges(ctx)
+	moves, err := clientTo(t, &answering{}).Vaults.WatchIndexChanges(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -238,7 +238,7 @@ func TestAWatchOfMovesBeginsAfterTheFirstMessage(t *testing.T) {
 
 func TestAWatchOfMovesThatFailsSendsTheFailureLast(t *testing.T) {
 	failure := connect.NewError(connect.CodeUnavailable, errors.New("host gone"))
-	moves, err := clientTo(t, &answering{watchFailure: failure}).WatchIndexChanges(t.Context())
+	moves, err := clientTo(t, &answering{watchFailure: failure}).Vaults.WatchIndexChanges(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -256,7 +256,7 @@ func TestAFingerprintPreservesWhatSortOfSourceTheFileIs(t *testing.T) {
 	a := &answering{}
 	baseline := domain.FileStat{Path: "n.md", Kind: domain.KindNote, Size: 3, ModTime: time.Unix(5, 6)}
 
-	if _, err := clientTo(t, a).Write(t.Context(), "n.md", []byte("abc"), baseline); err != nil {
+	if _, err := clientTo(t, a).Files.Write(t.Context(), "n.md", []byte("abc"), baseline); err != nil {
 		t.Fatal(err)
 	}
 

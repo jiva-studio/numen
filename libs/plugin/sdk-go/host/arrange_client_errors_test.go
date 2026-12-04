@@ -142,11 +142,11 @@ func (h *failingArrangeHost) RemoveLinks(
 	return connect.NewResponse(&v1.HostLinkServiceRemoveLinksResponse{Error: h.callError, Detail: h.detail}), nil
 }
 
-func newFailingArrangeClient(t *testing.T, h *failingArrangeHost) *host.Client {
+func newFailingArrangeClient(t *testing.T, h *failingArrangeHost) *host.Host {
 	t.Helper()
 	server := httptest.NewServer(handler(h))
 	t.Cleanup(server.Close)
-	return host.NewClient(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"})
+	return host.NewHost(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"})
 }
 
 func TestArrangeClientTransportErrorsMapNotFoundToUnknownVault(t *testing.T) {
@@ -159,22 +159,22 @@ func TestArrangeClientTransportErrorsMapNotFoundToUnknownVault(t *testing.T) {
 		name string
 		err  error
 	}{
-		{"RenameNote", func() error { _, err := client.RenameNote(ctx, "a.md", "A"); return err }()},
-		{"MoveNotes", func() error { _, err := client.MoveNotes(ctx, []string{"a.md"}, "sub"); return err }()},
-		{"RemoveNotes", func() error { _, err := client.RemoveNotes(ctx, []string{"a.md"}); return err }()},
-		{"GetProblems", func() error { _, err := client.GetProblems(ctx, []string{"ambiguous"}); return err }()},
-		{"GetVaultList", func() error { _, err := client.GetVaultList(ctx); return err }()},
-		{"AddManagedVault", func() error { _, err := client.AddManagedVault(ctx, "/p", "N", "plug"); return err }()},
-		{"RenameVault", func() error { _, err := client.RenameVault(ctx, "v1", "N"); return err }()},
-		{"RemoveVault", func() error { _, err := client.RemoveVault(ctx, "v1"); return err }()},
-		{"OpenVault", client.OpenVault(ctx, "v1")},
-		{"AddLinks", func() error { _, err := client.AddLinks(ctx, []host.LinkAddition{{From: "a.md"}}); return err }()},
+		{"RenameNote", func() error { _, err := client.Notes.RenameNote(ctx, "a.md", "A"); return err }()},
+		{"MoveNotes", func() error { _, err := client.Notes.MoveNotes(ctx, []string{"a.md"}, "sub"); return err }()},
+		{"RemoveNotes", func() error { _, err := client.Notes.RemoveNotes(ctx, []string{"a.md"}); return err }()},
+		{"GetProblems", func() error { _, err := client.Vaults.GetProblems(ctx, []string{"ambiguous"}); return err }()},
+		{"GetVaultList", func() error { _, err := client.Vaults.GetVaultList(ctx); return err }()},
+		{"AddManagedVault", func() error { _, err := client.Vaults.AddManagedVault(ctx, "/p", "N", "plug"); return err }()},
+		{"RenameVault", func() error { _, err := client.Vaults.RenameVault(ctx, "v1", "N"); return err }()},
+		{"RemoveVault", func() error { _, err := client.Vaults.RemoveVault(ctx, "v1"); return err }()},
+		{"OpenVault", client.Vaults.OpenVault(ctx, "v1")},
+		{"AddLinks", func() error { _, err := client.Links.AddLinks(ctx, []host.LinkAddition{{From: "a.md"}}); return err }()},
 		{"UpdateLinks", func() error {
-			_, err := client.UpdateLinks(ctx, "a.md", addr, domain.Link{Role: domain.RoleRef}, domain.FileStat{})
+			_, err := client.Links.UpdateLinks(ctx, "a.md", addr, domain.Link{Role: domain.RoleRef}, domain.FileStat{})
 			return err
 		}()},
 		{"RemoveLinks", func() error {
-			_, err := client.RemoveLinks(ctx, "a.md", addr, domain.RoleRef, domain.FileStat{})
+			_, err := client.Links.RemoveLinks(ctx, "a.md", addr, domain.RoleRef, domain.FileStat{})
 			return err
 		}()},
 	}
@@ -190,24 +190,24 @@ func TestArrangeClientResponseErrorsDetailClearingAndRoleCheck(t *testing.T) {
 	addr := domain.Address{Scheme: domain.SchemeName, Value: "Danube"}
 
 	// Detail with no error code still returns nil error (addDetail err == nil guard).
-	if err := newFailingArrangeClient(t, &failingArrangeHost{detail: "unused detail"}).OpenVault(ctx, "v1"); err != nil {
+	if err := newFailingArrangeClient(t, &failingArrangeHost{detail: "unused detail"}).Vaults.OpenVault(ctx, "v1"); err != nil {
 		t.Errorf("OpenVault with empty error code and detail returned %v, want nil", err)
 	}
 
 	// Response-level error codes for MoveNotes, RemoveNotes, GetProblems.
 	noVaultClient := newFailingArrangeClient(t, &failingArrangeHost{callError: v1.ErrorCode_ERROR_CODE_NO_VAULT})
-	if _, err := noVaultClient.MoveNotes(ctx, []string{"a.md"}, "sub"); !errors.Is(err, host.ErrNoVault) {
+	if _, err := noVaultClient.Notes.MoveNotes(ctx, []string{"a.md"}, "sub"); !errors.Is(err, host.ErrNoVault) {
 		t.Errorf("MoveNotes error = %v, want ErrNoVault", err)
 	}
-	if _, err := noVaultClient.RemoveNotes(ctx, []string{"a.md"}); !errors.Is(err, host.ErrNoVault) {
+	if _, err := noVaultClient.Notes.RemoveNotes(ctx, []string{"a.md"}); !errors.Is(err, host.ErrNoVault) {
 		t.Errorf("RemoveNotes error = %v, want ErrNoVault", err)
 	}
-	if _, err := noVaultClient.GetProblems(ctx, nil); !errors.Is(err, host.ErrNoVault) {
+	if _, err := noVaultClient.Vaults.GetProblems(ctx, nil); !errors.Is(err, host.ErrNoVault) {
 		t.Errorf("GetProblems error = %v, want ErrNoVault", err)
 	}
 
 	// Failed move clears non-empty To and IsMoved.
-	moves, err := newFailingArrangeClient(t, &failingArrangeHost{}).MoveNotes(ctx, []string{"a.md"}, "sub")
+	moves, err := newFailingArrangeClient(t, &failingArrangeHost{}).Notes.MoveNotes(ctx, []string{"a.md"}, "sub")
 	if err != nil || len(moves) != 1 {
 		t.Fatalf("MoveNotes got (%+v, %v), want 1 item", moves, err)
 	}
@@ -218,10 +218,10 @@ func TestArrangeClientResponseErrorsDetailClearingAndRoleCheck(t *testing.T) {
 	// Invalid link role fails before RPC for both UpdateLinks and RemoveLinks.
 	h := &failingArrangeHost{}
 	client := newFailingArrangeClient(t, h)
-	if _, err := client.UpdateLinks(ctx, "a.md", addr, domain.Link{Role: domain.LinkRole("bogus")}, domain.FileStat{}); err == nil || !strings.Contains(err.Error(), "bogus") {
+	if _, err := client.Links.UpdateLinks(ctx, "a.md", addr, domain.Link{Role: domain.LinkRole("bogus")}, domain.FileStat{}); err == nil || !strings.Contains(err.Error(), "bogus") {
 		t.Errorf("UpdateLinks invalid role error = %v, want error naming bogus", err)
 	}
-	if _, err := client.RemoveLinks(ctx, "a.md", addr, domain.LinkRole("bogus"), domain.FileStat{}); err == nil || !strings.Contains(err.Error(), "bogus") {
+	if _, err := client.Links.RemoveLinks(ctx, "a.md", addr, domain.LinkRole("bogus"), domain.FileStat{}); err == nil || !strings.Contains(err.Error(), "bogus") {
 		t.Errorf("RemoveLinks invalid role error = %v, want error naming bogus", err)
 	}
 	if h.linkCalls.Load() != 0 {

@@ -9,6 +9,6 @@ import (
 func vaultsOf(v *hosttest.Vault) func(domain.VaultID) service.Vault {
 	return func(id domain.VaultID) service.Vault {
 		on := v.With(id)
-		return service.Vault{Files: on, Writer: on, Index: on, Notes: on, Links: on, Arranger: on, Editor: on, Selector: on}
+		return service.Vault{Files: on, Writer: on, Index: on, Notes: on, Links: on, Arranger: on, Problems: on, Editor: on, Selector: on}
 	}
 }

@@ -27,7 +27,7 @@ type Clients struct {
 
 // NewFromEnv returns the clients of the host the environment names.
 func NewFromEnv() (Clients, error) {
-	client, err := host.NewClientFromEnv()
+	client, err := host.NewHostFromEnv()
 	if err != nil {
 		return Clients{GetVault: nil, GetFolder: nil}, err
 	}
@@ -38,11 +38,11 @@ func NewFromEnv() (Clients, error) {
 	return newClients(client, store), nil
 }
 
-func newClients(client *host.Client, store *host.StoreClient) Clients {
+func newClients(client *host.Host, store *host.StoreClient) Clients {
 	return Clients{
 		GetVault: func(id domain.VaultID) ports.HostVault {
 			on := client.With(id)
-			return ports.HostVault{Files: on, Writer: on, Index: on, Notes: on, Links: on, Cache: on, Selector: on}
+			return ports.HostVault{Files: on.Files, Writer: on.Files, Index: on.Vaults, Notes: on.Notes, Links: on.Links, Cache: on.Cache, Selector: on.Vaults}
 		},
 		GetFolder: func(id domain.VaultID) ports.HostFolder { return store.With(id) },
 	}

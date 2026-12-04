@@ -69,7 +69,7 @@ type Move struct {
 }
 
 // VaultSelector names the vault the other calls work on and the vaults of the installation. A plugin
-// that works another vault than the shown one calls With on Client and keeps the narrow interface of
+// that works another vault than the shown one calls With on Host or on one of its clients and keeps the narrow interface of
 // the calls it needs on the result.
 type VaultSelector interface {
 	// GetVault names the vault, or returns ErrNoVault.
@@ -86,8 +86,6 @@ type VaultIndex interface {
 	// WatchIndexChanges signals that something moved in some vault, until ctx is done. It returns once the
 	// watch is active, and the channel closes when the watch ends.
 	WatchIndexChanges(ctx context.Context) (<-chan Move, error)
-	// Scan updates the index for the files named.
-	Scan(ctx context.Context, paths []string) error
 	ListParseProblems(ctx context.Context) ([]domain.VaultProblem, error)
 }
 
@@ -124,6 +122,8 @@ type FileWriter interface {
 	// Lock holds the vault's writers to this plugin until the release is called. The release returns
 	// the failure to release; the host frees a lock whose release failed after its timeout.
 	Lock(ctx context.Context) (release func() error, err error)
+	// Scan updates the index for the files named.
+	Scan(ctx context.Context, paths []string) error
 }
 
 // NoteLookup finds notes by path, name and type.

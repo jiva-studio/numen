@@ -11,7 +11,7 @@ import (
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
 
-var _ Window = (*Client)(nil)
+var _ Window = (*WindowClient)(nil)
 
 func readWindowCallError(err error) error {
 	if connect.CodeOf(err) == connect.CodePermissionDenied {
@@ -33,8 +33,8 @@ func readWindowError(code v1.ErrorCode) error {
 	}
 }
 
-func (c *Client) FocusNote(ctx context.Context, path string) (FocusedNote, error) {
-	res, err := c.window.FocusNote(ctx, request(c, &v1.FocusNoteRequest{Path: path}))
+func (c *WindowClient) FocusNote(ctx context.Context, path string) (FocusedNote, error) {
+	res, err := c.window.FocusNote(ctx, request(c.vault, &v1.FocusNoteRequest{Path: path}))
 	if err != nil {
 		return FocusedNote{}, readWindowCallError(err)
 	}
@@ -60,20 +60,20 @@ func writeByteSpans(spans []ByteSpan) ([]*v1.Range, error) {
 
 func isInt32(n int) bool { return n >= math.MinInt32 && n <= math.MaxInt32 }
 
-func (c *Client) FocusFile(ctx context.Context, path string, spans []ByteSpan) error {
+func (c *WindowClient) FocusFile(ctx context.Context, path string, spans []ByteSpan) error {
 	wire, err := writeByteSpans(spans)
 	if err != nil {
 		return err
 	}
-	res, err := c.window.FocusFile(ctx, request(c, &v1.FocusFileRequest{Path: path, Spans: wire}))
+	res, err := c.window.FocusFile(ctx, request(c.vault, &v1.FocusFileRequest{Path: path, Spans: wire}))
 	if err != nil {
 		return readWindowCallError(err)
 	}
 	return readWindowError(res.Msg.GetError())
 }
 
-func (c *Client) ReadOpenTabs(ctx context.Context) ([]OpenTab, string, error) {
-	res, err := c.window.ReadOpenTabs(ctx, request(c, &v1.HostWindowServiceReadOpenTabsRequest{}))
+func (c *WindowClient) ReadOpenTabs(ctx context.Context) ([]OpenTab, string, error) {
+	res, err := c.window.ReadOpenTabs(ctx, request(c.vault, &v1.HostWindowServiceReadOpenTabsRequest{}))
 	if err != nil {
 		return nil, "", readWindowCallError(err)
 	}
@@ -87,8 +87,8 @@ func (c *Client) ReadOpenTabs(ctx context.Context) ([]OpenTab, string, error) {
 	return tabs, res.Msg.GetActiveId(), nil
 }
 
-func (c *Client) ActivateTab(ctx context.Context, id string) (OpenTab, string, error) {
-	res, err := c.window.ActivateTab(ctx, request(c, &v1.ActivateTabRequest{TabId: id}))
+func (c *WindowClient) ActivateTab(ctx context.Context, id string) (OpenTab, string, error) {
+	res, err := c.window.ActivateTab(ctx, request(c.vault, &v1.ActivateTabRequest{TabId: id}))
 	if connect.CodeOf(err) == connect.CodeDeadlineExceeded && ctx.Err() == nil {
 		return OpenTab{}, "", fmt.Errorf("%w: %w", ErrTabNotShown, err)
 	}

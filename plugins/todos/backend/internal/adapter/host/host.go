@@ -11,12 +11,12 @@ import (
 
 // Vault is the notes of the vault the host shows.
 type Vault struct {
-	client *sdkhost.Client
+	client *sdkhost.Host
 }
 
 // NewFromEnv connects to the host the environment of the plugin process names.
 func NewFromEnv() (*Vault, error) {
-	client, err := sdkhost.NewClientFromEnv()
+	client, err := sdkhost.NewHostFromEnv()
 	if err != nil {
 		return nil, err
 	}
@@ -24,31 +24,31 @@ func NewFromEnv() (*Vault, error) {
 }
 
 func (v *Vault) StatFile(ctx context.Context, path string) (domain.FileStat, error) {
-	return v.client.StatFile(ctx, path)
+	return v.client.Files.StatFile(ctx, path)
 }
 
 func (v *Vault) Read(ctx context.Context, path string) ([]byte, domain.FileStat, error) {
-	return v.client.Read(ctx, path)
+	return v.client.Files.Read(ctx, path)
 }
 
 func (v *Vault) ListPathsOfType(ctx context.Context, noteType domain.NoteType) ([]string, error) {
-	return v.client.ListPathsOfType(ctx, noteType)
+	return v.client.Notes.ListPathsOfType(ctx, noteType)
 }
 
 func (v *Vault) Write(ctx context.Context, path string, content []byte, baseline domain.FileStat) (domain.FileStat, error) {
-	return v.client.Write(ctx, path, content, baseline)
+	return v.client.Files.Write(ctx, path, content, baseline)
 }
 
 func (v *Vault) ListFileChanges(ctx context.Context, q sdkhost.FileChangeQuery) (sdkhost.FileChangePage, error) {
-	return v.client.ListFileChanges(ctx, q)
+	return v.client.Files.ListFileChanges(ctx, q)
 }
 
 func (v *Vault) ReadFrontmatter(ctx context.Context, q sdkhost.FrontmatterQuery) (sdkhost.FrontmatterPage, error) {
-	return v.client.ReadFrontmatter(ctx, q)
+	return v.client.Notes.ReadFrontmatter(ctx, q)
 }
 
 // GetVaultID is the identity of the vault the host shows.
 func (v *Vault) GetVaultID(ctx context.Context) (domain.VaultID, error) {
-	shown, err := v.client.GetVault(ctx)
+	shown, err := v.client.Vaults.GetVault(ctx)
 	return shown.ID, err
 }

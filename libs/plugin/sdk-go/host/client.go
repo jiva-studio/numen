@@ -16,14 +16,55 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
-// Client calls the host vault services and VaultsService for the vaults, and HostWindowService for its window.
-type Client struct {
+// Host is the clients of the host services a plugin calls about a vault: the vaults and their index, the
+// files, the notes, the links, the plugin's cache and the window. Each client calls the vault the window
+// shows, or the vault With names.
+type Host struct {
+	Vaults *VaultClient
+	Files  *FileClient
+	Notes  *NoteClient
+	Links  *LinkClient
+	Cache  *CacheClient
+	Window *WindowClient
+}
+
+// VaultClient calls VaultsService for the vaults of the installation, and HostVaultService for the
+// index of a vault and the problems the checks find in it.
+type VaultClient struct {
 	vaults numenv1connect.HostVaultServiceClient
 	list   numenv1connect.VaultsServiceClient
+	vault  string
+}
+
+// FileClient calls HostFileService for the files of a vault, and HostVaultService for the lock of its
+// writers and the files it lists as absent.
+type FileClient struct {
 	files  numenv1connect.HostFileServiceClient
-	notes  numenv1connect.HostNoteServiceClient
-	links  numenv1connect.HostLinkServiceClient
-	cache  numenv1connect.HostCacheServiceClient
+	vaults numenv1connect.HostVaultServiceClient
+	vault  string
+}
+
+// NoteClient calls HostNoteService for the notes of a vault: lookups, frontmatter, renames, moves and
+// removals.
+type NoteClient struct {
+	notes numenv1connect.HostNoteServiceClient
+	vault string
+}
+
+// LinkClient calls HostLinkService for the links of a vault.
+type LinkClient struct {
+	links numenv1connect.HostLinkServiceClient
+	vault string
+}
+
+// CacheClient calls HostCacheService for the plugin's cache of a vault.
+type CacheClient struct {
+	cache numenv1connect.HostCacheServiceClient
+	vault string
+}
+
+// WindowClient calls HostWindowService for the main window of a vault.
+type WindowClient struct {
 	window numenv1connect.HostWindowServiceClient
 	vault  string
 }
@@ -37,48 +78,102 @@ func GetRequestVault(header http.Header) domain.VaultID {
 	return domain.VaultID(header.Get(vaultHeader))
 }
 
-func request[T any](c *Client, msg *T) *connect.Request[T] {
+func request[T any](vault string, msg *T) *connect.Request[T] {
 	req := connect.NewRequest(msg)
-	if c.vault != "" {
-		req.Header().Set(vaultHeader, c.vault)
+	if vault != "" {
+		req.Header().Set(vaultHeader, vault)
 	}
 	return req
 }
 
 var (
-	_ VaultSelector = (*Client)(nil)
-	_ VaultIndex    = (*Client)(nil)
-	_ FileReader    = (*Client)(nil)
-	_ FileWriter    = (*Client)(nil)
-	_ NoteLookup    = (*Client)(nil)
-	_ LinkLookup    = (*Client)(nil)
-	_ CacheStore    = (*Client)(nil)
+	_ VaultSelector = (*VaultClient)(nil)
+	_ VaultIndex    = (*VaultClient)(nil)
+	_ FileReader    = (*FileClient)(nil)
+	_ FileWriter    = (*FileClient)(nil)
+	_ NoteLookup    = (*NoteClient)(nil)
+	_ LinkLookup    = (*LinkClient)(nil)
+	_ CacheStore    = (*CacheClient)(nil)
 )
 
-// NewClientFromEnv connects to the host the process was started for: its endpoint and the token identifying
+// NewHostFromEnv connects to the host the process was started for: its endpoint and the token identifying
 // the plugin come from the environment. It returns hostcall.ErrNoHost where the environment names no host.
-func NewClientFromEnv() (*Client, error) {
+func NewHostFromEnv() (*Host, error) {
 	addr, err := hostcall.ReadEnv()
 	if err != nil {
 		return nil, err
 	}
-	return NewClient(addr), nil
+	return NewHost(addr), nil
 }
 
-func NewClient(endpoint hostcall.Endpoint) *Client {
-	return newClientOver(transport.GetHTTPClient(), endpoint)
-}
-
-func newClientOver(httpClient connect.HTTPClient, endpoint hostcall.Endpoint) *Client {
-	return &Client{
-		vaults: numenv1connect.NewHostVaultServiceClient(httpClient, endpoint.BaseURL, transport.BuildOptions(endpoint)...),
-		list:   numenv1connect.NewVaultsServiceClient(httpClient, endpoint.BaseURL, transport.BuildOptions(endpoint)...),
-		files:  numenv1connect.NewHostFileServiceClient(httpClient, endpoint.BaseURL, transport.BuildOptions(endpoint)...),
-		notes:  numenv1connect.NewHostNoteServiceClient(httpClient, endpoint.BaseURL, transport.BuildOptions(endpoint)...),
-		links:  numenv1connect.NewHostLinkServiceClient(httpClient, endpoint.BaseURL, transport.BuildOptions(endpoint)...),
-		cache:  numenv1connect.NewHostCacheServiceClient(httpClient, endpoint.BaseURL, transport.BuildOptions(endpoint)...),
-		window: numenv1connect.NewHostWindowServiceClient(httpClient, endpoint.BaseURL, transport.BuildOptions(endpoint)...),
+// NewHost returns the clients of the host at the endpoint.
+func NewHost(endpoint hostcall.Endpoint) *Host {
+	httpClient := transport.GetHTTPClient()
+	options := transport.BuildOptions(endpoint)
+	vaults := numenv1connect.NewHostVaultServiceClient(httpClient, endpoint.BaseURL, options...)
+	files := numenv1connect.NewHostFileServiceClient(httpClient, endpoint.BaseURL, options...)
+	return &Host{
+		Vaults: &VaultClient{
+			vaults: vaults,
+			list:   numenv1connect.NewVaultsServiceClient(httpClient, endpoint.BaseURL, options...),
+		},
+		Files:  &FileClient{files: files, vaults: vaults},
+		Notes:  &NoteClient{notes: numenv1connect.NewHostNoteServiceClient(httpClient, endpoint.BaseURL, options...)},
+		Links:  &LinkClient{links: numenv1connect.NewHostLinkServiceClient(httpClient, endpoint.BaseURL, options...)},
+		Cache:  &CacheClient{cache: numenv1connect.NewHostCacheServiceClient(httpClient, endpoint.BaseURL, options...)},
+		Window: &WindowClient{window: numenv1connect.NewHostWindowServiceClient(httpClient, endpoint.BaseURL, options...)},
 	}
+}
+
+// With returns the clients for the vault with the given identity, used as the shown vault is. A call on
+// them returns ErrUnknownVault when the installation has no such vault.
+func (h *Host) With(id domain.VaultID) *Host {
+	return &Host{
+		Vaults: h.Vaults.With(id), Files: h.Files.With(id), Notes: h.Notes.With(id),
+		Links: h.Links.With(id), Cache: h.Cache.With(id), Window: h.Window.With(id),
+	}
+}
+
+// With returns the client for the vault with the given identity.
+func (c *VaultClient) With(id domain.VaultID) *VaultClient {
+	linked := *c
+	linked.vault = string(id)
+	return &linked
+}
+
+// With returns the client for the vault with the given identity.
+func (c *FileClient) With(id domain.VaultID) *FileClient {
+	linked := *c
+	linked.vault = string(id)
+	return &linked
+}
+
+// With returns the client for the vault with the given identity.
+func (c *NoteClient) With(id domain.VaultID) *NoteClient {
+	linked := *c
+	linked.vault = string(id)
+	return &linked
+}
+
+// With returns the client for the vault with the given identity.
+func (c *LinkClient) With(id domain.VaultID) *LinkClient {
+	linked := *c
+	linked.vault = string(id)
+	return &linked
+}
+
+// With returns the client for the vault with the given identity.
+func (c *CacheClient) With(id domain.VaultID) *CacheClient {
+	linked := *c
+	linked.vault = string(id)
+	return &linked
+}
+
+// With returns the client for the vault with the given identity.
+func (c *WindowClient) With(id domain.VaultID) *WindowClient {
+	linked := *c
+	linked.vault = string(id)
+	return &linked
 }
 
 func readError(err error) error {
@@ -176,8 +271,8 @@ func readLinks(links []*v1.HostLink) []domain.ResolvedLink {
 	return out
 }
 
-func (c *Client) GetVault(ctx context.Context) (domain.Vault, error) {
-	res, err := c.vaults.GetHostVault(ctx, request(c, &v1.GetHostVaultRequest{}))
+func (c *VaultClient) GetVault(ctx context.Context) (domain.Vault, error) {
+	res, err := c.vaults.GetHostVault(ctx, request(c.vault, &v1.GetHostVaultRequest{}))
 	if err != nil {
 		return domain.Vault{}, readError(err)
 	}
@@ -187,8 +282,8 @@ func (c *Client) GetVault(ctx context.Context) (domain.Vault, error) {
 	return domain.Vault{ID: domain.VaultID(res.Msg.GetId()), Name: res.Msg.GetName(), Path: res.Msg.GetPath()}, nil
 }
 
-func (c *Client) StatFile(ctx context.Context, path string) (domain.FileStat, error) {
-	res, err := c.files.StatFile(ctx, request(c, &v1.StatFileRequest{Path: path}))
+func (c *FileClient) StatFile(ctx context.Context, path string) (domain.FileStat, error) {
+	res, err := c.files.StatFile(ctx, request(c.vault, &v1.StatFileRequest{Path: path}))
 	if err != nil {
 		return domain.FileStat{}, readError(err)
 	}
@@ -198,8 +293,8 @@ func (c *Client) StatFile(ctx context.Context, path string) (domain.FileStat, er
 	return readFileStat(res.Msg.GetStat()), nil
 }
 
-func (c *Client) Read(ctx context.Context, path string) ([]byte, domain.FileStat, error) {
-	res, err := c.files.ReadFile(ctx, request(c, &v1.ReadFileRequest{Path: path}))
+func (c *FileClient) Read(ctx context.Context, path string) ([]byte, domain.FileStat, error) {
+	res, err := c.files.ReadFile(ctx, request(c.vault, &v1.ReadFileRequest{Path: path}))
 	if err != nil {
 		return nil, domain.FileStat{}, readError(err)
 	}
@@ -209,9 +304,9 @@ func (c *Client) Read(ctx context.Context, path string) ([]byte, domain.FileStat
 	return res.Msg.GetContent(), readFileStat(res.Msg.GetStat()), nil
 }
 
-func (c *Client) ReadRange(ctx context.Context, path string, start, length int) (FileRange, error) {
+func (c *FileClient) ReadRange(ctx context.Context, path string, start, length int) (FileRange, error) {
 	size := int64(length)
-	res, err := c.files.ReadFile(ctx, request(c, &v1.ReadFileRequest{Path: path, Start: int64(start), Length: &size}))
+	res, err := c.files.ReadFile(ctx, request(c.vault, &v1.ReadFileRequest{Path: path, Start: int64(start), Length: &size}))
 	if err != nil {
 		return FileRange{}, readError(err)
 	}
@@ -221,8 +316,8 @@ func (c *Client) ReadRange(ctx context.Context, path string, start, length int) 
 	return FileRange{Text: string(res.Msg.GetContent()), Start: int(res.Msg.GetStart()), Stat: readFileStat(res.Msg.GetStat())}, nil
 }
 
-func (c *Client) Write(ctx context.Context, path string, content []byte, baseline domain.FileStat) (domain.FileStat, error) {
-	res, err := c.files.WriteFile(ctx, request(c, &v1.WriteFileRequest{
+func (c *FileClient) Write(ctx context.Context, path string, content []byte, baseline domain.FileStat) (domain.FileStat, error) {
+	res, err := c.files.WriteFile(ctx, request(c.vault, &v1.WriteFileRequest{
 		Path: path, Content: content, Baseline: writeFileStat(baseline),
 	}))
 	if err != nil {
@@ -234,16 +329,16 @@ func (c *Client) Write(ctx context.Context, path string, content []byte, baselin
 	return readFileStat(res.Msg.GetStat()), nil
 }
 
-func (c *Client) Create(ctx context.Context, path string, content []byte) error {
-	res, err := c.files.CreateFile(ctx, request(c, &v1.CreateFileRequest{Path: path, Content: content}))
+func (c *FileClient) Create(ctx context.Context, path string, content []byte) error {
+	res, err := c.files.CreateFile(ctx, request(c.vault, &v1.CreateFileRequest{Path: path, Content: content}))
 	if err != nil {
 		return readError(err)
 	}
 	return fail(res.Msg.GetError())
 }
 
-func (c *Client) Lock(ctx context.Context) (func() error, error) {
-	res, err := c.vaults.LockVault(ctx, request(c, &v1.LockVaultRequest{}))
+func (c *FileClient) Lock(ctx context.Context) (func() error, error) {
+	res, err := c.vaults.LockVault(ctx, request(c.vault, &v1.LockVaultRequest{}))
 	if err != nil {
 		return nil, readError(err)
 	}
@@ -252,23 +347,23 @@ func (c *Client) Lock(ctx context.Context) (func() error, error) {
 	}
 	lock := res.Msg.GetLock()
 	return func() error {
-		if _, err := c.vaults.UnlockVault(context.WithoutCancel(ctx), request(c, &v1.UnlockVaultRequest{Lock: lock})); err != nil {
+		if _, err := c.vaults.UnlockVault(context.WithoutCancel(ctx), request(c.vault, &v1.UnlockVaultRequest{Lock: lock})); err != nil {
 			return fmt.Errorf("release vault lock: %w", err)
 		}
 		return nil
 	}, nil
 }
 
-func (c *Client) Scan(ctx context.Context, paths []string) error {
-	res, err := c.files.ScanFiles(ctx, request(c, &v1.ScanFilesRequest{Paths: paths}))
+func (c *FileClient) Scan(ctx context.Context, paths []string) error {
+	res, err := c.files.ScanFiles(ctx, request(c.vault, &v1.ScanFilesRequest{Paths: paths}))
 	if err != nil {
 		return readError(err)
 	}
 	return fail(res.Msg.GetError())
 }
 
-func (c *Client) GetNotes(ctx context.Context, paths []string) (map[string]domain.NoteRef, error) {
-	res, err := c.notes.ListNoteRefs(ctx, request(c, &v1.ListNoteRefsRequest{Paths: paths}))
+func (c *NoteClient) GetNotes(ctx context.Context, paths []string) (map[string]domain.NoteRef, error) {
+	res, err := c.notes.ListNoteRefs(ctx, request(c.vault, &v1.ListNoteRefsRequest{Paths: paths}))
 	if err != nil {
 		return nil, readError(err)
 	}
@@ -282,8 +377,8 @@ func (c *Client) GetNotes(ctx context.Context, paths []string) (map[string]domai
 	return out, nil
 }
 
-func (c *Client) GetTypes(ctx context.Context, paths []string) (map[string]domain.NoteType, error) {
-	res, err := c.notes.ListNoteTypes(ctx, request(c, &v1.ListNoteTypesRequest{Paths: paths}))
+func (c *NoteClient) GetTypes(ctx context.Context, paths []string) (map[string]domain.NoteType, error) {
+	res, err := c.notes.ListNoteTypes(ctx, request(c.vault, &v1.ListNoteTypesRequest{Paths: paths}))
 	if err != nil {
 		return nil, readError(err)
 	}
@@ -297,8 +392,8 @@ func (c *Client) GetTypes(ctx context.Context, paths []string) (map[string]domai
 	return out, nil
 }
 
-func (c *Client) ListNamedPaths(ctx context.Context, name string) ([]string, error) {
-	res, err := c.notes.ListNamedPaths(ctx, request(c, &v1.ListNamedPathsRequest{Name: name}))
+func (c *NoteClient) ListNamedPaths(ctx context.Context, name string) ([]string, error) {
+	res, err := c.notes.ListNamedPaths(ctx, request(c.vault, &v1.ListNamedPathsRequest{Name: name}))
 	if err != nil {
 		return nil, readError(err)
 	}
@@ -308,8 +403,8 @@ func (c *Client) ListNamedPaths(ctx context.Context, name string) ([]string, err
 	return res.Msg.GetPaths(), nil
 }
 
-func (c *Client) ListPathsOfType(ctx context.Context, noteType domain.NoteType) ([]string, error) {
-	res, err := c.notes.ListPathsOfType(ctx, request(c, &v1.ListPathsOfTypeRequest{Type: string(noteType)}))
+func (c *NoteClient) ListPathsOfType(ctx context.Context, noteType domain.NoteType) ([]string, error) {
+	res, err := c.notes.ListPathsOfType(ctx, request(c.vault, &v1.ListPathsOfTypeRequest{Type: string(noteType)}))
 	if err != nil {
 		return nil, readError(err)
 	}
@@ -319,8 +414,8 @@ func (c *Client) ListPathsOfType(ctx context.Context, noteType domain.NoteType) 
 	return res.Msg.GetPaths(), nil
 }
 
-func (c *Client) ListLinks(ctx context.Context, from string) ([]domain.ResolvedLink, error) {
-	res, err := c.links.ListLinks(ctx, request(c, &v1.ListLinksRequest{Path: from}))
+func (c *LinkClient) ListLinks(ctx context.Context, from string) ([]domain.ResolvedLink, error) {
+	res, err := c.links.ListLinks(ctx, request(c.vault, &v1.ListLinksRequest{Path: from}))
 	if err != nil {
 		return nil, readError(err)
 	}
@@ -330,8 +425,8 @@ func (c *Client) ListLinks(ctx context.Context, from string) ([]domain.ResolvedL
 	return readLinks(res.Msg.GetLinks()), nil
 }
 
-func (c *Client) ListBacklinks(ctx context.Context, to string) ([]domain.ResolvedLink, error) {
-	res, err := c.links.ListBacklinks(ctx, request(c, &v1.HostLinkServiceListBacklinksRequest{Path: to}))
+func (c *LinkClient) ListBacklinks(ctx context.Context, to string) ([]domain.ResolvedLink, error) {
+	res, err := c.links.ListBacklinks(ctx, request(c.vault, &v1.HostLinkServiceListBacklinksRequest{Path: to}))
 	if err != nil {
 		return nil, readError(err)
 	}
@@ -341,8 +436,8 @@ func (c *Client) ListBacklinks(ctx context.Context, to string) ([]domain.Resolve
 	return readLinks(res.Msg.GetLinks()), nil
 }
 
-func (c *Client) ResolveLinks(ctx context.Context, from string, targets []string) (map[string]domain.ResolvedLink, error) {
-	res, err := c.links.ResolveLinks(ctx, request(c, &v1.ResolveLinksRequest{Path: from, Addresses: targets}))
+func (c *LinkClient) ResolveLinks(ctx context.Context, from string, targets []string) (map[string]domain.ResolvedLink, error) {
+	res, err := c.links.ResolveLinks(ctx, request(c.vault, &v1.ResolveLinksRequest{Path: from, Addresses: targets}))
 	if err != nil {
 		return nil, readError(err)
 	}
@@ -356,8 +451,8 @@ func (c *Client) ResolveLinks(ctx context.Context, from string, targets []string
 	return out, nil
 }
 
-func (c *Client) ListParseProblems(ctx context.Context) ([]domain.VaultProblem, error) {
-	res, err := c.vaults.ListParseProblems(ctx, request(c, &v1.ListParseProblemsRequest{}))
+func (c *VaultClient) ListParseProblems(ctx context.Context) ([]domain.VaultProblem, error) {
+	res, err := c.vaults.ListParseProblems(ctx, request(c.vault, &v1.ListParseProblemsRequest{}))
 	if err != nil {
 		return nil, readError(err)
 	}
@@ -371,8 +466,8 @@ func (c *Client) ListParseProblems(ctx context.Context) ([]domain.VaultProblem, 
 	return out, nil
 }
 
-func (c *Client) ReadCache(ctx context.Context, name string) ([]byte, bool, error) {
-	res, err := c.cache.ReadCache(ctx, request(c, &v1.ReadCacheRequest{Name: name}))
+func (c *CacheClient) ReadCache(ctx context.Context, name string) ([]byte, bool, error) {
+	res, err := c.cache.ReadCache(ctx, request(c.vault, &v1.ReadCacheRequest{Name: name}))
 	if err != nil {
 		return nil, false, readError(err)
 	}
@@ -382,24 +477,16 @@ func (c *Client) ReadCache(ctx context.Context, name string) ([]byte, bool, erro
 	return res.Msg.GetContent(), res.Msg.GetIsFound(), nil
 }
 
-func (c *Client) WriteCache(ctx context.Context, name string, content []byte) error {
-	res, err := c.cache.WriteCache(ctx, request(c, &v1.WriteCacheRequest{Name: name, Content: content}))
+func (c *CacheClient) WriteCache(ctx context.Context, name string, content []byte) error {
+	res, err := c.cache.WriteCache(ctx, request(c.vault, &v1.WriteCacheRequest{Name: name, Content: content}))
 	if err != nil {
 		return readError(err)
 	}
 	return fail(res.Msg.GetError())
 }
 
-// With returns the client for the vault with the given identity, used as the shown vault is. A call on
-// it returns ErrUnknownVault when the installation has no such vault.
-func (c *Client) With(id domain.VaultID) *Client {
-	linked := *c
-	linked.vault = string(id)
-	return &linked
-}
-
-func (c *Client) GetVaults(ctx context.Context) ([]domain.Vault, error) {
-	res, err := c.list.ListVaults(ctx, request(c, &v1.ListVaultsRequest{}))
+func (c *VaultClient) GetVaults(ctx context.Context) ([]domain.Vault, error) {
+	res, err := c.list.ListVaults(ctx, request(c.vault, &v1.ListVaultsRequest{}))
 	if err != nil {
 		return nil, readError(err)
 	}
@@ -410,8 +497,8 @@ func (c *Client) GetVaults(ctx context.Context) ([]domain.Vault, error) {
 	return out, nil
 }
 
-func (c *Client) EnsureIndexed(ctx context.Context) (IndexState, error) {
-	res, err := c.vaults.IndexVault(ctx, request(c, &v1.IndexVaultRequest{}))
+func (c *VaultClient) EnsureIndexed(ctx context.Context) (IndexState, error) {
+	res, err := c.vaults.IndexVault(ctx, request(c.vault, &v1.IndexVaultRequest{}))
 	if err != nil {
 		return IndexState{}, readError(err)
 	}
@@ -431,8 +518,8 @@ func (c *Client) EnsureIndexed(ctx context.Context) (IndexState, error) {
 	return out, nil
 }
 
-func (c *Client) WatchIndexChanges(ctx context.Context) (<-chan Move, error) {
-	stream, err := c.vaults.WatchIndexChanges(ctx, request(c, &v1.WatchIndexChangesRequest{}))
+func (c *VaultClient) WatchIndexChanges(ctx context.Context) (<-chan Move, error) {
+	stream, err := c.vaults.WatchIndexChanges(ctx, request(c.vault, &v1.WatchIndexChangesRequest{}))
 	if err != nil {
 		return nil, readError(err)
 	}

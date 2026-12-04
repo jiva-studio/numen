@@ -56,7 +56,7 @@ func (c *call) createLinks() *links.UseCase {
 }
 
 func (c *call) createArrange() *arrange.UseCase {
-	return arrange.New(c.vault.Arranger)
+	return arrange.New(c.vault.Arranger, c.vault.Problems)
 }
 
 func (c *call) createLibrary() *library.UseCase {

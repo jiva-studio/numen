@@ -18,6 +18,13 @@ type VaultReader interface {
 	GetVault(ctx context.Context) (domain.Vault, error)
 }
 
+// vaultReader reads the files and the file change feed of a vault through its file client, and its name
+// through its vault client.
+type vaultReader struct {
+	*host.FileClient
+	*host.VaultClient
+}
+
 // Host is what the plugin works through the host.
 type Host struct {
 	GetVault        func(domain.VaultID) VaultReader
@@ -29,11 +36,11 @@ type Host struct {
 
 // Open returns the clients of the host at the endpoint.
 func Open(endpoint hostcall.Endpoint) Host {
-	client := host.NewClient(endpoint)
+	client := host.NewHost(endpoint)
 	store := host.NewStoreClient(endpoint)
 	texts := host.NewTextClient(endpoint)
 	return Host{
-		GetVault:        func(id domain.VaultID) VaultReader { return client.With(id) },
+		GetVault:        func(id domain.VaultID) VaultReader { return vaultReader{client.Files.With(id), client.Vaults.With(id)} },
 		Store:           func(id domain.VaultID) transcribe.Folder { return store.With(id) },
 		GetTexts:        func(id domain.VaultID) host.TextVersions { return texts.With(id) },
 		Queue:           host.NewQueueClient(endpoint),
