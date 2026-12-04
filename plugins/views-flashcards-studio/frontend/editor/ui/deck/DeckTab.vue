@@ -9,11 +9,11 @@ import {
   type InsertionPoint,
 } from '../../../lib/cards'
 import { DeckEditor } from '../cards/deck-editor'
-import { parseFileConflict } from '../../lib/buffer/state'
+import { parseFileConflict } from '../../../lib/buffer/state'
 import FileConflictPrompt from '../FileConflictPrompt.vue'
 import DeckScheduleBar from './DeckScheduleBar.vue'
 import { WORDS as words } from '../../../words'
-import type { DeckTabState } from '../../model/deck/tabState'
+import type { DeckTabState } from '../../../lib/tabs'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 const props = defineProps<{ state: DeckTabState }>()

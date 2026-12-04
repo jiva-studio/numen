@@ -1,4 +1,5 @@
 import type { Result } from '@numen/plugin-sdk'
+import type { ComputedRef } from 'vue'
 
 /** Where a deck, a card model or a preset was filed, or why none was made. */
 type CreateResult = Result<{ readonly path: string }, ErrorCode>
@@ -219,3 +220,6 @@ export interface Surrounds {
   readonly preamble: string
   readonly tail: string
 }
+
+/** The values a tab hands its editor, each recomputed as the file changes. */
+export type Computed<T> = { readonly [K in keyof T]: ComputedRef<T[K]> }

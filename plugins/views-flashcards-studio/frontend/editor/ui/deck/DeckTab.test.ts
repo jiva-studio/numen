@@ -19,12 +19,12 @@ import {
   type Presets,
 } from '../../../lib/presets'
 import { createMockBufferHost, createMockTabWindow } from '@numen/plugin-sdk/testing'
-import { DECK } from '../../model/deck/kind'
+import { DECK } from '../../../card-files'
 import DeckTab from './DeckTab.vue'
-import { useDeckTabs } from '../../model/deck/useDeckTabs'
+import { useDeckTabs } from '../../../card-files'
 import { WORDS as words } from '../../../words'
 import type { ErrorCode, Cards, VaultCard, DeckProblem } from '../../../types'
-import type { DeckTabState } from '../../model/deck/tabState'
+import type { DeckTabState } from '../../../lib/tabs'
 
 /** A preset that schedules, which is what every preset here is. */
 const SCHEDULING = { stops: StopReason.NOTHING, stopsOn: StopReason.NOTHING } satisfies Pick<
