@@ -5,14 +5,14 @@
 import { NOTE_EDITOR, type NoteEditorContext } from '@numen/plugin-sdk'
 import type { ViewStateFactory } from '../views'
 import { createNoteEditorViewState } from './customTabBuffer'
-import type { PluginHostDeps } from './types'
+import type { TabKindHost } from './noteHost'
 
 /**
  * Answers the state of a mount of NOTE_EDITOR and nothing for another capability. It throws where
  * the window keeps no store of notes.
  */
 export function createViewStateFactory(
-  deps: Pick<PluginHostDeps, 'kinds' | 'vault' | 'window'>,
+  deps: Pick<TabKindHost, 'kinds' | 'vault' | 'window'>,
 ): ViewStateFactory {
   let mountCount = 0
   return (capability, context) => {
