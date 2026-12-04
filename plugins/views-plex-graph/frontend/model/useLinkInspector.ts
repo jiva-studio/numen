@@ -25,8 +25,10 @@ export function useLinkInspector(
 ) {
   const { editor, showMessage } = options
   const linkInspector = ref<LinkInspectorRequest | null>(null)
+  let lastClick = 0
 
   const openLinkInspector = async (pair: string, position: { x: number; y: number }) => {
+    const click = ++lastClick
     const [idA, idB] = pair.split(' ')
     const pathA = map.getNodePath(idA ?? '')
     const pathB = map.getNodePath(idB ?? '')
@@ -35,6 +37,7 @@ export function useLinkInspector(
     if (!isConnected(view, pathA, pathB)) return
 
     const read = await editor.getConnection(pathA, pathB)
+    if (click !== lastClick) return
     if (!read.ok) {
       showMessage(getRelationErrorWords(read.error))
       return

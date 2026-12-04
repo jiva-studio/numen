@@ -33,9 +33,10 @@ const first = ref(0)
 let carried = 0
 
 const furthest = computed(() => getFurthestOffset(props.rows.length, props.layout))
-const shown = computed(() => props.rows.slice(first.value, first.value + props.layout.visibleCount))
-const isAbove = computed(() => first.value > 0)
-const isBelow = computed(() => first.value < furthest.value)
+const start = computed(() => Math.min(first.value, furthest.value))
+const shown = computed(() => props.rows.slice(start.value, start.value + props.layout.visibleCount))
+const isAbove = computed(() => start.value > 0)
+const isBelow = computed(() => start.value < furthest.value)
 
 const style = computed(() => ({
   left: `${getListStart(props.layout, width.value)}px`,
@@ -62,7 +63,7 @@ const onWheel = (event: WheelEvent) => {
   carried = left
   event.preventDefault()
   event.stopPropagation()
-  first.value = Math.min(Math.max(first.value + by, 0), furthest.value)
+  first.value = Math.min(Math.max(start.value + by, 0), furthest.value)
 }
 </script>
 
@@ -128,8 +129,10 @@ const onWheel = (event: WheelEvent) => {
 }
 
 .headings__more--above {
+  inset-block-start: var(--more-inset);
 }
 
 .headings__more--below {
+  inset-block-end: var(--more-inset);
 }
 </style>

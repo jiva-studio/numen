@@ -58,6 +58,7 @@ export function usePressDrag<Item, At>(press: Press<Item, At>): PressDragState<I
   let start: Position
   let pointerId = 0
   let capture: Capture | null = null
+  let clearing: number | null = null
 
   const detach = (): void => {
     window.removeEventListener('pointermove', drag)
@@ -120,12 +121,15 @@ export function usePressDrag<Item, At>(press: Press<Item, At>): PressDragState<I
     detach()
     dropTarget.value = null
     position.value = null
-    press.getClock().schedule(() => {
+    clearing = press.getClock().schedule(() => {
+      clearing = null
       dragging.value = null
     })
   }
 
   const startPress = (item: Item, event: PointerEvent): void => {
+    if (clearing !== null) press.getClock().cancel(clearing)
+    clearing = null
     start = { x: event.clientX, y: event.clientY }
     pointerId = event.pointerId
     dragging.value = { item, hasMoved: false }

@@ -121,7 +121,7 @@ const applyEdit = (
 ): Transition => {
   const { body, at: editTime } = edit
   const state = getState(tab)
-  if (state === 'loading') return keepTab(tab)
+  if (state === 'loading') return keepTab({ ...tab, editorText: body })
   const error = isRetryable(tab) ? null : tab.error
   const since = tab.since ?? editTime
   const next: Tab = { ...tab, editorText: body, since, error }
