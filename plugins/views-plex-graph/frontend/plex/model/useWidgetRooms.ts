@@ -12,9 +12,9 @@ interface Measured {
 }
 
 /** The views a plugin places over and under the nodes. */
-interface PlexWidgetLists {
-  readonly widgetsAbove?: readonly PlexWidget[] | undefined
-  readonly widgetsBelow?: readonly PlexWidget[] | undefined
+interface PlexWidgetSides {
+  readonly above?: readonly PlexWidget[] | undefined
+  readonly below?: readonly PlexWidget[] | undefined
 }
 
 const getKey = (id: string, side: WidgetSide): string => `${side}:${id}`
@@ -27,7 +27,7 @@ const getKey = (id: string, side: WidgetSide): string => `${side}:${id}`
  */
 export function useWidgetRooms(
   options: Readonly<Ref<PlexOptions>>,
-  widgets: PlexWidgetLists = {},
+  getWidgets: () => PlexWidgetSides | undefined = () => undefined,
 ): {
   hasWidgets: (side?: WidgetSide) => boolean
   setWidgets: (id: string, side: WidgetSide, element: Element | null) => void
@@ -37,8 +37,8 @@ export function useWidgetRooms(
 } {
   const hasWidgets = (side?: WidgetSide) =>
     !!(
-      (side !== 'below' && widgets.widgetsAbove?.length) ||
-      (side !== 'above' && widgets.widgetsBelow?.length)
+      (side !== 'below' && getWidgets()?.above?.length) ||
+      (side !== 'above' && getWidgets()?.below?.length)
     )
   const heights = shallowRef<ReadonlyMap<string, number>>(new Map())
   const measured = new Map<string, Measured>()

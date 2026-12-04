@@ -22,7 +22,7 @@ const createCountedView = (props: Record<string, unknown> = {}) => {
       frame,
       viewport: VIEWPORT,
       nodeSize: DEFAULT_OPTIONS.nodeSize,
-      highlightLinks: true,
+      look: { highlightLinks: true },
       ...props,
     },
     global: {
@@ -77,7 +77,7 @@ describe('the pointer moving over a note', () => {
   it('redraws only that note when every note has a view across it', async () => {
     const view = markRaw(defineComponent({ render: () => h('span') }))
     const widgetsOver = [{ key: 'org.example.over/view/over', component: view }]
-    const { redrawn, reset, view: mounted } = createCountedView({ widgetsOver })
+    const { redrawn, reset, view: mounted } = createCountedView({ widgets: { over: widgetsOver } })
     await nextTick()
     reset()
 
@@ -127,7 +127,7 @@ describe('the pointer moving during a gesture or a drag', () => {
       outcome: ref<Drop | null>(create),
     }
     const dragging = { at: ref<Position | null>(null), relation: ref<PlexRelation | null>(null) }
-    const { redrawn, reset } = createCountedView({ gesture, dragging })
+    const { redrawn, reset } = createCountedView({ reach: { gesture, dragging } })
     reset()
 
     gesture.at.value = { x: 30, y: 60 }
@@ -147,7 +147,7 @@ describe('the pointer moving during a gesture or a drag', () => {
     const source = frame.nodes[0]!
     const at = ref<Position | null>({ x: 10, y: 10 })
     const gesture = { from: ref<string | null>(source.id), at, outcome: ref<Drop | null>(null) }
-    const { view } = createCountedView({ gesture })
+    const { view } = createCountedView({ reach: { gesture } })
     const before = view.get('.plex__reach .plex__thread').attributes('d')
 
     at.value = { x: 200, y: 150 }

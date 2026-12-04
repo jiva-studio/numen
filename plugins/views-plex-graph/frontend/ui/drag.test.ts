@@ -42,7 +42,13 @@ type PlexProps = InstanceType<typeof Plex>['$props']
 
 const mountPlex = async (props: Partial<PlexProps> = {}) => {
   const plex = mount(Plex, {
-    props: { graph: GRAPH, duration: 0, viewport: fixedViewport, dragged: DRAGGED, ...props },
+    props: {
+      graph: GRAPH,
+      viewport: fixedViewport,
+      ...props,
+      look: { duration: 0, ...props.look },
+      drag: { dragged: DRAGGED, ...props.drag },
+    },
     attachTo: document.body,
   })
   await nextTick()
@@ -151,14 +157,14 @@ describe('dropping something dragged in', () => {
   })
 
   it('passes every one of them back, in the one relation', async () => {
-    const plex = await mountPlex({ dragged: SEVERAL })
+    const plex = await mountPlex({ drag: { dragged: SEVERAL } })
     await letGo(plex, 600, 760)
 
     expect(plex.emitted('bring')).toStrictEqual([[SEVERAL, 'child']])
   })
 
   it('joins nothing while nothing at all is being dragged', async () => {
-    const plex = await mountPlex({ dragged: [] })
+    const plex = await mountPlex({ drag: { dragged: [] } })
     await letGo(plex, 600, 40)
 
     expect(plex.emitted('bring')).toBeUndefined()
@@ -168,7 +174,7 @@ describe('dropping something dragged in', () => {
   it('joins them before whoever is dragging them receives the same release', async () => {
     // The drag source also handles the release and ends the drag as soon as it
     // receives one. The plex must have responded by then.
-    const plex = await mountPlex({ dragged: [] })
+    const plex = await mountPlex({ drag: { dragged: [] } })
 
     let reply: boolean | null = null
     const dragger = () => {
@@ -178,7 +184,7 @@ describe('dropping something dragged in', () => {
     // something here has been.
     window.addEventListener('pointerup', dragger)
 
-    await plex.setProps({ dragged: DRAGGED })
+    await plex.setProps({ drag: { dragged: DRAGGED } })
     window.dispatchEvent(pointer('pointermove', 600, 40))
     await plex.vm.$nextTick()
 
@@ -196,7 +202,7 @@ describe('dropping something dragged in', () => {
     await plex.vm.$nextTick()
 
     // A drag holds what it was handed for as long as it runs.
-    await plex.setProps({ dragged: SEVERAL })
+    await plex.setProps({ drag: { dragged: SEVERAL } })
     window.dispatchEvent(pointer('pointerup', 600, 40))
     await plex.vm.$nextTick()
 
@@ -231,7 +237,9 @@ describe('while something is being dragged over the plex', () => {
   })
 
   it('says it in the words it was given, not in its own', async () => {
-    const plex = await mountPlex({ dropName: (relation: PlexRelation) => `as ${relation}` })
+    const plex = await mountPlex({
+      wording: { dropName: (relation: PlexRelation) => `as ${relation}` },
+    })
     window.dispatchEvent(pointer('pointermove', 600, 40))
     await plex.vm.$nextTick()
 
@@ -261,7 +269,7 @@ describe('while something is being dragged over the plex', () => {
     await plex.vm.$nextTick()
     expect(findDraggedElement(plex).exists()).toBe(true)
 
-    await plex.setProps({ dragged: [] })
+    await plex.setProps({ drag: { dragged: [] } })
     expect(findDraggedElement(plex).exists()).toBe(false)
   })
 

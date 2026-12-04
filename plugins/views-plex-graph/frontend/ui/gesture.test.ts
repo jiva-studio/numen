@@ -39,7 +39,12 @@ type PlexProps = InstanceType<typeof Plex>['$props']
 
 const mountPlex = async (props: Partial<PlexProps> = {}) => {
   const plex = mount(Plex, {
-    props: { graph: GRAPH, duration: 0, viewport: fixedViewport, ...props },
+    props: {
+      graph: GRAPH,
+      viewport: fixedViewport,
+      ...props,
+      look: { duration: 0, ...props.look },
+    },
     attachTo: document.body,
   })
   await nextTick()
@@ -86,7 +91,7 @@ describe('the handle', () => {
   })
 
   it('is not offered when the caller allows no relation at all', async () => {
-    const { plex } = await mountPlex({ creatable: [] })
+    const { plex } = await mountPlex({ drag: { creatable: [] } })
     await plex.get('[aria-label^="A node"]').trigger('pointerenter')
     expect(plex.find('.plex__handle').exists()).toBe(false)
   })
@@ -139,7 +144,7 @@ describe('releasing', () => {
   it('asks for the first relation there is when a child is not one of them', async () => {
     // A click has no direction to read, so it falls back on what the caller
     // does allow and not inventing a relation they ruled out.
-    const { plex, svg } = await mountPlex({ creatable: ['jump', 'parent'] })
+    const { plex, svg } = await mountPlex({ drag: { creatable: ['jump', 'parent'] } })
     await takeHold(plex, 'A node')
 
     svg.dispatchEvent(pointer('pointerup', 600, 400))
@@ -220,7 +225,7 @@ describe('while a gesture is under way', () => {
     // The one relation the plex has to write into the graph, and the label for
     // it is the caller's, as it is for the overflow line.
     const { plex, svg } = await mountPlex({
-      relationName: (relation: PlexRelation) => `→ ${relation.toUpperCase()}`,
+      wording: { relationName: (relation: PlexRelation) => `→ ${relation.toUpperCase()}` },
     })
     await takeHold(plex, 'A node')
 

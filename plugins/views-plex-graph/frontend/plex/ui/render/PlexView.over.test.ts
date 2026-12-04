@@ -54,16 +54,19 @@ const createView = (stopsClicks = false): Component =>
     }),
   )
 
-const mountView = async (overrides: Record<string, unknown> = {}) => {
+const mountView = async (overrides: Partial<InstanceType<typeof PlexView>['$props']> = {}) => {
   const view = mount(PlexView, {
     attachTo: document.body,
     props: {
       frame: arrangePlex(graph),
       viewport: VIEWPORT,
       nodeSize: DEFAULT_OPTIONS.nodeSize,
-      widgetsOver: [{ key: 'org.example.over/view/over', component: createView() }],
-      getPath: (id: string) => PATHS[id] ?? '',
       ...overrides,
+      widgets: {
+        over: [{ key: 'org.example.over/view/over', component: createView() }],
+        getPath: (id: string) => PATHS[id] ?? '',
+        ...overrides.widgets,
+      },
     },
   })
   await nextTick()
@@ -155,7 +158,7 @@ describe('the views across a node', () => {
   })
 
   it('are not drawn where no plugin places one', async () => {
-    const view = await mountView({ widgetsOver: [] })
+    const view = await mountView({ widgets: { over: [] } })
 
     expect(getViews(view)).toHaveLength(0)
     expect(view.find('.plex__over-node').exists()).toBe(false)
@@ -186,7 +189,7 @@ describe('a pointer on a view across a node', () => {
 
   it('does not choose the note when the view does not let the click through', async () => {
     const view = await mountView({
-      widgetsOver: [{ key: 'org.example.over/view/over', component: createView(true) }],
+      widgets: { over: [{ key: 'org.example.over/view/over', component: createView(true) }] },
     })
 
     await view.get('[data-over-view="Below.md"]').trigger('click')

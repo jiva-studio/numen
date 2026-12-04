@@ -33,14 +33,14 @@ function stubMatrix(element: SVGSVGElement) {
   element.releasePointerCapture = vi.fn()
 }
 
-const mountPlex = async (props: Record<string, unknown> = {}) => {
+const mountPlex = async (props: Partial<InstanceType<typeof Plex>['$props']> = {}) => {
   const plex = mount(Plex, {
     props: {
       graph: GRAPH,
-      duration: 0,
       viewport: fixedViewport,
-      reaching: createLongPressStrategy(),
       ...props,
+      look: { duration: 0 },
+      behavior: { reaching: createLongPressStrategy(), ...props.behavior },
     },
     attachTo: document.body,
   })
@@ -65,7 +65,7 @@ describe('resting on a node', () => {
   })
 
   it('leaves the handle where the hand is the reader', async () => {
-    const { plex } = await mountPlex({ reaching: byHandle })
+    const { plex } = await mountPlex({ behavior: { reaching: byHandle } })
     await plex.get('[aria-label^="A node"]').trigger('pointerenter')
     expect(plex.find('.plex__handle').exists()).toBe(true)
   })
@@ -103,14 +103,14 @@ describe('resting on a node', () => {
 
 describe('asking for a node on its own', () => {
   it('answers the second click where the hand is the reader', async () => {
-    const { plex } = await mountPlex({ showing: byDoubleClick })
+    const { plex } = await mountPlex({ behavior: { showing: byDoubleClick } })
     await plex.get('[aria-label^="A node"]').trigger('dblclick')
     expect(plex.emitted('show')).toStrictEqual([['focus', 'current']])
   })
 
   it('answers two taps where the finger is', async () => {
     vi.useFakeTimers()
-    const { plex } = await mountPlex({ showing: createDoubleTapStrategy() })
+    const { plex } = await mountPlex({ behavior: { showing: createDoubleTapStrategy() } })
     const node = plex.get('[aria-label^="A node"]')
 
     node.element.dispatchEvent(pointer('pointerup', 600, 400, { pointerType: 'touch' }))
@@ -122,7 +122,7 @@ describe('asking for a node on its own', () => {
 
   it('leaves two taps too far apart in time alone', async () => {
     vi.useFakeTimers()
-    const { plex } = await mountPlex({ showing: createDoubleTapStrategy() })
+    const { plex } = await mountPlex({ behavior: { showing: createDoubleTapStrategy() } })
     const node = plex.get('[aria-label^="A node"]')
 
     node.element.dispatchEvent(pointer('pointerup', 600, 400, { pointerType: 'touch' }))
@@ -135,7 +135,7 @@ describe('asking for a node on its own', () => {
 
   it('leaves two taps too far apart on the screen alone', async () => {
     vi.useFakeTimers()
-    const { plex } = await mountPlex({ showing: createDoubleTapStrategy() })
+    const { plex } = await mountPlex({ behavior: { showing: createDoubleTapStrategy() } })
     const node = plex.get('[aria-label^="A node"]')
 
     node.element.dispatchEvent(pointer('pointerup', 600, 400, { pointerType: 'touch' }))
@@ -146,7 +146,7 @@ describe('asking for a node on its own', () => {
   })
 
   it('takes no second click while the finger is the reader', async () => {
-    const { plex } = await mountPlex({ showing: createDoubleTapStrategy() })
+    const { plex } = await mountPlex({ behavior: { showing: createDoubleTapStrategy() } })
     await plex.get('[aria-label^="A node"]').trigger('dblclick')
     expect(plex.emitted('show')).toBeUndefined()
   })

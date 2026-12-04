@@ -20,5 +20,4 @@ plugins/views-flashcards-studio/frontend/session/model/session.ts	rating
 plugins/views-plex-graph/frontend/plex/model/useNodeHandlers.ts	attend
 plugins/views-plex-graph/frontend/plex/model/useNodeHandlers.ts	menu
 plugins/views-plex-graph/frontend/plex/ui/render/props.ts	relationName
-plugins/views-plex-graph/frontend/ui/plexProps.ts	relationName
 tests/acceptance/desktop/report/scenario-report.ts	printsToStdio
