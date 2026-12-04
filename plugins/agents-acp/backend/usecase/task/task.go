@@ -69,18 +69,18 @@ func (r *Runner) RunTask(
 	if request.GetConversation() != "" {
 		key = request.GetConversation() + "\x00" + call.ConnectionID + "\x00" + agent.GetKey()
 	}
-	held, isNew, isKept, err := r.pool.acquire(ctx, key, newConversation)
+	poolEntry, isNew, isKept, err := r.pool.acquire(ctx, key, newConversation)
 	if err != nil {
 		return nil, readFailure(ctx, err)
 	}
 	if isNew {
-		if err := r.open(ctx, held.value, agent); err != nil {
-			r.pool.release(ctx, held, isKept, true)
+		if err := r.open(ctx, poolEntry.value, agent); err != nil {
+			r.pool.release(ctx, poolEntry, isKept, true)
 			return nil, readFailure(ctx, err)
 		}
 	}
-	done, isBroken, err := r.runTurn(ctx, held.value, call, request, send)
-	r.pool.release(ctx, held, isKept, isBroken)
+	done, isBroken, err := r.runTurn(ctx, poolEntry.value, call, request, send)
+	r.pool.release(ctx, poolEntry, isKept, isBroken)
 	return done, err
 }
 
