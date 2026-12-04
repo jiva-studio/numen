@@ -39,7 +39,7 @@ func TestAFileIsShownInlineOnlyWhenItIsAPictureOrAReaderDeclaresATypeNoBrowserRu
 	}
 }
 
-func TestIsMarkupHoldsForAnXMLType(t *testing.T) {
+func TestIsMarkupIsTrueForAnXMLType(t *testing.T) {
 	for mime, want := range map[domain.ContentType]bool{"image/svg+xml": true, "application/xml": true, "image/png": false, "text/plain": false} {
 		if got := contenttype.IsMarkup(mime); got != want {
 			t.Errorf("IsMarkup(%q) = %v, want %v", mime, got, want)

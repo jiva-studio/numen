@@ -3,16 +3,17 @@ import fs from 'node:fs'
 import path from 'node:path'
 import ts from 'typescript'
 import { readPluginManifests } from '../../../../shared/manifests.mjs'
-import { REPO_ROOT, failOnFindings, listShippedFiles, readSource, requireMatches } from '../../../lib/graph.mjs'
+import { CHECKS_DIR, REPO_ROOT, failOnFindings, listShippedFiles, readSource, requireMatches } from '../../../lib/graph.mjs'
 
-/** The roots that know no particular plugin: the core, the windows and the UI libraries. */
-export const PLUGIN_AGNOSTIC_ROOTS = [
-  'libs/core/kernel',
-  'apps/desktop/editor/src',
-  'apps/desktop/flashcards/src',
-  'libs/ui/components/src',
-  'libs/ui/workbench/src',
-]
+/**
+ * The code that knows no particular plugin, the core, the windows and the UI libraries, as git pathspecs: the paths of
+ * this rule in tools/checks/rules.json but the manifests it reads the names from.
+ */
+function getReadPathspecs() {
+  const { checks } = JSON.parse(fs.readFileSync(path.join(CHECKS_DIR, 'rules.json'), 'utf8'))
+  const rule = checks.find((one) => one.name === 'ts/plugin-names')
+  return rule.paths.filter((one) => path.posix.basename(one) !== 'manifest.json').map((one) => `:(glob)${one}`)
+}
 
 /**
  * A name a plugin coined: one with a character other than a letter, such as `md.numen.readers.pdf`,
@@ -118,7 +119,7 @@ export function readLiterals(file) {
 export function verifyNoPluginNames() {
   const names = listCoinedNames(readPluginManifests())
   requireMatches('Names coined by the plugins', names.size)
-  const files = listShippedFiles(PLUGIN_AGNOSTIC_ROOTS).filter((file) => /\.(go|ts|vue)$/.test(file) && !/\.d\.ts$/.test(file) && !isGoTestSupport(file))
+  const files = listShippedFiles(getReadPathspecs()).filter((file) => /\.(go|ts|vue)$/.test(file) && !/\.d\.ts$/.test(file) && !isGoTestSupport(file))
   requireMatches('Files of the core, the windows and the UI libraries', files.length)
   const sources = files.map(readLiterals).filter(Boolean)
   failOnFindings('The core, a window or a UI library names a plugin, its tab kind, reader, text kind, note type or content type', findPluginNames(sources, names))

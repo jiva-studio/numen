@@ -27,19 +27,18 @@ func newFindSearchResults(
 	limits, stageLimits := readSearchLimits(settingsDeps, errorHandler)
 	search := db.ChunkSearch()
 	evaluate := searchqueryusecase.NewEvaluateQuery(searchqueryusecase.EvaluateQueryDeps{
-		Documents:    search,
-		Vectors:      search,
-		Places:       search,
-		Contents:     db.NoteQueryReads(),
-		Links:        db.NoteQueryReads(),
-		Functions:    ports.functions,
-		Matcher:      wordmatch.NewMatcher(),
-		Readers:      searchDeps.VaultReaders,
-		Texts:        searchDeps.TextReaders,
-		Source:       source.Queries,
-		Floors:       searchwiring.NewFloorPolicy(db, source.FloorHint, errorHandler),
-		ContentTypes: ports.contentTypes,
-		ReaderTypes:  ports.readerTypes,
+		Documents: search,
+		Vectors:   search,
+		Places:    search,
+		Contents:  db.NoteQueryReads(),
+		Links:     db.NoteQueryReads(),
+		Functions: ports.functions,
+		Matcher:   wordmatch.NewMatcher(),
+		Readers:   searchDeps.VaultReaders,
+		Texts:     searchDeps.TextReaders,
+		Source:    source.Queries,
+		Floors:    searchwiring.NewFloorPolicy(db, source.FloorHint, errorHandler),
+		Kinds:     searchqueryusecase.DocumentKinds{ContentTypes: ports.contentTypes, ReaderTypes: ports.readerTypes},
 	})
 	stages := searchqueryusecase.NewApplyStages(searchqueryusecase.ApplyStagesDeps{
 		Calls:   ports.calls,

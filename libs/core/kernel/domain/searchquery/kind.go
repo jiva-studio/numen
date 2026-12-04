@@ -24,7 +24,9 @@ func listCoreKinds() []string {
 }
 
 // ListKinds returns every kind a query may compare kind with: the core's own, then, sorted, the kind of each
-// type of the top-level media type application that a reader declares.
+// type of the top-level media type application that a reader declares. The kind of a declared type is its subtype
+// without the structured syntax suffix, as pdf of application/pdf and epub of application/epub+zip; a mask and a
+// subtype equal to a kind of the core name none.
 func ListKinds(readerTypes []domain.ContentType) []string {
 	var declared []string
 	for _, t := range readerTypes {
@@ -36,9 +38,6 @@ func ListKinds(readerTypes []domain.ContentType) []string {
 	return append(listCoreKinds(), declared...)
 }
 
-// getReaderKind returns the kind a declared type names: the subtype of an application type without its
-// structured syntax suffix, as pdf of application/pdf and epub of application/epub+zip. A mask, a type of
-// another top-level type and a subtype equal to a kind of the core name none.
 func getReaderKind(t domain.ContentType) (string, bool) {
 	subtype, isApplication := strings.CutPrefix(string(t), applicationPrefix)
 	if !isApplication || t.IsMask() || t == domain.UnknownContentType {

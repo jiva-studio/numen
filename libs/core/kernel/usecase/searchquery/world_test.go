@@ -235,7 +235,7 @@ func (w world) newDeps(model texts) searchquerytest.Deps {
 		Evaluate: searchquery.EvaluateQueryDeps{
 			Documents: search, Vectors: search, Places: search, Contents: w.db.NoteQueryReads(), Links: w.db.NoteQueryReads(),
 			Matcher: wordmatch.NewMatcher(),
-			Readers: vaultreader.Readers{}, Floors: fixedFloor(testFloor), ContentTypes: extensionTypes{}, ReaderTypes: pdfReader{},
+			Readers: vaultreader.Readers{}, Floors: fixedFloor(testFloor), Kinds: searchquery.DocumentKinds{ContentTypes: extensionTypes{}, ReaderTypes: pdfReader{}},
 		},
 	}
 	if model != nil {
