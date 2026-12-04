@@ -33,6 +33,17 @@ func (assignedAlready) Execute(context.Context, domain.Vault) (ports.AssignedCar
 	return ports.AssignedCardIDs{Unwritten: nil}, nil
 }
 
+// keptStore is a store of the schedules or the counts of a vault, told apart from another by its address.
+type keptStore struct {
+	inner ports.ScheduleStore
+}
+
+func (s *keptStore) Read(ctx context.Context, id domain.VaultID) ([]byte, error) { return s.inner.Read(ctx, id) }
+
+func (s *keptStore) Write(ctx context.Context, id domain.VaultID, content []byte) error {
+	return s.inner.Write(ctx, id, content)
+}
+
 // recordingAlgorithm is a scheduling algorithm that keeps the retention targets it was asked for.
 type recordingAlgorithm struct {
 	retentions []float64
@@ -53,8 +64,8 @@ func newConfig(env vaulttest.Env, now ports.Clock, day review.Day) assembly.Conf
 		NewCardIDAssigner: func(assembly.IndexUpdate) ports.CardIDAssigner { return assignedAlready{} },
 		Index:             nil,
 		Logs:              env.Ports.Logs,
-		Schedules:         env.Ports.GetScheduleStore("schedules"),
-		DayCounts:         env.Ports.GetScheduleStore("days"),
+		Schedules:         &keptStore{inner: env.Ports.GetScheduleStore("schedules")},
+		DayCounts:         &keptStore{inner: env.Ports.GetScheduleStore("days")},
 		Report:            nil,
 		Day:               day,
 		Now:               now,
