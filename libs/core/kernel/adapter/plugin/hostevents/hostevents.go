@@ -25,15 +25,15 @@ func (r DependencyReport) Report(req manifest.DependencyRequirement, status plug
 	r.tasks.Execute(req, status, func() { r.cancel(req) })
 }
 
-// FailureClearing tells the subscribers of the plugin changes when the host forgets the failure of a plugin.
-type FailureClearing struct {
+// ClearedFailureSignal tells the subscribers of the plugin changes when the host forgets the failure of a plugin.
+type ClearedFailureSignal struct {
 	changes *settings.PluginChanges
 }
 
-// NewFailureClearing returns the signal over changes.
-func NewFailureClearing(changes *settings.PluginChanges) FailureClearing {
-	return FailureClearing{changes: changes}
+// NewClearedFailureSignal returns the signal over changes.
+func NewClearedFailureSignal(changes *settings.PluginChanges) ClearedFailureSignal {
+	return ClearedFailureSignal{changes: changes}
 }
 
 // SignalCleared tells every subscriber of the plugin changes that the failure of a plugin was cleared.
-func (f FailureClearing) SignalCleared(string) { f.changes.Signal() }
+func (f ClearedFailureSignal) SignalCleared(string) { f.changes.Signal() }

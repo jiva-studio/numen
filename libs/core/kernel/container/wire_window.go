@@ -101,7 +101,7 @@ func openWindowPlugins(
 	install pluginInstall, exec *PluginExecution, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts, db *vaultwiring.Index, openSource vaultwiring.SourceOpener,
 ) windowwiring.Plugins {
 	tasks := run.NewTasks()
-	exec.Runtime.SetOnFailureCleared(hostevents.NewFailureClearing(settingsDeps.PluginChanges).SignalCleared)
+	exec.Runtime.SetOnFailureCleared(hostevents.NewClearedFailureSignal(settingsDeps.PluginChanges).SignalCleared)
 	reportDependencies(exec.Watch.dependencyReporter, tasks, vaultDeps.RecordLog)
 	openPluginWork(install, exec, tasks)
 	connectionwiring.SetModelCalls(getConnectionPlugins(install, exec), settingsDeps, vaultDeps, run.NewConnectionNoticeTasks(tasks).Execute)
