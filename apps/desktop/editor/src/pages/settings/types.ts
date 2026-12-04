@@ -149,12 +149,12 @@ export interface InstallationConnections {
    * The values a row field of the type of a connection can take, from the provider of its type, for the
    * values the row holds so far. `operations` are the operations the setting of rows is used for.
    */
-  listRowOptions(
+  readonly listRowOptions: (
     connectionId: string,
     field: string,
     options: Readonly<Record<string, string>>,
     operations: readonly string[],
-  ): Promise<Result<readonly RowOption[], string>>
+  ) => Promise<Result<readonly RowOption[], string>>
   /** How many notes the shown vault holds. Rows of connections for embeddings say it before they index. */
   countNotes(): Promise<number>
 }

@@ -17,7 +17,7 @@ import type { ConnectionRowEditorProps } from './ConnectionRowEditor.types'
 import { getFieldPatch } from '../../../model/getFieldPatch'
 import { openSelect } from '../../../model/openSelect'
 import { useRowChoices } from '../../../model/useRowChoices'
-import type { ListRowOptions, SelectChoice } from '../../../types'
+import type { SelectChoice } from '../../../types'
 import ConnectionDialog from '../../connections/ConnectionDialog.vue'
 
 /* ----------------------------- Props & Emits ------------------------------ */
@@ -38,10 +38,7 @@ const { fields } = useRowChoices({
   getRow: () => props.row,
   getRowFields: () => props.rowFields,
   getOperations: () => props.operations,
-  getListRowOptions:
-    () =>
-    (...args: Parameters<ListRowOptions>) =>
-      props.connections.listRowOptions(...args),
+  getListRowOptions: () => props.connections.listRowOptions,
 })
 
 const isAdding = ref(false)
