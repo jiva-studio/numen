@@ -52,7 +52,7 @@ func TestListDeviceAdditions_ListsOnlyAdditionsSignedByADevice(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got := chain.ListDeviceAdditions()
+	got := chain.GetRoster().ListDeviceAdditions()
 
 	if len(got) != 1 || string(got[0].By) != string(first.Public().Sign) || string(got[0].Device) != string(second.Public().Sign) || !got[0].At.Equal(epoch().Add(time.Hour)) {
 		t.Errorf("additions = %+v, want the one the Laptop signed", got)

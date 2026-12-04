@@ -173,7 +173,7 @@ func TestIsTrustedAt(t *testing.T) {
 		{"an unknown key", stranger, position(catalogLog(), 1, fill(0x11)), false},
 	}
 	for _, c := range cases {
-		if got := chain.IsTrustedAt(c.sign, c.at); got != c.want {
+		if got := chain.GetRoster().IsTrustedAt(c.sign, c.at); got != c.want {
 			t.Errorf("%s: IsTrustedAt() = %v, want %v", c.name, got, c.want)
 		}
 	}
@@ -185,10 +185,10 @@ func TestIsTrustedAt_TrustsNoEntryOfADeviceRevokedWithoutBoundaries(t *testing.T
 	chain := m.revokeSecondAt(t, nil)
 	laptop, phone := m.first.Public().Sign, m.second.Public().Sign
 	for _, at := range []identity.LogPosition{position(catalogLog(), 1, fill(0x11)), position(shareLog(), 1, fill(0x11))} {
-		if chain.IsTrustedAt(phone, at) {
+		if chain.GetRoster().IsTrustedAt(phone, at) {
 			t.Errorf("IsTrustedAt(the revoked device, %x v%d) = true", at.Log, at.Version)
 		}
-		if !chain.IsTrustedAt(laptop, at) {
+		if !chain.GetRoster().IsTrustedAt(laptop, at) {
 			t.Errorf("IsTrustedAt(the active device, %x v%d) = false", at.Log, at.Version)
 		}
 	}
@@ -198,7 +198,7 @@ func TestIsTrustedAt_TrustsEveryDeviceOfAChainWithoutARevoke(t *testing.T) {
 	t.Parallel()
 	m := newTeam(t)
 	for _, sign := range [][]byte{m.first.Public().Sign, m.second.Public().Sign} {
-		if !m.chain.IsTrustedAt(sign, position(catalogLog(), 7, fill(0x11))) {
+		if !m.chain.GetRoster().IsTrustedAt(sign, position(catalogLog(), 7, fill(0x11))) {
 			t.Errorf("IsTrustedAt(%x) = false on a chain without a revoke", sign[:4])
 		}
 	}

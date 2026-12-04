@@ -23,8 +23,8 @@ type pin struct {
 // before it, so a revoked key cannot sign another log that stops short of the boundary.
 type BoundaryPins struct {
 	roster Roster
-	log   []byte
-	pins  map[pin]struct{}
+	log    []byte
+	pins   map[pin]struct{}
 }
 
 // NewBoundaryPins returns the pins of the log of the id with no boundary pinned yet.
