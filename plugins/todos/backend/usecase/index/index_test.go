@@ -551,6 +551,83 @@ func TestListFieldsDropsTheCountsOfANoteThatIsRenamedAwayAndStaysTheSameWhenItMo
 	}
 }
 
+func TestRenameOverAnEntryDropsItsCounts(t *testing.T) {
+	f := newFixture(map[string]string{"a.md": "- [ ] one +alpha\n", "b.md": "- [ ] two +beta\n"})
+	f.scan(t)
+
+	f.vault.Remove("a.md")
+	f.vault.WriteFile("b.md", "- [ ] one +alpha\n")
+	if err := f.index.Refresh(t.Context(), []string{"b.md"}, []Rename{{From: "a.md", To: "b.md"}}); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, want := formatCounts(f.index.ListFields().Projects), []string{"alpha=1"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("projects after a.md moved over b.md = %v, want %v", got, want)
+	}
+	if got, want := texts(f.list()), []string{"b.md: one"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("tasks after a.md moved over b.md = %v, want %v", got, want)
+	}
+}
+
+func TestRenameIntoAnIgnoredFolderDropsTheTasks(t *testing.T) {
+	f := newFixture(map[string]string{"Draft.md": "- [ ] outline +book\n", "Daily.md": "- [ ] call mom\n"})
+	f.scan(t)
+	if err := f.index.SetIgnoredFolders(t.Context(), []string{"templates"}); err != nil {
+		t.Fatal(err)
+	}
+
+	f.vault.Remove("Draft.md")
+	f.vault.WriteFile("templates/Draft.md", "- [ ] outline +book\n")
+	renames := []Rename{{From: "Draft.md", To: "templates/Draft.md"}}
+	if err := f.index.Refresh(t.Context(), []string{"templates/Draft.md"}, renames); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, want := texts(f.list()), []string{"Daily.md: call mom"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("tasks after Draft.md moved into the ignored folder = %v, want %v", got, want)
+	}
+	if got := formatCounts(f.index.ListFields().Projects); len(got) != 0 {
+		t.Errorf("projects after Draft.md moved into the ignored folder = %v, want none", got)
+	}
+}
+
+func TestListPathsDuringRenames(t *testing.T) {
+	f := newFixture(map[string]string{"a.md": "- [ ] one\n- [ ] two\n- [ ] three\n"})
+	f.scan(t)
+
+	done := make(chan struct{})
+	var wrong []string
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		for {
+			select {
+			case <-done:
+				return
+			default:
+			}
+			for _, path := range f.index.ListPaths(today, filter.Filter{Path: "b.md"}).Paths {
+				if path != "b.md" {
+					wrong = append(wrong, path)
+				}
+			}
+		}
+	})
+	from, to := "a.md", "b.md"
+	for range 500 {
+		if err := f.index.Refresh(t.Context(), nil, []Rename{{From: from, To: to}}); err != nil {
+			t.Error(err)
+			break
+		}
+		from, to = to, from
+	}
+	close(done)
+	wg.Wait()
+
+	if len(wrong) > 0 {
+		t.Errorf("ListPaths with filter path b.md returned other notes %d times, first %q", len(wrong), wrong[0])
+	}
+}
+
 func TestListPathsReturnsTheSortedNotesWithATaskTheFilterAccepts(t *testing.T) {
 	f := newFixture(map[string]string{
 		"b.md": "- [ ] one due:2026-11-10\n",
