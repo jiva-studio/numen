@@ -1,4 +1,4 @@
-package chaincourier
+package devicenotice
 
 import (
 	"crypto/rand"

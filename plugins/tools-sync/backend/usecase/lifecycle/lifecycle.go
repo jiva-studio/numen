@@ -12,32 +12,17 @@ import (
 	subscriptiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/subscription"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/lifecycle/activeloop"
 )
 
 // Grace is how long Suspend waits for the last pass.
 const Grace = 20 * time.Second
 
-// Pass is one pass over one vault.
-type Pass interface {
-	Execute(ctx context.Context, id domain.VaultID) error
-}
-
-// Loop is the interval loop over the connected vaults. It runs until its context ends.
-type Loop interface {
-	Execute(ctx context.Context) error
-}
-
-// Stream is the stream of hints of the server. Watch returns when its context ends, and calls changed with
-// the vault each hint names.
-type Stream interface {
-	Watch(ctx context.Context, changed func(domain.VaultID)) error
-}
-
 // Deps are what the use case needs.
 type Deps struct {
-	Pass          Pass
-	Loop          Loop
-	Stream        Stream
+	Pass          activeloop.Pass
+	Loop          activeloop.Loop
+	Stream        activeloop.Stream
 	Host          ports.Host
 	State         ports.Links
 	Clock         ports.Clock
@@ -49,27 +34,9 @@ type Lifecycle struct {
 	deps Deps
 
 	mu        sync.Mutex
-	running   *activeLoop
+	running   *activeloop.Running
 	isFlushed bool
 	isClosed  bool
-}
-
-// activeLoop is the loop and the stream while the application is on the screen.
-type activeLoop struct {
-	stop      context.CancelFunc
-	done      sync.WaitGroup
-	mu        sync.Mutex
-	failed    []error
-	isIgnored func(error) bool
-}
-
-func (r *activeLoop) record(err error) {
-	if r.isIgnored(err) {
-		return
-	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.failed = append(r.failed, err)
 }
 
 // NewLifecycle returns the use case over the dependencies.
@@ -85,20 +52,8 @@ func (u *Lifecycle) Resume(ctx context.Context) error {
 	if u.running != nil || u.isClosed {
 		return nil
 	}
-	runCtx, stop := context.WithCancel(context.WithoutCancel(ctx))
-	started := &activeLoop{stop: stop, done: sync.WaitGroup{}, mu: sync.Mutex{}, failed: nil, isIgnored: u.isIgnored}
-	started.done.Add(2)
-	go func() {
-		defer started.done.Done()
-		started.record(u.deps.Loop.Execute(runCtx))
-	}()
-	go func() {
-		defer started.done.Done()
-		started.record(u.deps.Stream.Watch(runCtx, func(id domain.VaultID) {
-			started.record(u.deps.Pass.Execute(runCtx, id))
-		}))
-	}()
-	u.running, u.isFlushed = started, false
+	u.running = activeloop.Start(ctx, activeloop.Deps{Pass: u.deps.Pass, Loop: u.deps.Loop, Stream: u.deps.Stream, IsIgnored: u.isIgnored})
+	u.isFlushed = false
 	return nil
 }
 
@@ -109,9 +64,7 @@ func (u *Lifecycle) Suspend(ctx context.Context) error {
 	defer u.mu.Unlock()
 	var stopped error
 	if u.running != nil {
-		u.running.stop()
-		u.running.done.Wait()
-		stopped = errors.Join(u.running.failed...)
+		stopped = u.running.Stop()
 		u.running = nil
 	} else if u.isFlushed {
 		return nil
@@ -128,9 +81,7 @@ func (u *Lifecycle) Close() error {
 	if u.running == nil {
 		return nil
 	}
-	u.running.stop()
-	u.running.done.Wait()
-	failed := errors.Join(u.running.failed...)
+	failed := u.running.Stop()
 	u.running = nil
 	return failed
 }

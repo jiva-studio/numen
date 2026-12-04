@@ -18,6 +18,8 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 )
 
+const deviceNoticeKey = "device-revoked-others"
+
 var (
 	errFakeCore      = errors.New("fake core failure")
 	errFakeChain     = errors.New("fake chain failure")
@@ -565,8 +567,8 @@ func TestAdopt_SkipsAdoptWhenEqualOrShorterAndNotPreferred(t *testing.T) {
 			if len(core.adoptedChains) != 0 {
 				t.Fatalf("adopted %d chains, want 0", len(core.adoptedChains))
 			}
-			if len(h.cleared) != 1 || h.cleared[0] != noticeKey {
-				t.Fatalf("cleared = %v, want [%s]", h.cleared, noticeKey)
+			if len(h.cleared) != 1 || h.cleared[0] != deviceNoticeKey {
+				t.Fatalf("cleared = %v, want [%s]", h.cleared, deviceNoticeKey)
 			}
 			if sightings.writeCalls != 1 {
 				t.Fatalf("sightings writeCalls = %d, want 1 on fresh sighting store", sightings.writeCalls)
@@ -609,10 +611,10 @@ func TestAdopt_AdoptsLongerChainAndReportsRevocationNotice(t *testing.T) {
 	if len(core.adoptedChains) != 1 || !bytes.Equal(core.adoptedChains[0], serverBytes) {
 		t.Fatalf("expected AdoptChain with serverBytes")
 	}
-	if len(h.reported) != 1 || h.reported[0].Key != noticeKey || h.reported[0].Severity != health.Warning {
-		t.Fatalf("reported = %+v, want single warning under %s", h.reported, noticeKey)
+	if len(h.reported) != 1 || h.reported[0].Key != deviceNoticeKey || h.reported[0].Severity != health.Warning {
+		t.Fatalf("reported = %+v, want single warning under %s", h.reported, deviceNoticeKey)
 	}
-	wantText := getRevokedNotice(clock.now)
+	wantText := "A device removed another device from the identity on " + clock.now.Format("2 Jan 2006") + ". If it was not you, restore with the recovery words"
 	if h.reported[0].Text != wantText {
 		t.Fatalf("notice text = %q, want %q", h.reported[0].Text, wantText)
 	}
@@ -683,12 +685,13 @@ func TestAdopt_AdoptsPreferredShorterForkAndRecordsForkNotice(t *testing.T) {
 	if len(core.adoptedChains) != 1 || !bytes.Equal(core.adoptedChains[0], forkChain.Bytes()) {
 		t.Fatalf("expected AdoptChain with forkChain")
 	}
-	forkKey := getForkKey(fork)
+	forkKey := "fork:" + hex.EncodeToString(fork.ID[:])
 	if sightings.stored[forkKey] != clock.now.Unix() {
 		t.Fatalf("fork sighting = %d, want %d", sightings.stored[forkKey], clock.now.Unix())
 	}
-	if len(h.reported) != 1 || h.reported[0].Text != getForkNotice(clock.now) {
-		t.Fatalf("reported = %+v, want fork notice %q", h.reported, getForkNotice(clock.now))
+	wantFork := "On " + clock.now.Format("2 Jan 2006") + " the recovery words undid changes of your devices. If it was not you, someone has your recovery words"
+	if len(h.reported) != 1 || h.reported[0].Text != wantFork {
+		t.Fatalf("reported = %+v, want fork notice %q", h.reported, wantFork)
 	}
 
 	// Re-adopting the same fork later does not overwrite the sighting timestamp.
@@ -709,8 +712,8 @@ func TestAdopt_AdoptsPreferredShorterForkAndRecordsForkNotice(t *testing.T) {
 	if _, err := uc.Execute(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if len(h.cleared) != 1 || h.cleared[0] != noticeKey {
-		t.Fatalf("cleared = %v, want [%s] at CoolingOff boundary", h.cleared, noticeKey)
+	if len(h.cleared) != 1 || h.cleared[0] != deviceNoticeKey {
+		t.Fatalf("cleared = %v, want [%s] at CoolingOff boundary", h.cleared, deviceNoticeKey)
 	}
 }
 

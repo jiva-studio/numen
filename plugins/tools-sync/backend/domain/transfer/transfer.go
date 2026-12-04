@@ -3,8 +3,10 @@
 package transfer
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -111,6 +113,17 @@ type Scan struct {
 	Changes  []Change
 	Moves    []Move
 	Removals []FileRecord
+}
+
+// Progress is how far a vault is synced: the bytes of its notes, those kept only on the server, and the files that wait
+// to be sent or brought down.
+type Progress struct {
+	Syncing       bool
+	SyncedBytes   uint64
+	TotalBytes    uint64
+	PendingFiles  int
+	OnDemandFiles int
+	OnDemandBytes uint64
 }
 
 // NewEmptyRecord returns the record of a file that has none.
@@ -284,6 +297,16 @@ type DownloadEntry struct {
 	StagedName      string `json:"stagedName"`
 	MetaHash        string `json:"metaHash"`
 	HeadRev         []byte `json:"headRev"`
+}
+
+// WithoutUpload returns the entries without the upload of the file.
+func WithoutUpload(entries []UploadEntry, fileID []byte) []UploadEntry {
+	return slices.DeleteFunc(slices.Clone(entries), func(e UploadEntry) bool { return bytes.Equal(e.FileID, fileID) })
+}
+
+// WithoutDownload returns the entries without the download of the file.
+func WithoutDownload(entries []DownloadEntry, fileID []byte) []DownloadEntry {
+	return slices.DeleteFunc(slices.Clone(entries), func(e DownloadEntry) bool { return bytes.Equal(e.FileID, fileID) })
 }
 
 var (

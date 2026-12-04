@@ -14,6 +14,13 @@ import (
 	domain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 )
 
+const (
+	challengeLifetime    = 60 * time.Second
+	retryWithoutIdentity = 5 * time.Second
+	retryAfterFailure    = 30 * time.Second
+	longestRetry         = 5 * time.Minute
+)
+
 func getFixedNow() time.Time {
 	return time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
 }
@@ -536,7 +543,7 @@ func TestKeepRaiseRevokedAndChainAdoption(t *testing.T) {
 
 	t.Run("nil Chains still reports device-revoked", func(t *testing.T) {
 		h := newKeepHarness()
-		h.keep.deps.Chains = nil
+		h.keep.chains = nil
 		h.keep.raise(t.Context(), domain.DeviceRevokedError{Chain: []byte("chain")})
 		if len(h.health.reported) != 1 || h.health.reported[0].Key != "device-revoked" {
 			t.Errorf("reported = %+v, want device-revoked", h.health.reported)
@@ -608,14 +615,11 @@ func TestKeepHealthDeduplicationSwitchingAndClearLeft(t *testing.T) {
 			}
 			return nil
 		}
-		h.keep.clearItems(t.Context())
-		if h.keep.isClean {
-			t.Fatalf("isClean = true after partial clearLeft failure")
-		}
+		h.keep.failures.Clear(t.Context())
 
 		failOn = ""
 		h.health.cleared = nil
-		h.keep.clearItems(t.Context())
+		h.keep.failures.Clear(t.Context())
 		wantKeys := []string{
 			"no-identity",
 			"server-unreachable",
@@ -628,14 +632,11 @@ func TestKeepHealthDeduplicationSwitchingAndClearLeft(t *testing.T) {
 		if !slices.Equal(h.health.cleared, wantKeys) {
 			t.Errorf("cleared = %v, want %v", h.health.cleared, wantKeys)
 		}
-		if !h.keep.isClean {
-			t.Fatalf("isClean = false after clean clearLeft")
-		}
 
 		h.health.cleared = nil
-		h.keep.clearItems(t.Context())
+		h.keep.failures.Clear(t.Context())
 		if len(h.health.cleared) != 0 {
-			t.Errorf("second clearItems cleared %v, want none", h.health.cleared)
+			t.Errorf("second Clear cleared %v, want none", h.health.cleared)
 		}
 	})
 }

@@ -115,8 +115,8 @@ func TestListVaults_SortsClassifiesAndPopulatesFields(t *testing.T) {
 	}
 
 	va := byID["v-a"]
-	if va.State != StateConnected || va.RemoteID != remoteHex || !va.LastSyncedAt.Equal(syncedAt) ||
-		va.ConflictCount != 3 || !va.Syncing || va.TotalBytes != 5000 ||
+	if va.State != StateConnected || va.RemoteID != remoteHex || !va.Status.LastSyncedAt.Equal(syncedAt) ||
+		va.Status.ConflictCount != 3 || !va.Progress.Syncing || va.Progress.TotalBytes != 5000 ||
 		va.Paused == nil || va.Paused.Count != 2 || va.Paused.Tracked != 10 || va.Paused.Direction != domaintransfer.DirectionSend {
 		t.Errorf("v-a = %+v, want connected, conflicts=3, cloud total=5000, paused=2/10/send", va)
 	}
@@ -135,7 +135,7 @@ func TestListVaults_SortsClassifiesAndPopulatesFields(t *testing.T) {
 	}
 
 	vRecv := byID["v-recv"]
-	if vRecv.State != StateReceived || vRecv.RemoteID != "" || !vRecv.LastSyncedAt.IsZero() || vRecv.ConflictCount != 1 {
+	if vRecv.State != StateReceived || vRecv.RemoteID != "" || !vRecv.Status.LastSyncedAt.IsZero() || vRecv.Status.ConflictCount != 1 {
 		t.Errorf("v-recv = %+v, want StateReceived with empty RemoteID and zero LastSyncedAt, conflicts=1", vRecv)
 	}
 
@@ -202,7 +202,7 @@ func TestListVaults_ErrorPaths(t *testing.T) {
 	})
 }
 
-func TestListVaults_SetProgressCountsOnDemandSyncedPendingAndSyncing(t *testing.T) {
+func TestListVaults_GetProgressCountsOnDemandSyncedPendingAndSyncing(t *testing.T) {
 	t.Parallel()
 	r := newRig()
 	id := domain.VaultID("v1")
@@ -233,9 +233,9 @@ func TestListVaults_SetProgressCountsOnDemandSyncedPendingAndSyncing(t *testing.
 		id: {{Path: "unconfirmed-waiting.md"}, {Path: "both.md"}},
 	}}
 
-	var one Vault
-	if err := NewListVaults(r.deps).setProgress(t.Context(), id, &one); err != nil {
-		t.Fatalf("setProgress: %v", err)
+	one, err := NewListVaults(r.deps).getProgress(t.Context(), id)
+	if err != nil {
+		t.Fatalf("getProgress: %v", err)
 	}
 	if one.OnDemandFiles != 2 || one.OnDemandBytes != 700 || one.SyncedBytes != 340 ||
 		one.PendingFiles != 4 || one.TotalBytes != 1040 || !one.Syncing {
@@ -246,18 +246,18 @@ func TestListVaults_SetProgressCountsOnDemandSyncedPendingAndSyncing(t *testing.
 	r.host.absents[id] = &fakeAbsent{}
 	r.state.records[id] = nil
 
-	var idle Vault
-	if err := NewListVaults(r.deps).setProgress(t.Context(), id, &idle); err != nil {
-		t.Fatalf("setProgress idle: %v", err)
+	idle, err := NewListVaults(r.deps).getProgress(t.Context(), id)
+	if err != nil {
+		t.Fatalf("getProgress idle: %v", err)
 	}
 	if idle.Syncing || idle.PendingFiles != 0 || idle.TotalBytes != 0 {
 		t.Errorf("idle progress = %+v, want Syncing=false PendingFiles=0 TotalBytes=0", idle)
 	}
 
 	r.locker.locked[id] = true
-	var locked Vault
-	if err := NewListVaults(r.deps).setProgress(t.Context(), id, &locked); err != nil {
-		t.Fatalf("setProgress locked: %v", err)
+	locked, err := NewListVaults(r.deps).getProgress(t.Context(), id)
+	if err != nil {
+		t.Fatalf("getProgress locked: %v", err)
 	}
 	if !locked.Syncing {
 		t.Error("locked progress.Syncing = false, want true")
@@ -273,8 +273,7 @@ func TestListVaults_SetProgressErrorPaths(t *testing.T) {
 		t.Parallel()
 		r := newRig()
 		r.host.absents[id] = &fakeAbsent{err: boom}
-		var out Vault
-		if err := NewListVaults(r.deps).setProgress(t.Context(), id, &out); !errors.Is(err, boom) {
+		if _, err := NewListVaults(r.deps).getProgress(t.Context(), id); !errors.Is(err, boom) {
 			t.Errorf("ListAbsentFiles err = %v, want boom", err)
 		}
 	})
@@ -283,8 +282,7 @@ func TestListVaults_SetProgressErrorPaths(t *testing.T) {
 		t.Parallel()
 		r := newRig()
 		r.state.recordErrs[id] = boom
-		var out Vault
-		if err := NewListVaults(r.deps).setProgress(t.Context(), id, &out); !errors.Is(err, boom) {
+		if _, err := NewListVaults(r.deps).getProgress(t.Context(), id); !errors.Is(err, boom) {
 			t.Errorf("ReadRecords err = %v, want boom", err)
 		}
 	})
@@ -293,8 +291,7 @@ func TestListVaults_SetProgressErrorPaths(t *testing.T) {
 		t.Parallel()
 		r := newRig()
 		r.deps.Downloads = &fakeDownloads{err: boom}
-		var out Vault
-		if err := NewListVaults(r.deps).setProgress(t.Context(), id, &out); !errors.Is(err, boom) {
+		if _, err := NewListVaults(r.deps).getProgress(t.Context(), id); !errors.Is(err, boom) {
 			t.Errorf("ReadDownloads err = %v, want boom", err)
 		}
 	})
@@ -303,8 +300,7 @@ func TestListVaults_SetProgressErrorPaths(t *testing.T) {
 		t.Parallel()
 		r := newRig()
 		r.deps.Uploads = &fakeUploads{err: boom}
-		var out Vault
-		if err := NewListVaults(r.deps).setProgress(t.Context(), id, &out); !errors.Is(err, boom) {
+		if _, err := NewListVaults(r.deps).getProgress(t.Context(), id); !errors.Is(err, boom) {
 			t.Errorf("ReadUploads err = %v, want boom", err)
 		}
 	})
@@ -320,28 +316,28 @@ func TestListVaults_SetCloudTotals(t *testing.T) {
 	hexC := hex.EncodeToString(idC)
 
 	nilCloud := NewListVaults(Deps{Cloud: nil})
-	listed := []Vault{{Syncing: true, RemoteID: hexA, TotalBytes: 100}}
+	listed := []Vault{{RemoteID: hexA, Progress: domaintransfer.Progress{Syncing: true, TotalBytes: 100}}}
 	nilCloud.setCloudTotals(t.Context(), listed)
-	if listed[0].TotalBytes != 100 {
-		t.Errorf("nil cloud modified TotalBytes = %d, want 100", listed[0].TotalBytes)
+	if listed[0].Progress.TotalBytes != 100 {
+		t.Errorf("nil cloud modified TotalBytes = %d, want 100", listed[0].Progress.TotalBytes)
 	}
 
 	cl := &fakeCloudVaults{usage: []vaultlink.VaultUsage{{VaultID: idA, UsedBytes: 500}}}
 	vl := NewListVaults(Deps{Cloud: cl})
 	noSync := []Vault{
-		{Syncing: true, RemoteID: "", TotalBytes: 100},
-		{Syncing: false, RemoteID: hexA, TotalBytes: 100},
+		{RemoteID: "", Progress: domaintransfer.Progress{Syncing: true, TotalBytes: 100}},
+		{RemoteID: hexA, Progress: domaintransfer.Progress{Syncing: false, TotalBytes: 100}},
 	}
 	vl.setCloudTotals(t.Context(), noSync)
-	if cl.usageCall != 0 || noSync[0].TotalBytes != 100 || noSync[1].TotalBytes != 100 {
+	if cl.usageCall != 0 || noSync[0].Progress.TotalBytes != 100 || noSync[1].Progress.TotalBytes != 100 {
 		t.Errorf("noSync usageCall=%d totals=%+v, want 0 calls and unchanged totals", cl.usageCall, noSync)
 	}
 
 	cl.err = errors.New("usage unavailable")
-	errCase := []Vault{{Syncing: true, RemoteID: hexA, TotalBytes: 100}}
+	errCase := []Vault{{RemoteID: hexA, Progress: domaintransfer.Progress{Syncing: true, TotalBytes: 100}}}
 	vl.setCloudTotals(t.Context(), errCase)
-	if cl.usageCall != 1 || errCase[0].TotalBytes != 100 {
-		t.Errorf("errCase usageCall=%d total=%d, want 1 call and TotalBytes=100", cl.usageCall, errCase[0].TotalBytes)
+	if cl.usageCall != 1 || errCase[0].Progress.TotalBytes != 100 {
+		t.Errorf("errCase usageCall=%d total=%d, want 1 call and TotalBytes=100", cl.usageCall, errCase[0].Progress.TotalBytes)
 	}
 	cl.err = nil
 
@@ -351,14 +347,14 @@ func TestListVaults_SetCloudTotals(t *testing.T) {
 		{VaultID: idC, UsedBytes: 800},
 	}
 	mixed := []Vault{
-		{Syncing: true, RemoteID: hexA, TotalBytes: 100},
-		{Syncing: true, RemoteID: hexB, TotalBytes: 900},
-		{Syncing: false, RemoteID: hexC, TotalBytes: 100},
-		{Syncing: true, RemoteID: "", TotalBytes: 100},
+		{RemoteID: hexA, Progress: domaintransfer.Progress{Syncing: true, TotalBytes: 100}},
+		{RemoteID: hexB, Progress: domaintransfer.Progress{Syncing: true, TotalBytes: 900}},
+		{RemoteID: hexC, Progress: domaintransfer.Progress{Syncing: false, TotalBytes: 100}},
+		{RemoteID: "", Progress: domaintransfer.Progress{Syncing: true, TotalBytes: 100}},
 	}
 	vl.setCloudTotals(t.Context(), mixed)
-	if mixed[0].TotalBytes != 500 || mixed[1].TotalBytes != 900 || mixed[2].TotalBytes != 100 || mixed[3].TotalBytes != 100 {
+	if mixed[0].Progress.TotalBytes != 500 || mixed[1].Progress.TotalBytes != 900 || mixed[2].Progress.TotalBytes != 100 || mixed[3].Progress.TotalBytes != 100 {
 		t.Errorf("mixed totals = [%d %d %d %d], want [500 900 100 100]",
-			mixed[0].TotalBytes, mixed[1].TotalBytes, mixed[2].TotalBytes, mixed[3].TotalBytes)
+			mixed[0].Progress.TotalBytes, mixed[1].Progress.TotalBytes, mixed[2].Progress.TotalBytes, mixed[3].Progress.TotalBytes)
 	}
 }

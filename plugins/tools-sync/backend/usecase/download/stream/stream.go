@@ -1,4 +1,6 @@
-package download
+// Package stream stages the body of a file too big to read whole chunk by chunk, keeps the chunk it reached, and goes on
+// from it after a break.
+package stream
 
 import (
 	"bytes"
@@ -11,11 +13,40 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/download/stagelock"
 )
 
 const chunkBufferSize = 1<<20 + 8
 
-var errUnparsedHeader = fmt.Errorf("%w: the stored header does not parse", ErrIntegrity)
+var errUnparsedHeader = fmt.Errorf("%w: the stored header does not parse", transfer.ErrIntegrity)
+
+// Deps are what the stage needs.
+type Deps struct {
+	Blobs   ports.BlobReader
+	Cipher  ports.BlobDecoder
+	Entries ports.DownloadEntries
+	Digests ports.Digests
+	Locks   *stagelock.Locks
+}
+
+// Stage brings a file down chunk by chunk into a staged file of the store folder.
+type Stage struct{ deps Deps }
+
+// NewStage returns the stage over the dependencies.
+func NewStage(deps Deps) *Stage { return &Stage{deps: deps} }
+
+// Execute stages the file of the input into the staged file of the name in the store, from the chunk a kept download
+// reached, and checks it against the hash of its blob and its size.
+func (s *Stage) Execute(ctx context.Context, in transfer.DownloadInput, name string, store ports.Store) error {
+	return (&run{deps: s.deps, in: in, name: name, store: store}).stageStream(ctx)
+}
+
+type run struct {
+	deps  Deps
+	in    transfer.DownloadInput
+	name  string
+	store ports.Store
+}
 
 // position is where a download stands: the chunks taken and the hash of the stored bytes of them. state is the
 // marshaled hash after next chunks, so a break can keep the position of the last whole chunk.
@@ -60,7 +91,7 @@ func (r *run) stageStream(ctx context.Context) error {
 }
 
 func (r *run) findPosition(ctx context.Context) (*position, error) {
-	defer r.use.lockEntries(r.in.Vault)()
+	defer r.deps.Locks.LockEntries(r.in.Vault)()
 	fresh := &position{header: nil, next: 0, hasher: r.deps.Digests.Create(), state: nil}
 	entries, err := r.deps.Entries.ReadDownloads(ctx, r.in.Vault)
 	if err != nil {
@@ -77,7 +108,7 @@ func (r *run) findPosition(ctx context.Context) (*position, error) {
 	if isUsable {
 		return restored, nil
 	}
-	return fresh, errors.Join(r.store.Delete(ctx, r.name), r.deps.Entries.WriteDownloads(ctx, r.in.Vault, withoutFile(entries, r.in.FileID)))
+	return fresh, errors.Join(r.store.Delete(ctx, r.name), r.deps.Entries.WriteDownloads(ctx, r.in.Vault, transfer.WithoutDownload(entries, r.in.FileID)))
 }
 
 func (r *run) restore(ctx context.Context, kept transfer.DownloadEntry) (*position, bool, error) {
@@ -153,7 +184,7 @@ func (r *run) copyChunks(ctx context.Context, plain ports.PlainBlob, at *positio
 
 func (r *run) settleReadFailure(ctx context.Context, err error, at *position, body *byteCounter) error {
 	failure := r.getReadFailure(err, body)
-	if errors.Is(failure, ErrIntegrity) {
+	if errors.Is(failure, transfer.ErrIntegrity) {
 		return failure
 	}
 	return errors.Join(failure, r.keepStarted(ctx, at))
@@ -166,12 +197,12 @@ func (r *run) getReadFailure(err error, body *byteCounter) error {
 	if body.isEnded && body.count < body.want {
 		return fmt.Errorf("the sync server stopped sending the file: %w", io.ErrUnexpectedEOF)
 	}
-	return fmt.Errorf("%w: %w", ErrIntegrity, err)
+	return fmt.Errorf("%w: %w", transfer.ErrIntegrity, err)
 }
 
 func (r *run) finish(at *position, total int64) error {
 	if !bytes.Equal(at.hasher.Sum(), r.in.BlobHash) || total != r.in.Size {
-		return ErrIntegrity
+		return transfer.ErrIntegrity
 	}
 	return nil
 }
@@ -196,7 +227,7 @@ func (r *run) keepStarted(ctx context.Context, at *position) error {
 }
 
 func (r *run) keep(ctx context.Context, at *position) error {
-	defer r.use.lockEntries(r.in.Vault)()
+	defer r.deps.Locks.LockEntries(r.in.Vault)()
 	entries, err := r.deps.Entries.ReadDownloads(ctx, r.in.Vault)
 	if err != nil {
 		return err
@@ -205,5 +236,5 @@ func (r *run) keep(ctx context.Context, at *position) error {
 		FileID: r.in.FileID, Path: r.in.Path, BlobID: r.in.BlobID, Header: at.header, NextChunk: at.next,
 		StoredHashState: at.state, StagedName: r.name, MetaHash: r.in.Hash, HeadRev: r.in.HeadRev,
 	}
-	return r.deps.Entries.WriteDownloads(ctx, r.in.Vault, append(withoutFile(entries, r.in.FileID), entry))
+	return r.deps.Entries.WriteDownloads(ctx, r.in.Vault, append(transfer.WithoutDownload(entries, r.in.FileID), entry))
 }

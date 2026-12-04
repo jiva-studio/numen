@@ -37,22 +37,16 @@ type PausedRemovals struct {
 	Direction transfer.Direction
 }
 
-// Vault is a vault of the installation with its state. LastSyncedAt is zero when it never synced.
+// Vault is a vault of the installation with its state. Status.LastSyncedAt is zero when it never synced.
 type Vault struct {
-	ID            domain.VaultID
-	Name          string
-	Path          string
-	State         State
-	RemoteID      string
-	LastSyncedAt  time.Time
-	ConflictCount int
-	Paused        *PausedRemovals
-	Syncing       bool
-	SyncedBytes   uint64
-	TotalBytes    uint64
-	PendingFiles  int
-	OnDemandFiles int
-	OnDemandBytes uint64
+	ID       domain.VaultID
+	Name     string
+	Path     string
+	State    State
+	RemoteID string
+	Status   ports.Status
+	Paused   *PausedRemovals
+	Progress transfer.Progress
 }
 
 // Deps are what the list reads. Pending, Downloads, Uploads and Cloud may be nil.
@@ -100,8 +94,8 @@ func (u *ListVaults) Execute(ctx context.Context) ([]Vault, error) {
 
 func (u *ListVaults) getVault(ctx context.Context, vault domain.Vault, holders map[string]bool) (Vault, error) {
 	one := Vault{
-		ID: vault.ID, Name: vault.Name, Path: vault.Path, State: StateNotConnected, RemoteID: "", LastSyncedAt: time.Time{}, ConflictCount: 0, Paused: nil,
-		Syncing: false, SyncedBytes: 0, TotalBytes: 0, PendingFiles: 0, OnDemandFiles: 0, OnDemandBytes: 0,
+		ID: vault.ID, Name: vault.Name, Path: vault.Path, State: StateNotConnected, RemoteID: "", Status: ports.Status{LastSyncedAt: time.Time{}, ConflictCount: 0},
+		Paused: nil, Progress: newProgress(),
 	}
 	link, err := u.deps.Links.ReadLink(ctx, vault.ID)
 	if errors.Is(err, vaultlink.ErrNotConnected) {
@@ -128,9 +122,8 @@ func (u *ListVaults) getVault(ctx context.Context, vault domain.Vault, holders m
 	if err != nil {
 		return one, err
 	}
-	one.LastSyncedAt = status.LastSyncedAt
-	one.ConflictCount = status.ConflictCount
-	if err = u.setProgress(ctx, vault.ID, &one); err != nil {
+	one.Status = status
+	if one.Progress, err = u.getProgress(ctx, vault.ID); err != nil {
 		return one, err
 	}
 	one.Paused, err = u.getPausedRemovals(ctx, vault.ID)
@@ -148,18 +141,23 @@ func (u *ListVaults) getPausedRemovals(ctx context.Context, id domain.VaultID) (
 	return &PausedRemovals{Count: len(state.Files), Tracked: state.Tracked, Direction: state.Direction}, nil
 }
 
-func (u *ListVaults) setProgress(ctx context.Context, id domain.VaultID, one *Vault) error {
+func newProgress() transfer.Progress {
+	return transfer.Progress{Syncing: false, SyncedBytes: 0, TotalBytes: 0, PendingFiles: 0, OnDemandFiles: 0, OnDemandBytes: 0}
+}
+
+func (u *ListVaults) getProgress(ctx context.Context, id domain.VaultID) (transfer.Progress, error) {
+	one := newProgress()
 	absent, err := u.deps.Host.GetAbsent(id).ListAbsentFiles(ctx)
 	if err != nil {
-		return err
+		return one, err
 	}
 	records, err := u.deps.Records.ReadRecords(ctx, id)
 	if err != nil {
-		return err
+		return one, err
 	}
 	waiting, err := u.getWaitingPaths(ctx, id)
 	if err != nil {
-		return err
+		return one, err
 	}
 	confirmed := getConfirmedPaths(records)
 	onDemand := map[string]bool{}
@@ -185,7 +183,7 @@ func (u *ListVaults) setProgress(ctx context.Context, id domain.VaultID, one *Va
 	one.PendingFiles = len(waiting) + unconfirmed
 	one.Syncing = u.deps.Locker.IsLocked(id) || len(waiting) > 0
 	one.TotalBytes = one.SyncedBytes + one.OnDemandBytes
-	return nil
+	return one, nil
 }
 
 func getStoredSize(record transfer.FileRecord) uint64 {
@@ -224,7 +222,7 @@ func (u *ListVaults) setCloudTotals(ctx context.Context, listed []Vault) {
 	}
 	isSyncing := false
 	for _, one := range listed {
-		isSyncing = isSyncing || (one.Syncing && one.RemoteID != "")
+		isSyncing = isSyncing || (one.Progress.Syncing && one.RemoteID != "")
 	}
 	if !isSyncing {
 		return
@@ -238,8 +236,8 @@ func (u *ListVaults) setCloudTotals(ctx context.Context, listed []Vault) {
 		usage[hex.EncodeToString(row.VaultID)] = row.UsedBytes
 	}
 	for i := range listed {
-		if listed[i].Syncing && listed[i].RemoteID != "" {
-			listed[i].TotalBytes = max(listed[i].TotalBytes, usage[listed[i].RemoteID])
+		if listed[i].Progress.Syncing && listed[i].RemoteID != "" {
+			listed[i].Progress.TotalBytes = max(listed[i].Progress.TotalBytes, usage[listed[i].RemoteID])
 		}
 	}
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/dropdownload"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/lifecycle"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/lifecycle/activeloop"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
 )
@@ -41,7 +42,7 @@ func (c *Computer) DropDeps() dropdownload.Deps {
 
 // GetLifecycleDeps are the dependencies of the lifecycle: the loop over the vaults at the interval, and the stream
 // the test gives.
-func (c *Computer) GetLifecycleDeps(interval time.Duration, stream lifecycle.Stream, changed <-chan domain.VaultID) lifecycle.Deps {
+func (c *Computer) GetLifecycleDeps(interval time.Duration, stream activeloop.Stream, changed <-chan domain.VaultID) lifecycle.Deps {
 	return lifecycle.Deps{
 		Pass: c.NewSyncVault(), Loop: syncRunner{c: c, interval: interval, changed: changed}, Stream: stream,
 		Host: c.Host, State: c.State, Clock: c.Clock, IsUnreachable: cloud.IsUnreachable,

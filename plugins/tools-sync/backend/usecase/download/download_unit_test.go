@@ -16,10 +16,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
-const (
-	unitVault      domain.VaultID = "vault-a"
-	unitOtherVault domain.VaultID = "vault-b"
-)
+const unitVault domain.VaultID = "vault-a"
 
 var (
 	errUnitNetwork   = errors.New("network failure")
@@ -507,83 +504,6 @@ func makeWholeInput(blob, plain []byte) transfer.DownloadInput {
 	}
 }
 
-func TestHold_TracksReferenceCountAndReleasesCleanly(t *testing.T) {
-	h := newUnitHarness()
-	if h.use.isHeld(unitVault, "a.part") {
-		t.Fatal("expected unheld file to report false")
-	}
-
-	release1 := h.use.Hold(unitVault, "a.part")
-	release2 := h.use.Hold(unitVault, "a.part")
-	releaseOther := h.use.Hold(unitOtherVault, "a.part")
-
-	if !h.use.isHeld(unitVault, "a.part") {
-		t.Fatal("expected held file to report true")
-	}
-	if h.use.isHeld(unitVault, "b.part") {
-		t.Fatal("expected different name to report false")
-	}
-
-	release1()
-	if !h.use.isHeld(unitVault, "a.part") {
-		t.Fatal("expected file to remain held after one of two releases")
-	}
-
-	release2()
-	if h.use.isHeld(unitVault, "a.part") {
-		t.Fatal("expected file to be unheld after all releases")
-	}
-	if _, exists := h.use.held[unitVault]["a.part"]; exists {
-		t.Fatal("expected map entry to be deleted after count reaches zero")
-	}
-	if !h.use.isHeld(unitOtherVault, "a.part") {
-		t.Fatal("expected other vault hold to remain active")
-	}
-
-	// Extra release call leaves map clean so a subsequent hold succeeds.
-	release2()
-	release3 := h.use.Hold(unitVault, "a.part")
-	if !h.use.isHeld(unitVault, "a.part") {
-		t.Fatal("expected subsequent hold after extra release to be active")
-	}
-	release3()
-	releaseOther()
-}
-
-func TestLockEntries_ReusesVaultMutexAndSerializesAccess(t *testing.T) {
-	h := newUnitHarness()
-
-	unlock1 := h.use.lockEntries(unitVault)
-	firstLock := h.use.vaults[unitVault]
-
-	// Different vault acquires without blocking.
-	unlockOther := h.use.lockEntries(unitOtherVault)
-	otherLock := h.use.vaults[unitOtherVault]
-	if firstLock == otherLock {
-		t.Fatal("expected distinct mutexes for distinct vaults")
-	}
-	unlockOther()
-
-	if firstLock.TryLock() {
-		firstLock.Unlock()
-		t.Fatal("vault mutex was not locked by lockEntries")
-	}
-
-	unlock1()
-
-	if !firstLock.TryLock() {
-		t.Fatal("vault mutex was not released by unlock")
-	}
-	firstLock.Unlock()
-
-	unlock2 := h.use.lockEntries(unitVault)
-	if h.use.vaults[unitVault] != firstLock {
-		unlock2()
-		t.Fatal("expected vault mutex to be reused across calls")
-	}
-	unlock2()
-}
-
 func TestExecute_SelectsWholeOrStreamAtBigFileLimitBoundary(t *testing.T) {
 	t.Run("equal_to_limit_uses_whole", func(t *testing.T) {
 		h := newUnitHarness()
@@ -659,7 +579,7 @@ func TestExecute_ProtectsStagedNameDuringDownloadAndReleasesAfter(t *testing.T) 
 	var heldDuringCall bool
 	h.blobs.getBlobData = blob
 	h.blobs.onGetBlob = func(_, _ []byte) {
-		heldDuringCall = h.use.isHeld(unitVault, stagedName)
+		heldDuringCall = h.use.locks.IsHeld(unitVault, stagedName)
 	}
 	h.cipher.openPlain = plain
 
@@ -669,7 +589,7 @@ func TestExecute_ProtectsStagedNameDuringDownloadAndReleasesAfter(t *testing.T) 
 	if !heldDuringCall {
 		t.Fatal("expected staged name to be held while Execute is running")
 	}
-	if h.use.isHeld(unitVault, stagedName) {
+	if h.use.locks.IsHeld(unitVault, stagedName) {
 		t.Fatal("expected staged name to be released after Execute returns")
 	}
 }
@@ -1156,51 +1076,6 @@ func TestSweep_CleansUnnamedStagedAndUnkeptFetchFiles(t *testing.T) {
 	})
 }
 
-type scriptedReader struct {
-	reads []struct {
-		data []byte
-		err  error
-	}
-	idx int
-}
-
-func (r *scriptedReader) Read(p []byte) (int, error) {
-	if r.idx >= len(r.reads) {
-		return 0, io.EOF
-	}
-	cur := r.reads[r.idx]
-	r.idx++
-	return copy(p, cur.data), cur.err
-}
-
-func TestByteCounter_TracksBytesAndEndedFlag(t *testing.T) {
-	src := &scriptedReader{
-		reads: []struct {
-			data []byte
-			err  error
-		}{
-			{data: []byte("abc"), err: nil},
-			{data: []byte("de"), err: io.EOF},
-			{data: []byte("f"), err: nil},
-		},
-	}
-	counter := &byteCounter{source: src, want: 10}
-	buf := make([]byte, 8)
-
-	n, err := counter.Read(buf)
-	if n != 3 || err != nil || counter.count != 3 || counter.isEnded {
-		t.Fatalf("after read 1: n=%d err=%v count=%d ended=%v", n, err, counter.count, counter.isEnded)
-	}
-	n, err = counter.Read(buf)
-	if n != 2 || !errors.Is(err, io.EOF) || counter.count != 5 || !counter.isEnded {
-		t.Fatalf("after read 2: n=%d err=%v count=%d ended=%v", n, err, counter.count, counter.isEnded)
-	}
-	n, err = counter.Read(buf)
-	if n != 1 || err != nil || counter.count != 6 || !counter.isEnded {
-		t.Fatalf("after read 3: n=%d err=%v count=%d ended=%v (isEnded must stay true)", n, err, counter.count, counter.isEnded)
-	}
-}
-
 func makeStreamInput(fileID, blobID, blobHash []byte, blobSize uint64, plainSize int64, plainHash string) transfer.DownloadInput {
 	return transfer.DownloadInput{
 		Vault:    unitVault,
@@ -1618,24 +1493,6 @@ func TestStageStream_OpenStreamAndHeaderHashErrors(t *testing.T) {
 		}
 		if gotName != stagedName {
 			t.Fatalf("name = %q, want %q", gotName, stagedName)
-		}
-	})
-
-	t.Run("full_body_cannot_open_returns_integrity_and_discards", func(t *testing.T) {
-		h := newUnitHarness()
-		wantLen := uint64(note.BigFileLimit + 1)
-		// Use a reader that reports wantLen bytes read and EOF via byteCounter directly in stageBody.
-		body := &byteCounter{source: &fakeReadCloser{}, count: int64(wantLen), want: int64(wantLen), isEnded: true}
-		r := &run{
-			use:   h.use,
-			deps:  h.use.deps,
-			in:    makeStreamInput(fileID, []byte("b"), nil, wantLen, 10, "h"),
-			name:  stagedName,
-			store: h.host.storeFor(unitVault),
-		}
-		err := r.getReadFailure(transfer.ErrCannotOpenBlob, body)
-		if !errors.Is(err, ErrIntegrity) || !errors.Is(err, transfer.ErrCannotOpenBlob) {
-			t.Fatalf("err = %v, want ErrIntegrity wrapping ErrCannotOpenBlob when count == want", err)
 		}
 	})
 

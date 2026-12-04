@@ -52,51 +52,47 @@ func (u *CommitRevisions) Execute(ctx context.Context, in ports.CommitInput) ([]
 	if err != nil {
 		return nil, err
 	}
-	queue := &commitQueue{
-		run: &batchRun{deps: u.deps, vault: in.Vault, author: author.DeviceSignKey, shares: in.Shares}, vaultID: in.VaultID,
-		outcomes: make([]ports.CommitOutcome, 0, len(in.Files)), small: nil,
-	}
-	for _, file := range in.Files {
-		if err := queue.add(ctx, file); err != nil {
+	run := &batchRun{deps: u.deps, vault: in.Vault, author: author.DeviceSignKey, shares: in.Shares}
+	outcomes := make([]ports.CommitOutcome, 0, len(in.Files))
+	for _, group := range groupFiles(in.Files) {
+		if group[0].Stat == nil {
+			done, err := run.execute(ctx, group)
+			if err != nil {
+				return nil, err
+			}
+			outcomes = append(outcomes, done...)
+			continue
+		}
+		outcome, err := run.executeBig(ctx, in.VaultID, group[0])
+		if err != nil {
 			return nil, err
 		}
+		outcomes = append(outcomes, outcome)
 	}
-	return queue.outcomes, queue.flush(ctx)
+	return outcomes, nil
 }
 
-type commitQueue struct {
-	run      *batchRun
-	vaultID  domain.VaultID
-	outcomes []ports.CommitOutcome
-	small    []transfer.File
-}
-
-func (q *commitQueue) add(ctx context.Context, file transfer.File) error {
-	if file.Stat == nil {
-		q.small = append(q.small, file)
-		if len(q.small) == note.BatchFiles {
-			return q.flush(ctx)
+// groupFiles splits the files, in order, into batches of at most note.BatchFiles files read whole, each file too big to
+// read whole on its own.
+func groupFiles(files []transfer.File) [][]transfer.File {
+	var groups [][]transfer.File
+	var small []transfer.File
+	for _, file := range files {
+		if file.Stat != nil {
+			if len(small) > 0 {
+				groups, small = append(groups, small), nil
+			}
+			groups = append(groups, []transfer.File{file})
+			continue
 		}
-		return nil
+		if small = append(small, file); len(small) == note.BatchFiles {
+			groups, small = append(groups, small), nil
+		}
 	}
-	if err := q.flush(ctx); err != nil {
-		return err
+	if len(small) > 0 {
+		groups = append(groups, small)
 	}
-	outcome, err := q.run.executeBig(ctx, q.vaultID, file)
-	if err != nil {
-		return err
-	}
-	q.outcomes = append(q.outcomes, outcome)
-	return nil
-}
-
-func (q *commitQueue) flush(ctx context.Context) error {
-	if len(q.small) == 0 {
-		return nil
-	}
-	batch, err := q.run.execute(ctx, q.small)
-	q.outcomes, q.small = append(q.outcomes, batch...), nil
-	return err
+	return groups
 }
 
 var (

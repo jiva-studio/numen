@@ -1,4 +1,4 @@
-package upload
+package parts
 
 import (
 	"crypto/sha256"
