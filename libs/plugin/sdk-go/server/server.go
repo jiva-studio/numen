@@ -59,16 +59,19 @@ func readEnvPort() int {
 // Option configures Server instances.
 type Option func(*Server)
 
+// readHeaderTimeout is how long a connection has to send the headers of a request.
+const readHeaderTimeout = 5 * time.Second
+
 // Server coordinates the lifecycle, authentication, and HTTP/2 transport of a plugin.
 type Server struct {
-	token             string
-	getHostEndpoint   func() (hostcall.Endpoint, error)
-	shutdownTimeout   time.Duration
-	readHeaderTimeout time.Duration
-	lifecycle         *LifecycleServer
-	mux               *http.ServeMux
-	process           *processio.Process
-	closers           closers
+	token           string
+	getHostEndpoint func() (hostcall.Endpoint, error)
+	shutdownTimeout time.Duration
+	onEvent         EventHandler
+	lifecycle       *LifecycleServer
+	mux             *http.ServeMux
+	process         *processio.Process
+	closers         closers
 }
 
 // New constructs a plugin server using command flags, environment variables, and options.
@@ -135,9 +138,8 @@ func newServer(port int, token string, opts []Option, linked bool) *Server {
 			Stdin:   os.Stdin,
 			Signals: []os.Signal{os.Interrupt, syscall.SIGTERM},
 		},
-		shutdownTimeout:   2 * time.Second,
-		readHeaderTimeout: 5 * time.Second,
-		mux:               http.NewServeMux(),
+		shutdownTimeout: 2 * time.Second,
+		mux:             http.NewServeMux(),
 	}
 	for _, opt := range opts {
 		opt(s)
@@ -150,6 +152,9 @@ func newServer(port int, token string, opts []Option, linked bool) *Server {
 	s.lifecycle = NewLifecycleServer(make(chan struct{}), lifecycleOpts...)
 
 	s.RegisterAuthenticated(numenv1connect.NewPluginLifecycleServiceHandler(lifecycleHandler{state: s.lifecycle}))
+	if s.onEvent != nil {
+		s.RegisterAuthenticated(numenv1connect.NewPluginEventServiceHandler(eventServer{handle: s.onEvent}))
+	}
 
 	return s
 }
@@ -295,7 +300,7 @@ func (s *Server) newHTTPServer() *http.Server {
 	protocols.SetUnencryptedHTTP2(true)
 	return &http.Server{
 		Handler:           s.mux,
-		ReadHeaderTimeout: s.readHeaderTimeout,
+		ReadHeaderTimeout: readHeaderTimeout,
 		Protocols:         &protocols,
 	}
 }

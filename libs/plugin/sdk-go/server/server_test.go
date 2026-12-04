@@ -719,8 +719,8 @@ func TestParseDefaultFlagsAndOptions(t *testing.T) {
 	if len(s.process.Signals) != 1 || s.process.Signals[0] != os.Interrupt {
 		t.Fatalf("s.process.Signals = %v, want [interrupt]", s.process.Signals)
 	}
-	if s.shutdownTimeout != 2*time.Second || s.readHeaderTimeout != 5*time.Second {
-		t.Fatalf("default timeouts = %v, %v; want 2s, 5s", s.shutdownTimeout, s.readHeaderTimeout)
+	if s.shutdownTimeout != 2*time.Second || s.newHTTPServer().ReadHeaderTimeout != 5*time.Second {
+		t.Fatalf("default timeouts = %v, %v; want 2s, 5s", s.shutdownTimeout, s.newHTTPServer().ReadHeaderTimeout)
 	}
 
 	_, err := NewLinkedHandler(map[string]string{tokenVar: "tok"}, func(ls *Server) error {
