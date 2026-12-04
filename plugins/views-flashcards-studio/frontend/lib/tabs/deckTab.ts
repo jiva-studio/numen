@@ -1,7 +1,7 @@
 /**
  * The state of an open deck tab, which the tab hands the editor it draws.
  */
-import type { ComputedRef } from 'vue'
+import type { ComputedRef } from '../../types'
 import type { OpenNote } from '../buffer/types'
 import type { Marks } from '../marks'
 import type { DeckCard, DeckSection, CardModel } from '../cards'

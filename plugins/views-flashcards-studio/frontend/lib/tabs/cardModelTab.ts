@@ -1,7 +1,7 @@
 /**
  * The state of an open card model tab, which the tab hands the editor it draws.
  */
-import type { ComputedRef } from 'vue'
+import type { ComputedRef } from '../../types'
 import type { Half } from '../cards'
 import type { OpenNote } from '../buffer/types'
 import type { Marks } from '../marks'
