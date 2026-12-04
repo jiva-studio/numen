@@ -4,6 +4,8 @@
 // the module's own folder and `go test` under go.work compile two different versions of the same library.
 // Plugins are not read: a plugin requires the libraries of this repository at a published version and builds
 // none from a folder (go/plugin-gomod), so go.work alone joins it to them.
+// A requirement is built through the replace for its version, else the one for every version of its path, as the
+// go command chooses.
 package gomodreplace
 
 import (
@@ -19,8 +21,6 @@ import (
 	"golang.org/x/mod/module"
 )
 
-// getReplace returns the replace of file that applies to required: the one for its version, else the one for every
-// version of its path, as the go command chooses.
 func getReplace(file *modfile.File, required module.Version) *modfile.Replace {
 	var forEveryVersion *modfile.Replace
 	for _, one := range file.Replace {
