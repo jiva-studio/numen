@@ -20,7 +20,6 @@ export function useSameObject<T extends object>(get: () => T): ComputedRef<T> {
 /** Some values of a group; a value given as `undefined` counts as not given. */
 type Given<T> = { readonly [K in keyof T]?: T[K] | undefined }
 
-/** The defaults, each replaced by the value given for it. A value given as `undefined` keeps the default. */
 const fillDefaults = <T extends object>(defaults: T, given: Given<T> | undefined): T => {
   const filled = { ...defaults }
   for (const key of Object.keys(given ?? {}) as (keyof T)[]) {

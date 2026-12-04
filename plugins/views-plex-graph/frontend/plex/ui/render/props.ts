@@ -65,7 +65,7 @@ export interface PlexWidgets {
 }
 
 /** Where the widgets of a side report their element, to be measured, and whether their views have loaded. */
-export interface PlexWidgetReports {
+interface PlexWidgetReports {
   readonly setWidgets: (id: string, side: WidgetSide, element: Element | null) => void
   readonly setReady: (id: string, side: WidgetSide, isReady: boolean | null) => void
 }

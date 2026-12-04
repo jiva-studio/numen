@@ -27,7 +27,7 @@ import {
 } from './plexProps'
 import { browserViewport } from '@numen/ui'
 import { formatCount, getOverflowCounts } from '../lib/layout/relation'
-import { usePlexDrag, usePlexGesture } from '../gesture'
+import { usePlexPointer } from '../gesture'
 import { getFrameStyle } from './frameStyle'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -35,13 +35,6 @@ const props = withDefaults(defineProps<PlexProps>(), {
   viewport: () => browserViewport,
   pending: null,
 })
-
-const look = useFilled(DEFAULT_LOOK, () => props.look)
-/** How the nodes behave, handed down as one. */
-const behavior = useFilled(DEFAULT_BEHAVIOR, () => props.behavior)
-const names = useFilled(DEFAULT_NAMES, () => props.names)
-const drag = useFilled(DEFAULT_DRAG, () => props.drag)
-const widgets = useSameObject(() => ({ ...props.widgets }))
 
 /* --------------------------------- Events --------------------------------- */
 const emit = defineEmits<PlexEvents>()
@@ -57,6 +50,13 @@ defineExpose({
 defineSlots<PlexSlots>()
 
 /* --------------------------------- State ---------------------------------- */
+const look = useFilled(DEFAULT_LOOK, () => props.look)
+/** How the nodes behave, handed down as one. */
+const behavior = useFilled(DEFAULT_BEHAVIOR, () => props.behavior)
+const names = useFilled(DEFAULT_NAMES, () => props.names)
+const drag = useFilled(DEFAULT_DRAG, () => props.drag)
+const widgets = useSameObject(() => ({ ...props.widgets }))
+
 const frameElement = useTemplateRef<HTMLElement>('frame')
 /** The drawing, which a drag crossing the plex is measured against. */
 const view = useTemplateRef<InstanceType<typeof PlexView>>('view')
@@ -106,39 +106,17 @@ const frameStyle = computed(() => getFrameStyle(look.value, options.value))
  */
 const canReach = computed(() => drag.value.creatable.length > 0)
 
-/**
- * Dragging out from a node.
- *
- * The plex reports the shape of the gesture: where it started, which way it
- * went and what it ended on. Whether a parent may be created, and what
- * creating one writes, is decided by the application.
- */
-const gesture = usePlexGesture({
+const { gesture, dragging } = usePlexPointer({
   getFrame: () => frame.value,
   getOptions: () => options.value,
-  getRelations: () => drag.value.creatable,
-  getThreshold: () => drag.value.threshold,
+  getViewport: () => room.value,
+  getSurface: () => view.value?.svg ?? null,
+  getRule: () => drag.value,
   commit: (drop) => {
     if (drop.kind === 'create') emit('create', drop.from, drop.relation)
     else emit('link', drop.from, drop.to, drop.relation)
   },
-})
-
-/**
- * An item dragged onto the plex from outside it.
- *
- * The plex determines which relation the drop evaluates to, measured from the
- * focus, and reports it. It does not inspect the dragged item.
- */
-const dragging = usePlexDrag({
-  getSurface: () => view.value?.svg ?? null,
-  getDragged: () => drag.value.dragged,
-  getFrame: () => frame.value,
-  getOptions: () => options.value,
-  getViewport: () => room.value,
-  getAllowedRelations: () => drag.value.creatable,
-  getThreshold: () => drag.value.threshold,
-  commit: (dragged, relation) => emit('bring', dragged, relation),
+  bring: (dragged, relation) => emit('bring', dragged, relation),
 })
 
 /** What the drawing shows; the links of a note are raised only while nothing moves. */
