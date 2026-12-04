@@ -47,7 +47,7 @@ func TestGetUnrestoredDetail_NamesThePathsInOrderWithinTheLimit(t *testing.T) {
 	}
 }
 
-func TestFindWaitingFile_ReturnsTheFileWhoseRecordHoldsTheHeadOfTheRecovery(t *testing.T) {
+func TestFindWaitingFile_ReturnsTheFileWhoseRecordHasTheHeadOfTheRecovery(t *testing.T) {
 	t.Parallel()
 	files := []restore.UnrestoredFile{
 		{FileID: id(1), Path: "Books/Guide.pdf", HeadRev: id(2), RecordedAt: 1, ServerRev: id(5), ServerVersion: 4},

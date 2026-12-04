@@ -50,7 +50,7 @@ func wantHeadOfServer(t *testing.T, phone *synctest.Computer, path string) {
 	}
 }
 
-func TestSyncVault_TakesTheFileAnotherComputerSendsAgainAfterTheServerLostIt(t *testing.T) {
+func TestSyncVault_AppliesTheFileAnotherComputerSendsAgainAfterTheServerLostIt(t *testing.T) {
 	p := newOwnFirst(t)
 	p.a.Connect(t, source)
 	phone := p.addPhone(t)
@@ -65,7 +65,7 @@ func TestSyncVault_TakesTheFileAnotherComputerSendsAgainAfterTheServerLostIt(t *
 	wantHeadOfServer(t, phone, guide)
 }
 
-func TestSyncVault_TakesTheFileAnotherComputerSendsOnTopOfAnOlderServerHead(t *testing.T) {
+func TestSyncVault_AppliesTheFileAnotherComputerSendsOnTopOfAnOlderServerHead(t *testing.T) {
 	p := newOwnFirst(t)
 	p.a.Connect(t, source)
 	phone := p.addPhone(t)
