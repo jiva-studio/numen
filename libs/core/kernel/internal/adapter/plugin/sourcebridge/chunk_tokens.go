@@ -1,10 +1,6 @@
-package note
+package sourcebridge
 
-import (
-	"sync/atomic"
-
-	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
-)
+import "sync/atomic"
 
 // ChunkTokens is the chunk size in tokens that the search source reports, shared by every copy of the
 // configuration that holds it. A nil ChunkTokens is a size that is not known.
@@ -25,8 +21,7 @@ func (c *ChunkTokens) Get() int {
 	return int(c.tokens.Load())
 }
 
-// Follow holds the chunk size of the search source, and again each time onChange has its description change.
-func (c *ChunkTokens) Follow(source searchsourceport.Source, onChange func(func())) {
+func (c *ChunkTokens) follow(source *Source) {
 	c.Set(source.Describe().ChunkTokens)
-	onChange(func() { c.Set(source.Describe().ChunkTokens) })
+	source.WatchDescription(func() { c.Set(source.Describe().ChunkTokens) })
 }

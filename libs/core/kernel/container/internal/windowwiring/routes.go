@@ -180,11 +180,11 @@ func newPluginVaultList(
 
 func getReadVault(searchDeps vaultwiring.IndexPlan, vaultDeps vaultwiring.Parts, db *vaultwiring.Index) indexing.ReadWholeVaultOpener {
 	return func(
-		ctx context.Context, source searchsourceport.Source, v domain.Vault, rebuild bool,
+		_ context.Context, source searchsourceport.Source, v domain.Vault, rebuild bool,
 	) (indexing.ReadWholeVault, error) {
 		search := searchDeps
 		search.ShouldRebuildIndex = rebuild
-		return vaultwiring.ReadWholeVault(search, ctx, db, source, v, vaultwiring.CreateRefresh(vaultDeps, db, db.Notes()))
+		return vaultwiring.ReadWholeVault(search, db, source, v, vaultwiring.CreateRefresh(vaultDeps, db, db.Notes()))
 	}
 }
 

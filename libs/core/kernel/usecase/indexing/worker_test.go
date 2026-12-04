@@ -11,8 +11,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/fitindex"
-
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/work"
@@ -608,7 +606,7 @@ type WorkerIndex struct {
 	Sources     ScanSources
 	Maintenance IndexMaintenance
 	Progress    IndexProgress
-	Vectors     fitindex.VectorIndex
+	Vectors     VectorIndex
 	Closer      io.Closer
 }
 

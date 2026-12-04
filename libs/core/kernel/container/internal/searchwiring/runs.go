@@ -35,9 +35,5 @@ func NewSearchRuns(
 }
 
 func GetSearchCatalog(manifests pluginmanifest.Manifests) func() searchquerydomain.Catalog {
-	return func() searchquerydomain.Catalog {
-		return searchquerydomain.MergeCatalog(
-			searchquerydomain.CreateCatalog(searchquerydomain.ListKinds(manifests.ListReaderTypes())), manifests.ListSearchFunctions(),
-		)
-	}
+	return manifests.GetSearchCatalog
 }

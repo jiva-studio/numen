@@ -52,7 +52,11 @@ func vaultConfig(t *testing.T) testInstallation {
 			RegistryPath: filepath.Join(t.TempDir(), "vaults.json"),
 		},
 	})
-	if _, err := cfg.EnsureVault(cfg.Resources, root, "alpha", false); err != nil {
+	ensure, err := cfg.OpenEnsureRegistered(cfg.Resources)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ensure.Execute(root, "alpha", false); err != nil {
 		t.Fatal(err)
 	}
 	return cfg

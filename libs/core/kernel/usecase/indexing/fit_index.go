@@ -1,5 +1,4 @@
-// Package fitindex sets the vector index to the width and recipe of the search source.
-package fitindex
+package indexing
 
 import (
 	"context"
@@ -7,27 +6,27 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
 )
 
-// Fit sets the vector index to the search source: the width of its
+// FitIndex sets the vector index to the search source: the width of its
 // vectors, and on a rebuild only the vectors of its recipe.
-type Fit struct {
+type FitIndex struct {
 	index VectorIndex
 
 	shouldRebuildIndex bool
 	handleError        func(error)
 }
 
-// New returns the use case over the vector index given. A nil errorHandler ignores the error of the
+// NewFitIndex returns the use case over the vector index given. A nil errorHandler ignores the error of the
 // compaction after a rebuild. With shouldRebuildIndex the vectors of other recipes are deleted.
-func New(index VectorIndex, errorHandler func(error), shouldRebuildIndex bool) Fit {
+func NewFitIndex(index VectorIndex, errorHandler func(error), shouldRebuildIndex bool) FitIndex {
 	if errorHandler == nil {
 		errorHandler = func(error) {}
 	}
-	return Fit{index: index, handleError: errorHandler, shouldRebuildIndex: shouldRebuildIndex}
+	return FitIndex{index: index, handleError: errorHandler, shouldRebuildIndex: shouldRebuildIndex}
 }
 
 // Execute fits the index to the description of the source. Without a source, or with one that has not
 // described itself, the index is left as it is and search answers by words.
-func (u Fit) Execute(ctx context.Context, source searchsourceport.Source) error {
+func (u FitIndex) Execute(ctx context.Context, source searchsourceport.Source) error {
 	if source == nil {
 		return nil
 	}

@@ -53,11 +53,7 @@ func openPluginVault(install pluginInstall, vaultDeps vaultwiring.Parts,
 	if err != nil {
 		return nil, err
 	}
-	refresh := vaultwiring.CreateRefresh(vaultDeps, db, db.Notes())
-	index := func(ctx context.Context, v domain.Vault, paths []string) error {
-		_, err := refresh.Execute(ctx, v, paths)
-		return err
-	}
+	index := hostvault.NewIndexRefresh(vaultwiring.CreateRefresh(vaultDeps, db, db.Notes())).UpdateIndex
 	useCases := vaultwiring.CreateNoteUseCases(vaultDeps, db, index, vaultwiring.NoteViews{})
 	stores := derivedfile.PluginStores{Options: vaultconfig.Options{ServiceDir: install.ServiceDir}}
 	storeReaders := func(v domain.Vault, pluginID string) (pluginvault.StoreReader, error) {
@@ -110,7 +106,7 @@ func newArranger(
 	arranger := hostvault.Arranger{
 		Notes:       vaultwiring.GetNoteChanges(useCases, wake.ReportWrites),
 		Frontmatter: useCases.Properties.Frontmatter,
-		RunChecks:   getProblemChecks(vaultwiring.GetProblems(db.NoteProblems())),
+		Checks:      vaultwiring.GetProblems(db.NoteProblems()),
 		Problems:    vault.NewListParseProblems(db.NoteProblems()),
 	}
 	if window != nil {
@@ -150,13 +146,6 @@ func openTriggers(install pluginInstall, exec *PluginExecution, settingsDeps set
 		Plugins: running.Runtime.Manifests, Run: newPluginCommands(config, vaultDeps, running, nil).Run, Readers: vaultDeps.Readers,
 		Types: running.Watch.ContentTypeTable, Versions: vaultDeps.TextVersions.Texts, Config: config,
 	})
-}
-
-func getProblemChecks(u *vault.GetProblems) func(ctx context.Context, v domain.Vault, named ...domain.Check) ([]domain.Check, []domain.VaultProblem, error) {
-	return func(ctx context.Context, v domain.Vault, named ...domain.Check) ([]domain.Check, []domain.VaultProblem, error) {
-		report, err := u.Execute(ctx, v, named...)
-		return report.Ran, report.Found, err
-	}
 }
 
 func getPluginDir(resolver pluginResolver, id string) (string, bool) {

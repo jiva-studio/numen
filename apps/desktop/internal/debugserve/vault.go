@@ -31,6 +31,10 @@ func RegisterVault(cfg container.Config, res *container.Resources, vaultPath str
 	if !info.IsDir() {
 		return nil
 	}
-	_, err = cfg.EnsureVault(res, abs, filepath.Base(abs), true)
+	ensure, err := cfg.OpenEnsureRegistered(res)
+	if err != nil {
+		return err
+	}
+	_, err = ensure.Execute(abs, filepath.Base(abs), true)
 	return err
 }

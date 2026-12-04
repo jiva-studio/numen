@@ -81,7 +81,11 @@ func addVaultOf(t *testing.T, install testInstallation, name string) domain.Vaul
 			t.Fatal(err)
 		}
 	}
-	added, err := install.cfg.EnsureVault(install.services.Resources, root, name, false)
+	ensure, err := install.cfg.OpenEnsureRegistered(install.services.Resources)
+	if err != nil {
+		t.Fatal(err)
+	}
+	added, err := ensure.Execute(root, name, false)
 	if err != nil {
 		t.Fatal(err)
 	}

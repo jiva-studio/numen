@@ -39,7 +39,11 @@ func findLogLine(lines []string, text string) int {
 func TestTheCrashOfAnEarlierRunIsLoggedBeforeTheVaultOpens(t *testing.T) {
 	cfg := newWindowConfig(t)
 	services := makeTestServices()
-	if _, err := cfg.EnsureVault(services.Resources, t.TempDir(), "one", false); err != nil {
+	ensure, err := cfg.OpenEnsureRegistered(services.Resources)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ensure.Execute(t.TempDir(), "one", false); err != nil {
 		t.Fatal(err)
 	}
 	logs := filepath.Join(filepath.Dir(cfg.IndexPath), "logs")

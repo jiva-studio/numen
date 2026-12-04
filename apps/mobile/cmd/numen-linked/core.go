@@ -51,7 +51,11 @@ func startCore(dir string, errOut io.Writer) (*linkedCore, error) {
 	}
 	execution, preferences, endpoints := container.CreatePluginHost(management, supervision)
 	execution.Runtime.SetSafeMode(cfg.SafeMode)
-	shown, err := cfg.EnsureVault(res, root, "numen", false)
+	ensure, err := cfg.OpenEnsureRegistered(res)
+	if err != nil {
+		return nil, errors.Join(err, container.StopPlugins(execution.Watch, context.Background()))
+	}
+	shown, err := ensure.Execute(root, "numen", false)
 	if err != nil {
 		return nil, errors.Join(err, container.StopPlugins(execution.Watch, context.Background()))
 	}

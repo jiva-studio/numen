@@ -234,7 +234,11 @@ func makeResources(out io.Writer) *container.Resources {
 }
 
 func registerVault(cfg container.Config, res *container.Resources, root string) (string, error) {
-	registered, err := cfg.EnsureVault(res, root, "numen", false)
+	ensure, err := cfg.OpenEnsureRegistered(res)
+	if err != nil {
+		return "", err
+	}
+	registered, err := ensure.Execute(root, "numen", false)
 	if err != nil {
 		return "", err
 	}

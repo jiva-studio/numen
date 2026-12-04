@@ -27,7 +27,7 @@ type Arranger struct {
 	Notes          NoteChanges
 	Window         NoteChanges
 	GetWindowVault func() (domain.Vault, bool)
-	RunChecks      func(ctx context.Context, v domain.Vault, named ...domain.Check) (ran []domain.Check, found []domain.VaultProblem, err error)
+	Checks         *vaults.GetProblems
 	Problems       *vaults.ListParseProblems
 	Frontmatter    note.WriteFrontmatter
 
@@ -75,10 +75,11 @@ func (a Arranger) GetProblems(ctx context.Context, checks []domain.Check) ([]dom
 	if err != nil {
 		return nil, nil, err
 	}
-	if a.RunChecks == nil {
+	if a.Checks == nil {
 		return nil, nil, fmt.Errorf("the checks of %s cannot run: %w", v.Name, domain.ErrUnavailable)
 	}
-	return a.RunChecks(ctx, v, checks...)
+	report, err := a.Checks.Execute(ctx, v, checks...)
+	return report.Ran, report.Found, err
 }
 func (a Arranger) AddLinks(ctx context.Context, additions []plugin.LinkAddition) ([]plugin.LinkResult, error) {
 	v, err := a.session.open()

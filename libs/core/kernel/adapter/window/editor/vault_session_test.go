@@ -127,7 +127,11 @@ func newListedVault(
 	if _, err := vaultconfig.Initialize(root, vaultconfig.DefaultServiceDir, testsupport.GetEpoch()); err != nil {
 		t.Fatal(err)
 	}
-	v, err := cfg.EnsureVault(cfg.Resources, root, name, false)
+	ensure, err := cfg.OpenEnsureRegistered(cfg.Resources)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := ensure.Execute(root, name, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -737,7 +741,11 @@ func openInstallation(t *testing.T) (*editor.Installation, *index.DB) {
 	if _, err := vaultconfig.Initialize(root, vaultconfig.DefaultServiceDir, testsupport.GetEpoch()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := cfg.EnsureVault(cfg.Resources, root, "one", false); err != nil {
+	ensure, err := cfg.OpenEnsureRegistered(cfg.Resources)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ensure.Execute(root, "one", false); err != nil {
 		t.Fatal(err)
 	}
 

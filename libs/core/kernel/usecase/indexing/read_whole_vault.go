@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -41,6 +42,8 @@ type ReadWholeVault struct {
 	notes   NoteScanner
 	texts   TextIndexer
 	vectors EmbedVectors
+	fit     FitIndex
+	source  searchsourceport.Source
 
 	Unembedded error
 }
@@ -62,6 +65,21 @@ func NewReadWholeVault(notes NoteScanner, texts TextIndexer, vectors EmbedVector
 	return ReadWholeVault{notes: notes, texts: texts, vectors: vectors}
 }
 
+// WithFit returns the passes that fit the vector index to the source before they run: the worker fits it each
+// time it opens them, and ExecuteByName before it reads the vault.
+func (u ReadWholeVault) WithFit(fit FitIndex, source searchsourceport.Source) ReadWholeVault {
+	u.fit, u.source = fit, source
+	return u
+}
+
+// Fit fits the vector index to the source of the passes. Passes made without WithFit fit nothing.
+func (u ReadWholeVault) Fit(ctx context.Context) error {
+	if u.fit.index == nil {
+		return nil
+	}
+	return u.fit.Execute(ctx, u.source)
+}
+
 // NewReadWholeVaultByName creates a ReadWholeVault that resolves the vault and prepares the pass over it.
 func NewReadWholeVaultByName(lookup vaultport.VaultLookup, prepare VaultPreparer) ReadWholeVault {
 	base := ReadWholeVault{lookup: lookup}
@@ -81,6 +99,9 @@ func (u ReadWholeVault) ExecuteByName(
 	}
 	runner, err := u.prepare(ctx, v)
 	if err != nil {
+		return domain.Vault{}, ReadWholeVaultResult{}, err
+	}
+	if err := runner.Fit(ctx); err != nil {
 		return domain.Vault{}, ReadWholeVaultResult{}, err
 	}
 	if runner.Unembedded == nil {

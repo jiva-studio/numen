@@ -204,7 +204,11 @@ func indexPlanOf(c TestInstallation) vaultwiring.IndexPlan {
 func ReadWholeVault(c TestInstallation,
 	ctx context.Context, db *Index, source searchsourceport.Source, v domain.Vault,
 ) (indexing.ReadWholeVault, error) {
-	return vaultwiring.ReadWholeVault(indexPlanOf(c), ctx, db, source, v, GetRefresh(c, db))
+	read, err := vaultwiring.ReadWholeVault(indexPlanOf(c), db, source, v, GetRefresh(c, db))
+	if err != nil {
+		return indexing.ReadWholeVault{}, err
+	}
+	return read, read.Fit(ctx)
 }
 
 type TestInstallation struct {

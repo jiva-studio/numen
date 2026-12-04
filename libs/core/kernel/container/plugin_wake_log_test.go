@@ -179,7 +179,11 @@ func TestTheFirstIndexingOfNineNotesDeliversOneEventToAPluginThatFollowsMarkdown
 			RegistryPath: filepath.Join(t.TempDir(), "vaults.json"),
 		},
 	}, container.AdaptTestPlugins(roles.Management, roles.Supervision))
-	v, err := cfg.EnsureVault(cfg.Resources, root, "orchard", false)
+	ensure, err := cfg.OpenEnsureRegistered(cfg.Resources)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := ensure.Execute(root, "orchard", false)
 	if err != nil {
 		t.Fatal(err)
 	}

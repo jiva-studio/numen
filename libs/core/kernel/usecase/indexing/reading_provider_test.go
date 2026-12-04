@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/embedchunks"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/fitindex"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
 
@@ -19,7 +18,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
@@ -40,7 +38,7 @@ func TestWorker(t *testing.T) {
 		read := func(
 			ctx context.Context, source searchsourceport.Source, v domain.Vault, rebuild bool,
 		) (indexing.ReadWholeVault, error) {
-			if err := fitindex.New(db.VectorIndex(), nil, rebuild).Execute(ctx, source); err != nil {
+			if err := indexing.NewFitIndex(db.VectorIndex(), nil, rebuild).Execute(ctx, source); err != nil {
 				return indexing.ReadWholeVault{}, err
 			}
 			return createReadWholeVault(db, &walks, ledger, source, v, rebuild)
@@ -64,15 +62,11 @@ func createReadWholeVault(
 		Now: testsupport.GetMachine(), Ledger: ledger,
 	})
 	refresh.Force = true
-	findUnreadable := func(ctx context.Context, v domain.Vault, paths []string) ([]string, error) {
-		result, err := refresh.Execute(ctx, v, paths)
-		return result.Unreadable, err
-	}
 	cutter := chunking.NewCutNotes(0)
 	texts := indexing.NewHandlingIndex(indexing.NewIndex(indexing.IndexDeps{
 		Readers: readers, Sources: db.Sources(), Records: db.Sources(), Backlog: db.Sources(), Lookup: db.Sources(),
 		Sizes: cutter.Sizes, Legibility: cutter.Legibility, ShouldRebuildIndex: rebuild,
-	}), nil, file.NewReadNoteAgain(findUnreadable).Execute)
+	}), nil, indexing.NewReadNoteAgain(refresh).Execute)
 	store, err := derivedfile.OpenDerived(v.Path, vaultconfig.Options{}, "core")
 	if err != nil {
 		return indexing.ReadWholeVault{}, err
