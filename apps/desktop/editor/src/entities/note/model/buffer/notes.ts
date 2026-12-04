@@ -110,7 +110,7 @@ function applyTabTransition(
   for (const effect of next.effects) executeEffect(context, id, effect)
 
   const isKeptOpen = next.effects.some((effect) => effect.kind === 'keepOpen')
-  const isWriting = next.effects.some((effect) => effect.kind === 'write')
+  const isWriting = next.tab.pendingWrite !== null
   if (isKeptOpen && !isWriting) answerClosing(context, id, false)
 
   if (next.tab.pendingWrite === null) context.queue.resolveFlush(id)
