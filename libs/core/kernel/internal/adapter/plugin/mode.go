@@ -7,7 +7,6 @@ import "sync"
 type Mode struct {
 	mu        sync.RWMutex
 	isSafe    bool
-	isClosed  bool
 	closedCh  chan struct{}
 	vaultPath string
 }
@@ -26,9 +25,12 @@ func (m *Mode) IsSafeMode() bool {
 
 // IsClosed reports whether the host is shut down.
 func (m *Mode) IsClosed() bool {
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-	return m.isClosed
+	select {
+	case <-m.closedCh:
+		return true
+	default:
+		return false
+	}
 }
 
 // GetClosedChan returns a channel closed when the host shuts down.
@@ -59,8 +61,7 @@ func (m *Mode) setSafe(enabled bool) {
 func (m *Mode) close() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if !m.isClosed {
+	if !m.IsClosed() {
 		close(m.closedCh)
 	}
-	m.isClosed = true
 }

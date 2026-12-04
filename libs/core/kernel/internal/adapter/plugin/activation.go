@@ -224,32 +224,6 @@ func (a *Activation) prepareSupervisor(pluginID string) (manifest.DiscoveredPlug
 	return p, sup, nil
 }
 
-func (a *Activation) awaitActivation(
-	ctx context.Context, pluginID string, sup *lifecycle.Supervisor, lease lifecycle.Lease,
-) (transport.Endpoint, bool, error) {
-	waitCh := sup.GetActivatingChan()
-	start := a.starts.join(waitCh)
-	select {
-	case <-ctx.Done():
-		a.starts.leave(waitCh, false)
-		return supervision.CreateNoEndpoint(), false, ctx.Err()
-	case <-waitCh:
-	}
-
-	endpoint, ok := a.sups.AcquireRunning(pluginID, sup, lease, a.clock.Now())
-	a.starts.leave(waitCh, ok)
-	if ok {
-		return endpoint, true, nil
-	}
-	if a.starts.isCanceled(start) {
-		return supervision.CreateNoEndpoint(), false, nil
-	}
-	if err := sup.GetActivationError(); err != nil {
-		return supervision.CreateNoEndpoint(), false, err
-	}
-	return supervision.CreateNoEndpoint(), false, nil
-}
-
 func (a *Activation) settlePluginInState(
 	ctx context.Context,
 	pluginID string,
@@ -262,7 +236,9 @@ func (a *Activation) settlePluginInState(
 		err := sup.WaitWhileDeactivating(ctx)
 		return supervision.CreateNoEndpoint(), err != nil, err
 	case lifecycle.StateActivating:
-		endpoint, ready, err := a.awaitActivation(ctx, pluginID, sup, lease)
+		endpoint, ready, err := a.starts.await(ctx, sup, func() (transport.Endpoint, bool) {
+			return a.sups.AcquireRunning(pluginID, sup, lease, a.clock.Now())
+		})
 		return endpoint, ready || err != nil, err
 	default:
 		if err := sup.Teardown(ctx, 0, nil); err != nil && !errors.Is(err, lifecycle.ErrProcessNotRunning) {
@@ -326,7 +302,10 @@ func (a *Activation) ensureActiveDuringDiscovery(
 		a.scan.releaseStart()
 		return endpoint, err
 	}
-	return a.runActivation(ctx, *start, lease)
+	run := func(startCtx context.Context) (transport.Endpoint, func(), error) {
+		return a.startProcess(startCtx, start.plugin, start.sup, lease)
+	}
+	return a.starts.run(ctx, start.sup.GetActivatingChan(), a.mode.GetClosedChan(), run, a.scan.releaseStart)
 }
 
 type claimedStart struct {
@@ -358,76 +337,31 @@ func (a *Activation) claimActivation(
 			sup.SetDormant(errHostClosed)
 			return nil, supervision.CreateNoEndpoint(), errHostClosed
 		}
+		if err := ctx.Err(); err != nil {
+			a.failures.FailActivation(ctx, p.Manifest.ID, p.Manifest.Name, sup, err)
+			return nil, supervision.CreateNoEndpoint(), err
+		}
 
 		return &claimedStart{plugin: p, sup: sup}, supervision.CreateNoEndpoint(), nil
 	}
 }
 
-type startResult struct {
-	endpoint transport.Endpoint
-	err      error
-}
-
-func (a *Activation) runActivation(ctx context.Context, start claimedStart, lease lifecycle.Lease) (transport.Endpoint, error) {
-	p, sup := start.plugin, start.sup
-	if err := ctx.Err(); err != nil {
-		a.failures.FailActivation(ctx, p.Manifest.ID, p.Manifest.Name, sup, err)
-		a.scan.releaseStart()
-		return supervision.CreateNoEndpoint(), err
-	}
-	key := sup.GetActivatingChan()
-	startCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
-	a.starts.begin(key, cancel)
-	result := make(chan startResult, 1)
-	go func() {
-		defer a.scan.releaseStart()
-		defer cancel()
-		go cancelOnClose(startCtx, cancel, a.mode.GetClosedChan())
-		endpoint, err := a.startProcess(startCtx, p, sup, lease)
-		var releaseStarter func()
-		if err == nil {
-			releaseStarter = func() { a.sups.Release(p.Manifest.ID, endpoint.Token, lease, a.clock.Now()) }
-		}
-		a.starts.finish(key, releaseStarter)
-		result <- startResult{endpoint: endpoint, err: err}
-	}()
-
-	select {
-	case r := <-result:
-		a.starts.leave(key, false)
-		return r.endpoint, r.err
-	case <-ctx.Done():
-		if a.starts.abandon(key) {
-			<-result
-		}
-		return supervision.CreateNoEndpoint(), ctx.Err()
-	}
-}
-
-func cancelOnClose(ctx context.Context, cancel context.CancelFunc, closed <-chan struct{}) {
-	select {
-	case <-closed:
-		cancel()
-	case <-ctx.Done():
-	}
-}
-
 func (a *Activation) startProcess(
 	ctx context.Context, p manifest.DiscoveredPlugin, sup *lifecycle.Supervisor, lease lifecycle.Lease,
-) (transport.Endpoint, error) {
+) (transport.Endpoint, func(), error) {
 	launch := a.set.getLaunch(p)
 	launch.Lease = lease
 	endpoint, err := a.processes.Start(ctx, launch, sup)
 	if err != nil {
 		a.failures.FailActivation(ctx, p.Manifest.ID, p.Manifest.Name, sup, err)
-		return endpoint, err
+		return endpoint, nil, err
 	}
 	a.config.awaitFirstConfigure(p.Manifest.ID)
 	a.failures.Clear(p.Manifest.ID, sup)
 	if err := a.config.configureActivated(ctx, p.Manifest.ID); err != nil {
 		a.sups.Release(p.Manifest.ID, endpoint.Token, lease, a.clock.Now())
-		return supervision.CreateNoEndpoint(), err
+		return supervision.CreateNoEndpoint(), nil, err
 	}
 	a.reportStart(p.Manifest.ID)
-	return endpoint, nil
+	return endpoint, func() { a.sups.Release(p.Manifest.ID, endpoint.Token, lease, a.clock.Now()) }, nil
 }

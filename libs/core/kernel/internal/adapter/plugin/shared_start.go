@@ -3,6 +3,10 @@ package plugin
 import (
 	"context"
 	"sync"
+
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
 )
 
 // sharedStarts counts the callers that wait for each start of a plugin process, by the channel the supervisor
@@ -124,4 +128,75 @@ func (start *sharedStart) getRelease() func() {
 		return start.releaseStarter
 	}
 	return nil
+}
+
+type startResult struct {
+	endpoint transport.Endpoint
+	err      error
+}
+
+// run runs start on a context of its own that the shutdown of the host also cancels, as the first caller that waits
+// for it. releaseHold is called once start ends.
+func (s *sharedStarts) run(
+	ctx context.Context, key, closed <-chan struct{},
+	start func(ctx context.Context) (transport.Endpoint, func(), error), releaseHold func(),
+) (transport.Endpoint, error) {
+	startCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	s.begin(key, cancel)
+	result := make(chan startResult, 1)
+	go func() {
+		defer releaseHold()
+		defer cancel()
+		go cancelOnClose(startCtx, cancel, closed)
+		endpoint, releaseStarter, err := start(startCtx)
+		s.finish(key, releaseStarter)
+		result <- startResult{endpoint: endpoint, err: err}
+	}()
+
+	select {
+	case r := <-result:
+		s.leave(key, false)
+		return r.endpoint, r.err
+	case <-ctx.Done():
+		if s.abandon(key) {
+			<-result
+		}
+		return supervision.CreateNoEndpoint(), ctx.Err()
+	}
+}
+
+func cancelOnClose(ctx context.Context, cancel context.CancelFunc, closed <-chan struct{}) {
+	select {
+	case <-closed:
+		cancel()
+	case <-ctx.Done():
+	}
+}
+
+// await waits for the start of the plugin under sup that another caller runs and takes the plugin with acquire once
+// the start ends. A start canceled because no caller waited for it any longer ends with no endpoint and no error.
+func (s *sharedStarts) await(
+	ctx context.Context, sup *lifecycle.Supervisor, acquire func() (transport.Endpoint, bool),
+) (transport.Endpoint, bool, error) {
+	waitCh := sup.GetActivatingChan()
+	start := s.join(waitCh)
+	select {
+	case <-ctx.Done():
+		s.leave(waitCh, false)
+		return supervision.CreateNoEndpoint(), false, ctx.Err()
+	case <-waitCh:
+	}
+
+	endpoint, ok := acquire()
+	s.leave(waitCh, ok)
+	if ok {
+		return endpoint, true, nil
+	}
+	if s.isCanceled(start) {
+		return supervision.CreateNoEndpoint(), false, nil
+	}
+	if err := sup.GetActivationError(); err != nil {
+		return supervision.CreateNoEndpoint(), false, err
+	}
+	return supervision.CreateNoEndpoint(), false, nil
 }
