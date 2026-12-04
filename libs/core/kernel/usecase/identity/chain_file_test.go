@@ -15,7 +15,7 @@ func TestCreateIdentity_KeepsTheChainInTheFileAndOnlyTheSmallRecordInTheKeyStore
 	t.Parallel()
 	device := newLinkDevice("Laptop", newClock())
 	device.createAccount(t)
-	if got := len(device.readChain(t).ListDevices()); got != 1 {
+	if got := len(device.readChain(t).GetRoster().ListActive()); got != 1 {
 		t.Errorf("the chain file lists %d devices, want 1", got)
 	}
 	raw, err := base64.RawURLEncoding.DecodeString(device.keys.snapshot()[keyName])

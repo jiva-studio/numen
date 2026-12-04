@@ -43,7 +43,7 @@ func TestMakeIdentity_ListsTheComputersInTheChain(t *testing.T) {
 	if got := made.first.Len(); got != 2 {
 		t.Errorf("the chain of the first sign-in has %d entries, want 2", got)
 	}
-	if got := len(made.chain.ListDevices()); got != len(getComputerNames()) {
+	if got := len(made.chain.GetRoster().ListActive()); got != len(getComputerNames()) {
 		t.Errorf("the chain lists %d devices, want %d", got, len(getComputerNames()))
 	}
 	if err := made.chain.VerifyAt(now); err != nil {

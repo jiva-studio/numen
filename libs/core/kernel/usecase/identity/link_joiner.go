@@ -32,7 +32,7 @@ func receiveGrantLocked(store *linkStore, link *pendingLink, now time.Time, body
 
 func readGrant(link *pendingLink, now time.Time, wrappedBytes, chainBytes []byte) bool {
 	chain, err := identitylib.ParseChain(chainBytes)
-	if err != nil || chain.VerifyAt(now) != nil || !chain.IsActiveDevice(link.record.Device.SignerKey()) {
+	if err != nil || chain.VerifyAt(now) != nil || !chain.GetRoster().IsActive(link.record.Device.SignerKey()) {
 		return false
 	}
 	wrapped, err := identitylib.ParseWrappedAccountKeys(wrappedBytes)
@@ -43,7 +43,7 @@ func readGrant(link *pendingLink, now time.Time, wrappedBytes, chainBytes []byte
 	if err != nil {
 		return false
 	}
-	if _, err := chain.OpenKeyHistory(account); err != nil {
+	if _, err := chain.GetKeyHistory().Open(account); err != nil {
 		return false
 	}
 	link.record.Wrapped, link.chain = wrapped, chain

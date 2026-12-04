@@ -277,7 +277,7 @@ func TestCompleteRestore_JoinsTheAccountOfAnotherDeviceAndKeepsItsKeys(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	devices := chain.ListDevices()
+	devices := chain.GetRoster().ListActive()
 	if !chain.IsExtensionOf(firstChain) || len(devices) != 2 || !bytes.Equal(devices[1].Public.Sign, pending.DeviceSignKey) {
 		t.Errorf("devices = %d, want the chain of the first device extended by the pending device", len(devices))
 	}
@@ -346,8 +346,8 @@ func TestCompleteRestore_WithNoChainMakesANewIdentityOfTheWords(t *testing.T) {
 		t.Errorf("identity = %+v after %d writes, want the account of the words from one write", got, k.keys.setCalled)
 	}
 	chain, err := identitylib.ParseChain(k.getChain(t))
-	if err != nil || len(chain.ListDevices()) != 1 {
-		t.Errorf("chain = %v with error %v, want a genesis and one device", chain.ListDevices(), err)
+	if err != nil || len(chain.GetRoster().ListActive()) != 1 {
+		t.Errorf("chain = %v with error %v, want a genesis and one device", chain.GetRoster().ListActive(), err)
 	}
 	sealed, err := k.seal.Execute(t.Context(), syncPlugin, []byte(sealContext), []byte("milk"))
 	if err != nil {

@@ -191,14 +191,14 @@ func (s *revokeSetup) addDevice(t *testing.T, by identitylib.Signer) []byte {
 func TestAPluginPublishesTheChainOfARevokeAndTheCoreKeepsItOnceTheServerAcceptedIt(t *testing.T) {
 	s := newRevokeSetup(t)
 	pending := s.getPendingChain(t)
-	if !pending.GetIsPending() || s.readChain(t, pending.GetChain()).IsActiveDevice(s.phone.Public().Sign) {
+	if !pending.GetIsPending() || s.readChain(t, pending.GetChain()).GetRoster().IsActive(s.phone.Public().Sign) {
 		t.Fatalf("pending = %v, want a chain that revokes the phone", pending)
 	}
 	stored, err := s.chains.Read(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !s.readChain(t, stored).IsActiveDevice(s.phone.Public().Sign) {
+	if !s.readChain(t, stored).GetRoster().IsActive(s.phone.Public().Sign) {
 		t.Fatal("the core kept the revoke before the server accepted it")
 	}
 
@@ -210,7 +210,7 @@ func TestAPluginPublishesTheChainOfARevokeAndTheCoreKeepsItOnceTheServerAccepted
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.readChain(t, stored).IsActiveDevice(s.phone.Public().Sign) || s.getPendingChain(t).GetIsPending() {
+	if s.readChain(t, stored).GetRoster().IsActive(s.phone.Public().Sign) || s.getPendingChain(t).GetIsPending() {
 		t.Error("after the answer the phone is still active or the chain is still pending")
 	}
 }
@@ -225,10 +225,10 @@ func TestAStaleRevokeIsBuiltAgainOnTheChainOfTheServerWhenAnotherDeviceAddedADev
 
 	pending := s.getPendingChain(t)
 	rebuilt := s.readChain(t, pending.GetChain())
-	if !pending.GetIsPending() || rebuilt.Len() <= s.readChain(t, head).Len() || rebuilt.IsActiveDevice(s.phone.Public().Sign) {
+	if !pending.GetIsPending() || rebuilt.Len() <= s.readChain(t, head).Len() || rebuilt.GetRoster().IsActive(s.phone.Public().Sign) {
 		t.Errorf("pending = %v, want the chain of the server with the revoke of the phone on it", pending)
 	}
-	if got := len(rebuilt.ListDevices()); got != 2 {
+	if got := len(rebuilt.GetRoster().ListActive()); got != 2 {
 		t.Errorf("the rebuilt chain has %d active devices, want this device and the added one", got)
 	}
 }
@@ -249,7 +249,7 @@ func TestARevokeIsEndedWithoutAnErrorWhenTheRevokedDeviceAddedADeviceMeanwhile(t
 		t.Fatal(err)
 	}
 	kept := s.readChain(t, stored)
-	if !kept.IsActiveDevice(s.phone.Public().Sign) || kept.Len() != s.readChain(t, head).Len() {
+	if !kept.GetRoster().IsActive(s.phone.Public().Sign) || kept.Len() != s.readChain(t, head).Len() {
 		t.Error("the core must hold the chain of the server with the phone still active")
 	}
 }
@@ -285,7 +285,7 @@ func TestAPluginSendsTheBoundariesOfARevokeAndTheCorePublishesTheRevokeSignedWit
 	if err != nil {
 		t.Fatalf("PutRevokeBoundaries() = %v", err)
 	}
-	boundaries, revoked := s.readChain(t, answer.GetChain()).GetBoundaries(s.phone.Public().Sign)
+	boundaries, revoked := s.readChain(t, answer.GetChain()).GetRoster().GetBoundaries(s.phone.Public().Sign)
 	if !revoked || len(boundaries) != 1 || boundaries[0].Version != 3 || boundaries[0].Hash != [32]byte(bytes.Repeat([]byte{3}, 32)) {
 		t.Errorf("boundaries = %+v (revoked %v), want the catalog at version 3", boundaries, revoked)
 	}

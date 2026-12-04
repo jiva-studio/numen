@@ -203,7 +203,7 @@ func toPublicIdentity(record fakeIdentity) account.PublicIdentity {
 		DeviceFingerprint:  device.Fingerprint().String(),
 		DeviceSignKey:      device.Sign,
 		Chain:              record.Chain.Bytes(),
-		KeyEpoch:           record.Chain.Epoch(),
+		KeyEpoch:           record.Chain.GetKeyHistory().Epoch(),
 		ChainLength:        uint32(record.Chain.Len()),
 		IsRevoked:          isRevoked(record),
 	}
@@ -257,7 +257,7 @@ type fakeIdentity struct {
 }
 
 func isRevoked(record fakeIdentity) bool {
-	return slices.ContainsFunc(record.Chain.ListRevokedDevices(), func(device identity.Device) bool {
+	return slices.ContainsFunc(record.Chain.GetRoster().ListRevoked(), func(device identity.Device) bool {
 		return bytes.Equal(device.Public.Sign, record.Device.SignerKey())
 	})
 }

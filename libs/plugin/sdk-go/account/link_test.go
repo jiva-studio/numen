@@ -132,7 +132,7 @@ func TestRevokeBoundaries_ReturnsThePendingRevokeSignedWithTheBoundaries(t *test
 	if err != nil {
 		t.Fatal(err)
 	}
-	boundaries, revoked := chain.GetBoundaries(phone.Sign)
+	boundaries, revoked := chain.GetRoster().GetBoundaries(phone.Sign)
 	if !revoked || len(boundaries) != 2 || boundaries[0].Version != 7 || boundaries[1].Version != 2 || boundaries[1].Hash != share.Hash {
 		t.Errorf("boundaries = %+v (revoked %v), want the catalog at 7 and the share at 2", boundaries, revoked)
 	}

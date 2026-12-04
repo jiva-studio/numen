@@ -13,5 +13,5 @@ func (c Chain) FindFork(other Chain) (Fork, bool) {
 		return Fork{}, false
 	}
 	at := c.getForkIndex(other)
-	return Fork{ID: hashEntry(c.entries[at]), Voided: len(other.entries) - at}, true
+	return Fork{ID: c.entries.getHash(at), Voided: len(other.entries) - at}, true
 }

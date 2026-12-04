@@ -55,7 +55,7 @@ func TestMakeIdentity_SetsDeviceTitlesAndMinuteSpacedTimestamps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	devices := made.chain.ListDevices()
+	devices := made.chain.GetRoster().ListActive()
 	wantNames := []string{"First computer", "Second computer", "Third computer"}
 	wantTimes := []time.Time{
 		now.Add(-3 * time.Minute),

@@ -134,7 +134,7 @@ func TestGetPublicIdentity_ReportsTheSignedChainThatContainsTheDeviceKey(t *test
 	if len(public.DeviceSignKey) != ed25519.PublicKeySize {
 		t.Fatalf("device sign key has %d bytes, want 32", len(public.DeviceSignKey))
 	}
-	devices := chain.ListDevices()
+	devices := chain.GetRoster().ListActive()
 	if len(devices) != 1 || string(devices[0].Public.Sign) != string(public.DeviceSignKey) {
 		t.Errorf("devices of the chain = %+v, want the device of the sign key", devices)
 	}

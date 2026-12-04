@@ -32,7 +32,7 @@ func fillChain(tb testing.TB) (fullChain, error) {
 		if err != nil {
 			return fullChain{recovery: a.recovery, chain: chain, keys: keys, device: signer}, err
 		}
-		guest := next.ListDevices()[len(next.ListDevices())-1].Public.Sign
+		guest := next.GetRoster().ListActive()[len(next.GetRoster().ListActive())-1].Public.Sign
 		revoked, nextKeys, err := next.RevokeDevice(signer, keys, guest, nil, rand.Reader, at)
 		if err != nil {
 			return fullChain{recovery: a.recovery, chain: chain, keys: keys, device: signer}, err
@@ -72,7 +72,7 @@ func TestChain_RecoveryKeyRemovesTheDeviceThatFilledTheChain(t *testing.T) {
 	if err != nil {
 		t.Fatalf("a revoke signed by the recovery key does not fit: %v", err)
 	}
-	if revoked.IsActiveDevice(full.device.Public().Sign) {
+	if revoked.GetRoster().IsActive(full.device.Public().Sign) {
 		t.Error("the device that filled the chain is still active")
 	}
 	if _, _, err := revoked.RotateKeys(full.recovery, keys, rand.Reader, at.Add(time.Hour)); err != nil {

@@ -744,7 +744,7 @@ func TestAdopt_SightingsFreshClampingReadErrorAndWriteRetry(t *testing.T) {
 		if len(h.reported) != 0 {
 			t.Fatalf("expected no notice for old entry on fresh sightings, got %+v", h.reported)
 		}
-		additions := fx.chain.ListDeviceAdditions()
+		additions := fx.chain.GetRoster().ListDeviceAdditions()
 		idHex := hex.EncodeToString(additions[0].ID[:])
 		if sightings.stored[idHex] != additions[0].At.Unix() {
 			t.Fatalf("stored sighting = %d, want signer time %d", sightings.stored[idHex], additions[0].At.Unix())
@@ -783,7 +783,7 @@ func TestAdopt_SightingsFreshClampingReadErrorAndWriteRetry(t *testing.T) {
 		if _, err := uc.Execute(ctx); err != nil {
 			t.Fatal(err)
 		}
-		additions := fx.chain.ListDeviceAdditions()
+		additions := fx.chain.GetRoster().ListDeviceAdditions()
 		idHex := hex.EncodeToString(additions[0].ID[:])
 		if sightings.stored[idHex] != clock.now.Unix() {
 			t.Fatalf("stored sighting = %d, want clamped now %d", sightings.stored[idHex], clock.now.Unix())
@@ -814,7 +814,7 @@ func TestAdopt_SightingsFreshClampingReadErrorAndWriteRetry(t *testing.T) {
 		if _, err := uc.Execute(ctx); err != nil {
 			t.Fatal(err)
 		}
-		additions := fx.chain.ListDeviceAdditions()
+		additions := fx.chain.GetRoster().ListDeviceAdditions()
 		idHex := hex.EncodeToString(additions[0].ID[:])
 		if sightings.stored[idHex] != clock.now.Unix() {
 			t.Fatalf("stored sighting = %d, want now %d when read failed", sightings.stored[idHex], clock.now.Unix())

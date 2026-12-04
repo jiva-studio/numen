@@ -20,17 +20,12 @@ func (c Chain) GetMark() Mark {
 	if len(c.entries) == 0 {
 		return Mark{}
 	}
-	return c.getMarkAt(len(c.entries))
-}
-
-func (c Chain) getMarkAt(length int) Mark {
-	head := hashEntry(c.entries[length-1])
-	return Mark{Length: length, Head: [markHeadSize]byte(head[:markHeadSize])}
+	return c.entries.getMark(len(c.entries))
 }
 
 // HasMark reports whether the chain has at least m.Length entries and its entry at that length ends with the head of the mark.
 func (c Chain) HasMark(m Mark) bool {
-	return m.Length >= 1 && len(c.entries) >= m.Length && c.getMarkAt(m.Length) == m
+	return m.Length >= 1 && len(c.entries) >= m.Length && c.entries.getMark(m.Length) == m
 }
 
 // String returns the length and the head in hex, as "7-3FA912C077B13FA912C077B13FA912C0".

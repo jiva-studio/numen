@@ -219,7 +219,7 @@ func (r *fakeRevoke) sign(boundaries []identity.LogPosition) error {
 	if err != nil {
 		return err
 	}
-	wrapped, ok := revoked.GetWrappedFor(before.Device.SignerKey())
+	wrapped, ok := revoked.GetKeyHistory().GetWrappedFor(before.Device.SignerKey())
 	if !ok {
 		return errors.New("the revoke holds no keys for the host")
 	}
@@ -348,7 +348,7 @@ func (s *service) AdoptChain(_ context.Context, req *connect.Request[v1.AdoptCha
 	if err != nil || (!chain.IsExtensionOf(f.record.Chain) && !chain.IsPreferredOver(f.record.Chain)) {
 		return nil, refuse(connect.CodeInvalidArgument, "INVALID_CHAIN")
 	}
-	if wrapped, ok := chain.GetWrappedFor(f.record.Device.SignerKey()); ok && chain.Epoch() > f.record.Chain.Epoch() {
+	if wrapped, ok := chain.GetKeyHistory().GetWrappedFor(f.record.Device.SignerKey()); ok && chain.GetKeyHistory().Epoch() > f.record.Chain.GetKeyHistory().Epoch() {
 		f.record.Wrapped = wrapped
 	}
 	f.record.Chain = chain

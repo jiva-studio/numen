@@ -29,7 +29,7 @@ func rotateWithRecoveryWords(tb testing.TB, base identitylib.Chain) identitylib.
 	if err != nil {
 		tb.Fatal(err)
 	}
-	current, err := recovery.UnwrapAccountKeys(base.WrappedForRecovery())
+	current, err := recovery.UnwrapAccountKeys(base.GetKeyHistory().WrappedForRecovery())
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -63,8 +63,8 @@ func TestAdoptChain_KeepsAUsableIdentityWhenTheChainWriteFails(t *testing.T) {
 	if err := device.adopt().Execute(t.Context(), rotated.Bytes()); err != nil {
 		t.Fatalf("second AdoptChain() = %v", err)
 	}
-	if adopted, err := device.get().Execute(t.Context()); err != nil || adopted.KeyEpoch != rotated.Epoch() {
-		t.Errorf("GetIdentity() after the second adoption = %+v, %v, want key epoch %d", adopted, err, rotated.Epoch())
+	if adopted, err := device.get().Execute(t.Context()); err != nil || adopted.KeyEpoch != rotated.GetKeyHistory().Epoch() {
+		t.Errorf("GetIdentity() after the second adoption = %+v, %v, want key epoch %d", adopted, err, rotated.GetKeyHistory().Epoch())
 	}
 }
 
@@ -78,8 +78,8 @@ func TestGetIdentity_UpdatesTheRecordKeysToTheNewerChain(t *testing.T) {
 	}
 
 	loaded, err := device.get().Execute(t.Context())
-	if err != nil || loaded.KeyEpoch != rotated.Epoch() {
-		t.Fatalf("GetIdentity() with the rotated chain and the record of before = %+v, %v, want key epoch %d", loaded, err, rotated.Epoch())
+	if err != nil || loaded.KeyEpoch != rotated.GetKeyHistory().Epoch() {
+		t.Fatalf("GetIdentity() with the rotated chain and the record of before = %+v, %v, want key epoch %d", loaded, err, rotated.GetKeyHistory().Epoch())
 	}
 	if _, err := device.seal().Execute(t.Context(), "md.numen.tools.sync", []byte("c"), []byte("milk")); err != nil {
 		t.Errorf("SealData() after the interrupted adoption = %v, want the keys of the rotated chain", err)

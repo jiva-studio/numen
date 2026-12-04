@@ -24,7 +24,7 @@ func NewState(record Record, chain Chain) (State, error) {
 	if err := chain.Verify(); err != nil {
 		return State{}, err
 	}
-	status, err := getStatus(chain, record.Device)
+	status, err := getStatus(chain.GetRoster(), record.Device)
 	if err != nil {
 		return State{}, err
 	}
@@ -39,18 +39,18 @@ func checkAccount(record Record, chain Chain) error {
 	if err != nil {
 		return fmt.Errorf("%w: the wrapped account keys do not open for the device: %w", ErrMalformed, err)
 	}
-	if !chain.HasAccountBoxKey(opened.BoxPublicKey()) {
+	if !chain.GetKeyHistory().HasAccountBoxKey(opened.BoxPublicKey()) {
 		return fmt.Errorf("%w: the wrapped account keys are not the account of the chain", ErrMalformed)
 	}
 	return nil
 }
 
-func getStatus(chain Chain, device DeviceKey) (Status, error) {
+func getStatus(roster Roster, device DeviceKey) (Status, error) {
 	sign := device.SignerKey()
 	switch {
-	case chain.IsActiveDevice(sign):
+	case roster.IsActive(sign):
 		return StatusActive, nil
-	case chain.IsKnownDevice(sign):
+	case roster.IsKnown(sign):
 		return StatusRevoked, nil
 	default:
 		return 0, fmt.Errorf("%w: the device of the record is not in its chain", ErrMalformed)
@@ -75,7 +75,7 @@ func (s State) adopt(next Chain, verify func() error) (State, error) {
 	if isFork && !next.IsPreferredOver(s.Chain) {
 		return State{}, ErrNotExtension
 	}
-	status, err := getStatus(next, s.Record.Device)
+	status, err := getStatus(next.GetRoster(), s.Record.Device)
 	switch {
 	case isFork && err != nil:
 		return State{}, fmt.Errorf("%w: %w", ErrDeviceVoided, err)
@@ -97,11 +97,11 @@ func (s State) takeKeys(next Chain, isFork bool) (Record, error) {
 	if isFork {
 		shared = next.getForkIndex(s.Chain)
 	}
-	isNew := next.getKeyIndex(sign) >= shared
-	if !isNew && s.Chain.getKeyIndex(sign) < shared {
+	isNew := next.GetKeyHistory().getKeyIndex(sign) >= shared
+	if !isNew && s.Chain.GetKeyHistory().getKeyIndex(sign) < shared {
 		return s.Record, nil
 	}
-	wrapped, ok := next.GetWrappedFor(sign)
+	wrapped, ok := next.GetKeyHistory().GetWrappedFor(sign)
 	if !ok {
 		return Record{}, fmt.Errorf("%w: the chain holds no keys for this device", ErrUnwrap)
 	}
@@ -111,7 +111,7 @@ func (s State) takeKeys(next Chain, isFork bool) (Record, error) {
 	if err != nil {
 		return Record{}, fmt.Errorf("%w: %w", ErrWrapMismatch, err)
 	}
-	if _, err := next.OpenKeyHistory(keys); err != nil {
+	if _, err := next.GetKeyHistory().Open(keys); err != nil {
 		return Record{}, fmt.Errorf("%w: %w", ErrWrapMismatch, err)
 	}
 	return record, nil
@@ -119,7 +119,9 @@ func (s State) takeKeys(next Chain, isFork bool) (Record, error) {
 
 // KeyEpoch returns the epoch of the account keys this device holds: the epoch of the chain for an active device, the last
 // epoch it was given for a revoked one.
-func (s State) KeyEpoch() uint32 { return s.Chain.getKeyEpoch(s.Record.Device.SignerKey()) }
+func (s State) KeyEpoch() uint32 {
+	return s.Chain.GetKeyHistory().getKeyEpoch(s.Record.Device.SignerKey())
+}
 
 // OpenAccountKeys unwraps the account keys of the record and loads the key encryption key of every epoch before theirs.
 func (s State) OpenAccountKeys() (AccountKeys, error) {
@@ -127,5 +129,5 @@ func (s State) OpenAccountKeys() (AccountKeys, error) {
 	if err != nil {
 		return AccountKeys{}, err
 	}
-	return s.Chain.openHistoryFrom(keys, s.KeyEpoch())
+	return s.Chain.GetKeyHistory().openFrom(keys, s.KeyEpoch())
 }

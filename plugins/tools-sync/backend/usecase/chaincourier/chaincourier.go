@@ -108,7 +108,7 @@ func (u *Publish) prepare(ctx context.Context, pending []byte) ([]byte, error) {
 		return pending, err
 	}
 	var revoked [][]byte
-	for _, device := range chain.GetRevokedSince(prefix) {
+	for _, device := range chain.GetRoster().GetRevokedSince(prefix) {
 		revoked = append(revoked, device)
 	}
 	if err := u.deps.Endorse.Execute(ctx, revoked); err != nil {
@@ -237,10 +237,10 @@ func (u *Adopt) recordSightings(ctx context.Context, chain identity.Chain, now t
 
 func listEntries(chain identity.Chain) map[string]time.Time {
 	found := map[string]time.Time{}
-	for _, revocation := range chain.ListDeviceRevocations() {
+	for _, revocation := range chain.GetRoster().ListDeviceRevocations() {
 		found[hex.EncodeToString(revocation.ID[:])] = revocation.At
 	}
-	for _, addition := range chain.ListDeviceAdditions() {
+	for _, addition := range chain.GetRoster().ListDeviceAdditions() {
 		found[hex.EncodeToString(addition.ID[:])] = addition.At
 	}
 	return found
@@ -248,13 +248,13 @@ func listEntries(chain identity.Chain) map[string]time.Time {
 
 func listNotices(chain identity.Chain, own []byte, now time.Time, seen map[string]int64) []string {
 	var found []string
-	for _, revocation := range chain.ListDeviceRevocations() {
+	for _, revocation := range chain.GetRoster().ListDeviceRevocations() {
 		at, isRecent := getSightingAt(seen, revocation.ID, now)
 		if !bytes.Equal(revocation.By, own) && isRecent {
 			found = append(found, getRevokedNotice(at))
 		}
 	}
-	for _, addition := range chain.ListDeviceAdditions() {
+	for _, addition := range chain.GetRoster().ListDeviceAdditions() {
 		at, isRecent := getSightingAt(seen, addition.ID, now)
 		if !bytes.Equal(addition.By, own) && !bytes.Equal(addition.Device, own) && isRecent {
 			found = append(found, getAddedNotice(at))

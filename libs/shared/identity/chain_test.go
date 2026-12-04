@@ -79,15 +79,15 @@ func TestNewChain_StartsWithTheAccountGenesis(t *testing.T) {
 	if !bytes.Equal(root.Sign, want.Sign) || root.Box != want.Box {
 		t.Error("Root() is not the recovery public key")
 	}
-	if a.chain.AccountBoxKey() != a.keys.BoxPublicKey() {
+	if a.chain.GetKeyHistory().AccountBoxKey() != a.keys.BoxPublicKey() {
 		t.Error("AccountBoxKey() is not the account box key")
 	}
-	opened, err := a.recovery.UnwrapAccountKeys(a.chain.WrappedForRecovery())
+	opened, err := a.recovery.UnwrapAccountKeys(a.chain.GetKeyHistory().WrappedForRecovery())
 	if err != nil || opened.BoxPublicKey() != a.keys.BoxPublicKey() {
 		t.Errorf("the genesis keys do not open with the recovery key: %v", err)
 	}
-	if len(a.chain.ListDevices()) != 0 {
-		t.Errorf("a new chain lists devices: %v", a.chain.ListDevices())
+	if len(a.chain.GetRoster().ListActive()) != 0 {
+		t.Errorf("a new chain lists devices: %v", a.chain.GetRoster().ListActive())
 	}
 }
 
@@ -100,14 +100,14 @@ func TestAppendDevice_ListsTheDeviceWithItsNameAndTime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	devices := chain.ListDevices()
+	devices := chain.GetRoster().ListActive()
 	if len(devices) != 1 || devices[0].Name != "Laptop" || !bytes.Equal(devices[0].Public.Sign, device.Public().Sign) {
 		t.Fatalf("ListDevices() = %+v", devices)
 	}
 	if want := epoch().Add(time.Second); !devices[0].AddedAt.Equal(want) {
 		t.Errorf("AddedAt = %v, want %v (whole seconds)", devices[0].AddedAt, want)
 	}
-	if len(a.chain.ListDevices()) != 0 {
+	if len(a.chain.GetRoster().ListActive()) != 0 {
 		t.Error("AppendDevice changed the chain it was called on")
 	}
 }
@@ -124,8 +124,8 @@ func TestAppendDevice_AcceptsADeviceAddedBeforeAsSigner(t *testing.T) {
 	if err != nil {
 		t.Fatalf("an entry signed by an added device: %v", err)
 	}
-	if len(chain.ListDevices()) != 2 {
-		t.Errorf("ListDevices() = %+v", chain.ListDevices())
+	if len(chain.GetRoster().ListActive()) != 2 {
+		t.Errorf("ListDevices() = %+v", chain.GetRoster().ListActive())
 	}
 }
 
@@ -187,8 +187,8 @@ func TestParseChain_RoundTrip(t *testing.T) {
 	if !bytes.Equal(parsed.Bytes(), chain.Bytes()) {
 		t.Error("the parsed chain writes other bytes")
 	}
-	if len(parsed.ListDevices()) != 1 || parsed.ListDevices()[0].Name != "Laptop" || parsed.AccountBoxKey() != a.keys.BoxPublicKey() {
-		t.Errorf("parsed chain = %+v", parsed.ListDevices())
+	if len(parsed.GetRoster().ListActive()) != 1 || parsed.GetRoster().ListActive()[0].Name != "Laptop" || parsed.GetKeyHistory().AccountBoxKey() != a.keys.BoxPublicKey() {
+		t.Errorf("parsed chain = %+v", parsed.GetRoster().ListActive())
 	}
 }
 
@@ -367,7 +367,7 @@ func TestChain_KeepsItsKeysWhenACallerChangesTheSlicesItGaveOrTook(t *testing.T)
 	}
 	public.Sign[0] ^= 0xff
 	chain.Root().Sign[0] ^= 0xff
-	chain.ListDevices()[0].Public.Sign[0] ^= 0xff
+	chain.GetRoster().ListActive()[0].Public.Sign[0] ^= 0xff
 	if err := chain.Verify(); err != nil {
 		t.Fatalf("Verify() after the callers changed their slices = %v", err)
 	}

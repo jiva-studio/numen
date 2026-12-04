@@ -57,7 +57,7 @@ func TestAdopt_TheEntrySignedByTheRecoveryKeyWinsAtAFork(t *testing.T) {
 	if err != nil || keys.BoxPublicKey() != x.fresh.BoxPublicKey() {
 		t.Errorf("the device does not hold the keys of the recovery chain: %v", err)
 	}
-	if next.Chain.IsActiveDevice(x.attacker.Public().Sign) || next.Chain.IsKnownDevice(x.attacker.Public().Sign) || next.Chain.IsActiveDevice(x.first.Public().Sign) {
+	if next.Chain.GetRoster().IsActive(x.attacker.Public().Sign) || next.Chain.GetRoster().IsKnown(x.attacker.Public().Sign) || next.Chain.GetRoster().IsActive(x.first.Public().Sign) {
 		t.Error("the chain still lists a device of the voided entries or the stolen device")
 	}
 }
@@ -120,8 +120,8 @@ func TestListDeviceRevocations_ListsOnlyTheRevokesSignedByADevice(t *testing.T) 
 	t.Parallel()
 	x := newTakeover(t)
 
-	byDevice := x.stolen.ListDeviceRevocations()
-	byWords := x.recovery.ListDeviceRevocations()
+	byDevice := x.stolen.GetRoster().ListDeviceRevocations()
+	byWords := x.recovery.GetRoster().ListDeviceRevocations()
 
 	if len(byDevice) != 1 || string(byDevice[0].By) != string(x.first.Public().Sign) || string(byDevice[0].Device) != string(x.second.Public().Sign) {
 		t.Errorf("revocations = %+v, want the revoke of the second device by the first", byDevice)

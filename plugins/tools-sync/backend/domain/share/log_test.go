@@ -82,7 +82,7 @@ func newWorld(t *testing.T) *world {
 func (w *world) seal(t *testing.T, epoch uint32) *share.ReaderSeal {
 	t.Helper()
 	root := w.reader.chain.Root().Sign
-	sealed, err := share.SealToReader(rand.Reader, w.reader.chain.AccountBoxKey(), getLogShareID(), root, epoch, w.keys[epoch])
+	sealed, err := share.SealToReader(rand.Reader, w.reader.chain.GetKeyHistory().AccountBoxKey(), getLogShareID(), root, epoch, w.keys[epoch])
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -292,7 +292,7 @@ func TestFollower_RefusesALogTheOwnerDidNotSignAsItIs(t *testing.T) {
 func TestFollower_RefusesASealToAnotherReader(t *testing.T) {
 	w := newWorld(t)
 	stranger := newPerson(t)
-	sealed, err := share.SealToReader(rand.Reader, stranger.chain.AccountBoxKey(), getLogShareID(), stranger.chain.Root().Sign, 1, w.keys[1])
+	sealed, err := share.SealToReader(rand.Reader, stranger.chain.GetKeyHistory().AccountBoxKey(), getLogShareID(), stranger.chain.Root().Sign, 1, w.keys[1])
 	if err != nil {
 		t.Fatal(err)
 	}

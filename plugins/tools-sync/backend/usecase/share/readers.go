@@ -87,7 +87,7 @@ func (u *AddReader) prepareAdd(root domainshare.Root, chain identity.Chain, in A
 	if !isKnown {
 		return domainshare.LogDraft{}, domainshare.ErrNoKey
 	}
-	box := chain.AccountBoxKey()
+	box := chain.GetKeyHistory().AccountBoxKey()
 	sealed, err := domainshare.SealToReader(u.random, box, root.ID, readerRoot, root.Epoch, key)
 	if err != nil {
 		return domainshare.LogDraft{}, err

@@ -268,7 +268,7 @@ func TestAddReader_SealsTheKeyNextToTheEntryAndRecordsTheAccountBoxKey(t *testin
 		t.Errorf("entry = %+v, seal = %+v, want an add with no commitment and the seal for the reader", entry, seal)
 	}
 	body := openAppendedOwnerBody(t, env, entry)
-	box := chain.AccountBoxKey()
+	box := chain.GetKeyHistory().AccountBoxKey()
 	if body.Reader == nil || !bytes.Equal(body.Reader.Box, box[:]) || body.Reader.Label != "Anna" || len(body.Key) != 0 || body.Folder != "" {
 		t.Errorf("owner body = %+v, want only the reader with its account box key", body)
 	}

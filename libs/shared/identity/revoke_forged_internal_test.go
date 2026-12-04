@@ -52,8 +52,8 @@ func (f forgery) resign(change func(*Entry)) Chain {
 	revoke := *last.Revoke
 	last.Revoke = &revoke
 	change(&last)
-	sign(&last, f.signer)
 	entries[len(entries)-1] = last
+	entries.sign(len(entries)-1, f.signer)
 	return Chain{entries: entries}
 }
 
