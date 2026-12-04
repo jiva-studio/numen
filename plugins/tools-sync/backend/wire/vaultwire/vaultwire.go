@@ -14,7 +14,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/deletions"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/listvaults"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/preview"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault/report"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/unlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/vaultstatus"
 )
@@ -174,7 +174,7 @@ func (v *VaultList) GetStatus(ctx context.Context, _ api.GetStatusRequest) (api.
 		response.Items = append(response.Items, api.StatusItem{Key: keyNoIdentity, Text: "No identity on this device"})
 	}
 	if status.ConflictCount > 0 {
-		response.Items = append(response.Items, api.StatusItem{Key: keyConflicts, Text: syncvault.GetConflictText(status.ConflictCount)})
+		response.Items = append(response.Items, api.StatusItem{Key: keyConflicts, Text: report.GetConflictText(status.ConflictCount)})
 	}
 	return response, nil
 }

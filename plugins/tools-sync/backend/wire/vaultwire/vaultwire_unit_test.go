@@ -14,6 +14,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/groups"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	sessiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
@@ -23,7 +24,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/deletions"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault/report"
 )
 
 type fakeAbsent struct {
@@ -384,18 +385,9 @@ func newVaultWireRig() (*testVaults, *fakeHost, *fakeState, *fakeProgress, *fake
 	cl := &fakeCloudVaults{}
 	fg := &fakeForgetter{}
 	hd := &fakeHeads{heads: map[string][]ports.Head{}}
-	deps := syncvault.Deps{
-		Host:     h,
-		State:    st,
-		Progress: prog,
-		Locker:   lock,
-		Crypto:   cr,
-		Identity: id,
-		Chain:    ch,
-		Cloud:    cl,
-		Forget:   fg,
-	}
-	return newVaults(deps, hd), h, st, prog, lock, cr, id, ch, cl, fg, hd
+	catalogs := groups.Catalogs{Host: h, Links: st, Locker: lock, Crypto: cr, Identity: id, Chain: ch, Cloud: cl, Forget: fg}
+	list := groups.VaultList{Host: h, State: st, Statuses: prog, Locker: lock, Crypto: cr, Identity: id, Chain: ch, Cloud: cl}
+	return newVaults(catalogs, list, hd), h, st, prog, lock, cr, id, ch, cl, fg, hd
 }
 
 func TestVaultList_ResolveDeletions(t *testing.T) {
@@ -503,18 +495,12 @@ func TestConnections_ListRemoteVaultsConnectAndPreview(t *testing.T) {
 	idPort := &fakeIdentity{id: sessiondomain.Identity{Chain: chainBytes, DeviceSignKey: signKey}}
 	chPort := &fakeChain{chain: chainBytes}
 
-	vaults := newVaults(syncvault.Deps{
-		CatalogAccess: cat,
-		CatalogFormat: fakeCatalogFormat{},
-		Chain:         chPort,
-		Crypto:        &fakeCrypto{},
-		Identity:      idPort,
-		Host:          h,
-		State:         st,
-		Cloud:         cl,
-		Locker:        &fakeLocker{},
-		Restore:       syncvault.RestoreDeps{Mirror: fakeMirror{}},
-	}, hd)
+	cr, lock := &fakeCrypto{}, &fakeLocker{}
+	vaults := newVaults(
+		groups.Catalogs{Access: cat, Format: fakeCatalogFormat{}, Chain: chPort, Cloud: cl, Crypto: cr, Identity: idPort, Host: h, Links: st, Locker: lock, Journals: fakeMirror{}},
+		groups.VaultList{Chain: chPort, Cloud: cl, Crypto: cr, Identity: idPort, Host: h, State: st, Locker: lock},
+		hd,
+	)
 
 	// ListRemoteVaults success.
 	listed, err := vaults.ListRemoteVaults(t.Context(), api.ListRemoteVaultsRequest{})
@@ -635,7 +621,7 @@ func TestVaultList_GetStatusEncodesTheItems(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetStatus conflicts: %v", err)
 	}
-	if !st.HasIdentity || st.IsReachable || len(st.Items) != 1 || st.Items[0].Key != keyConflicts || st.Items[0].Text != syncvault.GetConflictText(3) {
+	if !st.HasIdentity || st.IsReachable || len(st.Items) != 1 || st.Items[0].Key != keyConflicts || st.Items[0].Text != report.GetConflictText(3) {
 		t.Errorf("GetStatus unreachable with 3 conflicts = %+v", st)
 	}
 

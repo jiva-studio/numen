@@ -14,6 +14,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault/round"
 )
 
 const interval = 30 * time.Second
@@ -132,7 +133,7 @@ func TestRunSync_AChangedVaultDoesNotDelayThePassOverEveryVault(t *testing.T) {
 }
 
 type flakyPass struct {
-	syncvault.Pass
+	round.Pass
 	err atomic.Pointer[error]
 }
 
@@ -154,17 +155,19 @@ func findItem(c *synctest.Computer, key string) (health.Item, bool) {
 
 func TestRunSync_NamesTheVaultAndTheReasonOfAFailedPassAndClearsThemOnSuccess(t *testing.T) {
 	p := newPair(t)
-	deps := p.a.RunDeps(interval, nil)
-	failing := &flakyPass{Pass: deps.Pass}
+	rounds := p.a.RoundDeps()
+	failing := &flakyPass{Pass: rounds.Pass}
 	var missing error = vaultlink.FolderMissingError{Name: string(source), Path: "/notes/gone"}
 	failing.err.Store(&missing)
-	deps.Pass = failing
+	rounds.Pass = failing
 	var logged atomic.Int32
-	deps.Report = func(_ context.Context, id domain.VaultID, _ error) {
+	rounds.Report = func(_ context.Context, id domain.VaultID, _ error) {
 		if id == source {
 			logged.Add(1)
 		}
 	}
+	deps := p.a.RunDeps(interval, nil)
+	deps.Round = round.NewRound(rounds)
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() { done <- syncvault.NewRunSync(deps).Execute(ctx) }()
@@ -214,12 +217,13 @@ func (p *timedPass) takeStart(t *testing.T) time.Time {
 
 func startFailingRun(t *testing.T, p *pair, changed, hinted <-chan domain.VaultID) *timedPass {
 	t.Helper()
-	deps := p.a.RunDeps(interval, changed)
-	deps.Hinted = hinted
-	failing := &timedPass{flakyPass: flakyPass{Pass: deps.Pass}, clock: p.a.Clock, starts: make(chan time.Time, 16)}
+	rounds := p.a.RoundDeps()
+	failing := &timedPass{flakyPass: flakyPass{Pass: rounds.Pass}, clock: p.a.Clock, starts: make(chan time.Time, 16)}
 	unreachable := sessiondomain.ErrUnreachable
 	failing.err.Store(&unreachable)
-	deps.Pass = failing
+	rounds.Pass = failing
+	deps := p.a.RunDeps(interval, changed)
+	deps.Hinted, deps.Round = hinted, round.NewRound(rounds)
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() { done <- syncvault.NewRunSync(deps).Execute(ctx) }()

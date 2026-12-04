@@ -7,7 +7,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
@@ -45,7 +44,7 @@ func (p *pair) pullServing(t *testing.T, changes ...*syncv1.StoredRevision) {
 			Changes: changes, NextSeq: live.GetHeadSeq() + 1, HeadSeq: live.GetHeadSeq() + 1, RestoreEpochId: live.GetRestoreEpochId(),
 		},
 	})
-	if _, err := assembly.NewPullChanges(deps).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll}); err != nil {
+	if _, err := deps.NewPullChanges().Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll}); err != nil {
 		t.Fatal(err)
 	}
 }

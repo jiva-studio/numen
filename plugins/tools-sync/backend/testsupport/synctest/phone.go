@@ -10,6 +10,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/blobseal"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/dropdownload"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile"
@@ -28,8 +29,8 @@ func NewPhone(t *testing.T, server *Server, clock *Clock, vault string, words []
 
 func (c *Computer) FetchDeps() fetchfile.Deps {
 	return fetchfile.Deps{
-		Stage: c.WireDeps().Downloads, Revisions: cloud.NewRevisions(c.Cloud), Format: cloud.RevisionFormat{},
-		Opener: c.SyncDeps().BlobDecoder, Blobs: cloud.NewBlobs(c.Cloud.BlobAPI), Crypto: c.Account, Host: c.Host, State: c.State,
+		Stage: c.getDownloadFile(), Revisions: cloud.NewRevisions(c.Cloud), Format: cloud.RevisionFormat{},
+		Opener: blobseal.Cipher{}, Blobs: cloud.NewBlobs(c.Cloud.BlobAPI), Crypto: c.Account, Host: c.Host, State: c.State,
 		Shares: c.ShareDeps().Reader, Identity: c.Account, Chain: c.Cloud,
 	}
 }

@@ -7,7 +7,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
@@ -115,7 +114,7 @@ func pullServing(t *testing.T, phone *synctest.Computer, changes ...*syncv1.Stor
 		isUsed: false,
 	})
 	in := ports.PullInput{VaultID: phoneVault, IsAuthor: func([]byte) bool { return true }, Shares: nil}
-	if _, err := assembly.NewPullChanges(deps).Execute(t.Context(), in); err != nil {
+	if _, err := deps.NewPullChanges().Execute(t.Context(), in); err != nil {
 		t.Fatal(err)
 	}
 }

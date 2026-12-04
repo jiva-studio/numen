@@ -6,7 +6,7 @@ import (
 
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault/report"
 )
 
 const list = "Shopping list.md"
@@ -55,7 +55,7 @@ func TestSyncVault_WarnsOfTheNotesResolvedWithACopyAndClearsTheWarningOnTheNextP
 
 	sync(t, p.b, target)
 
-	if !p.b.HasItem(syncvault.GetConflictText(1)) {
+	if !p.b.HasItem(report.GetConflictText(1)) {
 		t.Fatalf("health items = %+v, want the warning of 1 file changed on two computers", p.b.Health.List())
 	}
 	sync(t, p.b, target)
@@ -154,7 +154,7 @@ func TestSyncVault_AFileChangedOnTwoComputersKeepsTheHeadAndTheOtherBytesInACopy
 	wantNote(t, p.b, target, copyPath, pdfText+" here")
 	wantNote(t, p.a, source, pdf, pdfText+" there")
 	wantNote(t, p.a, source, copyPath, pdfText+" here")
-	if !p.b.HasItem(syncvault.GetConflictText(1)) || len(p.heads(t)) != 2 {
+	if !p.b.HasItem(report.GetConflictText(1)) || len(p.heads(t)) != 2 {
 		t.Errorf("health items = %+v with %d files on the server, want the warning and the file with its copy", p.b.Health.List(), len(p.heads(t)))
 	}
 }
@@ -222,7 +222,7 @@ func TestSyncVault_ANameThatMatchesAnotherNameInCaseOnlyIsNotSyncedAndRaisesAWar
 	sync(t, p.b, target)
 	sync(t, p.a, source)
 
-	if !p.b.HasItem(syncvault.GetCaseClashText(1)) {
+	if !p.b.HasItem(report.GetCaseClashText(1)) {
 		t.Errorf("health items = %+v, want the warning of 1 file whose name matches another name", p.b.Health.List())
 	}
 	if got := len(p.heads(t)); got != 1 {

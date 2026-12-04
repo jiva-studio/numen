@@ -1,0 +1,55 @@
+package ports
+
+import (
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/trust"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+)
+
+// OpenedVault is a synced vault ready for a pass: the authors whose revisions it trusts and its shares.
+type OpenedVault struct {
+	Authors trust.Authors
+	Shares  []share.Root
+}
+
+// LocalChanges is what changed in a vault on this device: the records of its synced files, the files whose content
+// changed, the moves and the removals, and the files whose body the storage rejected before.
+type LocalChanges struct {
+	Records  []transfer.FileRecord
+	Changes  []transfer.Change
+	Scan     transfer.Scan
+	Failures []vaultlink.UploadFailure
+}
+
+// PushInput is the vault the pushes of a pass send, the shares whose keys seal its files, and its files in conflict,
+// which wait.
+type PushInput struct {
+	VaultID   domain.VaultID
+	Shares    []share.Root
+	Conflicts []string
+}
+
+// PushResult is what the pushes of a pass learned: the shares of the vault, read again when the server refused a
+// revision sealed under an old key; whether the pushes had changes to send and whether the server accepted any;
+// whether the server answered that the vault changed under them, so a pull is due; how many files the server did not
+// take because their names match other names; and the files whose body the storage rejected.
+type PushResult struct {
+	Shares     []share.Root
+	IsSent     bool
+	IsAccepted bool
+	IsRetry    bool
+	Clashes    int
+	Failures   []vaultlink.UploadFailure
+}
+
+// PassFindings is what a pass found to warn of. The server tells the clashes in its answers to commits, so a pass
+// whose changes stay unsent does not know them, IsClashKnown is false, and their warning stays as it is.
+type PassFindings struct {
+	Conflicts    int
+	Unverified   int
+	Clashes      int
+	IsClashKnown bool
+	Failures     []vaultlink.UploadFailure
+}

@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
@@ -547,16 +546,16 @@ func TestPullChanges_PlacesABigFileOnceAndShowsNoFileAtItsPathUntilItIsWhole(t *
 	wired := p.b.WireDeps()
 	reads := 0
 	deps.Downloads = download.NewDownloadFile(download.Deps{
-		Blobs: watchedBlobs{BlobReader: wired.DownloadBlobs, check: func() {
+		Blobs: watchedBlobs{BlobReader: wired.Downloads.Blobs, check: func() {
 			reads++
 			if _, isThere := p.b.ReadNote(target, trip.GetPath()); isThere {
 				t.Error("a file was in the vault while it was still being received")
 			}
 		}},
-		Cipher: wired.BlobDecoder, Entries: p.b.State, Records: p.b.State, Host: p.b.Host, Digests: wired.Digests,
+		Cipher: wired.Downloads.Decoder, Entries: p.b.State, Records: p.b.State, Host: p.b.Host, Digests: wired.Downloads.Digests,
 	})
 
-	result, err := assembly.NewPullChanges(deps).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})
+	result, err := deps.NewPullChanges().Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})
 
 	if err != nil {
 		t.Fatal(err)

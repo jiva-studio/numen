@@ -4,7 +4,6 @@ import (
 	"context"
 	"testing"
 
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
@@ -57,7 +56,7 @@ func TestRemoveReader_LosingDeviceAdoptsWinnerKeyAndSealsNewKey(t *testing.T) {
 	sources := first.ShareSources()
 	sources.Read.Shares = &racingShares{ShareOwner: sources.Read.Shares, rival: rival, isDone: false}
 
-	err = usecase.NewRemoveReader(assembly.NewSharing(sources)).Execute(t.Context(), owned, folder, removedA.ReaderFingerprint)
+	err = usecase.NewRemoveReader(sources.NewShareDeps()).Execute(t.Context(), owned, folder, removedA.ReaderFingerprint)
 
 	if err != nil {
 		t.Fatal(err)
