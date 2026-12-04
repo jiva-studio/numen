@@ -3,6 +3,7 @@ package diff
 import (
 	"fmt"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -143,25 +144,47 @@ func TestCreateUnifiedContextAndMultiHunkBoundaries(t *testing.T) {
 	}
 }
 
-func TestBuildLcsTableAndHunkCollectorInvariants(t *testing.T) {
-	table := buildLcsTable([]string{"a", "b"}, []string{"b", "c", "d"})
-	if len(table) != 3 || len(table[0]) != 4 {
-		t.Fatalf("table dimensions = %dx%d, want 3x4", len(table), len(table[0]))
+func TestEditScriptAndHunkCollectorInvariants(t *testing.T) {
+	if got := countCommonPrefix([]string{"a", "b", "c"}, []string{"a", "b", "d"}); got != 2 {
+		t.Errorf("countCommonPrefix = %d, want 2", got)
 	}
-	if table[0][0] != 1 {
-		t.Errorf("table[0][0] = %d, want 1", table[0][0])
+	if got := countCommonSuffix([]string{"x", "b", "c"}, []string{"b", "c"}); got != 2 {
+		t.Errorf("countCommonSuffix = %d, want 2", got)
 	}
-	if got := buildLcsTable([]string{"a", "b"}, []string{"a", "b"})[0][0]; got != 2 {
-		t.Errorf("buildLcsTable identical 2-line = %d, want 2", got)
+	if got := countCommonSuffix([]string{"a", "a"}, []string{"a"}); got != 1 {
+		t.Errorf("countCommonSuffix duplicate = %d, want 1", got)
 	}
-	if got := buildLcsTable([]string{"a", "a"}, []string{"a"})[0][0]; got != 1 {
-		t.Errorf("buildLcsTable duplicate = %d, want 1", got)
+
+	if _, _, found := findMiddleSnake(nil, []string{"a"}); found {
+		t.Errorf("findMiddleSnake with an empty original found a point")
 	}
-	if got := buildLcsTable([]string{"a"}, []string{"a", "a"})[0][0]; got != 1 {
-		t.Errorf("buildLcsTable duplicate in proposed = %d, want 1", got)
+	if _, _, found := findMiddleSnake([]string{"a"}, nil); found {
+		t.Errorf("findMiddleSnake with an empty proposal found a point")
 	}
-	if script := buildEditScript([]string{"a"}, []string{"b"}, [][]int{{2, 0}, {1, 0}}); len(script) != 2 || script[0].kind != opDelete || script[1].kind != opInsert {
-		t.Errorf("backtrackEditScript = %+v, want delete then insert", script)
+	orig := []string{"a", "b", "c", "a", "b", "b", "a"}
+	prop := []string{"c", "b", "a", "b", "a", "c"}
+	x, y, found := findMiddleSnake(orig, prop)
+	if !found || x+y <= 0 || x+y >= len(orig)+len(prop) || x > len(orig) || y > len(prop) {
+		t.Errorf("findMiddleSnake = (%d, %d, %v), want a point strictly inside both texts", x, y, found)
+	}
+	if script := computeEditScript(orig, prop); countEdits(script) != 5 {
+		t.Errorf("computeEditScript made %d edits, want 5", countEdits(script))
+	}
+
+	grouped := groupDeletesFirst([]editItem{
+		{kind: opInsert, text: "x"},
+		{kind: opDelete, text: "a"},
+		{kind: opEqual, text: "c"},
+		{kind: opInsert, text: "y"},
+	})
+	wantGrouped := []editItem{
+		{kind: opDelete, text: "a"},
+		{kind: opInsert, text: "x"},
+		{kind: opEqual, text: "c"},
+		{kind: opInsert, text: "y"},
+	}
+	if !slices.Equal(grouped, wantGrouped) {
+		t.Errorf("groupDeletesFirst = %+v, want %+v", grouped, wantGrouped)
 	}
 
 	c := newHunkCollector(3)
@@ -181,6 +204,61 @@ func TestBuildLcsTableAndHunkCollectorInvariants(t *testing.T) {
 	if len(c.hunks) != 0 {
 		t.Errorf("expected no hunks when currentLines is empty, got %d", len(c.hunks))
 	}
+}
+
+func TestComputeEditScriptIsShortestAndRebuildsBothTexts(t *testing.T) {
+	state := uint32(7)
+	readLines := func(count int) []string {
+		lines := make([]string, count)
+		for i := range lines {
+			state = state*1664525 + 1013904223
+			lines[i] = string(rune('a' + state>>29))
+		}
+		return lines
+	}
+	for round := range 500 {
+		orig := readLines(round % 13)
+		prop := readLines((round * 7) % 11)
+		script := computeEditScript(orig, prop)
+
+		var rebuiltOrig, rebuiltProp []string
+		for _, item := range script {
+			if item.kind != opInsert {
+				rebuiltOrig = append(rebuiltOrig, item.text)
+			}
+			if item.kind != opDelete {
+				rebuiltProp = append(rebuiltProp, item.text)
+			}
+		}
+		if !slices.Equal(rebuiltOrig, orig) || !slices.Equal(rebuiltProp, prop) {
+			t.Fatalf("script %+v does not rebuild %q and %q", script, orig, prop)
+		}
+		if want := len(orig) + len(prop) - 2*measureCommonSubsequence(orig, prop); countEdits(script) != want {
+			t.Fatalf("script for %q and %q makes %d edits, want %d", orig, prop, countEdits(script), want)
+		}
+	}
+}
+
+func countEdits(script []editItem) int {
+	additions, deletions := countScriptChanges(script)
+	return additions + deletions
+}
+
+func measureCommonSubsequence(orig, prop []string) int {
+	row := make([]int, len(prop)+1)
+	for _, line := range orig {
+		diagonal := 0
+		for j := range prop {
+			above := row[j+1]
+			if line == prop[j] {
+				row[j+1] = diagonal + 1
+			} else {
+				row[j+1] = max(row[j+1], row[j])
+			}
+			diagonal = above
+		}
+	}
+	return row[len(prop)]
 }
 
 func TestCountChanges(t *testing.T) {
