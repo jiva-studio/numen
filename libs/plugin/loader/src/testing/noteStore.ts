@@ -16,15 +16,15 @@ export function createNoteStore(): NoteStore {
       paths.set(id, path)
     },
     reload: ignore,
-    close: async (id) => {
+    close: (id) => {
       closed.push(id)
-      return paths.delete(id)
+      return Promise.resolve(paths.delete(id))
     },
     setBody: ignore,
     save: ignore,
     keep: ignore,
     take: ignore,
-    flushPending: async () => undefined,
+    flushPending: () => Promise.resolve(),
     getOpenNote: (id) => {
       const path = paths.get(id) ?? ''
       return { path, body: path ? `Body of ${path}` : '', state: 'clean' }
