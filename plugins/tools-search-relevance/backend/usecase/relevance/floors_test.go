@@ -20,7 +20,11 @@ func newFloors(t *testing.T, hint float64) (*relevance.Floors, *searchtest.Searc
 	t.Helper()
 	search, vault := newHost(hint)
 	fill(search, vault, 25, sampledChunksOf(60, 3))
-	return relevance.New(relevance.Host{Search: searchOf(search), GetVault: func(id domain.VaultID) host.NoteLookup { return vault.With(id) }, Store: foldersOf(vault)}, calibrate.NewCalibrator(newClock())), search, vault
+	return relevance.New(relevance.Host{
+		Search:   searchOf(search),
+		GetVault: func(id domain.VaultID) host.NoteLookup { return vault.With(id) },
+		Store:    foldersOf(vault),
+	}, calibrate.NewCalibrator(newClock())), search, vault
 }
 
 func TestGetShowsTheHintOfTheModelBeforeAnythingIsStored(t *testing.T) {
