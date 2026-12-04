@@ -73,7 +73,7 @@ func TestStartAfterFailureResumesFromTheProgress(t *testing.T) {
 	if _, err := s.transcriber.Start(t.Context(), s.vault.Vault().ID, lecture); err != nil {
 		t.Fatal(err)
 	}
-	s.transcriber.wg.Wait()
+	s.transcriber.runs.Wait()
 
 	if starts := s.model.getSegmentStarts(); slices.Contains(starts, 0) {
 		t.Errorf("the recording was asked for segments from %v, want every run to resume from 1000", starts)
@@ -93,7 +93,7 @@ func TestBackgroundStartSkipsFailedPartialTranscript(t *testing.T) {
 	if _, err := s.transcriber.StartInBackground(t.Context(), s.vault.Vault().ID, lecture); err != nil {
 		t.Fatal(err)
 	}
-	s.transcriber.wg.Wait()
+	s.transcriber.runs.Wait()
 
 	if s.model.opened != 1 {
 		t.Errorf("the recording was opened %d times, want only by the failed run", s.model.opened)

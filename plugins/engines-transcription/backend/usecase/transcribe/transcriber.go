@@ -11,6 +11,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/usecase/transcribe/runs"
 )
 
 // PluginID is the identity the manifest gives the plugin.
@@ -26,29 +27,14 @@ const (
 // persisted and published as the current version.
 const batchSize = 16
 
-// runMark is the mark of one run that the plugin started on its own. A finished run clears the mark only
-// while it is still its own, because a later run of the same recording may have set a new one.
-type runMark struct{ isSet bool }
-
 // Transcriber transcribes the recordings requested by the user, one at a time through the core's queue,
 // and reports each as a task and as a timed text version that grows as the transcript is written.
 type Transcriber struct {
-	files     Files
-	getFolder func(domain.VaultID) Folder
-	getTexts  func(domain.VaultID) host.TextVersions
-	queue     host.Queue
-	engines   Engines
-	report    func(what string, err error)
-
-	closing   chan struct{}
-	closeOnce sync.Once
-	wg        sync.WaitGroup
-
-	mu         sync.Mutex
-	isClosed   bool
-	running    map[string]bool
-	contents   map[string]chan struct{}
-	background map[string]*runMark
+	files         Files
+	queue         host.Queue
+	report        func(what string, err error)
+	runs          *runs.Registry
+	transcription *transcription
 }
 
 // NewTranscriber is the transcriber over what the host gives the plugin. report receives the
@@ -57,40 +43,17 @@ func NewTranscriber(
 	files Files, stores func(domain.VaultID) Folder, texts func(domain.VaultID) host.TextVersions, queue host.Queue, engines Engines,
 	report func(what string, err error),
 ) *Transcriber {
+	registry := runs.NewRegistry()
 	return &Transcriber{
-		files: files, getFolder: stores, getTexts: texts, queue: queue, engines: engines, report: report,
-		closing: make(chan struct{}), closeOnce: sync.Once{}, wg: sync.WaitGroup{},
-		mu: sync.Mutex{}, isClosed: false, running: map[string]bool{}, contents: map[string]chan struct{}{}, background: map[string]*runMark{},
+		files: files, queue: queue, report: report, runs: registry,
+		transcription: &transcription{getFolder: stores, getTexts: texts, queue: queue, engines: engines, report: report, runs: registry},
 	}
-}
-
-func (t *Transcriber) reportError(what string, err error) {
-	t.report(what, err)
 }
 
 // Close stops every transcription and waits for them. A transcription requested after Close is not
 // started.
 func (t *Transcriber) Close() {
-	t.mu.Lock()
-	t.isClosed = true
-	t.mu.Unlock()
-	// gomutants:disable-next-line STATEMENT_REMOVE reason="closing channel cancels in-flight transcriptions"
-	t.closeOnce.Do(func() { close(t.closing) })
-	// gomutants:disable-next-line STATEMENT_REMOVE reason="Wait synchronizes shutdown with active goroutines"
-	t.wg.Wait()
-}
-
-func (t *Transcriber) withClosing(ctx context.Context) (context.Context, context.CancelFunc) {
-	runCtx, cancel := context.WithCancel(ctx)
-	go func() {
-		select {
-		case <-t.closing:
-			// gomutants:disable-next-line STATEMENT_REMOVE reason="cancels runCtx when Close is called"
-			cancel()
-		case <-runCtx.Done():
-		}
-	}()
-	return runCtx, cancel
+	t.runs.Close()
 }
 
 func getTaskID(vault domain.VaultID, path string) string {
@@ -126,121 +89,56 @@ func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path stri
 	if err != nil {
 		return false, err
 	}
-	key, isClaimed := t.claim(claimed, path)
+	key, isClaimed := t.runs.Claim(claimed, path)
 	if !isClaimed {
-		if t.isClosing() {
+		if t.runs.IsClosed() {
 			return false, errClosed
 		}
 		return false, nil
 	}
 	taskID := getTaskID(claimed, path)
-	mark := t.markBackground(taskID, !isUserStarted)
+	clearMark := t.runs.MarkBackground(taskID, !isUserStarted)
 	if err := t.reportStart(ctx, claimed, path); err != nil {
-		t.clearBackground(taskID, mark)
+		clearMark()
 		t.clearRunning(key)
 		return false, err
 	}
 	go func() {
-		defer t.clearBackground(taskID, mark)
+		defer clearMark()
 		// Run reports a failure as the task's error.
 		// gomutants:disable-next-line BRANCH_IF,CONDITIONALS_NEGATION reason="best-effort stderr diagnostic log does not affect transcription control flow"
 		if err := t.runTranscription(context.WithoutCancel(ctx), key, claimed, path, func(ctx context.Context) ([]byte, error) {
 			return t.files.ReadFile(ctx, claimed, path)
 		}); err != nil && !errors.Is(err, context.Canceled) {
-			t.reportError("transcribe "+path, err)
+			t.report("transcribe "+path, err)
 		}
 	}()
 	return true, nil
 }
 
 func (t *Transcriber) runTranscription(ctx context.Context, key string, vault domain.VaultID, path string, read readRecording) error {
-	defer t.wg.Done()
-	release := sync.OnceFunc(func() { t.releaseClaim(key) })
+	defer t.runs.EndRun()
+	release := sync.OnceFunc(func() { t.runs.Release(key) })
 	defer release()
-	ctx, cancel := t.withClosing(ctx)
+	ctx, cancel := t.runs.CancelOnClose(ctx)
 	defer cancel()
 
 	if err := t.reportStart(ctx, vault, path); err != nil {
 		return err
 	}
-	return t.transcribe(ctx, vault, path, read, release)
+	return t.transcription.transcribe(ctx, vault, path, read, release)
 }
 
 func (t *Transcriber) reportStart(ctx context.Context, vault domain.VaultID, path string) error {
 	return t.queue.ReportTask(ctx, host.Task{
-		ID: getTaskID(vault, path), Title: taskTranscribing, Detail: path, IsUserStarted: !t.isBackground(getTaskID(vault, path)),
+		ID: getTaskID(vault, path), Title: taskTranscribing, Detail: path, IsUserStarted: !t.runs.IsBackground(getTaskID(vault, path)),
 		// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="indeterminate task progress uses zero counts"
 		CompletedCount: 0, TotalCount: 0, Unit: host.UnitThings, FailureReason: "",
 	})
 }
 
-func (t *Transcriber) claim(vault domain.VaultID, path string) (string, bool) {
-	key := getRunKey(vault, path)
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if t.isClosed || t.running[key] {
-		return "", false
-	}
-	t.running[key] = true
-	t.wg.Add(1)
-	return key, true
-}
-
-func getRunKey(vault domain.VaultID, path string) string { return string(vault) + "\x00" + path }
-
-func (t *Transcriber) lockContent(ctx context.Context, vault domain.VaultID, key string, notifyWaiting func()) (func(), error) {
-	id := string(vault) + "\x00" + key
-	for {
-		t.mu.Lock()
-		held, isHeld := t.contents[id]
-		if !isHeld {
-			done := make(chan struct{})
-			t.contents[id] = done
-			t.mu.Unlock()
-			return func() {
-				t.mu.Lock()
-				delete(t.contents, id)
-				t.mu.Unlock()
-				close(done)
-			}, nil
-		}
-		t.mu.Unlock()
-		notifyWaiting()
-		select {
-		case <-held:
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		}
-	}
-}
-
 func (t *Transcriber) isRunning(vault domain.VaultID, path string) bool {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	return t.running[getRunKey(vault, path)]
-}
-
-func (t *Transcriber) findLiveVersionOfWholeTranscript(ctx context.Context, vault domain.VaultID, path string) (domain.TextVersion, bool, error) {
-	listing, err := t.getTexts(vault).ListVersions(ctx, path)
-	if err != nil {
-		return domain.TextVersion{}, false, err
-	}
-	byID := make(map[domain.TextVersionID]domain.TextVersion, len(listing.Versions))
-	for _, version := range listing.Versions {
-		byID[version.GetID()] = version
-	}
-	live := byID[listing.Live]
-	for id := listing.Live; ; {
-		version, isFound := byID[id]
-		if !isFound {
-			return domain.TextVersion{}, false, nil
-		}
-		if version.PluginID == PluginID && isWholeFile(version) {
-			return live, true, nil
-		}
-		delete(byID, id)
-		id = version.Source
-	}
+	return t.runs.IsRunning(vault, path)
 }
 
 func (t *Transcriber) getClaimVault(ctx context.Context, vault domain.VaultID) (domain.VaultID, error) {
@@ -256,44 +154,6 @@ func (t *Transcriber) getClaimVault(ctx context.Context, vault domain.VaultID) (
 }
 
 func (t *Transcriber) clearRunning(key string) {
-	t.releaseClaim(key)
-	t.wg.Done()
-}
-
-func (t *Transcriber) markBackground(taskID string, isBackground bool) *runMark {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if !isBackground {
-		delete(t.background, taskID)
-		return nil
-	}
-	mark := &runMark{isSet: true}
-	t.background[taskID] = mark
-	return mark
-}
-
-func (t *Transcriber) clearBackground(taskID string, mark *runMark) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if mark != nil && t.background[taskID] == mark {
-		delete(t.background, taskID)
-	}
-}
-
-func (t *Transcriber) isBackground(taskID string) bool {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	return t.background[taskID] != nil
-}
-
-func (t *Transcriber) releaseClaim(key string) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	delete(t.running, key)
-}
-
-func (t *Transcriber) isClosing() bool {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	return t.isClosed
+	t.runs.Release(key)
+	t.runs.EndRun()
 }

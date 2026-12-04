@@ -52,7 +52,7 @@ func TestRequestsIsRunningShownVaultAndBackground(t *testing.T) {
 	)
 	defer tr.Close()
 
-	reqs := NewRequests(tr, func(id domain.VaultID) Vault { return vault.With(id) })
+	reqs := NewRequests(tr, func(id domain.VaultID) Vault { return vault.With(id) }, func(id domain.VaultID) host.TextVersions { return texts.With(id) })
 
 	shown, err := reqs.GetShownVaultID(t.Context())
 	if err != nil || shown != vault.Vault().ID {
@@ -137,11 +137,11 @@ func TestReportFinishAndYieldTurnErrors(t *testing.T) {
 	)
 	defer tr.Close()
 
-	tr.reportTask(t.Context(), host.Task{ID: "t1"})
-	tr.finishTask(t.Context(), "v1", "a.wav")
+	tr.transcription.reportTask(t.Context(), host.Task{ID: "t1"})
+	tr.transcription.finishTask(t.Context(), "v1", "a.wav")
 
 	j := &job{turn: failingTurn{releaseErr: errRelease, waitingCh: waiting}}
-	if err := tr.yieldTurn(t.Context(), j); !errors.Is(err, errRelease) {
+	if err := tr.transcription.yieldTurn(t.Context(), j); !errors.Is(err, errRelease) {
 		t.Errorf("yieldTurn err = %v, want %v", err, errRelease)
 	}
 
