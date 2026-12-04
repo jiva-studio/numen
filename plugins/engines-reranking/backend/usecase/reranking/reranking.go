@@ -73,9 +73,8 @@ func (r *Reranker) Rerank(ctx context.Context, call connection.Call, query strin
 	return scores, nil
 }
 
-// acquireModel returns the loaded model of the profile and the function that ends its use. The call that
-// starts a load reports its failure.
 func (r *Reranker) acquireModel(ctx context.Context, p profile.Profile) (ports.Scorer, func(), error) {
+	// Only the call that starts a load reports its failure.
 	scorer, release, err := r.models.Acquire(ctx, getKey(p), func(loadCtx context.Context) (ports.Scorer, error) {
 		scorer, err := r.open(loadCtx, p)
 		if err != nil {

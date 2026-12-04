@@ -9,8 +9,8 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-reranking/backend/domain/profile"
 )
 
-// getKey returns what names the loaded model of a profile: a profile whose files or limits change loads anew.
 func getKey(p profile.Profile) string {
+	// A profile whose files or limits change loads its model anew.
 	return strings.Join([]string{p.ID, p.OnnxFile, p.Revision, joinFiles(p.SHA256), joinFiles(p.Dependencies), fmt.Sprint(p.MaxTokens)}, "\x00")
 }
 
