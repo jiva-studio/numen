@@ -124,13 +124,13 @@ func (t *tokenizer) handleStartTag(tt html.TokenType) {
 		return
 	}
 	if a == atom.Br {
-		t.x.breakLine()
+		t.breakLine()
 		return
 	}
 
 	block := isBlock(a)
 	if block {
-		t.x.breakLine()
+		t.breakLine()
 	}
 
 	attrs := t.parseTagAttrs(hasAttr)
@@ -146,7 +146,7 @@ func (t *tokenizer) handleStartTag(tt html.TokenType) {
 		t.x.closeFrame(frame{atom: 0, start: start, block: false, heading: 0, isPagebreak: attrs.isPagebreak, pageLabel: attrs.pageLabel})
 		// gomutants:disable-next-line BRANCH_IF reason="the preceding line break leaves the buffer ending in a newline"
 		if block {
-			t.x.breakLine()
+			t.breakLine()
 		}
 		return
 	}
@@ -159,6 +159,15 @@ func (t *tokenizer) handleStartTag(tt html.TokenType) {
 		isPagebreak: attrs.isPagebreak,
 		pageLabel:   attrs.pageLabel,
 	})
+}
+
+func (t *tokenizer) breakLine() {
+	t.x.breakLine()
+	// Inside a pre the line can end by dropping a blank without writing a
+	// newline, so the text gets shorter than a start already taken.
+	for i := range t.stack {
+		t.stack[i].start = min(t.stack[i].start, len(t.x.out))
+	}
 }
 
 func (t *tokenizer) findStackFrame(a atom.Atom) int {
@@ -174,7 +183,7 @@ func (t *tokenizer) popFramesUntil(target int) {
 	for i := len(t.stack) - 1; i >= target; i-- {
 		t.x.closeFrame(t.stack[i])
 		if t.stack[i].block {
-			t.x.breakLine()
+			t.breakLine()
 		}
 	}
 	t.stack = t.stack[:target]
@@ -193,7 +202,7 @@ func (t *tokenizer) handleEndTag() {
 
 	if a == atom.Br || a == atom.Body || a == atom.Html {
 		if a == atom.Br {
-			t.x.breakLine()
+			t.breakLine()
 		}
 		return
 	}
@@ -202,7 +211,7 @@ func (t *tokenizer) handleEndTag() {
 	if found >= 0 {
 		t.popFramesUntil(found)
 	} else if isBlock(a) {
-		t.x.breakLine()
+		t.breakLine()
 	}
 }
 

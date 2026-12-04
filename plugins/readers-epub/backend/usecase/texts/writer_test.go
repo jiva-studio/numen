@@ -395,4 +395,27 @@ func TestWriterLifecycleAndFailures(t *testing.T) {
 	}
 }
 
+type panickingVault struct {
+	Vault
+}
+
+func (panickingVault) Read(context.Context, string) ([]byte, domain.FileStat, error) {
+	panic("slice bounds out of range")
+}
+
+func TestABookWhoseReadingPanicsIsReportedAsUnreadable(t *testing.T) {
+	files := hosttest.New("vault")
+	texts := hosttest.NewTexts("vault", pluginID)
+	texts.SetStore(pluginID, files.Store())
+	queue := hosttest.NewQueue()
+	server := NewWriter(func(id domain.VaultID) Vault { return panickingVault{Vault: files.With(id)} }, textsOf(texts), storeOf(files), queue, noReport)
+	t.Cleanup(server.Close)
+
+	createText(t, server, Request{Path: "broken.epub"})
+
+	if tasks := queue.ListTasks(); len(tasks) != 1 || !strings.Contains(tasks[0].FailureReason, errUnreadable.Error()) {
+		t.Errorf("tasks = %+v, want one failed as unreadable", tasks)
+	}
+}
+
 func noReport(string, error) {}

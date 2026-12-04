@@ -102,7 +102,13 @@ func isUnreadable(err error) bool {
 		errors.Is(err, epub.ErrNoPackage) || errors.Is(err, epub.ErrEncrypted)
 }
 
-func (s *Writer) readBook(ctx context.Context, files host.FileReader, path string) (bookText, error) {
+func (s *Writer) readBook(ctx context.Context, files host.FileReader, path string) (read bookText, err error) {
+	// One malformed book fails its own text only; the plugin keeps reading the others.
+	defer func() {
+		if r := recover(); r != nil {
+			read, err = bookText{}, fmt.Errorf("%w: %v", errUnreadable, r)
+		}
+	}()
 	raw, _, err := files.Read(ctx, path)
 	if err != nil {
 		return bookText{}, err
@@ -124,7 +130,7 @@ func (s *Writer) readBook(ctx context.Context, files host.FileReader, path strin
 	if err != nil {
 		return bookText{}, fmt.Errorf("%w: %w", errUnreadable, err)
 	}
-	read := bookText{hash: hash, text: book.Text, segments: cut}
+	read = bookText{hash: hash, text: book.Text, segments: cut}
 	s.mu.Lock()
 	// gomutants:disable-next-line STATEMENT_REMOVE reason="caches extracted book text for subsequent calls"
 	s.last = read
