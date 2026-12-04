@@ -21,20 +21,29 @@ numen/
 │   │   │   ├── adapter/          # cli, index, settings, window: the adapters the core exposes
 │   │   │   ├── container/        # the composition root
 │   │   │   └── internal/         # packages that nothing outside the kernel may import; adapter/plugin is the plugin adapter
-│   │   ├── client/               # TypeScript: the client of the core for the windows and the plugin loader; private
-│   │   └── protocol/             # the schema, and the Go and TypeScript generated from it
-│   ├── note/                     # Go: what a note is and how it is written; plugins use it through the plugin SDK
-│   │   ├── domain/               # entities, value objects, identifiers, invariants
-│   │   ├── markdown/             # reading and editing a note's file
-│   │   ├── textfile/             # the format of a text version's file
-│   │   └── ulid/                 # the identifiers of notes
+│   │   └── client/               # TypeScript: the client of the core for the windows and the plugin loader; private
 │   ├── plugin/
 │   │   ├── sdk-go/               # Go: what a native plugin backend is built from; contracts/ holds the operation shapes (llm, acp)
 │   │   ├── sdk-ts/               # TypeScript: what a plugin frontend is built from; src/contracts/ holds the same shapes
 │   │   ├── loader/               # TypeScript: the loader of plugin frontends
 │   │   ├── manager/              # Vue: the plugin list and the plugin page, data in by props and results out by events
 │   │   └── catalog/              # Go: the plugin catalog, its manifests and their sources
-│   ├── shared/                   # Go libraries that plugins of more than one family import and that do not depend on numen: onnx (the ONNX Runtime layer), tokenizer (Hugging Face tokenizers), identity (keys and the device chain, shared with the sync server), syncprotocol (the sign-in protocol of Numen Sync, shared with the sync server)
+│   ├── shared/                   # libraries that do not depend on numen; each is a leaf (§11 (n)); plugins import the Go libraries other than note and protocol (§11 (b))
+│   │   ├── atomicfile/           # Go: replacing a file atomically
+│   │   ├── identity/             # Go: keys and the device chain, shared with the sync server
+│   │   ├── licensing/            # Go: checking, activating and deactivating a license with Creem and Dodo Payments
+│   │   ├── note/                 # Go: what a note is and how it is written; not for plugins, which use it through the plugin SDK
+│   │   │   ├── domain/           # entities, value objects, identifiers, invariants
+│   │   │   ├── markdown/         # reading and editing a note's file
+│   │   │   ├── edit/             # reading and changing a note held in a vault
+│   │   │   ├── textfile/         # the format of a text version's file
+│   │   │   └── ulid/             # the identifiers of notes
+│   │   ├── onnx/                 # Go: the ONNX Runtime layer
+│   │   ├── protocol/             # Go and TypeScript (`@numen/protocol`): the schema, and the code generated from it; not for plugins, which use it through the plugin SDK
+│   │   ├── rerank/               # Go and TypeScript (`@numen/rerank`): the messages of the operation `llm.rerank`; a plugin frontend takes them through the plugin SDK
+│   │   ├── result/               # TypeScript (`@numen/result`): `Result`, `ErrorCode` and the words of an error; a plugin takes them through the plugin SDK
+│   │   ├── syncprotocol/         # Go: the protocol of Numen Sync, shared with the sync server
+│   │   └── tokenizer/            # Go: Hugging Face tokenizers
 │   └── ui/                       # Vue 3: `components` holds components that do not use the domain, `workbench` the window chrome
 ├── plugins/                      # one folder per plugin: manifest.json, backend/ (Go), frontend/ (Vue)
 └── apps/

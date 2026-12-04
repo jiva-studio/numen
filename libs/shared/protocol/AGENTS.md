@@ -52,6 +52,9 @@ response message; no lint checks it yet.
 ## Names
 
 A method is a verb and a noun — `GetSettings`, `WriteNote`, `ListReviewDays`.
+Where the subject the service names is the object of the verb, the method is the verb alone:
+`PluginLifecycleService.Ping`, `Shutdown` and `Configure` act on the plugin, and
+`ConnectionCallService.Call` and `ProviderService.Call` call the connection and the provider.
 A reference field is named after the message it points at. An enum's zero value
 either means nothing or is one of the meanings, and which it is is written down.
 
