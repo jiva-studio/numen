@@ -85,7 +85,7 @@ func TestDownload_RefusesTheFileOnlyWhileThePullRuns(t *testing.T) {
 	canceled, cancel := context.WithCancel(t.Context())
 	cancel()
 	got = w.NewWriter().Download(canceled, rev, meta, domain.FileStat{}, true)
-	if _, ok := errors.AsType[*transfer.WriteError](got); ok || !errors.Is(got, rawErr) {
+	if refusal, ok := errors.AsType[*transfer.WriteError](got); ok || refusal != nil || !errors.Is(got, rawErr) {
 		t.Fatalf("Download(canceled ctx) = %v, want the raw error", got)
 	}
 }
