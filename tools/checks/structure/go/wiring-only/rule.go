@@ -77,6 +77,58 @@ func getPrintFindings(pkg *packages.Package, file *ast.File) []load.Finding {
 	return found
 }
 
+// getUseCaseCallFindings finds the calls of a method of a use case type: a type a package under usecases declares
+// that is not an interface. A method whose one result is its receiver type, such as `WithAbsent`, builds the use case
+// and is wiring. Built and connected, a use case runs when a driving adapter calls it, not while the
+// composition root wires it, and a function literal of the root that calls one is a driving adapter written in
+// the root.
+func getUseCaseCallFindings(pkg *packages.Package, file *ast.File, usecases string) []load.Finding {
+	var found []load.Finding
+	ast.Inspect(file, func(node ast.Node) bool {
+		call, isCall := node.(*ast.CallExpr)
+		if !isCall {
+			return true
+		}
+		fn, isFunc := typeutil.Callee(pkg.TypesInfo, call).(*types.Func)
+		if !isFunc {
+			return true
+		}
+		if owner := getUseCaseReceiver(fn, usecases); owner != nil && !isBuilder(fn, owner) {
+			found = append(found, load.NewFinding(pkg.Fset, call.Pos(), "runs "+owner.Obj().Pkg().Name()+"."+owner.Obj().Name()+"."+fn.Name()))
+		}
+		return true
+	})
+	return found
+}
+
+func isBuilder(fn *types.Func, owner *types.Named) bool {
+	results := fn.Signature().Results()
+	if results.Len() != 1 {
+		return false
+	}
+	t := results.At(0).Type()
+	if pointer, ok := t.(*types.Pointer); ok {
+		t = pointer.Elem()
+	}
+	return types.Identical(t, owner)
+}
+
+func getUseCaseReceiver(fn *types.Func, usecases string) *types.Named {
+	recv := fn.Signature().Recv()
+	if recv == nil {
+		return nil
+	}
+	t := recv.Type()
+	if pointer, ok := t.(*types.Pointer); ok {
+		t = pointer.Elem()
+	}
+	named, ok := types.Unalias(t).(*types.Named)
+	if !ok || named.Obj().Pkg() == nil || types.IsInterface(named) || !load.IsWithin(named.Obj().Pkg().Path(), usecases) {
+		return nil
+	}
+	return named
+}
+
 func getComplexityFindings(pkg *packages.Package, file *ast.File) (found []load.Finding, functions int) {
 	for _, decl := range file.Decls {
 		fn, isFn := decl.(*ast.FuncDecl)
@@ -91,7 +143,7 @@ func getComplexityFindings(pkg *packages.Package, file *ast.File) (found []load.
 	return found, functions
 }
 
-func getWiringFindings(pkgs []*packages.Package, path string) (found []load.Finding, functions int) {
+func getWiringFindings(pkgs []*packages.Package, path, usecases string) (found []load.Finding, functions int) {
 	for _, pkg := range pkgs {
 		if !load.IsWithin(pkg.PkgPath, path) {
 			continue
@@ -99,6 +151,7 @@ func getWiringFindings(pkgs []*packages.Package, path string) (found []load.Find
 		for _, file := range pkg.Syntax {
 			found = append(found, getImportFindings(pkg, file)...)
 			found = append(found, getPrintFindings(pkg, file)...)
+			found = append(found, getUseCaseCallFindings(pkg, file, usecases)...)
 			complexFound, read := getComplexityFindings(pkg, file)
 			found = append(found, complexFound...)
 			functions += read
@@ -109,7 +162,7 @@ func getWiringFindings(pkgs []*packages.Package, path string) (found []load.Find
 
 func Check(t *testing.T, workspace load.WorkspacePackages) {
 	t.Helper()
-	found, functions := getWiringFindings(load.GetModulePackages(t, workspace, "libs/core/kernel"), load.CoreImportPath+"/container")
+	found, functions := getWiringFindings(load.GetModulePackages(t, workspace, "libs/core/kernel"), load.CoreImportPath+"/container", load.CoreImportPath+"/usecase")
 	for _, one := range found {
 		t.Errorf("%s: %s; the composition root connects and holds no rule", one.Position, one.Name)
 	}
