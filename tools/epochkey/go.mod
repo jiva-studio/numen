@@ -3,3 +3,11 @@ module github.com/jiva-studio/numen/tools/epochkey
 go 1.26.11
 
 require github.com/jiva-studio/numen/libs/shared/syncprotocol v0.0.0
+
+require (
+	connectrpc.com/connect v1.21.1 // indirect
+	golang.org/x/net v0.63.0 // indirect
+	google.golang.org/protobuf v1.36.12 // indirect
+)
+
+replace github.com/jiva-studio/numen/libs/shared/syncprotocol => ../../libs/shared/syncprotocol
