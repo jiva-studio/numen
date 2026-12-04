@@ -11,14 +11,14 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session"
 )
 
-// revokedPair is an account of two computers on a server, where the first has revoked the second.
-type revokedPair struct {
+// devicePair is an account of two computers on a server.
+type devicePair struct {
 	server *synctest.Server
 	first  *synctest.Computer
 	second *synctest.Computer
 }
 
-func newRevokedPair(t *testing.T) *revokedPair {
+func newDevicePair(t *testing.T) *devicePair {
 	t.Helper()
 	clock := synctest.NewClock(synctest.GetStart())
 	server := synctest.NewServer(t, clock)
@@ -28,13 +28,44 @@ func newRevokedPair(t *testing.T) *revokedPair {
 	if _, err := chaincourier.NewAdopt(first.ChainDeps()).Execute(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if err := first.Fake.RevokeDevice(second.Fake.Public().DeviceSignKey); err != nil {
+	return &devicePair{server: server, first: first, second: second}
+}
+
+func newRevokedPair(t *testing.T) *devicePair {
+	t.Helper()
+	p := newDevicePair(t)
+	p.revokeSecond(t)
+	return p
+}
+
+// revokeSecond makes the first computer revoke the second and publish the revoke.
+func (p *devicePair) revokeSecond(t *testing.T) {
+	t.Helper()
+	if err := p.first.Fake.RevokeDevice(p.second.Fake.Public().DeviceSignKey); err != nil {
 		t.Fatal(err)
 	}
-	if published, err := chaincourier.NewPublish(first.ChainDeps()).Execute(t.Context()); err != nil || !published {
+	if published, err := chaincourier.NewPublish(p.first.ChainDeps()).Execute(t.Context()); err != nil || !published {
 		t.Fatalf("published = %v, error = %v, want the revoke published", published, err)
 	}
-	return &revokedPair{server: server, first: first, second: second}
+}
+
+// startKeep runs the keep of the second computer until the test ends.
+func (p *devicePair) startKeep(t *testing.T) *session.Keep {
+	t.Helper()
+	keep := session.NewKeep(session.Deps{
+		Identity: p.second.Account, Server: p.second.Sessions, Health: p.second.NewHealth(), Clock: p.second.Clock, Chains: p.second.Client,
+		Jitter: synctest.NewJitter(1), Report: func(context.Context, error) {},
+	})
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- keep.Execute(ctx) }()
+	t.Cleanup(func() {
+		cancel()
+		if err := <-done; !errors.Is(err, context.Canceled) {
+			t.Errorf("keep ended with %v, want the cancel of its context", err)
+		}
+	})
+	return keep
 }
 
 func TestAServerEndsTheSessionOfARevokedDeviceAndRefusesItsSignIn(t *testing.T) {
@@ -52,21 +83,7 @@ func TestAServerEndsTheSessionOfARevokedDeviceAndRefusesItsSignIn(t *testing.T) 
 
 func TestKeep_RevokedDeviceRaisesItemAndPassesServerChainToCore(t *testing.T) {
 	p := newRevokedPair(t)
-	keep := session.NewKeep(session.Deps{
-		Identity: p.second.Account, Server: p.second.Sessions, Health: p.second.NewHealth(), Clock: p.second.Clock, Chains: p.second.Client,
-		Jitter: synctest.NewJitter(1), Report: func(context.Context, error) {},
-	})
-	ctx, cancel := context.WithCancel(t.Context())
-	t.Cleanup(cancel)
-
-	done := make(chan error, 1)
-	go func() { done <- keep.Execute(ctx) }()
-	t.Cleanup(func() {
-		cancel()
-		if err := <-done; !errors.Is(err, context.Canceled) {
-			t.Errorf("keep ended with %v, want the cancel of its context", err)
-		}
-	})
+	p.startKeep(t)
 
 	eventually(t, "the item that says the device was revoked", func() bool { return p.second.HasItemKey("device-revoked") })
 	eventually(t, "the core marking the device revoked", func() bool { return p.second.Fake.Public().IsRevoked })
@@ -76,4 +93,19 @@ func TestKeep_RevokedDeviceRaisesItemAndPassesServerChainToCore(t *testing.T) {
 	if p.first.Fake.Public().IsRevoked {
 		t.Error("the device that revoked is revoked too")
 	}
+}
+
+func TestKeep_RaisesTheRevokeACallFindsBeforeTheSessionIsDueForRenewal(t *testing.T) {
+	p := newDevicePair(t)
+	keep := p.startKeep(t)
+	eventually(t, "a session of the keep", func() bool { return keep.GetToken() != "" })
+	p.revokeSecond(t)
+
+	err := keep.Refresh(t.Context(), keep.GetToken())
+
+	if _, isRevoked := errors.AsType[domain.DeviceRevokedError](err); !isRevoked {
+		t.Fatalf("Refresh = %v, want the refusal of a revoked device", err)
+	}
+	eventually(t, "the item that says the device was revoked", func() bool { return p.second.HasItemKey("device-revoked") })
+	eventually(t, "the core marking the device revoked", func() bool { return p.second.Fake.Public().IsRevoked })
 }
