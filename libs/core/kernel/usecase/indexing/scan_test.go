@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"testing"
 	"time"
@@ -534,6 +535,37 @@ func TestAnUnreadableFileDoesNotStopAScan(t *testing.T) {
 	}
 	if res.Removed != 0 {
 		t.Errorf("removed %d notes: a file nobody can read is not a deletion", res.Removed)
+	}
+}
+
+func TestAnUnreadableFolderDoesNotStopAScan(t *testing.T) {
+	t.Parallel()
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("chmod 000 does not deny read on Windows or as root")
+	}
+	ctx := t.Context()
+	root := vaulttest.CreateVaultDir(t)
+	locked := filepath.Join(root, "lost+found")
+	if err := os.Mkdir(locked, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chmod(locked, 0o755); err != nil {
+			t.Error(err)
+		}
+	})
+	v, readers := vaultAt(t, root)
+	db := openIndex(t)
+
+	res, err := scanner(readers, db).Execute(ctx, v)
+	if err != nil {
+		t.Fatalf("one unreadable folder ended the scan: %v", err)
+	}
+	if res.Indexed != 14 {
+		t.Errorf("indexed %d notes, want 14", res.Indexed)
+	}
+	if res.Unreadable != 1 {
+		t.Errorf("unreadable = %d, want 1 for the folder nobody can list", res.Unreadable)
 	}
 }
 
