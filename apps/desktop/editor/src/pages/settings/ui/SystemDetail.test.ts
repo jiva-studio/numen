@@ -9,7 +9,7 @@ import { NumberField, Select, Slider, Switch } from '@numen/ui'
 import SystemDetail from './SystemDetail.vue'
 import SettingRow from '@/shared/ui/setting-row/SettingRow.vue'
 import { ConnectionRows } from '@/features/connection-settings'
-import { ListField } from './list-field'
+import { ListField } from '@/features/plugin-settings'
 import { createInstallation } from '@/testing/settings/installation'
 import type { PluginSettingGroupInfo, PluginSettingInfo, SettingEdit } from '@/entities/settings'
 

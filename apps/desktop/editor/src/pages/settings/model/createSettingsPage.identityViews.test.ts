@@ -5,7 +5,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-import type { ViewComponent } from '../types'
+import type { ViewComponent } from '@/features/plugin-settings'
 import { createSettingsStore, SETTINGS_WORDS } from '@/entities/settings'
 import type { WindowTabs } from '@/entities/tab'
 import type { MessageLog } from '@/shared/model/notices/messages'

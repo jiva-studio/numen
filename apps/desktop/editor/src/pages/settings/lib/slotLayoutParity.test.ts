@@ -8,7 +8,7 @@ import {
 import type { DeclaredSlot } from '@/entities/plugin'
 import { createSlotGroups } from '@/features/plugin-host'
 import type { JsonValue } from '@/shared/api/json'
-import { getSlotRows } from './slotLayout'
+import { getSlotRows } from '@/features/plugin-settings'
 
 const SLOT = 'bar.buttons'
 const DRAWER = 'org.example.bar'

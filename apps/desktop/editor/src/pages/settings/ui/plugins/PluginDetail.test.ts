@@ -7,6 +7,7 @@ import { NumberField, Select, Slider, Switch } from '@numen/ui'
 import PluginDetail from './PluginDetail.vue'
 import SettingRow from '@/shared/ui/setting-row/SettingRow.vue'
 import { ConnectionRows } from '@/features/connection-settings'
+import { PLUGIN_SETTINGS_WORDS as fieldWords } from '@/features/plugin-settings'
 import { createInstallation, createPluginInfo } from '@/testing/settings/installation'
 import type { Installation } from '../../types'
 import { getSettingAt as at } from '@/testing/settings/settingAt'
@@ -613,14 +614,14 @@ describe('PluginDetail with settings that follow one another', () => {
     expect(autoFound[1]!.text()).toBe('/usr/local/bin/opencode')
     const acpClearButtons = acpRow
       .findAll('button')
-      .filter((btn) => btn.attributes('aria-label') === words.pathClear)
+      .filter((btn) => btn.attributes('aria-label') === fieldWords.pathClear)
     expect(acpClearButtons).toHaveLength(2)
     await acpClearButtons[0]!.trigger('click')
     expect(acpDetail.recordedWrites).toContainEqual({
       at: ['test.acp', 'programs'],
       value: '"/usr/local/bin/opencode"',
     })
-    const addButton = acpRow.findAll('button').find((btn) => btn.text() === words.pathAdd)
+    const addButton = acpRow.findAll('button').find((btn) => btn.text() === fieldWords.pathAdd)
     expect(addButton).toBeDefined()
   })
 
@@ -645,7 +646,7 @@ describe('PluginDetail with settings that follow one another', () => {
     const row = wrapper.findAllComponents(SettingRow)[0]!
 
     expect(row.findAll('[data-testid="setting-path"]')).toHaveLength(1)
-    expect(row.findAll('button').map((btn) => btn.text())).not.toContain(words.pathAdd)
+    expect(row.findAll('button').map((btn) => btn.text())).not.toContain(fieldWords.pathAdd)
   })
 
   /** Chooses /opt/two in the picker, which the host stores in place of the setting's value. */
@@ -657,7 +658,7 @@ describe('PluginDetail with settings that follow one another', () => {
       return ''
     })
     const row = detail.wrapper.findAllComponents(SettingRow)[0]!
-    const label = multiple ? words.pathAdd : words.pathChoose
+    const label = multiple ? fieldWords.pathAdd : fieldWords.pathChoose
     await row
       .findAll('button')
       .find((btn) => btn.text() === label)!
