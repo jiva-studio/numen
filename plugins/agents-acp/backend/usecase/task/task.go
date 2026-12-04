@@ -37,7 +37,7 @@ type Dependencies struct {
 // Runner carries out the tasks of the connections and keeps the sessions of their conversations.
 type Runner struct {
 	deps Dependencies
-	pool *pool
+	pool *pool[*conversation]
 }
 
 // New creates a Runner, and refuses dependencies that are missing.
@@ -45,7 +45,7 @@ func New(deps Dependencies) (*Runner, error) {
 	if deps.Launcher == nil || deps.Timer == nil || deps.ToolServer == nil || deps.Clock == nil || deps.Settings == nil {
 		return nil, errors.New("task: a launcher, a timer, a tool server, a clock and the settings are required")
 	}
-	return &Runner{deps: deps, pool: newPool(deps.Clock)}, nil
+	return &Runner{deps: deps, pool: newPool[*conversation](deps.Clock)}, nil
 }
 
 var _ contract.Runner = (*Runner)(nil)
@@ -69,18 +69,18 @@ func (r *Runner) RunTask(
 	if request.GetConversation() != "" {
 		key = request.GetConversation() + "\x00" + call.ConnectionID + "\x00" + agent.GetKey()
 	}
-	conv, isNew, isKept, err := r.pool.acquire(ctx, key)
+	held, isNew, isKept, err := r.pool.acquire(ctx, key, newConversation)
 	if err != nil {
 		return nil, readFailure(ctx, err)
 	}
 	if isNew {
-		if err := r.open(ctx, conv, agent); err != nil {
-			r.pool.release(ctx, conv, isKept, true)
+		if err := r.open(ctx, held.value, agent); err != nil {
+			r.pool.release(ctx, held, isKept, true)
 			return nil, readFailure(ctx, err)
 		}
 	}
-	done, isBroken, err := r.runTurn(ctx, conv, call, request, send)
-	r.pool.release(ctx, conv, isKept, isBroken)
+	done, isBroken, err := r.runTurn(ctx, held.value, call, request, send)
+	r.pool.release(ctx, held, isKept, isBroken)
 	return done, err
 }
 

@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"time"
 
 	contract "github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
@@ -15,14 +14,10 @@ import (
 )
 
 // conversation is a session of a program and the endpoint that serves it the tools, for the turns of one
-// conversation. A turn holds the token of turn while it runs. lastUsed and isGone belong to the pool and
-// are guarded by its lock. The first turn of a session is prompted with the distinct instruction sentences
-// of the served tools, in the order of the listing, before the attached notes and the prompt. A forced
-// close stops the program without ending the session, which also ends a turn that still runs.
+// conversation. The first turn of a session is prompted with the distinct instruction sentences of the
+// served tools, in the order of the listing, before the attached notes and the prompt. A forced close
+// stops the program without ending the session, which also ends a turn that still runs.
 type conversation struct {
-	key  string
-	turn chan struct{}
-
 	mu       sync.Mutex
 	session  *acp.Session
 	served   ServedTools
@@ -36,21 +31,14 @@ type conversation struct {
 	toolContext map[string]string
 	vaultID     string
 	connection  string
-
-	lastUsed time.Time
-	isGone   bool
 }
 
-func newConversation(key string, now time.Time) *conversation {
-	c := &conversation{
-		key: key, turn: make(chan struct{}, 1),
+func newConversation() *conversation {
+	return &conversation{
 		mu: sync.Mutex{}, session: nil, served: nil, isClosed: false,
 		listed: nil, instructions: "", isPrompted: false,
 		scopeMu: sync.Mutex{}, toolContext: nil, vaultID: "", connection: "",
-		lastUsed: now, isGone: false,
 	}
-	c.turn <- struct{}{}
-	return c
 }
 
 func (c *conversation) setTools(listed []*tools.ToolInfo) {
