@@ -23,7 +23,7 @@ function getPromoVideoUrl(
 ): string {
   if (override?.trim()) return override.trim()
   const base = downloadsBase?.replace(/\/+$/, '').replace(/\/(latest|nightly)$/, '')
-  return `${base || 'https://dl.numen.md'}/promo/numen-promo.mp4`
+  return `${base || 'https://dl.numen.md'}/promo/numen-promo.mp4?v=2`
 }
 
 export const PROMO_VIDEO = getPromoVideoUrl(
