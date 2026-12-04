@@ -16,14 +16,14 @@ func TestNotifySignalsDeliversUntilStopped(t *testing.T) {
 	defer signal.Stop(guardSig)
 
 	sNoSig := New(withSignals())
-	sigCh, stop := sNoSig.notifySignals()
+	sigCh, stop := sNoSig.process.notifySignals()
 	if sigCh == nil {
 		t.Fatal("expected non-nil sigCh when signals is empty")
 	}
 	stop()
 
 	sWithSig := New(withSignals(syscall.SIGUSR1))
-	sigCh2, stop2 := sWithSig.notifySignals()
+	sigCh2, stop2 := sWithSig.process.notifySignals()
 	if sigCh2 == nil {
 		t.Fatal("expected non-nil sigCh when signals is non-empty")
 	}

@@ -727,8 +727,8 @@ func TestParseDefaultFlagsAndOptions(t *testing.T) {
 	if s.Port() != 8123 {
 		t.Fatalf("s.Port() = %d, want 8123", s.Port())
 	}
-	if len(s.signals) != 1 || s.signals[0] != os.Interrupt {
-		t.Fatalf("s.signals = %v, want [interrupt]", s.signals)
+	if len(s.process.signals) != 1 || s.process.signals[0] != os.Interrupt {
+		t.Fatalf("s.process.signals = %v, want [interrupt]", s.process.signals)
 	}
 	if s.shutdownTimeout != 2*time.Second || s.readHeaderTimeout != 5*time.Second {
 		t.Fatalf("default timeouts = %v, %v; want 2s, 5s", s.shutdownTimeout, s.readHeaderTimeout)
@@ -768,10 +768,10 @@ func TestServerListenServeAndHelpers(t *testing.T) {
 	if err != nil || p2 != p1 {
 		t.Fatalf("second Listen = %d, %v; want %d, nil", p2, err, p1)
 	}
-	if err := s.closeListener(); err != nil {
+	if err := s.process.closeListener(); err != nil {
 		t.Fatalf("first closeListener: %v", err)
 	}
-	if err := s.closeListener(); err != nil {
+	if err := s.process.closeListener(); err != nil {
 		t.Fatalf("second closeListener (already closed): %v", err)
 	}
 
@@ -783,12 +783,12 @@ func TestServerListenServeAndHelpers(t *testing.T) {
 	}
 	wantCloseErr := errors.New("custom close err")
 	sCloseErr := New(withPort(0), withToken("tok"), withStdout(nil), withStdin(nil), withSignals())
-	sCloseErr.listener = &closeErrListener{Listener: ln, closeErr: wantCloseErr}
+	sCloseErr.process.listener = &closeErrListener{Listener: ln, closeErr: wantCloseErr}
 	tcpAddr, ok := ln.Addr().(*net.TCPAddr)
 	if !ok {
 		t.Fatal("expected *net.TCPAddr")
 	}
-	sCloseErr.actualPort = tcpAddr.Port
+	sCloseErr.process.actualPort = tcpAddr.Port
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	if err := sCloseErr.ServeContext(ctx); !errors.Is(err, wantCloseErr) {
@@ -815,7 +815,7 @@ func TestServerListenServeAndHelpers(t *testing.T) {
 	}
 	wantAcceptErr := errors.New("accept boom")
 	sServeFail := New(withPort(0), withToken("tok"), withStdout(nil), withStdin(nil), withSignals())
-	sServeFail.listener = &closeErrListener{
+	sServeFail.process.listener = &closeErrListener{
 		Listener: lnFail,
 		acceptFn: func() (net.Conn, error) {
 			return nil, wantAcceptErr
@@ -825,7 +825,7 @@ func TestServerListenServeAndHelpers(t *testing.T) {
 	if !ok {
 		t.Fatal("expected *net.TCPAddr")
 	}
-	sServeFail.actualPort = tcpAddrFail.Port
+	sServeFail.process.actualPort = tcpAddrFail.Port
 	if err := sServeFail.Serve(); !errors.Is(err, wantAcceptErr) {
 		t.Fatalf("expected wrapped serve: error when accept fails, got %v", err)
 	}
@@ -850,23 +850,23 @@ func TestServerListenServeAndHelpers(t *testing.T) {
 
 	// watchStdin edge cases
 	sNilStdin := New(withStdin(nil))
-	if sNilStdin.watchStdin() == nil {
+	if sNilStdin.process.watchStdin() == nil {
 		t.Fatal("expected non-nil channel from watchStdin when stdin is nil")
 	}
 	bsr := &bufSizeReader{sizes: make(chan int, 1)}
 	sBufStdin := New(withStdin(bsr))
-	eofCh := sBufStdin.watchStdin()
+	eofCh := sBufStdin.process.watchStdin()
 	if gotSize := <-bsr.sizes; gotSize != 1 {
 		t.Fatalf("watchStdin read buffer size = %d, want 1", gotSize)
 	}
 	<-eofCh
 
 	sZeroNil := New(withStdin(&multiStepStdinReader{mode: "zero-nil"}))
-	<-sZeroNil.watchStdin()
+	<-sZeroNil.process.watchStdin()
 
 	stepReader := &multiStepStdinReader{mode: "step-eof"}
 	sStepEOF := New(withStdin(stepReader))
-	<-sStepEOF.watchStdin()
+	<-sStepEOF.process.watchStdin()
 	if stepReader.step != 2 {
 		t.Fatalf("watchStdin step = %d, want 2", stepReader.step)
 	}
