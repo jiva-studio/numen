@@ -219,3 +219,58 @@ func TestEmptyFileIsANote(t *testing.T) {
 		t.Errorf("empty file produced %v", n.Headings)
 	}
 }
+
+func TestParseDoesNotOpenAFenceOnInlineCode(t *testing.T) {
+	n := markdown.Parse(domain.FileStat{Path: "Entropy.md"}, []byte("```code``` here\n# H\n[[B]]\n"))
+	if len(n.Headings) != 1 || len(n.Links) != 1 {
+		t.Errorf("an inline code span opened a fence: headings %v, links %v, want one of each", n.Headings, n.Links)
+	}
+}
+
+func TestParseIndexesNoLinkInsideALongerFence(t *testing.T) {
+	cases := map[string]string{
+		"backticks": "````md\n```\n[[Inside]]\n```\n````\n[[Outside]]\n",
+		"tildes":    "~~~~md\n~~~\n[[Inside]]\n~~~\n~~~~\n[[Outside]]\n",
+	}
+	for name, body := range cases {
+		t.Run(name, func(t *testing.T) {
+			n := markdown.Parse(domain.FileStat{Path: "Entropy.md"}, []byte(body))
+			var targets []string
+			for _, l := range n.Links {
+				targets = append(targets, l.Target.Value)
+			}
+			if !slices.Equal(targets, []string{"Outside"}) {
+				t.Errorf("a shorter inner fence closed the example: links %v, want [Outside]", targets)
+			}
+		})
+	}
+}
+
+func TestParseIndexesNoLinkInsideAFenceOfAListItem(t *testing.T) {
+	cases := map[string]string{
+		"spaces":         "- Example:\n\n    ```\n    [[Inside]]\n    ```\n\n[[Outside]]\n",
+		"nested tabs":    "- Recipes\n\t- Example:\n\t\t```\n\t\t[[Inside]]\n\t\t```\n[[Outside]]\n",
+		"numbered item":  "1.  Example:\n\n     ~~~\n     [[Inside]]\n     ~~~\n[[Outside]]\n",
+		"parent item":    "- Outer\n  - Inner\n\n  Outer paragraph\n\n    ```\n    [[Inside]]\n    ```\n[[Outside]]\n",
+		"compact nested": "- - Example:\n\n      ```\n      [[Inside]]\n      ```\n[[Outside]]\n",
+	}
+	for name, body := range cases {
+		t.Run(name, func(t *testing.T) {
+			n := markdown.Parse(domain.FileStat{Path: "Entropy.md"}, []byte(body))
+			var targets []string
+			for _, l := range n.Links {
+				targets = append(targets, l.Target.Value)
+			}
+			if !slices.Equal(targets, []string{"Outside"}) {
+				t.Errorf("the fence of a list item was read as prose: links %v, want [Outside]", targets)
+			}
+		})
+	}
+}
+
+func TestParseReadsAFourSpaceFenceOutsideAListAsProse(t *testing.T) {
+	n := markdown.Parse(domain.FileStat{Path: "Entropy.md"}, []byte("Intro\n\n    ```\n[[Outside]]\n"))
+	if len(n.Links) != 1 {
+		t.Errorf("an indented code line opened a fence: links %v, want [[Outside]]", n.Links)
+	}
+}

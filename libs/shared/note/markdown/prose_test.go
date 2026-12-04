@@ -174,6 +174,66 @@ func TestRedirectProseAndParseHelpers(t *testing.T) {
 	}
 }
 
+func TestRedirectProseKeepsALinkInsideALongerFence(t *testing.T) {
+	cases := map[string]struct{ raw, want string }{
+		"backticks": {
+			raw:  "````md\n```\n[[Old]]\n```\n````\n[[Old]]\n",
+			want: "````md\n```\n[[Old]]\n```\n````\n[[New]]\n",
+		},
+		"tildes": {
+			raw:  "~~~~md\n~~~\n[[Old]]\n~~~\n~~~~\n[[Old]]\n",
+			want: "~~~~md\n~~~\n[[Old]]\n~~~\n~~~~\n[[New]]\n",
+		},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			d, err := Open([]byte(c.raw))
+			if err != nil {
+				t.Fatalf("open: %v", err)
+			}
+			moved, err := d.RedirectProse(domain.ParseAddress("Old"), "New")
+			if err != nil {
+				t.Fatalf("point prose: %v", err)
+			}
+			if got := string(d.Bytes()); moved != 1 || got != c.want {
+				t.Errorf("a shorter inner fence closed the example: moved = %d, want 1\n want %q\n  got %q", moved, c.want, got)
+			}
+		})
+	}
+}
+
+func TestRedirectProseKeepsALinkInsideAFenceOfAListItem(t *testing.T) {
+	cases := map[string]struct{ raw, want string }{
+		"item": {
+			raw:  "- Example:\n\n    ```\n    [[Old]]\n    ```\n\n[[Old]]\n",
+			want: "- Example:\n\n    ```\n    [[Old]]\n    ```\n\n[[New]]\n",
+		},
+		"parent item": {
+			raw:  "- Outer\n  - Inner\n\n  Outer paragraph\n\n    ```\n    [[Old]]\n    ```\n[[Old]]\n",
+			want: "- Outer\n  - Inner\n\n  Outer paragraph\n\n    ```\n    [[Old]]\n    ```\n[[New]]\n",
+		},
+		"compact nested": {
+			raw:  "- - Example:\n\n      ```\n      [[Old]]\n      ```\n[[Old]]\n",
+			want: "- - Example:\n\n      ```\n      [[Old]]\n      ```\n[[New]]\n",
+		},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			d, err := Open([]byte(c.raw))
+			if err != nil {
+				t.Fatalf("open: %v", err)
+			}
+			moved, err := d.RedirectProse(domain.ParseAddress("Old"), "New")
+			if err != nil {
+				t.Fatalf("point prose: %v", err)
+			}
+			if got := string(d.Bytes()); moved != 1 || got != c.want {
+				t.Errorf("the fence of a list item was read as prose: moved = %d, want 1\n want %q\n  got %q", moved, c.want, got)
+			}
+		})
+	}
+}
+
 // A wikilink ends at the first `[` or `]`, so a link pointed at a name holding one
 // would be no link; it is left as it was written.
 func TestProseIsNotPointedAtANameWithABracket(t *testing.T) {
