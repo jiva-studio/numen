@@ -1038,6 +1038,38 @@ describe('a note that is no longer there', () => {
     expect(getState(read.tab)).toBe('clean')
     expect(read.tab.editorText).toBe('theirs')
   })
+
+  it('keeps unsaved text of a deleted note when its file is restored', () => {
+    const back = transitionTab(applyMissingRead({ editorText: 'mine', since: 10 }), {
+      kind: 'changed',
+      paths: ['Note.md'],
+      renamed: [],
+    })
+    const read = transitionTab(back.tab, {
+      kind: 'read',
+      generation: back.tab.reading,
+      answer: { kind: 'body', body: 'theirs', at: 'a2' },
+    })
+    expect(read.tab.editorText).toBe('mine')
+    expect(kinds(read.effects)).toEqual([])
+    expect(getState(read.tab)).toBe('stale')
+  })
+
+  it('keeps a gone tab gone when an older read finds the file', () => {
+    const older = transitionTab(tab(), { kind: 'changed', paths: ['Note.md'], renamed: [] })
+    const newer = transitionTab(older.tab, { kind: 'changed', paths: ['Note.md'], renamed: [] })
+    const gone = transitionTab(newer.tab, {
+      kind: 'read',
+      generation: newer.tab.reading,
+      answer: { kind: 'missing' },
+    })
+    const late = transitionTab(gone.tab, {
+      kind: 'read',
+      generation: older.tab.reading,
+      answer: { kind: 'body', body: 'one', at: 'a2' },
+    })
+    expect(getState(late.tab)).toBe('gone')
+  })
 })
 
 describe('a tab that has requested for nothing to be written', () => {
