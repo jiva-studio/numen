@@ -70,26 +70,34 @@ func TestVerifyHandlesExpiredDisabledTransientAndMissingEnvelopes(t *testing.T) 
 		t.Error("Verify(ErrExpired) did not notify change")
 	}
 
-	// Verify on ErrDisabled marks status disabled.
-	verifyDis, activateDis, clockDis, _ := setup(license.ErrDisabled, license.StatusDisabled)
+	// Verify on ErrDisabled marks license inactive and notifies change.
+	verifyDis, activateDis, clockDis, changesDis := setup(license.ErrDisabled, license.StatusDisabled)
 	if _, err := activateDis.Execute(t.Context(), licenseusecase.ActivateRequest{LicenseID: "sync", Key: "KEY-DIS-1"}); err != nil {
 		t.Fatal(err)
 	}
 	clockDis.set(now.Add(48 * time.Hour))
+	beforeDis := changesDis.count
 	disInfo, err := verifyDis.Execute(t.Context(), "sync")
-	if err != nil || disInfo.Status != license.StatusDisabled {
-		t.Errorf("Verify(ErrDisabled) = (%+v, %v), want disabled", disInfo, err)
+	if err != nil || disInfo.IsActive {
+		t.Errorf("Verify(ErrDisabled) = (%+v, %v), want inactive", disInfo, err)
+	}
+	if changesDis.count <= beforeDis {
+		t.Error("Verify(ErrDisabled) did not notify change")
 	}
 
-	// Verify on ErrNotFound marks status disabled.
-	verifyNF, activateNF, clockNF, _ := setup(license.ErrNotFound, license.StatusDisabled)
+	// Verify on ErrNotFound marks license inactive and notifies change.
+	verifyNF, activateNF, clockNF, changesNF := setup(license.ErrNotFound, license.StatusDisabled)
 	if _, err := activateNF.Execute(t.Context(), licenseusecase.ActivateRequest{LicenseID: "sync", Key: "KEY-NF-1"}); err != nil {
 		t.Fatal(err)
 	}
 	clockNF.set(now.Add(48 * time.Hour))
+	beforeNF := changesNF.count
 	nfInfo, err := verifyNF.Execute(t.Context(), "sync")
-	if err != nil || nfInfo.Status != license.StatusDisabled {
-		t.Errorf("Verify(ErrNotFound) = (%+v, %v), want disabled", nfInfo, err)
+	if err != nil || nfInfo.IsActive {
+		t.Errorf("Verify(ErrNotFound) = (%+v, %v), want inactive", nfInfo, err)
+	}
+	if changesNF.count <= beforeNF {
+		t.Error("Verify(ErrNotFound) did not notify change")
 	}
 
 	// Verify on transient network error preserves active status.
