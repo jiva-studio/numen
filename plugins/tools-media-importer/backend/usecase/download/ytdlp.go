@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/ytdlp"
 )
@@ -23,11 +24,21 @@ type ytDLP struct {
 	paths        Paths
 	getVersion   func() string
 	probeTimeout time.Duration
+	clock        Clock
 	infoMu       sync.Mutex
-	infoCache    map[string]string
+	infoCache    map[string]savedInfo
+}
+
+type savedInfo struct {
+	path   string
+	readAt time.Time
 }
 
 const defaultProbeTimeout = 2 * time.Minute
+
+// infoLifetime stays well under the six hours after which YouTube stops serving the signed format URLs
+// that the saved info holds.
+const infoLifetime = time.Hour
 
 func newYtDLP(c fetch.Config, runner Runner, files Files, paths Paths) *ytDLP {
 	command := resolveProgram(c.Video, "yt-dlp", runner)
@@ -39,8 +50,9 @@ func newYtDLP(c fetch.Config, runner Runner, files Files, paths Paths) *ytDLP {
 		paths:        paths,
 		getVersion:   nil,
 		probeTimeout: defaultProbeTimeout,
+		clock:        clock.System{},
 		infoMu:       sync.Mutex{},
-		infoCache:    make(map[string]string),
+		infoCache:    make(map[string]savedInfo),
 	}
 	v.getVersion = sync.OnceValue(v.readVersion)
 	return v
@@ -66,14 +78,10 @@ func (v *ytDLP) readVersion() string {
 }
 
 func (v *ytDLP) readInfo(ctx context.Context, pos string) ([]byte, error) {
-	v.infoMu.Lock()
-	if cachedPath, ok := v.infoCache[pos]; ok {
-		v.infoMu.Unlock()
-		if raw, err := v.files.ReadFile(cachedPath); err == nil {
+	if saved, ok := v.getSavedInfo(pos); ok {
+		if raw, err := v.files.ReadFile(saved); err == nil {
 			return raw, nil
 		}
-	} else {
-		v.infoMu.Unlock()
 	}
 
 	probing, cancel := context.WithTimeout(ctx, v.probeTimeout)
@@ -96,16 +104,23 @@ func (v *ytDLP) cacheInfo(pos string, output []byte) error {
 		return err
 	}
 	v.infoMu.Lock()
-	v.infoCache[pos] = saved
+	v.infoCache[pos] = savedInfo{path: saved, readAt: v.clock.Now()}
 	v.infoMu.Unlock()
 	return nil
 }
 
-func (v *ytDLP) getTarget(pos string) []string {
+func (v *ytDLP) getSavedInfo(pos string) (string, bool) {
 	v.infoMu.Lock()
 	saved, ok := v.infoCache[pos]
 	v.infoMu.Unlock()
-	if ok {
+	if !ok || v.clock.Now().Sub(saved.readAt) >= infoLifetime {
+		return "", false
+	}
+	return saved.path, true
+}
+
+func (v *ytDLP) getTarget(pos string) []string {
+	if saved, ok := v.getSavedInfo(pos); ok {
 		if _, err := v.files.ReadFile(saved); err == nil {
 			return []string{"--load-info-json", saved}
 		}

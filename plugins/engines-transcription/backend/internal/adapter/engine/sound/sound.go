@@ -272,7 +272,9 @@ func decodeFlac(raw []byte) (samples []float32, rate int, err error) {
 
 	channels := int(stream.Info.NChannels)
 	full := float32(int64(1) << (stream.Info.BitsPerSample - 1))
-	out := make([]float32, 0, stream.Info.NSamples)
+	// The header's sample count is up to 2^36 and unchecked against the frames,
+	// so it sizes the buffer no larger than the file.
+	out := make([]float32, 0, min(stream.Info.NSamples, uint64(len(raw))))
 	for {
 		frame, err := stream.ParseNext()
 		if errors.Is(err, io.EOF) {

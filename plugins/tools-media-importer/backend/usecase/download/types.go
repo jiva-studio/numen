@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"time"
 
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
 )
@@ -39,6 +40,11 @@ type Runner interface {
 type Paths interface {
 	// Join returns the path of the file called name in dir.
 	Join(dir, name string) string
+}
+
+// Clock gets the current time.
+type Clock interface {
+	Now() time.Time
 }
 
 // Web fetches the page published at an address.

@@ -9,7 +9,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
 )
 
@@ -517,5 +519,71 @@ func TestChooseLanguage(t *testing.T) {
 				t.Errorf("chooseLanguage = %q, want %q", got, tc.want)
 			}
 		})
+	}
+}
+
+const millVideo = "https://youtu.be/tidal-mill"
+
+func newMillVideoFetcher(t *testing.T) (*ytDLP, *scriptRunner, *clocktest.Fake) {
+	t.Helper()
+	files := newFakeFiles()
+	files.dirs["/tmp/numen-copy-1"] = []string{"copy.mp4"}
+	files.files["/tmp/numen-copy-1/copy.mp4"] = []byte("mp4-bytes")
+	runner := &scriptRunner{
+		runFn: func(_ context.Context, _, _ []string, _ io.Writer, args ...string) ([]byte, string, error) {
+			if slices.Contains(args, "--dump-single-json") {
+				return []byte(`{"title":"Tidal Mill","language":"en","duration":3.5}`), "", nil
+			}
+			return nil, "", nil
+		},
+	}
+	source := new(clocktest.Fake)
+	source.Set(time.Date(2026, time.December, 4, 9, 0, 0, 0, time.UTC))
+	y := newYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"/bin/yt-dlp"}}}, runner, files, fakePaths{})
+	y.clock = source
+	if _, err := y.GetMetadata(t.Context(), millVideo); err != nil {
+		t.Fatalf("GetMetadata: %v", err)
+	}
+	return y, runner, source
+}
+
+func countInfoProbes(calls [][]string) int {
+	count := 0
+	for _, call := range calls {
+		if slices.Contains(call, "--dump-single-json") {
+			count++
+		}
+	}
+	return count
+}
+
+func TestDownloadReadsTheInfoAgainAfterItExpires(t *testing.T) {
+	y, runner, source := newMillVideoFetcher(t)
+	source.Advance(6 * time.Hour)
+
+	if _, err := y.Download(t.Context(), millVideo, fetch.MediaVideo, io.Discard); err != nil {
+		t.Fatalf("Download: %v", err)
+	}
+
+	download := runner.calls[len(runner.calls)-1]
+	if slices.Contains(download, "--load-info-json") || !slices.Contains(download, millVideo) {
+		t.Errorf("download six hours after the info was read ran yt-dlp with %v, want the address %s instead of the saved info, whose format URLs have expired", download, millVideo)
+	}
+}
+
+func TestDownloadUsesTheSavedInfoWithinItsLifetime(t *testing.T) {
+	y, runner, source := newMillVideoFetcher(t)
+	source.Advance(time.Minute)
+
+	if _, err := y.Download(t.Context(), millVideo, fetch.MediaVideo, io.Discard); err != nil {
+		t.Fatalf("Download: %v", err)
+	}
+
+	download := runner.calls[len(runner.calls)-1]
+	if !slices.Contains(download, "--load-info-json") || slices.Contains(download, millVideo) {
+		t.Errorf("download a minute after the info was read ran yt-dlp with %v, want --load-info-json with the saved info", download)
+	}
+	if probes := countInfoProbes(runner.calls); probes != 1 {
+		t.Errorf("yt-dlp read the info %d times, want 1", probes)
 	}
 }

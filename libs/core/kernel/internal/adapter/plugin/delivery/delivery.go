@@ -93,6 +93,20 @@ func (d *Delivery) IsAwaitingFirstConfigure(pluginID string) bool {
 	return d.ledger.isAwaitingFirstConfigure(pluginID)
 }
 
+// WaitFirstConfigure returns once the wait AwaitFirstConfigure began has ended, or with the error of ctx when it ends first.
+func (d *Delivery) WaitFirstConfigure(ctx context.Context, pluginID string) error {
+	done := d.ledger.getFirstConfigureChan(pluginID)
+	if done == nil {
+		return nil
+	}
+	select {
+	case <-done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
 // WatchConfig registers fn to run each time the plugin has been given its configuration, and each time
 // Configure or a forced Refresh finds it not running, which is a change of its configuration it has not
 // been given. The first configuration a started plugin is given runs fn only where it differs from the one
