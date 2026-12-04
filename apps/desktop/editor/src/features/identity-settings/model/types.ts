@@ -1,0 +1,19 @@
+import type { Ref } from 'vue'
+import type { Result } from '@numen/result'
+import type { IdentityInfo, KitProof } from '@/entities/identity'
+
+/**
+ * The identity of this device. The recovery words and the sheets of a kit pass through the calls that
+ * take them and are not held here; the sheets of a new kit stay in the core.
+ */
+export interface IdentityCalls {
+  readonly identity: Readonly<Ref<IdentityInfo | undefined>>
+  load(): Promise<void>
+  create(words: readonly string[]): Promise<Result<IdentityInfo, string>>
+  delete(): Promise<Result<void, string>>
+  readonly recovery: {
+    generateWords(): Promise<Result<readonly string[], string>>
+    restore(proof: KitProof, signal?: AbortSignal): Promise<Result<IdentityInfo, string>>
+    saveKit(proof: KitProof): Promise<Result<boolean, string>>
+  }
+}

@@ -3,7 +3,7 @@ import { defineComponent, h, ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import type { LicenseInfo } from '@/entities/license'
 import type { Result } from '@numen/result'
-import type { InstallationLicenses } from '../types'
+import type { InstallationLicenses } from './types'
 import { WORDS as words } from '../words'
 import { useLicenseCard, useLicensesPage } from './useLicensesPage'
 

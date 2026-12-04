@@ -4,7 +4,7 @@
  * the check of three of them. Nothing is kept unless the check passes.
  */
 import { computed } from 'vue'
-import { WORDS as words } from '../../words'
+import { WORDS as words } from '../words'
 import ConfirmWords from './ConfirmWords.vue'
 import IdentityDialog from './IdentityDialog.vue'
 import IdentitySetupActions from './IdentitySetupActions.vue'

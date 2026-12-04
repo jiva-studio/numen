@@ -3,7 +3,7 @@
  * The twelve recovery words of a new identity in numbered boxes, three to a row, in the order they
  * must be kept.
  */
-import { WORDS as words } from '../../words'
+import { WORDS as words } from '../words'
 
 /* --------------------------------- Props ---------------------------------- */
 defineProps<{ recoveryWords: readonly string[] }>()

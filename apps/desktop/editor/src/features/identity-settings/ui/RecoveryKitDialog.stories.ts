@@ -2,7 +2,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, userEvent, within } from 'storybook/test'
 import { ref } from 'vue'
-import { useRecoveryProof } from '../../model/useRecoveryProof'
+import { useRecoveryProof } from '../model/useRecoveryProof'
 import RecoveryKitDialog from './RecoveryKitDialog.vue'
 
 interface Knobs {

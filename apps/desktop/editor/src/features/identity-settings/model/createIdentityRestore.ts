@@ -3,12 +3,12 @@
  */
 import type { Result } from '@numen/result'
 import type { KitProof } from '@/entities/identity'
-import type { InstallationIdentity } from '../types'
+import type { IdentityCalls } from './types'
 
 type Run = <T>(call: () => Promise<Result<T, string>>) => Promise<Result<T, string>>
 
 export function createIdentityRestore(
-  getIdentity: () => InstallationIdentity,
+  getIdentity: () => IdentityCalls,
   run: Run,
   readProof: () => KitProof | undefined,
 ) {

@@ -460,7 +460,7 @@ describe('the page "Identity and licenses"', () => {
 
     await submitRestore(tab)
 
-    expect(getSubmit(tab).text()).toBe(words.restoringNow)
+    expect(getSubmit(tab).text()).toBe('Restoring…')
     expect(getSubmit(tab).attributes('disabled')).toBeDefined()
     expect(getProofField(tab).attributes('disabled')).toBeDefined()
     expect(identity.value).toBeUndefined()
