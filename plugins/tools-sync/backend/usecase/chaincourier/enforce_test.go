@@ -63,7 +63,7 @@ func (a *account) renameOnReads(t *testing.T, times int) *renameAfterRead {
 
 func (a *account) checkLaptopActive(t *testing.T) {
 	t.Helper()
-	if !a.readServerChain(t).IsActiveDevice(a.laptop.GetDeviceSignKey(t)) {
+	if !a.readServerChain(t).GetRoster().IsActive(a.laptop.GetDeviceSignKey(t)) {
 		t.Error("the server holds the revoke of the laptop, want it refused")
 	}
 }

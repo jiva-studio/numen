@@ -73,7 +73,7 @@ func TestLink_ByQRCodeOfHostSendsAccountToNewDevice(t *testing.T) {
 		t.Errorf("joined = %+v, want the account of the host and the name Phone", joined)
 	}
 	for name, d := range map[string]*linkDevice{"host": l.host, "joiner": l.joiner} {
-		if got := len(d.readChain(t).ListDevices()); got != 2 {
+		if got := len(d.readChain(t).GetRoster().ListActive()); got != 2 {
 			t.Errorf("%s: the chain file lists %d devices, want 2", name, got)
 		}
 		if phase := d.getLink(t).Phase; phase != identitydomain.LinkPhaseLinked {
@@ -173,10 +173,10 @@ func TestDecideLink_TheHostStoresTheLongerChainOnlyAfterTheServerAcceptedIt(t *t
 		t.Fatalf("GetChainPublish() = %+v, %v, want a pending chain", pending, err)
 	}
 	chain, err := identitylib.ParseChain(pending.Chain)
-	if err != nil || len(chain.ListDevices()) != 2 {
-		t.Fatalf("the pending chain: %v, devices = %d, want 2", err, len(chain.ListDevices()))
+	if err != nil || len(chain.GetRoster().ListActive()) != 2 {
+		t.Fatalf("the pending chain: %v, devices = %d, want 2", err, len(chain.GetRoster().ListActive()))
 	}
-	if got := len(host.readChain(t).ListDevices()); got != 1 {
+	if got := len(host.readChain(t).GetRoster().ListActive()); got != 1 {
 		t.Errorf("the host stored a chain of %d devices before the server accepted it", got)
 	}
 	if got := host.getLink(t).Phase; got != identitydomain.LinkPhasePublishing {
@@ -189,7 +189,7 @@ func TestDecideLink_TheHostStoresTheLongerChainOnlyAfterTheServerAcceptedIt(t *t
 	if err := host.answered().Execute(t.Context(), true, nil); err != nil {
 		t.Fatal(err)
 	}
-	if got := len(host.readChain(t).ListDevices()); got != 2 {
+	if got := len(host.readChain(t).GetRoster().ListActive()); got != 2 {
 		t.Errorf("the host chain lists %d devices after the accept, want 2", got)
 	}
 }
@@ -220,7 +220,7 @@ func TestLink_TheHostRebuildsOnTheHeadWhenAnotherDeviceAppendedFirst(t *testing.
 		t.Fatal(err)
 	}
 	r.settle(t, host, joiner)
-	if got := len(r.head.ListDevices()); got != 3 {
+	if got := len(r.head.GetRoster().ListActive()); got != 3 {
 		t.Errorf("the server holds %d devices, want the host, the tablet and the new device", got)
 	}
 	if got := joiner.getLink(t).Phase; got != identitydomain.LinkPhaseLinked {
@@ -279,7 +279,7 @@ func TestLink_TheHostScansTheQRCodeOfTheNewDeviceAndApprovesIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.relay.settle(t, s.host, s.joiner)
-	if got := len(s.host.readChain(t).ListDevices()); got != 2 {
+	if got := len(s.host.readChain(t).GetRoster().ListActive()); got != 2 {
 		t.Errorf("the host chain lists %d devices, want 2", got)
 	}
 	if _, err := s.joiner.get().Execute(t.Context()); err != nil {
@@ -426,7 +426,7 @@ func newShownPair(tb testing.TB) scanned {
 func TestDecideLink_TheNewDeviceIsListedOnlyAfterTheHostApprovesItAndOnlyOnce(t *testing.T) {
 	t.Parallel()
 	s := newShownPair(t)
-	if got := len(s.host.readChain(t).ListDevices()); got != 1 {
+	if got := len(s.host.readChain(t).GetRoster().ListActive()); got != 1 {
 		t.Errorf("the host chain lists %d devices before the approval, want 1", got)
 	}
 	if got := s.joiner.getLink(t).Phase; got != identitydomain.LinkPhaseWaitingForAccept {

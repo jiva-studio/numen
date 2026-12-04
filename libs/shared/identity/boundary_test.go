@@ -54,7 +54,7 @@ func TestRevokeDevice_RoundTripsBoundariesThroughBytes(t *testing.T) {
 	if !bytes.Equal(parsed.Bytes(), chain.Bytes()) {
 		t.Error("the parsed chain differs from the revoked chain")
 	}
-	got, ok := parsed.GetBoundaries(m.second.Public().Sign)
+	got, ok := parsed.GetRoster().GetBoundaries(m.second.Public().Sign)
 	if !ok || !slices.EqualFunc(got, phoneBoundaries(), isSamePosition) {
 		t.Errorf("GetBoundaries() = %+v, %v, want %+v, true", got, ok, phoneBoundaries())
 	}
@@ -72,7 +72,7 @@ func TestRevokeDevice_RoundTripsARevokeWithoutBoundaries(t *testing.T) {
 	if !bytes.Equal(parsed.Bytes(), chain.Bytes()) {
 		t.Error("the parsed chain differs from the revoked chain")
 	}
-	if got, ok := parsed.GetBoundaries(m.second.Public().Sign); !ok || len(got) != 0 {
+	if got, ok := parsed.GetRoster().GetBoundaries(m.second.Public().Sign); !ok || len(got) != 0 {
 		t.Errorf("GetBoundaries() = %+v, %v, want none, true", got, ok)
 	}
 }
@@ -83,7 +83,7 @@ func TestRevokeDevice_SortsBoundariesByLogWithoutChangingTheCallerSlice(t *testi
 	given := []identity.LogPosition{position(shareLog(), 3, fill(0xb8)), position(catalogLog(), 5, fill(0xa7))}
 	chain := m.revokeSecondAt(t, given)
 
-	got, _ := chain.GetBoundaries(m.second.Public().Sign)
+	got, _ := chain.GetRoster().GetBoundaries(m.second.Public().Sign)
 	if !slices.EqualFunc(got, phoneBoundaries(), isSamePosition) {
 		t.Errorf("GetBoundaries() = %+v, want the catalog first", got)
 	}
@@ -113,7 +113,7 @@ func TestRevokeDevice_AcceptsALogIDOf32Bytes(t *testing.T) {
 	t.Parallel()
 	m := newTeam(t)
 	chain := m.revokeSecondAt(t, []identity.LogPosition{position(bytes.Repeat([]byte{0x02}, 32), 1, fill(0x01))})
-	if got, _ := chain.GetBoundaries(m.second.Public().Sign); len(got) != 1 {
+	if got, _ := chain.GetRoster().GetBoundaries(m.second.Public().Sign); len(got) != 1 {
 		t.Errorf("GetBoundaries() = %+v, want one boundary", got)
 	}
 }
@@ -139,10 +139,10 @@ func TestGetBoundaries_ReturnsFalseForADeviceThatIsNotRevoked(t *testing.T) {
 	t.Parallel()
 	m := newTeam(t)
 	chain := m.revokeSecondAt(t, phoneBoundaries())
-	if _, ok := chain.GetBoundaries(m.first.Public().Sign); ok {
+	if _, ok := chain.GetRoster().GetBoundaries(m.first.Public().Sign); ok {
 		t.Error("GetBoundaries() of an active device = true")
 	}
-	if _, ok := chain.GetBoundaries(newDeviceOf(t).Public().Sign); ok {
+	if _, ok := chain.GetRoster().GetBoundaries(newDeviceOf(t).Public().Sign); ok {
 		t.Error("GetBoundaries() of an unknown key = true")
 	}
 }

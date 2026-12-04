@@ -132,10 +132,10 @@ func (r Reader) GetCurrentBox(raw []byte) ([32]byte, error) {
 	if !bytes.Equal(chain.Root().Sign, r.Root) {
 		return [32]byte{}, fmt.Errorf("%w: it has another root", ErrForeignChain)
 	}
-	if len(r.Box) != keySize || !chain.HasAccountBoxKey([32]byte(r.Box)) {
+	if len(r.Box) != keySize || !chain.GetKeyHistory().HasAccountBoxKey([32]byte(r.Box)) {
 		return [32]byte{}, fmt.Errorf("%w: it does not hold the box of the reader", ErrForeignChain)
 	}
-	return chain.AccountBoxKey(), nil
+	return chain.GetKeyHistory().AccountBoxKey(), nil
 }
 
 // OwnerBody is what the owner seals into a log entry for its own devices: the change of that entry only. CREATE holds

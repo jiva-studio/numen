@@ -44,7 +44,7 @@ func TestGetPublicIdentity_ReturnsWhatIsPublicOfTheIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the chain does not parse: %v", err)
 	}
-	if devices := chain.ListDevices(); len(devices) != 1 || !bytes.Equal(devices[0].Public.Sign, got.DeviceSignKey) {
+	if devices := chain.GetRoster().ListActive(); len(devices) != 1 || !bytes.Equal(devices[0].Public.Sign, got.DeviceSignKey) {
 		t.Errorf("devices of the chain = %+v", devices)
 	}
 }

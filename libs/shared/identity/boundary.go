@@ -19,8 +19,8 @@ type LogPosition struct {
 }
 
 // GetBoundaries returns the boundaries the revoke of the device recorded; false when the chain does not revoke it.
-func (c Chain) GetBoundaries(device ed25519.PublicKey) ([]LogPosition, bool) {
-	for _, entry := range c.entries[min(1, len(c.entries)):] {
+func (r Roster) GetBoundaries(device ed25519.PublicKey) ([]LogPosition, bool) {
+	for _, entry := range r.chain.entries[min(1, len(r.chain.entries)):] {
 		if entry.Kind == KindRevokeDevice && entry.Revoke != nil && bytes.Equal(entry.Revoke.Device, device) {
 			return clonePositions(entry.Revoke.Boundaries), true
 		}
@@ -31,11 +31,11 @@ func (c Chain) GetBoundaries(device ed25519.PublicKey) ([]LogPosition, bool) {
 // IsTrustedAt reports whether the device may be the author of the entry at the position: an active device at any position, a revoked
 // device below the version of the boundary its revoke recorded for the log, or at that version with that hash. It is false for an
 // unknown key and for a revoked device with no boundary for the log.
-func (c Chain) IsTrustedAt(sign ed25519.PublicKey, at LogPosition) bool {
-	if c.IsActiveDevice(sign) {
+func (r Roster) IsTrustedAt(sign ed25519.PublicKey, at LogPosition) bool {
+	if r.IsActive(sign) {
 		return true
 	}
-	boundaries, revoked := c.GetBoundaries(sign)
+	boundaries, revoked := r.GetBoundaries(sign)
 	if !revoked {
 		return false
 	}

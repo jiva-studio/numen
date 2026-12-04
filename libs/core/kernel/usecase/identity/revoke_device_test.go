@@ -46,16 +46,16 @@ func TestRevokeDevice_TheNewKeysReplaceTheRecordOnlyAfterTheServerAcceptedTheCha
 		t.Fatalf("GetChainPublish() = %+v, %v, want a pending chain", pending, err)
 	}
 	chain, err := identitylib.ParseChain(pending.Chain)
-	if err != nil || chain.Epoch() != 1 || len(chain.ListRevokedDevices()) != 1 {
-		t.Fatalf("pending chain: epoch = %d, revoked = %d, error = %v", chain.Epoch(), len(chain.ListRevokedDevices()), err)
+	if err != nil || chain.GetKeyHistory().Epoch() != 1 || len(chain.GetRoster().ListRevoked()) != 1 {
+		t.Fatalf("pending chain: epoch = %d, revoked = %d, error = %v", chain.GetKeyHistory().Epoch(), len(chain.GetRoster().ListRevoked()), err)
 	}
-	if string(l.host.readRecord(t).Wrapped.Bytes()) != string(before) || l.host.readChain(t).Epoch() != 0 {
+	if string(l.host.readRecord(t).Wrapped.Bytes()) != string(before) || l.host.readChain(t).GetKeyHistory().Epoch() != 0 {
 		t.Error("the host kept the new keys or the new chain before the server accepted the chain")
 	}
 	if err := l.host.answered().Execute(t.Context(), true, nil); err != nil {
 		t.Fatal(err)
 	}
-	if string(l.host.readRecord(t).Wrapped.Bytes()) == string(before) || l.host.readChain(t).Epoch() != 1 {
+	if string(l.host.readRecord(t).Wrapped.Bytes()) == string(before) || l.host.readChain(t).GetKeyHistory().Epoch() != 1 {
 		t.Error("the host did not keep the new keys and the new chain after the accept")
 	}
 }
@@ -158,9 +158,9 @@ func TestChainPublished_RevokeRebuildsOnNewHeadWhenAnotherDeviceAppended(t *test
 		t.Fatal(err)
 	}
 	l.relay.settle(t, l.host, l.joiner)
-	if l.relay.head.Epoch() != 1 || len(l.relay.head.ListDevices()) != 2 || len(l.relay.head.ListRevokedDevices()) != 1 {
+	if l.relay.head.GetKeyHistory().Epoch() != 1 || len(l.relay.head.GetRoster().ListActive()) != 2 || len(l.relay.head.GetRoster().ListRevoked()) != 1 {
 		t.Errorf("server head: epoch %d, %d active, %d revoked, want epoch 1, the host and the tablet active, the phone revoked",
-			l.relay.head.Epoch(), len(l.relay.head.ListDevices()), len(l.relay.head.ListRevokedDevices()))
+			l.relay.head.GetKeyHistory().Epoch(), len(l.relay.head.GetRoster().ListActive()), len(l.relay.head.GetRoster().ListRevoked()))
 	}
 }
 

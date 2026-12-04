@@ -45,13 +45,13 @@ func NewAuthors(own, stored []byte) (Authors, error) {
 
 // IsTrusted reports whether the key is the signing key of an active device of the account.
 func (a Authors) IsTrusted(signKey []byte) bool {
-	return a.chain.IsActiveDevice(signKey)
+	return a.chain.GetRoster().IsActive(signKey)
 }
 
 // IsTrustedAt reports whether the key may be the author of the entry of the log at the version with the id: an active
 // device anywhere, a revoked device only up to the boundary its revoke recorded for the log.
 func (a Authors) IsTrustedAt(signKey, log []byte, version uint64, entryID [32]byte) bool {
-	return a.chain.IsTrustedAt(signKey, identity.LogPosition{Log: log, Version: version, Hash: entryID})
+	return a.chain.GetRoster().IsTrustedAt(signKey, identity.LogPosition{Log: log, Version: version, Hash: entryID})
 }
 
 // GetCatalogLogID returns the id of the catalog of the account in a revoke boundary.
@@ -63,5 +63,5 @@ func GetShareLogID(shareRootID []byte) []byte { return syncprotocol.GetShareLogI
 // NewBoundaryPins returns the pins that make a walk of the log from its first entry reach the boundary of each revoked
 // device whose entry it accepts below that boundary.
 func (a Authors) NewBoundaryPins(log []byte) identity.BoundaryPins {
-	return a.chain.NewBoundaryPins(log)
+	return a.chain.GetRoster().NewBoundaryPins(log)
 }

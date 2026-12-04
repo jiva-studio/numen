@@ -172,8 +172,8 @@ func TestPublish_AcceptsRevokeAfterEarlierRestoreOfSameName(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if chain.IsActiveDevice(target) || len(chain.ListDevices()) != 2 {
-		t.Errorf("the server holds %d active devices and the earlier one is active = %v, want 2 and false", len(chain.ListDevices()), chain.IsActiveDevice(target))
+	if chain.GetRoster().IsActive(target) || len(chain.GetRoster().ListActive()) != 2 {
+		t.Errorf("the server holds %d active devices and the earlier one is active = %v, want 2 and false", len(chain.GetRoster().ListActive()), chain.GetRoster().IsActive(target))
 	}
 }
 

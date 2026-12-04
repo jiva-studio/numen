@@ -69,7 +69,7 @@ func (l *sealedLog) append(t *testing.T, entry *share.LogEntry) {
 
 func (l *sealedLog) seal(t *testing.T, epoch uint32, key [32]byte) *share.ReaderSeal {
 	t.Helper()
-	sealed, err := share.SealToReader(rand.Reader, l.reader.chain.AccountBoxKey(), getLogShareID(), l.reader.chain.Root().Sign, epoch, key)
+	sealed, err := share.SealToReader(rand.Reader, l.reader.chain.GetKeyHistory().AccountBoxKey(), getLogShareID(), l.reader.chain.Root().Sign, epoch, key)
 	if err != nil {
 		t.Fatal(err)
 	}

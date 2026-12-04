@@ -33,7 +33,7 @@ func (u *ListDevices) Execute(ctx context.Context) ([]identitydomain.Device, err
 	}
 	release()
 	active := make([]identitylib.Device, 0)
-	for _, device := range state.Chain.ListDevices() {
+	for _, device := range state.Chain.GetRoster().ListActive() {
 		if !bytes.Equal(device.Public.Sign, removed) {
 			active = append(active, device)
 		}

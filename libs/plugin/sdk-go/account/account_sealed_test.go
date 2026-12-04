@@ -261,7 +261,7 @@ func TestCompleteRestore_WithTheChainOfTheServerJoinsTheAccountOfTheFirstDevice(
 	if err != nil {
 		t.Fatalf("the chain does not verify: %v", err)
 	}
-	devices := chain.ListDevices()
+	devices := chain.GetRoster().ListActive()
 	if public.AccountFingerprint != first.chain.Root().Fingerprint().String() || !chain.IsExtensionOf(first.chain) ||
 		len(devices) != 2 || !bytes.Equal(devices[1].Public.Sign, pending.DeviceSignKey) || !bytes.Equal(public.DeviceSignKey, pending.DeviceSignKey) {
 		t.Errorf("identity = %+v with %d devices, want the account of the first device and the pending device added", public, len(devices))
@@ -287,7 +287,7 @@ func TestCompleteRestore_WithNoChainMakesANewIdentityOfTheWords(t *testing.T) {
 		t.Fatal(err)
 	}
 	chain, err := identity.ParseChain(public.Chain)
-	if err != nil || len(chain.ListDevices()) != 1 || public.AccountFingerprint != first.chain.Root().Fingerprint().String() {
+	if err != nil || len(chain.GetRoster().ListActive()) != 1 || public.AccountFingerprint != first.chain.Root().Fingerprint().String() {
 		t.Errorf("identity = %+v, chain error = %v, want one device on the account of the words", public, err)
 	}
 }

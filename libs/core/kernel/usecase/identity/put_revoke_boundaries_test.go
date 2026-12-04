@@ -39,12 +39,12 @@ func TestRevokeBoundaries_SignsThePendingRevokeAgainWithTheBoundariesInLogOrder(
 	if err != nil {
 		t.Fatalf("the chain with the boundaries does not parse: %v", err)
 	}
-	boundaries, revoked := chain.GetBoundaries(target)
+	boundaries, revoked := chain.GetRoster().GetBoundaries(target)
 	if !revoked || len(boundaries) != 2 || boundaries[0].Version != 9 || boundaries[1].Version != 4 {
 		t.Errorf("boundaries = %+v (revoked %v), want the catalog at 9 and then the share at 4", boundaries, revoked)
 	}
-	if chain.IsActiveDevice(target) || len(chain.ListDevices()) != 1 {
-		t.Errorf("the chain keeps %d active devices and the phone active = %v, want the laptop alone", len(chain.ListDevices()), chain.IsActiveDevice(target))
+	if chain.GetRoster().IsActive(target) || len(chain.GetRoster().ListActive()) != 1 {
+		t.Errorf("the chain keeps %d active devices and the phone active = %v, want the laptop alone", len(chain.GetRoster().ListActive()), chain.GetRoster().IsActive(target))
 	}
 	pending, err := l.host.publish().Execute(t.Context())
 	if err != nil || !pending.IsPending || !bytes.Equal(pending.Chain, signed) {
@@ -67,7 +67,7 @@ func TestRevokeBoundaries_StoresTheChainWithTheBoundariesOnceTheServerAcceptsIt(
 		t.Fatal(err)
 	}
 
-	boundaries, revoked := l.host.readChain(t).GetBoundaries(target)
+	boundaries, revoked := l.host.readChain(t).GetRoster().GetBoundaries(target)
 	if !revoked || len(boundaries) != 1 || !bytes.Equal(boundaries[0].Log, []byte{0x01}) {
 		t.Errorf("boundaries in the chain file = %+v (revoked %v), want the catalog boundary", boundaries, revoked)
 	}

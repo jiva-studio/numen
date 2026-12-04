@@ -37,7 +37,7 @@ func newBoxKit(tb testing.TB, withIdentity bool) boxKit {
 		if err != nil {
 			tb.Fatal(err)
 		}
-		box = chain.AccountBoxKey()
+		box = chain.GetKeyHistory().AccountBoxKey()
 	}
 	return boxKit{kit: k, open: identity.NewOpenSealedBox(deps), box: box}
 }

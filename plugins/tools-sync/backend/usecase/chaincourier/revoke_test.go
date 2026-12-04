@@ -106,9 +106,9 @@ func (a *account) readStoredBoundaries(t *testing.T) []identity.LogPosition {
 	t.Helper()
 	chain := a.readServerChain(t)
 	laptop := a.laptop.GetDeviceSignKey(t)
-	boundaries, revoked := chain.GetBoundaries(laptop)
-	if !revoked || chain.IsActiveDevice(laptop) {
-		t.Fatalf("the server chain revokes the laptop = %v and keeps it active = %v, want it revoked", revoked, chain.IsActiveDevice(laptop))
+	boundaries, revoked := chain.GetRoster().GetBoundaries(laptop)
+	if !revoked || chain.GetRoster().IsActive(laptop) {
+		t.Fatalf("the server chain revokes the laptop = %v and keeps it active = %v, want it revoked", revoked, chain.GetRoster().IsActive(laptop))
 	}
 	return boundaries
 }

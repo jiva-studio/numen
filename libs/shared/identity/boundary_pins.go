@@ -22,14 +22,14 @@ type pin struct {
 // the version of each boundary must carry the recorded hash; the previous-hash links of the log then fix every entry
 // before it, so a revoked key cannot sign another log that stops short of the boundary.
 type BoundaryPins struct {
-	chain Chain
+	roster Roster
 	log   []byte
 	pins  map[pin]struct{}
 }
 
 // NewBoundaryPins returns the pins of the log of the id with no boundary pinned yet.
-func (c Chain) NewBoundaryPins(log []byte) BoundaryPins {
-	return BoundaryPins{chain: c, log: bytes.Clone(log), pins: map[pin]struct{}{}}
+func (r Roster) NewBoundaryPins(log []byte) BoundaryPins {
+	return BoundaryPins{roster: r, log: bytes.Clone(log), pins: map[pin]struct{}{}}
 }
 
 // Pin checks the entry the device wrote at the version against the boundaries pinned so far, and pins the boundary of the
@@ -40,10 +40,10 @@ func (p BoundaryPins) Pin(sign ed25519.PublicKey, version uint64, hash [32]byte)
 			return ErrOffBoundary
 		}
 	}
-	if p.chain.IsActiveDevice(sign) {
+	if p.roster.IsActive(sign) {
 		return nil
 	}
-	boundaries, _ := p.chain.GetBoundaries(sign)
+	boundaries, _ := p.roster.GetBoundaries(sign)
 	for _, boundary := range boundaries {
 		if bytes.Equal(boundary.Log, p.log) && version < boundary.Version {
 			p.pins[pin{version: boundary.Version, hash: boundary.Hash}] = struct{}{}

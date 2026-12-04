@@ -68,7 +68,7 @@ func readShares(t *testing.T, env *shareEnv) {
 }
 
 func newLogReader(chain identity.Chain, label string, addedAt time.Time) domainshare.Reader {
-	box := chain.AccountBoxKey()
+	box := chain.GetKeyHistory().AccountBoxKey()
 	return domainshare.Reader{
 		Root: chain.Root().Sign, Box: box[:], Label: label, Fingerprint: chain.Root().Fingerprint().String(), AddedAt: addedAt,
 	}
@@ -396,7 +396,7 @@ func TestAddReader_SuccessBuildsEntryAndInvitation(t *testing.T) {
 	if body.Folder != "" || body.Key != nil || body.Reader == nil {
 		t.Fatalf("body = %+v, want the reader alone", body)
 	}
-	box := readerChain.AccountBoxKey()
+	box := readerChain.GetKeyHistory().AccountBoxKey()
 	if !bytes.Equal(body.Reader.Root, readerChain.Root().Sign) || !bytes.Equal(body.Reader.Box, box[:]) {
 		t.Errorf("reader root or account box key mismatch")
 	}

@@ -221,8 +221,8 @@ func TestSealForPlugin_NamesTheEpochOfTheKeysItUsed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := binary.BigEndian.Uint32(sealed[1:5]); got != chain.Epoch() {
-		t.Errorf("the seal names epoch %d, want %d", got, chain.Epoch())
+	if got := binary.BigEndian.Uint32(sealed[1:5]); got != chain.GetKeyHistory().Epoch() {
+		t.Errorf("the seal names epoch %d, want %d", got, chain.GetKeyHistory().Epoch())
 	}
 }
 

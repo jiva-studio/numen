@@ -3,7 +3,6 @@ package identity
 import (
 	"bytes"
 	"crypto/ed25519"
-	"crypto/sha256"
 	"encoding/binary"
 	"fmt"
 	"slices"
@@ -58,8 +57,9 @@ type Signer interface {
 	signEntry(message []byte) []byte
 }
 
-// Chain is a signed, append-only log of devices rooted in the recovery signing key.
-type Chain struct{ entries []Entry }
+// Chain is a signed, append-only log of devices rooted in the recovery signing key. GetRoster reads the devices it lists and
+// GetKeyHistory the account keys of its epochs.
+type Chain struct{ entries entryLog }
 
 func getEntryTime(at time.Time, last Entry) time.Time {
 	at = at.UTC().Truncate(time.Second)
@@ -75,14 +75,14 @@ func NewChain(root RecoveryKey, account AccountKeys, at time.Time) (Chain, error
 	if err != nil {
 		return Chain{}, err
 	}
-	entry := Entry{
+	entries := entryLog{{
 		Kind:    KindGenesis,
 		Time:    at.UTC().Truncate(time.Second),
 		Signer:  slices.Clone(public.Sign),
 		Genesis: &Genesis{Recovery: RecoveryPublicKey{Sign: slices.Clone(public.Sign), Box: public.Box}, AccountBox: account.BoxPublicKey(), WrappedForRecovery: wrapped},
-	}
-	sign(&entry, root)
-	return Chain{entries: []Entry{entry}}, nil
+	}}
+	entries.sign(0, root)
+	return Chain{entries: entries}, nil
 }
 
 func (c Chain) Len() int { return len(c.entries) }
@@ -93,8 +93,8 @@ func (c Chain) IsExtensionOf(prefix Chain) bool {
 	if len(prefix.entries) == 0 || len(prefix.entries) > len(c.entries) {
 		return false
 	}
-	for i, entry := range prefix.entries {
-		if hashEntry(entry) != hashEntry(c.entries[i]) {
+	for i := range prefix.entries {
+		if prefix.entries.getHash(i) != c.entries.getHash(i) {
 			return false
 		}
 	}
@@ -109,17 +109,10 @@ func (c Chain) AppendDevice(by Signer, device DevicePublicKey, name string, at t
 	if err := checkDeviceName(name); err != nil {
 		return Chain{}, err
 	}
-	last := c.entries[len(c.entries)-1]
-	entry := Entry{
-		Seq:       last.Seq + 1,
-		Prev:      hashEntry(last),
+	next := Chain{entries: c.entries.appendSigned(by, Entry{
 		Kind:      KindAddDevice,
-		Time:      getEntryTime(at, last),
-		Signer:    slices.Clone(by.SignerKey()),
 		AddDevice: &AddDevice{Device: DevicePublicKey{Sign: slices.Clone(device.Sign), Box: device.Box}, Name: name},
-	}
-	sign(&entry, by)
-	next := Chain{entries: append(slices.Clone(c.entries), entry)}
+	}, at)}
 	if err := next.Verify(); err != nil {
 		return Chain{}, err
 	}
@@ -141,9 +134,9 @@ func (c Chain) Verify() error {
 	if len(c.entries) == 0 {
 		return fmt.Errorf("%w: the chain has no entries", ErrMalformed)
 	}
-	var state roster
+	var state deviceSet
 	for i, entry := range c.entries {
-		if err := verifyEntry(c.entries, i, &state); err != nil {
+		if err := c.entries.verify(i, &state); err != nil {
 			return err
 		}
 		if i > 0 {
@@ -158,7 +151,7 @@ func (c Chain) checkSize() error {
 	root := c.Root().Sign
 	bodies := 0
 	for i, entry := range c.entries {
-		size := len(encodeEntry(entry))
+		size := len(c.entries.encode(i))
 		bodies += size + len(binary.AppendUvarint(nil, uint64(size)))
 		if total := bodies + len(binary.AppendUvarint(nil, uint64(i+1))); i > 0 && !bytes.Equal(entry.Signer, root) && total > deviceLimit {
 			return fmt.Errorf("%w: entry %d of a device ends at %d bytes, at most %d", ErrChainTooLong, i, total, deviceLimit)
@@ -186,34 +179,6 @@ func (c Chain) VerifyAt(now time.Time) error {
 	return nil
 }
 
-func verifyGenesis(entry Entry) (ed25519.PublicKey, error) {
-	if entry.Genesis == nil || !bytes.Equal(entry.Signer, entry.Genesis.Recovery.Sign) {
-		return nil, fmt.Errorf("%w: the genesis is not signed by its recovery key", ErrMalformed)
-	}
-	if !hasValidSignature(entry) {
-		return nil, fmt.Errorf("%w: entry 0", ErrBadSignature)
-	}
-	if err := checkBoxPublicKey(entry.Genesis.Recovery.Box); err != nil {
-		return nil, fmt.Errorf("entry 0: %w", err)
-	}
-	return entry.Genesis.Recovery.Sign, nil
-}
-
-func hasValidSignature(entry Entry) bool {
-	return len(entry.Signer) == ed25519.PublicKeySize && ed25519.Verify(entry.Signer, encodeSignedMessage(entry), entry.Signature[:])
-}
-
-func checkLink(entries []Entry, i int) error {
-	var want [32]byte
-	if i > 0 {
-		want = hashEntry(entries[i-1])
-	}
-	if entries[i].Seq != uint64(i) || entries[i].Prev != want {
-		return fmt.Errorf("%w: entry %d", ErrBrokenLink, i)
-	}
-	return nil
-}
-
 func (c Chain) Root() RecoveryPublicKey {
 	if len(c.entries) == 0 || c.entries[0].Genesis == nil {
 		return RecoveryPublicKey{}
@@ -222,66 +187,17 @@ func (c Chain) Root() RecoveryPublicKey {
 	return RecoveryPublicKey{Sign: slices.Clone(recovery.Sign), Box: recovery.Box}
 }
 
-// AccountBoxKey returns the account box public key of the latest epoch.
-func (c Chain) AccountBoxKey() [32]byte {
-	if revoke := c.latestRevoke(); revoke != nil {
-		return revoke.AccountBox
+// GetRoster replays the entries into the devices the chain lists.
+func (c Chain) GetRoster() Roster {
+	devices := newDeviceSet(c.Root().Sign)
+	for _, entry := range c.entries[min(1, len(c.entries)):] {
+		devices.apply(entry)
 	}
-	if len(c.entries) == 0 || c.entries[0].Genesis == nil {
-		return [32]byte{}
-	}
-	return c.entries[0].Genesis.AccountBox
+	return Roster{chain: c, devices: devices}
 }
 
-// HasAccountBoxKey reports whether the box is the account box public key of one of the epochs of the chain.
-func (c Chain) HasAccountBoxKey(box [32]byte) bool {
-	if len(c.entries) == 0 || c.entries[0].Genesis == nil {
-		return false
-	}
-	if c.entries[0].Genesis.AccountBox == box {
-		return true
-	}
-	for _, entry := range c.entries[1:] {
-		if revoke := entry.keyChange(); revoke != nil && revoke.AccountBox == box {
-			return true
-		}
-	}
-	return false
-}
-
-// WrappedForRecovery returns the account keys of the latest epoch wrapped for the recovery key.
-func (c Chain) WrappedForRecovery() WrappedAccountKeys {
-	if revoke := c.latestRevoke(); revoke != nil {
-		return revoke.WrappedForRecovery
-	}
-	if len(c.entries) == 0 || c.entries[0].Genesis == nil {
-		return WrappedAccountKeys{}
-	}
-	return c.entries[0].Genesis.WrappedForRecovery
-}
-
-func (c Chain) latestRevoke() *Revoke {
-	for i := len(c.entries) - 1; i > 0; i-- {
-		if revoke := c.entries[i].keyChange(); revoke != nil {
-			return revoke
-		}
-	}
-	return nil
-}
-
-// ListDevices returns the active devices in the order they were added.
-func (c Chain) ListDevices() []Device { return c.replay().active }
-
-func sign(entry *Entry, by Signer) {
-	copy(entry.Signature[:], by.signEntry(encodeSignedMessage(*entry)))
-}
-
-func encodeSignedMessage(entry Entry) []byte {
-	message := append([]byte(labelChainEntry), 0)
-	return append(message, encodeEntryBody(entry)...)
-}
-
-func hashEntry(entry Entry) [32]byte { return sha256.Sum256(encodeEntry(entry)) }
+// GetKeyHistory returns the account keys the chain records across its epochs.
+func (c Chain) GetKeyHistory() KeyHistory { return KeyHistory{chain: c} }
 
 func checkDeviceName(name string) error {
 	if len(name) > maxDeviceName {
@@ -298,7 +214,7 @@ func checkDeviceName(name string) error {
 
 func (c Chain) getForkIndex(other Chain) int {
 	for i := range min(len(c.entries), len(other.entries)) {
-		if hashEntry(c.entries[i]) != hashEntry(other.entries[i]) {
+		if c.entries.getHash(i) != other.entries.getHash(i) {
 			return i
 		}
 	}
@@ -317,80 +233,27 @@ func (c Chain) IsPreferredOver(other Chain) bool {
 	mine, theirs := c.entries[i], other.entries[i]
 	isMineRoot, isTheirsRoot := bytes.Equal(mine.Signer, root), bytes.Equal(theirs.Signer, root)
 	if isMineRoot && isTheirsRoot {
-		mineHash, theirsHash := hashEntry(mine), hashEntry(theirs)
+		mineHash, theirsHash := c.entries.getHash(i), other.entries.getHash(i)
 		return bytes.Compare(mineHash[:], theirsHash[:]) < 0
 	}
 	return isMineRoot
 }
 
-// CoolingOff is how long a revoke signed by a device, not by the recovery key, is shown as a notice to the other devices.
-const CoolingOff = 72 * time.Hour
-
-// DeviceRevocation is a revoke of a device that another device signed. ID is the hash of the entry; At is the time the signer gave it, which the signer chose.
-type DeviceRevocation struct {
-	ID     [32]byte
-	By     ed25519.PublicKey
-	Device ed25519.PublicKey
-	At     time.Time
-}
-
-// ListDeviceRevocations returns the revokes signed by a device, not by the recovery key, in the order of the chain.
-func (c Chain) ListDeviceRevocations() []DeviceRevocation {
-	var found []DeviceRevocation
-	for _, entry := range c.entries[min(1, len(c.entries)):] {
-		if entry.Kind != KindRevokeDevice || entry.Revoke == nil || bytes.Equal(entry.Signer, c.Root().Sign) {
-			continue
+// IsSignedSince reports whether an entry after the prefix was signed by the key.
+func (c Chain) IsSignedSince(prefix Chain, sign ed25519.PublicKey) bool {
+	for i := len(prefix.entries); i < len(c.entries); i++ {
+		if bytes.Equal(c.entries[i].Signer, sign) {
+			return true
 		}
-		found = append(found, DeviceRevocation{ID: hashEntry(entry), By: bytes.Clone(entry.Signer), Device: bytes.Clone(entry.Revoke.Device), At: entry.Time})
 	}
-	return found
+	return false
 }
 
-// DeviceAddition is the addition of a device that another device signed. ID is the hash of the entry; At is the time the signer gave it, which the signer chose.
-type DeviceAddition struct {
-	ID     [32]byte
-	By     ed25519.PublicKey
-	Device ed25519.PublicKey
-	At     time.Time
-}
-
-// ListDeviceAdditions returns the additions signed by a device, not by the recovery key, in the order of the chain.
-func (c Chain) ListDeviceAdditions() []DeviceAddition {
-	var found []DeviceAddition
-	for _, entry := range c.entries[min(1, len(c.entries)):] {
-		if entry.Kind != KindAddDevice || entry.AddDevice == nil || bytes.Equal(entry.Signer, c.Root().Sign) {
-			continue
-		}
-		found = append(found, DeviceAddition{ID: hashEntry(entry), By: bytes.Clone(entry.Signer), Device: bytes.Clone(entry.AddDevice.Device.Sign), At: entry.Time})
+// GetSignersSince returns the signing key of each entry after the prefix, in order.
+func (c Chain) GetSignersSince(prefix Chain) []ed25519.PublicKey {
+	var signers []ed25519.PublicKey
+	for i := len(prefix.entries); i < len(c.entries); i++ {
+		signers = append(signers, bytes.Clone(c.entries[i].Signer))
 	}
-	return found
-}
-
-func (e Entry) keyChange() *Revoke {
-	if e.Kind == KindRevokeDevice || e.Kind == KindRotateKeys {
-		return e.Revoke
-	}
-	return nil
-}
-
-func verifyEntry(entries []Entry, i int, state *roster) error {
-	entry := entries[i]
-	if (i == 0) != (entry.Kind == KindGenesis) {
-		return fmt.Errorf("%w: entry %d has kind %d", ErrMalformed, i, entry.Kind)
-	}
-	if err := checkLink(entries, i); err != nil {
-		return err
-	}
-	if i == 0 {
-		root, err := verifyGenesis(entry)
-		if err != nil {
-			return err
-		}
-		*state = newRoster(root)
-		return nil
-	}
-	if entry.Time.Before(entries[i-1].Time) {
-		return fmt.Errorf("%w: entry %d is older than the entry before", ErrEntryTime, i)
-	}
-	return state.verify(entry, i)
+	return signers
 }

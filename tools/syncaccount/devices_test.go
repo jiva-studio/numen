@@ -230,7 +230,7 @@ func TestRunListDevices_ValidatesFlagsListsDevicesAndHandlesErrors(t *testing.T)
 		t.Fatalf("unmarshal fingerprints: %v", err)
 	}
 	var want []string
-	for _, d := range made.chain.ListDevices() {
+	for _, d := range made.chain.GetRoster().ListActive() {
 		want = append(want, d.Public.Fingerprint().String())
 	}
 	if !slices.Equal(got, want) {

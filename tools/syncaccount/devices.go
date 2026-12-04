@@ -60,7 +60,7 @@ func readDevices(ctx context.Context, server string, root identity.RecoveryKey) 
 	if err != nil {
 		return nil, fmt.Errorf("read the chain the server holds: %w", err)
 	}
-	for _, device := range chain.ListDevices() {
+	for _, device := range chain.GetRoster().ListActive() {
 		fingerprints = append(fingerprints, device.Public.Fingerprint().String())
 	}
 	return fingerprints, nil

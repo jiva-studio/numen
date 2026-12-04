@@ -30,9 +30,9 @@ func TestSyncVault_RestoreOnAnotherComputerKeepsTheFirstComputerWorking(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(chain.ListDevices()) != 2 || len(chain.ListRevokedDevices()) != 0 || chain.Epoch() != 1 {
+	if len(chain.GetRoster().ListActive()) != 2 || len(chain.GetRoster().ListRevoked()) != 0 || chain.GetKeyHistory().Epoch() != 1 {
 		t.Errorf("devices = %d, revoked = %d, epoch = %d, want both computers active with the keys of the next epoch",
-			len(chain.ListDevices()), len(chain.ListRevokedDevices()), chain.Epoch())
+			len(chain.GetRoster().ListActive()), len(chain.GetRoster().ListRevoked()), chain.GetKeyHistory().Epoch())
 	}
 	restored.ConnectExisting(t, target, first.Link(t, source).RemoteVaultID)
 	sync(t, restored, target)

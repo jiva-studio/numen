@@ -100,7 +100,7 @@ func TestAdopt_AdoptsNewKeysOfLongerChain(t *testing.T) {
 	if err != nil || opened.BoxPublicKey() != keys.BoxPublicKey() {
 		t.Errorf("the record does not hold the keys of the new epoch: %v", err)
 	}
-	if next.Status != identity.StatusActive || next.Chain.Epoch() != 1 {
+	if next.Status != identity.StatusActive || next.Chain.GetKeyHistory().Epoch() != 1 {
 		t.Errorf("state = %+v, want active at epoch 1", next)
 	}
 }

@@ -103,20 +103,20 @@ func (r records) readStoredState(ctx context.Context) (identitylib.State, error)
 
 func takeChainKeys(record identitylib.Record, chain identitylib.Chain) (identitylib.Record, bool, error) {
 	sign := record.Device.SignerKey()
-	if !chain.IsActiveDevice(sign) {
+	if !chain.GetRoster().IsActive(sign) {
 		return record, false, nil
 	}
 	held, err := record.Device.UnwrapAccountKeys(record.Wrapped)
 	if err != nil {
 		return identitylib.Record{}, false, fmt.Errorf("%w: the wrapped account keys do not open for the device: %w", identitylib.ErrMalformed, err)
 	}
-	if held.BoxPublicKey() == chain.AccountBoxKey() {
+	if held.BoxPublicKey() == chain.GetKeyHistory().AccountBoxKey() {
 		return record, false, nil
 	}
 	if err := chain.Verify(); err != nil {
 		return identitylib.Record{}, false, fmt.Errorf("%w: the record does not fit its chain: %w", identitylib.ErrMalformed, err)
 	}
-	wrapped, ok := chain.GetWrappedFor(sign)
+	wrapped, ok := chain.GetKeyHistory().GetWrappedFor(sign)
 	if !ok {
 		return record, false, nil
 	}
@@ -124,7 +124,7 @@ func takeChainKeys(record identitylib.Record, chain identitylib.Chain) (identity
 	if err != nil {
 		return identitylib.Record{}, false, fmt.Errorf("%w: the keys the chain wrapped for the device do not open: %w", identitylib.ErrMalformed, err)
 	}
-	if _, err := chain.OpenKeyHistory(keys); err != nil {
+	if _, err := chain.GetKeyHistory().Open(keys); err != nil {
 		return identitylib.Record{}, false, fmt.Errorf("%w: the keys the chain wrapped for the device: %w", identitylib.ErrMalformed, err)
 	}
 	record.Wrapped = wrapped
@@ -198,7 +198,7 @@ func (r records) adoptLatest(ctx context.Context, state identitylib.State, lates
 
 func toIdentity(state identitylib.State) (identitydomain.Identity, error) {
 	own := state.Record.Device.Public()
-	devices := append(state.Chain.ListDevices(), state.Chain.ListRevokedDevices()...)
+	devices := append(state.Chain.GetRoster().ListActive(), state.Chain.GetRoster().ListRevoked()...)
 	for _, device := range devices {
 		if string(device.Public.Sign) == string(own.Sign) {
 			return identitydomain.Identity{
