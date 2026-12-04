@@ -31,11 +31,11 @@ type windowCases struct {
 	start      windowsession.StartWindow
 	show       windowsession.ShowVault
 	openPlugin windowsession.OpenPluginVault
-	closing    windowClosing
+	shutdown   windowShutdown
 }
 
-// windowClosing are the use cases that flush and close a window.
-type windowClosing struct {
+// windowShutdown are the use cases that flush and close a window.
+type windowShutdown struct {
 	flush         windowsession.FlushPending
 	flushKeepOpen windowsession.FlushKeepOpen
 	close         windowsession.CloseWindow
@@ -71,7 +71,7 @@ func newWindowSession(
 			start:      windowsession.NewStartWindow(parts.diagnostics, parts.embedderError, follow, session, parts.shouldRebuild),
 			show:       show,
 			openPlugin: windowsession.NewOpenPluginVault(guard, parts.lookup, identity, page.Window, switching),
-			closing: windowClosing{
+			shutdown: windowShutdown{
 				flush:         windowsession.NewFlushPending(guard, flush),
 				flushKeepOpen: windowsession.NewFlushKeepOpen(guard, flush),
 				close: windowsession.NewCloseWindow(
