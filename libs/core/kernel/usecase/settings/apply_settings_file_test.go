@@ -58,8 +58,16 @@ func TestThePluginsReceiveTheBudgetAndTheNicenessTheHostResolved(t *testing.T) {
 		file  settingsdomain.HostSettings
 		want  plugin.Performance
 	}{
-		"high":                      {machineOf{LogicalCPUs: 16, PhysicalCPUs: 8, PerformanceCPUs: 8}, settingsdomain.HostSettings{Profile: machine.ProfileHigh, Device: "cuda"}, plugin.Performance{Provider: "cuda", Profile: "high", Threads: 12, Nice: 5}},
-		"eco on an unknown machine": {machineOf{}, settingsdomain.HostSettings{Profile: machine.ProfileEco, Device: "cpu"}, plugin.Performance{Provider: "cpu", Profile: "eco", Threads: 1, Nice: 19}},
+		"high": {
+			specs: machineOf{LogicalCPUs: 16, PhysicalCPUs: 8, PerformanceCPUs: 8},
+			file:  settingsdomain.HostSettings{Profile: machine.ProfileHigh, Device: "cuda"},
+			want:  plugin.Performance{Provider: "cuda", Profile: "high", Threads: 12, Nice: 5},
+		},
+		"eco on an unknown machine": {
+			specs: machineOf{},
+			file:  settingsdomain.HostSettings{Profile: machine.ProfileEco, Device: "cpu"},
+			want:  plugin.Performance{Provider: "cpu", Profile: "eco", Threads: 1, Nice: 19},
+		},
 	}
 	for name, one := range cases {
 		t.Run(name, func(t *testing.T) {
