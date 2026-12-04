@@ -222,9 +222,9 @@ func TestASessionIsOfferedTheEndpointOfTheToolsAlone(t *testing.T) {
 	}
 }
 
-// A permission is granted once to a call of a served tool, named by the call, by its Codex wrapping or
-// by what the agent reported for the call earlier; a title naming a tool grants nothing. The rest is
-// rejected with the option that rejects once.
+// A permission is granted once to a call of a served tool, named with the mcp__numen__ prefix by the call
+// or by what the agent reported for the call earlier; a title or an input naming a tool grants nothing. The
+// rest is rejected with the option that rejects once.
 func TestOnlyTheServedToolsAreAllowed(t *testing.T) {
 	_, client := serveGardenHost(t)
 	program, record := fakeProgram(t, "tools")
@@ -239,7 +239,7 @@ func TestOnlyTheServedToolsAreAllowed(t *testing.T) {
 		t.Fatalf("the agent had %d replies", len(replies))
 	}
 	allowed, rejected := `{"outcome":{"optionId":"once","outcome":"selected"}}`, `{"outcome":{"optionId":"no","outcome":"selected"}}`
-	for i, want := range []string{allowed, rejected, rejected, allowed, allowed, rejected} {
+	for i, want := range []string{allowed, rejected, rejected, allowed, rejected, rejected} {
 		outcome, err := json.Marshal(replies[i]["result"])
 		if err != nil {
 			t.Fatal(err)
