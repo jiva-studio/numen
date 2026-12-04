@@ -106,8 +106,7 @@ function onKey(event: KeyboardEvent): void {
     moveToEnd(event.key === 'Home')
   } else if (event.key === 'Enter') {
     event.preventDefault()
-    const row = rows.value[activeIndex.value]
-    if (row) onChoose(row.key)
+    chooseActiveRow()
   }
 }
 
@@ -119,6 +118,11 @@ function onChoose(key: string): void {
     model.value = row.item.id
     emit('select', row.item.id)
   }
+}
+
+function chooseActiveRow(): void {
+  const row = rows.value[activeIndex.value]
+  if (row) onChoose(row.key)
 }
 </script>
 
