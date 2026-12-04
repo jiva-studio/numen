@@ -197,7 +197,7 @@ func (*FileProviderServiceDropDownloadResponse) Descriptor() ([]byte, []int) {
 	return file_numen_v1_file_provider_proto_rawDescGZIP(), []int{3}
 }
 
-type GetFetchProgressRequest struct {
+type FileProviderServiceGetDownloadProgressRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
 	VaultId       string                 `protobuf:"bytes,2,opt,name=vault_id,json=vaultId,proto3" json:"vault_id,omitempty"`
@@ -205,20 +205,20 @@ type GetFetchProgressRequest struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *GetFetchProgressRequest) Reset() {
-	*x = GetFetchProgressRequest{}
+func (x *FileProviderServiceGetDownloadProgressRequest) Reset() {
+	*x = FileProviderServiceGetDownloadProgressRequest{}
 	mi := &file_numen_v1_file_provider_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *GetFetchProgressRequest) String() string {
+func (x *FileProviderServiceGetDownloadProgressRequest) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*GetFetchProgressRequest) ProtoMessage() {}
+func (*FileProviderServiceGetDownloadProgressRequest) ProtoMessage() {}
 
-func (x *GetFetchProgressRequest) ProtoReflect() protoreflect.Message {
+func (x *FileProviderServiceGetDownloadProgressRequest) ProtoReflect() protoreflect.Message {
 	mi := &file_numen_v1_file_provider_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -230,26 +230,26 @@ func (x *GetFetchProgressRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use GetFetchProgressRequest.ProtoReflect.Descriptor instead.
-func (*GetFetchProgressRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use FileProviderServiceGetDownloadProgressRequest.ProtoReflect.Descriptor instead.
+func (*FileProviderServiceGetDownloadProgressRequest) Descriptor() ([]byte, []int) {
 	return file_numen_v1_file_provider_proto_rawDescGZIP(), []int{4}
 }
 
-func (x *GetFetchProgressRequest) GetPath() string {
+func (x *FileProviderServiceGetDownloadProgressRequest) GetPath() string {
 	if x != nil {
 		return x.Path
 	}
 	return ""
 }
 
-func (x *GetFetchProgressRequest) GetVaultId() string {
+func (x *FileProviderServiceGetDownloadProgressRequest) GetVaultId() string {
 	if x != nil {
 		return x.VaultId
 	}
 	return ""
 }
 
-type GetFetchProgressResponse struct {
+type FileProviderServiceGetDownloadProgressResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	IsKnown       bool                   `protobuf:"varint,1,opt,name=is_known,json=isKnown,proto3" json:"is_known,omitempty"`
 	BytesDone     int64                  `protobuf:"varint,2,opt,name=bytes_done,json=bytesDone,proto3" json:"bytes_done,omitempty"`
@@ -258,20 +258,20 @@ type GetFetchProgressResponse struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *GetFetchProgressResponse) Reset() {
-	*x = GetFetchProgressResponse{}
+func (x *FileProviderServiceGetDownloadProgressResponse) Reset() {
+	*x = FileProviderServiceGetDownloadProgressResponse{}
 	mi := &file_numen_v1_file_provider_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *GetFetchProgressResponse) String() string {
+func (x *FileProviderServiceGetDownloadProgressResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*GetFetchProgressResponse) ProtoMessage() {}
+func (*FileProviderServiceGetDownloadProgressResponse) ProtoMessage() {}
 
-func (x *GetFetchProgressResponse) ProtoReflect() protoreflect.Message {
+func (x *FileProviderServiceGetDownloadProgressResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_numen_v1_file_provider_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -283,26 +283,26 @@ func (x *GetFetchProgressResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use GetFetchProgressResponse.ProtoReflect.Descriptor instead.
-func (*GetFetchProgressResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use FileProviderServiceGetDownloadProgressResponse.ProtoReflect.Descriptor instead.
+func (*FileProviderServiceGetDownloadProgressResponse) Descriptor() ([]byte, []int) {
 	return file_numen_v1_file_provider_proto_rawDescGZIP(), []int{5}
 }
 
-func (x *GetFetchProgressResponse) GetIsKnown() bool {
+func (x *FileProviderServiceGetDownloadProgressResponse) GetIsKnown() bool {
 	if x != nil {
 		return x.IsKnown
 	}
 	return false
 }
 
-func (x *GetFetchProgressResponse) GetBytesDone() int64 {
+func (x *FileProviderServiceGetDownloadProgressResponse) GetBytesDone() int64 {
 	if x != nil {
 		return x.BytesDone
 	}
 	return 0
 }
 
-func (x *GetFetchProgressResponse) GetBytesTotal() int64 {
+func (x *FileProviderServiceGetDownloadProgressResponse) GetBytesTotal() int64 {
 	if x != nil {
 		return x.BytesTotal
 	}
@@ -321,20 +321,20 @@ const file_numen_v1_file_provider_proto_rawDesc = "" +
 	"&FileProviderServiceDropDownloadRequest\x12\x19\n" +
 	"\bvault_id\x18\x01 \x01(\tR\avaultId\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\")\n" +
-	"'FileProviderServiceDropDownloadResponse\"H\n" +
-	"\x17GetFetchProgressRequest\x12\x12\n" +
+	"'FileProviderServiceDropDownloadResponse\"^\n" +
+	"-FileProviderServiceGetDownloadProgressRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x19\n" +
-	"\bvault_id\x18\x02 \x01(\tR\avaultId\"u\n" +
-	"\x18GetFetchProgressResponse\x12\x19\n" +
+	"\bvault_id\x18\x02 \x01(\tR\avaultId\"\x8b\x01\n" +
+	".FileProviderServiceGetDownloadProgressResponse\x12\x19\n" +
 	"\bis_known\x18\x01 \x01(\bR\aisKnown\x12\x1d\n" +
 	"\n" +
 	"bytes_done\x18\x02 \x01(\x03R\tbytesDone\x12\x1f\n" +
 	"\vbytes_total\x18\x03 \x01(\x03R\n" +
-	"bytesTotal2\xd1\x02\n" +
+	"bytesTotal2\x81\x03\n" +
 	"\x13FileProviderService\x12j\n" +
 	"\tFetchFile\x12-.numen.v1.FileProviderServiceFetchFileRequest\x1a..numen.v1.FileProviderServiceFetchFileResponse\x12s\n" +
-	"\fDropDownload\x120.numen.v1.FileProviderServiceDropDownloadRequest\x1a1.numen.v1.FileProviderServiceDropDownloadResponse\x12Y\n" +
-	"\x10GetFetchProgress\x12!.numen.v1.GetFetchProgressRequest\x1a\".numen.v1.GetFetchProgressResponseBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
+	"\fDropDownload\x120.numen.v1.FileProviderServiceDropDownloadRequest\x1a1.numen.v1.FileProviderServiceDropDownloadResponse\x12\x88\x01\n" +
+	"\x13GetDownloadProgress\x127.numen.v1.FileProviderServiceGetDownloadProgressRequest\x1a8.numen.v1.FileProviderServiceGetDownloadProgressResponseBHZFgithub.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1;numenv1b\x06proto3"
 
 var (
 	file_numen_v1_file_provider_proto_rawDescOnce sync.Once
@@ -350,20 +350,20 @@ func file_numen_v1_file_provider_proto_rawDescGZIP() []byte {
 
 var file_numen_v1_file_provider_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_numen_v1_file_provider_proto_goTypes = []any{
-	(*FileProviderServiceFetchFileRequest)(nil),     // 0: numen.v1.FileProviderServiceFetchFileRequest
-	(*FileProviderServiceFetchFileResponse)(nil),    // 1: numen.v1.FileProviderServiceFetchFileResponse
-	(*FileProviderServiceDropDownloadRequest)(nil),  // 2: numen.v1.FileProviderServiceDropDownloadRequest
-	(*FileProviderServiceDropDownloadResponse)(nil), // 3: numen.v1.FileProviderServiceDropDownloadResponse
-	(*GetFetchProgressRequest)(nil),                 // 4: numen.v1.GetFetchProgressRequest
-	(*GetFetchProgressResponse)(nil),                // 5: numen.v1.GetFetchProgressResponse
+	(*FileProviderServiceFetchFileRequest)(nil),            // 0: numen.v1.FileProviderServiceFetchFileRequest
+	(*FileProviderServiceFetchFileResponse)(nil),           // 1: numen.v1.FileProviderServiceFetchFileResponse
+	(*FileProviderServiceDropDownloadRequest)(nil),         // 2: numen.v1.FileProviderServiceDropDownloadRequest
+	(*FileProviderServiceDropDownloadResponse)(nil),        // 3: numen.v1.FileProviderServiceDropDownloadResponse
+	(*FileProviderServiceGetDownloadProgressRequest)(nil),  // 4: numen.v1.FileProviderServiceGetDownloadProgressRequest
+	(*FileProviderServiceGetDownloadProgressResponse)(nil), // 5: numen.v1.FileProviderServiceGetDownloadProgressResponse
 }
 var file_numen_v1_file_provider_proto_depIdxs = []int32{
 	0, // 0: numen.v1.FileProviderService.FetchFile:input_type -> numen.v1.FileProviderServiceFetchFileRequest
 	2, // 1: numen.v1.FileProviderService.DropDownload:input_type -> numen.v1.FileProviderServiceDropDownloadRequest
-	4, // 2: numen.v1.FileProviderService.GetFetchProgress:input_type -> numen.v1.GetFetchProgressRequest
+	4, // 2: numen.v1.FileProviderService.GetDownloadProgress:input_type -> numen.v1.FileProviderServiceGetDownloadProgressRequest
 	1, // 3: numen.v1.FileProviderService.FetchFile:output_type -> numen.v1.FileProviderServiceFetchFileResponse
 	3, // 4: numen.v1.FileProviderService.DropDownload:output_type -> numen.v1.FileProviderServiceDropDownloadResponse
-	5, // 5: numen.v1.FileProviderService.GetFetchProgress:output_type -> numen.v1.GetFetchProgressResponse
+	5, // 5: numen.v1.FileProviderService.GetDownloadProgress:output_type -> numen.v1.FileProviderServiceGetDownloadProgressResponse
 	3, // [3:6] is the sub-list for method output_type
 	0, // [0:3] is the sub-list for method input_type
 	0, // [0:0] is the sub-list for extension type_name

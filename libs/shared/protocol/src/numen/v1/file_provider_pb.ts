@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file numen/v1/file_provider.proto.
  */
 export const file_numen_v1_file_provider: GenFile = /*@__PURE__*/
-  fileDesc("ChxudW1lbi92MS9maWxlX3Byb3ZpZGVyLnByb3RvEghudW1lbi52MSJFCiNGaWxlUHJvdmlkZXJTZXJ2aWNlRmV0Y2hGaWxlUmVxdWVzdBIQCgh2YXVsdF9pZBgBIAEoCRIMCgRwYXRoGAIgASgJIiYKJEZpbGVQcm92aWRlclNlcnZpY2VGZXRjaEZpbGVSZXNwb25zZSJICiZGaWxlUHJvdmlkZXJTZXJ2aWNlRHJvcERvd25sb2FkUmVxdWVzdBIQCgh2YXVsdF9pZBgBIAEoCRIMCgRwYXRoGAIgASgJIikKJ0ZpbGVQcm92aWRlclNlcnZpY2VEcm9wRG93bmxvYWRSZXNwb25zZSI5ChdHZXRGZXRjaFByb2dyZXNzUmVxdWVzdBIMCgRwYXRoGAEgASgJEhAKCHZhdWx0X2lkGAIgASgJIlUKGEdldEZldGNoUHJvZ3Jlc3NSZXNwb25zZRIQCghpc19rbm93bhgBIAEoCBISCgpieXRlc19kb25lGAIgASgDEhMKC2J5dGVzX3RvdGFsGAMgASgDMtECChNGaWxlUHJvdmlkZXJTZXJ2aWNlEmoKCUZldGNoRmlsZRItLm51bWVuLnYxLkZpbGVQcm92aWRlclNlcnZpY2VGZXRjaEZpbGVSZXF1ZXN0Gi4ubnVtZW4udjEuRmlsZVByb3ZpZGVyU2VydmljZUZldGNoRmlsZVJlc3BvbnNlEnMKDERyb3BEb3dubG9hZBIwLm51bWVuLnYxLkZpbGVQcm92aWRlclNlcnZpY2VEcm9wRG93bmxvYWRSZXF1ZXN0GjEubnVtZW4udjEuRmlsZVByb3ZpZGVyU2VydmljZURyb3BEb3dubG9hZFJlc3BvbnNlElkKEEdldEZldGNoUHJvZ3Jlc3MSIS5udW1lbi52MS5HZXRGZXRjaFByb2dyZXNzUmVxdWVzdBoiLm51bWVuLnYxLkdldEZldGNoUHJvZ3Jlc3NSZXNwb25zZUJIWkZnaXRodWIuY29tL2ppdmEtc3R1ZGlvL251bWVuL2xpYnMvc2hhcmVkL3Byb3RvY29sL2dlbi9udW1lbi92MTtudW1lbnYxYgZwcm90bzM");
+  fileDesc("ChxudW1lbi92MS9maWxlX3Byb3ZpZGVyLnByb3RvEghudW1lbi52MSJFCiNGaWxlUHJvdmlkZXJTZXJ2aWNlRmV0Y2hGaWxlUmVxdWVzdBIQCgh2YXVsdF9pZBgBIAEoCRIMCgRwYXRoGAIgASgJIiYKJEZpbGVQcm92aWRlclNlcnZpY2VGZXRjaEZpbGVSZXNwb25zZSJICiZGaWxlUHJvdmlkZXJTZXJ2aWNlRHJvcERvd25sb2FkUmVxdWVzdBIQCgh2YXVsdF9pZBgBIAEoCRIMCgRwYXRoGAIgASgJIikKJ0ZpbGVQcm92aWRlclNlcnZpY2VEcm9wRG93bmxvYWRSZXNwb25zZSJPCi1GaWxlUHJvdmlkZXJTZXJ2aWNlR2V0RG93bmxvYWRQcm9ncmVzc1JlcXVlc3QSDAoEcGF0aBgBIAEoCRIQCgh2YXVsdF9pZBgCIAEoCSJrCi5GaWxlUHJvdmlkZXJTZXJ2aWNlR2V0RG93bmxvYWRQcm9ncmVzc1Jlc3BvbnNlEhAKCGlzX2tub3duGAEgASgIEhIKCmJ5dGVzX2RvbmUYAiABKAMSEwoLYnl0ZXNfdG90YWwYAyABKAMygQMKE0ZpbGVQcm92aWRlclNlcnZpY2USagoJRmV0Y2hGaWxlEi0ubnVtZW4udjEuRmlsZVByb3ZpZGVyU2VydmljZUZldGNoRmlsZVJlcXVlc3QaLi5udW1lbi52MS5GaWxlUHJvdmlkZXJTZXJ2aWNlRmV0Y2hGaWxlUmVzcG9uc2UScwoMRHJvcERvd25sb2FkEjAubnVtZW4udjEuRmlsZVByb3ZpZGVyU2VydmljZURyb3BEb3dubG9hZFJlcXVlc3QaMS5udW1lbi52MS5GaWxlUHJvdmlkZXJTZXJ2aWNlRHJvcERvd25sb2FkUmVzcG9uc2USiAEKE0dldERvd25sb2FkUHJvZ3Jlc3MSNy5udW1lbi52MS5GaWxlUHJvdmlkZXJTZXJ2aWNlR2V0RG93bmxvYWRQcm9ncmVzc1JlcXVlc3QaOC5udW1lbi52MS5GaWxlUHJvdmlkZXJTZXJ2aWNlR2V0RG93bmxvYWRQcm9ncmVzc1Jlc3BvbnNlQkhaRmdpdGh1Yi5jb20vaml2YS1zdHVkaW8vbnVtZW4vbGlicy9zaGFyZWQvcHJvdG9jb2wvZ2VuL251bWVuL3YxO251bWVudjFiBnByb3RvMw");
 
 /**
  * @generated from message numen.v1.FileProviderServiceFetchFileRequest
@@ -83,9 +83,9 @@ export const FileProviderServiceDropDownloadResponseSchema: GenMessage<FileProvi
   messageDesc(file_numen_v1_file_provider, 3);
 
 /**
- * @generated from message numen.v1.GetFetchProgressRequest
+ * @generated from message numen.v1.FileProviderServiceGetDownloadProgressRequest
  */
-export type GetFetchProgressRequest = Message<"numen.v1.GetFetchProgressRequest"> & {
+export type FileProviderServiceGetDownloadProgressRequest = Message<"numen.v1.FileProviderServiceGetDownloadProgressRequest"> & {
   /**
    * @generated from field: string path = 1;
    */
@@ -98,16 +98,16 @@ export type GetFetchProgressRequest = Message<"numen.v1.GetFetchProgressRequest"
 };
 
 /**
- * Describes the message numen.v1.GetFetchProgressRequest.
- * Use `create(GetFetchProgressRequestSchema)` to create a new message.
+ * Describes the message numen.v1.FileProviderServiceGetDownloadProgressRequest.
+ * Use `create(FileProviderServiceGetDownloadProgressRequestSchema)` to create a new message.
  */
-export const GetFetchProgressRequestSchema: GenMessage<GetFetchProgressRequest> = /*@__PURE__*/
+export const FileProviderServiceGetDownloadProgressRequestSchema: GenMessage<FileProviderServiceGetDownloadProgressRequest> = /*@__PURE__*/
   messageDesc(file_numen_v1_file_provider, 4);
 
 /**
- * @generated from message numen.v1.GetFetchProgressResponse
+ * @generated from message numen.v1.FileProviderServiceGetDownloadProgressResponse
  */
-export type GetFetchProgressResponse = Message<"numen.v1.GetFetchProgressResponse"> & {
+export type FileProviderServiceGetDownloadProgressResponse = Message<"numen.v1.FileProviderServiceGetDownloadProgressResponse"> & {
   /**
    * @generated from field: bool is_known = 1;
    */
@@ -125,10 +125,10 @@ export type GetFetchProgressResponse = Message<"numen.v1.GetFetchProgressRespons
 };
 
 /**
- * Describes the message numen.v1.GetFetchProgressResponse.
- * Use `create(GetFetchProgressResponseSchema)` to create a new message.
+ * Describes the message numen.v1.FileProviderServiceGetDownloadProgressResponse.
+ * Use `create(FileProviderServiceGetDownloadProgressResponseSchema)` to create a new message.
  */
-export const GetFetchProgressResponseSchema: GenMessage<GetFetchProgressResponse> = /*@__PURE__*/
+export const FileProviderServiceGetDownloadProgressResponseSchema: GenMessage<FileProviderServiceGetDownloadProgressResponse> = /*@__PURE__*/
   messageDesc(file_numen_v1_file_provider, 5);
 
 /**
@@ -162,15 +162,15 @@ export const FileProviderService: GenService<{
     output: typeof FileProviderServiceDropDownloadResponseSchema;
   },
   /**
-   * GetFetchProgress says how many bytes of the download at the path of the vault have come and how many the file has.
+   * GetDownloadProgress says how many bytes of the download at the path of the vault have come and how many the file has.
    * It is not known when no download of that path runs.
    *
-   * @generated from rpc numen.v1.FileProviderService.GetFetchProgress
+   * @generated from rpc numen.v1.FileProviderService.GetDownloadProgress
    */
-  getFetchProgress: {
+  getDownloadProgress: {
     methodKind: "unary";
-    input: typeof GetFetchProgressRequestSchema;
-    output: typeof GetFetchProgressResponseSchema;
+    input: typeof FileProviderServiceGetDownloadProgressRequestSchema;
+    output: typeof FileProviderServiceGetDownloadProgressResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_numen_v1_file_provider, 0);
