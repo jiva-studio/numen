@@ -1,24 +1,12 @@
-import type { AgentModelOption, ReasoningLevelOption } from '../model/options'
+import type { ComposerChoices } from '../model/options'
+import type { ComposerWords } from '../model/words'
 
+/** A word or a choice left out takes its default. */
 export interface MessageComposerProps {
-  placeholder?: string
   isAnswerPending?: boolean
   canSubmit?: boolean
   isDisabled?: boolean
-  sendLabel?: string
-  stopLabel?: string
-  options?: readonly AgentModelOption[]
-  selectedAgentId?: string
-  selectedModelId?: string
-  reasoningLevels?: readonly ReasoningLevelOption[]
-  selectedReasoningId?: string
-  reasoningName?: string
   isAgentMissing?: boolean
-  noAgentLabel?: string
-  noAgentMessage?: string
-  openSettingsLabel?: string
-  pendingAgentIds?: readonly string[]
-  loadingLabel?: string
-  failedAgentIds?: readonly string[]
-  failedLabel?: string
+  words?: Partial<ComposerWords>
+  choices?: Partial<ComposerChoices>
 }

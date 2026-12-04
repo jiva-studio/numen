@@ -9,25 +9,11 @@ import type { AgentProps } from './Agent.types'
 /* --------------------------------- Props ---------------------------------- */
 withDefaults(defineProps<AgentProps>(), {
   isAnswerPending: false,
-  placeholder: 'Write a message',
   canSubmit: true,
   isDisabled: false,
-  sendLabel: 'Send',
-  stopLabel: 'Stop',
-  options: () => [],
-  selectedAgentId: '',
-  selectedModelId: '',
-  reasoningLevels: () => [],
-  selectedReasoningId: '',
-  reasoningName: 'Reasoning',
   isAgentMissing: false,
-  noAgentLabel: 'No agent',
-  noAgentMessage: 'No agent is set up.',
-  openSettingsLabel: 'Open settings',
-  pendingAgentIds: () => [],
-  loadingLabel: 'Loading…',
-  failedAgentIds: () => [],
-  failedLabel: 'Could not list models',
+  words: () => ({}),
+  choices: () => ({}),
 })
 
 const text = defineModel<string>({ default: '' })
@@ -104,25 +90,11 @@ function onSelectReasoning(id: string) {
       v-model="text"
       class="agent__composer"
       :is-answer-pending="isAnswerPending"
-      :placeholder="placeholder"
       :can-submit="canSubmit"
       :is-disabled="isDisabled"
-      :send-label="sendLabel"
-      :stop-label="stopLabel"
-      :options="options"
-      :selected-agent-id="selectedAgentId"
-      :selected-model-id="selectedModelId"
-      :reasoning-levels="reasoningLevels"
-      :selected-reasoning-id="selectedReasoningId"
-      :reasoning-name="reasoningName"
       :is-agent-missing="isAgentMissing"
-      :no-agent-label="noAgentLabel"
-      :no-agent-message="noAgentMessage"
-      :open-settings-label="openSettingsLabel"
-      :pending-agent-ids="pendingAgentIds"
-      :loading-label="loadingLabel"
-      :failed-agent-ids="failedAgentIds"
-      :failed-label="failedLabel"
+      :words="words"
+      :choices="choices"
       @submit="onSubmit"
       @stop="emit('stop')"
       @select-model="onSelectModel"
