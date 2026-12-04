@@ -10,7 +10,7 @@ import (
 // the ready line, take the token and hold the standard input.
 
 func withPort(port int) Option {
-	return func(s *Server) { s.port = port }
+	return func(s *Server) { s.process.Port = port }
 }
 
 func withToken(token string) Option {
@@ -18,15 +18,15 @@ func withToken(token string) Option {
 }
 
 func withStdout(w io.Writer) Option {
-	return func(s *Server) { s.stdout = w }
+	return func(s *Server) { s.process.Stdout = w }
 }
 
 func withStdin(r io.Reader) Option {
-	return func(s *Server) { s.stdin = r }
+	return func(s *Server) { s.process.Stdin = r }
 }
 
 func withSignals(signals ...os.Signal) Option {
-	return func(s *Server) { s.signals = signals }
+	return func(s *Server) { s.process.Signals = signals }
 }
 
 func withShutdownTimeout(d time.Duration) Option {

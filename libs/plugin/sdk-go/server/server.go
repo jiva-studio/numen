@@ -9,15 +9,13 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"os/signal"
-	"slices"
 	"strconv"
-	"sync"
 	"syscall"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/logs"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/internal/processio"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
@@ -61,27 +59,19 @@ func readEnvPort() int {
 // Option configures Server instances.
 type Option func(*Server)
 
+// readHeaderTimeout is how long a connection has to send the headers of a request.
+const readHeaderTimeout = 5 * time.Second
+
 // Server coordinates the lifecycle, authentication, and HTTP/2 transport of a plugin.
 type Server struct {
-	port              int
-	token             string
-	getHostEndpoint   func() (hostcall.Endpoint, error)
-	stdout            io.Writer
-	stdin             io.Reader
-	signals           []os.Signal
-	shutdownTimeout   time.Duration
-	readHeaderTimeout time.Duration
-	onEvent           EventHandler
-
-	closeOnce sync.Once
-	closers   []func() error
-	closeErr  error
-
-	lifecycle  *LifecycleServer
-	mux        *http.ServeMux
-	listener   net.Listener
-	actualPort int
-	listeners  []listenerPort
+	token           string
+	getHostEndpoint func() (hostcall.Endpoint, error)
+	shutdownTimeout time.Duration
+	onEvent         EventHandler
+	lifecycle       *LifecycleServer
+	mux             *http.ServeMux
+	process         *processio.Process
+	closers         closers
 }
 
 // New constructs a plugin server using command flags, environment variables, and options.
@@ -140,15 +130,16 @@ func run(errOut io.Writer, mount func(*Server) error, opts ...Option) int {
 
 func newServer(port int, token string, opts []Option, linked bool) *Server {
 	s := &Server{
-		port:              port,
-		token:             token,
-		getHostEndpoint:   hostcall.ReadEnv,
-		stdout:            os.Stdout,
-		stdin:             os.Stdin,
-		signals:           []os.Signal{os.Interrupt, syscall.SIGTERM},
-		shutdownTimeout:   2 * time.Second,
-		readHeaderTimeout: 5 * time.Second,
-		mux:               http.NewServeMux(),
+		token:           token,
+		getHostEndpoint: hostcall.ReadEnv,
+		process: &processio.Process{
+			Port:    port,
+			Stdout:  os.Stdout,
+			Stdin:   os.Stdin,
+			Signals: []os.Signal{os.Interrupt, syscall.SIGTERM},
+		},
+		shutdownTimeout: 2 * time.Second,
+		mux:             http.NewServeMux(),
 	}
 	for _, opt := range opts {
 		opt(s)
@@ -177,18 +168,13 @@ func (s *Server) GetHostEndpoint() (hostcall.Endpoint, error) {
 // AddCloser adds what Close runs. A server that serves on a port runs it when Serve returns; a linked
 // server runs it when the host shuts the plugin down.
 func (s *Server) AddCloser(fn func() error) {
-	s.closers = append(s.closers, fn)
+	s.closers.add(fn)
 }
 
-// Close runs what OnClose added, once, last added first. It returns the joined errors of the
+// Close runs what AddCloser added, once, last added first. It returns the joined errors of the
 // functions; a later call returns the same result without running them again.
 func (s *Server) Close() error {
-	s.closeOnce.Do(func() {
-		for _, fn := range slices.Backward(s.closers) {
-			s.closeErr = errors.Join(s.closeErr, fn())
-		}
-	})
-	return s.closeErr
+	return s.closers.close()
 }
 
 // Register mounts a handler on the server multiplexer as it is: the handler checks the token itself, or
@@ -232,34 +218,29 @@ func (s *Server) SetUpdateConfig(fn func(values map[string]string)) {
 
 // Listen binds the TCP listener and records the allocated port.
 func (s *Server) Listen() (int, error) {
-	return s.listen(context.Background())
-}
-
-func (s *Server) listen(ctx context.Context) (int, error) {
-	if s.listener != nil {
-		return s.actualPort, nil
-	}
-	var listenConfig net.ListenConfig
-	ln, err := listenConfig.Listen(ctx, "tcp", fmt.Sprintf("127.0.0.1:%d", s.port))
-	if err != nil {
-		return 0, fmt.Errorf("listen on 127.0.0.1:%d: %w", s.port, err)
-	}
-	addr, isTCP := ln.Addr().(*net.TCPAddr)
-	// gomutants:disable-next-line reason="a listener opened on a TCP address always reports a TCP address, so the other branch cannot be reached"
-	if !isTCP {
-		return 0, errors.Join(fmt.Errorf("listener address %s is not a TCP address", ln.Addr()), ln.Close())
-	}
-	s.listener = ln
-	s.actualPort = addr.Port
-	return s.actualPort, nil
+	return s.process.Listen(context.Background())
 }
 
 // Port returns the bound port, or the configured port when unbound.
 func (s *Server) Port() int {
-	if s.actualPort != 0 {
-		return s.actualPort
+	return s.process.GetPort()
+}
+
+// OpenListener binds 127.0.0.1:0 for the listener the manifest declares under name; the ready line
+// reports its port. Called from mount, before Serve. The server closes the listener when Serve
+// returns, or on Close.
+func (s *Server) OpenListener(name string) (net.Listener, error) {
+	ln, err := s.process.OpenListener(name)
+	if err != nil {
+		return nil, err
 	}
-	return s.port
+	s.closers.add(func() error {
+		if err := ln.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
+			return fmt.Errorf("close listener %s: %w", name, err)
+		}
+		return nil
+	})
+	return ln, nil
 }
 
 // Serve binds listener and runs the HTTP/2 server until shutdown is triggered.
@@ -276,11 +257,11 @@ func (s *Server) ServeContext(ctx context.Context) (err error) {
 	if s.token == "" {
 		return errors.New("empty auth token")
 	}
-	if _, err := s.listen(ctx); err != nil {
+	if _, err := s.process.Listen(ctx); err != nil {
 		return err
 	}
 	defer func() {
-		if closeErr := s.closeListener(); closeErr != nil {
+		if closeErr := s.process.CloseListener(); closeErr != nil {
 			err = errors.Join(err, closeErr)
 		}
 	}()
@@ -289,14 +270,14 @@ func (s *Server) ServeContext(ctx context.Context) (err error) {
 
 	// gomutants:disable-next-line reason="the capacity of the made value does not change what the function returns"
 	serveErrCh := make(chan error, 1)
-	go serveHTTP(httpSrv, s.listener, serveErrCh)
+	go serveHTTP(httpSrv, s.process.GetListener(), serveErrCh)
 
-	if err := s.announceReady(); err != nil {
+	if err := s.process.AnnounceReady(); err != nil {
 		return err
 	}
 
-	stdinEOF := s.watchStdin()
-	sigCh, stopSignals := s.notifySignals()
+	stdinEOF := s.process.WatchStdin()
+	sigCh, stopSignals := s.process.NotifySignals()
 	defer stopSignals()
 
 	served, err := waitForStop(ctx, s.lifecycle.ShutdownTrigger(), sigCh, stdinEOF, serveErrCh)
@@ -319,20 +300,9 @@ func (s *Server) newHTTPServer() *http.Server {
 	protocols.SetUnencryptedHTTP2(true)
 	return &http.Server{
 		Handler:           s.mux,
-		ReadHeaderTimeout: s.readHeaderTimeout,
+		ReadHeaderTimeout: readHeaderTimeout,
 		Protocols:         &protocols,
 	}
-}
-
-func (s *Server) notifySignals() (<-chan os.Signal, func()) {
-	// gomutants:disable-next-line reason="the capacity of the made value does not change what the function returns"
-	sigCh := make(chan os.Signal, 1)
-	// gomutants:disable-next-line reason="a server given no signals installs none, and the test of the shutdown has to send one to prove the opposite"
-	if len(s.signals) == 0 {
-		return sigCh, func() {}
-	}
-	signal.Notify(sigCh, s.signals...)
-	return sigCh, func() { signal.Stop(sigCh) }
 }
 
 func waitForStop(
@@ -357,39 +327,4 @@ func serveHTTP(httpSrv *http.Server, listener net.Listener, errs chan<- error) {
 		errs <- err
 	}
 	close(errs)
-}
-
-func (s *Server) closeListener() error {
-	if err := s.listener.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
-		return fmt.Errorf("close listener: %w", err)
-	}
-	return nil
-}
-
-func (s *Server) announceReady() error {
-	if s.stdout == nil {
-		return nil
-	}
-	if _, err := io.WriteString(s.stdout, s.formatReadyLine()); err != nil {
-		return fmt.Errorf("write ready line: %w", err)
-	}
-	return nil
-}
-
-func (s *Server) watchStdin() <-chan struct{} {
-	stdinEOF := make(chan struct{})
-	if s.stdin == nil {
-		return stdinEOF
-	}
-	go func() {
-		buf := make([]byte, 1)
-		for {
-			n, err := s.stdin.Read(buf)
-			if err != nil || n == 0 {
-				close(stdinEOF)
-				return
-			}
-		}
-	}()
-	return stdinEOF
 }

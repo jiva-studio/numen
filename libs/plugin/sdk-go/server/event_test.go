@@ -95,11 +95,15 @@ func TestEvent_HandlerRejectionReturnsError(t *testing.T) {
 }
 
 func TestAServerWithoutAnEventHandlerDoesNotAcceptEvents(t *testing.T) {
-	client := newEventClient(serveEvents(t), eventToken)
+	for name, opts := range map[string][]Option{"no handler": nil, "a nil handler": {WithEventHandler(nil)}} {
+		t.Run(name, func(t *testing.T) {
+			client := newEventClient(serveEvents(t, opts...), eventToken)
 
-	_, err := client.DeliverEvent(t.Context(), connect.NewRequest(&v1.DeliverEventRequest{Event: "onIndexChanged:v-1"}))
-	if connect.CodeOf(err) != connect.CodeUnimplemented {
-		t.Fatalf("DeliverEvent() = %v, want %v", err, connect.CodeUnimplemented)
+			_, err := client.DeliverEvent(t.Context(), connect.NewRequest(&v1.DeliverEventRequest{Event: "onIndexChanged:v-1"}))
+			if connect.CodeOf(err) != connect.CodeUnimplemented {
+				t.Fatalf("DeliverEvent() = %v, want %v", err, connect.CodeUnimplemented)
+			}
+		})
 	}
 }
 
@@ -116,5 +120,26 @@ func TestAnEventWithoutTheTokenIsRefused(t *testing.T) {
 	}
 	if got := calls.Load(); got != 0 {
 		t.Fatalf("the handler ran %d times, want 0", got)
+	}
+}
+
+func TestTheLastEventHandlerOfSeveralReceivesTheEvents(t *testing.T) {
+	var first, last atomic.Int32
+	client := newEventClient(serveEvents(t,
+		WithEventHandler(func(_ context.Context, _ string) error {
+			first.Add(1)
+			return nil
+		}),
+		WithEventHandler(func(_ context.Context, _ string) error {
+			last.Add(1)
+			return nil
+		}),
+	), eventToken)
+
+	if _, err := client.DeliverEvent(t.Context(), connect.NewRequest(&v1.DeliverEventRequest{Event: "onIndexChanged:v-1"})); err != nil {
+		t.Fatalf("DeliverEvent failed: %v", err)
+	}
+	if first.Load() != 0 || last.Load() != 1 {
+		t.Fatalf("first handler ran %d times and last %d, want 0 and 1", first.Load(), last.Load())
 	}
 }

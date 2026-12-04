@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"testing"
 	"time"
+
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/internal/processio"
 )
 
 var readyListenerPattern = regexp.MustCompile(`NUMEN_READY port=\d+[^\n]* listener\.mcp=(\d+)[ \n]`)
@@ -140,8 +142,8 @@ func TestOpenListenerBindsLoopback(t *testing.T) {
 			t.Errorf("close second listener: %v", closeErr)
 		}
 	})
-	if _, err := s.OpenListener("second"); !errors.Is(err, errDuplicateListener) {
-		t.Errorf("duplicate OpenListener err = %v, want %v", err, errDuplicateListener)
+	if _, err := s.OpenListener("second"); !errors.Is(err, processio.ErrDuplicateListener) {
+		t.Errorf("duplicate OpenListener err = %v, want %v", err, processio.ErrDuplicateListener)
 	}
 }
 
