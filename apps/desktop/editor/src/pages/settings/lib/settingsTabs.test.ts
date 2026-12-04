@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_TAB, getViewTab } from './settingsTabs'
 import { getRegisteredViews } from './settingsViews'
 import { hasPluginSettings } from './pluginSettings'
-import { createPluginInfo } from '../testing/installation'
+import { createPluginInfo } from '@/testing/settings/installation'
 
 describe('getViewTab', () => {
   it('puts a view that names no tab in the default tab', () => {

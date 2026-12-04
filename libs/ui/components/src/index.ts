@@ -22,7 +22,7 @@ export { Slider } from './shared/ui/slider'
 
 export { SegmentedControl } from './shared/ui/segmented'
 
-export { Select } from './shared/ui/select'
+export { Select, type SelectChoice } from './shared/ui/select'
 
 export { SearchableList, SearchableListPopup } from './shared/ui/searchable-list'
 export type { ListItem, SearchableListWords } from './shared/ui/searchable-list'

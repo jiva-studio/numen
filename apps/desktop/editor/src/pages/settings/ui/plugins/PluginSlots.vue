@@ -23,7 +23,7 @@ import {
 import type { SlotGroup } from '../../types'
 import { useSlotDrag } from '../../model/useSlotDrag'
 import { WORDS as words } from '../../words'
-import RowAction from '../setting-row/RowAction.vue'
+import RowAction from '@/shared/ui/setting-row/RowAction.vue'
 import PluginSlotRow from './PluginSlotRow.vue'
 
 /* ----------------------------- Props & Emits ------------------------------ */

@@ -3,7 +3,7 @@ import { commands } from 'vitest/browser'
 import { createApp, h, shallowRef } from 'vue'
 import '@numen/ui/styles.css'
 import type { JsonValue } from '@/shared/api/json'
-import { findDiscontinuities, startProbe } from '../../testing/frameProbe'
+import { findDiscontinuities, startProbe } from '@/testing/settings/frameProbe'
 import PluginSlots from './PluginSlots.vue'
 
 const groups = [

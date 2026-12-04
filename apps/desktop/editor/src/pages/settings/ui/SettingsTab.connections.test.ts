@@ -6,8 +6,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 import type { ConnectionFieldInfo, ConnectionInfo, ConnectionTypeInfo } from '@/entities/connection'
-import SettingsTab from '../SettingsTab.vue'
-import { createInstallation, createSettingsState } from '@/pages/settings/testing/installation'
+import SettingsTab from './SettingsTab.vue'
+import { createInstallation, createSettingsState } from '@/testing/settings/installation'
 import { asFailure, asValue } from '@numen/result'
 import {
   click,

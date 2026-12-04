@@ -8,7 +8,7 @@ import type { SettingsTabState } from '../types'
 import { groupManagedHealth } from '../lib/pluginHealth'
 import { useSettingsTab } from '../model/useSettingsTab'
 import SystemDetail from './SystemDetail.vue'
-import ConnectionsPage from './connections/ConnectionsPage.vue'
+import { ConnectionsPage } from '@/features/connection-settings'
 import IdentityAndLicensesPage from './identity/IdentityAndLicensesPage.vue'
 import { AvailablePluginDetail, PluginsList, PluginDetail } from './plugins'
 

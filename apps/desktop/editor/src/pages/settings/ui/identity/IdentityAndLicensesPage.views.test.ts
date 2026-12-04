@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type { LicenseInfo } from '@/entities/license'
-import { createInstallation, createSettingsState } from '@/pages/settings/testing/installation'
+import { createInstallation, createSettingsState } from '@/testing/settings/installation'
 import SettingsTab from '../SettingsTab.vue'
 import { WORDS as words } from '../../words'
 

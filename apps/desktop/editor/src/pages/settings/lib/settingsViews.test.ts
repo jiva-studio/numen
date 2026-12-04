@@ -4,7 +4,7 @@ import { getManagedHealth, getMarkedSettings } from './pluginHealth'
 import { getRegisteredViews, getSettingValues } from './settingsViews'
 import { hasPluginSettings } from './pluginSettings'
 import { WORDS as words } from '../words'
-import { createPluginInfo } from '@/pages/settings/testing/installation'
+import { createPluginInfo } from '@/testing/settings/installation'
 
 describe('getRegisteredViews', () => {
   const declared = [
@@ -174,18 +174,5 @@ describe('getManagedHealth and getMarkedSettings', () => {
     expect(getMarkedSettings(items, 'p1')).toStrictEqual(['source'])
     expect(getMarkedSettings(items, 'p2')).toStrictEqual(['otherSetting'])
     expect(getMarkedSettings(items, 'p3')).toStrictEqual([])
-  })
-})
-
-describe('settings words helpers', () => {
-  it('formats search, placeholder, and singular/plural index questions', () => {
-    expect(words.searchValues('Model')).toBe('Search model')
-    expect(words.connectionRowsValuePlaceholder('Model')).toBe('Choose or type a model')
-    expect(words.connectionRowsIndexQuestion(1, 'Home')).toBe(
-      'The vault will be indexed again: 1 note through Home. This can take a while and may cost money.',
-    )
-    expect(words.connectionRowsIndexQuestion(2, 'Home')).toBe(
-      'The vault will be indexed again: 2 notes through Home. This can take a while and may cost money.',
-    )
   })
 })

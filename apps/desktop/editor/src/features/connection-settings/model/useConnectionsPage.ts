@@ -13,7 +13,7 @@ import {
   hasUnavailableConnection,
   type ConnectionInfo,
 } from '@/entities/connection'
-import type { ConnectionEdits, InstallationConnections } from '../types'
+import type { ConnectionEdits, InstallationConnections } from './types'
 import { WORDS as words } from '../words'
 
 function useConnectionDialog(connections: Readonly<Ref<readonly ConnectionInfo[]>>) {

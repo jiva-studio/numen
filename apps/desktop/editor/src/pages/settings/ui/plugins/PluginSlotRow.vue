@@ -7,7 +7,7 @@
 import { GripVertical, X } from '@lucide/vue'
 import { Switch } from '@numen/ui'
 import type { SlotRow } from '../../lib/slotLayout'
-import RowAction from '../setting-row/RowAction.vue'
+import RowAction from '@/shared/ui/setting-row/RowAction.vue'
 import { WORDS as words } from '../../words'
 
 const props = defineProps<{

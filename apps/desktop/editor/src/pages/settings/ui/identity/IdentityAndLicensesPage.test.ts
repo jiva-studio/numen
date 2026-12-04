@@ -16,7 +16,7 @@ import {
   createInertKeyFile,
   createInstallation,
   createSettingsState,
-} from '@/pages/settings/testing/installation'
+} from '@/testing/settings/installation'
 import SettingsTab from '../SettingsTab.vue'
 import { WORDS as words } from '../../words'
 

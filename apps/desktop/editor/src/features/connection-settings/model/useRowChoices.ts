@@ -1,10 +1,10 @@
 import { computed, ref, watch } from 'vue'
-import { runInBackground } from '@numen/ui'
+import { runInBackground, type SelectChoice } from '@numen/ui'
 import type { ConnectionFieldInfo, RowDraft, RowOption } from '@/entities/connection'
 import { formatError } from '@/shared/api/errors'
 import type { Result } from '@numen/result'
 import { WORDS as words } from '../words'
-import type { ListRowOptions, SelectChoice } from '../types'
+import type { ListRowOptions } from './types'
 
 /**
  * What a row reads from the provider of its connection and how it answers. getRowFields returns none while

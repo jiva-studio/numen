@@ -1,5 +1,6 @@
 import type { ConnectionFieldInfo, RowDraft } from '@/entities/connection'
-import type { InstallationConnections, SelectChoice } from '../../../types'
+import type { SelectChoice } from '@numen/ui'
+import type { InstallationConnections } from '../../model/types'
 
 /**
  * What a row of a setting of rows is drawn from. A row of a setting that holds one row (isSingle) cannot be
