@@ -426,21 +426,21 @@ func TestSplitUsesTheDefaultSizes(t *testing.T) {
 }
 
 // TestCutDefaultLimit is the rule that a small chunk holds at most a thousand
-// characters when the caller names no limit.
+// characters when the caller names no limit, and a longer word is cut at it.
 func TestSplitDefaultLimit(t *testing.T) {
 	tests := []struct {
-		name      string
-		runes     int
-		preserved bool
+		name   string
+		runes  int
+		chunks int
 	}{
-		{name: "a word at the limit is indexed", runes: 1000, preserved: true},
-		{name: "a word over the limit is not", runes: 1001, preserved: false},
+		{name: "a word at the limit is one chunk", runes: 1000, chunks: 1},
+		{name: "a word over the limit is cut at the limit", runes: 1001, chunks: 2},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			out := Cut(strings.Repeat("a", test.runes), nil, Sizes{}, Legibility{})
-			if got := countSmallChunks(out) > 0; got != test.preserved {
-				t.Errorf("small chunk kept: got %v, want %v", got, test.preserved)
+			if got := countSmallChunks(out); got != test.chunks {
+				t.Errorf("small chunks: got %d, want %d", got, test.chunks)
 			}
 		})
 	}
@@ -452,5 +452,23 @@ func TestResolveKeepsAnOverlapNonNegative(t *testing.T) {
 	got := Sizes{LargeOverlap: -5, SmallOverlap: -3}.Resolve()
 	if got.LargeOverlap != 0 || got.SmallOverlap != 0 {
 		t.Errorf("overlaps: got %d and %d, want 0 and 0", got.LargeOverlap, got.SmallOverlap)
+	}
+}
+
+func TestSplitBreaksAWordLongerThanTheLimitIntoSmallChunks(t *testing.T) {
+	text := strings.Repeat("漢字仮名", 50)
+	sizes := Sizes{Small: 50, Limit: 40}
+
+	covered := 0
+	for _, large := range Cut(text, nil, sizes, Legibility{}) {
+		for _, small := range large.Small {
+			if n := utf8.RuneCountInString(small.ExtractText(text)); n > sizes.Limit {
+				t.Errorf("small chunk of %d characters, limit %d", n, sizes.Limit)
+			}
+			covered += small.Length
+		}
+	}
+	if covered < len(text) {
+		t.Errorf("small chunks cover %d of %d bytes: a word longer than the limit is dropped", covered, len(text))
 	}
 }

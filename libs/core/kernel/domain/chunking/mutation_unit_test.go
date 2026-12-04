@@ -1,6 +1,7 @@
 package chunking
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -74,14 +75,18 @@ func TestChunkingBoundariesAndHelpers(t *testing.T) {
 		t.Errorf("Cut(illegible, Whole) = %+v, want nil", got)
 	}
 
-	// splitAtLimit splits long run of words and drops single word exceeding limit.
+	// splitAtLimit splits long run of words, and a single word over the limit is cut at the limit.
 	longText := "aaaa bbbb cccc " + strings.Repeat("x", 30)
 	cutLimit := Cut(longText, nil, Sizes{Large: 10, Small: 10, LargeOverlap: 0, SmallOverlap: 0, Limit: 12}, Legibility{Alphabetic: -1, Dirty: -1})
-	if len(cutLimit) != 1 || len(cutLimit[0].Small) != 2 {
-		t.Fatalf("Cut(limit=12) = %+v, want 1 large with 2 small chunks (dropping 30-char word)", cutLimit)
+	if len(cutLimit) != 1 || len(cutLimit[0].Small) != 5 {
+		t.Fatalf("Cut(limit=12) = %+v, want 1 large with 5 small chunks (the 30-char word cut in three)", cutLimit)
 	}
-	if cutLimit[0].Small[0].ExtractText(longText) != "aaaa bbbb" || cutLimit[0].Small[1].ExtractText(longText) != "cccc" {
-		t.Errorf("small texts = %q, %q", cutLimit[0].Small[0].ExtractText(longText), cutLimit[0].Small[1].ExtractText(longText))
+	var texts []string
+	for _, c := range cutLimit[0].Small {
+		texts = append(texts, c.ExtractText(longText))
+	}
+	if want := []string{"aaaa bbbb", "cccc", strings.Repeat("x", 12), strings.Repeat("x", 12), strings.Repeat("x", 6)}; !slices.Equal(texts, want) {
+		t.Errorf("small texts = %q, want %q", texts, want)
 	}
 
 	// enclose places small chunks in enclosing large chunk and skips chunks outside any large chunk.

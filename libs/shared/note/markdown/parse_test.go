@@ -274,3 +274,23 @@ func TestParseReadsAFourSpaceFenceOutsideAListAsProse(t *testing.T) {
 		t.Errorf("an indented code line opened a fence: links %v, want [[Outside]]", n.Links)
 	}
 }
+
+func TestParseReadsTheFirstHeadingOfANoteThatStartsWithAByteOrderMark(t *testing.T) {
+	n := markdown.Parse(domain.FileStat{Path: "a.md"}, []byte("\xef\xbb\xbf# Title\n"))
+
+	if len(n.Headings) != 1 || n.Headings[0].Text != "Title" {
+		t.Errorf("headings = %+v, want one heading Title: the byte order mark stays in the body before #", n.Headings)
+	}
+}
+
+func TestParseKeepsAHashThatEndsTheHeadingText(t *testing.T) {
+	n := markdown.Parse(domain.FileStat{Path: "a.md"}, []byte("# C#\n## Notes ##\n"))
+
+	got := make([]string, 0, len(n.Headings))
+	for _, h := range n.Headings {
+		got = append(got, h.Text)
+	}
+	if want := []string{"C#", "Notes"}; !slices.Equal(got, want) {
+		t.Errorf("headings = %q, want %q: a # with no blank before it is text, not a closing sequence", got, want)
+	}
+}

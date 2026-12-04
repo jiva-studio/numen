@@ -198,6 +198,7 @@ func createWholeTextChunks(text string, divisions []division, s Sizes, l Legibil
 }
 
 func createSmallChunks(text string, words []word, location string, s Sizes, l Legibility) []Chunk {
+	words = splitLongWords(text, words, s.Limit)
 	var out []Chunk
 	for _, item := range getOverlappingRanges(len(words), s.Small, s.SmallOverlap) {
 		for _, piece := range splitAtLimit(text, words, item, s.Limit) {
@@ -208,6 +209,22 @@ func createSmallChunks(text string, words []word, location string, s Sizes, l Le
 			}
 			out = append(out, c)
 		}
+	}
+	return out
+}
+
+func splitLongWords(text string, words []word, limit int) []word {
+	out := make([]word, 0, len(words))
+	for _, w := range words {
+		start, runes := w.start, 0
+		for i := range text[w.start:w.end] {
+			if runes == limit {
+				out = append(out, word{start: start, end: w.start + i})
+				start, runes = w.start+i, 0
+			}
+			runes++
+		}
+		out = append(out, word{start: start, end: w.end})
 	}
 	return out
 }

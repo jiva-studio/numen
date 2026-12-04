@@ -354,3 +354,18 @@ func TestNewLineWritesAnOpenTask(t *testing.T) {
 		t.Errorf("tasks = %+v, %v", tasks, err)
 	}
 }
+
+func TestChangeLineKeepsATaskWhoseOnlyTokenIsTheCompletionDateWhenUnticked(t *testing.T) {
+	got, change, err := ChangeLine("- [x] done:2026-01-01", false, tickDay)
+	if err != nil || change != ChangeReopened {
+		t.Fatalf("ChangeLine = %q %q %v, want a reopened task", got, change, err)
+	}
+
+	tasks, err := ParseNote([]byte(got))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tasks) != 1 || tasks[0].Status != StatusOpen {
+		t.Errorf("unticked line %q reads as %+v, want one open task", got, tasks)
+	}
+}

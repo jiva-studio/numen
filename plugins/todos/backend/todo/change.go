@@ -106,7 +106,11 @@ func uncheckTask(c taskLine) (string, Change, error) {
 	isRecurring := c.task.Recurrence != "" || slices.Contains(c.task.Issues, IssueInvalidRecurrence)
 	if start, end, found := c.findDoneToken(); found && !isRecurring {
 		// The blank before the token goes with it; readTask puts one before the first token too.
-		line = line[:start-1] + line[end:]
+		removed := line[:start-1] + line[end:]
+		// A checkbox with no text after it is not a task, so a lone token stays.
+		if strings.TrimSpace(removed[c.mark+c.markSize+1:]) != "" {
+			line = removed
+		}
 	}
 	return setMark(line, c, " "), ChangeReopened, nil
 }
