@@ -36,7 +36,7 @@ Holds the `.proto` files, the committed generated Go (`*.pb.go`) and TypeScript 
 
 Imports nothing of this repository. Declared only by `@numen/plugin-sdk` and `@numen/core-client`; windows reach the types through `@numen/core-client`, plugins through the SDK.
 
-Test: it is data that crosses the wire between Go and TypeScript. One service holds one subject, named in one word; a method is a verb and a noun (`GetSettings`, `ListReviewDays`); a reference field is named after the message it points at; an enum's zero value is documented. Generated code is never edited; `make generate-check` fails on a stale tree.
+Test: it is data that crosses the wire between Go and TypeScript. One service holds one subject, named in one word; a method is a verb and a noun (`GetSettings`, `ListReviewDays`), or the verb alone where the subject of the service is its object (`PluginLifecycleService.Ping`); a reference field is named after the message it points at; an enum's zero value is documented. Generated code is never edited; `make generate-check` fails on a stale tree.
 
 ## `@numen/result` (`libs/shared/result`)
 
