@@ -25,8 +25,8 @@ func TestRecordedActivationFailureNotifiesReporter(t *testing.T) {
 	failures := NewFailures(sups, failureClock{}, &errsink.Sink{}, failureHealth{})
 	var reported []plugin.Failure
 	failures.SetOnFailure(func(failure plugin.Failure) { reported = append(reported, failure) })
-	sup.SetActivating(plugin.Holder{})
-	failures.FailActivation(t.Context(), "example.plugin", "Example", sup, errors.New("startup failed"))
+	start := sup.SetActivating(plugin.Holder{})
+	failures.FailActivation(t.Context(), "example.plugin", "Example", sup, start, errors.New("startup failed"))
 	if len(reported) != 1 || reported[0].PluginID != "example.plugin" || reported[0].Detail != "startup failed" {
 		t.Fatalf("reported = %+v", reported)
 	}

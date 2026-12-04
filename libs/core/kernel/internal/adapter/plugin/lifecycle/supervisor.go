@@ -211,6 +211,10 @@ func (s *Supervisor) Attach(ctx context.Context, p *os.Process, now time.Time) e
 		if waitErr != nil && !errors.Is(waitErr, os.ErrProcessDone) && s.handleError != nil {
 			s.handleError(fmt.Errorf("wait for plugin process %d: %w", p.Pid, waitErr))
 		}
+		// The processes the plugin started do not outlive it.
+		if err := process.KillGroup(p); err != nil && s.handleError != nil {
+			s.handleError(fmt.Errorf("kill the processes plugin process %d started: %w", p.Pid, err))
+		}
 		s.mu.Lock()
 		var handleExit func()
 		if s.Child.GetProcess() == p {
@@ -349,15 +353,9 @@ func (s *Supervisor) Teardown(
 }
 
 func (s *Supervisor) teardownNilProcess(ctx context.Context, callShutdown func(ctx context.Context) error) error {
-	var shutdownErr error
-	defer func() {
-		if shutdownErr != nil && s.handleError != nil {
-			s.handleError(fmt.Errorf("request plugin shutdown: %w", shutdownErr))
-		}
-	}()
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	if s.state == StateDormant {
+		s.mu.Unlock()
 		return ErrProcessNotRunning
 	}
 	s.state = StateDormant
@@ -365,8 +363,12 @@ func (s *Supervisor) teardownNilProcess(ctx context.Context, callShutdown func(c
 	s.teardownBegun = false
 	s.leases.Clear()
 	closeActivationSignal(&s.activatingCh)
-	if callShutdown != nil {
-		shutdownErr = callShutdown(ctx)
+	s.mu.Unlock()
+	if callShutdown == nil {
+		return nil
+	}
+	if err := callShutdown(ctx); err != nil && s.handleError != nil {
+		s.handleError(fmt.Errorf("request plugin shutdown: %w", err))
 	}
 	return nil
 }
@@ -385,7 +387,7 @@ func waitUntilDeactivated(ctx context.Context, exitCh chan struct{}) error {
 
 func kill(proc *os.Process, exitCh chan struct{}) error {
 	if proc != nil {
-		if err := proc.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
+		if err := process.KillGroup(proc); err != nil {
 			return fmt.Errorf("kill plugin process %d: %w", proc.Pid, err)
 		}
 	}

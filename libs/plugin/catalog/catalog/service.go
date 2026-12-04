@@ -128,7 +128,7 @@ func (s *Service) FindByTabKind(ctx context.Context, kind string) (Entry, error)
 // *manifest.IncompatibleError that says why.
 func (s *Service) PrepareInstall(ctx context.Context, id string) (Entry, error) {
 	entry, err := s.Get(ctx, id)
-	if errors.Is(err, ErrNotFound) {
+	if err != nil && entry.ID == "" {
 		return Entry{}, err
 	}
 	switch {

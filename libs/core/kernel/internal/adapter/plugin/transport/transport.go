@@ -185,9 +185,12 @@ func addListenerToken(listeners map[string]int, token string) error {
 	return nil
 }
 
-// WaitForHandshake reads lines from reader until a handshake line is observed or ctx expires. A ready
-// line with a malformed listener token returns its error at once.
-func WaitForHandshake(ctx context.Context, r io.Reader) (Handshake, error) {
+// maxHandshakeLineBytes is the longest line WaitForHandshake reads whole; a longer line is no ready line and is skipped.
+const maxHandshakeLineBytes = 64 * 1024
+
+// WaitForHandshake reads lines from r until a handshake line is observed or ctx expires. A ready line with a
+// malformed listener token returns its error at once. The output after the ready line stays in r for the caller.
+func WaitForHandshake(ctx context.Context, r *bufio.Reader) (Handshake, error) {
 	type result struct {
 		handshake Handshake
 		err       error
@@ -196,19 +199,22 @@ func WaitForHandshake(ctx context.Context, r io.Reader) (Handshake, error) {
 	resultCh := make(chan result, 1)
 
 	go func() {
-		scanner := bufio.NewScanner(r)
-		for scanner.Scan() {
-			handshake, ok, err := ParseHandshake(scanner.Text())
+		for {
+			line, readErr := readLine(r)
+			handshake, ok, err := ParseHandshake(line)
 			if ok || err != nil {
 				resultCh <- result{handshake: handshake, err: err}
 				return
 			}
+			if errors.Is(readErr, io.EOF) {
+				resultCh <- result{handshake: Handshake{}, err: errInvalidHandshake}
+				return
+			}
+			if readErr != nil {
+				resultCh <- result{handshake: Handshake{}, err: fmt.Errorf("read handshake: %w", readErr)}
+				return
+			}
 		}
-		if err := scanner.Err(); err != nil {
-			resultCh <- result{handshake: Handshake{}, err: fmt.Errorf("scan handshake: %w", err)}
-			return
-		}
-		resultCh <- result{handshake: Handshake{}, err: errInvalidHandshake}
 	}()
 
 	select {
@@ -216,6 +222,23 @@ func WaitForHandshake(ctx context.Context, r io.Reader) (Handshake, error) {
 		return Handshake{}, fmt.Errorf("%w: %w", ErrHandshakeTimeout, ctx.Err())
 	case res := <-resultCh:
 		return res.handshake, res.err
+	}
+}
+
+func readLine(r *bufio.Reader) (string, error) {
+	var line []byte
+	isTooLong := false
+	for {
+		chunk, isPrefix, err := r.ReadLine()
+		if len(line)+len(chunk) > maxHandshakeLineBytes {
+			isTooLong, line = true, nil
+		}
+		if !isTooLong {
+			line = append(line, chunk...)
+		}
+		if err != nil || !isPrefix {
+			return string(line), err
+		}
 	}
 }
 

@@ -303,3 +303,109 @@ func TestActivationConfiguresThePluginWhenTheCallerCancels(t *testing.T) {
 		t.Fatal("the later caller got a running plugin that never received its settings")
 	}
 }
+
+// heldLaunch is a launch of a plugin process the test holds until it closes proceed: the process, the token the
+// host gave it and the port of the server answering for it.
+type heldLaunch struct {
+	proc    *os.Process
+	token   string
+	port    int
+	proceed chan struct{}
+}
+
+func holdLaunches(t *testing.T, host *pluginhost.Host) <-chan heldLaunch {
+	t.Helper()
+	pingPort := wiretest.ServeHostPing(t)
+	launches := make(chan heldLaunch, 4)
+	host.Supervision.Processes.SetLauncher(func(ctx context.Context, _ manifest.DiscoveredPlugin, _ int, token string) (*os.Process, io.ReadCloser, error) {
+		cmd := wiretest.NewIdleCommand(context.WithoutCancel(ctx))
+		if err := cmd.Start(); err != nil {
+			return nil, nil, err
+		}
+		t.Cleanup(func() { wiretest.KillProcess(t, cmd.Process) })
+		held := heldLaunch{proc: cmd.Process, token: token, port: pingPort, proceed: make(chan struct{})}
+		launches <- held
+		<-held.proceed
+		return cmd.Process, wiretest.GetReadyOutput(pingPort), nil
+	})
+	return launches
+}
+
+type startResult struct {
+	endpoint transport.Endpoint
+	err      error
+}
+
+func startInBackground(t *testing.T, host *pluginhost.Host, pluginID string) <-chan startResult {
+	t.Helper()
+	result := make(chan startResult, 1)
+	go func() {
+		endpoint, err := host.Management.Activation.EnsureActive(context.WithoutCancel(t.Context()), pluginID, getTestHolder())
+		result <- startResult{endpoint: endpoint, err: err}
+	}()
+	return result
+}
+
+func receive[T any](t *testing.T, what string, values <-chan T) T {
+	t.Helper()
+	select {
+	case value := <-values:
+		return value
+	case <-time.After(10 * time.Second):
+		t.Fatalf("timed out waiting for %s", what)
+		var zero T
+		return zero
+	}
+}
+
+func isClientKept(host *pluginhost.Host, endpoint transport.Endpoint) bool {
+	lookup := host.Management.Activation.ClientLookup()
+	first, second := lookup.GetClient(endpoint), lookup.GetClient(endpoint)
+	return first == second
+}
+
+func TestAStartStoppedBeforeTheReadyLineDoesNotAttachItsProcessToTheNextStart(t *testing.T) {
+	host := newDiscoveredHost(t)
+	launches := holdLaunches(t, host)
+	stoppedResult := startInBackground(t, host, "org.example.sample")
+	stopped := receive(t, "the launch of the first start", launches)
+	if err := host.Management.Teardown.StopPlugin(t.Context(), "org.example.sample"); err != nil {
+		t.Fatalf("StopPlugin: %v", err)
+	}
+	nextResult := startInBackground(t, host, "org.example.sample")
+	next := receive(t, "the launch of the start after the stop", launches)
+
+	close(stopped.proceed)
+	receive(t, "the end of the stopped start", stoppedResult)
+	if pid := supervisorOf(host.Management, "org.example.sample").Child.GetProcessID(); pid == stopped.proc.Pid {
+		t.Errorf("the supervisor holds process %d of the stopped start, want none until process %d of the next start is ready", pid, next.proc.Pid)
+	}
+	close(next.proceed)
+
+	result := receive(t, "the end of the start after the stop", nextResult)
+	if result.err != nil {
+		t.Fatalf("the start after the stop failed: %v", result.err)
+	}
+	if result.endpoint.Token != next.token {
+		t.Errorf("the start after the stop returned the endpoint with token %q, want %q of its own process", result.endpoint.Token, next.token)
+	}
+}
+
+func TestAStartAbortedBeforeItsProcessIsAttachedRemovesTheClientOfTheProcess(t *testing.T) {
+	host := newDiscoveredHost(t)
+	launches := holdLaunches(t, host)
+	result := startInBackground(t, host, "org.example.sample")
+	aborted := receive(t, "the launch", launches)
+	if err := host.Management.Teardown.StopPlugin(t.Context(), "org.example.sample"); err != nil {
+		t.Fatalf("StopPlugin: %v", err)
+	}
+
+	close(aborted.proceed)
+
+	if got := receive(t, "the end of the aborted start", result); !errors.Is(got.err, lifecycle.ErrActivationAborted) {
+		t.Fatalf("EnsureActive() = %v, want %v", got.err, lifecycle.ErrActivationAborted)
+	}
+	if isClientKept(host, transport.Endpoint{Host: "127.0.0.1", Port: aborted.port, Token: aborted.token}) {
+		t.Error("the host keeps the client of the process whose start was aborted")
+	}
+}

@@ -31,9 +31,9 @@ func startInProcess(t *testing.T, sups *Supervisors, ids ...string) {
 	t.Helper()
 	for _, id := range ids {
 		sup := sups.Register(manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: id}})
-		sup.SetActivating(plugindomain.Holder{})
+		start := sup.SetActivating(plugindomain.Holder{})
 		endpoint := transport.Endpoint{Host: "127.0.0.1", Port: 4100, Token: id}
-		if err := sups.AttachInProcess(id, sup, endpoint, getUseLease(), getStartTime()); err != nil {
+		if err := sups.AttachInProcess(id, sup, start, endpoint, getUseLease(), getStartTime()); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -90,8 +90,8 @@ func TestSignalsTheWatchHasNotReceivedAreMergedIntoOne(t *testing.T) {
 func TestTheIdleStopTimeFollowsTheIdleLimitOfTheManifest(t *testing.T) {
 	sups := NewSupervisors(func(error) {}, func(string) {})
 	sup := sups.Register(manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: atlasID, Backend: manifest.Backend{Entrypoint: "bin/atlas", IdleStopSeconds: 600}}})
-	sup.SetActivating(plugindomain.Holder{})
-	if err := sups.AttachInProcess(atlasID, sup, transport.Endpoint{Host: "127.0.0.1", Port: 4100, Token: atlasID}, getUseLease(), getStartTime()); err != nil {
+	start := sup.SetActivating(plugindomain.Holder{})
+	if err := sups.AttachInProcess(atlasID, sup, start, transport.Endpoint{Host: "127.0.0.1", Port: 4100, Token: atlasID}, getUseLease(), getStartTime()); err != nil {
 		t.Fatal(err)
 	}
 	sups.Release(atlasID, atlasID, getUseLease(), getStartTime().Add(time.Minute))
@@ -121,8 +121,8 @@ func TestAReleasedPluginIsDueToStopAtItsLastUse(t *testing.T) {
 func TestAPluginOnlyAskedAQuestionIsDueToStopAtItsStart(t *testing.T) {
 	sups := NewSupervisors(func(error) {}, func(string) {})
 	sup := sups.Register(manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: atlasID}})
-	sup.SetActivating(plugindomain.Holder{})
-	if err := sups.AttachInProcess(atlasID, sup, transport.Endpoint{Host: "127.0.0.1", Port: 4100, Token: atlasID}, getQuestionLease(), getStartTime()); err != nil {
+	start := sup.SetActivating(plugindomain.Holder{})
+	if err := sups.AttachInProcess(atlasID, sup, start, transport.Endpoint{Host: "127.0.0.1", Port: 4100, Token: atlasID}, getQuestionLease(), getStartTime()); err != nil {
 		t.Fatal(err)
 	}
 	sups.Release(atlasID, atlasID, getQuestionLease(), getStartTime().Add(time.Minute))
@@ -157,10 +157,11 @@ func TestListProcessesReturnsTheStarterAndTheHoldersOfEachPlugin(t *testing.T) {
 	asker := lifecycle.Lease{Kind: lifecycle.UseLease, Holder: plugindomain.Holder{PluginID: mapsID, Why: "call tool"}}
 	sups := NewSupervisors(func(error) {}, func(string) {})
 	sup := sups.Register(manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: atlasID}})
-	if claim := sups.Begin(atlasID, sup, starter, getStartTime()); !claim.Started {
+	claim := sups.Begin(atlasID, sup, starter, getStartTime())
+	if !claim.Started {
 		t.Fatalf("the dormant plugin was not started: %+v", claim)
 	}
-	if err := sups.AttachInProcess(atlasID, sup, transport.Endpoint{Host: "127.0.0.1", Port: 4100, Token: atlasID}, starter, getStartTime()); err != nil {
+	if err := sups.AttachInProcess(atlasID, sup, claim.Start, transport.Endpoint{Host: "127.0.0.1", Port: 4100, Token: atlasID}, starter, getStartTime()); err != nil {
 		t.Fatal(err)
 	}
 	sups.AcquireRunning(atlasID, sup, asker, getStartTime())

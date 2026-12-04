@@ -242,12 +242,14 @@ func forgetEndpointLocked(s *Supervisors, pluginID string) {
 	delete(s.runs, pluginID)
 }
 
-// Claim is what Begin found.
+// Claim is what Begin found. Start is the signal of the start Begin began, as SetActivating returned it, and
+// names that start to AttachProcess, AttachInProcess and Failures.FailActivation.
 type Claim struct {
 	Endpoint transport.Endpoint
 	Running  bool
 	State    lifecycle.ProcessState
 	Started  bool
+	Start    <-chan struct{}
 }
 
 // Begin takes the lease on the running plugin, or reports the state of the supervisor, or sets a dormant
@@ -256,13 +258,13 @@ func (s *Supervisors) Begin(pluginID string, sup *lifecycle.Supervisor, lease li
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if endpoint, ok := acquireRunningLocked(s, pluginID, sup, lease, now); ok {
-		return Claim{Endpoint: endpoint, Running: true, State: lifecycle.StateDormant, Started: false}
+		return Claim{Endpoint: endpoint, Running: true, State: lifecycle.StateDormant, Started: false, Start: nil}
 	}
 	if state := sup.GetState(); state != lifecycle.StateDormant {
-		return Claim{Endpoint: CreateNoEndpoint(), Running: false, State: state, Started: false}
+		return Claim{Endpoint: CreateNoEndpoint(), Running: false, State: state, Started: false, Start: nil}
 	}
-	sup.SetActivating(lease.Holder)
-	return Claim{Endpoint: CreateNoEndpoint(), Running: false, State: lifecycle.StateDormant, Started: true}
+	start := sup.SetActivating(lease.Holder)
+	return Claim{Endpoint: CreateNoEndpoint(), Running: false, State: lifecycle.StateDormant, Started: true, Start: start}
 }
 
 // AcquireRunning takes the lease on the plugin and returns its endpoint if a process of it runs. A use
@@ -290,10 +292,11 @@ func acquireRunningLocked(
 }
 
 // ProcessAttachment is what AttachProcess records for a started plugin process, with the first
-// lease on it.
+// lease on it and the signal of the start that launched it.
 type ProcessAttachment struct {
 	PluginID   string
 	Supervisor *lifecycle.Supervisor
+	Start      <-chan struct{}
 	Process    *os.Process
 	Endpoint   transport.Endpoint
 	Listeners  map[string]int
@@ -303,24 +306,26 @@ type ProcessAttachment struct {
 }
 
 // AttachProcess records a process the supervisor now tracks, with its endpoint and the ports of its
-// listeners, and takes the first hold on it. It fails where the start was aborted meanwhile. onExit
-// runs after the endpoint is forgotten when the process exits.
+// listeners, and takes the first hold on it. It fails where the start was aborted meanwhile, also where
+// the supervisor is activating for a later start. onExit runs after the endpoint is forgotten when the
+// process exits; it is set before the process is waited on, so the exit of a process that ends at once
+// runs it too.
 func (s *Supervisors) AttachProcess(ctx context.Context, attach ProcessAttachment) error {
 	pluginID, sup, proc, endpoint := attach.PluginID, attach.Supervisor, attach.Process, attach.Endpoint
 	now, listeners, onExit := attach.Now, attach.Listeners, attach.HandleExit
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if sup.GetState() != lifecycle.StateActivating {
+	if !isActivatingFor(sup, attach.Start) {
 		return lifecycle.ErrActivationAborted
-	}
-	if err := sup.Attach(ctx, proc, now); err != nil {
-		return fmt.Errorf("attach plugin %s: %w", pluginID, err)
 	}
 	sup.SetOnExit(func() {
 		s.Drop(pluginID)
 		onExit()
 		s.Exits.Notify(pluginID, sup.GetExitSignal())
 	})
+	if err := sup.Attach(ctx, proc, now); err != nil {
+		return fmt.Errorf("attach plugin %s: %w", pluginID, err)
+	}
 	sup.Acquire(attach.Lease, now)
 	s.runs[pluginID] = &processRun{endpoint: endpoint, listenerPorts: listeners, startTime: now, isReleased: false}
 	sup.SetRPCShutdown(createRPCShutdown(endpoint, s.clients.Get(endpoint), rpcShutdownGrace))
@@ -335,13 +340,13 @@ func (s *Supervisors) AttachProcess(ctx context.Context, attach ProcessAttachmen
 }
 
 // AttachInProcess records the endpoint of a plugin served inside this process and activates it with the first
-// lease on it. It fails where the start was aborted meanwhile.
+// lease on it. It fails where the start, named by its signal, was aborted meanwhile.
 func (s *Supervisors) AttachInProcess(
-	pluginID string, sup *lifecycle.Supervisor, endpoint transport.Endpoint, lease lifecycle.Lease, now time.Time,
+	pluginID string, sup *lifecycle.Supervisor, start <-chan struct{}, endpoint transport.Endpoint, lease lifecycle.Lease, now time.Time,
 ) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if sup.GetState() != lifecycle.StateActivating {
+	if !isActivatingFor(sup, start) {
 		return lifecycle.ErrActivationAborted
 	}
 	s.runs[pluginID] = &processRun{endpoint: endpoint, listenerPorts: nil, startTime: now, isReleased: false}
@@ -376,4 +381,8 @@ func notifyLocked(s *Supervisors) {
 		default:
 		}
 	}
+}
+
+func isActivatingFor(sup *lifecycle.Supervisor, start <-chan struct{}) bool {
+	return sup.GetState() == lifecycle.StateActivating && sup.GetActivatingChan() == start
 }

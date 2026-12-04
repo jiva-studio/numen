@@ -1,13 +1,18 @@
 package plugin_test
 
 import (
+	"context"
+	"io"
 	"maps"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
 
 	domainlogs "github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 	catalogmanifest "github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -230,4 +235,41 @@ func TestAPluginWokenByAChangedIndexWasStartedBecauseTheIndexChanged(t *testing.
 	flushEvents(t, host)
 
 	checkStartCause(t, host, "md.test.outline", "index changed")
+}
+
+func launchWritingOutput(t *testing.T, before, after string) supervision.Launcher {
+	t.Helper()
+	pingPort := wiretest.ServeHostPing(t)
+	return func(ctx context.Context, _ catalogmanifest.DiscoveredPlugin, _ int, _ string) (*os.Process, io.ReadCloser, error) {
+		cmd := wiretest.NewIdleCommand(context.WithoutCancel(ctx))
+		if err := cmd.Start(); err != nil {
+			return nil, nil, err
+		}
+		t.Cleanup(func() { wiretest.KillProcess(t, cmd.Process) })
+		output := before + "NUMEN_READY port=" + strconv.Itoa(pingPort) + "\n" + after
+		return cmd.Process, io.NopCloser(strings.NewReader(output)), nil
+	}
+}
+
+func TestAStartLogsTheOutputAfterTheReadyLine(t *testing.T) {
+	host := newDiscoveredHost(t)
+	log := openHostLog(host)
+	host.Supervision.Processes.SetLauncher(launchWritingOutput(t, "loading model kestrel-small\n", "model kestrel-small loaded\n"))
+
+	if _, err := host.Management.Activation.EnsureActive(t.Context(), "org.example.sample", getTestHolder()); err != nil {
+		t.Fatalf("EnsureActive: %v", err)
+	}
+
+	wiretest.WaitUntil(t, "the line the plugin wrote after its ready line in the log", func() bool {
+		return len(log.listEntries("model kestrel-small loaded")) == 1
+	})
+}
+
+func TestAStartAcceptsALineLongerThan64KBBeforeTheReadyLine(t *testing.T) {
+	host := newDiscoveredHost(t)
+	host.Supervision.Processes.SetLauncher(launchWritingOutput(t, strings.Repeat("k", 70*1024)+"\n", ""))
+
+	if _, err := host.Management.Activation.EnsureActive(t.Context(), "org.example.sample", getTestHolder()); err != nil {
+		t.Fatalf("EnsureActive of a plugin that wrote a 70 KB line before its ready line: %v", err)
+	}
 }

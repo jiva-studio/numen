@@ -274,3 +274,31 @@ describe('the wait for the plugins of the window slots', () => {
     expect(passedAfterActivate.failures.value.get('p')).toBe('the plugin did not start within 30 s')
   })
 })
+
+describe('a plugin of a window slot whose manifest is read late', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  it('starts once its manifest is read after INTERFACE_WAIT_MS', async () => {
+    const startedIds: string[] = []
+    let answer: (isInterface: boolean) => void = () => undefined
+    const interfaceStart = startInterfacePlugins({
+      ids: ['md.numen.views.outline'],
+      isInterface: () =>
+        new Promise<boolean>((resolve) => {
+          answer = resolve
+        }),
+      load: async (id) => `module of ${id}`,
+      start: async (id) => {
+        startedIds.push(id)
+      },
+    })
+    await vi.advanceTimersByTimeAsync(INTERFACE_WAIT_MS)
+    await interfaceStart
+
+    answer(true)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(startedIds).toEqual(['md.numen.views.outline'])
+  })
+})

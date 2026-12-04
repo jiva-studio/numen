@@ -2,6 +2,7 @@
  * Host implementation of PluginContext and HostServices conforming to @numen/plugin-sdk.
  */
 import type {
+  BackgroundTaskHost,
   BufferHost,
   ConnectionHost,
   DialogHost,
@@ -22,6 +23,8 @@ import type {
   PluginUi,
   PluginVault,
   PluginWork,
+  ProcessHost,
+  TaskHost,
   VaultChangeEvent,
 } from '@numen/plugin-sdk'
 import { isUnsavedBuffersError, UnsavedBuffersError } from '@numen/plugin-sdk'
@@ -230,12 +233,34 @@ function trackLogs(logs: LogHost | undefined, add: Track): LogHost | undefined {
   return { ...logs, watch: (handler) => add(logs.watch(handler)) }
 }
 
+function trackTasks(tasks: TaskHost | undefined, add: Track): TaskHost | undefined {
+  if (!tasks) return undefined
+  return {
+    ...tasks,
+    watch: (handler) => add(tasks.watch(handler)),
+    watchAll: (handler) => add(tasks.watchAll(handler)),
+  }
+}
+
+function trackBackgroundTasks(
+  tasks: BackgroundTaskHost | undefined,
+  add: Track,
+): BackgroundTaskHost | undefined {
+  if (!tasks) return undefined
+  return { ...tasks, watch: (handler) => add(tasks.watch(handler)) }
+}
+
+function trackProcesses(processes: ProcessHost | undefined, add: Track): ProcessHost | undefined {
+  if (!processes) return undefined
+  return { ...processes, watch: (handler) => add(processes.watch(handler)) }
+}
+
 function createWork(pluginId: string, host: PluginContextHost, add: Track): PluginWork {
   const { work } = host
   return pickDefinedParts<PluginWork>({
-    tasks: work.getTasks(pluginId),
-    backgroundTasks: work.getBackgroundTasks(),
-    processes: work.getProcesses(),
+    tasks: trackTasks(work.getTasks(pluginId), add),
+    backgroundTasks: trackBackgroundTasks(work.getBackgroundTasks(), add),
+    processes: trackProcesses(work.getProcesses(), add),
     logs: trackLogs(work.getLogs(pluginId), add),
     connections: trackConnections(work.getConnections(pluginId), add),
   })
