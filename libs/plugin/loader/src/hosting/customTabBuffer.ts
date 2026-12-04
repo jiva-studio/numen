@@ -123,10 +123,17 @@ export function createBufferedNoteState(
     save: () => buffer.save(id),
     navigate: (nextPath: string, nextTitle?: string): void => {
       if (!nextPath || nextPath === state.path) return
+      const previous = { path: state.path, title: state.title }
       buffer
         .flushPending(id)
         .catch(() => undefined)
-        .then(() => buffer.reload(id, nextPath))
+        .then(() => {
+          buffer.reload(id, nextPath)
+          const kept = buffer.getOpenNote(id).path
+          if (kept && kept !== nextPath && kept !== state.path) {
+            setPath(kept, kept === previous.path ? previous.title : undefined)
+          }
+        })
         .catch(() => undefined)
       setPath(nextPath, nextTitle)
     },

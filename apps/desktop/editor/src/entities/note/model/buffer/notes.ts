@@ -8,6 +8,7 @@ import { getMonotonicNow } from '@numen/ui'
 import {
   openTab,
   getState,
+  isHoldingText,
   isUnsavedTab,
   transitionTab,
   DEFAULT_WRITE_LIMITS,
@@ -180,6 +181,8 @@ function createNoteOpening(context: NoteStoreContext) {
       if (!tabs.has(id)) applyTabTransition(context, id, openTab(path))
     },
     reload: (id: string, path: string = id) => {
+      const tab = tabs.get(id)
+      if (tab && isHoldingText(tab)) return
       discardTab(context, id)
       applyTabTransition(context, id, openTab(path))
     },

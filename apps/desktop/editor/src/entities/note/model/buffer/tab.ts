@@ -233,7 +233,7 @@ const applyTake = (tab: Tab): Transition => {
   }
 }
 
-const isHoldingText = (tab: Tab): boolean =>
+export const isHoldingText = (tab: Tab): boolean =>
   getState(tab) === 'stale' || (getState(tab) === 'gone' && isDirty(tab))
 
 const applyClose = (tab: Tab): Transition => {
