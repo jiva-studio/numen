@@ -278,3 +278,39 @@ func TestGetTextAroundOpensOnHitWhenNoWordMatched(t *testing.T) {
 		t.Errorf("kept %+v, want nothing marked: no word matched", retainedSpans)
 	}
 }
+
+func TestCutSnippetsSkipsAHitPastTheEndOfTheText(t *testing.T) {
+	other := domain.SearchResult{Text: "Entropy never decreases in a closed system.", MatchOffset: 0}
+
+	for _, c := range []struct {
+		name string
+		hit  domain.SearchResult
+	}{
+		{name: "span cut to nothing", hit: domain.SearchResult{Text: cutSpan("short note", 9000, 3000), MatchOffset: 5000}},
+		{name: "note shorter than the hit offset", hit: domain.SearchResult{Text: "short note", MatchOffset: 5000}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			got := cutSnippetsOrFail(t, []domain.SearchResult{c.hit, other}, "entropy")
+
+			if len(got) != 2 {
+				t.Fatalf("cut %d snippets, want 2", len(got))
+			}
+			if len(got[0].Ranges) != 0 {
+				t.Errorf("marked %+v in the shrunk note, want nothing marked", got[0].Ranges)
+			}
+			if got[1].Text != other.Text {
+				t.Errorf("the other result reads %q, want %q", got[1].Text, other.Text)
+			}
+		})
+	}
+}
+
+func cutSnippetsOrFail(t *testing.T, found []domain.SearchResult, query string) (out []Snippet) {
+	t.Helper()
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("cutting snippets panicked on a hit past the end of the text: %v", r)
+		}
+	}()
+	return cutSnippets(found, query)
+}
