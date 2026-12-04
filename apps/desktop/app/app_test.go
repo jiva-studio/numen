@@ -272,13 +272,17 @@ func TestTheWindowFrameMovesToAnOpenWindowWhenTheMainWindowCloses(t *testing.T) 
 	frame := &windowFrame{}
 	connectWindow(t.Context(), application, window, opened, frame, windowHooks{tracker: tracker, going: going})
 	mainDialog := frame.dialog
+	before := map[any]bool{}
+	for _, w := range application.Window.GetAll() {
+		before[w] = true
+	}
 
 	if err := frame.DetachTab(t.Context(), windowdomain.DetachedTab{ID: "a", Width: 800, Height: 600}); err != nil {
 		t.Fatalf("DetachTab() = %v, want nil", err)
 	}
 	var torn []any
 	for _, w := range application.Window.GetAll() {
-		if w != window {
+		if !before[w] {
 			torn = append(torn, w)
 		}
 	}

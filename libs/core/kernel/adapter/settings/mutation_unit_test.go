@@ -232,7 +232,7 @@ func TestOpenAtKeepsTheFileAnotherProcessWroteFirst(t *testing.T) {
 	go func() { opened <- NewFiles().OpenAt(path, &target) }()
 	time.Sleep(300 * time.Millisecond)
 
-	written := "{\"plugins\": {\"md.numen.sample\": {\"written\": \"first\"}}}\n"
+	written := "{\"md.numen.sample\": {\"written\": \"first\"}}\n"
 	if err := os.WriteFile(path, []byte(written), 0o600); err != nil {
 		t.Fatal(err)
 	}
