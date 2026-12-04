@@ -2,9 +2,9 @@
 export { default as PlexView } from './ui/render/PlexView.vue'
 export {
   DEFAULT_DRAWN_LOOK,
-  DEFAULT_NAMES,
+  DEFAULT_WORDING,
   type PlexDrawnLook,
-  type PlexNames,
+  type PlexWording,
   type PlexPending,
   type PlexWidgets,
 } from './ui/render/props'

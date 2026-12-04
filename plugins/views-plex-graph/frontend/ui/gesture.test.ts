@@ -225,7 +225,7 @@ describe('while a gesture is under way', () => {
     // The one relation the plex has to write into the graph, and the label for
     // it is the caller's, as it is for the overflow line.
     const { plex, svg } = await mountPlex({
-      names: { relationName: (relation: PlexRelation) => `→ ${relation.toUpperCase()}` },
+      wording: { relationName: (relation: PlexRelation) => `→ ${relation.toUpperCase()}` },
     })
     await takeHold(plex, 'A node')
 

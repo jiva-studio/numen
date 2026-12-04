@@ -192,7 +192,7 @@ const createNavigableStory = (start: (args: Knobs) => PlexGraph) => (args: Knobs
         }"
         :behavior="{ expansionDelay: args.expansionDelay }"
         :drag="{ dragged: args.dragged }"
-        :names="{ dropName: args.dropName }"
+        :wording="{ dropName: args.dropName }"
         @activate="onActivate($event); args.onActivate($event)"
         @show="(id, showing) => args.onShow(id, showing)"
         @create="(from, relation) => { create(from, relation); args.onCreate(from, relation) }"

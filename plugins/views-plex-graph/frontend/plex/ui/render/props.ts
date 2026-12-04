@@ -46,12 +46,15 @@ export const DEFAULT_DRAWN_LOOK: PlexDrawnLook = {
 }
 
 /** The words of a relation: on a line drawn out of a node, and on an item dropped onto the plex. */
-export interface PlexNames {
+export interface PlexWording {
   readonly relationName: (relation: PlexRelation) => string
   readonly dropName: (relation: PlexRelation) => string
 }
 
-export const DEFAULT_NAMES: PlexNames = { relationName: getRelationName, dropName: getRelationName }
+export const DEFAULT_WORDING: PlexWording = {
+  relationName: getRelationName,
+  dropName: getRelationName,
+}
 
 /**
  * The views of plugins drawn with every node: `above` and `below` over and under it, `over` across the whole of it in
@@ -91,7 +94,7 @@ export interface PlexViewProps {
   nodeSize: { width: number; height: number }
   curvature?: number | undefined
   look?: Partial<PlexDrawnLook>
-  names?: Partial<PlexNames>
+  wording?: Partial<PlexWording>
   widen?: ((node: PlacedNode) => ExpandedBox | null) | undefined
   widgets?: PlexWidgets | undefined
   widgetReports?: PlexWidgetReports | undefined

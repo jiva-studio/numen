@@ -8,7 +8,7 @@ import { LIFT_LAYER, NODE_SIZES, OVER_LAYER } from './layer'
 import { useEdgeLines } from './lines'
 import {
   DEFAULT_DRAWN_LOOK,
-  DEFAULT_NAMES,
+  DEFAULT_WORDING,
   DEFAULT_REACH,
   type PlexDrawnSlots,
   type PlexViewEvents,
@@ -40,7 +40,7 @@ defineExpose({
 
 /* --------------------------------- State ---------------------------------- */
 const look = useFilled(DEFAULT_DRAWN_LOOK, () => props.look)
-const names = useFilled(DEFAULT_NAMES, () => props.names)
+const wording = useFilled(DEFAULT_WORDING, () => props.wording)
 const behavior = useFilled(DEFAULT_BEHAVIOR, () => props.behavior)
 const reach = useFilled(DEFAULT_REACH, () => props.reach)
 
@@ -216,7 +216,7 @@ const getRole = (node: PlacedNode): GestureRole => {
       :viewport="viewport"
       :curvature="curvature"
       :show-pills="look.showPills"
-      :names="names"
+      :wording="wording"
       :reach="reach"
     />
   </svg>

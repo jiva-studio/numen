@@ -5,7 +5,7 @@
  */
 import { computed } from 'vue'
 import PlexThread from './PlexThread.vue'
-import { DEFAULT_NAMES, type PlexNames, type PlexReach } from './props'
+import { DEFAULT_WORDING, type PlexWording, type PlexReach } from './props'
 import type { PlexFrame } from '../../../lib/layout/frame'
 import { getDraggedShape, getPendingThread, getReachGhost, getReachThread } from './threads'
 import { useFieldSize } from '../../model/sizing/fieldSize'
@@ -16,10 +16,10 @@ const props = withDefaults(
     viewport: { width: number; height: number }
     curvature?: number | undefined
     showPills?: boolean
-    names?: PlexNames
+    wording?: PlexWording
     reach?: Partial<PlexReach>
   }>(),
-  { showPills: true, names: () => DEFAULT_NAMES, reach: () => ({}) },
+  { showPills: true, wording: () => DEFAULT_WORDING, reach: () => ({}) },
 )
 
 const fieldSize = useFieldSize()
@@ -50,7 +50,7 @@ const pendingThread = computed(() =>
 
 const ghost = computed(() =>
   getReachGhost(props.reach.gesture?.outcome.value ?? null, props.reach.gesture?.at.value ?? null, {
-    getRelationName: props.names.relationName,
+    getRelationName: props.wording.relationName,
     nodeSize: fieldSize.value,
   }),
 )
@@ -63,7 +63,7 @@ const dragging = computed(() =>
       to: props.reach.dragging?.at.value ?? null,
     },
     {
-      dropName: props.names.dropName,
+      dropName: props.wording.dropName,
       nodeSize: fieldSize.value,
       curvature: props.curvature,
     },

@@ -168,7 +168,7 @@ function onDismissLinkInspector() {
       :options="options"
       :look="plexLook"
       :behavior="input"
-      :names="{ dropName: words.dropName }"
+      :wording="{ dropName: words.dropName }"
       :drag="{ creatable: props.state.canvas.creatable, dragged }"
       :pending="pending"
       :widgets="{

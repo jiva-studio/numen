@@ -9,7 +9,7 @@ import {
   DEFAULT_DRAWN_LOOK,
   type PlexBehavior,
   type PlexDrawnLook,
-  type PlexNames,
+  type PlexWording,
   type PlexPending,
   type PlexType,
   type PlexWidgets,
@@ -55,7 +55,7 @@ export interface PlexProps {
   viewport?: Viewport
   look?: Partial<PlexLook>
   behavior?: Partial<PlexBehavior>
-  names?: Partial<PlexNames>
+  wording?: Partial<PlexWording>
   drag?: Partial<PlexDrag>
   pending?: PlexPending | null
   readType?: (probe: Probe) => PlexType

@@ -10,7 +10,7 @@
 import { computed, useSlots, useTemplateRef, watch } from 'vue'
 import {
   DEFAULT_BEHAVIOR,
-  DEFAULT_NAMES,
+  DEFAULT_WORDING,
   PlexView,
   useFilled,
   useFreeSpace,
@@ -53,7 +53,7 @@ defineSlots<PlexSlots>()
 const look = useFilled(DEFAULT_LOOK, () => props.look)
 /** How the nodes behave, handed down as one. */
 const behavior = useFilled(DEFAULT_BEHAVIOR, () => props.behavior)
-const names = useFilled(DEFAULT_NAMES, () => props.names)
+const wording = useFilled(DEFAULT_WORDING, () => props.wording)
 const drag = useFilled(DEFAULT_DRAG, () => props.drag)
 const widgets = useSameObject(() => ({ ...props.widgets }))
 
@@ -112,11 +112,11 @@ const { gesture, dragging } = usePlexPointer({
   getViewport: () => room.value,
   getSurface: () => view.value?.svg ?? null,
   getRule: () => drag.value,
-  commit: (drop) => {
+  commitGesture: (drop) => {
     if (drop.kind === 'create') emit('create', drop.from, drop.relation)
     else emit('link', drop.from, drop.to, drop.relation)
   },
-  bring: (dragged, relation) => emit('bring', dragged, relation),
+  commitDrag: (dragged, relation) => emit('bring', dragged, relation),
 })
 
 /** What the drawing shows; the links of a note are raised only while nothing moves. */
@@ -159,7 +159,7 @@ watch(
       :node-size="options.nodeSize"
       :curvature="options.routing.curvature"
       :look="drawnLook"
-      :names="names"
+      :wording="wording"
       :widen="widen"
       :widgets="widgets"
       :widget-reports="rooms"
