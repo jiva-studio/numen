@@ -50,14 +50,17 @@ func TestTheDeclarationOfTheShellBreaksNoRuleOfAManifest(t *testing.T) {
 	if err := json.Unmarshal(data, &declaration); err != nil {
 		t.Fatal(err)
 	}
-	declared, _ := declaration["settings"].([]any)
-	if len(declared) == 0 {
+	declared, isList := declaration["settings"].([]any)
+	if !isList || len(declared) == 0 {
 		t.Fatal("the shell declares nothing")
 	}
 	// The key of a shell setting is a path joined by dots; a manifest key of a plugin is one segment.
 	for _, one := range declared {
-		setting, _ := one.(map[string]any)
-		key, _ := setting["key"].(string)
+		setting, isObject := one.(map[string]any)
+		key, isText := setting["key"].(string)
+		if !isObject || !isText {
+			t.Fatalf("a setting of the shell has no key: %v", one)
+		}
 		setting["key"] = strings.ReplaceAll(key, ".", "")
 	}
 	declaration["id"], declaration["name"], declaration["version"] = "md.numen.app", "App", "1.0.0"

@@ -60,7 +60,8 @@ func TestFilesChangedMaskSelectsMatchingTypes(t *testing.T) {
 	if !m.ActivationEvents.IsActivatedBy("onFilesChanged:vault-1") {
 		t.Error("the masked event does not activate the plugin")
 	}
-	if !m.ActivationEvents.IsTakingFileTypes([]domain.FileType{{Content: "text/markdown"}, {Content: "image/png"}}) || !m.ActivationEvents.IsTakingFileTypes([]domain.FileType{{Content: "application/pdf"}}) {
+	isTakingImages := m.ActivationEvents.IsTakingFileTypes([]domain.FileType{{Content: "text/markdown"}, {Content: "image/png"}})
+	if !isTakingImages || !m.ActivationEvents.IsTakingFileTypes([]domain.FileType{{Content: "application/pdf"}}) {
 		t.Error("the plugin ignores a type its masks match")
 	}
 	if m.ActivationEvents.IsTakingFileTypes([]domain.FileType{{Content: "text/markdown"}, {Content: "audio/mpeg"}}) {
