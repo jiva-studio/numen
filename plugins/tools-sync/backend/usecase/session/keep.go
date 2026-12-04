@@ -143,7 +143,10 @@ type sharedSignIn struct {
 
 // NewKeep returns the use case over the dependencies.
 func NewKeep(deps Deps) *Keep {
-	return &Keep{deps: deps, reportMu: sync.Mutex{}, raised: "", isClean: false, failures: 0, mu: sync.Mutex{}, token: "", isDeleted: false, deletions: 0, signedIn: make(chan struct{}), running: nil, refused: make(chan struct{}, 1)}
+	return &Keep{
+		deps: deps, reportMu: sync.Mutex{}, raised: "", isClean: false, failures: 0, mu: sync.Mutex{}, token: "", isDeleted: false, deletions: 0,
+		signedIn: make(chan struct{}), running: nil, refused: make(chan struct{}, 1),
+	}
 }
 
 // Execute runs until ctx ends and returns its error.
