@@ -5,7 +5,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strings"
 
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 )
@@ -49,14 +48,22 @@ func (ImportedFiles) Open(_ context.Context, handle string) (io.ReadCloser, erro
 	return os.Open(handle)
 }
 
-func (ImportedFiles) HasHandle(handle, vault string) bool {
-	from, err := filepath.Abs(handle)
+// HasHandle compares folders by identity, not by path text: a link, or another
+// letter case on a case-insensitive disk, names the same folder.
+func (ImportedFiles) HasHandle(handle, vault, into string) bool {
+	source, err := os.Stat(handle)
 	if err != nil {
 		return false
 	}
-	limit, err := filepath.Abs(vault)
-	if err != nil {
-		return false
+	pos := filepath.Join(vault, filepath.FromSlash(into))
+	for {
+		if info, err := os.Stat(pos); err == nil && os.SameFile(source, info) {
+			return true
+		}
+		parent := filepath.Dir(pos)
+		if parent == pos {
+			return false
+		}
+		pos = parent
 	}
-	return limit == from || strings.HasPrefix(limit, from+string(filepath.Separator))
 }

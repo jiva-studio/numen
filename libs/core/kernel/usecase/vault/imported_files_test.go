@@ -52,7 +52,7 @@ func (h handedOver) Open(_ context.Context, handle string) (io.ReadCloser, error
 	return io.NopCloser(strings.NewReader(body)), nil
 }
 
-func (handedOver) HasHandle(string, string) bool { return false }
+func (handedOver) HasHandle(string, string, string) bool { return false }
 
 // User-supplied files are read through the port, so a machine that identifies
 // its files by anything but paths can still import them. A use case that
