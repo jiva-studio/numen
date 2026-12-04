@@ -8,7 +8,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share/sharelog"
 )
 
-// unitSources are the sources the unit tests wire the use cases over, as assembly.NewSharing does; the tests of the
+// unitSources are the sources the unit tests wire the use cases over, as groups.Shares.NewShareDeps does; the tests of the
 // package cannot import assembly, which imports the package.
 type unitSources struct {
 	Read           readshares.Deps

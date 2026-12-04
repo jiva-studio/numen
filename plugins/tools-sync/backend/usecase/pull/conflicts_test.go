@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
@@ -42,7 +41,7 @@ func (p *pair) pullWith(t *testing.T, resolver write.Resolver) restore.PullResul
 	t.Helper()
 	deps := p.b.PullDeps()
 	deps.Conflicts = resolver
-	result, err := assembly.NewPullChanges(deps).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})
+	result, err := deps.NewPullChanges().Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})
 	if err != nil {
 		t.Fatal(err)
 	}

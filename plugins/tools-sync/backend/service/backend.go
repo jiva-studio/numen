@@ -38,18 +38,18 @@ type Backend struct {
 // NewBackend returns the backend over the dependencies of a pass.
 func NewBackend(deps assembly.Deps) *Backend {
 	heads := listheads.NewListHeads(listheads.Deps{Keys: catalog.NewListVaultKeys(deps.Catalogs.NewCatalogDeps()), Heads: deps.Keys.NewListVaultHeads()})
-	listing := deps.Listing.NewListing()
+	listing := deps.VaultList.NewListing()
 	return &Backend{
 		Lifecycle: lifecyclewire.New(), Downloads: nil, Invites: nil, listing: listing,
 		Vaults: vaultwire.New(
-			vaultwire.NewVaultList(deps.Listing.NewVaultListUses(listing)),
+			vaultwire.NewVaultList(deps.VaultList.NewVaultListUses(listing)),
 			vaultwire.NewConnections(deps.Catalogs.NewConnectionUses(heads)),
-			vaultwire.NewRemovals(deps.Catalogs.NewRemovalUses(share.NewCloseShares(deps.Sharing.NewShareDeps()))),
+			vaultwire.NewRemovals(deps.Catalogs.NewRemovalUses(share.NewCloseShares(deps.Shares.NewShareDeps()))),
 		),
-		Shares:         sharewire.New(deps.Sharing.NewShareUses(deps.Listing.Host)),
-		ReceivedShares: sharewire.NewReceivedShares(receive.NewListReceivedShares(deps.Receiving.NewReceiveDeps()), deps.Catalogs.NewLeave()),
-		Subscription:   subscriptionwire.New(deps.Billing.NewSubscriptionUses()),
-		Payments:       subscriptionwire.NewPayments(deps.Billing.NewPaymentUses()),
+		Shares:         sharewire.New(deps.Shares.NewShareUses(deps.VaultList.Host)),
+		ReceivedShares: sharewire.NewReceivedShares(receive.NewListReceivedShares(deps.ReceivedShares.NewReceiveDeps()), deps.Catalogs.NewLeave()),
+		Subscription:   subscriptionwire.New(deps.Subscription.NewSubscriptionUses()),
+		Payments:       subscriptionwire.NewPayments(deps.Subscription.NewPaymentUses()),
 		Account:        accountwire.New(),
 	}
 }

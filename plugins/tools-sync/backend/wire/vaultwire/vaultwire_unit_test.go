@@ -14,7 +14,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/groups"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	sessiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
@@ -385,8 +385,8 @@ func newVaultWireRig() (*testVaults, *fakeHost, *fakeState, *fakeProgress, *fake
 	cl := &fakeCloudVaults{}
 	fg := &fakeForgetter{}
 	hd := &fakeHeads{heads: map[string][]ports.Head{}}
-	catalogs := assembly.Catalogs{Host: h, Links: st, Locker: lock, Crypto: cr, Identity: id, Chain: ch, Cloud: cl, Forget: fg}
-	list := assembly.Listing{Host: h, State: st, Statuses: prog, Locker: lock, Crypto: cr, Identity: id, Chain: ch, Cloud: cl}
+	catalogs := groups.Catalogs{Host: h, Links: st, Locker: lock, Crypto: cr, Identity: id, Chain: ch, Cloud: cl, Forget: fg}
+	list := groups.VaultList{Host: h, State: st, Statuses: prog, Locker: lock, Crypto: cr, Identity: id, Chain: ch, Cloud: cl}
 	return newVaults(catalogs, list, hd), h, st, prog, lock, cr, id, ch, cl, fg, hd
 }
 
@@ -497,8 +497,8 @@ func TestConnections_ListRemoteVaultsConnectAndPreview(t *testing.T) {
 
 	cr, lock := &fakeCrypto{}, &fakeLocker{}
 	vaults := newVaults(
-		assembly.Catalogs{Access: cat, Format: fakeCatalogFormat{}, Chain: chPort, Cloud: cl, Crypto: cr, Identity: idPort, Host: h, Links: st, Locker: lock, Journals: fakeMirror{}},
-		assembly.Listing{Chain: chPort, Cloud: cl, Crypto: cr, Identity: idPort, Host: h, State: st, Locker: lock},
+		groups.Catalogs{Access: cat, Format: fakeCatalogFormat{}, Chain: chPort, Cloud: cl, Crypto: cr, Identity: idPort, Host: h, Links: st, Locker: lock, Journals: fakeMirror{}},
+		groups.VaultList{Chain: chPort, Cloud: cl, Crypto: cr, Identity: idPort, Host: h, State: st, Locker: lock},
 		hd,
 	)
 

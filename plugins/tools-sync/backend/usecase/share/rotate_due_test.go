@@ -209,7 +209,7 @@ func TestSyncVault_SendsNoNoteAndReportsAWarningWhileTheChainsOfTheReadersCannot
 	revokePhone(t, w.laptop, w.phone)
 	w.owner.WriteNote(owned, "Food/Bread.md", "flour")
 	deps := w.owner.SyncDeps()
-	deps.Sharing.ReaderChains = unreachableChains{}
+	deps.Shares.ReaderChains = unreachableChains{}
 	before := len(w.heads(t))
 	warning := domainshare.GetRotationPendingText([]string{folder})
 
@@ -260,7 +260,7 @@ func TestSyncVault_RotatesBeforeSendingAgainWhenARemovalOnAnotherComputerLeftThe
 		revokePhone(t, w.laptop, w.phone)
 		removal := second.ShareSources()
 		removal.ReaderChains = unreachableChains{}
-		if err := usecase.NewRemoveReader(assembly.NewSharing(removal)).Execute(t.Context(), owned, folder, w.bo.ReaderFingerprint); err != nil {
+		if err := usecase.NewRemoveReader(removal.NewShareDeps()).Execute(t.Context(), owned, folder, w.bo.ReaderFingerprint); err != nil {
 			t.Fatalf("removal on the second computer: %v", err)
 		}
 	}})

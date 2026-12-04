@@ -1,4 +1,4 @@
-package assembly
+package groups
 
 import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
@@ -28,7 +28,9 @@ type Recovery struct {
 	Clock          ports.Clock
 }
 
-func (g Recovery) newRecoveryDeps(commit restore.Committer, remove restore.Remover, shares restore.SharesReader) restore.Deps {
+// NewRecoveryDeps returns the dependencies of the recovery, which commits files again with commit and remove and reads
+// the shares of a vault with shares.
+func (g Recovery) NewRecoveryDeps(commit restore.Committer, remove restore.Remover, shares restore.SharesReader) restore.Deps {
 	return restore.Deps{
 		Address: g.Address, Epochs: g.Epochs, Mirror: g.Mirror, Catalog: g.Catalog, CatalogFormat: g.CatalogFormat, Chain: g.Chain, Identity: g.Identity,
 		Revisions: g.Revisions, RevisionFormat: g.RevisionFormat, Blobs: g.BlobLocations, Crypto: g.Crypto, Host: g.Host, State: g.State, Commit: commit,

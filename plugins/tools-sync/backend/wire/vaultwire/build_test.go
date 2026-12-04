@@ -1,7 +1,7 @@
 package vaultwire
 
 import (
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/groups"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/deletions"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/listvaults"
@@ -15,13 +15,13 @@ type testVaults struct {
 	listing listvaults.Deps
 }
 
-func newVaults(catalogs assembly.Catalogs, list assembly.Listing, heads preview.Heads) *testVaults {
+func newVaults(catalogs groups.Catalogs, list groups.VaultList, heads preview.Heads) *testVaults {
 	listing := list.NewListing()
 	return &testVaults{
 		Vaults: New(
 			NewVaultList(list.NewVaultListUses(listing)),
 			NewConnections(catalogs.NewConnectionUses(heads)),
-			NewRemovals(catalogs.NewRemovalUses(share.NewCloseShares(assembly.ShareSources{}.NewShareDeps()))),
+			NewRemovals(catalogs.NewRemovalUses(share.NewCloseShares(groups.Shares{}.NewShareDeps()))),
 		),
 		listing: listing,
 	}

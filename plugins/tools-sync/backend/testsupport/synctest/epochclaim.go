@@ -31,6 +31,6 @@ func (c *Computer) NewSyncVaultOver(revisions Revisions) *syncvault.SyncVault {
 // NewSyncVaultOverHistory returns the pass of the computer with every read and commit of revisions going through revisions.
 func (c *Computer) NewSyncVaultOverHistory(revisions ports.RevisionHistory) *syncvault.SyncVault {
 	deps, wired := c.SyncDeps(), c.WireDeps()
-	deps.Sharing.Revisions, deps.Recovery.Revisions, wired.Uploads.Revisions, wired.Pull.Revisions = revisions, revisions, revisions, revisions
+	deps.Shares.Revisions, deps.Recovery.Revisions, wired.Uploads.Revisions, wired.Pull.Revisions = revisions, revisions, revisions, revisions
 	return assembly.NewSyncVault(deps, wired)
 }

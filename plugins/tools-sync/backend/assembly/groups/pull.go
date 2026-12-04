@@ -1,4 +1,4 @@
-package assembly
+package groups
 
 import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
@@ -20,8 +20,8 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull/write"
 )
 
-// PullDeps are what the pull of a vault reads, writes and reports with. Retries are kept while the plugin runs.
-type PullDeps struct {
+// Pulls are what the pull of a vault reads, writes and reports with. Retries are kept while the plugin runs.
+type Pulls struct {
 	Revisions  ports.RevisionReader
 	Format     note.RevisionFormat
 	Crypto     ports.Crypto
@@ -41,7 +41,7 @@ type PullDeps struct {
 
 // NewPullChanges returns the pull of a vault, with the pieces of each run built over deps. Without Retries the pull
 // keeps its own.
-func NewPullChanges(deps PullDeps) *pull.PullChanges {
+func (deps Pulls) NewPullChanges() *pull.PullChanges {
 	if deps.Retries == nil {
 		deps.Retries = transfer.NewRetries()
 	}
@@ -53,7 +53,7 @@ func NewPullChanges(deps PullDeps) *pull.PullChanges {
 
 // pullRuns builds the pieces of each pull over the state it read.
 type pullRuns struct {
-	deps PullDeps
+	deps Pulls
 }
 
 // Build returns the pieces of one pull over the state it read.

@@ -3,7 +3,6 @@ package pull_test
 import (
 	"testing"
 
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
@@ -82,7 +81,7 @@ func TestPullChanges_ReportsWentBackWhenTheHeadIsBelowWhatItSawButAboveTheHeldPo
 	p.push(t, "Shopping list.md", "milk", nil)
 	deps := p.b.PullDeps()
 	deps.Blobs = &missingFirstBlob{BlobReader: deps.Blobs}
-	if _, err := assembly.NewPullChanges(deps).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll}); err == nil {
+	if _, err := deps.NewPullChanges().Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll}); err == nil {
 		t.Fatal("pull reported no error for a missing blob")
 	}
 	seen := p.b.Link(t, target)
