@@ -12,7 +12,8 @@ import PluginSettings from './plugins/PluginSettings.vue'
 import PluginConnectionSections from './plugins/PluginConnectionSections.vue'
 import { getAppSettingPage, type AppSettingPage } from '../lib/appSettingPage'
 import type { PluginInfo } from '@/entities/settings'
-import type { InstallationConnections, InstallationPlugin, InstallationSettings } from '../types'
+import type { InstallationConnections } from '@/features/connection-settings'
+import type { InstallationPlugin, InstallationSettings } from '../types'
 import { WORDS as words } from '../words'
 
 /* --------------------------------- Props ---------------------------------- */

@@ -6,7 +6,7 @@
  */
 import { onMounted, useTemplateRef } from 'vue'
 import { useMenuDismissal } from '@numen/ui'
-import { WORDS as words } from '../../words'
+import { WORDS as words } from '../words'
 import { useInfoPopoverPlace } from './useInfoPopoverPlace'
 
 /* ----------------------------- Props & Emits ------------------------------ */

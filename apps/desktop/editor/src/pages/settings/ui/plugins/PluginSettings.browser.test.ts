@@ -3,7 +3,7 @@ import { createApp, h, ref } from 'vue'
 import '@numen/ui/styles.css'
 import '@numen/plugin-manager'
 import type { PluginSettingInfo } from '@/entities/settings'
-import { createInstallation, createPluginInfo } from '@/pages/settings/testing/installation'
+import { createInstallation, createPluginInfo } from '@/testing/settings/installation'
 import PluginSettings from './PluginSettings.vue'
 
 let host: HTMLElement | null = null

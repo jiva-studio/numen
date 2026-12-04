@@ -6,7 +6,7 @@
  * settings of that group.
  */
 import { NumberField, Select, Slider, Switch } from '@numen/ui'
-import SettingRow from '../setting-row/SettingRow.vue'
+import SettingRow from '@/shared/ui/setting-row/SettingRow.vue'
 import { PathField } from '../path-field'
 import { ListField } from '../list-field'
 import type { InstallationSettings, MarkedSetting, PluginFieldsHost } from '../../types'

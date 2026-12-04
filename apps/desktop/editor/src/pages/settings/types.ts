@@ -8,14 +8,7 @@
 import type { Ref } from 'vue'
 import type { ProcessHost } from '@numen/plugin-loader'
 import type { CatalogEntry, PluginHealthItem } from '@/entities/plugin'
-import type {
-  ConnectionChange,
-  ConnectionDraft,
-  ConnectionInfo,
-  ConnectionTypeInfo,
-  OperationTitles,
-  RowOption,
-} from '@/entities/connection'
+import type { InstallationConnections } from '@/features/connection-settings'
 import type { IdentityInfo, KitProof } from '@/entities/identity'
 import type { KeyFileStore } from '@/entities/key-file'
 import type { DeviceCalls } from '@/features/identity-link'
@@ -135,36 +128,6 @@ interface InstallationPluginFiles {
 }
 
 /**
- * The connections to services and programs, and what the rows of connections on a plugin page are
- * filled from. A value of a secret is entered once and is never read back. listRowOptions answers the
- * values a row field of the type of a connection can take, from the provider of its type, for the values
- * the row holds so far; operations are the operations the setting of rows is used for.
- */
-export interface InstallationConnections {
-  readonly list: Readonly<Ref<readonly ConnectionInfo[]>>
-  readonly types: Readonly<Ref<readonly ConnectionTypeInfo[]>>
-  readonly operationTitles: Readonly<Ref<OperationTitles>>
-  /** Reads the types and the connections. */
-  load(): Promise<void>
-  readonly edits: ConnectionEdits
-  readonly listRowOptions: (
-    connectionId: string,
-    field: string,
-    options: Readonly<Record<string, string>>,
-    operations: readonly string[],
-  ) => Promise<Result<readonly RowOption[], string>>
-  /** How many notes the shown vault holds. Rows of connections for embeddings say it before they index. */
-  countNotes(): Promise<number>
-}
-
-/** The changes to the stored connections; each answers the connection as stored, or why it was not. */
-export interface ConnectionEdits {
-  readonly create: (draft: ConnectionDraft) => Promise<Result<ConnectionInfo, string>>
-  readonly update: (change: ConnectionChange) => Promise<Result<ConnectionInfo, string>>
-  readonly delete: (id: string) => Promise<Result<undefined, string>>
-}
-
-/**
  * The identity of this device. The recovery words and the sheets of a kit pass through the calls that
  * take them and are not held here; the sheets of a new kit stay in the core.
  */
@@ -192,18 +155,6 @@ export interface InstallationLicenses {
   activate(licenseId: string, key: string): Promise<Result<LicenseInfo, string>>
   deactivate(licenseId: string): Promise<Result<LicenseInfo, string>>
 }
-
-/** One of the choices a select offers. */
-export interface SelectChoice {
-  readonly id: string
-  readonly text: string
-  readonly detail?: string
-  readonly group?: string
-  readonly isDisabled?: boolean
-}
-
-/** Asks the provider of a connection for the values of a row field. */
-export type ListRowOptions = InstallationConnections['listRowOptions']
 
 /** What the fields of one plugin ask of the plugins of the installation. */
 export type PluginFieldsHost = Pick<InstallationPlugin, 'choosePath' | 'getSettingsViews'>

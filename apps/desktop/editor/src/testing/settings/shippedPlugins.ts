@@ -248,11 +248,11 @@ const readCatalogEntry = (manifest: Manifest): CatalogEntry => ({
   isAvailable: false,
 })
 
-const MANIFESTS = import.meta.glob<Manifest>('../../../../../../../plugins/*/manifest.json', {
+const MANIFESTS = import.meta.glob<Manifest>('../../../../../../plugins/*/manifest.json', {
   eager: true,
   import: 'default',
 })
-const READMES = import.meta.glob<string>('../../../../../../../plugins/*/README.md', {
+const READMES = import.meta.glob<string>('../../../../../../plugins/*/README.md', {
   eager: true,
   query: '?raw',
   import: 'default',

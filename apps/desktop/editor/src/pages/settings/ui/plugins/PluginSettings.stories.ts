@@ -8,7 +8,7 @@ import { defineComponent, ref } from 'vue'
 import { IslandCard } from '@numen/ui'
 import PluginSettings from './PluginSettings.vue'
 import type { PluginInfo } from '@/entities/settings'
-import { createInstallation, createPluginInfo } from '@/pages/settings/testing/installation'
+import { createInstallation, createPluginInfo } from '@/testing/settings/installation'
 
 const createView = (title: string) =>
   defineComponent({

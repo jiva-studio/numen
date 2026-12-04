@@ -7,10 +7,10 @@ import { ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import { NumberField, Select, Slider, Switch } from '@numen/ui'
 import SystemDetail from './SystemDetail.vue'
-import SettingRow from './setting-row/SettingRow.vue'
-import ConnectionRows from './plugins/connection-rows/ConnectionRows.vue'
+import SettingRow from '@/shared/ui/setting-row/SettingRow.vue'
+import { ConnectionRows } from '@/features/connection-settings'
 import { ListField } from './list-field'
-import { createInstallation } from '@/pages/settings/testing/installation'
+import { createInstallation } from '@/testing/settings/installation'
 import type { PluginSettingGroupInfo, PluginSettingInfo, SettingEdit } from '@/entities/settings'
 
 beforeEach(() => {

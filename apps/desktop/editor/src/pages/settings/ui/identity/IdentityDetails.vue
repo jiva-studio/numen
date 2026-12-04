@@ -18,7 +18,7 @@ import { NavigationRow } from '@numen/plugin-manager'
 import type { DeviceInfo, IdentityInfo } from '@/entities/identity'
 import { DevicesSection, type DeviceCalls } from '@/features/identity-link'
 import { WORDS as words } from '../../words'
-import SettingRow from '../setting-row/SettingRow.vue'
+import SettingRow from '@/shared/ui/setting-row/SettingRow.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{

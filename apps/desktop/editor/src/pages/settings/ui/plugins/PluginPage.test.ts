@@ -6,12 +6,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick, ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
 
-import { getSettingAt as at } from '@/pages/settings/testing/settingAt'
+import { getSettingAt as at } from '@/testing/settings/settingAt'
 import {
   createInstallation,
   createPluginInfo,
   createSettingsState,
-} from '@/pages/settings/testing/installation'
+} from '@/testing/settings/installation'
 import SettingsTab from '../SettingsTab.vue'
 
 const PATH_SETTING = {

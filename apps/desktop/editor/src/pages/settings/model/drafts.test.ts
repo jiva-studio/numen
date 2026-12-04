@@ -8,9 +8,8 @@ import {
   createInstallation,
   createPluginInfo,
   createSettingsState,
-} from '../testing/installation'
+} from '@/testing/settings/installation'
 import { appendPathEntry, useTextDrafts, removePathEntry } from './drafts'
-import { openSelect } from './openSelect'
 import { usePluginDetail, usePluginSwitch } from './usePluginDetail'
 import { usePluginFields, usePluginPaths, useSettingDefaults } from './usePluginFields'
 import { usePluginsList } from './usePluginsList'
@@ -48,27 +47,6 @@ describe('appendPathEntry and removePathEntry', () => {
     expect(removePathEntry('/opt/a\n/opt/b', '')).toBe('')
     expect(removePathEntry('  /opt/a \n\n /opt/b  ', '/opt/a')).toBe('/opt/b')
     expect(removePathEntry('/opt/a\n/opt/b\n/opt/c', '/opt/b')).toBe('/opt/a\n/opt/c')
-  })
-})
-
-describe('openSelect', () => {
-  it('ignores null or undefined and focuses and dispatches ArrowDown on an element', () => {
-    expect(() => openSelect(null)).not.toThrow()
-    expect(() => openSelect(undefined)).not.toThrow()
-
-    const button = document.createElement('button')
-    document.body.append(button)
-    const events: KeyboardEvent[] = []
-    button.addEventListener('keydown', (event) => events.push(event))
-
-    openSelect(button)
-
-    expect(document.activeElement).toBe(button)
-    expect(events).toHaveLength(1)
-    expect(events[0]?.key).toBe('ArrowDown')
-    expect(events[0]?.bubbles).toBe(true)
-    expect(events[0]?.cancelable).toBe(true)
-    button.remove()
   })
 })
 

@@ -2,9 +2,12 @@ import { fn } from 'storybook/test'
 import { ref } from 'vue'
 import { asFailure, asValue } from '@numen/result'
 import { createMockPluginInfo } from '@numen/plugin-manager/testing'
-import type { Installation, SettingsTabState } from '../types'
+import type { createSettingsPage } from '@/pages/settings'
 import type { CatalogEntry } from '@/entities/plugin'
 import { createKeyFileStore } from '@/entities/key-file'
+
+type SettingsTabState = ReturnType<typeof createSettingsPage>['configured']['state']
+type Installation = SettingsTabState['installation']
 
 export const createInertKeyFile = () =>
   createKeyFileStore(

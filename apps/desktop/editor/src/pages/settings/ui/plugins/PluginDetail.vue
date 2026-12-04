@@ -9,12 +9,8 @@ import type { PluginInfo } from '@/entities/settings'
 import type { JsonValue } from '@/shared/api/json'
 import { usePluginDetail, usePluginSwitch } from '../../model/usePluginDetail'
 import { usePluginFields } from '../../model/usePluginFields'
-import type {
-  InstallationConnections,
-  InstallationPlugin,
-  InstallationSettings,
-  MarkedSetting,
-} from '../../types'
+import type { InstallationConnections } from '@/features/connection-settings'
+import type { InstallationPlugin, InstallationSettings, MarkedSetting } from '../../types'
 import PluginConnectionSections from './PluginConnectionSections.vue'
 import PluginProcessDetails from './PluginProcessDetails.vue'
 import PluginSettings from './PluginSettings.vue'

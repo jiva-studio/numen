@@ -7,10 +7,10 @@ import {
   createCatalogEntry,
   createInstallation,
   createPluginInfo,
-} from '@/pages/settings/testing/installation'
+} from '@/testing/settings/installation'
 import type { CatalogEntry } from '@/entities/plugin'
 import type { Installation } from '../../types'
-import { getSettingAt as at } from '@/pages/settings/testing/settingAt'
+import { getSettingAt as at } from '@/testing/settings/settingAt'
 import type { PluginInfo, SettingEdit } from '@/entities/settings'
 import { pick } from '@/testing/pick'
 

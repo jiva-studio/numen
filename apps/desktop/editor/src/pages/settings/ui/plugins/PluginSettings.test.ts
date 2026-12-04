@@ -3,7 +3,7 @@ import { defineComponent, ref, type Component } from 'vue'
 import { mount } from '@vue/test-utils'
 import { IslandCard } from '@numen/ui'
 import PluginSettings from './PluginSettings.vue'
-import { createInstallation, createPluginInfo } from '@/pages/settings/testing/installation'
+import { createInstallation, createPluginInfo } from '@/testing/settings/installation'
 import type { PluginInfo } from '@/entities/settings'
 
 const card = (name: string): Component =>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createEnumFields } from './enums'
-import { createPluginInfo } from '@/pages/settings/testing/installation'
+import { createPluginInfo } from '@/testing/settings/installation'
 
 describe('the fields of a plugin', () => {
   describe('the choices of an enum whose options carry a condition', () => {
