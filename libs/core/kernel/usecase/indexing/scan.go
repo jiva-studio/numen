@@ -39,15 +39,6 @@ type Scan struct {
 	ShouldRebuildIndex bool
 }
 
-// ErrVaultUnavailable is returned by a scan of a vault whose folder carries no vault identity, such as the
-// empty mount point of a drive that is not mounted.
-var ErrVaultUnavailable = errors.New("the vault folder is not available")
-
-// VaultIdentities reads the identity a vault folder carries.
-type VaultIdentities interface {
-	GetVaultID(root string) (domain.VaultID, bool, error)
-}
-
 // ScanSources is the source rows a scan reads and moves: the notes cut by another
 // recipe, and the move of a note's rows to the path it was found at.
 type ScanSources interface {
@@ -80,29 +71,6 @@ func NewScan(
 func NewScanWithVersions(base Scan, versions OrphanVersions) Scan {
 	base.versions = versions
 	return base
-}
-
-// NewScanWithIdentities returns base refusing to walk a vault whose folder carries no vault identity.
-// Every vault on the list was given one when it was added.
-func NewScanWithIdentities(base Scan, identities VaultIdentities) Scan {
-	base.readers = identityReaders{inner: base.readers, identities: identities}
-	return base
-}
-
-type identityReaders struct {
-	inner      vaultport.VaultReaders
-	identities VaultIdentities
-}
-
-func (r identityReaders) Open(v domain.Vault) (vaultport.VaultReader, error) {
-	_, ok, err := r.identities.GetVaultID(v.Path)
-	if err != nil {
-		return nil, fmt.Errorf("the identity of %s cannot be read: %w", v.Name, err)
-	}
-	if !ok {
-		return nil, fmt.Errorf("%s at %s: %w", v.Name, v.Path, ErrVaultUnavailable)
-	}
-	return r.inner.Open(v)
 }
 
 // ScanWithProgress runs Execute with onProgress reporting each group when non-nil.

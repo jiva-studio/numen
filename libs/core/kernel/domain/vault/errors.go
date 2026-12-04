@@ -53,3 +53,7 @@ var ErrInvalidPath = errors.New("the path cannot be the folder of a vault")
 
 // ErrNotText is a file read as text whose bytes are not UTF-8.
 var ErrNotText = errors.New("the file is not UTF-8 text")
+
+// ErrUnavailable is a vault whose folder carries no vault identity, such as the empty mount point of a drive that is
+// not mounted. Its notes are not gone, so the index keeps them.
+var ErrUnavailable = errors.New("the vault folder is not available")

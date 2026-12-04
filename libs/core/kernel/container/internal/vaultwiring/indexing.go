@@ -11,6 +11,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/chunking"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/derivedfile"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
@@ -67,8 +68,8 @@ func setNoteCut(c ChunkPolicy, scan *indexing.Scan) {
 }
 
 func SearchScan(c IndexPlan, db *Index) indexing.Scan {
-	scan := createScan(c.VaultReaders, db, c.ChunkPolicy, newOrphanVersions(c.VaultReaders, c.Writers, db))
-	return indexing.NewScanWithIdentities(scan, CreateIdentity(c.Writers.Options)).SetRebuild(c.ShouldRebuildIndex)
+	walking := vaultreader.IdentifiedReaders{Readers: c.VaultReaders, Options: c.Writers.Options}
+	return createScan(walking, db, c.ChunkPolicy, newOrphanVersions(c.VaultReaders, c.Writers, db)).SetRebuild(c.ShouldRebuildIndex)
 }
 
 func createScan(walking vaultport.VaultReaders, db *Index, chunks ChunkPolicy, orphans indexing.OrphanVersions) indexing.Scan {

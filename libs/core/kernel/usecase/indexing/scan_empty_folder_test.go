@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
@@ -55,7 +56,7 @@ func TestScanKeepsTheIndexOfAVaultWhoseFolderIsEmpty(t *testing.T) {
 	scan := indexing.NewScanWithVersions(scanner(vaultreader.Readers{}, s.db), s.orphans)
 	res, err := scan.Execute(t.Context(), s.v)
 
-	if !errors.Is(err, indexing.ErrVaultUnavailable) {
+	if !errors.Is(err, vault.ErrUnavailable) {
 		t.Errorf("a scan of the empty folder in place of the vault returned no error, want the vault reported as unavailable")
 	}
 	if res.Removed != 0 {
