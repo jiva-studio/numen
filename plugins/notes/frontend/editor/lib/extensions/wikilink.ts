@@ -12,6 +12,7 @@ const WIKILINK = /\[\[([^[\]]+)\]\]/g
 /**
  * One wikilink of a text: where its brackets begin and end, its address as one string, and the
  * stretch a reader sees when the brackets are concealed: the alias if there is one, else the target.
+ * An empty alias, as in `[[Entropy|]]`, counts as none.
  */
 export interface Wikilink {
   readonly at: number
@@ -28,13 +29,15 @@ export const getWikilinks = (text: string): readonly Wikilink[] => {
     const inside = match[0].slice(2, -2)
     const address = getAddress(inside)
     if (!address) continue
-    const alias = inside.indexOf('|')
+    const bar = inside.indexOf('|')
+    const hasAlias = bar >= 0 && bar < inside.length - 1
+    const start = match.index + 2
     found.push({
       at: match.index,
       to: match.index + match[0].length,
       address,
-      shownFrom: match.index + 2 + (alias >= 0 ? alias + 1 : 0),
-      shownTo: match.index + match[0].length - 2,
+      shownFrom: hasAlias ? start + bar + 1 : start,
+      shownTo: bar >= 0 && !hasAlias ? start + bar : start + inside.length,
     })
   }
   return found
