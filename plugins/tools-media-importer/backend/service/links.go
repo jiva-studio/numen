@@ -14,10 +14,10 @@ import (
 
 // linkServer serves the importer API over the links of the vault the host shows.
 type linkServer struct {
-	links *link.Links
+	links useCases
 }
 
-func mountAPI(s *server.Server, links *link.Links) error {
+func mountAPI(s *server.Server, links useCases) error {
 	service := linkServer{links: links}
 	a := s.NewAPI(api.Service)
 	server.Handle(a, api.MethodGetLink, service.getLink)
@@ -41,7 +41,7 @@ func buildAPIError(err error) error {
 }
 
 func (s linkServer) readLink(ctx context.Context, path string) (link.Link, error) {
-	found, err := s.links.Read(ctx, path)
+	found, err := s.links.notes.Read(ctx, path)
 	if err != nil {
 		return link.Link{}, buildAPIError(err)
 	}
@@ -54,7 +54,7 @@ func (s linkServer) getLink(ctx context.Context, req api.GetLinkRequest) (api.Ge
 		return api.GetLinkResponse{}, err
 	}
 	return api.GetLinkResponse{
-		URL: string(found.Address), IsCopyable: s.links.IsCopyable(found.Address),
+		URL: string(found.Address), IsCopyable: s.links.copies.IsCopyable(found.Address),
 	}, nil
 }
 
@@ -64,11 +64,11 @@ func (s linkServer) copyMedia(ctx context.Context, req api.CopyMediaRequest) (ap
 		return api.CopyMediaResponse{}, err
 	}
 	media, _ := fetch.ParseMedia(string(req.Kind))
-	s.links.StartCopy(ctx, found, media)
+	s.links.copies.StartCopy(ctx, found, media)
 	return api.CopyMediaResponse{}, nil
 }
 
 func (s linkServer) createLinks(ctx context.Context, req api.CreateLinksRequest) (api.CreateLinksResponse, error) {
-	paths, failed := s.links.CreateLinks(ctx, req.Folder, req.URLs)
+	paths, failed := s.links.importer.CreateLinks(ctx, req.Folder, req.URLs)
 	return api.CreateLinksResponse{Paths: paths, Failed: failed}, nil
 }

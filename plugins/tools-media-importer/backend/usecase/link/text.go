@@ -7,54 +7,73 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/ports"
 )
 
-// text version of the link. An address that publishes no text stores nothing.
-func (l *Links) FetchText(ctx context.Context, link Link) error {
-	task, err := l.beginTextFetch(ctx, link)
+// TextFetch fetches the text published at the address of a link and keeps it as a text version of the
+// link note.
+type TextFetch struct {
+	getStore    func(domain.VaultID) Folder
+	getTexts    func(domain.VaultID) Texts
+	getFetcher  func() ports.Fetcher
+	getSettings func() fetch.Settings
+	claims      *claims
+	work        *Background
+}
+
+// NewTextFetch returns the text fetch of the host. fetcher and settings are evaluated on every fetch, so a
+// changed setting applies to the next one.
+func NewTextFetch(h Host, work *Background, fetcher func() ports.Fetcher, settings func() fetch.Settings) *TextFetch {
+	return &TextFetch{
+		getStore: h.Store, getTexts: h.GetTexts, getFetcher: fetcher, getSettings: settings, claims: newClaims(), work: work,
+	}
+}
+
+// FetchText fetches the text published at a link's address and stores it as a text version of the
+// link. An address that publishes no text stores nothing.
+func (t *TextFetch) FetchText(ctx context.Context, link Link) error {
+	task, err := t.beginTextFetch(ctx, link)
 	if err != nil {
 		return err
 	}
-	return l.endTextFetch(ctx, link, task)
+	return t.endTextFetch(ctx, link, task)
 }
 
 // StartTextFetch shows the task of the text of a link and fetches the text in the background. It
 // returns ErrBeingFetched, and starts nothing, when another run fetches the text. A failure of the
 // fetch is current as the error of the task.
-func (l *Links) StartTextFetch(ctx context.Context, link Link) error {
-	task, err := l.beginTextFetch(ctx, link)
+func (t *TextFetch) StartTextFetch(ctx context.Context, link Link) error {
+	task, err := t.beginTextFetch(ctx, link)
 	if err != nil {
 		return err
 	}
-	l.wg.Go(func() {
-		runCtx, cancel := l.withClosing(context.WithoutCancel(ctx))
-		defer cancel()
-		l.reportBackgroundError(runCtx, "fetch the text of", link, l.endTextFetch(runCtx, link, task))
+	t.work.start(ctx, func(runCtx context.Context) {
+		t.work.reportBackgroundError(runCtx, "fetch the text of", link, t.endTextFetch(runCtx, link, task))
 	})
 	return nil
 }
 
-func (l *Links) beginTextFetch(ctx context.Context, link Link) (host.Task, error) {
-	if !l.claim("text", link, link.Key) {
+func (t *TextFetch) beginTextFetch(ctx context.Context, link Link) (host.Task, error) {
+	if !t.claims.claim(link) {
 		return host.Task{}, ErrBeingFetched
 	}
 	task := host.Task{
 		ID: getTaskID("text", link.Vault, link.Path), Title: fetchingText, Detail: link.Path,
 		CompletedCount: 0, TotalCount: 0, Unit: host.UnitThings, FailureReason: "", IsUserStarted: true,
 	}
-	l.reportTask(ctx, task)
+	t.work.reportTask(ctx, task)
 	return task, nil
 }
 
-func (l *Links) endTextFetch(ctx context.Context, link Link, task host.Task) error {
-	defer l.release("text", link, link.Key)
-	err := l.fetchText(ctx, folder{store: l.getStore(link)}, link)
-	l.endTask(ctx, task, err)
+func (t *TextFetch) endTextFetch(ctx context.Context, link Link, task host.Task) error {
+	defer t.claims.release(link)
+	err := t.fetchText(ctx, folder{store: t.getStore(link.Vault)}, link)
+	t.work.endTask(ctx, task, err)
 	return err
 }
 
-func (l *Links) fetchText(ctx context.Context, folder folder, link Link) error {
-	fetcher, settings := l.getFetcher(), l.getSettings()
+func (t *TextFetch) fetchText(ctx context.Context, folder folder, link Link) error {
+	fetcher, settings := t.getFetcher(), t.getSettings()
 	fetched, err := fetcher.GetText(ctx, string(link.Address), fetch.PreferredCaptions{
 		Languages: settings.Captions, IsAutomatic: settings.IsAutomatic,
 	})
@@ -80,19 +99,18 @@ func (l *Links) fetchText(ctx context.Context, folder folder, link Link) error {
 	if err := folder.writeText(ctx, link.Key, segments, rec); err != nil {
 		return err
 	}
-	return l.putVersion(ctx, link, rec.Kind)
+	return t.putVersion(ctx, link, rec.Kind)
 }
 
-func (l *Links) putVersion(ctx context.Context, link Link, kind domain.TextKind) error {
-	_, err := l.getTexts(link).PutVersion(ctx, host.TextPut{
+func (t *TextFetch) putVersion(ctx context.Context, link Link, kind domain.TextKind) error {
+	_, err := t.getTexts(link.Vault).PutVersion(ctx, host.TextPut{
 		Path: link.Path, Key: link.Key, SourceProperty: domain.TextSourceProperty{Key: urlKey, Value: link.URL},
 		Kind: kind, File: link.Key + textExt,
 	})
 	return err
 }
 
-// copyChunk is how much of a copy is sent to the store in one call.
-
+// TextInfo describes the text fetched for the address of a link.
 type TextInfo struct {
 	Title    string
 	Producer string
@@ -100,8 +118,8 @@ type TextInfo struct {
 
 // GetTextInfo returns the title and the producer of the text fetched for the address of a link. A
 // link with no text fetched has an empty title and producer.
-func (l *Links) GetTextInfo(ctx context.Context, link Link) (TextInfo, error) {
-	rec, err := folder{store: l.getStore(link)}.readRecord(ctx, link.Key)
+func (t *TextFetch) GetTextInfo(ctx context.Context, link Link) (TextInfo, error) {
+	rec, err := folder{store: t.getStore(link.Vault)}.readRecord(ctx, link.Key)
 	if err != nil {
 		return TextInfo{}, err
 	}
@@ -110,8 +128,8 @@ func (l *Links) GetTextInfo(ctx context.Context, link Link) (TextInfo, error) {
 
 // ReadArticle is the text of the live version of a link, read in the link's vault, and nothing
 // where it has none.
-func (l *Links) ReadArticle(ctx context.Context, link Link) (string, error) {
-	texts := l.getTexts(link)
+func (t *TextFetch) ReadArticle(ctx context.Context, link Link) (string, error) {
+	texts := t.getTexts(link.Vault)
 	listing, err := texts.ListVersions(ctx, link.Path)
 	if err != nil || listing.Live == "" {
 		return "", err
