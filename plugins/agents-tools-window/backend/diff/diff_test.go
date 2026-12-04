@@ -303,7 +303,7 @@ func TestCreateUnifiedStaysSmallForLongNotes(t *testing.T) {
 	if additions != 2000 || deletions != 2000 {
 		t.Errorf("got +%d, -%d; want +2000, -2000", additions, deletions)
 	}
-	applied, err := applyUnified(note.String(), diffText)
+	applied, err := applyUnifiedDiff(note.String(), diffText)
 	if err != nil {
 		t.Fatalf("apply the diff to the note: %v", err)
 	}
@@ -312,7 +312,7 @@ func TestCreateUnifiedStaysSmallForLongNotes(t *testing.T) {
 	}
 }
 
-func applyUnified(original, diffText string) (string, error) {
+func applyUnifiedDiff(original, diffText string) (string, error) {
 	origLines := splitLines(original)
 	var result []string
 	next := 0

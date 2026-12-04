@@ -218,7 +218,7 @@ func newSnakeSearch(orig, prop []string) *snakeSearch {
 
 func (s *snakeSearch) stepForward(d int) (int, int, bool) {
 	for k := -d + s.fwdStart; k <= d-s.fwdEnd; k += 2 {
-		x := readFurthest(s.forward, s.offset+k, k, d)
+		x := findDiagonalStart(s.forward, s.offset+k, k, d)
 		y := x - k
 		for x < len(s.orig) && y < len(s.prop) && s.orig[x] == s.prop[y] {
 			x++
@@ -230,7 +230,7 @@ func (s *snakeSearch) stepForward(d int) (int, int, bool) {
 			s.fwdEnd += 2
 		case y > len(s.prop):
 			s.fwdStart += 2
-		case s.isOdd && s.reachesReverse(k, x):
+		case s.isOdd && s.hasReverseOverlap(k, x):
 			return x, y, true
 		}
 	}
@@ -240,7 +240,7 @@ func (s *snakeSearch) stepForward(d int) (int, int, bool) {
 func (s *snakeSearch) stepReverse(d int) (int, int, bool) {
 	n, m := len(s.orig), len(s.prop)
 	for k := -d + s.backStart; k <= d-s.backEnd; k += 2 {
-		x := readFurthest(s.reverse, s.offset+k, k, d)
+		x := findDiagonalStart(s.reverse, s.offset+k, k, d)
 		y := x - k
 		for x < n && y < m && s.orig[n-x-1] == s.prop[m-y-1] {
 			x++
@@ -253,7 +253,7 @@ func (s *snakeSearch) stepReverse(d int) (int, int, bool) {
 		case y > m:
 			s.backStart += 2
 		case !s.isOdd:
-			if fx, fy, found := s.reachesForward(k, x); found {
+			if fx, fy, found := s.findForwardOverlap(k, x); found {
 				return fx, fy, true
 			}
 		}
@@ -261,7 +261,7 @@ func (s *snakeSearch) stepReverse(d int) (int, int, bool) {
 	return 0, 0, false
 }
 
-func (s *snakeSearch) reachesReverse(k, x int) bool {
+func (s *snakeSearch) hasReverseOverlap(k, x int) bool {
 	index := s.offset + s.delta - k
 	if index < 0 || index >= len(s.reverse) || s.reverse[index] == -1 {
 		return false
@@ -269,7 +269,7 @@ func (s *snakeSearch) reachesReverse(k, x int) bool {
 	return x >= len(s.orig)-s.reverse[index]
 }
 
-func (s *snakeSearch) reachesForward(k, x int) (int, int, bool) {
+func (s *snakeSearch) findForwardOverlap(k, x int) (int, int, bool) {
 	index := s.offset + s.delta - k
 	if index < 0 || index >= len(s.forward) || s.forward[index] == -1 {
 		return 0, 0, false
@@ -281,7 +281,7 @@ func (s *snakeSearch) reachesForward(k, x int) (int, int, bool) {
 	return fx, fx - (index - s.offset), true
 }
 
-func readFurthest(row []int, index, k, d int) int {
+func findDiagonalStart(row []int, index, k, d int) int {
 	if k == -d || (k != d && row[index-1] < row[index+1]) {
 		return row[index+1]
 	}
