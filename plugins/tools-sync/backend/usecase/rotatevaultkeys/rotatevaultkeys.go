@@ -52,7 +52,8 @@ type RotateVaultKeys struct{ deps Deps }
 func NewRotateVaultKeys(deps Deps) *RotateVaultKeys { return &RotateVaultKeys{deps: deps} }
 
 // Execute returns the number of vaults it gave a new key. A vault whose newest key has the epoch of the account keys, or a later
-// one, is left alone, so the device that loses the race of the catalog finds the entry of the winner and makes no second key.
+// one, is left alone, so the device that loses the race of the catalog finds the entry of the winner and makes no second key. A received
+// share is left alone too, as only its owner rotates its key.
 func (u *RotateVaultKeys) Execute(ctx context.Context) (int, error) {
 	own, err := u.deps.Identity.GetPublicIdentity(ctx)
 	if err != nil || own.KeyEpoch == 0 || own.IsRevoked {
@@ -83,7 +84,7 @@ func (u *RotateVaultKeys) rotate(ctx context.Context, id domain.VaultID, own ses
 	if err != nil {
 		return false, err
 	}
-	if isRotatedFor(target.link, own) {
+	if target.link.Kind == vaultlink.KindReceived || isRotatedFor(target.link, own) {
 		return false, nil
 	}
 	for range maxTries {

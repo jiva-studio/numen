@@ -277,6 +277,17 @@ func TestKeep_WaitsUntil60SecondsBeforeTheSessionExpiresToSignInAgain(t *testing
 	}
 }
 
+func TestKeep_RenewsTheSessionByItsServerLifetimeWhenTheClockRunsAheadOfTheServer(t *testing.T) {
+	k := newKit(t, setup{serverSkew: -90 * time.Second})
+	eventually(t, "a session", func() bool { return k.keep.GetToken() != "" })
+
+	waited := k.clock.awaitWait(t)
+
+	if want := time.Hour - 60*time.Second; waited > want || waited < want-10*time.Second {
+		t.Errorf("waited %v with the clock 90s ahead of the server, want 59m of the server lifetime less the seconds the sign-in took", waited)
+	}
+}
+
 func TestKeep_SignsInAgainWhenTheServerEndedTheSession(t *testing.T) {
 	k := newKit(t, setup{})
 	eventually(t, "a session", func() bool { return k.keep.GetToken() != "" })

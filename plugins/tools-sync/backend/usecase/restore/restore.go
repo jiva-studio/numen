@@ -8,8 +8,10 @@ import (
 	"errors"
 	"fmt"
 
+	hostdomain "github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	domain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/trust"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
@@ -35,6 +37,11 @@ type Remover interface {
 	Execute(ctx context.Context, in transfer.RemoveInput) ([]ports.CommitOutcome, error)
 }
 
+// SharesReader reads the shares of a vault.
+type SharesReader interface {
+	Execute(ctx context.Context, id hostdomain.VaultID) ([]share.Root, error)
+}
+
 // Deps are what the use cases need. Address is the address of the server, the name its key is pinned under.
 type Deps struct {
 	Address        string
@@ -54,6 +61,7 @@ type Deps struct {
 	Remove         Remover
 	Clock          ports.Clock
 	Unrestored     ports.UnrestoredFiles
+	Shares         SharesReader
 }
 
 // State is the link and the records of a vault.

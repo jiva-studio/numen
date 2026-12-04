@@ -14,10 +14,11 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 )
 
-// Challenge is a challenge the client has checked: its id and the bytes to sign.
+// Challenge is a challenge the client has checked: its id, the bytes to sign and its expiry on the clock of the server.
 type Challenge struct {
-	ID      []byte
-	Message []byte
+	ID        []byte
+	Message   []byte
+	ExpiresAt time.Time
 }
 
 // Proof is what answers a challenge: the signature over its message, with the key and the chain that
@@ -86,7 +87,9 @@ func (c *SignInClient) getChallenge(ctx context.Context, deviceSignKey []byte, g
 	if err := syncprotocol.CheckChallenge(response.Msg, c.address, c.now()); err != nil {
 		return Challenge{}, err
 	}
-	return Challenge{ID: response.Msg.GetChallengeId(), Message: getMessage(response.Msg, deviceSignKey, syncprotocol.Version)}, nil
+	return Challenge{
+		ID: response.Msg.GetChallengeId(), Message: getMessage(response.Msg, deviceSignKey, syncprotocol.Version), ExpiresAt: time.Unix(response.Msg.GetExpiresAt(), 0),
+	}, nil
 }
 
 // SignIn sends the proof and returns the session the server opens. A refusal is ErrUnauthenticated.

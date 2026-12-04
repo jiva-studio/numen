@@ -20,6 +20,7 @@ const (
 	longestRetry         = 5 * time.Minute
 	hostCallTimeout      = 30 * time.Second
 	signInTimeout        = 2 * time.Minute
+	challengeLifetime    = 60 * time.Second
 )
 
 // Identity is the identity of this device, which the host keeps.
@@ -114,7 +115,9 @@ func newRateLimitedConcern() concern {
 // Keep signs in with the identity of this device, signs in again before the session ends, and tries
 // again where it cannot after a wait picked from the upper half of a backoff that doubles after each failure in a row,
 // up to five minutes, and at least the wait a server that limits the calls names. It signs in before the renewal when a
-// call finds the session refused and cannot sign in again.
+// call finds the session refused and cannot sign in again. It counts the lifetime of a session on the clock of the server, from the
+// latest moment the server could have issued the challenge: the server gives a challenge 60 seconds and writes its expiry
+// rounded down to the second.
 type Keep struct {
 	deps Deps
 
@@ -319,6 +322,7 @@ func (u *Keep) signInOnce(ctx context.Context) (domain.Session, error) {
 	if err != nil {
 		return domain.Session{}, err
 	}
+	started := u.deps.Clock.Now()
 	challenge, err := u.deps.Server.GetChallenge(ctx, public.DeviceSignKey)
 	if err != nil {
 		return domain.Session{}, err
@@ -344,7 +348,12 @@ func (u *Keep) signInOnce(ctx context.Context) (domain.Session, error) {
 	u.token = current.Token
 	close(u.signedIn)
 	u.signedIn = make(chan struct{})
+	current.ExpiresAt = started.Add(current.ExpiresAt.Sub(getIssuedBy(challenge)))
 	return current, nil
+}
+
+func getIssuedBy(challenge domain.Challenge) time.Time {
+	return challenge.ExpiresAt.Add(time.Second - challengeLifetime)
 }
 
 func (u *Keep) raise(ctx context.Context, cause error) time.Duration {

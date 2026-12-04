@@ -19,6 +19,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	domainrestore "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
@@ -372,6 +373,10 @@ type fakeClock struct {
 func (c *fakeClock) Now() time.Time                          { return c.now }
 func (*fakeClock) Wait(context.Context, time.Duration) error { return nil }
 
+type fakeShares struct{}
+
+func (fakeShares) Execute(context.Context, domain.VaultID) ([]share.Root, error) { return nil, nil }
+
 func makeTestID(seed byte) []byte {
 	return bytes.Repeat([]byte{seed}, 16)
 }
@@ -494,6 +499,7 @@ func (f *restoreFixture) deps() Deps {
 		Remove:         f.remove,
 		Clock:          f.clock,
 		Unrestored:     f.lost,
+		Shares:         fakeShares{},
 	}
 }
 

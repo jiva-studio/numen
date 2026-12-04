@@ -1048,3 +1048,23 @@ func TestLoop_ReportHandlesIgnoredErrorsTruncationAndHealthFailures(t *testing.T
 		}
 	})
 }
+
+func TestExecute_SkipsAReceivedShareWithoutServerCalls(t *testing.T) {
+	t.Parallel()
+	f := newRotateFixture(t, 2)
+	f.host.vaults = []domain.Vault{{ID: "received", Name: "Food"}}
+	f.links.links["received"] = vaultlink.Link{
+		RemoteVaultID: hex.EncodeToString(bytes.Repeat([]byte{0x55}, 16)),
+		Kind:          vaultlink.KindReceived,
+		Received:      &vaultlink.ShareRecord{ShareRootID: hex.EncodeToString(bytes.Repeat([]byte{0x66}, 16)), Name: "Food"},
+	}
+
+	rotated, err := NewRotateVaultKeys(f.deps()).Execute(t.Context())
+
+	if err != nil || rotated != 0 {
+		t.Fatalf("got (%d, %v), want (0, nil)", rotated, err)
+	}
+	if f.catalog.getCalls != 0 || f.chain.calls != 0 {
+		t.Errorf("catalog reads = %d, chain reads = %d, want none for a share only its owner can rotate", f.catalog.getCalls, f.chain.calls)
+	}
+}

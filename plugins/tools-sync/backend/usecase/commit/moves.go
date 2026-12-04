@@ -126,10 +126,7 @@ func commitBatch(ctx context.Context, deps Deps, vault transfer.Vault, revisions
 		}
 		outcomes[i].Status = transfer.ParentMismatch
 		if conflict := findConflict(response.Conflicts, revision.FileID); conflict != nil {
-			outcomes[i].Head, outcomes[i].ExistingFileID = conflict.Head, conflict.ExistingFileID
-			if conflict.Kind == note.ConflictPathTaken {
-				outcomes[i].Status = transfer.PathTaken
-			}
+			outcomes[i].Head, outcomes[i].ExistingFileID, outcomes[i].Status = conflict.Head, conflict.ExistingFileID, getStatus(conflict.Kind)
 		}
 	}
 	return outcomes, nil
