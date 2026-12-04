@@ -347,3 +347,33 @@ func TestUnmarshalErrorsDeltaTypesAndPrefixStripping(t *testing.T) {
 		t.Errorf("stripServerPrefix(onlytwo) = %q", got)
 	}
 }
+
+// endlessLine is an output that writes one line without its end, until budget bytes have been read from it.
+type endlessLine struct {
+	budget int
+	served int
+}
+
+var errReadPastBudget = errors.New("the reader read the whole overlong line")
+
+func (r *endlessLine) Read(p []byte) (int, error) {
+	if r.served >= r.budget {
+		return 0, errReadPastBudget
+	}
+	n := min(len(p), r.budget-r.served)
+	for i := range n {
+		p[i] = 'x'
+	}
+	r.served += n
+	return n, nil
+}
+
+func TestParseStopsReadingAnOverlongLine(t *testing.T) {
+	output := &endlessLine{budget: 128 << 20}
+
+	_, err := Parse(t.Context(), output, &recorder{}, Options{})
+
+	if errors.Is(err, errReadPastBudget) || output.served >= output.budget {
+		t.Fatalf("Parse read all %d bytes of one line, want it to stop at a limit", output.served)
+	}
+}
