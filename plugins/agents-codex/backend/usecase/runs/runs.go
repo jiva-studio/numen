@@ -26,7 +26,7 @@ type Runs struct {
 	cleanErrs error
 }
 
-// New creates the Runs whose folder tempDirs makes.
+// New creates Runs whose tasks run in one temporary folder, made on first use.
 func New(tempDirs ports.TempDirs) *Runs {
 	return &Runs{
 		tempDirs: tempDirs, mu: sync.Mutex{}, running: sync.WaitGroup{}, cancels: map[uint64]context.CancelFunc{},
