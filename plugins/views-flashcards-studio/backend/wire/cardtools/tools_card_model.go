@@ -20,7 +20,7 @@ type CardModelTools struct {
 	renameField cards.RenameField
 }
 
-// NewCardModelTools creates the tools that make and change card models. The rename an agent runs is
+// NewCardModelTools looks up the vault of each call through getVault. The rename an agent runs is
 // bounded, so renameField is built with cards.NewAgentRename.
 func NewCardModelTools(
 	getVault func(domain.VaultID) host.VaultSelector, create cards.Create, editModel cards.EditCardModel, renameField cards.RenameField,

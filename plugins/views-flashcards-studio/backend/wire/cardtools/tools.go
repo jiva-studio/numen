@@ -24,7 +24,6 @@ const (
 // vaultSource finds the selector of a vault by its id.
 type vaultSource func(domain.VaultID) host.VaultSelector
 
-// getVault returns the vault the agent's call runs in.
 func (s vaultSource) getVault(ctx context.Context) (domain.Vault, error) {
 	id := tools.GetVault(ctx)
 	if id == "" {
@@ -37,8 +36,8 @@ func (s vaultSource) getVault(ctx context.Context) (domain.Vault, error) {
 	return v, err
 }
 
-// BuildRegistry registers the tools that read cards and card models, the tools that edit decks, and
-// the tools that make and change card models.
+// BuildRegistry adds the tools to a new registry in the order an agent is shown them: the reads, the
+// deck edits, then the card model edits.
 func BuildRegistry(read *ReadTools, decks *DeckTools, cardModels *CardModelTools) (*tools.Registry, error) {
 	registry := tools.New()
 	// gomutants:disable-next-line BRANCH_IF reason="Static tool specifications with distinct names always register on a new registry."

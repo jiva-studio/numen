@@ -28,8 +28,7 @@ type Config struct {
 
 type flashReview = flashcards.UseCases[presetUseCases]
 
-// presetUseCases is what the presets do on one day of review: the reads that say whether a preset
-// stops scheduling that day, and the edits that write through that day's index update.
+// presetUseCases is the presets of one day of review: its reads, and the edits through its index update.
 type presetUseCases struct {
 	reads presets.UseCases
 	edits presets.Edits

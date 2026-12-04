@@ -20,7 +20,7 @@ type DeckTools struct {
 	sections deckedit.SectionUseCases
 }
 
-// NewDeckTools creates the tools that edit decks.
+// NewDeckTools looks up the vault of each call through getVault.
 func NewDeckTools(
 	getVault func(domain.VaultID) host.VaultSelector, create cards.Create,
 	deckCards deckedit.CardUseCases, sections deckedit.SectionUseCases,

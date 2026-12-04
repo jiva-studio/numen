@@ -22,7 +22,7 @@ type ReadTools struct {
 	getCardPage deckedit.GetCardPage
 }
 
-// NewReadTools creates the tools that read cards and card models.
+// NewReadTools looks up the vault of each call through getVault.
 func NewReadTools(
 	getVault func(domain.VaultID) host.VaultSelector, list cards.List, read cards.Read, getCardPage deckedit.GetCardPage,
 ) *ReadTools {
