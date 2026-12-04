@@ -254,7 +254,7 @@ func (r *Runner) runProgram(ctx context.Context, cmd Command, sink codexevent.Si
 	var closeErr error
 	select {
 	case result = <-scanned:
-		if result.sendErr != nil || result.scanErr != nil {
+		if result.hasFailed() {
 			stop()
 		}
 	case <-ctx.Done():
@@ -284,6 +284,8 @@ type scanResult struct {
 	sendErr error
 	scanErr error
 }
+
+func (s scanResult) hasFailed() bool { return s.sendErr != nil || s.scanErr != nil }
 
 func scanOutput(stdout io.Reader, sink codexevent.Sink) scanResult {
 	counted := &countingSink{sink: sink, count: 0}
