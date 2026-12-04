@@ -349,3 +349,77 @@ func TestAWalkThatFailsIsReportedAndClearedByTheNextOne(t *testing.T) {
 		t.Errorf("reported %+v, want the whole picture asked for again", got)
 	}
 }
+
+func TestWatchRetriesAFailedRefresh(t *testing.T) {
+	t.Parallel()
+	watcher := newManualWatcher()
+	v := vaulttest.NewVault(t, map[string]string{
+		"Note.md":  "---\ntitle: Note\n---\n\n# Note\n\nentropy\n",
+		"Other.md": "---\ntitle: Other\n---\n\n# Other\n\nenthalpy\n",
+	})
+	db := openIndex(t)
+	if _, err := scanner(vaultreader.Readers{}, db).Execute(t.Context(), v); err != nil {
+		t.Fatal(err)
+	}
+
+	reported := make(chan error, 8)
+	moved := make(chan indexing.VaultChanges, 8)
+	readers := &sometimes{VaultReaders: vaultreader.Readers{}}
+	follow := indexing.NewFollow(
+		watcher,
+		indexing.NewRefreshFrom(indexing.RefreshDeps{
+			Readers: readers, Vaults: db.Vaults(), Notes: db.Notes(),
+			Queries: db.Sources(), Sources: db.Sources(), Now: testsupport.GetMachine(),
+			Ledger: indexing.NewLedger(),
+		}),
+		scanner(vaultreader.Readers{}, db), func(m indexing.VaultChanges) { moved <- m }, func(err error) { reported <- err },
+	)
+	started, err := follow.Begin(t.Context(), v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	go started.Run(t.Context())
+
+	if err := os.WriteFile(filepath.Join(v.Path, "Note.md"),
+		[]byte("---\ntitle: Renamed\n---\n\n# Renamed\n\nentropy\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	readers.refuse.Store(true)
+	watcher.changes <- []string{"Note.md"}
+	if err := next(t, reported); err == nil {
+		t.Fatal("a refresh that could not open the vault was reported as working")
+	}
+
+	readers.refuse.Store(false)
+	if err := os.WriteFile(filepath.Join(v.Path, "Other.md"),
+		[]byte("---\ntitle: Other again\n---\n\n# Other again\n\nenthalpy\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	watcher.changes <- []string{"Other.md"}
+
+	deadline := time.After(5 * time.Second)
+	for !slices.Equal(titles(t, db, v, "entropy"), []string{"Renamed"}) {
+		select {
+		case <-moved:
+		case <-deadline:
+			t.Fatalf("the index holds %v for Note.md after a later refresh succeeded, want [Renamed]: "+
+				"the batch whose refresh failed was dropped", titles(t, db, v, "entropy"))
+		}
+	}
+
+	failures := 0
+	for {
+		select {
+		case err := <-reported:
+			if err != nil {
+				failures++
+			}
+			continue
+		default:
+		}
+		break
+	}
+	if failures != 0 {
+		t.Errorf("the failed refresh was reported %d more times, want once", failures)
+	}
+}
