@@ -93,7 +93,7 @@ func (c restoreCompletion) buildRestoredState(ctx context.Context, restore *pend
 	if err != nil {
 		return identitylib.State{}, err
 	}
-	name := normalizeEntryName(c.builder.names.GetInstanceName())
+	name := identitydomain.NormalizeDeviceName(c.builder.names.GetInstanceName())
 	now := c.builder.clock.Now()
 	chain, err = chain.AppendDevice(restore.recovery, restore.device.Public(), name, now)
 	if err != nil {

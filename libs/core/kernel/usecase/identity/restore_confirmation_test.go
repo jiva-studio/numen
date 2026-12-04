@@ -77,7 +77,7 @@ func TestCompleteRestore_RefusesAChainShorterThanTheLongestOfTheAccount(t *testi
 	}
 }
 
-func TestAdoptChain_RefusesAChainDatedFarAfterTheClockOfThisDevice(t *testing.T) {
+func TestStoredIdentity_AdoptChainRefusesAChainDatedFarAfterTheClockOfThisDevice(t *testing.T) {
 	t.Parallel()
 	first := newRestoreKit(t, "Desktop")
 	if _, err := first.create.Execute(t.Context(), getLegalWords()); err != nil {
@@ -92,7 +92,7 @@ func TestAdoptChain_RefusesAChainDatedFarAfterTheClockOfThisDevice(t *testing.T)
 		t.Fatal(err)
 	}
 
-	err := first.adopt.Execute(t.Context(), second.getChain(t))
+	err := adoptChain(t.Context(), first.stored, second.getChain(t))
 
 	if !errors.Is(err, identitydomain.ErrInvalidChain) {
 		t.Errorf("error = %v, want ErrInvalidChain", err)

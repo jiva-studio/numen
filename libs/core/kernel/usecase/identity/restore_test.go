@@ -30,8 +30,7 @@ type restoreKit struct {
 	pending  *identity.GetPendingRestore
 	sign     *identity.SignAsRecovery
 	complete *identity.CompleteRestore
-	adopt    *identity.AdoptChain
-	devices  *identity.ListDevices
+	stored   *identity.StoredIdentity
 	saveKit  *identity.SaveRecoveryKit
 	saver    *fakeKitSaver
 	startKit *identity.StartRestoreFromKit
@@ -54,8 +53,7 @@ func newRestoreKit(tb testing.TB, name string) restoreKit {
 		pending:  identity.NewGetPendingRestore(deps),
 		sign:     identity.NewSignAsRecovery(deps),
 		complete: identity.NewCompleteRestore(deps),
-		adopt:    identity.NewAdoptChain(deps),
-		devices:  identity.NewListDevices(deps),
+		stored:   identity.NewStoredIdentity(deps),
 		saveKit:  identity.NewSaveRecoveryKit(deps, saver),
 		startKit: identity.NewStartRestoreFromKit(deps),
 		seal:     identity.NewSealData(deps),
@@ -299,7 +297,7 @@ func TestCompleteRestore_BothDevicesHaveTheSameKeysAfterTheFirstAppliesTheChain(
 	if err := second.complete.Execute(t.Context(), syncPlugin, first.getChain(t)); err != nil {
 		t.Fatal(err)
 	}
-	if err := first.adopt.Execute(t.Context(), second.getChain(t)); err != nil {
+	if err := adoptChain(t.Context(), first.stored, second.getChain(t)); err != nil {
 		t.Fatal(err)
 	}
 

@@ -17,6 +17,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/devicelink"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	identitylib "github.com/jiva-studio/numen/libs/shared/identity"
@@ -134,7 +135,8 @@ func newRevokeSetup(t *testing.T) *revokeSetup {
 	if err := chains.Write(t.Context(), withPhone.Bytes()); err != nil {
 		t.Fatal(err)
 	}
-	if err := identity.NewRevokeDevice(deps).Execute(t.Context(), phone.Public().Fingerprint().String()); err != nil {
+	links := devicelink.NewLinks()
+	if err := devicelink.NewRevokeDevice(devicelink.NewDeps(identity.NewStoredIdentity(deps), deviceNames{}, clock, links)).Execute(t.Context(), phone.Public().Fingerprint().String()); err != nil {
 		t.Fatal(err)
 	}
 	account := identity.NewAccount(func() pluginport.KeyStore { return keys }, deviceNames{}, clock, progress, chains)
@@ -142,7 +144,7 @@ func newRevokeSetup(t *testing.T) *revokeSetup {
 	fake.confined = true
 	fake.granted = []string{manifest.PermissionIdentity, manifest.PermissionIdentityLink}
 	endpoint := &Endpoint{callers: fake.asCallers()}
-	calls := AccountCalls{Chain: identity.NewAccountLink(account)}
+	calls := AccountCalls{Chain: devicelink.NewAccountLink(devicelink.NewDeps(identity.NewAccountIdentity(account), deviceNames{}, clock, links))}
 	mux := http.NewServeMux()
 	mux.Handle(numenv1connect.NewHostAccountServiceHandler(&accountEndpoint{auth: endpoint, calls: calls}, endpoint.newPermissionOption()))
 	server := httptest.NewServer(mux)

@@ -187,15 +187,6 @@ func (r records) adoptState(ctx context.Context, state identitylib.State, chain 
 	return next, nil
 }
 
-func (r records) adoptLatest(ctx context.Context, state identitylib.State, latest []byte) (identitylib.State, bool) {
-	head, err := identitylib.ParseChain(latest)
-	if err != nil {
-		return state, false
-	}
-	adopted, err := r.adoptState(ctx, state, head)
-	return adopted, err == nil
-}
-
 func toIdentity(state identitylib.State) (identitydomain.Identity, error) {
 	own := state.Record.Device.Public()
 	devices := append(state.Chain.GetRoster().ListActive(), state.Chain.GetRoster().ListRevoked()...)
@@ -228,10 +219,7 @@ func checkHighWater(ctx context.Context, keys pluginport.KeyStore, fingerprint s
 	if err != nil {
 		return fmt.Errorf("%w: the chain length is not a number: %w", identitylib.ErrMalformed, err)
 	}
-	if length < highest {
-		return fmt.Errorf("%w: the chain has %d entries and this device has held one with %d", identitydomain.ErrChainOutdated, length, highest)
-	}
-	return nil
+	return identitydomain.CheckChainLength(length, highest)
 }
 
 func raiseHighWater(ctx context.Context, keys pluginport.KeyStore, chain identitylib.Chain) error {

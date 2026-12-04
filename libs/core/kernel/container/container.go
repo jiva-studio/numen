@@ -8,6 +8,7 @@ package container
 import (
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/settingswiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/devicelink"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vaultabsent"
@@ -85,7 +86,7 @@ type Resources struct {
 	settingEvents *settingevents.Events
 	subscriptions settingsusecase.Subscriptions
 	logEntries    *logsusecase.Entries
-	progress      *identity.Progress
+	links         *devicelink.Links
 	absentFiles   vaultport.AbsentFiles
 }
 
@@ -103,7 +104,7 @@ func SetKeys(res *Resources, store pluginport.KeyStore) {
 }
 
 // GetIdentityProgress returns what the identity use cases of the installation have in progress.
-func GetIdentityProgress(res *Resources) *identity.Progress { return res.progress }
+func GetIdentityProgress(res *Resources) *identity.Progress { return res.Stores.Progress }
 
 func NewResources() *Resources {
 	gate := identity.NewCreateGate()
@@ -114,8 +115,8 @@ func NewResources() *Resources {
 		settingEvents: settingevents.New(),
 		subscriptions: settingsusecase.Subscriptions{Changes: settingsusecase.PluginChanges{}, Hosts: settingsusecase.HostSubscriptions{}},
 		logEntries:    logsusecase.NewEntries(),
-		Stores:        identity.Stores{CreateGate: gate},
-		progress:      identity.NewProgressWithGate(gate),
+		Stores:        identity.Stores{CreateGate: gate, Progress: identity.NewProgressWithGate(gate)},
+		links:         devicelink.NewLinks(),
 	}
 }
 

@@ -7,6 +7,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/kitpdf"
 	licensingadapter "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/licensing"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/devicelink"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
 )
 
@@ -14,7 +15,8 @@ func openIdentityUseCases(install pluginInstall, vaultDeps vaultwiring.Parts, re
 	if install.Keys.Store == nil || res.Stores.Chains == nil {
 		return nil
 	}
-	deps := identity.NewDeps(install.Keys.Store, licensingadapter.NewAdapter(nil), vaultDeps.Clock).WithProgress(res.progress).WithChains(res.Stores.Chains).WithCreateLock(install.Keys.CreateLock)
+	deps := identity.NewDeps(install.Keys.Store, licensingadapter.NewAdapter(nil), vaultDeps.Clock).WithProgress(res.Stores.Progress).WithChains(res.Stores.Chains).WithCreateLock(install.Keys.CreateLock)
+	links := devicelink.NewDeps(identity.NewStoredIdentity(deps), licensingadapter.NewAdapter(nil), vaultDeps.Clock, res.links)
 	return &windowidentity.UseCases{
 		Identity: windowidentity.IdentityUseCases{
 			Get:           identity.NewGetIdentity(deps),
@@ -28,19 +30,23 @@ func openIdentityUseCases(install pluginInstall, vaultDeps vaultwiring.Parts, re
 			Restore: identity.NewStartRestoreFromKit(deps),
 		},
 		Link: windowidentity.LinkUseCases{
-			Start:  identity.NewStartLink(deps),
-			Get:    identity.NewGetLink(deps),
-			Decide: identity.NewDecideLink(deps),
-			Cancel: identity.NewCancelLink(deps),
+			Start:  devicelink.NewStartLink(links),
+			Get:    devicelink.NewGetLink(links),
+			Decide: devicelink.NewDecideLink(links),
+			Cancel: devicelink.NewCancelLink(links),
 		},
 		Account: windowidentity.AccountUseCases{
-			ConfirmJoin: identity.NewConfirmJoin(deps),
-			List:        identity.NewListDevices(deps),
-			Revoke:      identity.NewRevokeDevice(deps),
+			ConfirmJoin: devicelink.NewConfirmJoin(links),
+			List:        devicelink.NewListDevices(links),
+			Revoke:      devicelink.NewRevokeDevice(links),
 		},
 	}
 }
 
 func openAccount(res *Resources) *identity.Account {
-	return identity.NewAccount(func() pluginport.KeyStore { return res.Stores.Keys }, licensingadapter.NewAdapter(nil), GetClock(res), res.progress, res.Stores.Chains)
+	return identity.NewAccount(func() pluginport.KeyStore { return res.Stores.Keys }, licensingadapter.NewAdapter(nil), GetClock(res), res.Stores.Progress, res.Stores.Chains)
+}
+
+func openAccountLink(res *Resources, account *identity.Account) *devicelink.AccountLink {
+	return devicelink.NewAccountLink(devicelink.NewDeps(identity.NewAccountIdentity(account), licensingadapter.NewAdapter(nil), GetClock(res), res.links))
 }
