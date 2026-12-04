@@ -79,7 +79,6 @@ func (c *timerClock) StartTimer(d time.Duration) <-chan time.Time {
 	return c.ch
 }
 
-// createIdentity creates an identity in memory and returns it as the link use cases reach it, with its state.
 func createIdentity(t *testing.T, now time.Time) (IdentityRecord, identitylib.State) {
 	t.Helper()
 	deps := identity.NewDeps(&memKeyStore{keys: map[string]string{}}, staticDeviceName{name: "Laptop"}, testsupport.NewClockAt(now)).

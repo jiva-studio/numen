@@ -107,7 +107,6 @@ func (d *linkDevice) public() *identity.GetPublicIdentity {
 }
 func (d *linkDevice) seal() *identity.SealData { return identity.NewSealData(d.deps) }
 
-// createAccount creates the identity of a new account on the device with words the core made, and keeps the words.
 func (d *linkDevice) createAccount(tb testing.TB) identitydomain.Identity {
 	tb.Helper()
 	words, err := identity.NewGenerateRecoveryWords(d.deps).Execute(tb.Context())
@@ -122,7 +121,6 @@ func (d *linkDevice) createAccount(tb testing.TB) identitydomain.Identity {
 	return made
 }
 
-// getRecoveryKey returns the recovery key of the words the account of the device was created with.
 func (d *linkDevice) getRecoveryKey(tb testing.TB) identitylib.RecoveryKey {
 	tb.Helper()
 	parsed, err := identitylib.ParseRecoveryWords(d.words)

@@ -84,7 +84,6 @@ func (d *storedDevice) readChain(tb testing.TB) identitylib.Chain {
 	return chain
 }
 
-// adoptChain has the stored identity of the device adopt the chain of raw, as a link or a revoke does.
 func adoptChain(ctx context.Context, stored *identity.StoredIdentity, raw []byte) error {
 	chain, err := identitylib.ParseChain(raw)
 	if err != nil {
