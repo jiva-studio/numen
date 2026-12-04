@@ -121,14 +121,8 @@ func (r *rawToolUpdate) UnmarshalJSON(data []byte) error {
 		ClaudeCode struct {
 			ToolName string `json:"toolName"`
 		} `json:"claudeCode"`
-		ToolName  string `json:"toolName"`
-		GeminiCLI struct {
-			MCP struct {
-				ServerName string `json:"server_name"`
-				ToolName   string `json:"tool_name"`
-			} `json:"mcp"`
-		} `json:"gemini-cli"`
-		Goose struct {
+		ToolName string `json:"toolName"`
+		Goose    struct {
 			ToolCall struct {
 				ToolName      string `json:"toolName"`
 				ExtensionName string `json:"extensionName"`
@@ -142,8 +136,8 @@ func (r *rawToolUpdate) UnmarshalJSON(data []byte) error {
 	if name, isServed := cutServerPrefix(named.ToolName); isServed {
 		r.MetaToolName = name
 	}
-	if gemini := named.GeminiCLI.MCP; gemini.ServerName == ServerName {
-		r.MetaToolName = gemini.ToolName
+	if name, isServed := readGeminiServedTool(meta); isServed {
+		r.MetaToolName = name
 	}
 	if goose := named.Goose.ToolCall; goose.ExtensionName == ServerName {
 		if name, isServed := strings.CutPrefix(goose.ToolName, ServerName+"__"); isServed {
@@ -151,6 +145,27 @@ func (r *rawToolUpdate) UnmarshalJSON(data []byte) error {
 		}
 	}
 	return nil
+}
+
+func readGeminiServedTool(meta json.RawMessage) (string, bool) {
+	var keys map[string]json.RawMessage
+	if !isDecoded(meta, &keys) {
+		return "", false
+	}
+	var gemini struct {
+		MCP map[string]json.RawMessage `json:"mcp"`
+	}
+	if !isDecoded(keys["gemini-cli"], &gemini) {
+		return "", false
+	}
+	var server, tool string
+	if !isDecoded(gemini.MCP["server_name"], &server) || server != ServerName {
+		return "", false
+	}
+	if !isDecoded(gemini.MCP["tool_name"], &tool) || tool == "" {
+		return "", false
+	}
+	return tool, true
 }
 
 func (r *rawToolUpdate) readServedTool() (string, json.RawMessage) {
