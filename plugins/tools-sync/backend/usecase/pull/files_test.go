@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
@@ -18,7 +19,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/commit"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/deletions"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/download"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull/write"
 )
 
 const (
@@ -154,7 +155,7 @@ func TestPullChanges_RaisesTheIntegrityItemForABlobThatIsNotTheOneOfItsRevision(
 
 	result := p.pull(t, trustAll)
 
-	if !p.b.HasItemKey(pull.KeyIntegrity) {
+	if !p.b.HasItemKey(write.KeyIntegrity) {
 		t.Errorf("health items = %+v, want the integrity item", p.b.Health.List())
 	}
 	if _, ok := p.b.ReadNote(target, pdf); ok || len(result.Applied) != 0 {
@@ -555,7 +556,7 @@ func TestPullChanges_PlacesABigFileOnceAndShowsNoFileAtItsPathUntilItIsWhole(t *
 		Cipher: wired.BlobDecoder, Entries: p.b.State, Records: p.b.State, Host: p.b.Host, Digests: wired.Digests,
 	})
 
-	result, err := pull.NewPullChanges(deps).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})
+	result, err := assembly.NewPullChanges(deps).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})
 
 	if err != nil {
 		t.Fatal(err)

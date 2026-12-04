@@ -5,9 +5,9 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull"
 )
 
 // stuckRevisions answers every read with more to come and the position it was asked for, and ends the stream after maxCalls so a
@@ -39,7 +39,7 @@ func TestPullChanges_AServerThatSendsMoreAndNeverAdvancesTheCursorEndsThePull(t 
 	stuck := &stuckRevisions{RevisionReader: deps.Revisions}
 	deps.Revisions = stuck
 
-	_, err := pull.NewPullChanges(deps).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})
+	_, err := assembly.NewPullChanges(deps).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})
 
 	if !errors.Is(err, note.ErrPageStuck) {
 		t.Fatalf("error = %v, want ErrPageStuck", err)
