@@ -15,9 +15,6 @@ import (
 	"github.com/jiva-studio/numen/tools/checks/structure/go/load"
 )
 
-// helperFolder is the one place that decides whether a path escapes its root.
-var helperFolder = filepath.Join("libs", "shared", "pathscope")
-
 // No non-test Go file outside the helper compares a path with "..", or hands it to strings.HasPrefix or
 // strings.HasSuffix: a rule written many times is corrected in some copies only, and one wrong copy of it
 // is a vulnerability.
@@ -127,7 +124,7 @@ func findPathEscapeTests(root string, folders []string) ([]string, error) {
 				return err
 			}
 			if entry.IsDir() {
-				if isSkippedFolder(entry.Name()) || rel == helperFolder {
+				if isSkippedFolder(entry.Name()) || rel == filepath.Join("libs", "shared", "pathscope") {
 					return filepath.SkipDir
 				}
 				return nil

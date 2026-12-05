@@ -3,11 +3,9 @@ package pathescape
 import (
 	"go/ast"
 	"go/token"
+	"slices"
 	"strconv"
 )
-
-// escapeLiterals are the spellings of "the parent folder" that a hand-written test of a path compares with.
-var escapeLiterals = []string{"..", "../", `..\`}
 
 func isEscapeLiteral(expr ast.Expr) bool {
 	literal, ok := ast.Unparen(expr).(*ast.BasicLit)
@@ -18,12 +16,7 @@ func isEscapeLiteral(expr ast.Expr) bool {
 	if err != nil {
 		return false
 	}
-	for _, one := range escapeLiterals {
-		if value == one {
-			return true
-		}
-	}
-	return false
+	return slices.Contains([]string{"..", "../", `..\`}, value)
 }
 
 // hasEscapeOperand reports whether an expression is, or is a concatenation with, one of the escape literals:
