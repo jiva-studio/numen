@@ -1,7 +1,7 @@
 /**
  * The settings tab lists the views the plugins registered for the page "Identity and licenses": the
- * declared views of that page, in the order of the plugins, that the frontend of the plugin registered.
- * Every value here is invented.
+ * declared views of that page, in the order of the plugins, that the frontend of the plugin registered,
+ * whether or not the backend of the plugin runs. Every value here is invented.
  */
 import { describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
@@ -15,12 +15,16 @@ import { createWindowSettingsPart } from '@/testing/windowSettings'
 
 const api = createAnsweredApi({})
 
-const createPlugin = (id: string, views: readonly { id: string; page: string }[]) => ({
+const createPlugin = (
+  id: string,
+  views: readonly { id: string; page: string }[],
+  isActive = true,
+) => ({
   id,
   name: id,
   version: '1.0.0',
   description: '',
-  isActive: true,
+  isActive,
   isOffByDefault: false,
   capabilities: [],
   hasFrontend: true,
@@ -32,10 +36,7 @@ const createPlugin = (id: string, views: readonly { id: string; page: string }[]
   settings: [],
 })
 
-const createSettings = async (
-  registered: Readonly<Record<string, ReturnType<PluginFieldsHost['getSettingsViews']>>>,
-  plugins: readonly ReturnType<typeof createPlugin>[],
-) => {
+const answerPlugins = (plugins: readonly ReturnType<typeof createPlugin>[]): void => {
   vi.spyOn(api.configuration.settings, 'getSettings').mockResolvedValue({
     written: '{}',
     version: 1n,
@@ -44,6 +45,13 @@ const createSettings = async (
     app: [],
     appGroups: [],
   })
+}
+
+const createSettings = async (
+  registered: Readonly<Record<string, ReturnType<PluginFieldsHost['getSettingsViews']>>>,
+  plugins: readonly ReturnType<typeof createPlugin>[],
+) => {
+  answerPlugins(plugins)
   const rest = createSettingsStore(api.configuration.settings, SETTINGS_WORDS, vi.fn())
   const part = createWindowSettingsPart({
     api,
@@ -60,7 +68,7 @@ const createSettings = async (
     },
   })
   await rest.refresh()
-  return part.configured.state.installation.plugin
+  return { plugin: part.configured.state.installation.plugin, refresh: rest.refresh }
 }
 
 describe('getIdentityViews of the installation', () => {
@@ -69,7 +77,7 @@ describe('getIdentityViews of the installation', () => {
   const CARD = { name: 'Card' }
 
   it('lists the registered views of the page of the identity in the order of the plugins', async () => {
-    const plugin = await createSettings(
+    const { plugin } = await createSettings(
       {
         'a.sync': new Map([
           ['vaults', { component: VAULTS }],
@@ -93,7 +101,7 @@ describe('getIdentityViews of the installation', () => {
   })
 
   it('leaves out a declared view the plugin did not register', async () => {
-    const plugin = await createSettings({ 'a.sync': new Map() }, [
+    const { plugin } = await createSettings({ 'a.sync': new Map() }, [
       createPlugin('a.sync', [{ id: 'subscription', page: 'identity' }]),
     ])
 
@@ -101,11 +109,40 @@ describe('getIdentityViews of the installation', () => {
   })
 
   it('lists nothing while no plugin declares a view of the page', async () => {
-    const plugin = await createSettings(
+    const { plugin } = await createSettings(
       { 'a.sync': new Map([['vaults', { component: VAULTS }]]) },
       [createPlugin('a.sync', [{ id: 'vaults', page: '' }])],
     )
 
     expect(plugin.getIdentityViews()).toStrictEqual([])
+  })
+
+  it('lists the view of a plugin whose backend is stopped, as it is on a device without an identity', async () => {
+    const { plugin } = await createSettings(
+      { 'a.sync': new Map([['subscription', { component: SUBSCRIPTION }]]) },
+      [createPlugin('a.sync', [{ id: 'subscription', page: 'identity' }], false)],
+    )
+
+    expect(plugin.getIdentityViews()).toStrictEqual([
+      { pluginId: 'a.sync', id: 'subscription', component: SUBSCRIPTION },
+    ])
+  })
+
+  it('keeps the view while the identity is deleted and created again', async () => {
+    const declared = [{ id: 'subscription', page: 'identity' }]
+    const listed = [{ pluginId: 'a.sync', id: 'subscription', component: SUBSCRIPTION }]
+    const settings = await createSettings(
+      { 'a.sync': new Map([['subscription', { component: SUBSCRIPTION }]]) },
+      [createPlugin('a.sync', declared)],
+    )
+    expect(settings.plugin.getIdentityViews()).toStrictEqual(listed)
+
+    answerPlugins([createPlugin('a.sync', declared, false)])
+    await settings.refresh()
+    expect(settings.plugin.getIdentityViews()).toStrictEqual(listed)
+
+    answerPlugins([createPlugin('a.sync', declared)])
+    await settings.refresh()
+    expect(settings.plugin.getIdentityViews()).toStrictEqual(listed)
   })
 })
