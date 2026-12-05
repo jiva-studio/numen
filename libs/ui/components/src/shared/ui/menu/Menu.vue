@@ -2,10 +2,11 @@
 /**
  * A menu: a list of selectable items, positioned at the point it was requested.
  */
-import { computed, useTemplateRef } from 'vue'
+import { computed, useTemplateRef, watch } from 'vue'
 import MenuRow from './MenuRow.vue'
 import { getNow, measureElementRect, measureRect } from '@/shared/api/dom'
 import type { Position } from '@/shared/lib/math/geometry'
+import { useMenuFamily } from './interaction/family'
 import { useMenuDismissal } from './interaction/menuDismissal'
 import { useMenuLifecycle } from './interaction/useMenuLifecycle'
 import { useMenuNavigation } from './interaction/useMenuNavigation'
@@ -45,9 +46,10 @@ const { setSize, resetSize, menuStyle } = useMenuPlacement({
   getAskedWidth: () => props.asking,
 })
 
-const isIgnored = (event: Event): boolean =>
-  event.target instanceof Element &&
-  Boolean(event.target.closest('.menu') && event.target.closest('.menu') !== menu.value)
+const family = useMenuFamily()
+watch(menu, (current, previous) => family.replace(previous, current), { flush: 'sync' })
+
+const isIgnored = (event: Event): boolean => family.isInOther(menu.value, event)
 
 const getFrom = () => props.from
 

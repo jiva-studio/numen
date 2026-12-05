@@ -3,11 +3,12 @@
  * One device of the identity: its name, when it was linked, its fingerprint and whether it is this
  * one. A right-click (or the Menu key) on another device opens a menu with Remove; this one has none.
  */
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import { Trash2 } from '@lucide/vue'
 import { NavigationRow } from '@numen/plugin-manager'
-import { Fingerprint, Menu, measureRect, type MenuItem } from '@numen/ui'
+import { Fingerprint, Menu, useContextMenu, type MenuItem } from '@numen/ui'
 import type { DeviceInfo } from '@/entities/identity'
+import { formatLongDate } from '@/shared/lib/dates'
 import { WORDS as words } from '../../words'
 
 /* ----------------------------- Props & Emits ------------------------------ */
@@ -16,32 +17,17 @@ const props = defineProps<{ device: DeviceInfo }>()
 const emit = defineEmits<{ (e: 'revoke', device: DeviceInfo): void }>()
 
 /* --------------------------------- State ---------------------------------- */
-const date = computed(() => {
-  const added = new Date(props.device.addedAt)
-  if (Number.isNaN(added.getTime())) return ''
-  return new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' }).format(added)
-})
+const date = computed(() => formatLongDate(props.device.addedAt, 'en'))
 
 const hasMenu = computed(() => !props.device.isThis && !props.device.isRevoked)
 const row = useTemplateRef<HTMLElement>('row')
-const anchor = ref<{ x: number; y: number } | null>(null)
+const { anchor, open, close: onClose } = useContextMenu()
 
 const items: readonly MenuItem[] = [{ id: 'revoke', text: words.deviceRevoke }]
 
 /* -------------------------------- Handlers -------------------------------- */
 function onContextMenu(event: MouseEvent): void {
-  if (!hasMenu.value) return
-  event.preventDefault()
-  const box = measureRect(row.value)
-  // The Menu key and Shift+F10 fire the event at 0,0.
-  const isFromKeyboard = event.clientX === 0 && event.clientY === 0 && box !== undefined
-  anchor.value = isFromKeyboard
-    ? { x: box.left, y: box.bottom }
-    : { x: event.clientX, y: event.clientY }
-}
-
-function onClose(): void {
-  anchor.value = null
+  if (hasMenu.value) open(event)
 }
 
 function onChoose(): void {
