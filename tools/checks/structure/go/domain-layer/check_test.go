@@ -100,6 +100,8 @@ func TestDomainImportRule_RejectsEverythingButTheStandardLibraryTheNotesDomainTh
 		{load.Module + "container", true},
 		{load.NotesModule + "/edit", true},
 		{catalogWhen, false},
+		{pathscopeLibrary, false},
+		{pathscopeLibrary + "/internal", true},
 		{catalogManifest + "/internal", true},
 		{load.SdkModule + "/vault", true},
 		{"github.com/google/uuid", true},
