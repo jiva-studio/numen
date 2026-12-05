@@ -13,11 +13,7 @@ const parts = computed(() => splitFingerprint(props.value))
 </script>
 
 <template>
-  <span
-    class="fingerprint"
-    role="group"
-    :aria-label="value"
-  >
+  <span class="fingerprint" role="group" :aria-label="value">
     <span class="fingerprint__head" aria-hidden="true">{{ parts.head }}</span>
     <span class="fingerprint__tail" aria-hidden="true">{{ parts.tail }}</span>
   </span>
