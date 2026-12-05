@@ -42,7 +42,7 @@ func TestDropOrphans_RemovesTheEntryOfAFileTheSyncHasNoRecordOf(t *testing.T) {
 	}
 }
 
-func TestDropOrphans_KeepsAFileTheVaultHolds(t *testing.T) {
+func TestDropOrphans_KeepsADownloadedFile(t *testing.T) {
 	w := synctest.NewPhoneWorld(t)
 	content := w.WriteGuide(t, guidePath)
 	if err := w.Fetch(t.Context(), guidePath); err != nil {
