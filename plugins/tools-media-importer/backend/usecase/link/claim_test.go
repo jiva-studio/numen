@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"math"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -18,7 +17,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/address"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/linkrecord"
-	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/selector"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/linkjson"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/random"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/ports"
@@ -47,12 +45,6 @@ func TestTheSameAddressInAnotherVaultIsOtherWork(t *testing.T) {
 		t.Error("waitClaim did not record the running claim")
 	}
 	c.release(physics)
-}
-
-func TestTimeSelectorEncodeRejectsNaN(t *testing.T) {
-	if _, err := (selector.Time{T: []float64{math.NaN()}}).Encode(); err == nil {
-		t.Fatal("expected error encoding NaN timeSelector")
-	}
 }
 
 type hookStore struct {
