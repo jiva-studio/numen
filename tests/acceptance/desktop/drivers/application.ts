@@ -72,6 +72,23 @@ export class ApplicationDriver {
       .toBe(true)
   }
 
+  /** A command that a plugin offers only once its state is known is not in the palette at the first try: a person closes the palette and opens it again, so this does. */
+  private async waitUntilOffered(label: string, name: RegExp, typed: string): Promise<void> {
+    const { page } = this.scenario
+    const field = this.palette.getField()
+    const command = this.palette.getRowNamed(name)
+    const isOffered = async (): Promise<boolean> => {
+      await page.keyboard.press('Control+p')
+      await expect(field).toBeVisible()
+      await field.fill(typed)
+      const found = await command.isVisible()
+      await page.keyboard.press('Escape')
+      await expect(field).toBeHidden()
+      return found
+    }
+    await expect.poll(isOffered, { message: `the palette offers "${label}"`, timeout: PLUGIN_START_LIMIT_MS }).toBe(true)
+  }
+
   async runCommand(label: string): Promise<void> {
     await this.scenario.ensureWorkspace()
     this.scenario.countAction()
@@ -82,6 +99,7 @@ export class ApplicationDriver {
     const command = this.palette.getRowNamed(name)
     if (label === DELETE_TEXT) await this.expectOpenTabHasText()
     if (label === PROOFREAD_TEXT) await this.expectActiveFileHasMadeText()
+    await this.waitUntilOffered(label, name, row ?? label)
     await page.keyboard.press('Control+p')
     await expect(field).toBeVisible()
     await field.fill(row ?? label)
