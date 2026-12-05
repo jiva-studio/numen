@@ -212,15 +212,15 @@ export const SettingsHeadingOfAPluginPage: Story = {
 }
 
 /**
- * An application page, Editor: the heading is the path Settings, Editor. Settings returns to the
- * list and Editor is the title.
+ * An application page, Appearance: the heading is the path Settings, Appearance. Settings returns to
+ * the list and Appearance is the title.
  */
 export const SettingsHeadingOfAnApplicationPage: Story = {
   render: () => ({
     components: { SettingsTab },
     setup: () => ({
       state: createSettingsState(createShippedInstallation(), {
-        initialPluginId: ref('editor'),
+        initialPluginId: ref('appearance'),
       }),
     }),
     template: `
@@ -232,7 +232,7 @@ export const SettingsHeadingOfAnApplicationPage: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const path = await canvas.findByRole('navigation', { name: 'Path' })
-    await expect(within(path).getByRole('heading', { level: 1, name: 'Editor' })).toHaveAttribute(
+    await expect(within(path).getByRole('heading', { level: 1, name: 'Appearance' })).toHaveAttribute(
       'aria-current',
       'page',
     )
