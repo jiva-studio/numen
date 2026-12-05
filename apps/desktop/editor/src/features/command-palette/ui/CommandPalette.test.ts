@@ -471,3 +471,79 @@ describe('a text question of a plugin', () => {
     await expect(asking).resolves.toBe('Retro')
   })
 })
+
+describe('the icon of a vault in the list of vaults', () => {
+  const vault = (id: string, name: string) => ({
+    id,
+    name,
+    path: `/vaults/${id}`,
+    isMissing: false,
+    isReadOnly: false,
+  })
+
+  async function mountVaults() {
+    const search = useSearch(
+      { searchNames: async () => [], search: async () => [] },
+      words,
+      { wait: now, getTarget: () => inFront, menu: { getEntries: () => [] } },
+    )
+    const commands = createCommandPalette({
+      core: {
+        searchNames: async () => [],
+        listVaults: async () => ({
+          vaults: [vault('boxes', '📦 Hare Krishna 2'), vault('heat', 'Heat')],
+          showing: 'heat',
+        }),
+      },
+      words,
+      getTarget: () => inFront,
+      knows: { getTitle: () => '', getTabAt: () => null },
+      lists: { getStepGroups: () => [], applyItemPreview: () => undefined },
+      runs: runSupport(),
+      getCommands: createAppCommands,
+    })
+    commands.palette.setOpen(true)
+    commands.palette.startCommand('app:vault.open', inFront)
+    await flushPromises()
+    const field = mount(CommandPalette, {
+      props: {
+        commands,
+        search,
+        doing: { writeMessage: vi.fn(), registry } as unknown as CommandDeps,
+        getTarget: () => inFront,
+        places: {},
+        runChoice: vi.fn(),
+        picker: createPickerSession(),
+      },
+      global: {
+        stubs: {
+          Palette: {
+            template:
+              '<div><span v-for="id in [\'boxes\', \'heat\']" :key="id" :data-row="id"><slot name="icon" :id="id" /></span></div>',
+          },
+        },
+      },
+    })
+    return { commands, field }
+  }
+
+  it('is the emoji its name starts with, and the row is named by the rest of it', async () => {
+    const { commands, field } = await mountVaults()
+
+    expect(commands.view.groups.value[0]?.items.map((one) => one.title)).toStrictEqual([
+      'Hare Krishna 2',
+      'Heat',
+    ])
+    const row = field.get('[data-row="boxes"]')
+    expect(row.get('.command-emoji').text()).toBe('📦')
+    expect(row.find('svg').exists()).toBe(false)
+  })
+
+  it('is the folder where the name starts with no emoji', async () => {
+    const { field } = await mountVaults()
+
+    const row = field.get('[data-row="heat"]')
+    expect(row.find('.command-emoji').exists()).toBe(false)
+    expect(row.find('svg').exists()).toBe(true)
+  })
+})
