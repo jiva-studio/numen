@@ -85,7 +85,7 @@ const onKeyDown = (event: KeyboardEvent) => {
     :aria-invalid="isInvalid || undefined"
     :class="
       joinClasses(
-        'rounded-tight border-field-rule bg-field w-full border',
+        'rounded-node border-field-rule bg-field w-full border',
         // One row tall, which every control standing on a row is drawn at.
         'h-action px-2',
         'text-ink placeholder:text-hushed font-sans text-base leading-none tabular-nums',
