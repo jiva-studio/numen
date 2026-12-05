@@ -10,6 +10,7 @@ import { DueCount } from '../due-count'
 import { getDeckName, getLetter } from '../../../lib/review'
 import { getLearnedShare, hasNothingToBegin, isSpent } from '../../lib/progress'
 import { LEARNED, STOPPED } from '../../lib/words'
+import { WORDS } from '../../lib/screenWords'
 import type { DeckCardsDue } from '../../lib/vault/types'
 import type { Preset } from '../../lib/types'
 
@@ -84,7 +85,7 @@ const share = computed(() => {
     <span v-if="paused" class="decks__stopped">{{ paused }}</span>
     <DueCount v-else-if="deck.due + deck.new > 0" :due="deck.due + deck.new" />
     <template v-else-if="deck.reviewCards > 0">
-      <span v-if="isDone" class="decks__met">Done today</span>
+      <span v-if="isDone" class="decks__met">{{ WORDS.doneToday }}</span>
       <span v-else class="decks__stopped">{{ stoppedLabel }}</span>
     </template>
   </Button>
