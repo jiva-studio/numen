@@ -93,10 +93,7 @@ export function useTranscript(recordings: Recordings, path: string, how: Transcr
     content: {
       ...content.state,
       firstRead,
-      note: follow.note,
-      current: follow.current,
-      following: follow.following,
-      setFollowing: follow.setFollowing,
+      ...follow.view,
       setWorking: content.setWorking,
       reload: content.reload,
     },
