@@ -8,6 +8,7 @@ import { TabLinkIndicator } from '@/features/tab-linking'
 import { WelcomeScreen } from '@/pages/welcome'
 import { BootstrapFailure } from '@/features/app-start'
 import { getUserAgent } from './window/getUserAgent'
+import TabPane from './TabPane.vue'
 import type { WindowParts } from './window/createWindow'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -31,11 +32,6 @@ const { pluginWays } = palettes.pluginPalette
 const { windowEdge } = views
 const { vaultList } = vault.vaults
 const { failure: bootstrapFailure, retry: retryBootstrap } = bootstrap
-
-const getTabPane = (id: string) => {
-  const open = windowTabs.tabs.getTab(id)
-  return open ? { pane: open.kind.pane, state: open.state } : undefined
-}
 </script>
 
 <template>
@@ -71,10 +67,7 @@ const getTabPane = (id: string) => {
     </template>
 
     <template #tab="{ id }">
-      <template v-for="open in [getTabPane(id)]" :key="id">
-        <component :is="open.pane" v-if="open" :state="open.state" />
-        <div v-else />
-      </template>
+      <TabPane :tab="windowTabs.tabs.getTab(id)" />
     </template>
 
     <template #silence>
