@@ -312,6 +312,10 @@ func (a *Activation) ensureActiveDuringDiscovery(
 			a.sups.Release(pluginID, endpoint.Token, lease, a.clock.Now())
 			return supervision.CreateNoEndpoint(), err
 		}
+		if _, ok := a.sups.FindByToken(endpoint.Token); !ok {
+			return supervision.CreateNoEndpoint(), fmt.Errorf("plugin %s stopped before it took its first settings: %w",
+				pluginID, lifecycle.ErrActivationAborted)
+		}
 		return endpoint, nil
 	}
 	run := func(startCtx context.Context) (transport.Endpoint, func(), error) {
