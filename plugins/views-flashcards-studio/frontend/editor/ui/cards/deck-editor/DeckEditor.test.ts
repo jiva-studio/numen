@@ -59,16 +59,16 @@ const getBoxes = (wrapper: Grid, id: string, field: string): readonly HTMLTextAr
     .findAll<HTMLTextAreaElement>(`[data-value="${field}"]`)
     .map((box) => box.element)
 
+const getDropTarget = (wrapper: Grid, onto: string | null) => {
+  if (onto === null) return wrapper.findAll('[data-plus]').at(-1)!
+  if (onto === HEAD) return wrapper.get('[data-head]')
+  if (wrapper.find(`[data-card="${onto}"]`).exists()) return getTile(wrapper, onto)
+  return wrapper.get(`[data-section-head="${onto}"]`)
+}
+
 const dragTo = async (wrapper: Grid, id: string, onto: string | null): Promise<void> => {
   await getTile(wrapper, id).get('[data-grip]').trigger('dragstart')
-  const overTarget =
-    onto === null
-      ? wrapper.findAll('[data-plus]').at(-1)!
-      : onto === HEAD
-        ? wrapper.get('[data-head]')
-        : wrapper.find(`[data-card="${onto}"]`).exists()
-          ? getTile(wrapper, onto)
-          : wrapper.get(`[data-section-head="${onto}"]`)
+  const overTarget = getDropTarget(wrapper, onto)
   await overTarget.trigger('dragover')
   await overTarget.trigger('drop')
 }
