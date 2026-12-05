@@ -6,7 +6,7 @@
  * Nothing here makes decisions or calls the application: `palette.ts` holds the
  * steps and does that.
  */
-import type { PaletteGroup, PaletteItem } from '@numen/workbench'
+import { splitVaultName, type PaletteGroup, type PaletteItem } from '@numen/workbench'
 import { formatVaultSize, getCloudRowId, type CloudVault, type Vault } from '@/entities/vault'
 import { getPrompt, type PendingStep } from '../../lib/step/step'
 import type { StepRow } from '../../types'
@@ -185,7 +185,7 @@ function createVaultsGroup(
       const why = getVaultAside(one, meta.showing, meta.words)
       return {
         id: one.id,
-        title: one.name,
+        title: splitVaultName(one.name).label,
         detail: why ? `${why} · ${one.path}` : one.path,
         ...(why ? { isDisabled: true } : {}),
         actions: [{ id: step.command.id, text: step.command.text }],
