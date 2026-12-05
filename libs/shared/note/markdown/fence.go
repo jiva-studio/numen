@@ -43,12 +43,7 @@ func updateFence[T string | []byte](f *Fence, line T) bool {
 	text := line[start:]
 	isBlock := indent-f.getBlockColumn(indent) <= maxBlockIndent
 	if f.mark != 0 {
-		mark, length, info, ok := readFence(text)
-		if !ok || !isBlock || mark != f.mark || length < f.length || !isBlank(info) {
-			return false
-		}
-		f.mark, f.length = 0, 0
-		return true
+		return closeFence(f, text, isBlock)
 	}
 	if isBlank(text) {
 		f.isParagraph = false
@@ -68,6 +63,15 @@ func updateFence[T string | []byte](f *Fence, line T) bool {
 	rest := line[openListItems(f, line, start, indent):]
 	f.isParagraph = !isBlank(rest) && !isBlockStart(rest)
 	return false
+}
+
+func closeFence[T string | []byte](f *Fence, text T, isBlock bool) bool {
+	mark, length, info, ok := readFence(text)
+	if !ok || !isBlock || mark != f.mark || length < f.length || !isBlank(info) {
+		return false
+	}
+	f.mark, f.length = 0, 0
+	return true
 }
 
 func openListItems[T string | []byte](f *Fence, line T, start, indent int) int {
