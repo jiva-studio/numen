@@ -32,16 +32,16 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
   const waiting = ref(false)
   const reader = createSubscriptionReader(client, account)
   const key = createKeyLink(client, reader)
-  const actions = createSubscriptionActions({ client, account, reader, openExternal })
+  const changes = createSubscriptionActions({ client, account, reader, openExternal })
 
   async function refresh(): Promise<void> {
     if (options.isPaused?.() === true) return
     const before = account.status.value
-    if ((await reader.refresh()) && before === 'unreachable') actions.problem.value = ''
+    if ((await reader.refresh()) && before === 'unreachable') changes.problem.value = ''
   }
 
   function reportProblem(failure: unknown): void {
-    actions.problem.value = getMessage(failure)
+    changes.problem.value = getMessage(failure)
   }
 
   const loop = createRefreshLoop({
@@ -66,7 +66,7 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
   const followServer = settings?.onChange<string>(SERVER_SETTING, (address) => {
     reader.reset()
     account.status.value = 'loading'
-    actions.problem.value = ''
+    changes.problem.value = ''
     server.value = address
     runInBackground(load(), reportProblem)
   })
@@ -80,16 +80,9 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
     account,
     server,
     waiting,
-    problem: actions.problem,
+    problem: changes.problem,
     plansProblem: reader.plansProblem,
     key,
-    actions: {
-      load,
-      readIfReachable: reader.readIfReachable,
-      change: actions.change,
-      manage: actions.manage,
-      unlink: actions.unlink,
-      openPage: actions.openPage,
-    },
+    actions: { load, readIfReachable: reader.readIfReachable, ...changes.actions },
   }
 }

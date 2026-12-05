@@ -63,9 +63,11 @@ export function createSubscriptionActions(options: SubscriptionActionsOptions) {
 
   return {
     problem,
-    change,
-    unlink,
-    manage: (): Promise<void> => open(() => client.createPortalSession()),
-    openPage: (url: string): Promise<void> => open(() => url),
+    actions: {
+      change,
+      unlink,
+      manage: (): Promise<void> => open(() => client.createPortalSession()),
+      openPage: (url: string): Promise<void> => open(() => url),
+    },
   }
 }
