@@ -2,6 +2,7 @@ package acpclient
 
 import (
 	"encoding/json"
+	"github.com/jiva-studio/numen/plugins/agents-acp/backend/acp"
 	"testing"
 )
 
@@ -23,7 +24,7 @@ func TestRawToolUpdateUnmarshalAndServedTool(t *testing.T) {
 	t.Run("null rawInput becomes nil arguments", func(t *testing.T) {
 		raw := rawToolUpdate{
 			ToolCallID:         "t1",
-			ClaudeCodeToolName: "mcp__" + ServerName + "__note_read",
+			ClaudeCodeToolName: "mcp__" + acp.ServerName + "__note_read",
 			RawInput:           json.RawMessage("null"),
 		}
 		name, args := raw.readServedTool()
@@ -92,7 +93,7 @@ func TestRawToolUpdateUnmarshalAndServedTool(t *testing.T) {
 			t.Fatalf("readServedTool = (%q, %s), want (\"\", {\"x\":1})", name, args)
 		}
 
-		prefixed := "mcp__" + ServerName + "__note_write"
+		prefixed := "mcp__" + acp.ServerName + "__note_write"
 		rawNamed := rawToolUpdate{
 			Name:     &prefixed,
 			RawInput: json.RawMessage(`{"x":2}`),

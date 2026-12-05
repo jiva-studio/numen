@@ -431,7 +431,7 @@ func TestRPCCallErrorsRequestsAndCancellation(t *testing.T) {
 	t.Run("send marshaling error returns error without sending", func(t *testing.T) {
 		proc := &stubProcess{}
 		sess := &Session{wire: &wire{transport: proc}, lifecycle: proc, program: "agent", id: "s1", names: map[string]string{}}
-		if err := sess.send(rpcRequest{Params: make(chan int)}); err == nil {
+		if err := sess.wire.send(rpcRequest{Params: make(chan int)}); err == nil {
 			t.Fatal("expected marshal error")
 		}
 		if proc.sentCount() != 0 {
