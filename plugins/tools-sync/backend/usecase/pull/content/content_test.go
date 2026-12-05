@@ -1,6 +1,7 @@
 package content_test
 
 import (
+	"bytes"
 	"errors"
 	"slices"
 	"testing"
@@ -250,5 +251,39 @@ func TestApply_IgnoresAMovedFileTheHostCannotRemove(t *testing.T) {
 	w.Transfers.RemoveErr = ioErr
 	if err := w.NewContent().Apply(t.Context(), rev, meta, record, true); !errors.Is(err, ioErr) {
 		t.Fatalf("Apply(io) = %v, want %v", err, ioErr)
+	}
+}
+
+func TestApply_AdoptsTheHeadOfAFileRemovedHereWhenOnlyItsMetadataChanged(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	rev, meta := w.MakeRevision(t, 5, pulltest.MakeFileID(1), 2, "a.md", []byte("body"))
+	record := pulltest.MakeRecord(rev, meta, "a.md", 1)
+	w.SetRecords(record)
+	w.Files.StatErr["a.md"] = host.ErrNotExist
+
+	if err := w.NewContent().Apply(t.Context(), rev, meta, record, true); err != nil {
+		t.Fatal(err)
+	}
+
+	got, isKnown := w.Records.Get(record.FileID)
+	if len(w.Files.Created) != 0 || !isKnown || !bytes.Equal(got.HeadRev, rev.ID) || got.Version != 2 {
+		t.Errorf("created = %v, record = %+v (known=%v), want the file not written and the record at the new head", w.Files.Created, got, isKnown)
+	}
+}
+
+func TestApply_DownloadsAgainAFileRemovedHereWhenItsContentChanged(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	old, oldMeta := w.MakeRevision(t, 5, pulltest.MakeFileID(1), 1, "a.md", []byte("old"))
+	rev, meta := w.MakeRevision(t, 6, pulltest.MakeFileID(1), 2, "a.md", []byte("new"))
+	record := pulltest.MakeRecord(old, oldMeta, "a.md", 1)
+	w.SetRecords(record)
+	w.Files.StatErr["a.md"] = host.ErrNotExist
+
+	if err := w.NewContent().Apply(t.Context(), rev, meta, record, true); err != nil {
+		t.Fatal(err)
+	}
+
+	if string(w.Files.Created["a.md"]) != "new" {
+		t.Errorf("created = %q, want the new content", w.Files.Created["a.md"])
 	}
 }
