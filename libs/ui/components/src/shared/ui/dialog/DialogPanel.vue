@@ -1,5 +1,8 @@
 <script setup lang="ts">
-/** The backdrop and the panel of one open dialog: its markup, the focus inside it and the keys that cancel it. */
+/**
+ * The backdrop and the panel of one open dialog: its markup, the focus inside it and the keys that cancel it. The
+ * first control of the body and the actions takes the focus, so the close button of the head takes it last.
+ */
 import { onBeforeUnmount, onMounted, useId, useTemplateRef, watch } from 'vue'
 import { X } from '@lucide/vue'
 import { doc } from '@/shared/api/dom'
@@ -82,7 +85,6 @@ function getControls(): HTMLElement[] {
   return panel.value ? getTabbables(panel.value) : []
 }
 
-/** Focuses the first control of the body and the actions, so the close button of the head takes the focus last. */
 function focusFirst(): void {
   const first = content.value ? getTabbables(content.value)[0] : undefined
   if (first) first.focus()
