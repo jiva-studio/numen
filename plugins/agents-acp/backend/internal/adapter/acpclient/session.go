@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/acp"
@@ -50,7 +52,7 @@ var (
 // reported for the call. It rejects every other request once, which lets the turn go on. A failed program
 // is reported by the first line of its error output that starts with "error:", else by its last line.
 type Session struct {
-	wire           *wire
+	link           link
 	lifecycle      ports.Lifecycle
 	timer          ports.Timer
 	program        string
@@ -58,10 +60,14 @@ type Session struct {
 	canClose       bool
 	hasHTTPServers bool
 	choice         choice
-	names          map[string]string
-	log            acp.Log
-	isUnreadWarned bool
+	updates        updateReader
 	end            programEnd
+}
+
+// updateReader reads the messages of the agent that carry the updates of a turn and the requests for permission.
+type updateReader interface {
+	readUpdate(sessionID string, params json.RawMessage, handler acp.Handler) error
+	answerPermission(sessionID string, params json.RawMessage, handler acp.Handler) map[string]any
 }
 
 func openSession(ctx context.Context, launcher ports.Launcher, timer ports.Timer, start acp.Start) (*Session, error) {
@@ -75,8 +81,9 @@ func openSession(ctx context.Context, launcher ports.Launcher, timer ports.Timer
 		return nil, err
 	}
 	s := &Session{
-		wire: &wire{transport: proc}, lifecycle: proc, timer: timer, program: program,
-		names: map[string]string{}, log: start.Log,
+		link: newWire(proc), lifecycle: proc, timer: timer, program: program, id: "", canClose: false, hasHTTPServers: false,
+		choice:  choice{models: nil, current: "", modelOption: "", thoughtOption: "", thoughtLevels: nil, thoughtCurrent: ""},
+		updates: newUpdates(program, start.Log), end: &endLatch{once: sync.Once{}, err: nil, isStopped: atomic.Bool{}},
 	}
 	if err := s.initialize(ctx); err != nil {
 		return nil, errors.Join(err, s.stop())
@@ -159,7 +166,7 @@ func (s *Session) Prompt(ctx context.Context, texts []string, handler acp.Handle
 // ctx has ended or not.
 func (s *Session) Close(ctx context.Context) error {
 	var err error
-	if s.canClose && s.id != "" && !s.end.isStopped.Load() {
+	if s.canClose && s.id != "" && !s.end.isEnded() {
 		closing, cancel := context.WithTimeout(context.WithoutCancel(ctx), closeLimit)
 		_, err = s.call(closing, methodClose, map[string]any{keySessionID: s.id}, nil)
 		cancel()
@@ -175,7 +182,7 @@ func (s *Session) Stop() error {
 
 func (s *Session) stop() error {
 	s.halt()
-	return s.end.err
+	return s.end.getError()
 }
 
 func (s *Session) halt() {

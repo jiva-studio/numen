@@ -37,14 +37,14 @@ type rpcError struct {
 }
 
 func (s *Session) call(ctx context.Context, method string, params any, handler acp.Handler) (json.RawMessage, error) {
-	id := s.wire.nextRequestID()
-	if err := s.wire.send(rpcRequest{JSONRPC: "", ID: json.RawMessage(id), Method: method, Params: params, Result: nil, Error: nil}); err != nil {
+	id := s.link.nextRequestID()
+	if err := s.link.send(rpcRequest{JSONRPC: "", ID: json.RawMessage(id), Method: method, Params: params, Result: nil, Error: nil}); err != nil {
 		return nil, fmt.Errorf("send %s to %s: %w", method, s.program, err)
 	}
 	stopWatch := s.watch(ctx, method)
 	defer stopWatch()
 	for {
-		line, err := s.wire.transport.Receive()
+		line, err := s.link.receive()
 		if err != nil {
 			return nil, s.getReadError(ctx, method, err)
 		}
@@ -85,7 +85,7 @@ func (s *Session) watch(ctx context.Context, method string) func() {
 
 func (s *Session) cancelTurn(finished <-chan struct{}) bool {
 	cancel := rpcRequest{JSONRPC: "", ID: nil, Method: methodCancel, Params: map[string]any{keySessionID: s.id}, Result: nil, Error: nil}
-	if s.wire.send(cancel) != nil {
+	if s.link.send(cancel) != nil {
 		return false
 	}
 	select {
@@ -123,7 +123,7 @@ func (s *Session) answerRequest(request rpcMessage, handler acp.Handler) error {
 			reply.Result, reply.Error = outcome, nil
 		}
 	}
-	if err := s.wire.send(reply); err != nil {
+	if err := s.link.send(reply); err != nil {
 		return fmt.Errorf("answer %s of %s: %w", request.Method, s.program, err)
 	}
 	return nil
@@ -156,4 +156,12 @@ func writeFailureMessage(err error, output string) string {
 		}
 	}
 	return strings.TrimSpace(lines[len(lines)-1])
+}
+
+func (s *Session) readUpdate(params json.RawMessage, handler acp.Handler) error {
+	return s.updates.readUpdate(s.id, params, handler)
+}
+
+func (s *Session) answerPermission(params json.RawMessage, handler acp.Handler) map[string]any {
+	return s.updates.answerPermission(s.id, params, handler)
 }

@@ -69,7 +69,7 @@ func TestSessionWritesNoUnreadToolWarningForARecordedAgent(t *testing.T) {
 
 func TestReadUpdateWarnsOnceOfACallThatNamesNumenWithoutAKnownMetaKey(t *testing.T) {
 	log := &spyLog{}
-	sess := &Session{wire: &wire{transport: &stubProcess{}}, lifecycle: &stubProcess{}, program: "qwen", id: "s1", names: map[string]string{}, log: log}
+	sess := &Session{end: &endLatch{}, updates: newUpdates("qwen", log), link: &wire{transport: &stubProcess{}}, lifecycle: &stubProcess{}, program: "qwen", id: "s1"}
 	for _, id := range []string{"call_1", "call_2"} {
 		update := `{"sessionUpdate":"tool_call","toolCallId":"` + id + `","status":"pending",
 			"title":"note_read (numen MCP Server): {\"path\":\"Garden/Tomato seedlings.md\"}","kind":"other",
@@ -88,7 +88,7 @@ func TestReadUpdateWarnsOnceOfACallThatNamesNumenWithoutAKnownMetaKey(t *testing
 
 func TestReadUpdateWritesNoWarningForAServedTool(t *testing.T) {
 	log := &spyLog{}
-	sess := &Session{wire: &wire{transport: &stubProcess{}}, lifecycle: &stubProcess{}, program: "claude-code-acp", id: "s1", names: map[string]string{}, log: log}
+	sess := &Session{end: &endLatch{}, updates: newUpdates("claude-code-acp", log), link: &wire{transport: &stubProcess{}}, lifecycle: &stubProcess{}, program: "claude-code-acp", id: "s1"}
 	update := `{"sessionUpdate":"tool_call","toolCallId":"toolu_1","status":"pending","title":"numen: note_read",
 		"kind":"other","rawInput":{"path":"Garden/Tomato seedlings.md"},"_meta":{"claudeCode":{"toolName":"mcp__numen__note_read"}}}`
 	if err := sess.readUpdate(json.RawMessage(`{"sessionId":"s1","update":`+update+`}`), &stubHandler{}); err != nil {
@@ -127,7 +127,7 @@ func replayRecordedTurn(t *testing.T, file string) recordedTurn {
 	}
 	proc := &stubProcess{recvFn: makeLineQueue(strings.Split(strings.TrimSpace(string(data)), "\n")...)}
 	log := &spyLog{}
-	sess := &Session{wire: &wire{transport: proc}, lifecycle: proc, program: "agent", id: recordedSessionID, names: map[string]string{}, log: log}
+	sess := &Session{end: &endLatch{}, updates: newUpdates("agent", log), link: &wire{transport: proc}, lifecycle: proc, program: "agent", id: recordedSessionID}
 	handler := &stubHandler{allowed: map[string]bool{"note_read": true}}
 	if _, err := sess.Prompt(t.Context(), []string{"Read my note about the tomato seedlings"}, handler); err != nil {
 		t.Fatalf("Prompt: %v", err)

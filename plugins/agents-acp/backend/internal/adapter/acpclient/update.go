@@ -166,7 +166,7 @@ func isValue(raw json.RawMessage) bool {
 	return len(raw) > 0 && string(raw) != "null"
 }
 
-func (s *Session) readUpdate(params json.RawMessage, handler acp.Handler) error {
+func (u *updates) readUpdate(sessionID string, params json.RawMessage, handler acp.Handler) error {
 	if handler == nil {
 		return nil
 	}
@@ -174,7 +174,7 @@ func (s *Session) readUpdate(params json.RawMessage, handler acp.Handler) error 
 		SessionID string          `json:"sessionId"`
 		Update    json.RawMessage `json:"update"`
 	}
-	if !isDecoded(params, &envelope) || envelope.SessionID != s.id {
+	if !isDecoded(params, &envelope) || envelope.SessionID != sessionID {
 		return nil
 	}
 	var head struct {
@@ -196,7 +196,7 @@ func (s *Session) readUpdate(params json.RawMessage, handler acp.Handler) error 
 	case "plan":
 		update = readPlan(envelope.Update)
 	case "tool_call", "tool_call_update":
-		update = s.readToolUpdate(envelope.Update)
+		update = u.readToolUpdate(envelope.Update)
 	}
 	if update == nil {
 		return nil
@@ -240,7 +240,7 @@ func readPlan(raw json.RawMessage) *acp.Update {
 	return &acp.Update{Chunk: nil, Thought: nil, Plan: &acp.Plan{Entries: entries}, Tool: nil}
 }
 
-func (s *Session) readToolUpdate(raw json.RawMessage) *acp.Update {
+func (u *updates) readToolUpdate(raw json.RawMessage) *acp.Update {
 	var reported rawToolUpdate
 	if json.Unmarshal(raw, &reported) != nil || reported.ToolCallID == "" {
 		return nil
@@ -248,11 +248,11 @@ func (s *Session) readToolUpdate(raw json.RawMessage) *acp.Update {
 	name, arguments := reported.readServedTool()
 	switch {
 	case name != "":
-		s.names[reported.ToolCallID] = name
-	case s.names[reported.ToolCallID] != "":
-		name = s.names[reported.ToolCallID]
+		u.names[reported.ToolCallID] = name
+	case u.names[reported.ToolCallID] != "":
+		name = u.names[reported.ToolCallID]
 	default:
-		s.warnOfUnreadTool(&reported)
+		u.warnOfUnreadTool(&reported)
 	}
 	output := reported.RawOutput
 	if !isValue(output) {
@@ -271,7 +271,7 @@ func (s *Session) readToolUpdate(raw json.RawMessage) *acp.Update {
 	}}
 }
 
-func (s *Session) answerPermission(params json.RawMessage, handler acp.Handler) map[string]any {
+func (u *updates) answerPermission(sessionID string, params json.RawMessage, handler acp.Handler) map[string]any {
 	var request struct {
 		SessionID string        `json:"sessionId"`
 		ToolCall  rawToolUpdate `json:"toolCall"`
@@ -287,34 +287,47 @@ func (s *Session) answerPermission(params json.RawMessage, handler acp.Handler) 
 	for _, option := range request.Options {
 		options = append(options, permission.Option{ID: option.OptionID, Kind: option.Kind})
 	}
-	name := s.readPermissionTool(request.SessionID, &request.ToolCall)
-	isAllowed := handler != nil && request.SessionID == s.id && name != "" && handler.IsAllowed(name)
+	name := u.readPermissionTool(sessionID, request.SessionID, &request.ToolCall)
+	isAllowed := handler != nil && request.SessionID == sessionID && name != "" && handler.IsAllowed(name)
 	if option, isChosen := permission.ChooseOption(isAllowed, options); isChosen {
 		return selectOption(option)
 	}
 	return nil
 }
 
-func (s *Session) readPermissionTool(sessionID string, call *rawToolUpdate) string {
+func (u *updates) readPermissionTool(ownID, requestID string, call *rawToolUpdate) string {
 	name, _ := call.readServedTool()
 	if name == "" {
-		s.warnOfUnreadTool(call)
-		return s.names[call.ToolCallID]
+		u.warnOfUnreadTool(call)
+		return u.names[call.ToolCallID]
 	}
-	if sessionID == s.id && call.ToolCallID != "" {
-		s.names[call.ToolCallID] = name
+	if requestID == ownID && call.ToolCallID != "" {
+		u.names[call.ToolCallID] = name
 	}
 	return name
 }
 
-func (s *Session) warnOfUnreadTool(call *rawToolUpdate) {
-	if s.log == nil || s.isUnreadWarned || s.names[call.ToolCallID] != "" || !call.isNamingServer() {
+func (u *updates) warnOfUnreadTool(call *rawToolUpdate) {
+	if u.log == nil || u.isUnreadWarned || u.names[call.ToolCallID] != "" || !call.isNamingServer() {
 		return
 	}
-	s.isUnreadWarned = true
-	s.log.Warn("a tool call names numen but no numen tool is read from it", "agent", s.program, "meta", call.MetaKeys)
+	u.isUnreadWarned = true
+	u.log.Warn("a tool call names numen but no numen tool is read from it", "agent", u.program, "meta", call.MetaKeys)
 }
 
 func selectOption(option string) map[string]any {
 	return map[string]any{keyOutcome: map[string]any{keyOutcome: "selected", "optionId": option}}
+}
+
+// updates reads what the agent reports about a turn: the updates of its tool calls and the requests for
+// permission, and remembers the name each tool call was first reported under.
+type updates struct {
+	names          map[string]string
+	log            acp.Log
+	program        string
+	isUnreadWarned bool
+}
+
+func newUpdates(program string, log acp.Log) *updates {
+	return &updates{names: map[string]string{}, log: log, program: program, isUnreadWarned: false}
 }

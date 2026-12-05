@@ -254,11 +254,10 @@ func TestSetModelAndSetReasoning(t *testing.T) {
 			),
 		}
 		sess := &Session{
-			wire: &wire{transport: proc}, lifecycle: proc,
+			link: &wire{transport: proc}, lifecycle: proc, end: &endLatch{}, updates: newUpdates("agent", nil),
 			program: "agent",
 			id:      "s1",
 			choice:  choice{models: []acp.Model{{ID: "m1", Name: "One"}, {ID: "m2", Name: "Two"}}, current: "m1"},
-			names:   map[string]string{},
 		}
 
 		if err := sess.SetModel(t.Context(), ""); err != nil {
@@ -297,7 +296,7 @@ func TestSetModelAndSetReasoning(t *testing.T) {
 	})
 
 	t.Run("no models returns errNoModelChoice", func(t *testing.T) {
-		sess := &Session{wire: &wire{transport: &stubProcess{}}, lifecycle: &stubProcess{}, program: "agent", id: "s1", names: map[string]string{}}
+		sess := newSessionOn(&stubProcess{}, "s1")
 		err := sess.SetModel(t.Context(), "m1")
 		if !errors.Is(err, errNoModelChoice) {
 			t.Fatalf("got error %v, want wrapped %v", err, errNoModelChoice)
@@ -312,14 +311,13 @@ func TestSetModelAndSetReasoning(t *testing.T) {
 			),
 		}
 		sess := &Session{
-			wire: &wire{transport: proc}, lifecycle: proc,
+			link: &wire{transport: proc}, lifecycle: proc, end: &endLatch{}, updates: newUpdates("agent", nil),
 			program: "agent",
 			id:      "s1",
 			choice: choice{
 				thoughtOption: "thinking", thoughtCurrent: "medium",
 				thoughtLevels: []acp.Level{{Name: "medium", Title: "Medium"}, {Name: "high", Title: "High"}},
 			},
-			names: map[string]string{},
 		}
 
 		if err := sess.SetReasoning(t.Context(), ""); err != nil {
@@ -364,7 +362,7 @@ func TestPromptCloseAndStop(t *testing.T) {
 		proc := &stubProcess{
 			recvFn: makeLineQueue(`{"jsonrpc":"2.0","id":1,"result":"not-an-object"}`),
 		}
-		sess := &Session{wire: &wire{transport: proc}, lifecycle: proc, program: "agent", id: "s1", names: map[string]string{}}
+		sess := newSessionOn(proc, "s1")
 		_, err := sess.Prompt(t.Context(), []string{"hello"}, nil)
 		if err == nil || !strings.Contains(err.Error(), "read the end of the turn") {
 			t.Fatalf("got error %v, want decode error", err)
@@ -373,7 +371,7 @@ func TestPromptCloseAndStop(t *testing.T) {
 
 	t.Run("close skips session/close when id is empty", func(t *testing.T) {
 		proc := &stubProcess{}
-		sess := &Session{wire: &wire{transport: proc}, lifecycle: proc, program: "agent", canClose: true, id: "", names: map[string]string{}}
+		sess := withClose(newSessionOn(proc, ""))
 		if err := sess.Close(t.Context()); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -384,7 +382,7 @@ func TestPromptCloseAndStop(t *testing.T) {
 
 	t.Run("stop marks stopped and returns proc close error on repeat calls", func(t *testing.T) {
 		proc := &stubProcess{closeErr: errClose}
-		sess := &Session{wire: &wire{transport: proc}, lifecycle: proc, program: "agent", canClose: true, id: "s1", names: map[string]string{}}
+		sess := withClose(newSessionOn(proc, "s1"))
 
 		if err := sess.Stop(); !errors.Is(err, errClose) {
 			t.Fatalf("first Stop = %v, want %v", err, errClose)
@@ -410,7 +408,7 @@ func TestRPCCallErrorsRequestsAndCancellation(t *testing.T) {
 
 	t.Run("send error is wrapped", func(t *testing.T) {
 		proc := &stubProcess{sendErr: errSend}
-		sess := &Session{wire: &wire{transport: proc}, lifecycle: proc, program: "agent", id: "s1", names: map[string]string{}}
+		sess := newSessionOn(proc, "s1")
 		_, err := sess.call(t.Context(), methodPrompt, map[string]any{}, nil)
 		if !errors.Is(err, errSend) {
 			t.Fatalf("got error %v, want wrapped %v", err, errSend)
@@ -421,7 +419,7 @@ func TestRPCCallErrorsRequestsAndCancellation(t *testing.T) {
 		proc := &stubProcess{
 			recvFn: func() ([]byte, error) { return nil, errRecv },
 		}
-		sess := &Session{wire: &wire{transport: proc}, lifecycle: proc, program: "agent", id: "s1", names: map[string]string{}}
+		sess := newSessionOn(proc, "s1")
 		_, err := sess.call(t.Context(), methodPrompt, map[string]any{}, nil)
 		if !errors.Is(err, errRecv) {
 			t.Fatalf("got error %v, want wrapped %v", err, errRecv)
@@ -430,8 +428,8 @@ func TestRPCCallErrorsRequestsAndCancellation(t *testing.T) {
 
 	t.Run("send marshaling error returns error without sending", func(t *testing.T) {
 		proc := &stubProcess{}
-		sess := &Session{wire: &wire{transport: proc}, lifecycle: proc, program: "agent", id: "s1", names: map[string]string{}}
-		if err := sess.wire.send(rpcRequest{Params: make(chan int)}); err == nil {
+		sess := newSessionOn(proc, "s1")
+		if err := sess.link.send(rpcRequest{Params: make(chan int)}); err == nil {
 			t.Fatal("expected marshal error")
 		}
 		if proc.sentCount() != 0 {
@@ -448,7 +446,7 @@ func TestRPCCallErrorsRequestsAndCancellation(t *testing.T) {
 				`{"jsonrpc":"2.0","id":1,"result":{"stopReason":"end_turn"}}`,
 			),
 		}
-		sess := &Session{wire: &wire{transport: proc}, lifecycle: proc, program: "agent", id: "s1", names: map[string]string{}}
+		sess := newSessionOn(proc, "s1")
 		reason, err := sess.Prompt(t.Context(), []string{"hi"}, &stubHandler{})
 		if err != nil || reason != acp.StopEndTurn {
 			t.Fatalf("Prompt = (%q, %v), want (%q, nil)", reason, err, acp.StopEndTurn)
@@ -474,7 +472,7 @@ func TestRPCCallErrorsRequestsAndCancellation(t *testing.T) {
 
 	t.Run("answerRequest send failure wraps error", func(t *testing.T) {
 		proc := &stubProcess{sendErr: errSend}
-		sess := &Session{wire: &wire{transport: proc}, lifecycle: proc, program: "agent", id: "s1", names: map[string]string{}}
+		sess := newSessionOn(proc, "s1")
 		err := sess.answerRequest(rpcMessage{ID: json.RawMessage("1"), Method: "unknown/op"}, nil)
 		if !errors.Is(err, errSend) {
 			t.Fatalf("got error %v, want wrapped %v", err, errSend)
@@ -482,7 +480,7 @@ func TestRPCCallErrorsRequestsAndCancellation(t *testing.T) {
 	})
 
 	t.Run("handleMessage ignores non-empty method without id", func(t *testing.T) {
-		sess := &Session{wire: &wire{transport: &stubProcess{}}, lifecycle: &stubProcess{}, program: "agent", id: "s1", names: map[string]string{}}
+		sess := newSessionOn(&stubProcess{}, "s1")
 		isFinal, result, err := sess.handleMessage(rpcMessage{Method: "other/event"}, "", "m", nil)
 		if isFinal || result != nil || err != nil {
 			t.Fatalf("handleMessage = (%v, %s, %v), want (false, nil, nil)", isFinal, result, err)
@@ -504,7 +502,7 @@ func TestRPCCallErrorsRequestsAndCancellation(t *testing.T) {
 			<-cancelSent
 			return []byte(`{"jsonrpc":"2.0","id":1,"result":{"stopReason":"canceled"}}`), nil
 		}
-		sess := &Session{wire: &wire{transport: proc}, lifecycle: proc, timer: new(clocktest.Fake), program: "agent", id: "s1", names: map[string]string{}}
+		sess := &Session{end: &endLatch{}, updates: newUpdates("agent", nil), link: &wire{transport: proc}, lifecycle: proc, timer: new(clocktest.Fake), program: "agent", id: "s1"}
 		reason, err := sess.Prompt(ctx, []string{"hi"}, nil)
 		if err != nil || !reason.IsCanceled() {
 			t.Fatalf("Prompt = (%q, %v), want canceled reason", reason, err)
@@ -539,7 +537,7 @@ func TestRPCCallErrorsRequestsAndCancellation(t *testing.T) {
 			return nil, io.EOF
 		}
 		wrapProc := &hookCloseProcess{stubProcess: proc, onClose: func() { close(halted) }}
-		sess := &Session{wire: &wire{transport: wrapProc}, lifecycle: wrapProc, timer: timer, program: "agent", id: "s1", names: map[string]string{}}
+		sess := &Session{end: &endLatch{}, updates: newUpdates("agent", nil), link: &wire{transport: wrapProc}, lifecycle: wrapProc, timer: timer, program: "agent", id: "s1"}
 
 		_, err := sess.Prompt(ctx, []string{"hi"}, nil)
 		if !errors.Is(err, context.Canceled) {
@@ -566,7 +564,7 @@ func TestRPCCallErrorsRequestsAndCancellation(t *testing.T) {
 			return nil, io.EOF
 		}
 		wrapProc := &hookCloseProcess{stubProcess: proc, onClose: func() { close(halted) }}
-		sess := &Session{wire: &wire{transport: wrapProc}, lifecycle: wrapProc, program: "agent", id: "s1", names: map[string]string{}}
+		sess := &Session{end: &endLatch{}, updates: newUpdates("agent", nil), link: &wire{transport: wrapProc}, lifecycle: wrapProc, program: "agent", id: "s1"}
 
 		_, err := sess.Prompt(ctx, []string{"hi"}, nil)
 		if !errors.Is(err, context.Canceled) {
@@ -587,7 +585,7 @@ func TestRPCCallErrorsRequestsAndCancellation(t *testing.T) {
 			return nil, io.EOF
 		}
 		wrapProc := &hookCloseProcess{stubProcess: proc, onClose: func() { close(halted) }}
-		sess := &Session{wire: &wire{transport: wrapProc}, lifecycle: wrapProc, program: "agent", id: "s1", names: map[string]string{}}
+		sess := &Session{end: &endLatch{}, updates: newUpdates("agent", nil), link: &wire{transport: wrapProc}, lifecycle: wrapProc, program: "agent", id: "s1"}
 
 		_, err := sess.call(ctx, "initialize", map[string]any{}, nil)
 		if !errors.Is(err, context.Canceled) {
@@ -619,14 +617,14 @@ func TestReadErrorAndFailureMessage(t *testing.T) {
 	t.Run("getReadError prefers context error over EOF", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
-		sess := &Session{wire: &wire{transport: &stubProcess{stderr: "error: ignored"}}, lifecycle: &stubProcess{stderr: "error: ignored"}, program: "agent"}
+		sess := &Session{end: &endLatch{}, updates: newUpdates("agent", nil), link: &wire{transport: &stubProcess{stderr: "error: ignored"}}, lifecycle: &stubProcess{stderr: "error: ignored"}, program: "agent"}
 		if err := sess.getReadError(ctx, methodPrompt, io.EOF); !errors.Is(err, context.Canceled) {
 			t.Fatalf("got error %v, want context.Canceled", err)
 		}
 	})
 
 	t.Run("getReadError formats exit error on EOF", func(t *testing.T) {
-		sess := &Session{wire: &wire{transport: &stubProcess{stderr: "warn\nERROR: bad config\ntail"}}, lifecycle: &stubProcess{stderr: "warn\nERROR: bad config\ntail"}, program: "agent"}
+		sess := &Session{end: &endLatch{}, updates: newUpdates("agent", nil), link: &wire{transport: &stubProcess{stderr: "warn\nERROR: bad config\ntail"}}, lifecycle: &stubProcess{stderr: "warn\nERROR: bad config\ntail"}, program: "agent"}
 		err := sess.getReadError(t.Context(), methodPrompt, io.EOF)
 		if err == nil || err.Error() != "bad config" {
 			t.Fatalf("got error %v, want bad config", err)
@@ -695,4 +693,13 @@ func (s *startedTimer) StartTimer(d time.Duration) <-chan time.Time {
 	fired := s.Fake.StartTimer(d)
 	close(s.started)
 	return fired
+}
+
+func newSessionOn(proc *stubProcess, id string) *Session {
+	return &Session{link: &wire{transport: proc}, lifecycle: proc, program: "agent", id: id, updates: newUpdates("agent", nil), end: &endLatch{}}
+}
+
+func withClose(sess *Session) *Session {
+	sess.canClose = true
+	return sess
 }
