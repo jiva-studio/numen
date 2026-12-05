@@ -11,6 +11,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/speech"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/transcript"
+	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/transcriptjson"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/ports"
 )
 
@@ -48,6 +49,7 @@ func TestRequestsIsRunningShownVaultAndBackground(t *testing.T) {
 		func(id domain.VaultID) host.TextVersions { return texts.With(id) },
 		hosttest.NewQueue(),
 		func(context.Context) (ports.Recognizer, error) { return block, nil },
+		transcriptjson.Codec{},
 		func(string, error) {},
 	)
 	defer tr.Close()
@@ -129,6 +131,7 @@ func TestReportFinishAndYieldTurnErrors(t *testing.T) {
 		func(id domain.VaultID) host.TextVersions { return texts.With(id) },
 		q,
 		func(context.Context) (ports.Recognizer, error) { return nil, errors.New("unused") },
+		transcriptjson.Codec{},
 		func(what string, _ error) {
 			mu.Lock()
 			reported = append(reported, what)
@@ -164,7 +167,7 @@ func (f readFailFolder) Read(context.Context, string) ([]byte, error) {
 func TestAppendBatchReadError(t *testing.T) {
 	vault := hosttest.New("Lectures")
 	errRead := errors.New("read partial failed")
-	store := transcripts{store: readFailFolder{Folder: vault.Store(), readErr: errRead}}
+	store := transcripts{store: readFailFolder{Folder: vault.Store(), readErr: errRead}, format: transcriptjson.Codec{}}
 	err := store.appendBatch(t.Context(), "k1", []transcript.Cue{{Text: "hi", From: 0, To: 500}}, 500)
 	if !errors.Is(err, errRead) {
 		t.Errorf("appendBatch err = %v, want %v", err, errRead)

@@ -5,18 +5,18 @@ package settings
 // input, so where it cuts is part of the resulting words. Dependency is the id under which the
 // manifest declares its file.
 type SegmenterModel struct {
-	Name string `json:"name"`
-	Repo string `json:"from"`
-	Path string `json:"path"`
+	Name string
+	Repo string
+	Path string
 
-	Dependency string `json:"-"`
+	Dependency string
 
-	Threshold float32 `json:"threshold"`
-	Silence   int     `json:"silence"`
-	Pad       int     `json:"pad"`
-	Longest   int     `json:"longest"`
-	Shortest  int     `json:"shortest"`
-	Least     int     `json:"least"`
+	Threshold float32
+	Silence   int
+	Pad       int
+	Longest   int
+	Shortest  int
+	Least     int
 }
 
 func (s SegmenterModel) GetThreshold() float32 {

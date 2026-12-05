@@ -14,6 +14,8 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/speech"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/hostclient"
+	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/pendingjson"
+	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/transcriptjson"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/ports"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/usecase/feed"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/usecase/transcribe"
@@ -93,14 +95,16 @@ func newWire(t *testing.T) *wire {
 		func(id domain.VaultID) transcribe.Folder { return store.With(id) },
 		func(id domain.VaultID) host.TextVersions { return texts.With(id) },
 		w.queue,
-		func(context.Context) (ports.Recognizer, error) { return w.recognizer, nil }, func(string, error) {})
+		func(context.Context) (ports.Recognizer, error) { return w.recognizer, nil }, transcriptjson.Codec{}, func(string, error) {})
 	t.Cleanup(w.transcriber.Close)
 	requests := transcribe.NewRequests(w.transcriber, func(id domain.VaultID) transcribe.Vault { return vault.With(id) }, func(id domain.VaultID) host.TextVersions { return texts.With(id) })
 	registry, err := newTools(requests).buildRegistry()
 	if err != nil {
 		t.Fatal(err)
 	}
-	feeds := func(id domain.VaultID) feed.Vault { return feed.Vault{Feed: vault.With(id), Store: store.With(id)} }
+	feeds := func(id domain.VaultID) feed.Vault {
+		return feed.Vault{Feed: vault.With(id), Store: store.With(id), Pending: pendingjson.Codec{}}
+	}
 	commands, err := newCommands(w.transcriber)
 	if err != nil {
 		t.Fatal(err)

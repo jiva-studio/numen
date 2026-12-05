@@ -3,37 +3,37 @@ package settings
 // Config is what a user may change about transcription: which models, where they came from, how the speech in a file is found, and how much of the machine one recording may use.
 // A zero field takes its default, so a settings file naming one thing leaves the rest alone.
 type Config struct {
-	Runtime string `json:"runtime"`
+	Runtime string
 
-	Dir string `json:"dir"`
+	Dir string
 
-	ShouldDownload bool `json:"download"`
+	ShouldDownload bool
 
-	Threads int `json:"threads"`
+	Threads int
 
-	Workers     int    `json:"-"`
-	Provider    string `json:"-"`
-	ThreadLimit int    `json:"-"`
+	Workers     int
+	Provider    string
+	ThreadLimit int
 
-	Model     ParakeetModel  `json:"model"`
-	Segmenter SegmenterModel `json:"segmenter"`
+	Model     ParakeetModel
+	Segmenter SegmenterModel
 
-	ReportProgress func(what string, done, total int64) `json:"-"`
+	ReportProgress func(what string, done, total int64)
 }
 
 // ParakeetModel turns speech into words. It is exported as three graphs and the
 // pieces they write, and all four are one model: three graphs from two exports
 // answer with nothing anybody can read.
 type ParakeetModel struct {
-	Name string `json:"name"`
-	Repo string `json:"from"`
+	Name string
+	Repo string
 
-	Encoder string `json:"encoder"`
-	Decoder string `json:"decoder"`
-	Joiner  string `json:"joiner"`
-	Tokens  string `json:"tokens"`
+	Encoder string
+	Decoder string
+	Joiner  string
+	Tokens  string
 
-	Dependencies ParakeetFiles `json:"-"`
+	Dependencies ParakeetFiles
 }
 
 // ParakeetFiles are the ids under which the manifest declares the files of a speech model.

@@ -5,6 +5,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/transcript"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/ports"
 )
 
@@ -24,6 +25,14 @@ type activeVaultProvider interface {
 type Folder interface {
 	host.StoreWriter
 	Read(ctx context.Context, name string) ([]byte, error)
+}
+
+// TextFormat is the state of a transcription that has not ended and the selector of a segment of its text.
+type TextFormat interface {
+	ParseState(raw []byte) (transcript.State, error)
+	EncodeState(state transcript.State) ([]byte, error)
+	// EncodeSelector returns the selector of the span between two milliseconds of the recording.
+	EncodeSelector(from, to int) (domain.Selector, error)
 }
 
 // Vault is what a request checks of a vault: that the file named is there.

@@ -6,27 +6,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/transcript"
 )
 
-func TestStateSurvivesEncoding(t *testing.T) {
-	want := transcript.State{MS: 61000, Size: 2048, Failure: "the model crashed"}
-	raw, err := want.Encode()
-	if err != nil {
-		t.Fatal(err)
-	}
-	got, err := transcript.ParseState(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got != want {
-		t.Fatalf("got %+v, want %+v", got, want)
-	}
-}
-
-func TestParseStateRefusesInvalidJSON(t *testing.T) {
-	if _, err := transcript.ParseState([]byte("{broken")); err == nil {
-		t.Fatal("ParseState accepted invalid JSON")
-	}
-}
-
 func TestStateHasProgress(t *testing.T) {
 	cases := []struct {
 		state transcript.State

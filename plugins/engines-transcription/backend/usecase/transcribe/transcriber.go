@@ -40,13 +40,13 @@ type Transcriber struct {
 // NewTranscriber is the transcriber over what the host gives the plugin. report receives the
 // failures of the background work.
 func NewTranscriber(
-	files Files, stores func(domain.VaultID) Folder, texts func(domain.VaultID) host.TextVersions, queue host.Queue, engines Engines,
+	files Files, stores func(domain.VaultID) Folder, texts func(domain.VaultID) host.TextVersions, queue host.Queue, engines Engines, format TextFormat,
 	report func(what string, err error),
 ) *Transcriber {
 	registry := runs.NewRegistry()
 	return &Transcriber{
 		files: files, queue: queue, report: report, runs: registry,
-		transcription: &transcription{getFolder: stores, getTexts: texts, queue: queue, engines: engines, report: report, runs: registry},
+		transcription: &transcription{getFolder: stores, getTexts: texts, queue: queue, engines: engines, format: format, report: report, runs: registry},
 	}
 }
 

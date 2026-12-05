@@ -14,6 +14,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/speech"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/transcript"
+	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/transcriptjson"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/ports"
 )
 
@@ -178,7 +179,7 @@ func newRequestFixtureWithFiles(t *testing.T, wrap func(Files) Files) *requestFi
 	}
 	s.blocking = &blockingModel{heardModel: s.model, startCh: make(chan struct{}), release: make(chan struct{})}
 	s.transcriber = NewTranscriber(wrap(vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }}), storesOf(s.store), textsOf(s.texts), s.finishing,
-		func(context.Context) (ports.Recognizer, error) { return s.blocking, nil }, func(what string, _ error) {
+		func(context.Context) (ports.Recognizer, error) { return s.blocking, nil }, transcriptjson.Codec{}, func(what string, _ error) {
 			s.reportedMu.Lock()
 			s.reported = append(s.reported, what)
 			s.reportedMu.Unlock()
@@ -335,7 +336,7 @@ func (s *requestFixture) putTranscript(t *testing.T, isWhole bool) domain.TextVe
 	t.Helper()
 	fileHash := domain.HashContent([]byte(lectureSound))
 	key := getTranscriptionKey(fileHash)
-	transcriptStore := transcripts{store: s.store}
+	transcriptStore := transcripts{store: s.store, format: transcriptjson.Codec{}}
 	cues := []transcript.Cue{{Text: "heard before", From: 0, To: 1000}}
 	if err := transcriptStore.appendBatch(t.Context(), key, cues, 1000); err != nil {
 		t.Fatal(err)
@@ -763,7 +764,7 @@ func (s *requestFixture) countReads(t *testing.T) *readCounts {
 	counts := &readCounts{}
 	s.transcriber = NewTranscriber(countingFiles{files: vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }}, counts: counts},
 		func(id domain.VaultID) Folder { return countingStore{Folder: s.store.With(id), counts: counts} }, textsOf(s.texts), s.finishing,
-		func(context.Context) (ports.Recognizer, error) { return s.blocking, nil }, noReport)
+		func(context.Context) (ports.Recognizer, error) { return s.blocking, nil }, transcriptjson.Codec{}, noReport)
 	t.Cleanup(s.transcriber.Close)
 	counted := countingVault{Vault: s.vault, counts: counts}
 	s.requests = NewRequests(s.transcriber, func(id domain.VaultID) Vault { return counted.With(id) }, textsOf(s.texts))
@@ -883,7 +884,7 @@ func TestRequestAndStartErrorBranches(t *testing.T) {
 		func(domain.VaultID) host.TextVersions { return ft },
 		s.queue,
 		func(context.Context) (ports.Recognizer, error) { return s.model, nil },
-		noReport,
+		transcriptjson.Codec{}, noReport,
 	)
 	reqListErr := NewRequests(trListErr, func(id domain.VaultID) Vault { return s.vault.With(id) }, func(domain.VaultID) host.TextVersions { return ft })
 	if _, err := reqListErr.Create(ctx, "Lectures", lecture); !errors.Is(err, errBoom) {
@@ -897,7 +898,7 @@ func TestRequestAndStartErrorBranches(t *testing.T) {
 		textsOf(s.texts),
 		s.queue,
 		func(context.Context) (ports.Recognizer, error) { return s.model, nil },
-		noReport,
+		transcriptjson.Codec{}, noReport,
 	)
 	if started, err := trVaultErr.Start(ctx, "", lecture); started || !errors.Is(err, errBoom) {
 		t.Fatalf("expected Start with active vault error to return (false, errBoom), got (%v, %v)", started, err)
