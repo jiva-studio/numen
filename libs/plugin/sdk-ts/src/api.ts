@@ -20,14 +20,12 @@ export const UNAVAILABLE = 'unavailable'
 
 const waitFor = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** Whether a result is a failure to ask again: the method was unavailable and the caller has not given up. */
 const isBusy = (result: Result<unknown, ApiError>, signal: AbortSignal | undefined): boolean =>
   !result.ok && result.error.code === UNAVAILABLE && !signal?.aborted
 
 interface ApiOptions {
   readonly origin?: string
   readonly fetch?: typeof fetch
-  /** Waits the given milliseconds before a retry; a test supplies its own clock. */
   readonly wait?: (ms: number) => Promise<void>
 }
 
