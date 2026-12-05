@@ -7,6 +7,7 @@
  * the parts stay here and the string goes everywhere else.
  */
 import { Code, type ConnectError } from '@connectrpc/connect'
+import { BUSY_RETRY_DELAY_MS, MAX_BUSY_RETRIES } from '../busy'
 
 /**
  * The file an answer came out of: where it is, how large it was, when it changed and, where the answer
@@ -60,12 +61,6 @@ export const getBytesQuery = (file: string): string => {
   const stat = parseFingerprint(file)
   return `size=${stat.size}&mtime=${stat.mtime}`
 }
-
-/** How often a document that is busy is waited out before it errors. */
-const MAX_BUSY_RETRIES = 3
-
-/** How long the window waits before asking a busy document again. */
-const BUSY_RETRY_DELAY_MS = 1000
 
 /**
  * Retries a call while the application reports that the document is busy: a
