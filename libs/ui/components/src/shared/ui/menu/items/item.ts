@@ -15,6 +15,7 @@ export interface MenuItem {
   readonly text: string
   readonly detail?: string
   readonly isDisabled?: boolean
+  readonly isDanger?: boolean
   readonly group?: string
   readonly children?: readonly MenuItem[]
   readonly component?: Component

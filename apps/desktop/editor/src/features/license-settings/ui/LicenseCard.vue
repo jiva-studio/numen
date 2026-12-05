@@ -4,7 +4,7 @@
  * declare it and what each plugin unlocks, the key input (or masked hint when activated), and the
  * contextual Buy, Activate or Deactivate action.
  */
-import { Button } from '@numen/ui'
+import { Button, IslandCard } from '@numen/ui'
 import type { LicenseInfo } from '@/entities/license'
 import type { Result } from '@numen/result'
 import { useLicenseCard } from '../model/useLicensesPage'
@@ -43,11 +43,10 @@ function onDeactivate(): void {
 </script>
 
 <template>
-  <section class="settings-card license-card" :aria-label="displayTitle">
-    <div class="license-card__header">
-      <h3 class="license-card__title">{{ displayTitle }}</h3>
+  <IslandCard class="license-card" :title="displayTitle" :aria-label="displayTitle">
+    <template #aside>
       <span
-        class="license-card__badge"
+        class="settings-badge license-card__badge"
         :class="{
           'license-card__badge--active': license.status === 'active',
           'license-card__badge--warn':
@@ -56,7 +55,7 @@ function onDeactivate(): void {
       >
         {{ statusText }}
       </span>
-    </div>
+    </template>
 
     <ul v-if="contributors.length > 0" class="license-card__contributors">
       <li
@@ -125,40 +124,15 @@ function onDeactivate(): void {
     <p v-if="problem !== ''" role="alert" class="license-card__problem">
       {{ problem }}
     </p>
-  </section>
+  </IslandCard>
 </template>
 
 <style scoped>
-.license-card {
+.license-card :deep(.island-card__body) {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  padding: var(--settings-card-pad);
-}
-
-.license-card__header {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.license-card__title {
-  margin: 0;
-  font-size: var(--numen-text-2);
-  font-weight: 600;
-  color: var(--numen-ink);
-}
-
-.license-card__badge {
-  margin-inline-start: auto;
-  padding: 0.125rem 0.5rem;
-  border-radius: var(--numen-radius-tight);
-  background-color: var(--numen-bubble-bg);
-  color: var(--numen-hushed);
-  font-size: var(--numen-text-1);
-  font-weight: 500;
-  white-space: nowrap;
+  padding-block: calc(var(--numen-card-inset) + var(--settings-row-pad));
 }
 
 .license-card__badge--active {

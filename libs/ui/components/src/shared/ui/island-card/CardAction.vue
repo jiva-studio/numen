@@ -28,6 +28,7 @@ function getTip(): string {
     class="card-action"
     :class="{
       'card-action--primary': isPrimary,
+      'card-action--danger': isDanger,
       'card-action--secondary': isSecondary,
       'card-action--more': isMore,
       'card-action--kept': isLabelKept,
@@ -96,6 +97,11 @@ function getTip(): string {
 
 .card-action--primary:hover {
   color: color-mix(in oklab, var(--numen-accent), var(--numen-ink) 25%);
+}
+
+.card-action--danger:hover,
+.card-action--danger:focus-visible {
+  color: var(--numen-alarm);
 }
 
 .card-action:focus {
