@@ -267,13 +267,27 @@ func buildDict(pairs ...any) (map[string]any, error) {
 	return out, nil
 }
 
-var yamlEscapes = map[rune]string{'"': `\"`, '\\': `\\`, '\n': `\n`, '\r': `\r`, '\t': `\t`}
+func getYAMLEscape(r rune) (string, bool) {
+	switch r {
+	case '"':
+		return `\"`, true
+	case '\\':
+		return `\\`, true
+	case '\n':
+		return `\n`, true
+	case '\r':
+		return `\r`, true
+	case '\t':
+		return `\t`, true
+	}
+	return "", false
+}
 
 func quoteYAML(text string) string {
 	var out strings.Builder
 	out.WriteByte('"')
 	for _, r := range text {
-		if escape, ok := yamlEscapes[r]; ok {
+		if escape, ok := getYAMLEscape(r); ok {
 			out.WriteString(escape)
 		} else if isYAMLUnprintable(r) {
 			fmt.Fprintf(&out, `\u%04X`, r)
