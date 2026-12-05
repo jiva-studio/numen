@@ -41,10 +41,20 @@ function onZoom(by: number) {
 <template>
   <div class="pdf">
     <div class="pdf__bar">
-      <button type="button" class="pdf__action" :aria-label="words.previousPage" @click="onGo(page - 1)">
+      <button
+        type="button"
+        class="pdf__action"
+        :aria-label="words.previousPage"
+        @click="onGo(page - 1)"
+      >
         <ChevronLeft class="pdf__icon" />
       </button>
-      <button type="button" class="pdf__action" :aria-label="words.nextPage" @click="onGo(page + 1)">
+      <button
+        type="button"
+        class="pdf__action"
+        :aria-label="words.nextPage"
+        @click="onGo(page + 1)"
+      >
         <ChevronRight class="pdf__icon" />
       </button>
       <input
@@ -55,10 +65,20 @@ function onZoom(by: number) {
         @change="onTypePage"
       />
       <span class="pdf__count">/ {{ doc.leaves }}</span>
-      <button type="button" class="pdf__action" :aria-label="words.zoomOut" @click="onZoom(-ZOOM_STEP)">
+      <button
+        type="button"
+        class="pdf__action"
+        :aria-label="words.zoomOut"
+        @click="onZoom(-ZOOM_STEP)"
+      >
         <Minus class="pdf__icon" />
       </button>
-      <button type="button" class="pdf__action" :aria-label="words.zoomIn" @click="onZoom(ZOOM_STEP)">
+      <button
+        type="button"
+        class="pdf__action"
+        :aria-label="words.zoomIn"
+        @click="onZoom(ZOOM_STEP)"
+      >
         <Plus class="pdf__icon" />
       </button>
     </div>

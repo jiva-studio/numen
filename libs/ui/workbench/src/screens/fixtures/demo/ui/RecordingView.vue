@@ -26,7 +26,12 @@ usePlayerLoad(() => props.player, LECTURE_MEDIA_URL)
 <template>
   <div class="recording">
     <div class="recording__bar">
-      <button type="button" class="recording__action" :aria-label="words.play" @click="player.toggle()">
+      <button
+        type="button"
+        class="recording__action"
+        :aria-label="words.play"
+        @click="player.toggle()"
+      >
         <Pause v-if="player.isPlaying.value" class="recording__icon" />
         <Play v-else class="recording__icon" />
       </button>
