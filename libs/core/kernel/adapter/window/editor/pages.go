@@ -11,6 +11,7 @@ import (
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/localendpoint"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/windowlifecycle"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/csp"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
 
@@ -22,7 +23,7 @@ var pages embed.FS
 
 // errShut is returned for a request to a window that has been shut; the window
 // answers no further requests.
-var errShut = wire.ErrShut
+var errShut = windowlifecycle.ErrShut
 
 // CreatePagesHandler is the interface itself, built by `make interface` and embedded in the
 // binary. A binary built without it reports an error.
@@ -61,12 +62,12 @@ const AllPluginServices = "plugins"
 // pageSet is what answers the requests that reach a window: the routes of its
 // services and the services beside them.
 type pageSet struct {
-	window       *PageAccess
-	routes       []Route
-	themes       numenv1connect.ThemeServiceHandler
-	plugins      PluginServices
-	getPluginDir func(id string) (string, bool)
-	assets       *file.OpenVaultFile
+	window  *PageAccess
+	routes  []Route
+	themes  numenv1connect.ThemeServiceHandler
+	plugins PluginServices
+	dirs    PluginDirs
+	assets  *file.OpenVaultFile
 }
 
 // NewHandler puts the services in front of the pages, so a window and a browser
@@ -153,6 +154,13 @@ func (s pageSet) serveAdjacent(w http.ResponseWriter, r *http.Request, isWhole b
 		}
 		defer s.window.Gate.FinishQuestion()
 		s.servePluginRoute(w, r, isWhole)
+	case strings.HasPrefix(r.URL.Path, wire.PluginPictureRoute):
+		if !s.window.Gate.BeginQuestion() {
+			http.Error(w, errShut.Error(), http.StatusServiceUnavailable)
+			return
+		}
+		defer s.window.Gate.FinishQuestion()
+		wire.ServePluginPicture(w, r, s.getInstalledDir())
 	case isWhole && strings.HasPrefix(r.URL.Path, assetsRoute):
 		if !s.window.Gate.BeginQuestion() {
 			http.Error(w, errShut.Error(), http.StatusServiceUnavailable)
@@ -202,8 +210,22 @@ func (s pageSet) serveVaultAsset(w http.ResponseWriter, r *http.Request, unescap
 	return true
 }
 
+func (s pageSet) getEnabledDir() func(id string) (string, bool) {
+	if s.dirs == nil {
+		return nil
+	}
+	return s.dirs.GetEnabledDir
+}
+
+func (s pageSet) getInstalledDir() func(id string) (string, bool) {
+	if s.dirs == nil {
+		return nil
+	}
+	return s.dirs.GetInstalledDir
+}
+
 func (s pageSet) servePluginRoute(w http.ResponseWriter, r *http.Request, isWhole bool) {
-	if wire.ServePluginFile(w, r, s.getPluginDir) {
+	if wire.ServePluginFile(w, r, s.getEnabledDir()) {
 		return
 	}
 	if !isWhole || s.plugins == nil {

@@ -14,8 +14,8 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/watchstream"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/tablinks"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
@@ -166,7 +166,7 @@ func (h *Handler) WatchFocus(
 	tabIDs, stopTabIDs := h.focus.SubscribeTabIDs()
 	defer stopTabIDs()
 
-	return wire.RunWatch(ctx, out, wire.ResendInterval, nil, func(ctx context.Context, send func(*v1.WatchFocusResponse) error) error {
+	return watchstream.RunWatch(ctx, out, watchstream.ResendInterval, nil, func(ctx context.Context, send func(*v1.WatchFocusResponse) error) error {
 		return sendFocus(ctx, places, tabIDs, send)
 	})
 }

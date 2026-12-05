@@ -58,17 +58,12 @@ function onChoose(): void {
     :aria-haspopup="hasMenu ? 'menu' : undefined"
     @contextmenu="onContextMenu"
   >
-    <NavigationRow
-      category="device"
-      is-static
-      :name="device.name"
-      :detail="words.deviceLinked(date)"
-    >
+    <NavigationRow is-static :name="device.name" :detail="words.deviceLinked(date)">
       <template #name-suffix>
-        <span v-if="device.isThis" class="device-row__badge">{{ words.deviceThis }}</span>
+        <span v-if="device.isThis" class="settings-badge">{{ words.deviceThis }}</span>
       </template>
       <template #trail>
-        <Fingerprint class="device-row__fingerprint" :value="device.fingerprint" />
+        <Fingerprint class="device-row__fingerprint" :value="device.fingerprint" is-short />
       </template>
     </NavigationRow>
     <Menu
@@ -90,16 +85,7 @@ function onChoose(): void {
 
 <style scoped>
 .device-row__fingerprint {
-  flex: 0 1 auto;
-  min-inline-size: 8rem;
-  font-size: var(--numen-text-2);
-  color: var(--numen-ink);
-  letter-spacing: 0.02em;
-}
-
-.device-row__badge {
+  flex: none;
   color: var(--numen-hushed);
-  font-size: var(--numen-text-2);
-  white-space: nowrap;
 }
 </style>

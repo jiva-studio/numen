@@ -217,6 +217,7 @@ export const activate = (plugin: PluginContext, host: HostServices): void => {
     flags,
     timer: GLOBAL_TIMER,
     getVaultIds: () => host.vault.vaults?.getState().vaults.map((one) => one.id) ?? [],
+    onIdentityChange: () => host.events.emitVaultChange({}),
   })
   registerSync(plugin, host, flagSync.refresh)
   registerUnsync(plugin, host, { vaults: vaultsClient, shareInbox: sharing?.shareInbox })

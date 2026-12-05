@@ -15,3 +15,10 @@ export function splitFingerprint(value: string): FingerprintParts {
     tail: ` ${groups.slice(-TAIL_GROUPS).join(' ')}`,
   }
 }
+
+/** The first and the last group of a value with an ellipsis between them; a value of two groups or fewer stays whole. */
+export function getShortFingerprint(value: string): string {
+  const groups = value.trim().split(/\s+/).filter(Boolean)
+  if (groups.length <= 2) return groups.join(' ')
+  return `${groups[0]} … ${groups[groups.length - 1]}`
+}

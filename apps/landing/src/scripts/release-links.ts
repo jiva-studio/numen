@@ -1,4 +1,4 @@
-import { getShelfBase, type Shelf as Channel } from '../components/page/site'
+import { FEEDS, type Shelf as Channel } from '../components/page/site'
 import { EN } from './i18n-en'
 
 interface Shelf {
@@ -16,8 +16,7 @@ function fetchShelf(channel: Channel): Promise<Shelf | null> {
   if (known) return known
   const answer = (async () => {
     try {
-      const base = getShelfBase(import.meta.env.PUBLIC_NUMEN_DOWNLOADS_BASE, channel)
-      const reply = await fetch(new URL('latest.json', `${base}/`), { cache: 'no-cache' })
+      const reply = await fetch(FEEDS[channel], { cache: 'no-cache' })
       return reply.ok ? ((await reply.json()) as Shelf) : null
     } catch {
       return null

@@ -1,6 +1,7 @@
 /**
  * Which plugins the macOS application carries: the selection must equal the plugins the index lists
- * for the target, whatever a plugin ships (a backend, a frontend, or only contributions).
+ * for the target, whatever a plugin ships (a backend, a frontend, or only contributions), and every
+ * plugin folder keeps the README and the screenshots its About tab draws.
  */
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -140,6 +141,77 @@ test('the check fails and names a plugin the application does not hold', () => {
     } finally {
       rmSync(app, { recursive: true, force: true })
     }
+  })
+})
+
+const withApp = (folders, check) => {
+  const app = mkdtempSync(join(tmpdir(), 'bundle-app-'))
+  try {
+    for (const [path, content] of Object.entries(folders)) {
+      mkdirSync(dirname(join(app, path)), { recursive: true })
+      writeFileSync(join(app, path), content)
+    }
+    check(app)
+  } finally {
+    rmSync(app, { recursive: true, force: true })
+  }
+}
+
+const withAbout = {
+  ...fixture,
+  'with-dist/README.md': '# Frontend',
+  'with-dist/screenshots/main-light.webp': 'x',
+  'with-dist/screenshots/main-dark.webp': 'x',
+}
+
+const bundledWithout = (skipped) => ({
+  'only-contributions/manifest.json': '{}',
+  'with-bin/manifest.json': '{}',
+  'with-dist/manifest.json': '{}',
+  ...Object.fromEntries(
+    ['README.md', 'screenshots/main-light.webp', 'screenshots/main-dark.webp']
+      .filter((path) => !path.startsWith(skipped))
+      .map((path) => [`with-dist/${path}`, 'x']),
+  ),
+})
+
+test('the check passes when the application holds the README and the screenshots of a plugin', () => {
+  withTree(withAbout, (root) => {
+    withApp(bundledWithout('none'), (app) => {
+      const result = runSelect(['--target', EDITOR, '--plugins', root, '--verify', app])
+      assert.equal(result.status, 0, result.stderr)
+    })
+  })
+})
+
+test('the check fails and names the README a plugin holds when the application lacks it', () => {
+  withTree(withAbout, (root) => {
+    withApp(bundledWithout('README.md'), (app) => {
+      const result = runSelect(['--target', EDITOR, '--plugins', root, '--verify', app])
+      assert.notEqual(result.status, 0)
+      assert.match(result.stderr, /with-dist\/README\.md/)
+      assert.doesNotMatch(result.stderr, /screenshots/)
+    })
+  })
+})
+
+test('the check fails and names the screenshots a plugin holds when the application lacks them', () => {
+  withTree(withAbout, (root) => {
+    withApp(bundledWithout('screenshots'), (app) => {
+      const result = runSelect(['--target', EDITOR, '--plugins', root, '--verify', app])
+      assert.notEqual(result.status, 0)
+      assert.match(result.stderr, /with-dist\/screenshots/)
+      assert.doesNotMatch(result.stderr, /README/)
+    })
+  })
+})
+
+test('the check asks for no README of a plugin that has none', () => {
+  withTree(fixture, (root) => {
+    withApp(bundledWithout('none'), (app) => {
+      const result = runSelect(['--target', EDITOR, '--plugins', root, '--verify', app])
+      assert.equal(result.status, 0, result.stderr)
+    })
   })
 })
 
