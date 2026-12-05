@@ -22,10 +22,6 @@ const { layout } = windowTabs.panes
 const { detachTab } = tabParts.moves
 const { getTabIcon } = tabParts.openTabs
 
-const getTabPane = (id: string) => {
-  const open = windowTabs.tabs.getTab(id)
-  return open ? { pane: open.kind.pane, state: open.state } : undefined
-}
 const { isReady: isLayoutReady } = tabParts.layout
 const { openCurrentVault } = tabParts
 const { commands, search } = palettes.palette
@@ -35,6 +31,11 @@ const { pluginWays } = palettes.pluginPalette
 const { windowEdge } = views
 const { vaultList } = vault.vaults
 const { failure: bootstrapFailure, retry: retryBootstrap } = bootstrap
+
+const getTabPane = (id: string) => {
+  const open = windowTabs.tabs.getTab(id)
+  return open ? { pane: open.kind.pane, state: open.state } : undefined
+}
 </script>
 
 <template>
