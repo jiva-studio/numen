@@ -47,6 +47,8 @@ func newBlockingRecognizer() *blockingRecognizer {
 	}
 }
 
+func (b *blockingRecognizer) Close() error { return nil }
+
 func (b *blockingRecognizer) GetRecognitionModel() scan.Model {
 	return scan.Model{Layout: "layout", Recognizer: "lines", DPI: 72, From: "test"}
 }

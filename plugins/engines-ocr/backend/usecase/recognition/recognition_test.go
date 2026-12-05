@@ -64,6 +64,8 @@ type pages struct {
 	onRecognize func()
 }
 
+func (p *pages) Close() error { return nil }
+
 func (p *pages) GetRecognitionModel() scan.Model {
 	return scan.Model{Layout: "layout", Recognizer: "lines", DPI: 72, From: "a test"}
 }

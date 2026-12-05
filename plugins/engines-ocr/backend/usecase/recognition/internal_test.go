@@ -52,6 +52,8 @@ type stubRecognizer struct {
 	fn     func(ctx context.Context, page image.Image) ([]scan.Block, error)
 }
 
+func (s *stubRecognizer) Close() error { return nil }
+
 func (s *stubRecognizer) GetRecognitionModel() scan.Model {
 	return scan.Model{Layout: "layout", Recognizer: "rec", DPI: 72, From: "stub"}
 }
