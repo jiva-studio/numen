@@ -67,7 +67,7 @@ func (h *Holder) GetEngine(ctx context.Context) (ports.Recognizer, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &held{engine: l.engine, release: sync.OnceFunc(func() { h.release(l) })}, nil
+	return &leaseRecognizer{engine: l.engine, release: sync.OnceFunc(func() { h.release(l) })}, nil
 }
 
 // Close closes the open recognizer, or leaves it to the last page being read on it.
@@ -132,18 +132,18 @@ func (h *Holder) retireLocked() error {
 	return l.engine.Close()
 }
 
-type held struct {
+type leaseRecognizer struct {
 	engine  Recognizer
 	release func()
 }
 
-func (r *held) GetRecognitionModel() scan.Model { return r.engine.GetRecognitionModel() }
+func (r *leaseRecognizer) GetRecognitionModel() scan.Model { return r.engine.GetRecognitionModel() }
 
-func (r *held) Recognize(ctx context.Context, page image.Image) ([]scan.Block, error) {
+func (r *leaseRecognizer) Recognize(ctx context.Context, page image.Image) ([]scan.Block, error) {
 	return r.engine.Recognize(ctx, page)
 }
 
-func (r *held) Close() error {
+func (r *leaseRecognizer) Close() error {
 	r.release()
 	return nil
 }
