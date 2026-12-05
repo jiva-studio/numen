@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { VaultEntry } from '@numen/plugin-sdk'
+import { ReportedError, type VaultEntry } from '@numen/plugin-sdk'
 import { parseMasks } from '../lib/masks'
 import { createTemplateList, TemplateListError, type TemplateFiles } from './createTemplateList'
 
@@ -176,7 +176,7 @@ describe('the template list', () => {
     const { files } = createVault({
       '': [folder('Templates')],
       Templates: [note('Templates/Plan.md'), folder('Templates/Broken')],
-      'Templates/Broken': new Error('access denied'),
+      'Templates/Broken': new ReportedError('access denied'),
     })
 
     await expect(listWith(files, 'Templates/**')).rejects.toThrow(TemplateListError)
