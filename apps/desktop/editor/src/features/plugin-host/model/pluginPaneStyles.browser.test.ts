@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { EditorView, highlightActiveLine } from '@codemirror/view'
 import { createApp, defineComponent, h, nextTick, onMounted, ref, type App } from 'vue'
 import {
   createPluginHost,
@@ -12,9 +13,7 @@ import {
   NO_WORK,
   type AnyTabKind,
 } from '@numen/plugin-loader'
-import { EDITOR_MODULES } from '@numen/plugin-loader/editor-modules'
 
-const { EditorView, highlightActiveLine } = await EDITOR_MODULES['@codemirror/view']()
 
 const READING_FONT = 'Georgia, serif'
 
