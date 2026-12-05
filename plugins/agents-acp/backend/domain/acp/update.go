@@ -2,6 +2,8 @@ package acp
 
 import (
 	"encoding/json"
+	"maps"
+	"slices"
 	"strings"
 )
 
@@ -91,6 +93,8 @@ type rawToolUpdate struct {
 	Content            []rawContent    `json:"content"`
 	ClaudeCodeToolName string          `json:"-"`
 	MetaToolName       string          `json:"-"`
+	MetaKeys           []string        `json:"-"`
+	IsMetaNamingServer bool            `json:"-"`
 }
 
 // rawContent is one entry of the content of a tool call; the client reads the entries of the type diff.
@@ -132,6 +136,11 @@ func (r *rawToolUpdate) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(meta, &named); err != nil {
 		return err
 	}
+	var metaKeys map[string]json.RawMessage
+	if isDecoded(meta, &metaKeys) {
+		r.MetaKeys = slices.Sorted(maps.Keys(metaKeys))
+	}
+	r.IsMetaNamingServer = hasServerName(string(meta))
 	r.ClaudeCodeToolName = named.ClaudeCode.ToolName
 	if name, isServed := cutServerPrefix(named.ToolName); isServed {
 		r.MetaToolName = name
@@ -185,6 +194,14 @@ func (r *rawToolUpdate) readServedTool() (string, json.RawMessage) {
 		}
 	}
 	return "", arguments
+}
+
+func (r *rawToolUpdate) isNamingServer() bool {
+	return r.IsMetaNamingServer || (r.Title != nil && hasServerName(*r.Title)) || (r.Name != nil && hasServerName(*r.Name))
+}
+
+func hasServerName(text string) bool {
+	return strings.Contains(strings.ToLower(text), ServerName)
 }
 
 func cutServerPrefix(name string) (string, bool) {
@@ -277,6 +294,8 @@ func (s *Session) readToolUpdate(raw json.RawMessage) *Update {
 	name, arguments := reported.readServedTool()
 	if name != "" {
 		s.names[reported.ToolCallID] = name
+	} else {
+		s.warnOfUnreadTool(&reported)
 	}
 	output := reported.RawOutput
 	if !isValue(output) {
@@ -315,6 +334,7 @@ func (s *Session) answerPermission(params json.RawMessage, handler Handler) map[
 	}
 	name, _ := request.ToolCall.readServedTool()
 	if name == "" {
+		s.warnOfUnreadTool(&request.ToolCall)
 		name = s.names[request.ToolCall.ToolCallID]
 	}
 	if handler != nil && request.SessionID == s.id && name != "" && handler.IsAllowed(name) {
@@ -328,6 +348,14 @@ func (s *Session) answerPermission(params json.RawMessage, handler Handler) map[
 		}
 	}
 	return nil
+}
+
+func (s *Session) warnOfUnreadTool(call *rawToolUpdate) {
+	if s.log == nil || s.isUnreadWarned || s.names[call.ToolCallID] != "" || !call.isNamingServer() {
+		return
+	}
+	s.isUnreadWarned = true
+	s.log.Warn("a tool call names numen but no numen tool is read from it", "agent", s.program, "meta", call.MetaKeys)
 }
 
 func selectOption(option string) map[string]any {

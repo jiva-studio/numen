@@ -74,10 +74,17 @@ type Server struct {
 	Token string
 }
 
-// Start is what a session is opened with: the command of the program and the MCP servers of the session.
+// Log receives the warnings of a session.
+type Log interface {
+	Warn(message string, args ...any)
+}
+
+// Start is what a session is opened with: the command of the program, the MCP servers of the session and the
+// log of its warnings. Without a log, the session writes no warning.
 type Start struct {
 	Command []string
 	Servers []Server
+	Log     Log
 }
 
 // Handler receives the updates of a turn and decides the permission requests of the agent.
@@ -107,6 +114,8 @@ type Session struct {
 	thoughtLevels  []Level
 	thoughtCurrent string
 	names          map[string]string
+	log            Log
+	isUnreadWarned bool
 	stopOnce       sync.Once
 	stopErr        error
 	isStopped      atomic.Bool
@@ -127,7 +136,8 @@ func Open(ctx context.Context, launcher Launcher, timer Timer, start Start) (*Se
 		proc: proc, timer: timer, program: program, sendMu: sync.Mutex{}, nextID: 0, id: "", canClose: false, hasHTTPServers: false,
 		models: nil, current: "", modelOption: "",
 		thoughtOption: "", thoughtLevels: nil, thoughtCurrent: "",
-		names:    map[string]string{},
+		names: map[string]string{},
+		log:   start.Log, isUnreadWarned: false,
 		stopOnce: sync.Once{}, stopErr: nil, isStopped: atomic.Bool{},
 	}
 	if err := s.initialize(ctx); err != nil {

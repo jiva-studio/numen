@@ -23,7 +23,8 @@ const (
 	listLimit = 10 * time.Second
 )
 
-// Dependencies are what a Runner needs. Without Tools, a session is served no tool.
+// Dependencies are what a Runner needs. Without Tools, a session is served no tool; without Log, a session
+// writes no warning.
 type Dependencies struct {
 	Launcher   acp.Launcher
 	Timer      acp.Timer
@@ -32,12 +33,19 @@ type Dependencies struct {
 	ToolServer ToolServer
 	Clock      Clock
 	Settings   Settings
+	Log        acp.Log
 }
 
 // Runner carries out the tasks of the connections and keeps the sessions of their conversations.
 type Runner struct {
-	deps Dependencies
-	pool *pool[*conversation]
+	launcher   acp.Launcher
+	timer      acp.Timer
+	lookPath   func(program string) (string, error)
+	tools      Tools
+	toolServer ToolServer
+	settings   Settings
+	log        acp.Log
+	pool       *pool[*conversation]
 }
 
 // New creates a Runner, and refuses dependencies that are missing.
@@ -45,7 +53,10 @@ func New(deps Dependencies) (*Runner, error) {
 	if deps.Launcher == nil || deps.Timer == nil || deps.ToolServer == nil || deps.Clock == nil || deps.Settings == nil {
 		return nil, errors.New("task: a launcher, a timer, a tool server, a clock and the settings are required")
 	}
-	return &Runner{deps: deps, pool: newPool[*conversation](deps.Clock)}, nil
+	return &Runner{
+		launcher: deps.Launcher, timer: deps.Timer, lookPath: deps.LookPath, tools: deps.Tools, toolServer: deps.ToolServer,
+		settings: deps.Settings, log: deps.Log, pool: newPool[*conversation](deps.Clock),
+	}, nil
 }
 
 var _ contract.Runner = (*Runner)(nil)
@@ -58,7 +69,7 @@ var _ contract.Runner = (*Runner)(nil)
 func (r *Runner) RunTask(
 	ctx context.Context, call connection.Call, request *contract.TaskRequest, send func(*contract.TaskFrame) error,
 ) (*contract.TaskDone, error) {
-	agent, err := agents.Find(call.Type, call.Fields[fieldProgram], r.deps.LookPath)
+	agent, err := agents.Find(call.Type, call.Fields[fieldProgram], r.lookPath)
 	if errors.Is(err, agents.ErrNoProgram) {
 		return nil, connection.NewStopError(connection.ReasonInvalidRequest)
 	}
@@ -110,9 +121,9 @@ func (r *Runner) runTurn(
 }
 
 func (r *Runner) open(ctx context.Context, conv *conversation, agent agents.Agent) error {
-	if r.deps.Tools != nil {
+	if r.tools != nil {
 		listing, cancel := context.WithTimeout(ctx, listLimit)
-		listed, err := r.deps.Tools.ListTools(listing)
+		listed, err := r.tools.ListTools(listing)
 		cancel()
 		if err != nil {
 			return connection.NewStopError(connection.ReasonUnavailable)
@@ -123,7 +134,7 @@ func (r *Runner) open(ctx context.Context, conv *conversation, agent agents.Agen
 	var servers []acp.Server
 	if len(conv.listed) > 0 {
 		var err error
-		served, err = r.deps.ToolServer.Serve(ctx, listTools(conv), conv.invokeWith(r.deps.Tools))
+		served, err = r.toolServer.Serve(ctx, listTools(conv), conv.invokeWith(r.tools))
 		if err != nil {
 			return connection.NewStopError(connection.ReasonUnavailable)
 		}
@@ -131,8 +142,8 @@ func (r *Runner) open(ctx context.Context, conv *conversation, agent agents.Agen
 	}
 	opening, cancel := context.WithTimeout(ctx, r.getOpenLimit())
 	defer cancel()
-	session, err := acp.Open(opening, r.deps.Launcher, r.deps.Timer, acp.Start{
-		Command: agent.Command, Servers: servers,
+	session, err := acp.Open(opening, r.launcher, r.timer, acp.Start{
+		Command: agent.Command, Servers: servers, Log: r.log,
 	})
 	if err != nil {
 		return errors.Join(connection.NewTryNextError(connection.ReasonUnavailable, 0), closeServedTools(ctx, served))
@@ -162,7 +173,7 @@ func readFailure(ctx context.Context, err error) error {
 }
 
 func (r *Runner) getOpenLimit() time.Duration {
-	if limit := r.deps.Settings.RequestTimeout(); limit > 0 {
+	if limit := r.settings.RequestTimeout(); limit > 0 {
 		return limit
 	}
 	return defaultOpenLimit
