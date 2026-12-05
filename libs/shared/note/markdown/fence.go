@@ -8,11 +8,13 @@ import "slices"
 // block, a backtick fence has no backtick in its info string, and a block closes
 // only on a run of its own character at least as long as the opening one with only
 // blanks after it. The block of a line inside a list item starts at the content
-// column of that item, so the scan has to see every line of the body.
+// column of that item, and a lazy continuation line of a paragraph keeps that item
+// open, so the scan has to see every line of the body.
 type Fence struct {
-	mark   byte
-	length int
-	lists  []int
+	mark        byte
+	length      int
+	lists       []int
+	isParagraph bool
 }
 
 const (
@@ -21,6 +23,8 @@ const (
 	tabWidth       = 4
 	maxMarkerSpace = 4
 	maxItemNumber  = 9
+	maxHeadingMark = 6
+	minBreakMarks  = 3
 )
 
 // IsCrossedBy follows one line, and reports whether that line opens or closes the
@@ -47,6 +51,10 @@ func updateFence[T string | []byte](f *Fence, line T) bool {
 		return true
 	}
 	if isBlank(text) {
+		f.isParagraph = false
+		return false
+	}
+	if f.isParagraph && !isBlockStart(text) {
 		return false
 	}
 	f.closeLists(indent)
@@ -54,26 +62,64 @@ func updateFence[T string | []byte](f *Fence, line T) bool {
 		return false
 	}
 	if mark, length, _, ok := readFence(text); ok {
-		f.mark, f.length = mark, length
+		f.mark, f.length, f.isParagraph = mark, length, false
 		return true
 	}
-	openListItems(f, line, start, indent)
+	rest := line[openListItems(f, line, start, indent):]
+	f.isParagraph = !isBlank(rest) && !isBlockStart(rest)
 	return false
 }
 
-func openListItems[T string | []byte](f *Fence, line T, start, indent int) {
+func openListItems[T string | []byte](f *Fence, line T, start, indent int) int {
 	for start < len(line) {
 		end, ok := readListMarker(line[start:])
 		if !ok {
-			return
+			return start
 		}
 		column := getContentColumn(line, start+end, indent+end)
 		f.lists = append(f.lists, column)
 		start, indent = readIndent(line, start+end, indent+end)
 		if indent != column {
-			return
+			return start
 		}
 	}
+	return start
+}
+
+func isBlockStart[T string | []byte](text T) bool {
+	if _, _, _, ok := readFence(text); ok {
+		return true
+	}
+	if _, ok := readListMarker(text); ok {
+		return true
+	}
+	return text[0] == '>' || isHeading(text) || isThematicBreak(text)
+}
+
+func isHeading[T string | []byte](text T) bool {
+	level := 0
+	for level < len(text) && text[level] == '#' {
+		level++
+	}
+	return level > 0 && level <= maxHeadingMark && (level == len(text) || isBlank(text[level:level+1]))
+}
+
+func isThematicBreak[T string | []byte](text T) bool {
+	mark := text[0]
+	if mark != '-' && mark != '*' && mark != '_' {
+		return false
+	}
+	count := 0
+	for i := range len(text) {
+		switch text[i] {
+		case mark:
+			count++
+		case ' ', '\t', '\r':
+		default:
+			return false
+		}
+	}
+	return count >= minBreakMarks
 }
 
 func (f *Fence) getBlockColumn(indent int) int {
