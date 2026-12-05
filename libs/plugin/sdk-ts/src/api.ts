@@ -7,6 +7,7 @@
 import { getOrigin } from './transport'
 import { asFailure, asValue, type Result } from '@numen/result'
 import { parseEvents } from './stream'
+import { BUSY_RETRY_DELAY_MS, MAX_BUSY_RETRIES } from './busy'
 
 /** Why a method failed: a code such as `not_found` and the text the backend gave. */
 export interface ApiError {
@@ -16,12 +17,6 @@ export interface ApiError {
 
 /** The code of a failure that never reached the method: the network or the host answered. */
 export const UNAVAILABLE = 'unavailable'
-
-/** How often a method that answers `unavailable` is asked again before its failure is returned. */
-const MAX_BUSY_RETRIES = 3
-
-/** How long a call waits before it asks an unavailable method again. */
-const BUSY_RETRY_DELAY_MS = 1000
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
