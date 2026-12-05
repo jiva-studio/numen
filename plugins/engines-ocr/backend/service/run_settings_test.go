@@ -136,7 +136,7 @@ func TestTheProgressRecordNamesTheModelOfEveryPageItKeepsAfterAModelChange(t *te
 	}
 }
 
-func TestEveryPageIsDrawnAtTheDPIOfItsRecognizerAfterADPIChange(t *testing.T) {
+func TestARunRendersEveryPageAtTheDPIOfItsRecognizerAfterADPIChange(t *testing.T) {
 	reads, _ := runChangingSettings(t, map[string]string{"dpi": "150"})
 	if len(reads) < 2 {
 		t.Fatalf("%d pages read, want both pages before the torn one", len(reads))
