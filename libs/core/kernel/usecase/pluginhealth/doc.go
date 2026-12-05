@@ -1,3 +1,3 @@
-// Package pluginhealth keeps what the plugins and the core say about whether each plugin works: one
-// list of health items for the whole installation, which the windows list and watch.
+// Package pluginhealth reports and clears the health items of the plugins: what the plugins and the core
+// say about whether each plugin works.
 package pluginhealth

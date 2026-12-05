@@ -23,6 +23,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/process"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 )
 
 // configPlugins is what the push reads of the set of plugins.
@@ -39,7 +40,7 @@ type ConfigPush struct {
 	set      configPlugins
 	sups     *supervision.Supervisors
 	report   func(error)
-	health   supervision.HealthItems
+	health   pluginport.HealthSink
 	delivery *delivery.Delivery
 
 	mu          sync.RWMutex
@@ -52,7 +53,7 @@ type ConfigPushDeps struct {
 	Set         *PluginSet
 	Supervisors *supervision.Supervisors
 	Report      func(error)
-	Health      supervision.HealthItems
+	Health      pluginport.HealthSink
 }
 
 func NewConfigPush(d ConfigPushDeps) *ConfigPush {

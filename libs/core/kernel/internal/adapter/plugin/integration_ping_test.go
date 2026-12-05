@@ -55,7 +55,7 @@ func TestEnsureActive_RefusesPluginWithMismatchedProtocol(t *testing.T) {
 			if !errors.Is(err, manifest.ErrUnsupportedProtocol) || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("EnsureActive() = %v, want %v naming %q", err, manifest.ErrUnsupportedProtocol, tc.want)
 			}
-			if items := host.Supervision.Health.List(); len(items) != 1 || items[0].PluginID != "org.example.sample" || items[0].Text != lifecycle.DescribeFailure(manifest.ErrUnsupportedProtocol) {
+			if items := host.Supervision.Health.ListItems(); len(items) != 1 || items[0].PluginID != "org.example.sample" || items[0].Text != lifecycle.DescribeFailure(manifest.ErrUnsupportedProtocol) {
 				t.Fatalf("health items = %+v, want org.example.sample with the protocol reason", items)
 			}
 			if err := procs[0].Signal(syscall.Signal(0)); !wiretest.IsReaped(err) {

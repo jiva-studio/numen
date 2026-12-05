@@ -30,7 +30,7 @@ func failLaunching(_ context.Context, _ manifest.DiscoveredPlugin, _ int, _ stri
 }
 
 func getFailure(supervision *container.PluginSupervision, id string) *plugindomain.HealthItem {
-	for _, item := range supervision.Health.List() {
+	for _, item := range supervision.Health.ListItems() {
 		if item.PluginID == id && item.Key == plugindomain.HealthKeyStart {
 			return &item
 		}
@@ -111,7 +111,7 @@ func TestARetryThatFailsAgainAnswersTheReason(t *testing.T) {
 	if got := getFailure(host.Supervision, failingPluginID); got == nil || got.Text != failure.Reason || got.Detail != failure.Detail {
 		t.Fatalf("listed failure = %+v, want %+v", got, failure)
 	}
-	if items := host.Supervision.Health.List(); len(items) != 1 {
+	if items := host.Supervision.Health.ListItems(); len(items) != 1 {
 		t.Fatalf("health items = %+v, want the one start item", items)
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	pluginadapter "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginhealth"
 )
 
@@ -27,8 +28,8 @@ func (p plugins) GetPlugin(id string) (manifest.DiscoveredPlugin, bool) {
 	return manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: id, Contributes: manifest.Contributes{Commands: commands}}}, true
 }
 
-func newReport() (*pluginhealth.Report, *plugin.HealthList) {
-	items := plugin.NewHealthList()
+func newReport() (*pluginhealth.Report, *pluginadapter.HealthList) {
+	items := pluginadapter.NewHealthList()
 	installed := plugins{
 		atlasID:   {{ID: "tiles.download", Title: "Download tiles", Arguments: []manifest.CommandArgument{{Name: "region", Title: "Region", Type: "string"}}}},
 		gazetteID: {{ID: "names.refresh", Title: "Refresh names"}},
@@ -55,7 +56,7 @@ func TestAReportReplacesTheItemOfItsKeyAndKeepsItsPosition(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	list := items.List()
+	list := items.ListItems()
 	if len(list) != 2 || list[0].Key != "connection" || list[0].Text != "The connection refused the key" || list[1].Key != "tiles" {
 		t.Fatalf("items = %+v, want the replaced connection item first and the tiles item", list)
 	}
@@ -80,7 +81,7 @@ func TestAnItemAtOKAndAClearTakeTheKeyOut(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if list := items.List(); len(list) != 0 {
+	if list := items.ListItems(); len(list) != 0 {
 		t.Errorf("items = %+v, want none", list)
 	}
 }
@@ -101,7 +102,7 @@ func TestAnItemPastTheLimitsIsRefused(t *testing.T) {
 			if err := report.Execute(atlasID, item); !errors.Is(err, plugin.ErrInvalidHealth) {
 				t.Fatalf("report = %v, want %v", err, plugin.ErrInvalidHealth)
 			}
-			if list := items.List(); len(list) != 0 {
+			if list := items.ListItems(); len(list) != 0 {
 				t.Errorf("a refused item is listed: %+v", list)
 			}
 		})
@@ -127,7 +128,7 @@ func TestANinthKeyIsRefusedAndAReplacementOfAnEighthIsTaken(t *testing.T) {
 	if err := report.Execute(gazetteID, plugin.HealthItem{Key: "lakes", Severity: plugin.HealthWarning, Text: "The lakes are old"}); err != nil {
 		t.Fatalf("the first key of another plugin = %v", err)
 	}
-	if count := len(items.List()); count != 10 {
+	if count := len(items.ListItems()); count != 10 {
 		t.Errorf("%d items, want the 8 of the plugin, the item of the core and the item of the other plugin", count)
 	}
 }
@@ -156,8 +157,8 @@ func TestAnActionNamesAnAppCommandOrACommandOfThePluginItself(t *testing.T) {
 			if tc.isTaken && err != nil {
 				t.Fatalf("report = %v, want the item taken", err)
 			}
-			if !tc.isTaken && (!errors.Is(err, plugin.ErrInvalidHealth) || len(items.List()) != 0) {
-				t.Fatalf("report = %v with items %+v, want the item refused", err, items.List())
+			if !tc.isTaken && (!errors.Is(err, plugin.ErrInvalidHealth) || len(items.ListItems()) != 0) {
+				t.Fatalf("report = %v with items %+v, want the item refused", err, items.ListItems())
 			}
 		})
 	}
@@ -175,20 +176,20 @@ func TestOpenSettingsOpensTheSettingsOfTheReportingPluginOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	action := items.List()[0].Action
+	action := items.ListItems()[0].Action
 	if action.Values[plugin.OpenSettingsPlugin] != atlasID || action.Values[plugin.OpenSettingsSetting] != "source" {
 		t.Errorf("values = %v, want the settings of the reporting plugin at source", action.Values)
 	}
 }
 
 func TestACoreKeyCannotBeClearedByThePlugin(t *testing.T) {
-	items := plugin.NewHealthList()
+	items := pluginadapter.NewHealthList()
 	items.Set(plugin.HealthItem{PluginID: atlasID, Key: plugin.HealthKeyConfigure, Severity: plugin.HealthError, Text: "The key is refused"})
 
 	if err := pluginhealth.NewClear(items).Execute(atlasID, plugin.HealthKeyConfigure); !errors.Is(err, plugin.ErrInvalidHealth) {
 		t.Fatalf("clear = %v, want %v", err, plugin.ErrInvalidHealth)
 	}
-	if len(items.List()) != 1 {
+	if len(items.ListItems()) != 1 {
 		t.Error("the plugin cleared an item of the core")
 	}
 }
@@ -206,7 +207,7 @@ func TestAPluginReportsADetailOfFiveHundredCharactersAndNoMore(t *testing.T) {
 		t.Fatalf("report of a 501-character detail = %v, want %v", err, plugin.ErrInvalidHealth)
 	}
 
-	if list := items.List(); len(list) != 1 || len([]rune(list[0].Detail)) != 500 {
+	if list := items.ListItems(); len(list) != 1 || len([]rune(list[0].Detail)) != 500 {
 		t.Fatalf("items = %+v, want the item with the 500-character detail", list)
 	}
 }

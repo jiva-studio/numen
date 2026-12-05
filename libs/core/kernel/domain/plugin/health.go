@@ -3,6 +3,7 @@ package plugin
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
 	"unicode/utf8"
 )
@@ -114,4 +115,25 @@ func FitHealthText(text string) (fitted, detail string) {
 		whole = string(runes[:MaxHealthDetail])
 	}
 	return string(runes[:MaxHealthText-1]) + "…", whole
+}
+
+// CloneHealthItem returns the item with its own copy of the action and its values.
+func CloneHealthItem(item HealthItem) HealthItem {
+	if item.Action != nil {
+		action := *item.Action
+		action.Values = maps.Clone(action.Values)
+		item.Action = &action
+	}
+	return item
+}
+
+// IsSameHealthItem reports whether the two items show the same severity, text, detail and action.
+func IsSameHealthItem(a, b HealthItem) bool {
+	if a.Severity != b.Severity || a.Text != b.Text || a.Detail != b.Detail || (a.Action == nil) != (b.Action == nil) {
+		return false
+	}
+	if a.Action == nil {
+		return true
+	}
+	return a.Action.Command == b.Action.Command && a.Action.Title == b.Action.Title && maps.Equal(a.Action.Values, b.Action.Values)
 }
