@@ -48,6 +48,12 @@ describe('a press outside', () => {
     expect(onOutside).toHaveBeenCalledTimes(1)
   })
 
+  it('is not reported for a right-button press', () => {
+    const { onOutside } = setup(createElement())
+    createElement().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 2 }))
+    expect(onOutside).not.toHaveBeenCalled()
+  })
+
   it('is not reported on the element that opened it, which answers the press itself', () => {
     const from = createElement()
     const { onOutside } = setup(createElement(), undefined, () => from)
