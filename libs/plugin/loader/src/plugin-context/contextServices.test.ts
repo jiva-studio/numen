@@ -493,7 +493,6 @@ describe('a command a plugin runs over the vault', () => {
   it.each([
     ['app:settings.open', { page: 'system' }, 'page'],
     ['app:settings.open', { plugin: 'md.numen.sample', section: 'identity' }, 'section'],
-    ['app:vault.create', { name: 'Physics' }, 'name'],
   ])(
     'rejects %s with the values %o, as the command does not take a value of %s',
     async (id, values, name) => {

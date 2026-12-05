@@ -409,7 +409,7 @@ describe('running a command of the application', () => {
     const fakes = createFakes()
     const host = createHost(fakes, { ui: { commandAccess: { isListed: () => isListed } } })
     const { host: services } = createPluginParts('md.numen.sample', host, MANIFEST(permissions))
-    const run = (command: string, values: Readonly<Record<string, string>> = {}) =>
+    const run = (command: string, values: Readonly<Record<string, string>> = { kind: 'plex' }) =>
       Promise.resolve()
         .then(() => services.ui.commands!.run(command, target as never, undefined, values))
         .then(() => undefined)
@@ -424,7 +424,7 @@ describe('running a command of the application', () => {
   it('lets a plugin that may only read show a note in the plex', async () => {
     const { run, getReachedCommands } = setUp(['vault:read'])
 
-    const refusal = await run('app:file.reveal', { kind: 'plex' })
+    const refusal = await run('app:file.reveal')
 
     expect(refusal).toBeUndefined()
     expect(getReachedCommands()).toStrictEqual(['app:file.reveal'])
@@ -433,7 +433,7 @@ describe('running a command of the application', () => {
   it('lets a plugin that may only read open the settings, which moves a view', async () => {
     const { run, getReachedCommands } = setUp(['vault:read'])
 
-    const refusal = await run('app:settings.open')
+    const refusal = await run('app:settings.open', {})
 
     expect(refusal).toBeUndefined()
     expect(getReachedCommands()).toStrictEqual(['app:settings.open'])
@@ -478,7 +478,7 @@ describe('running a command of the application', () => {
   it('refuses a plugin with no vault permission a command that only shows a note', async () => {
     const { run, getReachedCommands } = setUp([])
 
-    const refusal = await run('app:file.reveal', { kind: 'plex' })
+    const refusal = await run('app:file.reveal')
 
     expect(refusal).toContain('lacks required permission')
     expect(getReachedCommands()).toStrictEqual([])
