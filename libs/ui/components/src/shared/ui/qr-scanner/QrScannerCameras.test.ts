@@ -238,7 +238,46 @@ describe('the list of cameras of a machine that lists them late or twice', () =>
     expect(getSelect()).toBeNull()
     machine.list(TWO)
     machine.changeDevices()
+    await settle(1000)
+    expect(getSelect()).not.toBeNull()
+  })
+
+  it('keeps the select with both cameras and the chosen one after a pick when the machine then lists one', async () => {
+    const machine = installMachine(TWO)
+    await open()
+    getSelect()?.click()
     await settle()
+    machine.list([TWO[1] as Listing])
+    getRows()
+      .find((row) => row.textContent?.includes('MX Brio'))
+      ?.click()
+    await settle(3000)
+    expect(getSelect()?.textContent).toContain('MX Brio')
+    getSelect()?.click()
+    await settle()
+    expect(getRows().map((row) => row.textContent?.trim())).toStrictEqual([
+      'Integrated RGB Camera',
+      'MX Brio',
+    ])
+  })
+
+  it('drops a camera only when the machine says its devices changed and two reads do not list it', async () => {
+    const machine = installMachine(TWO)
+    await open()
+    machine.list([TWO[0] as Listing])
+    machine.changeDevices()
+    await settle(2000)
+    expect(getSelect()).toBeNull()
+  })
+
+  it('keeps a camera that only one of the two reads after a change of devices missed', async () => {
+    const machine = installMachine(TWO)
+    await open()
+    machine.list([TWO[0] as Listing])
+    machine.changeDevices()
+    await settle(100)
+    machine.list(TWO)
+    await settle(2000)
     expect(getSelect()).not.toBeNull()
   })
 

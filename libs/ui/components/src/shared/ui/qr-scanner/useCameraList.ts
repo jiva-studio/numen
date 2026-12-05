@@ -1,5 +1,5 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { listCameras, type CameraChoice } from '@/shared/api/camera'
+import { listCameras, mergeCameras, type CameraChoice } from '@/shared/api/camera'
 import { nav } from '@/shared/api/dom'
 import { runInBackground } from '@/shared/lib/async/background'
 
@@ -9,15 +9,18 @@ const EMPTY_LIST_RETRY_MS = [300, 600, 1000, 1500]
 /** How long after the video starts the list is read once more. */
 const LATE_READ_MS = 1000
 
+/** How long after a change of devices the list is read again before a camera missing from both reads is dropped. */
+const CONFIRM_REMOVAL_MS = 700
+
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
-const getDevices = (): MediaDevices | undefined =>
-  'mediaDevices' in nav ? nav.mediaDevices : undefined
+const getDevices = (): MediaDevices | undefined => ('mediaDevices' in nav ? nav.mediaDevices : undefined)
 
 /**
  * The cameras the machine lists, read again when a read is asked for, when the machine says its devices changed and
- * a second after the video started. A read that lists nothing is not taken for the answer: it is repeated, and the
- * list shown stays as it was.
+ * a second after the video started. WebKit lists nothing, a camera twice or only some cameras while it refreshes its
+ * devices, so a read that lists nothing is repeated and the cameras known stay in the list: one is dropped only
+ * when the machine says its devices changed and two reads in a row do not list it.
  */
 export function useCameraList() {
   const cameras = ref<CameraChoice[]>([])
@@ -25,14 +28,20 @@ export function useCameraList() {
   let reads = 0
   let lateTimer: ReturnType<typeof setTimeout> | undefined
 
-  async function read(): Promise<void> {
+  async function read(isChange: boolean): Promise<void> {
     const mine = (reads += 1)
     const isStale = (): boolean => isDisposed || mine !== reads
     for (let tried = 0; ; tried += 1) {
-      const found = await listCameras().catch((): CameraChoice[] => [])
+      let found = await listCameras().catch((): CameraChoice[] => [])
       if (isStale()) return
       if (found.length > 0) {
-        cameras.value = found
+        if (isChange) {
+          await wait(CONFIRM_REMOVAL_MS)
+          if (isStale()) return
+          found = mergeCameras(found, await listCameras().catch((): CameraChoice[] => []), false)
+          if (isStale()) return
+        }
+        cameras.value = mergeCameras(cameras.value, found, isChange)
         return
       }
       const pause = EMPTY_LIST_RETRY_MS[tried]
@@ -42,18 +51,19 @@ export function useCameraList() {
     }
   }
 
-  const refresh = (): void => runInBackground(read(), () => undefined)
+  const refresh = (): void => runInBackground(read(false), () => undefined)
+  const refreshChanged = (): void => runInBackground(read(true), () => undefined)
 
   function refreshLater(): void {
     clearTimeout(lateTimer)
     lateTimer = setTimeout(refresh, LATE_READ_MS)
   }
 
-  onMounted(() => getDevices()?.addEventListener('devicechange', refresh))
+  onMounted(() => getDevices()?.addEventListener('devicechange', refreshChanged))
   onBeforeUnmount(() => {
     isDisposed = true
     clearTimeout(lateTimer)
-    getDevices()?.removeEventListener('devicechange', refresh)
+    getDevices()?.removeEventListener('devicechange', refreshChanged)
   })
 
   return { cameras, refresh, refreshLater }
