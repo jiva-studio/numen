@@ -74,7 +74,7 @@ const {
   here,
   actions,
   hinted,
-  isPanelOpen,
+  panel,
   handlers,
 } = usePaletteController(props, searchQuery, emit, { field, results })
 </script>
@@ -85,8 +85,8 @@ const {
     :name="shown.name"
     :to="to"
     @keydown="handlers.onKeydown"
-    @ground="handlers.onBackdrop"
-    @press="handlers.onPress"
+    @ground="panel.onBackdrop"
+    @press="panel.onPress"
   >
     <p
       v-if="shown.heading"
@@ -101,7 +101,7 @@ const {
       ref="field"
       v-model="searchQuery"
       :uid="uid"
-      :here="isPanelOpen ? -1 : here"
+      :here="panel.open.value ? -1 : here"
       :is-expanded="placed.length !== 0"
       :is-busy="isBusy"
       :placeholder="multi?.placeholder ?? shown.placeholder"
@@ -144,11 +144,12 @@ const {
     <!-- Everything the lit item offers, by name. It is over the foot of
          the palette, and the list underneath stays where it was. -->
     <PaletteActions
-      v-if="isPanelOpen"
-      v-model:open="isPanelOpen"
+      v-if="panel.open.value"
+      :open="panel.open.value"
+      @update:open="handlers.onSetPanelOpen"
       :actions="actions"
       :words="shown.actions"
-      @choose="handlers.onChooseAction"
+      @choose="panel.chooseAction"
     />
 
     <!-- The actions of the highlighted item. An item with one action shows

@@ -12,7 +12,7 @@ import type { PaletteFieldHandle } from './fieldHandle'
 import { usePaletteKeys } from './keys'
 import { useMultiPick } from './multiPick'
 import { usePalettePlaces } from './places'
-import { useActionPanelToggle } from './useActionPanelToggle'
+import { useActionPanelToggle, type ActionPanelState } from './useActionPanelToggle'
 import type { PlacedGroup } from '../lib/place'
 
 interface RevealHandle {
@@ -25,15 +25,13 @@ export interface PaletteController {
   readonly here: Ref<number>
   readonly actions: ComputedRef<readonly PaletteAction[]>
   readonly hinted: ComputedRef<readonly PaletteShortcut[]>
-  readonly isPanelOpen: Ref<boolean>
+  readonly panel: ActionPanelState
   readonly handlers: PaletteHandlers
 }
 
 interface PaletteHandlers {
-  readonly onChooseAction: (action: string) => void
   readonly onChooseAt: (pos: number, second: boolean) => void
-  readonly onPress: () => void
-  readonly onBackdrop: () => void
+  readonly onSetPanelOpen: (isOpen: boolean) => void
   readonly onKeydown: (event: KeyboardEvent) => void
   readonly onOver: (pos: number, event: PointerEvent) => void
 }
@@ -105,6 +103,10 @@ export function usePaletteController(
     } else onKey(event)
   }
 
+  const onSetPanelOpen = (isOpen: boolean): void => {
+    panel.open.value = isOpen
+  }
+
   const onOver = (pos: number, event: PointerEvent): void => {
     if (!panel.open.value) active.highlightAt(pos, event)
   }
@@ -115,15 +117,8 @@ export function usePaletteController(
     here,
     actions,
     hinted,
-    isPanelOpen: panel.open,
-    handlers: {
-      onChooseAction: panel.chooseAction,
-      onChooseAt: chooseAt,
-      onPress: panel.onPress,
-      onBackdrop: panel.onBackdrop,
-      onKeydown,
-      onOver,
-    },
+    panel,
+    handlers: { onChooseAt: chooseAt, onSetPanelOpen, onKeydown, onOver },
   }
 }
 
