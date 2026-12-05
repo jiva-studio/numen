@@ -22,6 +22,9 @@ func getTechnologyFreeAdapters() map[string]string {
 		// the two would only move code to satisfy this check and give transport a second responsibility, so bridge stays
 		// a shared package of the plugin adapter, as architecture.md names it, and is listed here (#1957).
 		"internal/adapter/plugin/bridge": "what every bridge to a plugin shares: the lease a call holds on its plugin and the opening of a client through transport, which calls the network",
+		// lifecycle holds the state of a plugin run and process owns its operating system process: process.Group waits
+		// for, kills and reaps the process and its group under one lock, so lifecycle calls the process only through it (#3416).
+		"internal/adapter/plugin/lifecycle": "the state of one plugin run: its process and process group are waited on and killed through process, which calls the operating system",
 	}
 }
 
