@@ -16,15 +16,6 @@ import (
 // Nothing here starts a plugin.
 const PluginPictureRoute = "/plugin-pictures/"
 
-var pluginPictureTypes = map[string]string{
-	".webp": "image/webp",
-	".png":  "image/png",
-	".jpg":  "image/jpeg",
-	".jpeg": "image/jpeg",
-	".gif":  "image/gif",
-	".svg":  "image/svg+xml",
-}
-
 // pluginPicturePolicy keeps the scripts and the requests of a picture from running, SVG included.
 const pluginPicturePolicy = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
 
@@ -41,7 +32,7 @@ func ServePluginPicture(w http.ResponseWriter, r *http.Request, getPluginDir fun
 		http.Error(w, "invalid plugin picture path", http.StatusBadRequest)
 		return
 	}
-	contentType, isPicture := pluginPictureTypes[strings.ToLower(filepath.Ext(name))]
+	contentType, isPicture := getPluginPictureType(name)
 	if !isPicture || getPluginDir == nil {
 		http.Error(w, "plugin picture not found", http.StatusNotFound)
 		return
@@ -89,4 +80,20 @@ func answerPluginPictureError(w http.ResponseWriter, err error) {
 		return
 	}
 	http.Error(w, "cannot read plugin picture", http.StatusInternalServerError)
+}
+
+func getPluginPictureType(name string) (string, bool) {
+	switch strings.ToLower(filepath.Ext(name)) {
+	case ".webp":
+		return "image/webp", true
+	case ".png":
+		return "image/png", true
+	case ".jpg", ".jpeg":
+		return "image/jpeg", true
+	case ".gif":
+		return "image/gif", true
+	case ".svg":
+		return "image/svg+xml", true
+	}
+	return "", false
 }
