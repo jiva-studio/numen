@@ -58,6 +58,8 @@ rerank_lib: &rerank_lib
   - libs/shared/rerank/**
 identity_lib: &identity_lib
   - libs/shared/identity/**
+netaddr_lib: &netaddr_lib
+  - libs/shared/netaddr/**
 syncprotocol_lib: &syncprotocol_lib
   - libs/shared/syncprotocol/**
 result_lib: &result_lib
@@ -82,6 +84,7 @@ go_base: &go_base
   - *protocol_lib
   - *rerank_lib
   - *identity_lib
+  - *netaddr_lib
   - *atomicfile_lib
   - *notes_lib
   - *core_lib
@@ -96,6 +99,7 @@ plugins_all: &plugins_all
   - *go_rules
   - *protocol_lib
   - *atomicfile_lib
+  - *netaddr_lib
   - *notes_lib
   - *sdk_go_lib
   - *shared_go_lib
@@ -132,6 +136,7 @@ protocol:
   - *protocol_lib
   - *rerank_lib
   - *syncprotocol_lib
+  - *netaddr_lib
   - .github/workflows/go.yml
   - '!**/*.md'
 sdk_go:
@@ -141,6 +146,7 @@ sdk_go:
   - *protocol_lib
   - *rerank_lib
   - *identity_lib
+  - *netaddr_lib
   - *atomicfile_lib
   - *notes_lib
   - *sdk_go_lib

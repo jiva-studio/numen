@@ -6,6 +6,7 @@ require (
 	github.com/jiva-studio/numen/libs/core/kernel v0.0.0
 	github.com/jiva-studio/numen/libs/shared/atomicfile v0.0.0 // indirect
 	github.com/jiva-studio/numen/libs/shared/identity v0.0.0 // indirect
+	github.com/jiva-studio/numen/libs/shared/netaddr v0.0.0 // indirect
 	github.com/jiva-studio/numen/libs/shared/protocol v0.0.0
 	github.com/jiva-studio/numen/libs/shared/rerank v0.0.0 // indirect
 	golang.org/x/mobile v0.0.0-20260821190718-4776eadac327
@@ -56,6 +57,8 @@ replace github.com/jiva-studio/numen/libs/shared/note => ../../libs/shared/note
 replace github.com/jiva-studio/numen/libs/plugin/catalog => ../../libs/plugin/catalog
 
 replace github.com/jiva-studio/numen/libs/shared/atomicfile => ../../libs/shared/atomicfile
+
+replace github.com/jiva-studio/numen/libs/shared/netaddr => ../../libs/shared/netaddr
 
 require (
 	connectrpc.com/connect v1.21.1
