@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"io"
 	"testing"
@@ -74,20 +73,11 @@ func (w *world) writeFile(t *testing.T, path string, content []byte) domain.File
 
 func (w *world) readEntries(t *testing.T) []transfer.UploadEntry {
 	t.Helper()
-	var kept struct {
-		Uploads []transfer.UploadEntry `json:"uploads"`
-	}
-	raw, err := w.c.Host.Store(vaultID).Read(t.Context(), uploadsKey)
-	if errors.Is(err, host.ErrNotExist) {
-		return nil
-	}
+	entries, err := w.c.State.ReadUploads(t.Context(), vaultID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := json.Unmarshal(raw, &kept); err != nil {
-		t.Fatal(err)
-	}
-	return kept.Uploads
+	return entries
 }
 
 func (w *world) putParts(t *testing.T) []synctest.PartLogEntry {
@@ -393,13 +383,7 @@ func TestUploadFile_BuildsTheHashAgainWhenTheServerHasFewerPartsThanTheState(t *
 
 func (w *world) writeEntries(t *testing.T, entries []transfer.UploadEntry) {
 	t.Helper()
-	raw, err := json.Marshal(struct {
-		Uploads []transfer.UploadEntry `json:"uploads"`
-	}{Uploads: entries})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := w.c.Host.Store(vaultID).Write(t.Context(), uploadsKey, raw); err != nil {
+	if err := w.c.State.WriteUploads(t.Context(), vaultID, entries); err != nil {
 		t.Fatal(err)
 	}
 }

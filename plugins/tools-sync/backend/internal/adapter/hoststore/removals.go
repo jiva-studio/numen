@@ -15,17 +15,18 @@ func NewRemovals(state *State) *Removals { return &Removals{state: state} }
 
 // ReadPending returns the removals of the vault that wait for an answer, or nil.
 func (s *Removals) ReadPending(ctx context.Context, id domain.VaultID) (*transfer.PausedRemovals, error) {
-	var state transfer.PausedRemovals
-	found, err := s.state.read(ctx, id, pendingFile, &state)
+	var record pausedRecord
+	found, err := s.state.read(ctx, id, pendingFile, &record)
 	if err != nil || !found {
 		return nil, err
 	}
+	state := fromPausedRecord(record)
 	return &state, nil
 }
 
 // WritePending keeps the removals of the vault that wait for an answer.
 func (s *Removals) WritePending(ctx context.Context, id domain.VaultID, state transfer.PausedRemovals) error {
-	return s.state.write(ctx, id, pendingFile, state)
+	return s.state.write(ctx, id, pendingFile, toPausedRecord(state))
 }
 
 // DeletePending drops the removals of the vault that wait for an answer.
@@ -35,17 +36,18 @@ func (s *Removals) DeletePending(ctx context.Context, id domain.VaultID) error {
 
 // ReadApproval returns the answer to the paused removals of the vault, or nil.
 func (s *Removals) ReadApproval(ctx context.Context, id domain.VaultID) (*transfer.Approval, error) {
-	var approval transfer.Approval
-	found, err := s.state.read(ctx, id, answerFile, &approval)
+	var record approvalRecord
+	found, err := s.state.read(ctx, id, answerFile, &record)
 	if err != nil || !found {
 		return nil, err
 	}
+	approval := fromApprovalRecord(record)
 	return &approval, nil
 }
 
 // WriteApproval keeps the answer to the paused removals of the vault.
 func (s *Removals) WriteApproval(ctx context.Context, id domain.VaultID, approval transfer.Approval) error {
-	return s.state.write(ctx, id, answerFile, approval)
+	return s.state.write(ctx, id, answerFile, toApprovalRecord(approval))
 }
 
 // DeleteApproval drops the answer to the paused removals of the vault.
