@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { mount } from '@vue/test-utils'
-import { asValue, ReportedError, type PluginContext } from '@numen/plugin-sdk'
+import { asValue, formatErrorMessage, ReportedError, type PluginContext } from '@numen/plugin-sdk'
 import type { SubscriptionClient } from '../api/subscription'
 import { useSubscription } from './subscription'
 
@@ -398,5 +398,28 @@ describe('useSubscription following the account and the server', () => {
     await vi.advanceTimersByTimeAsync(0)
 
     expect(subscription.session.account.status.value).toBe('ready')
+  })
+})
+
+describe('useSubscription run', () => {
+  it('shows what an action failed with as the problem of the card', async () => {
+    const { subscription } = mountSubscription(createClient([ACTIVE]))
+    const failure = createFailure('unavailable', 'Could not reach the sync server')
+
+    subscription.run(() => Promise.reject(failure))
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(subscription.session.problem.value).toBe(formatErrorMessage(failure))
+    expect(subscription.session.problem.value).not.toBe('')
+  })
+
+  it('leaves the problem empty when the action succeeds or has nothing to do', async () => {
+    const { subscription } = mountSubscription(createClient([ACTIVE]))
+
+    subscription.run(() => Promise.resolve())
+    subscription.run(() => undefined)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(subscription.session.problem.value).toBe('')
   })
 })

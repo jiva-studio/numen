@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { formatErrorMessage } from '@numen/plugin-sdk'
 /**
  * The card of the subscription of the identity on the page "Identity and licenses", an island card that, when
  * there has never been a subscription, says what Numen Sync does and opens the dialog of the plans or the dialog of
@@ -9,19 +8,15 @@ import { formatErrorMessage } from '@numen/plugin-sdk'
  * after the person confirms the switch. While a payment is awaited, a layer over the rows keeps them in place, says so and offers to
  * stop waiting.
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted } from 'vue'
 import { ServerOff, Settings, UserRound } from '@lucide/vue'
 import { Button, CardAction, EmptyBlock, IslandCard, Spinner } from '@numen/ui'
 import { getOfferLine, type PlanOffer } from '../lib/subscriptionView'
 import { useSubscription } from '../model/subscription'
 import { WORDS as words } from '../words'
-import AccountMenu from './AccountMenu.vue'
+import AccountActions from './AccountActions.vue'
 import SubscribeStart from './SubscribeStart.vue'
-import ChangePlanDialog from './ChangePlanDialog.vue'
-import DeleteCloudDataDialog from './DeleteCloudDataDialog.vue'
 import PlanPicker from './PlanPicker.vue'
-import SwitchPlanDialog from './SwitchPlanDialog.vue'
-import UnlinkKeyDialog from './UnlinkKeyDialog.vue'
 import type { SubscriptionCardProps } from './SubscriptionCard.types'
 import './settings.css'
 
@@ -29,7 +24,7 @@ import './settings.css'
 const props = defineProps<SubscriptionCardProps>()
 
 /* --------------------------------- State ---------------------------------- */
-const { session, payment, offers, summary, accountData, start } = useSubscription(props)
+const { session, payment, offers, summary, accountData, start, run } = useSubscription(props)
 const { problem, plansProblem } = session
 const { change, manage, unlink, openPage } = session.actions
 const { status, billing } = session.account
@@ -48,9 +43,6 @@ const isDeleted = computed(() => accountData?.state.isDeleted.value === true)
 const canChangeAccount = computed(
   () => accountData !== undefined && status.value === 'ready' && !isDeleted.value,
 )
-const isConfirmingDelete = ref(false)
-const isChoosingChange = ref(false)
-const isConfirmingUnlink = ref(false)
 
 /** No subscription yet: the card shows what Numen Sync does and the two links in place of the plans and the key field. */
 const isStart = computed(
@@ -60,74 +52,24 @@ const isStart = computed(
     (buyOffers.value.length > 0 || canLinkKey.value),
 )
 
-/** The plan chosen in "Change plan" that waits for the person to confirm the switch. */
-const pendingOffer = ref<PlanOffer | undefined>(undefined)
 const currentLine = computed(() =>
   currentOffer.value === undefined ? planLine.value : getOfferLine(currentOffer.value),
 )
 
 /* --------------------------------- Hooks ---------------------------------- */
-onMounted(() => {
-  start().catch(onFailure)
-})
-
-watch(
-  session.server,
-  () => {
-    isChoosingChange.value = false
-    pendingOffer.value = undefined
-  },
-  { flush: 'sync' },
-)
+onMounted(() => run(start))
 
 /* -------------------------------- Handlers -------------------------------- */
 function onBuy(offer: PlanOffer): void {
-  startPurchase(offer.id).catch(onFailure)
-}
-
-function onChoosePlan(offer: PlanOffer): void {
-  isChoosingChange.value = false
-  pendingOffer.value = offer
-}
-
-function onConfirmSwitch(): void {
-  const offer = pendingOffer.value
-  pendingOffer.value = undefined
-  if (offer !== undefined) change(offer.id).catch(onFailure)
-}
-
-function onCancelSwitch(): void {
-  pendingOffer.value = undefined
+  run(() => startPurchase(offer.id))
 }
 
 function onLinkKey(): void {
-  submitKey().catch(onFailure)
-}
-
-function onConfirmUnlink(): void {
-  isConfirmingUnlink.value = false
-  unlink().catch(onFailure)
-}
-
-function onManage(): void {
-  manage().catch(onFailure)
+  run(submitKey)
 }
 
 function onOpenPage(url: string): void {
-  openPage(url).catch(onFailure)
-}
-
-function onConfirmDelete(): void {
-  isConfirmingDelete.value = false
-  accountData?.actions.remove().catch(onFailure)
-}
-
-function onExport(): void {
-  accountData?.actions.exportData().catch(onFailure)
-}
-
-function onFailure(failure: unknown): void {
-  problem.value = formatErrorMessage(failure)
+  run(() => openPage(url))
 }
 </script>
 
@@ -157,20 +99,25 @@ function onFailure(failure: unknown): void {
         >
           <Settings :size="14" aria-hidden="true" />
         </CardAction>
-        <AccountMenu
-          v-if="canChangeAccount || canManage || canUnlink || canChange || legal.length > 0"
+        <AccountActions
+          :key="session.server.value"
+          :legal="legal"
           :has-account-actions="canChangeAccount"
           :can-manage="canManage"
           :can-change="canChange"
           :can-unlink="canUnlink"
-          :legal="legal"
           :is-exporting="accountData?.state.isExporting.value === true"
-          @change-plan="isChoosingChange = true"
-          @manage="onManage"
-          @unlink="isConfirmingUnlink = true"
-          @open-legal="onOpenPage($event.url)"
-          @export="onExport"
-          @delete="isConfirmingDelete = true"
+          :role="billing.role"
+          :offers="changeOffers"
+          :saving="saving"
+          :current-id="currentOffer?.id ?? ''"
+          :current-line="currentLine"
+          @change="run(() => change($event))"
+          @manage="run(manage)"
+          @unlink="run(unlink)"
+          @open-page="onOpenPage"
+          @export="run(() => accountData?.actions.exportData())"
+          @delete="run(() => accountData?.actions.remove())"
         />
       </template>
     </template>
@@ -291,31 +238,5 @@ function onFailure(failure: unknown): void {
     >
       {{ accountData?.state.problem.value }}
     </p>
-    <DeleteCloudDataDialog
-      v-if="isConfirmingDelete"
-      :role="billing.role"
-      @confirm="onConfirmDelete"
-      @cancel="isConfirmingDelete = false"
-    />
-    <UnlinkKeyDialog
-      v-if="isConfirmingUnlink"
-      @confirm="onConfirmUnlink"
-      @cancel="isConfirmingUnlink = false"
-    />
-    <ChangePlanDialog
-      v-if="isChoosingChange && canChange"
-      :offers="changeOffers"
-      :saving="saving"
-      :current-id="currentOffer?.id ?? ''"
-      @choose="onChoosePlan"
-      @cancel="isChoosingChange = false"
-    />
-    <SwitchPlanDialog
-      v-if="pendingOffer && canChange"
-      :offer="pendingOffer"
-      :current-line="currentLine"
-      @confirm="onConfirmSwitch"
-      @cancel="onCancelSwitch"
-    />
   </IslandCard>
 </template>
