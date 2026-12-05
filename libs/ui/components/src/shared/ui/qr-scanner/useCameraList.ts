@@ -11,7 +11,8 @@ const LATE_READ_MS = 1000
 
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
-const getDevices = (): MediaDevices | undefined => ('mediaDevices' in nav ? nav.mediaDevices : undefined)
+const getDevices = (): MediaDevices | undefined =>
+  'mediaDevices' in nav ? nav.mediaDevices : undefined
 
 /**
  * The cameras the machine lists, read again when a read is asked for, when the machine says its devices changed and

@@ -19,7 +19,10 @@ const NOT_FOUND = new DOMException('no device', 'NotFoundError')
 
 const installMachine = (answer: () => Promise<MediaStream>) => {
   const getUserMedia = vi.fn(answer)
-  Object.defineProperty(navigator, 'mediaDevices', { value: Object.assign(new EventTarget(), { getUserMedia }), configurable: true })
+  Object.defineProperty(navigator, 'mediaDevices', {
+    value: Object.assign(new EventTarget(), { getUserMedia }),
+    configurable: true,
+  })
   return getUserMedia
 }
 

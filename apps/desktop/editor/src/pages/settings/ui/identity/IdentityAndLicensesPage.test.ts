@@ -820,7 +820,10 @@ describe('the restore from sheets on the page "Identity and licenses"', () => {
       .mockRejectedValueOnce(new DOMException('no camera', 'NotFoundError'))
       .mockResolvedValue({ getTracks: () => [], getVideoTracks: () => [] })
     Object.defineProperty(navigator, 'mediaDevices', {
-      value: Object.assign(new EventTarget(), { getUserMedia, enumerateDevices: () => Promise.resolve([]) }),
+      value: Object.assign(new EventTarget(), {
+        getUserMedia,
+        enumerateDevices: () => Promise.resolve([]),
+      }),
       configurable: true,
     })
     const { tab } = await createPage()
