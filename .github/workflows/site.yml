@@ -144,20 +144,64 @@ jobs:
           dist-path: dist
 
       # The deploy has just purged the CDN, so a page may answer only after a while.
+      # The edge caches a folder with and without its slash apart, so both are read.
       - name: Check the live site
         env:
           SERVED_FROM: ${{ vars.BUNNY_SITE_SERVED_FROM }}
         run: |
           set -euo pipefail
-          plugin=$(find dist/plugins -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | head -n 1)
-          [ -n "$plugin" ] || { echo "::error::the built site has no plugin page"; exit 1; }
+          export LC_ALL=C
+          [ -n "$(find dist/plugins -mindepth 2 -maxdepth 2 -name index.html -print -quit)" ] \
+            || { echo "::error::the built site has no plugin page"; exit 1; }
+
+          list_pages() {
+            (cd dist && find . -type f -name '*.html' | sed 's|^\./||' | sort) | while read -r path; do
+              case "$path" in
+                index.html) echo "$SERVED_FROM/" ;;
+                */index.html)
+                  echo "$SERVED_FROM/${path%index.html}"
+                  echo "$SERVED_FROM/${path%/index.html}"
+                  ;;
+                *) echo "$SERVED_FROM/$path" ;;
+              esac
+            done
+          }
+
+          list_assets() {
+            local url="$1" page="$2"
+            { grep -oE '<link[^>]*rel="?stylesheet[^>]*>|<script[^>]*src=[^>]*>' "$page" || true; } \
+              | grep -oE '(href|src)="[^"]*"' \
+              | sed -E 's/^(href|src)="//; s/"$//' \
+              | while read -r asset; do
+                  case "$asset" in
+                    http://* | https://*) echo "$asset" ;;
+                    //*) echo "https:$asset" ;;
+                    /*) echo "$SERVED_FROM$asset" ;;
+                    *) echo "${url%/*}/$asset" ;;
+                  esac
+                done
+          }
+
           failed=0
-          for url in "$SERVED_FROM/" "$SERVED_FROM/plugins" "$SERVED_FROM/plugins/$plugin"; do
-            code=$(curl -sS -o /dev/null -L -f --retry 6 --retry-delay 10 --retry-all-errors \
+          : > "$RUNNER_TEMP/assets"
+          while read -r url; do
+            code=$(curl -sS -o "$RUNNER_TEMP/page.html" -L -f --retry 6 --retry-delay 10 --retry-all-errors \
               -w '%{http_code}' "$url" || true)
             echo "${code:-—}  $url"
-            [ "$code" = 200 ] || { echo "::error::$url did not answer 200"; failed=1; }
-          done
+            if [ "$code" != 200 ]; then
+              echo "::error::$url did not answer 200"
+              failed=1
+              continue
+            fi
+            list_assets "$url" "$RUNNER_TEMP/page.html" | sed "s|\$|\t$url|" >> "$RUNNER_TEMP/assets"
+          done < <(list_pages)
+
+          while IFS=$'\t' read -r asset url; do
+            code=$(curl -sS -o /dev/null -L -f --retry 3 --retry-delay 5 \
+              -w '%{http_code}' "$asset" || true)
+            echo "${code:-—}  $asset"
+            [ "$code" = 200 ] || { echo "::error::$asset, linked by $url, did not answer 200"; failed=1; }
+          done < <(sort -t$'\t' -k1,1 -u "$RUNNER_TEMP/assets")
           exit "$failed"
 
   notify:

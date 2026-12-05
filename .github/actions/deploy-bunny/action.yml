@@ -1,5 +1,5 @@
 name: "Deploy to Bunny CDN"
-description: "Uploads the changed build artifacts to Bunny Storage, prunes removed files, purges their URLs from the CDN cache, and verifies propagation. The checksums of the last deployment whose purge succeeded are kept in storage as .deployed.tsv and written only after the purge, so a deployment that stops between upload and purge leaves its files to be purged by the next one; without that file every URL is purged."
+description: "Uploads the changed build artifacts to Bunny Storage, prunes removed files, purges their URLs from the CDN cache, and verifies propagation. The checksums of the last deployment whose purge succeeded are kept in storage as .deployed.tsv and written only after the purge, so a deployment that stops between upload and purge leaves its files to be purged by the next one; without that file every URL is purged. Files under _astro/ that the last purged deployment had are pruned one deployment later, so an edge that still serves a page of that deployment finds the stylesheets and scripts it links."
 inputs:
   endpoint:
     description: "Bunny Storage Endpoint"
@@ -123,6 +123,7 @@ runs:
         done < "$RUNNER_TEMP/dist.tsv"
         echo "uploaded $uploaded, unchanged $kept"
 
+    # An edge can keep serving a page after its URL was purged.
     - name: Remove stale files from Bunny CDN
       if: inputs.prune == 'true'
       shell: bash
@@ -133,13 +134,22 @@ runs:
         set -euo pipefail
         export LC_ALL=C
 
-        comm -23 <(cut -f1 "$RUNNER_TEMP/stored.tsv") <(cut -f1 "$RUNNER_TEMP/dist.tsv") | while read -r stale; do
+        awk -F'\t' -v kept="$RUNNER_TEMP/kept" '
+          FILENAME == ARGV[1] { if ($1 ~ /^_astro\//) previous[$1] = 1; next }
+          FILENAME == ARGV[2] { built[$1] = 1; next }
+          $1 in built { next }
+          $1 in previous { print $1 > kept; next }
+          { print $1 }
+        ' "$RUNNER_TEMP/deployed.tsv" "$RUNNER_TEMP/dist.tsv" "$RUNNER_TEMP/stored.tsv" > "$RUNNER_TEMP/stale"
+        [ ! -s "$RUNNER_TEMP/kept" ] || sed 's/^/kept from the previous deployment  /' "$RUNNER_TEMP/kept"
+
+        while read -r stale; do
           [ -n "$stale" ] || continue
           code=$(curl -sS -o /dev/null -w '%{http_code}' \
             -X DELETE "https://$ENDPOINT/$ZONE/$stale" \
             -H @"$RUNNER_TEMP/storage.header")
           echo "removed $code  $stale"
-        done
+        done < "$RUNNER_TEMP/stale"
 
     # A file is purged when its checksum differs from the last purged
     # deployment or it is gone from the build. A folder's index.html is also
