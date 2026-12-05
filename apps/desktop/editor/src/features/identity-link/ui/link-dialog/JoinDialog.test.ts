@@ -72,13 +72,15 @@ describe('the dialog that joins an identity', () => {
     expect(findButtons(/^Use link$/)).toHaveLength(0)
   })
 
-  it('has no Close button while it scans, since the dialog closes with Escape and a press outside', async () => {
+  it('has only the close button of the head while it scans, and no Cancel', async () => {
     await mountDialog(createLinkInfo({ role: 'joiner' }), {}, STARTING_CAMERA)
     expect(findButtons(/^Paste link$/)).toHaveLength(1)
-    expect(findButtons(/^Close$|^Cancel$/)).toHaveLength(0)
+    expect(findButtons(/^Close$/)).toHaveLength(1)
+    expect(findButtons(/^Cancel$/)).toHaveLength(0)
     await click(findButton(/^Paste link$/))
     expect(findButtons(/^Use link$/)).toHaveLength(1)
-    expect(findButtons(/^Close$|^Cancel$/)).toHaveLength(0)
+    expect(findButtons(/^Close$/)).toHaveLength(1)
+    expect(findButtons(/^Cancel$/)).toHaveLength(0)
   })
 
   it('shows the field only after the person chooses to paste where the machine has no camera', async () => {

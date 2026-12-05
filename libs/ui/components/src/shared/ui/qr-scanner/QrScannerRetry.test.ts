@@ -84,7 +84,7 @@ describe('a QR scanner on a machine that has no camera yet', () => {
     expect(scanner.get('[role="alert"]').text()).toBe('The camera is not allowed.')
   })
 
-  it('does not ask again once the scanner is gone', async () => {
+  it('does not ask again after the scanner unmounts', async () => {
     const getUserMedia = installMachine(() => Promise.reject(NOT_FOUND))
     scanner = mount(QrScanner, { props: { words: WORDS } })
     await vi.advanceTimersByTimeAsync(0)

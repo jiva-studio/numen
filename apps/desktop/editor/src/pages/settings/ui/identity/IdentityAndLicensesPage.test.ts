@@ -292,8 +292,8 @@ describe('the page "Identity and licenses"', () => {
     expect(
       getDialog(tab)
         .findAll('button')
-        .map((one) => one.text()),
-    ).toStrictEqual(['Paste link'])
+        .map((one) => one.attributes('aria-label') ?? one.text()),
+    ).toStrictEqual(['Close', 'Paste link'])
     await press(tab, 'Paste link')
     expect(getDialog(tab).get('input').attributes('aria-label')).toBe('Link from the other device')
   })
@@ -787,7 +787,11 @@ describe('the restore from sheets on the page "Identity and licenses"', () => {
     expect(getDialog(tab).get('[role="alert"]').text()).toBe('No camera found.')
     expect(getDialog(tab).get('h2').text()).toBe('Recovery kit: scan')
     expect(getDialog(tab).findAll('textarea')).toHaveLength(0)
-    expect(getDialog(tab).findAll('button')).toHaveLength(0)
+    expect(
+      getDialog(tab)
+        .findAll('button')
+        .map((one) => one.attributes('aria-label') ?? one.text()),
+    ).toStrictEqual(['Close'])
   })
 
   it('shows that no camera is found in the same frame in Use existing and in the scan of the sheets', async () => {
