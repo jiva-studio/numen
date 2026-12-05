@@ -22,8 +22,9 @@ const props = withDefaults(
     viewport?: Viewport
     margin?: number
     gap?: number
+    side?: 'beside' | 'below'
   }>(),
-  { viewport: () => browserViewport, margin: 8, gap: 8 },
+  { viewport: () => browserViewport, margin: 8, gap: 8, side: 'beside' },
 )
 
 /* ---------------------------------- State --------------------------------- */
@@ -38,9 +39,29 @@ const { room } = useFreeSpace(props.viewport, measure)
 /**
  * Horizontally, it is placed beside the item it describes. Vertically, it
  * starts where that item starts, and folds up from there at the bottom of the
- * window.
+ * window. Placed below, it is centred under the item, goes above where the bottom has no free space, and is
+ * clamped inside the edges.
  */
-const tooltipPosition = computed(() => ({
+const tooltipPosition = computed(() => (props.side === 'below' ? getBelowPosition() : getBesidePosition()))
+
+function getBelowPosition(): { x: number; y: number } {
+  const centred = props.at.x + (props.at.width - size.value.width) / 2
+  const end = room.value.width - props.margin - size.value.width
+  return {
+    x: Math.max(props.margin, Math.min(centred, end)),
+    y: getAdjacentPlace({
+      from: props.at.y,
+      to: props.at.y + props.at.height,
+      size: size.value.height,
+      room: room.value.height,
+      margin: props.margin,
+      gap: props.gap,
+    }),
+  }
+}
+
+function getBesidePosition(): { x: number; y: number } {
+  return {
   x: getAdjacentPlace({
     from: props.at.x,
     to: props.at.x + props.at.width,
@@ -57,7 +78,8 @@ const tooltipPosition = computed(() => ({
     margin: props.margin,
     gap: 0,
   }),
-}))
+  }
+}
 
 const tooltipStyle = computed(() => ({
   maxInlineSize: `${Math.max(0, room.value.width - 2 * props.margin)}px`,

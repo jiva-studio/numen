@@ -19,6 +19,17 @@ describe('the tooltip of the library', () => {
     expect(tooltip.text()).toBe('What this is')
   })
 
+  it('stands centred under the item when placed below', () => {
+    const tooltip = mount(Tooltip, {
+      props: { at: { x: 100, y: 200, width: 20, height: 20 }, side: 'below' },
+      slots: { default: 'Whole value' },
+    })
+    const style = tooltip.get('[role="tooltip"]').attributes('style')
+
+    expect(style).toContain('inset-inline-start: 110px')
+    expect(style).toContain('inset-block-start: 228px')
+  })
+
   it('says the tags it was given, in the order it was given them', () => {
     const tooltip = mountTooltip('Port, Sea, Quay')
 

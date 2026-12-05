@@ -26,7 +26,10 @@ const tip = useTooltip()
   >
     <span aria-hidden="true">{{ getShortFingerprint(value) }}</span>
     <Teleport to="body">
-      <Tooltip v-if="tip.at.value" :id="tip.id" :at="tip.at.value" class="fingerprint__tip">
+      <Tooltip v-if="tip.at.value" :id="tip.id" :at="tip.at.value"
+        side="below"
+        class="fingerprint__tip"
+      >
         {{ value }}
       </Tooltip>
     </Teleport>
