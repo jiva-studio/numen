@@ -40,6 +40,10 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
     if ((await reader.refresh()) && before === 'unreachable') actions.problem.value = ''
   }
 
+  function reportProblem(failure: unknown): void {
+    actions.problem.value = getMessage(failure)
+  }
+
   const loop = createRefreshLoop({
     refresh,
     isWaiting: () => waiting.value,
@@ -47,19 +51,24 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
       account.status.value === 'ready'
         ? refreshMs.ready
         : refreshMs[account.status.value === 'noIdentity' ? 'noIdentity' : 'unreachable'],
-    reportProblem: (failure) => {
-      actions.problem.value = getMessage(failure)
-    },
+    reportProblem,
   })
+
+  /** Reads the subscription and keeps reading it, so the card follows the identity, the server and the payment. */
+  async function load(): Promise<void> {
+    try {
+      await refresh()
+    } finally {
+      loop.schedule()
+    }
+  }
 
   const followServer = settings?.onChange<string>(SERVER_SETTING, (address) => {
     reader.reset()
     account.status.value = 'loading'
     actions.problem.value = ''
     server.value = address
-    runInBackground(loop.start(), (failure) => {
-      actions.problem.value = getMessage(failure)
-    })
+    runInBackground(load(), reportProblem)
   })
 
   onScopeDispose(() => {
@@ -75,7 +84,7 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
     plansProblem: reader.plansProblem,
     key,
     actions: {
-      load: loop.start,
+      load,
       readIfReachable: reader.readIfReachable,
       change: actions.change,
       manage: actions.manage,

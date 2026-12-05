@@ -1,7 +1,7 @@
 import { shallowRef, type Ref } from 'vue'
 import type { DeletionsChoice, VaultsClient } from '../api/vaults'
 import type { VaultRow } from './vaultRow'
-import { getErrorMessage } from './vaults'
+import { getErrorMessage } from './serverFailure'
 
 export interface PendingStop {
   readonly vaultId: string
