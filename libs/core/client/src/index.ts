@@ -71,8 +71,12 @@ export {
   type TextLinkRpc,
 } from './textLinks'
 export {
-  type ConnectionValue,
+  PERMISSION,
+  CONNECTION_FIELD_TYPE,
   type ConnectionFieldType,
+} from './vocabulary'
+export {
+  type ConnectionValue,
   type ConnectionFieldInfo,
   type ConnectionTypeInfo,
   type ConnectionOperationInfo,

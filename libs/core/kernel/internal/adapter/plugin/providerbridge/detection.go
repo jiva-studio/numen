@@ -271,11 +271,11 @@ func newDetectedConnections(declared connection.Type, found []modelcall.Detected
 
 func readFieldValue(field manifest.ConnectionField, text string) any {
 	switch field.Type {
-	case "number":
+	case manifest.ConnectionFieldNumber:
 		if number, err := strconv.ParseFloat(strings.TrimSpace(text), 64); err == nil {
 			return number
 		}
-	case "boolean":
+	case manifest.ConnectionFieldBoolean:
 		if isOn, err := strconv.ParseBool(strings.TrimSpace(text)); err == nil {
 			return isOn
 		}

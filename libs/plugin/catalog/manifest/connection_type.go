@@ -9,9 +9,6 @@ import (
 )
 
 const (
-	// ConnectionFieldSecret is the type of a connection field whose value is kept in the key store.
-	ConnectionFieldSecret = "secret"
-
 	// ConnectionParallelRequests is the key of the field the core reads as the limit of calls that
 	// run at once on a connection.
 	ConnectionParallelRequests = "parallelRequests"
@@ -109,10 +106,6 @@ func SplitConnectionTypeID(typeID string) (pluginID, id string, isValid bool) {
 }
 
 func listReservedConnectionFieldKeys() []string { return []string{"type", "name", "id"} }
-
-func listConnectionFieldTypes() []string {
-	return []string{SettingTypeString, SettingTypeNumber, settingTypeBoolean, SettingTypeEnum, SettingTypeFile, ConnectionFieldSecret}
-}
 
 // ListIssues returns every rule the types break, one error each.
 func (c ConnectionTypes) ListIssues() []error {

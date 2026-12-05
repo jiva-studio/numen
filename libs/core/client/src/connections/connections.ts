@@ -13,12 +13,10 @@ import {
   type ProviderConnectionType,
 } from '@numen/protocol'
 import { asFailure, asValue, type Failure, type Result } from '@numen/result'
+import { CONNECTION_FIELD_TYPE, type ConnectionFieldType } from '../vocabulary'
 
 /** A value a field of a connection holds. */
 export type ConnectionValue = string | number | boolean
-
-/** The type of a field of a kind of connection. */
-export type ConnectionFieldType = 'string' | 'number' | 'boolean' | 'enum' | 'file' | 'secret'
 
 /**
  * One field of a kind of connection, as its form is built from it. optionsFrom is the operation of the type
@@ -191,17 +189,8 @@ const readOptions = (field: ManifestConnectionField): ConnectionFieldInfo['optio
     return []
   })
 
-const readFieldType = (type: string): ConnectionFieldType => {
-  const fieldTypes: readonly ConnectionFieldType[] = [
-    'string',
-    'number',
-    'boolean',
-    'enum',
-    'file',
-    'secret',
-  ]
-  return fieldTypes.find((one) => one === type) ?? 'string'
-}
+const readFieldType = (type: string): ConnectionFieldType =>
+  Object.values(CONNECTION_FIELD_TYPE).find((one) => one === type) ?? CONNECTION_FIELD_TYPE.string
 
 const readField = (field: ManifestConnectionField): ConnectionFieldInfo => {
   const defaultValue = readValue(field.default)

@@ -1,15 +1,15 @@
-import type { PluginInfo, PluginSettingInfo } from '@/entities/settings'
+import { SETTING_TYPE, type PluginInfo, type PluginSettingInfo } from '@/entities/settings'
 import { IDENTITY_PAGE } from './settingsViews'
 import { DEFAULT_TAB, getViewTab } from './settingsTabs'
 
 /** Whether the setting is a list of text, drawn as a card of its own instead of a row. */
 export function isListSetting(setting: PluginSettingInfo): boolean {
-  return setting.type === 'list'
+  return setting.type === SETTING_TYPE.list
 }
 
 /** Whether the setting is drawn as a row of a card of rows. */
 export function isRowSetting(setting: PluginSettingInfo): boolean {
-  return setting.type !== 'connections' && setting.type !== 'slots' && !isListSetting(setting)
+  return setting.type !== SETTING_TYPE.connections && setting.type !== SETTING_TYPE.slots && !isListSetting(setting)
 }
 
 /** Whether any of the settings is drawn as a row. */

@@ -10,7 +10,7 @@
 import { parseWhen } from '@numen/plugin-loader'
 import { type Command } from '@/entities/command'
 import { getPaletteValues, type StepGroup, type StepRow } from '@/shared/model/command'
-import type { PluginSettingInfo, PluginSettingOption, SettingEdit } from '@/entities/settings'
+import { SETTING_TYPE, type PluginSettingInfo, type PluginSettingOption, type SettingEdit } from '@/entities/settings'
 import {
   APP_OWNER,
   getSettingWhen,
@@ -55,10 +55,10 @@ export interface SettingPalette {
 }
 
 const isChoiceKind = (setting: PluginSettingInfo): boolean =>
-  setting.type === 'boolean' ||
-  setting.type === 'enum' ||
-  setting.type === 'range' ||
-  (setting.type === 'string' && getOptions(setting).length > 0)
+  setting.type === SETTING_TYPE.boolean ||
+  setting.type === SETTING_TYPE.enum ||
+  setting.type === SETTING_TYPE.range ||
+  (setting.type === SETTING_TYPE.string && getOptions(setting).length > 0)
 
 /** A setting and the owner that declares it. */
 interface FoundSetting {
@@ -99,14 +99,14 @@ const getMark = (
 
 const getChoices = (setting: PluginSettingInfo, words: SettingWords): readonly Choice[] => {
   const current = setting.value ?? setting.default
-  if (setting.type === 'boolean') {
+  if (setting.type === SETTING_TYPE.boolean) {
     const isOn = Boolean(current)
     return [
       { row: { id: 'on', title: words.on, ...getMark(isOn, '', words) }, value: true },
       { row: { id: 'off', title: words.off, ...getMark(!isOn, '', words) }, value: false },
     ]
   }
-  if (setting.type === 'enum' || setting.type === 'string') {
+  if (setting.type === SETTING_TYPE.enum || setting.type === SETTING_TYPE.string) {
     const now = typeof current === 'string' ? current : JSON.stringify(current ?? '')
     return getOptions(setting).map((one) => ({
       row: {
@@ -117,7 +117,7 @@ const getChoices = (setting: PluginSettingInfo, words: SettingWords): readonly C
       value: one.value,
     }))
   }
-  if (setting.type === 'range') {
+  if (setting.type === SETTING_TYPE.range) {
     const now = Number(current)
     return getRangeValues(setting).map((one) => ({
       row: {

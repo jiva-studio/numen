@@ -65,19 +65,19 @@ func normalizeValue(field manifest.ConnectionField, value any) (cleaned any, isS
 		return nil, false, nil
 	}
 	switch field.Type {
-	case "string", "file":
+	case manifest.ConnectionFieldString, manifest.ConnectionFieldFile:
 		text, isText := value.(string)
 		if !isText {
 			return nil, false, newInvalidError("%q is a text", field.Key)
 		}
 		return text, text != "", nil
-	case "boolean":
+	case manifest.ConnectionFieldBoolean:
 		flag, isBool := value.(bool)
 		if !isBool {
 			return nil, false, newInvalidError("%q is true or false", field.Key)
 		}
 		return flag, true, nil
-	case "enum":
+	case manifest.ConnectionFieldEnum:
 		text, isText := value.(string)
 		if !isText {
 			return nil, false, newInvalidError("%q is one of its options", field.Key)
@@ -89,7 +89,7 @@ func normalizeValue(field manifest.ConnectionField, value any) (cleaned any, isS
 			return nil, false, newInvalidError("%q is not an option of %q", text, field.Key)
 		}
 		return text, true, nil
-	case "number":
+	case manifest.ConnectionFieldNumber:
 		number, err := normalizeNumber(field, value)
 		return number, err == nil, err
 	}

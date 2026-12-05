@@ -5,7 +5,7 @@
  */
 import { computed } from 'vue'
 import { PluginDetail as PluginDetailView } from '@numen/plugin-manager'
-import type { PluginInfo } from '@/entities/settings'
+import { SETTING_TYPE, type PluginInfo } from '@/entities/settings'
 import { getPluginPictureRoot } from '@/entities/plugin'
 import type { JsonValue } from '@/shared/api/json'
 import { usePluginDetail, usePluginSwitch } from '../../model/usePluginDetail'
@@ -61,7 +61,7 @@ const { details: processDetails } = useProcessDetails(
   () => props.manager.processes,
 )
 const hasProcessDetails = computed(() => !!props.plugin.compute && processDetails.value.length > 0)
-const slotsKey = computed(() => props.plugin.settings.find((one) => one.type === 'slots')?.key)
+const slotsKey = computed(() => props.plugin.settings.find((one) => one.type === SETTING_TYPE.slots)?.key)
 const slotsLayout = computed<JsonValue | undefined>((held) =>
   keepEqual(held, slotsKey.value === undefined ? undefined : fields.getValue(slotsKey.value)),
 )

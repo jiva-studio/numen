@@ -125,17 +125,17 @@ func CheckDeclared(declared manifest.Setting, registries Registries, value any) 
 		return nil
 	}
 	switch declared.Type {
-	case "boolean":
+	case manifest.SettingTypeBoolean:
 		if _, isBool := value.(bool); !isBool {
 			return fmt.Errorf("%w: expected true or false", ErrWrongType)
 		}
-	case "string", "file":
+	case manifest.SettingTypeString, manifest.SettingTypeFile:
 		if _, isText := value.(string); !isText {
 			return fmt.Errorf("%w: expected a string", ErrWrongType)
 		}
-	case "number", "range":
+	case manifest.SettingTypeNumber, manifest.SettingTypeRange:
 		return checkNumber(declared, value)
-	case "enum":
+	case manifest.SettingTypeEnum:
 		return checkOption(declared, registries, value)
 	case manifest.SettingTypeConnections:
 		return checkRows(declared, registries, value)

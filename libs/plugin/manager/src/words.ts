@@ -1,29 +1,30 @@
 import type { PluginContributionKind } from './pluginInfo'
 import type { PluginState } from './state'
+import { PERMISSION, type PermissionName } from './vocabulary'
 
 // Stryker disable StringLiteral: interface copy
 const countFiles = (files: number): string => (files === 1 ? '1 file' : `${files} files`)
 
-const PERMISSION_MEANINGS: Readonly<Record<string, string>> = {
-  'vault:read': 'Read your notes, files and tabs.',
-  'vault:write': 'Change your notes and files, and act for you.',
-  'vault:manage': 'Add, rename, remove and open vaults, and add a vault only it writes to.',
-  'link:open': 'Open links in your browser.',
-  'index:read': 'Read the titles and the search index of your notes.',
-  'search:policy': 'Read and change how strict semantic search is.',
-  'window:focus': 'Bring a note or a file into view, and list the open tabs.',
-  'plugins:read': 'List the running plugins and their health.',
-  'logs:read': 'Read the application log.',
-  'dependency:fetch': 'Download files from addresses it names into the shared folder of downloaded models.',
-  identity: 'Use the identity of this device to sign in to Numen services.',
-  'identity:link': 'Carry the link of a new device, the removal of a device and the restore of an identity between this device and the sync server.',
+const PERMISSION_MEANINGS: Readonly<Record<PermissionName, string>> = {
+  [PERMISSION.vaultRead]: 'Read your notes, files and tabs.',
+  [PERMISSION.vaultWrite]: 'Change your notes and files, and act for you.',
+  [PERMISSION.vaultManage]: 'Add, rename, remove and open vaults, and add a vault only it writes to.',
+  [PERMISSION.linkOpen]: 'Open links in your browser.',
+  [PERMISSION.indexRead]: 'Read the titles and the search index of your notes.',
+  [PERMISSION.searchPolicy]: 'Read and change how strict semantic search is.',
+  [PERMISSION.windowFocus]: 'Bring a note or a file into view, and list the open tabs.',
+  [PERMISSION.pluginsRead]: 'List the running plugins and their health.',
+  [PERMISSION.logsRead]: 'Read the application log.',
+  [PERMISSION.dependencyFetch]: 'Download files from addresses it names into the shared folder of downloaded models.',
+  [PERMISSION.identity]: 'Use the identity of this device to sign in to Numen services.',
+  [PERMISSION.identityLink]: 'Carry the link of a new device, the removal of a device and the restore of an identity between this device and the sync server.',
 }
 
 const CONNECTION_PERMISSION = 'connections:use:'
 
 /** What a plugin can do with a permission, in plain words. */
 export const describePermission = (permission: string): string => {
-  const known = PERMISSION_MEANINGS[permission]
+  const known = new Map<string, string>(Object.entries(PERMISSION_MEANINGS)).get(permission)
   if (known !== undefined) return known
   if (permission.startsWith(CONNECTION_PERMISSION))
     return `Call ${permission.slice(CONNECTION_PERMISSION.length)} through your connections.`
