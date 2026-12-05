@@ -531,12 +531,18 @@ describe('the settings tab', () => {
         .map((one) => one.text())
     const getCurrent = (tab: Tab) => getPath(tab).get('[aria-current="page"]').text()
 
-    it('shows only Settings on the list, with a disabled back button and no action', () => {
+    it('shows only Settings on the list, with a disabled back button and the plugin search as its only action', () => {
       const { tab } = createTab({}, [OCR])
 
       expect(getSegments(tab)).toStrictEqual([])
       expect(getCurrent(tab)).toBe('Settings')
       expect(getToolbar(tab).get('button[aria-label="Back"]').attributes('disabled')).toBeDefined()
+      expect(getToolbar(tab).get('.settings-toolbar__actions input[type="search"]').exists()).toBe(true)
+    })
+
+    it('has no search field in the toolbar of the list when no plugin is installed', () => {
+      const { tab } = createTab()
+
       expect(getToolbar(tab).find('.settings-toolbar__actions').exists()).toBe(false)
     })
 
