@@ -9,9 +9,7 @@ export interface TranscriptContentOptions {
   readonly recordings: Recordings
   readonly path: string
   readonly isOpen: () => boolean
-  /** Hands the source and the text that were read to whoever plays and edits them. */
   readonly onRead: (source: Source, text: string) => void
-  /** Drops what the person wrote and has not saved, before the text is read again. */
   readonly onReplace: () => void
 }
 

@@ -138,7 +138,6 @@ function bindAudioListeners(
   })
 }
 
-/** Reads how long a recording is without taking the player; a recording read once is kept by its address. */
 function createLengthReader(create: MediaFactory): (address: string) => Promise<number> {
   const lengths = new Map<string, Promise<number>>()
 

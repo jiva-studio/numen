@@ -2,19 +2,19 @@ import { getNow } from '@numen/ui'
 import { ref } from 'vue'
 import { BAR_COUNT, type Microphone } from '../api/microphone'
 
-const emptyBars = (): number[] => Array<number>(BAR_COUNT).fill(0)
+const createEmptyBars = (): number[] => Array<number>(BAR_COUNT).fill(0)
 
 /** The open microphone with the clock and the level bars that follow it while it records. */
 export function createRecordingControl() {
   const elapsedMs = ref(0)
-  const bars = ref<number[]>(emptyBars())
+  const bars = ref<number[]>(createEmptyBars())
   let microphone: Microphone | undefined
   let interval: ReturnType<typeof setInterval> | undefined
   let startedAt = 0
 
   function stopMeter(): void {
     clearInterval(interval)
-    bars.value = emptyBars()
+    bars.value = createEmptyBars()
   }
 
   function startMeter(): void {

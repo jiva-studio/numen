@@ -148,7 +148,6 @@ const isCurrentOutOfView = (view: EditorView, current: number): boolean => {
   return block.bottom <= scrollTop || block.top >= scrollTop + clientHeight
 }
 
-/** Tells for each scroll of `dom` whether the person made it by the wheel, a touch or a pressed scroll bar; returns how to stop. */
 function watchUserScroll(dom: HTMLElement, onScroll: (isUser: boolean) => void): () => void {
   let lastInput = Number.NEGATIVE_INFINITY
   let isPressed = false

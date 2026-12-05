@@ -4,7 +4,6 @@ export interface CueSeekerOptions {
   readonly recordings: Recordings
   readonly path: string
   readonly isOpen: () => boolean
-  /** Settles when the recording has been read once; a seek waits for it. */
   readonly firstRead: Promise<void>
   readonly getSpans: () => readonly Cue[]
   readonly go: (ms: number) => void
