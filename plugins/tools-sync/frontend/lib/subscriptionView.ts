@@ -93,7 +93,7 @@ export function getSubscriptionView(snapshot: SubscriptionSnapshot): Subscriptio
         tone: 'warning',
       }
     case 'noIdentity':
-      return { badge: words.needsIdentity, text: words.noIdentityText, tone: 'neutral' }
+      return { badge: '', text: words.noIdentityText, tone: 'neutral' }
     case 'ready':
       return snapshot.phase === ''
         ? { badge: '', text: '', tone: 'neutral' }

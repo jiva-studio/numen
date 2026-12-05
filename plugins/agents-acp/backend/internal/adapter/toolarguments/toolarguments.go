@@ -1,13 +1,18 @@
-// Package toolcall reads what a tool call is about out of its arguments, for a person who watches the
+// Package toolarguments reads what a tool call is about out of its JSON arguments, for a person who watches the
 // call.
-package toolcall
+package toolarguments
 
-import "encoding/json"
+import (
+	"encoding/json"
+)
+
+// Codec reads the JSON arguments of a tool call.
+type Codec struct{}
 
 // ReadSubject returns what the call with the JSON arguments is about, and the path it works on: the
 // path is the first text of "path" or "file", and the subject the first text of "query", "about" or
 // "title", else the path. Both are empty where the arguments say neither.
-func ReadSubject(arguments []byte) (about, path string) {
+func (Codec) ReadSubject(arguments []byte) (about, path string) {
 	var parsed map[string]any
 	if json.Unmarshal(arguments, &parsed) != nil {
 		return "", ""
