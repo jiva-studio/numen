@@ -31,7 +31,7 @@ const FOOTER: FooterEntry = {
 }
 
 const createVault = (name: string, path: string, detail?: string): VaultRow => ({
-  id: name.toLowerCase(),
+  id: path,
   name,
   path,
   ...(detail ? { detail } : {}),
@@ -133,7 +133,7 @@ export const EmitsWhatIsPressed: Story = {
 
     await userEvent.click(canvas.getByRole('button', { name: /Sanskrit/ }))
     await expect(args.onOpen).toHaveBeenCalledTimes(1)
-    await expect(args.onOpen).toHaveBeenCalledWith('sanskrit')
+    await expect(args.onOpen).toHaveBeenCalledWith('/home/rowan/vaults/sanskrit')
 
     await userEvent.click(canvas.getByRole('button', { name: /New vault/ }))
     await expect(args.onTakeFooter).toHaveBeenCalledTimes(1)
