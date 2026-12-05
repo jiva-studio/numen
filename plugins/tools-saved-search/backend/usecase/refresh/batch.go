@@ -84,7 +84,7 @@ func (b *Batch) MarkStale(ctx context.Context, vault domain.VaultID) error {
 	b.records.Lock()
 	defer b.records.Unlock()
 	for _, one := range searches {
-		record, hasRecord, err := readRecord(ctx, v.Store, one.name)
+		record, hasRecord, err := readRecord(ctx, v, one.name)
 		if err != nil {
 			return err
 		}
@@ -92,7 +92,7 @@ func (b *Batch) MarkStale(ctx context.Context, vault domain.VaultID) error {
 			continue
 		}
 		record.StaleSince = &now
-		if err := writeRecord(ctx, v.Store, one.name, record); err != nil {
+		if err := writeRecord(ctx, v, one.name, record); err != nil {
 			return err
 		}
 	}
@@ -175,7 +175,7 @@ func checkDueSearch(ctx context.Context, v Vault, one search, isWatched bool, se
 	if err != nil {
 		return check
 	}
-	record, hasRecord, err := readRecord(ctx, v.Store, one.name)
+	record, hasRecord, err := readRecord(ctx, v, one.name)
 	switch {
 	case err != nil:
 		return check

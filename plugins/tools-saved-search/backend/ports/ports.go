@@ -7,6 +7,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/domain/resultcache"
 )
 
 // Search runs queries of the search language over the index of one vault.
@@ -37,6 +38,12 @@ type Store interface {
 	List(ctx context.Context) ([]host.StoreFile, error)
 	Write(ctx context.Context, name string, content []byte) error
 	Delete(ctx context.Context, name string) error
+}
+
+// Records reads and writes the bytes of the records the plugin keeps in its folder of a vault.
+type Records interface {
+	Encode(record resultcache.Record) ([]byte, error)
+	Decode(raw []byte) (resultcache.Record, bool)
 }
 
 // Tasks reports the refresh to the host.

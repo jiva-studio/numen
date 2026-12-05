@@ -8,7 +8,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/domain/resultcache"
-	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/searchnote"
 )
 
@@ -63,14 +62,14 @@ func getRunTime(record resultcache.Record, settings Settings, isWatched bool) ti
 	return cooldownEnd
 }
 
-func readRecord(ctx context.Context, store ports.Store, name string) (resultcache.Record, bool, error) {
-	raw, err := store.Read(ctx, name)
+func readRecord(ctx context.Context, vault Vault, name string) (resultcache.Record, bool, error) {
+	raw, err := vault.Store.Read(ctx, name)
 	if errors.Is(err, host.ErrNotExist) {
 		return resultcache.Record{}, false, nil
 	}
 	if err != nil {
 		return resultcache.Record{}, false, err
 	}
-	record, ok := resultcache.Decode(raw)
+	record, ok := vault.Records.Decode(raw)
 	return record, ok, nil
 }

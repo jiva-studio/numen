@@ -50,7 +50,7 @@ func (v *View) ReadState(ctx context.Context, vault domain.VaultID, notePath str
 		return State{}, searchnote.ErrNotASearch
 	}
 	want := readTarget(stat, raw)
-	record, hasRecord, err := readRecord(ctx, opened.Store, resultcache.GetFileName(want.definition.ID, notePath))
+	record, hasRecord, err := readRecord(ctx, opened, resultcache.GetFileName(want.definition.ID, notePath))
 	if err != nil {
 		return State{}, err
 	}

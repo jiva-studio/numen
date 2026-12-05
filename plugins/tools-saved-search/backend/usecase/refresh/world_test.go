@@ -15,6 +15,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest/searchtest"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/domain/resultcache"
+	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/internal/adapter/recordjson"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/usecase/refresh"
 )
 
@@ -197,7 +198,7 @@ func (w *world) startRunner() {
 }
 
 func (w *world) open(id domain.VaultID) refresh.Vault {
-	return refresh.Vault{Notes: w.vault.With(id), Lookup: w.vault.With(id), Search: w.host, Store: w.vault.Store().With(id)}
+	return refresh.Vault{Notes: w.vault.With(id), Lookup: w.vault.With(id), Search: w.host, Store: w.vault.Store().With(id), Records: recordjson.Codec{}}
 }
 
 func (w *world) getSettings() refresh.Settings {
@@ -262,7 +263,7 @@ func (w *world) readRecord(t *testing.T, noteID string) resultcache.Record {
 	if err != nil {
 		t.Fatalf("read the cache of %s: %v", noteID, err)
 	}
-	record, ok := resultcache.Decode(raw)
+	record, ok := recordjson.Codec{}.Decode(raw)
 	if !ok {
 		t.Fatalf("the cache of %s does not decode: %s", noteID, raw)
 	}

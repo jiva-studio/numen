@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/domain/resultcache"
+	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/internal/adapter/recordjson"
 )
 
 const unitVault domain.VaultID = "unit-vault"
@@ -320,7 +321,7 @@ func newFakeRig(t *testing.T, refreshMinutes int) *fakeRig {
 	}
 	rig.batch, rig.interactive, rig.view = New(Dependencies{
 		Open: func(_ domain.VaultID) Vault {
-			return Vault{Notes: rig.notes, Lookup: rig.lookup, Search: rig.search, Store: rig.store}
+			return Vault{Notes: rig.notes, Lookup: rig.lookup, Search: rig.search, Store: rig.store, Records: recordjson.Codec{}}
 		},
 		Tasks: rig.tasks,
 		Log:   rig.log,
@@ -345,7 +346,7 @@ func (r *fakeRig) setSearchNote(path, id, query string) {
 }
 
 func (r *fakeRig) setRecord(name string, record resultcache.Record) {
-	raw, err := resultcache.Encode(record)
+	raw, err := recordjson.Codec{}.Encode(record)
 	if err != nil {
 		raw = []byte(err.Error())
 	}
@@ -361,7 +362,7 @@ func (r *fakeRig) readRecord(name string) (resultcache.Record, bool) {
 	if !ok {
 		return resultcache.Record{}, false
 	}
-	return resultcache.Decode(raw)
+	return recordjson.Codec{}.Decode(raw)
 }
 
 func getPart[T any](t *testing.T, part any) T {
