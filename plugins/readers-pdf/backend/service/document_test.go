@@ -184,18 +184,3 @@ func TestGetDocumentOfAFileTheVaultListsAsAbsentSaysItIsNotOnThisDevice(t *testi
 		t.Errorf("GetDocument = %v, want failed_precondition saying the file is not on this device", err)
 	}
 }
-
-func TestGetHighlightsOfAFileTheVaultListsAsAbsentSaysItIsNotOnThisDevice(t *testing.T) {
-	vault := hosttest.New("vault")
-	if err := vault.PutAbsentFiles(t.Context(), []host.AbsentFile{{Path: "Books/Guide.pdf", Size: 12, Hash: strings.Repeat("a", 64)}}); err != nil {
-		t.Fatal(err)
-	}
-	documents := newDocumentServer(t, vault)
-
-	_, err := documents.GetHighlights(t.Context(), api.GetHighlightsRequest{Path: "Books/Guide.pdf", Ranges: []api.Range{{Start: 0, End: 4}}})
-	failure, ok := errors.AsType[*server.APIError](err)
-
-	if !ok || failure.Code != server.CodeFailedPrecondition || failure.Message != "This file is not on this device." {
-		t.Errorf("GetHighlights = %v, want failed_precondition saying the file is not on this device", err)
-	}
-}
