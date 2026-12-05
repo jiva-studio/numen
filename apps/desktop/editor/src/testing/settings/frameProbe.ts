@@ -76,8 +76,13 @@ const isFlipped = (list: readonly Frame[], at: number, name: string): boolean =>
   return false
 }
 
+const isShifting = (prev: Frame, now: Frame): boolean =>
+  prev.fades.has('transform') || now.fades.has('transform')
+
 const getJumpLimit = (prev: Frame, now: Frame): number =>
-  now.at - prev.at > SLOW_FRAME ? Math.max(JUMP_OF_TOP, now.height) : JUMP_OF_TOP
+  now.at - prev.at > SLOW_FRAME && isShifting(prev, now)
+    ? Math.max(JUMP_OF_TOP, now.height)
+    : JUMP_OF_TOP
 
 const isFading = (now: Frame): boolean =>
   now.classes.has(LIFTED) && LIFT_FADES.some((property) => now.fades.has(property))
@@ -86,7 +91,7 @@ const isFading = (now: Frame): boolean =>
  * Every frame where a row jumps, fades a property while lifted, is replaced, or has a state class
  * flipped on and straight off.
  * A frame that took longer than two ticks of the display lets a shifting row cover most of its
- * transition at once, so there a row may move by its own height and no further.
+ * transition at once, so there a row that is shifting may move by its own height and no further.
  */
 export function findDiscontinuities(frames: Map<string, Frame[]>): string[] {
   const found: string[] = []
