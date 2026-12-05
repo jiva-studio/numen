@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/settings"
 )
 
@@ -19,14 +20,12 @@ type pluginRuntime struct {
 	syncError      error
 	stopError      error
 	valuesAtNotify map[string]any
-	removed        []string
+	health         *plugin.HealthList
 }
 
 func newPluginRuntime() *pluginRuntime {
-	return &pluginRuntime{values: map[string]any{"mode": "a"}}
+	return &pluginRuntime{values: map[string]any{"mode": "a"}, health: plugin.NewHealthList()}
 }
-
-func (r *pluginRuntime) RemovePlugin(pluginID string) { r.removed = append(r.removed, pluginID) }
 
 func (r *pluginRuntime) ReplaceSetting(_, key string, value any) (any, bool, bool) {
 	previous, had := r.values[key]
@@ -70,7 +69,7 @@ func (r *pluginRuntime) NotifyPluginConfig(context.Context, string) error {
 
 func newApplier(r *pluginRuntime) *settings.ApplyPluginSetting {
 	return settings.NewApplyPluginSetting(settings.ApplyPluginSettingDeps{
-		Values: r, Stopper: r, Failures: r, Listeners: r, Push: r, Health: r,
+		Values: r, Stopper: r, Failures: r, Listeners: r, Push: r, Health: r.health,
 	})
 }
 
@@ -130,8 +129,10 @@ func TestADisabledPluginIsStoppedAndForgetsItsFailure(t *testing.T) {
 	}
 }
 
-func TestADisabledPluginIsClearedOfItsHealthItemsAndAnEnabledOneIsNot(t *testing.T) {
+func TestADisabledPluginLosesItsHealthItemsAndAnEnabledOneKeepsThem(t *testing.T) {
 	runtime := newPluginRuntime()
+	runtime.health.Set(plugin.HealthItem{PluginID: "org.example.scans", Key: "scanner", Severity: plugin.HealthError, Text: "Choose a scanner"})
+	runtime.health.Set(plugin.HealthItem{PluginID: "org.example.maps", Key: "tiles", Severity: plugin.HealthWarning, Text: "Tiles are old"})
 
 	if err := newApplier(runtime).Execute(t.Context(), "org.example.maps", "enabled", true); err != nil {
 		t.Fatal(err)
@@ -140,8 +141,9 @@ func TestADisabledPluginIsClearedOfItsHealthItemsAndAnEnabledOneIsNot(t *testing
 		t.Fatal(err)
 	}
 
-	if !slices.Equal(runtime.removed, []string{"org.example.scans"}) {
-		t.Errorf("plugins cleared of health items = %v, want only the plugin switched off", runtime.removed)
+	items := runtime.health.List()
+	if len(items) != 1 || items[0].PluginID != "org.example.maps" {
+		t.Errorf("items = %+v, want only the item of the plugin left enabled", items)
 	}
 }
 

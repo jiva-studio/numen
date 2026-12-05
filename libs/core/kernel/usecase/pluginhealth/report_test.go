@@ -8,7 +8,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/healthlist"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginhealth"
 )
 
@@ -28,8 +27,8 @@ func (p plugins) GetPlugin(id string) (manifest.DiscoveredPlugin, bool) {
 	return manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: id, Contributes: manifest.Contributes{Commands: commands}}}, true
 }
 
-func newReport() (*pluginhealth.Report, *healthlist.List) {
-	items := healthlist.New()
+func newReport() (*pluginhealth.Report, *plugin.HealthList) {
+	items := plugin.NewHealthList()
 	installed := plugins{
 		atlasID:   {{ID: "tiles.download", Title: "Download tiles", Arguments: []manifest.CommandArgument{{Name: "region", Title: "Region", Type: "string"}}}},
 		gazetteID: {{ID: "names.refresh", Title: "Refresh names"}},
@@ -183,7 +182,7 @@ func TestOpenSettingsOpensTheSettingsOfTheReportingPluginOnly(t *testing.T) {
 }
 
 func TestACoreKeyCannotBeClearedByThePlugin(t *testing.T) {
-	items := healthlist.New()
+	items := plugin.NewHealthList()
 	items.Set(plugin.HealthItem{PluginID: atlasID, Key: plugin.HealthKeyConfigure, Severity: plugin.HealthError, Text: "The key is refused"})
 
 	if err := pluginhealth.NewClear(items).Execute(atlasID, plugin.HealthKeyConfigure); !errors.Is(err, plugin.ErrInvalidHealth) {
