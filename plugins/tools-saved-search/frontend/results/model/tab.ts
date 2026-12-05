@@ -197,6 +197,48 @@ function createFailureTeller(notify: (text: string) => void): (answer: GetResult
   }
 }
 
+/** Opens a result at its range: a whole file at its start. */
+function openResultAt(openAt: SavedSearchTabDeps['openAt'], result: GetResultsResponse['results'][number]): void {
+  const start = result.isWholeFile ? 0 : result.start
+  const end = result.isWholeFile ? 0 : result.start + result.length
+  openAt(result.path, [{ start, end }])
+}
+
+/** The problems the editor underlines: those of the last save, else those of the saved query unless the answer is obsolete. */
+function getQueryProblems(
+  saved: readonly Problem[],
+  isObsolete: boolean,
+  response: GetResultsResponse | null,
+): readonly Problem[] {
+  if (saved.length > 0) return saved
+  if (isObsolete) return []
+  return (response?.errors ?? []).filter(isInQuery)
+}
+
+/** Whether the query is being edited, and the problems of the last save, which end with the editing and with a newer one. */
+function createEditing(readCatalog: () => void) {
+  const isEditing = ref(false)
+  const saveProblems = shallowRef<readonly Problem[]>([])
+  let session = 0
+  return {
+    isEditing,
+    saveProblems,
+    setEditing: (next: boolean): void => {
+      isEditing.value = next
+      session++
+      if (next) readCatalog()
+      else saveProblems.value = []
+    },
+    /** Starts a save; the problems it ends with are kept only if the editing did not change meanwhile. */
+    beginSave: (): ((problems: readonly Problem[]) => void) => {
+      const mine = session
+      return (problems) => {
+        if (mine === session) saveProblems.value = problems
+      }
+    },
+  }
+}
+
 /** The tab reads GetResults on each change of the watch, the last change winning, and runs no search. */
 export function createSavedSearchTab(notePath: string, deps: SavedSearchTabDeps): SavedSearchTab {
   const { service } = deps
@@ -204,20 +246,17 @@ export function createSavedSearchTab(notePath: string, deps: SavedSearchTabDeps)
   const response = shallowRef<GetResultsResponse | null>(null)
   const view = shallowRef<ResultsView | null>(null)
   const failure = ref('')
-  const isEditing = ref(false)
-  const saveProblems = shallowRef<readonly Problem[]>([])
   const isAnswerObsolete = ref(false)
-  let editorSession = 0
   const life = new AbortController()
   const tellFailure = createFailureTeller(deps.notify)
   const results = createResultsFilter(view)
   const catalog = createFunctionCatalog(service, life, failure)
+  const editing = createEditing(catalog.read)
+  const { isEditing, saveProblems } = editing
 
-  const queryProblems = computed<readonly Problem[]>(() => {
-    if (saveProblems.value.length > 0) return saveProblems.value
-    if (isAnswerObsolete.value) return []
-    return (response.value?.errors ?? []).filter(isInQuery)
-  })
+  const queryProblems = computed(() =>
+    getQueryProblems(saveProblems.value, isAnswerObsolete.value, response.value),
+  )
 
   const show = (answer: GetResultsResponse): void => {
     tellFailure(answer)
@@ -239,17 +278,14 @@ export function createSavedSearchTab(notePath: string, deps: SavedSearchTabDeps)
 
   const openResult = (index: number): void => {
     const result = response.value?.results[index]
-    if (!result) return
-    const start = result.isWholeFile ? 0 : result.start
-    const end = result.isWholeFile ? 0 : result.start + result.length
-    deps.openAt(result.path, [{ start, end }])
+    if (result) openResultAt(deps.openAt, result)
   }
 
   const saveSearch = async (change: SearchChange): Promise<void> => {
-    const session = editorSession
+    const keepProblems = editing.beginSave()
     try {
       const answer = await service.updateSearch({ path: path.value, ...change }, life.signal)
-      if (session === editorSession) saveProblems.value = answer.errors
+      keepProblems(answer.errors)
       if (answer.errors.length === 0) {
         isAnswerObsolete.value = true
         await feed.read()
@@ -257,13 +293,6 @@ export function createSavedSearchTab(notePath: string, deps: SavedSearchTabDeps)
     } catch (error) {
       if (!life.signal.aborted) failure.value = getMessage(error)
     }
-  }
-
-  const setEditing = (next: boolean): void => {
-    isEditing.value = next
-    editorSession++
-    if (next) catalog.read()
-    else saveProblems.value = []
   }
 
   const dispose = (): void => {
@@ -286,7 +315,7 @@ export function createSavedSearchTab(notePath: string, deps: SavedSearchTabDeps)
       actions: {
         openResult,
         saveSearch,
-        setEditing,
+        setEditing: editing.setEditing,
         setFilter: results.setFilter,
         setSourceShown: results.setSourceShown,
         showAllSources: results.showAllSources,
