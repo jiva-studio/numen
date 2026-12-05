@@ -5,6 +5,8 @@
 import { onMounted, onUnmounted, ref } from 'vue'
 import { runInBackground } from '@numen/ui'
 import { waitWithinInterfaceLimit } from '@numen/plugin-loader'
+import { ReportedError } from '@numen/result'
+import { formatError } from '@/shared/api/errors'
 export interface StartDeps {
   loadVaults(): Promise<void>
   startSettings(): Promise<void>
@@ -34,7 +36,7 @@ async function runWithinLimit<T>(what: string, work: Promise<T>, limitMs: number
   let timer: ReturnType<typeof setTimeout> | undefined
   const late = new Promise<never>((_, reject) => {
     timer = setTimeout(
-      () => reject(new Error(`${what} did not answer in ${limitMs / 1000} s`)),
+      () => reject(new ReportedError(`${what} did not answer in ${limitMs / 1000} s`)),
       limitMs,
     )
   })
@@ -70,7 +72,7 @@ export function createAppStart(deps: StartDeps, stepLimitMs: number = STEP_LIMIT
       await runWithinLimit('The tab restore', deps.startLayout(), stepLimitMs)
     } catch (error) {
       isStarted.value = true
-      if (mine === attempt) failure.value = error instanceof Error ? error.message : String(error)
+      if (mine === attempt) failure.value = formatError(error)
       return
     }
     if (mine !== attempt) return
