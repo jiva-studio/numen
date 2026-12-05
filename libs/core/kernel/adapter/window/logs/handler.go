@@ -15,6 +15,7 @@ import (
 	domainlogs "github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/watchstream"
 )
 
 // Watcher streams the recent and incoming log entries until ctx ends.
@@ -81,11 +82,11 @@ func (h *Handler) WriteLog(
 }
 
 // WatchLogs sends the recent log entries at once, each new batch as entries arrive, and a heartbeat
-// every wire.ResendInterval until the caller disconnects.
+// every watchstream.ResendInterval until the caller disconnects.
 func (h *Handler) WatchLogs(
 	ctx context.Context, _ *connect.Request[v1.WatchLogsRequest], out *connect.ServerStream[v1.WatchLogsResponse],
 ) error {
-	return wire.RunWatch(ctx, out, wire.ResendInterval, nil, func(ctx context.Context, send func(*v1.WatchLogsResponse) error) error {
+	return watchstream.RunWatch(ctx, out, watchstream.ResendInterval, nil, func(ctx context.Context, send func(*v1.WatchLogsResponse) error) error {
 		watch := h.watcher.Execute(ctx)
 		for {
 			select {
