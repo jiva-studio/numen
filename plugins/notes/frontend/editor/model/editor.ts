@@ -56,15 +56,75 @@ export interface EditorStateOptions {
   readonly getTabSize?: () => number | undefined
 }
 
+function createSettingReaders(options: EditorStateOptions) {
+  return {
+    readSoftWrap: (): boolean | undefined =>
+      options.shouldSoftWrap ? options.shouldSoftWrap() : options.props.softWrap,
+    readLineNumbers: (): boolean | undefined =>
+      options.shouldShowLineNumbers ? options.shouldShowLineNumbers() : options.props.lineNumbers,
+    readTabSize: (): number | undefined =>
+      options.getTabSize ? options.getTabSize() : options.props.tabSize,
+  }
+}
+
+type SettingReaders = ReturnType<typeof createSettingReaders>
+
+function watchConfiguration(
+  props: EditorProps,
+  readers: SettingReaders,
+  getView: () => EditorView | null,
+): void {
+  watch(
+    () => props.isLive,
+    (on) =>
+      getView()?.dispatch({
+        effects: previewCompartment.reconfigure(createPreviewExtension(on ?? true)),
+      }),
+  )
+
+  watch(
+    () => props.isReadonly,
+    (off) =>
+      getView()?.dispatch({
+        effects: editableCompartment.reconfigure(createEditableExtension(!off)),
+      }),
+  )
+
+  watch(
+    () => props.change,
+    (change) =>
+      getView()?.dispatch({ effects: changeCompartment.reconfigure(showChange(change ?? null)) }),
+  )
+
+  watch(
+    () => props.extensions,
+    (more) => getView()?.dispatch({ effects: extensionsCompartment.reconfigure(more ?? []) }),
+  )
+
+  watch(readers.readSoftWrap, (softWrap) =>
+    getView()?.dispatch({
+      effects: wrapCompartment.reconfigure(getWrapExtension(softWrap ?? true)),
+    }),
+  )
+
+  watch(readers.readLineNumbers, (show) =>
+    getView()?.dispatch({
+      effects: lineNumbersCompartment.reconfigure(getLineNumbersExtension(show ?? false)),
+    }),
+  )
+
+  watch(readers.readTabSize, (tabSize) =>
+    getView()?.dispatch({
+      effects: tabSizeCompartment.reconfigure(getTabSizeExtension(tabSize ?? 2)),
+    }),
+  )
+}
+
 export function useEditor(options: EditorStateOptions) {
   let view: EditorView | null = null
   let lastEmitted: string | null = null
 
-  const readSoftWrap = () =>
-    options.shouldSoftWrap ? options.shouldSoftWrap() : options.props.softWrap
-  const readLineNumbers = () =>
-    options.shouldShowLineNumbers ? options.shouldShowLineNumbers() : options.props.lineNumbers
-  const readTabSize = () => (options.getTabSize ? options.getTabSize() : options.props.tabSize)
+  const readers = createSettingReaders(options)
 
   onMounted(() => {
     if (!options.host.value) return
@@ -88,9 +148,9 @@ export function useEditor(options: EditorStateOptions) {
             describedBy: options.keysId,
             change: options.props.change,
             extensions: options.props.extensions,
-            softWrap: readSoftWrap(),
-            lineNumbers: readLineNumbers(),
-            tabSize: readTabSize(),
+            softWrap: readers.readSoftWrap(),
+            lineNumbers: readers.readLineNumbers(),
+            tabSize: readers.readTabSize(),
           }),
           addressResolver.of((address) => options.props.resolve?.(address) ?? address),
           addressOpener.of((address) => options.emit('open', address)),
@@ -115,46 +175,7 @@ export function useEditor(options: EditorStateOptions) {
     view.dispatch(replace(view.state, newText))
   })
 
-  watch(
-    () => options.props.isLive,
-    (on) =>
-      view?.dispatch({
-        effects: previewCompartment.reconfigure(createPreviewExtension(on ?? true)),
-      }),
-  )
-
-  watch(
-    () => options.props.isReadonly,
-    (off) =>
-      view?.dispatch({ effects: editableCompartment.reconfigure(createEditableExtension(!off)) }),
-  )
-
-  watch(
-    () => options.props.change,
-    (change) =>
-      view?.dispatch({ effects: changeCompartment.reconfigure(showChange(change ?? null)) }),
-  )
-
-  watch(
-    () => options.props.extensions,
-    (more) => view?.dispatch({ effects: extensionsCompartment.reconfigure(more ?? []) }),
-  )
-
-  watch(readSoftWrap, (softWrap) =>
-    view?.dispatch({ effects: wrapCompartment.reconfigure(getWrapExtension(softWrap ?? true)) }),
-  )
-
-  watch(readLineNumbers, (show) =>
-    view?.dispatch({
-      effects: lineNumbersCompartment.reconfigure(getLineNumbersExtension(show ?? false)),
-    }),
-  )
-
-  watch(readTabSize, (tabSize) =>
-    view?.dispatch({
-      effects: tabSizeCompartment.reconfigure(getTabSizeExtension(tabSize ?? 2)),
-    }),
-  )
+  watchConfiguration(options.props, readers, () => view)
 
   const focus = (): boolean => {
     if (!view) return false

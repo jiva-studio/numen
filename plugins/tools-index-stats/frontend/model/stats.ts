@@ -75,18 +75,60 @@ function getRunningKey(tasks: readonly BackgroundTask[]): string {
     .join('\n')
 }
 
+function createWait(timer: Timer) {
+  let handle: number | undefined
+  const clear = (): void => {
+    if (handle !== undefined) timer.clear(handle)
+    handle = undefined
+  }
+  return {
+    clear,
+    start: (run: () => void, delayMs: number): void => {
+      clear()
+      handle = timer.set(() => {
+        handle = undefined
+        run()
+      }, delayMs)
+    },
+  }
+}
+
+function createChangeWatch(deps: Pick<StatsDeps, 'tasks' | 'events'>, onChange: () => void) {
+  let runningKey: string | undefined
+  let taskWatch: Disposable | undefined
+  let vaultWatch: Disposable | undefined
+
+  const onTasks = (tasks: readonly BackgroundTask[]): void => {
+    const key = getRunningKey(tasks)
+    const isChange = runningKey !== undefined && key !== runningKey
+    runningKey = key
+    if (isChange) onChange()
+  }
+
+  return {
+    start: (): void => {
+      taskWatch = deps.tasks?.watch(onTasks)
+      vaultWatch = deps.events?.onVaultChange(onChange)
+    },
+    stop: (): void => {
+      taskWatch?.dispose()
+      taskWatch = undefined
+      vaultWatch?.dispose()
+      vaultWatch = undefined
+      runningKey = undefined
+    },
+  }
+}
+
 export function createIndexStats(deps: StatsDeps): IndexStats {
   const stats = ref<Stats | null>(null)
   const phase = ref<Phase>('loading')
-  let handle: number | undefined
-  let settleHandle: number | undefined
+  const nextAsk = createWait(deps.timer)
+  const settleAsk = createWait(deps.timer)
   let isStopped = true
   let isOpen = false
   let isAsking = false
-  let runningKey: string | undefined
   let stopWatching: (() => void) | undefined
-  let taskWatch: Disposable | undefined
-  let vaultWatch: Disposable | undefined
   let meter: MeterState = EMPTY_METER
 
   const settle = (result: Result<HostIndexStats, Failure>) => {
@@ -110,49 +152,27 @@ export function createIndexStats(deps: StatsDeps): IndexStats {
       .then(settle, () => settle({ ok: false, error: { error: 'unavailable', message: '' } }))
   }
 
-  const clearWait = () => {
-    if (handle !== undefined) deps.timer.clear(handle)
-    handle = undefined
-  }
-
   const wait = () => {
     if (isStopped || !isOpen) return
-    handle = deps.timer.set(tick, REFRESH_MS)
+    nextAsk.start(tick, REFRESH_MS)
   }
 
   function tick(): void {
-    handle = undefined
     if (deps.activity.isActive()) ask()
     wait()
-  }
-
-  const clearSettle = () => {
-    if (settleHandle !== undefined) deps.timer.clear(settleHandle)
-    settleHandle = undefined
-  }
-
-  const askSettled = () => {
-    settleHandle = undefined
-    ask()
   }
 
   const onChange = () => {
     if (isStopped) return
     ask()
-    clearSettle()
-    settleHandle = deps.timer.set(askSettled, SETTLE_MS)
+    settleAsk.start(ask, SETTLE_MS)
   }
 
-  const onTasks = (tasks: readonly BackgroundTask[]) => {
-    const key = getRunningKey(tasks)
-    const isChange = runningKey !== undefined && key !== runningKey
-    runningKey = key
-    if (isChange) onChange()
-  }
+  const changeWatch = createChangeWatch(deps, onChange)
 
   const close = () => {
     isOpen = false
-    clearWait()
+    nextAsk.clear()
     stopWatching?.()
     stopWatching = undefined
   }
@@ -162,8 +182,7 @@ export function createIndexStats(deps: StatsDeps): IndexStats {
     phase,
     start: () => {
       isStopped = false
-      taskWatch = deps.tasks?.watch(onTasks)
-      vaultWatch = deps.events?.onVaultChange(onChange)
+      changeWatch.start()
       ask()
     },
     open: () => {
@@ -176,13 +195,9 @@ export function createIndexStats(deps: StatsDeps): IndexStats {
     close,
     stop: () => {
       close()
-      clearSettle()
+      settleAsk.clear()
       isStopped = true
-      taskWatch?.dispose()
-      taskWatch = undefined
-      vaultWatch?.dispose()
-      vaultWatch = undefined
-      runningKey = undefined
+      changeWatch.stop()
     },
   }
 }
