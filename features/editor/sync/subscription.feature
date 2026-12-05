@@ -32,7 +32,7 @@ Feature: Numen Sync subscription
       Given the person deletes the identity from this device
       When the person opens the page "Identity and licenses"
       Then the person is told "Sync your vaults between your devices"
-      And the person is told "Needs an identity"
+      And the person is told "Create an identity in the card above to start."
       And the page does not offer to buy the subscription
 
     @stand
