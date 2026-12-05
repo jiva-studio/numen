@@ -21,6 +21,9 @@ func (r Runtime) createUnavailableError(capability, pluginID string) error {
 	return &plugindomain.UnavailableError{Capability: capability, PluginID: pluginID, Reason: r.Reason, Err: r.Cause}
 }
 
+// CanServe reports that no plugin can be called.
+func (r Runtime) CanServe(string) bool { return false }
+
 // EnsureActive reports that the plugin is unavailable.
 func (r Runtime) EnsureActive(_ context.Context, pluginID string, _ plugindomain.Holder) (transport.Endpoint, error) {
 	return transport.Endpoint{}, r.createUnavailableError("", pluginID)

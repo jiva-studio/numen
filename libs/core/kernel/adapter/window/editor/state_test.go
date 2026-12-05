@@ -6,13 +6,13 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor/note"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/work"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/windowlifecycle"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
 )
 
 func TestSuccessfulMeaningSearchRemovesTheWordsOnlyTask(t *testing.T) {
 	tasks := run.NewTasks()
-	state := SearchTasks{Tasks: &wire.Window{Tasks: tasks}}
+	state := SearchTasks{Tasks: &windowlifecycle.Window{Tasks: tasks}}
 
 	state.ReportWordsAlone(errors.New("dial tcp: network is unreachable"))
 	if !hasTask(tasks, work.WordsAlone) {

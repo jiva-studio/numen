@@ -15,6 +15,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/watchstream"
 )
 
 // Items is the health items of every plugin.
@@ -83,12 +84,12 @@ func (h *Handler) ClearHealth(
 	return connect.NewResponse(&v1.ClearHealthResponse{}), nil
 }
 
-// WatchHealth sends the items at once, on every change and again every wire.ResendInterval, until the
+// WatchHealth sends the items at once, on every change and again every watchstream.ResendInterval, until the
 // client is gone. A gone client is noticed through a failed write.
 func (h *Handler) WatchHealth(
 	ctx context.Context, _ *connect.Request[v1.WatchHealthRequest], out *connect.ServerStream[v1.WatchHealthResponse],
 ) error {
-	return wire.RunWatch(ctx, out, wire.ResendInterval, wire.GetLastOrEmpty, func(ctx context.Context, send func(*v1.WatchHealthResponse) error) error {
+	return watchstream.RunWatch(ctx, out, watchstream.ResendInterval, watchstream.GetLastOrEmpty, func(ctx context.Context, send func(*v1.WatchHealthResponse) error) error {
 		watch := h.items.Watch(ctx)
 		for {
 			select {
