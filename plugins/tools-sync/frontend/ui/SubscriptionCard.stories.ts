@@ -9,6 +9,8 @@ import './settings.css'
 type SubscriptionResponse = Awaited<ReturnType<SubscriptionClient['getSubscription']>>
 
 const CHOOSE_PLUS = 'Choose 100 GB, $10 / month'
+const CHOOSE_PLAN = 'Choose a plan'
+const HAVE_KEY = 'I have a key'
 const PLUS_LINE = '100 GB, $10 / month, billed monthly'
 const NOW = new Date('2026-11-23T12:00:00Z')
 
@@ -87,11 +89,31 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
+const openBuyDialog = async (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement)
+  await userEvent.click(await canvas.findByRole('button', { name: CHOOSE_PLAN }))
+  return within(
+    await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: CHOOSE_PLAN }),
+  )
+}
+
+const openKeyDialog = async (canvasElement: HTMLElement) => {
+  const canvas = within(canvasElement)
+  await userEvent.click(await canvas.findByRole('button', { name: HAVE_KEY }))
+  return within(
+    await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: HAVE_KEY }),
+  )
+}
+
 export const None: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(await canvas.findByText(/^Sync your vaults between your devices/)).toBeVisible()
-    await expect(await canvas.findByRole('button', { name: CHOOSE_PLUS })).toBeVisible()
+    await expect(
+      await canvas.findByRole('heading', { name: 'Sync your vaults between your devices' }),
+    ).toBeVisible()
+    await expect(await canvas.findByRole('button', { name: CHOOSE_PLAN })).toBeVisible()
+    await expect(await canvas.findByRole('button', { name: HAVE_KEY })).toBeVisible()
+    await expect(canvas.queryByRole('button', { name: CHOOSE_PLUS })).toBeNull()
     await expect(canvas.queryByText('No subscription')).toBeNull()
   },
 }
@@ -204,28 +226,28 @@ export const Unreachable: Story = {
 
 export const OffersEveryPlan: Story = {
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await expect(
-      await canvas.findByRole('button', { name: 'Choose 10 GB, $5 / month' }),
-    ).toBeVisible()
-    await expect(await canvas.findByRole('button', { name: CHOOSE_PLUS })).toBeVisible()
-    await expect(
-      await canvas.findByRole('button', { name: 'Choose 250 GB, $15 / month' }),
-    ).toBeVisible()
-    await expect(canvas.getByRole('radio', { name: 'Monthly' })).toBeChecked()
-    await expect(canvas.getByText('Save 20%')).toBeVisible()
+    const dialog = await openBuyDialog(canvasElement)
+    await expect(dialog.getByRole('radio', { name: '10 GB' })).toHaveTextContent('$5')
+    await expect(dialog.getByRole('radio', { name: '100 GB' })).toBeChecked()
+    await expect(dialog.getByRole('radio', { name: '250 GB' })).toHaveTextContent('$15')
+    await expect(dialog.getByRole('radio', { name: 'Monthly' })).toBeChecked()
+    await expect(dialog.getByText('Save 20%')).toBeVisible()
+    await expect(dialog.getByText('100 GB, $10 / month')).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Subscribe' })).toBeEnabled()
   },
 }
 
 export const OffersYearlyPlans: Story = {
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await userEvent.click(await canvas.findByRole('radio', { name: 'Yearly' }))
-    await expect(
-      await canvas.findByRole('button', { name: 'Choose 10 GB, $4 / month, billed $48 yearly' }),
-    ).toBeVisible()
-    await expect(canvas.getByText('billed $96 yearly')).toBeVisible()
-    await expect(canvas.queryByRole('button', { name: CHOOSE_PLUS })).toBeNull()
+    const dialog = await openBuyDialog(canvasElement)
+    await userEvent.click(dialog.getByRole('radio', { name: /^Yearly/ }))
+    await expect(dialog.getByRole('radio', { name: /^Yearly/ })).toBeChecked()
+    await expect(dialog.getByRole('radio', { name: '10 GB' })).toHaveTextContent(
+      'billed $48 yearly',
+    )
+    await userEvent.click(dialog.getByRole('radio', { name: '250 GB' }))
+    await expect(dialog.getByRole('radio', { name: '250 GB' })).toBeChecked()
+    await expect(dialog.getByText('250 GB, $12 / month, billed $144 yearly')).toBeVisible()
   },
 }
 
@@ -407,24 +429,43 @@ export const Trial: Story = {
 export const WaitingForPayment: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await userEvent.click(await canvas.findByRole('button', { name: CHOOSE_PLUS }))
+    const dialog = await openBuyDialog(canvasElement)
+    await userEvent.click(dialog.getByRole('button', { name: 'Subscribe' }))
     await expect(await canvas.findByRole('status')).toHaveTextContent(
       'Finish the payment in your browser. This card updates by itself.',
     )
     await expect(await canvas.findByRole('button', { name: 'Cancel' })).toBeVisible()
-    const plus = canvas.getByText('100 GB')
-    await expect(plus).toBeVisible()
-    await expect(plus.closest('[inert]')).not.toBeNull()
+    await expect(
+      within(canvasElement.ownerDocument.body).queryByRole('dialog', { name: CHOOSE_PLAN }),
+    ).toBeNull()
+    const title = canvas.getByText('Sync your vaults between your devices')
+    await expect(title).toBeVisible()
+    await expect(title.closest('[inert]')).not.toBeNull()
   },
 }
 
 export const CancelWaiting: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await userEvent.click(await canvas.findByRole('button', { name: CHOOSE_PLUS }))
+    const dialog = await openBuyDialog(canvasElement)
+    await userEvent.click(dialog.getByRole('button', { name: 'Subscribe' }))
     await userEvent.click(await canvas.findByRole('button', { name: 'Cancel' }))
     await expect(canvas.queryByRole('status')).toBeNull()
-    await expect(await canvas.findByRole('button', { name: CHOOSE_PLUS })).toBeVisible()
+    await expect(await canvas.findByRole('button', { name: CHOOSE_PLAN })).toBeVisible()
+  },
+}
+
+export const BuyAfterEnd: Story = {
+  args: createArgs(() => Promise.resolve(createResponse({ phase: 'deleted' }))),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(await canvas.findByRole('button', { name: CHOOSE_PLUS }))
+    await expect(await canvas.findByRole('status')).toHaveTextContent(
+      'Finish the payment in your browser. This card updates by itself.',
+    )
+    const plus = canvas.getByText('100 GB')
+    await expect(plus).toBeVisible()
+    await expect(plus.closest('[inert]')).not.toBeNull()
   },
 }
 
@@ -471,9 +512,9 @@ export const KeyEmpty: Story = {
     screenshot: [{ name: 'sync-key', app: 'docs', width: 640, height: 334 }],
   },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await expect(await canvas.findByLabelText('I have a key')).toHaveValue('')
-    await expect(await canvas.findByRole('button', { name: 'Link key' })).toBeDisabled()
+    const dialog = await openKeyDialog(canvasElement)
+    await expect(dialog.getByLabelText('License key')).toHaveValue('')
+    await expect(dialog.getByRole('button', { name: 'Link key' })).toBeDisabled()
   },
 }
 
@@ -487,12 +528,13 @@ export const KeyRefused: Story = {
     () => Promise.resolve({ subscription: createResponse({}), refusal: 'keyUsed' as const }),
   ),
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await userEvent.type(await canvas.findByLabelText('I have a key'), KEY)
-    await userEvent.click(await canvas.findByRole('button', { name: 'Link key' }))
-    await expect(await canvas.findByRole('alert')).toHaveTextContent(
+    const dialog = await openKeyDialog(canvasElement)
+    await userEvent.type(dialog.getByLabelText('License key'), KEY)
+    await userEvent.click(dialog.getByRole('button', { name: 'Link key' }))
+    await expect(await dialog.findByRole('alert')).toHaveTextContent(
       'This key is already used by another identity.',
     )
+    await expect(dialog.getByLabelText('License key')).toHaveValue(KEY)
   },
 }
 
@@ -503,10 +545,14 @@ export const KeyLinked: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await userEvent.type(await canvas.findByLabelText('I have a key'), KEY.toLowerCase())
-    await userEvent.click(await canvas.findByRole('button', { name: 'Link key' }))
+    const dialog = await openKeyDialog(canvasElement)
+    await userEvent.type(dialog.getByLabelText('License key'), KEY.toLowerCase())
+    await userEvent.click(dialog.getByRole('button', { name: 'Link key' }))
     await expect(await canvas.findByText(PLUS_LINE)).toBeVisible()
-    await expect(canvas.queryByLabelText('I have a key')).toBeNull()
+    await expect(
+      within(canvasElement.ownerDocument.body).queryByRole('dialog', { name: HAVE_KEY }),
+    ).toBeNull()
+    await expect(canvas.queryByRole('button', { name: HAVE_KEY })).toBeNull()
   },
 }
 
