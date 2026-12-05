@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
@@ -316,6 +317,26 @@ func TestPullShare_KeepsAFileTheReaderChangedAndCountsIt(t *testing.T) {
 	if err != nil || len(listed) != 1 || listed[0].ConflictCount != 1 {
 		t.Errorf("received = %+v, error = %v, want one conflict counted", listed, err)
 	}
+}
+
+func TestPullShare_RemovesAFileTheOwnerMovedOutOfTheFolderUnlessTheReaderChangedIt(t *testing.T) {
+	w := newWorld(t)
+	w.owner.WriteNote(owned, "Food/Soup.md", "carrots")
+	w.owner.WriteNote(owned, "Food/Stew.md", "beef")
+	w.syncOwner(t)
+	received := w.receive(t, w.reader, w.shareWith(t, w.reader, "Anna"))
+	w.reader.WriteNote(received.VaultID, "Stew.md", "my own stew")
+
+	w.owner.MoveNote(t, owned, "Food/Soup.md", "Plans")
+	w.owner.MoveNote(t, owned, "Food/Stew.md", "Plans")
+	w.clock.Advance(time.Minute)
+	w.syncOwner(t)
+	if err := w.reader.Sync(t.Context(), received.VaultID); err != nil {
+		t.Fatal(err)
+	}
+
+	wantNoNote(t, w.reader, received.VaultID, "Soup.md")
+	wantNote(t, w.reader, received.VaultID, "Stew.md", "my own stew")
 }
 
 func TestPullShare_RemovesAFileTheOwnerDeleted(t *testing.T) {
