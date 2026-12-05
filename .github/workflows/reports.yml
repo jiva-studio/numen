@@ -159,7 +159,7 @@ jobs:
 
       - name: Build the plugins, the windows and the debug binaries
         run: |
-          make plugins_build SKIP_UI_BUILD=1 > "$RUNNER_TEMP/plugins.log" 2>&1 &
+          make plugins_build_debug SKIP_UI_BUILD=1 > "$RUNNER_TEMP/plugins.log" 2>&1 &
           plugins=$!
           npm run build --prefix apps/desktop/editor
           npm run build --prefix apps/desktop/flashcards
@@ -231,7 +231,7 @@ jobs:
           GOARCH: arm64
           CGO_ENABLED: '0'
         run: |
-          make plugins_build SKIP_UI_BUILD=1 EXE=.exe > "$RUNNER_TEMP/plugins.log" 2>&1 &
+          make plugins_build_debug SKIP_UI_BUILD=1 EXE=.exe > "$RUNNER_TEMP/plugins.log" 2>&1 &
           plugins=$!
           GOOS=linux GOARCH=amd64 npm run build --prefix apps/desktop/editor
           GOOS=linux GOARCH=amd64 npm run build --prefix apps/desktop/flashcards

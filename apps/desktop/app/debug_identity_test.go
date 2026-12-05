@@ -21,7 +21,7 @@ func TestDebugHTTPReadsAndPersistsIdentityFilesInTheTemporaryProfile(t *testing.
 	makeDebugProfile(t, settings.CredentialsFilePlaintext)
 	opts := DebugOptions{HTTPAddr: "127.0.0.1:0"}
 	res := container.NewResources()
-	if err := opts.apply(func() {}, res); err != nil {
+	if err := opts.apply(func(string) {}, res); err != nil {
 		t.Fatal(err)
 	}
 	requireDebugIdentity(t, res, "seed record", "seed chain")
@@ -37,7 +37,7 @@ func TestDebugHTTPReadsAndPersistsIdentityFilesInTheTemporaryProfile(t *testing.
 		t.Fatal(err)
 	}
 	restart := container.NewResources()
-	if err := opts.apply(func() {}, restart); err != nil {
+	if err := opts.apply(func(string) {}, restart); err != nil {
 		t.Fatal(err)
 	}
 	requireDebugIdentity(t, restart, "replacement record", "replacement chain")
@@ -69,7 +69,7 @@ func TestDebugHTTPPersistsAnIdentityCreatedInAnEmptyPlaintextProfile(t *testing.
 	}
 	opts := DebugOptions{HTTPAddr: "127.0.0.1:0"}
 	res := container.NewResources()
-	if err := opts.apply(func() {}, res); err != nil {
+	if err := opts.apply(func(string) {}, res); err != nil {
 		t.Fatal(err)
 	}
 	if err := res.Stores.Keys.SetKey(t.Context(), "identity", "new record"); err != nil {
@@ -79,7 +79,7 @@ func TestDebugHTTPPersistsAnIdentityCreatedInAnEmptyPlaintextProfile(t *testing.
 		t.Fatal(err)
 	}
 	restart := container.NewResources()
-	if err := opts.apply(func() {}, restart); err != nil {
+	if err := opts.apply(func(string) {}, restart); err != nil {
 		t.Fatal(err)
 	}
 	requireDebugIdentity(t, restart, "new record", "new chain")
@@ -151,7 +151,7 @@ func requireEmptyDebugIdentity(t *testing.T, addr string) {
 	t.Helper()
 	opts := DebugOptions{HTTPAddr: addr}
 	res := container.NewResources()
-	if err := opts.apply(func() {}, res); err != nil {
+	if err := opts.apply(func(string) {}, res); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := res.Stores.Keys.GetKey(t.Context(), "identity"); !errors.Is(err, plugin.ErrNoKey) {
@@ -201,4 +201,15 @@ func writeDebugProfile(t *testing.T, mode string) string {
 		t.Fatal(err)
 	}
 	return folder
+}
+
+func TestTheMockFlagStartsThePluginsInTheMockRunMode(t *testing.T) {
+	var modes []string
+	opts := &DebugOptions{IsMockML: true}
+	if err := opts.apply(func(mode string) { modes = append(modes, mode) }, container.NewResources()); err != nil {
+		t.Fatal(err)
+	}
+	if len(modes) != 1 || modes[0] != container.RunModeMock {
+		t.Errorf("run modes set = %v, want [%s]", modes, container.RunModeMock)
+	}
 }

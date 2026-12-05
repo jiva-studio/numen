@@ -89,8 +89,7 @@ func isPathWithin(base, child string) bool {
 
 // IsWhitelistedEnv reports whether a variable of the host environment is
 // passed to a plugin process: the system's own variables, the proxy the machine
-// uses for network access, and every variable that starts with testEnvPrefix,
-// which tests set to run a plugin on its mock models.
+// uses for network access, and, in a numen_debug build, the variables the tests set for the hooks of a plugin.
 func IsWhitelistedEnv(key string) bool {
 	upper := strings.ToUpper(strings.TrimSpace(key))
 	if upper == "" || isSecretEnv(upper) {
@@ -102,11 +101,8 @@ func IsWhitelistedEnv(key string) bool {
 		"LANG", "SSL_CERT_FILE", "SSL_CERT_DIR", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY":
 		return true
 	}
-	return strings.HasPrefix(upper, "LC_") || strings.HasPrefix(upper, testEnvPrefix)
+	return strings.HasPrefix(upper, "LC_") || isTestEnv(upper)
 }
-
-// testEnvPrefix starts the variables tests set for a plugin process.
-const testEnvPrefix = "NUMEN_TEST_"
 
 func isSecretEnv(upper string) bool {
 	for _, word := range []string{"KEY", "TOKEN", "SECRET", "PASSWORD", "CREDENTIAL", "AUTH"} {
@@ -155,11 +151,12 @@ type LaunchEnvironment struct {
 	Token       string
 	RuntimeVars []string
 	StorageVars []string
+	RunMode     string
 }
 
 // GetPluginVars is the environment variables the host sets for a plugin
-// process. The host port is set only when the host endpoint is serving, and the
-// runtime variables only for a plugin that declares a runtime.
+// process. The host port is set only when the host endpoint is serving, the run mode only when the host
+// runs in one, and the runtime variables only for a plugin that declares a runtime.
 func GetPluginVars(pluginID string, launch LaunchEnvironment) []string {
 	vars := []string{
 		"NUMEN_VAULT_PATH=" + launch.VaultPath,
@@ -171,6 +168,9 @@ func GetPluginVars(pluginID string, launch LaunchEnvironment) []string {
 	}
 	if launch.HostPort > 0 {
 		vars = append(vars, "NUMEN_HOST_PORT="+strconv.Itoa(launch.HostPort))
+	}
+	if launch.RunMode != "" {
+		vars = append(vars, "NUMEN_RUN_MODE="+launch.RunMode)
 	}
 	vars = append(vars, launch.StorageVars...)
 	return append(vars, launch.RuntimeVars...)
