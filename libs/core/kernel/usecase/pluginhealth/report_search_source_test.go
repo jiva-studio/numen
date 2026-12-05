@@ -9,7 +9,7 @@ import (
 )
 
 func TestAFailedReadOfTheSearchSourceIsTheSearchItemUntilAReadSucceeds(t *testing.T) {
-	items := plugin.NewHealthList()
+	items := pluginhealth.NewList()
 	report := pluginhealth.NewReportSearchSource(items)
 
 	report.Execute(atlasID, errors.New("choose a connection in the settings of Atlas"))

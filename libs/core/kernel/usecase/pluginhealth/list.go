@@ -1,20 +1,22 @@
-package plugin
+package pluginhealth
 
 import (
 	"context"
 	"maps"
 	"slices"
 	"sync"
+
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 )
 
-// HealthList is the health items of every plugin, in memory. It outlives the processes of the plugins:
+// List is the health items of every plugin, in memory. It outlives the processes of the plugins:
 // an idle stop keeps the items, and only clearing a plugin removes them. It is safe to use from
 // several goroutines.
-type HealthList struct {
+type List struct {
 	mu      sync.Mutex
-	items   map[itemID]HealthItem
+	items   map[itemID]plugin.HealthItem
 	order   []itemID
-	waiting []chan []HealthItem
+	waiting []chan []plugin.HealthItem
 }
 
 type itemID struct {
@@ -22,12 +24,12 @@ type itemID struct {
 	key      string
 }
 
-// NewHealthList returns an empty list.
-func NewHealthList() *HealthList { return &HealthList{items: map[itemID]HealthItem{}} }
+// NewList returns an empty list.
+func NewList() *List { return &List{items: map[itemID]plugin.HealthItem{}} }
 
 // Set puts the item in the list, or replaces the one of the plugin under its key. Items are listed in
 // the order they were first set.
-func (s *HealthList) Set(item HealthItem) {
+func (s *List) Set(item plugin.HealthItem) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.setLocked(item)
@@ -35,7 +37,7 @@ func (s *HealthList) Set(item HealthItem) {
 
 // SetWithin sets the item as Set does unless it is a new key of a plugin that reported maxKeys items of
 // its own already, and reports whether it set it. The items of the core are not counted.
-func (s *HealthList) SetWithin(item HealthItem, maxKeys int) bool {
+func (s *List) SetWithin(item plugin.HealthItem, maxKeys int) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, isListed := s.items[itemID{pluginID: item.PluginID, key: item.Key}]; !isListed && s.countOwnLocked(item.PluginID) >= maxKeys {
@@ -45,7 +47,7 @@ func (s *HealthList) SetWithin(item HealthItem, maxKeys int) bool {
 	return true
 }
 
-func (s *HealthList) setLocked(item HealthItem) {
+func (s *List) setLocked(item plugin.HealthItem) {
 	id := itemID{pluginID: item.PluginID, key: item.Key}
 	previous, isListed := s.items[id]
 	if isListed && isSameItem(previous, item) {
@@ -58,10 +60,10 @@ func (s *HealthList) setLocked(item HealthItem) {
 	s.notifyLocked()
 }
 
-func (s *HealthList) countOwnLocked(pluginID string) int {
+func (s *List) countOwnLocked(pluginID string) int {
 	count := 0
 	for id := range s.items {
-		if id.pluginID == pluginID && !IsCoreHealthKey(id.key) {
+		if id.pluginID == pluginID && !plugin.IsCoreHealthKey(id.key) {
 			count++
 		}
 	}
@@ -69,22 +71,22 @@ func (s *HealthList) countOwnLocked(pluginID string) int {
 }
 
 // Remove takes the item of the plugin under the key out of the list.
-func (s *HealthList) Remove(pluginID, key string) {
+func (s *List) Remove(pluginID, key string) {
 	s.removeWhere(func(id itemID) bool { return id.pluginID == pluginID && id.key == key })
 }
 
 // RemovePlugin takes every item of the plugin out of the list.
-func (s *HealthList) RemovePlugin(pluginID string) {
+func (s *List) RemovePlugin(pluginID string) {
 	s.removeWhere(func(id itemID) bool { return id.pluginID == pluginID })
 }
 
 // RemoveAll empties the list.
-func (s *HealthList) RemoveAll() {
+func (s *List) RemoveAll() {
 	s.removeWhere(func(itemID) bool { return true })
 }
 
 // List returns the items of every plugin.
-func (s *HealthList) List() []HealthItem {
+func (s *List) List() []plugin.HealthItem {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.listItemsLocked()
@@ -92,8 +94,8 @@ func (s *HealthList) List() []HealthItem {
 
 // Watch returns the list now and every time it changes, until the context ends. A listener that is not
 // keeping up is given the newest list and not a queue of old ones.
-func (s *HealthList) Watch(ctx context.Context) <-chan []HealthItem {
-	watcher := make(chan []HealthItem, 1)
+func (s *List) Watch(ctx context.Context) <-chan []plugin.HealthItem {
+	watcher := make(chan []plugin.HealthItem, 1)
 	s.mu.Lock()
 	s.waiting = append(s.waiting, watcher)
 	watcher <- s.listItemsLocked()
@@ -103,17 +105,17 @@ func (s *HealthList) Watch(ctx context.Context) <-chan []HealthItem {
 		<-ctx.Done()
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		s.waiting = slices.DeleteFunc(s.waiting, func(one chan []HealthItem) bool { return one == watcher })
+		s.waiting = slices.DeleteFunc(s.waiting, func(one chan []plugin.HealthItem) bool { return one == watcher })
 		close(watcher)
 	}()
 	return watcher
 }
 
-func (s *HealthList) removeWhere(isRemoved func(itemID) bool) {
+func (s *List) removeWhere(isRemoved func(itemID) bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	count := len(s.items)
-	maps.DeleteFunc(s.items, func(id itemID, _ HealthItem) bool { return isRemoved(id) })
+	maps.DeleteFunc(s.items, func(id itemID, _ plugin.HealthItem) bool { return isRemoved(id) })
 	if len(s.items) == count {
 		return
 	}
@@ -121,15 +123,15 @@ func (s *HealthList) removeWhere(isRemoved func(itemID) bool) {
 	s.notifyLocked()
 }
 
-func (s *HealthList) listItemsLocked() []HealthItem {
-	out := make([]HealthItem, 0, len(s.order))
+func (s *List) listItemsLocked() []plugin.HealthItem {
+	out := make([]plugin.HealthItem, 0, len(s.order))
 	for _, id := range s.order {
 		out = append(out, cloneItem(s.items[id]))
 	}
 	return out
 }
 
-func (s *HealthList) notifyLocked() {
+func (s *List) notifyLocked() {
 	list := s.listItemsLocked()
 	for _, watcher := range s.waiting {
 		select {
@@ -143,7 +145,7 @@ func (s *HealthList) notifyLocked() {
 	}
 }
 
-func cloneItem(item HealthItem) HealthItem {
+func cloneItem(item plugin.HealthItem) plugin.HealthItem {
 	if item.Action != nil {
 		action := *item.Action
 		action.Values = maps.Clone(action.Values)
@@ -152,7 +154,7 @@ func cloneItem(item HealthItem) HealthItem {
 	return item
 }
 
-func isSameItem(a, b HealthItem) bool {
+func isSameItem(a, b plugin.HealthItem) bool {
 	if a.Severity != b.Severity || a.Text != b.Text || a.Detail != b.Detail || (a.Action == nil) != (b.Action == nil) {
 		return false
 	}

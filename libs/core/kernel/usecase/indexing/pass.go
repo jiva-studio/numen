@@ -17,7 +17,7 @@ type pass struct {
 	env            passEnv
 	events         Events
 	waits          wakeWaits
-	skips          *vaultreading.Skips
+	skips          *skipSet
 	drainSources   func() map[string]domain.Vault
 	v              domain.Vault
 	isRebuild      bool

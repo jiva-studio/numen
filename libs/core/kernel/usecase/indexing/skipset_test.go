@@ -1,15 +1,13 @@
-package vaultreading_test
+package indexing
 
 import (
 	"testing"
-
-	"github.com/jiva-studio/numen/libs/core/kernel/domain/vaultreading"
 )
 
 // A cancel is bound to the content hash the next pass sees, and a different
 // hash ends it.
 func TestCanceledSourceIsClearedByAnotherHash(t *testing.T) {
-	skips := vaultreading.NewSkips()
+	skips := newSkipSet()
 	skips.AddVectors("Book.pdf")
 
 	if !skips.IsVectorSkipped("Book.pdf", "aa") {
@@ -39,7 +37,7 @@ func TestCanceledSourceIsClearedByAnotherHash(t *testing.T) {
 // The count of skipped chunks is the one of the list it was counted for: a change of the list forgets
 // it, and a pass that started before the change records nothing.
 func TestSkippedChunksAreForgottenWhenTheListChanges(t *testing.T) {
-	skips := vaultreading.NewSkips()
+	skips := newSkipSet()
 	skips.AddVectors("Book.pdf")
 	generation := skips.GetGeneration()
 	skips.SetSkippedChunks(12, generation)

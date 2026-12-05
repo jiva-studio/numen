@@ -1,4 +1,4 @@
-package plugin_test
+package pluginhealth_test
 
 import (
 	"context"
@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginhealth"
 )
 
 const (
@@ -25,7 +26,7 @@ func receiveItems(t *testing.T, watch <-chan []plugin.HealthItem) []plugin.Healt
 }
 
 func TestAWatchGetsTheListAtOnceAndAfterEachChange(t *testing.T) {
-	items := plugin.NewHealthList()
+	items := pluginhealth.NewList()
 	items.Set(plugin.HealthItem{PluginID: atlasID, Key: "tiles", Severity: plugin.HealthWarning, Text: "The tiles are old"})
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -42,7 +43,7 @@ func TestAWatchGetsTheListAtOnceAndAfterEachChange(t *testing.T) {
 }
 
 func TestRemovingAPluginKeepsTheItemsOfTheOthers(t *testing.T) {
-	items := plugin.NewHealthList()
+	items := pluginhealth.NewList()
 	items.Set(plugin.HealthItem{PluginID: atlasID, Key: "tiles", Severity: plugin.HealthWarning, Text: "The tiles are old"})
 	items.Set(plugin.HealthItem{PluginID: atlasID, Key: plugin.HealthKeyStart, Severity: plugin.HealthError, Text: "Failed to start"})
 	items.Set(plugin.HealthItem{PluginID: gazetteID, Key: "names", Severity: plugin.HealthError, Text: "The names are missing"})

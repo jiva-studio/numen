@@ -1,7 +1,6 @@
 package container
 
 import (
-	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	searchquerydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/storage"
@@ -10,6 +9,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/devicelink"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginhealth"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
@@ -39,7 +39,7 @@ type PluginSupervision struct {
 	Endpoint         *supervision.Slot[supervision.HostEndpoint]
 	Dependencies     *supervision.Slot[supervision.Dependencies]
 	Storage          *storage.Storage
-	Health           *plugindomain.HealthList
+	Health           *pluginhealth.List
 	Clock            machineport.Clock
 	Account          *identity.Account
 	AccountLink      *devicelink.AccountLink
@@ -54,7 +54,7 @@ func NewPluginRoles(clock supervision.Clock, target string, dirs ...string) (*Pl
 	endpoint, dependencies := &supervision.Slot[supervision.HostEndpoint]{}, &supervision.Slot[supervision.Dependencies]{}
 	services := supervision.NewServices(mode, endpoint.Get, dependencies.Get)
 	sups := supervision.NewSupervisors(errs.Report, services.ClearPlugin)
-	health := plugindomain.NewHealthList()
+	health := pluginhealth.NewList()
 	failures := supervision.NewFailures(sups, clock, errs, health)
 	core := manifest.CoreClaims{SearchFunctions: searchquerydomain.ListFunctionNames(searchquerydomain.GetBuiltinCatalog())}
 	set := plugin.NewPluginSet(plugin.PluginSetDeps{Supervisors: sups, Values: values, Mode: mode, Core: core})

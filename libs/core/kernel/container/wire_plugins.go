@@ -101,7 +101,7 @@ type pluginViews struct {
 type PluginExecution struct {
 	Runtime   pluginRuntime
 	Watch     PluginWatch
-	Health    *plugindomain.HealthList
+	Health    *pluginhealth.List
 	Processes pluginprocess.Processes
 }
 

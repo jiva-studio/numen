@@ -22,7 +22,7 @@ func (noPlugins) GetPlugin(string) (manifest.DiscoveredPlugin, bool) {
 	return manifest.DiscoveredPlugin{}, false
 }
 
-func newClient(t *testing.T, items *plugin.HealthList) numenv1connect.PluginHealthServiceClient {
+func newClient(t *testing.T, items *pluginhealth.List) numenv1connect.PluginHealthServiceClient {
 	t.Helper()
 	handler := health.NewHandler(items, pluginhealth.NewReport(items, noPlugins{}), pluginhealth.NewClear(items))
 	mux := http.NewServeMux()
@@ -35,7 +35,7 @@ func newClient(t *testing.T, items *plugin.HealthList) numenv1connect.PluginHeal
 // A frontend reports under the plugin the window names, and a window watching the list sees the item at
 // once and its removal after.
 func TestAWindowSeesTheItemAFrontendReportsAndItsClear(t *testing.T) {
-	items := plugin.NewHealthList()
+	items := pluginhealth.NewList()
 	items.Set(plugin.HealthItem{PluginID: "org.example.atlas", Key: plugin.HealthKeyStart, Severity: plugin.HealthError, Text: "Failed to start"})
 	client := newClient(t, items)
 	stream, err := client.WatchHealth(t.Context(), connect.NewRequest(&v1.WatchHealthRequest{}))
@@ -77,7 +77,7 @@ func TestAWindowSeesTheItemAFrontendReportsAndItsClear(t *testing.T) {
 }
 
 func TestAReportThatNamesNoPluginIsRefused(t *testing.T) {
-	client := newClient(t, plugin.NewHealthList())
+	client := newClient(t, pluginhealth.NewList())
 
 	_, err := client.ReportHealth(t.Context(), connect.NewRequest(&v1.ReportHealthRequest{Item: &v1.HealthItem{
 		Key: "names", Severity: v1.HealthSeverity_HEALTH_SEVERITY_WARNING, Text: "The names are old",
