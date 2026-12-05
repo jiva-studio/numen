@@ -1,8 +1,4 @@
-import {
-  SETTINGS_IDENTITY_PAGE,
-  SETTINGS_OPEN_COMMAND,
-  type CommandsHost,
-} from '@numen/plugin-sdk'
+import { SETTINGS_IDENTITY_PAGE, SETTINGS_OPEN_COMMAND, type CommandsHost } from '@numen/plugin-sdk'
 import { getCommandOwner } from '../../commandId'
 import type { RequirePermission } from './permission'
 
