@@ -61,6 +61,30 @@ function openInTime(open: ScannerCamera, deviceId: string): OpeningCamera {
   return { stream, cancel: () => cancel() }
 }
 
+interface OpenWatch {
+  isStale: () => boolean
+  hold: (cancel: () => void) => void
+}
+
+async function openWithRetry(
+  source: QrScannerSource,
+  deviceId: string,
+  watch: OpenWatch,
+  tried = 0,
+): Promise<MediaStream> {
+  try {
+    const opening = openInTime(source.camera, deviceId)
+    watch.hold(opening.cancel)
+    return await opening.stream
+  } catch (cause) {
+    const pause = NO_CAMERA_RETRY_MS[tried]
+    if (pause === undefined || !isMissingCamera(cause) || watch.isStale()) throw cause
+    await wait(pause)
+    if (watch.isStale()) throw cause
+    return openWithRetry(source, deviceId, watch, tried + 1)
+  }
+}
+
 export interface QrScannerSource {
   camera: ScannerCamera
   isAccepted: (text: string) => boolean
@@ -156,26 +180,6 @@ export function useQrScanner(
     if (video.value !== null) video.value.srcObject = null
   }
 
-  async function open(
-    deviceId: string,
-    tried: number,
-    isStale: () => boolean,
-  ): Promise<MediaStream> {
-    try {
-      const opening = openInTime(source.camera, deviceId)
-      cancelOpening = opening.cancel
-      const opened = await opening.stream
-      cancelOpening = undefined
-      return opened
-    } catch (cause) {
-      const pause = NO_CAMERA_RETRY_MS[tried]
-      if (pause === undefined || !isMissingCamera(cause) || isStale()) throw cause
-      await wait(pause)
-      if (isStale()) throw cause
-      return open(deviceId, tried + 1, isStale)
-    }
-  }
-
   async function start(deviceId: string): Promise<void> {
     const mine = (startCount += 1)
     const isStale = (): boolean => isGone() || mine !== startCount
@@ -183,7 +187,10 @@ export function useQrScanner(
     problem.value = ''
     let opened: MediaStream
     try {
-      opened = await open(deviceId, 0, isStale)
+      opened = await openWithRetry(source, deviceId, {
+        isStale,
+        hold: (cancel) => (cancelOpening = cancel),
+      })
     } catch (cause) {
       if (isStale()) return
       status.value = 'failed'
