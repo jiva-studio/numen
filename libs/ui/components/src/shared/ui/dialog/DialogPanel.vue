@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** The backdrop and the panel of one open dialog: its markup, the focus inside it and the keys that cancel it. */
 import { onBeforeUnmount, onMounted, useId, useTemplateRef, watch } from 'vue'
+import { X } from '@lucide/vue'
 import { doc } from '@/shared/api/dom'
 import { isComposingKey } from '@/shared/lib/dom/composition'
 import type { DialogEvents, DialogPanelProps } from './Dialog.types'
@@ -26,6 +27,7 @@ const titleId = useId()
 const hintId = useId()
 const backdrop = useTemplateRef<HTMLElement>('backdrop')
 const panel = useTemplateRef<HTMLElement>('panel')
+const content = useTemplateRef<HTMLElement>('content')
 const active = doc.activeElement
 const opener = active instanceof HTMLElement ? active : null
 usePageEscape(backdrop, () => emit('cancel'))
@@ -80,8 +82,9 @@ function getControls(): HTMLElement[] {
   return panel.value ? getTabbables(panel.value) : []
 }
 
+/** Focuses the first control of the body and the actions, so the close button of the head takes the focus last. */
 function focusFirst(): void {
-  const first = getControls()[0]
+  const first = content.value ? getTabbables(content.value)[0] : undefined
   if (first) first.focus()
   else panel.value?.focus()
 }
@@ -113,11 +116,18 @@ function focusFirst(): void {
       @submit.prevent="emit('submit')"
     >
       <header class="dialog__head">
-        <h2 :id="titleId" class="dialog__title">{{ label }}</h2>
-        <p v-if="hint !== ''" :id="hintId" class="dialog__hint">{{ hint }}</p>
+        <div class="dialog__heading">
+          <h2 :id="titleId" class="dialog__title">{{ label }}</h2>
+          <p v-if="hint !== ''" :id="hintId" class="dialog__hint">{{ hint }}</p>
+        </div>
+        <button type="button" class="dialog__close" aria-label="Close" @click="emit('cancel')">
+          <X :size="16" aria-hidden="true" />
+        </button>
       </header>
-      <div class="dialog__body"><slot /></div>
-      <div v-if="$slots['actions']" class="dialog__actions"><slot name="actions" /></div>
+      <div ref="content" class="dialog__content">
+        <div class="dialog__body"><slot /></div>
+        <div v-if="$slots['actions']" class="dialog__actions"><slot name="actions" /></div>
+      </div>
     </component>
   </div>
 </template>
@@ -149,15 +159,18 @@ function focusFirst(): void {
   --width: 36rem;
 }
 
+.dialog[data-size='xl'] {
+  --width: 46rem;
+  border-radius: var(--numen-radius-panel);
+}
+
 .dialog {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
   box-sizing: border-box;
   inline-size: min(calc(100% - 2rem), var(--width));
   max-block-size: calc(100% - 2rem);
   overflow: hidden;
-  padding: var(--numen-gutter);
   border: var(--numen-stroke) solid var(--numen-field-border);
   border-radius: var(--numen-radius);
   background: var(--numen-raised);
@@ -173,14 +186,62 @@ function focusFirst(): void {
 
 .dialog__head {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--numen-inset);
+  min-block-size: 3rem;
+  box-sizing: border-box;
+  padding: var(--numen-inset) var(--numen-inset) var(--numen-inset)
+    var(--numen-gutter);
+  border-block-end: var(--numen-stroke) solid var(--numen-field-border);
+  background: color-mix(in oklab, var(--numen-raised), var(--numen-ink) 4%);
+}
+
+.dialog[data-size='lg'] .dialog__title,
+.dialog[data-size='xl'] .dialog__title {
+  font-size: var(--numen-title-size);
+}
+
+.dialog__heading {
+  display: flex;
   flex-direction: column;
   gap: 0.25rem;
+  min-inline-size: 0;
 }
 
 .dialog__title {
   margin: 0;
-  font-size: var(--numen-title-size);
-  font-weight: 500;
+  font-size: var(--numen-font-size);
+  font-weight: 600;
+}
+
+.dialog__close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--numen-radius-tight);
+  background: none;
+  color: var(--numen-hushed);
+  cursor: pointer;
+}
+
+.dialog__close:hover {
+  color: var(--numen-ink);
+}
+
+.dialog__close:focus-visible {
+  outline: var(--numen-stroke) solid var(--numen-accent);
+}
+
+.dialog__content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-block-size: 0;
 }
 
 .dialog__hint {
@@ -198,10 +259,9 @@ function focusFirst(): void {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: var(--numen-inset-wide);
   min-block-size: 0;
-  margin: -0.25rem;
-  padding: 0.25rem;
+  padding: var(--numen-gutter);
   overflow-y: auto;
 }
 
@@ -210,5 +270,8 @@ function focusFirst(): void {
   align-items: center;
   justify-content: flex-end;
   gap: 0.5rem;
+  padding: var(--numen-inset) var(--numen-inset) var(--numen-inset) var(--numen-gutter);
+  border-block-start: var(--numen-stroke) solid var(--numen-field-border);
+  background: color-mix(in oklab, var(--numen-raised), var(--numen-ink) 4%);
 }
 </style>

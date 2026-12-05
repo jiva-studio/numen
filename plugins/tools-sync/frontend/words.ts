@@ -30,6 +30,34 @@ export const WORDS = {
   noSubscriptionText:
     'Sync your vaults between your devices. Pick the storage you need, change it any time.',
   haveKey: 'I have a key',
+  startTitle: 'Sync your vaults between your devices',
+  startText:
+    'Your notes, files and settings on every device. Pick the storage you need, change it any time.',
+  choosePlanTitle: 'Choose a plan',
+  recommended: 'Recommended',
+  planFits: {
+    '10 GB': ['≈ 1,000 PDF books', '170 hours of lectures', '7 hours of video'],
+    '100 GB': ['≈ 10,000 PDF books', '1,700 hours of lectures', '70 hours of video'],
+    '250 GB': ['≈ 25,000 PDF books', '4,300 hours of lectures', '170 hours of video'],
+  } as Readonly<Record<string, readonly string[]>>,
+  planIncludes: [
+    {
+      title: 'End-to-end encrypted',
+      text: 'Only your devices can read your notes. The server never sees them.',
+    },
+    { title: 'Unlimited devices', text: 'Every computer with your identity keeps the same vaults.' },
+    {
+      title: 'Privacy first',
+      text: 'No email and no name. The subscription belongs to your identity.',
+    },
+    { title: 'Your notes stay yours', text: 'Cancel any time. Nothing on your computers is deleted.' },
+  ],
+  subscribe: 'Subscribe',
+  licenseKey: 'License key',
+  keyIntro:
+    'Bought Numen Sync on the website? After the payment Creem shows a license key and emails it to you with the receipt. Enter it here to link the subscription to your identity.',
+  aboutKeys: 'About license keys',
+  keyDocsUrl: 'https://docs.numen.md/subscribe-sync/',
   keyPlaceholder: 'XXXXX-XXXXX-XXXXX-XXXXX-XXXXX',
   unlinkKey: 'Unlink key',
   unlinkKeyQuestion: 'Unlink the key?',
