@@ -8,6 +8,7 @@
  */
 import { HANDLE_RADIUS, type Position } from '../../../lib/layout/node'
 import { isPress } from '../../lib/keys'
+import { WORDS as words } from '../../../words'
 
 withDefaults(
   defineProps<{
@@ -49,7 +50,7 @@ const onKey = (event: KeyboardEvent) => {
       class="plex__handle"
       :tabindex="isTabStop ? 0 : -1"
       role="button"
-      aria-label="Reach out from here"
+      :aria-label="words.reachOut"
       @pointerdown="onPointerDown"
       @keydown="onKey"
       @click.stop
