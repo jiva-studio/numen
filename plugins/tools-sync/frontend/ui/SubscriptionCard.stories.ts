@@ -198,7 +198,7 @@ export const NoIdentity: Story = {
         'Sync your vaults between your devices. Notes and files are encrypted on your devices before they leave them. Create an identity in the card above to start.',
       ),
     ).toBeVisible()
-    await expect(canvas.getByText('Needs an identity')).toBeVisible()
+    await expect(canvas.getByText('No identity on this device')).toBeVisible()
     await expect(canvas.queryByRole('button', { name: /^Choose / })).toBeNull()
   },
 }
