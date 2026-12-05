@@ -3,7 +3,6 @@
  * to the parts that make them, grouped by what they reach: the vault, the window, the tabs, the
  * plugins and the configuration.
  */
-import { createLogClient, createThemeClient } from '@numen/core-client'
 import { createFrameRuntimeLoader } from '@numen/plugin-loader'
 import { createConnectionApi } from '@/entities/connection'
 import {
@@ -79,7 +78,7 @@ export function createWindowApi(transports: WindowTransports) {
     },
     window: {
       saveText: createTextSaver(vaultClients.fileDialog),
-      recordMessage: createMessageRecorder(createLogClient(workspaceClients.logService)),
+      recordMessage: createMessageRecorder(workspaceClients.logClient),
       focus: createFocusApi(workspaceClients.workspace),
       quit: createQuitApi(workspaceClients.windowService),
       shownVault: windowVaultApi,
@@ -123,7 +122,7 @@ export function createWindowApi(transports: WindowTransports) {
         pluginClients.pluginProcessService,
         settingsClients.pluginData,
       ),
-      themes: createThemeClient(settingsClients.theme),
+      themes: settingsClients.themes,
     },
   }
 }

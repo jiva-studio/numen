@@ -17,6 +17,7 @@ import {
   createIdentityRpc,
   createKeyFileClient,
   createKeyFileRpc,
+  createLogClient,
   createLogRpc,
   createLicenseClient,
   createLicenseRpc,
@@ -31,6 +32,7 @@ import {
   createSettingsRpc,
   createTextRpc,
   createTextVersionRpc,
+  createThemeClient,
   createThemeRpc,
   createVaultRpc,
   createVaultsRpc,
@@ -69,6 +71,7 @@ export const createWorkspaceClients = ({ transport, keepalive }: WindowTransport
   keepaliveWorkspace: createWorkspaceRpc(keepalive),
   windowService: createWindowRpc(transport),
   logService: createLogRpc(transport),
+  logClient: createLogClient(createLogRpc(transport)),
 })
 
 /** The clients of the settings, the connections, the licenses, the identity and the themes. */
@@ -81,7 +84,7 @@ export const createSettingsClients = (transport: Transport) => {
     identity: createIdentityClient(createIdentityRpc(settings)),
     keyFile: createKeyFileClient(createKeyFileRpc(settings)),
     pluginData: createPluginDataRpc(settings),
-    theme: createThemeRpc(transport),
+    themes: createThemeClient(createThemeRpc(transport)),
   }
 }
 
