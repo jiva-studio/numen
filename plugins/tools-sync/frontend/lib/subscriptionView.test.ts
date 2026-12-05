@@ -179,7 +179,7 @@ describe('getSubscriptionView', () => {
     const view = getSubscriptionView({ status: 'noIdentity', phase: '', dates: DATES })
 
     expect(view).toStrictEqual({
-      badge: 'Needs an identity',
+      badge: '',
       text: 'Sync your vaults between your devices. Notes and files are encrypted on your devices before they leave them. Create an identity in the card above to start.',
       tone: 'neutral',
     })
