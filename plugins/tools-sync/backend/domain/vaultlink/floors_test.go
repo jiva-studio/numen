@@ -74,4 +74,3 @@ func TestLink_DropsTheFloorsOlderThanTheRetentionAndKeepsTheNewerOnes(t *testing
 		t.Errorf("floors = %v, want %v: the removals older than the retention dropped, the newer kept", got, want)
 	}
 }
-

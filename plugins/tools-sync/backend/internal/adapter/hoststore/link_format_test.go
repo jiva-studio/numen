@@ -51,7 +51,7 @@ func TestLinks_WritesTheLinkAsAJSONFile(t *testing.T) {
 		link vaultlink.Link
 		want string
 	}{
-		"a link that holds every field": {link: newFullLink(), want: fullLinkJSON},
+		"a link that holds every field":        {link: newFullLink(), want: fullLinkJSON},
 		"a link that holds the first key only": {link: vaultlink.Link{RemoteVaultID: "00"}, want: minimalLinkJSON},
 	} {
 		t.Run(name, func(t *testing.T) {

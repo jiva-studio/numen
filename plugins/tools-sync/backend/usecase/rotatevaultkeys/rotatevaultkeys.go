@@ -267,9 +267,14 @@ type LoopDeps struct {
 	Health ports.Health
 }
 
+// rotation gives each vault the key of the newest epoch.
+type rotation interface {
+	Execute(ctx context.Context) (int, error)
+}
+
 // Loop gives the vaults the keys of a new epoch as soon as the device holds the account keys of it, and again at each round.
 type Loop struct {
-	rotate   *RotateVaultKeys
+	rotate   rotation
 	clock    ports.Clock
 	health   ports.Health
 	isFailed bool
