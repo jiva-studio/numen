@@ -440,6 +440,7 @@ func TestRunTaskOpenAndTurnFailures(t *testing.T) {
 			LookPath:   okLookPath,
 			Tools:      &stubToolsHost{listed: []*tools.ToolInfo{{Name: "t1"}}},
 			ToolServer: &stubToolServer{serveErr: errors.New("bind failed")},
+			Arguments:  toolarguments.Codec{},
 			Clock:      newFakeClock(),
 			Settings:   stubSettings{},
 		})
