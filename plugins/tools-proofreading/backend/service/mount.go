@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/tools-proofreading/backend/internal/adapter/model"
+	"github.com/jiva-studio/numen/plugins/tools-proofreading/backend/internal/adapter/selector"
 	"github.com/jiva-studio/numen/plugins/tools-proofreading/backend/internal/adapter/settings"
 	"github.com/jiva-studio/numen/plugins/tools-proofreading/backend/usecase/proofread"
 )
@@ -62,7 +63,7 @@ func mount(s *server.Server, h proofread.Host, complete model.Completer) error {
 }
 
 func newProofreading(h proofread.Host, complete model.Completer, current *settings.Store) *proofread.Proofreader {
-	return proofread.New(h, proofread.GetProofreadKinds(), model.NewAsk(complete), current.GetRunConfig)
+	return proofread.New(h, proofread.GetProofreadKinds(), selector.Codec{}, model.NewAsk(complete), current.GetRunConfig)
 }
 
 func newCommands(run *proofread.Proofreader) (*command.Registry, error) {
