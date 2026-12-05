@@ -18,6 +18,7 @@ export const WORDS = {
   resizePanes: 'Resize panes',
   /** What a camera scanner says while the camera starts and when it does not open. */
   cameraStarting: 'Starting the camera',
+  cameraName: 'Camera',
   cameraFailure: {
     denied: 'The camera is not allowed.',
     missing: 'No camera found.',

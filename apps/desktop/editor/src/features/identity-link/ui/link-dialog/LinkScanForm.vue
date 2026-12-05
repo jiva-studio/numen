@@ -27,6 +27,7 @@ const emit = defineEmits<{
 /* --------------------------------- State ---------------------------------- */
 const scannerWords = {
   starting: shared.cameraStarting,
+  cameraName: shared.cameraName,
   rejectedCode: words.linkRejectedCode,
   camera: shared.cameraFailure,
 }

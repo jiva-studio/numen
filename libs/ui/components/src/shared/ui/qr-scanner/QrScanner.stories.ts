@@ -9,6 +9,7 @@ import QrScanner from './QrScanner.vue'
 
 const WORDS = {
   starting: 'Starting the camera',
+  cameraName: 'Camera',
   rejectedCode: 'This code is not accepted.',
   camera: {
     denied: 'The camera is not allowed.',
@@ -35,7 +36,10 @@ export const WaitingForPermission: Story = {
 
 /** The person said no: the box says so and gives no button to ask again. */
 export const Denied: Story = {
-  args: { camera: () => Promise.reject(new DOMException('no', 'NotAllowedError')), onUnavailable: fn() },
+  args: {
+    camera: () => Promise.reject(new DOMException('no', 'NotAllowedError')),
+    onUnavailable: fn(),
+  },
   play: async ({ args, canvasElement }) => {
     const alert = await within(canvasElement).findByRole('alert')
     await expect(alert).toHaveTextContent('The camera is not allowed.')

@@ -7,6 +7,7 @@ import QrScanner from './QrScanner.vue'
 
 const WORDS = {
   starting: 'Starting the camera',
+  cameraName: 'Camera',
   rejectedCode: 'This code is not accepted.',
   camera: {
     denied: 'The camera is not allowed.',
@@ -34,13 +35,20 @@ const makeFrame = (text: string): Frame => {
 
 const makeStream = () => {
   const stop = vi.fn()
-  return { stream: { getTracks: () => [{ stop }] } as unknown as MediaStream, stop }
+  const track = { stop, getSettings: () => ({}) }
+  return {
+    stream: { getTracks: () => [track], getVideoTracks: () => [track] } as unknown as MediaStream,
+    stop,
+  }
 }
 
 describe('a QR scanner', () => {
   it('reports a camera that is not allowed to the listener', async () => {
     const scanner = mount(QrScanner, {
-      props: { words: WORDS, camera: () => Promise.reject(new DOMException('no', 'NotAllowedError')) },
+      props: {
+        words: WORDS,
+        camera: () => Promise.reject(new DOMException('no', 'NotAllowedError')),
+      },
     })
     await flushPromises()
     expect(scanner.get('[role="alert"]').text()).toBe('The camera is not allowed.')
@@ -50,7 +58,9 @@ describe('a QR scanner', () => {
   it('gives up on a camera that does not open in ten seconds', async () => {
     vi.useFakeTimers()
     try {
-      const scanner = mount(QrScanner, { props: { words: WORDS, camera: () => new Promise<MediaStream>(() => undefined) } })
+      const scanner = mount(QrScanner, {
+        props: { words: WORDS, camera: () => new Promise<MediaStream>(() => undefined) },
+      })
       await vi.advanceTimersByTimeAsync(10_500)
       expect(scanner.get('[role="alert"]').text()).toBe('The camera did not open.')
       expect(scanner.emitted('unavailable')).toHaveLength(1)
@@ -61,7 +71,10 @@ describe('a QR scanner', () => {
 
   it('reports that no camera was found', async () => {
     const scanner = mount(QrScanner, {
-      props: { words: WORDS, camera: () => Promise.reject(new DOMException('none', 'NotFoundError')) },
+      props: {
+        words: WORDS,
+        camera: () => Promise.reject(new DOMException('none', 'NotFoundError')),
+      },
     })
     await flushPromises()
     expect(scanner.get('[role="alert"]').text()).toBe('No camera found.')
@@ -97,13 +110,17 @@ describe('a QR scanner', () => {
       props: { words: WORDS, camera: () => new Promise<MediaStream>(() => undefined) },
     })
     expect(scanner.find('video').exists()).toBe(true)
-    expect(scanner.get('[role="status"]').element.parentElement).toBe(scanner.element)
+    expect(scanner.get('[role="status"]').element.parentElement).toBe(
+      scanner.get('video').element.parentElement,
+    )
     expect(scanner.text()).not.toContain('Waiting for the camera')
   })
 
   it('stops the camera when the scanner unmounts', async () => {
     const { stream, stop } = makeStream()
-    const scanner = mount(QrScanner, { props: { words: WORDS, camera: () => Promise.resolve(stream) } })
+    const scanner = mount(QrScanner, {
+      props: { words: WORDS, camera: () => Promise.resolve(stream) },
+    })
     await flushPromises()
     scanner.unmount()
     expect(stop).toHaveBeenCalledOnce()
@@ -115,7 +132,10 @@ describe('a QR scanner', () => {
       const { stream, stop } = makeStream()
       let open: (opened: MediaStream) => void = () => undefined
       const scanner = mount(QrScanner, {
-        props: { words: WORDS, camera: () => new Promise<MediaStream>((resolve) => (open = resolve)) },
+        props: {
+          words: WORDS,
+          camera: () => new Promise<MediaStream>((resolve) => (open = resolve)),
+        },
       })
       await vi.advanceTimersByTimeAsync(10_500)
       expect(scanner.emitted('unavailable')).toHaveLength(1)
@@ -131,7 +151,10 @@ describe('a QR scanner', () => {
     const { stream, stop } = makeStream()
     let open: (opened: MediaStream) => void = () => undefined
     const scanner = mount(QrScanner, {
-      props: { words: WORDS, camera: () => new Promise<MediaStream>((resolve) => (open = resolve)) },
+      props: {
+        words: WORDS,
+        camera: () => new Promise<MediaStream>((resolve) => (open = resolve)),
+      },
     })
     scanner.unmount()
     open(stream)
@@ -147,7 +170,9 @@ describe('a QR scanner', () => {
       vi.spyOn(HTMLMediaElement.prototype, 'play').mockReturnValue(
         new Promise<void>((resolve) => (play = resolve)),
       )
-      const scanner = mount(QrScanner, { props: { words: WORDS, camera: () => Promise.resolve(stream) } })
+      const scanner = mount(QrScanner, {
+        props: { words: WORDS, camera: () => Promise.resolve(stream) },
+      })
       await flushPromises()
       const before = vi.getTimerCount()
       scanner.unmount()
@@ -178,7 +203,9 @@ describe('a QR scanner', () => {
 
   it('detaches the stream from the video when it unmounts', async () => {
     const { stream } = makeStream()
-    const scanner = mount(QrScanner, { props: { words: WORDS, camera: () => Promise.resolve(stream) } })
+    const scanner = mount(QrScanner, {
+      props: { words: WORDS, camera: () => Promise.resolve(stream) },
+    })
     await flushPromises()
     const video = scanner.get('video').element as HTMLVideoElement
     expect(video.srcObject).toBe(stream)
