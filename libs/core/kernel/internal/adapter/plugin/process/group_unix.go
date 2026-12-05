@@ -69,9 +69,8 @@ func KillGroup(proc *os.Process) error {
 	return nil
 }
 
-// killProcessGroup ignores EPERM: macOS answers it for a group whose processes have all exited and wait to be
-// reaped.
 func killProcessGroup(pgid int) error {
+	// macOS answers EPERM for a group whose processes have all exited and wait to be reaped.
 	if err := unix.Kill(-pgid, unix.SIGKILL); err != nil && !errors.Is(err, unix.ESRCH) && !errors.Is(err, unix.EPERM) {
 		return fmt.Errorf("kill process group %d: %w", pgid, err)
 	}
