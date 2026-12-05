@@ -17,7 +17,8 @@ type pass struct {
 	env            passEnv
 	events         Events
 	waits          wakeWaits
-	skips          *vaultreading.Skips
+	vectorSkips    *VectorSkips
+	textSkips      *TextSkips
 	drainSources   func() map[string]domain.Vault
 	v              domain.Vault
 	isRebuild      bool
@@ -123,7 +124,7 @@ func (p *pass) indexTexts(ctx context.Context) (isStoppedByWake bool) {
 	texts, cancel := newTaskCancel(ctx)
 	defer cancel.stop()
 	var current currentSources
-	reporting := ReadCallbacks{IsTextSkipped: p.skips.IsTextSkipped, NotifyTextsProgress: func(res vaultreading.IndexResult) {
+	reporting := ReadCallbacks{IsTextSkipped: p.textSkips.IsSkipped, NotifyTextsProgress: func(res vaultreading.IndexResult) {
 		if res.CurrentSource != "" {
 			current.set([]string{res.CurrentSource})
 		}
@@ -151,7 +152,7 @@ func (p *pass) indexTexts(ctx context.Context) (isStoppedByWake bool) {
 		// source a person canceled is left uncut until it changes.
 		if cancel.isRequested.Load() {
 			for _, path := range current.get() {
-				p.skips.AddTexts(path)
+				p.textSkips.Add(path)
 			}
 		}
 		events.FinishTask(work.IndexingTexts)
@@ -164,7 +165,7 @@ func (p *pass) indexTexts(ctx context.Context) (isStoppedByWake bool) {
 }
 
 func (p *pass) cutSource(ctx context.Context, v domain.Vault, path string) {
-	if p.skips.IsTextSkipped(path) {
+	if p.textSkips.IsSkipped(path) {
 		return
 	}
 	events := p.events
@@ -216,8 +217,8 @@ type vectorPlan struct {
 }
 
 func (w *Worker) planVectors(ctx context.Context, v domain.Vault) vectorPlan {
-	plan := vectorPlan{generation: w.skips.GetGeneration()}
-	plan.skipped = w.skips.GetSkippedChunks()
+	plan := vectorPlan{}
+	plan.skipped, plan.generation = w.vectorSkips.ReadChunks()
 	if w.vectorCounts == nil {
 		plan.hasPending = true
 		return plan
@@ -260,7 +261,7 @@ func (p *pass) makeVectors(
 	items, cancel := newTaskCancel(limit)
 	defer cancel.stop()
 	var current currentSources
-	reporting := ReadCallbacks{IsVectorSkipped: p.skips.IsVectorSkipped, NotifyVectorsProgress: func(res vaultreading.EmbedResult) {
+	reporting := ReadCallbacks{IsVectorSkipped: p.vectorSkips.IsSkipped, NotifyVectorsProgress: func(res vaultreading.EmbedResult) {
 		current.set(getEmbeddingSources(res))
 		pos := work.Task{ID: work.MakingVectors, Title: "Indexing", About: res.CurrentSource, Cancel: cancel.request}
 		if res.Embedded > 0 {
@@ -272,7 +273,7 @@ func (p *pass) makeVectors(
 	res, err = making.MakeVectors(items, p.v, reporting)
 	switch {
 	case err == nil:
-		p.skips.SetSkippedChunks(res.Skipped, plan.generation)
+		p.vectorSkips.SetChunks(res.Skipped, plan.generation)
 		events.FinishTask(work.MakingVectors)
 		return res, false
 	case errors.Is(err, context.Canceled):
@@ -280,7 +281,7 @@ func (p *pass) makeVectors(
 		// next pass embeds the others.
 		if cancel.isRequested.Load() {
 			for _, path := range current.get() {
-				p.skips.AddVectors(path)
+				p.vectorSkips.Add(path)
 			}
 		}
 		events.FinishTask(work.MakingVectors)

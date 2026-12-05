@@ -77,7 +77,8 @@ type Worker struct {
 	debounce     time.Duration
 	createTimer  func(time.Duration) <-chan time.Time
 	wakes        atomic.Pointer[channelWakes]
-	skips        *vaultreading.Skips
+	vectorSkips  *VectorSkips
+	textSkips    *TextSkips
 }
 
 func NewWorker(cfg Config) *Worker {
@@ -89,7 +90,8 @@ func NewWorker(cfg Config) *Worker {
 		events:       cfg.Events,
 		debounce:     cfg.Quiet,
 		createTimer:  cfg.CreateTimer,
-		skips:        vaultreading.NewSkips(),
+		vectorSkips:  NewVectorSkips(),
+		textSkips:    NewTextSkips(),
 	}
 	worker.wakes.Store(newChannelWakes())
 	return worker
@@ -104,7 +106,10 @@ func (w *Worker) WakeNotes() { w.wakes.Load().wakeNotes() }
 
 // ClearSkips indexes again the sources at the paths given whose indexing a
 // person canceled. The vault calls it for every path it reports changed.
-func (w *Worker) ClearSkips(paths []string) { w.skips.Clear(paths) }
+func (w *Worker) ClearSkips(paths []string) {
+	w.vectorSkips.Clear(paths)
+	w.textSkips.Clear(paths)
+}
 
 func (w *Worker) openReading(
 	ctx context.Context, v domain.Vault, rebuild bool,
@@ -133,7 +138,10 @@ func (w *Worker) notifyIndexChanged(ctx context.Context, v domain.Vault) {
 }
 
 func (w *Worker) newPass(s *Session, rebuild bool) *pass {
-	return &pass{env: w, events: w.events, waits: s.signals, skips: w.skips, drainSources: s.drain, v: s.vault, isRebuild: rebuild}
+	return &pass{
+		env: w, events: w.events, waits: s.signals, vectorSkips: w.vectorSkips, textSkips: w.textSkips,
+		drainSources: s.drain, v: s.vault, isRebuild: rebuild,
+	}
 }
 
 // wakeWaits waits for the signals that something arrived for a pass to do.
