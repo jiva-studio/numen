@@ -71,6 +71,7 @@ function onSecondary(): void {
   <Dialog
     is-form
     :label="words.getFromCloud"
+    :close-label="words.closeDialog"
     :hint="isAsking ? '' : words.getFromCloudText"
     :step="isAsking ? 'ask' : 'choose'"
     @submit="onSubmit"

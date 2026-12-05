@@ -26,7 +26,7 @@ const meta: Meta<Knobs> = {
     setup: () => ({ args }),
     template: `
       <div class="numen" style="position:relative;contain:strict;inline-size:60rem;block-size:30rem;background:var(--numen-surface)">
-        <Dialog label='Rename the vault' hint="The name is shown in the list of vaults." :size="args.size" @cancel="args.onCancel">
+        <Dialog label='Rename the vault' close-label='Close' hint="The name is shown in the list of vaults." :size="args.size" @cancel="args.onCancel">
           <input aria-label='Name' value="Notes" />
           <template #actions>
             <Button variant="ghost" @click="args.onCancel">Cancel</Button>
@@ -76,7 +76,7 @@ export const Busy: Story = {
     setup: () => ({ args, isBusy: ref(false) }),
     template: `
       <div class="numen" style="position:relative;contain:strict;inline-size:60rem;block-size:30rem;background:var(--numen-surface)">
-        <Dialog label='Rename the vault' @cancel="args.onCancel">
+        <Dialog label='Rename the vault' close-label='Close' @cancel="args.onCancel">
           <template #actions>
             <Button variant="solid" :disabled="isBusy" @click="isBusy = true">Rename</Button>
           </template>
@@ -101,7 +101,7 @@ export const InsideContent: Story = {
     template: `
       <div class="numen">
         <DialogFrame>
-          <Dialog label='Rename the vault' @cancel="args.onCancel">
+          <Dialog label='Rename the vault' close-label='Close' @cancel="args.onCancel">
             <input aria-label='Name' value="Notes" />
             <template #actions><Button variant="solid">Rename</Button></template>
           </Dialog>

@@ -16,6 +16,7 @@ const emit = defineEmits<{
 <template>
   <Dialog
     :label="words.syncVaultTitle(name)"
+    :close-label="words.closeDialog"
     :hint="words.syncVaultText(name)"
     @cancel="emit('cancel')"
   >

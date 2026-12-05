@@ -127,6 +127,7 @@ const thisDevice = computed<DeviceInfo>(() => ({
     tone="danger"
     :text="words.identityDeleteWarning"
     :label="words.identityDeleteTitle"
+    :close-label="words.identityDeleteClose"
     :confirm-text="words.identityDeleteConfirm"
     :cancel-text="words.identityDeleteCancel"
     @confirm="emit('confirm')"

@@ -57,7 +57,7 @@ defineSlots<{
   --lift: var(--numen-lift-overlay);
   /* How far down the window it hangs, how wide it may be, and how much of the
      screen its list takes before it scrolls. */
-  --drop: 12vh;
+  --drop: max(12vh, calc(var(--numen-title-bar-height) + 0.25rem));
   --widest: 40rem;
   --tallest: 50vh;
 
