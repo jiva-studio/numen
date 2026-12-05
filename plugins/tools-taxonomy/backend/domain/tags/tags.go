@@ -5,7 +5,6 @@ package tags
 
 import (
 	"cmp"
-	"encoding/json"
 	"maps"
 	"slices"
 	"strconv"
@@ -49,13 +48,16 @@ func Parse(value any) []string {
 	return out
 }
 
+// numberText is a number the host keeps as its source text, such as a json.Number.
+type numberText interface{ String() string }
+
 func readText(value any) (string, bool) {
 	switch v := value.(type) {
 	case string:
 		return v, true
 	case float64:
 		return strconv.FormatFloat(v, 'f', -1, 64), true
-	case json.Number:
+	case numberText:
 		return v.String(), true
 	case int:
 		return strconv.Itoa(v), true

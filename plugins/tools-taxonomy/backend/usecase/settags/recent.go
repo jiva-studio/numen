@@ -8,11 +8,10 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 
-	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/domain/recentfile"
 	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/domain/tags"
 )
 
-func readRecent(ctx context.Context, store Store) ([]string, error) {
+func readRecent(ctx context.Context, codec RecentCodec, store Store) ([]string, error) {
 	content, err := store.Read(ctx, recentFile)
 	if errors.Is(err, host.ErrNotExist) {
 		return nil, nil
@@ -20,14 +19,14 @@ func readRecent(ctx context.Context, store Store) ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", recentFile, err)
 	}
-	return recentfile.Parse(content), nil
+	return codec.Decode(content), nil
 }
 
-func remember(ctx context.Context, store Store, set []toggle) error {
+func remember(ctx context.Context, codec RecentCodec, store Store, set []toggle) error {
 	if len(set) == 0 {
 		return nil
 	}
-	list, err := readRecent(ctx, store)
+	list, err := readRecent(ctx, codec, store)
 	if err != nil {
 		return err
 	}
@@ -44,7 +43,7 @@ func remember(ctx context.Context, store Store, set []toggle) error {
 			merged = append(merged, tag)
 		}
 	}
-	content, err := recentfile.Encode(merged[:min(len(merged), recentLimit)])
+	content, err := codec.Encode(merged[:min(len(merged), recentLimit)])
 	if err != nil {
 		return fmt.Errorf("encode %s: %w", recentFile, err)
 	}

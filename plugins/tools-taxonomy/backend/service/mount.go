@@ -13,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 
+	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/internal/adapter/storefile"
 	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/usecase/listtags"
 	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/usecase/settags"
 	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/usecase/tagcache"
@@ -41,7 +42,7 @@ type App struct {
 
 // NewApp returns the plugin over the vaults open returns.
 func NewApp(open Open) (*App, error) {
-	cache := tagcache.New(open)
+	cache := tagcache.New(open, storefile.Tags{})
 	registry, err := newTools(cache)
 	if err != nil {
 		return nil, err
@@ -53,7 +54,7 @@ func NewApp(open Open) (*App, error) {
 	setter := settags.New(cache, func(id domain.VaultID) settags.Vault {
 		vault := open(id)
 		return settags.Vault{Properties: vault.Properties, Store: vault.Store}
-	})
+	}, storefile.Recent{})
 	return &App{cache: cache, setter: setter, lister: listtags.New(cache, setter), tools: registry, functions: functions}, nil
 }
 
