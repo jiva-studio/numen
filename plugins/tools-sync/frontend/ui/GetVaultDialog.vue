@@ -3,7 +3,8 @@
 import { onMounted } from 'vue'
 import { getCurrentDate } from '@numen/ui'
 import type { VaultsClient } from '../api/vaults'
-import { getErrorMessage, useVaults } from '../model/vaults'
+import { getErrorMessage } from '../model/serverFailure'
+import { useVaults } from '../model/vaults'
 import CloudVaultDialog from './CloudVaultDialog.vue'
 
 /* --------------------------------- Props ---------------------------------- */
