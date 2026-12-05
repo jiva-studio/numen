@@ -4,10 +4,11 @@
  * a secret is ever read back.
  */
 
-import type { ConnectionFieldType } from '../api/fieldTypes'
-
 /** A value a field of a connection holds. */
 export type ConnectionValue = string | number | boolean
+
+/** The type of a field of a kind of connection. */
+type ConnectionFieldType = 'string' | 'number' | 'boolean' | 'enum' | 'file' | 'secret'
 
 /**
  * One field of a kind of connection, as its form is built from it. optionsFrom is the operation of the type
