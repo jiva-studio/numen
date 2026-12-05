@@ -339,7 +339,7 @@ export class Server {
     const proxyAddress = this.services.proxy?.address() as net.AddressInfo | undefined
     const editorEnv =
       this.options.application === 'editor' && proxyAddress !== undefined
-        ? { NUMEN_TEST_MOCK_ML: 'true', HTTP_PROXY: `http://${HOST}:${proxyAddress.port}`, NO_PROXY: HOST }
+        ? { HTTP_PROXY: `http://${HOST}:${proxyAddress.port}`, NO_PROXY: HOST }
         : {}
     const child = spawn(BINARIES[this.options.application], [`-debug-http-addr=${HOST}:0`, ...flags], {
       stdio: ['ignore', 'pipe', log],

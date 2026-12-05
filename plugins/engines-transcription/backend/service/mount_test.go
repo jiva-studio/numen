@@ -14,7 +14,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/settings"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/engine"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/hostclient"
-	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/process"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/usecase/feed"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/usecase/transcribe"
 )
@@ -33,7 +32,6 @@ func TestAppHandleEventAndMount(t *testing.T) {
 
 	t.Setenv(hostcall.HostPortEnv, "19999")
 	t.Setenv(hostcall.PluginTokenEnv, "tok")
-	t.Setenv(process.EnvMockML, "true")
 	s2 := server.New()
 	if err := app.Mount(s2); err != nil {
 		t.Fatalf("Mount with host port = %v", err)
@@ -58,7 +56,7 @@ func TestMountWithHostedVault(t *testing.T) {
 		FetchDependency: func(context.Context, string) (string, error) { return "", errors.New("offline") },
 	}
 	s := server.New()
-	auto, err := mount(s, hosted, settings.NewDefaultConfig(), true)
+	auto, err := mount(s, hosted, settings.NewDefaultConfig())
 	if err != nil {
 		t.Fatalf("mount: %v", err)
 	}
@@ -77,7 +75,7 @@ func TestNewOpenerNonMockErrorAndActiveTranscriberClose(t *testing.T) {
 	cfg.Runtime = "/nonexistent/libonnxruntime.so"
 	cfg.ShouldDownload = false
 
-	opener := newOpener(engine.NewRuntime(), false, nil, sessions)
+	opener := newOpener(engine.NewRuntime(), nil, sessions)
 	if _, err := opener(t.Context(), cfg); err == nil {
 		t.Fatal("non-mock opener with nonexistent runtime succeeded, want error")
 	}

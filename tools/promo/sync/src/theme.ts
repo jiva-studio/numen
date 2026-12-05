@@ -25,7 +25,7 @@ export const FONTS = {
   mono: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
 } as const
 
-/** Scene frame boundaries at 60fps (53.5s total = 3210 frames, synced to Halit VO). */
+/** Scene frame boundaries at 60fps (51.5s total = 3090 frames, synced to Halit VO). */
 export const TIMING = {
   s1Start: 0,
   s1Dur: 630,     // 0.0s – 10.5s  (Hook: library trapped -> Meet Numen Sync)
@@ -34,8 +34,8 @@ export const TIMING = {
   s3Start: 1410,
   s3Dur: 630,     // 23.5s – 34.0s (Private: encrypted, not even we can read a word)
   s4Start: 2040,
-  s4Dur: 780,     // 34.0s – 47.0s (Zero Data: 12 words, no email/password/profile)
-  s5Start: 2820,
-  s5Dur: 390,     // 47.0s – 53.5s (Outro: n + Numen Sync + numen.md/sync)
-  totalFrames: 3210,
+  s4Dur: 660,     // 34.0s – 45.0s (Zero Data: 12 words, no email/password/profile)
+  s5Start: 2700,
+  s5Dur: 390,     // 45.0s – 51.5s (Outro: n + Numen Sync + numen.md/sync)
+  totalFrames: 3090,
 } as const

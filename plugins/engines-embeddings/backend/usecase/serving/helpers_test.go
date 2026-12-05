@@ -31,14 +31,14 @@ func newServerWith(edits ...func(p *Ports)) *Server {
 }
 
 func getTestPorts(edits ...func(p *Ports)) Ports {
-	p := Ports{
+	var p Ports
+	report := func(what string, err error) { p.Report(what, err) }
+	p = Ports{
 		Queue: hosttest.NewQueue().EnqueueWork, Machine: process.Process{},
-		Profiles:    profilefiles.GetDefaultDirectory(),
-		Environment: environment.Variables{},
+		Catalog: NewCatalog(profilefiles.GetDefaultDirectory(), environment.Variables{}, report),
 		OpenLocal: func(context.Context, model.ModelInfo, model.LocalModel) (ports.Embedder, error) {
 			return mockembedder.Embedder{}, nil
 		},
-		NewMock:    func(logPath string) ports.Embedder { return mockembedder.Embedder{LogPath: logPath} },
 		OpenModels: nil,
 		Report:     console.Report,
 	}
@@ -46,6 +46,13 @@ func getTestPorts(edits ...func(p *Ports)) Ports {
 		edit(&p)
 	}
 	return p
+}
+
+func withMock(logPath string) func(p *Ports) {
+	return func(p *Ports) {
+		p.Catalog = mockembedder.Catalog{}
+		p.OpenLocal = mockembedder.Opener{LogPath: logPath}.Open
+	}
 }
 
 func withOpenLocal(open ports.OpenEmbedder) func(p *Ports) {

@@ -124,10 +124,3 @@ func (c *Computer) ListReceived(ctx context.Context) ([]ReceivedShare, error) {
 func (c *Computer) ConnectVault(ctx context.Context, id domain.VaultID) error {
 	return catalog.NewConnectVault(c.CatalogDeps()).Execute(ctx, catalog.ConnectInput{VaultID: id, Mode: catalog.ModeNew, RemoteID: ""})
 }
-
-func (c *Computer) MoveNote(t *testing.T, id domain.VaultID, from, folder string) {
-	t.Helper()
-	if _, err := c.Vaults.With(id).MoveNotes(t.Context(), []string{from}, folder); err != nil {
-		t.Fatal(err)
-	}
-}
