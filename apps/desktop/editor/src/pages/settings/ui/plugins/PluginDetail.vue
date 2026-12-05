@@ -6,6 +6,7 @@
 import { computed } from 'vue'
 import { PluginDetail as PluginDetailView } from '@numen/plugin-manager'
 import type { PluginInfo } from '@/entities/settings'
+import { getPluginFileRoot } from '@/entities/plugin'
 import type { JsonValue } from '@/shared/api/json'
 import { usePluginDetail, usePluginSwitch } from '../../model/usePluginDetail'
 import {
@@ -96,6 +97,7 @@ function onRunAction(key: string): void {
     :is-enabled="isEnabled"
     :is-pending="isPending"
     :readme="readmeText"
+    :readme-file-root="getPluginFileRoot(props.plugin.id)"
     :data-file-count="fileCount"
     :problem="deleteProblem"
     :can-install="false"

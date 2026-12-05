@@ -164,7 +164,7 @@ function onRunAction(key: string): void {
       <slot v-if="isContributed" name="tab" :id="activeTab" />
 
       <div v-if="activeTab === 'about' && readmeText" class="settings-card plugin-detail__readme">
-        <Prose :text="readmeText" />
+        <Prose :text="readmeText" :file-root="props.readmeFileRoot" />
       </div>
       <p v-else-if="activeTab === 'about'" class="plugin-detail__nothing">
         {{ props.plugin.description }}

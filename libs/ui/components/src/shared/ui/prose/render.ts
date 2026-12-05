@@ -3,14 +3,19 @@
  * rendered before, so prose arriving incrementally keeps the existing DOM, and a
  * newly arrived word can be animated.
  *
- * HTML in the text is text.
+ * HTML in the text is text. Where the caller names the root its files are served under, an HTML
+ * picture of the text is drawn as its image, read from under that root.
  */
 import MarkdownIt, { type Token } from 'markdown-it'
 import { h, type VNode } from 'vue'
 import { linkPieces, type LinkPieces, type LinkPiecesEnv } from '@/shared/lib/text/marks'
+import { PICTURE, pictureBlocks, type Picture } from './picture'
 import { WORD } from './word'
 
 const marks = new MarkdownIt({ html: false, linkify: true }).use(linkPieces)
+const marksWithPictures = new MarkdownIt({ html: false, linkify: true })
+  .use(linkPieces)
+  .use(pictureBlocks)
 
 /** The attribute marking a link with no target. */
 const REACHES = 'data-reaches'
@@ -26,9 +31,11 @@ export const render = (
   text: string,
   deadAddresses: BrokenAddresses = NONE,
   pieces: LinkPieces = NO_PIECES,
+  fileRoot?: string,
 ): VNode[] => {
   const env: LinkPiecesEnv = { pieces }
-  return buildNodes(marks.parse(text, env), deadAddresses)
+  if (fileRoot === undefined) return buildNodes(marks.parse(text, env), deadAddresses, '')
+  return buildNodes(marksWithPictures.parse(text, env), deadAddresses, fileRoot)
 }
 
 /**
@@ -41,7 +48,11 @@ interface Frame {
   children: (VNode | string)[]
 }
 
-const buildNodes = (tokens: readonly Token[], deadAddresses: BrokenAddresses): VNode[] => {
+const buildNodes = (
+  tokens: readonly Token[],
+  deadAddresses: BrokenAddresses,
+  fileRoot: string,
+): VNode[] => {
   const root: VNode[] = []
   // Stryker disable next-line ArrayDeclaration: a first entry of the stack is never read, as every closing token has its opener.
   const stack: Frame[] = []
@@ -64,7 +75,7 @@ const buildNodes = (tokens: readonly Token[], deadAddresses: BrokenAddresses): V
       continue
     }
 
-    getOpenChildren().push(...block(token, deadAddresses, () => placedCount++))
+    getOpenChildren().push(...block(token, deadAddresses, fileRoot, () => placedCount++))
   }
   return root
 }
@@ -72,6 +83,7 @@ const buildNodes = (tokens: readonly Token[], deadAddresses: BrokenAddresses): V
 const block = (
   token: Token,
   deadAddresses: BrokenAddresses,
+  fileRoot: string,
   next: () => number,
 ): (VNode | string)[] => {
   switch (token.type) {
@@ -80,6 +92,8 @@ const block = (
       return inline(token.children ?? [], deadAddresses, next)
     case 'hr':
       return [h('hr')]
+    case PICTURE:
+      return [drawPicture(token.meta as Picture, fileRoot)]
     default:
       // A fence or a code block.
       return [h('pre', getAttributes(token), [h('code', token.content)])]
@@ -128,6 +142,22 @@ const mark = (token: Token, next: () => number): (VNode | string)[] => {
       // Stryker disable next-line ArrayDeclaration: markdown-it always populates children on image tokens
       return [h('img', { ...getAttributes(token), alt: getPlainText(token.children ?? []) })]
   }
+}
+
+/**
+ * A picture with an image for each color scheme draws both in one cell, and the stylesheet masks
+ * away the one the color scheme of the prose does not choose: the scheme the window applies, which
+ * `prefers-color-scheme` does not follow. The dark image is not read out, as it says what the light
+ * one says.
+ */
+const drawPicture = (picture: Picture, fileRoot: string): VNode => {
+  const size = { width: picture.width, height: picture.height }
+  const light = { src: fileRoot + picture.light, alt: picture.alt, ...size }
+  if (picture.dark === picture.light) return h('div', { class: 'prose-picture' }, [h('img', light)])
+  return h('div', { class: 'prose-picture' }, [
+    h('img', { ...light, class: 'prose-picture__light' }),
+    h('img', { src: fileRoot + picture.dark, alt: '', ...size, class: 'prose-picture__dark' }),
+  ])
 }
 
 const getPlainText = (tokens: readonly Token[]): string =>

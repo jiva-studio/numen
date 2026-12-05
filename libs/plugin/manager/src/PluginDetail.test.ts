@@ -165,6 +165,22 @@ describe('PluginDetail', () => {
     expect(panel.html()).not.toContain('more')
   })
 
+  it('draws the pictures of the README on About from the files of the plugin', async () => {
+    const wrapper = mountDetail({
+      readme:
+        '# Notes\n\n<picture>\n  <source media="(prefers-color-scheme: dark)" srcset="screenshots/note-dark.webp">\n  <img alt="A note" src="screenshots/note-light.webp">\n</picture>',
+      readmeFileRoot: '/plugin/sample.notes/',
+    })
+    await openTab(wrapper, 'About')
+
+    const panel = wrapper.get('[role="tabpanel"]')
+    expect(panel.findAll('img').map((one) => one.attributes('src'))).toStrictEqual([
+      '/plugin/sample.notes/screenshots/note-light.webp',
+      '/plugin/sample.notes/screenshots/note-dark.webp',
+    ])
+    expect(panel.text()).not.toContain('<picture>')
+  })
+
   it('draws the description on About where the plugin has no README', async () => {
     const wrapper = mountDetail()
     await openTab(wrapper, 'About')
