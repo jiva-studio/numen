@@ -88,8 +88,8 @@ func openQueryPorts(install pluginInstall, exec *PluginExecution, settingsDeps s
 	if !ok {
 		return ports
 	}
-	ports.resolve = connection.NewResolve(connections).Execute
-	ports.rows = modelcalls.NewRows(ports.resolve, connection.NewListRows(connections, connectionwiring.OpenConnectionRows(getConnectionPlugins(install, exec), settingsDeps, vaultDeps)).Execute, nil)
+	ports.resolve = connectionwiring.GetResolve(connections)
+	ports.rows = modelcalls.NewRows(ports.resolve, connectionwiring.GetRowLister(connections, connectionwiring.OpenConnectionRows(getConnectionPlugins(install, exec), settingsDeps, vaultDeps)), nil)
 	ports.calls = connectionwiring.GetForwardedCalls(settingsDeps.ConnectionTypes, install.Endpoints.Endpoint)
 	return ports
 }

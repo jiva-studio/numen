@@ -103,8 +103,8 @@ func SetModelCalls(plugins Plugins, settingsDeps settingswiring.Parts, vaultDeps
 		return
 	}
 	connections := modelcalls.Connections{
-		Resolve: connection.NewResolve(deps).Execute, ReadSecrets: connection.NewReadSecrets(deps).Execute,
-		Rows:         connection.NewListRows(deps, OpenConnectionRows(plugins, settingsDeps, vaultDeps)).Execute,
+		Resolve: GetResolve(deps), ReadSecrets: getReadSecrets(deps),
+		Rows:         GetRowLister(deps, OpenConnectionRows(plugins, settingsDeps, vaultDeps)),
 		Titles:       plugins.OperationTitles,
 		HandleAnswer: openRowOptions(plugins, deps).RefreshRunning,
 	}
@@ -132,12 +132,12 @@ func OpenRowLists(plugins Plugins, settingsDeps settingswiring.Parts, vaultDeps 
 	if !ok {
 		return nil
 	}
-	resolve := connection.NewResolve(deps).Execute
+	resolve := GetResolve(deps)
 	options := openRowOptions(plugins, deps)
 	if options == nil {
 		return nil
 	}
-	return modelcalls.NewRows(resolve, connection.NewListRows(deps, OpenConnectionRows(plugins, settingsDeps, vaultDeps)).Execute, options.ListOptions)
+	return modelcalls.NewRows(resolve, GetRowLister(deps, OpenConnectionRows(plugins, settingsDeps, vaultDeps)), options.ListOptions)
 }
 
 func openRowOptions(plugins Plugins, deps connection.Deps) *connection.Options {
@@ -158,4 +158,16 @@ func openCallSource(plugins Plugins) connectionport.ProviderSource {
 		source = providerbridge.NewRedetectingSource(source, plugins.Detection)
 	}
 	return source
+}
+
+func GetResolve(deps connection.Deps) connectionport.ResolveConnection {
+	return connection.NewResolve(deps).Execute
+}
+
+func getReadSecrets(deps connection.Deps) modelcalls.ReadSecrets {
+	return connection.NewReadSecrets(deps).Execute
+}
+
+func GetRowLister(deps connection.Deps, settings connection.RowSettings) modelcalls.RowLister {
+	return connection.NewListRows(deps, settings).Execute
 }
