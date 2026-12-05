@@ -43,7 +43,7 @@ describe('a vault name that starts with an emoji', () => {
 })
 
 describe('a vault name that does not start with an emoji', () => {
-  it('has no icon when the emoji comes later', () => {
+  it('has no icon when the emoji is not at the start', () => {
     expect(splitVaultName('Hare 📦')).toStrictEqual({ emoji: '', label: 'Hare 📦' })
   })
 

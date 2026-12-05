@@ -236,7 +236,7 @@ describe('a vault named after an emoji', () => {
       props: { vaults: [{ id: 'one', name, path: '/vaults/one' }], heading: 'Vaults' },
     })
 
-  it('draws the emoji as its icon and the rest of the name beside it', () => {
+  it('draws the emoji as its icon and the rest of the name as its label', () => {
     const row = drawNamed('📦 Hare Krishna 2').get('.welcome-page__row--vault')
 
     expect(row.get('.welcome-page__emoji').text()).toBe('📦')
