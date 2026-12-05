@@ -71,7 +71,10 @@ test.describe('The page of a plugin', () => {
 
     await settings.getByRole('button', { name: new RegExp(FIRST.name) }).click()
     await expect(settings.getByTestId('setting-path')).toHaveText('…/ocr/recognition.onnx')
-    await settings.getByRole('button', { name: 'Back', exact: true }).click()
+    await settings
+      .getByRole('navigation', { name: 'Path' })
+      .getByRole('button', { name: 'Settings', exact: true })
+      .click()
 
     await recordPage(page, SECOND.name)
     await settings.getByRole('button', { name: new RegExp(SECOND.name) }).click()

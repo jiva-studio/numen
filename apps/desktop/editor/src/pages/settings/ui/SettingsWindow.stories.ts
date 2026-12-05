@@ -173,11 +173,11 @@ export const Settings: Story = {
 }
 
 /**
- * The page of a plugin: the toolbar holds the back button, the path from Settings through the
- * category to the plugin, and the state and the switch of the plugin. The category returns to the list
- * with the search kept.
+ * The page of a plugin: the heading is the path from Settings through the category to the plugin,
+ * the plugin its title, and the switch of the plugin stands at the right. Settings and the category
+ * return to the list with the search kept; there is no back arrow.
  */
-export const SettingsToolbarOfAPluginPage: Story = {
+export const SettingsHeadingOfAPluginPage: Story = {
   render: () => ({
     components: { SettingsTab },
     setup: () => ({
@@ -202,12 +202,44 @@ export const SettingsToolbarOfAPluginPage: Story = {
       'page',
     )
     await expect(canvas.getByRole('switch', { name: 'Enabled Claude Code Agent' })).toBeVisible()
-    await expect(canvas.getByRole('button', { name: 'Back' })).toBeVisible()
+    await expect(canvas.queryByRole('button', { name: 'Back' })).toBeNull()
 
     await userEvent.click(within(path).getByRole('button', { name: 'Agents' }))
     await expect(await canvas.findByRole('searchbox', { name: 'Search plugins' })).toHaveValue(
       'claude',
     )
+  },
+}
+
+/**
+ * An application page, Editor: the heading is the path Settings, Editor. Settings returns to the
+ * list and Editor is the title.
+ */
+export const SettingsHeadingOfAnApplicationPage: Story = {
+  render: () => ({
+    components: { SettingsTab },
+    setup: () => ({
+      state: createSettingsState(createShippedInstallation(), {
+        initialPluginId: ref('editor'),
+      }),
+    }),
+    template: `
+      <div class="numen" style="block-size: 40rem; background: var(--numen-surface)">
+        <SettingsTab :state="state" />
+      </div>
+    `,
+  }),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const path = await canvas.findByRole('navigation', { name: 'Path' })
+    await expect(within(path).getByRole('heading', { level: 1, name: 'Editor' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    )
+    await expect(canvas.queryByRole('button', { name: 'Back' })).toBeNull()
+
+    await userEvent.click(within(path).getByRole('button', { name: 'Settings' }))
+    await expect(await canvas.findByRole('searchbox', { name: 'Search plugins' })).toBeVisible()
   },
 }
 
