@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	reranking "github.com/jiva-studio/numen/plugins/engines-reranking"
-	"github.com/jiva-studio/numen/plugins/engines-reranking/backend/domain/profile"
 	"github.com/jiva-studio/numen/plugins/engines-reranking/backend/internal/adapter/profilefiles"
 )
 
