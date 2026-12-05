@@ -17,16 +17,14 @@ export const GLOBAL_TIMER: Timer = {
 
 export interface PollerOptions {
   readonly timer: Timer
-  /** The wait before a run; a function is read at each wait. */
   readonly delayMs: number | (() => number)
-  /** Receives the failure of a run. */
   readonly onFail: (failure: unknown) => void
-  /** The time after `start` at which the poller stops by itself, and what then happens. */
   readonly limit?: { readonly afterMs: number; readonly onReached: () => void }
 }
 
 /**
- * Runs a task again after a delay until it is stopped; the next run is set by the task itself. A task that
+ * Runs a task again after a delay until it is stopped; the next run is set by the task itself. A function as the
+ * delay is read at each wait. With a limit the poller stops by itself that time after `start` and says so. A task that
  * reports its failures with `countFailure` is not run again once `MAX_FAILURES` of them came in a row.
  */
 export function createPoller(options: PollerOptions) {
