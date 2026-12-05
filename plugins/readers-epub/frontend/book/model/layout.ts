@@ -238,7 +238,9 @@ function createBookSettling(options: BookSettlingOptions) {
     entry = { way, leaving: isShown ? createLeavingSpread(text, holder) : undefined }
   }
 
-  const resizeSettling = createResizeSettling(signals.viewport, () => settle(options.turns.getKeptOffset))
+  const resizeSettling = createResizeSettling(signals.viewport, () =>
+    settle(options.turns.getKeptOffset),
+  )
 
   const lay = (getKeep: () => number, led?: BookLink) => {
     const box = area.value

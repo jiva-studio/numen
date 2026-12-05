@@ -85,7 +85,9 @@ function watchConfiguration(
   watch(
     () => props.isReadonly,
     (off) =>
-      getView()?.dispatch({ effects: editableCompartment.reconfigure(createEditableExtension(!off)) }),
+      getView()?.dispatch({
+        effects: editableCompartment.reconfigure(createEditableExtension(!off)),
+      }),
   )
 
   watch(
@@ -100,7 +102,9 @@ function watchConfiguration(
   )
 
   watch(readers.readSoftWrap, (softWrap) =>
-    getView()?.dispatch({ effects: wrapCompartment.reconfigure(getWrapExtension(softWrap ?? true)) }),
+    getView()?.dispatch({
+      effects: wrapCompartment.reconfigure(getWrapExtension(softWrap ?? true)),
+    }),
   )
 
   watch(readers.readLineNumbers, (show) =>

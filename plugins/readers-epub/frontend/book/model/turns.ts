@@ -81,7 +81,8 @@ function translatePaper(text: HTMLElement, to: string, duration: number, onEnd?:
   running.frame = requestAnimationFrame(draw)
 }
 
-const getStep = (flow: Flow, way: 'next' | 'back'): number => (way === 'next' ? flow.width : -flow.width)
+const getStep = (flow: Flow, way: 'next' | 'back'): number =>
+  way === 'next' ? flow.width : -flow.width
 
 interface Entrance {
   readonly text: HTMLElement
