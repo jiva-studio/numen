@@ -617,14 +617,14 @@ func TestReadErrorAndFailureMessage(t *testing.T) {
 	t.Run("getReadError prefers context error over EOF", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
-		sess := &Session{end: &endLatch{}, updates: newUpdates("agent", nil), link: &wire{transport: &stubProcess{stderr: "error: ignored"}}, lifecycle: &stubProcess{stderr: "error: ignored"}, program: "agent"}
+		sess := newSessionOn(&stubProcess{stderr: "error: ignored"}, "")
 		if err := sess.getReadError(ctx, methodPrompt, io.EOF); !errors.Is(err, context.Canceled) {
 			t.Fatalf("got error %v, want context.Canceled", err)
 		}
 	})
 
 	t.Run("getReadError formats exit error on EOF", func(t *testing.T) {
-		sess := &Session{end: &endLatch{}, updates: newUpdates("agent", nil), link: &wire{transport: &stubProcess{stderr: "warn\nERROR: bad config\ntail"}}, lifecycle: &stubProcess{stderr: "warn\nERROR: bad config\ntail"}, program: "agent"}
+		sess := newSessionOn(&stubProcess{stderr: "warn\nERROR: bad config\ntail"}, "")
 		err := sess.getReadError(t.Context(), methodPrompt, io.EOF)
 		if err == nil || err.Error() != "bad config" {
 			t.Fatalf("got error %v, want bad config", err)
