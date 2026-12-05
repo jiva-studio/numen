@@ -8,8 +8,8 @@ import (
 
 func TestGetRestrictedDetail(t *testing.T) {
 	for code, want := range map[string]string{
-		"":             "Write to support@jiva.studio.",
-		"abuse_review": "Reason: abuse_review. Write to support@jiva.studio and give this reason.",
+		"":             "Write to support@numen.md.",
+		"abuse_review": "Reason: abuse_review. Write to support@numen.md and give this reason.",
 	} {
 		if got := subscription.GetRestrictedDetail(code); got != want {
 			t.Errorf("GetRestrictedDetail(%q) = %q, want %q", code, got, want)

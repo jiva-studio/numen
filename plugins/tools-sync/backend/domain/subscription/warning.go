@@ -24,9 +24,9 @@ func GetRestrictedText(reasonCode string) string {
 // GetRestrictedDetail is where the person writes about an account the operator restricted to reading, with the reason code. An empty code is left out.
 func GetRestrictedDetail(reasonCode string) string {
 	if reasonCode == "" {
-		return "Write to support@jiva.studio."
+		return "Write to support@numen.md."
 	}
-	return "Reason: " + reasonCode + ". Write to support@jiva.studio and give this reason."
+	return "Reason: " + reasonCode + ". Write to support@numen.md and give this reason."
 }
 
 const (

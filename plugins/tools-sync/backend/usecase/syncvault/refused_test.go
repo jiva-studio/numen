@@ -18,7 +18,7 @@ const (
 	refusedHead  = "Your changes cannot be sent: "
 	refusedTail  = ". They stay on this device."
 	reasonCode   = "abuse_review"
-	supportEmail = "support@jiva.studio"
+	supportEmail = "support@numen.md"
 )
 
 func getKeys(c *synctest.Computer) []string {
