@@ -209,6 +209,8 @@ const getConfirmInputs = (tab: Page) => getBody(tab).findAll('label.word-check i
 
 const getDialog = (tab: Page) => getBody(tab).get('[role="dialog"]')
 
+const getMarkup = (html: string): string => html.replace(/ data-v-\w+=""/g, '')
+
 const getProofField = (tab: Page) =>
   getDialog(tab).get('textarea[aria-label="Recovery words or sheets"]')
 
@@ -793,7 +795,7 @@ describe('the restore from sheets on the page "Identity and licenses"', () => {
     await press(tab, 'Use existing')
     await vi.advanceTimersByTimeAsync(3100)
     const frame = getDialog(tab).getComponent(QrScanner)
-    const joinHtml = frame.html()
+    const joinHtml = getMarkup(frame.html())
     expect(frame.get('[role="alert"]').text()).toBe('No camera found.')
     await getBody(tab).get('[data-slot="dialog-backdrop"]').trigger('keydown', { key: 'Escape' })
     await flushPromises()
@@ -801,7 +803,7 @@ describe('the restore from sheets on the page "Identity and licenses"', () => {
 
     await pressRestore(tab, 'Scan the QR codes of two sheets')
     await vi.advanceTimersByTimeAsync(3100)
-    expect(getDialog(tab).getComponent(QrScanner).html()).toBe(joinHtml)
+    expect(getMarkup(getDialog(tab).getComponent(QrScanner).html())).toBe(joinHtml)
   })
 
   it('opens the camera in the scan of the sheets when the machine shows it on a later try', async () => {
