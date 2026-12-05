@@ -98,5 +98,5 @@ func (c *Client) Fetch(ctx context.Context, endpoint string) (manifest release.M
 	if err != nil {
 		return release.Manifest{}, fmt.Errorf("read release manifest: %w", err)
 	}
-	return release.Read(body)
+	return readManifest(body)
 }
