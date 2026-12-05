@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/pageserve"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/pageserve"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/csp"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
