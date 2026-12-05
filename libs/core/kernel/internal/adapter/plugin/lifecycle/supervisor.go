@@ -190,14 +190,15 @@ func closeActivationSignal(ch *chan struct{}) {
 	}
 }
 
-// Attach registers a newly started OS process under this supervisor.
-func (s *Supervisor) Attach(ctx context.Context, p *os.Process, now time.Time) error {
-	if p == nil {
+// Attach registers the group of a newly started OS process under this supervisor.
+func (s *Supervisor) Attach(ctx context.Context, group *process.Group, now time.Time) error {
+	if group == nil {
 		return errNilProcess
 	}
+	p := group.GetProcess()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.Child.SetProcess(p)
+	s.Child.SetGroup(group)
 	s.teardownBegun = false
 	s.state = StateActive
 	s.leases.Start(now)
@@ -207,13 +208,9 @@ func (s *Supervisor) Attach(ctx context.Context, p *os.Process, now time.Time) e
 	s.exitCh = exitCh
 
 	go func() {
-		_, waitErr := p.Wait()
-		if waitErr != nil && !errors.Is(waitErr, os.ErrProcessDone) && s.handleError != nil {
-			s.handleError(fmt.Errorf("wait for plugin process %d: %w", p.Pid, waitErr))
-		}
-		// The processes the plugin started do not outlive it.
-		if err := process.KillGroup(p); err != nil && s.handleError != nil {
-			s.handleError(fmt.Errorf("kill the processes plugin process %d started: %w", p.Pid, err))
+		// The processes the plugin started do not outlive it: Wait ends them before it reaps the plugin.
+		if _, err := group.Wait(); err != nil && !errors.Is(err, os.ErrProcessDone) && s.handleError != nil {
+			s.handleError(fmt.Errorf("wait for plugin process %d: %w", p.Pid, err))
 		}
 		s.mu.Lock()
 		var handleExit func()
@@ -330,6 +327,7 @@ func (s *Supervisor) Teardown(
 	s.teardownBegun = true
 	closeActivationSignal(&s.activatingCh)
 	proc := s.Child.GetProcess()
+	group := s.Child.GetGroup()
 	exitCh := s.exitCh
 	if callShutdown == nil {
 		callShutdown = s.callShutdown
@@ -345,7 +343,7 @@ func (s *Supervisor) Teardown(
 		case <-time.After(gracePeriod):
 		}
 	}
-	if err := kill(proc, exitCh); err != nil {
+	if err := kill(group, exitCh); err != nil {
 		return err
 	}
 	s.markDormant(proc)
@@ -385,10 +383,10 @@ func waitUntilDeactivated(ctx context.Context, exitCh chan struct{}) error {
 	}
 }
 
-func kill(proc *os.Process, exitCh chan struct{}) error {
-	if proc != nil {
-		if err := process.KillGroup(proc); err != nil {
-			return fmt.Errorf("kill plugin process %d: %w", proc.Pid, err)
+func kill(group *process.Group, exitCh chan struct{}) error {
+	if group != nil {
+		if err := group.Kill(); err != nil {
+			return fmt.Errorf("kill plugin process %d: %w", group.GetProcess().Pid, err)
 		}
 	}
 	if exitCh != nil {

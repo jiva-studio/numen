@@ -12,28 +12,30 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-var jobs = struct {
-	mu    sync.Mutex
-	byPID map[int]windows.Handle
-}{byPID: make(map[int]windows.Handle)}
+// Group is a plugin process and the processes it starts: a job object holds them. The job ends them all when Kill
+// or Wait terminates it or when the host exits and its handle closes.
+type Group struct {
+	mu       sync.Mutex
+	process  *os.Process
+	isReaped bool
+	job      windows.Handle
+}
 
 func configureSysProcAttr(_ *exec.Cmd) {}
 
-// CreateGroup puts the process with the pid in a job object of its own, which the processes it starts join. The
-// job ends them all when KillGroup terminates it or when the host exits and its handle closes. A process the
-// plugin starts before CreateGroup returns stays outside the job.
-func CreateGroup(pid int) error {
+// NewGroup puts the process in a job object of its own, which the processes it starts join. A process the plugin
+// starts before NewGroup returns stays outside the job. On an error the group holds the process alone.
+func NewGroup(proc *os.Process) (*Group, error) {
+	group := &Group{process: proc}
 	job, err := windows.CreateJobObject(nil, nil)
 	if err != nil {
-		return fmt.Errorf("create job object: %w", err)
+		return group, fmt.Errorf("create job object: %w", err)
 	}
-	if err := assignJob(job, pid); err != nil {
-		return errors.Join(err, windows.CloseHandle(job))
+	if err := assignJob(job, proc.Pid); err != nil {
+		return group, errors.Join(err, windows.CloseHandle(job))
 	}
-	jobs.mu.Lock()
-	defer jobs.mu.Unlock()
-	jobs.byPID[pid] = job
-	return nil
+	group.job = job
+	return group, nil
 }
 
 func assignJob(job windows.Handle, pid int) error {
@@ -55,26 +57,50 @@ func assignJob(job windows.Handle, pid int) error {
 	return windows.CloseHandle(proc)
 }
 
-// KillGroup terminates the job object of the process, which ends the process and the processes it started, and
-// closes the job. A process without a job is killed alone. A process that no longer runs is no error: os.Process
-// answers a kill with EINVAL once Wait has released its handle, and TerminateProcess answers ERROR_ACCESS_DENIED
-// for a process that has exited.
-func KillGroup(proc *os.Process) error {
-	jobs.mu.Lock()
-	job, ok := jobs.byPID[proc.Pid]
-	delete(jobs.byPID, proc.Pid)
-	jobs.mu.Unlock()
-	if !ok {
-		if err := proc.Kill(); err != nil && !hasExited(err) {
-			return fmt.Errorf("kill process %d: %w", proc.Pid, err)
-		}
+// Wait waits for the process to exit and then ends the processes it started.
+func (g *Group) Wait() (*os.ProcessState, error) {
+	state, err := g.process.Wait()
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.isReaped = true
+	return state, errors.Join(err, g.terminateJob())
+}
+
+// Kill terminates the job object of the process, which ends the process and the processes it started. A process
+// without a job is killed alone. A reaped process is no longer killed.
+func (g *Group) Kill() error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.isReaped {
 		return nil
 	}
+	if g.job == 0 {
+		return KillGroup(g.process)
+	}
+	return g.terminateJob()
+}
+
+func (g *Group) terminateJob() error {
+	if g.job == 0 {
+		return nil
+	}
+	job := g.job
+	g.job = 0
 	// TerminateProcess fails on a process the job already ended, so the process is not killed again.
 	if err := windows.TerminateJobObject(job, 1); err != nil {
-		return errors.Join(fmt.Errorf("terminate the job object of process %d: %w", proc.Pid, err), windows.CloseHandle(job))
+		return errors.Join(fmt.Errorf("terminate the job object of process %d: %w", g.process.Pid, err), windows.CloseHandle(job))
 	}
 	return windows.CloseHandle(job)
+}
+
+// KillGroup kills the process alone: the processes it started share a job object only through its Group. A process
+// that no longer runs is no error: os.Process answers a kill with EINVAL once Wait has released its handle, and
+// TerminateProcess answers ERROR_ACCESS_DENIED for a process that has exited.
+func KillGroup(proc *os.Process) error {
+	if err := proc.Kill(); err != nil && !hasExited(err) {
+		return fmt.Errorf("kill process %d: %w", proc.Pid, err)
+	}
+	return nil
 }
 
 func hasExited(err error) bool {

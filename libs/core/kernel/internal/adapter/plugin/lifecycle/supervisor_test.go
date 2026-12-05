@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/process"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
@@ -34,7 +35,7 @@ func TestSupervisorLifecycleAndIdleTracking(t *testing.T) {
 	}
 
 	now := testsupport.GetEpoch()
-	if err := sup.Attach(t.Context(), cmd.Process, now); err != nil {
+	if err := sup.Attach(t.Context(), newGroup(t, cmd.Process), now); err != nil {
 		t.Fatalf("failed to attach process: %v", err)
 	}
 	if sup.GetState() != StateActive {
@@ -83,7 +84,7 @@ func TestSupervisorTeardownGraceful(t *testing.T) {
 	}
 
 	sup := New(nil)
-	if err := sup.Attach(t.Context(), cmd.Process, testsupport.GetEpoch()); err != nil {
+	if err := sup.Attach(t.Context(), newGroup(t, cmd.Process), testsupport.GetEpoch()); err != nil {
 		t.Fatalf("failed to attach: %v", err)
 	}
 
@@ -131,7 +132,7 @@ func TestSupervisorTeardownForceKill(t *testing.T) {
 	}
 
 	sup := New(nil)
-	if err := sup.Attach(t.Context(), cmd.Process, testsupport.GetEpoch()); err != nil {
+	if err := sup.Attach(t.Context(), newGroup(t, cmd.Process), testsupport.GetEpoch()); err != nil {
 		t.Fatalf("failed to attach: %v", err)
 	}
 
@@ -156,7 +157,7 @@ func TestSupervisorProcessCrashTriggersOnExit(t *testing.T) {
 		stateInOnExit.Store(sup.GetState())
 	})
 
-	if err := sup.Attach(t.Context(), cmd.Process, testsupport.GetEpoch()); err != nil {
+	if err := sup.Attach(t.Context(), newGroup(t, cmd.Process), testsupport.GetEpoch()); err != nil {
 		t.Fatalf("attach process: %v", err)
 	}
 	exited := sup.GetExitSignal()
@@ -265,7 +266,7 @@ func TestAcquire_RejectsDeactivatingPlugin(t *testing.T) {
 	}()
 	sup := New(nil)
 	now := testsupport.GetEpoch()
-	if err := sup.Attach(t.Context(), cmd.Process, now); err != nil {
+	if err := sup.Attach(t.Context(), newGroup(t, cmd.Process), now); err != nil {
 		t.Fatalf("failed to attach: %v", err)
 	}
 	sup.Acquire(getUseLease(), now)
@@ -292,7 +293,7 @@ func TestADeactivationDoesNotBeginOnAHeldPlugin(t *testing.T) {
 	}()
 	sup := New(nil)
 	now := testsupport.GetEpoch()
-	if err := sup.Attach(t.Context(), cmd.Process, now); err != nil {
+	if err := sup.Attach(t.Context(), newGroup(t, cmd.Process), now); err != nil {
 		t.Fatalf("failed to attach: %v", err)
 	}
 	sup.Acquire(getUseLease(), now)
@@ -456,7 +457,7 @@ func TestAStartedProcessCountsAsUnusedAgain(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := sup.Attach(t.Context(), cmd.Process, start.Add(time.Minute)); err != nil {
+	if err := sup.Attach(t.Context(), newGroup(t, cmd.Process), start.Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -502,4 +503,13 @@ func TestTheShutdownOfAnInProcessPluginCanReadTheSupervisor(t *testing.T) {
 	if isBlocked {
 		t.Fatal("the Shutdown call of an in-process plugin waited on the supervisor lock that Teardown holds")
 	}
+}
+
+func newGroup(t *testing.T, proc *os.Process) *process.Group {
+	t.Helper()
+	group, err := process.NewGroup(proc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return group
 }
