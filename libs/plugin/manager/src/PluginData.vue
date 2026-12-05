@@ -46,7 +46,7 @@ function onConfirm(): void {
         :name="words.pluginData"
         :detail="words.pluginDataDetail(props.fileCount)"
       >
-        <Button variant="danger" size="small" @click="onDelete">
+        <Button variant="danger" @click="onDelete">
           {{ words.pluginDataDelete }}
         </Button>
       </DetailRow>
@@ -59,10 +59,10 @@ function onConfirm(): void {
     >
       <span>{{ words.pluginDataAsking(props.pluginName, props.fileCount) }}</span>
       <span class="plugin-data__answers">
-        <Button variant="danger" size="small" @click="onConfirm">
+        <Button variant="danger" @click="onConfirm">
           {{ words.pluginDataConfirm }}
         </Button>
-        <Button variant="outline" size="small" @click="onKeep">
+        <Button variant="outline" @click="onKeep">
           {{ words.pluginDataKeep }}
         </Button>
       </span>
