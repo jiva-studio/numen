@@ -21,8 +21,8 @@ type presenceKit struct {
 func newPresenceKit() presenceKit {
 	keys, chains, progress := newFakeKeyStore(), &fakeChainStore{}, identity.NewProgress()
 	clock := testsupport.NewClockAt(getNow())
-	deps := identity.NewDeps(keys, fakeNames{name: "Laptop"}, clock).WithChains(chains).WithProgress(progress)
-	account := identity.NewAccount(func() pluginport.KeyStore { return keys }, fakeNames{name: "Laptop"}, clock, progress, chains)
+	deps := identity.NewDeps(keys, fakeNames{name: "Laptop"}, clock, testsupport.GetMachineEntropy()).WithChains(chains).WithProgress(progress)
+	account := identity.NewAccount(func() pluginport.KeyStore { return keys }, fakeNames{name: "Laptop"}, clock, testsupport.GetMachineEntropy(), progress, chains)
 	changes := &atomic.Int32{}
 	account.OnChange(func() { changes.Add(1) })
 	return presenceKit{

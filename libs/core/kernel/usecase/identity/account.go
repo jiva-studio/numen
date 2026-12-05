@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	identitydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/identity"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 )
 
@@ -16,16 +17,17 @@ type Account struct {
 	keys     func() pluginport.KeyStore
 	names    DeviceName
 	clock    Clock
+	random   machineport.Entropy
 	chains   ChainStore
 	progress *Progress
 }
 
 // NewAccount returns the operations over the key store that keys returns at each call, the chain file and what is in progress.
-func NewAccount(keys func() pluginport.KeyStore, names DeviceName, clock Clock, progress *Progress, chains ChainStore) *Account {
+func NewAccount(keys func() pluginport.KeyStore, names DeviceName, clock Clock, random machineport.Entropy, progress *Progress, chains ChainStore) *Account {
 	if progress == nil {
 		progress = NewProgress()
 	}
-	return &Account{keys: keys, names: names, clock: clock, chains: chains, progress: progress}
+	return &Account{keys: keys, names: names, clock: clock, random: random, chains: chains, progress: progress}
 }
 
 // SignAsDevice signs message with the device key under the plugin id.
@@ -51,7 +53,7 @@ func (a *Account) open() (Deps, error) {
 	if store == nil || a.chains == nil {
 		return Deps{}, errNoKeyStore
 	}
-	return NewDeps(store, a.names, a.clock).WithProgress(a.progress).WithChains(a.chains), nil
+	return NewDeps(store, a.names, a.clock, a.random).WithProgress(a.progress).WithChains(a.chains), nil
 }
 
 // SealData seals plain for the plugin with the account keys of this device.

@@ -28,6 +28,7 @@ type Rename struct {
 	writers   MoveWriter
 	index     edit.IndexUpdater
 	now       machineport.Clock
+	entropy   machineport.Entropy
 	sync      naming.SyncSetting
 	moveNote  func(ctx context.Context, v domain.Vault, from, to string) (domain.MoveResult, error)
 	admission vaultport.WriteAdmission
@@ -37,7 +38,7 @@ type Rename struct {
 // renamed and one that traveled because it was filed elsewhere settle the same way, so both go through
 // the one Move.
 func NewRename(d MoveDeps, moving Move, admission vaultport.WriteAdmission) Rename {
-	return Rename{readers: d.Readers, writers: d.Writers, index: d.Index, now: d.Now, sync: d.Sync, moveNote: moving.Execute, admission: admission}
+	return Rename{readers: d.Readers, writers: d.Writers, index: d.Index, now: d.Now, entropy: d.Entropy, sync: d.Sync, moveNote: moving.Execute, admission: admission}
 }
 
 // RenameResult reports the note's current name and what happened to the file. IndexOutdated is true when the
@@ -77,7 +78,7 @@ func (u Rename) rename(ctx context.Context, v domain.Vault, path, title string) 
 
 	to := pathpkg.Join(pathpkg.Dir(path), name+pathpkg.Ext(path))
 	var source naming.Source
-	e := NewEdit(u.readers, u.writers, u.index, u.now)
+	e := NewEdit(u.readers, u.writers, u.index, u.now, u.entropy)
 	_, err = e.Apply(ctx, v, path, func(doc *markdown.Document) error {
 		if _, titled := doc.Frontmatter().GetTitle(); titled || !exact {
 			// A title key keeps the name, and so does a title that cannot be stored in a filename.
@@ -136,7 +137,7 @@ func (u Move) WriteFilenameAsTitle(ctx context.Context, v domain.Vault, path str
 	}
 
 	name := domain.GetBasename(path)
-	e := NewEdit(u.readers, u.writers, u.index, u.now)
+	e := NewEdit(u.readers, u.writers, u.index, u.now, u.entropy)
 	_, err := e.Apply(ctx, v, path, func(doc *markdown.Document) error {
 		if _, titled := doc.Frontmatter().GetTitle(); titled {
 			return doc.Frontmatter().SetTitle(name)

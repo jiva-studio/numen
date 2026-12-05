@@ -63,6 +63,9 @@ type Vault interface {
 // Clock gets the current time.
 type Clock interface{ Now() time.Time }
 
+// Entropy fills a buffer with random bytes; a template that asks for a uuid draws them from it.
+type Entropy interface{ Read(p []byte) (int, error) }
+
 // IDs makes the identifier of a note.
 type IDs interface {
 	NewID(at time.Time) (string, error)
@@ -88,13 +91,14 @@ type CreateFromTemplate struct {
 	vault    Vault
 	clock    Clock
 	ids      IDs
+	entropy  Entropy
 	getMasks func() mask.Set
 	renderer engine.Renderer
 }
 
 // NewCreateFromTemplate returns the use case. getMasks is read at each call, so a changed setting applies at once.
-func NewCreateFromTemplate(vault Vault, clock Clock, ids IDs, getMasks func() mask.Set) CreateFromTemplate {
-	return CreateFromTemplate{vault: vault, clock: clock, ids: ids, getMasks: getMasks, renderer: engine.New(nil)}
+func NewCreateFromTemplate(vault Vault, clock Clock, ids IDs, entropy Entropy, getMasks func() mask.Set) CreateFromTemplate {
+	return CreateFromTemplate{vault: vault, clock: clock, ids: ids, entropy: entropy, getMasks: getMasks, renderer: engine.New(nil)}
 }
 
 // Execute makes the note.
@@ -118,7 +122,7 @@ func (u CreateFromTemplate) Execute(ctx context.Context, in Request) (Result, er
 	if err != nil {
 		return Result{}, fmt.Errorf("make the id of the note: %w", err)
 	}
-	data := engine.Data{Title: name, Folder: in.Folder, ID: id, Now: now, Values: in.Values}
+	data := engine.Data{Title: name, Folder: in.Folder, ID: id, Now: now, Entropy: u.entropy, Values: in.Values}
 	if err := u.checkQuestions(ctx, in.Template, text, data); err != nil {
 		return Result{}, err
 	}
@@ -130,7 +134,7 @@ func (u CreateFromTemplate) Execute(ctx context.Context, in Request) (Result, er
 }
 
 func (u CreateFromTemplate) checkQuestions(ctx context.Context, template, text string, data engine.Data) error {
-	fields, err := u.renderer.ListFields(ctx, pathpkg.Base(template), text, engine.Data{Title: data.Title, Folder: data.Folder, ID: data.ID, Now: data.Now, Values: nil})
+	fields, err := u.renderer.ListFields(ctx, pathpkg.Base(template), text, engine.Data{Title: data.Title, Folder: data.Folder, ID: data.ID, Now: data.Now, Entropy: data.Entropy, Values: nil})
 	if err != nil {
 		return wrapRenderError(err)
 	}

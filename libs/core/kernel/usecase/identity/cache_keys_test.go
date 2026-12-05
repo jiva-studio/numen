@@ -22,7 +22,7 @@ type cachedKit struct {
 
 func newCachedKit() cachedKit {
 	keys := newFakeKeyStore()
-	deps := identity.NewDeps(identity.CacheKeys(keys), fakeNames{name: "Laptop"}, testsupport.NewClockAt(getNow())).WithChains(&fakeChainStore{})
+	deps := identity.NewDeps(identity.CacheKeys(keys), fakeNames{name: "Laptop"}, testsupport.NewClockAt(getNow()), testsupport.GetMachineEntropy()).WithChains(&fakeChainStore{})
 	return cachedKit{
 		keys:     keys,
 		public:   identity.NewGetPublicIdentity(deps),

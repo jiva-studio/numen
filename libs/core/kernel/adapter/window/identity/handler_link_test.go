@@ -16,8 +16,8 @@ import (
 
 func newLinkHandler() *windowidentity.Handler {
 	clock := testsupport.NewClockAt(time.Date(2026, time.November, 22, 12, 0, 0, 0, time.UTC))
-	deps := identity.NewDeps(newKeys(), names{}, clock).WithChains(&chainFile{})
-	links := devicelink.NewDeps(identity.NewStoredIdentity(deps), names{}, clock, devicelink.NewLinks())
+	deps := identity.NewDeps(newKeys(), names{}, clock, testsupport.GetMachineEntropy()).WithChains(&chainFile{})
+	links := devicelink.NewDeps(identity.NewStoredIdentity(deps), names{}, clock, testsupport.GetMachineEntropy(), devicelink.NewLinks())
 	return windowidentity.NewHandler(windowidentity.UseCases{
 		Identity: windowidentity.IdentityUseCases{
 			Get:           identity.NewGetIdentity(deps),

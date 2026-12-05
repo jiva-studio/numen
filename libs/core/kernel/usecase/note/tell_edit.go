@@ -2,7 +2,6 @@ package note
 
 import (
 	"context"
-	"crypto/rand"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/ulid"
@@ -15,11 +14,11 @@ import (
 // failure to report.
 type TellEdit func(ctx context.Context, edit domain.Edit) error
 
-func (tell TellEdit) beginChange(ctx context.Context, now machineport.Clock, response domain.Edit) (func() error, error) {
+func (tell TellEdit) beginChange(ctx context.Context, now machineport.Clock, entropy machineport.Entropy, response domain.Edit) (func() error, error) {
 	if tell == nil {
 		return func() error { return nil }, nil
 	}
-	name, err := ulid.NewGenerator(rand.Reader).NewID(now.Now())
+	name, err := ulid.NewGenerator(entropy).NewID(now.Now())
 	if err != nil {
 		return nil, err
 	}

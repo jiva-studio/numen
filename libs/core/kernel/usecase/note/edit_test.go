@@ -99,7 +99,7 @@ func (c changeFixture) overwrite(t *testing.T, path, content string) {
 func TestAnEditNeedsNoIndexToLeaveTheNoteSaved(t *testing.T) {
 	t.Parallel()
 	c := openChangeFixture(t, map[string]string{"Heat.md": "# Heat\n"})
-	editing := note.NewEdit(vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, nil, testsupport.NewClock())
+	editing := note.NewEdit(vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, nil, testsupport.NewClock(), testsupport.NewEntropy())
 
 	content, err := editing.Apply(t.Context(), c.vault, "Heat.md", titleHeat)
 	if err != nil {
@@ -130,7 +130,7 @@ func TestAnEditThatCannotReachTheVaultChangesNothing(t *testing.T) {
 			t.Parallel()
 			c := openChangeFixture(t, map[string]string{"Heat.md": "# Heat\n"})
 
-			content, err := note.NewEdit(tc.readers, tc.writers, c.index, testsupport.NewClock()).
+			content, err := note.NewEdit(tc.readers, tc.writers, c.index, testsupport.NewClock(), testsupport.NewEntropy()).
 				Apply(t.Context(), c.vault, "Heat.md", titleHeat)
 
 			if !errors.Is(err, errDiskGone) {
@@ -172,7 +172,7 @@ func TestEdit_ReadsFileOnlyWhenFingerprintRequired(t *testing.T) {
 			request := 0
 			editing := note.NewEdit(
 				watchedReaders{inner: vaultreader.Readers{}, stat: func(string) { request++ }},
-				vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.index, testsupport.NewClock())
+				vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.index, testsupport.NewClock(), testsupport.NewEntropy())
 			if tc.existing {
 				editing.FileStat = current.FileStat
 			}
@@ -199,7 +199,7 @@ func TestEdit_NoFingerprintChecksAgainstLatestRead(t *testing.T) {
 	theirs := "# Heat\n\nSaved in the meantime, and longer.\n"
 	editing := note.NewEdit(
 		watchedReaders{inner: vaultreader.Readers{}, read: func(string) { c.overwrite(t, "Heat.md", theirs) }},
-		vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.index, testsupport.NewClock())
+		vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.index, testsupport.NewClock(), testsupport.NewEntropy())
 
 	_, err := editing.Apply(t.Context(), c.vault, "Heat.md", titleHeat)
 
@@ -224,7 +224,7 @@ func TestAnEditOfANoteThatCannotBeLookedAtIsRefused(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			c := openChangeFixture(t, map[string]string{"Heat.md": "# Heat\n"})
-			editing := note.NewEdit(brokenReaders{stat: tc.stat}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.index, testsupport.NewClock())
+			editing := note.NewEdit(brokenReaders{stat: tc.stat}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.index, testsupport.NewClock(), testsupport.NewEntropy())
 
 			_, err := editing.Apply(t.Context(), c.vault, "Heat.md", titleHeat)
 
@@ -259,7 +259,7 @@ func TestAnEditOfANoteTheVaultDoesNotHoldMakesNothing(t *testing.T) {
 }
 
 func (c changeFixture) editWith(readers vaultport.VaultReaders, writers note.NoteWriter) note.Edit {
-	return note.NewEdit(readers, writers, c.index, testsupport.NewClock())
+	return note.NewEdit(readers, writers, c.index, testsupport.NewClock(), testsupport.NewEntropy())
 }
 
 // A caller writing over what is there makes the note when it is missing, and

@@ -10,12 +10,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
+	"github.com/jiva-studio/numen/libs/shared/netaddr"
 )
 
 var errBlobAddress = errors.New("the sync server sent a storage address that Numen does not use")
-
-func getCarrierGradeNAT() netip.Prefix { return netip.MustParsePrefix("100.64.0.0/10") }
 
 // NewBlobHTTPClient returns the client that moves blobs over the presigned addresses of the server at
 // serverAddress. It sends to https addresses only, and to http only on a loopback host when the server is
@@ -57,15 +55,15 @@ func (g guardTransport) RoundTrip(request *http.Request) (*http.Response, error)
 
 func isLoopbackAddress(address string) bool {
 	parsed, err := url.Parse(address)
-	return err == nil && syncprotocol.IsLoopbackHost(parsed.Hostname())
+	return err == nil && netaddr.IsLoopbackHost(parsed.Hostname())
 }
 
 func checkBlobAddress(address *url.URL, isLocal bool) error {
 	host := address.Hostname()
-	if host == "" || (address.Scheme != "https" && !(address.Scheme == "http" && isLocal && syncprotocol.IsLoopbackHost(host))) {
+	if host == "" || (address.Scheme != "https" && !(address.Scheme == "http" && isLocal && netaddr.IsLoopbackHost(host))) {
 		return fmt.Errorf("%w: %q is not https", errBlobAddress, address.Scheme)
 	}
-	if ip, err := netip.ParseAddr(host); err == nil && !isPublicAddress(ip, isLocal) {
+	if !isPublicAddress(host, isLocal) {
 		return fmt.Errorf("%w: the host %q is not a public address", errBlobAddress, host)
 	}
 	return nil
@@ -76,23 +74,20 @@ func checkDialAddress(address string, isLocal bool) error {
 	if err != nil {
 		return fmt.Errorf("%w: %w", errBlobAddress, err)
 	}
-	ip, err := netip.ParseAddr(host)
-	if err != nil {
+	if _, err := netip.ParseAddr(host); err != nil {
 		return fmt.Errorf("%w: %w", errBlobAddress, err)
 	}
-	if !isPublicAddress(ip, isLocal) {
+	if !isPublicAddress(host, isLocal) {
 		return fmt.Errorf("%w: %q is not a public address", errBlobAddress, host)
 	}
 	return nil
 }
 
-func isPublicAddress(ip netip.Addr, isLocal bool) bool {
-	ip = ip.Unmap()
-	if ip.IsLoopback() {
-		return isLocal
+func isPublicAddress(host string, isLocal bool) bool {
+	if netaddr.IsPrivateIP(host) {
+		return isLocal && netaddr.IsLoopbackHost(host)
 	}
-	return !ip.IsPrivate() && !ip.IsLinkLocalUnicast() && !ip.IsLinkLocalMulticast() && !ip.IsMulticast() &&
-		!ip.IsUnspecified() && !getCarrierGradeNAT().Contains(ip)
+	return true
 }
 
 func refuseRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }

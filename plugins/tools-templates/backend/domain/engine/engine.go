@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"slices"
 	"strings"
 	"text/template"
@@ -43,13 +44,14 @@ var (
 // Funcs are functions a template may call besides the built-in ones.
 type Funcs = template.FuncMap
 
-// Data is what a template reads: the name, folder and id of the new note, the instant of the call and the values of its fields.
+// Data is what a template reads: the name, folder and id of the new note, the instant of the call, the random source of its uuids and the values of its fields.
 type Data struct {
-	Title  string
-	Folder string
-	ID     string
-	Now    time.Time
-	Values map[string]string
+	Title   string
+	Folder  string
+	ID      string
+	Now     time.Time
+	Entropy io.Reader
+	Values  map[string]string
 }
 
 // Result is the text after rendering.

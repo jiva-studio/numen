@@ -1,8 +1,6 @@
 package searchquery
 
 import (
-	"time"
-
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchrun"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
@@ -14,8 +12,8 @@ type Deps struct {
 	Store       Store
 	Cancels     Cancels
 	Tasks       Tasks
-	Clock       machineport.Clock
-	CreateTimer func(d time.Duration) <-chan time.Time
+	Clock       Clock
+	Entropy     machineport.Entropy
 	Policy      searchrun.Policy
 	Slots       SearchSlots
 	Generations IndexGenerations
@@ -35,7 +33,7 @@ type SearchRuns struct {
 
 // NewSearchRuns creates the use cases of the searches over deps.
 func NewSearchRuns(deps Deps) SearchRuns {
-	kept := NewSearches(deps.Store, deps.Cancels, deps.Tasks, deps.Clock, deps.CreateTimer, deps.Policy)
+	kept := NewSearches(deps.Store, deps.Cancels, deps.Tasks, deps.Clock, deps.Entropy, deps.Policy)
 	return SearchRuns{
 		Start: &StartSearch{
 			kept: kept, generations: deps.Generations, run: deps.Run, names: deps.Names,

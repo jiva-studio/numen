@@ -23,7 +23,7 @@ type boxKit struct {
 func newBoxKit(tb testing.TB, withIdentity bool) boxKit {
 	tb.Helper()
 	k := newKit("Laptop")
-	deps := identity.NewDeps(k.keys, fakeNames{name: "Laptop"}, testsupport.NewClockAt(getNow())).WithChains(k.chains)
+	deps := identity.NewDeps(k.keys, fakeNames{name: "Laptop"}, testsupport.NewClockAt(getNow()), testsupport.GetMachineEntropy()).WithChains(k.chains)
 	var box [32]byte
 	if withIdentity {
 		if _, err := k.create.Execute(tb.Context(), getLegalWords()); err != nil {

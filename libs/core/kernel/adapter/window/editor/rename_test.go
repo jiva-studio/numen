@@ -615,7 +615,7 @@ func TestAMoveThatCameApartAfterTheFileLandedReturnsWhereItWent(t *testing.T) {
 	})
 	moved := note.NewMove(note.MoveDeps{
 		Readers: vaultreader.Readers{}, Writers: newVaultWriters(), Links: f.index.NoteQueries(), Names: f.index.NoteQueries(),
-		Sources: stuck{f.index.Sources()}, Now: testsupport.NewClock(),
+		Sources: stuck{f.index.Sources()}, Now: testsupport.NewClock(), Entropy: testsupport.NewEntropy(),
 	})
 
 	moveFile := note.NewMoveFile(moved, f.index.Sources(), editor.PagesOf(f.installation).Writes.AdmitWrite)
@@ -642,7 +642,7 @@ func TestRenameNote_ReturnsTitleWhenPostMoveStepFails(t *testing.T) {
 	})
 	waitForScan(t, f)
 	rename := note.NewRename(note.MoveDeps{
-		Readers: vaultreader.Readers{}, Writers: vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, Now: testsupport.NewClock(),
+		Readers: vaultreader.Readers{}, Writers: vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, Now: testsupport.NewClock(), Entropy: testsupport.NewEntropy(),
 	}, newNoteMoverFailingToIndex(f.index),
 		nil,
 	)

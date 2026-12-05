@@ -35,14 +35,20 @@ type Tasks interface {
 	Remove(id string)
 }
 
+// Clock is what the searches read of the time of the machine: the instant, and the channel that fires once a wait is over.
+type Clock interface {
+	machineport.Clock
+	StartTimer(d time.Duration) <-chan time.Time
+}
+
 // Searches is the kept searches with the cancels, tasks and policy that go with them.
 type Searches struct {
-	Store       Store
-	Cancels     Cancels
-	Tasks       Tasks
-	Clock       machineport.Clock
-	CreateTimer func(d time.Duration) <-chan time.Time
-	Policy      searchrun.Policy
+	Store   Store
+	Cancels Cancels
+	Tasks   Tasks
+	Clock   Clock
+	Entropy machineport.Entropy
+	Policy  searchrun.Policy
 }
 
 func getTaskID(id searchrun.ID) string {
@@ -94,8 +100,8 @@ func (s *Searches) Touch(id searchrun.ID) {
 	s.Store.ChangeSearch(id, func(r *searchrun.Record) { r.AccessedAt = now })
 }
 
-func NewSearches(store Store, cancels Cancels, tasks Tasks, clock machineport.Clock, after func(d time.Duration) <-chan time.Time, policy searchrun.Policy) *Searches {
-	return &Searches{Store: store, Cancels: cancels, Tasks: tasks, Clock: clock, CreateTimer: after, Policy: policy}
+func NewSearches(store Store, cancels Cancels, tasks Tasks, clock Clock, entropy machineport.Entropy, policy searchrun.Policy) *Searches {
+	return &Searches{Store: store, Cancels: cancels, Tasks: tasks, Clock: clock, Entropy: entropy, Policy: policy}
 }
 
 // keptSearches is what the use cases of the searches read of the kept searches; an interface keeps the

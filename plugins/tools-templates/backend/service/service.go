@@ -76,16 +76,16 @@ func makeListFieldsHandler(useCase newnote.ListFields) func(context.Context, api
 	}
 }
 
-func mount(s *server.Server, vault newnote.Vault, source newnote.Clock, ids newnote.IDs) error {
+func mount(s *server.Server, vault newnote.Vault, source newnote.Clock, ids newnote.IDs, entropy newnote.Entropy) error {
 	masks := newnote.NewMasks(mask.Parse(""))
 	s.SetUpdateConfig(func(values map[string]string) {
 		if raw, isSet := values[settingTemplates]; isSet {
 			masks.Set(mask.Parse(raw))
 		}
 	})
-	useCase := newnote.NewCreateFromTemplate(vault, source, ids, masks.Get)
+	useCase := newnote.NewCreateFromTemplate(vault, source, ids, entropy, masks.Get)
 	a := s.NewAPI(api.Service)
-	server.Handle(a, api.MethodListFields, makeListFieldsHandler(newnote.NewListFields(vault, source, masks.Get)))
+	server.Handle(a, api.MethodListFields, makeListFieldsHandler(newnote.NewListFields(vault, source, entropy, masks.Get)))
 	server.Handle(a, api.MethodCreateNote, makeCreateNoteHandler(useCase))
 	// gomutants:disable-next-line RETURN_ERROR_NIL reason="api.Service and api.MethodCreateNote are valid compile-time constants."
 	return a.Err()
@@ -97,5 +97,5 @@ func Mount(s *server.Server) error {
 	if err != nil {
 		return err
 	}
-	return mount(s, host.NewHost(endpoint).Files, clock.System{}, random.NewIDs())
+	return mount(s, host.NewHost(endpoint).Files, clock.System{}, random.NewIDs(), random.NewEntropy())
 }

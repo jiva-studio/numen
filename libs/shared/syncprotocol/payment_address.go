@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"golang.org/x/net/publicsuffix"
+
+	"github.com/jiva-studio/numen/libs/shared/netaddr"
 )
 
 // PaymentProviderDomain is the domain of the payment provider; a payment page is served from it or from a
@@ -27,8 +29,8 @@ func CheckPaymentAddress(serverAddress, address string) error {
 	}
 	host := strings.ToLower(parsed.Hostname())
 	serverHost := getServerHost(serverAddress)
-	isDevelopment := serverHost != "" && IsLoopbackHost(serverHost)
-	isLoopback := IsLoopbackHost(host)
+	isDevelopment := serverHost != "" && netaddr.IsLoopbackHost(serverHost)
+	isLoopback := netaddr.IsLoopbackHost(host)
 	if parsed.Scheme != "https" && !(parsed.Scheme == "http" && isLoopback && isDevelopment) {
 		return fmt.Errorf("%w: %q is not https", errPaymentAddress, parsed.Scheme)
 	}

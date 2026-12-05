@@ -23,17 +23,18 @@ type EditLinks struct {
 	writers NoteWriter
 	index   edit.IndexUpdater
 	now     machineport.Clock
+	entropy machineport.Entropy
 }
 
 // NewEditLinks returns the use case that writes a note's relationships. It takes the
-// vault readers and writers, the index updater and the clock.
-// All four are required for the reason NewWrite requires them: a written link
+// vault readers and writers, the index updater, the clock and the entropy.
+// All five are required for the reason NewWrite requires them: a written link
 // that is not indexed cannot be queried, and timestamps come from the injected
 // clock and not from the machine clock directly.
 func NewEditLinks(
-	readers vaultport.VaultReaders, writers NoteWriter, index edit.IndexUpdater, now machineport.Clock,
+	readers vaultport.VaultReaders, writers NoteWriter, index edit.IndexUpdater, now machineport.Clock, entropy machineport.Entropy,
 ) EditLinks {
-	return EditLinks{readers: readers, writers: writers, index: index, now: now}
+	return EditLinks{readers: readers, writers: writers, index: index, now: now, entropy: entropy}
 }
 
 // Add writes relationships into a note, in one read and one write. Adding a link
@@ -156,7 +157,7 @@ func CheckWritable(link domain.Link) error {
 }
 
 func (u EditLinks) newEdit() Edit {
-	return NewEdit(u.readers, u.writers, u.index, u.now)
+	return NewEdit(u.readers, u.writers, u.index, u.now, u.entropy)
 }
 
 // LinkPoint is the relationship PointAt writes: the block it is written in (Of),
