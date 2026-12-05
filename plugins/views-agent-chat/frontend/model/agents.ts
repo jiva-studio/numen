@@ -222,7 +222,7 @@ function useAgentOptions(list: AgentList, chosen: Readonly<Ref<ModelChoice | nul
   return {
     agents,
     options,
-    offered: { options, isAgentMissing, pendingAgentIds, failedAgentIds },
+    listing: { isAgentMissing, pendingAgentIds, failedAgentIds },
   }
 }
 
@@ -286,7 +286,7 @@ export function useAgentChoice(connections: ConnectionHost, list: AgentList) {
   const chosen = shallowRef<ModelChoice | null>(list.lastChoice.value)
   const chosenReasoning = shallowRef<string | null>(null)
 
-  const { agents, options, offered } = useAgentOptions(list, chosen)
+  const { agents, options, listing } = useAgentOptions(list, chosen)
   const { current, currentRow, isRowModel, selectedReasoningId } = useChoiceInForce({
     agents,
     options,
@@ -342,7 +342,7 @@ export function useAgentChoice(connections: ConnectionHost, list: AgentList) {
   }
 
   return {
-    offered: { ...offered, reasoningLevels: reasoning.levels },
+    offered: { options, reasoningLevels: reasoning.levels, ...listing },
     selected: {
       agentId: computed(() => current.value?.agentId ?? ''),
       modelId: computed(() => current.value?.modelId ?? ''),
