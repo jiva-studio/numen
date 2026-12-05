@@ -3,8 +3,6 @@ package numbered
 import (
 	"strings"
 	"testing"
-
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 )
 
 // The digest precedes the first line of the question, and the lines follow it
