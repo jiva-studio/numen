@@ -29,7 +29,7 @@ describe('MarkdownNoteEditor', () => {
     const wrapper = mountEditor({
       props: {
         modelValue: '# Note Title\nProse content',
-        filePath: 'test.md',
+        path: 'test.md',
       },
     })
 
@@ -39,12 +39,12 @@ describe('MarkdownNoteEditor', () => {
 
   it('detects language based on extension', () => {
     const mdWrapper = mountEditor({
-      props: { filePath: 'test.md' },
+      props: { path: 'test.md' },
     })
     expect(mdWrapper.vm.isDirty).toBe(false)
 
     const txtWrapper = mountEditor({
-      props: { filePath: 'notes.txt' },
+      props: { path: 'notes.txt' },
     })
     expect(txtWrapper.exists()).toBe(true)
   })
@@ -53,7 +53,7 @@ describe('MarkdownNoteEditor', () => {
     const wrapper = mountEditor({
       props: {
         modelValue: 'original',
-        filePath: 'test.md',
+        path: 'test.md',
       },
     })
 
@@ -70,7 +70,7 @@ describe('MarkdownNoteEditor while the note is read', () => {
   it('refuses typing until the tab has read the note', async () => {
     const isLoading = ref(true)
     const wrapper = mountEditor({
-      props: { filePath: 'test.md', state: createState({ isLoading }) },
+      props: { path: 'test.md', state: createState({ isLoading }) },
     })
     await nextTick()
     expect(getEditableValue(wrapper)).toBe('false')
@@ -82,7 +82,7 @@ describe('MarkdownNoteEditor while the note is read', () => {
 
   it('accepts typing when the tab reports no read in progress', async () => {
     const wrapper = mountEditor({
-      props: { filePath: 'test.md', state: createState() },
+      props: { path: 'test.md', state: createState() },
     })
     await nextTick()
     expect(getEditableValue(wrapper)).toBe('true')
@@ -93,7 +93,7 @@ describe('MarkdownNoteEditor error banner', () => {
   it('displays caution banner when error is present and dismisses on click', async () => {
     const wrapper = mountEditor({
       props: {
-        filePath: 'test.md',
+        path: 'test.md',
         errorMessage: 'frontmatter unreadable',
       },
     })
@@ -107,7 +107,7 @@ describe('MarkdownNoteEditor error banner', () => {
   it('does not display caution banner when errorMessage and the state error are empty', () => {
     const wrapper = mountEditor({
       props: {
-        filePath: 'test.md',
+        path: 'test.md',
         errorMessage: '',
         state: createState(),
       },
@@ -118,7 +118,7 @@ describe('MarkdownNoteEditor error banner', () => {
   it('displays the caution banner for the error a host tab reports', () => {
     const errorMessage = ref('write failed')
     const wrapper = mountEditor({
-      props: { filePath: 'test.md', state: createState({ errorMessage }) },
+      props: { path: 'test.md', state: createState({ errorMessage }) },
     })
     expect(wrapper.find('.caution__text').text()).toBe('write failed')
   })
@@ -130,7 +130,7 @@ describe('MarkdownNoteEditor over a note whose file changed on disk', () => {
     const choices: string[] = []
     const wrapper = mountEditor({
       props: {
-        filePath: 'notes/Tide.md',
+        path: 'notes/Tide.md',
         state: createState({
           fileConflict,
           keepMine: () => {
@@ -160,7 +160,7 @@ describe('MarkdownNoteEditor over a note whose file changed on disk', () => {
   it('offers to write the text again when the file was removed', async () => {
     const wrapper = mountEditor({
       props: {
-        filePath: 'notes/Tide.md',
+        path: 'notes/Tide.md',
         state: createState({ fileConflict: ref<FileConflict>('gone') }),
       },
     })
@@ -176,7 +176,7 @@ describe('MarkdownNoteEditor over a note of a vault that is read only', () => {
   it('shows the text and takes no typing, and is writable where the vault is not read only', async () => {
     const isReadOnly = ref(true)
     const wrapper = mountEditor({
-      props: { filePath: 'notes/Tide.md', state: createState({ isReadOnly }) },
+      props: { path: 'notes/Tide.md', state: createState({ isReadOnly }) },
     })
     await flushPromises()
 
@@ -191,7 +191,7 @@ describe('MarkdownNoteEditor over a tab that offers links', () => {
   it('draws the completion of wikilinks from the tab', async () => {
     const wrapper = mountEditor({
       props: {
-        filePath: 'notes/Tide.md',
+        path: 'notes/Tide.md',
         state: createState({
           wikilinks: {
             search: async () => [{ title: 'Entropy', type: 'note' }],
@@ -211,7 +211,7 @@ describe('MarkdownNoteEditor with the body from its tab', () => {
 
   const mountHostedEditor = (body: Ref<string>) =>
     mountEditor({
-      props: { filePath: 'notes/Test.md', state: createState({ body }) },
+      props: { path: 'notes/Test.md', state: createState({ body }) },
     })
 
   it('does not read the file, frontmatter included, when the note has no body', async () => {

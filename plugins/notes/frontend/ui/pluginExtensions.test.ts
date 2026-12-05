@@ -49,7 +49,7 @@ const entry = (id: string, extension: Extension): EditorExtensionEntry => ({
 
 const mountEditor = (environment: NoteEditorEnvironment) =>
   mount(MarkdownNoteEditor, {
-    props: { modelValue: NOTE, filePath: 'a.md', environment },
+    props: { modelValue: NOTE, path: 'a.md', environment },
     attachTo: document.body,
   })
 
