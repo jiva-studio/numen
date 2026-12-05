@@ -136,9 +136,10 @@ function onLoadLinkedIdentity(): void {
     <template #aside>
       <CardActions :items="noneActions" :more-label="words.moreActions" @choose="onChooseNone" />
     </template>
-    <div class="identity-section__body">
+    <div class="identity-section__body identity-section__body--start">
+      <KeyRound class="identity-section__icon" aria-hidden="true" />
+      <h3 class="identity-section__title">{{ words.identityNoneTitle }}</h3>
       <p class="identity-section__detail">{{ words.identityNoneDetail }}</p>
-      <p class="identity-section__detail">{{ words.identityNoneWords }}</p>
 
       <JoinDialog
         v-if="join"
@@ -223,6 +224,36 @@ function onLoadLinkedIdentity(): void {
   flex-direction: column;
   gap: 0.75rem;
   padding-block: calc(var(--numen-card-pad) - var(--numen-card-inset));
+}
+
+.identity-section__body--start {
+  align-items: center;
+  gap: var(--settings-near);
+  padding-block: calc(3 * var(--numen-inset));
+  text-align: center;
+}
+
+.identity-section__icon {
+  flex: none;
+  inline-size: calc(5 * var(--numen-inset));
+  block-size: calc(5 * var(--numen-inset));
+  margin-block-end: var(--settings-near);
+  color: var(--numen-hushed);
+  stroke-width: 1.5;
+}
+
+.identity-section__title {
+  margin: 0;
+  font-size: var(--numen-font-size);
+  line-height: var(--numen-line-height);
+  font-weight: 500;
+}
+
+.identity-section__body--start .identity-section__detail {
+  max-inline-size: calc(48 * var(--numen-inset));
+  color: var(--numen-hushed);
+  font-size: var(--numen-text-2);
+  line-height: var(--numen-line-height);
 }
 
 .identity-section__detail,

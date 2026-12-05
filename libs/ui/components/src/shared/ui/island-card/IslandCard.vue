@@ -69,9 +69,9 @@ const level = useHeaderFit(header)
 </style>
 
 <style>
-/* The last action moves right so its box stands as far from the right edge as from the top. */
+/* The last action moves right by its inline padding, so its label ends on the right line of the body. */
 .island-card__aside:has(button, [role='button']) {
-  margin-inline-end: calc(0.375rem - var(--numen-card-pad));
+  margin-inline-end: -0.375rem;
 }
 
 .island-card--icons .card-action:not(.card-action--kept) .card-action__label,

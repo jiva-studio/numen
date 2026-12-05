@@ -39,9 +39,13 @@ describe('readProof of the 12 words', () => {
     expect(found.isProblem).toBe(true)
   })
 
-  it('says nothing for an empty text or white space', () => {
-    expect(readProof('')).toStrictEqual({ proof: undefined, note: '', isProblem: false })
-    expect(readProof(' \n  ').note).toBe('')
+  it('says that no words are entered yet for an empty text or white space', () => {
+    expect(readProof('')).toStrictEqual({
+      proof: undefined,
+      note: 'No words entered yet',
+      isProblem: false,
+    })
+    expect(readProof(' \n  ').note).toBe('No words entered yet')
   })
 })
 

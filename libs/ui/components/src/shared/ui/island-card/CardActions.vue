@@ -44,7 +44,12 @@ const choices = computed<readonly MenuItem[]>(() =>
 const overflow = computed<readonly MenuItem[]>(() =>
   props.items
     .filter((item) => item.isPrimary !== true && item.choices === undefined)
-    .map((item) => ({ id: item.id, text: item.label, isDisabled: item.isDisabled === true })),
+    .map((item) => ({
+      id: item.id,
+      text: item.label,
+      isDisabled: item.isDisabled === true,
+      isDanger: item.isDanger === true,
+    })),
 )
 
 /* -------------------------------- Handlers -------------------------------- */
@@ -100,6 +105,7 @@ function getChoiceIcon(id: string): Component | undefined {
     :key="item.id"
     :label="item.label"
     :is-primary="item.isPrimary === true"
+    :is-danger="item.isDanger === true"
     :is-secondary="item.isPrimary !== true && item.choices === undefined"
     :is-label-kept="item.isLabelKept === true"
     :has-menu="item.choices !== undefined"
