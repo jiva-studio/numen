@@ -14,7 +14,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/watchstream"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/tablinks"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -96,7 +96,7 @@ func (h *Handler) WriteOpenTabs(
 	}
 	h.window.ReportOpenTabs(open)
 	if err := h.write.Execute(ctx, h.window.GetCurrentVault(), open); err != nil {
-		return nil, wire.NewInternalError(err)
+		return nil, rpcerror.NewInternalError(err)
 	}
 	return connect.NewResponse(&v1.WriteOpenTabsResponse{}), nil
 }
@@ -111,7 +111,7 @@ func (h *Handler) ReadOpenTabs(
 	}
 	open, err := h.read.Execute(ctx, v)
 	if err != nil {
-		return nil, wire.NewInternalError(err)
+		return nil, rpcerror.NewInternalError(err)
 	}
 	out := &v1.ReadOpenTabsResponse{ActiveId: open.ActiveID, Layout: open.Layout}
 	for _, one := range open.Tabs {

@@ -29,6 +29,7 @@ type Deps struct {
 	Blobs     ports.BlobUploader
 	Identity  ports.Identity
 	Crypto    ports.Crypto
+	Metas     ports.Metas
 	Uploads   Uploader
 	Random    io.Reader
 	Clock     ports.Clock
@@ -53,7 +54,7 @@ func (u *CommitRevisions) Execute(ctx context.Context, in ports.CommitInput) ([]
 	if err != nil {
 		return nil, err
 	}
-	run := &batchRun{deps: u.deps, vault: in.Vault, author: author.DeviceSignKey, shares: in.Shares}
+	run := &batchRun{deps: u.deps, in: in, author: author.DeviceSignKey}
 	outcomes := make([]ports.CommitOutcome, 0, len(in.Files))
 	for _, batch := range transfer.SplitBatches(in.Files, note.BatchFiles) {
 		if transfer.IsBig(batch) {

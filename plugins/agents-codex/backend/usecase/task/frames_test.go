@@ -16,6 +16,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/agents-codex/backend/domain/settings"
 	"github.com/jiva-studio/numen/plugins/agents-codex/backend/internal/adapter/tempdir"
+	"github.com/jiva-studio/numen/plugins/agents-codex/backend/internal/adapter/toolarguments"
 	"github.com/jiva-studio/numen/plugins/agents-codex/backend/usecase/runs"
 )
 
@@ -74,7 +75,7 @@ func TestTurnFramesTrackMessagesThoughtsAndToolCalls(t *testing.T) {
 		{Name: "note_read", Title: "Read a note", Effect: tools.ReadOnly},
 		{Name: "note_write", Title: "", Effect: tools.ReadWrite},
 	})
-	frames := newTurn(listed, func(frame *contract.TaskFrame) error {
+	frames := newTurn(listed, toolarguments.Codec{}, func(frame *contract.TaskFrame) error {
 		if sendErr != nil {
 			return sendErr
 		}
@@ -253,7 +254,7 @@ func (noopServer) Serve(context.Context, []*tools.ToolInfo, Invoke) (ServedTools
 func TestRunnerNewDependenciesAndReadFailure(t *testing.T) {
 	validDeps := Dependencies{
 		Settings: &settings.Settings{}, Finder: noopFinder{}, Commands: noopCommands{},
-		Launcher: noopLauncher{}, ToolServer: noopServer{}, Runs: runs.New(tempdir.Folders{Pattern: "numen-codex-tasks-*"}),
+		Launcher: noopLauncher{}, Arguments: toolarguments.Codec{}, ToolServer: noopServer{}, Runs: runs.New(tempdir.Folders{Pattern: "numen-codex-tasks-*"}),
 	}
 	for name, mutate := range map[string]func(*Dependencies){
 		"no settings":    func(d *Dependencies) { d.Settings = nil },
@@ -261,6 +262,7 @@ func TestRunnerNewDependenciesAndReadFailure(t *testing.T) {
 		"no commands":    func(d *Dependencies) { d.Commands = nil },
 		"no launcher":    func(d *Dependencies) { d.Launcher = nil },
 		"no tool server": func(d *Dependencies) { d.ToolServer = nil },
+		"no arguments":   func(d *Dependencies) { d.Arguments = nil },
 		"no runs":        func(d *Dependencies) { d.Runs = nil },
 	} {
 		deps := validDeps

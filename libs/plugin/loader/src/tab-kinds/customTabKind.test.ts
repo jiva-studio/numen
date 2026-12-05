@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 import { mount } from '@vue/test-utils'
+import { ReportedError } from '@numen/result'
 import { createPluginStyles } from '../styles'
 import {
   createCustomTabKind as createKindOver,
@@ -272,7 +273,7 @@ describe('createCustomTabKind (loading)', () => {
   })
 
   it('stops loading when the read fails', async () => {
-    const state = open(() => Promise.reject(new Error('unreachable')))
+    const state = open(() => Promise.reject(new ReportedError('unreachable')))
     expect(state.isLoading.value).toBe(true)
 
     await new Promise((resolve) => setTimeout(resolve, 0))
@@ -304,14 +305,14 @@ describe('createCustomTabKind (failed writes)', () => {
     }
 
   it('shows the message of a write that was rejected', async () => {
-    const state = open(() => Promise.reject(new Error('the note could not be written')))
+    const state = open(() => Promise.reject(new ReportedError('the note could not be written')))
     state.updateBody('edited')
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(state.errorMessage.value).toBe('the note could not be written')
   })
 
   it('clears the message once a newer write succeeds', async () => {
-    const answers = [Promise.reject(new Error('unreachable')), Promise.resolve()]
+    const answers = [Promise.reject(new ReportedError('unreachable')), Promise.resolve()]
     const state = open(() => answers.shift() ?? Promise.resolve())
     state.updateBody('one')
     await new Promise((resolve) => setTimeout(resolve, 0))
@@ -336,13 +337,13 @@ describe('createCustomTabKind (failed writes)', () => {
     const state = open(() => answers.shift() ?? Promise.resolve())
     state.updateBody('one')
     state.updateBody('two')
-    fail(new Error('stale'))
+    fail(new ReportedError('stale'))
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(state.errorMessage.value).toBe('')
   })
 
   it('shows the message of a save that was rejected', async () => {
-    const state = open(() => Promise.reject(new Error('unreachable')))
+    const state = open(() => Promise.reject(new ReportedError('unreachable')))
     state.save()
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(state.errorMessage.value).toBe('unreachable')

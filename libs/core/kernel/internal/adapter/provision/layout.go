@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/atomicfile"
+	"github.com/jiva-studio/numen/libs/shared/pathscope"
 )
 
 // readyName is the marker file whose presence means the folder next to it contains a complete dependency.
@@ -64,7 +65,7 @@ func readReadyMarker(dir string) (name, sum string, err error) {
 }
 
 func isPlainName(name string) bool {
-	return name != "" && name != "." && name != ".." && !strings.ContainsAny(name, "/\\*?[\x00")
+	return name != "" && !pathscope.IsDotElement(name) && !strings.ContainsAny(name, "/\\*?[\x00")
 }
 
 func isReserved(name string) bool {

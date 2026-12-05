@@ -13,6 +13,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/naming"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/watchstream"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
@@ -29,14 +30,14 @@ func (h *Prose) ReadNote(
 		return nil, err
 	}
 	found, err := h.read.Execute(ctx, showing, r.Msg.GetPath())
-	if reason, ok := wire.GetErrorCode(err); ok {
+	if reason, ok := rpcerror.GetErrorCode(err); ok {
 		return connect.NewResponse(&v1.ReadNoteResponse{Error: reason}), nil
 	}
 	if err != nil {
-		return nil, wire.NewInternalError(err)
+		return nil, rpcerror.NewInternalError(err)
 	}
 	out := &v1.ReadNoteResponse{Body: found.Body}
-	if reason, ok := wire.ConvertOutcomeToErrorCode(found.Outcome); ok {
+	if reason, ok := rpcerror.ConvertOutcomeToErrorCode(found.Outcome); ok {
 		out.Error = reason
 	} else {
 		// What the file was when this prose came out of it, for the client to
@@ -71,9 +72,9 @@ func (h *Prose) WriteNote(
 			FileStat: convertFileStatToWire(saved.FileStat), IsIndexOutdated: saved.IndexOutdated,
 		}), nil
 	}
-	reason, ok := wire.GetErrorCode(err)
+	reason, ok := rpcerror.GetErrorCode(err)
 	if !ok {
-		return nil, wire.NewInternalError(err)
+		return nil, rpcerror.NewInternalError(err)
 	}
 	return connect.NewResponse(&v1.WriteNoteResponse{Error: reason}), nil
 }
@@ -116,9 +117,9 @@ func (h *Prose) CreateNote(
 	if err == nil {
 		return connect.NewResponse(&v1.CreateNoteResponse{}), nil
 	}
-	reason, ok := wire.GetErrorCode(err)
+	reason, ok := rpcerror.GetErrorCode(err)
 	if !ok {
-		return nil, wire.NewInternalError(err)
+		return nil, rpcerror.NewInternalError(err)
 	}
 	return connect.NewResponse(&v1.CreateNoteResponse{Error: reason}), nil
 }
@@ -134,7 +135,7 @@ func (h *Outline) GetOpeningNote(
 
 	ref, found, err := h.getOpeningNote.Execute(ctx, showing)
 	if err != nil {
-		return nil, wire.NewInternalError(err)
+		return nil, rpcerror.NewInternalError(err)
 	}
 	out := &v1.GetOpeningNoteResponse{}
 	if found {
@@ -159,7 +160,7 @@ func (h *Outline) ListRelatedNotes(
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	if err != nil {
-		return nil, wire.NewInternalError(err)
+		return nil, rpcerror.NewInternalError(err)
 	}
 	out := &v1.ListRelatedNotesResponse{Graphs: make([]*v1.NoteGraph, 0, len(views))}
 	for _, found := range views {
@@ -208,7 +209,7 @@ func (h *Links) ResolveAddresses(
 	}
 	out, err := wire.ResolveAddresses(ctx, h.resolveLinks, showing.ID, r.Msg)
 	if err != nil {
-		return nil, wire.NewInternalError(err)
+		return nil, rpcerror.NewInternalError(err)
 	}
 	return connect.NewResponse(out), nil
 }
@@ -308,13 +309,13 @@ func (h *Outline) ListHeadings(
 	if showing.ID == "" {
 		return connect.NewResponse(&v1.ListHeadingsResponse{}), nil
 	}
-	paths, err := wire.GetDistinctPaths(r.Msg.GetPaths())
+	paths, err := rpcerror.GetDistinctPaths(r.Msg.GetPaths())
 	if err != nil {
 		return nil, err
 	}
 	found, err := h.listHeadings.Execute(ctx, showing, paths)
 	if err != nil {
-		return nil, wire.NewInternalError(err)
+		return nil, rpcerror.NewInternalError(err)
 	}
 
 	out := &v1.ListHeadingsResponse{Headings: make([]*v1.NoteHeadings, 0, len(found))}
@@ -393,12 +394,12 @@ func (h *Prose) RenameNote(
 		out.MoveResult = newMoveResult(*renamed.Moved)
 	}
 	if err != nil {
-		reason, ok := wire.GetErrorCode(err)
+		reason, ok := rpcerror.GetErrorCode(err)
 		switch {
 		case ok:
 			out.Error = reason
 		case out.GetPath() == "":
-			return nil, wire.NewInternalError(err)
+			return nil, rpcerror.NewInternalError(err)
 		}
 		// The note was opened and its name was written, so the response is
 		// returned as is. A later failure of the rename does not undo it.

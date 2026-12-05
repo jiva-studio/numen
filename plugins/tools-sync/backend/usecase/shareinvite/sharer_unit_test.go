@@ -18,6 +18,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/relay"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 )
 
 type relaySendCall struct {
@@ -327,6 +328,7 @@ func newUnitEnv(person unitPerson) *unitEnv {
 		Device:        dev,
 		Sharing:       sharing,
 		Receiving:     recv,
+		Links:         syncformat.New(),
 		Random:        rand.Reader,
 		Server:        "https://sync.example.com",
 		IsSameAddress: func(a, b string) bool { return a == b },
@@ -551,7 +553,7 @@ func TestSharer_BindReadAndHealthReporting(t *testing.T) {
 		}
 
 		// Wrong message kind.
-		wrongKind := hs.scannerCh.Seal(domainshare.EncodeLinkMessage(domainshare.LinkMessage{
+		wrongKind := hs.scannerCh.Seal(syncformat.New().EncodeLinkMessage(domainshare.LinkMessage{
 			Kind: domainshare.MessageApproved, Chain: reader.chain, Name: "Phone",
 		}))
 		newOffers(env.deps, env.hub).receive(t.Context(), o, wrongKind)
@@ -560,7 +562,7 @@ func TestSharer_BindReadAndHealthReporting(t *testing.T) {
 		}
 
 		// Invalid chain bytes.
-		badChain := hs.scannerCh.Seal(domainshare.EncodeLinkMessage(domainshare.LinkMessage{
+		badChain := hs.scannerCh.Seal(syncformat.New().EncodeLinkMessage(domainshare.LinkMessage{
 			Kind: domainshare.MessageJoin, Chain: []byte("corrupt-chain"), Name: "Phone",
 		}))
 		newOffers(env.deps, env.hub).receive(t.Context(), o, badChain)
@@ -569,7 +571,7 @@ func TestSharer_BindReadAndHealthReporting(t *testing.T) {
 		}
 
 		// Valid join sets request and reports health warning using vault name label when folder is empty.
-		validJoin := hs.scannerCh.Seal(domainshare.EncodeLinkMessage(domainshare.LinkMessage{
+		validJoin := hs.scannerCh.Seal(syncformat.New().EncodeLinkMessage(domainshare.LinkMessage{
 			Kind: domainshare.MessageJoin, Chain: reader.chain, Name: "  Anna\tLaptop  ",
 		}))
 		newOffers(env.deps, env.hub).receive(t.Context(), o, validJoin)
@@ -591,7 +593,7 @@ func TestSharer_BindReadAndHealthReporting(t *testing.T) {
 		}
 
 		// Second valid join does not overwrite existing request.
-		secondJoin := hs.scannerCh.Seal(domainshare.EncodeLinkMessage(domainshare.LinkMessage{
+		secondJoin := hs.scannerCh.Seal(syncformat.New().EncodeLinkMessage(domainshare.LinkMessage{
 			Kind: domainshare.MessageJoin, Chain: reader2.chain, Name: "Second Device",
 		}))
 		newOffers(env.deps, env.hub).receive(t.Context(), o, secondJoin)

@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/receivetest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive/shareapply"
@@ -426,7 +427,7 @@ type shareRuns struct {
 }
 
 func (r shareRuns) Build(state sharepull.RunState) sharepull.Applier {
-	verifier := shareverify.NewVerifier(r.format, shareverify.Share{
+	verifier := shareverify.NewVerifier(r.format, syncformat.New(), shareverify.Share{
 		RootID: state.ShareRootID, VaultID: state.Received.VaultID, Epoch: state.Received.Epoch, Authors: state.Authors, Keys: state.Keys,
 	})
 	return shareapply.NewApplier(

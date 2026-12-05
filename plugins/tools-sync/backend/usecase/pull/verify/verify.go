@@ -14,6 +14,7 @@ import (
 // Verifier opens the revisions of one remote vault.
 type Verifier struct {
 	format note.RevisionFormat
+	metas  ports.Metas
 	remote []byte
 	keys   []vaultlink.VaultKey
 	in     ports.PullInput
@@ -21,8 +22,8 @@ type Verifier struct {
 
 // New returns the verifier of one pull: a revision of the vault opens with a key of keys, one of a share with the
 // key of a share of the input.
-func New(format note.RevisionFormat, remote []byte, keys []vaultlink.VaultKey, in ports.PullInput) *Verifier {
-	return &Verifier{format: format, remote: remote, keys: keys, in: in}
+func New(format note.RevisionFormat, metas ports.Metas, remote []byte, keys []vaultlink.VaultKey, in ports.PullInput) *Verifier {
+	return &Verifier{format: format, metas: metas, remote: remote, keys: keys, in: in}
 }
 
 // Check returns the metadata of a revision whose signature, author and path hold.
@@ -38,7 +39,7 @@ func (v *Verifier) Check(stored *note.StoredRevision) (note.Meta, error) {
 	if !isKnown && !rev.IsDeleted {
 		return note.Meta{}, note.ErrUnknownEpoch
 	}
-	return note.OpenStoredRevision(key, stored, v.remote, v.in.IsAuthor, v.format)
+	return note.OpenStoredRevision(key, stored, v.remote, v.in.IsAuthor, v.format, v.metas)
 }
 
 func (v *Verifier) openShareMeta(stored *note.StoredRevision) (note.Meta, error) {
@@ -54,7 +55,7 @@ func (v *Verifier) openShareMeta(stored *note.StoredRevision) (note.Meta, error)
 	if !isKnown {
 		return note.Meta{}, note.ErrUnknownEpoch
 	}
-	meta, err := share.OpenMeta[note.Meta](key, root.ID, rev.FileID, rev.Epoch, rev.EncryptedMeta)
+	meta, err := v.metas.OpenShareMeta(key, root.ID, rev.FileID, rev.Epoch, rev.EncryptedMeta)
 	if err != nil || len(meta.Key) != 32 {
 		return note.Meta{}, note.ErrUnverified
 	}

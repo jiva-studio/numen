@@ -8,6 +8,7 @@ import (
 
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/device"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/shareinvite"
@@ -29,7 +30,7 @@ func (c *Computer) NewInviteDeps() shareinvite.Deps {
 		Relay: cloud.NewRelay(c.Server.URL, c.Server.NewHTTP()), Health: c.NewHealth(), Clock: c.Clock, Identity: c.Account,
 		Device: device.Host{}, Sharing: sharewire.NewFolderSharer(share.NewGetShare(c.ShareDeps()), share.NewShareFolder(c.ShareDeps()), c.State),
 		Receiving: sharewire.NewInvitationReceiver(receive.NewReadInvitation(c.ReceiveDeps()), receive.NewAcceptInvitation(c.ReceiveDeps())),
-		Random:    rand.Reader, Server: c.Server.URL, IsSameAddress: cloud.IsSameAddress,
+		Links:     syncformat.New(), Random: rand.Reader, Server: c.Server.URL, IsSameAddress: cloud.IsSameAddress,
 	}
 }
 

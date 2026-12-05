@@ -1,9 +1,9 @@
 import { formatErrorMessage } from '@numen/plugin-sdk'
 import { onScopeDispose, ref } from 'vue'
-import { runInBackground } from '@numen/ui'
 import type { AccountClient } from '../api/account'
 import type { SaveFile } from '../api/saveFile'
 import { WORDS as words } from '../words'
+import { createPoller, GLOBAL_TIMER, type Timer } from './polling'
 
 const REFRESH_MS = 10_000
 
@@ -11,6 +11,7 @@ export interface AccountDataOptions {
   readonly client: AccountClient
   readonly saveFile: SaveFile
   readonly refreshMs?: number | undefined
+  readonly timer?: Timer | undefined
 }
 
 const getMessage = (failure: unknown): string => formatErrorMessage(failure)
@@ -20,26 +21,22 @@ const getMessage = (failure: unknown): string => formatErrorMessage(failure)
  * export of what the server holds. Each action answers false when it failed, and the reason is in `problem`.
  */
 export function useAccountData(options: AccountDataOptions) {
-  const { client, saveFile, refreshMs = REFRESH_MS } = options
+  const { client, saveFile, refreshMs = REFRESH_MS, timer = GLOBAL_TIMER } = options
   const isDeleted = ref(false)
   const isBusy = ref(false)
   const problem = ref('')
   const isExporting = ref(false)
-  let timer: ReturnType<typeof setTimeout> | undefined
-  let isDisposed = false
+  const poller = createPoller({
+    timer,
+    delayMs: refreshMs,
+    onFail: (failure) => {
+      problem.value = getMessage(failure)
+    },
+  })
 
   async function read(): Promise<void> {
     const state = await client.getAccountState()
     isDeleted.value = state.hasIdentity && state.isDeleted
-  }
-
-  function schedule(): void {
-    clearTimeout(timer)
-    if (isDisposed) return
-    const report = (failure: unknown): void => {
-      problem.value = getMessage(failure)
-    }
-    timer = setTimeout(() => runInBackground(load(), report), refreshMs)
   }
 
   /** Reads the state and keeps reading it. It answers false when the state is unreadable and the last one stays. */
@@ -50,7 +47,7 @@ export function useAccountData(options: AccountDataOptions) {
     } catch {
       return false
     } finally {
-      schedule()
+      poller.runAgain(load)
     }
   }
 
@@ -84,10 +81,7 @@ export function useAccountData(options: AccountDataOptions) {
       }
     })
 
-  onScopeDispose(() => {
-    isDisposed = true
-    clearTimeout(timer)
-  })
+  onScopeDispose(poller.stop)
 
   return {
     state: {

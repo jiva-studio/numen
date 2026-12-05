@@ -3,6 +3,7 @@ import type { AccountClient } from '../api/account'
 import type { SubscriptionClient } from '../api/subscription'
 import type { SaveFile } from '../api/saveFile'
 import { useAccountData } from './accountData'
+import type { Timer } from './polling'
 import { useSubscriptionOffers } from './subscriptionOffers'
 import { useSubscriptionPayment } from './subscriptionPayment'
 import { useSubscriptionSession } from './subscriptionSession'
@@ -19,6 +20,7 @@ export interface UseSubscriptionOptions {
   readonly pollLimitMs?: number | undefined
   readonly refreshMs?: Readonly<Record<'noIdentity' | 'ready' | 'unreachable', number>> | undefined
   readonly settings?: Pick<PluginSettings, 'get' | 'onChange'> | undefined
+  readonly timer?: Timer | undefined
 }
 
 /**
@@ -30,7 +32,11 @@ export function useSubscription(options: UseSubscriptionOptions) {
   const accountData =
     options.accountClient === undefined || options.saveFile === undefined
       ? undefined
-      : useAccountData({ client: options.accountClient, saveFile: options.saveFile })
+      : useAccountData({
+          client: options.accountClient,
+          saveFile: options.saveFile,
+          timer: options.timer,
+        })
   const session = useSubscriptionSession({
     ...options,
     isPaused: () => accountData?.state.isDeleted.value === true,

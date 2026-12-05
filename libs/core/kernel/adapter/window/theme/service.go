@@ -12,6 +12,7 @@ import (
 
 	themedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/theme"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/watchstream"
 	themeusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/theme"
 )
@@ -78,7 +79,7 @@ func (s *Service) ReadTheme(
 ) (*connect.Response[v1.ReadThemeResponse], error) {
 	text, err := s.readTheme.Execute(req.Msg.GetName())
 	if err != nil {
-		return nil, wire.NewInternalError(err)
+		return nil, rpcerror.NewInternalError(err)
 	}
 	return connect.NewResponse(&v1.ReadThemeResponse{Css: text}), nil
 }

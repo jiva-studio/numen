@@ -6,24 +6,15 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/binary"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"strings"
 	"unicode"
-
-	"golang.org/x/crypto/chacha20poly1305"
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
 )
 
 const (
-	sealVersion      = 0x01
-	metaPadStep      = 64
-	metaLabel        = "numen-sync/share-meta/v1"
-	bodyLabel        = "numen-sync/share-body/v1"
-	previousKeyLabel = "numen-sync/share-prevkey/v1"
 	sealLabel        = "numen-sync/share-seal/v1"
 	ownerBodyLabel   = "numen-sync/share-owner/v1"
 	readerPrefix     = "numen-reader-1."
@@ -43,13 +34,11 @@ var (
 	ErrBadCode = errors.New("this is not a reader code or an invitation")
 	// ErrNoKey means the share has no key for its current epoch.
 	ErrNoKey = errors.New("the share has no key for its epoch")
-	// errNoPreviousEpoch means the first epoch has no epoch before it.
-	errNoPreviousEpoch = errors.New("the first epoch has no previous key")
 )
 
 // Body is what a reader sees of a share before it has any file: the name of its vault.
 type Body struct {
-	Name string `json:"name"`
+	Name string
 }
 
 // Invitation is what the owner gives a reader: the share, the fingerprint of the reader it is for and the chain of
@@ -144,131 +133,6 @@ func CleanName(name string) string {
 }
 
 func getBigEndian(value uint32) []byte { return binary.BigEndian.AppendUint32(nil, value) }
-
-func seal(random io.Reader, key [32]byte, associated, plain []byte) ([]byte, error) {
-	aead, err := chacha20poly1305.NewX(key[:])
-	// gomutants:disable-next-line BRANCH_IF reason="key is [32]byte, which always matches chacha20poly1305.KeySize"
-	if err != nil {
-		// gomutants:disable-next-line reason="unreachable because key is [32]byte"
-		return nil, fmt.Errorf("make the share cipher: %w", err)
-	}
-	nonce := make([]byte, chacha20poly1305.NonceSizeX)
-	if _, err := io.ReadFull(random, nonce); err != nil {
-		return nil, fmt.Errorf("read a nonce: %w", err)
-	}
-	sealed := append([]byte{sealVersion}, nonce...)
-	return aead.Seal(sealed, nonce, plain, associated), nil
-}
-
-func open(key [32]byte, associated, sealed []byte) ([]byte, error) {
-	// gomutants:disable-next-line CONDITIONALS_BOUNDARY,INTEGER_INCREMENT reason="aead.Open rejects any ciphertext shorter than the 16-byte tag with ErrCannotOpen"
-	if len(sealed) < 1+chacha20poly1305.NonceSizeX || sealed[0] != sealVersion {
-		// gomutants:disable-next-line RETURN_ERROR_NIL reason="every caller of open rejects nil plaintext with ErrCannotOpen"
-		return nil, ErrCannotOpen
-	}
-	aead, err := chacha20poly1305.NewX(key[:])
-	// gomutants:disable-next-line BRANCH_IF reason="key is [32]byte, which always matches chacha20poly1305.KeySize"
-	if err != nil {
-		// gomutants:disable-next-line reason="unreachable because key is [32]byte"
-		return nil, fmt.Errorf("make the share cipher: %w", err)
-	}
-	nonce, body := sealed[1:1+chacha20poly1305.NonceSizeX], sealed[1+chacha20poly1305.NonceSizeX:]
-	plain, err := aead.Open(nil, nonce, body, associated)
-	// gomutants:disable-next-line BRANCH_IF reason="on error plain is nil and every caller of open rejects nil plaintext with ErrCannotOpen"
-	if err != nil {
-		// gomutants:disable-next-line RETURN_ERROR_NIL reason="every caller of open rejects nil plaintext with ErrCannotOpen"
-		return nil, ErrCannotOpen
-	}
-	return plain, nil
-}
-
-func getMetaData(shareID, fileID []byte, epoch uint32) []byte {
-	return bytes.Join([][]byte{[]byte(metaLabel), shareID, fileID, getBigEndian(epoch)}, nil)
-}
-
-// SealMeta returns the metadata of a file under a share sealed with the key of the epoch, bound to the share, the
-// file and the epoch. The path in meta is relative to the shared folder. The JSON is padded
-// with spaces to a multiple of 64 bytes, as the metadata of an ordinary file is.
-func SealMeta[M any](random io.Reader, key [32]byte, shareID, fileID []byte, epoch uint32, meta M) ([]byte, error) {
-	plain, err := json.Marshal(meta)
-	if err != nil {
-		return nil, fmt.Errorf("encode the metadata: %w", err)
-	}
-	plain = append(plain, bytes.Repeat([]byte{' '}, (metaPadStep-len(plain)%metaPadStep)%metaPadStep)...)
-	return seal(random, key, getMetaData(shareID, fileID, epoch), plain)
-}
-
-// OpenMeta opens what SealMeta sealed. Any other key, share, file or epoch is ErrCannotOpen.
-func OpenMeta[M any](key [32]byte, shareID, fileID []byte, epoch uint32, sealed []byte) (M, error) {
-	var zero M
-	plain, err := open(key, getMetaData(shareID, fileID, epoch), sealed)
-	// gomutants:disable-next-line BRANCH_IF reason="open returns nil plaintext and ErrCannotOpen on failure, and json.Unmarshal(nil) returns ErrCannotOpen"
-	if err != nil {
-		return zero, err
-	}
-	var meta M
-	if err := json.Unmarshal(plain, &meta); err != nil {
-		return zero, ErrCannotOpen
-	}
-	return meta, nil
-}
-
-func getBodyData(shareID []byte, epoch uint32) []byte {
-	return bytes.Join([][]byte{[]byte(bodyLabel), shareID, getBigEndian(epoch)}, nil)
-}
-
-func SealBody(random io.Reader, key [32]byte, shareID []byte, epoch uint32, body Body) ([]byte, error) {
-	plain, err := json.Marshal(body)
-	// gomutants:disable-next-line BRANCH_IF reason="Body holds only a string field so json.Marshal cannot fail"
-	if err != nil {
-		// gomutants:disable-next-line reason="unreachable because json.Marshal on Body cannot fail"
-		return nil, fmt.Errorf("encode the share body: %w", err)
-	}
-	return seal(random, key, getBodyData(shareID, epoch), plain)
-}
-
-// OpenBody opens what SealBody sealed. Any other key, share or epoch is ErrCannotOpen.
-func OpenBody(key [32]byte, shareID []byte, epoch uint32, sealed []byte) (Body, error) {
-	plain, err := open(key, getBodyData(shareID, epoch), sealed)
-	// gomutants:disable-next-line BRANCH_IF reason="open returns nil plaintext and ErrCannotOpen on failure, and json.Unmarshal(nil) returns ErrCannotOpen"
-	if err != nil {
-		// gomutants:disable-next-line RETURN_ZERO reason="Body{Name: \"\"} is the zero value of Body"
-		return Body{Name: ""}, err
-	}
-	var body Body
-	if err := json.Unmarshal(plain, &body); err != nil {
-		// gomutants:disable-next-line RETURN_ZERO reason="Body{Name: \"\"} is the zero value of Body"
-		return Body{Name: ""}, ErrCannotOpen
-	}
-	return body, nil
-}
-
-func getPreviousKeyData(shareID []byte, epoch uint32) []byte {
-	return bytes.Join([][]byte{[]byte(previousKeyLabel), shareID, getBigEndian(epoch - 1)}, nil)
-}
-
-// SealPreviousKey seals the key of epoch-1 under the key of the epoch, as the prev_key_seal of an entry carries it.
-func SealPreviousKey(random io.Reader, newer, older [32]byte, shareID []byte, epoch uint32) ([]byte, error) {
-	if epoch == 0 {
-		return nil, errNoPreviousEpoch
-	}
-	return seal(random, newer, getPreviousKeyData(shareID, epoch), older[:])
-}
-
-func OpenPreviousKey(newer [32]byte, shareID []byte, epoch uint32, sealed []byte) ([32]byte, error) {
-	if epoch == 0 {
-		return [32]byte{}, errNoPreviousEpoch
-	}
-	plain, err := open(newer, getPreviousKeyData(shareID, epoch), sealed)
-	// gomutants:disable-next-line BRANCH_IF reason="open returns nil plaintext and ErrCannotOpen on failure, and len(nil) != len(newer) returns ErrCannotOpen"
-	if err != nil {
-		return [32]byte{}, err
-	}
-	if len(plain) != len(newer) {
-		return [32]byte{}, ErrCannotOpen
-	}
-	return [32]byte(plain), nil
-}
 
 // GetSealContext returns the context the seal of an epoch key for a reader is made under.
 func GetSealContext(shareID, reader []byte, epoch uint32) []byte {

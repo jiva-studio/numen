@@ -5,10 +5,8 @@ import (
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
@@ -53,62 +51,26 @@ func GetOwnerStateContext(shareID []byte) []byte {
 // 32 KiB, and the state of a share with many readers or epochs is larger. ChainHash is the SHA-256 of the account chain the
 // state was verified under.
 type OwnedShare struct {
-	ShareRootID string `json:"shareRootId"`
-	Version     uint64 `json:"version"`
-	HeadID      []byte `json:"headId"`
-	ChainHash   []byte `json:"chainHash"`
-	Key         []byte `json:"key"`
-	Sealed      []byte `json:"sealed"`
-}
-
-// SealOwnerPosition returns the JSON of the position sealed with the key under XChaCha20-Poly1305, bound to the share.
-func SealOwnerPosition(random io.Reader, key [32]byte, shareID []byte, position OwnerPosition) ([]byte, error) {
-	raw, err := position.Encode()
-	if err != nil {
-		return nil, err
-	}
-	return seal(random, key, GetOwnerStateContext(shareID), raw)
-}
-
-// OpenOwnerPosition answers ErrCannotOpen for a position sealed with another key or bound to another share.
-func OpenOwnerPosition(key [32]byte, shareID, sealed []byte) (OwnerPosition, error) {
-	raw, err := open(key, GetOwnerStateContext(shareID), sealed)
-	if err != nil {
-		return OwnerPosition{}, err
-	}
-	return ParseOwnerPosition(raw)
+	ShareRootID string
+	Version     uint64
+	HeadID      []byte
+	ChainHash   []byte
+	Key         []byte
+	Sealed      []byte
 }
 
 // OwnerPosition is what the owner knows of a share log it has verified: its last entry, the folder, the key of every
 // epoch and every reader, the removed ones too. KeyAccountEpoch is the account epoch the owner body of the last entry that set a key records.
 type OwnerPosition struct {
-	VaultID         []byte   `json:"vaultId"`
-	Version         uint64   `json:"version"`
-	HeadID          [32]byte `json:"headId"`
-	Epoch           uint32   `json:"epoch"`
-	Folder          string   `json:"folder"`
-	Keys            Keys     `json:"keys"`
-	Readers         []Reader `json:"readers"`
-	IsClosed        bool     `json:"isClosed"`
-	KeyAccountEpoch uint32   `json:"keyAccountEpoch,omitempty"`
-}
-
-// Encode returns the JSON of the position.
-func (p OwnerPosition) Encode() ([]byte, error) {
-	raw, err := json.Marshal(p)
-	if err != nil {
-		return nil, fmt.Errorf("encode the owner position: %w", err)
-	}
-	return raw, nil
-}
-
-// ParseOwnerPosition reads the JSON of a position.
-func ParseOwnerPosition(raw []byte) (OwnerPosition, error) {
-	var position OwnerPosition
-	if err := json.Unmarshal(raw, &position); err != nil {
-		return OwnerPosition{}, fmt.Errorf("read the owner position: %w", err)
-	}
-	return position, nil
+	VaultID         []byte
+	Version         uint64
+	HeadID          [32]byte
+	Epoch           uint32
+	Folder          string
+	Keys            Keys
+	Readers         []Reader
+	IsClosed        bool
+	KeyAccountEpoch uint32
 }
 
 // OwnerFollower verifies the entries of a share log the way a reader does, opens the owner body of each and applies
@@ -152,7 +114,7 @@ func (f *OwnerFollower) apply(ctx context.Context, entry *LogEntry, pins identit
 	if err != nil {
 		return fmt.Errorf("%w: %w", errCannotOpenOwnerBody, err)
 	}
-	body, err := ParseOwnerBody(plain)
+	body, err := f.rules.Codec.ParseOwnerBody(plain)
 	if err != nil {
 		return err
 	}

@@ -15,6 +15,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull/adopt"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull/apply"
@@ -115,7 +116,7 @@ func (w *World) Build() {
 func (w *World) BuildOver(link *vaultlink.Link, records *transfer.Table, progress *restore.Progress) {
 	keys := []vaultlink.VaultKey{{Epoch: 0, Key: slices.Clone(w.VaultKey[:])}}
 	w.Link, w.Records, w.Progress = link, records, progress
-	w.Verifier = verify.New(w.Format, w.Remote, keys, w.Input)
+	w.Verifier = verify.New(w.Format, syncformat.New(), w.Remote, keys, w.Input)
 	w.Detector = rollback.New(w.Link, w.State.Unrestored)
 	w.Local = local.New(w.Host, Vault, w.LazyHeavy)
 	w.Report = report.New(w.Health, Vault)
@@ -172,7 +173,7 @@ func (w *World) MakeRevision(t *testing.T, seq uint64, fileID []byte, version ui
 	meta := note.Meta{
 		Path: filePath, Size: int64(len(body)), MTime: w.Clock.Time.UnixNano(), Hash: note.Hash(body), Key: key[:], Kind: note.KindMarkdown,
 	}
-	sealed, err := note.SealMeta(bytes.NewReader(bytes.Repeat([]byte{byte(seq + 1)}, 64)), w.VaultKey, w.Remote, fileID, meta)
+	sealed, err := syncformat.New().SealVaultMeta(bytes.NewReader(bytes.Repeat([]byte{byte(seq + 1)}, 64)), w.VaultKey, w.Remote, fileID, meta)
 	if err != nil {
 		t.Fatalf("SealMeta: %v", err)
 	}
