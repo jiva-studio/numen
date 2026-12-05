@@ -66,7 +66,7 @@ export function readProof(text: string): ProofReading {
     .split('\n')
     .map(splitWords)
     .filter((line) => line.length > 0)
-  if (lines.length === 0) return getReading('')
+  if (lines.length === 0) return getReading(words.proofNoWords)
   const isPhrase = lines.every((line) => line.length <= WORDS_IN_PHRASE)
   const only = lines.length === 1 ? (lines[0] ?? []) : []
   if (isPhrase) return readPhrase(lines.flat())
@@ -79,7 +79,9 @@ export function readProof(text: string): ProofReading {
 /** What a text proves as the recovery words alone: the 12 words and no sheet. */
 export function readWordsOnly(text: string): ProofReading {
   const entered = splitWords(text)
-  return entered.length === 0 ? getReading('') : readPhrase(entered, words.proofWordsOnlyWrongCount)
+  return entered.length === 0
+    ? getReading(words.proofNoWords)
+    : readPhrase(entered, words.proofWordsOnlyWrongCount)
 }
 
 /** What two typed sheets prove: the words of one sheet in each field. */

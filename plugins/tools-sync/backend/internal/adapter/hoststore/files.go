@@ -28,8 +28,45 @@ type downloadsDocument struct {
 	Downloads []transfer.DownloadEntry `json:"downloads"`
 }
 
+type unrestoredRecord struct {
+	FileID        []byte `json:"fileId"`
+	Path          string `json:"path"`
+	HeadRev       []byte `json:"headRev"`
+	RecordedAt    int64  `json:"recordedAt"`
+	ServerRev     []byte `json:"serverRev"`
+	ServerVersion uint64 `json:"serverVersion"`
+}
+
 type unrestoredDocument struct {
-	Files []restore.UnrestoredFile `json:"files"`
+	Files []unrestoredRecord `json:"files"`
+}
+
+func toUnrestoredRecords(files []restore.UnrestoredFile) []unrestoredRecord {
+	if files == nil {
+		return nil
+	}
+	records := make([]unrestoredRecord, len(files))
+	for i, file := range files {
+		records[i] = unrestoredRecord{
+			FileID: file.FileID, Path: file.Path, HeadRev: file.HeadRev, RecordedAt: file.RecordedAt,
+			ServerRev: file.ServerRev, ServerVersion: file.ServerVersion,
+		}
+	}
+	return records
+}
+
+func fromUnrestoredRecords(records []unrestoredRecord) []restore.UnrestoredFile {
+	if records == nil {
+		return nil
+	}
+	files := make([]restore.UnrestoredFile, len(records))
+	for i, record := range records {
+		files[i] = restore.UnrestoredFile{
+			FileID: record.FileID, Path: record.Path, HeadRev: record.HeadRev, RecordedAt: record.RecordedAt,
+			ServerRev: record.ServerRev, ServerVersion: record.ServerVersion,
+		}
+	}
+	return files
 }
 
 func (s *Links) ReadUploads(ctx context.Context, id domain.VaultID) ([]transfer.UploadEntry, error) {
@@ -57,13 +94,15 @@ func (s *Links) WriteDownloads(ctx context.Context, id domain.VaultID, entries [
 // ReadUnrestoredFiles returns the files of the vault a recovery could not bring back.
 func (s *Links) ReadUnrestoredFiles(ctx context.Context, id domain.VaultID) ([]restore.UnrestoredFile, error) {
 	var document unrestoredDocument
-	_, err := s.state.read(ctx, id, unrestoredFile, &document)
-	return document.Files, err
+	if _, err := s.state.read(ctx, id, unrestoredFile, &document); err != nil {
+		return nil, err
+	}
+	return fromUnrestoredRecords(document.Files), nil
 }
 
 // WriteUnrestoredFiles replaces the files of the vault a recovery could not bring back.
 func (s *Links) WriteUnrestoredFiles(ctx context.Context, id domain.VaultID, files []restore.UnrestoredFile) error {
-	return s.state.write(ctx, id, unrestoredFile, unrestoredDocument{Files: files})
+	return s.state.write(ctx, id, unrestoredFile, unrestoredDocument{Files: toUnrestoredRecords(files)})
 }
 
 func (s *State) delete(ctx context.Context, id domain.VaultID, name string) error {
