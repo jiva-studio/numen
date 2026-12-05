@@ -47,7 +47,7 @@ func TestAFailedPluginIsItsStartItemUntilItIsEnabledAgain(t *testing.T) {
 		t.Fatalf("retry = %+v, %v, want the plugin to fail again", failure, err)
 	}
 
-	list := cfg.Execution.Health.List()
+	list := cfg.Execution.Health.ListItems()
 	if len(list) != 1 || list[0].PluginID != "md.numen.sample" || list[0].Key != plugin.HealthKeyStart || list[0].Text != failure.Reason {
 		t.Fatalf("items = %+v, want the start item of md.numen.sample with %q", list, failure.Reason)
 	}
@@ -55,7 +55,7 @@ func TestAFailedPluginIsItsStartItemUntilItIsEnabledAgain(t *testing.T) {
 	if err := cfg.Preferences.ApplySetting(t.Context(), "md.numen.sample", "enabled", true); err != nil {
 		t.Fatal(err)
 	}
-	if list := cfg.Execution.Health.List(); len(list) != 0 {
+	if list := cfg.Execution.Health.ListItems(); len(list) != 0 {
 		t.Fatalf("items after recovery = %+v, want none", list)
 	}
 }

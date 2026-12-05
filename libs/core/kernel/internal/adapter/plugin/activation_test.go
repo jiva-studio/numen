@@ -105,7 +105,7 @@ func TestAFailedStartIsListedOnceAndShownWithItsReason(t *testing.T) {
 		}
 	}
 
-	if items := host.Supervision.Health.List(); len(items) != 1 || items[0].PluginID != "org.example.sample" || items[0].Key != plugindomain.HealthKeyStart {
+	if items := host.Supervision.Health.ListItems(); len(items) != 1 || items[0].PluginID != "org.example.sample" || items[0].Key != plugindomain.HealthKeyStart {
 		t.Fatalf("expected one start item for the plugin, got %+v", items)
 	}
 	status, ok := host.Management.Registry.GetPluginStatus("org.example.sample")

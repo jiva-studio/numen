@@ -10,6 +10,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/storage"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifestjson"
 )
@@ -54,7 +55,7 @@ type Discovery struct {
 	stopper   pluginStopper
 	listeners listenerControl
 	storage   cacheRemover
-	health    healthRemover
+	health    pluginport.HealthSink
 	report    func(error)
 	dirs      []string
 	target    string
@@ -71,7 +72,7 @@ type DiscoveryDeps struct {
 	Stopper     *supervision.Stopper
 	Listeners   listenerControl
 	Storage     *storage.Storage
-	Health      healthRemover
+	Health      pluginport.HealthSink
 	Report      func(error)
 	Dirs        []string
 	Target      string

@@ -174,7 +174,7 @@ func TestAPluginAwaitingItsActivationConfigureIsNotDueOne(t *testing.T) {
 }
 
 func getHealthItem(supervision *container.PluginSupervision, pluginID, key string) *plugindomain.HealthItem {
-	for _, item := range supervision.Health.List() {
+	for _, item := range supervision.Health.ListItems() {
 		if item.PluginID == pluginID && item.Key == key {
 			return &item
 		}
@@ -236,7 +236,7 @@ func TestTheItemsOfAPluginOutliveAnIdleStopAndGoWhenItIsSwitchedOff(t *testing.T
 	if err := setEnabled(t.Context(), host, configuredPluginID, false); err != nil {
 		t.Fatal(err)
 	}
-	if items := host.Supervision.Health.List(); len(items) != 0 {
+	if items := host.Supervision.Health.ListItems(); len(items) != 0 {
 		t.Errorf("items of a plugin switched off = %+v, want none", items)
 	}
 }
@@ -250,7 +250,7 @@ func TestSafeModeRemovesTheItemsOfEveryPlugin(t *testing.T) {
 
 	host.Management.Teardown.SetSafeMode(true)
 
-	if items := host.Supervision.Health.List(); len(items) != 0 {
+	if items := host.Supervision.Health.ListItems(); len(items) != 0 {
 		t.Errorf("items in safe mode = %+v, want none", items)
 	}
 }

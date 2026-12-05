@@ -23,7 +23,7 @@ func (noPlugins) GetPlugin(string) (manifest.DiscoveredPlugin, bool) {
 	return manifest.DiscoveredPlugin{}, false
 }
 
-func newHealthClient(t *testing.T, items *plugindomain.HealthList, token string) numenv1connect.PluginHealthServiceClient {
+func newHealthClient(t *testing.T, items *pluginhealth.List, token string) numenv1connect.PluginHealthServiceClient {
 	t.Helper()
 	callers := newCallers().asCallers()
 	callers.Health = HealthUseCases{Report: pluginhealth.NewReport(items, noPlugins{}), Clear: pluginhealth.NewClear(items)}
@@ -36,7 +36,7 @@ func newHealthClient(t *testing.T, items *plugindomain.HealthList, token string)
 
 // A plugin reports and clears items of its own: the token names the plugin, whatever the request says.
 func TestAPluginReportsAndClearsItsOwnItems(t *testing.T) {
-	items := plugindomain.NewHealthList()
+	items := pluginhealth.NewList()
 	client := newHealthClient(t, items, "token-a")
 
 	_, err := client.ReportHealth(t.Context(), connect.NewRequest(&v1.ReportHealthRequest{Item: &v1.HealthItem{
@@ -46,7 +46,7 @@ func TestAPluginReportsAndClearsItsOwnItems(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	list := items.List()
+	list := items.ListItems()
 	if len(list) != 1 || list[0].PluginID != "md.numen.a" || list[0].Action.Values["plugin"] != "md.numen.a" {
 		t.Fatalf("items = %+v, want the item of the calling plugin opening its own settings", list)
 	}
@@ -54,13 +54,13 @@ func TestAPluginReportsAndClearsItsOwnItems(t *testing.T) {
 	if _, err := client.ClearHealth(t.Context(), connect.NewRequest(&v1.ClearHealthRequest{PluginId: "md.numen.b", Key: "connection"})); err != nil {
 		t.Fatal(err)
 	}
-	if list := items.List(); len(list) != 0 {
+	if list := items.ListItems(); len(list) != 0 {
 		t.Errorf("items after the clear = %+v, want none", list)
 	}
 }
 
 func TestAnItemTheCoreRefusesIsAnInvalidArgument(t *testing.T) {
-	client := newHealthClient(t, plugindomain.NewHealthList(), "token-a")
+	client := newHealthClient(t, pluginhealth.NewList(), "token-a")
 
 	_, err := client.ReportHealth(t.Context(), connect.NewRequest(&v1.ReportHealthRequest{Item: &v1.HealthItem{
 		Key: "connection", Severity: v1.HealthSeverity_HEALTH_SEVERITY_ERROR, Text: "Choose a connection",
@@ -72,13 +72,13 @@ func TestAnItemTheCoreRefusesIsAnInvalidArgument(t *testing.T) {
 }
 
 func TestAnUnknownTokenReportsNothing(t *testing.T) {
-	items := plugindomain.NewHealthList()
+	items := pluginhealth.NewList()
 	client := newHealthClient(t, items, "token-of-nobody")
 
 	_, err := client.ReportHealth(t.Context(), connect.NewRequest(&v1.ReportHealthRequest{Item: &v1.HealthItem{
 		Key: "connection", Severity: v1.HealthSeverity_HEALTH_SEVERITY_ERROR, Text: "Choose a connection",
 	}}))
-	if connect.CodeOf(err) != connect.CodeUnauthenticated || len(items.List()) != 0 {
-		t.Errorf("report = %v with items %+v, want it unauthenticated", err, items.List())
+	if connect.CodeOf(err) != connect.CodeUnauthenticated || len(items.ListItems()) != 0 {
+		t.Errorf("report = %v with items %+v, want it unauthenticated", err, items.ListItems())
 	}
 }
