@@ -6,7 +6,11 @@ import {
   type FileText,
 } from '@numen/plugin-sdk'
 import type { TextFiles } from '../api/textFiles'
-import { createTextFileSnapshot, type TextDocument, type TextFileSnapshot } from './textFileSnapshot'
+import {
+  createTextFileSnapshot,
+  type TextDocument,
+  type TextFileSnapshot,
+} from './textFileSnapshot'
 import { createTextFileWriter } from './textFileWriter'
 
 export type { TextDocument }
