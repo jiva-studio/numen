@@ -15,6 +15,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog/cataloglog"
@@ -97,7 +98,7 @@ func build(deps portDeps) *ListHeads {
 			Crypto: deps.Crypto, Identity: deps.Identity,
 		}),
 		Heads: serverheads.NewListVaultHeads(serverheads.Deps{
-			Identity: deps.Identity, Chain: deps.Chain, Revisions: deps.Revisions, RevisionFormat: deps.RevisionFormat,
+			Identity: deps.Identity, Chain: deps.Chain, Revisions: deps.Revisions, RevisionFormat: deps.RevisionFormat, Metas: syncformat.New(),
 		}),
 	})
 }
@@ -240,7 +241,7 @@ func createLiveStoredRevision(
 ) *note.StoredRevision {
 	t.Helper()
 	metaKey := bytes.Repeat([]byte{0x42}, 32)
-	sealed, err := note.SealMeta(rand.Reader, vaultKey, vaultID, fileID, note.Meta{
+	sealed, err := syncformat.New().SealVaultMeta(rand.Reader, vaultKey, vaultID, fileID, note.Meta{
 		Path: path,
 		Size: 12,
 		Hash: hash,
@@ -559,7 +560,7 @@ func TestListHeads_OmitsHeadWhoseMetadataAPullRejects(t *testing.T) {
 
 	valid := createLiveStoredRevision(t, vaultID, bytes.Repeat([]byte{0x01}, 16), deviceSignKey, validSig, key0, 0, 1, "ok.md", "hash-ok")
 	shortKey := createLiveStoredRevision(t, vaultID, bytes.Repeat([]byte{0x02}, 16), deviceSignKey, validSig, key0, 0, 2, "short-key.md", "hash-short")
-	sealed, err := note.SealMeta(rand.Reader, key0, vaultID, shortKey.Revision.FileID, note.Meta{
+	sealed, err := syncformat.New().SealVaultMeta(rand.Reader, key0, vaultID, shortKey.Revision.FileID, note.Meta{
 		Path: "short-key.md", Size: 12, Hash: "hash-short", Key: bytes.Repeat([]byte{0x42}, 31), Kind: note.KindMarkdown,
 	})
 	if err != nil {

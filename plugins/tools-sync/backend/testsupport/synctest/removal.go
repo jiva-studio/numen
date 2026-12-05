@@ -8,6 +8,7 @@ import (
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
@@ -15,21 +16,18 @@ import (
 // the revision the outcome names.
 func (c *Computer) CommitRemoval(t *testing.T, vault transfer.Vault, notePath string, previous ports.CommitOutcome) {
 	t.Helper()
-	public, err := c.Account.GetPublicIdentity(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
+	signKey := c.GetDeviceSignKey(t)
 	key, err := note.NewID(rand.Reader, 32)
 	if err != nil {
 		t.Fatal(err)
 	}
-	sealed, err := note.SealMeta(rand.Reader, vault.Key, vault.ID, previous.FileID, note.Meta{Path: notePath, Size: 0, MTime: 0, Hash: "", Key: key, Kind: note.KindMarkdown})
+	sealed, err := syncformat.New().SealVaultMeta(rand.Reader, vault.Key, vault.ID, previous.FileID, note.Meta{Path: notePath, Size: 0, MTime: 0, Hash: "", Key: key, Kind: note.KindMarkdown})
 	if err != nil {
 		t.Fatal(err)
 	}
 	revision := &syncv1.Revision{
 		VaultId: vault.ID, FileId: previous.FileID, ParentRev: previous.RevID, Deleted: true, EncMeta: sealed, FileVersion: previous.Record.Version + 1,
-		PathHash: note.HashPath(vault.Key, notePath), AuthorDeviceSignKey: public.DeviceSignKey,
+		PathHash: note.HashPath(vault.Key, notePath), AuthorDeviceSignKey: signKey,
 	}
 	if revision.Signature, err = c.Account.SignAsDevice(t.Context(), syncprotocol.GetRevisionMessage(revision)); err != nil {
 		t.Fatal(err)

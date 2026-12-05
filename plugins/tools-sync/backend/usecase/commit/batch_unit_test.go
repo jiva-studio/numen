@@ -13,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
@@ -244,6 +245,7 @@ func newBatchHarness() *batchHarness {
 	run := &batchRun{
 		deps: Deps{
 			Sealer:    sealer,
+			Metas:     syncformat.New(),
 			Revisions: revisions,
 			Format:    format,
 			Blobs:     blobs,
@@ -252,9 +254,11 @@ func newBatchHarness() *batchHarness {
 			Random:    random,
 			Clock:     clock,
 		},
-		vault: transfer.Vault{
-			ID:  []byte("vault-id-16bytes"),
-			Key: vaultKey,
+		in: ports.CommitInput{
+			Vault: transfer.Vault{
+				ID:  []byte("vault-id-16bytes"),
+				Key: vaultKey,
+			},
 		},
 		author: []byte("author-key"),
 	}
@@ -274,7 +278,7 @@ func newBatchHarness() *batchHarness {
 func TestBatchExecuteCommitsMultipleFilesAndRecordsMetadata(t *testing.T) {
 	h := newBatchHarness()
 	laterKey := [32]byte{9, 8, 7, 6}
-	h.run.vault.Later = []transfer.EpochKey{{Epoch: 2, Key: laterKey}}
+	h.run.in.Vault.Later = []transfer.EpochKey{{Epoch: 2, Key: laterKey}}
 
 	existingID := bytes.Repeat([]byte{0x44}, 16)
 	parentRev := []byte("parent-rev-1")
@@ -315,8 +319,8 @@ func TestBatchExecuteCommitsMultipleFilesAndRecordsMetadata(t *testing.T) {
 	if h.blobs.reserveCalls != 1 {
 		t.Fatalf("reserveCalls = %d, want 1", h.blobs.reserveCalls)
 	}
-	if !bytes.Equal(h.blobs.reserveVaultID, h.run.vault.ID) {
-		t.Errorf("reserveVaultID = %x, want %x", h.blobs.reserveVaultID, h.run.vault.ID)
+	if !bytes.Equal(h.blobs.reserveVaultID, h.run.in.Vault.ID) {
+		t.Errorf("reserveVaultID = %x, want %x", h.blobs.reserveVaultID, h.run.in.Vault.ID)
 	}
 	wantBlob0 := append([]byte("sealed:"), files[0].Content...)
 	wantBlob1 := append([]byte("sealed:"), files[1].Content...)
@@ -348,7 +352,7 @@ func TestBatchExecuteCommitsMultipleFilesAndRecordsMetadata(t *testing.T) {
 	if rev0.IsDeleted || rev1.IsDeleted {
 		t.Errorf("expected IsDeleted = false")
 	}
-	if !bytes.Equal(rev0.PathHash, note.HashPath(h.run.vault.Key, "notes/hello.md")) {
+	if !bytes.Equal(rev0.PathHash, note.HashPath(h.run.in.Vault.Key, "notes/hello.md")) {
 		t.Errorf("rev0.PathHash mismatch")
 	}
 	if !bytes.Equal(rev0.AuthorKey, h.run.author) {
@@ -358,7 +362,7 @@ func TestBatchExecuteCommitsMultipleFilesAndRecordsMetadata(t *testing.T) {
 		t.Errorf("revisions missing signature")
 	}
 
-	meta0, err := note.OpenMeta(laterKey, h.run.vault.ID, rev0.FileID, rev0.EncryptedMeta)
+	meta0, err := syncformat.New().OpenVaultMeta(laterKey, h.run.in.Vault.ID, rev0.FileID, rev0.EncryptedMeta)
 	if err != nil {
 		t.Fatalf("OpenMeta(rev0): %v", err)
 	}
@@ -366,7 +370,7 @@ func TestBatchExecuteCommitsMultipleFilesAndRecordsMetadata(t *testing.T) {
 		t.Errorf("meta0 = %+v, unexpected fields", meta0)
 	}
 
-	wantCtx0 := note.GetRecordKeyContext(h.run.vault.ID, rev0.FileID)
+	wantCtx0 := note.GetRecordKeyContext(h.run.in.Vault.ID, rev0.FileID)
 	if !bytes.Equal(h.crypto.calls[0].dataContext, wantCtx0) || !bytes.Equal(h.crypto.calls[0].plain, meta0.Key) {
 		t.Errorf("crypto SealData received unexpected context or key")
 	}
@@ -515,7 +519,7 @@ func TestBatchSealMetaSharedFolder(t *testing.T) {
 
 	t.Run("seals relative path under share key", func(t *testing.T) {
 		h := newBatchHarness()
-		h.run.shares = []share.Root{{
+		h.run.in.Shares = []share.Root{{
 			ID:     shareID,
 			Folder: "team",
 			Epoch:  3,
@@ -532,7 +536,7 @@ func TestBatchSealMetaSharedFolder(t *testing.T) {
 		if !bytes.Equal(rev.ShareRootID, shareID) || rev.Epoch != 3 {
 			t.Fatalf("share fields = (%x, %d), want (%x, 3)", rev.ShareRootID, rev.Epoch, shareID)
 		}
-		meta, err := share.OpenMeta[note.Meta](shareKey, shareID, rev.FileID, 3, rev.EncryptedMeta)
+		meta, err := syncformat.New().OpenShareMeta(shareKey, shareID, rev.FileID, 3, rev.EncryptedMeta)
 		if err != nil {
 			t.Fatalf("share.OpenMeta: %v", err)
 		}
@@ -543,7 +547,7 @@ func TestBatchSealMetaSharedFolder(t *testing.T) {
 
 	t.Run("missing share epoch key returns errNoShareKey", func(t *testing.T) {
 		h := newBatchHarness()
-		h.run.shares = []share.Root{{
+		h.run.in.Shares = []share.Root{{
 			ID:     shareID,
 			Folder: "team",
 			Epoch:  4,
@@ -759,12 +763,12 @@ func TestBatchCommitProtocolErrors(t *testing.T) {
 func TestSettleClashCases(t *testing.T) {
 	h := newBatchHarness()
 	laterKey := [32]byte{0x55, 0x66}
-	h.run.vault.Later = []transfer.EpochKey{{Epoch: 2, Key: laterKey}}
+	h.run.in.Vault.Later = []transfer.EpochKey{{Epoch: 2, Key: laterKey}}
 	fileID := bytes.Repeat([]byte{0x77}, 16)
 
 	sealHead := func(key [32]byte, epoch uint32, path string) *note.StoredRevision {
 		t.Helper()
-		enc, err := note.SealMeta(newSeqReader(), key, h.run.vault.ID, fileID, note.Meta{Path: path})
+		enc, err := syncformat.New().SealVaultMeta(newSeqReader(), key, h.run.in.Vault.ID, fileID, note.Meta{Path: path})
 		if err != nil {
 			t.Fatalf("SealMeta: %v", err)
 		}
@@ -779,7 +783,7 @@ func TestSettleClashCases(t *testing.T) {
 	}
 
 	t.Run("non-PathTaken stays unchanged", func(t *testing.T) {
-		got := h.run.settleClash(ports.CommitOutcome{Path: "Note.md", Status: transfer.ParentMismatch, Head: sealHead(h.run.vault.Key, 0, "note.md")})
+		got := h.run.settleClash(ports.CommitOutcome{Path: "Note.md", Status: transfer.ParentMismatch, Head: sealHead(h.run.in.Vault.Key, 0, "note.md")})
 		if got.Status != transfer.ParentMismatch {
 			t.Errorf("status = %v, want ParentMismatch", got.Status)
 		}
@@ -808,14 +812,14 @@ func TestSettleClashCases(t *testing.T) {
 	})
 
 	t.Run("exact same path stays PathTaken", func(t *testing.T) {
-		got := h.run.settleClash(ports.CommitOutcome{Path: "Note.md", Status: transfer.PathTaken, Head: sealHead(h.run.vault.Key, 0, "Note.md")})
+		got := h.run.settleClash(ports.CommitOutcome{Path: "Note.md", Status: transfer.PathTaken, Head: sealHead(h.run.in.Vault.Key, 0, "Note.md")})
 		if got.Status != transfer.PathTaken {
 			t.Errorf("status = %v, want PathTaken", got.Status)
 		}
 	})
 
 	t.Run("case-only difference becomes CaseClash on epoch 0", func(t *testing.T) {
-		got := h.run.settleClash(ports.CommitOutcome{Path: "Note.md", Status: transfer.PathTaken, Head: sealHead(h.run.vault.Key, 0, "note.md")})
+		got := h.run.settleClash(ports.CommitOutcome{Path: "Note.md", Status: transfer.PathTaken, Head: sealHead(h.run.in.Vault.Key, 0, "note.md")})
 		if got.Status != transfer.CaseClash {
 			t.Errorf("status = %v, want CaseClash", got.Status)
 		}

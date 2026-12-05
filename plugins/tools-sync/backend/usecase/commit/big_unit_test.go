@@ -127,7 +127,7 @@ func TestBigUploadOfANewFileResumesAfterAnInterruption(t *testing.T) {
 		Uploads: server, Cipher: blobseal.Cipher{}, Entries: entries, Crypto: h.crypto, Host: &memHost{Host: nil, file: video}, Random: rand.Reader, Digests: digest.Sha256{},
 	})
 	file := transfer.File{Path: video.stat.Path, ModifiedAt: video.stat.ModTime.UnixNano(), Stat: &video.stat}
-	input := ports.CommitInput{VaultID: memVault, Vault: h.run.vault, Files: []transfer.File{file}}
+	input := ports.CommitInput{VaultID: memVault, Vault: h.run.in.Vault, Files: []transfer.File{file}}
 	use := NewCommitRevisions(h.run.deps)
 
 	for attempt := 1; attempt <= 2; attempt++ {
@@ -173,7 +173,7 @@ func TestBigUploadReportsAStaleEpochWhenTheServerRefusesTheEpochOfTheShare(t *te
 	}
 	file := transfer.File{Path: video.stat.Path, ModifiedAt: video.stat.ModTime.UnixNano(), Stat: &video.stat}
 
-	outcomes, err := NewCommitRevisions(h.run.deps).Execute(t.Context(), ports.CommitInput{VaultID: memVault, Vault: h.run.vault, Files: []transfer.File{file}})
+	outcomes, err := NewCommitRevisions(h.run.deps).Execute(t.Context(), ports.CommitInput{VaultID: memVault, Vault: h.run.in.Vault, Files: []transfer.File{file}})
 
 	if err != nil {
 		t.Fatal(err)
@@ -199,7 +199,7 @@ func TestBigUploadOfANewFileDropsItsUploadWhenThePathIsTaken(t *testing.T) {
 	}
 	file := transfer.File{Path: video.stat.Path, ModifiedAt: video.stat.ModTime.UnixNano(), Stat: &video.stat}
 
-	outcomes, err := NewCommitRevisions(h.run.deps).Execute(t.Context(), ports.CommitInput{VaultID: memVault, Vault: h.run.vault, Files: []transfer.File{file}})
+	outcomes, err := NewCommitRevisions(h.run.deps).Execute(t.Context(), ports.CommitInput{VaultID: memVault, Vault: h.run.in.Vault, Files: []transfer.File{file}})
 
 	if err != nil {
 		t.Fatal(err)
