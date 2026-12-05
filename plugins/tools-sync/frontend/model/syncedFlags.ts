@@ -3,6 +3,7 @@ import type { VaultFlagsHost } from '@numen/plugin-sdk'
 import type { VaultsClient } from '../api/vaults'
 
 const SYNCED_FLAG = 'isSynced'
+const IDENTITY_FLAG = 'hasIdentity'
 
 const DEFAULT_REFRESH_EVERY_MS = 5000
 
@@ -19,8 +20,10 @@ export interface SyncedFlags {
  * which the conditions of the menus read as `vault.flags.md.numen.tools.sync.isSynced`. Where the list of the
  * synced vaults cannot be read, as before sign-in, no vault is synced.
  *
- * It also tells when this device gains or loses its identity, for the files the window lists as kept in the cloud
- * are listed so only while the identity is there.
+ * It keeps the flag `hasIdentity` of every vault true while this device has an identity and its sync backend runs,
+ * which the conditions of the commands and menus of Numen Sync read, so that none is offered without one. It also tells
+ * when the device gains or loses its identity, for the files the window lists as kept in the cloud are listed so only
+ * while the identity is there.
  */
 export function createSyncedFlags(deps: {
   readonly client: Pick<VaultsClient, 'listVaults' | 'getStatus'>
@@ -49,8 +52,11 @@ export function createSyncedFlags(deps: {
     } catch {
       connected.clear()
     }
-    for (const id of deps.getVaultIds()) deps.flags.setFlag(id, SYNCED_FLAG, connected.has(id))
     const found = await readHasIdentity()
+    for (const id of deps.getVaultIds()) {
+      deps.flags.setFlag(id, IDENTITY_FLAG, found)
+      deps.flags.setFlag(id, SYNCED_FLAG, connected.has(id))
+    }
     if (found === hasIdentity) return
     hasIdentity = found
     deps.onIdentityChange()

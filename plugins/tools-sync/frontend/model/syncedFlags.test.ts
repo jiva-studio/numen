@@ -45,7 +45,7 @@ describe('the isSynced flag of the vaults', () => {
 
     await synced.refresh()
 
-    expect(set.mock.calls).toStrictEqual([
+    expect(set.mock.calls.filter((one) => one[1] === "isSynced")).toStrictEqual([
       ['sea', 'isSynced', true],
       ['hill', 'isSynced', false],
       ['lake', 'isSynced', false],
@@ -57,7 +57,7 @@ describe('the isSynced flag of the vaults', () => {
 
     await synced.refresh()
 
-    expect(set.mock.calls.map((one) => one[2])).toStrictEqual([false, false, false])
+    expect(set.mock.calls.filter((one) => one[1] === "isSynced").map((one) => one[2])).toStrictEqual([false, false, false])
   })
 
   it('clears partial connected flags if iterating vaults throws mid-way', async () => {
@@ -71,7 +71,7 @@ describe('the isSynced flag of the vaults', () => {
 
     await synced.refresh()
 
-    expect(set.mock.calls).toStrictEqual([
+    expect(set.mock.calls.filter((one) => one[1] === "isSynced")).toStrictEqual([
       ['sea', 'isSynced', false],
       ['hill', 'isSynced', false],
       ['lake', 'isSynced', false],
@@ -144,5 +144,41 @@ describe('the change of the identity of this device', () => {
     await synced.refresh()
 
     expect(onIdentityChange).not.toHaveBeenCalled()
+  })
+})
+
+describe('the hasIdentity flag of the vaults', () => {
+  const noVaults: VaultsClient['listVaults'] = () => Promise.resolve({ vaults: [] })
+  const getFlag = (set: ReturnType<typeof setup>['set'], id: string): boolean | undefined =>
+    set.mock.calls.findLast((one) => one[0] === id && one[1] === 'hasIdentity')?.[2]
+
+  it('is true for every vault while the device has an identity', async () => {
+    const { set, synced } = setup(noVaults)
+
+    await synced.refresh()
+
+    expect(['sea', 'hill', 'lake'].map((id) => getFlag(set, id))).toStrictEqual([true, true, true])
+  })
+
+  it('is false for every vault once the identity is deleted, and true again once one is made', async () => {
+    let hasIdentity = true
+    const { set, synced } = setup(noVaults, () => Promise.resolve(status(hasIdentity)))
+    await synced.refresh()
+
+    hasIdentity = false
+    await synced.refresh()
+    expect(getFlag(set, 'sea')).toBe(false)
+
+    hasIdentity = true
+    await synced.refresh()
+    expect(getFlag(set, 'sea')).toBe(true)
+  })
+
+  it('is false where the sync backend does not answer', async () => {
+    const { set, synced } = setup(noVaults, () => Promise.reject(new Error('stopped')))
+
+    await synced.refresh()
+
+    expect(getFlag(set, 'lake')).toBe(false)
   })
 })

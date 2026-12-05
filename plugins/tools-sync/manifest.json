@@ -9,12 +9,23 @@
   "contributes": {
     "category": "tools",
     "commands": [
-      { "id": "vault.sync", "title": "Sync this vault", "icon": "refresh-cw" },
-      { "id": "vault.stopSync", "title": "Stop syncing this vault", "icon": "cloud-off" },
+      {
+        "id": "vault.sync",
+        "title": "Sync this vault",
+        "icon": "refresh-cw",
+        "when": "vault.flags.md.numen.tools.sync.hasIdentity == true"
+      },
+      {
+        "id": "vault.stopSync",
+        "title": "Stop syncing this vault",
+        "icon": "cloud-off",
+        "when": "vault.flags.md.numen.tools.sync.hasIdentity == true"
+      },
       {
         "id": "vault.fromCloud",
         "title": "Get a vault from the cloud...",
-        "icon": "cloud-download"
+        "icon": "cloud-download",
+        "when": "vault.flags.md.numen.tools.sync.hasIdentity == true"
       }
     ],
     "slots": [
@@ -23,7 +34,7 @@
         "slot": "fileTree.context",
         "command": "vault.sync",
         "group": "6-sync",
-        "when": "target.isRoot && vault.flags.md.numen.tools.sync.isSynced == false"
+        "when": "target.isRoot && vault.flags.md.numen.tools.sync.hasIdentity == true && vault.flags.md.numen.tools.sync.isSynced == false"
       },
       {
         "slot": "fileTree.context",

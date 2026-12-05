@@ -99,7 +99,7 @@ describe('the manifest of the sync plugin', () => {
       expect.objectContaining({
         slot: 'fileTree.context',
         command: 'vault.sync',
-        when: 'target.isRoot && vault.flags.md.numen.tools.sync.isSynced == false',
+        when: "target.isRoot && vault.flags.md.numen.tools.sync.hasIdentity == true && vault.flags.md.numen.tools.sync.isSynced == false",
       }),
     )
     expect(contributes.commands).toContainEqual(
@@ -162,5 +162,35 @@ describe('the manifest of the sync plugin', () => {
 
   it('declares no license of its own', () => {
     expect(manifest.contributes).not.toHaveProperty('licenses')
+  })
+})
+
+describe('the entries of Numen Sync while the device has no identity', () => {
+  const hasIdentityOnly = 'vault.flags.md.numen.tools.sync.hasIdentity == true'
+
+  it('are offered only where the hasIdentity flag of the vault is true', () => {
+    const contributes = manifest.contributes as {
+      commands: readonly Record<string, string>[]
+    }
+    const commands = contributes.commands.filter((one) =>
+      ['vault.sync', 'vault.stopSync', 'vault.fromCloud'].includes(one.id ?? ''),
+    )
+
+    expect(commands.map((one) => one.when)).toStrictEqual([
+      hasIdentityOnly,
+      hasIdentityOnly,
+      hasIdentityOnly,
+    ])
+  })
+
+  it('include the commands of sharing', () => {
+    const contributes = sharing.contributes as {
+      commands: readonly Record<string, string>[]
+    }
+
+    expect(contributes.commands.map((one) => one.when)).toStrictEqual([
+      hasIdentityOnly,
+      hasIdentityOnly,
+    ])
   })
 })
