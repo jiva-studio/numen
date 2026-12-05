@@ -99,3 +99,19 @@ func scan(s scanner) (vault.AbsentFile, error) {
 	f.Mtime = time.Unix(0, mtime).UTC()
 	return f, nil
 }
+
+// RemoveAbsentFilesOfProviders deletes the entries of the providers in every vault.
+func (r *Repository) RemoveAbsentFilesOfProviders(ctx context.Context, providers []string) error {
+	err := sqlwrite.RunInTransaction(ctx, r.write, func(tx *sqlwrite.Transaction) error {
+		for _, provider := range providers {
+			if _, err := tx.ExecContext(ctx, removeProviderSQL, provider); err != nil {
+				return fmt.Errorf("remove the entries of %s: %w", provider, err)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return fmt.Errorf("remove absent files of providers: %w", err)
+	}
+	return nil
+}

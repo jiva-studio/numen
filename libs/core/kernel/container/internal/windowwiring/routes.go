@@ -102,7 +102,7 @@ func mountFile(w *Routes, vaultDeps vaultwiring.Parts, db *vaultwiring.Index, pl
 	readers, kinds, files := vaultDeps.Readers, plugins.Kinds, plugins.Files
 	folders := filewindow.NewFolders(
 		&w.Session.Runtime,
-		file.NewListFolder(file.NewGetFolderEntries(readers, db.NoteQueries()), kinds.List).WithServing(plugins.CanServe),
+		file.NewListFolder(file.NewGetFolderEntries(readers, db.NoteQueries()), kinds.List),
 		file.NewListFileKinds(kinds.Files, kinds.Choice),
 		file.NewCreateFolder(vaultDeps.Writers, w.Page.Writes.AdmitWrite),
 	)
