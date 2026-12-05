@@ -4,10 +4,10 @@
  * first control of the body and the actions takes the focus, so the close button of the head takes it last.
  */
 import { onBeforeUnmount, onMounted, useId, useTemplateRef, watch } from 'vue'
-import { X } from '@lucide/vue'
 import { doc } from '@/shared/api/dom'
 import { isComposingKey } from '@/shared/lib/dom/composition'
 import type { DialogEvents, DialogPanelProps } from './Dialog.types'
+import DialogHead from './DialogHead.vue'
 import { getTabbables } from './focusables'
 import { makeOutsideInert } from './inertOutside'
 import { usePageEscape } from './pageEscape'
@@ -30,7 +30,6 @@ const titleId = useId()
 const hintId = useId()
 const backdrop = useTemplateRef<HTMLElement>('backdrop')
 const panel = useTemplateRef<HTMLElement>('panel')
-const content = useTemplateRef<HTMLElement>('content')
 const active = doc.activeElement
 const opener = active instanceof HTMLElement ? active : null
 usePageEscape(backdrop, () => emit('cancel'))
@@ -86,7 +85,7 @@ function getControls(): HTMLElement[] {
 }
 
 function focusFirst(): void {
-  const first = content.value ? getTabbables(content.value)[0] : undefined
+  const first = getControls().find((control) => !control.classList.contains('dialog__close'))
   if (first) first.focus()
   else panel.value?.focus()
 }
@@ -117,17 +116,15 @@ function focusFirst(): void {
       :data-size="size"
       @submit.prevent="emit('submit')"
     >
-      <header class="dialog__head">
-        <h2 :id="titleId" class="dialog__title">{{ label }}</h2>
-        <p v-if="hint !== ''" :id="hintId" class="dialog__hint">{{ hint }}</p>
-        <button type="button" class="dialog__close" aria-label="Close" @click="emit('cancel')">
-          <X :size="16" aria-hidden="true" />
-        </button>
-      </header>
-      <div ref="content" class="dialog__content">
-        <div class="dialog__body"><slot /></div>
-        <div v-if="$slots['actions']" class="dialog__actions"><slot name="actions" /></div>
-      </div>
+      <DialogHead
+        :label="label"
+        :hint="hint"
+        :title-id="titleId"
+        :hint-id="hintId"
+        @close="emit('cancel')"
+      />
+      <div class="dialog__body"><slot /></div>
+      <div v-if="$slots['actions']" class="dialog__actions"><slot name="actions" /></div>
     </component>
   </div>
 </template>
@@ -232,12 +229,6 @@ function focusFirst(): void {
   outline: var(--numen-stroke) solid var(--numen-accent);
 }
 
-.dialog__content {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-block-size: 0;
-}
 
 .dialog__hint {
   grid-column: 1;
