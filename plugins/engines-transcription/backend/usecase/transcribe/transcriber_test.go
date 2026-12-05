@@ -16,6 +16,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/speech"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/transcript"
+	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/transcriptjson"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/ports"
 )
 
@@ -173,11 +174,13 @@ func newScene(t *testing.T) *scene {
 			words:    map[int]string{0: "first words", 1000: "second words"},
 		},
 	}
-	s.transcriber = NewTranscriber(
-		vaultFiles{vaults: func(id domain.VaultID) vaultReader { return vault.With(id) }},
-		storesOf(s.store),
-		textsOf(texts),
-		s.queue,
+	s.transcriber = NewTranscriber(Host{
+		Files:     vaultFiles{vaults: func(id domain.VaultID) vaultReader { return vault.With(id) }},
+		GetFolder: storesOf(s.store),
+		GetTexts:  textsOf(texts),
+		Queue:     s.queue,
+		Format:    transcriptjson.Codec{},
+	},
 		func(context.Context) (ports.Recognizer, error) { return s.model, nil },
 		noReport,
 	)
@@ -265,7 +268,7 @@ func TestTranscribeSkipsWholeTranscript(t *testing.T) {
 func TestTranscribeResumesFromPartialTranscript(t *testing.T) {
 	s := newScene(t)
 	key := domain.HashContent([]byte(lectureSound))
-	if err := (transcripts{store: s.store}).appendBatch(t.Context(), key, []transcript.Cue{{Text: "heard before", From: 0, To: 1000}}, 1000); err != nil {
+	if err := (transcripts{store: s.store, format: transcriptjson.Codec{}}).appendBatch(t.Context(), key, []transcript.Cue{{Text: "heard before", From: 0, To: 1000}}, 1000); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.store.Append(t.Context(), getPartialName(key), []byte(`{"text":"a batch that did not la`)); err != nil {
@@ -501,23 +504,23 @@ func TestStoreEdgeCasesAndErrorPropagation(t *testing.T) {
 
 	// hasWhole error propagation.
 	fs := &faultyStore{Folder: s.store, readErr: func(string) error { return errDisk }}
-	ok, err := (transcripts{store: fs}).hasWhole(ctx, "k")
+	ok, err := (transcripts{store: fs, format: transcriptjson.Codec{}}).hasWhole(ctx, "k")
 	if ok || !errors.Is(err, errDisk) {
 		t.Fatalf("expected (false, errDisk), got (%v, %v)", ok, err)
 	}
 
 	// readProgress when the state does not exist returns (0, Delete error).
-	ms, err := (transcripts{store: s.store}).readProgress(ctx, "none")
+	ms, err := (transcripts{store: s.store, format: transcriptjson.Codec{}}).readProgress(ctx, "none")
 	if ms != 0 || err != nil {
 		t.Fatalf("expected (0, nil), got (%d, %v)", ms, err)
 	}
 	fsDel := &faultyStore{Folder: s.store, deleteErr: errDisk}
-	if _, err := (transcripts{store: fsDel}).readProgress(ctx, "none"); !errors.Is(err, errDisk) {
+	if _, err := (transcripts{store: fsDel, format: transcriptjson.Codec{}}).readProgress(ctx, "none"); !errors.Is(err, errDisk) {
 		t.Fatalf("expected errDisk from Delete, got %v", err)
 	}
 
 	// readProgress when Read(state) fails with non-ErrNotExist.
-	if ms, err := (transcripts{store: fs}).readProgress(ctx, "k"); ms != 0 || !errors.Is(err, errDisk) {
+	if ms, err := (transcripts{store: fs, format: transcriptjson.Codec{}}).readProgress(ctx, "k"); ms != 0 || !errors.Is(err, errDisk) {
 		t.Fatalf("expected (0, errDisk) on Read(state), got (%d, %v)", ms, err)
 	}
 
@@ -528,7 +531,7 @@ func TestStoreEdgeCasesAndErrorPropagation(t *testing.T) {
 	if err := s.store.Write(ctx, getPartialName("corrupt"), []byte("partial")); err != nil {
 		t.Fatal(err)
 	}
-	ms, err = (transcripts{store: s.store}).readProgress(ctx, "corrupt")
+	ms, err = (transcripts{store: s.store, format: transcriptjson.Codec{}}).readProgress(ctx, "corrupt")
 	if ms != 0 || err != nil {
 		t.Fatalf("expected (0, nil) on corrupt state JSON, got (%d, %v)", ms, err)
 	}
@@ -543,7 +546,7 @@ func TestStoreEdgeCasesAndErrorPropagation(t *testing.T) {
 	if err := s.store.Write(ctx, getStateName("nopart"), []byte(`{"ms":500,"size":10}`)); err != nil {
 		t.Fatal(err)
 	}
-	ms, err = (transcripts{store: s.store}).readProgress(ctx, "nopart")
+	ms, err = (transcripts{store: s.store, format: transcriptjson.Codec{}}).readProgress(ctx, "nopart")
 	if ms != 0 || err != nil {
 		t.Fatalf("expected (0, nil) when partial missing, got (%d, %v)", ms, err)
 	}
@@ -561,7 +564,7 @@ func TestStoreEdgeCasesAndErrorPropagation(t *testing.T) {
 		}
 		return nil
 	}}
-	if ms, err := (transcripts{store: fsPartRead}).readProgress(ctx, "parterr"); ms != 0 || !errors.Is(err, errDisk) {
+	if ms, err := (transcripts{store: fsPartRead, format: transcriptjson.Codec{}}).readProgress(ctx, "parterr"); ms != 0 || !errors.Is(err, errDisk) {
 		t.Fatalf("expected (0, errDisk) reading partial, got (%d, %v)", ms, err)
 	}
 
@@ -570,23 +573,23 @@ func TestStoreEdgeCasesAndErrorPropagation(t *testing.T) {
 		t.Fatal(err)
 	}
 	fsPartWrite := &faultyStore{Folder: s.store, writeErr: func(string) error { return errDisk }}
-	if ms, err := (transcripts{store: fsPartWrite}).readProgress(ctx, "parterr"); ms != 0 || !errors.Is(err, errDisk) {
+	if ms, err := (transcripts{store: fsPartWrite, format: transcriptjson.Codec{}}).readProgress(ctx, "parterr"); ms != 0 || !errors.Is(err, errDisk) {
 		t.Fatalf("expected (0, errDisk) truncating partial, got (%d, %v)", ms, err)
 	}
 
 	// appendBatch errors on Append and Read(partial).
 	fsAppend := &faultyStore{Folder: s.store, appendErr: errDisk}
-	if err := (transcripts{store: fsAppend}).appendBatch(ctx, "b", []transcript.Cue{{Text: "hi", From: 0, To: 100}}, 100); !errors.Is(err, errDisk) {
+	if err := (transcripts{store: fsAppend, format: transcriptjson.Codec{}}).appendBatch(ctx, "b", []transcript.Cue{{Text: "hi", From: 0, To: 100}}, 100); !errors.Is(err, errDisk) {
 		t.Fatalf("expected errDisk from Append, got %v", err)
 	}
 	fsReadAfterAppend := &faultyStore{Folder: s.store, readErr: func(string) error { return errDisk }}
-	if err := (transcripts{store: fsReadAfterAppend}).appendBatch(ctx, "b", []transcript.Cue{{Text: "hi", From: 0, To: 100}}, 100); !errors.Is(err, errDisk) {
+	if err := (transcripts{store: fsReadAfterAppend, format: transcriptjson.Codec{}}).appendBatch(ctx, "b", []transcript.Cue{{Text: "hi", From: 0, To: 100}}, 100); !errors.Is(err, errDisk) {
 		t.Fatalf("expected errDisk reading partial after append, got %v", err)
 	}
 
 	// finish error on Rename.
 	fsRename := &faultyStore{Folder: s.store, renameErr: errDisk}
-	if err := (transcripts{store: fsRename}).finish(ctx, "b"); !errors.Is(err, errDisk) {
+	if err := (transcripts{store: fsRename, format: transcriptjson.Codec{}}).finish(ctx, "b"); !errors.Is(err, errDisk) {
 		t.Fatalf("expected errDisk from Rename, got %v", err)
 	}
 }
@@ -611,8 +614,16 @@ func TestTranscriberErrorPathsAndProgressBoundaries(t *testing.T) {
 
 	// ReportTask error at start of Transcribe and Start.
 	fq := &faultyQueue{Queue: s.queue, reportErr: errBoom}
-	trReportErr := NewTranscriber(vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }}, storesOf(s.store), textsOf(s.texts), fq,
-		func(context.Context) (ports.Recognizer, error) { return s.model, nil }, noReport)
+	trReportErr := NewTranscriber(Host{
+		Files:     vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }},
+		GetFolder: storesOf(s.store),
+		GetTexts:  textsOf(s.texts),
+		Queue:     fq,
+		Format:    transcriptjson.Codec{},
+	},
+		func(context.Context) (ports.Recognizer, error) { return s.model, nil },
+		noReport,
+	)
 	if err := transcribeNow(ctx, trReportErr, s.vault.Vault().ID, lecture); !errors.Is(err, errBoom) {
 		t.Fatalf("expected ReportTask errBoom, got %v", err)
 	}
@@ -636,11 +647,13 @@ func TestTranscriberErrorPathsAndProgressBoundaries(t *testing.T) {
 		}
 		return nil
 	}}
-	trStoreErr := NewTranscriber(
-		vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }},
-		foldersOf(fsRead),
-		textsOf(s.texts),
-		s.queue,
+	trStoreErr := NewTranscriber(Host{
+		Files:     vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }},
+		GetFolder: foldersOf(fsRead),
+		GetTexts:  textsOf(s.texts),
+		Queue:     s.queue,
+		Format:    transcriptjson.Codec{},
+	},
 		func(context.Context) (ports.Recognizer, error) { return s.model, nil },
 		noReport,
 	)
@@ -678,18 +691,28 @@ func TestTranscriberErrorPathsAndProgressBoundaries(t *testing.T) {
 
 	// takeTurn error when EnqueueWork fails.
 	fqEnq := &faultyQueue{Queue: s.queue, enqueueErr: errBoom}
-	trEnqErr := NewTranscriber(vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }}, storesOf(s.store), textsOf(s.texts), fqEnq,
-		func(context.Context) (ports.Recognizer, error) { return s.model, nil }, noReport)
+	trEnqErr := NewTranscriber(Host{
+		Files:     vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }},
+		GetFolder: storesOf(s.store),
+		GetTexts:  textsOf(s.texts),
+		Queue:     fqEnq,
+		Format:    transcriptjson.Codec{},
+	},
+		func(context.Context) (ports.Recognizer, error) { return s.model, nil },
+		noReport,
+	)
 	if err := transcribeNow(ctx, trEnqErr, s.vault.Vault().ID, lecture); !errors.Is(err, errBoom) {
 		t.Fatalf("expected enqueueErr, got %v", err)
 	}
 
 	// engines callback error.
-	trEngineErr := NewTranscriber(
-		vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }},
-		storesOf(s.store),
-		textsOf(s.texts),
-		s.queue,
+	trEngineErr := NewTranscriber(Host{
+		Files:     vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }},
+		GetFolder: storesOf(s.store),
+		GetTexts:  textsOf(s.texts),
+		Queue:     s.queue,
+		Format:    transcriptjson.Codec{},
+	},
 		func(context.Context) (ports.Recognizer, error) { return nil, errBoom },
 		noReport,
 	)
@@ -699,19 +722,29 @@ func TestTranscriberErrorPathsAndProgressBoundaries(t *testing.T) {
 
 	// Zero segments in recording: hearSegments returns nil without creating partial file, finish returns ErrNotExist -> nil.
 	emptyModel := &heardModel{segments: nil}
-	trEmpty := NewTranscriber(vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }}, storesOf(s.store), textsOf(s.texts), s.queue,
-		func(context.Context) (ports.Recognizer, error) { return emptyModel, nil }, noReport)
+	trEmpty := NewTranscriber(Host{
+		Files:     vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }},
+		GetFolder: storesOf(s.store),
+		GetTexts:  textsOf(s.texts),
+		Queue:     s.queue,
+		Format:    transcriptjson.Codec{},
+	},
+		func(context.Context) (ports.Recognizer, error) { return emptyModel, nil },
+		noReport,
+	)
 	if err := transcribeNow(ctx, trEmpty, s.vault.Vault().ID, lecture); err != nil {
 		t.Fatalf("expected 0-segment recording to succeed, got %v", err)
 	}
 
 	// finish returning non-ErrNotExist error in run.
 	fsRename := &faultyStore{Folder: s.store, renameErr: errBoom}
-	trRenameErr := NewTranscriber(
-		vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }},
-		foldersOf(fsRename),
-		textsOf(s.texts),
-		s.queue,
+	trRenameErr := NewTranscriber(Host{
+		Files:     vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }},
+		GetFolder: foldersOf(fsRename),
+		GetTexts:  textsOf(s.texts),
+		Queue:     s.queue,
+		Format:    transcriptjson.Codec{},
+	},
 		func(context.Context) (ports.Recognizer, error) { return s.model, nil },
 		noReport,
 	)
@@ -744,11 +777,13 @@ func TestTranscriberErrorPathsAndProgressBoundaries(t *testing.T) {
 		}
 		return nil
 	}}
-	trStateErr := NewTranscriber(
-		vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s2.vault.With(id) }},
-		foldersOf(fsStateErr),
-		textsOf(s2.texts),
-		s2.queue,
+	trStateErr := NewTranscriber(Host{
+		Files:     vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s2.vault.With(id) }},
+		GetFolder: foldersOf(fsStateErr),
+		GetTexts:  textsOf(s2.texts),
+		Queue:     s2.queue,
+		Format:    transcriptjson.Codec{},
+	},
 		func(context.Context) (ports.Recognizer, error) { return s2.model, nil },
 		noReport,
 	)
@@ -757,11 +792,13 @@ func TestTranscriberErrorPathsAndProgressBoundaries(t *testing.T) {
 	}
 
 	fsAppendErr := &faultyStore{Folder: hosttest.New("Tmp").Store(), appendErr: errBoom}
-	trAppendErr := NewTranscriber(
-		vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s2.vault.With(id) }},
-		foldersOf(fsAppendErr),
-		textsOf(s2.texts),
-		s2.queue,
+	trAppendErr := NewTranscriber(Host{
+		Files:     vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s2.vault.With(id) }},
+		GetFolder: foldersOf(fsAppendErr),
+		GetTexts:  textsOf(s2.texts),
+		Queue:     s2.queue,
+		Format:    transcriptjson.Codec{},
+	},
 		func(context.Context) (ports.Recognizer, error) { return s2.model, nil },
 		noReport,
 	)
@@ -775,11 +812,13 @@ func TestTranscriberErrorPathsAndProgressBoundaries(t *testing.T) {
 		}
 		return nil
 	}}
-	trPutErr := NewTranscriber(
-		vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s2.vault.With(id) }},
-		storesOf(hosttest.New("Lectures").Store()),
-		func(domain.VaultID) host.TextVersions { return ftPutErr },
-		s2.queue,
+	trPutErr := NewTranscriber(Host{
+		Files:     vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s2.vault.With(id) }},
+		GetFolder: storesOf(hosttest.New("Lectures").Store()),
+		GetTexts:  func(domain.VaultID) host.TextVersions { return ftPutErr },
+		Queue:     s2.queue,
+		Format:    transcriptjson.Codec{},
+	},
 		func(context.Context) (ports.Recognizer, error) { return s2.model, nil },
 		noReport,
 	)
@@ -790,11 +829,13 @@ func TestTranscriberErrorPathsAndProgressBoundaries(t *testing.T) {
 	waitingCh := make(chan struct{})
 	close(waitingCh)
 	fqYieldErr := &faultyQueue{Queue: s2.queue, turn: &faultyTurn{waiting: waitingCh, releaseErr: errBoom, releaseOnce: true}}
-	trYieldErr := NewTranscriber(
-		vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s2.vault.With(id) }},
-		storesOf(hosttest.New("Lectures").Store()),
-		textsOf(s2.texts),
-		fqYieldErr,
+	trYieldErr := NewTranscriber(Host{
+		Files:     vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s2.vault.With(id) }},
+		GetFolder: storesOf(hosttest.New("Lectures").Store()),
+		GetTexts:  textsOf(s2.texts),
+		Queue:     fqYieldErr,
+		Format:    transcriptjson.Codec{},
+	},
 		func(context.Context) (ports.Recognizer, error) { return s2.model, nil },
 		noReport,
 	)
@@ -809,11 +850,13 @@ func TestTranscriberErrorPathsAndProgressBoundaries(t *testing.T) {
 		enqueueErr:      errBoom,
 		enqueueErrAfter: 1,
 	}
-	trYieldTakeErr := NewTranscriber(
-		vaultFiles{vaults: func(id domain.VaultID) vaultReader { return sYieldTake.vault.With(id) }},
-		storesOf(sYieldTake.store),
-		textsOf(sYieldTake.texts),
-		fqYieldTakeErr,
+	trYieldTakeErr := NewTranscriber(Host{
+		Files:     vaultFiles{vaults: func(id domain.VaultID) vaultReader { return sYieldTake.vault.With(id) }},
+		GetFolder: storesOf(sYieldTake.store),
+		GetTexts:  textsOf(sYieldTake.texts),
+		Queue:     fqYieldTakeErr,
+		Format:    transcriptjson.Codec{},
+	},
 		func(context.Context) (ports.Recognizer, error) { return sYieldTake.model, nil },
 		noReport,
 	)
@@ -852,11 +895,13 @@ func TestTranscriberErrorPathsAndProgressBoundaries(t *testing.T) {
 
 	// reportProgress division by 1000 boundaries.
 	fqProgress := &faultyQueue{Queue: s2.queue}
-	trProgress := NewTranscriber(
-		vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s2.vault.With(id) }},
-		storesOf(s2.store),
-		textsOf(s2.texts),
-		fqProgress,
+	trProgress := NewTranscriber(Host{
+		Files:     vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s2.vault.With(id) }},
+		GetFolder: storesOf(s2.store),
+		GetTexts:  textsOf(s2.texts),
+		Queue:     fqProgress,
+		Format:    transcriptjson.Codec{},
+	},
 		func(context.Context) (ports.Recognizer, error) { return s2.model, nil },
 		noReport,
 	)

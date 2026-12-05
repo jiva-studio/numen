@@ -54,7 +54,7 @@ func TestCuratedModelsFindTheChunkOfAQuery(t *testing.T) {
 	if err := json.Unmarshal(raw, &fixture); err != nil {
 		t.Fatal(err)
 	}
-	for _, profile := range getShippedProfiles(t).GetCurated() {
+	for _, profile := range getShippedProfiles() {
 		t.Run(profile.ID, func(t *testing.T) {
 			dir := filepath.Join(root, strings.ReplaceAll(profile.ID, "/", "--"))
 			if _, err := os.Stat(dir); err != nil {

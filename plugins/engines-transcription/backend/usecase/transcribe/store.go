@@ -20,7 +20,8 @@ func getTranscriptionKey(fileHash string) string { return fileHash }
 // that is, after every batch of cues it claims, and the reason the last run failed. A whole
 // transcript has no state file.
 type transcripts struct {
-	store Folder
+	store  Folder
+	format TextFormat
 }
 
 func getFileName(key string) string    { return key + ".jsonl" }
@@ -45,7 +46,7 @@ func (t transcripts) readState(ctx context.Context, key string) (transcript.Stat
 	if err != nil {
 		return transcript.State{}, err
 	}
-	state, err := transcript.ParseState(raw)
+	state, err := t.format.ParseState(raw)
 	if err != nil {
 		return transcript.State{}, errors.Join(t.store.Delete(ctx, getPartialName(key)), t.store.Delete(ctx, getStateName(key)))
 	}
@@ -56,7 +57,7 @@ func (t transcripts) writeState(ctx context.Context, key string, state transcrip
 	if !state.HasProgress() && state.Failure == "" {
 		return t.store.Delete(ctx, getStateName(key))
 	}
-	raw, err := state.Encode()
+	raw, err := t.format.EncodeState(state)
 	// gomutants:disable-next-line BRANCH_IF reason="encoding two integers and a string cannot fail"
 	if err != nil {
 		return err
@@ -95,8 +96,8 @@ func (t transcripts) readProgress(ctx context.Context, key string) (int, error) 
 }
 
 func (t transcripts) appendBatch(ctx context.Context, key string, cues []transcript.Cue, ms int) error {
-	segments, err := transcript.GetSegments(cues)
-	// gomutants:disable-next-line BRANCH_IF reason="transcript.GetSegments on finite integer timestamps cannot fail"
+	segments, err := getSegments(t.format, cues)
+	// gomutants:disable-next-line BRANCH_IF reason="getSegments on finite integer timestamps cannot fail"
 	if err != nil {
 		return err
 	}

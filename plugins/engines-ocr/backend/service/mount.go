@@ -15,7 +15,9 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/document"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/engine"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/pendingjson"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/process"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/progressjson"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/usecase/engines"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/usecase/feed"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/usecase/recognition"
@@ -54,9 +56,14 @@ func (a *App) Mount(s *server.Server) error {
 	fetch := host.NewDependencyClient(endpoint).FetchDependency
 	env := process.Process{}
 	holder := engines.NewHolder(env.GetConfig(), chooseOpener(newOpener(engine.NewLibrary(), fetch, modelprocess.NewModelSessions(s, env.ReportError))), env)
-	feeds := func(id domain.VaultID) feed.Vault { return feed.Vault{Feed: vault.Files.With(id), Store: store.With(id)} }
+	feeds := func(id domain.VaultID) feed.Vault {
+		return feed.Vault{Feed: vault.Files.With(id), Store: store.With(id), Pending: pendingjson.Codec{}}
+	}
 	auto, err := mount(s, recognition.Host{
-		GetVault:  func(id domain.VaultID) recognition.Files { return vaultFiles{vault.Files.With(id), vault.Vaults.With(id)} },
+		Records: progressjson.Codec{},
+		GetVault: func(id domain.VaultID) recognition.Files {
+			return vaultFiles{vault.Files.With(id), vault.Vaults.With(id)}
+		},
 		Store:     func(id domain.VaultID) recognition.Folder { return store.With(id) },
 		GetTexts:  func(id domain.VaultID) host.TextVersions { return texts.With(id) },
 		Queue:     queue,
