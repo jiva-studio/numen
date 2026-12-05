@@ -5,6 +5,7 @@
 import { computed, ref } from 'vue'
 import { LocateFixed, Pause, Play } from '@lucide/vue'
 import { Slider } from '@numen/ui'
+import { WORDS as words } from '../words'
 import { formatClock } from '../lib/duration'
 import { LECTURE_CUES, LECTURE_MEDIA_URL, getActiveCueIndex } from '../lib/cues'
 import type { Player } from '../model/player'
@@ -25,7 +26,7 @@ usePlayerLoad(() => props.player, LECTURE_MEDIA_URL)
 <template>
   <div class="recording">
     <div class="recording__bar">
-      <button type="button" class="recording__action" aria-label="Play" @click="player.toggle()">
+      <button type="button" class="recording__action" :aria-label="words.play" @click="player.toggle()">
         <Pause v-if="player.isPlaying.value" class="recording__icon" />
         <Play v-else class="recording__icon" />
       </button>
@@ -42,7 +43,7 @@ usePlayerLoad(() => props.player, LECTURE_MEDIA_URL)
         type="button"
         class="recording__action"
         :data-on="isFollowing ? '' : undefined"
-        aria-label="Follow"
+        :aria-label="words.follow"
         @click="isFollowing = !isFollowing"
       >
         <LocateFixed class="recording__icon" />

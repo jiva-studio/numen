@@ -5,6 +5,7 @@
  */
 import { computed, ref } from 'vue'
 import { ChevronLeft, ChevronRight, Minus, Plus } from '@lucide/vue'
+import { WORDS as words } from '../words'
 import { PAPER, getHighlights, getPagePicture, getPdfDoc } from '../lib/pdfPage'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -40,24 +41,24 @@ function onZoom(by: number) {
 <template>
   <div class="pdf">
     <div class="pdf__bar">
-      <button type="button" class="pdf__action" aria-label="Previous page" @click="onGo(page - 1)">
+      <button type="button" class="pdf__action" :aria-label="words.previousPage" @click="onGo(page - 1)">
         <ChevronLeft class="pdf__icon" />
       </button>
-      <button type="button" class="pdf__action" aria-label="Next page" @click="onGo(page + 1)">
+      <button type="button" class="pdf__action" :aria-label="words.nextPage" @click="onGo(page + 1)">
         <ChevronRight class="pdf__icon" />
       </button>
       <input
         class="pdf__page"
         :value="page + 1"
         inputmode="numeric"
-        aria-label="Page"
+        :aria-label="words.page"
         @change="onTypePage"
       />
       <span class="pdf__count">/ {{ doc.leaves }}</span>
-      <button type="button" class="pdf__action" aria-label="Zoom out" @click="onZoom(-ZOOM_STEP)">
+      <button type="button" class="pdf__action" :aria-label="words.zoomOut" @click="onZoom(-ZOOM_STEP)">
         <Minus class="pdf__icon" />
       </button>
-      <button type="button" class="pdf__action" aria-label="Zoom in" @click="onZoom(ZOOM_STEP)">
+      <button type="button" class="pdf__action" :aria-label="words.zoomIn" @click="onZoom(ZOOM_STEP)">
         <Plus class="pdf__icon" />
       </button>
     </div>

@@ -44,7 +44,7 @@ describe("the literal text rule", () => {
 });
 
 describe("the literal text rule in a fixture", () => {
-  it("passes, as a fixture is not a source of the product text", () => {
-    assert.deepEqual(findLiteralTextLines("<p>Title bar</p>", "src/dialog/fixtures/DialogFrame.vue"), []);
+  it("fails, as a fixture component reads its text from words too", () => {
+    assert.deepEqual(findLiteralTextLines("<p>Title bar</p>", "src/dialog/fixtures/DialogFrame.vue"), [6]);
   });
 });
