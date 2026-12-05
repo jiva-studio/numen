@@ -3,7 +3,6 @@ import { markUnreachable, type BufferTab } from './bufferTab'
 import type { createBufferReader } from './bufferReader'
 import { RETRYABLE_ERRORS, type createBufferWriter } from './bufferWriter'
 
-/** A tab whose text an error stopped from being written. */
 const isUnsavedTab = (tab: BufferTab): boolean =>
   tab.state === 'error' && tab.baseline !== null && tab.body !== tab.baseline.prose
 

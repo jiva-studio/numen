@@ -19,13 +19,12 @@ export interface ReasoningLevelsSource {
   readonly currentRow: Readonly<Ref<ConnectionRow | undefined>>
   readonly getModelId: () => string | undefined
   readonly getModelOptions: (row: ConnectionRow, modelId: string) => Record<string, string>
-  /** The level in force before the levels are listed, which is offered alone until they are. */
   readonly getSelectedId: () => string
 }
 
 /**
  * The reasoning levels the connection of the current row offers for the current model. They are listed again
- * when the row or the model changes, and when a picker retries after a list that came back empty or failed.
+ * when the row or the model changes, and when a picker retries after an empty or failed list.
  */
 export function useReasoningLevels(connections: ConnectionHost, source: ReasoningLevelsSource) {
   const { currentRow, getModelId, getModelOptions, getSelectedId } = source

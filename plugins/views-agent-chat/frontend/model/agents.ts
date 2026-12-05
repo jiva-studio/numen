@@ -177,7 +177,6 @@ export function createAgentList(
   return { agents, isReloadingRows, reload, listModels, lastChoice }
 }
 
-/** The values of the row fields the turns of the current choice carry, the reasoning level aside. */
 const getModelOptions = (row: ConnectionRow, modelId: string): Record<string, string> => {
   const options = { ...row.options }
   const field = getFieldKey(row, MODELS)
@@ -186,7 +185,6 @@ const getModelOptions = (row: ConnectionRow, modelId: string): Record<string, st
   return options
 }
 
-/** The agents, the models they offer with the one saved in the choice added where its agent lacks it, and which agents are still listing or failed. */
 function useAgentOptions(list: AgentList, chosen: Readonly<Ref<ModelChoice | null>>) {
   const agents = computed(() => list.agents.value ?? [])
   const options = computed(() =>
@@ -226,7 +224,6 @@ function useAgentOptions(list: AgentList, chosen: Readonly<Ref<ModelChoice | nul
   }
 }
 
-/** The choice that is in force: the one made, else the first available model, with the row it belongs to and the reasoning level it carries. */
 function useChoiceInForce(parts: {
   agents: ComputedRef<readonly Agent[]>
   options: ComputedRef<readonly AgentModelOption[]>
@@ -258,7 +255,6 @@ function useChoiceInForce(parts: {
   return { current, currentRow, isRowModel, selectedReasoningId }
 }
 
-/** Whether a turn may be sent: the choice in force is a model that its agent offers and is available, and the rows are not being asked again. */
 const useCanSubmit = (
   connections: ConnectionHost,
   list: AgentList,

@@ -61,7 +61,7 @@ export function openNotes(notes: Notes, options?: OpenNotesOptions) {
   }
 
   const views = createBufferViews(tabs)
-  const flushing = createBufferFlush(tabs, writer, reader)
+  const bufferFlush = createBufferFlush(tabs, writer, reader)
 
   return {
     open,
@@ -70,8 +70,8 @@ export function openNotes(notes: Notes, options?: OpenNotesOptions) {
     ...views,
     setBody,
     flushPending: writer.write,
-    flush: flushing.flush,
-    keep: flushing.keep,
+    flush: bufferFlush.flush,
+    keep: bufferFlush.keep,
     take: (id: string): Promise<void> => {
       const tab = tabs.get(id)
       return tab ? reader.take(tab) : Promise.resolve()
