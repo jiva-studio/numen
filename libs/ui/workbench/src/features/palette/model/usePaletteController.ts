@@ -26,8 +26,12 @@ export interface PaletteController {
   readonly actions: ComputedRef<readonly PaletteAction[]>
   readonly hinted: ComputedRef<readonly PaletteShortcut[]>
   readonly isPanelOpen: Ref<boolean>
-  readonly chooseAction: (action: string) => void
-  readonly chooseAt: (pos: number, second: boolean) => void
+  readonly handlers: PaletteHandlers
+}
+
+interface PaletteHandlers {
+  readonly onChooseAction: (action: string) => void
+  readonly onChooseAt: (pos: number, second: boolean) => void
   readonly onPress: () => void
   readonly onBackdrop: () => void
   readonly onKeydown: (event: KeyboardEvent) => void
@@ -112,11 +116,13 @@ export function usePaletteController(
     actions,
     hinted,
     isPanelOpen: panel.open,
-    chooseAction: panel.chooseAction,
-    chooseAt,
-    onPress: panel.onPress,
-    onBackdrop: panel.onBackdrop,
-    onKeydown,
-    onOver,
+    handlers: {
+      onChooseAction: panel.chooseAction,
+      onChooseAt: chooseAt,
+      onPress: panel.onPress,
+      onBackdrop: panel.onBackdrop,
+      onKeydown,
+      onOver,
+    },
   }
 }

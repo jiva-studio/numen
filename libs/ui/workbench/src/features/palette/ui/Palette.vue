@@ -75,12 +75,7 @@ const {
   actions,
   hinted,
   isPanelOpen,
-  chooseAction,
-  chooseAt,
-  onPress,
-  onBackdrop,
-  onKeydown,
-  onOver,
+  handlers,
 } = usePaletteController(props, searchQuery, emit, { field, results })
 </script>
 
@@ -89,9 +84,9 @@ const {
     v-if="isOpen"
     :name="shown.name"
     :to="to"
-    @keydown="onKeydown"
-    @ground="onBackdrop"
-    @press="onPress"
+    @keydown="handlers.onKeydown"
+    @ground="handlers.onBackdrop"
+    @press="handlers.onPress"
   >
     <p
       v-if="shown.heading"
@@ -130,8 +125,8 @@ const {
       :uid="uid"
       :name="shown.name"
       :is-multiple="multi !== undefined"
-      @point-at="onOver"
-      @choose="chooseAt"
+      @point-at="handlers.onOver"
+      @choose="handlers.onChooseAt"
     >
       <template v-if="$slots.icon && !multi" #icon="{ id }">
         <slot name="icon" :id="id" />
@@ -153,7 +148,7 @@ const {
       v-model:open="isPanelOpen"
       :actions="actions"
       :words="shown.actions"
-      @choose="chooseAction"
+      @choose="handlers.onChooseAction"
     />
 
     <!-- The actions of the highlighted item. An item with one action shows
