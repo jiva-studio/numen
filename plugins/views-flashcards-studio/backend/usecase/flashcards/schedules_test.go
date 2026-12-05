@@ -756,7 +756,7 @@ func loadAnswers(tb testing.TB, s vaulted, now time.Time, cards, days, perDay in
 		}
 		var lines []byte
 		for one := range perDay {
-			raw, err := review.Write(review.Answer{
+			raw, err := reviewjson.Codec{}.WriteAnswer(review.Answer{
 				ID:         fmt.Sprintf("%06d%010d", day, one),
 				ReviewCard: review.CardID{Card: createCardID(card % cards), Template: "Say it"},
 				At:         when.Add(time.Duration(one) * time.Minute),
