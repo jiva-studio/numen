@@ -8,7 +8,7 @@
  * Add opens one more row, at the end, with its text field focused. Enter or leaving the field commits the
  * text as the last item; Escape, or text that is blank or already in the list, adds nothing.
  */
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { Info, Plus, RotateCcw, Trash2, TriangleAlert } from '@lucide/vue'
 import { CardAction, IslandCard, Tooltip, useTooltip } from '@numen/ui'
 import InfoPopover from '@/shared/ui/setting-row/InfoPopover.vue'
@@ -56,12 +56,16 @@ const detailId = computed(() => (trimmedDetail.value ? `${listId.value}-detail` 
 const trimmedDetails = computed(() => props.details?.trim() ?? '')
 
 /* --------------------------------- Hooks ---------------------------------- */
+onMounted(() => {
+  if (props.focus) scrollIntoView()
+})
+
 watch(
   () => props.focus,
   (focus) => {
     if (focus) scrollIntoView()
   },
-  { immediate: true, flush: 'post' },
+  { flush: 'post' },
 )
 
 /* -------------------------------- Handlers -------------------------------- */
