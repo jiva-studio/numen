@@ -155,9 +155,7 @@ describe('the summary', () => {
 
     expect(wrapper.find('.tasks-status__summary').text()).toBe('Idle')
     expect(wrapper.find('.tasks-status__trigger').attributes('aria-label')).toBe('2 failed')
-    expect(wrapper.find('.tasks-status__trigger').classes()).toContain(
-      'tasks-status__trigger--failed',
-    )
+    expect(wrapper.find('.tasks-status__trigger').attributes('data-tone')).toBe('alarm')
   })
 
   it('keeps the text of the chip and tints it when some task failed while others run', async () => {
@@ -204,7 +202,7 @@ describe('the chip', () => {
     expect(trigger.attributes('tabindex')).toBe('-1')
     expect(wrapper.find('.tasks-status__badge').exists()).toBe(false)
     expect(wrapper.find('.circular-progress').exists()).toBe(false)
-    expect(trigger.classes()).toStrictEqual(['tasks-status__trigger'])
+    expect(trigger.attributes('data-tone')).toBe('neutral')
     await trigger.trigger('click')
     expect(wrapper.find('.task-popover').exists()).toBe(true)
   })

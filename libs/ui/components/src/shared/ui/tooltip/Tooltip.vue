@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * A label for the hovered item, displayed beside it. It follows the pointer and
- * never captures it.
+ * never captures it. It is drawn in the top layer, so it covers a panel that is in the
+ * top layer too.
  *
  * It is placed on the far side of the item it describes, uses the near side
  * where the far side has no free space, and is clamped inside the edge where
@@ -53,7 +54,10 @@ const tooltipStyle = computed(() => ({
 }))
 
 /* ---------------------------------- Hooks --------------------------------- */
-onMounted(measure)
+onMounted(() => {
+  if (typeof root.value?.showPopover === 'function') root.value.showPopover()
+  measure()
+})
 
 // Measured again once the drawing has caught up with the thing it is about.
 watch([() => props.at, room], measure, { flush: 'post' })
@@ -103,7 +107,7 @@ function getBesidePosition(): { x: number; y: number } {
 </script>
 
 <template>
-  <aside ref="root" class="tooltip" role="tooltip" :style="tooltipStyle">
+  <aside ref="root" popover="manual" class="tooltip" role="tooltip" :style="tooltipStyle">
     <slot />
   </aside>
 </template>
@@ -111,6 +115,9 @@ function getBesidePosition(): { x: number; y: number } {
 <style scoped>
 .tooltip {
   position: fixed;
+  inset: auto;
+  margin: 0;
+  overflow: visible;
   box-sizing: border-box;
   z-index: var(--numen-lift-tooltip);
   inline-size: max-content;
