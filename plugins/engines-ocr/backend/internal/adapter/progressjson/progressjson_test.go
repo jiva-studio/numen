@@ -10,7 +10,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/progressjson"
 )
 
-func TestARecordIsReadAsItWasWritten(t *testing.T) {
+func TestParseRecordReadsWhatEncodeRecordEncoded(t *testing.T) {
 	want := &progress.Record{
 		Path: "books/scan.pdf", InputHash: "h1", Recipe: "r1", PageCount: 2, Failure: "page 2 cannot be drawn",
 		Pages: [][]progress.Part{

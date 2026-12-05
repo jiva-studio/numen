@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"encoding/json"
-	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/progressjson"
 	"image"
 	"os"
 	"slices"
@@ -21,6 +20,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/scan"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/document"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/engine"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/progressjson"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/ports"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/usecase/recognition"
 )
@@ -163,7 +163,10 @@ func newToolFixture(t *testing.T) *toolFixture {
 	}
 	documents := document.NewReader()
 	recognitions, err := recognition.New(
-		recognition.Host{Records: progressjson.Codec{}, GetVault: func(id domain.VaultID) recognition.Files { return vault.With(id) }, Store: foldersOf(vault.Store()), GetTexts: textsOf(texts), Queue: s.queue, Documents: documents},
+		recognition.Host{
+			Records: progressjson.Codec{}, GetVault: func(id domain.VaultID) recognition.Files { return vault.With(id) },
+			Store: foldersOf(vault.Store()), GetTexts: textsOf(texts), Queue: s.queue, Documents: documents,
+		},
 		func(context.Context) (ports.Recognizer, error) {
 			s.openCount.Add(1)
 			return s.recognizer, nil

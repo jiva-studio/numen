@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/progressjson"
 	"image"
 	"image/png"
 	"math"
@@ -19,6 +18,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/progress"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/scan"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/progressjson"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/ports"
 )
 
@@ -788,7 +788,8 @@ func TestKeepFailureWritesTheReasonUnlessCanceled(t *testing.T) {
 	}
 
 	writeErrStore := &stubStore{Folder: v.Store(), writeErr: errors.New("write failed")}
-	if err := keepFailure(t.Context(), writeErrStore, progressjson.Codec{}, &progress.Record{Path: "books/scan.pdf", InputHash: "h1"}, failure); !errors.Is(err, failure) || !errors.Is(err, writeErrStore.writeErr) {
+	stalled := &progress.Record{Path: "books/scan.pdf", InputHash: "h1"}
+	if err := keepFailure(t.Context(), writeErrStore, progressjson.Codec{}, stalled, failure); !errors.Is(err, failure) || !errors.Is(err, writeErrStore.writeErr) {
 		t.Fatalf("keepFailure when the write failed = %v, want both errors", err)
 	}
 
