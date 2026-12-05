@@ -86,7 +86,6 @@ afterEach(() => {
   Reflect.deleteProperty(navigator, 'mediaDevices')
 })
 
-/** The camera of the machine as the browser gives it: the devices it lists and the answer to a request. */
 const useCamera = (devices: readonly MediaDeviceInfo[], cause: string) => {
   const getUserMedia = vi.fn(() => Promise.reject(new DOMException('no camera', cause)))
   const enumerateDevices = vi.fn(() => Promise.resolve(devices))
