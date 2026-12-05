@@ -18,7 +18,7 @@ function findLines(results, file, ruleId) {
  * Lints planted files in a copy of the golden template. The copy lies inside the repository, in a folder whose name
  * starts with a dot, so the configuration resolves its packages the way a plugin does and no check reads it as a plugin.
  */
-async function lintPlanted(files) {
+async function lintPlanted(files, run = (eslint) => eslint.lintFiles(Object.keys(files))) {
   const dir = fs.mkdtempSync(path.join(REPO_ROOT, "plugins", ".golden-self-test-"));
   try {
     for (const name of ["eslint.config.js", "numen-rules.mjs", "tsconfig.json"]) {
@@ -28,10 +28,27 @@ async function lintPlanted(files) {
       fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
       fs.writeFileSync(path.join(dir, name), text);
     }
-    return await new ESLint({ cwd: dir }).lintFiles(Object.keys(files));
+    return await run(new ESLint({ cwd: dir }));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+}
+
+/** The size and complexity rules every source of a window or a library is held to. */
+const SIZE_RULES = [
+  "complexity",
+  "max-lines",
+  "max-lines-per-function",
+  "max-statements",
+  "max-depth",
+  "max-params",
+  "no-nested-ternary",
+];
+
+/** The rules of `file` in the package at `cwd`, as the package configuration resolves them. */
+async function resolveRules(cwd, file) {
+  const config = await new ESLint({ cwd: path.join(REPO_ROOT, cwd) }).calculateConfigForFile(file);
+  return config.rules;
 }
 
 describe("the golden plugin configuration", () => {
@@ -86,5 +103,26 @@ describe("the golden plugin configuration", () => {
     for (const rule of ["numen/max-inline-props", "numen/vue-script-sections", "numen/max-script-lines"]) {
       assert.ok(resolved.rules[rule], `${rule} does not reach a plugin component`);
     }
+  });
+
+  it("sets every size and complexity rule that the base configuration sets for a source, to the same limit", async () => {
+    const window = await resolveRules("apps/desktop/editor", "src/main.ts");
+    const library = await resolveRules("libs/core/client", "src/clients.ts");
+    const golden = await lintPlanted({ "frontend/lib/size.ts": "export const size = 1\n" }, (eslint) =>
+      eslint.calculateConfigForFile("frontend/lib/size.ts").then((config) => config.rules),
+    );
+    for (const rule of SIZE_RULES) {
+      const source = window[rule]?.[0] ? window[rule] : library[rule];
+      assert.ok(source?.[0], `the base configuration does not set ${rule} for a source`);
+      assert.deepEqual(golden[rule], source, `the golden configuration differs from the base configuration in ${rule}`);
+    }
+  });
+
+  it("fails a function of 81 lines", async () => {
+    const body = Array.from({ length: 77 }, (_, i) => `  total += ${i}`).join("\n");
+    const results = await lintPlanted({
+      "frontend/deck/lib/long.ts": `export function sum() {\n  let total = 0\n${body}\n  return total\n}\n`,
+    });
+    assert.deepEqual(findLines(results, "frontend/deck/lib/long.ts", "max-lines-per-function"), [1]);
   });
 });

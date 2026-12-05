@@ -6,10 +6,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"image"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/pdf"
 )
 
 // ErrOpen is the failure to open a file as a PDF document.
@@ -21,18 +21,30 @@ var ErrPageSize = errors.New("page size")
 // ErrClose is the failure to close a document after it was read.
 var ErrClose = errors.New("close pdf")
 
-// Reader reads files from the vault a call names, on the workers, and text versions from the same
-// vault.
+// PageScan is a PDF file opened for reading the size of its pages and drawing them. Close releases it.
+type PageScan interface {
+	Close() error
+	GetPageCount() int
+	GetPageSize(index int) (width, height float64, err error)
+	GetFittingWidth(index, want, maxPixels int) (int, error)
+	RenderPageAtWidth(index, width, maxPixels int) (image.Image, error)
+}
+
+// OpenPages opens the bytes of a PDF file as a PageScan.
+type OpenPages func(raw []byte) (PageScan, error)
+
+// Reader reads files from the vault a call names, opens them as pages, and reads text versions from
+// the same vault.
 type Reader struct {
 	getFiles func(domain.VaultID) host.FileReader
 	getTexts func(domain.VaultID) LiveTexts
-	workers  *pdf.Workers
+	open     OpenPages
 }
 
-// NewReader returns a Reader that reads files from vaults on the workers, and text versions from
-// texts.
-func NewReader(files func(domain.VaultID) host.FileReader, texts func(domain.VaultID) LiveTexts, workers *pdf.Workers) *Reader {
-	return &Reader{getFiles: files, getTexts: texts, workers: workers}
+// NewReader returns a Reader that reads files from vaults, opens them with open, and reads text
+// versions from texts.
+func NewReader(files func(domain.VaultID) host.FileReader, texts func(domain.VaultID) LiveTexts, open OpenPages) *Reader {
+	return &Reader{getFiles: files, getTexts: texts, open: open}
 }
 
 // Page is the size of one page.
@@ -48,7 +60,7 @@ func (r *Reader) GetPages(ctx context.Context, vault domain.VaultID, path string
 	if err != nil {
 		return nil, domain.FileStat{}, err
 	}
-	scan, err := r.workers.OpenBytes(raw)
+	scan, err := r.open(raw)
 	if err != nil {
 		return nil, domain.FileStat{}, fmt.Errorf("%w: %w", ErrOpen, err)
 	}

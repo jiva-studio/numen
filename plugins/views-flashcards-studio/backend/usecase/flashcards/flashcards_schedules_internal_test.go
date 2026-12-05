@@ -3,6 +3,7 @@ package flashcards
 import (
 	"context"
 	"errors"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/reviewjson"
 	"os"
 	"path/filepath"
 	"strings"
@@ -35,7 +36,7 @@ func TestUseCasesSchedulesAndSessionInternals(t *testing.T) {
 	// getMark newline separator, Execute / GetFromLog errors, readRememberedRuns branches, remember sorting.
 	loc := time.FixedZone("IST", 19800)
 	dayLoc := review.Day{Starts: 2 * time.Hour, In: loc}
-	sPlain := NewSchedules(stubLogStores{openErr: errBoom}, review.NewFSRS(), dayLoc, ListReviewCards{}, presets.OpenReads{})
+	sPlain := NewSchedules(stubLogStores{openErr: errBoom}, reviewjson.Codec{}, review.NewFSRS(), dayLoc, ListReviewCards{}, presets.OpenReads{})
 	if !strings.HasSuffix(sPlain.getAssigner().getDayStartMark(), "\tIST") {
 		t.Fatalf("expected timezone name in getDayStartMark, got %q", sPlain.getAssigner().getDayStartMark())
 	}
@@ -48,7 +49,7 @@ func TestUseCasesSchedulesAndSessionInternals(t *testing.T) {
 		t.Fatalf("expected plain assignment when links/notes nil, got %+v, %v", assignPlain, err)
 	}
 	sNotCarried := NewSchedules(
-		stubLogStores{}, review.NewFSRS(), dayLoc,
+		stubLogStores{}, reviewjson.Codec{}, review.NewFSRS(), dayLoc,
 		NewListReviewCards(stubVaultReaders{}, stubNoteQueries{has: false}, cards.NewRead(stubVaultReaders{}, nil)),
 		presets.NewOpenReads(presets.Config{Links: stubLinkQueries{}}),
 	)
@@ -56,7 +57,7 @@ func TestUseCasesSchedulesAndSessionInternals(t *testing.T) {
 		t.Fatalf("expected plain assignment on ErrNotCarried, got %+v, %v", got, err)
 	}
 	sHasErr := NewSchedules(
-		stubLogStores{store: stubLogStore{}}, review.NewFSRS(), dayLoc,
+		stubLogStores{store: stubLogStore{}}, reviewjson.Codec{}, review.NewFSRS(), dayLoc,
 		NewListReviewCards(stubVaultReaders{}, stubNoteQueries{hasErr: errBoom}, cards.NewRead(stubVaultReaders{}, nil)),
 		presets.NewOpenReads(presets.Config{Links: stubLinkQueries{}}),
 	)
@@ -74,7 +75,7 @@ func TestUseCasesSchedulesAndSessionInternals(t *testing.T) {
 	}
 
 	secondLogFail := &countingLogStores{failOnCall: 2, err: errBoom, store: stubLogStore{}}
-	sReadFail := NewSchedules(secondLogFail, review.NewFSRS(), dayLoc, ListReviewCards{}, presets.OpenReads{})
+	sReadFail := NewSchedules(secondLogFail, reviewjson.Codec{}, review.NewFSRS(), dayLoc, ListReviewCards{}, presets.OpenReads{})
 	if _, err := sReadFail.Execute(ctx, v); !errors.Is(err, errBoom) {
 		t.Fatalf("expected log.Read error in Schedules.Execute, got %v", err)
 	}
@@ -203,7 +204,7 @@ func TestUseCasesSchedulesAndSessionInternals(t *testing.T) {
 		Index:   scanOf(env),
 		Now:     newFakeClock(now),
 	})
-	schedEnvFail := NewSchedules(env.Ports.Logs, review.NewFSRS(), dayLoc, rcEnv, presetsFail)
+	schedEnvFail := NewSchedules(env.Ports.Logs, reviewjson.Codec{}, review.NewFSRS(), dayLoc, rcEnv, presetsFail)
 	if _, err := NewSession(cards.AssignCardIDs{}, rcEnv, schedEnvFail, presetsFail, dayLoc, newFakeClock(now)).Execute(ctx, env.Vault, Scope{}); !errors.Is(err, errBoom) {
 		t.Fatalf("expected assignment error in Session.Execute, got %v", err)
 	}
@@ -217,7 +218,7 @@ func TestUseCasesSchedulesAndSessionInternals(t *testing.T) {
 			"\n## One ^k7m2xq9fzp\n\n[[Term]]\n\n### Front\n\none\n" +
 			"\n## Two ^3f4g5h6j7k\n\n[[Term]]\n\n### Front\n\ntwo\n",
 	})
-	wTwo, err := Log{Stores: envTwo.Ports.Logs, Entropy: machineclock.Entropy{}}.Open(ctx, envTwo.Vault, now.Add(-48*time.Hour))
+	wTwo, err := Log{Stores: envTwo.Ports.Logs, Entropy: machineclock.Entropy{}, Format: reviewjson.Codec{}}.Open(ctx, envTwo.Vault, now.Add(-48*time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -236,7 +237,7 @@ func TestUseCasesSchedulesAndSessionInternals(t *testing.T) {
 		Now:     newFakeClock(now),
 		Day:     dayLoc,
 	})
-	schedTwo := NewSchedules(envTwo.Ports.Logs, review.NewFSRS(), dayLoc, rcTwo, presetsTwo)
+	schedTwo := NewSchedules(envTwo.Ports.Logs, reviewjson.Codec{}, review.NewFSRS(), dayLoc, rcTwo, presetsTwo)
 	sessTwo := NewSession(cards.AssignCardIDs{}, rcTwo, schedTwo, presetsTwo, dayLoc, newFakeClock(now))
 	resTwo, err := sessTwo.Execute(ctx, envTwo.Vault, Scope{Preset: "P.md", IsNamed: true})
 	if err != nil || len(resTwo.Queue) != 2 {
