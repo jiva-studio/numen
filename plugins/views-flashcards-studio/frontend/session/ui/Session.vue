@@ -14,6 +14,7 @@ import { AnswerButton } from './answer-button'
 import type { PanelPlace } from '../model/carousel'
 import { ASK_KEY, READ_KEY, getDeckName, grades } from '../../lib/review'
 import type { ReviewCard } from '../lib/cards'
+import { WORDS as words } from '../lib/cardWords'
 import type { Grade } from '../../lib/review'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -47,8 +48,8 @@ const buildChord = (letter: string) => getKeyChord(letter, nav.userAgent)
       <span class="session__deck">{{ getDeckName(card.address.deck) }}</span>
       <span v-if="card.address.section">{{ card.address.section }}</span>
       <span>{{ card.address.template }}</span>
-      <span v-if="card.isNew" class="session__new">new</span>
-      <span class="session__left">{{ left }} left</span>
+      <span v-if="card.isNew" class="session__new">{{ words.newCard }}</span>
+      <span class="session__left">{{ words.left(left) }}</span>
 
       <!-- What a person does beside answering, each one carrying the key it is
            done with. They stand at the end of the line that says where the card
