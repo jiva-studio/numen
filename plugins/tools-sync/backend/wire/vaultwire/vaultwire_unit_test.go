@@ -21,8 +21,10 @@ import (
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	domaintransfer "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog/cataloglog"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/deletions"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault/report"
 )
@@ -385,7 +387,7 @@ func newVaultWireRig() (*testVaults, *fakeHost, *fakeState, *fakeProgress, *fake
 	cl := &fakeCloudVaults{}
 	fg := &fakeForgetter{}
 	hd := &fakeHeads{heads: map[string][]ports.Head{}}
-	catalogs := groups.Catalogs{Host: h, Links: st, Locker: lock, Crypto: cr, Identity: id, Chain: ch, Cloud: cl, Forget: fg}
+	catalogs := groups.Catalogs{Log: cataloglog.Deps{Crypto: cr, Identity: id, Chain: ch}, Host: h, Links: st, Locker: lock, Cloud: cl, Forget: fg}
 	list := groups.VaultList{Host: h, State: st, Statuses: prog, Locker: lock, Crypto: cr, Identity: id, Chain: ch, Cloud: cl}
 	return newVaults(catalogs, list, hd), h, st, prog, lock, cr, id, ch, cl, fg, hd
 }
@@ -452,7 +454,7 @@ func TestConnections_ListRemoteVaultsConnectAndPreview(t *testing.T) {
 	remoteID := []byte{0xde, 0xad, 0xbe, 0xef}
 	remoteHex := hex.EncodeToString(remoteID)
 
-	bodyBytes, err := (vaultlink.CatalogBody{Name: "Work", Key: make([]byte, 32)}).Encode()
+	bodyBytes, err := syncformat.NewCatalogBodies().EncodeCatalogBody(vaultlink.CatalogBody{Name: "Work", Key: make([]byte, 32)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -497,7 +499,10 @@ func TestConnections_ListRemoteVaultsConnectAndPreview(t *testing.T) {
 
 	cr, lock := &fakeCrypto{}, &fakeLocker{}
 	vaults := newVaults(
-		groups.Catalogs{Access: cat, Format: fakeCatalogFormat{}, Chain: chPort, Cloud: cl, Crypto: cr, Identity: idPort, Host: h, Links: st, Locker: lock, Journals: fakeMirror{}},
+		groups.Catalogs{
+			Log:  cataloglog.Deps{Catalog: cat, Format: fakeCatalogFormat{}, Bodies: syncformat.NewCatalogBodies(), Chain: chPort, Crypto: cr, Identity: idPort, Journals: fakeMirror{}},
+			Host: h, Links: st, Cloud: cl, Locker: lock,
+		},
 		groups.VaultList{Chain: chPort, Cloud: cl, Crypto: cr, Identity: idPort, Host: h, State: st, Locker: lock},
 		hd,
 	)

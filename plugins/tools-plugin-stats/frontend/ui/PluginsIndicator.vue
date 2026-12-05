@@ -3,8 +3,8 @@
  * The title bar item that counts the plugins that run, and the popover that lists them. `now` is the
  * time on the clock of the core, in milliseconds since the Unix epoch.
  */
-import { computed, ref, useTemplateRef, watch } from 'vue'
-import { Tooltip, isPageMove, useMenuDismissal, useTooltip } from '@numen/ui'
+import { computed } from 'vue'
+import { Popover } from '@numen/ui'
 import type { PluginProcess } from '../types'
 import type { Phase } from '../model/plugins'
 import { formatCount, formatSummary, MARK } from '../lib/format'
@@ -20,11 +20,6 @@ const props = defineProps<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
-const isOpen = ref(false)
-const tip = useTooltip()
-const root = useTemplateRef<HTMLElement>('root')
-const dismissal = useMenuDismissal(root, onClose, isPageMove)
-
 const isReady = computed(() => props.phase === 'ready')
 const figure = computed(() =>
   isReady.value ? formatCount(props.processes.length, props.locale) : words.unavailable,
@@ -33,43 +28,22 @@ const summary = computed(() => {
   if (isReady.value) return formatSummary(props.processes.length, props.locale)
   return props.phase === 'loading' ? words.loadingHint : words.unavailableHint
 })
-
-/* --------------------------------- Hooks ---------------------------------- */
-watch(isOpen, (open) => (open ? dismissal.listen() : dismissal.release()))
-
-/* -------------------------------- Handlers -------------------------------- */
-function onToggle() {
-  isOpen.value = !isOpen.value
-}
-
-function onClose() {
-  isOpen.value = false
-}
 </script>
 
 <template>
-  <div ref="root" class="plugin-stats">
-    <button
-      type="button"
-      class="plugin-stats__trigger"
-      tabindex="-1"
-      :aria-expanded="isOpen"
-      aria-haspopup="dialog"
-      :aria-label="summary"
-      :aria-describedby="tip.describedBy.value"
-      @mouseenter="tip.open"
-      @mouseleave="tip.close"
-      @click="onToggle"
-    >
+  <Popover
+    class="plugin-stats"
+    trigger-class="plugin-stats__trigger"
+    :title="words.title"
+    :label="summary"
+    :has-panel="isReady"
+  >
+    <template #trigger>
       <span class="plugin-stats__icon" aria-hidden="true">{{ MARK }}</span>
       <span class="plugin-stats__figure">{{ figure }}</span>
-    </button>
-    <Teleport to="body">
-      <Tooltip v-if="tip.at.value && !isOpen" :id="tip.id" :at="tip.at.value">
-        {{ summary }}
-      </Tooltip>
-    </Teleport>
-
-    <PluginsPopover v-if="isOpen && isReady" :processes="processes" :now="now" @close="onClose" />
-  </div>
+    </template>
+    <template #default="{ close }">
+      <PluginsPopover v-if="isReady" :processes="processes" :now="now" @close="close" />
+    </template>
+  </Popover>
 </template>

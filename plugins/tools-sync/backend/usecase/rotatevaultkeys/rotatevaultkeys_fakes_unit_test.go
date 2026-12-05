@@ -19,6 +19,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
@@ -351,6 +352,7 @@ func (f *rotateFixture) deps() Deps {
 	return Deps{
 		Catalog:  f.catalog,
 		Format:   f.format,
+		Bodies:   syncformat.NewCatalogBodies(),
 		Chain:    f.chain,
 		Crypto:   f.crypto,
 		Identity: f.identity,
@@ -362,7 +364,7 @@ func (f *rotateFixture) deps() Deps {
 
 func (f *rotateFixture) addSignedEntry(t *testing.T, vaultID []byte, body vaultlink.CatalogBody, creating bool) *vaultlink.CatalogEntry {
 	t.Helper()
-	plain, err := body.Encode()
+	plain, err := syncformat.NewCatalogBodies().EncodeCatalogBody(body)
 	if err != nil {
 		t.Fatal(err)
 	}

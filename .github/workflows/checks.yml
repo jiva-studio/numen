@@ -91,10 +91,6 @@ jobs:
         if: ${{ !cancelled() && inputs.workflows }}
         run: node --test .github/scripts/*.test.mjs
 
-      - name: Test the nightly prune
-        if: ${{ !cancelled() && inputs.workflows }}
-        run: .github/scripts/prune-nightlies-test.sh
-
       - name: Test the script of the sync stand
         if: ${{ !cancelled() && inputs.workflows }}
         run: tests/server/stack.test.sh

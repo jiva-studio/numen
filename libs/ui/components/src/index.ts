@@ -5,6 +5,7 @@ import './shared/tokens/theme.css'
 import './shared/tokens/window.css'
 
 export { Menu, useOutsidePress } from './shared/ui/menu'
+export { Popover, type PopoverTone } from './shared/ui/popover'
 export type { MenuItem, MenuTrigger } from './shared/ui/menu'
 
 export { Button } from './shared/ui/button'

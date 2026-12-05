@@ -13,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/wiretest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
@@ -175,7 +176,7 @@ func TestExecute_StoresNoKeyOfAnEntryASignerOutsideTheAccountForged(t *testing.T
 	deps := c.RotateDeps()
 	deps.Catalog = cloud.NewCatalog(&forgedCatalog{Cloud: c.Cloud, forge: func(entries []*syncv1.CatalogEntry) []*syncv1.CatalogEntry {
 		last := entries[len(entries)-1]
-		plain, err := vaultlink.CatalogBody{LocalID: "x", Name: "x", Keys: []vaultlink.VaultKey{{Epoch: 1, Key: bytes.Repeat([]byte{7}, 32)}}}.Encode()
+		plain, err := syncformat.NewCatalogBodies().EncodeCatalogBody(vaultlink.CatalogBody{LocalID: "x", Name: "x", Keys: []vaultlink.VaultKey{{Epoch: 1, Key: bytes.Repeat([]byte{7}, 32)}}})
 		if err != nil {
 			t.Fatal(err)
 		}

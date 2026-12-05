@@ -5,66 +5,12 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"testing"
 	"time"
 
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 )
-
-func TestLink_HasTheKeysOfLinkJSON(t *testing.T) {
-	link := vaultlink.Link{
-		Server: "https://sync.example.com", RemoteVaultID: "0a0b0c", SealedKey: []byte{1, 2, 3}, CatalogName: "Test", ServerSeq: 7,
-		FeedCursor: vaultlink.FeedCursor{FeedID: "feed-1", Seq: 9},
-	}
-
-	raw, err := json.Marshal(link)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	var keys map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &keys); err != nil {
-		t.Fatal(err)
-	}
-	for _, key := range []string{"server", "remoteVaultId", "sealedKey", "catalogName", "serverSeq", "feedCursor"} {
-		if _, ok := keys[key]; !ok {
-			t.Errorf("link.json has no key %q in %s", key, raw)
-		}
-	}
-	if len(keys) != 6 {
-		t.Errorf("link.json has %d keys, want 6: %s", len(keys), raw)
-	}
-	var cursor map[string]any
-	if err := json.Unmarshal(keys["feedCursor"], &cursor); err != nil {
-		t.Fatal(err)
-	}
-	if cursor["feedId"] != "feed-1" || cursor["seq"] != float64(9) {
-		t.Errorf("feedCursor = %v, want feedId feed-1 and seq 9", cursor)
-	}
-}
-
-func TestLink_ReadsBackWhatItWrote(t *testing.T) {
-	link := vaultlink.Link{
-		RemoteVaultID: "0a0b0c", SealedKey: []byte{1, 2, 3}, CatalogName: "Test", ServerSeq: 7,
-		FeedCursor: vaultlink.FeedCursor{FeedID: "feed-1", Seq: 9},
-	}
-	raw, err := json.Marshal(link)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	var read vaultlink.Link
-	if err := json.Unmarshal(raw, &read); err != nil {
-		t.Fatal(err)
-	}
-
-	if read.RemoteVaultID != link.RemoteVaultID || string(read.SealedKey) != string(link.SealedKey) || read.CatalogName != "Test" ||
-		read.ServerSeq != 7 || read.FeedCursor != link.FeedCursor {
-		t.Errorf("link = %+v, want %+v", read, link)
-	}
-}
 
 func TestReceived_IsRegressed_RefusesAnyVersionBelowTheNewestAndAnotherRevisionOfTheSameVersion(t *testing.T) {
 	t.Parallel()
@@ -98,7 +44,7 @@ func TestReceived_IsRegressed_RefusesAnyVersionBelowTheNewestAndAnotherRevisionO
 	}
 }
 
-func TestCatalogBody_GetKeysAndCodec(t *testing.T) {
+func TestCatalogBody_GetKeys(t *testing.T) {
 	t.Parallel()
 	legacy := vaultlink.CatalogBody{LocalID: "loc-1", Name: "Notes", Key: []byte{1, 2, 3}}
 	gotLegacy := legacy.GetKeys()
@@ -114,23 +60,6 @@ func TestCatalogBody_GetKeysAndCodec(t *testing.T) {
 	gotMulti := multi.GetKeys()
 	if len(gotMulti) != 1 || gotMulti[0].Epoch != 2 || !bytes.Equal(gotMulti[0].Key, []byte{4, 5}) {
 		t.Fatalf("multi GetKeys() = %+v, want explicit keys", gotMulti)
-	}
-
-	raw, err := multi.Encode()
-	if err != nil {
-		t.Fatalf("Encode() error = %v", err)
-	}
-	parsed, err := vaultlink.ParseCatalogBody(raw)
-	if err != nil {
-		t.Fatalf("ParseCatalogBody() error = %v", err)
-	}
-	if parsed.LocalID != "loc-2" || parsed.Name != "Work" || len(parsed.Keys) != 1 || parsed.Keys[0].Epoch != 2 {
-		t.Errorf("ParseCatalogBody() = %+v, want %+v", parsed, multi)
-	}
-
-	_, err = vaultlink.ParseCatalogBody([]byte("{invalid"))
-	if syntaxErr, ok := errors.AsType[*json.SyntaxError](err); !ok || syntaxErr == nil {
-		t.Errorf("ParseCatalogBody(invalid) error = %v, want wrapped *json.SyntaxError", err)
 	}
 }
 
