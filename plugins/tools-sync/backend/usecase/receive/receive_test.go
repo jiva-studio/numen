@@ -318,6 +318,23 @@ func TestPullShare_KeepsAFileTheReaderChangedAndCountsIt(t *testing.T) {
 	}
 }
 
+func TestPullShare_RemovesAFileTheOwnerDeleted(t *testing.T) {
+	w := newWorld(t)
+	w.owner.WriteNote(owned, "Food/Soup.md", "carrots")
+	w.syncOwner(t)
+	received := w.receive(t, w.reader, w.shareWith(t, w.reader, "Anna"))
+
+	w.owner.Vaults.With(owned).Remove("Food/Soup.md")
+	w.syncOwner(t)
+	w.clock.Advance(synctest.RemovalDelay)
+	w.syncOwner(t)
+	if err := w.reader.Sync(t.Context(), received.VaultID); err != nil {
+		t.Fatal(err)
+	}
+
+	wantNoNote(t, w.reader, received.VaultID, "Soup.md")
+}
+
 func TestPullShare_AReaderRemovedByTheOwnerKeepsItsFilesGetsNothingNewAndShowsTheEnd(t *testing.T) {
 	w := newWorld(t)
 	w.owner.WriteNote(owned, "Food/Soup.md", "carrots")

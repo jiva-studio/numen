@@ -61,7 +61,9 @@ func New(parts Parts) *Applier {
 	return &Applier{parts: parts}
 }
 
-// Apply brings the file to the revision, by the state of the local file against the record.
+// Apply brings the file to the revision, by the state of the local file against the record. A file removed here
+// whose revision changes only its metadata, such as the revision that wraps it into a share, is not downloaded again:
+// the record moves to the revision and the next push sends the removal.
 func (a *Applier) Apply(ctx context.Context, stored *note.StoredRevision, meta note.Meta, record transfer.FileRecord, isKnown bool) error {
 	hash, stat, isListed, err := a.parts.Files.Read(ctx, meta.Path)
 	if err != nil {
@@ -72,6 +74,9 @@ func (a *Applier) Apply(ctx context.Context, stored *note.StoredRevision, meta n
 		if isHandled || err != nil {
 			return err
 		}
+	}
+	if hash == "" && isKnown && record.Path == meta.Path && transfer.IsMetadataOnly(record, stored.Revision.BlobID, meta.Hash) {
+		return a.parts.Adopter.Adopt(ctx, stored, meta, record, isKnown)
 	}
 	switch note.Decide(hash, record.BaseHash, meta.Hash) {
 	case note.Adopt:
