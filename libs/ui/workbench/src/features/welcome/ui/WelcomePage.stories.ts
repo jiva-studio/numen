@@ -8,7 +8,7 @@
  * what the claim is about.
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, fn, userEvent, within } from 'storybook/test'
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { Bot, FolderPlus, Settings, SquarePen, Waypoints } from '@lucide/vue'
 import WelcomePage from './WelcomePage.vue'
 import type { FooterEntry, VaultRow, WelcomeAction } from '../model/welcome'
@@ -214,8 +214,10 @@ export const OneLineRows: Story = {
     await expect(canvasElement.querySelectorAll('.welcome-page__folder')).toHaveLength(2)
 
     await userEvent.hover(canvas.getByRole('button', { name: /Serbian/ }))
-    await expect(
-      await within(document.body).findByRole('tooltip', { name: '' }, { timeout: 2000 }),
-    ).toHaveTextContent('/home/rowan/Vaults/Serbian')
+    await waitFor(() =>
+      expect(document.body.querySelector('[role="tooltip"]')).toHaveTextContent(
+        '/home/rowan/Vaults/Serbian',
+      ),
+    )
   },
 }
