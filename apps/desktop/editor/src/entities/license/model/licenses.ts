@@ -56,8 +56,7 @@ export function createLicenseStore(api: LicenseApi, notify: MessageWriter) {
     licenses,
     load,
     watch,
-    activate: (licenseId: string, key: string) =>
-      run(() => api.activateLicense(licenseId, key)),
+    activate: (licenseId: string, key: string) => run(() => api.activateLicense(licenseId, key)),
     deactivate: (licenseId: string) => run(() => api.deactivateLicense(licenseId)),
   }
 }

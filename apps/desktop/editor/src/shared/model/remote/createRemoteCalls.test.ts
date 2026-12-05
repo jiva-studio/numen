@@ -85,7 +85,10 @@ describe('a read', () => {
     const slow = defer<number>()
     const held: number[] = []
 
-    const read = remote.load(() => slow.promise, (value) => held.push(value))
+    const read = remote.load(
+      () => slow.promise,
+      (value) => held.push(value),
+    )
     remote.dropReads()
     slow.resolve(1)
 
@@ -93,7 +96,10 @@ describe('a read', () => {
     expect(held).toStrictEqual([])
     expect(shown()).toBeUndefined()
 
-    const failing = remote.load(() => Promise.reject(new ReportedError('late')), () => undefined)
+    const failing = remote.load(
+      () => Promise.reject(new ReportedError('late')),
+      () => undefined,
+    )
     remote.dropReads()
     await failing
     expect(shown()).toBeUndefined()

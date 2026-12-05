@@ -9,13 +9,15 @@ export interface RemoteWords<Failure> {
   readonly describeFailure: (failure: Failure) => string
 }
 
-/** What a call does around the answer of the core. */
+/**
+ * What a call does around the answer of the core: `onValue` runs before the value is answered, `onFailure` before
+ * the failure is answered, with the failure as the core gave it, and `describe` words the failure where the words of
+ * the store do not.
+ */
+
 export interface RunSteps<Value, Failure> {
-  /** Runs before the value is answered. */
   readonly onValue?: (value: Value) => void | Promise<void>
-  /** Runs before the failure is answered, with the failure as the core gave it. */
   readonly onFailure?: (failure: Failure) => void | Promise<void>
-  /** Words the failure where the words of the store do not. */
   readonly describe?: (failure: Failure) => string
 }
 

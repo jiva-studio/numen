@@ -63,9 +63,7 @@ export function createKeyFileStore(api: KeyFileApi, notify: MessageWriter) {
     return call()
   }
 
-  const settle = async (
-    send: () => ReturnType<KeyFileApi['unlock']>,
-  ): Promise<void> => {
+  const settle = async (send: () => ReturnType<KeyFileApi['unlock']>): Promise<void> => {
     isBusy.value = true
     problem.value = ''
     const done = await remote.run(send)
