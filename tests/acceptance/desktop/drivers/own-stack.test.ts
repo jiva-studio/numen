@@ -73,6 +73,7 @@ describe('stand recovery', () => {
     const kill = createGate()
     const killStarted = createGate()
     const commands: string[] = []
+    let killed = false
     const stack = new OwnStack('test', async (args, _stdin, options) => {
       if (args.at(-1) === '/proc/net/dev') {
         if (options?.signal === undefined) return formatTraffic(10)
@@ -85,8 +86,9 @@ describe('stand recovery', () => {
         return formatStoppedSample(32)
       }
       commands.push(command)
-      if (args[0] === 'ps') return 'bucket'
+      if (args[0] === 'ps') return killed ? '' : 'bucket'
       if (command === 'kill bucket') {
+        killed = true
         killStarted.open()
         await kill.opened
       }
@@ -103,39 +105,65 @@ describe('stand recovery', () => {
     expect(commands).toEqual(interruption)
     kill.open()
     await recovery
-    expect(commands).toEqual([...interruption, 'start bucket sync', 'exec -T sync /numen-sync healthcheck'])
+    expect(commands).toEqual([...interruption, 'ps --status running --quiet bucket', 'start bucket sync', 'exec -T sync /numen-sync healthcheck'])
+  })
+
+  it('starts the bucket again only after the killed bucket has exited', async () => {
+    const commands: string[] = []
+    let runningAfterKill = -1
+    const stack = new OwnStack('test', async (args, _stdin, options) => {
+      if (args.at(-1) === '/proc/net/dev') return formatTraffic(options?.signal === undefined ? 10 : 30)
+      if (args[3] === 'sh') return formatStoppedSample(32)
+      const command = args.join(' ')
+      commands.push(command)
+      if (command === 'kill bucket') runningAfterKill = 2
+      if (args[0] !== 'ps') return ''
+      if (runningAfterKill < 0) return 'bucket'
+      return runningAfterKill-- > 0 ? 'bucket' : ''
+    })
+
+    stack.bucketTransfer.breakAfter('file', 'received', 20)
+    await stack.bucketTransfer.recordFile('file', 100)
+    await stack.startServer()
+
+    const ps = 'ps --status running --quiet bucket'
+    expect(commands).toEqual(['kill -s SIGSTOP bucket', ps, 'kill bucket', ps, ps, ps, 'start bucket sync', 'exec -T sync /numen-sync healthcheck'])
   })
 
   it('fails when the upload reaches its full size before the bucket stops', async () => {
     const commands: string[] = []
+    let killed = false
     const stack = new OwnStack('test', async (args, _stdin, options) => {
       if (args.at(-1) === '/proc/net/dev') return formatTraffic(options?.signal === undefined ? 10 : 31)
       if (args[3] === 'sh') return formatStoppedSample(110)
       commands.push(args.join(' '))
-      return args[0] === 'ps' ? 'bucket' : ''
+      if (args.join(' ') === 'kill bucket') killed = true
+      return args[0] === 'ps' && !killed ? 'bucket' : ''
     })
 
     stack.bucketTransfer.breakAfter('file', 'received', 20)
     await stack.bucketTransfer.recordFile('file', 100)
 
     await expect(stack.startServer()).rejects.toThrow('the full file could have transferred before the bucket stopped')
-    expect(commands).toEqual(['kill -s SIGSTOP bucket', 'ps --status running --quiet bucket', 'kill bucket'])
+    expect(commands).toEqual(['kill -s SIGSTOP bucket', 'ps --status running --quiet bucket', 'kill bucket', 'ps --status running --quiet bucket'])
   })
 
   it('fails when the stopped bucket has queued the rest of the download', async () => {
     const commands: string[] = []
+    let killed = false
     const stack = new OwnStack('test', async (args, _stdin, options) => {
       if (args.at(-1) === '/proc/net/dev') return formatTraffic(0, options?.signal === undefined ? 10 : 36)
       if (args[3] === 'sh') return formatStoppedSample(0, 80, 30)
       commands.push(args.join(' '))
-      return args[0] === 'ps' ? 'bucket' : ''
+      if (args.join(' ') === 'kill bucket') killed = true
+      return args[0] === 'ps' && !killed ? 'bucket' : ''
     })
 
     await stack.bucketTransfer.recordFile('file', 100)
     stack.bucketTransfer.breakAfter('file', 'sent', 20)
 
     await expect(stack.startServer()).rejects.toThrow('the full file could have transferred before the bucket stopped')
-    expect(commands).toEqual(['kill -s SIGSTOP bucket', 'ps --status running --quiet bucket', 'kill bucket'])
+    expect(commands).toEqual(['kill -s SIGSTOP bucket', 'ps --status running --quiet bucket', 'kill bucket', 'ps --status running --quiet bucket'])
   })
 
   it('fails when the whole file transferred before the first interruption probe', async () => {
