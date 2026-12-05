@@ -30,6 +30,7 @@ type ReviewCounts struct {
 // depends on every answer before it.
 type CountReviews struct {
 	logs      ports.LogStores
+	format    ports.CountsFormat
 	Cache     ports.ScheduleStore
 	Report    func(what string, err error)
 	schedules loggedSchedules
@@ -48,13 +49,13 @@ type loggedSchedules interface {
 // are kept, where those answers have left each review card, where one day of
 // review gives way to the next, and what time it is.
 func NewCountReviews(
-	logs ports.LogStores, schedules loggedSchedules, day review.Day, now ports.Clock,
+	logs ports.LogStores, format ports.CountsFormat, schedules loggedSchedules, day review.Day, now ports.Clock,
 ) CountReviews {
-	return CountReviews{logs: logs, Cache: nil, Report: nil, schedules: schedules, day: day, now: now}
+	return CountReviews{logs: logs, format: format, Cache: nil, Report: nil, schedules: schedules, day: day, now: now}
 }
 
 func (u CountReviews) Execute(ctx context.Context, v domain.Vault) (ReviewCounts, error) {
-	log := Log{Stores: u.logs, Entropy: nil}
+	log := Log{Stores: u.logs, Entropy: nil, Format: u.format}
 	files, err := log.GetLogFiles(ctx, v)
 	if err != nil {
 		return ReviewCounts{}, err
@@ -230,7 +231,7 @@ func (u CountReviews) readRememberedRuns(ctx context.Context, v domain.Vault) ma
 	if err != nil {
 		return nil
 	}
-	was, err := review.DecodeCounts(raw)
+	was, err := u.format.DecodeCounts(raw)
 	if err != nil || was.V != countedVersion || was.Day != u.day.GetMark() {
 		return nil
 	}
@@ -245,7 +246,7 @@ func (u CountReviews) remember(ctx context.Context, v domain.Vault, now review.C
 	if u.Cache == nil {
 		return
 	}
-	raw, err := review.EncodeCounts(now)
+	raw, err := u.format.EncodeCounts(now)
 	// gomutants:disable-next-line BRANCH_IF reason="Marshaling the counts cache with primitive and map fields cannot fail."
 	if err != nil {
 		return

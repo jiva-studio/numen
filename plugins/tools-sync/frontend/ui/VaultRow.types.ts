@@ -1,4 +1,4 @@
-import type { VaultRowKind } from '../model/vaults'
+import type { VaultRowKind } from '../model/vaultRow'
 
 export interface VaultRowProps {
   name: string
