@@ -2,11 +2,9 @@
 package environment
 
 import (
-	"context"
 	"math"
 	"os"
 	"strconv"
-	"time"
 
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/model"
 )
@@ -47,37 +45,4 @@ func parseThreads(val string) int {
 		return th
 	}
 	return 0
-}
-
-// The variables of the mock model, which automated tests select.
-const (
-	envMockModel    = "NUMEN_TEST_MOCK_ML"
-	envMockLog      = "NUMEN_TEST_MOCK_EMBED_LOG"
-	envMockOpenHold = "NUMEN_TEST_MOCK_OPEN_HOLD_MS"
-)
-
-// IsMockModel returns whether the variables ask for the mock model.
-func (Variables) IsMockModel() bool {
-	return os.Getenv(envMockModel) == "true"
-}
-
-// GetMockLogPath is the file the mock model appends the texts it is given to; it is empty when the
-// variable is not set.
-func (Variables) GetMockLogPath() string {
-	return os.Getenv(envMockLog)
-}
-
-// WaitMockOpenHold waits as long as the variable names, as a model that is still downloading. It
-// ends early with the error of ctx.
-func (Variables) WaitMockOpenHold(ctx context.Context) error {
-	// gomutants:disable-next-line INVERT_LOGICAL,EXPRESSION_REMOVE,CONDITIONALS_BOUNDARY,INTEGER_DECREMENT reason="0ms timeout completes immediately without blocking"
-	held, err := strconv.Atoi(os.Getenv(envMockOpenHold))
-	if err != nil || held <= 0 {
-		return nil
-	}
-	// gomutants:disable-next-line ARITHMETIC_BASE reason="mock hold duration scaling for integration tests"
-	hold, cancel := context.WithTimeout(ctx, time.Duration(held)*time.Millisecond)
-	defer cancel()
-	<-hold.Done()
-	return ctx.Err()
 }

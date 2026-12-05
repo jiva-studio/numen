@@ -17,7 +17,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/engine"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/environment"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/hostmodel"
-	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/mockembedder"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/process"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/profilefiles"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/sourcehealth"
@@ -42,19 +41,23 @@ func newLocalModelOpener(library *onnx.Library, fetch engine.Fetch, queue host.I
 	}
 }
 
-func newMockEmbedder(logPath string) ports.Embedder {
-	return mockembedder.Embedder{LogPath: logPath}
+// localModel is how the server finds and opens the model of this machine.
+type localModel struct {
+	catalog ports.ModelCatalog
+	open    ports.OpenEmbedder
 }
 
 func newServer(open ports.OpenModels, fetch engine.Fetch, queue host.InferenceQueue, sessions *modelprocess.ModelSessions) *serving.Server {
+	local := chooseLocalModel(localModel{
+		catalog: serving.NewCatalog(profilefiles.GetDefaultDirectory(), environment.Variables{}, console.Report),
+		open:    newLocalModelOpener(onnx.NewLibrary(), fetch, queue, sessions),
+	})
 	return serving.New(serving.Ports{
 		Queue: queue, Machine: process.Process{},
-		Profiles:    profilefiles.GetDefaultDirectory(),
-		Environment: environment.Variables{},
-		OpenLocal:   newLocalModelOpener(onnx.NewLibrary(), fetch, queue, sessions),
-		NewMock:     newMockEmbedder,
-		OpenModels:  open,
-		Report:      console.Report,
+		Catalog:    local.catalog,
+		OpenLocal:  local.open,
+		OpenModels: open,
+		Report:     console.Report,
 	})
 }
 

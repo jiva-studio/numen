@@ -35,10 +35,10 @@ func newAbsentPreferences() *PluginPreferences {
 			pluginSettingDeclarer: settings, configRefresher: settings, PluginConfig: settings,
 			PluginSettings: settings,
 		},
-		ApplySetting:        func(context.Context, string, string, any) error { return nil },
-		Views:               pluginViews{Follow: func(settingsusecase.ChangeSubscriber) settingsusecase.ChangeSubscriber { return nil }},
-		SetStorage:          func(string, string) {},
-		RefreshDependencies: func() {},
+		ApplySetting: func(context.Context, string, string, any) error { return nil },
+		Views:        pluginViews{Follow: func(settingsusecase.ChangeSubscriber) settingsusecase.ChangeSubscriber { return nil }},
+		SetStorage:   func(string, string) {},
+		SetRunMode:   func(string) {},
 	}
 }
 

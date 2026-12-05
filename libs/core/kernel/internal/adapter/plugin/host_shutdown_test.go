@@ -334,9 +334,9 @@ func isListening(ctx context.Context, port int) bool {
 }
 
 func TestStopKillsTheChildrenOfAPlugin(t *testing.T) {
-	host := newHostOfAPluginWritingToStderr(t)
+	host, binary := newHostOfAPluginWritingToStderr(t)
 	childFile := filepath.Join(t.TempDir(), "child")
-	t.Setenv(childFileVariable, childFile)
+	writeHook(t, binary, childFileHook, childFile)
 	if _, err := host.Management.Activation.EnsureActive(t.Context(), "org.example.sample", getTestHolder()); err != nil {
 		t.Fatalf("EnsureActive: %v", err)
 	}

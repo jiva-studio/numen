@@ -20,16 +20,15 @@ type embedderLoader interface {
 	Close() error
 }
 
-// localModel is the embedding model of this machine: the one a profile names, or the stand-in the
-// environment asks for. It resolves the profile, follows the performance profile and keeps the model loaded.
+// localModel is the embedding model of this machine: the one its catalog names. It resolves the profile,
+// follows the performance profile and keeps the model loaded.
 type localModel struct {
-	mu      sync.Mutex
-	queue   host.InferenceQueue
-	machine ports.Machine
-	catalog modelCatalog
-	loader  embedderLoader
-	open    ports.OpenEmbedder
-	isMock  bool
+	mu          sync.Mutex
+	queue       host.InferenceQueue
+	machine     ports.Machine
+	catalog     ports.ModelCatalog
+	loader      embedderLoader
+	open        ports.OpenEmbedder
 	limits      *performance.Limits
 	concurrency int
 }
@@ -44,8 +43,8 @@ type modelSpec struct {
 func newLocalModel(p Ports) *localModel {
 	m := &localModel{
 		mu: sync.Mutex{}, queue: p.Queue, machine: p.Machine,
-		catalog: newCatalog(p.Profiles, p.Environment, p.Report),
-		loader:  nil, open: p.OpenLocal, isMock: false, limits: nil, concurrency: 0,
+		catalog: p.Catalog,
+		loader:  nil, open: p.OpenLocal, limits: nil, concurrency: 0,
 	}
 	m.loader = newModelLoader(&m.mu, loaderPorts[modelSpec]{
 		Open: func(ctx context.Context, start modelSpec) (ports.Embedder, error) {
@@ -54,15 +53,9 @@ func newLocalModel(p Ports) *localModel {
 		Report:       p.Report,
 		NotifyOpened: func(emb ports.Embedder) { m.concurrency = emb.Concurrency() },
 	})
-	m.catalog.reload()
-	if p.Environment.IsMockModel() {
-		m.isMock = true
-		m.open = newMockOpener(p.Environment, p.NewMock)
-		m.concurrency = model.GetMockModel().Concurrency
-		return m
-	}
-	m.catalog.choose("")
-	info, _ := m.catalog.getModel()
+	m.catalog.Reload()
+	m.catalog.Choose("")
+	info, _ := m.catalog.GetModel()
 	m.concurrency = info.Concurrency
 	return m
 }
@@ -71,11 +64,11 @@ func (m *localModel) update(values map[string]string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.applyLimitsLocked(performance.Read(values))
-	m.catalog.reload()
+	m.catalog.Reload()
 	switch {
 	case readSource(values) == SourceConnection:
 		m.loader.ResetLocked()
-	case !m.isMock && m.catalog.choose(values["model"]):
+	case m.catalog.Choose(values["model"]):
 		m.loader.ResetLocked()
 	}
 }
@@ -89,19 +82,13 @@ func (m *localModel) getModel() model.ModelInfo {
 }
 
 func (m *localModel) getError() error {
-	if m.isMock {
-		return nil
-	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.catalog.getError()
+	return m.catalog.GetError()
 }
 
 func (m *localModel) getIdentityLocked() model.ModelInfo {
-	if m.isMock {
-		return model.GetMockModel()
-	}
-	info, _ := m.catalog.getModel()
+	info, _ := m.catalog.GetModel()
 	return info
 }
 
@@ -110,10 +97,7 @@ func (m *localModel) getEmbedder(ctx context.Context) (ports.Embedder, error) {
 }
 
 func (m *localModel) getSpecLocked() modelSpec {
-	info, local := m.catalog.getModel()
-	if m.isMock {
-		info = model.GetMockModel()
-	}
+	info, local := m.catalog.GetModel()
 	run := getRun(m.limits)
 	if local.Threads == 0 {
 		local.Threads = run.Threads
@@ -136,9 +120,6 @@ func (m *localModel) applyLimitsLocked(next performance.Limits) {
 	before := getRun(m.limits)
 	m.limits = &next
 	run := getRun(m.limits)
-	if m.isMock {
-		return
-	}
 	m.machine.SetMaxProcs(run.Threads)
 	if before != run {
 		m.loader.ResetLocked()

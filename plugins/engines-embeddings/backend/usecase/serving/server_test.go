@@ -130,9 +130,8 @@ func TestEmbeddingServerDefaultModelIsPinned(t *testing.T) {
 	}
 }
 
-func TestTheMockEmbedderServesWhereTheEnvironmentAsksForIt(t *testing.T) {
-	t.Setenv("NUMEN_TEST_MOCK_ML", "true")
-	srv := newEmbeddingServer()
+func TestTheMockEmbedderServesWhereTheCompositionRootBindsIt(t *testing.T) {
+	srv := newServerWith(withMock(""))
 
 	served, err := srv.GetModelInfo(t.Context())
 	if err != nil {
@@ -200,8 +199,7 @@ func TestTheEmbedderOpensWithTheProfileOfTheLocalModel(t *testing.T) {
 }
 
 func TestTheMockModelReportsNoFloorHint(t *testing.T) {
-	t.Setenv("NUMEN_TEST_MOCK_ML", "true")
-	srv := newEmbeddingServer()
+	srv := newServerWith(withMock(""))
 	if initial := getModelInfoOf(t, srv); initial.MinChunkLength != 40 || initial.Name != "mock-embedding" {
 		t.Fatalf("initial mock MinChunkLength = %d, name = %q, want 40 and mock-embedding", initial.MinChunkLength, initial.Name)
 	}

@@ -87,7 +87,7 @@ func InitializePluginRoles(indexPath string, res *Resources, management *PluginM
 	processes.Failures.SetOnFailure(supervision.ReportPluginFailure(record))
 	processes.Failures.SetErrorHandler(windowlogs.ReportError(record, report, "Plugin host failure"))
 	management.ContentTypes.SetContentTypeTable(contenttype.Open())
-	processes.Dependencies.Replace(newDependencyRegistry(processes.Clock, processes.Services.Observe, ""))
+	processes.Dependencies.Replace(newDependencyRegistry(processes.Clock, processes.Services.Observe, processes.Services.GetRunMode(), ""))
 	err := management.Discovery.Discover()
 	windowlogs.RecordError(record, "Plugin discovery failed", err)
 	return err
@@ -129,10 +129,10 @@ func getPluginNames(resolver pluginResolver) func(pluginID string) string {
 }
 
 func newDependencyRegistry(
-	clock machineport.Clock, observe func(manifest.DependencyRequirement, plugindomain.DependencyStatus), defaultDir string,
+	clock machineport.Clock, observe func(manifest.DependencyRequirement, plugindomain.DependencyStatus), runMode, defaultDir string,
 ) supervision.Dependencies {
-	if provision.IsMockML() {
-		return provision.NewObservedRegistry(observe, provision.NewPlaceholderProvisioner(provision.GetPlaceholderDir()))
+	if registry, isMock := newMockRegistry(runMode, observe); isMock {
+		return registry
 	}
 	return provision.NewObservedRegistry(observe, provision.NewFileProvisioner(getModelsConfig(clock, defaultDir)))
 }

@@ -10,21 +10,8 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/ports"
 )
 
-// modelCatalog resolves the local model the settings name from the model profiles.
-type modelCatalog interface {
-	// reload reads the profiles again.
-	reload()
-	// choose resolves the model of name, the one the environment names or the default when name is
-	// empty, and reports whether the model to open changed.
-	choose(name string) (isChanged bool)
-	// getModel returns the model last resolved.
-	getModel() (model.ModelInfo, model.LocalModel)
-	// getError returns the error of the last choice.
-	getError() error
-}
-
-// catalog is the modelCatalog of the profiles on disk, with the overrides of the environment.
-type catalog struct {
+// Catalog is the ports.ModelCatalog of the profiles on disk, with the overrides of the environment.
+type Catalog struct {
 	source      ports.ProfileSource
 	env         ports.Environment
 	report      func(what string, err error)
@@ -36,23 +23,28 @@ type catalog struct {
 	key         string
 }
 
-func newCatalog(source ports.ProfileSource, env ports.Environment, report func(what string, err error)) *catalog {
+// NewCatalog returns the catalog of the profiles the source reads, with the overrides of env. report
+// receives each profile file the source skipped.
+func NewCatalog(source ports.ProfileSource, env ports.Environment, report func(what string, err error)) *Catalog {
 	var none model.ModelInfo
 	var noLocal model.LocalModel
-	return &catalog{
+	return &Catalog{
 		source: source, env: env, report: report, profiles: nil, profilesErr: nil,
 		info: none, local: noLocal, err: nil, key: "",
 	}
 }
 
-func (c *catalog) reload() {
+// Reload reads the profiles again.
+func (c *Catalog) Reload() {
 	// gomutants:disable-next-line STATEMENT_REMOVE reason="embedded shipped profiles json is valid"
 	c.profiles, c.profilesErr = c.source.Load(func(file string, err error) {
 		c.report("embeddings: skipped the model profile "+file, err)
 	})
 }
 
-func (c *catalog) choose(name string) bool {
+// Choose resolves the model of name, the one the environment names or the default when name is empty, and
+// reports whether the model to open changed.
+func (c *Catalog) Choose(name string) bool {
 	info, local, err := c.resolve(name)
 	if c.profilesErr != nil {
 		err = c.profilesErr
@@ -69,15 +61,17 @@ func (c *catalog) choose(name string) bool {
 	return true
 }
 
-func (c *catalog) getModel() (model.ModelInfo, model.LocalModel) {
+// GetModel returns the model last resolved.
+func (c *Catalog) GetModel() (model.ModelInfo, model.LocalModel) {
 	return c.info, c.local
 }
 
-func (c *catalog) getError() error {
+// GetError returns the error of the last choice.
+func (c *Catalog) GetError() error {
 	return c.err
 }
 
-func (c *catalog) resolve(name string) (model.ModelInfo, model.LocalModel, error) {
+func (c *Catalog) resolve(name string) (model.ModelInfo, model.LocalModel, error) {
 	overrides := c.env.GetOverrides()
 	if name == "" {
 		name = overrides.Model
