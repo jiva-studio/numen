@@ -31,9 +31,11 @@ func newServerWith(edits ...func(p *Ports)) *Server {
 }
 
 func getTestPorts(edits ...func(p *Ports)) Ports {
-	p := Ports{
+	var p Ports
+	report := func(what string, err error) { p.Report(what, err) }
+	p = Ports{
 		Queue: hosttest.NewQueue().EnqueueWork, Machine: process.Process{},
-		Catalog: NewCatalog(profilefiles.GetDefaultDirectory(), environment.Variables{}, console.Report),
+		Catalog: NewCatalog(profilefiles.GetDefaultDirectory(), environment.Variables{}, report),
 		OpenLocal: func(context.Context, model.ModelInfo, model.LocalModel) (ports.Embedder, error) {
 			return mockembedder.Embedder{}, nil
 		},

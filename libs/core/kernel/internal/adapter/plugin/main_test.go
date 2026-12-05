@@ -15,22 +15,41 @@ import (
 )
 
 const (
-	stderrLinesVariable = "NUMEN_TEST_STDERR_LINES"
-	childFileVariable   = "NUMEN_TEST_CHILD_FILE"
-	childRoleVariable   = "NUMEN_TEST_CHILD_ROLE"
+	stderrLinesHook   = ".stderr-lines"
+	childFileHook     = ".child-file"
+	childRoleVariable = "NUMEN_TEST_CHILD_ROLE"
 )
 
-// TestMain makes the test binary a plugin when the host starts it with NUMEN_TEST_STDERR_LINES: it writes the
-// value to stderr and exits without a ready line. With NUMEN_TEST_CHILD_FILE it is a plugin that starts a child
+// readHook returns the text of the file the test left beside the binary of the plugin, and whether it left one. The
+// host passes the plugin no variable of a test, so a test tells the plugin what to do through the file.
+func readHook(suffix string) (string, bool) {
+	self, err := os.Executable()
+	if err != nil {
+		return "", false
+	}
+	text, err := os.ReadFile(self + suffix)
+	return string(text), err == nil
+}
+
+// writeHook leaves the text beside the binary of the plugin for readHook.
+func writeHook(t *testing.T, binary, suffix, text string) {
+	t.Helper()
+	if err := os.WriteFile(binary+suffix, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestMain makes the test binary a plugin when a stderrLinesHook file lies beside it: it writes the
+// text to stderr and exits without a ready line. With a childFileHook file it is a plugin that starts a child
 // process, which writes its pid and the port it listens on to that file, and serves Ping until it is killed.
 func TestMain(m *testing.M) {
 	if file, isChild := os.LookupEnv(childRoleVariable); isChild {
 		os.Exit(runListeningChild(file))
 	}
-	if file, isPlugin := os.LookupEnv(childFileVariable); isPlugin {
+	if file, isPlugin := readHook(childFileHook); isPlugin {
 		os.Exit(runPluginWithAChild(file))
 	}
-	if lines, isPlugin := os.LookupEnv(stderrLinesVariable); isPlugin {
+	if lines, isPlugin := readHook(stderrLinesHook); isPlugin {
 		if _, err := fmt.Fprint(os.Stderr, lines); err != nil {
 			os.Exit(2)
 		}
