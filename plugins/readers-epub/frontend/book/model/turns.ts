@@ -85,13 +85,13 @@ const getStep = (flow: Flow, way: 'next' | 'back'): number => (way === 'next' ? 
 
 interface Entrance {
   readonly text: HTMLElement
-  /** Where the text rests once the spread has entered, and how far it starts from there. */
+  readonly rest: number
   readonly step: number
   readonly leaving: LeavingSpread | undefined
   readonly getDuration: (text: HTMLElement) => number
 }
 
-/** The spread comes in from a step away while the one that leaves, if there is one, goes out the other side. */
+function startEntrance({ text, rest, step, leaving, getDuration }: Entrance): void {
   const from = leaving ? Number.parseFloat(leaving.copy.style.translate) || 0 : 0
   const remaining = leaving ? from - leaving.target : 0
   stopTurn(text)
