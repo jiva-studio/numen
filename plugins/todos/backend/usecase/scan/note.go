@@ -4,13 +4,14 @@ import (
 	"context"
 	"crypto/sha256"
 	"errors"
-	"reflect"
+	"slices"
 	"sync"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/todos/backend/index"
 	"github.com/jiva-studio/numen/plugins/todos/backend/ports"
+	"github.com/jiva-studio/numen/plugins/todos/backend/todo"
 )
 
 // maxReads is how many notes are read at once.
@@ -124,7 +125,7 @@ func isSame(a, b index.Entry) bool {
 	if a.IsUnreadable != b.IsUnreadable || len(a.Tasks) != len(b.Tasks) {
 		return false
 	}
-	return len(a.Tasks) == 0 || reflect.DeepEqual(a.Tasks, b.Tasks)
+	return slices.EqualFunc(a.Tasks, b.Tasks, todo.Task.IsSame)
 }
 
 func newEmptyEntry() index.Entry {

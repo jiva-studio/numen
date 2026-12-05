@@ -114,7 +114,7 @@ func newWire(t *testing.T) *wire {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.auto = feed.NewAutomatic(newFollower(requests, feeds, func(string, error) {}), requests.GetShownVaultID, func(what string, err error) { t.Errorf("%s: %v", what, err) })
+	w.auto = feed.NewAutomatic(t.Context(), newFollower(requests, feeds, func(string, error) {}), requests.GetShownVaultID, func(what string, err error) { t.Errorf("%s: %v", what, err) })
 	t.Cleanup(w.auto.Close)
 	w.registry, w.commands = registry, commands
 	return w

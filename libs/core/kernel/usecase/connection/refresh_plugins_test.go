@@ -106,7 +106,7 @@ func TestRefreshPluginsStopsWhenTheContextEnds(t *testing.T) {
 	f.uses.use(work.ID, embeddings())
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	deps := connection.NewDeps(f.repository, f.types, f.keys, f.uses, nil).AddPluginConfiguration(f.configured, f.configured.report)
+	deps := connection.NewDeps(f.repository, f.types, f.keys, f.uses, nil, context.Background()).AddPluginConfiguration(f.configured, f.configured.report)
 
 	err := connection.NewRefreshPlugins(deps).Execute(ctx, work.ID)
 

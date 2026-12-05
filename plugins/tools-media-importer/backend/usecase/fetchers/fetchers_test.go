@@ -18,11 +18,11 @@ const videoAddress = "https://www.youtube.com/watch?v=tidalmill01"
 // The settings name the programs, the captions and how large a copy may be.
 func TestUpdateConfigSetsToolsCaptionsAndTheLargestCopy(t *testing.T) {
 	fMock := newHolder(true)
-	if fMock.GetFetcher() == nil || fMock.GetFetcher().GetDownloadModel(videoAddress).Tool != "mock" {
+	if fMock.GetFetcher() == nil || fMock.GetFetcher().GetDownloadModel(t.Context(), videoAddress).Tool != "mock" {
 		t.Fatalf("mock fetcher = %+v", fMock.GetFetcher())
 	}
 	f := newHolder(false)
-	if f.GetFetcher() == nil || f.GetFetcher().GetDownloadModel(videoAddress).Tool == "mock" {
+	if f.GetFetcher() == nil || f.GetFetcher().GetDownloadModel(t.Context(), videoAddress).Tool == "mock" {
 		t.Fatalf("real fetcher = %+v", f.GetFetcher())
 	}
 	if f.GetSettings().CopyMaxSize != 500<<20 {
@@ -33,7 +33,7 @@ func TestUpdateConfigSetsToolsCaptionsAndTheLargestCopy(t *testing.T) {
 		"ytDlp": "/custom/yt-dlp", "ffmpeg": "/custom/ffmpeg",
 		"captions": " sa, en ,", "automaticCaptions": "false", "copyMaxSizeMb": "20",
 	})
-	if f.GetFetcher() == before || f.GetFetcher() == nil || f.GetFetcher().GetDownloadModel(videoAddress).Tool != "yt-dlp" {
+	if f.GetFetcher() == before || f.GetFetcher() == nil || f.GetFetcher().GetDownloadModel(t.Context(), videoAddress).Tool != "yt-dlp" {
 		t.Error("updateConfig did not reopen current fetcher")
 	}
 	settings := f.GetSettings()

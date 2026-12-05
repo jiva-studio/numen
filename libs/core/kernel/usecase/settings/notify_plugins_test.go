@@ -30,7 +30,7 @@ func TestNotifyPluginsUpdatesTheEnabledFlagLast(t *testing.T) {
 	host := &pluginHost{}
 	signals := 0
 
-	newNotifier(host, func() { signals++ }, nil).Execute([]settingsdomain.Setting{
+	newNotifier(host, func() { signals++ }, nil).Execute(t.Context(), []settingsdomain.Setting{
 		setting(`true`, "org.example.scans", "enabled"),
 		setting(`3`, "org.example.scans", "depth"),
 		setting(`"dark"`, "app", "appearance", "mode"),
@@ -51,7 +51,7 @@ func TestNotifyPluginsFollowsTheProfile(t *testing.T) {
 	var reported []error
 
 	notify := newNotifier(host, nil, func(err error) { reported = append(reported, err) })
-	notify.Execute([]settingsdomain.Setting{
+	notify.Execute(t.Context(), []settingsdomain.Setting{
 		setting(`"high"`, "app", "performance", "profile"),
 	})
 
@@ -76,7 +76,7 @@ func TestNotifyPluginsReportsAnUnreadableProfile(t *testing.T) {
 		Report: func(err error) { reported = append(reported, err) },
 	})
 
-	notify.Execute([]settingsdomain.Setting{setting(`"high"`, "app", "performance", "profile")})
+	notify.Execute(t.Context(), []settingsdomain.Setting{setting(`"high"`, "app", "performance", "profile")})
 
 	if len(host.profiles) != 0 || len(reported) != 1 || !errors.Is(reported[0], unreadable) {
 		t.Errorf("profiles = %v, reported = %v", host.profiles, reported)
@@ -88,6 +88,7 @@ func TestNotifyPluginsReportsAnUnreadableProfile(t *testing.T) {
 func TestApplyToPluginsSubscribesTheHostOnce(t *testing.T) {
 	host := &pluginHost{}
 	hosts := &settings.HostSubscriptions{}
+	key := &settings.HostKey{}
 	var mu sync.Mutex
 	subscriptions := 0
 	stopCalls := make(chan struct{})
@@ -101,13 +102,13 @@ func TestApplyToPluginsSubscribesTheHostOnce(t *testing.T) {
 	file := &memoryFile{}
 	write := settings.NewWriteSettings(settings.NewCheckSettings(jsonCodec{}, declare([]string{"org.example.scans", "depth"}), nil, host), file, refreshRecorder{new([]string)})
 	apply := settings.NewApplyToPlugins(settings.ApplyToPluginsDeps{
-		Codec: jsonCodec{}, Config: host, Write: write, Notify: newNotifier(host, nil, nil), Subscribe: subscribe, Hosts: hosts,
+		Codec: jsonCodec{}, Config: host, Write: write, Notify: newNotifier(host, nil, nil), Subscribe: subscribe, Hosts: hosts, Key: key,
 	})
 
-	apply.Execute(map[string]map[string]any{"org.example.scans": {"depth": 2.0}}, plugin.Performance{Profile: "fast"})
-	apply.Execute(nil, plugin.Performance{Profile: "fast"})
+	apply.Execute(t.Context(), map[string]map[string]any{"org.example.scans": {"depth": 2.0}}, plugin.Performance{Profile: "fast"})
+	apply.Execute(t.Context(), nil, plugin.Performance{Profile: "fast"})
 	feed <- []settingsdomain.Setting{setting(`4`, "org.example.scans", "depth")}
-	hosts.Unsubscribe(host)
+	hosts.Unsubscribe(key)
 
 	<-stopCalls
 	if subscriptions != 1 {
@@ -129,7 +130,7 @@ func TestApplyToPluginsSavesWhatAPluginChanges(t *testing.T) {
 	apply := settings.NewApplyToPlugins(settings.ApplyToPluginsDeps{
 		Codec: jsonCodec{}, Config: host, Write: write, Notify: newNotifier(host, nil, nil), Hosts: &settings.HostSubscriptions{},
 	})
-	apply.Execute(nil, plugin.Performance{Profile: "fast"})
+	apply.Execute(t.Context(), nil, plugin.Performance{Profile: "fast"})
 
 	err := host.persist("org.example.scans", "depth", 5)
 

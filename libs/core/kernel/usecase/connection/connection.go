@@ -36,6 +36,7 @@ type operation struct {
 	keys       pluginport.KeyStore
 	uses       Uses
 	detected   connectionport.DetectedConnections
+	lifetime   context.Context
 	lists      OptionLists
 	gate       *sync.Mutex
 
@@ -74,15 +75,16 @@ type Entry struct {
 type Deps struct{ base operation }
 
 // NewDeps returns the shared parts over the list, the registry of types, the key store, the rows that name a
-// connection and the connections the providers detect, listed after the stored ones. keys is nil on a
+// connection and the connections the providers detect, listed after the stored ones. lifetime lasts as long as the connections are in use: the
+// background work of the use cases derives from it. keys is nil on a
 // machine with no key store; a connection with no secret field value still works there.
 func NewDeps(
 	repository connectionport.Repository, types connectionport.Types, keys pluginport.KeyStore, uses Uses,
-	detected connectionport.DetectedConnections,
+	detected connectionport.DetectedConnections, lifetime context.Context,
 ) Deps {
 	return Deps{base: operation{
 		repository: repository, types: types, keys: keys, uses: uses,
-		detected: detected, lists: noOptionLists{}, gate: &sync.Mutex{},
+		detected: detected, lifetime: lifetime, lists: noOptionLists{}, gate: &sync.Mutex{},
 		configuration: noPluginConfiguration{}, report: func(error) {},
 	}}
 }
@@ -205,7 +207,7 @@ func (o operation) listConnectionsAfterDetection(typeIDs []string) ([]connection
 		}
 	}
 	if len(plugins) > 0 {
-		ctx, cancel := context.WithTimeout(plugindomain.WithBackground(context.Background(), plugindomain.WhoDetection), detectLimit)
+		ctx, cancel := context.WithTimeout(plugindomain.WithBackground(o.lifetime, plugindomain.WhoDetection), detectLimit)
 		defer cancel()
 		for _, pluginID := range plugins {
 			o.detected.Detect(ctx, pluginID)

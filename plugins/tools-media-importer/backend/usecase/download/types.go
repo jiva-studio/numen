@@ -19,7 +19,7 @@ const producerCaptions = "captions"
 // Provider is one source of what is published at an address.
 type Provider interface {
 	CanHandle(address string) bool
-	GetDownloadModel(address string) fetch.Model
+	GetDownloadModel(ctx context.Context, address string) fetch.Model
 	GetMetadata(ctx context.Context, address string) (fetch.Metadata, error)
 	GetText(ctx context.Context, address string, want fetch.PreferredCaptions) (fetch.Text, error)
 }

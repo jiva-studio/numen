@@ -467,7 +467,7 @@ func (t fixedTitles) ListOperationTitles() []manifest.Operation { return t }
 
 func TestListProviderConnectionTypesReturnsTheTitlesOfTheOperations(t *testing.T) {
 	handler := newHandler(newKeys())
-	deps := connections.NewDeps(&memoryRepository{}, getTypes(), newKeys(), fixedUses{}, testsupport.NoDetection{})
+	deps := connections.NewDeps(&memoryRepository{}, getTypes(), newKeys(), fixedUses{}, testsupport.NoDetection{}, context.Background())
 	handler.connections.ListTypes = connections.NewListTypes(deps, fixedTitles{
 		{Name: "llm.complete", Title: "complete text"}, {Name: "acp.task", Title: "run agent tasks"},
 	})

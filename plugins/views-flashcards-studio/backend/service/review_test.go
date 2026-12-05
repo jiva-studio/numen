@@ -56,7 +56,7 @@ func newAPIOn(tb testing.TB, notes ...map[string]string) (*API, []domain.Vault, 
 		target = append(target, installation.Add(tb, one))
 	}
 	backend := New(Config{GetVault: vaulttest.NewVaults(installation.Host), Store: vaulttest.NewFolders(installation.Host), Now: vaulttest.NewClock()})
-	if backend.getFlashConfig().Day != (review.Day{Starts: 0, In: nil}) {
+	if backend.getFlashConfig().Day != (review.Day{Starts: 0, In: time.Local}) {
 		tb.Fatalf("unexpected default day: %+v", backend.getFlashConfig().Day)
 	}
 	return backend.newReviewHandler(), target, installation

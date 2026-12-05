@@ -91,6 +91,7 @@ func TestAutomaticHandleEventAndUpdateSettings(t *testing.T) {
 		func(_ string, err error) { s.reported = append(s.reported, err) },
 	)
 	auto := feed.NewAutomatic(
+		t.Context(),
 		s.follower,
 		func(context.Context) (domain.VaultID, error) {
 			return "Physics", nil
@@ -128,6 +129,7 @@ func TestAutomaticHandleEventAndUpdateSettings(t *testing.T) {
 	// New instance to test HandleEvent while on.
 	s2 := newScene(t)
 	auto2 := feed.NewAutomatic(
+		t.Context(),
 		s2.follower,
 		func(context.Context) (domain.VaultID, error) { return "", errors.New("no shown vault") },
 		func(_ string, err error) { s2.reported = append(s2.reported, err) },
@@ -156,6 +158,7 @@ func TestAutomaticReportsBackgroundErrorAndCancelsOnClose(t *testing.T) {
 			func(string, error) {},
 		)
 		auto := feed.NewAutomatic(
+			t.Context(),
 			follower,
 			func(context.Context) (domain.VaultID, error) { return "Physics", nil },
 			func(_ string, err error) { reported <- err },
@@ -174,6 +177,7 @@ func TestAutomaticReportsBackgroundErrorAndCancelsOnClose(t *testing.T) {
 		entered := make(chan struct{})
 		canceled := make(chan struct{})
 		auto := feed.NewAutomatic(
+			t.Context(),
 			s.follower,
 			func(ctx context.Context) (domain.VaultID, error) {
 				close(entered)

@@ -47,8 +47,8 @@ func NewNotifyPlugins(deps NotifyPluginsDeps) *NotifyPlugins {
 
 // Execute gives the plugins a batch of changed settings: their own settings and the
 // performance profile. A failure is reported and the rest of the batch is still given.
-func (u *NotifyPlugins) Execute(batch []settingsdomain.Setting) {
-	u.updatePluginSettings(batch)
+func (u *NotifyPlugins) Execute(ctx context.Context, batch []settingsdomain.Setting) {
+	u.updatePluginSettings(ctx, batch)
 	defer u.signal()
 	for _, one := range batch {
 		if len(one.Path) != 3 || one.Path[0] != settingsdomain.AppOwner || one.Path[1] != "performance" {
@@ -59,12 +59,12 @@ func (u *NotifyPlugins) Execute(batch []settingsdomain.Setting) {
 			u.report(fmt.Errorf("read performance settings: %w", err))
 			return
 		}
-		u.config.SetPerformance(context.Background(), performance)
+		u.config.SetPerformance(ctx, performance)
 		return
 	}
 }
 
-func (u *NotifyPlugins) updatePluginSettings(entries []settingsdomain.Setting) {
+func (u *NotifyPlugins) updatePluginSettings(ctx context.Context, entries []settingsdomain.Setting) {
 	// The enabled entries go last: enabling a plugin generates the values of its settings that hold
 	// none, and a value in the same batch is in memory by then.
 	isEnabledEntry := func(one settingsdomain.Setting) bool {
@@ -82,7 +82,7 @@ func (u *NotifyPlugins) updatePluginSettings(entries []settingsdomain.Setting) {
 		if err != nil {
 			continue
 		}
-		if err := u.apply(context.Background(), one.Path[0], one.Path[1], value); err != nil {
+		if err := u.apply(ctx, one.Path[0], one.Path[1], value); err != nil {
 			u.report(fmt.Errorf("update plugin setting %s: %w", strings.Join(one.Path, "."), err))
 		}
 	}

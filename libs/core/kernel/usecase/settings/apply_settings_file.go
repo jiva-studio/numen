@@ -1,6 +1,8 @@
 package settings
 
 import (
+	"context"
+
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
@@ -32,13 +34,13 @@ func NewApplySettingsFile(file HostSettingsReader, resolve *ResolveCompute, appl
 }
 
 // Execute applies the file. A file that cannot be read applies nothing and returns the error.
-func (u *ApplySettingsFile) Execute() (AppliedSettings, error) {
+func (u *ApplySettingsFile) Execute(ctx context.Context) (AppliedSettings, error) {
 	read, err := u.file.ReadHostSettings()
 	if err != nil {
 		return AppliedSettings{}, err
 	}
 	compute := u.resolve.Execute(read.Profile)
-	u.apply.Execute(read.Plugins, getPluginPerformance(compute, read.Device))
+	u.apply.Execute(ctx, read.Plugins, getPluginPerformance(compute, read.Device))
 	return AppliedSettings{Compute: compute, Notices: read.Notices}, nil
 }
 

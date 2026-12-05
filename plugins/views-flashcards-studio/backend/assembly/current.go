@@ -22,6 +22,7 @@ type UseCases[P any] struct {
 type Current[P any] struct {
 	createUseCases func(day review.Day) *UseCases[P]
 	active         atomic.Pointer[UseCases[P]]
+	zone           *time.Location
 }
 
 // NewCurrent builds the review use cases from the config, the formats of the logs and the caches, and the presets newPresets makes, and
@@ -33,7 +34,7 @@ func NewCurrent[P any](cfg Config, schedulesFormat ports.SchedulesFormat, counts
 		reviews, schedules, counts := NewUseCases(next, schedulesFormat, countsFormat, newPresets)
 		return &UseCases[P]{Reviews: reviews, Schedules: schedules, Counts: counts, Day: day}
 	}
-	c := &Current[P]{createUseCases: createUseCases, active: atomic.Pointer[UseCases[P]]{}}
+	c := &Current[P]{createUseCases: createUseCases, active: atomic.Pointer[UseCases[P]]{}, zone: cfg.Day.In}
 	c.active.Store(createUseCases(cfg.Day))
 	return c
 }
@@ -43,5 +44,5 @@ func (c *Current[P]) Get() *UseCases[P] { return c.active.Load() }
 
 // SetDayStart builds the review use cases again with the time past midnight at which a day of review begins.
 func (c *Current[P]) SetDayStart(starts time.Duration) {
-	c.active.Store(c.createUseCases(review.Day{Starts: starts, In: nil}))
+	c.active.Store(c.createUseCases(review.Day{Starts: starts, In: c.zone}))
 }

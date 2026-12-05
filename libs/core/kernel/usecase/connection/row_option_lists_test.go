@@ -95,7 +95,7 @@ func (s *optionsSetup) restart() *connection.Options {
 func (s *optionsSetup) openOver(source connectionport.ProviderSource) *connection.Options {
 	return connection.NewOptions(connection.OptionsDeps{
 		Resolve: s.world.Resolve, ReadSecrets: s.world.ReadSecrets, Source: source, Running: s.running,
-		Lists: connection.NewLists(s.files, s.configs), Grants: s.grants.getGrantRevision,
+		Lists: connection.NewLists(s.files, s.configs), Grants: s.grants.getGrantRevision, Lifetime: context.Background(),
 	})
 }
 

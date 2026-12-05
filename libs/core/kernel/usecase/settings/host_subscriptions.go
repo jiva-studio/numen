@@ -1,14 +1,17 @@
 package settings
 
 import (
-	"reflect"
+	"context"
 	"sync"
 
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 )
 
-// HostSubscriptions keeps the delivery of setting changes to the plugin hosts, one per host. A
-// host is identified by the pointer the capabilities that reach it are built from.
+// HostKey identifies one plugin host to HostSubscriptions. The container makes one per host and hands the
+// same pointer to everything that subscribes or unsubscribes it.
+type HostKey struct{ _ byte }
+
+// HostSubscriptions keeps the delivery of setting changes to the plugin hosts, one per host key.
 type HostSubscriptions struct {
 	hosts sync.Map
 }
@@ -20,17 +23,13 @@ type hostSubscription struct {
 	ended       chan struct{}
 }
 
-func isKeyed(host any) bool {
-	return host != nil && reflect.TypeOf(host).Comparable()
-}
-
-// Subscribe delivers each batch of setting changes to deliver, once per host. A host that is
-// already subscribed is left as it is.
+// Subscribe delivers each batch of setting changes to deliver with ctx, once per host. A host that is
+// already subscribed is left as it is. A nil host key is never remembered, so each call subscribes anew.
 func (s *HostSubscriptions) Subscribe(
-	host any, subscribe ChangeSubscriber, deliver func([]settingsdomain.Setting),
+	ctx context.Context, host *HostKey, subscribe ChangeSubscriber, deliver func(context.Context, []settingsdomain.Setting),
 ) {
 	var one *hostSubscription
-	if isKeyed(host) {
+	if host != nil {
 		one = &hostSubscription{}
 		one.mu.Lock()
 		defer one.mu.Unlock()
@@ -43,7 +42,7 @@ func (s *HostSubscriptions) Subscribe(
 	go func() {
 		defer close(ended)
 		for batch := range changes {
-			deliver(batch)
+			deliver(ctx, batch)
 		}
 	}()
 	if one != nil {
@@ -53,8 +52,8 @@ func (s *HostSubscriptions) Subscribe(
 
 // Unsubscribe ends the delivery to the host and returns after the batch being delivered has been
 // handled.
-func (s *HostSubscriptions) Unsubscribe(host any) {
-	if !isKeyed(host) {
+func (s *HostSubscriptions) Unsubscribe(host *HostKey) {
+	if host == nil {
 		return
 	}
 	found, isSubscribed := s.hosts.LoadAndDelete(host)

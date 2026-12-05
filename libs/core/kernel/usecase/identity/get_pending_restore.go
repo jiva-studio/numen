@@ -15,8 +15,8 @@ func NewGetPendingRestore(d Deps) *GetPendingRestore {
 }
 
 // Execute returns the public keys of the pending restore, or a value with IsPending false.
-func (u *GetPendingRestore) Execute(context.Context) (identitydomain.PendingRestore, error) {
-	store, release := u.restores.hold()
+func (u *GetPendingRestore) Execute(ctx context.Context) (identitydomain.PendingRestore, error) {
+	store, release := u.restores.hold(ctx)
 	defer release()
 	restore := store.current
 	if restore == nil || restore.refusal != nil {

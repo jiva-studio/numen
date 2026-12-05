@@ -4,9 +4,9 @@
 package exposetools
 
 import (
+	"bytes"
 	"context"
 	"fmt"
-	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -133,7 +133,7 @@ func readDeclarations(listing tools.ToolList) (map[string]*tools.ToolInfo, []str
 
 func (a *Aggregator) updateTools(declared map[string]*tools.ToolInfo) {
 	for name, tool := range declared {
-		if previous, isRegistered := a.registered[name]; isRegistered && reflect.DeepEqual(previous, tool) {
+		if previous, isRegistered := a.registered[name]; isRegistered && isSameTool(previous, tool) {
 			continue
 		}
 		a.registry.Add(tool, func(callCtx context.Context, args []byte) (*tools.CallResponse, error) {
@@ -172,4 +172,14 @@ func (a *Aggregator) ExecuteTool(ctx context.Context, name string, args []byte) 
 		return nil, fmt.Errorf("call host tool %s: %w", name, err)
 	}
 	return res, nil
+}
+
+// isSameTool reports whether two listings of a tool hold the same fields.
+func isSameTool(a, b *tools.ToolInfo) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.Name == b.Name && a.Title == b.Title && a.Description == b.Description && a.Effect == b.Effect &&
+		bytes.Equal(a.InputSchema, b.InputSchema) && bytes.Equal(a.OutputSchema, b.OutputSchema) &&
+		slices.Equal(a.Instructions, b.Instructions) && slices.Equal(a.Requires, b.Requires)
 }

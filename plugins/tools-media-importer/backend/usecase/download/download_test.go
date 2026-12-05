@@ -182,7 +182,7 @@ func TestPagesProviderGetsTheArticleText(t *testing.T) {
 	if y.probeTimeout != 2*time.Minute {
 		t.Errorf("probeTimeout = %v, want 2m", y.probeTimeout)
 	}
-	if got := y.GetDownloadModel("https://youtu.be/abc").Version; got != "2025.01.01" {
+	if got := y.GetDownloadModel(t.Context(), "https://youtu.be/abc").Version; got != "2025.01.01" {
 		t.Errorf("ytDLP version = %q, want 2025.01.01", got)
 	}
 	text, err := pages.GetText(t.Context(), "https://example.com/post", fetch.PreferredCaptions{})

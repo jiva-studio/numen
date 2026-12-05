@@ -1,6 +1,7 @@
 package connection_test
 
 import (
+	"context"
 	"reflect"
 	"testing"
 
@@ -57,7 +58,7 @@ func listGrantedRows(t *testing.T, setting connectiondomain.RowSetting, grants [
 		agentType("org.example.retired", "owl", false, taskOp),
 		agentType(numenAgentID, "numen", true, taskOp, "llm.models"),
 	}}
-	deps := connection.NewDeps(repository, types, &memoryKeys{values: map[string]string{}}, &memoryUses{grants: grants}, testsupport.NoDetection{})
+	deps := connection.NewDeps(repository, types, &memoryKeys{values: map[string]string{}}, &memoryUses{grants: grants}, testsupport.NoDetection{}, context.Background())
 	rows, err := connection.NewListRows(deps, fixedRowSettings{setting: setting}).Execute(pluginID, operation)
 	if err != nil {
 		t.Fatal(err)

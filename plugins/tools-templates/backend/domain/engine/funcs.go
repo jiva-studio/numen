@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"reflect"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -203,15 +202,29 @@ func selectFallback(replacement, value any) any {
 }
 
 func isEmpty(value any) bool {
-	if value == nil {
+	switch typed := value.(type) {
+	case nil:
 		return true
-	}
-	reflected := reflect.ValueOf(value)
-	switch reflected.Kind() {
-	case reflect.String, reflect.Slice, reflect.Map, reflect.Array:
-		return reflected.Len() == 0
+	case string:
+		return typed == ""
+	case bool:
+		return !typed
+	case int:
+		return typed == 0
+	case float64:
+		return typed == 0
+	case time.Time:
+		return typed.IsZero()
+	case []string:
+		return len(typed) == 0
+	case []any:
+		return len(typed) == 0
+	case map[string]string:
+		return len(typed) == 0
+	case map[string]any:
+		return len(typed) == 0
 	default:
-		return reflected.IsZero()
+		return false
 	}
 }
 
@@ -237,15 +250,21 @@ func replace(old, replacement, text string) (string, error) {
 }
 
 func join(separator string, items any) (string, error) {
-	reflected := reflect.ValueOf(items)
-	if reflected.Kind() != reflect.Slice {
+	var parts []string
+	switch typed := items.(type) {
+	case []string:
+		parts = typed
+	case []any:
+		parts = make([]string, len(typed))
+		for i, item := range typed {
+			parts[i] = fmt.Sprint(item)
+		}
+	default:
 		return fmt.Sprint(items), nil
 	}
-	parts := make([]string, reflected.Len())
 	size := max(len(parts)-1, 0) * len(separator)
-	for i := range parts {
-		parts[i] = fmt.Sprint(reflected.Index(i).Interface())
-		if size += len(parts[i]); size > MaxOutput {
+	for _, part := range parts {
+		if size += len(part); size > MaxOutput {
 			return "", ErrOutputTooLarge
 		}
 	}

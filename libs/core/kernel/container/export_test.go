@@ -132,7 +132,7 @@ func embedderReady(c TestInstallation) bool {
 }
 
 func notifyHost(c TestInstallation, batch []settingsdomain.Setting) {
-	notifyPlugins(c.buildSettingsWiring(), c.Preferences).Execute(batch)
+	notifyPlugins(c.buildSettingsWiring(), c.Preferences).Execute(context.Background(), batch)
 }
 
 func settingsGetSettingsAt(c settingswiring.Parts, path string) (settingsadapter.File, error) {
@@ -165,7 +165,7 @@ func GetSettingsWriter(c TestInstallation) func(entries []settingsdomain.Setting
 
 // UnsubscribeHost stops the settings subscription of the plugin host before a test ends.
 func UnsubscribeHost(c TestInstallation) {
-	c.Resources.subscriptions.Hosts.Unsubscribe(c.Preferences.Configuration)
+	c.Resources.subscriptions.Hosts.Unsubscribe(&c.Preferences.SettingsHost)
 }
 
 func VaultReaders(c TestInstallation) vaultport.VaultReaders {

@@ -270,7 +270,7 @@ type stubFetcher struct {
 
 func (f *stubFetcher) CanCopy(string) bool { return f.canCopy }
 
-func (f *stubFetcher) GetDownloadModel(string) fetch.Model {
+func (f *stubFetcher) GetDownloadModel(context.Context, string) fetch.Model {
 	return fetch.Model{Tool: "tool", Version: "v2", Producer: "captions"}
 }
 

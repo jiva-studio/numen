@@ -31,7 +31,7 @@ func getMockCues() []fetch.Cue {
 
 func (mockVideo) CanHandle(address string) bool { return isVideoSite(address) }
 
-func (mockVideo) GetDownloadModel(string) fetch.Model {
+func (mockVideo) GetDownloadModel(context.Context, string) fetch.Model {
 	return fetch.Model{Tool: "mock", Version: "", Producer: producerCaptions}
 }
 

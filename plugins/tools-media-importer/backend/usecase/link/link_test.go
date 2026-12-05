@@ -50,7 +50,7 @@ type sites struct {
 
 func (s *sites) CanCopy(address string) bool { return address == videoAddress }
 
-func (s *sites) GetDownloadModel(string) fetch.Model {
+func (s *sites) GetDownloadModel(context.Context, string) fetch.Model {
 	return fetch.Model{Tool: "sites", Version: "1"}
 }
 

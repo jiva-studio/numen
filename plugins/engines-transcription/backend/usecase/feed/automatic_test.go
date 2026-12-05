@@ -20,6 +20,7 @@ func TestAutomaticHandleEventAndSettings(t *testing.T) {
 	var reports []error
 	shownCh := make(chan struct{}, 2)
 	auto := feed.NewAutomatic(
+		t.Context(),
 		s.follower,
 		func(_ context.Context) (domain.VaultID, error) {
 			shownCh <- struct{}{}
@@ -76,6 +77,7 @@ func TestAutomaticUpdateSettingsErrorsAndClose(t *testing.T) {
 	s1 := newScene(t)
 	reportedCh := make(chan error, 1)
 	auto1 := feed.NewAutomatic(
+		t.Context(),
 		s1.follower,
 		func(_ context.Context) (domain.VaultID, error) {
 			return "", errors.New("no vault")
@@ -100,6 +102,7 @@ func TestAutomaticUpdateSettingsErrorsAndClose(t *testing.T) {
 		func(_ string, _ error) {},
 	)
 	auto2 := feed.NewAutomatic(
+		t.Context(),
 		failFollower,
 		func(_ context.Context) (domain.VaultID, error) { return "v1", nil },
 		func(_ string, err error) { reportedCh <- err },
@@ -115,6 +118,7 @@ func TestAutomaticUpdateSettingsErrorsAndClose(t *testing.T) {
 	entered := make(chan struct{})
 	canceled := make(chan error, 1)
 	auto3 := feed.NewAutomatic(
+		t.Context(),
 		s1.follower,
 		func(ctx context.Context) (domain.VaultID, error) {
 			close(entered)

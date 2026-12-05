@@ -202,7 +202,7 @@ func TestListRowsDiscoversTheDetectedConnectionsAfterTheStoredOnes(t *testing.T)
 		detectingType("org.example.gone", "wren", false),
 	}}
 	detection := &answeredDetection{}
-	deps := connection.NewDeps(repository, types, &memoryKeys{values: map[string]string{}}, &memoryUses{}, detection)
+	deps := connection.NewDeps(repository, types, &memoryKeys{values: map[string]string{}}, &memoryUses{}, detection, context.Background())
 
 	rows, err := connection.NewListRows(deps, fixedRowSettings{setting: connectiondomain.RowSetting{IsDiscovering: true}}).Execute(chatPluginID, taskOp)
 	if err != nil {
@@ -227,7 +227,7 @@ func listDetectedOnlyRows(t *testing.T, chosen []connectiondomain.Row) []connect
 		agentType(agentsPluginID, "heron", true, taskOp),
 		detectingType(agentsPluginID, "kite", true),
 	}}
-	deps := connection.NewDeps(repository, types, &memoryKeys{values: map[string]string{}}, &memoryUses{}, &answeredDetection{})
+	deps := connection.NewDeps(repository, types, &memoryKeys{values: map[string]string{}}, &memoryUses{}, &answeredDetection{}, context.Background())
 	setting := connectiondomain.RowSetting{Rows: chosen, IsDetectedOnly: true}
 
 	rows, err := connection.NewListRows(deps, fixedRowSettings{setting: setting}).Execute(chatPluginID, taskOp)

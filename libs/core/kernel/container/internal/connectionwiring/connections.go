@@ -3,6 +3,7 @@ package connectionwiring
 
 import (
 	"cmp"
+	"context"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/none"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
@@ -58,7 +59,7 @@ func OpenConnectionDeps(plugins Plugins, settingsDeps settingswiring.Parts, vaul
 		return connection.Deps{}, false
 	}
 	deps := connection.NewDeps(openConnectionRepository(settingsDeps), settingsDeps.ConnectionTypes, plugins.Keys,
-		OpenConnectionRows(plugins, settingsDeps, vaultDeps), openDetection(plugins, settingsDeps, vaultDeps))
+		OpenConnectionRows(plugins, settingsDeps, vaultDeps), openDetection(plugins, settingsDeps, vaultDeps), context.Background())
 	deps = deps.AddPluginConfiguration(plugins.Configuration, settingsDeps.HandleError)
 	if options := openRowOptions(plugins, deps); options != nil {
 		deps = deps.AddOptionLists(options)
@@ -148,7 +149,7 @@ func openRowOptions(plugins Plugins, deps connection.Deps) *connection.Options {
 		Resolve: connection.NewResolve(deps).Execute, ReadSecrets: connection.NewReadSecrets(deps).Execute,
 		Source: providerbridge.NewQuestionSource(plugins.Activator), Running: plugins.RunningProviders,
 		Lists: plugins.RowOptions, Titles: plugins.OperationTitles,
-		Grants: connection.NewGetGrantRevision(deps).Execute,
+		Grants: connection.NewGetGrantRevision(deps).Execute, Lifetime: context.Background(),
 	})
 }
 

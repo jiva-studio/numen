@@ -57,6 +57,8 @@ type OptionsDeps struct {
 	Lists       *Lists
 	Titles      OperationTitles
 	Grants      GrantRevision
+	// Lifetime lasts as long as the options are in use: the refreshes in the background derive from it.
+	Lifetime context.Context
 }
 
 // Options lists the values a row field of a connection can take. A listing is kept in the lists and
@@ -128,7 +130,7 @@ func (o *Options) RefreshOptions(
 // keeps. A failure keeps nothing.
 func (o *Options) RefreshConnection(connectionID string) {
 	go func() {
-		ctx, cancel := context.WithTimeout(plugin.WithBackground(context.Background(), plugin.WhoConnections), RefreshLimit)
+		ctx, cancel := context.WithTimeout(plugin.WithBackground(o.deps.Lifetime, plugin.WhoConnections), RefreshLimit)
 		defer cancel()
 		o.refreshKept(ctx, connectionID, o.deps.Source.OpenProvider, true)
 	}()
@@ -151,7 +153,7 @@ func (o *Options) RefreshRunning(connectionID string) {
 	}
 	go func() {
 		defer o.deps.Lists.end(connectionID)
-		ctx, cancel := context.WithTimeout(plugin.WithBackground(context.Background(), plugin.WhoConnections), RefreshLimit)
+		ctx, cancel := context.WithTimeout(plugin.WithBackground(o.deps.Lifetime, plugin.WhoConnections), RefreshLimit)
 		defer cancel()
 		openRunning := func(ctx context.Context, pluginID string) (connectionport.Provider, func(), error) {
 			provider, release, isRunning := o.deps.Running.OpenRunningProvider(ctx, pluginID)

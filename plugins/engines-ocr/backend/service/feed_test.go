@@ -16,7 +16,7 @@ func (s *toolFixture) newAutomatic(t *testing.T) *feed.Automatic {
 	follower := newFollower(s.launcher, func(id domain.VaultID) feed.Vault {
 		return feed.Vault{Feed: s.vault.With(id), Store: s.vault.Store().With(id), Pending: pendingjson.Codec{}}
 	}, nil)
-	auto := feed.NewAutomatic(follower, s.launcher.GetShownVaultID, func(what string, err error) { t.Errorf("%s: %v", what, err) })
+	auto := feed.NewAutomatic(t.Context(), follower, s.launcher.GetShownVaultID, func(what string, err error) { t.Errorf("%s: %v", what, err) })
 	t.Cleanup(auto.Close)
 	return auto
 }

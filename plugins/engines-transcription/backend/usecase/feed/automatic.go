@@ -20,16 +20,18 @@ type Automatic struct {
 	getShownVault func(ctx context.Context) (domain.VaultID, error)
 	report        func(what string, err error)
 	isOn          atomic.Bool
-	closing       chan struct{}
+	lifetime      context.Context
+	stop          context.CancelFunc
 	wg            sync.WaitGroup
 }
 
 // NewAutomatic returns the automatic runs of the follower, over the vault shown reads when the setting
-// turns on. report receives the failures of the background work.
+// turns on. report receives the failures of the background work. The background work ends when ctx ends or Close is called.
 func NewAutomatic(
-	follower *Follower, shown func(ctx context.Context) (domain.VaultID, error), report func(what string, err error),
+	ctx context.Context, follower *Follower, shown func(ctx context.Context) (domain.VaultID, error), report func(what string, err error),
 ) *Automatic {
-	return &Automatic{follower: follower, getShownVault: shown, report: report, isOn: atomic.Bool{}, closing: make(chan struct{}), wg: sync.WaitGroup{}}
+	lifetime, stop := context.WithCancel(ctx)
+	return &Automatic{follower: follower, getShownVault: shown, report: report, isOn: atomic.Bool{}, lifetime: lifetime, stop: stop, wg: sync.WaitGroup{}}
 }
 
 // UpdateSettings reads SettingAutomatic from values, and follows the feed of the shown vault in the
@@ -40,8 +42,7 @@ func (a *Automatic) UpdateSettings(values map[string]string) {
 		return
 	}
 	a.wg.Go(func() {
-		ctx, cancel := a.withClosing()
-		defer cancel()
+		ctx := a.lifetime
 		vault, err := a.getShownVault(ctx)
 		if err != nil {
 			return
@@ -62,20 +63,8 @@ func (a *Automatic) HandleEvent(ctx context.Context, event string) error {
 	return a.follower.Execute(ctx, vault)
 }
 
-func (a *Automatic) withClosing() (context.Context, context.CancelFunc) {
-	ctx, cancel := context.WithCancel(context.Background())
-	go func() {
-		select {
-		case <-a.closing:
-			cancel()
-		case <-ctx.Done():
-		}
-	}()
-	return ctx, cancel
-}
-
 // Close stops the background work and waits for it to end.
 func (a *Automatic) Close() {
-	close(a.closing)
+	a.stop()
 	a.wg.Wait()
 }

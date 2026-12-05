@@ -24,14 +24,14 @@ type restoreHold interface {
 	replace(next *pendingRestore)
 	discard(ctx context.Context) error
 	attach(keys pluginport.KeyStore)
-	hold() (*pendingStore, func())
+	hold(ctx context.Context) (*pendingStore, func())
 }
 
 // restoreReader reads the restore that waits for the account chain of a sync plugin; read and readRefusal take the lock of the
 // store themselves.
 type restoreReader interface {
-	read() *pendingRestore
-	readRefusal() error
+	read(ctx context.Context) *pendingRestore
+	readRefusal(ctx context.Context) error
 }
 
 // pendingStore keeps the one restore that waits for the account chain of a sync plugin. The key store holds it too, so that a restart of
@@ -54,17 +54,17 @@ func (s *pendingStore) attach(keys pluginport.KeyStore) {
 	}
 }
 
-func (s *pendingStore) hold() (*pendingStore, func()) {
+func (s *pendingStore) hold(ctx context.Context) (*pendingStore, func()) {
 	s.mu.Lock()
-	s.loadFromKeyStore()
+	s.loadFromKeyStore(ctx)
 	return s, s.mu.Unlock
 }
 
-func (s *pendingStore) loadFromKeyStore() {
+func (s *pendingStore) loadFromKeyStore(ctx context.Context) {
 	if s.keys == nil || s.loaded {
 		return
 	}
-	value, err := s.keys.GetKey(context.Background(), pendingRestoreKeyName)
+	value, err := s.keys.GetKey(ctx, pendingRestoreKeyName)
 	if isNoKey(err) {
 		s.loaded = true
 		return
@@ -78,7 +78,7 @@ func (s *pendingStore) loadFromKeyStore() {
 		s.signal.notify()
 		return
 	}
-	if err := s.keys.DeleteKey(context.Background(), pendingRestoreKeyName); err != nil && !isNoKey(err) {
+	if err := s.keys.DeleteKey(ctx, pendingRestoreKeyName); err != nil && !isNoKey(err) {
 		s.loaded = false
 	}
 }
@@ -131,20 +131,20 @@ func (s *pendingStore) discard(ctx context.Context) error {
 	return err
 }
 
-func (s *pendingStore) read() *pendingRestore {
+func (s *pendingStore) read(ctx context.Context) *pendingRestore {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.loadFromKeyStore()
+	s.loadFromKeyStore(ctx)
 	if s.current == nil || s.current.refusal != nil {
 		return nil
 	}
 	return s.current
 }
 
-func (s *pendingStore) readRefusal() error {
+func (s *pendingStore) readRefusal(ctx context.Context) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.loadFromKeyStore()
+	s.loadFromKeyStore(ctx)
 	if s.current == nil {
 		return nil
 	}

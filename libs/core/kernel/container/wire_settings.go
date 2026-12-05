@@ -38,7 +38,7 @@ func openApplyToPlugins(c settingswiring.Parts, prefs *PluginPreferences, hosts 
 	}
 	return settingsusecase.NewApplyToPlugins(settingsusecase.ApplyToPluginsDeps{
 		Codec: settingsadapter.JSONCodec{}, Config: prefs.Configuration, Write: settingswiring.OpenWriteSettings(c), Notify: notifyPlugins(c, prefs),
-		Subscribe: prefs.Views.Follow(subscribe), Hosts: hosts,
+		Subscribe: prefs.Views.Follow(subscribe), Hosts: hosts, Key: &prefs.SettingsHost,
 	})
 }
 

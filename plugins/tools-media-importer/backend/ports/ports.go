@@ -11,7 +11,7 @@ import (
 // Fetcher retrieves the content published at an address.
 type Fetcher interface {
 	CanCopy(address string) bool
-	GetDownloadModel(address string) fetch.Model
+	GetDownloadModel(ctx context.Context, address string) fetch.Model
 	GetMetadata(ctx context.Context, address string) (fetch.Metadata, error)
 	GetText(ctx context.Context, address string, want fetch.PreferredCaptions) (fetch.Text, error)
 	Download(ctx context.Context, address string, media fetch.Media, into io.Writer) (fetch.Copy, error)
