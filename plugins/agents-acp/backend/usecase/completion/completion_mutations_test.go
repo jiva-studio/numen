@@ -14,6 +14,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/acp"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/domain/agents"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/domain/settings"
+	"github.com/jiva-studio/numen/plugins/agents-acp/backend/ports"
 )
 
 type scriptedACPProcess struct {
@@ -95,7 +96,7 @@ type scriptedLauncher struct {
 	proc *scriptedACPProcess
 }
 
-func (l scriptedLauncher) Launch(context.Context, string, []string) (acp.Process, error) {
+func (l scriptedLauncher) Launch(context.Context, string, []string) (ports.Process, error) {
 	return l.proc, nil
 }
 
@@ -114,9 +115,8 @@ func TestCompleteTimeoutRetryAfterZeroAndUnknownRole(t *testing.T) {
 	timeoutSettings := new(settings.Settings)
 	timeoutSettings.Apply(map[string]string{"requestTimeout": "0.02"})
 	subject, err := New(Dependencies{
-		Timer:    clock.System{},
 		Settings: timeoutSettings,
-		Launcher: stubLauncher{hang: true},
+		Sessions: sessionsOf(stubLauncher{hang: true}),
 		Listings: fakeListings{},
 		LookPath: lookPath,
 	})
@@ -150,9 +150,8 @@ func TestAnswerErrorsAndStopReasons(t *testing.T) {
 
 	t.Run("open error is returned", func(t *testing.T) {
 		subject, err := New(Dependencies{
-			Timer:    clock.System{},
 			Settings: new(settings.Settings),
-			Launcher: absentLauncher{},
+			Sessions: sessionsOf(absentLauncher{}),
 			Listings: fakeListings{},
 		})
 		if err != nil {
@@ -171,9 +170,8 @@ func TestAnswerErrorsAndStopReasons(t *testing.T) {
 			closeErr: errClose,
 		}
 		subject, err := New(Dependencies{
-			Timer:    clock.System{},
 			Settings: new(settings.Settings),
-			Launcher: scriptedLauncher{proc: proc},
+			Sessions: sessionsOf(scriptedLauncher{proc: proc}),
 			Listings: fakeListings{},
 		})
 		if err != nil {
@@ -192,9 +190,8 @@ func TestAnswerErrorsAndStopReasons(t *testing.T) {
 			answer: "should-not-run",
 		}
 		subject, err := New(Dependencies{
-			Timer:    clock.System{},
 			Settings: new(settings.Settings),
-			Launcher: scriptedLauncher{proc: proc},
+			Sessions: sessionsOf(scriptedLauncher{proc: proc}),
 			Listings: fakeListings{},
 		})
 		if err != nil {
@@ -219,9 +216,8 @@ func TestAnswerErrorsAndStopReasons(t *testing.T) {
 			answer:       "should-not-run",
 		}
 		subject, err := New(Dependencies{
-			Timer:    clock.System{},
 			Settings: new(settings.Settings),
-			Launcher: scriptedLauncher{proc: proc},
+			Sessions: sessionsOf(scriptedLauncher{proc: proc}),
 			Listings: fakeListings{},
 		})
 		if err != nil {
@@ -244,9 +240,8 @@ func TestAnswerErrorsAndStopReasons(t *testing.T) {
 			promptErr: "turn failed",
 		}
 		subject, err := New(Dependencies{
-			Timer:    clock.System{},
 			Settings: new(settings.Settings),
-			Launcher: scriptedLauncher{proc: proc},
+			Sessions: sessionsOf(scriptedLauncher{proc: proc}),
 			Listings: fakeListings{},
 		})
 		if err != nil {
@@ -267,9 +262,8 @@ func TestAnswerErrorsAndStopReasons(t *testing.T) {
 				stopReason: string(reason),
 			}
 			subject, err := New(Dependencies{
-				Timer:    clock.System{},
 				Settings: new(settings.Settings),
-				Launcher: scriptedLauncher{proc: proc},
+				Sessions: sessionsOf(scriptedLauncher{proc: proc}),
 				Listings: fakeListings{},
 			})
 			if err != nil {
@@ -288,9 +282,8 @@ func TestAnswerErrorsAndStopReasons(t *testing.T) {
 			stopReason: string(acp.StopRefusal),
 		}
 		subject, err := New(Dependencies{
-			Timer:    clock.System{},
 			Settings: new(settings.Settings),
-			Launcher: scriptedLauncher{proc: proc},
+			Sessions: sessionsOf(scriptedLauncher{proc: proc}),
 			Listings: fakeListings{},
 		})
 		if err != nil {
@@ -318,9 +311,8 @@ func TestListModelsAndReasoningLevels(t *testing.T) {
 		},
 	}
 	subject, err := New(Dependencies{
-		Timer:    clock.System{},
 		Settings: new(settings.Settings),
-		Launcher: absentLauncher{},
+		Sessions: sessionsOf(absentLauncher{}),
 		Listings: listings,
 		LookPath: lookPath,
 	})

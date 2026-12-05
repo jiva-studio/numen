@@ -6,8 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"strconv"
 	"strings"
+
+	"github.com/jiva-studio/numen/plugins/agents-acp/backend/acp"
 )
 
 // rpcRequest is a JSON-RPC 2.0 request, notification or response the client sends.
@@ -35,16 +36,15 @@ type rpcError struct {
 	Message string `json:"message"`
 }
 
-func (s *Session) call(ctx context.Context, method string, params any, handler Handler) (json.RawMessage, error) {
-	s.nextID++
-	id := strconv.Itoa(s.nextID)
-	if err := s.send(rpcRequest{JSONRPC: "", ID: json.RawMessage(id), Method: method, Params: params, Result: nil, Error: nil}); err != nil {
+func (s *Session) call(ctx context.Context, method string, params any, handler acp.Handler) (json.RawMessage, error) {
+	id := s.wire.nextRequestID()
+	if err := s.wire.send(rpcRequest{JSONRPC: "", ID: json.RawMessage(id), Method: method, Params: params, Result: nil, Error: nil}); err != nil {
 		return nil, fmt.Errorf("send %s to %s: %w", method, s.program, err)
 	}
 	stopWatch := s.watch(ctx, method)
 	defer stopWatch()
 	for {
-		line, err := s.proc.Receive()
+		line, err := s.wire.transport.Receive()
 		if err != nil {
 			return nil, s.getReadError(ctx, method, err)
 		}
@@ -85,7 +85,7 @@ func (s *Session) watch(ctx context.Context, method string) func() {
 
 func (s *Session) cancelTurn(finished <-chan struct{}) bool {
 	cancel := rpcRequest{JSONRPC: "", ID: nil, Method: methodCancel, Params: map[string]any{keySessionID: s.id}, Result: nil, Error: nil}
-	if s.send(cancel) != nil {
+	if s.wire.send(cancel) != nil {
 		return false
 	}
 	select {
@@ -96,7 +96,7 @@ func (s *Session) cancelTurn(finished <-chan struct{}) bool {
 	}
 }
 
-func (s *Session) handleMessage(msg rpcMessage, targetID, method string, handler Handler) (bool, json.RawMessage, error) {
+func (s *Session) handleMessage(msg rpcMessage, targetID, method string, handler acp.Handler) (bool, json.RawMessage, error) {
 	if msg.Method != "" && len(msg.ID) > 0 {
 		return false, nil, s.answerRequest(msg, handler)
 	}
@@ -112,7 +112,7 @@ func (s *Session) handleMessage(msg rpcMessage, targetID, method string, handler
 	return false, nil, nil
 }
 
-func (s *Session) answerRequest(request rpcMessage, handler Handler) error {
+func (s *Session) answerRequest(request rpcMessage, handler acp.Handler) error {
 	reply := rpcRequest{
 		JSONRPC: "", ID: request.ID, Method: "", Params: nil, Result: nil,
 		Error: &rpcError{Code: methodNotFound, Message: "numen serves no " + request.Method},
@@ -123,21 +123,10 @@ func (s *Session) answerRequest(request rpcMessage, handler Handler) error {
 			reply.Result, reply.Error = outcome, nil
 		}
 	}
-	if err := s.send(reply); err != nil {
+	if err := s.wire.send(reply); err != nil {
 		return fmt.Errorf("answer %s of %s: %w", request.Method, s.program, err)
 	}
 	return nil
-}
-
-func (s *Session) send(message rpcRequest) error {
-	message.JSONRPC = "2.0"
-	raw, err := json.Marshal(message)
-	if err != nil {
-		return err
-	}
-	s.sendMu.Lock()
-	defer s.sendMu.Unlock()
-	return s.proc.Send(raw)
 }
 
 func (s *Session) getReadError(ctx context.Context, method string, err error) error {
@@ -152,7 +141,7 @@ func (s *Session) getReadError(ctx context.Context, method string, err error) er
 
 func (s *Session) getExitError(method string) error {
 	cause := fmt.Errorf("%s exited before answering %s", s.program, method)
-	return errors.New(writeFailureMessage(cause, s.proc.Stderr()))
+	return errors.New(writeFailureMessage(cause, s.lifecycle.Stderr()))
 }
 
 func writeFailureMessage(err error, output string) string {

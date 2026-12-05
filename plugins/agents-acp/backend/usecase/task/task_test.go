@@ -19,7 +19,9 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/acp"
+	"github.com/jiva-studio/numen/plugins/agents-acp/backend/internal/adapter/acpclient"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/internal/adapter/toolarguments"
+	"github.com/jiva-studio/numen/plugins/agents-acp/backend/ports"
 )
 
 type stubSettings struct {
@@ -172,27 +174,31 @@ func (p *stubACPProcess) Close() error {
 
 type stubLauncher struct {
 	calls atomic.Int32
-	fn    func(ctx context.Context, program string, command []string) (acp.Process, error)
+	fn    func(ctx context.Context, program string, command []string) (ports.Process, error)
 }
 
-func (l *stubLauncher) Launch(ctx context.Context, program string, command []string) (acp.Process, error) {
+func (l *stubLauncher) OpenSession(ctx context.Context, start acp.Start) (ports.Session, error) {
+	return acpclient.NewClient(l, clock.System{}).OpenSession(ctx, start)
+}
+
+func (l *stubLauncher) Launch(ctx context.Context, program string, command []string) (ports.Process, error) {
 	l.calls.Add(1)
 	return l.fn(ctx, program, command)
 }
 
-func openStubSession(t *testing.T, proc *stubACPProcess) *acp.Session {
+func openStubSession(t *testing.T, proc *stubACPProcess) ports.Session {
 	t.Helper()
 	if proc == nil {
 		proc = newStubACPProcess()
 	}
 	launcher := &stubLauncher{
-		fn: func(context.Context, string, []string) (acp.Process, error) {
+		fn: func(context.Context, string, []string) (ports.Process, error) {
 			return proc, nil
 		},
 	}
-	sess, err := acp.Open(t.Context(), launcher, clock.System{}, acp.Start{Command: []string{"fake-agent"}})
+	sess, err := launcher.OpenSession(t.Context(), acp.Start{Command: []string{"fake-agent"}})
 	if err != nil {
-		t.Fatalf("acp.Open = %v", err)
+		t.Fatalf("OpenSession = %v", err)
 	}
 	return sess
 }
@@ -207,17 +213,17 @@ func TestNewRequiresDependencies(t *testing.T) {
 
 	cases := []Dependencies{
 		{ToolServer: server, Arguments: toolarguments.Codec{}, Clock: clk, Settings: cfg},
-		{Launcher: launcher, Clock: clk, Settings: cfg},
-		{Launcher: launcher, ToolServer: server, Arguments: toolarguments.Codec{}, Settings: cfg},
-		{Launcher: launcher, ToolServer: server, Arguments: toolarguments.Codec{}, Clock: clk},
-		{Timer: clock.System{}, Launcher: launcher, ToolServer: server, Clock: clk, Settings: cfg},
+		{Sessions: launcher, Clock: clk, Settings: cfg},
+		{Sessions: launcher, ToolServer: server, Arguments: toolarguments.Codec{}, Settings: cfg},
+		{Sessions: launcher, ToolServer: server, Arguments: toolarguments.Codec{}, Clock: clk},
+		{Sessions: launcher, ToolServer: server, Clock: clk, Settings: cfg},
 	}
 	for _, deps := range cases {
 		if _, err := New(deps); err == nil {
 			t.Errorf("New(%+v) = nil, want error", deps)
 		}
 	}
-	r, err := New(Dependencies{Timer: clock.System{}, Launcher: launcher, ToolServer: server, Arguments: toolarguments.Codec{}, Clock: clk, Settings: cfg})
+	r, err := New(Dependencies{Sessions: launcher, ToolServer: server, Arguments: toolarguments.Codec{}, Clock: clk, Settings: cfg})
 	if err != nil || r == nil {
 		t.Fatalf("New(valid) = (%v, %v)", r, err)
 	}
@@ -225,8 +231,7 @@ func TestNewRequiresDependencies(t *testing.T) {
 
 func TestGetOpenLimit(t *testing.T) {
 	rDefault, err := New(Dependencies{
-		Timer:    clock.System{},
-		Launcher: &stubLauncher{}, ToolServer: &stubToolServer{}, Arguments: toolarguments.Codec{}, Clock: newFakeClock(), Settings: stubSettings{timeout: 0},
+		Sessions: &stubLauncher{}, ToolServer: &stubToolServer{}, Arguments: toolarguments.Codec{}, Clock: newFakeClock(), Settings: stubSettings{timeout: 0},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -236,8 +241,7 @@ func TestGetOpenLimit(t *testing.T) {
 	}
 
 	rCustom, err := New(Dependencies{
-		Timer:    clock.System{},
-		Launcher: &stubLauncher{}, ToolServer: &stubToolServer{}, Arguments: toolarguments.Codec{}, Clock: newFakeClock(), Settings: stubSettings{timeout: 30 * time.Second},
+		Sessions: &stubLauncher{}, ToolServer: &stubToolServer{}, Arguments: toolarguments.Codec{}, Clock: newFakeClock(), Settings: stubSettings{timeout: 30 * time.Second},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -275,8 +279,7 @@ func TestReadFailureBranches(t *testing.T) {
 
 func TestRunTaskProgramLookupErrors(t *testing.T) {
 	r, err := New(Dependencies{
-		Timer:      clock.System{},
-		Launcher:   &stubLauncher{},
+		Sessions:   &stubLauncher{},
 		LookPath:   func(string) (string, error) { return "", errors.New("not found") },
 		ToolServer: &stubToolServer{}, Arguments: toolarguments.Codec{},
 		Clock:    newFakeClock(),
@@ -308,14 +311,13 @@ func TestRunTaskHappyPathToolsScopeAndSessionReuse(t *testing.T) {
 	}
 	server := &stubToolServer{}
 	launcher := &stubLauncher{
-		fn: func(context.Context, string, []string) (acp.Process, error) {
+		fn: func(context.Context, string, []string) (ports.Process, error) {
 			return newStubACPProcess(), nil
 		},
 	}
 	clk := newFakeClock()
 	r, err := New(Dependencies{
-		Timer:      clock.System{},
-		Launcher:   launcher,
+		Sessions:   launcher,
 		LookPath:   okLookPath,
 		Tools:      host,
 		ToolServer: server, Arguments: toolarguments.Codec{},
@@ -416,8 +418,7 @@ func TestRunTaskOpenAndTurnFailures(t *testing.T) {
 
 	t.Run("ListTools error returns StopError", func(t *testing.T) {
 		r, err := New(Dependencies{
-			Timer:      clock.System{},
-			Launcher:   &stubLauncher{},
+			Sessions:   &stubLauncher{},
 			LookPath:   okLookPath,
 			Tools:      &stubToolsHost{listErr: errors.New("list failed")},
 			ToolServer: &stubToolServer{}, Arguments: toolarguments.Codec{},
@@ -435,8 +436,7 @@ func TestRunTaskOpenAndTurnFailures(t *testing.T) {
 
 	t.Run("ToolServer.Serve error returns StopError", func(t *testing.T) {
 		r, err := New(Dependencies{
-			Timer:      clock.System{},
-			Launcher:   &stubLauncher{},
+			Sessions:   &stubLauncher{},
 			LookPath:   okLookPath,
 			Tools:      &stubToolsHost{listed: []*tools.ToolInfo{{Name: "t1"}}},
 			ToolServer: &stubToolServer{serveErr: errors.New("bind failed")},
@@ -456,8 +456,7 @@ func TestRunTaskOpenAndTurnFailures(t *testing.T) {
 	t.Run("acp.Open error closes served tools and returns TryNextError", func(t *testing.T) {
 		server := &stubToolServer{}
 		r, err := New(Dependencies{
-			Timer: clock.System{},
-			Launcher: &stubLauncher{fn: func(context.Context, string, []string) (acp.Process, error) {
+			Sessions: &stubLauncher{fn: func(context.Context, string, []string) (ports.Process, error) {
 				return nil, errors.New("spawn failed")
 			}},
 			LookPath:   okLookPath,
@@ -480,8 +479,7 @@ func TestRunTaskOpenAndTurnFailures(t *testing.T) {
 
 	t.Run("SetModel error breaks session", func(t *testing.T) {
 		r, err := New(Dependencies{
-			Timer: clock.System{},
-			Launcher: &stubLauncher{fn: func(context.Context, string, []string) (acp.Process, error) {
+			Sessions: &stubLauncher{fn: func(context.Context, string, []string) (ports.Process, error) {
 				p := newStubACPProcess()
 				p.setModelErr = true
 				return p, nil
@@ -504,8 +502,7 @@ func TestRunTaskOpenAndTurnFailures(t *testing.T) {
 
 	t.Run("SetReasoning error breaks session", func(t *testing.T) {
 		r, err := New(Dependencies{
-			Timer: clock.System{},
-			Launcher: &stubLauncher{fn: func(context.Context, string, []string) (acp.Process, error) {
+			Sessions: &stubLauncher{fn: func(context.Context, string, []string) (ports.Process, error) {
 				p := newStubACPProcess()
 				p.setReasonErr = true
 				return p, nil
@@ -528,8 +525,7 @@ func TestRunTaskOpenAndTurnFailures(t *testing.T) {
 
 	t.Run("Prompt error returns StopError", func(t *testing.T) {
 		r, err := New(Dependencies{
-			Timer: clock.System{},
-			Launcher: &stubLauncher{fn: func(context.Context, string, []string) (acp.Process, error) {
+			Sessions: &stubLauncher{fn: func(context.Context, string, []string) (ports.Process, error) {
 				p := newStubACPProcess()
 				p.promptErr = true
 				return p, nil
@@ -551,8 +547,7 @@ func TestRunTaskOpenAndTurnFailures(t *testing.T) {
 	t.Run("send error unwraps and returns raw send error", func(t *testing.T) {
 		wantErr := errors.New("client disconnected")
 		r, err := New(Dependencies{
-			Timer: clock.System{},
-			Launcher: &stubLauncher{fn: func(context.Context, string, []string) (acp.Process, error) {
+			Sessions: &stubLauncher{fn: func(context.Context, string, []string) (ports.Process, error) {
 				return newStubACPProcess(), nil
 			}},
 			LookPath:   okLookPath,
@@ -573,8 +568,7 @@ func TestRunTaskOpenAndTurnFailures(t *testing.T) {
 
 	t.Run("canceled context during prompt returns ctx.Err()", func(t *testing.T) {
 		r, err := New(Dependencies{
-			Timer: clock.System{},
-			Launcher: &stubLauncher{fn: func(context.Context, string, []string) (acp.Process, error) {
+			Sessions: &stubLauncher{fn: func(context.Context, string, []string) (ports.Process, error) {
 				p := newStubACPProcess()
 				p.hangPrompt = true
 				return p, nil
