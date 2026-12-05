@@ -46,7 +46,11 @@ describe('the slot entries of the window', () => {
         },
       ]) ?? []
 
-    expect(submenu).toMatchObject({ submenu: 'tide.new', title: 'New', icon: createNamedIcon('plus') })
+    expect(submenu).toMatchObject({
+      submenu: 'tide.new',
+      title: 'New',
+      icon: createNamedIcon('plus'),
+    })
   })
 
   it('place the settings button of the application last in the title bar', () => {

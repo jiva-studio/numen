@@ -1,5 +1,11 @@
 import { ref } from 'vue'
-import { asFailure, asValue, formatErrorMessage, type Failure, type Result } from '@numen/plugin-sdk'
+import {
+  asFailure,
+  asValue,
+  formatErrorMessage,
+  type Failure,
+  type Result,
+} from '@numen/plugin-sdk'
 import type { LinkRefusal, SubscriptionClient } from '../api/subscription'
 import { WORDS as words } from '../words'
 import type { SubscriptionReader } from './subscriptionReader'
