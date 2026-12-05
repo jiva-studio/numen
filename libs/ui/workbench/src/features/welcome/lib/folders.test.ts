@@ -6,7 +6,6 @@ import { getFolderNotes } from './folders'
 
 const vault = (id: string, name: string, path: string) => ({ id, name, path })
 
-/** The folder shown for a vault of the path, beside another vault of the same name. */
 const getFolder = (path: string): string | undefined =>
   getFolderNotes([vault('a', 'notes', path), vault('b', 'notes', '/other/notes')]).get('a')
 
@@ -52,7 +51,7 @@ describe('the vaults that are shown with their folder', () => {
     expect(getFolderNotes([vault('a', 'notes', '/x/a'), vault('b', 'heat', '/x/b')]).size).toBe(0)
   })
 
-  it('are told apart by the letters of the name exactly', () => {
+  it('are different when the names differ in letter case', () => {
     expect(getFolderNotes([vault('a', 'Notes', '/x/a'), vault('b', 'notes', '/y/b')]).size).toBe(0)
   })
 })

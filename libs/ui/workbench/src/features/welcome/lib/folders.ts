@@ -9,12 +9,12 @@ interface NamedFolder {
   readonly path: string
 }
 
-/** The name of the folder a path lies in, in either separator; the root is `/`. */
 const getParentFolder = (path: string): string => {
   const parts = path.split(/[\\/]/)
   while (parts.length > 1 && parts.at(-1) === '') parts.pop()
   const parent = parts.at(-2)
   if (parent === undefined) return ''
+  // A vault directly under the root has an empty first part, and the root is named by its separator.
   return parent === '' ? '/' : parent
 }
 
