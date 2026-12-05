@@ -1,6 +1,7 @@
 import { parse as parseVue } from '@vue/compiler-sfc'
 import fs from 'node:fs'
 import path from 'node:path'
+import postcss from 'postcss'
 import ts from 'typescript'
 import { REPO_ROOT, failOnFindings, listShippedFiles, requireMatches } from '../../../lib/graph.mjs'
 import { FLAT_ROOTS, LAYERED_ROOTS } from '../frontend-layout/check.mjs'
@@ -53,19 +54,43 @@ function countScriptLines(text) {
   return lines.size
 }
 
-/** The lines of markup or style that hold more than whitespace and comments. */
-function countMarkupLines(text) {
-  const bare = text.replace(/<!--[\s\S]*?-->/g, (one) => one.replace(/[^\n]/g, '')).replace(/\/\*[\s\S]*?\*\//g, (one) => one.replace(/[^\n]/g, ''))
+/** The lines of `text` that hold more than whitespace once the given ranges are blanked. */
+function countLinesOutside(text, ranges) {
+  let bare = text
+  for (const [start, end] of ranges) bare = bare.slice(0, start) + bare.slice(start, end).split('').map((one) => (one === '\n' ? one : ' ')).join('') + bare.slice(end)
   return bare.split('\n').filter((line) => line.trim() !== '').length
+}
+
+const NODE_COMMENT = 3
+
+function listTemplateComments(node, base, ranges = []) {
+  for (const child of node.children ?? []) {
+    if (child.type === NODE_COMMENT) ranges.push([child.loc.start.offset - base, child.loc.end.offset - base])
+    else listTemplateComments(child, base, ranges)
+  }
+  return ranges
+}
+
+function countTemplateLines(block) {
+  return countLinesOutside(block.content, listTemplateComments(block.ast, block.loc.start.offset))
+}
+
+function countStyleLines(block) {
+  const ranges = []
+  postcss.parse(block.content).walkComments((comment) => {
+    const start = comment.source.start.offset
+    ranges.push([start, start + comment.toString().length])
+  })
+  return countLinesOutside(block.content, ranges)
 }
 
 /** The lines of code of a `.ts` or `.vue` file: its blank and comment lines are not counted. */
 export function countCodeLines(file, text) {
   if (!file.endsWith('.vue')) return countScriptLines(text)
-  const { descriptor } = parseVue(text, { filename: file })
+  const { descriptor } = parseVue(text, { filename: file, templateParseOptions: { comments: true } })
   const scripts = [descriptor.script, descriptor.scriptSetup].filter(Boolean)
-  const markup = [descriptor.template, ...descriptor.styles].filter(Boolean)
-  return scripts.reduce((sum, block) => sum + countScriptLines(block.content), 0) + markup.reduce((sum, block) => sum + countMarkupLines(block.content), 0)
+  const template = descriptor.template ? countTemplateLines(descriptor.template) : 0
+  return scripts.reduce((sum, block) => sum + countScriptLines(block.content), 0) + template + descriptor.styles.reduce((sum, block) => sum + countStyleLines(block), 0)
 }
 
 /**

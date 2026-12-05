@@ -22,6 +22,11 @@ describe('the slices', () => {
     assert.equal(countCodeLines('A.vue', component), 4)
   })
 
+  it('counts comment delimiters that are text of the template or a string of a style as code', () => {
+    const component = ['<template>', '  <!--', '  c', '  -->', '  <p>', '    /* shown */', '  </p>', '</template>', '', '<style>', '.a::before {', '  content: "/*";', '}', '/* c */', '</style>'].join('\n')
+    assert.equal(countCodeLines('A.vue', component), 6)
+  })
+
   it('fails a slice over the limit and passes one at it, summed over its files', () => {
     const lines = (n) => Array.from({ length: n }, (_, i) => `export const a${i} = ${i}`).join('\n')
     const files = [
