@@ -15,11 +15,22 @@ import (
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
 
+// openReadWindow opens the window and waits for its first read of the vault. That read ends by deleting the
+// temporary copies that unfinished saves left, under the locks of the installation. The writers of this
+// fixture have locks of their own, so a write that starts before the read has ended can lose its copy to the
+// sweep.
+func openReadWindow(t *testing.T, hold *held, notes map[string]string) *going {
+	t.Helper()
+	f := openWindow(t, hold, notes)
+	f.read(t)
+	return f
+}
+
 // TestAWriteInFlightAtTheQuitLandsBeforeTheDatabaseCloses. The window may not
 // take the vault away from a write that is already on its way to it.
 func TestAWriteInFlightAtTheQuitLandsBeforeTheDatabaseCloses(t *testing.T) {
 	hold := newBlockedWriter()
-	f := openWindow(t, hold, map[string]string{"Note.md": "---\ntitle: Note\n---\n\n# Note\n"})
+	f := openReadWindow(t, hold, map[string]string{"Note.md": "---\ntitle: Note\n---\n\n# Note\n"})
 	defer hold.release()
 
 	writing := make(chan error, 1)
@@ -84,7 +95,7 @@ func TestAWriteInFlightAtTheQuitLandsBeforeTheDatabaseCloses(t *testing.T) {
 // webview: the quit requests the flush and does not proceed until it has
 // landed.
 func TestQuit_WaitsForPageFlush(t *testing.T) {
-	f := openWindow(t, nil, map[string]string{"Note.md": "---\ntitle: Note\n---\n\n# Note\n"})
+	f := openReadWindow(t, nil, map[string]string{"Note.md": "---\ntitle: Note\n---\n\n# Note\n"})
 
 	listening, hangUp := context.WithCancel(t.Context())
 	defer hangUp()
@@ -290,7 +301,7 @@ func (p *speaking) endStream(t *testing.T) {
 // reports a pending question: the text exists only in that buffer, and the user
 // decides where it goes.
 func TestAPageWithAQuestionActiveDoesNotLetTheWindowGo(t *testing.T) {
-	f := openWindow(t, nil, map[string]string{"Note.md": "---\ntitle: Note\n---\n\n# Note\n"})
+	f := openReadWindow(t, nil, map[string]string{"Note.md": "---\ntitle: Note\n---\n\n# Note\n"})
 	testsupport.CloseAfter(t, f.installation)
 
 	page := openQuitStream(t, f)
@@ -364,7 +375,7 @@ func TestFlushPending_ClosesAfterPromptsResolved(t *testing.T) {
 // TestACloseCalledOffAsksThePageAgain. A second quit is a second ask, and what
 // the page holds is written for it.
 func TestACloseCalledOffAsksThePageAgain(t *testing.T) {
-	f := openWindow(t, nil, map[string]string{"Note.md": "---\ntitle: Note\n---\n\n# Note\n"})
+	f := openReadWindow(t, nil, map[string]string{"Note.md": "---\ntitle: Note\n---\n\n# Note\n"})
 	testsupport.CloseAfter(t, f.installation)
 
 	page := openQuitStream(t, f)
