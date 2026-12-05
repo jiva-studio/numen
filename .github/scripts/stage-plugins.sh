@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Usage: stage-plugins.sh <plugins-dir> <destination>
-# Copies manifest.json and whichever of bin, dist and themes exist from each plugin that has one
-# into <destination>/<plugin>, and copies the plugin index plugins-index.json of <plugins-dir>
-# into <destination>. Fails when <plugins-dir> has no index.
+# Copies manifest.json, README.md and whichever of bin, dist, themes and screenshots exist from each
+# plugin that has a manifest.json and one of bin, dist or themes into <destination>/<plugin>, and copies
+# the plugin index plugins-index.json of <plugins-dir> into <destination>. Fails when <plugins-dir> has
+# no index.
 set -euo pipefail
 
 plugins=$1
@@ -13,7 +14,8 @@ for p in "$plugins"/*; do
     name=$(basename "$p")
     mkdir -p "$destination/$name"
     cp "$p/manifest.json" "$destination/$name/"
-    for folder in bin dist themes; do
+    if [[ -f $p/README.md ]]; then cp "$p/README.md" "$destination/$name/"; fi
+    for folder in bin dist themes screenshots; do
       if [[ -d $p/$folder ]]; then cp -r "$p/$folder" "$destination/$name/"; fi
     done
   fi

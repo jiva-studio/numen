@@ -49,7 +49,8 @@ type Services struct {
 
 	Extra []Route
 
-	getPluginDir func(id string) (string, bool)
+	getPluginDir    func(id string) (string, bool)
+	getInstalledDir func(id string) (string, bool)
 
 	server *FileServer
 
@@ -136,7 +137,22 @@ func (s *Services) pages() pageSet {
 		routes = append(routes, NewRoute(path, served))
 	}
 	routes = append(routes, s.Extra...)
-	return pageSet{window: s.state.PageAccess, routes: routes, themes: s.Themes, plugins: s.PluginServices, getPluginDir: s.getPluginDir, assets: s.server.open}
+	return pageSet{window: s.state.PageAccess, routes: routes, themes: s.Themes, plugins: s.PluginServices, dirs: s.pluginDirs(), assets: s.server.open}
+}
+
+func (s *Services) pluginDirs() PluginDirs {
+	if s.getPluginDir == nil && s.getInstalledDir == nil {
+		return nil
+	}
+	none := func(string) (string, bool) { return "", false }
+	enabled, installed := s.getPluginDir, s.getInstalledDir
+	if enabled == nil {
+		enabled = none
+	}
+	if installed == nil {
+		installed = none
+	}
+	return NewPluginDirs(enabled, installed)
 }
 
 // RouteOf is the route of a handler built by its own package: the path it serves and the handler

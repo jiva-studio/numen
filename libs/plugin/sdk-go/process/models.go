@@ -30,7 +30,7 @@ type ModelSessions struct {
 	report   func(string, error)
 }
 
-type modelProvider struct{ stage, provider string }
+type modelProvider struct{ stage, title string }
 
 // NewModelSessions returns the model stages of the process served at endpoint.
 func NewModelSessions(s *server.Server, report func(string, error)) *ModelSessions {
@@ -39,11 +39,12 @@ func NewModelSessions(s *server.Server, report func(string, error)) *ModelSessio
 	return m
 }
 
-// Track adds the stages of one successfully opened model. The returned function removes them on close.
+// Track adds the stages of one successfully opened model; stages holds, by stage, the text that names the
+// execution provider of the stage to a person. The returned function removes them on close.
 func (m *ModelSessions) Track(ctx context.Context, stages map[string]string) func() {
 	rows := make([]modelProvider, 0, len(stages))
-	for stage, provider := range stages {
-		rows = append(rows, modelProvider{stage: stage, provider: provider})
+	for stage, title := range stages {
+		rows = append(rows, modelProvider{stage: stage, title: title})
 	}
 	reportCtx := context.WithoutCancel(ctx)
 	m.update(reportCtx, rows, 1)
@@ -124,7 +125,7 @@ func (m *ModelSessions) publish(ctx context.Context) error {
 	}
 	rows := make([]*v1.ProcessDetail, 0, len(m.counts))
 	for row := range m.counts {
-		rows = append(rows, &v1.ProcessDetail{Label: row.stage, Value: performance.GetProviderTitle(row.provider)})
+		rows = append(rows, &v1.ProcessDetail{Label: row.stage, Value: row.title})
 	}
 	slices.SortFunc(rows, func(a, b *v1.ProcessDetail) int {
 		if a.GetLabel() != b.GetLabel() {

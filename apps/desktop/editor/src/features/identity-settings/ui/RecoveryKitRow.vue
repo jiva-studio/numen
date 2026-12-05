@@ -44,7 +44,7 @@ const label = computed(() => (props.isBusy ? words.kitDownloading : words.kitDia
       @click="emit('download')"
     >
       <Spinner v-if="isBusy" />
-      <Download v-else :size="16" aria-hidden="true" />
+      <Download v-else :size="14" aria-hidden="true" />
       <Teleport to="body">
         <Tooltip v-if="tip.at.value" :id="tip.id" :at="tip.at.value">{{ label }}</Tooltip>
       </Teleport>
@@ -56,6 +56,7 @@ const label = computed(() => (props.isBusy ? words.kitDownloading : words.kitDia
 <style scoped>
 .recovery-kit__download {
   justify-self: end;
+  margin-inline-end: calc((0.875rem - var(--numen-action-size)) / 2);
 }
 
 .recovery-kit__problem {

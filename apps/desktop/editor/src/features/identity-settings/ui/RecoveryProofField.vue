@@ -33,7 +33,7 @@ function onInput(event: Event): void {
 </script>
 
 <template>
-  <div class="proof-field">
+  <div class="proof-field" :class="{ 'proof-field--quiet': note === '' }">
     <textarea
       class="proof-field__input"
       rows="6"
@@ -95,8 +95,14 @@ function onInput(event: Event): void {
   border-color: var(--numen-alarm);
 }
 
+/* With no note yet, the field keeps the room of one, so the dialog does not grow on the first word. */
+.proof-field--quiet {
+  padding-block-end: calc(0.5rem + var(--numen-text-2) * var(--numen-line-height));
+}
+
 .proof-field__note {
   margin: 0;
+  line-height: var(--numen-line-height);
   color: var(--numen-hushed);
   font-size: var(--numen-text-2);
 }

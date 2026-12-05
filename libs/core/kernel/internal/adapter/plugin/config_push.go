@@ -230,7 +230,7 @@ func (c *ConfigPush) GetSnapshot(pluginID string) (delivery.Snapshot, bool, erro
 		return delivery.Snapshot{}, false, nil
 	}
 	rawSettings := c.set.getPluginSettings(pluginID)
-	values := plugindomain.FormatSettingValues(rawSettings)
+	values := formatSettingValues(rawSettings)
 	maps.Copy(values, performance.GetConfigValues())
 	return delivery.Snapshot{
 		PluginID: pluginID,
