@@ -17,12 +17,6 @@ func IsOffline() bool {
 	return false
 }
 
-// EnvMockML names the variable that runs the plugins on mock models.
-const EnvMockML = "NUMEN_TEST_MOCK_ML"
-
-// IsMockML reports whether EnvMockML runs the plugins on mock models.
-func IsMockML() bool { return os.Getenv(EnvMockML) == "true" }
-
 // EnvModelsDir names the folder the user moves the models and the downloaded dependencies to.
 const EnvModelsDir = "NUMEN_MODELS_DIR"
 

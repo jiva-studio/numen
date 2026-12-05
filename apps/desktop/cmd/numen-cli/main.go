@@ -28,6 +28,7 @@ func run() (code int) {
 	// machine's own settings file.
 	cfg := platform.GetConfig()
 	services := platform.NewPluginServices(platform.TargetEditor)
+	applyDebugRunMode(services.Preferences.SetRunMode)
 	services.Execution.Runtime.SetSafeMode(cfg.SafeMode)
 	// A run whose plugins did not stop reports it, and fails if nothing else did.
 	defer func() {

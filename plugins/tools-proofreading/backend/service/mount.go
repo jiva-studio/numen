@@ -31,8 +31,8 @@ func openHostAt(endpoint hostcall.Endpoint) proofread.Host {
 }
 
 // Mount registers the proofread and delete commands on s, using the
-// host that the environment names. The model is the mock proofreader when the
-// environment enables mock models.
+// host that the environment names. The model is the mock proofreader where the
+// host runs the plugin on mock engines and the settings hold no connection.
 func Mount(s *server.Server) error {
 	endpoint, err := hostcall.ReadEnv()
 	if err != nil {
@@ -42,11 +42,7 @@ func Mount(s *server.Server) error {
 	if err != nil {
 		return err
 	}
-	complete := model.NewCompleter(client)
-	if model.IsMockSelected() {
-		complete = model.WithMock(complete)
-	}
-	return mount(s, openHostAt(endpoint), complete)
+	return mount(s, openHostAt(endpoint), chooseCompleter(model.NewCompleter(client)))
 }
 
 var errIncompleteHost = errors.New("proofreading needs the store, the texts and the queue of the host")

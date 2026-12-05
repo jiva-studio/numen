@@ -1,8 +1,11 @@
+//go:build numen_debug
+
 package service
 
 import (
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/settings"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/engine"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/usecase/model"
@@ -13,9 +16,10 @@ type closeErrors struct{ errs []error }
 
 func (c *closeErrors) ReportCloseError(err error) { c.errs = append(c.errs, err) }
 
-func TestTheRecognizerTranscribesThroughTheEngine(t *testing.T) {
+func TestAMockRunTranscribesWithTheMockEngine(t *testing.T) {
+	t.Setenv(hostcall.RunModeEnv, hostcall.RunModeMock)
 	reported := &closeErrors{}
-	holder := model.NewHolder(settings.NewDefaultConfig(), newOpener(engine.NewRuntime(), true, nil, nil), reported)
+	holder := model.NewHolder(settings.NewDefaultConfig(), chooseOpener(newOpener(engine.NewRuntime(), nil, nil)), reported)
 
 	recognizer, err := holder.GetRecognizer(t.Context())
 	if err != nil {

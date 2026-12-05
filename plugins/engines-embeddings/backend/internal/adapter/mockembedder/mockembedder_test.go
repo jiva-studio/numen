@@ -85,26 +85,26 @@ func TestAMockVectorIsUnitLengthAndTheSameEveryTime(t *testing.T) {
 	if got := math.Sqrt(cosine(first, first)); math.Abs(got-1) > 1e-5 {
 		t.Errorf("length %.6f, want 1", got)
 	}
-	if len(first) != model.GetMockModel().Dimensions {
-		t.Errorf("got %d dimensions, want %d", len(first), model.GetMockModel().Dimensions)
+	if len(first) != GetModel().Dimensions {
+		t.Errorf("got %d dimensions, want %d", len(first), GetModel().Dimensions)
 	}
 }
 
-func TestGetMockModelAndEmbedderDetails(t *testing.T) {
-	info := model.GetMockModel()
+func TestTheMockModelAndEmbedderDetails(t *testing.T) {
+	info := GetModel()
 	if info.Dimensions != 2112 || info.MaxTokens != 512 || info.Pooling != model.PoolMean || info.From != "mock" {
-		t.Errorf("model.GetMockModel() = %+v", info)
+		t.Errorf("GetModel() = %+v", info)
 	}
 	if info.Concurrency != 1 || info.FloorHint != 0 || info.MinChunkLength != 0 {
-		t.Errorf("model.GetMockModel() limits = %+v", info)
+		t.Errorf("GetModel() limits = %+v", info)
 	}
-	if info.Handling.QueryPrefix != model.MockQueryPrefix || info.Handling.DocumentPrefix != model.MockDocumentPrefix || !info.Handling.Normalize {
-		t.Errorf("model.GetMockModel() handling = %+v", info.Handling)
+	if info.Handling.QueryPrefix != QueryPrefix || info.Handling.DocumentPrefix != DocumentPrefix || !info.Handling.Normalize {
+		t.Errorf("GetModel() handling = %+v", info.Handling)
 	}
 
 	logFile := filepath.Join(t.TempDir(), "mock.jsonl")
 	m := Embedder{LogPath: logFile}
-	vectors, err := m.Embed(t.Context(), []string{model.MockQueryPrefix + "boat", model.MockDocumentPrefix + "ferry"})
+	vectors, err := m.Embed(t.Context(), []string{QueryPrefix + "boat", DocumentPrefix + "ferry"})
 	if err != nil || len(vectors) != 2 {
 		t.Fatalf("Embed() = %d vectors, %v", len(vectors), err)
 	}
@@ -166,11 +166,10 @@ func TestMockEmbedderWaitsForHoldFileAndPollInterval(t *testing.T) {
 	if err := os.WriteFile(holdFile, []byte("1"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv(holdFileVariable, holdFile)
 
 	canceled, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := (Embedder{}).Embed(canceled, []string{"boat"}); !errors.Is(err, context.Canceled) {
+	if _, err := (Embedder{HoldFile: holdFile}).Embed(canceled, []string{"boat"}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Embed with hold file and canceled ctx = %v, want Canceled", err)
 	}
 
@@ -192,7 +191,7 @@ func TestMockEmbedderWaitsForHoldFileAndPollInterval(t *testing.T) {
 				t.Error(err)
 			}
 		}()
-		vectors, err := (Embedder{}).Embed(t.Context(), []string{"boat"})
+		vectors, err := (Embedder{HoldFile: holdFile}).Embed(t.Context(), []string{"boat"})
 		if err != nil || len(vectors) != 1 {
 			t.Fatalf("Embed after hold file removed = %d, %v", len(vectors), err)
 		}
