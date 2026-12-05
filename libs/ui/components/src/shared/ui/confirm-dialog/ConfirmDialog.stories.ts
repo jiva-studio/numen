@@ -30,7 +30,7 @@ const meta: Meta<Knobs> = {
   render: (args) => ({
     components: { ConfirmDialog },
     setup: () => ({ args }),
-    template: `<ConfirmDialog :text="args.text" :tone="args.tone" label="Delete page" @confirm="args.onConfirm" @cancel="args.onCancel" confirm-text="Delete" cancel-text="Cancel" />`,
+    template: `<ConfirmDialog :text="args.text" :tone="args.tone" label="Delete page" close-label="Close" @confirm="args.onConfirm" @cancel="args.onCancel" confirm-text="Delete" cancel-text="Cancel" />`,
   }),
 }
 

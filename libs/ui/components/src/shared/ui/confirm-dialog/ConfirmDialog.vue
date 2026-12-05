@@ -13,6 +13,7 @@ withDefaults(
   defineProps<{
     text?: string
     label: string
+    closeLabel: string
     confirmText: string
     cancelText: string
     tone?: 'danger' | 'default'
@@ -40,7 +41,7 @@ onMounted(() => {
   <Dialog
     role="alertdialog"
     :label="label"
-    :close-label="cancelText"
+    :close-label="closeLabel"
     :tone="tone"
     :described-by="textId"
     @cancel="emit('cancel')"

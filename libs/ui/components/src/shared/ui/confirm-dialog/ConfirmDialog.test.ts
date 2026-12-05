@@ -13,6 +13,7 @@ const mountDialog = (props: Partial<DialogProps> = {}) =>
     props: {
       text: 'Delete the page?',
       label: 'Delete page',
+      closeLabel: 'Close',
       confirmText: 'Delete',
       cancelText: 'Cancel',
       ...props,
@@ -98,7 +99,7 @@ describe('ConfirmDialog', () => {
 
   it('wraps Tab from the last button to the close button of the head and back', async () => {
     mountDialog()
-    const close = getBody().get('header button')
+    const close = getBody().get('button[aria-label="Close"]')
     const confirm = getButton('Delete')
     ;(confirm.element as HTMLElement).focus()
     await confirm.trigger('keydown', { key: 'Tab' })
