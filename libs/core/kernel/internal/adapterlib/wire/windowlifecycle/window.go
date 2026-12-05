@@ -9,7 +9,7 @@ import (
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/work"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/watch"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/watchstream"
 )
 
 // Editor is the name of the editor window. A request names its target window,
@@ -56,7 +56,7 @@ func (w *Window) WatchTasks(
 		return out.Send(&v1.WatchTasksResponse{})
 	}
 
-	return watch.RunWatch(ctx, out, watch.ResendInterval, watch.GetLastOrEmpty, func(ctx context.Context, send func(*v1.WatchTasksResponse) error) error {
+	return watchstream.RunWatch(ctx, out, watchstream.ResendInterval, watchstream.GetLastOrEmpty, func(ctx context.Context, send func(*v1.WatchTasksResponse) error) error {
 		watch := w.Tasks.Watch(ctx)
 		for {
 			select {
@@ -92,7 +92,7 @@ func (w *Window) WatchWindowClose(
 	resendToken := func(*v1.WatchWindowCloseResponse) *v1.WatchWindowCloseResponse {
 		return &v1.WatchWindowCloseResponse{Token: token}
 	}
-	return watch.RunWatch(ctx, out, watch.ResendInterval, resendToken, func(ctx context.Context, send func(*v1.WatchWindowCloseResponse) error) error {
+	return watchstream.RunWatch(ctx, out, watchstream.ResendInterval, resendToken, func(ctx context.Context, send func(*v1.WatchWindowCloseResponse) error) error {
 		if err := send(&v1.WatchWindowCloseResponse{Token: token}); err != nil {
 			return err
 		}

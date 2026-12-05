@@ -1,4 +1,4 @@
-package watch
+package watchstream
 
 import (
 	"context"

@@ -12,7 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/watch"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/watchstream"
 )
 
 // Window is the window that holds the vault.
@@ -70,7 +70,7 @@ func (h *Handler) WatchVaultChanges(
 	line, isDone := h.changes.SubscribeChanges()
 	defer isDone()
 
-	return watch.RunWatch(ctx, out, watch.ResendInterval, nil, func(ctx context.Context, send func(*v1.WatchVaultChangesResponse) error) error {
+	return watchstream.RunWatch(ctx, out, watchstream.ResendInterval, nil, func(ctx context.Context, send func(*v1.WatchVaultChangesResponse) error) error {
 		// An initial empty message confirms the subscription. A stream that sends
 		// nothing until the vault changes is indistinguishable from one that never
 		// opened.

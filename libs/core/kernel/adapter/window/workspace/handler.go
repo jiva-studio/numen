@@ -15,7 +15,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/watch"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/watchstream"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/tablinks"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
@@ -166,7 +166,7 @@ func (h *Handler) WatchFocus(
 	tabIDs, stopTabIDs := h.focus.SubscribeTabIDs()
 	defer stopTabIDs()
 
-	return watch.RunWatch(ctx, out, watch.ResendInterval, nil, func(ctx context.Context, send func(*v1.WatchFocusResponse) error) error {
+	return watchstream.RunWatch(ctx, out, watchstream.ResendInterval, nil, func(ctx context.Context, send func(*v1.WatchFocusResponse) error) error {
 		return sendFocus(ctx, places, tabIDs, send)
 	})
 }
