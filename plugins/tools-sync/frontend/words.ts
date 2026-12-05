@@ -164,6 +164,7 @@ export const WORDS = {
   noDeviceVault: 'Every vault on this device is synced. Create an empty vault first.',
   getVault: 'Get vault',
   cancel: 'Cancel',
+  closeDialog: 'Close',
   notesDiffer: (count: number): string =>
     count === 1
       ? '1 note differs from the vault in the cloud. Get it anyway?'

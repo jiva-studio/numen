@@ -12,13 +12,13 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/convert"
 )
 
 var errTooManyLinks = fmt.Errorf("too many links: at most %d per call", batchLimit)
 
 func readRole(role v1.Role) domain.LinkRole {
-	if converted, isKnown := wire.ConvertRoleFromWire(role); isKnown || role == v1.Role_ROLE_UNSPECIFIED {
+	if converted, isKnown := convert.ConvertRoleFromWire(role); isKnown || role == v1.Role_ROLE_UNSPECIFIED {
 		return converted
 	}
 	return domain.LinkRole(role.String())

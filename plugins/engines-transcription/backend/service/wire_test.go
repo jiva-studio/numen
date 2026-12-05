@@ -91,7 +91,7 @@ func newWire(t *testing.T) *wire {
 		recognizer: &listeningRecognizer{startCh: make(chan struct{}), startOnce: sync.Once{}, release: make(chan struct{}), opened: atomic.Int32{}},
 	}
 	vaults := func(id domain.VaultID) hostclient.VaultReader { return vault.With(id) }
-	w.transcriber = transcribe.NewTranscriber(transcribe.Host{
+	w.transcriber = transcribe.NewTranscriber(transcribe.Host{Runs: newRunSet(),
 		Files:     hostclient.NewFiles(vaults),
 		GetFolder: func(id domain.VaultID) transcribe.Folder { return store.With(id) },
 		GetTexts:  func(id domain.VaultID) host.TextVersions { return texts.With(id) },

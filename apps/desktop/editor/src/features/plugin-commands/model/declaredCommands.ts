@@ -11,6 +11,7 @@ import {
   type CommandItem,
   type DeclaredSlotPoint,
   type HandlerDeclaration,
+  type JsonObject,
   type WhenReader,
   type WhenSettings,
 } from '@numen/plugin-loader'
@@ -89,6 +90,7 @@ export interface DeclaredStateDeps {
   readonly list: DeclaredCommandsApi['listDeclaredCommands']
   readonly getConfig?: () => WhenSettings
   readonly whenReader?: WhenReader
+  readonly getVaultFlags?: (vaultId: string) => JsonObject
   readonly paletteNotes?: PaletteNotesDeps
 }
 
@@ -138,6 +140,7 @@ export function createDeclaredState(deps: DeclaredStateDeps) {
     getContentTypes: () => contentTypes.value,
     getConfig: deps.getConfig ?? (() => ({})),
     whenReader: deps.whenReader ?? createWhenReader(),
+    ...(deps.getVaultFlags ? { getVaultFlags: deps.getVaultFlags } : {}),
     ...(paletteNotes ? { getNote: paletteNotes.getNote, forgetNotes: paletteNotes.reset } : {}),
   }
   let newest = 0

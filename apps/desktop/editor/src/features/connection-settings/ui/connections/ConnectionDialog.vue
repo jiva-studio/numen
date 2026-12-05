@@ -59,6 +59,7 @@ function onDelete(): void {
 <template>
   <Dialog
     is-form
+    :close-label="words.connectionClose"
     :label="form.isEditing ? words.connectionEdit : words.connectionAdd"
     @submit="form.actions.submit"
     @cancel="emit('close')"

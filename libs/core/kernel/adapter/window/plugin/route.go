@@ -13,7 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/convert"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/watchstream"
 	setting "github.com/jiva-studio/numen/libs/core/kernel/usecase/settings"
@@ -95,5 +95,5 @@ func (h *Handler) WatchPluginProcesses(
 }
 
 func describe(list plugindomain.ProcessList) *v1.WatchPluginProcessesResponse {
-	return &v1.WatchPluginProcessesResponse{Processes: wire.DescribePluginProcesses(list.Processes), TimeUnixMs: list.Time.UnixMilli()}
+	return &v1.WatchPluginProcessesResponse{Processes: convert.DescribePluginProcesses(list.Processes), TimeUnixMs: list.Time.UnixMilli()}
 }

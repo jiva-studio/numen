@@ -13,7 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	domainlogs "github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/convert"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/watchstream"
 )
@@ -49,11 +49,11 @@ func NewHandler(
 
 func (h *Handler) GetLogLevel(_ context.Context, _ *connect.Request[v1.GetLogLevelRequest]) (*connect.Response[v1.GetLogLevelResponse], error) {
 	level := h.getLevel()
-	return connect.NewResponse(&v1.GetLogLevelResponse{Level: wire.DescribeLogLevel(level)}), nil
+	return connect.NewResponse(&v1.GetLogLevelResponse{Level: convert.DescribeLogLevel(level)}), nil
 }
 
 func (h *Handler) SetLogLevel(_ context.Context, req *connect.Request[v1.SetLogLevelRequest]) (*connect.Response[v1.SetLogLevelResponse], error) {
-	if err := h.setLevel(wire.ReadLogLevel(req.Msg.GetLevel())); err != nil {
+	if err := h.setLevel(convert.ReadLogLevel(req.Msg.GetLevel())); err != nil {
 		return nil, rpcerror.NewInternalError(err)
 	}
 	return connect.NewResponse(&v1.SetLogLevelResponse{}), nil
@@ -68,7 +68,7 @@ func NewRoute(handler *Handler, counted connect.HandlerOption) (string, http.Han
 func (h *Handler) WriteLog(
 	_ context.Context, req *connect.Request[v1.WriteLogRequest],
 ) (*connect.Response[v1.WriteLogResponse], error) {
-	entry := wire.ReadLogEntry(req.Msg)
+	entry := convert.ReadLogEntry(req.Msg)
 	if entry.Source == "" {
 		entry.Source = domainlogs.SourceWindow
 	}
@@ -96,7 +96,7 @@ func (h *Handler) WatchLogs(
 				if !isOpen {
 					return nil
 				}
-				if err := send(&v1.WatchLogsResponse{Entries: wire.DescribeLogEntries(batch)}); err != nil {
+				if err := send(&v1.WatchLogsResponse{Entries: convert.DescribeLogEntries(batch)}); err != nil {
 					return err
 				}
 			}

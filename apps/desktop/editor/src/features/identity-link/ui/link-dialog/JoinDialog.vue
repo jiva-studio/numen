@@ -29,6 +29,7 @@ const emit = defineEmits<{
   <Dialog
     is-form
     :label="words.linkJoinTitle"
+    :close-label="words.linkClose"
     :hint="state.hint"
     size="md"
     :step="state.view"

@@ -4,13 +4,11 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
-	"encoding/json"
 	"errors"
 	"slices"
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/blobcipher"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
@@ -23,9 +21,8 @@ import (
 )
 
 const (
-	bigSize       = 65 << 20
-	downloadsFile = "downloads.json"
-	chunkLog2     = 20
+	bigSize   = 65 << 20
+	chunkLog2 = 20
 )
 
 type world struct {
@@ -76,20 +73,11 @@ func (w *world) input(stored *syncv1.StoredRevision, meta synctest.Meta) transfe
 
 func (w *world) readEntries(t *testing.T) []transfer.DownloadEntry {
 	t.Helper()
-	raw, err := w.p.B.Host.Store(synctest.SecondVault).Read(t.Context(), downloadsFile)
-	if errors.Is(err, host.ErrNotExist) {
-		return nil
-	}
+	entries, err := w.p.B.State.ReadDownloads(t.Context(), synctest.SecondVault)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var kept struct {
-		Downloads []transfer.DownloadEntry `json:"downloads"`
-	}
-	if err := json.Unmarshal(raw, &kept); err != nil {
-		t.Fatal(err)
-	}
-	return kept.Downloads
+	return entries
 }
 
 func (w *world) interruptDownload(t *testing.T, input transfer.DownloadInput) string {

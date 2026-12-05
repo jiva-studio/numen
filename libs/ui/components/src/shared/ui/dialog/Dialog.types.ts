@@ -1,5 +1,6 @@
 export interface DialogProps {
   label: string
+  closeLabel: string
   hint?: string
   role?: 'dialog' | 'alertdialog'
   tone?: 'danger' | 'default'

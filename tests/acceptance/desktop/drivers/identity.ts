@@ -29,7 +29,7 @@ const WRONG_WORD = 'abandon'
 const DIALOG_CLOSES_MS = 3_000
 const CONFIRMATIONS = 3
 const ACCOUNT_FINGERPRINT = 'Identity fingerprint'
-const NO_IDENTITY = 'Your identity in Numen lives on your own computer'
+const NO_IDENTITY = 'Your identity lives on this computer'
 const PROOF_FIELD = 'Recovery words or sheets'
 /** The editor gives the core one minute to finish recovering the identity. */
 const RESTORE_RESULT_MS = 65_000
@@ -87,9 +87,9 @@ export class IdentityDriver {
   private async readAccount(panel: Locator): Promise<string> {
     const value = panel
       .locator('.settings__row', { hasText: ACCOUNT_FINGERPRINT })
-      .locator('.settings__value')
+      .getByRole('group')
     await expect(value).toBeVisible()
-    return readFingerprint(await value.innerText())
+    return readFingerprint((await value.getAttribute('aria-label')) ?? '')
   }
 
   /** Gives this computer the keys of the identity of the scenario: the application finds them at its start and treats the person as one who set the identity up. */

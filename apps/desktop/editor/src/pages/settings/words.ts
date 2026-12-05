@@ -35,6 +35,7 @@ export const WORDS = {
     'Numen removes the key of this identity from this device. Your vaults and notes stay here, and the other devices linked to this identity keep it. To bring it back, link this device again from one of them, or enter the 12 words or the two sheets of the recovery kit. Without them this identity cannot be restored.',
   identityDeleteConfirm: 'Delete',
   identityDeleteCancel: 'Cancel',
+  identityDeleteClose: 'Close',
   kitSaved: 'Recovery kit saved',
   deviceRevokedNotice: 'This device was revoked',
   deviceDeleteRevoked: 'Delete identity from this device',

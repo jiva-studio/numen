@@ -4,6 +4,7 @@
  * body and a row of buttons. `step` moves the focus to the first control when it changes.
  */
 import { Dialog } from '@numen/ui'
+import { WORDS as words } from '../words'
 
 /* --------------------------------- Props ---------------------------------- */
 defineProps<{ title: string; hint?: string; caution?: string; step?: string }>()
@@ -18,6 +19,7 @@ const emit = defineEmits<{
   <Dialog
     is-form
     :label="title"
+    :close-label="words.identityDialogClose"
     :hint="hint ?? ''"
     :step="step ?? ''"
     @submit="emit('submit')"

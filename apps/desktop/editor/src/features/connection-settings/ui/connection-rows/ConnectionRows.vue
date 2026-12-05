@@ -187,6 +187,7 @@ function getRowReason(connection: string): string {
       v-if="question"
       :text="question.text"
       :label="words.connectionRowsIndexLabel"
+      :close-label="words.connectionClose"
       :confirm-text="words.connectionRowsIndexConfirm"
       :cancel-text="words.connectionCancel"
       @confirm="confirm"

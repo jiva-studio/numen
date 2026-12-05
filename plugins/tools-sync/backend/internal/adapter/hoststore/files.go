@@ -21,11 +21,11 @@ const (
 )
 
 type uploadsDocument struct {
-	Uploads []transfer.UploadEntry `json:"uploads"`
+	Uploads []uploadRecord `json:"uploads"`
 }
 
 type downloadsDocument struct {
-	Downloads []transfer.DownloadEntry `json:"downloads"`
+	Downloads []downloadRecord `json:"downloads"`
 }
 
 type unrestoredRecord struct {
@@ -71,24 +71,28 @@ func fromUnrestoredRecords(records []unrestoredRecord) []restore.UnrestoredFile 
 
 func (s *Links) ReadUploads(ctx context.Context, id domain.VaultID) ([]transfer.UploadEntry, error) {
 	var document uploadsDocument
-	_, err := s.state.read(ctx, id, uploadsFile, &document)
-	return document.Uploads, err
+	if _, err := s.state.read(ctx, id, uploadsFile, &document); err != nil {
+		return nil, err
+	}
+	return mapSlice(document.Uploads, fromUploadRecord), nil
 }
 
 // WriteUploads replaces the uploads of the vault that are not finished.
 func (s *Links) WriteUploads(ctx context.Context, id domain.VaultID, entries []transfer.UploadEntry) error {
-	return s.state.write(ctx, id, uploadsFile, uploadsDocument{Uploads: entries})
+	return s.state.write(ctx, id, uploadsFile, uploadsDocument{Uploads: mapSlice(entries, toUploadRecord)})
 }
 
 func (s *Links) ReadDownloads(ctx context.Context, id domain.VaultID) ([]transfer.DownloadEntry, error) {
 	var document downloadsDocument
-	_, err := s.state.read(ctx, id, downloadsFile, &document)
-	return document.Downloads, err
+	if _, err := s.state.read(ctx, id, downloadsFile, &document); err != nil {
+		return nil, err
+	}
+	return mapSlice(document.Downloads, fromDownloadRecord), nil
 }
 
 // WriteDownloads replaces the downloads of the vault that are not finished.
 func (s *Links) WriteDownloads(ctx context.Context, id domain.VaultID, entries []transfer.DownloadEntry) error {
-	return s.state.write(ctx, id, downloadsFile, downloadsDocument{Downloads: entries})
+	return s.state.write(ctx, id, downloadsFile, downloadsDocument{Downloads: mapSlice(entries, toDownloadRecord)})
 }
 
 // ReadUnrestoredFiles returns the files of the vault a recovery could not bring back.
