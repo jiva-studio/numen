@@ -23,7 +23,11 @@ const makeFrame = (text: string): Frame => {
 
 const makeStream = () => {
   const stop = vi.fn()
-  return { stream: { getTracks: () => [{ stop }] } as unknown as MediaStream, stop }
+  const track = { stop, getSettings: () => ({}) }
+  return {
+    stream: { getTracks: () => [track], getVideoTracks: () => [track] } as unknown as MediaStream,
+    stop,
+  }
 }
 
 describe('a QR scanner', () => {
@@ -39,7 +43,9 @@ describe('a QR scanner', () => {
   it('gives up on a camera that does not open in ten seconds', async () => {
     vi.useFakeTimers()
     try {
-      const scanner = mount(QrScanner, { props: { camera: () => new Promise<MediaStream>(() => undefined) } })
+      const scanner = mount(QrScanner, {
+        props: { camera: () => new Promise<MediaStream>(() => undefined) },
+      })
       await vi.advanceTimersByTimeAsync(10_500)
       expect(scanner.get('[role="alert"]').text()).toBe('The camera did not open.')
       expect(scanner.emitted('unavailable')).toHaveLength(1)
@@ -85,7 +91,9 @@ describe('a QR scanner', () => {
       props: { camera: () => new Promise<MediaStream>(() => undefined) },
     })
     expect(scanner.find('video').exists()).toBe(true)
-    expect(scanner.get('[role="status"]').element.parentElement).toBe(scanner.element)
+    expect(scanner.get('[role="status"]').element.parentElement).toBe(
+      scanner.get('video').element.parentElement,
+    )
     expect(scanner.text()).not.toContain('Waiting for the camera')
   })
 

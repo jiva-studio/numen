@@ -1,14 +1,16 @@
 <script setup lang="ts">
 /**
  * Reads QR codes from the camera at eight frames a second and reports the text of the first valid one it finds.
- * It asks the machine for the camera when it mounts, so a dialog that holds it asks once it is open. One box of 4:3 fills the width it
- * is given from the first frame: a spinner shows in it while the camera starts, the picture replaces it, and a failure
+ * It asks the machine for the camera when it mounts, so a dialog that holds it asks once it is open. A machine with
+ * more than one camera shows a select of them under the picture, and the camera chosen is the one the next scanner
+ * of the session starts with. One box of 4:3 fills the width it is given from the first frame: a spinner shows in it while the camera starts, the picture replaces it, and a failure
  * is written in it. The stream stops after the first scan; with `isContinuous` it
  * keeps reading and reports each new code (the same code held in front of the camera once) until the scanner unmounts.
  * The decoder is plain JavaScript, so no worker and no wasm is needed.
  */
 import { useTemplateRef } from 'vue'
 import { openMachineCamera, type ScannerCamera } from '@/shared/api/camera'
+import { Select } from '../select'
 import { Spinner } from '../spinner'
 import { useQrScanner } from './useQrScanner'
 
@@ -36,21 +38,43 @@ const emit = defineEmits<{
 
 /* --------------------------------- State ---------------------------------- */
 const video = useTemplateRef<HTMLVideoElement>('video')
-const { status, problem } = useQrScanner(video, props, emit)
+const { status, problem, cameras, cameraId, choose } = useQrScanner(video, props, emit)
 </script>
 
 <template>
   <div class="qr-scanner">
-    <video ref="video" class="qr-scanner__video" autoplay muted playsinline />
-    <div v-if="status === 'waiting'" class="qr-scanner__cover" role="status" aria-label="Starting the camera">
-      <Spinner />
+    <div class="qr-scanner__view">
+      <video ref="video" class="qr-scanner__video" autoplay muted playsinline />
+      <div
+        v-if="status === 'waiting'"
+        class="qr-scanner__cover"
+        role="status"
+        aria-label="Starting the camera"
+      >
+        <Spinner />
+      </div>
+      <p v-if="problem !== ''" role="alert" class="qr-scanner__cover qr-scanner__problem">
+        {{ problem }}
+      </p>
     </div>
-    <p v-if="problem !== ''" role="alert" class="qr-scanner__cover qr-scanner__problem">{{ problem }}</p>
+    <Select
+      v-if="cameras.length > 1"
+      :choices="cameras"
+      :model-value="cameraId"
+      name="Camera"
+      @update:model-value="choose"
+    />
   </div>
 </template>
 
 <style scoped>
 .qr-scanner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--numen-inset);
+}
+
+.qr-scanner__view {
   position: relative;
   inline-size: 100%;
   aspect-ratio: 4 / 3;

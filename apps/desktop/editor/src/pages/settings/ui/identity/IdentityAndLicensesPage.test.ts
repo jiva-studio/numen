@@ -86,7 +86,6 @@ afterEach(() => {
   Reflect.deleteProperty(navigator, 'mediaDevices')
 })
 
-/** The camera of the machine as the browser gives it: the devices it lists and the answer to a request. */
 const useCamera = (devices: readonly MediaDeviceInfo[], cause: string) => {
   const getUserMedia = vi.fn(() => Promise.reject(new DOMException('no camera', cause)))
   const enumerateDevices = vi.fn(() => Promise.resolve(devices))
@@ -174,7 +173,9 @@ const getBody = (tab: Page) => new DOMWrapper(tab.element.ownerDocument.body)
 const hasDialog = (tab: Page): boolean => getBody(tab).find('[role="dialog"]').exists()
 
 const findButton = (tab: Page, text: string) =>
-  getBody(tab).findAll('button').find((one) => one.text() === text)
+  getBody(tab)
+    .findAll('button')
+    .find((one) => one.text() === text)
 
 const press = async (tab: Page, text: string) => {
   const button = findButton(tab, text)
@@ -198,7 +199,9 @@ const pressRestore = async (tab: Page, detail: string) => {
 }
 
 const getShownWords = (tab: Page): string[] =>
-  getBody(tab).findAll('ol[aria-label="Recovery words"] li').map((one) => one.text())
+  getBody(tab)
+    .findAll('ol[aria-label="Recovery words"] li')
+    .map((one) => one.text())
 
 const getConfirmInputs = (tab: Page) => getBody(tab).findAll('label.word-check input')
 
@@ -448,9 +451,7 @@ describe('the page "Identity and licenses"', () => {
     expect(getDialog(tab).get('h2').text()).toBe('Recovery words')
     expect(getDialog(tab).findAll('textarea')).toHaveLength(1)
     expect(getDialog(tab).findAll('input')).toHaveLength(0)
-    expect(getDialog(tab).text()).toContain(
-      'Enter your 12 recovery words.',
-    )
+    expect(getDialog(tab).text()).toContain('Enter your 12 recovery words.')
     expect(getSubmit(tab).text()).toBe('Restore')
     expect(getSubmit(tab).attributes('disabled')).toBeDefined()
     expect(getDialog(tab).find('.proof-field__note').exists()).toBe(false)
@@ -597,9 +598,7 @@ const SHEET_ONE = createSheetWords(1)
 const SHEET_THREE = createSheetWords(3)
 
 const getDownload = (tab: Page) =>
-  tab
-    .findAll('button')
-    .find((one) => one.attributes('aria-label') === 'Download recovery kit')
+  tab.findAll('button').find((one) => one.attributes('aria-label') === 'Download recovery kit')
 
 const pressDownload = async (tab: Page) => {
   const button = getDownload(tab)
@@ -693,7 +692,9 @@ describe('the recovery kit on the page "Identity and licenses"', () => {
     await pressDownload(tab)
     await enterProof(tab, RECOVERY_WORDS.join(' '))
     await submitRestore(tab)
-    expect(getDialog(tab).get('[role="alert"]').text()).toBe('The words belong to another identity.')
+    expect(getDialog(tab).get('[role="alert"]').text()).toBe(
+      'The words belong to another identity.',
+    )
     expect(readToasts()).toStrictEqual([])
   })
 
@@ -817,7 +818,9 @@ describe('the restore from sheets on the page "Identity and licenses"', () => {
     const { tab, restoreFromKit } = await createPage()
     await openSheets(tab)
     await typeSheets(tab, SHEET_ONE.join(' '), SHEET_ONE.join(' '))
-    expect(getTypedNote(tab).text()).toBe('Sheet 2 is the same as sheet 1. Enter a different sheet.')
+    expect(getTypedNote(tab).text()).toBe(
+      'Sheet 2 is the same as sheet 1. Enter a different sheet.',
+    )
     expect(getTypedNote(tab).attributes('role')).toBe('alert')
     expect(getSubmit(tab).attributes('disabled')).toBeDefined()
     expect(restoreFromKit).not.toHaveBeenCalled()
