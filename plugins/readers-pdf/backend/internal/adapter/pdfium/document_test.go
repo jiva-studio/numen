@@ -1,4 +1,4 @@
-package pdf
+package pdfium
 
 import (
 	"bytes"
@@ -7,6 +7,8 @@ import (
 	"os"
 	"testing"
 	"time"
+
+	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/pdf"
 )
 
 type recordingTimer struct {
@@ -109,7 +111,7 @@ func (t *trackingCloser) Close() error {
 func TestOpenReaderEmptyFileClosesFile(t *testing.T) {
 	fc := &trackingCloser{Reader: bytes.NewReader(nil)}
 	_, err := newWorkers(t).openReader(fc)
-	if !errors.Is(err, ErrNotPDF) {
+	if !errors.Is(err, pdf.ErrNotPDF) {
 		t.Errorf("expected ErrNotPDF for empty file, got %v", err)
 	}
 	if !fc.isClosed {
@@ -120,7 +122,7 @@ func TestOpenReaderEmptyFileClosesFile(t *testing.T) {
 func TestOpenReaderInvalidContentClosesFile(t *testing.T) {
 	fc := &trackingCloser{Reader: bytes.NewReader([]byte("not a valid pdf content"))}
 	_, err := newWorkers(t).openReader(fc)
-	if !errors.Is(err, ErrNotPDF) {
+	if !errors.Is(err, pdf.ErrNotPDF) {
 		t.Errorf("expected ErrNotPDF for invalid file, got %v", err)
 	}
 	if !fc.isClosed {
@@ -167,7 +169,7 @@ func TestDocumentTextInvalidPageIndex(t *testing.T) {
 }
 
 func TestGetRuntimeConfigAndTimerLifecycle(t *testing.T) {
-	if cfg := NewWorkers(Options{Report: failOnReport(t), CompilationCache: nil, StartTimer: nil, Workers: 0, IdleWorkers: 0}).getRuntimeConfig(); cfg != nil {
+	if cfg := NewWorkers(Options{Report: failOnReport(t), CompilationCache: nil, StartTimer: nil, Workers: 0, IdleWorkers: 0}).pool.getRuntimeConfig(); cfg != nil {
 		t.Fatalf("expected nil RuntimeConfig when compilation cache is nil, got %v", cfg)
 	}
 
@@ -180,7 +182,7 @@ func TestGetRuntimeConfigAndTimerLifecycle(t *testing.T) {
 			return tr
 		},
 	})
-	if cfg := w.getRuntimeConfig(); cfg == nil {
+	if cfg := w.pool.getRuntimeConfig(); cfg == nil {
 		t.Fatal("expected non-nil RuntimeConfig when compilation cache is set")
 	}
 	raw, err := os.ReadFile("testdata/tiny.pdf")
@@ -217,7 +219,7 @@ func TestGetRuntimeConfigAndTimerLifecycle(t *testing.T) {
 func TestOpenSourceSizeValidation(t *testing.T) {
 	w := newWorkers(t)
 	fcNeg := &seekFailCloser{}
-	if _, err := w.openSource(source{reader: bytes.NewReader(nil), size: 0, file: fcNeg}); !errors.Is(err, ErrNotPDF) || !fcNeg.isClosed {
+	if _, err := w.openSource(source{reader: bytes.NewReader(nil), size: 0, file: fcNeg}); !errors.Is(err, pdf.ErrNotPDF) || !fcNeg.isClosed {
 		t.Errorf("expected ErrNotPDF and closed file for size 0, got %v, closed=%v", err, fcNeg.isClosed)
 	}
 	raw, err := os.ReadFile("testdata/tiny.pdf")
