@@ -56,8 +56,7 @@ func (p *devicePair) startKeep(t *testing.T) (*session.Keep, *signin.SignIn) {
 		Identity: p.second.Account, Server: p.second.Sessions, Health: p.second.NewHealth(), Clock: p.second.Clock, Chains: p.second.Client,
 		Jitter: synctest.NewJitter(1), Report: func(context.Context, error) {},
 	}
-	signIn := signIns.NewSignIn()
-	keep := signIns.NewKeep(signIn)
+	keep, signIn := signIns.NewKeep()
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() { done <- keep.Execute(ctx) }()

@@ -30,8 +30,7 @@ func newDeletingPair(t *testing.T) *deletingPair {
 		Identity: first.Account, Server: first.Sessions, Health: first.NewHealth(), Clock: first.Clock,
 		Jitter: synctest.NewJitter(1), Report: func(context.Context, error) {},
 	}
-	signIn := signIns.NewSignIn()
-	keep := signIns.NewKeep(signIn)
+	keep, signIn := signIns.NewKeep()
 	if err := keep.Refresh(t.Context(), signIn.GetToken()); err != nil {
 		t.Fatal(err)
 	}

@@ -176,8 +176,7 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 	serverSide := serveradapter.New(serveradapter.Config{Address: address, HTTP: newHTTPClient(), Now: p.clock.Now})
 	signIns := groups.Session{Identity: p.identity, Server: serverSide, Health: p.getHealth(), Clock: p.clock, Chains: p.client,
 		Jitter: jitter.NewSystem(), Report: logging.ReportSignInFailure}
-	signIn := signIns.NewSignIn()
-	keep := signIns.NewKeep(signIn)
+	keep, signIn := signIns.NewKeep()
 	roots, rootsErr := cloud.GetRoots(address, r.options.GetEpochRoot())
 	r.settings.ReportEpochRoot(ctx, rootsErr)
 	c := newClouds(cloud.Config{Address: address, HTTP: newHTTPClient(), Token: signIn.GetToken, Refresh: keep.Refresh, Stream: newStreamHTTPClient(), Storage: nil,

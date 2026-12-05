@@ -88,8 +88,7 @@ func newKit(t *testing.T, s setup) *kit {
 		Jitter:   synctest.NewJitter(1),
 		Report:   func(context.Context, error) {},
 	}
-	signIn := signIns.NewSignIn()
-	keep := signIns.NewKeep(signIn)
+	keep, signIn := signIns.NewKeep()
 	if s.isDeleted {
 		signIn.SetDeleted()
 	}

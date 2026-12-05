@@ -201,7 +201,7 @@ func TestRemoveReader_RemovesAReaderWhoseAccountIsDeleted(t *testing.T) {
 		Identity: w.reader.Account, Server: w.reader.Sessions, Health: w.reader.NewHealth(), Clock: w.reader.Clock,
 		Jitter: synctest.NewJitter(1), Report: func(context.Context, error) {},
 	}
-	signIn := signIns.NewSignIn()
+	_, signIn := signIns.NewKeep()
 	deletion := accountdata.Deps{Identity: w.reader.Account, Challenges: w.reader.Sessions, Account: w.reader.Cloud, Deletion: signIn}
 	if err := accountdata.NewDeleteCloudData(deletion).Execute(t.Context()); err != nil {
 		t.Fatal(err)

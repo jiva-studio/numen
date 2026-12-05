@@ -44,8 +44,7 @@ func newTokenKeep(t *testing.T, hasIdentity bool) (*signin.SignIn, *synctest.Ser
 		Jitter:   synctest.NewJitter(1),
 		Report:   func(context.Context, error) {},
 	}
-	signIn := signIns.NewSignIn()
-	keep := signIns.NewKeep(signIn)
+	keep, signIn := signIns.NewKeep()
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() { done <- keep.Execute(ctx) }()

@@ -20,7 +20,7 @@ func newAccountBackend(t *testing.T) (*service.Backend, *world) {
 	t.Helper()
 	w := newWorld(t)
 	signIns := groups.Session{Identity: w.c.Account, Server: w.c.Sessions, Health: w.c.NewHealth(), Clock: w.c.Clock, Jitter: synctest.NewJitter(1), Report: func(context.Context, error) {}}
-	signIn := signIns.NewSignIn()
+	_, signIn := signIns.NewKeep()
 	deps := accountdata.Deps{Identity: w.c.Account, Challenges: w.c.Sessions, Account: w.c.Cloud, Deletion: signIn}
 	return service.NewBackend(w.c.SyncDeps()).WithAccountData(deps), w
 }

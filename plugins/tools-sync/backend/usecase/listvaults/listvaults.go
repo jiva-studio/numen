@@ -45,8 +45,8 @@ type Vault struct {
 	State    State
 	RemoteID string
 	Paused   *PausedRemovals
-	ports.Status
-	transfer.Progress
+	Status   ports.Status
+	Progress transfer.Progress
 }
 
 // Deps are what the list reads. Pending, Downloads, Uploads and Cloud may be nil.
@@ -191,7 +191,7 @@ func (u *ListVaults) setCloudTotals(ctx context.Context, listed []Vault) {
 	}
 	isSyncing := false
 	for _, one := range listed {
-		isSyncing = isSyncing || (one.Syncing && one.RemoteID != "")
+		isSyncing = isSyncing || (one.Progress.Syncing && one.RemoteID != "")
 	}
 	if !isSyncing {
 		return
@@ -205,8 +205,8 @@ func (u *ListVaults) setCloudTotals(ctx context.Context, listed []Vault) {
 		usage[hex.EncodeToString(row.VaultID)] = row.UsedBytes
 	}
 	for i := range listed {
-		if listed[i].Syncing && listed[i].RemoteID != "" {
-			listed[i].TotalBytes = max(listed[i].TotalBytes, usage[listed[i].RemoteID])
+		if listed[i].Progress.Syncing && listed[i].RemoteID != "" {
+			listed[i].Progress.TotalBytes = max(listed[i].Progress.TotalBytes, usage[listed[i].RemoteID])
 		}
 	}
 }

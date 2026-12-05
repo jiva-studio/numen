@@ -115,8 +115,8 @@ func TestListVaults_SortsClassifiesAndPopulatesFields(t *testing.T) {
 	}
 
 	va := byID["v-a"]
-	if va.State != StateConnected || va.RemoteID != remoteHex || !va.LastSyncedAt.Equal(syncedAt) ||
-		va.ConflictCount != 3 || !va.Syncing || va.TotalBytes != 5000 ||
+	if va.State != StateConnected || va.RemoteID != remoteHex || !va.Status.LastSyncedAt.Equal(syncedAt) ||
+		va.Status.ConflictCount != 3 || !va.Progress.Syncing || va.Progress.TotalBytes != 5000 ||
 		va.Paused == nil || va.Paused.Count != 2 || va.Paused.Tracked != 10 || va.Paused.Direction != domaintransfer.DirectionSend {
 		t.Errorf("v-a = %+v, want connected, conflicts=3, cloud total=5000, paused=2/10/send", va)
 	}
@@ -135,7 +135,7 @@ func TestListVaults_SortsClassifiesAndPopulatesFields(t *testing.T) {
 	}
 
 	vRecv := byID["v-recv"]
-	if vRecv.State != StateReceived || vRecv.RemoteID != "" || !vRecv.LastSyncedAt.IsZero() || vRecv.ConflictCount != 1 {
+	if vRecv.State != StateReceived || vRecv.RemoteID != "" || !vRecv.Status.LastSyncedAt.IsZero() || vRecv.Status.ConflictCount != 1 {
 		t.Errorf("v-recv = %+v, want StateReceived with empty RemoteID and zero LastSyncedAt, conflicts=1", vRecv)
 	}
 
@@ -318,8 +318,8 @@ func TestListVaults_SetCloudTotals(t *testing.T) {
 	nilCloud := NewListVaults(Deps{Cloud: nil})
 	listed := []Vault{{RemoteID: hexA, Progress: domaintransfer.Progress{Syncing: true, TotalBytes: 100}}}
 	nilCloud.setCloudTotals(t.Context(), listed)
-	if listed[0].TotalBytes != 100 {
-		t.Errorf("nil cloud modified TotalBytes = %d, want 100", listed[0].TotalBytes)
+	if listed[0].Progress.TotalBytes != 100 {
+		t.Errorf("nil cloud modified TotalBytes = %d, want 100", listed[0].Progress.TotalBytes)
 	}
 
 	cl := &fakeCloudVaults{usage: []vaultlink.VaultUsage{{VaultID: idA, UsedBytes: 500}}}
@@ -329,15 +329,15 @@ func TestListVaults_SetCloudTotals(t *testing.T) {
 		{RemoteID: hexA, Progress: domaintransfer.Progress{Syncing: false, TotalBytes: 100}},
 	}
 	vl.setCloudTotals(t.Context(), noSync)
-	if cl.usageCall != 0 || noSync[0].TotalBytes != 100 || noSync[1].TotalBytes != 100 {
+	if cl.usageCall != 0 || noSync[0].Progress.TotalBytes != 100 || noSync[1].Progress.TotalBytes != 100 {
 		t.Errorf("noSync usageCall=%d totals=%+v, want 0 calls and unchanged totals", cl.usageCall, noSync)
 	}
 
 	cl.err = errors.New("usage unavailable")
 	errCase := []Vault{{RemoteID: hexA, Progress: domaintransfer.Progress{Syncing: true, TotalBytes: 100}}}
 	vl.setCloudTotals(t.Context(), errCase)
-	if cl.usageCall != 1 || errCase[0].TotalBytes != 100 {
-		t.Errorf("errCase usageCall=%d total=%d, want 1 call and TotalBytes=100", cl.usageCall, errCase[0].TotalBytes)
+	if cl.usageCall != 1 || errCase[0].Progress.TotalBytes != 100 {
+		t.Errorf("errCase usageCall=%d total=%d, want 1 call and TotalBytes=100", cl.usageCall, errCase[0].Progress.TotalBytes)
 	}
 	cl.err = nil
 
@@ -353,8 +353,8 @@ func TestListVaults_SetCloudTotals(t *testing.T) {
 		{RemoteID: "", Progress: domaintransfer.Progress{Syncing: true, TotalBytes: 100}},
 	}
 	vl.setCloudTotals(t.Context(), mixed)
-	if mixed[0].TotalBytes != 500 || mixed[1].TotalBytes != 900 || mixed[2].TotalBytes != 100 || mixed[3].TotalBytes != 100 {
+	if mixed[0].Progress.TotalBytes != 500 || mixed[1].Progress.TotalBytes != 900 || mixed[2].Progress.TotalBytes != 100 || mixed[3].Progress.TotalBytes != 100 {
 		t.Errorf("mixed totals = [%d %d %d %d], want [500 900 100 100]",
-			mixed[0].TotalBytes, mixed[1].TotalBytes, mixed[2].TotalBytes, mixed[3].TotalBytes)
+			mixed[0].Progress.TotalBytes, mixed[1].Progress.TotalBytes, mixed[2].Progress.TotalBytes, mixed[3].Progress.TotalBytes)
 	}
 }

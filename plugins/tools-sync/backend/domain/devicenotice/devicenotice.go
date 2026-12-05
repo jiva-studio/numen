@@ -118,7 +118,7 @@ func GetRevokedNotice(at time.Time) string {
 	return fmt.Sprintf("A device removed another device from the identity on %s. If it was not you, restore with the recovery words", at.Format(noticeDate))
 }
 
-// GetAddedNotice returns the notice of a device another device added at.
+// GetAddedNotice returns the notice of a device added by another device, which asks the person to restore when it was not them.
 func GetAddedNotice(at time.Time) string {
 	return fmt.Sprintf("A device added another device to the identity on %s. If it was not you, restore with the recovery words", at.Format(noticeDate))
 }
@@ -127,7 +127,7 @@ func GetAddedNotice(at time.Time) string {
 // the moment this device saw it is kept under the hash of its first entry.
 const forkKeyPrefix = "fork:"
 
-// GetForkKey returns the key of the fork in the sightings.
+// GetForkKey returns the key under which the sightings keep the moment this device saw the fork.
 func GetForkKey(fork identity.Fork) string { return forkKeyPrefix + hex.EncodeToString(fork.ID[:]) }
 
 // GetForkNotice returns the notice of a fork by the recovery words seen at.
