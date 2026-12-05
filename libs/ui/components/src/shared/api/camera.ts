@@ -61,13 +61,19 @@ export const openMachineCamera: ScannerCamera = async (deviceId) => {
   return openFacingCamera()
 }
 
-/** The cameras of this machine by name. The names are known once the person allowed a camera. */
+/** The cameras of this machine by name; a name two cameras share gets its position after the first. */
 export const listCameras = async (): Promise<CameraChoice[]> => {
   if (!('mediaDevices' in nav) || typeof nav.mediaDevices.enumerateDevices !== 'function') return []
   const devices = await nav.mediaDevices.enumerateDevices()
+  const seen = new Map<string, number>()
   return devices
-    .filter((device) => device.kind === 'videoinput')
-    .map((device, index) => ({ id: device.deviceId, text: device.label || `Camera ${index + 1}` }))
+    .filter((device) => device.kind === 'videoinput' && device.deviceId !== '')
+    .map((device, index) => {
+      const name = device.label || `Camera ${index + 1}`
+      const position = (seen.get(name) ?? 0) + 1
+      seen.set(name, position)
+      return { id: device.deviceId, text: position === 1 ? name : `${name} (${position})` }
+    })
 }
 
 /** The identifier of the camera a stream comes from, or an empty text when the stream does not tell. */
