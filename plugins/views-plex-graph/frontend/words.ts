@@ -4,6 +4,12 @@ import type { PlexRelation } from './types'
 /** What a plex tab is called, on its own and after the note it relies on. */
 export const WORDS = {
   plex: 'Plex',
+  /** The name of the graph of related notes, for a screen reader. */
+  relatedNotes: 'Related notes',
+  /** The name of the handle that starts a link from a note. */
+  reachOut: 'Reach out from here',
+  /** The name of the quick-link popover. */
+  newThought: 'New thought',
   /** The related notes are being read, and its contents are not known yet. */
   loading: 'Loading…',
   /** What the plex says when the vault holds no notes. */
