@@ -146,10 +146,6 @@ const thisDevice = computed<DeviceInfo>(() => ({
   overflow-wrap: normal;
 }
 
-.identity-details__fact :deep(.settings__detail) {
-  white-space: normal;
-}
-
 .identity-details__devices :deep(.island-card__body) {
   padding: 0;
 }
