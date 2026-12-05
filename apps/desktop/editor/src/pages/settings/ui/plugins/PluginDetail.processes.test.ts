@@ -105,10 +105,11 @@ describe('the Settings tab of a plugin that computes, by its process', () => {
     await run([RUNNING])
     expect(tabs()[0]).toBe('Settings')
     await open('Settings')
-    expect(panel().findAll('li').map((row) => row.text())).toEqual([
-      'Model · Core ML',
-      'Threads · 4',
-    ])
+    expect(
+      panel()
+        .findAll('li')
+        .map((row) => row.text()),
+    ).toEqual(['Model · Core ML', 'Threads · 4'])
   })
 
   it('is absent while the plugin runs and reports no details', async () => {
