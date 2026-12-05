@@ -1,27 +1,22 @@
+import type { CommandNote, CommandRegistration } from '../commands/registration'
 import type {
-  AppInfo,
-  CommandNote,
-  CommandRegistration,
-  Disposable,
+  EditorSettings,
   HostServices,
   LegalDocument,
+  OpenExternalErrorCode,
   PluginContext,
-  PluginEvents,
   PluginRegistrations,
   PluginTabs,
   PluginUi,
   PluginVault,
   PluginWork,
-  ReaderRegistration,
-  EditorSettings,
-  SettingsViewRegistration,
-  SlotViewRegistration,
-  TabKindRegistration,
-  FileSelectEvent,
-  JsonValue,
-  VaultChangeEvent,
-  OpenExternalErrorCode,
-} from '../types'
+} from '../context'
+import type { FileSelectEvent, PluginEvents, VaultChangeEvent } from '../events'
+import type { JsonValue } from '../json'
+import type { ReaderRegistration } from '../readers'
+import type { TabKindRegistration } from '../tabKind'
+import type { AppInfo, Disposable } from '../types'
+import type { SettingsViewRegistration, SlotViewRegistration } from '../views'
 import type { BufferHost } from '../buffers'
 import type { NoticeHost } from '../notices'
 import type { DialogHost } from '../dialogs'
