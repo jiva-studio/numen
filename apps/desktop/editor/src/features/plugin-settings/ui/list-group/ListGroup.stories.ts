@@ -84,7 +84,10 @@ const getGroup = (canvasElement: HTMLElement) => {
     field: () => canvas.getByRole<HTMLInputElement>('textbox', { name: WORDS.listNew }),
     queryField: () => canvas.queryByRole('textbox', { name: WORDS.listNew }),
     remove: (item: string) => canvas.getByRole('button', { name: WORDS.listRemove(item) }),
-    items: () => within(list).queryAllByRole('listitem').map((one) => one.textContent?.trim()),
+    items: () =>
+      within(list)
+        .queryAllByRole('listitem')
+        .map((one) => one.textContent?.trim()),
   }
 }
 

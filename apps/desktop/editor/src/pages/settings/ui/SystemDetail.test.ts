@@ -770,9 +770,9 @@ describe('a list setting of the shell', () => {
 
     expect(card.find('h3').text()).toBe('Ignored folders')
     expect(card.findAll('li').map((one) => one.text())).toStrictEqual(['templates'])
-    expect(
-      wrapper.findAllComponents(SettingRow).map((one) => one.props('name')),
-    ).not.toContain('Ignored folders')
+    expect(wrapper.findAllComponents(SettingRow).map((one) => one.props('name'))).not.toContain(
+      'Ignored folders',
+    )
   })
 
   it('writes the item added to a list setting of the app under the owner app', async () => {

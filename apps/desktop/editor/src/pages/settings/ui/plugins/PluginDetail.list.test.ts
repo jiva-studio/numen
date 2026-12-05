@@ -69,7 +69,10 @@ const createListDetail = (
     },
   })
   const getCard = () => wrapper.get('[data-testid="setting-list-ignoredFolders"]')
-  const getItems = () => getCard().findAll('li').map((one) => one.text())
+  const getItems = () =>
+    getCard()
+      .findAll('li')
+      .map((one) => one.text())
   const add = async (text: string, how: 'Enter' | 'blur' = 'Enter') => {
     await getCard().get('button[aria-label="Add"]').trigger('click')
     const field = getCard().get('input')

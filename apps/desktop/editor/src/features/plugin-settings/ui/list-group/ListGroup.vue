@@ -89,9 +89,7 @@ function focusField(): void {
 }
 
 function focusAdd(): void {
-  getElement(card.value?.$el)
-    ?.querySelector<HTMLElement>('header .card-action--primary')
-    ?.focus()
+  getElement(card.value?.$el)?.querySelector<HTMLElement>('header .card-action--primary')?.focus()
 }
 
 function scrollIntoView(): void {

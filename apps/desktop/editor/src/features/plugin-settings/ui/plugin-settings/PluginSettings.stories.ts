@@ -85,7 +85,8 @@ export const WithLists: Story = {
     const plugin = createPluginInfo('sample.tasks', 'Sample tasks', LISTS)
     const installation = createInstallation({
       plugins: ref([plugin]),
-      getSetting: (path) => (path[1] === 'ignoredFolders' ? ['templates', 'archive/old', 'drafts'] : undefined),
+      getSetting: (path) =>
+        path[1] === 'ignoredFolders' ? ['templates', 'archive/old', 'drafts'] : undefined,
     })
     return {
       components: { PluginSettings },
