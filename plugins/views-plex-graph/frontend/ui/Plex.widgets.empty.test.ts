@@ -78,11 +78,8 @@ beforeEach(() => {
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     const drawn =
       this.querySelectorAll('[data-widget]').length + (this.matches('[data-widget]') ? 1 : 0)
-    const height = this.matches('.plex__widgets-group')
-      ? NODE_GAP + drawn * WIDGET_HEIGHT
-      : drawn > 0
-        ? WIDGET_HEIGHT
-        : 0
+    let height = drawn > 0 ? WIDGET_HEIGHT : 0
+    if (this.matches('.plex__widgets-group')) height = NODE_GAP + drawn * WIDGET_HEIGHT
     return {
       x: 0,
       y: 0,
