@@ -1,11 +1,8 @@
 package model
 
 import (
-	"bytes"
 	"crypto/sha256"
-	_ "embed" // profiles.json ships inside the plugin
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -27,9 +24,6 @@ const ProfilesFolder = "profiles"
 // InputPositionIDs is the extra input a profile asks the model to be given.
 const InputPositionIDs = "position_ids"
 
-//go:embed profiles.json
-var embeddedProfiles []byte
-
 // ErrNoProfile is returned for a model id that no profile lists.
 var ErrNoProfile = errors.New("no profile for the model")
 
@@ -37,27 +31,25 @@ var ErrNoProfile = errors.New("no profile for the model")
 // how its output becomes a vector, what is put in front of a text, and where the files are. A shipped
 // profile names in Dependencies the id under which the manifest declares each file of the repository;
 // a profile of the owner pins its files by Revision and SHA256.
-// The shipped table is profiles.json beside this file, and a file in the profiles folder of the
-// plugin data directory adds a profile or changes one by its id.
 type Profile struct {
-	ID             string            `json:"id"`
-	Aliases        []string          `json:"aliases,omitempty"`
-	Title          string            `json:"title"`
-	Tier           string            `json:"tier,omitempty"`
-	SizeMB         int               `json:"sizeMB,omitempty"`
-	Dimensions     int               `json:"dims"`
-	MaxTokens      int               `json:"maxTokens"`
-	Pooling        string            `json:"pooling"`
-	Normalize      *bool             `json:"normalize,omitempty"`
-	QueryPrefix    string            `json:"queryPrefix,omitempty"`
-	DocumentPrefix string            `json:"documentPrefix,omitempty"`
-	OnnxFile       string            `json:"onnxFile,omitempty"`
-	Revision       string            `json:"revision,omitempty"`
-	SHA256         map[string]string `json:"sha256,omitempty"`
-	Dependencies   map[string]string `json:"dependencies,omitempty"`
-	ExtraInputs    []string          `json:"extraInputs,omitempty"`
-	FloorHint      float64           `json:"floorHint,omitempty"`
-	Tokenizer      string            `json:"tokenizer"`
+	ID             string
+	Aliases        []string
+	Title          string
+	Tier           string
+	SizeMB         int
+	Dimensions     int
+	MaxTokens      int
+	Pooling        string
+	Normalize      *bool
+	QueryPrefix    string
+	DocumentPrefix string
+	OnnxFile       string
+	Revision       string
+	SHA256         map[string]string
+	Dependencies   map[string]string
+	ExtraInputs    []string
+	FloorHint      float64
+	Tokenizer      string
 }
 
 // IsNormalized reports whether the vectors of the model are scaled to unit length.
@@ -89,12 +81,12 @@ func (p Profile) GetOptionDetail() string {
 // which vector a text gets, so it is part of the recipe. Tokenizer is the version of the tokenizer the
 // plugin reads the text with: empty for a connection, the mock model and a BPE tokenizer.
 type InputFormat struct {
-	QueryPrefix    string   `json:"queryPrefix"`
-	DocumentPrefix string   `json:"documentPrefix"`
-	File           string   `json:"file"`
-	Normalize      bool     `json:"normalize"`
-	ExtraInputs    []string `json:"extraInputs"`
-	Tokenizer      string   `json:"tokenizer"`
+	QueryPrefix    string
+	DocumentPrefix string
+	File           string
+	Normalize      bool
+	ExtraInputs    []string
+	Tokenizer      string
 }
 
 // Role is what a text is embedded for.
@@ -191,58 +183,21 @@ type Profiles struct {
 	userHome string
 }
 
-// ReadProfiles parses a profile file: an array of profiles, or one profile.
-func ReadProfiles(data []byte) ([]Profile, error) {
-	raw, err := splitProfiles(data)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]Profile, 0, len(raw))
-	for _, one := range raw {
-		var p Profile
-		if err := decodeStrict(one, &p); err != nil {
-			return nil, err
-		}
-		out = append(out, p)
-	}
-	return out, nil
+// NewProfiles returns a table with no profile.
+func NewProfiles() *Profiles {
+	return &Profiles{order: nil, byID: map[string]Profile{}, byName: map[string]string{}, userHome: ""}
 }
 
-func splitProfiles(data []byte) ([]json.RawMessage, error) {
-	text := bytes.TrimSpace(data)
-	if !bytes.HasPrefix(text, []byte("[")) {
-		return []json.RawMessage{text}, nil
-	}
-	var raw []json.RawMessage
-	if err := json.Unmarshal(text, &raw); err != nil {
-		return nil, err
-	}
-	return raw, nil
+// Find returns the profile of a model by its id or alias, ignoring case, and false for a model no
+// profile lists.
+func (t *Profiles) Find(name string) (Profile, bool) {
+	p, ok := t.byID[t.byName[strings.ToLower(name)]]
+	return cloneProfile(p), ok
 }
 
-func decodeStrict(data []byte, into any) error {
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
-	return dec.Decode(into)
-}
-
-// GetShippedProfiles returns the table that ships with the plugin.
-func GetShippedProfiles() (*Profiles, error) {
-	table := &Profiles{order: nil, byID: map[string]Profile{}, byName: map[string]string{}, userHome: ""}
-	list, err := ReadProfiles(embeddedProfiles)
-	if err != nil {
-		return table, fmt.Errorf("profiles.json: %w", err)
-	}
-	for _, p := range list {
-		if err := errors.Join(p.Validate(), checkTokenizerNamed(p)); err != nil {
-			return table, fmt.Errorf("profiles.json: %w", err)
-		}
-		table.put(p)
-	}
-	return table, nil
-}
-
-func (t *Profiles) put(p Profile) {
+// Put adds the profile to the table, or replaces the one with its id. The aliases of the profile
+// name it too.
+func (t *Profiles) Put(p Profile) {
 	if _, ok := t.byID[p.ID]; !ok {
 		t.order = append(t.order, p.ID)
 	}
@@ -253,97 +208,38 @@ func (t *Profiles) put(p Profile) {
 	}
 }
 
-func (t *Profiles) clone() *Profiles {
-	out := &Profiles{order: slices.Clone(t.order), byID: map[string]Profile{}, byName: map[string]string{}, userHome: t.userHome}
+// WithFolder returns a copy of the table that names dir as the folder of the owner's profile files.
+func (t *Profiles) WithFolder(dir string) *Profiles {
+	out := &Profiles{order: slices.Clone(t.order), byID: map[string]Profile{}, byName: map[string]string{}, userHome: dir}
 	maps.Copy(out.byID, t.byID)
 	maps.Copy(out.byName, t.byName)
 	return out
 }
 
-// UserFile is a profile file the owner keeps, with the path it was read from.
-type UserFile struct {
-	Path string
-	Data []byte
+// PinFlags tells which of the pins of a profile a file of the owner names.
+type PinFlags struct {
+	Dependencies bool
+	SHA256       bool
+	Revision     bool
 }
 
-// WithUserProfiles returns the table with the profiles of the files merged over it by id, in the
-// order of the files. dir is the folder the files come from. A field a user profile leaves out keeps
-// the shipped value. A file that holds a profile that cannot run is passed to report and skipped
-// whole.
-func (t *Profiles) WithUserProfiles(dir string, files []UserFile, report func(file string, err error)) *Profiles {
-	out := t.clone()
-	out.userHome = dir
-	for _, file := range files {
-		merged, err := out.readUserFile(file.Data)
-		if err != nil {
-			report(file.Path, err)
-			continue
-		}
-		for _, p := range merged {
-			out.put(p)
-		}
-	}
-	return out
-}
-
-func (t *Profiles) readUserFile(data []byte) ([]Profile, error) {
-	raw, err := splitProfiles(data)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]Profile, 0, len(raw))
-	for _, one := range raw {
-		p, err := t.parseLayer(one)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, p)
-	}
-	return out, nil
-}
-
-func (t *Profiles) parseLayer(entry json.RawMessage) (Profile, error) {
-	var head struct {
-		ID string `json:"id"`
-	}
-	// gomutants:disable-next-line BRANCH_IF reason="decodeStrict rejects any entry that fails json.Unmarshal"
-	if err := json.Unmarshal(entry, &head); err != nil {
-		return Profile{}, err
-	}
-	base := t.byID[t.byName[strings.ToLower(head.ID)]]
-	p := cloneProfile(base)
-	if err := decodeStrict(entry, &p); err != nil {
-		return Profile{}, err
-	}
-	if base.ID == "" {
-		if err := checkTokenizerNamed(p); err != nil {
-			return Profile{}, err
-		}
-	} else {
-		p.ID = base.ID
-		dropStalePins(&p, base, entry)
-	}
-	return p, p.Validate()
-}
-
-func dropStalePins(p *Profile, base Profile, entry json.RawMessage) {
-	hasDependencies := bytes.Contains(entry, []byte(`"dependencies"`))
-	hasSums := bytes.Contains(entry, []byte(`"sha256"`))
-	hasRevision := bytes.Contains(entry, []byte(`"revision"`))
-	if !hasDependencies && (hasSums || hasRevision) {
+// DropStalePins clears the pins that p, merged over base, no longer fits: the files of the shipped
+// profile belong to another revision or another model file.
+func DropStalePins(p *Profile, base Profile, named PinFlags) {
+	if !named.Dependencies && (named.SHA256 || named.Revision) {
 		p.Dependencies = nil
 	}
 	if p.OnnxFile == base.OnnxFile {
 		return
 	}
-	if !hasDependencies {
+	if !named.Dependencies {
 		p.Dependencies = nil
 	}
-	if hasSums {
+	if named.SHA256 {
 		return
 	}
 	p.SHA256 = nil
-	if !hasRevision {
+	if !named.Revision {
 		p.Revision = ""
 	}
 }

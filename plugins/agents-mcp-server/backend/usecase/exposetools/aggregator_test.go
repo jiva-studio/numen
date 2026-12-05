@@ -2,14 +2,10 @@ package exposetools
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"io"
 	"slices"
 	"sync"
 	"testing"
-
-	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 )
@@ -49,180 +45,144 @@ func (f *fakeToolClient) InvokeTool(_ context.Context, call tools.Call) (*tools.
 	}, nil
 }
 
-func TestAggregatorSyncTools(t *testing.T) {
+type recordingRegistry struct {
+	added   []*tools.ToolInfo
+	calls   map[string]func(context.Context, []byte) (*tools.CallResponse, error)
+	removed []string
+}
+
+func newRecordingRegistry() *recordingRegistry {
+	return &recordingRegistry{calls: map[string]func(context.Context, []byte) (*tools.CallResponse, error){}}
+}
+
+func (r *recordingRegistry) Add(tool *tools.ToolInfo, call func(context.Context, []byte) (*tools.CallResponse, error)) {
+	r.added = append(r.added, tool)
+	r.calls[tool.GetName()] = call
+}
+
+func (r *recordingRegistry) Remove(names ...string) {
+	r.removed = append(r.removed, names...)
+}
+
+func (r *recordingRegistry) addedNames() []string {
+	names := make([]string, 0, len(r.added))
+	for _, tool := range r.added {
+		names = append(names, tool.GetName())
+	}
+	slices.Sort(names)
+	return names
+}
+
+func reportNothing(error) {}
+
+func TestSyncToolsRegistersTheDeclaredToolsAndKeepsTheirInstructions(t *testing.T) {
 	t.Parallel()
 
 	client := &fakeToolClient{
 		tools: []*tools.ToolInfo{
-			{
-				Name: "",
-			},
-			{
-				Name:         "note_read",
-				Title:        "Read Note",
-				Description:  "Reads note contents",
-				InputSchema:  []byte(`{"type":"object","properties":{"path":{"type":"string"}}}`),
-				OutputSchema: []byte(`{"type":"object","properties":{"text":{"type":"string"}}}`),
-				Effect:       tools.ReadOnly,
-				Instructions: []string{"Read before editing.", "Keep links intact."},
-			},
-			{
-				Name:         "note_write",
-				Title:        "Write Note",
-				Description:  "Writes note contents",
-				InputSchema:  []byte(`{"type":"object"}`),
-				Effect:       tools.ReadWrite,
-				Instructions: []string{"Keep links intact.", "Write UTF-8 text."},
-			},
-			{
-				Name:        "note_delete",
-				Title:       "Delete Note",
-				Description: "Deletes a note",
-				InputSchema: []byte(`{"type":"object"}`),
-				Effect:      tools.ReadWrite,
-			},
+			{Name: ""},
+			{Name: "note_read", Instructions: []string{"Read before editing.", "Keep links intact."}},
+			{Name: "note_write", Instructions: []string{"Keep links intact.", "Write UTF-8 text."}},
+			{Name: "note_delete"},
 		},
 	}
-
-	if err := NewAggregator(client, nil).SyncTools(t.Context()); err != nil {
-		t.Fatalf("SyncTools with nil server failed: %v", err)
-	}
-	if err := NewAggregator(nil, sdk.NewServer(&sdk.Implementation{Name: "test"}, nil)).SyncTools(t.Context()); err != nil {
-		t.Fatalf("SyncTools with nil client failed: %v", err)
-	}
-
-	mcpServer := sdk.NewServer(&sdk.Implementation{Name: "test"}, nil)
-	agg := NewAggregator(client, mcpServer)
+	registry := newRecordingRegistry()
+	agg := NewAggregator(client, registry, reportNothing)
 
 	if err := agg.SyncTools(t.Context()); err != nil {
 		t.Fatalf("SyncTools failed: %v", err)
 	}
 
+	if got, want := registry.addedNames(), []string{"note_delete", "note_read", "note_write"}; !slices.Equal(got, want) {
+		t.Errorf("the registry was given %v, want %v", got, want)
+	}
 	wantInstructions := "Read before editing. Keep links intact. Write UTF-8 text."
 	if got := agg.GetInstructions(); got != wantInstructions {
-		t.Fatalf("GetInstructions() = %q, want %q", got, wantInstructions)
+		t.Errorf("GetInstructions() = %q, want %q", got, wantInstructions)
 	}
+}
 
-	serverSide, clientSide := sdk.NewInMemoryTransports()
-	if _, err := mcpServer.Connect(t.Context(), serverSide, nil); err != nil {
-		t.Fatal(err)
-	}
-	session, err := sdk.NewClient(&sdk.Implementation{Name: "test-client"}, nil).Connect(t.Context(), clientSide, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { closeAndCheck(t, session) })
+func TestSyncToolsWithoutAHostOrARegistryDoesNothing(t *testing.T) {
+	t.Parallel()
 
-	listed, err := session.ListTools(t.Context(), nil)
-	if err != nil {
-		t.Fatal(err)
+	client := &fakeToolClient{tools: []*tools.ToolInfo{{Name: "note_read"}}}
+	if err := NewAggregator(client, nil, reportNothing).SyncTools(t.Context()); err != nil {
+		t.Fatalf("SyncTools with no registry failed: %v", err)
 	}
-	names := make([]string, 0, len(listed.Tools))
-	for _, tool := range listed.Tools {
-		names = append(names, tool.Name)
+	registry := newRecordingRegistry()
+	if err := NewAggregator(nil, registry, reportNothing).SyncTools(t.Context()); err != nil {
+		t.Fatalf("SyncTools with no host failed: %v", err)
 	}
-	slices.Sort(names)
-	if !slices.Equal(names, []string{"note_delete", "note_read", "note_write"}) {
-		t.Fatalf("the MCP server lists %v, want note_delete, note_read and note_write", names)
+	if len(registry.added) != 0 {
+		t.Errorf("the registry was given %v without a host", registry.addedNames())
 	}
-	for _, tool := range listed.Tools {
-		switch tool.Name {
-		case "note_read":
-			if tool.Annotations == nil || !tool.Annotations.ReadOnlyHint {
-				t.Fatalf("expected ReadOnlyHint true for note_read, got %+v", tool.Annotations)
-			}
-			if tool.OutputSchema == nil {
-				t.Fatal("expected non-nil OutputSchema for note_read")
-			}
-		case "note_write", "note_delete":
-			if tool.Annotations == nil || tool.Annotations.ReadOnlyHint {
-				t.Fatalf("expected ReadOnlyHint false for %s, got %+v", tool.Name, tool.Annotations)
-			}
-			if tool.OutputSchema != nil {
-				t.Fatalf("expected nil OutputSchema for %s, got %v", tool.Name, tool.OutputSchema)
-			}
-		default:
-			t.Fatalf("unexpected tool in list: %s", tool.Name)
-		}
-	}
+}
 
-	// Remove 1 tool first (kills len(toRemove) > 0 -> > 1), then remove 2 tools at once (kills RANGE_BREAK).
-	client.mu.Lock()
-	client.tools = []*tools.ToolInfo{
-		{Name: "note_read", InputSchema: []byte(`{"type":"object"}`)},
-		{Name: "note_write", InputSchema: []byte(`{"type":"object"}`)},
-	}
-	client.mu.Unlock()
+func TestSyncToolsRemovesTheToolsTheHostNoLongerLists(t *testing.T) {
+	t.Parallel()
 
+	client := &fakeToolClient{tools: []*tools.ToolInfo{{Name: "note_read"}, {Name: "note_write"}, {Name: "note_delete"}}}
+	registry := newRecordingRegistry()
+	agg := NewAggregator(client, registry, reportNothing)
 	if err := agg.SyncTools(t.Context()); err != nil {
-		t.Fatalf("second SyncTools failed: %v", err)
-	}
-	listedAfterOneRemoval, err := session.ListTools(t.Context(), nil)
-	if err != nil {
 		t.Fatal(err)
 	}
-	if len(listedAfterOneRemoval.Tools) != 2 {
-		t.Fatalf("expected 2 tools after removing 1, got %d", len(listedAfterOneRemoval.Tools))
-	}
 
-	client.mu.Lock()
-	client.tools = []*tools.ToolInfo{
-		{Name: "note_search", InputSchema: []byte(`{"type":"object"}`)},
-	}
-	client.mu.Unlock()
-
+	client.tools = []*tools.ToolInfo{{Name: "note_read"}, {Name: "note_write"}}
 	if err := agg.SyncTools(t.Context()); err != nil {
-		t.Fatalf("third SyncTools failed: %v", err)
-	}
-	listedAfterTwoRemovals, err := session.ListTools(t.Context(), nil)
-	if err != nil {
 		t.Fatal(err)
 	}
-	if len(listedAfterTwoRemovals.Tools) != 1 || listedAfterTwoRemovals.Tools[0].Name != "note_search" {
-		t.Fatalf("unexpected tools after removing 2: %+v", listedAfterTwoRemovals.Tools)
+	if want := []string{"note_delete"}; !slices.Equal(registry.removed, want) {
+		t.Fatalf("one tool left the listing and %v were removed, want %v", registry.removed, want)
 	}
+
+	registry.removed = nil
+	client.tools = []*tools.ToolInfo{{Name: "note_search"}}
+	if err := agg.SyncTools(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	slices.Sort(registry.removed)
+	if want := []string{"note_read", "note_write"}; !slices.Equal(registry.removed, want) {
+		t.Errorf("two tools left the listing and %v were removed, want %v", registry.removed, want)
+	}
+}
+
+func TestSyncToolsReturnsTheFailureToListTheHostTools(t *testing.T) {
+	t.Parallel()
 
 	sentinelErr := errors.New("host list error")
-	client.mu.Lock()
-	client.listErr = sentinelErr
-	client.mu.Unlock()
+	agg := NewAggregator(&fakeToolClient{listErr: sentinelErr}, newRecordingRegistry(), reportNothing)
+
 	if err := agg.SyncTools(t.Context()); !errors.Is(err, sentinelErr) {
 		t.Fatalf("expected wrapped sentinelErr, got %v", err)
 	}
 }
 
-type recordingRegistry struct {
-	added   []*sdk.Tool
-	removed []string
+func TestSyncReportsTheFailureToListTheHostTools(t *testing.T) {
+	t.Parallel()
+
+	sentinelErr := errors.New("host list error")
+	var reported []error
+	agg := NewAggregator(&fakeToolClient{listErr: sentinelErr}, newRecordingRegistry(), func(err error) { reported = append(reported, err) })
+
+	agg.Sync(t.Context())
+
+	if len(reported) != 1 || !errors.Is(reported[0], sentinelErr) {
+		t.Errorf("reported %v, want the failure to list", reported)
+	}
 }
 
-func (r *recordingRegistry) AddTool(tool *sdk.Tool, _ sdk.ToolHandler) {
-	r.added = append(r.added, tool)
-}
-
-func (r *recordingRegistry) RemoveTools(names ...string) {
-	r.removed = append(r.removed, names...)
-}
-
-func TestAggregatorSkipsUnchangedToolsOnSync(t *testing.T) {
+func TestSyncToolsSkipsUnchangedToolsOnSync(t *testing.T) {
 	t.Parallel()
 
 	client := &fakeToolClient{
 		tools: []*tools.ToolInfo{
-			{
-				Name:        "note_read",
-				Description: "Reads a note",
-				InputSchema: []byte(`{"type":"object"}`),
-			},
-			{
-				Name:        "note_write",
-				Description: "Writes a note",
-				InputSchema: []byte(`{"type":"object"}`),
-			},
+			{Name: "note_read", Description: "Reads a note", InputSchema: []byte(`{"type":"object"}`)},
+			{Name: "note_write", Description: "Writes a note", InputSchema: []byte(`{"type":"object"}`)},
 		},
 	}
-	registry := &recordingRegistry{}
-	agg := NewAggregator(client, registry)
+	registry := newRecordingRegistry()
+	agg := NewAggregator(client, registry, reportNothing)
 
 	if err := agg.SyncTools(t.Context()); err != nil {
 		t.Fatalf("first SyncTools failed: %v", err)
@@ -233,179 +193,70 @@ func TestAggregatorSkipsUnchangedToolsOnSync(t *testing.T) {
 
 	registry.added = nil
 	client.tools = []*tools.ToolInfo{
-		{
-			Name:        "note_read",
-			Description: "Reads a note",
-			InputSchema: []byte(`{"type":"object"}`),
-		},
-		{
-			Name:        "note_write",
-			Description: "Writes a note and updates links",
-			InputSchema: []byte(`{"type":"object"}`),
-		},
+		{Name: "note_read", Description: "Reads a note", InputSchema: []byte(`{"type":"object"}`)},
+		{Name: "note_write", Description: "Writes a note and updates links", InputSchema: []byte(`{"type":"object"}`)},
 	}
 
 	if err := agg.SyncTools(t.Context()); err != nil {
 		t.Fatalf("second SyncTools failed: %v", err)
 	}
-	if len(registry.added) != 1 || registry.added[0].Name != "note_write" {
-		t.Fatalf("second sync added %+v, want only updated note_write", registry.added)
+	if len(registry.added) != 1 || registry.added[0].GetName() != "note_write" {
+		t.Fatalf("second sync added %v, want only updated note_write", registry.addedNames())
 	}
 }
 
-func TestAggregatorExecuteSuccess(t *testing.T) {
+func TestARegisteredToolCallsTheHostWithTheArgumentsOfTheClient(t *testing.T) {
 	t.Parallel()
 
-	client := &fakeToolClient{
-		callResp: &tools.CallResponse{
-			Result: &tools.CallResult{
-				Text:       "note content here",
-				Structured: []byte(`{"found":true}`),
-			},
-		},
+	answer := &tools.CallResponse{Result: &tools.CallResult{Text: "note content here", Structured: []byte(`{"found":true}`)}}
+	client := &fakeToolClient{tools: []*tools.ToolInfo{{Name: "note_read"}}, callResp: answer}
+	registry := newRecordingRegistry()
+	if err := NewAggregator(client, registry, reportNothing).SyncTools(t.Context()); err != nil {
+		t.Fatal(err)
 	}
-	mcpServer := sdk.NewServer(&sdk.Implementation{Name: "test"}, nil)
-	agg := NewAggregator(client, mcpServer)
-	result, err := agg.ExecuteTool(t.Context(), "note_read", json.RawMessage(`{"path":"a.md"}`))
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if result.IsError {
-		t.Fatal("expected IsError false")
-	}
-	if len(result.Content) == 0 {
-		t.Fatal("expected non-empty content")
-	}
-	text, ok := result.Content[0].(*sdk.TextContent)
-	if !ok || text.Text != "note content here" {
-		t.Fatalf("unexpected content text: %v", result.Content[0])
-	}
-	rawStructured, ok := result.StructuredContent.(json.RawMessage)
-	if !ok || string(rawStructured) != `{"found":true}` {
-		t.Fatalf("unexpected structured content: %v", result.StructuredContent)
+
+	got, err := registry.calls["note_read"](t.Context(), []byte(`{"path":"a.md"}`))
+
+	if err != nil || got != answer {
+		t.Fatalf("the call answered %v, %v, want the answer of the host", got, err)
 	}
 	if client.lastCall.GetName() != "note_read" || string(client.lastCall.GetArguments()) != `{"path":"a.md"}` {
 		t.Fatalf("the host was called with %v", client.lastCall)
 	}
 }
 
-func TestAggregatorExecuteMarksDeniedResultAsError(t *testing.T) {
+func TestExecuteToolAnswersAnErrorResultWithoutAHost(t *testing.T) {
 	t.Parallel()
 
-	client := &fakeToolClient{
-		callResp: &tools.CallResponse{
-			Result: &tools.CallResult{
-				Text:    "permission denied to note",
-				IsError: true,
-			},
-		},
-	}
-	mcpServer := sdk.NewServer(&sdk.Implementation{Name: "test"}, nil)
-	agg := NewAggregator(client, mcpServer)
+	res, err := NewAggregator(nil, newRecordingRegistry(), reportNothing).ExecuteTool(t.Context(), "note_read", nil)
 
-	result, err := agg.ExecuteTool(t.Context(), "note_read", nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if !result.IsError {
-		t.Fatal("expected IsError true for refusal")
-	}
-	if result.StructuredContent != nil {
-		t.Fatalf("expected nil StructuredContent when empty, got %v", result.StructuredContent)
-	}
-
-	// Structured-only result with 1-byte payload falls back to structured text.
-	client.callResp = &tools.CallResponse{
-		Result: &tools.CallResult{
-			Text:       "",
-			Structured: []byte("1"),
-		},
-	}
-	structuredOnly, err := agg.ExecuteTool(t.Context(), "note_read", nil)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if raw, ok := structuredOnly.StructuredContent.(json.RawMessage); !ok || string(raw) != "1" {
-		t.Fatalf("unexpected 1-byte structured content: %v", structuredOnly.StructuredContent)
-	}
-	if len(structuredOnly.Content) != 1 {
-		t.Fatalf("expected 1 content item, got %+v", structuredOnly.Content)
-	}
-	if textContent, ok := structuredOnly.Content[0].(*sdk.TextContent); !ok || textContent.Text != "1" {
-		t.Fatalf("expected fallback text '1', got %+v", structuredOnly.Content)
-	}
-
-	// Nil wireResult returns empty non-error result.
-	client.callResp = &tools.CallResponse{Result: nil}
-	emptyRes, err := agg.ExecuteTool(t.Context(), "note_read", nil)
-	if err != nil || emptyRes.IsError || len(emptyRes.Content) != 0 {
-		t.Fatalf("expected empty non-error result, got %+v, err=%v", emptyRes, err)
+	if !res.GetResult().GetIsError() || res.GetResult().GetText() != "no host client configured" {
+		t.Errorf("answered %+v, want the error result \"no host client configured\"", res.GetResult())
 	}
 }
 
-func verifyErrorResultText(t *testing.T, res *sdk.CallToolResult, want string) {
-	t.Helper()
-	if !res.IsError || len(res.Content) == 0 {
-		t.Fatalf("expected error result with content, got %+v", res)
-	}
-	textContent, ok := res.Content[0].(*sdk.TextContent)
-	if !ok || textContent.Text != want {
-		t.Fatalf("got error text %v, want %q", res.Content[0], want)
-	}
-}
-
-func TestAggregatorExecuteToolErrors(t *testing.T) {
+func TestExecuteToolReturnsTheCodeTheHostRefusesWith(t *testing.T) {
 	t.Parallel()
 
-	mcpServer := sdk.NewServer(&sdk.Implementation{Name: "test"}, nil)
-	noClientRes, err := NewAggregator(nil, mcpServer).ExecuteTool(t.Context(), "note_read", nil)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	verifyErrorResultText(t, noClientRes, "no host client configured")
+	client := &fakeToolClient{callResp: &tools.CallResponse{Error: tools.ErrorCodeUnknownTool}}
 
-	client := &fakeToolClient{
-		callResp: &tools.CallResponse{
-			Error: tools.ErrorCodeUnknownTool,
-		},
-	}
-	agg := NewAggregator(client, mcpServer)
+	res, err := NewAggregator(client, newRecordingRegistry(), reportNothing).ExecuteTool(t.Context(), "unknown_tool", nil)
 
-	result, err := agg.ExecuteTool(t.Context(), "unknown_tool", nil)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+	if err != nil || res.GetError() != tools.ErrorCodeUnknownTool {
+		t.Fatalf("answered %+v, %v, want the code unknown tool", res, err)
 	}
-	verifyErrorResultText(t, result, "unknown tool: unknown_tool")
-
-	client.callResp = &tools.CallResponse{
-		Error: tools.ErrorCodeBadArguments,
-	}
-	result, err = agg.ExecuteTool(t.Context(), "note_read", []byte(`invalid-json`))
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	verifyErrorResultText(t, result, "invalid tool arguments")
 }
 
-func TestAggregatorExecuteTransportFailure(t *testing.T) {
+func TestExecuteToolWrapsTheTransportFailure(t *testing.T) {
 	t.Parallel()
 
 	sentinelErr := errors.New("connection reset")
-	client := &fakeToolClient{
-		callErr: sentinelErr,
-	}
-	mcpServer := sdk.NewServer(&sdk.Implementation{Name: "test"}, nil)
-	agg := NewAggregator(client, mcpServer)
+	agg := NewAggregator(&fakeToolClient{callErr: sentinelErr}, newRecordingRegistry(), reportNothing)
 
-	_, err := agg.ExecuteTool(t.Context(), "note_read", nil)
-	if !errors.Is(err, sentinelErr) {
+	if _, err := agg.ExecuteTool(t.Context(), "note_read", nil); !errors.Is(err, sentinelErr) {
 		t.Fatalf("expected wrapped sentinelErr, got %v", err)
-	}
-}
-
-func closeAndCheck(tb testing.TB, c io.Closer) {
-	tb.Helper()
-	if err := c.Close(); err != nil {
-		tb.Errorf("close: %v", err)
 	}
 }

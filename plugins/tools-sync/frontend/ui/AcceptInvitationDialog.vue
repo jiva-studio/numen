@@ -8,12 +8,14 @@ import { Button, Dialog, Spinner } from '@numen/ui'
 import { getCodeText } from '../lib/code'
 import { getShortFingerprint } from '../lib/fingerprint'
 import type { AcceptanceView } from '../model/acceptance'
-import { WORDS as words } from '../words'
+import { SHARING_WORDS } from '../lib/sharingWords'
+import { WORDS } from '../words'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ view: AcceptanceView }>()
 
 /* --------------------------------- State ---------------------------------- */
+const words = { ...WORDS, ...SHARING_WORDS }
 const isLink = computed(() => props.view.phase === 'link')
 const isWaiting = computed(
   () => props.view.phase === 'connecting' || props.view.phase === 'waiting',

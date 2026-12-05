@@ -3,6 +3,7 @@ package flashcards_test
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/reviewjson"
 	"strings"
 	"testing"
 	"time"
@@ -68,7 +69,7 @@ func TestAScheduleCacheIsFreshAcrossAReorderedListing(t *testing.T) {
 
 	counts := &loadCounts{}
 	logs := countingStores{inner: &reorderedStores{LogStores: s.logs}, on: counts}
-	schedules := flashcards.NewSchedules(logs, review.NewFSRS(), getToday(), s.standings, s.presets)
+	schedules := flashcards.NewSchedules(logs, reviewjson.Codec{}, review.NewFSRS(), getToday(), s.standings, s.presets)
 	schedules.Cache = countingKept{inner: s.schedules.Cache, on: counts}
 
 	if _, err := schedules.Execute(t.Context(), s.vault); err != nil {
@@ -322,7 +323,7 @@ func TestAVaultOfNoPresetsIsScheduledAsItWas(t *testing.T) {
 
 	// The same answers, worked out by the one scheduler and nothing else.
 	direct := flashcards.NewSchedules(
-		s.logs, review.NewFSRS(), getToday(),
+		s.logs, reviewjson.Codec{}, review.NewFSRS(), getToday(),
 		flashcards.NewListReviewCards(s.env.Ports.Readers, nil, cards.NewRead(s.env.Ports.Readers, nil)),
 		presets.NewOpenReads(presets.Config{Now: vaulttest.NewClock(), Day: getToday()}),
 	)

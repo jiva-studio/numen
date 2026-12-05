@@ -28,7 +28,8 @@ func checkTokenizerKind(p Profile) error {
 	return nil
 }
 
-func checkTokenizerNamed(p Profile) error {
+// CheckTokenizerNamed returns an error for a profile that adds a model and names no tokenizer.
+func CheckTokenizerNamed(p Profile) error {
 	if p.Tokenizer == "" {
 		return fmt.Errorf("%s: a profile that adds a model needs tokenizer, %s or %s", p.ID, TokenizerUnigram, TokenizerBPE)
 	}

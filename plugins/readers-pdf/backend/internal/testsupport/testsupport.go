@@ -17,7 +17,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
-	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/pdf"
+	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/internal/adapter/pdfium"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/usecase/extract"
 )
 
@@ -48,13 +48,13 @@ func Run(m *testing.M) int {
 
 // NewWorkers returns PDF workers that keep the compiled PDFium in the folder Run made, closed when
 // the test ends.
-func NewWorkers(tb testing.TB) *pdf.Workers {
+func NewWorkers(tb testing.TB) *pdfium.Workers {
 	tb.Helper()
 	compilation, err := wazero.NewCompilationCacheWithDir(os.Getenv(compilationDirVariable))
 	if err != nil {
 		tb.Fatal(err)
 	}
-	workers := pdf.NewWorkers(pdf.Options{
+	workers := pdfium.NewWorkers(pdfium.Options{
 		Report: func(what string, err error) { tb.Errorf("%s: %v", what, err) }, CompilationCache: compilation,
 		StartTimer: nil, Workers: 0, IdleWorkers: 0,
 	})
@@ -66,14 +66,14 @@ func NewWorkers(tb testing.TB) *pdf.Workers {
 	return workers
 }
 
-// ReadFixture returns the bytes of a PDF file of the testdata folder of the pdf package.
+// ReadFixture returns the bytes of a PDF file of the testdata folder of the pdfium adapter.
 func ReadFixture(tb testing.TB, name string) []byte {
 	tb.Helper()
 	_, here, _, ok := runtime.Caller(0)
 	if !ok {
 		tb.Fatal("find the folder of the test support")
 	}
-	raw, err := os.ReadFile(filepath.Join(filepath.Dir(here), "..", "..", "pdf", "testdata", name))
+	raw, err := os.ReadFile(filepath.Join(filepath.Dir(here), "..", "adapter", "pdfium", "testdata", name))
 	if err != nil {
 		tb.Fatal(err)
 	}

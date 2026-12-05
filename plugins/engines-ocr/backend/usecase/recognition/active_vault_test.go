@@ -11,6 +11,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/wasm"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/document"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/progressjson"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/ports"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/usecase/recognition"
 )
@@ -54,7 +55,7 @@ func TestStartKeepsTheVaultActiveOnEntry(t *testing.T) {
 	files := &switchableVault{Vault: s.vault, active: "Physics"}
 	documents := document.NewReader()
 	run, err := recognition.New(
-		recognition.Host{GetVault: func(id domain.VaultID) recognition.Files {
+		recognition.Host{Records: progressjson.Codec{}, GetVault: func(id domain.VaultID) recognition.Files {
 			if id == "" {
 				return files
 			}
