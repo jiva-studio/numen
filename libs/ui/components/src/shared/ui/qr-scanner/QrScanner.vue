@@ -43,7 +43,7 @@ const { status, problem, cameras, cameraId, choose } = useQrScanner(video, props
 
 <template>
   <div class="qr-scanner">
-    <div class="qr-scanner__frame">
+    <div class="qr-scanner__view">
       <video ref="video" class="qr-scanner__video" autoplay muted playsinline />
       <div v-if="status === 'waiting'" class="qr-scanner__cover" role="status" :aria-label="words.starting">
         <Spinner />
@@ -67,7 +67,7 @@ const { status, problem, cameras, cameraId, choose } = useQrScanner(video, props
   gap: var(--numen-inset);
 }
 
-.qr-scanner__frame {
+.qr-scanner__view {
   position: relative;
   inline-size: 100%;
   aspect-ratio: 4 / 3;
