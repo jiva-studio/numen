@@ -56,15 +56,24 @@ type Folder interface {
 	Read(ctx context.Context, name string) ([]byte, error)
 }
 
+// RecordFormat is the progress record of a recognition and the selector of a segment of its text.
+type RecordFormat interface {
+	ParseRecord(raw []byte) (*progress.Record, error)
+	EncodeRecord(rec *progress.Record) ([]byte, error)
+	// EncodeSelector returns the selector of the rectangles of the page at index, counted from zero.
+	EncodeSelector(index int, boxes [][4]float32) (domain.Selector, error)
+}
+
 // Host is what a recognition works through: the vaults the file is read from, the plugin's folder
-// the text is stored in, the text versions it is reported to, the queue it runs in, and the documents
-// it reads pages of.
+// the text is stored in, the text versions it is reported to, the queue it runs in, the documents
+// it reads pages of, and the format of its progress.
 type Host struct {
 	GetVault  func(domain.VaultID) Files
 	Store     func(domain.VaultID) Folder
 	GetTexts  func(domain.VaultID) host.TextVersions
 	Queue     host.Queue
 	Documents Documents
+	Records   RecordFormat
 	Report    func(what string, err error)
 }
 
@@ -83,8 +92,8 @@ type Recognition struct {
 // New returns the recognition through the host, with the function that opens the recognizer when a
 // page is first read. A run reads all its pages with the recognizer it opened and closes it at its end.
 func New(h Host, open func(ctx context.Context) (ports.Recognizer, error)) (*Recognition, error) {
-	if h.GetVault == nil || h.Store == nil || h.GetTexts == nil || h.Queue == nil || h.Documents == nil || open == nil {
-		return nil, errors.New("a recognition needs the vault, the store, the texts, the queue, the documents and a recognizer")
+	if h.GetVault == nil || h.Store == nil || h.GetTexts == nil || h.Queue == nil || h.Documents == nil || h.Records == nil || open == nil {
+		return nil, errors.New("a recognition needs the vault, the store, the texts, the queue, the documents, the record format and a recognizer")
 	}
 	return &Recognition{
 		host: h, open: open,
@@ -227,7 +236,7 @@ func newTask(req Request) host.Task {
 }
 
 func (r *Recognition) runRecognition(ctx context.Context, req Request, release func()) (Result, error) {
-	on := reach{vault: r.host.GetVault(req.Vault), store: r.host.Store(req.Vault), texts: r.host.GetTexts(req.Vault)}
+	on := reach{vault: r.host.GetVault(req.Vault), store: r.host.Store(req.Vault), texts: r.host.GetTexts(req.Vault), format: r.host.Records}
 	task := newTask(req)
 	res, err := r.recognize(ctx, on, req, &task)
 	release()
@@ -264,9 +273,10 @@ func isMissing(ctx context.Context, vault host.FileReader, filePath string) bool
 
 // reach is the vault a recognition reads, its store and its text versions, all of one vault.
 type reach struct {
-	vault host.FileReader
-	store Folder
-	texts host.TextVersions
+	vault  host.FileReader
+	store  Folder
+	texts  host.TextVersions
+	format RecordFormat
 }
 
 func (r *Recognition) recognize(ctx context.Context, on reach, req Request, task *host.Task) (res Result, err error) {
@@ -275,7 +285,7 @@ func (r *Recognition) recognize(ctx context.Context, on reach, req Request, task
 		return Result{}, fmt.Errorf("read %s: %w", req.Path, err)
 	}
 	inputHash := domain.HashContent(raw)
-	rec, err := readRecord(ctx, on.store, req.Path)
+	rec, err := readRecord(ctx, on.store, on.format, req.Path)
 	if err != nil {
 		return Result{}, err
 	}
@@ -302,7 +312,7 @@ func (r *Recognition) recognize(ctx context.Context, on reach, req Request, task
 	defer func() { err = errors.Join(err, turn.Release()) }()
 	doc, err := r.host.Documents.Open(req.Path, raw)
 	if err != nil {
-		return Result{}, keepFailure(ctx, on.store, getFailedRecord(rec, req.Path, inputHash), err)
+		return Result{}, keepFailure(ctx, on.store, on.format, getFailedRecord(rec, req.Path, inputHash), err)
 	}
 	// gomutants:disable-next-line STATEMENT_REMOVE reason="Document implementations opened by Reader return nil on Close."
 	defer func() { err = errors.Join(err, doc.Close()) }()
@@ -315,7 +325,7 @@ func (r *Recognition) recognize(ctx context.Context, on reach, req Request, task
 	rec = keepOrRestart(rec, req.Path, inputHash, model, doc.GetPageCount())
 
 	if err := r.readPages(ctx, pageReader{doc: doc, recognizer: recognizer, dpi: model.DPI, store: on.store, task: task}, rec); err != nil {
-		return Result{}, keepFailure(ctx, on.store, rec, err)
+		return Result{}, keepFailure(ctx, on.store, on.format, rec, err)
 	}
 	return putVersion(ctx, on, rec)
 }
@@ -335,12 +345,12 @@ func getFailedRecord(rec *progress.Record, path, inputHash string) *progress.Rec
 	return &progress.Record{Path: path, InputHash: inputHash, Recipe: "", PageCount: 0, Pages: nil, Failure: ""}
 }
 
-func keepFailure(ctx context.Context, store Folder, rec *progress.Record, err error) error {
+func keepFailure(ctx context.Context, store Folder, format RecordFormat, rec *progress.Record, err error) error {
 	if ctx.Err() != nil {
 		return err
 	}
 	rec.Failure = err.Error()
-	return errors.Join(err, writeRecord(ctx, store, rec))
+	return errors.Join(err, writeRecord(ctx, store, format, rec))
 }
 
 func getEmptyReason(path string) string {
@@ -372,7 +382,7 @@ func (r *Recognition) readPages(ctx context.Context, on pageReader, rec *progres
 		}
 		rec.Pages = append(rec.Pages, newPage(page.Bounds(), blocks))
 		if (index+1)%batch == 0 {
-			if err := writeRecord(ctx, on.store, rec); err != nil {
+			if err := writeRecord(ctx, on.store, on.format, rec); err != nil {
 				return err
 			}
 		}
@@ -386,7 +396,7 @@ func (r *Recognition) readPages(ctx context.Context, on pageReader, rec *progres
 
 func putVersion(ctx context.Context, on reach, rec *progress.Record) (Result, error) {
 	store := on.store
-	text, err := rec.GetText()
+	text, err := getText(on.format, rec)
 	if err != nil {
 		return Result{}, err
 	}
@@ -395,7 +405,7 @@ func putVersion(ctx context.Context, on reach, rec *progress.Record) (Result, er
 			Path: rec.Path, InputHash: rec.InputHash, Recipe: rec.Recipe, PageCount: rec.PageCount, Pages: nil,
 			Failure: getEmptyReason(rec.Path),
 		}
-		if err := writeRecord(ctx, store, empty); err != nil {
+		if err := writeRecord(ctx, store, on.format, empty); err != nil {
 			return Result{}, err
 		}
 		return Result{Pages: rec.PageCount, IsEmpty: true}, nil

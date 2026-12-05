@@ -3,6 +3,7 @@ package recognition_test
 import (
 	"context"
 	"errors"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/progressjson"
 	"image"
 	"strings"
 	"sync"
@@ -171,7 +172,7 @@ func TestFindLiveDerivedVersion(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			rec, err := recognition.New(recognition.Host{
+			rec, err := recognition.New(recognition.Host{Records: progressjson.Codec{},
 				GetVault: func(id domain.VaultID) recognition.Files { return vault.With(id) },
 				Store:    func(id domain.VaultID) recognition.Folder { return vault.Store().With(id) },
 				GetTexts: func(id domain.VaultID) host.TextVersions {
@@ -210,7 +211,7 @@ func TestLauncherCreateValidationAndStates(t *testing.T) {
 	vault.WriteFile("books/scan.pdf", "fake pdf")
 	blocker := newBlockingRecognizer()
 
-	rec, err := recognition.New(recognition.Host{
+	rec, err := recognition.New(recognition.Host{Records: progressjson.Codec{},
 		GetVault:  func(id domain.VaultID) recognition.Files { return vault.With(id) },
 		Store:     func(id domain.VaultID) recognition.Folder { return vault.Store().With(id) },
 		GetTexts:  func(id domain.VaultID) host.TextVersions { return hosttest.NewTexts("Physics", pluginID).With(id) },
@@ -278,7 +279,7 @@ func TestLauncherCreateWithLiveVersion(t *testing.T) {
 		PluginID: pluginID,
 		Key:      recognition.VersionKey,
 	}
-	rec, err := recognition.New(recognition.Host{
+	rec, err := recognition.New(recognition.Host{Records: progressjson.Codec{},
 		GetVault: func(id domain.VaultID) recognition.Files { return vault.With(id) },
 		Store:    func(id domain.VaultID) recognition.Folder { return vault.Store().With(id) },
 		GetTexts: func(id domain.VaultID) host.TextVersions {
@@ -311,7 +312,7 @@ func TestLauncherErrorPathsAndStartFile(t *testing.T) {
 
 	t.Run("stat non-NotExist error", func(t *testing.T) {
 		statBoom := errors.New("io error")
-		rec, err := recognition.New(recognition.Host{
+		rec, err := recognition.New(recognition.Host{Records: progressjson.Codec{},
 			GetVault:  func(id domain.VaultID) recognition.Files { return stubFiles{Files: vault.With(id), statErr: statBoom} },
 			Store:     func(id domain.VaultID) recognition.Folder { return vault.Store().With(id) },
 			GetTexts:  func(id domain.VaultID) host.TextVersions { return hosttest.NewTexts("Physics", pluginID).With(id) },
@@ -334,7 +335,7 @@ func TestLauncherErrorPathsAndStartFile(t *testing.T) {
 
 	t.Run("FindLiveDerivedVersion error", func(t *testing.T) {
 		listBoom := errors.New("list failed")
-		rec, err := recognition.New(recognition.Host{
+		rec, err := recognition.New(recognition.Host{Records: progressjson.Codec{},
 			GetVault: func(id domain.VaultID) recognition.Files { return vault.With(id) },
 			Store:    func(id domain.VaultID) recognition.Folder { return vault.Store().With(id) },
 			GetTexts: func(id domain.VaultID) host.TextVersions {
@@ -356,7 +357,7 @@ func TestLauncherErrorPathsAndStartFile(t *testing.T) {
 
 	t.Run("GetVaultID error in StartFile", func(t *testing.T) {
 		vaultBoom := errors.New("no shown vault")
-		rec, err := recognition.New(recognition.Host{
+		rec, err := recognition.New(recognition.Host{Records: progressjson.Codec{},
 			GetVault: func(id domain.VaultID) recognition.Files {
 				return stubFiles{Files: vault.With(id), vaultErr: vaultBoom}
 			},
@@ -378,7 +379,7 @@ func TestLauncherErrorPathsAndStartFile(t *testing.T) {
 
 	t.Run("StartFile succeeds and Close cancels in-flight run", func(t *testing.T) {
 		blocker := newBlockingRecognizer()
-		rec, err := recognition.New(recognition.Host{
+		rec, err := recognition.New(recognition.Host{Records: progressjson.Codec{},
 			GetVault:  func(id domain.VaultID) recognition.Files { return vault.With(id) },
 			Store:     func(id domain.VaultID) recognition.Folder { return vault.Store().With(id) },
 			GetTexts:  func(id domain.VaultID) host.TextVersions { return hosttest.NewTexts("Physics", pluginID).With(id) },

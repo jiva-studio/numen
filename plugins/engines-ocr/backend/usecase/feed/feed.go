@@ -17,7 +17,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/changes"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 
-	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/pending"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/scan"
 )
 
@@ -47,10 +46,18 @@ type Runs interface {
 	IsRunning(ctx context.Context, vault domain.VaultID, path string) (bool, error)
 }
 
-// Vault is the feed of one vault and the plugin's folder of its store.
+// PendingFormat is the content of PendingFile.
+type PendingFormat interface {
+	// ParseFiles returns the files the content keeps, and false for content that is not of the version read.
+	ParseFiles(content []byte) (files map[int64]string, isRead bool)
+	EncodeFiles(files map[int64]string) ([]byte, error)
+}
+
+// Vault is the feed of one vault, the plugin's folder of its store and the format of the pending file in it.
 type Vault struct {
-	Feed  host.FileChangeLister
-	Store changes.Store
+	Feed    host.FileChangeLister
+	Store   changes.Store
+	Pending PendingFormat
 }
 
 func getEvents() []string {
@@ -102,7 +109,7 @@ func (f *Follower) Execute(ctx context.Context, id domain.VaultID) error {
 	defer one.mu.Unlock()
 	u := update{follower: f, id: id, vault: f.open(id), scans: one}
 	from := changes.Source{Feed: u.vault.Feed, Store: u.vault.Store, CursorFile: CursorFile}
-	if err := one.load(ctx, u.vault.Store, from); err != nil {
+	if err := one.load(ctx, u.vault, from); err != nil {
 		return err
 	}
 	if err := changes.Follow(ctx, from, getEvents(), u.apply, u.review); err != nil {
@@ -112,11 +119,11 @@ func (f *Follower) Execute(ctx context.Context, id domain.VaultID) error {
 	return u.startPendingRuns(ctx)
 }
 
-func (v *vaultScans) load(ctx context.Context, store changes.Store, from changes.Source) error {
+func (v *vaultScans) load(ctx context.Context, vault Vault, from changes.Source) error {
 	if v.isLoaded {
 		return nil
 	}
-	files, ok, err := readPendingFiles(ctx, store)
+	files, ok, err := readPendingFiles(ctx, vault)
 	if err != nil {
 		return err
 	}
@@ -140,7 +147,7 @@ type update struct {
 
 func (u update) apply(ctx context.Context, batch []host.FileChange) error {
 	u.keep(batch)
-	return writePendingFiles(ctx, u.vault.Store, u.scans.pending)
+	return writePendingFiles(ctx, u.vault, u.scans.pending)
 }
 
 func (u update) keep(batch []host.FileChange) {
@@ -189,7 +196,7 @@ func (u update) review(ctx context.Context) error {
 			break
 		}
 	}
-	return writePendingFiles(ctx, u.vault.Store, u.scans.pending)
+	return writePendingFiles(ctx, u.vault, u.scans.pending)
 }
 
 func (u update) startPendingRuns(ctx context.Context) error {
@@ -208,7 +215,7 @@ func (u update) startPendingRuns(ctx context.Context) error {
 	if !isChanged {
 		return nil
 	}
-	return writePendingFiles(ctx, u.vault.Store, u.scans.pending)
+	return writePendingFiles(ctx, u.vault, u.scans.pending)
 }
 
 func (u update) startScan(ctx context.Context, path string) (bool, error) {
@@ -234,24 +241,24 @@ func (u update) startScan(ctx context.Context, path string) (bool, error) {
 	return false, nil
 }
 
-func readPendingFiles(ctx context.Context, store changes.Store) (map[int64]string, bool, error) {
-	content, err := store.Read(ctx, PendingFile)
+func readPendingFiles(ctx context.Context, vault Vault) (map[int64]string, bool, error) {
+	content, err := vault.Store.Read(ctx, PendingFile)
 	if errors.Is(err, host.ErrNotExist) {
 		return nil, false, nil
 	}
 	if err != nil {
 		return nil, false, fmt.Errorf("read %s: %w", PendingFile, err)
 	}
-	files, ok := pending.Parse(content)
+	files, ok := vault.Pending.ParseFiles(content)
 	return files, ok, nil
 }
 
-func writePendingFiles(ctx context.Context, store changes.Store, files map[int64]string) error {
-	content, err := pending.Encode(files)
+func writePendingFiles(ctx context.Context, vault Vault, files map[int64]string) error {
+	content, err := vault.Pending.EncodeFiles(files)
 	if err != nil {
 		return err
 	}
-	if err := store.Write(ctx, PendingFile, content); err != nil {
+	if err := vault.Store.Write(ctx, PendingFile, content); err != nil {
 		return fmt.Errorf("write %s: %w", PendingFile, err)
 	}
 	return nil

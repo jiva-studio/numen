@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 	"errors"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/pendingjson"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/progressjson"
 	"image"
 	"testing"
 
@@ -80,9 +82,9 @@ func TestMountErrorAndLifecycle(t *testing.T) {
 	vault.WriteFile("books/scan.pdf", "fake pdf")
 	texts := hosttest.NewTexts("Physics", PluginID)
 	feeds := func(id domain.VaultID) feed.Vault {
-		return feed.Vault{Feed: vault.With(id), Store: vault.Store().With(id)}
+		return feed.Vault{Feed: vault.With(id), Store: vault.Store().With(id), Pending: pendingjson.Codec{}}
 	}
-	h := recognition.Host{
+	h := recognition.Host{Records: progressjson.Codec{},
 		GetVault:  func(id domain.VaultID) recognition.Files { return vault.With(id) },
 		Store:     func(id domain.VaultID) recognition.Folder { return vault.Store().With(id) },
 		GetTexts:  func(id domain.VaultID) host.TextVersions { return texts.With(id) },
@@ -116,7 +118,7 @@ func TestLaunchRunsStartStatesAndError(t *testing.T) {
 	vault := hosttest.New("Physics")
 	vault.WriteFile("books/scan.pdf", "fake pdf")
 	texts := hosttest.NewTexts("Physics", PluginID)
-	rec, err := recognition.New(recognition.Host{
+	rec, err := recognition.New(recognition.Host{Records: progressjson.Codec{},
 		GetVault:  func(id domain.VaultID) recognition.Files { return vault.With(id) },
 		Store:     func(id domain.VaultID) recognition.Folder { return vault.Store().With(id) },
 		GetTexts:  func(id domain.VaultID) host.TextVersions { return texts.With(id) },

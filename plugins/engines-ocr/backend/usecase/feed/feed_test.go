@@ -3,6 +3,7 @@ package feed_test
 import (
 	"context"
 	"errors"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/pendingjson"
 	"slices"
 	"sync"
 	"testing"
@@ -115,7 +116,9 @@ func newScene(t *testing.T, files ...string) *scene {
 
 func (s *scene) restart(runs *recordedRuns) {
 	s.runs = runs
-	s.follower = feed.New(func(domain.VaultID) feed.Vault { return feed.Vault{Feed: s.feed, Store: s.store} }, runs,
+	s.follower = feed.New(func(domain.VaultID) feed.Vault {
+		return feed.Vault{Feed: s.feed, Store: s.store, Pending: pendingjson.Codec{}}
+	}, runs,
 		func(_ string, err error) { s.reported = append(s.reported, err) })
 }
 

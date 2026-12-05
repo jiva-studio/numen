@@ -2,6 +2,7 @@ package recognition_test
 
 import (
 	"context"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/progressjson"
 	"os"
 	"sync"
 	"testing"
@@ -54,7 +55,7 @@ func TestStartKeepsTheVaultActiveOnEntry(t *testing.T) {
 	files := &switchableVault{Vault: s.vault, active: "Physics"}
 	documents := document.NewReader()
 	run, err := recognition.New(
-		recognition.Host{GetVault: func(id domain.VaultID) recognition.Files {
+		recognition.Host{Records: progressjson.Codec{}, GetVault: func(id domain.VaultID) recognition.Files {
 			if id == "" {
 				return files
 			}

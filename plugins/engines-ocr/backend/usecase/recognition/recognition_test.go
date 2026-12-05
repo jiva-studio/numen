@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/progressjson"
 	"image"
 	"os"
 	"strings"
@@ -198,7 +199,7 @@ func newScene(t *testing.T) *scene {
 func (s *scene) restart(t *testing.T) {
 	t.Helper()
 	run, err := recognition.New(
-		recognition.Host{
+		recognition.Host{Records: progressjson.Codec{},
 			GetVault: func(id domain.VaultID) recognition.Files { return s.vault.With(id) }, Store: foldersOf(s.store),
 			GetTexts: s.textsOf, Queue: s.queue, Documents: s.documents, Report: s.keepFailure,
 		},
@@ -384,7 +385,7 @@ func (s *scene) readRecord(t *testing.T, path string) *progress.Record {
 	if err != nil {
 		t.Fatalf("read the record of %s: %v", path, err)
 	}
-	rec, err := progress.ParseRecord(raw)
+	rec, err := progressjson.Codec{}.ParseRecord(raw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -509,10 +510,10 @@ func TestNewRequiresHostAndRecognizer(t *testing.T) {
 	v := hosttest.New("Physics")
 	open := func(context.Context) (ports.Recognizer, error) { return &pages{}, nil }
 	texts := hosttest.NewTexts("Physics", pluginID)
-	full := recognition.Host{
+	full := recognition.Host{Records: progressjson.Codec{},
 		GetVault: func(id domain.VaultID) recognition.Files { return v.With(id) },
 		Store:    foldersOf(v.Store()), GetTexts: func(id domain.VaultID) host.TextVersions { return texts.With(id) }, Queue: hosttest.NewQueue(), Documents: document.NewReader()}
-	for name, h := range map[string]recognition.Host{
+	for name, h := range map[string]recognition.Host{Records: progressjson.Codec{},
 		"no vault":     {Store: full.Store, GetTexts: full.GetTexts, Queue: full.Queue, Documents: full.Documents},
 		"no store":     {GetVault: full.GetVault, GetTexts: full.GetTexts, Queue: full.Queue, Documents: full.Documents},
 		"no texts":     {GetVault: full.GetVault, Store: full.Store, Queue: full.Queue, Documents: full.Documents},
