@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"golang.org/x/net/publicsuffix"
+
+	"github.com/jiva-studio/numen/libs/shared/netaddr"
 )
 
 // PaymentProviderDomain is the domain of the payment provider; a payment page is served from it or from a

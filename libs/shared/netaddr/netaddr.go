@@ -2,6 +2,7 @@ package netaddr
 
 import (
 	"net/netip"
+	"slices"
 	"strings"
 )
 
@@ -50,10 +51,5 @@ func IsMetadataHost(host string) bool {
 }
 
 func isMetadataAddress(ip netip.Addr) bool {
-	for _, one := range getMetadataAddresses() {
-		if ip == one {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(getMetadataAddresses(), ip)
 }
