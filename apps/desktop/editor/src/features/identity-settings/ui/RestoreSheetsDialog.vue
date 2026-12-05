@@ -1,11 +1,11 @@
 <script setup lang="ts">
 /**
  * The dialog that restores an identity from two sheets of a recovery kit by their QR codes. One camera session
- * reads the first sheet and then the second, which starts the restore. It has no field and only Cancel as a button.
- * A camera that does not open says why in its frame, and the dialog stays.
+ * reads the first sheet and then the second, which starts the restore. It has no field and no button; Escape and
+ * the backdrop cancel it. A camera that does not open says why in its frame, and the dialog stays.
  */
 import { computed } from 'vue'
-import { Button, QrScanner, StageList, type ScannerCamera } from '@numen/ui'
+import { QrScanner, StageList, type ScannerCamera } from '@numen/ui'
 import { getRestoreStages } from '../model/getRestoreStages'
 import { WORDS as shared } from '@/shared/ui/words'
 import { WORDS as words } from '../words'
@@ -63,11 +63,6 @@ const scannerWords = {
     >
       {{ note }}
     </p>
-    <template #actions>
-      <Button type="button" variant="ghost" :disabled="isBusy" @click="emit('cancel')">
-        {{ words.identityCancel }}
-      </Button>
-    </template>
   </IdentityDialog>
 </template>
 

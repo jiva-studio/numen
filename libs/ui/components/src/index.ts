@@ -13,7 +13,7 @@ export { Button } from './shared/ui/button'
 export { QrCode } from './shared/ui/qr-code'
 
 export { QrScanner, type QrScannerWords } from './shared/ui/qr-scanner'
-export { hasCamera, type ScannerCamera } from './shared/api/camera'
+export type { ScannerCamera } from './shared/api/camera'
 
 export { NumberField } from './shared/ui/number-field'
 
