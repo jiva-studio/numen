@@ -1,12 +1,17 @@
 package container
 
 import (
+	"context"
+
+	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
+
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	windowidentity "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/identity"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/kitpdf"
 	licensingadapter "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/licensing"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/devicelink"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
 )
@@ -51,4 +56,34 @@ func openAccount(res *Resources) *identity.Account {
 
 func openAccountLink(res *Resources, account *identity.Account) *devicelink.AccountLink {
 	return devicelink.NewAccountLink(devicelink.NewDeps(identity.NewAccountIdentity(account), licensingadapter.NewAdapter(nil), GetClock(res), vaultwiring.GetEntropy(), res.links))
+}
+
+// clearIdentityAbsentFiles returns what removes the registry entries of the plugins whose backend requires the identity,
+// in every vault: with no identity those plugins cannot fill them. It returns nil where there is no registry.
+func clearIdentityAbsentFiles(plugins installedPlugins, absent vaultport.AbsentFiles) func(context.Context) error {
+	if absent == nil {
+		return nil
+	}
+	return func(ctx context.Context) error {
+		var providers []string
+		for _, discovered := range plugins.ListPlugins() {
+			if discovered.Manifest.Backend.HasRequirement(manifest.RequirementIdentity) {
+				providers = append(providers, discovered.Manifest.ID)
+			}
+		}
+		if len(providers) == 0 {
+			return nil
+		}
+		return absent.RemoveAbsentFilesOfProviders(ctx, providers)
+	}
+}
+
+// openWindowIdentityUseCases returns the identity use cases of a window, where deleting the identity also removes the
+// registry entries that only the identity made fillable.
+func openWindowIdentityUseCases(install pluginInstall, exec *PluginExecution, vaultDeps vaultwiring.Parts, res *Resources, dialog editor.PathDialog) *windowidentity.UseCases {
+	use := openIdentityUseCases(install, vaultDeps, res, dialog)
+	if use != nil {
+		use.Identity.Delete = use.Identity.Delete.WithCleanup(clearIdentityAbsentFiles(exec.Runtime.Listing, vaultDeps.AbsentFiles))
+	}
+	return use
 }

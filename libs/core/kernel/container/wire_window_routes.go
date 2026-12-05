@@ -149,8 +149,8 @@ func getFeedStart(exec *PluginExecution, settingsDeps settingswiring.Parts, vaul
 	return events.Start
 }
 
-func mountIdentity(w *windowwiring.Routes, install pluginInstall, vaultDeps vaultwiring.Parts, res *Resources, dialog editor.PathDialog) {
-	handler := windowidentity.NewService(openIdentityUseCases(install, vaultDeps, res, dialog))
+func mountIdentity(w *windowwiring.Routes, install pluginInstall, exec *PluginExecution, vaultDeps vaultwiring.Parts, res *Resources, dialog editor.PathDialog) {
+	handler := windowidentity.NewService(openWindowIdentityUseCases(install, exec, vaultDeps, res, dialog))
 	w.Installation.Mount(editor.NewRoute(windowidentity.NewRoute(handler, w.Page.Gate.CountQuestions())))
 }
 
