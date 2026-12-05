@@ -13,10 +13,9 @@ export const WORDS = {
   healthAction: 'Fix',
   /** The identity section of the page of identity and licenses. */
   identitySection: 'Identity',
+  identityNoneTitle: 'Your identity lives on this computer',
   identityNoneDetail:
-    'Your identity in Numen lives on your own computer, not on our servers: there is no email and no password to remember. Your devices use it to recognize each other, and your subscription belongs to it. Numen never sees it: nobody else can read your notes.',
-  identityNoneWords:
-    'When you create it, you get 12 recovery words — write them down. With them you can bring the same identity to a new computer or get it back if this one is lost.',
+    'No email and no password. Your devices recognize each other by it, and your subscription belongs to it. When you create it, write down the 12 recovery words.',
   identityCreate: 'Create identity',
   moreActions: 'More actions',
   identityRestore: 'Restore',

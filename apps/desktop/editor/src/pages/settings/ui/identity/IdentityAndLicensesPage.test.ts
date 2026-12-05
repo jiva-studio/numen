@@ -20,7 +20,7 @@ import {
 import SettingsTab from '../SettingsTab.vue'
 import { WORDS as words } from '../../words'
 
-const NO_IDENTITY = 'Your identity in Numen lives on your own computer'
+const NO_IDENTITY = 'Your identity lives on this computer'
 
 const RECOVERY_WORDS = [
   'legal',
