@@ -208,7 +208,7 @@ describe('the choice of the camera in a QR scanner', () => {
 describe('the list of cameras of a machine that lists them late or twice', () => {
   const settle = (ms = 0) => vi.advanceTimersByTimeAsync(ms)
   const open = async () => {
-    scanner = mount(QrScanner, { attachTo: document.body })
+    scanner = mount(QrScanner, { props: { words: WORDS }, attachTo: document.body })
     await settle()
   }
 
@@ -342,7 +342,7 @@ describe('the frames of a QR scanner whose video is slow to start', () => {
       drawImage: () => undefined,
       getImageData,
     } as unknown as CanvasRenderingContext2D)
-    scanner = mount(QrScanner, { attachTo: document.body })
+    scanner = mount(QrScanner, { props: { words: WORDS }, attachTo: document.body })
     await vi.advanceTimersByTimeAsync(10 * 125)
     expect(getImageData.mock.calls.length).toBeGreaterThanOrEqual(10)
     expect(machine.getUserMedia).toHaveBeenCalledOnce()
