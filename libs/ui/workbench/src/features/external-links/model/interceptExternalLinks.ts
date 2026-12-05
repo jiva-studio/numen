@@ -1,3 +1,5 @@
+import { win } from '@numen/ui'
+
 /**
  * A link that leads out of the application.
  *
@@ -22,7 +24,7 @@ type LinkOpener = (href: string) => void
  */
 export const interceptExternalLinks = (
   openLink: LinkOpener,
-  root: Document = document,
+  root: Document = win.document,
 ): (() => void) => {
   const onPress = (press: MouseEvent) => {
     const pressed = press.target as Partial<Pick<Element, 'closest'>> | null

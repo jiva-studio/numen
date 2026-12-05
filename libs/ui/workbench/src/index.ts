@@ -50,3 +50,7 @@ export type { WindowFrame, WindowPlatform } from './features/window-frame'
 
 /** The errors of a window that nothing handles, recorded in the application log. */
 export { recordUncaughtErrors } from './features/uncaught-errors'
+
+/** The window's own behaviour in a webview with no address bar: external links go to the system browser, and the webview's menu is refused. */
+export { interceptExternalLinks } from './features/external-links'
+export { refuseBrowserMenu } from './features/browser-menu'
