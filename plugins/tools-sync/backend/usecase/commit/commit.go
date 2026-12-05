@@ -64,8 +64,14 @@ func (u *CommitRevisions) Execute(ctx context.Context, in ports.CommitInput) ([]
 	return queue.outcomes, queue.flush(ctx)
 }
 
+// batchCommitter commits a batch of small files, or one file too big to read whole.
+type batchCommitter interface {
+	execute(ctx context.Context, files []transfer.File) ([]ports.CommitOutcome, error)
+	executeBig(ctx context.Context, vaultID domain.VaultID, file transfer.File) (ports.CommitOutcome, error)
+}
+
 type commitQueue struct {
-	run      *batchRun
+	run      batchCommitter
 	vaultID  domain.VaultID
 	outcomes []ports.CommitOutcome
 	small    []transfer.File

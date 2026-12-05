@@ -28,7 +28,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/accountdata"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/endorse"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/join"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/lifecycle"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/linkcourier"
@@ -190,8 +189,8 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 		Hinted: r.hints.WatchVaults()})
 	push := watchchanges.NewWatchChanges(watchchanges.Deps{Hints: c.watch, SignIns: keep, Host: p.vaults, Links: s.links, Waker: r.hints, Clock: p.clock, Jitter: jitter.NewSystem()})
 	watch := join.NewWatch(join.NewJoin(join.Deps{Identity: p.identity, Server: serverSide}), p.clock)
-	fetch := fetchfile.NewFetchFile(fetchfile.Deps{Stage: wired.Pull.Downloads, Revisions: wired.Pull.Revisions, Format: wired.Pull.Format, Opener: wired.Pull.Opener,
-		Blobs: wired.Pull.Blobs, Crypto: p.identity, Host: p.vaults, State: s.links, Shares: deps.Shares.NewReadShares(), Identity: p.identity, Chain: c.account})
+	fetch := groups.Fetch{Stage: wired.Pull.Downloads, Revisions: wired.Pull.Revisions, Format: wired.Pull.Format, Opener: wired.Pull.Opener,
+		Blobs: wired.Pull.Blobs, Crypto: p.identity, Host: p.vaults, State: s.links, Shares: deps.Shares.NewReadShares(), Identity: p.identity, Chain: c.account}.NewFetchFile()
 	downloads := downloadwire.New(assembly.NewDownloadUses(fetch, p.vaults, s.links, blobseal.GetReceivedBytes))
 	hub := shareinvite.NewHub()
 	invites := shareinvite.Deps{Relay: cloud.NewRelay(address, newHTTPClient()), Health: p.getHealth(), Clock: p.clock, Identity: p.identity, Device: device.Host{},

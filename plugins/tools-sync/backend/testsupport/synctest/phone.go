@@ -10,6 +10,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/groups"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/blobseal"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/dropdownload"
@@ -27,8 +28,8 @@ func NewPhone(t *testing.T, server *Server, clock *Clock, vault string, words []
 	return phone
 }
 
-func (c *Computer) FetchDeps() fetchfile.Deps {
-	return fetchfile.Deps{
+func (c *Computer) FetchDeps() groups.Fetch {
+	return groups.Fetch{
 		Stage: c.getDownloadFile(), Revisions: cloud.NewRevisions(c.Cloud), Format: cloud.RevisionFormat{},
 		Opener: blobseal.Cipher{}, Blobs: cloud.NewBlobs(c.Cloud.BlobAPI), Crypto: c.Account, Host: c.Host, State: c.State,
 		Shares: c.ShareDeps().Reader, Identity: c.Account, Chain: c.Cloud,
@@ -109,7 +110,7 @@ func NewPhoneWorld(t *testing.T) *PhoneWorld {
 	phone := NewPhone(t, server, clock, PhoneVault, words)
 	phone.ConnectExisting(t, PhoneVault, computer.Link(t, ComputerVault).RemoteVaultID)
 	return &PhoneWorld{
-		Server: server, Clock: clock, Computer: computer, Phone: phone, fetch: fetchfile.NewFetchFile(phone.FetchDeps()),
+		Server: server, Clock: clock, Computer: computer, Phone: phone, fetch: phone.FetchDeps().NewFetchFile(),
 	}
 }
 

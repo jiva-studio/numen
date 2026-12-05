@@ -16,7 +16,7 @@ func TestFetchFile_GetProgress_AnotherVaultWithTheSamePath_IsNotRunning(t *testi
 	deps := w.Phone.FetchDeps()
 	gate := &gatedBlobs{BlobReader: deps.Blobs, allowed: 1, reached: make(chan struct{}), release: make(chan struct{})}
 	deps.Blobs = gate
-	use := fetchfile.NewFetchFile(deps)
+	use := deps.NewFetchFile()
 	finished := make(chan error, 1)
 	go func() { finished <- use.Execute(t.Context(), synctest.PhoneVault, guidePath) }()
 	<-gate.reached
@@ -42,7 +42,7 @@ func TestFetchFile_Close_RunningDownload_EndsItBeforeReturning(t *testing.T) {
 	deps := w.Phone.FetchDeps()
 	gate := &gatedBlobs{BlobReader: deps.Blobs, allowed: 1, reached: make(chan struct{}), release: make(chan struct{})}
 	deps.Blobs = gate
-	use := fetchfile.NewFetchFile(deps)
+	use := deps.NewFetchFile()
 	finished := make(chan error, 1)
 	go func() { finished <- use.Execute(t.Context(), synctest.PhoneVault, guidePath) }()
 	<-gate.reached
@@ -63,7 +63,7 @@ func TestFetchFile_Close_RunningDownload_EndsItBeforeReturning(t *testing.T) {
 func TestFetchFile_Close_NewCall_ReturnsErrClosed(t *testing.T) {
 	w := synctest.NewPhoneWorld(t)
 	w.WriteGuide(t, guidePath)
-	use := fetchfile.NewFetchFile(w.Phone.FetchDeps())
+	use := w.Phone.FetchDeps().NewFetchFile()
 	use.Close()
 
 	err := use.Execute(t.Context(), synctest.PhoneVault, guidePath)

@@ -16,7 +16,7 @@ import (
 const guidePath = "Books/Guide.pdf"
 
 func newDownloads(w *synctest.PhoneWorld) *downloadwire.Downloads {
-	fetch := fetchfile.NewFetchFile(w.Phone.FetchDeps())
+	fetch := w.Phone.FetchDeps().NewFetchFile()
 	return downloadwire.New(
 		fetch,
 		dropdownload.NewDropDownload(dropdownload.Deps{Host: w.Phone.Host, State: w.Phone.State}),
