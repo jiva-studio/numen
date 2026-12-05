@@ -29,6 +29,11 @@ function findPaletteIcon(id: string, commands: Commands, findKindIcon: KindIconL
     : getNoteIcon(picked, findKindIcon)
 }
 
+/** The emoji a row draws in place of an icon: the one a vault of the step that opens a vault starts its name with. */
+export function findRowEmoji(id: string, commands: Commands): string {
+  return commands.palette.open.value ? commands.view.findItemEmoji(id) : ''
+}
+
 export function findRowIcon(
   id: string,
   commands: Commands,

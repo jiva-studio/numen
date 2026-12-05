@@ -5,12 +5,14 @@
  * on a row is the key the window handles, and the list is tested both inside
  * and beyond the alphabet.
  */
-import { describe, expect, it } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { afterEach, describe, expect, it } from 'vitest'
+import { enableAutoUnmount, mount } from '@vue/test-utils'
 import { KeyCap } from '@numen/ui'
 import WelcomePage from './WelcomePage.vue'
 import { VAULT_LETTERS } from '../lib/vaultLetters'
 import type { FooterEntry, VaultRow, WelcomeAction } from '../model/welcome'
+
+enableAutoUnmount(afterEach)
 
 const vault = (id: string): VaultRow => ({ id, name: id, path: `/vaults/${id}` })
 
@@ -160,13 +162,116 @@ describe('the screen drawn narrow', () => {
 
     expect(screen.emitted('run')).toStrictEqual([['find']])
   })
+})
 
-  it('marks what is returned under a name without a native title attribute', () => {
-    const screen = drawWith(footer)
-    const path = screen.get('.welcome-page__row--vault .welcome-page__aside')
+describe('a row of the list is one line', () => {
+  const drawWith = (vaults: readonly VaultRow[]) =>
+    mount(WelcomePage, { props: { vaults, heading: 'Vaults', footer }, attachTo: document.body })
 
-    expect(path.text()).toBe('/vaults/physics')
-    expect(path.attributes('title')).toBeUndefined()
+  const getTip = () => document.body.querySelector('[role="tooltip"]')?.textContent?.trim()
+
+  it('shows the name and not the path', () => {
+    const row = drawWith([vault('physics')]).get('.welcome-page__row--vault')
+
+    expect(row.get('.welcome-page__what').text()).toBe('physics')
+    expect(row.attributes('title')).toBeUndefined()
+    expect(row.findAll('.welcome-page__what')).toHaveLength(1)
+  })
+
+  it('shows the path as a tooltip while it is pointed at', async () => {
+    const row = drawWith([vault('physics')]).get('.welcome-page__row--vault')
+    expect(getTip()).toBeUndefined()
+
+    await row.trigger('mouseenter')
+    expect(getTip()).toBe('/vaults/physics')
+
+    await row.trigger('mouseleave')
+    expect(getTip()).toBeUndefined()
+  })
+
+  it('keeps the path in the name the row is read out by', () => {
+    const row = drawWith([vault('physics')]).get('.welcome-page__row--vault')
+
+    expect(row.text()).toContain('physics')
+    expect(row.text()).toContain('/vaults/physics')
+  })
+
+  it('draws the row below the list the same way, with its hint as the tooltip', async () => {
+    const row = drawWith([vault('physics')])
+      .findAll('.welcome-page__row')
+      .at(-1)!
+
+    expect(row.get('.welcome-page__what').text()).toBe('New vault')
+    await row.trigger('mouseenter')
+    expect(getTip()).toBe('Choose a folder')
+  })
+
+  it('shows the folder of the vaults that share a name, and of no others', () => {
+    const screen = drawWith([
+      { id: 'a', name: 'notes', path: '/home/rowan/Vaults/notes' },
+      { id: 'b', name: 'physics', path: '/home/rowan/Vaults/physics' },
+      { id: 'c', name: 'notes', path: '/home/rowan/Documents/notes' },
+    ])
+    const folders = screen.findAll('.welcome-page__row--vault').map((row) => {
+      return row.find('.welcome-page__folder').exists()
+        ? row.get('.welcome-page__folder').text()
+        : null
+    })
+
+    expect(folders).toStrictEqual(['Vaults', null, 'Documents'])
+  })
+
+  it('shows what the window says of the open vault before its letter', () => {
+    const screen = drawWith([{ ...vault('physics'), detail: 'Current' }])
+    const row = screen.get('.welcome-page__row--vault')
+
+    expect(row.get('.welcome-page__state').text()).toBe('Current')
+    expect(caps(screen)).toStrictEqual(['A', 'N'])
+  })
+})
+
+describe('a vault named after an emoji', () => {
+  const drawNamed = (name: string) =>
+    mount(WelcomePage, {
+      props: { vaults: [{ id: 'one', name, path: '/vaults/one' }], heading: 'Vaults' },
+    })
+
+  it('draws the emoji as its icon and the rest of the name as its label', () => {
+    const row = drawNamed('📦 Hare Krishna 2').get('.welcome-page__row--vault')
+
+    expect(row.get('.welcome-page__emoji').text()).toBe('📦')
+    expect(row.get('.welcome-page__what').text()).toBe('Hare Krishna 2')
+    expect(row.find('svg').exists()).toBe(false)
+  })
+
+  it('keeps the folder icon where the name has no emoji at the start', () => {
+    const row = drawNamed('Hare 📦').get('.welcome-page__row--vault')
+
+    expect(row.find('.welcome-page__emoji').exists()).toBe(false)
+    expect(row.find('svg').exists()).toBe(true)
+    expect(row.get('.welcome-page__what').text()).toBe('Hare 📦')
+  })
+
+  it('shows the emoji as the label too where it is the whole name', () => {
+    const row = drawNamed('📦').get('.welcome-page__row--vault')
+
+    expect(row.get('.welcome-page__emoji').text()).toBe('📦')
+    expect(row.get('.welcome-page__what').text()).toBe('📦')
+  })
+
+  it('is read out by its whole name', () => {
+    const row = drawNamed('📦 Hare Krishna 2').get('.welcome-page__row--vault')
+
+    expect(row.text()).toContain('📦')
+    expect(row.text()).toContain('Hare Krishna 2')
+  })
+
+  it('is opened by the identity it was given', async () => {
+    const screen = drawNamed('📦 Hare Krishna 2')
+
+    await screen.get('.welcome-page__row--vault').trigger('click')
+
+    expect(screen.emitted('open')).toStrictEqual([['one']])
   })
 })
 

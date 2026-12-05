@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { IslandCard } from '@numen/ui'
 import PluginsList from './PluginsList.vue'
 import type { PluginHealth } from './pluginInfo'
 import PluginRow from './PluginRow.vue'
@@ -32,8 +33,17 @@ const createHealth = (
   text: string,
 ): PluginHealth => ({ key, severity, text, detail: '', actionLabel: '' })
 
+const PAGE_NAMES = [
+  'System',
+  'Appearance',
+  'Editor',
+  'Search',
+  'Connections',
+  'Identity and licenses',
+]
+
 const mountList = (props: Record<string, unknown> = {}) =>
-  mount(PluginsList, { props: { plugins, enabled: {}, ...props } })
+  mount(PluginsList, { props: { plugins, enabled: {}, query: '', ...props } })
 
 const listNames = (wrapper: ReturnType<typeof mountList>) =>
   wrapper.findAllComponents(PluginRow).map((row) => row.props('plugin').name)
@@ -54,30 +64,30 @@ describe('PluginsList', () => {
   it('filters by what the query names and says when nothing matches', async () => {
     const wrapper = mountList()
 
-    await wrapper.find('input[type="search"]').setValue('agent')
+    await wrapper.setProps({ query: 'agent' })
     expect(listNames(wrapper)).toStrictEqual(['Agent Chat'])
 
-    await wrapper.find('input[type="search"]').setValue('zzz')
+    await wrapper.setProps({ query: 'zzz' })
     expect(wrapper.text()).toContain('No plugins match “zzz”')
   })
 
   it('filters by feature from the manifest, and by category', async () => {
     const wrapper = mountList()
 
-    await wrapper.find('input[type="search"]').setValue('feature:markdown')
+    await wrapper.setProps({ query: 'feature:markdown' })
     expect(listNames(wrapper)).toStrictEqual(['Notes'])
 
-    await wrapper.find('input[type="search"]').setValue('category:views')
+    await wrapper.setProps({ query: 'category:views' })
     expect(listNames(wrapper)).toStrictEqual(['Agent Chat', 'File Tree'])
   })
 
   it('filters the plugins switched off and the plugins not installed', async () => {
     const wrapper = mountList({ enabled: { 'sample.tree': false } })
 
-    await wrapper.find('input[type="search"]').setValue('@disabled')
+    await wrapper.setProps({ query: '@disabled' })
     expect(listNames(wrapper)).toStrictEqual(['File Tree'])
 
-    await wrapper.find('input[type="search"]').setValue('@available')
+    await wrapper.setProps({ query: '@available' })
     expect(listNames(wrapper)).toStrictEqual(['Offered Reader'])
   })
 
@@ -92,16 +102,7 @@ describe('PluginsList', () => {
     expect(states).toMatchObject({ 'sample.tree': false, 'sample.notes': true })
   })
 
-  it('takes and gives the query through v-model', async () => {
-    const wrapper = mountList({ query: 'notes' })
-    expect(listNames(wrapper)).toStrictEqual(['Notes'])
-
-    await wrapper.find('input[type="search"]').setValue('tree')
-
-    expect(wrapper.emitted('update:query')).toStrictEqual([['tree']])
-  })
-
-  it('emits select-plugin with the id of the row, and the page of a tile', async () => {
+  it('emits select-plugin with the id of the row, and the page of a row of the application', async () => {
     const wrapper = mountList()
 
     wrapper.findAllComponents(PluginRow)[0]?.vm.$emit('select-plugin')
@@ -115,50 +116,71 @@ describe('PluginsList', () => {
     ])
   })
 
-  it('draws the tiles System, Appearance, Editor, Search, Connections and Identity and licenses in that order, each with its detail', () => {
+  it('draws the six pages of the application as rows of one card titled Application, in order, each with its detail and no icon', () => {
     const wrapper = mountList()
 
-    const tiles = wrapper
-      .findAll('button[aria-label]')
-      .filter((one) =>
-        ['System', 'Appearance', 'Editor', 'Search', 'Connections', 'Identity and licenses'].includes(
-          one.attributes('aria-label') ?? '',
-        ),
-      )
-    expect(tiles.map((one) => one.attributes('aria-label'))).toStrictEqual([
-      'System',
-      'Appearance',
-      'Editor',
-      'Search',
-      'Connections',
-      'Identity and licenses',
+    const card = wrapper.findAllComponents(IslandCard)[0]
+    const rows = card?.findAll('button') ?? []
+    expect(card?.get('header h3').text()).toBe('Application')
+    expect(rows.map((one) => one.attributes('aria-label'))).toStrictEqual(PAGE_NAMES)
+    expect(rows[3]?.text()).toContain('Reranking, limits and results')
+    expect(rows[5]?.text()).toContain('Identity, this device and license keys')
+    expect(rows.flatMap((one) => one.findAll('svg').length)).toStrictEqual(PAGE_NAMES.map(() => 1))
+  })
+
+  it('opens each page of the application with its own id', async () => {
+    const wrapper = mountList()
+
+    for (const name of PAGE_NAMES)
+      await wrapper.get(`button[aria-label="${name}"]`).trigger('click')
+
+    expect(wrapper.emitted('select-plugin')).toStrictEqual([
+      ['system'],
+      ['appearance'],
+      ['editor'],
+      ['search'],
+      ['connections'],
+      ['identity'],
     ])
-    expect(tiles[3]?.text()).toContain('Reranking, limits and results')
-    expect(tiles[5]?.text()).toContain('Identity, this device and license keys')
   })
 
-  it('emits the page identity from the Identity and licenses tile', async () => {
+  it('draws the plugins in a card titled Plugins, rows with no icon but the chevron', () => {
     const wrapper = mountList()
 
-    await wrapper.get('button[aria-label="Identity and licenses"]').trigger('click')
-
-    expect(wrapper.emitted('select-plugin')).toStrictEqual([['identity']])
+    const card = wrapper.findAllComponents(IslandCard)[1]
+    expect(card?.get('header h3').text()).toBe('Plugins')
+    const rows = card?.findAll('button') ?? []
+    expect(rows).toHaveLength(plugins.length)
+    expect(rows.flatMap((one) => one.findAll('svg').length)).toStrictEqual(rows.map(() => 1))
   })
 
-  it('emits the page search from the Search tile', async () => {
+  it('hides the card of the pages while there is a query and brings it back when the query is cleared', async () => {
     const wrapper = mountList()
+    expect(wrapper.findAllComponents(IslandCard)).toHaveLength(2)
 
-    await wrapper.get('button[aria-label="Search"]').trigger('click')
+    await wrapper.setProps({ query: 'agent' })
+    expect(wrapper.findAllComponents(IslandCard)).toHaveLength(1)
+    expect(wrapper.find('button[aria-label="System"]').exists()).toBe(false)
+    expect(listNames(wrapper)).toStrictEqual(['Agent Chat'])
 
-    expect(wrapper.emitted('select-plugin')).toStrictEqual([['search']])
+    await wrapper.setProps({ query: '' })
+    expect(wrapper.findAllComponents(IslandCard)).toHaveLength(2)
+    expect(wrapper.find('button[aria-label="System"]').exists()).toBe(true)
   })
 
-  it('keeps both tiles while the query matches no plugin', () => {
+  it('shows no pages and no Plugins card while the query matches no plugin, only the empty block', () => {
     const wrapper = mountList({ query: 'zzz' })
 
+    expect(wrapper.find('button[aria-label="System"]').exists()).toBe(false)
+    expect(wrapper.findAllComponents(IslandCard)).toHaveLength(0)
+    expect(wrapper.text()).toContain('No plugins match “zzz”')
+  })
+
+  it('keeps the card of the pages when there are no plugins', () => {
+    const wrapper = mountList({ plugins: [] })
+
     expect(wrapper.find('button[aria-label="System"]').exists()).toBe(true)
-    expect(wrapper.find('button[aria-label="Connections"]').exists()).toBe(true)
-    expect(wrapper.find('button[aria-label="Search"]').exists()).toBe(true)
+    expect(wrapper.text()).not.toContain('Plugins')
   })
 
   it('draws a stopped plugin as a button named for it and described by the reason', async () => {
@@ -180,14 +202,6 @@ describe('PluginsList', () => {
     const card = wrapper.get('button.plugins-list__alarm[aria-label="File Tree"]')
     expect(card.classes()).toContain('plugins-list__alarm--warning')
     expect(wrapper.get(`#${card.attributes('aria-describedby')}`).text()).toBe('Half used')
-  })
-
-  it('clears the query with the clear button', async () => {
-    const wrapper = mountList({ query: 'notes' })
-
-    await wrapper.get('button[aria-label="Clear search"]').trigger('click')
-
-    expect(wrapper.emitted('update:query')).toStrictEqual([['']])
   })
 
   it('emits toggle-enabled with the id and the new state', () => {

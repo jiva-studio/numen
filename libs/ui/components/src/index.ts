@@ -4,7 +4,7 @@
 import './shared/tokens/theme.css'
 import './shared/tokens/window.css'
 
-export { Menu, useOutsidePress } from './shared/ui/menu'
+export { Menu, getContextMenuAnchor, useContextMenu, useOutsidePress } from './shared/ui/menu'
 export { Popover, type PopoverTone } from './shared/ui/popover'
 export type { MenuItem, MenuTrigger } from './shared/ui/menu'
 
@@ -13,7 +13,7 @@ export { Button } from './shared/ui/button'
 export { QrCode } from './shared/ui/qr-code'
 
 export { QrScanner, type QrScannerWords } from './shared/ui/qr-scanner'
-export { hasCamera, type ScannerCamera } from './shared/api/camera'
+export type { ScannerCamera } from './shared/api/camera'
 
 export { NumberField } from './shared/ui/number-field'
 

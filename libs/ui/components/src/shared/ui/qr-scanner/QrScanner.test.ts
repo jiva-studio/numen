@@ -69,20 +69,25 @@ describe('a QR scanner', () => {
     }
   })
 
-  it('reports that no camera was found', async () => {
-    const scanner = mount(QrScanner, {
-      props: {
-        words: WORDS,
-        camera: () => Promise.reject(new DOMException('none', 'NotFoundError')),
-      },
-    })
-    await flushPromises()
-    expect(scanner.get('[role="alert"]').text()).toBe('No camera found.')
-  })
+  it.each(['NotFoundError', 'OverconstrainedError'])(
+    'reports that no camera was found after asking again when the cause is %s',
+    async (name) => {
+      vi.useFakeTimers()
+      try {
+        const camera = vi.fn(() => Promise.reject(new DOMException('none', name)))
+        const scanner = mount(QrScanner, { props: { words: WORDS, camera } })
+        await vi.advanceTimersByTimeAsync(3100)
+        expect(scanner.get('[role="alert"]').text()).toBe('No camera found.')
+        expect(scanner.emitted('unavailable')).toStrictEqual([['No camera found.']])
+        expect(camera).toHaveBeenCalledTimes(3)
+      } finally {
+        vi.useRealTimers()
+      }
+    },
+  )
 
   it.each([
     ['NotReadableError', 'The camera is used by another program.'],
-    ['OverconstrainedError', 'No camera found.'],
     ['SecurityError', 'The camera did not open.'],
   ])('reports %s as a state and does not throw', async (name, text) => {
     const scanner = mount(QrScanner, {
@@ -162,7 +167,7 @@ describe('a QR scanner', () => {
     expect(stop).toHaveBeenCalledOnce()
   })
 
-  it('stops the camera and arms no timer when it unmounts while the video starts', async () => {
+  it('stops the camera and leaves no timer when it unmounts while the video starts', async () => {
     vi.useFakeTimers()
     try {
       const { stream, stop } = makeStream()
@@ -174,12 +179,12 @@ describe('a QR scanner', () => {
         props: { words: WORDS, camera: () => Promise.resolve(stream) },
       })
       await flushPromises()
-      const before = vi.getTimerCount()
       scanner.unmount()
+      const left = vi.getTimerCount()
       play()
       await flushPromises()
       expect(stop).toHaveBeenCalledOnce()
-      expect(vi.getTimerCount()).toBe(before)
+      expect(vi.getTimerCount()).toBe(left)
     } finally {
       vi.useRealTimers()
       vi.restoreAllMocks()

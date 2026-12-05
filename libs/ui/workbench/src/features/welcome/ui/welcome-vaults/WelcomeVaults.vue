@@ -52,7 +52,7 @@ defineSlots<{
       v-if="footer"
       :icon="footer.icon"
       :text="footer.text"
-      :aside="footer.detail"
+      :hint="footer.detail"
       :keys="footer.keys"
       @click="$emit('take-footer')"
     />

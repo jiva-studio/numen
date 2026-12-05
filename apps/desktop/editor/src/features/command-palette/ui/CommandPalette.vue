@@ -10,7 +10,7 @@ import { computed } from 'vue'
 import { Search } from '@lucide/vue'
 import { reportFailure, runInBackground } from '@numen/ui'
 import { Palette, type ActionWords, type PaletteWords } from '@numen/workbench'
-import { findRowIcon } from '../model/rowIcons'
+import { findRowEmoji, findRowIcon } from '../model/rowIcons'
 import { usePaletteInput } from '../model/usePaletteInput'
 import { WORDS as windowWords } from '@/shared/ui/words'
 import { PALETTE_WORDS } from '../words'
@@ -65,6 +65,10 @@ function onDismiss(): void {
 function getRowIcon(id: string) {
   return findRowIcon(id, props.commands, props.search, props.places)
 }
+
+function getRowEmoji(id: string): string {
+  return findRowEmoji(id, props.commands)
+}
 </script>
 
 <template>
@@ -87,7 +91,8 @@ function getRowIcon(id: string) {
     @dismiss="onDismiss"
   >
     <template #icon="{ id }">
-      <component :is="getRowIcon(id)" v-if="getRowIcon(id)" class="command-icon" />
+      <span v-if="getRowEmoji(id)" class="command-emoji">{{ getRowEmoji(id) }}</span>
+      <component :is="getRowIcon(id)" v-else-if="getRowIcon(id)" class="command-icon" />
     </template>
     <template
       v-if="
@@ -139,5 +144,15 @@ function getRowIcon(id: string) {
   block-size: 100%;
   stroke-width: 1.75;
   opacity: 0.75;
+}
+
+/* An emoji stands where the icon would, in the same box. */
+.command-emoji {
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  block-size: 100%;
+  font-size: 0.9rem;
+  line-height: 1;
 }
 </style>
