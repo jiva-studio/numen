@@ -1,4 +1,4 @@
-package exposetools
+package mcpserver
 
 import (
 	"testing"

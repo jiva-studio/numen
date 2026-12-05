@@ -1,5 +1,4 @@
-// Package mcptool translates tools and tool results between the host's wire form and MCP.
-package mcptool
+package mcpserver
 
 import (
 	"encoding/json"
@@ -14,9 +13,9 @@ import (
 // permissionLinkOpen is the permission of a tool that opens links outside the machine.
 const permissionLinkOpen = "link:open"
 
-// NewTool declares a host tool to MCP clients. The input schema is always an object schema; the
+// newTool declares a host tool to MCP clients. The input schema is always an object schema; the
 // output schema is declared only when the host lists an object schema.
-func NewTool(wireTool *tools.ToolInfo) *sdk.Tool {
+func newTool(wireTool *tools.ToolInfo) *sdk.Tool {
 	isReadOnly := wireTool.GetEffect() == tools.ReadOnly
 	isDestructive := wireTool.GetEffect() == tools.ReadWrite
 	isOpenWorld := slices.Contains(wireTool.GetRequires(), permissionLinkOpen)
@@ -42,11 +41,11 @@ func NewTool(wireTool *tools.ToolInfo) *sdk.Tool {
 	return tool
 }
 
-// NewResult translates the host's response to a call of the named tool. A host error code becomes
+// newResult translates the host's response to a call of the named tool. A host error code becomes
 // an error result.
-func NewResult(name string, res *tools.CallResponse) *sdk.CallToolResult {
+func newResult(name string, res *tools.CallResponse) *sdk.CallToolResult {
 	if res.GetError() != tools.ErrorCodeUnspecified {
-		return NewErrorResult(describeError(res.GetError(), name))
+		return newErrorResult(describeError(res.GetError(), name))
 	}
 
 	wireResult := res.GetResult()
@@ -72,8 +71,8 @@ func NewResult(name string, res *tools.CallResponse) *sdk.CallToolResult {
 	return result
 }
 
-// NewErrorResult returns a tool result that reports the message as an error.
-func NewErrorResult(message string) *sdk.CallToolResult {
+// newErrorResult returns a tool result that reports the message as an error.
+func newErrorResult(message string) *sdk.CallToolResult {
 	return &sdk.CallToolResult{
 		Meta:              nil,
 		Content:           []sdk.Content{newTextContent(message)},
