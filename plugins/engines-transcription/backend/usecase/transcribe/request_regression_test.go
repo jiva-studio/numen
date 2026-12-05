@@ -91,11 +91,11 @@ func TestTranscriptCreateWhenTheTaskEndsReturnsTheVersion(t *testing.T) {
 	letGo := sync.OnceFunc(func() { close(queue.let) })
 	t.Cleanup(letGo)
 	transcriber := NewTranscriber(Host{
-		Files:  vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }},
-		Stores: storesOf(s.store),
-		Texts:  textsOf(s.texts),
-		Queue:  queue,
-		Format: transcriptjson.Codec{},
+		Files:     vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }},
+		GetFolder: storesOf(s.store),
+		GetTexts:  textsOf(s.texts),
+		Queue:     queue,
+		Format:    transcriptjson.Codec{},
 	},
 		func(context.Context) (ports.Recognizer, error) { return s.blocking, nil },
 		noReport,

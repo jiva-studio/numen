@@ -44,11 +44,11 @@ func TestRequestsIsRunningShownVaultAndBackground(t *testing.T) {
 	files := activeVaultFiles{vault: vault}
 	texts := hosttest.NewTexts(vault.Vault().ID, PluginID)
 	tr := NewTranscriber(Host{
-		Files:  files,
-		Stores: func(id domain.VaultID) Folder { return vault.With(id).Store() },
-		Texts:  func(id domain.VaultID) host.TextVersions { return texts.With(id) },
-		Queue:  hosttest.NewQueue(),
-		Format: transcriptjson.Codec{},
+		Files:     files,
+		GetFolder: func(id domain.VaultID) Folder { return vault.With(id).Store() },
+		GetTexts:  func(id domain.VaultID) host.TextVersions { return texts.With(id) },
+		Queue:     hosttest.NewQueue(),
+		Format:    transcriptjson.Codec{},
 	},
 		func(context.Context) (ports.Recognizer, error) { return block, nil },
 		func(string, error) {},
@@ -127,11 +127,11 @@ func TestReportFinishAndYieldTurnErrors(t *testing.T) {
 	}
 	texts := hosttest.NewTexts(vault.Vault().ID, PluginID)
 	tr := NewTranscriber(Host{
-		Files:  activeVaultFiles{vault: vault},
-		Stores: func(id domain.VaultID) Folder { return vault.With(id).Store() },
-		Texts:  func(id domain.VaultID) host.TextVersions { return texts.With(id) },
-		Queue:  q,
-		Format: transcriptjson.Codec{},
+		Files:     activeVaultFiles{vault: vault},
+		GetFolder: func(id domain.VaultID) Folder { return vault.With(id).Store() },
+		GetTexts:  func(id domain.VaultID) host.TextVersions { return texts.With(id) },
+		Queue:     q,
+		Format:    transcriptjson.Codec{},
 	},
 		func(context.Context) (ports.Recognizer, error) { return nil, errors.New("unused") },
 		func(what string, _ error) {

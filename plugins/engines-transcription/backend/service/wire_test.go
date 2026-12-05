@@ -92,11 +92,11 @@ func newWire(t *testing.T) *wire {
 	}
 	vaults := func(id domain.VaultID) hostclient.VaultReader { return vault.With(id) }
 	w.transcriber = transcribe.NewTranscriber(transcribe.Host{
-		Files:  hostclient.NewFiles(vaults),
-		Stores: func(id domain.VaultID) transcribe.Folder { return store.With(id) },
-		Texts:  func(id domain.VaultID) host.TextVersions { return texts.With(id) },
-		Queue:  w.queue,
-		Format: transcriptjson.Codec{},
+		Files:     hostclient.NewFiles(vaults),
+		GetFolder: func(id domain.VaultID) transcribe.Folder { return store.With(id) },
+		GetTexts:  func(id domain.VaultID) host.TextVersions { return texts.With(id) },
+		Queue:     w.queue,
+		Format:    transcriptjson.Codec{},
 	},
 		func(context.Context) (ports.Recognizer, error) { return w.recognizer, nil },
 		func(string, error) {},

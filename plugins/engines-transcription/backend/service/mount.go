@@ -58,7 +58,7 @@ func mount(s *server.Server, hosted hostclient.Host, cfg settings.Config) (*feed
 	holder := model.NewHolder(cfg, chooseOpener(newOpener(engine.NewRuntime(), hosted.FetchDependency, modelprocess.NewModelSessions(s, env.ReportError))), env)
 	report := env.ReportError
 	transcriber := transcribe.NewTranscriber(transcribe.Host{
-		Files: hostclient.NewFiles(hosted.GetVault), Stores: hosted.Store, Texts: hosted.GetTexts, Queue: hosted.Queue, Format: transcriptjson.Codec{},
+		Files: hostclient.NewFiles(hosted.GetVault), GetFolder: hosted.Store, GetTexts: hosted.GetTexts, Queue: hosted.Queue, Format: transcriptjson.Codec{},
 	}, holder.GetRecognizer, report)
 	requests := transcribe.NewRequests(transcriber, func(id domain.VaultID) transcribe.Vault { return hosted.GetVault(id) }, hosted.GetTexts)
 	feeds := func(id domain.VaultID) feed.Vault {
