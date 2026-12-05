@@ -39,6 +39,11 @@ const (
 // folder is what is kept for the links of one vault.
 type folder struct {
 	store Folder
+}
+
+// records is the text and the record kept for the links of one vault.
+type records struct {
+	store Folder
 	files TextFiles
 }
 
@@ -65,14 +70,14 @@ func getSegments(files TextFiles, fetched fetch.Text) ([]domain.TextSegment, err
 	return segments, nil
 }
 
-func (f folder) writeText(ctx context.Context, key string, segments []domain.TextSegment, rec linkrecord.Record) error {
+func (f records) writeText(ctx context.Context, key string, segments []domain.TextSegment, rec linkrecord.Record) error {
 	if err := host.WriteText(ctx, f.store.Writer, key+textExt, segments); err != nil {
 		return err
 	}
 	return f.writeRecord(ctx, key, rec)
 }
 
-func (f folder) writeRecord(ctx context.Context, key string, rec linkrecord.Record) error {
+func (f records) writeRecord(ctx context.Context, key string, rec linkrecord.Record) error {
 	raw, err := f.files.EncodeRecord(rec)
 	// gomutants:disable-next-line BRANCH_IF reason="json.Marshal of string-only record struct cannot fail"
 	if err != nil {
@@ -81,7 +86,7 @@ func (f folder) writeRecord(ctx context.Context, key string, rec linkrecord.Reco
 	return f.store.Writer.Write(ctx, key+recordExt, raw)
 }
 
-func (f folder) findRecord(ctx context.Context, key string) (linkrecord.Record, bool, error) {
+func (f records) findRecord(ctx context.Context, key string) (linkrecord.Record, bool, error) {
 	raw, err := f.store.Files.Read(ctx, key+recordExt)
 	if errors.Is(err, host.ErrNotExist) {
 		// gomutants:disable-next-line RETURN_ZERO reason="explicit empty fields equal zero record"
@@ -94,7 +99,7 @@ func (f folder) findRecord(ctx context.Context, key string) (linkrecord.Record, 
 	return rec, true, err
 }
 
-func (f folder) readRecord(ctx context.Context, key string) (linkrecord.Record, error) {
+func (f records) readRecord(ctx context.Context, key string) (linkrecord.Record, error) {
 	rec, _, err := f.findRecord(ctx, key)
 	return rec, err
 }

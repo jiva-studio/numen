@@ -68,12 +68,12 @@ func (t *TextFetch) beginTextFetch(ctx context.Context, link Link) (host.Task, e
 
 func (t *TextFetch) endTextFetch(ctx context.Context, link Link, task host.Task) error {
 	defer t.claims.release(link)
-	err := t.fetchText(ctx, folder{store: t.getStore(link.Vault), files: t.files}, link)
+	err := t.fetchText(ctx, records{store: t.getStore(link.Vault), files: t.files}, link)
 	t.work.endTask(ctx, task, err)
 	return err
 }
 
-func (t *TextFetch) fetchText(ctx context.Context, folder folder, link Link) error {
+func (t *TextFetch) fetchText(ctx context.Context, saved records, link Link) error {
 	fetcher, settings := t.getFetcher(), t.getSettings()
 	fetched, err := fetcher.GetText(ctx, string(link.Address), fetch.PreferredCaptions{
 		Languages: settings.Captions, IsAutomatic: settings.IsAutomatic,
@@ -85,7 +85,7 @@ func (t *TextFetch) fetchText(ctx context.Context, folder folder, link Link) err
 		return err
 	}
 	model := fetcher.GetDownloadModel(string(link.Address))
-	rec, err := folder.readRecord(ctx, link.Key)
+	rec, err := saved.readRecord(ctx, link.Key)
 	if err != nil {
 		return err
 	}
@@ -97,7 +97,7 @@ func (t *TextFetch) fetchText(ctx context.Context, folder folder, link Link) err
 	if err != nil {
 		return err
 	}
-	if err := folder.writeText(ctx, link.Key, segments, rec); err != nil {
+	if err := saved.writeText(ctx, link.Key, segments, rec); err != nil {
 		return err
 	}
 	return t.putVersion(ctx, link, rec.Kind)
@@ -120,7 +120,7 @@ type TextInfo struct {
 // GetTextInfo returns the title and the producer of the text fetched for the address of a link. A
 // link with no text fetched has an empty title and producer.
 func (t *TextFetch) GetTextInfo(ctx context.Context, link Link) (TextInfo, error) {
-	rec, err := folder{store: t.getStore(link.Vault), files: t.files}.readRecord(ctx, link.Key)
+	rec, err := records{store: t.getStore(link.Vault), files: t.files}.readRecord(ctx, link.Key)
 	if err != nil {
 		return TextInfo{}, err
 	}

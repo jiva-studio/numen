@@ -305,7 +305,7 @@ func TestFolderOperationsAndErrorBranches(t *testing.T) {
 
 	v := hosttest.New("Vault")
 	hs := &hookStore{Store: v.Store()}
-	f := folder{store: Folder{Files: hs, Writer: hs}, files: linkjson.Codec{}}
+	f := records{store: Folder{Files: hs, Writer: hs}, files: linkjson.Codec{}}
 
 	rec, ok, err := f.findRecord(ctx, "missing")
 	if err != nil || ok || rec != (linkrecord.Record{}) {
@@ -632,7 +632,7 @@ func TestLinksFetchCopyAndDeleteErrorBranches(t *testing.T) {
 	if len(hq.tasks) == 0 || hq.tasks[0].CompletedCount != 0 || hq.tasks[0].TotalCount != 0 {
 		t.Errorf("FetchText initial task = %+v", hq.tasks)
 	}
-	rec, err := (folder{store: Folder{Files: hs, Writer: hs}, files: linkjson.Codec{}}).readRecord(ctx, made.Key)
+	rec, err := (records{store: Folder{Files: hs, Writer: hs}, files: linkjson.Codec{}}).readRecord(ctx, made.Key)
 	if err != nil || rec.Downloader != "tool v2" {
 		t.Errorf("record Downloader = %q (%v), want %q", rec.Downloader, err, "tool v2")
 	}
