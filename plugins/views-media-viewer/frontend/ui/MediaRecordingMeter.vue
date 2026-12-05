@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { formatClock } from '../lib/duration'
+import { RECORDER_WORDS as words } from '../words'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -15,7 +16,7 @@ const props = defineProps<{
       {{ formatClock(props.elapsedMs) }}
     </div>
 
-    <div class="media-recorder__waveform" aria-label="Microphone input meter">
+    <div class="media-recorder__waveform" :aria-label="words.meter">
       <div
         v-for="(height, index) in props.bars"
         :key="index"
