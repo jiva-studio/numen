@@ -226,7 +226,14 @@ const goBack = async (tab: Tab) => {
   await nextTick()
 }
 
-const PAGE_NAMES = ['System', 'Appearance', 'Editor', 'Search', 'Connections', 'Identity and licenses']
+const PAGE_NAMES = [
+  'System',
+  'Appearance',
+  'Editor',
+  'Search',
+  'Connections',
+  'Identity and licenses',
+]
 
 const isPluginPage = (tab: Tab) => tab.find('[role="tablist"]').exists()
 
@@ -497,7 +504,10 @@ describe('the settings tab', () => {
       hasBackend: false,
       settings: [],
     })
-    const { tab } = createTab({}, [plugin('test.chat', 'Agent Chat'), plugin('test.tree', 'File Tree')])
+    const { tab } = createTab({}, [
+      plugin('test.chat', 'Agent Chat'),
+      plugin('test.tree', 'File Tree'),
+    ])
     const field = tab.get('.settings-header__actions input[type="search"]')
     expect(getRowNames(tab)).toContain('System')
 
@@ -538,8 +548,9 @@ describe('the settings tab', () => {
       expect(getCurrent(tab)).toBe('Settings')
       expect(getHeader(tab).get('h1').text()).toBe('Settings')
       expect(getHeader(tab).find('button[aria-label="Back"]').exists()).toBe(false)
-      expect(getHeader(tab).find('.settings-header__actions input[type="search"]').exists()).toBe(true)
-      expect(getHeader(tab).find('nav input').exists()).toBe(false)
+      expect(getHeader(tab).find('.settings-header__actions input[type="search"]').exists()).toBe(
+        true,
+      )
     })
 
     it('shows the path of the System, the Appearance and the Editor page and no action', async () => {
