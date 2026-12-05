@@ -178,7 +178,7 @@ func newRequestFixtureWithFiles(t *testing.T, wrap func(Files) Files) *requestFi
 		Queue: s.queue, doneCh: make(chan string, 64), failCh: make(chan host.Task, 64), calls: &queueCalls{},
 	}
 	s.blocking = &blockingModel{heardModel: s.model, startCh: make(chan struct{}), release: make(chan struct{})}
-	s.transcriber = NewTranscriber(Host{
+	s.transcriber = NewTranscriber(Host{Runs: newRunSet(),
 		Files:     wrap(vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }}),
 		GetFolder: storesOf(s.store),
 		GetTexts:  textsOf(s.texts),
@@ -770,7 +770,7 @@ func (s countingStore) Read(ctx context.Context, name string) ([]byte, error) {
 func (s *requestFixture) countReads(t *testing.T) *readCounts {
 	t.Helper()
 	counts := &readCounts{}
-	s.transcriber = NewTranscriber(Host{
+	s.transcriber = NewTranscriber(Host{Runs: newRunSet(),
 		Files:     countingFiles{files: vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }}, counts: counts},
 		GetFolder: func(id domain.VaultID) Folder { return countingStore{Folder: s.store.With(id), counts: counts} },
 		GetTexts:  textsOf(s.texts),
@@ -893,7 +893,7 @@ func TestRequestAndStartErrorBranches(t *testing.T) {
 	// Create when ListVersions fails returns the error.
 	errBoom := errors.New("boom")
 	ft := &faultyTexts{TextVersions: s.texts, listErr: errBoom}
-	trListErr := NewTranscriber(Host{
+	trListErr := NewTranscriber(Host{Runs: newRunSet(),
 		Files:     vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }},
 		GetFolder: storesOf(s.store),
 		GetTexts:  func(domain.VaultID) host.TextVersions { return ft },
@@ -909,7 +909,7 @@ func TestRequestAndStartErrorBranches(t *testing.T) {
 	}
 
 	// Start and Transcribe when GetActiveVaultID fails.
-	trVaultErr := NewTranscriber(Host{
+	trVaultErr := NewTranscriber(Host{Runs: newRunSet(),
 		Files:     failingActiveVaultFiles{Files: failingFiles{}, err: errBoom},
 		GetFolder: storesOf(s.store),
 		GetTexts:  textsOf(s.texts),
@@ -962,7 +962,7 @@ func (s *requestFixture) runFailingInBackground(t *testing.T) {
 	case <-time.After(workDeadline):
 		t.Fatalf("no task failed within %v", workDeadline)
 	}
-	s.transcriber.runs.Wait()
+	s.transcriber.shutdown.Wait()
 	s.model.isBroken = false
 }
 
@@ -979,7 +979,7 @@ func TestBackgroundStartSkipsUnchangedFailedRecording(t *testing.T) {
 	if _, err := s.transcriber.StartInBackground(t.Context(), "", lecture); err != nil {
 		t.Fatal(err)
 	}
-	s.transcriber.runs.Wait()
+	s.transcriber.shutdown.Wait()
 
 	if opened := s.getOpenedCount(); opened != 0 {
 		t.Errorf("the failed recording was opened %d times, want 0", opened)
@@ -994,7 +994,7 @@ func TestBackgroundStartRetriesChangedFailedRecording(t *testing.T) {
 	if _, err := s.transcriber.StartInBackground(t.Context(), "", lecture); err != nil {
 		t.Fatal(err)
 	}
-	s.transcriber.runs.Wait()
+	s.transcriber.shutdown.Wait()
 
 	if opened := s.getOpenedCount(); opened != 1 {
 		t.Errorf("the changed recording was opened %d times, want 1", opened)
@@ -1008,7 +1008,7 @@ func TestStartRetriesFailedRecording(t *testing.T) {
 	if _, err := s.transcriber.Start(t.Context(), "", lecture); err != nil {
 		t.Fatal(err)
 	}
-	s.transcriber.runs.Wait()
+	s.transcriber.shutdown.Wait()
 
 	if _, text := s.readLiveVersionAndText(t); text != "first words\nsecond words\n" {
 		t.Errorf("the retried transcript reads %q", text)
