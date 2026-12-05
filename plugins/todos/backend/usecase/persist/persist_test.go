@@ -332,7 +332,6 @@ func TestTagsFollowANoteThatIsRemovedOrMoved(t *testing.T) {
 	}
 }
 
-
 const today = "2026-11-14"
 
 // reader is the vault of the test with the reads counted.
@@ -380,4 +379,26 @@ func (t *persistent) ListFields() index.Fields { return t.Index.ListFields() }
 
 func (t *persistent) Watch(ctx context.Context, send func(index.State) error) error {
 	return t.Revision.Watch(ctx, send)
+}
+
+func TestAWarmStartCountsARestoredNoteWithATagInTwoUnicodeFormsOnce(t *testing.T) {
+	vault := hosttest.New("notes")
+	vault.WriteFile("a.md", "---\ntags: [café]\n---\n- [ ] one\n")
+	snapshots, clock := new(memorySnapshots), new(timers)
+	first, _ := persisted(vault, snapshots, clock)
+	start(t, first)
+	flush(t, first)
+	saved := snapshots.kept.Notes["a.md"]
+	saved.Tags = []string{"café", "café"}
+	snapshots.kept.Notes["a.md"] = saved
+
+	second, files := persisted(vault, snapshots, clock)
+	start(t, second)
+
+	if got := files.readsOf("a.md"); got != 0 {
+		t.Fatalf("reads of the unchanged note = %d, want 0", got)
+	}
+	if got, want := formatCounts(second.ListFields().Tags), []string{"café=1"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("tags = %v, want %v: a restored entry that holds the composed and decomposed forms of one tag counts once", got, want)
+	}
 }

@@ -78,3 +78,17 @@ func TestListFieldsCountsATagTypedInTwoUnicodeFormsAsOneTag(t *testing.T) {
 		t.Errorf("tags = %v, want one tag counted twice: the composed and decomposed forms are one tag", formatCounts(got))
 	}
 }
+
+func TestListFieldsCountsANoteWithATagInTwoUnicodeFormsOnce(t *testing.T) {
+	f := newFixture(map[string]string{
+		"a.md": "---\ntags: [café, café]\n---\nbody",
+		"b.md": "---\ntags: [café]\n---\nbody",
+	})
+	if err := f.index.Scan(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, want := formatCounts(f.index.ListFields().Tags), []string{"café=2"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("tags = %v, want %v: a note that holds the composed and decomposed forms of one tag counts once", got, want)
+	}
+}
