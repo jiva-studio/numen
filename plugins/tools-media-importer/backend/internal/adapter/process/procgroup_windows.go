@@ -11,7 +11,7 @@ import (
 	"syscall"
 )
 
-func setProcessGroup(ctx context.Context, running *exec.Cmd) {
+func setProcessGroup(ctx context.Context, running *exec.Cmd, _ Timer, _ func(what string, err error)) (release func()) {
 	running.SysProcAttr = &syscall.SysProcAttr{CreationFlags: syscall.CREATE_NEW_PROCESS_GROUP}
 	running.Cancel = func() error {
 		// Cancel runs once ctx is done, so taskkill runs under ctx without its cancellation.
@@ -22,6 +22,7 @@ func setProcessGroup(ctx context.Context, running *exec.Cmd) {
 		return nil
 	}
 	running.WaitDelay = stopGrace
+	return func() {}
 }
 
 func getTaskkillPath() string {

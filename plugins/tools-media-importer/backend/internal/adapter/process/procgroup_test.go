@@ -11,13 +11,16 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 )
 
 func runTestProgram(ctx context.Context, command []string, arguments ...string) ([]byte, error) {
-	out, combined, err := (Runner{}).Run(ctx, command, nil, nil, arguments...)
+	out, combined, err := newTestRunner().Run(ctx, command, nil, nil, arguments...)
 	if err != nil {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return nil, ctxErr
@@ -148,17 +151,17 @@ func TestARunThatEndsByItselfAnswersAsBefore(t *testing.T) {
 	}
 
 	var into bytes.Buffer
-	streamed, combined, err := (Runner{}).Run(t.Context(), []string{"sh", "-c", "printf 'into-buf'"}, nil, &into)
+	streamed, combined, err := newTestRunner().Run(t.Context(), []string{"sh", "-c", "printf 'into-buf'"}, nil, &into)
 	if err != nil || into.String() != "into-buf" || len(streamed) != 0 || combined != "" {
 		t.Errorf("Run with into answered (%q, %q, %v), into=%q", streamed, combined, err, into.String())
 	}
 
-	stdoutOnly, combinedOut, err := (Runner{}).Run(t.Context(), []string{"sh", "-c", "printf 'stdout-only'"}, nil, nil)
+	stdoutOnly, combinedOut, err := newTestRunner().Run(t.Context(), []string{"sh", "-c", "printf 'stdout-only'"}, nil, nil)
 	if err != nil || string(stdoutOnly) != "stdout-only" || combinedOut != "stdout-only" {
 		t.Errorf("Run stdout-only answered (%q, %q, %v)", stdoutOnly, combinedOut, err)
 	}
 
-	bothOut, combinedStderr, err := (Runner{}).Run(t.Context(), []string{"sh", "-c", "printf 'out-bytes'; printf '!' >&2"}, nil, nil)
+	bothOut, combinedStderr, err := newTestRunner().Run(t.Context(), []string{"sh", "-c", "printf 'out-bytes'; printf '!' >&2"}, nil, nil)
 	if err != nil || string(bothOut) != "out-bytes" || combinedStderr != "!" {
 		t.Errorf("Run stdout+1B stderr answered (%q, %q, %v)", bothOut, combinedStderr, err)
 	}
@@ -167,7 +170,7 @@ func TestARunThatEndsByItselfAnswersAsBefore(t *testing.T) {
 // A process group gives the command a wait delay of stopGrace.
 func TestSetProcessGroupSetsWaitDelay(t *testing.T) {
 	cmd := exec.CommandContext(t.Context(), "true")
-	setProcessGroup(t.Context(), cmd)
+	setProcessGroup(t.Context(), cmd, clock.System{}, func(string, error) {})
 	if cmd.WaitDelay != 5*time.Second {
 		t.Errorf("WaitDelay is %v, want %v", cmd.WaitDelay, 5*time.Second)
 	}
@@ -176,12 +179,111 @@ func TestSetProcessGroupSetsWaitDelay(t *testing.T) {
 // Canceling a process that has already finished reports that it is done.
 func TestSetProcessGroup_CancelFinishedProcess(t *testing.T) {
 	cmd := exec.CommandContext(t.Context(), "true")
-	setProcessGroup(t.Context(), cmd)
+	setProcessGroup(t.Context(), cmd, clock.System{}, func(string, error) {})
 	if err := cmd.Run(); err != nil {
 		t.Fatal(err)
 	}
 	err := cmd.Cancel()
 	if !errors.Is(err, os.ErrProcessDone) {
 		t.Errorf("canceling finished process answered %v, want %v", err, os.ErrProcessDone)
+	}
+}
+
+func newTestRunner() Runner {
+	return NewRunner(clock.System{})
+}
+
+// heldTimer holds what a canceled run schedules until the test fires it.
+type heldTimer struct {
+	mu        sync.Mutex
+	scheduled func()
+	delay     time.Duration
+	stops     int
+}
+
+func (h *heldTimer) Schedule(d time.Duration, fn func()) func() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.scheduled, h.delay = fn, d
+	return func() bool {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		h.stops++
+		return true
+	}
+}
+
+func (h *heldTimer) getScheduled() func() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.scheduled
+}
+
+func (h *heldTimer) getStops() int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.stops
+}
+
+// A tool that ignores the polite stop is ended, with its children, when the grace has passed.
+func TestAToolThatIgnoresTheStopIsKilledWhenTheGraceHasPassed(t *testing.T) {
+	folder := t.TempDir()
+	tool := filepath.Join(t.TempDir(), "stubborn")
+	body := "#!/bin/sh\ntrap '' TERM\nsleep 600 >/dev/null 2>&1 &\necho $! > \"$1/child.tmp\"\n" +
+		"mv \"$1/child.tmp\" \"$1/child\"\nwhile :; do sleep 1; done\n"
+	if err := os.WriteFile(tool, []byte(body), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	timer := &heldTimer{}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	returned := make(chan error, 1)
+	go func() {
+		_, _, err := NewRunner(timer).Run(ctx, []string{tool}, nil, nil, folder)
+		returned <- err
+	}()
+	var child int
+	waitFor(t, "the tool starting its child", func() bool {
+		pid, ok := readPID(filepath.Join(folder, "child"))
+		child = pid
+		return ok
+	})
+	cancel()
+	waitFor(t, "the kill being scheduled", func() bool { return timer.getScheduled() != nil })
+	if timer.delay != stopGrace {
+		t.Errorf("the kill waits %v, want %v", timer.delay, stopGrace)
+	}
+	if !isAlive(child) {
+		t.Fatal("the child ended before the grace passed")
+	}
+	timer.getScheduled()()
+	select {
+	case <-returned:
+	case <-time.After(30 * time.Second):
+		t.Fatal("the run did not return after the kill")
+	}
+	waitFor(t, "the child ending", func() bool { return !isAlive(child) })
+}
+
+// A run that ends within the grace takes its kill back.
+func TestARunThatEndsWithinTheGraceTakesItsKillBack(t *testing.T) {
+	folder := t.TempDir()
+	timer := &heldTimer{}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	returned := make(chan struct{})
+	go func() {
+		defer close(returned)
+		_, _, _ = NewRunner(timer).Run(ctx, spawningScript(t), nil, nil, folder)
+	}()
+	waitFor(t, "the tool starting its child", func() bool {
+		_, ok := readPID(filepath.Join(folder, "child"))
+		return ok
+	})
+	cancel()
+	<-returned
+	if timer.getScheduled() == nil || timer.getStops() != 1 {
+		t.Errorf("the kill was scheduled %v and taken back %d times, want scheduled and taken back once",
+			timer.getScheduled() != nil, timer.getStops())
 	}
 }

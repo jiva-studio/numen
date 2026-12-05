@@ -18,7 +18,7 @@ type config struct {
 	ttl            time.Duration
 	failureBackoff time.Duration
 	timeout        time.Duration
-	isAsync        bool
+	background     func(run func())
 	isDiskEnabled  bool
 	clock          Clock
 	handleError    func(error)
@@ -49,12 +49,19 @@ func WithTimeout(d time.Duration) Option {
 	return func(c *config) { c.timeout = d }
 }
 
-// WithAsync enables stale-while-revalidate background loading.
-func WithAsync(isAsync bool) Option {
-	return func(c *config) { c.isAsync = isAsync }
+// WithBackground enables stale-while-revalidate loading: a stale or absent entry is loaded by passing the load to
+// start, and the read answers with what is kept. Without it a read waits for its load. start returns before run is
+// done: it is called with the cache locked.
+func WithBackground(start func(run func())) Option {
+	return func(c *config) { c.background = start }
 }
 
-// WithDisk enables disk persistence even when asynchronous mode is off.
+// Spawn runs run in a goroutine of its own. It is the start a plugin passes to WithBackground.
+func Spawn(run func()) {
+	go run()
+}
+
+// WithDisk enables disk persistence even without a background.
 func WithDisk(isEnabled bool) Option {
 	return func(c *config) { c.isDiskEnabled = isEnabled }
 }
@@ -85,7 +92,7 @@ type Cache[V any] struct {
 	mu          sync.Mutex
 	ttl         time.Duration
 	timeout     time.Duration
-	isAsync     bool
+	background  func(run func())
 	clock       Clock
 	handleError func(error)
 	entries     map[string]entry[V]
@@ -108,7 +115,7 @@ func New[V any](name string, opts ...Option) *Cache[V] {
 	return &Cache[V]{
 		ttl:         cfg.ttl,
 		timeout:     cfg.timeout,
-		isAsync:     cfg.isAsync,
+		background:  cfg.background,
 		clock:       cfg.clock,
 		handleError: cfg.handleError,
 		entries:     make(map[string]entry[V]),
@@ -123,20 +130,6 @@ func New[V any](name string, opts ...Option) *Cache[V] {
 	}
 }
 
-// SetAsync enables or disables background loading.
-func (c *Cache[V]) SetAsync(isAsync bool) {
-	c.mu.Lock()
-	c.isAsync = isAsync
-	c.mu.Unlock()
-}
-
-// SetClock sets the clock used for expiration and failure backoff.
-func (c *Cache[V]) SetClock(source Clock) {
-	c.mu.Lock()
-	c.clock = source
-	c.mu.Unlock()
-}
-
 // Put stores value under key in memory and on disk when disk persistence is active.
 func (c *Cache[V]) Put(key string, value V) {
 	now := c.getNow()
@@ -144,7 +137,7 @@ func (c *Cache[V]) Put(key string, value V) {
 	c.ensureMapsLocked()
 	c.entries[key] = entry[V]{value: value, fetchedAt: now}
 	c.failures.clear(key)
-	shouldWrite := c.disk.isActive(c.isAsync)
+	shouldWrite := c.disk.isActive(c.background != nil)
 	c.mu.Unlock()
 	if shouldWrite {
 		c.disk.write(key, entry[V]{value: value, fetchedAt: now})
@@ -182,7 +175,7 @@ func (c *Cache[V]) Get(ctx context.Context, key string, load func(context.Contex
 		c.mu.Unlock()
 		return current.value, found, nil
 	}
-	if c.isAsync {
+	if c.background != nil {
 		value, isFound := c.getAsyncLocked(key, current.value, found, load)
 		return value, isFound, nil
 	}
@@ -233,7 +226,7 @@ func (c *Cache[V]) getAsyncLocked(key string, current V, found bool, load func(c
 		var zero V
 		return zero, false
 	}
-	if c.disk.isActive(c.isAsync) {
+	if c.disk.isActive(c.background != nil) {
 		return c.loadDiskAndRefreshLocked(key, load)
 	}
 	c.enqueueAsyncLoadLocked(key, load)
@@ -276,13 +269,13 @@ func (c *Cache[V]) enqueueAsyncLoadLocked(key string, load func(context.Context)
 	}
 	inflight := &call[V]{readyCh: make(chan struct{})}
 	c.inFlight[key] = inflight
-	go func() {
+	c.background(func() {
 		bgCtx := context.Background()
 		val, err := c.executeLoad(bgCtx, load)
 		if _, _, loadErr := c.finishLoad(bgCtx, key, inflight, val, err); loadErr != nil {
 			c.reportError(fmt.Errorf("load %q: %w", key, loadErr))
 		}
-	}()
+	})
 }
 
 func (c *Cache[V]) getSyncLocked(ctx context.Context, key string, found bool, load func(context.Context) (V, error)) (V, bool, error) {
@@ -290,7 +283,7 @@ func (c *Cache[V]) getSyncLocked(ctx context.Context, key string, found bool, lo
 		c.mu.Unlock()
 		return waitInFlight(ctx, inflight)
 	}
-	if !found && c.disk.isActive(c.isAsync) {
+	if !found && c.disk.isActive(c.background != nil) {
 		return c.loadDiskOrFetchSyncLocked(ctx, key, load)
 	}
 	return c.startSyncLoadLocked(ctx, key, load)
@@ -352,7 +345,7 @@ func (c *Cache[V]) finishLoad(ctx context.Context, key string, inflight *call[V]
 	if err == nil {
 		// The value is written before it is visible, so a reader that sees it finds it on disk.
 		c.mu.Lock()
-		shouldWrite := c.disk.isActive(c.isAsync)
+		shouldWrite := c.disk.isActive(c.background != nil)
 		c.mu.Unlock()
 		if shouldWrite {
 			c.disk.write(key, entry[V]{value: val, fetchedAt: now})

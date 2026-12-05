@@ -36,7 +36,7 @@ func TestTheModelsOfTheProgramAreListedFoldedByLevel(t *testing.T) {
 		{Name: "m-high", Title: "Model (High)"}, {Name: "m-low", Title: "Model (Low)"}, {Name: "m-custom", Title: "Custom"},
 	}}
 
-	got := New(program, false).List(t.Context(), "/opt/agy")
+	got := New(program, nil).List(t.Context(), "/opt/agy")
 
 	if len(got) != 2 || got[0].Name != "m" || len(got[0].Levels) != 2 || got[1].Name != "m-custom" {
 		t.Fatalf("the models are %+v", got)
@@ -49,7 +49,7 @@ func TestTheModelsOfTheProgramAreListedFoldedByLevel(t *testing.T) {
 func TestAProgramWhoseListFailsHasNoModels(t *testing.T) {
 	program := &fakeProgram{items: []model.Model{{Name: "partial", Title: "Partial"}}, err: errors.New("no list")}
 
-	if got := New(program, false).List(t.Context(), "/opt/agy"); len(got) != 0 {
+	if got := New(program, nil).List(t.Context(), "/opt/agy"); len(got) != 0 {
 		t.Errorf("the models are %+v", got)
 	}
 }
@@ -57,14 +57,14 @@ func TestAProgramWhoseListFailsHasNoModels(t *testing.T) {
 func TestAModelAndALevelResolveToTheListedModel(t *testing.T) {
 	program := &fakeProgram{items: []model.Model{{Name: "m-high", Title: "Model (High)"}, {Name: "m-low", Title: "Model (Low)"}}}
 
-	if got := New(program, false).ResolveModel(t.Context(), "/opt/agy", "m", "low"); got != "m-low" {
+	if got := New(program, nil).ResolveModel(t.Context(), "/opt/agy", "m", "low"); got != "m-low" {
 		t.Errorf("resolved to %q, want m-low", got)
 	}
 }
 
 func TestADefaultModelIsNotResolved(t *testing.T) {
 	program := &fakeProgram{}
-	cat := New(program, false)
+	cat := New(program, nil)
 
 	for _, name := range []string{model.DefaultName, ""} {
 		if got := cat.ResolveModel(t.Context(), "/opt/agy", name, "high"); got != name || len(program.commands) != 0 {

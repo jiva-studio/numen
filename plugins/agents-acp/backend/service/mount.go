@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/cache"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
@@ -25,7 +26,7 @@ func Mount(s *server.Server) error {
 		host = tools.NewClient(endpoint)
 	}
 	return mountMachine(s, machine{
-		lookPath: process.LookPath, launcher: process.Launcher{}, timer: clock.System{}, tools: host, clock: clock.System{}, isAsync: true,
+		lookPath: process.LookPath, launcher: process.Launcher{}, timer: clock.System{}, tools: host, clock: clock.System{}, background: cache.Spawn,
 	})
 }
 

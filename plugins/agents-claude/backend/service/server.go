@@ -28,13 +28,13 @@ type agent struct {
 type parts struct {
 	environment ports.Environment
 	tools       task.Tools
-	isAsync     bool
+	background  func(run func())
 }
 
 func newAgent(p parts) (*agent, error) {
 	values := new(hostsettings.Store)
 	lister := process.Lister{}
-	models, err := catalog.New(lister, lister.ReportError, p.isAsync)
+	models, err := catalog.New(lister, lister.ReportError, p.background)
 	if err != nil {
 		return nil, err
 	}
