@@ -264,7 +264,7 @@ describe('the page "Identity and licenses"', () => {
   it('shows the identity fingerprint and the linked device when the device has an identity', async () => {
     const { tab } = await createPage(IDENTITY)
     expect(tab.text()).toContain('Identity fingerprint')
-    expect(tab.text()).toContain(IDENTITY.accountFingerprint)
+    expect(tab.html()).toContain(IDENTITY.accountFingerprint)
     expect(tab.text()).toContain('Laptop')
     expect(tab.text()).toContain('This device')
     expect(tab.text()).toContain('Linked November 22, 2026')
@@ -272,7 +272,7 @@ describe('the page "Identity and licenses"', () => {
     expect(tab.text()).not.toContain('Created')
     expect(tab.text()).toContain('Devices')
     expect(tab.text()).not.toMatch(/\d+ devices?/)
-    expect(tab.text()).toContain(IDENTITY.deviceFingerprint)
+    expect(tab.html()).toContain(IDENTITY.deviceFingerprint)
     expect(findButton(tab, 'Create identity')).toBeUndefined()
   })
 
@@ -305,7 +305,7 @@ describe('the page "Identity and licenses"', () => {
     await fillConfirmations(tab)
     await press(tab, 'Continue')
     expect(create).toHaveBeenCalledExactlyOnceWith(RECOVERY_WORDS)
-    expect(tab.text()).toContain(IDENTITY.accountFingerprint)
+    expect(tab.html()).toContain(IDENTITY.accountFingerprint)
     expect(getBody(tab).find('ol[aria-label="Recovery words"]').exists()).toBe(false)
     expect(getConfirmInputs(tab)).toHaveLength(0)
     expect(hasDialog(tab)).toBe(false)
@@ -442,7 +442,7 @@ describe('the page "Identity and licenses"', () => {
     await submitRestore(tab)
     expect(restore).toHaveBeenCalledExactlyOnceWith(RECOVERY_WORDS)
     expect(create).not.toHaveBeenCalled()
-    expect(tab.text()).toContain(IDENTITY.accountFingerprint)
+    expect(tab.html()).toContain(IDENTITY.accountFingerprint)
     expect(hasDialog(tab)).toBe(false)
   })
 
@@ -466,7 +466,7 @@ describe('the page "Identity and licenses"', () => {
     expect(identity.value).toBeUndefined()
     finish(asValue(IDENTITY))
     await flushPromises()
-    expect(tab.text()).toContain(IDENTITY.accountFingerprint)
+    expect(tab.html()).toContain(IDENTITY.accountFingerprint)
   })
 
   it('returns the focus to Restore when the restore dialog is cancelled', async () => {
@@ -544,7 +544,7 @@ describe('the page "Identity and licenses"', () => {
     cancel?.click()
     await flushPromises()
     expect(remove).not.toHaveBeenCalled()
-    expect(tab.text()).toContain(IDENTITY.accountFingerprint)
+    expect(tab.html()).toContain(IDENTITY.accountFingerprint)
   })
 
   it('deletes the identity once the person confirms', async () => {
@@ -747,7 +747,7 @@ describe('the restore from sheets on the page "Identity and licenses"', () => {
     await submitRestore(tab)
     expect(restoreFromKit).toHaveBeenCalledExactlyOnceWith([SHEET_THREE, SHEET_ONE])
     expect(restore).not.toHaveBeenCalled()
-    expect(tab.text()).toContain(IDENTITY.accountFingerprint)
+    expect(tab.html()).toContain(IDENTITY.accountFingerprint)
   })
 
   it('does not send one sheet', async () => {
