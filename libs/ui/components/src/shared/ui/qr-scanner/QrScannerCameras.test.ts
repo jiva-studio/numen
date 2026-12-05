@@ -16,14 +16,22 @@ const WORDS = {
   },
 }
 
+interface Listing {
+  id: string
+  label: string
+}
+
 interface Machine {
+  list: (next: readonly Listing[]) => void
+  changeDevices: () => void
   getUserMedia: ReturnType<
     typeof vi.fn<(constraints: MediaStreamConstraints) => Promise<MediaStream>>
   >
   stops: Map<string, ReturnType<typeof vi.fn>>
 }
 
-const installMachine = (cameras: readonly { id: string; label: string }[]): Machine => {
+const installMachine = (first: readonly Listing[]): Machine => {
+  let cameras = first
   const stops = new Map<string, ReturnType<typeof vi.fn>>()
   const getUserMedia = vi.fn(async (constraints: MediaStreamConstraints) => {
     const video = constraints.video
@@ -38,11 +46,14 @@ const installMachine = (cameras: readonly { id: string; label: string }[]): Mach
   const enumerateDevices = vi.fn(async () =>
     cameras.map(({ id, label }) => ({ kind: 'videoinput', deviceId: id, label })),
   )
-  Object.defineProperty(navigator, 'mediaDevices', {
-    value: { getUserMedia, enumerateDevices },
-    configurable: true,
-  })
-  return { getUserMedia, stops }
+  const devices = Object.assign(new EventTarget(), { getUserMedia, enumerateDevices })
+  Object.defineProperty(navigator, 'mediaDevices', { value: devices, configurable: true })
+  return {
+    getUserMedia,
+    stops,
+    list: (next) => (cameras = next),
+    changeDevices: () => devices.dispatchEvent(new Event('devicechange')),
+  }
 }
 
 const TWO = [
@@ -191,6 +202,81 @@ describe('the choice of the camera in a QR scanner', () => {
       'The camera is used by another program.',
     )
     expect(getSelect()).not.toBeNull()
+  })
+})
+
+describe('the list of cameras of a machine that lists them late or twice', () => {
+  const settle = (ms = 0) => vi.advanceTimersByTimeAsync(ms)
+  const open = async () => {
+    scanner = mount(QrScanner, { attachTo: document.body })
+    await settle()
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    scanner?.unmount()
+    scanner = undefined
+    Reflect.deleteProperty(navigator, 'mediaDevices')
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('reads the list again when the first read lists nothing', async () => {
+    const machine = installMachine([])
+    await open()
+    expect(getSelect()).toBeNull()
+    machine.list(TWO)
+    await settle(400)
+    expect(getSelect()).not.toBeNull()
+  })
+
+  it('keeps the cameras it knows when a later read lists nothing', async () => {
+    const machine = installMachine(TWO)
+    await open()
+    machine.list([])
+    machine.changeDevices()
+    await settle(5000)
+    getSelect()?.click()
+    await settle()
+    expect(getRows()).toHaveLength(2)
+  })
+
+  it('reads the list again when the machine says its devices changed', async () => {
+    const machine = installMachine([TWO[0] as Listing])
+    await open()
+    expect(getSelect()).toBeNull()
+    machine.list(TWO)
+    machine.changeDevices()
+    await settle()
+    expect(getSelect()).not.toBeNull()
+  })
+
+  it('reads the list once more a second after the video started', async () => {
+    const machine = installMachine([TWO[0] as Listing])
+    await open()
+    machine.list(TWO)
+    await settle(1000)
+    expect(getSelect()).not.toBeNull()
+  })
+
+  it('counts a camera the machine lists twice once', async () => {
+    installMachine([...TWO, ...TWO])
+    await open()
+    getSelect()?.click()
+    await settle()
+    expect(getRows().map((row) => row.textContent?.trim())).toStrictEqual([
+      'Integrated RGB Camera',
+      'MX Brio',
+    ])
+  })
+
+  it('shows the camera of the stream as the one chosen', async () => {
+    installMachine(TWO)
+    await open()
+    expect(getSelect()?.textContent).toContain('Integrated RGB Camera')
   })
 })
 
