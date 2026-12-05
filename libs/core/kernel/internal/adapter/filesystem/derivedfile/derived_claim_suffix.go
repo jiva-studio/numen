@@ -13,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
 	"github.com/jiva-studio/numen/libs/shared/atomicfile"
+	"github.com/jiva-studio/numen/libs/shared/pathscope"
 )
 
 // claimSuffix names the file a claim on a name is held on. It outlives the
@@ -161,9 +162,12 @@ func readIdentity(root, serviceDir string) (string, *fileInfo, error) {
 }
 
 func (d *DerivedStore) openRoot(target string) (*os.Root, string, error) {
-	name, err := filepath.Rel(d.root, target)
-	if err != nil || name == ".." || strings.HasPrefix(name, ".."+string(filepath.Separator)) {
+	if !pathscope.IsWithin(d.root, target) {
 		return nil, "", fmt.Errorf("%s: %w", target, vault.ErrOutside)
+	}
+	name, err := filepath.Rel(d.root, target)
+	if err != nil {
+		return nil, "", err
 	}
 	root, err := os.OpenRoot(d.root)
 	if err != nil {

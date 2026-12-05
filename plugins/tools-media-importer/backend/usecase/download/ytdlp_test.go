@@ -14,6 +14,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/ytdlpjson"
 )
 
 type fakeFiles struct {
@@ -124,7 +125,7 @@ func TestDownloaderNewOpenCanHandleAndModel(t *testing.T) {
 	}
 	web := fakeWeb{page: "<html><head><title>Article Title</title></head><body><article><p>Body text.</p></article></body></html>"}
 
-	dl := Open(Tools{Runner: runner, Files: newFakeFiles(), Paths: fakePaths{}, Web: web}, fetch.NewDefaultConfig())
+	dl := Open(Tools{Runner: runner, Files: newFakeFiles(), Paths: fakePaths{}, Web: web, Output: ytdlpjson.Output{}}, fetch.NewDefaultConfig())
 	if !dl.CanHandle("https://youtu.be/abc") || !dl.CanHandle("https://example.com/post") {
 		t.Fatal("real downloader should handle both video and web pages")
 	}
@@ -744,7 +745,7 @@ type testYtDLP struct {
 }
 
 func newTestYtDLP(c fetch.Config, runner Runner, files Files, paths Paths) testYtDLP {
-	reader, copies := newYtDLP(c, runner, files, paths)
+	reader, copies := newYtDLP(c, runner, files, paths, ytdlpjson.Output{})
 	return testYtDLP{ytDLP: reader, copy: copies}
 }
 

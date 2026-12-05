@@ -15,6 +15,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	"github.com/jiva-studio/numen/plugins/engines-reranking/backend/domain/profile"
+	"github.com/jiva-studio/numen/plugins/engines-reranking/backend/internal/adapter/profilefiles"
 	"github.com/jiva-studio/numen/plugins/engines-reranking/backend/ports"
 	"github.com/jiva-studio/numen/plugins/engines-reranking/backend/usecase/reranking"
 )
@@ -30,7 +31,7 @@ const waitLimit = 10 * time.Second
 type shippedSource struct{}
 
 func (shippedSource) Load(func(file string, err error)) (*profile.Profiles, error) {
-	return profile.GetShippedProfiles()
+	return profilefiles.GetShippedProfiles()
 }
 
 type scorePairs struct {
@@ -466,7 +467,7 @@ func TestLocalRerankingWaitsAtTheProviderCallsPriority(t *testing.T) {
 
 type dynamicSource struct {
 	mu    sync.Mutex
-	files []profile.UserFile
+	files []profilefiles.File
 	err   error
 }
 
@@ -476,16 +477,16 @@ func (s *dynamicSource) Load(report func(file string, err error)) (*profile.Prof
 	if s.err != nil {
 		return nil, s.err
 	}
-	table, err := profile.GetShippedProfiles()
+	table, err := profilefiles.GetShippedProfiles()
 	if err != nil {
 		return nil, err
 	}
-	return table.WithUserProfiles("/data/profiles", s.files, report), nil
+	return profilefiles.WithUserProfiles(table, "/data/profiles", s.files, report), nil
 }
 
 func TestRerankReloadsWhenProfileFilesChange(t *testing.T) {
 	src := &dynamicSource{
-		files: []profile.UserFile{{
+		files: []profilefiles.File{{
 			Path: "m.json",
 			Data: []byte(`{"id":"owner/dyn","maxTokens":256,"onnxFile":"m.onnx","dependencies":{"m.onnx":"d1","tokenizer.json":"t1"},"sha256":{"m.onnx":"s1"}}`),
 		}},
@@ -505,7 +506,7 @@ func TestRerankReloadsWhenProfileFilesChange(t *testing.T) {
 		t.Fatal(err)
 	}
 	src.mu.Lock()
-	src.files = []profile.UserFile{{
+	src.files = []profilefiles.File{{
 		Path: "m.json",
 		Data: []byte(`{"id":"owner/dyn","maxTokens":256,"onnxFile":"m.onnx","dependencies":{"m.onnx":"d2","tokenizer.json":"t1"},"sha256":{"m.onnx":"s1"}}`),
 	}}
@@ -514,7 +515,7 @@ func TestRerankReloadsWhenProfileFilesChange(t *testing.T) {
 		t.Fatal(err)
 	}
 	src.mu.Lock()
-	src.files = []profile.UserFile{{
+	src.files = []profilefiles.File{{
 		Path: "m.json",
 		Data: []byte(`{"id":"owner/dyn","maxTokens":256,"onnxFile":"m.onnx","dependencies":{"m.onnx":"d2","tokenizer.json":"t1"},"sha256":{"m.onnx":"s2"}}`),
 	}}

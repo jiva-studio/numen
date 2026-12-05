@@ -12,6 +12,7 @@ require (
 	github.com/google/jsonschema-go v0.4.3 // indirect
 	github.com/jiva-studio/numen/libs/shared/atomicfile v0.0.0 // indirect
 	github.com/jiva-studio/numen/libs/shared/note v0.0.0 // indirect
+	github.com/jiva-studio/numen/libs/shared/pathscope v0.0.0 // indirect
 	github.com/jiva-studio/numen/libs/shared/protocol v0.0.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.4 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect

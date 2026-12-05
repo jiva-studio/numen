@@ -1,12 +1,14 @@
-package ytdlp
+package ytdlpjson_test
 
 import (
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/ytdlp"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/ytdlpjson"
 	"slices"
 	"strings"
 	"testing"
 )
 
-func TestParseInfo(t *testing.T) {
+func TestInfoOfAVideoIsRead(t *testing.T) {
 	raw := []byte(`{
 		"title": "  Tidal Mill  ",
 		"language": "en",
@@ -16,7 +18,7 @@ func TestParseInfo(t *testing.T) {
 		"subtitles": {"fr": [{}], "en": [{}]},
 		"automatic_captions": {"es": [{}], "de": [{}]}
 	}`)
-	info, err := ParseInfo(raw)
+	info, err := ytdlpjson.Output{}.ParseInfo(raw)
 	if err != nil {
 		t.Fatalf("ParseInfo: %v", err)
 	}
@@ -40,26 +42,26 @@ func TestParseInfo(t *testing.T) {
 	}
 }
 
-func TestParseInfoErrorsAndSparseInput(t *testing.T) {
-	info, err := ParseInfo([]byte(`{}`))
+func TestInfoOfSparseOrInvalidOutputIsReadOrRejected(t *testing.T) {
+	info, err := ytdlpjson.Output{}.ParseInfo([]byte(`{}`))
 	if err != nil {
-		t.Fatalf("ParseInfo({}): %v", err)
+		t.Fatalf("ytdlpjson.Output{}.ParseInfo({}): %v", err)
 	}
 	if info.Title != "" || info.Length != 0 || info.Bytes != 0 || len(info.Captions) != 0 || len(info.IsAutomatic) != 0 {
-		t.Errorf("ParseInfo({}) = %+v, want empty Info", info)
+		t.Errorf("ytdlpjson.Output{}.ParseInfo({}) = %+v, want empty Info", info)
 	}
 
-	if _, err := ParseInfo([]byte(`not json`)); err == nil {
-		t.Fatal("ParseInfo(invalid JSON) returned nil error")
+	if _, err := (ytdlpjson.Output{}).ParseInfo([]byte(`not json`)); err == nil {
+		t.Fatal("ytdlpjson.Output{}.ParseInfo(invalid JSON) returned nil error")
 	}
 
-	_, err = ParseInfo([]byte(`{"duration": "not-a-number"}`))
+	_, err = (ytdlpjson.Output{}).ParseInfo([]byte(`{"duration": "not-a-number"}`))
 	if err == nil || !strings.Contains(err.Error(), "read duration") {
-		t.Errorf("ParseInfo(bad field) = %v, want error naming duration", err)
+		t.Errorf("ytdlpjson.Output{}.ParseInfo(bad field) = %v, want error naming duration", err)
 	}
 }
 
-func TestParseCues(t *testing.T) {
+func TestCuesAreReadInOrderWithNoOverlap(t *testing.T) {
 	raw := []byte(`{
 		"events": [
 			{"tStartMs": 2000, "dDurationMs": 1500, "segs": [{"utf8": " second "}, {"utf8": "line\n"}]},
@@ -69,11 +71,11 @@ func TestParseCues(t *testing.T) {
 			{"tStartMs": 4000, "dDurationMs": -500, "segs": [{"utf8": "clamped"}]}
 		]
 	}`)
-	cues, err := ParseCues(raw)
+	cues, err := ytdlpjson.Output{}.ParseCues(raw)
 	if err != nil {
 		t.Fatalf("ParseCues: %v", err)
 	}
-	want := []Cue{
+	want := []ytdlp.Cue{
 		{Text: "first cue", From: 1000, To: 2000},
 		{Text: "second line", From: 2000, To: 3500},
 		{Text: "clamped", From: 4000, To: 4000},
@@ -83,8 +85,8 @@ func TestParseCues(t *testing.T) {
 	}
 }
 
-func TestParseCuesRejectsInvalidJSON(t *testing.T) {
-	if _, err := ParseCues([]byte(`{bad`)); err == nil {
-		t.Fatal("ParseCues(invalid JSON) returned nil error")
+func TestCuesOfInvalidJSONAreRejected(t *testing.T) {
+	if _, err := (ytdlpjson.Output{}).ParseCues([]byte(`{bad`)); err == nil {
+		t.Fatal("ytdlpjson.Output{}.ParseCues(invalid JSON) returned nil error")
 	}
 }

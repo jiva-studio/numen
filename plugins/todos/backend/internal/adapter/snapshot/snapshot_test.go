@@ -1,6 +1,7 @@
 package snapshot
 
 import (
+	"crypto/sha256"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/plugintest"
+	"github.com/jiva-studio/numen/plugins/todos/backend/index"
 	"github.com/jiva-studio/numen/plugins/todos/backend/ports"
 	"github.com/jiva-studio/numen/plugins/todos/backend/todo"
 )
@@ -15,8 +17,8 @@ import (
 func sample() ports.Snapshot {
 	return ports.Snapshot{
 		Cursor: host.FileChangeCursor{FeedID: "feed-1", Seq: 4},
-		Notes: map[string]ports.SavedNote{
-			"a.md": {Hash: []byte{1, 2, 3}, Tasks: []todo.Task{{Path: "a.md", Line: 1, Text: "one", Projects: []string{"home"}}}},
+		Entries: map[string]index.Entry{
+			"a.md": {Hash: [sha256.Size]byte{1, 2, 3}, Tasks: []todo.Task{{Path: "a.md", Line: 1, Text: "one", Projects: []string{"home"}}}},
 		},
 	}
 }

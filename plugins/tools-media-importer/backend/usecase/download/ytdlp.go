@@ -29,11 +29,12 @@ type ytDLP struct {
 	probeTimeout time.Duration
 	clock        Clock
 	info         *ytdlp.InfoFiles
+	output       Output
 }
 
 const defaultProbeTimeout = 2 * time.Minute
 
-func newYtDLP(c fetch.Config, runner Runner, files Files, paths Paths) (*ytDLP, *videoCopy) {
+func newYtDLP(c fetch.Config, runner Runner, files Files, paths Paths, output Output) (*ytDLP, *videoCopy) {
 	// The copy loads the info the reader kept.
 	command := resolveProgram(c.Video, "yt-dlp", runner)
 	v := &ytDLP{
@@ -45,6 +46,7 @@ func newYtDLP(c fetch.Config, runner Runner, files Files, paths Paths) (*ytDLP, 
 		probeTimeout: defaultProbeTimeout,
 		clock:        clock.System{},
 		info:         ytdlp.NewInfoFiles(),
+		output:       output,
 	}
 	v.getVersion = sync.OnceValue(v.readVersion)
 	copies := &videoCopy{
@@ -136,7 +138,7 @@ func (v *ytDLP) GetMetadata(ctx context.Context, target string) (fetch.Metadata,
 	if err != nil {
 		return fetch.Metadata{}, err
 	}
-	info, err := ytdlp.ParseInfo(output)
+	info, err := v.output.ParseInfo(output)
 	if err != nil {
 		return fetch.Metadata{}, fmt.Errorf("what yt-dlp output about %s: %w", target, err)
 	}
@@ -196,7 +198,7 @@ func (v *ytDLP) fetchSubtitles(ctx context.Context, pos string, language string)
 	if err != nil {
 		return nil, err
 	}
-	cues, err := ytdlp.ParseCues(raw)
+	cues, err := v.output.ParseCues(raw)
 	if err != nil {
 		return nil, err
 	}

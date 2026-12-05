@@ -1,0 +1,23 @@
+package pathscope
+
+import (
+	"path/filepath"
+	"strings"
+)
+
+// IsWithin reports whether target is root or lies below it. Both are paths of the operating system.
+func IsWithin(root, target string) bool {
+	rel, err := filepath.Rel(root, target)
+	return err == nil && !IsEscape(filepath.ToSlash(rel))
+}
+
+// IsBelow reports whether target lies strictly below root: root itself is not below root.
+func IsBelow(root, target string) bool {
+	rel, err := filepath.Rel(root, target)
+	return err == nil && rel != "." && !IsEscape(filepath.ToSlash(rel))
+}
+
+// IsEscape reports whether a slash-separated relative path is "..", or starts with the element "..".
+func IsEscape(name string) bool {
+	return name == ".." || strings.HasPrefix(name, "../")
+}

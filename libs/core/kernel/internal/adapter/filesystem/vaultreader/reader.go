@@ -17,6 +17,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
+	"github.com/jiva-studio/numen/libs/shared/pathscope"
 )
 
 // VaultReader reads one vault from disk.
@@ -382,8 +383,11 @@ func (s *VaultReader) isSkipped(path, name string) bool {
 }
 
 func (s *VaultReader) getRelativePath(absolute string) (path string, inside bool) {
+	if !pathscope.IsWithin(s.root, absolute) {
+		return "", false
+	}
 	rel, err := filepath.Rel(s.root, absolute)
-	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+	if err != nil {
 		return "", false
 	}
 	return filepath.ToSlash(rel), true

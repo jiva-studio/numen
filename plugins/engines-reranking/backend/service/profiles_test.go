@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	reranking "github.com/jiva-studio/numen/plugins/engines-reranking"
-	"github.com/jiva-studio/numen/plugins/engines-reranking/backend/domain/profile"
+	"github.com/jiva-studio/numen/plugins/engines-reranking/backend/internal/adapter/profilefiles"
 )
 
 func TestEveryShippedProfileFetchesModelsTheManifestDeclares(t *testing.T) {
@@ -26,7 +26,7 @@ func TestEveryShippedProfileFetchesModelsTheManifestDeclares(t *testing.T) {
 			declared = append(declared, dependency.ID)
 		}
 	}
-	table, err := profile.GetShippedProfiles()
+	table, err := profilefiles.GetShippedProfiles()
 	if err != nil {
 		t.Fatal(err)
 	}

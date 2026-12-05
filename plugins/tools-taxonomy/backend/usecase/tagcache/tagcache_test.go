@@ -13,8 +13,8 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 
-	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/domain/tagfile"
 	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/domain/tags"
+	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/internal/adapter/storefile"
 	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/usecase/tagcache"
 )
 
@@ -120,7 +120,7 @@ func newScene(files map[string]string) *scene {
 func (s *scene) restart() {
 	s.cache = tagcache.New(func(domain.VaultID) tagcache.Vault {
 		return tagcache.Vault{Frontmatter: s.reads, Feed: s.reads, Store: s.store}
-	})
+	}, storefile.Tags{})
 }
 
 func (s *scene) readFile(t *testing.T) map[string][]string {
@@ -130,8 +130,11 @@ func (s *scene) readFile(t *testing.T) map[string][]string {
 		t.Fatal(err)
 	}
 	var stored struct {
-		Version int                     `json:"version"`
-		Notes   map[string]tagfile.Note `json:"notes"`
+		Version int `json:"version"`
+		Notes   map[string]struct {
+			Path string   `json:"path"`
+			Tags []string `json:"tags"`
+		} `json:"notes"`
 	}
 	if err := json.Unmarshal(raw, &stored); err != nil {
 		t.Fatal(err)
