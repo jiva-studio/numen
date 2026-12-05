@@ -60,12 +60,12 @@ type linkDevice struct {
 
 func newLinkDevice(name string, clock *testsupport.ManualClock) *linkDevice {
 	keys, chains, names := newFakeKeyStore(), &fakeChainStore{}, fakeNames{name: name}
-	deps := identity.NewDeps(keys, names, clock).WithChains(chains)
+	deps := identity.NewDeps(keys, names, clock, testsupport.GetMachineEntropy()).WithChains(chains)
 	return &linkDevice{keys: keys, chains: chains, names: names, clock: clock, deps: deps, links: devicelink.NewLinks()}
 }
 
 func (d *linkDevice) getLinkDeps() devicelink.Deps {
-	return devicelink.NewDeps(identity.NewStoredIdentity(d.deps), d.names, d.clock, d.links)
+	return devicelink.NewDeps(identity.NewStoredIdentity(d.deps), d.names, d.clock, testsupport.GetMachineEntropy(), d.links)
 }
 
 func (d *linkDevice) get() *identity.GetIdentity   { return identity.NewGetIdentity(d.deps) }

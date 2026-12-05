@@ -98,7 +98,7 @@ func TestTheApplicationReadsTheIdentityOfAScenario(t *testing.T) {
 			writeSeededComputer(t, folder, path, seed, computer)
 			store := getKeyStore()
 			applyCredentialsFile(store, nil)
-			account := identity.NewAccount(func() pluginport.KeyStore { return store }, namedDevice{}, fixedClock{}, nil, getChainStore())
+			account := identity.NewAccount(func() pluginport.KeyStore { return store }, namedDevice{}, fixedClock{}, rand.Reader, nil, getChainStore())
 			public, err := account.GetPublicIdentity(t.Context())
 			if err != nil {
 				t.Fatalf("the application finds no identity: %v", err)

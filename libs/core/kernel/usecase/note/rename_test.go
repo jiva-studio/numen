@@ -343,7 +343,7 @@ func TestRename_ReturnsMoveWhenFollowUpFails(t *testing.T) {
 	deps := note.MoveDeps{
 		Readers: vaultreader.Readers{}, Writers: vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()},
 		Links: c.db.NoteQueries(), Names: c.db.NoteQueries(),
-		Sources: sulking{SourceRepository: c.db.Sources(), moveError: sulk}, Index: c.index, Now: testsupport.NewClock(),
+		Sources: sulking{SourceRepository: c.db.Sources(), moveError: sulk}, Index: c.index, Now: testsupport.NewClock(), Entropy: testsupport.NewEntropy(),
 	}
 	rename := note.NewRename(deps, note.NewMove(deps), nil)
 

@@ -29,7 +29,7 @@ func (c changeFixture) addresses() edit.NameQueries {
 
 func (c changeFixture) connectionDeps(writers note.NoteWriter) note.ConnectionDeps {
 	return note.ConnectionDeps{
-		Readers: vaultreader.Readers{}, Writers: writers, Index: c.index, Now: testsupport.NewClock(),
+		Readers: vaultreader.Readers{}, Writers: writers, Index: c.index, Now: testsupport.NewClock(), Entropy: testsupport.NewEntropy(),
 		Links: c.db.NoteQueries(), Names: c.addresses(),
 	}
 }

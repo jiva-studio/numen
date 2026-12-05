@@ -55,13 +55,13 @@ func (c changeFixture) search() search.Search {
 }
 
 func (c changeFixture) create() note.Create {
-	return note.NewCreate(vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.db.NoteQueries(), c.index, testsupport.NewClock(), nil)
+	return note.NewCreate(vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.db.NoteQueries(), c.index, testsupport.NewClock(), testsupport.NewEntropy(), nil)
 }
 
 func (c changeFixture) moveDeps() note.MoveDeps {
 	return note.MoveDeps{
 		Readers: vaultreader.Readers{}, Writers: vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()},
-		Links: c.db.NoteQueries(), Names: c.db.NoteQueries(), Sources: c.db.Sources(), Index: c.index, Now: testsupport.NewClock(),
+		Links: c.db.NoteQueries(), Names: c.db.NoteQueries(), Sources: c.db.Sources(), Index: c.index, Now: testsupport.NewClock(), Entropy: testsupport.NewEntropy(),
 	}
 }
 
@@ -76,7 +76,7 @@ func (c changeFixture) remove() note.Remove {
 
 func (c changeFixture) newEditLinks() note.EditLinks {
 	return note.NewEditLinks(
-		vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.index, testsupport.NewClock())
+		vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.index, testsupport.NewClock(), testsupport.NewEntropy())
 }
 
 func (c changeFixture) read(t *testing.T, path string) string {
@@ -507,7 +507,7 @@ func TestWrite_RejectsStaleEdit(t *testing.T) {
 	t.Parallel()
 	c := openChangeFixture(t, map[string]string{"Entropy.md": "# Entropy\n"})
 	writing := note.NewWrite(
-		vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.index, testsupport.NewClock(),
+		vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.index, testsupport.NewClock(), testsupport.NewEntropy(),
 		nil,
 	)
 
@@ -541,7 +541,7 @@ func TestAWriteFollowsAWriteWithNoReadBetween(t *testing.T) {
 	t.Parallel()
 	c := openChangeFixture(t, map[string]string{"Entropy.md": "# Entropy\n"})
 	writing := note.NewWrite(
-		vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.index, testsupport.NewClock(),
+		vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.index, testsupport.NewClock(), testsupport.NewEntropy(),
 		nil,
 	)
 

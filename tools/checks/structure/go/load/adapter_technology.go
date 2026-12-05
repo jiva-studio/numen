@@ -6,7 +6,7 @@ import (
 
 func IsTechnologyImport(path string) bool {
 	switch {
-	case path == "os", path == "io/fs", path == "syscall", path == "database/sql", path == "embed", path == "plugin", path == "net":
+	case path == "os", path == "crypto/rand", path == "io/fs", path == "syscall", path == "database/sql", path == "embed", path == "plugin", path == "net":
 		return true
 	case strings.HasPrefix(path, "os/"), strings.HasPrefix(path, "net/"), strings.HasPrefix(path, "golang.org/x/sys/"):
 		return true

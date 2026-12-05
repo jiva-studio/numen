@@ -1,6 +1,7 @@
 package engine_test
 
 import (
+	"crypto/rand"
 	"errors"
 	"regexp"
 	"slices"
@@ -15,7 +16,7 @@ import (
 func getSaturday() time.Time { return time.Date(2026, 11, 14, 9, 5, 0, 0, time.UTC) }
 
 func getData() engine.Data {
-	return engine.Data{Title: "Plan", Folder: "work", ID: "01J0NEW", Now: getSaturday(), Values: nil}
+	return engine.Data{Title: "Plan", Folder: "work", ID: "01J0NEW", Now: getSaturday(), Entropy: rand.Reader, Values: nil}
 }
 
 func render(t *testing.T, text string) string {

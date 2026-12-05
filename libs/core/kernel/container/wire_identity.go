@@ -15,8 +15,10 @@ func openIdentityUseCases(install pluginInstall, vaultDeps vaultwiring.Parts, re
 	if install.Keys.Store == nil || res.Stores.Chains == nil {
 		return nil
 	}
-	deps := identity.NewDeps(install.Keys.Store, licensingadapter.NewAdapter(nil), vaultDeps.Clock).WithProgress(res.Stores.Progress).WithChains(res.Stores.Chains).WithCreateLock(install.Keys.CreateLock)
-	links := devicelink.NewDeps(identity.NewStoredIdentity(deps), licensingadapter.NewAdapter(nil), vaultDeps.Clock, res.links)
+	entropy := vaultwiring.GetEntropy()
+	deps := identity.NewDeps(install.Keys.Store, licensingadapter.NewAdapter(nil), vaultDeps.Clock, entropy).
+		WithProgress(res.Stores.Progress).WithChains(res.Stores.Chains).WithCreateLock(install.Keys.CreateLock)
+	links := devicelink.NewDeps(identity.NewStoredIdentity(deps), licensingadapter.NewAdapter(nil), vaultDeps.Clock, entropy, res.links)
 	return &windowidentity.UseCases{
 		Identity: windowidentity.IdentityUseCases{
 			Get:           identity.NewGetIdentity(deps),
@@ -44,9 +46,9 @@ func openIdentityUseCases(install pluginInstall, vaultDeps vaultwiring.Parts, re
 }
 
 func openAccount(res *Resources) *identity.Account {
-	return identity.NewAccount(func() pluginport.KeyStore { return res.Stores.Keys }, licensingadapter.NewAdapter(nil), GetClock(res), res.Stores.Progress, res.Stores.Chains)
+	return identity.NewAccount(func() pluginport.KeyStore { return res.Stores.Keys }, licensingadapter.NewAdapter(nil), GetClock(res), vaultwiring.GetEntropy(), res.Stores.Progress, res.Stores.Chains)
 }
 
 func openAccountLink(res *Resources, account *identity.Account) *devicelink.AccountLink {
-	return devicelink.NewAccountLink(devicelink.NewDeps(identity.NewAccountIdentity(account), licensingadapter.NewAdapter(nil), GetClock(res), res.links))
+	return devicelink.NewAccountLink(devicelink.NewDeps(identity.NewAccountIdentity(account), licensingadapter.NewAdapter(nil), GetClock(res), vaultwiring.GetEntropy(), res.links))
 }

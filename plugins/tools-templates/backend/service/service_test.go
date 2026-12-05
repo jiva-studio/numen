@@ -38,7 +38,7 @@ func newWeb(t *testing.T, vault *hosttest.Vault) *testWeb {
 	source := new(clocktest.Fake)
 	source.Set(getToday())
 	handler, err := server.NewLinkedHandler(map[string]string{"NUMEN_PLUGIN_TOKEN": "plugin-token"}, func(s *server.Server) error {
-		return mount(s, vault, source, ulid.NewGenerator(rand.Reader))
+		return mount(s, vault, source, ulid.NewGenerator(rand.Reader), rand.Reader)
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -328,7 +328,7 @@ func (unindexed) Scan(context.Context, []string) error { return errors.New("inde
 func TestAnswerWithTheNoteWhenItCannotBeIndexed(t *testing.T) {
 	vault := hosttest.New("notes")
 	vault.WriteFile("Templates/Meeting.md", meeting)
-	useCase := newnote.NewCreateFromTemplate(unindexed{vault}, new(clocktest.Fake), ulid.NewGenerator(rand.Reader), func() mask.Set { return mask.Parse("") })
+	useCase := newnote.NewCreateFromTemplate(unindexed{vault}, new(clocktest.Fake), ulid.NewGenerator(rand.Reader), rand.Reader, func() mask.Set { return mask.Parse("") })
 
 	got, err := makeCreateNoteHandler(useCase)(t.Context(), api.CreateNoteRequest{Template: "Templates/Meeting.md", Folder: "work", Name: "Meeting", Values: nil, Etag: newnote.ComputeEtag(meeting)})
 

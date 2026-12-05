@@ -69,27 +69,27 @@ func CreateNoteUseCases(c Parts, db *Index, index edit.IndexUpdater, views NoteV
 	// or a move did.
 	moveDeps := note.MoveDeps{
 		Readers: c.Readers, Writers: c.Writers, Links: links, Names: names,
-		Sources: db.Sources(), Index: index, Now: c.Clock,
+		Sources: db.Sources(), Index: index, Now: c.Clock, Entropy: GetEntropy(),
 		Drawing: views.Moves, Sync: c.SyncSetting,
 	}
 	mover := note.NewMove(moveDeps)
 
-	linking := note.NewEditLinks(c.Readers, c.Writers, index, c.Clock)
+	linking := note.NewEditLinks(c.Readers, c.Writers, index, c.Clock, GetEntropy())
 	remove := note.NewRemove(c.Writers, links, indexed, indexed, index, views.Admission).WithAbsent(c.AbsentFiles)
-	create := note.NewCreate(c.Writers, names, index, c.Clock, views.Admission)
+	create := note.NewCreate(c.Writers, names, index, c.Clock, GetEntropy(), views.Admission)
 	connecting := note.ConnectionDeps{
-		Readers: c.Readers, Writers: c.Writers, Index: index, Now: c.Clock, Links: links, Names: names,
+		Readers: c.Readers, Writers: c.Writers, Index: index, Now: c.Clock, Entropy: GetEntropy(), Links: links, Names: names,
 		Admission: views.Admission,
 	}
 
 	return NoteUseCases{
 		Edit: NoteTextUseCases{
 			Read:    note.NewRead(c.Readers),
-			Write:   note.NewWrite(c.Readers, c.Writers, index, c.Clock, views.Admission),
+			Write:   note.NewWrite(c.Readers, c.Writers, index, c.Clock, GetEntropy(), views.Admission),
 			Create:  create,
 			Linking: linking,
 		},
-		Properties: NoteProperties{Frontmatter: note.NewWriteFrontmatter(c.Readers, c.Writers, index, c.Clock)},
+		Properties: NoteProperties{Frontmatter: note.NewWriteFrontmatter(c.Readers, c.Writers, index, c.Clock, GetEntropy())},
 		Place: NotePlacementUseCases{
 			Move:       mover,
 			Rename:     note.NewRename(moveDeps, mover, views.Admission),

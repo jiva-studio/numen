@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"crypto/rand"
 	"errors"
 	"strings"
 	"testing"
@@ -30,7 +31,7 @@ func TestLimitedWriterErrorsAndBoundaries(t *testing.T) {
 
 func TestPassStoppedIDsAndFields(t *testing.T) {
 	shared := new(ids)
-	p1 := newPass(Data{}, nil, shared)
+	p1 := newPass(Data{Entropy: rand.Reader}, nil, shared)
 	id1, err := p1.newID()
 	if err != nil {
 		t.Fatal(err)
@@ -43,7 +44,7 @@ func TestPassStoppedIDsAndFields(t *testing.T) {
 		t.Fatalf("expected distinct ids, got %q", id1)
 	}
 
-	p2 := newPass(Data{}, map[string]string{}, shared)
+	p2 := newPass(Data{Entropy: rand.Reader}, map[string]string{}, shared)
 	got1, err := p2.newID()
 	if err != nil || got1 != id1 {
 		t.Fatalf("second pass id1 = (%q, %v), want %q", got1, err, id1)
@@ -67,7 +68,7 @@ func TestPassStoppedIDsAndFields(t *testing.T) {
 }
 
 func TestRegisterFieldCollectsAndDetectsKindClash(t *testing.T) {
-	p := newPass(Data{}, nil, new(ids))
+	p := newPass(Data{Entropy: rand.Reader}, nil, new(ids))
 	val, err := p.registerField(KindText, "topic", []string{}, "news")
 	if err != nil || val != "news" || p.vars["topic"] != "news" {
 		t.Fatalf("first registerField = (%q, %v), vars = %v", val, err, p.vars)
@@ -164,7 +165,7 @@ func TestBuildDictErrorsAndPairs(t *testing.T) {
 
 func TestNewUUIDVersionAndVariant(t *testing.T) {
 	for range 32 {
-		id, err := newUUID()
+		id, err := newUUID(rand.Reader)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -181,13 +182,13 @@ func TestNewUUIDVersionAndVariant(t *testing.T) {
 }
 
 func TestGuardDepthStoppedAndBranches(t *testing.T) {
-	p := newPass(Data{}, nil, new(ids))
+	p := newPass(Data{Entropy: rand.Reader}, nil, new(ids))
 	p.stopped.Store(true)
 	if _, err := p.tick(); !errors.Is(err, ErrTooSlow) {
 		t.Fatalf("stopped tick err = %v, want ErrTooSlow", err)
 	}
 
-	p = newPass(Data{}, nil, new(ids))
+	p = newPass(Data{Entropy: rand.Reader}, nil, new(ids))
 	for range maxDepth {
 		if _, err := p.enter(); err != nil {
 			t.Fatalf("enter within maxDepth failed: %v", err)
@@ -210,7 +211,7 @@ func TestGuardDepthStoppedAndBranches(t *testing.T) {
 		`{{range .items}}a{{else}}b{{end}}`,
 		`{{with .nonEmpty}}{{range .}}a{{end}}{{end}}`,
 	} {
-		tp := newPass(Data{}, nil, new(ids))
+		tp := newPass(Data{Entropy: rand.Reader}, nil, new(ids))
 		tp.steps = maxSteps - 1
 		parsed, err := template.New("g").Funcs(getFuncs(tp)).Parse(tmplText)
 		if err != nil {

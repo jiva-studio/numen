@@ -99,7 +99,7 @@ func TestATitleTheFilenameCarriesWritesNoTitleKey(t *testing.T) {
 func TestCreatingNeedsNoIndexToLeaveTheNoteSaved(t *testing.T) {
 	t.Parallel()
 	c := openChangeFixture(t, nil)
-	create := note.NewCreate(vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.db.NoteQueries(), nil, testsupport.NewClock(), nil)
+	create := note.NewCreate(vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.db.NoteQueries(), nil, testsupport.NewClock(), testsupport.NewEntropy(), nil)
 
 	created, err := create.Execute(t.Context(), c.vault, note.NewNote{Title: "Heat"})
 	if err != nil {
@@ -115,7 +115,7 @@ func TestCreatingInAVaultThatWillNotOpenForWritingMakesNothing(t *testing.T) {
 	t.Parallel()
 	c := openChangeFixture(t, nil)
 	writers := brokenWriters{VaultWriters: vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, open: errDiskGone}
-	create := note.NewCreate(writers, c.db.NoteQueries(), c.index, testsupport.NewClock(), nil)
+	create := note.NewCreate(writers, c.db.NoteQueries(), c.index, testsupport.NewClock(), testsupport.NewEntropy(), nil)
 
 	created, err := create.Execute(t.Context(), c.vault, note.NewNote{Title: "Heat"})
 
@@ -133,7 +133,7 @@ func TestCreateReportsAnIndexThatDidNotFollowAndTheNoteMade(t *testing.T) {
 	c := openChangeFixture(t, nil)
 	create := note.NewCreate(
 		vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.db.NoteQueries(),
-		func(context.Context, domain.Vault, []string) error { return errDiskGone }, testsupport.NewClock(),
+		func(context.Context, domain.Vault, []string) error { return errDiskGone }, testsupport.NewClock(), testsupport.NewEntropy(),
 		nil,
 	)
 
@@ -153,7 +153,7 @@ func TestCreateReportsAnIndexThatDidNotFollowAndTheNoteMade(t *testing.T) {
 func TestCreate_ReportsNoteBeforeVaultNamesAvailable(t *testing.T) {
 	t.Parallel()
 	c := openChangeFixture(t, nil)
-	create := note.NewCreate(vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, unreachable{}, c.index, testsupport.NewClock(), nil)
+	create := note.NewCreate(vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, unreachable{}, c.index, testsupport.NewClock(), testsupport.NewEntropy(), nil)
 
 	created, err := create.Execute(t.Context(), c.vault, note.NewNote{Title: "Heat"})
 
@@ -162,5 +162,24 @@ func TestCreate_ReportsNoteBeforeVaultNamesAvailable(t *testing.T) {
 	}
 	if created.Path != "Heat.md" || created.ID == "" {
 		t.Errorf("the note that exists was reported as %+v", created)
+	}
+}
+
+func TestTheIdentifierOfANewNoteComesFromTheEntropyItIsGiven(t *testing.T) {
+	t.Parallel()
+	ids := make([]string, 2)
+	for i := range ids {
+		c := openChangeFixture(t, nil)
+		create := note.NewCreate(vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.db.NoteQueries(), c.index, testsupport.NewClock(), testsupport.NewEntropy(), nil)
+
+		created, err := create.Execute(t.Context(), c.vault, note.NewNote{Title: "Heat"})
+		if err != nil {
+			t.Fatalf("create: %v", err)
+		}
+		ids[i] = created.ID
+	}
+
+	if ids[0] == "" || ids[0] != ids[1] {
+		t.Errorf("the same entropy made the identifiers %q and %q", ids[0], ids[1])
 	}
 }
