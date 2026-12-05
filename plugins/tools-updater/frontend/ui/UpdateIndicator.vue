@@ -54,7 +54,7 @@ function onDismiss(close: () => void): void {
     :label="tooltip"
   >
     <template #trigger>
-      <span class="update-indicator__label">v{{ update.version }}</span>
+      <span class="update-indicator__label">{{ words.version(update.version) }}</span>
     </template>
     <template #default="{ close }">
       <UpdatePopover

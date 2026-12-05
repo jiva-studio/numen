@@ -79,7 +79,7 @@ function onDismiss() {
     <div class="update-popover__body">
       <p class="update-popover__desc">{{ platformMessage }}</p>
       <p class="update-popover__release">
-        <span class="update-popover__version">v{{ update.version }}</span>
+        <span class="update-popover__version">{{ words.version(update.version) }}</span>
         <template v-if="releaseDate">{{ ` · ${words.releasedOn} ${releaseDate}` }}</template>
       </p>
     </div>
