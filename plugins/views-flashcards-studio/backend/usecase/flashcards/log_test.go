@@ -334,7 +334,7 @@ func TestARunWhoseAppendDidNotLandStops(t *testing.T) {
 	on := review.CardID{Card: "k7m2xq9fzp", Template: "Recognize"}
 
 	full := &brimming{LogStores: s.logs}
-	run, err := flashcards.Log{Stores: full, Entropy: machineclock.Entropy{}}.Open(t.Context(), s.vault, vaulttest.GetEpoch())
+	run, err := flashcards.Log{Stores: full, Entropy: machineclock.Entropy{}, Format: reviewjson.Codec{}}.Open(t.Context(), s.vault, vaulttest.GetEpoch())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -374,7 +374,7 @@ func TestARunThatCannotBeOpenedIsCountedAndTheRestAreRead(t *testing.T) {
 	on := review.CardID{Card: "k7m2xq9fzp", Template: "Recognize"}
 
 	yesterday := vaulttest.GetEpoch().AddDate(0, 0, -1)
-	yesterdayRun, err := flashcards.Log{Stores: s.logs, Entropy: machineclock.Entropy{}}.Open(t.Context(), s.vault, yesterday)
+	yesterdayRun, err := flashcards.Log{Stores: s.logs, Entropy: machineclock.Entropy{}, Format: reviewjson.Codec{}}.Open(t.Context(), s.vault, yesterday)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -503,7 +503,7 @@ func TestARunIsKnownByTheFileItWrites(t *testing.T) {
 	on := review.CardID{Card: "k7m2xq9fzp", Template: "Recognize"}
 
 	now := vaulttest.GetEpoch()
-	run, err := flashcards.Log{Stores: s.logs, Entropy: machineclock.Entropy{}}.Open(t.Context(), s.vault, now)
+	run, err := flashcards.Log{Stores: s.logs, Entropy: machineclock.Entropy{}, Format: reviewjson.Codec{}}.Open(t.Context(), s.vault, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -639,7 +639,7 @@ func (refusedAppends) AppendLog(context.Context, string, []byte) error { return 
 func TestConcurrentAppendsToAFailingRunAllReturnTheFailure(t *testing.T) {
 	t.Parallel()
 	s := openVault(t, getVault())
-	run, err := flashcards.Log{Stores: fullDisk{LogStores: s.logs}, Entropy: machineclock.Entropy{}}.Open(
+	run, err := flashcards.Log{Stores: fullDisk{LogStores: s.logs}, Entropy: machineclock.Entropy{}, Format: reviewjson.Codec{}}.Open(
 		t.Context(), s.vault, vaulttest.GetEpoch())
 	if err != nil {
 		t.Fatal(err)
