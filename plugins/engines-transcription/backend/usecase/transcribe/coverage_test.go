@@ -79,7 +79,7 @@ func TestRequestsIsRunningShownVaultAndBackground(t *testing.T) {
 	close(block.release)
 	tr.Close()
 
-	// Create returns error from start when transcriber is already shutdown.
+	// Create returns error from start when transcriber is already closing.
 	if _, err := reqs.Create(t.Context(), shown, "lectures/a.wav"); err == nil {
 		t.Error("Create after Close succeeded, want error")
 	}
