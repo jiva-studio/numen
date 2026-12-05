@@ -46,7 +46,7 @@ watch(query, (text) => setQuery(text))
     :class="`plex-quick-link--${relation}`"
     :style="positionStyle"
     role="dialog"
-    aria-label="New thought"
+    :aria-label="words.newThought"
   >
     <SearchableList
       v-model:query="query"
