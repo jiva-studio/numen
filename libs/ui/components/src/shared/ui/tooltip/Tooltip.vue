@@ -42,7 +42,9 @@ const { room } = useFreeSpace(props.viewport, measure)
  * window. Placed below, it is centred under the item, goes above where the bottom has no free space, and is
  * clamped inside the edges.
  */
-const tooltipPosition = computed(() => (props.side === 'below' ? getBelowPosition() : getBesidePosition()))
+const tooltipPosition = computed(() =>
+  props.side === 'below' ? getBelowPosition() : getBesidePosition(),
+)
 
 function getBelowPosition(): { x: number; y: number } {
   const centred = props.at.x + (props.at.width - size.value.width) / 2
@@ -62,22 +64,22 @@ function getBelowPosition(): { x: number; y: number } {
 
 function getBesidePosition(): { x: number; y: number } {
   return {
-  x: getAdjacentPlace({
-    from: props.at.x,
-    to: props.at.x + props.at.width,
-    size: size.value.width,
-    room: room.value.width,
-    margin: props.margin,
-    gap: props.gap,
-  }),
-  y: getAdjacentPlace({
-    from: props.at.y,
-    to: props.at.y,
-    size: size.value.height,
-    room: room.value.height,
-    margin: props.margin,
-    gap: 0,
-  }),
+    x: getAdjacentPlace({
+      from: props.at.x,
+      to: props.at.x + props.at.width,
+      size: size.value.width,
+      room: room.value.width,
+      margin: props.margin,
+      gap: props.gap,
+    }),
+    y: getAdjacentPlace({
+      from: props.at.y,
+      to: props.at.y,
+      size: size.value.height,
+      room: room.value.height,
+      margin: props.margin,
+      gap: 0,
+    }),
   }
 }
 
