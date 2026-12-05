@@ -547,9 +547,9 @@ describe('the settings tab', () => {
       expect(getSegments(tab)).toStrictEqual([])
       expect(getCurrent(tab)).toBe('Settings')
       expect(getToolbar(tab).get('button[aria-label="Back"]').attributes('disabled')).toBeDefined()
-      expect(getToolbar(tab).get('.settings-toolbar__actions input[type="search"]').exists()).toBe(
-        true,
-      )
+      expect(
+        getToolbar(tab).find('.settings-toolbar__actions input[type="search"]').exists(),
+      ).toBe(true)
     })
 
     it('has no search field in the toolbar of the list when no plugin is installed', () => {
