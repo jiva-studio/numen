@@ -96,14 +96,14 @@ describe('ConfirmDialog', () => {
     expect(getBody().get('[role="alertdialog"]').attributes('data-tone')).toBe('default')
   })
 
-  it('wraps Tab from the last button to the first and back', async () => {
+  it('wraps Tab from the last button to the close button of the head and back', async () => {
     mountDialog()
-    const cancel = getButton('Cancel')
+    const close = getBody().get('button[aria-label="Close"]')
     const confirm = getButton('Delete')
     ;(confirm.element as HTMLElement).focus()
     await confirm.trigger('keydown', { key: 'Tab' })
-    expect(document.activeElement).toBe(cancel.element)
-    await cancel.trigger('keydown', { key: 'Tab', shiftKey: true })
+    expect(document.activeElement).toBe(close.element)
+    await close.trigger('keydown', { key: 'Tab', shiftKey: true })
     expect(document.activeElement).toBe(confirm.element)
   })
 })

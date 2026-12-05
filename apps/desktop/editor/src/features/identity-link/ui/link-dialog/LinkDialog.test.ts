@@ -110,10 +110,13 @@ describe('the dialog that links a new device', () => {
     expect(getScreen().findAll('ol li[data-state="done"]')).toHaveLength(3)
   })
 
-  it('ends with one button, Done, once the device is linked', async () => {
+  it('ends with one action, Done, once the device is linked', async () => {
     await mountDialog(createLinkInfo({ phase: 'linked' }))
     expect(findButton(/^Done$/)).toBeTruthy()
-    expect(findButtons(/^Cancel$|^Close$|^Link device$/)).toHaveLength(0)
+    expect(findButtons(/^Cancel$|^Link device$/)).toHaveLength(0)
+    expect(findButtons(/^Close$/)).toStrictEqual([
+      getScreen().get('[role="dialog"] header button').element,
+    ])
   })
 
   it('says why a link failed and offers to try again', async () => {
