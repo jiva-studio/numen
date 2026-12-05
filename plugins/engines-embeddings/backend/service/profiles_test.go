@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	embeddings "github.com/jiva-studio/numen/plugins/engines-embeddings"
-	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/model"
+	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/profilefiles"
 )
 
 // Each shipped profile fetches the files that its option in the manifest names, and each of them is a
@@ -41,7 +41,7 @@ func TestEveryShippedProfileFetchesTheModelsItsOptionNames(t *testing.T) {
 			}
 		}
 	}
-	table, err := model.GetShippedProfiles()
+	table, err := profilefiles.GetShippedProfiles()
 	if err != nil {
 		t.Fatal(err)
 	}
