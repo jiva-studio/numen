@@ -3,8 +3,10 @@ package books
 import (
 	"archive/zip"
 	"bytes"
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -170,5 +172,25 @@ func writeFile(t *testing.T, path string, content []byte, perm os.FileMode) {
 	t.Helper()
 	if err := os.WriteFile(path, content, perm); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestAFileTheVaultListsAsAbsentIsAFailedPreconditionThatSaysItIsNotOnThisDevice(t *testing.T) {
+	files := hosttest.New("vault")
+	if err := files.PutAbsentFiles(t.Context(), []host.AbsentFile{{Path: "Books/Guide.epub", Size: 12, Hash: strings.Repeat("a", 64)}}); err != nil {
+		t.Fatal(err)
+	}
+	books := NewReader(func(id domain.VaultID) host.FileReader { return files.With(id) })
+	t.Cleanup(books.Close)
+
+	_, openErr := books.GetBook(t.Context(), "Books/Guide.epub")
+	_, markupErr := books.ReadBookMarkup(t.Context(), "Books/Guide.epub", "EPUB/chapter1.xhtml")
+	_, entryErr := books.ReadBookEntry(t.Context(), "Books/Guide.epub", "EPUB/cover.png", nil)
+
+	for name, err := range map[string]error{"GetBook": openErr, "ReadBookMarkup": markupErr, "ReadBookEntry": entryErr} {
+		failure, ok := errors.AsType[*Error](err)
+		if !ok || failure.Kind != KindFailedPrecondition || failure.Message != "This file is not on this device." {
+			t.Errorf("%s = %v, want a failed precondition saying the file is not on this device", name, err)
+		}
 	}
 }

@@ -2,7 +2,7 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import { describe, expect, it } from 'vitest'
 import { create } from '@bufbuild/protobuf'
 import { GetDownloadProgressResponseSchema } from '@numen/protocol'
-import { createDownloadClient } from './downloads'
+import { createDownloadClient, getUnmetRequirement, UNMET_REQUIREMENT_HEADER } from './downloads'
 
 describe('getDownloadProgress', () => {
   it('returns the bytes done and the size of the file for the requested path', async () => {
@@ -46,5 +46,23 @@ describe('getDownloadProgress', () => {
     const result = await client.getDownloadProgress('a.pdf')
 
     expect(result).toStrictEqual({ ok: false, error: 'No vault is open' })
+  })
+})
+
+describe('getUnmetRequirement', () => {
+  it('names the condition the core says the file provider requires', () => {
+    const failure = new ConnectError(
+      'plugin md.numen.tools.sync is not started: it requires identity',
+      Code.FailedPrecondition,
+      new Headers({ [UNMET_REQUIREMENT_HEADER]: 'identity' }),
+    )
+
+    expect(getUnmetRequirement(failure)).toBe('identity')
+  })
+
+  it('names nothing for a failure that carries no requirement', () => {
+    expect(getUnmetRequirement(new ConnectError('refused', Code.FailedPrecondition))).toBe('')
+    expect(getUnmetRequirement(new Error('offline'))).toBe('')
+    expect(getUnmetRequirement(undefined)).toBe('')
   })
 })

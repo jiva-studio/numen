@@ -157,8 +157,8 @@ func TestFetchFile_OpenAndCheckHeldErrors(t *testing.T) {
 
 		h2 := newFetchHarness(t, "A.pdf", []byte("a"))
 		h2.state.records = nil
-		if err := h2.uc.Execute(t.Context(), testFetchVault, "A.pdf"); !errors.Is(err, ErrNotAbsent) {
-			t.Fatalf("missing record: err = %v, want %v", err, ErrNotAbsent)
+		if err := h2.uc.Execute(t.Context(), testFetchVault, "A.pdf"); !errors.Is(err, ErrNoRecord) {
+			t.Fatalf("missing record: err = %v, want %v", err, ErrNoRecord)
 		}
 
 		h3 := newFetchHarness(t, "A.pdf", []byte("a"))

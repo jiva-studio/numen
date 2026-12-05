@@ -5,6 +5,7 @@
 import { reactive } from 'vue'
 import { describe, expect, it } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
+import { UNMET_REQUIREMENT_HEADER } from '@numen/core-client'
 import type { FileKind } from '@/shared/model/fileTypes'
 import { createDeferred } from '@/testing/deferred'
 import { createTestTabs } from '@/testing/tabs'
@@ -113,6 +114,42 @@ describe('a file that is not on this device', () => {
     expect(fetched).toStrictEqual(['Lecture.mp4', 'Lecture.mp4'])
     expect(opened).toStrictEqual(['Lecture.mp4'])
     expect(windowTabs.handle.listTabs('download')).toStrictEqual([])
+  })
+
+  it('says Numen Sync needs an identity where the core names the missing identity', async () => {
+    const { tabOpeners, windowTabs } = setup(async () => {
+      throw Object.assign(new Error('plugin md.numen.tools.sync is not started: it requires identity'), {
+        name: 'ConnectError',
+        code: 9,
+        rawMessage: 'plugin md.numen.tools.sync is not started: it requires identity',
+        metadata: new Headers({ [UNMET_REQUIREMENT_HEADER]: 'identity' }),
+      })
+    })
+
+    await tabOpeners.openFile('Lecture.mp4')
+    const [tab] = windowTabs.handle.listTabs('download')
+    const pane = mount(DownloadPane, { props: { state: tab!.state as never } })
+
+    expect(pane.text()).toContain('Numen Sync needs an identity to download this file.')
+    expect(pane.text()).not.toContain('not started')
+    expect(pane.text()).not.toContain('The file could not be downloaded.')
+  })
+
+  it('states the reason of a refusal that names no requirement', async () => {
+    const { tabOpeners, windowTabs } = setup(async () => {
+      throw Object.assign(new Error('This file is not on the sync server for this vault.'), {
+        name: 'ConnectError',
+        code: 9,
+        rawMessage: 'This file is not on the sync server for this vault.',
+        metadata: new Headers(),
+      })
+    })
+
+    await tabOpeners.openFile('Lecture.mp4')
+    const [tab] = windowTabs.handle.listTabs('download')
+    const pane = mount(DownloadPane, { props: { state: tab!.state as never } })
+
+    expect(pane.text()).toContain('This file is not on the sync server for this vault.')
   })
 
   it('asks to open the file again from the retry button', async () => {

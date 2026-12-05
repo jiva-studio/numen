@@ -3,6 +3,7 @@
  * requests the backend contract fixtures describe.
  */
 import { describe, expect, it, vi } from 'vitest'
+import { formatErrorMessage } from '@numen/plugin-sdk'
 import type { Api, ApiError } from '@numen/plugin-sdk'
 import { createDocuments } from './documents'
 import type { GetDocumentResponse, GetHighlightsResponse } from './types'
@@ -66,6 +67,23 @@ describe('getDocumentLayout', () => {
     } as unknown as Api
 
     await expect(createDocuments(api).getDocumentLayout('Book.pdf')).rejects.toThrow('no such file')
+    expect(api.call).toHaveBeenCalledTimes(1)
+  })
+
+  it('says in its own words that the file is not on this device', async () => {
+    const api = {
+      call: vi.fn(async () => ({
+        ok: false as const,
+        error: { code: 'failed_precondition', message: 'This file is not on this device.' },
+      })),
+      stream: vi.fn(),
+    } as unknown as Api
+
+    const failure = await createDocuments(api)
+      .getDocumentLayout('Books/Guide.pdf')
+      .catch((error: unknown) => error)
+
+    expect(formatErrorMessage(failure)).toBe('This file is not on this device.')
     expect(api.call).toHaveBeenCalledTimes(1)
   })
 

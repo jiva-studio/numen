@@ -615,6 +615,25 @@ describe('a book the books service fails to read', () => {
     expect(message).not.toContain('/Users/someone')
   })
 
+  it('says the file is not on this device, once and without retrying, for a book the vault lists as absent', async () => {
+    const answer = vi.fn<typeof fetch>(
+      async () =>
+        new Response(
+          JSON.stringify({
+            code: 'failed_precondition',
+            message: 'This file is not on this device.',
+          }),
+          { status: 409, headers: { 'Content-Type': 'application/json' } },
+        ),
+    )
+
+    const message = await openWithAnswer(answer)
+
+    expect(message).toContain('This file is not on this device.')
+    expect(message).not.toContain('not responding')
+    expect(answer).toHaveBeenCalledTimes(1)
+  })
+
   it('shows the generic text for a fetch that fails before it reaches the core', async () => {
     const message = await openWithAnswer(async () => {
       throw new TypeError('Load failed')

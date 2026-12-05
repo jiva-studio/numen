@@ -111,8 +111,8 @@ func TestACallForABackendThatRequiresTheIdentityIsRefusedAndStartsNoProcess(t *t
 	_, err := host.Management.Activation.EnsureActive(t.Context(), requiringPlugin, getTestHolder())
 
 	var unavailable *plugindomain.UnavailableError
-	if !errors.As(err, &unavailable) || unavailable.Reason != plugindomain.RequirementUnmet {
-		t.Fatalf("error = %v, want an unavailable plugin with the requirement unmet", err)
+	if !errors.As(err, &unavailable) || unavailable.Reason != plugindomain.RequirementUnmet || unavailable.Requirement != "identity" {
+		t.Fatalf("error = %v, want an unavailable plugin with the identity requirement unmet", err)
 	}
 	if host.launcher.launches.Load() != 0 {
 		t.Errorf("launches = %d, want 0", host.launcher.launches.Load())

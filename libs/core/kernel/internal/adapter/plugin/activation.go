@@ -222,7 +222,7 @@ func (a *Activation) prepareSupervisor(pluginID string) (manifest.DiscoveredPlug
 	}
 	if unmet := a.requires.GetUnmet(p.Manifest.Backend); unmet != "" {
 		return manifest.DiscoveredPlugin{}, nil, &plugindomain.UnavailableError{
-			PluginID: pluginID, Reason: plugindomain.RequirementUnmet, Err: fmt.Errorf("it requires %s", unmet),
+			PluginID: pluginID, Reason: plugindomain.RequirementUnmet, Requirement: unmet, Err: fmt.Errorf("it requires %s", unmet),
 		}
 	}
 
