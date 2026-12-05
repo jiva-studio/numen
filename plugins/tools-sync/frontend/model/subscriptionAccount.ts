@@ -1,4 +1,3 @@
-import { formatErrorMessage } from '@numen/plugin-sdk'
 import { ref, type Ref } from 'vue'
 import type { PlanResponse, SubscriptionResponse } from '../api/subscription'
 import type {
@@ -22,8 +21,6 @@ export interface SubscriptionAccount {
   readonly billing: Ref<Billing>
   readonly plans: Ref<readonly PlanResponse[]>
 }
-
-export const getMessage = (failure: unknown): string => formatErrorMessage(failure)
 
 export function createAccount(): SubscriptionAccount {
   return {

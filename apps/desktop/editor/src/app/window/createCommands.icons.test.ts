@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { COMMAND, findIcon } from '@/shared/model/command'
-import { getNamedIcon } from '@/shared/ui/icons'
+import { createNamedIcon } from '@numen/ui'
 import { createAppCommands } from '@/testing/appCommands'
 
 describe('the icon a command is drawn with', () => {
@@ -25,8 +25,8 @@ describe('the icon a command is drawn with', () => {
     expect(findIcon('org.example.custom:task.run')).not.toBeNull()
     expect(findIcon('setting:org.example.custom:toggle')).not.toBeNull()
     expect(findIcon(COMMAND.openSettings)).not.toBe(findIcon('setting:org.example.custom:toggle'))
-    expect(getNamedIcon('layers')).not.toBe(getNamedIcon('layout-template'))
-    expect(getNamedIcon('audio-lines')).not.toBe(getNamedIcon('waypoints'))
+    expect(createNamedIcon('layers')).not.toBe(createNamedIcon('layout-template'))
+    expect(createNamedIcon('audio-lines')).not.toBe(createNamedIcon('waypoints'))
   })
 
   it('is nothing for a command of the window that no icon is kept for', () => {

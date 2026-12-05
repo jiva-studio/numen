@@ -1,6 +1,6 @@
 import type { Component } from 'vue'
 import type { PluginHost } from '@numen/plugin-loader'
-import { getNamedIcon } from '@/shared/ui/icons'
+import { createNamedIcon } from '@numen/ui'
 import { getPaletteId, type DeclaredCommand } from '@/entities/plugin'
 
 /** The icon a command of a plugin is drawn with: the one it registered, else the one it declares. */
@@ -15,5 +15,5 @@ export const createCommandIconFinder =
     const name =
       pluginHost.commands.getPaletteCommands().find((one) => one.id === id)?.icon ??
       declaredCommands.commands.value?.find((one) => getPaletteId(one) === id)?.icon
-    return name ? getNamedIcon(name) : undefined
+    return name ? createNamedIcon(name) : undefined
   }

@@ -1,7 +1,8 @@
 import { ref } from 'vue'
+import { formatErrorMessage } from '@numen/plugin-sdk'
 import type { SubscriptionClient, SubscriptionResponse } from '../api/subscription'
 import { WORDS as words } from '../words'
-import { applyAnswer, getMessage, type SubscriptionAccount } from './subscriptionAccount'
+import { applyAnswer, type SubscriptionAccount } from './subscriptionAccount'
 
 function createPlanCatalog(client: SubscriptionClient, account: SubscriptionAccount) {
   const problem = ref('')
@@ -23,7 +24,7 @@ function createPlanCatalog(client: SubscriptionClient, account: SubscriptionAcco
     } catch (failure) {
       if (loading !== version) return
       account.plans.value = []
-      problem.value = words.plansNotLoaded(getMessage(failure))
+      problem.value = words.plansNotLoaded(formatErrorMessage(failure))
     }
   }
 

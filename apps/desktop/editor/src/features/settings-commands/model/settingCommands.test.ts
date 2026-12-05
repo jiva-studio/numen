@@ -9,7 +9,7 @@ import { createSettingPalette } from './settingCommands'
 import { getWindowConfig } from './windowConfig'
 import { createWindowSettingPalette } from './windowPalette'
 import { getSettingWhen, type SettingOwner } from '../lib/settingsConfig'
-import { getNamedIcon } from '@/shared/ui/icons'
+import { createNamedIcon } from '@numen/ui'
 import type { PluginSettingInfo } from '@/entities/settings'
 
 const declare = (overrides: Partial<PluginSettingInfo>): PluginSettingInfo => ({
@@ -183,9 +183,9 @@ describe('the commands made from the declarations', () => {
     const commands = createPalette().palette.getCommands()
     const byId = Object.fromEntries(commands.map((one) => [one.id, one]))
 
-    expect(byId['setting:app:appearance.theme']?.icon).toStrictEqual(getNamedIcon('palette'))
+    expect(byId['setting:app:appearance.theme']?.icon).toStrictEqual(createNamedIcon('palette'))
     expect(byId['setting:md.example.scanner:autoScan']?.icon).toStrictEqual(
-      getNamedIcon('scan-text'),
+      createNamedIcon('scan-text'),
     )
     expect(byId['setting:app:appearance.mode']).not.toHaveProperty('icon')
   })

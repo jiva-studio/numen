@@ -17,7 +17,6 @@ import {
   createIdentityRpc,
   createKeyFileClient,
   createKeyFileRpc,
-  createLogClient,
   createLogRpc,
   createLicenseClient,
   createLicenseRpc,
@@ -106,11 +105,3 @@ export type WindowClients = ReturnType<typeof createVaultClients> &
   ReturnType<typeof createWorkspaceClients> &
   ReturnType<typeof createSettingsClients> &
   ReturnType<typeof createPluginHostClients>
-
-/** The application log used by the window. */
-export type WindowLogClient = ReturnType<typeof createLogClient>
-
-/** Creates the application log client over the window's service. */
-export function createWindowLogClient(service: WindowClients['logService']): WindowLogClient {
-  return createLogClient(service)
-}

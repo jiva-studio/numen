@@ -4,7 +4,7 @@ import { FileText } from '@lucide/vue'
 import { createWhenReader, getTargetValues, type CommandTarget } from '@numen/plugin-loader'
 import type { DeclaredCommand } from '@/entities/plugin'
 import { findIcon } from '@/shared/model/command'
-import { getNamedIcon } from '@/shared/ui/icons'
+import { createNamedIcon } from '@numen/ui'
 import { APP_SLOT_ENTRIES } from '../../lib/appPlacements'
 import { createSlotCommandFinder, readSlotEntries } from './pluginSlots'
 
@@ -46,7 +46,7 @@ describe('the slot entries of the window', () => {
         },
       ]) ?? []
 
-    expect(submenu).toMatchObject({ submenu: 'tide.new', title: 'New', icon: getNamedIcon('plus') })
+    expect(submenu).toMatchObject({ submenu: 'tide.new', title: 'New', icon: createNamedIcon('plus') })
   })
 
   it('place the settings button of the application last in the title bar', () => {
@@ -179,17 +179,17 @@ describe('a command of a slot entry', () => {
   it('is drawn with the title and icon of the command', () => {
     expect(find(`${TIDE}:tide.live`, undefined)).toStrictEqual({
       title: 'Live tide',
-      icon: getNamedIcon('waves'),
+      icon: createNamedIcon('waves'),
       hasItems: false,
     })
     expect(find(`${TIDE}:tide.open`, undefined)).toStrictEqual({
       title: 'Open tide',
-      icon: getNamedIcon('waves'),
+      icon: createNamedIcon('waves'),
       hasItems: false,
     })
     expect(find('app:settings.open', undefined)).toStrictEqual({
       title: 'Open settings',
-      icon: getNamedIcon('settings'),
+      icon: createNamedIcon('settings'),
       hasItems: false,
     })
     expect(find('app:file.open', undefined)).toStrictEqual({

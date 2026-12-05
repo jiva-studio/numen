@@ -10,11 +10,10 @@ import type {
   PluginPaletteCommand,
 } from '@numen/plugin-loader'
 import type { WelcomeAction } from '@numen/workbench'
-import { win } from '@numen/ui'
+import { createNamedIcon, win } from '@numen/ui'
 import { type Command } from '@/entities/command'
 import { findShortcutKeys, type CommandRegistry, type CommandTarget } from '@/shared/model/command'
 import type { FileKind } from '@/entities/file'
-import { getNamedIcon } from '@/shared/ui/icons'
 import {
   createEmptyWhenContext,
   createWhenAvailability,
@@ -70,7 +69,7 @@ export function usePluginCommands(
     const keys = key ? findShortcutKeys(key, win.navigator.userAgent) : undefined
     return {
       ...(keys ? { keys } : {}),
-      ...(cmd.icon ? { icon: getNamedIcon(cmd.icon) } : {}),
+      ...(cmd.icon ? { icon: createNamedIcon(cmd.icon) } : {}),
     }
   }
   /**

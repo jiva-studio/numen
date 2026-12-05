@@ -14,8 +14,6 @@ export interface AccountDataOptions {
   readonly timer?: Timer | undefined
 }
 
-const getMessage = (failure: unknown): string => formatErrorMessage(failure)
-
 /**
  * Whether this device deleted the cloud data of the identity, kept up to date; the deletion of the cloud data and the
  * export of what the server holds. Each action answers false when it failed, and the reason is in `problem`.
@@ -30,7 +28,7 @@ export function useAccountData(options: AccountDataOptions) {
     timer,
     delayMs: refreshMs,
     onFail: (failure) => {
-      problem.value = getMessage(failure)
+      problem.value = formatErrorMessage(failure)
     },
   })
 
@@ -58,7 +56,7 @@ export function useAccountData(options: AccountDataOptions) {
       await action()
       return true
     } catch (failure) {
-      problem.value = getMessage(failure)
+      problem.value = formatErrorMessage(failure)
       return false
     } finally {
       isBusy.value = false

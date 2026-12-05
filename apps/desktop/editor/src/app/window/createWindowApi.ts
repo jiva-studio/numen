@@ -3,6 +3,7 @@
  * to the parts that make them, grouped by what they reach: the vault, the window, the tabs, the
  * plugins and the configuration.
  */
+import { createLogClient, createThemeClient } from '@numen/core-client'
 import { createFrameRuntimeLoader } from '@numen/plugin-loader'
 import { createConnectionApi } from '@/entities/connection'
 import {
@@ -24,7 +25,7 @@ import {
   createPluginHostApi,
   createProcessHost,
 } from '@/entities/plugin'
-import { createSettingsApi, createThemes } from '@/entities/settings'
+import { createSettingsApi } from '@/entities/settings'
 import { createSavedTabsApi, createTabKindPluginFinder } from '@/entities/tab'
 import {
   createRemoteVaults,
@@ -46,7 +47,6 @@ import {
   createSettingsClients,
   createVaultClients,
   createWorkspaceClients,
-  createWindowLogClient,
   type WindowTransports,
 } from '@/shared/api/clients'
 import { createTextSaver } from '@/features/plugin-host'
@@ -79,7 +79,7 @@ export function createWindowApi(transports: WindowTransports) {
     },
     window: {
       saveText: createTextSaver(vaultClients.fileDialog),
-      recordMessage: createMessageRecorder(createWindowLogClient(workspaceClients.logService)),
+      recordMessage: createMessageRecorder(createLogClient(workspaceClients.logService)),
       focus: createFocusApi(workspaceClients.workspace),
       quit: createQuitApi(workspaceClients.windowService),
       shownVault: windowVaultApi,
@@ -123,7 +123,7 @@ export function createWindowApi(transports: WindowTransports) {
         pluginClients.pluginProcessService,
         settingsClients.pluginData,
       ),
-      themes: createThemes(settingsClients.theme),
+      themes: createThemeClient(settingsClients.theme),
     },
   }
 }
