@@ -49,6 +49,10 @@ func updateFence[T string | []byte](f *Fence, line T) bool {
 		f.isParagraph = false
 		return false
 	}
+	if f.isParagraph && f.isInnermostBlock(indent) && isSetextUnderline(text) {
+		f.isParagraph = false
+		return false
+	}
 	if f.isParagraph && !isBlockStart(text) {
 		return false
 	}
@@ -219,4 +223,24 @@ func isBlank[T string | []byte](s T) bool {
 		}
 	}
 	return true
+}
+
+func isSetextUnderline[T string | []byte](text T) bool {
+	mark := text[0]
+	if mark != '=' && mark != '-' {
+		return false
+	}
+	end := 0
+	for end < len(text) && text[end] == mark {
+		end++
+	}
+	return isBlank(text[end:])
+}
+
+func (f *Fence) isInnermostBlock(indent int) bool {
+	column := 0
+	if len(f.lists) > 0 {
+		column = f.lists[len(f.lists)-1]
+	}
+	return column <= indent && indent-column <= maxBlockIndent
 }
