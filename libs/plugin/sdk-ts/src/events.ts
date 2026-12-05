@@ -1,3 +1,5 @@
+import type { Disposable } from './types'
+
 // VaultChangeEvent describes a change in vault root or files.
 export interface VaultChangeEvent {
   readonly vaultPath?: string
