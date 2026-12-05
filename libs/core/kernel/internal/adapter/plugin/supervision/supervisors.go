@@ -8,7 +8,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/process"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/exitwatch"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/localendpoint"
@@ -297,7 +296,7 @@ type ProcessAttachment struct {
 	PluginID   string
 	Supervisor *lifecycle.Supervisor
 	Start      <-chan struct{}
-	Group      *process.Group
+	Group      *lifecycle.Group
 	Endpoint   transport.Endpoint
 	Listeners  map[string]int
 	Now        time.Time

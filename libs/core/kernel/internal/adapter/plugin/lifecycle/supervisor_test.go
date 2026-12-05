@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/process"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
@@ -505,9 +504,9 @@ func TestTheShutdownOfAnInProcessPluginCanReadTheSupervisor(t *testing.T) {
 	}
 }
 
-func newGroup(t *testing.T, proc *os.Process) *process.Group {
+func newGroup(t *testing.T, proc *os.Process) *Group {
 	t.Helper()
-	group, err := process.NewGroup(proc)
+	group, err := NewGroup(proc)
 	if err != nil {
 		t.Fatal(err)
 	}

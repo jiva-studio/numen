@@ -139,7 +139,7 @@ func (p *Processes) Start(ctx context.Context, launch Launch, sup *lifecycle.Sup
 	return endpoint, err
 }
 
-func (p *Processes) cleanupAbortedProcess(group *process.Group, stdout io.Closer, pluginID string) {
+func (p *Processes) cleanupAbortedProcess(group *lifecycle.Group, stdout io.Closer, pluginID string) {
 	if err := group.Kill(); err != nil {
 		p.report(fmt.Errorf("kill plugin %s: %w", pluginID, err))
 	}
@@ -255,7 +255,7 @@ func (p *Processes) startPluginProcess(ctx context.Context, launch Launch, sup *
 	if err != nil {
 		return CreateNoEndpoint(), fmt.Errorf("launch plugin %s: %w", plug.Manifest.ID, err)
 	}
-	group, err := process.NewGroup(proc)
+	group, err := lifecycle.NewGroup(proc)
 	if err != nil {
 		p.cleanupAbortedProcess(group, stdout, plug.Manifest.ID)
 		return CreateNoEndpoint(), fmt.Errorf("create the process group of plugin %s: %w", plug.Manifest.ID, err)

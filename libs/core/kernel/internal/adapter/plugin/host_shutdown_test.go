@@ -19,7 +19,6 @@ import (
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/process"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/eventbus"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
@@ -259,7 +258,7 @@ func TestAFailedEvictionIsReportedAndNotCountedAsEvicted(t *testing.T) {
 	}
 	t.Cleanup(func() { wiretest.KillProcess(t, cmd.Process) })
 	sup := lifecycle.New(nil)
-	group, err := process.NewGroup(cmd.Process)
+	group, err := lifecycle.NewGroup(cmd.Process)
 	if err != nil {
 		t.Fatal(err)
 	}

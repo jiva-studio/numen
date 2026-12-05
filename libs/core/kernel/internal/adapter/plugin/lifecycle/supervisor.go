@@ -67,6 +67,7 @@ type Supervisor struct {
 	Child       process.Child
 
 	mu            sync.Mutex
+	group         *Group
 	state         ProcessState
 	inProcess     bool
 	teardownBegun bool
@@ -191,14 +192,15 @@ func closeActivationSignal(ch *chan struct{}) {
 }
 
 // Attach registers the group of a newly started OS process under this supervisor.
-func (s *Supervisor) Attach(ctx context.Context, group *process.Group, now time.Time) error {
+func (s *Supervisor) Attach(ctx context.Context, group *Group, now time.Time) error {
 	if group == nil {
 		return errNilProcess
 	}
 	p := group.GetProcess()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.Child.SetGroup(group)
+	s.Child.SetProcess(p)
+	s.group = group
 	s.teardownBegun = false
 	s.state = StateActive
 	s.leases.Start(now)
@@ -327,7 +329,7 @@ func (s *Supervisor) Teardown(
 	s.teardownBegun = true
 	closeActivationSignal(&s.activatingCh)
 	proc := s.Child.GetProcess()
-	group := s.Child.GetGroup()
+	group := s.group
 	exitCh := s.exitCh
 	if callShutdown == nil {
 		callShutdown = s.callShutdown
@@ -383,7 +385,7 @@ func waitUntilDeactivated(ctx context.Context, exitCh chan struct{}) error {
 	}
 }
 
-func kill(group *process.Group, exitCh chan struct{}) error {
+func kill(group *Group, exitCh chan struct{}) error {
 	if group != nil {
 		if err := group.Kill(); err != nil {
 			return fmt.Errorf("kill plugin process %d: %w", group.GetProcess().Pid, err)
