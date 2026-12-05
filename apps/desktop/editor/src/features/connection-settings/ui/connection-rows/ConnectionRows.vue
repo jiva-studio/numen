@@ -201,7 +201,6 @@ function getRowReason(connection: string): string {
   flex-direction: column;
   gap: 0.5rem;
   inline-size: 100%;
-  margin-block-start: 1.25rem;
 }
 
 .connection-rows__list {

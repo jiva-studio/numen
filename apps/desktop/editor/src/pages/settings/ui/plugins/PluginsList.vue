@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * The plugin list of the settings tab under the toolbar of the first level: the plugin manager
+ * The plugin list of the settings tab under the heading of the first level: the plugin manager
  * drawn over the installation's plugins, the catalog and the enabled settings.
  */
 import {

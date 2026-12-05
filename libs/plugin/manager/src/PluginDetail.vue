@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * The page of one plugin: the toolbar with the path Settings, the category and the plugin and with
+ * The page of one plugin: the heading with the path Settings, the category and the plugin and with
  * the enabled switch or the install button, the header, the failure of a suspended
  * plugin or the bar of its worst health item, then the tabs Settings (only where the plugin has settings, then the tab the page opens on), Slots (only where views are placed in its slots), About,
  * Contributes and Data; the tabs the plugin contributes follow Settings and their panels are the `tab` slot. The application draws the card or the islands of the settings in the `settings` slot and the sections under them in `sections`;
@@ -90,10 +90,6 @@ watch(
 )
 
 /* -------------------------------- Handlers -------------------------------- */
-function onBack(): void {
-  emit('back')
-}
-
 function onOpen(): void {
   emit('back')
 }
@@ -120,7 +116,7 @@ function onRunAction(key: string): void {
 </script>
 
 <template>
-  <SettingsPage :path="path" @back="onBack" @open="onOpen">
+  <SettingsPage :path="path" @open="onOpen">
     <template #actions>
       <template v-if="isInstalled(props.plugin)">
         <span class="plugin-detail__enabled">{{ words.pluginEnabled }}</span>

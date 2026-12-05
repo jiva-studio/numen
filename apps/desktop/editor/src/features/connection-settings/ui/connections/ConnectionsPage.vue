@@ -74,7 +74,7 @@ function onCancelDelete(): void {
 </script>
 
 <template>
-  <SettingsPage :path="[words.settings, words.connections]" @back="onBack" @open="onBack">
+  <SettingsPage :path="[words.settings, words.connections]" @open="onBack">
     <div class="connections-page">
       <div v-if="page.connections.value.length === 0" class="settings-card">
         <EmptyBlock

@@ -46,7 +46,7 @@ function onBack(): void {
 </script>
 
 <template>
-  <SettingsPage :path="[words.settings, words.identityAndLicenses]" @back="onBack" @open="onBack">
+  <SettingsPage :path="[words.settings, words.identityAndLicenses]" @open="onBack">
     <div class="identity-page">
       <IdentitySection :identity="props.identity" />
 
