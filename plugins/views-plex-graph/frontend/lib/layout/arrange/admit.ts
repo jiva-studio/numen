@@ -55,9 +55,9 @@ export function createLayout(input: LayoutInput) {
   }
 }
 
-export type Layout = ReturnType<typeof createLayout>
+type Layout = ReturnType<typeof createLayout>
 
-export function countNodes(nodesByRelation: NodesByRelation): number {
+function countNodes(nodesByRelation: NodesByRelation): number {
   return Object.values(nodesByRelation).reduce((total, nodes) => total + nodes.length, 0)
 }
 
