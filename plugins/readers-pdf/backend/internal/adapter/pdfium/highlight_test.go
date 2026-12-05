@@ -1,4 +1,4 @@
-package pdf
+package pdfium
 
 import (
 	"context"
@@ -10,6 +10,8 @@ import (
 	"github.com/klippa-app/go-pdfium/requests"
 	"github.com/klippa-app/go-pdfium/responses"
 	"github.com/tetratelabs/wazero"
+
+	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/pdf"
 )
 
 // compilationDirVariable names the folder TestMain, in pdf_test.go, makes for the compiled PDFium of the
@@ -94,12 +96,12 @@ func TestTheCharactersOfAPageAreItsText(t *testing.T) {
 	}
 }
 
-func where(t *testing.T, name string, pages ...int) (*Book, []HighlightBox) {
+func where(t *testing.T, name string, pages ...int) (*pdf.Book, []pdf.HighlightBox) {
 	t.Helper()
 	return whereOn(t, newWorkers(t), name, pages...)
 }
 
-func whereOn(t *testing.T, workers *Workers, name string, pages ...int) (*Book, []HighlightBox) {
+func whereOn(t *testing.T, workers *Workers, name string, pages ...int) (*pdf.Book, []pdf.HighlightBox) {
 	t.Helper()
 	raw, err := os.ReadFile("testdata/" + name)
 	if err != nil {

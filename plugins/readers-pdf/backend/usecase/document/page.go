@@ -51,7 +51,7 @@ func (r *Reader) RenderPage(ctx context.Context, vault domain.VaultID, path stri
 }
 
 func (r *Reader) drawPage(ctx context.Context, raw []byte, index, pixelWidth int) (encoded []byte, err error) {
-	scan, err := r.workers.OpenBytes(raw)
+	scan, err := r.open(raw)
 	if err != nil {
 		return nil, err
 	}

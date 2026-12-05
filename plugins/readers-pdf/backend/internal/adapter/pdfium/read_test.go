@@ -1,4 +1,4 @@
-package pdf_test
+package pdfium_test
 
 import (
 	"bytes"
@@ -13,6 +13,7 @@ import (
 
 	"github.com/tetratelabs/wazero"
 
+	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/internal/adapter/pdfium"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/pdf"
 )
 
@@ -393,13 +394,13 @@ func readerOf(raw []byte) bytesFile { return bytesFile{bytes.NewReader(raw)} }
 // compilationDirVariable names the folder TestMain makes for the compiled PDFium of the test binary.
 const compilationDirVariable = "NUMEN_PDF_TEST_COMPILATION_DIR"
 
-func newWorkers(tb testing.TB) *pdf.Workers {
+func newWorkers(tb testing.TB) *pdfium.Workers {
 	tb.Helper()
 	compilation, err := wazero.NewCompilationCacheWithDir(os.Getenv(compilationDirVariable))
 	if err != nil {
 		tb.Fatal(err)
 	}
-	workers := pdf.NewWorkers(pdf.Options{Report: func(what string, err error) { tb.Errorf("%s: %v", what, err) }, CompilationCache: compilation, StartTimer: nil, Workers: 0, IdleWorkers: 0})
+	workers := pdfium.NewWorkers(pdfium.Options{Report: func(what string, err error) { tb.Errorf("%s: %v", what, err) }, CompilationCache: compilation, StartTimer: nil, Workers: 0, IdleWorkers: 0})
 	tb.Cleanup(func() {
 		if err := errors.Join(workers.Close(), compilation.Close(context.WithoutCancel(tb.Context()))); err != nil {
 			tb.Error(err)

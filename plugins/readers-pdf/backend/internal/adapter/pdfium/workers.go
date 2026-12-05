@@ -1,6 +1,4 @@
-// Package pdfworkers starts the workers the plugin reads PDF files on, with the compiled PDFium
-// kept in the plugin's cache folder.
-package pdfworkers
+package pdfium
 
 import (
 	"fmt"
@@ -12,7 +10,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/cache"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/performance"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/wasm"
-	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/pdf"
 )
 
 // ReportError writes a background failure of the plugin to standard error.
@@ -33,9 +30,9 @@ func newCompilationCache() wazero.CompilationCache {
 
 // New starts as many workers as the fallback performance limits allow threads and warms them up,
 // keeping every returned worker alive. afterFunc sets the timers that release idle workers.
-func New(afterFunc func(time.Duration, func()) pdf.Timer) *pdf.Workers {
+func New(afterFunc func(time.Duration, func()) Timer) *Workers {
 	threads := performance.Read(nil).Threads
-	workers := pdf.NewWorkers(pdf.Options{
+	workers := NewWorkers(Options{
 		Report: ReportError,
 		// gomutants:disable-next-line STATEMENT_REMOVE reason="production workers share the plugin compilation cache"
 		CompilationCache: newCompilationCache(),
@@ -49,7 +46,7 @@ func New(afterFunc func(time.Duration, func()) pdf.Timer) *pdf.Workers {
 
 // Configure sizes the workers, and the returned workers kept alive, to the threads the performance
 // limits in the values of a Configure call allow.
-func Configure(workers *pdf.Workers, values map[string]string) {
+func Configure(workers *Workers, values map[string]string) {
 	threads := performance.Read(values).Threads
 	workers.SetWorkers(threads, threads)
 }

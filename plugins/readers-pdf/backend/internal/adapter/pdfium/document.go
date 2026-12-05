@@ -1,4 +1,6 @@
-package pdf
+// Package pdfium reads PDF documents through PDFium on a pool of WebAssembly workers: their text, outline,
+// page images and the places of words. The pool starts when the first document is opened.
+package pdfium
 
 import (
 	"bytes"
@@ -17,6 +19,8 @@ import (
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
 	"github.com/tetratelabs/wazero/experimental"
+
+	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/pdf"
 )
 
 // PDFium is reached as WebAssembly, so it is Go the way the rest of this is Go:
@@ -326,7 +330,7 @@ func (w *Workers) openSource(src source) (*document, error) {
 	}
 	// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT,BRANCH_IF reason="empty source files fail immediately with ErrNotPDF"
 	if src.size == 0 {
-		return nil, withCloseError(fmt.Errorf("%w: the file is empty", ErrNotPDF), closeFile())
+		return nil, withCloseError(fmt.Errorf("%w: the file is empty", pdf.ErrNotPDF), closeFile())
 	}
 	worker, err := w.getWorker()
 	// gomutants:disable-next-line BRANCH_IF reason="open releases source file when worker acquisition fails"
@@ -341,10 +345,10 @@ func (w *Workers) openSource(src source) (*document, error) {
 		// encrypted, not malformed.
 		// gomutants:disable-next-line EXPRESSION_REMOVE,INVERT_LOGICAL,BRANCH_IF reason="password-protected PDFs return ErrEncrypted"
 		if errors.Is(err, pdfiumerrors.ErrPassword) || errors.Is(err, pdfiumerrors.ErrSecurity) {
-			return nil, withCloseError(fmt.Errorf("%w: %w", ErrEncrypted, err), closeErr)
+			return nil, withCloseError(fmt.Errorf("%w: %w", pdf.ErrEncrypted, err), closeErr)
 		}
 		// gomutants:disable-next-line ERRORF_WRAP reason="returns ErrNotPDF wrapping the underlying error"
-		return nil, withCloseError(fmt.Errorf("%w: %w", ErrNotPDF, err), closeErr)
+		return nil, withCloseError(fmt.Errorf("%w: %w", pdf.ErrNotPDF, err), closeErr)
 	}
 
 	// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="pages field is overwritten after FPDF_GetPageCount"
@@ -352,7 +356,7 @@ func (w *Workers) openSource(src source) (*document, error) {
 	count, err := worker.FPDF_GetPageCount(&requests.FPDF_GetPageCount{Document: doc.ref})
 	// gomutants:disable-next-line BRANCH_IF reason="aborts when page count cannot be retrieved"
 	if err != nil {
-		return nil, withCloseError(fmt.Errorf("%w: %w", ErrNotPDF, err), doc.Close())
+		return nil, withCloseError(fmt.Errorf("%w: %w", pdf.ErrNotPDF, err), doc.Close())
 	}
 	doc.pages = count.PageCount
 	return doc, nil
