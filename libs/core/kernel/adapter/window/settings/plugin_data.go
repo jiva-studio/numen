@@ -10,7 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
 )
 
 // PluginData is the folders plugins keep in a vault's store.
@@ -60,10 +60,10 @@ func (h *PluginFolders) DeletePluginData(
 ) (*connect.Response[v1.DeletePluginDataResponse], error) {
 	v := h.vaults.GetCurrentVault()
 	if v.ID == "" {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, wire.ErrNoVault)
+		return nil, connect.NewError(connect.CodeFailedPrecondition, rpcerror.ErrNoVault)
 	}
 	if err := h.data.DeletePluginData(ctx, v, r.Msg.GetPluginId()); err != nil {
-		return nil, wire.NewInternalError(err)
+		return nil, rpcerror.NewInternalError(err)
 	}
 	return connect.NewResponse(&v1.DeletePluginDataResponse{}), nil
 }

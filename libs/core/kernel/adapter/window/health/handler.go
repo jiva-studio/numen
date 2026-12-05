@@ -14,6 +14,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
 )
 
 // Items is the health items of every plugin.
@@ -109,5 +110,5 @@ func getHealthError(err error) error {
 	if errors.Is(err, plugin.ErrInvalidHealth) {
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	return wire.NewInternalError(err)
+	return rpcerror.NewInternalError(err)
 }
