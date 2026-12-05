@@ -1,4 +1,4 @@
-package acp
+package acpclient
 
 import (
 	"context"
@@ -10,6 +10,9 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/jiva-studio/numen/plugins/agents-acp/backend/acp"
+	"github.com/jiva-studio/numen/plugins/agents-acp/backend/ports"
 )
 
 const (
@@ -44,86 +47,31 @@ var (
 	errNoHTTPServers = errors.New("the agent takes no MCP server over HTTP")
 )
 
-// Process is an agent program the client talks to line by line.
-type Process interface {
-	Dir() string
-	Send(line []byte) error
-	// Receive returns the next line, valid until the next call, and io.EOF when the output has ended.
-	Receive() ([]byte, error)
-	Stderr() string
-	Close() error
-}
-
-// Launcher starts the program of an agent in a folder of its own. The program runs until ctx ends or
-// the process is closed.
-type Launcher interface {
-	Launch(ctx context.Context, program string, command []string) (Process, error)
-}
-
-// Timer waits for time to pass. A session whose turn is canceled waits on it for the program to end the
-// turn before it stops the program.
-type Timer interface {
-	// StartTimer returns a channel that receives the time once d has passed.
-	StartTimer(d time.Duration) <-chan time.Time
-}
-
-// Server is an MCP server over HTTP that the session offers the agent, with the token it is reached with.
-type Server struct {
-	Name  string
-	URL   string
-	Token string
-}
-
-// Log receives the warnings of a session.
-type Log interface {
-	Warn(message string, args ...any)
-}
-
-// Start is what a session is opened with: the command of the program, the MCP servers of the session and the
-// log of its warnings. Without a log, the session writes no warning.
-type Start struct {
-	Command []string
-	Servers []Server
-	Log     Log
-}
-
-// Handler receives the updates of a turn and decides the permission requests of the agent.
-type Handler interface {
-	HandleUpdate(update Update) error
-	// IsAllowed reports whether the agent may call the tool of the name.
-	IsAllowed(tool string) bool
-}
-
 // Session is one ACP session with an agent program started for it alone. It grants a permission only
 // where the handler of the turn allows the tool, or, where the request names none, the tool the agent
 // reported for the call. It rejects every other request once, which lets the turn go on. A failed program
 // is reported by the first line of its error output that starts with "error:", else by its last line.
 type Session struct {
-	proc           Process
-	timer          Timer
+	link           link
+	lifecycle      ports.Lifecycle
+	timer          ports.Timer
 	program        string
-	sendMu         sync.Mutex
-	nextID         int
 	id             string
 	canClose       bool
 	hasHTTPServers bool
-	models         []Model
-	current        string
-	modelOption    string
-	thoughtOption  string
-	thoughtLevels  []Level
-	thoughtCurrent string
-	names          map[string]string
-	log            Log
-	isUnreadWarned bool
-	stopOnce       sync.Once
-	stopErr        error
-	isStopped      atomic.Bool
+	choice         choice
+	updates        updateReader
+	end            programEnd
 }
 
-// Open starts the program and opens a session with it. The program outlives ctx, which bounds the
-// opening alone; Close ends it.
-func Open(ctx context.Context, launcher Launcher, timer Timer, start Start) (*Session, error) {
+// updateReader reads the messages of the agent that carry the updates of a turn and the requests for permission.
+type updateReader interface {
+	readUpdate(sessionID string, params json.RawMessage, handler acp.Handler) error
+	answerPermission(sessionID string, params json.RawMessage, handler acp.Handler) map[string]any
+}
+
+func openSession(ctx context.Context, launcher ports.Launcher, timer ports.Timer, start acp.Start) (*Session, error) {
+	// The program outlives ctx, which bounds the opening alone; Close ends it.
 	if len(start.Command) == 0 {
 		return nil, errors.New("no command starts the agent")
 	}
@@ -133,12 +81,9 @@ func Open(ctx context.Context, launcher Launcher, timer Timer, start Start) (*Se
 		return nil, err
 	}
 	s := &Session{
-		proc: proc, timer: timer, program: program, sendMu: sync.Mutex{}, nextID: 0, id: "", canClose: false, hasHTTPServers: false,
-		models: nil, current: "", modelOption: "",
-		thoughtOption: "", thoughtLevels: nil, thoughtCurrent: "",
-		names: map[string]string{},
-		log:   start.Log, isUnreadWarned: false,
-		stopOnce: sync.Once{}, stopErr: nil, isStopped: atomic.Bool{},
+		link: newWire(proc), lifecycle: proc, timer: timer, program: program, id: "", canClose: false, hasHTTPServers: false,
+		choice:  choice{models: nil, current: "", modelOption: "", thoughtOption: "", thoughtLevels: nil, thoughtCurrent: ""},
+		updates: newUpdates(program, start.Log), end: &endLatch{once: sync.Once{}, err: nil, isStopped: atomic.Bool{}},
 	}
 	if err := s.initialize(ctx); err != nil {
 		return nil, errors.Join(err, s.stop())
@@ -153,60 +98,51 @@ func Open(ctx context.Context, launcher Launcher, timer Timer, start Start) (*Se
 }
 
 // GetListing returns the models the agent reported for the session, and the levels of the current one.
-func (s *Session) GetListing() SessionModels {
-	return SessionModels{Models: s.models, Current: s.current, Levels: s.thoughtLevels, Level: s.thoughtCurrent}
+func (s *Session) GetListing() acp.SessionModels {
+	return s.choice.getListing()
 }
 
 // SetModel makes the agent answer with model. An empty model or the current one changes nothing.
 func (s *Session) SetModel(ctx context.Context, model string) error {
-	if model == "" || model == s.current {
+	if model == "" || model == s.choice.current {
 		return nil
 	}
-	if len(s.models) == 0 {
+	if len(s.choice.models) == 0 {
 		return fmt.Errorf("%w: %s", errNoModelChoice, s.program)
 	}
-	if !s.hasModel(model) {
+	if !s.choice.hasModel(model) {
 		return fmt.Errorf("%s offers no model %q", s.program, model)
 	}
 	var err error
-	if s.modelOption != "" {
-		_, err = s.call(ctx, methodSetting, map[string]any{keySessionID: s.id, "configId": s.modelOption, keyValue: model}, nil)
+	if s.choice.modelOption != "" {
+		_, err = s.call(ctx, methodSetting, map[string]any{keySessionID: s.id, "configId": s.choice.modelOption, keyValue: model}, nil)
 	} else {
 		_, err = s.call(ctx, "session/set_model", map[string]any{keySessionID: s.id, "modelId": model}, nil)
 	}
 	if err != nil {
 		return err
 	}
-	s.current = model
+	s.choice.current = model
 	return nil
 }
 
 // SetReasoning makes the agent think at level. A level the agent does not report changes nothing.
 func (s *Session) SetReasoning(ctx context.Context, level string) error {
-	if level == "" || level == s.thoughtCurrent || !hasLevel(s.thoughtLevels, level) {
+	if level == "" || level == s.choice.thoughtCurrent || !s.choice.hasLevel(level) {
 		return nil
 	}
-	if _, err := s.call(ctx, methodSetting, map[string]any{keySessionID: s.id, "configId": s.thoughtOption, keyValue: level}, nil); err != nil {
+	if _, err := s.call(ctx, methodSetting, map[string]any{keySessionID: s.id, "configId": s.choice.thoughtOption, keyValue: level}, nil); err != nil {
 		return err
 	}
-	s.thoughtCurrent = level
+	s.choice.thoughtCurrent = level
 	return nil
-}
-
-func (s *Session) hasModel(model string) bool {
-	for _, one := range s.models {
-		if one.ID == model {
-			return true
-		}
-	}
-	return false
 }
 
 // Prompt sends the texts as one turn, passes each update of the turn to handler, and returns the stop
 // reason of the program. When ctx ends, the turn is canceled with session/cancel and the program is
 // stopped if it does not end the turn within a grace period. The error of a failed HandleUpdate is
 // returned as it is; the session is not usable after an error.
-func (s *Session) Prompt(ctx context.Context, texts []string, handler Handler) (StopReason, error) {
+func (s *Session) Prompt(ctx context.Context, texts []string, handler acp.Handler) (acp.StopReason, error) {
 	blocks := make([]map[string]any, 0, len(texts))
 	for _, text := range texts {
 		if text != "" {
@@ -218,7 +154,7 @@ func (s *Session) Prompt(ctx context.Context, texts []string, handler Handler) (
 		return "", err
 	}
 	var reply struct {
-		StopReason StopReason `json:"stopReason"`
+		StopReason acp.StopReason `json:"stopReason"`
 	}
 	if err := json.Unmarshal(result, &reply); err != nil {
 		return "", fmt.Errorf("read the end of the turn of %s: %w", s.program, err)
@@ -230,7 +166,7 @@ func (s *Session) Prompt(ctx context.Context, texts []string, handler Handler) (
 // ctx has ended or not.
 func (s *Session) Close(ctx context.Context) error {
 	var err error
-	if s.canClose && s.id != "" && !s.isStopped.Load() {
+	if s.canClose && s.id != "" && !s.end.isEnded() {
 		closing, cancel := context.WithTimeout(context.WithoutCancel(ctx), closeLimit)
 		_, err = s.call(closing, methodClose, map[string]any{keySessionID: s.id}, nil)
 		cancel()
@@ -246,14 +182,11 @@ func (s *Session) Stop() error {
 
 func (s *Session) stop() error {
 	s.halt()
-	return s.stopErr
+	return s.end.getError()
 }
 
 func (s *Session) halt() {
-	s.stopOnce.Do(func() {
-		s.isStopped.Store(true)
-		s.stopErr = s.proc.Close()
-	})
+	s.end.run(s.lifecycle.Close)
 }
 
 func getProgramName(path string) string {

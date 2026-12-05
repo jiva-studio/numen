@@ -90,7 +90,7 @@ func TestTranscriptCreateWhenTheTaskEndsReturnsTheVersion(t *testing.T) {
 	queue := holdingFinishQueue{Queue: s.queue, ending: make(chan struct{}), let: make(chan struct{})}
 	letGo := sync.OnceFunc(func() { close(queue.let) })
 	t.Cleanup(letGo)
-	transcriber := NewTranscriber(Host{
+	transcriber := NewTranscriber(Host{Runs: newRunSet(),
 		Files:     vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }},
 		GetFolder: storesOf(s.store),
 		GetTexts:  textsOf(s.texts),

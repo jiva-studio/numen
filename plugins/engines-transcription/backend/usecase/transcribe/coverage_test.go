@@ -43,7 +43,7 @@ func TestRequestsIsRunningShownVaultAndBackground(t *testing.T) {
 	}
 	files := activeVaultFiles{vault: vault}
 	texts := hosttest.NewTexts(vault.Vault().ID, PluginID)
-	tr := NewTranscriber(Host{
+	tr := NewTranscriber(Host{Runs: newRunSet(),
 		Files:     files,
 		GetFolder: func(id domain.VaultID) Folder { return vault.With(id).Store() },
 		GetTexts:  func(id domain.VaultID) host.TextVersions { return texts.With(id) },
@@ -126,7 +126,7 @@ func TestReportFinishAndYieldTurnErrors(t *testing.T) {
 		waitingCh:  waiting,
 	}
 	texts := hosttest.NewTexts(vault.Vault().ID, PluginID)
-	tr := NewTranscriber(Host{
+	tr := NewTranscriber(Host{Runs: newRunSet(),
 		Files:     activeVaultFiles{vault: vault},
 		GetFolder: func(id domain.VaultID) Folder { return vault.With(id).Store() },
 		GetTexts:  func(id domain.VaultID) host.TextVersions { return texts.With(id) },

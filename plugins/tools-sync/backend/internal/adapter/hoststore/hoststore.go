@@ -104,10 +104,6 @@ func (s *Links) LockVault(ctx context.Context, id domain.VaultID) (func(), error
 // IsLocked reports whether a holder has the vault now.
 func (s *Links) IsLocked(id domain.VaultID) bool { return len(s.state.getVault(id).pass) > 0 }
 
-type recordsDocument struct {
-	Files []transfer.FileRecord `json:"files"`
-}
-
 func (s *State) read(ctx context.Context, id domain.VaultID, name string, into any) (bool, error) {
 	files := s.getVault(id)
 	files.mu.Lock()
@@ -211,13 +207,15 @@ func (s *Links) checkLink(found bool, link vaultlink.Link) error {
 // ReadRecords returns what is known of the synced notes of the vault.
 func (s *Links) ReadRecords(ctx context.Context, id domain.VaultID) ([]transfer.FileRecord, error) {
 	var document recordsDocument
-	_, err := s.state.read(ctx, id, recordsFile, &document)
-	return document.Files, err
+	if _, err := s.state.read(ctx, id, recordsFile, &document); err != nil {
+		return nil, err
+	}
+	return mapSlice(document.Files, fromFileRecord), nil
 }
 
 // WriteRecords replaces what is known of the synced notes of the vault.
 func (s *Links) WriteRecords(ctx context.Context, id domain.VaultID, records []transfer.FileRecord) error {
-	return s.state.write(ctx, id, recordsFile, recordsDocument{Files: records})
+	return s.state.write(ctx, id, recordsFile, recordsDocument{Files: mapSlice(records, toFileRecord)})
 }
 
 // ForgetVault takes the files the vault lists and does not hold off its list, then deletes the files of the vault in

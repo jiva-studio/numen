@@ -11,8 +11,9 @@ import (
 	"time"
 
 	sdkclock "github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
-	"github.com/jiva-studio/numen/plugins/agents-acp/backend/acp"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/domain/agents"
+	"github.com/jiva-studio/numen/plugins/agents-acp/backend/internal/adapter/acpclient"
+	"github.com/jiva-studio/numen/plugins/agents-acp/backend/ports"
 )
 
 type fakeClock struct {
@@ -92,28 +93,32 @@ func (p *stubProcess) Close() error {
 
 type stubLauncher struct {
 	calls atomic.Int32
-	fn    func(ctx context.Context, program string, command []string) (acp.Process, error)
+	fn    func(ctx context.Context, program string, command []string) (ports.Process, error)
 }
 
-func (l *stubLauncher) Launch(ctx context.Context, program string, command []string) (acp.Process, error) {
+func (l *stubLauncher) Launch(ctx context.Context, program string, command []string) (ports.Process, error) {
 	l.calls.Add(1)
 	return l.fn(ctx, program, command)
+}
+
+func modelsOf(launcher ports.Launcher) Models {
+	return acpclient.NewClient(launcher, sdkclock.System{})
 }
 
 func TestNewRequiresLauncherAndClock(t *testing.T) {
 	launcher := &stubLauncher{}
 	clock := newFakeClock()
 
-	if _, err := New(nil, sdkclock.System{}, clock, false); err == nil {
+	if _, err := New(nil, clock, false); err == nil {
 		t.Fatal("New(nil launcher) = nil, want error")
 	}
-	if _, err := New(launcher, sdkclock.System{}, nil, false); err == nil {
+	if _, err := New(modelsOf(launcher), nil, false); err == nil {
 		t.Fatal("New(nil clock) = nil, want error")
 	}
-	if _, err := New(nil, sdkclock.System{}, nil, false); err == nil {
+	if _, err := New(nil, nil, false); err == nil {
 		t.Fatal("New(nil, nil) = nil, want error")
 	}
-	lister, err := New(launcher, sdkclock.System{}, clock, false)
+	lister, err := New(modelsOf(launcher), clock, false)
 	if err != nil {
 		t.Fatalf("New(valid) = %v, want nil", err)
 	}
@@ -144,12 +149,12 @@ func TestGetListingReadsAndCachesModels(t *testing.T) {
 	}`
 
 	launcher := &stubLauncher{
-		fn: func(context.Context, string, []string) (acp.Process, error) {
+		fn: func(context.Context, string, []string) (ports.Process, error) {
 			return newStubProcess(sessionResult, nil), nil
 		},
 	}
 	clock := newFakeClock()
-	lister, err := New(launcher, sdkclock.System{}, clock, false)
+	lister, err := New(modelsOf(launcher), clock, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,12 +176,12 @@ func TestGetListingReadsAndCachesModels(t *testing.T) {
 
 func TestGetListingReturnsEmptyOnOpenFailureAndBacksOff(t *testing.T) {
 	launcher := &stubLauncher{
-		fn: func(context.Context, string, []string) (acp.Process, error) {
+		fn: func(context.Context, string, []string) (ports.Process, error) {
 			return nil, errors.New("launch failed")
 		},
 	}
 	clock := newFakeClock()
-	lister, err := New(launcher, sdkclock.System{}, clock, false)
+	lister, err := New(modelsOf(launcher), clock, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -201,12 +206,12 @@ func TestGetListingReturnsEmptyOnOpenFailureAndBacksOff(t *testing.T) {
 func TestGetListingJoinsCloseError(t *testing.T) {
 	errClose := errors.New("close failed")
 	launcher := &stubLauncher{
-		fn: func(context.Context, string, []string) (acp.Process, error) {
+		fn: func(context.Context, string, []string) (ports.Process, error) {
 			return newStubProcess(`{"sessionId":"s1","models":{"currentModelId":"m1","availableModels":[{"modelId":"m1","name":"M1"}]}}`, errClose), nil
 		},
 	}
 	clock := newFakeClock()
-	lister, err := New(launcher, sdkclock.System{}, clock, false)
+	lister, err := New(modelsOf(launcher), clock, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,14 +227,14 @@ func TestGetListingAsyncModeReturnsEmptyThenPopulates(t *testing.T) {
 	started := make(chan struct{})
 	proceed := make(chan struct{})
 	launcher := &stubLauncher{
-		fn: func(context.Context, string, []string) (acp.Process, error) {
+		fn: func(context.Context, string, []string) (ports.Process, error) {
 			close(started)
 			<-proceed
 			return newStubProcess(`{"sessionId":"s1","models":{"currentModelId":"m1","availableModels":[{"modelId":"m1","name":"M1"}]}}`, nil), nil
 		},
 	}
 	clock := newFakeClock()
-	lister, err := New(launcher, sdkclock.System{}, clock, true)
+	lister, err := New(modelsOf(launcher), clock, true)
 	if err != nil {
 		t.Fatal(err)
 	}
