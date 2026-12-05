@@ -15,7 +15,7 @@ import { changeMarks, type EditorChange } from '../lib/change/change'
 import { addressOpener, addressResolver } from '../lib/outside'
 
 type Props = InstanceType<typeof Editor>['$props']
-type EditorHandle = { focus: () => void; measure: () => void; reveal: (line: number) => boolean }
+type EditorHandle = { focus: () => void; measure: () => void; reveal: (line: number) => Promise<void> }
 
 const renderedViews: { unmount: () => void }[] = []
 
@@ -317,43 +317,62 @@ describe('what a parent can ask for', () => {
     expect(document.activeElement).toBe(view.contentDOM)
   })
 
-  it('is a line, with the caret put on it', () => {
+  it('is a line, with the caret put on it', async () => {
     const { view, exposed } = editor({ modelValue: 'one\ntwo\nthree' })
 
-    expect(exposed.reveal(2)).toBe(true)
+    await exposed.reveal(2)
     expect(view.state.selection.main.head).toBe(view.state.doc.line(3).from)
   })
 
   const NOTE = '---\ntitle: demo\n---\n# Heading\n\nprose\n- [ ] the task\nafter'
 
-  it('is the line of the file, with the frontmatter counted', () => {
+  it('is the line of the file, with the frontmatter counted', async () => {
     const { view, exposed } = editor({ modelValue: NOTE })
 
-    expect(exposed.reveal(6)).toBe(true)
+    await exposed.reveal(6)
     expect(view.state.selection.main.head).toBe(view.state.doc.line(7).from)
     expect(view.state.doc.lineAt(view.state.selection.main.head).text).toBe('- [ ] the task')
   })
 
-  it('moves a caret that was elsewhere onto the line', () => {
+  it('moves a caret that was elsewhere onto the line', async () => {
     const { view, exposed } = editor({ modelValue: NOTE })
     setCaret(view, 8, 3)
 
-    expect(exposed.reveal(6)).toBe(true)
+    await exposed.reveal(6)
     expect(view.state.selection.main.head).toBe(view.state.doc.line(7).from)
   })
 
   it('keeps the line when the text is set again right after', async () => {
     const { wrapper, view, exposed } = editor({ modelValue: NOTE })
 
-    exposed.reveal(6)
+    await exposed.reveal(6)
     await wrapper.setProps({ modelValue: `${NOTE}\nmore` })
 
     expect(view.state.doc.lineAt(view.state.selection.main.head).number).toBe(7)
   })
 
-  it('is rejected by an editor holding no text, which has no line to give', () => {
-    const { exposed } = editor({ modelValue: '' })
-    expect(exposed.reveal(2)).toBe(false)
+  it('waits for the text of an editor that holds none, then shows the line', async () => {
+    const { wrapper, view, exposed } = editor({ modelValue: '' })
+    let isSettled = false
+    const revealed = exposed.reveal(6).then(() => {
+      isSettled = true
+    })
+    await flushPromises()
+    expect(isSettled).toBe(false)
+
+    await wrapper.setProps({ modelValue: NOTE })
+    await revealed
+
+    expect(view.state.doc.lineAt(view.state.selection.main.head).text).toBe('- [ ] the task')
+  })
+
+  it('settles the request of an editor that is taken away before it has text', async () => {
+    const { wrapper, exposed } = editor({ modelValue: '' })
+    const revealed = exposed.reveal(2)
+
+    wrapper.unmount()
+
+    await expect(revealed).resolves.toBeUndefined()
   })
 
   it('is a measurement, for an editor that was drawn out of sight', () => {

@@ -20,7 +20,7 @@ const createStub = (
 export const editor = createStub('Editor', {
   focus: () => true,
   measure: () => (requests.measured += 1),
-  reveal: () => true,
+  reveal: () => Promise.resolve(),
 })
 
 export const reader = createStub('Reader', {

@@ -62,7 +62,7 @@ describe('createBufferedNoteState', () => {
     return { buffer, noteRef, errRef }
   }
 
-  it('reveals the requested line once the note is read and the editor is attached', async () => {
+  it('hands the requested line to the editor once it is attached, whatever state the note is in', async () => {
     const { buffer, noteRef } = createMockBuffer()
     const scope = effectScope()
     const state = scope.run(() =>
@@ -71,7 +71,7 @@ describe('createBufferedNoteState', () => {
         { pluginId: 'md.numen.notes' },
       ),
     )!
-    const reveal = vi.fn(() => true)
+    const reveal = vi.fn(async (_line: number) => undefined)
 
     state.revealLine(9)
     const bufMeasure = vi.fn()
@@ -79,10 +79,6 @@ describe('createBufferedNoteState', () => {
     state.attachEditor({ reveal, measure: bufMeasure })
     state.measure()
     expect(bufMeasure).toHaveBeenCalledOnce()
-    await new Promise((r) => setTimeout(r, 0))
-    expect(reveal).not.toHaveBeenCalled()
-
-    noteRef.value = { path: 'notes/buf.md', body: 'text', state: 'ready' }
     await new Promise((r) => setTimeout(r, 0))
 
     expect(reveal).toHaveBeenCalledExactlyOnceWith(9)

@@ -94,7 +94,7 @@ function openStoredNote(
   })
 
   const note = computed(() => buffer.getOpenNote(id))
-  const lines = createLineReveal(() => note.value.state !== 'loading')
+  const lines = createLineReveal()
 
   const parts = {
     body: computed(() => note.value.body),
@@ -106,9 +106,7 @@ function openStoredNote(
     isReadOnly: computed(() => note.value.isReadOnly === true),
     keepMine: () => buffer.keep(id),
     takeFile: () => buffer.take(id),
-    attachEditor: (attached: EditorHandle | null): void => {
-      lines.attach(attached)
-    },
+    attachEditor: (attached: EditorHandle | null): Promise<void> => lines.attach(attached),
     revealLine: lines.reveal,
     measure: lines.measure,
     updateBody: (body: string) => buffer.setBody(id, body),

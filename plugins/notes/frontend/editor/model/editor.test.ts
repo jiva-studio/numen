@@ -93,7 +93,7 @@ describe('useEditor mounting, focus, reveal, and unmount', () => {
     wrapper.unmount()
   })
 
-  it('returns true from focus, scrolls reveal to start with focus, and destroys on unmount', () => {
+  it('returns true from focus, scrolls reveal to start with focus, and destroys on unmount', async () => {
     const destroySpy = vi.spyOn(EditorView.prototype, 'destroy')
     const scrollSpy = vi.spyOn(EditorView, 'scrollIntoView')
     const { wrapper, handle, view } = mountUseEditor({})
@@ -107,7 +107,7 @@ describe('useEditor mounting, focus, reveal, and unmount', () => {
     expect(document.activeElement).not.toBe(view!.contentDOM)
 
     const expectedFrom = view!.state.doc.line(2).from
-    expect(handle.reveal(1)).toBe(true)
+    await handle.reveal(1)
     expect(scrollSpy).toHaveBeenCalledWith(expectedFrom, { y: 'start' })
     expect(document.activeElement).toBe(view!.contentDOM)
 

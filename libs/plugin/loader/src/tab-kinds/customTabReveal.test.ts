@@ -1,122 +1,78 @@
 import { describe, expect, it, vi } from 'vitest'
-import { effectScope, nextTick, ref } from 'vue'
 import type { EditorHandle } from '@numen/plugin-sdk'
 import { createLineReveal } from './customTabReveal'
 
-const createEditor = (isRevealed = true): EditorHandle & { reveal: ReturnType<typeof vi.fn> } => ({
-  reveal: vi.fn(() => isRevealed),
-})
-
-const create = (isLoaded = ref(true)) => {
-  const scope = effectScope()
-  const lines = scope.run(() => createLineReveal(() => isLoaded.value))!
-  return { lines, isLoaded }
+const createEditor = () => {
+  const settle: (() => void)[] = []
+  const reveal = vi.fn(
+    (_line: number) => new Promise<void>((resolve) => settle.push(resolve)),
+  )
+  const handle: EditorHandle = { reveal }
+  return { handle, reveal, settle: () => settle.splice(0).forEach((resolve) => resolve()) }
 }
 
 describe('the requested line of a note tab', () => {
   it('is revealed once the editor is attached', async () => {
-    const { lines } = create()
+    const lines = createLineReveal()
     const editor = createEditor()
 
-    lines.reveal(7)
-    await nextTick()
+    const requested = lines.reveal(7)
     expect(editor.reveal).not.toHaveBeenCalled()
-    lines.attach(editor)
-    await nextTick()
+    const attached = lines.attach(editor.handle)
+    editor.settle()
+    await Promise.all([requested, attached])
 
     expect(editor.reveal).toHaveBeenCalledWith(7)
   })
 
   it('is revealed at once where the editor is already attached', async () => {
-    const { lines } = create()
+    const lines = createLineReveal()
     const editor = createEditor()
-    lines.attach(editor)
+    const attached = lines.attach(editor.handle)
 
-    lines.reveal(3)
-    await nextTick()
+    const requested = lines.reveal(3)
+    editor.settle()
+    await Promise.all([attached, requested])
 
-    expect(editor.reveal).toHaveBeenCalledWith(3)
+    expect(editor.reveal).toHaveBeenCalledExactlyOnceWith(3)
   })
 
-  it('waits for the note to be read', async () => {
-    const { lines, isLoaded } = create(ref(false))
+  it('is handed over before the editor holds any text, and not offered again once it settles', async () => {
+    const lines = createLineReveal()
     const editor = createEditor()
-    lines.attach(editor)
-    lines.reveal(5)
-    await nextTick()
-    expect(editor.reveal).not.toHaveBeenCalled()
+    lines.attach(editor.handle).catch(() => undefined)
 
-    isLoaded.value = true
-    await nextTick()
-    await nextTick()
+    const requested = lines.reveal(2)
+    expect(editor.reveal).toHaveBeenCalledExactlyOnceWith(2)
+    editor.settle()
+    await requested
 
-    expect(editor.reveal).toHaveBeenCalledWith(5)
-  })
-
-  it('is requested again until the editor takes it, and then not again', async () => {
-    const { lines } = create()
-    const editor = createEditor(false)
-    lines.attach(editor)
-    lines.reveal(2)
-    await nextTick()
-
-    expect(editor.reveal).toHaveBeenCalledWith(2)
-    editor.reveal.mockClear()
-    editor.reveal.mockReturnValue(true)
-    lines.attach(editor)
-    await nextTick()
-    expect(editor.reveal).toHaveBeenCalledOnce()
-
-    lines.attach(editor)
-    await nextTick()
+    await lines.attach(editor.handle)
 
     expect(editor.reveal).toHaveBeenCalledOnce()
   })
-})
 
-describe('the requested line of a note tab whose editor has no text yet', () => {
-  it('is offered again on later frames until the editor takes it, once', async () => {
-    const frames: (() => void)[] = []
-    const scope = effectScope()
-    const lines = scope.run(() =>
-      createLineReveal(
-        () => true,
-        (run) => frames.push(run),
-      ),
-    )!
-    const editor = createEditor(false)
-    lines.attach(editor)
-    lines.reveal(4)
-    await nextTick()
-    expect(editor.reveal).toHaveBeenCalledTimes(1)
+  it('is offered to the next editor where the first one is taken away before it settles', async () => {
+    const lines = createLineReveal()
+    const first = createEditor()
+    const second = createEditor()
+    lines.attach(first.handle).catch(() => undefined)
+    lines.reveal(5).catch(() => undefined)
 
-    frames.shift()?.()
-    expect(editor.reveal).toHaveBeenCalledTimes(2)
-    editor.reveal.mockReturnValue(true)
-    frames.shift()?.()
-    expect(editor.reveal).toHaveBeenCalledTimes(3)
-    expect(editor.reveal).toHaveBeenLastCalledWith(4)
+    lines.attach(null).catch(() => undefined)
+    const attached = lines.attach(second.handle)
+    first.settle()
+    second.settle()
+    await attached
 
-    expect(frames).toHaveLength(0)
-    await nextTick()
-    expect(editor.reveal).toHaveBeenCalledTimes(3)
+    expect(second.reveal).toHaveBeenCalledExactlyOnceWith(5)
   })
 
-  it('is given up after a bounded number of frames', async () => {
-    const frames: (() => void)[] = []
-    const scope = effectScope()
-    const lines = scope.run(() =>
-      createLineReveal(
-        () => true,
-        (run) => frames.push(run),
-      ),
-    )!
-    const editor = createEditor(false)
-    lines.attach(editor)
-    lines.reveal(1)
-    await nextTick()
-    while (frames.length > 0) frames.shift()?.()
+  it('passes on the failure of the editor', async () => {
+    const lines = createLineReveal()
+    const failure = new Error('no view')
+    lines.attach({ reveal: () => Promise.reject(failure) }).catch(() => undefined)
 
-    expect(editor.reveal.mock.calls.length).toBeLessThanOrEqual(11)
+    await expect(lines.reveal(1)).rejects.toBe(failure)
   })
 })
