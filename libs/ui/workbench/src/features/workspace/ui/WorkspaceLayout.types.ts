@@ -16,6 +16,7 @@ export interface WorkspaceLayoutProps {
   edge?: number
   threshold?: number
   minimum?: number
+  handleLabel: string
   clock?: Clock
   windowEdge?: WindowEdge | undefined
   tabMenu?: TabMenu | null | undefined

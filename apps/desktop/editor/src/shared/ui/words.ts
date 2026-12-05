@@ -14,6 +14,16 @@ export { ERRORS }
 export const WORDS = {
   /** The row of a submenu or a pick list of items while they are read. */
   loadingItems: 'Loading…',
+  /** The line between two panes of the workspace, which a person drags. */
+  resizePanes: 'Resize panes',
+  /** What a camera scanner says while the camera starts and when it does not open. */
+  cameraStarting: 'Starting the camera',
+  cameraFailure: {
+    denied: 'The camera is not allowed.',
+    missing: 'No camera found.',
+    busy: 'The camera is used by another program.',
+    failed: 'The camera did not open.',
+  },
   /** Status corner text shown while something about the vault is wrong. */
   unwatched: 'Vault changes not watched',
   unread: 'Vault unreadable',

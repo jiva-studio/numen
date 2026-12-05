@@ -28,6 +28,7 @@ const mountBranch = (node: Branch, slots: Record<string, string> = {}) => {
       TITLES[id] === undefined ? undefined : { id, title: TITLES[id] },
     focus: 'left',
     minimum: 220,
+    handleLabel: 'Resize panes',
     getStripEdge: () => NO_STRIP_EDGE,
     choose: vi.fn(),
     close: vi.fn(),
