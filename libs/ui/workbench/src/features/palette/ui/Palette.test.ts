@@ -18,7 +18,6 @@ afterEach(() => {
   mounted = null
 })
 
-
 const OPEN = [{ id: 'open', text: 'Open note' }]
 
 const BOTH = [

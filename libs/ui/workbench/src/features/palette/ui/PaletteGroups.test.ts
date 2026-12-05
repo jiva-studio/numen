@@ -11,7 +11,6 @@ afterEach(() => {
   mounted = null
 })
 
-
 const OPTION_1: Keystroke = { icons: ['option'], letter: '1' }
 
 const OPEN = [{ id: 'open', text: 'Open note' }]
