@@ -9,30 +9,17 @@
  * text as the last item; Escape, or text that is blank or already in the list, adds nothing.
  */
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
-import { Info, Plus, RotateCcw, Trash2, TriangleAlert } from '@lucide/vue'
-import { CardAction, IslandCard, Tooltip, useTooltip } from '@numen/ui'
+import { Info, Plus, RotateCcw, TriangleAlert } from '@lucide/vue'
+import { CardAction, IslandCard } from '@numen/ui'
 import InfoPopover from '@/shared/ui/setting-row/InfoPopover.vue'
 import RowAction from '@/shared/ui/setting-row/RowAction.vue'
 import { WORDS as sharedWords } from '@/shared/ui/words'
 import { useListEntry } from '../../model/useListEntry'
+import ListGroupItem from './ListGroupItem.vue'
+import type { ListGroupProps } from './ListGroup.types'
 
 /* ----------------------------- Props & Emits ------------------------------ */
-const props = defineProps<{
-  at: string
-  name: string
-  detail: string
-  details?: string | undefined
-  items: readonly string[]
-  isMarked?: boolean
-  focus?: object | null
-  isChanged?: boolean
-  words: {
-    readonly listAdd: string
-    readonly listNew: string
-    readonly listNone: string
-    readonly listRemove: (item: string) => string
-  }
-}>()
+const props = defineProps<ListGroupProps>()
 
 const emit = defineEmits<{
   add: [item: string]
@@ -41,7 +28,6 @@ const emit = defineEmits<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
-const tip = useTooltip()
 const card = useTemplateRef<InstanceType<typeof IslandCard>>('card')
 const field = useTemplateRef<HTMLInputElement>('field')
 const infoButton = useTemplateRef<InstanceType<typeof RowAction>>('infoButton')
@@ -150,17 +136,14 @@ function scrollIntoView(): void {
     <p v-if="trimmedDetail" :id="detailId" class="settings__detail">{{ trimmedDetail }}</p>
 
     <ul class="settings__list" :aria-label="name" :aria-describedby="detailId">
-      <li v-for="one in items" :key="one" class="settings__list-row">
-        <span
-          class="settings__list-value"
-          @mouseenter="tip.open($event, one)"
-          @mouseleave="tip.close"
-          >{{ one }}</span
-        >
-        <RowAction :label="words.listRemove(one)" @click="emit('remove', one)">
-          <Trash2 :size="14" aria-hidden="true" />
-        </RowAction>
-      </li>
+      <ListGroupItem
+        v-for="one in items"
+        :key="one"
+        class="settings__list-row"
+        :item="one"
+        :remove-label="words.listRemove(one)"
+        @remove="emit('remove', one)"
+      />
       <li v-if="isAdding" class="settings__list-row">
         <input
           ref="field"
@@ -185,11 +168,6 @@ function scrollIntoView(): void {
       :from="getElement(card?.$el)"
       @close="onCloseInfo"
     />
-    <Teleport to="body">
-      <Tooltip v-if="tip.at.value && tip.text.value" :id="tip.id" :at="tip.at.value">
-        {{ tip.text.value }}
-      </Tooltip>
-    </Teleport>
   </IslandCard>
 </template>
 
@@ -228,15 +206,6 @@ function scrollIntoView(): void {
 
 .settings__list-row + .settings__list-row {
   border-block-start: var(--numen-stroke) solid var(--numen-rule);
-}
-
-.settings__list-value {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-inline-size: 0;
-  color: var(--numen-ink);
-  font-size: var(--numen-text-2);
 }
 
 .settings__list-input {
