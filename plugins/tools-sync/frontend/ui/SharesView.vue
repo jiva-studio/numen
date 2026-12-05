@@ -4,7 +4,7 @@
  * read them, and the folders other people share with this identity. It only lists; a folder is shared from the
  * file tree and a shared folder is accepted by a command.
  */
-import { CloudOff, FolderOpen } from '@lucide/vue'
+import { CloudOff, FolderOpen, UserRound } from '@lucide/vue'
 import { Button, EmptyBlock, IslandCard, type MenuItem } from '@numen/ui'
 import type { DeviceRow, GivenRow, SharesView } from '../model/shares'
 import { SHARING_WORDS } from '../lib/sharingWords'
@@ -16,7 +16,7 @@ import SyncStatus from './SyncStatus.vue'
 import './settings.css'
 
 /* --------------------------------- Props ---------------------------------- */
-const props = defineProps<{ view: SharesView }>()
+const props = defineProps<{ view: SharesView; openIdentity?: (() => void) | undefined }>()
 
 /* --------------------------------- State ---------------------------------- */
 const words = { ...WORDS, ...SHARING_WORDS }
@@ -35,6 +35,10 @@ function onConfirmLeave(): void {
 function onRemove(row: GivenRow, device: DeviceRow): void {
   props.view.removeAccess(row, device).catch(props.view.fail)
 }
+
+function onOpenIdentity(): void {
+  props.openIdentity?.()
+}
 </script>
 
 <template>
@@ -46,7 +50,20 @@ function onRemove(row: GivenRow, device: DeviceRow): void {
     <p v-if="view.error !== ''" class="sync-card__note sync-card__note--alarm" role="alert">
       {{ view.error }}
     </p>
-    <EmptyBlock v-if="view.loadFailure !== null" :icon="CloudOff" :title="view.loadFailure.text" />
+    <EmptyBlock
+      v-if="view.loadFailure?.kind === 'noIdentity'"
+      :icon="UserRound"
+      :title="view.loadFailure.text"
+    >
+      <Button v-if="props.openIdentity !== undefined" @click="onOpenIdentity">
+        {{ words.createIdentity }}
+      </Button>
+    </EmptyBlock>
+    <EmptyBlock
+      v-else-if="view.loadFailure !== null"
+      :icon="CloudOff"
+      :title="view.loadFailure.text"
+    />
     <EmptyBlock
       v-else-if="view.gives.length === 0 && view.receives.length === 0"
       :icon="FolderOpen"
