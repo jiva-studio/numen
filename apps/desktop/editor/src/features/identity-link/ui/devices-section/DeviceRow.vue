@@ -65,7 +65,7 @@ function onChoose(): void {
       :detail="words.deviceLinked(date)"
     >
       <template #name-suffix>
-        <span v-if="device.isThis" class="device-row__badge">{{ words.deviceThis }}</span>
+        <span v-if="device.isThis" class="settings-badge">{{ words.deviceThis }}</span>
       </template>
       <template #trail>
         <Fingerprint class="device-row__fingerprint" :value="device.fingerprint" />
@@ -95,11 +95,5 @@ function onChoose(): void {
   font-size: var(--numen-text-2);
   color: var(--numen-ink);
   letter-spacing: 0.02em;
-}
-
-.device-row__badge {
-  color: var(--numen-hushed);
-  font-size: var(--numen-text-2);
-  white-space: nowrap;
 }
 </style>

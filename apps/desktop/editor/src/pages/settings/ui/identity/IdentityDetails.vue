@@ -109,7 +109,7 @@ const thisDevice = computed<DeviceInfo>(() => ({
       :detail="words.identityDeviceLinked(date)"
     >
       <template #name-suffix>
-        <span class="identity-details__badge">{{ words.identityThisDevice }}</span>
+        <span class="settings-badge">{{ words.identityThisDevice }}</span>
       </template>
       <template #trail>
         <Fingerprint class="identity-details__mono" :value="info.deviceFingerprint" />
@@ -152,12 +152,6 @@ const thisDevice = computed<DeviceInfo>(() => ({
 
 .identity-details__devices :deep(.devices__problem) {
   padding: 0 1rem 0.75rem;
-}
-
-.identity-details__badge {
-  color: var(--numen-hushed);
-  font-size: var(--numen-text-2);
-  white-space: nowrap;
 }
 
 .identity-details__problem {
