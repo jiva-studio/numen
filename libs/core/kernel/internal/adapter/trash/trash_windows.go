@@ -31,8 +31,6 @@ type shFileOpStruct struct {
 	progressTitle *uint16
 }
 
-var shFileOperationW = windows.NewLazySystemDLL("shell32.dll").NewProc("SHFileOperationW")
-
 func moveToTrash(path string, _ time.Time) error {
 	// The shell reads a list of paths, and the list ends with a NUL of its own
 	// after the one that ends the last path in it.
@@ -47,8 +45,9 @@ func moveToTrash(path string, _ time.Time) error {
 		source:    &from[0],
 		flags:     allowUndo | noConfirmation | noErrorUI | silent,
 	}
-	if rc, _, _ := shFileOperationW.Call(uintptr(unsafe.Pointer(&op))); rc != 0 {
-		return fmt.Errorf("%s: the shell would not delete it (0x%x)", path, rc)
+	shFileOperationW := windows.NewLazySystemDLL("shell32.dll").NewProc("SHFileOperationW")
+	if rc, _, callErr := shFileOperationW.Call(uintptr(unsafe.Pointer(&op))); rc != 0 {
+		return fmt.Errorf("%s: the shell would not delete it (0x%x): %w", path, rc, callErr)
 	}
 	if op.aborted != 0 {
 		return fmt.Errorf("%s: the deletion stopped part way", path)

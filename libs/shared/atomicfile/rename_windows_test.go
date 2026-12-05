@@ -29,21 +29,26 @@ func TestRenameRetriesWhileAHandleIsHeld(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer root.Close()
+	t.Cleanup(func() {
+		if err := root.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 
 	handle := openHandle(t, target)
-	closed := make(chan struct{})
+	closed := make(chan error, 1)
 	go func() {
-		defer close(closed)
 		time.Sleep(50 * time.Millisecond)
-		syscall.CloseHandle(handle)
+		closed <- syscall.CloseHandle(handle)
 	}()
 
 	if err := Rename(t.Context(), root, ".state.json.new", "state.json"); err != nil {
 		<-closed
 		t.Fatalf("the rename failed while the file was held: %v", err)
 	}
-	<-closed
+	if err := <-closed; err != nil {
+		t.Fatal(err)
+	}
 
 	got, err := os.ReadFile(target)
 	if err != nil {
@@ -92,10 +97,18 @@ func TestRenameOverAHandleNothingReleasesIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer root.Close()
+	t.Cleanup(func() {
+		if err := root.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 
 	handle := openHandle(t, target)
-	defer syscall.CloseHandle(handle)
+	t.Cleanup(func() {
+		if err := syscall.CloseHandle(handle); err != nil {
+			t.Error(err)
+		}
+	})
 
 	if err := Rename(t.Context(), root, ".state.json.new", "state.json"); err == nil {
 		t.Error("the rename was reported as landed over a file nothing let go of")

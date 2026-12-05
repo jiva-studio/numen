@@ -30,16 +30,15 @@ func acquireFileLock(path string) (func() error, error) {
 	var region windows.Overlapped
 	flags := uint32(windows.LOCKFILE_EXCLUSIVE_LOCK | windows.LOCKFILE_FAIL_IMMEDIATELY)
 	if err := windows.LockFileEx(handle, flags, 0, 1, 0, &region); err != nil {
-		file.Close()
+		closeErr := file.Close()
 		if errors.Is(err, windows.ERROR_LOCK_VIOLATION) || errors.Is(err, windows.ERROR_IO_PENDING) {
-			return nil, fmt.Errorf("%s: %w", path, vault.ErrClaimed)
+			return nil, errors.Join(fmt.Errorf("%s: %w", path, vault.ErrClaimed), closeErr)
 		}
-		return nil, err
+		return nil, errors.Join(err, closeErr)
 	}
 	return func() error {
 		if err := windows.UnlockFileEx(handle, 0, 1, 0, &region); err != nil {
-			file.Close()
-			return err
+			return errors.Join(err, file.Close())
 		}
 		return file.Close()
 	}, nil
