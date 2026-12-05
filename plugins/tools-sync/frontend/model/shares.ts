@@ -12,7 +12,7 @@ import { getShortFingerprint } from '../lib/fingerprint'
 import { createPoller } from './polling'
 import { getFailureCode } from '../api/subscription'
 import { REQUIREMENT_UNMET } from '../api/call'
-import { getErrorMessage, isServerAway } from './vaults'
+import { getErrorMessage, isServerAway } from './serverFailure'
 
 const REFRESH_MS = 2000
 
