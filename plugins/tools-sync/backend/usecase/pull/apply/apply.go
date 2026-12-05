@@ -59,7 +59,7 @@ type Parts struct {
 	Records  *transfer.Table
 	Report   Report
 	Progress *restore.Progress
-	Retries  *transfer.Retries
+	Retries  *Retries
 	Clock    ports.Clock
 	Vault    domain.VaultID
 }

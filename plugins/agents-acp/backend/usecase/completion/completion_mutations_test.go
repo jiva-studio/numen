@@ -6,8 +6,8 @@ import (
 	"errors"
 	"io"
 	"strings"
-	"time"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"

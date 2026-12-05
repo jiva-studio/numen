@@ -1,15 +1,13 @@
-package querycache_test
+package search
 
 import (
 	"fmt"
 	"sync"
 	"testing"
-
-	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/querycache"
 )
 
 func TestCacheEmptyGet(t *testing.T) {
-	c := querycache.New(2)
+	c := newQueryCache(2)
 	if _, ok := c.Get("recipe1", "query1"); ok {
 		t.Fatal("expected miss on empty cache")
 	}
@@ -19,7 +17,7 @@ func TestCacheEmptyGet(t *testing.T) {
 }
 
 func TestCacheInsertAndGet(t *testing.T) {
-	c := querycache.New(2)
+	c := newQueryCache(2)
 	vec := []float32{1.0, 2.0, 3.0}
 	c.Put("recipe1", "query1", vec)
 
@@ -40,7 +38,7 @@ func TestCacheInsertAndGet(t *testing.T) {
 }
 
 func TestCacheEviction(t *testing.T) {
-	c := querycache.New(3)
+	c := newQueryCache(3)
 	c.Put("r", "q1", []float32{1})
 	c.Put("r", "q2", []float32{2})
 	c.Put("r", "q3", []float32{3})
@@ -81,7 +79,7 @@ func TestCacheEviction(t *testing.T) {
 }
 
 func TestCacheUpdateExisting(t *testing.T) {
-	c := querycache.New(2)
+	c := newQueryCache(2)
 	c.Put("r", "q1", []float32{1})
 	c.Put("r", "q2", []float32{2})
 	c.Put("r", "q1", []float32{10})
@@ -100,7 +98,7 @@ func TestCacheUpdateExisting(t *testing.T) {
 }
 
 func TestCacheCapacityBoundsAndEmptyVector(t *testing.T) {
-	single := querycache.New(1)
+	single := newQueryCache(1)
 	single.Put("r", "empty", nil)
 	single.Put("r", "empty2", []float32{})
 	if single.Count() != 0 {
@@ -123,8 +121,8 @@ func TestCacheCapacityBoundsAndEmptyVector(t *testing.T) {
 	}
 
 	for _, capArg := range []int{0, -1} {
-		def := querycache.New(capArg)
-		for i := range querycache.DefaultCapacity {
+		def := newQueryCache(capArg)
+		for i := range defaultQueryCapacity {
 			def.Put("r", fmt.Sprintf("q%d", i), []float32{float32(i)})
 		}
 		if def.Count() != 256 {
@@ -141,7 +139,7 @@ func TestCacheCapacityBoundsAndEmptyVector(t *testing.T) {
 }
 
 func TestCacheConcurrent(t *testing.T) {
-	c := querycache.New(50)
+	c := newQueryCache(50)
 	var wg sync.WaitGroup
 	for i := range 20 {
 		wg.Add(1)
@@ -159,7 +157,7 @@ func TestCacheConcurrent(t *testing.T) {
 }
 
 func TestCacheNilSafety(t *testing.T) {
-	var c *querycache.Cache
+	var c *Cache
 	if _, ok := c.Get("r", "q"); ok {
 		t.Fatal("expected false on nil cache")
 	}

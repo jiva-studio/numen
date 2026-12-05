@@ -1,4 +1,4 @@
-package ytdlp
+package download
 
 import (
 	"sync"
@@ -14,20 +14,20 @@ type savedInfo struct {
 	readAt time.Time
 }
 
-// InfoFiles is the files that hold the info yt-dlp printed for an address, each usable for an hour after
+// infoFiles is the files that hold the info yt-dlp printed for an address, each usable for an hour after
 // it was read.
-type InfoFiles struct {
+type infoFiles struct {
 	mu    sync.Mutex
 	saved map[string]savedInfo
 }
 
-// NewInfoFiles returns an empty set of info files.
-func NewInfoFiles() *InfoFiles {
-	return &InfoFiles{mu: sync.Mutex{}, saved: map[string]savedInfo{}}
+// newInfoFiles returns an empty set of info files.
+func newInfoFiles() *infoFiles {
+	return &infoFiles{mu: sync.Mutex{}, saved: map[string]savedInfo{}}
 }
 
 // Get returns the file of the info of the address, while it is usable at now.
-func (f *InfoFiles) Get(address string, now time.Time) (string, bool) {
+func (f *infoFiles) Get(address string, now time.Time) (string, bool) {
 	f.mu.Lock()
 	saved, ok := f.saved[address]
 	f.mu.Unlock()
@@ -39,7 +39,7 @@ func (f *InfoFiles) Get(address string, now time.Time) (string, bool) {
 
 // Put keeps the file of the info of the address, read at now, and returns the files to delete: the one it
 // replaces and every file no longer usable at now.
-func (f *InfoFiles) Put(address, path string, now time.Time) []string {
+func (f *infoFiles) Put(address, path string, now time.Time) []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	var stale []string
@@ -54,7 +54,7 @@ func (f *InfoFiles) Put(address, path string, now time.Time) []string {
 }
 
 // TakeAll forgets every file and returns them, to delete.
-func (f *InfoFiles) TakeAll() []string {
+func (f *infoFiles) TakeAll() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	all := make([]string, 0, len(f.saved))

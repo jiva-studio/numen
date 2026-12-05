@@ -15,7 +15,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
-	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/ytdlp"
 )
 
 // ytDLP reads what a video site publishes with yt-dlp: the info of a video and its captions. It keeps
@@ -28,7 +27,7 @@ type ytDLP struct {
 	getVersion   func() string
 	probeTimeout time.Duration
 	clock        Clock
-	info         *ytdlp.InfoFiles
+	info         *infoFiles
 	output       Output
 }
 
@@ -45,7 +44,7 @@ func newYtDLP(c fetch.Config, runner Runner, files Files, paths Paths, output Ou
 		getVersion:   nil,
 		probeTimeout: defaultProbeTimeout,
 		clock:        clock.System{},
-		info:         ytdlp.NewInfoFiles(),
+		info:         newInfoFiles(),
 		output:       output,
 	}
 	v.getVersion = sync.OnceValue(v.readVersion)

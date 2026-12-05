@@ -2,7 +2,6 @@ package groups
 
 import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/download"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull"
@@ -32,7 +31,7 @@ type Pulls struct {
 	Clock      ports.Clock
 	Health     ports.Health
 	LazyHeavy  bool
-	Retries    *transfer.Retries
+	Retries    *apply.Retries
 	Blobs      ports.BlobReader
 	Opener     ports.BlobOpener
 	Downloads  *download.DownloadFile
@@ -43,7 +42,7 @@ type Pulls struct {
 // of new files through uploads. Without Retries the pull keeps its own.
 func (deps Pulls) NewPullChanges(uploads pull.Uploader) *pull.PullChanges {
 	if deps.Retries == nil {
-		deps.Retries = transfer.NewRetries()
+		deps.Retries = apply.NewRetries()
 	}
 	return pull.NewPullChanges(pull.Deps{
 		Crypto: deps.Crypto, State: deps.State, Unrestored: deps.Unrestored, Downloads: deps.Downloads, Uploads: uploads,

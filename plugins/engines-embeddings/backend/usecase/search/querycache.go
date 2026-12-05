@@ -1,12 +1,11 @@
-// Package querycache keeps the vectors of the queries embedded before, by recipe.
-package querycache
+package search
 
 import (
 	"sync"
 )
 
-// DefaultCapacity is how many query embeddings the cache holds.
-const DefaultCapacity = 256
+// defaultQueryCapacity is how many query embeddings the cache holds.
+const defaultQueryCapacity = 256
 
 type cacheKey struct {
 	recipe string
@@ -20,8 +19,8 @@ type cacheEntry struct {
 	vector []float32
 }
 
-// Cache holds query embeddings in memory.
-type Cache struct {
+// queryCache holds the vectors of the queries embedded before, by recipe, in memory.
+type queryCache struct {
 	mu       sync.Mutex
 	capacity int
 	entries  map[cacheKey]*cacheEntry
@@ -29,12 +28,12 @@ type Cache struct {
 	tail     *cacheEntry
 }
 
-// New creates an LRU cache with the capacity given.
-func New(capacity int) *Cache {
+// newQueryCache creates an LRU cache with the capacity given.
+func newQueryCache(capacity int) *queryCache {
 	if capacity <= 0 {
-		capacity = DefaultCapacity
+		capacity = defaultQueryCapacity
 	}
-	return &Cache{
+	return &queryCache{
 		mu:       sync.Mutex{},
 		capacity: capacity,
 		entries:  make(map[cacheKey]*cacheEntry, capacity),
@@ -43,7 +42,7 @@ func New(capacity int) *Cache {
 	}
 }
 
-func (c *Cache) Get(recipe, query string) ([]float32, bool) {
+func (c *queryCache) Get(recipe, query string) ([]float32, bool) {
 	if c == nil {
 		return nil, false
 	}
@@ -59,7 +58,7 @@ func (c *Cache) Get(recipe, query string) ([]float32, bool) {
 	return entry.vector, true
 }
 
-func (c *Cache) Put(recipe, query string, vector []float32) {
+func (c *queryCache) Put(recipe, query string, vector []float32) {
 	if c == nil || len(vector) == 0 {
 		return
 	}
@@ -85,7 +84,7 @@ func (c *Cache) Put(recipe, query string, vector []float32) {
 }
 
 // Count returns how many entries the cache holds.
-func (c *Cache) Count() int {
+func (c *queryCache) Count() int {
 	if c == nil {
 		return 0
 	}
@@ -94,7 +93,7 @@ func (c *Cache) Count() int {
 	return len(c.entries)
 }
 
-func (c *Cache) moveToFront(e *cacheEntry) {
+func (c *queryCache) moveToFront(e *cacheEntry) {
 	if c.head == e {
 		return
 	}
@@ -102,7 +101,7 @@ func (c *Cache) moveToFront(e *cacheEntry) {
 	c.pushFront(e)
 }
 
-func (c *Cache) pushFront(e *cacheEntry) {
+func (c *queryCache) pushFront(e *cacheEntry) {
 	e.prev = nil
 	e.next = c.head
 	if c.head != nil {
@@ -114,7 +113,7 @@ func (c *Cache) pushFront(e *cacheEntry) {
 	}
 }
 
-func (c *Cache) remove(e *cacheEntry) {
+func (c *queryCache) remove(e *cacheEntry) {
 	if e.prev != nil {
 		e.prev.next = e.next
 	} else {
