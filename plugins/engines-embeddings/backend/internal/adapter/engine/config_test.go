@@ -187,22 +187,38 @@ func TestGetPassBytesAndMemoryBounds(t *testing.T) {
 
 func newTestConfig(t *testing.T, id string) (model.ModelInfo, model.LocalModel) {
 	t.Helper()
-	profiles, err := model.GetShippedProfiles()
-	if err != nil {
-		t.Fatalf("GetShippedProfiles: %v", err)
-	}
-	profile, err := profiles.GetLocal(id)
-	if err != nil {
-		t.Fatalf("GetLocal(%s): %v", id, err)
-	}
-	return model.NewConfig(profile)
+	return model.NewConfig(getShippedProfile(t, id))
 }
 
-func getShippedProfiles(t *testing.T) *model.Profiles {
+func getShippedProfile(t *testing.T, id string) model.Profile {
 	t.Helper()
-	table, err := model.GetShippedProfiles()
-	if err != nil {
-		t.Fatalf("GetShippedProfiles: %v", err)
+	for _, p := range getShippedProfiles() {
+		if p.ID == id {
+			return p
+		}
 	}
-	return table
+	t.Fatalf("no shipped profile of %s", id)
+	return model.Profile{}
+}
+
+func getShippedProfiles() []model.Profile {
+	return []model.Profile{
+		{
+			ID: model.DefaultModel, Title: "E5 small", Tier: "default, CPU", SizeMB: 118, Dimensions: 384, MaxTokens: 512, Pooling: model.PoolMean,
+			QueryPrefix: "query: ", DocumentPrefix: "passage: ", OnnxFile: "onnx/model_quantized.onnx", FloorHint: 0.81, Tokenizer: model.TokenizerUnigram,
+			Dependencies: map[string]string{"onnx/model_quantized.onnx": "e5-small-graph", model.TokenizerFile: "e5-small-tokenizer"},
+		},
+		{
+			ID: "onnx-community/harrier-oss-v1-270m-ONNX", Title: "Harrier 270M", Tier: "better", SizeMB: 344, Dimensions: 640, MaxTokens: 32768, Pooling: model.PoolOutput,
+			QueryPrefix: "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery: ", OnnxFile: "onnx/model_quantized.onnx", Tokenizer: model.TokenizerBPE,
+			Dependencies: map[string]string{
+				"onnx/model_quantized.onnx": "harrier-270m-graph", "onnx/model_quantized.onnx_data": "harrier-270m-graph-data", model.TokenizerFile: "harrier-270m-tokenizer",
+			},
+		},
+		{
+			ID: "Xenova/bge-m3", Aliases: []string{"bge-m3", "bge-m3-int8"}, Title: "BGE-M3", Tier: "large", SizeMB: 569, Dimensions: 1024, MaxTokens: 8192, Pooling: model.PoolCLS,
+			OnnxFile: "onnx/model_int8.onnx", FloorHint: 0.3, Tokenizer: model.TokenizerUnigram,
+			Dependencies: map[string]string{"onnx/model_int8.onnx": "bge-m3-graph", model.TokenizerFile: "bge-m3-tokenizer"},
+		},
+	}
 }
