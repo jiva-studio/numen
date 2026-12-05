@@ -224,7 +224,7 @@ func TestLayerRule_RefusesForbiddenEdges(t *testing.T) {
 		{"internal/adapterlib/wire", "adapter/window/editor", true},
 		{"internal/adapterlib/wire", "container", true},
 		{"internal/adapterlib/wire", "internal/adapter/trash", true},
-		{"internal/adapterlib/wire", "usecase/note", false},
+		{"internal/adapterlib/wire/pageserve", "usecase/note", false},
 		{"internal/adapterlib/onnxruntime", "usecase/note", true},
 		{"internal/adapterlib/onnxruntime", "internal/adapter/filesystem", true},
 		{"internal/adapterlib/onnxruntime", "port", false},
