@@ -92,7 +92,7 @@ func WaitUntil(t *testing.T, what string, condition func() bool) {
 }
 
 const (
-	helperProcessEnv = "NUMEN_TEST_HELPER_PROCESS"
+	helperProcessEnv = "NUMEN_WIRE_HELPER_PROCESS"
 	idleMode         = "idle"
 	readMode         = "read"
 )
