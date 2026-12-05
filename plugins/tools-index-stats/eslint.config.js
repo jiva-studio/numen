@@ -335,7 +335,13 @@ export default [
       'numen/vue-script-sections': 'error',
       'numen/handler-naming': 'error',
       'numen/max-script-lines': ['error', { max: 100 }],
+      'numen/no-literal-text': 'error',
     },
+  },
+  {
+    files: ['**/fixtures/**/*.vue'],
+    plugins: { numen },
+    rules: { 'numen/no-literal-text': 'off' },
   },
   {
     files: ['**/*.test.ts'],
