@@ -55,12 +55,7 @@ function onOpenIdentity(): void {
       :icon="UserRound"
       :title="view.loadFailure.text"
     >
-      <Button
-        v-if="props.openIdentity !== undefined"
-        variant="ghost"
-        size="small"
-        @click="onOpenIdentity"
-      >
+      <Button v-if="props.openIdentity !== undefined" @click="onOpenIdentity">
         {{ words.createIdentity }}
       </Button>
     </EmptyBlock>

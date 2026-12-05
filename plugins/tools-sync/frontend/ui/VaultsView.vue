@@ -130,12 +130,7 @@ function report(failure: unknown): void {
         {{ error }}
       </p>
       <EmptyBlock v-if="warning !== ''" :icon="UserRound" :title="warning">
-        <Button
-          v-if="props.openIdentity !== undefined"
-          variant="ghost"
-          size="small"
-          @click="onOpenIdentity"
-        >
+        <Button v-if="props.openIdentity !== undefined" @click="onOpenIdentity">
           {{ words.createIdentity }}
         </Button>
       </EmptyBlock>
