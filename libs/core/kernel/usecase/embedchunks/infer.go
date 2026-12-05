@@ -143,15 +143,16 @@ type extractor struct {
 	files     vaultport.VaultReader
 	texts     textport.Texts
 	path      string
+	from      string
 	text      string
 	isIndexed bool
 }
 
 func (e *extractor) readText(ctx context.Context, path, from string) (string, bool, error) {
-	if e.path == path {
+	if e.path == path && e.from == from {
 		return e.text, e.isIndexed, nil
 	}
-	e.path, e.text, e.isIndexed = path, "", false
+	e.path, e.from, e.text, e.isIndexed = path, from, "", false
 
 	read, err := e.read(ctx, path, from)
 	switch {

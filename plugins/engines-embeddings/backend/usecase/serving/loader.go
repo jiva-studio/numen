@@ -30,10 +30,12 @@ type modelLoader[S any] struct {
 // modelLoad is one load of the model, which runs on its own goroutine so that a download holds no lock
 // a call of the host takes.
 type modelLoad struct {
-	ready  chan struct{}
-	cancel context.CancelFunc
-	emb    ports.Embedder
-	err    error
+	ready     chan struct{}
+	cancel    context.CancelFunc
+	emb       ports.Embedder
+	err       error
+	isAwaited bool
+	late      ports.Embedder
 }
 
 // errSuperseded ends an opening whose model the settings changed while it ran.
@@ -79,7 +81,7 @@ func (l *modelLoader[S]) wait(ctx context.Context, start func() S) (ports.Embedd
 func (l *modelLoader[S]) begin(caller context.Context, start S) *modelLoad {
 	// The load outlives the call that started it, and ends with the settings or the plugin.
 	ctx, cancel := context.WithCancel(context.WithoutCancel(caller))
-	op := &modelLoad{ready: make(chan struct{}), cancel: cancel, emb: nil, err: nil}
+	op := &modelLoad{ready: make(chan struct{}), cancel: cancel, emb: nil, err: nil, isAwaited: false, late: nil}
 	l.opening = op
 	go func() {
 		defer cancel()
@@ -96,7 +98,11 @@ func (l *modelLoader[S]) finish(op *modelLoad, emb ports.Embedder, err error) {
 
 	if l.opening != op {
 		op.err = errSuperseded
-		if err == nil {
+		switch {
+		case err != nil:
+		case op.isAwaited:
+			op.late = emb
+		default:
 			l.closeInBackground(emb)
 		}
 		return
@@ -131,18 +137,31 @@ func (l *modelLoader[S]) IsOpening() bool {
 	return l.opening != nil
 }
 
-// Close ends the load in progress and closes the loaded model, and returns the error of the close.
+// Close ends the load in progress and closes the loaded model, and returns the error of the close. It
+// waits without the lock for the load it ended, since the load takes the lock to finish, and closes the
+// model that load opened late.
 func (l *modelLoader[S]) Close() error {
 	l.lock.Lock()
-	defer l.lock.Unlock()
-
+	op := l.opening
+	if op != nil {
+		op.isAwaited = true
+	}
 	l.retireOpening()
+	var err error
 	if l.embedder != nil {
-		err := l.embedder.Close()
+		err = l.embedder.Close()
 		l.embedder = nil
+	}
+	l.lock.Unlock()
+
+	if op == nil {
 		return err
 	}
-	return nil
+	<-op.ready
+	if op.late != nil {
+		err = errors.Join(err, op.late.Close())
+	}
+	return err
 }
 
 func (l *modelLoader[S]) retireOpening() {

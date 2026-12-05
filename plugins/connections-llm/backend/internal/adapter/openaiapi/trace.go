@@ -106,13 +106,9 @@ func classifyFailure(err error) string {
 }
 
 func truncateBody(body []byte, key string) string {
-	truncated := len(body) > maxLoggedBodyBytes
-	if truncated {
-		body = body[:maxLoggedBodyBytes]
-	}
 	text := redact(string(body), key)
-	if truncated {
-		text += "…"
+	if len(text) > maxLoggedBodyBytes {
+		return text[:maxLoggedBodyBytes] + "…"
 	}
 	return text
 }

@@ -934,3 +934,37 @@ func TestTraceEdgeCasesAndControlDial(t *testing.T) {
 		t.Errorf("controlDial(missing key, public IP) = %v, want nil", err)
 	}
 }
+
+// endlessLine is a body that sends one line without its end, until budget bytes have been read from it.
+type endlessLine struct {
+	prefix string
+	budget int
+	served int
+}
+
+var errReadPastBudget = errors.New("the reader read the whole overlong line")
+
+func (r *endlessLine) Read(p []byte) (int, error) {
+	if r.served >= r.budget {
+		return 0, errReadPastBudget
+	}
+	n := min(len(p), r.budget-r.served)
+	for i := range n {
+		p[i] = 'x'
+	}
+	if r.served == 0 {
+		copy(p[:n], r.prefix)
+	}
+	r.served += n
+	return n, nil
+}
+
+func TestStreamFailsOnAnOverlongLine(t *testing.T) {
+	body := &endlessLine{prefix: "data: ", budget: 2 * maxResponseBytes}
+
+	_, err := readChatStream(t.Context(), bufio.NewReader(body), time.Minute, func(*llm.ChatFrame) error { return nil })
+
+	if body.served >= body.budget || err == nil || errors.Is(err, errReadPastBudget) {
+		t.Fatalf("the stream read %d bytes of one line and returned %v, want a failure before %d bytes", body.served, err, body.budget)
+	}
+}

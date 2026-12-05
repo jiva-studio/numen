@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"strings"
 )
@@ -15,6 +16,11 @@ const serverName = "numen"
 
 // reasonCanceled is the reason of a run whose context ended before its output did.
 const reasonCanceled = "canceled"
+
+// maxLineBytes bounds one line of the output, which is held in memory whole.
+const maxLineBytes = 32 << 20
+
+var errLineTooLong = errors.New("the agent wrote an output line longer than 32 MiB")
 
 // Sink receives what a run reports, in the order the program writes it. A call is reported once when
 // it starts, with no arguments when they are still to arrive, and again once its arguments are whole;
@@ -55,8 +61,8 @@ func (p *streamParser) emit(send func() error) {
 }
 
 // Parse reads the output of the program line by line and hands each report to the sink. It returns the
-// reason the run failed, or none, once the output ends or ctx is done, and the error of the first
-// report the sink refused. A sink that refused a report is handed no other.
+// reason the run failed, or none, once the output ends, a line exceeds maxLineBytes or ctx is done,
+// and the error of the first report the sink refused. A sink that refused a report is handed no other.
 func Parse(ctx context.Context, r io.Reader, sink Sink, opts Options) (string, error) {
 	p := &streamParser{
 		sink: sink, record: opts.Record, expectsVault: opts.ExpectsVault,
@@ -67,12 +73,30 @@ func Parse(ctx context.Context, r io.Reader, sink Sink, opts Options) (string, e
 		if err := ctx.Err(); err != nil {
 			return reasonCanceled, p.sendErr
 		}
-		line, err := scanner.ReadString('\n')
+		line, err := readLine(scanner)
+		if errors.Is(err, errLineTooLong) {
+			p.setReason(err.Error())
+			return p.reason, p.sendErr
+		}
 		if content := strings.TrimSpace(line); content != "" {
 			p.parseLine(content)
 		}
 		if err != nil {
 			return p.reason, p.sendErr
+		}
+	}
+}
+
+func readLine(reader *bufio.Reader) (string, error) {
+	var line []byte
+	for {
+		piece, err := reader.ReadSlice('\n')
+		if len(line)+len(piece) > maxLineBytes {
+			return "", errLineTooLong
+		}
+		line = append(line, piece...)
+		if !errors.Is(err, bufio.ErrBufferFull) {
+			return string(line), err
 		}
 	}
 }

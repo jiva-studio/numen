@@ -219,6 +219,7 @@ func (r *Runner) runProgram(
 	var closeErr error
 	select {
 	case result = <-results:
+		closeErr = proc.Output().Close()
 	case <-ctx.Done():
 		closeErr = proc.Output().Close()
 		result = <-results
