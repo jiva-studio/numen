@@ -3,33 +3,26 @@
  * core holds them. A license key goes to the core once and is not kept here.
  */
 import { shallowRef } from 'vue'
-import { createRequestGuard } from '@numen/ui'
 import type { Result } from '@numen/result'
 import { formatError } from '@/shared/api/errors'
 import type { MessageWriter } from '@/shared/model/notices/messages'
+import { createRemoteCalls } from '@/shared/model/remote/createRemoteCalls'
 import type { LicenseApi } from '../api/licenses'
 import type { LicenseFailure, LicenseInfo } from '../lib/types'
 import { LICENSE_WORDS } from '../words'
 
 export function createLicenseStore(api: LicenseApi, notify: MessageWriter) {
   const licenses = shallowRef<readonly LicenseInfo[]>([])
-  const guard = createRequestGuard()
+  const remote = createRemoteCalls<LicenseFailure>(LICENSE_WORDS, notify)
 
-  /**
-   * Reads the declared licenses and their state again. A failed read keeps what the store held;
-   * the answer to a read started before another is dropped.
-   */
+  /** Reads the declared licenses again. A failed read keeps what the store held. */
   const load = async (): Promise<void> => {
-    const mine = guard.acquireRequest()
-    try {
-      const readLicenses = await api.listLicenses()
-      if (!mine.isCurrent) return
-      licenses.value = readLicenses
-      notify('')
-    } catch (caughtError) {
-      if (!mine.isCurrent) return
-      notify(`${LICENSE_WORDS.loadFailed} ${formatError(caughtError)}`, 'error')
-    }
+    await remote.load(
+      () => api.listLicenses(),
+      (read) => {
+        licenses.value = read
+      },
+    )
   }
 
   const replaceOne = (updated: LicenseInfo): void => {
@@ -42,20 +35,9 @@ export function createLicenseStore(api: LicenseApi, notify: MessageWriter) {
     licenses.value = existing.map((one, at) => (at === index ? updated : one))
   }
 
-  const run = async (
+  const run = (
     operation: () => Promise<Result<LicenseInfo, LicenseFailure>>,
-  ): Promise<Result<LicenseInfo, string>> => {
-    try {
-      const answer = await operation()
-      if (!answer.ok) {
-        return { ok: false, error: LICENSE_WORDS.describeFailure(answer.error) }
-      }
-      replaceOne(answer.value)
-      return { ok: true, value: answer.value }
-    } catch (caughtError) {
-      return { ok: false, error: formatError(caughtError) }
-    }
-  }
+  ): Promise<Result<LicenseInfo, string>> => remote.run(operation, { onValue: replaceOne })
 
   /** Follows the stream of license updates until `signal` is aborted. */
   const watch = async (signal: AbortSignal): Promise<void> => {
