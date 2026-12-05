@@ -243,9 +243,6 @@ func (w *workerPool) closePoolLocked() {
 	}
 }
 
-// setWorkers sets the most workers the pool runs and how many returned workers it keeps alive. A
-// pool that runs keeps its size while a document is open on it: it is closed once none is, and the
-// next document starts a pool of the new size.
 func (w *workerPool) setWorkers(workers, idle int) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -265,8 +262,6 @@ func (w *workerPool) setWorkers(workers, idle int) {
 	w.closePoolLocked()
 }
 
-// close closes the pool and every worker in it, whether or not a document is open on it. A later
-// document starts a new pool.
 func (w *workerPool) close() error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -400,14 +395,12 @@ func (d *document) readText(index int) string {
 	return page.Text
 }
 
-// getWorkers is the worker count the pool starts with, or has started with.
 func (w *workerPool) getWorkers() int {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return w.getPoolSize()
 }
 
-// warm starts the pool and keeps at least one worker ready to serve requests.
 func (w *workerPool) warm() {
 	w.mu.Lock()
 	if w.isWarmed {
