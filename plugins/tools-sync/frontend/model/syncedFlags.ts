@@ -18,14 +18,27 @@ export interface SyncedFlags {
  * Keeps the flag `isSynced` of every vault of the window true while the vault is connected to a synced vault,
  * which the conditions of the menus read as `vault.flags.md.numen.tools.sync.isSynced`. Where the list of the
  * synced vaults cannot be read, as before sign-in, no vault is synced.
+ *
+ * It also tells when this device gains or loses its identity, for the files the window lists as kept in the cloud
+ * are listed so only while the identity is there.
  */
 export function createSyncedFlags(deps: {
-  readonly client: Pick<VaultsClient, 'listVaults'>
+  readonly client: Pick<VaultsClient, 'listVaults' | 'getStatus'>
   readonly flags: VaultFlagsHost
   readonly getVaultIds: () => readonly string[]
+  readonly onIdentityChange: () => void
   readonly refreshEveryMs?: number
 }): SyncedFlags {
   let timer: ReturnType<typeof setInterval> | undefined
+  let hasIdentity: boolean | undefined
+
+  const readHasIdentity = async (): Promise<boolean> => {
+    try {
+      return (await deps.client.getStatus()).hasIdentity
+    } catch {
+      return false
+    }
+  }
 
   const refresh = async (): Promise<void> => {
     const connected = new Set<string>()
@@ -37,6 +50,10 @@ export function createSyncedFlags(deps: {
       connected.clear()
     }
     for (const id of deps.getVaultIds()) deps.flags.setFlag(id, SYNCED_FLAG, connected.has(id))
+    const found = await readHasIdentity()
+    if (found === hasIdentity) return
+    hasIdentity = found
+    deps.onIdentityChange()
   }
 
   return {

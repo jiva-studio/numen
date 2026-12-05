@@ -16,14 +16,25 @@ const vault = (id: string, state: Listed['state']): Listed => ({
   ...NO_TRANSFER,
 })
 
-const setup = (listVaults: VaultsClient['listVaults']) => {
+const status = (hasIdentity: boolean): Awaited<ReturnType<VaultsClient['getStatus']>> => ({
+  hasIdentity,
+  isReachable: hasIdentity,
+  items: [],
+})
+
+const setup = (
+  listVaults: VaultsClient['listVaults'],
+  getStatus: VaultsClient['getStatus'] = () => Promise.resolve(status(true)),
+) => {
   const set = vi.fn<(vaultId: string, key: string, value: boolean) => void>()
+  const onIdentityChange = vi.fn<() => void>()
   const synced = createSyncedFlags({
-    client: { listVaults },
+    client: { listVaults, getStatus },
     flags: { setFlag: set },
     getVaultIds: () => ['sea', 'hill', 'lake'],
+    onIdentityChange,
   })
-  return { set, synced }
+  return { set, synced, onIdentityChange }
 }
 
 describe('the isSynced flag of the vaults', () => {
@@ -75,9 +86,10 @@ describe('the isSynced flag of the vaults', () => {
       )
       const setFlag = vi.fn()
       const synced = createSyncedFlags({
-        client: { listVaults },
+        client: { listVaults, getStatus: () => Promise.resolve(status(true)) },
         flags: { setFlag },
         getVaultIds: () => ['sea'],
+        onIdentityChange: () => undefined,
         refreshEveryMs: 1000,
       })
 
@@ -94,5 +106,43 @@ describe('the isSynced flag of the vaults', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('the change of the identity of this device', () => {
+  const noVaults: VaultsClient['listVaults'] = () => Promise.resolve({ vaults: [] })
+
+  it('is told once the first refresh knows whether the device has an identity', async () => {
+    const { synced, onIdentityChange } = setup(noVaults)
+
+    await synced.refresh()
+    await synced.refresh()
+
+    expect(onIdentityChange).toHaveBeenCalledTimes(1)
+  })
+
+  it('is told when the identity is deleted, and again when one is made', async () => {
+    let hasIdentity = true
+    const { synced, onIdentityChange } = setup(noVaults, () => Promise.resolve(status(hasIdentity)))
+    await synced.refresh()
+    onIdentityChange.mockClear()
+
+    hasIdentity = false
+    await synced.refresh()
+    expect(onIdentityChange).toHaveBeenCalledTimes(1)
+
+    hasIdentity = true
+    await synced.refresh()
+    expect(onIdentityChange).toHaveBeenCalledTimes(2)
+  })
+
+  it('counts a status that cannot be read as no identity', async () => {
+    const { synced, onIdentityChange } = setup(noVaults, () => Promise.reject(new Error('stopped')))
+    await synced.refresh()
+    onIdentityChange.mockClear()
+
+    await synced.refresh()
+
+    expect(onIdentityChange).not.toHaveBeenCalled()
   })
 })

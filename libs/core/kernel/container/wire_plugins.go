@@ -56,9 +56,15 @@ type pluginResolver interface {
 	ResolveNoteProfile(noteType domain.NoteType) (domain.NoteProfile, bool)
 }
 
+// pluginServing says whether a plugin can be called now.
+type pluginServing interface {
+	CanServe(pluginID string) bool
+}
+
 // pluginRuntime is what runs, finds and addresses the plugins.
 type pluginRuntime struct {
 	bridge.Activator
+	Serving pluginServing
 	pluginRetrier
 	Listing   installedPlugins
 	Resolver  pluginResolver
@@ -141,6 +147,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 	exec := &PluginExecution{
 		Runtime: pluginRuntime{
 			Activator:          management.Activation,
+			Serving:            management.Activation,
 			pluginRetrier:      management.Retry,
 			Listing:            management.Registry,
 			Resolver:           management.Registry,
