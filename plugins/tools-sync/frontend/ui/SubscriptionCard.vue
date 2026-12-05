@@ -85,19 +85,16 @@ watch(
   { flush: 'sync' },
 )
 
+watch(isStart, (isShown) => {
+  if (isShown) return
+  isChoosingPlan.value = false
+  isLinkingKey.value = false
+})
+
 /* -------------------------------- Handlers -------------------------------- */
 function onBuy(offer: PlanOffer): void {
   isChoosingPlan.value = false
   startPurchase(offer.id).catch(onFailure)
-}
-
-async function onLinkKeyInDialog(): Promise<void> {
-  try {
-    await submitKey()
-    if (keyProblem.value === '') isLinkingKey.value = false
-  } catch (failure: unknown) {
-    onFailure(failure)
-  }
 }
 
 function onOpenKeyDocs(): void {
@@ -335,7 +332,7 @@ function onFailure(failure: unknown): void {
       v-model="typedKey"
       :problem="keyProblem"
       :is-linking="isLinking"
-      @link="onLinkKeyInDialog"
+      @link="onLinkKey"
       @open-docs="onOpenKeyDocs"
       @cancel="isLinkingKey = false"
     />
