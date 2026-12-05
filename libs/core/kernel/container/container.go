@@ -209,7 +209,7 @@ func buildVaultSearch(c Config, exec *PluginExecution, prefs *PluginPreferences,
 	exec = getPluginExecution(exec)
 	settings := createSettingsWiring(c, exec, prefs, res)
 	base := vaultwiring.OpenAccess(getVaultLocations(c.Paths), GetClock(res), res.vault.locks, res.vault.watches, texts)
-	base.Readers, base.AbsentFiles = vaultabsent.Wrap(base.Readers, res.absentFiles), res.absentFiles
+	base.Readers, base.AbsentFiles = vaultabsent.Wrap(base.Readers, res.absentFiles, exec.Runtime.Resolver.CanServe), res.absentFiles
 	plan := vaultwiring.IndexPlan{
 		ChunkPolicy:        vaultwiring.ChunkPolicy{Chunks: res.Chunks, Profiles: exec.Runtime.Resolver},
 		ShouldRebuildIndex: c.ShouldRebuildIndex,

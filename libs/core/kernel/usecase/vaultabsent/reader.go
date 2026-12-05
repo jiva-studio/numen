@@ -16,11 +16,29 @@ import (
 )
 
 // reader is one vault's inner reader with the entries of its registry. A file present in the vault
-// wins over the entry of the same path.
+// wins over the entry of the same path. An entry whose provider isServed says cannot serve it is not shown:
+// nothing could fill it.
 type reader struct {
-	inner  vaultport.VaultReader
-	absent vaultport.AbsentFiles
-	vault  domain.Vault
+	inner    vaultport.VaultReader
+	absent   vaultport.AbsentFiles
+	vault    domain.Vault
+	isServed func(provider string) bool
+}
+
+func (r reader) listServed(ctx context.Context) ([]vault.AbsentFile, error) {
+	entries, err := r.absent.ListAbsentFiles(ctx, r.vault)
+	if err != nil || r.isServed == nil {
+		return entries, err
+	}
+	return slices.DeleteFunc(entries, func(entry vault.AbsentFile) bool { return !r.isServed(entry.Provider) }), nil
+}
+
+func (r reader) getServed(ctx context.Context, path string) (vault.AbsentFile, bool, error) {
+	entry, isListed, err := r.absent.GetAbsentFile(ctx, r.vault, path)
+	if err != nil || !isListed || r.isServed == nil {
+		return entry, isListed, err
+	}
+	return entry, r.isServed(entry.Provider), nil
 }
 
 func (r reader) WalkFiles(ctx context.Context, fn func(domain.FileStat) error) error {
@@ -32,7 +50,7 @@ func (r reader) WalkFiles(ctx context.Context, fn func(domain.FileStat) error) e
 	if err != nil {
 		return err
 	}
-	entries, err := r.absent.ListAbsentFiles(ctx, r.vault)
+	entries, err := r.listServed(ctx)
 	if err != nil {
 		return err
 	}
@@ -53,7 +71,7 @@ func (r reader) List(ctx context.Context, folder string) ([]domain.Entry, error)
 	if err != nil && !isMissing {
 		return nil, err
 	}
-	absent, err := r.absent.ListAbsentFiles(ctx, r.vault)
+	absent, err := r.listServed(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -85,7 +103,7 @@ func (r reader) StatFile(ctx context.Context, path string) (domain.FileStat, err
 	if !errors.Is(err, edit.ErrNotExist) {
 		return stat, err
 	}
-	entry, isListed, lookupErr := r.absent.GetAbsentFile(ctx, r.vault, path)
+	entry, isListed, lookupErr := r.getServed(ctx, path)
 	if lookupErr != nil {
 		return domain.FileStat{}, lookupErr
 	}

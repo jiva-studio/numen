@@ -111,7 +111,6 @@ func openWindowPlugins(
 		Triggers:  getTriggerSource(install, exec, settingsDeps, vaultDeps, db.FrontmatterChanges()),
 		StartFeed: getFeedStart(exec, settingsDeps, vaultDeps, db), Kinds: newTabKinds(exec, settingsDeps, vaultDeps, db),
 		Files:           filebridge.NewProvider(exec.Runtime.Activator, exec.Runtime.Resolver),
-		CanServe:        exec.Runtime.Resolver.CanServe,
 		RemoteVaults:    vaultbridge.NewProvider(exec.Runtime.Activator, exec.Runtime.Resolver),
 		NewVaultsFolder: settingsadapter.NewNewVaultsFolderReader(func() (settingsadapter.File, error) { return settingswiring.CreateSettings(settingsDeps) }, settingsDeps.HandleError),
 		ReaderTypes:     exec.Runtime.Manifests,
