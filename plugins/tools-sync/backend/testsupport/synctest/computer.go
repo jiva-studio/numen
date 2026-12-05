@@ -344,9 +344,7 @@ func (c *Computer) SyncDeps() assembly.Deps {
 	catalogSide, shares, revisions := cloud.NewCatalog(c.Cloud, c.Cloud), cloud.NewShares(c.Cloud, c.Cloud), cloud.NewRevisions(c.Cloud)
 	return assembly.Deps{
 		Catalogs: groups.Catalogs{
-			Log: cataloglog.Deps{
-				Catalog: catalogSide, Format: cloud.CatalogFormat{}, Bodies: syncformat.NewCatalogBodies(), Chain: c.Cloud, Crypto: c.Account, Identity: c.Account, Journals: c.State,
-			},
+			Log:  cataloglog.Deps{Catalog: catalogSide, Format: cloud.CatalogFormat{}, Bodies: syncformat.NewCatalogBodies(), Chain: c.Cloud, Crypto: c.Account, Identity: c.Account, Journals: c.State},
 			Host: c.Host, Links: c.State, Cloud: catalogSide, Challenges: c.Sessions, Forget: c.State, Health: c.NewHealth(), Random: rand.Reader, Locker: c.State, Vaults: c.Vaults,
 		},
 		VaultList: groups.VaultList{
