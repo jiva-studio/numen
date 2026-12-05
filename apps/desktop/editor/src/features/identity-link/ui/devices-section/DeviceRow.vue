@@ -58,11 +58,7 @@ function onChoose(): void {
     :aria-haspopup="hasMenu ? 'menu' : undefined"
     @contextmenu="onContextMenu"
   >
-    <NavigationRow
-      is-static
-      :name="device.name"
-      :detail="words.deviceLinked(date)"
-    >
+    <NavigationRow is-static :name="device.name" :detail="words.deviceLinked(date)">
       <template #name-suffix>
         <span v-if="device.isThis" class="settings-badge">{{ words.deviceThis }}</span>
       </template>
