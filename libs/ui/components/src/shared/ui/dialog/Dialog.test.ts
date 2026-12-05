@@ -8,7 +8,12 @@ import { provideDialogHost } from './host'
 const mountDialog = (props: Record<string, unknown> = {}) =>
   mount(Dialog, {
     attachTo: document.body,
-    props: { label: 'Restore identity', closeLabel: 'Close', hint: 'Enter the words.', ...props },
+    props: {
+      label: 'Restore identity',
+      closeLabel: 'Close',
+      hint: 'Enter the words.',
+      ...props,
+    },
     slots: {
       default: '<input aria-label="Words" />',
       actions: '<button type="button">Cancel</button><button type="submit">Go</button>',
@@ -177,7 +182,10 @@ describe('Dialog accessibility', () => {
   })
 
   it('focuses the panel when it has no control', () => {
-    const dialog = mount(Dialog, { attachTo: document.body, props: { label: 'Done', closeLabel: 'Close' } })
+    const dialog = mount(Dialog, {
+      attachTo: document.body,
+      props: { label: 'Done', closeLabel: 'Close' },
+    })
     expect(document.activeElement).toBe(getBody().get('[role="dialog"]').element)
     dialog.unmount()
   })
