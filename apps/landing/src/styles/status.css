@@ -1,6 +1,50 @@
 /* ------------------------------ Status page ------------------------------- */
+body:has(.st-body) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
 .st-body {
-  padding: 2.5rem 0 4.5rem;
+  flex: 1;
+  padding: 3rem 0 4.5rem;
+}
+
+.st-head {
+  margin-bottom: 2.25rem;
+}
+
+.st-head:not([data-tone]),
+.st-grid:not([data-loaded]) .chip {
+  visibility: hidden;
+}
+
+.st-headline {
+  margin: 0;
+  color: var(--ink);
+  font-size: clamp(2rem, 4vw, 3rem);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+}
+
+.st-headline em {
+  color: var(--muted);
+  font-style: normal;
+}
+
+.st-head[data-tone='up'] .st-headline em {
+  color: var(--pass);
+}
+
+.st-head[data-tone='down'] .st-headline em {
+  color: var(--rust);
+}
+
+.st-updated {
+  margin: 0.75rem 0 0;
+  color: var(--muted);
+  font-size: 1rem;
 }
 
 .st-wrap {
@@ -107,9 +151,87 @@
   font-weight: 700;
 }
 
+.st-incidents {
+  margin-top: 3rem;
+}
+
+.st-incidents__title {
+  margin: 0 0 1rem;
+  color: var(--ink);
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.st-incidents__list {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.5rem;
+  background: var(--card-bg);
+  box-shadow: var(--offset-shadow);
+  list-style: none;
+}
+
+.st-incident {
+  display: grid;
+  grid-template-columns: 7rem 1fr auto;
+  gap: 0.25rem 1.25rem;
+  align-items: baseline;
+  padding: 0.9rem 1.25rem;
+  border-top: 1px solid var(--border);
+  color: var(--ink);
+  font-size: 0.9rem;
+}
+
+.st-incident:first-child {
+  border-top: 0;
+}
+
+.st-incident--ongoing {
+  background: color-mix(in srgb, var(--rust) 10%, var(--card-bg));
+}
+
+.st-incident--note {
+  display: block;
+  color: var(--muted);
+}
+
+.st-incident__name {
+  font-weight: 800;
+}
+
+.st-incident__what {
+  color: var(--muted);
+}
+
+.st-incident__when {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.st-incident--ongoing .st-incident__what {
+  color: var(--rust);
+  font-weight: 700;
+}
+
 @media (max-width: 56rem) {
   .st-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 40rem) {
+  .st-incident {
+    grid-template-columns: 1fr auto;
+  }
+
+  .st-incident__what {
+    grid-column: 1 / -1;
+    grid-row: 2;
   }
 }
 

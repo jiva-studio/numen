@@ -15,6 +15,7 @@ import (
 type Deps struct {
 	Catalog  ports.CatalogAccess
 	Format   vaultlink.CatalogFormat
+	Bodies   ports.CatalogBodies
 	Chain    ports.Chain
 	Crypto   ports.Crypto
 	Identity ports.Identity
@@ -98,5 +99,5 @@ func (l *Log) OpenBody(ctx context.Context, entry *vaultlink.CatalogEntry) (vaul
 	if err != nil {
 		return vaultlink.CatalogBody{}, fmt.Errorf("open the body of catalog entry %d: %w", entry.Version, err)
 	}
-	return vaultlink.ParseCatalogBody(plain)
+	return l.deps.Bodies.ParseCatalogBody(plain)
 }

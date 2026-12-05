@@ -63,3 +63,16 @@ type linkRecord struct {
 	Fingerprint string `json:"i"`
 	ExpiresAt   int64  `json:"e"`
 }
+
+type vaultKeyRecord struct {
+	Epoch uint32 `json:"epoch"`
+	Key   []byte `json:"key"`
+}
+
+type catalogBodyRecord struct {
+	LocalID string           `json:"localId"`
+	Name    string           `json:"name"`
+	Key     []byte           `json:"key"`
+	Keys    []vaultKeyRecord `json:"keys"`
+	Removed bool             `json:"removed,omitempty"`
+}
