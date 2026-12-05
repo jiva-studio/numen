@@ -48,12 +48,14 @@ type installedPlugins interface {
 	ListPlugins() []manifest.DiscoveredPlugin
 }
 
-// pluginResolver supplies the plugin lookups used during host assembly.
+// pluginResolver supplies the plugin lookups used during host assembly and the answer whether a call to a plugin starts
+// its process.
 type pluginResolver interface {
 	servicebridge.ServiceResolver
 	sourcebridge.CapabilityResolver
 	pluginmanifest.PluginLookup
 	ResolveNoteProfile(noteType domain.NoteType) (domain.NoteProfile, bool)
+	CanServe(pluginID string) bool
 }
 
 // pluginRuntime is what runs, finds and addresses the plugins.
@@ -143,7 +145,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 			Activator:          management.Activation,
 			pluginRetrier:      management.Retry,
 			Listing:            management.Registry,
-			Resolver:           management.Registry,
+			Resolver:           plugin.NewServingLookups(management.Registry, management.Requirements),
 			Manifests:          pluginmanifest.Open(management.Registry, management.Registry, roles.Failures),
 			pluginEventEmitter: management.Events,
 			pluginBinding:      plugin.NewBinding(management.Teardown, management.Mode),
