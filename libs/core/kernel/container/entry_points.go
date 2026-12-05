@@ -32,7 +32,7 @@ func (c Config) OpenEditor(
 	if err != nil {
 		return nil, err
 	}
-	return c.openWindow(exec, prefs, endpoints, res, ctx, newWindowStartup(opening, ports, db, true))
+	return c.openWindow(exec, prefs, endpoints, res, ctx, newWindowStartup(opening, ports, db, windowwiring.GetEditorProfile()))
 }
 
 func (c Config) openRegistryIndex(res *Resources, ctx context.Context) (vaultregistry.Ports, *vaultwiring.Index, error) {
@@ -52,7 +52,7 @@ func connectWindow(
 	opened *windowwiring.Routes,
 	startup windowwiring.Startup,
 ) (*editor.Installation, error) {
-	if !startup.IsEditor {
+	if !startup.Profile.HasPluginVault {
 		return opened.Installation, nil
 	}
 	state := opened.Session

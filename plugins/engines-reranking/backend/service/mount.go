@@ -25,7 +25,7 @@ func newScorerOpener(library *onnx.Library, fetch engine.Fetch, queue host.Infer
 		if err != nil {
 			return nil, err
 		}
-		return activeScorer{Scorer: scorer, release: sessions.Track(ctx, map[string]string{"Reranking": string(scorer.Provider)})}, nil
+		return activeScorer{Scorer: scorer, release: sessions.Track(ctx, map[string]string{"Reranking": onnx.GetProviderTitle(scorer.Provider)})}, nil
 	}
 }
 

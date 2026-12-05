@@ -37,7 +37,7 @@ func newLocalModelOpener(library *onnx.Library, fetch engine.Fetch, queue host.I
 			return nil, err
 		}
 		// gomutants:disable-next-line RETURN_ZERO reason="production opener wraps engine.Open with native ONNX runtime"
-		return activeEmbedder{Embedder: emb, release: sessions.Track(ctx, map[string]string{"Embeddings": string(emb.Provider)})}, nil
+		return activeEmbedder{Embedder: emb, release: sessions.Track(ctx, map[string]string{"Embeddings": onnx.GetProviderTitle(emb.Provider)})}, nil
 	}
 }
 

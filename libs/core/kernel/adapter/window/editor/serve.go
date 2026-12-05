@@ -82,10 +82,31 @@ func WithThemes(themes numenv1connect.ThemeServiceHandler) Option {
 	return func(o *Installation) { o.pages.themes = themes }
 }
 
+// PluginDirs finds the folder of a plugin: the files of an enabled plugin are served on its route, and the
+// pictures of any installed plugin, enabled or not, on the route of the pictures.
+type PluginDirs interface {
+	GetEnabledDir(id string) (string, bool)
+	GetInstalledDir(id string) (string, bool)
+}
+
+type funcDirs struct {
+	enabled, installed func(id string) (string, bool)
+}
+
+func (d funcDirs) GetEnabledDir(id string) (string, bool) { return d.enabled(id) }
+
+func (d funcDirs) GetInstalledDir(id string) (string, bool) { return d.installed(id) }
+
+// NewPluginDirs finds the folder of a plugin with two lookups: among the enabled plugins and among all the
+// installed ones.
+func NewPluginDirs(enabled, installed func(id string) (string, bool)) PluginDirs {
+	return funcDirs{enabled: enabled, installed: installed}
+}
+
 // WithPlugins sets where the calls for the services plugins serve are forwarded, and where the files
 // of a plugin are read from.
-func WithPlugins(services PluginServices, dir func(id string) (string, bool)) Option {
-	return func(o *Installation) { o.pages.plugins, o.pages.getPluginDir = services, dir }
+func WithPlugins(services PluginServices, dirs PluginDirs) Option {
+	return func(o *Installation) { o.pages.plugins, o.pages.dirs = services, dirs }
 }
 
 // NewInstallation makes the installation of a window over its state, the lifecycle of what it shows,
