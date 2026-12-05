@@ -1,4 +1,4 @@
-import { computed, ref, shallowRef } from 'vue'
+import { ref, shallowRef } from 'vue'
 import { formatErrorMessage } from '@numen/plugin-sdk'
 import { getText } from '../lib/cues'
 import type { Cue, Recordings } from '../types'
@@ -9,12 +9,20 @@ export interface TranscriptContentOptions {
   readonly recordings: Recordings
   readonly path: string
   readonly isOpen: () => boolean
-  /** Whether the text shows times; a recording whose text has none may be given a text. */
-  readonly hasTimes: () => boolean
   /** Hands the source and the text that were read to whoever plays and edits them. */
   readonly onRead: (source: Source, text: string) => void
   /** Drops what the person wrote and has not saved, before the text is read again. */
   readonly onReplace: () => void
+}
+
+async function fetchRecording(recordings: Recordings, path: string) {
+  const [source, cues, article, isCreatable] = await Promise.all([
+    recordings.getSource(path),
+    recordings.readTranscript(path),
+    recordings.readArticle(path),
+    recordings.canCreateText(path),
+  ])
+  return { source, cues, article, isCreatable }
 }
 
 function createRequestGuard() {
@@ -33,7 +41,7 @@ function createRequestGuard() {
 
 /** What the recording holds on the disk: the cues or the article, whether work runs on it, and what the last read failed on. */
 export function createTranscriptContent(options: TranscriptContentOptions) {
-  const { recordings, path, isOpen, hasTimes, onRead, onReplace } = options
+  const { recordings, path, isOpen, onRead, onReplace } = options
   const cues = shallowRef<readonly Cue[]>([])
   /** Whether the live text has no times, such as an article: it is shown as it is and not edited. */
   const isArticle = ref(false)
@@ -43,31 +51,18 @@ export function createTranscriptContent(options: TranscriptContentOptions) {
   const isLoading = ref(true)
   const error = ref('')
   const isEditable = computed(() => !isWorking.value && !isArticle.value)
-  const isStartable = computed(
-    () =>
-      !isLoading.value &&
-      !isWorking.value &&
-      !hasTimes() &&
-      !isArticle.value &&
-      canCreateText.value,
-  )
   const guard = createRequestGuard()
 
   async function read(): Promise<void> {
     const mine = guard.begin()
     try {
-      const [source, transcriptCues, article, isCreatable] = await Promise.all([
-        recordings.getSource(path),
-        recordings.readTranscript(path),
-        recordings.readArticle(path),
-        recordings.canCreateText(path),
-      ])
+      const found = await fetchRecording(recordings, path)
       if (!mine.isLatest()) return
-      pageUrl.value = source.pageUrl
-      cues.value = transcriptCues
-      isArticle.value = transcriptCues.length === 0 && article !== ''
-      canCreateText.value = isCreatable
-      onRead(source, isArticle.value ? article : getText(transcriptCues))
+      pageUrl.value = found.source.pageUrl
+      cues.value = found.cues
+      isArticle.value = found.cues.length === 0 && found.article !== ''
+      canCreateText.value = found.isCreatable
+      onRead(found.source, isArticle.value ? found.article : getText(found.cues))
       error.value = ''
     } catch (err) {
       if (!mine.isLatest()) return
@@ -119,7 +114,8 @@ export function createTranscriptContent(options: TranscriptContentOptions) {
   }
 
   return {
-    state: { cues, isArticle, pageUrl, canCreateText, isWorking, isLoading, error, isEditable, isStartable },
+    canCreateText,
+    state: { cues, isArticle, pageUrl, isWorking, isLoading, error, isEditable },
     reportFailure,
     setWorking,
     watch,

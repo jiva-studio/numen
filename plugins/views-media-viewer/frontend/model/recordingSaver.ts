@@ -1,3 +1,4 @@
+import { formatErrorMessage } from '@numen/plugin-sdk'
 import { ref } from 'vue'
 import type { RecorderTab } from '../api/saveRecording'
 
@@ -16,7 +17,7 @@ export function createRecordingSaver() {
     savedPath = ''
   }
 
-  async function save(isClosed: () => boolean): Promise<void> {
+  async function write(isClosed: () => boolean): Promise<void> {
     const tab = target
     if (!tab || !audio) throw new Error('The recording tab has no vault')
     if (!savedPath) {
@@ -25,6 +26,16 @@ export function createRecordingSaver() {
       savedPath = result.value
     }
     if (!isClosed()) await tab.open(savedPath)
+  }
+
+  /** Saves the audio once and opens it; gives the words of what went wrong, or an empty text. */
+  async function save(isClosed: () => boolean): Promise<string> {
+    try {
+      await write(isClosed)
+      return ''
+    } catch (error) {
+      return formatErrorMessage(error)
+    }
   }
 
   return {

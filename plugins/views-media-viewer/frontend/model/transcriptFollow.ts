@@ -7,12 +7,17 @@ export interface TranscriptFollowOptions {
   readonly spans: Readonly<Ref<readonly Cue[]>>
   readonly times: Readonly<Ref<readonly string[]>>
   readonly isWorking: Readonly<Ref<boolean>>
+  readonly isLoading: Readonly<Ref<boolean>>
+  readonly isArticle: Readonly<Ref<boolean>>
+  readonly canCreateText: Readonly<Ref<boolean>>
+  readonly hasTimes: () => boolean
   readonly getPosition: () => number
 }
 
-/** The cue the playback is at, whether the view follows it, and what to say while there is no cue to show. */
+/** The cue the playback is at, whether the view follows it, and what to say or offer while there is no cue to show. */
 export function createTranscriptFollow(options: TranscriptFollowOptions) {
-  const { spans, times, isWorking, getPosition } = options
+  const { spans, times, isWorking, isLoading, isArticle, canCreateText, hasTimes, getPosition } =
+    options
   const following = ref(true)
   const current = computed(() => findCueAt(spans.value, getPosition()))
   const note = computed(() => {
@@ -20,7 +25,17 @@ export function createTranscriptFollow(options: TranscriptFollowOptions) {
     return isWorking.value ? WORDS.transcribing : WORDS.silence
   })
 
+  const isStartable = computed(
+    () =>
+      !isLoading.value &&
+      !isWorking.value &&
+      !hasTimes() &&
+      !isArticle.value &&
+      canCreateText.value,
+  )
+
   return {
+    isStartable,
     following,
     current,
     note,

@@ -11,7 +11,7 @@ import { useTranscriptLines } from './lines'
 import { usePlayback } from './playback'
 import { createMediaTypeProbe, player, type MediaTypeProbe } from './player'
 import type { Player } from './mediaPlayer'
-import type { Recordings, TextRange } from '../types'
+import type { Recordings } from '../types'
 
 export type TranscriptState = ReturnType<typeof useTranscript>
 
@@ -38,7 +38,6 @@ export function useTranscript(recordings: Recordings, path: string, how: Transcr
     recordings,
     path,
     isOpen: getOpenState,
-    hasTimes: () => lines.timed.value,
     onRead: (source, text) => {
       playback.source.setSource(source)
       draft.setText(text)
@@ -61,6 +60,10 @@ export function useTranscript(recordings: Recordings, path: string, how: Transcr
     spans: lines.spans,
     times: lines.times,
     isWorking,
+    isLoading: content.state.isLoading,
+    isArticle: content.state.isArticle,
+    canCreateText: content.canCreateText,
+    hasTimes: () => lines.timed.value,
     getPosition: () => playback.progress.now.value,
   })
 
@@ -88,13 +91,7 @@ export function useTranscript(recordings: Recordings, path: string, how: Transcr
     draft,
     lines,
     content: {
-      cues,
-      isArticle: content.state.isArticle,
-      pageUrl: content.state.pageUrl,
-      isWorking,
-      isLoading: content.state.isLoading,
-      isEditable,
-      error,
+      ...content.state,
       firstRead,
       note: follow.note,
       current: follow.current,
@@ -103,7 +100,7 @@ export function useTranscript(recordings: Recordings, path: string, how: Transcr
       setWorking: content.setWorking,
       reload: content.reload,
     },
-    options: { isStartable: content.state.isStartable, start: content.createText },
+    options: { isStartable: follow.isStartable, start: content.createText },
     navigation: seeker,
     lifecycle: { reportFailure: content.reportFailure, close },
   }
