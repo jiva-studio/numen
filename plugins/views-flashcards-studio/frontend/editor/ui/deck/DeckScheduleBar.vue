@@ -5,7 +5,7 @@
 import { computed, ref, useId } from 'vue'
 import { Menu, type Position, measureRect } from '@numen/ui'
 import { ChevronDown } from '@lucide/vue'
-import type { Choice, DeckPreset } from '../../model/deck/useDeckSchedule'
+import type { Choice, DeckPreset } from '../../../lib/tabs'
 import { WORDS as words } from '../../../words'
 
 /* ----------------------------- Props & Emits ------------------------------ */

@@ -69,11 +69,11 @@ func setKeys(doc *markdown.Document, values map[string]any) error {
 	for _, key := range slices.Sorted(maps.Keys(values)) {
 		var err error
 		if value := values[key]; value == nil {
-			err = doc.Remove(key)
+			err = doc.Frontmatter().Remove(key)
 		} else if names, isList := readNames(value); isList {
-			err = doc.SetList(key, names)
+			err = doc.Frontmatter().SetList(key, names)
 		} else {
-			err = doc.SetValue(key, value)
+			err = doc.Frontmatter().SetValue(key, value)
 		}
 		if err != nil {
 			return fmt.Errorf("write %q: %w", key, err)

@@ -157,6 +157,14 @@ type Head struct {
 	IsBlobMissing bool
 }
 
+// ServerHeads is the heads of the files of a vault as the server holds them, by file id, the blob of the head of each
+// live file, and the restore epoch the server answered with.
+type ServerHeads struct {
+	ByFile  map[string]Head
+	Blobs   map[string][]byte
+	EpochID []byte
+}
+
 // Action is what a recovery does with a file. ParentRev is the head the commit goes on top of, or the head to adopt,
 // and empty for Recreate and Keep. ParentVersion is the version of the head the server holds, and 0 where it holds
 // none: the server takes only the version of its head plus one, so a commit or a record of the file continues from it

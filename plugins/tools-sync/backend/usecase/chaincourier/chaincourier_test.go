@@ -14,6 +14,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chainloop"
 )
 
 func newComputer(t *testing.T) (*synctest.Computer, []string) {
@@ -172,8 +173,8 @@ func TestPublish_AcceptsRevokeAfterEarlierRestoreOfSameName(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if chain.IsActiveDevice(target) || len(chain.ListDevices()) != 2 {
-		t.Errorf("the server holds %d active devices and the earlier one is active = %v, want 2 and false", len(chain.ListDevices()), chain.IsActiveDevice(target))
+	if chain.GetRoster().IsActive(target) || len(chain.GetRoster().ListActive()) != 2 {
+		t.Errorf("the server holds %d active devices and the earlier one is active = %v, want 2 and false", len(chain.GetRoster().ListActive()), chain.GetRoster().IsActive(target))
 	}
 }
 
@@ -187,7 +188,7 @@ func TestLoop_ShowsAFailedPublishAndClearsItWhenTheServerIsBack(t *testing.T) {
 	ctx, stop := context.WithCancel(t.Context())
 	defer stop()
 	go func() {
-		if err := chaincourier.NewLoop(current.ChainDeps(), current.Clock).Execute(ctx); err != nil && !errors.Is(err, context.Canceled) {
+		if err := newLoop(current.ChainDeps(), current.Clock).Execute(ctx); err != nil && !errors.Is(err, context.Canceled) {
 			t.Error(err)
 		}
 	}()
@@ -213,7 +214,7 @@ func TestLoop_ClearsTheFailureAnEarlierRunLeftWhenNothingIsPending(t *testing.T)
 	ctx, stop := context.WithCancel(t.Context())
 	defer stop()
 	go func() {
-		if err := chaincourier.NewLoop(current.ChainDeps(), current.Clock).Execute(ctx); err != nil && !errors.Is(err, context.Canceled) {
+		if err := newLoop(current.ChainDeps(), current.Clock).Execute(ctx); err != nil && !errors.Is(err, context.Canceled) {
 			t.Error(err)
 		}
 	}()
@@ -252,12 +253,16 @@ func TestAdopt_RaisesANoticeWhenAnotherDeviceAddedADevice(t *testing.T) {
 	}
 }
 
+func newLoop(deps chaincourier.Deps, clock ports.Clock) *chainloop.Loop {
+	return chainloop.NewLoop(chainloop.Deps{Publish: chaincourier.NewPublish(deps), Adopt: chaincourier.NewAdopt(deps), Clock: clock, Health: deps.Health})
+}
+
 func startLoop(t *testing.T, deps chaincourier.Deps, clock ports.Clock) {
 	t.Helper()
 	ctx, stop := context.WithCancel(t.Context())
 	t.Cleanup(stop)
 	go func() {
-		if err := chaincourier.NewLoop(deps, clock).Execute(ctx); err != nil && !errors.Is(err, context.Canceled) {
+		if err := newLoop(deps, clock).Execute(ctx); err != nil && !errors.Is(err, context.Canceled) {
 			t.Error(err)
 		}
 	}()

@@ -95,17 +95,17 @@ func TestRevokeDevice_RemovesTheDeviceFromTheActiveListAndKeepsItInTheRevokedLis
 	if err := chain.Verify(); err != nil {
 		t.Fatalf("Verify() = %v", err)
 	}
-	active, revoked := chain.ListDevices(), chain.ListRevokedDevices()
+	active, revoked := chain.GetRoster().ListActive(), chain.GetRoster().ListRevoked()
 	if len(active) != 1 || active[0].Name != "Laptop" {
 		t.Errorf("ListDevices() = %+v, want the laptop only", active)
 	}
 	if len(revoked) != 1 || revoked[0].Name != "Phone" {
 		t.Errorf("ListRevokedDevices() = %+v, want the phone", revoked)
 	}
-	if chain.IsActiveDevice(m.second.Public().Sign) || !chain.IsKnownDevice(m.second.Public().Sign) {
+	if chain.GetRoster().IsActive(m.second.Public().Sign) || !chain.GetRoster().IsKnown(m.second.Public().Sign) {
 		t.Error("a revoked device is active or no longer known")
 	}
-	if !chain.IsActiveDevice(m.first.Public().Sign) {
+	if !chain.GetRoster().IsActive(m.first.Public().Sign) {
 		t.Error("the signer is not active")
 	}
 }
@@ -115,7 +115,7 @@ func TestRevokeDevice_DoesNotChangeTheChainItIsCalledOn(t *testing.T) {
 	m := newTeam(t)
 	before := m.chain.Bytes()
 	m.revokeSecond(t)
-	if !bytes.Equal(m.chain.Bytes(), before) || m.chain.Epoch() != 0 {
+	if !bytes.Equal(m.chain.Bytes(), before) || m.chain.GetKeyHistory().Epoch() != 0 {
 		t.Error("RevokeDevice changed the receiver")
 	}
 }
@@ -124,10 +124,10 @@ func TestRevokeDevice_MakesNewKeysForTheNextEpoch(t *testing.T) {
 	t.Parallel()
 	m := newTeam(t)
 	chain, keys := m.revokeSecond(t)
-	if chain.Epoch() != 1 || keys.Epoch() != 1 {
-		t.Errorf("chain epoch = %d, keys epoch = %d, want 1 and 1", chain.Epoch(), keys.Epoch())
+	if chain.GetKeyHistory().Epoch() != 1 || keys.Epoch() != 1 {
+		t.Errorf("chain epoch = %d, keys epoch = %d, want 1 and 1", chain.GetKeyHistory().Epoch(), keys.Epoch())
 	}
-	if keys.BoxPublicKey() == m.keys.BoxPublicKey() || chain.AccountBoxKey() != keys.BoxPublicKey() {
+	if keys.BoxPublicKey() == m.keys.BoxPublicKey() || chain.GetKeyHistory().AccountBoxKey() != keys.BoxPublicKey() {
 		t.Error("the account box key did not change, or the chain does not hold the new one")
 	}
 }
@@ -137,7 +137,7 @@ func TestRevokeDevice_WrapsTheNewKeysForTheRemainingDeviceAndTheRecoveryKeyOnly(
 	m := newTeam(t)
 	chain, keys := m.revokeSecond(t)
 
-	wrapped, ok := chain.GetWrappedFor(m.first.Public().Sign)
+	wrapped, ok := chain.GetKeyHistory().GetWrappedFor(m.first.Public().Sign)
 	if !ok {
 		t.Fatal("the remaining device has no wrapped keys")
 	}
@@ -145,10 +145,10 @@ func TestRevokeDevice_WrapsTheNewKeysForTheRemainingDeviceAndTheRecoveryKeyOnly(
 	if err != nil || opened.BoxPublicKey() != keys.BoxPublicKey() {
 		t.Errorf("the remaining device cannot open the new keys: %v", err)
 	}
-	if _, ok := chain.GetWrappedFor(m.second.Public().Sign); ok {
+	if _, ok := chain.GetKeyHistory().GetWrappedFor(m.second.Public().Sign); ok {
 		t.Error("the revoked device has wrapped keys of the new epoch")
 	}
-	recovered, err := m.recovery.UnwrapAccountKeys(chain.WrappedForRecovery())
+	recovered, err := m.recovery.UnwrapAccountKeys(chain.GetKeyHistory().WrappedForRecovery())
 	if err != nil || recovered.BoxPublicKey() != keys.BoxPublicKey() {
 		t.Errorf("the recovery key does not open the latest keys: %v", err)
 	}
@@ -162,7 +162,7 @@ func TestRevokeDevice_RoundTripsThroughBytes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ParseChain() = %v", err)
 	}
-	if !bytes.Equal(parsed.Bytes(), chain.Bytes()) || parsed.Epoch() != 1 || len(parsed.ListRevokedDevices()) != 1 {
+	if !bytes.Equal(parsed.Bytes(), chain.Bytes()) || parsed.GetKeyHistory().Epoch() != 1 || len(parsed.GetRoster().ListRevoked()) != 1 {
 		t.Error("the parsed chain differs from the revoked chain")
 	}
 }
@@ -192,7 +192,7 @@ func TestRevokeDevice_AcceptsTheRecoveryKeyAsSigner(t *testing.T) {
 	t.Parallel()
 	m := newTeam(t)
 	chain, _, err := m.chain.RevokeDevice(m.recovery, m.keys, m.second.Public().Sign, nil, rand.Reader, epoch().Add(10*time.Hour))
-	if err != nil || len(chain.ListDevices()) != 1 {
+	if err != nil || len(chain.GetRoster().ListActive()) != 1 {
 		t.Errorf("revoke by the recovery key: %v", err)
 	}
 }
@@ -255,10 +255,10 @@ func TestChain_CountsEpochsAndOpensTheKeyHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if chain.Epoch() != 2 {
-		t.Fatalf("Epoch() = %d, want 2", chain.Epoch())
+	if chain.GetKeyHistory().Epoch() != 2 {
+		t.Fatalf("Epoch() = %d, want 2", chain.GetKeyHistory().Epoch())
 	}
-	own, ok := chain.GetWrappedFor(m.first.Public().Sign)
+	own, ok := chain.GetKeyHistory().GetWrappedFor(m.first.Public().Sign)
 	if !ok {
 		t.Fatal("no wrapped keys for the remaining device")
 	}
@@ -266,7 +266,7 @@ func TestChain_CountsEpochsAndOpensTheKeyHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	history, err := chain.OpenKeyHistory(latest)
+	history, err := chain.GetKeyHistory().Open(latest)
 	if err != nil {
 		t.Fatalf("OpenKeyHistory() = %v", err)
 	}
@@ -302,7 +302,7 @@ func TestOpenKeyHistory_LetsADeviceLinkedAfterTheRevokeReadEveryEpoch(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	history, err := chain.OpenKeyHistory(joinerKeys)
+	history, err := chain.GetKeyHistory().Open(joinerKeys)
 	if err != nil {
 		t.Fatalf("OpenKeyHistory() = %v", err)
 	}
@@ -316,7 +316,7 @@ func TestOpenKeyHistory_RefusesKeysThatAreNotOfTheLatestEpoch(t *testing.T) {
 	t.Parallel()
 	m := newTeam(t)
 	chain, _ := m.revokeSecond(t)
-	if _, err := chain.OpenKeyHistory(m.firstKeys); !errors.Is(err, identity.ErrUnwrap) {
+	if _, err := chain.GetKeyHistory().Open(m.firstKeys); !errors.Is(err, identity.ErrUnwrap) {
 		t.Errorf("error = %v, want ErrUnwrap", err)
 	}
 }
@@ -329,11 +329,11 @@ func TestRecoveryKey_OpensTheHistoryOfTheLatestChain(t *testing.T) {
 		t.Fatal(err)
 	}
 	chain, _ := m.revokeSecond(t)
-	latest, err := m.recovery.UnwrapAccountKeys(chain.WrappedForRecovery())
+	latest, err := m.recovery.UnwrapAccountKeys(chain.GetKeyHistory().WrappedForRecovery())
 	if err != nil {
 		t.Fatal(err)
 	}
-	history, err := chain.OpenKeyHistory(latest)
+	history, err := chain.GetKeyHistory().Open(latest)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -346,11 +346,11 @@ func TestRevokedSince_NamesTheDevicesRevokedAfterAPrefix(t *testing.T) {
 	t.Parallel()
 	m := newTeam(t)
 	chain, _ := m.revokeSecond(t)
-	revoked := chain.GetRevokedSince(m.chain)
+	revoked := chain.GetRoster().GetRevokedSince(m.chain)
 	if len(revoked) != 1 || !bytes.Equal(revoked[0], m.second.Public().Sign) {
 		t.Errorf("GetRevokedSince() = %x, want the key of the phone", revoked)
 	}
-	if got := chain.GetRevokedSince(chain); len(got) != 0 {
+	if got := chain.GetRoster().GetRevokedSince(chain); len(got) != 0 {
 		t.Errorf("GetRevokedSince(itself) = %x, want none", got)
 	}
 }
@@ -358,7 +358,7 @@ func TestRevokedSince_NamesTheDevicesRevokedAfterAPrefix(t *testing.T) {
 func TestChain_StaysAtEpochZeroWithoutARevoke(t *testing.T) {
 	t.Parallel()
 	m := newTeam(t)
-	if m.chain.Epoch() != 0 || len(m.chain.ListRevokedDevices()) != 0 || m.firstKeys.Epoch() != 0 {
+	if m.chain.GetKeyHistory().Epoch() != 0 || len(m.chain.GetRoster().ListRevoked()) != 0 || m.firstKeys.Epoch() != 0 {
 		t.Error("a chain without a revoke is not at epoch 0")
 	}
 }
@@ -366,17 +366,33 @@ func TestChain_StaysAtEpochZeroWithoutARevoke(t *testing.T) {
 func TestHasAccountBoxKey_IsTrueForTheBoxOfEachEpochOnly(t *testing.T) {
 	t.Parallel()
 	m := newTeam(t)
-	before := m.chain.AccountBoxKey()
+	before := m.chain.GetKeyHistory().AccountBoxKey()
 	chain, keys := m.revokeSecond(t)
 	stranger, err := identity.NewAccountKeys(rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if !chain.HasAccountBoxKey(before) || !chain.HasAccountBoxKey(keys.BoxPublicKey()) {
+	if !chain.GetKeyHistory().HasAccountBoxKey(before) || !chain.GetKeyHistory().HasAccountBoxKey(keys.BoxPublicKey()) {
 		t.Error("the chain does not hold the box of the epoch before the revoke and the box after it")
 	}
-	if chain.HasAccountBoxKey(stranger.BoxPublicKey()) {
+	if chain.GetKeyHistory().HasAccountBoxKey(stranger.BoxPublicKey()) {
 		t.Error("the chain holds the box of another account")
+	}
+}
+
+func TestIsSignedSince_NamesOnlyTheSignersOfTheEntriesAfterAPrefix(t *testing.T) {
+	t.Parallel()
+	m := newTeam(t)
+	chain, _ := m.revokeSecond(t)
+
+	if !chain.IsSignedSince(m.chain, m.first.Public().Sign) {
+		t.Error("the laptop signed the revoke after the prefix, IsSignedSince() = false")
+	}
+	if chain.IsSignedSince(m.chain, m.second.Public().Sign) {
+		t.Error("the phone signed no entry after the prefix, IsSignedSince() = true")
+	}
+	if chain.IsSignedSince(chain, m.first.Public().Sign) {
+		t.Error("no entry follows the chain itself, IsSignedSince() = true")
 	}
 }

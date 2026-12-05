@@ -17,7 +17,7 @@ func TestALineIsEveryBreakYAMLReads(t *testing.T) {
 			raw:  "---\ntags:\n  - moss\rlinks:\n  - to: Ferns\n    role: ref\n---\nbody\n",
 			want: "---\ntags:\n  - moss\rlinks:\n  - to: Ferns\n    role: jump\n---\nbody\n",
 			change: func(d *Document) error {
-				_, err := d.UpdateLink(domain.ParseAddress("Ferns"), domain.Link{Role: domain.RoleJump})
+				_, err := d.Links().Update(domain.ParseAddress("Ferns"), domain.Link{Role: domain.RoleJump})
 				return err
 			},
 		},
@@ -26,7 +26,7 @@ func TestALineIsEveryBreakYAMLReads(t *testing.T) {
 			want: "---\nlinks:\n  - to: Ferns\n    role: jump\n    note: |-\n      the first thought\n      the second one\n" +
 				"keep: me\n---\nbody\n",
 			change: func(d *Document) error {
-				_, err := d.UpdateLink(domain.ParseAddress("Ferns"), domain.Link{Role: domain.RoleJump})
+				_, err := d.Links().Update(domain.ParseAddress("Ferns"), domain.Link{Role: domain.RoleJump})
 				return err
 			},
 		},
@@ -34,20 +34,20 @@ func TestALineIsEveryBreakYAMLReads(t *testing.T) {
 			raw:  "---\nkeep: me\rlinks:\n  - to: \"Ferns\"\n    role: ref\n---\nbody\n",
 			want: "---\nkeep: me\rlinks:\n  - to: \"Mosses\"\n    role: ref\n---\nbody\n",
 			change: func(d *Document) error {
-				_, err := d.RedirectLinks(domain.ParseAddress("Ferns"), "Mosses")
+				_, err := d.Links().Redirect(domain.ParseAddress("Ferns"), "Mosses")
 				return err
 			},
 		},
 		"a return before the last line of the block": {
 			raw:    "---\nlinks:\n  - to: Ferns\n    role: ref\rseen: 3\n---\nbody\n",
 			want:   "---\nlinks:\n  - to: Ferns\n    role: ref\rseen: 4\n---\nbody\n",
-			change: func(d *Document) error { return d.SetValue("seen", 4) },
+			change: func(d *Document) error { return d.Frontmatter().SetValue("seen", 4) },
 		},
 		"a return and a newline together": {
 			raw:  "---\r\ntags:\r\n  - moss\r\nlinks:\r\n  - to: Ferns\r\n    role: ref\r\n---\r\nbody\r\n",
 			want: "---\r\ntags:\r\n  - moss\r\nlinks:\r\n  - to: Ferns\r\n    role: jump\r\n---\r\nbody\r\n",
 			change: func(d *Document) error {
-				_, err := d.UpdateLink(domain.ParseAddress("Ferns"), domain.Link{Role: domain.RoleJump})
+				_, err := d.Links().Update(domain.ParseAddress("Ferns"), domain.Link{Role: domain.RoleJump})
 				return err
 			},
 		},
@@ -55,7 +55,7 @@ func TestALineIsEveryBreakYAMLReads(t *testing.T) {
 			raw:  "---\ntags:\n  - moss links:\n  - to: Ferns\n    role: ref\n---\nbody\n",
 			want: "---\ntags:\n  - moss links:\n  - to: Ferns\n    role: jump\n---\nbody\n",
 			change: func(d *Document) error {
-				_, err := d.UpdateLink(domain.ParseAddress("Ferns"), domain.Link{Role: domain.RoleJump})
+				_, err := d.Links().Update(domain.ParseAddress("Ferns"), domain.Link{Role: domain.RoleJump})
 				return err
 			},
 		},
@@ -63,7 +63,7 @@ func TestALineIsEveryBreakYAMLReads(t *testing.T) {
 			raw:  "---\ntags:\n  - moss\u0085links:\n  - to: Ferns\n    role: ref\n---\nbody\n",
 			want: "---\ntags:\n  - moss\u0085links:\n  - to: Ferns\n    role: jump\n---\nbody\n",
 			change: func(d *Document) error {
-				_, err := d.UpdateLink(domain.ParseAddress("Ferns"), domain.Link{Role: domain.RoleJump})
+				_, err := d.Links().Update(domain.ParseAddress("Ferns"), domain.Link{Role: domain.RoleJump})
 				return err
 			},
 		},
@@ -90,7 +90,7 @@ func TestAReturnDoesNotMoveTheLinksBlockDown(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
-	if _, err := d.UpdateLink(domain.ParseAddress("Ferns"), domain.Link{Role: domain.RoleRef}); err != nil {
+	if _, err := d.Links().Update(domain.ParseAddress("Ferns"), domain.Link{Role: domain.RoleRef}); err != nil {
 		t.Fatalf("update: %v", err)
 	}
 	want := "---\nlinks:\r- to: Ferns\n  role: ref\nseen: 3\n---\nbody\n"

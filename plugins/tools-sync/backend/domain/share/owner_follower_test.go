@@ -37,7 +37,7 @@ func newOwnedLog(t *testing.T, folder string) *ownedLog {
 
 func (l *ownedLog) add(t *testing.T, reader person, label string) {
 	t.Helper()
-	box := reader.chain.AccountBoxKey()
+	box := reader.chain.GetKeyHistory().AccountBoxKey()
 	body := share.OwnerBody{Reader: &share.Reader{
 		Root: reader.chain.Root().Sign, Box: box[:], Label: label, Fingerprint: reader.chain.Root().Fingerprint().String(),
 	}}
@@ -80,7 +80,7 @@ func (l *ownedLog) append(t *testing.T, entry *share.LogEntry, body share.OwnerB
 	if err != nil {
 		t.Fatal(err)
 	}
-	entry.OwnerBody, err = identity.SealToAccountBox(rand.Reader, l.owner.chain.AccountBoxKey(), share.PluginID,
+	entry.OwnerBody, err = identity.SealToAccountBox(rand.Reader, l.owner.chain.GetKeyHistory().AccountBoxKey(), share.PluginID,
 		share.GetOwnerBodyContext(getLogShareID(), entry.Version), raw)
 	if err != nil {
 		t.Fatal(err)
@@ -170,7 +170,7 @@ func TestOwnerFollower_RebuildsTheFolderTheKeysAndTheReadersFromTheLog(t *testin
 		t.Errorf("Bo = %+v, want removed at the time of the removal", bo)
 	}
 	anna, _ := findOwnedReader(position.Readers, w.anna.chain.Root().Sign)
-	box := w.anna.chain.AccountBoxKey()
+	box := w.anna.chain.GetKeyHistory().AccountBoxKey()
 	if !anna.IsActive() || !anna.AddedAt.Equal(getChangeTime(2)) || !bytes.Equal(anna.Box, box[:]) ||
 		anna.Fingerprint != w.anna.chain.Root().Fingerprint().String() {
 		t.Errorf("Anna = %+v, want active since the time of the add with her account box key", anna)
@@ -252,7 +252,7 @@ func TestOwnerFollower_RefusesALogTheOwnerDidNotSignAsItIs(t *testing.T) {
 		},
 		"an owner body of another account": func(l *ownedLog) []*share.LogEntry {
 			entries := clone(l.entries)
-			sealed, err := identity.SealToAccountBox(rand.Reader, stranger.chain.AccountBoxKey(), share.PluginID,
+			sealed, err := identity.SealToAccountBox(rand.Reader, stranger.chain.GetKeyHistory().AccountBoxKey(), share.PluginID,
 				share.GetOwnerBodyContext(getLogShareID(), 3), []byte(`{"at":"2026-12-03T09:03:00Z"}`))
 			if err != nil {
 				t.Fatal(err)

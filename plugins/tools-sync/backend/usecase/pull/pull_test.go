@@ -77,7 +77,7 @@ func trustAll([]byte) bool { return true }
 
 func (p *pair) pull(t *testing.T, authors func([]byte) bool) restore.PullResult {
 	t.Helper()
-	result, err := pull.NewPullChanges(p.b.PullDeps()).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: authors})
+	result, err := p.b.PullDeps().NewPullChanges(p.b.NewUploadFile()).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: authors})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,7 +189,7 @@ func TestPullChanges_RejectsABlobThatDiffersFromItsHash(t *testing.T) {
 	p.push(t, "Shopping list.md", "milk", nil)
 	p.server.SetBlobCorruption(true)
 
-	_, err := pull.NewPullChanges(p.b.PullDeps()).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})
+	_, err := p.b.PullDeps().NewPullChanges(p.b.NewUploadFile()).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})
 
 	if !errors.Is(err, pull.ErrCorruptBlob) {
 		t.Errorf("error = %v, want ErrCorruptBlob", err)
@@ -294,7 +294,7 @@ func TestPullChanges_AppliesTheOtherNotesWhenOneBlobIsMissing(t *testing.T) {
 	deps := p.b.PullDeps()
 	deps.Blobs = &missingFirstBlob{BlobReader: deps.Blobs}
 
-	_, err := pull.NewPullChanges(deps).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})
+	_, err := deps.NewPullChanges(p.b.NewUploadFile()).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})
 	if err == nil {
 		t.Fatal("pull reported no error for a missing blob")
 	}
@@ -316,7 +316,7 @@ func TestPullChanges_DownloadsANoteAgainAfterAStopBetweenTheBaseAndTheWrite(t *t
 	deps := p.b.PullDeps()
 	deps.Host = powerLossHost{Host: p.b.Host}
 	deps.State = &recordsLostAfterOneWrite{State: deps.State}
-	if _, err := pull.NewPullChanges(deps).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll}); err != nil {
+	if _, err := deps.NewPullChanges(p.b.NewUploadFile()).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll}); err != nil {
 		t.Fatalf("pull = %v, want the file the host could not write skipped and no error", err)
 	}
 	if text, _ := p.b.ReadNote(target, "Shopping list.md"); text != "milk" {

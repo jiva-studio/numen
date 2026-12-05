@@ -7,8 +7,8 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 )
 
-// changeSignal tells the listeners that something the identity of this device is made of changed: the record, the
-// restore that waits for a chain, or the link in progress.
+// changeSignal tells the listeners that something the identity of this device is made of changed: the record or the
+// restore that waits for a chain.
 type changeSignal struct {
 	mu        sync.Mutex
 	listeners []func()

@@ -1,0 +1,143 @@
+// Package local is the files of a vault on this device as a pull reads and writes them.
+package local
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/layer"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+)
+
+// Files is the files of one vault and the files it lists without their content.
+type Files struct {
+	files       ports.Files
+	absent      ports.Absent
+	moves       ports.Transfers
+	listed      map[string]string
+	isLazyHeavy bool
+}
+
+// New returns the files of the vault. With isLazyHeavy a heavy file is listed instead of downloaded.
+func New(vaults ports.Host, vault domain.VaultID, isLazyHeavy bool) *Files {
+	return &Files{
+		files: vaults.GetFiles(vault), absent: vaults.GetAbsent(vault), moves: vaults.GetTransfers(vault), listed: nil, isLazyHeavy: isLazyHeavy,
+	}
+}
+
+// Read returns an empty hash when there is no file, and the listed hash with isListed and no stat for a file kept
+// without its content.
+func (f *Files) Read(ctx context.Context, path string) (hash string, stat domain.FileStat, isListed bool, err error) {
+	stat, err = f.files.StatFile(ctx, path)
+	if errors.Is(err, host.ErrNotExist) {
+		return "", domain.FileStat{}, false, nil
+	}
+	if errors.Is(err, host.ErrFileAbsent) {
+		hash, err = f.getListedHash(ctx, path)
+		return hash, domain.FileStat{}, err == nil, err
+	}
+	if err != nil {
+		return "", domain.FileStat{}, false, err
+	}
+	return stat.Hash, stat, false, nil
+}
+
+func (f *Files) getListedHash(ctx context.Context, filePath string) (string, error) {
+	if f.listed == nil {
+		files, err := f.absent.ListAbsentFiles(ctx)
+		if err != nil {
+			return "", err
+		}
+		if err := note.CheckRoom(len(files) - 1); err != nil {
+			return "", err
+		}
+		f.listed = make(map[string]string, len(files))
+		for _, file := range files {
+			f.listed[file.Path] = file.Hash
+		}
+	}
+	hash, isListed := f.listed[filePath]
+	if !isListed {
+		return "", fmt.Errorf("read %s: %w", filePath, host.ErrFileAbsent)
+	}
+	return hash, nil
+}
+
+// IsLazy reports whether the file is listed instead of downloaded.
+func (f *Files) IsLazy(meta note.Meta, isListed bool) bool {
+	if isListed {
+		return true
+	}
+	if !f.isLazyHeavy {
+		return false
+	}
+	return layer.ClassifyLayer(meta.Path, meta.Size) == layer.OnTap
+}
+
+// Stat returns the stat of the file.
+func (f *Files) Stat(ctx context.Context, path string) (domain.FileStat, error) {
+	return f.files.StatFile(ctx, path)
+}
+
+// Write writes a small file over the baseline. A nil baseline creates a file that is not there yet.
+func (f *Files) Write(ctx context.Context, path string, plain []byte, baseline *domain.FileStat) error {
+	if baseline == nil {
+		return f.files.Create(ctx, path, plain)
+	}
+	_, err := f.files.Write(ctx, path, plain, *baseline)
+	return err
+}
+
+// Place puts a staged download at the path over the baseline.
+func (f *Files) Place(ctx context.Context, name, path, hash string, baseline *domain.FileStat) error {
+	_, err := f.moves.PlaceFile(ctx, name, path, hash, baseline)
+	return err
+}
+
+// Move moves the file or folder over the baseline.
+func (f *Files) Move(ctx context.Context, from, to string, baseline *domain.FileStat) error {
+	_, err := f.moves.MoveFile(ctx, from, to, baseline)
+	return err
+}
+
+// Remove removes the file unless it changed since the baseline; a nil baseline removes it as it is.
+func (f *Files) Remove(ctx context.Context, path string, baseline *domain.FileStat) error {
+	_, err := f.moves.RemoveFile(ctx, path, baseline)
+	return err
+}
+
+// Evict drops the content of the file with the hash and keeps it listed.
+func (f *Files) Evict(ctx context.Context, path, hash string) error {
+	return f.absent.EvictFile(ctx, path, hash)
+}
+
+// List lists the file without its content.
+func (f *Files) List(ctx context.Context, meta note.Meta) error {
+	entry := host.AbsentFile{Path: meta.Path, Size: meta.Size, ModTime: time.Unix(0, meta.MTime), Hash: meta.Hash}
+	if err := f.absent.PutAbsentFiles(ctx, []host.AbsentFile{entry}); err != nil {
+		return err
+	}
+	if f.listed != nil {
+		f.listed[meta.Path] = meta.Hash
+	}
+	return nil
+}
+
+// DropListed removes the entry of a file kept without its content, and does nothing when the path holds none.
+func (f *Files) DropListed(ctx context.Context, filePath string) error {
+	if _, err := f.getListedHash(ctx, filePath); errors.Is(err, host.ErrFileAbsent) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	if _, err := f.moves.RemoveFile(ctx, filePath, nil); err != nil && !errors.Is(err, host.ErrNotExist) {
+		return err
+	}
+	delete(f.listed, filePath)
+	return nil
+}

@@ -13,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/blobseal"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/digest"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/pulltest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/upload"
 )
 
@@ -53,20 +54,21 @@ func (m *memUploadEntries) WriteUploads(_ context.Context, _ domain.VaultID, ent
 }
 
 func TestPullDropsTheUploadOfANewFileWhenItsPathGetsAFileID(t *testing.T) {
-	pf := newPullFixture(t)
+	w := pulltest.NewWorld(t)
 	server := &memReservations{open: map[string]bool{string([]byte{0xb1, 1}): true}}
 	entries := &memUploadEntries{entries: []transfer.UploadEntry{{
-		Version: 1, FileID: makeFileID(0x0a), Path: "Lectures/Gita.md", PlainSize: 80 << 20, PlainHash: "local-hash", MTime: 1,
+		Version: 1, FileID: pulltest.MakeFileID(0x0a), Path: "Lectures/Gita.md", PlainSize: 80 << 20, PlainHash: "local-hash", MTime: 1,
 		ParentRev: nil, BlobID: []byte{0xb1, 1}, PartSize: 16 << 20, PartCount: 5, StoredSize: 80 << 20,
 		Salt: make([]byte, 16), SealedKey: []byte("sealed-key"), PartsDone: 2, StoredHashState: nil,
 	}}}
-	pf.useCase.deps.Uploads = upload.NewUploadFile(upload.Deps{
-		Uploads: server, Cipher: blobseal.Cipher{}, Entries: entries, Crypto: pf.crypto, Host: pf.useCase.deps.Host, Random: rand.Reader, Digests: digest.Sha256{},
+	deps := newDeps(w)
+	deps.Uploads = upload.NewUploadFile(upload.Deps{
+		Uploads: server, Cipher: blobseal.Cipher{}, Entries: entries, Crypto: w.Crypto, Host: w.Host, Random: rand.Reader, Digests: digest.Sha256{},
 	})
-	pulled, _ := pf.apply.makeVaultRevision(t, 1, makeFileID(0x0b), 1, "Lectures/Gita.md", []byte("# Gita"))
-	pf.revisions.pages = []note.RevisionPage{{Changes: []*note.StoredRevision{pulled}, NextSeq: 1, HasMore: false, HeadSeq: 1}}
+	pulled, _ := w.MakeRevision(t, 1, pulltest.MakeFileID(0x0b), 1, "Lectures/Gita.md", []byte("# Gita"))
+	w.Revisions.Pages = []note.RevisionPage{{Changes: []*note.StoredRevision{pulled}, NextSeq: 1, HasMore: false, HeadSeq: 1}}
 
-	result, err := pf.useCase.Execute(t.Context(), pf.input)
+	result, err := NewPullChanges(deps).Execute(t.Context(), w.Input)
 
 	if err != nil {
 		t.Fatal(err)

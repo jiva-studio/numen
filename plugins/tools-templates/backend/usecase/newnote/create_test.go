@@ -200,7 +200,7 @@ func TestAssignTheNoteItsOwnID(t *testing.T) {
 
 		path := createNote(t, vault, "Templates/Meeting.md", "work")
 
-		id, hasID := openNote(t, getContent(t, vault, path)).GetIdentifier()
+		id, hasID := openNote(t, getContent(t, vault, path)).Frontmatter().GetIdentifier()
 		if !hasID || id == "" || id == templateID || len(id) != 26 {
 			t.Errorf("id = %q (%v), the template's is %q", id, hasID, templateID)
 		}
@@ -211,7 +211,7 @@ func TestAssignTheNoteItsOwnID(t *testing.T) {
 		path := createNote(t, vault, "Templates/Book.md", "reading")
 
 		doc := openNote(t, getContent(t, vault, path))
-		if id, hasID := doc.GetIdentifier(); !hasID || len(id) != 26 {
+		if id, hasID := doc.Frontmatter().GetIdentifier(); !hasID || len(id) != 26 {
 			t.Errorf("id = %q (%v)", id, hasID)
 		}
 		if doc.Body() != "# Book\n\nAuthor\n" {
@@ -224,8 +224,8 @@ func TestAssignTheNoteItsOwnID(t *testing.T) {
 		first := createNote(t, vault, "Templates/Meeting.md", "work")
 		second := createNote(t, vault, "Templates/Meeting.md", "work")
 
-		firstID, _ := openNote(t, getContent(t, vault, first)).GetIdentifier()
-		secondID, _ := openNote(t, getContent(t, vault, second)).GetIdentifier()
+		firstID, _ := openNote(t, getContent(t, vault, first)).Frontmatter().GetIdentifier()
+		secondID, _ := openNote(t, getContent(t, vault, second)).Frontmatter().GetIdentifier()
 		if firstID == secondID {
 			t.Errorf("both notes have the id %q", firstID)
 		}
@@ -619,7 +619,7 @@ func TestKeepAnAnswerInsideItsFrontmatterValue(t *testing.T) {
 			}
 			content := getContent(t, vault, made.Path)
 			doc := openNote(t, content)
-			if id, _ := doc.GetIdentifier(); id == "evil" || len(id) != 26 {
+			if id, _ := doc.Frontmatter().GetIdentifier(); id == "evil" || len(id) != 26 {
 				t.Errorf("id = %q", id)
 			}
 			if !strings.Contains(content, c.line+"\n") || !slices.Equal(getKeys(t, content), []string{"title", "tags", "id"}) {
@@ -636,7 +636,7 @@ func TestKeepAnAnswerInsideItsFrontmatterValue(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if id, _ := openNote(t, getContent(t, vault, made.Path)).GetIdentifier(); id == "fixed" || id == "other" || len(id) != 26 {
+		if id, _ := openNote(t, getContent(t, vault, made.Path)).Frontmatter().GetIdentifier(); id == "fixed" || id == "other" || len(id) != 26 {
 			t.Errorf("id = %q", id)
 		}
 	})
@@ -820,7 +820,7 @@ func TestWriteTheIDOfTheNewNote(t *testing.T) {
 	path := createNote(t, vault, "Templates/Ref.md", "work")
 
 	doc := openNote(t, getContent(t, vault, path))
-	if id, _ := doc.GetIdentifier(); id == "" || doc.Body() != "id is "+id+"\n" {
+	if id, _ := doc.Frontmatter().GetIdentifier(); id == "" || doc.Body() != "id is "+id+"\n" {
 		t.Errorf("id = %q, body = %q", id, doc.Body())
 	}
 }

@@ -79,13 +79,13 @@ func (u Rename) rename(ctx context.Context, v domain.Vault, path, title string) 
 	var source naming.Source
 	e := NewEdit(u.readers, u.writers, u.index, u.now)
 	_, err = e.Apply(ctx, v, path, func(doc *markdown.Document) error {
-		if _, titled := doc.GetTitle(); titled || !exact {
+		if _, titled := doc.Frontmatter().GetTitle(); titled || !exact {
 			// A title key keeps the name, and so does a title that cannot be stored in a filename.
 			source = naming.ByFrontmatter
 			if err := u.checkTarget(ctx, v, path, to, source); err != nil {
 				return err
 			}
-			return doc.SetTitle(title)
+			return doc.Frontmatter().SetTitle(title)
 		}
 		source = naming.ByFilename
 		return errFilenameNamesIt
@@ -138,8 +138,8 @@ func (u Move) WriteFilenameAsTitle(ctx context.Context, v domain.Vault, path str
 	name := domain.GetBasename(path)
 	e := NewEdit(u.readers, u.writers, u.index, u.now)
 	_, err := e.Apply(ctx, v, path, func(doc *markdown.Document) error {
-		if _, titled := doc.GetTitle(); titled {
-			return doc.SetTitle(name)
+		if _, titled := doc.Frontmatter().GetTitle(); titled {
+			return doc.Frontmatter().SetTitle(name)
 		}
 		return errFilenameNamesIt
 	})

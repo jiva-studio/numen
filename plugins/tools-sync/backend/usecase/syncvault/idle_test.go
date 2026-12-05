@@ -3,7 +3,6 @@ package syncvault_test
 import (
 	"context"
 	"fmt"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	"slices"
 	gosync "sync"
 	"testing"
@@ -12,6 +11,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/hoststore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
@@ -125,15 +125,14 @@ func TestSyncVault_ThePushReadsOnlyTheNotesOfOneBatchBeforeItCommitsThem(t *test
 	spy := p.a.Spy()
 	p.writeMany(t, 450)
 	p.a.Clock.Advance(time.Minute)
-	deps := p.a.WireDeps()
 	readAtFirstCommit := -1
-	deps.Revisions = &commitProbe{RevisionHistory: deps.Revisions, onCommit: func() {
+	probe := &commitProbe{RevisionHistory: cloud.NewRevisions(p.a.Cloud), onCommit: func() {
 		if readAtFirstCommit < 0 {
 			readAtFirstCommit = spy.GetReadCalls()
 		}
 	}}
 
-	if err := assembly.NewSyncVault(deps).Execute(t.Context(), source); err != nil {
+	if err := p.a.NewSyncVaultOverHistory(probe).Execute(t.Context(), source); err != nil {
 		t.Fatal(err)
 	}
 

@@ -20,11 +20,27 @@ type PluginAccess struct {
 	ConfigWatcher
 }
 
-// Binding opens the installation's source and subscribes to description changes.
+// Binding opens the installation's source and subscribes to description changes. Chunks holds the chunk size
+// of every source it opens.
 type Binding struct {
 	Activator    bridge.Activator
 	Plugins      PluginAccess
 	Descriptions *Descriptions
+	Chunks       *ChunkTokens
+}
+
+// OpenSource opens the source as OpenWatching does when isWatching is set and as Open does otherwise, and
+// holds its chunk size in Chunks.
+func (b Binding) OpenSource(ctx context.Context, isWatching bool) (*Source, func() error, error) {
+	open := b.Open
+	if isWatching {
+		open = b.OpenWatching
+	}
+	source, closeSource, err := open(ctx)
+	if source != nil {
+		b.Chunks.follow(source)
+	}
+	return source, closeSource, err
 }
 
 // Open resolves the configured source and returns its initial description error to the caller.

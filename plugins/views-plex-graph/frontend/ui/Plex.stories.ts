@@ -185,12 +185,14 @@ const createNavigableStory = (start: (args: Knobs) => PlexGraph) => (args: Knobs
         :graph="graph"
         :placement="args.placement"
         :options="options"
-        :show-edge-labels="args.showEdgeLabels"
-        :highlight-links="args.highlightLinks"
-        :duration="args.duration"
-        :expansion-delay="args.expansionDelay"
-        :dragged="args.dragged"
-        :drop-name="args.dropName"
+        :look="{
+          showEdgeLabels: args.showEdgeLabels,
+          highlightLinks: args.highlightLinks,
+          duration: args.duration,
+        }"
+        :behavior="{ expansionDelay: args.expansionDelay }"
+        :drag="{ dragged: args.dragged }"
+        :wording="{ dropName: args.dropName }"
         @activate="onActivate($event); args.onActivate($event)"
         @show="(id, showing) => args.onShow(id, showing)"
         @create="(from, relation) => { create(from, relation); args.onCreate(from, relation) }"
@@ -221,9 +223,8 @@ const renderWalk = (args: Knobs) => ({
         :graph="graph"
         :placement="args.placement"
         :options="options"
-        :show-edge-labels="args.showEdgeLabels"
-        :duration="args.duration"
-        :expansion-delay="args.expansionDelay"
+        :look="{ showEdgeLabels: args.showEdgeLabels, duration: args.duration }"
+        :behavior="{ expansionDelay: args.expansionDelay }"
         @activate="focused = $event; args.onActivate($event)"
         @show="(id, showing) => args.onShow(id, showing)"
       />
@@ -881,9 +882,8 @@ const renderInSmallWindow: NonNullable<Story['render']> = (args) => ({
             :graph="args.graph"
             :placement="args.placement"
             :options="options"
-            :show-edge-labels="args.showEdgeLabels"
-            :duration="args.duration"
-            :expansion-delay="args.expansionDelay"
+            :look="{ showEdgeLabels: args.showEdgeLabels, duration: args.duration }"
+            :behavior="{ expansionDelay: args.expansionDelay }"
             @activate="args.onActivate"
           />
         </div>

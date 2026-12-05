@@ -8,6 +8,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/toolbridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/devicelink"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
@@ -41,6 +42,7 @@ type PluginSupervision struct {
 	Health           *plugindomain.HealthList
 	Clock            machineport.Clock
 	Account          *identity.Account
+	AccountLink      *devicelink.AccountLink
 }
 
 // NewPluginRoles shares one supervisor set and activation mode across discovery, execution and teardown.

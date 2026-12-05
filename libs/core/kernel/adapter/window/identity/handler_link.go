@@ -8,23 +8,23 @@ import (
 	"connectrpc.com/connect"
 
 	identitydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/identity"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/devicelink"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
 
 // LinkUseCases are the use cases of a link a window starts, looks at, answers and ends.
 type LinkUseCases struct {
-	Start  *identity.StartLink
-	Get    *identity.GetLink
-	Decide *identity.DecideLink
-	Cancel *identity.CancelLink
+	Start  *devicelink.StartLink
+	Get    *devicelink.GetLink
+	Decide *devicelink.DecideLink
+	Cancel *devicelink.CancelLink
 }
 
 // AccountUseCases are the use cases of the devices of the account and of joining one.
 type AccountUseCases struct {
-	ConfirmJoin *identity.ConfirmJoin
-	List        *identity.ListDevices
-	Revoke      *identity.RevokeDevice
+	ConfirmJoin *devicelink.ConfirmJoin
+	List        *devicelink.ListDevices
+	Revoke      *devicelink.RevokeDevice
 }
 
 func (h *Handler) StartLink(

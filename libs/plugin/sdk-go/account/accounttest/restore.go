@@ -71,7 +71,7 @@ func (f *Fake) readAccountKeys() (identity.AccountKeys, error) {
 	if err != nil {
 		return identity.AccountKeys{}, err
 	}
-	return record.Chain.OpenKeyHistory(keys)
+	return record.Chain.GetKeyHistory().Open(keys)
 }
 
 func (s *service) SealData(_ context.Context, req *connect.Request[v1.SealDataRequest]) (*connect.Response[v1.SealDataResponse], error) {
@@ -167,7 +167,7 @@ func joinRestore(restore *pendingRestore, chainBytes []byte, now time.Time) (fak
 	if err != nil || !bytes.Equal(chain.Root().Sign, restore.recovery.Public().Sign) {
 		return fakeIdentity{}, refuse(connect.CodeInvalidArgument, "INVALID_CHAIN")
 	}
-	keys, err := restore.recovery.UnwrapAccountKeys(chain.WrappedForRecovery())
+	keys, err := restore.recovery.UnwrapAccountKeys(chain.GetKeyHistory().WrappedForRecovery())
 	if err != nil {
 		return fakeIdentity{}, refuse(connect.CodeInvalidArgument, "INVALID_CHAIN")
 	}
@@ -178,7 +178,7 @@ func joinRestore(restore *pendingRestore, chainBytes []byte, now time.Time) (fak
 }
 
 func rotateAfterJoin(restore *pendingRestore, chain identity.Chain, keys identity.AccountKeys, now time.Time) (fakeIdentity, error) {
-	history, err := chain.OpenKeyHistory(keys)
+	history, err := chain.GetKeyHistory().Open(keys)
 	if err != nil {
 		return fakeIdentity{}, refuse(connect.CodeInvalidArgument, "INVALID_CHAIN")
 	}
@@ -190,7 +190,7 @@ func rotateAfterJoin(restore *pendingRestore, chain identity.Chain, keys identit
 	if err != nil {
 		return fakeIdentity{}, connect.NewError(connect.CodeInternal, err)
 	}
-	wrapped, ok := rotated.GetWrappedFor(restore.device.SignerKey())
+	wrapped, ok := rotated.GetKeyHistory().GetWrappedFor(restore.device.SignerKey())
 	if !ok {
 		return fakeIdentity{}, connect.NewError(connect.CodeInternal, errors.New("the rotation holds no keys for the device"))
 	}

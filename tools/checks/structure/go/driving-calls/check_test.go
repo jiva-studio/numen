@@ -156,6 +156,6 @@ func TestMain(m *testing.M) {
 
 func getCoveringPatterns() []string {
 	return []string{
-		"**/adapter/window/**", "**/adapter/plugin/**", "**/adapter/settingshook/**", "**/internal/adapterlib/wire/**", "**/internal/adapterlib/connectioncall/**",
+		"**/adapter/window/**", "**/adapter/plugin/**", "**/adapter/settingshook/**", "**/adapter/sourcehealth/**", "**/internal/adapterlib/wire/**", "**/internal/adapterlib/connectioncall/**",
 	}
 }

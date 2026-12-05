@@ -8,7 +8,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
@@ -514,7 +513,7 @@ func TestCreateShare_SignsNoRewrapOfARevisionWithABadSignature(t *testing.T) {
 	sources := w.owner.ShareSources()
 	sources.Revisions = cloud.NewRevisions(synctest.ForgedSignatures{Revisions: w.owner.Cloud})
 
-	if err := usecase.NewCreateShare(assembly.NewSharing(sources)).Execute(t.Context(), owned, folder); err != nil {
+	if err := usecase.NewCreateShare(sources.NewShareDeps()).Execute(t.Context(), owned, folder); err != nil {
 		t.Fatal(err)
 	}
 

@@ -66,10 +66,10 @@ func (f *DeckFile) WriteIdentifier(identifier string) (bool, error) {
 }
 
 func writeIdentifier(doc *markdown.Document, identifier string) (bool, error) {
-	if _, carried := doc.GetIdentifier(); carried {
+	if _, carried := doc.Frontmatter().GetIdentifier(); carried {
 		return false, nil
 	}
-	return true, doc.SetIdentifier(identifier)
+	return true, doc.Frontmatter().SetIdentifier(identifier)
 }
 
 // BuildDeck is the deck read from the current content of the file.

@@ -10,9 +10,15 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+// Frontmatter is the top-level keys of a note's frontmatter, read and written
+// one key at a time. A write replaces the lines of its key and no other.
+type Frontmatter struct {
+	front *yamlBlock
+}
+
 // GetIdentifier returns what the note carries, and whether it carries one.
-func (d *Document) GetIdentifier() (string, bool) {
-	node, err := d.readMapping()
+func (f *Frontmatter) GetIdentifier() (string, bool) {
+	node, err := f.front.readMapping()
 	if err != nil || node == nil {
 		return "", false
 	}
@@ -25,14 +31,14 @@ func (d *Document) GetIdentifier() (string, bool) {
 }
 
 // SetIdentifier writes the identifier the note is to carry from now on.
-func (d *Document) SetIdentifier(identifier string) error {
-	return d.put("id", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: identifier})
+func (f *Frontmatter) SetIdentifier(identifier string) error {
+	return f.front.put("id", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: identifier})
 }
 
 // GetTitle returns the title declared in the frontmatter and whether it is declared.
 // A key with no value is empty, and the note is named by what follows it.
-func (d *Document) GetTitle() (string, bool) {
-	node, err := d.readMapping()
+func (f *Frontmatter) GetTitle() (string, bool) {
+	node, err := f.front.readMapping()
 	if err != nil || node == nil {
 		return "", false
 	}
@@ -46,20 +52,20 @@ func (d *Document) GetTitle() (string, bool) {
 }
 
 // SetTitle writes the title the note is shown by from now on.
-func (d *Document) SetTitle(title string) error {
+func (f *Frontmatter) SetTitle(title string) error {
 	var node yaml.Node
 	// gomutants:disable-next-line BRANCH_IF reason="encoding a Go string into a yaml.Node cannot fail"
 	if err := node.Encode(title); err != nil {
 		return err
 	}
-	return d.put("title", &node)
+	return f.front.put("title", &node)
 }
 
 // List is the names one top-level frontmatter key holds, in the order they
 // stand in it. False when the key is not there, and when it holds anything but
 // a list. An entry that is not text is not a name and is not among them.
-func (d *Document) List(key string) ([]string, bool) {
-	node, err := d.readMapping()
+func (f *Frontmatter) List(key string) ([]string, bool) {
+	node, err := f.front.readMapping()
 	if err != nil || node == nil {
 		return nil, false
 	}
@@ -80,19 +86,19 @@ func (d *Document) List(key string) ([]string, bool) {
 // one to a line. No names removes the key.
 //
 // A name already in the list is written the way it was written.
-func (d *Document) SetList(key string, names []string) error {
+func (f *Frontmatter) SetList(key string, names []string) error {
 	if len(names) == 0 {
-		return d.set(key, nil)
+		return f.front.set(key, nil)
 	}
 
-	spelled := d.getSpelling(key)
+	spelled := f.getSpelling(key)
 	seq := &yaml.Node{Kind: yaml.SequenceNode}
 	for _, name := range names {
 		seq.Content = append(seq.Content, &yaml.Node{
 			Kind: yaml.ScalarNode, Style: spelled[name], Value: name,
 		})
 	}
-	return d.put(key, seq)
+	return f.front.put(key, seq)
 }
 
 // Entry is one line of a mapping written under a top-level frontmatter key.
@@ -107,12 +113,12 @@ type Entry struct {
 //
 // False is a key holding something other than a mapping. Such a value is the
 // person's whole, and the entries of a mapping are what this writes.
-func (d *Document) ListEntryNames(key string) ([]string, bool) {
-	node, err := d.readMapping()
+func (f *Frontmatter) ListEntryNames(key string) ([]string, bool) {
+	node, err := f.front.readMapping()
 	if err != nil {
 		return nil, false
 	}
-	target := d.findEntries(node, key)
+	target := f.findEntries(node, key)
 	if target == nil {
 		return nil, false
 	}
@@ -123,7 +129,7 @@ func (d *Document) ListEntryNames(key string) ([]string, bool) {
 	return out, true
 }
 
-func (d *Document) findEntries(node *yaml.Node, key string) *yaml.Node {
+func (f *Frontmatter) findEntries(node *yaml.Node, key string) *yaml.Node {
 	if node == nil {
 		return &yaml.Node{Kind: yaml.MappingNode}
 	}
@@ -140,17 +146,17 @@ func (d *Document) findEntries(node *yaml.Node, key string) *yaml.Node {
 // SetMapping writes the entries one top-level frontmatter key holds from now
 // on, one to a line and in the order they are given. No entries removes the
 // key.
-func (d *Document) SetMapping(key string, entries []Entry) error {
-	// gomutants:disable-next-line INTEGER_DECREMENT,BRANCH_IF reason="an empty entries slice produces an empty mapping.Content and executes the same d.set(key, nil) below"
+func (f *Frontmatter) SetMapping(key string, entries []Entry) error {
+	// gomutants:disable-next-line INTEGER_DECREMENT,BRANCH_IF reason="an empty entries slice produces an empty mapping.Content and executes the same f.front.set(key, nil) below"
 	if len(entries) == 0 {
-		return d.set(key, nil)
+		return f.front.set(key, nil)
 	}
 
-	node, err := d.readMapping()
+	node, err := f.front.readMapping()
 	if err != nil {
 		return err
 	}
-	existing := d.findEntries(node, key)
+	existing := f.findEntries(node, key)
 	// gomutants:disable-next-line BRANCH_IF reason="pair returns an empty nodePair when given a nil mapping node"
 	if existing == nil {
 		existing = &yaml.Node{Kind: yaml.MappingNode}
@@ -173,40 +179,40 @@ func (d *Document) SetMapping(key string, entries []Entry) error {
 		mapping.Content = append(mapping.Content, name, target)
 	}
 	if len(mapping.Content) == 0 {
-		return d.set(key, nil)
+		return f.front.set(key, nil)
 	}
-	return d.put(key, mapping)
+	return f.front.put(key, mapping)
 }
 
 // SetScalar writes what one top-level frontmatter key holds from now on. An
 // empty value removes the key.
-func (d *Document) SetScalar(key, value string) error {
+func (f *Frontmatter) SetScalar(key, value string) error {
 	if value == "" {
-		return d.set(key, nil)
+		return f.front.set(key, nil)
 	}
-	return d.SetValue(key, value)
+	return f.SetValue(key, value)
 }
 
 // SetValue writes the value of one top-level frontmatter key, in the spelling of its
 // own type: a number is written as a number, and true and false as themselves.
-func (d *Document) SetValue(key string, value any) error {
+func (f *Frontmatter) SetValue(key string, value any) error {
 	var node yaml.Node
 	if err := node.Encode(value); err != nil {
 		return err
 	}
-	return d.put(key, &node)
+	return f.front.put(key, &node)
 }
 
 // SetDay writes the day for one top-level frontmatter key, as a date without a time.
-func (d *Document) SetDay(key string, day time.Time) error {
-	return d.put(key, &yaml.Node{
+func (f *Frontmatter) SetDay(key string, day time.Time) error {
+	return f.front.put(key, &yaml.Node{
 		Kind: yaml.ScalarNode, Tag: "!!timestamp", Value: day.Format("2006-01-02"),
 	})
 }
 
-func (d *Document) getSpelling(key string) map[string]yaml.Style {
+func (f *Frontmatter) getSpelling(key string) map[string]yaml.Style {
 	out := map[string]yaml.Style{}
-	node, err := d.readMapping()
+	node, err := f.front.readMapping()
 	if err != nil || node == nil {
 		return out
 	}
@@ -223,6 +229,6 @@ func (d *Document) getSpelling(key string) map[string]yaml.Style {
 }
 
 // Remove deletes one top-level frontmatter key whatever it holds, and does nothing when the key is not there.
-func (d *Document) Remove(key string) error {
-	return d.set(key, nil)
+func (f *Frontmatter) Remove(key string) error {
+	return f.front.set(key, nil)
 }

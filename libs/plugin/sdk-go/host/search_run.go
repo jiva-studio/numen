@@ -109,7 +109,7 @@ func writeSearchPriority(p SearchPriority) v1.Priority {
 // StartSearch starts a query over the vault of the client and returns the id of the search at once. An
 // equal query of the plugin still running returns its id.
 func (c *SearchClient) StartSearch(ctx context.Context, start SearchStart) (string, error) {
-	res, err := c.rpc.StartSearch(ctx, newSearchRequest(c, &v1.StartSearchRequest{
+	res, err := c.runs.StartSearch(ctx, newSearchRequest(c, &v1.StartSearchRequest{
 		Query: start.Query, Priority: writeSearchPriority(start.Priority), IsBackground: start.IsBackground,
 	}))
 	if err != nil {
@@ -127,7 +127,7 @@ func (c *SearchClient) StartSearch(ctx context.Context, start SearchStart) (stri
 // GetSearch returns the state of a search the plugin started and one page of its results, waiting up to
 // read.Wait, at most 30 seconds, for it to stop.
 func (c *SearchClient) GetSearch(ctx context.Context, id string, read SearchRead) (SearchState, error) {
-	res, err := c.rpc.GetSearch(ctx, newSearchRequest(c, &v1.GetSearchRequest{
+	res, err := c.runs.GetSearch(ctx, newSearchRequest(c, &v1.GetSearchRequest{
 		Id: id, WaitMs: read.Wait.Milliseconds(), PageSize: clampInt32(read.PageSize), PageToken: read.PageToken,
 	}))
 	if err != nil {
@@ -164,7 +164,7 @@ func readSearchState(s *v1.SearchState) SearchState {
 
 // DeleteSearch cancels a running search the plugin started and forgets it.
 func (c *SearchClient) DeleteSearch(ctx context.Context, id string) error {
-	res, err := c.rpc.DeleteSearch(ctx, newSearchRequest(c, &v1.DeleteSearchRequest{Id: id}))
+	res, err := c.runs.DeleteSearch(ctx, newSearchRequest(c, &v1.DeleteSearchRequest{Id: id}))
 	if err != nil {
 		return readSearchCallError(err)
 	}
@@ -173,7 +173,7 @@ func (c *SearchClient) DeleteSearch(ctx context.Context, id string) error {
 
 // ListSearchFunctions returns the functions, variables and stages of the search language.
 func (c *SearchClient) ListSearchFunctions(ctx context.Context) (SearchFunctions, error) {
-	res, err := c.rpc.ListSearchFunctions(ctx, newSearchRequest(c, &v1.ListSearchFunctionsRequest{}))
+	res, err := c.runs.ListSearchFunctions(ctx, newSearchRequest(c, &v1.ListSearchFunctionsRequest{}))
 	if err != nil {
 		return SearchFunctions{}, readSearchCallError(err)
 	}

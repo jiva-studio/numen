@@ -326,14 +326,14 @@ export type SearchResult = Message<"numen.v1.SearchResult"> & {
   tabKind: string;
 
   /**
-   * note, pdf, epub, audio, video, image or file. Set by HostSearchService.GetSearch.
+   * note, pdf, epub, audio, video, image or file. Set by HostSearchRunService.GetSearch.
    *
    * @generated from field: string kind = 16;
    */
   kind: string;
 
   /**
-   * The note title, else the file name without its extension. Set by HostSearchService.GetSearch.
+   * The note title, else the file name without its extension. Set by HostSearchRunService.GetSearch.
    *
    * @generated from field: string title = 17;
    */
@@ -341,7 +341,7 @@ export type SearchResult = Message<"numen.v1.SearchResult"> & {
 
   /**
    * The score of the result; absent for a file matched by document conditions only. Set by
-   * HostSearchService.GetSearch.
+   * HostSearchRunService.GetSearch.
    *
    * @generated from field: optional double score = 18;
    */
@@ -349,7 +349,7 @@ export type SearchResult = Message<"numen.v1.SearchResult"> & {
 
   /**
    * The result is a whole file: byte_range is absent and text is the start of the file. Set by
-   * HostSearchService.GetSearch.
+   * HostSearchRunService.GetSearch.
    *
    * @generated from field: bool is_whole_file = 19;
    */

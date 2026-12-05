@@ -1,0 +1,341 @@
+package pull
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/healthkey"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/pulltest"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull/page"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull/report"
+)
+
+// maxVersionStep is the most a version may rise above the known version of its file.
+const maxVersionStep = 1 << 24
+
+// worldRuns builds the pieces of each pull over the fakes of the world.
+type worldRuns struct {
+	w *pulltest.World
+}
+
+func (b worldRuns) Build(state RunState) RunParts {
+	b.w.BuildOver(state.Link, state.Records, state.Progress)
+	pages := page.New(b.w.Revisions, b.w.Format, b.w.State, page.Parts{
+		Vault: state.Input.VaultID, Remote: state.Remote, Link: state.Link, Progress: state.Progress,
+	})
+	return RunParts{Pages: pages, Applier: b.w.NewApplier(), Removals: b.w.Removals, Report: b.w.Report}
+}
+
+// keptUploads keeps every upload.
+type keptUploads struct{}
+
+func (keptUploads) DropNewFiles(context.Context, domain.VaultID, []byte, []transfer.FileRecord) error {
+	return nil
+}
+
+func newDeps(w *pulltest.World) Deps {
+	return Deps{
+		Crypto: w.Crypto, State: w.State, Unrestored: w.State, Downloads: w.Downloads, Uploads: keptUploads{}, Clock: w.Clock, Runs: worldRuns{w: w},
+	}
+}
+
+func execute(t *testing.T, w *pulltest.World) (restore.PullResult, error) {
+	t.Helper()
+	return NewPullChanges(newDeps(w)).Execute(t.Context(), w.Input)
+}
+
+func newRun(w *pulltest.World, link *vaultlink.Link) *run {
+	state := RunState{
+		Input: w.Input, Remote: w.Remote, Link: link, Keys: nil, Unrestored: nil,
+		Records: transfer.NewTable(slices.Clone(w.State.Records)), Progress: restore.NewProgress(),
+	}
+	return &run{
+		state: w.State, uploads: keptUploads{}, clock: w.Clock, vault: pulltest.Vault, remote: w.Remote, link: link, records: state.Records,
+		progress: state.Progress, parts: worldRuns{w: w}.Build(state),
+	}
+}
+
+func TestExecute_ReturnsTheErrorsOfReadingTheVault(t *testing.T) {
+	readLinkErr, readRecordsErr, openErr := errors.New("read link failed"), errors.New("read records failed"), errors.New("open key failed")
+	cases := []struct {
+		name  string
+		set   func(w *pulltest.World)
+		check func(err error) bool
+	}{
+		{name: "link", set: func(w *pulltest.World) { w.State.ReadLinkErr = readLinkErr }, check: func(err error) bool { return errors.Is(err, readLinkErr) }},
+		{name: "records", set: func(w *pulltest.World) { w.State.ReadRecordsErr = readRecordsErr }, check: func(err error) bool { return errors.Is(err, readRecordsErr) }},
+		{name: "remote id", set: func(w *pulltest.World) { w.State.Link.RemoteVaultID = "not-valid-hex" }, check: func(err error) bool {
+			return err != nil && strings.Contains(err.Error(), "read the remote id of the link")
+		}},
+		{name: "keys", set: func(w *pulltest.World) { w.Crypto.OpenErr = openErr }, check: func(err error) bool { return errors.Is(err, openErr) }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			w := pulltest.NewWorld(t)
+			tc.set(w)
+			if _, err := execute(t, w); !tc.check(err) {
+				t.Fatalf("Execute() err = %v", err)
+			}
+		})
+	}
+}
+
+func TestExecute_ReturnsTheErrorOfTheSweepBeforeReadingPages(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	wantErr := errors.New("sweep failed")
+	w.Downloads.SweepErr = wantErr
+
+	if _, err := execute(t, w); !errors.Is(err, wantErr) {
+		t.Fatalf("Execute() err = %v, want %v", err, wantErr)
+	}
+	if w.Revisions.Calls != 0 {
+		t.Errorf("pages read = %d, want 0", w.Revisions.Calls)
+	}
+}
+
+func TestExecute_ReadsEveryPageAndSavesThePosition(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	w.State.Link.ServerSeq, w.State.Link.HighSeq = 5, 5
+	rev1, _ := w.MakeRevision(t, 6, pulltest.MakeFileID(1), 1, "one.md", []byte("one"))
+	rev2, _ := w.MakeRevision(t, 8, pulltest.MakeFileID(2), 1, "two.md", []byte("two"))
+	w.Revisions.Pages = []note.RevisionPage{
+		{Changes: []*note.StoredRevision{rev1}, NextSeq: 6, HasMore: true, HeadSeq: 8},
+		{Changes: []*note.StoredRevision{rev2}, NextSeq: 8, HasMore: false, HeadSeq: 8},
+	}
+
+	res, err := execute(t, w)
+	if err != nil {
+		t.Fatalf("Execute() err = %v, want nil", err)
+	}
+	if res.Verdict != restore.Same || !slices.Equal(res.Applied, []string{"one.md", "two.md"}) {
+		t.Errorf("result = (%v, %v), want (Same, [one.md two.md])", res.Verdict, res.Applied)
+	}
+	if !slices.Equal(w.Revisions.Since, []uint64{5, 6}) {
+		t.Errorf("pages read after %v, want [5 6]", w.Revisions.Since)
+	}
+	if len(w.Format.PageChecks) != 1 || w.Format.PageChecks[0] != (pulltest.PageCheck{Pages: 1, Since: 5, Next: 6, HasMore: true}) {
+		t.Errorf("page checks = %+v, want [{1 5 6 true}]", w.Format.PageChecks)
+	}
+	if w.State.Link.ServerSeq != 8 || w.State.Link.HighSeq != 8 {
+		t.Errorf("link = (ServerSeq=%d, HighSeq=%d), want (8, 8)", w.State.Link.ServerSeq, w.State.Link.HighSeq)
+	}
+	if w.Downloads.SweepCalls != 1 {
+		t.Errorf("sweeps = %d, want 1", w.Downloads.SweepCalls)
+	}
+	wantCleared := []string{healthkey.Create(report.KeyUnsaved, "v1"), report.KeyRollback, healthkey.Create(report.KeyVersionJump, "v1")}
+	if !slices.Equal(w.Health.Cleared, wantCleared) {
+		t.Errorf("health cleared = %v, want %v", w.Health.Cleared, wantCleared)
+	}
+}
+
+func TestExecute_StopsWhenThePageCheckFails(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	w.Revisions.Pages = []note.RevisionPage{{NextSeq: 0, HasMore: true, HeadSeq: 10}}
+	w.Format.CheckPageErr = note.ErrPageStuck
+
+	if _, err := execute(t, w); !errors.Is(err, note.ErrPageStuck) {
+		t.Fatalf("Execute() err = %v, want ErrPageStuck", err)
+	}
+}
+
+func TestExecute_AppliesNothingWhenTheServerChanged(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	w.State.Link.RestoreEpochID = []byte("epoch-1")
+	w.State.Link.HighSeq = 2
+	w.Revisions.Pages = []note.RevisionPage{{RestoreEpochID: []byte("epoch-2"), HeadSeq: 99, NextSeq: 99}}
+
+	res, err := execute(t, w)
+	if err != nil {
+		t.Fatalf("Execute() err = %v, want nil", err)
+	}
+	if res.Verdict != restore.Changed || !bytes.Equal(res.EpochID, []byte("epoch-2")) {
+		t.Errorf("result = (%v, %q), want (Changed, epoch-2)", res.Verdict, res.EpochID)
+	}
+	if w.State.UpdateLinkCalls != 0 || len(w.Health.Cleared) != 0 {
+		t.Errorf("link updates = %d, health cleared = %v, want none", w.State.UpdateLinkCalls, w.Health.Cleared)
+	}
+}
+
+func TestExecute_AppliesNothingWhenTheServerWentBack(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	w.State.Link.ServerSeq, w.State.Link.HighSeq = 2, 10
+	w.Revisions.Pages = []note.RevisionPage{{HeadSeq: 9, NextSeq: 9}}
+
+	res, err := execute(t, w)
+	if err != nil {
+		t.Fatalf("Execute() err = %v, want nil", err)
+	}
+	if res.Verdict != restore.WentBack || w.State.UpdateLinkCalls != 0 {
+		t.Errorf("verdict = %v, link updates = %d, want WentBack and none", res.Verdict, w.State.UpdateLinkCalls)
+	}
+}
+
+func TestExecute_ReadsTheWholeLogAfterAResetAndForgetsTheFilesItLacks(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	kept, _ := w.MakeRevision(t, 1, pulltest.MakeFileID(1), 1, "kept.md", []byte("kept"))
+	w.State.Records = []transfer.FileRecord{{FileID: pulltest.MakeFileID(2), Path: "gone.md", BaseHash: "h2", Version: 3}}
+	w.Revisions.Pages = []note.RevisionPage{
+		{IsReset: true, HeadSeq: 5},
+		{Changes: []*note.StoredRevision{kept}, NextSeq: 5, HasMore: false, HeadSeq: 5},
+	}
+
+	res, err := execute(t, w)
+	if err != nil {
+		t.Fatalf("Execute() err = %v, want nil", err)
+	}
+	if !slices.Equal(res.Applied, []string{"kept.md"}) || !slices.Equal(w.Revisions.Since, []uint64{0, 0}) {
+		t.Errorf("applied = %v after %v, want [kept.md] after [0 0]", res.Applied, w.Revisions.Since)
+	}
+	if got := w.State.Link.GetFloor(pulltest.MakeFileID(2)); got != 3 {
+		t.Errorf("floor of the forgotten file = %d, want 3", got)
+	}
+	if w.State.Link.ServerSeq != 5 {
+		t.Errorf("ServerSeq = %d, want 5", w.State.Link.ServerSeq)
+	}
+	if w.State.UpdateLinkCalls != 2 {
+		t.Errorf("link updates = %d, want 2: the highest position, then the position after the whole log", w.State.UpdateLinkCalls)
+	}
+}
+
+func TestExecute_ReturnsTheErrorOfReadingAPage(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	wantErr := errors.New("network timeout")
+	w.Revisions.Errs[0] = wantErr
+
+	if _, err := execute(t, w); !errors.Is(err, wantErr) {
+		t.Fatalf("Execute() err = %v, want %v", err, wantErr)
+	}
+}
+
+func TestExecute_ReturnsTheErrorOfSavingTheHighestPosition(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	wantErr := errors.New("update link failed")
+	w.State.UpdateLinkErr = wantErr
+	w.Revisions.Pages = []note.RevisionPage{{HeadSeq: 7}}
+
+	if _, err := execute(t, w); !errors.Is(err, wantErr) {
+		t.Fatalf("Execute() err = %v, want %v", err, wantErr)
+	}
+}
+
+func TestExecute_ReturnsTheErrorsOfReportingRollbacksAndJumps(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	regRev, _ := w.MakeRevision(t, 1, pulltest.MakeFileID(1), 1, "reg.md", []byte("reg"))
+	jumpRev, _ := w.MakeRevision(t, 2, pulltest.MakeFileID(2), maxVersionStep+5, "jump.md", []byte("jump"))
+	w.State.Records = []transfer.FileRecord{{FileID: pulltest.MakeFileID(1), Path: "reg.md", BaseHash: "h1", Version: 2}}
+	w.Revisions.Pages = []note.RevisionPage{{Changes: []*note.StoredRevision{regRev, jumpRev}, NextSeq: 2, HasMore: false, HeadSeq: 2}}
+	reportErr := errors.New("health report failed")
+	w.Health.ReportErr = reportErr
+
+	if _, err := execute(t, w); !errors.Is(err, reportErr) {
+		t.Fatalf("Execute() err = %v, want %v", err, reportErr)
+	}
+}
+
+func TestSave_ReturnsTheErrorOfWritingTheRecords(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	link := w.State.Link
+	r := newRun(w, &link)
+	writeErr := errors.New("write records failed")
+	w.State.WriteRecordsErr = writeErr
+
+	if err := r.save(t.Context()); !errors.Is(err, writeErr) {
+		t.Fatalf("save() err = %v, want %v", err, writeErr)
+	}
+	if w.State.UpdateLinkCalls != 0 {
+		t.Errorf("link updates = %d, want 0", w.State.UpdateLinkCalls)
+	}
+}
+
+func TestSave_StopsBeforeTheFirstHeldChangeAndPrunesOldFloors(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	now := time.Date(2026, time.May, 1, 12, 0, 0, 0, time.UTC)
+	w.Clock.Time = now
+	expired := vaultlink.CreateRetiredFile(pulltest.MakeFileID(10), 2, now.Add(-vaultlink.FloorRetention-time.Hour))
+	fresh := vaultlink.CreateRetiredFile(pulltest.MakeFileID(11), 4, now.Add(-time.Hour))
+	queued := transfer.FileRecord{FileID: pulltest.MakeFileID(1), Path: "a.md", BaseHash: "h1", HeadRev: []byte{1}, Version: 1}
+	w.State.Records = []transfer.FileRecord{queued}
+	w.Files.Stats["a.md"] = domain.FileStat{Path: "a.md", Hash: "h1"}
+	w.State.Link.Retired = []vaultlink.RetiredFile{expired}
+	link := w.State.Link
+	link.Retired = []vaultlink.RetiredFile{fresh}
+	r := newRun(w, &link)
+	r.progress.Advance(30)
+	r.progress.Hold(20)
+	if err := w.Removals.Apply(t.Context(), w.MakeRemoval(12, queued.FileID, 2), queued, true); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := r.save(t.Context()); err != nil {
+		t.Fatalf("save() err = %v", err)
+	}
+	if w.State.Link.ServerSeq != 11 {
+		t.Errorf("ServerSeq = %d, want 11 (min of 30, 19, 11)", w.State.Link.ServerSeq)
+	}
+	if w.State.Link.GetFloor(pulltest.MakeFileID(10)) != 0 {
+		t.Errorf("expired floor was not pruned")
+	}
+	if got := w.State.Link.GetFloor(pulltest.MakeFileID(11)); got != 4 {
+		t.Errorf("fresh floor = %d, want 4", got)
+	}
+}
+
+func TestFinish_ReturnsTheErrorsOfTheGuardTheReportAndTheBlobs(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	link := w.State.Link
+	guardErr := errors.New("guard failed")
+	w.Guard.Err = guardErr
+	if err := newRun(w, &link).finish(t.Context()); !errors.Is(err, guardErr) {
+		t.Fatalf("finish(guard) = %v, want %v", err, guardErr)
+	}
+
+	w = pulltest.NewWorld(t)
+	r := newRun(w, &link)
+	w.Report.AddUnsaved("blocked.md")
+	reportErr := errors.New("health report failed")
+	w.Health.ReportErr = reportErr
+	if err := r.finish(t.Context()); !errors.Is(err, reportErr) {
+		t.Fatalf("finish(report) = %v, want %v", err, reportErr)
+	}
+
+	w = pulltest.NewWorld(t)
+	r = newRun(w, &link)
+	for _, failure := range []error{note.ErrNoBlob, ErrCorruptBlob} {
+		if err := w.Report.AddFailure(failure); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := r.finish(t.Context()); !errors.Is(err, note.ErrNoBlob) || !errors.Is(err, ErrCorruptBlob) {
+		t.Fatalf("finish(failures) = %v, want both blob failures", err)
+	}
+}
+
+func TestFinish_SavesAfterSettlingTheRemovals(t *testing.T) {
+	w := pulltest.NewWorld(t)
+	queued := transfer.FileRecord{FileID: pulltest.MakeFileID(1), Path: "a.md", BaseHash: "h1", HeadRev: []byte{1}, Version: 1}
+	w.State.Records = []transfer.FileRecord{queued}
+	w.Files.Stats["a.md"] = domain.FileStat{Path: "a.md", Hash: "h1"}
+	link := w.State.Link
+	r := newRun(w, &link)
+	r.progress.Advance(20)
+	if err := w.Removals.Apply(t.Context(), w.MakeRemoval(12, queued.FileID, 2), queued, true); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := r.finish(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if len(w.Transfers.Removals) != 1 || len(w.State.Records) != 0 || w.State.Link.ServerSeq != 20 {
+		t.Errorf("removals = %+v, records = %+v, ServerSeq = %d", w.Transfers.Removals, w.State.Records, w.State.Link.ServerSeq)
+	}
+}

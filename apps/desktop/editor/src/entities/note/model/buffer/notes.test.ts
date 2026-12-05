@@ -782,6 +782,36 @@ describe('reloading a note', () => {
 
     expect(notes.getOpenNote('tab')).toMatchObject({ path: 'Cold.md', body: 'second body' })
   })
+
+  it('drops a read of a closed note when another note opens under its id', async () => {
+    const { core, files } = fake()
+    files.set('Heat.md', 'first body')
+    files.set('Cold.md', 'second body')
+    const reads: { path: string; answer: () => void }[] = []
+    const notes = openNotes(
+      {
+        ...core,
+        read: (path) =>
+          new Promise((done) => {
+            reads.push({ path, answer: () => done(core.read(path)) })
+          }),
+      },
+      { limits: quick },
+    )
+    notes.open('tab', 'Heat.md')
+    await settle()
+    expect(await notes.close('tab')).toBe(true)
+    notes.open('tab', 'Cold.md')
+    await settle()
+    expect(reads.map((read) => read.path)).toEqual(['Heat.md', 'Cold.md'])
+
+    reads[1]!.answer()
+    await settle()
+    reads[0]!.answer()
+    await settle()
+
+    expect(notes.getOpenNote('tab')).toMatchObject({ path: 'Cold.md', body: 'second body' })
+  })
 })
 
 describe('navigating a tab that holds text the vault does not have', () => {

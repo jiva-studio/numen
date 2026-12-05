@@ -93,17 +93,17 @@ func setKeys(doc *notesmarkdown.Document, values map[string]any) error {
 		var err error
 		switch value := values[key].(type) {
 		case nil:
-			err = doc.Remove(key)
+			err = doc.Frontmatter().Remove(key)
 		case []string:
-			err = doc.SetList(key, value)
+			err = doc.Frontmatter().SetList(key, value)
 		case []any:
 			if names, isText := convertNames(value); isText {
-				err = doc.SetList(key, names)
+				err = doc.Frontmatter().SetList(key, names)
 			} else {
-				err = doc.SetValue(key, value)
+				err = doc.Frontmatter().SetValue(key, value)
 			}
 		default:
-			err = doc.SetValue(key, value)
+			err = doc.Frontmatter().SetValue(key, value)
 		}
 		if err != nil {
 			return fmt.Errorf("write %q: %w", key, err)

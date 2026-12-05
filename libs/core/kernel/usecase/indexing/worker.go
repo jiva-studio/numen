@@ -34,7 +34,8 @@ type Events interface {
 	ReportTexts(v domain.Vault, res vaultreading.IndexResult)
 }
 
-// ReadWholeVaultOpener is the three passes over a vault, for the search source given.
+// ReadWholeVaultOpener is the three passes over a vault, for the search source given. The worker fits the
+// vector index to the source of the passes it opens.
 type ReadWholeVaultOpener func(
 	ctx context.Context, source searchsourceport.Source, v domain.Vault, rebuild bool,
 ) (ReadWholeVault, error)
@@ -108,7 +109,14 @@ func (w *Worker) ClearSkips(paths []string) { w.skips.Clear(paths) }
 func (w *Worker) openReading(
 	ctx context.Context, v domain.Vault, rebuild bool,
 ) (ReadWholeVault, error) {
-	return w.reading(ctx, w.source, v, rebuild)
+	making, err := w.reading(ctx, w.source, v, rebuild)
+	if err != nil {
+		return ReadWholeVault{}, err
+	}
+	if err := making.Fit(ctx); err != nil {
+		return ReadWholeVault{}, err
+	}
+	return making, nil
 }
 
 func (w *Worker) hasSource() bool { return w.source != nil && w.source.Describe().IsDescribed() }

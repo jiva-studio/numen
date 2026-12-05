@@ -15,6 +15,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/devicelink"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
 )
 
@@ -66,7 +67,7 @@ func TestOpenIdentityUseCases_ServesNothingWhereTheInstallationHasNoKeyStore(t *
 func TestOpenIdentityUseCases_KeepsAnIdentityInTheKeyStoreOfTheInstallation(t *testing.T) {
 	t.Parallel()
 	keys := memoryKeys{}
-	res := &Resources{Stores: identity.Stores{Chains: &memoryChain{}}, progress: identity.NewProgress()}
+	res := &Resources{Stores: identity.Stores{Chains: &memoryChain{}, Progress: identity.NewProgress()}, links: devicelink.NewLinks()}
 	use := openIdentityUseCases(pluginInstall{Keys: identity.SharedKeys{Store: keys}}, getWiring(), res, nil)
 	if use == nil || use.Identity.Get == nil || use.Identity.GenerateWords == nil || use.Identity.Create == nil || use.Identity.Delete == nil ||
 		use.Identity.StartRestore == nil || use.Kit.Save == nil || use.Kit.Restore == nil {
@@ -91,7 +92,7 @@ func TestOpenIdentityUseCases_KeepsAnIdentityInTheKeyStoreOfTheInstallation(t *t
 func TestOpenIdentityUseCases_SavesTheKitAsAPDFInTheFileOfTheDialog(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "kit.pdf")
-	res := &Resources{Stores: identity.Stores{Chains: &memoryChain{}}, progress: identity.NewProgress()}
+	res := &Resources{Stores: identity.Stores{Chains: &memoryChain{}, Progress: identity.NewProgress()}, links: devicelink.NewLinks()}
 	use := openIdentityUseCases(pluginInstall{Keys: identity.SharedKeys{Store: memoryKeys{}}}, getWiring(), res, saveDialog{path: path})
 	if use == nil {
 		t.Fatal("openIdentityUseCases() = nil")
@@ -116,8 +117,8 @@ func TestOpenIdentityUseCases_SavesTheKitAsAPDFInTheFileOfTheDialog(t *testing.T
 func TestOpenIdentityUseCases_SavesNoKitWithoutADialog(t *testing.T) {
 	t.Parallel()
 	res := &Resources{
-		Stores:   identity.Stores{Chains: &memoryChain{}},
-		progress: identity.NewProgress(),
+		Stores: identity.Stores{Chains: &memoryChain{}, Progress: identity.NewProgress()},
+		links:  devicelink.NewLinks(),
 	}
 	use := openIdentityUseCases(pluginInstall{Keys: identity.SharedKeys{Store: memoryKeys{}}}, getWiring(), res, nil)
 	if use == nil {
@@ -147,7 +148,7 @@ func TestOpenIdentityUseCases_RestoresTheAccountFromTwoSheetsOfTheInstallation(t
 	t.Parallel()
 	keys := memoryKeys{}
 	clock := testsupport.NewClockAt(time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC))
-	res := &Resources{Stores: identity.Stores{Keys: keys, Chains: &memoryChain{}}, Now: clock, progress: identity.NewProgress()}
+	res := &Resources{Stores: identity.Stores{Keys: keys, Chains: &memoryChain{}, Progress: identity.NewProgress()}, Now: clock, links: devicelink.NewLinks()}
 	use := openIdentityUseCases(pluginInstall{Keys: identity.SharedKeys{Store: keys}}, vaultwiring.Parts{Clock: clock}, res, nil)
 	if use == nil {
 		t.Fatal("openIdentityUseCases() = nil")
@@ -161,7 +162,7 @@ func TestOpenIdentityUseCases_RestoresTheAccountFromTwoSheetsOfTheInstallation(t
 		t.Fatal(err)
 	}
 	saver := &kitSaver{}
-	save := identity.NewSaveRecoveryKit(identity.NewDeps(keys, names{}, clock).WithProgress(res.progress).WithChains(res.Stores.Chains), saver)
+	save := identity.NewSaveRecoveryKit(identity.NewDeps(keys, names{}, clock).WithProgress(res.Stores.Progress).WithChains(res.Stores.Chains), saver)
 	if _, err := save.Execute(t.Context(), words, nil); err != nil {
 		t.Fatal(err)
 	}

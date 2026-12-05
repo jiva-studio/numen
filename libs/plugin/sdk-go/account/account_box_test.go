@@ -23,7 +23,7 @@ func sealToIdentityOf(t *testing.T, client *account.Client, plugin string, plain
 	if err != nil {
 		t.Fatal(err)
 	}
-	sealed, err := identity.SealToAccountBox(rand.Reader, chain.AccountBoxKey(), plugin, []byte(boxContext), plain)
+	sealed, err := identity.SealToAccountBox(rand.Reader, chain.GetKeyHistory().AccountBoxKey(), plugin, []byte(boxContext), plain)
 	if err != nil {
 		t.Fatal(err)
 	}

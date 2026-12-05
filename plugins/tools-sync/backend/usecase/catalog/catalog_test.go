@@ -104,8 +104,9 @@ func TestListRemoteVaults_KeepsUnknownFieldsInTheCatalogJournal(t *testing.T) {
 		}
 		return entries
 	}}
-	deps := second.CatalogDeps()
-	deps.Catalog = cloud.NewCatalog(source, second.Cloud)
+	catalogs := second.SyncDeps().Catalogs
+	catalogs.Access = cloud.NewCatalog(source, second.Cloud)
+	deps := catalogs.NewCatalogDeps()
 	if _, err := catalog.NewListRemoteVaults(deps).Execute(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -255,8 +256,9 @@ func TestConnectVault_ReadsTheCatalogAgainWhenAnotherDeviceAppendedFirst(t *test
 		racing.before = nil
 		second.Connect(t, "Other")
 	}
-	deps := w.first.CatalogDeps()
-	deps.Catalog = cloud.NewCatalog(racing, w.first.Cloud)
+	catalogs := w.first.SyncDeps().Catalogs
+	catalogs.Access = cloud.NewCatalog(racing, w.first.Cloud)
+	deps := catalogs.NewCatalogDeps()
 
 	if err := catalog.NewConnectVault(deps).Execute(t.Context(), catalog.ConnectInput{VaultID: "Test", Mode: catalog.ModeNew}); err != nil {
 		t.Fatal(err)
@@ -286,8 +288,9 @@ func TestConnectVault_FailsAfterThreeLostRaces(t *testing.T) {
 		second.AddVault(t, name)
 		second.Connect(t, domain.VaultID(name))
 	}
-	deps := w.first.CatalogDeps()
-	deps.Catalog = cloud.NewCatalog(racing, w.first.Cloud)
+	catalogs := w.first.SyncDeps().Catalogs
+	catalogs.Access = cloud.NewCatalog(racing, w.first.Cloud)
+	deps := catalogs.NewCatalogDeps()
 
 	err := catalog.NewConnectVault(deps).Execute(t.Context(), catalog.ConnectInput{VaultID: "Test", Mode: catalog.ModeNew})
 
@@ -420,8 +423,9 @@ func TestListRemoteVaults_RefusesACatalogThatIsNotValid(t *testing.T) {
 			w.first.AddVault(t, "Work")
 			w.first.Connect(t, "Test")
 			w.first.Connect(t, "Work")
-			deps := w.first.CatalogDeps()
-			deps.Catalog = cloud.NewCatalog(&tamperedCatalog{Cloud: w.first.Cloud, change: func(entries []*syncv1.CatalogEntry) []*syncv1.CatalogEntry { return change(t, w, entries) }}, w.first.Cloud)
+			catalogs := w.first.SyncDeps().Catalogs
+			catalogs.Access = cloud.NewCatalog(&tamperedCatalog{Cloud: w.first.Cloud, change: func(entries []*syncv1.CatalogEntry) []*syncv1.CatalogEntry { return change(t, w, entries) }}, w.first.Cloud)
+			deps := catalogs.NewCatalogDeps()
 
 			_, err := catalog.NewListRemoteVaults(deps).Execute(t.Context())
 

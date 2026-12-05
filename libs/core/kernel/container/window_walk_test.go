@@ -32,7 +32,11 @@ func TestAVaultReportsNoOperationsOnceItIsRead(t *testing.T) {
 			RegistryPath: filepath.Join(t.TempDir(), "vaults.json"),
 		},
 	}, nil)
-	if _, err := cfg.EnsureVault(cfg.Resources, root, "alpha", false); err != nil {
+	ensure, err := cfg.OpenEnsureRegistered(cfg.Resources)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ensure.Execute(root, "alpha", false); err != nil {
 		t.Fatal(err)
 	}
 	installation, err := cfg.OpenWindow(cfg.Execution, cfg.Preferences, cfg.Endpoints, cfg.Resources, t.Context(), container.WindowRequest{Vault: getVaultToShow(t, cfg.Config), Out: os.Stderr})

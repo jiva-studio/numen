@@ -195,7 +195,7 @@ func TestOpenSealedBox_OpensABoxSealedToAnEarlierEpoch(t *testing.T) {
 		t.Fatal(err)
 	}
 	sealedAtEpoch1 := sealToBox(t, current, sealPluginID, []byte(boxContext), []byte("epoch 1 share key"))
-	wrapped, ok := revoked.GetWrappedFor(m.first.Public().Sign)
+	wrapped, ok := revoked.GetKeyHistory().GetWrappedFor(m.first.Public().Sign)
 	if !ok {
 		t.Fatal("the remaining device has no keys of the new epoch")
 	}
@@ -203,7 +203,7 @@ func TestOpenSealedBox_OpensABoxSealedToAnEarlierEpoch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reloaded, err := revoked.OpenKeyHistory(unwrapped)
+	reloaded, err := revoked.GetKeyHistory().Open(unwrapped)
 	if err != nil {
 		t.Fatal(err)
 	}

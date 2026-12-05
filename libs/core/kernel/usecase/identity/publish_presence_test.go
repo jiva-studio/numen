@@ -35,7 +35,7 @@ func (c *countedRefresh) Refresh(context.Context) { c.count.Add(1) }
 func follow(t *testing.T, k presenceKit) (*recordedRequirements, *countedRefresh) {
 	t.Helper()
 	sink, refresh := &recordedRequirements{met: map[string]bool{}}, &countedRefresh{}
-	identity.NewPublishPresence(k.account, sink, refresh).Follow(t.Context())
+	identity.NewPublishPresence(sink, refresh, k.account).Follow(t.Context())
 	return sink, refresh
 }
 
@@ -112,9 +112,52 @@ func TestPublishPresence_PublishesTheLastReadWhenTheAccountChangesDuringTheFirst
 	t.Parallel()
 	sink, refresh := &recordedRequirements{met: map[string]bool{}}, &countedRefresh{}
 
-	identity.NewPublishPresence(&changingPresence{}, sink, refresh).Follow(t.Context())
+	identity.NewPublishPresence(sink, refresh, &changingPresence{}).Follow(t.Context())
 
 	testsupport.WaitFor(t, func() bool { return sink.isMet(manifest.RequirementIdentity) && refresh.count.Load() > 0 })
+}
+
+// switchedPresence is a source of presence the test turns on and off, as a link that starts and ends.
+type switchedPresence struct {
+	mu        sync.Mutex
+	isOn      bool
+	listeners []func()
+}
+
+func (p *switchedPresence) IsPresent(context.Context) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.isOn
+}
+
+func (p *switchedPresence) OnChange(listener func()) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.listeners = append(p.listeners, listener)
+}
+
+func (p *switchedPresence) set(isOn bool) {
+	p.mu.Lock()
+	p.isOn = isOn
+	listeners := append([]func(){}, p.listeners...)
+	p.mu.Unlock()
+	for _, listener := range listeners {
+		listener()
+	}
+}
+
+func TestPublishPresence_IsMetWhileAnotherSourceIsPresentWithNoIdentity(t *testing.T) {
+	t.Parallel()
+	k := newPresenceKit()
+	linking := &switchedPresence{}
+	sink, refresh := &recordedRequirements{met: map[string]bool{}}, &countedRefresh{}
+	identity.NewPublishPresence(sink, refresh, k.account, linking).Follow(t.Context())
+
+	linking.set(true)
+	testsupport.WaitFor(t, func() bool { return sink.isMet(manifest.RequirementIdentity) && refresh.count.Load() > 0 })
+	linking.set(false)
+
+	testsupport.WaitFor(t, func() bool { return !sink.isMet(manifest.RequirementIdentity) })
 }
 
 func TestProgress_NotifyChangeTellsTheListenersOfTheAccount(t *testing.T) {

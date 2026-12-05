@@ -7,14 +7,13 @@ import (
 	"encoding/hex"
 	"errors"
 	"maps"
-	"strings"
 	"testing"
 	"time"
-	"unicode/utf8"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/shared/identity"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/devicenotice"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 )
 
@@ -25,7 +24,6 @@ var (
 	errFakeIdentity  = errors.New("fake identity failure")
 	errFakeHealth    = errors.New("fake health failure")
 	errFakeSightings = errors.New("fake sightings failure")
-	errFakeWaitStop  = errors.New("fake wait stop")
 )
 
 type testChainFixture struct {
@@ -105,21 +103,17 @@ type publishedReport struct {
 }
 
 type fakeChainCore struct {
-	pending        account.ChainPublish
-	getErr         error
-	putErr         error
-	adoptErr       error
-	getCalls       int
-	putReports     []publishedReport
-	adoptedChains  [][]byte
-	getPublishFunc func(call int) (account.ChainPublish, error)
+	pending       account.ChainPublish
+	getErr        error
+	putErr        error
+	adoptErr      error
+	getCalls      int
+	putReports    []publishedReport
+	adoptedChains [][]byte
 }
 
 func (f *fakeChainCore) GetChainPublish(_ context.Context) (account.ChainPublish, error) {
 	f.getCalls++
-	if f.getPublishFunc != nil {
-		return f.getPublishFunc(f.getCalls)
-	}
 	if f.getErr != nil {
 		return account.ChainPublish{}, f.getErr
 	}
@@ -612,7 +606,7 @@ func TestAdopt_AdoptsLongerChainAndReportsRevocationNotice(t *testing.T) {
 	if len(h.reported) != 1 || h.reported[0].Key != noticeKey || h.reported[0].Severity != health.Warning {
 		t.Fatalf("reported = %+v, want single warning under %s", h.reported, noticeKey)
 	}
-	wantText := getRevokedNotice(clock.now)
+	wantText := devicenotice.GetRevokedNotice(clock.now)
 	if h.reported[0].Text != wantText {
 		t.Fatalf("notice text = %q, want %q", h.reported[0].Text, wantText)
 	}
@@ -683,12 +677,12 @@ func TestAdopt_AdoptsPreferredShorterForkAndRecordsForkNotice(t *testing.T) {
 	if len(core.adoptedChains) != 1 || !bytes.Equal(core.adoptedChains[0], forkChain.Bytes()) {
 		t.Fatalf("expected AdoptChain with forkChain")
 	}
-	forkKey := getForkKey(fork)
+	forkKey := devicenotice.GetForkKey(fork)
 	if sightings.stored[forkKey] != clock.now.Unix() {
 		t.Fatalf("fork sighting = %d, want %d", sightings.stored[forkKey], clock.now.Unix())
 	}
-	if len(h.reported) != 1 || h.reported[0].Text != getForkNotice(clock.now) {
-		t.Fatalf("reported = %+v, want fork notice %q", h.reported, getForkNotice(clock.now))
+	if len(h.reported) != 1 || h.reported[0].Text != devicenotice.GetForkNotice(clock.now) {
+		t.Fatalf("reported = %+v, want fork notice %q", h.reported, devicenotice.GetForkNotice(clock.now))
 	}
 
 	// Re-adopting the same fork later does not overwrite the sighting timestamp.
@@ -744,7 +738,7 @@ func TestAdopt_SightingsFreshClampingReadErrorAndWriteRetry(t *testing.T) {
 		if len(h.reported) != 0 {
 			t.Fatalf("expected no notice for old entry on fresh sightings, got %+v", h.reported)
 		}
-		additions := fx.chain.ListDeviceAdditions()
+		additions := fx.chain.GetRoster().ListDeviceAdditions()
 		idHex := hex.EncodeToString(additions[0].ID[:])
 		if sightings.stored[idHex] != additions[0].At.Unix() {
 			t.Fatalf("stored sighting = %d, want signer time %d", sightings.stored[idHex], additions[0].At.Unix())
@@ -783,7 +777,7 @@ func TestAdopt_SightingsFreshClampingReadErrorAndWriteRetry(t *testing.T) {
 		if _, err := uc.Execute(ctx); err != nil {
 			t.Fatal(err)
 		}
-		additions := fx.chain.ListDeviceAdditions()
+		additions := fx.chain.GetRoster().ListDeviceAdditions()
 		idHex := hex.EncodeToString(additions[0].ID[:])
 		if sightings.stored[idHex] != clock.now.Unix() {
 			t.Fatalf("stored sighting = %d, want clamped now %d", sightings.stored[idHex], clock.now.Unix())
@@ -814,7 +808,7 @@ func TestAdopt_SightingsFreshClampingReadErrorAndWriteRetry(t *testing.T) {
 		if _, err := uc.Execute(ctx); err != nil {
 			t.Fatal(err)
 		}
-		additions := fx.chain.ListDeviceAdditions()
+		additions := fx.chain.GetRoster().ListDeviceAdditions()
 		idHex := hex.EncodeToString(additions[0].ID[:])
 		if sightings.stored[idHex] != clock.now.Unix() {
 			t.Fatalf("stored sighting = %d, want now %d when read failed", sightings.stored[idHex], clock.now.Unix())
@@ -844,7 +838,7 @@ func TestAdopt_SightingsFreshClampingReadErrorAndWriteRetry(t *testing.T) {
 		if sightings.writeCalls != 1 {
 			t.Fatalf("writeCalls = %d, want 1", sightings.writeCalls)
 		}
-		// Now allow writes; second call retries because isUnsaved is true.
+		// Now allow writes; the second call writes the sightings the first could not.
 		sightings.writeErr = nil
 		if _, err := uc.Execute(ctx); err != nil {
 			t.Fatal(err)
@@ -852,7 +846,7 @@ func TestAdopt_SightingsFreshClampingReadErrorAndWriteRetry(t *testing.T) {
 		if sightings.writeCalls != 2 {
 			t.Fatalf("writeCalls = %d, want 2 after retry", sightings.writeCalls)
 		}
-		// Third call sees isUnsaved == false and skips writing.
+		// The third call has nothing new and writes nothing.
 		if _, err := uc.Execute(ctx); err != nil {
 			t.Fatal(err)
 		}
@@ -921,267 +915,5 @@ func TestAdopt_NotifyHealthClearAndReportStateTransitions(t *testing.T) {
 	}
 	if len(h.cleared) != 2 {
 		t.Fatalf("cleared = %d, want 2 when Report had failed", len(h.cleared))
-	}
-}
-
-func TestLoop_RunsAdoptEveryThirtyRounds(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	at := time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC)
-	fx := newTestChainFixture(t, at, "A")
-	fx.addAt(t, fx.recovery, "A", at)
-	chainBytes := fx.chain.Bytes()
-
-	core := &fakeChainCore{pending: account.ChainPublish{IsPending: false}}
-	chain := &fakeChain{stored: chainBytes}
-	ident := &fakeIdentity{pub: session.Identity{Chain: chainBytes, DeviceSignKey: fx.devices["A"].Public().Sign}}
-	h := &fakeHealth{}
-	sightings := &fakeSightings{stored: map[string]int64{}}
-
-	clock := &fakeClock{
-		now: at.Add(time.Hour),
-		onWait: func(call int, _ time.Duration) error {
-			// Run 31 rounds (rounds 0..30), then stop.
-			if call >= 31 {
-				return errFakeWaitStop
-			}
-			return nil
-		},
-	}
-
-	loop := NewLoop(Deps{
-		Identity:  ident,
-		Core:      core,
-		Chain:     chain,
-		Endorse:   &fakeEndorser{},
-		Health:    h,
-		Clock:     clock,
-		Sightings: sightings,
-	}, clock)
-
-	err := loop.Execute(ctx)
-	if !errors.Is(err, errFakeWaitStop) {
-		t.Fatalf("err = %v, want %v", err, errFakeWaitStop)
-	}
-	if core.getCalls != 31 {
-		t.Fatalf("core.getCalls = %d, want 31", core.getCalls)
-	}
-	// Adopt ran on round 0 and round 30 only.
-	if chain.getCalls != 2 {
-		t.Fatalf("chain.getCalls = %d, want 2 (round 0 and round 30)", chain.getCalls)
-	}
-	for i, w := range clock.waits {
-		if w != publishInterval {
-			t.Fatalf("wait[%d] = %v, want %v", i, w, publishInterval)
-		}
-	}
-}
-
-func TestLoop_BackoffDoublesCapsAtOneMinuteAndResetsOnSuccess(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	at := time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC)
-	fx := newTestChainFixture(t, at, "A")
-	fx.addAt(t, fx.recovery, "A", at)
-	chainBytes := fx.chain.Bytes()
-
-	core := &fakeChainCore{
-		getPublishFunc: func(call int) (account.ChainPublish, error) {
-			// Fail rounds 0..7 (calls 1..8), succeed on round 8 (call 9).
-			if call <= 8 {
-				return account.ChainPublish{}, errFakeCore
-			}
-			return account.ChainPublish{IsPending: false}, nil
-		},
-	}
-	chain := &fakeChain{stored: chainBytes}
-	ident := &fakeIdentity{pub: session.Identity{Chain: chainBytes, DeviceSignKey: fx.devices["A"].Public().Sign}}
-	h := &fakeHealth{}
-	clock := &fakeClock{
-		now: at.Add(time.Hour),
-		onWait: func(call int, _ time.Duration) error {
-			if call >= 9 {
-				return errFakeWaitStop
-			}
-			return nil
-		},
-	}
-
-	loop := NewLoop(Deps{
-		Identity:  ident,
-		Core:      core,
-		Chain:     chain,
-		Endorse:   &fakeEndorser{},
-		Health:    h,
-		Clock:     clock,
-		Sightings: &fakeSightings{stored: map[string]int64{}},
-	}, clock)
-
-	err := loop.Execute(ctx)
-	if !errors.Is(err, errFakeWaitStop) {
-		t.Fatalf("err = %v, want %v", err, errFakeWaitStop)
-	}
-
-	wantWaits := []time.Duration{
-		1 * time.Second,
-		2 * time.Second,
-		4 * time.Second,
-		8 * time.Second,
-		16 * time.Second,
-		32 * time.Second,
-		60 * time.Second,
-		60 * time.Second,
-		1 * time.Second,
-	}
-	if len(clock.waits) != len(wantWaits) {
-		t.Fatalf("waits = %v, want %v", clock.waits, wantWaits)
-	}
-	for i, want := range wantWaits {
-		if clock.waits[i] != want {
-			t.Fatalf("wait[%d] = %v, want %v", i, clock.waits[i], want)
-		}
-	}
-}
-
-func TestLoop_JoinsWaitPublishAndAdoptErrors(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-
-	core := &fakeChainCore{getErr: errFakeCore}
-	ident := &fakeIdentity{err: errFakeIdentity}
-	h := &fakeHealth{}
-	clock := &fakeClock{
-		now: time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC),
-		onWait: func(_ int, _ time.Duration) error {
-			return errFakeWaitStop
-		},
-	}
-
-	loop := NewLoop(Deps{
-		Identity:  ident,
-		Core:      core,
-		Chain:     &fakeChain{},
-		Endorse:   &fakeEndorser{},
-		Health:    h,
-		Clock:     clock,
-		Sightings: &fakeSightings{},
-	}, clock)
-
-	err := loop.Execute(ctx)
-	if !errors.Is(err, errFakeWaitStop) || !errors.Is(err, errFakeCore) || !errors.Is(err, errFakeIdentity) {
-		t.Fatalf("err = %v, want joined wait+publish+adopt errors", err)
-	}
-}
-
-func TestLoop_BacksOffOnAdoptFailureAlone(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-
-	core := &fakeChainCore{
-		getPublishFunc: func(call int) (account.ChainPublish, error) {
-			if call == 1 {
-				return account.ChainPublish{IsPending: false}, nil
-			}
-			return account.ChainPublish{}, errFakeCore
-		},
-	}
-	clock := &fakeClock{
-		now: time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC),
-		onWait: func(call int, _ time.Duration) error {
-			if call >= 2 {
-				return errFakeWaitStop
-			}
-			return nil
-		},
-	}
-	loop := NewLoop(Deps{
-		Identity:  &fakeIdentity{err: errFakeIdentity},
-		Core:      core,
-		Chain:     &fakeChain{},
-		Endorse:   &fakeEndorser{},
-		Health:    &fakeHealth{},
-		Clock:     clock,
-		Sightings: &fakeSightings{},
-	}, clock)
-
-	if err := loop.Execute(ctx); !errors.Is(err, errFakeWaitStop) {
-		t.Fatalf("err = %v, want %v", err, errFakeWaitStop)
-	}
-	// Round 0 adopt failed -> wait doubles to 2s; round 1 publish failed -> wait stays 2s.
-	if len(clock.waits) != 2 || clock.waits[0] != time.Second || clock.waits[1] != 2*time.Second {
-		t.Fatalf("waits = %v, want [1s 2s]", clock.waits)
-	}
-}
-
-func TestLoop_ReportPublishHealthStateMachineAndTruncation(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-
-	h := &fakeHealth{clearErr: errFakeHealth}
-	loop := NewLoop(Deps{Health: h}, &fakeClock{})
-
-	// First good round tries to clear; Clear fails so isClean stays false.
-	loop.reportPublish(ctx, nil)
-	if len(h.cleared) != 1 || h.cleared[0] != publishFailedKey {
-		t.Fatalf("cleared = %v, want [%s]", h.cleared, publishFailedKey)
-	}
-
-	// Second good round retries Clear and succeeds -> isClean becomes true.
-	h.clearErr = nil
-	loop.reportPublish(ctx, nil)
-	if len(h.cleared) != 2 {
-		t.Fatalf("cleared = %d, want 2", len(h.cleared))
-	}
-
-	// Third good round skips Clear.
-	loop.reportPublish(ctx, nil)
-	if len(h.cleared) != 2 {
-		t.Fatalf("cleared = %d, want 2 when already clean", len(h.cleared))
-	}
-
-	// Publish failure with long message truncates detail to maxDetail runes; Report fails so isFailed stays false.
-	longErr := errors.New(strings.Repeat("é", maxDetail+20))
-	h.reportErr = errFakeHealth
-	loop.reportPublish(ctx, longErr)
-	if len(h.reported) != 1 {
-		t.Fatalf("reported = %d, want 1", len(h.reported))
-	}
-	got := h.reported[0]
-	if got.Key != publishFailedKey || got.Severity != health.Warning || got.Text != publishFailedText {
-		t.Fatalf("reported item = %+v", got)
-	}
-	if utf8.RuneCountInString(got.Detail) != maxDetail {
-		t.Fatalf("detail rune count = %d, want %d", utf8.RuneCountInString(got.Detail), maxDetail)
-	}
-
-	// Because Report failed, a subsequent good round does not call Clear while isClean is true.
-	loop.reportPublish(ctx, nil)
-	if len(h.cleared) != 2 {
-		t.Fatalf("cleared = %d, want 2 when Report had failed", len(h.cleared))
-	}
-
-	// Now Report succeeds -> isFailed becomes true, so next good round calls Clear.
-	h.reportErr = nil
-	loop.reportPublish(ctx, errFakeCore)
-	loop.reportPublish(ctx, nil)
-	if len(h.cleared) != 3 {
-		t.Fatalf("cleared = %d, want 3 after reported failure cleared", len(h.cleared))
-	}
-}
-
-func TestTruncate_HandlesExactLimitAndOverLimit(t *testing.T) {
-	t.Parallel()
-	exact := strings.Repeat("a", maxDetail)
-	if got := truncate(exact, maxDetail); got != exact {
-		t.Fatalf("exact length string changed: len=%d", len(got))
-	}
-	short := "short"
-	if got := truncate(short, maxDetail); got != short {
-		t.Fatalf("short string = %q, want %q", got, short)
-	}
-	over := strings.Repeat("日", maxDetail+5)
-	got := truncate(over, maxDetail)
-	if utf8.RuneCountInString(got) != maxDetail || !utf8.ValidString(got) {
-		t.Fatalf("truncated rune count = %d, valid = %v", utf8.RuneCountInString(got), utf8.ValidString(got))
 	}
 }

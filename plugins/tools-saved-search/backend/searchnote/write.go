@@ -18,11 +18,11 @@ func Create(id string, title string, exact bool, definition Definition) ([]byte,
 	if err != nil {
 		return nil, err
 	}
-	if err := doc.SetScalar(typeKey, string(NoteType)); err != nil {
+	if err := doc.Frontmatter().SetScalar(typeKey, string(NoteType)); err != nil {
 		return nil, err
 	}
 	if !exact {
-		if err := doc.SetTitle(title); err != nil {
+		if err := doc.Frontmatter().SetTitle(title); err != nil {
 			return nil, err
 		}
 	}

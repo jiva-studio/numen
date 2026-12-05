@@ -36,7 +36,7 @@ func TestAHashLineInsideABlockScalarIsTheValue(t *testing.T) {
 			if err != nil {
 				t.Fatalf("open: %v", err)
 			}
-			if _, err := d.UpdateLink(domain.ParseAddress("A"), domain.Link{
+			if _, err := d.Links().Update(domain.ParseAddress("A"), domain.Link{
 				Role: domain.RoleParent,
 			}); err != nil {
 				t.Fatalf("update: %v", err)

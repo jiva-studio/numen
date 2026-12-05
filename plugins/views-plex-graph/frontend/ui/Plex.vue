@@ -10,38 +10,30 @@
 import { computed, useSlots, useTemplateRef, watch } from 'vue'
 import {
   DEFAULT_BEHAVIOR,
+  DEFAULT_WORDING,
   PlexView,
-  getBehavior,
+  useFilled,
   useFreeSpace,
   usePlexTransition,
+  useSameObject,
   useWidgetRooms,
-  type PlexBehavior,
 } from '../plex'
-import type { PlexEvents, PlexProps, PlexSlots } from './plexProps'
+import {
+  DEFAULT_DRAG,
+  DEFAULT_LOOK,
+  type PlexEvents,
+  type PlexProps,
+  type PlexSlots,
+} from './plexProps'
 import { browserViewport } from '@numen/ui'
-import { formatCount, getOverflowCounts, getRelationName } from '../lib/layout/relation'
-import { usePlexDrag, usePlexGesture } from '../gesture'
+import { formatCount, getOverflowCounts } from '../lib/layout/relation'
+import { usePlexPointer } from '../gesture'
 import { getFrameStyle } from './frameStyle'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(defineProps<PlexProps>(), {
-  showEdgeLabels: true,
-  showPills: true,
-  highlightLinks: false,
-  lineWidth: 2,
-  outlineWidth: 1,
-  duration: 420,
-  clock: () => DEFAULT_BEHAVIOR.clock,
   viewport: () => browserViewport,
-  creatable: () => ['parent', 'child', 'jump'],
-  dragThreshold: 8,
-  expansionDelay: DEFAULT_BEHAVIOR.expansionDelay,
-  reaching: () => DEFAULT_BEHAVIOR.reaching,
-  showing: () => DEFAULT_BEHAVIOR.showing,
-  relationName: getRelationName,
   pending: null,
-  dragged: () => [],
-  dropName: getRelationName,
 })
 
 /* --------------------------------- Events --------------------------------- */
@@ -58,6 +50,13 @@ defineExpose({
 defineSlots<PlexSlots>()
 
 /* --------------------------------- State ---------------------------------- */
+const look = useFilled(DEFAULT_LOOK, () => props.look)
+/** How the nodes behave, handed down as one. */
+const behavior = useFilled(DEFAULT_BEHAVIOR, () => props.behavior)
+const wording = useFilled(DEFAULT_WORDING, () => props.wording)
+const drag = useFilled(DEFAULT_DRAG, () => props.drag)
+const widgets = useSameObject(() => ({ ...props.widgets }))
+
 const frameElement = useTemplateRef<HTMLElement>('frame')
 /** The drawing, which a drag crossing the plex is measured against. */
 const view = useTemplateRef<InstanceType<typeof PlexView>>('view')
@@ -70,10 +69,7 @@ const { room, isMeasured, options, measures, widen } = useFreeSpace(
   () => !!slots.icon,
 )
 
-/** How the nodes behave, handed down as one. */
-const behavior = computed<PlexBehavior>(() => getBehavior(props))
-
-const rooms = useWidgetRooms(options, props)
+const rooms = useWidgetRooms(options, () => widgets.value)
 
 const { frame, waiting, isMoving } = usePlexTransition(
   () => props.graph,
@@ -86,8 +82,8 @@ const { frame, waiting, isMoving } = usePlexTransition(
     room: rooms.getNodeRoom.value,
   }),
   {
-    getDuration: () => props.duration,
-    clock: props.clock,
+    getDuration: () => look.value.duration,
+    clock: behavior.value.clock,
     isReady: rooms.areLoaded,
     // The size of the window decides which nodes are shown, so nothing is arranged before it is reported.
     isActive: () => isMeasured.value,
@@ -101,49 +97,41 @@ const { frame, waiting, isMoving } = usePlexTransition(
  */
 const overflow = computed(() => getOverflowCounts(frame.value.overflow))
 
-const frameStyle = computed(() => getFrameStyle(props, options.value))
+const frameStyle = computed(() => getFrameStyle(look.value, options.value))
 
 /**
  * A caller that allows no relation has disabled the gesture, so no handle is
  * shown. Pointer position over a node is handled by the node and does not
  * affect this.
  */
-const canReach = computed(() => props.creatable.length > 0)
+const canReach = computed(() => drag.value.creatable.length > 0)
 
-/**
- * Dragging out from a node.
- *
- * The plex reports the shape of the gesture: where it started, which way it
- * went and what it ended on. Whether a parent may be created, and what
- * creating one writes, is decided by the application.
- */
-const gesture = usePlexGesture({
-  getFrame: () => frame.value,
-  getOptions: () => options.value,
-  getRelations: () => props.creatable,
-  getThreshold: () => props.dragThreshold,
-  commit: (drop) => {
-    if (drop.kind === 'create') emit('create', drop.from, drop.relation)
-    else emit('link', drop.from, drop.to, drop.relation)
-  },
-})
-
-/**
- * An item dragged onto the plex from outside it.
- *
- * The plex determines which relation the drop evaluates to, measured from the
- * focus, and reports it. It does not inspect the dragged item.
- */
-const dragging = usePlexDrag({
-  getSurface: () => view.value?.svg ?? null,
-  getDragged: () => props.dragged,
+const { gesture, dragging } = usePlexPointer({
   getFrame: () => frame.value,
   getOptions: () => options.value,
   getViewport: () => room.value,
-  getAllowedRelations: () => props.creatable,
-  getThreshold: () => props.dragThreshold,
-  commit: (dragged, relation) => emit('bring', dragged, relation),
+  getSurface: () => view.value?.svg ?? null,
+  getRule: () => drag.value,
+  commitGesture: (drop) => {
+    if (drop.kind === 'create') emit('create', drop.from, drop.relation)
+    else emit('link', drop.from, drop.to, drop.relation)
+  },
+  commitDrag: (dragged, relation) => emit('bring', dragged, relation),
 })
+
+/** What the drawing shows; the links of a note are raised only while nothing moves. */
+const drawnLook = useSameObject(() => ({
+  showEdgeLabels: look.value.showEdgeLabels,
+  showPills: look.value.showPills,
+  highlightLinks: look.value.highlightLinks && !isMoving.value,
+}))
+
+const reach = useSameObject(() => ({
+  canReach: canReach.value,
+  gesture,
+  dragging,
+  pending: props.pending,
+}))
 
 /* --------------------------------- Hooks ---------------------------------- */
 /**
@@ -170,25 +158,14 @@ watch(
       :viewport="room"
       :node-size="options.nodeSize"
       :curvature="options.routing.curvature"
-      :show-edge-labels="showEdgeLabels"
-      :show-pills="showPills"
-      :highlight-links="highlightLinks && !isMoving"
-      :can-reach="canReach"
-      :relation-name="relationName"
+      :look="drawnLook"
+      :wording="wording"
       :widen="widen"
-      :widgets-above="widgetsAbove"
-      :widgets-below="widgetsBelow"
-      :widgets-over="widgetsOver"
-      :get-path="getPath"
-      :set-widgets="rooms.setWidgets"
-      :set-ready="rooms.setReady"
+      :widgets="widgets"
+      :widget-reports="rooms"
       :waiting="waiting"
-      :clock="clock"
       :behavior="behavior"
-      :gesture="gesture"
-      :dragging="dragging"
-      :pending="pending"
-      :drop-name="dropName"
+      :reach="reach"
       @activate="emit('activate', $event)"
       @show="(id, showing) => emit('show', id, showing)"
       @reach="gesture.begin"

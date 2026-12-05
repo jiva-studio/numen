@@ -61,8 +61,8 @@ func TestVerify_RefusesARotationThatCarriesBoundaries(t *testing.T) {
 	rotation := *last.Revoke
 	rotation.Boundaries = []LogPosition{{Log: []byte{0x01}, Version: 5, Hash: [32]byte{0xa7}}}
 	last.Revoke = &rotation
-	sign(&last, recovery)
 	entries[len(entries)-1] = last
+	entries.sign(len(entries)-1, recovery)
 
 	if err := (Chain{entries: entries}).Verify(); !errors.Is(err, ErrMalformed) {
 		t.Errorf("Verify() = %v, want ErrMalformed", err)

@@ -14,7 +14,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/deletions"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/listvaults"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/preview"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault/report"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/unlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/vaultstatus"
 )
@@ -93,17 +93,17 @@ func (v *VaultList) ListVaults(ctx context.Context, _ api.ListVaultsRequest) (ap
 
 func getAPIVault(one listvaults.Vault) api.Vault {
 	lastSynced := ""
-	if !one.LastSyncedAt.IsZero() {
-		lastSynced = one.LastSyncedAt.UTC().Format(time.RFC3339)
+	if !one.Status.LastSyncedAt.IsZero() {
+		lastSynced = one.Status.LastSyncedAt.UTC().Format(time.RFC3339)
 	}
 	var paused *api.PausedDeletions
 	if one.Paused != nil {
 		paused = &api.PausedDeletions{Count: one.Paused.Count, Tracked: one.Paused.Tracked, Direction: api.Direction(one.Paused.Direction)}
 	}
 	return api.Vault{
-		ID: string(one.ID), Name: one.Name, Path: one.Path, State: api.State(one.State), LastSyncedAt: lastSynced, ConflictCount: one.ConflictCount,
-		PausedDeletions: paused, RemoteID: one.RemoteID, Syncing: one.Syncing, SyncedBytes: one.SyncedBytes, TotalBytes: one.TotalBytes,
-		PendingFiles: one.PendingFiles, OnDemandFiles: one.OnDemandFiles, OnDemandBytes: one.OnDemandBytes,
+		ID: string(one.ID), Name: one.Name, Path: one.Path, State: api.State(one.State), LastSyncedAt: lastSynced, ConflictCount: one.Status.ConflictCount,
+		PausedDeletions: paused, RemoteID: one.RemoteID, Syncing: one.Progress.Syncing, SyncedBytes: one.Progress.SyncedBytes, TotalBytes: one.Progress.TotalBytes,
+		PendingFiles: one.Progress.PendingFiles, OnDemandFiles: one.Progress.OnDemandFiles, OnDemandBytes: one.Progress.OnDemandBytes,
 	}
 }
 
@@ -174,7 +174,7 @@ func (v *VaultList) GetStatus(ctx context.Context, _ api.GetStatusRequest) (api.
 		response.Items = append(response.Items, api.StatusItem{Key: keyNoIdentity, Text: "No identity on this device"})
 	}
 	if status.ConflictCount > 0 {
-		response.Items = append(response.Items, api.StatusItem{Key: keyConflicts, Text: syncvault.GetConflictText(status.ConflictCount)})
+		response.Items = append(response.Items, api.StatusItem{Key: keyConflicts, Text: report.GetConflictText(status.ConflictCount)})
 	}
 	return response, nil
 }

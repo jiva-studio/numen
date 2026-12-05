@@ -19,7 +19,7 @@ import (
 
 // runHost answers the search calls with fixed values and records the requests.
 type runHost struct {
-	numenv1connect.UnimplementedHostSearchServiceHandler
+	numenv1connect.UnimplementedHostSearchRunServiceHandler
 	code    v1.ErrorCode
 	vault   string
 	start   *v1.StartSearchRequest
@@ -63,7 +63,7 @@ func (h *runHost) ListSearchFunctions(context.Context, *connect.Request[v1.ListS
 func dialRuns(t *testing.T, h *runHost) *host.SearchClient {
 	t.Helper()
 	mux := http.NewServeMux()
-	mux.Handle(numenv1connect.NewHostSearchServiceHandler(h))
+	mux.Handle(numenv1connect.NewHostSearchRunServiceHandler(h))
 	server := httptest.NewServer(mux)
 	t.Cleanup(server.Close)
 	return host.NewSearchClient(hostcall.Endpoint{BaseURL: server.URL, Token: "tok"})

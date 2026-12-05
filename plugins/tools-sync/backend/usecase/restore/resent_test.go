@@ -10,7 +10,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull/report"
 )
 
 const guide = "Books/Guide.pdf"
@@ -24,7 +24,7 @@ func syncVault(t *testing.T, c *synctest.Computer, id domain.VaultID) {
 
 func wantHeadOfServer(t *testing.T, phone *synctest.Computer, path string) {
 	t.Helper()
-	if phone.HasItemKey(pull.KeyRollback) {
+	if phone.HasItemKey(report.KeyRollback) {
 		t.Error("the phone reports a rollback, want the head of the server taken")
 	}
 	if !phone.IsAbsent(t, phoneVault, path) {
@@ -75,7 +75,7 @@ func TestSyncVault_AppliesTheFileAnotherComputerSendsOnTopOfAnOlderServerHead(t 
 	p.restoreAndAnnounce(t, kept)
 
 	syncVault(t, phone, phoneVault)
-	if phone.HasItemKey(pull.KeyRollback) {
+	if phone.HasItemKey(report.KeyRollback) {
 		t.Error("the phone reports a rollback after its recovery, want the older server head skipped")
 	}
 	syncVault(t, p.a, source)
@@ -114,7 +114,7 @@ func pullServing(t *testing.T, phone *synctest.Computer, changes ...*syncv1.Stor
 		isUsed: false,
 	})
 	in := ports.PullInput{VaultID: phoneVault, IsAuthor: func([]byte) bool { return true }, Shares: nil}
-	if _, err := pull.NewPullChanges(deps).Execute(t.Context(), in); err != nil {
+	if _, err := deps.NewPullChanges(phone.NewUploadFile()).Execute(t.Context(), in); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -133,7 +133,7 @@ func TestPullChanges_ReportsARollbackBelowTheServerHeadOfAFileTheRecoveryCouldNo
 
 	pullServing(t, phone, older...)
 
-	if !phone.HasItemKey(pull.KeyRollback) {
+	if !phone.HasItemKey(report.KeyRollback) {
 		t.Error("no health item names the revision older than the server head at the recovery")
 	}
 	checkStillListed(t, phone, guide, before)

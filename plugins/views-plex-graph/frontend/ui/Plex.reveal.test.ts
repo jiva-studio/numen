@@ -192,11 +192,13 @@ const mountPlex = (arrivals: Arrivals) =>
   mount(Plex, {
     props: {
       graph: BEFORE,
-      duration: MOVEMENT,
-      clock,
+      look: { duration: MOVEMENT },
+      behavior: { clock },
       viewport: createViewport({ width: 1200, height: 900 }),
-      getPath: getPathOf,
-      widgetsBelow: [{ key: 'org.example.names/view/names', component: createWidget(arrivals) }],
+      widgets: {
+        getPath: getPathOf,
+        below: [{ key: 'org.example.names/view/names', component: createWidget(arrivals) }],
+      },
     },
     attachTo: document.body,
   })

@@ -103,20 +103,20 @@ func (r records) readStoredState(ctx context.Context) (identitylib.State, error)
 
 func takeChainKeys(record identitylib.Record, chain identitylib.Chain) (identitylib.Record, bool, error) {
 	sign := record.Device.SignerKey()
-	if !chain.IsActiveDevice(sign) {
+	if !chain.GetRoster().IsActive(sign) {
 		return record, false, nil
 	}
 	held, err := record.Device.UnwrapAccountKeys(record.Wrapped)
 	if err != nil {
 		return identitylib.Record{}, false, fmt.Errorf("%w: the wrapped account keys do not open for the device: %w", identitylib.ErrMalformed, err)
 	}
-	if held.BoxPublicKey() == chain.AccountBoxKey() {
+	if held.BoxPublicKey() == chain.GetKeyHistory().AccountBoxKey() {
 		return record, false, nil
 	}
 	if err := chain.Verify(); err != nil {
 		return identitylib.Record{}, false, fmt.Errorf("%w: the record does not fit its chain: %w", identitylib.ErrMalformed, err)
 	}
-	wrapped, ok := chain.GetWrappedFor(sign)
+	wrapped, ok := chain.GetKeyHistory().GetWrappedFor(sign)
 	if !ok {
 		return record, false, nil
 	}
@@ -124,7 +124,7 @@ func takeChainKeys(record identitylib.Record, chain identitylib.Chain) (identity
 	if err != nil {
 		return identitylib.Record{}, false, fmt.Errorf("%w: the keys the chain wrapped for the device do not open: %w", identitylib.ErrMalformed, err)
 	}
-	if _, err := chain.OpenKeyHistory(keys); err != nil {
+	if _, err := chain.GetKeyHistory().Open(keys); err != nil {
 		return identitylib.Record{}, false, fmt.Errorf("%w: the keys the chain wrapped for the device: %w", identitylib.ErrMalformed, err)
 	}
 	record.Wrapped = wrapped
@@ -187,18 +187,9 @@ func (r records) adoptState(ctx context.Context, state identitylib.State, chain 
 	return next, nil
 }
 
-func (r records) adoptLatest(ctx context.Context, state identitylib.State, latest []byte) (identitylib.State, bool) {
-	head, err := identitylib.ParseChain(latest)
-	if err != nil {
-		return state, false
-	}
-	adopted, err := r.adoptState(ctx, state, head)
-	return adopted, err == nil
-}
-
 func toIdentity(state identitylib.State) (identitydomain.Identity, error) {
 	own := state.Record.Device.Public()
-	devices := append(state.Chain.ListDevices(), state.Chain.ListRevokedDevices()...)
+	devices := append(state.Chain.GetRoster().ListActive(), state.Chain.GetRoster().ListRevoked()...)
 	for _, device := range devices {
 		if string(device.Public.Sign) == string(own.Sign) {
 			return identitydomain.Identity{
@@ -228,10 +219,7 @@ func checkHighWater(ctx context.Context, keys pluginport.KeyStore, fingerprint s
 	if err != nil {
 		return fmt.Errorf("%w: the chain length is not a number: %w", identitylib.ErrMalformed, err)
 	}
-	if length < highest {
-		return fmt.Errorf("%w: the chain has %d entries and this device has held one with %d", identitydomain.ErrChainOutdated, length, highest)
-	}
-	return nil
+	return identitydomain.CheckChainLength(length, highest)
 }
 
 func raiseHighWater(ctx context.Context, keys pluginport.KeyStore, chain identitylib.Chain) error {

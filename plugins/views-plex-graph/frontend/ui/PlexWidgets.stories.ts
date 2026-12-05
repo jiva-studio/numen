@@ -66,10 +66,12 @@ const meta = {
       <div style="height:100vh">
         <Plex
           :graph="graph"
-          :duration="0"
-          :get-path="getPathOf"
-          :widgets-above="args.hasWidgets ? above : []"
-          :widgets-below="args.hasWidgets ? below : []"
+          :look="{ duration: 0 }"
+          :widgets="{
+            getPath: getPathOf,
+            above: args.hasWidgets ? above : [],
+            below: args.hasWidgets ? below : [],
+          }"
         />
       </div>`,
   }),

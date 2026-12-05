@@ -12,6 +12,7 @@ import (
 	sessiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/finalpass"
 )
 
 type stubPass struct {
@@ -147,9 +148,7 @@ func newUnitLifecycle(pass *stubPass, loop *stubLoop, stream *stubStream, h *stu
 		Pass:          pass,
 		Loop:          loop,
 		Stream:        stream,
-		Host:          h,
-		State:         links,
-		Clock:         clock,
+		FinalPass:     finalpass.NewFinalPass(finalpass.Deps{Pass: pass, Host: h, State: links, Clock: clock, IsUnreachable: isUnreachable}),
 		IsUnreachable: isUnreachable,
 	})
 }
@@ -371,8 +370,8 @@ func TestLifecycle_SuspendFlushFiltersConnectedVaultsAndJoinsFailures(t *testing
 	if errors.Is(err, sessiondomain.ErrUnreachable) || errors.Is(err, errCustomUnreachable) {
 		t.Errorf("Suspend err = %v, must not include ignored errors", err)
 	}
-	if gotGrace != Grace {
-		t.Errorf("clock wait duration = %v, want %v", gotGrace, Grace)
+	if gotGrace != finalpass.Grace {
+		t.Errorf("clock wait duration = %v, want %v", gotGrace, finalpass.Grace)
 	}
 	called := pass.getCalls()
 	slices.Sort(called)
@@ -408,8 +407,8 @@ func TestLifecycle_SuspendGraceExpiryCancelsHangingPassesAndReportsError(t *test
 	links := &stubLinks{links: map[domain.VaultID]vaultlink.Link{"v1": {RemoteVaultID: "01"}}}
 	clock := &stubClock{
 		waitFn: func(_ context.Context, d time.Duration) error {
-			if d != Grace {
-				t.Errorf("grace duration = %v, want %v", d, Grace)
+			if d != finalpass.Grace {
+				t.Errorf("grace duration = %v, want %v", d, finalpass.Grace)
 			}
 			return <-releaseGrace
 		},

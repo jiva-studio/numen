@@ -12,7 +12,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull/report"
 )
 
 // serving is a server that answers the first change request with the revisions it was given as a page ahead of the
@@ -44,7 +44,7 @@ func (p *pair) pullServing(t *testing.T, changes ...*syncv1.StoredRevision) {
 			Changes: changes, NextSeq: live.GetHeadSeq() + 1, HeadSeq: live.GetHeadSeq() + 1, RestoreEpochId: live.GetRestoreEpochId(),
 		},
 	})
-	if _, err := pull.NewPullChanges(deps).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll}); err != nil {
+	if _, err := deps.NewPullChanges(p.b.NewUploadFile()).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -61,7 +61,7 @@ func TestPullChanges_KeepsTheNewerTextWhenTheServerServesAnOlderRevisionAgain(t 
 	if text, _ := p.b.ReadNote(target, "Passwords.md"); text != "new secret" {
 		t.Errorf("note = %q, want new secret kept", text)
 	}
-	if !p.b.HasItemKey(pull.KeyRollback) {
+	if !p.b.HasItemKey(report.KeyRollback) {
 		t.Error("no health item names the older revision")
 	}
 }
@@ -82,7 +82,7 @@ func TestPullChanges_KeepsTheRemovalWhenTheServerServesTheRemovedNoteAgain(t *te
 	if _, isThere := p.b.ReadNote(target, "Draft.md"); isThere {
 		t.Error("the removed note came back")
 	}
-	if !p.b.HasItemKey(pull.KeyRollback) {
+	if !p.b.HasItemKey(report.KeyRollback) {
 		t.Error("no health item names the revision of the removed note")
 	}
 }
@@ -117,7 +117,7 @@ func TestPullChanges_AppliesRevisionThatContinuesFile(t *testing.T) {
 	if text, _ := p.b.ReadNote(target, "Shopping list.md"); text != "bread" {
 		t.Errorf("note = %q, want bread", text)
 	}
-	if p.b.HasItemKey(pull.KeyRollback) {
+	if p.b.HasItemKey(report.KeyRollback) {
 		t.Error("a revision that continues the file was reported as older")
 	}
 }

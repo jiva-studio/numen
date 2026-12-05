@@ -12,8 +12,8 @@ const entryVersion = 0x01
 
 func (c Chain) Bytes() []byte {
 	out := binary.AppendUvarint(nil, uint64(len(c.entries)))
-	for _, entry := range c.entries {
-		encoded := encodeEntry(entry)
+	for i := range c.entries {
+		encoded := c.entries.encode(i)
 		out = binary.AppendUvarint(out, uint64(len(encoded)))
 		out = append(out, encoded...)
 	}
@@ -29,7 +29,7 @@ func ParseChain(b []byte) (Chain, error) {
 	if r.err != nil || count == 0 || count > uint64(len(b)) {
 		return Chain{}, fmt.Errorf("%w: the entry count", ErrMalformed)
 	}
-	entries := make([]Entry, 0, count)
+	entries := make(entryLog, 0, count)
 	for range count {
 		raw := r.sized()
 		if r.err != nil {
@@ -51,7 +51,8 @@ func ParseChain(b []byte) (Chain, error) {
 	return chain, nil
 }
 
-func encodeEntryBody(entry Entry) []byte {
+func (l entryLog) getBody(i int) []byte {
+	entry := l[i]
 	out := []byte{entryVersion, byte(entry.Kind)}
 	out = binary.AppendUvarint(out, entry.Seq)
 	out = append(out, entry.Prev[:]...)
@@ -75,10 +76,6 @@ func encodeEntryBody(entry Entry) []byte {
 		out = appendRevoke(out, entry.Kind, entry.Revoke)
 	}
 	return out
-}
-
-func encodeEntry(entry Entry) []byte {
-	return append(encodeEntryBody(entry), entry.Signature[:]...)
 }
 
 func decodeEntry(b []byte) (Entry, error) {

@@ -55,7 +55,7 @@ func (u EditLinks) Add(
 	e.FileStat = stat
 	return e.Apply(ctx, v, from, func(doc *markdown.Document) error {
 		for _, link := range links {
-			if err := doc.AddLink(link); err != nil {
+			if err := doc.Links().Add(link); err != nil {
 				return err
 			}
 		}
@@ -77,7 +77,7 @@ func (u EditLinks) Update(
 	e := u.newEdit()
 	e.FileStat = stat
 	return e.Apply(ctx, v, from, func(doc *markdown.Document) error {
-		changed, err := doc.UpdateLink(to, change)
+		changed, err := doc.Links().Update(to, change)
 		if err != nil {
 			return err
 		}
@@ -111,7 +111,7 @@ func (u EditLinks) Remove(
 	e := u.newEdit()
 	e.FileStat = stat
 	return e.Apply(ctx, v, from, func(doc *markdown.Document) error {
-		removed, err := doc.RemoveLink(key)
+		removed, err := doc.Links().Remove(key)
 		if err != nil {
 			return err
 		}
@@ -130,7 +130,7 @@ func (u EditLinks) RemoveTargetLinks(
 	e := u.newEdit()
 	e.FileStat = stat
 	return e.Apply(ctx, v, from, func(doc *markdown.Document) error {
-		removed, err := doc.RemoveTargetLinks(to, role)
+		removed, err := doc.Links().RemoveTarget(to, role)
 		if err != nil {
 			return err
 		}

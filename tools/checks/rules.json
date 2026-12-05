@@ -1017,12 +1017,20 @@
       "name": "go/struct-size",
       "paths": [
         "libs/core/kernel/**",
+        "plugins/**/*.go",
+        "plugins/**/go.mod",
+        "libs/plugin/**/*.go",
+        "libs/plugin/**/go.mod",
+        "libs/shared/**/*.go",
+        "libs/shared/**/go.mod",
         "go.work"
       ],
       "tags": [
         "structure",
         "go",
         "core",
+        "plugin",
+        "library",
         "slow"
       ],
       "selftest": "structure/go/struct-size/check_test.go",
@@ -1408,6 +1416,29 @@
       "runner": "verifiers",
       "module": "structure/ts/frontend-layout/check.mjs",
       "export": "FRONTEND_LAYOUT_VERIFIERS"
+    },
+    {
+      "name": "ts/frontend-size",
+      "paths": [
+        "apps/**/*.ts",
+        "apps/**/*.vue",
+        "libs/**/*.ts",
+        "libs/**/*.vue",
+        "plugins/**/*.ts",
+        "plugins/**/*.vue"
+      ],
+      "tags": [
+        "structure",
+        "ts",
+        "window",
+        "library",
+        "plugin",
+        "fast"
+      ],
+      "selftest": "structure/ts/frontend-size/check.test.mjs",
+      "runner": "verifiers",
+      "module": "structure/ts/frontend-size/check.mjs",
+      "export": "FRONTEND_SIZE_VERIFIERS"
     },
     {
       "name": "ts/libraries",

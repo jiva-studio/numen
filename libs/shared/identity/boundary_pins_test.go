@@ -44,7 +44,7 @@ func TestBoundaryPins(t *testing.T) {
 			[]pinnedEntry{{true, 1, fill(0x11)}}, 1, nil},
 	}
 	for _, c := range cases {
-		pins := chain.NewBoundaryPins(c.log)
+		pins := chain.GetRoster().NewBoundaryPins(c.log)
 		var err error
 		for _, entry := range c.entries {
 			sign := m.first.Public().Sign

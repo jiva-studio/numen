@@ -5,39 +5,61 @@ import type { VNode } from 'vue'
 import type { MenuTrigger, Viewport } from '@numen/ui'
 import type { Placement, PlexOptionsInput } from '../lib/layout/arrange'
 import type { PlacedNode, Position } from '../lib/layout/node'
-import type { Clock, PlexPending, PlexType, Probe, ReachStrategy, ShowStrategy } from '../plex'
-import type { PlexGraph, PlexRelation, PlexDestination, PlexWidget } from '../types'
+import {
+  DEFAULT_DRAWN_LOOK,
+  type PlexBehavior,
+  type PlexDrawnLook,
+  type PlexWording,
+  type PlexPending,
+  type PlexType,
+  type PlexWidgets,
+  type Probe,
+} from '../plex'
+import type { PlexGraph, PlexRelation, PlexDestination } from '../types'
+
+/** How the plex looks: what the drawing shows, the widths of a line and of an outline in pixels, and the length of a move in milliseconds. */
+export interface PlexLook extends PlexDrawnLook {
+  readonly lineWidth: number
+  readonly outlineWidth: number
+  readonly duration: number
+}
+
+export const DEFAULT_LOOK: PlexLook = {
+  ...DEFAULT_DRAWN_LOOK,
+  lineWidth: 2,
+  outlineWidth: 1,
+  duration: 420,
+}
 
 /**
- * With `showPills` off each title is drawn without its pill. `lineWidth` and `outlineWidth` are in pixels. `widgetsAbove` and `widgetsBelow` are the views drawn over and
- * under every node, and `widgetsOver` the views drawn across the whole of every node in the layer above the nodes, each given the path `getPath` answers for the node.
+ * Dragging out of a node and onto the plex: the relations a drag may make (none turns the gesture off), the distance
+ * in pixels before a press is a drag, and the identifiers dragged in from outside.
  */
+export interface PlexDrag {
+  readonly creatable: readonly PlexRelation[]
+  readonly threshold: number
+  readonly dragged: readonly string[]
+}
+
+export const DEFAULT_DRAG: PlexDrag = {
+  creatable: ['parent', 'child', 'jump'],
+  threshold: 8,
+  dragged: [],
+}
+
+/** `pending` is the node a reach is making, drawn as a line until the next graph arrives. */
 export interface PlexProps {
   graph: PlexGraph
   options?: PlexOptionsInput
   placement?: Placement
-  showEdgeLabels?: boolean
-  showPills?: boolean
-  highlightLinks?: boolean
-  lineWidth?: number
-  outlineWidth?: number
-  duration?: number
-  clock?: Clock
   viewport?: Viewport
-  creatable?: readonly PlexRelation[]
-  dragThreshold?: number
-  expansionDelay?: number
-  reaching?: ReachStrategy
-  showing?: ShowStrategy
-  relationName?: (relation: PlexRelation) => string
+  look?: Partial<PlexLook>
+  behavior?: Partial<PlexBehavior>
+  wording?: Partial<PlexWording>
+  drag?: Partial<PlexDrag>
   pending?: PlexPending | null
-  dragged?: readonly string[]
-  dropName?: (relation: PlexRelation) => string
   readType?: (probe: Probe) => PlexType
-  widgetsAbove?: readonly PlexWidget[]
-  widgetsBelow?: readonly PlexWidget[]
-  widgetsOver?: readonly PlexWidget[]
-  getPath?: (id: string) => string
+  widgets?: PlexWidgets
 }
 
 export interface PlexEvents {
@@ -56,7 +78,7 @@ export interface PlexEvents {
   /**
    * Identifiers dragged in from outside were dropped on the plex: relate each
    * of them to the focus in this relation. The identifiers are those supplied
-   * in `dragged`.
+   * in `drag.dragged`.
    */
   (event: 'bring', dragged: readonly string[], relation: PlexRelation): void
   /**

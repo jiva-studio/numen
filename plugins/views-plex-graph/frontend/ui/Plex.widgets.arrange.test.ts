@@ -225,12 +225,12 @@ const mountPlex = (props: Partial<InstanceType<typeof Plex>['$props']> = {}) =>
   mount(Plex, {
     props: {
       graph: FAMILY,
-      duration: 0,
-      clock,
       placement: countingPlacement,
       viewport: createViewport({ width: 1200, height: 1200 }),
-      getPath: getPathOf,
       ...props,
+      look: { duration: 0, ...props.look },
+      behavior: { clock },
+      widgets: { getPath: getPathOf, ...props.widgets },
     },
     attachTo: document.body,
   })
@@ -262,7 +262,7 @@ const getArrangedLayout = async (
   props: Partial<InstanceType<typeof Plex>['$props']> = {},
 ): Promise<string[]> => {
   const arrivals = createArrivals({ ...answerFor(ALL, false), ...answerFor(drawing) })
-  const plex = mountPlex({ widgetsBelow: entries(arrivals), ...props })
+  const plex = mountPlex({ widgets: { below: entries(arrivals) }, ...props })
   await passFrames(FRAMES_PER_ARRANGEMENT)
   const layout = getLayout(plex)
   plex.unmount()
@@ -296,7 +296,7 @@ describe('the plex whose widgets load after the nodes are mounted', () => {
     const arranged = await getArrangedLayout(ALL)
     const arrivals = createArrivals()
 
-    const plex = mountPlex({ widgetsBelow: [createEntry(arrivals)] })
+    const plex = mountPlex({ widgets: { below: [createEntry(arrivals)] } })
     await deliverOneAfterAnother(arrivals, ALL)
     await passFrames(FRAMES_PER_ARRANGEMENT)
 
@@ -307,7 +307,7 @@ describe('the plex whose widgets load after the nodes are mounted', () => {
   it('draws no node while the widget of a visible node is still loading', async () => {
     const arrivals = createArrivals(answerFor(ALL.filter((id) => id !== 'child-1')))
 
-    mountPlex({ widgetsBelow: [createEntry(arrivals)] })
+    mountPlex({ widgets: { below: [createEntry(arrivals)] } })
     await passFrames(FRAMES_PER_ARRANGEMENT)
 
     expect(getAssignedNodes()).toBe(0)
@@ -317,7 +317,7 @@ describe('the plex whose widgets load after the nodes are mounted', () => {
     const arranged = await getArrangedLayout(ALL)
     const arrivals = createArrivals()
 
-    const plex = mountPlex({ widgetsBelow: [createEntry(arrivals)], duration: 420 })
+    const plex = mountPlex({ widgets: { below: [createEntry(arrivals)] }, look: { duration: 420 } })
     await deliverOneAfterAnother(arrivals, ALL)
     await passFrames(FRAMES_PER_ARRANGEMENT)
 
@@ -329,7 +329,7 @@ describe('the plex whose widgets load after the nodes are mounted', () => {
     const arrangedBefore = await getArrangedLayout(onlyFocus)
     const arrangedAfter = await getArrangedLayout(ALL)
     const arrivals = createArrivals({ ...answerFor(ALL, false), ...answerFor(onlyFocus) })
-    const plex = mountPlex({ widgetsBelow: [createEntry(arrivals)] })
+    const plex = mountPlex({ widgets: { below: [createEntry(arrivals)] } })
     await passFrames(FRAMES_PER_ARRANGEMENT)
     expect(getLayout(plex)).toStrictEqual(arrangedBefore)
     assigned = []
@@ -344,7 +344,7 @@ describe('the plex whose widgets load after the nodes are mounted', () => {
 
   it('never takes a node off the screen that it has drawn while the widgets load', async () => {
     const reference = mountPlex({
-      widgetsBelow: [createEntry(createArrivals(answerFor(ALL)))],
+      widgets: { below: [createEntry(createArrivals(answerFor(ALL)))] },
       viewport: createViewport(SHORT_WINDOW),
     })
     await passFrames(FRAMES_PER_ARRANGEMENT)
@@ -376,7 +376,7 @@ describe('the plex whose widgets load after the nodes are mounted', () => {
     const arrivals = createArrivals()
 
     const plex = mountPlex({
-      widgetsBelow: [createEntry(arrivals)],
+      widgets: { below: [createEntry(arrivals)] },
       viewport: createViewport(SHORT_WINDOW),
     })
     await deliverOneAfterAnother(arrivals, ALL)
@@ -397,7 +397,7 @@ describe('the plex whose slot has two contributors', () => {
       createEntry(arrivals[1] as Arrivals, 'tags'),
     ]
     const reference = [createArrivals(answerFor(ALL)), createArrivals(answerFor(ALL))]
-    const arrangedPlex = mountPlex({ widgetsBelow: both(reference) })
+    const arrangedPlex = mountPlex({ widgets: { below: both(reference) } })
     await passFrames(FRAMES_PER_ARRANGEMENT)
     const arranged = getLayout(arrangedPlex)
     arrangedPlex.unmount()
@@ -405,7 +405,7 @@ describe('the plex whose slot has two contributors', () => {
     const related = createArrivals(answerFor(ALL))
     const tags = createArrivals()
 
-    const plex = mountPlex({ widgetsBelow: both([related, tags]) })
+    const plex = mountPlex({ widgets: { below: both([related, tags]) } })
     await passFrames(FRAMES_PER_ARRANGEMENT)
     expect(getAssignedNodes()).toBe(0)
     await deliverOneAfterAnother(tags, ALL)
@@ -418,13 +418,13 @@ describe('the plex whose slot has two contributors', () => {
 
 describe('the plex with a widget that does not use the loading signal', () => {
   it('lays out once, at once the widget is measured', async () => {
-    const reference = mountPlex({ widgetsBelow: [createPlainEntry()] })
+    const reference = mountPlex({ widgets: { below: [createPlainEntry()] } })
     await passFrames(FRAMES_PER_ARRANGEMENT)
     const arranged = getLayout(reference)
     reference.unmount()
     assigned = []
 
-    const plex = mountPlex({ widgetsBelow: [createPlainEntry()] })
+    const plex = mountPlex({ widgets: { below: [createPlainEntry()] } })
     await passFrames(FRAMES_PER_ARRANGEMENT)
 
     expect(getLayout(plex)).toStrictEqual(arranged)
@@ -439,7 +439,7 @@ describe('the plex whose widget of a node leaves', () => {
       nodes: FAMILY.nodes.filter((node) => node.id !== 'child-1'),
       edges: FAMILY.edges.filter((edge) => edge.to !== 'child-1'),
     }
-    const plex = mountPlex({ widgetsBelow: [createEntry(arrivals)] })
+    const plex = mountPlex({ widgets: { below: [createEntry(arrivals)] } })
     await passFrames(FRAMES_PER_ARRANGEMENT)
     expect(getAssignedNodes()).toBe(0)
 
@@ -453,7 +453,7 @@ describe('the plex whose widget of a node leaves', () => {
 describe('the plex whose widget never reports ready', () => {
   it('lays out with what it has once the emergency cap has passed', async () => {
     const arrivals = createArrivals(answerFor(ALL.filter((id) => id !== 'child-1')))
-    const plex = mountPlex({ widgetsBelow: [createEntry(arrivals, 'hung')] })
+    const plex = mountPlex({ widgets: { below: [createEntry(arrivals, 'hung')] } })
 
     await passFrames(3, EMERGENCY_CAP / 4)
     expect(getAssignedNodes()).toBe(0)
@@ -512,14 +512,14 @@ const getPlacedCount = () => placed.length
 describe('the plex that waits for the widgets of many nodes', () => {
   it('arranges for the widget sizes of an open no more often than for widgets that all arrive at once', async () => {
     const together = createArrivals()
-    const reference = mountPlex({ widgetsBelow: [createEntry(together)] })
+    const reference = mountPlex({ widgets: { below: [createEntry(together)] } })
     deliver(together, answerFor(ALL))
     await passFrames(FRAMES_PER_ARRANGEMENT)
     const forOne = getPlacedCount()
     reference.unmount()
     placed.length = 0
     const arrivals = createArrivals()
-    mountPlex({ widgetsBelow: [createEntry(arrivals)] })
+    mountPlex({ widgets: { below: [createEntry(arrivals)] } })
 
     await deliverOneAfterAnother(arrivals, ALL)
     await passFrames(FRAMES_PER_ARRANGEMENT)
@@ -529,7 +529,7 @@ describe('the plex that waits for the widgets of many nodes', () => {
 
   it('arranges nothing more while a widget still loads, however the sizes of the others change', async () => {
     const arrivals = createArrivals()
-    mountPlex({ widgetsBelow: [createEntry(arrivals)] })
+    mountPlex({ widgets: { below: [createEntry(arrivals)] } })
     await passFrames(1)
     const roomless = getPlacedCount()
 
@@ -544,7 +544,7 @@ describe('the plex that waits for the widgets of many nodes', () => {
   it('arranges once for the widgets that change size in one frame after the plex has arranged, as for one', async () => {
     const countForChanges = async (ids: readonly string[]) => {
       const arrivals = createArrivals(answerFor(ALL, false))
-      const plex = mountPlex({ widgetsBelow: [createEntry(arrivals)] })
+      const plex = mountPlex({ widgets: { below: [createEntry(arrivals)] } })
       await passFrames(FRAMES_PER_ARRANGEMENT)
       placed.length = 0
       await deliverOneAfterAnother(arrivals, ids)
@@ -568,7 +568,7 @@ describe('the plex that waits for the widgets of many nodes', () => {
     const arrivals = createArrivals(answerFor(CROWD_IDS))
     mountPlex({
       graph: CROWD,
-      widgetsBelow: [createEntry(arrivals)],
+      widgets: { below: [createEntry(arrivals)] },
       viewport: createLateViewport(MEDIUM_WINDOW),
     })
     await passFrames(FRAMES_PER_ARRANGEMENT)
@@ -585,7 +585,7 @@ describe('the plex that waits for the widgets of many nodes', () => {
     const arrivals = createArrivals(answerFor(CROWD_IDS, false))
     const plex = mountPlex({
       graph: CROWD,
-      widgetsBelow: [createEntry(arrivals)],
+      widgets: { below: [createEntry(arrivals)] },
       viewport: createLateViewport(MEDIUM_WINDOW),
     })
     await passFrames(FRAMES_PER_ARRANGEMENT)
@@ -614,7 +614,7 @@ const getShownIdsOf = (graph: PlexGraph, plex: Mounted) =>
 const mountCrowd = (arrivals: Arrivals, height: number, graph = CROWD) =>
   mountPlex({
     graph,
-    widgetsBelow: [createEntry(arrivals, 'names'), createEntry(arrivals, 'tags')],
+    widgets: { below: [createEntry(arrivals, 'names'), createEntry(arrivals, 'tags')] },
     viewport: createLateViewport({ width: 600, height }),
   })
 
@@ -712,9 +712,9 @@ const getMovementTime = () => {
 const mountForMovement = (arrivals: Arrivals, height: number) =>
   mountPlex({
     graph: CROWD,
-    widgetsBelow: [createEntry(arrivals, 'names'), createEntry(arrivals, 'tags')],
+    widgets: { below: [createEntry(arrivals, 'names'), createEntry(arrivals, 'tags')] },
     viewport: createLateViewport({ width: 600, height }),
-    duration: 420,
+    look: { duration: 420 },
   })
 
 describe('the plex that arranges once, with the rooms its widgets measured', () => {
@@ -774,7 +774,7 @@ describe('the plex that arranges once, with the rooms its widgets measured', () 
     const arrivals = createArrivals({ ...answerFor(CROWD_IDS, false), focus: true })
     mountPlex({
       graph: CROWD,
-      widgetsBelow: [createEntry(arrivals)],
+      widgets: { below: [createEntry(arrivals)] },
       viewport: createLateViewport({ width: 600, height: 380 }),
     })
 
@@ -790,9 +790,9 @@ describe('the plex that arranges once, with the rooms its widgets measured', () 
     const tags = createArrivals(answerFor(CROWD_IDS, false))
     const plex = mountPlex({
       graph: CROWD,
-      widgetsBelow: [createEntry(names, 'names'), createEntry(tags, 'tags')],
+      widgets: { below: [createEntry(names, 'names'), createEntry(tags, 'tags')] },
       viewport: createLateViewport({ width: 600, height: 380 }),
-      duration: 420,
+      look: { duration: 420 },
     })
     await passFrames(40)
     const before = getShownIdsOf(CROWD, plex)

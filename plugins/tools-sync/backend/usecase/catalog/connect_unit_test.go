@@ -22,6 +22,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog/cataloglog"
 )
 
 type fakeConnectCatalog struct {
@@ -323,14 +324,14 @@ func newConnectFixture(t *testing.T) *connectFixture {
 		random: &seqByteReader{next: 1},
 	}
 	f.uc = NewConnectVault(Deps{
-		Catalog:  f.catalog,
-		Format:   fakeConnectFormat{},
-		Chain:    f.chain,
+		Log: cataloglog.NewLog(cataloglog.Deps{
+			Catalog: f.catalog, Format: fakeConnectFormat{}, Chain: f.chain, Crypto: f.crypto, Identity: f.identity,
+			Journals: &fakeConnectJournals{journals: map[restore.Kind]restore.Journal{}},
+		}),
 		Crypto:   f.crypto,
 		Identity: f.identity,
 		Host:     f.host,
 		State:    f.links,
-		Journals: &fakeConnectJournals{journals: map[restore.Kind]restore.Journal{}},
 		Forget:   f.forget,
 		Health:   f.health,
 		Random:   f.random,

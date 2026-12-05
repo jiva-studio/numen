@@ -9,6 +9,7 @@ import (
 
 	windowidentity "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/identity"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/devicelink"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
@@ -16,6 +17,7 @@ import (
 func newLinkHandler() *windowidentity.Handler {
 	clock := testsupport.NewClockAt(time.Date(2026, time.November, 22, 12, 0, 0, 0, time.UTC))
 	deps := identity.NewDeps(newKeys(), names{}, clock).WithChains(&chainFile{})
+	links := devicelink.NewDeps(identity.NewStoredIdentity(deps), names{}, clock, devicelink.NewLinks())
 	return windowidentity.NewHandler(windowidentity.UseCases{
 		Identity: windowidentity.IdentityUseCases{
 			Get:           identity.NewGetIdentity(deps),
@@ -29,12 +31,12 @@ func newLinkHandler() *windowidentity.Handler {
 			Restore: identity.NewStartRestoreFromKit(deps),
 		},
 		Link: windowidentity.LinkUseCases{
-			Start: identity.NewStartLink(deps), Get: identity.NewGetLink(deps),
-			Decide: identity.NewDecideLink(deps), Cancel: identity.NewCancelLink(deps),
+			Start: devicelink.NewStartLink(links), Get: devicelink.NewGetLink(links),
+			Decide: devicelink.NewDecideLink(links), Cancel: devicelink.NewCancelLink(links),
 		},
 		Account: windowidentity.AccountUseCases{
-			ConfirmJoin: identity.NewConfirmJoin(deps),
-			List:        identity.NewListDevices(deps), Revoke: identity.NewRevokeDevice(deps),
+			ConfirmJoin: devicelink.NewConfirmJoin(links),
+			List:        devicelink.NewListDevices(links), Revoke: devicelink.NewRevokeDevice(links),
 		},
 	})
 }

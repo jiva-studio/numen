@@ -5,8 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-
-	"gopkg.in/yaml.v3"
 )
 
 // ErrUnreadable is returned when opening a note whose frontmatter is not YAML.
@@ -29,31 +27,28 @@ func IsFrontmatterStart(text string) bool {
 	return strings.HasPrefix(opening, "---\n") || strings.HasPrefix(opening, "---\r\n")
 }
 
-// other part left as the bytes it arrived as.
+// Document is a note held open for changing: its frontmatter, its links and its
+// prose, each changed through its own part, and every other part left as the
+// bytes it arrived as.
 //
 // The frontmatter is user-authored: key order, comments, quoting and line
 // endings are preserved. A change is a splice: the span of one key is
 // replaced, and the rest of the file is never rewritten.
 type Document struct {
-	bom            []byte
-	open           []byte
-	front          []byte
-	closeDelimiter []byte
-	body           []byte
-	eol            string
-	mapping        *yaml.Node
-	isUnterminated bool
+	bom   []byte
+	front *yamlBlock
+	body  []byte
 }
 
 // OpenBody holds prose alone open for changing. There is no frontmatter to
 // read, so the whole of it is body, and the line ending is the prose's own.
 func OpenBody(body []byte) *Document {
-	return &Document{eol: detectLineEnding(body), body: body}
+	return &Document{front: &yamlBlock{eol: detectLineEnding(body)}, body: body}
 }
 
 // Open reads a note for changing.
 func Open(raw []byte) (*Document, error) {
-	d := &Document{eol: detectLineEnding(raw)}
+	d := &Document{front: &yamlBlock{eol: detectLineEnding(raw)}}
 
 	rest := raw
 	if after, found := bytes.CutPrefix(rest, []byte("\xef\xbb\xbf")); found {
@@ -73,11 +68,11 @@ func Open(raw []byte) (*Document, error) {
 			line, next = rest[offset:offset+end], offset+end+1
 		}
 		if strings.TrimRight(string(line), "\r") == "---" {
-			d.open = rest[:from]
-			d.front = rest[from:offset]
-			d.closeDelimiter = rest[offset:next]
+			d.front.open = rest[:from]
+			d.front.text = rest[from:offset]
+			d.front.closeDelimiter = rest[offset:next]
 			d.body = rest[next:]
-			if _, err := d.readMapping(); err != nil {
+			if _, err := d.front.readMapping(); err != nil {
 				return nil, err
 			}
 			return d, nil
@@ -90,7 +85,7 @@ func Open(raw []byte) (*Document, error) {
 	// rejected, because a write would replace the incomplete block together with
 	// the prose.
 	d.body = rest
-	d.isUnterminated = true
+	d.front.isUnterminated = true
 	return d, nil
 }
 
@@ -111,13 +106,21 @@ func Create(identifier, body string) []byte {
 // Bytes returns the current content of the note.
 func (d *Document) Bytes() []byte {
 	// gomutants:disable-next-line ARITHMETIC_BASE reason="make capacity hint does not alter the appended slice contents"
-	out := make([]byte, 0, len(d.bom)+len(d.open)+len(d.front)+len(d.closeDelimiter)+len(d.body))
+	out := make([]byte, 0, len(d.bom)+len(d.front.open)+len(d.front.text)+len(d.front.closeDelimiter)+len(d.body))
 	out = append(out, d.bom...)
-	out = append(out, d.open...)
-	out = append(out, d.front...)
-	out = append(out, d.closeDelimiter...)
+	out = append(out, d.front.open...)
+	out = append(out, d.front.text...)
+	out = append(out, d.front.closeDelimiter...)
 	return append(out, d.body...)
 }
+
+// Frontmatter returns the top-level keys of the note, which a write changes in
+// this document.
+func (d *Document) Frontmatter() *Frontmatter { return &Frontmatter{front: d.front} }
+
+// Links returns the `links:` block of the note, which a write changes in this
+// document.
+func (d *Document) Links() *LinkBlock { return &LinkBlock{front: d.front} }
 
 // Body is the prose below the frontmatter.
 func (d *Document) Body() string { return string(d.body) }
@@ -128,14 +131,14 @@ func (d *Document) Body() string { return string(d.body) }
 // A note whose frontmatter block is never closed holds no prose to replace —
 // is left as it is.
 func (d *Document) SetBody(body string) error {
-	if d.isUnterminated {
+	if d.front.isUnterminated {
 		return ErrUnterminated
 	}
 	text := Normalize(body)
 	if text != "" && !strings.HasSuffix(text, "\n") {
 		text += "\n"
 	}
-	if d.eol == "\r\n" {
+	if d.front.eol == "\r\n" {
 		text = strings.ReplaceAll(text, "\n", "\r\n")
 	}
 	d.body = []byte(text)
@@ -146,7 +149,7 @@ func (d *Document) SetBody(body string) error {
 // body as returned by Body. Every byte outside the run is unchanged, and the
 // replacement text uses the file's own line ending.
 func (d *Document) ReplaceBody(start, end int, text string) error {
-	if d.isUnterminated {
+	if d.front.isUnterminated {
 		return ErrUnterminated
 	}
 	if start < 0 || end < start || end > len(d.body) {
@@ -154,7 +157,7 @@ func (d *Document) ReplaceBody(start, end int, text string) error {
 	}
 
 	content := Normalize(text)
-	if d.eol == "\r\n" {
+	if d.front.eol == "\r\n" {
 		content = strings.ReplaceAll(content, "\n", "\r\n")
 	}
 

@@ -24,6 +24,6 @@ func (e Edit) SetLink(
 		return domain.FileStat{}, fmt.Errorf("%q is not a role a link can have", role)
 	}
 	return e.Apply(ctx, v, from, func(doc *markdown.Document) error {
-		return doc.SetLinkOfType(of, to, role)
+		return doc.Links().SetOfType(of, to, role)
 	})
 }

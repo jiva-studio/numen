@@ -6,7 +6,7 @@ import { fn } from 'storybook/test'
 import { computed } from 'vue'
 import { createMarks, type Marks } from '../../../lib/marks'
 import CardModelTab from './CardModelTab.vue'
-import type { CardModelTabState } from '../../model/card-model/types'
+import type { CardModelTabState } from '../../../lib/tabs'
 
 const meta: Meta = {
   title: 'Flashcards/Card model',

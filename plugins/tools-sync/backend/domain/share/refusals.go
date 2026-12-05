@@ -3,6 +3,7 @@ package share
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -101,7 +102,10 @@ func (e EndedError) Error() string {
 }
 func (e EndedError) Unwrap() error { return e.Cause }
 
-// RateLimitedError reports the wait before another share download.
+// ErrRateLimited means the server refused a share download for now; RateLimitedError is it.
+var ErrRateLimited = errors.New("the share is rate limited")
+
+// RateLimitedError reports the wait before another share download; it is ErrRateLimited.
 type RateLimitedError struct {
 	RetryAfter time.Duration
 	Cause      error
@@ -113,6 +117,7 @@ func (e RateLimitedError) Error() string {
 	}
 	return fmt.Sprintf("the share is rate limited for %s", e.RetryAfter)
 }
+func (e RateLimitedError) Is(target error) bool { return target == ErrRateLimited }
 func (e RateLimitedError) Unwrap() error { return e.Cause }
 
 // RotationPendingError names the shared folders that still wait for a new key; it is ErrRotationPending.
@@ -124,3 +129,18 @@ func (e RotationPendingError) Error() string {
 	return fmt.Sprintf("%s: %s", ErrRotationPending, strings.Join(e.Folders, ", "))
 }
 func (e RotationPendingError) Unwrap() error { return ErrRotationPending }
+
+// RotationPendingKey is the prefix of the key of the warning of the shared folders of a vault that wait for a new key.
+const RotationPendingKey = "share-rotation-pending"
+
+// GetRotationPendingText is what the warning of shared folders that wait for a new key says.
+func GetRotationPendingText(folders []string) string {
+	quoted := make([]string, len(folders))
+	for i, folder := range folders {
+		quoted[i] = strconv.Quote(folder)
+	}
+	if len(folders) == 1 {
+		return fmt.Sprintf("The shared folder %s needs a new key before notes are sent; Numen Sync tries again on the next sync", quoted[0])
+	}
+	return fmt.Sprintf("The shared folders %s need a new key before notes are sent; Numen Sync tries again on the next sync", strings.Join(quoted, ", "))
+}

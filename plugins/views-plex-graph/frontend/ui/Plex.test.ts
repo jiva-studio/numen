@@ -17,7 +17,12 @@ import type { PlexGraph } from '../types'
 
 const mountPlex = async (props: Partial<InstanceType<typeof Plex>['$props']> = {}) => {
   const plex = mount(Plex, {
-    props: { graph: graphs.typical, duration: 0, viewport: fixedViewport, ...props },
+    props: {
+      graph: graphs.typical,
+      viewport: fixedViewport,
+      ...props,
+      look: { duration: 0, ...props.look },
+    },
     attachTo: document.body,
   })
   await nextTick()
@@ -155,7 +160,7 @@ describe('what did not fit', () => {
   it('passes the counts over, so the words are not the plex to choose', async () => {
     // Knowing English is the same mistake as knowing the domain, one step down.
     const plex = mount(Plex, {
-      props: { graph: many, duration: 0, viewport: fixedViewport },
+      props: { graph: many, look: { duration: 0 }, viewport: fixedViewport },
       slots: {
         overflow: `<template #default="{ overflow }">спрятано: {{ overflow.length }}</template>`,
       },
@@ -166,7 +171,7 @@ describe('what did not fit', () => {
 
   it('can be kept quiet by a slot that draws nothing', async () => {
     const plex = mount(Plex, {
-      props: { graph: graphs.overcrowded, duration: 0, viewport: fixedViewport },
+      props: { graph: graphs.overcrowded, look: { duration: 0 }, viewport: fixedViewport },
       slots: { overflow: '<span class="hushed" />' },
     })
     await nextTick()
@@ -242,7 +247,7 @@ describe('how wide a box is drawn', () => {
     // then has to leave: the reader is never shown a box shrinking into place.
     stubCanvas()
 
-    const plex = await mountPlex({ duration: 400, readType: readThemeType })
+    const plex = await mountPlex({ look: { duration: 400 }, readType: readThemeType })
     const painted = boxes(plex)
 
     expect(new Set(painted).size).toBeGreaterThan(1)
@@ -259,7 +264,7 @@ describe('how wide a box is drawn', () => {
     stubCanvas()
     const rings = stubObserver()
 
-    const plex = await mountPlex({ duration: 400, readType: readThemeType })
+    const plex = await mountPlex({ look: { duration: 400 }, readType: readThemeType })
     const painted = boxes(plex)
 
     for (const ring of rings) ring()
@@ -301,7 +306,7 @@ describe('being given the next graph', () => {
   })
 
   it('sets off and not jumping when it has time to move', async () => {
-    const plex = await mountPlex({ duration: 400 })
+    const plex = await mountPlex({ look: { duration: 400 } })
     await plex.setProps({ graph: graphs.leaf })
 
     // Still showing the old picture: on its way, not replaced.
@@ -316,10 +321,10 @@ describe('being given the next graph', () => {
   })
 
   it('re-aims at the newest graph and not queueing them', async () => {
-    const plex = await mountPlex({ duration: 400 })
+    const plex = await mountPlex({ look: { duration: 400 } })
     await plex.setProps({ graph: graphs.leaf })
     await plex.setProps({ graph: graphs.root })
-    await plex.setProps({ graph: graphs.diamond, duration: 0 })
+    await plex.setProps({ graph: graphs.diamond, look: { duration: 0 } })
 
     // Four clicks in a second end at the fourth, not at a queue of three.
     expect(plex.find('[aria-label^="Recursive CTE"]').exists()).toBe(true)
@@ -390,14 +395,14 @@ const FAMILY: PlexGraph = {
 
 describe('Pill background', () => {
   it('draws no pill on any node when it is off, the focus included', async () => {
-    const plex = await mountPlex({ graph: FAMILY, showPills: false })
+    const plex = await mountPlex({ graph: FAMILY, look: { showPills: false } })
 
     expect(plex.findAll('.plex__node')).toHaveLength(3)
     expect(plex.findAll('.plex__box')).toHaveLength(0)
   })
 
   it('draws every node as its title alone when it is off', async () => {
-    const plex = await mountPlex({ graph: FAMILY, showPills: false })
+    const plex = await mountPlex({ graph: FAMILY, look: { showPills: false } })
 
     for (const node of plex.findAll('.plex__node')) {
       expect(node.findAll('.plex__dot')).toHaveLength(0)
@@ -409,16 +414,16 @@ describe('Pill background', () => {
   })
 
   it('draws the pills again once it is switched back on', async () => {
-    const plex = await mountPlex({ graph: FAMILY, showPills: false })
+    const plex = await mountPlex({ graph: FAMILY, look: { showPills: false } })
 
-    await plex.setProps({ showPills: true })
+    await plex.setProps({ look: { duration: 0, showPills: true } })
 
     expect(plex.findAll('.plex__box')).toHaveLength(3)
     expect(plex.findAll('.plex__dot')).toHaveLength(0)
   })
 
   it('still travels to a note pressed on its title when it is off', async () => {
-    const plex = await mountPlex({ graph: FAMILY, showPills: false })
+    const plex = await mountPlex({ graph: FAMILY, look: { showPills: false } })
 
     await plex.get('[aria-label^="River delta"] .plex__title-text').trigger('click')
 
@@ -426,7 +431,7 @@ describe('Pill background', () => {
   })
 
   it('still asks for the menu of a note right-clicked on its title when it is off', async () => {
-    const plex = await mountPlex({ graph: FAMILY, showPills: false })
+    const plex = await mountPlex({ graph: FAMILY, look: { showPills: false } })
     const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })
 
     plex.get('[aria-label^="Hydrology"] .plex__title-text').element.dispatchEvent(event)
@@ -442,7 +447,7 @@ describe('Highlight links of a hovered note', () => {
     plex.findAll('.plex__raised .plex__edge')
 
   it('lifts the edges of the note the pointer is over when it is on', async () => {
-    const plex = await mountPlex({ graph: FAMILY, highlightLinks: true })
+    const plex = await mountPlex({ graph: FAMILY, look: { highlightLinks: true } })
 
     await plex.get('[aria-label^="Hydrology"]').trigger('pointerenter')
 
@@ -450,7 +455,7 @@ describe('Highlight links of a hovered note', () => {
   })
 
   it('lifts nothing when it is off', async () => {
-    const plex = await mountPlex({ graph: FAMILY, highlightLinks: false })
+    const plex = await mountPlex({ graph: FAMILY, look: { highlightLinks: false } })
 
     await plex.get('[aria-label^="Hydrology"]').trigger('pointerenter')
 
@@ -524,7 +529,7 @@ describe('the pill padding and the focus size, measured', () => {
 describe('Animation', () => {
   it('is moving just before the length it is given and has stopped at that length', async () => {
     const time = stubClock()
-    const plex = await mountPlex({ duration: 1000, clock: time.clock })
+    const plex = await mountPlex({ look: { duration: 1000 }, behavior: { clock: time.clock } })
 
     await plex.setProps({ graph: graphs.leaf })
     time.tick(0)
@@ -538,7 +543,7 @@ describe('Animation', () => {
 
   it('jumps to the next note with no movement at 0', async () => {
     const time = stubClock()
-    const plex = await mountPlex({ duration: 0, clock: time.clock })
+    const plex = await mountPlex({ look: { duration: 0 }, behavior: { clock: time.clock } })
 
     await plex.setProps({ graph: graphs.leaf })
 

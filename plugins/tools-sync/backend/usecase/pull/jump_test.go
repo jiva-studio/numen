@@ -6,7 +6,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull/report"
 )
 
 func TestPullChanges_AppliesARevisionThatContinuesARemovedFile(t *testing.T) {
@@ -23,7 +23,7 @@ func TestPullChanges_AppliesARevisionThatContinuesARemovedFile(t *testing.T) {
 	if text, _ := p.b.ReadNote(target, "Plan.md"); text != "coffee" {
 		t.Errorf("note = %q, want coffee", text)
 	}
-	if p.b.HasItemKey(healthkey.Create(pull.KeyVersionJump, target)) {
+	if p.b.HasItemKey(healthkey.Create(report.KeyVersionJump, target)) {
 		t.Error("a file written again after a removal was reported as a jump")
 	}
 }

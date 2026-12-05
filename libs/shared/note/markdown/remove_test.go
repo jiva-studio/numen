@@ -5,7 +5,7 @@ import "testing"
 func TestRemovingAKeyDropsItsLinesAndKeepsEveryOtherLineAsItWas(t *testing.T) {
 	doc := openDocument(t, block)
 
-	if err := doc.Remove("fields"); err != nil {
+	if err := doc.Frontmatter().Remove("fields"); err != nil {
 		t.Fatalf("remove: %v", err)
 	}
 
@@ -25,7 +25,7 @@ func TestRemovingAKeyDropsItsLinesAndKeepsEveryOtherLineAsItWas(t *testing.T) {
 func TestRemovingAScalarKeyDropsItsLine(t *testing.T) {
 	doc := openDocument(t, block)
 
-	if err := doc.Remove("mine"); err != nil {
+	if err := doc.Frontmatter().Remove("mine"); err != nil {
 		t.Fatalf("remove: %v", err)
 	}
 
@@ -37,7 +37,7 @@ func TestRemovingAScalarKeyDropsItsLine(t *testing.T) {
 func TestRemovingAKeyTheNoteDoesNotHaveChangesNothing(t *testing.T) {
 	doc := openDocument(t, block)
 
-	if err := doc.Remove("absent"); err != nil {
+	if err := doc.Frontmatter().Remove("absent"); err != nil {
 		t.Fatalf("remove: %v", err)
 	}
 
@@ -49,7 +49,7 @@ func TestRemovingAKeyTheNoteDoesNotHaveChangesNothing(t *testing.T) {
 func TestRemovingAKeyFromANoteWithoutFrontmatterChangesNothing(t *testing.T) {
 	doc := openDocument(t, "# Plain\n")
 
-	if err := doc.Remove("tags"); err != nil {
+	if err := doc.Frontmatter().Remove("tags"); err != nil {
 		t.Fatalf("remove: %v", err)
 	}
 

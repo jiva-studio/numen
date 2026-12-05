@@ -10,9 +10,12 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/groups"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/blobseal"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/dropdownload"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/finalpass"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/lifecycle"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
 )
@@ -26,10 +29,10 @@ func NewPhone(t *testing.T, server *Server, clock *Clock, vault string, words []
 	return phone
 }
 
-func (c *Computer) FetchDeps() fetchfile.Deps {
-	return fetchfile.Deps{
-		Stage: c.WireDeps().Downloads, Revisions: cloud.NewRevisions(c.Cloud), Format: cloud.RevisionFormat{},
-		Opener: c.SyncDeps().BlobDecoder, Blobs: cloud.NewBlobs(c.Cloud.BlobAPI), Crypto: c.Account, Host: c.Host, State: c.State,
+func (c *Computer) FetchDeps() groups.Fetch {
+	return groups.Fetch{
+		Stage: c.getDownloadFile(), Revisions: cloud.NewRevisions(c.Cloud), Format: cloud.RevisionFormat{},
+		Opener: blobseal.Cipher{}, Blobs: cloud.NewBlobs(c.Cloud.BlobAPI), Crypto: c.Account, Host: c.Host, State: c.State,
 		Shares: c.ShareDeps().Reader, Identity: c.Account, Chain: c.Cloud,
 	}
 }
@@ -41,10 +44,16 @@ func (c *Computer) DropDeps() dropdownload.Deps {
 // GetLifecycleDeps are the dependencies of the lifecycle: the loop over the vaults at the interval, and the stream
 // the test gives.
 func (c *Computer) GetLifecycleDeps(interval time.Duration, stream lifecycle.Stream, changed <-chan domain.VaultID) lifecycle.Deps {
+	pass := c.NewSyncVault()
 	return lifecycle.Deps{
-		Pass: c.NewSyncVault(), Loop: syncRunner{c: c, interval: interval, changed: changed}, Stream: stream,
-		Host: c.Host, State: c.State, Clock: c.Clock, IsUnreachable: cloud.IsUnreachable,
+		Pass: pass, Loop: syncRunner{c: c, interval: interval, changed: changed}, Stream: stream, FinalPass: c.NewFinalPass(pass),
+		IsUnreachable: cloud.IsUnreachable,
 	}
+}
+
+// NewFinalPass returns the final pass of the lifecycle over pass.
+func (c *Computer) NewFinalPass(pass finalpass.Pass) *finalpass.FinalPass {
+	return finalpass.NewFinalPass(finalpass.Deps{Pass: pass, Host: c.Host, State: c.State, Clock: c.Clock, IsUnreachable: cloud.IsUnreachable})
 }
 
 type syncRunner struct {
@@ -108,7 +117,7 @@ func NewPhoneWorld(t *testing.T) *PhoneWorld {
 	phone := NewPhone(t, server, clock, PhoneVault, words)
 	phone.ConnectExisting(t, PhoneVault, computer.Link(t, ComputerVault).RemoteVaultID)
 	return &PhoneWorld{
-		Server: server, Clock: clock, Computer: computer, Phone: phone, fetch: fetchfile.NewFetchFile(phone.FetchDeps()),
+		Server: server, Clock: clock, Computer: computer, Phone: phone, fetch: phone.FetchDeps().NewFetchFile(),
 	}
 }
 

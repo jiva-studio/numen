@@ -53,51 +53,24 @@ func (u *CommitRevisions) Execute(ctx context.Context, in ports.CommitInput) ([]
 	if err != nil {
 		return nil, err
 	}
-	queue := &commitQueue{
-		run: &batchRun{deps: u.deps, vault: in.Vault, author: author.DeviceSignKey, shares: in.Shares}, vaultID: in.VaultID,
-		outcomes: make([]ports.CommitOutcome, 0, len(in.Files)), small: nil,
-	}
-	for _, file := range in.Files {
-		if err := queue.add(ctx, file); err != nil {
+	run := &batchRun{deps: u.deps, vault: in.Vault, author: author.DeviceSignKey, shares: in.Shares}
+	outcomes := make([]ports.CommitOutcome, 0, len(in.Files))
+	for _, batch := range transfer.SplitBatches(in.Files, note.BatchFiles) {
+		if transfer.IsBig(batch) {
+			outcome, err := run.executeBig(ctx, in.VaultID, batch[0])
+			if err != nil {
+				return nil, err
+			}
+			outcomes = append(outcomes, outcome)
+			continue
+		}
+		committed, err := run.execute(ctx, batch)
+		if err != nil {
 			return nil, err
 		}
+		outcomes = append(outcomes, committed...)
 	}
-	return queue.outcomes, queue.flush(ctx)
-}
-
-type commitQueue struct {
-	run      *batchRun
-	vaultID  domain.VaultID
-	outcomes []ports.CommitOutcome
-	small    []transfer.File
-}
-
-func (q *commitQueue) add(ctx context.Context, file transfer.File) error {
-	if file.Stat == nil {
-		q.small = append(q.small, file)
-		if len(q.small) == note.BatchFiles {
-			return q.flush(ctx)
-		}
-		return nil
-	}
-	if err := q.flush(ctx); err != nil {
-		return err
-	}
-	outcome, err := q.run.executeBig(ctx, q.vaultID, file)
-	if err != nil {
-		return err
-	}
-	q.outcomes = append(q.outcomes, outcome)
-	return nil
-}
-
-func (q *commitQueue) flush(ctx context.Context) error {
-	if len(q.small) == 0 {
-		return nil
-	}
-	batch, err := q.run.execute(ctx, q.small)
-	q.outcomes, q.small = append(q.outcomes, batch...), nil
-	return err
+	return outcomes, nil
 }
 
 var (

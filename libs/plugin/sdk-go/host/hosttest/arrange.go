@@ -60,10 +60,10 @@ func (v *Vault) writeTitle(notePath, title string, isExact bool) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if _, isTitled := doc.GetTitle(); !isTitled && isExact {
+	if _, isTitled := doc.Frontmatter().GetTitle(); !isTitled && isExact {
 		return true, nil
 	}
-	if err := doc.SetTitle(title); err != nil {
+	if err := doc.Frontmatter().SetTitle(title); err != nil {
 		return false, err
 	}
 	if _, err := v.put(notePath, doc.Bytes()); err != nil {

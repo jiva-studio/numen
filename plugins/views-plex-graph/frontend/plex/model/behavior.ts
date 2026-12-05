@@ -27,13 +27,6 @@ export const DEFAULT_BEHAVIOR: PlexBehavior = {
   clock: browserClock,
 }
 
-export const getBehavior = (given: PlexBehavior): PlexBehavior => ({
-  expansionDelay: given.expansionDelay,
-  reaching: given.reaching,
-  showing: given.showing,
-  clock: given.clock,
-})
-
 export const hasTouchPointer = (): boolean => nav.maxTouchPoints > 0
 
 export const getInputStrategies = (isTouch: boolean): Pick<PlexBehavior, 'reaching' | 'showing'> =>

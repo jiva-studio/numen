@@ -47,12 +47,11 @@ func (c *countedRefreshes) getCount() int {
 func TestSetKeys_PublishesThePresenceOfTheReplacementStore(t *testing.T) {
 	t.Parallel()
 	res := &Resources{
-		Stores:   identity.Stores{Keys: memoryKeys{}, Chains: &memoryChain{}},
-		Now:      testsupport.NewClockAt(time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)),
-		progress: identity.NewProgress(),
+		Stores: identity.Stores{Keys: memoryKeys{}, Chains: &memoryChain{}, Progress: identity.NewProgress()},
+		Now:    testsupport.NewClockAt(time.Date(2026, 11, 20, 12, 0, 0, 0, time.UTC)),
 	}
 	sink, refresh := &presenceSink{}, &countedRefreshes{}
-	identity.NewPublishPresence(openAccount(res), sink, refresh).Follow(t.Context())
+	identity.NewPublishPresence(sink, refresh, openAccount(res)).Follow(t.Context())
 
 	SetKeys(res, memoryKeys{"identity": "record"})
 	GetIdentityProgress(res).NotifyChange()

@@ -5,38 +5,24 @@
  */
 import { computed } from 'vue'
 import PlexThread from './PlexThread.vue'
-import type { PlexViewProps } from './props'
+import { DEFAULT_WORDING, type PlexWording, type PlexReach } from './props'
+import type { PlexFrame } from '../../../lib/layout/frame'
 import { getDraggedShape, getPendingThread, getReachGhost, getReachThread } from './threads'
-import { getRelationName } from '../../../lib/layout/relation'
 import { useFieldSize } from '../../model/sizing/fieldSize'
 
 const props = withDefaults(
-  defineProps<
-    Pick<
-      PlexViewProps,
-      | 'frame'
-      | 'viewport'
-      | 'ghostSize'
-      | 'relationName'
-      | 'gesture'
-      | 'dragging'
-      | 'pending'
-      | 'dropName'
-      | 'curvature'
-      | 'showPills'
-    >
-  >(),
-  {
-    relationName: getRelationName,
-    pending: null,
-    dropName: getRelationName,
-    showPills: true,
-  },
+  defineProps<{
+    frame: PlexFrame
+    viewport: { width: number; height: number }
+    curvature?: number | undefined
+    showPills?: boolean
+    wording?: PlexWording
+    reach?: Partial<PlexReach>
+  }>(),
+  { showPills: true, wording: () => DEFAULT_WORDING, reach: () => ({}) },
 )
 
-const field = useFieldSize()
-
-const fieldSize = computed(() => props.ghostSize ?? field.value)
+const fieldSize = useFieldSize()
 
 const threadOptions = computed(() => ({
   curvature: props.curvature,
@@ -47,24 +33,24 @@ const threadOptions = computed(() => ({
 const thread = computed(() =>
   getReachThread(
     props.frame,
-    props.gesture?.from.value ?? null,
-    props.gesture?.at.value ?? null,
+    props.reach.gesture?.from.value ?? null,
+    props.reach.gesture?.at.value ?? null,
     threadOptions.value,
   ),
 )
 
 const pendingThread = computed(() =>
   getPendingThread(props.frame, {
-    from: props.pending?.from ?? null,
-    position: props.pending?.at ?? null,
+    from: props.reach.pending?.from ?? null,
+    position: props.reach.pending?.at ?? null,
     viewport: props.viewport,
     ...threadOptions.value,
   }),
 )
 
 const ghost = computed(() =>
-  getReachGhost(props.gesture?.outcome.value ?? null, props.gesture?.at.value ?? null, {
-    getRelationName: props.relationName,
+  getReachGhost(props.reach.gesture?.outcome.value ?? null, props.reach.gesture?.at.value ?? null, {
+    getRelationName: props.wording.relationName,
     nodeSize: fieldSize.value,
   }),
 )
@@ -72,9 +58,12 @@ const ghost = computed(() =>
 const dragging = computed(() =>
   getDraggedShape(
     props.frame,
-    { relation: props.dragging?.relation.value ?? null, to: props.dragging?.at.value ?? null },
     {
-      dropName: props.dropName,
+      relation: props.reach.dragging?.relation.value ?? null,
+      to: props.reach.dragging?.at.value ?? null,
+    },
+    {
+      dropName: props.wording.dropName,
       nodeSize: fieldSize.value,
       curvature: props.curvature,
     },

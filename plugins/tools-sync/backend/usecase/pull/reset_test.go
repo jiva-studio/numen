@@ -20,6 +20,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/commit"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/deletions"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull/report"
 )
 
 const trash = ".trash/"
@@ -373,7 +374,7 @@ func (w *away) lift(path string) {
 
 func findUnsavedItem(c *synctest.Computer) (health.Item, bool) {
 	at := slices.IndexFunc(c.Health.List(), func(item health.Item) bool {
-		return item.Key == healthkey.Create(pull.KeyUnsaved, string(target))
+		return item.Key == healthkey.Create(report.KeyUnsaved, string(target))
 	})
 	if at < 0 {
 		return health.Item{}, false
@@ -489,7 +490,7 @@ func TestPullChanges_ReturnsTheBlobErrorOfAListing(t *testing.T) {
 	w.forgetRemoval(t, "Shopping list.md", w.shopping)
 	w.server.SetBlobCorruption(true)
 
-	_, err := pull.NewPullChanges(w.b.PullDeps()).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})
+	_, err := w.b.PullDeps().NewPullChanges(w.b.NewUploadFile()).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})
 
 	if !errors.Is(err, pull.ErrCorruptBlob) {
 		t.Errorf("error = %v, want ErrCorruptBlob", err)

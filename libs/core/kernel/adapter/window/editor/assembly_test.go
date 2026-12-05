@@ -7,7 +7,6 @@ import (
 	"slices"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/embedchunks"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/fitindex"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
@@ -30,6 +29,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwatch"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/sourcebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/settingevents"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/themefiles"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/indexport"
@@ -39,7 +39,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
 
 	settingsusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/settings"
 
@@ -57,7 +56,7 @@ type readingParts struct {
 	indexPath          string
 	shouldRebuildIndex bool
 	texts              textport.Readers
-	chunks             *note.ChunkTokens
+	chunks             *sourcebridge.ChunkTokens
 	watches            *vaultwatch.Hub
 }
 
@@ -66,7 +65,7 @@ func newReadingParts(indexPath string, shouldRebuildIndex bool, texts textport.R
 		indexPath:          indexPath,
 		shouldRebuildIndex: shouldRebuildIndex,
 		texts:              texts,
-		chunks:             &note.ChunkTokens{},
+		chunks:             &sourcebridge.ChunkTokens{},
 		watches:            vaultwatch.NewHub(),
 	}
 }
@@ -94,7 +93,7 @@ func (w readingParts) OpenIndex(ctx context.Context) (*testIndex, error) {
 // testIndex is the part of an open index the tests of the window read and write.
 type testIndex struct {
 	closer  io.Closer
-	vectors fitindex.VectorIndex
+	vectors indexing.VectorIndex
 	walks   indexing.Walks
 	ledger  *indexing.Ledger
 
@@ -134,7 +133,7 @@ func (i *testIndex) Walks() *indexing.Walks { return &i.walks }
 
 func (i *testIndex) Ledger() *indexing.Ledger { return i.ledger }
 
-func (i *testIndex) VectorIndex() fitindex.VectorIndex { return i.vectors }
+func (i *testIndex) VectorIndex() indexing.VectorIndex { return i.vectors }
 
 func (w readingParts) GetVaultReaders() vaultport.VaultReaders { return vaultreader.Readers{} }
 
@@ -198,7 +197,7 @@ func (retainedVersions) DeleteUnder(context.Context, domain.Vault, string, []str
 func (w readingParts) ReadWholeVault(
 	ctx context.Context, db *testIndex, embedder searchsourceport.Source, v domain.Vault, rebuild bool,
 ) (indexing.ReadWholeVault, error) {
-	fit := fitindex.New(db.VectorIndex(), nil, rebuild)
+	fit := indexing.NewFitIndex(db.VectorIndex(), nil, rebuild)
 	if err := fit.Execute(ctx, embedder); err != nil {
 		return indexing.ReadWholeVault{}, err
 	}

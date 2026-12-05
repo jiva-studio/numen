@@ -12,7 +12,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull/write"
 )
 
 const list = "Shopping list.md"
@@ -21,7 +21,7 @@ func getListCopy() string { return synctest.GetConflictCopy("Shopping list", 1) 
 
 // countingResolver counts the calls to the resolver it wraps.
 type countingResolver struct {
-	inner pull.Resolver
+	inner write.Resolver
 	calls int
 }
 
@@ -37,11 +37,11 @@ func (failingResolver) Execute(context.Context, ports.ConflictInput) (ports.Conf
 	return ports.ConflictOutcome{Applied: nil, Copy: ""}, errors.New("the resolver cannot settle the conflict")
 }
 
-func (p *pair) pullWith(t *testing.T, resolver pull.Resolver) restore.PullResult {
+func (p *pair) pullWith(t *testing.T, resolver write.Resolver) restore.PullResult {
 	t.Helper()
 	deps := p.b.PullDeps()
 	deps.Conflicts = resolver
-	result, err := pull.NewPullChanges(deps).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})
+	result, err := deps.NewPullChanges(p.b.NewUploadFile()).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})
 	if err != nil {
 		t.Fatal(err)
 	}

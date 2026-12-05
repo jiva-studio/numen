@@ -43,7 +43,9 @@ func newWorld(t *testing.T) *world {
 	c.Connect(t, vaultID)
 	spy := c.Spy()
 	wired := c.WireDeps()
-	use := upload.NewUploadFile(upload.Deps{Uploads: wired.Uploads, Cipher: wired.BlobEncoder, Entries: c.State, Crypto: c.Account, Host: c.Host, Random: rand.Reader, Digests: wired.Digests})
+	use := upload.NewUploadFile(upload.Deps{
+		Uploads: wired.Uploads.Uploads, Cipher: wired.Uploads.Encoder, Entries: c.State, Crypto: c.Account, Host: c.Host, Random: rand.Reader, Digests: wired.Uploads.Digests,
+	})
 	return &world{c: c, server: server, spy: spy, remote: c.GetRemoteID(t, vaultID), use: use}
 }
 

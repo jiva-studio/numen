@@ -7,7 +7,7 @@ import { fn } from 'storybook/test'
 import { computed } from 'vue'
 import { createMarks, type Marks } from '../../../lib/marks'
 import DeckTab from './DeckTab.vue'
-import type { DeckTabState } from '../../model/deck/tabState'
+import type { DeckTabState } from '../../../lib/tabs'
 
 const meta: Meta = {
   title: 'Flashcards/Deck',

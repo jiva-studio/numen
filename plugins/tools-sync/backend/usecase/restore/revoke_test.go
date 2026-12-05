@@ -80,7 +80,7 @@ func TestRecoverAccount_SendsTheCachedEntryOfAComputerRevokedWithTheCatalogBound
 	}
 	w.restoreAndAnnounce(t, w.kept)
 
-	err := usecase.NewRecoverAccount(w.desktop.RestoreDeps()).Execute(t.Context())
+	err := w.desktop.SyncDeps().Recovery.NewRecoverAccount().Execute(t.Context())
 
 	if err != nil {
 		t.Fatalf("Execute = %v, want the cache that reaches the boundary of the revoke kept and sent", err)
@@ -106,7 +106,7 @@ func TestRecoverAccount_DropsACachedEntryTheRevokedComputerSignedPastItsBoundary
 	w.writeCache(t, cached[0], forged)
 	w.restoreAndAnnounce(t, w.kept)
 
-	err := usecase.NewRecoverAccount(w.desktop.RestoreDeps()).Execute(t.Context())
+	err := w.desktop.SyncDeps().Recovery.NewRecoverAccount().Execute(t.Context())
 
 	w.checkCacheDrop(t, err)
 }
@@ -127,7 +127,7 @@ func TestRecoverAccount_DropsACachedCatalogThatEndsBeforeTheBoundaryOfTheRevoked
 	w.writeCache(t, cached[0])
 	w.restoreAndAnnounce(t, w.kept)
 
-	err := usecase.NewRecoverAccount(w.desktop.RestoreDeps()).Execute(t.Context())
+	err := w.desktop.SyncDeps().Recovery.NewRecoverAccount().Execute(t.Context())
 
 	w.checkCacheDrop(t, err)
 }

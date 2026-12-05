@@ -15,6 +15,18 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+// yamlBlock is the frontmatter as text: the delimiters, the YAML between them,
+// and the mapping parsed from it. A write splices the lines of one key into the
+// text and parses the result again before it is kept.
+type yamlBlock struct {
+	open           []byte
+	text           []byte
+	closeDelimiter []byte
+	eol            string
+	mapping        *yaml.Node
+	isUnterminated bool
+}
+
 func render(node *yaml.Node) (string, error) {
 	var out bytes.Buffer
 	enc := yaml.NewEncoder(&out)
@@ -30,8 +42,8 @@ func render(node *yaml.Node) (string, error) {
 	return out.String(), nil
 }
 
-func (d *Document) put(key string, value *yaml.Node) error {
-	node, err := d.getWritableNode()
+func (y *yamlBlock) put(key string, value *yaml.Node) error {
+	node, err := y.getWritableNode()
 	// gomutants:disable-next-line BRANCH_IF reason="set re-runs getWritableNode and returns the same error before modifying the document"
 	if err != nil {
 		return err
@@ -43,7 +55,7 @@ func (d *Document) put(key string, value *yaml.Node) error {
 	if err != nil {
 		return err
 	}
-	return d.set(key, []byte(strings.ReplaceAll(rendered, "\n", d.eol)))
+	return y.set(key, []byte(strings.ReplaceAll(rendered, "\n", y.eol)))
 }
 
 // nodePair holds the key node and the value node of one mapping key, and is
@@ -84,72 +96,72 @@ func (p nodePair) copyLineComment(name, value *yaml.Node) {
 	}
 }
 
-func (d *Document) set(key string, rendered []byte) error {
-	node, err := d.getWritableNode()
+func (y *yamlBlock) set(key string, rendered []byte) error {
+	node, err := y.getWritableNode()
 	if err != nil {
 		return err
 	}
-	rendered = addIndentToLines(rendered, d.getNodeIndent(node))
+	rendered = addIndentToLines(rendered, y.getNodeIndent(node))
 
-	start, end, found := d.findSpan(node, key)
+	start, end, found := y.findSpan(node, key)
 	if !found {
-		return d.appendKey(node, rendered)
+		return y.appendKey(node, rendered)
 	}
 
 	// gomutants:disable-next-line ARITHMETIC_BASE,INVERT_NEGATIVES reason="slice capacity hint does not alter the appended frontmatter bytes"
-	front := make([]byte, 0, len(d.front)-(end-start)+len(rendered))
-	front = append(front, d.front[:start]...)
+	front := make([]byte, 0, len(y.text)-(end-start)+len(rendered))
+	front = append(front, y.text[:start]...)
 	front = append(front, rendered...)
-	return d.commit(append(front, d.front[end:]...))
+	return y.commit(append(front, y.text[end:]...))
 }
 
-func (d *Document) appendKey(node *yaml.Node, rendered []byte) error {
+func (y *yamlBlock) appendKey(node *yaml.Node, rendered []byte) error {
 	if len(rendered) == 0 {
 		return nil
 	}
-	front := append([]byte(nil), d.front...)
+	front := append([]byte(nil), y.text...)
 	if len(front) > 0 && !hasTrailingBreak(front) {
-		front = append(front, d.eol...)
+		front = append(front, y.eol...)
 	}
-	if err := d.commit(append(front, rendered...)); err != nil {
+	if err := y.commit(append(front, rendered...)); err != nil {
 		return err
 	}
-	if node == nil && len(d.open) == 0 {
+	if node == nil && len(y.open) == 0 {
 		// A note with no frontmatter grows one.
-		d.open = []byte("---" + d.eol)
-		d.closeDelimiter = []byte("---" + d.eol)
+		y.open = []byte("---" + y.eol)
+		y.closeDelimiter = []byte("---" + y.eol)
 	}
 	return nil
 }
 
-func (d *Document) commit(front []byte) error {
-	was, wasMapping := d.front, d.mapping
-	d.front, d.mapping = front, nil
-	if _, err := d.readMapping(); err != nil {
-		d.front, d.mapping = was, wasMapping
+func (y *yamlBlock) commit(front []byte) error {
+	was, wasMapping := y.text, y.mapping
+	y.text, y.mapping = front, nil
+	if _, err := y.readMapping(); err != nil {
+		y.text, y.mapping = was, wasMapping
 		return err
 	}
 	return nil
 }
 
-func (d *Document) replaceRange(start, end int, rendered []byte) {
+func (y *yamlBlock) replaceRange(start, end int, rendered []byte) {
 	// gomutants:disable-next-line ARITHMETIC_BASE,INVERT_NEGATIVES reason="slice capacity hint does not alter the appended frontmatter bytes"
-	front := make([]byte, 0, len(d.front)-(end-start)+len(rendered))
-	front = append(front, d.front[:start]...)
+	front := make([]byte, 0, len(y.text)-(end-start)+len(rendered))
+	front = append(front, y.text[:start]...)
 	front = append(front, rendered...)
-	d.front, d.mapping = append(front, d.front[end:]...), nil
+	y.text, y.mapping = append(front, y.text[end:]...), nil
 }
 
-func (d *Document) getNodeIndent(node *yaml.Node) string {
+func (y *yamlBlock) getNodeIndent(node *yaml.Node) string {
 	if node == nil || len(node.Content) == 0 {
 		return ""
 	}
-	lines := getLineOffsets(d.front)
+	lines := getLineOffsets(y.text)
 	targetLine := node.Content[0].Line
 	if targetLine < 1 || targetLine >= len(lines) {
 		return ""
 	}
-	return getIndent(string(d.front[lines[targetLine-1]:lines[targetLine]]))
+	return getIndent(string(y.text[lines[targetLine-1]:lines[targetLine]]))
 }
 
 func addIndentToLines(rendered []byte, indent string) []byte {
@@ -173,7 +185,7 @@ func addIndentToLines(rendered []byte, indent string) []byte {
 	return out
 }
 
-func (d *Document) findSpan(node *yaml.Node, key string) (start, end int, found bool) {
+func (y *yamlBlock) findSpan(node *yaml.Node, key string) (start, end int, found bool) {
 	if node == nil {
 		return 0, 0, false
 	}
@@ -189,7 +201,7 @@ func (d *Document) findSpan(node *yaml.Node, key string) (start, end int, found 
 		return 0, 0, false
 	}
 
-	lines := getLineOffsets(d.front)
+	lines := getLineOffsets(y.text)
 	keyLine := node.Content[keyIdx].Line
 	if keyLine < 1 || keyLine >= len(lines) {
 		return 0, 0, false
@@ -197,7 +209,7 @@ func (d *Document) findSpan(node *yaml.Node, key string) (start, end int, found 
 
 	last := max(
 		// gomutants:disable-next-line CONDITIONALS_BOUNDARY reason="assigning keyLine when last equals keyLine leaves last unchanged"
-		d.endLine(lines, node.Content[keyIdx+1], node.Content[keyIdx].Column), keyLine)
+		y.endLine(lines, node.Content[keyIdx+1], node.Content[keyIdx].Column), keyLine)
 	// gomutants:disable-next-line CONDITIONALS_BOUNDARY reason="clamping last when equal to the bound leaves last unchanged"
 	if keyIdx+2 < len(node.Content) && last > node.Content[keyIdx+2].Line-1 {
 		last = node.Content[keyIdx+2].Line - 1
@@ -209,51 +221,51 @@ func (d *Document) findSpan(node *yaml.Node, key string) (start, end int, found 
 	return lines[keyLine-1], lines[last], true
 }
 
-func (d *Document) endLine(lines []int, node *yaml.Node, column int) int {
+func (y *yamlBlock) endLine(lines []int, node *yaml.Node, column int) int {
 	if node == nil || node.Line < 1 {
 		return 0
 	}
 	if node.Style&yaml.FlowStyle != 0 && (node.Kind == yaml.MappingNode || node.Kind == yaml.SequenceNode) {
-		if last, found := d.endLineOfFlow(lines, node); found {
+		if last, found := y.endLineOfFlow(lines, node); found {
 			return last
 		}
 	}
 	switch node.Kind {
 	case yaml.MappingNode:
-		return d.endLineOfMapping(lines, node)
+		return y.endLineOfMapping(lines, node)
 	case yaml.SequenceNode:
-		return d.endLineOfSequence(lines, node)
+		return y.endLineOfSequence(lines, node)
 	default:
-		return d.endLineOfScalar(lines, node, column)
+		return y.endLineOfScalar(lines, node, column)
 	}
 }
 
-func (d *Document) endLineOfMapping(lines []int, node *yaml.Node) int {
+func (y *yamlBlock) endLineOfMapping(lines []int, node *yaml.Node) int {
 	last := node.Line
 	for i := 0; i+1 < len(node.Content); i += 2 {
 		// gomutants:disable-next-line CONDITIONALS_BOUNDARY reason="updating last when end equals last leaves last unchanged"
-		if end := d.endLine(lines, node.Content[i+1], node.Content[i].Column); end > last {
+		if end := y.endLine(lines, node.Content[i+1], node.Content[i].Column); end > last {
 			last = end
 		}
 	}
 	return last
 }
 
-func (d *Document) endLineOfSequence(lines []int, node *yaml.Node) int {
+func (y *yamlBlock) endLineOfSequence(lines []int, node *yaml.Node) int {
 	last := node.Line
 	for _, item := range node.Content {
 		// gomutants:disable-next-line CONDITIONALS_BOUNDARY reason="updating last when end equals last leaves last unchanged"
-		if end := d.endLine(lines, item, node.Column); end > last {
+		if end := y.endLine(lines, item, node.Column); end > last {
 			last = end
 		}
 	}
 	return last
 }
 
-func (d *Document) endLineOfScalar(lines []int, node *yaml.Node, column int) int {
+func (y *yamlBlock) endLineOfScalar(lines []int, node *yaml.Node, column int) int {
 	last := node.Line
 	for lineIdx := node.Line + 1; lineIdx < len(lines); lineIdx++ {
-		text := d.front[lines[lineIdx-1]:lines[lineIdx]]
+		text := y.text[lines[lineIdx-1]:lines[lineIdx]]
 		if len(bytes.TrimSpace(text)) == 0 {
 			continue
 		}
@@ -265,16 +277,16 @@ func (d *Document) endLineOfScalar(lines []int, node *yaml.Node, column int) int
 	return last
 }
 
-func (d *Document) readMapping() (*yaml.Node, error) {
-	if d.mapping != nil {
-		return d.mapping, nil
+func (y *yamlBlock) readMapping() (*yaml.Node, error) {
+	if y.mapping != nil {
+		return y.mapping, nil
 	}
 	// gomutants:disable-next-line INTEGER_DECREMENT,BRANCH_IF reason="yaml.Unmarshal on whitespace-only bytes produces an empty document handled identically below"
-	if len(bytes.TrimSpace(d.front)) == 0 {
+	if len(bytes.TrimSpace(y.text)) == 0 {
 		return nil, nil
 	}
 	var doc yaml.Node
-	if err := yaml.Unmarshal(d.front, &doc); err != nil {
+	if err := yaml.Unmarshal(y.text, &doc); err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrUnreadable, err)
 	}
 	if len(doc.Content) == 0 {
@@ -296,15 +308,15 @@ func (d *Document) readMapping() (*yaml.Node, error) {
 		}
 		content[key] = true
 	}
-	d.mapping = node
+	y.mapping = node
 	return node, nil
 }
 
-func (d *Document) getWritableNode() (*yaml.Node, error) {
-	if d.isUnterminated {
+func (y *yamlBlock) getWritableNode() (*yaml.Node, error) {
+	if y.isUnterminated {
 		return nil, ErrUnterminated
 	}
-	node, err := d.readMapping()
+	node, err := y.readMapping()
 	// gomutants:disable-next-line EXPRESSION_REMOVE reason="hasAnchor and isFlowCollection both return false for a nil node"
 	if err != nil || node == nil {
 		// gomutants:disable-next-line RETURN_ZERO reason="readMapping always returns a nil node whenever err is non-nil"
@@ -365,17 +377,17 @@ func hasFlowStyle(node *yaml.Node) bool {
 	return slices.ContainsFunc(node.Content, hasFlowStyle)
 }
 
-func (d *Document) endLineOfFlow(lines []int, node *yaml.Node) (int, bool) {
+func (y *yamlBlock) endLineOfFlow(lines []int, node *yaml.Node) (int, bool) {
 	if node.Line >= len(lines) {
 		return 0, false
 	}
 	// yaml.Node counts columns in characters, not bytes.
 	pos := lines[node.Line-1]
 	for range node.Column - 1 {
-		_, size := utf8.DecodeRune(d.front[pos:])
+		_, size := utf8.DecodeRune(y.text[pos:])
 		pos += size
 	}
-	end, found := findFlowEnd(d.front, pos)
+	end, found := findFlowEnd(y.text, pos)
 	if !found {
 		return 0, false
 	}

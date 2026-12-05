@@ -5,16 +5,12 @@ import (
 	"context"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"io"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/trust"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
-
-const maxTries = 3
 
 var (
 	// ErrInvalidCatalog means the catalog of the server is not a signed, unbroken log of the devices of the account.
@@ -25,22 +21,33 @@ var (
 	ErrCopyOfConnectedVault = errors.New("a copy of a connected vault")
 	// errAlreadyConnected means the vault is connected.
 	errAlreadyConnected = errors.New("the vault is connected already")
-	// ErrCatalogBusy means other devices appended to the catalog first, every time.
-	ErrCatalogBusy = errors.New("the catalog changed on another device again and again")
+	// ErrCatalogBusy is vaultlink.ErrCatalogBusy: other devices appended to the catalog first, every time.
+	ErrCatalogBusy = vaultlink.ErrCatalogBusy
 	// errUnknownMode means a vault is to be connected in a way that is not known.
 	errUnknownMode = errors.New("the mode of the connection is not known")
 )
 
+// Log is the catalog of the account, verified against the account chain.
+type Log interface {
+	// Read returns the verified entries and keeps them on this device when the server is ahead of the copy.
+	Read(ctx context.Context) ([]*vaultlink.CatalogEntry, error)
+	// ReadVerified returns the verified entries and writes nothing.
+	ReadVerified(ctx context.Context) ([]*vaultlink.CatalogEntry, error)
+	// ListVaults returns each synced vault of the catalog once, with the body of its last entry.
+	ListVaults(ctx context.Context) ([]vaultlink.CatalogVault, error)
+	OpenBody(ctx context.Context, entry *vaultlink.CatalogEntry) (vaultlink.CatalogBody, error)
+	// AppendEntry signs the entry on top of the catalog and appends it, and returns ErrCatalogBusy when other devices
+	// appended first every time.
+	AppendEntry(ctx context.Context, in vaultlink.CatalogAppend) error
+}
+
 // Deps are what the use cases of the catalog need.
 type Deps struct {
-	Catalog    ports.CatalogAccess
-	Format     vaultlink.CatalogFormat
-	Chain      ports.Chain
+	Log        Log
 	Crypto     ports.Crypto
 	Identity   ports.Identity
 	Host       ports.Host
 	State      ports.Links
-	Journals   ports.Journals
 	Cloud      ports.CloudVaults
 	Challenges ports.DeleteChallenges
 	Forget     ports.Forgetter
@@ -49,84 +56,14 @@ type Deps struct {
 	Locker     ports.VaultLocker
 }
 
-type remote struct {
-	vaultID []byte
-	last    *vaultlink.CatalogEntry
-	body    vaultlink.CatalogBody
-}
-
-type reader struct{ deps Deps }
-
-func (r reader) read(ctx context.Context) ([]*vaultlink.CatalogEntry, error) {
-	entries, err := r.readCatalog(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return entries, r.keep(ctx, entries)
-}
-
-func (r reader) readCatalog(ctx context.Context) ([]*vaultlink.CatalogEntry, error) {
-	own, err := r.deps.Identity.GetPublicIdentity(ctx)
-	if err != nil {
-		return nil, err
-	}
-	stored, err := r.deps.Chain.GetAccountChain(ctx)
-	if err != nil {
-		return nil, err
-	}
-	authors, err := trust.NewAuthors(own.Chain, stored)
-	if err != nil {
-		return nil, err
-	}
-	entries, err := r.deps.Catalog.GetEntries(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if err := vaultlink.CheckCatalog(entries, authors, r.deps.Format, trust.GetCatalogLogID()); err != nil {
-		return nil, err
-	}
-	return entries, nil
-}
-
-func (r reader) mergeEntries(ctx context.Context, entries []*vaultlink.CatalogEntry) ([]remote, error) {
-	var vaults []remote
-	positions := map[string]int{}
-	for _, entry := range entries {
-		key := string(entry.VaultID)
-		at, known := positions[key]
-		if !known {
-			at = len(vaults)
-			positions[key] = at
-			vaults = append(vaults, remote{vaultID: entry.VaultID, last: nil, body: vaultlink.CatalogBody{LocalID: "", Name: "", Key: nil, Keys: nil, Removed: false}})
-		}
-		vaults[at].last = entry
-	}
-	for i := range vaults {
-		body, err := r.openBody(ctx, vaults[i].last)
-		if err != nil {
-			return nil, err
-		}
-		vaults[i].body = body
-	}
-	return vaults, nil
-}
-
-func (r reader) openBody(ctx context.Context, entry *vaultlink.CatalogEntry) (vaultlink.CatalogBody, error) {
-	plain, err := r.deps.Crypto.OpenData(ctx, vaultlink.GetCatalogContext(entry.VaultID, entry.Version), entry.EncryptedBody)
-	if err != nil {
-		return vaultlink.CatalogBody{}, fmt.Errorf("open the body of catalog entry %d: %w", entry.Version, err)
-	}
-	return vaultlink.ParseCatalogBody(plain)
-}
-
-func (r reader) readLinks(ctx context.Context) (map[domain.VaultID]vaultlink.Link, error) {
-	vaults, err := r.deps.Host.GetVaults(ctx)
+func readLinks(ctx context.Context, host ports.Host, state ports.Links) (map[domain.VaultID]vaultlink.Link, error) {
+	vaults, err := host.GetVaults(ctx)
 	if err != nil {
 		return nil, err
 	}
 	links := map[domain.VaultID]vaultlink.Link{}
 	for _, vault := range vaults {
-		link, err := r.deps.State.ReadLink(ctx, vault.ID)
+		link, err := state.ReadLink(ctx, vault.ID)
 		if errors.Is(err, vaultlink.ErrNotConnected) {
 			continue
 		}
@@ -142,25 +79,26 @@ func (r reader) readLinks(ctx context.Context) (map[domain.VaultID]vaultlink.Lin
 }
 
 // ListRemoteVaults lists the synced vaults of the account.
-type ListRemoteVaults struct{ reader reader }
+type ListRemoteVaults struct {
+	log   Log
+	host  ports.Host
+	state ports.Links
+	cloud ports.CloudVaults
+}
 
 // NewListRemoteVaults returns the use case over the dependencies.
 func NewListRemoteVaults(deps Deps) *ListRemoteVaults {
-	return &ListRemoteVaults{reader: reader{deps: deps}}
+	return &ListRemoteVaults{log: deps.Log, host: deps.Host, state: deps.State, cloud: deps.Cloud}
 }
 
 // Execute returns the synced vaults with the last name of each and whether a vault of this device is
 // connected to it.
 func (u *ListRemoteVaults) Execute(ctx context.Context) ([]vaultlink.RemoteVault, error) {
-	entries, err := u.reader.read(ctx)
+	vaults, err := u.log.ListVaults(ctx)
 	if err != nil {
 		return nil, err
 	}
-	vaults, err := u.reader.mergeEntries(ctx, entries)
-	if err != nil {
-		return nil, err
-	}
-	links, err := u.reader.readLinks(ctx)
+	links, err := readLinks(ctx, u.host, u.state)
 	if err != nil {
 		return nil, err
 	}
@@ -168,23 +106,23 @@ func (u *ListRemoteVaults) Execute(ctx context.Context) ([]vaultlink.RemoteVault
 	for _, link := range links {
 		connected[link.RemoteVaultID] = true
 	}
-	usage, err := u.reader.readUsage(ctx)
+	usage, err := u.readUsage(ctx)
 	if err != nil {
 		return nil, err
 	}
 	listed := make([]vaultlink.RemoteVault, 0, len(vaults))
 	for _, one := range vaults {
-		if one.body.Removed {
+		if one.Body.Removed {
 			continue
 		}
-		id := hex.EncodeToString(one.vaultID)
-		listed = append(listed, vaultlink.RemoteVault{RemoteID: id, Name: one.body.Name, IsConnected: connected[id], SizeBytes: usage[id]})
+		id := hex.EncodeToString(one.VaultID)
+		listed = append(listed, vaultlink.RemoteVault{RemoteID: id, Name: one.Body.Name, IsConnected: connected[id], SizeBytes: usage[id]})
 	}
 	return listed, nil
 }
 
-func (r reader) readUsage(ctx context.Context) (map[string]uint64, error) {
-	rows, err := r.deps.Cloud.GetUsage(ctx)
+func (u *ListRemoteVaults) readUsage(ctx context.Context) (map[string]uint64, error) {
+	rows, err := u.cloud.GetUsage(ctx)
 	if err != nil {
 		return nil, err
 	}

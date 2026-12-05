@@ -26,6 +26,7 @@ interface NoteStoreContext {
   tabs: Map<string, Tab>
   bodies: Map<string, string>
   reportedIds: Set<string>
+  readings: Map<string, number>
   closeCallbacks: Map<string, ((removed: boolean) => void)[]>
   queue: ReturnType<typeof createNoteQueue>
   onReplaced: (path: string) => void
@@ -39,6 +40,8 @@ function answerClosing(context: NoteStoreContext, id: string, removed: boolean):
 }
 
 function discardTab(context: NoteStoreContext, id: string): void {
+  const tab = context.tabs.get(id)
+  if (tab) context.readings.set(id, tab.reading)
   context.queue.discard(id)
   context.tabs.delete(id)
   context.bodies.delete(id)
@@ -133,6 +136,7 @@ function createNoteStoreContext(
     tabs,
     bodies,
     reportedIds,
+    readings: new Map(),
     closeCallbacks,
     queue: createNoteQueue({
       api,
@@ -157,7 +161,8 @@ function createNoteStoreContext(
 }
 
 function createNoteOpening(context: NoteStoreContext) {
-  const { tabs, reportedIds, closeCallbacks } = context
+  const { tabs, reportedIds, readings, closeCallbacks } = context
+  const getNextReading = (id: string): number => (readings.get(id) ?? 0) + 1
 
   const close = (id: string): Promise<boolean> =>
     new Promise((isDone) => {
@@ -178,13 +183,13 @@ function createNoteOpening(context: NoteStoreContext) {
 
   return {
     open: (id: string, path: string = id) => {
-      if (!tabs.has(id)) applyTabTransition(context, id, openTab(path))
+      if (!tabs.has(id)) applyTabTransition(context, id, openTab(path, getNextReading(id)))
     },
     reload: (id: string, path: string = id) => {
       const tab = tabs.get(id)
       if (tab && isHoldingText(tab)) return
       discardTab(context, id)
-      applyTabTransition(context, id, openTab(path, (tab?.reading ?? 0) + 1))
+      applyTabTransition(context, id, openTab(path, getNextReading(id)))
     },
     close,
   }

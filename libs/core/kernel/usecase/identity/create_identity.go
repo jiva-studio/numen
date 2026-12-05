@@ -83,7 +83,7 @@ func (b stateBuilder) buildNew(root identitylib.RecoveryKey, device identitylib.
 	if err != nil {
 		return identitylib.State{}, err
 	}
-	chain, err = chain.AppendDevice(root, device.Public(), normalizeEntryName(b.names.GetInstanceName()), now)
+	chain, err = chain.AppendDevice(root, device.Public(), identitydomain.NormalizeDeviceName(b.names.GetInstanceName()), now)
 	if err != nil {
 		return identitylib.State{}, err
 	}

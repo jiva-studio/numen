@@ -13,7 +13,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	usecase "github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
 )
 
 // readerRevokeWorld is a folder shared with Anna, who reads it on a laptop and a phone, and with Bo.
@@ -209,12 +208,12 @@ func TestSyncVault_SendsNoNoteAndReportsAWarningWhileTheChainsOfTheReadersCannot
 	w := newReaderRevokeWorld(t)
 	revokePhone(t, w.laptop, w.phone)
 	w.owner.WriteNote(owned, "Food/Bread.md", "flour")
-	deps := w.owner.WireDeps()
-	deps.ReaderChains = unreachableChains{}
+	deps := w.owner.SyncDeps()
+	deps.Shares.ReaderChains = unreachableChains{}
 	before := len(w.heads(t))
-	warning := syncvault.GetRotationPendingText([]string{folder})
+	warning := domainshare.GetRotationPendingText([]string{folder})
 
-	err := assembly.NewSyncVault(deps).Execute(t.Context(), owned)
+	err := assembly.NewSyncVault(deps, w.owner.WireDeps()).Execute(t.Context(), owned)
 
 	if err != nil {
 		t.Errorf("pass = %v, want the warning alone", err)
@@ -257,17 +256,16 @@ func TestSyncVault_RotatesBeforeSendingAgainWhenARemovalOnAnotherComputerLeftThe
 		t.Fatalf("pass of the second computer: %v", err)
 	}
 	w.owner.WriteNote(owned, "Food/Bread.md", "flour")
-	deps := w.owner.WireDeps()
-	deps.Revisions = cloud.NewRevisions(&racingCommits{Revisions: w.owner.Cloud, rival: func() {
+	racing := cloud.NewRevisions(&racingCommits{Revisions: w.owner.Cloud, rival: func() {
 		revokePhone(t, w.laptop, w.phone)
 		removal := second.ShareSources()
 		removal.ReaderChains = unreachableChains{}
-		if err := usecase.NewRemoveReader(assembly.NewSharing(removal)).Execute(t.Context(), owned, folder, w.bo.ReaderFingerprint); err != nil {
+		if err := usecase.NewRemoveReader(removal.NewShareDeps()).Execute(t.Context(), owned, folder, w.bo.ReaderFingerprint); err != nil {
 			t.Fatalf("removal on the second computer: %v", err)
 		}
 	}})
 
-	if err := assembly.NewSyncVault(deps).Execute(t.Context(), owned); err != nil {
+	if err := w.owner.NewSyncVaultOverHistory(racing).Execute(t.Context(), owned); err != nil {
 		t.Fatalf("pass of the owner: %v", err)
 	}
 

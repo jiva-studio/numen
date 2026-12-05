@@ -119,11 +119,11 @@ const mountPlex = async (props: Props) => {
   const plex = mount(Plex, {
     props: {
       graph: FAMILY,
-      duration: 0,
-      clock,
       viewport: createViewport({ width: 1200, height: 1200 }),
-      getPath: (id: string) => `notes/${id}.md`,
       ...props,
+      look: { duration: 0, ...props.look },
+      behavior: { clock },
+      widgets: { getPath: (id: string) => `notes/${id}.md`, ...props.widgets },
     },
     attachTo: document.body,
   })
@@ -141,16 +141,16 @@ const readGeometry = (plex: Awaited<ReturnType<typeof mountPlex>>) => ({
 })
 
 const cases: [string, Props, Props][] = [
-  ['the last view below', { widgetsBelow: [widget('a')] }, {}],
+  ['the last view below', { widgets: { below: [widget('a')] } }, {}],
   [
     'one of two views below',
-    { widgetsBelow: [widget('a'), widget('b')] },
-    { widgetsBelow: [widget('a')] },
+    { widgets: { below: [widget('a'), widget('b')] } },
+    { widgets: { below: [widget('a')] } },
   ],
   [
     'the only view above',
-    { widgetsAbove: [widget('a')], widgetsBelow: [widget('b')] },
-    { widgetsBelow: [widget('b')] },
+    { widgets: { above: [widget('a')], below: [widget('b')] } },
+    { widgets: { below: [widget('b')] } },
   ],
 ]
 
@@ -161,7 +161,14 @@ describe.each(cases)('the plex that loses %s', (_name, before, after) => {
     fresh.unmount()
 
     const plex = await mountPlex(before)
-    await plex.setProps({ widgetsAbove: [], widgetsBelow: [], ...after })
+    await plex.setProps({
+      widgets: {
+        getPath: (id: string) => `notes/${id}.md`,
+        above: [],
+        below: [],
+        ...after.widgets,
+      },
+    })
     await settle()
 
     expect(readGeometry(plex)).toStrictEqual(expected)
@@ -170,9 +177,9 @@ describe.each(cases)('the plex that loses %s', (_name, before, after) => {
 
 describe('the views of a node', () => {
   it.each([
-    [{ widgetsAbove: [widget('a')], widgetsBelow: [widget('b'), widget('c')] }],
-    [{ widgetsBelow: [widget('b')] }],
-    [{ widgetsAbove: [widget('a'), widget('b')] }],
+    [{ widgets: { above: [widget('a')], below: [widget('b'), widget('c')] } }],
+    [{ widgets: { below: [widget('b')] } }],
+    [{ widgets: { above: [widget('a'), widget('b')] } }],
   ])('touch the pill of every node, whatever room the node has', async (props) => {
     const plex = await mountPlex(props)
     const stacks = plex.findAll('g.plex__stack')

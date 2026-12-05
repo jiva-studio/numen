@@ -29,7 +29,7 @@ func (r *recorder) DropDownload(_ context.Context, vaultID, path string) error {
 	return r.err
 }
 
-func (r *recorder) GetFetchProgress(_ context.Context, vaultID, path string) (Progress, error) {
+func (r *recorder) GetDownloadProgress(_ context.Context, vaultID, path string) (Progress, error) {
 	r.calls = append(r.calls, "progress "+vaultID+" "+path)
 	return Progress{IsKnown: true, BytesDone: 4, BytesTotal: 7}, r.err
 }
@@ -74,7 +74,7 @@ func TestTheHandlerAnswersTheProgressOfThePluginForThePath(t *testing.T) {
 	plugin := &recorder{}
 	client := serve(t, plugin)
 
-	answer, err := client.GetFetchProgress(t.Context(), connect.NewRequest(&v1.GetFetchProgressRequest{VaultId: "v-1", Path: "a.pdf"}))
+	answer, err := client.GetDownloadProgress(t.Context(), connect.NewRequest(&v1.FileProviderServiceGetDownloadProgressRequest{VaultId: "v-1", Path: "a.pdf"}))
 
 	if err != nil {
 		t.Fatal(err)

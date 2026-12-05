@@ -19,7 +19,12 @@ type PlexProps = InstanceType<typeof Plex>['$props']
 
 const mountPlex = async (props: Partial<PlexProps> = {}) => {
   const plex = mount(Plex, {
-    props: { graph: GRAPH, duration: 0, viewport: fixedViewport, ...props },
+    props: {
+      graph: GRAPH,
+      viewport: fixedViewport,
+      ...props,
+      look: { duration: 0, ...props.look },
+    },
     attachTo: document.body,
   })
   await nextTick()
@@ -220,7 +225,7 @@ describe('when the picture moves under a menu', () => {
 
   it('says nothing while the graph remains still', async () => {
     const plex = await mountPlex()
-    await plex.setProps({ duration: 200 })
+    await plex.setProps({ look: { duration: 200 } })
     expect(plex.emitted('dismiss')).toBeUndefined()
   })
 })

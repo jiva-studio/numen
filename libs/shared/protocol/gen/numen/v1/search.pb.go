@@ -549,15 +549,15 @@ type SearchResult struct {
 	// The kind of tab the note opens in, chosen as FileKind.tab_kind is. Empty
 	// where none holds, and for a source that is not a note.
 	TabKind string `protobuf:"bytes,11,opt,name=tab_kind,json=tabKind,proto3" json:"tab_kind,omitempty"`
-	// note, pdf, epub, audio, video, image or file. Set by HostSearchService.GetSearch.
+	// note, pdf, epub, audio, video, image or file. Set by HostSearchRunService.GetSearch.
 	Kind string `protobuf:"bytes,16,opt,name=kind,proto3" json:"kind,omitempty"`
-	// The note title, else the file name without its extension. Set by HostSearchService.GetSearch.
+	// The note title, else the file name without its extension. Set by HostSearchRunService.GetSearch.
 	Title string `protobuf:"bytes,17,opt,name=title,proto3" json:"title,omitempty"`
 	// The score of the result; absent for a file matched by document conditions only. Set by
-	// HostSearchService.GetSearch.
+	// HostSearchRunService.GetSearch.
 	Score *float64 `protobuf:"fixed64,18,opt,name=score,proto3,oneof" json:"score,omitempty"`
 	// The result is a whole file: byte_range is absent and text is the start of the file. Set by
-	// HostSearchService.GetSearch.
+	// HostSearchRunService.GetSearch.
 	IsWholeFile   bool `protobuf:"varint,19,opt,name=is_whole_file,json=isWholeFile,proto3" json:"is_whole_file,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

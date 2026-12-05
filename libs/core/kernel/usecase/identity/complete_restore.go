@@ -93,7 +93,7 @@ func (c restoreCompletion) buildRestoredState(ctx context.Context, restore *pend
 	if err != nil {
 		return identitylib.State{}, err
 	}
-	name := normalizeEntryName(c.builder.names.GetInstanceName())
+	name := identitydomain.NormalizeDeviceName(c.builder.names.GetInstanceName())
 	now := c.builder.clock.Now()
 	chain, err = chain.AppendDevice(restore.recovery, restore.device.Public(), name, now)
 	if err != nil {
@@ -103,7 +103,7 @@ func (c restoreCompletion) buildRestoredState(ctx context.Context, restore *pend
 	if err != nil {
 		return identitylib.State{}, err
 	}
-	wrapped, ok := chain.GetWrappedFor(restore.device.SignerKey())
+	wrapped, ok := chain.GetKeyHistory().GetWrappedFor(restore.device.SignerKey())
 	if !ok {
 		return identitylib.State{}, fmt.Errorf("%w: the rotation holds no keys for this device", identitylib.ErrUnwrap)
 	}
@@ -141,11 +141,11 @@ func (c restoreCompletion) readChain(ctx context.Context, restore *pendingRestor
 }
 
 func (c restoreCompletion) openRecoveryKeys(recovery identitylib.RecoveryKey, chain identitylib.Chain) (identitylib.AccountKeys, error) {
-	account, err := recovery.UnwrapAccountKeys(chain.WrappedForRecovery())
+	account, err := recovery.UnwrapAccountKeys(chain.GetKeyHistory().WrappedForRecovery())
 	if err != nil {
 		return identitylib.AccountKeys{}, fmt.Errorf("%w: %w", identitydomain.ErrInvalidChain, err)
 	}
-	history, err := chain.OpenKeyHistory(account)
+	history, err := chain.GetKeyHistory().Open(account)
 	if err != nil {
 		return identitylib.AccountKeys{}, fmt.Errorf("%w: %w", identitydomain.ErrInvalidChain, err)
 	}

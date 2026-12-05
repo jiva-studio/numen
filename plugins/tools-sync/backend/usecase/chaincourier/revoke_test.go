@@ -106,9 +106,9 @@ func (a *account) readStoredBoundaries(t *testing.T) []identity.LogPosition {
 	t.Helper()
 	chain := a.readServerChain(t)
 	laptop := a.laptop.GetDeviceSignKey(t)
-	boundaries, revoked := chain.GetBoundaries(laptop)
-	if !revoked || chain.IsActiveDevice(laptop) {
-		t.Fatalf("the server chain revokes the laptop = %v and keeps it active = %v, want it revoked", revoked, chain.IsActiveDevice(laptop))
+	boundaries, revoked := chain.GetRoster().GetBoundaries(laptop)
+	if !revoked || chain.GetRoster().IsActive(laptop) {
+		t.Fatalf("the server chain revokes the laptop = %v and keeps it active = %v, want it revoked", revoked, chain.GetRoster().IsActive(laptop))
 	}
 	return boundaries
 }
@@ -330,8 +330,9 @@ func TestListRemoteVaults_RefusesACatalogEntryTheRevokedComputerSignedAfterThePu
 	a.revokeLaptop(t)
 	entries := a.desktop.ReadCatalog(t)
 	forged := a.laptop.NewCatalogEntry(t, entries[len(entries)-1], entries[0].GetVaultId(), false, entries[0].GetEncBody())
-	deps := a.desktop.CatalogDeps()
-	deps.Catalog = cloud.NewCatalog(boundarytest.ExtendedCatalog{Cloud: a.desktop.Cloud, Extra: []*syncv1.CatalogEntry{forged}}, a.desktop.Cloud)
+	catalogs := a.desktop.SyncDeps().Catalogs
+	catalogs.Access = cloud.NewCatalog(boundarytest.ExtendedCatalog{Cloud: a.desktop.Cloud, Extra: []*syncv1.CatalogEntry{forged}}, a.desktop.Cloud)
+	deps := catalogs.NewCatalogDeps()
 
 	_, err := catalog.NewListRemoteVaults(deps).Execute(t.Context())
 

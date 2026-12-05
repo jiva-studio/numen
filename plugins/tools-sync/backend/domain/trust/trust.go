@@ -13,6 +13,9 @@ import (
 
 var errUntrustedChain = errors.New("the account chain of the server does not extend or outrank the chain of this device")
 
+// ErrChainRolledBack means the server serves a chain of an owner shorter than the one held.
+var ErrChainRolledBack = errors.New("the server serves an owner chain shorter than the one stored")
+
 // Authors are the devices of the account, read from its chain.
 type Authors struct {
 	chain identity.Chain
@@ -43,15 +46,42 @@ func NewAuthors(own, stored []byte) (Authors, error) {
 	return Authors{chain: chain}, nil
 }
 
+// NewOwnerAuthors returns the devices of the chain of an owner the server serves, as NewAuthors does with the chain
+// held, and ErrChainRolledBack when the chain held extends the one served.
+func NewOwnerAuthors(held, served []byte) (Authors, error) {
+	if err := checkNotRolledBack(held, served); err != nil {
+		return Authors{chain: identity.Chain{}}, err
+	}
+	return NewAuthors(held, served)
+}
+
+func checkNotRolledBack(held, served []byte) error {
+	if len(held) == 0 {
+		return nil
+	}
+	heldChain, err := identity.ParseChain(held)
+	if err != nil {
+		return err
+	}
+	servedChain, err := identity.ParseChain(served)
+	if err != nil {
+		return err
+	}
+	if servedChain.Len() < heldChain.Len() && heldChain.IsExtensionOf(servedChain) {
+		return ErrChainRolledBack
+	}
+	return nil
+}
+
 // IsTrusted reports whether the key is the signing key of an active device of the account.
 func (a Authors) IsTrusted(signKey []byte) bool {
-	return a.chain.IsActiveDevice(signKey)
+	return a.chain.GetRoster().IsActive(signKey)
 }
 
 // IsTrustedAt reports whether the key may be the author of the entry of the log at the version with the id: an active
 // device anywhere, a revoked device only up to the boundary its revoke recorded for the log.
 func (a Authors) IsTrustedAt(signKey, log []byte, version uint64, entryID [32]byte) bool {
-	return a.chain.IsTrustedAt(signKey, identity.LogPosition{Log: log, Version: version, Hash: entryID})
+	return a.chain.GetRoster().IsTrustedAt(signKey, identity.LogPosition{Log: log, Version: version, Hash: entryID})
 }
 
 // GetCatalogLogID returns the id of the catalog of the account in a revoke boundary.
@@ -63,5 +93,5 @@ func GetShareLogID(shareRootID []byte) []byte { return syncprotocol.GetShareLogI
 // NewBoundaryPins returns the pins that make a walk of the log from its first entry reach the boundary of each revoked
 // device whose entry it accepts below that boundary.
 func (a Authors) NewBoundaryPins(log []byte) identity.BoundaryPins {
-	return a.chain.NewBoundaryPins(log)
+	return a.chain.GetRoster().NewBoundaryPins(log)
 }

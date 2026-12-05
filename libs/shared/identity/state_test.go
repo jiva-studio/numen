@@ -100,7 +100,7 @@ func TestAdopt_AdoptsNewKeysOfLongerChain(t *testing.T) {
 	if err != nil || opened.BoxPublicKey() != keys.BoxPublicKey() {
 		t.Errorf("the record does not hold the keys of the new epoch: %v", err)
 	}
-	if next.Status != identity.StatusActive || next.Chain.Epoch() != 1 {
+	if next.Status != identity.StatusActive || next.Chain.GetKeyHistory().Epoch() != 1 {
 		t.Errorf("state = %+v, want active at epoch 1", next)
 	}
 }
@@ -184,5 +184,30 @@ func TestAdopt_IsIdempotent(t *testing.T) {
 	twice, err := once.Adopt(chain)
 	if err != nil || string(twice.Record.Bytes()) != string(once.Record.Bytes()) {
 		t.Errorf("adopting the same chain again: %v", err)
+	}
+}
+
+func TestKeyEpoch_IsTheChainEpochForAnActiveDeviceAndTheLastGivenEpochForARevokedOne(t *testing.T) {
+	t.Parallel()
+	m := newTeam(t)
+	revoked, keys := m.revokeSecond(t)
+	rotated, _, err := revoked.RotateKeys(m.recovery, keys, rand.Reader, epoch().Add(2*time.Hour))
+	if err != nil {
+		t.Fatalf("RotateKeys() = %v", err)
+	}
+	laptop, err := identity.NewState(m.firstRecord(t), rotated)
+	if err != nil {
+		t.Fatal(err)
+	}
+	phone, err := identity.NewState(m.secondRecord(t), rotated)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := laptop.KeyEpoch(); got != 2 {
+		t.Errorf("KeyEpoch() of the active laptop = %d, want 2", got)
+	}
+	if got := phone.KeyEpoch(); got != 0 {
+		t.Errorf("KeyEpoch() of the revoked phone = %d, want 0", got)
 	}
 }

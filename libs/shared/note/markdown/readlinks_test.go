@@ -7,7 +7,7 @@ import (
 )
 
 func readLinks(d *Document) ([]domain.Link, error) {
-	node, err := d.readMapping()
+	node, err := d.front.readMapping()
 	if err != nil || node == nil {
 		return nil, err
 	}

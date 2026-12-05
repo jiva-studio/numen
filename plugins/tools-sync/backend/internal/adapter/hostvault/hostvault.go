@@ -18,8 +18,8 @@ type Vaults struct {
 
 // indexedNotes indexes a vault through its vault client and removes its notes through its note client.
 type indexedNotes struct {
-	*host.VaultClient
-	*host.NoteClient
+	vault *host.VaultClient
+	notes *host.NoteClient
 }
 
 // New returns the vaults served by the clients of the host, with the names of their notes put by names.
@@ -37,7 +37,7 @@ func (v *Vaults) GetFiles(id domain.VaultID) ports.Files {
 }
 
 func (v *Vaults) GetNotes(id domain.VaultID) ports.Notes {
-	return v.names.GetNotes(id, v.client.Files.With(id), indexedNotes{v.client.Vaults.With(id), v.client.Notes.With(id)})
+	return v.names.GetNotes(id, v.client.Files.With(id), indexedNotes{vault: v.client.Vaults.With(id), notes: v.client.Notes.With(id)})
 }
 
 // Store returns the store folder of the plugin in the vault.
@@ -61,4 +61,14 @@ func (v *Vaults) AddManagedVault(ctx context.Context, path, name, managedBy stri
 // RemoveVault takes the vault off the list of the installation and returns its folder, which stays on the disk.
 func (v *Vaults) RemoveVault(ctx context.Context, id domain.VaultID) (string, error) {
 	return v.client.Vaults.RemoveVault(ctx, id)
+}
+
+// EnsureIndexed asks the host to index the vault and returns the state of the index.
+func (n indexedNotes) EnsureIndexed(ctx context.Context) (host.IndexState, error) {
+	return n.vault.EnsureIndexed(ctx)
+}
+
+// RemoveNotes asks the host to remove the notes at the paths and returns what it did with each.
+func (n indexedNotes) RemoveNotes(ctx context.Context, paths []string) ([]host.NoteRemoval, error) {
+	return n.notes.RemoveNotes(ctx, paths)
 }

@@ -62,10 +62,12 @@ describe('the widths of the widgets of the nodes', () => {
     const plex = mount(Plex, {
       props: {
         graph: GRAPH,
-        duration: 0,
+        look: { duration: 0 },
         viewport: createViewport({ width: 1200, height: 900 }),
-        getPath: (id: string) => `notes/${id}.md`,
-        widgetsAbove: [{ key: 'org.example.names/view/names', component: names }],
+        widgets: {
+          getPath: (id: string) => `notes/${id}.md`,
+          above: [{ key: 'org.example.names/view/names', component: names }],
+        },
       },
       attachTo: document.body,
     })

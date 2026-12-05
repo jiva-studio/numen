@@ -18,7 +18,7 @@ func shelfFunctions(names ...string) searchfunction.Set {
 	return declared
 }
 
-func TestListSearchFunctions_ReadsTheManifestsOfEnabledUncontestedPlugins(t *testing.T) {
+func TestGetSearchCatalog_AddsTheFunctionsOfEnabledUncontestedPlugins(t *testing.T) {
 	host := &manifestHost{
 		plugins: []manifest.DiscoveredPlugin{
 			{Manifest: manifest.Manifest{ID: "org.example.shelf", Contributes: manifest.Contributes{SearchFunctions: shelfFunctions("shelved")}}},
@@ -28,9 +28,13 @@ func TestListSearchFunctions_ReadsTheManifestsOfEnabledUncontestedPlugins(t *tes
 		disabled: map[string]bool{"org.example.off": true},
 	}
 
-	functions := New(host).ListSearchFunctions()
+	catalog := New(host).GetSearchCatalog()
 
-	if len(functions) != 1 || functions[0].Name != "shelved" || functions[0].PluginID != "org.example.shelf" {
-		t.Errorf("got %+v, want shelved of the shelf plugin only", functions)
+	shelved, isShelvedFound := catalog.FindFunction("shelved")
+	_, isHiddenFound := catalog.FindFunction("hidden")
+	_, isBoxedFound := catalog.FindFunction("boxed")
+	if !isShelvedFound || shelved.PluginID != "org.example.shelf" || isHiddenFound || isBoxedFound {
+		t.Errorf("got shelved %+v (%v), hidden %v, boxed %v; want shelved of the shelf plugin only",
+			shelved, isShelvedFound, isHiddenFound, isBoxedFound)
 	}
 }
