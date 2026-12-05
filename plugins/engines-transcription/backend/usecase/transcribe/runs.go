@@ -44,7 +44,7 @@ type Tasks interface {
 
 // RunSet is the runs of the plugin as the host passes them to the transcriber.
 type RunSet struct {
-	Runs    Runs
+	Runs     Runs
 	Shutdown Shutdown
-	Tasks   Tasks
+	Tasks    Tasks
 }

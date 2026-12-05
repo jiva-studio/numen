@@ -32,7 +32,7 @@ type Transcriber struct {
 	files         Files
 	report        func(what string, err error)
 	runs          Runs
-	shutdown       Shutdown
+	shutdown      Shutdown
 	tasks         Tasks
 	transcription *transcription
 }
