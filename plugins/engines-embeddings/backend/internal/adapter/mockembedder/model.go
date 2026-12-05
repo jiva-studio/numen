@@ -42,8 +42,6 @@ func (Catalog) Reload() {}
 // Choose keeps the mock model whatever name is given, so the model to open never changes.
 func (Catalog) Choose(string) bool { return false }
 
-// GetModel returns the mock model.
 func (Catalog) GetModel() (model.ModelInfo, model.LocalModel) { return GetModel(), model.LocalModel{} }
 
-// GetError returns no error.
 func (Catalog) GetError() error { return nil }

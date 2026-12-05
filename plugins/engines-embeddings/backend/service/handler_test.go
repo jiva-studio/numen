@@ -1,7 +1,6 @@
 package service
 
 import (
-	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -11,29 +10,13 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health/healthtest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/searchsource"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/console"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/engine"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/sourcehealth"
 )
 
-// nearestPlace is the index of the host as a search source asks it: it records the queries and answers
-// the chunks it holds.
-type nearestPlace struct {
-	asked   []host.NearestQuery
-	matches []host.NearestMatch
-	err     error
-}
-
-func (p *nearestPlace) FindNearestChunks(_ context.Context, query host.NearestQuery) ([]host.NearestMatch, error) {
-	p.asked = append(p.asked, query)
-	return p.matches, p.err
-}
-
 func noPlaces(string) (host.PlaceSearch, error) { return nil, errors.New("no host") }
-
-func noHealth() (*health.Client, error) { return nil, hostcall.ErrNoHost }
 
 func TestAModelThatHasNoProfileIsAFailedPrecondition(t *testing.T) {
 	t.Setenv("NUMEN_EMBEDDING_MODEL", "owner/model")

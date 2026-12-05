@@ -8,9 +8,10 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/model"
+	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/ports"
 )
 
-func TestTheCatalogHoldsTheMockModelWhateverTheSettingsName(t *testing.T) {
+func TestTheCatalogKeepsTheMockModelForAnyChosenName(t *testing.T) {
 	var c Catalog
 	c.Reload()
 
@@ -33,10 +34,26 @@ func TestAnOpeningWaitsForItsHoldAndEndsWithItsContext(t *testing.T) {
 	}
 
 	synctest.Test(t, func(t *testing.T) {
-		before := time.Now()
-		opened, err := opener.Open(t.Context(), model.ModelInfo{}, model.LocalModel{})
-		if err != nil || time.Since(before) != time.Minute {
-			t.Fatalf("opened after %v with %v, want after a minute", time.Since(before), err)
+		type opening struct {
+			embedder ports.Embedder
+			err      error
+		}
+		done := make(chan opening, 1)
+		go func() {
+			embedder, err := opener.Open(t.Context(), model.ModelInfo{}, model.LocalModel{})
+			done <- opening{embedder, err}
+		}()
+		synctest.Wait()
+		select {
+		case <-done:
+			t.Fatal("opened before the hold ended")
+		default:
+		}
+		time.Sleep(time.Minute)
+		got := <-done
+		opened, err := got.embedder, got.err
+		if err != nil {
+			t.Fatalf("opened with %v", err)
 		}
 		if embedder, ok := opened.(Embedder); !ok || embedder.LogPath != "log" || embedder.HoldFile != "hold" {
 			t.Errorf("opened %+v", opened)

@@ -4,7 +4,6 @@ package service
 
 import (
 	"testing"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/model"

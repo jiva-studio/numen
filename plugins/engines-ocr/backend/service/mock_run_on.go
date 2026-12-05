@@ -11,8 +11,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/usecase/engines"
 )
 
-// chooseOpener returns the opener of the mock recognizer while the host runs the plugin on mock engines, and
-// the opener it is given otherwise.
 func chooseOpener(normal engines.Opener) engines.Opener {
 	if !hostcall.IsMockRun() {
 		return normal

@@ -48,7 +48,6 @@ func getTestPorts(edits ...func(p *Ports)) Ports {
 	return p
 }
 
-// withMock serves the mock model, and appends the texts it is given to the file at logPath when that is not empty.
 func withMock(logPath string) func(p *Ports) {
 	return func(p *Ports) {
 		p.Catalog = mockembedder.Catalog{}

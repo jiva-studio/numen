@@ -11,8 +11,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/usecase/model"
 )
 
-// chooseOpener returns the opener of the mock transcriber while the host runs the plugin on mock engines, and
-// the opener it is given otherwise.
 func chooseOpener(normal model.Opener) model.Opener {
 	if !hostcall.IsMockRun() {
 		return normal

@@ -20,8 +20,6 @@ const (
 	childRoleVariable = "NUMEN_TEST_CHILD_ROLE"
 )
 
-// readHook returns the text of the file the test left beside the binary of the plugin, and whether it left one. The
-// host passes the plugin no variable of a test, so a test tells the plugin what to do through the file.
 func readHook(suffix string) (string, bool) {
 	self, err := os.Executable()
 	if err != nil {
@@ -31,7 +29,6 @@ func readHook(suffix string) (string, bool) {
 	return string(text), err == nil
 }
 
-// writeHook leaves the text beside the binary of the plugin for readHook.
 func writeHook(t *testing.T, binary, suffix, text string) {
 	t.Helper()
 	if err := os.WriteFile(binary+suffix, []byte(text), 0o600); err != nil {

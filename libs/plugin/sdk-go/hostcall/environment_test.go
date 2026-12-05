@@ -37,7 +37,7 @@ func TestTheChildEnvironmentLacksTheHostVariables(t *testing.T) {
 	}
 }
 
-func TestAPluginRunsOnMockEnginesOnlyWhenTheHostSaysSo(t *testing.T) {
+func TestAPluginRunsOnMockEnginesOnlyOnTheHostRunMode(t *testing.T) {
 	for value, want := range map[string]bool{"": false, "true": false, "mock": true} {
 		t.Setenv(hostcall.RunModeEnv, value)
 		if got := hostcall.IsMockRun(); got != want {

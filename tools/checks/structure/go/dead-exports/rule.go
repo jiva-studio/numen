@@ -389,9 +389,13 @@ func Start(t *testing.T) func(*testing.T, load.WorkspacePackages) {
 
 func checkDeadExports(t *testing.T, l layout, ts *tsRun, workspace load.WorkspacePackages) {
 	t.Helper()
+	tagged := load.LoadWorkspaceWithTag(t, "numen_debug")
 	var modules [][]*packages.Package
 	for _, dir := range load.ListWorkspaceModules(t) {
 		modules = append(modules, workspace.ListModule(t, dir))
+	}
+	for _, dir := range load.ListWorkspaceModules(t) {
+		modules = append(modules, tagged.ListModule(t, dir))
 	}
 	goUsage := collectGoUsage(modules, l)
 	tsUsage, read := ts.wait(t)

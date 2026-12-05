@@ -10,11 +10,8 @@ import (
 
 // Opener opens the mock embedder, after the hold of a model that is still downloading.
 type Opener struct {
-	// LogPath is the file the embedder appends the texts it is given to; empty for none.
-	LogPath string
-	// HoldFile is the file that holds every call of the embedder while it exists; empty for none.
+	LogPath  string
 	HoldFile string
-	// OpenHold is how long an opening waits before it returns the embedder.
 	OpenHold time.Duration
 }
 

@@ -181,3 +181,18 @@ func TestASearchAsksThePlaceWithTheVectorOfTheQueryAndAnswersItsChunks(t *testin
 		t.Fatalf("SearchChunks noPlaces error = %v, want Unavailable", err)
 	}
 }
+
+// nearestPlace is the index of the host as a search source asks it: it records the queries and answers
+// the chunks it holds.
+type nearestPlace struct {
+	asked   []host.NearestQuery
+	matches []host.NearestMatch
+	err     error
+}
+
+func (p *nearestPlace) FindNearestChunks(_ context.Context, query host.NearestQuery) ([]host.NearestMatch, error) {
+	p.asked = append(p.asked, query)
+	return p.matches, p.err
+}
+
+func noHealth() (*health.Client, error) { return nil, hostcall.ErrNoHost }
