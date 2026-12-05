@@ -5,6 +5,7 @@
  */
 import { useTemplateRef, watch } from 'vue'
 import NoteBar from '../NoteBar/NoteBar.vue'
+import { WORDS } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ path: string; prose: string; isReading: boolean }>()
@@ -42,7 +43,7 @@ function onInput(event: Event): void {
         ref="editor"
         :value="prose"
         class="note__text"
-        aria-label="Note"
+        :aria-label="WORDS.note"
         :readonly="isReading"
         data-testid="editor"
         @input="onInput"

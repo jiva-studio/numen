@@ -12,6 +12,7 @@ import {
   IonTitle,
   IonToolbar as BaseToolbar,
 } from '@ionic/vue'
+import { WORDS } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
 defineProps<{ path: string; isReading: boolean }>()
@@ -42,11 +43,11 @@ const IonToolbar = defineComponent({
   <IonHeader>
     <IonToolbar>
       <template #start>
-        <IonButton data-testid="leave" @click="emit('close')">Back</IonButton>
+        <IonButton data-testid="leave" @click="emit('close')">{{ WORDS.back }}</IonButton>
       </template>
       <IonTitle size="small">{{ path }}</IonTitle>
       <template #end>
-        <IonButton data-testid="keep" @click="emit('keep')">Keep</IonButton>
+        <IonButton data-testid="keep" @click="emit('keep')">{{ WORDS.keep }}</IonButton>
       </template>
     </IonToolbar>
     <IonProgressBar v-if="isReading" type="indeterminate" />

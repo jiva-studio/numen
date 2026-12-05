@@ -11,6 +11,7 @@ import { formatError } from '@/shared/api/errors'
 import type { UnavailableState } from '../model/unavailable'
 import { useIsStartingPlugin } from '../model/useIsStartingPlugin'
 import { getUnavailableView, type UnavailableView } from '../lib/unavailableView'
+import { WORDS } from '../words'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -44,7 +45,7 @@ function onAct(target: UnavailableView): void {
   <div v-if="isStarting" class="tab-unavailable" role="status" data-starting>
     <div class="tab-unavailable__content">
       <LoadingIndicator />
-      <p class="tab-unavailable__message">Starting the plugin for this tab…</p>
+      <p class="tab-unavailable__message">{{ WORDS.startingPlugin }}</p>
     </div>
   </div>
   <LoadingIndicator v-else-if="view === undefined" />
