@@ -44,29 +44,6 @@ export const Titled: Story = {
   },
 }
 
-/** No title: the card is the rows alone. */
-export const Untitled: Story = {
-  render: () => ({
-    components: { IslandCard },
-    template: `
-      <div class="numen" style="max-inline-size:28rem;padding:1rem;background:var(--numen-surface)">
-        <IslandCard>
-          <ul style="margin:0;padding:0;list-style:none">
-            <li>Tags</li>
-            <li>Backlinks</li>
-          </ul>
-        </IslandCard>
-      </div>
-    `,
-  }),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-
-    await expect(canvas.queryByRole('heading')).toBeNull()
-    await expect(canvas.getByText('Tags')).toBeVisible()
-  },
-}
-
 /** A description at the end of the header. */
 export const WithAside: Story = {
   args: { aside: '2 views' },

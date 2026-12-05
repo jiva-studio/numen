@@ -91,6 +91,7 @@ export const PLUGIN_WORDS = {
     state === 'enabled' ? name : `${name}, ${PLUGIN_STATES[state]}`,
   /** Plugin list and plugin page. */
   noPlugins: 'No plugins installed.',
+  application: 'Application',
   plugins: 'Plugins',
   systemSettings: 'System',
   systemSettingsDetail: 'File names and performance',

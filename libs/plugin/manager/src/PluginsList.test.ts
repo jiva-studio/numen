@@ -116,12 +116,12 @@ describe('PluginsList', () => {
     ])
   })
 
-  it('draws the six pages of the application as rows of one card with no title, in order, each with its detail and no icon', () => {
+  it('draws the six pages of the application as rows of one card titled Application, in order, each with its detail and no icon', () => {
     const wrapper = mountList()
 
     const card = wrapper.findAllComponents(IslandCard)[0]
     const rows = card?.findAll('button') ?? []
-    expect(card?.find('header').exists()).toBe(false)
+    expect(card?.get('header h3').text()).toBe('Application')
     expect(rows.map((one) => one.attributes('aria-label'))).toStrictEqual(PAGE_NAMES)
     expect(rows[3]?.text()).toContain('Reranking, limits and results')
     expect(rows[5]?.text()).toContain('Identity, this device and license keys')

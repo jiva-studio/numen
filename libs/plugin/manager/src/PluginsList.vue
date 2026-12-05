@@ -90,7 +90,7 @@ function getReasonId(pluginId: string): string {
       <ChevronRight class="plugins-list__chevron" :size="16" aria-hidden="true" />
     </button>
 
-    <IslandCard v-if="searchQuery === ''">
+    <IslandCard v-if="searchQuery === ''" :title="words.application">
       <div class="plugins-list__rows">
         <NavigationRow
           v-for="page in PAGES"
