@@ -33,7 +33,14 @@ const createHealth = (
   text: string,
 ): PluginHealth => ({ key, severity, text, detail: '', actionLabel: '' })
 
-const PAGE_NAMES = ['System', 'Appearance', 'Editor', 'Search', 'Connections', 'Identity and licenses']
+const PAGE_NAMES = [
+  'System',
+  'Appearance',
+  'Editor',
+  'Search',
+  'Connections',
+  'Identity and licenses',
+]
 
 const mountList = (props: Record<string, unknown> = {}) =>
   mount(PluginsList, { props: { plugins, enabled: {}, query: '', ...props } })
@@ -124,7 +131,8 @@ describe('PluginsList', () => {
   it('opens each page of the application with its own id', async () => {
     const wrapper = mountList()
 
-    for (const name of PAGE_NAMES) await wrapper.get(`button[aria-label="${name}"]`).trigger('click')
+    for (const name of PAGE_NAMES)
+      await wrapper.get(`button[aria-label="${name}"]`).trigger('click')
 
     expect(wrapper.emitted('select-plugin')).toStrictEqual([
       ['system'],

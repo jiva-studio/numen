@@ -226,7 +226,14 @@ const goBack = async (tab: Tab) => {
   await nextTick()
 }
 
-const PAGE_NAMES = ['System', 'Appearance', 'Editor', 'Search', 'Connections', 'Identity and licenses']
+const PAGE_NAMES = [
+  'System',
+  'Appearance',
+  'Editor',
+  'Search',
+  'Connections',
+  'Identity and licenses',
+]
 
 const isPluginPage = (tab: Tab) => tab.find('[role="tablist"]').exists()
 
@@ -497,7 +504,10 @@ describe('the settings tab', () => {
       hasBackend: false,
       settings: [],
     })
-    const { tab } = createTab({}, [plugin('test.chat', 'Agent Chat'), plugin('test.tree', 'File Tree')])
+    const { tab } = createTab({}, [
+      plugin('test.chat', 'Agent Chat'),
+      plugin('test.tree', 'File Tree'),
+    ])
     const field = tab.get('.settings-toolbar input[type="search"]')
     expect(getRowNames(tab)).toContain('System')
 
@@ -537,7 +547,9 @@ describe('the settings tab', () => {
       expect(getSegments(tab)).toStrictEqual([])
       expect(getCurrent(tab)).toBe('Settings')
       expect(getToolbar(tab).get('button[aria-label="Back"]').attributes('disabled')).toBeDefined()
-      expect(getToolbar(tab).get('.settings-toolbar__actions input[type="search"]').exists()).toBe(true)
+      expect(getToolbar(tab).get('.settings-toolbar__actions input[type="search"]').exists()).toBe(
+        true,
+      )
     })
 
     it('has no search field in the toolbar of the list when no plugin is installed', () => {

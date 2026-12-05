@@ -25,7 +25,9 @@ describe('NavigationRow', () => {
     await row.trigger('click')
     expect(row.emitted('select')).toHaveLength(1)
 
-    const fixed = mount(NavigationRow, { props: { name: 'This device', detail: '', isStatic: true } })
+    const fixed = mount(NavigationRow, {
+      props: { name: 'This device', detail: '', isStatic: true },
+    })
     await fixed.trigger('click')
     expect(fixed.element.tagName).toBe('DIV')
     expect(fixed.emitted('select')).toBeUndefined()
