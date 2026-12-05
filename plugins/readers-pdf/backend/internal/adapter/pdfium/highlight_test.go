@@ -111,7 +111,7 @@ func whereOn(t *testing.T, workers *Workers, name string, pages ...int) (*pdf.Bo
 	if err != nil {
 		t.Fatal(err)
 	}
-	boxes, err := book.FindHighlights(workers, raw, pages)
+	boxes, err := workers.FindHighlights(book, raw, pages)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -427,17 +427,17 @@ func TestHighlightsEmptyPagesOrInvalid(t *testing.T) {
 	}
 
 	// Empty wanted pages
-	boxes, err := book.FindHighlights(workers, raw, nil)
+	boxes, err := workers.FindHighlights(book, raw, nil)
 	if err != nil || boxes != nil {
 		t.Errorf("Highlights(nil) got %v, err %v; want nil, nil", boxes, err)
 	}
-	boxes, err = book.FindHighlights(workers, raw, []int{})
+	boxes, err = workers.FindHighlights(book, raw, []int{})
 	if err != nil || boxes != nil {
 		t.Errorf("Highlights([]) got %v, err %v; want nil, nil", boxes, err)
 	}
 
 	// Invalid PDF bytes
-	_, err = book.FindHighlights(workers, []byte("not a pdf"), []int{0})
+	_, err = workers.FindHighlights(book, []byte("not a pdf"), []int{0})
 	if err == nil {
 		t.Error("expected error for invalid PDF bytes in Highlights")
 	}
