@@ -18,11 +18,13 @@ export interface ApiError {
 /** The code of a failure that never reached the method: the network or the host answered. */
 export const UNAVAILABLE = 'unavailable'
 
-const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+const waitFor = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 interface ApiOptions {
   readonly origin?: string
   readonly fetch?: typeof fetch
+  /** Waits the given milliseconds before a retry; a test supplies its own clock. */
+  readonly wait?: (ms: number) => Promise<void>
 }
 
 interface ApiCallOptions {
@@ -129,7 +131,7 @@ export const createApi = (service: string, options: ApiOptions = {}): Api => {
           attempt >= MAX_BUSY_RETRIES
         )
           return result
-        await wait(BUSY_RETRY_DELAY_MS)
+        await (options.wait ?? waitFor)(BUSY_RETRY_DELAY_MS)
         if (callOptions.signal?.aborted) return result
       }
     },
