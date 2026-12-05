@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/identity"
 	identitylib "github.com/jiva-studio/numen/libs/shared/identity"
 )
 
@@ -47,5 +48,35 @@ func TestGetIdentity_UpdatesTheRecordKeysToTheNewerChain(t *testing.T) {
 	}
 	if err := adoptChain(t.Context(), device.stored(), rotated.Bytes()); err != nil {
 		t.Errorf("AdoptChain() of the same chain again = %v", err)
+	}
+}
+
+func TestGetIdentity_ReturnsTheNewerChainWhenTheRepairedRecordDoesNotWrite(t *testing.T) {
+	t.Parallel()
+	clock := testsupport.NewClockAt(getNow())
+	device := newStoredDevice("Laptop", clock)
+	device.createAccount(t)
+	rotated := rotateWithRecoveryWords(t, device.readChain(t))
+	if err := device.chains.Write(t.Context(), rotated.Bytes()); err != nil {
+		t.Fatal(err)
+	}
+	healthy := device.deps
+	device.deps = identity.NewDeps(failingRecordWrite{device.keys}, fakeNames{name: "Laptop"}, clock).WithChains(device.chains)
+
+	loaded, err := device.get().Execute(t.Context())
+	if err != nil || loaded.KeyEpoch != rotated.GetKeyHistory().Epoch() {
+		t.Fatalf("GetIdentity() with the rotated chain, the record of before and a failing record write = %+v, %v, want key epoch %d", loaded, err, rotated.GetKeyHistory().Epoch())
+	}
+	device.deps = healthy
+	if _, err := device.get().Execute(t.Context()); err != nil {
+		t.Fatalf("GetIdentity() once the record writes again = %v", err)
+	}
+	record := device.readRecord(t)
+	held, err := record.Device.UnwrapAccountKeys(record.Wrapped)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if held.BoxPublicKey() != rotated.GetKeyHistory().AccountBoxKey() {
+		t.Error("the record still holds the account keys of before the rotation, want the keys the rotated chain wrapped for the device")
 	}
 }
