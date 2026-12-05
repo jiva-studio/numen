@@ -61,13 +61,12 @@ const AllPluginServices = "plugins"
 // pageSet is what answers the requests that reach a window: the routes of its
 // services and the services beside them.
 type pageSet struct {
-	window          *PageAccess
-	routes          []Route
-	themes          numenv1connect.ThemeServiceHandler
-	plugins         PluginServices
-	getPluginDir    func(id string) (string, bool)
-	getInstalledDir func(id string) (string, bool)
-	assets          *file.OpenVaultFile
+	window  *PageAccess
+	routes  []Route
+	themes  numenv1connect.ThemeServiceHandler
+	plugins PluginServices
+	dirs    PluginDirs
+	assets  *file.OpenVaultFile
 }
 
 // NewHandler puts the services in front of the pages, so a window and a browser
@@ -160,7 +159,7 @@ func (s pageSet) serveAdjacent(w http.ResponseWriter, r *http.Request, isWhole b
 			return
 		}
 		defer s.window.Gate.FinishQuestion()
-		wire.ServePluginPicture(w, r, s.getInstalledDir)
+		wire.ServePluginPicture(w, r, s.getInstalledDir())
 	case isWhole && strings.HasPrefix(r.URL.Path, assetsRoute):
 		if !s.window.Gate.BeginQuestion() {
 			http.Error(w, errShut.Error(), http.StatusServiceUnavailable)
@@ -210,8 +209,22 @@ func (s pageSet) serveVaultAsset(w http.ResponseWriter, r *http.Request, unescap
 	return true
 }
 
+func (s pageSet) getEnabledDir() func(id string) (string, bool) {
+	if s.dirs == nil {
+		return nil
+	}
+	return s.dirs.GetEnabledDir
+}
+
+func (s pageSet) getInstalledDir() func(id string) (string, bool) {
+	if s.dirs == nil {
+		return nil
+	}
+	return s.dirs.GetInstalledDir
+}
+
 func (s pageSet) servePluginRoute(w http.ResponseWriter, r *http.Request, isWhole bool) {
-	if wire.ServePluginFile(w, r, s.getPluginDir) {
+	if wire.ServePluginFile(w, r, s.getEnabledDir()) {
 		return
 	}
 	if !isWhole || s.plugins == nil {

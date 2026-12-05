@@ -56,9 +56,11 @@ func (c Config) openWindow(
 	plugins := openWindowPlugins(install, exec, settingsDeps, vaultDeps, db, newSourceBinding(exec, c.SafeMode, install.Endpoints, res))
 	themes := c.openThemes(settingsDeps, plugins.Tasks)
 	pluginServices := servicebridge.Open(exec.Runtime.Activator, exec.Runtime.Resolver, exec.Runtime.Listing)
-	pluginDir := func(id string) (string, bool) { return getPluginDir(exec.Runtime.Resolver, id) }
-	installedDir := func(id string) (string, bool) { return getInstalledPluginDir(exec.Runtime.Listing, id) }
-	opened, launch := windowwiring.Build(startup, ctx, plugins, searchDeps, vaultDeps, editor.WithThemes(themes), editor.WithPlugins(pluginServices, pluginDir), editor.WithPluginPictures(installedDir))
+	folders := editor.NewPluginDirs(
+		func(id string) (string, bool) { return getPluginDir(exec.Runtime.Resolver, id) },
+		func(id string) (string, bool) { return getInstalledPluginDir(exec.Runtime.Listing, id) },
+	)
+	opened, launch := windowwiring.Build(startup, ctx, plugins, searchDeps, vaultDeps, editor.WithThemes(themes), editor.WithPlugins(pluginServices, folders))
 	path, served := theme.NewRoute(themes, opened.Page.Gate.CountQuestions())
 	opened.Installation.Mount(editor.NewRoute(path, served))
 	search := vaultwiring.NewTextSearch(searchDeps, c.machine.ResolvedCompute.Workers)
