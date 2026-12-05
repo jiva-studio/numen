@@ -11,7 +11,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/runs"
 )
 
 // PluginID is the identity the manifest gives the plugin.
@@ -33,7 +32,7 @@ type Transcriber struct {
 	files         Files
 	queue         host.Queue
 	report        func(what string, err error)
-	runs          *runs.Registry
+	runs          *Registry
 	transcription *transcription
 }
 
@@ -50,7 +49,7 @@ type Host struct {
 // NewTranscriber is the transcriber over what the host gives the plugin. report receives the
 // failures of the background work.
 func NewTranscriber(h Host, engines Engines, report func(what string, err error)) *Transcriber {
-	registry := runs.NewRegistry()
+	registry := NewRegistry()
 	return &Transcriber{
 		files: h.Files, queue: h.Queue, report: report, runs: registry,
 		transcription: &transcription{getFolder: h.GetFolder, getTexts: h.GetTexts, queue: h.Queue, engines: engines, format: h.Format, report: report, runs: registry},

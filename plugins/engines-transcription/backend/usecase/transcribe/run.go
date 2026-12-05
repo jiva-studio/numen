@@ -7,7 +7,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/runs"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/transcript"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/ports"
 )
@@ -21,7 +20,7 @@ type transcription struct {
 	engines   Engines
 	format    TextFormat
 	report    func(what string, err error)
-	runs      *runs.Registry
+	runs      *Registry
 }
 
 func (t *transcription) transcribe(ctx context.Context, vault domain.VaultID, path string, read readRecording, release func()) error {
