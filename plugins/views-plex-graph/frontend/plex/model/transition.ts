@@ -73,9 +73,7 @@ const serializeRooms = (
   room: ArrangeInput['room'],
 ): string | undefined =>
   shown &&
-  JSON.stringify(
-    graph.nodes.filter((node) => shown.has(node.id)).map((node) => room?.(node)),
-  )
+  JSON.stringify(graph.nodes.filter((node) => shown.has(node.id)).map((node) => room?.(node)))
 
 /** The nodes the window holds without any widget, whose widgets are measured. */
 function getCandidates(graph: PlexGraph, given: ArrangeInput) {

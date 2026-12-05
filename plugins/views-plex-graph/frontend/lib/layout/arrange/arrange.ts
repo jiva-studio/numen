@@ -8,7 +8,7 @@
 import type { LabelType } from '../edge'
 import { getExtent, type PlexFrame } from '../frame'
 import { assertGraph } from '../graph'
-import type { PlacedNode, Position } from '../node'
+import type { PlacedNode } from '../node'
 import { countOverflow, requestNodes } from './layout/admission'
 import { chooseAdmission, createLayout } from './admit'
 import {
@@ -24,17 +24,7 @@ import { clusters } from './layout/clusters'
 import { measureCrowding, packOptions } from './layout/crowding'
 import { applyRoom } from './look'
 import { resolveOptions, type PlexOptions, type PlexOptionsInput, type Size } from './options'
-import {
-  getFootprint,
-  getFootprintCenterY,
-  NO_ROOM,
-  type NodeRoom,
-  type Placement,
-  type NodesByRelation,
-  type PlacementContext,
-  type Rooms,
-  type Widths,
-} from './layout/placement'
+import type { Placement, NodesByRelation, Rooms, Widths } from './layout/placement'
 import { createRouting } from './edges/routing'
 import { routeEdges } from './edges/routeEdges'
 import { placeTitles } from './edges/titles'
