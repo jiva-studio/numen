@@ -60,19 +60,19 @@ type Preview struct {
 
 // ReadLink reads a link without contacting anybody.
 type ReadLink struct {
-	clock         ports.Clock
-	server        string
-	isSameAddress func(a, b string) bool
+	links    ports.ShareLinks
+	clock    ports.Clock
+	isServer func(address string) bool
 }
 
 // NewReadLink returns the use case over the dependencies.
 func NewReadLink(deps Deps) *ReadLink {
-	return &ReadLink{clock: deps.Clock, server: deps.Server, isSameAddress: deps.IsSameAddress}
+	return &ReadLink{links: deps.Links, clock: deps.Clock, isServer: func(address string) bool { return deps.IsSameAddress(address, deps.Server) }}
 }
 
 // Execute refuses a link that is damaged, expired or for another server, and returns what it tells.
 func (u *ReadLink) Execute(text string) (Preview, error) {
-	invitation, err := checkLink(text, u.server, u.isSameAddress, u.clock.Now())
+	invitation, err := checkLink(u.links, text, u.isServer, u.clock.Now())
 	if err != nil {
 		return Preview{}, err
 	}
@@ -81,12 +81,12 @@ func (u *ReadLink) Execute(text string) (Preview, error) {
 	}, nil
 }
 
-func checkLink(text, server string, isSameAddress func(a, b string) bool, now time.Time) (domainshare.LinkInvitation, error) {
-	invitation, err := domainshare.ParseLink(text)
+func checkLink(links ports.ShareLinks, text string, isServer func(address string) bool, now time.Time) (domainshare.LinkInvitation, error) {
+	invitation, err := links.ParseLink(text)
 	if err != nil {
 		return domainshare.LinkInvitation{}, err
 	}
-	if !isSameAddress(invitation.Payload.Server, server) {
+	if !isServer(invitation.Payload.Server) {
 		return domainshare.LinkInvitation{}, domainshare.ErrLinkOtherServer
 	}
 	if now.After(invitation.ExpiresAt) {
@@ -104,29 +104,29 @@ type JoinRequest struct {
 
 // Join asks the sharer of a link to read the folder.
 type Join struct {
-	hub           *Hub
-	relay         ports.Relay
-	clock         ports.Clock
-	identity      ports.Identity
-	device        ports.Device
-	receiving     ports.InvitationReceiver
-	random        io.Reader
-	server        string
-	isSameAddress func(a, b string) bool
+	hub       *Hub
+	links     ports.ShareLinks
+	relay     ports.Relay
+	clock     ports.Clock
+	identity  ports.Identity
+	device    ports.Device
+	receiving ports.InvitationReceiver
+	random    io.Reader
+	isServer  func(address string) bool
 }
 
 // NewJoin returns the use case over the dependencies and the hub.
 func NewJoin(deps Deps, hub *Hub) *Join {
 	return &Join{
-		hub: hub, relay: deps.Relay, clock: deps.Clock, identity: deps.Identity, device: deps.Device, receiving: deps.Receiving, random: deps.Random,
-		server: deps.Server, isSameAddress: deps.IsSameAddress,
+		hub: hub, links: deps.Links, relay: deps.Relay, clock: deps.Clock, identity: deps.Identity, device: deps.Device, receiving: deps.Receiving, random: deps.Random,
+		isServer: func(address string) bool { return deps.IsSameAddress(address, deps.Server) },
 	}
 }
 
 // Execute checks the link, sends the first message of the handshake and returns; the rest runs in the courier of the
 // plugin. A link of this account itself is ErrOwnIdentity.
 func (u *Join) Execute(ctx context.Context, text, deviceName string) (JoinRequest, error) {
-	invitation, err := checkLink(text, u.server, u.isSameAddress, u.clock.Now())
+	invitation, err := checkLink(u.links, text, u.isServer, u.clock.Now())
 	if err != nil {
 		return JoinRequest{}, err
 	}
@@ -269,7 +269,7 @@ func (u *Join) receive(ctx context.Context, mine *join, body []byte) {
 	if err != nil {
 		return
 	}
-	m, err := domainshare.DecodeLinkMessage(plain)
+	m, err := u.links.DecodeLinkMessage(plain)
 	if err != nil {
 		return
 	}
@@ -286,7 +286,7 @@ func (u *Join) bind(ctx context.Context, mine *join, body []byte) {
 	if err != nil {
 		return
 	}
-	request := channel.Seal(domainshare.EncodeLinkMessage(domainshare.LinkMessage{Kind: domainshare.MessageJoin, Chain: mine.chain, Name: mine.name, Invitation: ""}))
+	request := channel.Seal(u.links.EncodeLinkMessage(domainshare.LinkMessage{Kind: domainshare.MessageJoin, Chain: mine.chain, Name: mine.name, Invitation: ""}))
 	if _, err := u.relay.SendMessage(ctx, mine.id, relay.Displayer, request); err != nil {
 		return
 	}

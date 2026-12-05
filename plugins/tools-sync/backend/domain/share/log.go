@@ -18,6 +18,16 @@ const sealedKeySize = 4 + keySize
 // Opener opens a box sealed to the account of this device for the sync plugin.
 type Opener func(ctx context.Context, boxContext, sealed []byte) ([]byte, error)
 
+// LogCodec reads what a log entry seals: the name of the share, the key of the epoch before and the change the owner
+// records, and writes and reads the keys a reader holds.
+type LogCodec interface {
+	OpenBody(key [32]byte, shareID []byte, epoch uint32, sealed []byte) (Body, error)
+	OpenPreviousKey(newer [32]byte, shareID []byte, epoch uint32, sealed []byte) ([32]byte, error)
+	ParseOwnerBody(raw []byte) (OwnerBody, error)
+	EncodeKeys(keys Keys) ([]byte, error)
+	ParseKeys(raw []byte) (Keys, error)
+}
+
 // Authors tells which signing keys of the owner may be the author of an entry at its position in a log, and the boundary
 // a log must reach for an entry of a revoked device to count.
 type Authors interface {
@@ -32,6 +42,7 @@ type Rules struct {
 	Reader      []byte
 	Authors     Authors
 	Open        Opener
+	Codec       LogCodec
 	Format      LogFormat
 	LogID       []byte
 }
@@ -248,7 +259,7 @@ func (f *Follower) readName() {
 		if !isKnown {
 			continue
 		}
-		if body, err := OpenBody(key, f.rules.ShareRootID, entry.Epoch, entry.ShareBody); err == nil {
+		if body, err := f.rules.Codec.OpenBody(key, f.rules.ShareRootID, entry.Epoch, entry.ShareBody); err == nil {
 			f.position.Name = body.Name
 			return
 		}
@@ -265,7 +276,7 @@ func (f *Follower) walkBack() error {
 		if !isSealed {
 			continue
 		}
-		older, err := OpenPreviousKey(newer, f.rules.ShareRootID, epoch, sealed)
+		older, err := f.rules.Codec.OpenPreviousKey(newer, f.rules.ShareRootID, epoch, sealed)
 		if err != nil {
 			return fmt.Errorf("%w: the key of epoch %d: %w", ErrDamagedLog, epoch-1, err)
 		}

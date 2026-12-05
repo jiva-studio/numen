@@ -14,7 +14,7 @@ type Fetch struct {
 	Stage     fill.Stager
 	Revisions ports.RevisionReader
 	Format    note.RevisionFormat
-	Opener    ports.BlobOpener
+	Openers   ports.Openers
 	Blobs     ports.BlobReader
 	Crypto    ports.Crypto
 	Host      ports.Host
@@ -26,8 +26,8 @@ type Fetch struct {
 
 // NewFetchFile returns the use case that downloads absent files.
 func (g Fetch) NewFetchFile() *fetchfile.FetchFile {
-	read := head.NewReadHead(head.Deps{Revisions: g.Revisions, Format: g.Format, Shares: g.Shares, Identity: g.Identity, Chain: g.Chain})
+	read := head.NewReadHead(head.Deps{Revisions: g.Revisions, Format: g.Format, Metas: g.Openers.Metas, Shares: g.Shares, Identity: g.Identity, Chain: g.Chain})
 	return fetchfile.NewFetchFile(fetchfile.Deps{
-		Fill: fill.NewFill(fill.Deps{Stage: g.Stage, Opener: g.Opener, Blobs: g.Blobs, Crypto: g.Crypto, Host: g.Host, State: g.State, Head: read}),
+		Fill: fill.NewFill(fill.Deps{Stage: g.Stage, Opener: g.Openers.Blobs, Blobs: g.Blobs, Crypto: g.Crypto, Host: g.Host, State: g.State, Head: read}),
 	})
 }

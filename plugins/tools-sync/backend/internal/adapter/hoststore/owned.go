@@ -8,8 +8,39 @@ import (
 
 const ownedSharesFile = "owned-shares.json"
 
+type ownedShareRecord struct {
+	ShareRootID string `json:"shareRootId"`
+	Version     uint64 `json:"version"`
+	HeadID      []byte `json:"headId"`
+	ChainHash   []byte `json:"chainHash"`
+	Key         []byte `json:"key"`
+	Sealed      []byte `json:"sealed"`
+}
+
 type ownedSharesDocument struct {
-	Shares []share.OwnedShare `json:"shares"`
+	Shares []ownedShareRecord `json:"shares"`
+}
+
+func toOwnedShareRecords(rows []share.OwnedShare) []ownedShareRecord {
+	if rows == nil {
+		return nil
+	}
+	records := make([]ownedShareRecord, len(rows))
+	for i, row := range rows {
+		records[i] = ownedShareRecord{ShareRootID: row.ShareRootID, Version: row.Version, HeadID: row.HeadID, ChainHash: row.ChainHash, Key: row.Key, Sealed: row.Sealed}
+	}
+	return records
+}
+
+func fromOwnedShareRecords(records []ownedShareRecord) []share.OwnedShare {
+	if records == nil {
+		return nil
+	}
+	rows := make([]share.OwnedShare, len(records))
+	for i, record := range records {
+		rows[i] = share.OwnedShare{ShareRootID: record.ShareRootID, Version: record.Version, HeadID: record.HeadID, ChainHash: record.ChainHash, Key: record.Key, Sealed: record.Sealed}
+	}
+	return rows
 }
 
 // ReadOwnedShares returns the cached state of each share of the account: of the copies in the vaults, the row of the
@@ -25,7 +56,7 @@ func (s *Account) ReadOwnedShares(ctx context.Context) ([]share.OwnedShare, erro
 		if _, err := s.state.read(ctx, id, ownedSharesFile, &document); err != nil {
 			return nil, err
 		}
-		rows = mergeOwnedShares(rows, document.Shares)
+		rows = mergeOwnedShares(rows, fromOwnedShareRecords(document.Shares))
 	}
 	return rows, nil
 }
@@ -43,7 +74,7 @@ func (s *Account) WriteOwnedShares(ctx context.Context, rows []share.OwnedShare)
 	if err != nil {
 		return err
 	}
-	document := ownedSharesDocument{Shares: mergeOwnedShares(stored, rows)}
+	document := ownedSharesDocument{Shares: toOwnedShareRecords(mergeOwnedShares(stored, rows))}
 	kept := 0
 	for _, id := range ids {
 		isKept, err := s.state.writeCopy(ctx, id, ownedSharesFile, document)

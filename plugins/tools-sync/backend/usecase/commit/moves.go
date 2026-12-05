@@ -56,7 +56,7 @@ func (u *CommitMoves) build(ctx context.Context, in ports.MoveInput, author []by
 		return nil, fmt.Errorf("open the key of %s: %w", record.Path, err)
 	}
 	meta := note.Meta{Path: move.To, Size: record.Size, MTime: record.ModifiedAt, Hash: record.BaseHash, Key: key, Kind: record.Kind}
-	run := &batchRun{deps: u.deps, vault: vault, author: author, shares: in.Shares}
+	run := &batchRun{deps: u.deps, in: ports.CommitInput{VaultID: "", Vault: vault, Files: nil, Shares: in.Shares}, author: author}
 	sealed, err := run.sealMeta(move.To, record.FileID, meta)
 	if err != nil {
 		return nil, err
