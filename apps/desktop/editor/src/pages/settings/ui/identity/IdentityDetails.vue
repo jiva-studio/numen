@@ -74,7 +74,7 @@ const thisDevice = computed<DeviceInfo>(() => ({
       :name="words.identityAccount"
       :detail="words.identityAccountDetail"
     >
-      <Fingerprint class="identity-details__mono" :value="info.accountFingerprint" />
+      <Fingerprint class="identity-details__fingerprint" :value="info.accountFingerprint" />
     </SettingRow>
     <slot />
     <p v-if="info.isRevoked" role="alert" class="identity-details__revoked">
@@ -112,7 +112,10 @@ const thisDevice = computed<DeviceInfo>(() => ({
         <span class="settings-badge">{{ words.identityThisDevice }}</span>
       </template>
       <template #trail>
-        <Fingerprint class="identity-details__mono" :value="info.deviceFingerprint" />
+        <Fingerprint
+          class="identity-details__fingerprint identity-details__fingerprint--device"
+          :value="info.deviceFingerprint"
+        />
       </template>
     </NavigationRow>
   </IslandCard>
@@ -130,12 +133,14 @@ const thisDevice = computed<DeviceInfo>(() => ({
 </template>
 
 <style scoped>
-.identity-details__mono {
+.identity-details__fingerprint {
   flex: 0 1 auto;
   min-inline-size: 8rem;
-  font-size: var(--numen-text-2);
   color: var(--numen-ink);
-  letter-spacing: 0.02em;
+}
+
+.identity-details__fingerprint--device {
+  color: var(--numen-hushed);
 }
 
 .identity-details__fact.identity-details__fact {
