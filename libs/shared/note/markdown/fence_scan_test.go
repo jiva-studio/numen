@@ -263,3 +263,28 @@ func TestAnUnindentedLineAfterAListItemHTMLBlockClosesTheItem(t *testing.T) {
 		"paragraph after a div":              "- <div>\n  text\n\n  para\nOutside paragraph\n\n    ```\n    [[Hidden]]\n",
 	})
 }
+
+func TestAFenceInsideABlockQuoteClosesWhenTheQuoteCloses(t *testing.T) {
+	checkLinksOutsideFences(t, map[string]string{
+		"fence":                         "> ```\n> [[Hidden]]\n> ```\n[[Shown]]\n",
+		"tildes":                        "> ~~~\n> [[Hidden]]\n> ~~~\n> [[Shown]]\n",
+		"no space after the marker":     ">```\n>[[Hidden]]\n>```\n[[Shown]]\n",
+		"tab after the marker":          ">\t```\n>\t[[Hidden]]\n>\t```\n[[Shown]]\n",
+		"indented marker":               "   > ```\n   > [[Hidden]]\n   > ```\n[[Shown]]\n",
+		"after a quote paragraph":       "> text\n> ```\n> [[Hidden]]\n> ```\n> [[Shown]]\n",
+		"nested quote":                  "> > ```\n> > [[Hidden]]\n> > ```\n> [[Shown]]\n",
+		"three quotes deep":             "> > > ```\n> > > [[Hidden]]\n> > > ```\n[[Shown]]\n",
+		"unclosed, quote ends":          "> ```\n> [[Hidden]]\n[[Shown]]\n",
+		"unclosed, blank line":          "> ```\n> [[Hidden]]\n\n[[Shown]]\n",
+		"unclosed, inner quote ends":    "> > ```\n> > [[Hidden]]\n> [[Shown]]\n",
+		"fence marker of the parent":    "> ```\n> [[Hidden]]\n```\n[[Hidden2]]\n",
+		"four spaces after the marker":  ">     ```\n>     [[Shown]]\n",
+		"list item in a quote":          "> - item\n>   ```\n>   [[Hidden]]\n>   ```\n> [[Shown]]\n",
+		"item first line in a quote":    "> - ```\n>   [[Hidden]]\n>   ```\n> [[Shown]]\n",
+		"item in a quote ends":          "> - item\n>   ```\n>   [[Hidden]]\n> [[Shown]]\n",
+		"item in a quote, blank line":   "> - item\n>\n>   ```\n>   [[Hidden]]\n>\n>   [[Hidden2]]\n> [[Shown]]\n",
+		"quote in an item":              "- > ```\n  > [[Hidden]]\n  > ```\n  [[Shown]]\n",
+		"quote in an item ends":         "- > ```\n  > [[Hidden]]\n[[Shown]]\n",
+		"quote in an item, lazy marker": "- > ```\n> [[Shown]]\n",
+	})
+}
