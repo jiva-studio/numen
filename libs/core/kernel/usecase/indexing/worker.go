@@ -77,8 +77,8 @@ type Worker struct {
 	debounce     time.Duration
 	createTimer  func(time.Duration) <-chan time.Time
 	wakes        atomic.Pointer[channelWakes]
-	vectorSkips  *VectorSkips
-	textSkips    *TextSkips
+	vectorSkips  SkippedVectors
+	textSkips    SkippedTexts
 }
 
 func NewWorker(cfg Config) *Worker {
