@@ -14,6 +14,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/performance"
 	"github.com/jiva-studio/numen/libs/shared/onnx"
 	"github.com/jiva-studio/numen/plugins/engines-reranking/backend/domain/profile"
+	"github.com/jiva-studio/numen/plugins/engines-reranking/backend/internal/adapter/profilefiles"
 )
 
 // envTestModels names the folder that holds the files of the shipped models: one folder per model,
@@ -32,7 +33,7 @@ func getTestModels(t *testing.T) string {
 
 func getShippedProfiles(t *testing.T) []profile.Profile {
 	t.Helper()
-	table, err := profile.GetShippedProfiles()
+	table, err := profilefiles.GetShippedProfiles()
 	if err != nil {
 		t.Fatal(err)
 	}

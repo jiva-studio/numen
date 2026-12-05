@@ -12,10 +12,11 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/plugins/engines-reranking/backend/domain/profile"
+	"github.com/jiva-studio/numen/plugins/engines-reranking/backend/internal/adapter/profilefiles"
 )
 
 func TestLocateRequestsTheFilesOfEachShippedModel(t *testing.T) {
-	table, err := profile.GetShippedProfiles()
+	table, err := profilefiles.GetShippedProfiles()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,12 +165,12 @@ func TestAPinnedProfileFetchesItsRevisionByAddress(t *testing.T) {
 	t.Setenv("HF_ENDPOINT", "")
 	const id = "onnx-community/gte-multilingual-reranker-base"
 	const revision = "0123456789abcdef0123456789abcdef01234567"
-	shipped, err := profile.GetShippedProfiles()
+	shipped, err := profilefiles.GetShippedProfiles()
 	if err != nil {
 		t.Fatal(err)
 	}
-	table := shipped.WithUserProfiles("/data/profiles",
-		[]profile.UserFile{{Path: "gte.json", Data: []byte(`{"id":"` + id + `","revision":"` + revision + `"}`)}},
+	table := profilefiles.WithUserProfiles(shipped, "/data/profiles",
+		[]profilefiles.File{{Path: "gte.json", Data: []byte(`{"id":"` + id + `","revision":"` + revision + `"}`)}},
 		func(file string, err error) { t.Errorf("reported %s: %v", file, err) })
 	p, err := table.GetLocal(id)
 	if err != nil {
