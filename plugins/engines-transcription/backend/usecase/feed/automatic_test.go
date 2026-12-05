@@ -10,6 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 
+	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/pendingjson"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/usecase/feed"
 )
 
@@ -93,7 +94,7 @@ func TestAutomaticUpdateSettingsErrorsAndClose(t *testing.T) {
 	errStore := errors.New("store read failed")
 	failFollower := feed.New(
 		func(domain.VaultID) feed.Vault {
-			return feed.Vault{Feed: s1.feed, Store: erringStore{readErr: errStore}}
+			return feed.Vault{Feed: s1.feed, Store: erringStore{readErr: errStore}, Pending: pendingjson.Codec{}}
 		},
 		newRuns(),
 		func(_ string, _ error) {},
@@ -193,7 +194,9 @@ func TestFeedErrorPaths(t *testing.T) {
 	// load: store.Read non-ErrNotExist error.
 	errRead := errors.New("read boom")
 	f := feed.New(
-		func(domain.VaultID) feed.Vault { return feed.Vault{Feed: v, Store: erringStore{readErr: errRead}} },
+		func(domain.VaultID) feed.Vault {
+			return feed.Vault{Feed: v, Store: erringStore{readErr: errRead}, Pending: pendingjson.Codec{}}
+		},
 		newRuns(),
 		func(_ string, _ error) {},
 	)
@@ -205,7 +208,7 @@ func TestFeedErrorPaths(t *testing.T) {
 	errForget := errors.New("forget boom")
 	fForget := feed.New(
 		func(domain.VaultID) feed.Vault {
-			return feed.Vault{Feed: v, Store: erringStore{writeErr: errForget, writeOnly: feed.CursorFile}}
+			return feed.Vault{Feed: v, Store: erringStore{writeErr: errForget, writeOnly: feed.CursorFile}, Pending: pendingjson.Codec{}}
 		},
 		newRuns(),
 		func(_ string, _ error) {},
@@ -221,7 +224,9 @@ func TestFeedErrorPaths(t *testing.T) {
 		errs:  []error{nil, errHead},
 	}
 	fHead := feed.New(
-		func(domain.VaultID) feed.Vault { return feed.Vault{Feed: sfHead, Store: hosttest.New("A").Store()} },
+		func(domain.VaultID) feed.Vault {
+			return feed.Vault{Feed: sfHead, Store: hosttest.New("A").Store(), Pending: pendingjson.Codec{}}
+		},
 		newRuns(),
 		func(_ string, _ error) {},
 	)
@@ -235,7 +240,9 @@ func TestFeedErrorPaths(t *testing.T) {
 		errs:  []error{nil, nil, errPage},
 	}
 	fPage := feed.New(
-		func(domain.VaultID) feed.Vault { return feed.Vault{Feed: sfPage, Store: hosttest.New("B").Store()} },
+		func(domain.VaultID) feed.Vault {
+			return feed.Vault{Feed: sfPage, Store: hosttest.New("B").Store(), Pending: pendingjson.Codec{}}
+		},
 		newRuns(),
 		func(_ string, _ error) {},
 	)
@@ -252,7 +259,9 @@ func TestFeedErrorPaths(t *testing.T) {
 		},
 	}
 	fReset := feed.New(
-		func(domain.VaultID) feed.Vault { return feed.Vault{Feed: sfReset, Store: hosttest.New("C").Store()} },
+		func(domain.VaultID) feed.Vault {
+			return feed.Vault{Feed: sfReset, Store: hosttest.New("C").Store(), Pending: pendingjson.Codec{}}
+		},
 		newRuns(),
 		func(_ string, err error) { resetReported = append(resetReported, err) },
 	)
@@ -267,7 +276,7 @@ func TestFeedErrorPaths(t *testing.T) {
 	errWrite := errors.New("write boom")
 	fWrite := feed.New(
 		func(domain.VaultID) feed.Vault {
-			return feed.Vault{Feed: v, Store: erringStore{writeErr: errWrite, writeOnly: feed.PendingFile}}
+			return feed.Vault{Feed: v, Store: erringStore{writeErr: errWrite, writeOnly: feed.PendingFile}, Pending: pendingjson.Codec{}}
 		},
 		newRuns(),
 		func(_ string, _ error) {},
@@ -281,7 +290,9 @@ func TestFeedErrorPaths(t *testing.T) {
 	v2 := hosttest.New("Lectures2")
 	v2.WriteFile("lectures/b.mp3", "bytes")
 	fRun := feed.New(
-		func(domain.VaultID) feed.Vault { return feed.Vault{Feed: v2, Store: v2.Store()} },
+		func(domain.VaultID) feed.Vault {
+			return feed.Vault{Feed: v2, Store: v2.Store(), Pending: pendingjson.Codec{}}
+		},
 		erringRuns{isRunningErr: errRun},
 		func(_ string, _ error) {},
 	)

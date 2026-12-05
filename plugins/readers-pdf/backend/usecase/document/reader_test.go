@@ -9,6 +9,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
+	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/internal/adapter/pdfium"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/internal/testsupport"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/pdf"
 )
@@ -20,15 +21,19 @@ func TestMain(m *testing.M) {
 
 func newReader(t *testing.T, vault *hosttest.Vault) *Reader {
 	t.Helper()
+	return newReaderOn(vault, testsupport.NewWorkers(t))
+}
+
+func newReaderOn(vault *hosttest.Vault, workers *pdfium.Workers) *Reader {
 	return NewReader(
 		func(id domain.VaultID) host.FileReader { return vault.With(id) },
 		func(domain.VaultID) LiveTexts { return hosttest.NewTexts("vault", testsupport.PluginID) },
-		testsupport.NewWorkers(t))
+		func(raw []byte) (PageScan, error) { return workers.OpenBytes(raw) })
 }
 
 type closingContext struct {
 	context.Context
-	workers *pdf.Workers
+	workers *pdfium.Workers
 }
 
 func (c closingContext) Err() error {
@@ -58,7 +63,8 @@ func TestDrawPageDrawsNothingForARequestThatWasGivenUp(t *testing.T) {
 		t.Errorf("RenderPage on broken.pdf = %v, want RenderError wrapping ErrNotPDF", renderErr)
 	}
 
-	_, closeJoinErr := reader.drawPage(closingContext{Context: t.Context(), workers: reader.workers}, testsupport.ReadFixture(t, "tiny.pdf"), 0, 400)
+	workers := testsupport.NewWorkers(t)
+	_, closeJoinErr := newReaderOn(vault, workers).drawPage(closingContext{Context: t.Context(), workers: workers}, testsupport.ReadFixture(t, "tiny.pdf"), 0, 400)
 	joined, ok := closeJoinErr.(interface{ Unwrap() []error })
 	if !errors.Is(closeJoinErr, context.Canceled) || !ok || len(joined.Unwrap()) != 2 || joined.Unwrap()[1] == nil {
 		t.Errorf("drawPage when worker closes = %v, want Canceled joined with the close error", closeJoinErr)

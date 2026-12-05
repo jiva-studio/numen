@@ -22,36 +22,36 @@ const (
 
 // LocalModel describes the location and execution parameters of an ONNX model.
 type LocalModel struct {
-	Name           string `json:"name"`
-	Dir            string `json:"dir"`
-	File           string `json:"file"`
-	BatchTexts     int    `json:"batchTexts"`
-	Runtime        string `json:"runtime"`
-	Threads        int    `json:"threads"`
-	Sessions       int    `json:"sessions"`
-	PassBudget     int    `json:"passBudget"`
-	PassMemory     int64  `json:"passMemory"`
-	Provider       string `json:"provider"`
-	ShouldDownload bool   `json:"download"`
+	Name           string
+	Dir            string
+	File           string
+	BatchTexts     int
+	Runtime        string
+	Threads        int
+	Sessions       int
+	PassBudget     int
+	PassMemory     int64
+	Provider       string
+	ShouldDownload bool
 
-	Revision string            `json:"revision"`
-	Sums     map[string]string `json:"sums"`
+	Revision string
+	Sums     map[string]string
 
-	Dependencies map[string]string `json:"-"`
+	Dependencies map[string]string
 }
 
 // ModelInfo describes the embedding model properties exposed to clients.
 type ModelInfo struct {
-	Name           string      `json:"name"`
-	Dimensions     int         `json:"dimensions"`
-	MaxTokens      int         `json:"maxTokens"`
-	Pooling        string      `json:"pooling"`
-	From           string      `json:"from"`
-	Concurrency    int         `json:"concurrency"`
-	FloorHint      float64     `json:"floorHint"`
-	Handling       InputFormat `json:"handling"`
-	MinChunkLength int         `json:"minChunkLength"`
-	ChunkTokens    int         `json:"chunkTokens"`
+	Name           string
+	Dimensions     int
+	MaxTokens      int
+	Pooling        string
+	From           string
+	Concurrency    int
+	FloorHint      float64
+	Handling       InputFormat
+	MinChunkLength int
+	ChunkTokens    int
 }
 
 // CheckIdentity verifies the model dimension, tokens, and pooling.

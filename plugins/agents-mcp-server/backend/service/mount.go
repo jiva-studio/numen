@@ -24,11 +24,11 @@ func Mount(s *server.Server) error {
 	})
 
 	s.SetUpdateConfig(func(values map[string]string) {
-		if !srv.host.Aggregator.HasClient() {
+		if !srv.tools.HasClient() {
 			if endpoint, err := hostcall.ReadVars(values); err == nil {
-				srv.host.Aggregator.SetClient(tools.NewClient(endpoint))
+				srv.tools.SetClient(tools.NewClient(endpoint))
 			} else if endpoint, err := hostcall.ReadEnv(); err == nil {
-				srv.host.Aggregator.SetClient(tools.NewClient(endpoint))
+				srv.tools.SetClient(tools.NewClient(endpoint))
 			}
 		}
 
