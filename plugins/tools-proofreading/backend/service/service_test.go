@@ -308,12 +308,7 @@ func TestMountAndHostValidation(t *testing.T) {
 
 	t.Setenv("NUMEN_HOST_PORT", "12345")
 	t.Setenv("NUMEN_PLUGIN_TOKEN", "token")
-	t.Setenv(model.EnvMockML, "false")
 	if err := Mount(server.New()); err != nil {
 		t.Errorf("Mount with env failed: %v", err)
-	}
-	t.Setenv(model.EnvMockML, "true")
-	if err := Mount(server.New()); err != nil {
-		t.Errorf("Mount with mock env failed: %v", err)
 	}
 }

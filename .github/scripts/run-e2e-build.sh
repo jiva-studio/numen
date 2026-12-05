@@ -21,7 +21,7 @@ timed() {
 run_part() {
   case $1 in
     plugins)
-      timed plugins make plugins_build SKIP_UI_BUILD=1
+      timed plugins make plugins_build_debug SKIP_UI_BUILD=1
       ;;
     editor)
       timed vite-editor npm run build --prefix apps/desktop/editor &&

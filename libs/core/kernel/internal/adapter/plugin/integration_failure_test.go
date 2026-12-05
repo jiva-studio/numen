@@ -250,7 +250,7 @@ func copyTestBinary(t *testing.T, to string) {
 	}
 }
 
-func newHostOfAPluginWritingToStderr(t *testing.T) *pluginhost.Host {
+func newHostOfAPluginWritingToStderr(t *testing.T) (*pluginhost.Host, string) {
 	t.Helper()
 	root := createPluginRootInPackage(t)
 	wiretest.CreateTestPluginTree(t, root)
@@ -259,14 +259,14 @@ func newHostOfAPluginWritingToStderr(t *testing.T) *pluginhost.Host {
 		binary += ".exe"
 	}
 	copyTestBinary(t, binary)
-	return newDiscoveredHostAt(t, testsupport.GetMachine(), root)
+	return newDiscoveredHostAt(t, testsupport.GetMachine(), root), binary
 }
 
 const handshakeFailurePrefix = "handshake plugin " + failingPluginID + ": "
 
 func TestAPluginThatFailedToStartShowsTheLinesItWroteToStderr(t *testing.T) {
-	host := newHostOfAPluginWritingToStderr(t)
-	t.Setenv(stderrLinesVariable, "loading model kestrel-small\nerror: model file kestrel-small.bin is missing\n")
+	host, binary := newHostOfAPluginWritingToStderr(t)
+	writeHook(t, binary, stderrLinesHook, "loading model kestrel-small\nerror: model file kestrel-small.bin is missing\n")
 
 	_, err := host.Management.Activation.EnsureActive(t.Context(), failingPluginID, getTestHolder())
 	if err == nil {
@@ -292,12 +292,12 @@ func TestAPluginThatFailedToStartShowsTheLinesItWroteToStderr(t *testing.T) {
 }
 
 func TestTheDetailsOfAFailedStartKeepOnlyTheLastTenLines(t *testing.T) {
-	host := newHostOfAPluginWritingToStderr(t)
+	host, binary := newHostOfAPluginWritingToStderr(t)
 	var lines []string
 	for step := 1; step <= 12; step++ {
 		lines = append(lines, fmt.Sprintf("step-%02d", step))
 	}
-	t.Setenv(stderrLinesVariable, strings.Join(lines, "\n"))
+	writeHook(t, binary, stderrLinesHook, strings.Join(lines, "\n"))
 
 	if _, err := host.Management.Activation.EnsureActive(t.Context(), failingPluginID, getTestHolder()); err == nil {
 		t.Fatal("EnsureActive() of a plugin that exits before its ready line succeeded")
@@ -316,13 +316,13 @@ func TestTheDetailsOfAFailedStartKeepOnlyTheLastTenLines(t *testing.T) {
 }
 
 func TestAnotherStartOfAFailedPluginDropsTheLinesOfTheLastOne(t *testing.T) {
-	host := newHostOfAPluginWritingToStderr(t)
-	t.Setenv(stderrLinesVariable, "loading model kestrel-small")
+	host, binary := newHostOfAPluginWritingToStderr(t)
+	writeHook(t, binary, stderrLinesHook, "loading model kestrel-small")
 	if _, err := host.Management.Activation.EnsureActive(t.Context(), failingPluginID, getTestHolder()); err == nil {
 		t.Fatal("EnsureActive() of a plugin that exits before its ready line succeeded")
 	}
 
-	t.Setenv(stderrLinesVariable, "error: port 7311 is taken")
+	writeHook(t, binary, stderrLinesHook, "error: port 7311 is taken")
 	failure, err := host.Management.Retry.RetryPlugin(t.Context(), failingPluginID)
 	if err != nil || failure == nil {
 		t.Fatalf("RetryPlugin() = %+v, %v, want the failure of the second start", failure, err)
@@ -334,7 +334,7 @@ func TestAnotherStartOfAFailedPluginDropsTheLinesOfTheLastOne(t *testing.T) {
 		t.Fatalf("listed failure = %+v, want the detail %q", got, failure.Detail)
 	}
 
-	t.Setenv(stderrLinesVariable, "")
+	writeHook(t, binary, stderrLinesHook, "")
 	failure, err = host.Management.Retry.RetryPlugin(t.Context(), failingPluginID)
 	if err != nil || failure == nil {
 		t.Fatalf("RetryPlugin() = %+v, %v, want the failure of the third start", failure, err)

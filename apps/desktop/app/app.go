@@ -131,7 +131,7 @@ func (s scaleSettings) validate() error {
 }
 
 func run(cfg container.Config, services platform.Installation, vault string, scaleFlags scaleSettings, debugOpts *DebugOptions) error {
-	if err := debugOpts.apply(services.Preferences.RefreshDependencies, services.Resources); err != nil {
+	if err := debugOpts.apply(services.Preferences.SetRunMode, services.Resources); err != nil {
 		return err
 	}
 	if err := debugOpts.ensureVault(cfg, services.Resources, vault); err != nil {

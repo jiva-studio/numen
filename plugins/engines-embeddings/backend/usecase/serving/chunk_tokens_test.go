@@ -96,8 +96,7 @@ func TestAChangeOfChunkTokensDoesNotChangeTheModelNorItsHandling(t *testing.T) {
 }
 
 func TestTheMockModelReportsChunkTokensLimitedByItsMaxTokens(t *testing.T) {
-	t.Setenv("NUMEN_TEST_MOCK_ML", "true")
-	srv := newEmbeddingServer()
+	srv := newServerWith(withMock(""))
 	if got := getReportedChunkTokens(t, srv); got != 256 {
 		t.Errorf("initial mock chunk tokens = %d, want 256", got)
 	}

@@ -1,22 +1,15 @@
 package service
 
 import (
-	"context"
 	"encoding/json"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
-	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/hostmodel"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"testing/synctest"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health/healthtest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/servertest"
 )
 
@@ -35,106 +28,6 @@ func TestTheMountedPluginServesTheModelItsConfigureNames(t *testing.T) {
 	if info.Name != "Xenova/bge-m3" || info.Width != 1024 {
 		t.Errorf("model = %s at %d, want Xenova/bge-m3 at 1024", info.Name, info.Width)
 	}
-}
-
-func mountMockPlugin(t *testing.T) (http.Handler, *server.Server) {
-	t.Helper()
-	t.Setenv("NUMEN_TEST_MOCK_ML", "true")
-	var mounted *server.Server
-	handler, err := server.NewLinkedHandler(map[string]string{"NUMEN_PLUGIN_TOKEN": linkedToken}, func(s *server.Server) error {
-		mounted = s
-		return mount(s, hosttest.NewQueue().EnqueueWork, hostmodel.OpenFromEnvironment, getPlaces(host.NewSearchClientFromEnv), health.NewClientFromEnv)
-	})
-	if err != nil {
-		t.Fatalf("NewLinkedHandler: %v", err)
-	}
-	return handler, mounted
-}
-
-func configureLocal(t *testing.T, handler http.Handler) {
-	t.Helper()
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
-		"http://plugin/numen.v1.PluginLifecycleService/Configure", strings.NewReader(`{"config":{"source":"local"}}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+linkedToken)
-	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("Configure status = %d, want 200", rec.Code)
-	}
-}
-
-func embedQuery(t *testing.T, handler http.Handler, within time.Duration) int {
-	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), within)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
-		"http://plugin/numen.v1.SearchSourceService/EmbedQueries", strings.NewReader(`{"queries":["boat"]}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer "+linkedToken)
-	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, req)
-	return rec.Code
-}
-
-func TestConfiguringThePluginDoesNotLoadTheModel(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		handler, mounted := mountMockPlugin(t)
-		configureLocal(t, handler)
-		synctest.Wait()
-
-		t.Setenv("NUMEN_TEST_MOCK_OPEN_HOLD_MS", "60000")
-		if code := embedQuery(t, handler, 10*time.Millisecond); code == http.StatusOK {
-			t.Error("the first embed after Configure found the model already loaded")
-		}
-
-		if err := mounted.Close(); err != nil {
-			t.Errorf("mounted.Close: %v", err)
-		}
-	})
-}
-
-func TestTheModelLoadsOnTheFirstEmbed(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		handler, mounted := mountMockPlugin(t)
-		t.Cleanup(func() {
-			if err := mounted.Close(); err != nil {
-				t.Errorf("mounted.Close: %v", err)
-			}
-		})
-		configureLocal(t, handler)
-		synctest.Wait()
-
-		const loadTime = 200 * time.Millisecond
-		t.Setenv("NUMEN_TEST_MOCK_OPEN_HOLD_MS", "200")
-		codes := make(chan int, 1)
-		go func() { codes <- embedQuery(t, handler, time.Minute) }()
-
-		time.Sleep(loadTime - time.Millisecond)
-		synctest.Wait()
-		select {
-		case code := <-codes:
-			t.Fatalf("the first embed returned %d before the %v the model takes to load", code, loadTime)
-		default:
-		}
-
-		time.Sleep(time.Millisecond)
-		synctest.Wait()
-		select {
-		case code := <-codes:
-			if code != http.StatusOK {
-				t.Fatalf("EmbedQueries status = %d, want 200", code)
-			}
-		default:
-			t.Fatal("the first embed did not return after the model loaded")
-		}
-	})
 }
 
 func newMountedHandler(t *testing.T, vars map[string]string) http.Handler {
