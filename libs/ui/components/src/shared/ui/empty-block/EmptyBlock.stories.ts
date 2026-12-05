@@ -63,6 +63,8 @@ export const WithAction: Story = {
 export const TitleOnly: Story = {
   args: { icon: SearchX, title: 'Nothing matches' },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('heading', { name: 'Nothing matches' })).toBeVisible()
+    await expect(
+      within(canvasElement).getByRole('heading', { name: 'Nothing matches' }),
+    ).toBeVisible()
   },
 }
