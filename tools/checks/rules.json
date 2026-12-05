@@ -962,6 +962,9 @@
       "paths": [
         "libs/core/kernel/**/*.go",
         "libs/shared/note/**/*.go",
+        "plugins/*/backend/domain/**/*.go",
+        "plugins/*/backend/ports/**/*.go",
+        "plugins/*/backend/usecase/**/*.go",
         "go.work"
       ],
       "tags": [
