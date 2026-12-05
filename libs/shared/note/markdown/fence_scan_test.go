@@ -18,6 +18,7 @@ func getFenceScanBodies() map[string]string {
 		"setext item":  "- Heading\n  ===\nOutside paragraph\n\n    ```\n\n# After [[H]]\n",
 		"dashed item":  "- Heading\n  ---\nOutside paragraph\n\n    ```\n\n# After [[H]]\n",
 		"short dashes": "- Heading\n  --\nOutside paragraph\n\n    ```\n\n# After [[H]]\n",
+		"code item":    "-     code\nOutside paragraph\n\n    ```\n\n[[Old]]\n",
 		"mixed marks":  "```\n~~~\n# Not\n[[Hidden]]\n~~~\n```\n# After [[E]]\n",
 		"empty":        "",
 		"no newline":   "# Only [[F]]",
@@ -62,6 +63,7 @@ func TestHeadingsAndLinksSkipWhatAFenceContains(t *testing.T) {
 		{getFenceScanBodies()["setext item"], []string{"After [[H]]"}, []string{"name://H"}},
 		{getFenceScanBodies()["dashed item"], []string{"After [[H]]"}, []string{"name://H"}},
 		{getFenceScanBodies()["short dashes"], []string{"After [[H]]"}, []string{"name://H"}},
+		{getFenceScanBodies()["code item"], nil, []string{"name://Old"}},
 		{getFenceScanBodies()["mixed marks"], []string{"After [[E]]"}, []string{"name://E"}},
 		{getFenceScanBodies()["no newline"], []string{"Only [[F]]"}, []string{"name://F"}},
 	}
@@ -143,5 +145,43 @@ func TestAListItemThatCannotInterruptAParagraphOpensNoItem(t *testing.T) {
 func TestAnIndentedLineAfterANestedListParagraphIsLazy(t *testing.T) {
 	if !isInsideAfter("- 1.    item\n      # not a heading\n\n          ```\n") {
 		t.Error("the inner item closed at a lazy line")
+	}
+}
+
+// Only a paragraph takes a lazy line, so a list item whose block starts with
+// anything else ends at the unindented line, and the backticks after it then stand
+// in an indented code block. The block starts both on the item's first line and on
+// a later line after a blank one. The kinds follow CommonMark 0.31.2 and agree with
+// cmark 0.31.2.
+func TestOnlyAParagraphAtTheStartOfAListItemBlockTakesALazyLine(t *testing.T) {
+	cases := map[string]bool{
+		"text": true, "#hashtag": true, "===": true, "\tcode": true,
+		"<span>text": true, "<span> text": true, "<span": true, "<1a>": true,
+		"</a b>": true, "<a b=c=d>": true, "<a .b>": true, "<a b=\"c\"d>": true, "<a b=`>": true, "<a b=\">": true,
+		"> quote": true, ">quote": true, "> - item": true, "> > quote": true,
+		"- nested": true, "1. nested": true, "2. nested": true,
+		"    code": false, "     code": false, "": false,
+		">": false, "> # heading": false, ">     code": false,
+		"-     code": false, "-": false, "1.": false, "- # heading": false,
+		"# heading": false, "###### heading": false, "```": false, "~~~": false,
+		"***": false, "---": false, "- - -": false, "* * *": false,
+		"<div>": false, "<pre>": false, "<!-- c -->": false, "<?php": false, "<!DOCTYPE html>": false, "<![CDATA[": false,
+		"<span>": false, "</span>": false, "<span/>": false, "<span>  ": false, "<x-y>": false, "<span class=\"a\" >": false,
+		"<a href=\"x\">": false, "<a href='x' b=c d>": false, "<a href=x y>": false, "<A HREF=x>": false, "<a\thref=x>": false,
+		"<a href = 'x'>": false, "<a/>": false, "<a />": false, "</a >": false, "<a :b>": false, "<a _b>": false, "<a b c>": false,
+		"</pre>": false, "</script>": false, "<pre/>": false,
+	}
+	for line, want := range cases {
+		t.Run(line, func(t *testing.T) {
+			bodies := map[string]string{
+				"first line": "- " + line + "\nOutside paragraph\n\n    ```\n",
+				"later line": "- a\n\n  " + line + "\nOutside paragraph\n\n    ```\n",
+			}
+			for name, body := range bodies {
+				if got := isInsideAfter(body); got != want {
+					t.Errorf("%s: after %q the fence is open: %v, want %v", name, line, got, want)
+				}
+			}
+		})
 	}
 }
