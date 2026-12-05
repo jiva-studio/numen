@@ -91,7 +91,6 @@ func (a *Applier) Apply(ctx context.Context, stored *note.StoredRevision, meta n
 	return a.parts.Writer.Resolve(ctx, stored, meta, hash, stat)
 }
 
-// isRemovedHere reports whether the file is missing here and the revision keeps its path, blob and content.
 func isRemovedHere(hash string, stored *note.StoredRevision, meta note.Meta, record transfer.FileRecord, isKnown bool) bool {
 	return hash == "" && isKnown && record.Path == meta.Path && transfer.IsMetadataOnly(record, stored.Revision.BlobID, meta.Hash)
 }
