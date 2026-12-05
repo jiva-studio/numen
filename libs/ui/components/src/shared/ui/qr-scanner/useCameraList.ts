@@ -11,6 +11,8 @@ const LATE_READ_MS = 1000
 
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
+const getDevices = (): MediaDevices | undefined => ('mediaDevices' in nav ? nav.mediaDevices : undefined)
+
 /**
  * The cameras the machine lists, read again when a read is asked for, when the machine says its devices changed and
  * a second after the video started. A read that lists nothing is not taken for the answer: it is repeated, and the
@@ -24,9 +26,10 @@ export function useCameraList(fallbackName: string) {
 
   async function read(): Promise<void> {
     const mine = (reads += 1)
+    const isStale = (): boolean => isDisposed || mine !== reads
     for (let tried = 0; ; tried += 1) {
       const found = await listCameras(fallbackName).catch((): CameraChoice[] => [])
-      if (isDisposed || mine !== reads) return
+      if (isStale()) return
       if (found.length > 0) {
         cameras.value = found
         return
@@ -34,7 +37,7 @@ export function useCameraList(fallbackName: string) {
       const pause = EMPTY_LIST_RETRY_MS[tried]
       if (pause === undefined) return
       await wait(pause)
-      if (isDisposed || mine !== reads) return
+      if (isStale()) return
     }
   }
 
@@ -45,11 +48,11 @@ export function useCameraList(fallbackName: string) {
     lateTimer = setTimeout(refresh, LATE_READ_MS)
   }
 
-  onMounted(() => nav.mediaDevices?.addEventListener?.('devicechange', refresh))
+  onMounted(() => getDevices()?.addEventListener('devicechange', refresh))
   onBeforeUnmount(() => {
     isDisposed = true
     clearTimeout(lateTimer)
-    nav.mediaDevices?.removeEventListener?.('devicechange', refresh)
+    getDevices()?.removeEventListener('devicechange', refresh)
   })
 
   return { cameras, refresh, refreshLater }
