@@ -3,7 +3,10 @@ import type { PluginUi } from '@numen/plugin-sdk'
 import GetVaultDialog from './GetVaultDialog.vue'
 import VaultsView from './VaultsView.vue'
 
-export function createVaultsView(host: { readonly ui: PluginUi }) {
+export function createVaultsView(
+  host: { readonly ui: PluginUi },
+  openIdentity?: (() => void) | undefined,
+) {
   const knownRowCount = ref(1)
   const getVault = (remoteId: string): void => {
     const dialog = host.ui.dialogs?.open({
@@ -14,6 +17,6 @@ export function createVaultsView(host: { readonly ui: PluginUi }) {
   return defineComponent({
     name: 'VaultsView',
     inheritAttrs: false,
-    setup: () => () => h(VaultsView, { getVault, knownRowCount }),
+    setup: () => () => h(VaultsView, { getVault, knownRowCount, openIdentity }),
   })
 }

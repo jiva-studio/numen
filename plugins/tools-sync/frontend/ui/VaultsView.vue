@@ -4,7 +4,7 @@
  * status in words. It only reads: a vault gets in the list from the file tree.
  */
 import { computed, onMounted, onUnmounted, ref, type Ref } from 'vue'
-import { Cloud, TriangleAlert } from '@lucide/vue'
+import { Cloud, TriangleAlert, UserRound } from '@lucide/vue'
 import { Button, getCurrentDate, IslandCard, type MenuItem } from '@numen/ui'
 import type { VaultsClient } from '../api/vaults'
 import { getErrorMessage } from '../model/serverFailure'
@@ -26,6 +26,7 @@ const props = defineProps<{
   now?: () => Date
   getVault?: (remoteId: string) => void
   knownRowCount?: Ref<number>
+  openIdentity?: (() => void) | undefined
 }>()
 
 /* --------------------------------- State ---------------------------------- */
@@ -101,6 +102,10 @@ function onRetry(): void {
   load().catch(report)
 }
 
+function onOpenIdentity(): void {
+  props.openIdentity?.()
+}
+
 /* --------------------------------- Helpers -------------------------------- */
 function report(failure: unknown): void {
   error.value = getErrorMessage(failure)
@@ -122,12 +127,21 @@ function report(failure: unknown): void {
       <Button variant="ghost" size="small" @click="onRetry">{{ words.tryAgain }}</Button>
     </EmptyBlock>
     <template v-else>
-      <p v-if="warning !== ''" class="sync-card__note" role="status">{{ warning }}</p>
       <p v-if="hasProblem" class="sync-card__note sync-card__note--alarm" role="alert">
         {{ error }}
       </p>
+      <EmptyBlock v-if="warning !== ''" :icon="UserRound" :title="warning">
+        <Button
+          v-if="props.openIdentity !== undefined"
+          variant="ghost"
+          size="small"
+          @click="onOpenIdentity"
+        >
+          {{ words.createIdentity }}
+        </Button>
+      </EmptyBlock>
       <EmptyBlock
-        v-if="rows.length === 0 && warning === ''"
+        v-else-if="rows.length === 0"
         :icon="Cloud"
         :title="words.noVaultsTitle"
         :text="words.noVaultsText"
