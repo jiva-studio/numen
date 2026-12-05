@@ -341,9 +341,9 @@ describe('VaultsView', () => {
     const wrapper = mount(VaultsView, { props: { client, now: () => NOW } })
     await flushPromises()
 
-    const block = wrapper.get('.empty-block')
-    expect(block.get('.empty-block__title').text()).toBe('The vaults did not load')
-    expect(block.get('.empty-block__text').text()).toBe('boom')
+    const block = wrapper.get('[role="alert"]')
+    expect(block.get('h3').text()).toBe('The vaults did not load')
+    expect(block.get('p').text()).toBe('boom')
     expect(block.findAll('button').map((one) => one.text())).toEqual(['Try again'])
 
     await block.get('button').trigger('click')

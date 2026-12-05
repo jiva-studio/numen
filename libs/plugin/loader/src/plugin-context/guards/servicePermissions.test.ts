@@ -409,11 +409,9 @@ describe('running a command of the application', () => {
     const fakes = createFakes()
     const host = createHost(fakes, { ui: { commandAccess: { isListed: () => isListed } } })
     const { host: services } = createPluginParts('md.numen.sample', host, MANIFEST(permissions))
-    const run = (command: string) =>
+    const run = (command: string, values: Readonly<Record<string, string>> = { kind: 'plex' }) =>
       Promise.resolve()
-        .then(() =>
-          services.ui.commands!.run(command, target as never, undefined, { kind: 'plex' }),
-        )
+        .then(() => services.ui.commands!.run(command, target as never, undefined, values))
         .then(() => undefined)
         .catch((error: unknown) => String(error))
     const getReachedCommands = () =>
@@ -435,7 +433,7 @@ describe('running a command of the application', () => {
   it('lets a plugin that may only read open the settings, which moves a view', async () => {
     const { run, getReachedCommands } = setUp(['vault:read'])
 
-    const refusal = await run('app:settings.open')
+    const refusal = await run('app:settings.open', {})
 
     expect(refusal).toBeUndefined()
     expect(getReachedCommands()).toStrictEqual(['app:settings.open'])

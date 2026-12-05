@@ -37,3 +37,7 @@ export interface HealthHost {
 }
 
 export const SETTINGS_OPEN_COMMAND = 'app:settings.open'
+
+// SETTINGS_IDENTITY_PAGE is the value of the argument `page` of SETTINGS_OPEN_COMMAND that opens the
+// page "Identity and licenses", where a person creates the identity of the device.
+export const SETTINGS_IDENTITY_PAGE = 'identity'

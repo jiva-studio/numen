@@ -1,4 +1,4 @@
-import type { CommandsHost } from '@numen/plugin-sdk'
+import { SETTINGS_IDENTITY_PAGE, SETTINGS_OPEN_COMMAND, type CommandsHost } from '@numen/plugin-sdk'
 import { getCommandOwner } from '../../commandId'
 import type { RequirePermission } from './permission'
 
@@ -12,6 +12,22 @@ const RUNNABLE_APP_COMMANDS: ReadonlySet<string> = new Set([
   'app:file.reveal',
 ])
 
+/** Any text is a value of the argument. */
+const ANY_TEXT = 'text'
+
+/**
+ * The values each argument of app:settings.open takes, as libs/shared/protocol/commands.json
+ * declares them: any text, or one of a list.
+ */
+const SETTINGS_OPEN_VALUES: ReadonlyMap<string, typeof ANY_TEXT | readonly string[]> = new Map<
+  string,
+  typeof ANY_TEXT | readonly string[]
+>([
+  ['plugin', ANY_TEXT],
+  ['setting', ANY_TEXT],
+  ['page', [SETTINGS_IDENTITY_PAGE]],
+])
+
 /** What decides whether a plugin runs a command it does not own. */
 export interface CommandRunPolicy {
   readonly pluginId: string
@@ -20,9 +36,22 @@ export interface CommandRunPolicy {
   readonly checkPermission?: RequirePermission
 }
 
+/** The name of the first value of app:settings.open the command does not take, or nothing. */
+function findRefusedValue(
+  command: string,
+  values: Readonly<Record<string, string>> | undefined,
+): string | undefined {
+  if (command !== SETTINGS_OPEN_COMMAND || values === undefined) return undefined
+  return Object.entries(values).find(([name, value]) => {
+    const taken = SETTINGS_OPEN_VALUES.get(name)
+    return taken === undefined || (taken !== ANY_TEXT && !taken.includes(value))
+  })?.[0]
+}
+
 /**
  * The commands service with a `run` that refuses a command the plugin does not own, no slot lists
- * and the short list of application commands lacks. The refusal rejects.
+ * and the short list of application commands lacks, and a value app:settings.open does not take.
+ * The refusal rejects.
  */
 export function limitCommands(commands: CommandsHost, policy: CommandRunPolicy): CommandsHost {
   const canRun = (command: string): boolean =>
@@ -38,6 +67,14 @@ export function limitCommands(commands: CommandsHost, policy: CommandRunPolicy):
         return Promise.reject(
           new Error(
             `Plugin "${policy.pluginId}" runs the command "${args[0]}", which it does not own and no slot lists`,
+          ),
+        )
+      }
+      const refused = findRefusedValue(args[0], args[3])
+      if (refused !== undefined) {
+        return Promise.reject(
+          new Error(
+            `Plugin "${policy.pluginId}" runs the command "${args[0]}" with a value of "${refused}" that the command does not take`,
           ),
         )
       }

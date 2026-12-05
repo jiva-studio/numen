@@ -172,6 +172,7 @@ export const WORDS = {
   loadFailed: 'The vaults could not be loaded.',
   tryAgain: 'Try again',
   noIdentity: 'No identity on this device',
+  createIdentity: 'Create identity',
   statusWaiting: 'Connecting…',
   statusProblem: 'Needs attention',
   lastSync: (when: string): string => `Last sync ${when}`,
