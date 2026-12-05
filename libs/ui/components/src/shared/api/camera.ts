@@ -61,13 +61,25 @@ export const openMachineCamera: ScannerCamera = async (deviceId) => {
   return openFacingCamera()
 }
 
-/** The cameras of this machine by name. The names are known once the person allowed a camera. */
+/**
+ * The cameras of this machine by name; a name two cameras share gets its position after the first. A camera the
+ * machine lists twice, as WebKit does while it refreshes its devices, counts once.
+ */
 export const listCameras = async (): Promise<CameraChoice[]> => {
   if (!('mediaDevices' in nav) || typeof nav.mediaDevices.enumerateDevices !== 'function') return []
   const devices = await nav.mediaDevices.enumerateDevices()
-  return devices
-    .filter((device) => device.kind === 'videoinput')
-    .map((device, index) => ({ id: device.deviceId, text: device.label || `Camera ${index + 1}` }))
+  const ids = new Set<string>()
+  const positions = new Map<string, number>()
+  const cameras: CameraChoice[] = []
+  for (const device of devices) {
+    if (device.kind !== 'videoinput' || device.deviceId === '' || ids.has(device.deviceId)) continue
+    ids.add(device.deviceId)
+    const name = device.label || `Camera ${cameras.length + 1}`
+    const position = (positions.get(name) ?? 0) + 1
+    positions.set(name, position)
+    cameras.push({ id: device.deviceId, text: position === 1 ? name : `${name} (${position})` })
+  }
+  return cameras
 }
 
 /** The identifier of the camera a stream comes from, or an empty text when the stream does not tell. */
@@ -81,4 +93,19 @@ export const describeCameraFailure = (cause: unknown): string => {
   if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'No camera found.'
   if (name === 'NotReadableError') return 'The camera is used by another program.'
   return 'The camera did not open.'
+}
+
+/**
+ * The cameras known so far with what a new read found: the known ones stay as they are, the new ones follow. With
+ * `dropMissing`, a known camera the read did not list is dropped.
+ */
+export const mergeCameras = (
+  known: readonly CameraChoice[],
+  found: readonly CameraChoice[],
+  dropMissing: boolean,
+): CameraChoice[] => {
+  const foundIds = new Set(found.map((camera) => camera.id))
+  const kept = dropMissing ? known.filter((camera) => foundIds.has(camera.id)) : [...known]
+  const keptIds = new Set(kept.map((camera) => camera.id))
+  return [...kept, ...found.filter((camera) => !keptIds.has(camera.id))]
 }
