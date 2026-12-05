@@ -22,6 +22,7 @@ require (
 	github.com/jiva-studio/numen/libs/plugin/catalog v0.0.0 // indirect
 	github.com/jiva-studio/numen/libs/shared/licensing v0.0.0 // indirect
 	github.com/jiva-studio/numen/libs/shared/note v0.0.0 // indirect
+	github.com/jiva-studio/numen/libs/shared/pathscope v0.0.0 // indirect
 	github.com/kr/text v0.2.0 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/ncruces/go-strftime v1.1.0 // indirect
@@ -52,6 +53,7 @@ replace github.com/jiva-studio/numen/libs/core/kernel => ../../libs/core/kernel
 replace github.com/jiva-studio/numen/libs/shared/protocol => ../../libs/shared/protocol
 
 replace github.com/jiva-studio/numen/libs/shared/note => ../../libs/shared/note
+replace github.com/jiva-studio/numen/libs/shared/pathscope => ../../libs/shared/pathscope
 
 replace github.com/jiva-studio/numen/libs/plugin/catalog => ../../libs/plugin/catalog
 

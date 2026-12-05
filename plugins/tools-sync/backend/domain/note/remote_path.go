@@ -5,6 +5,8 @@ import (
 	"path"
 	"strings"
 	"unicode"
+
+	"github.com/jiva-studio/numen/libs/shared/pathscope"
 )
 
 const maxSegmentBytes = 255
@@ -14,7 +16,7 @@ const maxSegmentBytes = 255
 // : * ? " < > |. No segment is a Windows device name (CON, NUL, COM1 and the like, with or without an extension), ends in a
 // dot or a space, or is over 255 bytes. IsSyncable must name the path.
 func CheckRemotePath(notePath string) error {
-	if notePath == "" || path.Clean(notePath) != notePath || strings.HasPrefix(notePath, "/") || strings.HasPrefix(notePath, "../") || notePath == ".." {
+	if notePath == "" || path.Clean(notePath) != notePath || strings.HasPrefix(notePath, "/") || pathscope.Climbs(notePath) {
 		return fmt.Errorf("%w: the path is not clean and relative", ErrInvalidPath)
 	}
 	if strings.ContainsFunc(notePath, isForbiddenRune) {

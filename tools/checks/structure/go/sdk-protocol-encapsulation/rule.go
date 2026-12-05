@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/shared/pathscope"
 	"github.com/jiva-studio/numen/tools/checks/structure/go/load"
 	"golang.org/x/tools/go/packages"
 )
@@ -159,11 +160,7 @@ func listSDKPackages(t *testing.T, workspace load.WorkspacePackages) (pkgs []*pa
 		t.Fatal(err)
 	}
 	for _, dir := range load.ListWorkspaceModules(t) {
-		relative, err := filepath.Rel(root, dir)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if strings.HasPrefix(relative, "..") {
+		if !pathscope.Within(root, dir) {
 			continue
 		}
 		modules++

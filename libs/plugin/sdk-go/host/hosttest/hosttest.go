@@ -17,6 +17,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/shared/pathscope"
 )
 
 // Vault is a vault the host shows. Its notes are in the index as soon as their files are there.
@@ -213,7 +214,7 @@ func (v *Vault) check(ctx context.Context, filePath string) error {
 	if filePath == "" {
 		return fmt.Errorf("%w: it is empty", host.ErrOutside)
 	}
-	if strings.HasPrefix(filePath, "/") || path.Clean(filePath) != filePath || strings.HasPrefix(filePath, "..") {
+	if strings.HasPrefix(filePath, "/") || path.Clean(filePath) != filePath || pathscope.Climbs(filePath) {
 		return host.ErrOutside
 	}
 	return v.rejected[filePath]

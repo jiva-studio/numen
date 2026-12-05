@@ -45,6 +45,8 @@ protocol_lib: &protocol_lib
   - libs/shared/protocol/**
 atomicfile_lib: &atomicfile_lib
   - libs/shared/atomicfile/**
+pathscope_lib: &pathscope_lib
+  - libs/shared/pathscope/**
 notes_lib: &notes_lib
   - libs/shared/note/**
 core_lib: &core_lib
@@ -83,6 +85,7 @@ go_base: &go_base
   - *rerank_lib
   - *identity_lib
   - *atomicfile_lib
+  - *pathscope_lib
   - *notes_lib
   - *core_lib
   - .github/workflows/go.yml
@@ -142,6 +145,7 @@ sdk_go:
   - *rerank_lib
   - *identity_lib
   - *atomicfile_lib
+  - *pathscope_lib
   - *notes_lib
   - *sdk_go_lib
   - .github/workflows/go.yml

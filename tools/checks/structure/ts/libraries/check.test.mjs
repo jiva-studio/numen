@@ -51,7 +51,7 @@ test("a library that reaches an application or a plugin is reported", () => {
 });
 
 test("the plugin SDK family may reach the atomic file library, the identity library, the notes library, the protocol and the rerank messages", () => {
-  assert.deepEqual(LIBRARY_DEPENDENCIES["libs/plugin/sdk-go"], ["libs/shared/atomicfile", "libs/shared/identity", "libs/shared/note", "libs/shared/protocol", "libs/shared/rerank"]);
+  assert.deepEqual(LIBRARY_DEPENDENCIES["libs/plugin/sdk-go"], ["libs/shared/atomicfile", "libs/shared/identity", "libs/shared/note", "libs/shared/pathscope", "libs/shared/protocol", "libs/shared/rerank"]);
   const libraries = [
     library("libs/shared/note"),
     library("libs/shared/protocol"),
@@ -134,13 +134,14 @@ test("each shared library is a family of its own, with no library above it", () 
   assert.equal(getFamily("libs/shared/tokenizer", dirs), "libs/shared/tokenizer");
 });
 
-test("the shared libraries depend on no library of this repository", () => {
+test("the shared libraries depend on no library of this repository but the shared ones", () => {
   assert.deepEqual(LIBRARY_DEPENDENCIES["libs/shared/onnx"], []);
   assert.deepEqual(LIBRARY_DEPENDENCIES["libs/shared/tokenizer"], []);
   assert.deepEqual(LIBRARY_DEPENDENCIES["libs/shared/atomicfile"], []);
-  assert.deepEqual(LIBRARY_DEPENDENCIES["libs/shared/note"], []);
+  assert.deepEqual(LIBRARY_DEPENDENCIES["libs/shared/note"], ["libs/shared/pathscope"]);
+  assert.deepEqual(LIBRARY_DEPENDENCIES["libs/shared/pathscope"], []);
   assert.deepEqual(LIBRARY_DEPENDENCIES["libs/shared/protocol"], []);
-  const alone = [library("libs/shared/onnx"), library("libs/shared/tokenizer"), library("libs/shared/atomicfile"), library("libs/shared/note"), library("libs/shared/protocol")];
+  const alone = [library("libs/shared/onnx"), library("libs/shared/tokenizer"), library("libs/shared/atomicfile"), library("libs/shared/pathscope"), library("libs/shared/note", ["libs/shared/pathscope"]), library("libs/shared/protocol")];
   assert.deepEqual(findLibraryViolations(alone, LIBRARY_DEPENDENCIES), []);
 });
 
@@ -156,11 +157,11 @@ test("a shared library that reaches the plugin SDK is reported", () => {
   assert.match(found[1].symbol, /family libs\/shared\/tokenizer reaches libs\/plugin\/sdk-go/);
 });
 
-test("every shared library row is a leaf", () => {
+test("every shared library row lists shared libraries only", () => {
   const shared = Object.entries(LIBRARY_DEPENDENCIES).filter(([family]) => family.startsWith("libs/shared/"));
   assert.ok(shared.length > 0);
   for (const [family, allowed] of shared) {
-    assert.deepEqual(allowed, [], `${family} may reach a library of this repository`);
+    for (const one of allowed) assert.ok(one.startsWith("libs/shared/"), `${family} may reach ${one}`);
   }
 });
 
@@ -168,6 +169,7 @@ test("the shared libraries of this repository are read", () => {
   const dirs = readLibraries().map((one) => one.dir);
   assert.ok(dirs.includes("libs/shared/licensing"));
   assert.ok(dirs.includes("libs/shared/onnx"));
+  assert.ok(dirs.includes("libs/shared/pathscope"));
   assert.ok(dirs.includes("libs/shared/rerank"));
   assert.ok(dirs.includes("libs/shared/tokenizer"));
 });

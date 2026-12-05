@@ -45,6 +45,7 @@ require (
 	github.com/jiva-studio/numen/libs/shared/atomicfile v0.0.0
 	github.com/jiva-studio/numen/libs/shared/identity v0.0.0
 	github.com/jiva-studio/numen/libs/shared/note v0.0.0
+	github.com/jiva-studio/numen/libs/shared/pathscope v0.0.0
 	github.com/jiva-studio/numen/libs/shared/protocol v0.0.0
 	github.com/jiva-studio/numen/libs/shared/rerank v0.0.0
 	github.com/mattn/go-isatty v0.0.24 // indirect
@@ -61,6 +62,7 @@ replace github.com/jiva-studio/numen/libs/shared/protocol => ../../shared/protoc
 replace github.com/jiva-studio/numen/libs/shared/rerank => ../../shared/rerank
 
 replace github.com/jiva-studio/numen/libs/shared/note => ../../shared/note
+replace github.com/jiva-studio/numen/libs/shared/pathscope => ../../shared/pathscope
 
 replace github.com/jiva-studio/numen/libs/plugin/catalog => ../../plugin/catalog
 
