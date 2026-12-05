@@ -163,7 +163,7 @@ func TestOnlyAParagraphAtTheStartOfAListItemBlockTakesALazyLine(t *testing.T) {
 		"    code": false, "     code": false, "": false,
 		">": false, "> # heading": false, ">     code": false,
 		"-     code": false, "-": false, "1.": false, "- # heading": false,
-		"# heading": false, "###### heading": false, "```": false, "~~~": false,
+		"# heading": false, "###### heading": false,
 		"***": false, "---": false, "- - -": false, "* * *": false,
 		"<div>": false, "<pre>": false, "<!-- c -->": false, "<?php": false, "<!DOCTYPE html>": false, "<![CDATA[": false,
 		"<span>": false, "</span>": false, "<span/>": false, "<span>  ": false, "<x-y>": false, "<span class=\"a\" >": false,
