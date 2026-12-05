@@ -3,6 +3,7 @@ import {
   FRAMES_PER_SECOND,
   getCameraFailure,
   getRememberedCamera,
+  isMissingCamera,
   listCameras,
   readStreamCamera,
   rememberCamera,
@@ -20,6 +21,11 @@ const SAME_CODE_PAUSE_MS = 2000
 
 /** How long the camera may take to open before the scanner reports it unavailable. */
 const CAMERA_OPEN_MS = 10_000
+
+/** The pauses before each new try when the machine says it has no camera: it may not have listed its devices yet. */
+const NO_CAMERA_RETRY_MS = [1500, 1500]
+
+const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 interface OpeningCamera {
   stream: Promise<MediaStream>
@@ -150,6 +156,26 @@ export function useQrScanner(
     if (video.value !== null) video.value.srcObject = null
   }
 
+  async function open(
+    deviceId: string,
+    tried: number,
+    isStale: () => boolean,
+  ): Promise<MediaStream> {
+    try {
+      const opening = openInTime(source.camera, deviceId)
+      cancelOpening = opening.cancel
+      const opened = await opening.stream
+      cancelOpening = undefined
+      return opened
+    } catch (cause) {
+      const pause = NO_CAMERA_RETRY_MS[tried]
+      if (pause === undefined || !isMissingCamera(cause) || isStale()) throw cause
+      await wait(pause)
+      if (isStale()) throw cause
+      return open(deviceId, tried + 1, isStale)
+    }
+  }
+
   async function start(deviceId: string): Promise<void> {
     const mine = (startCount += 1)
     const isStale = (): boolean => isGone() || mine !== startCount
@@ -157,10 +183,7 @@ export function useQrScanner(
     problem.value = ''
     let opened: MediaStream
     try {
-      const opening = openInTime(source.camera, deviceId)
-      cancelOpening = opening.cancel
-      opened = await opening.stream
-      cancelOpening = undefined
+      opened = await open(deviceId, 0, isStale)
     } catch (cause) {
       if (isStale()) return
       status.value = 'failed'
