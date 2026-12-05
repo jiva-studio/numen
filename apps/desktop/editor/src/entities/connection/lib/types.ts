@@ -4,8 +4,7 @@
  * a secret is ever read back.
  */
 
-import type { ConnectionFieldType } from '@numen/core-client'
-export { CONNECTION_FIELD_TYPE } from '@numen/core-client'
+import type { ConnectionFieldType } from '../api/fieldTypes'
 
 /** A value a field of a connection holds. */
 export type ConnectionValue = string | number | boolean

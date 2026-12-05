@@ -12,7 +12,7 @@ export type {
   OperationTitles,
   RowOption,
 } from './lib/types'
-export { CONNECTION_FIELD_TYPE } from './lib/types'
+export { CONNECTION_FIELD_TYPE } from './api/fieldTypes'
 export {
   createFieldValues,
   createInitialValues,
