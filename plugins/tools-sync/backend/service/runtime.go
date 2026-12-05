@@ -210,22 +210,14 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 		"sync":      loop.Execute,
 		"watch":     push.Execute,
 	}
-	if isSharingBuilt {
-		loopsOf["share-invite"] = p.wireInvites(deps, address, backend)
+	if assembly.IsSharingBuilt {
+		hub, invites := shareinvite.NewHub(), shareinvite.Deps{Relay: cloud.NewRelay(address, newHTTPClient()), Health: p.getHealth(), Clock: p.clock, Identity: p.identity,
+			Device: device.Host{}, Sharing: sharewire.NewFolderSharer(deps.Shares.NewSharerUses()), Receiving: sharewire.NewInvitationReceiver(deps.ReceivedShares.NewReceiverUses()),
+			Random: deps.Shares.Read.Random, Server: address, IsSameAddress: cloud.IsSameAddress}
+		backend.WithInvites(invitewire.New(invitewire.NewLinks(assembly.NewLinkUses(invites, hub)), invitewire.NewRequests(assembly.NewRequestUses(invites, hub)), invitewire.NewJoins(assembly.NewJoinUses(invites, hub))))
+		loopsOf["share-invite"] = shareinvite.NewCourier(hub).Execute
 	}
 	return backend, loopsOf
-}
-
-func (p parts) wireInvites(deps assembly.Deps, address string, backend *Backend) func(context.Context) error {
-	hub := shareinvite.NewHub()
-	invites := shareinvite.Deps{Relay: cloud.NewRelay(address, newHTTPClient()), Health: p.getHealth(), Clock: p.clock, Identity: p.identity, Device: device.Host{},
-		Sharing: sharewire.NewFolderSharer(deps.Shares.NewSharerUses()), Receiving: sharewire.NewInvitationReceiver(deps.ReceivedShares.NewReceiverUses()),
-		Random: deps.Shares.Read.Random, Server: address, IsSameAddress: cloud.IsSameAddress}
-	backend.WithInvites(invitewire.New(
-		invitewire.NewLinks(assembly.NewLinkUses(invites, hub)), invitewire.NewRequests(assembly.NewRequestUses(invites, hub)),
-		invitewire.NewJoins(assembly.NewJoinUses(invites, hub)),
-	))
-	return shareinvite.NewCourier(hub).Execute
 }
 
 func (p parts) newLinkCourier(address string) *linkcourier.Courier {

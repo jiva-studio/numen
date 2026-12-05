@@ -184,7 +184,7 @@ const listSharingLists = (document, sharing) => [
  * The manifest document with each list of `sharing` appended to the list of the same key, under
  * `contributes` too.
  */
-export const addSharing = (document, sharing) => {
+export const addSharingEntries = (document, sharing) => {
   const result = structuredClone(document)
   result.contributes ??= {}
   for (const [parent, key, entries] of listSharingLists(result, sharing)) {
@@ -194,7 +194,7 @@ export const addSharing = (document, sharing) => {
 }
 
 /** The manifest document without any entry of `sharing`; a list it leaves empty is left out. */
-export const removeSharing = (document, sharing) => {
+export const removeSharingEntries = (document, sharing) => {
   const result = structuredClone(document)
   for (const [parent, key, entries] of listSharingLists(result, sharing)) {
     if (parent?.[key] === undefined) continue
@@ -208,13 +208,13 @@ export const removeSharing = (document, sharing) => {
 }
 
 /** The sharing entries of the plugin in folder `dir`, or null where it has no sharing file. */
-export const readSharing = (dir) => {
+export const readSharingEntries = (dir) => {
   const file = join(dir, SHARING_FILE)
   return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null
 }
 
 /** The manifest document of the plugin in folder `dir` as a build with folder sharing has it. */
 export const readSharedDocument = (dir, document) => {
-  const sharing = readSharing(dir)
-  return sharing === null ? document : addSharing(document, sharing)
+  const sharing = readSharingEntries(dir)
+  return sharing === null ? document : addSharingEntries(document, sharing)
 }

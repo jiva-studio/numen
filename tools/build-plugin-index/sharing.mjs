@@ -14,10 +14,10 @@ import { isDeepStrictEqual } from 'node:util'
 import {
   MANIFEST_FILE,
   PLUGINS_DIR,
-  addSharing,
+  addSharingEntries,
   listPluginNames,
-  readSharing,
-  removeSharing,
+  readSharingEntries,
+  removeSharingEntries,
 } from '../shared/manifests.mjs'
 
 /** Whether the build has folder sharing. */
@@ -25,17 +25,17 @@ export const isSharingBuilt = (env = process.env) => env.NUMEN_SHARING === '1'
 
 /** The manifest document of a plugin with or without its sharing entries. */
 export const getBuiltManifest = (document, sharing, isBuilt) => {
-  const without = removeSharing(document, sharing)
-  return isBuilt ? addSharing(without, sharing) : without
+  const without = removeSharingEntries(document, sharing)
+  return isBuilt ? addSharingEntries(without, sharing) : without
 }
 
 /**
  * Writes the manifest of every plugin under `pluginsDir` that has a sharing file, and returns
  * their names.
  */
-export const writeSharing = (pluginsDir = PLUGINS_DIR, isBuilt = isSharingBuilt()) =>
+export const writeSharingEntries = (pluginsDir = PLUGINS_DIR, isBuilt = isSharingBuilt()) =>
   listPluginNames(pluginsDir).filter((name) => {
-    const sharing = readSharing(join(pluginsDir, name))
+    const sharing = readSharingEntries(join(pluginsDir, name))
     if (sharing === null) return false
     const file = join(pluginsDir, name, MANIFEST_FILE)
     const document = JSON.parse(readFileSync(file, 'utf8'))
@@ -50,7 +50,7 @@ const main = () => {
   const args = process.argv.slice(2)
   const pluginsDir = args.includes('--plugins') ? args[args.indexOf('--plugins') + 1] : PLUGINS_DIR
   const isBuilt = isSharingBuilt()
-  const names = writeSharing(pluginsDir, isBuilt)
+  const names = writeSharingEntries(pluginsDir, isBuilt)
   console.log(`folder sharing ${isBuilt ? 'in' : 'out of'} the manifest of ${names.join(', ')}`)
 }
 

@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { isSharingBuilt, writeSharing } from './sharing.mjs'
+import { isSharingBuilt, writeSharingEntries } from './sharing.mjs'
 
 const manifest = {
   id: 'md.numen.tools.sample',
@@ -48,7 +48,7 @@ test('sharing is built only where NUMEN_SHARING is 1', () => {
 
 test('a build with sharing adds the entries of sharing.json to the manifest', () =>
   withPlugin((root, read) => {
-    assert.deepEqual(writeSharing(root, true), ['tools-sample'])
+    assert.deepEqual(writeSharingEntries(root, true), ['tools-sample'])
 
     const built = read()
     assert.deepEqual(
@@ -65,19 +65,19 @@ test('a build with sharing adds the entries of sharing.json to the manifest', ()
 
 test('a second build with sharing adds nothing twice', () =>
   withPlugin((root, read) => {
-    writeSharing(root, true)
+    writeSharingEntries(root, true)
     const first = read()
 
-    writeSharing(root, true)
+    writeSharingEntries(root, true)
 
     assert.deepEqual(read(), first)
   }))
 
 test('a build without sharing takes the entries out of a manifest a build with sharing wrote', () =>
   withPlugin((root, read) => {
-    writeSharing(root, true)
+    writeSharingEntries(root, true)
 
-    writeSharing(root, false)
+    writeSharingEntries(root, false)
 
     assert.deepEqual(read(), manifest)
   }))
