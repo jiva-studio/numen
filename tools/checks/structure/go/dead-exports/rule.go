@@ -410,7 +410,6 @@ func checkDeadExports(t *testing.T, l layout, ts *tsRun, workspace load.Workspac
 	}
 }
 
-// listModulePackages lists the packages of every module as the workspace has them and as the files of the numen_debug tag add them.
 func listModulePackages(t *testing.T, workspace, tagged load.WorkspacePackages) [][]*packages.Package {
 	t.Helper()
 	var modules [][]*packages.Package
