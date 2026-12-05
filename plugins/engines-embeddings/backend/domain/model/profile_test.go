@@ -62,7 +62,7 @@ func TestGetLocalOfAnUnknownModelNamesWhereToAddAProfile(t *testing.T) {
 	}
 }
 
-func TestPutReplacesTheProfileOfTheSameIDAndKeepsItsPlace(t *testing.T) {
+func TestPutOfTheSameIDReplacesTheProfile(t *testing.T) {
 	table := getTestProfiles()
 
 	table.Put(Profile{ID: DefaultModel, Dimensions: 768, MaxTokens: 512, Pooling: PoolMean, OnnxFile: "m.onnx"})
@@ -90,7 +90,7 @@ func TestWithFolderCopiesTheTable(t *testing.T) {
 	}
 }
 
-func TestFindGivesACopyOfTheProfile(t *testing.T) {
+func TestFindReturnsACopy(t *testing.T) {
 	table := getTestProfiles()
 	p, _ := table.Find("bge-m3")
 
@@ -104,25 +104,28 @@ func TestFindGivesACopyOfTheProfile(t *testing.T) {
 
 func TestDropStalePinsClearsThePinsOfAnotherFile(t *testing.T) {
 	base := Profile{OnnxFile: "onnx/a.onnx", Revision: "r", SHA256: map[string]string{"onnx/a.onnx": "x"}, Dependencies: map[string]string{"onnx/a.onnx": "id"}}
-	cases := map[string]struct {
-		file  string
-		named PinFlags
-		check func(Profile) bool
+	cases := []struct {
+		name         string
+		file         string
+		named        PinFlags
+		hasDeps      bool
+		hasSums      bool
+		wantRevision string
 	}{
-		"the same file keeps every pin":             {"onnx/a.onnx", PinFlags{}, func(p Profile) bool { return p.Revision == "r" && p.SHA256 != nil && p.Dependencies != nil }},
-		"a revision drops the shipped dependencies": {"onnx/a.onnx", PinFlags{Revision: true}, func(p Profile) bool { return p.Dependencies == nil && p.Revision == "r" }},
-		"sums drop the shipped dependencies":        {"onnx/a.onnx", PinFlags{SHA256: true}, func(p Profile) bool { return p.Dependencies == nil && p.SHA256 != nil }},
-		"another file drops all pins":               {"onnx/b.onnx", PinFlags{}, func(p Profile) bool { return p.Dependencies == nil && p.SHA256 == nil && p.Revision == "" }},
-		"another file keeps what the owner names":   {"onnx/b.onnx", PinFlags{Dependencies: true, SHA256: true, Revision: true}, func(p Profile) bool { return p.Dependencies != nil && p.SHA256 != nil && p.Revision == "r" }},
+		{"the same file", "onnx/a.onnx", PinFlags{}, true, true, "r"},
+		{"the same file and a revision", "onnx/a.onnx", PinFlags{Revision: true}, false, true, "r"},
+		{"the same file and sums", "onnx/a.onnx", PinFlags{SHA256: true}, false, true, "r"},
+		{"another file", "onnx/b.onnx", PinFlags{}, false, false, ""},
+		{"another file and every pin named", "onnx/b.onnx", PinFlags{Dependencies: true, SHA256: true, Revision: true}, true, true, "r"},
 	}
-	for name, tc := range cases {
+	for _, tc := range cases {
 		p := base
 		p.OnnxFile = tc.file
 
 		DropStalePins(&p, base, tc.named)
 
-		if !tc.check(p) {
-			t.Errorf("%s: %+v", name, p)
+		if (p.Dependencies != nil) != tc.hasDeps || (p.SHA256 != nil) != tc.hasSums || p.Revision != tc.wantRevision {
+			t.Errorf("%s: %+v", tc.name, p)
 		}
 	}
 }

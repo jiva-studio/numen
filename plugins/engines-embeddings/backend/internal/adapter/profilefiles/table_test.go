@@ -1,7 +1,6 @@
 package profilefiles
 
 import (
-	"encoding/json"
 	"errors"
 	"maps"
 	"slices"
@@ -277,7 +276,7 @@ func TestOptionTextsNameTierSizeAndWidth(t *testing.T) {
 	}
 }
 
-func TestTheReaderRefusesBrokenInputAndTheTableGivesCopies(t *testing.T) {
+func TestReadProfilesErrorsAndTheTableCopies(t *testing.T) {
 	if _, err := ReadProfiles([]byte("[broken")); err == nil {
 		t.Error("expected ReadProfiles to fail on broken array")
 	}
@@ -319,21 +318,6 @@ func TestTheReaderRefusesBrokenInputAndTheTableGivesCopies(t *testing.T) {
 	}
 }
 
-func getTokenizerKind(t *testing.T, p model.Profile) string {
-	t.Helper()
-	data, err := json.Marshal(record(p))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var fields struct {
-		Tokenizer string `json:"tokenizer"`
-	}
-	if err := json.Unmarshal(data, &fields); err != nil {
-		t.Fatal(err)
-	}
-	return fields.Tokenizer
-}
-
 func TestShippedProfilesNameTheKindOfTheirTokenizer(t *testing.T) {
 	table := getShippedProfiles(t)
 	want := map[string]string{
@@ -346,7 +330,7 @@ func TestShippedProfilesNameTheKindOfTheirTokenizer(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := getTokenizerKind(t, p); got != kind {
+		if got := p.Tokenizer; got != kind {
 			t.Errorf("%s: tokenizer %q, want %q", id, got, kind)
 		}
 	}
@@ -397,7 +381,7 @@ func TestAUserProfileMergedOverAShippedOneKeepsItsTokenizer(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := getTokenizerKind(t, p); got != kind {
+		if got := p.Tokenizer; got != kind {
 			t.Errorf("%s: tokenizer %q after a merge, want %q", id, got, kind)
 		}
 	}

@@ -13,25 +13,43 @@ import (
 //go:embed profiles.json
 var embeddedProfiles []byte
 
-type record struct {
-	ID             string            `json:"id"`
-	Aliases        []string          `json:"aliases,omitempty"`
-	Title          string            `json:"title"`
-	Tier           string            `json:"tier,omitempty"`
-	SizeMB         int               `json:"sizeMB,omitempty"`
-	Dimensions     int               `json:"dims"`
-	MaxTokens      int               `json:"maxTokens"`
-	Pooling        string            `json:"pooling"`
-	Normalize      *bool             `json:"normalize,omitempty"`
-	QueryPrefix    string            `json:"queryPrefix,omitempty"`
-	DocumentPrefix string            `json:"documentPrefix,omitempty"`
-	OnnxFile       string            `json:"onnxFile,omitempty"`
-	Revision       string            `json:"revision,omitempty"`
-	SHA256         map[string]string `json:"sha256,omitempty"`
-	Dependencies   map[string]string `json:"dependencies,omitempty"`
-	ExtraInputs    []string          `json:"extraInputs,omitempty"`
-	FloorHint      float64           `json:"floorHint,omitempty"`
-	Tokenizer      string            `json:"tokenizer"`
+// decodeProfile sets the fields of p that the profile file names and leaves the others as they are. A
+// key the profile does not know is an error.
+func decodeProfile(data []byte, p *model.Profile) error {
+	targets := map[string]any{
+		"id":             &p.ID,
+		"aliases":        &p.Aliases,
+		"title":          &p.Title,
+		"tier":           &p.Tier,
+		"sizeMB":         &p.SizeMB,
+		"dims":           &p.Dimensions,
+		"maxTokens":      &p.MaxTokens,
+		"pooling":        &p.Pooling,
+		"normalize":      &p.Normalize,
+		"queryPrefix":    &p.QueryPrefix,
+		"documentPrefix": &p.DocumentPrefix,
+		"onnxFile":       &p.OnnxFile,
+		"revision":       &p.Revision,
+		"sha256":         &p.SHA256,
+		"dependencies":   &p.Dependencies,
+		"extraInputs":    &p.ExtraInputs,
+		"floorHint":      &p.FloorHint,
+		"tokenizer":      &p.Tokenizer,
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	for key, raw := range fields {
+		target, ok := targets[key]
+		if !ok {
+			return fmt.Errorf("json: unknown field %q", key)
+		}
+		if err := json.Unmarshal(raw, target); err != nil {
+			return fmt.Errorf("json: field %q: %w", key, err)
+		}
+	}
+	return nil
 }
 
 // File is a profile file the owner keeps, with the path it was read from.
@@ -49,11 +67,11 @@ func ReadProfiles(data []byte) ([]model.Profile, error) {
 	}
 	out := make([]model.Profile, 0, len(raw))
 	for _, one := range raw {
-		var stored record
-		if err := decodeStrict(one, &stored); err != nil {
+		var p model.Profile
+		if err := decodeProfile(one, &p); err != nil {
 			return nil, err
 		}
-		out = append(out, model.Profile(stored))
+		out = append(out, p)
 	}
 	return out, nil
 }
@@ -68,12 +86,6 @@ func splitProfiles(data []byte) ([]json.RawMessage, error) {
 		return nil, err
 	}
 	return raw, nil
-}
-
-func decodeStrict(data []byte, into any) error {
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
-	return dec.Decode(into)
 }
 
 // GetShippedProfiles returns the table that ships with the plugin.
@@ -131,16 +143,15 @@ func mergeEntry(table *model.Profiles, entry json.RawMessage) (model.Profile, er
 	var head struct {
 		ID string `json:"id"`
 	}
-	// gomutants:disable-next-line BRANCH_IF reason="decodeStrict rejects any entry that fails json.Unmarshal"
+	// gomutants:disable-next-line BRANCH_IF reason="decodeProfile rejects any entry that fails json.Unmarshal"
 	if err := json.Unmarshal(entry, &head); err != nil {
 		return model.Profile{}, err
 	}
 	base, _ := table.Find(head.ID)
-	stored := record(base)
-	if err := decodeStrict(entry, &stored); err != nil {
+	p := base
+	if err := decodeProfile(entry, &p); err != nil {
 		return model.Profile{}, err
 	}
-	p := model.Profile(stored)
 	if base.ID == "" {
 		if err := model.CheckTokenizerNamed(p); err != nil {
 			return model.Profile{}, err
