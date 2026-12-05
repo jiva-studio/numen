@@ -10,7 +10,7 @@ import type { PluginInfo } from '@/entities/settings'
 import {
   useEnumFields,
   usePluginFields,
-  createPluginLists,
+  usePluginLists,
   useSettingDefaults,
 } from '../../model/usePluginFields'
 import { getSectionSettings, getSettingSections } from '../../lib/settingSections'
@@ -39,7 +39,7 @@ const {
   getListSetting,
   addItem: onListAdd,
   removeItem: onListRemove,
-} = createPluginLists(fieldDeps, fields)
+} = usePluginLists(fieldDeps, fields)
 const { isChanged, resetSetting: onReset } = useSettingDefaults(fieldDeps)
 
 function getDrawnLists() {
