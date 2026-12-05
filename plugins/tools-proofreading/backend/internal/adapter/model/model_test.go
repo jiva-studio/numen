@@ -132,9 +132,4 @@ func TestCompleteMockEdgeCases(t *testing.T) {
 	if err != nil || singleMessage.GetText() != "3|kept "+MockMark {
 		t.Errorf("singleMessage got %q, %v", singleMessage.GetText(), err)
 	}
-
-	t.Setenv(EnvMockML, "true")
-	if !IsMockSelected() || !IsMockEnabled("true") || IsMockEnabled("false") {
-		t.Error("IsMockSelected/IsMockEnabled failed")
-	}
 }

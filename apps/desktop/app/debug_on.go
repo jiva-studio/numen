@@ -29,7 +29,7 @@ func RegisterDebugFlags(fs *flag.FlagSet, opts *Options) {
 		"use fast mock ML models, and an empty placeholder file for every dependency a plugin declares")
 }
 
-func (d *DebugOptions) apply(refreshDependencies func(), res *container.Resources) error {
+func (d *DebugOptions) apply(setRunMode func(mode string), res *container.Resources) error {
 	if d.isServingHTTP() && !platform.ApplyDebugIdentityFiles(d.HTTPAddr, res) {
 		container.SetKeys(res, debugserve.NewKeyStore())
 		container.GetIdentityProgress(res).NotifyChange()
@@ -38,10 +38,7 @@ func (d *DebugOptions) apply(refreshDependencies func(), res *container.Resource
 	if !d.IsMockML {
 		return nil
 	}
-	if err := os.Setenv("NUMEN_TEST_MOCK_ML", "true"); err != nil {
-		return err
-	}
-	refreshDependencies()
+	setRunMode(container.RunModeMock)
 	return nil
 }
 

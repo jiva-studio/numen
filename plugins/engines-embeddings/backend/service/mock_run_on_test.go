@@ -1,0 +1,43 @@
+//go:build numen_debug
+
+package service
+
+import (
+	"testing"
+
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
+	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/model"
+	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/mockembedder"
+	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/ports"
+)
+
+type normalCatalog struct{ ports.ModelCatalog }
+
+func TestAMockRunServesTheMockModel(t *testing.T) {
+	t.Setenv(hostcall.RunModeEnv, hostcall.RunModeMock)
+
+	local := chooseLocalModel(localModel{catalog: normalCatalog{}})
+
+	info, _ := local.catalog.GetModel()
+	if info.Name != mockembedder.GetModel().Name {
+		t.Errorf("the model is %q, want %q", info.Name, mockembedder.GetModel().Name)
+	}
+	opened, err := local.open(t.Context(), model.ModelInfo{}, model.LocalModel{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, isMock := opened.(mockembedder.Embedder); !isMock {
+		t.Errorf("opened %T, want the mock embedder", opened)
+	}
+}
+
+func TestANormalRunServesTheGivenModel(t *testing.T) {
+	t.Setenv(hostcall.RunModeEnv, "")
+	given := normalCatalog{}
+
+	local := chooseLocalModel(localModel{catalog: given})
+
+	if local.catalog != (ports.ModelCatalog)(given) {
+		t.Errorf("the catalog is %T, want the given one", local.catalog)
+	}
+}

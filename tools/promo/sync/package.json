@@ -15,6 +15,9 @@
     "react-dom": "^19.0.0",
     "remotion": "^4.0.290"
   },
+  "overrides": {
+    "ws": "^8.23.0"
+  },
   "devDependencies": {
     "@types/react": "^19.0.0",
     "typescript": "^5.8.0"

@@ -10,9 +10,9 @@ repo=$(cd "$(dirname "$0")/../../.." && pwd)
 work=$(mktemp -d "${TMPDIR:-/tmp}/numen-cli-e2e.XXXXXX")
 
 mkdir -p "$work/bin" "$work/vault/talks" "$work/vault/books" "$work/config" "$work/cache"
-(cd "$repo/apps/desktop" && go build -o "$work/bin/numen-cli" ./cmd/numen-cli)
+(cd "$repo/apps/desktop" && go build -tags numen_debug -o "$work/bin/numen-cli" ./cmd/numen-cli)
 for plugin in engines-transcription engines-ocr tools-media-importer tools-proofreading; do
-	(cd "$repo/plugins/$plugin" && mkdir -p bin && go build -o "bin/$plugin" ./backend)
+	(cd "$repo/plugins/$plugin" && mkdir -p bin && go build -tags numen_debug -o "bin/$plugin" ./backend)
 done
 
 printf '# Lectures\n\nA note about the talks.\n' >"$work/vault/lectures.md"
@@ -22,7 +22,7 @@ cp "$repo/tests/e2e/desktop/fixtures/flywheel.pdf" "$work/vault/books/flywheel.p
 # The home, config and cache folders are the run's own. On mock models the host hands each
 # dependency a plugin declares as an empty placeholder, so nothing is fetched.
 export HOME="$work" XDG_CONFIG_HOME="$work/config" XDG_CACHE_HOME="$work/cache"
-export NUMEN_TEST_MOCK_ML=true NUMEN_PLUGINS_PATH="$repo/plugins"
+export NUMEN_DEBUG_MOCK_ML=true NUMEN_PLUGINS_PATH="$repo/plugins"
 export NO_PROXY=127.0.0.1
 
 # The address the import fetches, served by a local stand-in through the proxy. The stand-in picks its
