@@ -53,6 +53,7 @@ type Deps struct {
 	Sharing       ports.FolderSharer
 	Receiving     ports.InvitationReceiver
 	Random        io.Reader
+	Links         ports.ShareLinks
 	Server        string
 	IsSameAddress func(a, b string) bool
 }

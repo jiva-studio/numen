@@ -22,12 +22,25 @@ type statusDocument struct {
 	ConflictCount int       `json:"conflictCount"`
 }
 
+type snapshotRecord struct {
+	Hash       string `json:"hash"`
+	Size       int64  `json:"size"`
+	ModifiedAt int64  `json:"mtime"`
+	SourceID   int64  `json:"sourceId"`
+	SeenAt     int64  `json:"seenAt,omitempty"`
+}
+
 type sightingsDocument struct {
-	Notes map[string]note.FileSnapshot `json:"notes"`
+	Notes map[string]snapshotRecord `json:"notes"`
+}
+
+type progressRecord struct {
+	ShareRootID string `json:"shareRootId"`
+	Phase       string `json:"phase"`
 }
 
 type sharesDocument struct {
-	Shares []share.Progress `json:"shares"`
+	Shares []progressRecord `json:"shares"`
 }
 
 type absencesDocument struct {
@@ -54,27 +67,51 @@ func (s *Progress) ReadSightings(ctx context.Context, id domain.VaultID) (map[st
 	if _, err := s.state.read(ctx, id, sightingsFile, &document); err != nil {
 		return nil, err
 	}
-	if document.Notes == nil {
-		return map[string]note.FileSnapshot{}, nil
+	snapshots := make(map[string]note.FileSnapshot, len(document.Notes))
+	for name, record := range document.Notes {
+		snapshots[name] = note.FileSnapshot{Hash: record.Hash, Size: record.Size, ModifiedAt: record.ModifiedAt, SourceID: record.SourceID, SeenAt: record.SeenAt}
 	}
-	return document.Notes, nil
+	return snapshots, nil
 }
 
 // WriteSightings replaces the notes of the vault as the last look found them.
 func (s *Progress) WriteSightings(ctx context.Context, id domain.VaultID, seen map[string]note.FileSnapshot) error {
-	return s.state.write(ctx, id, sightingsFile, sightingsDocument{Notes: seen})
+	var records map[string]snapshotRecord
+	if seen != nil {
+		records = make(map[string]snapshotRecord, len(seen))
+	}
+	for name, snapshot := range seen {
+		records[name] = snapshotRecord{Hash: snapshot.Hash, Size: snapshot.Size, ModifiedAt: snapshot.ModifiedAt, SourceID: snapshot.SourceID, SeenAt: snapshot.SeenAt}
+	}
+	return s.state.write(ctx, id, sightingsFile, sightingsDocument{Notes: records})
 }
 
 // ReadShareStates returns where this device stands with the shares it made in the vault.
 func (s *Progress) ReadShareStates(ctx context.Context, id domain.VaultID) ([]share.Progress, error) {
 	var document sharesDocument
-	_, err := s.state.read(ctx, id, sharesFile, &document)
-	return document.Shares, err
+	if _, err := s.state.read(ctx, id, sharesFile, &document); err != nil {
+		return nil, err
+	}
+	if document.Shares == nil {
+		return nil, nil
+	}
+	states := make([]share.Progress, len(document.Shares))
+	for i, record := range document.Shares {
+		states[i] = share.Progress{ShareRootID: record.ShareRootID, Phase: share.Phase(record.Phase)}
+	}
+	return states, nil
 }
 
 // WriteShareStates replaces where this device stands with the shares it made in the vault.
 func (s *Progress) WriteShareStates(ctx context.Context, id domain.VaultID, states []share.Progress) error {
-	return s.state.write(ctx, id, sharesFile, sharesDocument{Shares: states})
+	var records []progressRecord
+	if states != nil {
+		records = make([]progressRecord, len(states))
+	}
+	for i, state := range states {
+		records[i] = progressRecord{ShareRootID: state.ShareRootID, Phase: string(state.Phase)}
+	}
+	return s.state.write(ctx, id, sharesFile, sharesDocument{Shares: records})
 }
 
 // ReadAbsences returns when each synced file that is gone from the vault was first missed.

@@ -160,17 +160,17 @@ func TestAnEventDoesNotStartABackendThatRequiresTheIdentityWhileTheDeviceHasNone
 
 func TestABackendThatRequiresTheIdentityCanServeOnlyWhileTheDeviceHasOne(t *testing.T) {
 	host := newRequiringHost(t)
-	activation := host.Management.Activation
+	registry := host.Management.Registry
 
-	if activation.CanServe(requiringPlugin) {
+	if registry.CanServe(requiringPlugin) {
 		t.Error("the backend can serve with no identity on the device")
 	}
 	host.setPresent(true)
-	if !activation.CanServe(requiringPlugin) {
+	if !registry.CanServe(requiringPlugin) {
 		t.Error("the backend cannot serve with an identity on the device")
 	}
 	host.setPresent(false)
-	if activation.CanServe(requiringPlugin) {
+	if registry.CanServe(requiringPlugin) {
 		t.Error("the backend can serve once the identity is removed")
 	}
 }
@@ -179,7 +179,7 @@ func TestAPluginThatIsNotInstalledCannotServe(t *testing.T) {
 	host := newRequiringHost(t)
 	host.setPresent(true)
 
-	if host.Management.Activation.CanServe("org.example.missing") {
+	if host.Management.Registry.CanServe("org.example.missing") {
 		t.Error("a plugin that is not installed can serve")
 	}
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
@@ -60,6 +61,7 @@ func newMoveHarness() *moveHarness {
 	random := newSeqReader()
 	deps := Deps{
 		Revisions: revisions,
+		Metas:     syncformat.New(),
 		Format:    format,
 		Identity:  id,
 		Crypto:    crypto,
@@ -184,7 +186,7 @@ func TestCommitMovesExecuteSuccessAndMetadata(t *testing.T) {
 		t.Fatalf("FileVersion = %d, want %d", rev.FileVersion, rec.Version+1)
 	}
 
-	meta, err := note.OpenMeta(h.vault.Key, h.vault.ID, rec.FileID, rev.EncryptedMeta)
+	meta, err := syncformat.New().OpenVaultMeta(h.vault.Key, h.vault.ID, rec.FileID, rev.EncryptedMeta)
 	if err != nil {
 		t.Fatalf("OpenMeta failed: %v", err)
 	}
@@ -223,7 +225,7 @@ func TestCommitMovesExecuteSharedFolder(t *testing.T) {
 	if !bytes.Equal(rev.ShareRootID, shareID) || rev.Epoch != 4 {
 		t.Fatalf("share fields mismatch: share=%x epoch=%d", rev.ShareRootID, rev.Epoch)
 	}
-	meta, err := share.OpenMeta[note.Meta](shareKey, shareID, rec.FileID, 4, rev.EncryptedMeta)
+	meta, err := syncformat.New().OpenShareMeta(shareKey, shareID, rec.FileID, 4, rev.EncryptedMeta)
 	if err != nil {
 		t.Fatalf("share.OpenMeta failed: %v", err)
 	}

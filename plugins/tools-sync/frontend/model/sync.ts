@@ -1,11 +1,10 @@
 import { ref, shallowRef, type Ref } from 'vue'
-import { getCurrentDate, runInBackground } from '@numen/ui'
+import { getCurrentDate } from '@numen/ui'
 import type { VaultsClient } from '../api/vaults'
 import { getRow, getSyncPercent, type VaultRow } from './vaultRow'
+import { createPoller, GLOBAL_TIMER, type Timer } from './polling'
 
 const DEFAULT_POLL_EVERY_MS = 10_000
-
-const ignore = (): void => undefined
 
 export type SyncPhase = 'hidden' | 'syncing' | 'synced' | 'waiting' | 'conflict' | 'paused'
 
@@ -19,13 +18,13 @@ export interface SyncState {
 
 export function createSyncState(
   client: Pick<VaultsClient, 'getStatus' | 'listVaults'>,
-  pollEveryMs: number = DEFAULT_POLL_EVERY_MS,
+  options: { readonly pollEveryMs?: number; readonly timer?: Timer } = {},
 ): SyncState {
+  const { pollEveryMs = DEFAULT_POLL_EVERY_MS, timer = GLOBAL_TIMER } = options
   const phase = ref<SyncPhase>('hidden')
   const percent = ref<number | null>(null)
   const rows = shallowRef<readonly VaultRow[]>([])
-  let timer: ReturnType<typeof setTimeout> | undefined
-  let isRunning = false
+  const poller = createPoller({ timer, delayMs: pollEveryMs, onFail: () => undefined })
 
   const clear = (): void => {
     percent.value = null
@@ -59,7 +58,7 @@ export function createSyncState(
 
   const poll = async (): Promise<void> => {
     await update()
-    if (isRunning) timer = setTimeout(() => runInBackground(poll(), ignore), pollEveryMs)
+    poller.runAgain(poll)
   }
 
   return {
@@ -67,14 +66,9 @@ export function createSyncState(
     percent,
     rows,
     start: () => {
-      isRunning = true
       phase.value = 'syncing'
-      runInBackground(poll(), ignore)
+      poller.start(poll, true)
     },
-    stop: () => {
-      isRunning = false
-      clearTimeout(timer)
-      timer = undefined
-    },
+    stop: poller.stop,
   }
 }

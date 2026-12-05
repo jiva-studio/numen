@@ -26,6 +26,7 @@ type SharesReader interface {
 type Deps struct {
 	Revisions ports.RevisionReader
 	Format    note.RevisionFormat
+	Metas     ports.Metas
 	Shares    SharesReader
 	Identity  ports.Identity
 	Chain     ports.Chain
@@ -115,7 +116,7 @@ func (u *ReadHead) openSharedMeta(ctx context.Context, id domain.VaultID, rev *n
 	if !isKnown {
 		return note.Meta{}, false, nil
 	}
-	meta, err := share.OpenMeta[note.Meta](key, root.ID, rev.FileID, rev.Epoch, rev.EncryptedMeta)
+	meta, err := u.deps.Metas.OpenShareMeta(key, root.ID, rev.FileID, rev.Epoch, rev.EncryptedMeta)
 	return meta, err == nil, nil
 }
 
@@ -127,6 +128,6 @@ func (u *ReadHead) openMeta(ctx context.Context, id domain.VaultID, keys []vault
 	if at < 0 {
 		return note.Meta{}, false, nil
 	}
-	meta, err := note.OpenMeta([32]byte(keys[at].Key), rev.VaultID, rev.FileID, rev.EncryptedMeta)
+	meta, err := u.deps.Metas.OpenVaultMeta([32]byte(keys[at].Key), rev.VaultID, rev.FileID, rev.EncryptedMeta)
 	return meta, err == nil, nil
 }

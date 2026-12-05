@@ -59,13 +59,13 @@ func NewPluginRoles(clock supervision.Clock, target string, dirs ...string) (*Pl
 	core := manifest.CoreClaims{SearchFunctions: searchquerydomain.ListFunctionNames(searchquerydomain.GetBuiltinCatalog())}
 	set := plugin.NewPluginSet(plugin.PluginSetDeps{Supervisors: sups, Values: values, Mode: mode, Core: core})
 	files := storage.New(errs.Report, set.GetVersion)
-	registry := plugin.NewRegistry(plugin.RegistryDeps{Set: set, Mode: mode, Supervisors: sups, Readers: readers, GetTools: toolbridge.ListKeptItems(files)})
+	requirements := plugin.NewRequirements()
+	registry := plugin.NewRegistry(plugin.RegistryDeps{Set: set, Mode: mode, Supervisors: sups, Readers: readers, GetTools: toolbridge.ListKeptItems(files), Requirements: requirements})
 	config := plugin.NewConfigPush(plugin.ConfigPushDeps{Set: set, Supervisors: sups, Report: errs.Report, Health: health})
 	processes := supervision.NewProcesses(sups, clock, errs.Report, services, files, config.GetProcessNice)
 	stopper := supervision.NewStopper(sups, processes, services, clock, errs.Report)
 	evictor := supervision.NewEvictor(stopper)
 	scan := plugin.NewScanGate()
-	requirements := plugin.NewRequirements()
 	activation := plugin.NewActivation(plugin.ActivationDeps{
 		Set: set, Enablement: registry, Scan: scan, Mode: mode, Supervisors: sups, Processes: processes, Failures: failures,
 		Config: config, Stopper: stopper, Clock: clock, Requirements: requirements,

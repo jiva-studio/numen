@@ -29,9 +29,10 @@ func NewListFolder(entries *GetFolderEntries, tabKinds windowport.TabKinds) *Lis
 
 // WithServing returns the use case that lists a file as absent only while isServed says its provider can fill it.
 // A file whose provider cannot is listed with no absent mark and no provider: nothing offers to fetch its bytes.
-func (u ListFolder) WithServing(isServed func(provider string) bool) *ListFolder {
-	u.isServed = isServed
-	return &u
+func (u *ListFolder) WithServing(isServed func(provider string) bool) *ListFolder {
+	copied := *u
+	copied.isServed = isServed
+	return &copied
 }
 
 func (u *ListFolder) Execute(ctx context.Context, v domain.Vault, path string) (FolderContents, error) {

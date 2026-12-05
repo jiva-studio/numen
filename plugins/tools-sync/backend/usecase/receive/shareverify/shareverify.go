@@ -10,6 +10,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/trust"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
 var errUnverified = errors.New("the change does not verify")
@@ -27,12 +28,13 @@ type Share struct {
 // Verifier verifies the changes of one share.
 type Verifier struct {
 	format note.ShareRevisionFormat
+	metas  ports.Metas
 	share  Share
 }
 
 // NewVerifier returns the verifier of the changes of the share.
-func NewVerifier(format note.ShareRevisionFormat, share Share) *Verifier {
-	return &Verifier{format: format, share: share}
+func NewVerifier(format note.ShareRevisionFormat, metas ports.Metas, share Share) *Verifier {
+	return &Verifier{format: format, metas: metas, share: share}
 }
 
 // Verify returns nil for a change an author the owner trusts signed for the vault, and an error wrapping
@@ -90,7 +92,7 @@ func (v *Verifier) OpenMeta(rev *note.Revision) (note.Meta, bool) {
 	if !isKnown {
 		return note.Meta{}, false
 	}
-	meta, err := domainshare.OpenMeta[note.Meta](key, v.share.RootID, rev.FileID, rev.Epoch, rev.EncryptedMeta)
+	meta, err := v.metas.OpenShareMeta(key, v.share.RootID, rev.FileID, rev.Epoch, rev.EncryptedMeta)
 	if err != nil || len(meta.Key) != len([32]byte{}) {
 		return note.Meta{}, false
 	}

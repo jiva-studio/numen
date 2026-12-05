@@ -169,7 +169,7 @@ func (u *AcceptInvitation) runFirstPass(ctx context.Context, id domain.VaultID) 
 func (u *AcceptInvitation) buildReceivedRecord(
 	ctx context.Context, o ports.OpenedInvitation, read ports.FollowedLog, seen map[string]vaultlink.SeenRevision,
 ) (vaultlink.ShareRecord, error) {
-	keys, err := read.Position.Keys.Encode()
+	keys, err := u.deps.Codec.EncodeKeys(read.Position.Keys)
 	if err != nil {
 		return vaultlink.ShareRecord{}, err
 	}

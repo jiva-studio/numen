@@ -27,6 +27,7 @@ type Registry struct {
 	sups     *supervision.Supervisors
 	readers  *contenttypes.Lookup
 	getTools func(pluginID string) []plugindomain.ContributionItem
+	requires *Requirements
 }
 
 // safeModeReader reports whether the host runs in safe mode.
@@ -36,16 +37,17 @@ type safeModeReader interface {
 
 // RegistryDeps are what a Registry answers from.
 type RegistryDeps struct {
-	Set         *PluginSet
-	Mode        safeModeReader
-	Supervisors *supervision.Supervisors
-	Readers     *contenttypes.Lookup
-	GetTools    func(pluginID string) []plugindomain.ContributionItem
+	Set          *PluginSet
+	Mode         safeModeReader
+	Supervisors  *supervision.Supervisors
+	Readers      *contenttypes.Lookup
+	GetTools     func(pluginID string) []plugindomain.ContributionItem
+	Requirements *Requirements
 }
 
 // NewRegistry creates the registry over the set of plugins.
 func NewRegistry(d RegistryDeps) *Registry {
-	return &Registry{set: d.Set, mode: d.Mode, sups: d.Supervisors, readers: d.Readers, getTools: d.GetTools}
+	return &Registry{set: d.Set, mode: d.Mode, sups: d.Supervisors, readers: d.Readers, getTools: d.GetTools, requires: d.Requirements}
 }
 
 // ListPlugins returns all discovered plugins registered with the host, in the order of their ids.
@@ -161,4 +163,11 @@ func (r *Registry) GetPluginSettingDeclarations(pluginID string) ([]manifest.Set
 func (r *Registry) IsEnabled(pluginID string) bool {
 	_, ok := r.GetPlugin(pluginID)
 	return ok
+}
+
+// CanServe reports whether the plugin is installed and enabled and holds every condition of the host that its backend
+// requires, so that a call to it starts its process. It starts nothing.
+func (r *Registry) CanServe(pluginID string) bool {
+	p, ok := r.GetPlugin(pluginID)
+	return ok && r.requires.GetUnmet(p.Manifest.Backend) == ""
 }

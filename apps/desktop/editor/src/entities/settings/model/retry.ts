@@ -2,7 +2,7 @@
  * Retry of a plugin whose last start failed.
  */
 import { formatError } from '@/shared/api/errors'
-import type { MessageWriter } from '@/shared/model/notices/messages'
+import { clearMessage, type MessageWriter } from '@/shared/model/notices/messages'
 import type { SettingsApi } from '../api/settings'
 
 /** Notice copy of a retry. */
@@ -27,7 +27,7 @@ interface RetryOptions {
 export function createPluginRetry(options: RetryOptions) {
   const { askPluginRetry, words, notify, refresh, getName } = options
   const retryPlugin = async (pluginId: string): Promise<void> => {
-    notify('')
+    clearMessage(notify)
     try {
       const answer = await askPluginRetry(pluginId)
       if (!answer.ok) notify(words.formatStopped(getName(pluginId), answer.error), 'warning')

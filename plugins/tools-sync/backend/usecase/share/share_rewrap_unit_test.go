@@ -13,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 )
 
 func TestRewrapFolder_PaginationFilteringBatchingConflictsAndErrors(t *testing.T) {
@@ -81,7 +82,7 @@ func TestRewrapFolder_PaginationFilteringBatchingConflictsAndErrors(t *testing.T
 		if !bytes.Equal(got.FileID, fileOK) || got.FileVersion != 4 || !bytes.Equal(got.ParentID, revOK.ID) || !bytes.Equal(got.ShareRootID, shareID) {
 			t.Errorf("got revision = %+v", got)
 		}
-		opened, err := domainshare.OpenMeta[note.Meta](shareKey, shareID, fileOK, 0, got.EncryptedMeta)
+		opened, err := syncformat.New().OpenShareMeta(shareKey, shareID, fileOK, 0, got.EncryptedMeta)
 		if err != nil || opened.Path != "sub/note.md" {
 			t.Errorf("opened share meta = (%+v, %v), want Path=sub/note.md", opened, err)
 		}

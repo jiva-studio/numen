@@ -1,6 +1,6 @@
-import { runInBackground } from '@numen/ui'
 import type { VaultFlagsHost } from '@numen/plugin-sdk'
 import type { VaultsClient } from '../api/vaults'
+import { createPoller, GLOBAL_TIMER, type Timer } from './polling'
 
 const SYNCED_FLAG = 'isSynced'
 const IDENTITY_FLAG = 'hasIdentity'
@@ -31,9 +31,14 @@ export function createSyncedFlags(deps: {
   readonly getVaultIds: () => readonly string[]
   readonly onIdentityChange: () => void
   readonly refreshEveryMs?: number
+  readonly timer?: Timer
 }): SyncedFlags {
-  let timer: ReturnType<typeof setInterval> | undefined
   let hasIdentity: boolean | undefined
+  const poller = createPoller({
+    timer: deps.timer ?? GLOBAL_TIMER,
+    delayMs: deps.refreshEveryMs ?? DEFAULT_REFRESH_EVERY_MS,
+    onFail: ignore,
+  })
 
   const readHasIdentity = async (): Promise<boolean> => {
     try {
@@ -62,18 +67,17 @@ export function createSyncedFlags(deps: {
     deps.onIdentityChange()
   }
 
+  const keep = async (): Promise<void> => {
+    try {
+      await refresh()
+    } finally {
+      poller.runAgain(keep)
+    }
+  }
+
   return {
     refresh,
-    start: () => {
-      runInBackground(refresh(), ignore)
-      timer = setInterval(
-        () => runInBackground(refresh(), ignore),
-        deps.refreshEveryMs ?? DEFAULT_REFRESH_EVERY_MS,
-      )
-    },
-    stop: () => {
-      clearInterval(timer)
-      timer = undefined
-    },
+    start: () => poller.start(keep, true),
+    stop: poller.stop,
   }
 }

@@ -114,7 +114,7 @@ describe('the isSynced flag of the vaults', () => {
 describe('the change of the identity of this device', () => {
   const noVaults: VaultsClient['listVaults'] = () => Promise.resolve({ vaults: [] })
 
-  it('is told once the first refresh knows whether the device has an identity', async () => {
+  it('calls onIdentityChange once the first refresh knows whether the device has an identity', async () => {
     const { synced, onIdentityChange } = setup(noVaults)
 
     await synced.refresh()
@@ -123,7 +123,7 @@ describe('the change of the identity of this device', () => {
     expect(onIdentityChange).toHaveBeenCalledTimes(1)
   })
 
-  it('is told when the identity is deleted, and again when one is made', async () => {
+  it('calls onIdentityChange when the identity is deleted, and again when one is made', async () => {
     let hasIdentity = true
     const { synced, onIdentityChange } = setup(noVaults, () => Promise.resolve(status(hasIdentity)))
     await synced.refresh()

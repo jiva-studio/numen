@@ -8,6 +8,7 @@ import { TabLinkIndicator } from '@/features/tab-linking'
 import { WelcomeScreen } from '@/pages/welcome'
 import { BootstrapFailure } from '@/features/app-start'
 import { getUserAgent } from './window/getUserAgent'
+import TabPane from './TabPane.vue'
 import type { WindowParts } from './window/createWindow'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -21,6 +22,7 @@ const { windowTabs, tabLinks } = tabs
 const { layout } = windowTabs.panes
 const { detachTab } = tabParts.moves
 const { getTabIcon } = tabParts.openTabs
+
 const { isReady: isLayoutReady } = tabParts.layout
 const { openCurrentVault } = tabParts
 const { commands, search } = palettes.palette
@@ -65,13 +67,7 @@ const { failure: bootstrapFailure, retry: retryBootstrap } = bootstrap
     </template>
 
     <template #tab="{ id }">
-      <component
-        :is="windowTabs.tabs.getTab(id)!.kind.pane"
-        v-if="windowTabs.tabs.getTab(id)"
-        :state="windowTabs.tabs.getTab(id)!.state"
-      />
-
-      <div v-else />
+      <TabPane :tab="windowTabs.tabs.getTab(id)" />
     </template>
 
     <template #silence>

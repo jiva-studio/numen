@@ -15,6 +15,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/receivetest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive/invitation"
@@ -320,11 +321,11 @@ func newInvitationHarness(t *testing.T, shareName string) *invitationHarness {
 	runs := shareRuns{host: host, notes: noteHost, shares: shares, opener: &receivetest.BlobOpener{}, records: records, format: revFmt}
 	deps := Deps{
 		Identity: ident, Host: host, Links: links, Statuses: statuses,
-		Invitations: invitation.NewReader(invitation.Deps{Identity: ident, Host: host, Links: links, Shares: shares, Box: box, ShareFormat: logFmt}),
+		Invitations: invitation.NewReader(invitation.Deps{Identity: ident, Host: host, Links: links, Shares: shares, Box: box, Codec: syncformat.New(), ShareFormat: logFmt}),
 		Pull: sharepull.NewPullShare(sharepull.Deps{
-			Shares: shares, ShareFormat: logFmt, RevisionFormat: revFmt, Crypto: crypto, Box: box, Identity: ident, Links: links, Records: records, Runs: runs,
+			Shares: shares, ShareFormat: logFmt, RevisionFormat: revFmt, Crypto: crypto, Box: box, Codec: syncformat.New(), Identity: ident, Links: links, Records: records, Runs: runs,
 		}),
-		Crypto: crypto, Folders: folders, Vaults: vaults, Locker: locker, Clock: clock,
+		Crypto: crypto, Folders: folders, Vaults: vaults, Locker: locker, Clock: clock, Codec: syncformat.New(),
 	}
 
 	return &invitationHarness{
@@ -381,7 +382,7 @@ func makeInvAddReaderEntry(t *testing.T, logFmt *receivetest.LogFormat, prev *do
 	var shareBody []byte
 	if name != "" {
 		var err error
-		shareBody, err = domainshare.SealBody(rand.Reader, epochKey, prev.ShareRootID, epoch, domainshare.Body{Name: name})
+		shareBody, err = syncformat.New().SealBody(rand.Reader, epochKey, prev.ShareRootID, epoch, domainshare.Body{Name: name})
 		if err != nil {
 			t.Fatal(err)
 		}

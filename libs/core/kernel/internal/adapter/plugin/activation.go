@@ -152,13 +152,6 @@ func (a *Activation) HasEndpoint(pluginID string) bool {
 	return ok
 }
 
-// CanServe reports whether the plugin is installed and enabled and holds every condition of the host that its backend
-// requires, so that a call to it starts its process. It starts nothing.
-func (a *Activation) CanServe(pluginID string) bool {
-	p, ok := a.set.getKnownPlugin(pluginID)
-	return ok && a.enablement.IsPluginEnabled(pluginID) && a.requires.GetUnmet(p.Manifest.Backend) == ""
-}
-
 // AcquireOwn takes an own lease of the holder on a plugin whose process runs under the token, for work the
 // plugin started on its own. It does not cancel a release of the process. ReleaseOwn returns the lease.
 func (a *Activation) AcquireOwn(pluginID, token string, holder plugindomain.Holder) bool {

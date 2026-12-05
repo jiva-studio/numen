@@ -18,7 +18,7 @@ func newAbsentExecution(reason plugindomain.UnavailableReason, cause error) *Plu
 	settings := absent.Settings{}
 	return &PluginExecution{
 		Runtime: pluginRuntime{
-			Activator: runtime, Serving: runtime, pluginRetrier: runtime, Listing: absent.PluginLister{}, Resolver: runtime,
+			Activator: runtime, pluginRetrier: runtime, Listing: absent.PluginLister{}, Resolver: runtime,
 			Manifests: pluginmanifest.Open(runtime, runtime, runtime), pluginEventEmitter: absent.Events{}, pluginBinding: runtime,
 			PluginFailures: runtime, ConfigWatcher: runtime, ClientLookup: transport.NewClientLookup(nil),
 		},

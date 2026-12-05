@@ -13,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/relay"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 )
 
 func TestListRequestsAndInvitations_SortingAndFiltering(t *testing.T) {
@@ -141,7 +142,7 @@ func TestApprove_ExecuteClaimValidationAndAddReader(t *testing.T) {
 		if err != nil {
 			t.Fatalf("scanner Open = %v", err)
 		}
-		decoded, err := domainshare.DecodeLinkMessage(plain)
+		decoded, err := syncformat.New().DecodeLinkMessage(plain)
 		if err != nil || decoded.Kind != domainshare.MessageApproved || decoded.Invitation != "invited-token" {
 			t.Fatalf("decoded message = (%+v, %v)", decoded, err)
 		}
@@ -327,7 +328,7 @@ func TestDeclineAndRevoke_Execute(t *testing.T) {
 		if err != nil {
 			t.Fatalf("scanner Open = %v", err)
 		}
-		decoded, err := domainshare.DecodeLinkMessage(plain)
+		decoded, err := syncformat.New().DecodeLinkMessage(plain)
 		if err != nil || decoded.Kind != domainshare.MessageDeclined || decoded.Invitation != "" {
 			t.Fatalf("decoded declined = (%+v, %v)", decoded, err)
 		}

@@ -23,8 +23,6 @@ import (
 
 const syncPlugin = "md.numen.tools.sync"
 
-// listWithAbsentFile lists the root of a vault that holds a note and a file the sync plugin keeps in the cloud, while
-// the plugin can fill files as isServed says.
 func listWithAbsentFile(t *testing.T, isServed func(provider string) bool) map[string]*v1.Entry {
 	t.Helper()
 	v := vaulttest.NewVault(t, map[string]string{"Some name.md": "# Some name\n"})
@@ -63,7 +61,7 @@ func listWithAbsentFile(t *testing.T, isServed func(provider string) bool) map[s
 	return got
 }
 
-func TestAFileKeptByAProviderThatCanServeIsListedAsAbsentWithItsProvider(t *testing.T) {
+func TestListFilesMarksAFileAbsentWhereItsProviderCanServe(t *testing.T) {
 	got := listWithAbsentFile(t, func(provider string) bool { return provider == syncPlugin })
 
 	entry := got["Numen Sync identity data.json"]
@@ -72,7 +70,7 @@ func TestAFileKeptByAProviderThatCanServeIsListedAsAbsentWithItsProvider(t *test
 	}
 }
 
-func TestAFileKeptByAProviderThatCannotServeIsListedWithNoAbsentMarkAndNoProvider(t *testing.T) {
+func TestListFilesDropsTheAbsentMarkWhereItsProviderCannotServe(t *testing.T) {
 	got := listWithAbsentFile(t, func(string) bool { return false })
 
 	entry := got["Numen Sync identity data.json"]
