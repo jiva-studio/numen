@@ -173,11 +173,11 @@ func (d Day) GetName(target time.Time) string {
 // The ratings are kept apart because a day of fifty failed answers differs
 // from a day of fifty successful ones, and both have the same total.
 type Tally struct {
-	Answered int `json:"answered"`
-	Again    int `json:"again"`
-	Hard     int `json:"hard"`
-	Good     int `json:"good"`
-	Easy     int `json:"easy"`
+	Answered int
+	Again    int
+	Hard     int
+	Good     int
+	Easy     int
 }
 
 // GetDayTallies is what was answered on each day, by the name of the day.
