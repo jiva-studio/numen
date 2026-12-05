@@ -29,7 +29,7 @@ const CHIP_TEXT: Record<ServiceStatus, string> = { up: 'Healthy', down: 'Unhealt
 export function formatUptime(percent: number | null): string {
   if (percent === null) return 'no data'
   if (percent >= 100) return '100%'
-  const hundredths = Math.floor(Math.round(percent * 1e6) / 1e4)
+  const hundredths = Math.min(9999, Math.floor(Math.round(percent * 1e6) / 1e4))
   return `${(hundredths / 100).toFixed(2)}%`
 }
 
@@ -52,6 +52,36 @@ export function getSummary(service: StatusService): { uptime: string; response: 
     uptime: formatUptime(service.uptime90),
     response: service.responseMs === null ? '' : ` · ${service.responseMs} ms`,
   }
+}
+
+function isNumberOrNull(value: unknown): boolean {
+  return value === null || typeof value === 'number'
+}
+
+function isStatusService(value: unknown): value is StatusService {
+  if (typeof value !== 'object' || value === null) return false
+  const service = value as Record<string, unknown>
+  return (
+    typeof service['name'] === 'string' &&
+    typeof service['status'] === 'string' &&
+    Object.hasOwn(CHIP_TEXT, service['status']) &&
+    isNumberOrNull(service['uptime90']) &&
+    isNumberOrNull(service['responseMs']) &&
+    Array.isArray(service['days']) &&
+    service['days'].every(isNumberOrNull)
+  )
+}
+
+/** Whether a parsed feed has the shape the cards read. */
+export function isStatusFeed(value: unknown): value is StatusFeed {
+  if (typeof value !== 'object' || value === null) return false
+  const feed = value as Record<string, unknown>
+  return (
+    typeof feed['updated'] === 'string' &&
+    !Number.isNaN(Date.parse(feed['updated'])) &&
+    Array.isArray(feed['services']) &&
+    feed['services'].every(isStatusService)
+  )
 }
 
 function setChip(card: Element, className: string, text: string): void {
@@ -89,7 +119,9 @@ function fillCard(card: Element, service: StatusService, updated: string): void 
 async function fetchFeed(url: string): Promise<StatusFeed | null> {
   try {
     const reply = await fetch(url, { cache: 'no-cache' })
-    return reply.ok ? ((await reply.json()) as StatusFeed) : null
+    if (!reply.ok) return null
+    const feed: unknown = await reply.json()
+    return isStatusFeed(feed) ? feed : null
   } catch {
     return null
   }

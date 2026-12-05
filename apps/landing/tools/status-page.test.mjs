@@ -3,10 +3,11 @@
  */
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { formatUptime, getBarState, getDayLabel, getSummary } from '../src/scripts/status.ts'
+import { formatUptime, getBarState, getDayLabel, getSummary, isStatusFeed } from '../src/scripts/status.ts'
 
 test('the uptime is floored to two decimals and reads 100% only at 100', () => {
   assert.equal(formatUptime(100), '100%')
+  assert.equal(formatUptime(99.9999999), '99.99%')
   assert.equal(formatUptime(99.9999), '99.99%')
   assert.equal(formatUptime(99.996), '99.99%')
   assert.equal(formatUptime(99.99), '99.99%')
@@ -33,4 +34,17 @@ test('the footer shows the uptime and the response time when there is one', () =
   const service = { group: 'Site', name: 'Forum', status: 'up', uptime90: 99.996, responseMs: 549, days: [] }
   assert.deepEqual(getSummary(service), { uptime: '99.99%', response: ' · 549 ms' })
   assert.deepEqual(getSummary({ ...service, responseMs: null }), { uptime: '99.99%', response: '' })
+})
+
+test('a feed the cards cannot read is rejected', () => {
+  const service = { group: 'Site', name: 'Sync', status: 'down', uptime90: 93.1, responseMs: null, days: [null, 100, 58.3] }
+  const feed = { updated: '2026-03-10T00:30:00.000Z', services: [service] }
+  assert.equal(isStatusFeed(feed), true)
+  assert.equal(isStatusFeed({ updated: feed.updated }), false)
+  assert.equal(isStatusFeed({ ...feed, updated: 'yesterday' }), false)
+  assert.equal(isStatusFeed({ ...feed, services: [{ ...service, status: 'degraded' }] }), false)
+  assert.equal(isStatusFeed({ ...feed, services: [{ ...service, status: 'toString' }] }), false)
+  assert.equal(isStatusFeed({ ...feed, services: [{ ...service, days: ['100'] }] }), false)
+  assert.equal(isStatusFeed({ ...feed, services: [{ ...service, uptime90: '93.1' }] }), false)
+  assert.equal(isStatusFeed(null), false)
 })
