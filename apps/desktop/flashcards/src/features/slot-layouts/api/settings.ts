@@ -18,7 +18,6 @@ const isSlotLayout = (value: unknown): value is SlotLayout =>
   !Array.isArray(value) &&
   Object.values(value).every((list) => Array.isArray(list) && list.every(isLayoutEntry))
 
-/** The layout a stored value holds, or undefined when the value is no layout: a slot whose list has an entry without a string id. */
 function readLayout(valueJson: string | undefined): SlotLayout | undefined {
   if (!valueJson) return undefined
   try {
