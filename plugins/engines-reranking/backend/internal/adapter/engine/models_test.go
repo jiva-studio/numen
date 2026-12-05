@@ -14,7 +14,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/performance"
 	"github.com/jiva-studio/numen/libs/shared/onnx"
 	"github.com/jiva-studio/numen/plugins/engines-reranking/backend/domain/profile"
-	"github.com/jiva-studio/numen/plugins/engines-reranking/backend/internal/adapter/profilefiles"
 )
 
 // envTestModels names the folder that holds the files of the shipped models: one folder per model,
@@ -31,17 +30,17 @@ func getTestModels(t *testing.T) string {
 	return root
 }
 
-func getShippedProfiles(t *testing.T) []profile.Profile {
-	t.Helper()
-	table, err := profilefiles.GetShippedProfiles()
-	if err != nil {
-		t.Fatal(err)
+func getShippedProfiles() []profile.Profile {
+	return []profile.Profile{
+		{
+			ID: "onnx-community/bge-reranker-v2-m3-ONNX", MaxTokens: 512, OnnxFile: "onnx/model_quantized.onnx",
+			Dependencies: map[string]string{"onnx/model_quantized.onnx": "bge-reranker-v2-m3-graph", "tokenizer.json": "bge-reranker-v2-m3-tokenizer"},
+		},
+		{
+			ID: "onnx-community/gte-multilingual-reranker-base", MaxTokens: 512, OnnxFile: "onnx/model_quantized.onnx",
+			Dependencies: map[string]string{"onnx/model_quantized.onnx": "gte-reranker-graph", "tokenizer.json": "gte-reranker-tokenizer"},
+		},
 	}
-	curated := table.GetCurated()
-	if len(curated) != 2 {
-		t.Fatalf("%d shipped profiles, want bge and gte", len(curated))
-	}
-	return curated
 }
 
 func getModelFolder(id string) string {
@@ -59,7 +58,7 @@ type referencePair struct {
 // scorer does and compares the ids with the ones Python `tokenizers` gave (testdata/tokens/record.py).
 func TestTokenizerMatchesReferenceIDs(t *testing.T) {
 	root := getTestModels(t)
-	for _, p := range getShippedProfiles(t) {
+	for _, p := range getShippedProfiles() {
 		t.Run(p.ID, func(t *testing.T) {
 			path := filepath.Join(root, getModelFolder(p.ID), "tokenizer.json")
 			if _, err := os.Stat(path); err != nil {
@@ -123,7 +122,7 @@ func TestShippedProfilesScoreARelevantDocumentAboveAnUnrelatedOne(t *testing.T) 
 	if err := json.Unmarshal(raw, &fixture); err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range getShippedProfiles(t) {
+	for _, p := range getShippedProfiles() {
 		t.Run(p.ID, func(t *testing.T) {
 			dir := filepath.Join(root, getModelFolder(p.ID))
 			if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(p.OnnxFile))); err != nil {

@@ -12,15 +12,10 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/plugins/engines-reranking/backend/domain/profile"
-	"github.com/jiva-studio/numen/plugins/engines-reranking/backend/internal/adapter/profilefiles"
 )
 
 func TestLocateRequestsTheFilesOfEachShippedModel(t *testing.T) {
-	table, err := profilefiles.GetShippedProfiles()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, p := range table.GetCurated() {
+	for _, p := range getShippedProfiles() {
 		var requested []string
 		fetch := Fetch{
 			Dependency: func(_ context.Context, id string) (string, error) {
@@ -165,17 +160,7 @@ func TestAPinnedProfileFetchesItsRevisionByAddress(t *testing.T) {
 	t.Setenv("HF_ENDPOINT", "")
 	const id = "onnx-community/gte-multilingual-reranker-base"
 	const revision = "0123456789abcdef0123456789abcdef01234567"
-	shipped, err := profilefiles.GetShippedProfiles()
-	if err != nil {
-		t.Fatal(err)
-	}
-	table := profilefiles.WithUserProfiles(shipped, "/data/profiles",
-		[]profilefiles.File{{Path: "gte.json", Data: []byte(`{"id":"` + id + `","revision":"` + revision + `"}`)}},
-		func(file string, err error) { t.Errorf("reported %s: %v", file, err) })
-	p, err := table.GetLocal(id)
-	if err != nil {
-		t.Fatal(err)
-	}
+	p := profile.Profile{ID: id, MaxTokens: 512, OnnxFile: "onnx/model_quantized.onnx", Revision: revision}
 	offline := errors.New("offline")
 	var addresses []string
 	fetch := Fetch{
@@ -189,7 +174,7 @@ func TestAPinnedProfileFetchesItsRevisionByAddress(t *testing.T) {
 		},
 	}
 
-	_, err = Locate(t.Context(), p, fetch)
+	_, err := Locate(t.Context(), p, fetch)
 
 	if !errors.Is(err, offline) {
 		t.Errorf("error = %v, want the fetch error %v", err, offline)

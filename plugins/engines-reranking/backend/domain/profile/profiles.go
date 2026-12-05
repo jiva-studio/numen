@@ -15,8 +15,8 @@ type Profiles struct {
 	userHome string
 }
 
-// Given tells which of the pins of a profile a file of the person names.
-type Given struct {
+// PinFlags tells which of the pins of a profile a file of the person names.
+type PinFlags struct {
 	Dependencies bool
 	SHA256       bool
 	Revision     bool
@@ -58,7 +58,7 @@ func (t *Profiles) WithFolder(dir string) *Profiles {
 // DropStalePins clears the pins of p that no longer fit the files it names, after a file of the person
 // changed the profile base into p: the revision and the sums of a file that is not the one of base,
 // and the dependencies that a changed pin or file makes out of date. A pin the file names itself stays.
-func DropStalePins(p *Profile, base Profile, given Given) {
+func DropStalePins(p *Profile, base Profile, given PinFlags) {
 	if !given.Dependencies && (given.SHA256 || given.Revision) {
 		p.Dependencies = nil
 	}

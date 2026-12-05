@@ -134,7 +134,7 @@ func mergeEntry(table *profile.Profiles, entry json.RawMessage) (profile.Profile
 	p := profile.Profile(stored)
 	if base.ID != "" {
 		p.ID = base.ID
-		profile.DropStalePins(&p, base, profile.Given{
+		profile.DropStalePins(&p, base, profile.PinFlags{
 			Dependencies: bytes.Contains(entry, []byte(`"dependencies"`)),
 			SHA256:       bytes.Contains(entry, []byte(`"sha256"`)),
 			Revision:     bytes.Contains(entry, []byte(`"revision"`)),
