@@ -2,6 +2,7 @@
 /**
  * The dialog that restores an identity from two sheets of a recovery kit by their QR codes. One camera session
  * reads the first sheet and then the second, which starts the restore. It has no field and only Cancel as a button.
+ * A camera that does not open says why in its frame, and the dialog stays.
  */
 import { computed } from 'vue'
 import { Button, QrScanner, StageList, type ScannerCamera } from '@numen/ui'
@@ -21,7 +22,6 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'scanned', text: string): void
-  (e: 'unavailable'): void
   (e: 'cancel'): void
 }>()
 
@@ -46,7 +46,6 @@ const scannerWords = {
       :words="scannerWords"
       v-bind="camera === undefined ? {} : { camera }"
       @scanned="emit('scanned', $event)"
-      @unavailable="emit('unavailable')"
     />
     <StageList :stages="stages" />
     <p

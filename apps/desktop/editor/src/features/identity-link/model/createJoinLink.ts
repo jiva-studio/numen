@@ -16,8 +16,8 @@ export interface JoinLinkOptions {
 
 /**
  * The link of a new device to the identity, as the dialog of a new device draws it: the camera scans the
- * QR code of a device that has the account, and a machine without a camera pastes its link instead. It starts
- * when it is created and `dispose` cancels the link.
+ * QR code of a device that has the account, and the person who chooses to paste its link pastes it instead. It
+ * starts when it is created and `dispose` cancels the link.
  */
 export function createJoinLink(options: JoinLinkOptions) {
   const session = createLinkSession(options.getCalls, 'joiner', options.stallMs)
@@ -46,7 +46,7 @@ export function createJoinLink(options: JoinLinkOptions) {
     hasInput: view.value === 'scan' && text.value !== '',
     isPasting: isPasting.value,
     extra:
-      view.value === 'scan' && scan.phase.value === 'camera'
+      view.value === 'scan' && !isPasting.value
         ? {
             label: isRetrying.value ? words.linkTryAgain : words.linkPasteInstead,
             isDisabled: session.isBusy.value,
@@ -87,7 +87,6 @@ export function createJoinLink(options: JoinLinkOptions) {
     submit: actions.submit,
     decline: actions.decline,
     scan: actions.scan,
-    setUnavailable: scan.setUnavailable,
     dispose,
   }
 }
