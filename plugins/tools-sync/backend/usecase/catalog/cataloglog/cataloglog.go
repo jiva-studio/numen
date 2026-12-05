@@ -100,4 +100,3 @@ func (l *Log) OpenBody(ctx context.Context, entry *vaultlink.CatalogEntry) (vaul
 	}
 	return vaultlink.ParseCatalogBody(plain)
 }
-

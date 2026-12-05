@@ -549,7 +549,7 @@ func TestReadInvitation_HandlesFindReceivedLinkAndFollowErrors(t *testing.T) {
 	t.Run("shorter server owner chain is refused", func(t *testing.T) {
 		h := newInvitationHarness(t, "Recipes")
 		// Extend owner chain in invitation while server returns the shorter original chain.
-		secondDev := receivetest.NewPerson(t).device
+		secondDev := receivetest.NewPerson(t).Device
 		at := time.Date(2026, time.November, 24, 13, 0, 0, 0, time.UTC)
 		longerChain, err := h.owner.Chain.AppendDevice(h.owner.Device, secondDev.Public(), "tablet", at)
 		if err != nil {

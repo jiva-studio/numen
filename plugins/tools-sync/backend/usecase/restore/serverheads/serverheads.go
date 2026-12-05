@@ -15,7 +15,8 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
-var errEpochMoved = errors.New("the sync server announced another restore while its notes were read")
+// ErrEpochMoved means the server announced another restore while the pages of a vault were read.
+var ErrEpochMoved = errors.New("the sync server announced another restore while its notes were read")
 
 // Deps are what reading the heads needs.
 type Deps struct {
@@ -48,7 +49,7 @@ func (r *Reader) Read(ctx context.Context, vault transfer.Vault) (domain.ServerH
 		if isFirst {
 			found.EpochID = page.RestoreEpochID
 		} else if !bytes.Equal(found.EpochID, page.RestoreEpochID) {
-			return domain.ServerHeads{}, errEpochMoved
+			return domain.ServerHeads{}, ErrEpochMoved
 		}
 		addHeads(found, vault, authors, page.Changes, r.deps.RevisionFormat)
 		if err := r.deps.RevisionFormat.CheckPage(pages, since, page.NextSeq, page.HasMore); err != nil {

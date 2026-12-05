@@ -673,8 +673,8 @@ func TestRecoverVault_MultiEpochKeysPaginationAndEpochChecks(t *testing.T) {
 		}
 
 		err := NewRecoverVault(f.deps()).Execute(t.Context(), "v1")
-		if !errors.Is(err, errEpochMoved) {
-			t.Fatalf("err = %v, want errEpochMoved", err)
+		if !errors.Is(err, serverheads.ErrEpochMoved) {
+			t.Fatalf("err = %v, want ErrEpochMoved", err)
 		}
 	})
 
