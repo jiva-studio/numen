@@ -12,8 +12,6 @@ func getMetadataAddresses() []netip.Addr {
 	return []netip.Addr{netip.MustParseAddr("100.100.100.200"), netip.MustParseAddr("fd00:ec2::254")}
 }
 
-// readHost returns the host without brackets, trailing dot and case, and the address it holds with no zone and no
-// IPv4-mapped form; ok is false for a name.
 func readHost(host string) (name string, ip netip.Addr, ok bool) {
 	name = strings.TrimSuffix(strings.ToLower(strings.Trim(host, "[]")), ".")
 	ip, err := netip.ParseAddr(name)
