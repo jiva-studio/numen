@@ -3,7 +3,6 @@ package review
 import (
 	"math"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 

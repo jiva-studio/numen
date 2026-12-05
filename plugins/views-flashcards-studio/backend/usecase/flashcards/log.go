@@ -21,7 +21,7 @@ import (
 type Log struct {
 	Stores  ports.LogStores
 	Entropy ports.Entropy
-	Format  ports.ReviewFormat
+	Format  ports.AnswerFormat
 }
 
 // ReviewLog is what a vault's log came to.
@@ -149,7 +149,7 @@ func (u Log) Open(_ context.Context, v domain.Vault, now time.Time) (*LogWriter,
 type LogWriter struct {
 	mu      sync.Mutex
 	store   ports.LogStore
-	format  ports.ReviewFormat
+	format  ports.AnswerFormat
 	run     string
 	stopped error
 }

@@ -702,11 +702,11 @@ func TestCountReviewsInternalsAndErrors(t *testing.T) {
 		t.Fatalf("expected non-nil empty slice from getUncountedAnswers, got %#v", gotEmpty)
 	}
 
-	raw1, err := review.Write(a1)
+	raw1, err := reviewjson.Codec{}.WriteAnswer(a1)
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw2, err := review.Write(a2)
+	raw2, err := reviewjson.Codec{}.WriteAnswer(a2)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -813,7 +813,7 @@ func TestCountReviewsInternalsAndErrors(t *testing.T) {
 	// plus an Easy answer that moves c1 into review and a second answer on it, so Retained is non-empty.
 	aEasy := a1
 	aEasy.Rating = review.Easy
-	rawEasy, err := review.Write(aEasy)
+	rawEasy, err := reviewjson.Codec{}.WriteAnswer(aEasy)
 	if err != nil {
 		t.Fatal(err)
 	}
