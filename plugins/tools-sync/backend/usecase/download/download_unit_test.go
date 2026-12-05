@@ -1622,7 +1622,6 @@ func TestStageStream_OpenStreamAndHeaderHashErrors(t *testing.T) {
 	})
 
 	t.Run("full_body_cannot_open_returns_integrity_and_discards", func(t *testing.T) {
-		h := newUnitHarness()
 		wantLen := uint64(note.BigFileLimit + 1)
 		// Use a reader that reports wantLen bytes read and EOF via byteCounter directly in stageBody.
 		body := &byteCounter{source: &fakeReadCloser{}, count: int64(wantLen), want: int64(wantLen), isEnded: true}

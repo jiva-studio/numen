@@ -7,7 +7,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/blobseal"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/dropdownload"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchprogress"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/listdownloads"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/downloadwire"
