@@ -185,3 +185,106 @@ func TestALazyLineContinuesOnlyAParagraphAtTheStartOfAListItemBlock(t *testing.T
 		})
 	}
 }
+
+func checkLinksOutsideFences(t *testing.T, bodies map[string]string) {
+	t.Helper()
+	// The links named Hidden stand inside a fenced code block and the links named Shown
+	// outside one, as cmark 0.31.2 reads each body.
+	for name, body := range bodies {
+		t.Run(name, func(t *testing.T) {
+			var want, got []string
+			for _, l := range getBodyLinks([]byte(body)) {
+				got = append(got, l.Target.Value)
+			}
+			for _, part := range strings.Split(body, "[[Shown")[1:] {
+				suffix, _, _ := strings.Cut(part, "]]")
+				want = append(want, "Shown"+suffix)
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("%q: links %v, want %v as cmark 0.31.2 reads the fences", body, got, want)
+			}
+		})
+	}
+}
+
+func TestAFenceOfAListItemClosesWhenTheItemCloses(t *testing.T) {
+	checkLinksOutsideFences(t, map[string]string{
+		"paragraph after a blank line":  "- item\n\n  ```\n  code\n\nAfter [[Shown]]\n",
+		"tildes after a blank line":     "- item\n\n  ~~~\n  code\n\nAfter [[Shown]]\n",
+		"paragraph":                     "- item\n  ```\n  [[Hidden]]\nAfter [[Shown]]\n",
+		"next item":                     "- item\n  ```\n  [[Hidden]]\n- next [[Shown]]\n",
+		"heading":                       "- item\n  ```\n  [[Hidden]]\n# After [[Shown]]\n",
+		"outer item paragraph":          "- outer\n  - inner\n\n    ```\n    [[Hidden]]\n  [[Shown]]\n",
+		"fence marker of the parent":    "- item\n  ```\n  [[Hidden]]\n```\n[[Hidden2]]\n",
+		"blank line inside":             "- item\n  ```\n  [[Hidden]]\n\n  [[Hidden2]]\n  ```\n[[Shown]]\n",
+		"ordered item":                  "1. item\n   ~~~\n   [[Hidden]]\n[[Shown]]\n",
+		"item that starts with a quote": "- > quote\n  ```\n  [[Hidden]]\n[[Shown]]\n",
+		"tab indented":                  "- item\n\t```\n\t[[Hidden]]\n[[Shown]]\n",
+	})
+}
+
+func TestAListItemFirstLineOpensAFenceOrAThematicBreak(t *testing.T) {
+	checkLinksOutsideFences(t, map[string]string{
+		"backticks":                      "- ```\n  [[Hidden]]\n  ```\n[[Shown]]\n",
+		"tildes":                         "- ~~~\n  [[Hidden]]\n  ~~~\n[[Shown]]\n",
+		"info string":                    "- ```go\n  [[Hidden]]\n  ```\n[[Shown]]\n",
+		"ordered item":                   "1. ```\n   [[Hidden]]\n   ```\n[[Shown]]\n",
+		"nested item":                    "- - ```\n    [[Hidden]]\n    ```\n  [[Shown]]\n",
+		"four spaces after the marker":   "-    ```\n     [[Hidden]]\n     ```\n[[Shown]]\n",
+		"five spaces after the marker":   "-     ```\n  [[Shown]]\n",
+		"unclosed":                       "- ```\n  [[Hidden]]\n[[Shown]]\n",
+		"blank line inside":              "- ```\n  [[Hidden]]\n\n  [[Hidden2]]\n  ```\n  [[Shown]]\n",
+		"backtick in the info string":    "- ``` a`b\n  [[Shown]]\n",
+		"dashed break":                   "- - -\n    ```\n[[Shown]]\n",
+		"dashed break, indented code":    "- - -\n    ```\n    [[Shown]]\n",
+		"starred break":                  "* * *\n    ```\n    [[Shown]]\n",
+		"spaced break":                   "-  -  -  -\n    ```\n    [[Shown]]\n",
+		"break in an item":               "- * * *\n      ```\n      [[Shown]]\n",
+		"fence after a break in an item": "- * * *\n  ```\n  [[Hidden]]\n",
+		"two dashes":                     "- -\n    ```\n    [[Hidden]]\n",
+	})
+}
+
+func TestAnUnindentedLineAfterAListItemHTMLBlockClosesTheItem(t *testing.T) {
+	checkLinksOutsideFences(t, map[string]string{
+		"comment, link after a blank line":   "- <!--\n  comment\n  -->\nOutside paragraph\n\n    ```\n\n[[Shown]]\n",
+		"comment":                            "- <!--\n  comment\n  -->\nOutside paragraph\n\n    ```\n    [[Shown]]\n",
+		"comment closed on the next line":    "- <!--\n  -->\nOutside paragraph\n\n    ```\n    [[Shown]]\n",
+		"comment in a later block":           "- a\n\n  <!--\n  comment\n  -->\nOutside paragraph\n\n    ```\n    [[Shown]]\n",
+		"pre":                                "- <pre>\n  text\n  </pre>\nOutside paragraph\n\n    ```\n    [[Shown]]\n",
+		"script":                             "- <script>\n  text\n  </script>\nOutside paragraph\n\n    ```\n    [[Shown]]\n",
+		"processing instruction":             "- <?php\n  text\n  ?>\nOutside paragraph\n\n    ```\n    [[Shown]]\n",
+		"declaration":                        "- <!DOCTYPE\n  html>\nOutside paragraph\n\n    ```\n    [[Shown]]\n",
+		"CDATA":                              "- <![CDATA[\n  text\n  ]]>\nOutside paragraph\n\n    ```\n    [[Shown]]\n",
+		"div":                                "- <div>\n  text\nOutside paragraph\n\n    ```\n    [[Shown]]\n",
+		"span":                               "- <span>\n  text\nOutside paragraph\n\n    ```\n    [[Shown]]\n",
+		"paragraph after a one-line comment": "- <!-- c -->\n  text\nOutside paragraph\n\n    ```\n    [[Hidden]]\n",
+		"paragraph after a comment":          "- <!--\n  -->\n  text\nOutside paragraph\n\n    ```\n    [[Hidden]]\n",
+		"paragraph after a div":              "- <div>\n  text\n\n  para\nOutside paragraph\n\n    ```\n    [[Hidden]]\n",
+	})
+}
+
+func TestAFenceInsideABlockQuoteClosesWhenTheQuoteCloses(t *testing.T) {
+	checkLinksOutsideFences(t, map[string]string{
+		"fence":                         "> ```\n> [[Hidden]]\n> ```\n[[Shown]]\n",
+		"tildes":                        "> ~~~\n> [[Hidden]]\n> ~~~\n> [[Shown]]\n",
+		"no space after the marker":     ">```\n>[[Hidden]]\n>```\n[[Shown]]\n",
+		"tab after the marker":          ">\t```\n>\t[[Hidden]]\n>\t```\n[[Shown]]\n",
+		"indented marker":               "   > ```\n   > [[Hidden]]\n   > ```\n[[Shown]]\n",
+		"after a quote paragraph":       "> text\n> ```\n> [[Hidden]]\n> ```\n> [[Shown]]\n",
+		"nested quote":                  "> > ```\n> > [[Hidden]]\n> > ```\n> [[Shown]]\n",
+		"three quotes deep":             "> > > ```\n> > > [[Hidden]]\n> > > ```\n[[Shown]]\n",
+		"unclosed, quote ends":          "> ```\n> [[Hidden]]\n[[Shown]]\n",
+		"unclosed, blank line":          "> ```\n> [[Hidden]]\n\n[[Shown]]\n",
+		"unclosed, inner quote ends":    "> > ```\n> > [[Hidden]]\n> [[Shown]]\n",
+		"fence marker of the parent":    "> ```\n> [[Hidden]]\n```\n[[Hidden2]]\n",
+		"four spaces after the marker":  ">     ```\n>     [[Shown]]\n",
+		"list item in a quote":          "> - item\n>   ```\n>   [[Hidden]]\n>   ```\n> [[Shown]]\n",
+		"item first line in a quote":    "> - ```\n>   [[Hidden]]\n>   ```\n> [[Shown]]\n",
+		"item in a quote ends":          "> - item\n>   ```\n>   [[Hidden]]\n> [[Shown]]\n",
+		"item in a quote, blank line":   "> - item\n>\n>   ```\n>   [[Hidden]]\n>\n>   [[Hidden2]]\n> [[Shown]]\n",
+		"quote in an item":              "- > ```\n  > [[Hidden]]\n  > ```\n  [[Shown]]\n",
+		"quote in an item ends":         "- > ```\n  > [[Hidden]]\n[[Shown]]\n",
+		"quote in an item, lazy marker": "- > ```\n> [[Shown]]\n",
+	})
+}
