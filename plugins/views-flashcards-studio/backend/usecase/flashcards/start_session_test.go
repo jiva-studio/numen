@@ -7,6 +7,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	machineclock "github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/clock"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/reviewjson"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/flashcards"
 )
@@ -18,7 +19,7 @@ func (unopenableStores) Open(domain.Vault) (ports.LogStore, error) { return nil,
 func TestStartingASessionOpensTheRunItsAnswersGoTo(t *testing.T) {
 	s := openVault(t, getVault())
 	runs := flashcards.NewRunRegistry()
-	log := &flashcards.Log{Stores: s.logs, Entropy: machineclock.Entropy{}}
+	log := &flashcards.Log{Stores: s.logs, Entropy: machineclock.Entropy{}, Format: reviewjson.Codec{}}
 	start := flashcards.NewStartSession(s.session(getToday()), log, runs, newFakeClock(time.Unix(1700000000, 0)))
 
 	started, err := start.Execute(t.Context(), s.vault, flashcards.Scope{})
@@ -37,7 +38,7 @@ func TestStartingASessionOpensTheRunItsAnswersGoTo(t *testing.T) {
 func TestASessionThatCannotBeBuiltOpensNoRun(t *testing.T) {
 	s := openVault(t, getVault())
 	runs := flashcards.NewRunRegistry()
-	log := &flashcards.Log{Stores: s.logs, Entropy: machineclock.Entropy{}}
+	log := &flashcards.Log{Stores: s.logs, Entropy: machineclock.Entropy{}, Format: reviewjson.Codec{}}
 	start := flashcards.NewStartSession(s.session(getToday()), log, runs, newFakeClock(time.Unix(1700000000, 0)))
 
 	_, err := start.Execute(t.Context(), s.vault, flashcards.Scope{IsNamed: true, Deck: "decks/Words.md"})
@@ -52,7 +53,7 @@ func TestASessionThatCannotBeBuiltOpensNoRun(t *testing.T) {
 
 func TestASessionWhoseRunCannotBeOpenedFails(t *testing.T) {
 	s := openVault(t, getVault())
-	log := &flashcards.Log{Stores: unopenableStores{}, Entropy: machineclock.Entropy{}}
+	log := &flashcards.Log{Stores: unopenableStores{}, Entropy: machineclock.Entropy{}, Format: reviewjson.Codec{}}
 	start := flashcards.NewStartSession(s.session(getToday()), log, flashcards.NewRunRegistry(), newFakeClock(time.Unix(1700000000, 0)))
 
 	started, err := start.Execute(t.Context(), s.vault, flashcards.Scope{})
