@@ -198,6 +198,39 @@ const changePlanTo = async (wrapper: VueWrapper, size: string) => {
   await answerSwitch(`Switch to ${size} monthly`)
 }
 
+const ENDED = createResponse({ phase: 'deleted' })
+
+const findLink = (wrapper: VueWrapper, text: string) =>
+  wrapper.findAll('.sync-start__link').find((one) => one.text() === text)
+
+const getLinkNames = (wrapper: VueWrapper): string[] =>
+  wrapper.findAll('.sync-start__link').map((one) => one.text())
+
+const findDialog = (name: string) =>
+  Array.from(document.body.querySelectorAll<HTMLElement>('[role="dialog"]')).find(
+    (one) => one.querySelector('h2')?.textContent === name,
+  )
+
+const clickIn = async (root: ParentNode | undefined, name: string) => {
+  Array.from(root?.querySelectorAll<HTMLButtonElement>('button') ?? [])
+    .find((one) => (one.getAttribute('aria-label') ?? one.textContent.trim()).startsWith(name))
+    ?.click()
+  await flushPromises()
+}
+
+const openBuyDialog = async (wrapper: VueWrapper) => {
+  await findLink(wrapper, 'Choose a plan')?.trigger('click')
+  await flushPromises()
+  return findDialog('Choose a plan')
+}
+
+const subscribeTo = async (wrapper: VueWrapper, size: string, period = 'Monthly') => {
+  const dialog = await openBuyDialog(wrapper)
+  await clickIn(dialog, period)
+  await clickIn(dialog, size)
+  await clickIn(dialog, 'Subscribe')
+}
+
 describe('SubscriptionCard', () => {
   it('shows the title Numen Sync', async () => {
     const { wrapper } = await render(createResponse())
@@ -205,15 +238,16 @@ describe('SubscriptionCard', () => {
     expect(wrapper.text()).toContain('Numen Sync')
   })
 
-  it('offers the plans to choose and shows no badge when there is no subscription', async () => {
+  it('says what Numen Sync does with two links and no badge when there has been no subscription', async () => {
     const { wrapper } = await render(createResponse({ phase: 'none' }))
 
     expect(wrapper.find('.subscription__badge').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('No subscription')
-    expect(wrapper.text()).toContain(
-      'Sync your vaults between your devices. Pick the storage you need, change it any time.',
-    )
-    expect(findChoose(wrapper)).toBeDefined()
+    expect(wrapper.get('.empty-block__title').text()).toBe('Sync your vaults between your devices')
+    expect(wrapper.text()).toContain('Pick the storage you need, change it any time.')
+    expect(getLinkNames(wrapper)).toStrictEqual(['Choose a plan', 'I have a key'])
+    expect(findChoose(wrapper)).toBeUndefined()
+    expect(wrapper.find('form.subscription__key').exists()).toBe(false)
   })
 
   it('has no badge and says until when the active subscription is paid', async () => {
@@ -285,7 +319,7 @@ describe('SubscriptionCard', () => {
     expect(wrapper.text()).toContain(
       'Sync your vaults between your devices. Notes and files are encrypted on your devices before they leave them. Create an identity in the card above to start.',
     )
-    expect(wrapper.get('.subscription__badge').text()).toBe('Needs an identity')
+    expect(wrapper.find('.subscription__badge').exists()).toBe(false)
     expect(wrapper.get('.empty-block__title').text()).toBe('No identity on this device')
     expect(findChoose(wrapper)).toBeUndefined()
   })
@@ -328,8 +362,54 @@ describe('SubscriptionCard', () => {
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
   })
 
-  it('opens the payment page in the browser and waits when the person buys', async () => {
+  it('opens the payment page of the plan subscribed to in Choose a plan and waits', async () => {
     const { wrapper, client, openExternal } = await render(createResponse({ phase: 'none' }))
+
+    await subscribeTo(wrapper, '100 GB')
+
+    expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('plus')
+    expect(openExternal).toHaveBeenCalledExactlyOnceWith(CHECKOUT_URL)
+    expect(findDialog('Choose a plan')).toBeUndefined()
+    expect(wrapper.get('[role="status"]').text()).toBe(
+      'Finish the payment in your browser. This card updates by itself.',
+    )
+    expect(wrapper.text()).toContain('Pick the storage you need')
+    expect(getLinkNames(wrapper)).toStrictEqual(['Choose a plan', 'I have a key'])
+    expect(getContent(wrapper).attributes('inert')).toBeDefined()
+  })
+
+  it('buys the yearly plan of the tile picked in Choose a plan', async () => {
+    const { wrapper, client } = await render(createResponse({ phase: 'none' }))
+
+    await subscribeTo(wrapper, '250 GB', 'Yearly')
+
+    expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('pro-yearly')
+  })
+
+  it('buys nothing when Choose a plan is closed', async () => {
+    const { wrapper, client } = await render(createResponse({ phase: 'none' }))
+
+    await clickIn(await openBuyDialog(wrapper), 'Close')
+
+    expect(findDialog('Choose a plan')).toBeUndefined()
+    expect(client.createCheckout).not.toHaveBeenCalled()
+    expect(wrapper.find('[role="status"]').exists()).toBe(false)
+  })
+
+  it('gives the links back and stops waiting when the person cancels', async () => {
+    const { wrapper } = await render(createResponse({ phase: 'none' }))
+    await subscribeTo(wrapper, '100 GB')
+
+    await findCancel(wrapper)?.trigger('click')
+
+    expect(wrapper.find('[role="status"]').exists()).toBe(false)
+    expect(findCancel(wrapper)).toBeUndefined()
+    expect(getContent(wrapper).attributes('inert')).toBeUndefined()
+    expect(getLinkNames(wrapper)).toStrictEqual(['Choose a plan', 'I have a key'])
+  })
+
+  it('opens the payment page and waits when the person buys after the subscription ended', async () => {
+    const { wrapper, client, openExternal } = await render(ENDED)
 
     await findChoose(wrapper, '100 GB')?.trigger('click')
     await flushPromises()
@@ -339,13 +419,12 @@ describe('SubscriptionCard', () => {
     expect(wrapper.get('[role="status"]').text()).toBe(
       'Finish the payment in your browser. This card updates by itself.',
     )
-    expect(wrapper.text()).toContain('Pick the storage you need')
     expect(getChooseNames(wrapper)).toHaveLength(3)
     expect(getContent(wrapper).attributes('inert')).toBeDefined()
   })
 
   it('gives the plan rows back and stops waiting when the person cancels', async () => {
-    const { wrapper } = await render(createResponse({ phase: 'none' }))
+    const { wrapper } = await render(ENDED)
     await findChoose(wrapper, '100 GB')?.trigger('click')
     await flushPromises()
 
@@ -358,7 +437,7 @@ describe('SubscriptionCard', () => {
   })
 
   it('shows each monthly plan as a row to click with the size and the price, and no name', async () => {
-    const { wrapper } = await render(createResponse({ phase: 'none' }))
+    const { wrapper } = await render(ENDED)
 
     expect(wrapper.findAll('.subscription__row')).toHaveLength(3)
     expect(getRowText(wrapper, '10 GB')).toBe('10 GB $5 / month')
@@ -374,7 +453,7 @@ describe('SubscriptionCard', () => {
   })
 
   it('switches the plans to yearly with the price for a month and the price of the year under it', async () => {
-    const { wrapper, client } = await render(createResponse({ phase: 'none' }))
+    const { wrapper, client } = await render(ENDED)
     const monthly = wrapper.findAll('[role="radio"]').find((one) => one.text() === 'Monthly')
     expect(monthly?.attributes('aria-checked')).toBe('true')
     expect(wrapper.get('.subscription__period').text()).toContain('Save 20%')
@@ -393,7 +472,7 @@ describe('SubscriptionCard', () => {
   })
 
   it('has no switch and no saving when the server sells one period only', async () => {
-    const { wrapper, client } = await render(createResponse({ phase: 'none' }), {}, (plans) =>
+    const { wrapper, client } = await render(ENDED, {}, (plans) =>
       plans.filter((plan) => plan.period === 'month'),
     )
 
@@ -404,7 +483,7 @@ describe('SubscriptionCard', () => {
   })
 
   it('keeps the plan rows in place under the waiting layer while the payment page is being opened', async () => {
-    const { wrapper, client, openExternal } = await render(createResponse({ phase: 'none' }))
+    const { wrapper, client, openExternal } = await render(ENDED)
     client.createCheckout.mockReturnValue(new Promise<string>(() => undefined))
 
     await findChoose(wrapper, '100 GB')?.trigger('click')
@@ -426,7 +505,7 @@ describe('SubscriptionCard', () => {
     expect(getRowNames(wrapper)).toStrictEqual(['Plan', 'Renews', 'Storage'])
   })
 
-  it('shows the plans by itself when the identity is created while the card is open', async () => {
+  it('offers a plan by itself when the identity is created while the card is open', async () => {
     let answer = createResponse({ hasIdentity: false, phase: '' })
     const client = createClient(() => Promise.resolve(answer))
     const wrapper = mountCard({
@@ -441,7 +520,7 @@ describe('SubscriptionCard', () => {
     )
 
     answer = createResponse({ phase: 'none' })
-    await vi.waitFor(() => expect(findChoose(wrapper, '100 GB')).toBeDefined())
+    await vi.waitFor(() => expect(findLink(wrapper, 'Choose a plan')).toBeDefined())
 
     expect(wrapper.text()).not.toContain('Create an identity')
   })
@@ -477,12 +556,16 @@ describe('SubscriptionCard', () => {
     expect(openSettings).toHaveBeenCalledOnce()
   })
 
-  it('offers every plan to choose with its size when there is no subscription', async () => {
+  it('offers every plan to choose with its size in Choose a plan when there is no subscription', async () => {
     const { wrapper } = await render(createResponse({ phase: 'none' }))
 
-    expect(findChoose(wrapper, '10 GB')).toBeDefined()
-    expect(findChoose(wrapper, '100 GB')).toBeDefined()
-    expect(findChoose(wrapper, '250 GB')).toBeDefined()
+    const dialog = await openBuyDialog(wrapper)
+
+    expect(
+      Array.from(dialog?.querySelectorAll('.plan-tile') ?? []).map((one) =>
+        one.getAttribute('aria-label'),
+      ),
+    ).toStrictEqual(['10 GB', '100 GB', '250 GB'])
     expect(await hasMenuItem(wrapper, 'Change plan')).toBe(false)
   })
 
@@ -604,7 +687,7 @@ describe('SubscriptionCard', () => {
     expect(client.unlinkSubscription).not.toHaveBeenCalled()
     await answerSwitch('Unlink key')
     expect(client.unlinkSubscription).toHaveBeenCalledOnce()
-    expect(wrapper.find('#subscription-key').exists()).toBe(true)
+    expect(findLink(wrapper, 'I have a key')).toBeDefined()
     expect(wrapper.text()).not.toContain('Paid by the buyer of the key')
     expect(openExternal).not.toHaveBeenCalled()
   })
@@ -761,6 +844,25 @@ describe('SubscriptionCard', () => {
   })
 })
 
+const getKeyField = (): HTMLInputElement | null =>
+  document.body.querySelector<HTMLInputElement>('[role="dialog"] input')
+
+const openKeyDialog = async (wrapper: VueWrapper) => {
+  await findLink(wrapper, 'I have a key')?.trigger('click')
+  await flushPromises()
+  return findDialog('I have a key')
+}
+
+const linkKeyInDialog = async (wrapper: VueWrapper, key: string) => {
+  const dialog = await openKeyDialog(wrapper)
+  const field = getKeyField()
+  if (field === null) throw new Error('no key field')
+  field.value = key
+  field.dispatchEvent(new Event('input'))
+  await flushPromises()
+  await clickIn(dialog, 'Link key')
+}
+
 const typeKey = async (wrapper: VueWrapper, key: string) => {
   await wrapper.get('input#subscription-key').setValue(key)
   await wrapper.get('form.subscription__key').trigger('submit')
@@ -768,37 +870,64 @@ const typeKey = async (wrapper: VueWrapper, key: string) => {
 }
 
 describe('SubscriptionCard license key', () => {
-  it('offers the key input next to the plans while there is no subscription', async () => {
+  it('opens the key dialog with an empty field from I have a key while there is no subscription', async () => {
     const { wrapper } = await render(createResponse({ phase: 'none' }))
 
-    expect(wrapper.find('label[for="subscription-key"]').text()).toBe('I have a key')
-    expect(wrapper.get('form.subscription__key button').attributes('disabled')).toBeDefined()
-    expect(findChoose(wrapper)).toBeDefined()
+    const dialog = await openKeyDialog(wrapper)
+
+    expect(dialog?.querySelector('label')?.textContent).toBe('License key')
+    expect(getKeyField()?.value).toBe('')
+    expect(
+      Array.from(dialog?.querySelectorAll('button') ?? []).find(
+        (one) => one.textContent.trim() === 'Link key',
+      )?.disabled,
+    ).toBe(true)
   })
 
-  it('links the key and shows the plan it brings', async () => {
+  it('links the key typed in the dialog, closes it and shows the plan it brings', async () => {
     const { wrapper, client } = await render(createResponse({ phase: 'none' }))
 
-    await typeKey(wrapper, 'abcde-fghij')
+    await linkKeyInDialog(wrapper, 'abcde-fghij')
 
     expect(client.linkSubscription).toHaveBeenCalledExactlyOnceWith('ABCDEFGHIJ')
     expect(getRow(wrapper, 'Plan')).toContain('100 GB,')
-    expect(wrapper.find('form.subscription__key').exists()).toBe(false)
+    expect(findDialog('I have a key')).toBeUndefined()
+    expect(getLinkNames(wrapper)).toStrictEqual([])
   })
 
-  it('says why the server refused the key and keeps what was typed', async () => {
+  it('says in the dialog why the server refused the key and keeps what was typed', async () => {
     const { wrapper, client } = await render(createResponse({ phase: 'none' }))
     client.linkSubscription.mockResolvedValue({
       subscription: createResponse({ phase: 'none' }),
       refusal: 'noSuchKey',
     })
 
-    await typeKey(wrapper, 'ABCDE')
+    await linkKeyInDialog(wrapper, 'ABCDE')
 
-    expect(wrapper.get('form.subscription__key [role="alert"]').text()).toContain(
+    expect(findDialog('I have a key')?.querySelector('[role="alert"]')?.textContent).toContain(
       'No subscription has this key.',
     )
-    expect((wrapper.get('input#subscription-key').element as HTMLInputElement).value).toBe('ABCDE')
+    expect(getKeyField()?.value).toBe('ABCDE')
+  })
+
+  it('opens the page about license keys from the key dialog', async () => {
+    const { wrapper, openExternal } = await render(createResponse({ phase: 'none' }))
+
+    await clickIn(await openKeyDialog(wrapper), 'About license keys')
+
+    expect(openExternal).toHaveBeenCalledExactlyOnceWith('https://docs.numen.md/subscribe-sync/')
+  })
+
+  it('offers the key field under the plans when the subscription ended', async () => {
+    const { wrapper, client } = await render(ENDED)
+
+    expect(wrapper.find('label[for="subscription-key"]').text()).toBe('I have a key')
+    expect(wrapper.get('form.subscription__key button').attributes('disabled')).toBeDefined()
+    await typeKey(wrapper, 'abcde-fghij')
+
+    expect(client.linkSubscription).toHaveBeenCalledExactlyOnceWith('ABCDEFGHIJ')
+    expect(getRow(wrapper, 'Plan')).toContain('100 GB,')
+    expect(wrapper.find('form.subscription__key').exists()).toBe(false)
   })
 
   it('has no key input while the subscription is active', async () => {
@@ -812,6 +941,7 @@ describe('SubscriptionCard license key', () => {
 
     expect(wrapper.find('form.subscription__key').exists()).toBe(false)
     expect(findChoose(wrapper)).toBeUndefined()
+    expect(getLinkNames(wrapper)).toStrictEqual([])
     expect(wrapper.text()).toContain('This identity has no subscription.')
     expect(wrapper.text()).not.toContain('Pick the storage you need')
   })

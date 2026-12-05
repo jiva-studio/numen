@@ -1,4 +1,7 @@
-/** The person at the card of the subscription on the page "Identity and licenses": buys a plan, changes it and reads what the card says. */
+/**
+ * The person at the card of the subscription on the page "Identity and licenses": buys a plan, changes it and reads what the card
+ * says. With no subscription yet the card opens the plans in the dialog "Choose a plan"; after a subscription ended it lists them as rows.
+ */
 import { expect, type Locator, type Page } from 'playwright/test'
 import type { Scenario } from './scenario.js'
 import type { SettingsDriver } from './settings.js'
@@ -7,6 +10,10 @@ import { getCheckoutId, readPlans, sendPayment, requireStack } from './sync-stac
 const PAGE = 'Identity and licenses'
 const SUBSCRIPTION_TITLE = 'Numen Sync'
 const CHOOSE = /^Choose /
+const CHOOSE_ROW = /^Choose \d+ GB/
+const CHOOSE_A_PLAN = 'Choose a plan'
+const PLAN_TILE = /^\d+ GB$/
+const SUBSCRIBE = 'Subscribe'
 const CHANGE_PLAN = 'Change plan'
 const MORE_ACTIONS = 'More actions'
 const MONTHLY = 'monthly'
@@ -77,9 +84,22 @@ export class SubscriptionDriver {
     }
   }
 
+  private async openPlans(card: Locator): Promise<Locator | undefined> {
+    const start = card.getByRole('button', { name: CHOOSE_A_PLAN, exact: true })
+    await expect(start.or(card.getByRole('button', { name: CHOOSE_ROW })).first()).toBeVisible({ timeout: SUBSCRIPTION_LIMIT_MS })
+    if (!(await start.isVisible())) return undefined
+    await start.click()
+    const dialog = this.scenario.page.getByRole('dialog', { name: CHOOSE_A_PLAN, exact: true })
+    await expect(dialog).toBeVisible()
+    return dialog
+  }
+
   private async openPayment(): Promise<Page> {
     const card = this.getCard(await this.showPage())
-    return this.openCheckout(card.getByRole('button', { name: CHOOSE }).first())
+    const dialog = await this.openPlans(card)
+    if (dialog === undefined) return this.openCheckout(card.getByRole('button', { name: CHOOSE_ROW }).first())
+    await dialog.getByRole('radio', { name: PLAN_TILE }).first().click()
+    return this.openCheckout(dialog.getByRole('button', { name: SUBSCRIBE, exact: true }))
   }
 
   private async openCheckout(button: Locator): Promise<Page> {
@@ -127,15 +147,27 @@ export class SubscriptionDriver {
   async choosePlan(name: string): Promise<void> {
     const gigabytes = await getGigabytes(name)
     const card = this.getCard(await this.showPage())
-    await this.completePayment(await this.openCheckout(card.getByRole('button', { name: getChoosePattern(gigabytes) })))
+    const dialog = await this.openPlans(card)
+    if (dialog === undefined) {
+      await this.completePayment(await this.openCheckout(card.getByRole('button', { name: getChoosePattern(gigabytes) })))
+    } else {
+      await dialog.getByRole('radio', { name: `${gigabytes} GB`, exact: true }).click()
+      await this.completePayment(await this.openCheckout(dialog.getByRole('button', { name: SUBSCRIBE, exact: true })))
+    }
     await this.expectActive()
   }
 
-  /** Expects the card to offer to choose a monthly plan on a row with its size in GB. */
+  /** Expects the card to offer to choose a monthly plan of a size in GB: a tile in "Choose a plan", or a row after a subscription ended. */
   async expectBuyOffer(gigabytes: number): Promise<void> {
     const card = this.getCard(await this.showPage())
-    const row = card.getByRole('button', { name: getChoosePattern(gigabytes) })
-    await expect(row).toBeVisible({ timeout: SUBSCRIPTION_LIMIT_MS })
+    const dialog = await this.openPlans(card)
+    if (dialog === undefined) {
+      await expect(card.getByRole('button', { name: getChoosePattern(gigabytes) })).toBeVisible({ timeout: SUBSCRIPTION_LIMIT_MS })
+      return
+    }
+    await expect(dialog.getByRole('radio', { name: `${gigabytes} GB`, exact: true })).toBeVisible()
+    await this.scenario.page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
   }
 
   /** Expects the card to offer to buy no plan, after it showed the subscription. */
