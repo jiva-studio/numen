@@ -40,7 +40,6 @@ interface Entry {
   isReading: boolean
 }
 
-/** Reads the queued notes together, in chunks, one microtask after the first of them is queued. */
 function createReadQueue(source: NotesReaderSource, entries: ReadonlyMap<string, Entry>) {
   const queued = new Set<Entry>()
   let isFlushScheduled = false

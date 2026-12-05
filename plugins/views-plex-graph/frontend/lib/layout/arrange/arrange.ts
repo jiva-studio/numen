@@ -112,7 +112,7 @@ export function arrangePlex(
       only: keep,
     })
   }
-  const placed = selectShown(finalLayout.placed, keep, viewport, fit)
+  const placed = selectShownNodes(finalLayout.placed, keep, viewport, fit)
   const overflow = keep
     ? countOverflow(graph.nodes, requestKept(requested, keep))
     : addDropped(countOverflow(graph.nodes, admitted), finalLayout.placed, placed)
@@ -125,7 +125,7 @@ export function arrangePlex(
   return { nodes, edges, extent: getExtent(nodes), overflow }
 }
 
-function selectShown(
+function selectShownNodes(
   laid: readonly PlacedNode[],
   keep: ReadonlySet<string> | undefined,
   viewport: Size | undefined,

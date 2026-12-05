@@ -70,17 +70,10 @@ export interface AdmissionInput {
   readonly rooms: RoomsById
   readonly viewport: Size | undefined
   readonly margin: number
-  /** The packing the window needs and no closer. */
   readonly crowded: PlexOptions
-  /** The tightest packing there is. */
   readonly tightest: PlexOptions
 }
 
-/**
- * Admission is settled at the crowded packing, measured against the arrangement itself, so a placement of any
- * shape fits the window. Admission is greedy, so a set is also grown from what another packing or shape admitted,
- * and the larger set is kept.
- */
 function admitInWindow(input: AdmissionInput, isFitFirst: boolean, seed?: NodesByRelation) {
   const { lay, requested, rooms, viewport, margin, crowded, tightest } = input
   const admitAt = (packing: PlexOptions) =>

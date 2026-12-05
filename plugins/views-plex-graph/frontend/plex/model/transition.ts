@@ -30,8 +30,7 @@ export interface PlexTransitionOptions {
   readonly hasWidgets?: (() => boolean) | undefined
 }
 
-/** The room the nodes that are not shown had when the shown nodes were chosen: their widgets are gone, and the others are laid out as they were. */
-function createLeftOut(getGraph: () => PlexGraph) {
+function createRoomMemory(getGraph: () => PlexGraph) {
   const rooms = new Map<string, NodeRoom>()
   return {
     clear: (): void => rooms.clear(),
@@ -46,7 +45,6 @@ function createLeftOut(getGraph: () => PlexGraph) {
   }
 }
 
-/** One arrangement waits for the next frame at most; a new arrangement cancels the one that waits. */
 function createFrameGate(clock: Clock) {
   let isPending = false
   let id = 0
@@ -66,7 +64,6 @@ function createFrameGate(clock: Clock) {
   }
 }
 
-/** The rooms of the shown nodes, written so that two of them can be compared. */
 const serializeRooms = (
   graph: PlexGraph,
   shown: ReadonlySet<string> | undefined,
@@ -75,7 +72,6 @@ const serializeRooms = (
   shown &&
   JSON.stringify(graph.nodes.filter((node) => shown.has(node.id)).map((node) => room?.(node)))
 
-/** The nodes the window holds without any widget, whose widgets are measured. */
 function getCandidates(graph: PlexGraph, given: ArrangeInput) {
   const { nodes } = arrangePlex(graph, { ...given, room: undefined })
   return { nodes, ids: new Set(nodes.map((node) => node.id)) }
@@ -104,7 +100,7 @@ export function usePlexTransition(
     hasWidgets = () => false,
   } = options
   const mover = createFrameMover({ getDuration, clock, getOptions: () => input()?.options })
-  const leftOut = createLeftOut(graph)
+  const roomMemory = createRoomMemory(graph)
   /** The nodes the window holds without any widget, whose widgets are measured, for the current graph and input. */
   let candidates:
     { readonly nodes: readonly PlacedNode[]; readonly ids: ReadonlySet<string> } | undefined
@@ -130,13 +126,13 @@ export function usePlexTransition(
     if (!shown && !holdCandidates(given)) return
     const to = arrangePlex(graph(), {
       ...given,
-      room: leftOut.apply(given.room),
+      room: roomMemory.apply(given.room),
       only: candidates?.ids,
       keep: shown,
     })
     const ids = new Set(to.nodes.map((node) => node.id))
     const isStill = shown !== undefined && mover.isAimedAt(to)
-    if (!shown) leftOut.keep(ids, given.room)
+    if (!shown) roomMemory.keep(ids, given.room)
     shown = ids
     arrangedRooms = serializeRooms(graph(), shown, given.room)
     held.value = [...ids]
@@ -148,7 +144,7 @@ export function usePlexTransition(
     candidates = undefined
     shown = undefined
     arrangedRooms = undefined
-    leftOut.clear()
+    roomMemory.clear()
     arrangeWhenReady()
   }
 
