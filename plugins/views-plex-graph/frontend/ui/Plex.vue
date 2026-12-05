@@ -178,7 +178,8 @@ watch(
     </PlexView>
     <div v-if="overflow.length" class="plex-frame__overflow" role="status">
       <slot name="overflow" :overflow="overflow">
-        {{ overflow.map(([relation, count]) => formatCount(relation, count)).join(', ') }} {{ words.notShown }}
+        {{ overflow.map(([relation, count]) => formatCount(relation, count)).join(', ') }}
+        {{ words.notShown }}
       </slot>
     </div>
   </div>
