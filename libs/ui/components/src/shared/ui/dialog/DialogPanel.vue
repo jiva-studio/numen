@@ -177,10 +177,6 @@ function focusFirst(): void {
   line-height: var(--numen-line-height);
 }
 
-.dialog[data-tone='danger'] {
-  border-color: var(--numen-alarm);
-}
-
 .dialog__actions {
   flex: none;
 }
