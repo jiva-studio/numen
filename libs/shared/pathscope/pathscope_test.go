@@ -96,3 +96,26 @@ func TestIsEscape(t *testing.T) {
 		})
 	}
 }
+
+func TestIsDotElement(t *testing.T) {
+	tests := []struct {
+		name string
+		want bool
+	}{
+		{".", true},
+		{"..", true},
+		{"...", false},
+		{"..x", false},
+		{".x", false},
+		{"", false},
+		{"a/..", false},
+		{"../", false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := pathscope.IsDotElement(tt.name); got != tt.want {
+				t.Errorf("IsDotElement(%q) = %v, want %v", tt.name, got, tt.want)
+			}
+		})
+	}
+}
