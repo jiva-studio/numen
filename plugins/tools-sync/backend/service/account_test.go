@@ -8,19 +8,20 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/groups"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
 	sessiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/service"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/accountdata"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session"
 )
 
 func newAccountBackend(t *testing.T) (*service.Backend, *world) {
 	t.Helper()
 	w := newWorld(t)
-	keep := session.NewKeep(session.Deps{Identity: w.c.Account, Server: w.c.Sessions, Health: w.c.NewHealth(), Clock: w.c.Clock, Jitter: synctest.NewJitter(1), Report: func(context.Context, error) {}})
-	deps := accountdata.Deps{Identity: w.c.Account, Challenges: w.c.Sessions, Account: w.c.Cloud, Deletion: keep}
+	signIns := groups.Session{Identity: w.c.Account, Server: w.c.Sessions, Health: w.c.NewHealth(), Clock: w.c.Clock, Jitter: synctest.NewJitter(1), Report: func(context.Context, error) {}}
+	signIn := signIns.NewSignIn()
+	deps := accountdata.Deps{Identity: w.c.Account, Challenges: w.c.Sessions, Account: w.c.Cloud, Deletion: signIn}
 	return service.NewBackend(w.c.SyncDeps()).WithAccountData(deps), w
 }
 

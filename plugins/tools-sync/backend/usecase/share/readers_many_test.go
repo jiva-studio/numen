@@ -11,11 +11,11 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/groups"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/ownstacktest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/accountdata"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session"
 	usecase "github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/errorwire"
 )
@@ -197,11 +197,12 @@ func TestRemoveReader_RemovesAReaderWhoseAccountIsDeleted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	keep := session.NewKeep(session.Deps{
+	signIns := groups.Session{
 		Identity: w.reader.Account, Server: w.reader.Sessions, Health: w.reader.NewHealth(), Clock: w.reader.Clock,
 		Jitter: synctest.NewJitter(1), Report: func(context.Context, error) {},
-	})
-	deletion := accountdata.Deps{Identity: w.reader.Account, Challenges: w.reader.Sessions, Account: w.reader.Cloud, Deletion: keep}
+	}
+	signIn := signIns.NewSignIn()
+	deletion := accountdata.Deps{Identity: w.reader.Account, Challenges: w.reader.Sessions, Account: w.reader.Cloud, Deletion: signIn}
 	if err := accountdata.NewDeleteCloudData(deletion).Execute(t.Context()); err != nil {
 		t.Fatal(err)
 	}

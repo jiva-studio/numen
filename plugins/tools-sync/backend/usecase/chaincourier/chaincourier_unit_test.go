@@ -15,6 +15,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/account"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/shared/identity"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/devicenotice"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 )
 
@@ -612,7 +613,7 @@ func TestAdopt_AdoptsLongerChainAndReportsRevocationNotice(t *testing.T) {
 	if len(h.reported) != 1 || h.reported[0].Key != noticeKey || h.reported[0].Severity != health.Warning {
 		t.Fatalf("reported = %+v, want single warning under %s", h.reported, noticeKey)
 	}
-	wantText := getRevokedNotice(clock.now)
+	wantText := devicenotice.GetRevokedNotice(clock.now)
 	if h.reported[0].Text != wantText {
 		t.Fatalf("notice text = %q, want %q", h.reported[0].Text, wantText)
 	}
@@ -683,12 +684,12 @@ func TestAdopt_AdoptsPreferredShorterForkAndRecordsForkNotice(t *testing.T) {
 	if len(core.adoptedChains) != 1 || !bytes.Equal(core.adoptedChains[0], forkChain.Bytes()) {
 		t.Fatalf("expected AdoptChain with forkChain")
 	}
-	forkKey := getForkKey(fork)
+	forkKey := devicenotice.GetForkKey(fork)
 	if sightings.stored[forkKey] != clock.now.Unix() {
 		t.Fatalf("fork sighting = %d, want %d", sightings.stored[forkKey], clock.now.Unix())
 	}
-	if len(h.reported) != 1 || h.reported[0].Text != getForkNotice(clock.now) {
-		t.Fatalf("reported = %+v, want fork notice %q", h.reported, getForkNotice(clock.now))
+	if len(h.reported) != 1 || h.reported[0].Text != devicenotice.GetForkNotice(clock.now) {
+		t.Fatalf("reported = %+v, want fork notice %q", h.reported, devicenotice.GetForkNotice(clock.now))
 	}
 
 	// Re-adopting the same fork later does not overwrite the sighting timestamp.
@@ -844,7 +845,7 @@ func TestAdopt_SightingsFreshClampingReadErrorAndWriteRetry(t *testing.T) {
 		if sightings.writeCalls != 1 {
 			t.Fatalf("writeCalls = %d, want 1", sightings.writeCalls)
 		}
-		// Now allow writes; second call retries because isUnsaved is true.
+		// Now allow writes; the second call writes the sightings the first could not.
 		sightings.writeErr = nil
 		if _, err := uc.Execute(ctx); err != nil {
 			t.Fatal(err)
@@ -852,7 +853,7 @@ func TestAdopt_SightingsFreshClampingReadErrorAndWriteRetry(t *testing.T) {
 		if sightings.writeCalls != 2 {
 			t.Fatalf("writeCalls = %d, want 2 after retry", sightings.writeCalls)
 		}
-		// Third call sees isUnsaved == false and skips writing.
+		// The third call has nothing new and writes nothing.
 		if _, err := uc.Execute(ctx); err != nil {
 			t.Fatal(err)
 		}

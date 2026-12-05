@@ -12,6 +12,16 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	domain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/failure"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/signin"
+)
+
+// These are the times of the sign-in and of the failures the tests expect.
+const (
+	challengeLifetime    = 60 * time.Second
+	retryWithoutIdentity = 5 * time.Second
+	retryAfterFailure    = 30 * time.Second
+	longestRetry         = 5 * time.Minute
 )
 
 func getFixedNow() time.Time {
@@ -156,6 +166,7 @@ type keepHarness struct {
 	chains   *fakeChains
 	jitter   *fakeJitter
 	reported []error
+	signIn   *signin.SignIn
 	keep     *Keep
 }
 
@@ -166,32 +177,28 @@ func newKeepHarness() *keepHarness {
 	clk := &fakeClock{now: getFixedNow()}
 	ch := &fakeChains{}
 	h := &keepHarness{identity: id, server: srv, health: hlth, clock: clk, chains: ch, jitter: &fakeJitter{}}
-	h.keep = NewKeep(Deps{
-		Identity: id,
-		Server:   srv,
-		Health:   hlth,
-		Clock:    clk,
-		Chains:   ch,
-		Jitter:   h.jitter,
-		Report:   func(_ context.Context, err error) { h.reported = append(h.reported, err) },
+	h.signIn = signin.NewSignIn(signin.Deps{Identity: id, Server: srv, Clock: clk, Chains: ch})
+	failures := failure.NewFailures(failure.Deps{
+		Health: hlth, Jitter: h.jitter, Report: func(_ context.Context, err error) { h.reported = append(h.reported, err) },
 	})
+	h.keep = NewKeep(Deps{SignIn: h.signIn, Failures: failures, Clock: clk, Chains: ch})
 	return h
 }
 
 func TestKeepRefreshSignInFlowAndTokenState(t *testing.T) {
 	h := newKeepHarness()
-	if h.keep.GetToken() != "" {
-		t.Fatalf("initial token = %q, want empty", h.keep.GetToken())
+	if h.signIn.GetToken() != "" {
+		t.Fatalf("initial token = %q, want empty", h.signIn.GetToken())
 	}
-	if h.keep.IsDeleted() {
+	if h.signIn.IsDeleted() {
 		t.Fatalf("initial IsDeleted = true, want false")
 	}
 
-	if err := h.keep.Refresh(t.Context(), h.keep.GetToken()); err != nil {
+	if err := h.keep.Refresh(t.Context(), h.signIn.GetToken()); err != nil {
 		t.Fatalf("Refresh returned error: %v", err)
 	}
-	if h.keep.GetToken() != "tok-1" {
-		t.Errorf("token = %q, want tok-1", h.keep.GetToken())
+	if h.signIn.GetToken() != "tok-1" {
+		t.Errorf("token = %q, want tok-1", h.signIn.GetToken())
 	}
 	if len(h.identity.getDeadlines) != 1 || !h.identity.getDeadlines[0] {
 		t.Errorf("GetPublicIdentity context lacked deadline")
@@ -213,25 +220,25 @@ func TestKeepRefreshSignInFlowAndTokenState(t *testing.T) {
 		t.Errorf("unexpected proof: %+v", proof)
 	}
 
-	h.keep.SetDeleted()
-	if !h.keep.IsDeleted() {
+	h.signIn.SetDeleted()
+	if !h.signIn.IsDeleted() {
 		t.Errorf("IsDeleted = false after SetDeleted")
 	}
-	if h.keep.GetToken() != "" {
-		t.Errorf("token = %q after SetDeleted, want empty", h.keep.GetToken())
+	if h.signIn.GetToken() != "" {
+		t.Errorf("token = %q after SetDeleted, want empty", h.signIn.GetToken())
 	}
 
 	h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) {
 		return domain.Session{Token: "tok-2", ExpiresAt: getFixedNow().Add(5 * time.Minute)}, nil
 	}
-	if err := h.keep.Refresh(t.Context(), h.keep.GetToken()); err != nil {
+	if err := h.keep.Refresh(t.Context(), h.signIn.GetToken()); err != nil {
 		t.Fatalf("second Refresh returned error: %v", err)
 	}
-	if h.keep.IsDeleted() {
+	if h.signIn.IsDeleted() {
 		t.Errorf("IsDeleted = true after successful Refresh")
 	}
-	if h.keep.GetToken() != "tok-2" {
-		t.Errorf("token = %q, want tok-2", h.keep.GetToken())
+	if h.signIn.GetToken() != "tok-2" {
+		t.Errorf("token = %q, want tok-2", h.signIn.GetToken())
 	}
 }
 
@@ -254,11 +261,11 @@ func TestKeepReportsAFailedSignInOnceForEachNewConcern(t *testing.T) {
 
 func TestKeepClosesTheSignInChannelAtASignInThatSucceedsOnly(t *testing.T) {
 	h := newKeepHarness()
-	refused := h.keep.WatchSignIn()
+	refused := h.signIn.WatchSignIn()
 	h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) {
 		return domain.Session{}, domain.ErrUnauthenticated
 	}
-	if err := h.keep.Refresh(t.Context(), h.keep.GetToken()); !errors.Is(err, domain.ErrUnauthenticated) {
+	if err := h.keep.Refresh(t.Context(), h.signIn.GetToken()); !errors.Is(err, domain.ErrUnauthenticated) {
 		t.Fatalf("Refresh = %v, want the refusal", err)
 	}
 	select {
@@ -268,7 +275,7 @@ func TestKeepClosesTheSignInChannelAtASignInThatSucceedsOnly(t *testing.T) {
 	}
 
 	h.server.signInFn = nil
-	if err := h.keep.Refresh(t.Context(), h.keep.GetToken()); err != nil {
+	if err := h.keep.Refresh(t.Context(), h.signIn.GetToken()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -278,7 +285,7 @@ func TestKeepClosesTheSignInChannelAtASignInThatSucceedsOnly(t *testing.T) {
 		t.Fatal("the channel stayed open after a sign-in that succeeded")
 	}
 	select {
-	case <-h.keep.WatchSignIn():
+	case <-h.signIn.WatchSignIn():
 		t.Fatal("the channel of the next sign-in is closed already")
 	default:
 	}
@@ -289,7 +296,7 @@ func TestKeepOpenErrorPathsPreserveState(t *testing.T) {
 		h := newKeepHarness()
 		boom := errors.New("id error")
 		h.identity.getFn = func(context.Context) (domain.Identity, error) { return domain.Identity{}, boom }
-		if err := h.keep.Refresh(t.Context(), h.keep.GetToken()); !errors.Is(err, boom) {
+		if err := h.keep.Refresh(t.Context(), h.signIn.GetToken()); !errors.Is(err, boom) {
 			t.Fatalf("err = %v, want %v", err, boom)
 		}
 		if len(h.server.challengeKeys) != 0 {
@@ -301,7 +308,7 @@ func TestKeepOpenErrorPathsPreserveState(t *testing.T) {
 		h := newKeepHarness()
 		boom := errors.New("challenge error")
 		h.server.challengeFn = func(context.Context, []byte) (domain.Challenge, error) { return domain.Challenge{}, boom }
-		if err := h.keep.Refresh(t.Context(), h.keep.GetToken()); !errors.Is(err, boom) {
+		if err := h.keep.Refresh(t.Context(), h.signIn.GetToken()); !errors.Is(err, boom) {
 			t.Fatalf("err = %v, want %v", err, boom)
 		}
 		if h.identity.signCalls != 0 {
@@ -313,7 +320,7 @@ func TestKeepOpenErrorPathsPreserveState(t *testing.T) {
 		h := newKeepHarness()
 		boom := errors.New("sign error")
 		h.identity.signFn = func(context.Context, []byte) ([]byte, error) { return nil, boom }
-		if err := h.keep.Refresh(t.Context(), h.keep.GetToken()); !errors.Is(err, boom) {
+		if err := h.keep.Refresh(t.Context(), h.signIn.GetToken()); !errors.Is(err, boom) {
 			t.Fatalf("err = %v, want %v", err, boom)
 		}
 		if len(h.server.proofs) != 0 {
@@ -323,16 +330,16 @@ func TestKeepOpenErrorPathsPreserveState(t *testing.T) {
 
 	t.Run("SignIn error preserves previous token", func(t *testing.T) {
 		h := newKeepHarness()
-		if err := h.keep.Refresh(t.Context(), h.keep.GetToken()); err != nil {
+		if err := h.keep.Refresh(t.Context(), h.signIn.GetToken()); err != nil {
 			t.Fatalf("initial Refresh: %v", err)
 		}
 		boom := errors.New("signin error")
 		h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) { return domain.Session{}, boom }
-		if err := h.keep.Refresh(t.Context(), h.keep.GetToken()); !errors.Is(err, boom) {
+		if err := h.keep.Refresh(t.Context(), h.signIn.GetToken()); !errors.Is(err, boom) {
 			t.Fatalf("err = %v, want %v", err, boom)
 		}
-		if h.keep.GetToken() != "tok-1" {
-			t.Errorf("token = %q, want tok-1 preserved", h.keep.GetToken())
+		if h.signIn.GetToken() != "tok-1" {
+			t.Errorf("token = %q, want tok-1 preserved", h.signIn.GetToken())
 		}
 	})
 }
@@ -502,7 +509,7 @@ func TestKeepRaiseMapsConcernsAndHandlesHealth(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newKeepHarness()
 			if tc.isDeleted {
-				h.keep.SetDeleted()
+				h.signIn.SetDeleted()
 			}
 			gotRetry := h.keep.raise(t.Context(), tc.err)
 			if gotRetry != tc.wantRetry {
@@ -608,14 +615,11 @@ func TestKeepHealthDeduplicationSwitchingAndClearLeft(t *testing.T) {
 			}
 			return nil
 		}
-		h.keep.clearItems(t.Context())
-		if h.keep.isClean {
-			t.Fatalf("isClean = true after partial clearLeft failure")
-		}
+		h.keep.deps.Failures.Clear(t.Context())
 
 		failOn = ""
 		h.health.cleared = nil
-		h.keep.clearItems(t.Context())
+		h.keep.deps.Failures.Clear(t.Context())
 		wantKeys := []string{
 			"no-identity",
 			"server-unreachable",
@@ -628,14 +632,11 @@ func TestKeepHealthDeduplicationSwitchingAndClearLeft(t *testing.T) {
 		if !slices.Equal(h.health.cleared, wantKeys) {
 			t.Errorf("cleared = %v, want %v", h.health.cleared, wantKeys)
 		}
-		if !h.keep.isClean {
-			t.Fatalf("isClean = false after clean clearLeft")
-		}
 
 		h.health.cleared = nil
-		h.keep.clearItems(t.Context())
+		h.keep.deps.Failures.Clear(t.Context())
 		if len(h.health.cleared) != 0 {
-			t.Errorf("second clearItems cleared %v, want none", h.health.cleared)
+			t.Errorf("second Clear cleared %v, want none", h.health.cleared)
 		}
 	})
 }
@@ -670,8 +671,8 @@ func TestKeepExecuteLoopAndCancellation(t *testing.T) {
 		if !slices.Equal(h.clock.waits, wantWaits) {
 			t.Errorf("waits = %v, want %v", h.clock.waits, wantWaits)
 		}
-		if h.keep.GetToken() != "tok-1" {
-			t.Errorf("token = %q, want tok-1", h.keep.GetToken())
+		if h.signIn.GetToken() != "tok-1" {
+			t.Errorf("token = %q, want tok-1", h.signIn.GetToken())
 		}
 	})
 
@@ -707,7 +708,7 @@ func TestKeepRefreshAdoptsTheChainOfAServerThatRefusedTheFirstSignInAndSignsInAg
 		return nil
 	}
 
-	if err := h.keep.Refresh(t.Context(), h.keep.GetToken()); err != nil {
+	if err := h.keep.Refresh(t.Context(), h.signIn.GetToken()); err != nil {
 		t.Fatalf("Refresh = %v, want a sign-in with the adopted chain", err)
 	}
 
@@ -717,8 +718,8 @@ func TestKeepRefreshAdoptsTheChainOfAServerThatRefusedTheFirstSignInAndSignsInAg
 	if len(h.server.proofs) != 2 || !bytes.Equal(h.server.proofs[1].Chain, []byte("winner-chain")) {
 		t.Errorf("proofs = %+v, want a second sign-in with the adopted chain", h.server.proofs)
 	}
-	if h.keep.GetToken() != "tok-2" {
-		t.Errorf("token = %q, want tok-2", h.keep.GetToken())
+	if h.signIn.GetToken() != "tok-2" {
+		t.Errorf("token = %q, want tok-2", h.signIn.GetToken())
 	}
 }
 
@@ -730,7 +731,7 @@ func TestKeepRefreshReturnsTheAdoptionErrorAndSignsInOnce(t *testing.T) {
 	refused := errors.New("the chain voids this device")
 	h.chains.adoptFn = func(context.Context, []byte) error { return refused }
 
-	err := h.keep.Refresh(t.Context(), h.keep.GetToken())
+	err := h.keep.Refresh(t.Context(), h.signIn.GetToken())
 
 	if !errors.Is(err, refused) || len(h.server.proofs) != 1 {
 		t.Errorf("Refresh = %v after %d sign-ins, want the refusal after one", err, len(h.server.proofs))
@@ -743,7 +744,7 @@ func TestKeepRefreshSignsInAgainOnceWhenTheServerStaysStale(t *testing.T) {
 		return domain.Session{}, domain.ChainStaleError{Head: []byte("winner-chain")}
 	}
 
-	err := h.keep.Refresh(t.Context(), h.keep.GetToken())
+	err := h.keep.Refresh(t.Context(), h.signIn.GetToken())
 
 	if stale, isStale := errors.AsType[domain.ChainStaleError](err); !isStale || string(stale.Head) != "winner-chain" || len(h.server.proofs) != 2 {
 		t.Errorf("Refresh = %v after %d sign-ins, want the stale refusal after two", err, len(h.server.proofs))
@@ -755,7 +756,7 @@ func TestKeepRefreshSignsInOnceForCallsAtTheSameTimeWithTheSameEndedSession(t *t
 	if err := h.keep.Refresh(t.Context(), ""); err != nil {
 		t.Fatal(err)
 	}
-	ended := h.keep.GetToken()
+	ended := h.signIn.GetToken()
 	release := make(chan struct{})
 	h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) {
 		<-release
@@ -777,8 +778,8 @@ func TestKeepRefreshSignsInOnceForCallsAtTheSameTimeWithTheSameEndedSession(t *t
 			t.Errorf("Refresh = %v, want the shared sign-in", err)
 		}
 	}
-	if len(h.server.challengeKeys) != 2 || len(h.server.proofs) != 2 || h.keep.GetToken() != "tok-2" {
-		t.Errorf("challenges = %d, sign-ins = %d, token = %q, want one more of each and the new session", len(h.server.challengeKeys), len(h.server.proofs), h.keep.GetToken())
+	if len(h.server.challengeKeys) != 2 || len(h.server.proofs) != 2 || h.signIn.GetToken() != "tok-2" {
+		t.Errorf("challenges = %d, sign-ins = %d, token = %q, want one more of each and the new session", len(h.server.challengeKeys), len(h.server.proofs), h.signIn.GetToken())
 	}
 }
 
@@ -821,8 +822,8 @@ func TestKeepRefreshEndsTheSharedSignInNotWithTheCallerThatStartedIt(t *testing.
 	}
 	close(release)
 
-	if err := <-joined; err != nil || h.keep.GetToken() != "tok-1" {
-		t.Errorf("Refresh of the other caller = %v with token %q, want the session", err, h.keep.GetToken())
+	if err := <-joined; err != nil || h.signIn.GetToken() != "tok-1" {
+		t.Errorf("Refresh of the other caller = %v with token %q, want the session", err, h.signIn.GetToken())
 	}
 }
 
@@ -838,12 +839,12 @@ func TestKeepKeepsTheDeletionThatCameDuringASignIn(t *testing.T) {
 	go func() { done <- h.keep.Refresh(t.Context(), "") }()
 	<-entered
 
-	h.keep.SetDeleted()
+	h.signIn.SetDeleted()
 	close(release)
 	err := <-done
 
-	if !h.keep.IsDeleted() || h.keep.GetToken() != "" {
-		t.Errorf("deleted = %v, token = %q, want the deletion kept and no session", h.keep.IsDeleted(), h.keep.GetToken())
+	if !h.signIn.IsDeleted() || h.signIn.GetToken() != "" {
+		t.Errorf("deleted = %v, token = %q, want the deletion kept and no session", h.signIn.IsDeleted(), h.signIn.GetToken())
 	}
 	if !errors.Is(err, domain.ErrUnauthenticated) {
 		t.Errorf("Refresh = %v, want a refused session", err)

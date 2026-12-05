@@ -6,9 +6,11 @@ import (
 	"testing"
 
 	domain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/groups"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/signin"
 )
 
 // devicePair is an account of two computers on a server.
@@ -48,12 +50,14 @@ func (p *devicePair) revokeSecond(t *testing.T) {
 	}
 }
 
-func (p *devicePair) startKeep(t *testing.T) *session.Keep {
+func (p *devicePair) startKeep(t *testing.T) (*session.Keep, *signin.SignIn) {
 	t.Helper()
-	keep := session.NewKeep(session.Deps{
+	signIns := groups.Session{
 		Identity: p.second.Account, Server: p.second.Sessions, Health: p.second.NewHealth(), Clock: p.second.Clock, Chains: p.second.Client,
 		Jitter: synctest.NewJitter(1), Report: func(context.Context, error) {},
-	})
+	}
+	signIn := signIns.NewSignIn()
+	keep := signIns.NewKeep(signIn)
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() { done <- keep.Execute(ctx) }()
@@ -63,7 +67,7 @@ func (p *devicePair) startKeep(t *testing.T) *session.Keep {
 			t.Errorf("keep ended with %v, want the cancel of its context", err)
 		}
 	})
-	return keep
+	return keep, signIn
 }
 
 func TestAServerEndsTheSessionOfARevokedDeviceAndRefusesItsSignIn(t *testing.T) {
@@ -95,11 +99,11 @@ func TestKeep_RevokedDeviceRaisesItemAndPassesServerChainToCore(t *testing.T) {
 
 func TestKeep_RaisesTheRevokeACallFindsBeforeTheSessionIsDueForRenewal(t *testing.T) {
 	p := newDevicePair(t)
-	keep := p.startKeep(t)
-	eventually(t, "a session of the keep", func() bool { return keep.GetToken() != "" })
+	keep, signIn := p.startKeep(t)
+	eventually(t, "a session of the keep", func() bool { return signIn.GetToken() != "" })
 	p.revokeSecond(t)
 
-	err := keep.Refresh(t.Context(), keep.GetToken())
+	err := keep.Refresh(t.Context(), signIn.GetToken())
 
 	if revoked, isRevoked := errors.AsType[domain.DeviceRevokedError](err); !isRevoked || len(revoked.Chain) == 0 {
 		t.Fatalf("Refresh = %v, want the refusal of a revoked device", err)

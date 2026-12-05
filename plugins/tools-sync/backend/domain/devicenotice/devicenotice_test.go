@@ -1,4 +1,4 @@
-package chaincourier
+package devicenotice
 
 import (
 	"crypto/rand"
@@ -14,7 +14,7 @@ import (
 func TestNotices_FitTheTextLimitOfAHealthItemWithTheLongestDate(t *testing.T) {
 	t.Parallel()
 	longest := time.Date(2026, time.September, 30, 0, 0, 0, 0, time.UTC)
-	for name, text := range map[string]string{"revoked": getRevokedNotice(longest), "added": getAddedNotice(longest), "forked": getForkNotice(longest)} {
+	for name, text := range map[string]string{"revoked": GetRevokedNotice(longest), "added": GetAddedNotice(longest), "forked": GetForkNotice(longest)} {
 		if got := utf8.RuneCountInString(text); got > health.MaxTextLength {
 			t.Errorf("the %s notice has %d characters, want at most %d: %q", name, got, health.MaxTextLength, text)
 		}
@@ -76,7 +76,7 @@ func TestListNotices_RaisesNothingInATwoDeviceChain(t *testing.T) {
 	c.add(t, c.devices["A"], "B")
 
 	for _, own := range []string{"A", "B"} {
-		if got := listNotices(c.chain, c.getSign(own), c.at.Add(time.Hour), signedTimes(c.chain)); len(got) != 0 {
+		if got := ListNotices(c.chain, c.getSign(own), c.at.Add(time.Hour), signedTimes(c.chain)); len(got) != 0 {
 			t.Errorf("device %s: notices = %+v, want none", own, got)
 		}
 	}
@@ -90,11 +90,11 @@ func TestListNotices_RaisesTheAddedNoticeOnlyOnTheDeviceThatNeitherAddedNorWasAd
 	c.add(t, c.devices["B"], "C")
 	now := c.at.Add(time.Hour)
 
-	if got := listNotices(c.chain, c.getSign("A"), now, signedTimes(c.chain)); len(got) != 1 || !strings.Contains(got[0], "added another device") {
+	if got := ListNotices(c.chain, c.getSign("A"), now, signedTimes(c.chain)); len(got) != 1 || !strings.Contains(got[0], "added another device") {
 		t.Errorf("device A: notices = %+v, want the added notice", got)
 	}
 	for _, own := range []string{"B", "C"} {
-		if got := listNotices(c.chain, c.getSign(own), now, signedTimes(c.chain)); len(got) != 0 {
+		if got := ListNotices(c.chain, c.getSign(own), now, signedTimes(c.chain)); len(got) != 0 {
 			t.Errorf("device %s: notices = %+v, want none", own, got)
 		}
 	}

@@ -17,8 +17,10 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	accountadapter "github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/account"
 	serveradapter "github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/server"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/groups"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/signin"
 )
 
 type setup struct {
@@ -37,6 +39,7 @@ type kit struct {
 	identity *accounttest.Fake
 	server   *synctest.Server
 	keep     *session.Keep
+	signIn   *signin.SignIn
 	health   *healthtest.Host
 	done     chan error
 	cancel   context.CancelFunc
@@ -77,18 +80,20 @@ func newKit(t *testing.T, s setup) *kit {
 			t.Fatal(err)
 		}
 	}
-	keep := session.NewKeep(session.Deps{
+	signIns := groups.Session{
 		Identity: accountadapter.New(account.NewClient(identityEndpoint)),
 		Server:   serveradapter.New(serveradapter.Config{Address: address, HTTP: k.server.NewHTTP(), Now: k.clock.Now}),
 		Health:   health.NewClient(healthEndpoint),
 		Clock:    k.clock,
 		Jitter:   synctest.NewJitter(1),
 		Report:   func(context.Context, error) {},
-	})
-	if s.isDeleted {
-		keep.SetDeleted()
 	}
-	k.keep = keep
+	signIn := signIns.NewSignIn()
+	keep := signIns.NewKeep(signIn)
+	if s.isDeleted {
+		signIn.SetDeleted()
+	}
+	k.keep, k.signIn = keep, signIn
 	ctx, cancel := context.WithCancel(t.Context())
 	k.cancel = cancel
 	t.Cleanup(cancel)
@@ -131,9 +136,9 @@ func (k *kit) waitItem(t *testing.T, key string) health.Item {
 func TestKeep_SignsInWithTheIdentityOfTheDevice(t *testing.T) {
 	k := newKit(t, setup{})
 
-	eventually(t, "a session", func() bool { return k.keep.GetToken() != "" })
+	eventually(t, "a session", func() bool { return k.signIn.GetToken() != "" })
 
-	fingerprint, isLive := k.server.ReadSession(t, k.keep.GetToken())
+	fingerprint, isLive := k.server.ReadSession(t, k.signIn.GetToken())
 	if public := k.identity.Public(); !isLive || fingerprint != public.AccountFingerprint {
 		t.Errorf("session of the account %q (live: %v), want a live session of the account of the identity", fingerprint, isLive)
 	}
@@ -183,7 +188,7 @@ func TestKeep_SignsInOnceTheIdentityIsCreatedAndClearsTheItem(t *testing.T) {
 	k.identity.CreateIdentity()
 	k.clock.Advance(5 * time.Second)
 
-	eventually(t, "a session", func() bool { return k.keep.GetToken() != "" })
+	eventually(t, "a session", func() bool { return k.signIn.GetToken() != "" })
 	eventually(t, "the item to clear", func() bool { _, ok := k.item("no-identity"); return !ok })
 }
 
@@ -268,7 +273,7 @@ func TestKeep_RaisesSignInFailedWhenTheServerRefusesTheSignatureAndDoesNotRepeat
 
 func TestKeep_WaitsUntil60SecondsBeforeTheSessionExpiresToSignInAgain(t *testing.T) {
 	k := newKit(t, setup{})
-	eventually(t, "a session", func() bool { return k.keep.GetToken() != "" })
+	eventually(t, "a session", func() bool { return k.signIn.GetToken() != "" })
 
 	waited := k.clock.awaitWait(t)
 
@@ -279,7 +284,7 @@ func TestKeep_WaitsUntil60SecondsBeforeTheSessionExpiresToSignInAgain(t *testing
 
 func TestKeep_RenewsTheSessionByItsServerLifetimeWhenTheClockRunsAheadOfTheServer(t *testing.T) {
 	k := newKit(t, setup{serverSkew: -90 * time.Second})
-	eventually(t, "a session", func() bool { return k.keep.GetToken() != "" })
+	eventually(t, "a session", func() bool { return k.signIn.GetToken() != "" })
 
 	waited := k.clock.awaitWait(t)
 
@@ -290,8 +295,8 @@ func TestKeep_RenewsTheSessionByItsServerLifetimeWhenTheClockRunsAheadOfTheServe
 
 func TestKeep_SignsInAgainWhenTheServerEndedTheSession(t *testing.T) {
 	k := newKit(t, setup{})
-	eventually(t, "a session", func() bool { return k.keep.GetToken() != "" })
-	ended := k.keep.GetToken()
+	eventually(t, "a session", func() bool { return k.signIn.GetToken() != "" })
+	ended := k.signIn.GetToken()
 	k.server.EndSessions()
 
 	if err := k.keep.Refresh(t.Context(), ended); err != nil {
@@ -301,7 +306,7 @@ func TestKeep_SignsInAgainWhenTheServerEndedTheSession(t *testing.T) {
 	if _, isLive := k.server.ReadSession(t, ended); isLive {
 		t.Error("the session the server ended is live")
 	}
-	if _, isLive := k.server.ReadSession(t, k.keep.GetToken()); !isLive || k.keep.GetToken() == ended {
+	if _, isLive := k.server.ReadSession(t, k.signIn.GetToken()); !isLive || k.signIn.GetToken() == ended {
 		t.Error("the keep holds no new live session")
 	}
 }
@@ -330,7 +335,7 @@ func TestKeep_ReportsDeletedDataWhenTheServerRefusesSignIn(t *testing.T) {
 	if item.Text != "Your cloud data was deleted" {
 		t.Errorf("health item = %q, want the deletion notice", item.Text)
 	}
-	if !k.keep.IsDeleted() || k.keep.GetToken() != "" {
+	if !k.signIn.IsDeleted() || k.signIn.GetToken() != "" {
 		t.Error("the refused sign-in must keep the deletion mark and hold no session")
 	}
 }
@@ -338,7 +343,7 @@ func TestKeep_ReportsDeletedDataWhenTheServerRefusesSignIn(t *testing.T) {
 func TestKeep_ClearsTheDeletionMarkOnTheNextSuccessfulSignIn(t *testing.T) {
 	p := newDeletingPair(t)
 
-	if !p.keep.IsDeleted() || p.keep.GetToken() != "" {
+	if !p.signIn.IsDeleted() || p.signIn.GetToken() != "" {
 		t.Error("deletion must mark the deleting device and clear its session")
 	}
 	if p.second.HasSession(t) {
@@ -358,12 +363,12 @@ func TestKeep_ClearsTheDeletionMarkOnTheNextSuccessfulSignIn(t *testing.T) {
 		}
 	})
 	eventually(t, "the successful sign-in to clear the deletion notice", func() bool {
-		return p.keep.GetToken() != "" && !p.first.HasItemKey(item.Key)
+		return p.signIn.GetToken() != "" && !p.first.HasItemKey(item.Key)
 	})
-	if p.keep.IsDeleted() {
+	if p.signIn.IsDeleted() {
 		t.Error("the successful sign-in left the deletion mark set")
 	}
-	if _, isLive := p.server.ReadSession(t, p.keep.GetToken()); !isLive {
+	if _, isLive := p.server.ReadSession(t, p.signIn.GetToken()); !isLive {
 		t.Error("the successful sign-in did not keep a live session")
 	}
 }
@@ -371,6 +376,6 @@ func TestKeep_ClearsTheDeletionMarkOnTheNextSuccessfulSignIn(t *testing.T) {
 func TestKeep_ClearsAnItemAnEarlierRunLeftOnceTheSignInWorks(t *testing.T) {
 	k := newKit(t, setup{leftItem: "server-unreachable"})
 
-	eventually(t, "a session", func() bool { return k.keep.GetToken() != "" })
+	eventually(t, "a session", func() bool { return k.signIn.GetToken() != "" })
 	eventually(t, "the left item to clear", func() bool { _, ok := k.item("server-unreachable"); return !ok })
 }

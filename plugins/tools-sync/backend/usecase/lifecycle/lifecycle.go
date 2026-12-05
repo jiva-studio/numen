@@ -49,18 +49,29 @@ type Lifecycle struct {
 	deps Deps
 
 	mu        sync.Mutex
-	running   *activeLoop
+	running   stopper
 	isFlushed bool
 	isClosed  bool
 }
 
+// stopper is what runs while the application is on the screen.
+type stopper interface {
+	stop() error
+}
+
 // activeLoop is the loop and the stream while the application is on the screen.
 type activeLoop struct {
-	stop      context.CancelFunc
+	cancel    context.CancelFunc
 	done      sync.WaitGroup
 	mu        sync.Mutex
 	failed    []error
 	isIgnored func(error) bool
+}
+
+func (r *activeLoop) stop() error {
+	r.cancel()
+	r.done.Wait()
+	return errors.Join(r.failed...)
 }
 
 func (r *activeLoop) record(err error) {
@@ -86,7 +97,7 @@ func (u *Lifecycle) Resume(ctx context.Context) error {
 		return nil
 	}
 	runCtx, stop := context.WithCancel(context.WithoutCancel(ctx))
-	started := &activeLoop{stop: stop, done: sync.WaitGroup{}, mu: sync.Mutex{}, failed: nil, isIgnored: u.isIgnored}
+	started := &activeLoop{cancel: stop, done: sync.WaitGroup{}, mu: sync.Mutex{}, failed: nil, isIgnored: u.isIgnored}
 	started.done.Add(2)
 	go func() {
 		defer started.done.Done()
@@ -109,9 +120,7 @@ func (u *Lifecycle) Suspend(ctx context.Context) error {
 	defer u.mu.Unlock()
 	var stopped error
 	if u.running != nil {
-		u.running.stop()
-		u.running.done.Wait()
-		stopped = errors.Join(u.running.failed...)
+		stopped = u.running.stop()
 		u.running = nil
 	} else if u.isFlushed {
 		return nil
@@ -128,9 +137,7 @@ func (u *Lifecycle) Close() error {
 	if u.running == nil {
 		return nil
 	}
-	u.running.stop()
-	u.running.done.Wait()
-	failed := errors.Join(u.running.failed...)
+	failed := u.running.stop()
 	u.running = nil
 	return failed
 }
