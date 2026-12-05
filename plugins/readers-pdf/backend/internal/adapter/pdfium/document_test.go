@@ -169,7 +169,7 @@ func TestDocumentTextInvalidPageIndex(t *testing.T) {
 }
 
 func TestGetRuntimeConfigAndTimerLifecycle(t *testing.T) {
-	if cfg := NewWorkers(Options{Report: failOnReport(t), CompilationCache: nil, StartTimer: nil, Workers: 0, IdleWorkers: 0}).getRuntimeConfig(); cfg != nil {
+	if cfg := NewWorkers(Options{Report: failOnReport(t), CompilationCache: nil, StartTimer: nil, Workers: 0, IdleWorkers: 0}).pool.getRuntimeConfig(); cfg != nil {
 		t.Fatalf("expected nil RuntimeConfig when compilation cache is nil, got %v", cfg)
 	}
 
