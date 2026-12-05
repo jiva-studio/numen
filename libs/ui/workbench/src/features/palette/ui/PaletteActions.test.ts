@@ -15,7 +15,6 @@ afterEach(() => {
   mounted = null
 })
 
-
 /** A keystroke that triggers an item without the palette focused. */
 const OPTION_1: Keystroke = { icons: ['option'], letter: '1' }
 
