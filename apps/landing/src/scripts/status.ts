@@ -193,6 +193,7 @@ function fillIncidents(feed: StatusFeed | null): void {
   if (!feed?.incidents) list.replaceChildren(createNoteRow('Not available.'))
   else if (feed.incidents.length === 0) list.replaceChildren(createNoteRow('No incidents in the last 90 days.'))
   else list.replaceChildren(...feed.incidents.map(createIncidentRow))
+  document.getElementById('status-incidents-section')?.removeAttribute('hidden')
 }
 
 function setChip(card: Element, className: string, text: string): void {
@@ -252,4 +253,5 @@ export async function initStatusCards(): Promise<void> {
     else if (!service) setMessage(card, 'No data')
     else fillCard(card, service, feed.updated)
   }
+  grid.dataset['loaded'] = ''
 }

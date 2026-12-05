@@ -14,6 +14,11 @@ body:has(.st-body) {
   margin-bottom: 2.25rem;
 }
 
+.st-head:not([data-tone]),
+.st-grid:not([data-loaded]) .chip {
+  visibility: hidden;
+}
+
 .st-headline {
   margin: 0;
   color: var(--ink);
