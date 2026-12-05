@@ -482,11 +482,11 @@ describe('the icon of a vault in the list of vaults', () => {
   })
 
   async function mountVaults() {
-    const search = useSearch(
-      { searchNames: async () => [], search: async () => [] },
-      words,
-      { wait: now, getTarget: () => inFront, menu: { getEntries: () => [] } },
-    )
+    const search = useSearch({ searchNames: async () => [], search: async () => [] }, words, {
+      wait: now,
+      getTarget: () => inFront,
+      menu: { getEntries: () => [] },
+    })
     const commands = createCommandPalette({
       core: {
         searchNames: async () => [],
