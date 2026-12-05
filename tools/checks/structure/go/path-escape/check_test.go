@@ -34,7 +34,7 @@ func TestPathEscapeWalk_FindsThePlantedTests(t *testing.T) {
 	root := load.WriteTreeFixture(t, map[string]string{
 		"libs/core/kernel/vault.go":      "package vault\n\nfunc escapes(rel string) bool { return rel == \"..\" }\n",
 		"plugins/notes/note.go":          "package note\n\nimport \"strings\"\n\nfunc escapes(p string) bool { return strings.HasPrefix(p, \"../\") }\n",
-		"tools/checks/load/dir.go":       "package load\n\nimport (\n\t\"path/filepath\"\n\t\"strings\"\n)\n\nfunc escapes(p string) bool { return strings.HasPrefix(p, \"..\"+string(filepath.Separator)) }\n",
+		"tools/checks/load/dir.go":       "package load\n\nimport (\n\t\"path/filepath\"\n\t\"strings\"\n)\n\nfunc up(p string) bool { return strings.HasPrefix(p, \"..\"+string(filepath.Separator)) }\n",
 		"libs/shared/pathscope/path.go":  "package pathscope\n\nfunc escapes(rel string) bool { return rel == \"..\" }\n",
 		"libs/core/kernel/vault_test.go": "package vault\n\nfunc escapes(rel string) bool { return rel == \"..\" }\n",
 		"libs/core/kernel/testdata/x.go": "package x\n\nfunc escapes(rel string) bool { return rel == \"..\" }\n",
