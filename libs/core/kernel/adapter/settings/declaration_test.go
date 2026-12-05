@@ -297,6 +297,8 @@ func TestTheShellDeclaresTheGroupsOfItsEditorAndSearchSettings(t *testing.T) {
 		"results":     "Results",
 		"limits":      "Query limits",
 		"performance": "Performance",
+		"interface":   "Interface",
+		"general":     "General",
 	}
 	if len(groups) != len(want) {
 		t.Fatalf("the shell declares %d groups, want %d", len(groups), len(want))
@@ -334,6 +336,14 @@ func TestEverySettingOfTheShellNamesADeclaredGroupOrNone(t *testing.T) {
 		"performance.profile":               "performance",
 		"compute.device":                    "performance",
 		"performance.disableDmabufRenderer": "performance",
+		"appearance.theme":                  "interface",
+		"appearance.mode":                   "interface",
+		"appearance.interfaceScale":         "interface",
+		"appearance.textScale":              "interface",
+		"naming.syncTitleAndFilename":       "general",
+		"logging.level":                     "general",
+		"vaults.folder":                     "general",
+		"keys.credentialsFile":              "general",
 	}
 	for _, one := range settings.GetAppDeclaration() {
 		if one.Group != "" && !declared[one.Group] {
