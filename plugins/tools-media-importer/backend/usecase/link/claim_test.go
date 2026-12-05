@@ -18,6 +18,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/linkrecord"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/linkjson"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/playerpage"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/random"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/ports"
 )
@@ -879,7 +880,7 @@ type testLinks struct {
 
 func newTestLinks(h Host, fetcher func() ports.Fetcher, settings func() fetch.Settings) *testLinks {
 	work := NewBackground(h)
-	notes := NewNotes(h, work, fetcher)
+	notes := NewNotes(h, work, fetcher, playerpage.Renderer{})
 	texts := NewTextFetch(h, work, fetcher, settings, linkjson.Codec{})
 	copies := NewMediaCopy(h, work, fetcher, settings)
 	return &testLinks{

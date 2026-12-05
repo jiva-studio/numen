@@ -13,4 +13,4 @@ func NewServer(cfg Config, client exposetools.Host) (*testServer, error) {
 	return &testServer{endpoint: newEndpoint(cfg.Token, client)}, nil
 }
 
-func (s *testServer) GetMCPServer() *sdk.Server { return s.host.MCP }
+func (s *testServer) GetMCPServer() *sdk.Server { return s.mcp.GetServer() }

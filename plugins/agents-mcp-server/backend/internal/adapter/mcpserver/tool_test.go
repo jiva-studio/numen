@@ -1,4 +1,4 @@
-package mcptool
+package mcpserver
 
 import (
 	"encoding/json"
@@ -93,7 +93,7 @@ func TestNewToolDeclaresTheSchemasOfATool(t *testing.T) {
 	for _, tc := range getSchemaCases() {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			declared := NewTool(&tools.ToolInfo{
+			declared := newTool(&tools.ToolInfo{
 				Name: "pond_read", Effect: tools.ReadOnly, InputSchema: tc.schema, OutputSchema: tc.schema,
 			})
 			assertDeclaredSchemas(t, tc, declared)
@@ -104,7 +104,7 @@ func TestNewToolDeclaresTheSchemasOfATool(t *testing.T) {
 func TestNewToolDeclaresAnnotations(t *testing.T) {
 	t.Parallel()
 
-	readOnly := NewTool(&tools.ToolInfo{
+	readOnly := newTool(&tools.ToolInfo{
 		Name:     "note_read",
 		Effect:   tools.ReadOnly,
 		Requires: []string{"note:read"},
@@ -122,7 +122,7 @@ func TestNewToolDeclaresAnnotations(t *testing.T) {
 		t.Errorf("read-only tool OpenWorldHint = %v, want false", readOnly.Annotations.OpenWorldHint)
 	}
 
-	readWrite := NewTool(&tools.ToolInfo{
+	readWrite := newTool(&tools.ToolInfo{
 		Name:     "link_open",
 		Effect:   tools.ReadWrite,
 		Requires: []string{permissionLinkOpen},

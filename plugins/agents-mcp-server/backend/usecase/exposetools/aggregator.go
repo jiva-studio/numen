@@ -1,6 +1,6 @@
-// Package exposetools exposes the tools of the host to MCP clients: it builds the MCP server, keeps
-// the tools registered on it equal to the host's listing with the instructions it reports, and forwards
-// tool calls to the host.
+// Package exposetools exposes the tools of the host to MCP clients: it keeps the tools registered on
+// an MCP server equal to the host's listing with the instructions it reports, and forwards tool calls
+// to the host.
 package exposetools
 
 import (
@@ -11,10 +11,7 @@ import (
 	"strings"
 	"sync"
 
-	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
-
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
-	"github.com/jiva-studio/numen/plugins/agents-mcp-server/backend/mcptool"
 )
 
 // Host lists the tools of the host and calls them.
@@ -23,33 +20,39 @@ type Host interface {
 	InvokeTool(ctx context.Context, call tools.Call) (*tools.CallResponse, error)
 }
 
-// Registry holds the tools an MCP server offers.
+// Registry holds the tools an MCP server offers. A call of a tool added runs call with the
+// arguments of the client.
 type Registry interface {
-	AddTool(tool *sdk.Tool, handler sdk.ToolHandler)
-	RemoveTools(names ...string)
+	Add(tool *tools.ToolInfo, call func(ctx context.Context, args []byte) (*tools.CallResponse, error))
+	Remove(names ...string)
 }
+
+// noHostText is what a call answers when the aggregator has no host to ask.
+const noHostText = "no host client configured"
 
 // Aggregator discovers tools from the host and registers them on an MCP server.
 type Aggregator struct {
 	clientMu   sync.RWMutex
 	client     Host
 	registry   Registry
+	report     func(error)
 	mu         sync.RWMutex
-	registered map[string]*sdk.Tool
+	registered map[string]*tools.ToolInfo
 	syncMu     sync.Mutex
 	sentences  []string
 }
 
 // NewAggregator creates an aggregator for the host and the registry. Both may be nil: without a
-// host the aggregator registers nothing and refuses calls.
-func NewAggregator(client Host, registry Registry) *Aggregator {
+// host the aggregator registers nothing and refuses calls. A failed sync goes to report.
+func NewAggregator(client Host, registry Registry, report func(error)) *Aggregator {
 	return &Aggregator{
 		clientMu:   sync.RWMutex{},
 		client:     client,
 		registry:   registry,
+		report:     report,
 		mu:         sync.RWMutex{},
 		syncMu:     sync.Mutex{},
-		registered: make(map[string]*sdk.Tool),
+		registered: make(map[string]*tools.ToolInfo),
 		sentences:  nil,
 	}
 }
@@ -80,6 +83,13 @@ func (a *Aggregator) GetInstructions() string {
 	return strings.Join(a.sentences, " ")
 }
 
+// Sync loads the host tools and reports a failure.
+func (a *Aggregator) Sync(ctx context.Context) {
+	if err := a.SyncTools(ctx); err != nil {
+		a.report(err)
+	}
+}
+
 // SyncTools queries the host for available tools and updates the registry.
 func (a *Aggregator) SyncTools(ctx context.Context) error {
 	client := a.getClient()
@@ -104,14 +114,14 @@ func (a *Aggregator) SyncTools(ctx context.Context) error {
 	return nil
 }
 
-func readDeclarations(listing tools.ToolList) (map[string]*sdk.Tool, []string) {
-	declared := make(map[string]*sdk.Tool)
+func readDeclarations(listing tools.ToolList) (map[string]*tools.ToolInfo, []string) {
+	declared := make(map[string]*tools.ToolInfo)
 	var sentences []string
 	for _, wireTool := range listing.Tools {
 		if wireTool.GetName() == "" {
 			continue
 		}
-		declared[wireTool.GetName()] = mcptool.NewTool(wireTool)
+		declared[wireTool.GetName()] = wireTool
 		for _, sentence := range wireTool.GetInstructions() {
 			if !slices.Contains(sentences, sentence) {
 				sentences = append(sentences, sentence)
@@ -121,16 +131,12 @@ func readDeclarations(listing tools.ToolList) (map[string]*sdk.Tool, []string) {
 	return declared, sentences
 }
 
-func (a *Aggregator) updateTools(declared map[string]*sdk.Tool) {
+func (a *Aggregator) updateTools(declared map[string]*tools.ToolInfo) {
 	for name, tool := range declared {
 		if previous, isRegistered := a.registered[name]; isRegistered && reflect.DeepEqual(previous, tool) {
 			continue
 		}
-		a.registry.AddTool(tool, func(callCtx context.Context, req *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
-			var args []byte
-			if req.Params != nil {
-				args = req.Params.Arguments
-			}
+		a.registry.Add(tool, func(callCtx context.Context, args []byte) (*tools.CallResponse, error) {
 			return a.ExecuteTool(callCtx, name, args)
 		})
 	}
@@ -141,18 +147,19 @@ func (a *Aggregator) updateTools(declared map[string]*sdk.Tool) {
 			toRemove = append(toRemove, oldName)
 		}
 	}
-	// gomutants:disable-next-line CONDITIONALS_BOUNDARY,INTEGER_DECREMENT reason="RemoveTools with an empty slice is a no-op"
+	// gomutants:disable-next-line CONDITIONALS_BOUNDARY,INTEGER_DECREMENT reason="Remove with an empty slice is a no-op"
 	if len(toRemove) > 0 {
-		a.registry.RemoveTools(toRemove...)
+		a.registry.Remove(toRemove...)
 	}
 }
 
-// ExecuteTool forwards a tool call to the host and translates the response. The host runs it in the
-// vault it has open, without request context: the call does not originate from a Numen request.
-func (a *Aggregator) ExecuteTool(ctx context.Context, name string, args []byte) (*sdk.CallToolResult, error) {
+// ExecuteTool forwards a tool call to the host and returns its response. The host runs it in the
+// vault it has open, without request context: the call does not originate from a Numen request. Without a
+// host the response is an error result.
+func (a *Aggregator) ExecuteTool(ctx context.Context, name string, args []byte) (*tools.CallResponse, error) {
 	client := a.getClient()
 	if client == nil {
-		return mcptool.NewErrorResult("no host client configured"), nil
+		return &tools.CallResponse{Result: &tools.CallResult{Text: noHostText, IsError: true}}, nil
 	}
 
 	res, err := client.InvokeTool(ctx, tools.Call{
@@ -164,5 +171,5 @@ func (a *Aggregator) ExecuteTool(ctx context.Context, name string, args []byte) 
 	if err != nil {
 		return nil, fmt.Errorf("call host tool %s: %w", name, err)
 	}
-	return mcptool.NewResult(name, res), nil
+	return res, nil
 }
