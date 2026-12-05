@@ -4,6 +4,8 @@ go 1.26.11
 
 require github.com/jiva-studio/numen/libs/shared/syncprotocol v0.0.0
 
+require github.com/jiva-studio/numen/libs/shared/netaddr v0.0.0 // indirect
+
 require (
 	connectrpc.com/connect v1.21.1 // indirect
 	golang.org/x/net v0.63.0 // indirect
@@ -11,3 +13,5 @@ require (
 )
 
 replace github.com/jiva-studio/numen/libs/shared/syncprotocol => ../../libs/shared/syncprotocol
+
+replace github.com/jiva-studio/numen/libs/shared/netaddr => ../../libs/shared/netaddr

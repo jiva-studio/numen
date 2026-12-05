@@ -1,9 +1,10 @@
 package connection
 
 import (
-	"net/netip"
 	"net/url"
 	"strings"
+
+	"github.com/jiva-studio/numen/libs/shared/netaddr"
 )
 
 type addressAuth int
@@ -60,26 +61,11 @@ const (
 )
 
 func classifyHost(host string) hostClass {
-	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
-		return hostLoopback
-	}
-	if host == "metadata" || host == "metadata.google.internal" {
-		return hostForbidden
-	}
-	ip, err := netip.ParseAddr(host)
-	if err != nil {
-		return hostPublic
-	}
-	ip = ip.Unmap().WithZone("")
 	switch {
-	case ip.IsLoopback():
+	case netaddr.IsLoopbackHost(host):
 		return hostLoopback
-	case ip.IsUnspecified(), ip.IsLinkLocalUnicast(), ip.IsLinkLocalMulticast(), ip.IsMulticast(), isMetadataAddress(ip):
+	case netaddr.IsMetadataHost(host):
 		return hostForbidden
 	}
 	return hostPublic
-}
-
-func isMetadataAddress(ip netip.Addr) bool {
-	return ip == netip.MustParseAddr("100.100.100.200") || ip == netip.MustParseAddr("fd00:ec2::254")
 }

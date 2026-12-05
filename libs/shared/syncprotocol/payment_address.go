@@ -27,8 +27,8 @@ func CheckPaymentAddress(serverAddress, address string) error {
 	}
 	host := strings.ToLower(parsed.Hostname())
 	serverHost := getServerHost(serverAddress)
-	isDevelopment := serverHost != "" && IsLoopbackHost(serverHost)
-	isLoopback := IsLoopbackHost(host)
+	isDevelopment := serverHost != "" && netaddr.IsLoopbackHost(serverHost)
+	isLoopback := netaddr.IsLoopbackHost(host)
 	if parsed.Scheme != "https" && !(parsed.Scheme == "http" && isLoopback && isDevelopment) {
 		return fmt.Errorf("%w: %q is not https", errPaymentAddress, parsed.Scheme)
 	}
