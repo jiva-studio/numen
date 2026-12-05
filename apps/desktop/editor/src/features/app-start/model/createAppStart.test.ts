@@ -228,7 +228,9 @@ describe('a window mounting while the settings never answer', () => {
   })
 
   it('shows a vault list that fails to load', async () => {
-    const { bootstrap } = setup({ loadVaults: () => Promise.reject(new ReportedError('no vaults')) })
+    const { bootstrap } = setup({
+      loadVaults: () => Promise.reject(new ReportedError('no vaults')),
+    })
 
     await new Promise((resolve) => setTimeout(resolve, 0))
 

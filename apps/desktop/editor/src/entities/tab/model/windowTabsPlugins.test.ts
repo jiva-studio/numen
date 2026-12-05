@@ -297,7 +297,9 @@ describe('a saved tab whose kind fails to open it', () => {
     expect(failed?.kind.address?.getState?.(failed.state)).toStrictEqual({ page: 7 })
     expect(failed?.kind.address?.getOpenTab?.(failed.state)).toStrictEqual({ path: 'dir/bad.bin' })
     expect(failed?.kind.address?.identity?.('dir/bad.bin')).toBe('dir/bad.bin')
-    expect(window.tabs.getTab('paged:empty')?.state).toMatchObject({ message: 'Numen is not responding; retrying' })
+    expect(window.tabs.getTab('paged:empty')?.state).toMatchObject({
+      message: 'Numen is not responding; retrying',
+    })
     expect(window.handle.getFrontTab()?.id).toBe('paged:c.bin')
   })
 })

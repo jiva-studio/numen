@@ -1,4 +1,9 @@
-import { formatErrorMessage, isNotePath, type CommandItem, type VaultEntry } from '@numen/plugin-sdk'
+import {
+  formatErrorMessage,
+  isNotePath,
+  type CommandItem,
+  type VaultEntry,
+} from '@numen/plugin-sdk'
 import { createTemplateItems, type FoundTemplate } from '../lib/groupTemplates'
 import { canHold, findGroup, type Mask } from '../lib/masks'
 
