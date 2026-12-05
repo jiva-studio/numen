@@ -78,7 +78,10 @@ export const listCameras = async (fallbackName: string): Promise<CameraChoice[]>
   const devices = await nav.mediaDevices.enumerateDevices()
   return devices
     .filter((device) => device.kind === 'videoinput')
-    .map((device, index) => ({ id: device.deviceId, text: device.label || `${fallbackName} ${index + 1}` }))
+    .map((device, index) => ({
+      id: device.deviceId,
+      text: device.label || `${fallbackName} ${index + 1}`,
+    }))
 }
 
 /** The identifier of the camera a stream comes from, or an empty text when the stream does not tell. */
