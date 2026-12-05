@@ -10,7 +10,8 @@ import (
 )
 
 func newRemove(registry *appstate.VaultRegistry) (vaults.Remove, *bin, *indexRows) {
-	erase, trash, index, _ := newErase(registry)
+	erasing := newErase(registry)
+	erase, trash, index := erasing.erase, erasing.trash, erasing.index
 	return vaults.NewRemove(
 		registry,
 		vaults.NewUnregister(registry, registry, index),

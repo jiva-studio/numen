@@ -123,6 +123,8 @@ In anything pure — `domain/`, the model and arithmetic modules beside a compon
 
 A concept is named with the standard term of its field.
 
+- **A component carries no literal text.** A text node with a letter, and a static `aria-label`, `aria-placeholder`, `aria-roledescription`, `aria-valuetext`, `title`, `label`, `placeholder` or `alt` with a letter, fail in every `.vue` file of a window, a library and a plugin; the text comes from the words of the slice or from a slot (`numen/no-literal-text`, tested in `tools/lint-layers/literalText.test.mjs`).
+
 ## 7. Everything exists because a decision requires it
 
 For every field parsed, column stored, syntax accepted or option offered there is a decision that requires it. A parsing rule nobody specified was invented by whoever wrote it, and once a vault is full of what it accepts, the guess is permanent. This applies most to things that look free: a tag, an extra frontmatter key, a convenience flag.
@@ -140,6 +142,9 @@ Cyclomatic complexity, nesting depth and function length are rules. Go, TypeScri
 | Function length in lines            | 80      | `funlen` `lines`               | `max-lines-per-function`                                 |
 | Function length in statements       | 50      | `funlen` `statements`          | `max-statements`                                         |
 | Parameters of a function            | 6       | revive `argument-limit`        | `max-params`                                             |
+| Results of a function               | 3       | revive `function-result-limit` | none                                                     |
+
+The limit of results is set in `.golangci.yml`, the plugin copies of it and `libs/plugin/sdk-go/.golangci.yml`; a function that returns four or more values returns a named type that states what each value is.
 
 A configuration may set a lower value than the table and never a higher one. The TypeScript configuration sets complexity 10 in every package, parameters 4, and a file at most 350 lines of code (`max-lines`, comments and blank lines aside) in a window, a plugin and a library, 250 in the mobile window; the Go configuration also runs `gocognit` (15), `nestif` (3) and `maintidx`. A Vue file also has limits for its blocks: the script block 100 lines, the template 140 lines, template depth 4, 6 inline props, 3 statements in a `computed`, and 8 properties a composable (`use...`) or a factory (`create...`) returns, counted in an object literal, through a returned variable, and in the type of a returned call result or annotated value; a returned object has no spread, no group of one key and no group named for what it wraps (`base`, `parts`, `services`, `frame`, `helpers`, `utils`, `deps`), no group that only re-exposes three members of the parts the function calls (`numen/max-composable-return-properties`, tested in `tools/lint-layers/composable.test.mjs`). Test files (`_test.go`, `*.test.ts`, `*.stories.ts`) are outside these limits. A function over a limit is split by responsibility.
 

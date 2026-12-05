@@ -87,7 +87,7 @@ function onSetPageHandle(reader: Element | ComponentPublicInstance | null) {
         >
           {{ activeState.document.state.error.value }}
         </p>
-        <p v-else class="fallback-panel fallback-message">PDF reader unavailable or no pages</p>
+        <p v-else class="fallback-panel fallback-message">{{ words.unavailable }}</p>
       </template>
     </Reader>
   </div>

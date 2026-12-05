@@ -40,7 +40,16 @@ func (configurable) Configure(
 	return connect.NewResponse(&v1.ConfigureResponse{}), nil
 }
 
-func openConfigurableEmbedder(t *testing.T) (*pluginhost.Host, *sourcebridge.Source, *mockSourceServer, *atomic.Int32) {
+// configurableEmbedder is an embedder plugin that takes its configuration: the host it runs in, the bridge to
+// it, the server that answers for it and the count of the description changes the bridge announced.
+type configurableEmbedder struct {
+	host      *pluginhost.Host
+	bridge    *sourcebridge.Source
+	mock      *mockSourceServer
+	announced *atomic.Int32
+}
+
+func openConfigurableEmbedder(t *testing.T) configurableEmbedder {
 	t.Helper()
 	mock := &mockSourceServer{}
 	mock.chunkTokens.Store(256)
@@ -55,7 +64,7 @@ func openConfigurableEmbedder(t *testing.T) (*pluginhost.Host, *sourcebridge.Sou
 
 	var announced atomic.Int32
 	bridge.WatchDescription(func() { announced.Add(1) })
-	return host, bridge, mock, &announced
+	return configurableEmbedder{host: host, bridge: bridge, mock: mock, announced: &announced}
 }
 
 func startConfigurableSource(t *testing.T, mock *mockSourceServer) *pluginhost.Host {
@@ -100,7 +109,8 @@ func settle(t *testing.T, bridge *sourcebridge.Source, mock *mockSourceServer, r
 
 // A model the plugin reports differently after a setting of its own is announced.
 func TestAModelChangeAfterASettingOfThePluginIsAnnounced(t *testing.T) {
-	host, bridge, mock, announced := openConfigurableEmbedder(t)
+	opened := openConfigurableEmbedder(t)
+	host, bridge, mock, announced := opened.host, opened.bridge, opened.mock, opened.announced
 	reads := mock.describeCalls.Load()
 
 	mock.modelName.Store("another-model")
@@ -116,7 +126,8 @@ func TestAModelChangeAfterASettingOfThePluginIsAnnounced(t *testing.T) {
 
 // A shorter minimum chunk length changes which chunks get a vector, so it is announced.
 func TestAChangeOfTheMinimumChunkLengthIsAnnounced(t *testing.T) {
-	host, bridge, mock, announced := openConfigurableEmbedder(t)
+	opened := openConfigurableEmbedder(t)
+	host, bridge, mock, announced := opened.host, opened.bridge, opened.mock, opened.announced
 	reads := mock.describeCalls.Load()
 
 	mock.minText.Store(7)
@@ -132,7 +143,8 @@ func TestAChangeOfTheMinimumChunkLengthIsAnnounced(t *testing.T) {
 
 // A setting of the plugin that leaves its model as it was announces nothing.
 func TestNoModelChangeIsAnnouncedWhenASettingKeepsTheModel(t *testing.T) {
-	host, bridge, mock, announced := openConfigurableEmbedder(t)
+	opened := openConfigurableEmbedder(t)
+	host, bridge, mock, announced := opened.host, opened.bridge, opened.mock, opened.announced
 	reads := mock.describeCalls.Load()
 
 	if err := updateSetting(t.Context(), host, embeddingPluginID, "provider", "local"); err != nil {
@@ -147,7 +159,8 @@ func TestNoModelChangeIsAnnouncedWhenASettingKeepsTheModel(t *testing.T) {
 
 // A setting of another plugin is not read by the bridge and announces nothing.
 func TestASettingOfAnotherPluginAnnouncesNothing(t *testing.T) {
-	host, bridge, mock, announced := openConfigurableEmbedder(t)
+	opened := openConfigurableEmbedder(t)
+	host, bridge, mock, announced := opened.host, opened.bridge, opened.mock, opened.announced
 	reads := mock.describeCalls.Load()
 
 	if err := updateSetting(t.Context(), host, otherPluginID, "any", "value"); err != nil {
@@ -170,7 +183,8 @@ func TestASettingOfAnotherPluginAnnouncesNothing(t *testing.T) {
 
 // The chunk size the plugin reports is read with the model.
 func TestTheModelCarriesTheChunkTokensThePluginReports(t *testing.T) {
-	_, bridge, _, _ := openConfigurableEmbedder(t)
+	opened := openConfigurableEmbedder(t)
+	bridge := opened.bridge
 
 	if got := bridge.Describe().ChunkTokens; got != 256 {
 		t.Errorf("ChunkTokens = %d, want 256", got)
@@ -179,7 +193,8 @@ func TestTheModelCarriesTheChunkTokensThePluginReports(t *testing.T) {
 
 // A chunk size below zero is a plugin that names none.
 func TestANegativeChunkTokensIsReadAsNone(t *testing.T) {
-	host, bridge, mock, _ := openConfigurableEmbedder(t)
+	opened := openConfigurableEmbedder(t)
+	host, bridge, mock := opened.host, opened.bridge, opened.mock
 	reads := mock.describeCalls.Load()
 
 	mock.chunkTokens.Store(-5)
@@ -196,7 +211,8 @@ func TestANegativeChunkTokensIsReadAsNone(t *testing.T) {
 // A new chunk size cuts the notes again, so a change of it alone is announced, once, and the model
 // the listeners read holds the new size.
 func TestAChangeOfTheChunkTokensAloneIsAnnounced(t *testing.T) {
-	host, bridge, mock, announced := openConfigurableEmbedder(t)
+	opened := openConfigurableEmbedder(t)
+	host, bridge, mock, announced := opened.host, opened.bridge, opened.mock, opened.announced
 	reads := mock.describeCalls.Load()
 
 	mock.chunkTokens.Store(128)
@@ -215,7 +231,8 @@ func TestAChangeOfTheChunkTokensAloneIsAnnounced(t *testing.T) {
 
 // A chunk size that stays as it was announces nothing.
 func TestAnUnchangedChunkTokensAnnouncesNothing(t *testing.T) {
-	host, bridge, mock, announced := openConfigurableEmbedder(t)
+	opened := openConfigurableEmbedder(t)
+	host, bridge, mock, announced := opened.host, opened.bridge, opened.mock, opened.announced
 	reads := mock.describeCalls.Load()
 
 	if err := updateSetting(t.Context(), host, embeddingPluginID, "chunkTokens", 256); err != nil {

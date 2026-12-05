@@ -425,51 +425,57 @@ func TestSendHelpersAndReadTarget(t *testing.T) {
 	t.Run("read_target_cases", func(t *testing.T) {
 		canceled, cancel := context.WithCancel(t.Context())
 		cancel()
-		_, _, isLoopback, err := readTarget(canceled, connection.Call{Type: servicetype.OpenAI})
+		resolved, err := readTarget(canceled, connection.Call{Type: servicetype.OpenAI})
+		isLoopback := resolved.isLoopbackRequired
 		if !errors.Is(err, context.Canceled) || isLoopback {
 			t.Errorf("canceled: isLoopback=%v err=%v", isLoopback, err)
 		}
 
-		_, _, isLoopback, err = readTarget(t.Context(), connection.Call{Type: "unknown"})
+		resolved, err = readTarget(t.Context(), connection.Call{Type: "unknown"})
+		isLoopback = resolved.isLoopbackRequired
 		if !connection.IsStop(err) || isLoopback {
 			t.Errorf("unknown type: isLoopback=%v err=%v", isLoopback, err)
 		}
 
 		// Non-loopback HTTP with key is rejected by address.Parse.
-		_, _, isLoopback, err = readTarget(t.Context(), connection.Call{
+		resolved, err = readTarget(t.Context(), connection.Call{
 			Type:    servicetype.OpenAI,
 			Fields:  map[string]string{servicetype.FieldBaseURL: "http://example.com/v1"},
 			Secrets: map[string]connection.Secret{servicetype.SecretAPIKey: {Value: "k"}},
 		})
+		isLoopback = resolved.isLoopbackRequired
 		if !connection.IsStop(err) || isLoopback {
 			t.Errorf("http+key remote: isLoopback=%v err=%v", isLoopback, err)
 		}
 
 		// Non-loopback HTTP without key is allowed, loopback not required.
-		_, _, isLoopback, err = readTarget(t.Context(), connection.Call{
+		resolved, err = readTarget(t.Context(), connection.Call{
 			Type:   servicetype.OpenAI,
 			Fields: map[string]string{servicetype.FieldBaseURL: "http://example.com/v1"},
 		})
+		isLoopback = resolved.isLoopbackRequired
 		if err != nil || isLoopback {
 			t.Errorf("http remote no key: isLoopback=%v err=%v", isLoopback, err)
 		}
 
 		// Loopback HTTP with key requires loopback.
-		_, key, isLoopback, err := readTarget(t.Context(), connection.Call{
+		resolved, err = readTarget(t.Context(), connection.Call{
 			Type:    servicetype.OpenAI,
 			Fields:  map[string]string{servicetype.FieldBaseURL: "http://127.0.0.1:8080/v1"},
 			Secrets: map[string]connection.Secret{servicetype.SecretAPIKey: {Value: "k"}},
 		})
+		key, isLoopback := resolved.key, resolved.isLoopbackRequired
 		if err != nil || !isLoopback || key != "k" {
 			t.Errorf("http loopback+key: isLoopback=%v key=%q err=%v", isLoopback, key, err)
 		}
 
 		// HTTPS with key does not require loopback.
-		_, _, isLoopback, err = readTarget(t.Context(), connection.Call{
+		resolved, err = readTarget(t.Context(), connection.Call{
 			Type:    servicetype.OpenAI,
 			Fields:  map[string]string{servicetype.FieldBaseURL: "https://api.openai.com/v1"},
 			Secrets: map[string]connection.Secret{servicetype.SecretAPIKey: {Value: "k"}},
 		})
+		isLoopback = resolved.isLoopbackRequired
 		if err != nil || isLoopback {
 			t.Errorf("https+key: isLoopback=%v err=%v", isLoopback, err)
 		}

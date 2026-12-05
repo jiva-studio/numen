@@ -63,7 +63,7 @@ func TestAPluginWithoutABackendIsNeverLaunched(t *testing.T) {
 	if *launches != 0 {
 		t.Fatalf("the host launched %d processes for a plugin without a backend", *launches)
 	}
-	if items := host.Supervision.Health.List(); len(items) != 0 {
+	if items := host.Supervision.Health.ListItems(); len(items) != 0 {
 		t.Fatalf("the host listed %+v for a plugin without a backend", items)
 	}
 }

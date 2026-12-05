@@ -89,10 +89,11 @@ func TestDownEmbeddingPluginPreservesIndexVectors(t *testing.T) {
 		Paths:              container.Paths{ServiceDir: ".numen"},
 	}, host.lend())
 
-	indexed, _, closeSource, err := target.Embedders(t.Context())
+	sources, closeSource, err := target.Embedders(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
+	indexed := sources.Indexing
 	if indexed == nil || indexed.Describe().IsDescribed() {
 		t.Fatalf("the source of a plugin that is down is %v, want one with no description", indexed)
 	}

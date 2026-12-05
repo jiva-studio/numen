@@ -141,7 +141,16 @@ func isSkippedDir(name string) bool {
 	return name == "node_modules" || name == "testdata" || strings.HasPrefix(name, ".")
 }
 
-func getOversizedSources(root string, trees []string, limit sizeLimits) (found []string, files, dirs int, err error) {
+// oversizedSources is what a scan of the trees found: the sources over a limit, and how many files and directories it read.
+type oversizedSources struct {
+	found []string
+	files int
+	dirs  int
+}
+
+func getOversizedSources(root string, trees []string, limit sizeLimits) (oversizedSources, error) {
+	var found []string
+	var files, dirs int
 	fsys := os.DirFS(root)
 	for _, tree := range trees {
 		perDir := map[string]int{}
@@ -187,7 +196,7 @@ func getOversizedSources(root string, trees []string, limit sizeLimits) (found [
 			return nil
 		})
 		if walkErr != nil {
-			return nil, 0, 0, walkErr
+			return oversizedSources{}, walkErr
 		}
 		for dir, lines := range perDir {
 			dirs++
@@ -197,7 +206,7 @@ func getOversizedSources(root string, trees []string, limit sizeLimits) (found [
 		}
 	}
 	slices.Sort(found)
-	return found, files, dirs, nil
+	return oversizedSources{found: found, files: files, dirs: dirs}, nil
 }
 
 func listLiteralAssignmentLines(items []scanned) map[int]bool {

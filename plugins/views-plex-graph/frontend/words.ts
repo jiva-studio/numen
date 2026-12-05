@@ -3,6 +3,10 @@ import type { PlexRelation } from './types'
 
 /** What a plex tab is called, on its own and after the note it relies on. */
 export const WORDS = {
+  /** Follows the counts of the relations that do not fit in the graph. */
+  notShown: 'not shown',
+  /** The keys that apply the link, drawn on its button. */
+  applyShortcut: 'Ctrl ↵',
   plex: 'Plex',
   /** The name of the graph of related notes, for a screen reader. */
   relatedNotes: 'Related notes',

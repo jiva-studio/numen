@@ -5,7 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 )
 
 const (
@@ -13,7 +14,7 @@ const (
 	gazetteID = "org.example.gazette"
 )
 
-func receiveItems(t *testing.T, watch <-chan []plugin.HealthItem) []plugin.HealthItem {
+func receiveItems(t *testing.T, watch <-chan []plugindomain.HealthItem) []plugindomain.HealthItem {
 	t.Helper()
 	select {
 	case list := <-watch:
@@ -26,7 +27,7 @@ func receiveItems(t *testing.T, watch <-chan []plugin.HealthItem) []plugin.Healt
 
 func TestAWatchGetsTheListAtOnceAndAfterEachChange(t *testing.T) {
 	items := plugin.NewHealthList()
-	items.Set(plugin.HealthItem{PluginID: atlasID, Key: "tiles", Severity: plugin.HealthWarning, Text: "The tiles are old"})
+	items.Set(plugindomain.HealthItem{PluginID: atlasID, Key: "tiles", Severity: plugindomain.HealthWarning, Text: "The tiles are old"})
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 
@@ -43,18 +44,18 @@ func TestAWatchGetsTheListAtOnceAndAfterEachChange(t *testing.T) {
 
 func TestRemovingAPluginKeepsTheItemsOfTheOthers(t *testing.T) {
 	items := plugin.NewHealthList()
-	items.Set(plugin.HealthItem{PluginID: atlasID, Key: "tiles", Severity: plugin.HealthWarning, Text: "The tiles are old"})
-	items.Set(plugin.HealthItem{PluginID: atlasID, Key: plugin.HealthKeyStart, Severity: plugin.HealthError, Text: "Failed to start"})
-	items.Set(plugin.HealthItem{PluginID: gazetteID, Key: "names", Severity: plugin.HealthError, Text: "The names are missing"})
+	items.Set(plugindomain.HealthItem{PluginID: atlasID, Key: "tiles", Severity: plugindomain.HealthWarning, Text: "The tiles are old"})
+	items.Set(plugindomain.HealthItem{PluginID: atlasID, Key: plugindomain.HealthKeyStart, Severity: plugindomain.HealthError, Text: "Failed to start"})
+	items.Set(plugindomain.HealthItem{PluginID: gazetteID, Key: "names", Severity: plugindomain.HealthError, Text: "The names are missing"})
 
 	items.RemovePlugin(atlasID)
 
-	list := items.List()
+	list := items.ListItems()
 	if len(list) != 1 || list[0].PluginID != gazetteID {
 		t.Fatalf("items = %+v, want only the item of the other plugin", list)
 	}
 	items.RemoveAll()
-	if list := items.List(); len(list) != 0 {
+	if list := items.ListItems(); len(list) != 0 {
 		t.Errorf("items after removing all = %+v", list)
 	}
 }

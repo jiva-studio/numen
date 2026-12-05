@@ -385,7 +385,16 @@ func (c *savesCounted) Save(ctx context.Context, vaultID domain.VaultID, notes [
 
 const settledNote = "---\ntitle: Note\n---\n\n# Note\n\nentropy\n"
 
-func newCountingRefresh(t *testing.T, notes map[string]string) (indexing.Refresh, *savesCounted, *scanIndex, domain.Vault) {
+// countingRefresh is a refresh over a vault that was scanned: the refresh, the count of what it saved, the
+// index and the vault.
+type countingRefresh struct {
+	refresh indexing.Refresh
+	saves   *savesCounted
+	db      *scanIndex
+	vault   domain.Vault
+}
+
+func newCountingRefresh(t *testing.T, notes map[string]string) countingRefresh {
 	t.Helper()
 	v := vaulttest.NewVault(t, notes)
 	for name := range notes {
@@ -404,7 +413,7 @@ func newCountingRefresh(t *testing.T, notes map[string]string) (indexing.Refresh
 		Ledger: indexing.NewLedger(),
 	})
 
-	return refresh, saves, db, v
+	return countingRefresh{refresh: refresh, saves: saves, db: db, vault: v}
 }
 
 func backdate(t *testing.T, v domain.Vault, name string) {
@@ -433,7 +442,8 @@ func refreshOne(t *testing.T, refresh indexing.Refresh, v domain.Vault, name str
 
 func TestAnUnchangedNoteIsReportedAsIndexedAndNotSavedAgain(t *testing.T) {
 	t.Parallel()
-	refresh, saves, _, v := newCountingRefresh(t, map[string]string{"Note.md": settledNote})
+	counting := newCountingRefresh(t, map[string]string{"Note.md": settledNote})
+	refresh, saves, v := counting.refresh, counting.saves, counting.vault
 
 	res := refreshOne(t, refresh, v, "Note.md")
 
@@ -447,7 +457,8 @@ func TestAnUnchangedNoteIsReportedAsIndexedAndNotSavedAgain(t *testing.T) {
 
 func TestANoteEditedOutsideTheAppWithAnotherSizeIsIndexed(t *testing.T) {
 	t.Parallel()
-	refresh, saves, db, v := newCountingRefresh(t, map[string]string{"Note.md": settledNote})
+	counting := newCountingRefresh(t, map[string]string{"Note.md": settledNote})
+	refresh, saves, db, v := counting.refresh, counting.saves, counting.db, counting.vault
 
 	rewrite(t, v, "Note.md", settledNote+"more entropy\n")
 	backdate(t, v, "Note.md")
@@ -463,7 +474,8 @@ func TestANoteEditedOutsideTheAppWithAnotherSizeIsIndexed(t *testing.T) {
 
 func TestRefresh_IndexesNoteWithChangedModTime(t *testing.T) {
 	t.Parallel()
-	refresh, saves, db, v := newCountingRefresh(t, map[string]string{"Note.md": settledNote})
+	counting := newCountingRefresh(t, map[string]string{"Note.md": settledNote})
+	refresh, saves, db, v := counting.refresh, counting.saves, counting.db, counting.vault
 
 	rewrite(t, v, "Note.md", "---\ntitle: Note\n---\n\n# Note\n\nenthalpy\n")
 	pos := testsupport.GetMachine().Now().Add(-30 * time.Minute)
@@ -482,7 +494,8 @@ func TestRefresh_IndexesNoteWithChangedModTime(t *testing.T) {
 
 func TestForceSavesANoteTheIndexContainsAsItIs(t *testing.T) {
 	t.Parallel()
-	refresh, saves, _, v := newCountingRefresh(t, map[string]string{"Note.md": settledNote})
+	counting := newCountingRefresh(t, map[string]string{"Note.md": settledNote})
+	refresh, saves, v := counting.refresh, counting.saves, counting.vault
 	refresh.Force = true
 
 	res := refreshOne(t, refresh, v, "Note.md")
@@ -523,7 +536,8 @@ func TestARecentNoteTheLedgerDoesNotHoldIsSaved(t *testing.T) {
 
 func TestAWriteFollowedByTheWatchersRefreshIsIndexedOnce(t *testing.T) {
 	t.Parallel()
-	refresh, saves, db, v := newCountingRefresh(t, map[string]string{"Note.md": settledNote})
+	counting := newCountingRefresh(t, map[string]string{"Note.md": settledNote})
+	refresh, saves, db, v := counting.refresh, counting.saves, counting.db, counting.vault
 
 	rewrite(t, v, "Note.md", "---\ntitle: Note\n---\n\n# Note\n\nenthalpy\n")
 	refreshOne(t, refresh, v, "Note.md")
@@ -542,7 +556,8 @@ func TestAWriteFollowedByTheWatchersRefreshIsIndexedOnce(t *testing.T) {
 
 func TestRefresh_IndexesSameSizeEditWithinMtimeGranularity(t *testing.T) {
 	t.Parallel()
-	refresh, saves, db, v := newCountingRefresh(t, map[string]string{"Note.md": settledNote})
+	counting := newCountingRefresh(t, map[string]string{"Note.md": settledNote})
+	refresh, saves, db, v := counting.refresh, counting.saves, counting.db, counting.vault
 
 	path := filepath.Join(v.Path, "Note.md")
 	rewrite(t, v, "Note.md", "---\ntitle: Note\n---\n\n# Note\n\nenthalpy\n")
@@ -568,7 +583,8 @@ func TestRefresh_IndexesSameSizeEditWithinMtimeGranularity(t *testing.T) {
 
 func TestADeletedNoteIsRemovedWithoutBeingSaved(t *testing.T) {
 	t.Parallel()
-	refresh, saves, db, v := newCountingRefresh(t, map[string]string{"Note.md": settledNote})
+	counting := newCountingRefresh(t, map[string]string{"Note.md": settledNote})
+	refresh, saves, db, v := counting.refresh, counting.saves, counting.db, counting.vault
 
 	if err := os.Remove(filepath.Join(v.Path, "Note.md")); err != nil {
 		t.Fatal(err)

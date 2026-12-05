@@ -335,6 +335,7 @@ export default [
       'numen/vue-script-sections': 'error',
       'numen/handler-naming': 'error',
       'numen/max-script-lines': ['error', { max: 100 }],
+      'numen/no-literal-text': 'error',
     },
   },
   {

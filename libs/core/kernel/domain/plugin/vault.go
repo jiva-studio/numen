@@ -48,6 +48,14 @@ type LinkResult struct {
 	Err  error
 }
 
+// NoteRename is the outcome of a rename: the path of the note after it, whether the title is stored in the
+// filename, and the move of its file, nil when the file kept its path.
+type NoteRename struct {
+	Path        string
+	IsFilenamed bool
+	Move        *domain.MoveResult
+}
+
 // FrontmatterWrite is the keys to set on the note at Path, which the caller read as Baseline. A nil
 // value removes the key.
 type FrontmatterWrite struct {

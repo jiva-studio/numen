@@ -102,19 +102,19 @@ func (s chunkSealer) open(dst []byte, index uint64, isLast bool, sealed []byte) 
 	return opened, nil
 }
 
-func parseHeader(blob []byte) (h header, flags byte, chunkLog2 byte, err error) {
+func parseHeader(blob []byte) (h header, fields Header, err error) {
 	if len(blob) < headerSize {
-		// gomutants:disable-next-line RETURN_ZERO,INTEGER_INCREMENT reason="callers ignore header, flags and chunkLog2 when parseHeader returns an error"
-		return h, 0, 0, fmt.Errorf("%w: %d bytes are less than a header", ErrCannotOpen, len(blob))
+		// gomutants:disable-next-line RETURN_ZERO,INTEGER_INCREMENT reason="callers ignore header and fields when parseHeader returns an error"
+		return h, Header{}, fmt.Errorf("%w: %d bytes are less than a header", ErrCannotOpen, len(blob))
 	}
 	copy(h[:], blob)
-	flags, chunkLog2 = h[4], h[5]
+	flags, chunkLog2 := h[4], h[5]
 	isKnown := string(h[:4]) == magic && flags&^flagCompressed == 0 && h[6] == 0 && h[7] == 0
 	if !isKnown || chunkLog2 < minLog2 || chunkLog2 > maxLog2 {
-		// gomutants:disable-next-line RETURN_ZERO,INTEGER_INCREMENT reason="callers ignore header, flags and chunkLog2 when parseHeader returns an error"
-		return h, 0, 0, fmt.Errorf("%w: unknown header", ErrCannotOpen)
+		// gomutants:disable-next-line RETURN_ZERO,INTEGER_INCREMENT reason="callers ignore header and fields when parseHeader returns an error"
+		return h, Header{}, fmt.Errorf("%w: unknown header", ErrCannotOpen)
 	}
-	return h, flags, chunkLog2, nil
+	return h, Header{Flags: flags, ChunkLog2: chunkLog2}, nil
 }
 
 func newSealerFromHeader(h header, revisionKey [32]byte, fileID [16]byte) (chunkSealer, error) {

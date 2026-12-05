@@ -11,4 +11,5 @@ export const WORDS = {
   zoomOut: 'Zoom out',
   /** The document is being read, and how many pages it has is not known yet. */
   loading: 'Loading…',
+  unavailable: 'PDF reader unavailable or no pages',
 }

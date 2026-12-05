@@ -54,19 +54,26 @@ func (r *Reader) Open(ctx context.Context, text string) (ports.OpenedInvitation,
 	if err != nil {
 		return ports.OpenedInvitation{}, fmt.Errorf("%w: %w", domainshare.ErrBadCode, err)
 	}
-	vaultID, link, isReceived, err := r.findReceivedLink(ctx, invitation.ShareRootID)
+	received, err := r.findReceivedLink(ctx, invitation.ShareRootID)
 	if err != nil {
 		return ports.OpenedInvitation{}, err
 	}
 	return ports.OpenedInvitation{
-		Invitation: invitation, OwnerChain: ownerChain, Reader: reader, VaultID: vaultID, Link: link, IsReceived: isReceived,
+		Invitation: invitation, OwnerChain: ownerChain, Reader: reader, VaultID: received.vaultID, Link: received.link, IsReceived: received.isReceived,
 	}, nil
 }
 
-func (r *Reader) findReceivedLink(ctx context.Context, shareID []byte) (domain.VaultID, vaultlink.Link, bool, error) {
+// receivedLink is the search of the vaults for the one that holds a share: its id and link, and whether one does.
+type receivedLink struct {
+	vaultID    domain.VaultID
+	link       vaultlink.Link
+	isReceived bool
+}
+
+func (r *Reader) findReceivedLink(ctx context.Context, shareID []byte) (receivedLink, error) {
 	vaults, err := r.deps.Host.GetVaults(ctx)
 	if err != nil {
-		return "", vaultlink.Link{}, false, err
+		return receivedLink{}, err
 	}
 	for _, vault := range vaults {
 		link, err := r.deps.Links.ReadLink(ctx, vault.ID)
@@ -74,13 +81,13 @@ func (r *Reader) findReceivedLink(ctx context.Context, shareID []byte) (domain.V
 			continue
 		}
 		if err != nil {
-			return "", vaultlink.Link{}, false, err
+			return receivedLink{}, err
 		}
 		if link.IsReceived() && link.Received.ShareRootID == hex.EncodeToString(shareID) {
-			return vault.ID, link, true, nil
+			return receivedLink{vaultID: vault.ID, link: link, isReceived: true}, nil
 		}
 	}
-	return "", vaultlink.Link{}, false, nil
+	return receivedLink{}, nil
 }
 
 // Follow verifies the share log of the invitation from its first entry against the chain of the owner the

@@ -3,6 +3,11 @@
 export const WORDS = {
   /** The mark on a card shown for the first time. */
   newCard: 'new',
+  undo: 'Undo',
+  read: 'Read',
+  ask: 'Ask',
+  leave: 'Leave',
+  showAnswer: 'Show the answer',
   /** How many cards remain, this one included. */
   left: (count: number) => `${count} left`,
 }

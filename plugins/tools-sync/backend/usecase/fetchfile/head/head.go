@@ -51,8 +51,8 @@ func (u *ReadHead) Execute(ctx context.Context, file ports.AbsentHead, keys []va
 		if err != nil {
 			return nil, note.Meta{}, err
 		}
-		if rev, meta, isFound, err := u.findHead(ctx, file, keys, authors, page.Changes); isFound || err != nil {
-			return rev, meta, err
+		if found, err := u.findHead(ctx, file, keys, authors, page.Changes); found.isFound || err != nil {
+			return found.rev, found.meta, err
 		}
 		if !page.HasMore {
 			return nil, note.Meta{}, fmt.Errorf("download %s: %w", file.Path, transfer.ErrHeadChanged)
@@ -64,7 +64,15 @@ func (u *ReadHead) Execute(ctx context.Context, file ports.AbsentHead, keys []va
 	}
 }
 
-func (u *ReadHead) findHead(ctx context.Context, file ports.AbsentHead, keys []vaultlink.VaultKey, authors trust.Authors, changes []*note.StoredRevision) (*note.Revision, note.Meta, bool, error) {
+// headFound is the search of a page for the head of a file: whether the page holds it, and its revision and meta.
+type headFound struct {
+	rev     *note.Revision
+	meta    note.Meta
+	isFound bool
+}
+
+func (u *ReadHead) findHead(ctx context.Context, file ports.AbsentHead, keys []vaultlink.VaultKey, authors trust.Authors, changes []*note.StoredRevision) (headFound, error) {
+	var none note.Meta
 	for _, stored := range changes {
 		if stored == nil || stored.Revision == nil {
 			continue
@@ -74,18 +82,18 @@ func (u *ReadHead) findHead(ctx context.Context, file ports.AbsentHead, keys []v
 			continue
 		}
 		if err := note.CheckStoredRevision(stored, file.Remote, authors.IsTrusted, u.deps.Format); err != nil {
-			return nil, note.Meta{}, true, fmt.Errorf("download %s: %w", file.Path, err)
+			return headFound{rev: nil, meta: none, isFound: true}, fmt.Errorf("download %s: %w", file.Path, err)
 		}
 		meta, isOpen, err := u.openMeta(ctx, file.Vault, keys, rev)
 		if err != nil {
-			return nil, note.Meta{}, true, err
+			return headFound{rev: nil, meta: none, isFound: true}, err
 		}
 		if !isOpen || len(meta.Key) != 32 || meta.Hash != file.Hash {
-			return nil, note.Meta{}, true, fmt.Errorf("download %s: %w", file.Path, transfer.ErrHeadChanged)
+			return headFound{rev: nil, meta: none, isFound: true}, fmt.Errorf("download %s: %w", file.Path, transfer.ErrHeadChanged)
 		}
-		return rev, meta, true, nil
+		return headFound{rev: rev, meta: meta, isFound: true}, nil
 	}
-	return nil, note.Meta{}, false, nil
+	return headFound{rev: nil, meta: none, isFound: false}, nil
 }
 
 func (u *ReadHead) getAuthors(ctx context.Context) (trust.Authors, error) {

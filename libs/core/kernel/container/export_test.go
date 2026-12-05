@@ -70,10 +70,15 @@ func (c TestInstallation) Embedder(ctx context.Context) (searchsourceport.Source
 
 func (c TestInstallation) EmbedderReady() bool { return embedderReady(c) }
 
-func (c TestInstallation) Embedders(ctx context.Context) (indexing, asking searchsourceport.Source, closer func() error, why error) {
+// EmbedderSources is the source that reads the vault into the index and the source that answers questions.
+type EmbedderSources struct {
+	Indexing, Asking searchsourceport.Source
+}
+
+func (c TestInstallation) Embedders(ctx context.Context) (EmbedderSources, func() error, error) {
 	source, closer, err := sourceOf(c)(ctx, true)
 	access := vaultwiring.GetSourceAccess(source)
-	return access.SearchSource, access.SearchSource, closer, err
+	return EmbedderSources{Indexing: access.SearchSource, Asking: access.SearchSource}, closer, err
 }
 
 func (c TestInstallation) NewSearchOver(queries searchusecase.LexicalQueries, sources []searchusecase.Participant, errorHandler func(error)) searchusecase.Search {

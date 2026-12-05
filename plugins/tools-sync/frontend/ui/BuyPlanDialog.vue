@@ -66,7 +66,7 @@ function onBuy(): void {
         <span v-if="saving !== ''" class="plan-period__save">{{ saving }}</span>
       </button>
     </div>
-    <div class="plan-tiles" role="radiogroup" aria-label="Storage">
+    <div class="plan-tiles" role="radiogroup" :aria-label="words.storageRow">
       <button
         v-for="offer in shown"
         :key="offer.id"

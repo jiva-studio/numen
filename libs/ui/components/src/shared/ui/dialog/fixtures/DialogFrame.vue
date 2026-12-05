@@ -2,6 +2,7 @@
 /** A window in miniature for stories and tests: a title bar, the content that hosts dialogs, a status bar. */
 import { useTemplateRef } from 'vue'
 import { provideDialogHost } from '../host'
+import { WORDS as words } from './words'
 
 const content = useTemplateRef<HTMLElement>('content')
 provideDialogHost(content)
@@ -9,9 +10,9 @@ provideDialogHost(content)
 
 <template>
   <div class="frame">
-    <header data-slot="title-bar" class="frame__bar">Title bar</header>
+    <header data-slot="title-bar" class="frame__bar">{{ words.titleBar }}</header>
     <main ref="content" data-slot="content" class="frame__content"><slot /></main>
-    <footer data-slot="status-bar" class="frame__bar">Status bar</footer>
+    <footer data-slot="status-bar" class="frame__bar">{{ words.statusBar }}</footer>
   </div>
 </template>
 

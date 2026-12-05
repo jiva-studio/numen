@@ -5,6 +5,7 @@
  */
 import { ref, useTemplateRef } from 'vue'
 import { Menu, Prose, type MenuItem } from '@numen/ui'
+import { WORDS as words } from '../words'
 import { MODEL_OPTIONS, type Agent } from '../model/agent'
 import { useAgentDraft } from '../model/useAgentDraft'
 import { useThreadScroll } from '../model/useThreadScroll'
@@ -61,7 +62,7 @@ function onChooseModel(id: string) {
         v-model="draft"
         class="agent__field"
         rows="1"
-        placeholder="Ask about the vault"
+        :placeholder="words.askPlaceholder"
         @keydown="onKeydown"
       />
       <AgentFoot :agent="agent" @open-models="onOpenModels" />

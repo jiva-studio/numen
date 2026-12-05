@@ -3,6 +3,7 @@
  * A deck of flashcards in sections: the review preset that schedules it, and each card with the fields
  * its model fills in.
  */
+import { WORDS as words } from '../words'
 import { DECK_PRESET, INITIAL_CARDS, INITIAL_SECTIONS } from '../lib/deck'
 import DeckCardView from './DeckCardView.vue'
 
@@ -13,7 +14,7 @@ const getCardsIn = (section: string) => INITIAL_CARDS.filter((one) => one.sectio
 <template>
   <div class="deck">
     <p class="deck__preset">
-      <span class="deck__label">Scheduled by</span>
+      <span class="deck__label">{{ words.scheduledBy }}</span>
       <span>{{ DECK_PRESET }}</span>
     </p>
 

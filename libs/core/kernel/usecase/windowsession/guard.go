@@ -53,26 +53,28 @@ func (s *Guard) tryBegin() error {
 	return nil
 }
 
-func (s *Guard) tryBeginPluginOpen(ctx context.Context) (context.Context, *PluginOpen, func(), error) {
+func (s *Guard) tryBeginPluginOpen(ctx context.Context) (context.Context, *PluginOpen, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	switch {
 	case s.isClosing:
-		return nil, nil, nil, window.ErrClosing
+		return nil, nil, window.ErrClosing
 	case s.isBusy:
-		return nil, nil, nil, window.ErrFlushing
+		return nil, nil, window.ErrFlushing
 	}
 	ctx, cancel := context.WithCancelCause(ctx)
 	open := &PluginOpen{cancel: cancel, end: make(chan struct{})}
 	s.isBusy, s.pluginOpen = true, open
-	return ctx, open, func() {
-		s.mu.Lock()
-		s.isBusy, s.pluginOpen = false, nil
-		s.mu.Unlock()
-		cancel(nil)
-		close(open.end)
-	}, nil
+	return ctx, open, nil
+}
+
+func (s *Guard) endPluginOpen(open *PluginOpen) {
+	s.mu.Lock()
+	s.isBusy, s.pluginOpen = false, nil
+	s.mu.Unlock()
+	open.cancel(nil)
+	close(open.end)
 }
 
 func (s *Guard) tryBeginSwitch(open *PluginOpen) (func(), bool, error) {

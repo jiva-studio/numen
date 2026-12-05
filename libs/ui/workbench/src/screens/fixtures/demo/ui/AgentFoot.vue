@@ -3,6 +3,7 @@
 import { useTemplateRef } from 'vue'
 import { ArrowUp, ChevronDown } from '@lucide/vue'
 import { measureRect } from '@numen/ui'
+import { WORDS as words } from '../words'
 import type { Agent } from '../model/agent'
 
 /* ----------------------------- Props & Emits ------------------------------ */
@@ -34,7 +35,7 @@ function onSend() {
       type="button"
       class="agent__send"
       :disabled="!agent.draft.value.trim() || agent.isWorking.value"
-      aria-label="Send"
+      :aria-label="words.send"
       @click="onSend"
     >
       <ArrowUp class="agent__arrow" />

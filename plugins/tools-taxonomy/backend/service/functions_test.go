@@ -120,20 +120,20 @@ func TestHasTagMatchesTheNotesWithTheTagOrANestedTagInAnyCase(t *testing.T) {
 func TestHasAnyTagFindsEveryNoteWithATagSortedWithTheExactCount(t *testing.T) {
 	s := newFunctionScene(t, getTagsVault())
 
-	paths, count, _, err := s.client.FindDocuments(t.Context(), searchfunctiontest.Call{Function: "hasAnyTag", VaultID: "garden"}, 3)
+	found, err := s.client.FindDocuments(t.Context(), searchfunctiontest.Call{Function: "hasAnyTag", VaultID: "garden"}, 3)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if !slices.Equal(paths, []string{"a.md", "b.md", "c.md"}) || count != 5 {
-		t.Errorf("hasAnyTag() found %v of %d, want the first three of five", paths, count)
+	if !slices.Equal(found.Paths, []string{"a.md", "b.md", "c.md"}) || found.EstimatedCount != 5 {
+		t.Errorf("hasAnyTag() found %v of %d, want the first three of five", found.Paths, found.EstimatedCount)
 	}
 }
 
 func TestHasTagWithoutATagIsInvalidArgument(t *testing.T) {
 	s := newFunctionScene(t, getTagsVault())
 
-	_, _, _, err := s.client.FindDocuments(t.Context(), callTags(" # "), 10)
+	_, err := s.client.FindDocuments(t.Context(), callTags(" # "), 10)
 
 	if err == nil || !strings.Contains(err.Error(), "invalid_argument") || !strings.Contains(err.Error(), "hasTag needs a tag") {
 		t.Errorf("err = %v, want InvalidArgument", err)
@@ -142,19 +142,19 @@ func TestHasTagWithoutATagIsInvalidArgument(t *testing.T) {
 
 func TestTagsThatCannotBeUpdatedAnswerWithAWarningOfTheGeneration(t *testing.T) {
 	s := newFunctionScene(t, getTagsVault())
-	if _, _, _, err := s.client.FindDocuments(t.Context(), callTags("a"), 10); err != nil {
+	if _, err := s.client.FindDocuments(t.Context(), callTags("a"), 10); err != nil {
 		t.Fatal(err)
 	}
 	s.isFailing.Store(true)
 	s.vault.WriteFile("e.md", "---\ntags: a\n---\n")
 
-	paths, _, warning, err := s.client.FindDocuments(t.Context(), callTags("a"), 10)
+	found, err := s.client.FindDocuments(t.Context(), callTags("a"), 10)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if !slices.Equal(paths, []string{"a.md", "b.md", "c.md"}) || warning != "the tags may be out of date (index generation g4)" {
-		t.Errorf("found %v with %q, want the kept tags and a warning", paths, warning)
+	if !slices.Equal(found.Paths, []string{"a.md", "b.md", "c.md"}) || found.Warning != "the tags may be out of date (index generation g4)" {
+		t.Errorf("found %v with %q, want the kept tags and a warning", found.Paths, found.Warning)
 	}
 }
 
@@ -199,10 +199,10 @@ func TestHasTagExactlyDoesNotMatchTheNotesWithOnlyANestedTagOrALongerName(t *tes
 func TestHasTagExactlyFindsTheNotesWithThatTagSortedWithTheExactCount(t *testing.T) {
 	s := newFunctionScene(t, getPortVault())
 
-	paths, count, _, err := s.client.FindDocuments(t.Context(), callFunction("hasTagExactly", "Port"), 2)
+	found, err := s.client.FindDocuments(t.Context(), callFunction("hasTagExactly", "Port"), 2)
 
-	if err != nil || !slices.Equal(paths, []string{"a.md", "b.md"}) || count != 3 {
-		t.Errorf("hasTagExactly(\"Port\") found %v of %d, %v, want the first two of three", paths, count, err)
+	if err != nil || !slices.Equal(found.Paths, []string{"a.md", "b.md"}) || found.EstimatedCount != 3 {
+		t.Errorf("hasTagExactly(\"Port\") found %v of %d, %v, want the first two of three", found.Paths, found.EstimatedCount, err)
 	}
 }
 
@@ -220,7 +220,7 @@ func TestHasTagAndHasTagExactlyMatchNoNoteWithoutTags(t *testing.T) {
 func TestHasTagExactlyWithoutATagIsInvalidArgument(t *testing.T) {
 	s := newFunctionScene(t, getPortVault())
 
-	_, _, _, err := s.client.FindDocuments(t.Context(), callFunction("hasTagExactly", " # "), 10)
+	_, err := s.client.FindDocuments(t.Context(), callFunction("hasTagExactly", " # "), 10)
 
 	if err == nil || !strings.Contains(err.Error(), "invalid_argument") || !strings.Contains(err.Error(), "hasTagExactly needs a tag") {
 		t.Errorf("err = %v, want InvalidArgument", err)
@@ -240,7 +240,7 @@ func TestHasAnyTagMatchesTheNotesWithAnyTagAndNotThoseWithout(t *testing.T) {
 func TestTheOldNameTagsIsAnUnknownFunction(t *testing.T) {
 	s := newFunctionScene(t, getPortVault())
 
-	_, _, _, err := s.client.FindDocuments(t.Context(), callFunction("tags", "Port"), 10)
+	_, err := s.client.FindDocuments(t.Context(), callFunction("tags", "Port"), 10)
 
 	if err == nil || !strings.Contains(err.Error(), "not_found") {
 		t.Errorf("err = %v, want NotFound", err)
@@ -250,7 +250,7 @@ func TestTheOldNameTagsIsAnUnknownFunction(t *testing.T) {
 func TestTheOldNameIsTaggedIsAnUnknownFunction(t *testing.T) {
 	s := newFunctionScene(t, getPortVault())
 
-	_, _, _, err := s.client.FindDocuments(t.Context(), searchfunctiontest.Call{Function: "isTagged", VaultID: "garden"}, 10)
+	_, err := s.client.FindDocuments(t.Context(), searchfunctiontest.Call{Function: "isTagged", VaultID: "garden"}, 10)
 
 	if err == nil || !strings.Contains(err.Error(), "not_found") {
 		t.Errorf("err = %v, want NotFound", err)
@@ -264,7 +264,7 @@ func TestFunctionErrorsWhenCacheEmpty(t *testing.T) {
 	if _, _, err := s.client.MatchDocuments(t.Context(), callTags("a"), []string{"a.md"}); err == nil {
 		t.Error("MatchDocuments = nil, want error when cache is empty and update fails")
 	}
-	if _, _, _, err := s.client.FindDocuments(t.Context(), callTags("a"), 10); err == nil {
+	if _, err := s.client.FindDocuments(t.Context(), callTags("a"), 10); err == nil {
 		t.Error("FindDocuments = nil, want error when cache is empty and update fails")
 	}
 }
