@@ -189,9 +189,9 @@ function onFailure(failure: unknown): void {
       />
       <SubscribeStart
         v-else-if="isStart"
+        v-model:typed-key="typedKey"
         :can-choose-plan="buyOffers.length > 0"
         :can-link-key="canLinkKey"
-        v-model:typed-key="typedKey"
         :offers="buyOffers"
         :saving="saving"
         :key-problem="keyProblem"
