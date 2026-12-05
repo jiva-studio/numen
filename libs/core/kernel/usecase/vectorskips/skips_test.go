@@ -1,15 +1,15 @@
-package indexing_test
+package vectorskips_test
 
 import (
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vectorskips"
 )
 
 // A cancel is bound to the content hash the next pass sees, and a different
 // hash ends it.
 func TestCanceledSourceIsClearedByAnotherHash(t *testing.T) {
-	skips := indexing.NewVectorSkips()
+	skips := vectorskips.New()
 	skips.Add("Book.pdf")
 
 	if !skips.IsSkipped("Book.pdf", "aa") {
@@ -38,7 +38,7 @@ func TestCanceledSourceIsClearedByAnotherHash(t *testing.T) {
 // The count of skipped chunks is the one of the list it was counted for: a change of the list forgets
 // it, and a pass that started before the change records nothing.
 func TestSkippedChunksAreForgottenWhenTheListChanges(t *testing.T) {
-	skips := indexing.NewVectorSkips()
+	skips := vectorskips.New()
 	skips.Add("Book.pdf")
 	_, generation := skips.ReadChunks()
 	skips.SetChunks(12, generation)
