@@ -35,7 +35,7 @@ func (c TestInstallation) Settings() (settingsadapter.File, error) {
 func (c TestInstallation) SetSettings(tb testing.TB, s settingsadapter.File) TestInstallation {
 	tb.Helper()
 	file := hostSettingsFile{Plugins: s.Plugins, Profile: s.Performance.Profile, Device: s.Compute.Device, Notices: s.Header.Notices}
-	applied, err := c.Config.openApplySettings(c.Execution, c.Preferences, c.Resources, file).Execute()
+	applied, err := c.Config.openApplySettings(c.Execution, c.Preferences, c.Resources, file).Execute(context.Background())
 	if err != nil {
 		tb.Fatal(err)
 	}
