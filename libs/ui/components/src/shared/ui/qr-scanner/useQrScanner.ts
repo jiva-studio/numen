@@ -78,7 +78,6 @@ function readPixels(view: HTMLVideoElement): ImageData | null {
   return drawing.getImageData(0, 0, canvas.width, canvas.height)
 }
 
-/** Reads the frame on the video once: it reports the first code, or each new one in the continuous mode. */
 function createFrameReader(
   video: Readonly<ShallowRef<HTMLVideoElement | null>>,
   source: QrScannerSource,
