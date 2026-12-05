@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { StopReason } from '../../lib/stop'
-import { DEFAULT_SETTINGS, formatSettings } from '../../lib/wire/settings'
-import type { SettingsMessage } from '../../lib/wire/settings'
-import type { PresetsClient } from '../api/presets'
 import { canStart, getSpentShare, isSpent } from '../lib/progress'
 import { CLOSES_NOTHING } from '../lib/types'
 import type { Budget, Preset, Settings } from '../lib/types'
@@ -20,9 +17,6 @@ const settings = (fields: Partial<Settings> = {}): Settings => ({
   hasEvenLoad: true,
   ...fields,
 })
-
-const createSettingsMessage = (one: Settings): SettingsMessage =>
-  formatSettings({ ...DEFAULT_SETTINGS, ...one })
 
 const budget = (fields: Partial<Budget> = {}): Budget => ({
   new: 10,
@@ -55,28 +49,6 @@ const preset = (fields: Partial<Preset> = {}): Preset => ({
   wrong: '',
   ...fields,
 })
-
-const createPresets = (
-  by: Record<string, { path: string; title: string; settings: Settings; stopsOn?: StopReason }>,
-): PresetsClient => ({
-  async getVaultDeckPreset({ deck }) {
-    const one = by[deck]
-    if (!one) return {}
-    return {
-      preset: {
-        path: one.path,
-        title: one.title,
-        settings: createSettingsMessage(one.settings),
-        problems: [],
-        stopsOn: one.stopsOn ?? StopReason.NOTHING,
-      },
-    }
-  },
-})
-
-// Why a preset schedules nothing is the core's verdict, rendered here in words.
-// Two of the reasons name a day: the day the goal targets, which the settings
-// carry, and the current day of the week.
 
 describe('why a preset schedules nothing, in words', () => {
   const on = '2026-09-05'
