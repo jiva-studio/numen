@@ -13,6 +13,7 @@ const emit = defineEmits<{
   <ConfirmDialog
     tone="danger"
     :label="words.unlinkKeyQuestion"
+    :close-label="words.closeDialog"
     :confirm-text="words.unlinkKey"
     :cancel-text="words.cancel"
     @confirm="emit('confirm')"

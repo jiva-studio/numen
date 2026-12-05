@@ -2,7 +2,7 @@
 /** The head band of a dialog: the title and the button that closes the dialog. */
 import { X } from '@lucide/vue'
 
-defineProps<{ label: string; titleId: string }>()
+defineProps<{ label: string; closeLabel: string; titleId: string }>()
 
 const emit = defineEmits<{ (event: 'close'): void }>()
 </script>
@@ -10,7 +10,7 @@ const emit = defineEmits<{ (event: 'close'): void }>()
 <template>
   <header class="dialog__head">
     <h2 :id="titleId" class="dialog__title">{{ label }}</h2>
-    <button type="button" class="dialog__close" aria-label="Close" @click="emit('close')">
+    <button type="button" class="dialog__close" :aria-label="closeLabel" @click="emit('close')">
       <X :size="16" aria-hidden="true" />
     </button>
   </header>
