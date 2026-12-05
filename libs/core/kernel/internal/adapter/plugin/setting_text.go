@@ -9,9 +9,6 @@ import (
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 )
 
-// listSettings returns the settings the manifest declares as a window draws them, in the order of
-// the declaration. The options in force, whether the setting is shown and the stored value are
-// resolved under values, the values the plugin has now.
 func listSettings(declared manifest.Manifest, values map[string]any) []plugindomain.Setting {
 	settings := make([]plugindomain.Setting, 0, len(declared.Settings))
 	for _, one := range declared.Settings {
@@ -38,8 +35,6 @@ func listSettings(declared manifest.Manifest, values map[string]any) []plugindom
 	return settings
 }
 
-// formatSettingValues returns the values as text: a string stays as it is and any other value is
-// its JSON.
 func formatSettingValues(values map[string]any) map[string]string {
 	formatted := make(map[string]string, len(values))
 	for key, value := range values {

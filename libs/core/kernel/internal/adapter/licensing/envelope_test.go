@@ -7,7 +7,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/licensing"
 )
 
-func TestAnEnvelopeReadsBackAsItWasWritten(t *testing.T) {
+func TestEnvelopeRoundTrip(t *testing.T) {
 	t.Parallel()
 	env := license.Envelope{
 		Key:                "CREEM-1234-814A",
@@ -35,7 +35,7 @@ func TestAnEnvelopeReadsBackAsItWasWritten(t *testing.T) {
 	}
 }
 
-func TestAnEnvelopeWithoutOptionalFieldsLeavesThemOutOfTheJSON(t *testing.T) {
+func TestEnvelopeEncodesOnlyTheFieldsThatAreSet(t *testing.T) {
 	t.Parallel()
 	var codec licensing.EnvelopeCodec
 	encoded, err := codec.EncodeEnvelope(license.Envelope{Key: "k", Provider: "custom", Status: license.StatusInactive})
@@ -48,7 +48,7 @@ func TestAnEnvelopeWithoutOptionalFieldsLeavesThemOutOfTheJSON(t *testing.T) {
 	}
 }
 
-func TestTextThatIsNoJSONIsNoEnvelope(t *testing.T) {
+func TestEnvelopeDecodeRejectsTextThatIsNoJSON(t *testing.T) {
 	t.Parallel()
 	var codec licensing.EnvelopeCodec
 	if _, err := codec.DecodeEnvelope("not json"); err == nil {
