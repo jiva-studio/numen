@@ -37,10 +37,10 @@ type Timer interface {
 	Stop() bool
 }
 
-// Workers is the pool of PDFium workers documents are read on. A worker holds one document at a
-// time. The pool starts with the first document and is released once no document has been open
-// for its idle release.
-type Workers struct {
+// workerPool is the lifecycle of the PDFium workers documents are read on. A worker holds one document at a
+// time. The pool starts with the first document and is released once no document has been open for its
+// idle release.
+type workerPool struct {
 	mu          sync.Mutex
 	pool        pdfium.Pool
 	size        int
@@ -66,9 +66,13 @@ type Options struct {
 	IdleWorkers      int
 }
 
-// NewWorkers returns a pool that has not started, made from options.
+// NewWorkers returns workers whose pool has not started, made from options.
 func NewWorkers(options Options) *Workers {
-	return &Workers{
+	return &Workers{pool: newWorkerPool(options)}
+}
+
+func newWorkerPool(options Options) *workerPool {
+	return &workerPool{
 		// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="NewWorkers initializes pool counters to zero"
 		mu: sync.Mutex{}, pool: nil, size: options.Workers, idle: max(options.IdleWorkers, 0), open: 0, isWarmed: false,
 		release: nil, startTimer: options.StartTimer, idleRelease: defaultIdleRelease,
@@ -77,13 +81,13 @@ func NewWorkers(options Options) *Workers {
 	}
 }
 
-func (w *Workers) reportError(what string, err error) {
+func (w *workerPool) reportError(what string, err error) {
 	if err != nil {
 		w.report(what, err)
 	}
 }
 
-func (w *Workers) getRuntimeConfig() wazero.RuntimeConfig {
+func (w *workerPool) getRuntimeConfig() wazero.RuntimeConfig {
 	if w.compilation == nil {
 		return nil
 	}
@@ -98,7 +102,7 @@ func (w *Workers) getRuntimeConfig() wazero.RuntimeConfig {
 // gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT,ARITHMETIC_BASE reason="defaultIdleRelease is the timeout before unused workers are released"
 const defaultIdleRelease = 5 * time.Minute
 
-func (w *Workers) getPoolSize() int {
+func (w *workerPool) getPoolSize() int {
 	if w.size > 0 {
 		return w.size
 	}
@@ -111,7 +115,7 @@ func (w *Workers) getPoolSize() int {
 // gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT,ARITHMETIC_BASE reason="waitForWorker is the bounded wait timeout for an available worker"
 const waitForWorker = 2 * time.Minute
 
-func (w *Workers) acquirePool() (pdfium.Pool, error) {
+func (w *workerPool) acquirePool() (pdfium.Pool, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	for w.pool == nil {
@@ -131,14 +135,14 @@ func (w *Workers) acquirePool() (pdfium.Pool, error) {
 	return w.pool, nil
 }
 
-func (w *Workers) waitForStartLocked() {
+func (w *workerPool) waitForStartLocked() {
 	starting := w.starting
 	w.mu.Unlock()
 	<-starting
 	w.mu.Lock()
 }
 
-func (w *Workers) startPoolLocked() error {
+func (w *workerPool) startPoolLocked() error {
 	size := w.size
 	total := w.getPoolSize()
 	idle := w.idle
@@ -173,7 +177,7 @@ func (w *Workers) startPoolLocked() error {
 	return nil
 }
 
-func (w *Workers) getWorker() (pdfium.Pdfium, error) {
+func (w *workerPool) getWorker() (pdfium.Pdfium, error) {
 	p, err := w.acquirePool()
 	// gomutants:disable-next-line BRANCH_IF reason="acquirePool failure aborts getWorker"
 	if err != nil {
@@ -188,13 +192,13 @@ func (w *Workers) getWorker() (pdfium.Pdfium, error) {
 	return worker, nil
 }
 
-func (w *Workers) putWorker(worker pdfium.Pdfium) error {
+func (w *workerPool) putWorker(worker pdfium.Pdfium) error {
 	err := worker.Close()
 	w.markDocumentClosed()
 	return err
 }
 
-func (w *Workers) markDocumentClosed() {
+func (w *workerPool) markDocumentClosed() {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.open--
@@ -216,7 +220,7 @@ func (w *Workers) markDocumentClosed() {
 	}
 }
 
-func (w *Workers) releasePool() {
+func (w *workerPool) releasePool() {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if w.open > 0 || w.pool == nil {
@@ -225,7 +229,7 @@ func (w *Workers) releasePool() {
 	w.closePoolLocked()
 }
 
-func (w *Workers) closePoolLocked() {
+func (w *workerPool) closePoolLocked() {
 	// gomutants:disable-next-line STATEMENT_REMOVE,CONDITIONALS_NEGATION,BRANCH_IF reason="closePoolLocked closes idle workers pool and logs any failure"
 	if err := w.pool.Close(); err != nil {
 		w.reportError("close the worker pool", err)
@@ -239,10 +243,10 @@ func (w *Workers) closePoolLocked() {
 	}
 }
 
-// SetWorkers sets the most workers the pool runs and how many returned workers it keeps alive. A
+// setWorkers sets the most workers the pool runs and how many returned workers it keeps alive. A
 // pool that runs keeps its size while a document is open on it: it is closed once none is, and the
 // next document starts a pool of the new size.
-func (w *Workers) SetWorkers(workers, idle int) {
+func (w *workerPool) setWorkers(workers, idle int) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	idle = max(idle, 0)
@@ -261,9 +265,9 @@ func (w *Workers) SetWorkers(workers, idle int) {
 	w.closePoolLocked()
 }
 
-// Close closes the pool and every worker in it, whether or not a document is open on it. A later
+// close closes the pool and every worker in it, whether or not a document is open on it. A later
 // document starts a new pool.
-func (w *Workers) Close() error {
+func (w *workerPool) close() error {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	for w.starting != nil {
@@ -282,13 +286,18 @@ func (w *Workers) Close() error {
 	return err
 }
 
+// lender takes a worker back when the document it served is closed.
+type lender interface {
+	putWorker(worker pdfium.Pdfium) error
+}
+
 // A document is one PDF, open, on a worker of its own.
 type document struct {
-	workers *Workers
-	worker  pdfium.Pdfium
-	ref     references.FPDF_DOCUMENT
-	pages   int
-	file    io.Closer
+	lender lender
+	worker pdfium.Pdfium
+	ref    references.FPDF_DOCUMENT
+	pages  int
+	file   io.Closer
 }
 
 // source supplies a document's bytes, one block at a time as the library
@@ -332,7 +341,7 @@ func (w *Workers) openSource(src source) (*document, error) {
 	if src.size == 0 {
 		return nil, withCloseError(fmt.Errorf("%w: the file is empty", pdf.ErrNotPDF), closeFile())
 	}
-	worker, err := w.getWorker()
+	worker, err := w.pool.getWorker()
 	// gomutants:disable-next-line BRANCH_IF reason="open releases source file when worker acquisition fails"
 	if err != nil {
 		return nil, withCloseError(fmt.Errorf("pdf: %w", err), closeFile())
@@ -340,7 +349,7 @@ func (w *Workers) openSource(src source) (*document, error) {
 
 	opened, err := worker.OpenDocument(&requests.OpenDocument{File: nil, FilePath: nil, FileReader: src.reader, FileReaderSize: src.size, Password: nil})
 	if err != nil {
-		closeErr := errors.Join(w.putWorker(worker), closeFile())
+		closeErr := errors.Join(w.pool.putWorker(worker), closeFile())
 		// A file that requires a password has unreadable text; it is reported as
 		// encrypted, not malformed.
 		// gomutants:disable-next-line EXPRESSION_REMOVE,INVERT_LOGICAL,BRANCH_IF reason="password-protected PDFs return ErrEncrypted"
@@ -352,7 +361,7 @@ func (w *Workers) openSource(src source) (*document, error) {
 	}
 
 	// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="pages field is overwritten after FPDF_GetPageCount"
-	doc := &document{workers: w, worker: worker, ref: opened.Document, pages: 0, file: src.file}
+	doc := &document{lender: w.pool, worker: worker, ref: opened.Document, pages: 0, file: src.file}
 	count, err := worker.FPDF_GetPageCount(&requests.FPDF_GetPageCount{Document: doc.ref})
 	// gomutants:disable-next-line BRANCH_IF reason="aborts when page count cannot be retrieved"
 	if err != nil {
@@ -365,7 +374,7 @@ func (w *Workers) openSource(src source) (*document, error) {
 // Close gives the worker back and releases the file. Closing the instance
 // closes the document with it.
 func (d *document) Close() error {
-	err := d.workers.putWorker(d.worker)
+	err := d.lender.putWorker(d.worker)
 	if d.file != nil {
 		return errors.Join(err, d.file.Close())
 	}
@@ -391,15 +400,15 @@ func (d *document) readText(index int) string {
 	return page.Text
 }
 
-// GetWorkers is the worker count the pool starts with, or has started with.
-func (w *Workers) GetWorkers() int {
+// getWorkers is the worker count the pool starts with, or has started with.
+func (w *workerPool) getWorkers() int {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return w.getPoolSize()
 }
 
-// WarmWorkers starts the pool and keeps at least one worker ready to serve requests.
-func (w *Workers) WarmWorkers() {
+// warm starts the pool and keeps at least one worker ready to serve requests.
+func (w *workerPool) warm() {
 	w.mu.Lock()
 	if w.isWarmed {
 		w.mu.Unlock()

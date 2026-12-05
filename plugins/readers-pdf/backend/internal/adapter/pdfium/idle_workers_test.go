@@ -18,8 +18,8 @@ func startIdlePool(t *testing.T, idle int, period time.Duration) *Workers {
 		Report: failOnReport(t), CompilationCache: newCompilation(t), Workers: 0, IdleWorkers: idle,
 		StartTimer: func(d time.Duration, f func()) Timer { return time.AfterFunc(d, f) },
 	})
-	t.Cleanup(workers.releasePool)
-	workers.idleRelease = period
+	t.Cleanup(workers.pool.releasePool)
+	workers.pool.idleRelease = period
 	return workers
 }
 
@@ -63,9 +63,9 @@ func TestWithNoIdleCountEveryDocumentStartsAWorker(t *testing.T) {
 }
 
 func hasPool(workers *Workers) bool {
-	workers.mu.Lock()
-	defer workers.mu.Unlock()
-	return workers.pool != nil
+	workers.pool.mu.Lock()
+	defer workers.pool.mu.Unlock()
+	return workers.pool.pool != nil
 }
 
 func TestTheWorkersAreReleasedAfterTheIdlePeriod(t *testing.T) {
@@ -101,11 +101,11 @@ func TestReleasingThePoolClosesEveryWorker(t *testing.T) {
 		t.Fatal(err)
 	}
 	closeAndCheck(t, doc)
-	workers.releasePool()
+	workers.pool.releasePool()
 	if hasPool(workers) {
 		t.Fatal("the pool is still held after it was released")
 	}
-	if workers.release != nil {
+	if workers.pool.release != nil {
 		t.Fatal("the idle release timer is still held after the pool was released")
 	}
 }
@@ -135,21 +135,21 @@ func TestAnOpenRacingTheIdleReleaseStartsAFreshPool(t *testing.T) {
 
 func TestAReleaseCannotCloseAPoolADocumentHasAcquired(t *testing.T) {
 	workers := startIdlePool(t, 2, time.Hour)
-	p, err := workers.acquirePool()
+	p, err := workers.pool.acquirePool()
 	if err != nil {
 		t.Fatal(err)
 	}
-	workers.releasePool()
+	workers.pool.releasePool()
 	if !hasPool(workers) {
-		workers.markDocumentClosed()
+		workers.pool.markDocumentClosed()
 		t.Fatal("the pool was released while a document had acquired it")
 	}
 	worker, err := p.GetInstance(time.Minute)
 	if err != nil {
-		workers.markDocumentClosed()
+		workers.pool.markDocumentClosed()
 		t.Fatal(err)
 	}
-	if err := workers.putWorker(worker); err != nil {
+	if err := workers.pool.putWorker(worker); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -164,9 +164,9 @@ func openPath(workers *Workers, path string) (*document, error) {
 
 func TestNegativeIdleWorkersKeepNone(t *testing.T) {
 	workers := NewWorkers(Options{Report: failOnReport(t), CompilationCache: nil, StartTimer: nil, Workers: 0, IdleWorkers: -1})
-	workers.mu.Lock()
-	idle := workers.idle
-	workers.mu.Unlock()
+	workers.pool.mu.Lock()
+	idle := workers.pool.idle
+	workers.pool.mu.Unlock()
 	if idle != 0 {
 		t.Errorf("IdleWorkers of -1 set idle to %d, want 0", idle)
 	}
@@ -180,9 +180,9 @@ func TestAcquiringDocumentCancelsPendingIdleRelease(t *testing.T) {
 	}
 	closeAndCheck(t, doc)
 
-	workers.mu.Lock()
-	hasTimer := workers.release != nil
-	workers.mu.Unlock()
+	workers.pool.mu.Lock()
+	hasTimer := workers.pool.release != nil
+	workers.pool.mu.Unlock()
 	if !hasTimer {
 		t.Fatal("expected pending idle release timer after closing document")
 	}
@@ -193,18 +193,18 @@ func TestAcquiringDocumentCancelsPendingIdleRelease(t *testing.T) {
 	}
 	defer closeAndCheck(t, again)
 
-	workers.mu.Lock()
-	timerStopped := workers.release == nil
-	workers.mu.Unlock()
+	workers.pool.mu.Lock()
+	timerStopped := workers.pool.release == nil
+	workers.pool.mu.Unlock()
 	if !timerStopped {
 		t.Error("expected release timer to be canceled and cleared upon acquiring document")
 	}
 }
 
 func getIdleCount(workers *Workers) int {
-	workers.mu.Lock()
-	defer workers.mu.Unlock()
-	return workers.idle
+	workers.pool.mu.Lock()
+	defer workers.pool.mu.Unlock()
+	return workers.pool.idle
 }
 
 func TestANewIdleCountClosesThePoolOnceTheLastDocumentCloses(t *testing.T) {
@@ -265,7 +265,7 @@ func TestANewIdleCountDoesNotWaitForThePoolToStart(t *testing.T) {
 	workers := startIdlePool(t, 1, time.Hour)
 	isStarting := make(chan struct{})
 	finishStart := make(chan struct{})
-	workers.startPool = func(config webassembly.Config) (pdfium.Pool, error) {
+	workers.pool.startPool = func(config webassembly.Config) (pdfium.Pool, error) {
 		close(isStarting)
 		<-finishStart
 		return webassembly.Init(config)
@@ -313,7 +313,7 @@ func TestANewWorkerCountStartsThePoolOfThatSize(t *testing.T) {
 	}
 	closeAndCheck(t, doc)
 	var started []int
-	workers.startPool = func(config webassembly.Config) (pdfium.Pool, error) {
+	workers.pool.startPool = func(config webassembly.Config) (pdfium.Pool, error) {
 		started = append(started, config.MaxTotal)
 		return webassembly.Init(config)
 	}

@@ -50,3 +50,23 @@ func Configure(workers *Workers, values map[string]string) {
 	threads := performance.Read(values).Threads
 	workers.SetWorkers(threads, threads)
 }
+
+// Workers reads PDF documents on a pool of PDFium workers. A worker holds one document at a time.
+type Workers struct {
+	pool *workerPool
+}
+
+// SetWorkers sets the most workers the pool runs and how many returned workers it keeps alive. A
+// pool that runs keeps its size while a document is open on it: it is closed once none is, and the
+// next document starts a pool of the new size.
+func (w *Workers) SetWorkers(workers, idle int) { w.pool.setWorkers(workers, idle) }
+
+// GetWorkers is the worker count the pool starts with, or has started with.
+func (w *Workers) GetWorkers() int { return w.pool.getWorkers() }
+
+// WarmWorkers starts the pool and keeps at least one worker ready to serve requests.
+func (w *Workers) WarmWorkers() { w.pool.warm() }
+
+// Close closes the pool and every worker in it, whether or not a document is open on it. A later
+// document starts a new pool.
+func (w *Workers) Close() error { return w.pool.close() }

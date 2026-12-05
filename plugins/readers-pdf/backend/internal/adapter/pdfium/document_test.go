@@ -182,7 +182,7 @@ func TestGetRuntimeConfigAndTimerLifecycle(t *testing.T) {
 			return tr
 		},
 	})
-	if cfg := w.getRuntimeConfig(); cfg == nil {
+	if cfg := w.pool.getRuntimeConfig(); cfg == nil {
 		t.Fatal("expected non-nil RuntimeConfig when compilation cache is set")
 	}
 	raw, err := os.ReadFile("testdata/tiny.pdf")
