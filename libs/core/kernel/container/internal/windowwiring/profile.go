@@ -7,12 +7,10 @@ type Profile struct {
 	HasTextVersions bool
 }
 
-// GetEditorProfile returns the profile of the editor window.
 func GetEditorProfile() Profile {
 	return Profile{HasPluginVault: true, HasTextVersions: true}
 }
 
-// GetFlashcardsProfile returns the profile of the flashcards window.
 func GetFlashcardsProfile() Profile {
 	return Profile{}
 }
