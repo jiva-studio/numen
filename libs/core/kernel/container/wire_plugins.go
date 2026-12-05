@@ -107,12 +107,12 @@ type PluginExecution struct {
 
 // PluginPreferences applies settings and storage locations to the installation's plugins.
 type PluginPreferences struct {
-	Configuration       pluginConfiguration
-	Views               pluginViews
-	ApplySetting        settingsusecase.PluginSettingApplier
-	SetStorage          func(cacheRoot, dataRoot string)
-	RefreshDependencies func()
-	Detection           connectionport.DetectedConnections
+	Configuration pluginConfiguration
+	Views         pluginViews
+	ApplySetting  settingsusecase.PluginSettingApplier
+	SetStorage    func(cacheRoot, dataRoot string)
+	SetRunMode    func(mode string)
+	Detection     connectionport.DetectedConnections
 }
 
 // pluginProviders connects plugin providers to search and model clients.
@@ -180,8 +180,9 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 			setPluginStorage(roles, cacheRoot, dataRoot)
 			detection.SetFiles(roles.Storage)
 		},
-		RefreshDependencies: func() {
-			roles.Dependencies.Replace(newDependencyRegistry(roles.Clock, roles.Services.Observe, ""))
+		SetRunMode: func(mode string) {
+			roles.Services.SetRunMode(mode)
+			roles.Dependencies.Replace(newDependencyRegistry(roles.Clock, roles.Services.Observe, mode, ""))
 		},
 		Detection: detection,
 	}

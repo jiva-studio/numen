@@ -125,7 +125,7 @@ func TestDownloaderNewOpenCanHandleAndModel(t *testing.T) {
 	}
 	web := fakeWeb{page: "<html><head><title>Article Title</title></head><body><article><p>Body text.</p></article></body></html>"}
 
-	dl := Open(false, Tools{Runner: runner, Files: newFakeFiles(), Paths: fakePaths{}, Web: web, Output: ytdlpjson.Output{}}, fetch.NewDefaultConfig())
+	dl := Open(Tools{Runner: runner, Files: newFakeFiles(), Paths: fakePaths{}, Web: web, Output: ytdlpjson.Output{}}, fetch.NewDefaultConfig())
 	if !dl.CanHandle("https://youtu.be/abc") || !dl.CanHandle("https://example.com/post") {
 		t.Fatal("real downloader should handle both video and web pages")
 	}
@@ -136,7 +136,7 @@ func TestDownloaderNewOpenCanHandleAndModel(t *testing.T) {
 		t.Errorf("page model = %+v, want go-readability/article", got)
 	}
 
-	mock := Open(true, Tools{Web: web}, fetch.NewDefaultConfig())
+	mock := NewMock(web)
 	if got := mock.GetDownloadModel("https://youtu.be/abc"); got.Tool != "mock" || got.Producer != "captions" {
 		t.Errorf("mock model = %+v, want mock/captions", got)
 	}

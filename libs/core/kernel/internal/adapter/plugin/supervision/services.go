@@ -67,6 +67,7 @@ type Services struct {
 	getDependencies func() Dependencies
 
 	mu          sync.Mutex
+	runMode     string
 	observe     func(manifest.DependencyRequirement, plugindomain.DependencyStatus)
 	downloading map[string]manifest.DependencyRequirement
 }
@@ -77,6 +78,20 @@ func NewServices(
 	closing ShutdownState, getEndpoint func() HostEndpoint, getDependencies func() Dependencies,
 ) *Services {
 	return &Services{closing: closing, getEndpoint: getEndpoint, getDependencies: getDependencies, downloading: map[string]manifest.DependencyRequirement{}}
+}
+
+// SetRunMode sets the run mode the host starts the plugins in; the empty mode is the normal run.
+func (s *Services) SetRunMode(mode string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.runMode = mode
+}
+
+// GetRunMode returns the run mode the host starts the plugins in, empty for the normal run.
+func (s *Services) GetRunMode() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.runMode
 }
 
 // GetDependencies returns what provisions the dependencies, or nil when nothing does.

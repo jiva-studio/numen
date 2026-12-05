@@ -10,23 +10,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/process"
 )
 
-func TestIsMockMLReadsEnv(t *testing.T) {
-	var p process.Process
-
-	t.Setenv(process.EnvMockML, "")
-	if p.IsMockML() {
-		t.Fatal("IsMockML() = true when unset, want false")
-	}
-	t.Setenv(process.EnvMockML, "false")
-	if p.IsMockML() {
-		t.Fatal("IsMockML() = true for false, want false")
-	}
-	t.Setenv(process.EnvMockML, "true")
-	if !p.IsMockML() {
-		t.Fatal("IsMockML() = false for true, want true")
-	}
-}
-
 func TestGetConfigReadsEnvironmentOverrides(t *testing.T) {
 	var p process.Process
 

@@ -318,42 +318,6 @@ func TestPullShare_KeepsAFileTheReaderChangedAndCountsIt(t *testing.T) {
 	}
 }
 
-func TestPullShare_RemovesAFileTheOwnerMovedOutOfTheFolderUnlessTheReaderChangedIt(t *testing.T) {
-	t.Skip("waits for the owner side to push moves and removals (#2569, #2570)")
-	w := newWorld(t)
-	w.owner.WriteNote(owned, "Food/Soup.md", "carrots")
-	w.owner.WriteNote(owned, "Food/Stew.md", "beef")
-	w.syncOwner(t)
-	received := w.receive(t, w.reader, w.shareWith(t, w.reader, "Anna"))
-	w.reader.WriteNote(received.VaultID, "Stew.md", "my own stew")
-
-	w.owner.MoveNote(t, owned, "Food/Soup.md", "Plans")
-	w.owner.MoveNote(t, owned, "Food/Stew.md", "Plans")
-	w.syncOwner(t)
-	if err := w.reader.Sync(t.Context(), received.VaultID); err != nil {
-		t.Fatal(err)
-	}
-
-	wantNoNote(t, w.reader, received.VaultID, "Soup.md")
-	wantNote(t, w.reader, received.VaultID, "Stew.md", "my own stew")
-}
-
-func TestPullShare_RemovesAFileTheOwnerDeleted(t *testing.T) {
-	t.Skip("waits for the owner side to push removals (#2570)")
-	w := newWorld(t)
-	w.owner.WriteNote(owned, "Food/Soup.md", "carrots")
-	w.syncOwner(t)
-	received := w.receive(t, w.reader, w.shareWith(t, w.reader, "Anna"))
-
-	w.owner.Vaults.With(owned).Remove("Food/Soup.md")
-	w.syncOwner(t)
-	if err := w.reader.Sync(t.Context(), received.VaultID); err != nil {
-		t.Fatal(err)
-	}
-
-	wantNoNote(t, w.reader, received.VaultID, "Soup.md")
-}
-
 func TestPullShare_AReaderRemovedByTheOwnerKeepsItsFilesGetsNothingNewAndShowsTheEnd(t *testing.T) {
 	w := newWorld(t)
 	w.owner.WriteNote(owned, "Food/Soup.md", "carrots")

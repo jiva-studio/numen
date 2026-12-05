@@ -87,7 +87,12 @@ func TestImportSettingsAreNotReadFromTheSnakeCaseKeys(t *testing.T) {
 
 func newHolder(isMock bool) *Holder {
 	tools := download.Tools{Runner: process.Runner{}, Files: tempfiles.Files{}, Paths: tempfiles.Files{}, Web: webpage.New(), Output: ytdlpjson.Output{}}
-	return New(func(programs fetch.Config) ports.Fetcher { return download.Open(isMock, tools, programs) })
+	return New(func(programs fetch.Config) ports.Fetcher {
+		if isMock {
+			return download.NewMock(tools.Web)
+		}
+		return download.Open(tools, programs)
+	})
 }
 
 type closingFetcher struct {

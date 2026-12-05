@@ -132,6 +132,11 @@ plugins_index_test: ## test the plugin index build
 plugins_build: lib_ui_components_build plugins_index ## build every plugin, $(PLUGIN_BUILD_JOBS) at a time
 	$(MAKE) -j $(PLUGIN_BUILD_JOBS) $(OUTPUT_SYNC) $(PLUGIN_BUILD_TARGETS)
 
+# The plugins the end-to-end and acceptance runs start on mock engines: they hold the mock path of the numen_debug tag.
+.PHONY: plugins_build_debug
+plugins_build_debug: lib_ui_components_build plugins_index ## build every plugin with the numen_debug tag
+	GOFLAGS=-tags=numen_debug $(MAKE) -j $(PLUGIN_BUILD_JOBS) $(OUTPUT_SYNC) $(PLUGIN_BUILD_TARGETS)
+
 PLUGIN_BUILD_TARGETS := $(addprefix plugins_build/,$(PLUGIN_DIRS))
 .PHONY: $(PLUGIN_BUILD_TARGETS)
 $(PLUGIN_BUILD_TARGETS): plugins_build/%:
@@ -553,7 +558,7 @@ app_desktop_stories: lib_workbench_build ## draw the stories of the editor, one 
 	cd $(DESKTOP)/editor && npm run test:stories
 
 .PHONY: app_desktop_e2e
-app_desktop_e2e: lib_workbench_build app_desktop_editor_build app_desktop_flashcards_build plugins_build ## run desktop end-to-end tests
+app_desktop_e2e: lib_workbench_build app_desktop_editor_build app_desktop_flashcards_build plugins_build_debug ## run desktop end-to-end tests
 	cd $(DESKTOP) && go build -tags numen_debug -o numen-debug ./cmd/numen
 	cd $(DESKTOP) && go build -tags numen_debug -o numen-flashcards-debug ./cmd/numen-flashcards
 	cd $(TESTS)/e2e/desktop && npm test
@@ -577,7 +582,7 @@ sync_stack_env: ## print the settings of the running stack: eval "$$(make -s syn
 	@bash $(TESTS)/server/stack.sh env "$(PROJECT)"
 
 .PHONY: app_desktop_acceptance
-app_desktop_acceptance: lib_workbench_build app_desktop_editor_build app_desktop_flashcards_build plugins_build ## run the acceptance scenarios
+app_desktop_acceptance: lib_workbench_build app_desktop_editor_build app_desktop_flashcards_build plugins_build_debug ## run the acceptance scenarios
 	cd $(DESKTOP) && go build -tags numen_debug -ldflags "-X 'github.com/jiva-studio/numen/apps/desktop/internal/version.version=1.0.0 (build 1000, commit acceptance)'" -o numen-debug ./cmd/numen
 	cd $(DESKTOP) && go build -tags numen_debug -o numen-flashcards-debug ./cmd/numen-flashcards
 	cd plugins/connections-llm && go build -o bin/fakeopenai ./backend/cmd/fakeopenai

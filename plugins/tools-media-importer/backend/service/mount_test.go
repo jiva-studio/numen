@@ -15,7 +15,9 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/api"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/address"
-	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/environment"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/ports"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/download"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/link"
 )
 
@@ -89,7 +91,7 @@ func TestMountRegistersAllRoutesConfigAndLifecycle(t *testing.T) {
 	var mountedSrv *server.Server
 	handler, err := server.NewLinkedHandler(map[string]string{"NUMEN_PLUGIN_TOKEN": "test-token"}, func(srv *server.Server) error {
 		mountedSrv = srv
-		return NewApp().Mount(srv, hosted, true)
+		return NewApp().Mount(srv, hosted, openMockDownloader)
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -149,7 +151,7 @@ func TestMountRegistersAllRoutesConfigAndLifecycle(t *testing.T) {
 
 	// Verify SetUpdateConfig updates the live downloader configuration when Configure RPC is called.
 	realHandler, err := server.NewLinkedHandler(map[string]string{"NUMEN_PLUGIN_TOKEN": "test-token"}, func(srv *server.Server) error {
-		return NewApp().Mount(srv, hosted, false)
+		return NewApp().Mount(srv, hosted, openDownloader)
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -170,16 +172,10 @@ func TestMountRegistersAllRoutesConfigAndLifecycle(t *testing.T) {
 	if err := json.Unmarshal(afterRaw, &afterLink); err != nil || !afterLink.IsCopyable {
 		t.Fatalf("GetLink after Configure = %+v (%v), want IsCopyable=true", afterLink, err)
 	}
+}
 
-	// Verify Mount forwards the mock variable == "true" vs "false".
-	mockHandler, err := newEnvHandler(t, map[string]string{
-		"NUMEN_PLUGIN_TOKEN":          "tok",
-		"NUMEN_HOST_PORT":             "1",
-		environment.MockModelVariable: "true",
-	})
-	if err != nil || mockHandler == nil {
-		t.Fatalf("Mount(mock): %v", err)
-	}
+func openMockDownloader(tools download.Tools, _ fetch.Config) ports.Fetcher {
+	return download.NewMock(tools.Web)
 }
 
 func mustJSON(t *testing.T, v any) string {
