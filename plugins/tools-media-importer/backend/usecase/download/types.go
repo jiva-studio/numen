@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/ytdlp"
 )
 
 // ErrNoTool is an address no provider on this machine supports.
@@ -35,6 +36,12 @@ type Runner interface {
 	Environ() []string
 	Run(ctx context.Context, command, env []string, into io.Writer, arguments ...string) (stdout []byte, combined string, err error)
 	ReportError(what string, err error)
+}
+
+// Output reads what yt-dlp prints: the information of a video and its captions.
+type Output interface {
+	ParseInfo(raw []byte) (ytdlp.Info, error)
+	ParseCues(raw []byte) ([]ytdlp.Cue, error)
 }
 
 // Paths writes the paths of the machine.

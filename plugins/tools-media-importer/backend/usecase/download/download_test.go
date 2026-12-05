@@ -13,6 +13,7 @@ import (
 
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/process"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/ytdlpjson"
 )
 
 // A program run carries the environment it is given.
@@ -177,7 +178,7 @@ func TestPagesProviderGetsTheArticleText(t *testing.T) {
 	if isVideoSite("http://\x00") {
 		t.Fatal("invalid URL treated as video site")
 	}
-	y, _ := newYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"sh", "-c", "echo 2025.01.01"}}}, process.Runner{}, nil, nil)
+	y, _ := newYtDLP(fetch.Config{Video: fetch.Tool{Command: []string{"sh", "-c", "echo 2025.01.01"}}}, process.Runner{}, nil, nil, ytdlpjson.Output{})
 	if y.probeTimeout != 2*time.Minute {
 		t.Errorf("probeTimeout = %v, want 2m", y.probeTimeout)
 	}
