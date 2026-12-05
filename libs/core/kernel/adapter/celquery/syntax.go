@@ -28,6 +28,8 @@ const (
 	messageUnreadable     = "The query cannot be read here"
 	messageEndsTooEarly   = "The query ends too early"
 	lexerErrorMessagePart = "token recognition error"
+	messageMissingParen   = "missing ')'"
+	messageExpectingEnd   = "expecting <EOF>"
 )
 
 var offendingInput = regexp.MustCompile(`input '(.*)'`)
@@ -173,7 +175,7 @@ func (d *syntaxDiagnosis) addParserProblem(e syntaxError) {
 		d.addEndProblem()
 	case d.text.getRune(e.offset) == ')' && slices.Contains(d.scan.closeParens, e.offset):
 		d.add(e.offset, e.offset, messageParenUnopened)
-	case strings.Contains(e.message, "missing ')'") && len(d.scan.openParens) > 0:
+	case strings.Contains(e.message, messageMissingParen) && len(d.scan.openParens) > 0:
 		d.addParenProblems()
 	default:
 		d.addGenericProblem(e)
@@ -216,7 +218,7 @@ func (d *syntaxDiagnosis) addGenericProblem(e syntaxError) {
 	message := messageUnreadable
 	if match := offendingInput.FindStringSubmatch(e.message); match != nil {
 		message = fmt.Sprintf(messageUnexpected, match[1])
-		if strings.Contains(e.message, "expecting <EOF>") {
+		if strings.Contains(e.message, messageExpectingEnd) {
 			message = fmt.Sprintf(messageMissingJoin, match[1])
 		}
 	}

@@ -116,7 +116,7 @@ function onOpen(url: string) {
     </div>
     <div v-else-if="displayErrorMessage && !isDismissed" class="caution" role="alert">
       <span class="caution__text">{{ displayErrorMessage }}</span>
-      <button type="button" class="caution__dismiss" aria-label="Dismiss banner" @click="onDismiss">
+      <button type="button" class="caution__dismiss" :aria-label="WORDS.dismiss" @click="onDismiss">
         &times;
       </button>
     </div>

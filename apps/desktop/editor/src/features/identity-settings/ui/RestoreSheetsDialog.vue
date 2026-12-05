@@ -2,10 +2,12 @@
 /**
  * The dialog that restores an identity from two sheets of a recovery kit by their QR codes. One camera session
  * reads the first sheet and then the second, which starts the restore. It has no field and only Cancel as a button.
+ * A camera that does not open says why in its frame, and the dialog stays.
  */
 import { computed } from 'vue'
 import { Button, QrScanner, StageList, type ScannerCamera } from '@numen/ui'
 import { getRestoreStages } from '../model/getRestoreStages'
+import { WORDS as shared } from '@/shared/ui/words'
 import { WORDS as words } from '../words'
 import IdentityDialog from './IdentityDialog.vue'
 
@@ -20,12 +22,16 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'scanned', text: string): void
-  (e: 'unavailable'): void
   (e: 'cancel'): void
 }>()
 
 /* --------------------------------- State ---------------------------------- */
 const stages = computed(() => getRestoreStages(props.slots, props.isBusy, props.problem !== ''))
+const scannerWords = {
+  starting: shared.cameraStarting,
+  rejectedCode: words.identityRestoreRejectedCode,
+  camera: shared.cameraFailure,
+}
 </script>
 
 <template>
@@ -37,10 +43,9 @@ const stages = computed(() => getRestoreStages(props.slots, props.isBusy, props.
   >
     <QrScanner
       is-continuous
-      :rejected-message="words.identityRestoreRejectedCode"
+      :words="scannerWords"
       v-bind="camera === undefined ? {} : { camera }"
       @scanned="emit('scanned', $event)"
-      @unavailable="emit('unavailable')"
     />
     <StageList :stages="stages" />
     <p

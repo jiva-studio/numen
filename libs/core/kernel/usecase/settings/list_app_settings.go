@@ -1,8 +1,6 @@
 package settings
 
 import (
-	"strings"
-
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
@@ -47,7 +45,7 @@ func (u *ListAppSettings) Execute() []plugin.Setting {
 		setting := plugin.NewSetting(one, defaultJSON, options)
 		setting.ActiveOptions = options
 		setting.IsShown = shell.IsShown(one, map[string]any{})
-		path := append([]string{settingsdomain.AppOwner}, strings.Split(one.Key, ".")...)
+		path := settingsdomain.GetAppPath(one.Key)
 		if value, found := current.GetValue(path...); found {
 			if encoded, err := u.codec.Encode(value); err == nil {
 				setting.ValueJSON = encoded

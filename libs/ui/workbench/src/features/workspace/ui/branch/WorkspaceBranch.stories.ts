@@ -82,6 +82,7 @@ const meta: Meta<Knobs> = {
             TITLES[id] === undefined ? undefined : { id, title: TITLES[id] },
           focus: 'left',
           minimum: args.minimum,
+          handleLabel: 'Resize panes',
           getStripEdge: () => NO_STRIP_EDGE,
           choose: fn(),
           close: fn(),

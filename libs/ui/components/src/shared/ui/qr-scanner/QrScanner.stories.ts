@@ -7,10 +7,22 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { encode } from 'uqr'
 import QrScanner from './QrScanner.vue'
 
+const WORDS = {
+  starting: 'Starting the camera',
+  rejectedCode: 'This code is not accepted.',
+  camera: {
+    denied: 'The camera is not allowed.',
+    missing: 'No camera found.',
+    busy: 'The camera is used by another program.',
+    failed: 'The camera did not open.',
+  },
+}
+
 const meta = {
   title: 'QrScanner',
   component: QrScanner,
   parameters: { layout: 'centered' },
+  args: { words: WORDS },
 } satisfies Meta<typeof QrScanner>
 
 export default meta

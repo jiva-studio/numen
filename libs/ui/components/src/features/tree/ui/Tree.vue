@@ -98,8 +98,8 @@ const { onRename, onAbandon, onFieldBlur } = renamer
       </TreeRow>
     </div>
 
-    <p v-if="!visibleRows.length" class="tree__silence p-inset text-hushed">
-      <slot name="silence">Nothing here</slot>
+    <p v-if="!visibleRows.length && $slots.silence" class="tree__silence p-inset text-hushed">
+      <slot name="silence" />
     </p>
 
     <DragPreview v-if="label" class="tree__dragged" :at="label.at" :label="label.label" />

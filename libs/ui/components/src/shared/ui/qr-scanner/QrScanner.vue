@@ -11,6 +11,7 @@ import { useTemplateRef } from 'vue'
 import { openMachineCamera, type ScannerCamera } from '@/shared/api/camera'
 import { Spinner } from '../spinner'
 import { useQrScanner } from './useQrScanner'
+import type { QrScannerWords } from './QrScanner.types'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 const props = withDefaults(
@@ -18,13 +19,12 @@ const props = withDefaults(
     camera?: ScannerCamera
     isAccepted?: (text: string) => boolean
     isContinuous?: boolean
-    rejectedMessage?: string
+    words: QrScannerWords
   }>(),
   {
     camera: openMachineCamera,
     isAccepted: () => true,
     isContinuous: false,
-    rejectedMessage: 'This code is not accepted.',
   },
 )
 
@@ -42,7 +42,7 @@ const { status, problem } = useQrScanner(video, props, emit)
 <template>
   <div class="qr-scanner">
     <video ref="video" class="qr-scanner__video" autoplay muted playsinline />
-    <div v-if="status === 'waiting'" class="qr-scanner__cover" role="status" aria-label="Starting the camera">
+    <div v-if="status === 'waiting'" class="qr-scanner__cover" role="status" :aria-label="words.starting">
       <Spinner />
     </div>
     <p v-if="problem !== ''" role="alert" class="qr-scanner__cover qr-scanner__problem">{{ problem }}</p>

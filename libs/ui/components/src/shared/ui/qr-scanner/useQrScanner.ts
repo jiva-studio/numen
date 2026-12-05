@@ -1,7 +1,8 @@
 import { onBeforeUnmount, onMounted, ref, type ShallowRef } from 'vue'
-import { describeCameraFailure, FRAMES_PER_SECOND, stopStream, type ScannerCamera } from '@/shared/api/camera'
+import { getCameraFailure, FRAMES_PER_SECOND, stopStream, type ScannerCamera } from '@/shared/api/camera'
 import { doc, getNow } from '@/shared/api/dom'
 import { decodeFrame } from './decodeFrame'
+import type { QrScannerWords } from './QrScanner.types'
 
 /** How long a code that stays in front of the camera is not reported again. */
 const SAME_CODE_PAUSE_MS = 2000
@@ -47,7 +48,7 @@ export interface QrScannerSource {
   camera: ScannerCamera
   isAccepted: (text: string) => boolean
   isContinuous: boolean
-  rejectedMessage: string
+  words: QrScannerWords
 }
 
 export interface QrScannerEvents {
@@ -97,7 +98,7 @@ export function useQrScanner(
     if (!source.isAccepted(found)) {
       if (found === rejected) return
       rejected = found
-      problem.value = source.rejectedMessage
+      problem.value = source.words.rejectedCode
       emit('failed', problem.value)
       return
     }
@@ -136,7 +137,7 @@ export function useQrScanner(
     } catch (cause) {
       if (isGone()) return
       status.value = 'failed'
-      problem.value = describeCameraFailure(cause)
+      problem.value = source.words.camera[getCameraFailure(cause)]
       emit('unavailable', problem.value)
       return
     }

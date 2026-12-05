@@ -14,9 +14,18 @@ export interface StatusService {
   days: readonly (number | null)[]
 }
 
+export interface StatusIncident {
+  name: string
+  started: string
+  durationSec: number | null
+  reason: string | null
+  ongoing: boolean
+}
+
 interface StatusFeed {
   updated: string
   services: readonly StatusService[]
+  incidents?: readonly StatusIncident[]
 }
 
 type BarState = 'up' | 'bad' | 'none'
@@ -72,6 +81,19 @@ function isStatusService(value: unknown): value is StatusService {
   )
 }
 
+function isStatusIncident(value: unknown): value is StatusIncident {
+  if (typeof value !== 'object' || value === null) return false
+  const incident = value as Record<string, unknown>
+  return (
+    typeof incident['name'] === 'string' &&
+    typeof incident['started'] === 'string' &&
+    !Number.isNaN(Date.parse(incident['started'])) &&
+    isNumberOrNull(incident['durationSec']) &&
+    (incident['reason'] === null || typeof incident['reason'] === 'string') &&
+    typeof incident['ongoing'] === 'boolean'
+  )
+}
+
 /** Whether a parsed feed has the shape the cards read. */
 export function isStatusFeed(value: unknown): value is StatusFeed {
   if (typeof value !== 'object' || value === null) return false
@@ -80,8 +102,98 @@ export function isStatusFeed(value: unknown): value is StatusFeed {
     typeof feed['updated'] === 'string' &&
     !Number.isNaN(Date.parse(feed['updated'])) &&
     Array.isArray(feed['services']) &&
-    feed['services'].every(isStatusService)
+    feed['services'].every(isStatusService) &&
+    (feed['incidents'] === undefined || (Array.isArray(feed['incidents']) && feed['incidents'].every(isStatusIncident)))
   )
+}
+
+export interface Headline {
+  tone: 'up' | 'down' | 'unknown'
+  text: string
+  accent: string
+}
+
+/** The page heading: every service up, the names of those down, or no feed. */
+export function getHeadline(feed: StatusFeed | null): Headline {
+  if (!feed) return { tone: 'unknown', text: 'Status', accent: 'unavailable.' }
+  const down = feed.services.filter((service) => service.status === 'down').map((service) => service.name)
+  if (down.length === 0) return { tone: 'up', text: 'All systems', accent: 'operational.' }
+  const names = down.length === 1 ? down[0] : `${down.slice(0, -1).join(', ')} and ${down.at(-1)}`
+  return { tone: 'down', text: `${names} ${down.length === 1 ? 'is' : 'are'}`, accent: 'down.' }
+}
+
+/** The line under the heading, with the time of the feed in the reader's clock. */
+export function getUpdatedLine(feed: StatusFeed | null, locale?: string): string {
+  if (!feed) return 'Try again in a minute.'
+  const time = new Date(feed.updated).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+  return `Updated at ${time}`
+}
+
+function fillHead(feed: StatusFeed | null): void {
+  const head = document.getElementById('status-head')
+  const title = head?.querySelector('.st-headline')
+  if (!head || !title) return
+  const headline = getHeadline(feed)
+  const accent = document.createElement('em')
+  accent.textContent = headline.accent
+  title.replaceChildren(`${headline.text} `, accent)
+  head.dataset['tone'] = headline.tone
+  const line = head.querySelector('.st-updated')
+  if (line) line.textContent = getUpdatedLine(feed)
+}
+
+/** A duration in whole minutes, hours and days: under a minute reads 1 min. */
+export function formatDuration(seconds: number | null): string {
+  if (seconds === null) return ''
+  const minutes = Math.max(1, Math.round(seconds / 60))
+  if (minutes < 60) return `${minutes} min`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return minutes % 60 ? `${hours} h ${minutes % 60} min` : `${hours} h`
+  const days = Math.floor(hours / 24)
+  return hours % 24 ? `${days} d ${hours % 24} h` : `${days} d`
+}
+
+/** What happened: down for how long and why, or down now. */
+export function getIncidentText(incident: StatusIncident): string {
+  const lasted = formatDuration(incident.durationSec)
+  const what = incident.ongoing ? `Down now${lasted ? `, for ${lasted}` : ''}` : `Down for ${lasted || 'a moment'}`
+  return incident.reason ? `${what} · ${incident.reason}` : what
+}
+
+function createIncidentRow(incident: StatusIncident): HTMLLIElement {
+  const row = document.createElement('li')
+  row.className = incident.ongoing ? 'st-incident st-incident--ongoing' : 'st-incident'
+  const cells: [string, string][] = [
+    ['st-incident__name', incident.name],
+    ['st-incident__what', getIncidentText(incident)],
+    [
+      'st-incident__when',
+      new Date(incident.started).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
+    ],
+  ]
+  for (const [className, text] of cells) {
+    const cell = document.createElement('span')
+    cell.className = className
+    cell.textContent = text
+    row.append(cell)
+  }
+  return row
+}
+
+function createNoteRow(text: string): HTMLLIElement {
+  const row = document.createElement('li')
+  row.className = 'st-incident st-incident--note'
+  row.textContent = text
+  return row
+}
+
+function fillIncidents(feed: StatusFeed | null): void {
+  const list = document.getElementById('status-incidents')
+  if (!list) return
+  if (!feed?.incidents) list.replaceChildren(createNoteRow('Not available.'))
+  else if (feed.incidents.length === 0) list.replaceChildren(createNoteRow('No incidents in the last 90 days.'))
+  else list.replaceChildren(...feed.incidents.map(createIncidentRow))
+  document.getElementById('status-incidents-section')?.removeAttribute('hidden')
 }
 
 function setChip(card: Element, className: string, text: string): void {
@@ -133,10 +245,13 @@ export async function initStatusCards(): Promise<void> {
   const url = grid?.dataset['feed']
   if (!grid || !url) return
   const feed = await fetchFeed(url)
+  fillHead(feed)
+  fillIncidents(feed)
   for (const card of grid.querySelectorAll<HTMLElement>('[data-card]')) {
     const service = feed?.services.find((one) => one.name === card.dataset['card'])
     if (!feed) setMessage(card, 'Status unavailable')
     else if (!service) setMessage(card, 'No data')
     else fillCard(card, service, feed.updated)
   }
+  grid.dataset['loaded'] = ''
 }

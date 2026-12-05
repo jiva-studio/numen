@@ -24,3 +24,9 @@ type CatalogReplay interface {
 	ReplayEntry(ctx context.Context, stored []byte) (isCommitted bool, version uint64, err error)
 	DecodeEntry(stored []byte) (*vaultlink.CatalogEntry, error)
 }
+
+// CatalogBodies encodes and reads the body an entry of the catalog seals.
+type CatalogBodies interface {
+	EncodeCatalogBody(body vaultlink.CatalogBody) ([]byte, error)
+	ParseCatalogBody(raw []byte) (vaultlink.CatalogBody, error)
+}

@@ -11,7 +11,11 @@ const createRequestedTurn = (id: string, text = 'text', state?: Turn['state']): 
 const createRespondedTurn = (id: string, text = 'back', state?: Turn['state']): Turn =>
   state === undefined ? { id, voice: 'response', text } : { id, voice: 'response', text, state }
 
-const thread = (turns: readonly Turn[]) => mount(Thread, { props: { turns } })
+const thread = (turns: readonly Turn[]) =>
+  mount(Thread, {
+    props: { turns },
+    slots: { silence: 'No messages yet', failure: 'Not sent' },
+  })
 
 describe('a plan', () => {
   it('lists its entries in order, each with how far it is', () => {
@@ -128,7 +132,6 @@ describe('what the caller decides', () => {
       slots: { silence: 'ask it something' },
     })
     expect(wrapper.text()).toContain('ask it something')
-    expect(wrapper.text()).not.toContain('No messages yet')
   })
 })
 

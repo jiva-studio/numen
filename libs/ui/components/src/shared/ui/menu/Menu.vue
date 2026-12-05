@@ -156,8 +156,8 @@ function measure(): void {
         <slot name="icon" :id="item.id" />
       </MenuRow>
 
-      <p v-if="!visibleItems.length" class="menu__silence">
-        <slot name="silence">No items</slot>
+      <p v-if="!visibleItems.length && $slots.silence" class="menu__silence">
+        <slot name="silence" />
       </p>
     </div>
 

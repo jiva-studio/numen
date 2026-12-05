@@ -43,6 +43,7 @@ type Deps struct {
 	Identity      ports.Identity
 	Catalog       ports.CatalogAccess
 	CatalogFormat vaultlink.CatalogFormat
+	Bodies        ports.CatalogBodies
 	Chain         ports.Chain
 	Crypto        ports.Crypto
 	Shares        Shares
@@ -141,7 +142,7 @@ func (u *Endorse) openBody(ctx context.Context, entry *vaultlink.CatalogEntry) (
 	if err != nil {
 		return vaultlink.CatalogBody{}, fmt.Errorf("open the body of catalog entry %d: %w", entry.Version, err)
 	}
-	return vaultlink.ParseCatalogBody(plain)
+	return u.deps.Bodies.ParseCatalogBody(plain)
 }
 
 func (u *Endorse) signVault(ctx context.Context, target vault, own []byte, revoked [][]byte) error {

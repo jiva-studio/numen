@@ -7,7 +7,6 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -30,27 +29,27 @@ var errNoKeys = errors.New("the vault has no key")
 
 // FeedCursor is the place in the file change feed of the host that the vault was read up to.
 type FeedCursor struct {
-	FeedID string `json:"feedId"`
-	Seq    int64  `json:"seq"`
+	FeedID string
+	Seq    int64
 }
 
-// Link is link.json of a connected vault. Server is the normalized address of the sync server the link was made with.
+// Link ties a local vault to its synced vault. Server is the normalized address of the sync server the link was made with.
 type Link struct {
-	Server         string            `json:"server"`
-	RemoteVaultID  string            `json:"remoteVaultId"`
-	SealedKey      []byte            `json:"sealedKey"`
-	LaterKeys      []SealedKey       `json:"laterKeys,omitempty"`
-	CatalogName    string            `json:"catalogName"`
-	ServerSeq      uint64            `json:"serverSeq"`
-	HighSeq        uint64            `json:"highSeq,omitempty"`
-	FeedCursor     FeedCursor        `json:"feedCursor"`
-	RestoreEpochID []byte            `json:"restoreEpochId,omitempty"`
-	Recovery       *RecoveryProgress `json:"recovery,omitempty"`
-	Removed        []RemovedFile     `json:"removed,omitempty"`
-	Retired        []RetiredFile     `json:"retired,omitempty"`
-	Kind           string            `json:"kind,omitempty"`
-	Received       *ShareRecord      `json:"received,omitempty"`
-	UploadFailures []UploadFailure   `json:"uploadFailures,omitempty"`
+	Server         string
+	RemoteVaultID  string
+	SealedKey      []byte
+	LaterKeys      []SealedKey
+	CatalogName    string
+	ServerSeq      uint64
+	HighSeq        uint64
+	FeedCursor     FeedCursor
+	RestoreEpochID []byte
+	Recovery       *RecoveryProgress
+	Removed        []RemovedFile
+	Retired        []RetiredFile
+	Kind           string
+	Received       *ShareRecord
+	UploadFailures []UploadFailure
 }
 
 // IsOnServer reports whether the link was made with the sync server at the normalized address.
@@ -68,17 +67,17 @@ type RemoteVault struct {
 // keys of the synced vault by epoch. A body with Removed set is the newest entry of a vault whose cloud copy was
 // deleted: the vault is unlinked and not listed any more.
 type CatalogBody struct {
-	LocalID string     `json:"localId"`
-	Name    string     `json:"name"`
-	Key     []byte     `json:"key"`
-	Keys    []VaultKey `json:"keys"`
-	Removed bool       `json:"removed,omitempty"`
+	LocalID string
+	Name    string
+	Key     []byte
+	Keys    []VaultKey
+	Removed bool
 }
 
 // VaultKey is a key of a synced vault with the epoch of the account keys it was made under.
 type VaultKey struct {
-	Epoch uint32 `json:"epoch"`
-	Key   []byte `json:"key"`
+	Epoch uint32
+	Key   []byte
 }
 
 // GetKeys returns every key of the vault by epoch: the keys the body lists, or the one key of epoch 0 of a body that lists none.
@@ -87,24 +86,6 @@ func (b CatalogBody) GetKeys() []VaultKey {
 		return b.Keys
 	}
 	return []VaultKey{{Epoch: 0, Key: b.Key}}
-}
-
-// Encode returns the JSON of the body.
-func (b CatalogBody) Encode() ([]byte, error) {
-	raw, err := json.Marshal(b)
-	if err != nil {
-		return nil, fmt.Errorf("encode the body of a catalog entry: %w", err)
-	}
-	return raw, nil
-}
-
-// ParseCatalogBody reads the JSON of a body.
-func ParseCatalogBody(raw []byte) (CatalogBody, error) {
-	var body CatalogBody
-	if err := json.Unmarshal(raw, &body); err != nil {
-		return CatalogBody{}, fmt.Errorf("read the body of a catalog entry: %w", err)
-	}
-	return body, nil
 }
 
 // GetCatalogContext returns the context the body of an entry of the version is sealed under.
@@ -127,11 +108,11 @@ func IsRemoteID(text string) bool {
 // RemovedFile is a file this device removed on the server: its id, its path, the revision of the removal and its
 // signed version. A restored server that holds the file again gets the removal sent again.
 type RemovedFile struct {
-	FileID    []byte `json:"fileId"`
-	Path      string `json:"path"`
-	HeadRev   []byte `json:"headRev"`
-	Version   uint64 `json:"version"`
-	RemovedAt int64  `json:"removedAt,omitempty"`
+	FileID    []byte
+	Path      string
+	HeadRev   []byte
+	Version   uint64
+	RemovedAt int64
 }
 
 // CreateRemovedFile returns the removal of the file, made at the time.
@@ -147,7 +128,7 @@ func (l *Link) AddRemoved(one RemovedFile) {
 
 // RecoveryProgress is what a recovery of one vault has still to examine: the ids of the files, 16 bytes each.
 type RecoveryProgress struct {
-	Pending [][]byte `json:"pending"`
+	Pending [][]byte
 }
 
 // IsRecoveryPending reports whether the recovery of the vault has the file still to examine: every file is, before
@@ -158,8 +139,8 @@ func (l *Link) IsRecoveryPending(fileID []byte) bool {
 
 // SealedKey is a vault key of an epoch after the first, sealed by the core.
 type SealedKey struct {
-	Epoch  uint32 `json:"epoch"`
-	Sealed []byte `json:"sealed"`
+	Epoch  uint32
+	Sealed []byte
 }
 
 // GetEpochKeyContext returns the context the vault key of an epoch after the first is sealed under in link.json.
@@ -236,24 +217,24 @@ func (l *Link) IsReceived() bool { return l.Kind == KindReceived && l.Received !
 // ShareRecord is what a received vault knows of its share: the share, the pinned root of the owner, the sealed keys,
 // the last entry of the share log it verified and the commitment of the key of its epoch.
 type ShareRecord struct {
-	ShareRootID   string                  `json:"shareRootId"`
-	OwnerRoot     []byte                  `json:"ownerRoot"`
-	OwnerChain    []byte                  `json:"ownerChain"`
-	SealedKeys    []byte                  `json:"sealedKeys"`
-	ServerVersion uint64                  `json:"serverVersion"`
-	HeadID        []byte                  `json:"headId"`
-	VaultID       []byte                  `json:"vaultId"`
-	Epoch         uint32                  `json:"epoch"`
-	KeyCommitment []byte                  `json:"keyCommitment"`
-	Name          string                  `json:"name"`
-	IsEnded       bool                    `json:"isEnded"`
-	Seen          map[string]SeenRevision `json:"seen,omitempty"`
+	ShareRootID   string
+	OwnerRoot     []byte
+	OwnerChain    []byte
+	SealedKeys    []byte
+	ServerVersion uint64
+	HeadID        []byte
+	VaultID       []byte
+	Epoch         uint32
+	KeyCommitment []byte
+	Name          string
+	IsEnded       bool
+	Seen          map[string]SeenRevision
 }
 
 // SeenRevision is the newest revision a received share served for a file: its id and its signed version.
 type SeenRevision struct {
-	RevID   []byte `json:"revId"`
-	Version uint64 `json:"version"`
+	RevID   []byte
+	Version uint64
 }
 
 // IsRegressed reports whether the revision is older than the newest one the share served for the file: a lower
@@ -276,9 +257,9 @@ func (r *ShareRecord) RecordRevision(fileID, revID []byte, version uint64) {
 
 // RetiredFile is a file another computer removed and this device applied: its id and the signed version of the removal.
 type RetiredFile struct {
-	FileID    []byte `json:"fileId"`
-	Version   uint64 `json:"version"`
-	RemovedAt int64  `json:"removedAt,omitempty"`
+	FileID    []byte
+	Version   uint64
+	RemovedAt int64
 }
 
 // CreateRetiredFile returns the removal of the file at the version, applied at the time.
@@ -350,10 +331,10 @@ const UploadRetryAfter = 6 * time.Hour
 // UploadFailure is a file whose body the storage rejected: its path, the hash of the content sent, the answer of the
 // storage and the unix time of the upload.
 type UploadFailure struct {
-	Path     string `json:"path"`
-	Hash     string `json:"hash"`
-	Reason   string `json:"reason"`
-	FailedAt int64  `json:"failedAt"`
+	Path     string
+	Hash     string
+	Reason   string
+	FailedAt int64
 }
 
 // IsWaiting reports whether content of the hash is held back at now: it is the content the storage rejected and
