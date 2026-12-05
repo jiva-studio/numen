@@ -135,7 +135,7 @@ function onBuy(): void {
 .plan-period__half[aria-checked='true'] {
   background: color-mix(in oklab, var(--numen-raised), var(--numen-ink) 10%);
   color: var(--numen-ink);
-  box-shadow: 0 1px 2px light-dark(#0000001a, #00000047);
+  box-shadow: 0 var(--numen-stroke) var(--numen-caret) var(--numen-scrim);
 }
 
 .plan-period__half:focus-visible {
@@ -179,7 +179,7 @@ function onBuy(): void {
 
 .plan-tile:focus-visible {
   outline: var(--numen-stroke) solid var(--numen-accent);
-  outline-offset: 2px;
+  outline-offset: var(--numen-caret);
 }
 
 .plan-tile[aria-checked='true'] {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatErrorMessage, type LegalDocument } from '@numen/plugin-sdk'
+import { formatErrorMessage } from '@numen/plugin-sdk'
 /**
  * The card of the subscription of the identity on the page "Identity and licenses", an island card that, when
  * there has never been a subscription, says what Numen Sync does and opens the dialog of the plans or the dialog of
@@ -16,8 +16,6 @@ import { getOfferLine, type PlanOffer } from '../lib/subscriptionView'
 import { useSubscription } from '../model/subscription'
 import { WORDS as words } from '../words'
 import AccountMenu from './AccountMenu.vue'
-import BuyPlanDialog from './BuyPlanDialog.vue'
-import LinkKeyDialog from './LinkKeyDialog.vue'
 import SubscribeStart from './SubscribeStart.vue'
 import ChangePlanDialog from './ChangePlanDialog.vue'
 import EmptyBlock from './EmptyBlock.vue'
@@ -54,8 +52,6 @@ const canChangeAccount = computed(
 const isConfirmingDelete = ref(false)
 const isChoosingChange = ref(false)
 const isConfirmingUnlink = ref(false)
-const isChoosingPlan = ref(false)
-const isLinkingKey = ref(false)
 
 /** No subscription yet: the card shows what Numen Sync does and the two links in place of the plans and the key field. */
 const isStart = computed(
@@ -85,20 +81,9 @@ watch(
   { flush: 'sync' },
 )
 
-watch(isStart, (isShown) => {
-  if (isShown) return
-  isChoosingPlan.value = false
-  isLinkingKey.value = false
-})
-
 /* -------------------------------- Handlers -------------------------------- */
 function onBuy(offer: PlanOffer): void {
-  isChoosingPlan.value = false
   startPurchase(offer.id).catch(onFailure)
-}
-
-function onOpenKeyDocs(): void {
-  openPage(words.keyDocsUrl).catch(onFailure)
 }
 
 function onChoosePlan(offer: PlanOffer): void {
@@ -129,16 +114,8 @@ function onManage(): void {
   manage().catch(onFailure)
 }
 
-function onOpenLegal(legalDocument: LegalDocument): void {
-  openPage(legalDocument.url).catch(onFailure)
-}
-
-function onAskDelete(): void {
-  isConfirmingDelete.value = true
-}
-
-function onCancelDelete(): void {
-  isConfirmingDelete.value = false
+function onOpenPage(url: string): void {
+  openPage(url).catch(onFailure)
 }
 
 function onConfirmDelete(): void {
@@ -192,9 +169,9 @@ function onFailure(failure: unknown): void {
           @change-plan="isChoosingChange = true"
           @manage="onManage"
           @unlink="isConfirmingUnlink = true"
-          @open-legal="onOpenLegal"
+          @open-legal="onOpenPage($event.url)"
           @export="onExport"
-          @delete="onAskDelete"
+          @delete="isConfirmingDelete = true"
         />
       </template>
     </template>
@@ -214,8 +191,14 @@ function onFailure(failure: unknown): void {
         v-else-if="isStart"
         :can-choose-plan="buyOffers.length > 0"
         :can-link-key="canLinkKey"
-        @choose-plan="isChoosingPlan = true"
-        @link-key="isLinkingKey = true"
+        :offers="buyOffers"
+        :saving="saving"
+        v-model:typed-key="typedKey"
+        :key-problem="keyProblem"
+        :is-linking="isLinking"
+        @buy="onBuy"
+        @link-key="onLinkKey"
+        @open-docs="onOpenPage(words.keyDocsUrl)"
       />
       <p v-else-if="view.text !== ''" class="subscription__text">{{ view.text }}</p>
       <p v-if="status === 'ready' && billing.role === 'member'" class="subscription__text">
@@ -313,28 +296,12 @@ function onFailure(failure: unknown): void {
       v-if="isConfirmingDelete"
       :role="billing.role"
       @confirm="onConfirmDelete"
-      @cancel="onCancelDelete"
+      @cancel="isConfirmingDelete = false"
     />
     <UnlinkKeyDialog
       v-if="isConfirmingUnlink"
       @confirm="onConfirmUnlink"
       @cancel="isConfirmingUnlink = false"
-    />
-    <BuyPlanDialog
-      v-if="isChoosingPlan && buyOffers.length > 0"
-      :offers="buyOffers"
-      :saving="saving"
-      @choose="onBuy"
-      @cancel="isChoosingPlan = false"
-    />
-    <LinkKeyDialog
-      v-if="isLinkingKey && canLinkKey"
-      v-model="typedKey"
-      :problem="keyProblem"
-      :is-linking="isLinking"
-      @link="onLinkKey"
-      @open-docs="onOpenKeyDocs"
-      @cancel="isLinkingKey = false"
     />
     <ChangePlanDialog
       v-if="isChoosingChange && canChange"
