@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApi } from './api'
 
 const createFetch =
@@ -45,17 +45,88 @@ describe('createApi', () => {
     })
   })
 
-  it('returns an unavailable failure when the request does not complete', async () => {
-    const api = createApi('s', {
-      origin: 'http://host',
-      fetch: async () => {
-        throw new Error('offline')
-      },
+  describe('a method that answers unavailable', () => {
+    afterEach(() => vi.useRealTimers())
+
+    const createAnswers = (answers: (() => Response)[]) => {
+      let asked = 0
+      const fetch = (async () => answers[Math.min(asked++, answers.length - 1)]!()) as typeof globalThis.fetch
+      return { fetch, getAsked: () => asked }
+    }
+    const busy = () => Response.json({ code: 'unavailable', message: 'busy' }, { status: 503 })
+
+    it('is asked again a second later and returns the response', async () => {
+      vi.useFakeTimers()
+      const answers = createAnswers([busy, () => Response.json({ text: 'ab' })])
+      const api = createApi('s', { origin: 'http://host', fetch: answers.fetch })
+
+      const result = api.call('Echo', {})
+      await vi.advanceTimersByTimeAsync(1000)
+
+      expect(await result).toEqual({ ok: true, value: { text: 'ab' } })
+      expect(answers.getAsked()).toBe(2)
     })
 
-    expect(await api.call('Echo', {})).toEqual({
-      ok: false,
-      error: { code: 'unavailable', message: 'offline' },
+    it('returns the failure after three retries', async () => {
+      vi.useFakeTimers()
+      const answers = createAnswers([busy])
+      const api = createApi('s', { origin: 'http://host', fetch: answers.fetch })
+
+      const result = api.call('Echo', {})
+      await vi.advanceTimersByTimeAsync(3000)
+
+      expect(await result).toEqual({ ok: false, error: { code: 'unavailable', message: 'busy' } })
+      expect(answers.getAsked()).toBe(4)
+    })
+
+    it('returns an unavailable failure when the request does not complete', async () => {
+      vi.useFakeTimers()
+      const api = createApi('s', {
+        origin: 'http://host',
+        fetch: async () => {
+          throw new Error('offline')
+        },
+      })
+
+      const result = api.call('Echo', {})
+      await vi.advanceTimersByTimeAsync(3000)
+
+      expect(await result).toEqual({
+        ok: false,
+        error: { code: 'unavailable', message: 'offline' },
+      })
+    })
+
+    it('is not asked again after another failure', async () => {
+      const answers = createAnswers([
+        () => Response.json({ code: 'not_found', message: 'no such text' }, { status: 404 }),
+      ])
+      const api = createApi('s', { origin: 'http://host', fetch: answers.fetch })
+
+      expect(await api.call('Echo', {})).toEqual({
+        ok: false,
+        error: { code: 'not_found', message: 'no such text' },
+      })
+      expect(answers.getAsked()).toBe(1)
+    })
+
+    it('is not asked again once the caller aborted', async () => {
+      const abort = new AbortController()
+      let asked = 0
+      const api = createApi('s', {
+        origin: 'http://host',
+        fetch: async () => {
+          asked++
+          abort.abort()
+          throw new Error('aborted')
+        },
+      })
+
+      expect(await api.call('Echo', {}, { signal: abort.signal })).toEqual({
+        ok: false,
+        error: { code: 'unavailable', message: 'aborted' },
+      })
+      expect(asked).toBe(1)
     })
   })
 

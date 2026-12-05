@@ -86,22 +86,6 @@ describe('getDocumentLayout', () => {
     expect(formatErrorMessage(failure)).toBe('This file is not on this device.')
     expect(api.call).toHaveBeenCalledTimes(1)
   })
-
-  it('asks again while the backend is unavailable', async () => {
-    vi.useFakeTimers()
-    const call = vi
-      .fn()
-      .mockResolvedValueOnce({ ok: false, error: { code: 'unavailable', message: 'busy' } })
-      .mockResolvedValueOnce({ ok: true, value: { pages: [] } })
-    const api = { call, stream: vi.fn() } as unknown as Api
-
-    const layout = createDocuments(api).getDocumentLayout('Book.pdf')
-    await vi.advanceTimersByTimeAsync(1000)
-
-    expect(await layout).toEqual({ pages: [], stat: '' })
-    expect(call).toHaveBeenCalledTimes(2)
-    vi.useRealTimers()
-  })
 })
 
 describe('getPageUrl', () => {
