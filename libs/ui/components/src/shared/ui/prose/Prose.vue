@@ -10,8 +10,9 @@ const props = withDefaults(
     isArriving?: boolean
     unresolved?: readonly string[]
     links?: readonly LinkPiece[]
+    fileRoot?: string | undefined
   }>(),
-  { isArriving: false, unresolved: () => [], links: () => [] },
+  { isArriving: false, unresolved: () => [], links: () => [], fileRoot: undefined },
 )
 
 /* --------------------------------- Events --------------------------------- */
@@ -35,7 +36,9 @@ const linkPieces = computed<LinkPieces>((previous) =>
   previous && isSameLinks(previous, props.links) ? previous : indexLinkPieces(props.links),
 )
 const callerHrefs = computed(() => new Set(props.links.map((one) => one.href)))
-const renderedContent = computed(() => render(props.text, deadAddresses.value, linkPieces.value))
+const renderedContent = computed(() =>
+  render(props.text, deadAddresses.value, linkPieces.value, props.fileRoot),
+)
 const Drawn = () => renderedContent.value
 
 /* -------------------------------- Handlers -------------------------------- */

@@ -1,9 +1,13 @@
 <script setup lang="ts">
-/** The backdrop and the panel of one open dialog: its markup, the focus inside it and the keys that cancel it. */
+/**
+ * The backdrop and the panel of one open dialog: its markup, the focus inside it and the keys that cancel it. The
+ * first control of the body and the actions takes the focus, so the close button of the head takes it last.
+ */
 import { onBeforeUnmount, onMounted, useId, useTemplateRef, watch } from 'vue'
 import { doc } from '@/shared/api/dom'
 import { isComposingKey } from '@/shared/lib/dom/composition'
 import type { DialogEvents, DialogPanelProps } from './Dialog.types'
+import DialogHead from './DialogHead.vue'
 import { getTabbables } from './focusables'
 import { makeOutsideInert } from './inertOutside'
 import { usePageEscape } from './pageEscape'
@@ -81,7 +85,7 @@ function getControls(): HTMLElement[] {
 }
 
 function focusFirst(): void {
-  const first = getControls()[0]
+  const first = getControls().find((control) => !control.classList.contains('dialog__close'))
   if (first) first.focus()
   else panel.value?.focus()
 }
@@ -112,11 +116,9 @@ function focusFirst(): void {
       :data-size="size"
       @submit.prevent="emit('submit')"
     >
-      <header class="dialog__head">
-        <h2 :id="titleId" class="dialog__title">{{ label }}</h2>
-        <p v-if="hint !== ''" :id="hintId" class="dialog__hint">{{ hint }}</p>
-      </header>
-      <div class="dialog__body"><slot /></div>
+      <DialogHead :label="label" :title-id="titleId" @close="emit('cancel')" />
+      <p v-if="hint !== ''" :id="hintId" class="dialog__hint">{{ hint }}</p>
+      <div v-if="$slots['default']" class="dialog__body"><slot /></div>
       <div v-if="$slots['actions']" class="dialog__actions"><slot name="actions" /></div>
     </component>
   </div>
@@ -149,15 +151,18 @@ function focusFirst(): void {
   --width: 36rem;
 }
 
+.dialog[data-size='xl'] {
+  --width: 46rem;
+  border-radius: var(--numen-radius-panel);
+}
+
 .dialog {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
   box-sizing: border-box;
   inline-size: min(calc(100% - 2rem), var(--width));
   max-block-size: calc(100% - 2rem);
   overflow: hidden;
-  padding: var(--numen-gutter);
   border: var(--numen-stroke) solid var(--numen-field-border);
   border-radius: var(--numen-radius);
   background: var(--numen-raised);
@@ -167,41 +172,31 @@ function focusFirst(): void {
   line-height: var(--numen-line-height);
 }
 
-.dialog[data-tone='danger'] {
-  border-color: var(--numen-alarm);
-}
-
-.dialog__head {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-}
-
-.dialog__title {
-  margin: 0;
-  font-size: var(--numen-title-size);
-  font-weight: 500;
+.dialog__actions {
+  flex: none;
 }
 
 .dialog__hint {
+  flex: none;
   margin: 0;
-  color: var(--numen-hushed);
-  font-size: var(--numen-text-2);
+  padding: var(--numen-card-pad);
 }
 
-.dialog__head,
-.dialog__actions {
-  flex: none;
+.dialog__hint:has(+ .dialog__body) {
+  padding-block-end: var(--numen-inset-wide);
+}
+
+.dialog__hint + .dialog__body {
+  padding-block-start: 0;
 }
 
 .dialog__body {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: var(--numen-inset-wide);
   min-block-size: 0;
-  margin: -0.25rem;
-  padding: 0.25rem;
+  padding: var(--numen-card-pad);
   overflow-y: auto;
 }
 
@@ -210,5 +205,8 @@ function focusFirst(): void {
   align-items: center;
   justify-content: flex-end;
   gap: 0.5rem;
+  padding: var(--numen-inset) var(--numen-card-pad);
+  border-block-start: var(--numen-stroke) solid var(--numen-field-border);
+  background: color-mix(in oklab, var(--numen-raised), var(--numen-ink) 4%);
 }
 </style>

@@ -5,7 +5,7 @@ export interface DialogProps {
   tone?: 'danger' | 'default'
   describedBy?: string
   step?: string
-  size?: 'sm' | 'md' | 'lg'
+  size?: 'sm' | 'md' | 'lg' | 'xl'
   isForm?: boolean
 }
 
