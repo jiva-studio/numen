@@ -197,7 +197,8 @@ func checkLinksOutsideFences(t *testing.T, bodies map[string]string) {
 				got = append(got, l.Target.Value)
 			}
 			for _, part := range strings.Split(body, "[[Shown")[1:] {
-				want = append(want, "Shown"+part[:strings.Index(part, "]]")])
+				suffix, _, _ := strings.Cut(part, "]]")
+				want = append(want, "Shown"+suffix)
 			}
 			if !reflect.DeepEqual(got, want) {
 				t.Errorf("%q: links %v, want %v as cmark 0.31.2 reads the fences", body, got, want)
@@ -244,7 +245,7 @@ func TestAListItemFirstLineOpensAFenceOrAThematicBreak(t *testing.T) {
 	})
 }
 
-func TestAnHTMLBlockOfAListItemTakesNoLazyLine(t *testing.T) {
+func TestAnUnindentedLineAfterAListItemHTMLBlockClosesTheItem(t *testing.T) {
 	checkLinksOutsideFences(t, map[string]string{
 		"comment, link after a blank line":   "- <!--\n  comment\n  -->\nOutside paragraph\n\n    ```\n\n[[Shown]]\n",
 		"comment":                            "- <!--\n  comment\n  -->\nOutside paragraph\n\n    ```\n    [[Shown]]\n",
