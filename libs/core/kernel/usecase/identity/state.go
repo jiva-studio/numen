@@ -94,9 +94,7 @@ func (r records) readStoredState(ctx context.Context) (identitylib.State, error)
 		return identitylib.State{}, fmt.Errorf("%w: the record does not fit its chain: %w", identitylib.ErrMalformed, err)
 	}
 	if changed {
-		if err := r.writeRecord(ctx, state.Record); err != nil {
-			return identitylib.State{}, err
-		}
+		r.writeRepairedRecord(ctx, state.Record)
 	}
 	return state, nil
 }
@@ -155,6 +153,13 @@ func (r records) writeRecord(ctx context.Context, record identitylib.Record) err
 		return fmt.Errorf("%w: keep the identity: %w", identitydomain.ErrKeyStore, err)
 	}
 	return nil
+}
+
+func (r records) writeRepairedRecord(ctx context.Context, record identitylib.Record) {
+	if err := r.writeRecord(ctx, record); err != nil {
+		// The record stays as before and the next read repairs it again, so the read goes on with the repaired state.
+		return
+	}
 }
 
 func (r records) writeNewState(ctx context.Context, record identitylib.Record, chain identitylib.Chain) error {
