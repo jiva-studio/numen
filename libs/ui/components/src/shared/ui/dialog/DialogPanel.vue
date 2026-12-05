@@ -116,14 +116,9 @@ function focusFirst(): void {
       :data-size="size"
       @submit.prevent="emit('submit')"
     >
-      <DialogHead
-        :label="label"
-        :hint="hint"
-        :title-id="titleId"
-        :hint-id="hintId"
-        @close="emit('cancel')"
-      />
-      <div class="dialog__body"><slot /></div>
+      <DialogHead :label="label" :title-id="titleId" @close="emit('cancel')" />
+      <p v-if="hint !== ''" :id="hintId" class="dialog__hint">{{ hint }}</p>
+      <div v-if="$slots['default']" class="dialog__body"><slot /></div>
       <div v-if="$slots['actions']" class="dialog__actions"><slot name="actions" /></div>
     </component>
   </div>
@@ -179,6 +174,20 @@ function focusFirst(): void {
 
 .dialog__actions {
   flex: none;
+}
+
+.dialog__hint {
+  flex: none;
+  margin: 0;
+  padding: var(--numen-gutter);
+}
+
+.dialog__hint:has(+ .dialog__body) {
+  padding-block-end: var(--numen-inset-wide);
+}
+
+.dialog__hint + .dialog__body {
+  padding-block-start: 0;
 }
 
 .dialog__body {

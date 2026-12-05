@@ -1,8 +1,8 @@
 <script setup lang="ts">
-/** The head band of a dialog: the title, the hint under it and the button that closes the dialog. */
+/** The head band of a dialog: the title and the button that closes the dialog. */
 import { X } from '@lucide/vue'
 
-defineProps<{ label: string; hint: string; titleId: string; hintId: string }>()
+defineProps<{ label: string; titleId: string }>()
 
 const emit = defineEmits<{ (event: 'close'): void }>()
 </script>
@@ -10,7 +10,6 @@ const emit = defineEmits<{ (event: 'close'): void }>()
 <template>
   <header class="dialog__head">
     <h2 :id="titleId" class="dialog__title">{{ label }}</h2>
-    <p v-if="hint !== ''" :id="hintId" class="dialog__hint">{{ hint }}</p>
     <button type="button" class="dialog__close" aria-label="Close" @click="emit('close')">
       <X :size="16" aria-hidden="true" />
     </button>
@@ -63,12 +62,5 @@ const emit = defineEmits<{ (event: 'close'): void }>()
 
 .dialog__close:focus-visible {
   outline: var(--numen-stroke) solid var(--numen-accent);
-}
-
-.dialog__hint {
-  grid-column: 1;
-  margin: 0;
-  color: var(--numen-hushed);
-  font-size: var(--numen-text-2);
 }
 </style>
