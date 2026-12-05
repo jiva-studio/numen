@@ -105,23 +105,22 @@ describe('PluginsList', () => {
         feature: 'file browser',
       }),
     ])
-    const searchInput = wrapper.find('input[type="search"]')
 
-    await searchInput.setValue('disabled:true')
+    await wrapper.setProps({ query: 'disabled:true' })
     expect(findRows(wrapper).map((row) => row.props('plugin').id)).toStrictEqual(['md.numen.notes'])
 
-    await searchInput.setValue('reader:markdown')
+    await wrapper.setProps({ query: 'reader:markdown' })
     expect(findRows(wrapper).map((row) => row.props('plugin').id)).toStrictEqual(['md.numen.notes'])
 
-    await searchInput.setValue('feature:browser')
+    await wrapper.setProps({ query: 'feature:browser' })
     expect(findRows(wrapper).map((row) => row.props('plugin').id)).toStrictEqual([
       'md.numen.views.file.tree',
     ])
 
-    await searchInput.setValue('feature:tree')
+    await wrapper.setProps({ query: 'feature:tree' })
     expect(findRows(wrapper)).toHaveLength(0)
 
-    await searchInput.setValue('category:editors')
+    await wrapper.setProps({ query: 'category:editors' })
     expect(findRows(wrapper).map((row) => row.props('plugin').id)).toStrictEqual(['md.numen.notes'])
   })
 
