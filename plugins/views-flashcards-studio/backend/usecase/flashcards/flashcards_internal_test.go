@@ -1079,7 +1079,7 @@ func TestLogInternalsAndErrors(t *testing.T) {
 	}
 
 	rec := NewRecord(newFakeClock(now), machineclock.Entropy{})
-	writer := &LogWriter{store: stubLogStore{}, run: "r1"}
+	writer := &LogWriter{store: stubLogStore{}, format: reviewjson.Codec{}, run: "r1"}
 	if _, err := rec.Answer(ctx, writer, review.CardID{Card: "c1", Template: "T"}, review.Rating(99), 0); !errors.Is(err, ErrNoRating) {
 		t.Fatalf("expected wrapped ErrNoRating, got %v", err)
 	}
@@ -1091,7 +1091,7 @@ func TestLogInternalsAndErrors(t *testing.T) {
 		t.Fatalf("unexpected TakeBack answer: %+v", undone)
 	}
 
-	writerFail := &LogWriter{store: stubLogStore{appendErr: errBoom}, run: "r2"}
+	writerFail := &LogWriter{store: stubLogStore{appendErr: errBoom}, format: reviewjson.Codec{}, run: "r2"}
 	if _, err := rec.TakeBack(ctx, writerFail, "01J00000000000000000000001"); !errors.Is(err, errBoom) {
 		t.Fatalf("expected TakeBack append error, got %v", err)
 	}

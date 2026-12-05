@@ -1102,10 +1102,18 @@ type countedCache struct {
 	Runs []countedCachedRun `json:"runs"`
 }
 
+type countedTally struct {
+	Answered int `json:"answered"`
+	Again    int `json:"again"`
+	Hard     int `json:"hard"`
+	Good     int `json:"good"`
+	Easy     int `json:"easy"`
+}
+
 type countedCachedRun struct {
 	Name string                  `json:"name"`
 	Size int                     `json:"size"`
-	Days map[string]review.Tally `json:"days"`
+	Days map[string]countedTally `json:"days"`
 	IDs  []string                `json:"ids"`
 }
 
@@ -1125,7 +1133,10 @@ func writeCache(t *testing.T, s vaulted, version int, days map[string]review.Tal
 	if len(was.Runs) != 1 {
 		t.Fatalf("the counting was kept from %d runs, want the one", len(was.Runs))
 	}
-	was.V, was.Runs[0].Days = version, days
+	was.V, was.Runs[0].Days = version, make(map[string]countedTally, len(days))
+	for name, tally := range days {
+		was.Runs[0].Days[name] = countedTally(tally)
+	}
 
 	now, err := json.Marshal(was)
 	if err != nil {
