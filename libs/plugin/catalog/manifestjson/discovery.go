@@ -61,7 +61,8 @@ func getAbsolutePath(path string) string {
 func scanDirectory(dir string, visited map[string]string) ([]manifest.DiscoveredPlugin, []DiscoveryProblem) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		if os.IsNotExist(err) {
+		// Windows answers a read of a file as a folder with ERROR_PATH_NOT_FOUND, a not-exist error there.
+		if _, statErr := os.Stat(dir); os.IsNotExist(statErr) {
 			return nil, nil
 		}
 		return nil, []DiscoveryProblem{{Dir: dir, Err: fmt.Errorf("read plugin dir %s: %w", dir, err)}}
