@@ -17,9 +17,6 @@ import SelectTrigger from './SelectTrigger.vue'
 
 defineOptions({ inheritAttrs: false })
 
-/** The space in pixels between the line and the choices drawn under it. */
-const CHOICES_GAP = 4
-
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(defineProps<SelectProps>(), {
   placeholder: '',
@@ -43,6 +40,9 @@ defineExpose({
 })
 
 /* ---------------------------------- State --------------------------------- */
+/** The space in pixels between the line and the choices drawn under it. */
+const CHOICES_GAP = 4
+
 const items = computed<readonly MenuItem[]>(() =>
   props.choices.map((one) => ({
     id: one.id,
