@@ -81,7 +81,7 @@ type Recognition struct {
 }
 
 // New returns the recognition through the host, with the function that opens the recognizer when a
-// page is first read.
+// page is first read. A run reads all its pages with the recognizer it opened and closes it at its end.
 func New(h Host, open func(ctx context.Context) (ports.Recognizer, error)) (*Recognition, error) {
 	if h.GetVault == nil || h.Store == nil || h.GetTexts == nil || h.Queue == nil || h.Documents == nil || open == nil {
 		return nil, errors.New("a recognition needs the vault, the store, the texts, the queue, the documents and a recognizer")
@@ -310,6 +310,7 @@ func (r *Recognition) recognize(ctx context.Context, on reach, req Request, task
 	if err != nil {
 		return Result{}, fmt.Errorf("open the recognizer: %w", err)
 	}
+	defer func() { err = errors.Join(err, recognizer.Close()) }()
 	model := recognizer.GetRecognitionModel()
 	rec = keepOrRestart(rec, req.Path, inputHash, model, doc.GetPageCount())
 

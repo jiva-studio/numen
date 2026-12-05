@@ -15,7 +15,6 @@ import (
 // Recognizer is the recognizer of a page and its contents.
 type Recognizer interface {
 	ports.Recognizer
-	Close() error
 }
 
 // Opener opens the recognizer the configuration names.
@@ -27,7 +26,7 @@ type Reporter interface {
 }
 
 // Holder keeps one recognizer for the current configuration. A recognizer the settings replaced
-// stays open until the pages being read on it are read, since closing it frees the memory the
+// stays open until every caller that holds it closes it, since closing it frees the memory the
 // native engine reads with.
 type Holder struct {
 	mu       sync.Mutex
@@ -60,16 +59,15 @@ func (h *Holder) UpdateSettings(values map[string]string) {
 	h.dropLocked()
 }
 
-// GetEngine opens the recognizer when there is none and returns a recognizer that reads each page
-// with the one open for the settings of that moment.
+// GetEngine opens the recognizer when there is none and returns it held until Close: every page read
+// on it is read with the model and resolution of the settings of this call, and settings changed
+// meanwhile apply from the next GetEngine.
 func (h *Holder) GetEngine(ctx context.Context) (ports.Recognizer, error) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	l, err := h.getLeaseLocked(ctx)
+	l, err := h.acquire(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return current{h: h, model: l.engine.GetRecognitionModel()}, nil
+	return &held{engine: l.engine, release: sync.OnceFunc(func() { h.release(l) })}, nil
 }
 
 // Close closes the open recognizer, or leaves it to the last page being read on it.
@@ -134,18 +132,18 @@ func (h *Holder) retireLocked() error {
 	return l.engine.Close()
 }
 
-type current struct {
-	h     *Holder
-	model scan.Model
+type held struct {
+	engine  Recognizer
+	release func()
 }
 
-func (c current) GetRecognitionModel() scan.Model { return c.model }
+func (r *held) GetRecognitionModel() scan.Model { return r.engine.GetRecognitionModel() }
 
-func (c current) Recognize(ctx context.Context, page image.Image) ([]scan.Block, error) {
-	l, err := c.h.acquire(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer c.h.release(l)
-	return l.engine.Recognize(ctx, page)
+func (r *held) Recognize(ctx context.Context, page image.Image) ([]scan.Block, error) {
+	return r.engine.Recognize(ctx, page)
+}
+
+func (r *held) Close() error {
+	r.release()
+	return nil
 }

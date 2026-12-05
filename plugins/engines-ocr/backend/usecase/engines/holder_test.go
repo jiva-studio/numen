@@ -9,6 +9,7 @@ import (
 
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/scan"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/settings"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/ports"
 )
 
 type silentReporter struct{}
@@ -61,14 +62,17 @@ func TestUpdateConfigReopensEngine(t *testing.T) {
 	if err != nil || second == nil || o.opened != 1 {
 		t.Fatalf("cached getEngine: %v, %v, opened %d", second, err, o.opened)
 	}
+	closeEngines(t, first, second)
 
 	models.UpdateSettings(map[string]string{"dpi": "1"})
 	if models.cfg.Recognize.DPI != 1 || o.closed != 1 {
 		t.Fatalf("config %+v, %d closed; want DPI 1 and the recognizer closed", models.cfg.Recognize, o.closed)
 	}
-	if eng, err := models.GetEngine(t.Context()); err != nil || eng == nil || o.opened != 2 {
+	eng, err := models.GetEngine(t.Context())
+	if err != nil || eng == nil || o.opened != 2 {
 		t.Fatalf("reopened after DPI change: %v, %v, opened %d", eng, err, o.opened)
 	}
+	closeEngines(t, eng)
 
 	models.UpdateSettings(map[string]string{"dpi": "450", "model": "custom", "customModelPath": "/opt/models/rec.onnx"})
 	if models.cfg.Recognize.DPI != 450 || models.cfg.Recognize.Path != "/opt/models/rec.onnx" || o.closed != 2 {
@@ -80,15 +84,26 @@ func TestUpdateConfigReopensEngine(t *testing.T) {
 			t.Errorf("a resolution of %q set it to %d", invalid, models.cfg.Recognize.DPI)
 		}
 	}
-	if eng, err := models.GetEngine(t.Context()); err != nil || eng == nil || o.opened != 3 {
+	eng, err = models.GetEngine(t.Context())
+	if err != nil || eng == nil || o.opened != 3 {
 		t.Fatalf("%d opened (%v), want the recognizer opened again", o.opened, err)
 	}
+	closeEngines(t, eng)
 	models.UpdateSettings(map[string]string{"dpi": "450", "model": "custom", "customModelPath": "/opt/models/rec.onnx"})
 	if o.closed != 2 {
 		t.Fatalf("%d closed: an unchanged setting closed the recognizer", o.closed)
 	}
 	if err := models.Close(); err != nil || o.closed != 3 {
 		t.Fatalf("%d closed (%v): close did not close the recognizer", o.closed, err)
+	}
+}
+
+func closeEngines(t *testing.T, engines ...ports.Recognizer) {
+	t.Helper()
+	for _, engine := range engines {
+		if err := engine.Close(); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 
@@ -206,7 +221,11 @@ func TestUpdateSettingsReportsCloseError(t *testing.T) {
 		return failingCloseRecognizer{err: closeErr}, nil
 	}, reporter)
 
-	if _, err := models.GetEngine(t.Context()); err != nil {
+	engine, err := models.GetEngine(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := engine.Close(); err != nil {
 		t.Fatal(err)
 	}
 	models.UpdateSettings(map[string]string{"dpi": "450"})
@@ -263,12 +282,18 @@ func TestUpdateSettingsKeepsARecognizerInUseOpen(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatalf("Recognize() = %v", err)
 	}
+	if running.closed.Load() {
+		t.Fatal("the replaced recognizer closed while its holder still held it")
+	}
+	if err := engine.Close(); err != nil {
+		t.Fatal(err)
+	}
 
 	if running.closedDuringRun.Load() {
 		t.Fatal("UpdateSettings closed the recognizer while Recognize was running on it")
 	}
 	if !running.closed.Load() {
-		t.Fatal("the replaced recognizer stayed open after the recognition on it returned")
+		t.Fatal("the replaced recognizer stayed open after its holder closed it")
 	}
 	if _, err := models.GetEngine(t.Context()); err != nil {
 		t.Fatal(err)
