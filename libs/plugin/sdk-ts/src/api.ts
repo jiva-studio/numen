@@ -20,8 +20,10 @@ export const UNAVAILABLE = 'unavailable'
 
 const waitFor = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
-const isBusy = (result: Result<unknown, ApiError>, signal: AbortSignal | undefined): boolean =>
-  !result.ok && result.error.code === UNAVAILABLE && !signal?.aborted
+interface Attempt<Res> {
+  readonly result: Result<Res, ApiError>
+  readonly isBusy: boolean
+}
 
 interface ApiOptions {
   readonly origin?: string
@@ -35,8 +37,9 @@ interface ApiCallOptions {
 
 export interface Api {
   /**
-   * Calls a method and returns its response or its failure. A method that answers `unavailable` is
-   * asked again up to three times, a second apart, before the failure is returned.
+   * Calls a method and returns its response or its failure. A method whose answer is `unavailable`
+   * is asked again up to three times, a second apart, before the failure is returned; a request
+   * that did not reach an answer is not repeated.
    */
   call<Req, Res>(
     method: string,
@@ -105,7 +108,7 @@ export const createApi = (service: string, options: ApiOptions = {}): Api => {
     method: string,
     request: Req,
     callOptions: ApiCallOptions,
-  ): Promise<Result<Res, ApiError>> => {
+  ): Promise<Attempt<Res>> => {
     let response: Response
     try {
       response = await send(
@@ -113,20 +116,21 @@ export const createApi = (service: string, options: ApiOptions = {}): Api => {
         createRequest(request, callOptions.signal, 'application/json'),
       )
     } catch (error) {
-      return asFailure({
-        code: UNAVAILABLE,
-        message: error instanceof Error ? error.message : String(error),
-      })
+      const message = error instanceof Error ? error.message : String(error)
+      return { result: asFailure({ code: UNAVAILABLE, message }), isBusy: false }
     }
-    if (!response.ok) return asFailure(await readFailure(response))
-    return asValue((await response.json()) as Res)
+    if (!response.ok) {
+      const failure = await readFailure(response)
+      return { result: asFailure(failure), isBusy: failure.code === UNAVAILABLE }
+    }
+    return { result: asValue((await response.json()) as Res), isBusy: false }
   }
 
   return {
     async call<Req, Res>(method: string, request: Req, callOptions: ApiCallOptions = {}) {
       for (let attempt = 0; ; attempt++) {
-        const result = await callOnce<Req, Res>(method, request, callOptions)
-        if (!isBusy(result, callOptions.signal) || attempt >= MAX_BUSY_RETRIES) return result
+        const { result, isBusy } = await callOnce<Req, Res>(method, request, callOptions)
+        if (!isBusy || attempt >= MAX_BUSY_RETRIES || callOptions.signal?.aborted) return result
         await (options.wait ?? waitFor)(BUSY_RETRY_DELAY_MS)
         if (callOptions.signal?.aborted) return result
       }

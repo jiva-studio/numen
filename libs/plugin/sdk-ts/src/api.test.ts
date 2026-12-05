@@ -98,10 +98,12 @@ describe('createApi', () => {
       }
     })
 
-    it('returns an unavailable failure when the request does not complete', async () => {
+    it('returns an unavailable failure without asking again when the request does not complete', async () => {
+      let asked = 0
       const api = createApi('s', {
         origin: 'http://host',
         fetch: async () => {
+          asked++
           throw new Error('offline')
         },
         wait: async () => undefined,
@@ -111,6 +113,7 @@ describe('createApi', () => {
         ok: false,
         error: { code: 'unavailable', message: 'offline' },
       })
+      expect(asked).toBe(1)
     })
 
     it('does not retry after another failure', async () => {
@@ -134,14 +137,14 @@ describe('createApi', () => {
         fetch: async () => {
           asked++
           abort.abort()
-          throw new Error('aborted')
+          return busy()
         },
         wait: async () => undefined,
       })
 
       expect(await api.call('Echo', {}, { signal: abort.signal })).toEqual({
         ok: false,
-        error: { code: 'unavailable', message: 'aborted' },
+        error: { code: 'unavailable', message: 'busy' },
       })
       expect(asked).toBe(1)
     })
