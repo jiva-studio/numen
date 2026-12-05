@@ -214,7 +214,7 @@ func (v *Vault) check(ctx context.Context, filePath string) error {
 	if filePath == "" {
 		return fmt.Errorf("%w: it is empty", host.ErrOutside)
 	}
-	if strings.HasPrefix(filePath, "/") || path.Clean(filePath) != filePath || pathscope.Climbs(filePath) {
+	if strings.HasPrefix(filePath, "/") || path.Clean(filePath) != filePath || pathscope.IsEscape(filePath) {
 		return host.ErrOutside
 	}
 	return v.rejected[filePath]

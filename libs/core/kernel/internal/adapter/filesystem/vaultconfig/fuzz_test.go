@@ -109,7 +109,7 @@ func checkRule(t *testing.T, root, path, rule string, application bool, target, 
 		return
 	}
 	for what, got := range map[string]string{"lands at": target, "resolves to": resolved} {
-		if !pathscope.Within(root, got) {
+		if !pathscope.IsWithin(root, got) {
 			t.Fatalf("%s took %q, which %s %q, outside %q", rule, path, what, got, root)
 		}
 	}

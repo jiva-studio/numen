@@ -69,7 +69,7 @@ func CheckThemeFile(file string) error {
 		return fmt.Errorf("file %q is not a slash-separated path", file)
 	case path.IsAbs(file) || file != path.Clean(file):
 		return fmt.Errorf("file %q is not a clean relative path", file)
-	case pathscope.Climbs(file):
+	case pathscope.IsEscape(file):
 		return fmt.Errorf("file %q leaves the plugin folder", file)
 	case !strings.HasSuffix(file, ThemeExtension) || path.Base(file) == ThemeExtension:
 		return fmt.Errorf("file %q is not a %s stylesheet", file, ThemeExtension)

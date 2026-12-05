@@ -213,5 +213,5 @@ func (v *Vault) moveFile(from, target string) error {
 }
 
 func isInside(filePath string) bool {
-	return !strings.HasPrefix(filePath, "/") && path.Clean(filePath) == filePath && !pathscope.Climbs(filePath)
+	return !strings.HasPrefix(filePath, "/") && path.Clean(filePath) == filePath && !pathscope.IsEscape(filePath)
 }

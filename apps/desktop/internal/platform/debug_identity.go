@@ -46,7 +46,7 @@ func getDebugIdentityFolder() string {
 	}
 	profile := filepath.Dir(home)
 	temp, err := filepath.EvalSymlinks(os.TempDir())
-	if err != nil || !pathscope.Below(temp, profile) {
+	if err != nil || !pathscope.IsBelow(temp, profile) {
 		return ""
 	}
 	path, err := settings.GetPath()

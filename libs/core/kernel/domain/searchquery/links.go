@@ -162,7 +162,7 @@ func ChooseTarget(name string, candidates []string) (string, error) {
 // CleanPath returns a written file address as a vault path: cleaned, without a leading slash. A value that
 // climbs above the vault root is returned unchanged.
 func CleanPath(value string) string {
-	if relative := path.Clean(value); pathscope.Climbs(relative) {
+	if relative := path.Clean(value); pathscope.IsEscape(relative) {
 		return value
 	}
 	return strings.TrimPrefix(path.Clean("/"+value), "/")

@@ -40,7 +40,7 @@ type places struct {
 
 func (p *places) isInside(resolved, area string) bool {
 	linked, named := p.areas[area]
-	return named && pathscope.Within(linked, resolved)
+	return named && pathscope.IsWithin(linked, resolved)
 }
 
 func (d *DerivedStore) isCurrent(p *places) bool {

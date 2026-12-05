@@ -53,7 +53,7 @@ func (v VaultPathValidator) ValidatePath(vaultRoot, targetPath string) (string, 
 		return "", fmt.Errorf("resolve target path: %w", err)
 	}
 
-	if !pathscope.Within(cleanVault, cleanTarget) {
+	if !pathscope.IsWithin(cleanVault, cleanTarget) {
 		return "", plugin.ErrPathTraversal
 	}
 
@@ -89,7 +89,7 @@ func checkVaultSymlinks(realVault, cleanTarget string) error {
 }
 
 func checkInside(root, target string) error {
-	if !pathscope.Within(root, target) {
+	if !pathscope.IsWithin(root, target) {
 		return plugin.ErrPathTraversal
 	}
 	return nil
@@ -136,7 +136,7 @@ func IsSystemTempDir(path string) bool {
 	}
 
 	for _, tempDir := range getSystemTempDirs() {
-		if pathscope.Within(tempDir, clean) || (eval != "" && pathscope.Within(tempDir, eval)) {
+		if pathscope.IsWithin(tempDir, clean) || (eval != "" && pathscope.IsWithin(tempDir, eval)) {
 			return true
 		}
 	}
@@ -192,7 +192,7 @@ func ValidateExecutablePath(pluginDir, entrypoint string) (string, error) {
 		return "", fmt.Errorf("resolve binary path: %w", err)
 	}
 
-	if !pathscope.Within(cleanDir, cleanBin) {
+	if !pathscope.IsWithin(cleanDir, cleanBin) {
 		return "", errEntrypointEscape
 	}
 
@@ -214,7 +214,7 @@ func validateExecutableSymlink(realDir, cleanBin string) (string, error) {
 		if IsSystemTempDir(realBin) {
 			return "", ErrProhibitedTempDir
 		}
-		if !pathscope.Within(realDir, realBin) {
+		if !pathscope.IsWithin(realDir, realBin) {
 			return "", errEntrypointEscape
 		}
 		return realBin, nil
@@ -243,7 +243,7 @@ func validateBrokenExecutableSymlink(realDir, cleanBin string, evalErr error) (s
 	if IsSystemTempDir(cleanTarget) {
 		return "", ErrProhibitedTempDir
 	}
-	if !pathscope.Within(realDir, cleanTarget) {
+	if !pathscope.IsWithin(realDir, cleanTarget) {
 		return "", errEntrypointEscape
 	}
 	return "", fmt.Errorf("resolve entrypoint symlink: %w", evalErr)

@@ -69,14 +69,14 @@ type Vaults []Vault
 // names the overlapping vault.
 func (vs Vaults) CheckOverlap(path string) error {
 	for _, other := range vs {
-		// gomutants:disable-next-line BRANCH_IF reason="pathscope.Below returns false when both paths are equal"
+		// gomutants:disable-next-line BRANCH_IF reason="pathscope.IsBelow returns false when both paths are equal"
 		if other.Path == path {
 			continue
 		}
-		if pathscope.Below(other.Path, path) {
+		if pathscope.IsBelow(other.Path, path) {
 			return &OverlapError{Path: path, Vault: other, IsInside: true}
 		}
-		if pathscope.Below(path, other.Path) {
+		if pathscope.IsBelow(path, other.Path) {
 			return &OverlapError{Path: path, Vault: other, IsInside: false}
 		}
 	}

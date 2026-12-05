@@ -41,7 +41,7 @@ func (f *follower) signalLost() {
 
 func (f *follower) isFollowing(path string) bool {
 	if f.isRecursive {
-		return pathscope.Within(f.dir, path)
+		return pathscope.IsWithin(f.dir, path)
 	}
 	return path == f.dir || filepath.Dir(path) == f.dir
 }
@@ -61,7 +61,7 @@ type osWatch struct {
 
 func (p *osWatch) isCovering(dir string, isRecursive bool) bool {
 	if p.isRecursive {
-		return pathscope.Within(p.dir, dir)
+		return pathscope.IsWithin(p.dir, dir)
 	}
 	return dir == p.dir && !isRecursive
 }
@@ -182,13 +182,13 @@ func (h *Hub) place(dir string, isRecursive bool, one *follower) error {
 
 func (h *Hub) getInnerWatches(dir string, isRecursive bool) (string, bool, []*osWatch) {
 	for p := range h.placed {
-		if pathscope.Within(p.dir, dir) {
+		if pathscope.IsWithin(p.dir, dir) {
 			dir, isRecursive = p.dir, true
 		}
 	}
 	var inner []*osWatch
 	for p := range h.placed {
-		if !pathscope.Within(dir, p.dir) {
+		if !pathscope.IsWithin(dir, p.dir) {
 			continue
 		}
 		inner = append(inner, p)
@@ -280,7 +280,7 @@ func (h *Hub) Place(dir string) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for p := range h.placed {
-		if !p.isRecursive || !pathscope.Within(p.dir, canonical) {
+		if !p.isRecursive || !pathscope.IsWithin(p.dir, canonical) {
 			continue
 		}
 		if p.inner == nil {

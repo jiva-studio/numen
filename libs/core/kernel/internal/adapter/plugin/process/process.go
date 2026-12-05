@@ -71,7 +71,7 @@ func isPathWithin(base, child string) bool {
 		return false
 	}
 
-	if !pathscope.Within(cleanBase, cleanChild) {
+	if !pathscope.IsWithin(cleanBase, cleanChild) {
 		return false
 	}
 
@@ -84,7 +84,7 @@ func isPathWithin(base, child string) bool {
 	if err != nil {
 		return false
 	}
-	return pathscope.Within(realBase, realChild)
+	return pathscope.IsWithin(realBase, realChild)
 }
 
 // IsWhitelistedEnv reports whether a variable of the host environment is

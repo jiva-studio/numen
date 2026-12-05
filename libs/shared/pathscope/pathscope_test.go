@@ -7,7 +7,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/pathscope"
 )
 
-func TestWithin(t *testing.T) {
+func TestIsWithin(t *testing.T) {
 	root := filepath.Join(string(filepath.Separator), "vault")
 	tests := []struct {
 		name   string
@@ -26,29 +26,29 @@ func TestWithin(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := pathscope.Within(root, tt.target); got != tt.want {
-				t.Errorf("Within(%q, %q) = %v, want %v", root, tt.target, got, tt.want)
+			if got := pathscope.IsWithin(root, tt.target); got != tt.want {
+				t.Errorf("IsWithin(%q, %q) = %v, want %v", root, tt.target, got, tt.want)
 			}
 		})
 	}
 }
 
-func TestWithinRelativeRoot(t *testing.T) {
-	if !pathscope.Within("vault", filepath.Join("vault", "a.md")) {
+func TestIsWithinRelativeRoot(t *testing.T) {
+	if !pathscope.IsWithin("vault", filepath.Join("vault", "a.md")) {
 		t.Error("a file below a relative root is not within it")
 	}
-	if pathscope.Within("vault", filepath.Join("other", "a.md")) {
+	if pathscope.IsWithin("vault", filepath.Join("other", "a.md")) {
 		t.Error("a file beside a relative root is within it")
 	}
 }
 
-func TestWithinMixedRootAndTarget(t *testing.T) {
-	if pathscope.Within("vault", filepath.Join(string(filepath.Separator), "vault", "a.md")) {
+func TestIsWithinMixedRootAndTarget(t *testing.T) {
+	if pathscope.IsWithin("vault", filepath.Join(string(filepath.Separator), "vault", "a.md")) {
 		t.Error("an absolute target is within a relative root")
 	}
 }
 
-func TestBelow(t *testing.T) {
+func TestIsBelow(t *testing.T) {
 	root := filepath.Join(string(filepath.Separator), "vault")
 	tests := []struct {
 		name   string
@@ -63,14 +63,14 @@ func TestBelow(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := pathscope.Below(root, tt.target); got != tt.want {
-				t.Errorf("Below(%q, %q) = %v, want %v", root, tt.target, got, tt.want)
+			if got := pathscope.IsBelow(root, tt.target); got != tt.want {
+				t.Errorf("IsBelow(%q, %q) = %v, want %v", root, tt.target, got, tt.want)
 			}
 		})
 	}
 }
 
-func TestClimbs(t *testing.T) {
+func TestIsEscape(t *testing.T) {
 	tests := []struct {
 		name string
 		path string
@@ -90,8 +90,8 @@ func TestClimbs(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := pathscope.Climbs(tt.path); got != tt.want {
-				t.Errorf("Climbs(%q) = %v, want %v", tt.path, got, tt.want)
+			if got := pathscope.IsEscape(tt.path); got != tt.want {
+				t.Errorf("IsEscape(%q) = %v, want %v", tt.path, got, tt.want)
 			}
 		})
 	}

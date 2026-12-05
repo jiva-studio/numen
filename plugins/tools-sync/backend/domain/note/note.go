@@ -44,7 +44,7 @@ func Hash(content []byte) string {
 // inside the vault.
 func NormalizePath(notePath string) (string, error) {
 	cleaned := path.Clean(norm.NFC.String(notePath))
-	if notePath == "" || strings.HasPrefix(cleaned, "/") || pathscope.Climbs(cleaned) {
+	if notePath == "" || strings.HasPrefix(cleaned, "/") || pathscope.IsEscape(cleaned) {
 		return "", ErrInvalidPath
 	}
 	return norm.NFC.String(notePath), nil
