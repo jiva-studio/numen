@@ -9,6 +9,11 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/healthlist"
 )
 
+const (
+	atlasID   = "org.example.atlas"
+	gazetteID = "org.example.gazette"
+)
+
 func receiveItems(t *testing.T, watch <-chan []plugin.HealthItem) []plugin.HealthItem {
 	t.Helper()
 	select {
