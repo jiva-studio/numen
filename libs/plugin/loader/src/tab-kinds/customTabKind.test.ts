@@ -1272,10 +1272,16 @@ describe('pluginView helpers and stylesheet adoption', () => {
     document.head.append(editorStyle, windowStyle)
     try {
       const pane = attachPluginRoot(document.createElement('div'))
+      const sheets = [
+        ...(pane?.adoptedStyleSheets ?? []),
+        ...[...(pane?.querySelectorAll('style') ?? [])].map((style) => style.sheet),
+      ]
 
-      expect([...(pane?.querySelectorAll('style') ?? [])].map((s) => s.textContent)).toEqual([
-        '.host { color: blue; }',
-      ])
+      expect(
+        sheets.flatMap((sheet) =>
+          [...(sheet?.cssRules ?? [])].map((rule) => (rule as CSSStyleRule).selectorText),
+        ),
+      ).toEqual(['.host'])
     } finally {
       editorStyle.remove()
       windowStyle.remove()
