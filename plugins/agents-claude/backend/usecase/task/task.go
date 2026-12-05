@@ -16,11 +16,11 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/arguments"
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/domain/environment"
+	"github.com/jiva-studio/numen/plugins/agents-claude/backend/domain/sessions"
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/domain/settings"
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/model"
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/ports"
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/stream"
-	"github.com/jiva-studio/numen/plugins/agents-claude/backend/usecase/sessions"
 )
 
 // listLimit is how long the host has to list the tools of a task.
