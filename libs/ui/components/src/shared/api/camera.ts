@@ -36,11 +36,13 @@ export const hasCamera = async (): Promise<boolean> => {
   }
 }
 
-/** What a person reads when the camera does not open. */
-export const describeCameraFailure = (cause: unknown): string => {
+/** Why a camera did not open: the person did not allow it, none is there, another program holds it, or anything else. */
+export type CameraFailure = 'denied' | 'missing' | 'busy' | 'failed'
+
+export const getCameraFailure = (cause: unknown): CameraFailure => {
   const name = cause instanceof DOMException ? cause.name : ''
-  if (name === 'NotAllowedError') return 'The camera is not allowed.'
-  if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'No camera found.'
-  if (name === 'NotReadableError') return 'The camera is used by another program.'
-  return 'The camera did not open.'
+  if (name === 'NotAllowedError') return 'denied'
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'missing'
+  if (name === 'NotReadableError') return 'busy'
+  return 'failed'
 }

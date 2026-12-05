@@ -10,6 +10,7 @@ export interface WorkspaceContext {
   readonly findTab: (id: TabId) => Tab | undefined
   readonly focus: NodeId
   readonly minimum: number
+  readonly handleLabel: string
   readonly choose: (tab: TabId) => void
   readonly close: (tab: TabId) => void
   readonly startTabPress: (tab: TabId, pointer: PointerEvent) => void

@@ -58,6 +58,7 @@ function onInput(event: Event): void {
       :choices="choices"
       :name="field.title"
       :placeholder="words.connectionFieldSelect"
+      :empty-text="words.selectEmpty"
       @update:model-value="(next) => emit('update', next)"
     />
     <div v-else-if="field.type === 'secret'" class="connection-field__secret">

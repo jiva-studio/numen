@@ -12,6 +12,7 @@ import type { Orientation } from '../../../lib/node'
 /* --------------------------------- Props ---------------------------------- */
 defineProps<{
   direction: Orientation
+  label: string
 }>()
 
 /* --------------------------------- Events --------------------------------- */
@@ -32,7 +33,7 @@ const reach = { fine: 7, coarse: 15 }
 <template>
   <SplitterResizeHandle
     class="branch__handle"
-    aria-label="Resize panes"
+    :aria-label="label"
     :data-direction="direction"
     :hit-area-margins="reach"
     @dragging="$emit('hold', $event)"

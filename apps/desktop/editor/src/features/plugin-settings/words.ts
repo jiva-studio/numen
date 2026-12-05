@@ -1,5 +1,7 @@
 /** The words of the fields of the settings of a plugin and of the slots it draws. */
 export const WORDS = {
+  selectEmpty: 'No choices',
+  selectCustom: 'Use custom value',
   /** The slots a plugin draws: what is placed in each, and how a person orders and hides it. */
   slotsShow: (name: string) => `Show ${name}`,
   slotsGrip: (name: string) => `Reorder ${name}`,
