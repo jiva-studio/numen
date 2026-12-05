@@ -6,6 +6,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/accountwire"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/downloadwire"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/invitewire"
@@ -19,8 +20,10 @@ func mountMethods(service *server.API, r *runtime) {
 	mountVaultMethods(service, r)
 	mountSubscriptionMethods(service, r)
 	mountAccountMethods(service, r)
-	mountShareMethods(service, r)
-	mountInviteMethods(service, r)
+	if assembly.IsSharingBuilt {
+		mountShareMethods(service, r)
+		mountInviteMethods(service, r)
+	}
 	mountDownloadMethods(service, r)
 	life := func(b *Backend) *lifecyclewire.Lifecycle { return b.Lifecycle }
 	mountCall(service, r, api.MethodSuspend, life, (*lifecyclewire.Lifecycle).Suspend)

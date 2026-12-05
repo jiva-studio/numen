@@ -33,6 +33,10 @@ const manifest = JSON.parse(
   readFileSync(resolve(import.meta.dirname, '../manifest.json'), 'utf8'),
 ) as Manifest
 
+const sharing = JSON.parse(
+  readFileSync(resolve(import.meta.dirname, '../sharing.json'), 'utf8'),
+) as Partial<Manifest>
+
 describe('the manifest of the sync plugin', () => {
   it('asks to read and write the vault besides the identity', () => {
     expect(manifest.permissions).toStrictEqual(
@@ -71,34 +75,23 @@ describe('the manifest of the sync plugin', () => {
     expect(manifest.settings.map((one) => one.key)).toContain('server')
   })
 
-  it('declares the tab Sync that holds the views of the vaults and the shares', () => {
+  it('declares the tab Sync that holds the view of the vaults', () => {
     expect(manifest.settingsTabs).toStrictEqual([{ id: 'sync', title: 'Sync' }])
   })
 
-  it('declares the views of the synced vaults and the shared folders, and the subscription view of the page of the identity', () => {
+  it('declares the view of the synced vaults and the subscription view of the page of the identity', () => {
     expect(manifest.settingsViews).toStrictEqual([
       { id: 'vaults', title: 'Synced vaults', tab: 'sync' },
-      { id: 'shares', title: 'Shared folders', tab: 'sync' },
       { id: 'subscription', title: 'Subscription', page: 'identity' },
     ])
   })
 
-  it('offers "Sync this vault" on the root and "Share..." on a folder of the file tree, and has a setting for the folder of shared vaults', () => {
+  it('offers "Sync this vault" and "Stop syncing this vault" on the root of the file tree', () => {
     const contributes = manifest.contributes as {
       slots: readonly Record<string, string>[]
       commands: readonly Record<string, string>[]
     }
 
-    expect(contributes.commands).toContainEqual(
-      expect.objectContaining({ id: 'share.open', title: 'Share...' }),
-    )
-    expect(contributes.slots).toContainEqual(
-      expect.objectContaining({
-        slot: 'fileTree.context',
-        command: 'share.open',
-        when: 'target.isFolder && vault.flags.md.numen.tools.sync.isSynced == true',
-      }),
-    )
     expect(contributes.commands).toContainEqual(
       expect.objectContaining({ id: 'vault.sync', title: 'Sync this vault' }),
     )
@@ -119,14 +112,48 @@ describe('the manifest of the sync plugin', () => {
         when: 'target.isRoot && vault.flags.md.numen.tools.sync.isSynced == true',
       }),
     )
+    expect(contributes).not.toHaveProperty('tabKinds')
+  })
+
+  it('declares no entry of folder sharing, which only a build with sharing adds', () => {
+    const contributes = manifest.contributes as {
+      slots: readonly Record<string, string>[]
+      commands: readonly Record<string, string>[]
+    }
+
+    expect(contributes.commands.map((one) => one.id)).not.toContain('share.open')
+    expect(contributes.commands.map((one) => one.id)).not.toContain('share.accept')
+    expect(contributes.slots.map((one) => one.command)).not.toContain('share.open')
+    expect(manifest.settings.map((one) => one.key)).not.toContain('receivedFolder')
+    expect(manifest.settingsViews?.map((one) => one.id)).not.toContain('shares')
+  })
+
+  it('declares in sharing.json "Share..." on a folder, the command that accepts a shared folder, its setting and its view', () => {
+    const contributes = sharing.contributes as {
+      slots: readonly Record<string, string>[]
+      commands: readonly Record<string, string>[]
+    }
+
+    expect(contributes.commands).toContainEqual(
+      expect.objectContaining({ id: 'share.open', title: 'Share...' }),
+    )
+    expect(contributes.slots).toContainEqual(
+      expect.objectContaining({
+        slot: 'fileTree.context',
+        command: 'share.open',
+        when: 'target.isFolder && vault.flags.md.numen.tools.sync.isSynced == true',
+      }),
+    )
     expect(contributes.commands).toContainEqual(
       expect.objectContaining({ id: 'share.accept', title: 'Accept a shared folder...' }),
     )
-    expect(contributes).not.toHaveProperty('tabKinds')
-    expect(manifest.settings.find((one) => one.key === 'receivedFolder')).toMatchObject({
+    expect(sharing.settings?.find((one) => one.key === 'receivedFolder')).toMatchObject({
       type: 'string',
       default: '',
     })
+    expect(sharing.settingsViews).toStrictEqual([
+      { id: 'shares', title: 'Shared folders', tab: 'sync' },
+    ])
   })
 
   it('asks to open links of the system browser', () => {

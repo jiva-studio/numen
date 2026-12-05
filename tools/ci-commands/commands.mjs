@@ -8,7 +8,7 @@
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
-import { ManifestError, readPluginManifests } from '../shared/manifests.mjs'
+import { ManifestError, readPluginManifests, readSharingEntries } from '../shared/manifests.mjs'
 import { listRegistrations } from '../shared/registrations.mjs'
 
 const PLUGINS = new URL('../../plugins/', import.meta.url)
@@ -254,7 +254,8 @@ const isOverVersion = (when) => /\bversion\.\w/.test(when)
  * The manifest declares every command; the frontend scan only confirms that each id it
  * registers is declared, and the commands it registers are the frontend's. An id the manifest
  * names under `contributes.handlers` is a shared command the frontend handles, and is no command
- * of the plugin.
+ * of the plugin. A command of the plugin's sharing.json is only in a build with folder sharing, and
+ * is left out.
  */
 export const getPluginCommands = async (target, plugins = PLUGINS) => {
   const found = []
@@ -263,8 +264,11 @@ export const getPluginCommands = async (target, plugins = PLUGINS) => {
     const at = new URL(`${name}/`, plugins)
     const all = manifest.contributes?.commands ?? []
     const handled = (manifest.contributes?.handlers ?? []).map((one) => one.command)
+    const sharing = (readSharingEntries(fileURLToPath(at))?.contributes?.commands ?? []).map(
+      (one) => one.id,
+    )
     const registered = (manifest.frontend ? readRegisteredIds(at, name) : []).filter(
-      (id) => !handled.includes(id),
+      (id) => !handled.includes(id) && !sharing.includes(id),
     )
     for (const id of registered) {
       if (!all.some((one) => one.id === id)) {

@@ -4,7 +4,7 @@ import {
   createMockHostServices,
   createMockPluginContext,
 } from '@numen/plugin-sdk/testing'
-import { ACCEPT_COMMAND, activate, SHARE_COMMAND } from './index'
+import { activate } from './index'
 import AcceptInvitationDialog from './ui/AcceptInvitationDialog.vue'
 import ShareInvitationDialog from './ui/ShareInvitationDialog.vue'
 
@@ -25,7 +25,7 @@ describe('the command "Share..."', () => {
   it('opens the dialog of the folder it was run on', async () => {
     const { context, dialogs } = setup()
 
-    await getCommand(context, SHARE_COMMAND)?.handler({ path: 'Food' } as never)
+    await getCommand(context, 'share.open')?.handler({ path: 'Food' } as never)
 
     const opened = dialogs.getOpened()
     expect(opened).toHaveLength(1)
@@ -37,7 +37,7 @@ describe('the command "Share..."', () => {
 
   it('has one dialog for each run and closes it with the button Done or Cancel', async () => {
     const { context, dialogs } = setup()
-    const command = getCommand(context, SHARE_COMMAND)
+    const command = getCommand(context, 'share.open')
     await command?.handler({ path: 'Food' } as never)
     await command?.handler({ path: 'Drinks' } as never)
     expect(dialogs.getOpened()).toHaveLength(2)
@@ -55,7 +55,7 @@ describe('the command "Accept a shared folder..."', () => {
   it('opens the dialog that asks for the link, and closes it with Cancel or Done', async () => {
     const { context, dialogs } = setup()
 
-    await getCommand(context, ACCEPT_COMMAND)?.handler({} as never)
+    await getCommand(context, 'share.accept')?.handler({} as never)
 
     const opened = dialogs.getOpened()
     expect(opened).toHaveLength(1)
