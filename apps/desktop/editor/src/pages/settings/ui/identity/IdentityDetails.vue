@@ -108,7 +108,6 @@ const thisDevice = computed<DeviceInfo>(() => ({
     <NavigationRow
       v-else
       class="identity-details__current"
-      category="device"
       is-static
       :name="info.deviceName"
       :detail="words.identityDeviceLinked(date)"
