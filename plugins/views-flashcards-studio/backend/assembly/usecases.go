@@ -77,7 +77,7 @@ type Config struct {
 // NewUseCases builds the use cases that run a vault's cards against this installation, with the
 // format of the logs and the caches and the presets newPresets makes for the day of review. They share one list of review cards, so a deck,
 // a card model or a preset the use cases write is forgotten before the index is updated for it.
-func NewUseCases[P any](cfg Config, format ports.ReviewFormat, newPresets NewPresets[P]) (ReviewUseCases, ScheduleUseCases[P], CountUseCases) {
+func NewUseCases[P any](cfg Config, schedulesFormat ports.SchedulesFormat, countsFormat ports.CountsFormat, newPresets NewPresets[P]) (ReviewUseCases, ScheduleUseCases[P], CountUseCases) {
 	reviewCards := flashcards.NewListReviewCards(cfg.Readers, cfg.Notes, cfg.Cards)
 	reviewCards.Cores = cfg.Cores
 	updateIndex := func(ctx context.Context, v domain.Vault, paths []string) error {
@@ -97,14 +97,14 @@ func NewUseCases[P any](cfg Config, format ports.ReviewFormat, newPresets NewPre
 		defaultScheduler = cfg.Scheduler.CreateScheduler(review.NewDefaultPreset().Retention)
 		createScheduler = cfg.Scheduler.CreateScheduler
 	}
-	schedules := flashcards.NewSchedules(cfg.Logs, format, defaultScheduler, cfg.Day, reviewCards, deckPresets)
+	schedules := flashcards.NewSchedules(cfg.Logs, schedulesFormat, defaultScheduler, cfg.Day, reviewCards, deckPresets)
 	schedules.Cache = cfg.Schedules
 	schedules.Report = cfg.Report
 	if createScheduler != nil {
 		schedules.GetScheduler = createScheduler
 	}
 
-	counted := flashcards.NewCountReviews(cfg.Logs, format, schedules, cfg.Day, cfg.Now)
+	counted := flashcards.NewCountReviews(cfg.Logs, countsFormat, schedules, cfg.Day, cfg.Now)
 	counted.Cache = cfg.DayCounts
 	counted.Report = cfg.Report
 
@@ -114,7 +114,7 @@ func NewUseCases[P any](cfg Config, format ports.ReviewFormat, newPresets NewPre
 		curves.GetScheduler = createScheduler
 	}
 
-	log := &flashcards.Log{Stores: cfg.Logs, Entropy: cfg.Entropy, Format: format}
+	log := &flashcards.Log{Stores: cfg.Logs, Entropy: cfg.Entropy, Format: schedulesFormat}
 	session := flashcards.NewSession(assigning, reviewCards, schedules, deckPresets, cfg.Day, cfg.Now)
 	return ReviewUseCases{
 			ReviewCards:   reviewCards,

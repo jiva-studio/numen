@@ -54,7 +54,7 @@ func New(cfg Config) *Backend {
 		vaultSession: &vaultSession{getHostVault: cfg.GetVault, notes: hostPorts.Notes}, ports: hostPorts,
 		now: cfg.Now, entropy: clock.Entropy{}, cfg: cfg, runs: flashcards.NewRunRegistry(), flash: nil,
 	}
-	b.flash = assembly.NewCurrent(b.getFlashConfig(), reviewjson.Codec{}, b.newPresets)
+	b.flash = assembly.NewCurrent(b.getFlashConfig(), reviewjson.Codec{}, reviewjson.Codec{}, b.newPresets)
 	return b
 }
 

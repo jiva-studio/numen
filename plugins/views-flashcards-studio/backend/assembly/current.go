@@ -24,13 +24,13 @@ type Current[P any] struct {
 	active         atomic.Pointer[UseCases[P]]
 }
 
-// NewCurrent builds the review use cases from the config, the format of the logs and the caches, and the presets newPresets makes, and
+// NewCurrent builds the review use cases from the config, the formats of the logs and the caches, and the presets newPresets makes, and
 // holds them.
-func NewCurrent[P any](cfg Config, format ports.ReviewFormat, newPresets NewPresets[P]) *Current[P] {
+func NewCurrent[P any](cfg Config, schedulesFormat ports.SchedulesFormat, countsFormat ports.CountsFormat, newPresets NewPresets[P]) *Current[P] {
 	createUseCases := func(day review.Day) *UseCases[P] {
 		next := cfg
 		next.Day = day
-		reviews, schedules, counts := NewUseCases(next, format, newPresets)
+		reviews, schedules, counts := NewUseCases(next, schedulesFormat, countsFormat, newPresets)
 		return &UseCases[P]{Reviews: reviews, Schedules: schedules, Counts: counts, Day: day}
 	}
 	c := &Current[P]{createUseCases: createUseCases, active: atomic.Pointer[UseCases[P]]{}}
