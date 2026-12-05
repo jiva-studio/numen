@@ -5,9 +5,8 @@
  * open and the plan waiting for the confirmation, and emits what the person confirmed.
  */
 import { computed, ref } from 'vue'
-import type { LegalDocument } from '@numen/plugin-sdk'
-import type { SubscriptionRole } from '../api/subscription'
 import type { PlanOffer } from '../lib/subscriptionView'
+import type { AccountActionsProps } from './AccountActions.types'
 import AccountMenu from './AccountMenu.vue'
 import ChangePlanDialog from './ChangePlanDialog.vue'
 import DeleteCloudDataDialog from './DeleteCloudDataDialog.vue'
@@ -15,19 +14,7 @@ import SwitchPlanDialog from './SwitchPlanDialog.vue'
 import UnlinkKeyDialog from './UnlinkKeyDialog.vue'
 
 /* ----------------------------- Props & Emits ------------------------------ */
-const props = defineProps<{
-  legal: readonly LegalDocument[]
-  hasAccountActions: boolean
-  canManage: boolean
-  canChange: boolean
-  canUnlink: boolean
-  isExporting: boolean
-  role: SubscriptionRole | undefined
-  offers: readonly PlanOffer[]
-  saving: string
-  currentId: string
-  currentLine: string
-}>()
+const props = defineProps<AccountActionsProps>()
 
 const emit = defineEmits<{
   (event: 'change', offerId: string): void
