@@ -6,13 +6,23 @@ type SettingsService = WindowClients['settingsService']
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
+const isLayoutEntry = (value: unknown): boolean =>
+  typeof value === 'object' &&
+  value !== null &&
+  typeof (value as { id?: unknown }).id === 'string' &&
+  ['undefined', 'boolean'].includes(typeof (value as { hidden?: unknown }).hidden)
+
+const isSlotLayout = (value: unknown): value is SlotLayout =>
+  typeof value === 'object' &&
+  value !== null &&
+  !Array.isArray(value) &&
+  Object.values(value).every((list) => Array.isArray(list) && list.every(isLayoutEntry))
+
 function readLayout(valueJson: string | undefined): SlotLayout | undefined {
   if (!valueJson) return undefined
   try {
-    const value: SlotLayout | readonly string[] | null = JSON.parse(valueJson)
-    return typeof value === 'object' && value !== null && !Array.isArray(value)
-      ? (value as SlotLayout)
-      : undefined
+    const value: unknown = JSON.parse(valueJson)
+    return isSlotLayout(value) ? value : undefined
   } catch {
     return undefined
   }
