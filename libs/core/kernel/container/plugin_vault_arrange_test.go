@@ -71,20 +71,20 @@ func getLinkTargets(t *testing.T, shared *vaultapi.Access, from string) []string
 func TestAPluginRenameMovesTheFileAndRepairsTheLinksByName(t *testing.T) {
 	v, shared := openScannedPluginVault(t, getRivers(), container.PluginVaultHooks{})
 
-	to, isFilenamed, moved, err := shared.Arranger.RenameNote(t.Context(), "Danube.md", "Donau")
+	renamed, err := shared.Arranger.RenameNote(t.Context(), "Danube.md", "Donau")
 	if err != nil {
 		t.Fatalf("the rename failed: %v", err)
 	}
 
-	if to != "Donau.md" || !isFilenamed {
-		t.Errorf("the rename returned path %q, filenamed %v; want Donau.md, true", to, isFilenamed)
+	if renamed.Path != "Donau.md" || !renamed.IsFilenamed {
+		t.Errorf("the rename returned path %q, filenamed %v; want Donau.md, true", renamed.Path, renamed.IsFilenamed)
 	}
-	if moved == nil {
+	if renamed.Move == nil {
 		t.Fatal("the rename returned no move, and the file moved")
 	}
-	repaired := slices.Sorted(slices.Values(moved.Repaired))
-	if moved.From != "Danube.md" || moved.To != "Donau.md" || !slices.Equal(repaired, []string{"Deltas.md", "Estuaries.md"}) {
-		t.Errorf("the move was %+v, want Danube.md to Donau.md with Deltas.md and Estuaries.md repaired", *moved)
+	repaired := slices.Sorted(slices.Values(renamed.Move.Repaired))
+	if renamed.Move.From != "Danube.md" || renamed.Move.To != "Donau.md" || !slices.Equal(repaired, []string{"Deltas.md", "Estuaries.md"}) {
+		t.Errorf("the move was %+v, want Danube.md to Donau.md with Deltas.md and Estuaries.md repaired", *renamed.Move)
 	}
 	if _, found := readVaultFile(t, v, "Danube.md"); found {
 		t.Error("Danube.md is still on the disk")
@@ -215,7 +215,7 @@ func TestPluginRenameToExistingFilenameKeepsNoteUnchanged(t *testing.T) {
 		"Rivers/Deltas.md": "# Deltas\n",
 	}, container.PluginVaultHooks{})
 
-	_, _, _, err := shared.Arranger.RenameNote(t.Context(), "Rivers/Danube.md", "Deltas")
+	_, err := shared.Arranger.RenameNote(t.Context(), "Rivers/Danube.md", "Deltas")
 
 	if !errors.Is(err, vault.ErrAlreadyExists) {
 		t.Errorf("the rename onto Rivers/Deltas.md returned %v, want ErrAlreadyExists", err)

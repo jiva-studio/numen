@@ -379,34 +379,40 @@ func (c *Cache) setTypes(
 	}
 }
 
-func (c *Cache) splitHeads(
-	vaultID domain.VaultID, paths []string,
-) (uint64, map[string]frontmatter.Head, []string, error) {
+// headSplit is the heads a cache holds for the paths of a question, the paths it holds none for, and the
+// generation of the cache they were read at.
+type headSplit struct {
+	generation uint64
+	cached     map[string]frontmatter.Head
+	missing    []string
+}
+
+func (c *Cache) splitHeads(vaultID domain.VaultID, paths []string) (headSplit, error) {
 	if c == nil {
-		return 0, map[string]frontmatter.Head{}, paths, nil
+		return headSplit{generation: 0, cached: map[string]frontmatter.Head{}, missing: paths}, nil
 	}
 	c.mu.RLock()
 	gen := c.generation
 	v, ok := c.vaults[vaultID]
 	if !ok {
 		c.mu.RUnlock()
-		return gen, map[string]frontmatter.Head{}, paths, nil
+		return headSplit{generation: gen, cached: map[string]frontmatter.Head{}, missing: paths}, nil
 	}
 	read := readCachedHeads(v, paths)
 	if len(read.toDecode) == 0 {
 		c.mu.RUnlock()
-		return gen, read.cached, read.missing, nil
+		return headSplit{generation: gen, cached: read.cached, missing: read.missing}, nil
 	}
 	c.mu.RUnlock()
 	decoded, err := decodeHeads(read)
 	if err != nil {
-		return 0, nil, nil, err
+		return headSplit{}, err
 	}
 	for path, head := range decoded {
 		read.cached[path] = cloneHead(head)
 	}
 	c.setHeads(gen, vaultID, read.toDecode, decoded)
-	return gen, read.cached, nil, nil
+	return headSplit{generation: gen, cached: read.cached, missing: nil}, nil
 }
 
 func readCachedHeads(v *vaultCache, paths []string) headCacheRead {

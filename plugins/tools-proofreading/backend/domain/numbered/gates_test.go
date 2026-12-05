@@ -226,31 +226,31 @@ func TestGateRowHelpers(t *testing.T) {
 		},
 	}
 	read := indexBatchLines(withZero)
-	if line, keep, reaches, ok := processRow("bad", withZero, read, map[int]bool{}, 0); line != (Line{}) || keep || reaches || ok {
-		t.Errorf("non-numbered row gave %+v keep=%v reaches=%v ok=%v", line, keep, reaches, ok)
+	if answer, ok := processRow("bad", withZero, read, map[int]bool{}, 0); answer.line != (Line{}) || answer.keep || answer.reaches || ok {
+		t.Errorf("non-numbered row gave %+v keep=%v reaches=%v ok=%v", answer.line, answer.keep, answer.reaches, ok)
 	}
-	if line, keep, reaches, ok := processRow("10-11|joined", withZero, read, map[int]bool{}, 0); line != (Line{}) || keep || reaches || ok {
-		t.Errorf("range on non-joinable batch gave %+v keep=%v reaches=%v ok=%v", line, keep, reaches, ok)
+	if answer, ok := processRow("10-11|joined", withZero, read, map[int]bool{}, 0); answer.line != (Line{}) || answer.keep || answer.reaches || ok {
+		t.Errorf("range on non-joinable batch gave %+v keep=%v reaches=%v ok=%v", answer.line, answer.keep, answer.reaches, ok)
 	}
-	if line, keep, reaches, ok := processRow("99|missing", withZero, read, map[int]bool{}, 0); line != (Line{}) || keep || reaches || ok {
-		t.Errorf("unknown line gave %+v keep=%v reaches=%v ok=%v", line, keep, reaches, ok)
+	if answer, ok := processRow("99|missing", withZero, read, map[int]bool{}, 0); answer.line != (Line{}) || answer.keep || answer.reaches || ok {
+		t.Errorf("unknown line gave %+v keep=%v reaches=%v ok=%v", answer.line, answer.keep, answer.reaches, ok)
 	}
 	joinBatch := withZero
 	joinBatch.IsJoinable = true
-	if line, keep, reaches, ok := processRow("10-12|overflow", joinBatch, read, map[int]bool{}, 0); line != (Line{}) || keep || !reaches || !ok {
-		t.Errorf("overflow range gave %+v keep=%v reaches=%v ok=%v", line, keep, reaches, ok)
+	if answer, ok := processRow("10-12|overflow", joinBatch, read, map[int]bool{}, 0); answer.line != (Line{}) || answer.keep || !answer.reaches || !ok {
+		t.Errorf("overflow range gave %+v keep=%v reaches=%v ok=%v", answer.line, answer.keep, answer.reaches, ok)
 	}
-	if line, keep, reaches, ok := processRow("10|ALPHA", withZero, read, map[int]bool{10: true}, 0); line != (Line{}) || keep || reaches || ok {
-		t.Errorf("already claimed line gave %+v keep=%v reaches=%v ok=%v", line, keep, reaches, ok)
+	if answer, ok := processRow("10|ALPHA", withZero, read, map[int]bool{10: true}, 0); answer.line != (Line{}) || answer.keep || answer.reaches || ok {
+		t.Errorf("already claimed line gave %+v keep=%v reaches=%v ok=%v", answer.line, answer.keep, answer.reaches, ok)
 	}
-	if line, keep, reaches, ok := processRow("10|...", withZero, read, map[int]bool{}, 0); line != (Line{}) || keep || reaches || ok {
-		t.Errorf("emptied letters gave %+v keep=%v reaches=%v ok=%v", line, keep, reaches, ok)
+	if answer, ok := processRow("10|...", withZero, read, map[int]bool{}, 0); answer.line != (Line{}) || answer.keep || answer.reaches || ok {
+		t.Errorf("emptied letters gave %+v keep=%v reaches=%v ok=%v", answer.line, answer.keep, answer.reaches, ok)
 	}
-	if line, keep, reaches, ok := processRow("10|alpha", withZero, read, map[int]bool{}, 0); line != (Line{}) || keep || reaches || !ok {
-		t.Errorf("unchanged line gave %+v keep=%v reaches=%v ok=%v", line, keep, reaches, ok)
+	if answer, ok := processRow("10|alpha", withZero, read, map[int]bool{}, 0); answer.line != (Line{}) || answer.keep || answer.reaches || !ok {
+		t.Errorf("unchanged line gave %+v keep=%v reaches=%v ok=%v", answer.line, answer.keep, answer.reaches, ok)
 	}
-	if line, keep, reaches, ok := processRow("10|alphe", withZero, read, map[int]bool{}, 0); line != (Line{Number: 10, Last: 10, Text: "alphe"}) || !keep || reaches || !ok {
-		t.Errorf("valid change gave %+v keep=%v reaches=%v ok=%v", line, keep, reaches, ok)
+	if answer, ok := processRow("10|alphe", withZero, read, map[int]bool{}, 0); answer.line != (Line{Number: 10, Last: 10, Text: "alphe"}) || !answer.keep || answer.reaches || !ok {
+		t.Errorf("valid change gave %+v keep=%v reaches=%v ok=%v", answer.line, answer.keep, answer.reaches, ok)
 	}
 
 	if joined, reaches, ok := matchLines(read, 99, 99, 11); joined != "" || reaches || ok {
@@ -287,8 +287,8 @@ func TestReadRowAndFenceHelpers(t *testing.T) {
 		"5-999999999999999999999999999999|overflow",
 		"10x|fused",
 	} {
-		if s, e, txt, barred, ok := readRow(bad); s != 0 || e != 0 || txt != "" || barred || ok {
-			t.Errorf("readRow(%q) = %d, %d, %q, %v, %v", bad, s, e, txt, barred, ok)
+		if parts, ok := readRow(bad); parts != (rowParts{}) || ok {
+			t.Errorf("readRow(%q) = %+v, %v", bad, parts, ok)
 		}
 	}
 	if endLine, rem, ok := readRowRange("-5|same", 5); endLine != 0 || rem != "" || ok {

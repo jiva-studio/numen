@@ -134,11 +134,8 @@ func (s *Sealer) sealChunk(sealed, stream []byte, index uint64, plain io.ReaderA
 
 // ParseHeader reads the flags and the chunk size of a header, so a resumed download can continue.
 func ParseHeader(header []byte) (Header, error) {
-	_, flags, chunkLog2, err := parseHeader(header)
-	if err != nil {
-		return Header{}, err
-	}
-	return Header{Flags: flags, ChunkLog2: chunkLog2}, nil
+	_, fields, err := parseHeader(header)
+	return fields, err
 }
 
 func GetChunkOffset(chunkLog2 byte, chunkIndex uint64) int64 {
@@ -192,11 +189,12 @@ func OpenStreamFrom(revisionKey [32]byte, fileID [16]byte, header [headerSize]by
 }
 
 func newPlainReader(revisionKey [32]byte, fileID [16]byte, header [headerSize]byte, index uint64, plainSize int64, source *bufio.Reader) (*PlainReader, error) {
-	h, flags, chunkLog2, err := parseHeader(header[:])
+	h, fields, err := parseHeader(header[:])
 	if err != nil {
 		return nil, err
 	}
-	if flags&flagCompressed != 0 {
+	chunkLog2 := fields.ChunkLog2
+	if fields.Flags&flagCompressed != 0 {
 		return nil, fmt.Errorf("%w: a compressed body is opened whole", ErrCannotOpen)
 	}
 	chunks, err := newSealerFromHeader(h, revisionKey, fileID)

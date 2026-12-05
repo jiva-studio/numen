@@ -4,6 +4,7 @@
  * data. It reads and changes no vault.
  */
 import { WorkspaceLayout } from '@/features/workspace'
+import { WORDS as words } from '../words'
 import { ENTROPY_BODY } from '../lib/note'
 import { PDF_TAB_PATH } from '../lib/tabs'
 import { useDemoWindow } from '../model/useDemoWindow'
@@ -24,7 +25,7 @@ const { agent, player, workspace, tabs, close, getKind } = useDemoWindow()
 
 <template>
   <div class="demo-window numen" tabindex="-1" @contextmenu.prevent>
-    <DemoTitleBar title="numen — ~/Vault/Physics" sync="Synced" />
+    <DemoTitleBar :title="words.windowTitle" sync="Synced" />
     <WorkspaceLayout
       v-model="workspace"
       :tabs="tabs"

@@ -13,6 +13,7 @@ export const WORDS = {
   darwinMessage: 'Download the new version to update Numen.',
   linuxMessage: 'Download the new version, or update through your package manager.',
   releasedOn: 'Released on',
+  version: (version: string) => `v${version}`,
   missingAddress:
     'The Custom channel needs a release feed address. Set it in the settings of Update Notifier.',
 } as const

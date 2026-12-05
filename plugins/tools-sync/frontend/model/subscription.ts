@@ -1,4 +1,4 @@
-import type { PluginIdentity, PluginSettings } from '@numen/plugin-sdk'
+import { formatErrorMessage, type PluginIdentity, type PluginSettings } from '@numen/plugin-sdk'
 import type { AccountClient } from '../api/account'
 import type { SubscriptionClient } from '../api/subscription'
 import type { SaveFile } from '../api/saveFile'
@@ -50,5 +50,12 @@ export function useSubscription(options: UseSubscriptionOptions) {
     await session.actions.load()
   }
 
-  return { session, payment, offers, summary, accountData, start }
+  /** Runs an action of the card and shows what it failed with where the card shows the problem of the account. */
+  function run(action: () => Promise<unknown> | undefined): void {
+    action()?.catch((failure: unknown) => {
+      session.problem.value = formatErrorMessage(failure)
+    })
+  }
+
+  return { session, payment, offers, summary, accountData, start, run }
 }

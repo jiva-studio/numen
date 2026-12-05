@@ -11,9 +11,9 @@ func newExternalPluginHost(t *testing.T, target string, dirs ...string) *contain
 	res := container.NewResources()
 	management, supervision := container.NewPluginRoles(container.GetClock(res), target, dirs...)
 	container.OpenPluginAccount(res, management, supervision).Follow(t.Context())
-	execution, preferences, endpoints, err := container.NewPluginHost("", res, management, supervision, func(error) {})
-	if err != nil {
+	if err := container.InitializePluginRoles("", res, management, supervision, func(error) {}); err != nil {
 		t.Fatal(err)
 	}
+	execution, preferences, endpoints := container.CreatePluginHost(management, supervision)
 	return &container.TestPlugins{Execution: execution, Preferences: preferences, Endpoints: endpoints}
 }

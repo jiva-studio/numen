@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -176,8 +177,18 @@ func startSource(t *testing.T, mockServer *mockSourceServer) *pluginhost.Host {
 	if err := host.Management.Discovery.Discover(); err != nil {
 		t.Fatal(err)
 	}
-	cmd := wiretest.StartSleepProcess(t)
+	// The host stops an idle plugin and starts it again, and a stopped process cannot serve the second start.
+	sleepers := make(chan *exec.Cmd, 4)
+	for range cap(sleepers) {
+		sleepers <- wiretest.StartSleepProcess(t)
+	}
 	host.Supervision.Processes.SetLauncher(func(_ context.Context, _ manifest.DiscoveredPlugin, _ int, _ string) (*os.Process, io.ReadCloser, error) {
+		var cmd *exec.Cmd
+		select {
+		case cmd = <-sleepers:
+		default:
+			return nil, nil, errors.New("the test started more processes than it prepared")
+		}
 		r := strings.NewReader(fmt.Sprintf("NUMEN_READY port=%d\n", serverPort))
 		return cmd.Process, io.NopCloser(r), nil
 	})

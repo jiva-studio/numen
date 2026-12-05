@@ -5,15 +5,16 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	pluginadapter "github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginhealth"
 )
 
 func TestAFailedReadOfTheSearchSourceIsTheSearchItemUntilAReadSucceeds(t *testing.T) {
-	items := plugin.NewHealthList()
+	items := pluginadapter.NewHealthList()
 	report := pluginhealth.NewReportSearchSource(items)
 
 	report.Execute(atlasID, errors.New("choose a connection in the settings of Atlas"))
-	list := items.List()
+	list := items.ListItems()
 	if len(list) != 1 || list[0].Key != plugin.HealthKeySearch || list[0].PluginID != atlasID || list[0].Text != "choose a connection in the settings of Atlas" {
 		t.Fatalf("items = %+v, want the search item of the plugin with the reason", list)
 	}
@@ -22,7 +23,7 @@ func TestAFailedReadOfTheSearchSourceIsTheSearchItemUntilAReadSucceeds(t *testin
 	}
 
 	report.Execute(atlasID, nil)
-	if list := items.List(); len(list) != 0 {
+	if list := items.ListItems(); len(list) != 0 {
 		t.Errorf("items after a good read = %+v, want none", list)
 	}
 }

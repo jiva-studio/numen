@@ -12,14 +12,8 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/eventbus"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/failureevents"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 )
-
-// HealthItems is the list of health items the failures of the starts are kept in, as the item
-// plugin.HealthKeyStart of each plugin.
-type HealthItems interface {
-	Set(item plugindomain.HealthItem)
-	Remove(pluginID, key string)
-}
 
 // Failures keeps the plugins whose start failed, lists each as the start health item of the plugin, and
 // forgets a failure once the plugin starts or is switched on or off.
@@ -27,7 +21,7 @@ type Failures struct {
 	sups   *Supervisors
 	clock  machineport.Clock
 	errs   *errsink.Sink
-	health HealthItems
+	health pluginport.HealthSink
 	events *failureevents.Events
 }
 
@@ -38,7 +32,7 @@ func (f *Failures) SetOnFailure(fn func(plugindomain.Failure)) {
 
 // NewFailures returns the failures of the plugins the supervisors track, listed in health. Problems the
 // host meets go to errs.
-func NewFailures(sups *Supervisors, clock machineport.Clock, errs *errsink.Sink, health HealthItems) *Failures {
+func NewFailures(sups *Supervisors, clock machineport.Clock, errs *errsink.Sink, health pluginport.HealthSink) *Failures {
 	return &Failures{sups: sups, clock: clock, errs: errs, health: health, events: &failureevents.Events{}}
 }
 

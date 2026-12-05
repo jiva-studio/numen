@@ -56,21 +56,21 @@ const buildChord = (letter: string) => getKeyChord(letter, nav.userAgent)
            is from. -->
       <Button variant="ghost" size="small" :disabled="!canTakeBack" @click="$emit('take-back')">
         <KeyCap :keys="{ icons: [], letter: 'u' }" />
-        Undo
+        {{ words.undo }}
       </Button>
       <!-- The two panels stand in the order they stand in the strip: what is
            read is to the left of the card, and what is asked to the right. -->
       <Button variant="ghost" size="small" @click="$emit('read', '')">
         <KeyCap :keys="buildChord(READ_KEY)" />
-        Read
+        {{ words.read }}
       </Button>
       <Button variant="ghost" size="small" @click="$emit('ask')">
         <KeyCap :keys="buildChord(ASK_KEY)" />
-        Ask
+        {{ words.ask }}
       </Button>
       <Button variant="ghost" size="small" @click="$emit('leave')">
         <KeyCap :keys="{ icons: [], letter: 'esc' }" />
-        Leave
+        {{ words.leave }}
       </Button>
     </header>
 
@@ -107,7 +107,7 @@ const buildChord = (letter: string) => getKeyChord(letter, nav.userAgent)
       </template>
       <Button v-else variant="outline" class="session__answer" @click="$emit('show')">
         <KeyCap :keys="{ icons: [], letter: 'space' }" />
-        Show the answer
+        {{ words.showAnswer }}
       </Button>
     </footer>
   </section>

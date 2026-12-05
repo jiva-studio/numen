@@ -503,6 +503,7 @@ export function createBaseConfig(dirname, options = {}) {
         'numen/thin-computed': ['error', { maxStatements: 3 }],
         'numen/boolean-prop-naming': 'error',
         'numen/handler-naming': 'error',
+        'numen/no-literal-text': 'error',
         'vue/max-lines-per-block': [
           'error',
           {
@@ -648,6 +649,7 @@ export function createBaseConfig(dirname, options = {}) {
         'max-statements': 'off',
       },
     },
+
 
     {
       files: ['**/*.spec.ts', '**/testing/**', '**/fixtures/**'],

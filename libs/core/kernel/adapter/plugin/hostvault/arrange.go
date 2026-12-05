@@ -44,13 +44,13 @@ func (a Arranger) getChanges(v domain.Vault) NoteChanges {
 	return a.Window
 }
 
-func (a Arranger) RenameNote(ctx context.Context, path, title string) (string, bool, *domain.MoveResult, error) {
+func (a Arranger) RenameNote(ctx context.Context, path, title string) (plugin.NoteRename, error) {
 	v, err := a.session.open()
 	if err != nil {
-		return "", false, nil, err
+		return plugin.NoteRename{}, err
 	}
 	rename, err := a.getChanges(v).Rename.Execute(ctx, v, path, title)
-	return rename.Path, rename.By == naming.ByFilename, rename.Moved, err
+	return plugin.NoteRename{Path: rename.Path, IsFilenamed: rename.By == naming.ByFilename, Move: rename.Moved}, err
 }
 
 func (a Arranger) MoveNote(ctx context.Context, from, to string) (domain.MoveResult, error) {

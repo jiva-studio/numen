@@ -167,12 +167,12 @@ func resolveServicePath(root, path, serviceDir string) (target, resolved string,
 	if !isOurs(clean, serviceDir) {
 		return "", "", fmt.Errorf("%s: %w", path, domainvault.ErrOutside)
 	}
-	target, resolved, landed, err := resolveContainedPath(root, clean)
+	contained, err := resolveContainedPath(root, clean)
 	if err != nil {
 		return "", "", err
 	}
-	if !isOurs(landed, serviceDir) {
+	if !isOurs(contained.landed, serviceDir) {
 		return "", "", fmt.Errorf("%s: %w", path, domainvault.ErrOutside)
 	}
-	return target, resolved, nil
+	return contained.target, contained.resolved, nil
 }

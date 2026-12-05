@@ -122,7 +122,8 @@ func TestPoolEmptyKeyAcquireAndRelease(t *testing.T) {
 	clk := newFakeClock()
 	p := newPool[*conversation](clk)
 
-	conv, isNew, isKept, err := p.acquire(t.Context(), "", newConversation)
+	convLease, err := p.acquire(t.Context(), "", newConversation)
+	conv, isNew, isKept := convLease.entry, convLease.isNew, convLease.isKept
 	if err != nil || !isNew || isKept {
 		t.Fatalf("acquire('') = (%v, %v, %v, %v), want (conv, true, false, nil)", conv, isNew, isKept, err)
 	}
@@ -148,7 +149,8 @@ func TestPoolAcquireWaitCanceledAndBrokenReacquire(t *testing.T) {
 	clk := newFakeClock()
 	p := newPool[*conversation](clk)
 
-	first, isNew, isKept, err := p.acquire(t.Context(), "conv-1", newConversation)
+	firstLease, err := p.acquire(t.Context(), "conv-1", newConversation)
+	first, isNew, isKept := firstLease.entry, firstLease.isNew, firstLease.isKept
 	if err != nil || !isNew || !isKept {
 		t.Fatalf("first acquire = (%v, %v, %v, %v)", first, isNew, isKept, err)
 	}
@@ -156,7 +158,7 @@ func TestPoolAcquireWaitCanceledAndBrokenReacquire(t *testing.T) {
 	// While first holds the turn token, a second acquire with canceled context fails with ctx.Err().
 	canceledCtx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, _, _, err := p.acquire(canceledCtx, "conv-1", newConversation); !errors.Is(err, context.Canceled) {
+	if _, err := p.acquire(canceledCtx, "conv-1", newConversation); !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled acquire = %v, want context.Canceled", err)
 	}
 
@@ -165,9 +167,11 @@ func TestPoolAcquireWaitCanceledAndBrokenReacquire(t *testing.T) {
 	var second *entry[*conversation]
 	var secondNew, secondKept bool
 	var secondErr error
+	var secondLease lease[*conversation]
 	go func() {
 		defer close(done)
-		second, secondNew, secondKept, secondErr = p.acquire(t.Context(), "conv-1", newConversation)
+		secondLease, secondErr = p.acquire(t.Context(), "conv-1", newConversation)
+		second, secondNew, secondKept = secondLease.entry, secondLease.isNew, secondLease.isKept
 	}()
 
 	// Release first as broken (forced stop).
@@ -194,7 +198,8 @@ func TestPoolEvictionAndFullActivePool(t *testing.T) {
 	active := make([]*entry[*conversation], 0, maxSessions)
 	for i := range maxSessions {
 		clk.advance(time.Second)
-		conv, isNew, isKept, err := p.acquire(t.Context(), fmt.Sprintf("k-%d", i), newConversation)
+		convLease, err := p.acquire(t.Context(), fmt.Sprintf("k-%d", i), newConversation)
+		conv, isNew, isKept := convLease.entry, convLease.isNew, convLease.isKept
 		if err != nil || !isNew || !isKept {
 			t.Fatalf("acquire k-%d = (%v, %v, %v)", i, isNew, isKept, err)
 		}
@@ -202,7 +207,8 @@ func TestPoolEvictionAndFullActivePool(t *testing.T) {
 	}
 
 	// When all 8 are active, 9th acquire has no room -> isKept=false.
-	overflow, isNew, isKept, err := p.acquire(t.Context(), "k-overflow", newConversation)
+	overflowLease, err := p.acquire(t.Context(), "k-overflow", newConversation)
+	overflow, isNew, isKept := overflowLease.entry, overflowLease.isNew, overflowLease.isKept
 	if err != nil || !isNew || isKept {
 		t.Fatalf("overflow acquire = (%v, %v, %v), want (true, false, nil)", isNew, isKept, err)
 	}
@@ -215,7 +221,8 @@ func TestPoolEvictionAndFullActivePool(t *testing.T) {
 	p.release(t.Context(), active[1], true, false)
 
 	// Acquiring k-new evicts active[0].
-	newest, isNew, isKept, err := p.acquire(t.Context(), "k-new", newConversation)
+	newestLease, err := p.acquire(t.Context(), "k-new", newConversation)
+	newest, isNew, isKept := newestLease.entry, newestLease.isNew, newestLease.isKept
 	if err != nil || !isNew || !isKept || newest == nil {
 		t.Fatalf("k-new acquire = (%v, %v, %v, %v), want (conv, true, true, nil)", newest, isNew, isKept, err)
 	}
@@ -229,7 +236,7 @@ func TestPoolEvictionAndFullActivePool(t *testing.T) {
 	}
 
 	// Acquire on closed pool returns errClosed.
-	if _, _, _, err := p.acquire(t.Context(), "after-close", newConversation); !errors.Is(err, errClosed) {
+	if _, err := p.acquire(t.Context(), "after-close", newConversation); !errors.Is(err, errClosed) {
 		t.Fatalf("acquire after close = %v, want errClosed", err)
 	}
 }
@@ -238,7 +245,8 @@ func TestPoolCloseIdleConversations(t *testing.T) {
 	clk := newFakeClock()
 	p := newPool[*conversation](clk)
 
-	oldConv, _, _, err := p.acquire(t.Context(), "old", newConversation)
+	oldConvLease, err := p.acquire(t.Context(), "old", newConversation)
+	oldConv := oldConvLease.entry
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -249,7 +257,8 @@ func TestPoolCloseIdleConversations(t *testing.T) {
 	p.release(t.Context(), oldConv, true, false)
 
 	clk.advance(20 * time.Minute)
-	freshConv, _, _, err := p.acquire(t.Context(), "fresh", newConversation)
+	freshConvLease, err := p.acquire(t.Context(), "fresh", newConversation)
+	freshConv := freshConvLease.entry
 	if err != nil {
 		t.Fatal(err)
 	}

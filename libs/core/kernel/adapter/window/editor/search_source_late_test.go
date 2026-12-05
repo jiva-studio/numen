@@ -158,7 +158,7 @@ func (f *showing) findMeaning(t *testing.T, query string) []string {
 }
 
 func (f *showing) hasSearchItem(text string) bool {
-	return slices.ContainsFunc(f.cfg.Execution.Health.List(), func(item plugindomain.HealthItem) bool {
+	return slices.ContainsFunc(f.cfg.Execution.Health.ListItems(), func(item plugindomain.HealthItem) bool {
 		return item.PluginID == gardenSourceID && item.Key == plugindomain.HealthKeySearch && item.Severity == plugindomain.HealthError && item.Text == text
 	})
 }
@@ -194,7 +194,7 @@ func TestASourceThatDescribesItselfAfterASettingJoinsTheOpenWindow(t *testing.T)
 	f.read(t)
 
 	if !f.hasSearchItem(chooseRow) {
-		t.Errorf("the plugin has no search item %q: %+v", chooseRow, cfg.Execution.Health.List())
+		t.Errorf("the plugin has no search item %q: %+v", chooseRow, cfg.Execution.Health.ListItems())
 	}
 	if found := f.findMeaning(t, "shrubbery"); len(found) != 0 {
 		t.Errorf("a source that has not described itself found %v", found)

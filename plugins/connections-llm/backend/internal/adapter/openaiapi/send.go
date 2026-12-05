@@ -24,26 +24,35 @@ const maxResponseBytes = 64 << 20
 // endpoint is the method and the path of a request; the path may end with a query.
 type endpoint struct{ method, path string }
 
-func readTarget(ctx context.Context, call connection.Call) (*url.URL, string, bool, error) {
+// serviceTarget is where a call goes: the base address of the service, the key it is called with and whether the
+// request may reach a loopback address only.
+type serviceTarget struct {
+	base               *url.URL
+	key                string
+	isLoopbackRequired bool
+}
+
+func readTarget(ctx context.Context, call connection.Call) (serviceTarget, error) {
 	if err := ctx.Err(); err != nil {
-		return nil, "", false, err
+		return serviceTarget{}, err
 	}
 	if !servicetype.IsKnown(call.Type) {
-		return nil, "", false, connection.NewStopError(connection.ReasonInvalidRequest)
+		return serviceTarget{}, connection.NewStopError(connection.ReasonInvalidRequest)
 	}
 	key := call.Secrets[servicetype.SecretAPIKey].Value
 	base, err := address.Parse(call.Fields[servicetype.FieldBaseURL], key != "")
 	if err != nil {
-		return nil, "", false, connection.NewStopError(connection.ReasonInvalidRequest)
+		return serviceTarget{}, connection.NewStopError(connection.ReasonInvalidRequest)
 	}
-	return base, key, base.Scheme == address.SchemeHTTP && key != "", nil
+	return serviceTarget{base: base, key: key, isLoopbackRequired: base.Scheme == address.SchemeHTTP && key != ""}, nil
 }
 
 func (g *Gateway) send(ctx context.Context, call connection.Call, limit time.Duration, target endpoint, in, out any) error {
-	base, key, isLoopbackRequired, err := readTarget(ctx, call)
+	resolved, err := readTarget(ctx, call)
 	if err != nil {
 		return err
 	}
+	base, key, isLoopbackRequired := resolved.base, resolved.key, resolved.isLoopbackRequired
 
 	limited, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()

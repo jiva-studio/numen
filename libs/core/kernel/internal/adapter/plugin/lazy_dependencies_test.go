@@ -427,7 +427,7 @@ func TestAFailedDownloadDoesNotMarkThePluginAsFailedToStart(t *testing.T) {
 	if status, ok := p.host.Management.Registry.GetPluginStatus(firstBuiltInID); !ok || status.Failed {
 		t.Errorf("status = %+v, want a plugin that did not fail", status)
 	}
-	if items := p.host.Supervision.Health.List(); len(items) != 0 {
+	if items := p.host.Supervision.Health.ListItems(); len(items) != 0 {
 		t.Errorf("the failed download raised health items %+v", items)
 	}
 }

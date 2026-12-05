@@ -11,6 +11,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/layer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
@@ -32,19 +33,19 @@ func New(vaults ports.Host, vault domain.VaultID, isLazyHeavy bool) *Files {
 
 // Read returns an empty hash when there is no file, and the listed hash with isListed and no stat for a file kept
 // without its content.
-func (f *Files) Read(ctx context.Context, path string) (hash string, stat domain.FileStat, isListed bool, err error) {
-	stat, err = f.files.StatFile(ctx, path)
+func (f *Files) Read(ctx context.Context, path string) (transfer.LocalFile, error) {
+	stat, err := f.files.StatFile(ctx, path)
 	if errors.Is(err, host.ErrNotExist) {
-		return "", domain.FileStat{}, false, nil
+		return transfer.LocalFile{Hash: "", Stat: domain.FileStat{}, IsListed: false}, nil
 	}
 	if errors.Is(err, host.ErrFileAbsent) {
-		hash, err = f.getListedHash(ctx, path)
-		return hash, domain.FileStat{}, err == nil, err
+		hash, err := f.getListedHash(ctx, path)
+		return transfer.LocalFile{Hash: hash, Stat: domain.FileStat{}, IsListed: err == nil}, err
 	}
 	if err != nil {
-		return "", domain.FileStat{}, false, err
+		return transfer.LocalFile{Hash: "", Stat: domain.FileStat{}, IsListed: false}, err
 	}
-	return stat.Hash, stat, false, nil
+	return transfer.LocalFile{Hash: stat.Hash, Stat: stat, IsListed: false}, nil
 }
 
 func (f *Files) getListedHash(ctx context.Context, filePath string) (string, error) {

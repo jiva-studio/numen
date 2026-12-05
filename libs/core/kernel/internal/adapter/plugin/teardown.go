@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/supervision"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 )
 
 type pluginStopper interface {
@@ -22,12 +23,6 @@ type listenerControl interface {
 	closeAll()
 }
 
-// healthRemover takes health items of the plugins out of their list.
-type healthRemover interface {
-	RemovePlugin(pluginID string)
-	RemoveAll()
-}
-
 // evictionTimer ends the timer that stops the idle plugins.
 type evictionTimer interface {
 	Stop()
@@ -43,7 +38,7 @@ type Teardown struct {
 	evictor   evictionTimer
 	events    eventCloser
 	listeners listenerControl
-	health    healthRemover
+	health    pluginport.HealthSink
 	report    func(error)
 }
 
@@ -55,7 +50,7 @@ type TeardownDeps struct {
 	Evictor     *supervision.Evictor
 	Events      eventCloser
 	Listeners   listenerControl
-	Health      healthRemover
+	Health      pluginport.HealthSink
 	Report      func(error)
 }
 

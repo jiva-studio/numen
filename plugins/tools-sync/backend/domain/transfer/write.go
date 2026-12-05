@@ -12,6 +12,14 @@ import (
 // A nil baseline writes a file that is not there yet.
 type Body func(ctx context.Context, baseline *domain.FileStat) error
 
+// LocalFile is what the vault holds at a path: the hash of the file, empty when there is none, its stat, and whether it
+// is kept listed without its content.
+type LocalFile struct {
+	Hash     string
+	Stat     domain.FileStat
+	IsListed bool
+}
+
 // GetBaseline returns the stat a change of the file is checked against: none for a listed file.
 func GetBaseline(stat domain.FileStat, isListed bool) *domain.FileStat {
 	if isListed {

@@ -151,7 +151,7 @@ function onDone() {
         @click="onAddReverse"
       >
         <span>+ {{ rows.length === 0 ? words.addLink : words.addReverseDirection }}</span>
-        <span class="plex-link-popover__shortcut">Ctrl ↵</span>
+        <span class="plex-link-popover__shortcut">{{ words.applyShortcut }}</span>
       </button>
       <div v-else class="plex-link-popover__add-spacer" />
 

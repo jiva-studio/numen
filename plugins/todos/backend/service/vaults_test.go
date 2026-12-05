@@ -207,7 +207,7 @@ func TestFunctionsRefuseACallWithNoVaultOrAVaultThatIsNotShown(t *testing.T) {
 		call := searchfunctiontest.Call{Function: "hasOpenTask", VaultID: vaultID}
 
 		_, _, matchErr := client.MatchDocuments(t.Context(), call, []string{"n.md"})
-		_, _, _, findErr := client.FindDocuments(t.Context(), call, 10)
+		_, findErr := client.FindDocuments(t.Context(), call, 10)
 
 		for _, err := range []error{matchErr, findErr} {
 			if err == nil || !strings.Contains(err.Error(), want) {

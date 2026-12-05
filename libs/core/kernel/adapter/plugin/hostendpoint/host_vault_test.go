@@ -214,8 +214,8 @@ func (m *memoryVault) ListParseProblems(context.Context) ([]domain.VaultProblem,
 	return []domain.VaultProblem{{Path: "samples/A.md", Detail: "an entry has no role"}}, nil
 }
 
-func (m *memoryVault) RenameNote(context.Context, string, string) (string, bool, *domain.MoveResult, error) {
-	return "", false, nil, errors.ErrUnsupported
+func (m *memoryVault) RenameNote(context.Context, string, string) (plugin.NoteRename, error) {
+	return plugin.NoteRename{}, errors.ErrUnsupported
 }
 
 func (m *memoryVault) MoveNote(context.Context, string, string) (domain.MoveResult, error) {

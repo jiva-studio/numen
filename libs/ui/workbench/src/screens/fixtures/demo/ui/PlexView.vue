@@ -3,6 +3,7 @@
  * The note in focus with the notes around it: parents above, children below, jumps to the left and
  * siblings to the right, joined by lines that carry the words written on the link. The notes are fixed.
  */
+import { WORDS as words } from '../words'
 import { PLEX_HEIGHT, PLEX_WIDTH, PLEX_LAYOUT, type PlexNode } from '../lib/plex'
 import PlexArrow from './PlexArrow.vue'
 import PlexEdgeView from './PlexEdgeView.vue'
@@ -20,7 +21,7 @@ const getBoxY = (node: PlexNode): number => node.y - node.height / 2
       class="plex__canvas"
       :viewBox="`0 0 ${PLEX_WIDTH} ${PLEX_HEIGHT}`"
       role="img"
-      aria-label="Plex"
+      :aria-label="words.plex"
     >
       <PlexArrow />
 

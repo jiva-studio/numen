@@ -339,6 +339,11 @@ const PLATFORM_PORTS = new Set([
   'loadWailsRuntime', 'openExternalUrl', 'interceptExternalLinks',
 ])
 
+/** The attributes that name a control or an image to a person. */
+const LITERAL_TEXT_ATTRIBUTES = new Set([
+  'title', 'aria-label', 'aria-placeholder', 'aria-roledescription', 'aria-valuetext', 'label', 'placeholder', 'alt',
+])
+
 const isFrameworkImport = (source) =>
   source === 'vue' || source === 'pinia' || source === 'vue-router' || source.startsWith('@vue/') || source.endsWith('.vue')
 
@@ -626,6 +631,38 @@ export default {
             },
           },
         )
+      },
+    },
+
+    'no-literal-text': {
+      meta: {
+        type: 'problem',
+        docs: {
+          description:
+            'Forbid text a person reads in a component: a text node of the template and a static aria-label, title, label, placeholder or alt come from the words of the slice',
+        },
+        messages: {
+          literalText: 'The text "{{text}}" is written in the template. Read it from the words of the slice.',
+          literalAttribute: 'The {{name}} "{{text}}" is written in the template. Read it from the words of the slice.',
+        },
+        schema: [],
+      },
+      create(context) {
+        const services = context.sourceCode.parserServices
+        if (!services?.defineTemplateBodyVisitor) return {}
+        const hasLetter = (text) => /\p{L}/u.test(text)
+        return services.defineTemplateBodyVisitor({
+          VText(node) {
+            if (hasLetter(node.value)) context.report({ node, messageId: 'literalText', data: { text: node.value.trim() } })
+          },
+          'VAttribute[directive=false]'(node) {
+            const name = node.key.name
+            const text = node.value?.value
+            if (LITERAL_TEXT_ATTRIBUTES.has(name) && typeof text === 'string' && hasLetter(text)) {
+              context.report({ node, messageId: 'literalAttribute', data: { name, text } })
+            }
+          },
+        })
       },
     },
 

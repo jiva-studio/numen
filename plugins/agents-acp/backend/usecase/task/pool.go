@@ -73,15 +73,23 @@ func (p *pool[T]) takeErrors() error {
 	return err
 }
 
-func (p *pool[T]) acquire(ctx context.Context, key string, create func() T) (e *entry[T], isNew, isKept bool, err error) {
+// lease is an entry a caller holds the turn of: whether the entry was created for the call and whether the pool
+// keeps it afterwards.
+type lease[T closer] struct {
+	entry  *entry[T]
+	isNew  bool
+	isKept bool
+}
+
+func (p *pool[T]) acquire(ctx context.Context, key string, create func() T) (lease[T], error) {
 	if key == "" {
-		return newEntry(create(), "", p.clock.Now()), true, false, nil
+		return lease[T]{entry: newEntry(create(), "", p.clock.Now()), isNew: true, isKept: false}, nil
 	}
 	for {
 		p.mu.Lock()
 		if p.isClosed {
 			p.mu.Unlock()
-			return nil, false, false, errClosed
+			return lease[T]{}, errClosed
 		}
 		found := p.kept[key]
 		if found == nil {
@@ -92,19 +100,19 @@ func (p *pool[T]) acquire(ctx context.Context, key string, create func() T) (e *
 			}
 			p.mu.Unlock()
 			p.keepError(closeEntry(ctx, evicted))
-			return created, true, hasRoom, nil
+			return lease[T]{entry: created, isNew: true, isKept: hasRoom}, nil
 		}
 		p.mu.Unlock()
 		select {
 		case found.turn <- struct{}{}:
 		case <-ctx.Done():
-			return nil, false, false, ctx.Err()
+			return lease[T]{}, ctx.Err()
 		}
 		p.mu.Lock()
 		isGone := found.isGone
 		p.mu.Unlock()
 		if !isGone {
-			return found, false, true, nil
+			return lease[T]{entry: found, isNew: false, isKept: true}, nil
 		}
 		<-found.turn
 	}
