@@ -1010,7 +1010,7 @@ func TestCurveInternalsAndErrors(t *testing.T) {
 	}
 
 	// Successful Execute with 1 overdue card and 1 unbegun card in decks/A.md.
-	writer, err := Log{Stores: env.Ports.Logs, Entropy: machineclock.Entropy{}}.Open(ctx, env.Vault, now.Add(-48*time.Hour))
+	writer, err := Log{Stores: env.Ports.Logs, Entropy: machineclock.Entropy{}, Format: reviewjson.Codec{}}.Open(ctx, env.Vault, now.Add(-48*time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1063,7 +1063,7 @@ func TestLogInternalsAndErrors(t *testing.T) {
 			return nil, fs.ErrNotExist
 		},
 	}
-	lfGone, err := (Log{}).ReadFile(ctx, storeGone, ports.Entry{Run: "gone"})
+	lfGone, err := (Log{Format: reviewjson.Codec{}}).ReadFile(ctx, storeGone, ports.Entry{Run: "gone"})
 	if err != nil || !lfGone.IsGone || lfGone.Size != 0 || lfGone.Skipped != 0 {
 		t.Fatalf("expected IsGone with Size=0 Skipped=0, got %+v, %v", lfGone, err)
 	}
@@ -1073,7 +1073,7 @@ func TestLogInternalsAndErrors(t *testing.T) {
 			return nil, ports.ErrLockedByAnother
 		},
 	}
-	lfLocked, err := (Log{}).ReadFile(ctx, storeLocked, ports.Entry{Run: "locked"})
+	lfLocked, err := (Log{Format: reviewjson.Codec{}}).ReadFile(ctx, storeLocked, ports.Entry{Run: "locked"})
 	if err != nil || !lfLocked.IsUnreadable || lfLocked.Size != 0 || lfLocked.Skipped != 1 {
 		t.Fatalf("expected IsUnreadable with Size=0 Skipped=1, got %+v, %v", lfLocked, err)
 	}
@@ -1590,7 +1590,7 @@ func TestUseCasesSchedulesAndSessionInternals(t *testing.T) {
 			"\n## One ^k7m2xq9fzp\n\n[[Term]]\n\n### Front\n\none\n" +
 			"\n## Two ^3f4g5h6j7k\n\n[[Term]]\n\n### Front\n\ntwo\n",
 	})
-	wTwo, err := Log{Stores: envTwo.Ports.Logs, Entropy: machineclock.Entropy{}}.Open(ctx, envTwo.Vault, now.Add(-48*time.Hour))
+	wTwo, err := Log{Stores: envTwo.Ports.Logs, Entropy: machineclock.Entropy{}, Format: reviewjson.Codec{}}.Open(ctx, envTwo.Vault, now.Add(-48*time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}
