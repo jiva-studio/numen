@@ -32,13 +32,20 @@ import (
 
 func openVault(t *testing.T, notes map[string]string) (questions, string) {
 	t.Helper()
-	client, _, root, _ := openVaultWithWindow(t, notes)
-	return client, root
+	opened := openVaultWithWindow(t, notes)
+	return opened.client, opened.root
 }
 
-func openVaultWithWindow(t *testing.T, notes map[string]string) (
-	questions, numenv1connect.WindowServiceClient, string, *editor.Installation,
-) {
+// openedWindow is a vault opened in a window: the client of its questions and of its window service, the
+// directory of the vault and the installation that serves them.
+type openedWindow struct {
+	client       questions
+	window       numenv1connect.WindowServiceClient
+	root         string
+	installation *editor.Installation
+}
+
+func openVaultWithWindow(t *testing.T, notes map[string]string) openedWindow {
 	t.Helper()
 	root := t.TempDir()
 	for name, body := range notes {
@@ -96,7 +103,7 @@ func openVaultWithWindow(t *testing.T, notes map[string]string) (
 			t.Fatal(err)
 		}
 		if state.Msg.GetScan().GetIsReady() {
-			return client, watching, root, installation
+			return openedWindow{client: client, window: watching, root: root, installation: installation}
 		}
 		if reason := state.Msg.GetScan().GetError(); reason != "" {
 			t.Fatalf("the first scan failed: %s", reason)
@@ -104,7 +111,7 @@ func openVaultWithWindow(t *testing.T, notes map[string]string) (
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatal("the first scan did not finish")
-	return questions{}, nil, "", nil
+	return openedWindow{}
 }
 
 // TestAnEditReachesAListener covers the whole path: a file on disk, the

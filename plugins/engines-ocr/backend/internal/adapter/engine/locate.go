@@ -65,24 +65,31 @@ func (files modelFiles) resolve(ctx context.Context, path, id, name string) (str
 	return files.fetch(ctx, id)
 }
 
-func locateModels(ctx context.Context, library *onnx.Library, cfg settings.Config, fetch FetchDependency) (*ort.Engine, string, paths, error) {
+// locatedModels is the runtime the models are run with, where its library is and where the models are.
+type locatedModels struct {
+	engine  *ort.Engine
+	libPath string
+	models  paths
+}
+
+func locateModels(ctx context.Context, library *onnx.Library, cfg settings.Config, fetch FetchDependency) (locatedModels, error) {
 	opened, err := library.Open(ctx, onnx.ResolveLibrary(cfg.Runtime, cfg.Dir))
 	if err != nil {
-		return nil, "", paths{}, err
+		return locatedModels{}, err
 	}
 	engine, pos := opened.Engine, opened.LibPath
 	files := modelFiles{dir: cfg.Dir, shouldDownload: cfg.ShouldDownload, fetch: fetch}
 	layout, err := files.resolve(ctx, cfg.Layout.Path, cfg.Layout.Name, "pp-doclayout.onnx")
 	if err != nil {
-		return nil, "", paths{}, newModelError("layout", cfg.Layout.Name, cfg.Layout.Path, err)
+		return locatedModels{}, newModelError("layout", cfg.Layout.Name, cfg.Layout.Path, err)
 	}
 	detect, err := files.resolve(ctx, cfg.Detect.Path, cfg.Detect.Name, "pp-ocr-det.onnx")
 	if err != nil {
-		return nil, "", paths{}, newModelError("detect", cfg.Detect.Name, cfg.Detect.Path, err)
+		return locatedModels{}, newModelError("detect", cfg.Detect.Name, cfg.Detect.Path, err)
 	}
 	recognize, err := files.resolve(ctx, cfg.Recognize.Path, cfg.Recognize.Name, "pp-ocr-rec.onnx")
 	if err != nil {
-		return nil, "", paths{}, newModelError("recognize", cfg.Recognize.Name, cfg.Recognize.Path, err)
+		return locatedModels{}, newModelError("recognize", cfg.Recognize.Name, cfg.Recognize.Path, err)
 	}
 
 	found := paths{
@@ -94,7 +101,7 @@ func locateModels(ctx context.Context, library *onnx.Library, cfg settings.Confi
 	if cfg.Dir != "" {
 		found.from = cfg.Dir
 	}
-	return engine, pos, found, nil
+	return locatedModels{engine: engine, libPath: pos, models: found}, nil
 }
 
 func getModelName(path string) string {

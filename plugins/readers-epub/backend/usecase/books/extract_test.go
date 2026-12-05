@@ -13,15 +13,23 @@ import (
 	"github.com/jiva-studio/numen/plugins/readers-epub/backend/internal/testsupport"
 )
 
-func writeBook(t *testing.T) (files *hosttest.Vault, name string, size, mtime int64) {
+// writtenBook is a book on disk: the vault it is in, its name and the size and the modification time of its file.
+type writtenBook struct {
+	files *hosttest.Vault
+	name  string
+	size  int64
+	mtime int64
+}
+
+func writeBook(t *testing.T) writtenBook {
 	t.Helper()
-	name = "pictured.epub"
-	files = hosttest.CreateOnDisk(t, "vault", map[string]string{name: string(testsupport.CreateImageEpub(t))})
+	name := "pictured.epub"
+	files := hosttest.CreateOnDisk(t, "vault", map[string]string{name: string(testsupport.CreateImageEpub(t))})
 	info, err := files.StatFile(t.Context(), name)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return files, name, info.Size, info.ModTime.UnixNano()
+	return writtenBook{files: files, name: name, size: info.Size, mtime: info.ModTime.UnixNano()}
 }
 
 func readEntry(t *testing.T, files *hosttest.Vault, path, entry string, baseline *Baseline) ([]byte, error) {
@@ -33,7 +41,8 @@ func readEntry(t *testing.T, files *hosttest.Vault, path, entry string, baseline
 }
 
 func TestReadBookEntryAnswersTheBytesOfTheEntry(t *testing.T) {
-	files, name, size, mtime := writeBook(t)
+	book := writeBook(t)
+	files, name, size, mtime := book.files, book.name, book.size, book.mtime
 	body, err := readEntry(t, files, name, "EPUB/cover.png", &Baseline{Size: size, Mtime: mtime})
 	if err != nil {
 		t.Fatal(err)
@@ -44,14 +53,16 @@ func TestReadBookEntryAnswersTheBytesOfTheEntry(t *testing.T) {
 }
 
 func TestReadBookEntryAnswersWithoutABaseline(t *testing.T) {
-	files, name, _, _ := writeBook(t)
+	book := writeBook(t)
+	files, name := book.files, book.name
 	if _, err := readEntry(t, files, name, "EPUB/cover.png", nil); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestReadBookEntry_ErrorsOnChangedFile(t *testing.T) {
-	files, name, size, mtime := writeBook(t)
+	book := writeBook(t)
+	files, name, size, mtime := book.files, book.name, book.size, book.mtime
 	cases := map[string]*Baseline{
 		"another size":  {Size: size + 1, Mtime: mtime},
 		"another stamp": {Size: size, Mtime: mtime + 1},
@@ -67,7 +78,8 @@ func TestReadBookEntry_ErrorsOnChangedFile(t *testing.T) {
 }
 
 func TestReadBookEntry_ErrorsOnMissingArchiveEntry(t *testing.T) {
-	files, name, _, _ := writeBook(t)
+	book := writeBook(t)
+	files, name := book.files, book.name
 	_, err := readEntry(t, files, name, "EPUB/missing.png", nil)
 	if codeOf(err) != KindNotFound {
 		t.Fatalf("code = %v (%v), want not found", codeOf(err), err)
@@ -75,7 +87,7 @@ func TestReadBookEntry_ErrorsOnMissingArchiveEntry(t *testing.T) {
 }
 
 func TestReadBookEntry_ErrorsOnPathOutsideVault(t *testing.T) {
-	files, _, _, _ := writeBook(t)
+	files := writeBook(t).files
 	outside := filepath.Join(t.TempDir(), "outside.epub")
 	if err := os.WriteFile(outside, testsupport.CreateImageEpub(t), 0o644); err != nil {
 		t.Fatal(err)
@@ -90,7 +102,7 @@ func TestReadBookEntry_ErrorsOnPathOutsideVault(t *testing.T) {
 }
 
 func TestReadBookEntry_ErrorsOnInvalidBook(t *testing.T) {
-	files, _, _, _ := writeBook(t)
+	files := writeBook(t).files
 	files.WriteFile("junk.epub", "junk")
 	_, err := readEntry(t, files, "junk.epub", "EPUB/cover.png", nil)
 	if codeOf(err) != KindInvalidArgument {
@@ -99,7 +111,7 @@ func TestReadBookEntry_ErrorsOnInvalidBook(t *testing.T) {
 }
 
 func TestReadBookEntry_ErrorsOnEmptyPath(t *testing.T) {
-	files, _, _, _ := writeBook(t)
+	files := writeBook(t).files
 	_, err := readEntry(t, files, "", "EPUB/cover.png", nil)
 	if codeOf(err) != KindInvalidArgument {
 		t.Fatalf("code = %v (%v), want invalid argument", codeOf(err), err)
@@ -107,7 +119,8 @@ func TestReadBookEntry_ErrorsOnEmptyPath(t *testing.T) {
 }
 
 func TestReadBookEntry_ErrorsOnEmptyEntry(t *testing.T) {
-	files, name, _, _ := writeBook(t)
+	book := writeBook(t)
+	files, name := book.files, book.name
 	_, err := readEntry(t, files, name, "", nil)
 	if codeOf(err) != KindInvalidArgument {
 		t.Fatalf("code = %v (%v), want invalid argument", codeOf(err), err)
@@ -115,7 +128,7 @@ func TestReadBookEntry_ErrorsOnEmptyEntry(t *testing.T) {
 }
 
 func TestReadBookEntry_ErrorsOnMissingBook(t *testing.T) {
-	files, _, _, _ := writeBook(t)
+	files := writeBook(t).files
 	subDir := filepath.Join(files.Vault().Path, "sub")
 	if err := os.Mkdir(subDir, 0o755); err != nil {
 		t.Fatal(err)
@@ -131,7 +144,8 @@ func TestReadBookEntry_ErrorsOnMissingBook(t *testing.T) {
 }
 
 func TestReadBookEntryAnswersWithZeroMtimeBaseline(t *testing.T) {
-	files, name, size, _ := writeBook(t)
+	book := writeBook(t)
+	files, name, size := book.files, book.name, book.size
 	if _, err := readEntry(t, files, name, "EPUB/cover.png", &Baseline{Size: size, Mtime: 0}); err != nil {
 		t.Fatalf("expected success with Mtime == 0, got %v", err)
 	}

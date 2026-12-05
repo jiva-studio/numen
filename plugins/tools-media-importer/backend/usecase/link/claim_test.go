@@ -450,23 +450,36 @@ func TestStoreWriterLimitsAndChunks(t *testing.T) {
 	}
 }
 
-func createTestLinks() (l *testLinks, v *hosttest.Vault, hv *hookVault, hs *hookStore, ht *hookTexts, hq *hookQueue, sf *stubFetcher, copyMaxSize *int64) {
-	v = hosttest.New("Mills")
-	hv = &hookVault{Vault: v}
-	hs = &hookStore{Store: v.Store()}
+// hookedLinks is the links over a vault whose reads and writes a test can make fail: the vault, the hooks over its
+// vault, store, texts and queue, the fetcher the links use and the largest size of a copy.
+type hookedLinks struct {
+	links       *testLinks
+	vault       *hosttest.Vault
+	hookedVault *hookVault
+	hookedStore *hookStore
+	hookedTexts *hookTexts
+	hookedQueue *hookQueue
+	fetcher     *stubFetcher
+	copyMaxSize *int64
+}
+
+func createTestLinks() hookedLinks {
+	v := hosttest.New("Mills")
+	hv := &hookVault{Vault: v}
+	hs := &hookStore{Store: v.Store()}
 	texts := hosttest.NewTexts(v.Vault().ID, "plug")
 	texts.SetStore("plug", v.Store())
-	ht = &hookTexts{Texts: texts, fake: texts}
-	hq = &hookQueue{Queue: hosttest.NewQueue()}
-	sf = &stubFetcher{
+	ht := &hookTexts{Texts: texts, fake: texts}
+	hq := &hookQueue{Queue: hosttest.NewQueue()}
+	sf := &stubFetcher{
 		canCopy:   true,
 		meta:      fetch.Metadata{Bytes: 4},
 		text:      fetch.Text{Producer: "article", Title: "T", Prose: "body"},
 		copyRes:   fetch.Copy{MediaType: "video/mp4", Extension: ".mp4"},
 		copyBytes: []byte("data"),
 	}
-	copyMaxSize = new(int64)
-	l = newTestLinks(Host{GetVault: func(id domain.VaultID) Vault {
+	copyMaxSize := new(int64)
+	l := newTestLinks(Host{GetVault: func(id domain.VaultID) Vault {
 		// A link names the vault it was made in, so the hooks answer for that vault too.
 		if id == "" || id == v.Vault().ID {
 			return Vault{Files: hv, Writer: hv}
@@ -482,12 +495,13 @@ func createTestLinks() (l *testLinks, v *hosttest.Vault, hv *hookVault, hs *hook
 	}, Queue: hq, Clock: newFakeClock(time.Unix(1_700_000_000, 0)), Entropy: random.Entropy{}},
 		func() ports.Fetcher { return sf },
 		func() fetch.Settings { return fetch.Settings{CopyMaxSize: *copyMaxSize} })
-	return l, v, hv, hs, ht, hq, sf, copyMaxSize
+	return hookedLinks{links: l, vault: v, hookedVault: hv, hookedStore: hs, hookedTexts: ht, hookedQueue: hq, fetcher: sf, copyMaxSize: copyMaxSize}
 }
 
 func TestLinksCloseReadAndStoreScoping(t *testing.T) {
 	ctx := t.Context()
-	l, v, hv, hs, ht, _, sf, _ := createTestLinks()
+	hooked := createTestLinks()
+	l, v, hv, hs, ht, sf := hooked.links, hooked.vault, hooked.hookedVault, hooked.hookedStore, hooked.hookedTexts, hooked.fetcher
 
 	// Scoping with empty vs non-empty Vault.
 	hs.setWithVault("dirty")
@@ -562,7 +576,8 @@ func TestLinksCloseReadAndStoreScoping(t *testing.T) {
 
 func TestLinksFetchCopyAndDeleteErrorBranches(t *testing.T) {
 	ctx := t.Context()
-	l, v, hv, hs, ht, hq, sf, maxSize := createTestLinks()
+	hooked := createTestLinks()
+	l, v, hv, hs, ht, hq, sf, maxSize := hooked.links, hooked.vault, hooked.hookedVault, hooked.hookedStore, hooked.hookedTexts, hooked.hookedQueue, hooked.fetcher, hooked.copyMaxSize
 	var reported []string
 	l.Background.report = func(what string, _ error) {
 		reported = append(reported, what)

@@ -21,7 +21,8 @@ func dropAll(t *testing.T, l *testLinks, urls ...string) []string {
 }
 
 func TestPageTitleNamesTheNote(t *testing.T) {
-	l, _, _, _, _, _, sf, _ := createTestLinks()
+	hooked := createTestLinks()
+	l, sf := hooked.links, hooked.fetcher
 	sf.meta = fetch.Metadata{Title: "Tidal mills"}
 
 	paths := dropAll(t, l, "https://mills.test/a")
@@ -32,7 +33,8 @@ func TestPageTitleNamesTheNote(t *testing.T) {
 }
 
 func TestSameTitleGetsSuffixes(t *testing.T) {
-	l, _, _, _, _, _, sf, _ := createTestLinks()
+	hooked := createTestLinks()
+	l, sf := hooked.links, hooked.fetcher
 	sf.meta = fetch.Metadata{Title: "Tidal mills"}
 
 	paths := dropAll(t, l, "https://mills.test/a", "https://mills.test/b", "https://mills.test/c")
@@ -44,7 +46,8 @@ func TestSameTitleGetsSuffixes(t *testing.T) {
 }
 
 func TestNoTitleFallsBackToTheAddress(t *testing.T) {
-	l, _, _, _, _, _, sf, _ := createTestLinks()
+	hooked := createTestLinks()
+	l, sf := hooked.links, hooked.fetcher
 	sf.metaErr = errors.New("503")
 	name, _, err := domain.CreateFilename("https://mills.test/a")
 	if err != nil {
@@ -59,7 +62,8 @@ func TestNoTitleFallsBackToTheAddress(t *testing.T) {
 }
 
 func TestTitleIsSanitized(t *testing.T) {
-	l, v, _, _, _, _, sf, _ := createTestLinks()
+	hooked := createTestLinks()
+	l, v, sf := hooked.links, hooked.vault, hooked.fetcher
 	sf.meta = fetch.Metadata{Title: "Mills: wind/water?"}
 
 	paths := dropAll(t, l, "https://mills.test/a")

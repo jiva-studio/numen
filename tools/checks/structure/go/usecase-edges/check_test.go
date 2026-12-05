@@ -17,7 +17,8 @@ import (
 //
 // Test files are not walked.
 func TestNoUseCaseImportsAnotherUseCase(t *testing.T) {
-	violations, importsRead, visited, err := listEdgeViolations("..", load.Module)
+	scan, err := listEdgeViolations("..", load.Module)
+	violations, importsRead, visited := scan.violations, scan.importsRead, scan.visited
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +115,8 @@ func TestEdgeWalk_RejectsAProductionImportOfTestSupport(t *testing.T) {
 		"usecase/x/x_test.go":      "package x_test\n\nimport _ \"fixture/usecase/x/xtest\"\n",
 		"adapter/y/y.go":           "package y\n\nimport _ \"fixture/usecase/x/xtest\"\n",
 	})
-	violations, importsRead, _, err := listEdgeViolations(dir, "fixture/")
+	scan, err := listEdgeViolations(dir, "fixture/")
+	violations, importsRead := scan.violations, scan.importsRead
 	if err != nil {
 		t.Fatal(err)
 	}

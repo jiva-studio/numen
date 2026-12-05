@@ -173,4 +173,6 @@ linters:
         - name: increment-decrement
         - name: receiver-naming
         - name: blank-imports
+        - name: function-result-limit
+          arguments: [3]
 

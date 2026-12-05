@@ -125,7 +125,16 @@ func callFailure(t *testing.T, registry *tools.Registry, vaultID, name, argument
 	return ""
 }
 
-func newRangeLibrary(t *testing.T) (library, rangeVault, *textCalls, *tools.Registry) {
+// rangedLibrary is a library whose vault answers reads of a range: the library, the vault, the count of the text reads
+// and the registry of the tools over them.
+type rangedLibrary struct {
+	library  library
+	vault    rangeVault
+	counted  *textCalls
+	registry *tools.Registry
+}
+
+func newRangeLibrary(t *testing.T) rangedLibrary {
 	t.Helper()
 	l := newLibrary(t)
 	vault := newRangeVault(l.vault)
@@ -137,11 +146,12 @@ func newRangeLibrary(t *testing.T) (library, rangeVault, *textCalls, *tools.Regi
 	if err != nil {
 		t.Fatal(err)
 	}
-	return l, vault, counted, registry
+	return rangedLibrary{library: l, vault: vault, counted: counted, registry: registry}
 }
 
 func TestFileReadReturnsTheRangeTheHostGaveAndTheSizeOfTheFile(t *testing.T) {
-	_, vault, _, registry := newRangeLibrary(t)
+	ranged := newRangeLibrary(t)
+	vault, registry := ranged.vault, ranged.registry
 	stat := domain.FileStat{Path: "data.txt", Size: 4096, ModTime: time.Unix(0, 1700000000000000000), Hash: strings.Repeat("c", 64)}
 	vault.answers["data.txt"] = host.FileRange{Text: "line 2", Start: 8, Stat: stat}
 
@@ -164,7 +174,8 @@ func TestFileReadReturnsTheRangeTheHostGaveAndTheSizeOfTheFile(t *testing.T) {
 }
 
 func TestFileReadWithoutALengthRequests16000BytesFromTheHost(t *testing.T) {
-	_, vault, _, registry := newRangeLibrary(t)
+	ranged := newRangeLibrary(t)
+	vault, registry := ranged.vault, ranged.registry
 	vault.answers["data.txt"] = host.FileRange{Text: "line 1\n", Start: 0, Stat: domain.FileStat{Path: "data.txt", Size: 7}}
 
 	if failure := callFailure(t, registry, testVault, "file_read", `{"path":"data.txt"}`, nil); failure != "" {
@@ -176,7 +187,8 @@ func TestFileReadWithoutALengthRequests16000BytesFromTheHost(t *testing.T) {
 }
 
 func TestFileReadOfARangeThatIsNotTextNamesLibraryRead(t *testing.T) {
-	_, vault, _, registry := newRangeLibrary(t)
+	ranged := newRangeLibrary(t)
+	vault, registry := ranged.vault, ranged.registry
 	vault.rangeErrors[guidePath] = fmt.Errorf("read %s: %w", guidePath, host.ErrNotText)
 
 	failure := callFailure(t, registry, testVault, "file_read", `{"path":"`+guidePath+`"}`, nil)
@@ -210,7 +222,8 @@ func TestLibraryReadOfNonTextFileStatesThatARecognitionOrTranscriptionCreatesOne
 
 func TestLibraryReadOfLargeBinaryStatesThatARecognitionOrTranscriptionCreatesOne(t *testing.T) {
 	const archivePath = "recordings/Long Night.wav"
-	l, vault, _, registry := newRangeLibrary(t)
+	ranged := newRangeLibrary(t)
+	l, vault, registry := ranged.library, ranged.vault, ranged.registry
 	l.vault.WriteFile(archivePath, "RIFF\x00\x00wave body")
 	vault.readRefused[archivePath] = errors.New("the host refused the call with the code ERROR_CODE_TOO_LARGE")
 	vault.rangeErrors[archivePath] = fmt.Errorf("read %s: %w", archivePath, host.ErrNotText)
@@ -223,7 +236,8 @@ func TestLibraryReadOfLargeBinaryStatesThatARecognitionOrTranscriptionCreatesOne
 }
 
 func TestLibraryReadOfATextFileReadsItsRangeThroughTheHost(t *testing.T) {
-	_, vault, _, registry := newRangeLibrary(t)
+	ranged := newRangeLibrary(t)
+	vault, registry := ranged.vault, ranged.registry
 	vault.answers["data.txt"] = host.FileRange{Text: "line 2\n", Start: 7, Stat: domain.FileStat{Path: "data.txt", Size: 21}}
 
 	var out libraryReadAnswer
@@ -242,7 +256,8 @@ func TestLibraryReadOfATextFileReadsItsRangeThroughTheHost(t *testing.T) {
 }
 
 func TestLibraryReadByStartAndLengthReadsOnlyThatTextRange(t *testing.T) {
-	_, _, counted, registry := newRangeLibrary(t)
+	ranged := newRangeLibrary(t)
+	counted, registry := ranged.counted, ranged.registry
 	counted.isReadTextRefused = true
 	whole := pageOne + pageTwo + pageThree
 
@@ -266,7 +281,8 @@ func TestLibraryReadByStartAndLengthReadsOnlyThatTextRange(t *testing.T) {
 }
 
 func TestLibraryReadOfAPageReturnsItsRangesViaATextRange(t *testing.T) {
-	_, _, counted, registry := newRangeLibrary(t)
+	ranged := newRangeLibrary(t)
+	counted, registry := ranged.counted, ranged.registry
 
 	var out libraryReadAnswer
 	if failure := callFailure(t, registry, testVault, "library_read", `{"path":"`+guidePath+`","page":2}`, &out); failure != "" {

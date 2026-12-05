@@ -63,9 +63,19 @@ func getUseCasesWithSource(t *testing.T) []string {
 	return names
 }
 
-func listEdgeViolations(root, module string) (violations []string, importsRead int, visited map[string]bool, err error) {
-	visited = map[string]bool{}
-	err = filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+// edgeScan is what a scan of the use cases found: the edges that are refused, how many imports it read and which use
+// cases it visited.
+type edgeScan struct {
+	violations  []string
+	importsRead int
+	visited     map[string]bool
+}
+
+func listEdgeViolations(root, module string) (edgeScan, error) {
+	var violations []string
+	var importsRead int
+	visited := map[string]bool{}
+	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -96,5 +106,5 @@ func listEdgeViolations(root, module string) (violations []string, importsRead i
 		}
 		return nil
 	})
-	return violations, importsRead, visited, err
+	return edgeScan{violations: violations, importsRead: importsRead, visited: visited}, err
 }

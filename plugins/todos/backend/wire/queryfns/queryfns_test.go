@@ -122,9 +122,9 @@ func TestFunctionsHoldForTheNotesWithAMatchingTask(t *testing.T) {
 			if !slices.Equal(matched, c.want) {
 				t.Errorf("matched %v, want %v", matched, c.want)
 			}
-			found, count, _, err := client.FindDocuments(t.Context(), c.call, 100)
-			if err != nil || !slices.Equal(found, c.want) || count != int64(len(c.want)) {
-				t.Errorf("FindDocuments() = %v of %d, %v, want %v", found, count, err, c.want)
+			found, err := client.FindDocuments(t.Context(), c.call, 100)
+			if err != nil || !slices.Equal(found.Paths, c.want) || found.EstimatedCount != int64(len(c.want)) {
+				t.Errorf("FindDocuments() = %v of %d, %v, want %v", found.Paths, found.EstimatedCount, err, c.want)
 			}
 		})
 	}
@@ -133,10 +133,10 @@ func TestFunctionsHoldForTheNotesWithAMatchingTask(t *testing.T) {
 func TestFindDocumentsLimitsThePathsAndKeepsTheCount(t *testing.T) {
 	client := newClient(t)
 
-	found, count, _, err := client.FindDocuments(t.Context(), call("hasOpenTask", nil), 2)
+	found, err := client.FindDocuments(t.Context(), call("hasOpenTask", nil), 2)
 
-	if err != nil || !slices.Equal(found, []string{"far.md", "open.md"}) || count != 7 {
-		t.Errorf("FindDocuments() = %v of %d, %v, want two of seven", found, count, err)
+	if err != nil || !slices.Equal(found.Paths, []string{"far.md", "open.md"}) || found.EstimatedCount != 7 {
+		t.Errorf("FindDocuments() = %v of %d, %v, want two of seven", found.Paths, found.EstimatedCount, err)
 	}
 }
 
@@ -169,7 +169,7 @@ func TestInvalidArgumentsFailTheQueryWithAMessage(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			_, _, matchErr := client.MatchDocuments(t.Context(), c.call, []string{"open.md"})
-			_, _, _, findErr := client.FindDocuments(t.Context(), c.call, 10)
+			_, findErr := client.FindDocuments(t.Context(), c.call, 10)
 
 			for _, err := range []error{matchErr, findErr} {
 				if err == nil || !strings.Contains(err.Error(), "invalid_argument") || !strings.Contains(err.Error(), c.want) {

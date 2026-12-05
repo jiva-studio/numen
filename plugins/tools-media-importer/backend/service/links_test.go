@@ -8,7 +8,8 @@ import (
 )
 
 func TestCreateLinksMakesANoteOfEachWebAddressInTheFolder(t *testing.T) {
-	links, _, hosted, tasks := newMockLinks(t)
+	mock := newMockLinks(t)
+	links, hosted, tasks := mock.links, mock.hosted, mock.tasks
 	service := linkServer{links: links}
 
 	created, err := service.createLinks(t.Context(), api.CreateLinksRequest{
@@ -37,7 +38,8 @@ func TestCreateLinksMakesANoteOfEachWebAddressInTheFolder(t *testing.T) {
 }
 
 func TestCreateLinksOpensTheNoteOfAnAddressThatHasOne(t *testing.T) {
-	links, _, _, tasks := newMockLinks(t)
+	mock := newMockLinks(t)
+	links, tasks := mock.links, mock.tasks
 	service := linkServer{links: links}
 	first, err := service.createLinks(t.Context(), api.CreateLinksRequest{Folder: "talks", URLs: []string{videoAddress}})
 	if err != nil || len(first.Paths) != 1 {
@@ -55,7 +57,7 @@ func TestCreateLinksOpensTheNoteOfAnAddressThatHasOne(t *testing.T) {
 }
 
 func TestCreateLinksReturnsThePathOfAnAddressDroppedTwiceOnce(t *testing.T) {
-	links, _, _, _ := newMockLinks(t)
+	links := newMockLinks(t).links
 	service := linkServer{links: links}
 	got, err := service.createLinks(t.Context(), api.CreateLinksRequest{
 		Folder: "talks", URLs: []string{videoAddress, videoAddress},
@@ -69,7 +71,8 @@ func TestCreateLinksReturnsThePathOfAnAddressDroppedTwiceOnce(t *testing.T) {
 }
 
 func TestCreateLinksNamesNotesOfOneTitleWithNumericSuffixes(t *testing.T) {
-	links, _, _, tasks := newMockLinks(t)
+	mock := newMockLinks(t)
+	links, tasks := mock.links, mock.tasks
 	service := linkServer{links: links}
 	const second = "https://www.youtube.com/watch?v=reedlamp02"
 	early, err := service.createLinks(t.Context(), api.CreateLinksRequest{Folder: "talks", URLs: []string{second}})

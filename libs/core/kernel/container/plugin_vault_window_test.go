@@ -58,7 +58,7 @@ func TestTheWindowFollowsANoteAPluginRenamesOrMoves(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, _, _, err := shared.Arranger.RenameNote(t.Context(), "Danube.md", "Donau"); err != nil {
+	if _, err := shared.Arranger.RenameNote(t.Context(), "Danube.md", "Donau"); err != nil {
 		t.Fatalf("the rename in %s failed: %v", v.Name, err)
 	}
 	if _, err := shared.Arranger.MoveNote(t.Context(), "Donau.md", "Rivers/Donau.md"); err != nil {
@@ -112,7 +112,7 @@ func TestWindowIgnoresPluginMoveInOtherVault(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, _, _, err := lakes.Arranger.RenameNote(t.Context(), "Baikal.md", "Danube"); err != nil {
+	if _, err := lakes.Arranger.RenameNote(t.Context(), "Baikal.md", "Danube"); err != nil {
 		t.Fatalf("the rename in %s failed: %v", other.Name, err)
 	}
 	if _, err := lakes.Arranger.MoveNote(t.Context(), "Lakes.md", "Siberia/Lakes.md"); err != nil {
@@ -181,7 +181,7 @@ func TestWindowIgnoresPluginRenameCompletingAfterVaultSwitch(t *testing.T) {
 	}
 	isSwitched.Store(false)
 
-	if _, _, _, err := shared.Arranger.RenameNote(t.Context(), "Danube.md", "Donau"); err != nil {
+	if _, err := shared.Arranger.RenameNote(t.Context(), "Danube.md", "Donau"); err != nil {
 		t.Fatalf("the rename in %s failed: %v", rivers.Name, err)
 	}
 

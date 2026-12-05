@@ -1,6 +1,7 @@
 package assembly
 
 import (
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/groups"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/accountdata"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
@@ -21,13 +22,24 @@ type DownloadState interface {
 	ports.Records
 }
 
+// DownloadUses is the use cases of the downloads; Progress reads the runs of Fetch.
+type DownloadUses struct {
+	Fetch    *fetchfile.FetchFile
+	Drop     *dropdownload.DropDownload
+	List     *listdownloads.ListDownloads
+	Progress *fetchprogress.GetFetchProgress
+}
+
 func NewDownloadUses(
-	fetch *fetchfile.FetchFile, host ports.Host, state DownloadState, getReceivedBytes func(header []byte, nextChunk uint64) int64,
-) (*fetchfile.FetchFile, *dropdownload.DropDownload, *listdownloads.ListDownloads, *fetchprogress.GetFetchProgress) {
-	return fetch,
-		dropdownload.NewDropDownload(dropdownload.Deps{Host: host, State: state}),
-		listdownloads.NewListDownloads(listdownloads.Deps{Host: host, Entries: state, GetReceivedBytes: getReceivedBytes}),
-		fetchprogress.NewGetFetchProgress(fetchprogress.Deps{Runs: fetch, Entries: state, GetReceivedBytes: getReceivedBytes})
+	fetching groups.Fetch, host ports.Host, state DownloadState, getReceivedBytes func(header []byte, nextChunk uint64) int64,
+) DownloadUses {
+	fetch := fetching.NewFetchFile()
+	return DownloadUses{
+		Fetch:    fetch,
+		Drop:     dropdownload.NewDropDownload(dropdownload.Deps{Host: host, State: state}),
+		List:     listdownloads.NewListDownloads(listdownloads.Deps{Host: host, Entries: state, GetReceivedBytes: getReceivedBytes}),
+		Progress: fetchprogress.NewGetFetchProgress(fetchprogress.Deps{Runs: fetch, Entries: state, GetReceivedBytes: getReceivedBytes}),
+	}
 }
 
 func NewAccountUses(deps accountdata.Deps) (*accountdata.ReadState, *accountdata.DeleteCloudData, *accountdata.ExportAccount) {

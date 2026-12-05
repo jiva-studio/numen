@@ -107,7 +107,7 @@ func openMeaningCore(t *testing.T, pluginDir, cacheRoot string, port int) meanin
 
 func (c meaningCore) openSource(t *testing.T) searchsourceport.Source {
 	t.Helper()
-	source, _, closeSource, why := c.config.Embedders(t.Context())
+	sources, closeSource, why := c.config.Embedders(t.Context())
 	if why != nil {
 		t.Fatal(why)
 	}
@@ -116,7 +116,7 @@ func (c meaningCore) openSource(t *testing.T) searchsourceport.Source {
 			t.Error(err)
 		}
 	})
-	return source
+	return sources.Indexing
 }
 
 func (c meaningCore) readVault(t *testing.T, db *container.Index, source searchsourceport.Source, v domain.Vault) {

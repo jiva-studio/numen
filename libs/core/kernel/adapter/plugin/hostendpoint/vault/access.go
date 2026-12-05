@@ -80,9 +80,7 @@ type FileWriter interface {
 // Arranger renames, moves and removes the notes of the vault, repairing the links that stop
 // resolving, and runs the checks of the vault.
 type Arranger interface {
-	// RenameNote returns the path of the note after the rename, whether the title is stored in the
-	// filename, and the move of its file, nil when the file kept its path.
-	RenameNote(ctx context.Context, path, title string) (newPath string, isFilenamed bool, move *domain.MoveResult, err error)
+	RenameNote(ctx context.Context, path, title string) (plugin.NoteRename, error)
 	MoveNote(ctx context.Context, from, to string) (domain.MoveResult, error)
 	// RemoveNote moves the note to the vault's trash and returns its path there and the notes whose
 	// links are now broken. A folder returns ErrNotANote of the notes library.

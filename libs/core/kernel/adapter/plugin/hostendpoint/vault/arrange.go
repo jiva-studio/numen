@@ -94,9 +94,9 @@ func (e *arrangeCalls) RenameNote(
 	if vault == nil {
 		return connect.NewResponse(&v1.HostNoteServiceRenameNoteResponse{Error: noVault}), nil
 	}
-	newPath, isFilenamed, move, err := vault.Arranger.RenameNote(ctx, req.Msg.GetPath(), req.Msg.GetTitle())
+	renamed, err := vault.Arranger.RenameNote(ctx, req.Msg.GetPath(), req.Msg.GetTitle())
 	// A note whose file was moved to the new name is renamed, even if a later step failed.
-	if err != nil && move == nil {
+	if err != nil && renamed.Move == nil {
 		noteCode, code, callErr := splitNoteError(ctx, err)
 		if callErr != nil || code != 0 {
 			return connect.NewResponse(&v1.HostNoteServiceRenameNoteResponse{Error: code}), callErr
@@ -106,13 +106,13 @@ func (e *arrangeCalls) RenameNote(
 		}), nil
 	}
 	out := &v1.HostNoteServiceRenameNoteResponse{
-		Path: newPath, Title: strings.TrimSpace(req.Msg.GetTitle()), NameSource: v1.NameSource_NAME_SOURCE_FRONTMATTER,
+		Path: renamed.Path, Title: strings.TrimSpace(req.Msg.GetTitle()), NameSource: v1.NameSource_NAME_SOURCE_FRONTMATTER,
 	}
-	if isFilenamed {
+	if renamed.IsFilenamed {
 		out.NameSource = v1.NameSource_NAME_SOURCE_FILENAME
 	}
-	if move != nil {
-		out.MoveResult = writeMove(*move)
+	if renamed.Move != nil {
+		out.MoveResult = writeMove(*renamed.Move)
 	}
 	return connect.NewResponse(out), nil
 }

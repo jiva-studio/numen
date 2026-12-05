@@ -54,10 +54,20 @@ func (sources Shares) NewReadShares() *readshares.ReadShares {
 	return readshares.NewReadShares(sources.Read)
 }
 
+// ShareUses is what the share list of the backend works with.
+type ShareUses struct {
+	List   *share.ListOpenShares
+	Get    *share.GetShare
+	Remove *share.RemoveReader
+	Stop   *share.StopShare
+}
+
 // NewShareUses returns what the share list of the backend works with; vaults gives the folders whose shares it lists.
-func (sources Shares) NewShareUses(vaults share.VaultLister) (*share.ListOpenShares, *share.GetShare, *share.RemoveReader, *share.StopShare) {
+func (sources Shares) NewShareUses(vaults share.VaultLister) ShareUses {
 	sharing := sources.NewShareDeps()
-	return share.NewListOpenShares(sharing, vaults), share.NewGetShare(sharing), share.NewRemoveReader(sharing), share.NewStopShare(sharing)
+	return ShareUses{
+		List: share.NewListOpenShares(sharing, vaults), Get: share.NewGetShare(sharing), Remove: share.NewRemoveReader(sharing), Stop: share.NewStopShare(sharing),
+	}
 }
 
 // NewSharerUses returns what an invitation to a folder needs from sharing: the existing share of the folder, the
@@ -148,14 +158,23 @@ func (g Subscription) NewWarn() *subscription.Warn {
 	return subscription.NewWarn(subscription.WarnDeps{Subscriptions: g.Subscriptions, Health: g.Health})
 }
 
-// NewSubscriptionUses returns the identity first, as the wire constructor takes it, then the use cases.
-func (g Subscription) NewSubscriptionUses() (
-	ports.Identity, *subscription.ReadSubscription, *subscription.ListPlans, *subscription.ChangePlan,
-	*subscription.LinkSubscription, *subscription.UnlinkSubscription,
-) {
+// SubscriptionUses is the identity of the account and the use cases of its subscription.
+type SubscriptionUses struct {
+	Identity ports.Identity
+	Read     *subscription.ReadSubscription
+	List     *subscription.ListPlans
+	Change   *subscription.ChangePlan
+	Link     *subscription.LinkSubscription
+	Unlink   *subscription.UnlinkSubscription
+}
+
+// NewSubscriptionUses returns the identity and the use cases of the subscription.
+func (g Subscription) NewSubscriptionUses() SubscriptionUses {
 	billing := subscription.Deps{Subscriptions: g.Subscriptions}
-	return g.Identity, subscription.NewReadSubscription(billing), subscription.NewListPlans(billing), subscription.NewChangePlan(billing),
-		subscription.NewLinkSubscription(billing), subscription.NewUnlinkSubscription(billing)
+	return SubscriptionUses{
+		Identity: g.Identity, Read: subscription.NewReadSubscription(billing), List: subscription.NewListPlans(billing),
+		Change: subscription.NewChangePlan(billing), Link: subscription.NewLinkSubscription(billing), Unlink: subscription.NewUnlinkSubscription(billing),
+	}
 }
 
 // NewPaymentUses returns the identity first, as the wire constructor takes it, then the use cases.

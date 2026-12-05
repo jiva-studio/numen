@@ -100,8 +100,8 @@ func matchLeaf[T string | []byte](f *Fence, c *lineCursor[T]) (isCrossed, isMatc
 }
 
 func closeFence[T string | []byte](l *leaf, text T, indent int) bool {
-	mark, length, info, ok := readFence(text)
-	if !ok || indent > maxBlockIndent || mark != l.mark || length < l.length || !isBlank(info) {
+	line, ok := readFence(text)
+	if !ok || indent > maxBlockIndent || line.mark != l.mark || line.length < l.length || !isBlank(line.info) {
 		return false
 	}
 	*l = leaf{}
@@ -173,8 +173,8 @@ func readBlockStart[T string | []byte](c *lineCursor[T], rules startRules) (bloc
 }
 
 func readLeafStart[T string | []byte](text T, rules startRules) (leaf, bool) {
-	if mark, length, _, ok := readFence(text); ok {
-		return leaf{kind: fenceLeaf, mark: mark, length: length}, true
+	if line, ok := readFence(text); ok {
+		return leaf{kind: fenceLeaf, mark: line.mark, length: line.length}, true
 	}
 	if htmlType := getHTMLBlockType(text); htmlType != 0 && (htmlType != tagHTML || !rules.isAfterParagraph) {
 		if isHTMLBlockEnd(text, htmlType) {
@@ -377,19 +377,28 @@ func getContentColumn[T string | []byte](line T, markerEnd, markerColumn int) in
 	return column
 }
 
-func readFence[T string | []byte](text T) (mark byte, length int, info T, ok bool) {
+// fenceLine is the opening or closing line of a fenced block: the character of the fence, its length and the text after it.
+type fenceLine[T string | []byte] struct {
+	mark   byte
+	length int
+	info   T
+}
+
+func readFence[T string | []byte](text T) (fenceLine[T], bool) {
+	var none fenceLine[T]
 	if len(text) == 0 || (text[0] != '`' && text[0] != '~') {
-		return 0, 0, info, false
+		return none, false
 	}
-	mark = text[0]
+	mark := text[0]
+	length := 0
 	for length < len(text) && text[length] == mark {
 		length++
 	}
-	info = text[length:]
+	info := text[length:]
 	if length < minFenceLength || (mark == '`' && hasByte(info, '`')) {
-		return 0, 0, info, false
+		return none, false
 	}
-	return mark, length, info, true
+	return fenceLine[T]{mark: mark, length: length, info: info}, true
 }
 
 func hasByte[T string | []byte](s T, b byte) bool {

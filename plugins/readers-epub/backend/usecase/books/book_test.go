@@ -139,7 +139,8 @@ func TestReaderVaultBoundary(t *testing.T) {
 }
 
 func TestReaderPartsPagesAndErrors(t *testing.T) {
-	files, name, _, _ := writeBook(t)
+	book := writeBook(t)
+	files, name := book.files, book.name
 	files.WriteFile("bad.epub", "not an epub")
 	files.WriteFile("enc.epub", string(testsupport.CreateEncryptedEpub(t)))
 	books := NewReader(func(id domain.VaultID) host.FileReader { return files.With(id) })

@@ -116,25 +116,32 @@ func DescribeCreate(code api.ErrorCode) string {
 	return "the file could not be made: " + string(code)
 }
 
-// ClassifyCreate reads the end of a scenario that makes a note: the note made, the ErrorCode of a
-// failure on the note, whether the index did not follow, and the API error of any other failure.
-func ClassifyCreate(made cards.CreateNoteResult, err error) (cards.CreateNoteResult, api.ErrorCode, bool, error) {
+// CreateOutcome is how a scenario that makes a note ended: the note made, the ErrorCode of a failure on the note,
+// and whether the index did not follow.
+type CreateOutcome struct {
+	Made            cards.CreateNoteResult
+	Code            api.ErrorCode
+	IsIndexOutdated bool
+}
+
+// ClassifyCreate reads the end of a scenario that makes a note: its outcome, and the API error of any other failure.
+func ClassifyCreate(made cards.CreateNoteResult, err error) (CreateOutcome, error) {
 	if err == nil || errors.Is(err, note.ErrIndexOutdated) {
 		// The file is on disk under that name and nothing renumbers a second
 		// attempt, so the path is the only way back to it.
 		// gomutants:disable-next-line RETURN_ZERO reason="ErrorCodeUnspecified is the zero value of ErrorCode."
-		return made, api.ErrorCodeUnspecified, IsIndexOutdated(err), nil
+		return CreateOutcome{Made: made, Code: api.ErrorCodeUnspecified, IsIndexOutdated: IsIndexOutdated(err)}, nil
 	}
 	if errors.Is(err, cards.ErrNoFields) {
-		return cards.CreateNoteResult{}, api.ErrorCodeUnspecified, false, NewError(server.CodeInvalidArgument, err)
+		return CreateOutcome{}, NewError(server.CodeInvalidArgument, err)
 	}
 	reason, ok := GetErrorCode(err)
 	if !ok {
 		// gomutants:disable-next-line RETURN_ZERO reason="ErrorCodeUnspecified is the zero value of ErrorCode."
-		return cards.CreateNoteResult{}, api.ErrorCodeUnspecified, false, NewError(GetCode(err), err)
+		return CreateOutcome{}, NewError(GetCode(err), err)
 	}
 	// gomutants:disable-next-line RETURN_ZERO reason="Empty struct literal equals the zero value."
-	return cards.CreateNoteResult{Path: "", ID: "", Title: ""}, reason, false, nil
+	return CreateOutcome{Made: cards.CreateNoteResult{Path: "", ID: "", Title: ""}, Code: reason, IsIndexOutdated: false}, nil
 }
 
 // NewFailure is err as an API error whose code is the one GetCode gives.

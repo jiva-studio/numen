@@ -445,9 +445,10 @@ func TestABookExistsThereBeforeAnythingHasReadIt(t *testing.T) {
 // The watcher does not report image files, so the stream is the only way the
 // tree learns of one.
 func TestImports_DroppedFileAppearsInTree(t *testing.T) {
-	client, _, root, installation := openVaultWithWindow(t, map[string]string{
+	opened := openVaultWithWindow(t, map[string]string{
 		"physics/Entropy.md": "---\ntitle: Entropy\n---\n\n# Entropy\n",
 	})
+	client, root, installation := opened.client, opened.root, opened.installation
 
 	outside := t.TempDir()
 	cover := filepath.Join(outside, "Cover.png")
@@ -482,7 +483,8 @@ func TestImports_DroppedFileAppearsInTree(t *testing.T) {
 // A file that already exists is unchanged, and the cause of the failed drop is
 // listed among the window's operations.
 func TestImports_ExistingNameKeepsFileAndReportsTask(t *testing.T) {
-	_, rendered, root, installation := openVaultWithWindow(t, map[string]string{"Entropy.md": "# Mine\n"})
+	opened := openVaultWithWindow(t, map[string]string{"Entropy.md": "# Mine\n"})
+	rendered, root, installation := opened.window, opened.root, opened.installation
 
 	outside := t.TempDir()
 	theirs := filepath.Join(outside, "Entropy.md")

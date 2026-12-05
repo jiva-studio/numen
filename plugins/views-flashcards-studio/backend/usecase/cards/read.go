@@ -37,7 +37,8 @@ func (u Read) ReadDeck(ctx context.Context, v domain.Vault, path string) (format
 		// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="Initial FileStat is overwritten before Deck returns."
 		Raw: "", CardModels: nil, FileStat: domain.FileStat{Path: "", Kind: "", Size: 0, ModTime: time.Time{}},
 	}
-	n, ref, outcome, err := u.readNote(ctx, v, path, format.MaxDeckBytes)
+	found, err := u.readNote(ctx, v, path, format.MaxDeckBytes)
+	n, ref, outcome := found.note, found.stat, found.outcome
 	if err != nil {
 		return format.DeckContents{}, err
 	}
@@ -163,7 +164,8 @@ func (u Read) ReadCardModel(ctx context.Context, v domain.Vault, path string) (f
 		// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="Initial FileStat is overwritten before CardModel returns."
 		FileStat: domain.FileStat{Path: "", Kind: "", Size: 0, ModTime: time.Time{}},
 	}
-	n, ref, outcome, err := u.readNote(ctx, v, path, edit.MaxBytes)
+	found, err := u.readNote(ctx, v, path, edit.MaxBytes)
+	n, ref, outcome := found.note, found.stat, found.outcome
 	if err != nil {
 		return format.CardModelContents{}, err
 	}
@@ -175,12 +177,19 @@ func (u Read) ReadCardModel(ctx context.Context, v domain.Vault, path string) (f
 	return out, nil
 }
 
+// noteRead is what a read of a note found: the note, the stat of its file and how the read ended.
+type noteRead struct {
+	note    domain.Note
+	stat    domain.FileStat
+	outcome edit.ReadOutcome
+}
+
 func (u Read) readNote(
 	ctx context.Context, v domain.Vault, path string, maxSize int64,
-) (domain.Note, domain.FileStat, edit.ReadOutcome, error) {
+) (noteRead, error) {
 	reader, err := u.readers.Open(v)
 	if err != nil {
-		return domain.Note{}, domain.FileStat{}, "", err
+		return noteRead{note: domain.Note{}, stat: domain.FileStat{}, outcome: ""}, err
 	}
 
 	// The vault reports what is at a path without opening it: a note, a file of
@@ -192,50 +201,50 @@ func (u Read) readNote(
 	case target:
 		if ref.Kind != domain.KindNote {
 			// gomutants:disable-next-line RETURN_ZERO reason="emptyNote returns the zero value of domain.Note."
-			return newEmptyNote(), ref, edit.NotANote, nil
+			return noteRead{note: newEmptyNote(), stat: ref, outcome: edit.NotANote}, nil
 		}
 		if ref.Size > maxSize {
 			// gomutants:disable-next-line RETURN_ZERO reason="emptyNote returns the zero value of domain.Note."
-			return newEmptyNote(), ref, edit.TooLarge, nil
+			return noteRead{note: newEmptyNote(), stat: ref, outcome: edit.TooLarge}, nil
 		}
 	case errors.Is(err, ports.ErrNotANote):
 		// gomutants:disable-next-line RETURN_ZERO,INTEGER_DECREMENT,INTEGER_INCREMENT reason="emptyNote returns the zero value of domain.Note and NotANote callers ignore FileStat Size."
-		return newEmptyNote(), domain.FileStat{Path: "", Kind: "", Size: 0, ModTime: time.Time{}}, edit.NotANote, nil
+		return noteRead{note: newEmptyNote(), stat: domain.FileStat{Path: "", Kind: "", Size: 0, ModTime: time.Time{}}, outcome: edit.NotANote}, nil
 	case !errors.Is(err, ports.ErrNotExist):
-		return domain.Note{}, domain.FileStat{}, "", fmt.Errorf("look at %s: %w", path, err)
+		return noteRead{note: domain.Note{}, stat: domain.FileStat{}, outcome: ""}, fmt.Errorf("look at %s: %w", path, err)
 	}
 
 	raw, err := reader.Read(ctx, path)
 	switch {
 	case errors.Is(err, ports.ErrNotExist):
 		// gomutants:disable-next-line RETURN_ZERO reason="emptyNote returns the zero value of domain.Note."
-		return newEmptyNote(), ref, edit.Missing, nil
+		return noteRead{note: newEmptyNote(), stat: ref, outcome: edit.Missing}, nil
 	case !target && err == nil:
 		// gomutants:disable-next-line RETURN_ZERO,INTEGER_DECREMENT,INTEGER_INCREMENT reason="emptyNote returns the zero value of domain.Note and NotANote callers ignore FileStat Size."
-		return newEmptyNote(), domain.FileStat{Path: "", Kind: "", Size: 0, ModTime: time.Time{}}, edit.NotANote, nil
+		return noteRead{note: newEmptyNote(), stat: domain.FileStat{Path: "", Kind: "", Size: 0, ModTime: time.Time{}}, outcome: edit.NotANote}, nil
 	case err != nil:
-		return domain.Note{}, domain.FileStat{}, "", fmt.Errorf("read %s: %w", path, err)
+		return noteRead{note: domain.Note{}, stat: domain.FileStat{}, outcome: ""}, fmt.Errorf("read %s: %w", path, err)
 	}
 
 	return parseNoteBytes(ref, raw, path)
 }
 
-func parseNoteBytes(ref domain.FileStat, raw []byte, path string) (domain.Note, domain.FileStat, edit.ReadOutcome, error) {
+func parseNoteBytes(ref domain.FileStat, raw []byte, path string) (noteRead, error) {
 	// The values of a card are sent in string fields. A browser replaces an
 	// ill-formed UTF-8 sequence with U+FFFD, and the next save would write those
 	// characters over the original bytes.
 	if !utf8.Valid(raw) {
 		// gomutants:disable-next-line RETURN_ZERO reason="emptyNote returns the zero value of domain.Note."
-		return newEmptyNote(), ref, edit.NotText, nil
+		return noteRead{note: newEmptyNote(), stat: ref, outcome: edit.NotText}, nil
 	}
 	if _, err := markdown.Open(raw); errors.Is(err, markdown.ErrUnreadable) {
 		// gomutants:disable-next-line RETURN_ZERO reason="emptyNote returns the zero value of domain.Note."
-		return newEmptyNote(), ref, edit.Unreadable, nil
+		return noteRead{note: newEmptyNote(), stat: ref, outcome: edit.Unreadable}, nil
 		// gomutants:disable-next-line BRANCH_IF reason="markdown.Open returns only nil or markdown.ErrUnreadable."
 	} else if err != nil {
-		return domain.Note{}, domain.FileStat{}, "", fmt.Errorf("read %s: %w", path, err)
+		return noteRead{note: domain.Note{}, stat: domain.FileStat{}, outcome: ""}, fmt.Errorf("read %s: %w", path, err)
 	}
-	return markdown.Parse(ref, raw), ref, edit.Ok, nil
+	return noteRead{note: markdown.Parse(ref, raw), stat: ref, outcome: edit.Ok}, nil
 }
 
 func newEmptyNote() domain.Note {
