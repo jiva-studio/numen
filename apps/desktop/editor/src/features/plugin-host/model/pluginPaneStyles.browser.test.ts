@@ -13,7 +13,7 @@ import {
   NO_WORK,
   type AnyTabKind,
 } from '@numen/plugin-loader'
-
+import type { Manifest } from '@numen/core-client'
 
 const READING_FONT = 'Georgia, serif'
 
@@ -63,16 +63,33 @@ const host = createPluginHost({
   work: NO_WORK,
 })
 
-host.createContext('md.numen.tools.saved.search').plugin.register.tabKind({
+const MANIFESTS = import.meta.glob<Manifest>('../../../../../../../plugins/*/manifest.json', {
+  eager: true,
+  import: 'default',
+})
+
+const createPluginContext = (folder: string) => {
+  const manifest = MANIFESTS[`../../../../../../../plugins/${folder}/manifest.json`]
+  if (!manifest) throw new Error(`no plugin folder ${folder}`)
+  return host.lifecycle.createContext(manifest.id, manifest).plugin
+}
+
+createPluginContext('tools-saved-search').register.tabKind({
   kind: 'saved-search',
   title: 'Saved Search',
   open: (path: string) => ({ path }),
   component: createTextPane('words("lantern")'),
 })
 
-host.createContext('md.numen.views.media.viewer').plugin.register.reader({
+createPluginContext('views-media-viewer').register.reader({
   id: 'media-viewer',
   component: createTextPane('The lantern keeper climbs the tower at dusk.', [readingTheme]),
+})
+
+createPluginContext('notes').register.tabKind({
+  kind: 'note',
+  title: 'Note',
+  component: createTextPane('# Lantern keeper', [readingTheme]),
 })
 
 const openTab = async (kindId: string, path: string): Promise<HTMLElement> => {
@@ -80,7 +97,6 @@ const openTab = async (kindId: string, path: string): Promise<HTMLElement> => {
   if (!kind) throw new Error(`no tab kind ${kindId} was registered`)
   const state = kind.open(path, `tab-${apps.length}`, undefined)
   const element = document.createElement('div')
-  element.style.height = '200px'
   document.body.append(element)
   const app = createApp({ render: () => h(kind.pane, { state }) })
   apps.push(app)
@@ -89,12 +105,21 @@ const openTab = async (kindId: string, path: string): Promise<HTMLElement> => {
   return element
 }
 
-const findEditorPart = (pane: HTMLElement, selector: string): HTMLElement => {
-  const root = pane.querySelector('[data-plugin-id]')?.shadowRoot ?? pane
-  const part = root.querySelector<HTMLElement>(selector)
-  if (!part) throw new Error(`the pane drew no ${selector}`)
-  return part
+const hasScrollerRule = (sheet: CSSStyleSheet): boolean =>
+  [...sheet.cssRules].some(
+    (rule) => rule instanceof CSSStyleRule && rule.selectorText.includes('.cm-scroller'),
+  )
+
+/** How many sheets of the pane carry the rules of a code editor; the last of them wins. */
+const countEditorSheets = (pane: HTMLElement): number => {
+  const root = pane.querySelector('[data-plugin-id]')?.shadowRoot
+  if (!root) throw new Error('the pane drew no shadow root')
+  if (!root.querySelector('.cm-scroller')) throw new Error('the pane drew no code editor')
+  return root.adoptedStyleSheets.filter(hasScrollerRule).length
 }
+
+const COPIED_RULES =
+  'the pane also holds a copy of the code editor rules the saved search drew into the window, and that copy, adopted after the sheet of its own editor, puts back the monospace face and the line highlight its theme clears'
 
 afterEach(() => {
   for (const app of apps.splice(0)) app.unmount()
@@ -102,20 +127,20 @@ afterEach(() => {
 })
 
 describe('the code editor of a plugin pane', () => {
-  it('keeps the theme of the transcript of an audio file opened after a saved search', async () => {
-    const before = await openTab('reader:media-viewer', 'Lecture.mp3')
-    expect(getComputedStyle(findEditorPart(before, '.cm-scroller')).fontFamily).toBe(READING_FONT)
+  it('keeps one set of editor rules in a transcript opened after a saved search', async () => {
+    expect(countEditorSheets(await openTab('reader:media-viewer', 'Lecture.mp3'))).toBe(1)
 
     await openTab('saved-search', 'Lantern search.md')
-    const after = await openTab('reader:media-viewer', 'Lecture.mp3')
 
     expect(
-      getComputedStyle(findEditorPart(after, '.cm-scroller')).fontFamily,
-      'the transcript is drawn in the monospace face of the CodeMirror base theme',
-    ).toBe(READING_FONT)
-    expect(
-      getComputedStyle(findEditorPart(after, '.cm-activeLine')).backgroundColor,
-      'the transcript highlights the line of the cursor although its theme clears it',
-    ).toBe('rgba(0, 0, 0, 0)')
+      countEditorSheets(await openTab('reader:media-viewer', 'Lecture.mp3')),
+      COPIED_RULES,
+    ).toBe(1)
+  })
+
+  it('keeps one set of editor rules in a note editor opened after a saved search', async () => {
+    await openTab('saved-search', 'Lantern search.md')
+
+    expect(countEditorSheets(await openTab('note', 'Lantern keeper.md')), COPIED_RULES).toBe(1)
   })
 })
