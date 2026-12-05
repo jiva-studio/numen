@@ -167,7 +167,7 @@ describe('a QR scanner', () => {
     expect(stop).toHaveBeenCalledOnce()
   })
 
-  it('stops the camera and arms no timer when it unmounts while the video starts', async () => {
+  it('stops the camera and leaves no timer when it unmounts while the video starts', async () => {
     vi.useFakeTimers()
     try {
       const { stream, stop } = makeStream()
@@ -179,12 +179,11 @@ describe('a QR scanner', () => {
         props: { words: WORDS, camera: () => Promise.resolve(stream) },
       })
       await flushPromises()
-      const before = vi.getTimerCount()
       scanner.unmount()
       play()
       await flushPromises()
       expect(stop).toHaveBeenCalledOnce()
-      expect(vi.getTimerCount()).toBe(before)
+      expect(vi.getTimerCount()).toBe(0)
     } finally {
       vi.useRealTimers()
       vi.restoreAllMocks()
