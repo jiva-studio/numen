@@ -8,7 +8,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/edit"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
-	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/reviewjson"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/flashcards"
 )
@@ -53,8 +52,8 @@ type Notes interface {
 }
 
 // Config is what the use cases that run a vault's cards are built against. Day is where one day of
-// review gives way to the next. Cards reads the decks and the card models, and NewCardIDAssigner makes
-// what gives card ids to the cards of a vault over the index update the use cases pass it. Entropy fills the identifiers
+// review gives way to the next. SchedulesFormat and CountsFormat are the formats of the logs and the caches.
+// Cards reads the decks and the card models, and NewCardIDAssigner makes what gives card ids to the cards of a vault over the index update the use cases pass it. Entropy fills the identifiers
 // of the runs and the answers, Runs keeps the run open on each vault, and Cores is how many workers parse decks and
 // project curves.
 type Config struct {
@@ -66,6 +65,8 @@ type Config struct {
 	Logs              ports.LogStores
 	Schedules         ports.ScheduleStore
 	DayCounts         ports.ScheduleStore
+	SchedulesFormat   ports.SchedulesFormat
+	CountsFormat      ports.CountsFormat
 	Report            func(what string, err error)
 	Day               review.Day
 	Now               ports.Clock
@@ -98,14 +99,14 @@ func NewUseCases[P any](cfg Config, newPresets NewPresets[P]) (ReviewUseCases, S
 		defaultScheduler = cfg.Scheduler.CreateScheduler(review.NewDefaultPreset().Retention)
 		createScheduler = cfg.Scheduler.CreateScheduler
 	}
-	schedules := flashcards.NewSchedules(cfg.Logs, reviewjson.Codec{}, defaultScheduler, cfg.Day, reviewCards, deckPresets)
+	schedules := flashcards.NewSchedules(cfg.Logs, cfg.SchedulesFormat, defaultScheduler, cfg.Day, reviewCards, deckPresets)
 	schedules.Cache = cfg.Schedules
 	schedules.Report = cfg.Report
 	if createScheduler != nil {
 		schedules.GetScheduler = createScheduler
 	}
 
-	counted := flashcards.NewCountReviews(cfg.Logs, reviewjson.Codec{}, schedules, cfg.Day, cfg.Now)
+	counted := flashcards.NewCountReviews(cfg.Logs, cfg.CountsFormat, schedules, cfg.Day, cfg.Now)
 	counted.Cache = cfg.DayCounts
 	counted.Report = cfg.Report
 
@@ -115,7 +116,7 @@ func NewUseCases[P any](cfg Config, newPresets NewPresets[P]) (ReviewUseCases, S
 		curves.GetScheduler = createScheduler
 	}
 
-	log := &flashcards.Log{Stores: cfg.Logs, Entropy: cfg.Entropy, Format: reviewjson.Codec{}}
+	log := &flashcards.Log{Stores: cfg.Logs, Entropy: cfg.Entropy, Format: cfg.SchedulesFormat}
 	session := flashcards.NewSession(assigning, reviewCards, schedules, deckPresets, cfg.Day, cfg.Now)
 	return ReviewUseCases{
 			ReviewCards:   reviewCards,

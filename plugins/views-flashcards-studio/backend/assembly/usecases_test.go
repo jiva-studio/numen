@@ -9,6 +9,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/assembly"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
 	machineclock "github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/clock"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/reviewjson"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/cards"
@@ -68,6 +69,8 @@ func newConfig(env vaulttest.Env, now ports.Clock, day review.Day) assembly.Conf
 		Logs:              env.Ports.Logs,
 		Schedules:         &keptStore{inner: env.Ports.GetScheduleStore("schedules")},
 		DayCounts:         &keptStore{inner: env.Ports.GetScheduleStore("days")},
+		SchedulesFormat:   reviewjson.Codec{},
+		CountsFormat:      reviewjson.Codec{},
 		Report:            nil,
 		Day:               day,
 		Now:               now,
