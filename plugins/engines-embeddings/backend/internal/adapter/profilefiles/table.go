@@ -14,8 +14,6 @@ import (
 //go:embed profiles.json
 var embeddedProfiles []byte
 
-// decodeProfile reads the keys of one profile, matched without regard to case as encoding/json matches the
-// fields of a struct, and returns the names it read in lower case.
 func decodeProfile(data []byte, p *model.Profile) (map[string]bool, error) {
 	targets := map[string]any{
 		"id":             &p.ID,
@@ -43,6 +41,7 @@ func decodeProfile(data []byte, p *model.Profile) (map[string]bool, error) {
 	}
 	present := make(map[string]bool, len(fields))
 	for key, raw := range fields {
+		// encoding/json matches the key of a struct field without regard to case
 		name := strings.ToLower(key)
 		target, ok := targets[name]
 		if !ok {
