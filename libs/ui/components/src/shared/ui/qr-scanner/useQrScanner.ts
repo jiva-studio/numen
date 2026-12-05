@@ -1,4 +1,4 @@
-import { onBeforeUnmount, onMounted, ref, type ShallowRef } from 'vue'
+import { onBeforeUnmount, onMounted, ref, type Ref, type ShallowRef } from 'vue'
 import {
   describeCameraFailure,
   FRAMES_PER_SECOND,
@@ -77,32 +77,18 @@ function readPixels(view: HTMLVideoElement): ImageData | null {
   return drawing.getImageData(0, 0, canvas.width, canvas.height)
 }
 
-/**
- * The camera of one scanner and the frames read from it: what it is waiting for, the problem it shows, the cameras
- * the machine has and the one in use. The stream stops after the first scan; in the continuous mode it stops only
- * when the scanner unmounts. Choosing another camera restarts the stream with it and keeps the choice for the
- * scanners that open later in the session.
- */
-export function useQrScanner(
+/** Reads the frame on the video once: it reports the first code, or each new one in the continuous mode. */
+function createFrameReader(
   video: Readonly<ShallowRef<HTMLVideoElement | null>>,
   source: QrScannerSource,
   emit: QrScannerEvents,
-) {
-  const status = ref<'waiting' | 'scanning' | 'failed'>('waiting')
-  const problem = ref('')
-  const cameras = ref<CameraChoice[]>([])
-  const cameraId = ref('')
-  let stream: MediaStream | undefined
-  let timer: ReturnType<typeof setInterval> | undefined
-  let isDisposed = false
-  const isGone = (): boolean => isDisposed
-  let cancelOpening: (() => void) | undefined
-  let startCount = 0
+  problem: Ref<string>,
+  stop: () => void,
+): () => void {
   let rejected = ''
   let lastText = ''
   let lastAt = 0
-
-  function readFrame(): void {
+  return () => {
     const view = video.value
     if (view === null || view.videoWidth === 0) return
     const pixels = readPixels(view)
@@ -129,6 +115,30 @@ export function useQrScanner(
     stop()
     emit('scanned', found)
   }
+}
+
+/**
+ * The camera of one scanner and the frames read from it: what it is waiting for, the problem it shows, the cameras
+ * the machine has and the one in use. The stream stops after the first scan; in the continuous mode it stops only
+ * when the scanner unmounts. Choosing another camera restarts the stream with it and keeps the choice for the
+ * scanners that open later in the session.
+ */
+export function useQrScanner(
+  video: Readonly<ShallowRef<HTMLVideoElement | null>>,
+  source: QrScannerSource,
+  emit: QrScannerEvents,
+) {
+  const status = ref<'waiting' | 'scanning' | 'failed'>('waiting')
+  const problem = ref('')
+  const cameras = ref<CameraChoice[]>([])
+  const cameraId = ref('')
+  let stream: MediaStream | undefined
+  let timer: ReturnType<typeof setInterval> | undefined
+  let isDisposed = false
+  const isGone = (): boolean => isDisposed
+  let cancelOpening: (() => void) | undefined
+  let startCount = 0
+  const readFrame = createFrameReader(video, source, emit, problem, () => stop())
 
   function stop(): void {
     if (timer !== undefined) clearInterval(timer)
