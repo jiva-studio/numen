@@ -30,10 +30,11 @@ type Change struct {
 
 // Vault is what a run reads and writes of one vault.
 type Vault struct {
-	Notes  ports.Notes
-	Lookup ports.NoteLookup
-	Search ports.Search
-	Store  ports.Store
+	Notes   ports.Notes
+	Lookup  ports.NoteLookup
+	Search  ports.Search
+	Store   ports.Store
+	Records ports.Records
 }
 
 // Dependencies are the vaults the runs open, the task list of the host, the log of the runs in the

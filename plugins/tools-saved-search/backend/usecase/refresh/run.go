@@ -135,7 +135,7 @@ func (r *runner) findFileName(ctx context.Context, one job) string {
 func (r *runner) write(ctx context.Context, vault Vault, name string, record resultcache.Record) (resultcache.Record, error) {
 	r.records.Lock()
 	defer r.records.Unlock()
-	if err := writeRecord(ctx, vault.Store, name, record); err != nil {
+	if err := writeRecord(ctx, vault, name, record); err != nil {
 		return resultcache.Record{}, err
 	}
 	return record, nil
@@ -144,7 +144,7 @@ func (r *runner) write(ctx context.Context, vault Vault, name string, record res
 func (r *runner) recordProblems(ctx context.Context, one job, name string, want target, problems []resultcache.Problem) (resultcache.Record, error) {
 	r.records.Lock()
 	defer r.records.Unlock()
-	record, hasRecord, err := readRecord(ctx, one.vault.Store, name)
+	record, hasRecord, err := readRecord(ctx, one.vault, name)
 	if err != nil {
 		return resultcache.Record{}, err
 	}
@@ -157,7 +157,7 @@ func (r *runner) recordProblems(ctx context.Context, one job, name string, want 
 	if record.StaleSince == nil {
 		record.StaleSince = &now
 	}
-	if err := writeRecord(ctx, one.vault.Store, name, record); err != nil {
+	if err := writeRecord(ctx, one.vault, name, record); err != nil {
 		return resultcache.Record{}, err
 	}
 	return record, nil
@@ -180,7 +180,7 @@ func (r *runner) recordFailure(ctx context.Context, one job, name string, failur
 	}
 	r.records.Lock()
 	defer r.records.Unlock()
-	record, hasRecord, err := readRecord(ctx, one.vault.Store, name)
+	record, hasRecord, err := readRecord(ctx, one.vault, name)
 	if err != nil {
 		return resultcache.Record{}
 	}
@@ -192,18 +192,18 @@ func (r *runner) recordFailure(ctx context.Context, one job, name string, failur
 	if record.StaleSince == nil {
 		record.StaleSince = &now
 	}
-	if err := writeRecord(ctx, one.vault.Store, name, record); err != nil {
+	if err := writeRecord(ctx, one.vault, name, record); err != nil {
 		return resultcache.Record{}
 	}
 	return record
 }
 
-func writeRecord(ctx context.Context, store ports.Store, name string, record resultcache.Record) error {
-	raw, err := resultcache.Encode(record)
+func writeRecord(ctx context.Context, vault Vault, name string, record resultcache.Record) error {
+	raw, err := vault.Records.Encode(record)
 	if err != nil {
 		return err
 	}
-	return store.Write(ctx, name, raw)
+	return vault.Store.Write(ctx, name, raw)
 }
 
 func newEmptyRecord(notePath string) resultcache.Record {

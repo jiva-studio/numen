@@ -22,6 +22,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/api"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/domain/resultcache"
+	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/internal/adapter/recordjson"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/internal/adapter/settings"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/service"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/usecase/refresh"
@@ -130,7 +131,7 @@ func newFixture(t *testing.T, refreshMinutes int) *fixture {
 	}
 	f.app = service.NewAppOver(service.Hosts{
 		Open: func(id domain.VaultID) refresh.Vault {
-			return refresh.Vault{Notes: vault.With(id), Lookup: vault.With(id), Search: f.search, Store: vault.Store().With(id)}
+			return refresh.Vault{Notes: vault.With(id), Lookup: vault.With(id), Search: f.search, Store: vault.Store().With(id), Records: recordjson.Codec{}}
 		},
 		Window: vault, Tasks: f.queue,
 	}, current, fake)
@@ -170,7 +171,7 @@ func (f *fixture) readRecord(t *testing.T, noteID string) resultcache.Record {
 	if err != nil {
 		t.Fatalf("read the cache of %s: %v", noteID, err)
 	}
-	record, ok := resultcache.Decode(raw)
+	record, ok := recordjson.Codec{}.Decode(raw)
 	if !ok {
 		t.Fatalf("the cache of %s does not decode: %s", noteID, raw)
 	}
