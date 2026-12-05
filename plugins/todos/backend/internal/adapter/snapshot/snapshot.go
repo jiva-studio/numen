@@ -22,7 +22,7 @@ var errNone = errors.New("snapshot: none kept")
 
 // Store is the snapshot of the index in one file of the cache directory.
 type Store struct {
-	cache *cache.Cache[ports.Snapshot]
+	cache *cache.Cache[record]
 }
 
 // New returns a store that writes to the directory dir, or to the cache directory of the plugin
@@ -32,23 +32,23 @@ func New(dir string) *Store {
 	if dir != "" {
 		options = append(options, cache.WithDir(dir))
 	}
-	return &Store{cache: cache.New[ports.Snapshot](name, options...)}
+	return &Store{cache: cache.New[record](name, options...)}
 }
 
 // Load returns the kept snapshot; a missing or unreadable file is no snapshot.
 func (s *Store) Load(ctx context.Context) (ports.Snapshot, bool) {
-	value, isFound, err := s.cache.Get(ctx, key, func(context.Context) (ports.Snapshot, error) {
-		return ports.Snapshot{}, errNone
+	value, isFound, err := s.cache.Get(ctx, key, func(context.Context) (record, error) {
+		return record{}, errNone
 	})
 	if err != nil || !isFound {
 		return ports.Snapshot{}, false
 	}
-	return value, true
+	return buildSnapshot(value), true
 }
 
 // Save replaces the kept snapshot.
 func (s *Store) Save(snapshot ports.Snapshot) error {
-	s.cache.Put(key, snapshot)
+	s.cache.Put(key, buildRecord(snapshot))
 	return nil
 }
 
