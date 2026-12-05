@@ -224,27 +224,36 @@ function onRunAction(key: string): void {
 }
 
 .plugin-detail__readme :deep(.prose :where(h1, h2)) {
-  margin-block: 1.25em 0.5em;
+  margin-block: 1rem var(--settings-near);
   font-size: var(--numen-title-size);
   line-height: var(--numen-line-height);
 }
 
 .plugin-detail__readme :deep(.prose :where(h3, h4, h5, h6)) {
-  margin-block: 1em 0.375em;
+  margin-block: 0.75rem var(--settings-near);
   font-size: var(--numen-font-size);
   line-height: var(--numen-line-height);
 }
 
 .plugin-detail__readme :deep(.prose :where(p, ul, ol, pre, blockquote, table)) {
-  margin-block: 0.5em;
+  margin-block: var(--settings-near);
+}
+
+.plugin-detail__readme :deep(.prose :where(ul, ol)) {
+  padding-inline-start: 1.25rem;
 }
 
 .plugin-detail__readme :deep(.prose :where(li)) {
   margin-block: 0.125em;
+  padding-inline-start: 0;
 }
 
 .plugin-detail__readme :deep(.prose :where(code, pre code)) {
   font-size: var(--numen-text-1);
+}
+
+.plugin-detail__readme :deep(.prose :where(:not(pre) > code)) {
+  padding: 0.125rem 0.25rem;
 }
 
 .plugin-detail__readme :deep(.prose :where(strong, b)) {
