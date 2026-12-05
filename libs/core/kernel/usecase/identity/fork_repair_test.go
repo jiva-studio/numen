@@ -39,7 +39,7 @@ func TestGetIdentity_UpdatesTheRecordKeysOfADiscardedForkToTheWinningFork(t *tes
 		t.Fatal(err)
 	}
 	healthy := device.deps
-	device.deps = identity.NewDeps(failingRecordWrite{device.keys}, fakeNames{name: "Laptop"}, clock).WithChains(device.chains)
+	device.deps = identity.NewDeps(failingRecordWrite{device.keys}, fakeNames{name: "Laptop"}, clock, testsupport.GetMachineEntropy()).WithChains(device.chains)
 	if err := adoptChain(t.Context(), device.stored(), winner.Bytes()); !errors.Is(err, errDiskFull) {
 		t.Fatalf("AdoptChain() of the winning fork = %v, want the injected record write failure", err)
 	}

@@ -162,7 +162,7 @@ func TestOpenIdentityUseCases_RestoresTheAccountFromTwoSheetsOfTheInstallation(t
 		t.Fatal(err)
 	}
 	saver := &kitSaver{}
-	save := identity.NewSaveRecoveryKit(identity.NewDeps(keys, names{}, clock).WithProgress(res.Stores.Progress).WithChains(res.Stores.Chains), saver)
+	save := identity.NewSaveRecoveryKit(identity.NewDeps(keys, names{}, clock, testsupport.GetMachineEntropy()).WithProgress(res.Stores.Progress).WithChains(res.Stores.Chains), saver)
 	if _, err := save.Execute(t.Context(), words, nil); err != nil {
 		t.Fatal(err)
 	}

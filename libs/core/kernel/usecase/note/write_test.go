@@ -201,7 +201,7 @@ func TestAWriteUsesThePortsItIsGiven(t *testing.T) {
 			}
 			updated++
 			return nil
-		}, testsupport.NewClock(),
+		}, testsupport.NewClock(), testsupport.NewEntropy(),
 		func() (func(), error) {
 			isAdmitted = true
 			return func() { isAdmitted = false }, nil
@@ -243,7 +243,7 @@ func TestAWriteWhoseObserverCannotBeNotifiedIsRefused(t *testing.T) {
 
 func TestWriteReturnsTheAdmissionErrorBeforeOpeningTheVault(t *testing.T) {
 	errBusy := errors.New("the vault is temporarily read-only")
-	write := note.NewWrite(nil, nil, nil, nil, func() (func(), error) {
+	write := note.NewWrite(nil, nil, nil, nil, nil, func() (func(), error) {
 		return nil, errBusy
 	})
 	_, err := write.Execute(t.Context(), domain.Vault{}, "Note.md", "updated", domain.FileStat{})

@@ -246,7 +246,7 @@ func TestAddLinksCanceledAfterTheFirstNoteSendsOneFileWriteNotification(t *testi
 	}, diskHooks{
 		onWrite: func(domain.VaultID) { writeCount++ },
 		addLinks: note.NewAddLinks(note.NewEditLinks(
-			vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, cancelAfterIndex, testsupport.NewClock())),
+			vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, cancelAfterIndex, testsupport.NewClock(), testsupport.NewEntropy())),
 	})
 	estuary := domain.Link{Target: domain.Address{Scheme: domain.SchemeName, Value: "Estuary"}, Role: domain.RoleRef}
 
@@ -271,7 +271,7 @@ func TestAddLinksCanceledBeforeAnyWriteDoesNotNotify(t *testing.T) {
 	access, _ := diskVault(t, map[string]string{"Danube.md": "# Danube\n"}, diskHooks{
 		onWrite: func(domain.VaultID) { writeCount++ },
 		addLinks: note.NewAddLinks(note.NewEditLinks(
-			vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, nil, testsupport.NewClock())),
+			vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, nil, testsupport.NewClock(), testsupport.NewEntropy())),
 	})
 	estuary := domain.Link{Target: domain.Address{Scheme: domain.SchemeName, Value: "Estuary"}, Role: domain.RoleRef}
 

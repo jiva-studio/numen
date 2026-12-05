@@ -52,7 +52,7 @@ type storedDevice struct {
 
 func newStoredDevice(name string, clock *testsupport.ManualClock) *storedDevice {
 	keys, chains := newFakeKeyStore(), &fakeChainStore{}
-	deps := identity.NewDeps(keys, fakeNames{name: name}, clock).WithChains(chains)
+	deps := identity.NewDeps(keys, fakeNames{name: name}, clock, testsupport.GetMachineEntropy()).WithChains(chains)
 	return &storedDevice{keys: keys, chains: chains, deps: deps}
 }
 

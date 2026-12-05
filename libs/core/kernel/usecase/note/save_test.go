@@ -23,7 +23,7 @@ import (
 )
 
 func (c changeFixture) newWrite() note.Write {
-	return note.NewWrite(vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.index, testsupport.NewClock(), nil)
+	return note.NewWrite(vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.index, testsupport.NewClock(), testsupport.NewEntropy(), nil)
 }
 
 func (c changeFixture) openNote(t *testing.T, path string) *edit.Baseline {
@@ -331,7 +331,7 @@ func TestALinkSavedWhileASaveIsReadingSurvivesIt(t *testing.T) {
 		}},
 		vaultwriter.VaultWriters{Locks: locks},
 		c.index,
-		testsupport.NewClock(),
+		testsupport.NewClock(), testsupport.NewEntropy(),
 	)
 
 	saveAsking := make(chan struct{})
@@ -346,7 +346,7 @@ func TestALinkSavedWhileASaveIsReadingSurvivesIt(t *testing.T) {
 		}},
 		watchedWriters{inner: vaultwriter.VaultWriters{Locks: locks}, hold: func() { close(saveAsking) }},
 		c.index,
-		testsupport.NewClock(),
+		testsupport.NewClock(), testsupport.NewEntropy(),
 		nil,
 	)
 
@@ -442,7 +442,7 @@ func TestALinkMendedWhileASaveIsReadingSurvivesIt(t *testing.T) {
 		}},
 		watchedWriters{inner: vaultwriter.VaultWriters{Locks: locks}, hold: func() { close(saveAsking) }},
 		c.index,
-		testsupport.NewClock(),
+		testsupport.NewClock(), testsupport.NewEntropy(),
 		nil,
 	)
 
@@ -726,7 +726,7 @@ func TestSaveReportsAnIndexThatDidNotFollow(t *testing.T) {
 	c := openChangeFixture(t, map[string]string{"Entropy.md": "# Entropy\n"})
 	writing := note.NewWrite(
 		vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()},
-		func(context.Context, domain.Vault, []string) error { return errDiskGone }, testsupport.NewClock(), nil,
+		func(context.Context, domain.Vault, []string) error { return errDiskGone }, testsupport.NewClock(), testsupport.NewEntropy(), nil,
 	)
 
 	saved, err := writing.Save(t.Context(), c.vault, "Entropy.md", "# Entropy\n\nMine.\n", nil)

@@ -61,7 +61,7 @@ func TestGetIdentity_ReturnsTheNewerChainWhenTheRepairedRecordDoesNotWrite(t *te
 		t.Fatal(err)
 	}
 	healthy := device.deps
-	device.deps = identity.NewDeps(failingRecordWrite{device.keys}, fakeNames{name: "Laptop"}, clock).WithChains(device.chains)
+	device.deps = identity.NewDeps(failingRecordWrite{device.keys}, fakeNames{name: "Laptop"}, clock, testsupport.GetMachineEntropy()).WithChains(device.chains)
 
 	loaded, err := device.get().Execute(t.Context())
 	if err != nil || loaded.KeyEpoch != rotated.GetKeyHistory().Epoch() {

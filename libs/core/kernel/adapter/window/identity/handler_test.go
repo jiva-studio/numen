@@ -73,7 +73,7 @@ func newHandlerWith(keys *keyStore, saver identity.KitSaver) *windowidentity.Han
 }
 
 func newHandlerOf(keys *keyStore, saver identity.KitSaver, clock *testsupport.ManualClock) *windowidentity.Handler {
-	deps := identity.NewDeps(keys, names{}, clock).WithChains(&chainFile{})
+	deps := identity.NewDeps(keys, names{}, clock, testsupport.GetMachineEntropy()).WithChains(&chainFile{})
 	return windowidentity.NewHandler(windowidentity.UseCases{
 		Identity: windowidentity.IdentityUseCases{
 			Get:           identity.NewGetIdentity(deps),

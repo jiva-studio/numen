@@ -42,7 +42,7 @@ func newRestoreKit(tb testing.TB, name string) restoreKit {
 	tb.Helper()
 	keys := newFakeKeyStore()
 	clock := testsupport.NewClockAt(getNow())
-	deps := identity.NewDeps(keys, fakeNames{name: name}, clock).WithChains(&fakeChainStore{})
+	deps := identity.NewDeps(keys, fakeNames{name: name}, clock, testsupport.GetMachineEntropy()).WithChains(&fakeChainStore{})
 	saver := &fakeKitSaver{}
 	return restoreKit{
 		deps: deps, keys: keys, clock: clock, saver: saver,
@@ -585,7 +585,7 @@ func TestGetPendingRestore_ReadsTheRestoreBackAfterTheAppStartedAgain(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	restarted := identity.NewDeps(k.keys, fakeNames{name: "Phone"}, k.clock).WithChains(&fakeChainStore{})
+	restarted := identity.NewDeps(k.keys, fakeNames{name: "Phone"}, k.clock, testsupport.GetMachineEntropy()).WithChains(&fakeChainStore{})
 
 	after, err := identity.NewGetPendingRestore(restarted).Execute(t.Context())
 	if err != nil {

@@ -160,7 +160,7 @@ func TestMovingANoteDuringARefreshKeepsItsTextVersions(t *testing.T) {
 	const to = "Lectures/Heat.md"
 	move := note.NewMove(note.MoveDeps{
 		Readers: s.wiring.Readers, Writers: s.wiring.Writers, Links: s.db.NoteQueries(), Names: s.db.NoteQueries(),
-		Sources: sourcesMovedDuringRefresh{SourceRepository: s.db.Sources(), scene: s, t: t}, Now: s.wiring.Clock,
+		Sources: sourcesMovedDuringRefresh{SourceRepository: s.db.Sources(), scene: s, t: t}, Now: s.wiring.Clock, Entropy: testsupport.NewEntropy(),
 	})
 
 	if _, _, err := note.NewMoveFile(move, s.db.Sources(), nil).Execute(t.Context(), s.v, entropyTalk, to); err != nil {
@@ -177,7 +177,7 @@ func TestRenamingANoteDuringARefreshKeepsItsTextVersions(t *testing.T) {
 	const to = "Talks/Heat.md"
 	move := note.NewMove(note.MoveDeps{
 		Readers: s.wiring.Readers, Writers: s.wiring.Writers, Links: s.db.NoteQueries(), Names: s.db.NoteQueries(),
-		Sources: sourcesMovedDuringRefresh{SourceRepository: s.db.Sources(), scene: s, t: t}, Now: s.wiring.Clock,
+		Sources: sourcesMovedDuringRefresh{SourceRepository: s.db.Sources(), scene: s, t: t}, Now: s.wiring.Clock, Entropy: testsupport.NewEntropy(),
 	})
 
 	if _, err := move.Execute(t.Context(), s.v, entropyTalk, to); err != nil {
