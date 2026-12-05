@@ -78,14 +78,7 @@ func TestE5TokensMatchHuggingFace(t *testing.T) {
 	if sum := sha256.Sum256(raw); hex.EncodeToString(sum[:]) != fixture.SHA256 {
 		t.Fatalf("%s is not the file the reference was recorded from (sha256 %s)", path, fixture.SHA256)
 	}
-	profiles, err := model.GetShippedProfiles()
-	if err != nil {
-		t.Fatal(err)
-	}
-	profile, err := profiles.GetLocal(fixture.Repo)
-	if err != nil {
-		t.Fatal(err)
-	}
+	profile := getShippedProfile(t, fixture.Repo)
 	handling := profile.GetHandling()
 	encoder := loadTestTokenizer(t, path)
 	e := &Embedder{encoder: encoder, identity: model.ModelInfo{MaxTokens: profile.GetTokens()}}
@@ -150,13 +143,7 @@ func TestAnOpenWhoseTokenizerIsNotTheKindOfItsProfileFails(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "model.onnx"), []byte("not a model"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	profiles, err := model.ReadProfiles([]byte(
-		`{"id":"owner/mismatch","dims":8,"maxTokens":8,"pooling":"mean","onnxFile":"onnx/model.onnx","tokenizer":"unigram"}`,
-	))
-	if err != nil {
-		t.Fatal(err)
-	}
-	info, local := model.NewConfig(profiles[0])
+	info, local := model.NewConfig(model.Profile{ID: "owner/mismatch", Dimensions: 8, MaxTokens: 8, Pooling: model.PoolMean, OnnxFile: "onnx/model.onnx", Tokenizer: model.TokenizerUnigram})
 	local.Dir = dir
 
 	emb, err := Open(t.Context(), onnx.NewLibrary(), info, local, Fetch{}, hosttest.NewQueue().EnqueueWork)

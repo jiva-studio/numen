@@ -41,6 +41,13 @@ PLUGINS  := plugins
 PLUGIN_DIRS := $(patsubst %/manifest.json,%,$(wildcard $(PLUGINS)/*/manifest.json))
 TESTS    := tests
 
+# Folder sharing of Numen Sync is in a plugin build only with NUMEN_SHARING=1: plugins_index writes the entries of
+# plugins/tools-sync/sharing.json into its manifest, the frontend keeps the sharing code and the backend is built with
+# the tag numen_sharing. The end-to-end and acceptance builds (plugins_build_debug) turn it on.
+NUMEN_SHARING ?=
+export NUMEN_SHARING
+PLUGIN_GO_TAGS = $(if $(filter 1,$(NUMEN_SHARING)),numen_sharing)
+
 INSTALL  ?= npm install
 
 # The race detector runs in CI only: it makes the Go tests 3 to 4 times slower. CI passes GO_RACE=1.
@@ -122,20 +129,22 @@ plugins: plugins_build ## build every plugin
 # from them reads it.
 .PHONY: plugins_index
 plugins_index: ## write plugins/plugins-index.json from the manifest of every plugin
+	node $(PLUGIN_INDEX)/sharing.mjs
 	node $(PLUGIN_INDEX)/build.mjs
 
 .PHONY: plugins_index_test
 plugins_index_test: ## test the plugin index build
-	node --test $(PLUGIN_INDEX)/build.test.mjs $(PLUGIN_BUNDLE)/select.test.mjs
+	node --test $(PLUGIN_INDEX)/build.test.mjs $(PLUGIN_INDEX)/sharing.test.mjs $(PLUGIN_BUNDLE)/select.test.mjs
 
 .PHONY: plugins_build
 plugins_build: lib_ui_components_build plugins_index ## build every plugin, $(PLUGIN_BUILD_JOBS) at a time
-	$(MAKE) -j $(PLUGIN_BUILD_JOBS) $(OUTPUT_SYNC) $(PLUGIN_BUILD_TARGETS)
+	$(if $(PLUGIN_GO_TAGS),GOFLAGS=-tags=$(PLUGIN_GO_TAGS)) $(MAKE) -j $(PLUGIN_BUILD_JOBS) $(OUTPUT_SYNC) $(PLUGIN_BUILD_TARGETS)
 
 # The plugins the end-to-end and acceptance runs start on mock engines: they hold the mock path of the numen_debug tag.
 .PHONY: plugins_build_debug
-plugins_build_debug: lib_ui_components_build plugins_index ## build every plugin with the numen_debug tag
-	GOFLAGS=-tags=numen_debug $(MAKE) -j $(PLUGIN_BUILD_JOBS) $(OUTPUT_SYNC) $(PLUGIN_BUILD_TARGETS)
+plugins_build_debug: NUMEN_SHARING = 1
+plugins_build_debug: lib_ui_components_build plugins_index ## build every plugin with the numen_debug tag and folder sharing
+	GOFLAGS=-tags=numen_debug,$(PLUGIN_GO_TAGS) $(MAKE) -j $(PLUGIN_BUILD_JOBS) $(OUTPUT_SYNC) $(PLUGIN_BUILD_TARGETS)
 
 PLUGIN_BUILD_TARGETS := $(addprefix plugins_build/,$(PLUGIN_DIRS))
 .PHONY: $(PLUGIN_BUILD_TARGETS)

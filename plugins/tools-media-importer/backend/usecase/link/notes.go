@@ -23,14 +23,15 @@ type Notes struct {
 	clock      Clock
 	getFetcher func() ports.Fetcher
 	work       *Background
+	pages      PlayerPages
 }
 
-// NewNotes returns the link notes of the host. fetcher names a note after the title of its page; Close of
-// work ends a title fetch that runs.
-func NewNotes(h Host, work *Background, fetcher func() ports.Fetcher) *Notes {
+// NewNotes returns the link notes of the host. fetcher names a note after the title of its page, and pages
+// renders the page of a video link; Close of work ends a title fetch that runs.
+func NewNotes(h Host, work *Background, fetcher func() ports.Fetcher, pages PlayerPages) *Notes {
 	return &Notes{
 		pluginID: h.PluginID, getVault: h.GetVault, getStore: h.Store, entropy: h.Entropy, clock: h.Clock,
-		getFetcher: fetcher, work: work,
+		getFetcher: fetcher, work: work, pages: pages,
 	}
 }
 
@@ -77,7 +78,7 @@ func (n *Notes) createNoteAs(ctx context.Context, vault domain.VaultID, folder s
 	target, store := n.getVault(vault), n.getStore(vault)
 	path := pathpkg.Join(folder, name+domain.NoteExtension)
 	key := getKey(parsed)
-	if page, ok, err := writePage(ctx, store.Writer, key, parsed); err != nil {
+	if page, ok, err := writePage(ctx, n.pages, store.Writer, key, parsed); err != nil {
 		return Link{}, err
 	} else if ok {
 		// gomutants:disable-next-line BRANCH_IF reason="SetScalar on a valid frontmatter key of a new document cannot fail"

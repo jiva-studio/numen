@@ -62,13 +62,13 @@ type Request struct {
 // store and reported to texts, each written in a turn of queue. report receives the failures of the
 // background work.
 func NewWriter(
-	getVault func(domain.VaultID) Files, texts func(domain.VaultID) host.TextVersions, store func(domain.VaultID) host.StoreWriter, queue host.Queue, workers *pdf.Workers,
+	getVault func(domain.VaultID) Files, texts func(domain.VaultID) host.TextVersions, store func(domain.VaultID) host.StoreWriter, queue host.Queue, engine Engine,
 	report func(what string, err error),
 ) *Writer {
 	return &Writer{
 		getVault: getVault, getTexts: texts, store: store, queue: queue, report: report,
 		wg: sync.WaitGroup{}, mu: sync.Mutex{}, isClosed: false,
-		running: map[string]context.CancelFunc{}, layers: newLayerReader(workers),
+		running: map[string]context.CancelFunc{}, layers: newLayerReader(engine),
 	}
 }
 
