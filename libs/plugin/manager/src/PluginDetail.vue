@@ -62,7 +62,7 @@ const path = computed(() => [
 ])
 const hasConnections = computed(() => hasConnectionSettings(props.plugin.info))
 const contributions = computed(() => props.plugin.info?.contributions ?? [])
-const readmeText = computed(() => getReadmeText(props.readme))
+const readmeText = computed(() => getReadmeText(props.readme?.text ?? ''))
 const hasSettingsTab = computed(() => props.hasSettings || hasConnections.value)
 const tabs = computed(() =>
   getPluginTabs({
@@ -164,7 +164,7 @@ function onRunAction(key: string): void {
       <slot v-if="isContributed" name="tab" :id="activeTab" />
 
       <div v-if="activeTab === 'about' && readmeText" class="settings-card plugin-detail__readme">
-        <Prose :text="readmeText" />
+        <Prose :text="readmeText" :file-root="props.readme?.fileRoot" />
       </div>
       <p v-else-if="activeTab === 'about'" class="plugin-detail__nothing">
         {{ props.plugin.description }}
@@ -214,7 +214,6 @@ function onRunAction(key: string): void {
 }
 
 .plugin-detail__readme :deep(.prose) {
-  max-inline-size: 36rem;
   font-size: var(--numen-font-size);
   line-height: var(--numen-line-height);
 }
