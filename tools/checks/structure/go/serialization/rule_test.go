@@ -1,6 +1,7 @@
 package serialization
 
 import (
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -10,25 +11,40 @@ import (
 	"strings"
 )
 
-func getSerializationImports() map[string]bool {
-	return map[string]bool{
-		"encoding/json":              true,
-		"encoding/xml":               true,
-		"gopkg.in/yaml.v3":           true,
-		"github.com/BurntSushi/toml": true,
-		"google.golang.org/protobuf": true,
+func isSerializationImport(path string) bool {
+	for _, format := range []string{"encoding/json", "encoding/xml", "gopkg.in/yaml", "github.com/BurntSushi/toml", "github.com/pelletier/go-toml", "google.golang.org/protobuf"} {
+		if path == format || strings.HasPrefix(path, format+"/") || strings.HasPrefix(path, format+".") {
+			return true
+		}
 	}
+	return false
 }
 
 func listSerializationTags() []string {
 	return []string{"json:", "yaml:", "sql:", "db:", "xml:", "protobuf:"}
 }
 
-// layerRoot is a folder of an inner layer; the domain of the core may import a format package and carries no
-// format tag.
-type layerRoot struct {
-	dir             string
-	isImportAllowed bool
+func listLayerRoots(repo string) ([]string, error) {
+	var roots []string
+	for _, pattern := range []string{
+		"libs/core/kernel/domain",
+		"libs/core/kernel/port",
+		"libs/core/kernel/usecase",
+		"libs/shared/note/domain",
+		"plugins/*/backend/domain",
+		"plugins/*/backend/ports",
+		"plugins/*/backend/usecase",
+	} {
+		found, err := filepath.Glob(filepath.Join(repo, pattern))
+		if err != nil {
+			return nil, err
+		}
+		roots = append(roots, found...)
+	}
+	if len(roots) == 0 {
+		return nil, fmt.Errorf("no inner layer under %s: a rule checked against nothing", repo)
+	}
+	return roots, nil
 }
 
 func getImportFindings(path string, file *ast.File) []string {
@@ -38,7 +54,7 @@ func getImportFindings(path string, file *ast.File) []string {
 		if err != nil {
 			continue
 		}
-		if getSerializationImports()[to] || strings.HasPrefix(to, "google.golang.org/protobuf/") {
+		if isSerializationImport(to) {
 			wrong = append(wrong, path+" imports "+to+": inner layers do not parse wire or storage formats")
 		}
 	}
@@ -75,11 +91,11 @@ func getTagFindings(path string, file *ast.File) []string {
 	return wrong
 }
 
-func findSerialization(roots []layerRoot) ([]string, int, error) {
+func findSerialization(roots []string) ([]string, int, error) {
 	var wrong []string
 	read := 0
 	for _, root := range roots {
-		err := filepath.WalkDir(root.dir, func(path string, entry fs.DirEntry, err error) error {
+		err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 			if err != nil || entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
 				return err
 			}
@@ -88,9 +104,7 @@ func findSerialization(roots []layerRoot) ([]string, int, error) {
 				return err
 			}
 			read++
-			if !root.isImportAllowed {
-				wrong = append(wrong, getImportFindings(path, file)...)
-			}
+			wrong = append(wrong, getImportFindings(path, file)...)
 			wrong = append(wrong, getTagFindings(path, file)...)
 			return nil
 		})
