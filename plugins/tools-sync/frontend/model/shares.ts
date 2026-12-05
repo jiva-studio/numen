@@ -6,8 +6,7 @@ import type {
   ReceivedState,
   SharedFolder,
 } from '../api/shares'
-import { folderSharesClient, shareInboxClient } from '../api/wire'
-import { WORDS as words } from '../words'
+import { SHARING_WORDS, WORDS } from '../words'
 import { getShortFingerprint } from '../lib/fingerprint'
 import { createPoller } from './polling'
 import { getFailureCode } from '../api/subscription'
@@ -37,9 +36,9 @@ export interface GivenRow {
 }
 
 const RECEIVED_LABELS: Record<ReceivedState, string> = {
-  receiving: words.receiving,
-  ready: words.receivedReady,
-  ended: words.receivedEnded,
+  receiving: SHARING_WORDS.receiving,
+  ready: SHARING_WORDS.receivedReady,
+  ended: SHARING_WORDS.receivedEnded,
 }
 
 const RECEIVED_TONES: Record<ReceivedState, ReceivedRow['tone']> = {
@@ -64,7 +63,7 @@ const getGivenRow = (share: SharedFolder): GivenRow => ({
     .filter((one) => one.state === 'active')
     .map((one) => ({
       fingerprint: one.fingerprint,
-      name: words.deviceLabel(one.label, getShortFingerprint(one.fingerprint)),
+      name: SHARING_WORDS.deviceLabel(one.label, getShortFingerprint(one.fingerprint)),
     })),
 })
 
@@ -75,21 +74,22 @@ export interface LoadFailure {
 
 const getLoadFailure = (failure: unknown): LoadFailure => {
   if (getFailureCode(failure) === REQUIREMENT_UNMET) {
-    return { kind: 'noIdentity', text: words.noIdentity }
+    return { kind: 'noIdentity', text: WORDS.noIdentity }
   }
-  if (isServerAway(failure)) return { kind: 'unreachable', text: words.sharedServerUnreachable }
+  if (isServerAway(failure))
+    return { kind: 'unreachable', text: SHARING_WORDS.sharedServerUnreachable }
   return { kind: 'other', text: getErrorMessage(failure) }
 }
 
 export interface SharesViewOptions {
-  readonly given?: FolderSharesClient | undefined
-  readonly received?: ReceivedSharesClient | undefined
+  readonly given: FolderSharesClient
+  readonly received: ReceivedSharesClient
   readonly refreshMs?: number
 }
 
 /** What the page "Shared folders" holds: the folders this identity shares with their devices, and the folders shared with it. */
-export function createSharesView(options: SharesViewOptions = {}) {
-  const { given = folderSharesClient, received = shareInboxClient } = options
+export function createSharesView(options: SharesViewOptions) {
+  const { given, received } = options
   const gives = ref<readonly GivenRow[]>([])
   const receives = ref<readonly ReceivedRow[]>([])
   const error = ref('')
@@ -100,7 +100,9 @@ export function createSharesView(options: SharesViewOptions = {}) {
   if (getCurrentScope() !== undefined) onScopeDispose(poller.stop)
 
   function fail(failure: unknown): void {
-    error.value = isServerAway(failure) ? words.sharedServerUnreachable : getErrorMessage(failure)
+    error.value = isServerAway(failure)
+      ? SHARING_WORDS.sharedServerUnreachable
+      : getErrorMessage(failure)
   }
 
   async function load(): Promise<void> {

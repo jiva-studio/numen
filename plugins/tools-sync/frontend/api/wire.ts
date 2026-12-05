@@ -10,8 +10,12 @@ import { createVaultsClient, SERVICE } from './vaults'
 
 export const vaultsClient = createVaultsClient(createApi(SERVICE))
 export const subscriptionClient = createSubscriptionClient(createApi(SERVICE))
-export const folderSharesClient = createFolderSharesClient(createApi(SERVICE))
-export const shareInboxClient = createReceivedSharesClient(createApi(SERVICE))
-export const shareInvitationClient = createShareInvitationClient(createApi(SERVICE))
-export const acceptInvitationClient = createAcceptInvitationClient(createApi(SERVICE))
 export const accountClient = createAccountClient(createApi(SERVICE))
+
+/** The clients of folder sharing; only a build with sharing calls this. */
+export const createSharingClients = () => ({
+  folderShares: createFolderSharesClient(createApi(SERVICE)),
+  shareInbox: createReceivedSharesClient(createApi(SERVICE)),
+  shareInvitation: createShareInvitationClient(createApi(SERVICE)),
+  acceptInvitation: createAcceptInvitationClient(createApi(SERVICE)),
+})

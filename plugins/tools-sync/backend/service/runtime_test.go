@@ -27,7 +27,10 @@ func TestRuntimeStart_ReturnsTheLoopsByName(t *testing.T) {
 	_, loops := r.start(t.Context(), "http://sync.example.test")
 
 	got := slices.Sorted(maps.Keys(loops))
-	want := []string{"chain", "downloads", "lifecycle", "link", "restore", "rotate", "share-invite", "sign-in", "sync", "watch"}
+	want := []string{"chain", "downloads", "lifecycle", "link", "restore", "rotate", "sign-in", "sync", "watch"}
+	if isSharingBuilt {
+		want = slices.Sorted(slices.Values(append(want, "share-invite")))
+	}
 	if !slices.Equal(got, want) {
 		t.Errorf("loops = %v, want %v", got, want)
 	}

@@ -8,6 +8,7 @@
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { fromJson } from '@bufbuild/protobuf'
 import {
@@ -161,3 +162,59 @@ export const readPluginManifests = (pluginsDir = PLUGINS_DIR) =>
     const file = join(pluginsDir, name, MANIFEST_FILE)
     return { name, file, ...readManifestFile(file) }
   })
+
+/**
+ * The file of a plugin that holds the manifest entries of folder sharing. A build adds them to
+ * manifest.json only with NUMEN_SHARING=1 (`tools/build-plugin-index/sharing.mjs`).
+ */
+const SHARING_FILE = 'sharing.json'
+
+const listSharingLists = (document, sharing) => [
+  ...Object.keys(sharing)
+    .filter((key) => key !== 'contributes')
+    .map((key) => [document, key, sharing[key]]),
+  ...Object.keys(sharing.contributes ?? {}).map((key) => [
+    document.contributes,
+    key,
+    sharing.contributes[key],
+  ]),
+]
+
+/**
+ * The manifest document with each list of `sharing` appended to the list of the same key, under
+ * `contributes` too.
+ */
+export const addSharing = (document, sharing) => {
+  const result = structuredClone(document)
+  result.contributes ??= {}
+  for (const [parent, key, entries] of listSharingLists(result, sharing)) {
+    parent[key] = [...(parent[key] ?? []), ...entries]
+  }
+  return result
+}
+
+/** The manifest document without any entry of `sharing`; a list it leaves empty is left out. */
+export const removeSharing = (document, sharing) => {
+  const result = structuredClone(document)
+  for (const [parent, key, entries] of listSharingLists(result, sharing)) {
+    if (parent?.[key] === undefined) continue
+    const kept = parent[key].filter(
+      (one) => !entries.some((entry) => isDeepStrictEqual(one, entry)),
+    )
+    if (kept.length > 0) parent[key] = kept
+    else delete parent[key]
+  }
+  return result
+}
+
+/** The sharing entries of the plugin in folder `dir`, or null where it has no sharing file. */
+export const readSharing = (dir) => {
+  const file = join(dir, SHARING_FILE)
+  return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null
+}
+
+/** The manifest document of the plugin in folder `dir` as a build with folder sharing has it. */
+export const readSharedDocument = (dir, document) => {
+  const sharing = readSharing(dir)
+  return sharing === null ? document : addSharing(document, sharing)
+}

@@ -7,7 +7,7 @@
 import { CloudOff, FolderOpen } from '@lucide/vue'
 import { Button, IslandCard, type MenuItem } from '@numen/ui'
 import type { DeviceRow, GivenRow, SharesView } from '../model/shares'
-import { WORDS as words } from '../words'
+import { SHARING_WORDS, WORDS } from '../words'
 import EndSyncDialog from './EndSyncDialog.vue'
 import EmptyBlock from './EmptyBlock.vue'
 import RowMenu from './RowMenu.vue'
@@ -19,6 +19,7 @@ import './settings.css'
 const props = defineProps<{ view: SharesView }>()
 
 /* --------------------------------- State ---------------------------------- */
+const words = { ...WORDS, ...SHARING_WORDS }
 const ITEMS: readonly MenuItem[] = [{ id: 'stop', text: words.stopSharing, group: 'danger' }]
 const LEAVE_ITEMS: readonly MenuItem[] = [{ id: 'leave', text: words.leaveShare, group: 'danger' }]
 

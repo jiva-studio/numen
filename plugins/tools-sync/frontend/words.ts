@@ -184,6 +184,11 @@ export const WORDS = {
   syncStarted: 'This vault is synced now.',
   syncedAlready: 'This vault is synced already.',
   syncFailed: 'This vault could not be synced. Try again in a moment.',
+  rowActions: (name: string): string => `Actions for ${name}`,
+} as const
+
+/** The words of folder sharing, which only a build with sharing holds. */
+export const SHARING_WORDS = {
   sharedFoldersTitle: 'Shared folders',
   sharedByYou: 'Shared by you',
   sharedByYouText: 'Devices with read access to your folders. They cannot change anything.',
@@ -194,7 +199,6 @@ export const WORDS = {
   noSharedText:
     'Right-click a folder in the file tree and choose Share... to give someone read-only access.',
   stopSharing: 'Stop sharing',
-  rowActions: (name: string): string => `Actions for ${name}`,
   noDevices: 'No device reads this folder yet.',
   preparingShare: 'Preparing the folder…',
   receiving: 'Getting the folder…',

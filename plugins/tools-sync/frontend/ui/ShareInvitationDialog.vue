@@ -9,13 +9,14 @@ import { Button, Dialog, Spinner } from '@numen/ui'
 import { getCodeText } from '../lib/code'
 import { getShortFingerprint } from '../lib/fingerprint'
 import type { InvitationView } from '../model/invitation'
-import { WORDS as words } from '../words'
+import { SHARING_WORDS, WORDS } from '../words'
 import SyncRow from './SyncRow.vue'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{ state: InvitationView }>()
 
 /* --------------------------------- State ---------------------------------- */
+const words = { ...WORDS, ...SHARING_WORDS }
 const folderName = computed(() => props.state.name)
 const isAsking = computed(() => props.state.request !== undefined)
 const isWaiting = computed(() => props.state.isLinkAlive && !isAsking.value)

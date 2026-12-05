@@ -19,8 +19,10 @@ func mountMethods(service *server.API, r *runtime) {
 	mountVaultMethods(service, r)
 	mountSubscriptionMethods(service, r)
 	mountAccountMethods(service, r)
-	mountShareMethods(service, r)
-	mountInviteMethods(service, r)
+	if isSharingBuilt {
+		mountShareMethods(service, r)
+		mountInviteMethods(service, r)
+	}
 	mountDownloadMethods(service, r)
 	life := func(b *Backend) *lifecyclewire.Lifecycle { return b.Lifecycle }
 	mountCall(service, r, api.MethodSuspend, life, (*lifecyclewire.Lifecycle).Suspend)

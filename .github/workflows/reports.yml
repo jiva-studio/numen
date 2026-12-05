@@ -180,7 +180,7 @@ jobs:
         run: |
           tar -cf "$RUNNER_TEMP/e2e-build.tar" \
             apps/desktop/numen-debug apps/desktop/numen-flashcards-debug \
-            plugins/plugins-index.json plugins/*/bin plugins/*/dist
+            plugins/plugins-index.json plugins/*/manifest.json plugins/*/bin plugins/*/dist
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -252,7 +252,7 @@ jobs:
         run: |
           tar -cf "$RUNNER_TEMP/e2e-build.tar" \
             apps/desktop/numen-debug.exe apps/desktop/numen-flashcards-debug.exe \
-            plugins/plugins-index.json plugins/*/bin plugins/*/dist
+            plugins/plugins-index.json plugins/*/manifest.json plugins/*/bin plugins/*/dist
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
