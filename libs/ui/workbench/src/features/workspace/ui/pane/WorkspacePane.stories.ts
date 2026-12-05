@@ -105,6 +105,7 @@ export const TabNamedByTooltip: Story = {
               : { id, title: titles[id], ...(id === BESIDE ? { mark: 'unsaved' } : {}) },
           focus: 'main',
           minimum: 220,
+          handleLabel: 'Resize panes',
           getStripEdge: () => NO_STRIP_EDGE,
           choose: fn(),
           close: fn(),

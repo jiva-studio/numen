@@ -81,11 +81,11 @@ describe('PluginDetail', () => {
     expect(wrapper.text()).toContain('Engine description text')
   })
 
-  it('renders back button and clicking it emits back', async () => {
+  it('goes back from the Settings crumb', async () => {
     const plugin = createPluginInfo('test.plugin', 'Super Engine')
     const { wrapper } = createDetail(plugin)
 
-    await wrapper.get(`button[aria-label="${words.back}"]`).trigger('click')
+    await wrapper.get('nav button').trigger('click')
     expect(wrapper.emitted('back')).toHaveLength(1)
   })
 
@@ -281,10 +281,11 @@ describe('PluginDetail', () => {
     expect(wrapper.get('[role="tab"][aria-selected="true"]').text()).toBe(words.pluginTabs.about)
   })
 
-  it('puts the back button first, above the title', () => {
+  it('puts the path first, above the title, with the Settings crumb the first button', () => {
     const { wrapper } = createDetail(createPluginInfo('test.plugin', 'Super Engine'))
     const buttons = wrapper.findAll('button')
-    expect(buttons[0]?.attributes('aria-label')).toBe(words.back)
+    expect(buttons[0]?.text()).toBe(words.settings)
+    expect(wrapper.find('button[aria-label="Back"]').exists()).toBe(false)
   })
 
   it('opens on Settings and draws the README on About without its title and comments', async () => {

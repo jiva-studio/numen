@@ -507,7 +507,7 @@ This file lists the things that exist in Numen, the word a person reads for each
 
 - Is: The screen where a person answers due cards one after another, with side panels "Source notes" and "Ask about this card".
 - Actions: "Show the answer" (space), answer 1 to 4, take back (u), leave (esc), "Back to the decks".
-- Texts: "N left", "N answered.", "Nothing left today.", "Done today" (.../review/pages/session/ui/Session.vue).
+- Texts: "N left", "N answered.", "No cards left today.", "Done today" (.../review/pages/session/ui/Session.vue).
 
 ### rating
 
@@ -642,7 +642,7 @@ This file lists the things that exist in Numen, the word a person reads for each
 
 - Is: An add-on with a manifest. It gives commands, tab kinds, settings, status views, themes, note types or models.
 - States: badge "Enabled", "Disabled", "Stopped", "Not installed".
-- Actions: "Enable", "Disable", "Retry", "Install", "Configure", "Delete data", "Details", "Back".
+- Actions: "Enable", "Disable", "Retry", "Install", "Configure", "Delete data", "Details".
 - Texts: "Search plugins…", "No plugins installed.", "No plugins found." (libs/plugin-manager/src/words.ts).
 - Not: a dependency is a program a plugin needs, not a plugin.
 

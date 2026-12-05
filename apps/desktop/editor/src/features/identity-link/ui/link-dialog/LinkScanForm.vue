@@ -5,6 +5,7 @@
  * that fails to open says why in its own frame.
  */
 import { QrScanner, type ScannerCamera } from '@numen/ui'
+import { WORDS as shared } from '@/shared/ui/words'
 import { WORDS as words } from '../../words'
 import LinkField from './LinkField.vue'
 import LinkStatus from './LinkStatus.vue'
@@ -22,6 +23,14 @@ const emit = defineEmits<{
   (e: 'update:modelValue', text: string): void
   (e: 'scanned', text: string): void
 }>()
+
+/* --------------------------------- State ---------------------------------- */
+const scannerWords = {
+  starting: shared.cameraStarting,
+  cameraName: shared.cameraName,
+  rejectedCode: words.linkRejectedCode,
+  camera: shared.cameraFailure,
+}
 </script>
 
 <template>
@@ -35,7 +44,7 @@ const emit = defineEmits<{
     <QrScanner
       v-else-if="phase === 'camera'"
       :key="attempt"
-      :rejected-message="words.linkRejectedCode"
+      :words="scannerWords"
       v-bind="camera === undefined ? {} : { camera }"
       @scanned="emit('scanned', $event)"
     />

@@ -16,6 +16,7 @@ function getWaitText(seconds: number): string {
 }
 
 export const WORDS = {
+  selectEmpty: 'No choices',
   syncingLabel: 'Syncing…',
   statusSyncing: 'Syncing',
   statusPaused: 'Paused',

@@ -70,8 +70,7 @@ const CONTRIBUTION_KINDS: Readonly<Record<PluginContributionKind, string>> = {
 /** UI copy of the plugin list and the plugin page. */
 export const PLUGIN_WORDS = {
   settings: 'Settings',
-  /** The bar at the top of a settings page. */
-  back: 'Back',
+  /** The path at the top of a settings page. */
   path: 'Path',
   /** Controls of a plugin. */
   pluginShowDetails: 'Show details',

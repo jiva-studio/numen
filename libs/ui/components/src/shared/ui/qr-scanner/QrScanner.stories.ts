@@ -7,10 +7,23 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { encode } from 'uqr'
 import QrScanner from './QrScanner.vue'
 
+const WORDS = {
+  starting: 'Starting the camera',
+  cameraName: 'Camera',
+  rejectedCode: 'This code is not accepted.',
+  camera: {
+    denied: 'The camera is not allowed.',
+    missing: 'No camera found.',
+    busy: 'The camera is used by another program.',
+    failed: 'The camera did not open.',
+  },
+}
+
 const meta = {
   title: 'QrScanner',
   component: QrScanner,
   parameters: { layout: 'centered' },
+  args: { words: WORDS },
 } satisfies Meta<typeof QrScanner>
 
 export default meta
@@ -23,7 +36,10 @@ export const WaitingForPermission: Story = {
 
 /** The person said no: the box says so and gives no button to ask again. */
 export const Denied: Story = {
-  args: { camera: () => Promise.reject(new DOMException('no', 'NotAllowedError')), onUnavailable: fn() },
+  args: {
+    camera: () => Promise.reject(new DOMException('no', 'NotAllowedError')),
+    onUnavailable: fn(),
+  },
   play: async ({ args, canvasElement }) => {
     const alert = await within(canvasElement).findByRole('alert')
     await expect(alert).toHaveTextContent('The camera is not allowed.')

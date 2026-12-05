@@ -5,7 +5,8 @@
  * deactivate this machine.
  */
 import { computed, onMounted } from 'vue'
-import { runInBackground } from '@numen/ui'
+import { BadgeCheck } from '@lucide/vue'
+import { EmptyBlock, runInBackground } from '@numen/ui'
 import { SettingsPage } from '@numen/plugin-manager'
 import { KeyFileRow } from '@/features/key-file'
 import { type InstallationLicenses, LicenseCard } from '@/features/license-settings'
@@ -45,7 +46,7 @@ function onBack(): void {
 </script>
 
 <template>
-  <SettingsPage :path="[words.settings, words.identityAndLicenses]" @back="onBack" @open="onBack">
+  <SettingsPage :path="[words.settings, words.identityAndLicenses]" @open="onBack">
     <div class="identity-page">
       <IdentitySection :identity="props.identity" />
 
@@ -65,10 +66,13 @@ function onBack(): void {
 
       <div
         v-if="page.licenses.value.length === 0 && page.views.value.length === 0"
-        class="identity-page__empty"
+        class="settings-card"
       >
-        <p class="identity-page__empty-title">{{ words.licensesEmpty }}</p>
-        <p class="identity-page__empty-detail">{{ words.licensesEmptyDetail }}</p>
+        <EmptyBlock
+          :icon="BadgeCheck"
+          :title="words.licensesEmpty"
+          :text="words.licensesEmptyDetail"
+        />
       </div>
 
       <LicenseCard
@@ -90,23 +94,5 @@ function onBack(): void {
   inline-size: 100%;
   max-inline-size: var(--settings-measure);
   margin-inline: auto;
-}
-
-.identity-page__empty {
-  padding: 1.5rem 1rem;
-  border: var(--numen-stroke) dashed var(--numen-rule);
-  border-radius: var(--numen-radius);
-  text-align: center;
-}
-
-.identity-page__empty-title {
-  margin: 0 0 0.25rem;
-  font-weight: 500;
-}
-
-.identity-page__empty-detail {
-  margin: 0;
-  color: var(--numen-hushed);
-  font-size: var(--numen-text-2);
 }
 </style>

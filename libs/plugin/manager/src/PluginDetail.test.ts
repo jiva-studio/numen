@@ -68,13 +68,19 @@ describe('PluginDetail', () => {
     expect(wrapper.text()).toContain('Takes notes.')
   })
 
-  it('goes back from the back button and from the Settings segment of the path', async () => {
+  it('goes back from the Settings crumb of the path', async () => {
     const wrapper = mountDetail()
 
-    await wrapper.get('button[aria-label="Back"]').trigger('click')
     await wrapper.get('nav button').trigger('click')
 
-    expect(wrapper.emitted('back')).toHaveLength(2)
+    expect(wrapper.emitted('back')).toHaveLength(1)
+  })
+
+  it('has no back arrow, only the crumbs of the path', () => {
+    const wrapper = mountDetail()
+
+    expect(wrapper.find('button[aria-label="Back"]').exists()).toBe(false)
+    expect(wrapper.findAll('nav button')).toHaveLength(2)
   })
 
   it('goes back from the category segment of the path', async () => {
@@ -90,15 +96,17 @@ describe('PluginDetail', () => {
 
     expect(nav.attributes('aria-label')).toBe('Path')
     expect(nav.findAll('button').map((one) => one.text())).toStrictEqual(['Settings', 'Other'])
-    expect(nav.get('[aria-current="page"]').text()).toBe('Notes')
+    const current = nav.get('[aria-current="page"]')
+    expect(current.text()).toBe('Notes')
+    expect(current.element.tagName).toBe('H1')
   })
 
-  it('puts the Enabled label and the switch in the toolbar, with no running state', () => {
-    const toolbar = mountDetail().get('.settings-toolbar')
+  it('puts the Enabled label and the switch in the heading, with no running state', () => {
+    const header = mountDetail().get('.settings-header')
 
-    expect(toolbar.text()).toContain('Enabled')
-    expect(toolbar.text()).not.toContain('Running')
-    expect(toolbar.find('[role="switch"]').exists()).toBe(true)
+    expect(header.text()).toContain('Enabled')
+    expect(header.text()).not.toContain('Running')
+    expect(header.find('[role="switch"]').exists()).toBe(true)
   })
 
   it('shows the enabled switch of an installed plugin and emits its change', () => {
