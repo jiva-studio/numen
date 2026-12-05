@@ -6,12 +6,10 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
-// PluginLister lists the plugins of the installation.
 type PluginLister interface {
 	ListPlugins() []manifest.DiscoveredPlugin
 }
 
-// AbsentRegistry holds the files that vaults list and do not hold, by the plugin that fills them.
 type AbsentRegistry interface {
 	RemoveAbsentFilesOfProviders(ctx context.Context, providers []string) error
 }
