@@ -198,7 +198,10 @@ function createFailureTeller(notify: (text: string) => void): (answer: GetResult
 }
 
 /** Opens a result at its range: a whole file at its start. */
-function openResultAt(openAt: SavedSearchTabDeps['openAt'], result: GetResultsResponse['results'][number]): void {
+function openResultAt(
+  openAt: SavedSearchTabDeps['openAt'],
+  result: GetResultsResponse['results'][number],
+): void {
   const start = result.isWholeFile ? 0 : result.start
   const end = result.isWholeFile ? 0 : result.start + result.length
   openAt(result.path, [{ start, end }])
