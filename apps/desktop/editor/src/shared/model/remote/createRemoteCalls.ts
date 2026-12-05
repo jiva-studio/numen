@@ -14,7 +14,6 @@ export interface RemoteWords<Failure> {
  * the failure is answered, with the failure as the core gave it, and `describe` words the failure where the words of
  * the store do not.
  */
-
 export interface RunSteps<Value, Failure> {
   readonly onValue?: (value: Value) => void | Promise<void>
   readonly onFailure?: (failure: Failure) => void | Promise<void>
