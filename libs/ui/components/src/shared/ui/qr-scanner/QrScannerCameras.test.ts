@@ -95,6 +95,35 @@ describe('the choice of the camera in a QR scanner', () => {
     ])
   })
 
+  it('shows the select while the video is still starting', async () => {
+    installMachine(TWO)
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockReturnValue(new Promise<void>(() => undefined))
+    await openScanner()
+    expect(getSelect()).not.toBeNull()
+  })
+
+  it('tells cameras of one name apart by their position', async () => {
+    installMachine([
+      { id: 'rgb', label: 'Integrated RGB Camera' },
+      { id: 'grey', label: 'Integrated RGB Camera' },
+      { id: 'brio', label: 'MX Brio' },
+    ])
+    await openScanner()
+    getSelect()?.click()
+    await flushPromises()
+    expect(getRows().map((row) => row.textContent?.trim())).toStrictEqual([
+      'Integrated RGB Camera',
+      'Integrated RGB Camera (2)',
+      'MX Brio',
+    ])
+  })
+
+  it('shows no select for the one nameless entry a machine lists before a camera is allowed', async () => {
+    installMachine([{ id: '', label: '' }])
+    await openScanner()
+    expect(getSelect()).toBeNull()
+  })
+
   it('shows no select when the machine has one camera', async () => {
     installMachine([TWO[0] as (typeof TWO)[number]])
     await openScanner()
@@ -162,5 +191,32 @@ describe('the choice of the camera in a QR scanner', () => {
       'The camera is used by another program.',
     )
     expect(getSelect()).not.toBeNull()
+  })
+})
+
+describe('the frames of a QR scanner whose video is slow to start', () => {
+  afterEach(() => {
+    scanner?.unmount()
+    scanner = undefined
+    Reflect.deleteProperty(navigator, 'mediaDevices')
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('reads a frame on every tick and keeps every track running', async () => {
+    vi.useFakeTimers()
+    const machine = installMachine(TWO)
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockReturnValue(new Promise<void>(() => undefined))
+    vi.spyOn(HTMLVideoElement.prototype, 'videoWidth', 'get').mockReturnValue(4)
+    const getImageData = vi.fn(() => ({ data: new Uint8ClampedArray(64 * 64 * 4), width: 64, height: 64 }))
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      drawImage: () => undefined,
+      getImageData,
+    } as unknown as CanvasRenderingContext2D)
+    scanner = mount(QrScanner, { attachTo: document.body })
+    await vi.advanceTimersByTimeAsync(10 * 125)
+    expect(getImageData.mock.calls.length).toBeGreaterThanOrEqual(10)
+    expect(machine.getUserMedia).toHaveBeenCalledOnce()
+    expect(machine.stops.get('rgb')).not.toHaveBeenCalled()
   })
 })

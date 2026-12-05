@@ -202,11 +202,16 @@ export function useQrScanner(
     stream = opened
     video.value.srcObject = opened
     cameraId.value = readStreamCamera(opened)
+    timer = setInterval(readFrame, 1000 / FRAMES_PER_SECOND)
+    runInBackground(refreshCameras(isStale), () => undefined)
     await Promise.resolve(video.value.play()).catch(() => undefined)
     if (isStale()) return
     status.value = 'scanning'
-    timer = setInterval(readFrame, 1000 / FRAMES_PER_SECOND)
-    cameras.value = await listCameras(source.words.cameraName).catch(() => cameras.value)
+  }
+
+  async function refreshCameras(isStale: () => boolean): Promise<void> {
+    const found = await listCameras(source.words.cameraName).catch(() => undefined)
+    if (found !== undefined && !isStale()) cameras.value = found
   }
 
   function choose(deviceId: string): void {
