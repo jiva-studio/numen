@@ -63,8 +63,7 @@ function onOpen(level: number): void {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  min-block-size: 3.25rem;
-  padding-inline: var(--settings-card-pad);
+  padding: var(--numen-inset-wide) var(--settings-card-pad) 0;
 }
 
 .settings-header__path {
