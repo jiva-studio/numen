@@ -138,8 +138,7 @@ func (s *stubStore) Read(ctx context.Context, name string) ([]byte, error) {
 
 func (s *stubStore) Write(ctx context.Context, name string, data []byte) error {
 	if strings.HasSuffix(name, ".progress.json") {
-		var rec progress.Record
-		if err := json.Unmarshal(data, &rec); err == nil {
+		if rec, err := (progressjson.Codec{}).ParseRecord(data); err == nil {
 			s.recordedLengths = append(s.recordedLengths, len(rec.Pages))
 		}
 	}
