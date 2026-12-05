@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Runs check-staged-plugins.sh on an empty directory, a matching pair and a non-matching pair.
+# Runs check-staged-plugins.sh on an empty directory, a matching pair, a non-matching pair and pairs
+# that differ by the README.md or the screenshots of a plugin.
 set -euo pipefail
 
 check="$(dirname "$0")/check-staged-plugins.sh"
@@ -36,3 +37,22 @@ expect 1 "a plugin is not staged" "$work/plugins" "$work/short"
 
 mkdir -p "$work/none"
 expect 1 "nothing is staged" "$work/plugins" "$work/none"
+
+make_documented_plugin() {
+  make_plugin "$1" alpha
+  echo '# Alpha' > "$1/alpha/README.md"
+  mkdir -p "$1/alpha/screenshots"
+  echo 'picture' > "$1/alpha/screenshots/main-light.webp"
+}
+
+make_documented_plugin "$work/documented"
+make_documented_plugin "$work/documented-staged"
+expect 0 "README.md and screenshots are staged" "$work/documented" "$work/documented-staged"
+
+make_plugin "$work/no-readme" alpha
+mkdir -p "$work/no-readme/alpha/screenshots"
+expect 1 "README.md is not staged" "$work/documented" "$work/no-readme"
+
+make_plugin "$work/no-screenshots" alpha
+echo '# Alpha' > "$work/no-screenshots/alpha/README.md"
+expect 1 "screenshots are not staged" "$work/documented" "$work/no-screenshots"

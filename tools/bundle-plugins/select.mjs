@@ -10,7 +10,9 @@
  *   node select.mjs --target <target> [--plugins <dir>]
  *       prints the folder name of each selected plugin, one per line, ordered by name
  *   node select.mjs --target <target> [--plugins <dir>] --verify <appPluginsDir>
- *       exits with an error naming each selected plugin that has no folder in <appPluginsDir>
+ *       exits with an error naming each selected plugin that has no folder in <appPluginsDir>, and
+ *       each README.md or screenshots folder that a plugin holds and its folder there lacks: the
+ *       About tab of a plugin draws both, so every build carries them
  */
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -63,6 +65,28 @@ export const listSelectedPlugins = (target, pluginsDir = PLUGINS_DIR) => {
 export const listMissingPlugins = (selected, appPluginsDir) =>
   selected.filter((name) => !existsSync(join(appPluginsDir, name)))
 
+/** What a plugin folder holds that its About tab draws: the README and the pictures it shows. */
+export const PLUGIN_ABOUT_ENTRIES = ['README.md', 'screenshots']
+
+/**
+ * The README.md and the screenshots folder that a selected plugin holds and its folder in the
+ * application lacks. A plugin with no folder in the application is named by listMissingPlugins.
+ *
+ * @param {string[]} selected - the folder names the application must hold
+ * @param {string} pluginsDir - the folder holding the plugins
+ * @param {string} appPluginsDir - the plugins folder of the built application
+ * @returns {string[]} the missing entries, as `folder/entry`
+ */
+export const listMissingAboutEntries = (selected, pluginsDir, appPluginsDir) =>
+  selected.flatMap((name) =>
+    PLUGIN_ABOUT_ENTRIES.filter(
+      (entry) =>
+        existsSync(join(pluginsDir, name, entry)) &&
+        existsSync(join(appPluginsDir, name)) &&
+        !existsSync(join(appPluginsDir, name, entry)),
+    ).map((entry) => `${name}/${entry}`),
+  )
+
 const readOption = (args, name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined)
 
 const main = () => {
@@ -74,18 +98,20 @@ const main = () => {
     )
     process.exit(2)
   }
-  const selected = listSelectedPlugins(target, readOption(args, '--plugins') ?? PLUGINS_DIR)
+  const pluginsDir = readOption(args, '--plugins') ?? PLUGINS_DIR
+  const selected = listSelectedPlugins(target, pluginsDir)
   const appPluginsDir = readOption(args, '--verify')
   if (appPluginsDir === undefined) {
     for (const name of selected) console.log(name)
     return
   }
   const missing = listMissingPlugins(selected, appPluginsDir)
-  if (missing.length > 0) {
-    for (const name of missing)
-      console.error(`${name}: listed in the index for ${target}, not in ${appPluginsDir}`)
-    process.exit(1)
-  }
+  const lacking = listMissingAboutEntries(selected, pluginsDir, appPluginsDir)
+  for (const name of missing)
+    console.error(`${name}: listed in the index for ${target}, not in ${appPluginsDir}`)
+  for (const entry of lacking)
+    console.error(`${entry}: held by the plugin, not in ${appPluginsDir}`)
+  if (missing.length > 0 || lacking.length > 0) process.exit(1)
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) main()
