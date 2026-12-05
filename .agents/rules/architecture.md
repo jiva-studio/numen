@@ -123,6 +123,8 @@ In anything pure — `domain/`, the model and arithmetic modules beside a compon
 
 A concept is named with the standard term of its field.
 
+- **A component carries no literal text.** A text node with a letter, and a static `aria-label`, `aria-placeholder`, `aria-roledescription`, `aria-valuetext`, `title`, `label`, `placeholder` or `alt` with a letter, fail in every `.vue` file of a window, a library and a plugin; the text comes from the words of the slice or from a slot (`numen/no-literal-text`, tested in `tools/lint-layers/literalText.test.mjs`).
+
 ## 7. Everything exists because a decision requires it
 
 For every field parsed, column stored, syntax accepted or option offered there is a decision that requires it. A parsing rule nobody specified was invented by whoever wrote it, and once a vault is full of what it accepts, the guess is permanent. This applies most to things that look free: a tag, an extra frontmatter key, a convenience flag.
