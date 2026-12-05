@@ -147,7 +147,7 @@ const thisDevice = computed<DeviceInfo>(() => ({
 }
 
 .identity-details__devices :deep(.island-card__body) {
-  padding: 0;
+  padding: var(--numen-card-inset) 0;
 }
 
 .identity-details__devices :deep(.devices__problem) {
