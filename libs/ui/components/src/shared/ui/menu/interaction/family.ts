@@ -2,7 +2,8 @@
  * The menus open together, a menu and the submenus under it. A press inside one of them is not
  * outside the others, so a menu that listens to the window leaves it to the menu it landed in.
  */
-import { inject, provide } from 'vue'
+import { inject, provide, watch } from 'vue'
+import type { ShallowRef } from 'vue'
 import { isInside } from './outside'
 
 export interface MenuFamily {
@@ -27,9 +28,12 @@ export function createMenuFamily(): MenuFamily {
 
 const FAMILY = Symbol('menu-family')
 
-/** The family of the menu this one is drawn under, or a new one where it is the first. */
-export function useMenuFamily(): MenuFamily {
+/** Puts the menu drawn in the element into the family of the menu it is drawn under, or a new one where it is the first. */
+export function useMenuFamily(element: Readonly<ShallowRef<HTMLElement | null>>): {
+  readonly isInOther: (event: Event) => boolean
+} {
   const family = inject<MenuFamily | null>(FAMILY, null) ?? createMenuFamily()
   provide(FAMILY, family)
-  return family
+  watch(element, (current, previous) => family.replace(previous, current), { flush: 'sync' })
+  return { isInOther: (event) => family.isInOther(element.value, event) }
 }

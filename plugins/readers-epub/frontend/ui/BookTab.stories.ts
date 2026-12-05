@@ -132,7 +132,7 @@ const openAt =
   () => ({
     components: { BookTab },
     setup() {
-      const tab = useTemplateRef<{ tabState: BookTabState }>('tab')
+      const tab = useTemplateRef<{ getTabState: () => BookTabState }>('tab')
       const windowRanges = shallowRef<readonly TextRange[] | null>(null)
       const places: Selector[] = []
       const state = {
@@ -146,7 +146,7 @@ const openAt =
         },
       }
       watch(
-        () => tab.value?.tabState,
+        () => tab.value?.getTabState(),
         (tabState) => {
           if (!tabState) return
           storyTab = { state: tabState, places }

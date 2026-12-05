@@ -2,7 +2,7 @@
 /**
  * A menu: a list of selectable items, positioned at the point it was requested.
  */
-import { computed, useTemplateRef, watch } from 'vue'
+import { computed, useTemplateRef } from 'vue'
 import MenuRow from './MenuRow.vue'
 import { getNow, measureElementRect, measureRect } from '@/shared/api/dom'
 import type { Position } from '@/shared/lib/math/geometry'
@@ -46,14 +46,11 @@ const { setSize, resetSize, menuStyle } = useMenuPlacement({
   getAskedWidth: () => props.asking,
 })
 
-const family = useMenuFamily()
-watch(menu, (current, previous) => family.replace(previous, current), { flush: 'sync' })
-
-const isIgnored = (event: Event): boolean => family.isInOther(menu.value, event)
+const family = useMenuFamily(menu)
 
 const getFrom = () => props.from
 
-const { listen, release } = useMenuDismissal(menu, () => emit('dismiss'), isIgnored, getFrom)
+const { listen, release } = useMenuDismissal(menu, () => emit('dismiss'), family.isInOther, getFrom)
 
 const { visibleItems, rows, here, submenu, focusInitial, highlightRow, onKey, onResetNavigation } =
   useMenuNavigation({

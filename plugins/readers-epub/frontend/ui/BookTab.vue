@@ -22,6 +22,8 @@ interface Props {
 
 const props = defineProps<Props>()
 
+defineExpose({ getTabState: () => tabState })
+
 const targetPath = props.path ?? props.state?.path ?? ''
 
 const tabState = useBookTab(
@@ -29,8 +31,6 @@ const tabState = useBookTab(
     ? useBookReader(props.books, targetPath, { words })
     : useBookReader(targetPath, { words }),
 )
-
-defineExpose({ tabState })
 
 /* --------------------------------- State ---------------------------------- */
 const isListingOpen = ref(false)
