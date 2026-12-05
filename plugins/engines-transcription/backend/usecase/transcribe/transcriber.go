@@ -37,16 +37,23 @@ type Transcriber struct {
 	transcription *transcription
 }
 
+// Host is what the transcriber works through: the files of the vaults, the plugin's folder in the store of each
+// vault, the text versions of each, the queue the transcriptions run in, and the format of what they keep.
+type Host struct {
+	Files  Files
+	Stores func(domain.VaultID) Folder
+	Texts  func(domain.VaultID) host.TextVersions
+	Queue  host.Queue
+	Format TextFormat
+}
+
 // NewTranscriber is the transcriber over what the host gives the plugin. report receives the
 // failures of the background work.
-func NewTranscriber(
-	files Files, stores func(domain.VaultID) Folder, texts func(domain.VaultID) host.TextVersions, queue host.Queue, engines Engines, format TextFormat,
-	report func(what string, err error),
-) *Transcriber {
+func NewTranscriber(h Host, engines Engines, report func(what string, err error)) *Transcriber {
 	registry := runs.NewRegistry()
 	return &Transcriber{
-		files: files, queue: queue, report: report, runs: registry,
-		transcription: &transcription{getFolder: stores, getTexts: texts, queue: queue, engines: engines, format: format, report: report, runs: registry},
+		files: h.Files, queue: h.Queue, report: report, runs: registry,
+		transcription: &transcription{getFolder: h.Stores, getTexts: h.Texts, queue: h.Queue, engines: engines, format: h.Format, report: report, runs: registry},
 	}
 }
 

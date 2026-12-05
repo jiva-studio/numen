@@ -91,11 +91,16 @@ func newWire(t *testing.T) *wire {
 		recognizer: &listeningRecognizer{startCh: make(chan struct{}), startOnce: sync.Once{}, release: make(chan struct{}), opened: atomic.Int32{}},
 	}
 	vaults := func(id domain.VaultID) hostclient.VaultReader { return vault.With(id) }
-	w.transcriber = transcribe.NewTranscriber(hostclient.NewFiles(vaults),
-		func(id domain.VaultID) transcribe.Folder { return store.With(id) },
-		func(id domain.VaultID) host.TextVersions { return texts.With(id) },
-		w.queue,
-		func(context.Context) (ports.Recognizer, error) { return w.recognizer, nil }, transcriptjson.Codec{}, func(string, error) {})
+	w.transcriber = transcribe.NewTranscriber(transcribe.Host{
+		Files:  hostclient.NewFiles(vaults),
+		Stores: func(id domain.VaultID) transcribe.Folder { return store.With(id) },
+		Texts:  func(id domain.VaultID) host.TextVersions { return texts.With(id) },
+		Queue:  w.queue,
+		Format: transcriptjson.Codec{},
+	},
+		func(context.Context) (ports.Recognizer, error) { return w.recognizer, nil },
+		func(string, error) {},
+	)
 	t.Cleanup(w.transcriber.Close)
 	requests := transcribe.NewRequests(w.transcriber, func(id domain.VaultID) transcribe.Vault { return vault.With(id) }, func(id domain.VaultID) host.TextVersions { return texts.With(id) })
 	registry, err := newTools(requests).buildRegistry()

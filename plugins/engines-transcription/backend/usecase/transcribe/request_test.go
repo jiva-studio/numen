@@ -178,12 +178,20 @@ func newRequestFixtureWithFiles(t *testing.T, wrap func(Files) Files) *requestFi
 		Queue: s.queue, doneCh: make(chan string, 64), failCh: make(chan host.Task, 64), calls: &queueCalls{},
 	}
 	s.blocking = &blockingModel{heardModel: s.model, startCh: make(chan struct{}), release: make(chan struct{})}
-	s.transcriber = NewTranscriber(wrap(vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }}), storesOf(s.store), textsOf(s.texts), s.finishing,
-		func(context.Context) (ports.Recognizer, error) { return s.blocking, nil }, transcriptjson.Codec{}, func(what string, _ error) {
+	s.transcriber = NewTranscriber(Host{
+		Files:  wrap(vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }}),
+		Stores: storesOf(s.store),
+		Texts:  textsOf(s.texts),
+		Queue:  s.finishing,
+		Format: transcriptjson.Codec{},
+	},
+		func(context.Context) (ports.Recognizer, error) { return s.blocking, nil },
+		func(what string, _ error) {
 			s.reportedMu.Lock()
 			s.reported = append(s.reported, what)
 			s.reportedMu.Unlock()
-		})
+		},
+	)
 	t.Cleanup(s.transcriber.Close)
 	s.requests = NewRequests(s.transcriber, func(id domain.VaultID) Vault { return s.vault.With(id) }, textsOf(s.texts))
 	return s
@@ -762,9 +770,16 @@ func (s countingStore) Read(ctx context.Context, name string) ([]byte, error) {
 func (s *requestFixture) countReads(t *testing.T) *readCounts {
 	t.Helper()
 	counts := &readCounts{}
-	s.transcriber = NewTranscriber(countingFiles{files: vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }}, counts: counts},
-		func(id domain.VaultID) Folder { return countingStore{Folder: s.store.With(id), counts: counts} }, textsOf(s.texts), s.finishing,
-		func(context.Context) (ports.Recognizer, error) { return s.blocking, nil }, transcriptjson.Codec{}, noReport)
+	s.transcriber = NewTranscriber(Host{
+		Files:  countingFiles{files: vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }}, counts: counts},
+		Stores: func(id domain.VaultID) Folder { return countingStore{Folder: s.store.With(id), counts: counts} },
+		Texts:  textsOf(s.texts),
+		Queue:  s.finishing,
+		Format: transcriptjson.Codec{},
+	},
+		func(context.Context) (ports.Recognizer, error) { return s.blocking, nil },
+		noReport,
+	)
 	t.Cleanup(s.transcriber.Close)
 	counted := countingVault{Vault: s.vault, counts: counts}
 	s.requests = NewRequests(s.transcriber, func(id domain.VaultID) Vault { return counted.With(id) }, textsOf(s.texts))
@@ -878,13 +893,15 @@ func TestRequestAndStartErrorBranches(t *testing.T) {
 	// Create when ListVersions fails returns the error.
 	errBoom := errors.New("boom")
 	ft := &faultyTexts{TextVersions: s.texts, listErr: errBoom}
-	trListErr := NewTranscriber(
-		vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }},
-		storesOf(s.store),
-		func(domain.VaultID) host.TextVersions { return ft },
-		s.queue,
+	trListErr := NewTranscriber(Host{
+		Files:  vaultFiles{vaults: func(id domain.VaultID) vaultReader { return s.vault.With(id) }},
+		Stores: storesOf(s.store),
+		Texts:  func(domain.VaultID) host.TextVersions { return ft },
+		Queue:  s.queue,
+		Format: transcriptjson.Codec{},
+	},
 		func(context.Context) (ports.Recognizer, error) { return s.model, nil },
-		transcriptjson.Codec{}, noReport,
+		noReport,
 	)
 	reqListErr := NewRequests(trListErr, func(id domain.VaultID) Vault { return s.vault.With(id) }, func(domain.VaultID) host.TextVersions { return ft })
 	if _, err := reqListErr.Create(ctx, "Lectures", lecture); !errors.Is(err, errBoom) {
@@ -892,13 +909,15 @@ func TestRequestAndStartErrorBranches(t *testing.T) {
 	}
 
 	// Start and Transcribe when GetActiveVaultID fails.
-	trVaultErr := NewTranscriber(
-		failingActiveVaultFiles{Files: failingFiles{}, err: errBoom},
-		storesOf(s.store),
-		textsOf(s.texts),
-		s.queue,
+	trVaultErr := NewTranscriber(Host{
+		Files:  failingActiveVaultFiles{Files: failingFiles{}, err: errBoom},
+		Stores: storesOf(s.store),
+		Texts:  textsOf(s.texts),
+		Queue:  s.queue,
+		Format: transcriptjson.Codec{},
+	},
 		func(context.Context) (ports.Recognizer, error) { return s.model, nil },
-		transcriptjson.Codec{}, noReport,
+		noReport,
 	)
 	if started, err := trVaultErr.Start(ctx, "", lecture); started || !errors.Is(err, errBoom) {
 		t.Fatalf("expected Start with active vault error to return (false, errBoom), got (%v, %v)", started, err)
