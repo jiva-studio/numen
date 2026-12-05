@@ -9,6 +9,7 @@ import { CloudSync } from '@lucide/vue'
 import type { PlanOffer } from '../lib/subscriptionView'
 import { WORDS as words } from '../words'
 import BuyPlanDialog from './BuyPlanDialog.vue'
+import EmptyBlock from './EmptyBlock.vue'
 import LinkKeyDialog from './LinkKeyDialog.vue'
 
 defineProps<{
@@ -38,12 +39,7 @@ function onBuy(offer: PlanOffer): void {
 </script>
 
 <template>
-  <div class="sync-start">
-    <span class="sync-start__badge" aria-hidden="true">
-      <CloudSync :size="28" :stroke-width="1.75" />
-    </span>
-    <h3 class="sync-start__title">{{ words.startTitle }}</h3>
-    <p class="sync-start__text">{{ words.startText }}</p>
+  <EmptyBlock :icon="CloudSync" :title="words.startTitle" :text="words.startText">
     <div class="sync-start__links">
       <button
         v-if="canChoosePlan"
@@ -74,48 +70,14 @@ function onBuy(offer: PlanOffer): void {
       @open-docs="emit('open-docs')"
       @cancel="isLinkingKey = false"
     />
-  </div>
+  </EmptyBlock>
 </template>
 
 <style>
-.sync-start {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--numen-inset);
-  padding-block: calc(3 * var(--numen-inset));
-  text-align: center;
-}
-
-.sync-start__badge {
-  display: grid;
-  place-items: center;
-  inline-size: 3.5rem;
-  block-size: 3.5rem;
-  border-radius: var(--numen-radius-panel);
-  background-color: color-mix(in oklab, var(--numen-accent), transparent 84%);
-  color: var(--numen-accent);
-}
-
-.sync-start__title {
-  margin: var(--numen-inset) 0 0;
-  font-size: var(--numen-font-size);
-  font-weight: 600;
-}
-
-.sync-start__text {
-  margin: 0;
-  max-inline-size: 26rem;
-  color: var(--numen-hushed);
-  font-size: var(--numen-text-2);
-  line-height: var(--numen-line-height);
-}
-
 .sync-start__links {
   display: flex;
   align-items: center;
   gap: var(--numen-inset);
-  margin-block-start: var(--numen-inset);
 }
 
 .sync-start__link {

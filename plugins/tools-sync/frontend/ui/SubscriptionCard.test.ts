@@ -319,7 +319,7 @@ describe('SubscriptionCard', () => {
     expect(wrapper.text()).toContain(
       'Sync your vaults between your devices. Notes and files are encrypted on your devices before they leave them. Create an identity in the card above to start.',
     )
-    expect(wrapper.get('.subscription__badge').text()).toBe('Needs an identity')
+    expect(wrapper.find('.subscription__badge').exists()).toBe(false)
     expect(wrapper.get('.empty-block__title').text()).toBe('No identity on this device')
     expect(findChoose(wrapper)).toBeUndefined()
   })
