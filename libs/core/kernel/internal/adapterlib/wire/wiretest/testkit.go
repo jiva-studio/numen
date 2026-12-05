@@ -51,12 +51,12 @@ func CreateTestPluginTree(t *testing.T, dir string) {
 	}
 }
 
-// IsReaped tells whether err answers a signal or a wait for a process that has been waited for.
+// IsReaped reports whether err is the error of a signal or a wait for a process that has been waited for.
 func IsReaped(err error) bool {
 	return errors.Is(err, os.ErrProcessDone) || isReleased(err)
 }
 
-// HasExited tells whether err answers a signal for a process that no longer runs.
+// HasExited reports whether err is the error of a signal for a process that no longer runs.
 func HasExited(err error) bool {
 	return IsReaped(err) || isTerminated(err)
 }
