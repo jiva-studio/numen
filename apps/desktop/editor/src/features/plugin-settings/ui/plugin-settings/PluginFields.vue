@@ -14,7 +14,6 @@ import type { PluginInfo } from '@/entities/settings'
 import {
   useEnumFields,
   usePluginFields,
-  usePluginLists,
   usePluginPaths,
   useSettingDefaults,
 } from '../../model/usePluginFields'
@@ -45,6 +44,7 @@ const {
   setSetting: onSettingChange,
 } = fields
 const { getDraft, setDraft, writeDraft } = fields
+const { getListSetting, addItem: onListAdd, removeItem: onListRemove } = fields
 const { getEnumOptions, getEnumChoices, getEnumValue, getShownSettings } = useEnumFields(fieldDeps)
 const {
   problems: pathProblems,
@@ -52,11 +52,6 @@ const {
   choosePath: onPathChoose,
   clearPath: onPathClear,
 } = usePluginPaths(fieldDeps, fields)
-const {
-  getListSetting,
-  addItem: onListAdd,
-  removeItem: onListRemove,
-} = usePluginLists(fieldDeps, fields)
 const { isChanged, resetSetting: onReset } = useSettingDefaults(fieldDeps)
 
 function getDrawnSettings() {

@@ -63,12 +63,28 @@ const createFieldSettings = (deps: PluginFieldsDeps) =>
     () => deps.getPlugin().id,
   )
 
-/** The values in force of the settings of the plugin, the text typed and not written yet, and the write of a value. */
+/**
+ * The values in force of the settings of the plugin, the text typed and not written yet, and the write of a value.
+ * The add and the remove of a list item write the whole list in force at the moment of the call, so a second add
+ * before the vault answers keeps the first.
+ */
 export function usePluginFields(deps: PluginFieldsDeps) {
   const pluginSettings = createFieldSettings(deps)
   const values = createSettingValues(deps, pluginSettings)
   const { getDraft, setDraft, writeDraft } = useTextDrafts(pluginSettings.set)
   return {
+    getListSetting: values.getListSetting,
+    addItem: (setting: PluginSettingInfo, item: string): void => {
+      const current = values.getListSetting(setting.key, setting.default)
+      pluginSettings.set(setting.key, [...current, item])
+    },
+    removeItem: (setting: PluginSettingInfo, item: string): void => {
+      const current = values.getListSetting(setting.key, setting.default)
+      pluginSettings.set(
+        setting.key,
+        current.filter((one) => one !== item),
+      )
+    },
     getValue: values.getValue,
     getBooleanSetting: values.getBooleanSetting,
     getNumberSetting: values.getNumberSetting,
@@ -166,31 +182,6 @@ export function usePluginPaths(
       problems.value = { ...problems.value, [setting.key]: '' }
       const current = fields.getStringSetting(setting.key, setting.default)
       fields.setSetting(setting.key, removePathEntry(current, targetPath))
-    },
-  }
-}
-
-/**
- * The items of the list settings, and the add and the remove of an item, each written as the whole
- * list in force at the moment of the call, so a second add before the vault answers keeps the first.
- */
-export function usePluginLists(
-  deps: PluginFieldsDeps,
-  fields: Pick<ReturnType<typeof usePluginFields>, 'setSetting'>,
-) {
-  const { getListSetting } = createSettingValues(deps, createFieldSettings(deps))
-  return {
-    getListSetting,
-    addItem: (setting: PluginSettingInfo, item: string): void => {
-      const current = getListSetting(setting.key, setting.default)
-      fields.setSetting(setting.key, [...current, item])
-    },
-    removeItem: (setting: PluginSettingInfo, item: string): void => {
-      const current = getListSetting(setting.key, setting.default)
-      fields.setSetting(
-        setting.key,
-        current.filter((one) => one !== item),
-      )
     },
   }
 }
