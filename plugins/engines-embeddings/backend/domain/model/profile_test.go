@@ -62,7 +62,7 @@ func TestGetLocalOfAnUnknownModelNamesWhereToAddAProfile(t *testing.T) {
 	}
 }
 
-func TestPutOfTheSameIDReplacesTheProfile(t *testing.T) {
+func TestPutOfAnExistingIDOverwritesIt(t *testing.T) {
 	table := getTestProfiles()
 
 	table.Put(Profile{ID: DefaultModel, Dimensions: 768, MaxTokens: 512, Pooling: PoolMean, OnnxFile: "m.onnx"})

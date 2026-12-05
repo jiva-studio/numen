@@ -13,8 +13,6 @@ import (
 //go:embed profiles.json
 var embeddedProfiles []byte
 
-// decodeProfile sets the fields of p that the profile file names and leaves the others as they are. A
-// key the profile does not know is an error.
 func decodeProfile(data []byte, p *model.Profile) error {
 	targets := map[string]any{
 		"id":             &p.ID,
