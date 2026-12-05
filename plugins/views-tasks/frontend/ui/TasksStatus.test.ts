@@ -28,7 +28,7 @@ describe('TasksStatus', () => {
     })
 
     const trigger = wrapper.find('button')
-    expect(trigger.classes()).toContain('tasks-status__trigger--failed')
+    expect(trigger.attributes('data-tone')).toBe('alarm')
     expect(trigger.attributes('aria-label')).toBe('1 failed')
     wrapper.unmount()
   })

@@ -1,22 +1,10 @@
 /* The title-bar widget of Numen Sync and its popover */
 .sync-badge {
-  --chip-height: calc(1.25 * var(--numen-chrome-unit));
-  --chip-text: var(--numen-chrome-text-2);
   --chip-pad: calc(0.5 * var(--numen-chrome-unit));
   --chip-dot: calc(0.4375 * var(--numen-chrome-unit));
   display: inline-flex;
   align-items: center;
   gap: var(--chip-pad);
-  box-sizing: border-box;
-  height: var(--chip-height);
-  margin-inline: calc(var(--numen-chrome-inset) / 4);
-  padding: 0 var(--chip-pad);
-  background: var(--numen-surface);
-  border-radius: var(--numen-chrome-radius);
-  color: var(--numen-ink);
-  font: inherit;
-  font-size: var(--chip-text);
-  line-height: 1;
 }
 
 .sync-badge__dot {
@@ -70,34 +58,11 @@
   white-space: nowrap;
 }
 
-.sync-indicator {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  height: 100%;
-}
-
-.sync-indicator__trigger {
-  display: inline-flex;
-  align-items: center;
-  padding: 0;
-  border: none;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-
 .sync-indicator__popover {
   --popover-pad: 0.5rem;
   --popover-header-pad-inline: 0.75rem;
   --close-size: 1.25rem;
   --close-text: var(--numen-font-size);
-  --popover-offset: calc(0.25 * var(--numen-chrome-unit));
-  position: absolute;
-  top: calc(100% + var(--popover-offset));
-  right: 0;
-  z-index: 50;
   box-sizing: border-box;
   inline-size: max-content;
   min-inline-size: 16rem;
@@ -106,11 +71,6 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--numen-raised);
-  color: var(--numen-ink);
-  border: 1px solid var(--numen-panel-border);
-  border-radius: var(--numen-radius-popup);
-  box-shadow: var(--numen-panel-shadow);
   font-size: var(--numen-text-2);
   line-height: var(--numen-line-height);
 }
