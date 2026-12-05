@@ -46,8 +46,10 @@ const replaceTags = (tags: Map<string, readonly string[]>, whole: TagsByPath): v
   for (const [path, found] of Object.entries(whole)) setPathTags(tags, path, found)
 }
 
-/** The answer of GetTagMap; a call that throws is an unavailable answer. */
-const readTagMap = (api: TagMapApi, signal: AbortSignal): Promise<Result<TagMapResponse, ApiError>> =>
+const readTagMap = (
+  api: TagMapApi,
+  signal: AbortSignal,
+): Promise<Result<TagMapResponse, ApiError>> =>
   api.getTagMap({ signal }).catch((): Result<TagMapResponse, ApiError> => ({
     ok: false,
     error: { code: 'unavailable', message: '' },
@@ -55,9 +57,9 @@ const readTagMap = (api: TagMapApi, signal: AbortSignal): Promise<Result<TagMapR
 
 /** The effect scopes that read the map: a scope counts until it is disposed. */
 function createScopeTracker() {
-  const scopes = createScopeTracker()
+  const scopes = new Set<EffectScope>()
   return {
-    hasScopes: (): boolean => scopes.hasScopes(),
+    hasScopes: (): boolean => scopes.size > 0,
     track: (): void => {
       const scope = getCurrentScope()
       if (!scope || scopes.has(scope)) return
@@ -98,7 +100,7 @@ function beginGuardedWrite(guard: WriteGuard): (changed?: TagsByPath) => void {
  */
 export function createTagMap({ api, events }: TagMapDeps): TagMap {
   const tags = shallowReactive(new Map<string, readonly string[]>())
-  const scopes = new Set<EffectScope>()
+  const scopes = createScopeTracker()
   let controller: AbortController | undefined
   let currentRead: Promise<void> | undefined
   let isFresh = false
