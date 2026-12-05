@@ -45,7 +45,7 @@ func (u *ListAppSettings) Execute() []plugin.Setting {
 		setting := plugin.NewSetting(one, defaultJSON, options)
 		setting.ActiveOptions = options
 		setting.IsShown = shell.IsShown(one, map[string]any{})
-		path := settingsdomain.AppPath(one.Key)
+		path := settingsdomain.GetAppPath(one.Key)
 		if value, found := current.GetValue(path...); found {
 			if encoded, err := u.codec.Encode(value); err == nil {
 				setting.ValueJSON = encoded

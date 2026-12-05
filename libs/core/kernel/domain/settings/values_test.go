@@ -7,10 +7,10 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 )
 
-func TestTheDeclaredKeyOfAShellSettingIsSplitAtItsDotsUnderTheApp(t *testing.T) {
-	got := settings.AppPath("appearance.theme")
+func TestGetAppPathSplitsTheKeyAtItsDotsUnderTheApp(t *testing.T) {
+	got := settings.GetAppPath("appearance.theme")
 
 	if want := []string{"app", "appearance", "theme"}; !slices.Equal(got, want) {
-		t.Errorf("AppPath() = %v, want %v", got, want)
+		t.Errorf("GetAppPath() = %v, want %v", got, want)
 	}
 }

@@ -51,7 +51,7 @@ func (u *ListSettingValues) list(stored settingsdomain.StoredSettings) (settings
 		values[settingsdomain.JoinPath(path)] = encoded
 	}
 	for _, declared := range u.app.GetAppDeclaration() {
-		path := settingsdomain.AppPath(declared.Key)
+		path := settingsdomain.GetAppPath(declared.Key)
 		if value, found := stored.GetValue(path...); found {
 			add(path, value)
 		}

@@ -64,7 +64,7 @@ func removeAppRows(stored File, connectionID string) (settingsdomain.Setting, bo
 	if err != nil {
 		return settingsdomain.Setting{}, false, fmt.Errorf("encode the rows of %s.%s: %w", settingsdomain.AppOwner, keyReranking, err)
 	}
-	path := settingsdomain.AppPath(keyReranking)
+	path := settingsdomain.GetAppPath(keyReranking)
 	return settingsdomain.Setting{Path: path, JSON: string(encoded)}, true, nil
 }
 

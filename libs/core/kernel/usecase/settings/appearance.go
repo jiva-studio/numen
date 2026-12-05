@@ -9,7 +9,7 @@ import (
 )
 
 func getAppearancePath(key string) []string {
-	return settingsdomain.AppPath("appearance." + key)
+	return settingsdomain.GetAppPath("appearance." + key)
 }
 
 // ReadAppearance reads the theme, the mode and the scales the settings file holds.
