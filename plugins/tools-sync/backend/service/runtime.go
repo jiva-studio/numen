@@ -34,7 +34,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/linkcourier"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/resolveconflict"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/rotatevaultkeys"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share/readshares"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/shareinvite"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"

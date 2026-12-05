@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/groups"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/groups"
 	sessiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/service"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"

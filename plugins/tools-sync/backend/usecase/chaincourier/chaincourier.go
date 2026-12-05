@@ -272,4 +272,3 @@ func truncate(text string, limit int) string {
 	}
 	return text
 }
-
