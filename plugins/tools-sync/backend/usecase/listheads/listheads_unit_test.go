@@ -93,7 +93,8 @@ func build(deps portDeps) *ListHeads {
 	return NewListHeads(Deps{
 		Keys: catalog.NewListVaultKeys(catalog.Deps{
 			Log: cataloglog.NewLog(cataloglog.Deps{
-				Catalog: deps.Catalog, Format: deps.CatalogFormat, Chain: deps.Chain, Crypto: deps.Crypto, Identity: deps.Identity, Journals: deps.Journals,
+				Catalog: deps.Catalog, Format: deps.CatalogFormat, Bodies: syncformat.NewCatalogBodies(), Chain: deps.Chain, Crypto: deps.Crypto,
+				Identity: deps.Identity, Journals: deps.Journals,
 			}),
 			Crypto: deps.Crypto, Identity: deps.Identity,
 		}),
@@ -268,7 +269,7 @@ func createBaseDeps(t *testing.T, vaultID []byte, body vaultlink.CatalogBody) (p
 	t.Helper()
 	chainBytes, deviceSignKey := createTestChain(t)
 	validSig := bytes.Repeat([]byte{0x11}, 64)
-	bodyBytes, err := body.Encode()
+	bodyBytes, err := syncformat.NewCatalogBodies().EncodeCatalogBody(body)
 	if err != nil {
 		t.Fatal(err)
 	}
