@@ -31,11 +31,9 @@ export function getEditorExtensions(
   added: readonly Extension[],
 ): Extension | undefined {
   const links = props.state?.wikilinks
-  const own = props.extensions
-    ? (props.extensions as Extension)
-    : links
-      ? createWikilinkExtension(links)
-      : undefined
+  let own: Extension | undefined
+  if (props.extensions) own = props.extensions as Extension
+  else if (links) own = createWikilinkExtension(links)
   if (added.length === 0) return own
   const withPath = [editorNotePath.of(getDocumentPath(props)), ...added]
   return own ? [own, ...withPath] : withPath

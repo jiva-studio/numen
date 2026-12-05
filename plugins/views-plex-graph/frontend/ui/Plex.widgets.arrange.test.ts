@@ -7,7 +7,7 @@ import Plex from './Plex.vue'
 import type { NodeRoom, Placement, Size } from '../lib/layout/arrange'
 import { clusters } from '../lib/layout/arrange/layout/clusters'
 import type { Clock, Viewport } from '@numen/ui'
-import type { PlexGraph } from '../types'
+import type { PlexGraph, PlexNode } from '../types'
 
 const FAMILY: PlexGraph = {
   nodes: [
@@ -171,11 +171,8 @@ beforeEach(() => {
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
     const drawn =
       this.querySelectorAll('[data-widget]').length + (this.matches('[data-widget]') ? 1 : 0)
-    const height = this.matches('.plex__widgets-group')
-      ? drawn * WIDGET_HEIGHT
-      : drawn > 0
-        ? WIDGET_HEIGHT
-        : 0
+    let height = drawn > 0 ? WIDGET_HEIGHT : 0
+    if (this.matches('.plex__widgets-group')) height = drawn * WIDGET_HEIGHT
     return {
       x: 0,
       y: 0,
@@ -618,10 +615,15 @@ const mountCrowd = (arrivals: Arrivals, height: number, graph = CROWD) =>
     viewport: createLateViewport({ width: 600, height }),
   })
 
+const getRelationAfterRefocus = (node: PlexNode, id: string): PlexNode['relation'] => {
+  if (node.id === id) return 'focus'
+  return node.id === 'focus' ? 'parent' : node.relation
+}
+
 const refocus = (graph: PlexGraph, id: string): PlexGraph => ({
   nodes: graph.nodes.map((node) => ({
     ...node,
-    relation: node.id === id ? 'focus' : node.id === 'focus' ? 'parent' : node.relation,
+    relation: getRelationAfterRefocus(node, id),
   })),
   edges: [
     { from: 'focus', to: id },

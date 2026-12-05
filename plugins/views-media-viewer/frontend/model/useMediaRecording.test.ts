@@ -28,16 +28,17 @@ function setupBrowserEnv(options: EnvOptions = {}) {
   const stopTrack = vi.fn()
   const stream = { getTracks: () => [{ stop: stopTrack }] }
   let resolveMedia!: (value: typeof stream) => void
-  const getUserMedia = options.getUserMediaError
-    ? vi.fn(() => Promise.reject(options.getUserMediaError))
-    : options.deferGetUserMedia
-      ? vi.fn(
-          () =>
-            new Promise<typeof stream>((resolve) => {
-              resolveMedia = resolve
-            }),
-        )
-      : vi.fn(() => Promise.resolve(stream))
+  const createGetUserMedia = () => {
+    if (options.getUserMediaError) return vi.fn(() => Promise.reject(options.getUserMediaError))
+    if (!options.deferGetUserMedia) return vi.fn(() => Promise.resolve(stream))
+    return vi.fn(
+      () =>
+        new Promise<typeof stream>((resolve) => {
+          resolveMedia = resolve
+        }),
+    )
+  }
+  const getUserMedia = createGetUserMedia()
 
   const frequencyData = options.frequencyData ?? [255, 51, 0]
   const analyser = {

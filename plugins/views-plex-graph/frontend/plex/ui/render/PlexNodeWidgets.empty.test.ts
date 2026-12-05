@@ -30,7 +30,8 @@ const entry = (name: string, component: ReturnType<typeof defineComponent>) => (
 const sizeOf = (element: Element) => {
   const own = element.querySelector('[data-size]')?.getAttribute('data-size')
   const text = (element.textContent ?? '').trim()
-  return own !== null && own !== undefined ? Number(own) : text === '' ? 0 : 12
+  if (own !== null && own !== undefined) return Number(own)
+  return text === '' ? 0 : 12
 }
 
 beforeEach(() => {

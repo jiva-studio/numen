@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest'
 import type { AddressSource, JsonValue } from '@numen/plugin-sdk'
 import { createSources } from './sources'
 
+const getMediaType = (address: string): string => {
+  if (address.endsWith('.mp4')) return 'video/mp4'
+  return address.endsWith('.html') ? 'text/html' : 'audio/mpeg'
+}
+
 const resolve = async (address: string): Promise<AddressSource> => ({
   url: `http://127.0.0.1:1/token/${address}`,
-  mediaType: address.endsWith('.mp4')
-    ? 'video/mp4'
-    : address.endsWith('.html')
-      ? 'text/html'
-      : 'audio/mpeg',
+  mediaType: getMediaType(address),
 })
 
 const notesOf = (properties: Record<string, Record<string, JsonValue>>) => ({

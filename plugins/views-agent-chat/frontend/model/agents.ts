@@ -1,23 +1,15 @@
 /** Model discovery and the selection of each chat tab. */
-import { computed, shallowRef, watch, type Ref } from 'vue'
+import { computed, shallowRef, type ComputedRef, type Ref } from 'vue'
 import type {
   ConnectionHost,
   ConnectionPreferredRow,
   ConnectionRow,
   ConnectionRowOption,
-  ConnectionRowOptionsRequest,
 } from '@numen/plugin-sdk'
 import { acp } from '@numen/plugin-sdk/contracts'
-import type { AgentModelOption, ReasoningLevelOption } from '../message-composer'
-
-const MODELS = 'llm.models'
-const REASONING = 'llm.reasoning'
-
-const getField = (row: ConnectionRow, optionsFrom: string) =>
-  row.fields.find((field) => field.optionsFrom === optionsFrom)
-
-const getFieldKey = (row: ConnectionRow, optionsFrom: string): string =>
-  getField(row, optionsFrom)?.key ?? ''
+import type { AgentModelOption } from '../message-composer'
+import { getField, getFieldKey, askOptions, MODELS, REASONING } from './rowFields'
+import { useReasoningLevels } from './reasoning'
 
 /**
  * The titles of the model of a row that names none: the agent chooses its own model, or, where the type
@@ -55,26 +47,6 @@ export interface AgentList {
   readonly reload: () => Promise<void>
   readonly listModels: () => Promise<void>
   readonly lastChoice: Ref<ModelChoice | null>
-}
-
-async function askOptions(
-  connections: ConnectionHost,
-  request: Omit<ConnectionRowOptionsRequest, 'operation'>,
-): Promise<readonly ConnectionRowOption[]> {
-  if (!request.field || !connections.listRowOptions) return []
-  return connections.listRowOptions({ operation: acp.OPERATION_TASK, ...request })
-}
-
-async function listReasoningLevels(
-  connections: ConnectionHost,
-  request: Omit<ConnectionRowOptionsRequest, 'operation'>,
-): Promise<readonly ReasoningLevelOption[] | undefined> {
-  try {
-    const listed = await askOptions(connections, request)
-    return listed.map((one) => ({ id: one.value, title: one.title || one.value }))
-  } catch {
-    return undefined
-  }
 }
 
 function listRowModels(
@@ -205,18 +177,15 @@ export function createAgentList(
   return { agents, isReloadingRows, reload, listModels, lastChoice }
 }
 
-/**
- * The agent, model and reasoning level of one conversation. It starts with the agent and the model chosen
- * last; until the person chooses one, the choice in force is the first agent with the model of its row,
- * which is who answers while the rows are asked in their order.
- */
-export function useAgentChoice(connections: ConnectionHost, list: AgentList) {
-  const chosen = shallowRef<ModelChoice | null>(list.lastChoice.value)
-  const chosenReasoning = shallowRef<string | null>(null)
-  const reasoningLevels = shallowRef<readonly ReasoningLevelOption[]>([])
-  const reasoningRetry = shallowRef(0)
-  let canRetryReasoning = false
+const getModelOptions = (row: ConnectionRow, modelId: string): Record<string, string> => {
+  const options = { ...row.options }
+  const field = getFieldKey(row, MODELS)
+  if (field && modelId) options[field] = modelId
+  else if (field) delete options[field]
+  return options
+}
 
+function useAgentOptions(list: AgentList, chosen: Readonly<Ref<ModelChoice | null>>) {
   const agents = computed(() => list.agents.value ?? [])
   const options = computed(() =>
     agents.value.flatMap((agent) => {
@@ -248,7 +217,20 @@ export function useAgentChoice(connections: ConnectionHost, list: AgentList) {
   const failedAgentIds = computed(() =>
     agents.value.filter((agent) => agent.isFailed).map((agent) => agent.row.connectionId),
   )
+  return {
+    agents,
+    options,
+    listing: { isAgentMissing, pendingAgentIds, failedAgentIds },
+  }
+}
 
+function useChoiceInForce(parts: {
+  agents: ComputedRef<readonly Agent[]>
+  options: ComputedRef<readonly AgentModelOption[]>
+  chosen: Readonly<Ref<ModelChoice | null>>
+  chosenReasoning: Readonly<Ref<string | null>>
+}) {
+  const { agents, options, chosen, chosenReasoning } = parts
   const current = computed<ModelChoice | null>(() => {
     const saved = chosen.value
     if (saved && agents.value.some((agent) => agent.row.connectionId === saved.agentId))
@@ -259,21 +241,10 @@ export function useAgentChoice(connections: ConnectionHost, list: AgentList) {
   const currentRow = computed(
     () => agents.value.find((agent) => agent.row.connectionId === current.value?.agentId)?.row,
   )
-
-  /** The values of the row fields the turns of the current choice carry, the reasoning level aside. */
-  const getModelOptions = (row: ConnectionRow, modelId: string): Record<string, string> => {
-    const options = { ...row.options }
-    const field = getFieldKey(row, MODELS)
-    if (field && modelId) options[field] = modelId
-    else if (field) delete options[field]
-    return options
-  }
-
   const isRowModel = computed(() => {
     const row = currentRow.value
     return !!row && (row.options[getFieldKey(row, MODELS)] ?? '') === current.value?.modelId
   })
-
   const selectedReasoningId = computed(() => {
     if (chosen.value?.agentId === current.value?.agentId && chosenReasoning.value !== null)
       return chosenReasoning.value
@@ -281,51 +252,54 @@ export function useAgentChoice(connections: ConnectionHost, list: AgentList) {
     if (!row || !isRowModel.value) return ''
     return row.options[getFieldKey(row, REASONING)] ?? ''
   })
+  return { current, currentRow, isRowModel, selectedReasoningId }
+}
 
-  function resetReasoningLevels() {
-    const stored = selectedReasoningId.value
-    reasoningLevels.value = stored ? [{ id: stored, title: stored }] : []
-  }
-
-  function applyReasoningLevels(levels: readonly ReasoningLevelOption[] | undefined) {
-    canRetryReasoning = !levels?.length
-    if (levels) reasoningLevels.value = levels
-  }
-
-  const stopReasoning = watch(
-    [currentRow, () => current.value?.modelId, () => reasoningRetry.value],
-    async ([row, modelId], [previousRow, previousModelId], onCleanup) => {
-      let isStale = false
-      onCleanup(() => {
-        isStale = true
-      })
-      canRetryReasoning = false
-      if (!row || modelId === undefined) {
-        reasoningLevels.value = []
-        return
-      }
-      const field = getFieldKey(row, REASONING)
-      if (!field) {
-        reasoningLevels.value = []
-        return
-      }
-      if (row.connectionId !== previousRow?.connectionId || modelId !== previousModelId) {
-        resetReasoningLevels()
-      }
-      if (!connections.listRowOptions) return
-      const levels = await listReasoningLevels(connections, {
-        connectionId: row.connectionId,
-        field,
-        options: getModelOptions(row, modelId),
-      })
-      if (!isStale) applyReasoningLevels(levels)
-    },
-    { immediate: true },
+const useCanSubmit = (
+  connections: ConnectionHost,
+  list: AgentList,
+  options: ComputedRef<readonly AgentModelOption[]>,
+  current: ComputedRef<ModelChoice | null>,
+) =>
+  computed(
+    () =>
+      !connections.listRows ||
+      (!list.isReloadingRows.value &&
+        options.value.some(
+          (one) =>
+            one.isAvailable &&
+            one.agentId === current.value?.agentId &&
+            one.modelId === current.value.modelId,
+        )),
   )
+
+/**
+ * The agent, model and reasoning level of one conversation. It starts with the agent and the model chosen
+ * last; until the person chooses one, the choice in force is the first agent with the model of its row,
+ * which is who answers while the rows are asked in their order.
+ */
+export function useAgentChoice(connections: ConnectionHost, list: AgentList) {
+  const chosen = shallowRef<ModelChoice | null>(list.lastChoice.value)
+  const chosenReasoning = shallowRef<string | null>(null)
+
+  const { agents, options, listing } = useAgentOptions(list, chosen)
+  const { current, currentRow, isRowModel, selectedReasoningId } = useChoiceInForce({
+    agents,
+    options,
+    chosen,
+    chosenReasoning,
+  })
+
+  const reasoning = useReasoningLevels(connections, {
+    currentRow,
+    getModelId: () => current.value?.modelId,
+    getModelOptions,
+    getSelectedId: () => selectedReasoningId.value,
+  })
 
   /** Retry unavailable catalogs when a picker opens. */
   const listChoices = async (): Promise<void> => {
-    if (canRetryReasoning) reasoningRetry.value++
+    reasoning.retryIfUnavailable()
     await list.listModels()
   }
 
@@ -364,24 +338,14 @@ export function useAgentChoice(connections: ConnectionHost, list: AgentList) {
   }
 
   return {
-    offered: { options, reasoningLevels, isAgentMissing, pendingAgentIds, failedAgentIds },
+    offered: { options, reasoningLevels: reasoning.levels, ...listing },
     selected: {
       agentId: computed(() => current.value?.agentId ?? ''),
       modelId: computed(() => current.value?.modelId ?? ''),
       reasoningId: selectedReasoningId,
-      canSubmit: computed(
-        () =>
-          !connections.listRows ||
-          (!list.isReloadingRows.value &&
-            options.value.some(
-              (one) =>
-                one.isAvailable &&
-                one.agentId === current.value?.agentId &&
-                one.modelId === current.value.modelId,
-            )),
-      ),
+      canSubmit: useCanSubmit(connections, list, options, current),
     },
-    stopReasoning,
+    stopReasoning: reasoning.stop,
     listChoices,
     selectModel,
     selectReasoningLevel,
