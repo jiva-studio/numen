@@ -71,18 +71,28 @@ func (c *stepClock) Wait(ctx context.Context, d time.Duration) error {
 	return ctx.Err()
 }
 
-func newStorageCloud(t *testing.T, statuses ...int) (*synctest.Cloud, *bucket, *stepClock, string) {
+// storageCloud is a cloud over a storage that answers with the statuses of a test: the cloud, the storage, the clock
+// that records the waits and the address of the blob.
+type storageCloud struct {
+	cloud   *synctest.Cloud
+	storage *bucket
+	clock   *stepClock
+	url     string
+}
+
+func newStorageCloud(t *testing.T, statuses ...int) storageCloud {
 	t.Helper()
 	storage := &bucket{t: t, statuses: statuses}
 	server := httptest.NewServer(storage)
 	t.Cleanup(server.Close)
 	clock := &stepClock{now: synctest.GetStart()}
 	c := synctest.NewCloudFor(cloud.Config{Address: server.URL, StorageTimeout: time.Minute, Now: clock.Now, Clock: clock, Jitter: synctest.NewJitter(1)})
-	return c, storage, clock, server.URL + "/blob"
+	return storageCloud{cloud: c, storage: storage, clock: clock, url: server.URL + "/blob"}
 }
 
 func TestCloud_SendsTheBodyAgainToTheSameURLAfterAFaultOfTheStorage(t *testing.T) {
-	c, storage, clock, url := newStorageCloud(t, http.StatusServiceUnavailable)
+	world := newStorageCloud(t, http.StatusServiceUnavailable)
+	c, storage, clock, url := world.cloud, world.storage, world.clock, world.url
 	reservation := transfer.BlobReservation{ID: []byte("blob"), URL: url, Size: 4, ExpiresAt: clock.Now().Add(time.Hour)}
 
 	err := c.PutBlob(t.Context(), reservation, []byte("milk"))
@@ -96,7 +106,8 @@ func TestCloud_SendsTheBodyAgainToTheSameURLAfterAFaultOfTheStorage(t *testing.T
 }
 
 func TestCloud_StopsAfterThreeRetriesWithWaitsThatDouble(t *testing.T) {
-	c, storage, clock, url := newStorageCloud(t, http.StatusInternalServerError, http.StatusTooManyRequests, http.StatusRequestTimeout, http.StatusBadGateway)
+	world := newStorageCloud(t, http.StatusInternalServerError, http.StatusTooManyRequests, http.StatusRequestTimeout, http.StatusBadGateway)
+	c, storage, clock, url := world.cloud, world.storage, world.clock, world.url
 	reservation := transfer.BlobReservation{ID: []byte("blob"), URL: url, Size: 4, ExpiresAt: clock.Now().Add(time.Hour)}
 
 	err := c.PutBlob(t.Context(), reservation, []byte("milk"))
@@ -112,7 +123,8 @@ func TestCloud_StopsAfterThreeRetriesWithWaitsThatDouble(t *testing.T) {
 }
 
 func TestCloud_SendsABodyTheStorageRejectsOnlyOnce(t *testing.T) {
-	c, storage, clock, url := newStorageCloud(t, http.StatusBadRequest)
+	world := newStorageCloud(t, http.StatusBadRequest)
+	c, storage, clock, url := world.cloud, world.storage, world.clock, world.url
 	reservation := transfer.BlobReservation{ID: []byte("blob"), URL: url, Size: 4, ExpiresAt: clock.Now().Add(time.Hour)}
 
 	err := c.PutBlob(t.Context(), reservation, []byte("milk"))
@@ -129,7 +141,8 @@ func TestCloud_SendsABodyTheStorageRejectsOnlyOnce(t *testing.T) {
 }
 
 func TestCloud_StopsRetryingWhenTheURLExpiresBeforeTheNextAttempt(t *testing.T) {
-	c, storage, clock, url := newStorageCloud(t, http.StatusServiceUnavailable)
+	world := newStorageCloud(t, http.StatusServiceUnavailable)
+	c, storage, clock, url := world.cloud, world.storage, world.clock, world.url
 	reservation := transfer.BlobReservation{ID: []byte("blob"), URL: url, Size: 4, ExpiresAt: clock.Now().Add(transfer.URLMargin)}
 
 	err := c.PutBlob(t.Context(), reservation, []byte("milk"))

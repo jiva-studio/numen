@@ -24,7 +24,16 @@ import (
 // videoAddress is an address the mock downloader takes for a video site.
 const videoAddress = "https://www.youtube.com/watch?v=tidalmill01"
 
-func newMockLinks(t *testing.T) (useCases, *hosttest.Store, link.Host, *queuetest.Log) {
+// mockLinks is the use cases over a mock vault: the store of the plugin, the host they were built on and the log of
+// the tasks they queue.
+type mockLinks struct {
+	links  useCases
+	store  *hosttest.Store
+	hosted link.Host
+	tasks  *queuetest.Log
+}
+
+func newMockLinks(t *testing.T) mockLinks {
 	t.Helper()
 	vault := hosttest.New("Mills")
 	store := vault.Store()
@@ -45,7 +54,7 @@ func newMockLinks(t *testing.T) (useCases, *hosttest.Store, link.Host, *queuetes
 		func() ports.Fetcher { return download.NewMock(webpage.New()) },
 		func() fetch.Settings { return fetch.Settings{IsAutomatic: true} })
 	t.Cleanup(work.Close)
-	return links, store, hosted, tasks
+	return mockLinks{links: links, store: store, hosted: hosted, tasks: tasks}
 }
 
 func newMockCommands(t *testing.T) (*command.Registry, *hosttest.Store) {
@@ -56,7 +65,8 @@ func newMockCommands(t *testing.T) (*command.Registry, *hosttest.Store) {
 
 func newMockCommandsWithLinks(t *testing.T) (*command.Registry, *hosttest.Store, *queuetest.Log) {
 	t.Helper()
-	links, store, _, tasks := newMockLinks(t)
+	mock := newMockLinks(t)
+	links, store, tasks := mock.links, mock.store, mock.tasks
 	commands, err := newCommands(links)
 	if err != nil {
 		t.Fatal(err)

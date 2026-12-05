@@ -170,7 +170,17 @@ func writeConnectError(t *testing.T, w http.ResponseWriter, status int, code, me
 	}
 }
 
-func newUploaderTestRig(t *testing.T, stub *blobStub, refresh func(context.Context) error) (*BlobAPI, *Uploader, *Blobs, *unitClock, string) {
+// uploaderRig is an uploader over a stub of the storage: the blob API, the uploader, the blobs, the clock and the
+// address of the stub.
+type uploaderRig struct {
+	api      *BlobAPI
+	uploader *Uploader
+	blobs    *Blobs
+	clock    *unitClock
+	url      string
+}
+
+func newUploaderTestRig(t *testing.T, stub *blobStub, refresh func(context.Context) error) uploaderRig {
 	t.Helper()
 	stub.t = t
 	srv := httptest.NewServer(stub)
@@ -189,7 +199,7 @@ func newUploaderTestRig(t *testing.T, stub *blobStub, refresh func(context.Conte
 		Jitter:  unitJitter{},
 		Now:     clock.Now,
 	})
-	return c, NewUploader(c, clock.Now), NewBlobs(c), clock, srv.URL
+	return uploaderRig{api: c, uploader: NewUploader(c, clock.Now), blobs: NewBlobs(c), clock: clock, url: srv.URL}
 }
 
 func TestUploader_StartSingleBlobBoundaryAndErrors(t *testing.T) {
@@ -215,7 +225,7 @@ func TestUploader_StartSingleBlobBoundaryAndErrors(t *testing.T) {
 			writeProtoBytes(t, w, raw, err)
 		},
 	}
-	_, uploader, _, _, _ := newUploaderTestRig(t, stub, nil)
+	uploader := newUploaderTestRig(t, stub, nil).uploader
 
 	up, err := uploader.Start(t.Context(), vault, syncprotocol.MaxBlobSize)
 	if err != nil {
@@ -285,10 +295,10 @@ func TestUploader_StartMultipartAboveMaxBlobSize(t *testing.T) {
 			writeProtoBytes(t, w, raw, err)
 		},
 	}
-	_, uploader, _, _, _ := newUploaderTestRig(t, stub, func(context.Context) error {
+	uploader := newUploaderTestRig(t, stub, func(context.Context) error {
 		refreshed++
 		return nil
-	})
+	}).uploader
 
 	up, err := uploader.Start(t.Context(), vault, storedSize)
 	if err != nil {
@@ -334,7 +344,7 @@ func TestUploader_ResumeListsPartsAndMapsNotFound(t *testing.T) {
 			writeProtoBytes(t, w, raw, err)
 		},
 	}
-	_, uploader, _, _, _ := newUploaderTestRig(t, stub, nil)
+	uploader := newUploaderTestRig(t, stub, nil).uploader
 
 	up, err := uploader.Resume(t.Context(), vault, blob)
 	if err != nil {
@@ -408,7 +418,8 @@ func TestUploader_SendPartSingleRequestAndMultipartCache(t *testing.T) {
 			w.WriteHeader(status)
 		},
 	}
-	_, uploader, _, clock, srvURL := newUploaderTestRig(t, stub, nil)
+	rig := newUploaderTestRig(t, stub, nil)
+	uploader, clock, srvURL := rig.uploader, rig.clock, rig.url
 	baseURL = srvURL
 
 	// Single-request upload uses up.URL directly, retries transient 503, fails on 400.
@@ -515,7 +526,8 @@ func TestUploader_PartURLBatchingAndValidation(t *testing.T) {
 			writeProtoBytes(t, w, raw, err)
 		},
 	}
-	_, uploader, _, _, baseURL := newUploaderTestRig(t, stub, nil)
+	rig := newUploaderTestRig(t, stub, nil)
+	uploader, baseURL := rig.uploader, rig.url
 	srvURL = baseURL
 
 	// Invalid part numbers must fail before calling server.
@@ -609,7 +621,8 @@ func TestUploader_FinishAndAbortEvictOnlyTargetBlob(t *testing.T) {
 			writeProtoBytes(t, w, raw, err)
 		},
 	}
-	_, uploader, _, _, baseURL := newUploaderTestRig(t, stub, nil)
+	rig := newUploaderTestRig(t, stub, nil)
+	uploader, baseURL := rig.uploader, rig.url
 	srvURL = baseURL
 
 	// Single-request uploads are no-ops for Finish and Abort.
@@ -739,7 +752,8 @@ func TestBlobs_GetBlobOpenBlobLocationsAndBodyError(t *testing.T) {
 			}
 		},
 	}
-	_, _, blobs, _, baseURL := newUploaderTestRig(t, stub, nil)
+	rig := newUploaderTestRig(t, stub, nil)
+	blobs, baseURL := rig.blobs, rig.url
 	srvURL = baseURL
 
 	// GetBlob success.

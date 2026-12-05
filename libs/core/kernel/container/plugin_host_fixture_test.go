@@ -12,10 +12,10 @@ func newPluginHost(t *testing.T, target string, dirs ...string) *TestPlugins {
 	res := NewResources()
 	management, supervision := NewPluginRoles(GetClock(res), target, dirs...)
 	OpenPluginAccount(res, management, supervision).Follow(t.Context())
-	execution, preferences, endpoints, err := NewPluginHost("", res, management, supervision, func(error) {})
-	if err != nil {
+	if err := InitializePluginRoles("", res, management, supervision, func(error) {}); err != nil {
 		t.Fatal(err)
 	}
+	execution, preferences, endpoints := CreatePluginHost(management, supervision)
 	return &TestPlugins{Execution: execution, Preferences: preferences, Endpoints: endpoints}
 }
 

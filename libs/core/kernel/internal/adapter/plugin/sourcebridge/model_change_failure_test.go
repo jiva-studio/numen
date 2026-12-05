@@ -20,7 +20,8 @@ func failureReports(bridge *sourcebridge.Source) chan error {
 
 // A read of the model that fails after a setting of the plugin is reported, with the plugin it concerns.
 func TestAFailedReadOfTheModelAfterASettingIsReported(t *testing.T) {
-	host, bridge, mock, _ := openConfigurableEmbedder(t)
+	opened := openConfigurableEmbedder(t)
+	host, bridge, mock := opened.host, opened.bridge, opened.mock
 	reports := failureReports(bridge)
 	reads := mock.describeCalls.Load()
 
@@ -45,7 +46,8 @@ func TestAFailedReadOfTheModelAfterASettingIsReported(t *testing.T) {
 
 // A model that could not be read is not announced: the listeners run only for a model that was read.
 func TestNoModelChangeIsAnnouncedWhenTheReadOfTheModelFails(t *testing.T) {
-	host, bridge, mock, announced := openConfigurableEmbedder(t)
+	opened := openConfigurableEmbedder(t)
+	host, bridge, mock, announced := opened.host, opened.bridge, opened.mock, opened.announced
 	failureReports(bridge)
 	reads := mock.describeCalls.Load()
 
@@ -63,7 +65,8 @@ func TestNoModelChangeIsAnnouncedWhenTheReadOfTheModelFails(t *testing.T) {
 
 // The model the bridge reports is the one it read before, when the next read fails.
 func TestTheModelIsTheSameAfterAFailedRead(t *testing.T) {
-	host, bridge, mock, _ := openConfigurableEmbedder(t)
+	opened := openConfigurableEmbedder(t)
+	host, bridge, mock := opened.host, opened.bridge, opened.mock
 	failureReports(bridge)
 	reads := mock.describeCalls.Load()
 
@@ -81,7 +84,8 @@ func TestTheModelIsTheSameAfterAFailedRead(t *testing.T) {
 
 // The change that follows a failed read is announced once, with the model that was read last.
 func TestTheNextChangeIsAnnouncedOnceAfterAFailedRead(t *testing.T) {
-	host, bridge, mock, announced := openConfigurableEmbedder(t)
+	opened := openConfigurableEmbedder(t)
+	host, bridge, mock, announced := opened.host, opened.bridge, opened.mock, opened.announced
 	failureReports(bridge)
 	reads := mock.describeCalls.Load()
 
@@ -109,7 +113,8 @@ func TestTheNextChangeIsAnnouncedOnceAfterAFailedRead(t *testing.T) {
 
 // A read that succeeds is reported once, with no error.
 func TestASuccessfulReadOfTheModelReportsNoError(t *testing.T) {
-	host, bridge, mock, _ := openConfigurableEmbedder(t)
+	opened := openConfigurableEmbedder(t)
+	host, bridge, mock := opened.host, opened.bridge, opened.mock
 	reports := failureReports(bridge)
 	reads := mock.describeCalls.Load()
 
@@ -128,7 +133,8 @@ func TestASuccessfulReadOfTheModelReportsNoError(t *testing.T) {
 
 // A read that succeeds after a failed one is reported with no error, so what showed the failure can clear it.
 func TestASuccessfulReadAfterAFailedReadIsReportedWithNoError(t *testing.T) {
-	host, bridge, mock, _ := openConfigurableEmbedder(t)
+	opened := openConfigurableEmbedder(t)
+	host, bridge, mock := opened.host, opened.bridge, opened.mock
 	reports := failureReports(bridge)
 	reads := mock.describeCalls.Load()
 	mock.failRead.Store(true)
@@ -160,7 +166,8 @@ func TestASuccessfulReadAfterAFailedReadIsReportedWithNoError(t *testing.T) {
 // A plugin whose settings do not allow the read yet, such as a connection source with no row chosen, is reported with the
 // sentence the plugin gives, so the person reads what to do and not a code.
 func TestAReadThatTheSettingsDoNotAllowIsReportedWithThePlainSentence(t *testing.T) {
-	host, bridge, mock, _ := openConfigurableEmbedder(t)
+	opened := openConfigurableEmbedder(t)
+	host, bridge, mock := opened.host, opened.bridge, opened.mock
 	reports := failureReports(bridge)
 	reads := mock.describeCalls.Load()
 

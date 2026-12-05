@@ -163,45 +163,51 @@ func TestCreateCardNoteReadsTheEndOfTheUseCase(t *testing.T) {
 	b := New(Config{GetVault: vaulttest.NewVaults(env.Host), Store: vaulttest.NewFolders(env.Host), Now: vaulttest.NewClock()})
 	ctx := t.Context()
 
-	made, code, outdated, err := b.createCardNote(ctx, func(domain.Vault, cards.New) (cards.CreateNoteResult, error) {
+	outcome, err := b.createCardNote(ctx, func(domain.Vault, cards.New) (cards.CreateNoteResult, error) {
 		return cards.CreateNoteResult{Path: "Deck.md"}, nil
 	}, "Deck", "")
+	made, code, outdated := outcome.Made, outcome.Code, outcome.IsIndexOutdated
 	if err != nil || made.Path != "Deck.md" || code != api.ErrorCodeUnspecified || outdated {
 		t.Fatalf("unexpected createCardNote ok: %+v, %v, %v, %v", made, code, outdated, err)
 	}
 
-	made, code, outdated, err = b.createCardNote(ctx, func(domain.Vault, cards.New) (cards.CreateNoteResult, error) {
+	outcome, err = b.createCardNote(ctx, func(domain.Vault, cards.New) (cards.CreateNoteResult, error) {
 		return cards.CreateNoteResult{Path: "Deck.md"}, note.ErrIndexOutdated
 	}, "Deck", "")
+	made, code, outdated = outcome.Made, outcome.Code, outcome.IsIndexOutdated
 	if err != nil || made.Path != "Deck.md" || code != api.ErrorCodeUnspecified || !outdated {
 		t.Fatalf("unexpected createCardNote outdated: %+v, %v, %v, %v", made, code, outdated, err)
 	}
 
-	made, code, outdated, err = b.createCardNote(ctx, func(domain.Vault, cards.New) (cards.CreateNoteResult, error) {
+	outcome, err = b.createCardNote(ctx, func(domain.Vault, cards.New) (cards.CreateNoteResult, error) {
 		return cards.CreateNoteResult{}, cards.ErrNoFields
 	}, "Model", "")
+	made, code, outdated = outcome.Made, outcome.Code, outcome.IsIndexOutdated
 	if codeOf(err) != server.CodeInvalidArgument || made != (cards.CreateNoteResult{}) || code != api.ErrorCodeUnspecified || outdated {
 		t.Fatalf("unexpected createCardNote ErrNoFields: %+v, %v, %v, %v", made, code, outdated, err)
 	}
 
-	made, code, outdated, err = b.createCardNote(ctx, func(domain.Vault, cards.New) (cards.CreateNoteResult, error) {
+	outcome, err = b.createCardNote(ctx, func(domain.Vault, cards.New) (cards.CreateNoteResult, error) {
 		return cards.CreateNoteResult{}, ports.ErrAlreadyExists
 	}, "Deck", "")
+	made, code, outdated = outcome.Made, outcome.Code, outcome.IsIndexOutdated
 	if err != nil || made != (cards.CreateNoteResult{}) || code != api.ErrorCodeAlreadyExists || outdated {
 		t.Fatalf("unexpected createCardNote ErrAlreadyExists: %+v, %v, %v, %v", made, code, outdated, err)
 	}
 
-	made, code, outdated, err = b.createCardNote(ctx, func(domain.Vault, cards.New) (cards.CreateNoteResult, error) {
+	outcome, err = b.createCardNote(ctx, func(domain.Vault, cards.New) (cards.CreateNoteResult, error) {
 		return cards.CreateNoteResult{}, errors.New("disk boom")
 	}, "Deck", "")
+	made, code, outdated = outcome.Made, outcome.Code, outcome.IsIndexOutdated
 	if codeOf(err) != server.CodeInternal || made != (cards.CreateNoteResult{}) || code != api.ErrorCodeUnspecified || outdated {
 		t.Fatalf("unexpected createCardNote internal error: %+v, %v, %v, %v", made, code, outdated, err)
 	}
 
 	env.Host.Hide()
-	made, code, outdated, err = b.createCardNote(ctx, func(domain.Vault, cards.New) (cards.CreateNoteResult, error) {
+	outcome, err = b.createCardNote(ctx, func(domain.Vault, cards.New) (cards.CreateNoteResult, error) {
 		return cards.CreateNoteResult{Path: "Deck.md"}, nil
 	}, "Deck", "")
+	made, code, outdated = outcome.Made, outcome.Code, outcome.IsIndexOutdated
 	if codeOf(err) != server.CodeFailedPrecondition || made != (cards.CreateNoteResult{}) || code != api.ErrorCodeUnspecified || outdated {
 		t.Fatalf("unexpected createCardNote no vault: %+v, %v, %v, %v", made, code, outdated, err)
 	}

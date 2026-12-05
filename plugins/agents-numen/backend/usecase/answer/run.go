@@ -31,23 +31,26 @@ type run struct {
 
 func (r *run) answer(ctx context.Context, messages []conversation.Message) ([]conversation.Message, acp.StopReason, error) {
 	for index := range r.turns {
-		var (
-			reason acp.StopReason
-			isDone bool
-			err    error
-		)
-		messages, reason, isDone, err = r.runTurn(ctx, messages, "message-"+strconv.Itoa(index+1))
+		turn, err := r.runTurn(ctx, messages, "message-"+strconv.Itoa(index+1))
+		messages = turn.messages
 		if err != nil {
 			return messages, acp.StopReason_STOP_REASON_UNSPECIFIED, err
 		}
-		if isDone {
-			return messages, reason, nil
+		if turn.isDone {
+			return messages, turn.reason, nil
 		}
 	}
 	return messages, acp.StopReason_STOP_REASON_MAX_TURN_REQUESTS, nil
 }
 
-func (r *run) runTurn(ctx context.Context, messages []conversation.Message, messageID string) ([]conversation.Message, acp.StopReason, bool, error) {
+// turnResult is the state of a run after a turn: the messages, why the turn stopped and whether the run is done.
+type turnResult struct {
+	messages []conversation.Message
+	reason   acp.StopReason
+	isDone   bool
+}
+
+func (r *run) runTurn(ctx context.Context, messages []conversation.Message, messageID string) (turnResult, error) {
 	var unsent error
 	emit := func(text string) error {
 		if text == "" {
@@ -62,26 +65,26 @@ func (r *run) runTurn(ctx context.Context, messages []conversation.Message, mess
 		Messages: messages, Tools: r.offered, Temperature: r.temperature, MaxTokens: r.maxTokens, Model: r.model,
 	}, emit)
 	if ctxErr := ctx.Err(); ctxErr != nil {
-		return messages, acp.StopReason_STOP_REASON_UNSPECIFIED, false, ctxErr
+		return turnResult{messages: messages, reason: acp.StopReason_STOP_REASON_UNSPECIFIED, isDone: false}, ctxErr
 	}
 	if unsent != nil {
-		return messages, acp.StopReason_STOP_REASON_UNSPECIFIED, false, unsent
+		return turnResult{messages: messages, reason: acp.StopReason_STOP_REASON_UNSPECIFIED, isDone: false}, unsent
 	}
 	if err != nil {
-		return messages, acp.StopReason_STOP_REASON_UNSPECIFIED, false, fmt.Errorf("%w: %w", errChat, err)
+		return turnResult{messages: messages, reason: acp.StopReason_STOP_REASON_UNSPECIFIED, isDone: false}, fmt.Errorf("%w: %w", errChat, err)
 	}
 	message := reply.Message
 	if reply.IsCut {
 		message.ToolCalls = nil
-		return append(messages, message), acp.StopReason_STOP_REASON_MAX_TOKENS, true, nil
+		return turnResult{messages: append(messages, message), reason: acp.StopReason_STOP_REASON_MAX_TOKENS, isDone: true}, nil
 	}
 	cleanToolCalls(message.ToolCalls)
 	messages = append(messages, message)
 	if len(message.ToolCalls) == 0 {
-		return messages, acp.StopReason_STOP_REASON_END_TURN, true, nil
+		return turnResult{messages: messages, reason: acp.StopReason_STOP_REASON_END_TURN, isDone: true}, nil
 	}
 	messages, err = r.runToolCalls(ctx, messages, message.ToolCalls)
-	return messages, acp.StopReason_STOP_REASON_UNSPECIFIED, false, err
+	return turnResult{messages: messages, reason: acp.StopReason_STOP_REASON_UNSPECIFIED, isDone: false}, err
 }
 
 func cleanToolCalls(calls []conversation.ToolCall) {

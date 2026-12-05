@@ -51,19 +51,19 @@ func readMetadata(path, key string) (string, error) {
 		return "", err
 	}
 	for pos := 0; pos < len(raw); {
-		field, wire, size, ok := parseTag(raw[pos:])
+		tag, ok := parseTag(raw[pos:])
+		if !ok {
+			return "", fmt.Errorf("%s is not a model this can read", path)
+		}
+		pos += tag.size
+
+		body, size, ok := readPayload(raw[pos:], tag.wire)
 		if !ok {
 			return "", fmt.Errorf("%s is not a model this can read", path)
 		}
 		pos += size
 
-		body, size, ok := readPayload(raw[pos:], wire)
-		if !ok {
-			return "", fmt.Errorf("%s is not a model this can read", path)
-		}
-		pos += size
-
-		if field != metadataField {
+		if tag.field != metadataField {
 			continue
 		}
 		if k, v, ok := parseEntry(body); ok && k == key {
@@ -75,18 +75,18 @@ func readMetadata(path, key string) (string, error) {
 
 func parseEntry(raw []byte) (key, value string, ok bool) {
 	for pos := 0; pos < len(raw); {
-		field, wire, size, good := parseTag(raw[pos:])
+		tag, good := parseTag(raw[pos:])
 		if !good {
 			return "", "", false
 		}
-		pos += size
-		body, size, good := readPayload(raw[pos:], wire)
+		pos += tag.size
+		body, size, good := readPayload(raw[pos:], tag.wire)
 		if !good {
 			return "", "", false
 		}
 		pos += size
 
-		switch field {
+		switch tag.field {
 		case keyField:
 			key = string(body)
 		case valueField:
@@ -96,12 +96,20 @@ func parseEntry(raw []byte) (key, value string, ok bool) {
 	return key, value, key != ""
 }
 
-func parseTag(raw []byte) (field int, wire byte, size int, ok bool) {
+// tag is the key of a field of a protocol buffer: the number of the field, how its payload is written and the
+// length of the key.
+type tag struct {
+	field int
+	wire  byte
+	size  int
+}
+
+func parseTag(raw []byte) (tag, bool) {
 	n, size := binary.Uvarint(raw)
 	if size <= 0 {
-		return 0, 0, 0, false
+		return tag{}, false
 	}
-	return int(n >> 3), byte(n & 7), size, true
+	return tag{field: int(n >> 3), wire: byte(n & 7), size: size}, true
 }
 
 func readPayload(raw []byte, wire byte) (body []byte, size int, ok bool) {

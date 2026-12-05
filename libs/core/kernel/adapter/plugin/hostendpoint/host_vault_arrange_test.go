@@ -67,16 +67,16 @@ func (a *fakeNoteVault) GetNotes(_ context.Context, paths []string) (map[string]
 	return out, nil
 }
 
-func (a *fakeNoteVault) RenameNote(_ context.Context, from, title string) (string, bool, *domain.MoveResult, error) {
+func (a *fakeNoteVault) RenameNote(_ context.Context, from, title string) (plugin.NoteRename, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	if _, found := a.files[from]; !found {
-		return "", false, nil, fmt.Errorf("rename %s: %w", from, edit.ErrNotExist)
+		return plugin.NoteRename{}, fmt.Errorf("rename %s: %w", from, edit.ErrNotExist)
 	}
 	to := path.Join(path.Dir(from), title+".md")
 	a.files[to] = a.files[from]
 	delete(a.files, from)
-	return to, true, &domain.MoveResult{From: from, To: to, IsMoved: true, Repaired: []string{"Deltas.md"}}, nil
+	return plugin.NoteRename{Path: to, IsFilenamed: true, Move: &domain.MoveResult{From: from, To: to, IsMoved: true, Repaired: []string{"Deltas.md"}}}, nil
 }
 
 func (a *fakeNoteVault) MoveNote(_ context.Context, from, to string) (domain.MoveResult, error) {
@@ -569,8 +569,8 @@ type failingRenameVault struct {
 	err error
 }
 
-func (r failingRenameVault) RenameNote(context.Context, string, string) (string, bool, *domain.MoveResult, error) {
-	return "", false, nil, r.err
+func (r failingRenameVault) RenameNote(context.Context, string, string) (plugin.NoteRename, error) {
+	return plugin.NoteRename{}, r.err
 }
 
 func TestRejectedRenameReturnsItsCodeInError(t *testing.T) {
@@ -715,12 +715,12 @@ func (o escapingPathVault) RemoveNote(ctx context.Context, target string) (strin
 	return o.fakeNoteVault.RemoveNote(ctx, target)
 }
 
-func (o escapingPathVault) RenameNote(ctx context.Context, from, title string) (string, bool, *domain.MoveResult, error) {
-	to, isFilenamed, moved, err := o.fakeNoteVault.RenameNote(ctx, from, title)
+func (o escapingPathVault) RenameNote(ctx context.Context, from, title string) (plugin.NoteRename, error) {
+	renamed, err := o.fakeNoteVault.RenameNote(ctx, from, title)
 	if err != nil {
-		return to, isFilenamed, moved, err
+		return renamed, err
 	}
-	return to, isFilenamed, moved, errors.New("the index could not be updated for the repaired notes")
+	return renamed, errors.New("the index could not be updated for the repaired notes")
 }
 
 func newEscapingPathClient(t *testing.T) (HostVaultClient, *fakeNoteVault) {

@@ -30,46 +30,59 @@ func buildFixedLines(batch Batch, reply string, maxDistance float64, read map[in
 	hasOverflow := false
 	claimedLines := make(map[int]bool, len(batch.Lines))
 	for _, row := range splitRows(reply) {
-		line, keep, reaches, valid := processRow(row, batch, read, claimedLines, maxDistance)
+		answer, valid := processRow(row, batch, read, claimedLines, maxDistance)
 		if !valid {
 			return nil, false, false
 		}
-		if reaches {
+		if answer.reaches {
 			hasOverflow = true
 			continue
 		}
-		if keep {
-			out = append(out, line)
+		if answer.keep {
+			out = append(out, answer.line)
 		}
 	}
 	return out, hasOverflow, true
 }
 
-func processRow(row string, batch Batch, read map[int]string, claimedLines map[int]bool, maxDistance float64) (line Line, keep, reaches, ok bool) {
-	startLine, endLine, text, barred, numbers := readRow(row)
+// rowAnswer is what a valid row of a reply comes to: the line it corrects, whether the correction is kept and whether
+// the row reaches past the batch.
+type rowAnswer struct {
+	line    Line
+	keep    bool
+	reaches bool
+}
+
+func rejectRow() (rowAnswer, bool) {
+	return rowAnswer{line: Line{Number: 0, Last: 0, Text: ""}, keep: false, reaches: false}, false
+}
+
+func processRow(row string, batch Batch, read map[int]string, claimedLines map[int]bool, maxDistance float64) (rowAnswer, bool) {
+	parts, numbers := readRow(row)
 	if !numbers {
-		return Line{Number: 0, Last: 0, Text: ""}, false, false, false
+		return rejectRow()
 	}
+	startLine, endLine := parts.start, parts.end
 	if endLine > startLine && !batch.IsJoinable {
-		return Line{Number: 0, Last: 0, Text: ""}, false, false, false
+		return rejectRow()
 	}
 	was, reaches, matchOk := matchLines(read, startLine, endLine, batch.Last())
 	if !matchOk {
-		return Line{Number: 0, Last: 0, Text: ""}, false, false, false
+		return rejectRow()
 	}
 	if reaches {
-		return Line{Number: 0, Last: 0, Text: ""}, false, true, true
+		return rowAnswer{line: Line{Number: 0, Last: 0, Text: ""}, keep: false, reaches: true}, true
 	}
 	if !claimLines(claimedLines, startLine, endLine) {
-		return Line{Number: 0, Last: 0, Text: ""}, false, false, false
+		return rejectRow()
 	}
-	if !isValidRow(row, was, text, barred) {
-		return Line{Number: 0, Last: 0, Text: ""}, false, false, false
+	if !isValidRow(row, was, parts.text, parts.barred) {
+		return rejectRow()
 	}
-	if !canKeepCorrection(was, text, startLine, endLine, maxDistance) {
-		return Line{Number: 0, Last: 0, Text: ""}, false, false, true
+	if !canKeepCorrection(was, parts.text, startLine, endLine, maxDistance) {
+		return rowAnswer{line: Line{Number: 0, Last: 0, Text: ""}, keep: false, reaches: false}, true
 	}
-	return Line{Number: startLine, Last: endLine, Text: text}, true, false, true
+	return rowAnswer{line: Line{Number: startLine, Last: endLine, Text: parts.text}, keep: true, reaches: false}, true
 }
 
 func matchLines(read map[int]string, startLine, endLine, last int) (joined string, reaches, ok bool) {
@@ -126,32 +139,41 @@ func canKeepCorrection(was, text string, startLine, endLine int, maxDistance flo
 	return true
 }
 
-func readRow(row string) (startLine, endLine int, text string, barred, ok bool) {
+// rowParts is a numbered row taken apart: the first and the last line it names, its text and whether the text
+// follows a bar.
+type rowParts struct {
+	start  int
+	end    int
+	text   string
+	barred bool
+}
+
+func readRow(row string) (rowParts, bool) {
 	digits := readLeadingDigits(row)
 	if digits == "" || len(digits) == len(row) {
-		return 0, 0, "", false, false
+		return rowParts{}, false
 	}
 	startLine, err := strconv.Atoi(digits)
 	if err != nil {
-		return 0, 0, "", false, false
+		return rowParts{}, false
 	}
 	rest := row[len(digits):]
-	endLine = startLine
+	endLine := startLine
 
 	// Hyphenated range indicates multiple lines combined into one.
 	if rest[0] == '-' {
 		var ok bool
 		if endLine, rest, ok = readRowRange(rest, startLine); !ok {
-			return 0, 0, "", false, false
+			return rowParts{}, false
 		}
 	}
 
 	if rest[0] != '|' && rest[0] != ' ' && rest[0] != '\t' {
-		return 0, 0, "", false, false
+		return rowParts{}, false
 	}
 	rest = strings.TrimLeft(rest, " \t")
-	barred = strings.HasPrefix(rest, "|")
-	return startLine, endLine, strings.TrimSpace(strings.TrimPrefix(rest, "|")), barred, true
+	barred := strings.HasPrefix(rest, "|")
+	return rowParts{start: startLine, end: endLine, text: strings.TrimSpace(strings.TrimPrefix(rest, "|")), barred: barred}, true
 }
 
 func readRowRange(rest string, startLine int) (endLine int, remainder string, ok bool) {

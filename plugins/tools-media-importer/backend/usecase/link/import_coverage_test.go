@@ -31,7 +31,17 @@ func (v syncingVault) Create(ctx context.Context, path string, content []byte) e
 	return nil
 }
 
-func createSyncTestLinks(t *testing.T) (*testLinks, *hosttest.Vault, *hosttest.Texts, *queuetest.Log, *stubFetcher) {
+// syncedLinks is the links over a vault whose writes reach the texts at once: the vault, its texts, the queue of
+// the tasks and the fetcher the links use.
+type syncedLinks struct {
+	links   *testLinks
+	vault   *hosttest.Vault
+	texts   *hosttest.Texts
+	queue   *queuetest.Log
+	fetcher *stubFetcher
+}
+
+func createSyncTestLinks(t *testing.T) syncedLinks {
 	t.Helper()
 	v := hosttest.New("Mills")
 	texts := hosttest.NewTexts(v.Vault().ID, "plug")
@@ -54,12 +64,13 @@ func createSyncTestLinks(t *testing.T) (*testLinks, *hosttest.Vault, *hosttest.T
 		Clock:    newFakeClock(time.Unix(1_700_000_000, 0)),
 		Entropy:  random.Entropy{},
 	}, func() ports.Fetcher { return sf }, func() fetch.Settings { return fetch.Settings{} })
-	return l, v, texts, q, sf
+	return syncedLinks{links: l, vault: v, texts: texts, queue: q, fetcher: sf}
 }
 
 func TestImportURLSuccessAndErrors(t *testing.T) {
 	ctx := t.Context()
-	l, _, _, q, _ := createSyncTestLinks(t)
+	synced := createSyncTestLinks(t)
+	l, q := synced.links, synced.queue
 	defer l.Close()
 
 	// Invalid URL fails before creating any note.
@@ -85,7 +96,8 @@ func TestImportURLSuccessAndErrors(t *testing.T) {
 	q.WaitForEnd(t, res.DownloadTaskID)
 
 	// Non-copyable URL records DownloadError; text fetch error records Error and keeps note.
-	l2, _, _, _, sf2 := createSyncTestLinks(t)
+	syncedAgain := createSyncTestLinks(t)
+	l2, sf2 := syncedAgain.links, syncedAgain.fetcher
 	defer l2.Close()
 	sf2.canCopy = false
 	sf2.textErr = errors.New("fetch failed")
@@ -106,7 +118,8 @@ func TestImportURLSuccessAndErrors(t *testing.T) {
 
 func TestFindOrCreateBranches(t *testing.T) {
 	ctx := t.Context()
-	l, v, hv, _, _, _, _, _ := createTestLinks()
+	hooked := createTestLinks()
+	l, v, hv := hooked.links, hooked.vault, hooked.hookedVault
 	defer l.Close()
 
 	// Creates a new note, then finds it on a second call.
@@ -141,7 +154,8 @@ func TestFindOrCreateBranches(t *testing.T) {
 
 func TestCreateLinksSkipsNonURLsAndCollectsFailures(t *testing.T) {
 	ctx := t.Context()
-	l, _, hv, _, _, _, _, _ := createTestLinks()
+	hooked := createTestLinks()
+	l, hv := hooked.links, hooked.hookedVault
 	defer l.Close()
 
 	paths, failed := l.CreateLinks(ctx, "links", []string{
@@ -162,7 +176,8 @@ func TestCreateLinksSkipsNonURLsAndCollectsFailures(t *testing.T) {
 
 func TestStartTextFetchStartCopyAndTextReaders(t *testing.T) {
 	ctx := t.Context()
-	l, _, _, q, sf := createSyncTestLinks(t)
+	synced := createSyncTestLinks(t)
+	l, q, sf := synced.links, synced.queue, synced.fetcher
 	defer l.Close()
 
 	made, err := l.Create(ctx, "", "", "https://example.com/story")
@@ -208,7 +223,8 @@ func TestStartTextFetchStartCopyAndTextReaders(t *testing.T) {
 	}
 
 	// Error branches of GetTextInfo, reportTask, endTask, and newEntropyReader.
-	l2, _, _, hs, _, hq, _, _ := createTestLinks()
+	hookedAgain := createTestLinks()
+	l2, hs, hq := hookedAgain.links, hookedAgain.hookedStore, hookedAgain.hookedQueue
 	defer l2.Close()
 	hs.readErr = func(string) error { return errors.New("read fail") }
 	if _, err := l2.GetTextInfo(ctx, made); err == nil {

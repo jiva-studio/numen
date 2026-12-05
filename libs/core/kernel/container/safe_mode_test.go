@@ -37,11 +37,11 @@ func TestContainerSafeModeDegradation(t *testing.T) {
 		if embedderReady(cfg) {
 			t.Fatal("expected EmbedderReady to report false in safe mode")
 		}
-		indexing, asking, closer, err := cfg.Embedders(ctx)
+		sources, closer, err := cfg.Embedders(ctx)
 		if err != nil {
 			t.Fatalf("expected nil error from Embedders in safe mode, got %v", err)
 		}
-		if indexing != nil || asking != nil {
+		if sources.Indexing != nil || sources.Asking != nil {
 			t.Fatal("expected nil embedders from Embedders in safe mode")
 		}
 		if err := closer(); err != nil {

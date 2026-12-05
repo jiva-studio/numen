@@ -46,13 +46,13 @@ func (h *presetsHandler) ListPresets(ctx context.Context, _ *api.ListPresetsRequ
 }
 
 func (h *presetsHandler) CreatePreset(ctx context.Context, req *api.CreatePresetRequest) (*api.CreatePresetResponse, error) {
-	made, code, indexOutdated, err := h.createCardNote(ctx, func(showing domain.Vault, in cards.New) (cards.CreateNoteResult, error) {
+	outcome, err := h.createCardNote(ctx, func(showing domain.Vault, in cards.New) (cards.CreateNoteResult, error) {
 		return h.create.CreatePreset(ctx, showing, in)
 	}, req.Title, req.Path)
 	if err != nil {
 		return nil, err
 	}
-	return &api.CreatePresetResponse{Path: made.Path, Error: code, IsIndexOutdated: indexOutdated}, nil
+	return &api.CreatePresetResponse{Path: outcome.Made.Path, Error: outcome.Code, IsIndexOutdated: outcome.IsIndexOutdated}, nil
 }
 
 func (h *presetsHandler) ScheduleDeck(ctx context.Context, req *api.ScheduleDeckRequest) (*api.ScheduleDeckResponse, error) {

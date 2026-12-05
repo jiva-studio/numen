@@ -15,7 +15,7 @@ import (
 
 // Files reads, moves and removes the files of the vault.
 type Files interface {
-	Read(ctx context.Context, filePath string) (hash string, stat domain.FileStat, isListed bool, err error)
+	Read(ctx context.Context, filePath string) (transfer.LocalFile, error)
 	Move(ctx context.Context, from, to string, baseline *domain.FileStat) error
 	Remove(ctx context.Context, filePath string, baseline *domain.FileStat) error
 }
@@ -65,7 +65,8 @@ func New(parts Parts) *Applier {
 // whose revision changes only its metadata, such as the revision that wraps it into a share, is not downloaded again:
 // the record moves to the revision and the next push sends the removal.
 func (a *Applier) Apply(ctx context.Context, stored *note.StoredRevision, meta note.Meta, record transfer.FileRecord, isKnown bool) error {
-	hash, stat, isListed, err := a.parts.Files.Read(ctx, meta.Path)
+	local, err := a.parts.Files.Read(ctx, meta.Path)
+	hash, stat, isListed := local.Hash, local.Stat, local.IsListed
 	if err != nil {
 		return refuseNotANote(meta.Path, err)
 	}
@@ -99,7 +100,8 @@ func (a *Applier) applyMove(ctx context.Context, stored *note.StoredRevision, me
 	if localAtNew == meta.Hash {
 		return true, a.parts.Adopter.Adopt(ctx, stored, meta, record, true)
 	}
-	oldHash, oldStat, isListed, err := a.parts.Files.Read(ctx, record.Path)
+	local, err := a.parts.Files.Read(ctx, record.Path)
+	oldHash, oldStat, isListed := local.Hash, local.Stat, local.IsListed
 	if errors.Is(err, host.ErrNotANote) {
 		return false, nil
 	}

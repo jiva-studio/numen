@@ -65,17 +65,27 @@ func TestApply_SendsAConflictToTheResolver(t *testing.T) {
 	}
 }
 
-func makeMovedFile(t *testing.T, seq uint64, path string) (*pulltest.World, *note.StoredRevision, note.Meta, transfer.FileRecord) {
+// movedFile is a world that holds a file whose head names another path than its record: the world, the head, its
+// meta and the record.
+type movedFile struct {
+	world  *pulltest.World
+	rev    *note.StoredRevision
+	meta   note.Meta
+	record transfer.FileRecord
+}
+
+func makeMovedFile(t *testing.T, seq uint64, path string) movedFile {
 	t.Helper()
 	w := pulltest.NewWorld(t)
 	rev, meta := w.MakeRevision(t, seq, pulltest.MakeFileID(1), 2, path, []byte("body"))
 	record := pulltest.MakeRecord(rev, meta, "old.md", 1)
 	w.SetRecords(record)
-	return w, rev, meta, record
+	return movedFile{world: w, rev: rev, meta: meta, record: record}
 }
 
 func TestApply_AdoptsAMoveTheVaultAlreadyHas(t *testing.T) {
-	w, rev, meta, record := makeMovedFile(t, 4, "new.md")
+	moved := makeMovedFile(t, 4, "new.md")
+	w, rev, meta, record := moved.world, moved.rev, moved.meta, moved.record
 	w.Files.Stats["new.md"] = domain.FileStat{Path: "new.md", Hash: meta.Hash}
 
 	if err := w.NewContent().Apply(t.Context(), rev, meta, record, true); err != nil {
@@ -90,7 +100,8 @@ func TestApply_AdoptsAMoveTheVaultAlreadyHas(t *testing.T) {
 }
 
 func TestApply_DownloadsAMovedFileMissingHere(t *testing.T) {
-	w, rev, meta, record := makeMovedFile(t, 4, "new.md")
+	moved := makeMovedFile(t, 4, "new.md")
+	w, rev, meta, record := moved.world, moved.rev, moved.meta, moved.record
 
 	if err := w.NewContent().Apply(t.Context(), rev, meta, record, true); err != nil {
 		t.Fatal(err)
@@ -101,7 +112,8 @@ func TestApply_DownloadsAMovedFileMissingHere(t *testing.T) {
 }
 
 func TestApply_ReturnsTheErrorOfReadingTheMovedFile(t *testing.T) {
-	w, rev, meta, record := makeMovedFile(t, 4, "new.md")
+	moved := makeMovedFile(t, 4, "new.md")
+	w, rev, meta, record := moved.world, moved.rev, moved.meta, moved.record
 	statErr := errors.New("disk read error")
 	w.Files.StatErr["old.md"] = statErr
 
@@ -111,7 +123,8 @@ func TestApply_ReturnsTheErrorOfReadingTheMovedFile(t *testing.T) {
 }
 
 func TestApply_MovesTheLocalFileOverItsStat(t *testing.T) {
-	w, rev, meta, record := makeMovedFile(t, 7, "New.md")
+	moved := makeMovedFile(t, 7, "New.md")
+	w, rev, meta, record := moved.world, moved.rev, moved.meta, moved.record
 	oldStat := domain.FileStat{Path: "old.md", Size: meta.Size, Hash: meta.Hash}
 	w.Files.Stats["old.md"] = oldStat
 
@@ -134,7 +147,8 @@ func TestApply_MovesTheLocalFileOverItsStat(t *testing.T) {
 }
 
 func TestApply_MovesAListedFileWithoutABaseline(t *testing.T) {
-	w, rev, meta, record := makeMovedFile(t, 7, "dest.md")
+	moved := makeMovedFile(t, 7, "dest.md")
+	w, rev, meta, record := moved.world, moved.rev, moved.meta, moved.record
 	w.Files.StatErr["old.md"] = host.ErrFileAbsent
 	w.Absent.Listed = []host.AbsentFile{{Path: "old.md", Hash: meta.Hash, Size: meta.Size}}
 
@@ -148,7 +162,8 @@ func TestApply_MovesAListedFileWithoutABaseline(t *testing.T) {
 
 func TestApply_DefersAMoveTheHostRefuses(t *testing.T) {
 	for _, moveErr := range []error{host.ErrStale, host.ErrAlreadyExists} {
-		w, rev, meta, record := makeMovedFile(t, 12, "new.md")
+		moved := makeMovedFile(t, 12, "new.md")
+		w, rev, meta, record := moved.world, moved.rev, moved.meta, moved.record
 		w.Files.Stats["old.md"] = domain.FileStat{Path: "old.md", Size: meta.Size, Hash: meta.Hash}
 		w.Transfers.MoveErr = moveErr
 
@@ -165,7 +180,8 @@ func TestApply_DefersAMoveTheHostRefuses(t *testing.T) {
 }
 
 func TestApply_ReturnsAnyOtherErrorOfTheMove(t *testing.T) {
-	w, rev, meta, record := makeMovedFile(t, 12, "new.md")
+	moved := makeMovedFile(t, 12, "new.md")
+	w, rev, meta, record := moved.world, moved.rev, moved.meta, moved.record
 	w.Files.Stats["old.md"] = domain.FileStat{Path: "old.md", Size: meta.Size, Hash: meta.Hash}
 	ioErr := errors.New("rename failed")
 	w.Transfers.MoveErr = ioErr
@@ -175,20 +191,22 @@ func TestApply_ReturnsAnyOtherErrorOfTheMove(t *testing.T) {
 	}
 }
 
-func makeMoveOntoTakenPath(t *testing.T, oldHash string) (*pulltest.World, *note.StoredRevision, note.Meta, transfer.FileRecord) {
+func makeMoveOntoTakenPath(t *testing.T, oldHash string) movedFile {
 	t.Helper()
-	w, rev, meta, record := makeMovedFile(t, 9, "taken.md")
+	moved := makeMovedFile(t, 9, "taken.md")
+	w, meta := moved.world, moved.meta
 	if oldHash == "" {
 		oldHash = meta.Hash
 	}
 	w.Files.Stats["old.md"] = domain.FileStat{Path: "old.md", Size: meta.Size, Hash: oldHash}
 	w.Files.Stats["taken.md"] = domain.FileStat{Path: "taken.md", Size: 5, Hash: note.Hash([]byte("other"))}
 	w.Conflicts.Outcome.Applied, w.Conflicts.Outcome.Copy = []string{"taken.md"}, "taken (conflict).md"
-	return w, rev, meta, record
+	return moved
 }
 
 func TestApply_SettlesATakenPathAndRemovesTheMovedFile(t *testing.T) {
-	w, rev, meta, record := makeMoveOntoTakenPath(t, "")
+	taken := makeMoveOntoTakenPath(t, "")
+	w, rev, meta, record := taken.world, taken.rev, taken.meta, taken.record
 
 	if err := w.NewContent().Apply(t.Context(), rev, meta, record, true); err != nil {
 		t.Fatal(err)
@@ -203,7 +221,8 @@ func TestApply_SettlesATakenPathAndRemovesTheMovedFile(t *testing.T) {
 }
 
 func TestApply_KeepsTheMovedFileWhenTheConflictFails(t *testing.T) {
-	w, rev, meta, record := makeMoveOntoTakenPath(t, "")
+	taken := makeMoveOntoTakenPath(t, "")
+	w, rev, meta, record := taken.world, taken.rev, taken.meta, taken.record
 	writeErr := errors.New("store write failed")
 	w.State.WriteRecordsErr = writeErr
 
@@ -216,7 +235,8 @@ func TestApply_KeepsTheMovedFileWhenTheConflictFails(t *testing.T) {
 }
 
 func TestApply_KeepsAMovedFileEditedHere(t *testing.T) {
-	w, rev, meta, record := makeMoveOntoTakenPath(t, note.Hash([]byte("edited")))
+	taken := makeMoveOntoTakenPath(t, note.Hash([]byte("edited")))
+	w, rev, meta, record := taken.world, taken.rev, taken.meta, taken.record
 
 	if err := w.NewContent().Apply(t.Context(), rev, meta, record, true); err != nil {
 		t.Fatal(err)
@@ -227,7 +247,8 @@ func TestApply_KeepsAMovedFileEditedHere(t *testing.T) {
 }
 
 func TestApply_KeepsTheMovedFileWhenTheConflictIsHeld(t *testing.T) {
-	w, rev, meta, record := makeMoveOntoTakenPath(t, "")
+	taken := makeMoveOntoTakenPath(t, "")
+	w, rev, meta, record := taken.world, taken.rev, taken.meta, taken.record
 	w.Conflicts.Err = errors.New("conflict unresolved")
 
 	if err := w.NewContent().Apply(t.Context(), rev, meta, record, true); err != nil {
@@ -240,13 +261,15 @@ func TestApply_KeepsTheMovedFileWhenTheConflictIsHeld(t *testing.T) {
 
 func TestApply_IgnoresAMovedFileTheHostCannotRemove(t *testing.T) {
 	for _, removeErr := range []error{host.ErrNotExist, host.ErrStale} {
-		w, rev, meta, record := makeMoveOntoTakenPath(t, "")
+		taken := makeMoveOntoTakenPath(t, "")
+		w, rev, meta, record := taken.world, taken.rev, taken.meta, taken.record
 		w.Transfers.RemoveErr = removeErr
 		if err := w.NewContent().Apply(t.Context(), rev, meta, record, true); err != nil {
 			t.Fatalf("Apply(%v) = %v, want nil", removeErr, err)
 		}
 	}
-	w, rev, meta, record := makeMoveOntoTakenPath(t, "")
+	taken := makeMoveOntoTakenPath(t, "")
+	w, rev, meta, record := taken.world, taken.rev, taken.meta, taken.record
 	ioErr := errors.New("remove io failure")
 	w.Transfers.RemoveErr = ioErr
 	if err := w.NewContent().Apply(t.Context(), rev, meta, record, true); !errors.Is(err, ioErr) {

@@ -32,7 +32,8 @@ func readEntryFrom(books *Reader, name, entry string) ([]byte, error) {
 }
 
 func TestReadBookEntryOpensTheFileOnceForManyEntries(t *testing.T) {
-	files, name, _, _ := writeBook(t)
+	written := writeBook(t)
+	files, name := written.files, written.name
 	books, opens := newCountingReader(t, files)
 	for range 50 {
 		for _, entry := range []string{"EPUB/cover.png", "EPUB/c1.xhtml", "EPUB/c2.xhtml"} {
@@ -47,7 +48,8 @@ func TestReadBookEntryOpensTheFileOnceForManyEntries(t *testing.T) {
 }
 
 func TestReadBookEntryReopensTheBookWhenTheFileChanged(t *testing.T) {
-	files, name, _, _ := writeBook(t)
+	written := writeBook(t)
+	files, name := written.files, written.name
 	books, opens := newCountingReader(t, files)
 	if _, err := readEntryFrom(books, name, "EPUB/cover.png"); err != nil {
 		t.Fatal(err)
@@ -75,7 +77,7 @@ func TestReadBookEntryReopensTheBookWhenTheFileChanged(t *testing.T) {
 }
 
 func TestReadBookEntryEvictsTheLeastRecentlyReadBook(t *testing.T) {
-	files, _, _, _ := writeBook(t)
+	files := writeBook(t).files
 	books, opens := newCountingReader(t, files)
 	for i := range maxCachedBooks {
 		name := "copy" + string(rune('a'+i)) + ".epub"
@@ -110,7 +112,8 @@ func TestReadBookEntryEvictsTheLeastRecentlyReadBook(t *testing.T) {
 }
 
 func TestReadBookEntryAnswersConcurrentRequests(t *testing.T) {
-	files, name, _, _ := writeBook(t)
+	written := writeBook(t)
+	files, name := written.files, written.name
 	books, opens := newCountingReader(t, files)
 	var wg sync.WaitGroup
 	for range 32 {
@@ -135,7 +138,8 @@ func TestReadBookEntryAnswersConcurrentRequests(t *testing.T) {
 }
 
 func TestCloseClosesTheFilesOfTheCachedBooks(t *testing.T) {
-	files, name, _, _ := writeBook(t)
+	written := writeBook(t)
+	files, name := written.files, written.name
 	books, _ := newCountingReader(t, files)
 	if _, err := readEntryFrom(books, name, "EPUB/cover.png"); err != nil {
 		t.Fatal(err)
@@ -152,7 +156,8 @@ func TestCloseClosesTheFilesOfTheCachedBooks(t *testing.T) {
 }
 
 func TestCloseKeepsTheFileOpenForAReadingRequest(t *testing.T) {
-	files, name, _, _ := writeBook(t)
+	written := writeBook(t)
+	files, name := written.files, written.name
 	books, _ := newCountingReader(t, files)
 	book, err := books.books.acquire(t.Context(), files, "", name)
 	if err != nil {
@@ -170,7 +175,8 @@ func TestCloseKeepsTheFileOpenForAReadingRequest(t *testing.T) {
 }
 
 func TestCacheLRUAndConcurrentEviction(t *testing.T) {
-	files, name, _, _ := writeBook(t)
+	written := writeBook(t)
+	files, name := written.files, written.name
 	files.WriteFile("second.epub", string(testsupport.CreateImageEpub(t)))
 	books, opens := newCountingReader(t, files)
 

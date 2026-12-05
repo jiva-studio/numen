@@ -11,6 +11,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
@@ -42,9 +43,9 @@ func (b brokenVault) RemoveNote(ctx context.Context, target string) (string, []s
 	return b.fakeNoteVault.RemoveNote(ctx, target)
 }
 
-func (b brokenVault) RenameNote(ctx context.Context, from, title string) (string, bool, *domain.MoveResult, error) {
+func (b brokenVault) RenameNote(ctx context.Context, from, title string) (plugin.NoteRename, error) {
 	if from == brokenPath {
-		return "", false, nil, errors.New(diskFull)
+		return plugin.NoteRename{}, errors.New(diskFull)
 	}
 	return b.fakeNoteVault.RenameNote(ctx, from, title)
 }

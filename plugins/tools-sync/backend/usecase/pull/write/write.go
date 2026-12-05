@@ -43,7 +43,7 @@ type Adopter interface {
 
 // Files reads the files of the vault.
 type Files interface {
-	Read(ctx context.Context, filePath string) (hash string, stat domain.FileStat, isListed bool, err error)
+	Read(ctx context.Context, filePath string) (transfer.LocalFile, error)
 }
 
 // Deps are the services a writer stages, settles, reports and saves files with.
@@ -171,7 +171,8 @@ func (w *Writer) settleRace(ctx context.Context, stored *note.StoredRevision, me
 	if err := w.deps.Downloads.Discard(ctx, w.parts.Vault, stored.Revision.FileID); err != nil {
 		return err
 	}
-	hash, stat, _, err := w.parts.Files.Read(ctx, meta.Path)
+	local, err := w.parts.Files.Read(ctx, meta.Path)
+	hash, stat := local.Hash, local.Stat
 	if err != nil {
 		return err
 	}

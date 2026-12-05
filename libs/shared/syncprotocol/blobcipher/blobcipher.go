@@ -31,7 +31,7 @@ func Seal(random io.Reader, revisionKey [32]byte, fileID [16]byte, plain []byte,
 
 // Open returns the plain body of a blob made by Seal. Every failure to read the blob is ErrCannotOpen.
 func Open(revisionKey [32]byte, fileID [16]byte, blob []byte) ([]byte, error) {
-	h, flags, chunkLog2, err := parseHeader(blob)
+	h, fields, err := parseHeader(blob)
 	if err != nil {
 		return nil, err
 	}
@@ -39,7 +39,7 @@ func Open(revisionKey [32]byte, fileID [16]byte, blob []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	stream, err := openStream(sealer, blob[headerSize:], 1<<chunkLog2)
+	stream, err := openStream(sealer, blob[headerSize:], 1<<fields.ChunkLog2)
 	if err != nil {
 		return nil, err
 	}
@@ -47,7 +47,7 @@ func Open(revisionKey [32]byte, fileID [16]byte, blob []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if flags&flagCompressed != 0 {
+	if fields.Flags&flagCompressed != 0 {
 		return decompress(payload)
 	}
 	return payload, nil

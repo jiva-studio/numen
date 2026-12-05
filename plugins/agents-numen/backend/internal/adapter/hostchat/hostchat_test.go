@@ -57,7 +57,14 @@ type asked struct {
 	priority connection.Priority
 }
 
-func ask(t *testing.T, stream *fakeStream, openErr error) (conversation.Reply, []string, asked, error) {
+// answer is what a turn came to: the reply, the text spoken while it ran and what the chat was asked to open.
+type answer struct {
+	reply  conversation.Reply
+	spoken []string
+	got    asked
+}
+
+func ask(t *testing.T, stream *fakeStream, openErr error) (answer, error) {
 	t.Helper()
 	var got asked
 	chat := New(func(_ context.Context, request *llm.ChatRequest, priority connection.Priority, row connection.PreferredRow) (Stream, error) {
@@ -81,11 +88,12 @@ func ask(t *testing.T, stream *fakeStream, openErr error) (conversation.Reply, [
 		spoken = append(spoken, text)
 		return nil
 	})
-	return reply, spoken, got, err
+	return answer{reply: reply, spoken: spoken, got: got}, err
 }
 
 func TestATurnIsAskedForInteractivelyWithTheMessagesToolsAndOptions(t *testing.T) {
-	_, _, got, err := ask(t, &fakeStream{finish: &llm.ChatFinish{}}, nil)
+	gotAnswer, err := ask(t, &fakeStream{finish: &llm.ChatFinish{}}, nil)
+	got := gotAnswer.got
 
 	if err != nil {
 		t.Fatal(err)
@@ -103,7 +111,8 @@ func TestATurnIsAskedForInteractivelyWithTheMessagesToolsAndOptions(t *testing.T
 }
 
 func TestTheConnectionAndTheModelOfTheTurnAreAskedAlone(t *testing.T) {
-	_, _, got, err := ask(t, &fakeStream{finish: &llm.ChatFinish{}}, nil)
+	gotAnswer, err := ask(t, &fakeStream{finish: &llm.ChatFinish{}}, nil)
+	got := gotAnswer.got
 
 	if err != nil {
 		t.Fatal(err)
@@ -120,7 +129,8 @@ func TestTheTextAndTheCallsOfTheStreamMakeTheReply(t *testing.T) {
 		{Event: &llm.ChatFrame_ToolCall{ToolCall: &llm.ToolCall{Id: "c3", Name: "note_read", ArgumentsJson: `{"path":"B.md"}`}}},
 	}, finish: &llm.ChatFinish{Reason: llm.FinishReason_FINISH_REASON_TOOL_CALLS}}
 
-	reply, spoken, _, err := ask(t, stream, nil)
+	replyAnswer, err := ask(t, stream, nil)
+	reply, spoken := replyAnswer.reply, replyAnswer.spoken
 
 	if err != nil {
 		t.Fatal(err)
@@ -137,7 +147,8 @@ func TestTheTextAndTheCallsOfTheStreamMakeTheReply(t *testing.T) {
 func TestAnAnswerEndedByTheLengthLimitIsTruncated(t *testing.T) {
 	stream := &fakeStream{frames: []*llm.ChatFrame{text("The plan")}, finish: &llm.ChatFinish{Reason: llm.FinishReason_FINISH_REASON_LENGTH}}
 
-	reply, _, _, err := ask(t, stream, nil)
+	replyAnswer, err := ask(t, stream, nil)
+	reply := replyAnswer.reply
 
 	if err != nil || !reply.IsCut {
 		t.Errorf("reply = %+v, %v", reply, err)
@@ -147,7 +158,7 @@ func TestAnAnswerEndedByTheLengthLimitIsTruncated(t *testing.T) {
 func TestEveryStreamOfTheModelIsClosed(t *testing.T) {
 	stream := &fakeStream{frames: []*llm.ChatFrame{text("hi")}, finish: &llm.ChatFinish{Reason: llm.FinishReason_FINISH_REASON_STOP}}
 
-	if _, _, _, err := ask(t, stream, nil); err != nil {
+	if _, err := ask(t, stream, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -157,7 +168,7 @@ func TestEveryStreamOfTheModelIsClosed(t *testing.T) {
 
 	closeErr := errors.New("close failed")
 	streamWithErr := &fakeStream{frames: []*llm.ChatFrame{text("hi")}, finish: &llm.ChatFinish{Reason: llm.FinishReason_FINISH_REASON_STOP}, closeErr: closeErr}
-	if _, _, _, err := ask(t, streamWithErr, nil); !errors.Is(err, closeErr) {
+	if _, err := ask(t, streamWithErr, nil); !errors.Is(err, closeErr) {
 		t.Errorf("close error = %v, want %v", err, closeErr)
 	}
 
@@ -174,7 +185,7 @@ func TestEveryStreamOfTheModelIsClosed(t *testing.T) {
 func TestTheErrorOfTheCoreReachesTheCaller(t *testing.T) {
 	failure := &connection.AllFailedError{Failures: []connection.Failure{{ConnectionName: "Ferry API", Reason: "unavailable"}}}
 
-	_, _, _, err := ask(t, nil, failure)
+	_, err := ask(t, nil, failure)
 
 	if !errors.Is(err, failure) {
 		t.Errorf("err = %v, want the failure of the rows", err)
@@ -184,7 +195,8 @@ func TestTheErrorOfTheCoreReachesTheCaller(t *testing.T) {
 func TestAFailureInTheMiddleOfTheStreamKeepsTheText(t *testing.T) {
 	stream := &fakeStream{frames: []*llm.ChatFrame{text("The plan is ")}, err: connection.ErrNoConnection}
 
-	reply, spoken, _, err := ask(t, stream, nil)
+	replyAnswer, err := ask(t, stream, nil)
+	reply, spoken := replyAnswer.reply, replyAnswer.spoken
 
 	if !errors.Is(err, connection.ErrNoConnection) || strings.Join(spoken, "") != "The plan is " || reply.Message.Text != "The plan is " {
 		t.Errorf("err = %v, spoken %v, reply %+v", err, spoken, reply)
@@ -208,7 +220,8 @@ func TestTheSubjectOfACallIsItsQueryAboutOrTitleElseItsPath(t *testing.T) {
 				{Event: &llm.ChatFrame_ToolCall{ToolCall: &llm.ToolCall{Id: "c1", Name: "note_search", ArgumentsJson: c.arguments}}},
 			}, finish: &llm.ChatFinish{Reason: llm.FinishReason_FINISH_REASON_TOOL_CALLS}}
 
-			reply, _, _, err := ask(t, stream, nil)
+			replyAnswer, err := ask(t, stream, nil)
+			reply := replyAnswer.reply
 
 			if err != nil {
 				t.Fatal(err)

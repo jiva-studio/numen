@@ -33,24 +33,32 @@ func (q *QueryReads) ListLinksOf(ctx context.Context, vaultID domain.VaultID, fr
 }
 
 func (r *resolution) getLinksOf(ctx context.Context, from []string) (_ map[string][]domain.ResolvedLink, err error) {
-	grouped, order, allLinks, err := r.readLinksAt(ctx, from)
+	read, err := r.readLinksAt(ctx, from)
 	if err != nil {
 		return nil, err
 	}
-	if err := r.preloadCandidates(ctx, allLinks); err != nil {
+	if err := r.preloadCandidates(ctx, read.all); err != nil {
 		return nil, err
 	}
-	return r.resolveLinksOf(ctx, grouped, order)
+	return r.resolveLinksOf(ctx, read.grouped, read.order)
 }
 
-func (r *resolution) readLinksAt(ctx context.Context, from []string) (_ map[string][]domain.ResolvedLink, _ []string, _ []domain.ResolvedLink, err error) {
+// linksRead is the links stored at some paths: grouped by path, the paths in the order they were read, and all
+// of the links in that order.
+type linksRead struct {
+	grouped map[string][]domain.ResolvedLink
+	order   []string
+	all     []domain.ResolvedLink
+}
+
+func (r *resolution) readLinksAt(ctx context.Context, from []string) (_ linksRead, err error) {
 	wanted, err := json.Marshal(from)
 	if err != nil {
-		return nil, nil, nil, err
+		return linksRead{}, err
 	}
 	rows, err := r.statements.QueryContext(ctx, linksAtSQL, r.vault, string(wanted))
 	if err != nil {
-		return nil, nil, nil, err
+		return linksRead{}, err
 	}
 	defer func() { err = sqlwrite.JoinClose(err, rows.Close()) }()
 
@@ -62,7 +70,7 @@ func (r *resolution) readLinksAt(ctx context.Context, from []string) (_ map[stri
 		var l domain.ResolvedLink
 		if err := rows.Scan(&path, &l.Target.Scheme, &l.Target.Value, &role,
 			&l.Type, &l.Note, &l.Label, &marker); err != nil {
-			return nil, nil, nil, err
+			return linksRead{}, err
 		}
 		l.From = path
 		l.Role = domain.LinkRole(role)
@@ -74,9 +82,9 @@ func (r *resolution) readLinksAt(ctx context.Context, from []string) (_ map[stri
 		allLinks = append(allLinks, l)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, nil, nil, err
+		return linksRead{}, err
 	}
-	return grouped, order, allLinks, nil
+	return linksRead{grouped: grouped, order: order, all: allLinks}, nil
 }
 
 func (r *resolution) resolveLinksOf(ctx context.Context, grouped map[string][]domain.ResolvedLink, order []string) (map[string][]domain.ResolvedLink, error) {
@@ -122,11 +130,12 @@ func (q *QueryReads) ListBacklinksOf(ctx context.Context, vaultID domain.VaultID
 }
 
 func (r *resolution) getBacklinksOf(ctx context.Context, to []string) (_ map[string][]domain.ResolvedLink, err error) {
-	wanted, identifiers, bases, err := r.readAddressingAt(ctx, to)
+	addressing, err := r.readAddressingAt(ctx, to)
+	wanted := addressing.wanted
 	if err != nil || len(wanted) == 0 {
 		return map[string][]domain.ResolvedLink{}, err
 	}
-	candidates, err := r.getBacklinkCandidatesAt(ctx, identifiers, bases)
+	candidates, err := r.getBacklinkCandidatesAt(ctx, addressing.identifiers, addressing.bases)
 	if err != nil {
 		return nil, err
 	}
@@ -149,24 +158,33 @@ func (r *resolution) getBacklinksOf(ctx context.Context, to []string) (_ map[str
 	return out, nil
 }
 
-func (r *resolution) readAddressingAt(ctx context.Context, to []string) (wanted map[string]bool, identifiers, bases []string, err error) {
+// addressingRead is how the notes at some paths are addressed: the paths found, and the identifiers and the
+// base names the notes are linked by.
+type addressingRead struct {
+	wanted      map[string]bool
+	identifiers []string
+	bases       []string
+}
+
+func (r *resolution) readAddressingAt(ctx context.Context, to []string) (_ addressingRead, err error) {
 	pathsJSON, err := json.Marshal(to)
 	if err != nil {
-		return nil, nil, nil, err
+		return addressingRead{}, err
 	}
 	rows, err := r.statements.QueryContext(ctx, addressingAtSQL, r.vault, string(pathsJSON))
 	if err != nil {
-		return nil, nil, nil, err
+		return addressingRead{}, err
 	}
 	defer func() { err = sqlwrite.JoinClose(err, rows.Close()) }()
 
-	wanted = make(map[string]bool, len(to))
+	var identifiers, bases []string
+	wanted := make(map[string]bool, len(to))
 	seenID := map[string]bool{}
 	seenBase := map[string]bool{}
 	for rows.Next() {
 		var path, id, base string
 		if err := rows.Scan(&path, &id, &base); err != nil {
-			return nil, nil, nil, err
+			return addressingRead{}, err
 		}
 		wanted[path] = true
 		if id != "" && !seenID[id] {
@@ -178,7 +196,7 @@ func (r *resolution) readAddressingAt(ctx context.Context, to []string) (wanted 
 			bases = append(bases, base)
 		}
 	}
-	return wanted, identifiers, bases, rows.Err()
+	return addressingRead{wanted: wanted, identifiers: identifiers, bases: bases}, rows.Err()
 }
 
 func (r *resolution) getBacklinkCandidatesAt(ctx context.Context, identifiers, bases []string) (_ []domain.ResolvedLink, err error) {

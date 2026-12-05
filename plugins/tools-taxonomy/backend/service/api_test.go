@@ -155,12 +155,12 @@ func TestMountExposesToolsAndFunctions(t *testing.T) {
 	}
 
 	fnClient := searchfunctiontest.NewClient(web.Client(), web.URL, "plugin-token")
-	paths, _, _, err := fnClient.FindDocuments(t.Context(), searchfunctiontest.Call{Function: "hasAnyTag", VaultID: "garden"}, 10)
+	found, err := fnClient.FindDocuments(t.Context(), searchfunctiontest.Call{Function: "hasAnyTag", VaultID: "garden"}, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(paths, []string{"a.md"}) {
-		t.Fatalf("FindDocuments = %v, want [a.md]", paths)
+	if !slices.Equal(found.Paths, []string{"a.md"}) {
+		t.Fatalf("FindDocuments = %v, want [a.md]", found.Paths)
 	}
 }
 

@@ -54,8 +54,8 @@ func TestCacheNilReceiverGuards(t *testing.T) {
 	}
 	c.setTypes(0, v, paths, nil)
 
-	if gen, cached, missing, err := c.splitHeads(v, paths); err != nil || gen != 0 || len(cached) != 0 || !slices.Equal(missing, paths) {
-		t.Fatalf("nil splitHeads = (%d, %v, %v, %v)", gen, cached, missing, err)
+	if split, err := c.splitHeads(v, paths); err != nil || split.generation != 0 || len(split.cached) != 0 || !slices.Equal(split.missing, paths) {
+		t.Fatalf("nil splitHeads = (%d, %v, %v, %v)", split.generation, split.cached, split.missing, err)
 	}
 	c.setHeads(0, v, paths, nil)
 }
@@ -158,12 +158,14 @@ func TestCacheNotesTypesHeadsAndGraphLoaded(t *testing.T) {
 	c.setHeads(gen, v, []string{"a.md", "absent.md"}, map[string]frontmatter.Head{
 		"a.md": {Type: "book", Values: map[string]any{"k": "v"}},
 	})
-	_, heads, missHeads, err := c.splitHeads(v, []string{"a.md", "absent.md", "c.md", "c.md"})
+	headsSplit, err := c.splitHeads(v, []string{"a.md", "absent.md", "c.md", "c.md"})
+	heads, missHeads := headsSplit.cached, headsSplit.missing
 	if err != nil || heads["a.md"].Values["k"] != "v" || len(heads) != 1 || !slices.Equal(missHeads, []string{"c.md"}) {
 		t.Fatalf("splitHeads = (%v, %v, %v)", heads, missHeads, err)
 	}
 	heads["a.md"].Values["k"] = "mutated"
-	_, heads2, _, err := c.splitHeads(v, []string{"a.md"})
+	again, err := c.splitHeads(v, []string{"a.md"})
+	heads2 := again.cached
 	if err != nil || heads2["a.md"].Values["k"] != "v" {
 		t.Fatalf("cached head Values was mutated: %+v", heads2["a.md"])
 	}
@@ -197,7 +199,8 @@ func TestCacheNotesTypesHeadsAndGraphLoaded(t *testing.T) {
 		t.Fatalf("graph-loaded splitTypes missing = %v", m)
 	}
 
-	_, decoded, missDecoded, err := c.splitHeads(v, []string{"loaded.md", "unknown.md"})
+	decodedSplit, err := c.splitHeads(v, []string{"loaded.md", "unknown.md"})
+	decoded, missDecoded := decodedSplit.cached, decodedSplit.missing
 	if err != nil || len(missDecoded) != 0 || decoded["loaded.md"].Type != "article" {
 		t.Fatalf("graph-loaded splitHeads = (%+v, %v, %v)", decoded, missDecoded, err)
 	}
@@ -206,7 +209,7 @@ func TestCacheNotesTypesHeadsAndGraphLoaded(t *testing.T) {
 	}
 
 	// Invalid raw frontmatter returns error naming the path.
-	if _, _, _, err := c.splitHeads(v, []string{"bad.md"}); err == nil || !strings.Contains(err.Error(), "bad.md") {
+	if _, err := c.splitHeads(v, []string{"bad.md"}); err == nil || !strings.Contains(err.Error(), "bad.md") {
 		t.Fatalf("expected error mentioning bad.md, got %v", err)
 	}
 }

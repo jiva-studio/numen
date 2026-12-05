@@ -98,7 +98,8 @@ func TestClassifyCreateReadsEachEndOfTheUseCase(t *testing.T) {
 		{what: "name taken", err: ports.ErrAlreadyExists, code: api.ErrorCodeAlreadyExists},
 		{what: "disk", err: errors.New("disk boom"), failure: server.CodeInternal},
 	} {
-		made, code, outdated, err := apierror.ClassifyCreate(one.made, one.err)
+		outcome, err := apierror.ClassifyCreate(one.made, one.err)
+		made, code, outdated := outcome.Made, outcome.Code, outcome.IsIndexOutdated
 		failure, isFailure := errors.AsType[*server.APIError](err)
 		if made.Path != one.path || code != one.code || outdated != one.outdated {
 			t.Errorf("%s: got %+v, %v, %v", one.what, made, code, outdated)

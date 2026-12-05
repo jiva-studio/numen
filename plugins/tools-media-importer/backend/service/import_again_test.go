@@ -30,7 +30,8 @@ func TestImportOfAnAddressThatHasALinkNoteOpensThatNote(t *testing.T) {
 }
 
 func TestImportOfAnAddressWhoseLinkNoteMovedOpensTheMovedNote(t *testing.T) {
-	links, _, hosted, _ := newMockLinks(t)
+	mock := newMockLinks(t)
+	links, hosted := mock.links, mock.hosted
 	commands, err := newCommands(links)
 	if err != nil {
 		t.Fatal(err)

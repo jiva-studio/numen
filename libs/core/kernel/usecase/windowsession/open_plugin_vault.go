@@ -41,11 +41,11 @@ func (u OpenPluginVault) Execute(ctx context.Context, id domain.VaultID) error {
 	if err := u.identity.Execute(v); err != nil {
 		return err
 	}
-	ctx, open, end, err := u.guard.tryBeginPluginOpen(ctx)
+	ctx, open, err := u.guard.tryBeginPluginOpen(ctx)
 	if err != nil {
 		return fmt.Errorf("%s cannot be opened now: %w: %w", v.Name, domain.ErrUnavailable, err)
 	}
-	defer end()
+	defer u.guard.endPluginOpen(open)
 	if u.pages.IsQuestionOpen() {
 		return plugin.ErrUnsavedChanges
 	}
