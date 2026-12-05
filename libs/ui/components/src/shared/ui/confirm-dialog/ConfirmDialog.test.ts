@@ -98,7 +98,7 @@ describe('ConfirmDialog', () => {
 
   it('wraps Tab from the last button to the close button of the head and back', async () => {
     mountDialog()
-    const close = getBody().get('button[aria-label="Close"]')
+    const close = getBody().get('header button')
     const confirm = getButton('Delete')
     ;(confirm.element as HTMLElement).focus()
     await confirm.trigger('keydown', { key: 'Tab' })

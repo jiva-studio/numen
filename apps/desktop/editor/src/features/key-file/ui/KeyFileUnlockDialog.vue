@@ -23,7 +23,7 @@ function onSubmit(): void {
 </script>
 
 <template>
-  <Dialog is-form :label="words.unlockTitle" :hint="words.unlockHint" @submit="onSubmit" @cancel="emit('cancel')">
+  <Dialog is-form :label="words.unlockTitle" :close-label="words.closeDialog" :hint="words.unlockHint" @submit="onSubmit" @cancel="emit('cancel')">
     <PassphraseField
       :label="words.passphraseField"
       :value="passphrase"

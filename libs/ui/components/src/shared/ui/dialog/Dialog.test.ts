@@ -8,7 +8,7 @@ import { provideDialogHost } from './host'
 const mountDialog = (props: Record<string, unknown> = {}) =>
   mount(Dialog, {
     attachTo: document.body,
-    props: { label: 'Restore identity', hint: 'Enter the words.', ...props },
+    props: { label: 'Restore identity', closeLabel: 'Close', hint: 'Enter the words.', ...props },
     slots: {
       default: '<input aria-label="Words" />',
       actions: '<button type="button">Cancel</button><button type="submit">Go</button>',
@@ -61,6 +61,11 @@ describe('Dialog', () => {
     await getBody().get('header button[aria-label="Close"]').trigger('click')
     expect(dialog.emitted('cancel')).toHaveLength(1)
     expect(dialog.emitted('submit')).toBeUndefined()
+  })
+
+  it('names the close button of the head with the given label', () => {
+    mountDialog({ closeLabel: 'Закрыть' })
+    expect(getBody().get('header button').attributes('aria-label')).toBe('Закрыть')
   })
 
   it('closes the dialog only when the press started on the backdrop', async () => {

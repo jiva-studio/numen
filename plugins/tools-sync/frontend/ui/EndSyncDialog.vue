@@ -31,6 +31,7 @@ onMounted(() => {
     v-if="kind === 'stop'"
     role="alertdialog"
     :label="words.stopSyncingQuestion(name)"
+    :close-label="words.closeDialog"
     :described-by="textId"
     @cancel="emit('cancel')"
   >

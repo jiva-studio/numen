@@ -116,7 +116,7 @@ function focusFirst(): void {
       :data-size="size"
       @submit.prevent="emit('submit')"
     >
-      <DialogHead :label="label" :title-id="titleId" @close="emit('cancel')" />
+      <DialogHead :label="label" :close-label="closeLabel" :title-id="titleId" @close="emit('cancel')" />
       <p v-if="hint !== ''" :id="hintId" class="dialog__hint">{{ hint }}</p>
       <div v-if="$slots['default']" class="dialog__body"><slot /></div>
       <div v-if="$slots['actions']" class="dialog__actions"><slot name="actions" /></div>

@@ -41,6 +41,7 @@ export const WORDS = {
   searchConnectionTypes: 'Search types',
   connectionSave: 'Save',
   connectionCancel: 'Cancel',
+  connectionClose: 'Close',
   connectionFieldSelect: 'Choose',
   connectionRequired: 'Required.',
   /** The rows of connections on the page of a plugin. */

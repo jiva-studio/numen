@@ -40,6 +40,7 @@ onMounted(() => {
   <Dialog
     role="alertdialog"
     :label="label"
+    :close-label="cancelText"
     :tone="tone"
     :described-by="textId"
     @cancel="emit('cancel')"

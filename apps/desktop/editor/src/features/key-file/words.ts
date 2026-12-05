@@ -12,6 +12,7 @@ export const WORDS = {
   continue: 'Continue',
   saving: 'Saving…',
   cancel: 'Cancel',
+  closeDialog: 'Close',
   unlockTitle: 'Enter your passphrase',
   unlockHint: 'Numen needs it to open your keys.',
   unlockAction: 'Unlock',
