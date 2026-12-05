@@ -32,6 +32,7 @@ func GetAppCommandArguments(id string) ([]AppCommandArgument, bool) {
 		return []AppCommandArgument{
 			{Name: "plugin", Title: "Plugin", Type: "string"},
 			{Name: "setting", Title: "Setting", Type: "string"},
+			{Name: "page", Title: "Page", Type: "enum", Options: []string{"identity"}},
 		}, true
 	case "app:file.reveal":
 		return []AppCommandArgument{
