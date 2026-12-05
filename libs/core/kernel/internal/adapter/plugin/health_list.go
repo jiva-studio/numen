@@ -25,7 +25,9 @@ type healthItemID struct {
 }
 
 // NewHealthList returns an empty list.
-func NewHealthList() *HealthList { return &HealthList{items: map[healthItemID]plugindomain.HealthItem{}} }
+func NewHealthList() *HealthList {
+	return &HealthList{items: map[healthItemID]plugindomain.HealthItem{}}
+}
 
 // Set puts the item in the list, or replaces the one of the plugin under its key. Items are listed in
 // the order they were first set.
