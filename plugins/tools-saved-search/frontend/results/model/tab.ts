@@ -187,6 +187,16 @@ function createResultsFeed(options: ResultsFeedOptions) {
   }
 }
 
+/** Tells the person of a run that failed, once for each failure: the first answer only sets what is already known. */
+function createFailureTeller(notify: (text: string) => void): (answer: GetResultsResponse) => void {
+  let shownFailure: string | null = null
+  return (answer) => {
+    const key = getFailureKey(answer)
+    if (shownFailure !== null && key !== '' && key !== shownFailure) notify(getNotice(answer))
+    shownFailure = key
+  }
+}
+
 /** The tab reads GetResults on each change of the watch, the last change winning, and runs no search. */
 export function createSavedSearchTab(notePath: string, deps: SavedSearchTabDeps): SavedSearchTab {
   const { service } = deps
@@ -199,7 +209,7 @@ export function createSavedSearchTab(notePath: string, deps: SavedSearchTabDeps)
   const isAnswerObsolete = ref(false)
   let editorSession = 0
   const life = new AbortController()
-  let shownFailure: string | null = null
+  const tellFailure = createFailureTeller(deps.notify)
   const results = createResultsFilter(view)
   const catalog = createFunctionCatalog(service, life, failure)
 
@@ -208,12 +218,6 @@ export function createSavedSearchTab(notePath: string, deps: SavedSearchTabDeps)
     if (isAnswerObsolete.value) return []
     return (response.value?.errors ?? []).filter(isInQuery)
   })
-
-  const tellFailure = (answer: GetResultsResponse): void => {
-    const key = getFailureKey(answer)
-    if (shownFailure !== null && key !== '' && key !== shownFailure) deps.notify(getNotice(answer))
-    shownFailure = key
-  }
 
   const show = (answer: GetResultsResponse): void => {
     tellFailure(answer)
