@@ -16,8 +16,8 @@ import (
 // rather than the person.
 type Calls struct {
 	resolve      connectionport.ResolveConnection
-	readSecrets  ReadSecrets
-	rows         RowLister
+	readSecrets  connectionport.ReadConnectionSecrets
+	rows         connectionport.ListConnectionRows
 	titles       OperationTitles
 	source       connectionport.ProviderSource
 	clock        machineport.Clock
@@ -32,8 +32,8 @@ type Calls struct {
 // HandleAnswer, where set, receives the id of a connection each time its provider answered a call.
 type Connections struct {
 	Resolve      connectionport.ResolveConnection
-	ReadSecrets  ReadSecrets
-	Rows         RowLister
+	ReadSecrets  connectionport.ReadConnectionSecrets
+	Rows         connectionport.ListConnectionRows
 	Titles       OperationTitles
 	HandleAnswer func(connectionID string)
 }

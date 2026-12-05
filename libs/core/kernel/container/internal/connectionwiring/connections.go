@@ -164,10 +164,10 @@ func GetResolve(deps connection.Deps) connectionport.ResolveConnection {
 	return connection.NewResolve(deps).Execute
 }
 
-func getReadSecrets(deps connection.Deps) modelcalls.ReadSecrets {
+func getReadSecrets(deps connection.Deps) connectionport.ReadConnectionSecrets {
 	return connection.NewReadSecrets(deps).Execute
 }
 
-func GetRowLister(deps connection.Deps, settings connection.RowSettings) modelcalls.RowLister {
+func GetRowLister(deps connection.Deps, settings connection.RowSettings) connectionport.ListConnectionRows {
 	return connection.NewListRows(deps, settings).Execute
 }
