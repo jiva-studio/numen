@@ -20,22 +20,16 @@
  * its own parts.
  */
 import { computed, useId, useTemplateRef, type VNode } from 'vue'
-import { reportFailure, runInBackground } from '@numen/ui'
 import { getUserAgent } from '@/shared/api/dom'
 import PaletteKeyHints from './PaletteKeyHints.vue'
 import { PaletteActions } from './palette-actions'
 import { PaletteField } from './palette-field'
 import { PaletteFrame } from './palette-frame'
 import { PaletteResults } from './palette-results'
-import { type PaletteItemId } from '../lib/item'
-import { getCommandKeyChord, getShortcuts, isActionsChord } from '../lib/keys'
+import { getCommandKeyChord } from '../lib/keys'
 import { resolvePaletteWords } from '../lib/words'
-import { useActiveItem } from '../model/activeItem'
-import { usePaletteKeys } from '../model/keys'
-import { useMultiPick } from '../model/multiPick'
-import { useActionPanelToggle } from '../model/useActionPanelToggle'
-import { usePalettePlaces } from '../model/places'
-import type { PaletteProps } from './Palette.types'
+import { usePaletteController } from '../model/usePaletteController'
+import type { PaletteEvents, PaletteProps } from './Palette.types'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(defineProps<PaletteProps>(), {
@@ -53,31 +47,7 @@ const props = withDefaults(defineProps<PaletteProps>(), {
 const searchQuery = defineModel<string>({ default: '' })
 
 /* --------------------------------- Events --------------------------------- */
-const emit = defineEmits<{
-  /**
-   * An item was chosen with the requested action. Both identifiers belong to
-   * the caller and are returned unchanged.
-   */
-  (event: 'choose', item: string, action: string): void
-  /**
-   * The item highlighted by the keyboard, emitted whenever it changes. When the
-   * list changes under the keyboard, it is emitted once after the list settles.
-   */
-  (event: 'light', item: PaletteItemId): void
-  /**
-   * Backspace was pressed in an empty field. The caller keeps the steps and
-   * decides what going back means.
-   */
-  (event: 'back'): void
-  /** In the multiple step, a row was asked to be checked or unchecked. */
-  (event: 'toggle', id: string): void
-  /** In the multiple step, the row that creates an item was chosen, with the text as typed. */
-  (event: 'create', text: string): void
-  /** Enter was pressed with no row to choose; the text is as typed. */
-  (event: 'submit', text: string): void
-  /** Requests that the palette close. */
-  (event: 'dismiss'): void
-}>()
+const emit = defineEmits<PaletteEvents>()
 
 defineSlots<{
   /**
@@ -96,72 +66,22 @@ const uid = useId()
 const shown = computed(() => resolvePaletteWords(props.words))
 
 const field = useTemplateRef<InstanceType<typeof PaletteField>>('field')
-
-/** The list, for asking it to bring what is lit into sight. */
 const results = useTemplateRef<InstanceType<typeof PaletteResults>>('results')
 
-const multiPick = useMultiPick(props, searchQuery, emit)
-
-const places = usePalettePlaces({ getGroups: () => multiPick.groups.value })
-const { placed, announcement } = places
-
-const active = useActiveItem({
-  places: places.places,
-  typed: searchQuery,
-  onItemActive: (item) => emit('light', item),
-  tellChoice: multiPick.tellChoice,
-})
-const { here, activeItem, actions, selectedId, chooseAt } = active
-
-/** The actions available through keys, shown in the palette footer. */
-const hinted = computed(() => getShortcuts(activeItem.value))
-
 const {
-  open: isPanelOpen,
+  placed,
+  announcement,
+  here,
+  actions,
+  hinted,
+  isPanelOpen,
   chooseAction,
+  chooseAt,
   onPress,
   onBackdrop,
-} = useActionPanelToggle({
-  getActions: () => actions.value,
-  getLit: () => activeItem.value?.id,
-  choose: (item, action) => emit('choose', item, action),
-  dismiss: () => emit('dismiss'),
-})
-
-const { onKey } = usePaletteKeys({
-  field,
-  reveal,
-  places,
-  active,
-  isPanelOpen,
-  getActions: () => actions.value,
-  typed: searchQuery,
-  isOpen: () => props.isOpen,
-  getStep: () => props.step,
-  getOpensOn: () => props.opensOn,
-  getOpenedFrom: () => props.from,
-  goBack: () => emit('back'),
-  submit: () => emit('submit', searchQuery.value),
-  dismiss: () => emit('dismiss'),
-})
-
-/* -------------------------------- Handlers -------------------------------- */
-const onActionKey = (event: KeyboardEvent): void => {
-  if (props.multi && isActionsChord(event)) {
-    event.preventDefault()
-    active.chooseAt(here.value, false)
-  } else onKey(event)
-}
-
-const onOver = (pos: number, event: PointerEvent) => {
-  if (!isPanelOpen.value) active.highlightAt(pos, event)
-}
-
-/* --------------------------------- Helpers -------------------------------- */
-function reveal(): void {
-  const pending = results.value?.reveal(selectedId.value)
-  if (pending) runInBackground(pending, reportFailure)
-}
+  onKeydown,
+  onOver,
+} = usePaletteController(props, searchQuery, emit, { field, results })
 </script>
 
 <template>
@@ -169,7 +89,7 @@ function reveal(): void {
     v-if="isOpen"
     :name="shown.name"
     :to="to"
-    @keydown="onActionKey"
+    @keydown="onKeydown"
     @ground="onBackdrop"
     @press="onPress"
   >
