@@ -62,3 +62,34 @@ describe('openMachineCamera', () => {
     expect(calls).toBe(1)
   })
 })
+
+describe('openMachineCamera with a camera chosen', () => {
+  const stream = {} as MediaStream
+
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, 'mediaDevices')
+  })
+
+  it('asks for exactly that camera', async () => {
+    const asked: MediaStreamConstraints[] = []
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: {
+        getUserMedia: async (constraints: MediaStreamConstraints) => {
+          asked.push(constraints)
+          return stream
+        },
+      },
+      configurable: true,
+    })
+    expect(await openMachineCamera('brio')).toBe(stream)
+    expect(asked).toStrictEqual([{ video: { deviceId: { exact: 'brio' } } }])
+  })
+
+  it('does not hide a camera that is used by another program behind the default one', async () => {
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: { getUserMedia: () => Promise.reject(new DOMException('busy', 'NotReadableError')) },
+      configurable: true,
+    })
+    await expect(openMachineCamera('brio')).rejects.toMatchObject({ name: 'NotReadableError' })
+  })
+})
