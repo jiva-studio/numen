@@ -98,9 +98,6 @@ func openListItems[T string | []byte](f *Fence, line T, start, indent int) (int,
 	return start, indent
 }
 
-// isParagraphStart reports whether text, indented by indent columns past the start
-// of its block, opens a paragraph inside the block quotes and list items it opens
-// first: only a paragraph takes a lazy continuation line.
 func isParagraphStart[T string | []byte](text T, indent int) bool {
 	for {
 		if indent > maxBlockIndent || isBlank(text) {
@@ -191,8 +188,6 @@ func isHTMLTagStart(head string) bool {
 	return isBlockHTMLTag(tag) && (isTagEnd || strings.HasPrefix(after, "/>"))
 }
 
-// isHTMLTagLine reports whether text is one complete open or closing tag followed
-// only by blanks, which starts an HTML block of CommonMark type 7.
 func isHTMLTagLine(text string) bool {
 	text = strings.TrimRight(text, " \t\r")
 	if len(text) < 3 || text[0] != '<' || text[len(text)-1] != '>' {

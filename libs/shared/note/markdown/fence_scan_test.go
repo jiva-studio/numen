@@ -153,7 +153,7 @@ func TestAnIndentedLineAfterANestedListParagraphIsLazy(t *testing.T) {
 // in an indented code block. The block starts both on the item's first line and on
 // a later line after a blank one. The kinds follow CommonMark 0.31.2 and agree with
 // cmark 0.31.2.
-func TestOnlyAParagraphAtTheStartOfAListItemBlockTakesALazyLine(t *testing.T) {
+func TestALazyLineContinuesOnlyAParagraphAtTheStartOfAListItemBlock(t *testing.T) {
 	cases := map[string]bool{
 		"text": true, "#hashtag": true, "===": true, "\tcode": true,
 		"<span>text": true, "<span> text": true, "<span": true, "<1a>": true,
