@@ -36,7 +36,7 @@ export const PROMO_VIDEO = getPromoVideoUrl(
 export const SYNC_PROMO_VIDEO = getPromoVideoUrl(
   import.meta.env.PUBLIC_NUMEN_SYNC_PROMO_VIDEO,
   import.meta.env.PUBLIC_NUMEN_DOWNLOADS_BASE,
-  'numen-sync-promo.mp4',
+  'numen-sync-promo.mp4?v=2',
 )
 
 export const BUILDS = [
