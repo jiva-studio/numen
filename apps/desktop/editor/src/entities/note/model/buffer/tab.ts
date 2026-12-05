@@ -97,9 +97,9 @@ const applyReadBody = (
   isStale: boolean,
 ): Transition => {
   const { body, at: revision } = answer
+  if (isStale) return keepTab(tab)
   const state = getState(tab)
   if (state === 'loading') return applyBody(tab, body, revision)
-  if (isStale) return keepTab(tab)
   if (state === 'gone' && isDirty(tab)) return keepTab({ ...tab, isDeleted: false, isStale: true })
   if (state === 'gone') return applyBody({ ...tab, isDeleted: false }, body, revision)
   if (state === 'stale') return applyBody({ ...tab, isStale: false }, body, revision)
