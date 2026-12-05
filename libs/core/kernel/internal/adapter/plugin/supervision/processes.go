@@ -139,10 +139,15 @@ func (p *Processes) Start(ctx context.Context, launch Launch, sup *lifecycle.Sup
 	return endpoint, err
 }
 
-func (p *Processes) cleanupAbortedProcess(proc *os.Process, stdout io.Closer, pluginID string) {
-	killProcess(p.report, proc, pluginID)
+func (p *Processes) cleanupAbortedProcess(group *lifecycle.Group, stdout io.Closer, pluginID string) {
+	if err := group.Kill(); err != nil {
+		p.report(fmt.Errorf("kill plugin %s: %w", pluginID, err))
+	}
+	if _, err := group.Wait(); err != nil && !errors.Is(err, os.ErrProcessDone) {
+		p.report(fmt.Errorf("wait for plugin %s: %w", pluginID, err))
+	}
 	closeResource(p.report, "stdout of plugin "+pluginID, stdout)
-	p.CloseStdin(pluginID, proc.Pid)
+	p.CloseStdin(pluginID, group.GetProcess().Pid)
 }
 
 func killProcess(report func(error), proc *os.Process, pluginID string) {
@@ -250,6 +255,11 @@ func (p *Processes) startPluginProcess(ctx context.Context, launch Launch, sup *
 	if err != nil {
 		return CreateNoEndpoint(), fmt.Errorf("launch plugin %s: %w", plug.Manifest.ID, err)
 	}
+	group, err := lifecycle.NewGroup(proc)
+	if err != nil {
+		p.cleanupAbortedProcess(group, stdout, plug.Manifest.ID)
+		return CreateNoEndpoint(), fmt.Errorf("create the process group of plugin %s: %w", plug.Manifest.ID, err)
+	}
 
 	output := bufio.NewReaderSize(stdout, maxOutputLineBytes)
 	handshake, err := p.waitForReady(ctx, output)
@@ -257,7 +267,7 @@ func (p *Processes) startPluginProcess(ctx context.Context, launch Launch, sup *
 		err = checkReportedListeners(plug.Manifest, handshake.Listeners)
 	}
 	if err != nil {
-		p.cleanupAbortedProcess(proc, stdout, plug.Manifest.ID)
+		p.cleanupAbortedProcess(group, stdout, plug.Manifest.ID)
 		return CreateNoEndpoint(), addStderrLines(fmt.Errorf("handshake plugin %s: %w", plug.Manifest.ID, err), tail.getLines(stderrDrainWait))
 	}
 
@@ -270,19 +280,19 @@ func (p *Processes) startPluginProcess(ctx context.Context, launch Launch, sup *
 	p.sups.Clients().Add(token, transport.NewNetworkTransport())
 	if err := transport.CheckPluginProtocol(ctx, p.sups.Clients().Get(endpoint), plug.Manifest, endpoint); err != nil {
 		p.sups.Clients().Remove(token)
-		p.cleanupAbortedProcess(proc, stdout, plug.Manifest.ID)
+		p.cleanupAbortedProcess(group, stdout, plug.Manifest.ID)
 		return CreateNoEndpoint(), addStderrLines(err, tail.getLines(stderrDrainWait))
 	}
 
 	err = p.sups.AttachProcess(ctx, ProcessAttachment{
-		PluginID: plug.Manifest.ID, Supervisor: sup, Start: launch.Start, Process: proc, Endpoint: endpoint,
+		PluginID: plug.Manifest.ID, Supervisor: sup, Start: launch.Start, Group: group, Endpoint: endpoint,
 		Listeners: handshake.Listeners, Now: p.clock.Now(),
 		HandleExit: func() { p.CloseStdin(plug.Manifest.ID, proc.Pid) },
 		Lease:      launch.Lease,
 	})
 	if err != nil {
 		p.sups.Clients().Remove(token)
-		p.cleanupAbortedProcess(proc, stdout, plug.Manifest.ID)
+		p.cleanupAbortedProcess(group, stdout, plug.Manifest.ID)
 		return CreateNoEndpoint(), addStderrLines(err, tail.getLines(stderrDrainWait))
 	}
 	return endpoint, nil
@@ -352,24 +362,14 @@ func (p *Processes) launchDefault(ctx context.Context, launch Launch, port int, 
 	if err := process.SetNice(cmd.Process.Pid, p.getNice()); err != nil && !errors.Is(err, process.ErrNiceDenied) {
 		p.report(fmt.Errorf("set priority of %s: %w", plug.Manifest.ID, err))
 	}
-	if err := prepareProcess(cmd.Process.Pid, p.GetProcessLimits()); err != nil {
+	if err := process.ApplyLimits(cmd.Process.Pid, p.GetProcessLimits()); err != nil {
 		killProcess(p.report, cmd.Process, plug.Manifest.ID)
-		return nil, nil, errors.Join(err, stdin.Close(), stdout.Close())
+		return nil, nil, errors.Join(fmt.Errorf("apply process limits: %w", err), stdin.Close(), stdout.Close())
 	}
 
 	go forwardOutput(stderr, p.Output.get(), plug.Manifest.ID, domainlogs.LevelWarning, tail)
 	p.HoldStdin(plug.Manifest.ID, cmd.Process.Pid, stdin)
 	return cmd.Process, stdout, nil
-}
-
-func prepareProcess(pid int, limits process.Limits) error {
-	if err := process.ApplyLimits(pid, limits); err != nil {
-		return fmt.Errorf("apply process limits: %w", err)
-	}
-	if err := process.CreateGroup(pid); err != nil {
-		return fmt.Errorf("create the process group: %w", err)
-	}
-	return nil
 }
 
 func checkReportedListeners(m manifest.Manifest, reported map[string]int) error {

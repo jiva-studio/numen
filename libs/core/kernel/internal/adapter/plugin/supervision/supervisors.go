@@ -3,7 +3,6 @@ package supervision
 import (
 	"context"
 	"fmt"
-	"os"
 	"sync"
 	"time"
 
@@ -297,7 +296,7 @@ type ProcessAttachment struct {
 	PluginID   string
 	Supervisor *lifecycle.Supervisor
 	Start      <-chan struct{}
-	Process    *os.Process
+	Group      *lifecycle.Group
 	Endpoint   transport.Endpoint
 	Listeners  map[string]int
 	Now        time.Time
@@ -311,7 +310,7 @@ type ProcessAttachment struct {
 // process exits; it is set before the process is waited on, so the exit of a process that ends at once
 // runs it too.
 func (s *Supervisors) AttachProcess(ctx context.Context, attach ProcessAttachment) error {
-	pluginID, sup, proc, endpoint := attach.PluginID, attach.Supervisor, attach.Process, attach.Endpoint
+	pluginID, sup, group, endpoint := attach.PluginID, attach.Supervisor, attach.Group, attach.Endpoint
 	now, listeners, onExit := attach.Now, attach.Listeners, attach.HandleExit
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -323,7 +322,7 @@ func (s *Supervisors) AttachProcess(ctx context.Context, attach ProcessAttachmen
 		onExit()
 		s.Exits.Notify(pluginID, sup.GetExitSignal())
 	})
-	if err := sup.Attach(ctx, proc, now); err != nil {
+	if err := sup.Attach(ctx, group, now); err != nil {
 		return fmt.Errorf("attach plugin %s: %w", pluginID, err)
 	}
 	sup.Acquire(attach.Lease, now)
