@@ -165,5 +165,9 @@ const createPictureRule =
 
 /** Reads the HTML pictures of a text into tokens of the type PICTURE. */
 export const pictureBlocks = (md: MarkdownIt): void => {
-  md.block.ruler.before('html_block', PICTURE, createPictureRule((value) => md.utils.unescapeAll(value)))
+  md.block.ruler.before(
+    'html_block',
+    PICTURE,
+    createPictureRule((value) => md.utils.unescapeAll(value)),
+  )
 }

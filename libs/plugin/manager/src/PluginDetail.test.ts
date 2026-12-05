@@ -220,7 +220,9 @@ describe('PluginDetail', () => {
 
     const text = wrapper.get('[role="tabpanel"]').text()
     expect(text).toContain('vault:read')
-    expect(text.indexOf('Read your notes, files and tabs.')).toBeLessThan(text.indexOf('vault:read'))
+    expect(text.indexOf('Read your notes, files and tabs.')).toBeLessThan(
+      text.indexOf('vault:read'),
+    )
     expect(text).toContain('Read your notes, files and tabs.')
     expect(text).toContain('Call llm.chat through your connections.')
     expect(text).toContain('Access the app does not describe.')

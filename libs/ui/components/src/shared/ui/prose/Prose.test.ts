@@ -198,7 +198,9 @@ describe('a picture in the text', () => {
   })
 
   it('draws an image alone, with its size', () => {
-    const wrapper = pictured('<img src="./screenshots/one.webp" alt="One" width="640" height="400">')
+    const wrapper = pictured(
+      '<img src="./screenshots/one.webp" alt="One" width="640" height="400">',
+    )
 
     const image = wrapper.get('img')
     expect(image.attributes()).toStrictEqual({
@@ -272,7 +274,9 @@ describe('a picture in the text', () => {
   })
 
   it('keeps HTML of any other kind as text', () => {
-    const wrapper = pictured('<div><img alt="A" src="a.webp"></div>\n\n<img alt="A" src="a.webp"> and words')
+    const wrapper = pictured(
+      '<div><img alt="A" src="a.webp"></div>\n\n<img alt="A" src="a.webp"> and words',
+    )
 
     expect(wrapper.find('img').exists()).toBe(false)
     expect(wrapper.text()).toContain('<div><img')
