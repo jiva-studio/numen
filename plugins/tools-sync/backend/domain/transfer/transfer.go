@@ -178,10 +178,10 @@ const (
 // Removal is a file a pass is about to remove on the server or in the vault. RevID is the revision of the
 // removal for Direction apply.
 type Removal struct {
-	FileID   []byte `json:"fileId"`
-	Path     string `json:"path"`
-	BaseHash string `json:"baseHash"`
-	RevID    []byte `json:"revId"`
+	FileID   []byte
+	Path     string
+	BaseHash string
+	RevID    []byte
 }
 
 // GuardInput is the removals a pass is about to make and the number of files it tracks.
@@ -194,10 +194,10 @@ type GuardInput struct {
 
 // PausedRemovals is the removals of one vault that wait for an answer, kept in the store of the plugin.
 type PausedRemovals struct {
-	Direction Direction `json:"direction"`
-	Files     []Removal `json:"files"`
-	Tracked   int       `json:"tracked"`
-	CreatedAt time.Time `json:"createdAt"`
+	Direction Direction
+	Files     []Removal
+	Tracked   int
+	CreatedAt time.Time
 }
 
 // Choice is the answer of the person to paused removals.
@@ -213,10 +213,10 @@ const (
 // Approval is the answer of the person to a pause, kept until the next pass over the vault takes it. It holds for the
 // files the person was shown and for no others.
 type Approval struct {
-	Direction Direction `json:"direction"`
-	Choice    Choice    `json:"choice"`
-	Files     []Removal `json:"files"`
-	GivenAt   time.Time `json:"givenAt"`
+	Direction Direction
+	Choice    Choice
+	Files     []Removal
+	GivenAt   time.Time
 }
 
 // URLMargin is how long before its expiry a presigned URL is no longer used for a new request.
@@ -255,35 +255,35 @@ type Upload struct {
 // UploadEntry is an upload of a big file that is not finished, kept between runs. Its key is sealed and its hash
 // state is the state of the hash of ciphertext only.
 type UploadEntry struct {
-	Version         int    `json:"version,omitempty"`
-	FileID          []byte `json:"fileId"`
-	Path            string `json:"path"`
-	PlainSize       int64  `json:"plainSize"`
-	PlainHash       string `json:"plainHash"`
-	MTime           int64  `json:"mtime"`
-	ParentRev       []byte `json:"parentRev"`
-	BlobID          []byte `json:"blobId"`
-	PartSize        int64  `json:"partSize"`
-	PartCount       int    `json:"partCount"`
-	StoredSize      int64  `json:"storedSize"`
-	Salt            []byte `json:"salt"`
-	SealedKey       []byte `json:"sealedKey"`
-	PartsDone       int    `json:"partsDone"`
-	StoredHashState []byte `json:"storedHashState"`
+	Version         int
+	FileID          []byte
+	Path            string
+	PlainSize       int64
+	PlainHash       string
+	MTime           int64
+	ParentRev       []byte
+	BlobID          []byte
+	PartSize        int64
+	PartCount       int
+	StoredSize      int64
+	Salt            []byte
+	SealedKey       []byte
+	PartsDone       int
+	StoredHashState []byte
 }
 
 // DownloadEntry is a download that is not finished, kept between runs. Its hash state is the state of the hash of
 // the stored bytes, never of the plain ones.
 type DownloadEntry struct {
-	FileID          []byte `json:"fileId"`
-	Path            string `json:"path"`
-	BlobID          []byte `json:"blobId"`
-	Header          []byte `json:"header"`
-	NextChunk       uint64 `json:"nextChunk"`
-	StoredHashState []byte `json:"storedHashState"`
-	StagedName      string `json:"stagedName"`
-	MetaHash        string `json:"metaHash"`
-	HeadRev         []byte `json:"headRev"`
+	FileID          []byte
+	Path            string
+	BlobID          []byte
+	Header          []byte
+	NextChunk       uint64
+	StoredHashState []byte
+	StagedName      string
+	MetaHash        string
+	HeadRev         []byte
 }
 
 var (
@@ -304,18 +304,18 @@ var (
 // sent without reading the file. SealedKey is the revision key of the head, sealed with the vault key. Version is the
 // signed version of the head: a revision of the file below it is never taken.
 type FileRecord struct {
-	FileID     []byte `json:"fileId"`
-	Path       string `json:"path"`
-	BaseHash   string `json:"baseHash"`
-	HeadRev    []byte `json:"headRev"`
-	Size       int64  `json:"size"`
-	ModifiedAt int64  `json:"mtime"`
-	Kind       string `json:"kind"`
-	BlobID     []byte `json:"blobId"`
-	BlobHash   []byte `json:"blobHash"`
-	BlobSize   uint64 `json:"blobSize"`
-	SealedKey  []byte `json:"revKey"`
-	Version    uint64 `json:"version"`
+	FileID     []byte
+	Path       string
+	BaseHash   string
+	HeadRev    []byte
+	Size       int64
+	ModifiedAt int64
+	Kind       string
+	BlobID     []byte
+	BlobHash   []byte
+	BlobSize   uint64
+	SealedKey  []byte
+	Version    uint64
 }
 
 // MaxBlobLocations bounds each lookup of the locations of stored blobs.
