@@ -20,6 +20,10 @@ export const UNAVAILABLE = 'unavailable'
 
 const waitFor = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
+/** Whether a result is a failure to ask again: the method was unavailable and the caller has not given up. */
+const isBusy = (result: Result<unknown, ApiError>, signal: AbortSignal | undefined): boolean =>
+  !result.ok && result.error.code === UNAVAILABLE && !signal?.aborted
+
 interface ApiOptions {
   readonly origin?: string
   readonly fetch?: typeof fetch
@@ -124,13 +128,7 @@ export const createApi = (service: string, options: ApiOptions = {}): Api => {
     async call<Req, Res>(method: string, request: Req, callOptions: ApiCallOptions = {}) {
       for (let attempt = 0; ; attempt++) {
         const result = await callOnce<Req, Res>(method, request, callOptions)
-        if (
-          result.ok ||
-          result.error.code !== UNAVAILABLE ||
-          callOptions.signal?.aborted ||
-          attempt >= MAX_BUSY_RETRIES
-        )
-          return result
+        if (!isBusy(result, callOptions.signal) || attempt >= MAX_BUSY_RETRIES) return result
         await (options.wait ?? waitFor)(BUSY_RETRY_DELAY_MS)
         if (callOptions.signal?.aborted) return result
       }
