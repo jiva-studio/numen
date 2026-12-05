@@ -329,6 +329,8 @@ func TestPullShare_RemovesAFileTheOwnerMovedOutOfTheFolderUnlessTheReaderChanged
 	w.owner.MoveNote(t, owned, "Food/Soup.md", "Plans")
 	w.owner.MoveNote(t, owned, "Food/Stew.md", "Plans")
 	w.syncOwner(t)
+	w.clock.Advance(synctest.RemovalDelay)
+	w.syncOwner(t)
 	if err := w.reader.Sync(t.Context(), received.VaultID); err != nil {
 		t.Fatal(err)
 	}
@@ -344,6 +346,8 @@ func TestPullShare_RemovesAFileTheOwnerDeleted(t *testing.T) {
 	received := w.receive(t, w.reader, w.shareWith(t, w.reader, "Anna"))
 
 	w.owner.Vaults.With(owned).Remove("Food/Soup.md")
+	w.syncOwner(t)
+	w.clock.Advance(synctest.RemovalDelay)
 	w.syncOwner(t)
 	if err := w.reader.Sync(t.Context(), received.VaultID); err != nil {
 		t.Fatal(err)
