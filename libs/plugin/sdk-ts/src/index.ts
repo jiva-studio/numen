@@ -131,7 +131,7 @@ export type {
   BackgroundTask,
   BackgroundTaskHost,
 } from './backgroundTasks'
-export { SETTINGS_OPEN_COMMAND } from './health'
+export { SETTINGS_IDENTITY_PAGE, SETTINGS_OPEN_COMMAND } from './health'
 export type { HealthItem, HealthHost } from './health'
 export { isSharedCommand, SHARED_COMMANDS, APP_KEYBINDINGS } from './commands'
 export type {

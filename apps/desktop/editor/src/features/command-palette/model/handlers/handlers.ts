@@ -21,7 +21,7 @@ const HANDLERS: ReadonlyMap<string, CommandHandler> = new Map<string, CommandHan
     COMMAND.openSettings,
     (invocation, on) =>
       on.navigator.openSettings({
-        pluginId: invocation.values?.['plugin'],
+        pluginId: invocation.values?.['page'] ?? invocation.values?.['plugin'],
         setting: invocation.values?.['setting'],
       }),
   ],

@@ -473,6 +473,39 @@ describe('a command a plugin runs over the vault', () => {
     },
   )
 
+  it('opens the page "Identity and licenses" through app:settings.open with vault:read', async () => {
+    const { context, commands } = createContext(['vault:read'])
+
+    await context.host.ui.commands!.run('app:settings.open', undefined, undefined, {
+      page: 'identity',
+    })
+
+    expect(commands.getRuns()).toStrictEqual([
+      {
+        command: 'app:settings.open',
+        target: undefined,
+        itemId: undefined,
+        values: { page: 'identity' },
+      },
+    ])
+  })
+
+  it.each([
+    ['app:settings.open', { page: 'system' }, 'page'],
+    ['app:settings.open', { plugin: 'md.numen.sample', section: 'identity' }, 'section'],
+    ['app:vault.create', { name: 'Physics' }, 'name'],
+  ])(
+    'rejects %s with the values %o, as the command does not take a value of %s',
+    async (id, values, name) => {
+      const { context, commands } = createContext(['vault:write'])
+
+      await expect(
+        context.host.ui.commands!.run(id, undefined, undefined, values),
+      ).rejects.toThrowError(`with a value of "${name}" that the command does not take`)
+      expect(commands.getRuns()).toStrictEqual([])
+    },
+  )
+
   it.each([
     'app:vault.delete',
     'md.numen.other:deck.remove',
