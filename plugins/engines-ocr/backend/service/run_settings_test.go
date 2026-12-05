@@ -14,6 +14,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/progress"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/scan"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/settings"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/progressjson"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/usecase/engines"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/usecase/recognition"
 )
@@ -86,7 +87,7 @@ func runChangingSettings(t *testing.T, values map[string]string) ([]pageRead, *p
 		}
 		return r, nil
 	}, noopCloseReporter{})
-	recognitions, err := recognition.New(recognition.Host{
+	recognitions, err := recognition.New(recognition.Host{Records: progressjson.Codec{},
 		GetVault:  func(id domain.VaultID) recognition.Files { return vault.With(id) },
 		Store:     foldersOf(vault.Store()),
 		GetTexts:  func(id domain.VaultID) host.TextVersions { return hosttest.NewTexts(id, PluginID) },
@@ -110,7 +111,7 @@ func runChangingSettings(t *testing.T, values map[string]string) ([]pageRead, *p
 	if err != nil {
 		t.Fatalf("read the progress record of %s: %v", atlasPath, err)
 	}
-	rec, err := progress.ParseRecord(raw)
+	rec, err := progressjson.Codec{}.ParseRecord(raw)
 	if err != nil {
 		t.Fatal(err)
 	}

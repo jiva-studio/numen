@@ -4,15 +4,15 @@ package settings
 
 // Config holds settings for recognizing scanned pages.
 type Config struct {
-	Runtime        string                               `json:"runtime"`
-	Dir            string                               `json:"dir"`
-	ShouldDownload bool                                 `json:"download"`
-	Layout         LayoutModel                          `json:"layout"`
-	Detect         DetectModel                          `json:"detect"`
-	Recognize      RecognizerModel                      `json:"recognize"`
-	Regions        RegionKinds                          `json:"regions"`
-	Compute        Compute                              `json:"-"`
-	ReportProgress func(what string, done, total int64) `json:"-"`
+	Runtime        string
+	Dir            string
+	ShouldDownload bool
+	Layout         LayoutModel
+	Detect         DetectModel
+	Recognize      RecognizerModel
+	Regions        RegionKinds
+	Compute        Compute
+	ReportProgress func(what string, done, total int64)
 }
 
 // Region labels the layout model assigns.
@@ -24,39 +24,39 @@ const (
 
 // LayoutModel divides a page into its parts and puts them in reading order.
 type LayoutModel struct {
-	Name    string   `json:"name"`
-	Path    string   `json:"path"`
-	Labels  []string `json:"labels"`
-	Minimum float32  `json:"minimum"`
-	Overlap float64  `json:"overlap"`
-	Margin  int      `json:"margin"`
+	Name    string
+	Path    string
+	Labels  []string
+	Minimum float32
+	Overlap float64
+	Margin  int
 }
 
 // DetectModel finds the lines one part holds.
 type DetectModel struct {
-	Name    string  `json:"name"`
-	Path    string  `json:"path"`
-	MaxSide int     `json:"maxSide"`
-	Expand  int     `json:"expand"`
-	Minimum float32 `json:"minimum"`
+	Name    string
+	Path    string
+	MaxSide int
+	Expand  int
+	Minimum float32
 }
 
 // RecognizerModel configures the model that recognizes the text of a line.
 type RecognizerModel struct {
-	Name    string `json:"name"`
-	Path    string `json:"path"`
-	Dict    string `json:"dict"`
-	Classes int64  `json:"classes"`
-	DPI     int    `json:"dpi"`
-	Height  int    `json:"height"`
-	Jobs    int    `json:"jobs"`
-	Threads int    `json:"threads"`
+	Name    string
+	Path    string
+	Dict    string
+	Classes int64
+	DPI     int
+	Height  int
+	Jobs    int
+	Threads int
 }
 
 // RegionKinds classifies page regions as body or head.
 type RegionKinds struct {
-	Body []string `json:"body"`
-	Head []string `json:"head"`
+	Body []string
+	Head []string
 }
 
 // NewDefaultConfig returns the default recognition configuration. Each model is named by the id under
