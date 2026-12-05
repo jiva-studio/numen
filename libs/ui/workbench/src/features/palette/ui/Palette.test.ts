@@ -8,15 +8,20 @@
  * document and not off the wrapper.
  */
 import { mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
 import Palette from './Palette.vue'
 import type { PaletteGroup } from '../lib/item'
+
+beforeAll(() => {
+  Element.prototype.scrollIntoView = () => undefined
+})
 
 afterEach(() => {
   mounted?.unmount()
   mounted = null
 })
+
 
 const OPEN = [{ id: 'open', text: 'Open note' }]
 
