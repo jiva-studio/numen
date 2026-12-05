@@ -29,11 +29,11 @@ declare const __NUMEN_SHARING__: boolean
 export const SYNC_VIEW = 'sync'
 export const VAULTS_VIEW = 'vaults'
 export const SUBSCRIPTION_VIEW = 'subscription'
-export const SHARES_VIEW = 'shares'
-export const SHARE_COMMAND = 'share.open'
+const SHARES_VIEW = 'shares'
+const SHARE_COMMAND = 'share.open'
 export const SYNC_COMMAND = 'vault.sync'
 
-export const ACCEPT_COMMAND = 'share.accept'
+const ACCEPT_COMMAND = 'share.accept'
 export const CLOUD_COMMAND = 'vault.fromCloud'
 
 const createSettingsOpener = (

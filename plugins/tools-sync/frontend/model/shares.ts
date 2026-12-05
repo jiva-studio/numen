@@ -6,7 +6,8 @@ import type {
   ReceivedState,
   SharedFolder,
 } from '../api/shares'
-import { SHARING_WORDS, WORDS } from '../words'
+import { SHARING_WORDS } from '../lib/sharingWords'
+import { WORDS } from '../words'
 import { getShortFingerprint } from '../lib/fingerprint'
 import { createPoller } from './polling'
 import { getFailureCode } from '../api/subscription'

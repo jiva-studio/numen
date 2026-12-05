@@ -9,7 +9,8 @@ import { Button, Dialog, Spinner } from '@numen/ui'
 import { getCodeText } from '../lib/code'
 import { getShortFingerprint } from '../lib/fingerprint'
 import type { InvitationView } from '../model/invitation'
-import { SHARING_WORDS, WORDS } from '../words'
+import { SHARING_WORDS } from '../lib/sharingWords'
+import { WORDS } from '../words'
 import SyncRow from './SyncRow.vue'
 
 /* --------------------------------- Props ---------------------------------- */
