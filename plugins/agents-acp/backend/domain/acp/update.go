@@ -56,10 +56,11 @@ type PlanEntry struct {
 
 // ToolUpdate is a tool_call (IsStart) or a tool_call_update. A field left nil or empty keeps what the
 // call had. Name is a tool of the MCP server of the session without the server prefix the agent adds to
-// it, read from the server and tool names the agent puts in _meta or from name. It is empty for any other
-// call: the input, the title and a bare name can be written by the model, so they do not identify the
-// server. Arguments are the arguments of the tool as one JSON value. Diffs are the diff entries of
-// the content the agent reports.
+// it, read from the server and tool names the agent puts in _meta or from name, from the server and tool
+// codex-acp puts in the input under the title it builds from them, or else kept from an earlier message of
+// the same call, a permission request included. It is empty for any other call: the input, the title and a
+// bare name can be written by the model, so alone they do not identify the server. Arguments are the
+// arguments of the tool as one JSON value. Diffs are the diff entries of the content the agent reports.
 type ToolUpdate struct {
 	ID        string
 	IsStart   bool
@@ -193,7 +194,30 @@ func (r *rawToolUpdate) readServedTool() (string, json.RawMessage) {
 			return name, arguments
 		}
 	}
+	if name, codexArguments, isServed := r.readCodexServedTool(); isServed {
+		return name, codexArguments
+	}
 	return "", arguments
+}
+
+func (r *rawToolUpdate) readCodexServedTool() (string, json.RawMessage, bool) {
+	var input struct {
+		Server    string          `json:"server"`
+		Tool      string          `json:"tool"`
+		Arguments json.RawMessage `json:"arguments"`
+	}
+	if r.Title == nil || !isDecoded(r.RawInput, &input) || input.Server != ServerName || input.Tool == "" {
+		return "", nil, false
+	}
+	// Other agents report the arguments the model wrote as rawInput; only codex-acp builds this title from
+	// the server and the tool: "Tool: <server>/<tool>" in 0.16.0, "<server>: <tool>" in 2.13.0.
+	if *r.Title != "Tool: "+ServerName+"/"+input.Tool && *r.Title != ServerName+": "+input.Tool {
+		return "", nil, false
+	}
+	if !isValue(input.Arguments) {
+		return input.Tool, nil, true
+	}
+	return input.Tool, input.Arguments, true
 }
 
 func (r *rawToolUpdate) isNamingServer() bool {
@@ -292,9 +316,12 @@ func (s *Session) readToolUpdate(raw json.RawMessage) *Update {
 		return nil
 	}
 	name, arguments := reported.readServedTool()
-	if name != "" {
+	switch {
+	case name != "":
 		s.names[reported.ToolCallID] = name
-	} else {
+	case s.names[reported.ToolCallID] != "":
+		name = s.names[reported.ToolCallID]
+	default:
 		s.warnOfUnreadTool(&reported)
 	}
 	output := reported.RawOutput
@@ -333,7 +360,10 @@ func (s *Session) answerPermission(params json.RawMessage, handler Handler) map[
 		}
 	}
 	name, _ := request.ToolCall.readServedTool()
-	if name == "" {
+	switch {
+	case name != "" && request.SessionID == s.id && request.ToolCall.ToolCallID != "":
+		s.names[request.ToolCall.ToolCallID] = name
+	case name == "":
 		s.warnOfUnreadTool(&request.ToolCall)
 		name = s.names[request.ToolCall.ToolCallID]
 	}
