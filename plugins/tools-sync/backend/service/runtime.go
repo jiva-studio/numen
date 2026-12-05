@@ -214,7 +214,8 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 		hub, invites := shareinvite.NewHub(), shareinvite.Deps{Relay: cloud.NewRelay(address, newHTTPClient()), Health: p.getHealth(), Clock: p.clock, Identity: p.identity,
 			Device: device.Host{}, Sharing: sharewire.NewFolderSharer(deps.Shares.NewSharerUses()), Receiving: sharewire.NewInvitationReceiver(deps.ReceivedShares.NewReceiverUses()),
 			Random: deps.Shares.Read.Random, Server: address, IsSameAddress: cloud.IsSameAddress}
-		backend.WithInvites(invitewire.New(invitewire.NewLinks(assembly.NewLinkUses(invites, hub)), invitewire.NewRequests(assembly.NewRequestUses(invites, hub)), invitewire.NewJoins(assembly.NewJoinUses(invites, hub))))
+		backend.Invites = invitewire.New(invitewire.NewLinks(assembly.NewLinkUses(invites, hub)), invitewire.NewRequests(assembly.NewRequestUses(invites, hub)),
+			invitewire.NewJoins(assembly.NewJoinUses(invites, hub)))
 		loopsOf["share-invite"] = shareinvite.NewCourier(hub).Execute
 	}
 	return backend, loopsOf
