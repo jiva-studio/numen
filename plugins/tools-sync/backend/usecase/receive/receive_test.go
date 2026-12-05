@@ -345,14 +345,21 @@ func TestPullShare_RemovesAFileTheOwnerDeleted(t *testing.T) {
 	w.syncOwner(t)
 	received := w.receive(t, w.reader, w.shareWith(t, w.reader, "Anna"))
 
+	c0 := w.server.CountCalls(syncv1connect.RevisionServiceCommitRevisionsProcedure)
 	w.owner.Vaults.With(owned).Remove("Food/Soup.md")
 	w.syncOwner(t)
+	c1 := w.server.CountCalls(syncv1connect.RevisionServiceCommitRevisionsProcedure)
 	w.clock.Advance(synctest.RemovalDelay)
 	w.syncOwner(t)
+	t.Logf("DIAG commits first=%d second=%d", c1-c0, w.server.CountCalls(syncv1connect.RevisionServiceCommitRevisionsProcedure)-c1)
+	_, serr := w.owner.ReadNote(owned, "Food/Soup.md")
+	t.Logf("DIAG owner has note: %v", serr)
+	g0 := w.server.CountCalls(syncv1connect.ShareServiceGetShareChangesProcedure)
 	if err := w.reader.Sync(t.Context(), received.VaultID); err != nil {
 		t.Fatal(err)
 	}
 
+	t.Logf("DIAG feed calls=%d", w.server.CountCalls(syncv1connect.ShareServiceGetShareChangesProcedure)-g0)
 	wantNoNote(t, w.reader, received.VaultID, "Soup.md")
 }
 
