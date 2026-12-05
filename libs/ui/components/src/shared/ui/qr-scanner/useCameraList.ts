@@ -28,27 +28,32 @@ export function useCameraList(fallbackName: string) {
   let reads = 0
   let lateTimer: ReturnType<typeof setTimeout> | undefined
 
+  const listNow = (): Promise<CameraChoice[]> => listCameras(fallbackName).catch((): CameraChoice[] => [])
+
+  async function readUntilListed(isStale: () => boolean): Promise<CameraChoice[] | undefined> {
+    for (let tried = 0; ; tried += 1) {
+      const found = await listNow()
+      if (isStale()) return undefined
+      if (found.length > 0) return found
+      const pause = EMPTY_LIST_RETRY_MS[tried]
+      if (pause === undefined) return undefined
+      await wait(pause)
+      if (isStale()) return undefined
+    }
+  }
+
   async function read(isChange: boolean): Promise<void> {
     const mine = (reads += 1)
     const isStale = (): boolean => isDisposed || mine !== reads
-    for (let tried = 0; ; tried += 1) {
-      let found = await listCameras(fallbackName).catch((): CameraChoice[] => [])
+    let found = await readUntilListed(isStale)
+    if (found === undefined) return
+    if (isChange) {
+      await wait(CONFIRM_REMOVAL_MS)
       if (isStale()) return
-      if (found.length > 0) {
-        if (isChange) {
-          await wait(CONFIRM_REMOVAL_MS)
-          if (isStale()) return
-          found = mergeCameras(found, await listCameras(fallbackName).catch((): CameraChoice[] => []), false)
-          if (isStale()) return
-        }
-        cameras.value = mergeCameras(cameras.value, found, isChange)
-        return
-      }
-      const pause = EMPTY_LIST_RETRY_MS[tried]
-      if (pause === undefined) return
-      await wait(pause)
+      found = mergeCameras(found, await listNow(), false)
       if (isStale()) return
     }
+    cameras.value = mergeCameras(cameras.value, found, isChange)
   }
 
   const refresh = (): void => runInBackground(read(false), () => undefined)
