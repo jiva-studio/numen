@@ -2,7 +2,7 @@
 /**
  * A list setting, drawn as a card of its own. The name is the title of the card; the card header holds
  * the info button that opens the details of the setting, the mark of a setting a health item names, the
- * Reset action while the list differs from its default, and the Add button. The description stands under
+ * Reset action while the list differs from its default, and the Add button. The description is shown under
  * the header, and each item is a row with its value and a remove button.
  *
  * Add opens one more row, at the end, with its text field focused. Enter or leaving the field commits the

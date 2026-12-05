@@ -1,5 +1,5 @@
 /** The words a list card draws. */
-export interface ListGroupWords {
+interface ListGroupWords {
   readonly listAdd: string
   readonly listNew: string
   readonly listNone: string
