@@ -130,6 +130,7 @@ export const createApi = (service: string, options: ApiOptions = {}): Api => {
         )
           return result
         await wait(BUSY_RETRY_DELAY_MS)
+        if (callOptions.signal?.aborted) return result
       }
     },
 

@@ -128,6 +128,21 @@ describe('createApi', () => {
       })
       expect(asked).toBe(1)
     })
+
+    it('does not retry when the caller aborted during the wait', async () => {
+      vi.useFakeTimers()
+      const abort = new AbortController()
+      const answers = createAnswers([busy])
+      const api = createApi('s', { origin: 'http://host', fetch: answers.fetch })
+
+      const result = api.call('Echo', {}, { signal: abort.signal })
+      await vi.advanceTimersByTimeAsync(500)
+      abort.abort()
+      await vi.advanceTimersByTimeAsync(500)
+
+      expect(await result).toEqual({ ok: false, error: { code: 'unavailable', message: 'busy' } })
+      expect(answers.getAsked()).toBe(1)
+    })
   })
 
   it('yields each response of a stream and ends on the end event', async () => {
