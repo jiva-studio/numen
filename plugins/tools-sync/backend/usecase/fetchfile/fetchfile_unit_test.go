@@ -24,6 +24,8 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile/fill"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile/head"
 )
 
 const testFetchVault domain.VaultID = "vault-fetch"
@@ -585,7 +587,28 @@ type fetchHarness struct {
 	shares    *fakeSharesReader
 	identity  *fakeFetchIdentity
 	chain     *fakeChain
+	deps      fetchDeps
 	uc        *FetchFile
+}
+
+// fetchDeps are the ports a download reads the head and the blob of a file through.
+type fetchDeps struct {
+	Stage     fill.Stager
+	Revisions ports.RevisionReader
+	Format    note.RevisionFormat
+	Opener    ports.BlobOpener
+	Blobs     ports.BlobReader
+	Crypto    ports.Crypto
+	Host      ports.Host
+	State     fill.State
+	Shares    head.SharesReader
+	Identity  ports.Identity
+	Chain     ports.Chain
+}
+
+func newFetchFile(d fetchDeps) *FetchFile {
+	read := head.NewReadHead(head.Deps{Revisions: d.Revisions, Format: d.Format, Shares: d.Shares, Identity: d.Identity, Chain: d.Chain})
+	return NewFetchFile(Deps{Fill: fill.NewFill(fill.Deps{Stage: d.Stage, Opener: d.Opener, Blobs: d.Blobs, Crypto: d.Crypto, Host: d.Host, State: d.State, Head: read})})
 }
 
 func newFetchHarness(t *testing.T, path string, plain []byte) *fetchHarness {
@@ -648,7 +671,7 @@ func newFetchHarness(t *testing.T, path string, plain []byte) *fetchHarness {
 	}
 	rev := h.makeStoredRevision(t, 1, fileID, blobID, path, plain, uint64(len(plain)), 0, vaultKey)
 	revisions.pages = []note.RevisionPage{{Changes: []*note.StoredRevision{rev}, NextSeq: 1, HasMore: false}}
-	h.uc = NewFetchFile(Deps{
+	h.deps = fetchDeps{
 		Stage:     stager,
 		Revisions: revisions,
 		Format:    format,
@@ -660,7 +683,8 @@ func newFetchHarness(t *testing.T, path string, plain []byte) *fetchHarness {
 		Shares:    shares,
 		Identity:  ident,
 		Chain:     chain,
-	})
+	}
+	h.uc = newFetchFile(h.deps)
 	return h
 }
 
@@ -693,7 +717,7 @@ func TestFetchFile_RangeChunkingResumeAndCleanup(t *testing.T) {
 
 	t.Run("downloads multi-range blob, closes bodies, holds and releases names, cleans store", func(t *testing.T) {
 		t.Parallel()
-		plain := bytes.Repeat([]byte("A"), RangeSize+123)
+		plain := bytes.Repeat([]byte("A"), fill.RangeSize+123)
 		h := newFetchHarness(t, "Guide.pdf", plain)
 
 		if err := h.uc.Execute(t.Context(), testFetchVault, "Guide.pdf"); err != nil {
@@ -702,8 +726,8 @@ func TestFetchFile_RangeChunkingResumeAndCleanup(t *testing.T) {
 		if !bytes.Equal(h.absent.filled["Guide.pdf"], plain) {
 			t.Fatalf("filled len = %d, want %d", len(h.absent.filled["Guide.pdf"]), len(plain))
 		}
-		if !slices.Equal(h.blobs.openFroms, []int64{0, RangeSize}) {
-			t.Fatalf("openFroms = %v, want [0 %d]", h.blobs.openFroms, RangeSize)
+		if !slices.Equal(h.blobs.openFroms, []int64{0, fill.RangeSize}) {
+			t.Fatalf("openFroms = %v, want [0 %d]", h.blobs.openFroms, fill.RangeSize)
 		}
 		if h.blobs.closeCount != 2 {
 			t.Fatalf("closeCount = %d, want 2", h.blobs.closeCount)
@@ -1023,7 +1047,8 @@ func TestFetchFile_ReadHeadAuthorsAndMetaPaths(t *testing.T) {
 		// Nil Shares dep -> ErrHeadChanged.
 		h2 := newFetchHarness(t, "Shared.pdf", plain)
 		makeShared(t, h2, 2)
-		h2.uc.deps.Shares = nil
+		h2.deps.Shares = nil
+		h2.uc = newFetchFile(h2.deps)
 		if err := h2.uc.Execute(t.Context(), testFetchVault, "Shared.pdf"); !errors.Is(err, ErrHeadChanged) {
 			t.Fatalf("nil shares: err = %v, want %v", err, ErrHeadChanged)
 		}
@@ -1268,7 +1293,7 @@ func TestFetchFile_ConcurrencyProgressCancellationAndClose(t *testing.T) {
 				t.Fatalf("prog = %+v (ok=%v)", prog, ok)
 			}
 			h.uc.mu.Lock()
-			h.uc.running[string(testFetchVault)+"\x00Shared.pdf"].bytes.Store(25)
+			h.uc.running[string(testFetchVault)+"\x00Shared.pdf"].progress.SetBytes(25)
 			h.uc.mu.Unlock()
 			if prog, ok := h.uc.GetProgress(testFetchVault, "Shared.pdf"); !ok || prog.Bytes != 10 || prog.Total != 10 {
 				t.Fatalf("clamped prog = %+v (ok=%v), want Bytes=10 Total=10", prog, ok)

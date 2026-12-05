@@ -15,7 +15,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile/fill"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/rotatevaultkeys"
 )
@@ -28,7 +28,7 @@ func countRanges(t *testing.T, w *synctest.PhoneWorld) int {
 	if len(stored) != 1 {
 		t.Fatalf("the server holds %d files, want the guide only", len(stored))
 	}
-	return int((int64(stored[0].GetRevision().GetBlobSize()) + fetchfile.RangeSize - 1) / fetchfile.RangeSize)
+	return int((int64(stored[0].GetRevision().GetBlobSize()) + fill.RangeSize - 1) / fill.RangeSize)
 }
 
 func TestFetchFile_PlacesTheWholeFileAndListsItNoMore(t *testing.T) {
@@ -75,7 +75,7 @@ func TestFetchFile_AsksForTheFileInRanges(t *testing.T) {
 	}
 
 	if got := w.Server.CountBlobGets() - before; got != want {
-		t.Errorf("the server took %d blob requests, want %d, one for each range of %d bytes", got, want, fetchfile.RangeSize)
+		t.Errorf("the server took %d blob requests, want %d, one for each range of %d bytes", got, want, fill.RangeSize)
 	}
 }
 
@@ -241,7 +241,7 @@ func TestFetchFile_PlacesAFileSealedAtALaterEpochOfTheVault(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := fetchfile.NewFetchFile(phone.FetchDeps()).Execute(t.Context(), synctest.PhoneVault, guidePath); err != nil {
+	if err := phone.FetchDeps().NewFetchFile().Execute(t.Context(), synctest.PhoneVault, guidePath); err != nil {
 		t.Fatal(err)
 	}
 
@@ -256,7 +256,7 @@ func TestFetchFile_RefusesAHeadWithABadSignature(t *testing.T) {
 	deps := w.Phone.FetchDeps()
 	deps.Revisions = cloud.NewRevisions(synctest.ForgedSignatures{Revisions: w.Phone.Cloud})
 
-	err := fetchfile.NewFetchFile(deps).Execute(t.Context(), synctest.PhoneVault, guidePath)
+	err := deps.NewFetchFile().Execute(t.Context(), synctest.PhoneVault, guidePath)
 
 	if !errors.Is(err, note.ErrUnverified) {
 		t.Errorf("error = %v, want ErrUnverified", err)
@@ -342,7 +342,7 @@ func TestFetchFile_GetProgress_RunningDownload_ReturnsTheBytesOfTheRangesThatCam
 	deps := w.Phone.FetchDeps()
 	gate := &gatedBlobs{BlobReader: deps.Blobs, allowed: 2, reached: make(chan struct{}), release: make(chan struct{})}
 	deps.Blobs = gate
-	use := fetchfile.NewFetchFile(deps)
+	use := deps.NewFetchFile()
 	finished := make(chan error, 1)
 	go func() { finished <- use.Execute(t.Context(), synctest.PhoneVault, guidePath) }()
 	<-gate.reached
@@ -353,7 +353,7 @@ func TestFetchFile_GetProgress_RunningDownload_ReturnsTheBytesOfTheRangesThatCam
 	if err := <-finished; err != nil {
 		t.Fatal(err)
 	}
-	want := ports.FetchProgress{Vault: synctest.PhoneVault, Bytes: 2 * fetchfile.RangeSize, Total: 5 << 20, IsStaged: false}
+	want := ports.FetchProgress{Vault: synctest.PhoneVault, Bytes: 2 * fill.RangeSize, Total: 5 << 20, IsStaged: false}
 	if !isRunning || got != want {
 		t.Errorf("progress = %+v (running: %v), want %+v", got, isRunning, want)
 	}
@@ -362,7 +362,7 @@ func TestFetchFile_GetProgress_RunningDownload_ReturnsTheBytesOfTheRangesThatCam
 func TestFetchFile_GetProgress_NoDownloadRuns_ReturnsNotRunning(t *testing.T) {
 	w := synctest.NewPhoneWorld(t)
 	w.WriteGuide(t, guidePath)
-	use := fetchfile.NewFetchFile(w.Phone.FetchDeps())
+	use := w.Phone.FetchDeps().NewFetchFile()
 
 	if _, isRunning := use.GetProgress(synctest.PhoneVault, guidePath); isRunning {
 		t.Error("a download runs before any was started")
@@ -386,7 +386,7 @@ func TestFetchFile_GetProgress_ResumedDownload_StartsAtTheBytesOfThePart(t *test
 	deps := w.Phone.FetchDeps()
 	gate := &gatedBlobs{BlobReader: deps.Blobs, allowed: 0, reached: make(chan struct{}), release: make(chan struct{})}
 	deps.Blobs = gate
-	use := fetchfile.NewFetchFile(deps)
+	use := deps.NewFetchFile()
 	finished := make(chan error, 1)
 	go func() { finished <- use.Execute(t.Context(), synctest.PhoneVault, guidePath) }()
 	<-gate.reached
@@ -397,7 +397,7 @@ func TestFetchFile_GetProgress_ResumedDownload_StartsAtTheBytesOfThePart(t *test
 	if err := <-finished; err != nil {
 		t.Fatal(err)
 	}
-	if !isRunning || got.Bytes != 2*fetchfile.RangeSize {
+	if !isRunning || got.Bytes != 2*fill.RangeSize {
 		t.Errorf("progress = %+v (running: %v), want the 2 ranges of the first try", got, isRunning)
 	}
 }
