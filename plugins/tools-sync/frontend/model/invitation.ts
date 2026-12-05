@@ -40,7 +40,11 @@ export function createInvitationView(options: InvitationViewOptions) {
   const request = shallowRef<ShareRequest | undefined>(undefined)
   const people = shallowRef<readonly SharePerson[]>([])
   const error = ref('')
-  const poller = createPoller({ timer: options.timer ?? GLOBAL_TIMER, delayMs: refreshMs, onFail: fail })
+  const poller = createPoller({
+    timer: options.timer ?? GLOBAL_TIMER,
+    delayMs: refreshMs,
+    onFail: fail,
+  })
 
   if (getCurrentScope() !== undefined) onScopeDispose(poller.stop)
 
