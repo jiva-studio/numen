@@ -26,7 +26,7 @@ type Detector interface {
 
 // Files reads and moves the files of the vault.
 type Files interface {
-	Read(ctx context.Context, filePath string) (hash string, stat domain.FileStat, isListed bool, err error)
+	Read(ctx context.Context, filePath string) (transfer.LocalFile, error)
 	Move(ctx context.Context, from, to string, baseline *domain.FileStat) error
 }
 
@@ -121,7 +121,8 @@ func (m *Mover) moveFolder(ctx context.Context, group move, moved []transfer.Fil
 
 func (m *Mover) hasAllLocal(ctx context.Context, moved []transfer.FileRecord) (bool, error) {
 	for _, record := range moved {
-		hash, _, _, err := m.parts.Files.Read(ctx, record.Path)
+		local, err := m.parts.Files.Read(ctx, record.Path)
+		hash := local.Hash
 		if errors.Is(err, host.ErrNotANote) {
 			return false, nil
 		}

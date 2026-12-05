@@ -70,17 +70,9 @@ const pluginGracePeriod = 2 * time.Second
 // errSafeMode is an installation started in safe mode, which starts no plugin.
 var errSafeMode = errors.New("numen is running in safe mode")
 
-// NewPluginHost initializes the plugin roles NewPluginRoles created and connects them to their consumers.
-// The host provisions the dependencies the plugins declare. The host is returned also when the discovery of the
-// plugins failed, with the failure. report receives the problems the host meets outside a call, such as a failed
+// InitializePluginRoles installs host services before discovering the target's plugins, and returns the failure of the
+// discovery; the host is usable after it. report receives the problems the host meets outside a call, such as a failed
 // shutdown of a plugin.
-func NewPluginHost(indexPath string, res *Resources, management *PluginManagement, supervision *PluginSupervision, report func(error)) (*PluginExecution, *PluginPreferences, *PluginEndpoints, error) {
-	err := InitializePluginRoles(indexPath, res, management, supervision, report)
-	exec, prefs, endpoints := CreatePluginHost(management, supervision)
-	return exec, prefs, endpoints, err
-}
-
-// InitializePluginRoles installs host services before discovering the target's plugins.
 func InitializePluginRoles(indexPath string, res *Resources, management *PluginManagement, processes *PluginSupervision, report func(error)) error {
 	record := openOptionalRecordLog(indexPath, res)
 	processes.Processes.Output.Set(record)

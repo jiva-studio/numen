@@ -61,28 +61,24 @@ func (c Creator) Create(ctx context.Context, req Request) (Preview, error) {
 	if req.ProposedText == "" && req.Diff == "" {
 		return Preview{}, errMissingEdit
 	}
-	diffText, additions, deletions, err := c.prepareDiff(ctx, req)
-	if err != nil {
-		return Preview{}, err
-	}
-	return Preview{Path: req.Path, Diff: diffText, Additions: additions, Deletions: deletions}, nil
+	return c.prepareDiff(ctx, req)
 }
 
-func (c Creator) prepareDiff(ctx context.Context, req Request) (string, int, int, error) {
+func (c Creator) prepareDiff(ctx context.Context, req Request) (Preview, error) {
 	if req.Diff != "" {
 		additions, deletions := diff.CountChanges(req.Diff)
-		return req.Diff, additions, deletions, nil
+		return Preview{Path: req.Path, Diff: req.Diff, Additions: additions, Deletions: deletions}, nil
 	}
 	original := req.OriginalText
 	if original == "" {
 		read, err := c.readNote(ctx, req)
 		if err != nil {
-			return "", 0, 0, err
+			return Preview{}, err
 		}
 		original = read
 	}
 	diffText, additions, deletions := diff.CreateUnified(req.Path, original, req.ProposedText)
-	return diffText, additions, deletions, nil
+	return Preview{Path: req.Path, Diff: diffText, Additions: additions, Deletions: deletions}, nil
 }
 
 func (c Creator) readNote(ctx context.Context, req Request) (string, error) {

@@ -37,14 +37,14 @@ func resolveVaultPath(root, path, serviceDir string) (target, resolved string, e
 	if isOurs(clean, serviceDir) {
 		return "", "", fmt.Errorf("%s belongs to the application, not to the vault", path)
 	}
-	target, resolved, landed, err := resolveContainedPath(root, clean)
+	contained, err := resolveContainedPath(root, clean)
 	if err != nil {
 		return "", "", err
 	}
-	if isOurs(landed, serviceDir) {
+	if isOurs(contained.landed, serviceDir) {
 		return "", "", fmt.Errorf("%s belongs to the application, not to the vault", path)
 	}
-	return target, resolved, nil
+	return contained.target, contained.resolved, nil
 }
 
 func isOurs(clean, serviceDir string) bool {
@@ -89,25 +89,31 @@ func hasReservedDeviceName(clean string) bool {
 	return false
 }
 
-func resolveContainedPath(root, clean string) (target, resolved, landed string, err error) {
-	target = filepath.Join(root, filepath.FromSlash(clean))
+// containedPath is a path inside a vault: where it points, where it ends after its links are followed, and
+// the part of it under the root of the vault.
+type containedPath struct {
+	target, resolved, landed string
+}
+
+func resolveContainedPath(root, clean string) (containedPath, error) {
+	target := filepath.Join(root, filepath.FromSlash(clean))
 
 	// A folder inside the vault may be a link to another location, such as a synced or
 	// shared folder, and a rename or write through it lands outside the vault. The
 	// path text cannot show this; only the filesystem can, so the deepest existing
 	// part of the path is resolved.
-	resolved, err = GetDeepestExisting(target)
+	resolved, err := GetDeepestExisting(target)
 	if err != nil {
-		return "", "", "", err
+		return containedPath{}, err
 	}
 	root, err = filepath.EvalSymlinks(root)
 	if err != nil {
-		return "", "", "", err
+		return containedPath{}, err
 	}
 	if !pathscope.IsWithin(root, resolved) {
-		return "", "", "", fmt.Errorf("%s: %w", clean, vaultdomain.ErrOutside)
+		return containedPath{}, fmt.Errorf("%s: %w", clean, vaultdomain.ErrOutside)
 	}
-	return target, resolved, getRootRelativeName(resolved, root), nil
+	return containedPath{target: target, resolved: resolved, landed: getRootRelativeName(resolved, root)}, nil
 }
 
 func getRootRelativeName(resolved, root string) string {

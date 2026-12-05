@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/api"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/hostports"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/cards"
@@ -39,10 +38,10 @@ func (s *vaultSession) newTitler(ctx context.Context, v domain.Vault) func(path 
 
 func (s *vaultSession) createCardNote(
 	ctx context.Context, create func(domain.Vault, cards.New) (cards.CreateNoteResult, error), title, folder string,
-) (cards.CreateNoteResult, api.ErrorCode, bool, error) {
+) (apierror.CreateOutcome, error) {
 	showing, err := s.getCurrentVault(ctx)
 	if err != nil {
-		return cards.CreateNoteResult{}, api.ErrorCodeUnspecified, false, err
+		return apierror.CreateOutcome{}, err
 	}
 	return apierror.ClassifyCreate(create(showing, cards.New{Title: title, Body: "", Path: folder, Fields: nil, Templates: nil}))
 }

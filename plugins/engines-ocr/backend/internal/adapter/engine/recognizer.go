@@ -45,10 +45,11 @@ type lineReader interface {
 
 // Open loads the layout and PaddleOCR recognition models through the library.
 func Open(ctx context.Context, library *onnx.Library, cfg settings.Config, fetch FetchDependency) (*Recognizer, error) {
-	engine, pos, found, err := locateModels(ctx, library, cfg, fetch)
+	resolved, err := locateModels(ctx, library, cfg, fetch)
 	if err != nil {
 		return nil, err
 	}
+	engine, pos, found := resolved.engine, resolved.libPath, resolved.models
 	cacheRoot := getCacheRoot()
 	options, actual, err := library.NewSessionOptions(engine, onnx.SessionSettings{
 		Provider: onnx.GetSessionProvider(cfg.Compute.Provider),

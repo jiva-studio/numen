@@ -265,7 +265,17 @@ func createLiveStoredRevision(
 	return &note.StoredRevision{Revision: rev, ID: revID[:], Seq: version}
 }
 
-func createBaseDeps(t *testing.T, vaultID []byte, body vaultlink.CatalogBody) (portDeps, []byte, []byte, *stubCrypto, *stubRevisions) {
+// baseDeps is the ports over a catalog with one entry: the ports, the key the entry is signed with, its signature,
+// and the stubs a test reads back.
+type baseDeps struct {
+	deps          portDeps
+	deviceSignKey []byte
+	validSig      []byte
+	crypto        *stubCrypto
+	revs          *stubRevisions
+}
+
+func createBaseDeps(t *testing.T, vaultID []byte, body vaultlink.CatalogBody) baseDeps {
 	t.Helper()
 	chainBytes, deviceSignKey := createTestChain(t)
 	validSig := bytes.Repeat([]byte{0x11}, 64)
@@ -293,7 +303,7 @@ func createBaseDeps(t *testing.T, vaultID []byte, body vaultlink.CatalogBody) (p
 		CatalogFormat:  stubCatalogFormat{validSig: validSig},
 		RevisionFormat: stubRevisionFormat{validSig: validSig},
 	}
-	return deps, deviceSignKey, validSig, crypto, revs
+	return baseDeps{deps: deps, deviceSignKey: deviceSignKey, validSig: validSig, crypto: crypto, revs: revs}
 }
 
 func TestListHeads_InvalidHexRemoteIDReturnsUnknownVault(t *testing.T) {
@@ -346,7 +356,7 @@ func TestListHeads_CatalogAndKeyErrors(t *testing.T) {
 	key0 := [32]byte{1, 2, 3}
 
 	t.Run("catalog fetch error", func(t *testing.T) {
-		deps, _, _, _, _ := createBaseDeps(t, vaultID, vaultlink.CatalogBody{Key: key0[:]})
+		deps := createBaseDeps(t, vaultID, vaultlink.CatalogBody{Key: key0[:]}).deps
 		catErr := errors.New("catalog unavailable")
 		deps.Catalog = &stubCatalog{err: catErr}
 		if _, err := build(deps).Execute(t.Context(), remoteID); !errors.Is(err, catErr) {
@@ -355,7 +365,7 @@ func TestListHeads_CatalogAndKeyErrors(t *testing.T) {
 	})
 
 	t.Run("catalog check error", func(t *testing.T) {
-		deps, _, _, _, _ := createBaseDeps(t, vaultID, vaultlink.CatalogBody{Key: key0[:]})
+		deps := createBaseDeps(t, vaultID, vaultlink.CatalogBody{Key: key0[:]}).deps
 		deps.CatalogFormat = stubCatalogFormat{checkErr: errors.New("bad entry")}
 		if _, err := build(deps).Execute(t.Context(), remoteID); !errors.Is(err, vaultlink.ErrInvalidCatalog) {
 			t.Errorf("error = %v, want ErrInvalidCatalog", err)
@@ -363,14 +373,15 @@ func TestListHeads_CatalogAndKeyErrors(t *testing.T) {
 	})
 
 	t.Run("vault not in catalog", func(t *testing.T) {
-		deps, _, _, _, _ := createBaseDeps(t, otherVaultID, vaultlink.CatalogBody{Key: key0[:]})
+		deps := createBaseDeps(t, otherVaultID, vaultlink.CatalogBody{Key: key0[:]}).deps
 		if _, err := build(deps).Execute(t.Context(), remoteID); !errors.Is(err, ErrUnknownRemoteVault) {
 			t.Errorf("error = %v, want ErrUnknownRemoteVault", err)
 		}
 	})
 
 	t.Run("crypto open error wraps version and cause", func(t *testing.T) {
-		deps, _, _, crypto, _ := createBaseDeps(t, vaultID, vaultlink.CatalogBody{Key: key0[:]})
+		base := createBaseDeps(t, vaultID, vaultlink.CatalogBody{Key: key0[:]})
+		deps, crypto := base.deps, base.crypto
 		openErr := errors.New("cannot decrypt")
 		crypto.err = openErr
 		_, err := build(deps).Execute(t.Context(), remoteID)
@@ -380,7 +391,8 @@ func TestListHeads_CatalogAndKeyErrors(t *testing.T) {
 	})
 
 	t.Run("invalid catalog body JSON", func(t *testing.T) {
-		deps, _, _, crypto, _ := createBaseDeps(t, vaultID, vaultlink.CatalogBody{Key: key0[:]})
+		base := createBaseDeps(t, vaultID, vaultlink.CatalogBody{Key: key0[:]})
+		deps, crypto := base.deps, base.crypto
 		crypto.plain = []byte("{not-json")
 		if _, err := build(deps).Execute(t.Context(), remoteID); err == nil {
 			t.Error("error = nil, want parse error")
@@ -388,9 +400,9 @@ func TestListHeads_CatalogAndKeyErrors(t *testing.T) {
 	})
 
 	t.Run("wrong key size in catalog body", func(t *testing.T) {
-		deps, _, _, _, _ := createBaseDeps(t, vaultID, vaultlink.CatalogBody{
+		deps := createBaseDeps(t, vaultID, vaultlink.CatalogBody{
 			Keys: []vaultlink.VaultKey{{Epoch: 0, Key: bytes.Repeat([]byte{0x09}, 31)}},
-		})
+		}).deps
 		if _, err := build(deps).Execute(t.Context(), remoteID); !errors.Is(err, ErrUnknownRemoteVault) {
 			t.Errorf("error = %v, want ErrUnknownRemoteVault", err)
 		}
@@ -414,7 +426,8 @@ func TestListHeads_UsesLastMatchingCatalogEntryAndPaginates(t *testing.T) {
 			{Epoch: 1, Key: key1[:]},
 		},
 	}
-	deps, deviceSignKey, validSig, crypto, revs := createBaseDeps(t, vaultID, body)
+	base := createBaseDeps(t, vaultID, body)
+	deps, deviceSignKey, validSig, crypto, revs := base.deps, base.deviceSignKey, base.validSig, base.crypto, base.revs
 
 	catFormat := stubCatalogFormat{validSig: validSig}
 	entry1 := &vaultlink.CatalogEntry{
@@ -511,7 +524,8 @@ func TestListHeads_PageErrorPropagates(t *testing.T) {
 	vaultID := bytes.Repeat([]byte{0x0f}, 16)
 	remoteID := hex.EncodeToString(vaultID)
 	key0 := [32]byte{5, 6, 7}
-	deps, _, _, _, revs := createBaseDeps(t, vaultID, vaultlink.CatalogBody{Key: key0[:]})
+	base := createBaseDeps(t, vaultID, vaultlink.CatalogBody{Key: key0[:]})
+	deps, revs := base.deps, base.revs
 
 	pageErr := errors.New("revisions read failed")
 	revs.pages = []note.RevisionPage{{NextSeq: 4, HasMore: true}}
@@ -537,7 +551,8 @@ func TestListHeads_StuckPageReturnsError(t *testing.T) {
 	vaultID := bytes.Repeat([]byte{0x10}, 16)
 	remoteID := hex.EncodeToString(vaultID)
 	key0 := [32]byte{8, 9, 10}
-	deps, _, validSig, _, revs := createBaseDeps(t, vaultID, vaultlink.CatalogBody{Key: key0[:]})
+	base := createBaseDeps(t, vaultID, vaultlink.CatalogBody{Key: key0[:]})
+	deps, validSig, revs := base.deps, base.validSig, base.revs
 	deps.RevisionFormat = protocolPageFormat{stubRevisionFormat{validSig: validSig}}
 	revs.pages = []note.RevisionPage{{NextSeq: 0, HasMore: true}, {NextSeq: 0, HasMore: true}}
 
@@ -557,7 +572,8 @@ func TestListHeads_OmitsHeadWhoseMetadataAPullRejects(t *testing.T) {
 	var key0 [32]byte
 	copy(key0[:], bytes.Repeat([]byte{0x21}, 32))
 	body := vaultlink.CatalogBody{Name: "Notes", Keys: []vaultlink.VaultKey{{Epoch: 0, Key: key0[:]}}}
-	deps, deviceSignKey, validSig, _, revs := createBaseDeps(t, vaultID, body)
+	base := createBaseDeps(t, vaultID, body)
+	deps, deviceSignKey, validSig, revs := base.deps, base.deviceSignKey, base.validSig, base.revs
 
 	valid := createLiveStoredRevision(t, vaultID, bytes.Repeat([]byte{0x01}, 16), deviceSignKey, validSig, key0, 0, 1, "ok.md", "hash-ok")
 	shortKey := createLiveStoredRevision(t, vaultID, bytes.Repeat([]byte{0x02}, 16), deviceSignKey, validSig, key0, 0, 2, "short-key.md", "hash-short")

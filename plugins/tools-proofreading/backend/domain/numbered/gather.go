@@ -30,8 +30,8 @@ func ReadAnswer(batch Batch, reply string, maxDistance float64) Answer {
 func getReachingRuns(batch Batch, reply string) []int {
 	var starts []int
 	for _, row := range splitRows(reply) {
-		if pos, through, _, _, ok := readRow(row); ok && through > batch.Last() {
-			starts = append(starts, pos)
+		if parts, ok := readRow(row); ok && parts.end > batch.Last() {
+			starts = append(starts, parts.start)
 		}
 	}
 	return starts

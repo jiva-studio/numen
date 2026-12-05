@@ -376,7 +376,22 @@ func newTestChain(t *testing.T) ([]byte, []byte) {
 	return chain.Bytes(), device.Public().Sign
 }
 
-func newVaultWireRig() (*testVaults, *fakeHost, *fakeState, *fakeProgress, *fakeLocker, *fakeCrypto, *fakeIdentity, *fakeChain, *fakeCloudVaults, *fakeForgetter, *fakeHeads) {
+// vaultWireRig is the vault methods over fake ports: the methods and the fakes a test sets up and reads back.
+type vaultWireRig struct {
+	vaults    *testVaults
+	host      *fakeHost
+	state     *fakeState
+	progress  *fakeProgress
+	locker    *fakeLocker
+	crypto    *fakeCrypto
+	identity  *fakeIdentity
+	chain     *fakeChain
+	cloud     *fakeCloudVaults
+	forgetter *fakeForgetter
+	heads     *fakeHeads
+}
+
+func newVaultWireRig() vaultWireRig {
 	h := &fakeHost{absents: map[domain.VaultID]*fakeAbsent{}, files: map[domain.VaultID]*fakeFiles{}}
 	st := &fakeState{links: map[domain.VaultID]vaultlink.Link{}, linkErrs: map[domain.VaultID]error{}, records: map[domain.VaultID][]domaintransfer.FileRecord{}, recordErrs: map[domain.VaultID]error{}}
 	prog := &fakeProgress{statuses: map[domain.VaultID]ports.Status{}, statusErrs: map[domain.VaultID]error{}}
@@ -389,12 +404,12 @@ func newVaultWireRig() (*testVaults, *fakeHost, *fakeState, *fakeProgress, *fake
 	hd := &fakeHeads{heads: map[string][]ports.Head{}}
 	catalogs := groups.Catalogs{Log: cataloglog.Deps{Crypto: cr, Identity: id, Chain: ch}, Host: h, Links: st, Locker: lock, Cloud: cl, Forget: fg}
 	list := groups.VaultList{Host: h, State: st, Statuses: prog, Locker: lock, Crypto: cr, Identity: id, Chain: ch, Cloud: cl}
-	return newVaults(catalogs, list, hd), h, st, prog, lock, cr, id, ch, cl, fg, hd
+	return vaultWireRig{vaults: newVaults(catalogs, list, hd), host: h, state: st, progress: prog, locker: lock, crypto: cr, identity: id, chain: ch, cloud: cl, forgetter: fg, heads: hd}
 }
 
 func TestVaultList_ResolveDeletions(t *testing.T) {
 	t.Parallel()
-	vaults, _, _, _, _, _, _, _, _, _, _ := newVaultWireRig()
+	vaults := newVaultWireRig().vaults
 
 	// Nil resolver returns ErrNothingPending.
 	if _, err := vaults.ResolveDeletions(t.Context(), api.ResolveDeletionsRequest{VaultID: "v1", Choice: api.ChoiceKeep}); !errors.Is(err, deletions.ErrNothingPending) {
@@ -429,7 +444,8 @@ func TestVaultList_ResolveDeletions(t *testing.T) {
 
 func TestRemovals_StopSyncingAndDeleteCloudVault(t *testing.T) {
 	t.Parallel()
-	vaults, _, st, _, _, _, _, _, _, fg, _ := newVaultWireRig()
+	rig := newVaultWireRig()
+	vaults, st, fg := rig.vaults, rig.state, rig.forgetter
 	st.links["v1"] = vaultlink.Link{RemoteVaultID: "01020304"}
 
 	if _, err := vaults.StopSyncingVault(t.Context(), api.StopSyncingVaultRequest{VaultID: "v1", DeleteCloudCopy: false}); err != nil {
@@ -565,7 +581,8 @@ func TestConnections_ListRemoteVaultsConnectAndPreview(t *testing.T) {
 
 func TestVaultList_ListVaultsEncodesTheStateOfTheVault(t *testing.T) {
 	t.Parallel()
-	vaults, h, st, prog, _, _, _, _, _, _, _ := newVaultWireRig()
+	rig := newVaultWireRig()
+	vaults, h, st, prog := rig.vaults, rig.host, rig.state, rig.progress
 	h.vaults = []domain.Vault{{ID: "v-a", Name: "Notes", Path: "/notes"}, {ID: "v-plain", Name: "Local", Path: "/local"}}
 	st.links["v-a"] = vaultlink.Link{RemoteVaultID: "0102", SealedKey: []byte("own-key")}
 	prog.statuses["v-a"] = ports.Status{LastSyncedAt: time.Date(2026, 3, 15, 14, 30, 0, 0, time.FixedZone("UTC+2", 2*3600)), ConflictCount: 3}
@@ -598,7 +615,8 @@ func TestVaultList_ListVaultsEncodesTheStateOfTheVault(t *testing.T) {
 
 func TestVaultList_GetStatusEncodesTheItems(t *testing.T) {
 	t.Parallel()
-	vaults, h, _, prog, _, _, idPort, chPort, _, _, _ := newVaultWireRig()
+	rig := newVaultWireRig()
+	vaults, h, prog, idPort, chPort := rig.vaults, rig.host, rig.progress, rig.identity, rig.chain
 
 	idPort.err = sessiondomain.ErrNoIdentity
 	st, err := vaults.GetStatus(t.Context(), api.GetStatusRequest{})

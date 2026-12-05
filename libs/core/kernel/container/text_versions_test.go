@@ -177,7 +177,17 @@ func TestRenamingAFileKeepsItsTextVersions(t *testing.T) {
 	}
 }
 
-func newTalkIndex(t *testing.T) (vaultwiring.IndexPlan, vaultwiring.Parts, *Index, domain.Vault, domain.TextVersion) {
+// talkIndex is the index of a vault with a talk: the plan and the parts that read into it, the index, the vault and
+// the transcript of the talk.
+type talkIndex struct {
+	plan    vaultwiring.IndexPlan
+	parts   vaultwiring.Parts
+	db      *Index
+	vault   domain.Vault
+	version domain.TextVersion
+}
+
+func newTalkIndex(t *testing.T) talkIndex {
 	t.Helper()
 	v := newTalkVault(t)
 	cfg := NewTestInstallation(Config{Paths: Paths{IndexPath: filepath.Join(t.TempDir(), "index.db")}}, nil)
@@ -190,7 +200,7 @@ func newTalkIndex(t *testing.T) (vaultwiring.IndexPlan, vaultwiring.Parts, *Inde
 	_, s, vaultDeps := buildVaultSearch(cfg.Config, cfg.Execution, cfg.Preferences, cfg.Resources, versions)
 	version := putTranscript(t, db, v, "The heron waits by the reeds.\n")
 	readIntoIndex(t, s, db, v)
-	return s, vaultDeps, db, v, version
+	return talkIndex{plan: s, parts: vaultDeps, db: db, vault: v, version: version}
 }
 
 func refreshPaths(t *testing.T, vaultDeps vaultwiring.Parts, db *Index, v domain.Vault, paths ...string) {
@@ -201,7 +211,8 @@ func refreshPaths(t *testing.T, vaultDeps vaultwiring.Parts, db *Index, v domain
 }
 
 func TestRenamingAFileOnDiskMovesItsTextVersions(t *testing.T) {
-	s, vaultDeps, db, v, version := newTalkIndex(t)
+	talk := newTalkIndex(t)
+	s, vaultDeps, db, v, version := talk.plan, talk.parts, talk.db, talk.vault, talk.version
 	const renamed = "talks/Heron talk.mp3"
 	if err := os.Rename(filepath.Join(v.Path, talkPath), filepath.Join(v.Path, renamed)); err != nil {
 		t.Fatal(err)
@@ -231,7 +242,8 @@ func TestRenamingAFileOnDiskMovesItsTextVersions(t *testing.T) {
 }
 
 func TestDeletingAFileOnDiskRemovesItsTextVersions(t *testing.T) {
-	s, vaultDeps, db, v, _ := newTalkIndex(t)
+	talk := newTalkIndex(t)
+	s, vaultDeps, db, v := talk.plan, talk.parts, talk.db, talk.vault
 	raw, err := os.ReadFile(filepath.Join(v.Path, talkPath))
 	if err != nil {
 		t.Fatal(err)
@@ -274,7 +286,8 @@ func (c cutOnChange) ReportVersionsChanged(v domain.Vault, path string) {
 }
 
 func TestDeletingPluginDataRemovesItsFolderAndVersions(t *testing.T) {
-	s, vaultDeps, db, v, _ := newTalkIndex(t)
+	talk := newTalkIndex(t)
+	s, vaultDeps, db, v := talk.plan, talk.parts, talk.db, talk.vault
 	const other = "org.example.subtitles"
 	files, err := derivedfile.TextStores{}.Open(v)
 	if err != nil {

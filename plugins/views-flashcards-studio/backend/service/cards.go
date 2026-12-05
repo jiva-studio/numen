@@ -45,24 +45,24 @@ func (h *cardsHandler) ListCardModels(ctx context.Context, req *api.ListCardMode
 }
 
 func (h *cardsHandler) CreateCardModel(ctx context.Context, req *api.CreateCardModelRequest) (*api.CreateCardModelResponse, error) {
-	made, code, indexOutdated, err := h.createCardNote(ctx, func(showing domain.Vault, in cards.New) (cards.CreateNoteResult, error) {
+	outcome, err := h.createCardNote(ctx, func(showing domain.Vault, in cards.New) (cards.CreateNoteResult, error) {
 		in.Fields = req.Fields
 		return h.create.CreateCardModel(ctx, showing, in)
 	}, req.Title, req.Path)
 	if err != nil {
 		return nil, err
 	}
-	return &api.CreateCardModelResponse{Path: made.Path, Error: code, IsIndexOutdated: indexOutdated}, nil
+	return &api.CreateCardModelResponse{Path: outcome.Made.Path, Error: outcome.Code, IsIndexOutdated: outcome.IsIndexOutdated}, nil
 }
 
 func (h *cardsHandler) CreateDeck(ctx context.Context, req *api.CreateDeckRequest) (*api.CreateDeckResponse, error) {
-	made, code, indexOutdated, err := h.createCardNote(ctx, func(showing domain.Vault, in cards.New) (cards.CreateNoteResult, error) {
+	outcome, err := h.createCardNote(ctx, func(showing domain.Vault, in cards.New) (cards.CreateNoteResult, error) {
 		return h.create.CreateDeck(ctx, showing, in)
 	}, req.Title, req.Path)
 	if err != nil {
 		return nil, err
 	}
-	return &api.CreateDeckResponse{Path: made.Path, Error: code, IsIndexOutdated: indexOutdated}, nil
+	return &api.CreateDeckResponse{Path: outcome.Made.Path, Error: outcome.Code, IsIndexOutdated: outcome.IsIndexOutdated}, nil
 }
 
 func (h *cardsHandler) RenameCardModelField(

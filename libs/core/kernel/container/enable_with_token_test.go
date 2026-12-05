@@ -18,7 +18,16 @@ const (
 	courierToken  = "5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e"
 )
 
-func openDisabledCourier(t *testing.T) (container.TestInstallation, string, *recordingHost, func(string) map[string]any) {
+// disabledCourier is an installation whose courier plugin is disabled: the settings file, the host that records
+// the settings applied to the plugin, and the read of the settings of a plugin.
+type disabledCourier struct {
+	cfg               container.TestInstallation
+	path              string
+	host              *recordingHost
+	getPluginSettings func(string) map[string]any
+}
+
+func openDisabledCourier(t *testing.T) disabledCourier {
 	t.Helper()
 	root := t.TempDir()
 	dir := filepath.Join(root, "courier")
@@ -53,7 +62,7 @@ func openDisabledCourier(t *testing.T) (container.TestInstallation, string, *rec
 	if token, ok := pluginHost.Management.Settings.GetPluginSettings(courierPlugin)["token"]; ok {
 		t.Fatalf("the disabled plugin holds the token %v after load", token)
 	}
-	return cfg, path, host, pluginHost.Management.Settings.GetPluginSettings
+	return disabledCourier{cfg: cfg, path: path, host: host, getPluginSettings: pluginHost.Management.Settings.GetPluginSettings}
 }
 
 func readCourierToken(t *testing.T, path string) any {
@@ -93,7 +102,8 @@ func TestEnablingAPluginTogetherWithATokenKeepsThePersonsToken(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			cfg, path, host, getPluginSettings := openDisabledCourier(t)
+			courier := openDisabledCourier(t)
+			cfg, path, host, getPluginSettings := courier.cfg, courier.path, courier.host, courier.getPluginSettings
 			applied, stop := cfg.SubscribeAppliedPluginSettings()
 			t.Cleanup(stop)
 

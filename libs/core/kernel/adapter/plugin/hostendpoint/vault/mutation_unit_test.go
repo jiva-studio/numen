@@ -20,8 +20,8 @@ type stubArranger struct {
 	removeErr   error
 }
 
-func (s *stubArranger) RenameNote(_ context.Context, _, _ string) (string, bool, *domain.MoveResult, error) {
-	return "", false, nil, nil
+func (s *stubArranger) RenameNote(_ context.Context, _, _ string) (plugin.NoteRename, error) {
+	return plugin.NoteRename{}, nil
 }
 
 func (s *stubArranger) MoveNote(_ context.Context, _, _ string) (domain.MoveResult, error) {

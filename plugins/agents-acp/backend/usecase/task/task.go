@@ -82,7 +82,8 @@ func (r *Runner) RunTask(
 	if request.GetConversation() != "" {
 		key = request.GetConversation() + "\x00" + call.ConnectionID + "\x00" + agent.GetKey()
 	}
-	poolEntry, isNew, isKept, err := r.pool.acquire(ctx, key, newConversation)
+	poolEntryLease, err := r.pool.acquire(ctx, key, newConversation)
+	poolEntry, isNew, isKept := poolEntryLease.entry, poolEntryLease.isNew, poolEntryLease.isKept
 	if err != nil {
 		return nil, readFailure(ctx, err)
 	}
