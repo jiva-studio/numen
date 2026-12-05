@@ -39,15 +39,14 @@ type Dependencies struct {
 
 // Runner carries out the tasks of the connections and keeps the sessions of their conversations.
 type Runner struct {
-	launcher   acp.Launcher
-	timer      acp.Timer
-	lookPath   func(program string) (string, error)
-	tools      Tools
-	toolServer ToolServer
-	arguments  Arguments
-	settings   Settings
-	log        acp.Log
-	pool       *pool[*conversation]
+	openSession func(ctx context.Context, start acp.Start) (*acp.Session, error)
+	lookPath    func(program string) (string, error)
+	tools       Tools
+	toolServer  ToolServer
+	arguments   Arguments
+	settings    Settings
+	log         acp.Log
+	pool        *pool[*conversation]
 }
 
 // New creates a Runner, and refuses dependencies that are missing.
@@ -56,7 +55,10 @@ func New(deps Dependencies) (*Runner, error) {
 		return nil, errors.New("task: a launcher, a timer, a tool server, an arguments reader, a clock and the settings are required")
 	}
 	return &Runner{
-		launcher: deps.Launcher, timer: deps.Timer, lookPath: deps.LookPath, tools: deps.Tools, toolServer: deps.ToolServer, arguments: deps.Arguments,
+		openSession: func(ctx context.Context, start acp.Start) (*acp.Session, error) {
+			return acp.Open(ctx, deps.Launcher, deps.Timer, start)
+		},
+		lookPath: deps.LookPath, tools: deps.Tools, toolServer: deps.ToolServer, arguments: deps.Arguments,
 		settings: deps.Settings, log: deps.Log, pool: newPool[*conversation](deps.Clock),
 	}, nil
 }
@@ -144,7 +146,7 @@ func (r *Runner) open(ctx context.Context, conv *conversation, agent agents.Agen
 	}
 	opening, cancel := context.WithTimeout(ctx, r.getOpenLimit())
 	defer cancel()
-	session, err := acp.Open(opening, r.launcher, r.timer, acp.Start{
+	session, err := r.openSession(opening, acp.Start{
 		Command: agent.Command, Servers: servers, Log: r.log,
 	})
 	if err != nil {
