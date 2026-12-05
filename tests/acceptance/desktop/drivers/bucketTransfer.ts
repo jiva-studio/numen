@@ -1,3 +1,5 @@
+import { setTimeout as wait } from 'node:timers/promises'
+
 export interface ComposeOptions {
   readonly timeout?: number
   readonly signal?: AbortSignal
@@ -169,9 +171,17 @@ export class BucketTransfer {
     const id = await this.compose(['ps', '--status', 'running', '--quiet', 'bucket'], undefined, { timeout: PROBE_LIMIT_MS })
     if (id.trim() !== '') {
       await this.compose(['kill', 'bucket'], undefined, { timeout: PROBE_LIMIT_MS })
-      // A kill returns before the container exits; a start of a container that still runs starts nothing.
-      await this.compose(['wait', 'bucket'], undefined, { timeout: PROBE_LIMIT_MS })
+      await this.waitForBucketExit()
     }
     this.hasSuspendedBucket = false
+  }
+
+  /** Waits until the killed bucket has exited: a kill returns before the container exits, and a start of a container that still runs starts nothing. */
+  private async waitForBucketExit(): Promise<void> {
+    const deadline = Date.now() + PROBE_LIMIT_MS
+    while ((await this.compose(['ps', '--status', 'running', '--quiet', 'bucket'], undefined, { timeout: PROBE_LIMIT_MS })).trim() !== '') {
+      if (Date.now() > deadline) throw new Error('the killed bucket did not exit within 10 seconds')
+      await wait(100)
+    }
   }
 }
