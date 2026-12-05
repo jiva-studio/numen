@@ -144,7 +144,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 			Activator:          management.Activation,
 			pluginRetrier:      management.Retry,
 			Listing:            management.Registry,
-			Resolver:           management.Registry,
+			Resolver:           plugin.NewServingRegistry(management.Registry, management.Requirements),
 			Manifests:          pluginmanifest.Open(management.Registry, management.Registry, roles.Failures),
 			pluginEventEmitter: management.Events,
 			pluginBinding:      plugin.NewBinding(management.Teardown, management.Mode),
