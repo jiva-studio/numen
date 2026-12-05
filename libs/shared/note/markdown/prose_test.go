@@ -279,7 +279,7 @@ func TestRedirectProseRewritesALinkAfterAListItemFence(t *testing.T) {
 				t.Fatalf("point prose: %v", err)
 			}
 			if got := string(d.Bytes()); moved != 1 || got != c.want {
-				t.Errorf("moved = %d, want 1\n want %q\n  got %q", moved, c.want, got)
+				t.Errorf("the fence of the list item hid or exposed the wrong link: moved = %d, want 1\n want %q\n  got %q", moved, c.want, got)
 			}
 		})
 	}

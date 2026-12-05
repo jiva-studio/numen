@@ -200,7 +200,7 @@ func checkLinksOutsideFences(t *testing.T, bodies map[string]string) {
 				want = append(want, "Shown"+part[:strings.Index(part, "]]")])
 			}
 			if !reflect.DeepEqual(got, want) {
-				t.Errorf("%q: links %v, want %v", body, got, want)
+				t.Errorf("%q: links %v, want %v as cmark 0.31.2 reads the fences", body, got, want)
 			}
 		})
 	}
