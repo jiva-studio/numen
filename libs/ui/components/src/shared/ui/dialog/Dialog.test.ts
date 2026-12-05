@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 import Dialog from './Dialog.vue'
 import { provideDialogHost } from './host'
+import { isModalOpen } from './openModals'
 
 const mountDialog = (props: Record<string, unknown> = {}) =>
   mount(Dialog, {
@@ -45,6 +46,19 @@ describe('Dialog', () => {
       'Restore identity',
     )
     expect(getBody().text()).toContain('Enter the words.')
+  })
+
+  it('is a modal that is open while it is on the page, and one that is not once it is gone', () => {
+    expect(isModalOpen()).toBe(false)
+    const first = mountDialog()
+    const second = mountDialog()
+    expect(isModalOpen()).toBe(true)
+
+    first.unmount()
+    expect(isModalOpen()).toBe(true)
+    second.unmount()
+
+    expect(isModalOpen()).toBe(false)
   })
 
   it('focuses the first control when it opens', () => {

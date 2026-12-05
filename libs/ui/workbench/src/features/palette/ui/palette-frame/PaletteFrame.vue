@@ -8,12 +8,16 @@ import type { VNode } from 'vue'
  *
  * `data-palette` names the backdrop part and the panel part.
  */
+import { trackOpenModal } from '@numen/ui'
+
 defineOptions({ inheritAttrs: false })
 
 defineProps<{
   name: string
   to: string | HTMLElement
 }>()
+
+trackOpenModal()
 
 defineEmits<{
   /** A press on the backdrop itself. */

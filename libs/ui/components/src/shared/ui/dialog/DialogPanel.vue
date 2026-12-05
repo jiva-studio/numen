@@ -10,6 +10,7 @@ import type { DialogEvents, DialogPanelProps } from './Dialog.types'
 import DialogHead from './DialogHead.vue'
 import { getTabbables } from './focusables'
 import { makeOutsideInert } from './inertOutside'
+import { trackOpenModal } from './openModals'
 import { usePageEscape } from './pageEscape'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -33,6 +34,7 @@ const panel = useTemplateRef<HTMLElement>('panel')
 const active = doc.activeElement
 const opener = active instanceof HTMLElement ? active : null
 usePageEscape(backdrop, () => emit('cancel'))
+trackOpenModal()
 let isPressInside = false
 
 /* ---------------------------------- Hooks --------------------------------- */
