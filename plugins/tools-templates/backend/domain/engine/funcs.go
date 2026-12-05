@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -268,14 +267,28 @@ func buildDict(pairs ...any) (map[string]any, error) {
 	return out, nil
 }
 
-func quoteYAML(text string) (string, error) {
+func quoteYAML(text string) string {
 	var out strings.Builder
-	encoder := json.NewEncoder(&out)
-	encoder.SetEscapeHTML(false)
-	if err := encoder.Encode(text); err != nil {
-		return "", fmt.Errorf("quote a value: %w", err)
+	out.WriteByte('"')
+	for _, r := range text {
+		switch {
+		case r == '"' || r == '\\':
+			out.WriteByte('\\')
+			out.WriteRune(r)
+		case r == '\n':
+			out.WriteString(`\n`)
+		case r == '\r':
+			out.WriteString(`\r`)
+		case r == '\t':
+			out.WriteString(`\t`)
+		case r < 0x20 || r == 0x7f || r == 0x85 || r == 0x2028 || r == 0x2029 || r == utf8.RuneError:
+			fmt.Fprintf(&out, `\u%04X`, r)
+		default:
+			out.WriteRune(r)
+		}
 	}
-	return strings.TrimSuffix(out.String(), "\n"), nil
+	out.WriteByte('"')
+	return out.String()
 }
 
 func newUUID(entropy io.Reader) (string, error) {
