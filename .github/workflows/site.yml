@@ -11,6 +11,7 @@ on:
       - "apps/landing/**"
       - "legal/**"
       - "tools/plugin-registry/**"
+      - ".github/actions/deploy-bunny/**"
       - ".github/workflows/site.yml"
   push:
     branches: [main]
@@ -18,6 +19,7 @@ on:
       - "apps/landing/**"
       - "legal/**"
       - "tools/plugin-registry/**"
+      - ".github/actions/deploy-bunny/**"
       - ".github/workflows/site.yml"
   workflow_dispatch:
 
@@ -138,6 +140,7 @@ jobs:
         with:
           endpoint: ${{ vars.BUNNY_STORAGE_ENDPOINT }}
           storage-zone: ${{ vars.BUNNY_SITE_STORAGE_ZONE }}
+          pull-zone-id: ${{ vars.BUNNY_SITE_PULL_ZONE_ID }}
           served-from: ${{ vars.BUNNY_SITE_SERVED_FROM }}
           storage-key: ${{ secrets.BUNNY_SITE_STORAGE_KEY }}
           api-key: ${{ secrets.BUNNY_API_KEY }}
