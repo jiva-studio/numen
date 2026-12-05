@@ -104,3 +104,12 @@ func (e ChainStaleError) Error() string {
 	return "the sync server holds a newer chain"
 }
 func (e ChainStaleError) Unwrap() error { return e.Cause }
+
+// GetBusyText returns what the person reads while Numen waits before it calls again a server that limits the calls.
+func GetBusyText(wait time.Duration) string {
+	minutes := max(1, int((wait+time.Minute-1)/time.Minute))
+	if minutes == 1 {
+		return "The sync server is busy. Numen tries again in 1 minute."
+	}
+	return fmt.Sprintf("The sync server is busy. Numen tries again in %d minutes.", minutes)
+}

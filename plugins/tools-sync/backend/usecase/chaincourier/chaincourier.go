@@ -2,32 +2,21 @@
 package chaincourier
 
 import (
-	"bytes"
 	"context"
-	"encoding/hex"
 	"errors"
-	"fmt"
-	"maps"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
 	"github.com/jiva-studio/numen/libs/shared/identity"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/devicenotice"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
 const (
-	publishInterval  = time.Second
-	longestRetryWait = time.Minute
-	adoptEvery       = 30
-	noticeKey        = "device-revoked-others"
-	publishFailedKey = "chain-publish-failed"
-	// publishFailedText names what failed and not that the plugin cannot sync: the vaults sync on their own.
-	publishFailedText = "Could not save the change of the devices on the server"
-	maxDetail         = 500
-	maxRevokeTries    = 3
+	noticeKey      = "device-revoked-others"
+	maxRevokeTries = 3
 )
 
 // Deps are what the courier needs.
@@ -142,14 +131,12 @@ type Adopt struct {
 	mu        sync.Mutex
 	isRaised  bool
 	isClean   bool
-	seen      map[string]int64
-	isFresh   bool
-	isUnsaved bool
+	sightings *devicenotice.Sightings
 }
 
 // NewAdopt returns the use case over the dependencies.
 func NewAdopt(deps Deps) *Adopt {
-	return &Adopt{deps: deps, mu: sync.Mutex{}, isRaised: false, isClean: false, seen: nil, isFresh: false, isUnsaved: false}
+	return &Adopt{deps: deps, mu: sync.Mutex{}, isRaised: false, isClean: false, sightings: &devicenotice.Sightings{}}
 }
 
 // Execute returns whether the core took a chain.
@@ -186,11 +173,9 @@ func (u *Adopt) Execute(ctx context.Context) (bool, error) {
 func (u *Adopt) notify(ctx context.Context, chain identity.Chain, own []byte, forks ...identity.Fork) error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	var text string
 	now := u.deps.Clock.Now()
-	for _, candidate := range listNotices(chain, own, now, u.recordSightings(ctx, chain, now, forks)) {
-		text = candidate
-	}
+	u.recordSightings(ctx, chain, now, forks)
+	text := u.sightings.GetLatestNotice(chain, own, now)
 	switch {
 	case text != "":
 		if u.deps.Health.Report(ctx, health.Item{Key: noticeKey, Severity: health.Warning, Text: text}) == nil {
@@ -202,158 +187,11 @@ func (u *Adopt) notify(ctx context.Context, chain identity.Chain, own []byte, fo
 	return nil
 }
 
-func (u *Adopt) recordSightings(ctx context.Context, chain identity.Chain, now time.Time, forks []identity.Fork) map[string]int64 {
-	if u.seen == nil {
-		stored, err := u.deps.Sightings.ReadEntrySightings(ctx)
-		u.seen, u.isFresh = stored, err == nil && stored == nil
-		if u.seen == nil {
-			u.seen = map[string]int64{}
-		}
+func (u *Adopt) recordSightings(ctx context.Context, chain identity.Chain, now time.Time, forks []identity.Fork) {
+	if !u.sightings.IsLoaded() {
+		u.sightings.Load(u.deps.Sightings.ReadEntrySightings(ctx))
 	}
-	isChanged := u.isFresh || u.isUnsaved
-	for id, signed := range listEntries(chain) {
-		if _, isKnown := u.seen[id]; isKnown {
-			continue
-		}
-		u.seen[id] = now.Unix()
-		// The first look of a device with no record takes the entries already in the chain at their signers' time: the person who linked the device saw them.
-		if u.isFresh {
-			u.seen[id] = min(signed.Unix(), now.Unix())
-		}
-		isChanged = true
+	if seen, isChanged := u.sightings.Record(chain, now, forks); isChanged {
+		u.sightings.MarkStored(u.deps.Sightings.WriteEntrySightings(ctx, seen))
 	}
-	for _, fork := range forks {
-		if key := getForkKey(fork); u.seen[key] == 0 {
-			u.seen[key] = now.Unix()
-			isChanged = true
-		}
-	}
-	u.isFresh = false
-	if isChanged {
-		u.isUnsaved = u.deps.Sightings.WriteEntrySightings(ctx, maps.Clone(u.seen)) != nil
-	}
-	return u.seen
-}
-
-func listEntries(chain identity.Chain) map[string]time.Time {
-	found := map[string]time.Time{}
-	for _, revocation := range chain.GetRoster().ListDeviceRevocations() {
-		found[hex.EncodeToString(revocation.ID[:])] = revocation.At
-	}
-	for _, addition := range chain.GetRoster().ListDeviceAdditions() {
-		found[hex.EncodeToString(addition.ID[:])] = addition.At
-	}
-	return found
-}
-
-func listNotices(chain identity.Chain, own []byte, now time.Time, seen map[string]int64) []string {
-	var found []string
-	for _, revocation := range chain.GetRoster().ListDeviceRevocations() {
-		at, isRecent := getSightingAt(seen, revocation.ID, now)
-		if !bytes.Equal(revocation.By, own) && isRecent {
-			found = append(found, getRevokedNotice(at))
-		}
-	}
-	for _, addition := range chain.GetRoster().ListDeviceAdditions() {
-		at, isRecent := getSightingAt(seen, addition.ID, now)
-		if !bytes.Equal(addition.By, own) && !bytes.Equal(addition.Device, own) && isRecent {
-			found = append(found, getAddedNotice(at))
-		}
-	}
-	for key, sighted := range seen {
-		if at := time.Unix(sighted, 0).UTC(); strings.HasPrefix(key, forkKeyPrefix) && now.Sub(at) < identity.CoolingOff {
-			found = append(found, getForkNotice(at))
-		}
-	}
-	return found
-}
-
-func getSightingAt(seen map[string]int64, id [32]byte, now time.Time) (at time.Time, isRecent bool) {
-	at = time.Unix(seen[hex.EncodeToString(id[:])], 0).UTC()
-	return at, now.Sub(at) < identity.CoolingOff
-}
-
-// Loop runs the two couriers for as long as the plugin runs: a pending chain goes to the server at once, and the chain of the server
-// reaches the core every few rounds.
-type Loop struct {
-	publish  *Publish
-	adopt    *Adopt
-	clock    ports.Clock
-	health   ports.Health
-	isFailed bool
-	isClean  bool
-}
-
-// NewLoop returns the loop over the dependencies and the clock it waits on.
-func NewLoop(deps Deps, clock ports.Clock) *Loop {
-	return &Loop{publish: NewPublish(deps), adopt: NewAdopt(deps), clock: clock, health: deps.Health, isFailed: false, isClean: false}
-}
-
-// Execute runs until ctx ends and returns its error with the failures of the last round. A failed round is tried again at the next one;
-// a failed publish is logged and shown to the person until a round publishes again.
-func (u *Loop) Execute(ctx context.Context) error {
-	wait := publishInterval
-	for round := 0; ; round++ {
-		published, adopted := u.runRound(ctx, round)
-		isFailed := published != nil || adopted != nil
-		if !isFailed {
-			wait = publishInterval
-		}
-		if err := u.clock.Wait(ctx, wait); err != nil {
-			return errors.Join(err, published, adopted)
-		}
-		if isFailed {
-			wait = min(2*wait, longestRetryWait)
-		}
-	}
-}
-
-func (u *Loop) runRound(ctx context.Context, round int) (published, adopted error) {
-	_, published = u.publish.Execute(ctx)
-	u.reportPublish(ctx, published)
-	if round%adoptEvery == 0 {
-		_, adopted = u.adopt.Execute(ctx)
-	}
-	return published, adopted
-}
-
-func (u *Loop) reportPublish(ctx context.Context, published error) {
-	if published == nil {
-		// The host keeps an item across a restart of the plugin, so the first good round clears it whether or not this run raised it.
-		if (u.isFailed || !u.isClean) && u.health.Clear(ctx, publishFailedKey) == nil {
-			u.isFailed, u.isClean = false, true
-		}
-		return
-	}
-	item := health.Item{Key: publishFailedKey, Severity: health.Warning, Text: publishFailedText, Detail: truncate(published.Error(), maxDetail)}
-	if u.health.Report(ctx, item) == nil {
-		u.isFailed = true
-	}
-}
-
-func truncate(text string, limit int) string {
-	if runes := []rune(text); len(runes) > limit {
-		return string(runes[:limit])
-	}
-	return text
-}
-
-const noticeDate = "2 Jan 2006"
-
-func getRevokedNotice(at time.Time) string {
-	return fmt.Sprintf("A device removed another device from the identity on %s. If it was not you, restore with the recovery words", at.Format(noticeDate))
-}
-
-func getAddedNotice(at time.Time) string {
-	return fmt.Sprintf("A device added another device to the identity on %s. If it was not you, restore with the recovery words", at.Format(noticeDate))
-}
-
-// forkKeyPrefix starts the key of a fork in the sightings: a fork by the recovery key leaves no entry of the chain that shows what it voided, so
-// the moment this device saw it is kept under the hash of its first entry.
-const forkKeyPrefix = "fork:"
-
-func getForkKey(fork identity.Fork) string { return forkKeyPrefix + hex.EncodeToString(fork.ID[:]) }
-
-func getForkNotice(at time.Time) string {
-	return fmt.Sprintf("On %s the recovery words undid changes of your devices. If it was not you, someone has your recovery words", at.Format(noticeDate))
 }

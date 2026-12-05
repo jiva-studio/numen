@@ -5,17 +5,11 @@ import (
 	"context"
 	"errors"
 	"sync"
-	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	sessiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	subscriptiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/subscription"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
-
-// Grace is how long Suspend waits for the last pass.
-const Grace = 20 * time.Second
 
 // Pass is one pass over one vault.
 type Pass interface {
@@ -33,14 +27,17 @@ type Stream interface {
 	Watch(ctx context.Context, changed func(domain.VaultID)) error
 }
 
+// FinalPass passes over every connected vault within a grace time and returns when every pass has ended.
+type FinalPass interface {
+	Execute(ctx context.Context) error
+}
+
 // Deps are what the use case needs.
 type Deps struct {
 	Pass          Pass
 	Loop          Loop
 	Stream        Stream
-	Host          ports.Host
-	State         ports.Links
-	Clock         ports.Clock
+	FinalPass     FinalPass
 	IsUnreachable func(error) bool
 }
 
@@ -56,17 +53,19 @@ type Lifecycle struct {
 
 // activeLoop is the loop and the stream while the application is on the screen.
 type activeLoop struct {
-	stop      context.CancelFunc
-	done      sync.WaitGroup
-	mu        sync.Mutex
-	failed    []error
-	isIgnored func(error) bool
+	cancel context.CancelFunc
+	done   sync.WaitGroup
+	mu     sync.Mutex
+	failed []error
+}
+
+func (r *activeLoop) stop() error {
+	r.cancel()
+	r.done.Wait()
+	return errors.Join(r.failed...)
 }
 
 func (r *activeLoop) record(err error) {
-	if r.isIgnored(err) {
-		return
-	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.failed = append(r.failed, err)
@@ -86,38 +85,36 @@ func (u *Lifecycle) Resume(ctx context.Context) error {
 		return nil
 	}
 	runCtx, stop := context.WithCancel(context.WithoutCancel(ctx))
-	started := &activeLoop{stop: stop, done: sync.WaitGroup{}, mu: sync.Mutex{}, failed: nil, isIgnored: u.isIgnored}
+	started := &activeLoop{cancel: stop, done: sync.WaitGroup{}, mu: sync.Mutex{}, failed: nil}
 	started.done.Add(2)
 	go func() {
 		defer started.done.Done()
-		started.record(u.deps.Loop.Execute(runCtx))
+		u.recordFailure(started, u.deps.Loop.Execute(runCtx))
 	}()
 	go func() {
 		defer started.done.Done()
-		started.record(u.deps.Stream.Watch(runCtx, func(id domain.VaultID) {
-			started.record(u.deps.Pass.Execute(runCtx, id))
+		u.recordFailure(started, u.deps.Stream.Watch(runCtx, func(id domain.VaultID) {
+			u.recordFailure(started, u.deps.Pass.Execute(runCtx, id))
 		}))
 	}()
 	u.running, u.isFlushed = started, false
 	return nil
 }
 
-// Suspend stops the loop and the stream, and then runs one pass over every connected vault within Grace.
-// A second call while they are stopped does nothing. It returns when nothing of the sync runs.
+// Suspend stops the loop and the stream, and then runs the final pass over every connected vault. A second call
+// while they are stopped does nothing. It returns when nothing of the sync runs.
 func (u *Lifecycle) Suspend(ctx context.Context) error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	var stopped error
 	if u.running != nil {
-		u.running.stop()
-		u.running.done.Wait()
-		stopped = errors.Join(u.running.failed...)
+		stopped = u.running.stop()
 		u.running = nil
 	} else if u.isFlushed {
 		return nil
 	}
 	u.isFlushed = true
-	return errors.Join(stopped, u.flush(context.WithoutCancel(ctx)))
+	return errors.Join(stopped, u.deps.FinalPass.Execute(context.WithoutCancel(ctx)))
 }
 
 // Close stops the loop and the stream without a last pass, for a session that ends. A later Suspend does nothing.
@@ -128,79 +125,15 @@ func (u *Lifecycle) Close() error {
 	if u.running == nil {
 		return nil
 	}
-	u.running.stop()
-	u.running.done.Wait()
-	failed := errors.Join(u.running.failed...)
+	failed := u.running.stop()
 	u.running = nil
 	return failed
 }
 
-func (u *Lifecycle) flush(ctx context.Context) error {
-	ids, err := u.getConnectedIDs(ctx)
-	if err != nil {
-		return err
+func (u *Lifecycle) recordFailure(running *activeLoop, err error) {
+	if err == nil || errors.Is(err, context.Canceled) || u.deps.IsUnreachable(err) ||
+		errors.Is(err, sessiondomain.ErrUnreachable) || errors.Is(err, subscriptiondomain.ErrWritesRefused) {
+		return
 	}
-	flushCtx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	failures := make(chan error, len(ids))
-	var passes sync.WaitGroup
-	for _, id := range ids {
-		passes.Go(func() { failures <- u.deps.Pass.Execute(flushCtx, id) })
-	}
-	ended := make(chan struct{})
-	go func() {
-		passes.Wait()
-		close(ended)
-	}()
-	graceCtx, endGrace := context.WithCancel(ctx)
-	graced := make(chan error, 1)
-	go func() { graced <- u.deps.Clock.Wait(graceCtx, Grace) }()
-	var graceFailure error
-	select {
-	case <-ended:
-		endGrace()
-		if err := <-graced; !u.isIgnored(err) {
-			graceFailure = err
-		}
-	case err := <-graced:
-		endGrace()
-		if !u.isIgnored(err) {
-			graceFailure = err
-		}
-		cancel()
-		<-ended
-	}
-	close(failures)
-	return errors.Join(graceFailure, u.joinFailures(failures))
-}
-
-func (u *Lifecycle) getConnectedIDs(ctx context.Context) ([]domain.VaultID, error) {
-	vaults, err := u.deps.Host.GetVaults(ctx)
-	if err != nil {
-		return nil, err
-	}
-	var ids []domain.VaultID
-	for _, v := range vaults {
-		if _, err := u.deps.State.ReadLink(ctx, v.ID); errors.Is(err, vaultlink.ErrNotConnected) {
-			continue
-		}
-		ids = append(ids, v.ID)
-	}
-	return ids, nil
-}
-
-func (u *Lifecycle) isIgnored(err error) bool {
-	return err == nil || errors.Is(err, context.Canceled) || u.deps.IsUnreachable(err) ||
-		errors.Is(err, sessiondomain.ErrUnreachable) || errors.Is(err, subscriptiondomain.ErrWritesRefused)
-}
-
-func (u *Lifecycle) joinFailures(failures <-chan error) error {
-	var joined []error
-	for err := range failures {
-		if u.isIgnored(err) {
-			continue
-		}
-		joined = append(joined, err)
-	}
-	return errors.Join(joined...)
+	running.record(err)
 }

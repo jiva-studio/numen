@@ -39,20 +39,14 @@ type PausedRemovals struct {
 
 // Vault is a vault of the installation with its state. LastSyncedAt is zero when it never synced.
 type Vault struct {
-	ID            domain.VaultID
-	Name          string
-	Path          string
-	State         State
-	RemoteID      string
-	LastSyncedAt  time.Time
-	ConflictCount int
-	Paused        *PausedRemovals
-	Syncing       bool
-	SyncedBytes   uint64
-	TotalBytes    uint64
-	PendingFiles  int
-	OnDemandFiles int
-	OnDemandBytes uint64
+	ID       domain.VaultID
+	Name     string
+	Path     string
+	State    State
+	RemoteID string
+	Paused   *PausedRemovals
+	Status   ports.Status
+	Progress transfer.Progress
 }
 
 // Deps are what the list reads. Pending, Downloads, Uploads and Cloud may be nil.
@@ -100,8 +94,9 @@ func (u *ListVaults) Execute(ctx context.Context) ([]Vault, error) {
 
 func (u *ListVaults) getVault(ctx context.Context, vault domain.Vault, holders map[string]bool) (Vault, error) {
 	one := Vault{
-		ID: vault.ID, Name: vault.Name, Path: vault.Path, State: StateNotConnected, RemoteID: "", LastSyncedAt: time.Time{}, ConflictCount: 0, Paused: nil,
-		Syncing: false, SyncedBytes: 0, TotalBytes: 0, PendingFiles: 0, OnDemandFiles: 0, OnDemandBytes: 0,
+		ID: vault.ID, Name: vault.Name, Path: vault.Path, State: StateNotConnected, RemoteID: "", Paused: nil,
+		Status:   ports.Status{LastSyncedAt: time.Time{}, ConflictCount: 0},
+		Progress: transfer.NewProgress(nil, nil, nil, false),
 	}
 	link, err := u.deps.Links.ReadLink(ctx, vault.ID)
 	if errors.Is(err, vaultlink.ErrNotConnected) {
@@ -128,9 +123,8 @@ func (u *ListVaults) getVault(ctx context.Context, vault domain.Vault, holders m
 	if err != nil {
 		return one, err
 	}
-	one.LastSyncedAt = status.LastSyncedAt
-	one.ConflictCount = status.ConflictCount
-	if err = u.setProgress(ctx, vault.ID, &one); err != nil {
+	one.Status = status
+	if one.Progress, err = u.getProgress(ctx, vault.ID); err != nil {
 		return one, err
 	}
 	one.Paused, err = u.getPausedRemovals(ctx, vault.ID)
@@ -148,51 +142,24 @@ func (u *ListVaults) getPausedRemovals(ctx context.Context, id domain.VaultID) (
 	return &PausedRemovals{Count: len(state.Files), Tracked: state.Tracked, Direction: state.Direction}, nil
 }
 
-func (u *ListVaults) setProgress(ctx context.Context, id domain.VaultID, one *Vault) error {
-	absent, err := u.deps.Host.GetAbsent(id).ListAbsentFiles(ctx)
+func (u *ListVaults) getProgress(ctx context.Context, id domain.VaultID) (transfer.Progress, error) {
+	listed, err := u.deps.Host.GetAbsent(id).ListAbsentFiles(ctx)
 	if err != nil {
-		return err
+		return transfer.Progress{}, err
 	}
 	records, err := u.deps.Records.ReadRecords(ctx, id)
 	if err != nil {
-		return err
+		return transfer.Progress{}, err
 	}
 	waiting, err := u.getWaitingPaths(ctx, id)
 	if err != nil {
-		return err
+		return transfer.Progress{}, err
 	}
-	confirmed := getConfirmedPaths(records)
-	onDemand := map[string]bool{}
-	unconfirmed := 0
-	for _, file := range absent {
-		if !confirmed[file.Path] {
-			if !waiting[file.Path] {
-				unconfirmed++
-			}
-			continue
-		}
-		onDemand[file.Path] = true
-		one.OnDemandBytes += uint64(max(file.Size, 0))
-		if !waiting[file.Path] {
-			one.OnDemandFiles++
-		}
+	absent := make(map[string]int64, len(listed))
+	for _, file := range listed {
+		absent[file.Path] = file.Size
 	}
-	for _, record := range records {
-		if !onDemand[record.Path] {
-			one.SyncedBytes += getStoredSize(record)
-		}
-	}
-	one.PendingFiles = len(waiting) + unconfirmed
-	one.Syncing = u.deps.Locker.IsLocked(id) || len(waiting) > 0
-	one.TotalBytes = one.SyncedBytes + one.OnDemandBytes
-	return nil
-}
-
-func getStoredSize(record transfer.FileRecord) uint64 {
-	if record.BlobSize != 0 {
-		return record.BlobSize
-	}
-	return uint64(max(record.Size, 0))
+	return transfer.NewProgress(records, absent, waiting, u.deps.Locker.IsLocked(id)), nil
 }
 
 func (u *ListVaults) getWaitingPaths(ctx context.Context, id domain.VaultID) (map[string]bool, error) {
@@ -224,7 +191,7 @@ func (u *ListVaults) setCloudTotals(ctx context.Context, listed []Vault) {
 	}
 	isSyncing := false
 	for _, one := range listed {
-		isSyncing = isSyncing || (one.Syncing && one.RemoteID != "")
+		isSyncing = isSyncing || (one.Progress.Syncing && one.RemoteID != "")
 	}
 	if !isSyncing {
 		return
@@ -238,18 +205,8 @@ func (u *ListVaults) setCloudTotals(ctx context.Context, listed []Vault) {
 		usage[hex.EncodeToString(row.VaultID)] = row.UsedBytes
 	}
 	for i := range listed {
-		if listed[i].Syncing && listed[i].RemoteID != "" {
-			listed[i].TotalBytes = max(listed[i].TotalBytes, usage[listed[i].RemoteID])
+		if listed[i].Progress.Syncing && listed[i].RemoteID != "" {
+			listed[i].Progress.TotalBytes = max(listed[i].Progress.TotalBytes, usage[listed[i].RemoteID])
 		}
 	}
-}
-
-func getConfirmedPaths(records []transfer.FileRecord) map[string]bool {
-	confirmed := make(map[string]bool, len(records))
-	for _, record := range records {
-		if len(record.HeadRev) > 0 {
-			confirmed[record.Path] = true
-		}
-	}
-	return confirmed
 }

@@ -19,7 +19,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session"
 )
 
 // GenericText is what the person reads for a failure that has no entry in the tables.
@@ -51,7 +50,7 @@ func (f *Failures) Describe(ctx context.Context, operation string, err error) (s
 // else its entry of the tables, or GenericText.
 func GetText(err error) string {
 	if limited, isLimited := errors.AsType[sessiondomain.RateLimitedError](err); isLimited {
-		return session.GetBusyText(limited.RetryAfter)
+		return sessiondomain.GetBusyText(limited.RetryAfter)
 	}
 	if text, isKnown := findText(err); isKnown {
 		return text
