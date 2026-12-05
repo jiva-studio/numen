@@ -5,7 +5,9 @@ import { rememberCamera } from '@/shared/api/camera'
 import QrScanner from './QrScanner.vue'
 
 interface Machine {
-  getUserMedia: ReturnType<typeof vi.fn<(constraints: MediaStreamConstraints) => Promise<MediaStream>>>
+  getUserMedia: ReturnType<
+    typeof vi.fn<(constraints: MediaStreamConstraints) => Promise<MediaStream>>
+  >
   stops: Map<string, ReturnType<typeof vi.fn>>
 }
 
@@ -14,7 +16,8 @@ const installMachine = (cameras: readonly { id: string; label: string }[]): Mach
   const getUserMedia = vi.fn(async (constraints: MediaStreamConstraints) => {
     const video = constraints.video
     const exact = typeof video === 'object' ? video.deviceId : undefined
-    const id = typeof exact === 'object' && 'exact' in exact ? String(exact.exact) : (cameras[0]?.id ?? '')
+    const id =
+      typeof exact === 'object' && 'exact' in exact ? String(exact.exact) : (cameras[0]?.id ?? '')
     const stop = vi.fn()
     stops.set(id, stop)
     const track = { stop, getSettings: () => ({ deviceId: id }) }

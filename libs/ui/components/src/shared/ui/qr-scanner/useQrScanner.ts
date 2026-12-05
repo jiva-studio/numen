@@ -83,9 +83,9 @@ function createFrameReader(
   video: Readonly<ShallowRef<HTMLVideoElement | null>>,
   source: QrScannerSource,
   emit: QrScannerEvents,
-  problem: Ref<string>,
-  stop: () => void,
+  shown: { problem: Ref<string>; stop: () => void },
 ): () => void {
+  const { problem, stop } = shown
   let rejected = ''
   let lastText = ''
   let lastAt = 0
@@ -139,7 +139,7 @@ export function useQrScanner(
   const isGone = (): boolean => isDisposed
   let cancelOpening: (() => void) | undefined
   let startCount = 0
-  const readFrame = createFrameReader(video, source, emit, problem, () => stop())
+  const readFrame = createFrameReader(video, source, emit, { problem, stop: () => stop() })
 
   function stop(): void {
     if (timer !== undefined) clearInterval(timer)

@@ -45,10 +45,17 @@ const { status, problem, cameras, cameraId, choose } = useQrScanner(video, props
   <div class="qr-scanner">
     <div class="qr-scanner__view">
       <video ref="video" class="qr-scanner__video" autoplay muted playsinline />
-      <div v-if="status === 'waiting'" class="qr-scanner__cover" role="status" :aria-label="words.starting">
+      <div
+        v-if="status === 'waiting'"
+        class="qr-scanner__cover"
+        role="status"
+        :aria-label="words.starting"
+      >
         <Spinner />
       </div>
-      <p v-if="problem !== ''" role="alert" class="qr-scanner__cover qr-scanner__problem">{{ problem }}</p>
+      <p v-if="problem !== ''" role="alert" class="qr-scanner__cover qr-scanner__problem">
+        {{ problem }}
+      </p>
     </div>
     <Select
       v-if="cameras.length > 1"

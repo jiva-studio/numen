@@ -54,7 +54,9 @@ describe('a QR scanner', () => {
   it('gives up on a camera that does not open in ten seconds', async () => {
     vi.useFakeTimers()
     try {
-      const scanner = mount(QrScanner, { props: { words: WORDS, camera: () => new Promise<MediaStream>(() => undefined) } })
+      const scanner = mount(QrScanner, {
+        props: { words: WORDS, camera: () => new Promise<MediaStream>(() => undefined) },
+      })
       await vi.advanceTimersByTimeAsync(10_500)
       expect(scanner.get('[role="alert"]').text()).toBe('The camera did not open.')
       expect(scanner.emitted('unavailable')).toHaveLength(1)
@@ -101,7 +103,9 @@ describe('a QR scanner', () => {
       props: { words: WORDS, camera: () => new Promise<MediaStream>(() => undefined) },
     })
     expect(scanner.find('video').exists()).toBe(true)
-    expect(scanner.get('[role="status"]').element.parentElement).toBe(scanner.get('video').element.parentElement)
+    expect(scanner.get('[role="status"]').element.parentElement).toBe(
+      scanner.get('video').element.parentElement,
+    )
     expect(scanner.text()).not.toContain('Waiting for the camera')
   })
 
