@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
- * What a new device scans with: the camera across the whole width, or, only where the machine has no camera or the
- * camera failed, a field to paste the link of the other device into.
+ * What a new device scans with: the camera across the whole width, a line in its place that says the machine has
+ * no camera, or, once the person chooses to paste, a field to paste the link of the other device into. A camera
+ * that fails to open says why in its own frame.
  */
 import { QrScanner, type ScannerCamera } from '@numen/ui'
 import { WORDS as words } from '../../words'
@@ -12,7 +13,7 @@ import LinkStatus from './LinkStatus.vue'
 defineProps<{
   modelValue: string
   problem: string
-  phase: 'checking' | 'camera' | 'paste'
+  phase: 'checking' | 'camera' | 'missing' | 'paste'
   attempt: number
   camera?: ScannerCamera
 }>()
@@ -20,14 +21,16 @@ defineProps<{
 const emit = defineEmits<{
   (e: 'update:modelValue', text: string): void
   (e: 'scanned', text: string): void
-  (e: 'unavailable', reason: string): void
 }>()
 </script>
 
 <template>
   <div class="link-scan">
-    <div v-if="phase === 'checking'" class="link-scan__checking">
+    <div v-if="phase === 'checking'" class="link-scan__frame">
       <LinkStatus :title="words.linkCheckingCamera" :detail="words.linkCheckingCameraDetail" />
+    </div>
+    <div v-else-if="phase === 'missing'" class="link-scan__frame">
+      <p role="status" class="link-scan__missing">{{ words.linkNoCamera }}</p>
     </div>
     <QrScanner
       v-else-if="phase === 'camera'"
@@ -35,7 +38,6 @@ const emit = defineEmits<{
       :rejected-message="words.linkRejectedCode"
       v-bind="camera === undefined ? {} : { camera }"
       @scanned="emit('scanned', $event)"
-      @unavailable="emit('unavailable', $event)"
     />
     <template v-else>
       <LinkField
@@ -57,11 +59,16 @@ const emit = defineEmits<{
   gap: var(--numen-inset);
 }
 
-.link-scan__checking {
+.link-scan__frame {
   display: flex;
   align-items: center;
   justify-content: center;
   aspect-ratio: 4 / 3;
+}
+
+.link-scan__missing {
+  margin: 0;
+  color: var(--numen-hushed);
 }
 
 .link-scan__problem {

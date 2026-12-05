@@ -9,6 +9,7 @@ import type { PluginInfo } from '@/entities/settings'
 import { getPluginPictureRoot } from '@/entities/plugin'
 import type { JsonValue } from '@/shared/api/json'
 import { usePluginDetail, usePluginSwitch } from '../../model/usePluginDetail'
+import { useProcessDetails } from '../../model/useProcessDetails'
 import {
   usePluginFields,
   PluginSettings,
@@ -55,6 +56,11 @@ const {
   deleteData,
 } = usePluginDetail(detailDeps)
 const { isEnabled, isPending, setEnabled, retry } = usePluginSwitch(detailDeps)
+const { details: processDetails } = useProcessDetails(
+  () => props.plugin.id,
+  () => props.manager.processes,
+)
+const hasProcessDetails = computed(() => !!props.plugin.compute && processDetails.value.length > 0)
 const slotsKey = computed(() => props.plugin.settings.find((one) => one.type === 'slots')?.key)
 const slotsLayout = computed<JsonValue | undefined>((held) =>
   keepEqual(held, slotsKey.value === undefined ? undefined : fields.getValue(slotsKey.value)),
@@ -104,7 +110,7 @@ function onRunAction(key: string): void {
     :data-file-count="fileCount"
     :problem="deleteProblem"
     :can-install="false"
-    :has-settings="hasSettings || !!props.plugin.compute"
+    :has-settings="hasSettings || hasProcessDetails"
     :has-slots="hasSlots"
     :contributed-tabs="contributedTabs"
     :health="health"
@@ -116,11 +122,7 @@ function onRunAction(key: string): void {
     @run-action="onRunAction"
   >
     <template #settings>
-      <PluginProcessDetails
-        v-if="props.plugin.compute"
-        :plugin-id="props.plugin.id"
-        :processes="props.manager.processes"
-      />
+      <PluginProcessDetails v-if="hasProcessDetails" :details="processDetails" />
       <PluginSettings
         v-if="hasSettings"
         :settings="props.settings"

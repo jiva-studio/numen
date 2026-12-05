@@ -69,7 +69,7 @@ watch(query, (text) => setQuery(text))
 <style scoped>
 .plex-quick-link {
   position: absolute;
-  z-index: 20;
+  z-index: var(--numen-lift-sheet);
   inline-size: 0;
   block-size: 0;
   pointer-events: auto;

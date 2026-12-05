@@ -5,8 +5,6 @@ import { PLUGIN_WORDS } from '@numen/plugin-manager'
 export const WORDS = {
   ...PLUGIN_WORDS,
   processDetails: 'Details',
-  pluginStopped: 'Plugin is stopped',
-  noDetails: 'No details',
   /** Shown in place of the settings file path until the path is known. */
   file: 'numen.json in the configuration folder',
   /** The button of the fix of a health item that names no title of its own. */

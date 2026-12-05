@@ -5,8 +5,9 @@
  * listed as "Type unavailable". A row opens its connection for editing; the dialog holds Delete. The model of a connection is chosen where it is used, not here. After a deletion the focus goes to the row in its place, the row before it, or Add.
  */
 import { nextTick, useTemplateRef } from 'vue'
+import { Plug } from '@lucide/vue'
 import { SettingsPage } from '@numen/plugin-manager'
-import { ConfirmDialog, runInBackground } from '@numen/ui'
+import { ConfirmDialog, EmptyBlock, runInBackground } from '@numen/ui'
 import type { ConnectionInfo } from '@/entities/connection'
 import type { InstallationConnections } from '../../model/types'
 import { useConnectionsPage } from '../../model/useConnectionsPage'
@@ -75,11 +76,12 @@ function onCancelDelete(): void {
 <template>
   <SettingsPage :path="[words.settings, words.connections]" @back="onBack" @open="onBack">
     <div class="connections-page">
-      <div v-if="page.connections.value.length === 0" class="connections-page__empty">
-        <p class="connections-page__empty-title">{{ words.connectionsEmpty }}</p>
-        <p class="connections-page__empty-detail">
-          {{ page.hasType.value ? words.connectionsEmptyDetail : words.connectionsNoTypes }}
-        </p>
+      <div v-if="page.connections.value.length === 0" class="settings-card">
+        <EmptyBlock
+          :icon="Plug"
+          :title="words.connectionsEmpty"
+          :text="page.hasType.value ? words.connectionsEmptyDetail : words.connectionsNoTypes"
+        />
       </div>
       <ConnectionList
         ref="list"
@@ -129,24 +131,6 @@ function onCancelDelete(): void {
 }
 
 .connections-page__legend {
-  margin: 0;
-  color: var(--numen-hushed);
-  font-size: var(--numen-text-1);
-}
-
-.connections-page__empty {
-  padding: 1.5rem 1rem;
-  border: var(--numen-stroke) dashed var(--numen-rule);
-  border-radius: var(--numen-radius);
-  text-align: center;
-}
-
-.connections-page__empty-title {
-  margin: 0 0 0.25rem;
-  font-weight: 500;
-}
-
-.connections-page__empty-detail {
   margin: 0;
   color: var(--numen-hushed);
   font-size: var(--numen-text-1);

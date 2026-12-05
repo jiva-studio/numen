@@ -78,9 +78,9 @@ function onSelectReasoning(id: string) {
       @open="emit('open', $event)"
       @follow="(turn: Turn, href: string, press: MouseEvent) => emit('follow', turn, href, press)"
     >
-      <template #silence><slot name="silence">No messages yet</slot></template>
+      <template #silence><slot name="silence" /></template>
       <template v-if="$slots.turn" #turn="bound"><slot name="turn" v-bind="bound" /></template>
-      <template #failure="bound"><slot name="failure" v-bind="bound">Not sent</slot></template>
+      <template #failure="bound"><slot name="failure" v-bind="bound" /></template>
     </Thread>
 
     <div class="agent__scrim" aria-hidden="true" />

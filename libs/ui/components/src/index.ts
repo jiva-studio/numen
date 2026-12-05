@@ -5,6 +5,7 @@ import './shared/tokens/theme.css'
 import './shared/tokens/window.css'
 
 export { Menu, useOutsidePress } from './shared/ui/menu'
+export { Popover, type PopoverTone } from './shared/ui/popover'
 export type { MenuItem, MenuTrigger } from './shared/ui/menu'
 
 export { Button } from './shared/ui/button'
@@ -54,6 +55,7 @@ export { Toast } from './shared/ui/toast'
 export { createNamedIcon } from './shared/ui/named-icon'
 export { LoadingIndicator } from './shared/ui/loading-indicator'
 export { ErrorState } from './shared/ui/error-state'
+export { EmptyBlock } from './shared/ui/empty-block'
 export {
   CardAction,
   CardActions,

@@ -45,7 +45,7 @@ func (l *Log) newEntry(ctx context.Context, entries []*vaultlink.CatalogEntry, i
 		previous := l.deps.Format.GetEntryID(entries[last])
 		entry.PrevHash = previous[:]
 	}
-	plain, err := in.Body.Encode()
+	plain, err := l.deps.Bodies.EncodeCatalogBody(in.Body)
 	if err != nil {
 		return nil, err
 	}

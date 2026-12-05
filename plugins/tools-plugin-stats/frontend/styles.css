@@ -1,37 +1,4 @@
 /* Running plugins plugin styles */
-.plugin-stats {
-  --popover-offset: calc(0.25 * var(--numen-chrome-unit));
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  height: 100%;
-  padding-inline: calc(var(--numen-chrome-inset) / 4);
-}
-
-/* The chip: flat, with a ground and no border, as the other title bar chips. */
-.plugin-stats__trigger {
-  --chip-height: calc(1.25 * var(--numen-chrome-unit));
-  --chip-text: var(--numen-chrome-text-2);
-  --chip-pad: calc(0.5 * var(--numen-chrome-unit));
-  --chip-mark: calc(0.75 * var(--numen-chrome-unit));
-  display: inline-flex;
-  align-items: center;
-  gap: calc(var(--chip-pad) / 2);
-  box-sizing: border-box;
-  height: var(--chip-height);
-  padding: 0 var(--chip-pad);
-  background: var(--numen-surface);
-  border: none;
-  border-radius: var(--numen-chrome-radius);
-  outline: none;
-  color: var(--numen-ink);
-  font: inherit;
-  font-size: var(--chip-text);
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  cursor: pointer;
-}
-
 .plugin-stats__icon {
   flex: none;
   width: var(--chip-mark);
@@ -42,11 +9,6 @@
 
 .plugin-stats__figure {
   white-space: nowrap;
-}
-
-.plugin-stats__trigger:hover,
-.plugin-stats__trigger[aria-expanded='true'] {
-  background: color-mix(in oklab, var(--numen-surface), var(--numen-ink) 10%);
 }
 
 .plugin-popover {
@@ -64,21 +26,12 @@
   --tag-gap: 0.25rem;
   --dot-size: 0.5rem;
   --chevron-size: 0.875rem;
-  position: absolute;
-  top: calc(100% + var(--popover-offset));
-  right: 0;
   display: flex;
   flex-direction: column;
   width: var(--popover-width);
   max-width: calc(100vw - var(--popover-edge-gap));
   max-height: var(--popover-max-height);
-  background: var(--numen-raised);
-  color: var(--numen-ink);
-  border: 1px solid var(--numen-panel-border);
-  border-radius: var(--numen-radius-popup);
-  box-shadow: var(--numen-panel-shadow);
   overflow: hidden;
-  z-index: 50;
 }
 
 .plugin-popover .plugin-popover__header {

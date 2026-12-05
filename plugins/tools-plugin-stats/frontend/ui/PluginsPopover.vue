@@ -63,7 +63,7 @@ function getCountdownHint(id: string): string {
 </script>
 
 <template>
-  <div class="plugin-popover" role="dialog" aria-modal="false" :aria-label="words.title">
+  <div class="plugin-popover">
     <div class="plugin-popover__header">
       <span class="plugin-popover__title">{{ words.title }}</span>
       <button

@@ -11,6 +11,8 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/hoststore"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog"
 )
 
@@ -58,8 +60,14 @@ func (c *Computer) ReadStoreFile(t *testing.T, id domain.VaultID, name string) [
 
 func (c *Computer) Link(t *testing.T, id domain.VaultID) vaultlink.Link {
 	t.Helper()
-	var link vaultlink.Link
-	if err := json.Unmarshal(c.ReadStoreFile(t, id, LinkFile), &link); err != nil {
+	var stored struct {
+		Server string `json:"server"`
+	}
+	if err := json.Unmarshal(c.ReadStoreFile(t, id, LinkFile), &stored); err != nil {
+		t.Fatal(err)
+	}
+	link, err := hoststore.NewLinks(hoststore.New(c.Host).WithServer(stored.Server)).ReadLink(t.Context(), id)
+	if err != nil {
 		t.Fatal(err)
 	}
 	return link
@@ -134,24 +142,17 @@ func (c *Computer) ReadChanges(t *testing.T, remoteID []byte) []*syncv1.StoredRe
 	}
 }
 
-func (c *Computer) OpenCatalogBody(t *testing.T, entry *syncv1.CatalogEntry) CatalogBody {
+func (c *Computer) OpenCatalogBody(t *testing.T, entry *syncv1.CatalogEntry) vaultlink.CatalogBody {
 	t.Helper()
 	opened, err := c.Client.OpenData(t.Context(), GetCatalogContext(entry), entry.GetEncBody())
 	if err != nil {
 		t.Fatal(err)
 	}
-	var body CatalogBody
-	if err := json.Unmarshal(opened, &body); err != nil {
+	body, err := syncformat.NewCatalogBodies().ParseCatalogBody(opened)
+	if err != nil {
 		t.Fatal(err)
 	}
 	return body
-}
-
-type CatalogBody struct {
-	LocalID string     `json:"localId"`
-	Name    string     `json:"name"`
-	Key     []byte     `json:"key"`
-	Keys    []VaultKey `json:"keys"`
 }
 
 func (c *Computer) WriteNote(id domain.VaultID, path, text string) {
@@ -173,9 +174,4 @@ func (c *Computer) HasItemKey(key string) bool {
 func GetCatalogContext(entry *syncv1.CatalogEntry) []byte {
 	sealedFor := append([]byte(catalogContext), entry.GetVaultId()...)
 	return binary.BigEndian.AppendUint64(sealedFor, entry.GetVersion())
-}
-
-type VaultKey struct {
-	Epoch uint32 `json:"epoch"`
-	Key   []byte `json:"key"`
 }

@@ -158,11 +158,12 @@ func (s *State) writeUnderLock(ctx context.Context, id domain.VaultID, files *va
 // ReadLink returns the link of the vault, vaultlink.ErrNotConnected when it has none, or vaultlink.ErrOtherServer when
 // its link was made with another sync server.
 func (s *Links) ReadLink(ctx context.Context, id domain.VaultID) (vaultlink.Link, error) {
-	var link vaultlink.Link
-	found, err := s.state.read(ctx, id, linkFile, &link)
+	var record linkRecord
+	found, err := s.state.read(ctx, id, linkFile, &record)
 	if err != nil {
 		return vaultlink.Link{}, err
 	}
+	link := fromLinkRecord(record)
 	if err := s.checkLink(found, link); err != nil {
 		return vaultlink.Link{}, err
 	}
@@ -172,7 +173,7 @@ func (s *Links) ReadLink(ctx context.Context, id domain.VaultID) (vaultlink.Link
 // WriteLink replaces the link of the vault with one made with the sync server of s.
 func (s *Links) WriteLink(ctx context.Context, id domain.VaultID, link vaultlink.Link) error {
 	link.Server = s.state.server
-	return s.state.write(ctx, id, linkFile, link)
+	return s.state.write(ctx, id, linkFile, toLinkRecord(link))
 }
 
 // UpdateLink reads the link of the vault, runs change on it and writes the result as one step, so no other write of the
@@ -182,18 +183,19 @@ func (s *Links) UpdateLink(ctx context.Context, id domain.VaultID, change func(*
 	files := s.state.getVault(id)
 	files.mu.Lock()
 	defer files.mu.Unlock()
-	var link vaultlink.Link
-	found, err := s.state.readUnderLock(ctx, id, files, linkFile, &link)
+	var record linkRecord
+	found, err := s.state.readUnderLock(ctx, id, files, linkFile, &record)
 	if err != nil {
 		return err
 	}
+	link := fromLinkRecord(record)
 	if err := s.checkLink(found, link); err != nil {
 		return err
 	}
 	if err := change(&link); err != nil {
 		return err
 	}
-	return s.state.writeUnderLock(ctx, id, files, linkFile, link)
+	return s.state.writeUnderLock(ctx, id, files, linkFile, toLinkRecord(link))
 }
 
 func (s *Links) checkLink(found bool, link vaultlink.Link) error {
