@@ -10,7 +10,7 @@ import (
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/tablink"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/watch"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/tablinks"
 )
 
@@ -34,7 +34,7 @@ func (h *Handler) WatchTabLinks(
 	watch := h.links.Windows.Watch(r.Msg.GetWindowId())
 	defer watch.Close()
 
-	return wire.RunWatch(ctx, out, wire.ResendInterval, nil, func(ctx context.Context, send func(*v1.WatchTabLinksResponse) error) error {
+	return watch.RunWatch(ctx, out, watch.ResendInterval, nil, func(ctx context.Context, send func(*v1.WatchTabLinksResponse) error) error {
 		if err := send(convertSnapshotToWire(watch.Initial)); err != nil {
 			return err
 		}

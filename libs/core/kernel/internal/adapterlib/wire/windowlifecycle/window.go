@@ -1,15 +1,15 @@
-package wire
+package windowlifecycle
 
 import (
 	"context"
 	"errors"
-	"time"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/work"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/watch"
 )
 
 // Editor is the name of the editor window. A request names its target window,
@@ -38,12 +38,6 @@ type Window struct {
 	clients flushCoordinator
 }
 
-// ResendInterval is the interval at which a stream resends its last message while nothing
-// has changed.
-// The request context is canceled when the window closes, not when a page
-// reloads, so a handler detects a gone client only through a failed write.
-const ResendInterval = time.Second
-
 // WatchTasks streams the running tasks until the client disconnects.
 // The full list is sent on every change, and the first message is sent
 // immediately: a stream silent until the next change is indistinguishable from
@@ -62,7 +56,7 @@ func (w *Window) WatchTasks(
 		return out.Send(&v1.WatchTasksResponse{})
 	}
 
-	return RunWatch(ctx, out, ResendInterval, GetLastOrEmpty, func(ctx context.Context, send func(*v1.WatchTasksResponse) error) error {
+	return watch.RunWatch(ctx, out, watch.ResendInterval, watch.GetLastOrEmpty, func(ctx context.Context, send func(*v1.WatchTasksResponse) error) error {
 		watch := w.Tasks.Watch(ctx)
 		for {
 			select {
@@ -98,7 +92,7 @@ func (w *Window) WatchWindowClose(
 	resendToken := func(*v1.WatchWindowCloseResponse) *v1.WatchWindowCloseResponse {
 		return &v1.WatchWindowCloseResponse{Token: token}
 	}
-	return RunWatch(ctx, out, ResendInterval, resendToken, func(ctx context.Context, send func(*v1.WatchWindowCloseResponse) error) error {
+	return watch.RunWatch(ctx, out, watch.ResendInterval, resendToken, func(ctx context.Context, send func(*v1.WatchWindowCloseResponse) error) error {
 		if err := send(&v1.WatchWindowCloseResponse{Token: token}); err != nil {
 			return err
 		}

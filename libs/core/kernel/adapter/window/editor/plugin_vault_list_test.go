@@ -17,7 +17,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/windowlifecycle"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/windowsession"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
@@ -512,7 +512,7 @@ func (f *showing) reportPendingWork(t *testing.T, token string, result v1.FlushR
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(t.Context()), 5*time.Second)
 	defer cancel()
 	_, err := f.canvas.ReportPendingWork(ctx, connect.NewRequest(&v1.ReportPendingWorkRequest{
-		WindowId: wire.Editor, Token: token, Result: result,
+		WindowId: windowlifecycle.Editor, Token: token, Result: result,
 	}))
 	return err
 }

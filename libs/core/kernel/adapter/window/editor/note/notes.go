@@ -13,6 +13,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/naming"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/watch"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -341,7 +342,7 @@ func (h *Handler) WatchEdits(
 	line, isDone := h.edits.SubscribeEdits()
 	defer isDone()
 
-	return wire.RunWatch(ctx, out, wire.ResendInterval, nil, func(ctx context.Context, send func(*v1.WatchEditsResponse) error) error {
+	return watch.RunWatch(ctx, out, watch.ResendInterval, nil, func(ctx context.Context, send func(*v1.WatchEditsResponse) error) error {
 		// The empty first message confirms the stream is open; without it a stream
 		// with no changes cannot be distinguished from one that failed to open.
 		if err := send(&v1.WatchEditsResponse{}); err != nil {

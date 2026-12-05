@@ -1,4 +1,4 @@
-package wire
+package watch
 
 import (
 	"context"
@@ -7,6 +7,10 @@ import (
 
 	"connectrpc.com/connect"
 )
+
+// ResendInterval is the interval at which a stream resends its last message while nothing
+// has changed.
+const ResendInterval = time.Second
 
 // RunWatch runs a watch over a server stream until run returns, the client is gone or ctx ends. run
 // sends through the send it is given, and returns nil when its source is over.
