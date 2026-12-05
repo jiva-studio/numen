@@ -36,7 +36,6 @@ export interface CommandRunPolicy {
   readonly checkPermission?: RequirePermission
 }
 
-/** The name of the first value of app:settings.open the command does not take, or nothing. */
 function findRefusedValue(
   command: string,
   values: Readonly<Record<string, string>> | undefined,
@@ -50,7 +49,7 @@ function findRefusedValue(
 
 /**
  * The commands service with a `run` that refuses a command the plugin does not own, no slot lists
- * and the short list of application commands lacks, and a value app:settings.open does not take.
+ * and the short list of application commands lacks, and a value app:settings.open does not accept.
  * The refusal rejects.
  */
 export function limitCommands(commands: CommandsHost, policy: CommandRunPolicy): CommandsHost {
