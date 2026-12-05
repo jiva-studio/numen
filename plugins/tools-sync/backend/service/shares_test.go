@@ -18,8 +18,8 @@ func TestSharing_AFolderReachesAReaderByALinkThroughTheMethodsOfTheView(t *testi
 		t.Fatal(err)
 	}
 	reader := synctest.NewReaderComputer(t, server, clock, "Reader")
-	ownerSide := service.NewBackend(owner.SyncDeps()).WithInvites(owner.NewInvites(t))
-	readerSide := service.NewBackend(reader.SyncDeps()).WithInvites(reader.NewInvites(t))
+	ownerSide, readerSide := service.NewBackend(owner.SyncDeps()), service.NewBackend(reader.SyncDeps())
+	ownerSide.Invites, readerSide.Invites = owner.NewInvites(t), reader.NewInvites(t)
 	ctx := t.Context()
 
 	started, err := ownerSide.Invites.StartShareInvitation(ctx, api.StartShareInvitationRequest{VaultID: "Test", Folder: "Food"})
@@ -81,7 +81,8 @@ func TestSharing_AFolderReachesAReaderByALinkThroughTheMethodsOfTheView(t *testi
 func TestSharing_RefusesWhatTheOwnerMayNotDo(t *testing.T) {
 	w := newWorld(t)
 	w.c.Connect(t, "Test")
-	backend := service.NewBackend(w.c.SyncDeps()).WithInvites(w.c.NewInvites(t))
+	backend := service.NewBackend(w.c.SyncDeps())
+	backend.Invites = w.c.NewInvites(t)
 
 	_, badErr := backend.Invites.GetShareInvitationPreview(t.Context(), api.PreviewShareInvitationRequest{Link: "numen-share:AAAA"})
 	_, unknownErr := backend.Invites.ApproveShareRequest(t.Context(), api.ApproveShareRequestRequest{RequestID: "00"})
@@ -96,7 +97,8 @@ func TestSharing_RefusesWhatTheOwnerMayNotDo(t *testing.T) {
 func TestSharing_TheWholeVaultIsSharedByALinkNamedAfterTheVault(t *testing.T) {
 	w := newWorld(t)
 	w.c.Connect(t, "Test")
-	backend := service.NewBackend(w.c.SyncDeps()).WithInvites(w.c.NewInvites(t))
+	backend := service.NewBackend(w.c.SyncDeps())
+	backend.Invites = w.c.NewInvites(t)
 
 	started, err := backend.Invites.StartShareInvitation(t.Context(), api.StartShareInvitationRequest{VaultID: "Test", Folder: ""})
 	if err != nil || started.Link == "" {

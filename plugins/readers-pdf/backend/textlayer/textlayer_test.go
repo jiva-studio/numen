@@ -157,7 +157,7 @@ func TestPagesOfTheLayerJoinIntoTheWholeText(t *testing.T) {
 	for i := range all {
 		all[i] = i
 	}
-	boxes, err := book.FindHighlights(workers, raw, all)
+	boxes, err := workers.FindHighlights(book, raw, all)
 	if err != nil {
 		t.Fatal(err)
 	}

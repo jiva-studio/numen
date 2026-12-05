@@ -10,6 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/pendingjson"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/usecase/feed"
 )
 
@@ -83,7 +84,9 @@ func TestAutomaticHandleEventAndUpdateSettings(t *testing.T) {
 	s := newScene(t, "books/scan.pdf")
 	runs := &notifyingRuns{recordedRuns: newRuns(), startedCh: make(chan string, 4)}
 	s.follower = feed.New(
-		func(domain.VaultID) feed.Vault { return feed.Vault{Feed: s.feed, Store: s.store} },
+		func(domain.VaultID) feed.Vault {
+			return feed.Vault{Feed: s.feed, Store: s.store, Pending: pendingjson.Codec{}}
+		},
 		runs,
 		func(_ string, err error) { s.reported = append(s.reported, err) },
 	)
@@ -147,7 +150,7 @@ func TestAutomaticReportsBackgroundErrorAndCancelsOnClose(t *testing.T) {
 		reported := make(chan error, 1)
 		follower := feed.New(
 			func(domain.VaultID) feed.Vault {
-				return feed.Vault{Feed: v, Store: &failingStore{Store: v.Store(), readErr: readBoom}}
+				return feed.Vault{Feed: v, Store: &failingStore{Store: v.Store(), readErr: readBoom}, Pending: pendingjson.Codec{}}
 			},
 			newRuns(),
 			func(string, error) {},
@@ -193,7 +196,7 @@ func TestFollowerErrorPathsAndResetWalk(t *testing.T) {
 		readBoom := errors.New("read failed")
 		f := feed.New(
 			func(domain.VaultID) feed.Vault {
-				return feed.Vault{Feed: v, Store: &failingStore{Store: v.Store(), readErr: readBoom}}
+				return feed.Vault{Feed: v, Store: &failingStore{Store: v.Store(), readErr: readBoom}, Pending: pendingjson.Codec{}}
 			},
 			newRuns(),
 			func(string, error) {},
@@ -205,7 +208,7 @@ func TestFollowerErrorPathsAndResetWalk(t *testing.T) {
 		forgetBoom := errors.New("write cursor failed")
 		f2 := feed.New(
 			func(domain.VaultID) feed.Vault {
-				return feed.Vault{Feed: v, Store: &failingStore{Store: v.Store(), writeErr: forgetBoom}}
+				return feed.Vault{Feed: v, Store: &failingStore{Store: v.Store(), writeErr: forgetBoom}, Pending: pendingjson.Codec{}}
 			},
 			newRuns(),
 			func(string, error) {},
@@ -224,7 +227,9 @@ func TestFollowerErrorPathsAndResetWalk(t *testing.T) {
 			errs:  []error{nil, headBoom},
 		}
 		f := feed.New(
-			func(domain.VaultID) feed.Vault { return feed.Vault{Feed: sf, Store: v.Store()} },
+			func(domain.VaultID) feed.Vault {
+				return feed.Vault{Feed: sf, Store: v.Store(), Pending: pendingjson.Codec{}}
+			},
 			newRuns(),
 			func(string, error) {},
 		)
@@ -242,7 +247,9 @@ func TestFollowerErrorPathsAndResetWalk(t *testing.T) {
 			errs: []error{nil, nil, walkBoom},
 		}
 		f2 := feed.New(
-			func(domain.VaultID) feed.Vault { return feed.Vault{Feed: sf2, Store: v2.Store()} },
+			func(domain.VaultID) feed.Vault {
+				return feed.Vault{Feed: sf2, Store: v2.Store(), Pending: pendingjson.Codec{}}
+			},
 			newRuns(),
 			func(string, error) {},
 		)
@@ -261,7 +268,9 @@ func TestFollowerErrorPathsAndResetWalk(t *testing.T) {
 			},
 		}
 		f3 := feed.New(
-			func(domain.VaultID) feed.Vault { return feed.Vault{Feed: sf3, Store: v3.Store()} },
+			func(domain.VaultID) feed.Vault {
+				return feed.Vault{Feed: sf3, Store: v3.Store(), Pending: pendingjson.Codec{}}
+			},
 			newRuns(),
 			func(_ string, err error) { reported = append(reported, err) },
 		)
@@ -279,7 +288,7 @@ func TestFollowerErrorPathsAndResetWalk(t *testing.T) {
 		writeBoom := errors.New("disk full")
 		f := feed.New(
 			func(domain.VaultID) feed.Vault {
-				return feed.Vault{Feed: v, Store: &failingStore{Store: v.Store(), writeErr: writeBoom}}
+				return feed.Vault{Feed: v, Store: &failingStore{Store: v.Store(), writeErr: writeBoom}, Pending: pendingjson.Codec{}}
 			},
 			newRuns(),
 			func(string, error) {},
@@ -292,7 +301,9 @@ func TestFollowerErrorPathsAndResetWalk(t *testing.T) {
 		v2.WriteFile("books/scan.pdf", "pdf bytes")
 		runs := &failingIsRunning{recordedRuns: newRuns()}
 		f2 := feed.New(
-			func(domain.VaultID) feed.Vault { return feed.Vault{Feed: v2, Store: v2.Store()} },
+			func(domain.VaultID) feed.Vault {
+				return feed.Vault{Feed: v2, Store: v2.Store(), Pending: pendingjson.Codec{}}
+			},
 			runs,
 			func(string, error) {},
 		)

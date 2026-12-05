@@ -10,7 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/api"
-	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/pdf"
+	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/internal/adapter/pdfium"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/service"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/usecase/document"
 )
@@ -21,19 +21,18 @@ func TestPdfServerVaultBoundary(t *testing.T) {
 	outsidePath := filepath.Join(outsideDir, "outside.pdf")
 	vault := hosttest.New("vault")
 	texts := hosttest.NewTexts("vault", "md.numen.readers.pdf")
+	workers := pdfium.NewWorkers(pdfium.Options{
+		Report:           func(what string, err error) { t.Errorf("%s: %v", what, err) },
+		CompilationCache: nil,
+		StartTimer:       nil,
+		Workers:          0,
+		IdleWorkers:      0,
+	})
 	documents := service.NewDocumentServer(
 		document.NewReader(
 			func(id domain.VaultID) host.FileReader { return vault.With(id) },
 			func(id domain.VaultID) document.LiveTexts { return texts.With(id) },
-			pdf.NewWorkers(
-				pdf.Options{
-					Report:           func(what string, err error) { t.Errorf("%s: %v", what, err) },
-					CompilationCache: nil,
-					StartTimer:       nil,
-					Workers:          0,
-					IdleWorkers:      0,
-				},
-			),
+			func(raw []byte) (document.PageScan, error) { return workers.OpenBytes(raw) },
 		),
 	)
 

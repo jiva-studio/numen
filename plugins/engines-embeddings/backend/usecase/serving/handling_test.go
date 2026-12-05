@@ -11,6 +11,7 @@ import (
 
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/model"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/mockembedder"
+	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/profilefiles"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/ports"
 )
 
@@ -57,7 +58,7 @@ func TestALocalModelReadsDocumentsAndQueriesWithTheirOwnPrefix(t *testing.T) {
 }
 
 func TestAModelWithAQueryPrefixNeverRunsAQueryWithoutIt(t *testing.T) {
-	profiles, err := model.GetShippedProfiles()
+	profiles, err := profilefiles.GetShippedProfiles()
 	if err != nil {
 		t.Fatal(err)
 	}
