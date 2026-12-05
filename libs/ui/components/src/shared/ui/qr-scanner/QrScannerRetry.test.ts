@@ -3,6 +3,18 @@ import { mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import QrScanner from './QrScanner.vue'
 
+const WORDS = {
+  starting: 'Starting the camera',
+  cameraName: 'Camera',
+  rejectedCode: 'This code is not accepted.',
+  camera: {
+    denied: 'The camera is not allowed.',
+    missing: 'No camera found.',
+    busy: 'The camera is used by another program.',
+    failed: 'The camera did not open.',
+  },
+}
+
 const NOT_FOUND = new DOMException('no device', 'NotFoundError')
 
 const installMachine = (answer: () => Promise<MediaStream>) => {
@@ -35,7 +47,7 @@ describe('a QR scanner on a machine that has no camera yet', () => {
   it('opens the camera that shows up on a later try without saying it was missing', async () => {
     let isReady = false
     installMachine(() => (isReady ? Promise.resolve(stream()) : Promise.reject(NOT_FOUND)))
-    scanner = mount(QrScanner)
+    scanner = mount(QrScanner, { props: { words: WORDS } })
     await vi.advanceTimersByTimeAsync(0)
     expect(scanner.find('[role="alert"]').exists()).toBe(false)
     expect(scanner.find('[role="status"]').exists()).toBe(true)
@@ -49,7 +61,7 @@ describe('a QR scanner on a machine that has no camera yet', () => {
 
   it('says no camera was found once every try has failed', async () => {
     const getUserMedia = installMachine(() => Promise.reject(NOT_FOUND))
-    scanner = mount(QrScanner)
+    scanner = mount(QrScanner, { props: { words: WORDS } })
     await vi.advanceTimersByTimeAsync(2900)
     expect(scanner.find('[role="alert"]').exists()).toBe(false)
 
@@ -66,7 +78,7 @@ describe('a QR scanner on a machine that has no camera yet', () => {
     const getUserMedia = installMachine(() =>
       Promise.reject(new DOMException('no', 'NotAllowedError')),
     )
-    scanner = mount(QrScanner)
+    scanner = mount(QrScanner, { props: { words: WORDS } })
     await vi.advanceTimersByTimeAsync(5000)
     expect(getUserMedia).toHaveBeenCalledTimes(1)
     expect(scanner.get('[role="alert"]').text()).toBe('The camera is not allowed.')
@@ -74,7 +86,7 @@ describe('a QR scanner on a machine that has no camera yet', () => {
 
   it('does not ask again once the scanner is gone', async () => {
     const getUserMedia = installMachine(() => Promise.reject(NOT_FOUND))
-    scanner = mount(QrScanner)
+    scanner = mount(QrScanner, { props: { words: WORDS } })
     await vi.advanceTimersByTimeAsync(0)
     const asked = getUserMedia.mock.calls.length
     scanner.unmount()
