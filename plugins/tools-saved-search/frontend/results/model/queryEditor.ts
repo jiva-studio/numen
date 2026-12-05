@@ -8,7 +8,7 @@ import { onBeforeUnmount, onMounted, watch, type Ref } from 'vue'
 import { autocompletion, completionKeymap } from '@codemirror/autocomplete'
 import { defaultKeymap, history, historyKeymap, indentLess, indentMore } from '@codemirror/commands'
 import { getIndentUnit, indentString, syntaxHighlighting } from '@codemirror/language'
-import type { StateCommand } from '@codemirror/state'
+import type { Extension, StateCommand } from '@codemirror/state'
 import { setDiagnostics } from '@codemirror/lint'
 import { drawSelection, EditorView, highlightActiveLine, keymap, tooltips } from '@codemirror/view'
 import { WORDS as words } from '../../words'
@@ -66,6 +66,40 @@ export interface QueryEditor {
   format(): void
 }
 
+/** What the query editor is made of: history, the language with its highlighting, completion, the keys and the typing listener. */
+function createQueryExtensions(
+  parent: HTMLElement,
+  getFunctions: QueryEditorOptions['getFunctions'],
+  typingListener: Extension,
+): Extension[] {
+  const optionDetails = createQueryOptionDetails()
+  return [
+    history(),
+    drawSelection(),
+    highlightActiveLine(),
+    queryLanguage,
+    syntaxHighlighting(queryHighlighting),
+    queryTheme,
+    autocompletion({
+      override: [createQueryCompletion(getFunctions)],
+      addToOptions: [{ render: optionDetails.render, position: 90 }],
+      icons: false,
+    }),
+    optionDetails.extension,
+    tooltips({ parent: parent.ownerDocument.body }),
+    keymap.of([
+      ...completionKeymap,
+      ...historyKeymap,
+      ...defaultKeymap,
+      { key: 'Tab', run: insertIndent, shift: indentLess },
+      { key: 'Shift-Alt-f', run: formatDocument },
+    ]),
+    EditorView.lineWrapping,
+    EditorView.contentAttributes.of({ 'aria-label': words.queryField }),
+    typingListener,
+  ]
+}
+
 /** The editor of the query, drawn into the host when the component mounts. */
 export function useQueryEditor(options: QueryEditorOptions): QueryEditor {
   let view: EditorView | null = null
@@ -86,36 +120,11 @@ export function useQueryEditor(options: QueryEditorOptions): QueryEditor {
 
   onMounted(() => {
     const parent = options.host.value
-    const optionDetails = createQueryOptionDetails()
     if (!parent) return
     view = new EditorView({
       parent,
       doc: options.getQuery(),
-      extensions: [
-        history(),
-        drawSelection(),
-        highlightActiveLine(),
-        queryLanguage,
-        syntaxHighlighting(queryHighlighting),
-        queryTheme,
-        autocompletion({
-          override: [createQueryCompletion(options.getFunctions)],
-          addToOptions: [{ render: optionDetails.render, position: 90 }],
-          icons: false,
-        }),
-        optionDetails.extension,
-        tooltips({ parent: parent.ownerDocument.body }),
-        keymap.of([
-          ...completionKeymap,
-          ...historyKeymap,
-          ...defaultKeymap,
-          { key: 'Tab', run: insertIndent, shift: indentLess },
-          { key: 'Shift-Alt-f', run: formatDocument },
-        ]),
-        EditorView.lineWrapping,
-        EditorView.contentAttributes.of({ 'aria-label': words.queryField }),
-        typingListener,
-      ],
+      extensions: createQueryExtensions(parent, options.getFunctions, typingListener),
     })
   })
 

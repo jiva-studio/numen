@@ -81,6 +81,34 @@ function translatePaper(text: HTMLElement, to: string, duration: number, onEnd?:
   running.frame = requestAnimationFrame(draw)
 }
 
+const getStep = (flow: Flow, way: 'next' | 'back'): number => (way === 'next' ? flow.width : -flow.width)
+
+interface Entrance {
+  readonly text: HTMLElement
+  /** Where the text rests once the spread has entered, and how far it starts from there. */
+  readonly rest: number
+  readonly step: number
+  readonly leaving: LeavingSpread | undefined
+  readonly getDuration: (text: HTMLElement) => number
+}
+
+/** The spread comes in from a step away while the one that leaves, if there is one, goes out the other side. */
+function playEntrance({ text, rest, step, leaving, getDuration }: Entrance): void {
+  const from = leaving ? Number.parseFloat(leaving.copy.style.translate) || 0 : 0
+  const remaining = leaving ? from - leaving.target : 0
+  stopTurn(text)
+  text.style.translate = `${rest + step + remaining}px 0`
+  translatePaper(text, `${rest}px 0`, getDuration(text))
+  if (!leaving) return
+  leaving.copy.style.translate = `${from}px 0`
+  translatePaper(
+    leaving.copy,
+    `${leaving.target - step}px 0`,
+    getDuration(leaving.copy),
+    leaving.remove,
+  )
+}
+
 export interface BookTurnsOptions {
   readonly paper: Readonly<ShallowRef<HTMLElement | null>>
   readonly props: SettledBookProps
@@ -128,21 +156,8 @@ export function useBookTurns(options: BookTurnsOptions) {
       leaving?.remove()
       return
     }
-    const step = way === 'next' ? options.flow.value.width : -options.flow.value.width
     const rest = -getSpreadStart(options.flow.value, activeSpread.value)
-    const from = leaving ? Number.parseFloat(leaving.copy.style.translate) || 0 : 0
-    const remaining = leaving ? from - leaving.target : 0
-    stopTurn(text)
-    text.style.translate = `${rest + step + remaining}px 0`
-    translatePaper(text, `${rest}px 0`, getDuration(text))
-    if (!leaving) return
-    leaving.copy.style.translate = `${from}px 0`
-    translatePaper(
-      leaving.copy,
-      `${leaving.target - step}px 0`,
-      getDuration(leaving.copy),
-      leaving.remove,
-    )
+    playEntrance({ text, rest, step: getStep(options.flow.value, way), leaving, getDuration })
   }
 
   const announce = () => {
