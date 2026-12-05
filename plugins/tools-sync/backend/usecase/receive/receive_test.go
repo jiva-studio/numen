@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
@@ -326,11 +327,15 @@ func TestPullShare_RemovesAFileTheOwnerMovedOutOfTheFolderUnlessTheReaderChanged
 	received := w.receive(t, w.reader, w.shareWith(t, w.reader, "Anna"))
 	w.reader.WriteNote(received.VaultID, "Stew.md", "my own stew")
 
+	m0 := w.server.CountCalls(syncv1connect.RevisionServiceCommitRevisionsProcedure)
 	w.owner.MoveNote(t, owned, "Food/Soup.md", "Plans")
 	w.owner.MoveNote(t, owned, "Food/Stew.md", "Plans")
+	w.clock.Advance(time.Minute)
 	w.syncOwner(t)
 	w.clock.Advance(synctest.RemovalDelay)
 	w.syncOwner(t)
+	_, plans := w.owner.ReadNote(owned, "Plans/Soup.md")
+	t.Logf("DIAG move commits=%d owner has Plans/Soup.md=%v", w.server.CountCalls(syncv1connect.RevisionServiceCommitRevisionsProcedure)-m0, plans)
 	if err := w.reader.Sync(t.Context(), received.VaultID); err != nil {
 		t.Fatal(err)
 	}
@@ -347,6 +352,7 @@ func TestPullShare_RemovesAFileTheOwnerDeleted(t *testing.T) {
 
 	c0 := w.server.CountCalls(syncv1connect.RevisionServiceCommitRevisionsProcedure)
 	w.owner.Vaults.With(owned).Remove("Food/Soup.md")
+	w.clock.Advance(time.Minute)
 	w.syncOwner(t)
 	c1 := w.server.CountCalls(syncv1connect.RevisionServiceCommitRevisionsProcedure)
 	w.clock.Advance(synctest.RemovalDelay)
