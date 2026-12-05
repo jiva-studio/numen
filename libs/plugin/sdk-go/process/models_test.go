@@ -70,11 +70,11 @@ func TestModelSessionsRetainEveryLiveProviderUntilItsLastSessionCloses(t *testin
 			t.Fatal("no update")
 		}
 	}
-	cpu := map[string]string{"Embeddings": "cpu"}
+	cpu := map[string]string{"Embeddings": "CPU"}
 	closeFirst := runtime.Track(t.Context(), cpu)
 	check("Embeddings=CPU")
 	closeSecond := runtime.Track(t.Context(), cpu)
-	closeGPU := runtime.Track(t.Context(), map[string]string{"Embeddings": "cuda"})
+	closeGPU := runtime.Track(t.Context(), map[string]string{"Embeddings": "CUDA"})
 	check("Embeddings=CPU", "Embeddings=CUDA")
 	closeFirst()
 	closeFirst()
@@ -88,7 +88,7 @@ func TestModelReportsRetryTheCurrentSnapshotAndStopOnShutdown(t *testing.T) {
 	service := &modelReports{updates: make(chan []string, 4)}
 	models, plugin := openTestModels(t, service)
 	service.failNext.Store(true)
-	closeCPU := models.Track(t.Context(), map[string]string{"Layout": "cpu"})
+	closeCPU := models.Track(t.Context(), map[string]string{"Layout": "CPU"})
 	select {
 	case got := <-service.updates:
 		if !slices.Equal(got, []string{"Layout=CPU"}) {
@@ -108,7 +108,7 @@ func TestModelReportsRetryTheCurrentSnapshotAndStopOnShutdown(t *testing.T) {
 		t.Fatal("closing was not retried")
 	}
 	service.failNext.Store(true)
-	models.Track(t.Context(), map[string]string{"Layout": "cuda"})
+	models.Track(t.Context(), map[string]string{"Layout": "CUDA"})
 	if err := plugin.Close(); err != nil {
 		t.Fatal(err)
 	}
