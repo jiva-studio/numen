@@ -6,7 +6,7 @@
  */
 import { computed } from 'vue'
 import { ChevronRight, Search, TriangleAlert } from '@lucide/vue'
-import { IslandCard } from '@numen/ui'
+import { EmptyBlock, IslandCard } from '@numen/ui'
 import NavigationRow from './NavigationRow.vue'
 import PluginRow from './PluginRow.vue'
 import { getFilteredPluginItems, parsePluginQuery, type PluginFilterContext } from './filter'
@@ -117,10 +117,12 @@ function getReasonId(pluginId: string): string {
     </IslandCard>
 
     <p v-if="props.plugins.length === 0" class="plugins-list__empty">{{ words.noPlugins }}</p>
-    <div v-else-if="filteredPlugins.length === 0" class="settings-card plugins-list__none">
-      <Search class="plugins-list__none-icon" :size="24" :stroke-width="1.5" aria-hidden="true" />
-      <span class="plugins-list__none-title">{{ words.noPluginsMatch(searchQuery) }}</span>
-      <span class="plugins-list__none-hint">{{ words.noPluginsHint }}</span>
+    <div v-else-if="filteredPlugins.length === 0" class="settings-card">
+      <EmptyBlock
+        :icon="Search"
+        :title="words.noPluginsMatch(searchQuery)"
+        :text="words.noPluginsHint"
+      />
     </div>
   </div>
 </template>
@@ -184,31 +186,6 @@ function getReasonId(pluginId: string): string {
 
 .plugins-list__chevron {
   flex: none;
-  color: var(--numen-hushed);
-}
-
-.plugins-list__none {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 2.5rem var(--settings-card-pad);
-  text-align: center;
-}
-
-.plugins-list__none-icon {
-  margin-block-end: 0.375rem;
-  color: var(--numen-hushed);
-}
-
-.plugins-list__none-title {
-  color: var(--numen-ink);
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-
-.plugins-list__none-hint {
-  max-inline-size: 22rem;
   color: var(--numen-hushed);
 }
 

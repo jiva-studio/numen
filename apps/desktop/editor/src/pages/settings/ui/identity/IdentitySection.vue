@@ -6,7 +6,14 @@
  */
 import { computed } from 'vue'
 import { Keyboard, KeyRound, Plus, QrCode, RotateCcw, ScanQrCode } from '@lucide/vue'
-import { CardActions, IslandCard, Toast, runInBackground, type CardActionItem } from '@numen/ui'
+import {
+  CardActions,
+  EmptyBlock,
+  IslandCard,
+  Toast,
+  runInBackground,
+  type CardActionItem,
+} from '@numen/ui'
 import { formatError } from '@/shared/api/errors'
 import type { InstallationIdentity } from '../../types'
 import { useIdentityJoin } from '../../model/useIdentityJoin'
@@ -136,31 +143,31 @@ function onLoadLinkedIdentity(): void {
     <template #aside>
       <CardActions :items="noneActions" :more-label="words.moreActions" @choose="onChooseNone" />
     </template>
-    <div class="identity-section__body identity-section__body--start">
-      <KeyRound class="identity-section__icon" aria-hidden="true" />
-      <h3 class="identity-section__title">{{ words.identityNoneTitle }}</h3>
-      <p class="identity-section__detail">{{ words.identityNoneDetail }}</p>
+    <EmptyBlock
+      :icon="KeyRound"
+      :title="words.identityNoneTitle"
+      :text="words.identityNoneDetail"
+    />
 
-      <JoinDialog
-        v-if="join"
-        :state="join.state.value"
-        @change="join.setText"
-        @scanned="join.scan"
-        @unavailable="join.setUnavailable"
-        @extra="join.pressExtra"
-        @submit="join.submit"
-        @decline="join.decline"
-        @close="closeJoin"
-      />
+    <JoinDialog
+      v-if="join"
+      :state="join.state.value"
+      @change="join.setText"
+      @scanned="join.scan"
+      @unavailable="join.setUnavailable"
+      @extra="join.pressExtra"
+      @submit="join.submit"
+      @decline="join.decline"
+      @close="closeJoin"
+    />
 
-      <p
-        v-if="call.problem.value !== '' && step === 'idle'"
-        role="alert"
-        class="identity-section__problem"
-      >
-        {{ call.problem.value }}
-      </p>
-    </div>
+    <p
+      v-if="call.problem.value !== '' && step === 'idle'"
+      role="alert"
+      class="identity-section__problem"
+    >
+      {{ call.problem.value }}
+    </p>
 
     <IdentitySetup
       v-if="step === 'setup'"
@@ -219,50 +226,11 @@ function onLoadLinkedIdentity(): void {
 </template>
 
 <style scoped>
-.identity-section__body {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  padding-block: calc(var(--numen-card-pad) - var(--numen-card-inset));
-}
-
-.identity-section__body--start {
-  align-items: center;
-  gap: var(--settings-near);
-  padding-block: calc(3 * var(--numen-inset));
-  text-align: center;
-}
-
-.identity-section__icon {
-  flex: none;
-  inline-size: calc(5 * var(--numen-inset));
-  block-size: calc(5 * var(--numen-inset));
-  margin-block-end: var(--settings-near);
-  color: var(--numen-hushed);
-  stroke-width: 1.5;
-}
-
-.identity-section__title {
-  margin: 0;
-  font-size: var(--numen-font-size);
-  line-height: var(--numen-line-height);
-  font-weight: 500;
-}
-
-.identity-section__body--start .identity-section__detail {
-  max-inline-size: calc(48 * var(--numen-inset));
-  color: var(--numen-hushed);
-  font-size: var(--numen-text-2);
-  line-height: var(--numen-line-height);
-}
-
-.identity-section__detail,
 .identity-section__problem {
   margin: 0;
-}
-
-.identity-section__problem {
   font-size: var(--numen-text-2);
   color: var(--numen-alarm);
+  text-align: center;
+  padding-block-end: var(--numen-inset-wide);
 }
 </style>
