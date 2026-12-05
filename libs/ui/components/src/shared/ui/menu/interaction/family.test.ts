@@ -23,10 +23,9 @@ const pressOn = (target: Element): Event => {
   return event
 }
 
-/** A menu drawn in the element, with a menu under it drawn in the other element. */
-const mountFamily = (parentElement: HTMLElement | null, childElement: HTMLElement | null) => {
-  const parent = shallowRef<HTMLElement | null>(parentElement)
-  const child = shallowRef<HTMLElement | null>(childElement)
+const mountFamily = (parentElement: HTMLElement, childElement: HTMLElement) => {
+  const parent = shallowRef<HTMLElement | null>(null)
+  const child = shallowRef<HTMLElement | null>(null)
   let parentFamily!: ReturnType<typeof useMenuFamily>
   let childFamily!: ReturnType<typeof useMenuFamily>
   const Child = defineComponent({
@@ -42,6 +41,8 @@ const mountFamily = (parentElement: HTMLElement | null, childElement: HTMLElemen
     },
   })
   mount(Parent)
+  parent.value = parentElement
+  child.value = childElement
   return { parent, child, parentFamily, childFamily }
 }
 
