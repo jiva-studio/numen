@@ -60,7 +60,13 @@ func (c *Computer) ReadStoreFile(t *testing.T, id domain.VaultID, name string) [
 
 func (c *Computer) Link(t *testing.T, id domain.VaultID) vaultlink.Link {
 	t.Helper()
-	link, err := hoststore.NewLinks(hoststore.New(c.Host).WithServer(c.Server.URL)).ReadLink(t.Context(), id)
+	var stored struct {
+		Server string `json:"server"`
+	}
+	if err := json.Unmarshal(c.ReadStoreFile(t, id, LinkFile), &stored); err != nil {
+		t.Fatal(err)
+	}
+	link, err := hoststore.NewLinks(hoststore.New(c.Host).WithServer(stored.Server)).ReadLink(t.Context(), id)
 	if err != nil {
 		t.Fatal(err)
 	}
