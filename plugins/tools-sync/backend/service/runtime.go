@@ -27,12 +27,10 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/accountdata"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chainloop"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/endorse"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/finalpass"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/join"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/lifecycle"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/linkcourier"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/resolveconflict"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/rotatevaultkeys"
@@ -207,16 +205,14 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 		WithDeletions(s.removals, wired.Deletions.NewResolveDeletions()).
 		WithTransfers(s.links, s.links).
 		WithAccountData(accountdata.Deps{Identity: p.identity, Challenges: serverSide, Account: c.account, Deletion: signIn})
-	life := lifecycle.NewLifecycle(lifecycle.Deps{Pass: pass, Loop: loop, Stream: loops.IdleStream{}, IsUnreachable: cloud.IsUnreachable,
-		FinalPass: finalpass.NewFinalPass(finalpass.Deps{Pass: pass, Host: p.vaults, State: s.links, Clock: p.clock, IsUnreachable: cloud.IsUnreachable})})
+	life := assembly.NewLifecycle(finalpass.Deps{Pass: pass, Host: p.vaults, State: s.links, Clock: p.clock, IsUnreachable: cloud.IsUnreachable}, loop, loops.IdleStream{})
 	backend.Downloads = downloads
 	backend.Lifecycle.Use(life)
-	chain := chaincourier.Deps{Identity: p.identity, Core: p.client, Chain: c.account, Health: p.getHealth(), Clock: p.clock, Sightings: s.account,
-		Endorse: endorse.NewEndorse(deps.Keys.NewEndorseDeps(deps.Shares.NewReadShares())), Boundaries: deps.Keys.NewReadBoundaries()}
 	loopsOf := map[string]func(context.Context) error{
 		"sign-in": keep.Execute, "restore": watch.Execute,
-		"link":         p.newLinkCourier(address).Execute,
-		"chain":        chainloop.NewLoop(chainloop.Deps{Publish: chaincourier.NewPublish(chain), Adopt: chaincourier.NewAdopt(chain), Clock: p.clock, Health: p.getHealth()}).Execute,
+		"link": p.newLinkCourier(address).Execute,
+		"chain": assembly.NewChainLoop(chaincourier.Deps{Identity: p.identity, Core: p.client, Chain: c.account, Health: p.getHealth(), Clock: p.clock, Sightings: s.account,
+			Endorse: endorse.NewEndorse(deps.Keys.NewEndorseDeps(deps.Shares.NewReadShares())), Boundaries: deps.Keys.NewReadBoundaries()}).Execute,
 		"share-invite": shareinvite.NewCourier(hub).Execute,
 		"downloads":    func(ctx context.Context) error { <-ctx.Done(); downloads.Close(); return ctx.Err() },
 		"lifecycle":    func(ctx context.Context) error { <-ctx.Done(); return errors.Join(ctx.Err(), life.Close()) },

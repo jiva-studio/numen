@@ -48,31 +48,26 @@ func (f *fakeHealth) Clear(_ context.Context, key string) error {
 	return f.clearErr
 }
 
+// fakeClock ends the loop at the wait of round stopAt.
 type fakeClock struct {
 	waits  []time.Duration
-	onWait func(call int) error
+	stopAt int
 }
 
 func (f *fakeClock) Now() time.Time { return time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC) }
 
 func (f *fakeClock) Wait(_ context.Context, d time.Duration) error {
 	f.waits = append(f.waits, d)
-	return f.onWait(len(f.waits))
-}
-
-func stopAfter(rounds int) func(call int) error {
-	return func(call int) error {
-		if call >= rounds {
-			return errFakeWaitStop
-		}
-		return nil
+	if len(f.waits) >= f.stopAt {
+		return errFakeWaitStop
 	}
+	return nil
 }
 
 func TestLoop_RunsAdoptEveryThirtyRounds(t *testing.T) {
 	t.Parallel()
 	publish, adopt := &fakeCourier{}, &fakeCourier{}
-	clock := &fakeClock{onWait: stopAfter(31)}
+	clock := &fakeClock{stopAt: 31}
 
 	err := NewLoop(Deps{Publish: publish, Adopt: adopt, Clock: clock, Health: &fakeHealth{}}).Execute(t.Context())
 
@@ -102,7 +97,7 @@ func TestLoop_BackoffDoublesCapsAtOneMinuteAndResetsOnSuccess(t *testing.T) {
 		}
 		return nil
 	}}
-	clock := &fakeClock{onWait: stopAfter(9)}
+	clock := &fakeClock{stopAt: 9}
 
 	err := NewLoop(Deps{Publish: publish, Adopt: &fakeCourier{}, Clock: clock, Health: &fakeHealth{}}).Execute(t.Context())
 
@@ -127,7 +122,7 @@ func TestLoop_JoinsWaitPublishAndAdoptErrors(t *testing.T) {
 	t.Parallel()
 	publish := &fakeCourier{failOn: func(int) error { return errFakePublish }}
 	adopt := &fakeCourier{failOn: func(int) error { return errFakeAdopt }}
-	clock := &fakeClock{onWait: stopAfter(1)}
+	clock := &fakeClock{stopAt: 1}
 
 	err := NewLoop(Deps{Publish: publish, Adopt: adopt, Clock: clock, Health: &fakeHealth{}}).Execute(t.Context())
 
@@ -145,7 +140,7 @@ func TestLoop_BacksOffOnAdoptFailureAlone(t *testing.T) {
 		return errFakePublish
 	}}
 	adopt := &fakeCourier{failOn: func(int) error { return errFakeAdopt }}
-	clock := &fakeClock{onWait: stopAfter(2)}
+	clock := &fakeClock{stopAt: 2}
 
 	err := NewLoop(Deps{Publish: publish, Adopt: adopt, Clock: clock, Health: &fakeHealth{}}).Execute(t.Context())
 
@@ -162,7 +157,7 @@ func TestLoop_ReportPublishHealthStateMachineAndTruncation(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	h := &fakeHealth{clearErr: errFakeHealth}
-	loop := NewLoop(Deps{Publish: &fakeCourier{}, Adopt: &fakeCourier{}, Clock: &fakeClock{onWait: stopAfter(1)}, Health: h})
+	loop := NewLoop(Deps{Publish: &fakeCourier{}, Adopt: &fakeCourier{}, Clock: &fakeClock{stopAt: 1}, Health: h})
 
 	// First good round tries to clear; Clear fails so isClean stays false.
 	loop.reportPublish(ctx, nil)

@@ -38,7 +38,7 @@ type FinalPass struct{ deps Deps }
 func NewFinalPass(deps Deps) *FinalPass { return &FinalPass{deps: deps} }
 
 // Execute returns when every pass has ended, and the failures of the passes the person is to see: a vault that cannot
-// reach the server, a cancelled pass and refused writes are not failures here.
+// reach the server, a canceled pass and refused writes are not failures here.
 func (u *FinalPass) Execute(ctx context.Context) error {
 	ids, err := u.getConnectedIDs(ctx)
 	if err != nil {
