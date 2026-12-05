@@ -103,17 +103,15 @@ describe('the panel of a bar chip', () => {
     mounted = null
   })
 
-  it('opens nothing while there is nothing to show, and closes what is open', async () => {
-    const view = draw({ hasPanel: false })
+  it('draws no panel while there is nothing to show, and says it opened', async () => {
+    const onOpen = vi.fn()
+    const view = draw({ hasPanel: false, onOpen })
     await open(view)
     expect(getPanel(view).exists()).toBe(false)
+    expect(onOpen).toHaveBeenCalledTimes(1)
 
     await view.setProps({ hasPanel: true })
-    await open(view)
     expect(getPanel(view).exists()).toBe(true)
-
-    await view.setProps({ hasPanel: false })
-    expect(getPanel(view).exists()).toBe(false)
   })
 
   it('names the chip and shows the name as a tooltip while the panel is closed', async () => {

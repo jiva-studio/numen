@@ -60,20 +60,12 @@ watch(isOpen, (open) => {
   emit('open')
 })
 
-watch(
-  () => props.hasPanel,
-  (has) => {
-    if (!has) close()
-  },
-)
-
 onBeforeUnmount(() => {
   if (isOpen.value) emit('close')
 })
 
 /* -------------------------------- Handlers -------------------------------- */
 function onToggle(): void {
-  if (!props.hasPanel) return
   isOpen.value = !isOpen.value
 }
 
@@ -111,7 +103,7 @@ function close(): void {
     </Teleport>
 
     <div
-      v-if="isOpen"
+      v-if="isOpen && hasPanel"
       ref="panel"
       popover="manual"
       class="popover__panel"
