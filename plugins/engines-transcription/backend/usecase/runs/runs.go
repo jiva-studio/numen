@@ -1,4 +1,6 @@
-package transcribe
+// Package runs keeps the transcriptions under way: the recording each run holds, the runs the plugin started on
+// its own, the transcript each run writes, and the end of every run on Close.
+package runs
 
 import (
 	"context"
@@ -11,9 +13,7 @@ import (
 // while it is still its own, because a later run of the same recording may have set a new one.
 type mark struct{ isSet bool }
 
-// Registry keeps the transcriptions under way: the recording each run holds, the runs the plugin started on
-// its own, the transcript each run writes, and the end of every run on Close. It holds the claims of the
-// runs under way. A claim is held from Claim until Release, and the run
+// Registry holds the claims of the runs under way. A claim is held from Claim until Release, and the run
 // counts as under way for Close until EndRun.
 type Registry struct {
 	closing   chan struct{}

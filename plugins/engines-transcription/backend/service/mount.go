@@ -20,6 +20,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/transcriptjson"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/usecase/feed"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/usecase/model"
+	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/usecase/runs"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/usecase/transcribe"
 )
 
@@ -58,7 +59,7 @@ func mount(s *server.Server, hosted hostclient.Host, cfg settings.Config) (*feed
 	holder := model.NewHolder(cfg, chooseOpener(newOpener(engine.NewRuntime(), hosted.FetchDependency, modelprocess.NewModelSessions(s, env.ReportError))), env)
 	report := env.ReportError
 	transcriber := transcribe.NewTranscriber(transcribe.Host{
-		Files: hostclient.NewFiles(hosted.GetVault), GetFolder: hosted.Store, GetTexts: hosted.GetTexts, Queue: hosted.Queue, Format: transcriptjson.Codec{},
+		Files: hostclient.NewFiles(hosted.GetVault), GetFolder: hosted.Store, GetTexts: hosted.GetTexts, Queue: hosted.Queue, Format: transcriptjson.Codec{}, Runs: newRunSet(),
 	}, holder.GetRecognizer, report)
 	requests := transcribe.NewRequests(transcriber, func(id domain.VaultID) transcribe.Vault { return hosted.GetVault(id) }, hosted.GetTexts)
 	feeds := func(id domain.VaultID) feed.Vault {
@@ -85,4 +86,9 @@ func mount(s *server.Server, hosted hostclient.Host, cfg settings.Config) (*feed
 		return holder.Close()
 	})
 	return auto, nil
+}
+
+func newRunSet() transcribe.RunSet {
+	registry := runs.NewRegistry()
+	return transcribe.RunSet{Runs: registry, Shutdown: registry, Marks: registry, Locks: registry}
 }
