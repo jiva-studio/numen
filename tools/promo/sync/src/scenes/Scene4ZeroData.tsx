@@ -17,11 +17,11 @@ const RECOVERY_WORDS = [
 ]
 
 /**
- * Scene 4 (31.5s - 40.0s / 510 frames):
+ * Scene 4 (34.0s - 45.0s / 660 frames):
  * Zero personal data:
- * - Clean editorial "No email · No password · No profile" statement (refined typography, no clunky strikethrough pills)
- * - Larger, richer 12 Recovery Words card centered with tight vertical balance
- * - Headline: "We don't even know who you are."
+ * - Clean editorial "No email · No password · No profile" statement
+ * - 12 Recovery Words card centered with tight vertical balance
+ * - Headline: "Private by design."
  */
 export const Scene4ZeroData: React.FC = () => {
   const frame = useCurrentFrame()
@@ -31,7 +31,7 @@ export const Scene4ZeroData: React.FC = () => {
   const cardIn = spring({ frame: frame - 52, fps, config: { damping: 16, stiffness: 100 } })
   const headlineIn = spring({ frame: frame - 110, fps, config: { damping: 18, stiffness: 110 } })
 
-  const exitOpacity = interpolate(frame, [755, 780], [1, 0], {
+  const exitOpacity = interpolate(frame, [635, 660], [1, 0], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   })
@@ -228,8 +228,8 @@ export const Scene4ZeroData: React.FC = () => {
             lineHeight: 1.15,
           }}
         >
-          We don&apos;t even know{' '}
-          <span style={{ color: COLORS.terracotta }}>who you are.</span>
+          Private{' '}
+          <span style={{ color: COLORS.terracotta }}>by design.</span>
         </h2>
         <div
           style={{
