@@ -35,7 +35,7 @@ describe('createLinkScan', () => {
     expect(scan.phase.value).toBe('checking')
   })
 
-  it('keeps the paste field the person asked for when the check answers later', async () => {
+  it('keeps the paste field that was chosen before the check answers', async () => {
     let answer: (isFound: boolean) => void = () => undefined
     const scan = openScan(() => new Promise<boolean>((resolve) => (answer = resolve)))
     scan.showPaste()
