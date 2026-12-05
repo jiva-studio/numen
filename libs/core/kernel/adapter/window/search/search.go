@@ -11,7 +11,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/convert"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchcancel"
@@ -178,7 +178,7 @@ func (h *Handler) GetIndexStats(
 	if err != nil {
 		return nil, rpcerror.NewInternalError(err)
 	}
-	return connect.NewResponse(wire.ConvertIndexStatsToWire(stats)), nil
+	return connect.NewResponse(convert.ConvertIndexStatsToWire(stats)), nil
 }
 
 func convertNoteTypeToWire(noteType domain.NoteType) string {

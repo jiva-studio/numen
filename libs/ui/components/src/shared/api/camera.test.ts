@@ -1,30 +1,31 @@
 /** The camera helpers say what a person can do and why a camera did not open. */
 import { afterEach, describe, expect, it } from 'vitest'
-import { describeCameraFailure, openMachineCamera } from './camera'
+import { getCameraFailure, openMachineCamera } from './camera'
 
-describe('describeCameraFailure', () => {
-  it('says the camera is not allowed', () => {
-    expect(describeCameraFailure(new DOMException('no', 'NotAllowedError'))).toBe(
-      'The camera is not allowed.',
-    )
+describe('getCameraFailure', () => {
+  it('names a camera that is not allowed', () => {
+    expect(getCameraFailure(new DOMException('no', 'NotAllowedError'))).toBe('denied')
   })
 
-  it('says no camera was found', () => {
-    expect(describeCameraFailure(new DOMException('none', 'NotFoundError'))).toBe(
-      'No camera found.',
-    )
+  it('names a camera that is missing', () => {
+    expect(getCameraFailure(new DOMException('none', 'NotFoundError'))).toBe('missing')
   })
 
-  it('says the camera did not open for any other cause', () => {
-    expect(describeCameraFailure(new Error('busy'))).toBe('The camera did not open.')
+  it('names any other cause as a failure', () => {
+    expect(getCameraFailure(new Error('busy'))).toBe('failed')
   })
 })
 
 describe('openMachineCamera', () => {
   const stream = {} as MediaStream
 
-  const useDevices = (getUserMedia: (constraints: MediaStreamConstraints) => Promise<MediaStream>) => {
-    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia }, configurable: true })
+  const useDevices = (
+    getUserMedia: (constraints: MediaStreamConstraints) => Promise<MediaStream>,
+  ) => {
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: { getUserMedia },
+      configurable: true,
+    })
   }
 
   afterEach(() => {
@@ -60,5 +61,36 @@ describe('openMachineCamera', () => {
     })
     await expect(openMachineCamera()).rejects.toThrow('refused')
     expect(calls).toBe(1)
+  })
+})
+
+describe('openMachineCamera with a camera chosen', () => {
+  const stream = {} as MediaStream
+
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, 'mediaDevices')
+  })
+
+  it('asks for exactly that camera', async () => {
+    const asked: MediaStreamConstraints[] = []
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: {
+        getUserMedia: async (constraints: MediaStreamConstraints) => {
+          asked.push(constraints)
+          return stream
+        },
+      },
+      configurable: true,
+    })
+    expect(await openMachineCamera('brio')).toBe(stream)
+    expect(asked).toStrictEqual([{ video: { deviceId: { exact: 'brio' } } }])
+  })
+
+  it('does not hide a camera that is used by another program behind the default one', async () => {
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: { getUserMedia: () => Promise.reject(new DOMException('busy', 'NotReadableError')) },
+      configurable: true,
+    })
+    await expect(openMachineCamera('brio')).rejects.toMatchObject({ name: 'NotReadableError' })
   })
 })

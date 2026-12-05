@@ -206,7 +206,7 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 	backend.Lifecycle.Use(life)
 	loopsOf := map[string]func(context.Context) error{
 		"sign-in": keep.Execute, "restore": watch.Execute,
-		"link": p.newLinkCourier(address).Execute,
+		"link": p.newLinkCourier(address).Execute, "orphans": assembly.NewOrphanLoop(p.vaults, s.links, s.links, logging.Warn).Execute,
 		"chain": assembly.NewChainLoop(chaincourier.Deps{Identity: p.identity, Core: p.client, Chain: c.account, Health: p.getHealth(), Clock: p.clock, Sightings: s.account,
 			Endorse: endorse.NewEndorse(deps.Keys.NewEndorseDeps(deps.Shares.NewReadShares())), Boundaries: deps.Keys.NewReadBoundaries()}).Execute,
 		"downloads": func(ctx context.Context) error { <-ctx.Done(); downloads.Close(); return ctx.Err() },

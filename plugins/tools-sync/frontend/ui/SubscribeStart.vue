@@ -6,10 +6,10 @@
  */
 import { ref } from 'vue'
 import { CloudSync } from '@lucide/vue'
+import { EmptyBlock } from '@numen/ui'
 import type { PlanOffer } from '../lib/subscriptionView'
 import { WORDS as words } from '../words'
 import BuyPlanDialog from './BuyPlanDialog.vue'
-import EmptyBlock from './EmptyBlock.vue'
 import LinkKeyDialog from './LinkKeyDialog.vue'
 
 defineProps<{

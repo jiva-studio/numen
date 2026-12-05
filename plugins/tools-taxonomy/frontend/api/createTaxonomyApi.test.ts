@@ -35,8 +35,8 @@ describe('the taxonomy API client', () => {
       origin: 'http://window',
       fetch: async (url) => {
         calledUrls.push(String(url))
-        return new Response(JSON.stringify({ code: 'unavailable', message: 'offline' }), {
-          status: 503,
+        return new Response(JSON.stringify({ code: 'internal', message: 'offline' }), {
+          status: 500,
           headers: { 'Content-Type': 'application/json' },
         })
       },

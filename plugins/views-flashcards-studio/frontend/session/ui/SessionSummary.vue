@@ -3,6 +3,7 @@
  * The end of a session: nothing left to ask today, and what was answered.
  */
 import { Button } from '@numen/ui'
+import { WORDS } from '../lib/summaryWords'
 
 /* --------------------------------- Props ---------------------------------- */
 defineProps<{
@@ -15,9 +16,9 @@ defineEmits<{ (event: 'leave'): void }>()
 
 <template>
   <section class="finished">
-    <h1 class="finished__transcript">Nothing left today.</h1>
-    <p class="finished__count">{{ done }} answered.</p>
-    <Button variant="outline" @click="$emit('leave')">Back to the decks</Button>
+    <h1 class="finished__transcript">{{ WORDS.nothingLeft }}</h1>
+    <p class="finished__count">{{ WORDS.answered(done) }}</p>
+    <Button variant="outline" @click="$emit('leave')">{{ WORDS.backToDecks }}</Button>
   </section>
 </template>
 

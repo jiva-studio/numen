@@ -18,6 +18,8 @@ var (
 	ErrBlobMissing = transfer.ErrBlobMissing
 	// ErrNotAbsent means the vault does not list the file as absent.
 	ErrNotAbsent = transfer.ErrNotAbsent
+	// ErrNoRecord means the vault lists the file as absent and the sync has no record of it.
+	ErrNoRecord = transfer.ErrNoRecord
 	// ErrHeadChanged means the head of the file on the server is not the one the vault lists.
 	ErrHeadChanged = transfer.ErrHeadChanged
 

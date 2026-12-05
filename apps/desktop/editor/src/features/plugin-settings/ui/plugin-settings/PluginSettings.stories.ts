@@ -57,3 +57,53 @@ export const WithView: Story = {
     await expect(canvas.getByText('Server')).toBeVisible()
   },
 }
+
+const LISTS: Partial<PluginInfo> = {
+  settings: [
+    { key: 'enabled', type: 'boolean', title: 'Search tasks', description: '', default: true },
+    {
+      key: 'ignoredFolders',
+      type: 'list',
+      title: 'Ignored folders',
+      description: 'Folders whose notes are not searched for tasks',
+      details: 'Notes inside these folders, and inside the folders below them, are skipped.',
+      default: [],
+    },
+    {
+      key: 'ignoredTags',
+      type: 'list',
+      title: 'Ignored tags',
+      description: 'Tags whose notes are not searched for tasks',
+      default: [],
+    },
+  ],
+}
+
+/** A list setting stands as a card of its own after the card of the rows, with Add in its header. */
+export const WithLists: Story = {
+  render: () => {
+    const plugin = createPluginInfo('sample.tasks', 'Sample tasks', LISTS)
+    const installation = createInstallation({
+      plugins: ref([plugin]),
+      getSetting: (path) =>
+        path[1] === 'ignoredFolders' ? ['templates', 'archive/old', 'drafts'] : undefined,
+    })
+    return {
+      components: { PluginSettings },
+      setup: () => ({ installation, plugin }),
+      template: `
+        <div class="numen" style="display:flex;flex-direction:column;gap:1.25rem;inline-size:720px;margin:1.5rem auto">
+          <PluginSettings :settings="installation.settings" :host="installation.plugin" :plugin="plugin" :marked="[]" :focused="null" />
+        </div>
+      `,
+    }
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(canvas.getByRole('heading', { name: 'Ignored folders' })).toBeVisible()
+    await expect(canvas.getByRole('list', { name: 'Ignored folders' })).toBeVisible()
+    await expect(canvas.getByRole('heading', { name: 'Ignored tags' })).toBeVisible()
+    await expect(canvas.getAllByRole('button', { name: 'Add' })).toHaveLength(2)
+    await expect(canvas.getByText('No items')).toBeVisible()
+  },
+}

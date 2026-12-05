@@ -1,8 +1,9 @@
 <script setup lang="ts">
 /**
  * The dialog of a new device: the camera scans the QR code of a device that has the account, a machine without a
- * camera says so, and the person may choose to paste its link into a field instead. Then it shows the name of this device and asks
- * whether to join the identity. Escape closes it. It draws the state it is given and says what the person did.
+ * camera says so in the frame of the scanner, and the person may choose to paste its link into a field instead. Then
+ * it shows the name of this device and asks whether to join the identity. Escape closes it. It draws the state it
+ * is given and says what the person did.
  */
 import { Dialog, type ScannerCamera } from '@numen/ui'
 import type { JoinState } from '../../model/types'
@@ -28,6 +29,7 @@ const emit = defineEmits<{
   <Dialog
     is-form
     :label="words.linkJoinTitle"
+    :close-label="words.linkClose"
     :hint="state.hint"
     size="md"
     :step="state.view"

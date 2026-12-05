@@ -35,6 +35,7 @@ const name = computed(() => getOfferName(props.offer))
 <template>
   <ConfirmDialog
     :label="words.switchQuestion(name)"
+    :close-label="words.closeDialog"
     :confirm-text="words.switchTo(name)"
     :cancel-text="words.cancelSwitch"
     @confirm="emit('confirm')"

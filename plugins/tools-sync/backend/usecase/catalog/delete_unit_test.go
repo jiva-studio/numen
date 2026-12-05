@@ -413,4 +413,17 @@ func TestDeleteCloudVault_ErrorPaths(t *testing.T) {
 			t.Fatalf("err = %v, want %v", err, wantErr)
 		}
 	})
+
+	t.Run("a vault that cannot be forgotten leaves the others forgotten", func(t *testing.T) {
+		f := newDeleteFixture(t)
+		f.links.links["v1"] = vaultlink.Link{RemoteVaultID: targetHex, Kind: vaultlink.KindOwn}
+		f.links.links["v2"] = vaultlink.Link{RemoteVaultID: targetHex, Kind: vaultlink.KindOwn}
+		f.forget.err = errors.New("forget failed")
+		if err := f.uc.Execute(t.Context(), targetHex); err == nil {
+			t.Fatal("Execute returned no error")
+		}
+		if !slices.Equal(f.forget.forgotten, []domain.VaultID{"v1", "v2"}) {
+			t.Errorf("forgotten = %v, want [v1 v2]: the failure of the first stopped the second", f.forget.forgotten)
+		}
+	})
 }

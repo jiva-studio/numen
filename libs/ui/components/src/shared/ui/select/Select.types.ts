@@ -10,6 +10,8 @@ export interface SelectProps {
   isSearchable?: boolean
   canEnterCustom?: boolean
   searchName?: string
+  emptyText: string
+  customNote?: string
   problem?: string
   class?: HTMLAttributes['class']
 }

@@ -32,7 +32,11 @@ export function createFakeCamera() {
   }
   let shown = blank
   const stop = vi.fn()
-  const stream: MediaStream = Object.assign(Object.create(null), { getTracks: () => [{ stop }] })
+  const track = { stop, getSettings: () => ({}) }
+  const stream: MediaStream = Object.assign(Object.create(null), {
+    getTracks: () => [track],
+    getVideoTracks: () => [track],
+  })
   const context: CanvasRenderingContext2D = Object.assign(Object.create(null), {
     drawImage: () => undefined,
     getImageData: () => shown,

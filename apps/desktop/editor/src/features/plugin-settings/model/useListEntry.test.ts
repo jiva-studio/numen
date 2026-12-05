@@ -7,40 +7,58 @@ const create = (items: readonly string[] = ['one']) => {
 }
 
 describe('useListEntry', () => {
-  it('adds the trimmed text and empties the input', () => {
+  it('is closed until a person starts it', () => {
+    const { entry } = create()
+    expect(entry.isAdding.value).toBe(false)
+    entry.start()
+    expect(entry.isAdding.value).toBe(true)
+  })
+
+  it('adds the trimmed text and closes with an empty text', () => {
     const { entry, onAdd } = create()
+    entry.start()
     entry.input('  two ')
-    entry.add()
+    entry.commit()
     expect(onAdd).toHaveBeenCalledWith('two')
+    expect(entry.isAdding.value).toBe(false)
     expect(entry.text.value).toBe('')
   })
 
-  it('adds nothing for blank text', () => {
+  it('adds nothing for blank text and closes', () => {
     const { entry, onAdd } = create()
+    entry.start()
     entry.input('   ')
-    entry.add()
+    entry.commit()
     expect(onAdd).not.toHaveBeenCalled()
+    expect(entry.isAdding.value).toBe(false)
   })
 
-  it('refuses an item already listed and keeps the text', () => {
+  it('adds nothing for an item already listed and closes', () => {
     const { entry, onAdd } = create()
-    entry.input('one')
-    entry.add()
+    entry.start()
+    entry.input(' one ')
+    entry.commit()
     expect(onAdd).not.toHaveBeenCalled()
-    expect(entry.listedTwice.value).toBe('one')
-    expect(entry.text.value).toBe('one')
+    expect(entry.isAdding.value).toBe(false)
+    expect(entry.text.value).toBe('')
   })
 
-  it('forgets the refusal when the text changes or is cleared', () => {
-    const { entry } = create()
-    entry.input('one')
-    entry.add()
-    entry.input('on')
-    expect(entry.listedTwice.value).toBe('')
-    entry.input('one')
-    entry.add()
-    entry.clear()
-    expect(entry.listedTwice.value).toBe('')
+  it('adds nothing for a second commit of the same row', () => {
+    const { entry, onAdd } = create()
+    entry.start()
+    entry.input('two')
+    entry.commit()
+    entry.commit()
+    expect(onAdd).toHaveBeenCalledTimes(1)
+  })
+
+  it('discards the text without adding it', () => {
+    const { entry, onAdd } = create()
+    entry.start()
+    entry.input('two')
+    entry.discard()
+    expect(onAdd).not.toHaveBeenCalled()
+    expect(entry.isAdding.value).toBe(false)
     expect(entry.text.value).toBe('')
   })
 })

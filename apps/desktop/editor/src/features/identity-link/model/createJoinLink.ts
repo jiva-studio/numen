@@ -1,5 +1,4 @@
 import { computed, ref, watch } from 'vue'
-import { hasCamera } from '@numen/ui'
 import type { LinkCalls } from '../lib/types'
 import { WORDS as words } from '../words'
 import { createLinkScan } from './createLinkScan'
@@ -10,7 +9,6 @@ import { useLinkActions } from './useLinkActions'
 export interface JoinLinkOptions {
   getCalls: () => LinkCalls
   onLinked: () => void
-  findCamera?: () => Promise<boolean>
   stallMs?: number
 }
 
@@ -21,7 +19,7 @@ export interface JoinLinkOptions {
  */
 export function createJoinLink(options: JoinLinkOptions) {
   const session = createLinkSession(options.getCalls, 'joiner', options.stallMs)
-  const scan = createLinkScan(options.findCamera ?? hasCamera)
+  const scan = createLinkScan()
   const text = ref('')
   const actions = useLinkActions(session, 'joiner', { text })
   const { view } = actions
@@ -74,11 +72,8 @@ export function createJoinLink(options: JoinLinkOptions) {
 
   function dispose(): void {
     stopWatching()
-    scan.dispose()
     session.lifetime.dispose()
   }
-
-  scan.open()
 
   return {
     state,

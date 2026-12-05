@@ -110,6 +110,8 @@ export {
   type DownloadRpc,
   type DownloadClient,
   createDownloadClient,
+  getUnmetRequirement,
+  UNMET_REQUIREMENT_HEADER,
 } from './downloads'
 export {
   type LicenseInfo,

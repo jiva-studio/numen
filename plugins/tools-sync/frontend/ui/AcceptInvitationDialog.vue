@@ -53,6 +53,7 @@ function onAccept(): void {
   <Dialog
     is-form
     :label="words.acceptTitle"
+    :close-label="words.closeDialog"
     :hint="words.acceptText"
     :step="view.phase"
     @submit="onAccept"

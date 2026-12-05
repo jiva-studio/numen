@@ -38,12 +38,12 @@ func listWithAbsentFile(t *testing.T, isServed func(provider string) bool) map[s
 	if err := db.AbsentFiles().PutAbsentFiles(t.Context(), v, []vaultdomain.AbsentFile{kept}); err != nil {
 		t.Fatal(err)
 	}
-	readers := vaultabsent.NewReaders(vaultreader.Readers{}, db.AbsentFiles())
+	readers := vaultabsent.NewReaders(vaultreader.Readers{}, db.AbsentFiles()).WithServing(isServed)
 	choose := pluginentries.NewTabKindChoice(tabKinds{}.ListTabKinds, notesOnly{}.GetContentType, nil)
 	handler := filewindow.NewHandler(
 		filewindow.NewFolders(
 			window{vault: v},
-			file.NewListFolder(file.NewGetFolderEntries(readers, nil), indexnote.NewTabKinds(nil, choose)).WithServing(isServed),
+			file.NewListFolder(file.NewGetFolderEntries(readers, nil), indexnote.NewTabKinds(nil, choose)),
 			file.NewListFileKinds(file.NewGetFileKinds(readers, nil), choose), nil,
 		),
 		filewindow.NewChanges(window{vault: v}, window{vault: v}, nil, nil, nil, nil),
@@ -70,15 +70,11 @@ func TestListFilesMarksAFileAbsentWhereItsProviderCanServe(t *testing.T) {
 	}
 }
 
-func TestListFilesDropsTheAbsentMarkWhereItsProviderCannotServe(t *testing.T) {
+func TestListFilesOmitsAFileWhereItsProviderCannotServe(t *testing.T) {
 	got := listWithAbsentFile(t, func(string) bool { return false })
 
-	entry := got["Numen Sync identity data.json"]
-	if entry == nil {
-		t.Fatal("the file is not listed")
-	}
-	if entry.GetIsAbsent() || entry.GetProvider() != "" {
-		t.Errorf("the file is absent = %v with provider %q, want neither", entry.GetIsAbsent(), entry.GetProvider())
+	if entry := got["Numen Sync identity data.json"]; entry != nil {
+		t.Errorf("the file is listed as %v, want it not listed", entry)
 	}
 }
 

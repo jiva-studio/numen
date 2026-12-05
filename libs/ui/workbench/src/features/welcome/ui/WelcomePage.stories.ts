@@ -8,7 +8,7 @@
  * what the claim is about.
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, fn, userEvent, within } from 'storybook/test'
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 import { Bot, FolderPlus, Settings, SquarePen, Waypoints } from '@lucide/vue'
 import WelcomePage from './WelcomePage.vue'
 import type { FooterEntry, VaultRow, WelcomeAction } from '../model/welcome'
@@ -31,7 +31,7 @@ const FOOTER: FooterEntry = {
 }
 
 const createVault = (name: string, path: string, detail?: string): VaultRow => ({
-  id: name.toLowerCase(),
+  id: path,
   name,
   path,
   ...(detail ? { detail } : {}),
@@ -133,7 +133,7 @@ export const EmitsWhatIsPressed: Story = {
 
     await userEvent.click(canvas.getByRole('button', { name: /Sanskrit/ }))
     await expect(args.onOpen).toHaveBeenCalledTimes(1)
-    await expect(args.onOpen).toHaveBeenCalledWith('sanskrit')
+    await expect(args.onOpen).toHaveBeenCalledWith('/home/rowan/vaults/sanskrit')
 
     await userEvent.click(canvas.getByRole('button', { name: /New vault/ }))
     await expect(args.onTakeFooter).toHaveBeenCalledTimes(1)
@@ -189,4 +189,35 @@ export const Flashcards: Story = {
       </div>
     `,
   }),
+}
+
+/** The folders of two vaults of one name, and an emoji of a name as the icon of its row. */
+const NINE: readonly VaultRow[] = [
+  createVault('Hare Krishna', '/home/rowan/Vaults/Hare Krishna'),
+  createVault('notes', '/home/rowan/Documents/notes'),
+  createVault('test', '/home/rowan/Documents/test'),
+  createVault('notes', '/home/rowan/Vaults/notes'),
+  createVault('Serbian', '/home/rowan/Vaults/Serbian'),
+  createVault('vault', '/home/rowan/Projects/jiva-studio/numen/agent/main/tests/fixtures/vault'),
+  createVault('Stereodynamics', '/home/rowan/Vaults/Stereodynamics'),
+  createVault('TestVault', '/home/rowan/TestVault'),
+  createVault('📦 Hare Krishna 2', '/home/rowan/Documents/Hare Krishna', 'Current'),
+]
+
+/** Every row on one line; the folder shows only where two vaults share a name. */
+export const OneLineRows: Story = {
+  args: { vaults: NINE, high: 900 },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+
+    await expect(canvas.getByText('📦')).toBeVisible()
+    await expect(canvasElement.querySelectorAll('.welcome-page__folder')).toHaveLength(2)
+
+    await userEvent.hover(canvas.getByRole('button', { name: /Serbian/ }))
+    await waitFor(() =>
+      expect(document.body.querySelector('[role="tooltip"]')).toHaveTextContent(
+        '/home/rowan/Vaults/Serbian',
+      ),
+    )
+  },
 }

@@ -1,24 +1,23 @@
 <script setup lang="ts">
 /**
- * Declarative settings fields for a plugin: switches, number inputs, sliders,
- * selects, paths, lists, and text fields. A setting whose condition fails is not shown,
- * and keeps its value. Without a group the fields are the settings that name none; with one, the
- * settings of that group.
+ * Declarative settings fields for a plugin as rows: switches, number inputs, sliders,
+ * selects, paths and text fields. A list is no row: PluginLists draws it as a card of its own. A
+ * setting whose condition fails is not shown, and keeps its value. Without a group the fields are
+ * the settings that name none; with one, the settings of that group.
  */
 import { NumberField, Select, Slider, Switch } from '@numen/ui'
 import SettingRow from '@/shared/ui/setting-row/SettingRow.vue'
 import { PathField } from '../path-field'
-import { ListField } from '../list-field'
 import type { InstallationSettings, MarkedSetting, PluginFieldsHost } from '../../types'
 import type { PluginInfo } from '@/entities/settings'
 import {
   useEnumFields,
   usePluginFields,
-  getPluginLists,
   usePluginPaths,
   useSettingDefaults,
 } from '../../model/usePluginFields'
-import { getSettingSections } from '../../lib/settingSections'
+import { getSectionSettings, getSettingSections } from '../../lib/settingSections'
+import { isRowSetting } from '../../lib/pluginSettings'
 import { WORDS as words } from '../../words'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -52,24 +51,17 @@ const {
   choosePath: onPathChoose,
   clearPath: onPathClear,
 } = usePluginPaths(fieldDeps, fields)
-const {
-  getListSetting,
-  addItem: onListAdd,
-  removeItem: onListRemove,
-} = getPluginLists(fieldDeps, fields)
 const { isChanged, resetSetting: onReset } = useSettingDefaults(fieldDeps)
 
 function getDrawnSettings() {
   const sections = getSettingSections(getShownSettings(), props.plugin.settingGroups)
-  if (props.group === undefined) return sections.plain
-  return sections.islands.find((one) => one.id === props.group)?.settings ?? []
+  return getSectionSettings(sections, props.group).filter(isRowSetting)
 }
 </script>
 
 <template>
   <template v-for="setting in getDrawnSettings()" :key="setting.key">
     <SettingRow
-      v-if="setting.type !== 'connections' && setting.type !== 'slots'"
       v-slot="{ labelledBy, describedBy }"
       :at="`${props.plugin.id}-${setting.key}`"
       :name="setting.title"
@@ -136,6 +128,7 @@ function getDrawnSettings() {
           :choices="getEnumChoices(setting)"
           :name="setting.title"
           :aria-labelledby="labelledBy"
+          :empty-text="words.selectEmpty"
           :aria-describedby="describedBy"
           class="settings__choice"
           @update:model-value="(val) => onSettingChange(setting.key, val)"
@@ -154,22 +147,14 @@ function getDrawnSettings() {
         @clear="(targetPath) => onPathClear(setting, targetPath)"
       />
 
-      <ListField
-        v-else-if="setting.type === 'list'"
-        :items="getListSetting(setting.key, setting.default)"
-        :labelled-by="labelledBy"
-        :described-by="describedBy"
-        :words="words"
-        @add="(item) => onListAdd(setting, item)"
-        @remove="(item) => onListRemove(setting, item)"
-      />
-
       <Select
         v-else-if="setting.type === 'string' && getEnumOptions(setting).length > 0"
         :model-value="getEnumValue(setting) || getStringSetting(setting.key, setting.default)"
         :choices="getEnumChoices(setting)"
         :name="setting.title"
         :aria-labelledby="labelledBy"
+        :empty-text="words.selectEmpty"
+        :custom-note="words.selectCustom"
         :aria-describedby="describedBy"
         is-searchable
         can-enter-custom

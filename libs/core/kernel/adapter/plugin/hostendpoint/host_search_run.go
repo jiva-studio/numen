@@ -11,7 +11,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchrun"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/convert"
 	searchqueryusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/searchquery"
 )
 
@@ -59,7 +59,7 @@ func (e *searchRunEndpoint) StartSearch(
 	}
 	id, err := call.search.Runs.Start.Execute(ctx, searchrun.Start{
 		Owner: call.pluginID, Vault: call.vault, Query: req.Msg.GetQuery(),
-		Priority: wire.ConvertPriorityFromWire(req.Msg.GetPriority()), IsBackground: req.Msg.GetIsBackground(),
+		Priority: convert.ConvertPriorityFromWire(req.Msg.GetPriority()), IsBackground: req.Msg.GetIsBackground(),
 	})
 	code, err := answerRun(ctx, err)
 	if err != nil || code != 0 {

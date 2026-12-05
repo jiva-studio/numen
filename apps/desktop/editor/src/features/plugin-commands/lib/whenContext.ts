@@ -17,6 +17,7 @@ export interface WindowWhenContext {
   readonly getContentTypes: () => Readonly<Record<string, string>>
   readonly getConfig: () => WhenSettings
   readonly whenReader: WhenReader
+  readonly getVaultFlags?: (vaultId: string) => JsonObject
   readonly getNote?: (target: CommandTarget) => PaletteNote | undefined
   readonly forgetNotes?: () => void
 }
@@ -51,7 +52,10 @@ export function createWhenAvailability(context: WindowWhenContext) {
       isOverNote && context.getNote && hasNoteKindVariable(condition) ? context.getNote(target) : {}
     if (note === undefined) return false
     return condition.evaluate(
-      getPaletteValues(target, context.getContentTypes(), context.getConfig(), note),
+      getPaletteValues(target, context.getContentTypes(), context.getConfig(), {
+        note,
+        vaultFlags: context.getVaultFlags?.(target.vault.id),
+      }),
     )
   }
 }

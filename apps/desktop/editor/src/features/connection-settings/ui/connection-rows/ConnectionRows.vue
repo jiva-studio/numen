@@ -187,6 +187,7 @@ function getRowReason(connection: string): string {
       v-if="question"
       :text="question.text"
       :label="words.connectionRowsIndexLabel"
+      :close-label="words.connectionClose"
       :confirm-text="words.connectionRowsIndexConfirm"
       :cancel-text="words.connectionCancel"
       @confirm="confirm"
@@ -201,7 +202,6 @@ function getRowReason(connection: string): string {
   flex-direction: column;
   gap: 0.5rem;
   inline-size: 100%;
-  margin-block-start: 1.25rem;
 }
 
 .connection-rows__list {

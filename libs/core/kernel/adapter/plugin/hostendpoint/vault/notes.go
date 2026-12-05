@@ -6,7 +6,7 @@ import (
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
 	"connectrpc.com/connect"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/convert"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -20,9 +20,9 @@ func writeLink(l domain.ResolvedLink) *v1.HostLink {
 		TargetValue:  l.Target.Value,
 		Label:        l.Label,
 		IsAmbiguous:  l.IsAmbiguous,
-		Role:         wire.ConvertRoleToWire(l.Role),
+		Role:         convert.ConvertRoleToWire(l.Role),
 		Note:         l.Note,
-		Marker:       wire.ConvertMarkerToWire(l.Marker),
+		Marker:       convert.ConvertMarkerToWire(l.Marker),
 	}
 }
 
@@ -152,7 +152,7 @@ func (e *lookupsCalls) ListBacklinks(
 	withRoles := writeLinks(links)
 	for i, l := range links {
 		inverse, _ := domain.GetInverseRole(l.Role)
-		withRoles[i].SourceRole = wire.ConvertRoleToWire(inverse)
+		withRoles[i].SourceRole = convert.ConvertRoleToWire(inverse)
 	}
 	return connect.NewResponse(&v1.HostLinkServiceListBacklinksResponse{Links: withRoles}), nil
 }

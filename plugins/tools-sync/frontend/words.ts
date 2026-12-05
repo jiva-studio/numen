@@ -16,6 +16,7 @@ function getWaitText(seconds: number): string {
 }
 
 export const WORDS = {
+  selectEmpty: 'No choices',
   syncingLabel: 'Syncing…',
   statusSyncing: 'Syncing',
   statusPaused: 'Paused',
@@ -163,6 +164,7 @@ export const WORDS = {
   noDeviceVault: 'Every vault on this device is synced. Create an empty vault first.',
   getVault: 'Get vault',
   cancel: 'Cancel',
+  closeDialog: 'Close',
   notesDiffer: (count: number): string =>
     count === 1
       ? '1 note differs from the vault in the cloud. Get it anyway?'
@@ -172,6 +174,7 @@ export const WORDS = {
   loadFailed: 'The vaults could not be loaded.',
   tryAgain: 'Try again',
   noIdentity: 'No identity on this device',
+  createIdentity: 'Create identity',
   statusWaiting: 'Connecting…',
   statusProblem: 'Needs attention',
   lastSync: (when: string): string => `Last sync ${when}`,

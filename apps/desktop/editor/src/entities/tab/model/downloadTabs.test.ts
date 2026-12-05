@@ -115,6 +115,23 @@ describe('a file that is not on this device', () => {
     expect(windowTabs.handle.listTabs('download')).toStrictEqual([])
   })
 
+  it('states the reason of a refusal that names no requirement', async () => {
+    const { tabOpeners, windowTabs } = setup(async () => {
+      throw Object.assign(new Error('This file is not on the sync server for this vault.'), {
+        name: 'ConnectError',
+        code: 9,
+        rawMessage: 'This file is not on the sync server for this vault.',
+        metadata: new Headers(),
+      })
+    })
+
+    await tabOpeners.openFile('Lecture.mp4')
+    const [tab] = windowTabs.handle.listTabs('download')
+    const pane = mount(DownloadPane, { props: { state: tab!.state as never } })
+
+    expect(pane.text()).toContain('This file is not on the sync server for this vault.')
+  })
+
   it('asks to open the file again from the retry button', async () => {
     const { tabOpeners, windowTabs, retried } = setup(async () => {
       throw new Error('offline')

@@ -10,7 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/convert"
 )
 
 var errNoHealth = errors.New("the host keeps no health items for plugins")
@@ -34,7 +34,7 @@ func (e *healthEndpoint) ReportHealth(
 	if health == nil {
 		return nil, connect.NewError(connect.CodeUnavailable, errNoHealth)
 	}
-	if err := health.ReportHealth(pluginID, wire.ReadHealthItem(req.Msg.GetItem())); err != nil {
+	if err := health.ReportHealth(pluginID, convert.ReadHealthItem(req.Msg.GetItem())); err != nil {
 		return nil, getHealthError(err)
 	}
 	return connect.NewResponse(&v1.ReportHealthResponse{}), nil
