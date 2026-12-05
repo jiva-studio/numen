@@ -23,7 +23,8 @@ const (
 	listLimit = 10 * time.Second
 )
 
-// Dependencies are what a Runner needs. Without Tools, a session is served no tool.
+// Dependencies are what a Runner needs. Without Tools, a session is served no tool; without Log, a session
+// writes no warning.
 type Dependencies struct {
 	Launcher   acp.Launcher
 	Timer      acp.Timer
@@ -32,6 +33,7 @@ type Dependencies struct {
 	ToolServer ToolServer
 	Clock      Clock
 	Settings   Settings
+	Log        acp.Log
 }
 
 // Runner carries out the tasks of the connections and keeps the sessions of their conversations.
@@ -132,7 +134,7 @@ func (r *Runner) open(ctx context.Context, conv *conversation, agent agents.Agen
 	opening, cancel := context.WithTimeout(ctx, r.getOpenLimit())
 	defer cancel()
 	session, err := acp.Open(opening, r.deps.Launcher, r.deps.Timer, acp.Start{
-		Command: agent.Command, Servers: servers,
+		Command: agent.Command, Servers: servers, Log: r.deps.Log,
 	})
 	if err != nil {
 		return errors.Join(connection.NewTryNextError(connection.ReasonUnavailable, 0), closeServedTools(ctx, served))

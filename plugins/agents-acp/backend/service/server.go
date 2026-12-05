@@ -6,6 +6,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/cache"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/domain/acp"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/domain/settings"
+	"github.com/jiva-studio/numen/plugins/agents-acp/backend/internal/adapter/logging"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/internal/adapter/mcpendpoint"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/usecase/completion"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/usecase/detection"
@@ -37,7 +38,7 @@ func newAgentServer(on machine) (*agentServer, error) {
 	answers, compErr := completion.New(completion.Dependencies{Settings: values, Launcher: on.launcher, Timer: on.timer, Listings: lister, LookPath: on.lookPath})
 	tasks, taskErr := task.New(task.Dependencies{
 		Launcher: on.launcher, Timer: on.timer, LookPath: on.lookPath, Tools: on.tools, ToolServer: mcpendpoint.Server{},
-		Clock: on.clock, Settings: values,
+		Clock: on.clock, Settings: values, Log: logging.Log{},
 	})
 	if err := errors.Join(listErr, compErr, taskErr); err != nil {
 		return nil, err

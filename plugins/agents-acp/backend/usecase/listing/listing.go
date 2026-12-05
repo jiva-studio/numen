@@ -55,7 +55,7 @@ func (l *Lister) GetListing(ctx context.Context, agent agents.Agent) acp.Session
 func (l *Lister) readListing(ctx context.Context, agent agents.Agent) (listing acp.SessionModels, err error) {
 	asking, stop := context.WithTimeout(ctx, listLimit)
 	defer stop()
-	session, err := acp.Open(asking, l.launcher, l.timer, acp.Start{Command: agent.Command, Servers: nil})
+	session, err := acp.Open(asking, l.launcher, l.timer, acp.Start{Command: agent.Command, Servers: nil, Log: nil})
 	if err != nil {
 		return acp.SessionModels{}, err
 	}
