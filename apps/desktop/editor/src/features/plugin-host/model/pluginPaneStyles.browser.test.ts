@@ -23,7 +23,6 @@ const readingTheme = EditorView.theme({
   '.cm-activeLine': { backgroundColor: 'transparent' },
 })
 
-/** A pane that draws its text in a code editor, as the transcript and the note editor do. */
 const createTextPane = (text: string, extensions: readonly (typeof readingTheme)[] = []) =>
   defineComponent({
     setup() {
@@ -110,7 +109,6 @@ const hasScrollerRule = (sheet: CSSStyleSheet): boolean =>
     (rule) => rule instanceof CSSStyleRule && rule.selectorText.includes('.cm-scroller'),
   )
 
-/** How many sheets of the pane carry the rules of a code editor; the last of them wins. */
 const countEditorSheets = (pane: HTMLElement): number => {
   const root = pane.querySelector('[data-plugin-id]')?.shadowRoot
   if (!root) throw new Error('the pane drew no shadow root')
