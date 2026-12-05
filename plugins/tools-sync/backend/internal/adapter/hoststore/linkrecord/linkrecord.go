@@ -20,35 +20,35 @@ func (c Cursor) GetFeedCursor() vaultlink.FeedCursor {
 	return vaultlink.FeedCursor{FeedID: c.FeedID, Seq: c.Seq}
 }
 
-type seen struct {
+type revisionRecord struct {
 	RevID   []byte `json:"revId"`
 	Version uint64 `json:"version"`
 }
 
 // Share is the stored form of what a received vault knows of its share.
 type Share struct {
-	ShareRootID   string          `json:"shareRootId"`
-	OwnerRoot     []byte          `json:"ownerRoot"`
-	OwnerChain    []byte          `json:"ownerChain"`
-	SealedKeys    []byte          `json:"sealedKeys"`
-	ServerVersion uint64          `json:"serverVersion"`
-	HeadID        []byte          `json:"headId"`
-	VaultID       []byte          `json:"vaultId"`
-	Epoch         uint32          `json:"epoch"`
-	KeyCommitment []byte          `json:"keyCommitment"`
-	Name          string          `json:"name"`
-	IsEnded       bool            `json:"isEnded"`
-	Seen          map[string]seen `json:"seen,omitempty"`
+	ShareRootID   string                    `json:"shareRootId"`
+	OwnerRoot     []byte                    `json:"ownerRoot"`
+	OwnerChain    []byte                    `json:"ownerChain"`
+	SealedKeys    []byte                    `json:"sealedKeys"`
+	ServerVersion uint64                    `json:"serverVersion"`
+	HeadID        []byte                    `json:"headId"`
+	VaultID       []byte                    `json:"vaultId"`
+	Epoch         uint32                    `json:"epoch"`
+	KeyCommitment []byte                    `json:"keyCommitment"`
+	Name          string                    `json:"name"`
+	IsEnded       bool                      `json:"isEnded"`
+	Seen          map[string]revisionRecord `json:"seen,omitempty"`
 }
 
 // NewShare returns the stored form of the share record.
 func NewShare(record vaultlink.ShareRecord) Share {
-	var revisions map[string]seen
+	var revisions map[string]revisionRecord
 	if record.Seen != nil {
-		revisions = make(map[string]seen, len(record.Seen))
+		revisions = make(map[string]revisionRecord, len(record.Seen))
 	}
 	for fileID, revision := range record.Seen {
-		revisions[fileID] = seen{RevID: revision.RevID, Version: revision.Version}
+		revisions[fileID] = revisionRecord{RevID: revision.RevID, Version: revision.Version}
 	}
 	return Share{
 		ShareRootID: record.ShareRootID, OwnerRoot: record.OwnerRoot, OwnerChain: record.OwnerChain, SealedKeys: record.SealedKeys,
