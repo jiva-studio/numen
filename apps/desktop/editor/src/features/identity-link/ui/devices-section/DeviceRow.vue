@@ -59,7 +59,6 @@ function onChoose(): void {
     @contextmenu="onContextMenu"
   >
     <NavigationRow
-      category="device"
       is-static
       :name="device.name"
       :detail="words.deviceLinked(date)"
