@@ -81,7 +81,7 @@ func TestPullChanges_ReportsWentBackWhenTheHeadIsBelowWhatItSawButAboveTheHeldPo
 	p.push(t, "Shopping list.md", "milk", nil)
 	deps := p.b.PullDeps()
 	deps.Blobs = &missingFirstBlob{BlobReader: deps.Blobs}
-	if _, err := deps.NewPullChanges().Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll}); err == nil {
+	if _, err := deps.NewPullChanges(p.b.NewUploadFile()).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll}); err == nil {
 		t.Fatal("pull reported no error for a missing blob")
 	}
 	seen := p.b.Link(t, target)

@@ -53,6 +53,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/subscription"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault/round"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/upload"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/errorwire"
 )
 
@@ -288,7 +289,7 @@ func (c *Computer) WireDeps() assembly.PassDeps {
 		Changes: groups.Changes{
 			Host: c.Host, State: c.State, Sightings: c.State, Clock: c.Clock, Absences: c.State, RemovalDelay: func() time.Duration { return RemovalDelay },
 		},
-		Uploads: c.getUploads(revisions),
+		Uploads:   c.getUploads(revisions),
 		Downloads: c.getDownloads(),
 		Pull:      c.PullDeps(),
 	}
@@ -316,6 +317,11 @@ func (c *Computer) getDownloadFile() *download.DownloadFile {
 
 func (c *Computer) CommitDeps() commit.Deps {
 	return c.getUploads(cloud.NewRevisions(c.Cloud)).NewCommitDeps()
+}
+
+// NewUploadFile returns the upload of the body of one file of the computer, the one its pulls drop kept uploads with.
+func (c *Computer) NewUploadFile() *upload.UploadFile {
+	return c.getUploads(cloud.NewRevisions(c.Cloud)).NewUploadFile()
 }
 
 // PullDeps returns what the pull of a vault of the computer reads, writes and reports with.
@@ -421,7 +427,7 @@ func (c *Computer) DeleteDeps() deletions.Deps {
 func (c *Computer) PreviewDeps() preview.Deps {
 	return preview.Deps{
 		Heads: listheads.NewListHeads(listheads.Deps{Keys: catalog.NewListVaultKeys(c.CatalogDeps()), Heads: c.SyncDeps().Keys.NewListVaultHeads()}),
-		Host: c.Host,
+		Host:  c.Host,
 	}
 }
 

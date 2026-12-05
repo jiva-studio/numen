@@ -2,6 +2,7 @@ package pull
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"slices"
 	"strings"
@@ -35,8 +36,17 @@ func (b worldRuns) Build(state RunState) RunParts {
 	return RunParts{Pages: pages, Applier: b.w.NewApplier(), Removals: b.w.Removals, Report: b.w.Report}
 }
 
+// keptUploads keeps every upload.
+type keptUploads struct{}
+
+func (keptUploads) DropNewFiles(context.Context, domain.VaultID, []byte, []transfer.FileRecord) error {
+	return nil
+}
+
 func newDeps(w *pulltest.World) Deps {
-	return Deps{Crypto: w.Crypto, State: w.State, Unrestored: w.State, Downloads: w.Downloads, Clock: w.Clock, Runs: worldRuns{w: w}}
+	return Deps{
+		Crypto: w.Crypto, State: w.State, Unrestored: w.State, Downloads: w.Downloads, Uploads: keptUploads{}, Clock: w.Clock, Runs: worldRuns{w: w},
+	}
 }
 
 func execute(t *testing.T, w *pulltest.World) (restore.PullResult, error) {
@@ -50,8 +60,8 @@ func newRun(w *pulltest.World, link *vaultlink.Link) *run {
 		Records: transfer.NewTable(slices.Clone(w.State.Records)), Progress: restore.NewProgress(),
 	}
 	return &run{
-		state: w.State, clock: w.Clock, vault: pulltest.Vault, link: link, records: state.Records, progress: state.Progress,
-		parts: worldRuns{w: w}.Build(state),
+		state: w.State, uploads: keptUploads{}, clock: w.Clock, vault: pulltest.Vault, remote: w.Remote, link: link, records: state.Records,
+		progress: state.Progress, parts: worldRuns{w: w}.Build(state),
 	}
 }
 

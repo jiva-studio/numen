@@ -44,7 +44,7 @@ func (p *pair) pullServing(t *testing.T, changes ...*syncv1.StoredRevision) {
 			Changes: changes, NextSeq: live.GetHeadSeq() + 1, HeadSeq: live.GetHeadSeq() + 1, RestoreEpochId: live.GetRestoreEpochId(),
 		},
 	})
-	if _, err := deps.NewPullChanges().Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll}); err != nil {
+	if _, err := deps.NewPullChanges(p.b.NewUploadFile()).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll}); err != nil {
 		t.Fatal(err)
 	}
 }

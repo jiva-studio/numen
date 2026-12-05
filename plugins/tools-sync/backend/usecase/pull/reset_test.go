@@ -490,7 +490,7 @@ func TestPullChanges_ReturnsTheBlobErrorOfAListing(t *testing.T) {
 	w.forgetRemoval(t, "Shopping list.md", w.shopping)
 	w.server.SetBlobCorruption(true)
 
-	_, err := w.b.PullDeps().NewPullChanges().Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})
+	_, err := w.b.PullDeps().NewPullChanges(w.b.NewUploadFile()).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})
 
 	if !errors.Is(err, pull.ErrCorruptBlob) {
 		t.Errorf("error = %v, want ErrCorruptBlob", err)

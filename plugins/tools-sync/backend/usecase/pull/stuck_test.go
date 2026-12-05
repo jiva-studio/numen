@@ -38,7 +38,7 @@ func TestPullChanges_AServerThatSendsMoreAndNeverAdvancesTheCursorEndsThePull(t 
 	stuck := &stuckRevisions{RevisionReader: deps.Revisions}
 	deps.Revisions = stuck
 
-	_, err := deps.NewPullChanges().Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})
+	_, err := deps.NewPullChanges(p.b.NewUploadFile()).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})
 
 	if !errors.Is(err, note.ErrPageStuck) {
 		t.Fatalf("error = %v, want ErrPageStuck", err)

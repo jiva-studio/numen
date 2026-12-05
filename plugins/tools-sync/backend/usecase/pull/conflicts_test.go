@@ -41,7 +41,7 @@ func (p *pair) pullWith(t *testing.T, resolver write.Resolver) restore.PullResul
 	t.Helper()
 	deps := p.b.PullDeps()
 	deps.Conflicts = resolver
-	result, err := deps.NewPullChanges().Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})
+	result, err := deps.NewPullChanges(p.b.NewUploadFile()).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})
 	if err != nil {
 		t.Fatal(err)
 	}

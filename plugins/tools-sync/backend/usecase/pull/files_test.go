@@ -555,7 +555,7 @@ func TestPullChanges_PlacesABigFileOnceAndShowsNoFileAtItsPathUntilItIsWhole(t *
 		Cipher: wired.Downloads.Decoder, Entries: p.b.State, Records: p.b.State, Host: p.b.Host, Digests: wired.Downloads.Digests,
 	})
 
-	result, err := deps.NewPullChanges().Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})
+	result, err := deps.NewPullChanges(p.b.NewUploadFile()).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})
 
 	if err != nil {
 		t.Fatal(err)

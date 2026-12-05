@@ -140,13 +140,17 @@ type Uploads struct {
 
 // NewCommitDeps returns the dependencies of the commits of files, moves and removals.
 func (g Uploads) NewCommitDeps() commit.Deps {
-	uploads := upload.NewUploadFile(upload.Deps{
+	return commit.Deps{
+		Revisions: g.Revisions, Format: g.RevisionFormat, Blobs: g.Uploader, Sealer: g.Encoder, Identity: g.Identity, Crypto: g.Crypto,
+		Uploads: g.NewUploadFile(), Random: g.Random, Clock: g.Clock,
+	}
+}
+
+// NewUploadFile returns the upload of the body of one file.
+func (g Uploads) NewUploadFile() *upload.UploadFile {
+	return upload.NewUploadFile(upload.Deps{
 		Uploads: g.Uploads, Cipher: g.Encoder, Entries: g.Entries, Crypto: g.Crypto, Host: g.Host, Random: g.Random, Digests: g.Digests,
 	})
-	return commit.Deps{
-		Revisions: g.Revisions, Format: g.RevisionFormat, Blobs: g.Uploader, Sealer: g.Encoder, Identity: g.Identity, Crypto: g.Crypto, Uploads: uploads,
-		Random: g.Random, Clock: g.Clock,
-	}
 }
 
 // Downloads is what staging the files a pull brings down works with.

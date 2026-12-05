@@ -68,7 +68,17 @@ func (r *batchRun) executeBig(ctx context.Context, vaultID domain.VaultID, file 
 		}
 		return outcome, r.deps.Uploads.Forget(ctx, vaultID, fileID)
 	}
+	if len(file.FileID) == 0 {
+		return outcome, dropClashed(ctx, r.deps.Uploads, vaultID, r.vault.ID, fileID, outcome.Status)
+	}
 	return outcome, nil
+}
+
+func dropClashed(ctx context.Context, uploads Uploader, vaultID domain.VaultID, remote, fileID []byte, status transfer.CommitStatus) error {
+	if status != transfer.PathTaken && status != transfer.CaseClash {
+		return nil
+	}
+	return uploads.Drop(ctx, vaultID, remote, fileID)
 }
 
 func (r *batchRun) getFileID(ctx context.Context, vaultID domain.VaultID, path string, fileID []byte) ([]byte, error) {

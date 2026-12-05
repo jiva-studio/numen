@@ -29,6 +29,11 @@ type Sweeper interface {
 	Sweep(ctx context.Context, vault domain.VaultID) error
 }
 
+// Uploader drops the kept uploads of new files whose path a pulled file now holds.
+type Uploader interface {
+	DropNewFiles(ctx context.Context, vault domain.VaultID, remote []byte, records []transfer.FileRecord) error
+}
+
 // Pages reads the pages of revisions of one pull.
 type Pages interface {
 	Fetch(ctx context.Context, since uint64) (note.RevisionPage, error)
@@ -85,6 +90,7 @@ type Deps struct {
 	State      State
 	Unrestored ports.UnrestoredFiles
 	Downloads  Sweeper
+	Uploads    Uploader
 	Clock      ports.Clock
 	Runs       RunBuilder
 }
@@ -128,8 +134,8 @@ func (u *PullChanges) Execute(ctx context.Context, in ports.PullInput) (restore.
 		Progress: restore.NewProgress(),
 	}
 	r := &run{
-		state: u.deps.State, clock: u.deps.Clock, vault: in.VaultID, link: &link, records: state.Records, progress: state.Progress,
-		parts: u.deps.Runs.Build(state),
+		state: u.deps.State, uploads: u.deps.Uploads, clock: u.deps.Clock, vault: in.VaultID, remote: remote, link: &link, records: state.Records,
+		progress: state.Progress, parts: u.deps.Runs.Build(state),
 	}
 	if err = u.deps.Downloads.Sweep(ctx, in.VaultID); err != nil {
 		return state.Progress.GetResult(), err

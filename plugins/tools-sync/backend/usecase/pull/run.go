@@ -14,8 +14,10 @@ import (
 // run is one pull of one vault.
 type run struct {
 	state    State
+	uploads  Uploader
 	clock    ports.Clock
 	vault    domain.VaultID
+	remote   []byte
 	link     *vaultlink.Link
 	records  *transfer.Table
 	progress *restore.Progress
@@ -69,7 +71,10 @@ func (r *run) finish(ctx context.Context) error {
 }
 
 func (r *run) saveRecords(ctx context.Context) error {
-	return r.state.WriteRecords(ctx, r.vault, r.records.List())
+	if err := r.state.WriteRecords(ctx, r.vault, r.records.List()); err != nil {
+		return err
+	}
+	return r.uploads.DropNewFiles(ctx, r.vault, r.remote, r.records.List())
 }
 
 func (r *run) save(ctx context.Context) error {

@@ -114,7 +114,7 @@ func pullServing(t *testing.T, phone *synctest.Computer, changes ...*syncv1.Stor
 		isUsed: false,
 	})
 	in := ports.PullInput{VaultID: phoneVault, IsAuthor: func([]byte) bool { return true }, Shares: nil}
-	if _, err := deps.NewPullChanges().Execute(t.Context(), in); err != nil {
+	if _, err := deps.NewPullChanges(phone.NewUploadFile()).Execute(t.Context(), in); err != nil {
 		t.Fatal(err)
 	}
 }

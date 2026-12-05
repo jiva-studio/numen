@@ -39,14 +39,14 @@ type Pulls struct {
 	Conflicts  write.Resolver
 }
 
-// NewPullChanges returns the pull of a vault, with the pieces of each run built over deps. Without Retries the pull
-// keeps its own.
-func (deps Pulls) NewPullChanges() *pull.PullChanges {
+// NewPullChanges returns the pull of a vault, with the pieces of each run built over deps, that drops the kept uploads
+// of new files through uploads. Without Retries the pull keeps its own.
+func (deps Pulls) NewPullChanges(uploads pull.Uploader) *pull.PullChanges {
 	if deps.Retries == nil {
 		deps.Retries = transfer.NewRetries()
 	}
 	return pull.NewPullChanges(pull.Deps{
-		Crypto: deps.Crypto, State: deps.State, Unrestored: deps.Unrestored, Downloads: deps.Downloads,
+		Crypto: deps.Crypto, State: deps.State, Unrestored: deps.Unrestored, Downloads: deps.Downloads, Uploads: uploads,
 		Clock: deps.Clock, Runs: pullRuns{deps: deps},
 	})
 }

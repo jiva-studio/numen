@@ -45,7 +45,7 @@ func NewSyncVaultReading(deps Deps, pass PassDeps, shares SharesReader) *syncvau
 	if pulling.Downloads == nil {
 		pulling.Downloads = pass.Downloads.NewDownloads()
 	}
-	pulls := pulling.NewPullChanges()
+	pulls := pulling.NewPullChanges(pass.Uploads.NewUploadFile())
 	commits := pass.Uploads.NewCommitDeps()
 	reports := report.NewReporter(pass.Passes.Health, deps.Subscription.NewReadSubscription())
 	catalogDeps := deps.Catalogs.NewCatalogDeps()

@@ -185,3 +185,32 @@ func TestBigUploadReportsAStaleEpochWhenTheServerRefusesTheEpochOfTheShare(t *te
 		t.Errorf("status = %v with head %v, want StaleEpoch (%v) for a conflict of the share epoch", got.Status, got.Head, transfer.StaleEpoch)
 	}
 }
+
+func TestBigUploadOfANewFileDropsItsUploadWhenThePathIsTaken(t *testing.T) {
+	h := newBatchHarness()
+	server := &memMultipart{blobs: map[string]*memBlob{}, reservations: 0, puts: nil, partsLeft: 0, isDropping: false}
+	entries := &memUploadEntries{entries: nil}
+	video := newVideo("Videos/Trip.bin", 65<<20)
+	h.run.deps.Uploads = upload.NewUploadFile(upload.Deps{
+		Uploads: server, Cipher: blobseal.Cipher{}, Entries: entries, Crypto: h.crypto, Host: &memHost{Host: nil, file: video}, Random: rand.Reader, Digests: digest.Sha256{},
+	})
+	h.revisions.commitFn = func(_ int, _ []byte, revisions []*note.Revision) (note.CommitResult, error) {
+		return note.CommitResult{IsCommitted: false, Conflicts: []note.RevisionConflict{{FileID: revisions[0].FileID, Kind: note.ConflictPathTaken, ExistingFileID: []byte("other-file-id-16")}}}, nil
+	}
+	file := transfer.File{Path: video.stat.Path, ModifiedAt: video.stat.ModTime.UnixNano(), Stat: &video.stat}
+
+	outcomes, err := NewCommitRevisions(h.run.deps).Execute(t.Context(), ports.CommitInput{VaultID: memVault, Vault: h.run.vault, Files: []transfer.File{file}})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(outcomes) != 1 || outcomes[0].Status != transfer.PathTaken {
+		t.Fatalf("outcomes = %+v, want one PathTaken", outcomes)
+	}
+	if len(entries.entries) != 0 {
+		t.Errorf("upload entries after a clash on the path of a new file = %d, want none", len(entries.entries))
+	}
+	if len(server.blobs) != 0 {
+		t.Errorf("open multipart reservations after a clash on the path of a new file = %d, want none", len(server.blobs))
+	}
+}
