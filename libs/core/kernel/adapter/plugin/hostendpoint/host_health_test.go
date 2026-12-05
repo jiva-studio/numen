@@ -1,7 +1,6 @@
 package hostendpoint
 
 import (
-	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"net/http"
 	"net/http/httptest"
 	"testing"

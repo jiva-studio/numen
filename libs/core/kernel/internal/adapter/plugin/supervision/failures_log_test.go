@@ -18,6 +18,8 @@ type failureHealth struct{}
 
 func (failureHealth) Set(plugin.HealthItem) {}
 func (failureHealth) Remove(string, string) {}
+func (failureHealth) RemovePlugin(string) {}
+func (failureHealth) RemoveAll() {}
 
 func TestRecordedActivationFailureNotifiesReporter(t *testing.T) {
 	sups := NewSupervisors(func(error) {}, func(string) {})
