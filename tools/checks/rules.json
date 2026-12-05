@@ -686,6 +686,28 @@
       "target": "note-library"
     },
     {
+      "name": "go/path-escape",
+      "paths": [
+        "libs/**/*.go",
+        "apps/**/*.go",
+        "plugins/**/*.go",
+        "tools/**/*.go",
+        "go.work"
+      ],
+      "tags": [
+        "structure",
+        "go",
+        "core",
+        "library",
+        "plugin",
+        "security",
+        "fast"
+      ],
+      "selftest": "structure/go/path-escape/check_test.go",
+      "runner": "go",
+      "target": "path-escape"
+    },
+    {
       "name": "go/plugin-adapter-layers",
       "paths": [
         "libs/core/kernel/**",

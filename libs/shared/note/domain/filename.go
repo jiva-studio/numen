@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"unicode"
+
+	"github.com/jiva-studio/numen/libs/shared/pathscope"
 )
 
 // ErrInvalidName is a title no note can be given. Nothing is written.
@@ -110,7 +112,7 @@ func CheckPath(path string) error {
 		case strings.ContainsAny(part, `\:*?"<>|`):
 			return fmt.Errorf("%w: %q holds a character no file name may hold", ErrInvalidName, path)
 		case strings.HasSuffix(part, " ") || strings.HasSuffix(part, "."):
-			if part == "." || part == ".." {
+			if pathscope.IsDotElement(part) {
 				continue
 			}
 			return fmt.Errorf("%w: %q ends in a space or a dot", ErrInvalidName, path)
