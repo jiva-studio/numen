@@ -31,7 +31,7 @@ func TestSessionReadsTheNumenToolNamesOfRecordedAgents(t *testing.T) {
 		"claude-code/claude-agent-acp-0.115.0.jsonl": {
 			names: []string{"note_read", "note_read", "note_read", "note_read"}, answers: []string{"allow-once"},
 		},
-		"codex-acp/codex-acp-0.16.0.jsonl": {names: []string{"", ""}, answers: nil},
+		"codex-acp/codex-acp-0.16.0.jsonl": {names: []string{"note_read", "note_read"}, answers: nil},
 		"gemini-cli/gemini-cli-0.72.0.jsonl": {
 			names: []string{"", ""}, answers: []string{"proceed_once"},
 		},
@@ -55,16 +55,12 @@ func TestSessionReadsTheNumenToolNamesOfRecordedAgents(t *testing.T) {
 	}
 }
 
-func TestSessionWarnsOnlyOfTheRecordedAgentWhoseNumenToolNamesAreNotRead(t *testing.T) {
-	warned := map[string]bool{"codex-acp/codex-acp-0.16.0.jsonl": true}
+func TestSessionWritesNoUnreadToolWarningForARecordedAgent(t *testing.T) {
 	for _, file := range listRecordedTurns(t, 5) {
 		t.Run(file, func(t *testing.T) {
 			got := replayRecordedTurn(t, file)
-			if warned[file] && len(got.warnings) != 1 {
-				t.Fatalf("a turn whose numen tool name is not read wrote the warnings %v, want one", got.warnings)
-			}
-			if !warned[file] && len(got.warnings) != 0 {
-				t.Fatalf("a turn whose numen tool names are read wrote the warnings %v, want none", got.warnings)
+			if len(got.warnings) != 0 {
+				t.Fatalf("a recorded turn that calls the numen tool note_read wrote the warnings %v, want none", got.warnings)
 			}
 		})
 	}
