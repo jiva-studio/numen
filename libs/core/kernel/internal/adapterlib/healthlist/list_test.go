@@ -1,4 +1,4 @@
-package pluginhealth_test
+package healthlist_test
 
 import (
 	"context"

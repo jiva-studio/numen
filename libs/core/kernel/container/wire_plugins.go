@@ -18,6 +18,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/license"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/plugindependency"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/healthlist"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginhealth"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginmanifest"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginprocess"
@@ -102,7 +103,7 @@ type pluginViews struct {
 type PluginExecution struct {
 	Runtime   pluginRuntime
 	Watch     PluginWatch
-	Health    *pluginhealth.List
+	Health    *healthlist.List
 	Processes pluginprocess.Processes
 }
 

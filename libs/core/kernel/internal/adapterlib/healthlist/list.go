@@ -1,4 +1,5 @@
-package pluginhealth
+// Package healthlist holds the health items of every plugin in memory, for the adapters that report them and the windows that list them.
+package healthlist
 
 import (
 	"context"

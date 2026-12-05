@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/healthlist"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginhealth"
 )
 
@@ -22,7 +23,7 @@ func (noPlugins) GetPlugin(string) (manifest.DiscoveredPlugin, bool) {
 	return manifest.DiscoveredPlugin{}, false
 }
 
-func newHealthClient(t *testing.T, items *pluginhealth.List, token string) numenv1connect.PluginHealthServiceClient {
+func newHealthClient(t *testing.T, items *healthlist.List, token string) numenv1connect.PluginHealthServiceClient {
 	t.Helper()
 	callers := newCallers().asCallers()
 	callers.Health = HealthUseCases{Report: pluginhealth.NewReport(items, noPlugins{}), Clear: pluginhealth.NewClear(items)}
@@ -35,7 +36,7 @@ func newHealthClient(t *testing.T, items *pluginhealth.List, token string) numen
 
 // A plugin reports and clears items of its own: the token names the plugin, whatever the request says.
 func TestAPluginReportsAndClearsItsOwnItems(t *testing.T) {
-	items := pluginhealth.NewList()
+	items := healthlist.NewList()
 	client := newHealthClient(t, items, "token-a")
 
 	_, err := client.ReportHealth(t.Context(), connect.NewRequest(&v1.ReportHealthRequest{Item: &v1.HealthItem{
@@ -59,7 +60,7 @@ func TestAPluginReportsAndClearsItsOwnItems(t *testing.T) {
 }
 
 func TestAnItemTheCoreRefusesIsAnInvalidArgument(t *testing.T) {
-	client := newHealthClient(t, pluginhealth.NewList(), "token-a")
+	client := newHealthClient(t, healthlist.NewList(), "token-a")
 
 	_, err := client.ReportHealth(t.Context(), connect.NewRequest(&v1.ReportHealthRequest{Item: &v1.HealthItem{
 		Key: "connection", Severity: v1.HealthSeverity_HEALTH_SEVERITY_ERROR, Text: "Choose a connection",
@@ -71,7 +72,7 @@ func TestAnItemTheCoreRefusesIsAnInvalidArgument(t *testing.T) {
 }
 
 func TestAnUnknownTokenReportsNothing(t *testing.T) {
-	items := pluginhealth.NewList()
+	items := healthlist.NewList()
 	client := newHealthClient(t, items, "token-of-nobody")
 
 	_, err := client.ReportHealth(t.Context(), connect.NewRequest(&v1.ReportHealthRequest{Item: &v1.HealthItem{
