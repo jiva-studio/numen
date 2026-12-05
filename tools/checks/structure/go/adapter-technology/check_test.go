@@ -17,7 +17,7 @@ import (
 // Third-party packages count, except the ones that only compute.
 func TestTechnologyImportRule_NamesWhatReachesOutsideTheProcess(t *testing.T) {
 	for path, want := range map[string]bool{
-		"os": true, "os/exec": true, "io/fs": true, "net/http": true, "net": true, "database/sql": true,
+		"os": true, "crypto/rand": true, "os/exec": true, "io/fs": true, "net/http": true, "net": true, "database/sql": true,
 		"golang.org/x/sys/unix": true, "github.com/rjeczalik/notify": true, "modernc.org/sqlite": true,
 		"time": false, "io": false, "context": false, "sync": false, "encoding/json": false, "path/filepath": false,
 		"golang.org/x/sync/errgroup": false, "github.com/jiva-studio/numen/libs/shared/note/domain": false,

@@ -1,10 +1,10 @@
 package engine
 
 import (
-	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"reflect"
 	"slices"
 	"strings"
@@ -30,9 +30,9 @@ var errFieldUnmet = errors.New("was not met when the template was first run, so 
 // ids are the identifiers a request hands out, shared by both passes so that the n-th call gets the same one in each.
 type ids struct{ issued []string }
 
-func (i *ids) get(n int) (string, error) {
+func (i *ids) get(n int, entropy io.Reader) (string, error) {
 	for len(i.issued) <= n {
-		id, err := newUUID()
+		id, err := newUUID(entropy)
 		if err != nil {
 			return "", err
 		}
@@ -72,7 +72,7 @@ func (p *pass) newID() (string, error) {
 		return "", ErrTooSlow
 	}
 	p.called++
-	return p.ids.get(p.called - 1)
+	return p.ids.get(p.called-1, p.data.Entropy)
 }
 
 func (p *pass) registerField(kind, label string, options []string, fallback string) (string, error) {
@@ -278,9 +278,9 @@ func quoteYAML(text string) (string, error) {
 	return strings.TrimSuffix(out.String(), "\n"), nil
 }
 
-func newUUID() (string, error) {
+func newUUID(entropy io.Reader) (string, error) {
 	var raw [16]byte
-	if _, err := rand.Read(raw[:]); err != nil {
+	if _, err := io.ReadFull(entropy, raw[:]); err != nil {
 		return "", fmt.Errorf("make a uuid: %w", err)
 	}
 	raw[6] = raw[6]&0x0f | 0x40

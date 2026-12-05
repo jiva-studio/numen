@@ -81,7 +81,7 @@ func (c *timerClock) StartTimer(d time.Duration) <-chan time.Time {
 
 func createIdentity(t *testing.T, now time.Time) (IdentityRecord, identitylib.State) {
 	t.Helper()
-	deps := identity.NewDeps(&memKeyStore{keys: map[string]string{}}, staticDeviceName{name: "Laptop"}, testsupport.NewClockAt(now)).
+	deps := identity.NewDeps(&memKeyStore{keys: map[string]string{}}, staticDeviceName{name: "Laptop"}, testsupport.NewClockAt(now), testsupport.GetMachineEntropy()).
 		WithChains(&memChainStore{})
 	words, err := identity.NewGenerateRecoveryWords(deps).Execute(t.Context())
 	if err != nil {

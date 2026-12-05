@@ -341,6 +341,7 @@ func opening(t *testing.T, hold *held, notes map[string]string, sync naming.Sync
 		recording{NoteWriters: writers, VaultLocks: writers, order: recorded, hold: hold},
 		noIndex,
 		testsupport.NewClock(),
+		testsupport.NewEntropy(),
 		editor.PagesOf(installation).Writes.AdmitWrite,
 	)
 

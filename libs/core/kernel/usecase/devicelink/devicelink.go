@@ -5,11 +5,11 @@ package devicelink
 
 import (
 	"context"
-	"crypto/rand"
 	"io"
 	"time"
 
 	identitydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/identity"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	identitylib "github.com/jiva-studio/numen/libs/shared/identity"
 )
 
@@ -50,9 +50,9 @@ type Deps struct {
 }
 
 // NewDeps returns the dependencies of the link use cases over the identity record and the links in progress. Keys
-// are drawn from crypto/rand.
-func NewDeps(record IdentityRecord, names DeviceName, clock Clock, links *Links) Deps {
-	return Deps{record: record, names: names, clock: clock, random: rand.Reader, links: links.store}
+// are drawn from random.
+func NewDeps(record IdentityRecord, names DeviceName, clock Clock, random machineport.Entropy, links *Links) Deps {
+	return Deps{record: record, names: names, clock: clock, random: random, links: links.store}
 }
 
 func (d Deps) getHost() linkHost {

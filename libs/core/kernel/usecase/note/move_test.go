@@ -148,7 +148,7 @@ func (c changeFixture) moveOf(p moveParts) note.Move {
 	}
 	return note.NewMove(note.MoveDeps{
 		Readers: p.readers, Writers: p.writers, Links: p.links, Names: p.names,
-		Sources: c.db.Sources(), Index: p.index, Now: testsupport.NewClock(),
+		Sources: c.db.Sources(), Index: p.index, Now: testsupport.NewClock(), Entropy: testsupport.NewEntropy(),
 	})
 }
 

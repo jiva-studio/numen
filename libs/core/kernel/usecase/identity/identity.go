@@ -3,13 +3,13 @@
 package identity
 
 import (
-	"crypto/rand"
 	"encoding/base64"
 	"errors"
 	"io"
 	"time"
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 	identitylib "github.com/jiva-studio/numen/libs/shared/identity"
 )
@@ -43,11 +43,11 @@ type SharedKeys struct {
 	CreateLock CreateGate
 }
 
-// NewDeps constructs the shared identity use case dependencies. Keys are drawn from crypto/rand.
-func NewDeps(keys pluginport.KeyStore, names DeviceName, clock Clock) Deps {
+// NewDeps constructs the shared identity use case dependencies. Keys are drawn from random.
+func NewDeps(keys pluginport.KeyStore, names DeviceName, clock Clock, random machineport.Entropy) Deps {
 	progress := NewProgress()
 	progress.restores.attach(keys)
-	return Deps{records: records{keys: keys, clock: clock}, names: names, random: rand.Reader, progress: progress, createLock: progress.gate}
+	return Deps{records: records{keys: keys, clock: clock}, names: names, random: random, progress: progress, createLock: progress.gate}
 }
 
 // WithCreateLock makes the use cases over one key store create the identity one at a time. Every

@@ -63,7 +63,7 @@ func (f filing) moveApart() tree { return f.newMove(false) }
 func (f filing) newMove(preserved naming.SyncTitleAndFilename) tree {
 	notes := note.NewMove(note.MoveDeps{
 		Readers: f.readers, Writers: vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()},
-		Links: f.db.NoteQueries(), Names: f.db.NoteQueries(), Sources: f.db.Sources(), Index: f.index, Now: testsupport.NewClock(),
+		Links: f.db.NoteQueries(), Names: f.db.NoteQueries(), Sources: f.db.Sources(), Index: f.index, Now: testsupport.NewClock(), Entropy: testsupport.NewEntropy(),
 		Sync: func() naming.SyncTitleAndFilename { return preserved },
 		Drawing: func(_ context.Context, _ domain.Vault, went domain.Move) error {
 			*f.went = append(*f.went, went)

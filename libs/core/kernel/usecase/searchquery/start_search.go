@@ -2,7 +2,6 @@ package searchquery
 
 import (
 	"context"
-	"crypto/rand"
 	"errors"
 	"strings"
 	"sync"
@@ -48,7 +47,7 @@ func (u *StartSearch) Execute(ctx context.Context, start searchrun.Start) (searc
 		return "", searchrun.ErrTooManySearches
 	}
 	now := u.kept.Parts().Clock.Now()
-	id, err := ulid.NewGenerator(rand.Reader).NewID(now)
+	id, err := ulid.NewGenerator(u.kept.Parts().Entropy).NewID(now)
 	if err != nil {
 		return "", err
 	}

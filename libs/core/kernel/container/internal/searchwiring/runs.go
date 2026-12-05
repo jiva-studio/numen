@@ -22,7 +22,7 @@ func NewSearchRuns(
 		Cancels:     searchcancel.NewSearches(clock),
 		Tasks:       tasks,
 		Clock:       clock,
-		CreateTimer: clock.StartTimer,
+		Entropy:     vaultwiring.GetEntropy(),
 		Policy:      searchrundomain.DefaultPolicy(),
 		Slots:       searchslot.New(searchrundomain.DefaultPolicy().MaxRunning),
 		Generations: generations,

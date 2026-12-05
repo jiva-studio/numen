@@ -60,7 +60,7 @@ func TestRemoveTargetLinksRemovesEveryRecordToTheTargetInOneWrite(t *testing.T) 
 	c := openChangeFixture(t, map[string]string{"Heat.md": heatWithEntropyLinks})
 	writes := 0
 	linking := note.NewEditLinks(
-		vaultreader.Readers{}, countingWriters{VaultWriters: vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, writes: &writes}, c.index, testsupport.NewClock())
+		vaultreader.Readers{}, countingWriters{VaultWriters: vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, writes: &writes}, c.index, testsupport.NewClock(), testsupport.NewEntropy())
 
 	stat, err := linking.RemoveTargetLinks(t.Context(), c.vault, "Heat.md", getEntropyAddress(), "", domain.FileStat{})
 	if err != nil {
