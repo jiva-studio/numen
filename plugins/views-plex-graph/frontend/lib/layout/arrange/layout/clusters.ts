@@ -55,7 +55,13 @@ const SIDES: readonly Direction[] = ['left', 'right', 'up', 'down']
 
 const getLeanRank = (relation: PlexRelation): number => {
   const { lean } = RELATIONS[relation]
-  return lean === 'up' ? 0 : lean === null ? 1 : 2
+  if (lean === 'up') return 0
+  return lean === null ? 1 : 2
+}
+
+const compareScores = (first: Score, second: Score): number => {
+  if (isBetter(first, second)) return -1
+  return isBetter(second, first) ? 1 : 0
 }
 
 /** The blocks of one side: its one block, and for a side of two blocks also its two halves. */
@@ -119,17 +125,13 @@ function getSideSpan(block: Block, columns: number, standing: Facing, grid: Grid
   const edgeBelow = grid.reach.bottom - grid.lineGap
   const edgeAbove = grid.reach.top - grid.lineGap
   const focusRow = block.cell.height / 2
-  const [minY, maxY] =
-    block.half === 'up'
-      ? [focusRow - height, focusRow]
-      : block.half === 'down'
-        ? [focusRow + grid.lineGap, focusRow + grid.lineGap + height]
-        : standing === 'up'
-          ? [edgeBelow - height, edgeBelow]
-          : standing === 'down'
-            ? [-edgeAbove, -edgeAbove + height]
-            : [-height / 2, height / 2]
-  return { width, minY, maxY }
+  if (block.half === 'up') return { width, minY: focusRow - height, maxY: focusRow }
+  if (block.half === 'down') {
+    return { width, minY: focusRow + grid.lineGap, maxY: focusRow + grid.lineGap + height }
+  }
+  if (standing === 'up') return { width, minY: edgeBelow - height, maxY: edgeBelow }
+  if (standing === 'down') return { width, minY: -edgeAbove, maxY: -edgeAbove + height }
+  return { width, minY: -height / 2, maxY: height / 2 }
 }
 
 function getNearX({ minY, maxY }: Span, acrossShapes: readonly BlockShape[], grid: Grid): number {
@@ -281,9 +283,7 @@ function planBlocks(
   const acrossChoices = across.map((block) =>
     listColumnCounts(block, grid)
       .map((columns) => chooseAcross(block, columns, grid))
-      .sort((first, second) =>
-        isBetter(first.score, second.score) ? -1 : isBetter(second.score, first.score) ? 1 : 0,
-      ),
+      .sort((first, second) => compareScores(first.score, second.score)),
   )
   let best: { across: AcrossChoice[]; sides: SideChoice[]; score: Score } | undefined
   // Of two layouts that score the same, the one with fewer columns in the first block over or under the focus wins, then in the next.
