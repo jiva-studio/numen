@@ -131,27 +131,3 @@ func TestEvaluateEnvelopeRequiresProviderValidationAfterCustomDeclarationChanges
 		t.Fatalf("EvaluateEnvelope() = %+v, want unverified provider activation", eval)
 	}
 }
-
-func TestEnvelopeEncodeDecodeRoundTrip(t *testing.T) {
-	t.Parallel()
-	env := license.Envelope{
-		Key:                "CREEM-1234-814A",
-		KeyHint:            license.GetKeyHint("CREEM-1234-814A"),
-		Provider:           "creem",
-		InstanceID:         "li_42",
-		InstanceName:       "workstation",
-		MachineFingerprint: "fp-1",
-		Status:             license.StatusActive,
-	}
-	encoded, err := license.EncodeEnvelope(env)
-	if err != nil {
-		t.Fatalf("EncodeEnvelope() error = %v", err)
-	}
-	decoded, err := license.DecodeEnvelope(encoded)
-	if err != nil {
-		t.Fatalf("DecodeEnvelope() error = %v", err)
-	}
-	if decoded != env {
-		t.Fatalf("DecodeEnvelope() = %+v, want %+v", decoded, env)
-	}
-}

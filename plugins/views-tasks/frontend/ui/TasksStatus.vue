@@ -4,8 +4,8 @@
  * batch, and Idle, how many tasks are done of how many. A failed task tints the chip and changes no text. The list of the tasks
  * opens from it.
  */
-import { computed, ref, useTemplateRef, watch } from 'vue'
-import { Tooltip, isPageMove, useMenuDismissal, useTooltip } from '@numen/ui'
+import { computed, ref, watch } from 'vue'
+import { Popover } from '@numen/ui'
 import type { BackgroundTask } from '@numen/plugin-sdk'
 import { summarizeBatch, summarizeTasks } from '../lib/summary'
 import { type ChipState } from '../model/chipDisplay'
@@ -28,11 +28,6 @@ const emit = defineEmits<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
-const isOpen = ref(false)
-const tip = useTooltip()
-const root = useTemplateRef<HTMLElement>('root')
-const dismissal = useMenuDismissal(root, onClose, isPageMove)
-
 const summary = computed(() => summarizeTasks(props.tasks))
 // The tasks of one busy period: the ids are forgotten when the window is idle again.
 const knownIds = ref<ReadonlySet<string>>(new Set())
@@ -62,7 +57,6 @@ const RING_LENGTH = 2 * Math.PI * RING_RADIUS
 const ringOffset = computed(() => RING_LENGTH * (1 - chip.value.fraction))
 
 /* --------------------------------- Hooks ---------------------------------- */
-watch(isOpen, (open) => (open ? dismissal.listen() : dismissal.release()))
 watch(
   () => props.tasks,
   (tasks) => {
@@ -74,37 +68,19 @@ watch(
   },
   { immediate: true },
 )
-
-/* -------------------------------- Handlers -------------------------------- */
-function onToggle() {
-  isOpen.value = !isOpen.value
-}
-
-function onClose() {
-  isOpen.value = false
-}
 </script>
 
 <template>
-  <div
-    ref="root"
+  <Popover
     class="tasks-status"
     :class="{ 'tasks-status--active': chip.isActive }"
     data-tasks-status
+    trigger-class="tasks-status__trigger"
+    :tone="hasFailed ? 'alarm' : 'neutral'"
+    :title="words.title"
+    :label="label"
   >
-    <button
-      type="button"
-      tabindex="-1"
-      class="tasks-status__trigger"
-      :class="{ 'tasks-status__trigger--failed': hasFailed }"
-      :aria-label="label"
-      :aria-describedby="tip.describedBy.value"
-      :aria-expanded="isOpen"
-      aria-haspopup="dialog"
-      @mouseenter="tip.open"
-      @mouseleave="tip.close"
-      @click="onToggle"
-    >
+    <template #trigger>
       <svg
         class="tasks-status__ring"
         :width="RING_SIZE"
@@ -132,22 +108,16 @@ function onClose() {
       </svg>
 
       <span class="tasks-status__summary">{{ summaryText }}</span>
-    </button>
-    <Teleport to="body">
-      <Tooltip v-if="tip.at.value && !isOpen" :id="tip.id" :at="tip.at.value">
-        {{ label }}
-      </Tooltip>
-    </Teleport>
-
-    <div v-if="isOpen" class="tasks-status__popover-container">
+    </template>
+    <template #default="{ close }">
       <TaskPopover
         :tasks="tasks"
-        @close="onClose"
+        @close="close"
         @cancel="(id) => emit('cancel', id)"
         @retry="(id) => emit('retry', id)"
         @dismiss="(id) => emit('dismiss', id)"
         @run-action="(id) => emit('run-action', id)"
       />
-    </div>
-  </div>
+    </template>
+  </Popover>
 </template>

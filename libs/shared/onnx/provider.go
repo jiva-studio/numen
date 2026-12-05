@@ -3,6 +3,7 @@ package onnx
 import (
 	"fmt"
 	"runtime"
+	"slices"
 	"strings"
 )
 
@@ -31,24 +32,46 @@ const (
 	ProviderROCm Provider = "rocm"
 )
 
-// ParseProvider converts a string into a valid Provider.
-func ParseProvider(name string) (Provider, error) {
-	switch strings.ToLower(strings.TrimSpace(name)) {
-	case "", "auto":
-		return ProviderAuto, nil
-	case "cpu":
-		return ProviderCPU, nil
-	case "coreml", "core-ml":
-		return ProviderCoreML, nil
-	case "cuda":
-		return ProviderCUDA, nil
-	case "directml", "direct-ml", "dml":
-		return ProviderDirectML, nil
-	case "rocm":
-		return ProviderROCm, nil
-	default:
-		return ProviderCPU, fmt.Errorf("unknown execution provider %q, expected one of: auto, cpu, coreml, cuda, directml, rocm", name)
+type providerEntry struct {
+	provider Provider
+	aliases  []string
+	title    string
+}
+
+func listProviderEntries() []providerEntry {
+	return []providerEntry{
+		{ProviderAuto, []string{"", "auto"}, "Auto"},
+		{ProviderCPU, []string{"cpu"}, "CPU"},
+		{ProviderCoreML, []string{"coreml", "core-ml"}, "Core ML"},
+		{ProviderCUDA, []string{"cuda"}, "CUDA"},
+		{ProviderDirectML, []string{"directml", "direct-ml", "dml"}, "DirectML"},
+		{ProviderROCm, []string{"rocm"}, "ROCm"},
 	}
+}
+
+// ParseProvider converts a string into a valid Provider. An unknown name returns ProviderCPU and an
+// error that lists the known names.
+func ParseProvider(name string) (Provider, error) {
+	clean := strings.ToLower(strings.TrimSpace(name))
+	var known []string
+	for _, entry := range listProviderEntries() {
+		if slices.Contains(entry.aliases, clean) {
+			return entry.provider, nil
+		}
+		known = append(known, string(entry.provider))
+	}
+	return ProviderCPU, fmt.Errorf("unknown execution provider %q, expected one of: %s", name, strings.Join(known, ", "))
+}
+
+// GetProviderTitle returns the text that names a provider to a person: "CPU" for ProviderCPU, "Core ML"
+// for ProviderCoreML. A provider it does not know is returned as it is.
+func GetProviderTitle(provider Provider) string {
+	for _, entry := range listProviderEntries() {
+		if entry.provider == provider {
+			return entry.title
+		}
+	}
+	return string(provider)
 }
 
 // ComputeUnits names the hardware CoreML may place a model on.

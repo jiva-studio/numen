@@ -329,8 +329,8 @@ describe('PluginDetail', () => {
 
     const panel = wrapper.get('[role="tabpanel"]')
     expect(panel.findAll('img').map((one) => one.attributes('src'))).toStrictEqual([
-      '/plugin/md.numen.tools.sync/screenshots/sync-light.webp',
-      '/plugin/md.numen.tools.sync/screenshots/sync-dark.webp',
+      '/plugin-pictures/md.numen.tools.sync/screenshots/sync-light.webp',
+      '/plugin-pictures/md.numen.tools.sync/screenshots/sync-dark.webp',
     ])
     expect(panel.text()).not.toContain('<picture>')
   })

@@ -47,7 +47,7 @@ describe('the index stats indicator', () => {
     expect(document.body.querySelector('[role="tooltip"]')?.textContent?.trim()).toBe(
       '12,480 vectors, indexing',
     )
-    expect(trigger.classes()).toStrictEqual(['index-stats__trigger'])
+    expect(trigger.attributes('data-tone')).toBe('neutral')
     expect(wrapper.find('.index-stats__icon').classes()).toStrictEqual(['index-stats__icon'])
     wrapper.unmount()
   })

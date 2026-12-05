@@ -104,8 +104,6 @@ export const InTheWindow: Story = {
   }),
   play: async ({ canvasElement }) => {
     await userEvent.click(getChip(canvasElement))
-    await waitFor(() =>
-      expect(canvasElement.querySelector('.tasks-status__popover-container')).not.toBeNull(),
-    )
+    await waitFor(() => expect(canvasElement.querySelector('[role="dialog"]')).not.toBeNull())
   },
 }

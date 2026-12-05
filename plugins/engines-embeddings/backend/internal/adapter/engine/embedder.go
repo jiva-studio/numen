@@ -72,8 +72,12 @@ func openModel(ctx context.Context, library *onnx.Library, identity model.ModelI
 		return nil, err
 	}
 	engine := opened.Engine
+	chosen, err := getProvider(cfg)
+	if err != nil {
+		return nil, err
+	}
 	options, provider, err := library.NewSessionOptions(engine, onnx.SessionSettings{
-		Provider:     getProvider(cfg),
+		Provider:     chosen,
 		Threads:      getThreads(cfg),
 		ComputeUnits: onnx.ComputeUnitsDefault,
 		CacheRoot:    cacheRoot,

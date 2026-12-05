@@ -2,31 +2,18 @@ package engine
 
 import (
 	"runtime"
-	"strings"
 
 	"github.com/jiva-studio/numen/libs/shared/onnx"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/model"
 )
 
-func getProvider(m model.LocalModel) onnx.Provider {
+func getProvider(m model.LocalModel) (onnx.Provider, error) {
 	// A model that names no provider runs on the one the host chose, which is auto when it chose none.
 	name := m.Provider
 	if name == "" {
 		name = string(onnx.GetProvider(""))
 	}
-	switch strings.ToLower(strings.TrimSpace(name)) {
-	case "cpu":
-		return onnx.ProviderCPU
-	case "coreml", "core-ml":
-		return onnx.ProviderCoreML
-	case "cuda":
-		return onnx.ProviderCUDA
-	case "directml", "direct-ml", "dml":
-		return onnx.ProviderDirectML
-	case "rocm":
-		return onnx.ProviderROCm
-	}
-	return onnx.ProviderAuto
+	return onnx.ParseProvider(name)
 }
 
 func getThreads(m model.LocalModel) int {

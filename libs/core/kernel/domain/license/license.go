@@ -1,9 +1,8 @@
-// Package license holds what a license declared by one or more plugins is, how its stored envelope
-// in the key store is decoded and encoded, and how its status is evaluated at an instant in time.
+// Package license holds what a license declared by one or more plugins is, what its stored envelope holds,
+// and how its status is evaluated at an instant in time.
 package license
 
 import (
-	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -133,19 +132,6 @@ type Envelope struct {
 	LastSeenAt         string
 }
 
-const (
-	envelopeFieldKey                = "key"
-	envelopeFieldKeyHint            = "keyHint"
-	envelopeFieldProvider           = "provider"
-	envelopeFieldInstanceID         = "instanceId"
-	envelopeFieldInstanceName       = "instanceName"
-	envelopeFieldMachineFingerprint = "machineFingerprint"
-	envelopeFieldStatus             = "status"
-	envelopeFieldExpiresAt          = "expiresAt"
-	envelopeFieldVerifiedAt         = "verifiedAt"
-	envelopeFieldLastSeenAt         = "lastSeenAt"
-)
-
 // Evaluation is the result of evaluating a stored Envelope on this machine at an instant in time.
 type Evaluation struct {
 	Status          Status
@@ -181,53 +167,6 @@ func GetKeyHint(key string) string {
 		return "••••"
 	}
 	return "••••-" + string(runes[len(runes)-hintVisibleRunes:])
-}
-
-// EncodeEnvelope serializes an Envelope as JSON for the key store.
-func EncodeEnvelope(env Envelope) (string, error) {
-	fields := map[string]string{
-		envelopeFieldKey:                env.Key,
-		envelopeFieldKeyHint:            env.KeyHint,
-		envelopeFieldProvider:           env.Provider,
-		envelopeFieldMachineFingerprint: env.MachineFingerprint,
-		envelopeFieldStatus:             string(env.Status),
-	}
-	setIfNotEmpty(fields, envelopeFieldInstanceID, env.InstanceID)
-	setIfNotEmpty(fields, envelopeFieldInstanceName, env.InstanceName)
-	setIfNotEmpty(fields, envelopeFieldExpiresAt, env.ExpiresAt)
-	setIfNotEmpty(fields, envelopeFieldVerifiedAt, env.VerifiedAt)
-	setIfNotEmpty(fields, envelopeFieldLastSeenAt, env.LastSeenAt)
-	raw, err := json.Marshal(fields)
-	if err != nil {
-		return "", err
-	}
-	return string(raw), nil
-}
-
-func setIfNotEmpty(fields map[string]string, key, val string) {
-	if val != "" {
-		fields[key] = val
-	}
-}
-
-// DecodeEnvelope parses a JSON Envelope from the key store.
-func DecodeEnvelope(raw string) (Envelope, error) {
-	var fields map[string]string
-	if err := json.Unmarshal([]byte(raw), &fields); err != nil {
-		return Envelope{}, err
-	}
-	return Envelope{
-		Key:                fields[envelopeFieldKey],
-		KeyHint:            fields[envelopeFieldKeyHint],
-		Provider:           fields[envelopeFieldProvider],
-		InstanceID:         fields[envelopeFieldInstanceID],
-		InstanceName:       fields[envelopeFieldInstanceName],
-		MachineFingerprint: fields[envelopeFieldMachineFingerprint],
-		Status:             Status(fields[envelopeFieldStatus]),
-		ExpiresAt:          fields[envelopeFieldExpiresAt],
-		VerifiedAt:         fields[envelopeFieldVerifiedAt],
-		LastSeenAt:         fields[envelopeFieldLastSeenAt],
-	}, nil
 }
 
 // FormatTime formats an instant in UTC RFC 3339 format.

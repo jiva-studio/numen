@@ -153,7 +153,7 @@ func newEndorseEnv() *endorseEnv {
 	shares := &stubShares{}
 	revs := &stubRevisions{}
 	format := &stubFormat{}
-	deps := Deps{Identity: id, Shares: shares, Revisions: revs, Format: format, Metas: syncformat.New(), Random: rand.Reader}
+	deps := Deps{Identity: id, Bodies: syncformat.NewCatalogBodies(), Shares: shares, Revisions: revs, Format: format, Metas: syncformat.New(), Random: rand.Reader}
 	target := vault{remote: remote, keys: []vaultlink.VaultKey{{Epoch: 3, Key: bytes.Repeat([]byte{0x03}, 32)}}, roots: nil}
 
 	return &endorseEnv{
