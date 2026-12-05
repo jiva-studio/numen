@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
  * The one modal of the interface, for every window and plugin: a dimmed backdrop and a panel in its middle with
- * a title, a hint, the body and a row of buttons at the right. The panel is `sm` (22rem), `md` (28rem) or `lg`
- * (36rem) wide and as high as its content. It covers the area the window gave with `provideDialogHost` (the content
- * between the title bar and the status bar) and the whole window where none was given. Escape and a press on the backdrop emit `cancel`, Tab stays inside
+ * a head band with the title, a hint and a close button, the body, and a band with a row of buttons at the right.
+ * The panel is `sm` (22rem), `md` (28rem), `lg` (36rem) or `xl` (46rem) wide and as high as its content. It covers the area the window gave with `provideDialogHost` (the content
+ * between the title bar and the status bar) and the whole window where none was given. Escape, the close button and a press on the backdrop emit `cancel`, Tab stays inside
  * the panel, the first control takes the focus when the panel opens and each time `step` changes, and the focus
  * returns to the control that had it before.
  */

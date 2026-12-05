@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { formatErrorMessage, type LegalDocument } from '@numen/plugin-sdk'
 /**
- * The card of the subscription of the identity on the page "Identity and licenses", an island card with
- * the plans that buy one on a click when there is no subscription, and the
+ * The card of the subscription of the identity on the page "Identity and licenses", an island card that, when
+ * there has never been a subscription, says what Numen Sync does and opens the dialog of the plans or the dialog of
+ * the license key from its two links; the plans that buy one on a click when a subscription ended; and the
  * rows of the plan, the end of the paid period and the space used with the actions to change or manage
  * it in the menu "..." when there is. "Change plan" opens the plans, and a plan chosen there is changed to only
  * after the person confirms the switch. While a payment is awaited, a layer over the rows keeps them in place, says so and offers to
@@ -15,6 +16,9 @@ import { getOfferLine, type PlanOffer } from '../lib/subscriptionView'
 import { useSubscription } from '../model/subscription'
 import { WORDS as words } from '../words'
 import AccountMenu from './AccountMenu.vue'
+import BuyPlanDialog from './BuyPlanDialog.vue'
+import LinkKeyDialog from './LinkKeyDialog.vue'
+import SubscribeStart from './SubscribeStart.vue'
 import ChangePlanDialog from './ChangePlanDialog.vue'
 import EmptyBlock from './EmptyBlock.vue'
 import DeleteCloudDataDialog from './DeleteCloudDataDialog.vue'
@@ -50,6 +54,16 @@ const canChangeAccount = computed(
 const isConfirmingDelete = ref(false)
 const isChoosingChange = ref(false)
 const isConfirmingUnlink = ref(false)
+const isChoosingPlan = ref(false)
+const isLinkingKey = ref(false)
+
+/** No subscription yet: the card shows what Numen Sync does and the two links in place of the plans and the key field. */
+const isStart = computed(
+  () =>
+    status.value === 'ready' &&
+    session.account.phase.value === 'none' &&
+    (buyOffers.value.length > 0 || canLinkKey.value),
+)
 
 /** The plan chosen in "Change plan" that waits for the person to confirm the switch. */
 const pendingOffer = ref<PlanOffer | undefined>(undefined)
@@ -73,7 +87,21 @@ watch(
 
 /* -------------------------------- Handlers -------------------------------- */
 function onBuy(offer: PlanOffer): void {
+  isChoosingPlan.value = false
   startPurchase(offer.id).catch(onFailure)
+}
+
+async function onLinkKeyInDialog(): Promise<void> {
+  try {
+    await submitKey()
+    if (keyProblem.value === '') isLinkingKey.value = false
+  } catch (failure: unknown) {
+    onFailure(failure)
+  }
+}
+
+function onOpenKeyDocs(): void {
+  openPage(words.keyDocsUrl).catch(onFailure)
 }
 
 function onChoosePlan(offer: PlanOffer): void {
@@ -185,6 +213,13 @@ function onFailure(failure: unknown): void {
         :title="words.noIdentity"
         :text="view.text"
       />
+      <SubscribeStart
+        v-else-if="isStart"
+        :can-choose-plan="buyOffers.length > 0"
+        :can-link-key="canLinkKey"
+        @choose-plan="isChoosingPlan = true"
+        @link-key="isLinkingKey = true"
+      />
       <p v-else-if="view.text !== ''" class="subscription__text">{{ view.text }}</p>
       <p v-if="status === 'ready' && billing.role === 'member'" class="subscription__text">
         {{ words.paidByBuyer }}
@@ -223,12 +258,12 @@ function onFailure(failure: unknown): void {
         </div>
       </div>
       <PlanPicker
-        v-if="buyOffers.length > 0"
+        v-if="buyOffers.length > 0 && !isStart"
         :offers="buyOffers"
         :saving="saving"
         @choose="onBuy"
       />
-      <form v-if="canLinkKey" class="subscription__key" @submit.prevent="onLinkKey">
+      <form v-if="canLinkKey && !isStart" class="subscription__key" @submit.prevent="onLinkKey">
         <div class="sync-field">
           <label class="sync-field__label" for="subscription-key">{{ words.haveKey }}</label>
           <div class="sync-field__line">
@@ -287,6 +322,22 @@ function onFailure(failure: unknown): void {
       v-if="isConfirmingUnlink"
       @confirm="onConfirmUnlink"
       @cancel="isConfirmingUnlink = false"
+    />
+    <BuyPlanDialog
+      v-if="isChoosingPlan && buyOffers.length > 0"
+      :offers="buyOffers"
+      :saving="saving"
+      @choose="onBuy"
+      @cancel="isChoosingPlan = false"
+    />
+    <LinkKeyDialog
+      v-if="isLinkingKey && canLinkKey"
+      v-model="typedKey"
+      :problem="keyProblem"
+      :is-linking="isLinking"
+      @link="onLinkKeyInDialog"
+      @open-docs="onOpenKeyDocs"
+      @cancel="isLinkingKey = false"
     />
     <ChangePlanDialog
       v-if="isChoosingChange && canChange"
