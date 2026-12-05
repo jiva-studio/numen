@@ -6,7 +6,8 @@ import (
 
 	contract "github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
-	"github.com/jiva-studio/numen/plugins/agents-acp/backend/domain/acp"
+	"github.com/jiva-studio/numen/plugins/agents-acp/backend/acp"
+	"github.com/jiva-studio/numen/plugins/agents-acp/backend/internal/adapter/toolarguments"
 )
 
 func TestSendErrorFormattingAndUnwrap(t *testing.T) {
@@ -24,7 +25,7 @@ func TestTurnIsAllowed(t *testing.T) {
 	listed := map[string]*tools.ToolInfo{
 		"note_read": {Name: "note_read"},
 	}
-	tr := newTurn(listed, func(*contract.TaskFrame) error { return nil })
+	tr := newTurn(listed, toolarguments.Codec{}, func(*contract.TaskFrame) error { return nil })
 	if !tr.IsAllowed("note_read") {
 		t.Fatal("IsAllowed(note_read) = false, want true")
 	}
@@ -35,7 +36,7 @@ func TestTurnIsAllowed(t *testing.T) {
 
 func TestTurnHandleUpdateChunksThoughtsAndPlan(t *testing.T) {
 	var frames []*contract.TaskFrame
-	tr := newTurn(nil, func(frame *contract.TaskFrame) error {
+	tr := newTurn(nil, toolarguments.Codec{}, func(frame *contract.TaskFrame) error {
 		frames = append(frames, frame)
 		return nil
 	})
@@ -141,7 +142,7 @@ func TestTurnHandleUpdateToolLifecycle(t *testing.T) {
 		"note_write": {Name: "note_write", Title: "", Effect: tools.ReadWrite},
 	}
 	var frames []*contract.TaskFrame
-	tr := newTurn(listed, func(frame *contract.TaskFrame) error {
+	tr := newTurn(listed, toolarguments.Codec{}, func(frame *contract.TaskFrame) error {
 		frames = append(frames, frame)
 		return nil
 	})
@@ -251,7 +252,7 @@ func TestTurnHandleUpdateToolLifecycle(t *testing.T) {
 
 func TestTurnSendErrorPropagates(t *testing.T) {
 	wantErr := errors.New("broken pipe")
-	tr := newTurn(nil, func(*contract.TaskFrame) error { return wantErr })
+	tr := newTurn(nil, toolarguments.Codec{}, func(*contract.TaskFrame) error { return wantErr })
 
 	err := tr.HandleUpdate(acp.Update{Tool: &acp.ToolUpdate{ID: "c1"}})
 	failed, ok := errors.AsType[*sendError](err)
