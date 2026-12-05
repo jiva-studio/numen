@@ -1,6 +1,7 @@
 /**
  * The dialog of a new device that joins an account, : it opens the camera for the QR code of the
- * other device, shows a field for a pasted link without a camera or on request, and walks through the waiting and the end.
+ * other device, says so when the machine has no camera, shows a field for a pasted link on request, and walks
+ * through the waiting and the end.
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
@@ -59,6 +60,7 @@ const joiner = (overrides: Parameters<typeof createInfo>[0] = {}) =>
   createInfo({ role: 'joiner', mode: 'scan', accountFingerprint: '', ...overrides })
 
 const submitText = async (canvas: ReturnType<typeof within>, text: string) => {
+  await userEvent.click(await canvas.findByRole('button', { name: 'Paste link' }))
   await userEvent.click(await canvas.findByRole('textbox', { name: 'Link from the other device' }))
   await userEvent.paste(text)
   await userEvent.click(canvas.getByRole('button', { name: 'Use link' }))
@@ -97,10 +99,13 @@ export const CameraReady: Story = {
   },
 }
 
-/** No camera on the machine: the field for the link text is asked for. */
+/** No camera on the machine: the dialog says so and shows the field only when the person chooses to paste. */
 export const NoCamera: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement.ownerDocument.body)
+    await expect(await canvas.findByText('No camera found.')).toBeVisible()
+    await expect(canvas.queryByRole('textbox')).toBeNull()
+    await userEvent.click(canvas.getByRole('button', { name: 'Paste link' }))
     await expect(
       await canvas.findByText('Paste the link shown on your other device.'),
     ).toBeVisible()
@@ -108,7 +113,7 @@ export const NoCamera: Story = {
   },
 }
 
-/** The person did not allow the camera: the same hint and the field. */
+/** The person did not allow the camera: the frame of the camera says so and no field shows. */
 export const CameraDenied: Story = {
   args: {
     findCamera: () => Promise.resolve(true),
@@ -116,9 +121,8 @@ export const CameraDenied: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement.ownerDocument.body)
-    await expect(
-      await canvas.findByText('Paste the link shown on your other device.'),
-    ).toBeVisible()
+    await expect(await canvas.findByText('The camera is not allowed.')).toBeVisible()
+    await expect(canvas.queryByRole('textbox')).toBeNull()
   },
 }
 

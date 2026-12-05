@@ -145,7 +145,6 @@ function onLoadLinkedIdentity(): void {
         :state="join.state.value"
         @change="join.setText"
         @scanned="join.scan"
-        @unavailable="join.setUnavailable"
         @extra="join.pressExtra"
         @submit="join.submit"
         @decline="join.decline"
@@ -198,7 +197,6 @@ function onLoadLinkedIdentity(): void {
       :problem="call.problem.value"
       :is-busy="call.isBusy.value"
       @scanned="scanning.scan"
-      @unavailable="actions.startRestore('restore-typed')"
       @cancel="actions.cancel"
     />
 
