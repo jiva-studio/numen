@@ -30,9 +30,10 @@ const batchSize = 16
 // and reports each as a task and as a timed text version that grows as the transcript is written.
 type Transcriber struct {
 	files         Files
-	queue         host.Queue
 	report        func(what string, err error)
-	runs          RunSet
+	runs          Runs
+	closing       Closing
+	tasks         Tasks
 	transcription *transcription
 }
 
@@ -51,15 +52,15 @@ type Host struct {
 // failures of the background work.
 func NewTranscriber(h Host, engines Engines, report func(what string, err error)) *Transcriber {
 	return &Transcriber{
-		files: h.Files, queue: h.Queue, report: report, runs: h.Runs,
-		transcription: &transcription{getFolder: h.GetFolder, getTexts: h.GetTexts, queue: h.Queue, engines: engines, format: h.Format, report: report, runs: h.Runs},
+		files: h.Files, report: report, runs: h.Runs.Runs, closing: h.Runs.Closing, tasks: h.Runs.Tasks,
+		transcription: &transcription{getFolder: h.GetFolder, getTexts: h.GetTexts, queue: h.Queue, engines: engines, format: h.Format, report: report, tasks: h.Runs.Tasks},
 	}
 }
 
 // Close stops every transcription and waits for them. A transcription requested after Close is not
 // started.
 func (t *Transcriber) Close() {
-	t.runs.Shutdown.Close()
+	t.closing.Close()
 }
 
 func getTaskID(vault domain.VaultID, path string) string {
@@ -95,16 +96,16 @@ func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path stri
 	if err != nil {
 		return false, err
 	}
-	key, isClaimed := t.runs.Runs.Claim(claimed, path)
+	key, isClaimed := t.runs.Claim(claimed, path)
 	if !isClaimed {
-		if t.runs.Runs.IsClosed() {
+		if t.closing.IsClosed() {
 			return false, errClosed
 		}
 		return false, nil
 	}
 	taskID := getTaskID(claimed, path)
-	clearMark := t.runs.Marks.MarkBackground(taskID, !isUserStarted)
-	if err := t.reportStart(ctx, claimed, path); err != nil {
+	clearMark := t.tasks.MarkBackground(taskID, !isUserStarted)
+	if err := t.transcription.reportStart(ctx, claimed, path); err != nil {
 		clearMark()
 		t.clearRunning(key)
 		return false, err
@@ -123,28 +124,28 @@ func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path stri
 }
 
 func (t *Transcriber) runTranscription(ctx context.Context, key string, vault domain.VaultID, path string, read readRecording) error {
-	defer t.runs.Runs.EndRun()
-	release := sync.OnceFunc(func() { t.runs.Runs.Release(key) })
+	defer t.runs.EndRun()
+	release := sync.OnceFunc(func() { t.runs.Release(key) })
 	defer release()
-	ctx, cancel := t.runs.Shutdown.CancelOnClose(ctx)
+	ctx, cancel := t.closing.CancelOnClose(ctx)
 	defer cancel()
 
-	if err := t.reportStart(ctx, vault, path); err != nil {
+	if err := t.transcription.reportStart(ctx, vault, path); err != nil {
 		return err
 	}
 	return t.transcription.transcribe(ctx, vault, path, read, release)
 }
 
-func (t *Transcriber) reportStart(ctx context.Context, vault domain.VaultID, path string) error {
+func (t *transcription) reportStart(ctx context.Context, vault domain.VaultID, path string) error {
 	return t.queue.ReportTask(ctx, host.Task{
-		ID: getTaskID(vault, path), Title: taskTranscribing, Detail: path, IsUserStarted: !t.runs.Marks.IsBackground(getTaskID(vault, path)),
+		ID: getTaskID(vault, path), Title: taskTranscribing, Detail: path, IsUserStarted: !t.tasks.IsBackground(getTaskID(vault, path)),
 		// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="indeterminate task progress uses zero counts"
 		CompletedCount: 0, TotalCount: 0, Unit: host.UnitThings, FailureReason: "",
 	})
 }
 
 func (t *Transcriber) isRunning(vault domain.VaultID, path string) bool {
-	return t.runs.Runs.IsRunning(vault, path)
+	return t.runs.IsRunning(vault, path)
 }
 
 func (t *Transcriber) getClaimVault(ctx context.Context, vault domain.VaultID) (domain.VaultID, error) {
@@ -160,6 +161,6 @@ func (t *Transcriber) getClaimVault(ctx context.Context, vault domain.VaultID) (
 }
 
 func (t *Transcriber) clearRunning(key string) {
-	t.runs.Runs.Release(key)
-	t.runs.Runs.EndRun()
+	t.runs.Release(key)
+	t.runs.EndRun()
 }

@@ -90,5 +90,5 @@ func mount(s *server.Server, hosted hostclient.Host, cfg settings.Config) (*feed
 
 func newRunSet() transcribe.RunSet {
 	registry := runs.NewRegistry()
-	return transcribe.RunSet{Runs: registry, Shutdown: registry, Marks: registry, Locks: registry}
+	return transcribe.RunSet{Runs: registry, Closing: registry, Tasks: registry}
 }

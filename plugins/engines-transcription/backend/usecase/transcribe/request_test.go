@@ -880,7 +880,7 @@ func TestRequestAndStartErrorBranches(t *testing.T) {
 
 	// Create while running returns StateRunning even when a whole transcript version exists.
 	s.putTranscript(t, true)
-	key, claimed := s.transcriber.runs.Runs.Claim("Lectures", lecture)
+	key, claimed := s.transcriber.runs.Claim("Lectures", lecture)
 	if !claimed {
 		t.Fatal("expected claim to succeed")
 	}
@@ -962,7 +962,7 @@ func (s *requestFixture) runFailingInBackground(t *testing.T) {
 	case <-time.After(workDeadline):
 		t.Fatalf("no task failed within %v", workDeadline)
 	}
-	s.transcriber.runs.Shutdown.Wait()
+	s.transcriber.closing.Wait()
 	s.model.isBroken = false
 }
 
@@ -979,7 +979,7 @@ func TestBackgroundStartSkipsUnchangedFailedRecording(t *testing.T) {
 	if _, err := s.transcriber.StartInBackground(t.Context(), "", lecture); err != nil {
 		t.Fatal(err)
 	}
-	s.transcriber.runs.Shutdown.Wait()
+	s.transcriber.closing.Wait()
 
 	if opened := s.getOpenedCount(); opened != 0 {
 		t.Errorf("the failed recording was opened %d times, want 0", opened)
@@ -994,7 +994,7 @@ func TestBackgroundStartRetriesChangedFailedRecording(t *testing.T) {
 	if _, err := s.transcriber.StartInBackground(t.Context(), "", lecture); err != nil {
 		t.Fatal(err)
 	}
-	s.transcriber.runs.Shutdown.Wait()
+	s.transcriber.closing.Wait()
 
 	if opened := s.getOpenedCount(); opened != 1 {
 		t.Errorf("the changed recording was opened %d times, want 1", opened)
@@ -1008,7 +1008,7 @@ func TestStartRetriesFailedRecording(t *testing.T) {
 	if _, err := s.transcriber.Start(t.Context(), "", lecture); err != nil {
 		t.Fatal(err)
 	}
-	s.transcriber.runs.Shutdown.Wait()
+	s.transcriber.closing.Wait()
 
 	if _, text := s.readLiveVersionAndText(t); text != "first words\nsecond words\n" {
 		t.Errorf("the retried transcript reads %q", text)

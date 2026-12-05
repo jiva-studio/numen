@@ -30,8 +30,8 @@ func transcribeNow(ctx context.Context, tr *Transcriber, vault domain.VaultID, p
 	if err != nil {
 		return err
 	}
-	key, isClaimed := tr.runs.Runs.Claim(claimed, path)
-	if !isClaimed && tr.runs.Runs.IsClosed() {
+	key, isClaimed := tr.runs.Claim(claimed, path)
+	if !isClaimed && tr.closing.IsClosed() {
 		return fmt.Errorf("%s: %w", path, errClosed)
 	}
 	if !isClaimed {
@@ -600,11 +600,11 @@ func TestTranscriberErrorPathsAndProgressBoundaries(t *testing.T) {
 	errBoom := errors.New("boom")
 
 	// Duplicate claim returns ErrAlreadyTranscribing.
-	key, ok := s.transcriber.runs.Runs.Claim(s.vault.Vault().ID, lecture)
+	key, ok := s.transcriber.runs.Claim(s.vault.Vault().ID, lecture)
 	if !ok {
 		t.Fatal("expected first claim to succeed")
 	}
-	if _, ok2 := s.transcriber.runs.Runs.Claim(s.vault.Vault().ID, lecture); ok2 {
+	if _, ok2 := s.transcriber.runs.Claim(s.vault.Vault().ID, lecture); ok2 {
 		t.Fatal("expected second claim while running to fail")
 	}
 	if err := transcribeNow(ctx, s.transcriber, s.vault.Vault().ID, lecture); !errors.Is(err, ErrAlreadyTranscribing) {
