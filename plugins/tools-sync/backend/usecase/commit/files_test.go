@@ -3,13 +3,10 @@ package commit_test
 import (
 	"bytes"
 	"crypto/rand"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
@@ -279,15 +276,8 @@ func TestCommitRevisions_SendsABigFileInPartsAndForgetsItsUploadOnceCommitted(t 
 	if meta.Hash != stat.Hash || meta.Size != bigSize || revision.GetBlobSize() != outcomes[0].Record.BlobSize || revision.GetBlobSize() <= 64<<20 {
 		t.Errorf("meta = %+v, blob size %d; want the hash and the size of the file and a stored size above 64 MiB", meta, revision.GetBlobSize())
 	}
-	if kept, err := s.c.Host.Store(vaultID).Read(t.Context(), "uploads.json"); err == nil {
-		var state struct {
-			Uploads []transfer.UploadEntry `json:"uploads"`
-		}
-		if err := json.Unmarshal(kept, &state); err != nil || len(state.Uploads) != 0 {
-			t.Errorf("uploads.json holds %d entries (%v) after the commit, want none", len(state.Uploads), err)
-		}
-	} else if !errors.Is(err, host.ErrNotExist) {
-		t.Fatal(err)
+	if uploads, err := s.c.State.ReadUploads(t.Context(), vaultID); err != nil || len(uploads) != 0 {
+		t.Errorf("uploads = %+v, %v after the commit, want none", uploads, err)
 	}
 }
 
@@ -307,15 +297,9 @@ func TestCommitRevisions_KeepsTheUploadOfABigFileWhenTheServerRefusesItsParent(t
 	if outcomes[0].Status != transfer.ParentMismatch || outcomes[0].Head == nil || !bytes.Equal(outcomes[0].Head.ID, first.RevID) {
 		t.Fatalf("outcome = %+v, want ParentMismatch with the first revision as head", outcomes[0])
 	}
-	kept, err := s.c.Host.Store(vaultID).Read(t.Context(), "uploads.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var state struct {
-		Uploads []transfer.UploadEntry `json:"uploads"`
-	}
-	if err := json.Unmarshal(kept, &state); err != nil || len(state.Uploads) != 1 || state.Uploads[0].PartsDone != state.Uploads[0].PartCount {
-		t.Errorf("uploads.json = %s, want the finished upload kept until the pass decides", kept)
+	uploads, err := s.c.State.ReadUploads(t.Context(), vaultID)
+	if err != nil || len(uploads) != 1 || uploads[0].PartsDone != uploads[0].PartCount {
+		t.Errorf("uploads = %+v, %v, want the finished upload kept until the pass decides", uploads, err)
 	}
 }
 
