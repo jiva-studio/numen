@@ -81,3 +81,67 @@ func TestHeadingsAndLinksSkipWhatAFenceContains(t *testing.T) {
 		}
 	}
 }
+
+func isInsideAfter(body string) bool {
+	var f Fence
+	for line := range strings.Lines(body) {
+		f.IsCrossedBy(strings.TrimSuffix(line, "\n"))
+	}
+	return f.IsInside()
+}
+
+// The item's content starts at column 5, so the backticks at column 7 open a fence
+// only while the item is open: a lazy line keeps it, a block start ends it, and the
+// backticks then stand in an indented code block. The kinds follow CommonMark
+// 0.31.2 and agree with cmark 0.31.2.
+func TestALineAfterAListParagraphEndsTheItemOnlyWhenItStartsABlock(t *testing.T) {
+	cases := map[string]bool{
+		"# Heading": false, "###### Heading": false, "#": false,
+		"```\n```": false, "~~~ go\n~~~": false,
+		"> quote": false, "   > quote": false,
+		"***": false, "---": false, "_ _ _": false,
+		"<pre>": false, "<script src=\"a.js\">": false, "<style": false, "<TEXTAREA>": false,
+		"<!-- note -->": false, "<?php": false, "<!DOCTYPE html>": false, "<![CDATA[": false,
+		"<div>": false, "</div>": false, "<div/>": false, "<Table class=\"x\">": false, "<search>": false, "<h6>": false,
+		"- next": false, "* next": false, "+ next": false, "1. next": false, "2. next": false, "3) next": false,
+		"-": false, "1.": false,
+		"continued paragraph": true, "#hashtag": true, "####### seven": true,
+		"<span>": true, "</span>": true, "<source>": true, "<a href=\"x\">": true, "<divx>": true, "<prex>": true,
+		"</pre>": true, "<! no letter": true, "<": true,
+		"    # indented": true, "    ```": true, "    - indented": true,
+		"-not a marker": true, "2.next": true,
+	}
+	for line, want := range cases {
+		t.Run(line, func(t *testing.T) {
+			body := "-    item\n" + line + "\n\n       ```\n"
+			if got := isInsideAfter(body); got != want {
+				t.Errorf("after %q the fence is open: %v, want %v", line, got, want)
+			}
+		})
+	}
+}
+
+// A list item that is ordered from another number than 1, or empty, does not
+// interrupt a paragraph of its own container, so it opens no item there.
+func TestAListItemThatCannotInterruptAParagraphOpensNoItem(t *testing.T) {
+	cases := map[string]bool{
+		"top level, second number":     isInsideAfter("text\n2. item\n\n      ```\n"),
+		"top level, empty":             isInsideAfter("text\n1.\n\n     ```\n"),
+		"inside an item, second":       isInsideAfter("- item\n  2. next\n\n      ```\n"),
+		"inside an item, empty":        isInsideAfter("- item\n  1.\n\n      ```\n"),
+		"inside an item, empty bullet": isInsideAfter("- item\n  *\n\n      ```\n"),
+	}
+	for name, isInside := range cases {
+		if isInside {
+			t.Errorf("%s: the backticks opened a fence of an item that does not exist", name)
+		}
+	}
+}
+
+// A heading indented four columns past the outer item cannot interrupt the inner
+// item's paragraph, so it is a lazy line and the inner item stays open.
+func TestAnIndentedLineAfterANestedListParagraphIsLazy(t *testing.T) {
+	if !isInsideAfter("- 1.    item\n      # not a heading\n\n          ```\n") {
+		t.Error("the inner item closed at a lazy line")
+	}
+}
