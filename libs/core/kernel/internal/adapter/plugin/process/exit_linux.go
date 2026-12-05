@@ -6,7 +6,6 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// waitExit blocks until the child process with the pid has exited and leaves it unreaped.
 func waitExit(pid int) error {
 	var info unix.Siginfo
 	for {

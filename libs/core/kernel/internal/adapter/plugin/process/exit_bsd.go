@@ -9,11 +9,10 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// waitExit blocks until the child process with the pid has exited and leaves it unreaped. darwin has no waitid in
-// golang.org/x/sys/unix, and its waitid returns for a stopped process even with WEXITED (golang/go#19314), so
-// the exit is awaited with kqueue. The kernel answers ESRCH for a process that has begun to exit, before it posts
-// NOTE_EXIT, so no exit is missed.
 func waitExit(pid int) (err error) {
+	// darwin has no waitid in golang.org/x/sys/unix, and its waitid returns for a stopped process even with WEXITED
+	// (golang/go#19314), so the exit is awaited with kqueue. The kernel answers ESRCH for a process that has begun to
+	// exit, before it posts NOTE_EXIT, so no exit is missed.
 	queue, err := unix.Kqueue()
 	if err != nil {
 		return fmt.Errorf("create kqueue: %w", err)
