@@ -10,15 +10,15 @@ import (
 	"github.com/jiva-studio/numen/tools/checks/structure/go/load"
 )
 
-// TestNoInnerLayerImportsSerializationOrUsesFormatTags verifies that port/, usecase/, and domain/
-// import no wire/storage format packages and carry no serialization struct tags.
+// TestNoInnerLayerImportsSerializationOrUsesFormatTags verifies that the port, usecase and domain folders of the
+// kernel, the domain of the note library and the domain, ports and usecase folders of every plugin backend import no
+// wire or storage format package and carry no serialization struct tags.
 func TestNoInnerLayerImportsSerializationOrUsesFormatTags(t *testing.T) {
-	wrong, read, err := findSerialization([]layerRoot{
-		{dir: "../domain", isImportAllowed: true},
-		{dir: "../port", isImportAllowed: false},
-		{dir: "../usecase", isImportAllowed: false},
-		{dir: "../../../shared/note/domain", isImportAllowed: false},
-	})
+	roots, err := listLayerRoots("../../../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wrong, read, err := findSerialization(roots)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,36 +30,55 @@ func TestNoInnerLayerImportsSerializationOrUsesFormatTags(t *testing.T) {
 	}
 }
 
-// The rule rejects a format import in a port, a protobuf subpackage included, and a format tag in a port and in
-// the domain; it passes a format import in the domain, a tag of another kind and a test file.
-func TestSerializationRule_RejectsFormatImportsAndTags(t *testing.T) {
+// The rule reads the folders of the inner layers it lists under a repository root and rejects a format import,
+// a protobuf subpackage and a yaml version included, and a format tag in a core domain, a plugin domain, a plugin port
+// and a plugin use case; it passes a tag of another kind, a test file and a plugin adapter.
+func TestSerializationRule_RejectsFormatImportsAndTagsInCoreAndPluginLayers(t *testing.T) {
 	root := load.WriteTreeFixture(t, map[string]string{
-		"domain/note/note.go":      "package note\n\nimport _ \"encoding/json\"\n\ntype Note struct {\n\tTitle string `json:\"title\"`\n\tBody  string `validate:\"required\"`\n}\n",
-		"port/store/store.go":      "package store\n\nimport (\n\t_ \"encoding/json\"\n\t_ \"google.golang.org/protobuf/proto\"\n)\n\ntype Row struct {\n\tID string `db:\"id\"`\n}\n",
-		"port/store/store_test.go": "package store\n\nimport _ \"encoding/xml\"\n\ntype fixture struct {\n\tName string `xml:\"name\"`\n}\n",
+		"libs/core/kernel/domain/note/note.go":                   "package note\n\nimport _ \"encoding/json\"\n\ntype Note struct {\n\tTitle string `json:\"title\"`\n\tBody  string `validate:\"required\"`\n}\n",
+		"libs/core/kernel/port/store/store.go":                   "package store\n\nimport _ \"google.golang.org/protobuf/proto\"\n\ntype Row struct {\n\tID string `db:\"id\"`\n}\n",
+		"plugins/todos/backend/domain/todo/todo.go":              "package todo\n\ntype Todo struct {\n\tTitle string `yaml:\"title\"`\n}\n",
+		"plugins/todos/backend/ports/store/store.go":             "package store\n\nimport _ \"gopkg.in/yaml.v3\"\n",
+		"plugins/todos/backend/usecase/add/add.go":               "package add\n\nimport _ \"github.com/BurntSushi/toml\"\n\ntype Input struct {\n\tText string `xml:\"text\"`\n}\n",
+		"plugins/todos/backend/usecase/add/add_test.go":          "package add\n\nimport _ \"encoding/json\"\n\ntype fixture struct {\n\tName string `json:\"name\"`\n}\n",
+		"plugins/todos/backend/wire/todoswire/wire.go":           "package todoswire\n\nimport _ \"encoding/json\"\n\ntype Request struct {\n\tText string `json:\"text\"`\n}\n",
+		"plugins/todos/backend/ports/store/sqlstore/sqlstore.go": "package sqlstore\n\ntype Row struct {\n\tID string `sql:\"id\"`\n}\n",
 	})
-	domain := filepath.Join(root, "domain")
-	port := filepath.Join(root, "port")
-	wrong, read, err := findSerialization([]layerRoot{
-		{dir: domain, isImportAllowed: true},
-		{dir: port, isImportAllowed: false},
-	})
+	roots, err := listLayerRoots(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	notePath := filepath.Join(domain, "note", "note.go")
-	storePath := filepath.Join(port, "store", "store.go")
-	want := []string{
-		notePath + " Note.Title has serialization tag `json:\"title\"`: format tags belong on adapter DTOs",
-		storePath + " imports encoding/json: inner layers do not parse wire or storage formats",
-		storePath + " imports google.golang.org/protobuf/proto: inner layers do not parse wire or storage formats",
-		storePath + " Row.ID has serialization tag `db:\"id\"`: format tags belong on adapter DTOs",
+	wrong, read, err := findSerialization(roots)
+	if err != nil {
+		t.Fatal(err)
 	}
+	slices.Sort(wrong)
+	at := func(rel string) string { return filepath.Join(root, filepath.FromSlash(rel)) }
+	want := []string{
+		at("libs/core/kernel/domain/note/note.go") + " Note.Title has serialization tag `json:\"title\"`: format tags belong on adapter DTOs",
+		at("libs/core/kernel/domain/note/note.go") + " imports encoding/json: inner layers do not parse wire or storage formats",
+		at("libs/core/kernel/port/store/store.go") + " Row.ID has serialization tag `db:\"id\"`: format tags belong on adapter DTOs",
+		at("libs/core/kernel/port/store/store.go") + " imports google.golang.org/protobuf/proto: inner layers do not parse wire or storage formats",
+		at("plugins/todos/backend/domain/todo/todo.go") + " Todo.Title has serialization tag `yaml:\"title\"`: format tags belong on adapter DTOs",
+		at("plugins/todos/backend/ports/store/sqlstore/sqlstore.go") + " Row.ID has serialization tag `sql:\"id\"`: format tags belong on adapter DTOs",
+		at("plugins/todos/backend/ports/store/store.go") + " imports gopkg.in/yaml.v3: inner layers do not parse wire or storage formats",
+		at("plugins/todos/backend/usecase/add/add.go") + " Input.Text has serialization tag `xml:\"text\"`: format tags belong on adapter DTOs",
+		at("plugins/todos/backend/usecase/add/add.go") + " imports github.com/BurntSushi/toml: inner layers do not parse wire or storage formats",
+	}
+	slices.Sort(want)
 	if !slices.Equal(wrong, want) {
 		t.Errorf("the rule rejects %v, want %v", wrong, want)
 	}
-	if read != 2 {
-		t.Errorf("%d files read, want 2", read)
+	if read != 6 {
+		t.Errorf("%d files read, want 6", read)
+	}
+}
+
+// A tree without an inner layer fails, so a rule checked against nothing does not pass.
+func TestSerializationRule_FailsWithoutAnInnerLayer(t *testing.T) {
+	root := load.WriteTreeFixture(t, map[string]string{"plugins/todos/backend/wire/wire.go": "package wire\n"})
+	if _, err := listLayerRoots(root); err == nil {
+		t.Error("a tree without an inner layer passes")
 	}
 }
 
