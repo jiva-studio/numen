@@ -38,10 +38,11 @@ func New() *Server {
 	)}
 }
 
-// GetServer returns the MCP SDK server.
 func (s *Server) GetServer() *sdk.Server { return s.mcp }
 
-// Add offers a tool. A call of it runs call with the arguments the client sent.
+// Add offers a tool. A call of it runs call with the arguments the client sent. The input schema is always
+// an object schema; the output schema is declared only when the host lists an object schema. A host
+// error code becomes an error result.
 func (s *Server) Add(tool *tools.ToolInfo, call func(ctx context.Context, args []byte) (*tools.CallResponse, error)) {
 	s.mcp.AddTool(newTool(tool), func(ctx context.Context, req *sdk.CallToolRequest) (*sdk.CallToolResult, error) {
 		var args []byte

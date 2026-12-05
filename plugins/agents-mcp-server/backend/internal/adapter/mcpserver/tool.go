@@ -13,8 +13,6 @@ import (
 // permissionLinkOpen is the permission of a tool that opens links outside the machine.
 const permissionLinkOpen = "link:open"
 
-// newTool declares a host tool to MCP clients. The input schema is always an object schema; the
-// output schema is declared only when the host lists an object schema.
 func newTool(wireTool *tools.ToolInfo) *sdk.Tool {
 	isReadOnly := wireTool.GetEffect() == tools.ReadOnly
 	isDestructive := wireTool.GetEffect() == tools.ReadWrite
@@ -41,8 +39,6 @@ func newTool(wireTool *tools.ToolInfo) *sdk.Tool {
 	return tool
 }
 
-// newResult translates the host's response to a call of the named tool. A host error code becomes
-// an error result.
 func newResult(name string, res *tools.CallResponse) *sdk.CallToolResult {
 	if res.GetError() != tools.ErrorCodeUnspecified {
 		return newErrorResult(describeError(res.GetError(), name))
@@ -71,7 +67,6 @@ func newResult(name string, res *tools.CallResponse) *sdk.CallToolResult {
 	return result
 }
 
-// newErrorResult returns a tool result that reports the message as an error.
 func newErrorResult(message string) *sdk.CallToolResult {
 	return &sdk.CallToolResult{
 		Meta:              nil,
