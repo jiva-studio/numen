@@ -51,7 +51,7 @@ describe('the vaults that are shown with their folder', () => {
     expect(getFolderNotes([vault('a', 'notes', '/x/a'), vault('b', 'heat', '/x/b')]).size).toBe(0)
   })
 
-  it('are different when the names differ in letter case', () => {
+  it('are none when the names differ only in letter case', () => {
     expect(getFolderNotes([vault('a', 'Notes', '/x/a'), vault('b', 'notes', '/y/b')]).size).toBe(0)
   })
 })
