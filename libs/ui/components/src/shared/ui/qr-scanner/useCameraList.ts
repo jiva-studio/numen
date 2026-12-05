@@ -29,7 +29,8 @@ export function useCameraList(fallbackName: string) {
   let reads = 0
   let lateTimer: ReturnType<typeof setTimeout> | undefined
 
-  const listNow = (): Promise<CameraChoice[]> => listCameras(fallbackName).catch((): CameraChoice[] => [])
+  const listNow = (): Promise<CameraChoice[]> =>
+    listCameras(fallbackName).catch((): CameraChoice[] => [])
 
   async function readUntilListed(isStale: () => boolean): Promise<CameraChoice[] | undefined> {
     for (let tried = 0; ; tried += 1) {

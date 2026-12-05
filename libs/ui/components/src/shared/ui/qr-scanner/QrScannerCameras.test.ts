@@ -113,7 +113,7 @@ describe('the choice of the camera in a QR scanner', () => {
     expect(getSelect()).not.toBeNull()
   })
 
-  it('tells cameras of one name apart by their position', async () => {
+  it('numbers cameras of one name by their position', async () => {
     installMachine([
       { id: 'rgb', label: 'Integrated RGB Camera' },
       { id: 'grey', label: 'Integrated RGB Camera' },
