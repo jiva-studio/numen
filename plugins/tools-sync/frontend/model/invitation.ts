@@ -22,7 +22,7 @@ export interface InvitationViewOptions {
 
 /** What the dialog "Share..." holds: the link to send, the device that asks to read, and the devices that read. */
 export function createInvitationView(options: InvitationViewOptions) {
-  const { invitations, shares, target, close, now, vaultName = '', refreshMs = REFRESH_MS } = options
+  const { invitations, shares, target, close, now, vaultName = '' } = options
   const name = target.folder.split('/').at(-1) || vaultName
   const id = ref('')
   const link = ref('')
@@ -34,7 +34,7 @@ export function createInvitationView(options: InvitationViewOptions) {
   const error = ref('')
   const poller = createPoller({
     timer: options.timer ?? GLOBAL_TIMER,
-    delayMs: refreshMs,
+    delayMs: options.refreshMs ?? REFRESH_MS,
     onFail: fail,
   })
 
