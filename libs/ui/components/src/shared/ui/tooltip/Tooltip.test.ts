@@ -19,11 +19,20 @@ describe('the tooltip of the library', () => {
     expect(tooltip.text()).toBe('What this is')
   })
 
-  it('stands centred under the item when placed below', () => {
+  it('stands centred under the item when placed below', async () => {
+    const viewport = {
+      watch: () => () => undefined,
+      watchWhole: () => () => undefined,
+      watchFreeSpace: (took: (size: { width: number; height: number }) => void) => {
+        took({ width: 1000, height: 800 })
+        return () => undefined
+      },
+    }
     const tooltip = mount(Tooltip, {
-      props: { at: { x: 100, y: 200, width: 20, height: 20 }, side: 'below' },
+      props: { at: { x: 100, y: 200, width: 20, height: 20 }, side: 'below', viewport },
       slots: { default: 'Whole value' },
     })
+    await flushPromises()
     const style = tooltip.get('[role="tooltip"]').attributes('style')
 
     expect(style).toContain('inset-inline-start: 110px')

@@ -46,6 +46,24 @@ const tooltipPosition = computed(() =>
   props.side === 'below' ? getBelowPosition() : getBesidePosition(),
 )
 
+const tooltipStyle = computed(() => ({
+  maxInlineSize: `${Math.max(0, room.value.width - 2 * props.margin)}px`,
+  insetInlineStart: `${tooltipPosition.value.x}px`,
+  insetBlockStart: `${tooltipPosition.value.y}px`,
+}))
+
+/* ---------------------------------- Hooks --------------------------------- */
+onMounted(measure)
+
+// Measured again once the drawing has caught up with the thing it is about.
+watch([() => props.at, room], measure, { flush: 'post' })
+
+/* --------------------------------- Helpers -------------------------------- */
+function measure(): void {
+  const box = measureRect(root.value)
+  if (box) size.value = { width: box.width, height: box.height }
+}
+
 function getBelowPosition(): { x: number; y: number } {
   const centred = props.at.x + (props.at.width - size.value.width) / 2
   const end = room.value.width - props.margin - size.value.width
@@ -81,24 +99,6 @@ function getBesidePosition(): { x: number; y: number } {
       gap: 0,
     }),
   }
-}
-
-const tooltipStyle = computed(() => ({
-  maxInlineSize: `${Math.max(0, room.value.width - 2 * props.margin)}px`,
-  insetInlineStart: `${tooltipPosition.value.x}px`,
-  insetBlockStart: `${tooltipPosition.value.y}px`,
-}))
-
-/* ---------------------------------- Hooks --------------------------------- */
-onMounted(measure)
-
-// Measured again once the drawing has caught up with the thing it is about.
-watch([() => props.at, room], measure, { flush: 'post' })
-
-/* --------------------------------- Helpers -------------------------------- */
-function measure(): void {
-  const box = measureRect(root.value)
-  if (box) size.value = { width: box.width, height: box.height }
 }
 </script>
 
