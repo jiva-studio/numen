@@ -37,7 +37,7 @@ func TestARecordOfInvalidJSONIsRejected(t *testing.T) {
 	}
 }
 
-func TestATimeSelectorIsEncodedAsTheKeysItHolds(t *testing.T) {
+func TestATimeSelectorIsEncodedWithItsKeys(t *testing.T) {
 	got, err := linkjson.Codec{}.EncodeTime(selector.Time{T: []float64{1.5, 4.25}})
 	if err != nil {
 		t.Fatalf("EncodeTime: %v", err)
