@@ -304,6 +304,59 @@ func TestActivationConfiguresThePluginWhenTheCallerCancels(t *testing.T) {
 	}
 }
 
+func TestEnsureActiveReturnsNoUnconfiguredPluginAfterTheStartLimit(t *testing.T) {
+	host := newDiscoveredHost(t)
+	policy := lifecycle.DefaultActivationPolicy()
+	policy.Timeout = time.Second
+	host.Supervision.Processes.SetActivationPolicy(policy)
+	probe := setConfiguredStart(t, host)
+	settingsDelivery := plugin.GetDelivery(host.Management.Config)
+	if err := settingsDelivery.Lock(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := receiveActivation(t, ensureActiveInBackground(t.Context(), host), "first"); got.err == nil {
+		t.Fatal("the first caller got the plugin although its settings were never sent")
+	}
+
+	settingsDelivery.Unlock()
+	got := receiveActivation(t, ensureActiveInBackground(t.Context(), host), "later")
+
+	if got.err != nil {
+		t.Fatalf("the later caller did not get the plugin: %v", got.err)
+	}
+	if probe.count() == 0 {
+		t.Fatal("the later caller got a running plugin whose first settings missed the start limit")
+	}
+}
+
+func TestEnsureActiveReturnsNoStoppedPluginToACallerWaitingForItsFirstSettings(t *testing.T) {
+	host := newDiscoveredHost(t)
+	policy := lifecycle.DefaultActivationPolicy()
+	policy.Timeout = time.Second
+	host.Supervision.Processes.SetActivationPolicy(policy)
+	setConfiguredStart(t, host)
+	settingsDelivery := plugin.GetDelivery(host.Management.Config)
+	if err := settingsDelivery.Lock(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(settingsDelivery.Unlock)
+	first := ensureActiveInBackground(t.Context(), host)
+	wiretest.WaitUntil(t, "the plugin to start", func() bool { return host.Management.Activation.HasEndpoint("org.example.sample") })
+	waiting := ensureActiveInBackground(t.Context(), host)
+
+	if got := receiveActivation(t, first, "first"); got.err == nil {
+		t.Fatal("the first caller got the plugin although its settings were never sent")
+	}
+	got := receiveActivation(t, waiting, "waiting")
+
+	if got.err != nil {
+		return
+	}
+	if _, ok := host.Management.Activation.GetPluginIDByToken(got.endpoint.Token); !ok {
+		t.Fatal("the waiting caller got the endpoint of a plugin process that was stopped")
+	}
+}
+
 // heldLaunch is a launch of a plugin process the test holds until it closes proceed: the process, the token the
 // host gave it and the port of the server answering for it.
 type heldLaunch struct {

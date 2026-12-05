@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"sync"
+	"sync/atomic"
 	"time"
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
@@ -46,8 +46,14 @@ type startHold interface {
 // configPusher gives a plugin its configuration around the start of its process.
 type configPusher interface {
 	awaitFirstConfigure(pluginID string)
+	clearFirstConfigure(pluginID string)
 	configureActivated(ctx context.Context, pluginID string) error
 	waitFirstConfigure(ctx context.Context, pluginID string) error
+}
+
+// processStopper stops the process of a plugin that runs under a token.
+type processStopper interface {
+	StopProcess(ctx context.Context, pluginID, token string) error
 }
 
 // Activation starts the process of a plugin when something asks for it, counts the callers that
@@ -61,17 +67,17 @@ type Activation struct {
 	processes  *supervision.Processes
 	failures   *supervision.Failures
 	config     configPusher
+	stopper    processStopper
 	clock      machineport.Clock
 	requires   *Requirements
 	starts     *sharedStarts
 
-	startMu     sync.Mutex
-	handleStart func(pluginID string)
+	handleStart atomic.Pointer[func(pluginID string)]
 }
 
 // ActivationDeps are what an Activation starts a plugin from: the set of plugins, the answer whether a plugin is enabled,
 // the gate against a scan, the mode of the host, the supervisors and the processes of the plugins, their failures, the push
-// of the configuration and the clock.
+// of the configuration, the stop of a process and the clock.
 type ActivationDeps struct {
 	Set          activationPlugins
 	Enablement   PluginEnablement
@@ -81,6 +87,7 @@ type ActivationDeps struct {
 	Processes    *supervision.Processes
 	Failures     *supervision.Failures
 	Config       configPusher
+	Stopper      processStopper
 	Clock        machineport.Clock
 	Requirements *Requirements
 }
@@ -89,24 +96,20 @@ type ActivationDeps struct {
 func NewActivation(d ActivationDeps) *Activation {
 	return &Activation{
 		set: d.Set, enablement: d.Enablement, scan: d.Scan, mode: d.Mode, sups: d.Supervisors, processes: d.Processes,
-		failures: d.Failures, config: d.Config, clock: d.Clock, requires: d.Requirements, starts: newSharedStarts(),
+		failures: d.Failures, config: d.Config, stopper: d.Stopper, clock: d.Clock, requires: d.Requirements,
+		starts: newSharedStarts(),
 	}
 }
 
 // SetOnStart sets what is called after the process of a plugin started and took its configuration; it returns at
 // once and does its work on a goroutine of its own. It replaces what was set before.
 func (a *Activation) SetOnStart(handleStart func(pluginID string)) {
-	a.startMu.Lock()
-	defer a.startMu.Unlock()
-	a.handleStart = handleStart
+	a.handleStart.Store(&handleStart)
 }
 
 func (a *Activation) reportStart(pluginID string) {
-	a.startMu.Lock()
-	handleStart := a.handleStart
-	a.startMu.Unlock()
-	if handleStart != nil {
-		handleStart(pluginID)
+	if handleStart := a.handleStart.Load(); handleStart != nil && *handleStart != nil {
+		(*handleStart)(pluginID)
 	}
 }
 
@@ -300,21 +303,25 @@ func (a *Activation) ensureActiveDuringDiscovery(
 ) (transport.Endpoint, error) {
 	a.scan.holdStart()
 	start, endpoint, err := a.claimActivation(ctx, pluginID, lease)
-	if start == nil {
-		a.scan.releaseStart()
-		if err != nil {
-			return endpoint, err
+	if start != nil {
+		run := func(startCtx context.Context) (transport.Endpoint, func(), error) {
+			return a.startProcess(startCtx, *start, lease)
 		}
-		if err := a.config.waitFirstConfigure(ctx, pluginID); err != nil {
-			a.sups.Release(pluginID, endpoint.Token, lease, a.clock.Now())
-			return supervision.CreateNoEndpoint(), err
-		}
-		return endpoint, nil
+		return a.starts.run(ctx, start.signal, a.mode.GetClosedChan(), run, a.scan.releaseStart)
 	}
-	run := func(startCtx context.Context) (transport.Endpoint, func(), error) {
-		return a.startProcess(startCtx, *start, lease)
+	a.scan.releaseStart()
+	if err != nil {
+		return endpoint, err
 	}
-	return a.starts.run(ctx, start.signal, a.mode.GetClosedChan(), run, a.scan.releaseStart)
+	if err := a.config.waitFirstConfigure(ctx, pluginID); err != nil {
+		a.sups.Release(pluginID, endpoint.Token, lease, a.clock.Now())
+		return supervision.CreateNoEndpoint(), err
+	}
+	if _, ok := a.sups.FindByToken(endpoint.Token); !ok {
+		return supervision.CreateNoEndpoint(), fmt.Errorf("plugin %s stopped before it took its first settings: %w",
+			pluginID, lifecycle.ErrActivationAborted)
+	}
+	return endpoint, nil
 }
 
 type claimedStart struct {
@@ -374,8 +381,10 @@ func (a *Activation) startProcess(
 	configureCtx, cancel := detachConfigure(ctx, a.processes.GetActivationTimeout(), a.mode.GetClosedChan())
 	defer cancel()
 	if err := a.config.configureActivated(configureCtx, p.Manifest.ID); err != nil {
-		a.sups.Release(p.Manifest.ID, endpoint.Token, lease, a.clock.Now())
-		return supervision.CreateNoEndpoint(), nil, err
+		// The process is stopped before the wait for its first settings ends, so no caller gets it without them.
+		stopErr := a.stopper.StopProcess(context.WithoutCancel(ctx), p.Manifest.ID, endpoint.Token)
+		a.config.clearFirstConfigure(p.Manifest.ID)
+		return supervision.CreateNoEndpoint(), nil, errors.Join(err, stopErr)
 	}
 	a.reportStart(p.Manifest.ID)
 	return endpoint, func() { a.sups.Release(p.Manifest.ID, endpoint.Token, lease, a.clock.Now()) }, nil
