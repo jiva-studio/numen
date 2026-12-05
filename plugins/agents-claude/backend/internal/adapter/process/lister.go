@@ -39,7 +39,7 @@ func (Lister) ListModels(ctx context.Context, command, env []string) (list []mod
 	cmd := exec.CommandContext(ctx, command[0], args...)
 	cmd.Env = environment.DropSession(env)
 	// gomutants:disable-next-line STATEMENT_REMOVE reason="Supervise sets OS process-group attributes for child cleanup."
-	Supervise(cmd)
+	Supervise(ctx, cmd)
 	in, err := cmd.StdinPipe()
 	// gomutants:disable-next-line BRANCH_IF reason="cmd.StdinPipe on a fresh command before Start fails only on OS descriptor exhaustion."
 	if err != nil {

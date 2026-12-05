@@ -19,7 +19,7 @@ permissions:
 
 jobs:
 
-  # Each plugin's own `make lint` (go vet, both golangci-lint configurations, ESLint, vue-tsc), the
+  # Each plugin's own `make lint` (go vet and both golangci-lint configurations for Linux and Windows, ESLint, vue-tsc), the
   # Prettier style of its files, and its manifest read by the plugin CLI.
   plugins-lint:
     name: Plugins Lint

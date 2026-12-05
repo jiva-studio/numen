@@ -1,6 +1,7 @@
 package antigravity
 
 import (
+	"context"
 	"errors"
 	"os"
 	"os/exec"
@@ -24,7 +25,7 @@ type plainRun struct {
 	supervised int
 }
 
-func (p *plainRun) Supervise(*exec.Cmd) {
+func (p *plainRun) Supervise(context.Context, *exec.Cmd) {
 	p.supervised++
 }
 

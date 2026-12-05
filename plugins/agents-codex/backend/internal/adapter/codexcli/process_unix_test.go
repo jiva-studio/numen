@@ -13,7 +13,7 @@ import (
 
 func TestSuperviseAndWaitForExit(t *testing.T) {
 	unstarted := exec.CommandContext(t.Context(), "true")
-	Supervise(unstarted)
+	Supervise(t.Context(), unstarted)
 	if unstarted.WaitDelay != 2*time.Second || unstarted.Cancel == nil {
 		t.Fatalf("Supervise WaitDelay = %v, Cancel = %v", unstarted.WaitDelay, unstarted.Cancel != nil)
 	}
@@ -25,7 +25,7 @@ func TestSuperviseAndWaitForExit(t *testing.T) {
 	}
 
 	dead := exec.CommandContext(t.Context(), "true")
-	Supervise(dead)
+	Supervise(t.Context(), dead)
 	dead.Process = &os.Process{Pid: 99999999}
 	if err := dead.Cancel(); !errors.Is(err, os.ErrProcessDone) {
 		t.Errorf("Cancel on non-existent PID = %v, want os.ErrProcessDone", err)
@@ -35,7 +35,7 @@ func TestSuperviseAndWaitForExit(t *testing.T) {
 	defer stop()
 	script := writeScript(t, "sleeper", "sleep 30\n")
 	cmd := exec.CommandContext(running, script)
-	Supervise(cmd)
+	Supervise(t.Context(), cmd)
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}

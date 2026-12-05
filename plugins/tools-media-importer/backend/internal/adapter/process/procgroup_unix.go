@@ -3,6 +3,7 @@
 package process
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -11,7 +12,7 @@ import (
 	"time"
 )
 
-func setProcessGroup(running *exec.Cmd) {
+func setProcessGroup(_ context.Context, running *exec.Cmd) {
 	running.SysProcAttr = new(syscall.SysProcAttr)
 	running.SysProcAttr.Setpgid = true
 	running.Cancel = func() error {

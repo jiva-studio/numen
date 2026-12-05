@@ -2,8 +2,11 @@
 
 package process
 
-import "os/exec"
+import (
+	"context"
+	"os/exec"
+)
 
-func setProcessGroup(running *exec.Cmd) {
+func setProcessGroup(_ context.Context, running *exec.Cmd) {
 	running.WaitDelay = stopGrace
 }

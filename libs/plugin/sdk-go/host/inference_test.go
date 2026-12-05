@@ -38,8 +38,8 @@ func TestInferenceRetainsItsTurnWhileCanceledNativeWorkUnwinds(t *testing.T) {
 		}()
 		synctest.Wait()
 		select {
-		case <-next:
-			t.Fatal("overlapping native inference")
+		case err := <-next:
+			t.Fatalf("overlapping native inference: the second turn ended with %v", err)
 		default:
 		}
 		select {
