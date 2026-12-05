@@ -103,7 +103,7 @@ describe('stand recovery', () => {
     expect(commands).toEqual(interruption)
     kill.open()
     await recovery
-    expect(commands).toEqual([...interruption, 'start bucket sync', 'exec -T sync /numen-sync healthcheck'])
+    expect(commands).toEqual([...interruption, 'wait bucket', 'start bucket sync', 'exec -T sync /numen-sync healthcheck'])
   })
 
   it('fails when the upload reaches its full size before the bucket stops', async () => {
@@ -119,7 +119,7 @@ describe('stand recovery', () => {
     await stack.bucketTransfer.recordFile('file', 100)
 
     await expect(stack.startServer()).rejects.toThrow('the full file could have transferred before the bucket stopped')
-    expect(commands).toEqual(['kill -s SIGSTOP bucket', 'ps --status running --quiet bucket', 'kill bucket'])
+    expect(commands).toEqual(['kill -s SIGSTOP bucket', 'ps --status running --quiet bucket', 'kill bucket', 'wait bucket'])
   })
 
   it('fails when the stopped bucket has queued the rest of the download', async () => {
@@ -135,7 +135,7 @@ describe('stand recovery', () => {
     stack.bucketTransfer.breakAfter('file', 'sent', 20)
 
     await expect(stack.startServer()).rejects.toThrow('the full file could have transferred before the bucket stopped')
-    expect(commands).toEqual(['kill -s SIGSTOP bucket', 'ps --status running --quiet bucket', 'kill bucket'])
+    expect(commands).toEqual(['kill -s SIGSTOP bucket', 'ps --status running --quiet bucket', 'kill bucket', 'wait bucket'])
   })
 
   it('fails when the whole file transferred before the first interruption probe', async () => {

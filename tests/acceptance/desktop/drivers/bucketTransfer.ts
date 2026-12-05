@@ -167,7 +167,11 @@ export class BucketTransfer {
 
   private async killBucket(): Promise<void> {
     const id = await this.compose(['ps', '--status', 'running', '--quiet', 'bucket'], undefined, { timeout: PROBE_LIMIT_MS })
-    if (id.trim() !== '') await this.compose(['kill', 'bucket'], undefined, { timeout: PROBE_LIMIT_MS })
+    if (id.trim() !== '') {
+      await this.compose(['kill', 'bucket'], undefined, { timeout: PROBE_LIMIT_MS })
+      // A kill returns before the container exits; a start of a container that still runs starts nothing.
+      await this.compose(['wait', 'bucket'], undefined, { timeout: PROBE_LIMIT_MS })
+    }
     this.hasSuspendedBucket = false
   }
 }
