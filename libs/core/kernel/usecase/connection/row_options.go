@@ -51,7 +51,7 @@ type GrantRevision func(pluginID string) (string, bool, error)
 // reaches through its grants.
 type OptionsDeps struct {
 	Resolve     connectionport.ResolveConnection
-	ReadSecrets ReadConnectionSecrets
+	ReadSecrets connectionport.ReadConnectionSecrets
 	Source      connectionport.ProviderSource
 	Running     RunningProviders
 	Lists       *Lists

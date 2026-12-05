@@ -2,7 +2,6 @@ package share
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -46,14 +45,14 @@ const (
 
 // Progress is a row of shares.json: where this device stands with a share it made.
 type Progress struct {
-	ShareRootID string `json:"shareRootId"`
-	Phase       Phase  `json:"phase"`
+	ShareRootID string
+	Phase       Phase
 }
 
 // KeyEntry is the key of one epoch.
 type KeyEntry struct {
-	Epoch uint32 `json:"epoch"`
-	Key   []byte `json:"key"`
+	Epoch uint32
+	Key   []byte
 }
 
 // Keys are the keys of the epochs of a share.
@@ -79,33 +78,15 @@ func (k Keys) Add(epoch uint32, key [32]byte) Keys {
 	return append(next, KeyEntry{Epoch: epoch, Key: key[:]})
 }
 
-// Encode returns the JSON of the keys.
-func (k Keys) Encode() ([]byte, error) {
-	raw, err := json.Marshal([]KeyEntry(k))
-	if err != nil {
-		return nil, fmt.Errorf("encode the share keys: %w", err)
-	}
-	return raw, nil
-}
-
-// ParseKeys reads the JSON of keys.
-func ParseKeys(raw []byte) (Keys, error) {
-	var keys []KeyEntry
-	if err := json.Unmarshal(raw, &keys); err != nil {
-		return nil, fmt.Errorf("read the share keys: %w", err)
-	}
-	return Keys(keys), nil
-}
-
 // Reader is a person the owner shares a folder with: its root key, the account box key the owner seals keys to, the
 // label the owner gave it and the times it was added and removed.
 type Reader struct {
-	Root        []byte    `json:"root"`
-	Box         []byte    `json:"box"`
-	Label       string    `json:"label"`
-	Fingerprint string    `json:"fingerprint"`
-	AddedAt     time.Time `json:"addedAt,omitzero"`
-	RemovedAt   time.Time `json:"removedAt,omitzero"`
+	Root        []byte
+	Box         []byte
+	Label       string
+	Fingerprint string
+	AddedAt     time.Time
+	RemovedAt   time.Time
 }
 
 // IsActive reports whether the reader reads the folder now.
@@ -143,29 +124,11 @@ func (r Reader) GetCurrentBox(raw []byte) ([32]byte, error) {
 // the folder, CLOSE only the time. Its size depends on no count of readers or epochs. AccountEpoch is the epoch of the account
 // keys of the device that sealed a body holding a key: a device of a later epoch finds the key held by a revoked device.
 type OwnerBody struct {
-	Folder       string    `json:"folder,omitempty"`
-	Key          []byte    `json:"key,omitempty"`
-	Reader       *Reader   `json:"reader,omitempty"`
-	AccountEpoch uint32    `json:"accountEpoch,omitempty"`
-	At           time.Time `json:"at"`
-}
-
-// Encode returns the JSON of the body.
-func (b OwnerBody) Encode() ([]byte, error) {
-	raw, err := json.Marshal(b)
-	if err != nil {
-		return nil, fmt.Errorf("encode the owner body: %w", err)
-	}
-	return raw, nil
-}
-
-// ParseOwnerBody reads the JSON of an owner body.
-func ParseOwnerBody(raw []byte) (OwnerBody, error) {
-	var body OwnerBody
-	if err := json.Unmarshal(raw, &body); err != nil {
-		return OwnerBody{}, fmt.Errorf("read the owner body: %w", err)
-	}
-	return body, nil
+	Folder       string
+	Key          []byte
+	Reader       *Reader
+	AccountEpoch uint32
+	At           time.Time
 }
 
 // Root is a share as the owner knows it from its log, with the rotation mark the server keeps for it.

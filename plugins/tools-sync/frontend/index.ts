@@ -9,6 +9,7 @@ import { accountClient, createSharingClients, vaultsClient } from './api/wire'
 import { getCurrentDate } from '@numen/ui'
 import { createAcceptanceView } from './model/acceptance'
 import { createInvitationView } from './model/invitation'
+import { GLOBAL_TIMER } from './model/polling'
 import { createSyncState } from './model/sync'
 import { createSyncedFlags } from './model/syncedFlags'
 import { finishSync, startSync } from './model/syncVault'
@@ -74,6 +75,7 @@ const registerShare = (
         shares: clients.folderShares,
         target: { vaultId: getCurrentVault(host), folder: getFolder(note.path) },
         vaultName: host.vault.vaults?.getState().current?.name ?? '',
+        timer: GLOBAL_TIMER,
         now: getCurrentDate,
         close: () => {
           view.stop()
@@ -99,6 +101,7 @@ const registerAccept = (
       if (dialogs === undefined) return Promise.resolve()
       const view = createAcceptanceView({
         client: clients.acceptInvitation,
+        timer: GLOBAL_TIMER,
         close: () => {
           view.stop()
           dialog.close()
@@ -194,7 +197,7 @@ const registerSync = (
 }
 
 export const activate = (plugin: PluginContext, host: HostServices): void => {
-  const state = createSyncState(vaultsClient)
+  const state = createSyncState(vaultsClient, { timer: GLOBAL_TIMER })
   plugin.register.slotView({ id: SYNC_VIEW, component: createSyncView(state) })
   plugin.register.settingsView({ id: VAULTS_VIEW, component: createVaultsView(host) })
   const sharing = __NUMEN_SHARING__ ? registerSharing(plugin, host) : undefined
@@ -212,7 +215,9 @@ export const activate = (plugin: PluginContext, host: HostServices): void => {
   const flagSync = createSyncedFlags({
     client: vaultsClient,
     flags,
+    timer: GLOBAL_TIMER,
     getVaultIds: () => host.vault.vaults?.getState().vaults.map((one) => one.id) ?? [],
+    onIdentityChange: () => host.events.emitVaultChange({}),
   })
   registerSync(plugin, host, flagSync.refresh)
   registerUnsync(plugin, host, { vaults: vaultsClient, shareInbox: sharing?.shareInbox })

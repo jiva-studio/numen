@@ -128,7 +128,12 @@ function onChoose(id: string): void {
       <WalletCards v-else-if="id === 'manage'" :size="14" aria-hidden="true" />
       <FileText v-else-if="id.startsWith('legal:')" :size="14" aria-hidden="true" />
       <Download v-else-if="id === 'export'" :size="14" aria-hidden="true" />
-      <Trash2 v-else-if="id === 'delete'" :size="14" aria-hidden="true" />
+      <Trash2
+        v-else-if="id === 'delete'"
+        class="subscription__danger"
+        :size="14"
+        aria-hidden="true"
+      />
     </template>
   </Menu>
 </template>

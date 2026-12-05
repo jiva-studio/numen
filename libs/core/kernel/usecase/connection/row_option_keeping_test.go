@@ -11,7 +11,7 @@ import (
 	modelcalldomain "github.com/jiva-studio/numen/libs/core/kernel/domain/modelcall"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection/modelcalltest"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/modelcalls/modelcalltest"
 )
 
 func TestAnEmptyOrPartialListIsReturnedAndNotStored(t *testing.T) {

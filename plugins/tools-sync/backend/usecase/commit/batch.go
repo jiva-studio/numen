@@ -15,9 +15,8 @@ import (
 
 type batchRun struct {
 	deps   Deps
-	vault  transfer.Vault
+	in     ports.CommitInput
 	author []byte
-	shares []share.Root
 }
 
 // sealedMeta is the sealed metadata of a revision and, for a note in a shared folder, the share and its epoch.
@@ -89,11 +88,11 @@ func (r *batchRun) seal(ctx context.Context, file transfer.File, index int) (*se
 	}
 	hash := sha256.Sum256(blob)
 	revision := &note.Revision{
-		VaultID: r.vault.ID, FileID: fileID, ParentID: file.ParentRev, BlobID: nil, BlobHash: hash[:], BlobSize: uint64(len(blob)),
-		EncryptedMeta: sealed.encoded, PathHash: note.HashPath(r.vault.Key, path), ShareRootID: sealed.shareID, Epoch: sealed.epoch,
+		VaultID: r.in.Vault.ID, FileID: fileID, ParentID: file.ParentRev, BlobID: nil, BlobHash: hash[:], BlobSize: uint64(len(blob)),
+		EncryptedMeta: sealed.encoded, PathHash: note.HashPath(r.in.Vault.Key, path), ShareRootID: sealed.shareID, Epoch: sealed.epoch,
 		IsDeleted: false, AuthorKey: r.author, Signature: nil, FileVersion: file.ParentVersion + 1,
 	}
-	sealedKey, err := r.deps.Crypto.SealData(ctx, note.GetRecordKeyContext(r.vault.ID, fileID), key)
+	sealedKey, err := r.deps.Crypto.SealData(ctx, note.GetRecordKeyContext(r.in.Vault.ID, fileID), key)
 	if err != nil {
 		return nil, err
 	}
@@ -109,7 +108,7 @@ func (r *batchRun) upload(ctx context.Context, items []*sealedNote, files []tran
 	for i, item := range items {
 		sizes[i] = uint64(len(item.blob))
 	}
-	uploads, err := r.deps.Blobs.ReserveBlobs(ctx, r.vault.ID, sizes)
+	uploads, err := r.deps.Blobs.ReserveBlobs(ctx, r.in.Vault.ID, sizes)
 	if err != nil {
 		return nil, fmt.Errorf("reserve blobs: %w", err)
 	}
@@ -156,7 +155,7 @@ func (r *batchRun) putBlob(ctx context.Context, reservation transfer.BlobReserva
 }
 
 func (r *batchRun) reserveOne(ctx context.Context, body []byte) (transfer.BlobReservation, error) {
-	uploads, err := r.deps.Blobs.ReserveBlobs(ctx, r.vault.ID, []uint64{uint64(len(body))})
+	uploads, err := r.deps.Blobs.ReserveBlobs(ctx, r.in.Vault.ID, []uint64{uint64(len(body))})
 	if err != nil {
 		return transfer.BlobReservation{}, fmt.Errorf("reserve a blob: %w", err)
 	}
@@ -172,7 +171,7 @@ func (r *batchRun) commit(ctx context.Context, items []*sealedNote, files []tran
 		for i, item := range items {
 			revisions[i] = item.revision
 		}
-		response, err := r.deps.Revisions.Commit(ctx, r.vault.ID, revisions)
+		response, err := r.deps.Revisions.Commit(ctx, r.in.Vault.ID, revisions)
 		if err != nil {
 			return err
 		}
@@ -231,11 +230,11 @@ func (r *batchRun) settleClash(outcome ports.CommitOutcome) ports.CommitOutcome 
 		return outcome
 	}
 	head := outcome.Head.Revision
-	key, isKnown := r.vault.GetKey(head.Epoch)
+	key, isKnown := r.in.Vault.GetKey(head.Epoch)
 	if !isKnown {
 		return outcome
 	}
-	meta, err := note.OpenMeta(key, r.vault.ID, head.FileID, head.EncryptedMeta)
+	meta, err := r.deps.Metas.OpenVaultMeta(key, r.in.Vault.ID, head.FileID, head.EncryptedMeta)
 	if err == nil && note.IsCaseClash(outcome.Path, meta.Path) {
 		outcome.Status = transfer.CaseClash
 	}
@@ -263,10 +262,10 @@ func getStatus(kind note.ConflictKind) transfer.CommitStatus {
 }
 
 func (r *batchRun) sealMeta(path string, fileID []byte, meta note.Meta) (sealedMeta, error) {
-	root, isShared := share.FindRootOf(r.shares, path)
+	root, isShared := share.FindRootOf(r.in.Shares, path)
 	if !isShared {
-		newest := r.vault.GetNewest()
-		encoded, err := note.SealMeta(r.deps.Random, newest.Key, r.vault.ID, fileID, meta)
+		newest := r.in.Vault.GetNewest()
+		encoded, err := r.deps.Metas.SealVaultMeta(r.deps.Random, newest.Key, r.in.Vault.ID, fileID, meta)
 		return sealedMeta{encoded: encoded, shareID: nil, epoch: newest.Epoch}, err
 	}
 	key, isKnown := root.GetKey()
@@ -274,6 +273,6 @@ func (r *batchRun) sealMeta(path string, fileID []byte, meta note.Meta) (sealedM
 		return sealedMeta{}, errNoShareKey
 	}
 	meta.Path, _ = share.GetRelativePath(root.Folder, path)
-	encoded, err := share.SealMeta(r.deps.Random, key, root.ID, fileID, root.Epoch, meta)
+	encoded, err := r.deps.Metas.SealShareMeta(r.deps.Random, key, root.ID, fileID, root.Epoch, meta)
 	return sealedMeta{encoded: encoded, shareID: root.ID, epoch: root.Epoch}, err
 }

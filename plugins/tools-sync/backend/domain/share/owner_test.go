@@ -2,13 +2,20 @@ package share_test
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"testing"
 	"time"
 
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 )
+
+func TestKeys_RejectShortKey(t *testing.T) {
+	t.Parallel()
+	short := share.Keys{{Epoch: 0, Key: []byte{1, 2, 3}}}
+	if _, ok := short.Get(0); ok {
+		t.Error("Get(0) = ok for short key, want false")
+	}
+}
 
 func TestKeys_HoldOneKeyForEachEpochAndReplaceTheKeyOfAnEpoch(t *testing.T) {
 	keys := share.Keys{}.Add(0, newKey(1)).Add(1, newKey(2)).Add(0, newKey(3))
@@ -89,42 +96,8 @@ func TestCleanName_RemovesSeparatorFromVaultName(t *testing.T) {
 	}
 }
 
-func TestKeys_RejectsShortKeyAndRoundTripsJSON(t *testing.T) {
+func TestReader_GetsItsStateFromItsRemoval(t *testing.T) {
 	t.Parallel()
-	short := share.Keys{{Epoch: 0, Key: []byte{1, 2, 3}}}
-	if _, ok := short.Get(0); ok {
-		t.Error("Get(0) = ok for short key, want false")
-	}
-
-	keys := share.Keys{}.Add(0, newKey(1)).Add(2, newKey(4))
-	raw, err := keys.Encode()
-	if err != nil {
-		t.Fatalf("Encode() error = %v", err)
-	}
-	parsed, err := share.ParseKeys(raw)
-	if err != nil {
-		t.Fatalf("ParseKeys() error = %v", err)
-	}
-	if len(parsed) != 2 {
-		t.Fatalf("ParseKeys() len = %d, want 2", len(parsed))
-	}
-	if got, ok := parsed.Get(2); !ok || got != newKey(4) {
-		t.Errorf("parsed.Get(2) = (%x, %v), want key 4", got, ok)
-	}
-
-	_, err = share.ParseKeys([]byte("{bad"))
-	if syntaxErr, ok := errors.AsType[*json.SyntaxError](err); !ok || syntaxErr == nil {
-		t.Errorf("ParseKeys(invalid) error = %v, want wrapped *json.SyntaxError", err)
-	}
-}
-
-func TestOwnerBody_ParseErrorAndReaderStates(t *testing.T) {
-	t.Parallel()
-	_, err := share.ParseOwnerBody([]byte("{bad"))
-	if syntaxErr, ok := errors.AsType[*json.SyntaxError](err); !ok || syntaxErr == nil {
-		t.Errorf("ParseOwnerBody(invalid) error = %v, want wrapped *json.SyntaxError", err)
-	}
-
 	active := share.Reader{Label: "Anna"}
 	if got := active.GetState(); got != share.StateActive {
 		t.Errorf("active Reader.GetState() = %q, want %q", got, share.StateActive)

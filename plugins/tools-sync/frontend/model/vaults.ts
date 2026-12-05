@@ -3,6 +3,7 @@ import type { RemoteVault, Vault, VaultsClient } from '../api/vaults'
 import { vaultsClient } from '../api/wire'
 import { WORDS as words } from '../words'
 import { getErrorMessage, isServerAway } from './serverFailure'
+import { createPoller, GLOBAL_TIMER, type Timer } from './polling'
 import { createVaultConnection } from './vaultConnection'
 import { getCloudRow, getRow } from './vaultRow'
 import { createVaultRemoval } from './vaultRemoval'
@@ -15,6 +16,7 @@ interface UseVaultsOptions {
   readonly now: () => Date
   readonly onConnected?: (() => void) | undefined
   readonly knownRowCount?: Ref<number> | undefined
+  readonly timer?: Timer | undefined
 }
 
 type VaultsStatus = 'loading' | 'ready' | 'error'
@@ -28,7 +30,13 @@ async function readCloud(client: VaultsClient): Promise<readonly RemoteVault[]> 
 }
 
 export function useVaults(options: UseVaultsOptions) {
-  const { client = vaultsClient, now, onConnected, knownRowCount = ref(1) } = options
+  const {
+    client = vaultsClient,
+    now,
+    onConnected,
+    knownRowCount = ref(1),
+    timer = GLOBAL_TIMER,
+  } = options
   const vaults = shallowRef<readonly Vault[]>([])
   const remote = shallowRef<readonly RemoteVault[]>([])
   const status = ref<VaultsStatus>('loading')
@@ -71,13 +79,18 @@ export function useVaults(options: UseVaultsOptions) {
     }
   }
 
+  /** Loads now and again after each wait until the returned function stops it. */
   function watch(): () => void {
-    const refresh = (): void => {
-      load().catch(() => undefined)
+    const poller = createPoller({ timer, delayMs: REFRESH_MS, onFail: () => undefined })
+    const keep = async (): Promise<void> => {
+      try {
+        await load()
+      } finally {
+        poller.runAgain(keep)
+      }
     }
-    refresh()
-    const timer = setInterval(refresh, REFRESH_MS)
-    return () => clearInterval(timer)
+    poller.start(keep, true)
+    return poller.stop
   }
 
   const connection = createVaultConnection({ client, error, isReachable, read, onConnected })

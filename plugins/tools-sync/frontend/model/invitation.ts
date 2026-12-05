@@ -2,7 +2,7 @@ import { getCurrentScope, onScopeDispose, reactive, ref, shallowRef } from 'vue'
 import type { FolderSharesClient } from '../api/shares'
 import type { FolderTarget, ShareInvitationClient, ShareRequest } from '../api/invitations'
 import { getErrorMessage } from './serverFailure'
-import { createPoller } from './polling'
+import { createPoller, GLOBAL_TIMER, type Timer } from './polling'
 import { getTimeLeftText } from '../lib/expiry'
 import { createShareAnswers } from './shareAnswers'
 import { readShareState, type SharePerson } from './shareState'
@@ -17,19 +17,12 @@ export interface InvitationViewOptions {
   readonly close: () => void
   readonly now: () => Date
   readonly refreshMs?: number
+  readonly timer?: Timer
 }
 
 /** What the dialog "Share..." holds: the link to send, the device that asks to read, and the devices that read. */
 export function createInvitationView(options: InvitationViewOptions) {
-  const {
-    invitations,
-    shares,
-    target,
-    close,
-    now,
-    vaultName = '',
-    refreshMs = REFRESH_MS,
-  } = options
+  const { invitations, shares, target, close, now, vaultName = '' } = options
   const name = target.folder.split('/').at(-1) || vaultName
   const id = ref('')
   const link = ref('')
@@ -39,7 +32,11 @@ export function createInvitationView(options: InvitationViewOptions) {
   const request = shallowRef<ShareRequest | undefined>(undefined)
   const people = shallowRef<readonly SharePerson[]>([])
   const error = ref('')
-  const poller = createPoller(refreshMs, fail)
+  const poller = createPoller({
+    timer: options.timer ?? GLOBAL_TIMER,
+    delayMs: options.refreshMs ?? REFRESH_MS,
+    onFail: fail,
+  })
 
   if (getCurrentScope() !== undefined) onScopeDispose(poller.stop)
 

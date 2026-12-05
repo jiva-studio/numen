@@ -38,6 +38,8 @@ func (h *downEmbeddingHost) GetPlugin(string) (manifest.DiscoveredPlugin, bool) 
 	return manifest.DiscoveredPlugin{}, false
 }
 
+func (h *downEmbeddingHost) CanServe(string) bool { return false }
+
 func (h *downEmbeddingHost) ResolveService(string) (manifest.DiscoveredPlugin, bool) {
 	return manifest.DiscoveredPlugin{}, false
 }

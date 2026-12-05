@@ -47,6 +47,7 @@ type Deps struct {
 	Vaults      ports.VaultList
 	Locker      ports.VaultLocker
 	Clock       ports.Clock
+	Codec       domainshare.LogCodec
 }
 
 type base struct{ deps Deps }

@@ -95,7 +95,7 @@ func (u *ReadBoundaries) readShareLog(ctx context.Context, authors trust.Authors
 	}
 	entries := page.Entries
 	log := trust.GetShareLogID(shareRootID)
-	rules := domainshare.Rules{ShareRootID: shareRootID, Reader: nil, Authors: authors, Open: nil, Format: u.deps.ShareFormat, LogID: log}
+	rules := domainshare.Rules{ShareRootID: shareRootID, Reader: nil, Authors: authors, Open: nil, Codec: nil, Format: u.deps.ShareFormat, LogID: log}
 	head, err := domainshare.CheckLog(entries, rules)
 	if err != nil {
 		return identity.LogPosition{}, false, fmt.Errorf("share %x: %w", shareRootID, err)

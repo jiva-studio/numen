@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+
+	"github.com/jiva-studio/numen/libs/shared/pathscope"
 )
 
 // versionMarker is the file inside a plugin cache directory that records the version of the plugin
@@ -110,7 +112,7 @@ func getPluginStorageDir(root, pluginID string) string {
 }
 
 func checkStorageID(pluginID string) error {
-	if pluginID == "" || pluginID == "." || pluginID == ".." || strings.ContainsAny(pluginID, `/\`) {
+	if pluginID == "" || pathscope.IsDotElement(pluginID) || strings.ContainsAny(pluginID, `/\`) {
 		return fmt.Errorf("plugin id %q does not name a storage directory", pluginID)
 	}
 	return nil

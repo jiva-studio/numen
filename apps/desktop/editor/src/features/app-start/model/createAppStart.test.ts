@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { mount } from '@vue/test-utils'
+import { ReportedError } from '@numen/result'
 import { useVaults } from '@/entities/vault'
 import { createSettingsStore, SETTINGS_WORDS } from '@/entities/settings'
 import { createMessageLog } from '@/shared/model/notices/messages'
@@ -175,7 +176,7 @@ describe('a window mounting while a plugin does not start', () => {
 
   it('is drawn when a step before the plugins fails, to show what did not load', async () => {
     const { bootstrap } = setup({
-      loadVaults: () => Promise.reject(new Error('vaults gone')),
+      loadVaults: () => Promise.reject(new ReportedError('vaults gone')),
       startPlugins: () => new Promise<void>(() => undefined),
     })
 
@@ -227,7 +228,9 @@ describe('a window mounting while the settings never answer', () => {
   })
 
   it('shows a vault list that fails to load', async () => {
-    const { bootstrap } = setup({ loadVaults: () => Promise.reject(new Error('no vaults')) })
+    const { bootstrap } = setup({
+      loadVaults: () => Promise.reject(new ReportedError('no vaults')),
+    })
 
     await new Promise((resolve) => setTimeout(resolve, 0))
 
@@ -265,7 +268,7 @@ describe('a window mounting while the settings never answer', () => {
     view.unmount()
   })
 
-  it('names vault list and tab restore timeouts and stringifies non-Error rejections', async () => {
+  it('names vault list and tab restore timeouts and words other rejections by their code', async () => {
     vi.useFakeTimers()
     try {
       const { bootstrap: bVault } = setup({
@@ -284,10 +287,10 @@ describe('a window mounting while the settings never answer', () => {
     }
 
     const { bootstrap: bStr } = setup({
-      loadVaults: () => Promise.reject('raw string error'),
+      loadVaults: () => Promise.reject(new Error('raw platform text')),
     })
     await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(bStr().failure.value).toBe('raw string error')
+    expect(bStr().failure.value).toBe('Numen is not responding; retrying')
   })
 
   it('ignores late failures or completions after unmount', async () => {
@@ -299,7 +302,7 @@ describe('a window mounting while the settings never answer', () => {
         }),
     })
     v1.unmount()
-    rejectVaults(new Error('late error'))
+    rejectVaults(new ReportedError('late error'))
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(b1().failure.value).toBe('')
 
@@ -326,12 +329,12 @@ describe('a window opening with its vault and settings stores', () => {
       let isAvailable = false
       const log = createMessageLog()
       const listVaults = vi.fn(async () => {
-        if (!isAvailable && failure === 'vault') throw new Error('vault offline')
+        if (!isAvailable && failure === 'vault') throw new ReportedError('vault offline')
         return { vaults: [], showing: '' }
       })
       const vaults = useVaults({ listVaults, log })
       const getSettings = vi.fn(async () => {
-        if (!isAvailable && failure === 'settings') throw new Error('settings offline')
+        if (!isAvailable && failure === 'settings') throw new ReportedError('settings offline')
         const written = !isAvailable && failure === 'malformed settings' ? '{' : '{}'
         return { written, path: '/numen.json', version: 1n }
       })

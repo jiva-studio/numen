@@ -6,7 +6,6 @@ import (
 	"errors"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 )
@@ -31,52 +30,6 @@ func TestGetKeyCommitment_IsTheHMACOfTheShareAndTheEpochWithTheKey(t *testing.T)
 		if other == got {
 			t.Errorf("%s gives the same commitment", name)
 		}
-	}
-}
-
-func TestOwnerBody_ReadsBackTheChangeOfEachKind(t *testing.T) {
-	at := time.Date(2026, time.December, 3, 9, 0, 0, 0, time.UTC)
-	anna := &share.Reader{
-		Root: bytes.Repeat([]byte{1}, 32), Box: bytes.Repeat([]byte{2}, 32), Label: "Anna", Fingerprint: "0F3A-11C2",
-	}
-	for name, body := range map[string]share.OwnerBody{
-		"create": {Folder: "Life/Food", Key: bytes.Repeat([]byte{3}, 32), At: at},
-		"add":    {Reader: anna, At: at},
-		"remove": {Key: bytes.Repeat([]byte{4}, 32), At: at},
-		"update": {Folder: "Life/Meals", At: at},
-		"close":  {At: at},
-	} {
-		raw, err := body.Encode()
-		if err != nil {
-			t.Fatal(err)
-		}
-		read, err := share.ParseOwnerBody(raw)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if read.Folder != body.Folder || !bytes.Equal(read.Key, body.Key) || !read.At.Equal(at) || (read.Reader == nil) != (body.Reader == nil) {
-			t.Errorf("%s: body = %+v, want %+v", name, read, body)
-		}
-		if body.Reader != nil && (!bytes.Equal(read.Reader.Root, anna.Root) || !bytes.Equal(read.Reader.Box, anna.Box) ||
-			read.Reader.Label != "Anna" || read.Reader.Fingerprint != anna.Fingerprint) {
-			t.Errorf("%s: reader = %+v, want %+v", name, read.Reader, anna)
-		}
-	}
-}
-
-func TestOwnerBody_OfAnAddWithTheLongestNameIsAtMost1KiB(t *testing.T) {
-	body := share.OwnerBody{
-		Reader: &share.Reader{
-			Root: bytes.Repeat([]byte{1}, 32), Box: bytes.Repeat([]byte{2}, 32), Label: strings.Repeat("é", 100),
-			Fingerprint: "0F3A-11C2-77D0-91AB-0F3A-11C2-77D0-91AB",
-		},
-		At: time.Date(2026, time.December, 3, 9, 0, 0, 0, time.UTC),
-	}
-
-	raw, err := body.Encode()
-
-	if err != nil || len(raw) > 1<<10 {
-		t.Errorf("the body of an add is %d bytes (error %v), want at most 1 KiB", len(raw), err)
 	}
 }
 

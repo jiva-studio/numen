@@ -112,6 +112,7 @@ type Keys struct {
 	Random         io.Reader
 	Revisions      ports.RevisionHistory
 	RevisionFormat note.RevisionFormat
+	Metas          ports.Metas
 	Shares         ports.ShareOwner
 	ShareFormat    domainshare.LogFormat
 }
@@ -128,7 +129,7 @@ func (g Keys) NewRotateDeps() rotatevaultkeys.Deps {
 func (g Keys) NewEndorseDeps(shares endorse.Shares) endorse.Deps {
 	return endorse.Deps{
 		Identity: g.Identity, Catalog: g.Catalog, CatalogFormat: g.CatalogFormat, Chain: g.Chain, Crypto: g.Crypto, Shares: shares, Revisions: g.Revisions,
-		Format: g.RevisionFormat, Random: g.Random,
+		Format: g.RevisionFormat, Metas: g.Metas, Random: g.Random,
 	}
 }
 
@@ -141,5 +142,5 @@ func (g Keys) NewReadBoundaries() *revokebounds.ReadBoundaries {
 
 // NewListVaultHeads returns the use case that lists the heads of the vaults on the server.
 func (g Keys) NewListVaultHeads() *serverheads.ListVaultHeads {
-	return serverheads.NewListVaultHeads(serverheads.Deps{Identity: g.Identity, Chain: g.Chain, Revisions: g.Revisions, RevisionFormat: g.RevisionFormat})
+	return serverheads.NewListVaultHeads(serverheads.Deps{Identity: g.Identity, Chain: g.Chain, Revisions: g.Revisions, RevisionFormat: g.RevisionFormat, Metas: g.Metas})
 }

@@ -5,7 +5,6 @@ import (
 
 	contract "github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
-	"github.com/jiva-studio/numen/plugins/agents-claude/backend/domain/toolcall"
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/stream"
 )
 
@@ -31,6 +30,7 @@ type shownCall struct {
 // reasoning of the model is sent as thought chunks.
 type turn struct {
 	listed       map[string]*tools.ToolInfo
+	codec        Arguments
 	send         func(*contract.TaskFrame) error
 	calls        map[string]*shownCall
 	message      int
@@ -40,8 +40,8 @@ type turn struct {
 
 var _ stream.Sink = (*turn)(nil)
 
-func newTurn(listed map[string]*tools.ToolInfo, send func(*contract.TaskFrame) error) *turn {
-	return &turn{listed: listed, send: send, calls: map[string]*shownCall{}, message: 1, isAfterChunk: false, sendErr: nil}
+func newTurn(listed map[string]*tools.ToolInfo, codec Arguments, send func(*contract.TaskFrame) error) *turn {
+	return &turn{listed: listed, codec: codec, send: send, calls: map[string]*shownCall{}, message: 1, isAfterChunk: false, sendErr: nil}
 }
 
 // SendText sends a piece of the answer as a chunk of the current message.
@@ -66,7 +66,7 @@ func (t *turn) SendToolInput(id, tool, arguments string) error {
 	if !isKnown || shown.isFinished || t.listed[tool].GetEffect() != tools.ReadWrite || len(arguments)-shown.previewed < previewChunk {
 		return nil
 	}
-	path, text := toolcall.ReadPartialText(arguments, "path"), toolcall.ReadPartialText(arguments, "text")
+	path, text := t.codec.ReadPartialText(arguments, "path"), t.codec.ReadPartialText(arguments, "text")
 	if path == "" || text == "" {
 		return nil
 	}
@@ -104,7 +104,7 @@ func (t *turn) SendToolCall(id, tool, arguments string) error {
 	}
 	listed := t.listed[tool]
 	title, kind := describeTool(listed, tool)
-	content, locations := describeArguments(listed, arguments)
+	content, locations := describeArguments(t.codec, listed, arguments)
 	if !isKnown {
 		t.calls[id] = &shownCall{title: title, kind: kind, isFinished: false, previewed: 0}
 		status := contract.ToolCallStatus_TOOL_CALL_STATUS_PENDING
@@ -161,11 +161,11 @@ func describeTool(listed *tools.ToolInfo, name string) (string, contract.ToolKin
 	return title, contract.ToolKind_TOOL_KIND_READ
 }
 
-func describeArguments(listed *tools.ToolInfo, arguments string) ([]string, []*contract.ToolCallLocation) {
+func describeArguments(codec Arguments, listed *tools.ToolInfo, arguments string) ([]string, []*contract.ToolCallLocation) {
 	if arguments == "" {
 		return nil, nil
 	}
-	about, path := toolcall.ReadSubject([]byte(arguments))
+	about, path := codec.ReadSubject([]byte(arguments))
 	var locations []*contract.ToolCallLocation
 	if listed != nil && path != "" {
 		locations = []*contract.ToolCallLocation{{Path: path, Line: 0}}

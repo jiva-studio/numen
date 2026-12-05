@@ -8,6 +8,7 @@ import (
 
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 )
 
 // sealedLog is a share log of one owner and the reader under test, whose seal the server serves beside the entries.
@@ -34,7 +35,7 @@ func (l *sealedLog) startEpoch(t *testing.T, kind share.LogKind, subject []byte)
 	t.Helper()
 	epoch := uint32(len(l.keys))
 	l.keys = append(l.keys, newKey(byte(epoch+1)))
-	previous, err := share.SealPreviousKey(rand.Reader, l.keys[epoch], l.keys[epoch-1], getLogShareID(), epoch)
+	previous, err := syncformat.New().SealPreviousKey(rand.Reader, l.keys[epoch], l.keys[epoch-1], getLogShareID(), epoch)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +58,7 @@ func (l *sealedLog) append(t *testing.T, entry *share.LogEntry) {
 		commitment := share.GetKeyCommitment(key, getLogShareID(), entry.Epoch)
 		entry.KeyCommitment = commitment[:]
 	}
-	body, err := share.SealBody(rand.Reader, key, getLogShareID(), entry.Epoch, share.Body{Name: "Food"})
+	body, err := syncformat.New().SealBody(rand.Reader, key, getLogShareID(), entry.Epoch, share.Body{Name: "Food"})
 	if err != nil {
 		t.Fatal(err)
 	}

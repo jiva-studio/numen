@@ -22,6 +22,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile/fill"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile/head"
@@ -606,7 +607,7 @@ type fetchDeps struct {
 }
 
 func newFetchFile(d fetchDeps) *FetchFile {
-	read := head.NewReadHead(head.Deps{Revisions: d.Revisions, Format: d.Format, Shares: d.Shares, Identity: d.Identity, Chain: d.Chain})
+	read := head.NewReadHead(head.Deps{Revisions: d.Revisions, Format: d.Format, Metas: syncformat.New(), Shares: d.Shares, Identity: d.Identity, Chain: d.Chain})
 	return NewFetchFile(Deps{Fill: fill.NewFill(fill.Deps{Stage: d.Stage, Opener: d.Opener, Blobs: d.Blobs, Crypto: d.Crypto, Host: d.Host, State: d.State, Head: read})})
 }
 
@@ -690,7 +691,7 @@ func newFetchHarness(t *testing.T, path string, plain []byte) *fetchHarness {
 func (h *fetchHarness) makeStoredRevision(t *testing.T, seq uint64, fileID, blobID []byte, path string, plain []byte, blobSize uint64, epoch uint32, vaultKey [32]byte) *note.StoredRevision {
 	t.Helper()
 	meta := note.Meta{Path: path, Size: int64(len(plain)), Hash: note.Hash(plain), Key: h.fileKey[:], Kind: note.KindBinary}
-	encMeta, err := note.SealMeta(rand.Reader, vaultKey, h.remoteID, fileID, meta)
+	encMeta, err := syncformat.New().SealVaultMeta(rand.Reader, vaultKey, h.remoteID, fileID, meta)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -40,3 +40,11 @@ type Runs interface {
 	KeepError(err error)
 	Close() error
 }
+
+// Arguments reads the JSON arguments of a tool call.
+type Arguments interface {
+	// ReadSubject returns what the call is about and the path it works on; both are empty where the arguments say neither.
+	ReadSubject(arguments []byte) (about, path string)
+	// ReadPartialText returns the text of a field of arguments that are still arriving, as far as it has arrived.
+	ReadPartialText(arguments, field string) string
+}

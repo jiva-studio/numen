@@ -16,6 +16,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/trust"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 )
 
 func getLogShareID() []byte { return bytes.Repeat([]byte{7}, 16) }
@@ -71,7 +72,7 @@ func newWorld(t *testing.T) *world {
 	w.append(t, &share.LogEntry{Kind: share.LogCreate, VaultID: bytes.Repeat([]byte{5}, 16)})
 	w.append(t, &share.LogEntry{Kind: share.LogAddReader, SubjectKey: w.reader.chain.Root().Sign})
 	w.keys = append(w.keys, newKey(2))
-	previous, err := share.SealPreviousKey(rand.Reader, w.keys[1], w.keys[0], getLogShareID(), 1)
+	previous, err := syncformat.New().SealPreviousKey(rand.Reader, w.keys[1], w.keys[0], getLogShareID(), 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +102,7 @@ func (w *world) append(t *testing.T, entry *share.LogEntry) {
 		commitment := share.GetKeyCommitment(key, getLogShareID(), entry.Epoch)
 		entry.KeyCommitment = commitment[:]
 	}
-	body, err := share.SealBody(rand.Reader, key, getLogShareID(), entry.Epoch, share.Body{Name: "Food"})
+	body, err := syncformat.New().SealBody(rand.Reader, key, getLogShareID(), entry.Epoch, share.Body{Name: "Food"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +126,8 @@ func (w *world) rules(t *testing.T) share.Rules {
 	open := func(_ context.Context, boxContext, sealed []byte) ([]byte, error) {
 		return w.reader.keys.OpenSealedBox(syncprotocol.SignInPluginID, boxContext, sealed)
 	}
-	return share.Rules{ShareRootID: getLogShareID(), Reader: w.reader.chain.Root().Sign, Authors: authors, Open: open, Format: cloud.ShareFormat{}, LogID: syncprotocol.GetShareLogID(getLogShareID())}
+	return share.Rules{ShareRootID: getLogShareID(), Reader: w.reader.chain.Root().Sign, Authors: authors, Open: open,
+		Codec: syncformat.New(), Format: cloud.ShareFormat{}, LogID: syncprotocol.GetShareLogID(getLogShareID())}
 }
 
 func (w *world) getServedSeal(t *testing.T, entries []*share.LogEntry) *share.ReaderSeal {
@@ -176,7 +178,7 @@ func newLateWorld(t *testing.T) *world {
 	w := &world{owner: newPerson(t), reader: newPerson(t)}
 	w.keys = [][32]byte{newKey(1), newKey(2)}
 	w.append(t, &share.LogEntry{Kind: share.LogCreate, VaultID: bytes.Repeat([]byte{5}, 16)})
-	previous, err := share.SealPreviousKey(rand.Reader, w.keys[1], w.keys[0], getLogShareID(), 1)
+	previous, err := syncformat.New().SealPreviousKey(rand.Reader, w.keys[1], w.keys[0], getLogShareID(), 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +210,7 @@ func mustPrev(entry *share.LogEntry) []byte {
 func TestFollower_EndsTheShareAtTheRemovalAndFollowsTheLogOn(t *testing.T) {
 	w := newWorld(t)
 	w.keys = append(w.keys, newKey(3))
-	previous, err := share.SealPreviousKey(rand.Reader, w.keys[2], w.keys[1], getLogShareID(), 2)
+	previous, err := syncformat.New().SealPreviousKey(rand.Reader, w.keys[2], w.keys[1], getLogShareID(), 2)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -454,7 +456,7 @@ func TestFollower_HandlesTheRemovalOfAnotherReaderAndTheClose(t *testing.T) {
 	stranger := newPerson(t)
 	w := newWorld(t)
 	w.keys = append(w.keys, newKey(3))
-	prev2, err := share.SealPreviousKey(rand.Reader, w.keys[2], w.keys[1], getLogShareID(), 2)
+	prev2, err := syncformat.New().SealPreviousKey(rand.Reader, w.keys[2], w.keys[1], getLogShareID(), 2)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -499,7 +501,7 @@ func TestFollower_ReadNameIgnoresInactiveOrUnopenedBodies(t *testing.T) {
 	t.Run("inactive reader keeps previous name", func(t *testing.T) {
 		w := newWorld(t)
 		w.append(t, &share.LogEntry{Kind: share.LogClose, Epoch: 1})
-		renamedBody, err := share.SealBody(rand.Reader, w.keys[1], getLogShareID(), 1, share.Body{Name: "Renamed"})
+		renamedBody, err := syncformat.New().SealBody(rand.Reader, w.keys[1], getLogShareID(), 1, share.Body{Name: "Renamed"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -532,7 +534,7 @@ func TestFollower_ReadNameIgnoresInactiveOrUnopenedBodies(t *testing.T) {
 
 	t.Run("active reader keeps the name of the last body that opens", func(t *testing.T) {
 		w := newWorld(t)
-		zeroBody, err := share.SealBody(rand.Reader, [32]byte{}, getLogShareID(), 1, share.Body{Name: "Zero"})
+		zeroBody, err := syncformat.New().SealBody(rand.Reader, [32]byte{}, getLogShareID(), 1, share.Body{Name: "Zero"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -558,7 +560,7 @@ func (w *world) startEpoch(t *testing.T, kind share.LogKind, subject, previous [
 	epoch := uint32(len(w.keys))
 	w.keys = append(w.keys, newKey(byte(epoch+1)))
 	if previous == nil {
-		sealed, err := share.SealPreviousKey(rand.Reader, w.keys[epoch], w.keys[epoch-1], getLogShareID(), epoch)
+		sealed, err := syncformat.New().SealPreviousKey(rand.Reader, w.keys[epoch], w.keys[epoch-1], getLogShareID(), epoch)
 		if err != nil {
 			t.Fatal(err)
 		}

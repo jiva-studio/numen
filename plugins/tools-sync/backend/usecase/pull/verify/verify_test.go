@@ -8,6 +8,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/pulltest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull/verify"
 )
@@ -44,7 +45,7 @@ func TestCheck_RefusesAKeyOfTheWrongLength(t *testing.T) {
 	if _, err := w.Verifier.Check(rev); err != nil {
 		t.Fatalf("Check(epoch 0) = %v, want nil", err)
 	}
-	short := verify.New(w.Format, w.Remote, []vaultlink.VaultKey{{Epoch: 0, Key: []byte("short")}}, w.Input)
+	short := verify.New(w.Format, syncformat.New(), w.Remote, []vaultlink.VaultKey{{Epoch: 0, Key: []byte("short")}}, w.Input)
 	if _, err := short.Check(rev); !errors.Is(err, note.ErrUnknownEpoch) {
 		t.Errorf("Check(short key) = %v, want ErrUnknownEpoch", err)
 	}
@@ -63,7 +64,7 @@ func TestCheck_OpensASharedRevisionInItsFolder(t *testing.T) {
 		if !isDeleted {
 			var err error
 			meta := note.Meta{Path: relPath, Size: 3, Hash: note.Hash([]byte("abc")), Key: revKey, Kind: note.KindMarkdown}
-			sealed, err = share.SealMeta(bytes.NewReader(bytes.Repeat([]byte{byte(seq)}, 64)), shareKey, shareID, fileID, epoch, meta)
+			sealed, err = syncformat.New().SealShareMeta(bytes.NewReader(bytes.Repeat([]byte{byte(seq)}, 64)), shareKey, shareID, fileID, epoch, meta)
 			if err != nil {
 				t.Fatalf("share.SealMeta: %v", err)
 			}

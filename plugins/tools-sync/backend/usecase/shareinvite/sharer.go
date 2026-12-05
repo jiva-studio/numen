@@ -18,13 +18,14 @@ const HealthKey = "share-request-waiting"
 // offers is the side of the sharer: the links it made, the requests that come over them and the answers it sends.
 type offers struct {
 	hub    *Hub
+	links  ports.ShareLinks
 	relay  ports.Relay
 	health ports.Health
 	clock  ports.Clock
 }
 
 func newOffers(deps Deps, hub *Hub) offers {
-	return offers{hub: hub, relay: deps.Relay, health: deps.Health, clock: deps.Clock}
+	return offers{hub: hub, links: deps.Links, relay: deps.Relay, health: deps.Health, clock: deps.Clock}
 }
 
 func (s offers) add(ctx context.Context, o *offer) error {
@@ -102,7 +103,7 @@ func (s offers) bind(ctx context.Context, o *offer, first []byte) {
 }
 
 func (s offers) read(ctx context.Context, o *offer, plain []byte) {
-	m, err := domainshare.DecodeLinkMessage(plain)
+	m, err := s.links.DecodeLinkMessage(plain)
 	if err != nil || m.Kind != domainshare.MessageJoin {
 		return
 	}

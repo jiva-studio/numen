@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -268,14 +267,40 @@ func buildDict(pairs ...any) (map[string]any, error) {
 	return out, nil
 }
 
-func quoteYAML(text string) (string, error) {
-	var out strings.Builder
-	encoder := json.NewEncoder(&out)
-	encoder.SetEscapeHTML(false)
-	if err := encoder.Encode(text); err != nil {
-		return "", fmt.Errorf("quote a value: %w", err)
+func getYAMLEscape(r rune) (string, bool) {
+	switch r {
+	case '"':
+		return `\"`, true
+	case '\\':
+		return `\\`, true
+	case '\n':
+		return `\n`, true
+	case '\r':
+		return `\r`, true
+	case '\t':
+		return `\t`, true
 	}
-	return strings.TrimSuffix(out.String(), "\n"), nil
+	return "", false
+}
+
+func quoteYAML(text string) string {
+	var out strings.Builder
+	out.WriteByte('"')
+	for _, r := range text {
+		if escape, ok := getYAMLEscape(r); ok {
+			out.WriteString(escape)
+		} else if isYAMLUnprintable(r) {
+			fmt.Fprintf(&out, `\u%04X`, r)
+		} else {
+			out.WriteRune(r)
+		}
+	}
+	out.WriteByte('"')
+	return out.String()
+}
+
+func isYAMLUnprintable(r rune) bool {
+	return r < 0x20 || r == 0x7f || r == 0x85 || r == 0x2028 || r == 0x2029 || r == utf8.RuneError
 }
 
 func newUUID(entropy io.Reader) (string, error) {
