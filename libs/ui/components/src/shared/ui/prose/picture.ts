@@ -56,41 +56,52 @@ const getSourcePath = (srcset: string): string | undefined => {
   return getLocalPath(path)
 }
 
+const readAttributes = (rest: string, decode: (value: string) => string) => {
+  const attrs = new Map<string, string>()
+  for (const [, key, double, single, bare] of rest.matchAll(ATTRIBUTE)) {
+    attrs.set(String(key).toLowerCase(), decode(double ?? single ?? bare ?? ''))
+  }
+  return attrs
+}
+
+const readTag = (match: RegExpExecArray, decode: (value: string) => string): Tag => {
+  const [, slash, name, rest] = match
+  return {
+    name: String(name).toLowerCase(),
+    isClosing: slash === '/',
+    attrs: readAttributes(String(rest), decode),
+  }
+}
+
+/** The tags of the HTML, or undefined where anything but blank space stands between them. */
 const readTags = (html: string, decode: (value: string) => string): Tag[] | undefined => {
   const tags: Tag[] = []
   TAG.lastIndex = 0
-  while (TAG.lastIndex < html.length) {
-    if (html.slice(TAG.lastIndex).trim() === '') break
+  while (html.slice(TAG.lastIndex).trim() !== '') {
     const match = TAG.exec(html)
     if (!match) return undefined
-    const [, slash = '', name = '', rest = ''] = match
-    const attrs = new Map<string, string>()
-    for (const [, key = '', double, single, bare] of rest.matchAll(ATTRIBUTE)) {
-      attrs.set(key.toLowerCase(), decode(double ?? single ?? bare ?? ''))
-    }
-    tags.push({ name: name.toLowerCase(), isClosing: slash === '/', attrs })
+    tags.push(readTag(match, decode))
   }
   return tags
 }
 
+const isOpening = (tag: Tag | undefined, name: string): tag is Tag =>
+  tag?.name === name && !tag.isClosing
+
+const isClosing = (tag: Tag | undefined, name: string): boolean =>
+  tag?.name === name && tag.isClosing
+
 /** The tags of a picture: either an image alone, or a picture of sources and one image. */
 const getImageTags = (tags: readonly Tag[]) => {
   const [first, ...rest] = tags
-  if (first?.name === 'img' && !first.isClosing && rest.length === 0) {
-    return { sources: [], image: first }
-  }
+  if (isOpening(first, 'img') && rest.length === 0) return { sources: [], image: first }
   const image = rest.at(-2)
-  const last = rest.at(-1)
   const sources = rest.slice(0, -2)
   const isPicture =
-    first?.name === 'picture' &&
-    !first.isClosing &&
-    image?.name === 'img' &&
-    !image.isClosing &&
-    last?.name === 'picture' &&
-    last.isClosing &&
-    sources.every((one) => one.name === 'source' && !one.isClosing)
-  return isPicture ? { sources, image } : undefined
+    isOpening(first, 'picture') &&
+    isClosing(rest.at(-1), 'picture') &&
+    sources.every((one) => isOpening(one, 'source'))
+  return isPicture && isOpening(image, 'img') ? { sources, image } : undefined
 }
 
 /** The schemes a source is shown in: both without a media, none with a media of another kind. */
@@ -101,21 +112,27 @@ const getSourceSchemes = (source: Tag): readonly Scheme[] => {
   return scheme ? [scheme] : []
 }
 
-const getSize = (value: string | undefined): string | undefined =>
-  value !== undefined && SIZE.test(value) ? value : undefined
-
-/** The picture the HTML is, or undefined where it is anything else. */
-export const parsePicture = (html: string, decode: (value: string) => string): Picture | undefined => {
-  const tags = readTags(html, decode)
-  const found = tags && getImageTags(tags)
-  const src = getLocalPath(found?.image.attrs.get('src') ?? '')
-  if (!found || src === undefined) return undefined
+/** The path each scheme shows, from the first source shown in it that names a path. */
+const getSchemePaths = (sources: readonly Tag[]): Partial<Record<Scheme, string>> => {
   const chosen: Partial<Record<Scheme, string>> = {}
-  for (const source of found.sources) {
+  for (const source of sources) {
     const path = getSourcePath(source.attrs.get('srcset') ?? '')
     if (path === undefined) continue
     for (const scheme of getSourceSchemes(source)) chosen[scheme] ??= path
   }
+  return chosen
+}
+
+const getSize = (value: string | undefined): string | undefined =>
+  value !== undefined && SIZE.test(value) ? value : undefined
+
+/** The picture the HTML is, or undefined where it is anything else. */
+const parsePicture = (html: string, decode: (value: string) => string): Picture | undefined => {
+  const tags = readTags(html, decode)
+  const found = tags && getImageTags(tags)
+  const src = getLocalPath(found?.image.attrs.get('src') ?? '')
+  if (!found || src === undefined) return undefined
+  const chosen = getSchemePaths(found.sources)
   const { attrs } = found.image
   return {
     light: chosen.light ?? src,
