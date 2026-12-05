@@ -1,0 +1,44 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { Linter } from "eslint";
+import { createBaseConfig } from "./base-eslint.mjs";
+
+const config = createBaseConfig(import.meta.dirname, { useProjectService: false });
+
+/** The lines the literal text rule reports in a component with the given template. */
+function findLiteralTextLines(template, filename = "src/Part.vue") {
+  const source = `<script setup lang="ts">\nconst words = { save: 'Save' }\n</script>\n\n<template>\n${template}\n</template>\n`;
+  return new Linter()
+    .verify(source, config, { filename })
+    .filter((message) => message.ruleId === "vue/no-bare-strings-in-template")
+    .map((message) => message.line);
+}
+
+describe("the literal text rule", () => {
+  it("fails a bare string in a template", () => {
+    assert.deepEqual(findLiteralTextLines("<p>Nothing here</p>"), [6]);
+  });
+
+  it("fails a static aria-label, placeholder, alt, title and label", () => {
+    const template = [
+      '<button aria-label="Close" />',
+      '<input placeholder="Search" />',
+      '<img alt="Logo" />',
+      '<div title="Menu" />',
+      '<Field label="Name" />',
+    ].join("\n");
+    assert.deepEqual(findLiteralTextLines(template), [6, 7, 8, 9, 10]);
+  });
+
+  it("passes a words binding, in text and in an attribute", () => {
+    assert.deepEqual(findLiteralTextLines('<p :title="words.save">{{ words.save }}</p>'), []);
+  });
+
+  it("passes a number, a punctuation only text and an empty element", () => {
+    assert.deepEqual(findLiteralTextLines("<p>12</p>\n<p>/</p>\n<p>…</p>\n<p />"), []);
+  });
+
+  it("passes a slot", () => {
+    assert.deepEqual(findLiteralTextLines('<Card><slot name="silence" /></Card>'), []);
+  });
+});
