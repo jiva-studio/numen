@@ -98,7 +98,7 @@ func TestReadAndWrite_DigestCachingAndErrorPaths(t *testing.T) {
 	t.Run("read populates digest so subsequent identical write is skipped", func(t *testing.T) {
 		store := newMemStore()
 		link := vaultlink.Link{RemoteVaultID: "aa", ServerSeq: 3}
-		raw, err := json.Marshal(link)
+		raw, err := json.Marshal(toLinkRecord(link))
 		if err != nil {
 			t.Fatal(err)
 		}

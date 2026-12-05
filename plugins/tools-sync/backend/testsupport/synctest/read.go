@@ -11,6 +11,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/hoststore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog"
 )
 
@@ -58,8 +59,8 @@ func (c *Computer) ReadStoreFile(t *testing.T, id domain.VaultID, name string) [
 
 func (c *Computer) Link(t *testing.T, id domain.VaultID) vaultlink.Link {
 	t.Helper()
-	var link vaultlink.Link
-	if err := json.Unmarshal(c.ReadStoreFile(t, id, LinkFile), &link); err != nil {
+	link, err := hoststore.NewLinks(hoststore.New(c.Host).WithServer(c.Server.URL)).ReadLink(t.Context(), id)
+	if err != nil {
 		t.Fatal(err)
 	}
 	return link

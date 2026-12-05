@@ -3,6 +3,7 @@ package hoststore_test
 import (
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
@@ -83,5 +84,32 @@ func TestLinks_ReadsTheLinkFromAJSONFile(t *testing.T) {
 
 	if want := newFullLink(); err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("ReadLink = %+v, %v, want %+v", got, err, want)
+	}
+}
+
+func TestLinks_KeepsTheTimeOfAFloorThroughAWriteAndARead(t *testing.T) {
+	start := time.Date(2026, time.November, 23, 12, 0, 0, 0, time.UTC)
+	link := vaultlink.Link{RemoteVaultID: "00"}
+	link.AddRetired(vaultlink.CreateRetiredFile([]byte{1}, 3, start))
+	link.AddRemoved(vaultlink.CreateRemovedFile([]byte{2}, "Draft.md", nil, 4, start))
+	vault := hosttest.CreateOnDisk(t, vaultName, nil)
+	id := vault.Vault().ID
+	links := hoststore.NewLinks(hoststore.New(synctest.Host{Root: vault}))
+	if err := links.WriteLink(t.Context(), id, link); err != nil {
+		t.Fatal(err)
+	}
+
+	restored, err := links.ReadLink(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	restored.PruneFloors(start.Add(vaultlink.FloorRetention))
+	if restored.GetFloor([]byte{1}) != 3 || restored.GetFloor([]byte{2}) != 4 {
+		t.Fatalf("floors = %d and %d at the last moment of the retention, want 3 and 4", restored.GetFloor([]byte{1}), restored.GetFloor([]byte{2}))
+	}
+	restored.PruneFloors(start.Add(vaultlink.FloorRetention + time.Second))
+	if restored.GetFloor([]byte{1}) != 0 || restored.GetFloor([]byte{2}) != 0 {
+		t.Errorf("floors = %d and %d one second after the retention, want both dropped: the saved time was lost", restored.GetFloor([]byte{1}), restored.GetFloor([]byte{2}))
 	}
 }

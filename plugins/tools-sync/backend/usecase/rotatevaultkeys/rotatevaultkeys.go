@@ -37,6 +37,7 @@ var ErrCatalogBusy = errors.New("the catalog changed on another device again and
 type Deps struct {
 	Catalog  ports.CatalogAccess
 	Format   vaultlink.CatalogFormat
+	Bodies   ports.CatalogBodies
 	Chain    ports.Chain
 	Crypto   ports.Crypto
 	Identity ports.Identity
@@ -203,7 +204,7 @@ func (u *RotateVaultKeys) openBody(ctx context.Context, entry *vaultlink.Catalog
 	if err != nil {
 		return vaultlink.CatalogBody{}, fmt.Errorf("open the body of catalog entry %d: %w", entry.Version, err)
 	}
-	return vaultlink.ParseCatalogBody(plain)
+	return u.deps.Bodies.ParseCatalogBody(plain)
 }
 
 func (u *RotateVaultKeys) append(ctx context.Context, entries []*vaultlink.CatalogEntry, last *vaultlink.CatalogEntry, body vaultlink.CatalogBody, own session.Identity) ([]vaultlink.VaultKey, error) {
@@ -238,7 +239,7 @@ func (u *RotateVaultKeys) newEntry(ctx context.Context, entries []*vaultlink.Cat
 		previous := u.deps.Format.GetEntryID(entries[len(entries)-1])
 		entry.PrevHash = previous[:]
 	}
-	plain, err := body.Encode()
+	plain, err := u.deps.Bodies.EncodeCatalogBody(body)
 	if err != nil {
 		return nil, err
 	}

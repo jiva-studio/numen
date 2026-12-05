@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog/cataloglog"
 )
 
@@ -111,7 +112,7 @@ func newDeleteFixture(t *testing.T) *deleteFixture {
 		shares: &fakeShareCloser{},
 	}
 	f.uc = NewDeleteCloudVault(Deps{
-		Log:        cataloglog.NewLog(cataloglog.Deps{Catalog: f.catalog, Format: fakeConnectFormat{}, Chain: f.chain, Crypto: f.crypto, Identity: f.identity, Journals: f.journals}),
+		Log:        cataloglog.NewLog(cataloglog.Deps{Catalog: f.catalog, Format: fakeConnectFormat{}, Bodies: syncformat.NewCatalogBodies(), Chain: f.chain, Crypto: f.crypto, Identity: f.identity, Journals: f.journals}),
 		Crypto:     f.crypto,
 		Identity:   f.identity,
 		Host:       f.host,
@@ -126,7 +127,7 @@ func newDeleteFixture(t *testing.T) *deleteFixture {
 
 func (f *deleteFixture) addCatalogEntry(t *testing.T, vaultID []byte, body vaultlink.CatalogBody) {
 	t.Helper()
-	plain, err := body.Encode()
+	plain, err := syncformat.NewCatalogBodies().EncodeCatalogBody(body)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +209,7 @@ func TestDeleteCloudVault_SuccessSortsLocksMarksRemovedDeletesAndForgets(t *test
 	if err != nil {
 		t.Fatalf("open appended body: %v", err)
 	}
-	body, err := vaultlink.ParseCatalogBody(plain)
+	body, err := syncformat.NewCatalogBodies().ParseCatalogBody(plain)
 	if err != nil {
 		t.Fatalf("parse appended body: %v", err)
 	}

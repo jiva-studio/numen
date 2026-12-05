@@ -2,7 +2,6 @@ package vaultlink_test
 
 import (
 	"encoding/binary"
-	"encoding/json"
 	"slices"
 	"testing"
 	"time"
@@ -76,27 +75,3 @@ func TestLink_DropsTheFloorsOlderThanTheRetentionAndKeepsTheNewerOnes(t *testing
 	}
 }
 
-func TestLink_KeepsTheTimeOfAFloorThroughASaveAndARead(t *testing.T) {
-	t.Parallel()
-	start := time.Date(2026, time.November, 23, 12, 0, 0, 0, time.UTC)
-	var link vaultlink.Link
-	link.AddRetired(vaultlink.CreateRetiredFile(fileID(1), 3, start))
-	link.AddRemoved(vaultlink.CreateRemovedFile(fileID(2), "Draft.md", nil, 4, start))
-	saved, err := json.Marshal(link)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var restored vaultlink.Link
-	if err := json.Unmarshal(saved, &restored); err != nil {
-		t.Fatal(err)
-	}
-
-	restored.PruneFloors(start.Add(vaultlink.FloorRetention))
-	if restored.GetFloor(fileID(1)) != 3 || restored.GetFloor(fileID(2)) != 4 {
-		t.Fatalf("floors = %d and %d at the last moment of the retention, want 3 and 4", restored.GetFloor(fileID(1)), restored.GetFloor(fileID(2)))
-	}
-	restored.PruneFloors(start.Add(vaultlink.FloorRetention + time.Second))
-	if restored.GetFloor(fileID(1)) != 0 || restored.GetFloor(fileID(2)) != 0 {
-		t.Errorf("floors = %d and %d one second after the retention, want both dropped: the saved time was lost", restored.GetFloor(fileID(1)), restored.GetFloor(fileID(2)))
-	}
-}

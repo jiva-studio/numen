@@ -27,6 +27,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/accountdata"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog/cataloglog"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/endorse"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/finalpass"
@@ -136,12 +137,13 @@ func newStores(state *hoststore.State) stores {
 func (r *runtime) newSyncDeps(p parts, serverSide *serveradapter.Server, c clouds, s stores) assembly.Deps {
 	catalogSide, shares, revisions := cloud.NewCatalog(c.catalog, c.catalog), cloud.NewShares(c.shares, c.blobs), cloud.NewRevisions(c.revisions)
 	id, health, random, format, catalogFormat := p.identity, p.getHealth(), loops.NewRandom(), cloud.RevisionFormat{}, cloud.CatalogFormat{}
-	sealed := syncformat.New()
+	sealed, bodies := syncformat.New(), syncformat.NewCatalogBodies()
 	return assembly.Deps{
-		Catalogs: groups.Catalogs{Access: catalogSide, Format: catalogFormat, Chain: c.account, Crypto: id, Identity: id, Host: p.vaults, Links: s.links,
-			Journals: s.account, Cloud: catalogSide, Challenges: serverSide, Forget: s.links, Health: health, Random: random, Locker: s.links, Vaults: p.vaults},
+		Catalogs: groups.Catalogs{
+			Log:  cataloglog.Deps{Catalog: catalogSide, Format: catalogFormat, Bodies: bodies, Chain: c.account, Crypto: id, Identity: id, Journals: s.account},
+			Host: p.vaults, Links: s.links, Cloud: catalogSide, Challenges: serverSide, Forget: s.links, Health: health, Random: random, Locker: s.links, Vaults: p.vaults},
 		VaultList: groups.VaultList{Host: p.vaults, State: s.links, Statuses: s.progress, Crypto: id, Locker: s.links, Cloud: catalogSide, Identity: id, Chain: c.account},
-		Keys: groups.Keys{Catalog: catalogSide, CatalogFormat: catalogFormat, Chain: c.account, Crypto: id, Identity: id, Host: p.vaults, Links: s.links,
+		Keys: groups.Keys{Catalog: catalogSide, CatalogFormat: catalogFormat, Bodies: bodies, Chain: c.account, Crypto: id, Identity: id, Host: p.vaults, Links: s.links,
 			Random: random, Revisions: revisions, RevisionFormat: format, Metas: sealed, Shares: shares, ShareFormat: cloud.ShareFormat{}},
 		Shares: groups.Shares{ReaderChains: cloud.NewReaderChains(c.shares), Revisions: revisions, RevisionFormat: format,
 			Metas: sealed, Entries: sealed, Chain: c.account, Health: health, Clock: p.clock,

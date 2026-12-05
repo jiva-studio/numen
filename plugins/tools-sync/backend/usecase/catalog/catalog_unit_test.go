@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog/cataloglog"
 )
 
@@ -96,7 +97,7 @@ func newListFixture(t *testing.T) *listFixture {
 		cloud:    &fakeCloudVaults{},
 	}
 	f.deps = Deps{
-		Log:      cataloglog.NewLog(cataloglog.Deps{Catalog: f.catalog, Format: fakeConnectFormat{}, Chain: f.chain, Crypto: f.crypto, Identity: f.identity, Journals: f.journals}),
+		Log:      cataloglog.NewLog(cataloglog.Deps{Catalog: f.catalog, Format: fakeConnectFormat{}, Bodies: syncformat.NewCatalogBodies(), Chain: f.chain, Crypto: f.crypto, Identity: f.identity, Journals: f.journals}),
 		Crypto:   f.crypto,
 		Identity: f.identity,
 		Host:     f.host,
@@ -108,7 +109,7 @@ func newListFixture(t *testing.T) *listFixture {
 
 func (f *listFixture) appendEntry(t *testing.T, vaultID []byte, body vaultlink.CatalogBody) *vaultlink.CatalogEntry {
 	t.Helper()
-	plain, err := body.Encode()
+	plain, err := syncformat.NewCatalogBodies().EncodeCatalogBody(body)
 	if err != nil {
 		t.Fatal(err)
 	}

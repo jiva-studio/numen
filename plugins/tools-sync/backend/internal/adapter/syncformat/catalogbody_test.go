@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 )
 
 func TestCatalogBody_EncodesAsJSONAndReadsItBack(t *testing.T) {
@@ -26,12 +27,12 @@ func TestCatalogBody_EncodesAsJSONAndReadsItBack(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			raw, err := tc.body.Encode()
+			raw, err := syncformat.NewCatalogBodies().EncodeCatalogBody(tc.body)
 			if err != nil || string(raw) != tc.want {
-				t.Errorf("Encode = %s, %v, want %s", raw, err, tc.want)
+				t.Errorf("EncodeCatalogBody = %s, %v, want %s", raw, err, tc.want)
 			}
 
-			got, err := vaultlink.ParseCatalogBody([]byte(tc.want))
+			got, err := syncformat.NewCatalogBodies().ParseCatalogBody([]byte(tc.want))
 
 			if err != nil || !reflect.DeepEqual(got, tc.body) {
 				t.Errorf("ParseCatalogBody = %+v, %v, want %+v", got, err, tc.body)
@@ -41,7 +42,7 @@ func TestCatalogBody_EncodesAsJSONAndReadsItBack(t *testing.T) {
 }
 
 func TestCatalogBody_ReturnsAnErrorForTextThatIsNotJSON(t *testing.T) {
-	if _, err := vaultlink.ParseCatalogBody([]byte("{")); err == nil {
+	if _, err := syncformat.NewCatalogBodies().ParseCatalogBody([]byte("{")); err == nil {
 		t.Error("ParseCatalogBody({) = nil error, want an error")
 	}
 }
