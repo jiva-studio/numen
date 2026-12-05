@@ -65,7 +65,6 @@ func (Codec) EncodeCounts(cache review.CountsCache) ([]byte, error) {
 	return json.Marshal(buildCountsRecord(cache))
 }
 
-// DecodeSchedules reads a cache of the schedules.
 func (Codec) DecodeSchedules(raw []byte) (review.SchedulesCache, error) {
 	var stored schedulesRecord
 	if err := json.Unmarshal(raw, &stored); err != nil {

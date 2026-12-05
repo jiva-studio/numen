@@ -157,23 +157,18 @@ type AnswerFormat interface {
 	WriteAnswer(a review.Answer) ([]byte, error)
 }
 
-// CountsFormat is the cache of the counted days.
+// CountsFormat is the log of answers and the cache of the counted days.
 type CountsFormat interface {
+	AnswerFormat
 	DecodeCounts(raw []byte) (review.CountsCache, error)
 	EncodeCounts(cache review.CountsCache) ([]byte, error)
 }
 
-// SchedulesFormat is the cache of the schedules.
+// SchedulesFormat is the log of answers and the cache of the schedules.
 type SchedulesFormat interface {
+	AnswerFormat
 	DecodeSchedules(raw []byte) (review.SchedulesCache, error)
 	EncodeSchedules(cache review.SchedulesCache) ([]byte, error)
-}
-
-// ReviewFormat is the content of the files the plugin keeps of the review.
-type ReviewFormat interface {
-	AnswerFormat
-	CountsFormat
-	SchedulesFormat
 }
 
 // ScheduleAlgorithm is the algorithm that schedules a card at the retention a preset requests.

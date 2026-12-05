@@ -24,7 +24,7 @@ const keptVersion = 2
 // than ones counted, and a schedule depends on the order of the answers.
 type Schedules struct {
 	logs         ports.LogStores
-	format       ports.ReviewFormat
+	format       ports.SchedulesFormat
 	Cache        ports.ScheduleStore
 	Report       func(what string, err error)
 	scheduler    review.Scheduler
@@ -51,7 +51,7 @@ type reviewCardSource interface {
 // each card is worked out at.
 func NewSchedules(
 	logs ports.LogStores,
-	format ports.ReviewFormat,
+	format ports.SchedulesFormat,
 	scheduler review.Scheduler,
 	day review.Day,
 	reviewCards reviewCardSource,

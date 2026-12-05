@@ -8,7 +8,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
 )
 
-func TestTheLineOfAnAnswerIsReadAndWrittenWithItsEdges(t *testing.T) {
+func TestAnswerLinesAtTheEdgesOfAFile(t *testing.T) {
 	now := time.Date(2026, 6, 10, 12, 0, 0, 0, time.UTC)
 	codec := Codec{}
 	undoRaw, err := codec.WriteAnswer(review.Answer{ID: "u1", At: now, Undoes: "a1"})

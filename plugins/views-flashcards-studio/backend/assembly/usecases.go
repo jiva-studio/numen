@@ -8,6 +8,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/edit"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/reviewjson"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/flashcards"
 )
@@ -63,7 +64,6 @@ type Config struct {
 	NewCardIDAssigner func(index IndexUpdate) ports.CardIDAssigner
 	Index             IndexUpdate
 	Logs              ports.LogStores
-	Format            ports.ReviewFormat
 	Schedules         ports.ScheduleStore
 	DayCounts         ports.ScheduleStore
 	Report            func(what string, err error)
@@ -98,14 +98,14 @@ func NewUseCases[P any](cfg Config, newPresets NewPresets[P]) (ReviewUseCases, S
 		defaultScheduler = cfg.Scheduler.CreateScheduler(review.NewDefaultPreset().Retention)
 		createScheduler = cfg.Scheduler.CreateScheduler
 	}
-	schedules := flashcards.NewSchedules(cfg.Logs, cfg.Format, defaultScheduler, cfg.Day, reviewCards, deckPresets)
+	schedules := flashcards.NewSchedules(cfg.Logs, reviewjson.Codec{}, defaultScheduler, cfg.Day, reviewCards, deckPresets)
 	schedules.Cache = cfg.Schedules
 	schedules.Report = cfg.Report
 	if createScheduler != nil {
 		schedules.GetScheduler = createScheduler
 	}
 
-	counted := flashcards.NewCountReviews(cfg.Logs, cfg.Format, schedules, cfg.Day, cfg.Now)
+	counted := flashcards.NewCountReviews(cfg.Logs, reviewjson.Codec{}, schedules, cfg.Day, cfg.Now)
 	counted.Cache = cfg.DayCounts
 	counted.Report = cfg.Report
 
@@ -115,7 +115,7 @@ func NewUseCases[P any](cfg Config, newPresets NewPresets[P]) (ReviewUseCases, S
 		curves.GetScheduler = createScheduler
 	}
 
-	log := &flashcards.Log{Stores: cfg.Logs, Entropy: cfg.Entropy, Format: cfg.Format}
+	log := &flashcards.Log{Stores: cfg.Logs, Entropy: cfg.Entropy, Format: reviewjson.Codec{}}
 	session := flashcards.NewSession(assigning, reviewCards, schedules, deckPresets, cfg.Day, cfg.Now)
 	return ReviewUseCases{
 			ReviewCards:   reviewCards,
