@@ -28,11 +28,8 @@ const nothing = computed(() => getIdleReason(curve.value))
 /** The message shown in place of the control when the goal has nothing to work on. */
 const emptyGoalExplanation = computed(() => {
   if (nothing.value === 'noCards') return words.noCards(curve.value.decks)
-  return nothing.value === 'unpointed'
-    ? words.unpointed
-    : nothing.value === 'beginsNothing'
-      ? words.beginsNothing
-      : ''
+  if (nothing.value === 'unpointed') return words.unpointed
+  return nothing.value === 'beginsNothing' ? words.beginsNothing : ''
 })
 
 /** The three goals, as the switch above the curve offers them. */

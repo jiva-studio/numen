@@ -148,6 +148,37 @@ const isCurrentOutOfView = (view: EditorView, current: number): boolean => {
   return block.bottom <= scrollTop || block.top >= scrollTop + clientHeight
 }
 
+function watchUserScroll(dom: HTMLElement, onScroll: (isUser: boolean) => void): () => void {
+  let lastInput = Number.NEGATIVE_INFINITY
+  let isPressed = false
+  const onInput = (event: Event) => {
+    lastInput = event.timeStamp
+  }
+  const onPointerDown = (event: PointerEvent) => {
+    if (event.target !== dom) return
+    isPressed = true
+    lastInput = event.timeStamp
+  }
+  const onPointerUp = () => {
+    isPressed = false
+  }
+  const onScrollEvent = (event: Event) => {
+    onScroll(isPressed || event.timeStamp - lastInput < USER_SCROLL_WINDOW_MS)
+  }
+  dom.addEventListener('wheel', onInput, { passive: true })
+  dom.addEventListener('touchmove', onInput, { passive: true })
+  dom.addEventListener('pointerdown', onPointerDown)
+  dom.addEventListener('scroll', onScrollEvent)
+  win.addEventListener('pointerup', onPointerUp)
+  return () => {
+    dom.removeEventListener('wheel', onInput)
+    dom.removeEventListener('touchmove', onInput)
+    dom.removeEventListener('pointerdown', onPointerDown)
+    dom.removeEventListener('scroll', onScrollEvent)
+    win.removeEventListener('pointerup', onPointerUp)
+  }
+}
+
 export function createTimeGutter(
   goToLine: (line: number) => void,
   onScrollAway: () => void,
@@ -168,36 +199,12 @@ export function createTimeGutter(
         if (view === got) applyState(lastTime, false)
       })
     }
-    const dom = got.scrollDOM
-    let lastInput = Number.NEGATIVE_INFINITY
-    let isPressed = false
-    const onInput = (event: Event) => {
-      lastInput = event.timeStamp
-    }
-    const onPointerDown = (event: PointerEvent) => {
-      if (event.target !== dom) return
-      isPressed = true
-      lastInput = event.timeStamp
-    }
-    const onPointerUp = () => {
-      isPressed = false
-    }
-    const onScroll = (event: Event) => {
-      const isUser = isPressed || event.timeStamp - lastInput < USER_SCROLL_WINDOW_MS
+    const stopWatching = watchUserScroll(got.scrollDOM, (isUser) => {
       if (isUser && last && isCurrentOutOfView(got, last.current)) onScrollAway()
-    }
-    dom.addEventListener('wheel', onInput, { passive: true })
-    dom.addEventListener('touchmove', onInput, { passive: true })
-    dom.addEventListener('pointerdown', onPointerDown)
-    dom.addEventListener('scroll', onScroll)
-    win.addEventListener('pointerup', onPointerUp)
+    })
     return {
       destroy: () => {
-        dom.removeEventListener('wheel', onInput)
-        dom.removeEventListener('touchmove', onInput)
-        dom.removeEventListener('pointerdown', onPointerDown)
-        dom.removeEventListener('scroll', onScroll)
-        win.removeEventListener('pointerup', onPointerUp)
+        stopWatching()
         if (view === got) view = null
       },
     }

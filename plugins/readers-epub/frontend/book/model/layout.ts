@@ -165,6 +165,53 @@ function holdUntilStood<T>(isStood: () => boolean, read: () => T): Readonly<Ref<
   return followed
 }
 
+function settleOncePerFrame(run: () => void): () => void {
+  let isQueued = false
+  return () => {
+    if (isQueued) return
+    isQueued = true
+    onNextFrame(() => {
+      isQueued = false
+      run()
+    })
+  }
+}
+
+function createResizeSettling(
+  viewport: Readonly<Ref<{ width: number; height: number }>>,
+  settle: () => void,
+) {
+  let measuredSize = viewport.value
+  let framesSinceResize = 0
+  let isQueued = false
+
+  const waitForSettledSize = (): void => {
+    onNextFrame(() => {
+      framesSinceResize += 1
+      if (framesSinceResize < SETTLED_FRAMES) {
+        waitForSettledSize()
+        return
+      }
+      isQueued = false
+      settle()
+    })
+  }
+
+  return {
+    markMeasured: (): void => {
+      measuredSize = viewport.value
+    },
+    settleResized: (): void => {
+      const { width, height } = viewport.value
+      if (!isQueued && width === measuredSize.width && height === measuredSize.height) return
+      framesSinceResize = 0
+      if (isQueued) return
+      isQueued = true
+      waitForSettledSize()
+    },
+  }
+}
+
 function createBookSettling(options: BookSettlingOptions) {
   const { area, paper, leaving } = options.elements
   const signals = { viewport: options.column.viewport, textSize: options.column.textSize }
@@ -191,6 +238,10 @@ function createBookSettling(options: BookSettlingOptions) {
     entry = { way, leaving: isShown ? createLeavingSpread(text, holder) : undefined }
   }
 
+  const resizeSettling = createResizeSettling(signals.viewport, () =>
+    settle(options.turns.getKeptOffset),
+  )
+
   const lay = (getKeep: () => number, led?: BookLink) => {
     const box = area.value
     const text = paper.value
@@ -212,10 +263,9 @@ function createBookSettling(options: BookSettlingOptions) {
     options.column.isStood.value = true
   }
 
-  let measuredSize = signals.viewport.value
   const settle = (getKeep: () => number, led?: BookLink) => {
     options.column.measure()
-    measuredSize = signals.viewport.value
+    resizeSettling.markMeasured()
     if (!options.column.isMeasured.value) return
     onNextFrame(() => {
       const text = paper.value
@@ -225,43 +275,13 @@ function createBookSettling(options: BookSettlingOptions) {
     })
   }
 
-  let isKeptQueued = false
-  const settleKept = () => {
-    if (isKeptQueued) return
-    isKeptQueued = true
-    onNextFrame(() => {
-      isKeptQueued = false
-      settle(options.turns.getKeptOffset)
-    })
-  }
-
-  let framesSinceResize = 0
-  let isResizeQueued = false
-  const waitForSettledSize = () => {
-    onNextFrame(() => {
-      framesSinceResize += 1
-      if (framesSinceResize < SETTLED_FRAMES) {
-        waitForSettledSize()
-        return
-      }
-      isResizeQueued = false
-      settle(options.turns.getKeptOffset)
-    })
-  }
-  const settleResized = () => {
-    const { width, height } = signals.viewport.value
-    if (!isResizeQueued && width === measuredSize.width && height === measuredSize.height) return
-    framesSinceResize = 0
-    if (isResizeQueued) return
-    isResizeQueued = true
-    waitForSettledSize()
-  }
+  const settleKept = settleOncePerFrame(() => settle(options.turns.getKeptOffset))
 
   watchBookLayout(options.props, signals, {
     prepareEntry,
     settle,
     settleKept,
-    settleResized,
+    settleResized: resizeSettling.settleResized,
     getKeptOffset: options.turns.getKeptOffset,
     keepOffset: options.turns.keepOffset,
     takeLedLink: options.takeLedLink,

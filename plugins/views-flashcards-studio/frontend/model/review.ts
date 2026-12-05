@@ -145,16 +145,68 @@ function useChosenVault(deps: {
   )
 }
 
+interface KeyBindingParts {
+  on: Ref<ReviewScreen>
+  vaultCount: ComputedRef<VaultCardsDue | null>
+  schedules: ReturnType<typeof useVaultPresets>
+  state: ReturnType<typeof useReviewSession>
+  panels: ReturnType<typeof usePanels>
+  actions: {
+    start: (deck: string) => Promise<void>
+    recordReview: (how: Grade) => Promise<void>
+    leave: () => Promise<void>
+    goToVaults: () => void
+  }
+  notesPage: Ref<NotesPage | null>
+  reportError: (error: unknown) => void
+}
+
+function createKeyBindings(parts: KeyBindingParts) {
+  const { on, vaultCount, schedules, state, panels, actions, notesPage, reportError } = parts
+  return createReviewKeys({
+    view: {
+      getScreen: () => on.value,
+      getChosenVault: () => vaultCount.value,
+      getPresetsByDeck: () => schedules.byDeck.value,
+      isShown: () => state.cards.queue.isAnswerShown.value,
+      getShowing: () => panels.showing.value,
+    },
+    actions: {
+      start: (deck) => {
+        actions.start(deck).catch(reportError)
+      },
+      show: state.show,
+      answer: (how) => {
+        actions.recordReview(how).catch(reportError)
+      },
+      takeBack: () => {
+        state.answering.takeBack().catch(reportError)
+      },
+      leave: () => {
+        actions.leave().catch(reportError)
+      },
+      goToVaults: actions.goToVaults,
+      scrollPage: (back) => notesPage.value?.scrollPage(back),
+    },
+    panels: {
+      toggleAgent: panels.toggleAgent,
+      toggleNotes: panels.toggleNotes,
+      closeAgent: panels.agentPanel.closePanel,
+      closeNotes: panels.notesPanel.actions.closePanel,
+    },
+  })
+}
+
+const getWidest = ({ screen, page }: ReturnType<ReviewDeps['getViewport']>): number =>
+  Math.max(screen, page)
+
 export const useReview = (deps: ReviewDeps) => {
   const { notices } = deps
   const state = useReviewSession({ cards, reportError: notices.reportError })
   const reviewDays = useReviewDays({
     cards,
     reportError: notices.reportError,
-    getWidest: () => {
-      const { screen, page } = deps.getViewport()
-      return Math.max(screen, page)
-    },
+    getWidest: () => getWidest(deps.getViewport()),
   })
   const schedules = useVaultPresets({ presets: cards })
   const notesPage = shallowRef<NotesPage | null>(null)
@@ -196,47 +248,17 @@ export const useReview = (deps: ReviewDeps) => {
     reportError: notices.reportError,
     goToVaults: deps.goToVaults,
   })
-  const actions = {
-    readSchedules,
-    start: sessionActions.start,
-    startPreset: sessionActions.startPreset,
-    leave: navigationActions.leave,
-    goToVaults: navigationActions.goToVaults,
-    recordReview: sessionActions.recordReview,
-    refresh: navigationActions.refresh,
-  }
+  const actions = { readSchedules, ...sessionActions, ...navigationActions }
 
-  const { onKeyDown } = createReviewKeys({
-    view: {
-      getScreen: () => on.value,
-      getChosenVault: () => vaultCount.value,
-      getPresetsByDeck: () => schedules.byDeck.value,
-      isShown: () => state.cards.queue.isAnswerShown.value,
-      getShowing: () => panels.showing.value,
-    },
-    actions: {
-      start: (deck) => {
-        actions.start(deck).catch(notices.reportError)
-      },
-      show: state.show,
-      answer: (how) => {
-        actions.recordReview(how).catch(notices.reportError)
-      },
-      takeBack: () => {
-        state.answering.takeBack().catch(notices.reportError)
-      },
-      leave: () => {
-        actions.leave().catch(notices.reportError)
-      },
-      goToVaults: actions.goToVaults,
-      scrollPage: (back) => notesPage.value?.scrollPage(back),
-    },
-    panels: {
-      toggleAgent: panels.toggleAgent,
-      toggleNotes: panels.toggleNotes,
-      closeAgent: panels.agentPanel.closePanel,
-      closeNotes: panels.notesPanel.actions.closePanel,
-    },
+  const { onKeyDown } = createKeyBindings({
+    on,
+    vaultCount,
+    schedules,
+    state,
+    panels,
+    actions,
+    notesPage,
+    reportError: notices.reportError,
   })
 
   deps.counts.start()

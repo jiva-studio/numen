@@ -46,6 +46,50 @@ const replaceTags = (tags: Map<string, readonly string[]>, whole: TagsByPath): v
   for (const [path, found] of Object.entries(whole)) setPathTags(tags, path, found)
 }
 
+const readTagMap = (
+  api: TagMapApi,
+  signal: AbortSignal,
+): Promise<Result<TagMapResponse, ApiError>> =>
+  api.getTagMap({ signal }).catch((): Result<TagMapResponse, ApiError> => ({
+    ok: false,
+    error: { code: 'unavailable', message: '' },
+  }))
+
+function createScopeTracker() {
+  const scopes = new Set<EffectScope>()
+  return {
+    hasScopes: (): boolean => scopes.size > 0,
+    track: (): void => {
+      const scope = getCurrentScope()
+      if (!scope || scopes.has(scope)) return
+      scopes.add(scope)
+      onScopeDispose(() => {
+        scopes.delete(scope)
+      })
+    },
+    clear: (): void => scopes.clear(),
+  }
+}
+
+interface WriteGuard {
+  readonly getVersion: () => number
+  readonly isStopped: () => boolean
+  readonly invalidate: () => void
+  readonly apply: (changed: TagsByPath) => void
+}
+
+function beginGuardedWrite(guard: WriteGuard): (changed?: TagsByPath) => void {
+  const startVersion = guard.getVersion()
+  let isDone = false
+  return (changed) => {
+    if (isDone || guard.isStopped()) return
+    isDone = true
+    if (!changed) return
+    if (startVersion !== guard.getVersion()) guard.invalidate()
+    else guard.apply(changed)
+  }
+}
+
 /**
  * The map of the tags of the vault: read from GetTagMap on the first read or waitForLoad call, updated
  * directly when SetTags writes a note, and refreshed on onVaultChange while a view or effect scope is
@@ -54,7 +98,7 @@ const replaceTags = (tags: Map<string, readonly string[]>, whole: TagsByPath): v
  */
 export function createTagMap({ api, events }: TagMapDeps): TagMap {
   const tags = shallowReactive(new Map<string, readonly string[]>())
-  const scopes = new Set<EffectScope>()
+  const scopes = createScopeTracker()
   let controller: AbortController | undefined
   let currentRead: Promise<void> | undefined
   let isFresh = false
@@ -62,24 +106,10 @@ export function createTagMap({ api, events }: TagMapDeps): TagMap {
   let needsReload = false
   let version = 0
 
-  const trackScope = (): void => {
-    const scope = getCurrentScope()
-    if (!scope || scopes.has(scope)) return
-    scopes.add(scope)
-    onScopeDispose(() => {
-      scopes.delete(scope)
-    })
-  }
-
   const readOnce = async (): Promise<boolean> => {
     const current = new AbortController()
     controller = current
-    const result = await api
-      .getTagMap({ signal: current.signal })
-      .catch((): Result<TagMapResponse, ApiError> => ({
-        ok: false,
-        error: { code: 'unavailable', message: '' },
-      }))
+    const result = await readTagMap(api, current.signal)
     if (isStopped || current.signal.aborted || !result.ok) return false
     version += 1
     replaceTags(tags, result.value.tags)
@@ -93,7 +123,7 @@ export function createTagMap({ api, events }: TagMapDeps): TagMap {
     const pass = readOnce().then((didRead) => {
       currentRead = undefined
       isFresh = didRead && !needsReload && !isStopped
-      if (needsReload && !isStopped && scopes.size > 0) requestLoad()
+      if (needsReload && !isStopped && scopes.hasScopes()) requestLoad()
     })
     currentRead = pass
     return pass
@@ -110,7 +140,7 @@ export function createTagMap({ api, events }: TagMapDeps): TagMap {
       return
     }
     isFresh = false
-    if (scopes.size > 0) requestLoad()
+    if (scopes.hasScopes()) requestLoad()
   }
 
   const applySetTags = (changed: TagsByPath): void => {
@@ -125,25 +155,18 @@ export function createTagMap({ api, events }: TagMapDeps): TagMap {
 
   return {
     getTags: (path) => {
-      trackScope()
+      scopes.track()
       if (!isFresh) requestLoad()
       return tags.get(path) ?? NO_TAGS
     },
     setTags: applySetTags,
-    beginWrite: () => {
-      const startVersion = version
-      let isDone = false
-      return (changed) => {
-        if (isDone || isStopped) return
-        isDone = true
-        if (!changed) return
-        if (startVersion !== version) {
-          invalidate()
-          return
-        }
-        applySetTags(changed)
-      }
-    },
+    beginWrite: () =>
+      beginGuardedWrite({
+        getVersion: () => version,
+        isStopped: () => isStopped,
+        invalidate,
+        apply: applySetTags,
+      }),
     waitForLoad: () => (isFresh ? Promise.resolve() : startRead()),
     stop: () => {
       isStopped = true
