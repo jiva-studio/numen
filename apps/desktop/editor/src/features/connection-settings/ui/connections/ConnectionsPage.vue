@@ -111,6 +111,7 @@ function onCancelDelete(): void {
         tone="danger"
         :text="deletion.text.value"
         :label="words.connectionDelete"
+        :close-label="words.connectionClose"
         :confirm-text="words.connectionDeleteConfirm"
         :cancel-text="words.connectionDeleteCancel"
         @confirm="onConfirmDelete"

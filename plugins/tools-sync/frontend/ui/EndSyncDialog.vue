@@ -31,6 +31,7 @@ onMounted(() => {
     v-if="kind === 'stop'"
     role="alertdialog"
     :label="words.stopSyncingQuestion(name)"
+    :close-label="words.closeDialog"
     :described-by="textId"
     @cancel="emit('cancel')"
   >
@@ -44,6 +45,7 @@ onMounted(() => {
   <ConfirmDialog
     v-else
     :label="words.leaveTitle"
+    :close-label="words.closeDialog"
     :text="words.leaveText"
     :confirm-text="words.leaveShare"
     :cancel-text="words.cancel"
