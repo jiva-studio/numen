@@ -71,8 +71,6 @@ func (r *modelRecognizer) Recognize(_ context.Context, page image.Image) ([]scan
 	return []scan.Block{{Text: r.model.Recognizer, IsHeading: false, Boxes: nil}}, nil
 }
 
-// runChangingSettings recognizes the atlas while the settings change to values once the first page
-// is read, and returns the pages read and the progress record the stopped run kept.
 func runChangingSettings(t *testing.T, values map[string]string) ([]pageRead, *progress.Record) {
 	t.Helper()
 	vault := hosttest.New("Physics")
