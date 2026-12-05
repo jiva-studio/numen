@@ -6,7 +6,6 @@ import (
 	"time"
 
 	connectiondomain "github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/modelcalls"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/modelcalls/modelcalltest"
 )
