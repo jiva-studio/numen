@@ -1889,6 +1889,27 @@
       ]
     },
     {
+      "name": "ts/duplicate-files",
+      "paths": [
+        "apps/desktop/**/*.{ts,vue}",
+        "libs/ui/**/*.{ts,vue}",
+        "libs/plugin/loader/**/*.{ts,vue}",
+        "libs/plugin/manager/**/*.{ts,vue}",
+        "libs/core/client/**/*.{ts,vue}"
+      ],
+      "tags": [
+        "structure",
+        "ts",
+        "window",
+        "library",
+        "fast"
+      ],
+      "selftest": "structure/ts/duplicate-files/check.test.mjs",
+      "runner": "verifiers",
+      "module": "structure/ts/duplicate-files/check.mjs",
+      "export": "DUPLICATE_FILES_VERIFIERS"
+    },
+    {
       "name": "ts/duplication",
       "paths": [
         "libs/**/*.{ts,vue,go}",

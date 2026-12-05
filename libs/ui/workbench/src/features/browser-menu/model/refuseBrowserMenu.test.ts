@@ -4,7 +4,7 @@
  * opens; the menus the application draws still do.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { refuseBrowserMenu } from './browserMenu'
+import { refuseBrowserMenu } from './refuseBrowserMenu'
 
 let stop: (() => void) | undefined
 
