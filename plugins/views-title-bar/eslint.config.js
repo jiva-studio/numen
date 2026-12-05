@@ -360,6 +360,13 @@ export default [
       'max-statements': 'off',
     },
   },
+  {
+    files: ['**/testing/**', '**/fixtures/**'],
+    rules: {
+      'max-lines-per-function': 'off',
+      'max-statements': 'off',
+    },
+  },
   // Configuration scripts are outside the TypeScript project.
   {
     files: ['**/*.js'],
