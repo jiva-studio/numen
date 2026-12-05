@@ -1,13 +1,12 @@
 <script setup lang="ts">
 /**
- * One plugin of the plugin list: a navigation row with the category icon, the name and the
+ * One plugin of the plugin list: a navigation row with the name and the
  * description, a label when the plugin is not installed or an icon of its severity when it has an
  * error or a warning, and a context menu to enable, disable or open the plugin.
  */
 import { computed, ref } from 'vue'
 import { TriangleAlert } from '@lucide/vue'
 import { Menu, type MenuItem } from '@numen/ui'
-import { getPluginCategory } from './filter'
 import NavigationRow from './NavigationRow.vue'
 import type { PluginHealth } from './pluginInfo'
 import { isInstalled, type ManagedPlugin } from './plugins'
@@ -63,7 +62,6 @@ function onChooseMenuItem(id: string): void {
   <NavigationRow
     :name="props.plugin.name"
     :detail="props.plugin.description"
-    :category="getPluginCategory(props.plugin)"
     :label="words.pluginRow(props.plugin.name, pluginState)"
     :is-dimmed="pluginState === 'disabled'"
     @select="onSelect"
