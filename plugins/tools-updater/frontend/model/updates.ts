@@ -56,20 +56,38 @@ export interface Updates {
   }
 }
 
-export function createUpdates(deps: UpdateDeps): Updates {
-  const status = ref<Status>({ state: 'unchecked' })
+/** The update the person is told of, and what they do with the announcement: dismiss it, or open the download or the notes. */
+function createAnnouncement(status: Ref<Status>, openExternal: UpdateDeps['openExternal']) {
   const dismissedVersion = ref('')
-  let handle: number | undefined
-  let isStopped = true
-  let failureCount = 0
-  let checkId = 0
-
   const announced = computed(() => {
     const update = status.value.update
     return status.value.state === 'available' && update && update.version !== dismissedVersion.value
       ? update
       : null
   })
+  const open = (url: string | undefined): Promise<Result<null, Failure<OpenExternalErrorCode>>> =>
+    url ? openExternal(url) : Promise.resolve({ ok: true, value: null })
+
+  return {
+    announced,
+    announcement: {
+      dismiss: (): void => {
+        dismissedVersion.value = status.value.update?.version ?? ''
+      },
+      openDownload: () => open(announced.value?.downloadUrl),
+      openNotes: () => open(announced.value?.notesUrl),
+    },
+  }
+}
+
+export function createUpdates(deps: UpdateDeps): Updates {
+  const status = ref<Status>({ state: 'unchecked' })
+  let handle: number | undefined
+  let isStopped = true
+  let failureCount = 0
+  let checkId = 0
+
+  const { announced, announcement } = createAnnouncement(status, deps.openExternal)
 
   const clearWait = () => {
     if (handle !== undefined) deps.timer.clear(handle)
@@ -115,9 +133,6 @@ export function createUpdates(deps: UpdateDeps): Updates {
     )
   }
 
-  const open = (url: string | undefined): Promise<Result<null, Failure<OpenExternalErrorCode>>> =>
-    url ? deps.openExternal(url) : Promise.resolve({ ok: true, value: null })
-
   return {
     status,
     announced,
@@ -145,12 +160,6 @@ export function createUpdates(deps: UpdateDeps): Updates {
         runCheck()
       },
     },
-    announcement: {
-      dismiss: () => {
-        dismissedVersion.value = status.value.update?.version ?? ''
-      },
-      openDownload: () => open(announced.value?.downloadUrl),
-      openNotes: () => open(announced.value?.notesUrl),
-    },
+    announcement,
   }
 }
