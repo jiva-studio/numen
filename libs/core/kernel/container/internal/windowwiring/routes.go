@@ -35,12 +35,10 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchquery"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/settings"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/tablinks"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textskips"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textversion"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/picker"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/registry"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vectorskips"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/windowsession"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
@@ -200,8 +198,6 @@ func (s Startup) newIndexWorker(
 		VectorCounts: counts,
 		IndexChanged: indexChanged,
 		Events:       events,
-		VectorSkips:  vectorskips.New(),
-		TextSkips:    textskips.New(),
 		Quiet:        indexing.QuietPeriod,
 		CreateTimer:  vaultDeps.Clock.StartTimer,
 	})

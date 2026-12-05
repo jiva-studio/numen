@@ -12,8 +12,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textskips"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vectorskips"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/windowsession"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
@@ -64,7 +62,6 @@ func (w wiring) startSession(
 	t.Helper()
 	embedding := opts.embedding
 	worker := indexing.NewWorker(indexing.Config{
-		VectorSkips: vectorskips.New(), TextSkips: textskips.New(),
 		Reading: w.readVault(db),
 		Source:  embedding.GetSource(),
 		VectorCounts: func(ctx context.Context, v domain.Vault) (indexing.EmbeddingProgress, error) {

@@ -58,8 +58,6 @@ type Config struct {
 	VectorCounts GetVectorCounts
 	IndexChanged IndexChangeHandler
 	Events       Events
-	VectorSkips  VectorSkips
-	TextSkips    TextSkips
 	Quiet        time.Duration
 	CreateTimer  func(time.Duration) <-chan time.Time
 }
@@ -79,8 +77,8 @@ type Worker struct {
 	debounce     time.Duration
 	createTimer  func(time.Duration) <-chan time.Time
 	wakes        atomic.Pointer[channelWakes]
-	vectorSkips  VectorSkips
-	textSkips    TextSkips
+	vectorSkips  *VectorSkips
+	textSkips    *TextSkips
 }
 
 func NewWorker(cfg Config) *Worker {
@@ -92,8 +90,8 @@ func NewWorker(cfg Config) *Worker {
 		events:       cfg.Events,
 		debounce:     cfg.Quiet,
 		createTimer:  cfg.CreateTimer,
-		vectorSkips:  cfg.VectorSkips,
-		textSkips:    cfg.TextSkips,
+		vectorSkips:  NewVectorSkips(),
+		textSkips:    NewTextSkips(),
 	}
 	worker.wakes.Store(newChannelWakes())
 	return worker

@@ -19,8 +19,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/noteport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textskips"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vectorskips"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -68,7 +66,6 @@ func newPass(
 		source = sourcefake.Wrap(embedder)
 	}
 	worker := NewWorker(Config{
-		VectorSkips: vectorskips.New(), TextSkips: textskips.New(),
 		Reading: made.ReadWholeVault,
 		Source:  source,
 		VectorCounts: func(ctx context.Context, v domain.Vault) (EmbeddingProgress, error) {

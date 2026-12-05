@@ -14,8 +14,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/sourcefake"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textskips"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vectorskips"
 )
 
 // emitted counts the text steps, vector plans and quiet timers a session had started when the
@@ -160,7 +158,6 @@ func newSession(withSource bool) *session {
 		source = sourcefake.Wrap(&fakeEmbedder{dims: 64})
 	}
 	s.worker = NewWorker(Config{
-		VectorSkips: vectorskips.New(), TextSkips: textskips.New(),
 		Reading: func(context.Context, searchsourceport.Source, domain.Vault, bool) (ReadWholeVault, error) {
 			return NewReadWholeVault(s.steps, s.steps, s.steps.EmbedWithProgress), nil
 		},

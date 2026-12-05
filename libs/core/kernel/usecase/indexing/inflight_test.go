@@ -14,8 +14,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/sourcefake"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/textskips"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vectorskips"
 )
 
 // scriptedVectors embeds sources in order, as the embed pipeline does, and
@@ -110,7 +108,6 @@ func TestCancelMarksTheSourcesInFlight(t *testing.T) {
 				started:  make(chan struct{}, 1),
 			}
 			worker := NewWorker(Config{
-				VectorSkips: vectorskips.New(), TextSkips: textskips.New(),
 				Reading: func(context.Context, searchsourceport.Source, domain.Vault, bool) (ReadWholeVault, error) {
 					return NewReadWholeVault(nil, nil, script.EmbedWithProgress), nil
 				},

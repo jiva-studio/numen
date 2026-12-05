@@ -1,27 +1,26 @@
-// Package vectorskips keeps the sources whose embedding a person canceled.
-package vectorskips
+package indexing
 
 import "sync"
 
-// Skips is the sources whose embedding a person canceled, with the number of chunks they hold. It
+// VectorSkips is the sources whose embedding a person canceled, with the number of chunks they hold. It
 // is held in memory only, so a restart embeds them again.
 //
 // A source is skipped while its content hash is the one the pass first saw after the cancel. A change the
 // vault reports for its path clears it. It is safe to use from several goroutines.
-type Skips struct {
+type VectorSkips struct {
 	mu         sync.Mutex
 	seen       map[string]*string
 	chunks     int64
 	generation uint64
 }
 
-// New returns skips that leave nothing out.
-func New() *Skips {
-	return &Skips{seen: map[string]*string{}}
+// NewVectorSkips returns skips that leave nothing out.
+func NewVectorSkips() *VectorSkips {
+	return &VectorSkips{seen: map[string]*string{}}
 }
 
 // Add skips the source at the path until its content changes.
-func (s *Skips) Add(path string) {
+func (s *VectorSkips) Add(path string) {
 	if path == "" {
 		return
 	}
@@ -33,7 +32,7 @@ func (s *Skips) Add(path string) {
 
 // IsSkipped reports whether the source at the path is skipped for the content with the hash. The first
 // call after the cancel records the hash.
-func (s *Skips) IsSkipped(path, hash string) bool {
+func (s *VectorSkips) IsSkipped(path, hash string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	seen, isListed := s.seen[path]
@@ -53,7 +52,7 @@ func (s *Skips) IsSkipped(path, hash string) bool {
 }
 
 // Clear stops skipping the sources at the paths.
-func (s *Skips) Clear(paths []string) {
+func (s *VectorSkips) Clear(paths []string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, path := range paths {
@@ -64,14 +63,14 @@ func (s *Skips) Clear(paths []string) {
 
 // ReadChunks returns how many chunks the skipped sources hold, and the generation of the skipped set that
 // number belongs to.
-func (s *Skips) ReadChunks() (chunks int64, generation uint64) {
+func (s *VectorSkips) ReadChunks() (chunks int64, generation uint64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.chunks, s.generation
 }
 
 // SetChunks records how many chunks the skipped sources hold, unless the set changed since the generation.
-func (s *Skips) SetChunks(n int, generation uint64) {
+func (s *VectorSkips) SetChunks(n int, generation uint64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if generation == s.generation {
@@ -79,7 +78,7 @@ func (s *Skips) SetChunks(n int, generation uint64) {
 	}
 }
 
-func (s *Skips) forgetChunks() {
+func (s *VectorSkips) forgetChunks() {
 	s.chunks = 0
 	s.generation++
 }
