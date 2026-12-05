@@ -40,11 +40,8 @@ interface Entry {
   isReading: boolean
 }
 
-export function createNotesReader(source: NotesReaderSource): NotesReader {
-  const entries = new Map<string, Entry>()
-  const changed = new Set<string>()
-  let pending: ReturnType<typeof setTimeout> | undefined
-
+/** Reads the queued notes together, in chunks, one microtask after the first of them is queued. */
+function createReadQueue(source: NotesReaderSource, entries: ReadonlyMap<string, Entry>) {
   const queued = new Set<Entry>()
   let isFlushScheduled = false
 
@@ -93,6 +90,22 @@ export function createNotesReader(source: NotesReaderSource): NotesReader {
     queueMicrotask(flush)
   }
 
+  return {
+    read,
+    drop: (entry: Entry): void => {
+      queued.delete(entry)
+    },
+    clear: (): void => queued.clear(),
+  }
+}
+
+export function createNotesReader(source: NotesReaderSource): NotesReader {
+  const entries = new Map<string, Entry>()
+  const changed = new Set<string>()
+  let pending: ReturnType<typeof setTimeout> | undefined
+
+  const queue = createReadQueue(source, entries)
+
   const subscription = source.events.onVaultChange(() => {
     for (const entry of entries.values()) {
       changed.add(entry.path)
@@ -105,7 +118,7 @@ export function createNotesReader(source: NotesReaderSource): NotesReader {
       changed.clear()
       for (const path of paths) {
         const entry = entries.get(path)
-        if (entry) read(entry)
+        if (entry) queue.read(entry)
       }
     }, REFRESH_DELAY_MS)
   })
@@ -133,7 +146,7 @@ export function createNotesReader(source: NotesReaderSource): NotesReader {
         entries.set(path, entry)
       }
       entry.leases += 1
-      if (!entry.isReading && !entry.noteGraph.value) read(entry)
+      if (!entry.isReading && !entry.noteGraph.value) queue.read(entry)
       const leased = entry
       let isActive = true
       return {
@@ -146,7 +159,7 @@ export function createNotesReader(source: NotesReaderSource): NotesReader {
           if (leased.leases > 0) return
           entries.delete(leased.path)
           changed.delete(leased.path)
-          queued.delete(leased)
+          queue.drop(leased)
         },
       }
     },
@@ -154,7 +167,7 @@ export function createNotesReader(source: NotesReaderSource): NotesReader {
       if (pending !== undefined) clearTimeout(pending)
       pending = undefined
       changed.clear()
-      queued.clear()
+      queue.clear()
       subscription.dispose()
     },
   }
