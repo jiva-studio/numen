@@ -111,8 +111,6 @@ func (r *recovery) readHashes(ctx context.Context, found domainrestore.ServerHea
 	return err
 }
 
-// listKnownFiles returns the files this device synced: the records, then the removed files that have no record and
-// no local file of their path in hashes.
 func listKnownFiles(records []transfer.FileRecord, removed []vaultlink.RemovedFile, hashes map[string]string) []domainrestore.SyncedFile {
 	known := make([]domainrestore.SyncedFile, len(records), len(records)+len(removed))
 	for i, record := range records {
@@ -223,7 +221,6 @@ func (r *recovery) executeBatch(ctx context.Context, batch []domainrestore.Actio
 	return err
 }
 
-// addRemoved adds the files the server removed to the link and to the removals the store does not hold yet.
 func (r *recovery) addRemoved(removed []vaultlink.RemovedFile) {
 	for _, one := range removed {
 		r.link.AddRemoved(one)

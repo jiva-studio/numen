@@ -324,7 +324,10 @@ func newConnectFixture(t *testing.T) *connectFixture {
 		random: &seqByteReader{next: 1},
 	}
 	f.uc = NewConnectVault(Deps{
-		Log:      cataloglog.NewLog(cataloglog.Deps{Catalog: f.catalog, Format: fakeConnectFormat{}, Chain: f.chain, Crypto: f.crypto, Identity: f.identity, Journals: &fakeConnectJournals{journals: map[restore.Kind]restore.Journal{}}}),
+		Log: cataloglog.NewLog(cataloglog.Deps{
+			Catalog: f.catalog, Format: fakeConnectFormat{}, Chain: f.chain, Crypto: f.crypto, Identity: f.identity,
+			Journals: &fakeConnectJournals{journals: map[restore.Kind]restore.Journal{}},
+		}),
 		Crypto:   f.crypto,
 		Identity: f.identity,
 		Host:     f.host,

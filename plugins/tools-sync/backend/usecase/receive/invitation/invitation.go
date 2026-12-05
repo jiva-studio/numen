@@ -53,14 +53,13 @@ func (r *Reader) Open(ctx context.Context, text string) (ports.OpenedInvitation,
 	if err != nil {
 		return ports.OpenedInvitation{}, fmt.Errorf("%w: %w", domainshare.ErrBadCode, err)
 	}
-	opened := ports.OpenedInvitation{
-		Invitation: invitation, OwnerChain: ownerChain, Reader: reader, VaultID: "", Link: vaultlink.Link{}, IsReceived: false,
-	}
-	opened.VaultID, opened.Link, opened.IsReceived, err = r.findReceivedLink(ctx, invitation.ShareRootID)
+	vaultID, link, isReceived, err := r.findReceivedLink(ctx, invitation.ShareRootID)
 	if err != nil {
 		return ports.OpenedInvitation{}, err
 	}
-	return opened, nil
+	return ports.OpenedInvitation{
+		Invitation: invitation, OwnerChain: ownerChain, Reader: reader, VaultID: vaultID, Link: link, IsReceived: isReceived,
+	}, nil
 }
 
 func (r *Reader) findReceivedLink(ctx context.Context, shareID []byte) (domain.VaultID, vaultlink.Link, bool, error) {

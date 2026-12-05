@@ -92,7 +92,7 @@ func (l *Log) ListVaults(ctx context.Context) ([]vaultlink.CatalogVault, error) 
 	return vaults, nil
 }
 
-// OpenBody opens the sealed body of a catalog entry.
+// OpenBody decrypts the body of an entry with the key of its vault and version, and parses it.
 func (l *Log) OpenBody(ctx context.Context, entry *vaultlink.CatalogEntry) (vaultlink.CatalogBody, error) {
 	plain, err := l.deps.Crypto.OpenData(ctx, vaultlink.GetCatalogContext(entry.VaultID, entry.Version), entry.EncryptedBody)
 	if err != nil {
