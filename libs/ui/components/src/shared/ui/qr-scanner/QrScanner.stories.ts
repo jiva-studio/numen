@@ -23,7 +23,10 @@ export const WaitingForPermission: Story = {
 
 /** The person said no: the box says so and gives no button to ask again. */
 export const Denied: Story = {
-  args: { camera: () => Promise.reject(new DOMException('no', 'NotAllowedError')), onUnavailable: fn() },
+  args: {
+    camera: () => Promise.reject(new DOMException('no', 'NotAllowedError')),
+    onUnavailable: fn(),
+  },
   play: async ({ args, canvasElement }) => {
     const alert = await within(canvasElement).findByRole('alert')
     await expect(alert).toHaveTextContent('The camera is not allowed.')
@@ -32,9 +35,13 @@ export const Denied: Story = {
   },
 }
 
-/** The machine has no camera. */
+/** The machine has no camera: the box says so once the machine was asked three times. */
 export const NoCamera: Story = {
   args: { camera: () => Promise.reject(new DOMException('none', 'NotFoundError')) },
+  play: async ({ canvasElement }) => {
+    const alert = await within(canvasElement).findByRole('alert', undefined, { timeout: 5000 })
+    await expect(alert).toHaveTextContent('No camera found.')
+  },
 }
 
 /** A camera that shows a picture of no code. */

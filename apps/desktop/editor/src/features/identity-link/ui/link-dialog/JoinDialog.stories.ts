@@ -1,6 +1,6 @@
 /**
- * The dialog of a new device that joins an account, : it opens the camera for the QR code of the
- * other device, says so when the machine has no camera, shows a field for a pasted link on request, and walks
+ * The dialog of a new device that joins an account: it opens the camera for the QR code of the
+ * other device, says so in the frame of the camera when the machine has none, shows a field for a pasted link on request, and walks
  * through the waiting and the end.
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
@@ -19,7 +19,6 @@ import {
 
 interface Knobs {
   calls: LinkCalls
-  findCamera: () => Promise<boolean>
   camera: ScannerCamera | undefined
   stallMs: number
   onClose: () => void
@@ -31,8 +30,7 @@ const meta: Meta<Knobs> = {
   parameters: { layout: 'fullscreen' },
   args: {
     calls: createCalls(createInfo({ role: 'joiner', phase: 'waitingForAccept', mode: 'scan' })),
-    findCamera: () => Promise.resolve(false),
-    camera: undefined,
+    camera: () => Promise.reject(new DOMException('none', 'NotFoundError')),
     stallMs: 15_000,
     onClose: fn(),
   },
@@ -43,7 +41,6 @@ const meta: Meta<Knobs> = {
       <WindowFrame>
         <JoinHarness
           :calls="args.calls"
-          :find-camera="args.findCamera"
           :stall-ms="args.stallMs"
           v-bind="args.camera ? { camera: args.camera } : {}"
           @close="args.onClose"
@@ -66,21 +63,20 @@ const submitText = async (canvas: ReturnType<typeof within>, text: string) => {
   await userEvent.click(canvas.getByRole('button', { name: 'Use link' }))
 }
 
-/** The camera is being asked for: a spinner says so. */
-export const CheckingCamera: Story = {
-  args: { findCamera: () => new Promise<boolean>(() => undefined) },
+/** The camera is being asked for: a spinner in the frame says so. */
+export const StartingCamera: Story = {
+  args: { camera: () => new Promise<MediaStream>(() => undefined) },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement.ownerDocument.body)
     const dialog = canvas.getByRole('dialog', { name: 'Use existing' })
     await expect(dialog).toBeVisible()
-    await expect(canvas.getByText('Checking the camera')).toBeVisible()
+    await expect(canvas.getByRole('status', { name: 'Starting the camera' })).toBeVisible()
   },
 }
 
 /** The camera shows its picture in a frame and the QR code of the other device is read; the core has not answered yet, so the scanner stays. */
 export const CameraReady: Story = {
   args: {
-    findCamera: () => Promise.resolve(true),
     camera: createCodeCamera(QR_TEXT),
     stallMs: 600_000,
     calls: {
@@ -99,11 +95,13 @@ export const CameraReady: Story = {
   },
 }
 
-/** No camera on the machine: the dialog says so and shows the field only when the person chooses to paste. */
+/** No camera on the machine: the frame of the camera says so after a few tries and the dialog shows the field only when the person chooses to paste. */
 export const NoCamera: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement.ownerDocument.body)
-    await expect(await canvas.findByText('No camera found.')).toBeVisible()
+    await expect(
+      await canvas.findByText('No camera found.', undefined, { timeout: 5000 }),
+    ).toBeVisible()
     await expect(canvas.queryByRole('textbox')).toBeNull()
     await userEvent.click(canvas.getByRole('button', { name: 'Paste link' }))
     await expect(
@@ -116,7 +114,6 @@ export const NoCamera: Story = {
 /** The person did not allow the camera: the frame of the camera says so and no field shows. */
 export const CameraDenied: Story = {
   args: {
-    findCamera: () => Promise.resolve(true),
     camera: () => Promise.reject(new DOMException('no', 'NotAllowedError')),
   },
   play: async ({ canvasElement }) => {

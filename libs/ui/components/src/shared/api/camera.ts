@@ -33,7 +33,8 @@ export const rememberCamera = (deviceId: string): void => {
   rememberedCamera = deviceId
 }
 
-const isMissingCamera = (cause: unknown): boolean =>
+/** Whether the machine answered that it has no camera of the kind asked, which may only mean it is not ready yet. */
+export const isMissingCamera = (cause: unknown): boolean =>
   cause instanceof DOMException && MISSING_CAMERA_CAUSES.has(cause.name)
 
 const openFacingCamera = async (): Promise<MediaStream> => {
@@ -58,18 +59,6 @@ export const openMachineCamera: ScannerCamera = async (deviceId) => {
     }
   }
   return openFacingCamera()
-}
-
-/** Whether this machine has a camera to open. A machine that cannot list its devices is taken to have one. */
-export const hasCamera = async (): Promise<boolean> => {
-  if (!('mediaDevices' in nav) || typeof nav.mediaDevices.getUserMedia !== 'function') return false
-  if (typeof nav.mediaDevices.enumerateDevices !== 'function') return true
-  try {
-    const devices = await nav.mediaDevices.enumerateDevices()
-    return devices.some((device) => device.kind === 'videoinput')
-  } catch {
-    return true
-  }
 }
 
 /** The cameras of this machine by name. The names are known once the person allowed a camera. */

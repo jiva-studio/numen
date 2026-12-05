@@ -3,9 +3,12 @@
  * Reads QR codes from the camera at eight frames a second and reports the text of the first valid one it finds.
  * It asks the machine for the camera when it mounts, so a dialog that holds it asks once it is open. A machine with
  * more than one camera shows a select of them under the picture, and the camera chosen is the one the next scanner
- * of the session starts with. One box of 4:3 fills the width it is given from the first frame: a spinner shows in it while the camera starts, the picture replaces it, and a failure
- * is written in it. The stream stops after the first scan; with `isContinuous` it
- * keeps reading and reports each new code (the same code held in front of the camera once) until the scanner unmounts.
+ * of the session starts with. One box of 4:3 fills the width it is given from the first frame: a spinner shows in it
+ * while the camera starts, the picture replaces it, and a failure is written in it, the same box for every dialog
+ * that holds a scanner. A machine that answers it has no camera is asked twice more, 1.5 s apart, before the box
+ * says so, since a machine that has just started may not have listed its cameras yet. The stream stops after the
+ * first scan; with `isContinuous` it keeps reading and reports each new code (the same code held in front of the
+ * camera once) until the scanner unmounts.
  * The decoder is plain JavaScript, so no worker and no wasm is needed.
  */
 import { useTemplateRef } from 'vue'
