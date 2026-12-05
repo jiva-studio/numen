@@ -1,8 +1,7 @@
 version: 2
 
-# Every module the product ships, and the two that gate it. Each manifest is
-# its own project — there is no module at the repository root — so
-# each directory, or a pattern for a family of them, is written out.
+# Each manifest is its own project and there is no module at the repository
+# root, so the Go modules are named by the directory glob of where they live.
 #
 # Grouped, because a dependency raised one pull request at a time is a
 # dependency nobody reads. What arrives is one branch per ecosystem per month,
@@ -10,51 +9,15 @@ version: 2
 # not travel with fourteen patches.
 
 updates:
-  # The Go modules: the core, the applications that carry it, the schema's
-  # generated Go, the plugin SDK with each of its feature modules, the plugins,
-  # and the tools the release is built with. A module that replaces another
-  # local module is listed beside it, so one group bump moves them together.
+  # The Go modules under apps, libs, plugins and tools. A new module is covered
+  # by where it lives, and one group bump moves a module with the local modules
+  # it replaces.
   - package-ecosystem: gomod
     directories:
-      - /libs/core/kernel
-      - /libs/shared/protocol
-      - /libs/plugin/sdk-go
-      - /libs/plugin/sdk-go/wasm
-      - /libs/plugin/sdk-go/models
-      - /libs/shared/identity
-      - /libs/shared/syncprotocol
-      - /libs/shared/licensing
-      - /libs/shared/onnx
-      - /libs/shared/rerank
-      - /libs/shared/tokenizer
-      - /apps/desktop
-      - /apps/mobile
-      - /apps/desktop/build/tools
-      - /plugins/agents-acp
-      - /plugins/agents-antigravity
-      - /plugins/agents-claude
-      - /plugins/agents-codex
-      - /plugins/agents-mcp-server
-      - /plugins/agents-numen
-      - /plugins/agents-tools-vault
-      - /plugins/agents-tools-window
-      - /plugins/connections-llm
-      - /plugins/engines-embeddings
-      - /plugins/engines-reranking
-      - /plugins/engines-ocr
-      - /plugins/engines-transcription
-      - /plugins/readers-epub
-      - /plugins/readers-pdf
-      - /plugins/todos
-      - /plugins/tools-media-importer
-      - /plugins/tools-proofreading
-      - /plugins/tools-saved-search
-      - /plugins/tools-search-relevance
-      - /plugins/tools-taxonomy
-      - /plugins/tools-sync
-      - /plugins/tools-templates
-      - /plugins/tools-updater
-      - /plugins/views-flashcards-studio
+      - /apps/**
+      - /libs/**
+      - /plugins/*
+      - /tools/**
     schedule:
       interval: monthly
     cooldown:
