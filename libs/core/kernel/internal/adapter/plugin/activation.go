@@ -303,22 +303,16 @@ func (a *Activation) ensureActiveDuringDiscovery(
 ) (transport.Endpoint, error) {
 	a.scan.holdStart()
 	start, endpoint, err := a.claimActivation(ctx, pluginID, lease)
-	if start == nil {
-		a.scan.releaseStart()
-		if err != nil {
-			return endpoint, err
+	if start != nil {
+		run := func(startCtx context.Context) (transport.Endpoint, func(), error) {
+			return a.startProcess(startCtx, *start, lease)
 		}
-		return a.waitConfiguredProcess(ctx, pluginID, endpoint, lease)
+		return a.starts.run(ctx, start.signal, a.mode.GetClosedChan(), run, a.scan.releaseStart)
 	}
-	run := func(startCtx context.Context) (transport.Endpoint, func(), error) {
-		return a.startProcess(startCtx, *start, lease)
+	a.scan.releaseStart()
+	if err != nil {
+		return endpoint, err
 	}
-	return a.starts.run(ctx, start.signal, a.mode.GetClosedChan(), run, a.scan.releaseStart)
-}
-
-func (a *Activation) waitConfiguredProcess(
-	ctx context.Context, pluginID string, endpoint transport.Endpoint, lease lifecycle.Lease,
-) (transport.Endpoint, error) {
 	if err := a.config.waitFirstConfigure(ctx, pluginID); err != nil {
 		a.sups.Release(pluginID, endpoint.Token, lease, a.clock.Now())
 		return supervision.CreateNoEndpoint(), err
