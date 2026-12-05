@@ -157,7 +157,7 @@ func TestCacheConcurrent(t *testing.T) {
 }
 
 func TestCacheNilSafety(t *testing.T) {
-	var c *Cache
+	var c *queryCache
 	if _, ok := c.Get("r", "q"); ok {
 		t.Fatal("expected false on nil cache")
 	}
