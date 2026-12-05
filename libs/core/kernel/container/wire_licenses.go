@@ -19,6 +19,6 @@ func openLicenseUseCases(install pluginInstall, settingsDeps settingswiring.Part
 			settingsDeps.HandleError(err)
 		}
 	})
-	deps := license.NewDeps(install.Licenses, install.Keys.Store, licensingadapter.EnvelopeCodec{}, adapter, adapter, vaultDeps.Clock, adapter).WithErrorReporter(settingsDeps.HandleError)
+	deps := license.NewDeps(install.Licenses, license.NewEnvelopes(install.Keys.Store, licensingadapter.EnvelopeCodec{}), adapter, adapter, vaultDeps.Clock, adapter).WithErrorReporter(settingsDeps.HandleError)
 	return &windowlicense.UseCases{List: license.NewList(deps), Activate: license.NewActivate(deps), Deactivate: license.NewDeactivate(deps), Watch: license.NewWatch(deps)}
 }

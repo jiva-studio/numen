@@ -175,7 +175,11 @@ type fakeRecord struct {
 }
 
 func (fakeCodec) EncodeEnvelope(env license.Envelope) (string, error) {
-	raw, err := json.Marshal(fakeRecord{env.Key, env.KeyHint, env.Provider, env.InstanceID, env.InstanceName, env.MachineFingerprint, string(env.Status), env.ExpiresAt, env.VerifiedAt, env.LastSeenAt})
+	raw, err := json.Marshal(fakeRecord{
+		Key: env.Key, KeyHint: env.KeyHint, Provider: env.Provider, InstanceID: env.InstanceID,
+		InstanceName: env.InstanceName, MachineFingerprint: env.MachineFingerprint, Status: string(env.Status),
+		ExpiresAt: env.ExpiresAt, VerifiedAt: env.VerifiedAt, LastSeenAt: env.LastSeenAt,
+	})
 	return string(raw), err
 }
 
@@ -184,5 +188,9 @@ func (fakeCodec) DecodeEnvelope(raw string) (license.Envelope, error) {
 	if err := json.Unmarshal([]byte(raw), &r); err != nil {
 		return license.Envelope{}, err
 	}
-	return license.Envelope{Key: r.Key, KeyHint: r.KeyHint, Provider: r.Provider, InstanceID: r.InstanceID, InstanceName: r.InstanceName, MachineFingerprint: r.MachineFingerprint, Status: license.Status(r.Status), ExpiresAt: r.ExpiresAt, VerifiedAt: r.VerifiedAt, LastSeenAt: r.LastSeenAt}, nil
+	return license.Envelope{
+		Key: r.Key, KeyHint: r.KeyHint, Provider: r.Provider, InstanceID: r.InstanceID,
+		InstanceName: r.InstanceName, MachineFingerprint: r.MachineFingerprint, Status: license.Status(r.Status),
+		ExpiresAt: r.ExpiresAt, VerifiedAt: r.VerifiedAt, LastSeenAt: r.LastSeenAt,
+	}, nil
 }

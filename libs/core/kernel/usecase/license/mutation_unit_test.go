@@ -34,8 +34,7 @@ func TestVerifyHandlesExpiredDisabledTransientAndMissingEnvelopes(t *testing.T) 
 		changes := newFakeChangeHub()
 		deps := licenseusecase.NewDeps(
 			&fakeDeclarations{plugins: syncPlugins()},
-			keys,
-			fakeCodec{},
+			licenseusecase.NewEnvelopes(keys, fakeCodec{}),
 			validator,
 			fakeMachine{fingerprint: "fp-1", instanceName: "box"},
 			clock,

@@ -4,23 +4,19 @@ package license
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"sync"
 
 	"golang.org/x/sync/singleflight"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/license"
-	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
-	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 )
 
 // operation holds the collaborators shared across the license use cases.
 type operation struct {
 	declarations Declarations
-	keys         pluginport.KeyStore
-	codec        EnvelopeCodec
+	envelopes    Envelopes
 	validator    Validator
 	machine      MachineIdentity
 	clock        machineport.Clock
@@ -44,8 +40,7 @@ type Deps struct {
 // NewDeps constructs the shared license use case dependencies.
 func NewDeps(
 	declarations Declarations,
-	keys pluginport.KeyStore,
-	codec EnvelopeCodec,
+	envelopes Envelopes,
 	validator Validator,
 	machine MachineIdentity,
 	clock machineport.Clock,
@@ -54,8 +49,7 @@ func NewDeps(
 	return Deps{
 		base: operation{
 			declarations: declarations,
-			keys:         keys,
-			codec:        codec,
+			envelopes:    envelopes,
 			validator:    validator,
 			machine:      machine,
 			clock:        clock,
@@ -95,48 +89,15 @@ func (o operation) findDeclaration(licenseID string) (license.Declaration, error
 }
 
 func (o operation) readEnvelope(ctx context.Context, licenseID string) (license.Envelope, bool, error) {
-	if o.keys == nil {
-		return license.Envelope{}, false, nil
-	}
-	raw, err := o.keys.GetKey(ctx, license.GetEntryName(licenseID))
-	if errors.Is(err, plugindomain.ErrNoKey) {
-		return license.Envelope{}, false, nil
-	}
-	if err != nil {
-		return license.Envelope{}, false, fmt.Errorf("%w: read %s: %w", license.ErrKeyStore, licenseID, err)
-	}
-	env, ok := tryDecodeEnvelope(o.codec, raw)
-	return env, ok, nil
-}
-
-func tryDecodeEnvelope(codec EnvelopeCodec, raw string) (license.Envelope, bool) {
-	env, err := codec.DecodeEnvelope(raw)
-	return env, err == nil
+	return o.envelopes.read(ctx, licenseID)
 }
 
 func (o operation) writeEnvelope(ctx context.Context, licenseID string, env license.Envelope) error {
-	if o.keys == nil {
-		return fmt.Errorf("%w: %w", license.ErrKeyStore, plugindomain.ErrNoKeyStore)
-	}
-	encoded, err := o.codec.EncodeEnvelope(env)
-	if err != nil {
-		return fmt.Errorf("%w: encode %s: %w", license.ErrKeyStore, licenseID, err)
-	}
-	if err := o.keys.SetKey(ctx, license.GetEntryName(licenseID), encoded); err != nil {
-		return fmt.Errorf("%w: write %s: %w", license.ErrKeyStore, licenseID, err)
-	}
-	return nil
+	return o.envelopes.write(ctx, licenseID, env)
 }
 
 func (o operation) deleteEnvelope(ctx context.Context, licenseID string) error {
-	if o.keys == nil {
-		return nil
-	}
-	err := o.keys.DeleteKey(ctx, license.GetEntryName(licenseID))
-	if err != nil && !errors.Is(err, plugindomain.ErrNoKey) {
-		return fmt.Errorf("%w: delete %s: %w", license.ErrKeyStore, licenseID, err)
-	}
-	return nil
+	return o.envelopes.delete(ctx, licenseID)
 }
 
 func (o operation) buildInfo(ctx context.Context, decl license.Declaration) (license.Info, bool, error) {
@@ -161,7 +122,7 @@ func (o operation) buildInfo(ctx context.Context, decl license.Declaration) (lic
 	}
 	now := o.clock.Now().UTC()
 	eval := license.EvaluateEnvelope(env, decl, fingerprint, now)
-	if eval.EnvelopeChanged && o.keys != nil {
+	if eval.EnvelopeChanged && o.envelopes.isAvailable() {
 		if writeErr := o.writeEnvelope(ctx, decl.ID, eval.UpdatedEnvelope); writeErr != nil {
 			return info, false, writeErr
 		}
