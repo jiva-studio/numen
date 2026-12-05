@@ -68,8 +68,8 @@ func updateFence[T string | []byte](f *Fence, line T) bool {
 		f.mark, f.length, f.isParagraph = mark, length, false
 		return true
 	}
-	rest := line[openListItems(f, line, start, indent):]
-	f.isParagraph = !isBlank(rest) && !isBlockStart(rest)
+	start, indent = openListItems(f, line, start, indent)
+	f.isParagraph = isParagraphStart(line[start:], indent-f.getInnermostColumn())
 	return false
 }
 
@@ -82,20 +82,45 @@ func closeFence[T string | []byte](f *Fence, text T, isBlock bool) bool {
 	return true
 }
 
-func openListItems[T string | []byte](f *Fence, line T, start, indent int) int {
+func openListItems[T string | []byte](f *Fence, line T, start, indent int) (int, int) {
 	for start < len(line) {
 		end, ok := readListMarker(line[start:])
 		if !ok {
-			return start
+			return start, indent
 		}
 		column := getContentColumn(line, start+end, indent+end)
 		f.lists = append(f.lists, column)
 		start, indent = readIndent(line, start+end, indent+end)
 		if indent != column {
-			return start
+			return start, indent
 		}
 	}
-	return start
+	return start, indent
+}
+
+// isParagraphStart reports whether text, indented by indent columns past the start
+// of its block, opens a paragraph inside the block quotes and list items it opens
+// first: only a paragraph takes a lazy continuation line.
+func isParagraphStart[T string | []byte](text T, indent int) bool {
+	for {
+		if indent > maxBlockIndent || isBlank(text) {
+			return false
+		}
+		if text[0] == '>' {
+			start, column := readIndent(text, 1, 1)
+			text, indent = text[start:], max(column-2, 0)
+			continue
+		}
+		end, ok := readListMarker(text)
+		if !ok {
+			return !isBlockStart(text) && (text[0] != '<' || !isHTMLTagLine(string(text)))
+		}
+		start, column := readIndent(text, end, end)
+		text, indent = text[start:], 0
+		if column-end > maxMarkerSpace {
+			indent = column - end - 1
+		}
+	}
 }
 
 func isParagraphContinuation[T string | []byte](f *Fence, text T, indent int, isBlock bool) bool {
@@ -165,6 +190,79 @@ func isHTMLTagStart(head string) bool {
 	}
 	return isBlockHTMLTag(tag) && (isTagEnd || strings.HasPrefix(after, "/>"))
 }
+
+// isHTMLTagLine reports whether text is one complete open or closing tag followed
+// only by blanks, which starts an HTML block of CommonMark type 7.
+func isHTMLTagLine(text string) bool {
+	text = strings.TrimRight(text, " \t\r")
+	if len(text) < 3 || text[0] != '<' || text[len(text)-1] != '>' {
+		return false
+	}
+	if text[1] == '/' {
+		rest, ok := skipTagName(text[2:])
+		return ok && strings.TrimLeft(rest, " \t") == ">"
+	}
+	rest, ok := skipTagName(text[1:])
+	for ok {
+		trimmed := strings.TrimLeft(rest, " \t")
+		if trimmed == ">" || trimmed == "/>" {
+			return true
+		}
+		if len(trimmed) == len(rest) {
+			return false
+		}
+		rest, ok = skipAttribute(trimmed)
+	}
+	return false
+}
+
+func skipTagName(text string) (string, bool) {
+	if !isASCIILetter(text[0]) {
+		return text, false
+	}
+	end := 1
+	for end < len(text) && (isASCIILetter(text[end]) || isDigit(text[end]) || text[end] == '-') {
+		end++
+	}
+	return text[end:], true
+}
+
+func skipAttribute(text string) (string, bool) {
+	if !isASCIILetter(text[0]) && text[0] != '_' && text[0] != ':' {
+		return text, false
+	}
+	end := 1
+	for end < len(text) && (isASCIILetter(text[end]) || isDigit(text[end]) || strings.IndexByte("_.:-", text[end]) >= 0) {
+		end++
+	}
+	value := strings.TrimLeft(text[end:], " \t")
+	if value == "" || value[0] != '=' {
+		return text[end:], true
+	}
+	return skipAttributeValue(strings.TrimLeft(value[1:], " \t"))
+}
+
+func skipAttributeValue(text string) (string, bool) {
+	if text == "" {
+		return text, false
+	}
+	if text[0] == '"' || text[0] == '\'' {
+		end := strings.IndexByte(text[1:], text[0])
+		if end < 0 {
+			return text, false
+		}
+		return text[end+2:], true
+	}
+	end := 0
+	for end < len(text) && strings.IndexByte(" \t\r\"'=<>`", text[end]) < 0 {
+		end++
+	}
+	return text[end:], end > 0
+}
+
+func isASCIILetter(b byte) bool { return (b|0x20) >= 'a' && (b|0x20) <= 'z' }
+
+func isDigit(b byte) bool { return b >= '0' && b <= '9' }
 
 func isRawHTMLTag(tag string) bool {
 	switch tag {
@@ -328,9 +426,13 @@ func (f *Fence) isLeftOfInnermostItem(indent int) bool {
 }
 
 func (f *Fence) isInnermostBlock(indent int) bool {
-	column := 0
-	if len(f.lists) > 0 {
-		column = f.lists[len(f.lists)-1]
-	}
+	column := f.getInnermostColumn()
 	return column <= indent && indent-column <= maxBlockIndent
+}
+
+func (f *Fence) getInnermostColumn() int {
+	if len(f.lists) == 0 {
+		return 0
+	}
+	return f.lists[len(f.lists)-1]
 }
