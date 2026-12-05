@@ -358,7 +358,7 @@ func (s *VaultReader) StatFile(ctx context.Context, path string) (domain.FileSta
 }
 
 func hasFileOnPath(root, target string) bool {
-	for dir := filepath.Dir(target); len(dir) > len(root); dir = filepath.Dir(dir) {
+	for dir := filepath.Dir(target); dir != root && dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
 		if info, err := os.Stat(dir); err == nil {
 			return !info.IsDir()
 		}
