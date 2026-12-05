@@ -10,7 +10,7 @@ import (
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/localendpoint"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/pageserve"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/windowlifecycle"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/csp"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
@@ -27,7 +27,7 @@ var errShut = windowlifecycle.ErrShut
 
 // CreatePagesHandler is the interface itself, built by `make interface` and embedded in the
 // binary. A binary built without it reports an error.
-func CreatePagesHandler() (http.Handler, error) { return wire.NewInterfaceServer(pages) }
+func CreatePagesHandler() (http.Handler, error) { return pageserve.NewInterfaceServer(pages) }
 
 // PluginServices is where the calls for the services plugins serve are forwarded.
 type PluginServices interface {
@@ -147,7 +147,7 @@ func (s pageSet) newRoutes(named []string) []Route {
 
 func (s pageSet) serveAdjacent(w http.ResponseWriter, r *http.Request, isWhole bool, files http.Handler) {
 	switch {
-	case strings.HasPrefix(r.URL.Path, wire.PluginRoute):
+	case strings.HasPrefix(r.URL.Path, pageserve.PluginRoute):
 		if !s.window.Gate.BeginQuestion() {
 			http.Error(w, errShut.Error(), http.StatusServiceUnavailable)
 			return
@@ -161,8 +161,8 @@ func (s pageSet) serveAdjacent(w http.ResponseWriter, r *http.Request, isWhole b
 		}
 		defer s.window.Gate.FinishQuestion()
 		s.serveAsset(w, r)
-	case slices.Contains(wire.GetOpenedAt(), r.URL.Path):
-		wire.WritePage(w, r, pages, s.themes, files)
+	case slices.Contains(pageserve.GetOpenedAt(), r.URL.Path):
+		pageserve.WritePage(w, r, pages, s.themes, files)
 	default:
 		files.ServeHTTP(w, r)
 	}
@@ -204,7 +204,7 @@ func (s pageSet) serveVaultAsset(w http.ResponseWriter, r *http.Request, unescap
 }
 
 func (s pageSet) servePluginRoute(w http.ResponseWriter, r *http.Request, isWhole bool) {
-	if wire.ServePluginFile(w, r, s.getPluginDir) {
+	if pageserve.ServePluginFile(w, r, s.getPluginDir) {
 		return
 	}
 	if !isWhole || s.plugins == nil {

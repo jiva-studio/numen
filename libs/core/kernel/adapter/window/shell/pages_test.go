@@ -11,7 +11,7 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/pageserve"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/csp"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
@@ -98,7 +98,7 @@ func TestHandler_ServesPageAtRootAndIndex(t *testing.T) {
 	})
 	handler := (&API{}).NewHandler(files)
 
-	_, err := wire.GetInterface(pages)
+	_, err := pageserve.GetInterface(pages)
 	for _, item := range []string{"/", "/index.html"} {
 		out := httptest.NewRecorder()
 		handler.ServeHTTP(out, httptest.NewRequestWithContext(t.Context(), http.MethodGet, item, nil))

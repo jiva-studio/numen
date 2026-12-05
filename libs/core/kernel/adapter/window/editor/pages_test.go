@@ -20,7 +20,7 @@ import (
 	windowvault "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/vault"
 	windowvaults "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/vaults"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/pageserve"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/appearance"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/csp"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
@@ -253,7 +253,7 @@ func TestPageUsesInterfaceScaleOfFile(t *testing.T) {
 // The built stylesheet declares `color-scheme` at zero weight alone, so the
 // element the page carries takes effect regardless of the theme.
 func TestTheBuiltStylesheetDoesNotPinTheColorScheme(t *testing.T) {
-	constructed, err := wire.GetInterface(pages)
+	constructed, err := pageserve.GetInterface(pages)
 	if err != nil {
 		t.Skipf("no interface in this binary: %v", err)
 	}
