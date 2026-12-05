@@ -10,7 +10,7 @@ import (
 
 	contract "github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
-	"github.com/jiva-studio/numen/plugins/agents-acp/backend/domain/acp"
+	"github.com/jiva-studio/numen/plugins/agents-acp/backend/acp"
 )
 
 // conversation is a session of a program and the endpoint that serves it the tools, for the turns of one

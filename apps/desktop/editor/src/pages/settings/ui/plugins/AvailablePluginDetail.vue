@@ -24,7 +24,6 @@ function onBack(): void {
   <PluginDetailView
     :plugin="props.plugin"
     :is-enabled="false"
-    readme=""
     :data-file-count="0"
     problem=""
     :can-install="false"

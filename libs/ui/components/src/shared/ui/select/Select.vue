@@ -40,6 +40,9 @@ defineExpose({
 })
 
 /* ---------------------------------- State --------------------------------- */
+/** The space in pixels between the line and the choices drawn under it. */
+const CHOICES_GAP = 4
+
 const items = computed<readonly MenuItem[]>(() =>
   props.choices.map((one) => ({
     id: one.id,
@@ -80,7 +83,7 @@ const onOpenChoices = () => {
   const line = element.value
   if (!line || props.isDisabled) return
   const box = measureElementRect(line)
-  menuAnchor.value = { at: { x: box.left, y: box.bottom }, wide: box.width }
+  menuAnchor.value = { at: { x: box.left, y: box.bottom + CHOICES_GAP }, wide: box.width }
 }
 
 const onToggleChoices = () => {

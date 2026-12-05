@@ -43,6 +43,7 @@ const accountActions = computed<readonly CardActionItem[]>(() => [
     label: props.info.isRevoked ? words.deviceDeleteRevoked : words.identityDelete,
     icon: Trash2,
     isDisabled: props.isBusy,
+    isDanger: true,
   },
 ])
 const date = computed(() => {
@@ -74,7 +75,11 @@ const thisDevice = computed<DeviceInfo>(() => ({
       :name="words.identityAccount"
       :detail="words.identityAccountDetail"
     >
-      <Fingerprint class="identity-details__mono" :value="info.accountFingerprint" />
+      <Fingerprint
+        class="identity-details__fingerprint"
+        :value="info.accountFingerprint"
+        is-short
+      />
     </SettingRow>
     <slot />
     <p v-if="info.isRevoked" role="alert" class="identity-details__revoked">
@@ -103,16 +108,19 @@ const thisDevice = computed<DeviceInfo>(() => ({
     <NavigationRow
       v-else
       class="identity-details__current"
-      category="device"
       is-static
       :name="info.deviceName"
       :detail="words.identityDeviceLinked(date)"
     >
       <template #name-suffix>
-        <span class="identity-details__badge">{{ words.identityThisDevice }}</span>
+        <span class="settings-badge">{{ words.identityThisDevice }}</span>
       </template>
       <template #trail>
-        <Fingerprint class="identity-details__mono" :value="info.deviceFingerprint" />
+        <Fingerprint
+          class="identity-details__fingerprint identity-details__fingerprint--device"
+          :value="info.deviceFingerprint"
+          is-short
+        />
       </template>
     </NavigationRow>
   </IslandCard>
@@ -130,38 +138,25 @@ const thisDevice = computed<DeviceInfo>(() => ({
 </template>
 
 <style scoped>
-.identity-details__mono {
-  flex: 0 1 auto;
-  min-inline-size: 8rem;
-  font-size: var(--numen-text-2);
+.identity-details__fingerprint {
+  flex: none;
   color: var(--numen-ink);
-  letter-spacing: 0.02em;
 }
 
-.identity-details__fact.identity-details__fact {
-  grid-template-columns: minmax(min-content, 1fr) minmax(8rem, max-content);
+.identity-details__fingerprint--device {
+  color: var(--numen-hushed);
 }
 
 .identity-details__fact :deep(.settings__name) {
   overflow-wrap: normal;
 }
 
-.identity-details__fact :deep(.settings__detail) {
-  white-space: normal;
-}
-
 .identity-details__devices :deep(.island-card__body) {
-  padding: 0;
+  padding: var(--numen-card-inset) 0;
 }
 
 .identity-details__devices :deep(.devices__problem) {
   padding: 0 1rem 0.75rem;
-}
-
-.identity-details__badge {
-  color: var(--numen-hushed);
-  font-size: var(--numen-text-2);
-  white-space: nowrap;
 }
 
 .identity-details__problem {

@@ -56,7 +56,7 @@ describe('the devices section', () => {
     const rows = section.findAll('li')
     expect(rows).toHaveLength(2)
     expect(rows[0]?.text()).toContain('This device')
-    expect(rows[1]?.text()).toContain(OTHER.fingerprint)
+    expect(rows[1]?.html()).toContain(OTHER.fingerprint)
   })
 
   it('has no button on any row and opens a menu with Remove on a right-click of another device', async () => {
@@ -163,6 +163,6 @@ describe('devices with the same name', () => {
     expect(revokeDevice).toHaveBeenCalledWith(twin.fingerprint)
     const rows = section.findAll('li')
     expect(rows).toHaveLength(2)
-    expect(rows[1]?.text()).toContain(OTHER.fingerprint)
+    expect(rows[1]?.html()).toContain(OTHER.fingerprint)
   })
 })

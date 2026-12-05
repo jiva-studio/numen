@@ -171,7 +171,7 @@ describe('the sync plugin frontend', () => {
     await vi.advanceTimersByTimeAsync(30_000)
     await flushPromises()
 
-    expect(wrapper.find('button[aria-label="Choose 100 GB, $10 / month"]').exists()).toBe(true)
+    expect(wrapper.findAll('button').some((one) => one.text() === 'Choose a plan')).toBe(true)
     wrapper.unmount()
   })
 
@@ -182,7 +182,14 @@ describe('the sync plugin frontend', () => {
     await vi.advanceTimersByTimeAsync(0)
     await flushPromises()
 
-    await wrapper.get('button[aria-label="Choose 100 GB, $10 / month"]').trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((one) => one.text() === 'Choose a plan')
+      ?.trigger('click')
+    await flushPromises()
+    Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button'))
+      .find((one) => one.textContent.trim() === 'Subscribe')
+      ?.click()
     await flushPromises()
 
     expect(context.getOpenedAddresses()).toStrictEqual([CHECKOUT_URL])

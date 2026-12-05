@@ -12,3 +12,7 @@ export const createReadmeReader =
   }
 
 export type ReadmeReader = ReturnType<typeof createReadmeReader>
+
+/** The root a window serves the files of an installed plugin under. */
+export const getPluginFileRoot = (pluginId: string): string =>
+  `/plugin/${encodeURIComponent(pluginId)}/`

@@ -51,6 +51,7 @@ export const WORDS = {
   kitProofHint: 'Enter the 12 recovery words, or any two sheets of an earlier kit.',
   proofField: 'Recovery words or sheets',
   proofPlaceholder: 'Type or paste the 12 words, or put one sheet on each line',
+  proofNoWords: 'No words entered yet',
   proofWordsSoFar: (count: number) => `${count} of 12 words`,
   proofWordsRecognized: '12 words recognized',
   proofWrongCount: (count: number) =>
