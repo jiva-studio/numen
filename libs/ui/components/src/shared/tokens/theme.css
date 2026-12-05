@@ -142,6 +142,12 @@
   grid-area: 1 / 1;
 }
 
+.prose-numen :where(img) {
+  max-inline-size: 100%;
+  block-size: auto;
+  border-radius: var(--numen-radius-tight);
+}
+
 .prose-numen :where(.prose-picture__light) {
   mask-image: linear-gradient(light-dark(#000, #0000), light-dark(#000, #0000));
 }

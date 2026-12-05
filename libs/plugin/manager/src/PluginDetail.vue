@@ -214,7 +214,6 @@ function onRunAction(key: string): void {
 }
 
 .plugin-detail__readme :deep(.prose) {
-  max-inline-size: 36rem;
   font-size: var(--numen-font-size);
   line-height: var(--numen-line-height);
 }
