@@ -3,13 +3,19 @@
 //
 // The kernel and the plugins limit every type by its layer. A library type is either data or an object
 // (Robert C. Martin, Clean Code, chapter 6 "Objects and Data Structures"): data exposes fields and has no
-// behaviour, an object hides its fields behind behaviour, and a hybrid of both is an anti-pattern. The behaviour
+// behavior, an object hides its fields behind behavior, and a hybrid of both is an anti-pattern. The behavior
 // of a library type is its method set, methods promoted from embedded fields included, plus every package-level
 // function of its package whose first parameter is the type or a pointer to it: such a function is a method
 // written outside the type, and Move Method for Feature Envy (Martin Fowler, Refactoring) and Information
-// Expert (GRASP) put it on the type. A library type without behaviour describes a format, such as a manifest
+// Expert (GRASP) put it on the type. A library type without behavior describes a format, such as a manifest
 // that is checked once when it is parsed (Alexis King, "Parse, don't validate", 2019), and its field count is
-// not limited. A library type with behaviour takes the method and field limits of an adapter.
+// not limited. A library type with behavior takes the method and field limits of an adapter: a library wraps one
+// technology or one contract for the modules built from it, and a contract is described by data.
+//
+// A plugin backend takes the limits of the same layers of the kernel: a package of backend/usecase is a use case,
+// backend/service is the driving adapter, backend/internal/adapter holds the driven adapters, and backend/wire and
+// backend/assembly are the composition root. A library package whose name ends in "test" is test support and is
+// not read.
 package structsize
 
 import (
@@ -138,8 +144,6 @@ func getOversizedTypes(pkgs []*packages.Package, getLimit func(path string) (str
 	return load.SortFindings(walk.found), walk.read
 }
 
-// countFirstParameterFunctions counts, for each named type of pkg, the package-level functions of pkg whose
-// first parameter is the type or a pointer to it.
 func countFirstParameterFunctions(pkg *types.Package) map[*types.TypeName]int {
 	counts := map[*types.TypeName]int{}
 	scope := pkg.Scope()
@@ -184,9 +188,6 @@ func getExportedMethodCount(pkgs []*packages.Package, pkgPath, name string) (int
 	return 0, false
 }
 
-// getPluginStructLimit gives the layers of a plugin backend the limits of the same layers of the kernel: a
-// package of backend/usecase is a use case, backend/service is the driving adapter, backend/internal/adapter
-// holds the driven adapters, and backend/wire and backend/assembly are the composition root.
 func getPluginStructLimit(rel string) (structLimit, bool) {
 	switch {
 	case load.IsUseCaseTestSupport(rel):
@@ -200,10 +201,6 @@ func getPluginStructLimit(rel string) (structLimit, bool) {
 	return structLimit{}, false
 }
 
-// getLibraryStructLimit gives the types with behaviour of every package of a library under libs/plugin or
-// libs/shared the limit of an adapter, and its data types no field limit: a library wraps one technology or
-// one contract for the modules built from it, and a contract is described by data. A package whose name ends
-// in "test" is test support and is not read.
 func getLibraryStructLimit(rel string) (structLimit, bool) {
 	if strings.HasSuffix(rel[strings.LastIndex(rel, "/")+1:], "test") {
 		return structLimit{}, false
@@ -218,7 +215,6 @@ type sizedModule struct {
 	getLimit func(rel string) (structLimit, bool)
 }
 
-// listSizedModules returns the kernel, every plugin, and the libraries under libs/plugin and libs/shared.
 func listSizedModules(t *testing.T, workspace load.WorkspacePackages) []sizedModule {
 	t.Helper()
 	root, err := filepath.Abs(load.RepoRootDir)

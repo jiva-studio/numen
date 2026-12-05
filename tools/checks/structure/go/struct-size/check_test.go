@@ -212,8 +212,8 @@ func TestMain(m *testing.M) {
 
 // A plugin's use cases, driving and driven adapters and composition root take the limits of the same layers of
 // the kernel, its domain and its test support take none, and every package of a library takes the adapter's
-// for a type with behaviour.
-func TestStructSizeRule_GivesPluginLayersAndLibrariesTheKernelLimits(t *testing.T) {
+// for a type with behavior.
+func TestStructSizeRule_LimitsPluginLayersAndLibrariesLikeTheKernel(t *testing.T) {
 	dir := load.WriteTreeFixture(t, map[string]string{
 		"backend/usecase/pull/pull.go":            "package pull\n\ntype Deps " + getStructOfFields(13) + "\n",
 		"backend/usecase/pulltest/pulltest.go":    "package pulltest\n\ntype World " + getStructOfFields(40) + "\n",
@@ -289,7 +289,6 @@ func TestStructSizeRule_SeparatesLibraryDataFromObjects(t *testing.T) {
 	}
 }
 
-// getStructOfFields returns a struct type of n int fields.
 func getStructOfFields(n int) string {
 	var names []string
 	for i := range n {
@@ -298,7 +297,6 @@ func getStructOfFields(n int) string {
 	return "struct{ " + strings.Join(names, ", ") + " int }"
 }
 
-// getFunctionList returns 25 package functions named prefix0 to prefix24 that take params.
 func getFunctionList(prefix, params string) string {
 	var lines []string
 	for i := range 25 {
