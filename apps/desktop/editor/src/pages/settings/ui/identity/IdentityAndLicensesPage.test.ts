@@ -92,7 +92,7 @@ const useCamera = (devices: readonly MediaDeviceInfo[], cause: string) => {
   const getUserMedia = vi.fn(() => Promise.reject(new DOMException('no camera', cause)))
   const enumerateDevices = vi.fn(() => Promise.resolve(devices))
   Object.defineProperty(navigator, 'mediaDevices', {
-    value: { getUserMedia, enumerateDevices },
+    value: Object.assign(new EventTarget(), { getUserMedia, enumerateDevices }),
     configurable: true,
   })
 }
@@ -820,7 +820,10 @@ describe('the restore from sheets on the page "Identity and licenses"', () => {
       .mockRejectedValueOnce(new DOMException('no camera', 'NotFoundError'))
       .mockResolvedValue({ getTracks: () => [], getVideoTracks: () => [] })
     Object.defineProperty(navigator, 'mediaDevices', {
-      value: { getUserMedia, enumerateDevices: () => Promise.resolve([]) },
+      value: Object.assign(new EventTarget(), {
+        getUserMedia,
+        enumerateDevices: () => Promise.resolve([]),
+      }),
       configurable: true,
     })
     const { tab } = await createPage()
