@@ -7,6 +7,7 @@ import QrScanner from './QrScanner.vue'
 
 const WORDS = {
   starting: 'Starting the camera',
+  cameraName: 'Camera',
   rejectedCode: 'This code is not accepted.',
   camera: {
     denied: 'The camera is not allowed.',

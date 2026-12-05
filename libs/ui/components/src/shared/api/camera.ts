@@ -73,12 +73,12 @@ export const hasCamera = async (): Promise<boolean> => {
 }
 
 /** The cameras of this machine by name. The names are known once the person allowed a camera. */
-export const listCameras = async (): Promise<CameraChoice[]> => {
+export const listCameras = async (fallbackName: string): Promise<CameraChoice[]> => {
   if (!('mediaDevices' in nav) || typeof nav.mediaDevices.enumerateDevices !== 'function') return []
   const devices = await nav.mediaDevices.enumerateDevices()
   return devices
     .filter((device) => device.kind === 'videoinput')
-    .map((device, index) => ({ id: device.deviceId, text: device.label || `Camera ${index + 1}` }))
+    .map((device, index) => ({ id: device.deviceId, text: device.label || `${fallbackName} ${index + 1}` }))
 }
 
 /** The identifier of the camera a stream comes from, or an empty text when the stream does not tell. */

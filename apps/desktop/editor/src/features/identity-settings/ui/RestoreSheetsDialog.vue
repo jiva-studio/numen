@@ -29,6 +29,7 @@ const emit = defineEmits<{
 const stages = computed(() => getRestoreStages(props.slots, props.isBusy, props.problem !== ''))
 const scannerWords = {
   starting: shared.cameraStarting,
+  cameraName: shared.cameraName,
   rejectedCode: words.identityRestoreRejectedCode,
   camera: shared.cameraFailure,
 }

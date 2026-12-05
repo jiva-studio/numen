@@ -176,7 +176,7 @@ export function useQrScanner(
     if (isStale()) return
     status.value = 'scanning'
     timer = setInterval(readFrame, 1000 / FRAMES_PER_SECOND)
-    cameras.value = await listCameras().catch(() => cameras.value)
+    cameras.value = await listCameras(source.words.cameraName).catch(() => cameras.value)
   }
 
   function choose(deviceId: string): void {
