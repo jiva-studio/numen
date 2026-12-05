@@ -4,9 +4,9 @@
  * description, a label when the plugin is not installed or an icon of its severity when it has an
  * error or a warning, and a context menu to enable, disable or open the plugin.
  */
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { TriangleAlert } from '@lucide/vue'
-import { Menu, type MenuItem } from '@numen/ui'
+import { Menu, useContextMenu, type MenuItem } from '@numen/ui'
 import { getPluginCategory } from './filter'
 import NavigationRow from './NavigationRow.vue'
 import type { PluginHealth } from './pluginInfo'
@@ -28,7 +28,7 @@ const emit = defineEmits<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
-const menuPosition = ref<{ x: number; y: number } | null>(null)
+const { anchor: menuPosition, open: onContextMenu, close: onDismissMenu } = useContextMenu()
 const pluginState = computed(() =>
   props.plugin.info ? getPluginState(props.isEnabled, props.health) : 'available',
 )
@@ -44,16 +44,8 @@ function onSelect(): void {
   emit('select-plugin')
 }
 
-function onContextMenu(e: MouseEvent): void {
-  menuPosition.value = { x: e.clientX, y: e.clientY }
-}
-
-function onDismissMenu(): void {
-  menuPosition.value = null
-}
-
 function onChooseMenuItem(id: string): void {
-  menuPosition.value = null
+  onDismissMenu()
   if (id === 'toggle') emit('toggle-enabled', !props.isEnabled)
   if (id === 'configure') emit('select-plugin')
 }
@@ -67,7 +59,7 @@ function onChooseMenuItem(id: string): void {
     :label="words.pluginRow(props.plugin.name, pluginState)"
     :is-dimmed="pluginState === 'disabled'"
     @select="onSelect"
-    @contextmenu.prevent="onContextMenu"
+    @contextmenu="onContextMenu"
   >
     <template v-if="hasStateLabel(pluginState)" #trail>
       <span

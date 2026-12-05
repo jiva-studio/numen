@@ -9,7 +9,7 @@ import BookContent from './BookContent.vue'
 import { BookListing } from './book-contents'
 import { WORDS as words } from '../words'
 import { useBookReader, type Books } from '../model/useBookReader'
-import { useBookTab, type BookTabState } from '../model/useBookTab'
+import { useBookTab } from '../model/useBookTab'
 import { useBookPlace } from '../model/useBookPlace'
 import { useBookRanges } from '../model/useBookRanges'
 
@@ -22,16 +22,15 @@ interface Props {
 
 const props = defineProps<Props>()
 
+defineExpose({ getTabState: () => tabState })
+
 const targetPath = props.path ?? props.state?.path ?? ''
 
-const existingState = isBookTabState(props.state) ? props.state : null
-const tabState =
-  existingState ??
-  useBookTab(
-    props.books
-      ? useBookReader(props.books, targetPath, { words })
-      : useBookReader(targetPath, { words }),
-  )
+const tabState = useBookTab(
+  props.books
+    ? useBookReader(props.books, targetPath, { words })
+    : useBookReader(targetPath, { words }),
+)
 
 /* --------------------------------- State ---------------------------------- */
 const isListingOpen = ref(false)
@@ -95,11 +94,6 @@ function onMove(offset: number) {
 
 function onFollow(destPath: string) {
   tabState.book.navigation.followLink(destPath).catch(tabState.book.reportFailure)
-}
-
-/* -------------------------------- Helpers --------------------------------- */
-function isBookTabState(s: unknown): s is BookTabState {
-  return typeof s === 'object' && s !== null && 'book' in s && 'setBookHandle' in s
 }
 </script>
 

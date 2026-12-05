@@ -18,6 +18,7 @@ import { NavigationRow } from '@numen/plugin-manager'
 import type { DeviceInfo, IdentityInfo } from '@/entities/identity'
 import { DevicesSection, type DeviceCalls } from '@/features/identity-link'
 import { WORDS as words } from '../../words'
+import { formatLongDate } from '@/shared/lib/dates'
 import SettingRow from '@/shared/ui/setting-row/SettingRow.vue'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -46,11 +47,7 @@ const accountActions = computed<readonly CardActionItem[]>(() => [
     isDanger: true,
   },
 ])
-const date = computed(() => {
-  const added = new Date(props.info.deviceAddedAt)
-  if (Number.isNaN(added.getTime())) return ''
-  return new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'UTC' }).format(added)
-})
+const date = computed(() => formatLongDate(props.info.deviceAddedAt, 'en'))
 const thisDevice = computed<DeviceInfo>(() => ({
   name: props.info.deviceName,
   fingerprint: props.info.deviceFingerprint,
