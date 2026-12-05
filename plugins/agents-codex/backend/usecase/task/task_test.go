@@ -19,6 +19,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/agents-codex/backend/internal/adapter/codexcli"
 	"github.com/jiva-studio/numen/plugins/agents-codex/backend/internal/adapter/tempdir"
+	"github.com/jiva-studio/numen/plugins/agents-codex/backend/internal/adapter/toolarguments"
 	"github.com/jiva-studio/numen/plugins/agents-codex/backend/usecase/runs"
 	"github.com/jiva-studio/numen/plugins/agents-codex/backend/usecase/task"
 )
@@ -152,7 +153,7 @@ func TestAFailureToStopServingTheToolsKeepsTheAnswerOfTheTurn(t *testing.T) {
 	launcher := &scriptedLauncher{}
 	runner, err := task.New(task.Dependencies{
 		Settings: noSettings{}, Finder: stubFinder{path: "/opt/codex"}, Commands: cmds, Launcher: launcher,
-		Tools: gardenTools{}, ToolServer: stuckServer{closeErr: stuck}, Runs: newRuns(),
+		Tools: gardenTools{}, Arguments: toolarguments.Codec{}, ToolServer: stuckServer{closeErr: stuck}, Runs: newRuns(),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -183,7 +184,7 @@ func TestRunTaskThreadsRetriesAndErrorPaths(t *testing.T) {
 	// 1. Missing program returns TryNextError and DetectConnections returns empty.
 	missingRunner, err := task.New(task.Dependencies{
 		Settings: noSettings{}, Finder: stubFinder{path: ""}, Commands: &recordingCommands{},
-		Launcher: &scriptedLauncher{}, ToolServer: stuckServer{}, Runs: newRuns(),
+		Launcher: &scriptedLauncher{}, Arguments: toolarguments.Codec{}, ToolServer: stuckServer{}, Runs: newRuns(),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -200,7 +201,7 @@ func TestRunTaskThreadsRetriesAndErrorPaths(t *testing.T) {
 	// 2. ListTools error and Serve error return StopError.
 	listFailRunner, err := task.New(task.Dependencies{
 		Settings: noSettings{}, Finder: stubFinder{path: "/opt/codex"}, Commands: &recordingCommands{},
-		Launcher: &scriptedLauncher{}, Tools: gardenTools{listErr: errors.New("list failed")}, ToolServer: stuckServer{}, Runs: newRuns(),
+		Launcher: &scriptedLauncher{}, Tools: gardenTools{listErr: errors.New("list failed")}, Arguments: toolarguments.Codec{}, ToolServer: stuckServer{}, Runs: newRuns(),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -211,7 +212,7 @@ func TestRunTaskThreadsRetriesAndErrorPaths(t *testing.T) {
 
 	serveFailRunner, err := task.New(task.Dependencies{
 		Settings: noSettings{}, Finder: stubFinder{path: "/opt/codex"}, Commands: &recordingCommands{},
-		Launcher: &scriptedLauncher{}, Tools: gardenTools{}, ToolServer: stuckServer{serveErr: errors.New("serve failed")}, Runs: newRuns(),
+		Launcher: &scriptedLauncher{}, Tools: gardenTools{}, Arguments: toolarguments.Codec{}, ToolServer: stuckServer{serveErr: errors.New("serve failed")}, Runs: newRuns(),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -225,7 +226,7 @@ func TestRunTaskThreadsRetriesAndErrorPaths(t *testing.T) {
 		Settings: noSettings{}, Finder: stubFinder{path: "/opt/codex"},
 		Commands:   &recordingCommands{answerErr: errors.New("mkcmd failed")},
 		Launcher:   &scriptedLauncher{},
-		ToolServer: stuckServer{},
+		Arguments: toolarguments.Codec{}, ToolServer: stuckServer{},
 		Runs:       newRuns(),
 	})
 	if err != nil {
@@ -266,7 +267,7 @@ func TestRunTaskThreadsRetriesAndErrorPaths(t *testing.T) {
 	}
 	runner, err := task.New(task.Dependencies{
 		Settings: noSettings{}, Finder: stubFinder{path: "/opt/codex"}, Commands: cmds,
-		Launcher: launcher, Tools: gardenTools{listed: []*tools.ToolInfo{}}, ToolServer: stuckServer{}, Runs: newRuns(),
+		Launcher: launcher, Tools: gardenTools{listed: []*tools.ToolInfo{}}, Arguments: toolarguments.Codec{}, ToolServer: stuckServer{}, Runs: newRuns(),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -306,7 +307,7 @@ func TestAnswerAndRunProgramBranches(t *testing.T) {
 	// Missing program in Answer returns error.
 	missingRunner, err := task.New(task.Dependencies{
 		Settings: noSettings{}, Finder: stubFinder{path: ""}, Commands: &recordingCommands{},
-		Launcher: &scriptedLauncher{}, ToolServer: stuckServer{}, Runs: newRuns(),
+		Launcher: &scriptedLauncher{}, Arguments: toolarguments.Codec{}, ToolServer: stuckServer{}, Runs: newRuns(),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -350,7 +351,7 @@ func TestAnswerAndRunProgramBranches(t *testing.T) {
 	}
 	runner, err := task.New(task.Dependencies{
 		Settings: noSettings{}, Finder: stubFinder{path: "/opt/codex"}, Commands: cmds,
-		Launcher: launcher, ToolServer: stuckServer{}, Runs: newRuns(),
+		Launcher: launcher, Arguments: toolarguments.Codec{}, ToolServer: stuckServer{}, Runs: newRuns(),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -417,7 +418,7 @@ func TestAnswerEndsAfterAnOverlongOutputLine(t *testing.T) {
 	groupFile := filepath.Join(t.TempDir(), "group")
 	runner, err := task.New(task.Dependencies{
 		Settings: noSettings{}, Finder: stubFinder{path: "/bin/sh"}, Commands: shellCommands{groupFile: groupFile},
-		Launcher: codexcli.Launcher{}, ToolServer: stuckServer{}, Runs: newRuns(),
+		Launcher: codexcli.Launcher{}, Arguments: toolarguments.Codec{}, ToolServer: stuckServer{}, Runs: newRuns(),
 	})
 	if err != nil {
 		t.Fatal(err)

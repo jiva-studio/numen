@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/command"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -9,7 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/api"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/internal/adapter/clock"
-	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/internal/adapter/pdfworkers"
+	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/internal/adapter/pdfium"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/usecase/document"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/usecase/extract"
 )
@@ -62,27 +63,33 @@ func (a *App) HandleEvent(ctx context.Context, event string) error {
 func mountClients(
 	s *server.Server, vaults *host.Host, texts *host.TextClient, store *host.StoreClient, queue host.Queue,
 ) (*extract.Follower, error) {
-	workers := pdfworkers.New(clock.StartTimer)
-	s.SetUpdateConfig(func(values map[string]string) { pdfworkers.Configure(workers, values) })
+	workers := pdfium.New(func(d time.Duration, f func()) pdfium.Timer { return clock.StartTimer(d, f) })
+	s.SetUpdateConfig(func(values map[string]string) { pdfium.Configure(workers, values) })
 	reader := document.NewReader(
 		func(id domain.VaultID) host.FileReader { return vaults.Files.With(id) },
 		func(id domain.VaultID) document.LiveTexts { return texts.With(id) },
-		workers,
+		openPages(workers),
 	)
 	writer := extract.NewWriter(
-		func(id domain.VaultID) extract.Files { return vaultFiles{vaults.Files.With(id), vaults.Vaults.With(id)} },
+		func(id domain.VaultID) extract.Files {
+			return vaultFiles{vaults.Files.With(id), vaults.Vaults.With(id)}
+		},
 		func(id domain.VaultID) host.TextVersions { return texts.With(id) },
 		func(id domain.VaultID) host.StoreWriter { return store.With(id) },
-		queue, workers, pdfworkers.ReportError,
+		queue, workers, pdfium.ReportError,
 	)
 	follower := extract.NewFollower(writer, func(id domain.VaultID) extract.Feed {
 		return extract.Feed{Changes: vaults.Files.With(id), Store: store.With(id)}
-	}, pdfworkers.ReportError)
-	if err := mount(s, reader, writer, follower, pdfworkers.ReportError); err != nil {
+	}, pdfium.ReportError)
+	if err := mount(s, reader, writer, follower, pdfium.ReportError); err != nil {
 		return nil, err
 	}
 	followShownVault(s, vaults.Vaults, follower)
 	return follower, nil
+}
+
+func openPages(workers *pdfium.Workers) document.OpenPages {
+	return func(raw []byte) (document.PageScan, error) { return workers.OpenBytes(raw) }
 }
 
 func mount(

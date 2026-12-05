@@ -6,7 +6,7 @@ import type {
   RequestStatus,
 } from '../api/invitations'
 import { getErrorMessage } from './serverFailure'
-import { createPoller } from './polling'
+import { createPoller, GLOBAL_TIMER, type Timer } from './polling'
 
 const REFRESH_MS = 1000
 
@@ -14,6 +14,7 @@ export interface AcceptanceViewOptions {
   readonly client: AcceptInvitationClient
   readonly close: () => void
   readonly refreshMs?: number
+  readonly timer?: Timer
 }
 
 export type AcceptPhase = 'link' | RequestPhase
@@ -24,7 +25,7 @@ const isEnded = (phase: AcceptPhase): boolean => phase !== 'link' && ENDED.inclu
 
 /** What the dialog "Accept a shared folder" holds: the link pasted, what it offers and how the request stands. */
 export function createAcceptanceView(options: AcceptanceViewOptions) {
-  const { client, close, refreshMs = REFRESH_MS } = options
+  const { client, close, refreshMs = REFRESH_MS, timer = GLOBAL_TIMER } = options
   const text = ref('')
   const preview = shallowRef<InvitationPreview | undefined>(undefined)
   const previewError = ref('')
@@ -32,7 +33,7 @@ export function createAcceptanceView(options: AcceptanceViewOptions) {
   const code = ref('')
   const reason = ref('')
   const error = ref('')
-  const poller = createPoller(refreshMs, fail)
+  const poller = createPoller({ timer, delayMs: refreshMs, onFail: fail })
   let seq = 0
 
   if (getCurrentScope() !== undefined) onScopeDispose(poller.stop)

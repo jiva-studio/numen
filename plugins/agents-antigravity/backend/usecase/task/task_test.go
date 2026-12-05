@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	contract "github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
+	"github.com/jiva-studio/numen/plugins/agents-antigravity/backend/internal/adapter/toolarguments"
 	"github.com/jiva-studio/numen/plugins/agents-antigravity/backend/usecase/runs"
 )
 
@@ -106,7 +107,7 @@ func newValidDeps() Dependencies {
 		Models:     stubModels{model: "gemini-3"},
 		Launcher:   &stubLauncher{proc: &stubProcess{output: io.NopCloser(strings.NewReader(""))}},
 		Tools:      &stubTools{},
-		ToolServer: &stubToolServer{served: &stubServed{url: "http://127.0.0.1:9999", token: "tok"}},
+		Arguments: toolarguments.Codec{}, ToolServer: &stubToolServer{served: &stubServed{url: "http://127.0.0.1:9999", token: "tok"}},
 		Runs:       runs.New(),
 	}
 }
@@ -117,7 +118,7 @@ func TestTurnFramesAndDescriptions(t *testing.T) {
 	listed := map[string]*tools.ToolInfo{"note_read": readTool, "note_write": writeTool}
 
 	var frames []*contract.TaskFrame
-	tr := newTurn(listed, func(f *contract.TaskFrame) error {
+	tr := newTurn(listed, toolarguments.Codec{}, func(f *contract.TaskFrame) error {
 		frames = append(frames, f)
 		return nil
 	})
@@ -169,26 +170,26 @@ func TestTurnFramesAndDescriptions(t *testing.T) {
 	if title != "Web" || kind != contract.ToolKind_TOOL_KIND_OTHER {
 		t.Errorf("describeTool(nil) = (%q, %v)", title, kind)
 	}
-	if c, l := describeArguments(readTool, ""); c != nil || l != nil {
+	if c, l := describeArguments(toolarguments.Codec{}, readTool, ""); c != nil || l != nil {
 		t.Errorf("describeArguments(empty) = (%v, %v)", c, l)
 	}
-	if c, l := describeArguments(nil, `{"path":"x.md"}`); l != nil || len(c) != 1 {
+	if c, l := describeArguments(toolarguments.Codec{}, nil, `{"path":"x.md"}`); l != nil || len(c) != 1 {
 		t.Errorf("describeArguments(unlisted) = (%v, %v)", c, l)
 	}
-	if c, l := describeArguments(readTool, `{"path":"x.md"}`); len(l) != 1 || l[0].GetPath() != "x.md" || l[0].GetLine() != 0 || len(c) != 1 {
+	if c, l := describeArguments(toolarguments.Codec{}, readTool, `{"path":"x.md"}`); len(l) != 1 || l[0].GetPath() != "x.md" || l[0].GetLine() != 0 || len(c) != 1 {
 		t.Errorf("describeArguments(listed) = (%v, %v)", c, l)
 	}
-	if c, l := describeArguments(readTool, `{}`); c != nil || l != nil {
+	if c, l := describeArguments(toolarguments.Codec{}, readTool, `{}`); c != nil || l != nil {
 		t.Errorf("describeArguments(empty obj) = (%v, %v)", c, l)
 	}
 
 	// finishCalls and SendMessage propagate send errors.
 	boom := errors.New("send boom")
-	errTurn := newTurn(nil, func(*contract.TaskFrame) error { return boom })
+	errTurn := newTurn(nil, toolarguments.Codec{}, func(*contract.TaskFrame) error { return boom })
 	if err := errTurn.SendMessage("x"); !errors.Is(err, boom) || !errors.Is(errTurn.sendErr, boom) {
 		t.Errorf("SendMessage err = %v, sendErr = %v", err, errTurn.sendErr)
 	}
-	errTurn2 := newTurn(nil, func(*contract.TaskFrame) error { return nil })
+	errTurn2 := newTurn(nil, toolarguments.Codec{}, func(*contract.TaskFrame) error { return nil })
 	if err := errTurn2.SendToolCall("x", ""); err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +240,7 @@ func TestRunnerNewDetectRunTaskAndAnswer(t *testing.T) {
 	if listLimit != 10*time.Second || maxLine != 4<<20 {
 		t.Fatalf("constants = (%v, %d)", listLimit, maxLine)
 	}
-	for i := range 6 {
+	for i := range 7 {
 		deps := newValidDeps()
 		switch i {
 		case 0:
@@ -254,6 +255,8 @@ func TestRunnerNewDetectRunTaskAndAnswer(t *testing.T) {
 			deps.ToolServer = nil
 		case 5:
 			deps.Runs = nil
+		case 6:
+			deps.Arguments = nil
 		}
 		if _, err := New(deps); err == nil {
 			t.Errorf("case %d: expected error for missing dep", i)
@@ -400,7 +403,7 @@ func TestReadOutputRunSinkAndReleaseTools(t *testing.T) {
 
 	// Handler error stops scanning and is returned in handleErr.
 	boom := errors.New("handler boom")
-	errTurn := newTurn(nil, func(*contract.TaskFrame) error { return boom })
+	errTurn := newTurn(nil, toolarguments.Codec{}, func(*contract.TaskFrame) error { return boom })
 	resErr := readOutput(strings.NewReader("line1\nline2\n"), &runSink{output: errTurn})
 	if !errors.Is(resErr.handleErr, boom) {
 		t.Errorf("handleErr = %v, want boom", resErr.handleErr)

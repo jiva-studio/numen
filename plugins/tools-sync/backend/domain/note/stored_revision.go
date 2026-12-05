@@ -131,9 +131,14 @@ func verifyRevision(proof revisionProof, storedID, message []byte, isTrusted fun
 		verify(proof.author, proof.signature, message) && isTrusted(proof.author)
 }
 
+// MetaOpener opens the metadata of a revision with the key of its vault.
+type MetaOpener interface {
+	OpenVaultMeta(key [32]byte, vaultID, fileID, sealed []byte) (Meta, error)
+}
+
 // OpenStoredRevision checks the id and the signature of a stored revision, that it belongs to the remote vault, and that isTrusted names its author, and opens the
 // metadata of a live revision with the vault key. A removal has no metadata and gives an empty Meta.
-func OpenStoredRevision(vaultKey [32]byte, stored *StoredRevision, remoteID []byte, isTrusted func(deviceSignKey []byte) bool, format RevisionFormat) (Meta, error) {
+func OpenStoredRevision(vaultKey [32]byte, stored *StoredRevision, remoteID []byte, isTrusted func(deviceSignKey []byte) bool, format RevisionFormat, opener MetaOpener) (Meta, error) {
 	if err := CheckStoredRevision(stored, remoteID, isTrusted, format); err != nil {
 		return Meta{}, err
 	}
@@ -141,7 +146,7 @@ func OpenStoredRevision(vaultKey [32]byte, stored *StoredRevision, remoteID []by
 	if rev.IsDeleted {
 		return Meta{}, nil
 	}
-	meta, err := OpenMeta(vaultKey, rev.VaultID, rev.FileID, rev.EncryptedMeta)
+	meta, err := opener.OpenVaultMeta(vaultKey, rev.VaultID, rev.FileID, rev.EncryptedMeta)
 	if err != nil || len(meta.Key) != 32 {
 		return Meta{}, ErrUnverified
 	}

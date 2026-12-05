@@ -74,9 +74,3 @@ func (b *Backend) WithTransfers(downloads ports.DownloadEntries, uploads ports.U
 	b.Vaults.SetList(listvaults.NewListVaults(b.listing))
 	return b
 }
-
-// WithInvites gives the backend the methods of sharing a folder by a link.
-func (b *Backend) WithInvites(invites *invitewire.Invites) *Backend {
-	b.Invites = invites
-	return b
-}

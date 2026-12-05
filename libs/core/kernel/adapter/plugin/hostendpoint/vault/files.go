@@ -17,7 +17,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
 )
 
 func answer(ctx context.Context, err error) (v1.ErrorCode, error) {
@@ -46,7 +46,7 @@ func getNoteErrorCode(err error) (v1.ErrorCode, bool) {
 	if code, ok := getErrorCode(err); ok {
 		return code, true
 	}
-	return wire.GetErrorCode(err)
+	return rpcerror.GetErrorCode(err)
 }
 
 // errorEntry is an error of the core and the code a vault call answers it with.

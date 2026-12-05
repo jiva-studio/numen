@@ -11,6 +11,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/modelcall"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
 )
 
 // ConvertCallFailureToWire returns the failure frame of a call the core could not serve, and false for an error
@@ -47,7 +48,7 @@ func NewCallStatusError(ctx context.Context, err error) error {
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return connect.NewError(connect.CodeCanceled, ctxErr)
 	}
-	return NewInternalError(err)
+	return rpcerror.NewInternalError(err)
 }
 
 // ConvertPriorityFromWire returns the priority of a call; an unspecified priority is background.

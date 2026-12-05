@@ -12,8 +12,8 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/appstate"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/modelcalls"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/operationresult"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/plugincommand"
@@ -119,7 +119,7 @@ func newCLIIndex(r *cliRun, db *vaultwiring.Index, report window.ErrorHandler, o
 type cliPreparations struct {
 	scan   func(context.Context, domain.Vault) (indexing.ReadWholeVault, error)
 	search func(context.Context, domain.Vault) (searchusecase.Search, error)
-	query  func(context.Context, domain.Vault, connection.ReportSetAside) (*searchqueryusecase.FindSearchResults, error)
+	query  func(context.Context, domain.Vault, modelcalls.ReportSetAside) (*searchqueryusecase.FindSearchResults, error)
 }
 
 func newCLIPreparations(index cliIndex, install pluginInstall, exec *PluginExecution, settingsDeps settingswiring.Parts, plan vaultwiring.IndexPlan, vaultDeps vaultwiring.Parts) cliPreparations {
@@ -133,7 +133,7 @@ func newCLIPreparations(index cliIndex, install pluginInstall, exec *PluginExecu
 		ranking, storage := openIndexedVault(plan, vaultDeps, db, plugins)
 		return prepareCLISearch(index, ctx, v, ranking, storage)
 	}
-	prepareQuery := func(ctx context.Context, v domain.Vault, notices connection.ReportSetAside) (*searchqueryusecase.FindSearchResults, error) {
+	prepareQuery := func(ctx context.Context, v domain.Vault, notices modelcalls.ReportSetAside) (*searchqueryusecase.FindSearchResults, error) {
 		ranking, storage := openIndexedVault(plan, vaultDeps, db, plugins)
 		embedder, err := openCLISearchSource(index, ctx, v, storage)
 		if err != nil {
@@ -145,7 +145,7 @@ func newCLIPreparations(index cliIndex, install pluginInstall, exec *PluginExecu
 	return cliPreparations{scan: prepareScan, search: prepareSearch, query: prepareQuery}
 }
 
-func newCLIIndexed(ports registry.Ports, db *vaultwiring.Index, vaultDeps vaultwiring.Parts, prepare cliPreparations, notices connection.ReportSetAside) cli.IndexRun {
+func newCLIIndexed(ports registry.Ports, db *vaultwiring.Index, vaultDeps vaultwiring.Parts, prepare cliPreparations, notices modelcalls.ReportSetAside) cli.IndexRun {
 	find := ports.Lookup
 	change := vaultwiring.CreateVaultUseCases(vaultDeps, ports, db).Change
 	return cli.IndexRun{

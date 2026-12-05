@@ -15,6 +15,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
+	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/internal/adapter/pdfium"
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/pdf"
 )
 
@@ -116,13 +117,13 @@ func (f *corruptibleFiles) Read(_ context.Context, name string) ([]byte, domain.
 	return f.raw, domain.FileStat{Path: name}, nil
 }
 
-func newTestWorkers(t *testing.T) *pdf.Workers {
+func newTestWorkers(t *testing.T) *pdfium.Workers {
 	t.Helper()
 	compilation, err := wazero.NewCompilationCacheWithDir(os.Getenv("NUMEN_PDF_TEST_COMPILATION_DIR"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	workers := pdf.NewWorkers(pdf.Options{
+	workers := pdfium.NewWorkers(pdfium.Options{
 		Report:           func(what string, err error) { t.Errorf("%s: %v", what, err) },
 		CompilationCache: compilation,
 	})

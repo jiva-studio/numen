@@ -11,6 +11,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 )
 
 func TestWriter_SignAppendChangePhaseAndGetShare(t *testing.T) {
@@ -41,7 +42,7 @@ func TestWriter_SignAppendChangePhaseAndGetShare(t *testing.T) {
 		if !domainshare.IsCommittedKey(key0, shareID, 0, e1.KeyCommitment) {
 			t.Errorf("v1 KeyCommitment = %x, want the commitment to the key", e1.KeyCommitment)
 		}
-		body1, err := domainshare.OpenBody(key0, shareID, 0, e1.ShareBody)
+		body1, err := syncformat.New().OpenBody(key0, shareID, 0, e1.ShareBody)
 		if err != nil || body1.Name != "Specs" {
 			t.Errorf("ShareBody = (%+v, %v), want Name=Specs", body1, err)
 		}
@@ -59,7 +60,7 @@ func TestWriter_SignAppendChangePhaseAndGetShare(t *testing.T) {
 		if e2.KeyCommitment != nil {
 			t.Errorf("v2 KeyCommitment = %x, want none on an update", e2.KeyCommitment)
 		}
-		body2, err := domainshare.OpenBody(key0, shareID, 0, e2.ShareBody)
+		body2, err := syncformat.New().OpenBody(key0, shareID, 0, e2.ShareBody)
 		if err != nil || body2.Name != "My Vault" {
 			t.Errorf("root ShareBody = (%+v, %v), want Name=My Vault", body2, err)
 		}

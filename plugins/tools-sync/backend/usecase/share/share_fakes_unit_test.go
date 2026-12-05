@@ -19,6 +19,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share/readshares"
 )
@@ -449,6 +450,8 @@ func newShareEnv(t *testing.T) *shareEnv {
 			Identity:    id,
 			Links:       links,
 			States:      states,
+			Positions:   syncformat.New(),
+			Codec:       syncformat.New(),
 			Random:      rand.Reader,
 		},
 		ReaderChains:   shares,
@@ -489,7 +492,7 @@ func (e *shareEnv) makeNextEntry(t *testing.T, prev *domainshare.LogEntry, kind 
 
 func (e *shareEnv) signEntry(t *testing.T, entry *domainshare.LogEntry, body domainshare.OwnerBody) {
 	t.Helper()
-	rawBody, err := body.Encode()
+	rawBody, err := syncformat.New().EncodeOwnerBody(body)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -505,7 +508,7 @@ func (e *shareEnv) makeStoredRevision(t *testing.T, fileID []byte, path string, 
 	for i := range revKey {
 		revKey[i] = byte(i + 50)
 	}
-	sealed, err := note.SealMeta(rand.Reader, vaultKey, e.remote, fileID, note.Meta{
+	sealed, err := syncformat.New().SealVaultMeta(rand.Reader, vaultKey, e.remote, fileID, note.Meta{
 		Path: path, Size: 42, MTime: 1000, Hash: "abc", Key: revKey, Kind: note.KindMarkdown,
 	})
 	if err != nil {

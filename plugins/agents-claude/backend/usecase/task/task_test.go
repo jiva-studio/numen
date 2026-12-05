@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -14,6 +13,7 @@ import (
 	contract "github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/domain/settings"
+	"github.com/jiva-studio/numen/plugins/agents-claude/backend/internal/adapter/toolarguments"
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/ports"
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/stream"
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/usecase/runs"
@@ -141,8 +141,8 @@ func newValidDeps() Dependencies {
 		ToolConfig:  &stubToolConfig{path: "/tmp/mcp.json"},
 		Environment: stubEnv{vars: []string{"PATH=/usr/bin", "CLAUDECODE=1"}},
 		Tools:       &stubTools{},
-		ToolServer:  &stubToolServer{served: &stubServed{url: "http://127.0.0.1:9999", token: "tok"}},
-		Runs:        runs.New(&stubTempDirs{dir: "/tmp/run-dir"}),
+		Arguments:   toolarguments.Codec{}, ToolServer: &stubToolServer{served: &stubServed{url: "http://127.0.0.1:9999", token: "tok"}},
+		Runs: runs.New(&stubTempDirs{dir: "/tmp/run-dir"}),
 	}
 }
 
@@ -156,7 +156,7 @@ func TestTurnFramesAndDescriptions(t *testing.T) {
 	listed := map[string]*tools.ToolInfo{"note_read": readTool, "note_write": writeTool}
 
 	var frames []*contract.TaskFrame
-	tr := newTurn(listed, func(f *contract.TaskFrame) error {
+	tr := newTurn(listed, toolarguments.Codec{}, func(f *contract.TaskFrame) error {
 		frames = append(frames, f)
 		return nil
 	})
@@ -275,63 +275,28 @@ func TestTurnFramesAndDescriptions(t *testing.T) {
 	if title != "WebSearch" || kind != contract.ToolKind_TOOL_KIND_OTHER {
 		t.Errorf("describeTool(nil) = (%q, %v)", title, kind)
 	}
-	content, locs := describeArguments(readTool, "")
+	content, locs := describeArguments(toolarguments.Codec{}, readTool, "")
 	if content != nil || locs != nil {
 		t.Errorf("describeArguments(empty) = (%v, %v)", content, locs)
 	}
-	content, locs = describeArguments(nil, `{"path":"x.md"}`)
+	content, locs = describeArguments(toolarguments.Codec{}, nil, `{"path":"x.md"}`)
 	if locs != nil || len(content) != 1 {
 		t.Errorf("describeArguments(unlisted) = (%v, %v)", content, locs)
 	}
-	content, locs = describeArguments(readTool, `{"path":"x.md"}`)
+	content, locs = describeArguments(toolarguments.Codec{}, readTool, `{"path":"x.md"}`)
 	if len(locs) != 1 || locs[0].GetPath() != "x.md" || locs[0].GetLine() != 0 || len(content) != 1 {
 		t.Errorf("describeArguments(listed) = (%v, %v)", content, locs)
 	}
-	content, locs = describeArguments(readTool, `{}`)
+	content, locs = describeArguments(toolarguments.Codec{}, readTool, `{}`)
 	if content != nil || locs != nil {
 		t.Errorf("describeArguments(empty obj) = (%v, %v)", content, locs)
 	}
 
 	// SendMessage error propagation records sendErr.
 	boom := errors.New("send failed")
-	errTurn := newTurn(nil, func(*contract.TaskFrame) error { return boom })
+	errTurn := newTurn(nil, toolarguments.Codec{}, func(*contract.TaskFrame) error { return boom })
 	if err := errTurn.SendMessage("oops"); !errors.Is(err, boom) || !errors.Is(errTurn.sendErr, boom) {
 		t.Errorf("SendMessage err = %v, sendErr = %v", err, errTurn.sendErr)
-	}
-}
-
-func TestSessionsLRUAndEviction(t *testing.T) {
-	if maxSessions != 64 {
-		t.Fatalf("maxSessions = %d, want 64", maxSessions)
-	}
-	var s sessions
-	if got := s.get(""); got != "" {
-		t.Errorf("get empty = %q", got)
-	}
-	s.set("", "s0")
-	s.set("k0", "")
-	if got := s.get("k0"); got != "" || len(s.order) != 0 {
-		t.Errorf("empty key/session should not store: got=%q order=%d", got, len(s.order))
-	}
-
-	for i := range maxSessions {
-		s.set("k"+strconv.Itoa(i), "s"+strconv.Itoa(i))
-	}
-	if s.get("k0") != "s0" {
-		t.Fatalf("k0 evicted early")
-	}
-	// Touch k0 so k1 becomes the oldest.
-	s.set("k0", "s0-updated")
-	s.set("k64", "s64")
-
-	if s.get("k0") != "s0-updated" {
-		t.Errorf("k0 = %q, want s0-updated", s.get("k0"))
-	}
-	if s.get("k1") != "" {
-		t.Errorf("k1 should be evicted, got %q", s.get("k1"))
-	}
-	if s.get("k64") != "s64" {
-		t.Errorf("k64 = %q, want s64", s.get("k64"))
 	}
 }
 
@@ -355,7 +320,7 @@ func TestRunnerNewDependenciesAndDetectConnections(t *testing.T) {
 	if listLimit != 10*time.Second {
 		t.Fatalf("listLimit = %v, want 10s", listLimit)
 	}
-	for i := range 8 {
+	for i := range 9 {
 		deps := newValidDeps()
 		switch i {
 		case 0:
@@ -374,6 +339,8 @@ func TestRunnerNewDependenciesAndDetectConnections(t *testing.T) {
 			deps.ToolServer = nil
 		case 7:
 			deps.Runs = nil
+		case 8:
+			deps.Arguments = nil
 		}
 		if _, err := New(deps); err == nil {
 			t.Errorf("case %d: expected error for missing dependency", i)
@@ -483,7 +450,7 @@ func TestRunnerRunTaskAndEndTurn(t *testing.T) {
 		}
 
 		// endTurn variants.
-		tr := newTurn(nil, func(*contract.TaskFrame) error { return nil })
+		tr := newTurn(nil, toolarguments.Codec{}, func(*contract.TaskFrame) error { return nil })
 		if d, err := endTurn(tr, stream.ReasonMaxTurns); err != nil || d.GetStopReason() != contract.StopReason_STOP_REASON_MAX_TURN_REQUESTS {
 			t.Errorf("endTurn(maxTurns) = (%v, %v)", d, err)
 		}
@@ -491,7 +458,7 @@ func TestRunnerRunTaskAndEndTurn(t *testing.T) {
 			t.Errorf("endTurn(reason) = %v, want stop", err)
 		}
 		boom := errors.New("send err")
-		errTr := newTurn(nil, func(*contract.TaskFrame) error { return boom })
+		errTr := newTurn(nil, toolarguments.Codec{}, func(*contract.TaskFrame) error { return boom })
 		if _, err := endTurn(errTr, "rate limited"); !errors.Is(err, boom) {
 			t.Errorf("endTurn(send err) = %v, want boom", err)
 		}

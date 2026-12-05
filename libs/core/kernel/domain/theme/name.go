@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+
+	"github.com/jiva-studio/numen/libs/shared/pathscope"
 )
 
 // Extension is what a file is called to be a theme.
@@ -46,7 +48,7 @@ func SplitName(name string) (Origin, string, error) {
 
 // IsPlainTitle reports whether the title is one file name: it holds no separator and leads nowhere else.
 func IsPlainTitle(title string) bool {
-	if title == "" || title == "." || title == ".." {
+	if title == "" || pathscope.IsDotElement(title) {
 		return false
 	}
 	if strings.ContainsAny(title, `/\`) || strings.ContainsRune(title, 0) {

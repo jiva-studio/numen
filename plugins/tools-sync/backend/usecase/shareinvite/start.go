@@ -73,7 +73,7 @@ func (u *Start) Execute(ctx context.Context, id domain.VaultID, folder string) (
 	if err != nil {
 		return SharedLink{}, fmt.Errorf("make the key of the link: %w", err)
 	}
-	link, err := domainshare.NewLink(domainshare.LinkInvitation{
+	link, err := u.offers.links.NewLink(domainshare.LinkInvitation{
 		Payload: payload, Folder: name, Fingerprint: chain.Root().Fingerprint().String(), ExpiresAt: expiresAt,
 	})
 	if err != nil {

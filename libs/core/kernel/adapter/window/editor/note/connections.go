@@ -10,6 +10,7 @@ import (
 
 	windowdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -32,9 +33,9 @@ func getFailure(err error) (connectionFailure, error) {
 	case errors.Is(err, domain.ErrInvalidConnection):
 		return connectionFailure{isInvalid: true}, nil
 	}
-	reason, ok := wire.GetErrorCode(err)
+	reason, ok := rpcerror.GetErrorCode(err)
 	if !ok {
-		return connectionFailure{}, connect.NewError(wire.GetCode(err), err)
+		return connectionFailure{}, connect.NewError(rpcerror.GetCode(err), err)
 	}
 	return connectionFailure{code: reason}, nil
 }
@@ -49,7 +50,7 @@ func (h *Connections) GetNoteConnection(
 	}
 	found, err := h.getConnection.Execute(ctx, showing, r.Msg.GetFirst(), r.Msg.GetSecond(), r.Msg.GetType())
 	if err != nil {
-		return nil, wire.NewInternalError(err)
+		return nil, rpcerror.NewInternalError(err)
 	}
 	return connect.NewResponse(&v1.GetNoteConnectionResponse{NoteConnection: wire.ConvertConnectionToWire(found)}), nil
 }
@@ -173,9 +174,9 @@ func (h *Links) CreateRelatedNote(
 	case errors.Is(err, domain.ErrNotCreatable):
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	reason, ok := wire.GetErrorCode(err)
+	reason, ok := rpcerror.GetErrorCode(err)
 	if !ok {
-		return nil, connect.NewError(wire.GetCode(err), err)
+		return nil, connect.NewError(rpcerror.GetCode(err), err)
 	}
 	return connect.NewResponse(&v1.CreateRelatedNoteResponse{Error: reason}), nil
 }
@@ -190,7 +191,7 @@ func (h *Links) ListBacklinks(
 	}
 	found, err := h.getBacklinks.Execute(ctx, showing, r.Msg.GetPath())
 	if err != nil {
-		return nil, wire.NewInternalError(err)
+		return nil, rpcerror.NewInternalError(err)
 	}
 	out := &v1.ListBacklinksResponse{}
 	for _, b := range found {

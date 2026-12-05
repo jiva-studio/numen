@@ -20,11 +20,7 @@ func (c *Computer) NewCatalogEntry(t *testing.T, prev *syncv1.CatalogEntry, vaul
 
 func (c *Computer) SignCatalogEntry(t *testing.T, entry *syncv1.CatalogEntry) {
 	t.Helper()
-	public, err := c.Account.GetPublicIdentity(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	entry.AuthorDeviceSignKey = public.DeviceSignKey
+	entry.AuthorDeviceSignKey = c.GetDeviceSignKey(t)
 	signature, err := c.Account.SignAsDevice(t.Context(), syncprotocol.GetCatalogEntryMessage(entry))
 	if err != nil {
 		t.Fatal(err)

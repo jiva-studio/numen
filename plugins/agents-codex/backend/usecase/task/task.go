@@ -46,6 +46,7 @@ type Dependencies struct {
 	Launcher   Launcher
 	Tools      Tools
 	ToolServer ToolServer
+	Arguments  Arguments
 	Runs       Runs
 }
 
@@ -57,7 +58,7 @@ type Runner struct {
 
 // New creates a Runner, and refuses dependencies that are missing.
 func New(deps Dependencies) (*Runner, error) {
-	if deps.Settings == nil || deps.Finder == nil || deps.Commands == nil || deps.Launcher == nil || deps.ToolServer == nil ||
+	if deps.Settings == nil || deps.Finder == nil || deps.Commands == nil || deps.Launcher == nil || deps.ToolServer == nil || deps.Arguments == nil ||
 		deps.Runs == nil {
 		return nil, errors.New("task: every dependency but the tools is required")
 	}
@@ -111,7 +112,7 @@ func (r *Runner) RunTask(
 		Model: call.Options[llm.OptionModel], Reasoning: call.Options[llm.OptionReasoning], ToolsURL: "",
 		Thread: r.threads.get(key), IsKept: key != "",
 	}
-	frames := newTurn(indexTools(listed), send)
+	frames := newTurn(indexTools(listed), r.deps.Arguments, send)
 	reason, err := r.runTurn(runCtx, spec, served, frames)
 	if spec.Thread != "" && isThreadGone(runCtx, frames, reason, err) {
 		spec.Thread = ""

@@ -87,7 +87,7 @@ func OpenDerived(vaultRoot string, opts vaultconfig.Options, areas ...string) (*
 		if area == "" {
 			continue
 		}
-		if strings.ContainsAny(area, `/\`) || area == "." || area == ".." {
+		if strings.ContainsAny(area, `/\`) || pathscope.IsDotElement(area) {
 			return nil, fmt.Errorf("%q is not one folder", area)
 		}
 		validAreas = append(validAreas, area)

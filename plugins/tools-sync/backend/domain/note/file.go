@@ -4,11 +4,11 @@ import "time"
 
 // FileSnapshot is a file as the last look at the vault found it.
 type FileSnapshot struct {
-	Hash       string `json:"hash"`
-	Size       int64  `json:"size"`
-	ModifiedAt int64  `json:"mtime"`
-	SourceID   int64  `json:"sourceId"`
-	SeenAt     int64  `json:"seenAt,omitempty"`
+	Hash       string
+	Size       int64
+	ModifiedAt int64
+	SourceID   int64
+	SeenAt     int64
 }
 
 // IsSettled reports whether the file was left alone for the time at now: its time is that old, or, when its time is in

@@ -23,6 +23,8 @@ type Shares struct {
 	Revisions      ports.RevisionHistory
 	RevisionFormat note.RevisionFormat
 	Chain          ports.Chain
+	Metas          ports.Metas
+	Entries        ports.ShareEntries
 	Health         ports.Health
 	Clock          ports.Clock
 }
@@ -32,14 +34,14 @@ type Shares struct {
 func (sources Shares) NewShareDeps() share.Deps {
 	read := sources.Read
 	reader := readshares.NewReadShares(read)
-	rotation := sharelog.NewRotation(read.Random, sources.ReaderChains, sources.Health)
+	rotation := sharelog.NewRotation(read.Random, sources.Entries, sources.ReaderChains, sources.Health)
 	writer := sharelog.NewWriter(sharelog.Deps{
-		Reader: reader, Rotation: rotation, Shares: read.Shares, Format: read.ShareFormat, Crypto: read.Crypto, Identity: read.Identity, Links: read.Links,
+		Reader: reader, Rotation: rotation, Shares: read.Shares, Format: read.ShareFormat, Crypto: read.Crypto, Entries: sources.Entries, Identity: read.Identity, Links: read.Links,
 		Clock: sources.Clock, Random: read.Random,
 	})
 	rewrapping := rewrap.NewRewrap(rewrap.Deps{
 		Links: read.Links, Crypto: read.Crypto, Identity: read.Identity, Chain: sources.Chain, Revisions: sources.Revisions, RevisionFormat: sources.RevisionFormat,
-		Random: read.Random,
+		Metas: sources.Metas, Random: read.Random,
 	})
 	return share.Deps{
 		Reader: reader, Writer: writer, Rotation: rotation, Rewrap: rewrapping, Format: read.ShareFormat, States: read.States, Identity: read.Identity,
@@ -70,7 +72,7 @@ type ReceivedShares struct {
 	Shares         ports.ShareReader
 	ShareFormat    domainshare.LogFormat
 	RevisionFormat note.ShareRevisionFormat
-	Opener         ports.BlobOpener
+	Openers        ports.ShareOpeners
 	Crypto         ports.Crypto
 	Box            ports.Box
 	Identity       ports.Identity
@@ -87,18 +89,18 @@ type ReceivedShares struct {
 // NewReceiveDeps returns the dependencies of the use cases of receiving.
 func (g ReceivedShares) NewReceiveDeps() receive.Deps {
 	invitations := invitation.NewReader(invitation.Deps{
-		Identity: g.Identity, Host: g.Host, Links: g.State, Shares: g.Shares, Box: g.Box, ShareFormat: g.ShareFormat,
+		Identity: g.Identity, Host: g.Host, Links: g.State, Shares: g.Shares, Box: g.Box, Codec: g.Openers.Logs, ShareFormat: g.ShareFormat,
 	})
 	return receive.Deps{
 		Identity: g.Identity, Host: g.Host, Links: g.State, Statuses: g.Statuses, Invitations: invitations, Pull: g.NewPullShare(), Crypto: g.Crypto,
-		Folders: g.Folders, Vaults: g.Vaults, Locker: g.Locker, Clock: g.Clock,
+		Folders: g.Folders, Vaults: g.Vaults, Locker: g.Locker, Clock: g.Clock, Codec: g.Openers.Logs,
 	}
 }
 
 // NewPullShare returns the use case that brings the files of a received share into its vault.
 func (g ReceivedShares) NewPullShare() *sharepull.PullShare {
 	return sharepull.NewPullShare(sharepull.Deps{
-		Shares: g.Shares, ShareFormat: g.ShareFormat, RevisionFormat: g.RevisionFormat, Crypto: g.Crypto, Box: g.Box, Identity: g.Identity,
+		Shares: g.Shares, ShareFormat: g.ShareFormat, RevisionFormat: g.RevisionFormat, Crypto: g.Crypto, Box: g.Box, Codec: g.Openers.Logs, Identity: g.Identity,
 		Links: g.State, Records: g.State, Runs: shareRuns{group: g},
 	})
 }
@@ -111,11 +113,11 @@ type shareRuns struct {
 // Build returns the applier of one pull, which verifies the changes against the share log the pull followed.
 func (b shareRuns) Build(state sharepull.RunState) sharepull.Applier {
 	g := b.group
-	verifier := shareverify.NewVerifier(g.RevisionFormat, shareverify.Share{
+	verifier := shareverify.NewVerifier(g.RevisionFormat, g.Openers.Files.Metas, shareverify.Share{
 		RootID: state.ShareRootID, VaultID: state.Received.VaultID, Epoch: state.Received.Epoch, Authors: state.Authors, Keys: state.Keys,
 	})
 	return shareapply.NewApplier(
-		shareapply.Deps{Files: g.Host.GetFiles(state.VaultID), Notes: g.Notes, Blobs: g.Shares, Opener: g.Opener, Records: g.State},
+		shareapply.Deps{Files: g.Host.GetFiles(state.VaultID), Notes: g.Notes, Blobs: g.Shares, Opener: g.Openers.Files.Blobs, Records: g.State},
 		shareapply.Target{VaultID: state.VaultID, ShareRootID: state.ShareRootID, Received: state.Received}, verifier, state.Records, state.Progress,
 	)
 }

@@ -5,6 +5,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-codex/backend/internal/adapter/codexcli"
 	"github.com/jiva-studio/numen/plugins/agents-codex/backend/internal/adapter/mcpendpoint"
 	"github.com/jiva-studio/numen/plugins/agents-codex/backend/internal/adapter/tempdir"
+	"github.com/jiva-studio/numen/plugins/agents-codex/backend/internal/adapter/toolarguments"
 	"github.com/jiva-studio/numen/plugins/agents-codex/backend/usecase/completion"
 	"github.com/jiva-studio/numen/plugins/agents-codex/backend/usecase/hostsettings"
 	"github.com/jiva-studio/numen/plugins/agents-codex/backend/usecase/modellist"
@@ -30,7 +31,7 @@ func newAgentServer(p parts) (*agentServer, error) {
 	values := new(hostsettings.Store)
 	tasks, err := task.New(task.Dependencies{
 		Settings: values, Finder: codexcli.Installation{}, Commands: codexcli.Commands{}, Launcher: codexcli.Launcher{},
-		Tools: p.tools, ToolServer: mcpendpoint.Server{}, Runs: runs.New(tempdir.Folders{Pattern: "numen-codex-tasks-*"}),
+		Tools: p.tools, ToolServer: mcpendpoint.Server{}, Arguments: toolarguments.Codec{}, Runs: runs.New(tempdir.Folders{Pattern: "numen-codex-tasks-*"}),
 	})
 	if err != nil {
 		return nil, err

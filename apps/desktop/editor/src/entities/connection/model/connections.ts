@@ -3,10 +3,9 @@
  * them. A value of a secret goes to the core once and is not kept here.
  */
 import { shallowRef } from 'vue'
-import { createRequestGuard } from '@numen/ui'
 import type { Result } from '@numen/result'
-import { formatError } from '@/shared/api/errors'
 import type { MessageWriter } from '@/shared/model/notices/messages'
+import { createRemoteCalls } from '@/shared/model/remote/createRemoteCalls'
 import type { ConnectionApi } from '../api/connections'
 import type {
   ConnectionChange,
@@ -23,29 +22,19 @@ export function createConnectionStore(api: ConnectionApi, notify: MessageWriter)
   const types = shallowRef<readonly ConnectionTypeInfo[]>([])
   const operationTitles = shallowRef<OperationTitles>({})
   let hasLoaded = false
-  const guard = createRequestGuard()
+  const remote = createRemoteCalls<ConnectionFailure>(CONNECTION_WORDS, notify)
 
-  /**
-   * Reads the types and the connections again. A failed read keeps what the store held; the answer
-   * to a read started before another is dropped.
-   */
+  /** Reads the types and the connections again. A failed read keeps what the store held. */
   const load = async (): Promise<void> => {
     hasLoaded = true
-    const mine = guard.acquireRequest()
-    try {
-      const [readTypes, readConnections] = await Promise.all([
-        api.listConnectionTypes(),
-        api.listConnections(),
-      ])
-      if (!mine.isCurrent) return
-      types.value = readTypes.types
-      operationTitles.value = readTypes.operationTitles
-      connections.value = readConnections
-      notify('')
-    } catch (caughtError) {
-      if (!mine.isCurrent) return
-      notify(`${CONNECTION_WORDS.loadFailed} ${formatError(caughtError)}`, 'error')
-    }
+    await remote.load(
+      () => Promise.all([api.listConnectionTypes(), api.listConnections()]),
+      ([readTypes, readConnections]) => {
+        types.value = readTypes.types
+        operationTitles.value = readTypes.operationTitles
+        connections.value = readConnections
+      },
+    )
   }
 
   /** Reads again where a page has read before: a window that never showed the connections reads none. */
@@ -53,21 +42,15 @@ export function createConnectionStore(api: ConnectionApi, notify: MessageWriter)
     if (hasLoaded) await load()
   }
 
-  const run = async <T>(
+  const run = <T>(
     operation: () => Promise<Result<T, ConnectionFailure>>,
-  ): Promise<Result<T, string>> => {
-    try {
-      const answer = await operation()
-      if (!answer.ok) {
-        if (answer.error.error === 'staleRevision') await load()
-        return { ok: false, error: CONNECTION_WORDS.describeFailure(answer.error) }
-      }
-      await load()
-      return { ok: true, value: answer.value }
-    } catch (caughtError) {
-      return { ok: false, error: formatError(caughtError) }
-    }
-  }
+  ): Promise<Result<T, string>> =>
+    remote.run(operation, {
+      onValue: load,
+      onFailure: async (failure) => {
+        if (failure.error === 'staleRevision') await load()
+      },
+    })
 
   return {
     connections,

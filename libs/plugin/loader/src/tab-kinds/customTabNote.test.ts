@@ -1,6 +1,7 @@
 /** How a plugin's note tab reads its note and shows the failures of its writes. */
 import { describe, expect, it } from 'vitest'
 import { ref } from 'vue'
+import { ReportedError } from '@numen/result'
 import { createNoteWriter, startNoteRead } from './customTabNote'
 
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
@@ -19,6 +20,13 @@ describe('startNoteRead', () => {
     await settle()
     expect(state.note.value.body).toBe('# A')
     expect(state.isLoading.value).toBe(false)
+  })
+
+  it('shows a read failure that carries platform text by its code', async () => {
+    const state = createReadState()
+    startNoteRead('a.md', () => Promise.reject(new Error('EIO: i/o error')), state)
+    await settle()
+    expect(state.errorMessage.value).toBe('Numen is not responding; retrying')
   })
 
   it('keeps what was typed while the read was in flight', async () => {
@@ -47,7 +55,7 @@ describe('startNoteRead', () => {
 
   it('shows the message of a read that was rejected and stops loading', async () => {
     const state = createReadState()
-    startNoteRead('a.md', () => Promise.reject(new Error('unreachable')), state)
+    startNoteRead('a.md', () => Promise.reject(new ReportedError('unreachable')), state)
     await settle()
     expect(state.errorMessage.value).toBe('unreachable')
     expect(state.isLoading.value).toBe(false)
@@ -62,7 +70,7 @@ describe('createNoteWriter', () => {
 
   it('shows a rejected write until a newer write succeeds', async () => {
     const errorMessage = ref('')
-    const answers = [Promise.reject(new Error('unreachable')), Promise.resolve()]
+    const answers = [Promise.reject(new ReportedError('unreachable')), Promise.resolve()]
     const write = createNoteWriter('a.md', () => answers.shift() ?? Promise.resolve(), errorMessage)
 
     write('one')
@@ -83,12 +91,12 @@ describe('createNoteWriter', () => {
     const errorMessage = ref('')
     let finishStaleLoad: () => void = () => undefined
     const answers: Array<() => Promise<void>> = [
-      () => Promise.reject(new Error('first error')),
+      () => Promise.reject(new ReportedError('first error')),
       () =>
         new Promise<void>((resolve) => {
           finishStaleLoad = resolve
         }),
-      () => Promise.reject(new Error('latest error')),
+      () => Promise.reject(new ReportedError('latest error')),
     ]
     const write = createNoteWriter(
       'a.md',

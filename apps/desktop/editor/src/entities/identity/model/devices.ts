@@ -1,8 +1,8 @@
 /** The devices of the identity and the link of a new one, as the core holds them. */
 import { shallowRef } from 'vue'
 import type { Result } from '@numen/result'
-import { formatError } from '@/shared/api/errors'
 import type { MessageWriter } from '@/shared/model/notices/messages'
+import { createRemoteCalls } from '@/shared/model/remote/createRemoteCalls'
 import type { DevicesApi, LinkApi } from '../api/identity'
 import type { DeviceInfo, IdentityFailure, LinkInfo, LinkMode, LinkRole } from '../lib/types'
 import { IDENTITY_WORDS } from '../words'
@@ -14,27 +14,19 @@ interface DevicesCalls {
 
 export function createDeviceStore(api: DevicesCalls, notify: MessageWriter) {
   const list = shallowRef<readonly DeviceInfo[]>([])
+  const remote = createRemoteCalls<IdentityFailure>(IDENTITY_WORDS, notify)
 
   const load = async (): Promise<void> => {
-    try {
-      const answer = await api.devices.listDevices()
-      if (answer.ok) list.value = answer.value
-    } catch (caughtError) {
-      notify(`${IDENTITY_WORDS.loadFailed} ${formatError(caughtError)}`, 'error')
-    }
+    await remote.load(
+      () => api.devices.listDevices(),
+      (answer) => {
+        if (answer.ok) list.value = answer.value
+      },
+    )
   }
 
   /** Runs a call that answers with a refusal or a value and returns the refusal as text. */
-  const ask = async <T>(
-    call: () => Promise<Result<T, IdentityFailure>>,
-  ): Promise<Result<T, string>> => {
-    try {
-      const answer = await call()
-      return answer.ok ? answer : { ok: false, error: IDENTITY_WORDS.describeFailure(answer.error) }
-    } catch (caughtError) {
-      return { ok: false, error: formatError(caughtError) }
-    }
-  }
+  const { run: ask } = remote
 
   const link = {
     start: (role: LinkRole, mode: LinkMode, text: string): Promise<Result<LinkInfo, string>> =>

@@ -88,3 +88,9 @@ type Process interface {
 type Launcher interface {
 	Start(ctx context.Context, cmd Command) (Process, error)
 }
+
+// Arguments reads the JSON arguments of a tool call.
+type Arguments interface {
+	// ReadSubject returns what the call is about and the path it works on; both are empty where the arguments say neither.
+	ReadSubject(arguments []byte) (about, path string)
+}

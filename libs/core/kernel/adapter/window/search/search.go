@@ -12,6 +12,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchcancel"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -75,7 +76,7 @@ func (h *Handler) SearchNames(
 		return nil, connect.NewError(connect.CodeCanceled, err)
 	}
 	if err != nil {
-		return nil, wire.NewInternalError(err)
+		return nil, rpcerror.NewInternalError(err)
 	}
 	tabKinds := found.TabKinds
 	out := &v1.SearchNamesResponse{Matches: make([]*v1.NameMatch, 0, len(found.Matches))}
@@ -121,7 +122,7 @@ func (h *Handler) SearchText(
 		return nil, connect.NewError(connect.CodeCanceled, err)
 	}
 	if err != nil {
-		return nil, wire.NewInternalError(err)
+		return nil, rpcerror.NewInternalError(err)
 	}
 
 	out := &v1.SearchTextResponse{Results: make([]*v1.SearchResult, 0, len(found.Results))}
@@ -175,7 +176,7 @@ func (h *Handler) GetIndexStats(
 	}
 	stats, err := h.stats.Stats.Execute(ctx, showing, model)
 	if err != nil {
-		return nil, wire.NewInternalError(err)
+		return nil, rpcerror.NewInternalError(err)
 	}
 	return connect.NewResponse(wire.ConvertIndexStatsToWire(stats)), nil
 }

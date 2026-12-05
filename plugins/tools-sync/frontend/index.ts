@@ -5,17 +5,11 @@ import {
   type PluginContext,
   formatErrorMessage,
 } from '@numen/plugin-sdk'
-import {
-  accountClient,
-  acceptInvitationClient,
-  folderSharesClient,
-  shareInboxClient,
-  shareInvitationClient,
-  vaultsClient,
-} from './api/wire'
+import { accountClient, createSharingClients, vaultsClient } from './api/wire'
 import { getCurrentDate } from '@numen/ui'
 import { createAcceptanceView } from './model/acceptance'
 import { createInvitationView } from './model/invitation'
+import { GLOBAL_TIMER } from './model/polling'
 import { createSyncState } from './model/sync'
 import { createSyncedFlags } from './model/syncedFlags'
 import { finishSync, startSync } from './model/syncVault'
@@ -31,14 +25,16 @@ import { createVaultsView } from './ui/vaultsView'
 import { WORDS as words } from './words'
 import './styles.css'
 
+declare const __NUMEN_SHARING__: boolean
+
 export const SYNC_VIEW = 'sync'
 export const VAULTS_VIEW = 'vaults'
 export const SUBSCRIPTION_VIEW = 'subscription'
-export const SHARES_VIEW = 'shares'
-export const SHARE_COMMAND = 'share.open'
+const SHARES_VIEW = 'shares'
+const SHARE_COMMAND = 'share.open'
 export const SYNC_COMMAND = 'vault.sync'
 
-export const ACCEPT_COMMAND = 'share.accept'
+const ACCEPT_COMMAND = 'share.accept'
 export const CLOUD_COMMAND = 'vault.fromCloud'
 
 const createSettingsOpener = (
@@ -62,17 +58,24 @@ const getFolder = (path: string): string => {
   return trimmed === '.' ? '' : trimmed
 }
 
-const registerShare = (plugin: PluginContext, host: HostServices): void => {
+type SharingClients = ReturnType<typeof createSharingClients>
+
+const registerShare = (
+  plugin: PluginContext,
+  host: HostServices,
+  clients: SharingClients,
+): void => {
   plugin.register.command({
     id: SHARE_COMMAND,
     handler: (note) => {
       const dialogs = host.ui.dialogs
       if (dialogs === undefined) return Promise.resolve()
       const view = createInvitationView({
-        invitations: shareInvitationClient,
-        shares: folderSharesClient,
+        invitations: clients.shareInvitation,
+        shares: clients.folderShares,
         target: { vaultId: getCurrentVault(host), folder: getFolder(note.path) },
         vaultName: host.vault.vaults?.getState().current?.name ?? '',
+        timer: GLOBAL_TIMER,
         now: getCurrentDate,
         close: () => {
           view.stop()
@@ -86,14 +89,19 @@ const registerShare = (plugin: PluginContext, host: HostServices): void => {
   })
 }
 
-const registerDialogs = (plugin: PluginContext, host: HostServices): void => {
+const registerAccept = (
+  plugin: PluginContext,
+  host: HostServices,
+  clients: SharingClients,
+): void => {
   plugin.register.command({
     id: ACCEPT_COMMAND,
     handler: () => {
       const dialogs = host.ui.dialogs
       if (dialogs === undefined) return Promise.resolve()
       const view = createAcceptanceView({
-        client: acceptInvitationClient,
+        client: clients.acceptInvitation,
+        timer: GLOBAL_TIMER,
         close: () => {
           view.stop()
           dialog.close()
@@ -103,6 +111,20 @@ const registerDialogs = (plugin: PluginContext, host: HostServices): void => {
       return Promise.resolve()
     },
   })
+}
+
+const registerSharing = (plugin: PluginContext, host: HostServices): SharingClients => {
+  const clients = createSharingClients()
+  plugin.register.settingsView({
+    id: SHARES_VIEW,
+    component: createSharesPage({ given: clients.folderShares, received: clients.shareInbox }),
+  })
+  registerShare(plugin, host, clients)
+  registerAccept(plugin, host, clients)
+  return clients
+}
+
+const registerCloudVault = (plugin: PluginContext, host: HostServices): void => {
   plugin.register.command({
     id: CLOUD_COMMAND,
     handler: () => {
@@ -175,10 +197,10 @@ const registerSync = (
 }
 
 export const activate = (plugin: PluginContext, host: HostServices): void => {
-  const state = createSyncState(vaultsClient)
+  const state = createSyncState(vaultsClient, { timer: GLOBAL_TIMER })
   plugin.register.slotView({ id: SYNC_VIEW, component: createSyncView(state) })
   plugin.register.settingsView({ id: VAULTS_VIEW, component: createVaultsView(host) })
-  plugin.register.settingsView({ id: SHARES_VIEW, component: createSharesPage() })
+  const sharing = __NUMEN_SHARING__ ? registerSharing(plugin, host) : undefined
   plugin.register.settingsView({
     id: SUBSCRIPTION_VIEW,
     component: createSubscriptionView(
@@ -188,17 +210,17 @@ export const activate = (plugin: PluginContext, host: HostServices): void => {
       createSettingsOpener(plugin, host),
     ),
   })
-  registerShare(plugin, host)
   const flags = host.ui.vaultFlags
   if (flags === undefined) throw new Error('the window gives no vault flags')
   const flagSync = createSyncedFlags({
     client: vaultsClient,
     flags,
+    timer: GLOBAL_TIMER,
     getVaultIds: () => host.vault.vaults?.getState().vaults.map((one) => one.id) ?? [],
   })
   registerSync(plugin, host, flagSync.refresh)
-  registerUnsync(plugin, host, { vaults: vaultsClient, shareInbox: shareInboxClient })
-  registerDialogs(plugin, host)
+  registerUnsync(plugin, host, { vaults: vaultsClient, shareInbox: sharing?.shareInbox })
+  registerCloudVault(plugin, host)
   plugin.identity.subscriptions.push({ dispose: () => state.stop() })
   flagSync.start()
   plugin.identity.subscriptions.push({ dispose: () => flagSync.stop() })

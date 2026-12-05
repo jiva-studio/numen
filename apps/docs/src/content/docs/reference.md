@@ -253,7 +253,6 @@ The settings of the plugin Numen Sync.
 | `syncIntervalSeconds` | a number | how often this device asks the server for changes. |
 | `removalDelaySeconds` | a number | how long a removed file is watched before the removal is sent. |
 | `epochRootKey` | text | 64 hex digits. The key vouches for the restore announcements of that server and never counts for the default server. |
-| `receivedFolder` | text | where the folders shared with you are kept. Empty means Numen Shared in your home folder. |
 | `downloadOnDemand` | yes or no | notes and small images are downloaded at once. Files already on this device stay. |
 
 ### `md.numen.tools.templates`
