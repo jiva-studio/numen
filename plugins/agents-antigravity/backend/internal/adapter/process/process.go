@@ -16,11 +16,11 @@ import (
 // waitDelay is how long the pipes of a killed child are waited for.
 const waitDelay = 2 * time.Second
 
-// Supervise puts the command in a process group of its own, and ends the whole group when the
-// command's context is canceled.
-func Supervise(cmd *exec.Cmd) {
+// Supervise puts the command in a process group of its own, and ends the whole group when ctx, the
+// command's context, is canceled.
+func Supervise(ctx context.Context, cmd *exec.Cmd) {
 	detach(cmd)
-	cmd.Cancel = func() error { return kill(cmd) }
+	cmd.Cancel = func() error { return kill(ctx, cmd) }
 	cmd.WaitDelay = waitDelay
 }
 
@@ -29,8 +29,8 @@ type Supervisor struct{}
 
 // Supervise puts the command in a process group of its own, and ends the whole group when the
 // command's context is canceled.
-func (Supervisor) Supervise(cmd *exec.Cmd) {
-	Supervise(cmd)
+func (Supervisor) Supervise(ctx context.Context, cmd *exec.Cmd) {
+	Supervise(ctx, cmd)
 }
 
 // Launcher starts a command in its own process group.
@@ -46,7 +46,7 @@ func (Launcher) Start(ctx context.Context, spec task.Command) (task.Process, err
 	}
 	cmd.Env = env
 	// gomutants:disable-next-line STATEMENT_REMOVE reason="Supervise sets OS process-group attributes for child cleanup."
-	Supervise(cmd)
+	Supervise(ctx, cmd)
 	if spec.Stdin != "" {
 		cmd.Stdin = strings.NewReader(spec.Stdin)
 	}

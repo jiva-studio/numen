@@ -12,7 +12,7 @@ import (
 
 // Supervisor ends the whole process group of a command when its context is canceled.
 type Supervisor interface {
-	Supervise(cmd *exec.Cmd)
+	Supervise(ctx context.Context, cmd *exec.Cmd)
 }
 
 // CLI is the Antigravity program on this machine.
@@ -55,7 +55,7 @@ func (c *CLI) List(ctx context.Context, command []string) ([]model.Model, error)
 	}
 	name, args := command[0], command[1:]
 	cmd := exec.CommandContext(ctx, name, slices.Concat(args, []string{"models"})...)
-	c.supervisor.Supervise(cmd)
+	c.supervisor.Supervise(ctx, cmd)
 	out, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("list the models of %s: %w", name, err)

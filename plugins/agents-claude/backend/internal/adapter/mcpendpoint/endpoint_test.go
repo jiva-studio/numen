@@ -166,8 +166,8 @@ func TestEndpointConfigurationConnectionTrackingAndTools(t *testing.T) {
 		return false
 	})
 	select {
-	case <-closed:
-		t.Fatal("Close returned while the request was incomplete")
+	case err := <-closed:
+		t.Fatalf("Close returned %v while the request was incomplete", err)
 	default:
 	}
 	if _, err := conn.Write([]byte("}")); err != nil {

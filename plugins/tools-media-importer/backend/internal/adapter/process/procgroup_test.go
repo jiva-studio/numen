@@ -167,7 +167,7 @@ func TestARunThatEndsByItselfAnswersAsBefore(t *testing.T) {
 // A process group gives the command a wait delay of stopGrace.
 func TestSetProcessGroupSetsWaitDelay(t *testing.T) {
 	cmd := exec.CommandContext(t.Context(), "true")
-	setProcessGroup(cmd)
+	setProcessGroup(t.Context(), cmd)
 	if cmd.WaitDelay != 5*time.Second {
 		t.Errorf("WaitDelay is %v, want %v", cmd.WaitDelay, 5*time.Second)
 	}
@@ -176,7 +176,7 @@ func TestSetProcessGroupSetsWaitDelay(t *testing.T) {
 // Canceling a process that has already finished reports that it is done.
 func TestSetProcessGroup_CancelFinishedProcess(t *testing.T) {
 	cmd := exec.CommandContext(t.Context(), "true")
-	setProcessGroup(cmd)
+	setProcessGroup(t.Context(), cmd)
 	if err := cmd.Run(); err != nil {
 		t.Fatal(err)
 	}

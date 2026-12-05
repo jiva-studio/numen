@@ -1,6 +1,7 @@
 package atomicfile
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -43,8 +44,7 @@ func TestRenameRetriesWhileAHandleIsHeld(t *testing.T) {
 	}()
 
 	if err := Rename(t.Context(), root, ".state.json.new", "state.json"); err != nil {
-		<-closed
-		t.Fatalf("the rename failed while the file was held: %v", err)
+		t.Fatalf("the rename failed while the file was held: %v", errors.Join(err, <-closed))
 	}
 	if err := <-closed; err != nil {
 		t.Fatal(err)

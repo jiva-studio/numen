@@ -15,7 +15,7 @@ import (
 
 func TestSuperviseAndWaitForExitKillProcessGroup(t *testing.T) {
 	empty := &exec.Cmd{}
-	Supervise(empty)
+	Supervise(t.Context(), empty)
 	if empty.WaitDelay != 2*time.Second || ExitGrace != time.Second {
 		t.Fatalf("WaitDelay = %v, ExitGrace = %v", empty.WaitDelay, ExitGrace)
 	}
@@ -29,7 +29,7 @@ func TestSuperviseAndWaitForExitKillProcessGroup(t *testing.T) {
 	pidFile := filepath.Join(t.TempDir(), "child.pid")
 	script := writeScript(t, "hang", "sleep 30 &\necho $! > "+pidFile+"\nwait\n")
 	cmd := exec.CommandContext(t.Context(), script)
-	Supervise(cmd)
+	Supervise(t.Context(), cmd)
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}

@@ -11,11 +11,11 @@ import (
 	"syscall"
 )
 
-func setProcessGroup(running *exec.Cmd) {
+func setProcessGroup(ctx context.Context, running *exec.Cmd) {
 	running.SysProcAttr = &syscall.SysProcAttr{CreationFlags: syscall.CREATE_NEW_PROCESS_GROUP}
 	running.Cancel = func() error {
-		// Cancel runs after the context of the command is done, so taskkill runs under a context of its own.
-		kill := exec.CommandContext(context.Background(), getTaskkillPath(), "/T", "/F", "/PID", strconv.Itoa(running.Process.Pid))
+		// Cancel runs once ctx is done, so taskkill runs under ctx without its cancellation.
+		kill := exec.CommandContext(context.WithoutCancel(ctx), getTaskkillPath(), "/T", "/F", "/PID", strconv.Itoa(running.Process.Pid))
 		if err := kill.Run(); err != nil {
 			return running.Process.Kill()
 		}
