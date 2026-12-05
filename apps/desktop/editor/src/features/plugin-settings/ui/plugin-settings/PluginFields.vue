@@ -43,8 +43,8 @@ const {
   getStringSetting,
   setSetting: onSettingChange,
 } = fields
-const { getDraft, setDraft, writeDraft } = fields
-const { getListSetting, addItem: onListAdd, removeItem: onListRemove } = fields
+const { getDraft, setDraft, writeDraft } = fields.drafts
+const { getListSetting, addItem: onListAdd, removeItem: onListRemove } = fields.lists
 const { getEnumOptions, getEnumChoices, getEnumValue, getShownSettings } = useEnumFields(fieldDeps)
 const {
   problems: pathProblems,

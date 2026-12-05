@@ -73,26 +73,26 @@ export function usePluginFields(deps: PluginFieldsDeps) {
   const values = createSettingValues(deps, pluginSettings)
   const { getDraft, setDraft, writeDraft } = useTextDrafts(pluginSettings.set)
   return {
-    getListSetting: values.getListSetting,
-    addItem: (setting: PluginSettingInfo, item: string): void => {
-      const current = values.getListSetting(setting.key, setting.default)
-      pluginSettings.set(setting.key, [...current, item])
-    },
-    removeItem: (setting: PluginSettingInfo, item: string): void => {
-      const current = values.getListSetting(setting.key, setting.default)
-      pluginSettings.set(
-        setting.key,
-        current.filter((one) => one !== item),
-      )
-    },
     getValue: values.getValue,
     getBooleanSetting: values.getBooleanSetting,
     getNumberSetting: values.getNumberSetting,
     getStringSetting: values.getStringSetting,
-    getDraft,
-    setDraft,
-    writeDraft,
     setSetting: pluginSettings.set,
+    drafts: { getDraft, setDraft, writeDraft },
+    lists: {
+      getListSetting: values.getListSetting,
+      addItem: (setting: PluginSettingInfo, item: string): void => {
+        const current = values.getListSetting(setting.key, setting.default)
+        pluginSettings.set(setting.key, [...current, item])
+      },
+      removeItem: (setting: PluginSettingInfo, item: string): void => {
+        const current = values.getListSetting(setting.key, setting.default)
+        pluginSettings.set(
+          setting.key,
+          current.filter((one) => one !== item),
+        )
+      },
+    },
   }
 }
 
