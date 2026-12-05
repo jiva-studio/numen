@@ -13,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 
 	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/domain/tags"
+	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/internal/adapter/storefile"
 	"github.com/jiva-studio/numen/plugins/tools-taxonomy/backend/usecase/settags"
 )
 
@@ -58,7 +59,7 @@ func newScene(files map[string]string) *scene {
 }
 
 func (s *scene) restart() {
-	s.useCase = settags.New(vaultTags{vault: s.vault}, func(id domain.VaultID) settags.Vault {
+	s.useCase = newUseCase(vaultTags{vault: s.vault}, func(id domain.VaultID) settags.Vault {
 		return settags.Vault{Properties: s.vault.With(id), Store: s.vault.Store()}
 	})
 }
@@ -382,7 +383,7 @@ func TestExecuteErrorPaths(t *testing.T) {
 	errWrite := errors.New("write failed")
 
 	t.Run("reader error", func(t *testing.T) {
-		uc := settags.New(stubReader{err: errRead}, func(domain.VaultID) settags.Vault {
+		uc := newUseCase(stubReader{err: errRead}, func(domain.VaultID) settags.Vault {
 			return settags.Vault{Properties: &stubWriter{}, Store: &stubStore{}}
 		})
 		if _, err := uc.Execute(t.Context(), vaultID, []string{pier}, []string{"Port"}); !errors.Is(err, errRead) {
@@ -391,7 +392,7 @@ func TestExecuteErrorPaths(t *testing.T) {
 	})
 
 	t.Run("writer error", func(t *testing.T) {
-		uc := settags.New(stubReader{tags: map[string][]string{}}, func(domain.VaultID) settags.Vault {
+		uc := newUseCase(stubReader{tags: map[string][]string{}}, func(domain.VaultID) settags.Vault {
 			return settags.Vault{Properties: &stubWriter{err: errWrite}, Store: &stubStore{}}
 		})
 		if _, err := uc.Execute(t.Context(), vaultID, []string{pier}, []string{"Port"}); !errors.Is(err, errWrite) {
@@ -400,7 +401,7 @@ func TestExecuteErrorPaths(t *testing.T) {
 	})
 
 	t.Run("writer wrong outcome count", func(t *testing.T) {
-		uc := settags.New(stubReader{tags: map[string][]string{}}, func(domain.VaultID) settags.Vault {
+		uc := newUseCase(stubReader{tags: map[string][]string{}}, func(domain.VaultID) settags.Vault {
 			return settags.Vault{Properties: &stubWriter{outcomes: []host.FrontmatterResult{}}, Store: &stubStore{}}
 		})
 		if _, err := uc.Execute(t.Context(), vaultID, []string{pier}, []string{"Port"}); err == nil {
@@ -410,7 +411,7 @@ func TestExecuteErrorPaths(t *testing.T) {
 
 	t.Run("store read error on ListRecent and Execute", func(t *testing.T) {
 		st := &stubStore{readErr: errRead}
-		uc := settags.New(stubReader{tags: map[string][]string{}}, func(domain.VaultID) settags.Vault {
+		uc := newUseCase(stubReader{tags: map[string][]string{}}, func(domain.VaultID) settags.Vault {
 			return settags.Vault{Properties: &stubWriter{}, Store: st}
 		})
 		if _, err := uc.ListRecent(t.Context(), vaultID); !errors.Is(err, errRead) {
@@ -423,7 +424,7 @@ func TestExecuteErrorPaths(t *testing.T) {
 
 	t.Run("store write error on Execute", func(t *testing.T) {
 		st := &stubStore{writeErr: errWrite}
-		uc := settags.New(stubReader{tags: map[string][]string{}}, func(domain.VaultID) settags.Vault {
+		uc := newUseCase(stubReader{tags: map[string][]string{}}, func(domain.VaultID) settags.Vault {
 			return settags.Vault{Properties: &stubWriter{}, Store: st}
 		})
 		if _, err := uc.Execute(t.Context(), vaultID, []string{pier}, []string{"Port"}); !errors.Is(err, errWrite) {
@@ -434,7 +435,7 @@ func TestExecuteErrorPaths(t *testing.T) {
 	t.Run("no changes skips writer and store", func(t *testing.T) {
 		w := &stubWriter{err: errWrite}
 		st := &stubStore{readErr: errRead}
-		uc := settags.New(stubReader{tags: map[string][]string{}}, func(domain.VaultID) settags.Vault {
+		uc := newUseCase(stubReader{tags: map[string][]string{}}, func(domain.VaultID) settags.Vault {
 			return settags.Vault{Properties: w, Store: st}
 		})
 		if _, err := uc.Execute(t.Context(), vaultID, []string{pier}, nil); err != nil {
@@ -448,7 +449,7 @@ func TestExecuteErrorPaths(t *testing.T) {
 	t.Run("clearing only skips recent store", func(t *testing.T) {
 		w := &stubWriter{}
 		st := &stubStore{readErr: errRead}
-		uc := settags.New(stubReader{tags: map[string][]string{pier: {"Port"}}}, func(domain.VaultID) settags.Vault {
+		uc := newUseCase(stubReader{tags: map[string][]string{pier: {"Port"}}}, func(domain.VaultID) settags.Vault {
 			return settags.Vault{Properties: w, Store: st}
 		})
 		if _, err := uc.Execute(t.Context(), vaultID, []string{pier}, []string{"Port"}); err != nil {
@@ -466,7 +467,7 @@ func TestExecuteErrorPaths(t *testing.T) {
 func TestExecuteDeduplicatesAndCapsRecent(t *testing.T) {
 	w := &stubWriter{}
 	st := &stubStore{}
-	uc := settags.New(stubReader{tags: map[string][]string{}}, func(domain.VaultID) settags.Vault {
+	uc := newUseCase(stubReader{tags: map[string][]string{}}, func(domain.VaultID) settags.Vault {
 		return settags.Vault{Properties: w, Store: st}
 	})
 
@@ -502,4 +503,8 @@ func TestExecuteDeduplicatesAndCapsRecent(t *testing.T) {
 	if len(recent) != 20 {
 		t.Fatalf("len(recent) = %d, want 20", len(recent))
 	}
+}
+
+func newUseCase(reader settags.Reader, open func(domain.VaultID) settags.Vault) *settags.UseCase {
+	return settags.New(reader, open, storefile.Recent{})
 }

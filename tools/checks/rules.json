@@ -1057,6 +1057,26 @@
       "workspace": true
     },
     {
+      "name": "go/test-env-in-prod",
+      "paths": [
+        "libs/**/*.go",
+        "plugins/**/*.go",
+        "apps/**/*.go",
+        "go.work"
+      ],
+      "tags": [
+        "structure",
+        "go",
+        "core",
+        "library",
+        "plugin",
+        "fast"
+      ],
+      "selftest": "structure/go/test-env-in-prod/check_test.go",
+      "runner": "go",
+      "target": "test-env-in-prod"
+    },
+    {
       "name": "go/transports",
       "paths": [
         "libs/core/kernel/**",

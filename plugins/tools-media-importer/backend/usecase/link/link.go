@@ -23,6 +23,8 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/markdown"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/address"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/linkrecord"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/selector"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/ports"
 )
 
@@ -75,6 +77,14 @@ type Vault struct {
 type Folder struct {
 	Files  host.StoreReader
 	Writer host.StoreWriter
+}
+
+// TextFiles writes the content of the files kept for a link: the record beside its text, and the
+// selectors of the segments of its text.
+type TextFiles interface {
+	EncodeRecord(rec linkrecord.Record) ([]byte, error)
+	DecodeRecord(raw []byte) (linkrecord.Record, error)
+	EncodeTime(at selector.Time) (domain.Selector, error)
 }
 
 // Texts is the text versions of a vault: recorded, listed and read.

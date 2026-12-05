@@ -14,14 +14,12 @@ import (
 
 // Ports is what a server asks of the machine. Report writes a fault nothing else handles.
 type Ports struct {
-	Queue       host.InferenceQueue
-	Machine     ports.Machine
-	Profiles    ports.ProfileSource
-	Environment ports.Environment
-	OpenLocal   ports.OpenEmbedder
-	NewMock     ports.NewMockEmbedder
-	OpenModels  ports.OpenModels
-	Report      func(what string, err error)
+	Queue      host.InferenceQueue
+	Machine    ports.Machine
+	Catalog    ports.ModelCatalog
+	OpenLocal  ports.OpenEmbedder
+	OpenModels ports.OpenModels
+	Report     func(what string, err error)
 }
 
 // localServer serves the model of this machine.
@@ -55,10 +53,10 @@ type Server struct {
 	minChunkLength int
 }
 
-// New returns a server with the model the environment names, or the default model.
+// New returns a server with the model its catalog names.
 func New(p Ports) *Server {
 	return &Server{
-		mu: sync.Mutex{},
+		mu:             sync.Mutex{},
 		local:          newLocalModel(p),
 		connection:     newConnectionSource(p.OpenModels),
 		source:         SourceLocal,

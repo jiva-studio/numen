@@ -1,6 +1,7 @@
 package tags_test
 
 import (
+	"encoding/json"
 	"reflect"
 	"slices"
 	"testing"
@@ -16,6 +17,7 @@ func TestTheTagsOfAValueOfTheKeyTags(t *testing.T) {
 		"a string is one tag":                  {value: "a/b", want: []string{"a/b"}},
 		"a list, cleaned, with a repeat once":  {value: []any{"#A/ b ", "a/b"}, want: []string{"A/b"}},
 		"a number is its text":                 {value: float64(5), want: []string{"5"}},
+		"a number kept as text is its text":    {value: json.Number("2025"), want: []string{"2025"}},
 		"a map is no tag":                      {value: map[string]any{"x": float64(1)}, want: nil},
 		"an empty list is no tag":              {value: []any{}, want: nil},
 		"a list keeps its strings and numbers": {value: []any{"river", nil, []any{"x"}, float64(2.5)}, want: []string{"river", "2.5"}},

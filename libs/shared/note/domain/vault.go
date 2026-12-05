@@ -4,7 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"strings"
+
+	"github.com/jiva-studio/numen/libs/shared/pathscope"
 )
 
 // VaultID names one vault as a ULID.
@@ -68,14 +69,14 @@ type Vaults []Vault
 // names the overlapping vault.
 func (vs Vaults) CheckOverlap(path string) error {
 	for _, other := range vs {
-		// gomutants:disable-next-line BRANCH_IF reason="isBelow returns false when both paths are equal"
+		// gomutants:disable-next-line BRANCH_IF reason="pathscope.IsBelow returns false when both paths are equal"
 		if other.Path == path {
 			continue
 		}
-		if isBelow(path, other.Path) {
+		if pathscope.IsBelow(other.Path, path) {
 			return &OverlapError{Path: path, Vault: other, IsInside: true}
 		}
-		if isBelow(other.Path, path) {
+		if pathscope.IsBelow(path, other.Path) {
 			return &OverlapError{Path: path, Vault: other, IsInside: false}
 		}
 	}
@@ -105,14 +106,6 @@ func (vs Vaults) FreeName(name string, self VaultID) string {
 			return numbered
 		}
 	}
-}
-
-func isBelow(path, root string) bool {
-	rel, err := filepath.Rel(root, path)
-	if err != nil || rel == "." {
-		return false
-	}
-	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 // IsAbsPath reports whether path is an absolute filesystem path.

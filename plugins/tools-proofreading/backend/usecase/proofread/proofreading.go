@@ -42,14 +42,15 @@ type Result struct {
 type Proofreader struct {
 	host      Host
 	kinds     map[domain.TextKind]bool
+	selectors numbered.SelectorCodec
 	ask       AskModel
 	getConfig func() settings.Config
 }
 
-// New returns a proofreading of the kinds given, which asks ask and reads its sizes from getConfig on
+// New returns a proofreading of the kinds given, whose segments carry selectors the codec reads, which asks ask and reads its sizes from getConfig on
 // every run.
-func New(h Host, kinds map[domain.TextKind]bool, ask AskModel, getConfig func() settings.Config) *Proofreader {
-	return &Proofreader{host: h, kinds: kinds, ask: ask, getConfig: getConfig}
+func New(h Host, kinds map[domain.TextKind]bool, selectors numbered.SelectorCodec, ask AskModel, getConfig func() settings.Config) *Proofreader {
+	return &Proofreader{host: h, kinds: kinds, selectors: selectors, ask: ask, getConfig: getConfig}
 }
 
 // Proofread reads the version, puts its lines right and puts the version made from it. A failure
@@ -99,7 +100,7 @@ func (p *Proofreader) proofread(ctx context.Context, req Request, task *host.Tas
 	if err != nil {
 		return Result{}, err
 	}
-	corrected := numbered.ApplyCorrections(parts, corrections)
+	corrected := numbered.ApplyCorrections(p.selectors, parts, corrections)
 
 	key := getVersionKey(source.GetID())
 	if err := host.WriteText(ctx, store, getFileName(key), corrected); err != nil {
@@ -157,10 +158,10 @@ func ReadParts(ctx context.Context, texts Texts, version domain.TextVersion) ([]
 func (p *Proofreader) correct(
 	ctx context.Context, parts []domain.TextSegment, lines []numbered.Line, task *host.Task,
 ) ([]numbered.Line, int, error) {
-	if numbered.IsTimed(parts) {
+	if numbered.IsTimed(p.selectors, parts) {
 		return p.correctSpeech(ctx, lines, task)
 	}
-	return p.correctScan(ctx, numbered.ReadPages(parts, lines), task)
+	return p.correctScan(ctx, numbered.ReadPages(p.selectors, parts, lines), task)
 }
 
 func (p *Proofreader) correctSpeech(ctx context.Context, lines []numbered.Line, task *host.Task) ([]numbered.Line, int, error) {

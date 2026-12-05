@@ -53,7 +53,7 @@ func getAllowedInfra() map[string][]string {
 }
 
 func listThirdParty() []string {
-	return []string{"gopkg.in/yaml.v3", "golang.org/x/text/"}
+	return []string{"gopkg.in/yaml.v3", "golang.org/x/text/", "github.com/jiva-studio/numen/libs/shared/pathscope"}
 }
 
 // The library reaches only itself, the standard library and the few third-party packages listed,

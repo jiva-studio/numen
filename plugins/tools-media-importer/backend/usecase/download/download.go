@@ -19,8 +19,8 @@ type Downloader struct {
 
 // New is a downloader for this machine: yt-dlp on the video sites, and every other page read as an
 // article.
-func New(c fetch.Config, runner Runner, files Files, paths Paths, web Web) *Downloader {
-	reader, copies := newYtDLP(c, runner, files, paths)
+func New(c fetch.Config, runner Runner, files Files, paths Paths, web Web, output Output) *Downloader {
+	reader, copies := newYtDLP(c, runner, files, paths, output)
 	return &Downloader{providers: []Provider{reader, NewPages(web)}, players: []Player{copies}}
 }
 
@@ -170,13 +170,11 @@ type Tools struct {
 	Files  Files
 	Paths  Paths
 	Web    Web
+	Output Output
 }
 
-func Open(isMock bool, tools Tools, programs fetch.Config) *Downloader {
-	if isMock {
-		return NewMock(tools.Web)
-	}
-	return New(programs, tools.Runner, tools.Files, tools.Paths, tools.Web)
+func Open(tools Tools, programs fetch.Config) *Downloader {
+	return New(programs, tools.Runner, tools.Files, tools.Paths, tools.Web, tools.Output)
 }
 
 const certificateHint = "; the program does not trust the certificate of the site: its certificate store lacks the authority that signed it " +

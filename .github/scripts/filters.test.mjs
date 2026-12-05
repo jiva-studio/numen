@@ -161,6 +161,11 @@ describe('the filters of the changed areas', () => {
     for (const area of ['core', 'sdk_go', 'desktop']) assert.ok(!areas.includes(area), area)
   })
 
+  it('runs the modules that build on pathscope for a change to it', () => {
+    const areas = getAreas('libs/shared/pathscope/pathscope.go')
+    for (const area of ['shared_go', 'plugins_all', 'core', 'sdk_go', 'desktop', 'mobile']) assert.ok(areas.includes(area), area)
+  })
+
   it('runs the Go modules that build on the core and no frontend for a change to the core', () => {
     assert.deepEqual(getAreas('libs/core/kernel/usecase/search/search.go'), [
       'core',
