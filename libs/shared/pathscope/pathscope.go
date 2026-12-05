@@ -21,3 +21,8 @@ func IsBelow(root, target string) bool {
 func IsEscape(name string) bool {
 	return name == ".." || strings.HasPrefix(name, "../")
 }
+
+// IsDotElement reports whether name is "." or "..": a path element that names a folder, not an entry in it.
+func IsDotElement(name string) bool {
+	return name == "." || name == ".."
+}
