@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
+	"github.com/jiva-studio/numen/libs/shared/pathscope"
 )
 
 // GetContainedPath converts a path relative to a vault root into a path on this
@@ -103,7 +104,7 @@ func resolveContainedPath(root, clean string) (target, resolved, landed string, 
 	if err != nil {
 		return "", "", "", err
 	}
-	if !IsUnderRoot(resolved, root) {
+	if !pathscope.IsWithin(root, resolved) {
 		return "", "", "", fmt.Errorf("%s: %w", clean, vaultdomain.ErrOutside)
 	}
 	return target, resolved, getRootRelativeName(resolved, root), nil
@@ -114,11 +115,6 @@ func getRootRelativeName(resolved, root string) string {
 		return ""
 	}
 	return filepath.ToSlash(resolved[len(root)+1:])
-}
-
-// IsUnderRoot reports whether a resolved path is the root or inside it.
-func IsUnderRoot(resolved, root string) bool {
-	return resolved == root || strings.HasPrefix(resolved, root+string(filepath.Separator))
 }
 
 // GetDeepestExisting resolves as much of a path as exists, so a file about to be

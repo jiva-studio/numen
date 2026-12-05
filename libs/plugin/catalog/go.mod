@@ -6,6 +6,7 @@ require (
 	cel.dev/cel-go v0.32.0
 	github.com/jiva-studio/numen/libs/shared/atomicfile v0.0.0
 	github.com/jiva-studio/numen/libs/shared/note v0.0.0
+	github.com/jiva-studio/numen/libs/shared/pathscope v0.0.0
 	github.com/jiva-studio/numen/libs/shared/protocol v0.0.0
 	google.golang.org/protobuf v1.36.12
 )
@@ -22,6 +23,7 @@ require (
 
 replace (
 	github.com/jiva-studio/numen/libs/shared/note => ../../shared/note
+	github.com/jiva-studio/numen/libs/shared/pathscope => ../../shared/pathscope
 	github.com/jiva-studio/numen/libs/shared/protocol => ../../shared/protocol
 )
 

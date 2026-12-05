@@ -15,6 +15,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/atomicfile"
+	"github.com/jiva-studio/numen/libs/shared/pathscope"
 )
 
 // vaultFiles is where the files of a vault are kept. The root is the folder of a vault on disk, and
@@ -126,7 +127,7 @@ func (d disk) resolvePath(filePath string) (string, error) {
 	}
 	root := filepath.Clean(d.root)
 	target := filepath.Join(root, rel)
-	if !strings.HasPrefix(target, root+string(filepath.Separator)) {
+	if !pathscope.IsBelow(root, target) {
 		return "", fs.ErrInvalid
 	}
 	return target, nil

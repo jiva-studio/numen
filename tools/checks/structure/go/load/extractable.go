@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"golang.org/x/mod/modfile"
+
+	"github.com/jiva-studio/numen/libs/shared/pathscope"
 )
 
 const sharedLeafReason = "a library in libs/shared is a leaf: it requires only third-party modules and other libs/shared modules"
@@ -43,7 +45,7 @@ func GetRequirementViolations(dir string, file *modfile.File, refuse func(dep st
 		target := replaced.New.Path
 		if replaced.New.Version == "" {
 			folder := filepath.ToSlash(filepath.Join(dir, target))
-			if strings.HasPrefix(folder, "../") {
+			if pathscope.IsEscape(folder) {
 				found = append(found, "builds "+replaced.Old.Path+" from "+target+", outside the repository")
 				continue
 			}

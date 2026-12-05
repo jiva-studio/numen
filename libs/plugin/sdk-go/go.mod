@@ -9,6 +9,7 @@ require (
 	github.com/jiva-studio/numen/libs/shared/identity v0.0.0
 	github.com/jiva-studio/numen/libs/shared/netaddr v0.0.0 // indirect
 	github.com/jiva-studio/numen/libs/shared/note v0.0.0
+	github.com/jiva-studio/numen/libs/shared/pathscope v0.0.0 // indirect
 	github.com/jiva-studio/numen/libs/shared/protocol v0.0.0
 	github.com/jiva-studio/numen/libs/shared/rerank v0.0.0
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20240826202546-f6391c0de4c7
@@ -24,6 +25,7 @@ require (
 replace github.com/jiva-studio/numen/libs/shared/protocol => ../../shared/protocol
 
 replace github.com/jiva-studio/numen/libs/shared/note => ../../shared/note
+replace github.com/jiva-studio/numen/libs/shared/pathscope => ../../shared/pathscope
 
 replace github.com/jiva-studio/numen/libs/shared/rerank => ../../shared/rerank
 
