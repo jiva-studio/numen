@@ -1894,11 +1894,8 @@
     {
       "name": "ts/duplicate-files",
       "paths": [
-        "apps/desktop/**/*.{ts,vue}",
-        "libs/ui/**/*.{ts,vue}",
-        "libs/plugin/loader/**/*.{ts,vue}",
-        "libs/plugin/manager/**/*.{ts,vue}",
-        "libs/core/client/**/*.{ts,vue}"
+        "apps/**/*.{ts,vue}",
+        "libs/**/*.{ts,vue}"
       ],
       "tags": [
         "structure",

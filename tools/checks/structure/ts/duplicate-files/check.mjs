@@ -5,14 +5,6 @@ import { parse as parseVue } from '@vue/compiler-sfc'
 import ts from 'typescript'
 import { REPO_ROOT, failOnFindings, listShippedFiles, requireMatches } from '../../../lib/graph.mjs'
 
-/** The host: the code every window and every plugin loads. Copies between plugins are allowed and out of scope. */
-const HOST_SCOPE = [
-  'apps/desktop',
-  'libs/ui',
-  'libs/plugin/loader',
-  'libs/plugin/manager',
-  'libs/core/client',
-]
 const SOURCE = /\.(ts|vue)$/
 const MIN_BYTES = 300
 
@@ -65,8 +57,9 @@ export function findIdenticalFiles(files) {
   return { findings, read: files.length }
 }
 
+/** The host is the code of `apps` and `libs`, as in `ts/duplication`; copies between plugins are allowed and out of scope. */
 export function verifyNoIdenticalFiles() {
-  const files = listShippedFiles(HOST_SCOPE).map((file) => ({
+  const files = listShippedFiles(['apps', 'libs']).map((file) => ({
     file,
     text: fs.readFileSync(path.join(REPO_ROOT, file), 'utf8'),
   }))
