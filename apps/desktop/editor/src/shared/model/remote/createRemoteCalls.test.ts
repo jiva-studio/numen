@@ -109,7 +109,11 @@ describe('a call', () => {
     const { remote } = setup()
     const seen: number[] = []
 
-    const answer = await remote.run(given, { onValue: (value) => void seen.push(value) })
+    const answer = await remote.run(given, {
+      onValue: (value) => {
+        seen.push(value)
+      },
+    })
 
     expect(answer).toStrictEqual({ ok: true, value: 3 })
     expect(seen).toStrictEqual([3])
@@ -119,7 +123,11 @@ describe('a call', () => {
     const { remote } = setup()
     const seen: string[] = []
 
-    const answer = await remote.run(refused, { onFailure: (failure) => void seen.push(failure.code) })
+    const answer = await remote.run(refused, {
+      onFailure: (failure) => {
+        seen.push(failure.code)
+      },
+    })
 
     expect(answer).toStrictEqual({ ok: false, error: 'Refused: busy' })
     expect(seen).toStrictEqual(['busy'])
