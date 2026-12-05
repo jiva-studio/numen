@@ -67,7 +67,7 @@ type Supervisor struct {
 	Child       process.Child
 
 	mu            sync.Mutex
-	group         *Group
+	killGroup     func() error
 	state         ProcessState
 	inProcess     bool
 	teardownBegun bool
@@ -200,7 +200,7 @@ func (s *Supervisor) Attach(ctx context.Context, group *Group, now time.Time) er
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.Child.SetProcess(p)
-	s.group = group
+	s.killGroup = group.Kill
 	s.teardownBegun = false
 	s.state = StateActive
 	s.leases.Start(now)
@@ -329,7 +329,7 @@ func (s *Supervisor) Teardown(
 	s.teardownBegun = true
 	closeActivationSignal(&s.activatingCh)
 	proc := s.Child.GetProcess()
-	group := s.group
+	killGroup := s.killGroup
 	exitCh := s.exitCh
 	if callShutdown == nil {
 		callShutdown = s.callShutdown
@@ -345,7 +345,7 @@ func (s *Supervisor) Teardown(
 		case <-time.After(gracePeriod):
 		}
 	}
-	if err := kill(group, exitCh); err != nil {
+	if err := kill(killGroup, proc, exitCh); err != nil {
 		return err
 	}
 	s.markDormant(proc)
@@ -385,10 +385,10 @@ func waitUntilDeactivated(ctx context.Context, exitCh chan struct{}) error {
 	}
 }
 
-func kill(group *Group, exitCh chan struct{}) error {
-	if group != nil {
-		if err := group.Kill(); err != nil {
-			return fmt.Errorf("kill plugin process %d: %w", group.GetProcess().Pid, err)
+func kill(killGroup func() error, proc *os.Process, exitCh chan struct{}) error {
+	if killGroup != nil {
+		if err := killGroup(); err != nil {
+			return fmt.Errorf("kill plugin process %d: %w", proc.Pid, err)
 		}
 	}
 	if exitCh != nil {
