@@ -1,6 +1,7 @@
 package celquery
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -38,12 +39,9 @@ func TestTheParserMessagesTheDiagnosticsMatchAreStillWorded(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			messages := readParserMessages(t, test.text)
-			for _, message := range messages {
-				if test.matches(message) {
-					return
-				}
+			if !slices.ContainsFunc(messages, test.matches) {
+				t.Errorf("%q gave %q, none of the wording the diagnostics match", test.text, messages)
 			}
-			t.Errorf("%q gave %q, none of the wording the diagnostics match", test.text, messages)
 		})
 	}
 }
