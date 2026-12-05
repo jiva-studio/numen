@@ -4,6 +4,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { rememberCamera } from '@/shared/api/camera'
 import QrScanner from './QrScanner.vue'
 
+const WORDS = {
+  starting: 'Starting the camera',
+  rejectedCode: 'This code is not accepted.',
+  camera: {
+    denied: 'The camera is not allowed.',
+    missing: 'No camera found.',
+    busy: 'The camera is used by another program.',
+    failed: 'The camera did not open.',
+  },
+}
+
 interface Machine {
   getUserMedia: ReturnType<
     typeof vi.fn<(constraints: MediaStreamConstraints) => Promise<MediaStream>>
@@ -41,7 +52,7 @@ const TWO = [
 let scanner: VueWrapper | undefined
 
 const openScanner = async () => {
-  scanner = mount(QrScanner, { attachTo: document.body })
+  scanner = mount(QrScanner, { props: { words: WORDS }, attachTo: document.body })
   await flushPromises()
   return scanner
 }
