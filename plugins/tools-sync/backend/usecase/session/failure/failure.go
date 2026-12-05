@@ -129,7 +129,7 @@ func (f *Failures) backOff(wait time.Duration) time.Duration {
 }
 
 func getConcern(cause error, isDeleted, isAdopted bool) concern {
-	_, isRevoked := errors.AsType[domain.DeviceRevokedError](cause)
+	isRevoked := errors.As(cause, new(domain.DeviceRevokedError))
 	switch {
 	case isRevoked:
 		if !isAdopted {
