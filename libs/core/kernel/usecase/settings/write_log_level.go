@@ -19,5 +19,5 @@ func NewWriteLogLevel(write *WriteSettings) *WriteLogLevel {
 
 // Execute writes the level to the logging level setting of the application.
 func (u *WriteLogLevel) Execute(level logs.Level) error {
-	return u.write.Execute([]settingsdomain.Setting{{Path: []string{settingsdomain.AppOwner, "logging", "level"}, JSON: strconv.Quote(level.String())}})
+	return u.write.Execute([]settingsdomain.Setting{{Path: settingsdomain.AppPath("logging.level"), JSON: strconv.Quote(level.String())}})
 }

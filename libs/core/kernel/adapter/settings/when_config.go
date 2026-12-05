@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 )
 
 // WhenConfig reads the resolved settings of the application and of the plugins.
@@ -26,15 +27,13 @@ func (s WhenConfig) GetWhenConfig() map[string]any {
 	return BuildWhenConfig(app, plugins)
 }
 
-const configAppOwner = "app"
-
 // BuildWhenConfig builds the config of when conditions from resolved settings: a setting of the
 // application at config.app.<key>, and one of a plugin at config.<plugin id split at its dots>.<key>,
 // the key split at its dots too. A setting holds its value, or its default where no value is set; a
 // setting with neither is left out.
 func BuildWhenConfig(app []plugin.Setting, plugins []plugin.Info) map[string]any {
 	config := map[string]any{}
-	addSettings(config, []string{configAppOwner}, app)
+	addSettings(config, []string{settingsdomain.AppOwner}, app)
 	for _, plugin := range plugins {
 		addSettings(config, strings.Split(plugin.ID, "."), plugin.Settings)
 	}

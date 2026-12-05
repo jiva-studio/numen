@@ -54,3 +54,9 @@ type StoredSettings interface {
 	// GetConnectionsJSON is the connections section as JSON, and empty where the file holds no connection.
 	GetConnectionsJSON() (string, error)
 }
+
+// AppPath is the path of a setting of the shell from its declared key, the key split at its dots under
+// AppOwner.
+func AppPath(key string) []string {
+	return append([]string{AppOwner}, strings.Split(key, ".")...)
+}

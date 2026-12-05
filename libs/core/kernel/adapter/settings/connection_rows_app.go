@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
@@ -65,7 +64,7 @@ func removeAppRows(stored File, connectionID string) (settingsdomain.Setting, bo
 	if err != nil {
 		return settingsdomain.Setting{}, false, fmt.Errorf("encode the rows of %s.%s: %w", settingsdomain.AppOwner, keyReranking, err)
 	}
-	path := append([]string{settingsdomain.AppOwner}, strings.Split(keyReranking, ".")...)
+	path := settingsdomain.AppPath(keyReranking)
 	return settingsdomain.Setting{Path: path, JSON: string(encoded)}, true, nil
 }
 

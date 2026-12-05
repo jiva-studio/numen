@@ -2,7 +2,6 @@ package settings
 
 import (
 	"errors"
-	"strings"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
@@ -52,7 +51,7 @@ func (u *ListSettingValues) list(stored settingsdomain.StoredSettings) (settings
 		values[settingsdomain.JoinPath(path)] = encoded
 	}
 	for _, declared := range u.app.GetAppDeclaration() {
-		path := append([]string{settingsdomain.AppOwner}, strings.Split(declared.Key, ".")...)
+		path := settingsdomain.AppPath(declared.Key)
 		if value, found := stored.GetValue(path...); found {
 			add(path, value)
 		}

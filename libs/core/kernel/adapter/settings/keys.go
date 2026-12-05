@@ -43,7 +43,7 @@ func ReadCredentialsFile(path string) string {
 func WriteCredentialsFile(path, value string) error {
 	store := NewStore(NewFiles(), func() (string, error) { return path, nil }, nil, nil)
 	return store.Write([]settingsdomain.Setting{{
-		Path: []string{settingsdomain.AppOwner, "keys", "credentialsFile"},
+		Path: settingsdomain.AppPath("keys.credentialsFile"),
 		JSON: `"` + value + `"`,
 	}})
 }
