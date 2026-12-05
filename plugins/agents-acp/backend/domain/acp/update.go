@@ -53,9 +53,10 @@ type PlanEntry struct {
 }
 
 // ToolUpdate is a tool_call (IsStart) or a tool_call_update. A field left nil or empty keeps what the
-// call had. Name is a tool of the MCP server of the session without the mcp__numen__ prefix the agent adds
-// to it, read from the tool name Claude Code puts in _meta or from name. It is empty for any other call:
-// the input and a bare name can be written by the model, so they do not identify the server. Arguments are the arguments of the tool as one JSON value. Diffs are the diff entries of
+// call had. Name is a tool of the MCP server of the session without the server prefix the agent adds to
+// it, read from the server and tool names the agent puts in _meta or from name. It is empty for any other
+// call: the input, the title and a bare name can be written by the model, so they do not identify the
+// server. Arguments are the arguments of the tool as one JSON value. Diffs are the diff entries of
 // the content the agent reports.
 type ToolUpdate struct {
 	ID        string
@@ -89,6 +90,7 @@ type rawToolUpdate struct {
 	RawOutput          json.RawMessage `json:"rawOutput"`
 	Content            []rawContent    `json:"content"`
 	ClaudeCodeToolName string          `json:"-"`
+	MetaToolName       string          `json:"-"`
 }
 
 // rawContent is one entry of the content of a tool call; the client reads the entries of the type diff.
@@ -99,8 +101,9 @@ type rawContent struct {
 	NewText string `json:"newText"`
 }
 
-// UnmarshalJSON reads the fields and the tool name Claude Code adds under _meta, a key the protocol
-// fixes.
+// UnmarshalJSON reads the fields and the tool name an agent adds under _meta, in the keys each agent fixes:
+// claudeCode.toolName (Claude Code), toolName (Qwen Code), gemini-cli.mcp (Gemini CLI) and goose.toolCall
+// (goose).
 func (r *rawToolUpdate) UnmarshalJSON(data []byte) error {
 	type fields rawToolUpdate
 	if err := json.Unmarshal(data, (*fields)(r)); err != nil {
@@ -118,12 +121,51 @@ func (r *rawToolUpdate) UnmarshalJSON(data []byte) error {
 		ClaudeCode struct {
 			ToolName string `json:"toolName"`
 		} `json:"claudeCode"`
+		ToolName string `json:"toolName"`
+		Goose    struct {
+			ToolCall struct {
+				ToolName      string `json:"toolName"`
+				ExtensionName string `json:"extensionName"`
+			} `json:"toolCall"`
+		} `json:"goose"`
 	}
 	if err := json.Unmarshal(meta, &named); err != nil {
 		return err
 	}
 	r.ClaudeCodeToolName = named.ClaudeCode.ToolName
+	if name, isServed := cutServerPrefix(named.ToolName); isServed {
+		r.MetaToolName = name
+	}
+	if name, isServed := readGeminiServedTool(meta); isServed {
+		r.MetaToolName = name
+	}
+	if goose := named.Goose.ToolCall; goose.ExtensionName == ServerName {
+		if name, isServed := strings.CutPrefix(goose.ToolName, ServerName+"__"); isServed {
+			r.MetaToolName = name
+		}
+	}
 	return nil
+}
+
+func readGeminiServedTool(meta json.RawMessage) (string, bool) {
+	var keys map[string]json.RawMessage
+	if !isDecoded(meta, &keys) {
+		return "", false
+	}
+	var gemini struct {
+		MCP map[string]json.RawMessage `json:"mcp"`
+	}
+	if !isDecoded(keys["gemini-cli"], &gemini) {
+		return "", false
+	}
+	var server, tool string
+	if !isDecoded(gemini.MCP["server_name"], &server) || server != ServerName {
+		return "", false
+	}
+	if !isDecoded(gemini.MCP["tool_name"], &tool) || tool == "" {
+		return "", false
+	}
+	return tool, true
 }
 
 func (r *rawToolUpdate) readServedTool() (string, json.RawMessage) {
@@ -133,6 +175,9 @@ func (r *rawToolUpdate) readServedTool() (string, json.RawMessage) {
 	}
 	if name, isServed := cutServerPrefix(r.ClaudeCodeToolName); isServed {
 		return name, arguments
+	}
+	if r.MetaToolName != "" {
+		return r.MetaToolName, arguments
 	}
 	if r.Name != nil {
 		if name, isServed := cutServerPrefix(*r.Name); isServed {
