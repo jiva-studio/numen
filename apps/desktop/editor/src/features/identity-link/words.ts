@@ -34,6 +34,7 @@ export const WORDS = {
   linkRejectedCode: 'This code is not a link of Numen.',
   linkCheckingCamera: 'Checking the camera',
   linkCheckingCameraDetail: 'Numen asks the system for the camera. Allow it if you are asked.',
+  linkNoCamera: 'No camera found.',
   linkPreparingTitle: 'Preparing the link',
   linkPreparingDetail: 'Waiting for the sync server. This takes a few seconds.',
   linkStalledTitle: 'The link did not start',
