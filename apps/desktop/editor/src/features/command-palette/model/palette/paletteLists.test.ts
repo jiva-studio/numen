@@ -464,7 +464,12 @@ describe('a command that asks for a vault', () => {
   })
 
   it('finds a vault by its whole name, the emoji included', async () => {
-    const { commands } = createPalette({}, [], {}, installation(vault('boxes', '📦 Hare Krishna 2')))
+    const { commands } = createPalette(
+      {},
+      [],
+      {},
+      installation(vault('boxes', '📦 Hare Krishna 2')),
+    )
     commands.palette.startCommand('app:vault.open', front())
     await settle()
 

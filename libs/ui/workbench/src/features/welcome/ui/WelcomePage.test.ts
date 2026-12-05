@@ -197,7 +197,9 @@ describe('a row of the list is one line', () => {
   })
 
   it('draws the row below the list the same way, with its hint as the tooltip', async () => {
-    const row = drawWith([vault('physics')]).findAll('.welcome-page__row').at(-1)!
+    const row = drawWith([vault('physics')])
+      .findAll('.welcome-page__row')
+      .at(-1)!
 
     expect(row.get('.welcome-page__what').text()).toBe('New vault')
     await row.trigger('mouseenter')
@@ -211,7 +213,9 @@ describe('a row of the list is one line', () => {
       { id: 'c', name: 'notes', path: '/home/rowan/Documents/notes' },
     ])
     const folders = screen.findAll('.welcome-page__row--vault').map((row) => {
-      return row.find('.welcome-page__folder').exists() ? row.get('.welcome-page__folder').text() : null
+      return row.find('.welcome-page__folder').exists()
+        ? row.get('.welcome-page__folder').text()
+        : null
     })
 
     expect(folders).toStrictEqual(['Vaults', null, 'Documents'])
@@ -228,7 +232,9 @@ describe('a row of the list is one line', () => {
 
 describe('a vault named after an emoji', () => {
   const drawNamed = (name: string) =>
-    mount(WelcomePage, { props: { vaults: [{ id: 'one', name, path: '/vaults/one' }], heading: 'Vaults' } })
+    mount(WelcomePage, {
+      props: { vaults: [{ id: 'one', name, path: '/vaults/one' }], heading: 'Vaults' },
+    })
 
   it('draws the emoji as its icon and the rest of the name beside it', () => {
     const row = drawNamed('📦 Hare Krishna 2').get('.welcome-page__row--vault')

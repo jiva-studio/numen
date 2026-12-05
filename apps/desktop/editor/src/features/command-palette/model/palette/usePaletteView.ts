@@ -56,5 +56,12 @@ export function usePaletteView(session: PaletteSession) {
   /** Whether the vault is shown aside, and cannot be chosen. */
   const isVaultAside = (vault: Vault): boolean => Boolean(draws.getVaultAside(vault))
 
-  return { groups, findTabKind: draws.findTabKind, findCommandIcon, findItemIcon, findItemEmoji, isVaultAside }
+  return {
+    groups,
+    findTabKind: draws.findTabKind,
+    findCommandIcon,
+    findItemIcon,
+    findItemEmoji,
+    isVaultAside,
+  }
 }

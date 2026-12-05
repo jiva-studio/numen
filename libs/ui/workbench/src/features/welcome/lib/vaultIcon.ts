@@ -3,7 +3,8 @@
  */
 
 /** What a grapheme must start with to be drawn as a picture: not the text-only characters that are emoji in the standard too, such as digits, `#` and `©`. */
-const PICTURE = /^(?:\p{Regional_Indicator}{2}|[0-9#*]️?⃣|\p{Emoji_Presentation}|\p{Extended_Pictographic}️)/u
+const PICTURE =
+  /^(?:\p{Regional_Indicator}{2}|[0-9#*]\uFE0F?\u20E3|\p{Emoji_Presentation}|\p{Extended_Pictographic}\uFE0F)/u
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 
