@@ -1,6 +1,5 @@
 /**
- * What a navigation row draws. A row with no `category` draws no icon. The accessible name is `label`, or `name` where none is given. A tile
- * (`isTile`) has no chevron; a static row (`isStatic`) is no button, opens nothing and has no chevron.
+ * What a navigation row draws. A row with no `category` draws no icon. The accessible name is `label`, or `name` where none is given. A static row (`isStatic`) is no button, opens nothing and has no chevron.
  */
 export interface NavigationRowProps {
   readonly name: string
@@ -8,6 +7,5 @@ export interface NavigationRowProps {
   readonly category?: string
   readonly label?: string
   readonly isDimmed?: boolean
-  readonly isTile?: boolean
   readonly isStatic?: boolean
 }
