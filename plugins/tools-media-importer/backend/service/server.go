@@ -35,7 +35,7 @@ func openHostAt(endpoint hostcall.Endpoint) link.Host {
 		PluginID: PluginID,
 		GetVault: func(id domain.VaultID) link.Vault {
 			on := client.With(id)
-			return link.Vault{Files: vaultFiles{on.Files, on.Vaults, on.Notes}, Writer: on.Files, Feed: on.Files}
+			return link.Vault{Files: vaultFiles{on.Files, on.Files, on.Vaults, on.Notes}, Writer: on.Files, Feed: on.Files}
 		},
 		Store: func(id domain.VaultID) link.Folder {
 			on := store.With(id)
@@ -131,10 +131,11 @@ func (a *App) MountFromEnv(s *server.Server) error {
 	return a.Mount(s, openHostAt(endpoint), environment.IsMockModel())
 }
 
-// vaultFiles reads and scans the files of a vault through its file client, names the vault through its
-// vault client, and lists its notes of a type through its note client.
+// vaultFiles reads and scans the files of a vault through the reader and the writer of its file client, names the
+// vault through the selector of its vault client, and lists its notes of a type through the lookup of its note client.
 type vaultFiles struct {
-	*host.FileClient
-	*host.VaultClient
-	*host.NoteClient
+	host.FileReader
+	host.FileWriter
+	host.VaultSelector
+	host.NoteLookup
 }

@@ -144,7 +144,7 @@ A configuration may set a lower value than the table and never a higher one. The
 A structure is judged by what one object does, not by the interfaces it is cut into.
 
 - **A struct is bounded.** An adapter or container struct has at most 20 methods and 15 fields, a use case at most 12 methods and 12 fields. A struct that grows past it is cut by responsibility into several objects, each with its own state.
-- **A file and a package are bounded.** A source file has at most 500 lines. A package in the Go core has at most 3000 lines. An import count has no limit. A file is split when it holds a second responsibility: a section with its own state, a part rendered on its own elsewhere, a concern that can be exercised separately. A folder that collects a kind rather than a thing is a finding: every entity in one file, every use case in one package, readable at five and unreadable at fifty.
+- **A file and a package are bounded.** A source file has at most 500 lines. A package in the Go core has at most 3000 lines. A slice of a window, a UI library or a plugin frontend has at most 3000 lines of code, blank and comment lines aside, and a component takes at most 12 props, counted from `defineProps` (`ts/frontend-size`). An import count has no limit. A file is split when it holds a second responsibility: a section with its own state, a part rendered on its own elsewhere, a concern that can be exercised separately. A folder that collects a kind rather than a thing is a finding: every entity in one file, every use case in one package, readable at five and unreadable at fifty.
 
 ### What each object does
 

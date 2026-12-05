@@ -3,9 +3,13 @@ package assembly
 import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/accountdata"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chainloop"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/dropdownload"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchprogress"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/finalpass"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/lifecycle"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/listdownloads"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/shareinvite"
 )
@@ -41,3 +45,10 @@ func NewJoinUses(deps shareinvite.Deps, hub *shareinvite.Hub) (*shareinvite.Read
 	return shareinvite.NewReadLink(deps), shareinvite.NewJoin(deps, hub), shareinvite.NewGetStatus(deps, hub)
 }
 
+func NewChainLoop(deps chaincourier.Deps) *chainloop.Loop {
+	return chainloop.NewLoop(chainloop.Deps{Publish: chaincourier.NewPublish(deps), Adopt: chaincourier.NewAdopt(deps), Clock: deps.Clock, Health: deps.Health})
+}
+
+func NewLifecycle(final finalpass.Deps, loop lifecycle.Loop, stream lifecycle.Stream) *lifecycle.Lifecycle {
+	return lifecycle.NewLifecycle(lifecycle.Deps{Pass: final.Pass, Loop: loop, Stream: stream, FinalPass: finalpass.NewFinalPass(final), IsUnreachable: final.IsUnreachable})
+}
