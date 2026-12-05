@@ -4,10 +4,11 @@ import (
 	"errors"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/cache"
-	"github.com/jiva-studio/numen/plugins/agents-acp/backend/acp"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/domain/settings"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/internal/adapter/logging"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/internal/adapter/mcpendpoint"
+	"github.com/jiva-studio/numen/plugins/agents-acp/backend/internal/adapter/process"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/internal/adapter/toolarguments"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/usecase/completion"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/usecase/detection"
@@ -19,8 +20,8 @@ import (
 // no host to list the tools on.
 type machine struct {
 	lookPath func(string) (string, error)
-	launcher acp.Launcher
-	timer    acp.Timer
+	launcher process.Launcher
+	timer    clock.System
 	tools    task.Tools
 	clock    cache.Clock
 	isAsync  bool
