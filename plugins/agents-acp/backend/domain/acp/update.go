@@ -350,8 +350,6 @@ func (s *Session) answerPermission(params json.RawMessage, handler Handler) map[
 	return nil
 }
 
-// warnOfUnreadTool writes one warning a session for a call that names the server of the session where no
-// served tool is read, so that an agent that changed how it names the tools shows in the log.
 func (s *Session) warnOfUnreadTool(call *rawToolUpdate) {
 	if s.log == nil || s.isUnreadWarned || s.names[call.ToolCallID] != "" || !call.isNamingServer() {
 		return
