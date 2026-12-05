@@ -55,6 +55,32 @@ func TestRawToolUpdateUnmarshalAndServedTool(t *testing.T) {
 		}
 	})
 
+	t.Run("codex-acp input under the title codex-acp builds names the served tool", func(t *testing.T) {
+		for _, title := range []string{"Tool: numen/note_read", "numen: note_read"} {
+			raw := rawToolUpdate{
+				ToolCallID: "t1",
+				Title:      &title,
+				RawInput:   json.RawMessage(`{"server":"numen","tool":"note_read","arguments":{"path":"Garden/Tomato seedlings.md"}}`),
+			}
+			name, args := raw.readServedTool()
+			if name != "note_read" || string(args) != `{"path":"Garden/Tomato seedlings.md"}` {
+				t.Fatalf("readServedTool under %q = (%q, %s), want note_read and the arguments of the tool", title, name, args)
+			}
+		}
+	})
+
+	t.Run("codex-acp input under another title names no served tool", func(t *testing.T) {
+		title := "Tool: numen/note_delete"
+		raw := rawToolUpdate{
+			ToolCallID: "t1",
+			Title:      &title,
+			RawInput:   json.RawMessage(`{"server":"numen","tool":"note_read","arguments":{"path":"Garden/Tomato seedlings.md"}}`),
+		}
+		if name, _ := raw.readServedTool(); name != "" {
+			t.Fatalf("readServedTool = %q, want no name", name)
+		}
+	})
+
 	t.Run("a bare name names no served tool", func(t *testing.T) {
 		bare := "note_read"
 		raw := rawToolUpdate{
