@@ -96,3 +96,18 @@ export const getCameraFailure = (cause: unknown): CameraFailure => {
   if (name === 'NotReadableError') return 'busy'
   return 'failed'
 }
+
+/**
+ * The cameras known so far with what a new read found: the known ones stay as they are, the new ones follow. With
+ * `dropMissing`, a known camera the read did not list is dropped.
+ */
+export const mergeCameras = (
+  known: readonly CameraChoice[],
+  found: readonly CameraChoice[],
+  dropMissing: boolean,
+): CameraChoice[] => {
+  const foundIds = new Set(found.map((camera) => camera.id))
+  const kept = dropMissing ? known.filter((camera) => foundIds.has(camera.id)) : [...known]
+  const keptIds = new Set(kept.map((camera) => camera.id))
+  return [...kept, ...found.filter((camera) => !keptIds.has(camera.id))]
+}
