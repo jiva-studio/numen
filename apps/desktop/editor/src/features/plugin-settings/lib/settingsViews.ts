@@ -24,19 +24,23 @@ export function getRegisteredViews(
   )
 }
 
-/** The views of the enabled plugins that belong to the page "Identity and licenses", in the order of the plugins. */
+/**
+ * The registered views that belong to the page "Identity and licenses", in the order of the plugins. A view stays
+ * while the backend of its plugin is stopped, as a backend that requires the identity is on a device without one.
+ */
 export function getIdentityViews(
   plugins: readonly PluginInfo[],
   getRegistered: (pluginId: string) => ReadonlyMap<string, ViewComponent>,
 ): readonly IdentityView[] {
-  return plugins
-    .filter((plugin) => plugin.isActive)
-    .flatMap((plugin) =>
-      listViews(
-        (plugin.settingsViews ?? []).filter((one) => one.page === IDENTITY_PAGE),
-        getRegistered(plugin.id),
-      ).map((view) => ({ id: view.id, component: view.component, pluginId: plugin.id })),
-    )
+  return plugins.flatMap((plugin) => {
+    const declared = (plugin.settingsViews ?? []).filter((one) => one.page === IDENTITY_PAGE)
+    if (declared.length === 0) return []
+    return listViews(declared, getRegistered(plugin.id)).map((view) => ({
+      id: view.id,
+      component: view.component,
+      pluginId: plugin.id,
+    }))
+  })
 }
 
 function listViews(

@@ -5,7 +5,7 @@ import (
 	"sync/atomic"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/windowlifecycle"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -19,16 +19,16 @@ type pageSession interface {
 // PageAccess controls requests, writes and media served over the window's HTTP endpoints.
 type PageAccess struct {
 	session pageSession
-	Gate    *wire.Gate
-	Writes  *wire.Writes
-	Window  *wire.Window
+	Gate    *windowlifecycle.Gate
+	Writes  *windowlifecycle.Writes
+	Window  *windowlifecycle.Window
 	Media   Media
 }
 
 // NewPageAccess creates the request and write gates for one window.
 func NewPageAccess(tasks *run.Tasks, session pageSession) *PageAccess {
-	window := &wire.Window{Name: wire.Editor, Tasks: tasks, GetVault: func() string { return string(session.GetCurrentVault().ID) }}
-	return &PageAccess{session: session, Gate: &wire.Gate{}, Writes: wire.NewWrites(window), Window: window}
+	window := &windowlifecycle.Window{Name: windowlifecycle.Editor, Tasks: tasks, GetVault: func() string { return string(session.GetCurrentVault().ID) }}
+	return &PageAccess{session: session, Gate: &windowlifecycle.Gate{}, Writes: windowlifecycle.NewWrites(window), Window: window}
 }
 
 // Media holds the loopback server that serves vault and plugin files.

@@ -2,6 +2,7 @@ package license_test
 
 import (
 	"context"
+	"encoding/json"
 	"sync"
 	"time"
 
@@ -156,4 +157,40 @@ func (v *fakeValidator) Deactivate(_ context.Context, _, _, _ string) error {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	return v.deactivateErr
+}
+
+type fakeCodec struct{}
+
+type fakeRecord struct {
+	Key                string `json:"key"`
+	KeyHint            string `json:"keyHint"`
+	Provider           string `json:"provider"`
+	InstanceID         string `json:"instanceId"`
+	InstanceName       string `json:"instanceName"`
+	MachineFingerprint string `json:"machineFingerprint"`
+	Status             string `json:"status"`
+	ExpiresAt          string `json:"expiresAt"`
+	VerifiedAt         string `json:"verifiedAt"`
+	LastSeenAt         string `json:"lastSeenAt"`
+}
+
+func (fakeCodec) EncodeEnvelope(env license.Envelope) (string, error) {
+	raw, err := json.Marshal(fakeRecord{
+		Key: env.Key, KeyHint: env.KeyHint, Provider: env.Provider, InstanceID: env.InstanceID,
+		InstanceName: env.InstanceName, MachineFingerprint: env.MachineFingerprint, Status: string(env.Status),
+		ExpiresAt: env.ExpiresAt, VerifiedAt: env.VerifiedAt, LastSeenAt: env.LastSeenAt,
+	})
+	return string(raw), err
+}
+
+func (fakeCodec) DecodeEnvelope(raw string) (license.Envelope, error) {
+	var r fakeRecord
+	if err := json.Unmarshal([]byte(raw), &r); err != nil {
+		return license.Envelope{}, err
+	}
+	return license.Envelope{
+		Key: r.Key, KeyHint: r.KeyHint, Provider: r.Provider, InstanceID: r.InstanceID,
+		InstanceName: r.InstanceName, MachineFingerprint: r.MachineFingerprint, Status: license.Status(r.Status),
+		ExpiresAt: r.ExpiresAt, VerifiedAt: r.VerifiedAt, LastSeenAt: r.LastSeenAt,
+	}, nil
 }

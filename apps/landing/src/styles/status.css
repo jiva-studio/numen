@@ -1,0 +1,128 @@
+/* ------------------------------ Status page ------------------------------- */
+.st-body {
+  padding: 2.5rem 0 4.5rem;
+}
+
+.st-wrap {
+  max-width: 76rem;
+  margin: 0 auto;
+  padding: 0 2rem;
+}
+
+.st-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+.st-card {
+  padding: 1.1rem 1.25rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.5rem;
+  background: var(--card-bg);
+  box-shadow: var(--offset-shadow);
+}
+
+.st-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.st-card h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.chip {
+  padding: 0.15rem 0.6rem;
+  border: 1px solid;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.chip--up {
+  border-color: color-mix(in srgb, var(--pass) 35%, transparent);
+  background: color-mix(in srgb, var(--pass) 14%, var(--card-bg));
+  color: var(--pass);
+}
+
+.chip--down {
+  border-color: color-mix(in srgb, var(--rust) 35%, transparent);
+  background: color-mix(in srgb, var(--rust) 14%, var(--card-bg));
+  color: var(--rust);
+}
+
+.chip--paused {
+  border-color: var(--border-strong);
+  background: var(--chip);
+  color: var(--muted);
+}
+
+.bars {
+  display: flex;
+  gap: 2px;
+  height: 1.9rem;
+}
+
+.bars i {
+  flex: 1;
+  border-radius: 2px;
+  background: var(--pass);
+}
+
+.bars i.bad {
+  background: var(--rust);
+}
+
+.bars i.none {
+  background: var(--chip);
+}
+
+.bars i:hover {
+  filter: brightness(0.85);
+}
+
+.st-card__foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.st-card__foot b {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+@media (max-width: 56rem) {
+  .st-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 30rem) {
+  .st-wrap {
+    padding: 0 1rem;
+  }
+
+  .st-card {
+    padding: 1rem;
+  }
+
+  .bars {
+    gap: 1px;
+  }
+}

@@ -66,7 +66,7 @@ const nameId = computed(() => `plugin-row-${props.at}`)
 
 .detail-row__detail {
   color: var(--numen-hushed);
-  font-size: var(--numen-text-1);
+  font-size: var(--numen-text-2);
 }
 
 .detail-row__value {

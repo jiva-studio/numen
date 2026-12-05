@@ -15,6 +15,11 @@ const mounted: VueWrapper[] = []
 
 const getBody = () => new DOMWrapper(document.body)
 
+const getButtonNames = (): string[] =>
+  getBody()
+    .findAll('button')
+    .map((one) => one.attributes('aria-label') ?? one.text())
+
 beforeEach(() => {
   vi.useFakeTimers()
 })
@@ -166,13 +171,9 @@ describe('the restore from sheets dialog', () => {
     ])
   })
 
-  it('has only Cancel as a button', async () => {
+  it('has only Cancel as an action, next to the close button of the head', async () => {
     await createDialog()
-    expect(
-      getBody()
-        .findAll('button')
-        .map((one) => one.text()),
-    ).toStrictEqual(['Cancel'])
+    expect(getButtonNames()).toStrictEqual(['Close', 'Cancel'])
   })
 
   it('shows the failure of the restore and starts over with the next sheet scanned', async () => {
@@ -183,11 +184,7 @@ describe('the restore from sheets dialog', () => {
     await scan(makeCode('C0DE', 1, 'a'))
     await scan(makeCode('C0DE', 2, 'b'))
     expect(getBody().get('[role=alert]').text()).toBe('The sheets belong to another identity.')
-    expect(
-      getBody()
-        .findAll('button')
-        .map((one) => one.text()),
-    ).toStrictEqual(['Cancel'])
+    expect(getButtonNames()).toStrictEqual(['Close', 'Cancel'])
     await scan(makeCode('C0DE', 3, 'c'))
     expect(getBody().find('[role=alert]').exists()).toBe(false)
     expect(

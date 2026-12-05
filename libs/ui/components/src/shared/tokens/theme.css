@@ -131,6 +131,31 @@
   text-decoration-style: dashed;
 }
 
+/* A picture with an image for each color scheme stacks both in one cell and masks away the one the
+   color scheme does not choose. `light-dark()` follows the scheme the window applies, which
+   `prefers-color-scheme` does not. */
+.prose-numen :where(.prose-picture) {
+  display: grid;
+}
+
+.prose-numen :where(.prose-picture > img) {
+  grid-area: 1 / 1;
+}
+
+.prose-numen :where(img) {
+  max-inline-size: 100%;
+  block-size: auto;
+  border-radius: var(--numen-radius-tight);
+}
+
+.prose-numen :where(.prose-picture__light) {
+  mask-image: linear-gradient(light-dark(#000, #0000), light-dark(#000, #0000));
+}
+
+.prose-numen :where(.prose-picture__dark) {
+  mask-image: linear-gradient(light-dark(#0000, #000), light-dark(#0000, #000));
+}
+
 .prose-numen :where(table) {
   display: block;
   overflow-x: auto;

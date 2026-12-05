@@ -52,3 +52,11 @@ type Validator interface {
 	// Deactivate releases a machine instance slot at the named provider.
 	Deactivate(ctx context.Context, provider, key, instanceID string) error
 }
+
+// EnvelopeCodec converts a license envelope to the text the key store holds under license/<id> and back.
+type EnvelopeCodec interface {
+	// EncodeEnvelope returns the text of the envelope.
+	EncodeEnvelope(env license.Envelope) (string, error)
+	// DecodeEnvelope returns the envelope the text holds, or the reason it is no envelope.
+	DecodeEnvelope(raw string) (license.Envelope, error)
+}

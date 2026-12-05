@@ -12,3 +12,7 @@ export const createReadmeReader =
   }
 
 export type ReadmeReader = ReturnType<typeof createReadmeReader>
+
+/** The root a window serves the pictures of an installed plugin under, whether the plugin is enabled or not. */
+export const getPluginPictureRoot = (pluginId: string): string =>
+  `/plugin-pictures/${encodeURIComponent(pluginId)}/`

@@ -152,3 +152,12 @@ func getPluginDir(resolver pluginResolver, id string) (string, bool) {
 	p, ok := resolver.GetPlugin(id)
 	return p.Dir, ok
 }
+
+func getInstalledPluginDir(listing installedPlugins, id string) (string, bool) {
+	for _, one := range listing.ListPlugins() {
+		if one.Manifest.ID == id {
+			return one.Dir, true
+		}
+	}
+	return "", false
+}

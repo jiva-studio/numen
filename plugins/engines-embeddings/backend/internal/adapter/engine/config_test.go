@@ -63,13 +63,10 @@ func TestLocalModelGetPasses(t *testing.T) {
 }
 
 func TestLocalModelGetProvider(t *testing.T) {
-	if p := getProvider(model.LocalModel{}); p != onnx.ProviderAuto {
+	if p := mustGetProvider(t, model.LocalModel{}); p != onnx.ProviderAuto {
 		t.Errorf("expected default ProviderAuto, got %v", p)
 	}
-	if p := getProvider(model.LocalModel{Provider: "invalid"}); p != onnx.ProviderAuto {
-		t.Errorf("expected ProviderAuto for invalid provider, got %v", p)
-	}
-	if p := getProvider(model.LocalModel{Provider: "cpu"}); p != onnx.ProviderCPU {
+	if p := mustGetProvider(t, model.LocalModel{Provider: "cpu"}); p != onnx.ProviderCPU {
 		t.Errorf("expected ProviderCPU, got %v", p)
 	}
 }
@@ -84,7 +81,7 @@ func TestAModelProviderIsReadInEverySpelling(t *testing.T) {
 		{"directml", onnx.ProviderDirectML}, {"direct-ml", onnx.ProviderDirectML}, {"dml", onnx.ProviderDirectML},
 		{"rocm", onnx.ProviderROCm},
 	} {
-		if got := getProvider(model.LocalModel{Provider: tc.name}); got != tc.want {
+		if got := mustGetProvider(t, model.LocalModel{Provider: tc.name}); got != tc.want {
 			t.Errorf("getProvider(%q) = %q, want %q", tc.name, got, tc.want)
 		}
 	}
@@ -108,14 +105,14 @@ func TestLocalModelGetThreads(t *testing.T) {
 
 func TestLocalModel_GetProviderFallsBackToHostEnv(t *testing.T) {
 	t.Setenv("NUMEN_ONNX_PROVIDER", "cpu")
-	if p := getProvider(model.LocalModel{}); p != onnx.ProviderCPU {
+	if p := mustGetProvider(t, model.LocalModel{}); p != onnx.ProviderCPU {
 		t.Errorf("expected the host's ProviderCPU, got %v", p)
 	}
 	t.Setenv("NUMEN_ONNX_PROVIDER", "cuda")
-	if p := getProvider(model.LocalModel{Provider: "cpu"}); p != onnx.ProviderCPU {
+	if p := mustGetProvider(t, model.LocalModel{Provider: "cpu"}); p != onnx.ProviderCPU {
 		t.Errorf("expected the model's ProviderCPU, got %v", p)
 	}
-	if p := getProvider(model.LocalModel{}); p != onnx.ProviderCUDA {
+	if p := mustGetProvider(t, model.LocalModel{}); p != onnx.ProviderCUDA {
 		t.Errorf("expected the host's ProviderCUDA, got %v", p)
 	}
 }
@@ -220,5 +217,20 @@ func getShippedProfiles() []model.Profile {
 			OnnxFile: "onnx/model_int8.onnx", FloorHint: 0.3, Tokenizer: model.TokenizerUnigram,
 			Dependencies: map[string]string{"onnx/model_int8.onnx": "bge-m3-graph", model.TokenizerFile: "bge-m3-tokenizer"},
 		},
+	}
+}
+
+func mustGetProvider(t *testing.T, m model.LocalModel) onnx.Provider {
+	t.Helper()
+	provider, err := getProvider(m)
+	if err != nil {
+		t.Fatalf("getProvider(%q) error = %v", m.Provider, err)
+	}
+	return provider
+}
+
+func TestAModelProviderThatIsNotKnownIsRefused(t *testing.T) {
+	if _, err := getProvider(model.LocalModel{Provider: "invalid"}); err == nil {
+		t.Error("getProvider(invalid) returned nil error")
 	}
 }

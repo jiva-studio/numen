@@ -6,6 +6,7 @@
 import { computed } from 'vue'
 import { PluginDetail as PluginDetailView } from '@numen/plugin-manager'
 import type { PluginInfo } from '@/entities/settings'
+import { getPluginPictureRoot } from '@/entities/plugin'
 import type { JsonValue } from '@/shared/api/json'
 import { usePluginDetail, usePluginSwitch } from '../../model/usePluginDetail'
 import {
@@ -59,6 +60,10 @@ const slotsLayout = computed<JsonValue | undefined>((held) =>
   keepEqual(held, slotsKey.value === undefined ? undefined : fields.getValue(slotsKey.value)),
 )
 const hasSlots = computed(() => slotsKey.value !== undefined && slotGroups.value.length > 0)
+const readme = computed(() => ({
+  text: readmeText.value,
+  fileRoot: getPluginPictureRoot(props.plugin.id),
+}))
 const contributedTabs = computed(() =>
   (props.plugin.settingsTabs ?? []).map((one) => ({ id: one.id, title: one.title })),
 )
@@ -95,7 +100,7 @@ function onRunAction(key: string): void {
     :plugin="managed"
     :is-enabled="isEnabled"
     :is-pending="isPending"
-    :readme="readmeText"
+    :readme="readme"
     :data-file-count="fileCount"
     :problem="deleteProblem"
     :can-install="false"
