@@ -210,7 +210,7 @@ const openSearchSettings = async (tab: Tab) => {
   await nextTick()
 }
 
-const getTileNames = (tab: Tab) =>
+const getRowNames = (tab: Tab) =>
   tab
     .get('.plugins-page')
     .findAll('button')
@@ -226,19 +226,21 @@ const goBack = async (tab: Tab) => {
   await nextTick()
 }
 
+const PAGE_NAMES = ['System', 'Appearance', 'Editor', 'Search', 'Connections', 'Identity and licenses']
+
 const isPluginPage = (tab: Tab) => tab.find('[role="tablist"]').exists()
 
-const isList = (tab: Tab) => tab.find('button[aria-label="System"]').exists()
+const isList = (tab: Tab) => tab.find('.plugins-page').exists()
 
 describe('the settings tab', () => {
-  it('draws the System tile at the top of the list', () => {
+  it('draws the System row at the top of the list', () => {
     const { tab } = createTab()
     const system = tab.get('button[aria-label="System"]')
-    expect(getTileNames(tab)[0]).toBe(words.systemSettings)
+    expect(getRowNames(tab)[0]).toBe(words.systemSettings)
     expect(system.text()).toContain(words.systemSettingsDetail)
   })
 
-  it('draws the Appearance, Editor, Search, Connections and Identity and licenses tiles after System and the plugin rows below them', () => {
+  it('draws the Appearance, Editor, Search, Connections and Identity and licenses rows after System and the plugin rows below them', () => {
     const samplePlugin: PluginInfo = {
       id: 'test.transcription',
       name: 'Transcription Plugin',
@@ -251,7 +253,7 @@ describe('the settings tab', () => {
       settings: [],
     }
     const { tab } = createTab({}, [samplePlugin])
-    expect(getTileNames(tab)).toStrictEqual([
+    expect(getRowNames(tab)).toStrictEqual([
       'System',
       'Appearance',
       'Editor',
@@ -296,7 +298,7 @@ describe('the settings tab', () => {
     ])
   })
 
-  it('opens the Editor page from its tile with the editor settings and nothing else', async () => {
+  it('opens the Editor page from its row with the editor settings and nothing else', async () => {
     const { tab } = createTab({}, [], [...SHELL, ...EDITOR])
 
     await openEditorSettings(tab)
@@ -308,7 +310,7 @@ describe('the settings tab', () => {
     ])
   })
 
-  it('opens the Search page from its tile with the search settings and nothing else', async () => {
+  it('opens the Search page from its row with the search settings and nothing else', async () => {
     const { tab } = createTab({}, [], [...SHELL, ...EDITOR, ...SEARCH])
 
     await openSearchSettings(tab)
@@ -483,6 +485,31 @@ describe('the settings tab', () => {
     const restoredInput = tab.get('input[type="search"]')
     expect((restoredInput.element as HTMLInputElement).value).toBe('')
   })
+  it('searches the plugins from the field at the right of the heading: a query hides the pages of the application and a cleared one brings them back', async () => {
+    const plugin = (id: string, name: string): PluginInfo => ({
+      id,
+      name,
+      version: '1.0.0',
+      description: `${name} description`,
+      isActive: true,
+      capabilities: [],
+      hasFrontend: false,
+      hasBackend: false,
+      settings: [],
+    })
+    const { tab } = createTab({}, [plugin('test.chat', 'Agent Chat'), plugin('test.tree', 'File Tree')])
+    const field = tab.get('.settings-header__actions input[type="search"]')
+    expect(getRowNames(tab)).toContain('System')
+
+    await field.setValue('tree')
+    await nextTick()
+    expect(getRowNames(tab)).toStrictEqual(['File Tree'])
+
+    await field.setValue('')
+    await nextTick()
+    expect(getRowNames(tab)).toStrictEqual([...PAGE_NAMES, 'Agent Chat', 'File Tree'])
+  })
+
   describe('the page heading', () => {
     const OCR: PluginInfo = {
       id: 'md.example.ocr',
@@ -504,14 +531,15 @@ describe('the settings tab', () => {
         .map((one) => one.text())
     const getCurrent = (tab: Tab) => getPath(tab).get('[aria-current="page"]').text()
 
-    it('shows only Settings on the list, as the title and no link, with no back arrow and no action', () => {
+    it('shows only Settings on the list, as the title and no link, with no back arrow and the plugin search as its action', () => {
       const { tab } = createTab({}, [OCR])
 
       expect(getSegments(tab)).toStrictEqual([])
       expect(getCurrent(tab)).toBe('Settings')
       expect(getHeader(tab).get('h1').text()).toBe('Settings')
       expect(getHeader(tab).find('button[aria-label="Back"]').exists()).toBe(false)
-      expect(getHeader(tab).find('.settings-header__actions').exists()).toBe(false)
+      expect(getHeader(tab).find('.settings-header__actions input[type="search"]').exists()).toBe(true)
+      expect(getHeader(tab).find('nav input').exists()).toBe(false)
     })
 
     it('shows the path of the System, the Appearance and the Editor page and no action', async () => {
