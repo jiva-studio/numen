@@ -4,7 +4,7 @@
  * declare it and what each plugin unlocks, the key input (or masked hint when activated), and the
  * contextual Buy, Activate or Deactivate action.
  */
-import { Button } from '@numen/ui'
+import { Button, IslandCard } from '@numen/ui'
 import type { LicenseInfo } from '@/entities/license'
 import type { Result } from '@numen/result'
 import { useLicenseCard } from '../model/useLicensesPage'
@@ -43,9 +43,8 @@ function onDeactivate(): void {
 </script>
 
 <template>
-  <section class="settings-card license-card" :aria-label="displayTitle">
-    <div class="license-card__header">
-      <h3 class="license-card__title">{{ displayTitle }}</h3>
+  <IslandCard :title="displayTitle" :aria-label="displayTitle">
+    <template #aside>
       <span
         class="settings-badge license-card__badge"
         :class="{
@@ -56,76 +55,78 @@ function onDeactivate(): void {
       >
         {{ statusText }}
       </span>
+    </template>
+
+    <div class="license-card">
+      <ul v-if="contributors.length > 0" class="license-card__contributors">
+        <li
+          v-for="contributor in contributors"
+          :key="contributor.pluginId"
+          class="license-card__contributor"
+        >
+          <span v-if="contributor.pluginName !== ''" class="license-card__plugin">
+            {{ contributor.pluginName }}
+          </span>
+          <span v-if="contributor.description !== ''" class="license-card__description">
+            {{
+              contributor.pluginName !== ''
+                ? ` — ${contributor.description}`
+                : contributor.description
+            }}
+          </span>
+        </li>
+      </ul>
+
+      <div v-if="license.hasKey" class="license-card__controls">
+        <input
+          class="license-card__input license-card__input--readonly"
+          type="text"
+          readonly
+          :value="license.keyHint"
+          :aria-label="words.licenseKeyLabel(displayTitle)"
+        />
+        <Button
+          type="button"
+          variant="outline"
+          class="license-card__button"
+          :disabled="isBusy"
+          @click="onDeactivate"
+        >
+          {{ isBusy ? words.licenseDeactivating : words.licenseDeactivate }}
+        </Button>
+      </div>
+
+      <div v-else class="license-card__controls">
+        <input
+          class="license-card__input"
+          type="text"
+          autocomplete="off"
+          spellcheck="false"
+          :value="draftKey"
+          :disabled="isBusy"
+          :placeholder="words.licenseKeyPlaceholder"
+          :aria-label="words.licenseKeyLabel(displayTitle)"
+          @input="onInputKey"
+          @keydown.enter.prevent="onSubmitActivate"
+        />
+        <Button
+          v-if="hasDraftKey"
+          type="button"
+          variant="solid"
+          class="license-card__button license-card__button--solid"
+          :disabled="isBusy"
+          @click="onSubmitActivate"
+        >
+          {{ isBusy ? words.licenseActivating : words.licenseActivate }}
+        </Button>
+        <LicenseBuyMenu v-else-if="buyOptions.length > 0" :options="buyOptions" />
+      </div>
+
+      <p v-if="problem !== ''" role="alert" class="license-card__problem">
+        {{ problem }}
+      </p>
     </div>
-
-    <ul v-if="contributors.length > 0" class="license-card__contributors">
-      <li
-        v-for="contributor in contributors"
-        :key="contributor.pluginId"
-        class="license-card__contributor"
-      >
-        <span v-if="contributor.pluginName !== ''" class="license-card__plugin">
-          {{ contributor.pluginName }}
-        </span>
-        <span v-if="contributor.description !== ''" class="license-card__description">
-          {{
-            contributor.pluginName !== ''
-              ? ` — ${contributor.description}`
-              : contributor.description
-          }}
-        </span>
-      </li>
-    </ul>
-
-    <div v-if="license.hasKey" class="license-card__controls">
-      <input
-        class="license-card__input license-card__input--readonly"
-        type="text"
-        readonly
-        :value="license.keyHint"
-        :aria-label="words.licenseKeyLabel(displayTitle)"
-      />
-      <Button
-        type="button"
-        variant="outline"
-        class="license-card__button"
-        :disabled="isBusy"
-        @click="onDeactivate"
-      >
-        {{ isBusy ? words.licenseDeactivating : words.licenseDeactivate }}
-      </Button>
-    </div>
-
-    <div v-else class="license-card__controls">
-      <input
-        class="license-card__input"
-        type="text"
-        autocomplete="off"
-        spellcheck="false"
-        :value="draftKey"
-        :disabled="isBusy"
-        :placeholder="words.licenseKeyPlaceholder"
-        :aria-label="words.licenseKeyLabel(displayTitle)"
-        @input="onInputKey"
-        @keydown.enter.prevent="onSubmitActivate"
-      />
-      <Button
-        v-if="hasDraftKey"
-        type="button"
-        variant="solid"
-        class="license-card__button license-card__button--solid"
-        :disabled="isBusy"
-        @click="onSubmitActivate"
-      >
-        {{ isBusy ? words.licenseActivating : words.licenseActivate }}
-      </Button>
-      <LicenseBuyMenu v-else-if="buyOptions.length > 0" :options="buyOptions" />
-    </div>
-
-    <p v-if="problem !== ''" role="alert" class="license-card__problem">
-      {{ problem }}
-    </p>
-  </section>
+  </IslandCard>
 </template>
 
 <style scoped>
@@ -133,25 +134,7 @@ function onDeactivate(): void {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-  padding: var(--settings-card-pad);
-}
-
-.license-card__header {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.license-card__title {
-  margin: 0;
-  font-size: var(--numen-text-2);
-  font-weight: 600;
-  color: var(--numen-ink);
-}
-
-.license-card__badge {
-  margin-inline-start: auto;
+  padding-block: var(--settings-row-pad);
 }
 
 .license-card__badge--active {
