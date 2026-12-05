@@ -131,6 +131,12 @@ export default [
       'max-lines': ['error', { max: 350, skipBlankLines: true, skipComments: true }],
       'max-depth': ['error', 3],
       'max-params': ['error', 4],
+      'max-lines-per-function': [
+        'error',
+        { max: 80, skipBlankLines: true, skipComments: true, IIFEs: true },
+      ],
+      'max-statements': ['error', 50],
+      'no-nested-ternary': 'error',
       'no-console': 'error',
       'no-undef': 'off',
       'vue/multi-word-component-names': 'off',
@@ -350,6 +356,8 @@ export default [
       'max-depth': 'off',
       complexity: 'off',
       'max-params': 'off',
+      'max-lines-per-function': 'off',
+      'max-statements': 'off',
     },
   },
   // Configuration scripts are outside the TypeScript project.
