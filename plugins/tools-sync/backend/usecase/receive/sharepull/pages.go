@@ -75,8 +75,7 @@ func (r pageRun) execute(ctx context.Context) error {
 func (r pageRun) applyPage(ctx context.Context, page note.SharePage) (bool, error) {
 	for _, change := range page.Changes {
 		err := r.applier.Apply(ctx, change)
-		var limited domainshare.RateLimitedError
-		if errors.As(err, &limited) {
+		if errors.Is(err, domainshare.ErrRateLimited) {
 			return true, nil
 		}
 		if err != nil {

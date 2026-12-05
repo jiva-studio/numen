@@ -13,8 +13,7 @@ import (
 func (a *Applier) download(ctx context.Context, stored *note.StoredRevision, meta note.Meta, stat domain.FileStat, isAbsent bool) error {
 	rev := stored.Revision
 	plain, err := a.fetch(ctx, rev, meta)
-	var limited share.RateLimitedError
-	if errors.As(err, &limited) {
+	if errors.Is(err, share.ErrRateLimited) {
 		a.progress.Hold(stored.Seq)
 		return err
 	}
