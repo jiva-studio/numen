@@ -92,8 +92,6 @@ function onChoose(): void {
 .device-row__fingerprint {
   flex: 0 1 auto;
   min-inline-size: 8rem;
-  font-size: var(--numen-text-2);
-  color: var(--numen-ink);
-  letter-spacing: 0.02em;
+  color: var(--numen-hushed);
 }
 </style>
