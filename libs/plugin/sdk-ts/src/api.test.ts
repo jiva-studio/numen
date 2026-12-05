@@ -55,7 +55,7 @@ describe('createApi', () => {
     }
     const busy = () => Response.json({ code: 'unavailable', message: 'busy' }, { status: 503 })
 
-    it('is asked again a second later and returns the response', async () => {
+    it('retries after a second and returns the response', async () => {
       vi.useFakeTimers()
       const answers = createAnswers([busy, () => Response.json({ text: 'ab' })])
       const api = createApi('s', { origin: 'http://host', fetch: answers.fetch })
@@ -97,7 +97,7 @@ describe('createApi', () => {
       })
     })
 
-    it('is not asked again after another failure', async () => {
+    it('does not retry after another failure', async () => {
       const answers = createAnswers([
         () => Response.json({ code: 'not_found', message: 'no such text' }, { status: 404 }),
       ])
@@ -110,7 +110,7 @@ describe('createApi', () => {
       expect(answers.getAsked()).toBe(1)
     })
 
-    it('is not asked again once the caller aborted', async () => {
+    it('does not retry once the caller aborted', async () => {
       const abort = new AbortController()
       let asked = 0
       const api = createApi('s', {
