@@ -23,7 +23,13 @@ let mounted: { unmount: () => void } | null = null
 
 const mountSelect = (props: Partial<SelectProps> = {}) => {
   const control = mount(Select, {
-    props: { choices: CHOICES, modelValue: 'small', ...props },
+    props: {
+      choices: CHOICES,
+      modelValue: 'small',
+      emptyText: 'Nothing to choose',
+      customNote: 'Use custom value',
+      ...props,
+    },
     attachTo: document.body,
   })
   mounted = control
@@ -199,6 +205,15 @@ describe('how wide the choices are drawn', () => {
     await openSelect(control)
 
     expect(control.findComponent(Menu).props('asking')).toBe(288)
+  })
+
+  it('stand a few pixels under the line asking for them, not against it', async () => {
+    const control = mountSelect()
+    line(control).element.getBoundingClientRect = () =>
+      ({ left: 10, bottom: 32, width: 288 }) as DOMRect
+    await openSelect(control)
+
+    expect(control.findComponent(Menu).props('at')).toStrictEqual({ x: 10, y: 36 })
   })
 })
 

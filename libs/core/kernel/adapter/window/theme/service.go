@@ -11,8 +11,9 @@ import (
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
 	themedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/theme"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/convert"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/watchstream"
 	themeusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/theme"
 )
 
@@ -78,7 +79,7 @@ func (s *Service) ReadTheme(
 ) (*connect.Response[v1.ReadThemeResponse], error) {
 	text, err := s.readTheme.Execute(req.Msg.GetName())
 	if err != nil {
-		return nil, wire.NewInternalError(err)
+		return nil, rpcerror.NewInternalError(err)
 	}
 	return connect.NewResponse(&v1.ReadThemeResponse{Css: text}), nil
 }
@@ -119,7 +120,7 @@ func (s *Service) WatchThemes(
 	_ *connect.Request[v1.WatchThemesRequest],
 	stream *connect.ServerStream[v1.WatchThemesResponse],
 ) error {
-	err := wire.RunWatch(ctx, stream, s.keepalive, nil, func(ctx context.Context, send func(*v1.WatchThemesResponse) error) error {
+	err := watchstream.RunWatch(ctx, stream, s.keepalive, nil, func(ctx context.Context, send func(*v1.WatchThemesResponse) error) error {
 		return s.watchThemes.Execute(ctx, func(names []string) error {
 			return send(&v1.WatchThemesResponse{Names: names})
 		})

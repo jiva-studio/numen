@@ -29,10 +29,12 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/folders"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/hoststore"
 	serveradapter "github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/server"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/vaultnames"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/writegate"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog/cataloglog"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/commit"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/deletions"
@@ -302,7 +304,7 @@ func (c *Computer) getDeletions() groups.Deletions {
 func (c *Computer) getUploads(revisions ports.RevisionHistory) groups.Uploads {
 	return groups.Uploads{
 		Uploader: c.Cloud, Encoder: blobseal.Cipher{}, Uploads: cloud.NewUploader(c.Cloud.BlobAPI, c.Clock.Now), Entries: c.State, Digests: digest.Sha256{},
-		Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Identity: c.Account, Crypto: c.Account, Host: c.Host, Random: rand.Reader, Clock: c.Clock,
+		Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Identity: c.Account, Crypto: c.Account, Metas: syncformat.New(), Host: c.Host, Random: rand.Reader, Clock: c.Clock,
 	}
 }
 
@@ -329,7 +331,7 @@ func (c *Computer) PullDeps() groups.Pulls {
 	return groups.Pulls{
 		Revisions: cloud.NewRevisions(c.Cloud), Format: cloud.RevisionFormat{}, Crypto: c.Account, Host: c.Host, State: c.State,
 		Unrestored: c.State, Guard: c.getDeletions().NewGuard(), Clock: c.Clock, Health: c.NewHealth(), LazyHeavy: c.LazyHeavy,
-		Retries: c.retries, Blobs: cloud.NewBlobs(c.Cloud.BlobAPI), Opener: blobseal.Cipher{}, Downloads: c.getDownloadFile(),
+		Retries: c.retries, Blobs: cloud.NewBlobs(c.Cloud.BlobAPI), Openers: ports.Openers{Blobs: blobseal.Cipher{}, Metas: syncformat.New()}, Downloads: c.getDownloadFile(),
 		Conflicts: resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: c.Host}),
 	}
 }
@@ -342,25 +344,26 @@ func (c *Computer) SyncDeps() assembly.Deps {
 	catalogSide, shares, revisions := cloud.NewCatalog(c.Cloud, c.Cloud), cloud.NewShares(c.Cloud, c.Cloud), cloud.NewRevisions(c.Cloud)
 	return assembly.Deps{
 		Catalogs: groups.Catalogs{
-			Access: catalogSide, Format: cloud.CatalogFormat{}, Chain: c.Cloud, Crypto: c.Account, Identity: c.Account, Host: c.Host, Links: c.State, Journals: c.State,
-			Cloud: catalogSide, Challenges: c.Sessions, Forget: c.State, Health: c.NewHealth(), Random: rand.Reader, Locker: c.State, Vaults: c.Vaults,
+			Log:  cataloglog.Deps{Catalog: catalogSide, Format: cloud.CatalogFormat{}, Bodies: syncformat.NewCatalogBodies(), Chain: c.Cloud, Crypto: c.Account, Identity: c.Account, Journals: c.State},
+			Host: c.Host, Links: c.State, Cloud: catalogSide, Challenges: c.Sessions, Forget: c.State, Health: c.NewHealth(), Random: rand.Reader, Locker: c.State, Vaults: c.Vaults,
 		},
 		VaultList: groups.VaultList{
 			Host: c.Host, State: c.State, Statuses: c.State, Crypto: c.Account, Locker: c.State, Cloud: catalogSide, Identity: c.Account, Chain: c.Cloud,
 		},
 		Keys: groups.Keys{
-			Catalog: catalogSide, CatalogFormat: cloud.CatalogFormat{}, Chain: c.Cloud, Crypto: c.Account, Identity: c.Account, Host: c.Host, Links: c.State,
-			Random: rand.Reader, Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Shares: shares, ShareFormat: cloud.ShareFormat{},
+			Catalog: catalogSide, CatalogFormat: cloud.CatalogFormat{}, Bodies: syncformat.NewCatalogBodies(), Chain: c.Cloud, Crypto: c.Account, Identity: c.Account, Host: c.Host,
+			Links: c.State, Random: rand.Reader, Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Metas: syncformat.New(), Shares: shares, ShareFormat: cloud.ShareFormat{},
 		},
 		Shares: c.ShareSources(),
 		ReceivedShares: groups.ReceivedShares{
-			Shares: shares, ShareFormat: cloud.ShareFormat{}, RevisionFormat: cloud.RevisionFormat{}, Opener: blobseal.Cipher{}, Crypto: c.Account, Box: c.Account,
+			Shares: shares, ShareFormat: cloud.ShareFormat{}, RevisionFormat: cloud.RevisionFormat{},
+			Openers: ports.ShareOpeners{Files: ports.Openers{Blobs: blobseal.Cipher{}, Metas: syncformat.New()}, Logs: syncformat.New()}, Crypto: c.Account, Box: c.Account,
 			Identity: c.Account, Host: c.Host, Notes: c.Notes, State: c.State, Statuses: c.State, Vaults: c.Vaults, Folders: c.Folders, Clock: c.Clock, Locker: c.State,
 		},
 		Subscription: groups.Subscription{Subscriptions: c.getSubscriptions(), Shop: c.Cloud, Identity: c.Account, Health: c.NewHealth()},
 		Recovery: groups.Recovery{
 			Epochs: c.Cloud, Mirror: c.State, Catalog: catalogSide, CatalogFormat: cloud.CatalogFormat{}, BlobLocations: cloud.NewBlobs(c.Cloud.BlobAPI),
-			Unrestored: c.State, Chain: c.Cloud, Identity: c.Account, Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Crypto: c.Account, Host: c.Host,
+			Unrestored: c.State, Chain: c.Cloud, Identity: c.Account, Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Metas: syncformat.New(), Crypto: c.Account, Host: c.Host,
 			State: c.State, Clock: c.Clock,
 		},
 	}
@@ -473,9 +476,9 @@ func (c *Computer) ShareSources() groups.Shares {
 	return groups.Shares{
 		Read: readshares.Deps{
 			Shares: cloud.NewShares(c.Cloud, c.Cloud), OwnedShares: c.State, ShareFormat: cloud.ShareFormat{}, Crypto: c.Account, Identity: c.Account, Links: c.State,
-			States: c.State, Random: rand.Reader,
+			States: c.State, Positions: syncformat.New(), Codec: syncformat.New(), Random: rand.Reader,
 		},
-		ReaderChains: cloud.NewReaderChains(c.Cloud), Revisions: cloud.NewRevisions(c.Cloud), RevisionFormat: cloud.RevisionFormat{}, Chain: c.Cloud,
+		ReaderChains: cloud.NewReaderChains(c.Cloud), Revisions: cloud.NewRevisions(c.Cloud), RevisionFormat: cloud.RevisionFormat{}, Metas: syncformat.New(), Entries: syncformat.New(), Chain: c.Cloud,
 		Health: c.NewHealth(), Clock: c.Clock,
 	}
 }

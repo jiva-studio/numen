@@ -21,6 +21,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore/localfiles"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore/resend"
@@ -488,7 +489,7 @@ func newRestoreFixture(t *testing.T) *restoreFixture {
 
 func (f *restoreFixture) deps() VaultDeps {
 	return VaultDeps{
-		Heads:      serverheads.NewReader(serverheads.Deps{Identity: f.identity, Chain: f.chain, Revisions: f.revisions, RevisionFormat: f.format}),
+		Heads:      serverheads.NewReader(serverheads.Deps{Identity: f.identity, Chain: f.chain, Revisions: f.revisions, RevisionFormat: f.format, Metas: syncformat.New()}),
 		Files:      localfiles.NewReader(f.host),
 		Send:       resend.NewSender(resend.Deps{Commit: f.commit, Remove: f.remove, Records: f.state, Clock: f.clock}),
 		Epochs:     f.epochs,
@@ -506,7 +507,7 @@ func (f *restoreFixture) newSignedRevision(t *testing.T, key [32]byte, epoch uin
 	var encMeta []byte
 	if !deleted {
 		var err error
-		encMeta, err = note.SealMeta(bytes.NewReader(bytes.Repeat([]byte{0x55}, 64)), key, f.remoteID, fileID, note.Meta{
+		encMeta, err = syncformat.New().SealVaultMeta(bytes.NewReader(bytes.Repeat([]byte{0x55}, 64)), key, f.remoteID, fileID, note.Meta{
 			Path: path,
 			Hash: hash,
 			Key:  bytes.Repeat([]byte{0x33}, 32),

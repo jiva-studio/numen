@@ -3,10 +3,10 @@
  * through the calls that make and use them.
  */
 import { shallowRef } from 'vue'
-import { createRequestGuard } from '@numen/ui'
 import { ReportedError, type Result } from '@numen/result'
 import { formatError } from '@/shared/api/errors'
 import type { MessageWriter } from '@/shared/model/notices/messages'
+import { createRemoteCalls } from '@/shared/model/remote/createRemoteCalls'
 import { type IdentityApi, RestoreChainOutdatedError } from '../api/identity'
 import type { IdentityFailure, IdentityInfo, KitProof } from '../lib/types'
 import { IDENTITY_WORDS } from '../words'
@@ -64,20 +64,6 @@ const attempt = async <T>(call: () => Promise<T>): Promise<Result<T, string>> =>
   }
 }
 
-const settle = async <T>(
-  call: () => Promise<Result<T, IdentityFailure>>,
-  proves: 'words' | 'sheets',
-): Promise<Result<T, string>> => {
-  try {
-    const answer = await call()
-    return answer.ok
-      ? answer
-      : { ok: false, error: IDENTITY_WORDS.describeFailure(answer.error, proves) }
-  } catch (caughtError) {
-    return { ok: false, error: formatError(caughtError) }
-  }
-}
-
 /** Makes a call once more after the person answered the question that its refusal raised. */
 export type RetryAfterAsking = <T>(
   call: () => Promise<Result<T, string>>,
@@ -91,23 +77,22 @@ export function createIdentityStore(
   retryAfterAsking: RetryAfterAsking = retryNever,
 ) {
   const identity = shallowRef<IdentityInfo | undefined>(undefined)
-  const guard = createRequestGuard()
+  const remote = createRemoteCalls<IdentityFailure>(IDENTITY_WORDS, notify)
 
-  /**
-   * Reads the identity again. A failed read keeps what the store held; the answer to a read started
-   * before another is dropped.
-   */
+  const settle = <T>(
+    call: () => Promise<Result<T, IdentityFailure>>,
+    proves: 'words' | 'sheets',
+  ): Promise<Result<T, string>> =>
+    remote.run(call, { describe: (failure) => IDENTITY_WORDS.describeFailure(failure, proves) })
+
+  /** Reads the identity again. A failed read keeps what the store held. */
   const load = async (): Promise<void> => {
-    const mine = guard.acquireRequest()
-    try {
-      const found = await api.account.getIdentity()
-      if (!mine.isCurrent) return
-      identity.value = found
-      notify('')
-    } catch (caughtError) {
-      if (!mine.isCurrent) return
-      notify(`${IDENTITY_WORDS.loadFailed} ${formatError(caughtError)}`, 'error')
-    }
+    await remote.load(
+      () => api.account.getIdentity(),
+      (found) => {
+        identity.value = found
+      },
+    )
   }
 
   const generateWords = (): Promise<Result<readonly string[], string>> =>
@@ -116,19 +101,13 @@ export function createIdentityStore(
   const create = (words: readonly string[]): Promise<Result<IdentityInfo, string>> =>
     retryAfterAsking(() => createOnce(words))
 
-  const createOnce = async (words: readonly string[]): Promise<Result<IdentityInfo, string>> => {
-    try {
-      const answer = await api.account.createIdentity(words)
-      if (!answer.ok) {
-        return { ok: false, error: IDENTITY_WORDS.describeFailure(answer.error) }
-      }
-      guard.cancel()
-      identity.value = answer.value
-      return { ok: true, value: answer.value }
-    } catch (caughtError) {
-      return { ok: false, error: formatError(caughtError) }
-    }
-  }
+  const createOnce = (words: readonly string[]): Promise<Result<IdentityInfo, string>> =>
+    remote.run(() => api.account.createIdentity(words), {
+      onValue: (created) => {
+        remote.dropReads()
+        identity.value = created
+      },
+    })
 
   const restore = async (
     proof: KitProof,
@@ -146,7 +125,7 @@ export function createIdentityStore(
     if (!started.ok) return started
     return attempt(async () => {
       const found = await waitForIdentity(api, signal)
-      guard.acquireRequest()
+      remote.dropReads()
       identity.value = found
       return found
     })
@@ -155,7 +134,7 @@ export function createIdentityStore(
   const remove = (): Promise<Result<void, string>> =>
     attempt(async () => {
       await api.account.deleteIdentity()
-      guard.cancel()
+      remote.dropReads()
       identity.value = undefined
     })
 

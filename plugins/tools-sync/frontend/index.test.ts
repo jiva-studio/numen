@@ -11,6 +11,9 @@ interface Server {
   hasIdentity: boolean
 }
 
+const refuseNoIdentity = (): Response =>
+  Response.json({ code: 'requirement_unmet', message: 'No identity' }, { status: 412 })
+
 const stubServer = (server: Server) => {
   const fetchStub = vi.fn((url: string | URL | Request) => {
     const method = String(url).split('/').at(-1)
@@ -21,6 +24,11 @@ const stubServer = (server: Server) => {
         )
       case 'ListVaults':
         return Promise.resolve(Response.json({ vaults: [] }))
+      case 'ListShares':
+      case 'ListReceived':
+        return Promise.resolve(
+          server.hasIdentity ? Response.json({ shares: [] }) : refuseNoIdentity(),
+        )
       case 'GetSubscription':
         return Promise.resolve(
           Response.json({
@@ -171,7 +179,7 @@ describe('the sync plugin frontend', () => {
     await vi.advanceTimersByTimeAsync(30_000)
     await flushPromises()
 
-    expect(wrapper.find('button[aria-label="Choose 100 GB, $10 / month"]').exists()).toBe(true)
+    expect(wrapper.findAll('button').some((one) => one.text() === 'Choose a plan')).toBe(true)
     wrapper.unmount()
   })
 
@@ -182,10 +190,62 @@ describe('the sync plugin frontend', () => {
     await vi.advanceTimersByTimeAsync(0)
     await flushPromises()
 
-    await wrapper.get('button[aria-label="Choose 100 GB, $10 / month"]').trigger('click')
+    await wrapper
+      .findAll('button')
+      .find((one) => one.text() === 'Choose a plan')
+      ?.trigger('click')
+    await flushPromises()
+    Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button'))
+      .find((one) => one.textContent.trim() === 'Subscribe')
+      ?.click()
     await flushPromises()
 
     expect(context.getOpenedAddresses()).toStrictEqual([CHECKOUT_URL])
     wrapper.unmount()
+  })
+})
+
+describe('the Sync tab of the plugin settings on a device with no identity', () => {
+  const mountCard = async (id: string) => {
+    stubServer({ hasIdentity: false })
+    const context = createMockPluginContext({ pluginId: 'md.numen.tools.sync' })
+    const host = createMockHostServices()
+    activate(context, host)
+    const card = context.getRegisteredSettingsViews().find((one) => one.id === id)
+    const wrapper = mount(card?.component as never)
+    await vi.advanceTimersByTimeAsync(0)
+    await flushPromises()
+    return { context, host, wrapper }
+  }
+
+  it.each(['vaults', 'shares'])(
+    'says so in the card %s and opens the page "Identity and licenses" from its button',
+    async (id) => {
+      const { context, host, wrapper } = await mountCard(id)
+
+      expect(wrapper.get('.empty-block__title').text()).toBe(WORDS.noIdentity)
+      const button = wrapper.findAll('button').find((one) => one.text() === 'Create identity')
+      await button?.trigger('click')
+
+      expect(host.ui.commands.getRuns()).toStrictEqual([
+        {
+          command: SETTINGS_OPEN_COMMAND,
+          target: undefined,
+          itemId: undefined,
+          values: { page: 'identity' },
+        },
+      ])
+      wrapper.unmount()
+      context.dispose()
+    },
+  )
+
+  it('offers no button in the card on the page "Identity and licenses"', async () => {
+    const { context, wrapper } = await mountCard('subscription')
+
+    expect(wrapper.text()).toContain(WORDS.noIdentity)
+    expect(wrapper.findAll('button').map((one) => one.text())).not.toContain('Create identity')
+    wrapper.unmount()
+    context.dispose()
   })
 })

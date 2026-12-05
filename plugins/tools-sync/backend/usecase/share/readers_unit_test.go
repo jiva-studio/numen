@@ -10,6 +10,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 )
 
 func addActiveShareFixture(
@@ -44,7 +45,7 @@ func addActiveShareFixture(
 	}
 	for _, reader := range removed {
 		epoch := uint32(len(l.keys))
-		previous, err := domainshare.SealPreviousKey(rand.Reader, keys[epoch], keys[epoch-1], shareID, epoch)
+		previous, err := syncformat.New().SealPreviousKey(rand.Reader, keys[epoch], keys[epoch-1], shareID, epoch)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -80,7 +81,7 @@ func openAppendedOwnerBody(t *testing.T, env *shareEnv, entry *domainshare.LogEn
 	if err != nil {
 		t.Fatalf("open owner body: %v", err)
 	}
-	body, err := domainshare.ParseOwnerBody(plain)
+	body, err := syncformat.New().ParseOwnerBody(plain)
 	if err != nil {
 		t.Fatalf("parse owner body: %v", err)
 	}
@@ -559,7 +560,7 @@ func TestRemoveReader_SuccessRotatesEpochAndSealsRemainingOnly(t *testing.T) {
 	if !domainshare.IsCommittedKey(freshKey, shareID, 2, entry.KeyCommitment) {
 		t.Errorf("KeyCommitment = %x, want the commitment to the new key", entry.KeyCommitment)
 	}
-	openedPrev, err := domainshare.OpenPreviousKey(freshKey, shareID, 2, entry.PrevKeySeal)
+	openedPrev, err := syncformat.New().OpenPreviousKey(freshKey, shareID, 2, entry.PrevKeySeal)
 	if err != nil {
 		t.Fatalf("OpenPreviousKey err = %v", err)
 	}

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -166,5 +167,20 @@ func TestGetDocumentReturnsAnotherStatForAReplacedFile(t *testing.T) {
 	}
 	if *first.Stat == *second.Stat {
 		t.Errorf("GetDocument returned the same stat %+v for two versions of books/book.pdf", *first.Stat)
+	}
+}
+
+func TestGetDocument_AbsentFile_FailsPreconditionNotOnThisDevice(t *testing.T) {
+	vault := hosttest.New("vault")
+	if err := vault.PutAbsentFiles(t.Context(), []host.AbsentFile{{Path: "Books/Guide.pdf", Size: 12, Hash: strings.Repeat("a", 64)}}); err != nil {
+		t.Fatal(err)
+	}
+	documents := newDocumentServer(t, vault)
+
+	_, err := documents.GetDocument(t.Context(), api.GetDocumentRequest{Path: "Books/Guide.pdf"})
+	failure, ok := errors.AsType[*server.APIError](err)
+
+	if !ok || failure.Code != server.CodeFailedPrecondition || failure.Message != "This file is not on this device." {
+		t.Errorf("GetDocument = %v, want failed_precondition saying the file is not on this device", err)
 	}
 }

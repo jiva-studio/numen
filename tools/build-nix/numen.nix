@@ -15,6 +15,7 @@
   libsoup_3,
   libx11,
   pango,
+  pipewire,
   vulkan-loader,
   webkitgtk_6_0,
   assets,
@@ -66,7 +67,12 @@ stdenv.mkDerivation {
     gst-plugins-good
     gst-plugins-bad
     gst-libav
-  ]);
+  ])
+  ++ [
+    # WebKit reads a camera only through the camera portal, with the PipeWire
+    # plugin of GStreamer.
+    pipewire
+  ];
 
   installPhase = ''
     runHook preInstall

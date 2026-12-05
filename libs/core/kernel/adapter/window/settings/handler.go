@@ -13,7 +13,8 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/watchstream"
 	setting "github.com/jiva-studio/numen/libs/core/kernel/usecase/settings"
 )
 
@@ -60,7 +61,7 @@ func (h *Values) GetSettings(
 ) (*connect.Response[v1.GetSettingsResponse], error) {
 	got, err := h.get.Execute()
 	if err != nil {
-		return nil, wire.NewInternalError(err)
+		return nil, rpcerror.NewInternalError(err)
 	}
 	reply := &v1.GetSettingsResponse{
 		SettingsJson: got.Written,
@@ -88,7 +89,7 @@ func (h *Values) WriteSettings(
 		if errors.Is(err, settingsdomain.ErrNotASetting) {
 			return nil, connect.NewError(connect.CodeInvalidArgument, err)
 		}
-		return nil, wire.NewInternalError(err)
+		return nil, rpcerror.NewInternalError(err)
 	}
 	return connect.NewResponse(&v1.WriteSettingsResponse{SettingsJson: applied.Written, Version: applied.Version}), nil
 }
@@ -258,7 +259,7 @@ func (h *Values) WatchSettings(
 ) error {
 	changes, stop := h.watch.Execute()
 	defer stop()
-	return wire.RunWatch(ctx, out, keepalive, nil, func(ctx context.Context, send func(*v1.WatchSettingsResponse) error) error {
+	return watchstream.RunWatch(ctx, out, keepalive, nil, func(ctx context.Context, send func(*v1.WatchSettingsResponse) error) error {
 		return sendSettingChanges(ctx, changes, send)
 	})
 }

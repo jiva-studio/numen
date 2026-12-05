@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * The System, the Appearance or the Editor page: the toolbar and the settings the core declares for
+ * The System, the Appearance or the Editor page: the heading and the settings the core declares for
  * the owner `app` that belong to the page, drawn by the renderer of the plugins, in the islands of
  * the groups the core declares. Appearance holds
  * the `appearance.*` settings and Editor the `editor.*` ones; System holds the rest, the settings of connection rows below them as
@@ -61,7 +61,7 @@ function onBack(): void {
 </script>
 
 <template>
-  <SettingsPage :path="[words.settings, TITLES[props.section]]" @back="onBack" @open="onBack">
+  <SettingsPage :path="[words.settings, TITLES[props.section]]" @open="onBack">
     <div class="system-detail">
       <PluginConnectionSections
         v-if="props.section === 'search'"

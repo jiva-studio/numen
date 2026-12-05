@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/servicebridge"
@@ -110,8 +111,8 @@ func TestACallForABackendThatRequiresTheIdentityIsRefusedAndStartsNoProcess(t *t
 	_, err := host.Management.Activation.EnsureActive(t.Context(), requiringPlugin, getTestHolder())
 
 	var unavailable *plugindomain.UnavailableError
-	if !errors.As(err, &unavailable) || unavailable.Reason != plugindomain.RequirementUnmet {
-		t.Fatalf("error = %v, want an unavailable plugin with the requirement unmet", err)
+	if !errors.As(err, &unavailable) || unavailable.Reason != plugindomain.RequirementUnmet || unavailable.Requirement != "identity" {
+		t.Fatalf("error = %v, want an unavailable plugin with the identity requirement unmet", err)
 	}
 	if host.launcher.launches.Load() != 0 {
 		t.Errorf("launches = %d, want 0", host.launcher.launches.Load())
@@ -155,5 +156,32 @@ func TestAnEventDoesNotStartABackendThatRequiresTheIdentityWhileTheDeviceHasNone
 
 	if err != nil || len(activated) != 0 || host.launcher.launches.Load() != 0 {
 		t.Errorf("activated = %v, error = %v, launches = %d, want nothing started and no error", activated, err, host.launcher.launches.Load())
+	}
+}
+
+func TestABackendThatRequiresTheIdentityCanServeOnlyWhileTheDeviceHasOne(t *testing.T) {
+	host := newRequiringHost(t)
+	execution, _, _ := container.CreatePluginHost(host.Management, host.Supervision)
+
+	if execution.Runtime.Resolver.CanServe(requiringPlugin) {
+		t.Error("the backend can serve with no identity on the device")
+	}
+	host.setPresent(true)
+	if !execution.Runtime.Resolver.CanServe(requiringPlugin) {
+		t.Error("the backend cannot serve with an identity on the device")
+	}
+	host.setPresent(false)
+	if execution.Runtime.Resolver.CanServe(requiringPlugin) {
+		t.Error("the backend can serve once the identity is removed")
+	}
+}
+
+func TestAPluginThatIsNotInstalledCannotServe(t *testing.T) {
+	host := newRequiringHost(t)
+	execution, _, _ := container.CreatePluginHost(host.Management, host.Supervision)
+	host.setPresent(true)
+
+	if execution.Runtime.Resolver.CanServe("org.example.missing") {
+		t.Error("a plugin that is not installed can serve")
 	}
 }

@@ -69,6 +69,9 @@ export function createMessageLog(): MessageLog {
   return { messages, getWriter, dismiss }
 }
 
+/** Takes the message of a writer away. */
+export const clearMessage = (write: MessageWriter): void => write('')
+
 /** Records warning and error messages from the window in the application log. */
 export function createRecordedMessageLog(
   messages: MessageLog,

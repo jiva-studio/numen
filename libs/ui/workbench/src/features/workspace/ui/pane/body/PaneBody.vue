@@ -79,10 +79,8 @@ const getPaneTabPanelName = (pos: number): string => getPanelName(props.pane.id,
       <div v-if="hosts" :ref="createHostRef(tab)" class="pane__host" />
       <slot v-else name="tab" :id="tab" />
     </div>
-    <div v-if="pane.tabs.length === 0" class="pane__silence">
-      <slot name="silence">
-        <p class="pane__nothing text-small text-hushed font-sans">Nothing open</p>
-      </slot>
+    <div v-if="pane.tabs.length === 0 && $slots.silence" class="pane__silence">
+      <slot name="silence" />
     </div>
   </div>
 </template>
@@ -124,14 +122,4 @@ const getPaneTabPanelName = (pos: number): string => getPanelName(props.pane.id,
   block-size: 100%;
 }
 
-.pane__nothing {
-  /* How prominently the text shown in place of a tab is rendered. */
-  --fade: 0.6;
-
-  display: grid;
-  place-items: center;
-  block-size: 100%;
-  margin: 0;
-  opacity: var(--fade);
-}
 </style>

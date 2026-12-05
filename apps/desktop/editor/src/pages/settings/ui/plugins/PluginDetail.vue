@@ -6,8 +6,10 @@
 import { computed } from 'vue'
 import { PluginDetail as PluginDetailView } from '@numen/plugin-manager'
 import type { PluginInfo } from '@/entities/settings'
+import { getPluginPictureRoot } from '@/entities/plugin'
 import type { JsonValue } from '@/shared/api/json'
 import { usePluginDetail, usePluginSwitch } from '../../model/usePluginDetail'
+import { useProcessDetails } from '../../model/useProcessDetails'
 import {
   usePluginFields,
   PluginSettings,
@@ -54,11 +56,20 @@ const {
   deleteData,
 } = usePluginDetail(detailDeps)
 const { isEnabled, isPending, setEnabled, retry } = usePluginSwitch(detailDeps)
+const { details: processDetails } = useProcessDetails(
+  () => props.plugin.id,
+  () => props.manager.processes,
+)
+const hasProcessDetails = computed(() => !!props.plugin.compute && processDetails.value.length > 0)
 const slotsKey = computed(() => props.plugin.settings.find((one) => one.type === 'slots')?.key)
 const slotsLayout = computed<JsonValue | undefined>((held) =>
   keepEqual(held, slotsKey.value === undefined ? undefined : fields.getValue(slotsKey.value)),
 )
 const hasSlots = computed(() => slotsKey.value !== undefined && slotGroups.value.length > 0)
+const readme = computed(() => ({
+  text: readmeText.value,
+  fileRoot: getPluginPictureRoot(props.plugin.id),
+}))
 const contributedTabs = computed(() =>
   (props.plugin.settingsTabs ?? []).map((one) => ({ id: one.id, title: one.title })),
 )
@@ -95,11 +106,11 @@ function onRunAction(key: string): void {
     :plugin="managed"
     :is-enabled="isEnabled"
     :is-pending="isPending"
-    :readme="readmeText"
+    :readme="readme"
     :data-file-count="fileCount"
     :problem="deleteProblem"
     :can-install="false"
-    :has-settings="hasSettings || !!props.plugin.compute"
+    :has-settings="hasSettings || hasProcessDetails"
     :has-slots="hasSlots"
     :contributed-tabs="contributedTabs"
     :health="health"
@@ -111,11 +122,7 @@ function onRunAction(key: string): void {
     @run-action="onRunAction"
   >
     <template #settings>
-      <PluginProcessDetails
-        v-if="props.plugin.compute"
-        :plugin-id="props.plugin.id"
-        :processes="props.manager.processes"
-      />
+      <PluginProcessDetails v-if="hasProcessDetails" :details="processDetails" />
       <PluginSettings
         v-if="hasSettings"
         :settings="props.settings"

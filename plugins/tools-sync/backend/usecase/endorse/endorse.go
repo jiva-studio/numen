@@ -43,11 +43,13 @@ type Deps struct {
 	Identity      ports.Identity
 	Catalog       ports.CatalogAccess
 	CatalogFormat vaultlink.CatalogFormat
+	Bodies        ports.CatalogBodies
 	Chain         ports.Chain
 	Crypto        ports.Crypto
 	Shares        Shares
 	Revisions     ports.RevisionHistory
 	Format        note.RevisionFormat
+	Metas         ports.Metas
 	Random        io.Reader
 }
 
@@ -140,7 +142,7 @@ func (u *Endorse) openBody(ctx context.Context, entry *vaultlink.CatalogEntry) (
 	if err != nil {
 		return vaultlink.CatalogBody{}, fmt.Errorf("open the body of catalog entry %d: %w", entry.Version, err)
 	}
-	return vaultlink.ParseCatalogBody(plain)
+	return u.deps.Bodies.ParseCatalogBody(plain)
 }
 
 func (u *Endorse) signVault(ctx context.Context, target vault, own []byte, revoked [][]byte) error {
@@ -277,11 +279,11 @@ func (u *Endorse) sealMeta(target vault, old *note.Revision) ([]byte, uint32, er
 	if !isKnown || !isNewestKnown {
 		return nil, 0, fmt.Errorf("%w: epoch %d or %d", errNoKey, old.Epoch, newest)
 	}
-	meta, err := note.OpenMeta(key, old.VaultID, old.FileID, old.EncryptedMeta)
+	meta, err := u.deps.Metas.OpenVaultMeta(key, old.VaultID, old.FileID, old.EncryptedMeta)
 	if err != nil {
 		return nil, 0, fmt.Errorf("open the metadata of a head: %w", err)
 	}
-	sealed, err := note.SealMeta(u.deps.Random, newestKey, old.VaultID, old.FileID, meta)
+	sealed, err := u.deps.Metas.SealVaultMeta(u.deps.Random, newestKey, old.VaultID, old.FileID, meta)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -300,11 +302,11 @@ func (u *Endorse) sealSharedMeta(root domainshare.Root, old *note.Revision) ([]b
 	if !isKnown || !isCurrentKnown {
 		return nil, 0, fmt.Errorf("%w: epoch %d or %d of a share", errNoKey, old.Epoch, root.Epoch)
 	}
-	meta, err := domainshare.OpenMeta[note.Meta](key, root.ID, old.FileID, old.Epoch, old.EncryptedMeta)
+	meta, err := u.deps.Metas.OpenShareMeta(key, root.ID, old.FileID, old.Epoch, old.EncryptedMeta)
 	if err != nil {
 		return nil, 0, fmt.Errorf("open the metadata of a head of a share: %w", err)
 	}
-	sealed, err := domainshare.SealMeta(u.deps.Random, current, root.ID, old.FileID, root.Epoch, meta)
+	sealed, err := u.deps.Metas.SealShareMeta(u.deps.Random, current, root.ID, old.FileID, root.Epoch, meta)
 	if err != nil {
 		return nil, 0, err
 	}

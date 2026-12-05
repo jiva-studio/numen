@@ -11,7 +11,7 @@ import (
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
 	windowdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/window"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -28,7 +28,7 @@ func (h *Folders) ListFiles(
 	}
 	listing, err := h.listFolder.Execute(ctx, showing, r.Msg.GetPath())
 	if err != nil {
-		return nil, wire.NewListError(err)
+		return nil, rpcerror.NewListError(err)
 	}
 
 	out := &v1.ListFilesResponse{Entries: make([]*v1.Entry, 0, len(listing.Entries))}
@@ -64,13 +64,13 @@ func (h *Folders) ListFileKinds(
 	if showing.ID == "" {
 		return connect.NewResponse(&v1.ListFileKindsResponse{}), nil
 	}
-	paths, err := wire.GetDistinctPaths(r.Msg.GetPaths())
+	paths, err := rpcerror.GetDistinctPaths(r.Msg.GetPaths())
 	if err != nil {
 		return nil, err
 	}
 	listing, err := h.listKinds.Execute(ctx, showing, paths)
 	if err != nil {
-		return nil, wire.NewInternalError(err)
+		return nil, rpcerror.NewInternalError(err)
 	}
 	out := &v1.ListFileKindsResponse{Kinds: make([]*v1.FileKind, 0, len(listing.Entries))}
 	for _, one := range listing.Entries {
@@ -105,9 +105,9 @@ func (h *Folders) CreateFolder(
 		if errors.Is(err, windowdomain.ErrClosing) {
 			return nil, connect.NewError(connect.CodeUnavailable, errClosing)
 		}
-		reason, ok := wire.GetErrorCode(err)
+		reason, ok := rpcerror.GetErrorCode(err)
 		if !ok {
-			return nil, wire.NewInternalError(err)
+			return nil, rpcerror.NewInternalError(err)
 		}
 		out.Error = reason
 	}
@@ -132,12 +132,12 @@ func (h *Changes) MoveFile(
 		out.MoveResult = newMoveResult(moved)
 	}
 	if err != nil {
-		reason, ok := wire.GetErrorCode(err)
+		reason, ok := rpcerror.GetErrorCode(err)
 		switch {
 		case ok:
 			out.Error = reason
 		case !moved.IsMoved:
-			return nil, wire.NewInternalError(err)
+			return nil, rpcerror.NewInternalError(err)
 		}
 		// The file is where it was sent, so where it went and which links were
 		// repaired is the answer, whatever came apart after it landed.
@@ -166,9 +166,9 @@ func (h *Changes) RemoveFile(
 		return nil, connect.NewError(connect.CodeUnavailable, errClosing)
 	}
 	if err != nil {
-		reason, ok := wire.GetErrorCode(err)
+		reason, ok := rpcerror.GetErrorCode(err)
 		if !ok {
-			return nil, wire.NewInternalError(err)
+			return nil, rpcerror.NewInternalError(err)
 		}
 		return connect.NewResponse(&v1.RemoveFileResponse{Error: reason}), nil
 	}
@@ -196,7 +196,7 @@ func (h *Changes) EmptyTrash(
 		return nil, connect.NewError(connect.CodeUnavailable, errClosing)
 	}
 	if err != nil {
-		return nil, wire.NewInternalError(err)
+		return nil, rpcerror.NewInternalError(err)
 	}
 	h.tree.PublishChange(note.TrashDir)
 	return connect.NewResponse(&v1.EmptyTrashResponse{FailedPaths: undeleted}), nil

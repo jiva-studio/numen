@@ -1,5 +1,5 @@
-import { formatFingerprint, getBytesQuery, UNAVAILABLE } from '@numen/plugin-sdk'
-import type { Api } from '@numen/plugin-sdk'
+import { formatFingerprint, getBytesQuery, ReportedError, UNAVAILABLE } from '@numen/plugin-sdk'
+import type { Api, ApiError } from '@numen/plugin-sdk'
 import type { Documents, PageHighlight, Rect, TextRange } from '../types'
 import type {
   DocumentPlace,
@@ -22,6 +22,12 @@ const MAX_BUSY_RETRIES = 3
 
 const BUSY_RETRY_DELAY_MS = 1000
 
+/** The code of a method that refused the request in the state of the file or the vault; its message is a sentence for the person. */
+const FAILED_PRECONDITION = 'failed_precondition'
+
+const createFailure = (error: ApiError): Error =>
+  error.code === FAILED_PRECONDITION ? new ReportedError(error.message) : new Error(error.message)
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const callWhileBusy = async <Req, Res>(api: Api, method: string, request: Req): Promise<Res> => {
@@ -29,7 +35,7 @@ const callWhileBusy = async <Req, Res>(api: Api, method: string, request: Req): 
     const result = await api.call<Req, Res>(method, request)
     if (result.ok) return result.value
     if (result.error.code !== UNAVAILABLE || attempt >= MAX_BUSY_RETRIES) {
-      throw new Error(result.error.message)
+      throw createFailure(result.error)
     }
     await sleep(BUSY_RETRY_DELAY_MS)
   }

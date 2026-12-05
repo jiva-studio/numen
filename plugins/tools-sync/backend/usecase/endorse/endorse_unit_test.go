@@ -14,6 +14,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 )
 
 func computeTestSig(key, message []byte) []byte {
@@ -152,7 +153,7 @@ func newEndorseEnv() *endorseEnv {
 	shares := &stubShares{}
 	revs := &stubRevisions{}
 	format := &stubFormat{}
-	deps := Deps{Identity: id, Shares: shares, Revisions: revs, Format: format, Random: rand.Reader}
+	deps := Deps{Identity: id, Bodies: syncformat.NewCatalogBodies(), Shares: shares, Revisions: revs, Format: format, Metas: syncformat.New(), Random: rand.Reader}
 	target := vault{remote: remote, keys: []vaultlink.VaultKey{{Epoch: 3, Key: bytes.Repeat([]byte{0x03}, 32)}}, roots: nil}
 
 	return &endorseEnv{
@@ -292,7 +293,7 @@ func TestEndorse_SealMetaUsesTheNewestKeyForAVaultFile(t *testing.T) {
 	env := newEndorseEnv()
 	older, newer := [32]byte(bytes.Repeat([]byte{0x01}, 32)), [32]byte(bytes.Repeat([]byte{0x02}, 32))
 	env.target.keys = []vaultlink.VaultKey{{Epoch: 0, Key: older[:]}, {Epoch: 4, Key: newer[:]}}
-	sealed, err := note.SealMeta(rand.Reader, older, env.remote, []byte("list"), newMeta("Shopping list.md"))
+	sealed, err := syncformat.New().SealVaultMeta(rand.Reader, older, env.remote, []byte("list"), newMeta("Shopping list.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -302,7 +303,7 @@ func TestEndorse_SealMetaUsesTheNewestKeyForAVaultFile(t *testing.T) {
 	if err != nil || epoch != 4 {
 		t.Fatalf("sealMeta = epoch %d, %v, want epoch 4", epoch, err)
 	}
-	opened, err := note.OpenMeta(newer, env.remote, []byte("list"), meta)
+	opened, err := syncformat.New().OpenVaultMeta(newer, env.remote, []byte("list"), meta)
 	if err != nil || opened.Path != "Shopping list.md" {
 		t.Fatalf("the new metadata opens to %+v, %v, want the metadata of the head", opened, err)
 	}
@@ -348,7 +349,7 @@ func TestEndorse_SealMetaUsesTheCurrentShareKeyForAShareFile(t *testing.T) {
 	older, current := [32]byte(bytes.Repeat([]byte{0x01}, 32)), [32]byte(bytes.Repeat([]byte{0x02}, 32))
 	root := domainshare.Root{ID: shareID, Epoch: 2, Keys: domainshare.Keys{{Epoch: 1, Key: older[:]}, {Epoch: 2, Key: current[:]}}}
 	env.target.roots = map[string]domainshare.Root{string(shareID): root}
-	sealed, err := domainshare.SealMeta(rand.Reader, older, shareID, []byte("soup"), 1, newMeta("Soup.md"))
+	sealed, err := syncformat.New().SealShareMeta(rand.Reader, older, shareID, []byte("soup"), 1, newMeta("Soup.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -358,7 +359,7 @@ func TestEndorse_SealMetaUsesTheCurrentShareKeyForAShareFile(t *testing.T) {
 	if err != nil || epoch != 2 {
 		t.Fatalf("sealMeta = epoch %d, %v, want epoch 2", epoch, err)
 	}
-	opened, err := domainshare.OpenMeta[note.Meta](current, shareID, []byte("soup"), 2, meta)
+	opened, err := syncformat.New().OpenShareMeta(current, shareID, []byte("soup"), 2, meta)
 	if err != nil || opened.Path != "Soup.md" {
 		t.Fatalf("the new metadata opens to %+v, %v, want the metadata of the head", opened, err)
 	}

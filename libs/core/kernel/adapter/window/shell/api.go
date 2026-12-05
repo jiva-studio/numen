@@ -12,7 +12,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/ensureindexed"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/windowlifecycle"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/run"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault/registry"
@@ -24,7 +24,7 @@ type API struct {
 	Ensure          *ensureindexed.Ensure
 	Runs            *ensureindexed.Runs
 	Themes          numenv1connect.ThemeServiceHandler
-	Window          *wire.Window
+	Window          *windowlifecycle.Window
 	Frontends       FrontendPlugins
 	PluginServices  PluginServices
 	ConnectionCalls numenv1connect.ConnectionCallServiceHandler
@@ -42,6 +42,6 @@ type PluginServices interface {
 }
 
 // NewWindow is the window named, over the list a build keeps of what it is doing.
-func NewWindow(name string, tasks *run.Tasks) *wire.Window {
-	return &wire.Window{Name: name, Tasks: tasks}
+func NewWindow(name string, tasks *run.Tasks) *windowlifecycle.Window {
+	return &windowlifecycle.Window{Name: name, Tasks: tasks}
 }

@@ -13,7 +13,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/windowlifecycle"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
@@ -500,7 +500,7 @@ func TestImports_ExistingNameKeepsFileAndReportsTask(t *testing.T) {
 		t.Errorf("the note that was there is now %q", target)
 	}
 
-	answer, err := rendered.WatchTasks(t.Context(), connect.NewRequest(&v1.WatchTasksRequest{WindowId: wire.Editor}))
+	answer, err := rendered.WatchTasks(t.Context(), connect.NewRequest(&v1.WatchTasksRequest{WindowId: windowlifecycle.Editor}))
 	if err != nil {
 		t.Fatal(err)
 	}

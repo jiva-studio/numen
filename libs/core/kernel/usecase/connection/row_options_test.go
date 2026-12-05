@@ -13,7 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection/modelcalltest"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/modelcalls/modelcalltest"
 )
 
 const (

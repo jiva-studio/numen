@@ -178,6 +178,17 @@ describe('a command over the window', () => {
     expect(one.actions).toStrictEqual(['openSettings org.example.atlas source'])
   })
 
+  it('opens the settings at the page "Identity and licenses" its value page names', async () => {
+    const one = window()
+
+    await carry(
+      { ...createInvocation('app:settings.open', front()), values: { page: 'identity' } },
+      one.on,
+    )
+
+    expect(one.actions).toStrictEqual(['openSettings identity'])
+  })
+
   it('passes the field back to the search', async () => {
     const one = window()
 

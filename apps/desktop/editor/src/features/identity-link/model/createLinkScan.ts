@@ -1,44 +1,21 @@
 import { ref } from 'vue'
 import { runInBackground } from '@numen/ui'
 
-/** How long the check of the camera may take before the dialog shows the field to paste the link into. */
-const CAMERA_CHECK_MS = 2000
-
-interface CameraCheck {
-  found: Promise<boolean>
-  cancel: () => void
-}
-
-function findCameraInTime(findCamera: () => Promise<boolean>): CameraCheck {
-  let cancel = (): void => undefined
-  const found = new Promise<boolean>((resolve) => {
-    const timer = setTimeout(() => resolve(false), CAMERA_CHECK_MS)
-    const settle = (isFound: boolean): void => {
-      clearTimeout(timer)
-      resolve(isFound)
-    }
-    cancel = () => settle(false)
-    findCamera().then(settle, () => settle(false))
-  })
-  return { found, cancel: () => cancel() }
-}
-
 /**
- * Whether the scan form reads the camera, or, without a working camera, the field to paste the link into.
- * A restart opens the camera again: the scanner stops after the first code it reads.
+ * Whether the scan form checks the camera, reads it, says that the machine has none, or shows the field to paste
+ * the link into. The field shows only when the person asks for it. The check waits as long as the system takes,
+ * since the system may ask the person to allow the camera first. A restart opens the camera again: the scanner
+ * stops after the first code it reads.
  */
 export function createLinkScan(findCamera: () => Promise<boolean>) {
-  const phase = ref<'checking' | 'camera' | 'paste'>('checking')
+  const phase = ref<'checking' | 'camera' | 'missing' | 'paste'>('checking')
   const attempt = ref(0)
   let isDisposed = false
-  let cancelCheck = (): void => undefined
 
   async function detect(): Promise<void> {
-    const check = findCameraInTime(findCamera)
-    cancelCheck = check.cancel
-    const isFound = await check.found
-    if (isDisposed) return
-    phase.value = isFound ? 'camera' : 'paste'
+    const isFound = await findCamera().catch(() => false)
+    if (isDisposed || phase.value !== 'checking') return
+    phase.value = isFound ? 'camera' : 'missing'
   }
 
   function open(): void {
@@ -53,14 +30,9 @@ export function createLinkScan(findCamera: () => Promise<boolean>) {
     phase.value = 'paste'
   }
 
-  function setUnavailable(): void {
-    phase.value = 'paste'
-  }
-
   function dispose(): void {
     isDisposed = true
-    cancelCheck()
   }
 
-  return { phase, attempt, open, dispose, restart, showPaste, setUnavailable }
+  return { phase, attempt, open, dispose, restart, showPaste }
 }

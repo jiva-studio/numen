@@ -33,6 +33,7 @@ type Deps struct {
 	Chain          ports.Chain
 	Revisions      ports.RevisionHistory
 	RevisionFormat note.RevisionFormat
+	Metas          ports.Metas
 	Random         io.Reader
 }
 
@@ -97,7 +98,7 @@ func (r *Rewrap) open(ctx context.Context, id domain.VaultID, root domainshare.R
 		return nil, domainshare.ErrNoKey
 	}
 	return &builder{
-		random: r.deps.Random, format: r.deps.RevisionFormat, remote: remote, vaultKeys: keys, shareKey: shareKey, root: root, authors: authors,
+		random: r.deps.Random, metas: r.deps.Metas, format: r.deps.RevisionFormat, remote: remote, vaultKeys: keys, shareKey: shareKey, root: root, authors: authors,
 		author: own.DeviceSignKey,
 	}, nil
 }
@@ -159,6 +160,7 @@ func (r *Rewrap) commit(ctx context.Context, files *builder, batch []*note.Revis
 // builder makes the share revisions of the heads of one vault under one share.
 type builder struct {
 	random    io.Reader
+	metas     ports.Metas
 	format    note.RevisionFormat
 	remote    []byte
 	vaultKeys []vaultlink.VaultKey
@@ -185,7 +187,7 @@ func (b *builder) build(head *note.StoredRevision) (*note.Revision, error) {
 		return nil, nil
 	}
 	meta.Path = relative
-	sealed, err := domainshare.SealMeta(b.random, b.shareKey, b.root.ID, rev.FileID, b.root.Epoch, meta)
+	sealed, err := b.metas.SealShareMeta(b.random, b.shareKey, b.root.ID, rev.FileID, b.root.Epoch, meta)
 	if err != nil {
 		return nil, err
 	}
@@ -202,7 +204,7 @@ func (b *builder) openMeta(rev *note.Revision) (note.Meta, bool) {
 	if at < 0 {
 		return note.Meta{}, false
 	}
-	meta, err := note.OpenMeta([32]byte(b.vaultKeys[at].Key), rev.VaultID, rev.FileID, rev.EncryptedMeta)
+	meta, err := b.metas.OpenVaultMeta([32]byte(b.vaultKeys[at].Key), rev.VaultID, rev.FileID, rev.EncryptedMeta)
 	return meta, err == nil
 }
 

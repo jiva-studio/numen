@@ -28,3 +28,34 @@ export const WORDS = {
   /** The player rejected the type before requesting any data. */
   unwanted: 'Recording type not supported.',
 }
+
+/** The strings of the recorder: its actions, the preview of what was recorded and the state it is in. */
+export const RECORDER_WORDS = {
+  region: 'Audio Recorder',
+  title: 'Record Audio',
+  meter: 'Microphone input meter',
+  start: 'Start recording',
+  startLabel: 'Start Recording',
+  pause: 'Pause recording',
+  pauseLabel: 'Pause',
+  resume: 'Resume recording',
+  resumeLabel: 'Resume',
+  stop: 'Stop recording',
+  stopLabel: 'Stop',
+  reset: 'New recording',
+  resetLabel: 'New Recording',
+  previewTitle: 'Recorded Audio Preview',
+  pausePreview: 'Pause preview',
+  playPreview: 'Play preview',
+  save: 'Save audio recording',
+  retry: 'Retry',
+  /** The state the recorder is in, shown beside its title. */
+  status: {
+    idle: 'IDLE',
+    starting: 'STARTING',
+    recording: 'RECORDING',
+    paused: 'PAUSED',
+    saving: 'SAVING',
+    stopped: 'STOPPED',
+  },
+}

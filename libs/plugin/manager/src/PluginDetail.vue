@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * The page of one plugin: the toolbar with the path Settings, the category and the plugin and with
+ * The page of one plugin: the heading with the path Settings, the category and the plugin and with
  * the enabled switch or the install button, the header, the failure of a suspended
  * plugin or the bar of its worst health item, then the tabs Settings (only where the plugin has settings, then the tab the page opens on), Slots (only where views are placed in its slots), About,
  * Contributes and Data; the tabs the plugin contributes follow Settings and their panels are the `tab` slot. The application draws the card or the islands of the settings in the `settings` slot and the sections under them in `sections`;
@@ -62,7 +62,7 @@ const path = computed(() => [
 ])
 const hasConnections = computed(() => hasConnectionSettings(props.plugin.info))
 const contributions = computed(() => props.plugin.info?.contributions ?? [])
-const readmeText = computed(() => getReadmeText(props.readme))
+const readmeText = computed(() => getReadmeText(props.readme?.text ?? ''))
 const hasSettingsTab = computed(() => props.hasSettings || hasConnections.value)
 const tabs = computed(() =>
   getPluginTabs({
@@ -90,10 +90,6 @@ watch(
 )
 
 /* -------------------------------- Handlers -------------------------------- */
-function onBack(): void {
-  emit('back')
-}
-
 function onOpen(): void {
   emit('back')
 }
@@ -120,7 +116,7 @@ function onRunAction(key: string): void {
 </script>
 
 <template>
-  <SettingsPage :path="path" @back="onBack" @open="onOpen">
+  <SettingsPage :path="path" @open="onOpen">
     <template #actions>
       <template v-if="isInstalled(props.plugin)">
         <span class="plugin-detail__enabled">{{ words.pluginEnabled }}</span>
@@ -164,7 +160,7 @@ function onRunAction(key: string): void {
       <slot v-if="isContributed" name="tab" :id="activeTab" />
 
       <div v-if="activeTab === 'about' && readmeText" class="settings-card plugin-detail__readme">
-        <Prose :text="readmeText" />
+        <Prose :text="readmeText" :file-root="props.readme?.fileRoot" />
       </div>
       <p v-else-if="activeTab === 'about'" class="plugin-detail__nothing">
         {{ props.plugin.description }}
@@ -214,7 +210,6 @@ function onRunAction(key: string): void {
 }
 
 .plugin-detail__readme :deep(.prose) {
-  max-inline-size: 36rem;
   font-size: var(--numen-font-size);
   line-height: var(--numen-line-height);
 }
@@ -225,27 +220,48 @@ function onRunAction(key: string): void {
 }
 
 .plugin-detail__readme :deep(.prose :where(h1, h2)) {
-  margin-block: 1.25em 0.5em;
+  margin-block: 1rem var(--settings-near);
   font-size: var(--numen-title-size);
   line-height: var(--numen-line-height);
 }
 
 .plugin-detail__readme :deep(.prose :where(h3, h4, h5, h6)) {
-  margin-block: 1em 0.375em;
+  margin-block: 0.75rem var(--settings-near);
   font-size: var(--numen-font-size);
   line-height: var(--numen-line-height);
 }
 
 .plugin-detail__readme :deep(.prose :where(p, ul, ol, pre, blockquote, table)) {
-  margin-block: 0.5em;
+  margin-block: var(--settings-near);
+}
+
+.plugin-detail__readme :deep(.prose :where(ul, ol)) {
+  padding-inline-start: 1.25rem;
 }
 
 .plugin-detail__readme :deep(.prose :where(li)) {
   margin-block: 0.125em;
+  padding-inline-start: 0;
 }
 
 .plugin-detail__readme :deep(.prose :where(code, pre code)) {
   font-size: var(--numen-text-1);
+}
+
+.plugin-detail__readme :deep(.prose :where(:not(pre) > code)) {
+  padding: 0.125rem 0.25rem;
+}
+
+.plugin-detail__readme :deep(.prose :where(strong, b)) {
+  font-weight: 500;
+}
+
+.plugin-detail__readme :deep(.prose :where(h1, h2, h3, h4, h5, h6)) {
+  font-weight: 600;
+}
+
+.plugin-detail__readme :deep(.prose :where(a, blockquote, code, pre code)) {
+  font-weight: 400;
 }
 
 .plugin-detail__readme :deep(.prose > :first-child) {

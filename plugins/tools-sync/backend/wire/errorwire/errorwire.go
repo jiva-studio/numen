@@ -146,6 +146,7 @@ func getEntries() []entry {
 		{host.ErrChanged, server.CodeFailedPrecondition, "The file changed while it was read. Try again."},
 		{fetchfile.ErrHeadChanged, server.CodeFailedPrecondition, "The file changed while it was fetched. Try again."},
 		{fetchfile.ErrNotAbsent, server.CodeFailedPrecondition, "This file is on this computer already."},
+		{fetchfile.ErrNoRecord, server.CodeFailedPrecondition, "This file is not on the sync server for this vault."},
 		{sessiondomain.ErrNoIdentity, server.CodeFailedPrecondition, "Sync is not set up on this computer. Create an identity or restore one in the settings."},
 		{subscription.ErrBillingUnavailable, server.CodeFailedPrecondition, "This sync server does not sell subscriptions."},
 		{subscription.ErrNoActiveSubscription, server.CodeFailedPrecondition, textNoPlan},

@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/relay"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 )
 
 func buildValidShareLink(t *testing.T, channelID [idSize]byte, server, folder, ownerFingerprint string, expiresAt time.Time) (string, domainshare.LinkInvitation, *identity.LinkDisplayer) {
@@ -26,7 +27,7 @@ func buildValidShareLink(t *testing.T, channelID [idSize]byte, server, folder, o
 		Fingerprint: ownerFingerprint,
 		ExpiresAt:   expiresAt.Truncate(time.Second),
 	}
-	text, err := domainshare.NewLink(inv)
+	text, err := syncformat.New().NewLink(inv)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -317,7 +318,7 @@ func TestWatchJoin_LoopRetriesAndTermination(t *testing.T) {
 		t.Parallel()
 		env := newUnitEnv(reader)
 		hs := buildUnitHandshake(t, channelID, env.deps.Server)
-		declinedBody := hs.displayerCh.Seal(domainshare.EncodeLinkMessage(domainshare.LinkMessage{Kind: domainshare.MessageDeclined}))
+		declinedBody := hs.displayerCh.Seal(syncformat.New().EncodeLinkMessage(domainshare.LinkMessage{Kind: domainshare.MessageDeclined}))
 		poll := 0
 		env.relay.waitFn = func(_ context.Context, _ []byte, _ relay.Side, _ uint32, _ time.Duration) (relay.Messages, error) {
 			poll++
@@ -431,7 +432,7 @@ func TestJoin_BindAndReceiveMessages(t *testing.T) {
 		if err != nil {
 			t.Fatalf("displayer Open = %v", err)
 		}
-		decoded, err := domainshare.DecodeLinkMessage(plain)
+		decoded, err := syncformat.New().DecodeLinkMessage(plain)
 		if err != nil || decoded.Kind != domainshare.MessageJoin || !bytes.Equal(decoded.Chain, reader.chain) || decoded.Name != "Reader Mac" {
 			t.Fatalf("decoded join message = (%+v, %v)", decoded, err)
 		}
@@ -452,14 +453,14 @@ func TestJoin_BindAndReceiveMessages(t *testing.T) {
 		// Bad ciphertext, bad JSON, unknown kind are ignored.
 		NewJoin(env.deps, env.hub).receive(t.Context(), m, []byte("not-sealed"))
 		NewJoin(env.deps, env.hub).receive(t.Context(), m, hs.displayerCh.Seal([]byte("{bad")))
-		NewJoin(env.deps, env.hub).receive(t.Context(), m, hs.displayerCh.Seal(domainshare.EncodeLinkMessage(domainshare.LinkMessage{Kind: domainshare.MessageJoin})))
+		NewJoin(env.deps, env.hub).receive(t.Context(), m, hs.displayerCh.Seal(syncformat.New().EncodeLinkMessage(domainshare.LinkMessage{Kind: domainshare.MessageJoin})))
 		if m.hasFinished || m.phase != PhaseWaiting {
 			t.Fatalf("invalid messages changed state: phase=%s finished=%v", m.phase, m.hasFinished)
 		}
 
 		// Approved with GetInvitationOwner error -> PhaseFailed, AcceptInvitation not called.
 		sealApproved := func(ch *identity.LinkChannel) []byte {
-			return ch.Seal(domainshare.EncodeLinkMessage(domainshare.LinkMessage{
+			return ch.Seal(syncformat.New().EncodeLinkMessage(domainshare.LinkMessage{
 				Kind:       domainshare.MessageApproved,
 				Invitation: "inv-payload",
 			}))

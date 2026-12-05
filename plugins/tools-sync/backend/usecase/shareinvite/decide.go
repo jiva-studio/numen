@@ -84,7 +84,7 @@ func end(hub *Hub, o *offer) {
 
 func (s offers) sendAnswer(ctx context.Context, o *offer, m domainshare.LinkMessage) error {
 	s.hub.mu.Lock()
-	sealed := o.channel.Seal(domainshare.EncodeLinkMessage(m))
+	sealed := o.channel.Seal(s.links.EncodeLinkMessage(m))
 	s.hub.mu.Unlock()
 	if _, err := s.relay.SendMessage(ctx, o.id, relay.Scanner, sealed); err != nil {
 		return err

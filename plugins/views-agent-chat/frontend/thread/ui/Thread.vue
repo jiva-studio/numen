@@ -76,7 +76,7 @@ function toFoot(again = false) {
     @scroll="onScroll"
   >
     <p v-if="!placedTurns.length" class="text-hushed m-auto">
-      <slot name="silence">No messages yet</slot>
+      <slot name="silence" />
     </p>
 
     <ThreadTurn

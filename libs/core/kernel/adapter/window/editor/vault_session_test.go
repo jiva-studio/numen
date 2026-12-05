@@ -16,7 +16,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/appstate"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/windowlifecycle"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
@@ -174,7 +174,7 @@ func (f *showing) getFoundNames(t *testing.T, query string) []string {
 func TestTheWindowReturnsWhichVaultItIsShowing(t *testing.T) {
 	f := openTwoVaults(t)
 
-	if got := f.getShownVault(t, wire.Editor); got != string(f.first.ID) {
+	if got := f.getShownVault(t, windowlifecycle.Editor); got != string(f.first.ID) {
 		t.Errorf("the window says it is showing %q, want %s", got, string(f.first.ID))
 	}
 
@@ -183,7 +183,7 @@ func TestTheWindowReturnsWhichVaultItIsShowing(t *testing.T) {
 	}
 	f.read(t)
 
-	if got := f.getShownVault(t, wire.Editor); got != string(f.second.ID) {
+	if got := f.getShownVault(t, windowlifecycle.Editor); got != string(f.second.ID) {
 		t.Errorf("after the swap it says %q, want %s", got, string(f.second.ID))
 	}
 
@@ -394,7 +394,7 @@ func (f *showing) watchWindowClose(t *testing.T) (*connect.ServerStreamForClient
 
 	listening, hangUp := context.WithCancel(t.Context())
 	stream, err := f.canvas.WatchWindowClose(listening, connect.NewRequest(&v1.WatchWindowCloseRequest{
-		WindowId: wire.Editor,
+		WindowId: windowlifecycle.Editor,
 	}))
 	if err != nil {
 		hangUp()
@@ -453,7 +453,7 @@ func TestAPageContainingAnUnansweredQuestionCallsTheSwapOff(t *testing.T) {
 				continue
 			}
 			if _, err := f.canvas.ReportPendingWork(t.Context(), connect.NewRequest(&v1.ReportPendingWorkRequest{
-				WindowId: wire.Editor,
+				WindowId: windowlifecycle.Editor,
 				Token:    stream.Msg().GetToken(),
 				Result:   v1.FlushResult_FLUSH_RESULT_UNSAVED,
 			})); err != nil {
@@ -502,7 +502,7 @@ func TestVaultSession_ConcurrentSwapAndCloseDoNotCancel(t *testing.T) {
 			close(signalCh)
 			<-release
 			if _, err := f.canvas.ReportPendingWork(t.Context(), connect.NewRequest(&v1.ReportPendingWorkRequest{
-				WindowId: wire.Editor,
+				WindowId: windowlifecycle.Editor,
 				Token:    stream.Msg().GetToken(),
 				Result:   v1.FlushResult_FLUSH_RESULT_NOTHING,
 			})); err != nil {

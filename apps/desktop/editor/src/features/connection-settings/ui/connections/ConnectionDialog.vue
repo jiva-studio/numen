@@ -68,6 +68,7 @@ function onDelete(): void {
       <Select
         :model-value="form.state.typeId"
         :choices="typeChoices"
+        :empty-text="words.selectEmpty"
         :name="words.connectionType"
         :search-name="words.searchConnectionTypes"
         :is-disabled="form.isEditing"

@@ -18,6 +18,7 @@ const createContext = (marks: Readonly<Record<string, string>> = {}): WorkspaceC
       : { id, title: TITLES[id], ...(marks[id] === undefined ? {} : { mark: marks[id] }) },
   focus: 'main',
   minimum: 220,
+  handleLabel: 'Resize panes',
   getStripEdge: () => NO_STRIP_EDGE,
   choose: vi.fn(),
   close: vi.fn(),
@@ -121,8 +122,8 @@ describe('empty pane', () => {
   const mountEmptyPane = (slots: Record<string, string> = {}) =>
     mountPane({ pane: createPane('main', []) }, slots)
 
-  it('renders default empty text when no silence slot is provided', () => {
-    expect(mountEmptyPane().text()).toContain('Nothing open')
+  it('renders nothing in place of tabs when no silence slot is provided', () => {
+    expect(mountEmptyPane().find('.pane__silence').exists()).toBe(false)
   })
 
   it('renders the silence slot when provided', () => {

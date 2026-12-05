@@ -40,6 +40,9 @@ defineExpose({
 })
 
 /* ---------------------------------- State --------------------------------- */
+/** The space in pixels between the line and the choices drawn under it. */
+const CHOICES_GAP = 4
+
 const items = computed<readonly MenuItem[]>(() =>
   props.choices.map((one) => ({
     id: one.id,
@@ -80,7 +83,7 @@ const onOpenChoices = () => {
   const line = element.value
   if (!line || props.isDisabled) return
   const box = measureElementRect(line)
-  menuAnchor.value = { at: { x: box.left, y: box.bottom }, wide: box.width }
+  menuAnchor.value = { at: { x: box.left, y: box.bottom + CHOICES_GAP }, wide: box.width }
 }
 
 const onToggleChoices = () => {
@@ -125,7 +128,7 @@ const onKey = (event: KeyboardEvent) => {
     v-model:query="query"
     :model-value="model"
     :items="choices"
-    :words="{ label: name, placeholder: searchName, empty: problem || 'Nothing to choose' }"
+    :words="{ label: name, placeholder: searchName, empty: problem || emptyText }"
     :has-action="isCustomAvailable"
     :at="menuAnchor.at"
     :asking="menuAnchor.wide"
@@ -136,7 +139,7 @@ const onKey = (event: KeyboardEvent) => {
   >
     <template #action="{ query: text }">
       <span class="select__custom">{{ text }}</span>
-      <span class="select__custom-note">Use custom value</span>
+      <span v-if="customNote" class="select__custom-note">{{ customNote }}</span>
     </template>
   </SearchableListPopup>
 
@@ -154,7 +157,7 @@ const onKey = (event: KeyboardEvent) => {
     @choose="onChoose"
     @dismiss="onCloseChoices"
   >
-    <template #silence>{{ problem || 'Nothing to choose' }}</template>
+    <template #silence>{{ problem || emptyText }}</template>
   </Menu>
 </template>
 

@@ -22,6 +22,7 @@ type Deps struct {
 	Links       ports.Links
 	Shares      ports.ShareLog
 	Box         ports.Box
+	Codec       domainshare.LogCodec
 	ShareFormat domainshare.LogFormat
 }
 
@@ -98,7 +99,7 @@ func (r *Reader) Follow(ctx context.Context, o ports.OpenedInvitation) (ports.Fo
 		return ports.FollowedLog{}, err
 	}
 	rules := domainshare.Rules{
-		ShareRootID: o.Invitation.ShareRootID, Reader: o.Reader.Root().Sign, Authors: authors, Open: r.deps.Box.OpenBox, Format: r.deps.ShareFormat,
+		ShareRootID: o.Invitation.ShareRootID, Reader: o.Reader.Root().Sign, Authors: authors, Open: r.deps.Box.OpenBox, Codec: r.deps.Codec, Format: r.deps.ShareFormat,
 		LogID: trust.GetShareLogID(o.Invitation.ShareRootID),
 	}
 	follower := domainshare.NewFollower(rules, domainshare.Position{

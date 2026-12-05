@@ -5,8 +5,7 @@ import (
 
 	contract "github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
-	"github.com/jiva-studio/numen/plugins/agents-acp/backend/domain/acp"
-	"github.com/jiva-studio/numen/plugins/agents-acp/backend/domain/toolcall"
+	"github.com/jiva-studio/numen/plugins/agents-acp/backend/acp"
 )
 
 // sendError is a frame that could not be sent, which ends the task with the error of the send.
@@ -33,14 +32,15 @@ type shownCall struct {
 // content and the vault path it works on; any other call shows the title and the kind the agent reports.
 type turn struct {
 	listed       map[string]*tools.ToolInfo
+	codec        Arguments
 	send         func(*contract.TaskFrame) error
 	calls        map[string]*shownCall
 	message      int
 	isAfterChunk bool
 }
 
-func newTurn(listed map[string]*tools.ToolInfo, send func(*contract.TaskFrame) error) *turn {
-	return &turn{listed: listed, send: send, calls: map[string]*shownCall{}, message: 1, isAfterChunk: false}
+func newTurn(listed map[string]*tools.ToolInfo, codec Arguments, send func(*contract.TaskFrame) error) *turn {
+	return &turn{listed: listed, codec: codec, send: send, calls: map[string]*shownCall{}, message: 1, isAfterChunk: false}
 }
 
 // IsAllowed reports whether the session serves the tool.
@@ -109,7 +109,7 @@ func (t *turn) sendTool(update acp.ToolUpdate) error {
 	}
 	listed := t.listed[shown.name]
 	title, kind := describeTool(listed, update)
-	content, locations := describeArguments(listed, update)
+	content, locations := describeArguments(t.codec, listed, update)
 	change := toolChange{
 		title: title, kind: kind, status: readStatus(update.Status), content: content, locations: locations,
 		diffs: writeDiffs(update.Diffs),
@@ -201,11 +201,11 @@ func describeTool(listed *tools.ToolInfo, update acp.ToolUpdate) (string, contra
 	return title, kind
 }
 
-func describeArguments(listed *tools.ToolInfo, update acp.ToolUpdate) ([]string, []*contract.ToolCallLocation) {
+func describeArguments(codec Arguments, listed *tools.ToolInfo, update acp.ToolUpdate) ([]string, []*contract.ToolCallLocation) {
 	if len(update.Arguments) == 0 {
 		return nil, nil
 	}
-	about, path := toolcall.ReadSubject(update.Arguments)
+	about, path := codec.ReadSubject(update.Arguments)
 	var locations []*contract.ToolCallLocation
 	if listed != nil && path != "" {
 		locations = []*contract.ToolCallLocation{{Path: path, Line: 0}}

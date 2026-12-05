@@ -42,7 +42,7 @@ func (c Config) OpenWindow(exec *PluginExecution, prefs *PluginPreferences, endp
 	if err != nil {
 		return nil, errors.Join(err, db.Close())
 	}
-	return c.openWindow(exec, prefs, endpoints, res, ctx, newWindowStartup(opening, ports, db, false))
+	return c.openWindow(exec, prefs, endpoints, res, ctx, newWindowStartup(opening, ports, db, windowwiring.GetFlashcardsProfile()))
 }
 
 func (c Config) openWindow(
@@ -56,8 +56,11 @@ func (c Config) openWindow(
 	plugins := openWindowPlugins(install, exec, settingsDeps, vaultDeps, db, newSourceBinding(exec, c.SafeMode, install.Endpoints, res))
 	themes := c.openThemes(settingsDeps, plugins.Tasks)
 	pluginServices := servicebridge.Open(exec.Runtime.Activator, exec.Runtime.Resolver, exec.Runtime.Listing)
-	pluginDir := func(id string) (string, bool) { return getPluginDir(exec.Runtime.Resolver, id) }
-	opened, launch := windowwiring.Build(startup, ctx, plugins, searchDeps, vaultDeps, editor.WithThemes(themes), editor.WithPlugins(pluginServices, pluginDir))
+	folders := editor.NewPluginDirs(
+		func(id string) (string, bool) { return getPluginDir(exec.Runtime.Resolver, id) },
+		func(id string) (string, bool) { return getInstalledPluginDir(exec.Runtime.Listing, id) },
+	)
+	opened, launch := windowwiring.Build(startup, ctx, plugins, searchDeps, vaultDeps, editor.WithThemes(themes), editor.WithPlugins(pluginServices, folders))
 	path, served := theme.NewRoute(themes, opened.Page.Gate.CountQuestions())
 	opened.Installation.Mount(editor.NewRoute(path, served))
 	search := vaultwiring.NewTextSearch(searchDeps, c.machine.ResolvedCompute.Workers)
@@ -67,7 +70,7 @@ func (c Config) openWindow(
 	runs := searchwiring.NewSearchRuns(plugins.Tasks, launch.Generations, query, getPluginNames(exec.Runtime.Resolver), exec.Runtime.Manifests, vaultDeps.Clock)
 	windowwiring.MountSearch(opened, session, search, install.Endpoints.Lender, vaultDeps.Clock, runs)
 	mountServices(opened, install, exec, settingsDeps, vaultDeps, editor.GetFrameDialog(startup.Frame))
-	mountIdentity(opened, install, vaultDeps, res, editor.GetFrameDialog(startup.Frame))
+	mountIdentity(opened, install, exec, vaultDeps, res, editor.GetFrameDialog(startup.Frame))
 	mountKeyFile(opened, res)
 	mountLogs(opened, getLogEntries(res), install, settingsDeps, vaultDeps)
 	opened.Start(ctx, startup.Vault, launch.Server, launch.Start, startup.Out)
@@ -75,15 +78,15 @@ func (c Config) openWindow(
 }
 
 func getWindowVersions(c Config, exec *PluginExecution, res *Resources, startup windowwiring.Startup) *vaultwiring.TextVersions {
-	if !startup.IsEditor {
+	if !startup.Profile.HasTextVersions {
 		return nil
 	}
 	running := getRunningExecution(exec, c.SafeMode)
 	return vaultwiring.NewTextVersions(vaultconfig.Options{ServiceDir: c.ServiceDir}, running.Runtime.Listing, GetClock(res), startup.DB)
 }
 
-func newWindowStartup(opening WindowRequest, ports registry.Ports, db *vaultwiring.Index, isEditor bool) windowwiring.Startup {
-	return windowwiring.Startup{IsEditor: isEditor, Vault: opening.Vault, Out: opening.Out, Frame: opening.Frame, Ports: ports, DB: db}
+func newWindowStartup(opening WindowRequest, ports registry.Ports, db *vaultwiring.Index, profile windowwiring.Profile) windowwiring.Startup {
+	return windowwiring.Startup{Profile: profile, Vault: opening.Vault, Out: opening.Out, Frame: opening.Frame, Ports: ports, DB: db}
 }
 
 // WindowRequest names the vault to show, the output and the optional editor frame. The vault is the one

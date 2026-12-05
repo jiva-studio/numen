@@ -16,6 +16,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vaultabsent"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/note/edit"
 )
 
 const guidePath = "Books/Guide.pdf"
@@ -29,6 +30,11 @@ func getGuide() vault.AbsentFile {
 
 func openPhone(t *testing.T, notes map[string]string, absent ...vault.AbsentFile) vaultport.VaultReader {
 	t.Helper()
+	return openPhoneServing(t, nil, notes, absent...)
+}
+
+func openPhoneServing(t *testing.T, isServed func(provider string) bool, notes map[string]string, absent ...vault.AbsentFile) vaultport.VaultReader {
+	t.Helper()
 	v := domain.Vault{ID: "01VAULT0000000000000000000", Path: vaulttest.CreateVault(t, notes, nil)}
 	db, err := index.Open(t.Context(), indexfile.GetPath(t), index.DisableSync())
 	if err != nil {
@@ -38,7 +44,7 @@ func openPhone(t *testing.T, notes map[string]string, absent ...vault.AbsentFile
 	if err := db.AbsentFiles().PutAbsentFiles(t.Context(), v, absent); err != nil {
 		t.Fatal(err)
 	}
-	reader, err := vaultabsent.NewReaders(vaultreader.Readers{Options: vaultconfig.Options{}}, db.AbsentFiles()).Open(v)
+	reader, err := vaultabsent.NewReaders(vaultreader.Readers{Options: vaultconfig.Options{}}, db.AbsentFiles()).WithServing(isServed).Open(v)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,5 +154,46 @@ func TestReadOfAHeldFileIsNotChanged(t *testing.T) {
 func TestStatFileOfAPathWithNothingReturnsNotExist(t *testing.T) {
 	if _, err := openPhone(t, nil, getGuide()).StatFile(t.Context(), "Books/None.pdf"); err == nil || errors.Is(err, vault.ErrFileAbsent) {
 		t.Fatalf("got %v, want a not-exist error", err)
+	}
+}
+
+func isServedByNoOne(string) bool { return false }
+
+func TestWalkFilesSkipsAnAbsentFileWhoseProviderCannotServe(t *testing.T) {
+	reader := openPhoneServing(t, isServedByNoOne, map[string]string{"Shopping list.md": "milk"}, getGuide())
+	got := walk(t, reader)
+	if _, isNote := got["Shopping list.md"]; !isNote || len(got) != 1 {
+		t.Fatalf("got %+v, want only the note", got)
+	}
+}
+
+func TestListSkipsAnAbsentFileAndAFolderOfOnlyThemWhereTheProviderCannotServe(t *testing.T) {
+	reader := openPhoneServing(t, isServedByNoOne, map[string]string{"Shopping list.md": "milk"}, getGuide())
+	entries, err := reader.List(t.Context(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Name != "Shopping list.md" {
+		t.Fatalf("got %+v, want only the note", entries)
+	}
+	if _, err := reader.List(t.Context(), "Books"); !errors.Is(err, edit.ErrNotExist) {
+		t.Fatalf("List of the folder returned %v, want ErrNotExist", err)
+	}
+}
+
+func TestStatFileOfAnAbsentFileWhoseProviderCannotServeReturnsNotExist(t *testing.T) {
+	_, err := openPhoneServing(t, isServedByNoOne, nil, getGuide()).StatFile(t.Context(), guidePath)
+	if !errors.Is(err, edit.ErrNotExist) {
+		t.Fatalf("StatFile returned %v, want ErrNotExist", err)
+	}
+}
+
+func TestOnlyTheAbsentFilesOfTheProvidersThatCanServeAreShown(t *testing.T) {
+	other := getGuide()
+	other.Path, other.Provider = "Books/Atlas.pdf", "tools-other"
+	reader := openPhoneServing(t, func(provider string) bool { return provider == "tools-other" }, nil, getGuide(), other)
+	got := walk(t, reader)
+	if _, isShown := got[other.Path]; !isShown || len(got) != 1 {
+		t.Fatalf("got %+v, want only the file of the provider that can serve", got)
 	}
 }

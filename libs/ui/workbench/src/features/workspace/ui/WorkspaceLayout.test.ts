@@ -26,7 +26,7 @@ const mountWorkspace = (
 ) =>
   mount(WorkspaceLayout, {
     attachTo: document.body,
-    props: { modelValue: state, tabs: TABS, ...props },
+    props: { modelValue: state, tabs: TABS, handleLabel: 'Resize panes', ...props },
     slots,
   })
 
@@ -297,7 +297,7 @@ describe('a tab moved to another pane', () => {
     })
     const target = mount(WorkspaceLayout, {
       attachTo: document.body,
-      props: { modelValue: createSideBySide(), tabs: TABS },
+      props: { modelValue: createSideBySide(), tabs: TABS, handleLabel: 'Resize panes' },
       slots: { tab: ({ id }: { id: string }) => (id === 'plex' ? h(Content) : h('div')) },
     })
     await nextTick()

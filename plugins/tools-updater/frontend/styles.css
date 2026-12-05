@@ -1,48 +1,4 @@
 /* Updater plugin styles */
-.update-indicator {
-  --popover-offset: calc(0.25 * var(--numen-chrome-unit));
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  height: 100%;
-  padding-inline: calc(var(--numen-chrome-inset) / 4);
-}
-
-/* The chip: flat, with a ground and no border. Height, text size and padding are the same in the
-   three title bar chips; only the width follows the content. */
-.update-indicator__trigger {
-  --chip-height: calc(1.25 * var(--numen-chrome-unit));
-  --chip-text: var(--numen-chrome-text-2);
-  --chip-pad: calc(0.5 * var(--numen-chrome-unit));
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  height: var(--chip-height);
-  padding: 0 var(--chip-pad);
-  background: var(--numen-accent);
-  border: none;
-  border-radius: var(--numen-chrome-radius);
-  outline: none;
-  color: var(--numen-accent-ink);
-  font: inherit;
-  font-size: var(--chip-text);
-  font-variant-numeric: tabular-nums;
-  font-weight: 500;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-button.update-indicator__trigger {
-  cursor: pointer;
-}
-
-button.update-indicator__trigger:hover,
-button.update-indicator__trigger[aria-expanded='true'] {
-  filter: brightness(1.08);
-}
-
-/* The panel of the Background tasks popover: raised ground, rule border, panel radius and shadow. */
 .update-popover {
   --popover-width: 20rem;
   --popover-edge-gap: 1rem;
@@ -51,20 +7,10 @@ button.update-indicator__trigger[aria-expanded='true'] {
   --header-pad-block: 0.5rem;
   --close-size: 1.25rem;
   --body-gap: 0.25rem;
-  position: absolute;
-  top: calc(100% + var(--popover-offset));
-  right: 0;
   display: flex;
   flex-direction: column;
   width: var(--popover-width);
   max-width: calc(100vw - var(--popover-edge-gap));
-  background: var(--numen-raised);
-  color: var(--numen-ink);
-  border: 1px solid var(--numen-panel-border);
-  border-radius: var(--numen-radius-popup);
-  box-shadow: var(--numen-panel-shadow);
-  overflow: hidden;
-  z-index: 50;
 }
 
 .update-popover .update-popover__header {

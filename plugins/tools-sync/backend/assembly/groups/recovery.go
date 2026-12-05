@@ -23,6 +23,7 @@ type Recovery struct {
 	Identity       ports.Identity
 	Revisions      ports.RevisionReader
 	RevisionFormat note.RevisionFormat
+	Metas          ports.Metas
 	Crypto         ports.Crypto
 	Host           ports.Host
 	State          State
@@ -40,7 +41,7 @@ func (g Recovery) NewRecoverAccount() *restore.RecoverAccount {
 // and reads the shares of a vault with shares.
 func (g Recovery) NewVaultDeps(commit resend.Committer, remove resend.Remover, shares restore.SharesReader) restore.VaultDeps {
 	return restore.VaultDeps{
-		Heads: serverheads.NewReader(serverheads.Deps{Identity: g.Identity, Chain: g.Chain, Revisions: g.Revisions, RevisionFormat: g.RevisionFormat}),
+		Heads: serverheads.NewReader(serverheads.Deps{Identity: g.Identity, Chain: g.Chain, Revisions: g.Revisions, RevisionFormat: g.RevisionFormat, Metas: g.Metas}),
 		Files: localfiles.NewReader(g.Host), Send: resend.NewSender(resend.Deps{Commit: commit, Remove: remove, Records: g.State, Clock: g.Clock}),
 		Epochs: g.Epochs, Blobs: g.BlobLocations, Crypto: g.Crypto, State: g.State, Clock: g.Clock, Unrestored: g.Unrestored, Shares: shares,
 	}

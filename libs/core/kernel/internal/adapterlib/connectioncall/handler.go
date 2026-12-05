@@ -12,8 +12,8 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/modelcall"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/convert"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/watchstream"
 )
 
 // Calls carries out the operations plugins ask for. A nil Calls answers every call with
@@ -71,7 +71,7 @@ func (h *Handler) Call(
 	if err := ctx.Err(); err != nil {
 		return connect.NewError(connect.CodeCanceled, err)
 	}
-	return wire.RunWatch(ctx, stream, wire.ResendInterval, nil, func(ctx context.Context, send func(*v1.ConnectionCallServiceCallResponse) error) error {
+	return watchstream.RunWatch(ctx, stream, watchstream.ResendInterval, nil, func(ctx context.Context, send func(*v1.ConnectionCallServiceCallResponse) error) error {
 		var done []byte
 		err := connection.ErrNoConnection
 		if calls := h.getCalls(); calls != nil {

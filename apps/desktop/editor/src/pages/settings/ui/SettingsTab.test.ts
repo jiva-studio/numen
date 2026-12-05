@@ -222,7 +222,7 @@ const openPlugin = async (tab: Tab, name: string) => {
 }
 
 const goBack = async (tab: Tab) => {
-  await tab.get('button[aria-label="Back"]').trigger('click')
+  await tab.get('nav[aria-label="Path"] button').trigger('click')
   await nextTick()
 }
 
@@ -483,7 +483,7 @@ describe('the settings tab', () => {
     const restoredInput = tab.get('input[type="search"]')
     expect((restoredInput.element as HTMLInputElement).value).toBe('')
   })
-  describe('the toolbar', () => {
+  describe('the page heading', () => {
     const OCR: PluginInfo = {
       id: 'md.example.ocr',
       name: 'Page Reader',
@@ -496,21 +496,22 @@ describe('the settings tab', () => {
       settings: [],
     }
 
-    const getToolbar = (tab: Tab) => tab.get('.settings-toolbar')
-    const getPath = (tab: Tab) => getToolbar(tab).get('nav[aria-label="Path"]')
+    const getHeader = (tab: Tab) => tab.get('.settings-header')
+    const getPath = (tab: Tab) => getHeader(tab).get('nav[aria-label="Path"]')
     const getSegments = (tab: Tab) =>
       getPath(tab)
         .findAll('button')
         .map((one) => one.text())
     const getCurrent = (tab: Tab) => getPath(tab).get('[aria-current="page"]').text()
 
-    it('shows only Settings on the list, with a disabled back button and no action', () => {
+    it('shows only Settings on the list, as the title and no link, with no back arrow and no action', () => {
       const { tab } = createTab({}, [OCR])
 
       expect(getSegments(tab)).toStrictEqual([])
       expect(getCurrent(tab)).toBe('Settings')
-      expect(getToolbar(tab).get('button[aria-label="Back"]').attributes('disabled')).toBeDefined()
-      expect(getToolbar(tab).find('.settings-toolbar__actions').exists()).toBe(false)
+      expect(getHeader(tab).get('h1').text()).toBe('Settings')
+      expect(getHeader(tab).find('button[aria-label="Back"]').exists()).toBe(false)
+      expect(getHeader(tab).find('.settings-header__actions').exists()).toBe(false)
     })
 
     it('shows the path of the System, the Appearance and the Editor page and no action', async () => {
@@ -519,7 +520,7 @@ describe('the settings tab', () => {
       await openSystemSettings(tab)
       expect(getSegments(tab)).toStrictEqual(['Settings'])
       expect(getCurrent(tab)).toBe(words.systemSettings)
-      expect(getToolbar(tab).find('.settings-toolbar__actions').exists()).toBe(false)
+      expect(getHeader(tab).find('.settings-header__actions').exists()).toBe(false)
 
       await goBack(tab)
       await openAppearanceSettings(tab)
@@ -541,7 +542,7 @@ describe('the settings tab', () => {
 
       expect(getSegments(tab)).toStrictEqual(['Settings'])
       expect(getCurrent(tab)).toBe(words.connections)
-      expect(getToolbar(tab).find('.settings-toolbar__actions').exists()).toBe(false)
+      expect(getHeader(tab).find('.settings-header__actions').exists()).toBe(false)
     })
 
     it('opens the Identity and licenses page, shows Buy providers, activates a key and deactivates it', async () => {
@@ -667,9 +668,20 @@ describe('the settings tab', () => {
 
       expect(getSegments(tab)).toStrictEqual(['Settings', 'Other'])
       expect(getCurrent(tab)).toBe('Page Reader')
-      const actions = getToolbar(tab).get('.settings-toolbar__actions')
+      const actions = getHeader(tab).get('.settings-header__actions')
       expect(actions.text()).toContain('Enabled')
       expect(actions.get('[role="switch"]').attributes('aria-label')).toBe('Enabled Page Reader')
+    })
+
+    it('has no back arrow on a page and draws its last crumb as the title, not as a button', async () => {
+      const { tab } = createTab({}, [OCR])
+      await openPlugin(tab, 'Page Reader')
+
+      expect(getHeader(tab).find('button[aria-label="Back"]').exists()).toBe(false)
+      expect(getSegments(tab)).not.toContain('Page Reader')
+      const title = getHeader(tab).get('h1')
+      expect(title.text()).toBe('Page Reader')
+      expect(title.attributes('aria-current')).toBe('page')
     })
 
     it('goes back to the list from the Settings segment', async () => {

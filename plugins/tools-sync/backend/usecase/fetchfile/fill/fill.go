@@ -150,7 +150,7 @@ func (u *Fill) open(ctx context.Context, id domain.VaultID, path string) (target
 	}
 	recordAt := slices.IndexFunc(records, func(one transfer.FileRecord) bool { return one.Path == path })
 	if recordAt < 0 {
-		return target{}, nil, fmt.Errorf("download %s: no record of the file: %w", path, transfer.ErrNotAbsent)
+		return target{}, nil, fmt.Errorf("download %s: %w", path, transfer.ErrNoRecord)
 	}
 	link, err := u.deps.State.ReadLink(ctx, id)
 	if err != nil {

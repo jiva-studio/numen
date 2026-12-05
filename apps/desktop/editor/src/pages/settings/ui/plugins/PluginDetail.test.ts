@@ -81,11 +81,11 @@ describe('PluginDetail', () => {
     expect(wrapper.text()).toContain('Engine description text')
   })
 
-  it('renders back button and clicking it emits back', async () => {
+  it('goes back from the Settings crumb', async () => {
     const plugin = createPluginInfo('test.plugin', 'Super Engine')
     const { wrapper } = createDetail(plugin)
 
-    await wrapper.get(`button[aria-label="${words.back}"]`).trigger('click')
+    await wrapper.get('nav button').trigger('click')
     expect(wrapper.emitted('back')).toHaveLength(1)
   })
 
@@ -281,10 +281,11 @@ describe('PluginDetail', () => {
     expect(wrapper.get('[role="tab"][aria-selected="true"]').text()).toBe(words.pluginTabs.about)
   })
 
-  it('puts the back button first, above the title', () => {
+  it('puts the path first, above the title, with the Settings crumb the first button', () => {
     const { wrapper } = createDetail(createPluginInfo('test.plugin', 'Super Engine'))
     const buttons = wrapper.findAll('button')
-    expect(buttons[0]?.attributes('aria-label')).toBe(words.back)
+    expect(buttons[0]?.text()).toBe(words.settings)
+    expect(wrapper.find('button[aria-label="Back"]').exists()).toBe(false)
   })
 
   it('opens on Settings and draws the README on About without its title and comments', async () => {
@@ -313,6 +314,26 @@ describe('PluginDetail', () => {
     expect(panel.text()).toContain('Detailed documentation body.')
     expect(panel.text()).not.toContain('Super Engine')
     expect(panel.html()).not.toContain('more')
+  })
+
+  it('draws the screenshot of the README on About from the files the window serves of the plugin', async () => {
+    const { wrapper } = createDetail(
+      createPluginInfo('md.numen.tools.sync', 'Numen Sync'),
+      {},
+      undefined,
+      undefined,
+      [],
+      async () =>
+        '# Numen Sync\n\n<picture>\n  <source media="(prefers-color-scheme: dark)" srcset="screenshots/sync-dark.webp">\n  <img alt="The window while syncing" src="screenshots/sync-light.webp">\n</picture>',
+    )
+    await flushPromises()
+
+    const panel = wrapper.get('[role="tabpanel"]')
+    expect(panel.findAll('img').map((one) => one.attributes('src'))).toStrictEqual([
+      '/plugin-pictures/md.numen.tools.sync/screenshots/sync-light.webp',
+      '/plugin-pictures/md.numen.tools.sync/screenshots/sync-dark.webp',
+    ])
+    expect(panel.text()).not.toContain('<picture>')
   })
 
   it('offers no Show details when the failure detail is empty', () => {

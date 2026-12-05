@@ -1,5 +1,7 @@
 /** The words of the fields of the settings of a plugin and of the slots it draws. */
 export const WORDS = {
+  selectEmpty: 'No choices',
+  selectCustom: 'Use custom value',
   /** The slots a plugin draws: what is placed in each, and how a person orders and hides it. */
   slotsShow: (name: string) => `Show ${name}`,
   slotsGrip: (name: string) => `Reorder ${name}`,
@@ -15,7 +17,7 @@ export const WORDS = {
   pathClear: 'Clear',
   /** A plugin's setting of type list. */
   listAdd: 'Add',
-  listNew: 'Add an item',
+  listNew: 'New item',
+  listNone: 'No items',
   listRemove: (item: string) => `Remove ${item}`,
-  listItemTwice: (item: string) => `${item} is already in the list`,
 }

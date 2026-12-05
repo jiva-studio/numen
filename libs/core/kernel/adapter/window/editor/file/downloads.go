@@ -8,7 +8,8 @@ import (
 
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
@@ -85,6 +86,10 @@ func (interruptedError) Error() string { return "The download was interrupted. T
 
 var errDownloadInterrupted error = interruptedError{}
 
+// UnmetRequirementHeader is the header of a failed download that names the condition the file provider
+// requires and does not hold, such as identity.
+const UnmetRequirementHeader = "Numen-Unmet-Requirement"
+
 func newDownloadError(err error) error {
 	if answered, ok := errors.AsType[*connect.Error](err); ok {
 		if isInterruption(answered.Code()) {
@@ -92,13 +97,18 @@ func newDownloadError(err error) error {
 		}
 		return answered
 	}
+	if unavailable, ok := errors.AsType[*plugindomain.UnavailableError](err); ok && unavailable.Reason == plugindomain.RequirementUnmet {
+		failure := connect.NewError(connect.CodeFailedPrecondition, err)
+		failure.Meta().Set(UnmetRequirementHeader, unavailable.Requirement)
+		return failure
+	}
 	if errors.Is(err, domain.ErrUnavailable) {
 		return connect.NewError(connect.CodeFailedPrecondition, err)
 	}
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return connect.NewError(connect.CodeUnavailable, errDownloadInterrupted)
 	}
-	return wire.NewInternalError(err)
+	return rpcerror.NewInternalError(err)
 }
 
 func isInterruption(code connect.Code) bool {

@@ -30,7 +30,6 @@ export const JoinHarness = defineComponent({
         ...(props.camera === undefined ? {} : { camera: props.camera }),
         onChange: join.setText,
         onScanned: join.scan,
-        onUnavailable: join.setUnavailable,
         onExtra: join.pressExtra,
         onSubmit: join.submit,
         onDecline: join.decline,

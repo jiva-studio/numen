@@ -1,6 +1,6 @@
 ---
 import LucideIcon from './LucideIcon.astro'
-import { BUILDS, SHELF } from './site'
+import { BUILDS, LATEST_DOWNLOADS } from './site'
 
 type Text = { key: string; text: string }
 
@@ -54,7 +54,7 @@ const PHONES = [{ name: 'iOS' }, { name: 'Android' }]
                       )}
                     </th>
                     <td>
-                      <a class="builds__link" href={`${SHELF}/${take.file}`} download>
+                      <a class="builds__link" href={`${LATEST_DOWNLOADS}/${take.file}`} download>
                         <b>{take.name}</b>
                         <span>{take.note}</span>
                       </a>

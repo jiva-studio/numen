@@ -34,7 +34,7 @@ type Pulls struct {
 	LazyHeavy  bool
 	Retries    *transfer.Retries
 	Blobs      ports.BlobReader
-	Opener     ports.BlobOpener
+	Openers    ports.Openers
 	Downloads  *download.DownloadFile
 	Conflicts  write.Resolver
 }
@@ -59,14 +59,14 @@ type pullRuns struct {
 // Build returns the pieces of one pull over the state it read.
 func (b pullRuns) Build(state pull.RunState) pull.RunParts {
 	deps, vault := b.deps, state.Input.VaultID
-	verifier := verify.New(deps.Format, state.Remote, state.Keys, state.Input)
+	verifier := verify.New(deps.Format, deps.Openers.Metas, state.Remote, state.Keys, state.Input)
 	detector := rollback.New(state.Link, state.Unrestored)
 	files := local.New(deps.Host, vault, deps.LazyHeavy)
 	adopter := adopt.New(deps.Crypto, state.Remote, state.Records, files)
 	writer := write.New(
 		write.Deps{Downloads: deps.Downloads, Conflicts: deps.Conflicts, Health: deps.Health, Clock: deps.Clock, Records: deps.State},
 		write.Parts{
-			Vault: vault, Fetcher: fetch.New(deps.Blobs, deps.Opener, deps.Downloads, files, vault, state.Remote),
+			Vault: vault, Fetcher: fetch.New(deps.Blobs, deps.Openers.Blobs, deps.Downloads, files, vault, state.Remote),
 			Adopter: adopter, Files: files, Table: state.Records, Progress: state.Progress,
 		},
 	)

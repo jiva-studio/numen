@@ -83,9 +83,10 @@ func TestGetHighlightsRefusesARangeThatIsNotOne(t *testing.T) {
 
 func TestTheStatusOfAVaultFailure(t *testing.T) {
 	for err, want := range map[error]int{
-		host.ErrNoVault:  http.StatusForbidden,
-		host.ErrOutside:  http.StatusForbidden,
-		host.ErrNotExist: http.StatusNotFound,
+		host.ErrNoVault:    http.StatusForbidden,
+		host.ErrOutside:    http.StatusForbidden,
+		host.ErrNotExist:   http.StatusNotFound,
+		host.ErrFileAbsent: http.StatusPreconditionFailed,
 	} {
 		if got := getStatus(err); got != want {
 			t.Errorf("getStatus(%v) = %d, want %d", err, got, want)

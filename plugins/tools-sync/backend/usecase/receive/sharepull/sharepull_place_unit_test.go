@@ -11,6 +11,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive/shareapply"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive/shareverify"
@@ -383,7 +384,7 @@ type shareRuns struct {
 }
 
 func (r shareRuns) Build(state RunState) Applier {
-	verifier := shareverify.NewVerifier(r.format, shareverify.Share{
+	verifier := shareverify.NewVerifier(r.format, syncformat.New(), shareverify.Share{
 		RootID: state.ShareRootID, VaultID: state.Received.VaultID, Epoch: state.Received.Epoch, Authors: state.Authors, Keys: state.Keys,
 	})
 	return shareapply.NewApplier(

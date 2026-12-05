@@ -29,14 +29,9 @@ type State interface {
 
 // Catalogs is what the use cases of the catalog of the synced vaults and of their removal from this device work with.
 type Catalogs struct {
-	Access     ports.CatalogAccess
-	Format     vaultlink.CatalogFormat
-	Chain      ports.Chain
-	Crypto     ports.Crypto
-	Identity   ports.Identity
+	Log        cataloglog.Deps
 	Host       ports.Host
 	Links      ports.Links
-	Journals   ports.Journals
 	Cloud      ports.CloudVaults
 	Challenges ports.DeleteChallenges
 	Forget     ports.Forgetter
@@ -48,10 +43,9 @@ type Catalogs struct {
 
 // NewCatalogDeps returns the dependencies of the use cases of the catalog.
 func (g Catalogs) NewCatalogDeps() catalog.Deps {
-	log := cataloglog.NewLog(cataloglog.Deps{Catalog: g.Access, Format: g.Format, Chain: g.Chain, Crypto: g.Crypto, Identity: g.Identity, Journals: g.Journals})
 	return catalog.Deps{
-		Log: log, Crypto: g.Crypto, Identity: g.Identity, Host: g.Host, State: g.Links, Cloud: g.Cloud, Challenges: g.Challenges, Forget: g.Forget,
-		Health: g.Health, Random: g.Random, Locker: g.Locker,
+		Log: cataloglog.NewLog(g.Log), Crypto: g.Log.Crypto, Identity: g.Log.Identity, Host: g.Host, State: g.Links, Cloud: g.Cloud,
+		Challenges: g.Challenges, Forget: g.Forget, Health: g.Health, Random: g.Random, Locker: g.Locker,
 	}
 }
 
@@ -104,6 +98,7 @@ func (g VaultList) NewVaultListUses(listing listvaults.Deps) (*listvaults.ListVa
 type Keys struct {
 	Catalog        ports.CatalogAccess
 	CatalogFormat  vaultlink.CatalogFormat
+	Bodies         ports.CatalogBodies
 	Chain          ports.Chain
 	Crypto         ports.Crypto
 	Identity       ports.Identity
@@ -112,6 +107,7 @@ type Keys struct {
 	Random         io.Reader
 	Revisions      ports.RevisionHistory
 	RevisionFormat note.RevisionFormat
+	Metas          ports.Metas
 	Shares         ports.ShareOwner
 	ShareFormat    domainshare.LogFormat
 }
@@ -119,7 +115,8 @@ type Keys struct {
 // NewRotateDeps returns the dependencies of the rotation of the vault keys.
 func (g Keys) NewRotateDeps() rotatevaultkeys.Deps {
 	return rotatevaultkeys.Deps{
-		Catalog: g.Catalog, Format: g.CatalogFormat, Chain: g.Chain, Crypto: g.Crypto, Identity: g.Identity, Host: g.Host, State: g.Links, Random: g.Random,
+		Catalog: g.Catalog, Format: g.CatalogFormat, Bodies: g.Bodies, Chain: g.Chain, Crypto: g.Crypto, Identity: g.Identity, Host: g.Host,
+		State: g.Links, Random: g.Random,
 	}
 }
 
@@ -127,8 +124,8 @@ func (g Keys) NewRotateDeps() rotatevaultkeys.Deps {
 // of a vault with shares.
 func (g Keys) NewEndorseDeps(shares endorse.Shares) endorse.Deps {
 	return endorse.Deps{
-		Identity: g.Identity, Catalog: g.Catalog, CatalogFormat: g.CatalogFormat, Chain: g.Chain, Crypto: g.Crypto, Shares: shares, Revisions: g.Revisions,
-		Format: g.RevisionFormat, Random: g.Random,
+		Identity: g.Identity, Catalog: g.Catalog, CatalogFormat: g.CatalogFormat, Bodies: g.Bodies, Chain: g.Chain, Crypto: g.Crypto, Shares: shares,
+		Revisions: g.Revisions, Format: g.RevisionFormat, Metas: g.Metas, Random: g.Random,
 	}
 }
 
@@ -141,5 +138,5 @@ func (g Keys) NewReadBoundaries() *revokebounds.ReadBoundaries {
 
 // NewListVaultHeads returns the use case that lists the heads of the vaults on the server.
 func (g Keys) NewListVaultHeads() *serverheads.ListVaultHeads {
-	return serverheads.NewListVaultHeads(serverheads.Deps{Identity: g.Identity, Chain: g.Chain, Revisions: g.Revisions, RevisionFormat: g.RevisionFormat})
+	return serverheads.NewListVaultHeads(serverheads.Deps{Identity: g.Identity, Chain: g.Chain, Revisions: g.Revisions, RevisionFormat: g.RevisionFormat, Metas: g.Metas})
 }

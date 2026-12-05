@@ -2,6 +2,7 @@ package onnx
 
 import (
 	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -57,5 +58,23 @@ func TestGetDefaultThreadsIsAtMostEight(t *testing.T) {
 	runtime.GOMAXPROCS(3)
 	if got := GetDefaultThreads(); got != 3 {
 		t.Errorf("GetDefaultThreads() at GOMAXPROCS=3 = %d, want 3", got)
+	}
+}
+
+func TestGetProviderTitleNamesEveryProvider(t *testing.T) {
+	for provider, want := range map[Provider]string{
+		ProviderAuto: "Auto", ProviderCPU: "CPU", ProviderCoreML: "Core ML", ProviderCUDA: "CUDA",
+		ProviderDirectML: "DirectML", ProviderROCm: "ROCm", Provider("tpu"): "tpu",
+	} {
+		if got := GetProviderTitle(provider); got != want {
+			t.Errorf("GetProviderTitle(%q) = %q, want %q", provider, got, want)
+		}
+	}
+}
+
+func TestParseProviderErrorListsEveryKnownName(t *testing.T) {
+	_, err := ParseProvider("tpu")
+	if err == nil || !strings.Contains(err.Error(), "auto, cpu, coreml, cuda, directml, rocm") {
+		t.Errorf("ParseProvider(tpu) error = %v, want the known names", err)
 	}
 }

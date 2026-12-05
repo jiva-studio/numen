@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 
 /** What the entry of a list setting reads from the setting and where an added item goes. */
 export interface ListEntrySource {
@@ -7,34 +7,35 @@ export interface ListEntrySource {
 }
 
 /**
- * The text typed to add an item to a list. Blank text adds nothing, an item already listed is refused and
- * remembered in `listedTwice` until the text changes, and an added item empties the input.
+ * The row a person types a new item of a list into. It is open from `start` until the item is
+ * committed or discarded. Blank text and an item already listed add nothing, and a committed or
+ * discarded row empties the text and closes.
  */
 export function useListEntry(source: ListEntrySource) {
+  const isAdding = ref(false)
   const text = ref('')
-  const listedTwice = ref('')
-  const item = computed(() => text.value.trim())
+
+  function close(): void {
+    isAdding.value = false
+    text.value = ''
+  }
 
   return {
+    isAdding,
     text,
-    listedTwice,
-    item,
+    start: (): void => {
+      isAdding.value = true
+    },
     input: (value: string): void => {
       text.value = value
-      listedTwice.value = ''
     },
-    add: (): void => {
-      if (item.value === '') return
-      if (source.getItems().includes(item.value)) {
-        listedTwice.value = item.value
-        return
-      }
-      source.onAdd(item.value)
-      text.value = ''
+    commit: (): void => {
+      if (!isAdding.value) return
+      const item = text.value.trim()
+      close()
+      if (item === '' || source.getItems().includes(item)) return
+      source.onAdd(item)
     },
-    clear: (): void => {
-      text.value = ''
-      listedTwice.value = ''
-    },
+    discard: close,
   }
 }

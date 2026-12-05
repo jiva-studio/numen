@@ -16,7 +16,7 @@ const forwardTip = useTooltip()
 </script>
 
 <template>
-  <div class="plex-navigation" role="group" aria-label="Navigation">
+  <div class="plex-navigation" role="group" :aria-label="WORDS.navigation">
     <button
       type="button"
       class="plex-navigation__button"

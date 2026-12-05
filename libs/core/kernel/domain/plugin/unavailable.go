@@ -19,12 +19,13 @@ const (
 )
 
 // UnavailableError is a plugin, or a capability, that no plugin answers for, and why. It is
-// domain.ErrUnavailable.
+// domain.ErrUnavailable. Requirement names the condition that does not hold when the reason is RequirementUnmet.
 type UnavailableError struct {
-	Capability string
-	PluginID   string
-	Reason     UnavailableReason
-	Err        error
+	Capability  string
+	PluginID    string
+	Reason      UnavailableReason
+	Requirement string
+	Err         error
 }
 
 // Error reports what is unavailable and why.

@@ -5,10 +5,10 @@
  */
 import { ref, shallowRef } from 'vue'
 import type { Result } from '@numen/result'
-import { formatError } from '@/shared/api/errors'
 import type { MessageWriter } from '@/shared/model/notices/messages'
+import { createRemoteCalls } from '@/shared/model/remote/createRemoteCalls'
 import type { KeyFileApi } from '../api/keyFile'
-import type { KeyFileRequest, KeyFileState } from '../lib/types'
+import type { KeyFileFailure, KeyFileRequest, KeyFileState } from '../lib/types'
 import { KEY_FILE_WORDS } from '../words'
 
 const readRequest = (state: KeyFileState): KeyFileRequest | undefined => {
@@ -22,16 +22,15 @@ export function createKeyFileStore(api: KeyFileApi, notify: MessageWriter) {
   const problem = ref('')
   const isBusy = ref(false)
   let answer: ((isDone: boolean) => void) | undefined
+  const remote = createRemoteCalls<KeyFileFailure>(KEY_FILE_WORDS, notify)
 
-  const load = async (): Promise<KeyFileState | undefined> => {
-    try {
-      state.value = await api.getState()
-      return state.value
-    } catch (caughtError) {
-      notify(`${KEY_FILE_WORDS.loadFailed} ${formatError(caughtError)}`, 'error')
-      return undefined
-    }
-  }
+  const load = (): Promise<KeyFileState | undefined> =>
+    remote.load(
+      () => api.getState(),
+      (read) => {
+        state.value = read
+      },
+    )
 
   const close = (isDone: boolean): void => {
     request.value = undefined
@@ -64,24 +63,17 @@ export function createKeyFileStore(api: KeyFileApi, notify: MessageWriter) {
     return call()
   }
 
-  const settle = async (
-    send: () => ReturnType<KeyFileApi['unlock']>,
-  ): Promise<void> => {
+  const settle = async (send: () => ReturnType<KeyFileApi['unlock']>): Promise<void> => {
     isBusy.value = true
     problem.value = ''
-    try {
-      const done = await send()
-      if (!done.ok) {
-        problem.value = KEY_FILE_WORDS.describeFailure(done.error)
-        return
-      }
+    const done = await remote.run(send)
+    if (done.ok) {
       await load()
       close(true)
-    } catch (caughtError) {
-      problem.value = formatError(caughtError)
-    } finally {
-      isBusy.value = false
+    } else {
+      problem.value = done.error
     }
+    isBusy.value = false
   }
 
   const choose = (mode: 'plaintext' | 'passphrase', passphrase: string): Promise<void> =>

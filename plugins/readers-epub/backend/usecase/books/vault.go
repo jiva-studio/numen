@@ -24,9 +24,15 @@ func getVault(ctx context.Context) domain.VaultID {
 	return ""
 }
 
+// textFileAbsent is what the person reads when the vault lists a book whose bytes are not on this device.
+const textFileAbsent = "This file is not on this device."
+
 func readVaultError(path string, err error) error {
 	if errors.Is(err, host.ErrOutside) {
 		return newError(KindPermissionDenied, "path traversal outside allowed scope: path outside allowed vault root")
+	}
+	if errors.Is(err, host.ErrFileAbsent) {
+		return newError(KindFailedPrecondition, textFileAbsent)
 	}
 	if errors.Is(err, host.ErrNoVault) {
 		return newError(KindPermissionDenied, fmt.Sprintf("read book %s: %v", path, err))

@@ -13,8 +13,9 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/convert"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/watchstream"
 	setting "github.com/jiva-studio/numen/libs/core/kernel/usecase/settings"
 )
 
@@ -59,7 +60,7 @@ func (h *Handler) RetryPlugin(
 		if errors.As(err, &unavailable) && unavailable.Reason == plugindomain.NotInstalled {
 			return nil, connect.NewError(connect.CodeNotFound, err)
 		}
-		return nil, wire.NewInternalError(err)
+		return nil, rpcerror.NewInternalError(err)
 	}
 	reply := &v1.RetryPluginResponse{}
 	if failure != nil {
@@ -70,12 +71,12 @@ func (h *Handler) RetryPlugin(
 }
 
 // WatchPluginProcesses sends the plugins that run at once, on every change and again every
-// wire.ResendInterval, until the use case closes its channel or a write fails. A closed client is
+// watchstream.ResendInterval, until the use case closes its channel or a write fails. A closed client is
 // detected only by the failed write.
 func (h *Handler) WatchPluginProcesses(
 	ctx context.Context, _ *connect.Request[v1.WatchPluginProcessesRequest], out *connect.ServerStream[v1.WatchPluginProcessesResponse],
 ) error {
-	return wire.RunWatch(ctx, out, wire.ResendInterval, wire.GetLastOrEmpty, func(ctx context.Context, send func(*v1.WatchPluginProcessesResponse) error) error {
+	return watchstream.RunWatch(ctx, out, watchstream.ResendInterval, watchstream.GetLastOrEmpty, func(ctx context.Context, send func(*v1.WatchPluginProcessesResponse) error) error {
 		watch := h.processes.Execute(ctx)
 		for {
 			select {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * The dialog of a new device: the camera scans the QR code of a device that has the account, and a machine
- * without a camera shows a field to paste its link into instead. Then it shows the name of this device and asks
+ * The dialog of a new device: the camera scans the QR code of a device that has the account, a machine without a
+ * camera says so, and the person may choose to paste its link into a field instead. Then it shows the name of this device and asks
  * whether to join the identity. Escape closes it. It draws the state it is given and says what the person did.
  */
 import { Dialog, type ScannerCamera } from '@numen/ui'
@@ -17,7 +17,6 @@ defineProps<{ state: JoinState; camera?: ScannerCamera }>()
 const emit = defineEmits<{
   (e: 'change', text: string): void
   (e: 'scanned', text: string): void
-  (e: 'unavailable'): void
   (e: 'extra'): void
   (e: 'submit'): void
   (e: 'decline'): void
@@ -44,7 +43,6 @@ const emit = defineEmits<{
       v-bind="camera === undefined ? {} : { camera }"
       @update:model-value="emit('change', $event)"
       @scanned="emit('scanned', $event)"
-      @unavailable="emit('unavailable')"
     />
     <LinkProgress
       v-else

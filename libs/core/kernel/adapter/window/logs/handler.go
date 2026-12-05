@@ -13,8 +13,9 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	domainlogs "github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/convert"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/watchstream"
 )
 
 // Watcher streams the recent and incoming log entries until ctx ends.
@@ -53,7 +54,7 @@ func (h *Handler) GetLogLevel(_ context.Context, _ *connect.Request[v1.GetLogLev
 
 func (h *Handler) SetLogLevel(_ context.Context, req *connect.Request[v1.SetLogLevelRequest]) (*connect.Response[v1.SetLogLevelResponse], error) {
 	if err := h.setLevel(convert.ReadLogLevel(req.Msg.GetLevel())); err != nil {
-		return nil, wire.NewInternalError(err)
+		return nil, rpcerror.NewInternalError(err)
 	}
 	return connect.NewResponse(&v1.SetLogLevelResponse{}), nil
 }
@@ -75,17 +76,17 @@ func (h *Handler) WriteLog(
 		if errors.Is(err, domainlogs.ErrEmptyMessage) {
 			return nil, connect.NewError(connect.CodeInvalidArgument, err)
 		}
-		return nil, wire.NewInternalError(err)
+		return nil, rpcerror.NewInternalError(err)
 	}
 	return connect.NewResponse(&v1.WriteLogResponse{}), nil
 }
 
 // WatchLogs sends the recent log entries at once, each new batch as entries arrive, and a heartbeat
-// every wire.ResendInterval until the caller disconnects.
+// every watchstream.ResendInterval until the caller disconnects.
 func (h *Handler) WatchLogs(
 	ctx context.Context, _ *connect.Request[v1.WatchLogsRequest], out *connect.ServerStream[v1.WatchLogsResponse],
 ) error {
-	return wire.RunWatch(ctx, out, wire.ResendInterval, nil, func(ctx context.Context, send func(*v1.WatchLogsResponse) error) error {
+	return watchstream.RunWatch(ctx, out, watchstream.ResendInterval, nil, func(ctx context.Context, send func(*v1.WatchLogsResponse) error) error {
 		watch := h.watcher.Execute(ctx)
 		for {
 			select {

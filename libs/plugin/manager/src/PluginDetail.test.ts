@@ -17,6 +17,8 @@ const CONTRIBUTIONS: readonly PluginContribution[] = [
   { kind: 'permissions', items: [{ text: 'vault:read', detail: '', keys: '' }] },
 ]
 
+const ROOT = '/plugin-pictures/sample.notes/'
+
 const baseProps = (overrides: Partial<PluginDetailProps> = {}): PluginDetailProps => ({
   plugin: createManagedPlugin('sample.notes', 'Notes', {
     version: '2.1.0',
@@ -24,7 +26,6 @@ const baseProps = (overrides: Partial<PluginDetailProps> = {}): PluginDetailProp
     contributions: CONTRIBUTIONS,
   }),
   isEnabled: true,
-  readme: '',
   dataFileCount: 0,
   problem: '',
   canInstall: false,
@@ -67,13 +68,19 @@ describe('PluginDetail', () => {
     expect(wrapper.text()).toContain('Takes notes.')
   })
 
-  it('goes back from the back button and from the Settings segment of the path', async () => {
+  it('goes back from the Settings crumb of the path', async () => {
     const wrapper = mountDetail()
 
-    await wrapper.get('button[aria-label="Back"]').trigger('click')
     await wrapper.get('nav button').trigger('click')
 
-    expect(wrapper.emitted('back')).toHaveLength(2)
+    expect(wrapper.emitted('back')).toHaveLength(1)
+  })
+
+  it('has no back arrow, only the crumbs of the path', () => {
+    const wrapper = mountDetail()
+
+    expect(wrapper.find('button[aria-label="Back"]').exists()).toBe(false)
+    expect(wrapper.findAll('nav button')).toHaveLength(2)
   })
 
   it('goes back from the category segment of the path', async () => {
@@ -89,15 +96,17 @@ describe('PluginDetail', () => {
 
     expect(nav.attributes('aria-label')).toBe('Path')
     expect(nav.findAll('button').map((one) => one.text())).toStrictEqual(['Settings', 'Other'])
-    expect(nav.get('[aria-current="page"]').text()).toBe('Notes')
+    const current = nav.get('[aria-current="page"]')
+    expect(current.text()).toBe('Notes')
+    expect(current.element.tagName).toBe('H1')
   })
 
-  it('puts the Enabled label and the switch in the toolbar, with no running state', () => {
-    const toolbar = mountDetail().get('.settings-toolbar')
+  it('puts the Enabled label and the switch in the heading, with no running state', () => {
+    const header = mountDetail().get('.settings-header')
 
-    expect(toolbar.text()).toContain('Enabled')
-    expect(toolbar.text()).not.toContain('Running')
-    expect(toolbar.find('[role="switch"]').exists()).toBe(true)
+    expect(header.text()).toContain('Enabled')
+    expect(header.text()).not.toContain('Running')
+    expect(header.find('[role="switch"]').exists()).toBe(true)
   })
 
   it('shows the enabled switch of an installed plugin and emits its change', () => {
@@ -155,7 +164,9 @@ describe('PluginDetail', () => {
   })
 
   it('draws the README on About without its title and its comments', async () => {
-    const wrapper = mountDetail({ readme: '# Notes\n\nSummary.\n\n<!-- more -->\n\nDetails.' })
+    const wrapper = mountDetail({
+      readme: { text: '# Notes\n\nSummary.\n\n<!-- more -->\n\nDetails.', fileRoot: ROOT },
+    })
     await openTab(wrapper, 'About')
 
     const panel = wrapper.get('[role="tabpanel"]')
@@ -163,6 +174,23 @@ describe('PluginDetail', () => {
     expect(panel.text()).toContain('Details.')
     expect(panel.find('h1').exists()).toBe(false)
     expect(panel.html()).not.toContain('more')
+  })
+
+  it('draws the pictures of the README on About from the files of the plugin', async () => {
+    const wrapper = mountDetail({
+      readme: {
+        text: '# Notes\n\n<picture>\n  <source media="(prefers-color-scheme: dark)" srcset="screenshots/note-dark.webp">\n  <img alt="A note" src="screenshots/note-light.webp">\n</picture>',
+        fileRoot: ROOT,
+      },
+    })
+    await openTab(wrapper, 'About')
+
+    const panel = wrapper.get('[role="tabpanel"]')
+    expect(panel.findAll('img').map((one) => one.attributes('src'))).toStrictEqual([
+      `${ROOT}screenshots/note-light.webp`,
+      `${ROOT}screenshots/note-dark.webp`,
+    ])
+    expect(panel.text()).not.toContain('<picture>')
   })
 
   it('draws the description on About where the plugin has no README', async () => {
@@ -204,7 +232,9 @@ describe('PluginDetail', () => {
 
     const text = wrapper.get('[role="tabpanel"]').text()
     expect(text).toContain('vault:read')
-    expect(text.indexOf('Read your notes, files and tabs.')).toBeLessThan(text.indexOf('vault:read'))
+    expect(text.indexOf('Read your notes, files and tabs.')).toBeLessThan(
+      text.indexOf('vault:read'),
+    )
     expect(text).toContain('Read your notes, files and tabs.')
     expect(text).toContain('Call llm.chat through your connections.')
     expect(text).toContain('Access the app does not describe.')

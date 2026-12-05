@@ -9,7 +9,8 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/license"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/watchstream"
 	licenses "github.com/jiva-studio/numen/libs/core/kernel/usecase/license"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
@@ -40,7 +41,7 @@ func (h *Handler) ListLicenses(
 ) (*connect.Response[v1.ListLicensesResponse], error) {
 	entries, err := h.licenses.List.Execute(ctx)
 	if err != nil {
-		return nil, wire.NewInternalError(err)
+		return nil, rpcerror.NewInternalError(err)
 	}
 	return connect.NewResponse(&v1.ListLicensesResponse{
 		Licenses: writeLicenses(entries),
@@ -59,7 +60,7 @@ func (h *Handler) ActivateLicense(
 	if err != nil {
 		code, served := getErrorCode(err)
 		if !served {
-			return nil, wire.NewInternalError(err)
+			return nil, rpcerror.NewInternalError(err)
 		}
 		return connect.NewResponse(&v1.ActivateLicenseResponse{
 			Error:  code,
@@ -81,7 +82,7 @@ func (h *Handler) DeactivateLicense(
 	if err != nil {
 		code, served := getErrorCode(err)
 		if !served {
-			return nil, wire.NewInternalError(err)
+			return nil, rpcerror.NewInternalError(err)
 		}
 		return connect.NewResponse(&v1.DeactivateLicenseResponse{
 			Error:  code,
@@ -100,7 +101,7 @@ func (h *Handler) WatchLicenses(
 	_ *connect.Request[v1.WatchLicensesRequest],
 	out *connect.ServerStream[v1.WatchLicensesResponse],
 ) error {
-	return wire.RunWatch(ctx, out, wire.ResendInterval, wire.GetLastOrEmpty, func(ctx context.Context, send func(*v1.WatchLicensesResponse) error) error {
+	return watchstream.RunWatch(ctx, out, watchstream.ResendInterval, watchstream.GetLastOrEmpty, func(ctx context.Context, send func(*v1.WatchLicensesResponse) error) error {
 		return h.licenses.Watch.Execute(ctx, func(entries []license.Info) error {
 			return send(&v1.WatchLicensesResponse{Licenses: writeLicenses(entries)})
 		})
@@ -108,7 +109,7 @@ func (h *Handler) WatchLicenses(
 }
 
 func getDetail(err error) string {
-	return wire.GetErrorDetail(err,
+	return rpcerror.GetErrorDetail(err,
 		license.ErrNotFound,
 		license.ErrInvalidKey,
 		license.ErrActivationLimitReached,

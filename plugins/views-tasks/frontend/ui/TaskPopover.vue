@@ -30,7 +30,7 @@ const taskList = computed(() => sortTasks(props.tasks))
 </script>
 
 <template>
-  <div class="task-popover" role="dialog" aria-modal="false" :aria-label="words.title">
+  <div class="task-popover">
     <div class="task-popover__header">
       <span class="task-popover__title">{{ words.title }}</span>
       <Button
@@ -89,11 +89,6 @@ const taskList = computed(() => sortTasks(props.tasks))
   width: var(--popover-width);
   max-width: calc(100vw - var(--popover-edge-gap));
   max-height: var(--popover-max-height);
-  background: var(--numen-raised);
-  color: var(--numen-ink);
-  border: 1px solid var(--numen-panel-border);
-  border-radius: var(--numen-radius-popup);
-  box-shadow: var(--numen-panel-shadow);
   overflow: hidden;
 }
 

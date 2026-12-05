@@ -7,7 +7,7 @@ import { createAccount, getMessage } from './subscriptionAccount'
 import { createSubscriptionActions } from './subscriptionActions'
 import { createKeyLink } from './subscriptionKey'
 import { createSubscriptionReader } from './subscriptionReader'
-import { createRefreshLoop } from './subscriptionSchedule'
+import { createPoller, GLOBAL_TIMER, type Timer } from './polling'
 
 const REFRESH_MS = { noIdentity: 3000, ready: 10_000, unreachable: 30_000 } as const
 const SERVER_SETTING = 'server'
@@ -19,6 +19,7 @@ export interface SubscriptionSessionOptions {
   readonly refreshMs?: Readonly<Record<'noIdentity' | 'ready' | 'unreachable', number>> | undefined
   readonly settings?: Pick<PluginSettings, 'get' | 'onChange'> | undefined
   readonly isPaused?: (() => boolean) | undefined
+  readonly timer?: Timer | undefined
 }
 
 /**
@@ -26,7 +27,13 @@ export interface SubscriptionSessionOptions {
  * identity, the server and the payment, and changes the plan or opens the portal.
  */
 export function useSubscriptionSession(options: SubscriptionSessionOptions) {
-  const { client = subscriptionClient, openExternal, refreshMs = REFRESH_MS, settings } = options
+  const {
+    client = subscriptionClient,
+    openExternal,
+    refreshMs = REFRESH_MS,
+    settings,
+    timer = GLOBAL_TIMER,
+  } = options
   const account = createAccount()
   const server = ref(settings?.get<string>(SERVER_SETTING) ?? '')
   const waiting = ref(false)
@@ -44,22 +51,27 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
     subscriptionChanges.problem.value = getMessage(failure)
   }
 
-  const loop = createRefreshLoop({
-    refresh,
-    isWaiting: () => waiting.value,
-    getWait: () =>
+  const poller = createPoller({
+    timer,
+    delayMs: () =>
       account.status.value === 'ready'
         ? refreshMs.ready
         : refreshMs[account.status.value === 'noIdentity' ? 'noIdentity' : 'unreachable'],
-    reportProblem,
+    onFail: reportProblem,
   })
+
+  /** Reads again after every wait; a read is skipped while the card waits on something else. */
+  async function tick(): Promise<void> {
+    if (!waiting.value) await refresh()
+    poller.runAgain(tick)
+  }
 
   /** Reads the subscription and keeps reading it, so the card follows the identity, the server and the payment. */
   async function load(): Promise<void> {
     try {
       await refresh()
     } finally {
-      loop.schedule()
+      poller.runAgain(tick)
     }
   }
 
@@ -72,7 +84,7 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
   })
 
   onScopeDispose(() => {
-    loop.stop()
+    poller.stop()
     followServer?.dispose()
   })
 

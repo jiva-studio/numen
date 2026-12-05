@@ -13,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/trust"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 )
 
 // ownedLog is a share log as the owner writes it: each entry seals one change for the devices of the owner.
@@ -48,7 +49,7 @@ func (l *ownedLog) startEpoch(t *testing.T, kind share.LogKind, subject []byte, 
 	t.Helper()
 	epoch := uint32(len(l.keys))
 	l.keys = append(l.keys, newKey(byte(epoch+1)))
-	previous, err := share.SealPreviousKey(rand.Reader, l.keys[epoch], l.keys[epoch-1], getLogShareID(), epoch)
+	previous, err := syncformat.New().SealPreviousKey(rand.Reader, l.keys[epoch], l.keys[epoch-1], getLogShareID(), epoch)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +77,7 @@ func (l *ownedLog) append(t *testing.T, entry *share.LogEntry, body share.OwnerB
 		entry.KeyCommitment = commitment[:]
 	}
 	body.At = getChangeTime(int(entry.Version))
-	raw, err := body.Encode()
+	raw, err := syncformat.New().EncodeOwnerBody(body)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +86,7 @@ func (l *ownedLog) append(t *testing.T, entry *share.LogEntry, body share.OwnerB
 	if err != nil {
 		t.Fatal(err)
 	}
-	if entry.ShareBody, err = share.SealBody(rand.Reader, key, getLogShareID(), entry.Epoch, share.Body{Name: "Food"}); err != nil {
+	if entry.ShareBody, err = syncformat.New().SealBody(rand.Reader, key, getLogShareID(), entry.Epoch, share.Body{Name: "Food"}); err != nil {
 		t.Fatal(err)
 	}
 	(&world{}).sign(entry, l.device)
@@ -105,7 +106,7 @@ func (l *ownedLog) rules(t *testing.T, authors share.Authors) share.Rules {
 		return l.owner.keys.OpenSealedBox(syncprotocol.SignInPluginID, boxContext, sealed)
 	}
 	return share.Rules{
-		ShareRootID: getLogShareID(), Reader: nil, Authors: authors, Open: open, Format: cloud.ShareFormat{},
+		ShareRootID: getLogShareID(), Reader: nil, Authors: authors, Open: open, Codec: syncformat.New(), Format: cloud.ShareFormat{},
 		LogID: syncprotocol.GetShareLogID(getLogShareID()),
 	}
 }
@@ -357,26 +358,5 @@ func TestOwnerFollower_FollowsTheEntriesOfAnActiveDeviceAfterTheBoundary(t *test
 
 	if err != nil || position.Version != 8 || position.Folder != "Life/Meals" {
 		t.Errorf("position = %+v, error = %v, want the update of the desktop followed to version 8", position, err)
-	}
-}
-
-func TestOpenOwnerPosition_OpensThePositionOnlyWithItsKeyForItsShare(t *testing.T) {
-	shareID, key := bytes.Repeat([]byte{0x31}, 16), newKey(5)
-	position := share.OwnerPosition{Version: 3, HeadID: [32]byte{9}, Folder: "Food", Keys: share.Keys{}.Add(0, newKey(1))}
-	sealed, err := share.SealOwnerPosition(rand.Reader, key, shareID, position)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	opened, err := share.OpenOwnerPosition(key, shareID, sealed)
-
-	if err != nil || opened.Version != 3 || opened.HeadID != position.HeadID || opened.Folder != "Food" || len(opened.Keys) != 1 {
-		t.Fatalf("position = %+v, error = %v, want %+v", opened, err, position)
-	}
-	if _, err := share.OpenOwnerPosition(newKey(6), shareID, sealed); !errors.Is(err, share.ErrCannotOpen) {
-		t.Errorf("open with another key: error = %v, want ErrCannotOpen", err)
-	}
-	if _, err := share.OpenOwnerPosition(key, bytes.Repeat([]byte{0x32}, 16), sealed); !errors.Is(err, share.ErrCannotOpen) {
-		t.Errorf("open for another share: error = %v, want ErrCannotOpen", err)
 	}
 }

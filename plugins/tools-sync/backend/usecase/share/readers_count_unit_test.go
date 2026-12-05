@@ -14,6 +14,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 )
 
 // ownerLog writes the log of one share the way the devices of the owner did before the test starts.
@@ -65,14 +66,14 @@ func (l *ownerLog) append(t *testing.T, kind domainshare.LogKind, subject, previ
 		entry.KeyCommitment = commitment[:]
 	}
 	body.At = l.at
-	raw, err := body.Encode()
+	raw, err := syncformat.New().EncodeOwnerBody(body)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if entry.OwnerBody, err = l.env.deps.Read.Crypto.SealData(t.Context(), domainshare.GetOwnerBodyContext(l.shareID, entry.Version), raw); err != nil {
 		t.Fatal(err)
 	}
-	if entry.ShareBody, err = domainshare.SealBody(rand.Reader, key, l.shareID, entry.Epoch, domainshare.Body{Name: "Food"}); err != nil {
+	if entry.ShareBody, err = syncformat.New().SealBody(rand.Reader, key, l.shareID, entry.Epoch, domainshare.Body{Name: "Food"}); err != nil {
 		t.Fatal(err)
 	}
 	entry.Signature = computeTestSig(l.env.acc.deviceKey, l.env.shareFmt.GetEntryMessage(entry))
@@ -103,7 +104,7 @@ func (l *ownerLog) remove(t *testing.T, label string) {
 	t.Helper()
 	epoch := uint32(len(l.keys))
 	fresh := [32]byte(bytes.Repeat([]byte{byte(0x41 + epoch)}, 32))
-	previous, err := domainshare.SealPreviousKey(rand.Reader, fresh, l.keys[epoch-1], l.shareID, epoch)
+	previous, err := syncformat.New().SealPreviousKey(rand.Reader, fresh, l.keys[epoch-1], l.shareID, epoch)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -310,7 +311,7 @@ func TestRemoveReader_SealsTheNewKeyToEachActiveReaderAndToNoOther(t *testing.T)
 	if commitment := domainshare.GetKeyCommitment(fresh, l.shareID, 2); !bytes.Equal(entry.KeyCommitment, commitment[:]) {
 		t.Errorf("key commitment = %x, want the commitment of the new key", entry.KeyCommitment)
 	}
-	if older, err := domainshare.OpenPreviousKey(fresh, l.shareID, 2, entry.PrevKeySeal); err != nil || older != l.keys[1] {
+	if older, err := syncformat.New().OpenPreviousKey(fresh, l.shareID, 2, entry.PrevKeySeal); err != nil || older != l.keys[1] {
 		t.Errorf("previous key = %x (%v), want the key of epoch 1", older, err)
 	}
 }

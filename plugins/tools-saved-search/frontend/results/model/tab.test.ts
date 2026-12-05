@@ -124,6 +124,19 @@ describe('following the results of a saved search', () => {
     expect(state.view.value?.items).toHaveLength(3)
   })
 
+  it('words a failure that carries platform text by its code', async () => {
+    const { service, tab, state } = setup()
+    service.getResults = async () => {
+      throw new Error('socket hang up')
+    }
+
+    tab.follow()
+    service.watch.emit(COMPUTED)
+    await settle()
+
+    expect(state.failure.value).toBe('Numen is not responding; retrying')
+  })
+
   it('clears the failure once getResults answers again', async () => {
     const { service, tab, state } = setup()
     tab.follow()

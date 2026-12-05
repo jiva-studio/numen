@@ -24,6 +24,7 @@ type Deps struct {
 	Chain          ports.Chain
 	Revisions      ports.RevisionReader
 	RevisionFormat note.RevisionFormat
+	Metas          ports.Metas
 }
 
 // Reader reads the heads of the files of a vault from the pages of the server.
@@ -51,7 +52,7 @@ func (r *Reader) Read(ctx context.Context, vault transfer.Vault) (domain.ServerH
 		} else if !bytes.Equal(found.EpochID, page.RestoreEpochID) {
 			return domain.ServerHeads{}, ErrEpochMoved
 		}
-		addHeads(found, vault, authors, page.Changes, r.deps.RevisionFormat)
+		addHeads(found, vault, authors, page.Changes, r.deps.RevisionFormat, r.deps.Metas)
 		if err := r.deps.RevisionFormat.CheckPage(pages, since, page.NextSeq, page.HasMore); err != nil {
 			return domain.ServerHeads{}, err
 		}
@@ -62,7 +63,7 @@ func (r *Reader) Read(ctx context.Context, vault transfer.Vault) (domain.ServerH
 	}
 }
 
-func addHeads(found domain.ServerHeads, vault transfer.Vault, authors trust.Authors, changes []*note.StoredRevision, format note.RevisionFormat) {
+func addHeads(found domain.ServerHeads, vault transfer.Vault, authors trust.Authors, changes []*note.StoredRevision, format note.RevisionFormat, metas ports.Metas) {
 	for _, stored := range changes {
 		if note.CheckStoredRevision(stored, vault.ID, authors.IsTrusted, format) != nil {
 			delete(found.ByFile, string(stored.GetFileID()))
@@ -75,7 +76,7 @@ func addHeads(found domain.ServerHeads, vault transfer.Vault, authors trust.Auth
 			IsDeleted: rev.IsDeleted, IsBlobMissing: false,
 		}
 		if key, isKnown := vault.GetKey(rev.Epoch); isKnown && !rev.IsDeleted {
-			if meta, err := note.OpenStoredRevision(key, stored, vault.ID, authors.IsTrusted, format); err == nil {
+			if meta, err := note.OpenStoredRevision(key, stored, vault.ID, authors.IsTrusted, format, metas); err == nil {
 				head.Hash, head.Path = meta.Hash, meta.Path
 			}
 		}
