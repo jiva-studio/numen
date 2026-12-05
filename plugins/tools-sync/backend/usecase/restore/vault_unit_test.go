@@ -23,6 +23,9 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore/localfiles"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore/resend"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore/serverheads"
 )
 
 func signTestRevision(key, message []byte) []byte {
@@ -484,22 +487,18 @@ func newRestoreFixture(t *testing.T) *restoreFixture {
 	}
 }
 
-func (f *restoreFixture) deps() Deps {
-	return Deps{
-		Epochs:         f.epochs,
-		Chain:          f.chain,
-		Identity:       f.identity,
-		Revisions:      f.revisions,
-		RevisionFormat: f.format,
-		Blobs:          f.blobs,
-		Crypto:         f.crypto,
-		Host:           f.host,
-		State:          f.state,
-		Commit:         f.commit,
-		Remove:         f.remove,
-		Clock:          f.clock,
-		Unrestored:     f.lost,
-		Shares:         fakeShares{},
+func (f *restoreFixture) deps() VaultDeps {
+	return VaultDeps{
+		Heads:      serverheads.NewReader(serverheads.Deps{Identity: f.identity, Chain: f.chain, Revisions: f.revisions, RevisionFormat: f.format}),
+		Files:      localfiles.NewReader(f.host),
+		Send:       resend.NewSender(resend.Deps{Commit: f.commit, Remove: f.remove, Records: f.state, Clock: f.clock}),
+		Epochs:     f.epochs,
+		Blobs:      f.blobs,
+		Crypto:     f.crypto,
+		State:      f.state,
+		Clock:      f.clock,
+		Unrestored: f.lost,
+		Shares:     fakeShares{},
 	}
 }
 
@@ -1281,6 +1280,7 @@ func TestRecovery_GetAdoptedRecordAndGetRemovalCreateEmptyRecordWhenMissing(t *t
 	revID := makeTestID(0x88)
 	run := &recovery{
 		hashes: map[string]string{"new.md": "hash-new"},
+		target: ports.RecoveryTarget{Records: transfer.NewTable(nil)},
 	}
 
 	adopted := run.getAdoptedRecord(domainrestore.Action{
@@ -1305,9 +1305,9 @@ func TestRecovery_GetAdoptedRecordAndGetRemovalCreateEmptyRecordWhenMissing(t *t
 		t.Errorf("removal = %+v, want populated removal record", removal)
 	}
 
-	run.setRecord(adopted)
-	if len(run.records) != 1 || !bytes.Equal(run.records[0].FileID, fileID) {
-		t.Fatalf("records = %+v, want 1 appended record", run.records)
+	run.target.Records.Set(adopted)
+	if records := run.target.Records.List(); len(records) != 1 || !bytes.Equal(records[0].FileID, fileID) {
+		t.Fatalf("records = %+v, want 1 appended record", records)
 	}
 }
 

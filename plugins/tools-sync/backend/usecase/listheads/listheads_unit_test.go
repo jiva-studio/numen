@@ -17,7 +17,8 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog"
-	usecaserestore "github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog/cataloglog"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore/serverheads"
 )
 
 type stubIdentity struct {
@@ -90,9 +91,12 @@ type portDeps struct {
 func build(deps portDeps) *ListHeads {
 	return NewListHeads(Deps{
 		Keys: catalog.NewListVaultKeys(catalog.Deps{
-			Catalog: deps.Catalog, Format: deps.CatalogFormat, Chain: deps.Chain, Crypto: deps.Crypto, Identity: deps.Identity, Journals: deps.Journals,
+			Log: cataloglog.NewLog(cataloglog.Deps{
+				Catalog: deps.Catalog, Format: deps.CatalogFormat, Chain: deps.Chain, Crypto: deps.Crypto, Identity: deps.Identity, Journals: deps.Journals,
+			}),
+			Crypto: deps.Crypto, Identity: deps.Identity,
 		}),
-		Heads: usecaserestore.NewListVaultHeads(usecaserestore.HeadDeps{
+		Heads: serverheads.NewListVaultHeads(serverheads.Deps{
 			Identity: deps.Identity, Chain: deps.Chain, Revisions: deps.Revisions, RevisionFormat: deps.RevisionFormat,
 		}),
 	})

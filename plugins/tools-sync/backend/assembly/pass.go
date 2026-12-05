@@ -9,7 +9,6 @@ import (
 	sharedomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/commit"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
@@ -53,12 +52,12 @@ func NewSyncVaultReading(deps Deps, pass PassDeps, shares SharesReader) *syncvau
 	register := registerAgain{connect: catalog.NewConnectVault(catalogDeps)}
 	sharing := deps.Shares.NewShareDeps()
 	keys := sharekeys.NewShareKeys(sharekeys.Deps{Shares: shares, Rewrap: share.NewRewrapFolder(sharing), Rotate: share.NewRotateDueKey(sharing), Health: pass.Passes.Health})
-	recovery := deps.Recovery.NewRecoveryDeps(commit.NewCommitRevisions(commits), commit.NewCommitRemovals(commits), shares)
+	recovery := deps.Recovery.NewVaultDeps(commit.NewCommitRevisions(commits), commit.NewCommitRemovals(commits), shares)
 	steps := pass.Passes
 	return steps.NewSyncVault(syncvault.Steps{
-		Received: steps.NewSyncReceivedShares(receive.NewPullShare(deps.ReceivedShares.NewReceiveDeps())),
+		Received: steps.NewSyncReceivedShares(deps.ReceivedShares.NewPullShare()),
 		Open:     steps.NewOpen(register, catalog.NewRenameRemoteVault(catalogDeps), shares, reports),
-		Prepare:  steps.NewPrepare(pulling.Downloads, pulls, restore.NewRecoverAccount(recovery), restore.NewRecoverVault(recovery), register, reports),
+		Prepare:  steps.NewPrepare(pulling.Downloads, pulls, deps.Recovery.NewRecoverAccount(), restore.NewRecoverVault(recovery), register, reports),
 		Keys:     keys,
 		Push: steps.NewPush(
 			pass.Changes.NewReadChanges(), guard, commit.NewCommitMoves(commits), commit.NewCommitRemovals(commits), commit.NewCommitRevisions(commits), keys,

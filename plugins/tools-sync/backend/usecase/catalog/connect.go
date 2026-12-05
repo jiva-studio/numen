@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"sync"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -40,18 +41,29 @@ type ConnectInput struct {
 
 // ConnectVault ties a local vault to a synced vault.
 type ConnectVault struct {
-	reader reader
-	mu     sync.Mutex
+	log      Log
+	identity ports.Identity
+	crypto   ports.Crypto
+	host     ports.Host
+	state    ports.Links
+	forget   ports.Forgetter
+	health   ports.Health
+	random   io.Reader
+	locker   ports.VaultLocker
+	mu       sync.Mutex
 }
 
 // NewConnectVault returns the use case over the dependencies.
 func NewConnectVault(deps Deps) *ConnectVault {
-	return &ConnectVault{reader: reader{deps: deps}, mu: sync.Mutex{}}
+	return &ConnectVault{
+		log: deps.Log, identity: deps.Identity, crypto: deps.Crypto, host: deps.Host, state: deps.State, forget: deps.Forget,
+		health: deps.Health, random: deps.Random, locker: deps.Locker, mu: sync.Mutex{},
+	}
 }
 
 // Execute connects the vault while it holds the lock of the vault, so no pass writes the link meanwhile. It waits for a pass over the vault that runs.
 func (u *ConnectVault) Execute(ctx context.Context, in ConnectInput) error {
-	unlock, err := u.reader.deps.Locker.LockVault(ctx, in.VaultID)
+	unlock, err := u.locker.LockVault(ctx, in.VaultID)
 	if err != nil {
 		return err
 	}
@@ -64,7 +76,7 @@ func (u *ConnectVault) ExecuteHeld(ctx context.Context, in ConnectInput) error {
 	if in.Mode != ModeNew && in.Mode != ModeExisting {
 		return errUnknownMode
 	}
-	if _, err := u.reader.deps.Identity.GetPublicIdentity(ctx); err != nil {
+	if _, err := u.identity.GetPublicIdentity(ctx); err != nil {
 		return err
 	}
 	u.mu.Lock()
@@ -93,11 +105,11 @@ func (u *ConnectVault) ExecuteHeld(ctx context.Context, in ConnectInput) error {
 	if err != nil {
 		return err
 	}
-	return u.reader.deps.Health.Clear(ctx, healthkey.Create(keyOtherIdentity, string(in.VaultID)))
+	return u.health.Clear(ctx, healthkey.Create(keyOtherIdentity, string(in.VaultID)))
 }
 
 func (u *ConnectVault) checkNotReceived(ctx context.Context, id domain.VaultID) error {
-	link, err := u.reader.deps.State.ReadLink(ctx, id)
+	link, err := u.state.ReadLink(ctx, id)
 	if errors.Is(err, vaultlink.ErrNotConnected) {
 		return nil
 	}
@@ -111,10 +123,10 @@ func (u *ConnectVault) checkNotReceived(ctx context.Context, id domain.VaultID) 
 }
 
 func (u *ConnectVault) forgetOtherServer(ctx context.Context, id domain.VaultID) error {
-	_, err := u.reader.deps.State.ReadLink(ctx, id)
+	_, err := u.state.ReadLink(ctx, id)
 	switch {
 	case errors.Is(err, vaultlink.ErrOtherServer):
-		return u.reader.deps.Forget.ForgetVault(ctx, id)
+		return u.forget.ForgetVault(ctx, id)
 	case errors.Is(err, vaultlink.ErrNotConnected):
 		return nil
 	}
@@ -122,7 +134,7 @@ func (u *ConnectVault) forgetOtherServer(ctx context.Context, id domain.VaultID)
 }
 
 func (u *ConnectVault) getVault(ctx context.Context, id domain.VaultID) (domain.Vault, error) {
-	vaults, err := u.reader.deps.Host.GetVaults(ctx)
+	vaults, err := u.host.GetVaults(ctx)
 	if err != nil {
 		return domain.Vault{}, err
 	}
@@ -135,7 +147,7 @@ func (u *ConnectVault) getVault(ctx context.Context, id domain.VaultID) (domain.
 }
 
 func (u *ConnectVault) checkNotConnected(ctx context.Context, in ConnectInput) error {
-	links, err := u.reader.readLinks(ctx)
+	links, err := readLinks(ctx, u.host, u.state)
 	if err != nil {
 		return err
 	}
@@ -148,27 +160,27 @@ func (u *ConnectVault) checkNotConnected(ctx context.Context, in ConnectInput) e
 	if !isLinked {
 		return nil
 	}
-	isForeign, err := ports.IsKeyForeign(ctx, u.reader.deps.Crypto, own)
+	isForeign, err := ports.IsKeyForeign(ctx, u.crypto, own)
 	if err != nil {
 		return err
 	}
 	if !isForeign {
 		return errAlreadyConnected
 	}
-	return u.reader.deps.Forget.ForgetVault(ctx, in.VaultID)
+	return u.forget.ForgetVault(ctx, in.VaultID)
 }
 
 func (u *ConnectVault) connectNew(ctx context.Context, id domain.VaultID, name string) error {
-	key, err := note.NewID(u.reader.deps.Random, keySize)
+	key, err := note.NewID(u.random, keySize)
 	if err != nil {
 		return err
 	}
-	remoteID, err := note.NewID(u.reader.deps.Random, 16)
+	remoteID, err := note.NewID(u.random, 16)
 	if err != nil {
 		return err
 	}
 	body := vaultlink.CatalogBody{LocalID: string(id), Name: name, Key: key, Keys: nil, Removed: false}
-	if err := u.reader.appendEntry(ctx, entryInput{vaultID: remoteID, isCreating: true, body: body}); err != nil {
+	if err := u.log.AppendEntry(ctx, vaultlink.CatalogAppend{VaultID: remoteID, IsCreating: true, Body: body}); err != nil {
 		return err
 	}
 	return u.writeLink(ctx, id, remoteID, name, body.GetKeys())
@@ -179,24 +191,20 @@ func (u *ConnectVault) connectExisting(ctx context.Context, in ConnectInput, nam
 	if err != nil {
 		return ErrUnknownRemoteVault
 	}
-	entries, err := u.reader.read(ctx)
-	if err != nil {
-		return err
-	}
-	vaults, err := u.reader.mergeEntries(ctx, entries)
+	vaults, err := u.log.ListVaults(ctx)
 	if err != nil {
 		return err
 	}
 	for _, one := range vaults {
-		if string(one.vaultID) == string(remoteID) && !one.body.Removed {
-			return u.writeLink(ctx, in.VaultID, remoteID, name, one.body.GetKeys())
+		if string(one.VaultID) == string(remoteID) && !one.Body.Removed {
+			return u.writeLink(ctx, in.VaultID, remoteID, name, one.Body.GetKeys())
 		}
 	}
 	return ErrUnknownRemoteVault
 }
 
 func (u *ConnectVault) writeLink(ctx context.Context, id domain.VaultID, remoteID []byte, name string, keys []vaultlink.VaultKey) error {
-	first, later, err := vaultlink.SealKeys(ctx, u.reader.deps.Crypto, remoteID, keys)
+	first, later, err := vaultlink.SealKeys(ctx, u.crypto, remoteID, keys)
 	if err != nil {
 		return err
 	}
@@ -204,5 +212,5 @@ func (u *ConnectVault) writeLink(ctx context.Context, id domain.VaultID, remoteI
 		Server: "", RemoteVaultID: hex.EncodeToString(remoteID), SealedKey: first, LaterKeys: later, CatalogName: name, ServerSeq: 0, HighSeq: 0, RestoreEpochID: nil,
 		FeedCursor: vaultlink.FeedCursor{FeedID: "", Seq: 0}, Recovery: nil, Removed: nil, Retired: nil, Kind: "", Received: nil, UploadFailures: nil,
 	}
-	return u.reader.deps.State.WriteLink(ctx, id, link)
+	return u.state.WriteLink(ctx, id, link)
 }

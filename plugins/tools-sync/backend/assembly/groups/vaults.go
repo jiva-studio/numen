@@ -10,10 +10,11 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog/cataloglog"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/endorse"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/listvaults"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/preview"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore/serverheads"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/revokebounds"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/rotatevaultkeys"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/unlink"
@@ -47,9 +48,10 @@ type Catalogs struct {
 
 // NewCatalogDeps returns the dependencies of the use cases of the catalog.
 func (g Catalogs) NewCatalogDeps() catalog.Deps {
+	log := cataloglog.NewLog(cataloglog.Deps{Catalog: g.Access, Format: g.Format, Chain: g.Chain, Crypto: g.Crypto, Identity: g.Identity, Journals: g.Journals})
 	return catalog.Deps{
-		Catalog: g.Access, Format: g.Format, Chain: g.Chain, Crypto: g.Crypto, Identity: g.Identity, Host: g.Host, State: g.Links, Journals: g.Journals,
-		Cloud: g.Cloud, Challenges: g.Challenges, Forget: g.Forget, Health: g.Health, Random: g.Random, Locker: g.Locker,
+		Log: log, Crypto: g.Crypto, Identity: g.Identity, Host: g.Host, State: g.Links, Cloud: g.Cloud, Challenges: g.Challenges, Forget: g.Forget,
+		Health: g.Health, Random: g.Random, Locker: g.Locker,
 	}
 }
 
@@ -138,6 +140,6 @@ func (g Keys) NewReadBoundaries() *revokebounds.ReadBoundaries {
 }
 
 // NewListVaultHeads returns the use case that lists the heads of the vaults on the server.
-func (g Keys) NewListVaultHeads() *restore.ListVaultHeads {
-	return restore.NewListVaultHeads(restore.HeadDeps{Identity: g.Identity, Chain: g.Chain, Revisions: g.Revisions, RevisionFormat: g.RevisionFormat})
+func (g Keys) NewListVaultHeads() *serverheads.ListVaultHeads {
+	return serverheads.NewListVaultHeads(serverheads.Deps{Identity: g.Identity, Chain: g.Chain, Revisions: g.Revisions, RevisionFormat: g.RevisionFormat})
 }

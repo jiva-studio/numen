@@ -95,14 +95,11 @@ func newListFixture(t *testing.T) *listFixture {
 		cloud:    &fakeCloudVaults{},
 	}
 	f.deps = Deps{
-		Catalog:  f.catalog,
-		Format:   fakeConnectFormat{},
-		Chain:    f.chain,
+		Log:      cataloglog.NewLog(cataloglog.Deps{Catalog: f.catalog, Format: fakeConnectFormat{}, Chain: f.chain, Crypto: f.crypto, Identity: f.identity, Journals: f.journals}),
 		Crypto:   f.crypto,
 		Identity: f.identity,
 		Host:     f.host,
 		State:    f.links,
-		Journals: f.journals,
 		Cloud:    f.cloud,
 	}
 	return f

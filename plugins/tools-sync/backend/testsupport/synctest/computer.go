@@ -353,7 +353,7 @@ func (c *Computer) SyncDeps() assembly.Deps {
 		},
 		Subscription: groups.Subscription{Subscriptions: c.getSubscriptions(), Shop: c.Cloud, Identity: c.Account, Health: c.NewHealth()},
 		Recovery: groups.Recovery{
-			Address: c.Server.URL, Epochs: c.Cloud, Mirror: c.State, Catalog: catalogSide, CatalogFormat: cloud.CatalogFormat{}, BlobLocations: cloud.NewBlobs(c.Cloud.BlobAPI),
+			Epochs: c.Cloud, Mirror: c.State, Catalog: catalogSide, CatalogFormat: cloud.CatalogFormat{}, BlobLocations: cloud.NewBlobs(c.Cloud.BlobAPI),
 			Unrestored: c.State, Chain: c.Cloud, Identity: c.Account, Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Crypto: c.Account, Host: c.Host,
 			State: c.State, Clock: c.Clock,
 		},
@@ -425,9 +425,12 @@ func (c *Computer) PreviewDeps() preview.Deps {
 	}
 }
 
-func (c *Computer) RestoreDeps() restore.Deps {
+func (c *Computer) RestoreDeps() restore.VaultDeps { return c.RestoreDepsOver(c.SyncDeps().Recovery) }
+
+// RestoreDepsOver returns the dependencies of the recovery of a vault built over recovery.
+func (c *Computer) RestoreDepsOver(recovery groups.Recovery) restore.VaultDeps {
 	shares := readshares.NewReadShares(c.ShareSources().Read)
-	return c.SyncDeps().Recovery.NewRecoveryDeps(commit.NewCommitRevisions(c.CommitDeps()), commit.NewCommitRemovals(c.CommitDeps()), shares)
+	return recovery.NewVaultDeps(commit.NewCommitRevisions(c.CommitDeps()), commit.NewCommitRemovals(c.CommitDeps()), shares)
 }
 
 // NewCloud returns the cloud adapter of this computer over the address, with the stream client that has no

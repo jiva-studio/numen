@@ -134,7 +134,7 @@ func newStores(state *hoststore.State) stores {
 	return stores{links: hoststore.NewLinks(state), progress: hoststore.NewProgress(state), removals: hoststore.NewRemovals(state), account: hoststore.NewAccount(state)}
 }
 
-func (r *runtime) newSyncDeps(address string, p parts, serverSide *serveradapter.Server, c clouds, s stores) assembly.Deps {
+func (r *runtime) newSyncDeps(p parts, serverSide *serveradapter.Server, c clouds, s stores) assembly.Deps {
 	catalogSide, shares, revisions := cloud.NewCatalog(c.catalog, c.catalog), cloud.NewShares(c.shares, c.blobs), cloud.NewRevisions(c.revisions)
 	id, health, random, format, catalogFormat := p.identity, p.getHealth(), loops.NewRandom(), cloud.RevisionFormat{}, cloud.CatalogFormat{}
 	return assembly.Deps{
@@ -149,7 +149,7 @@ func (r *runtime) newSyncDeps(address string, p parts, serverSide *serveradapter
 			Identity: id, Host: p.vaults, Notes: p.vaults, State: s.links, Statuses: s.progress, Vaults: p.vaults, Clock: p.clock, Locker: s.links,
 			Folders: folders.NewReceivedFolders(r.options.GetReceivedFolder)},
 		Subscription: groups.Subscription{Subscriptions: cloud.NewSubscriptionAccess(c.subscription), Shop: c.subscription, Identity: id, Health: health},
-		Recovery: groups.Recovery{Address: address, Epochs: c.restore, Mirror: s.account, Catalog: catalogSide, CatalogFormat: catalogFormat,
+		Recovery: groups.Recovery{Epochs: c.restore, Mirror: s.account, Catalog: catalogSide, CatalogFormat: catalogFormat,
 			BlobLocations: cloud.NewBlobs(c.blobs), Unrestored: s.links, Chain: c.account, Identity: id, Revisions: revisions, RevisionFormat: format, Crypto: id,
 			Host: p.vaults, State: s.links, Clock: p.clock},
 	}
@@ -181,7 +181,7 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 	r.settings.ReportEpochRoot(ctx, rootsErr)
 	c := newClouds(cloud.Config{Address: address, HTTP: newHTTPClient(), Token: keep.GetToken, Refresh: keep.Refresh, Stream: newStreamHTTPClient(), Storage: nil,
 		StorageTimeout: requestTimeout, Clock: p.clock, Jitter: jitter.NewSystem(), Roots: roots, Now: p.clock.Now, Serials: cloud.NewSerials(s.account, address)})
-	deps, wired := r.newSyncDeps(address, p, serverSide, c, s), r.newPassDeps(p, c, s)
+	deps, wired := r.newSyncDeps(p, serverSide, c, s), r.newPassDeps(p, c, s)
 	wired.Pull.Downloads = wired.Downloads.NewDownloads()
 	pass := assembly.NewSyncVault(deps, wired)
 	rounds := round.NewRound(round.Deps{Pass: pass, Host: p.vaults, Links: s.links, Health: p.getHealth(), Warn: deps.Subscription.NewWarn(), Describe: errorwire.GetText,

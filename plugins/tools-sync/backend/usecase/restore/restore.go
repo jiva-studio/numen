@@ -9,7 +9,6 @@ import (
 	"fmt"
 
 	hostdomain "github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	domain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
@@ -27,41 +26,50 @@ var ErrDiverged = domain.ErrDiverged
 // ErrForeignJournal is domain.ErrForeignJournal: the copy of the catalog on this device is not a catalog the account chain trusts; it was dropped and nothing is replayed.
 var ErrForeignJournal = domain.ErrForeignJournal
 
-// Committer commits notes to the server.
-type Committer interface {
-	Execute(ctx context.Context, in ports.CommitInput) ([]ports.CommitOutcome, error)
-}
-
-// Remover commits the removal of notes to the server.
-type Remover interface {
-	Execute(ctx context.Context, in transfer.RemoveInput) ([]ports.CommitOutcome, error)
-}
-
 // SharesReader reads the shares of a vault.
 type SharesReader interface {
 	Execute(ctx context.Context, id hostdomain.VaultID) ([]share.Root, error)
 }
 
-// Deps are what the use cases need. Address is the address of the server, the name its key is pinned under.
-type Deps struct {
-	Address        string
-	Epochs         ports.Epochs
-	Mirror         ports.Mirror
-	Catalog        ports.CatalogReplay
-	CatalogFormat  vaultlink.CatalogFormat
-	Chain          ports.Chain
-	Identity       ports.Identity
-	Revisions      ports.RevisionReader
-	RevisionFormat note.RevisionFormat
-	Blobs          ports.BlobLocations
-	Crypto         ports.Crypto
-	Host           ports.Host
-	State          State
-	Commit         Committer
-	Remove         Remover
-	Clock          ports.Clock
-	Unrestored     ports.UnrestoredFiles
-	Shares         SharesReader
+// HeadReader reads the heads of the files of a vault the server holds.
+type HeadReader interface {
+	Read(ctx context.Context, vault transfer.Vault) (domain.ServerHeads, error)
+}
+
+// LocalFiles reads the files of a vault on this device.
+type LocalFiles interface {
+	ReadHashes(ctx context.Context, id hostdomain.VaultID, paths map[string]bool) (map[string]string, map[string]bool, error)
+	ReadFile(ctx context.Context, id hostdomain.VaultID, action domain.Action) (transfer.File, bool, error)
+}
+
+// Sender sends files and removals of a vault to the server again.
+type Sender interface {
+	Send(ctx context.Context, target ports.RecoveryTarget, files []transfer.File) error
+	Remove(ctx context.Context, target ports.RecoveryTarget, removals []transfer.FileRecord) ([]vaultlink.RemovedFile, error)
+}
+
+// AccountDeps are what RecoverAccount needs.
+type AccountDeps struct {
+	Epochs        ports.Epochs
+	Mirror        ports.Mirror
+	Catalog       ports.CatalogReplay
+	CatalogFormat vaultlink.CatalogFormat
+	Chain         ports.Chain
+	Identity      ports.Identity
+}
+
+// VaultDeps are what RecoverVault needs.
+type VaultDeps struct {
+	Heads      HeadReader
+	Files      LocalFiles
+	Send       Sender
+	Epochs     ports.Epochs
+	Blobs      ports.BlobLocations
+	Crypto     ports.Crypto
+	State      State
+	Clock      ports.Clock
+	Unrestored ports.UnrestoredFiles
+	Shares     SharesReader
 }
 
 // State is the link and the records of a vault.
@@ -71,10 +79,10 @@ type State interface {
 }
 
 // RecoverAccount requires an announcement that a known root key vouches for, unless the server holds no catalog entry at all, signs in again with the chain of this device and sends the catalog entries the server lost.
-type RecoverAccount struct{ deps Deps }
+type RecoverAccount struct{ deps AccountDeps }
 
 // NewRecoverAccount returns the use case over the dependencies.
-func NewRecoverAccount(deps Deps) *RecoverAccount { return &RecoverAccount{deps: deps} }
+func NewRecoverAccount(deps AccountDeps) *RecoverAccount { return &RecoverAccount{deps: deps} }
 
 // Execute returns ErrEpochUntrusted for a missing announcement of a server that holds catalog entries, a forged or an expired one and ErrDiverged for a log that differs from
 // the copy, and sends nothing in either case.
@@ -166,4 +174,16 @@ func (u *RecoverAccount) dropForeign(ctx context.Context, cause error) error {
 		return err
 	}
 	return cause
+}
+
+func getAuthors(ctx context.Context, device ports.Identity, chain ports.Chain) (trust.Authors, error) {
+	own, err := device.GetPublicIdentity(ctx)
+	if err != nil {
+		return trust.Authors{}, err
+	}
+	stored, err := chain.GetAccountChain(ctx)
+	if err != nil {
+		return trust.Authors{}, err
+	}
+	return trust.NewAuthors(own.Chain, stored)
 }

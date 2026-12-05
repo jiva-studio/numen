@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
 )
@@ -23,6 +24,9 @@ var ErrInvalidCatalog = errors.New("the catalog of the account is not valid")
 
 // ErrUnknownRemoteVault means the account has no synced vault of the id.
 var ErrUnknownRemoteVault = errors.New("the account has no such synced vault")
+
+// ErrCatalogBusy means other devices appended to the catalog first, every time.
+var ErrCatalogBusy = errors.New("the catalog changed on another device again and again")
 
 var (
 	errWrongVersion  = errors.New("the version does not follow the one before")
@@ -116,4 +120,28 @@ func checkEntryProof(proof entryProof, version uint64, previous [32]byte, author
 type VaultUsage struct {
 	VaultID   []byte
 	UsedBytes uint64
+}
+
+// CatalogVault is a synced vault of the catalog with the body of its last entry.
+type CatalogVault struct {
+	VaultID []byte
+	Body    CatalogBody
+}
+
+// CatalogAppend is an entry to append to the catalog: the synced vault it is about, whether it creates the vault, and
+// its body.
+type CatalogAppend struct {
+	VaultID    []byte
+	IsCreating bool
+	Body       CatalogBody
+}
+
+// GetLastEntry returns the last entry of the synced vault, or nil when the catalog has none.
+func GetLastEntry(entries []*CatalogEntry, remoteID []byte) *CatalogEntry {
+	for _, entry := range slices.Backward(entries) {
+		if bytes.Equal(entry.VaultID, remoteID) {
+			return entry
+		}
+	}
+	return nil
 }
