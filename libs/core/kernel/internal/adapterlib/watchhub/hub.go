@@ -17,6 +17,8 @@ import (
 	"sync"
 
 	"github.com/rjeczalik/notify"
+
+	"github.com/jiva-studio/numen/libs/shared/pathscope"
 )
 
 // handover is how many events an osWatch holds before they are handed to the followers.
@@ -40,7 +42,7 @@ func (f *follower) signalLost() {
 
 func (f *follower) isFollowing(path string) bool {
 	if f.isRecursive {
-		return isWithin(path, f.dir)
+		return pathscope.Within(f.dir, path)
 	}
 	return path == f.dir || filepath.Dir(path) == f.dir
 }
@@ -60,7 +62,7 @@ type osWatch struct {
 
 func (p *osWatch) isCovering(dir string, isRecursive bool) bool {
 	if p.isRecursive {
-		return isWithin(dir, p.dir)
+		return pathscope.Within(p.dir, dir)
 	}
 	return dir == p.dir && !isRecursive
 }
@@ -181,13 +183,13 @@ func (h *Hub) place(dir string, isRecursive bool, one *follower) error {
 
 func (h *Hub) getInnerWatches(dir string, isRecursive bool) (string, bool, []*osWatch) {
 	for p := range h.placed {
-		if isWithin(dir, p.dir) {
+		if pathscope.Within(p.dir, dir) {
 			dir, isRecursive = p.dir, true
 		}
 	}
 	var inner []*osWatch
 	for p := range h.placed {
-		if !isWithin(p.dir, dir) {
+		if !pathscope.Within(dir, p.dir) {
 			continue
 		}
 		inner = append(inner, p)
@@ -260,13 +262,6 @@ func getCanonicalPath(dir string) (string, error) {
 	return resolved, nil
 }
 
-func isWithin(path, dir string) bool {
-	if path == dir {
-		return true
-	}
-	return strings.HasPrefix(path, strings.TrimSuffix(dir, string(filepath.Separator))+string(filepath.Separator))
-}
-
 // Place returns once the operating system reports what happens in dir, a folder inside a tree
 // followed recursively. On Linux notify places the watch on a folder created in the tree in a
 // goroutine of its own after it has delivered the event naming the folder, so a file written
@@ -286,7 +281,7 @@ func (h *Hub) Place(dir string) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for p := range h.placed {
-		if !p.isRecursive || !isWithin(canonical, p.dir) {
+		if !p.isRecursive || !pathscope.Within(p.dir, canonical) {
 			continue
 		}
 		if p.inner == nil {

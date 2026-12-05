@@ -13,6 +13,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
+	"github.com/jiva-studio/numen/libs/shared/pathscope"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
@@ -21,11 +22,10 @@ import (
 )
 
 func getRelativeName(root, target string) (string, error) {
-	name, err := filepath.Rel(root, target)
-	if err != nil || name == ".." || strings.HasPrefix(name, ".."+string(filepath.Separator)) {
+	if !pathscope.Within(root, target) {
 		return "", fmt.Errorf("%s: %w", target, vault.ErrOutside)
 	}
-	return name, nil
+	return filepath.Rel(root, target)
 }
 
 // TrashDir is the folder a removed note is kept in. It is named here as well as

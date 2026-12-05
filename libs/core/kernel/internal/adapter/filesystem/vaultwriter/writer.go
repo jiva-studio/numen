@@ -11,6 +11,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
+	"github.com/jiva-studio/numen/libs/shared/pathscope"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
@@ -94,7 +95,7 @@ func movePath(ctx context.Context, w *VaultWriter, from, to string, hash *string
 	}
 	// A folder does not go inside itself: the destination is a place the folder
 	// itself holds.
-	if strings.HasPrefix(target, source+string(filepath.Separator)) {
+	if pathscope.Below(source, target) {
 		return fmt.Errorf("move %s to %s: %w", from, to, vault.ErrAlreadyExists)
 	}
 	root, arrives, err := w.openRoot(target)

@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	notesdomain "github.com/jiva-studio/numen/libs/shared/note/domain"
 	notesmarkdown "github.com/jiva-studio/numen/libs/shared/note/markdown"
+	"github.com/jiva-studio/numen/libs/shared/pathscope"
 )
 
 // trashDir is the folder of the vault that removed notes are moved to.
@@ -212,5 +213,5 @@ func (v *Vault) moveFile(from, target string) error {
 }
 
 func isInside(filePath string) bool {
-	return !strings.HasPrefix(filePath, "/") && path.Clean(filePath) == filePath && !strings.HasPrefix(filePath, "..")
+	return !strings.HasPrefix(filePath, "/") && path.Clean(filePath) == filePath && !pathscope.Climbs(filePath)
 }

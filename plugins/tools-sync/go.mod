@@ -6,6 +6,7 @@ require (
 	github.com/jiva-studio/numen/libs/plugin/sdk-go v0.0.0
 	github.com/jiva-studio/numen/libs/shared/identity v0.0.0
 	github.com/jiva-studio/numen/libs/shared/netaddr v0.0.0 // indirect
+	github.com/jiva-studio/numen/libs/shared/pathscope v0.0.0
 	github.com/jiva-studio/numen/libs/shared/syncprotocol v0.0.0
 	golang.org/x/crypto v0.59.0
 	golang.org/x/text v0.44.0
