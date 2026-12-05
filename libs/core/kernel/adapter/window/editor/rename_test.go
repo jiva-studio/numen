@@ -81,7 +81,7 @@ func TestRenamingWritesTheNoteAndMovesTheFile(t *testing.T) {
 // applies the one setting to all three.
 func TestTheWindowRenamesTheWayTheSettingsSay(t *testing.T) {
 	for name, c := range map[string]struct {
-		sync   naming.SyncTitleAndFilename
+		sync   naming.FollowTitle
 		posVal string
 		called string
 	}{

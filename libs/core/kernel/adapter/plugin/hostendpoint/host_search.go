@@ -43,14 +43,11 @@ type searchCall struct {
 	hasVault bool
 }
 
-func (e *searchEndpoint) begin(header http.Header, needsVault bool) (searchCall, error) {
-	pluginID, err := e.endpoint.Authenticate(header.Get("Authorization"))
-	if err != nil {
-		return searchCall{}, err
-	}
-	call := searchCall{search: e.endpoint.callers.Lent.GetPluginSearch(), pluginID: pluginID}
-	if call.search == nil || !needsVault {
-		return call, nil
+// begin authorizes a search call that works a vault.
+func (e *searchEndpoint) begin(header http.Header) (searchCall, error) {
+	call, err := e.beginUnscoped(header)
+	if err != nil || call.search == nil {
+		return call, err
 	}
 	vault, err := e.endpoint.getVault(header)
 	if err != nil || vault == nil {
@@ -60,12 +57,30 @@ func (e *searchEndpoint) begin(header http.Header, needsVault bool) (searchCall,
 	return call, nil
 }
 
-func (c searchCall) getRefusal(needsVault bool) v1.ErrorCode {
-	switch {
-	case c.search == nil:
-		return v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE
-	case needsVault && !c.hasVault:
+// beginUnscoped authorizes a search call that works no vault.
+func (e *searchEndpoint) beginUnscoped(header http.Header) (searchCall, error) {
+	pluginID, err := e.endpoint.Authenticate(header.Get("Authorization"))
+	if err != nil {
+		return searchCall{}, err
+	}
+	return searchCall{search: e.endpoint.callers.Lent.GetPluginSearch(), pluginID: pluginID}, nil
+}
+
+// getRefusal is the refusal of a call that works a vault.
+func (c searchCall) getRefusal() v1.ErrorCode {
+	if code := c.getUnscopedRefusal(); code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		return code
+	}
+	if !c.hasVault {
 		return v1.ErrorCode_ERROR_CODE_NO_VAULT
+	}
+	return v1.ErrorCode_ERROR_CODE_UNSPECIFIED
+}
+
+// getUnscopedRefusal is the refusal of a call that works no vault.
+func (c searchCall) getUnscopedRefusal() v1.ErrorCode {
+	if c.search == nil {
+		return v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE
 	}
 	return v1.ErrorCode_ERROR_CODE_UNSPECIFIED
 }
@@ -97,11 +112,11 @@ func answerSearch(ctx context.Context, err error) (v1.ErrorCode, error) {
 func (e *searchEndpoint) GetEmbeddingState(
 	ctx context.Context, req *connect.Request[v1.GetEmbeddingStateRequest],
 ) (*connect.Response[v1.GetEmbeddingStateResponse], error) {
-	call, err := e.begin(req.Header(), true)
+	call, err := e.begin(req.Header())
 	if err != nil {
 		return nil, err
 	}
-	if code := call.getRefusal(true); code != 0 {
+	if code := call.getRefusal(); code != 0 {
 		return connect.NewResponse(&v1.GetEmbeddingStateResponse{Error: code}), nil
 	}
 	state, err := call.search.GetEmbeddingState(ctx, call.vault)
@@ -122,11 +137,11 @@ func (e *searchEndpoint) GetEmbeddingState(
 func (e *searchTextEndpoint) GetIndexStats(
 	ctx context.Context, req *connect.Request[v1.GetIndexStatsRequest],
 ) (*connect.Response[v1.GetIndexStatsResponse], error) {
-	call, err := e.begin(req.Header(), true)
+	call, err := e.begin(req.Header())
 	if err != nil {
 		return nil, err
 	}
-	if code := call.getRefusal(true); code != 0 {
+	if code := call.getRefusal(); code != 0 {
 		return connect.NewResponse(&v1.GetIndexStatsResponse{Error: code}), nil
 	}
 	stats, err := call.search.GetIndexStats(ctx, call.vault)
@@ -140,11 +155,11 @@ func (e *searchTextEndpoint) GetIndexStats(
 func (e *searchEndpoint) EmbedTexts(
 	ctx context.Context, req *connect.Request[v1.EmbedTextsRequest],
 ) (*connect.Response[v1.EmbedTextsResponse], error) {
-	call, err := e.begin(req.Header(), false)
+	call, err := e.beginUnscoped(req.Header())
 	if err != nil {
 		return nil, err
 	}
-	if code := call.getRefusal(false); code != 0 {
+	if code := call.getUnscopedRefusal(); code != 0 {
 		return connect.NewResponse(&v1.EmbedTextsResponse{Error: code}), nil
 	}
 	embedded, err := call.search.EmbedTexts(ctx, req.Msg.GetTexts())
@@ -162,11 +177,11 @@ func (e *searchEndpoint) EmbedTexts(
 func (e *searchEndpoint) SampleSimilarities(
 	ctx context.Context, req *connect.Request[v1.SampleSimilaritiesRequest],
 ) (*connect.Response[v1.SampleSimilaritiesResponse], error) {
-	call, err := e.begin(req.Header(), true)
+	call, err := e.begin(req.Header())
 	if err != nil {
 		return nil, err
 	}
-	if code := call.getRefusal(true); code != 0 {
+	if code := call.getRefusal(); code != 0 {
 		return connect.NewResponse(&v1.SampleSimilaritiesResponse{Error: code}), nil
 	}
 	queries := make([]plugin.SimilarityQuery, len(req.Msg.GetQueries()))
@@ -192,11 +207,11 @@ func (e *searchEndpoint) SampleSimilarities(
 func (e *searchEndpoint) GetBestSimilarity(
 	ctx context.Context, req *connect.Request[v1.GetBestSimilarityRequest],
 ) (*connect.Response[v1.GetBestSimilarityResponse], error) {
-	call, err := e.begin(req.Header(), true)
+	call, err := e.begin(req.Header())
 	if err != nil {
 		return nil, err
 	}
-	if code := call.getRefusal(true); code != 0 {
+	if code := call.getRefusal(); code != 0 {
 		return connect.NewResponse(&v1.GetBestSimilarityResponse{Error: code}), nil
 	}
 	best, err := call.search.GetBestSimilarity(ctx, call.vault, req.Msg.GetRecipe(), req.Msg.GetQuery())
@@ -210,11 +225,11 @@ func (e *searchEndpoint) GetBestSimilarity(
 func (e *searchTextEndpoint) SearchText(
 	ctx context.Context, req *connect.Request[v1.SearchTextRequest],
 ) (*connect.Response[v1.SearchTextResponse], error) {
-	call, err := e.begin(req.Header(), true)
+	call, err := e.begin(req.Header())
 	if err != nil {
 		return nil, err
 	}
-	if code := call.getRefusal(true); code != 0 {
+	if code := call.getRefusal(); code != 0 {
 		return connect.NewResponse(&v1.SearchTextResponse{Error: code}), nil
 	}
 	query, err := readSearchResultQuery(req.Msg)
@@ -249,11 +264,11 @@ func readKinds(names []string) ([]domain.SourceKind, error) {
 func (e *searchEndpoint) FindNearestChunks(
 	ctx context.Context, req *connect.Request[v1.FindNearestChunksRequest],
 ) (*connect.Response[v1.FindNearestChunksResponse], error) {
-	call, err := e.begin(req.Header(), true)
+	call, err := e.begin(req.Header())
 	if err != nil {
 		return nil, err
 	}
-	if code := call.getRefusal(true); code != 0 {
+	if code := call.getRefusal(); code != 0 {
 		return connect.NewResponse(&v1.FindNearestChunksResponse{Error: code}), nil
 	}
 	kinds, err := readKinds(req.Msg.GetKinds())
@@ -295,11 +310,11 @@ func writeSearchResults(found []domain.SearchResult) ([]*v1.SearchResult, error)
 func (e *searchEndpoint) GetSearchFloor(
 	ctx context.Context, req *connect.Request[v1.GetSearchFloorRequest],
 ) (*connect.Response[v1.GetSearchFloorResponse], error) {
-	call, err := e.begin(req.Header(), true)
+	call, err := e.begin(req.Header())
 	if err != nil {
 		return nil, err
 	}
-	if code := call.getRefusal(true); code != 0 {
+	if code := call.getRefusal(); code != 0 {
 		return connect.NewResponse(&v1.GetSearchFloorResponse{Error: code}), nil
 	}
 	found, err := call.search.GetSearchFloor(ctx, call.vault, req.Msg.GetRecipe())
@@ -319,11 +334,11 @@ func (e *searchEndpoint) GetSearchFloor(
 func (e *searchEndpoint) SetSearchFloor(
 	ctx context.Context, req *connect.Request[v1.SetSearchFloorRequest],
 ) (*connect.Response[v1.SetSearchFloorResponse], error) {
-	call, err := e.begin(req.Header(), true)
+	call, err := e.begin(req.Header())
 	if err != nil {
 		return nil, err
 	}
-	if code := call.getRefusal(true); code != 0 {
+	if code := call.getRefusal(); code != 0 {
 		return connect.NewResponse(&v1.SetSearchFloorResponse{Error: code}), nil
 	}
 	code, err := answerSearch(ctx, call.search.SetSearchFloor(ctx, call.vault, req.Msg.GetRecipe(), req.Msg.GetFloor()))

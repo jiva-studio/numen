@@ -72,7 +72,7 @@ func getDebugSettingsPath(home string) string {
 	if runtime.GOOS == "darwin" {
 		config = filepath.Join(home, "Library", "Application Support")
 	}
-	return filepath.Join(config, "numen", "numen.json")
+	return settings.GetPathIn(config)
 }
 
 func hasDebugIdentityPaths(folder string) bool {

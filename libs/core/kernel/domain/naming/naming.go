@@ -11,30 +11,30 @@ const (
 	ByFilename    Source = "filename"
 )
 
-// SyncTitleAndFilename is whether a note's title and its filename are kept as one name.
-type SyncTitleAndFilename bool
+// FollowTitle is whether a note's title and its filename are kept as one name.
+type FollowTitle bool
 
 // GetRenameEffects is what one rename brings into line: whether a new title
 // moves the file, and whether a new filename is written into the note.
 //
 // A note its filename names carries its name nowhere else, so its file moves
 // whatever this is set to and nothing is written into it.
-func (s SyncTitleAndFilename) GetRenameEffects(source Source) (moves, writes bool) {
+func (s FollowTitle) GetRenameEffects(source Source) (moves, writes bool) {
 	if source == ByFilename {
 		return true, false
 	}
 	return bool(s), bool(s)
 }
 
-// SyncSetting is queried at each rename, so a changed setting applies to the next
+// FollowSetting is queried at each rename, so a changed setting applies to the next
 // rename.
 //
 // When no setting is supplied the title and filename stay identical, which is the
 // default of an unconfigured installation.
-type SyncSetting func() SyncTitleAndFilename
+type FollowSetting func() FollowTitle
 
 // GetSetting is what a rename reads.
-func (ask SyncSetting) GetSetting() SyncTitleAndFilename {
+func (ask FollowSetting) GetSetting() FollowTitle {
 	if ask == nil {
 		return true
 	}

@@ -82,7 +82,12 @@ func GetPath() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(dir, "numen", "numen.json"), nil
+	return GetPathIn(dir), nil
+}
+
+// GetPathIn is where the settings live under the user configuration folder dir.
+func GetPathIn(dir string) string {
+	return filepath.Join(dir, "numen", "numen.json")
 }
 
 // OpenAt reads the file into the document handed in. A file that is not there

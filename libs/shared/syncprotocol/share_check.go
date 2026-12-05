@@ -148,7 +148,10 @@ func CheckShareRevision(change *syncv1.ShareChange) error {
 	if len(change.GetEncMetaHash()) != hashSize {
 		return fmt.Errorf("%w: enc_meta_hash has %d bytes", ErrInvalidRevision, len(change.GetEncMetaHash()))
 	}
-	return checkRevision(change.GetChange().GetRevision(), change.GetLeft())
+	if change.GetLeft() {
+		return checkRevisionShape(change.GetChange().GetRevision())
+	}
+	return CheckRevision(change.GetChange().GetRevision())
 }
 
 // ErrInvalidReaderChainsRequest means a request for the chains of the readers of a share has a shape the protocol

@@ -20,7 +20,7 @@ import (
 // case the window does, and the tools pass the one setting to it.
 func TestTheAgentRenamesTheWayTheSettingsSay(t *testing.T) {
 	for name, c := range map[string]struct {
-		sync     naming.SyncTitleAndFilename
+		sync     naming.FollowTitle
 		filename string
 	}{
 		"one name":   {sync: true, filename: "Disorder.md"},

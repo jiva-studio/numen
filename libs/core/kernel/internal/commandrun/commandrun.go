@@ -111,26 +111,44 @@ func (u Runner) Run(ctx context.Context, v domain.Vault, call plugin.CommandCall
 // IsAvailable reports whether the condition of the command of the entry holds over the path, as a
 // run of it checks; a condition the core cannot decide holds.
 func (u Runner) IsAvailable(ctx context.Context, v domain.Vault, entry plugin.CommandEntry, path string) bool {
-	return u.checkPath(ctx, v, entry.Command, plugin.CommandCall{PluginID: entry.PluginID, Command: entry.Command.ID, Path: path}, false) == nil
+	return u.checkPath(ctx, v, entry.Command, plugin.CommandCall{PluginID: entry.PluginID, Command: entry.Command.ID, Path: path}) == nil
 }
 
 func (u Runner) checkCall(ctx context.Context, v domain.Vault, declared manifest.Command, call plugin.CommandCall) error {
 	if len(call.Paths) == 0 {
-		if err := u.checkPath(ctx, v, declared, call, false); err != nil {
+		if err := u.checkPath(ctx, v, declared, call); err != nil {
 			return err
 		}
 	}
 	for _, path := range call.Paths {
 		one := call
 		one.Path, one.Paths = path, nil
-		if err := u.checkPath(ctx, v, declared, one, true); err != nil {
+		if err := u.checkListedPath(ctx, v, declared, one); err != nil {
 			return err
 		}
 	}
 	return plugin.CheckCommandArguments(declared, call, HasItems(u.conditions, declared))
 }
 
-func (u Runner) checkPath(ctx context.Context, v domain.Vault, declared manifest.Command, call plugin.CommandCall, isGoneAllowed bool) error {
+// checkPath checks the condition of a command over the note at the path of the call; a note that is gone fails.
+func (u Runner) checkPath(ctx context.Context, v domain.Vault, declared manifest.Command, call plugin.CommandCall) error {
+	return u.checkPathOf(ctx, v, declared, call, failOnGone)
+}
+
+// checkListedPath is checkPath for a path the caller listed: a note that is gone is checked as a path with no note.
+func (u Runner) checkListedPath(ctx context.Context, v domain.Vault, declared manifest.Command, call plugin.CommandCall) error {
+	return u.checkPathOf(ctx, v, declared, call, checkGoneAsAbsent)
+}
+
+// goneRule is what the check of a path does with a note that is gone from the vault.
+type goneRule int
+
+const (
+	failOnGone goneRule = iota
+	checkGoneAsAbsent
+)
+
+func (u Runner) checkPathOf(ctx context.Context, v domain.Vault, declared manifest.Command, call plugin.CommandCall, onGone goneRule) error {
 	condition, err := u.conditions.Parse(declared.When)
 	if err != nil {
 		return fmt.Errorf("%w: %s: %w", plugin.ErrBadArguments, declared.ID, err)
@@ -140,7 +158,7 @@ func (u Runner) checkPath(ctx context.Context, v domain.Vault, declared manifest
 	}
 	target := plugin.NewTargetValues(call.Path, false, u.types.GetContentType(call.Path))
 	values, err := u.readNote(ctx, v, condition, target, call.Path)
-	if isGoneAllowed && errors.Is(err, edit.ErrNotExist) {
+	if onGone == checkGoneAsAbsent && errors.Is(err, edit.ErrNotExist) {
 		values, err = target.WithNote("", nil), nil
 	}
 	if err != nil {

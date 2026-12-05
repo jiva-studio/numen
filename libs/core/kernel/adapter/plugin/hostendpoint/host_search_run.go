@@ -22,11 +22,18 @@ type searchRunEndpoint struct {
 
 var _ numenv1connect.HostSearchRunServiceHandler = (*searchRunEndpoint)(nil)
 
-func (c searchCall) getRunErrorCode(needsVault bool) v1.ErrorCode {
+func (c searchCall) getRunErrorCode() v1.ErrorCode {
+	if code := c.getUnscopedRunErrorCode(); code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
+		return code
+	}
+	return c.getRefusal()
+}
+
+func (c searchCall) getUnscopedRunErrorCode() v1.ErrorCode {
 	if c.search == nil || c.search.Runs == nil {
 		return v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE
 	}
-	return c.getRefusal(needsVault)
+	return v1.ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
 func answerRun(ctx context.Context, err error) (v1.ErrorCode, error) {
@@ -50,11 +57,11 @@ func answerRun(ctx context.Context, err error) (v1.ErrorCode, error) {
 func (e *searchRunEndpoint) StartSearch(
 	ctx context.Context, req *connect.Request[v1.StartSearchRequest],
 ) (*connect.Response[v1.StartSearchResponse], error) {
-	call, err := e.begin(req.Header(), true)
+	call, err := e.begin(req.Header())
 	if err != nil {
 		return nil, err
 	}
-	if code := call.getRunErrorCode(true); code != 0 {
+	if code := call.getRunErrorCode(); code != 0 {
 		return connect.NewResponse(&v1.StartSearchResponse{Error: code}), nil
 	}
 	id, err := call.search.Runs.Start.Execute(ctx, searchrun.Start{
@@ -71,11 +78,11 @@ func (e *searchRunEndpoint) StartSearch(
 func (e *searchRunEndpoint) GetSearch(
 	ctx context.Context, req *connect.Request[v1.GetSearchRequest],
 ) (*connect.Response[v1.GetSearchResponse], error) {
-	call, err := e.begin(req.Header(), false)
+	call, err := e.beginUnscoped(req.Header())
 	if err != nil {
 		return nil, err
 	}
-	if code := call.getRunErrorCode(false); code != 0 {
+	if code := call.getUnscopedRunErrorCode(); code != 0 {
 		return connect.NewResponse(&v1.GetSearchResponse{Error: code}), nil
 	}
 	page, err := call.search.Runs.Get.Execute(ctx, searchqueryusecase.Read{
@@ -96,11 +103,11 @@ func (e *searchRunEndpoint) GetSearch(
 func (e *searchRunEndpoint) DeleteSearch(
 	ctx context.Context, req *connect.Request[v1.DeleteSearchRequest],
 ) (*connect.Response[v1.DeleteSearchResponse], error) {
-	call, err := e.begin(req.Header(), false)
+	call, err := e.beginUnscoped(req.Header())
 	if err != nil {
 		return nil, err
 	}
-	if code := call.getRunErrorCode(false); code != 0 {
+	if code := call.getUnscopedRunErrorCode(); code != 0 {
 		return connect.NewResponse(&v1.DeleteSearchResponse{Error: code}), nil
 	}
 	code, err := answerRun(ctx, call.search.Runs.Remove.Execute(ctx, call.pluginID, searchrun.ID(req.Msg.GetId())))
@@ -110,11 +117,11 @@ func (e *searchRunEndpoint) DeleteSearch(
 func (e *searchRunEndpoint) ListSearchFunctions(
 	_ context.Context, req *connect.Request[v1.ListSearchFunctionsRequest],
 ) (*connect.Response[v1.ListSearchFunctionsResponse], error) {
-	call, err := e.begin(req.Header(), false)
+	call, err := e.beginUnscoped(req.Header())
 	if err != nil {
 		return nil, err
 	}
-	if code := call.getRunErrorCode(false); code != 0 {
+	if code := call.getUnscopedRunErrorCode(); code != 0 {
 		return connect.NewResponse(&v1.ListSearchFunctionsResponse{Error: code}), nil
 	}
 	catalog, revision := call.search.Runs.Functions.Execute()
