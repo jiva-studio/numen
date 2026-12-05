@@ -48,13 +48,30 @@ type installedPlugins interface {
 	ListPlugins() []manifest.DiscoveredPlugin
 }
 
-// pluginResolver supplies the plugin lookups used during host assembly.
-type pluginResolver interface {
+// registryResolver supplies the plugin lookups used during host assembly.
+type registryResolver interface {
 	servicebridge.ServiceResolver
 	sourcebridge.CapabilityResolver
 	pluginmanifest.PluginLookup
 	ResolveNoteProfile(noteType domain.NoteType) (domain.NoteProfile, bool)
+}
+
+// pluginResolver is the lookups of the plugins and the answer whether a call to a plugin starts its process.
+type pluginResolver interface {
+	registryResolver
 	CanServe(pluginID string) bool
+}
+
+// servingResolver adds to the lookups the answer whether a plugin can serve: it is installed, enabled and holds every
+// condition of the host that its backend requires.
+type servingResolver struct {
+	registryResolver
+	requires *plugin.Requirements
+}
+
+func (s servingResolver) CanServe(pluginID string) bool {
+	p, ok := s.GetPlugin(pluginID)
+	return ok && s.requires.GetUnmet(p.Manifest.Backend) == ""
 }
 
 // pluginRuntime is what runs, finds and addresses the plugins.
@@ -144,7 +161,7 @@ func CreatePluginHost(management *PluginManagement, roles *PluginSupervision) (*
 			Activator:          management.Activation,
 			pluginRetrier:      management.Retry,
 			Listing:            management.Registry,
-			Resolver:           plugin.NewServingRegistry(management.Registry, management.Requirements),
+			Resolver:           servingResolver{management.Registry, management.Requirements},
 			Manifests:          pluginmanifest.Open(management.Registry, management.Registry, roles.Failures),
 			pluginEventEmitter: management.Events,
 			pluginBinding:      plugin.NewBinding(management.Teardown, management.Mode),

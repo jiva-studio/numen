@@ -12,7 +12,7 @@ import (
 	"time"
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/lifecycle"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/servicebridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
@@ -161,26 +161,27 @@ func TestAnEventDoesNotStartABackendThatRequiresTheIdentityWhileTheDeviceHasNone
 
 func TestABackendThatRequiresTheIdentityCanServeOnlyWhileTheDeviceHasOne(t *testing.T) {
 	host := newRequiringHost(t)
-	registry := plugin.NewServingRegistry(host.Management.Registry, host.Management.Requirements)
+	execution, _, _ := container.CreatePluginHost(host.Management, host.Supervision)
 
-	if registry.CanServe(requiringPlugin) {
+	if execution.Runtime.Resolver.CanServe(requiringPlugin) {
 		t.Error("the backend can serve with no identity on the device")
 	}
 	host.setPresent(true)
-	if !registry.CanServe(requiringPlugin) {
+	if !execution.Runtime.Resolver.CanServe(requiringPlugin) {
 		t.Error("the backend cannot serve with an identity on the device")
 	}
 	host.setPresent(false)
-	if registry.CanServe(requiringPlugin) {
+	if execution.Runtime.Resolver.CanServe(requiringPlugin) {
 		t.Error("the backend can serve once the identity is removed")
 	}
 }
 
 func TestAPluginThatIsNotInstalledCannotServe(t *testing.T) {
 	host := newRequiringHost(t)
+	execution, _, _ := container.CreatePluginHost(host.Management, host.Supervision)
 	host.setPresent(true)
 
-	if plugin.NewServingRegistry(host.Management.Registry, host.Management.Requirements).CanServe("org.example.missing") {
+	if execution.Runtime.Resolver.CanServe("org.example.missing") {
 		t.Error("a plugin that is not installed can serve")
 	}
 }
