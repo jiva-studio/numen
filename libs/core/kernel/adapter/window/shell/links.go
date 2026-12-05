@@ -6,7 +6,7 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/convert"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -31,7 +31,7 @@ func (l noteLinks) ResolveAddresses(
 	if named == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errNoVaultNamed)
 	}
-	out, err := wire.ResolveAddresses(ctx, l.resolve, domain.VaultID(named), r.Msg)
+	out, err := convert.ResolveAddresses(ctx, l.resolve, domain.VaultID(named), r.Msg)
 	if errors.Is(err, query.ErrUnknownVault) {
 		return nil, connect.NewError(connect.CodeNotFound, err)
 	}

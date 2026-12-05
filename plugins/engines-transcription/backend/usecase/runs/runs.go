@@ -1,5 +1,5 @@
-// Package runs keeps the transcriptions under way: the recording each run holds, the runs the plugin
-// started on its own, the transcript each run writes, and the end of every run on Close.
+// Package runs keeps the transcriptions under way: the recording each run holds, the runs the plugin started on
+// its own, the transcript each run writes, and the end of every run on Close.
 package runs
 
 import (

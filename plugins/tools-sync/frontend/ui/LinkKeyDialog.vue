@@ -23,7 +23,14 @@ function onSubmit(): void {
 </script>
 
 <template>
-  <Dialog :label="words.haveKey" size="lg" is-form @submit="onSubmit" @cancel="emit('cancel')">
+  <Dialog
+    :label="words.haveKey"
+    :close-label="words.closeDialog"
+    size="lg"
+    is-form
+    @submit="onSubmit"
+    @cancel="emit('cancel')"
+  >
     <p class="key-intro">{{ words.keyIntro }}</p>
     <div class="sync-field">
       <label class="sync-field__label" for="link-key-field">{{ words.licenseKey }}</label>

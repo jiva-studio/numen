@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createApi } from './api'
 
 const createFetch =
@@ -45,17 +45,127 @@ describe('createApi', () => {
     })
   })
 
-  it('returns an unavailable failure when the request does not complete', async () => {
-    const api = createApi('s', {
-      origin: 'http://host',
-      fetch: async () => {
-        throw new Error('offline')
-      },
+  describe('a method that answers unavailable', () => {
+    const createScene = (answers: (() => Response)[]) => {
+      let asked = 0
+      const waited: number[] = []
+      const fetch = (async () => answers[Math.min(asked++, answers.length - 1)]!()) as typeof globalThis.fetch
+      const wait = async (ms: number) => {
+        waited.push(ms)
+      }
+      const api = createApi('s', { origin: 'http://host', fetch, wait })
+      return { api, getAsked: () => asked, waited }
+    }
+    const busy = () => Response.json({ code: 'unavailable', message: 'busy' }, { status: 503 })
+
+    it('retries after a second and returns the response', async () => {
+      const scene = createScene([busy, () => Response.json({ text: 'ab' })])
+
+      expect(await scene.api.call('Echo', {})).toEqual({ ok: true, value: { text: 'ab' } })
+      expect(scene.getAsked()).toBe(2)
+      expect(scene.waited).toEqual([1000])
     })
 
-    expect(await api.call('Echo', {})).toEqual({
-      ok: false,
-      error: { code: 'unavailable', message: 'offline' },
+    it('returns the failure after three retries', async () => {
+      const scene = createScene([busy])
+
+      expect(await scene.api.call('Echo', {})).toEqual({
+        ok: false,
+        error: { code: 'unavailable', message: 'busy' },
+      })
+      expect(scene.getAsked()).toBe(4)
+      expect(scene.waited).toEqual([1000, 1000, 1000])
+    })
+
+    it('waits a second in real time by default', async () => {
+      vi.useFakeTimers()
+      try {
+        const answers = [busy, () => Response.json({ text: 'ab' })]
+        let asked = 0
+        const api = createApi('s', {
+          origin: 'http://host',
+          fetch: (async () => answers[asked++]!()) as typeof globalThis.fetch,
+        })
+
+        const result = api.call('Echo', {})
+        await vi.advanceTimersByTimeAsync(999)
+        expect(asked).toBe(1)
+        await vi.advanceTimersByTimeAsync(1)
+
+        expect(await result).toEqual({ ok: true, value: { text: 'ab' } })
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('returns an unavailable failure without asking again when the request does not complete', async () => {
+      let asked = 0
+      const api = createApi('s', {
+        origin: 'http://host',
+        fetch: async () => {
+          asked++
+          throw new Error('offline')
+        },
+        wait: async () => undefined,
+      })
+
+      expect(await api.call('Echo', {})).toEqual({
+        ok: false,
+        error: { code: 'unavailable', message: 'offline' },
+      })
+      expect(asked).toBe(1)
+    })
+
+    it('does not retry after another failure', async () => {
+      const scene = createScene([
+        () => Response.json({ code: 'not_found', message: 'no such text' }, { status: 404 }),
+      ])
+
+      expect(await scene.api.call('Echo', {})).toEqual({
+        ok: false,
+        error: { code: 'not_found', message: 'no such text' },
+      })
+      expect(scene.getAsked()).toBe(1)
+      expect(scene.waited).toEqual([])
+    })
+
+    it('does not retry once the caller aborted', async () => {
+      const abort = new AbortController()
+      let asked = 0
+      const api = createApi('s', {
+        origin: 'http://host',
+        fetch: async () => {
+          asked++
+          abort.abort()
+          return busy()
+        },
+        wait: async () => undefined,
+      })
+
+      expect(await api.call('Echo', {}, { signal: abort.signal })).toEqual({
+        ok: false,
+        error: { code: 'unavailable', message: 'busy' },
+      })
+      expect(asked).toBe(1)
+    })
+
+    it('does not retry when the caller aborted during the wait', async () => {
+      const abort = new AbortController()
+      let asked = 0
+      const api = createApi('s', {
+        origin: 'http://host',
+        fetch: (async () => {
+          asked++
+          return busy()
+        }) as typeof globalThis.fetch,
+        wait: async () => abort.abort(),
+      })
+
+      expect(await api.call('Echo', {}, { signal: abort.signal })).toEqual({
+        ok: false,
+        error: { code: 'unavailable', message: 'busy' },
+      })
+      expect(asked).toBe(1)
     })
   })
 

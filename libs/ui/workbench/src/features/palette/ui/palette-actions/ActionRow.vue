@@ -44,7 +44,7 @@ const element = useTemplateRef<HTMLElement>('element')
 }
 
 .actions__item[data-here] {
-  background: var(--numen-bubble-bg);
+  background: color-mix(in srgb, var(--numen-bubble-bg) 88%, transparent);
 }
 
 /* One line, then an ellipsis. A list is read down its leading edge. */

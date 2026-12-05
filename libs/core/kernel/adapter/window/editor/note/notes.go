@@ -12,7 +12,7 @@ import (
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/naming"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/convert"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/watchstream"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
@@ -190,7 +190,7 @@ func convertRelatedNotesToWire(found query.RelatedNotesView) *v1.NoteGraph {
 		})
 	}
 	for _, connection := range found.Connections {
-		out.NoteConnections = append(out.NoteConnections, wire.ConvertConnectionToWire(connection))
+		out.NoteConnections = append(out.NoteConnections, convert.ConvertConnectionToWire(connection))
 	}
 	return out
 }
@@ -207,7 +207,7 @@ func (h *Links) ResolveAddresses(
 	if named := r.Msg.GetVaultId(); named != "" && named != string(showing.ID) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("vault %q is not the one this window shows", named))
 	}
-	out, err := wire.ResolveAddresses(ctx, h.resolveLinks, showing.ID, r.Msg)
+	out, err := convert.ResolveAddresses(ctx, h.resolveLinks, showing.ID, r.Msg)
 	if err != nil {
 		return nil, rpcerror.NewInternalError(err)
 	}
@@ -227,14 +227,14 @@ func newNamedLinks(links []*v1.Link) ([]note.NamedLink, error) {
 }
 
 func newNamedLink(l *v1.Link) (note.NamedLink, error) {
-	role, ok := wire.ConvertRoleFromWire(l.GetRole())
+	role, ok := convert.ConvertRoleFromWire(l.GetRole())
 	if !ok {
 		return note.NamedLink{}, fmt.Errorf("no link has the role %v", l.GetRole())
 	}
 	if l.GetTo() == "" {
 		return note.NamedLink{}, errors.New("a link needs a note to go to")
 	}
-	marker, ok := wire.ConvertMarkerFromWire(l.GetMarker())
+	marker, ok := convert.ConvertMarkerFromWire(l.GetMarker())
 	if !ok {
 		return note.NamedLink{}, fmt.Errorf("no link has the marker %v", l.GetMarker())
 	}

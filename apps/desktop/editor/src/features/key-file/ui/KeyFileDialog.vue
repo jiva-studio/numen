@@ -31,6 +31,7 @@ function onSubmit(): void {
   <Dialog
     is-form
     :label="words.chooseTitle"
+    :close-label="words.closeDialog"
     :hint="words.chooseHint"
     :step="mode"
     @submit="onSubmit"

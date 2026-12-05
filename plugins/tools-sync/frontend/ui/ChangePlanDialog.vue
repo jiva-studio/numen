@@ -18,7 +18,7 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <Dialog :label="words.changePlan" @cancel="emit('cancel')">
+  <Dialog :label="words.changePlan" :close-label="words.closeDialog" @cancel="emit('cancel')">
     <div class="subscription__change">
       <PlanPicker
         :offers="offers"

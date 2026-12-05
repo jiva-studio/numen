@@ -17,18 +17,22 @@ const listLimit = 15 * time.Second
 // failureBackoff is how long a program that failed to list is left alone.
 const failureBackoff = 30 * time.Second
 
+// Models reads the models and the reasoning levels the program a command starts reports.
+type Models interface {
+	ListModels(ctx context.Context, command []string) (acp.SessionModels, error)
+}
+
 // Lister reads the listing of a program from a session and keeps it.
 type Lister struct {
-	launcher acp.Launcher
-	timer    acp.Timer
+	models   Models
 	listings *cache.Cache[acp.SessionModels]
 }
 
-// New returns a Lister that starts programs with launcher, whose sessions wait on timer. When isAsync is
+// New returns a Lister that reads the listings of programs with models. When isAsync is
 // set, a program whose listing is not kept yet is listed with none and read in the background.
-func New(launcher acp.Launcher, timer acp.Timer, source cache.Clock, isAsync bool) (*Lister, error) {
-	if launcher == nil || timer == nil || source == nil {
-		return nil, errors.New("listing: a launcher, a timer and a clock are required")
+func New(models Models, source cache.Clock, isAsync bool) (*Lister, error) {
+	if models == nil || source == nil {
+		return nil, errors.New("listing: a reader of models and a clock are required")
 	}
 	listings := cache.New[acp.SessionModels](
 		"models",
@@ -37,7 +41,7 @@ func New(launcher acp.Launcher, timer acp.Timer, source cache.Clock, isAsync boo
 		cache.WithAsync(isAsync),
 		cache.WithClock(source),
 	)
-	return &Lister{launcher: launcher, timer: timer, listings: listings}, nil
+	return &Lister{models: models, listings: listings}, nil
 }
 
 // GetListing returns the models the program of the agent reports, from the cache when they are kept. A
@@ -52,13 +56,8 @@ func (l *Lister) GetListing(ctx context.Context, agent agents.Agent) acp.Session
 	return listing
 }
 
-func (l *Lister) readListing(ctx context.Context, agent agents.Agent) (listing acp.SessionModels, err error) {
+func (l *Lister) readListing(ctx context.Context, agent agents.Agent) (acp.SessionModels, error) {
 	asking, stop := context.WithTimeout(ctx, listLimit)
 	defer stop()
-	session, err := acp.Open(asking, l.launcher, l.timer, acp.Start{Command: agent.Command, Servers: nil, Log: nil})
-	if err != nil {
-		return acp.SessionModels{}, err
-	}
-	defer func() { err = errors.Join(err, session.Close(ctx)) }()
-	return session.GetListing(), nil
+	return l.models.ListModels(asking, agent.Command)
 }

@@ -1,9 +1,11 @@
-package acp
+package acpclient
 
 import (
 	"context"
 	"encoding/json"
 	"fmt"
+
+	"github.com/jiva-studio/numen/plugins/agents-acp/backend/acp"
 )
 
 func (s *Session) initialize(ctx context.Context) error {
@@ -37,8 +39,8 @@ func (s *Session) initialize(ctx context.Context) error {
 	return nil
 }
 
-func (s *Session) create(ctx context.Context, start Start) error {
-	params := map[string]any{"cwd": s.proc.Dir(), "mcpServers": listServers(start.Servers)}
+func (s *Session) create(ctx context.Context, start acp.Start) error {
+	params := map[string]any{"cwd": s.lifecycle.Dir(), "mcpServers": listServers(start.Servers)}
 	result, err := s.call(ctx, "session/new", params, nil)
 	if err != nil {
 		return err
@@ -61,17 +63,17 @@ func (s *Session) create(ctx context.Context, start Start) error {
 		return fmt.Errorf("%s opened a session with no id", s.program)
 	}
 	s.id = reply.SessionID
-	s.readConfigOptions(reply.ConfigOptions)
-	if s.modelOption == "" && reply.Models != nil {
-		s.current = reply.Models.CurrentModelID
+	s.choice.readConfigOptions(reply.ConfigOptions)
+	if s.choice.modelOption == "" && reply.Models != nil {
+		s.choice.current = reply.Models.CurrentModelID
 		for _, one := range reply.Models.AvailableModels {
-			s.models = append(s.models, Model{ID: one.ModelID, Name: one.Name})
+			s.choice.models = append(s.choice.models, acp.Model{ID: one.ModelID, Name: one.Name})
 		}
 	}
 	return nil
 }
 
-func listServers(servers []Server) []any {
+func listServers(servers []acp.Server) []any {
 	listed := make([]any, 0, len(servers))
 	for _, one := range servers {
 		listed = append(listed, map[string]any{
@@ -82,15 +84,4 @@ func listServers(servers []Server) []any {
 		})
 	}
 	return listed
-}
-
-func (s *Session) readConfigOptions(options []configOption) {
-	for _, option := range options {
-		if option.Category == "thought_level" && option.Type == "select" {
-			s.thoughtOption, s.thoughtCurrent, s.thoughtLevels = option.ID, option.CurrentValue, option.getLevels()
-		}
-		if option.Category == "model" && option.Type == "select" {
-			s.modelOption, s.current, s.models = option.ID, option.CurrentValue, option.getModels()
-		}
-	}
 }

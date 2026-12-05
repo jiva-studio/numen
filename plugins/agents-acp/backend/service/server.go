@@ -6,6 +6,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/cache"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/domain/settings"
+	"github.com/jiva-studio/numen/plugins/agents-acp/backend/internal/adapter/acpclient"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/internal/adapter/logging"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/internal/adapter/mcpendpoint"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/internal/adapter/process"
@@ -36,10 +37,11 @@ type agentServer struct {
 
 func newAgentServer(on machine) (*agentServer, error) {
 	values := new(settings.Settings)
-	lister, listErr := listing.New(on.launcher, on.timer, on.clock, on.isAsync)
-	answers, compErr := completion.New(completion.Dependencies{Settings: values, Launcher: on.launcher, Timer: on.timer, Listings: lister, LookPath: on.lookPath})
+	client := acpclient.NewClient(on.launcher, on.timer)
+	lister, listErr := listing.New(client, on.clock, on.isAsync)
+	answers, compErr := completion.New(completion.Dependencies{Settings: values, Sessions: client, Listings: lister, LookPath: on.lookPath})
 	tasks, taskErr := task.New(task.Dependencies{
-		Launcher: on.launcher, Timer: on.timer, LookPath: on.lookPath, Tools: on.tools, ToolServer: mcpendpoint.Server{}, Arguments: toolarguments.Codec{},
+		Sessions: client, LookPath: on.lookPath, Tools: on.tools, ToolServer: mcpendpoint.Server{}, Arguments: toolarguments.Codec{},
 		Clock: on.clock, Settings: values, Log: logging.Log{},
 	})
 	if err := errors.Join(listErr, compErr, taskErr); err != nil {
