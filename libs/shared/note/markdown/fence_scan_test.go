@@ -14,6 +14,7 @@ func getFenceScanBodies() map[string]string {
 		"unterminated": "# One\n```go\n# Not\n[[Hidden]]\n## Not either\n",
 		"indented":     "# One\n   ```\n# Not\n[[Hidden]]\n   ```\n## Two [[B]]\n",
 		"in a list":    "- item\n  ```\n  # Not\n  [[Hidden]]\n  ```\n- item [[D]]\n\n# After\n",
+		"lazy item":    "- Example:\ncontinued paragraph\n\n    ```\n    [[Hidden]]\n    ```\n\n# After [[G]]\n",
 		"mixed marks":  "```\n~~~\n# Not\n[[Hidden]]\n~~~\n```\n# After [[E]]\n",
 		"empty":        "",
 		"no newline":   "# Only [[F]]",
@@ -54,6 +55,7 @@ func TestHeadingsAndLinksSkipWhatAFenceContains(t *testing.T) {
 		{getFenceScanBodies()["unterminated"], []string{"One"}, nil},
 		{getFenceScanBodies()["indented"], []string{"One", "Two [[B]]"}, []string{"name://B"}},
 		{getFenceScanBodies()["in a list"], []string{"After"}, []string{"name://D"}},
+		{getFenceScanBodies()["lazy item"], []string{"After [[G]]"}, []string{"name://G"}},
 		{getFenceScanBodies()["mixed marks"], []string{"After [[E]]"}, []string{"name://E"}},
 		{getFenceScanBodies()["no newline"], []string{"Only [[F]]"}, []string{"name://F"}},
 	}

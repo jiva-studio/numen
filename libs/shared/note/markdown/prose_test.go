@@ -216,6 +216,10 @@ func TestRedirectProseKeepsALinkInsideAFenceOfAListItem(t *testing.T) {
 			raw:  "- - Example:\n\n      ```\n      [[Old]]\n      ```\n[[Old]]\n",
 			want: "- - Example:\n\n      ```\n      [[Old]]\n      ```\n[[New]]\n",
 		},
+		"lazy continuation": {
+			raw:  "- Example:\ncontinued paragraph\n\n    ```\n    [[Old]]\n    ```\n\n[[Old]]\n",
+			want: "- Example:\ncontinued paragraph\n\n    ```\n    [[Old]]\n    ```\n\n[[New]]\n",
+		},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {
