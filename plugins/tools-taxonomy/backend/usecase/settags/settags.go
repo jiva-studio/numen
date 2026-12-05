@@ -42,15 +42,22 @@ type Result struct {
 	Err  error
 }
 
+// RecentCodec is the content of recent.json: the tags most recently set, the latest first.
+type RecentCodec interface {
+	Decode(content []byte) []string
+	Encode(list []string) ([]byte, error)
+}
+
 // UseCase toggles tags on the notes of the vaults open returns.
 type UseCase struct {
 	reader Reader
 	open   func(id domain.VaultID) Vault
+	recent RecentCodec
 }
 
-// New returns the use case over the tags reader gives and the vaults open returns.
-func New(reader Reader, open func(id domain.VaultID) Vault) *UseCase {
-	return &UseCase{reader: reader, open: open}
+// New returns the use case over the tags reader gives and the vaults open returns, with the recent tags kept as recent encodes them.
+func New(reader Reader, open func(id domain.VaultID) Vault, recent RecentCodec) *UseCase {
+	return &UseCase{reader: reader, open: open, recent: recent}
 }
 
 // recentFile is the file of the plugin's store folder the recent tags are kept in, and recentLimit the most it holds.
@@ -103,12 +110,12 @@ func (u *UseCase) Execute(ctx context.Context, id domain.VaultID, paths, toggles
 			}
 		}
 	}
-	return results, remember(ctx, vault.Store, set)
+	return results, remember(ctx, u.recent, vault.Store, set)
 }
 
 // ListRecent returns the tags Execute set, the latest first, each once.
 func (u *UseCase) ListRecent(ctx context.Context, id domain.VaultID) ([]string, error) {
-	return readRecent(ctx, u.open(id).Store)
+	return readRecent(ctx, u.recent, u.open(id).Store)
 }
 
 func writeChanges(ctx context.Context, writer PropertyWriter, changes []change) ([]host.FrontmatterResult, error) {

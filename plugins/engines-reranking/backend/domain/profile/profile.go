@@ -27,17 +27,17 @@ var ErrNoProfile = errors.New("no profile for the model")
 // profile names in Dependencies the id under which the manifest declares each file of the repository;
 // a profile of the owner pins its files by Revision and SHA256.
 type Profile struct {
-	ID        string            `json:"id"`
-	Aliases   []string          `json:"aliases,omitempty"`
-	Title     string            `json:"title"`
-	Tier      string            `json:"tier,omitempty"`
-	SizeMB    int               `json:"sizeMB,omitempty"`
-	MaxTokens int               `json:"maxTokens"`
-	OnnxFile  string            `json:"onnxFile"`
-	Revision  string            `json:"revision,omitempty"`
-	SHA256    map[string]string `json:"sha256,omitempty"`
+	ID        string
+	Aliases   []string
+	Title     string
+	Tier      string
+	SizeMB    int
+	MaxTokens int
+	OnnxFile  string
+	Revision  string
+	SHA256    map[string]string
 
-	Dependencies map[string]string `json:"dependencies,omitempty"`
+	Dependencies map[string]string
 }
 
 // Validate returns an error when the profile cannot run a model.

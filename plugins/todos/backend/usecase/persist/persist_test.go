@@ -256,7 +256,7 @@ func TestPersist_WritesOnceAfterTheDelayAndOnlyOnceReady(t *testing.T) {
 	if got := snapshots.count(); got != 1 {
 		t.Errorf("saves after the delay = %d, want 1", got)
 	}
-	if snapshots.kept == nil || len(snapshots.kept.Notes) != 3 {
+	if snapshots.kept == nil || len(snapshots.kept.Entries) != 3 {
 		t.Errorf("snapshot = %+v, want three notes", snapshots.kept)
 	}
 }
@@ -388,9 +388,9 @@ func TestAWarmStartCountsARestoredNoteWithATagInTwoUnicodeFormsOnce(t *testing.T
 	first, _ := persisted(vault, snapshots, clock)
 	start(t, first)
 	flush(t, first)
-	saved := snapshots.kept.Notes["a.md"]
+	saved := snapshots.kept.Entries["a.md"]
 	saved.Tags = []string{"café", "café"}
-	snapshots.kept.Notes["a.md"] = saved
+	snapshots.kept.Entries["a.md"] = saved
 
 	second, files := persisted(vault, snapshots, clock)
 	start(t, second)

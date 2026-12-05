@@ -9,6 +9,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-proofreading/backend/domain/numbered"
+	selectorcodec "github.com/jiva-studio/numen/plugins/tools-proofreading/backend/internal/adapter/selector"
 )
 
 func TestGetProofreadKindsAcceptsEveryKind(t *testing.T) {
@@ -21,7 +22,7 @@ func TestGetProofreadKindsAcceptsEveryKind(t *testing.T) {
 
 func encodeSelector(t *testing.T, selector numbered.Selector) domain.Selector {
 	t.Helper()
-	encoded, err := selector.Encode()
+	encoded, err := selectorcodec.Codec{}.Write(selector)
 	if err != nil {
 		t.Fatal(err)
 	}

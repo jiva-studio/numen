@@ -13,6 +13,8 @@ import (
 
 	"golang.org/x/text/cases"
 	"golang.org/x/text/unicode/norm"
+
+	"github.com/jiva-studio/numen/libs/shared/pathscope"
 )
 
 const pathHashInfo = "numen-sync/path-hash/v1"
@@ -42,7 +44,7 @@ func Hash(content []byte) string {
 // inside the vault.
 func NormalizePath(notePath string) (string, error) {
 	cleaned := path.Clean(norm.NFC.String(notePath))
-	if notePath == "" || strings.HasPrefix(cleaned, "/") || cleaned == ".." || strings.HasPrefix(cleaned, "../") {
+	if notePath == "" || strings.HasPrefix(cleaned, "/") || pathscope.IsEscape(cleaned) {
 		return "", ErrInvalidPath
 	}
 	return norm.NFC.String(notePath), nil
