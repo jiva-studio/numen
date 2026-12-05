@@ -36,11 +36,13 @@ export function createTranscriptFollow(options: TranscriptFollowOptions) {
 
   return {
     isStartable,
-    following,
-    current,
-    note,
-    setFollowing: (isOn: boolean): void => {
-      following.value = isOn
+    view: {
+      following,
+      current,
+      note,
+      setFollowing: (isOn: boolean): void => {
+        following.value = isOn
+      },
     },
   }
 }

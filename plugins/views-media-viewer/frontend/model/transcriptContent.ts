@@ -1,4 +1,4 @@
-import { ref, shallowRef } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { formatErrorMessage } from '@numen/plugin-sdk'
 import { getText } from '../lib/cues'
 import type { Cue, Recordings } from '../types'
