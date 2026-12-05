@@ -3,7 +3,7 @@
  * also in the overflow menu.
  */
 import { mount } from '@vue/test-utils'
-import { KeyRound, Plus } from '@lucide/vue'
+import { KeyRound, Plus, Trash2 } from '@lucide/vue'
 import { describe, expect, it } from 'vitest'
 import CardActions from './CardActions.vue'
 import type { CardActionItem } from './cardActionItem'
@@ -75,6 +75,24 @@ describe('the card actions', () => {
     })
 
     expect(actions.find('button[aria-label="More actions"]').exists()).toBe(false)
+  })
+
+  it('marks a destructive action as one in the header and in the overflow menu, and no other', async () => {
+    const actions = mount(CardActions, {
+      props: {
+        items: [{ id: 'delete', label: 'Delete identity', icon: Trash2, isDanger: true }, ...ITEMS],
+        moreLabel: 'More actions',
+      },
+      attachTo: document.body,
+    })
+
+    const marked = actions.findAll('button.card-action--danger')
+    await actions.get('button[aria-label="More actions"]').trigger('click')
+    const rows = [...document.body.querySelectorAll('[role="menuitem"].menu__item--danger')]
+
+    expect(marked.map((one) => one.attributes('aria-label'))).toEqual(['Delete identity'])
+    expect(rows.map((one) => one.textContent?.trim())).toEqual(['Delete identity'])
+    actions.unmount()
   })
 })
 
