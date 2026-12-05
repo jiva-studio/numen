@@ -1,0 +1,402 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent, h } from 'vue'
+import { mount } from '@vue/test-utils'
+import { asValue, ReportedError, type PluginContext } from '@numen/plugin-sdk'
+import type { SubscriptionClient } from '../api/subscription'
+import { useSubscription } from './subscription'
+
+beforeEach(() => {
+  vi.useFakeTimers()
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+type SubscriptionResponse = Awaited<ReturnType<SubscriptionClient['getSubscription']>>
+
+const NOW = new Date('2026-11-23T12:00:00Z')
+
+const CHECKOUT_URL = 'https://pay.example/checkout/abc'
+
+const PORTAL_URL = 'http://127.0.0.1:8787/portal/'
+
+const createResponse = (patch: Partial<SubscriptionResponse> = {}): SubscriptionResponse => ({
+  hasIdentity: true,
+  phase: 'none',
+  periodEndAt: '',
+  writesEndAt: '',
+  deleteAt: '',
+  plan: '',
+  quotaBytes: 0,
+  usedBytes: 0,
+  ...patch,
+})
+
+const ACTIVE = createResponse({
+  phase: 'active',
+  role: 'owner',
+  actions: ['changePlan', 'openBillingPortal'],
+  periodEndAt: '2026-12-23T12:00:00Z',
+  writesEndAt: '2026-12-30T12:00:00Z',
+  deleteAt: '2027-02-28T12:00:00Z',
+})
+
+const GIB = 2 ** 30
+
+const PLANS = [
+  {
+    id: 'basic',
+    name: 'Basic',
+    quotaBytes: 10 * GIB,
+    priceCents: 500,
+    currency: 'USD',
+    period: 'month',
+  },
+  {
+    id: 'plus',
+    name: 'Plus',
+    quotaBytes: 100 * GIB,
+    priceCents: 1000,
+    currency: 'USD',
+    period: 'month',
+  },
+  {
+    id: 'pro',
+    name: 'Pro',
+    quotaBytes: 250 * GIB,
+    priceCents: 1500,
+    currency: 'USD',
+    period: 'month',
+  },
+] as const
+
+const quotaOf = (plan: string): number => PLANS.find((one) => one.id === plan)?.quotaBytes ?? 0
+
+const ACTIVE_ON_PLUS = createResponse({
+  phase: 'active',
+  role: 'owner',
+  actions: ['changePlan', 'openBillingPortal'],
+  periodEndAt: '2026-12-23T12:00:00Z',
+  plan: 'plus',
+  quotaBytes: 100 * GIB,
+  usedBytes: 2 * GIB,
+})
+
+const createFailure = (code: string, message: string): Error =>
+  Object.assign(new ReportedError(message), { code })
+
+const createClient = (answers: readonly SubscriptionResponse[]) => {
+  let read = 0
+  return {
+    getSubscription: vi.fn<SubscriptionClient['getSubscription']>(() => {
+      const answer = answers.at(Math.min(read, answers.length - 1))
+      read += 1
+      return Promise.resolve(answer ?? createResponse())
+    }),
+    listPlans: vi.fn<SubscriptionClient['listPlans']>(() => Promise.resolve(PLANS)),
+    changePlan: vi.fn<SubscriptionClient['changePlan']>((plan) =>
+      Promise.resolve(createResponse({ ...ACTIVE_ON_PLUS, plan, quotaBytes: quotaOf(plan) })),
+    ),
+    createCheckout: vi.fn<SubscriptionClient['createCheckout']>(() =>
+      Promise.resolve(CHECKOUT_URL),
+    ),
+    linkSubscription: vi.fn<SubscriptionClient['linkSubscription']>(() =>
+      Promise.resolve({ subscription: ACTIVE_ON_PLUS }),
+    ),
+    unlinkSubscription: vi.fn<SubscriptionClient['unlinkSubscription']>(() =>
+      Promise.resolve(createResponse()),
+    ),
+    createPortalSession: vi.fn<SubscriptionClient['createPortalSession']>(() =>
+      Promise.resolve(PORTAL_URL),
+    ),
+  }
+}
+
+type OpenExternal = PluginContext['identity']['openExternal']
+
+const createOpen = () => vi.fn<OpenExternal>(() => Promise.resolve(asValue(null)))
+
+const NEVER_MS = 2 ** 30
+
+const NEVER = { noIdentity: NEVER_MS, ready: NEVER_MS, unreachable: NEVER_MS }
+
+const mountSubscription = (
+  client: ReturnType<typeof createClient>,
+  openExternal: ReturnType<typeof createOpen> = createOpen(),
+  extra: Partial<Parameters<typeof useSubscription>[0]> = {},
+) => {
+  const state: { current?: ReturnType<typeof useSubscription> } = {}
+  const wrapper = mount(
+    defineComponent({
+      setup() {
+        state.current = useSubscription({
+          client,
+          openExternal,
+          now: () => NOW,
+          refreshMs: NEVER,
+          ...extra,
+        })
+        return () => h('div')
+      },
+    }),
+  )
+  const subscription = state.current
+  if (!subscription) throw new Error('the composable did not run')
+  return { subscription, wrapper, openExternal }
+}
+
+describe('useSubscription on load', () => {
+  it('is loading until the server answers', async () => {
+    const { subscription } = mountSubscription(createClient([createResponse()]))
+
+    expect(subscription.session.account.status.value).toBe('loading')
+    await subscription.session.actions.load()
+  })
+
+  it('is ready with the phase none and offers to buy for an identity without a subscription', async () => {
+    const { subscription } = mountSubscription(createClient([createResponse()]))
+
+    await subscription.session.actions.load()
+
+    expect(subscription.session.account.status.value).toBe('ready')
+    expect(subscription.session.account.phase.value).toBe('none')
+    expect(subscription.offers.canBuy.value).toBe(true)
+  })
+
+  it('is ready with the phase active and does not offer to buy', async () => {
+    const { subscription } = mountSubscription(createClient([ACTIVE]))
+
+    await subscription.session.actions.load()
+
+    expect(subscription.session.account.phase.value).toBe('active')
+    expect(subscription.offers.canBuy.value).toBe(false)
+  })
+
+  it('offers to buy in each phase that is not active', async () => {
+    for (const phase of ['none', 'grace', 'readOnly', 'deleted'] as const) {
+      const { subscription } = mountSubscription(createClient([createResponse({ phase })]))
+
+      await subscription.session.actions.load()
+
+      expect(subscription.offers.canBuy.value, phase).toBe(true)
+    }
+  })
+
+  it('is noIdentity and offers nothing when the device has no identity', async () => {
+    const { subscription } = mountSubscription(
+      createClient([createResponse({ hasIdentity: false, phase: '' })]),
+    )
+
+    await subscription.session.actions.load()
+
+    expect(subscription.session.account.status.value).toBe('noIdentity')
+    expect(subscription.offers.canBuy.value).toBe(false)
+  })
+
+  it('is unreachable and offers nothing when the server does not answer', async () => {
+    const client = createClient([createResponse()])
+    client.getSubscription.mockRejectedValue(
+      createFailure('unavailable', 'Could not reach the sync server'),
+    )
+    const { subscription } = mountSubscription(client)
+
+    await subscription.session.actions.load()
+
+    expect(subscription.session.account.status.value).toBe('unreachable')
+    expect(subscription.offers.canBuy.value).toBe(false)
+  })
+})
+
+describe('useSubscription following the account and the server', () => {
+  const NO_IDENTITY = createResponse({ hasIdentity: false, phase: '' })
+  const unreachable = () => createFailure('unavailable', 'Could not reach the sync server')
+
+  it('shows the plans by itself when the identity appears after the card is open', async () => {
+    const client = createClient([NO_IDENTITY, NO_IDENTITY, createResponse()])
+    const { subscription } = mountSubscription(client, createOpen(), {
+      refreshMs: { ...NEVER, noIdentity: 3000 },
+    })
+    await subscription.session.actions.load()
+    expect(subscription.session.account.status.value).toBe('noIdentity')
+
+    await vi.advanceTimersByTimeAsync(6000)
+
+    expect(subscription.session.account.status.value).toBe('ready')
+    expect(subscription.offers.buyOffers.value.map((one) => one.id)).toStrictEqual([
+      'basic',
+      'plus',
+      'pro',
+    ])
+  })
+
+  it('shows no identity by itself when the identity is removed', async () => {
+    const client = createClient([createResponse(), NO_IDENTITY])
+    const { subscription } = mountSubscription(client, createOpen(), {
+      refreshMs: { ...NEVER, ready: 10_000 },
+    })
+    await subscription.session.actions.load()
+
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(subscription.session.account.status.value).toBe('noIdentity')
+    expect(subscription.offers.buyOffers.value).toStrictEqual([])
+  })
+
+  it('tries the unreachable server again every 30 seconds and recovers when it answers', async () => {
+    const client = createClient([createResponse()])
+    client.getSubscription
+      .mockRejectedValueOnce(unreachable())
+      .mockRejectedValueOnce(unreachable())
+      .mockResolvedValue(createResponse())
+    const { subscription } = mountSubscription(client, createOpen(), {
+      refreshMs: { ...NEVER, unreachable: 30_000 },
+    })
+    await subscription.session.actions.load()
+    expect(subscription.session.account.status.value).toBe('unreachable')
+
+    await vi.advanceTimersByTimeAsync(29_999)
+    expect(client.getSubscription).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(subscription.session.account.status.value).toBe('unreachable')
+    await vi.advanceTimersByTimeAsync(30_000)
+
+    expect(subscription.session.account.status.value).toBe('ready')
+    expect(subscription.offers.buyOffers.value).toHaveLength(3)
+  })
+
+  it('says the server is not available and follows the setting', async () => {
+    const client = createClient([createResponse()])
+    client.getSubscription.mockRejectedValue(unreachable())
+    let notify: (value: string) => void = () => undefined
+    const settings = {
+      get: <T>() => 'https://sync.numen.md' as T,
+      onChange: <T>(_key: string, handler: (value: T) => void) => {
+        notify = handler as (value: string) => void
+        return { dispose: () => undefined }
+      },
+    }
+    const { subscription } = mountSubscription(client, createOpen(), { settings })
+    await subscription.session.actions.load()
+    expect(subscription.summary.view.value.text).toBe('The sync server is not available.')
+
+    notify('http://127.0.0.1:8787')
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(subscription.session.server.value).toBe('http://127.0.0.1:8787')
+    expect(subscription.summary.view.value.text).toBe('The sync server is not available.')
+  })
+
+  it('loads the charge timing for the next change from the new plan catalog', async () => {
+    const client = createClient([ACTIVE_ON_PLUS])
+    const { subscription } = mountSubscription(client)
+    await subscription.session.actions.load()
+    client.listPlans.mockResolvedValueOnce(PLANS.map((plan) => ({ ...plan, isChargedNow: false })))
+    await subscription.session.actions.change('pro')
+    expect(subscription.session.account.plan.value).toBe('pro')
+    expect(subscription.offers.changeOffers.value.map((plan) => plan.isChargedNow)).toStrictEqual([
+      false,
+      false,
+      false,
+    ])
+  })
+
+  it('loads the new catalog after unlink and ignores prices from a pending member catalog', async () => {
+    const member = createResponse({ ...ACTIVE, role: 'member', actions: ['unlink'] })
+    const client = createClient([member])
+    const { subscription } = mountSubscription(client)
+    let finishCatalog!: (plans: readonly (typeof PLANS)[number][]) => void
+    client.listPlans.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishCatalog = resolve
+      }),
+    )
+    const loading = subscription.session.actions.load()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(client.listPlans).toHaveBeenCalledOnce()
+
+    const plansAfterUnlink = PLANS.map((plan) => ({ ...plan, isChargedNow: false }))
+    client.listPlans.mockResolvedValueOnce(plansAfterUnlink)
+    await subscription.session.actions.unlink()
+    expect(subscription.session.account.plans.value).toStrictEqual(plansAfterUnlink)
+
+    finishCatalog(PLANS)
+    await loading
+    expect(subscription.session.account.plans.value).toStrictEqual(plansAfterUnlink)
+  })
+
+  it('keeps the recovered subscription when a refresh started before a lost unlink response', async () => {
+    const member = createResponse({ ...ACTIVE, role: 'member', actions: ['unlink'] })
+    const client = createClient([member])
+    const { subscription } = mountSubscription(client)
+    const { actions, account } = subscription.session
+    await actions.load()
+    let finishRead!: (state: SubscriptionResponse) => void
+    client.getSubscription.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishRead = resolve
+      }),
+    )
+    const earlier = actions.readIfReachable()
+    client.unlinkSubscription.mockRejectedValueOnce(unreachable())
+    client.getSubscription.mockResolvedValueOnce(createResponse())
+    await actions.unlink()
+    finishRead(member)
+    await earlier
+    expect(account.phase.value).toBe('none')
+    expect(subscription.offers.actions.canUnlink.value).toBe(false)
+  })
+
+  it('keeps the new server clear of an unlink error during recovery', async () => {
+    const member = createResponse({ ...ACTIVE, role: 'member', actions: ['unlink'] })
+    const client = createClient([member])
+    let notify!: (address: string) => void
+    const { subscription } = mountSubscription(client, createOpen(), {
+      settings: {
+        get: () => '' as never,
+        onChange: (_key, handler) => {
+          notify = handler as (address: string) => void
+          return { dispose: vi.fn() }
+        },
+      },
+    })
+    const { actions, problem, account } = subscription.session
+    await actions.load()
+    let finishRecovery!: (state: SubscriptionResponse) => void
+    client.unlinkSubscription.mockRejectedValueOnce(unreachable())
+    client.getSubscription.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishRecovery = resolve
+      }),
+    )
+    const pending = actions.unlink()
+    await Promise.resolve()
+    client.getSubscription.mockResolvedValueOnce(ACTIVE_ON_PLUS)
+    notify('https://other.example')
+    await vi.advanceTimersByTimeAsync(0)
+    finishRecovery(member)
+    await pending
+    expect(account.billing.value.role).toBe('owner')
+    expect(problem.value).toBe('')
+  })
+
+  it('reads again at once when the server setting changes', async () => {
+    const client = createClient([createResponse()])
+    client.getSubscription.mockRejectedValueOnce(unreachable())
+    let notify: (value: string) => void = () => undefined
+    const settings = {
+      get: <T>() => 'https://sync.numen.md' as T,
+      onChange: <T>(_key: string, handler: (value: T) => void) => {
+        notify = handler as (value: string) => void
+        return { dispose: () => undefined }
+      },
+    }
+    const { subscription } = mountSubscription(client, createOpen(), { settings })
+    await subscription.session.actions.load()
+
+    notify('http://127.0.0.1:8787')
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(subscription.session.account.status.value).toBe('ready')
+  })
+})
