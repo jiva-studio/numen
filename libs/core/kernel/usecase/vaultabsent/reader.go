@@ -25,7 +25,7 @@ type reader struct {
 	isServed func(provider string) bool
 }
 
-func (r reader) listServed(ctx context.Context) ([]vault.AbsentFile, error) {
+func (r reader) listServedEntries(ctx context.Context) ([]vault.AbsentFile, error) {
 	entries, err := r.absent.ListAbsentFiles(ctx, r.vault)
 	if err != nil || r.isServed == nil {
 		return entries, err
@@ -33,7 +33,7 @@ func (r reader) listServed(ctx context.Context) ([]vault.AbsentFile, error) {
 	return slices.DeleteFunc(entries, func(entry vault.AbsentFile) bool { return !r.isServed(entry.Provider) }), nil
 }
 
-func (r reader) getServed(ctx context.Context, path string) (vault.AbsentFile, bool, error) {
+func (r reader) getServedEntry(ctx context.Context, path string) (vault.AbsentFile, bool, error) {
 	entry, isListed, err := r.absent.GetAbsentFile(ctx, r.vault, path)
 	if err != nil || !isListed || r.isServed == nil {
 		return entry, isListed, err
@@ -50,7 +50,7 @@ func (r reader) WalkFiles(ctx context.Context, fn func(domain.FileStat) error) e
 	if err != nil {
 		return err
 	}
-	entries, err := r.listServed(ctx)
+	entries, err := r.listServedEntries(ctx)
 	if err != nil {
 		return err
 	}
@@ -71,7 +71,7 @@ func (r reader) List(ctx context.Context, folder string) ([]domain.Entry, error)
 	if err != nil && !isMissing {
 		return nil, err
 	}
-	absent, err := r.listServed(ctx)
+	absent, err := r.listServedEntries(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -103,7 +103,7 @@ func (r reader) StatFile(ctx context.Context, path string) (domain.FileStat, err
 	if !errors.Is(err, edit.ErrNotExist) {
 		return stat, err
 	}
-	entry, isListed, lookupErr := r.getServed(ctx, path)
+	entry, isListed, lookupErr := r.getServedEntry(ctx, path)
 	if lookupErr != nil {
 		return domain.FileStat{}, lookupErr
 	}

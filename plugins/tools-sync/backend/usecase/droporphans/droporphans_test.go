@@ -1,19 +1,23 @@
-package dropunsynced_test
+package droporphans_test
 
 import (
 	"testing"
 
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/dropunsynced"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/droporphans"
 )
 
 const guidePath = "Books/Guide.pdf"
 
-func TestDropUnsynced_KeepsTheListedFileThatTheSyncHasARecordOf(t *testing.T) {
+func newDrop(w *synctest.PhoneWorld) *droporphans.DropOrphans {
+	return droporphans.NewDropOrphans(droporphans.Deps{Host: w.Phone.Host, Records: w.Phone.State, Locker: w.Phone.State})
+}
+
+func TestDropOrphans_KeepsTheListedFileThatTheSyncHasARecordOf(t *testing.T) {
 	w := synctest.NewPhoneWorld(t)
 	w.WriteGuide(t, guidePath)
 
-	if err := dropunsynced.NewDropUnsynced(w.Phone.UnsyncedDeps()).Execute(t.Context()); err != nil {
+	if err := newDrop(w).Execute(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -22,14 +26,14 @@ func TestDropUnsynced_KeepsTheListedFileThatTheSyncHasARecordOf(t *testing.T) {
 	}
 }
 
-func TestDropUnsynced_DropsTheListedFileThatNoRecordOfTheSyncStandsBehind(t *testing.T) {
+func TestDropOrphans_RemovesTheEntryOfAFileTheSyncHasNoRecordOf(t *testing.T) {
 	w := synctest.NewPhoneWorld(t)
 	w.WriteGuide(t, guidePath)
 	if err := w.Phone.State.WriteRecords(t.Context(), synctest.PhoneVault, nil); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := dropunsynced.NewDropUnsynced(w.Phone.UnsyncedDeps()).Execute(t.Context()); err != nil {
+	if err := newDrop(w).Execute(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 
@@ -38,7 +42,7 @@ func TestDropUnsynced_DropsTheListedFileThatNoRecordOfTheSyncStandsBehind(t *tes
 	}
 }
 
-func TestDropUnsynced_LeavesAFileOfTheVaultThatIsOnTheDevice(t *testing.T) {
+func TestDropOrphans_KeepsAFileTheVaultHolds(t *testing.T) {
 	w := synctest.NewPhoneWorld(t)
 	content := w.WriteGuide(t, guidePath)
 	if err := w.Fetch(t.Context(), guidePath); err != nil {
@@ -48,7 +52,7 @@ func TestDropUnsynced_LeavesAFileOfTheVaultThatIsOnTheDevice(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := dropunsynced.NewDropUnsynced(w.Phone.UnsyncedDeps()).Execute(t.Context()); err != nil {
+	if err := newDrop(w).Execute(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 

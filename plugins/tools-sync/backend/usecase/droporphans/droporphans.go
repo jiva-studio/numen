@@ -1,5 +1,5 @@
-// Package dropunsynced takes the files a vault lists and does not hold off its list when the sync knows nothing of them.
-package dropunsynced
+// Package droporphans takes the files a vault lists and does not hold off its list when the sync has no record of them.
+package droporphans
 
 import (
 	"context"
@@ -18,16 +18,16 @@ type Deps struct {
 	Locker  ports.VaultLocker
 }
 
-// DropUnsynced removes the entries of the files that a vault lists and does not hold, and that no record of the sync
-// stands behind: nothing can fetch them.
-type DropUnsynced struct{ deps Deps }
+// DropOrphans removes the entries of the files that a vault lists and does not hold, and that the sync has no record
+// of: nothing can fetch them.
+type DropOrphans struct{ deps Deps }
 
-// NewDropUnsynced returns the use case over the dependencies.
-func NewDropUnsynced(deps Deps) *DropUnsynced { return &DropUnsynced{deps: deps} }
+// NewDropOrphans returns the use case over the dependencies.
+func NewDropOrphans(deps Deps) *DropOrphans { return &DropOrphans{deps: deps} }
 
 // Execute goes over every vault of the installation, one at a time under the lock of the vault. A vault the sync does
 // not know has no record, so every entry of it goes. The files the vaults hold are not touched.
-func (u *DropUnsynced) Execute(ctx context.Context) error {
+func (u *DropOrphans) Execute(ctx context.Context) error {
 	vaults, err := u.deps.Host.GetVaults(ctx)
 	if err != nil {
 		return err
@@ -41,7 +41,7 @@ func (u *DropUnsynced) Execute(ctx context.Context) error {
 	return errors.Join(failed...)
 }
 
-func (u *DropUnsynced) dropVault(ctx context.Context, id domain.VaultID) error {
+func (u *DropOrphans) dropVault(ctx context.Context, id domain.VaultID) error {
 	unlock, err := u.deps.Locker.LockVault(ctx, id)
 	if err != nil {
 		return err
@@ -55,12 +55,12 @@ func (u *DropUnsynced) dropVault(ctx context.Context, id domain.VaultID) error {
 	if err != nil {
 		return err
 	}
-	synced := make(map[string]bool, len(records))
+	recorded := make(map[string]bool, len(records))
 	for _, record := range records {
-		synced[record.Path] = true
+		recorded[record.Path] = true
 	}
 	for _, file := range listed {
-		if synced[file.Path] {
+		if recorded[file.Path] {
 			continue
 		}
 		if err := u.drop(ctx, id, file.Path); err != nil {
@@ -70,7 +70,7 @@ func (u *DropUnsynced) dropVault(ctx context.Context, id domain.VaultID) error {
 	return nil
 }
 
-func (u *DropUnsynced) drop(ctx context.Context, id domain.VaultID, path string) error {
+func (u *DropOrphans) drop(ctx context.Context, id domain.VaultID, path string) error {
 	_, err := u.deps.Host.GetFiles(id).StatFile(ctx, path)
 	if err == nil {
 		return nil
@@ -82,4 +82,24 @@ func (u *DropUnsynced) drop(ctx context.Context, id domain.VaultID, path string)
 		return fmt.Errorf("remove the absent file %s: %w", path, err)
 	}
 	return nil
+}
+
+// Loop drops the orphans once when the session starts, then waits for the session to end.
+type Loop struct {
+	drop *DropOrphans
+	warn func(message string, err error)
+}
+
+// NewLoop returns the loop over the use case; warn gets a failure of the drop.
+func NewLoop(drop *DropOrphans, warn func(message string, err error)) *Loop {
+	return &Loop{drop: drop, warn: warn}
+}
+
+// Execute runs until ctx ends and returns its error.
+func (l *Loop) Execute(ctx context.Context) error {
+	if err := l.drop.Execute(ctx); err != nil && ctx.Err() == nil {
+		l.warn("Numen Sync could not drop the listed files it has no record of", err)
+	}
+	<-ctx.Done()
+	return ctx.Err()
 }

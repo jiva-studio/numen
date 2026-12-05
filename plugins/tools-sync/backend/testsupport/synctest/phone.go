@@ -16,7 +16,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/dropdownload"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/dropunsynced"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/finalpass"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/lifecycle"
@@ -42,10 +41,6 @@ func (c *Computer) FetchDeps() groups.Fetch {
 
 func (c *Computer) DropDeps() dropdownload.Deps {
 	return dropdownload.Deps{Host: c.Host, State: c.State}
-}
-
-func (c *Computer) UnsyncedDeps() dropunsynced.Deps {
-	return dropunsynced.Deps{Host: c.Host, Records: c.State, Locker: c.State}
 }
 
 // GetLifecycleDeps are the dependencies of the lifecycle: the loop over the vaults at the interval, and the stream

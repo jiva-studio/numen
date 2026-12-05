@@ -29,7 +29,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/accountdata"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog/cataloglog"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/dropunsynced"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/endorse"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/finalpass"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/join"
@@ -207,10 +206,9 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 	backend.Lifecycle.Use(life)
 	loopsOf := map[string]func(context.Context) error{
 		"sign-in": keep.Execute, "restore": watch.Execute,
-		"link": p.newLinkCourier(address).Execute,
+		"link": p.newLinkCourier(address).Execute, "orphans": assembly.NewOrphanLoop(p.vaults, s.links, s.links, logging.Warn).Execute,
 		"chain": assembly.NewChainLoop(chaincourier.Deps{Identity: p.identity, Core: p.client, Chain: c.account, Health: p.getHealth(), Clock: p.clock, Sightings: s.account,
 			Endorse: endorse.NewEndorse(deps.Keys.NewEndorseDeps(deps.Shares.NewReadShares())), Boundaries: deps.Keys.NewReadBoundaries()}).Execute,
-		"unsynced":  newUnsyncedLoop(dropunsynced.NewDropUnsynced(dropunsynced.Deps{Host: p.vaults, Records: s.links, Locker: s.links})),
 		"downloads": func(ctx context.Context) error { <-ctx.Done(); downloads.Close(); return ctx.Err() },
 		"lifecycle": func(ctx context.Context) error { <-ctx.Done(); return errors.Join(ctx.Err(), life.Close()) },
 		"rotate":    rotatevaultkeys.NewLoop(rotatevaultkeys.LoopDeps{Deps: deps.Keys.NewRotateDeps(), Health: p.getHealth()}, p.clock).Execute,
@@ -238,15 +236,4 @@ func (p parts) getHealth() ports.Health { return besthealth.New(p.health, loggin
 func (p parts) withServer(address string) parts {
 	p.state = p.state.WithServer(address)
 	return p
-}
-
-// newUnsyncedLoop drops the files the vaults list and no record stands behind once, then waits for the session to end.
-func newUnsyncedLoop(drop *dropunsynced.DropUnsynced) func(context.Context) error {
-	return func(ctx context.Context) error {
-		if err := drop.Execute(ctx); err != nil && ctx.Err() == nil {
-			logging.Warn("Numen Sync could not drop the listed files it has no record of", err)
-		}
-		<-ctx.Done()
-		return ctx.Err()
-	}
 }

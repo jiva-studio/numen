@@ -25,7 +25,7 @@ type listedPlugins struct {
 
 func (l listedPlugins) ListPlugins() []manifest.DiscoveredPlugin { return l.plugins }
 
-func newDiscovered(id string, requires ...string) manifest.DiscoveredPlugin {
+func newDiscoveredPlugin(id string, requires ...string) manifest.DiscoveredPlugin {
 	return manifest.DiscoveredPlugin{Manifest: manifest.Manifest{ID: id, Backend: manifest.Backend{Requires: requires}}}
 }
 
@@ -49,7 +49,7 @@ func TestDeletingTheIdentityRemovesTheAbsentFilesOfTheProvidersThatRequireItInEv
 	keys := memoryKeys{}
 	res := &Resources{Stores: identity.Stores{Keys: keys, Chains: &memoryChain{}, Progress: identity.NewProgress()}, links: devicelink.NewLinks()}
 	exec := &PluginExecution{Runtime: pluginRuntime{Listing: listedPlugins{plugins: []manifest.DiscoveredPlugin{
-		newDiscovered(syncPluginID, manifest.RequirementIdentity), newDiscovered(otherProviderID),
+		newDiscoveredPlugin(syncPluginID, manifest.RequirementIdentity), newDiscoveredPlugin(otherProviderID),
 	}}}}
 	wiring := vaultwiring.Parts{Clock: testsupport.NewClockAt(time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)), AbsentFiles: db.AbsentFiles()}
 	use := openWindowIdentityUseCases(pluginInstall{Keys: identity.SharedKeys{Store: keys}}, exec, wiring, res, nil)
