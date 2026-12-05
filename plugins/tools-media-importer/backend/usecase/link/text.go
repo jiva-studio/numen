@@ -17,15 +17,16 @@ type TextFetch struct {
 	getTexts    func(domain.VaultID) Texts
 	getFetcher  func() ports.Fetcher
 	getSettings func() fetch.Settings
+	files       TextFiles
 	claims      *claims
 	work        *Background
 }
 
 // NewTextFetch returns the text fetch of the host. fetcher and settings are evaluated on every fetch, so a
-// changed setting applies to the next one.
-func NewTextFetch(h Host, work *Background, fetcher func() ports.Fetcher, settings func() fetch.Settings) *TextFetch {
+// changed setting applies to the next one. files writes the files kept for a link.
+func NewTextFetch(h Host, work *Background, fetcher func() ports.Fetcher, settings func() fetch.Settings, files TextFiles) *TextFetch {
 	return &TextFetch{
-		getStore: h.Store, getTexts: h.GetTexts, getFetcher: fetcher, getSettings: settings, claims: newClaims(), work: work,
+		getStore: h.Store, getTexts: h.GetTexts, getFetcher: fetcher, getSettings: settings, files: files, claims: newClaims(), work: work,
 	}
 }
 
@@ -67,7 +68,7 @@ func (t *TextFetch) beginTextFetch(ctx context.Context, link Link) (host.Task, e
 
 func (t *TextFetch) endTextFetch(ctx context.Context, link Link, task host.Task) error {
 	defer t.claims.release(link)
-	err := t.fetchText(ctx, folder{store: t.getStore(link.Vault)}, link)
+	err := t.fetchText(ctx, folder{store: t.getStore(link.Vault), files: t.files}, link)
 	t.work.endTask(ctx, task, err)
 	return err
 }
@@ -91,7 +92,7 @@ func (t *TextFetch) fetchText(ctx context.Context, folder folder, link Link) err
 	rec.Address, rec.Title, rec.Producer = string(link.Address), fetched.Title, fetched.Producer
 	rec.Downloader = model.Tool + " " + model.Version
 	rec.Kind = getKind(fetched)
-	segments, err := getSegments(fetched)
+	segments, err := getSegments(t.files, fetched)
 	// gomutants:disable-next-line BRANCH_IF reason="getSegments cannot fail for integer cue timestamps"
 	if err != nil {
 		return err
@@ -119,7 +120,7 @@ type TextInfo struct {
 // GetTextInfo returns the title and the producer of the text fetched for the address of a link. A
 // link with no text fetched has an empty title and producer.
 func (t *TextFetch) GetTextInfo(ctx context.Context, link Link) (TextInfo, error) {
-	rec, err := folder{store: t.getStore(link.Vault)}.readRecord(ctx, link.Key)
+	rec, err := folder{store: t.getStore(link.Vault), files: t.files}.readRecord(ctx, link.Key)
 	if err != nil {
 		return TextInfo{}, err
 	}

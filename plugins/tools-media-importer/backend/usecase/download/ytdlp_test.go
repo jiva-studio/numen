@@ -124,7 +124,7 @@ func TestDownloaderNewOpenCanHandleAndModel(t *testing.T) {
 	}
 	web := fakeWeb{page: "<html><head><title>Article Title</title></head><body><article><p>Body text.</p></article></body></html>"}
 
-	dl := Open(false, Tools{Runner: runner, Files: newFakeFiles(), Paths: fakePaths{}, Web: web}, fetch.NewDefaultConfig())
+	dl := Open(false, Tools{Runner: runner, Files: newFakeFiles(), Paths: fakePaths{}, Web: web, Output: ytdlpjson.Output{}}, fetch.NewDefaultConfig())
 	if !dl.CanHandle("https://youtu.be/abc") || !dl.CanHandle("https://example.com/post") {
 		t.Fatal("real downloader should handle both video and web pages")
 	}
@@ -744,7 +744,7 @@ type testYtDLP struct {
 }
 
 func newTestYtDLP(c fetch.Config, runner Runner, files Files, paths Paths) testYtDLP {
-	reader, copies := newYtDLP(c, runner, files, paths)
+	reader, copies := newYtDLP(c, runner, files, paths, ytdlpjson.Output{})
 	return testYtDLP{ytDLP: reader, copy: copies}
 }
 

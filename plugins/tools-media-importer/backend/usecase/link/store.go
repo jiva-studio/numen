@@ -39,6 +39,7 @@ const (
 // folder is what is kept for the links of one vault.
 type folder struct {
 	store Folder
+	files TextFiles
 }
 
 func getKind(fetched fetch.Text) domain.TextKind {
@@ -48,13 +49,13 @@ func getKind(fetched fetch.Text) domain.TextKind {
 	return kindArticle
 }
 
-func getSegments(fetched fetch.Text) ([]domain.TextSegment, error) {
+func getSegments(files TextFiles, fetched fetch.Text) ([]domain.TextSegment, error) {
 	if len(fetched.Cues) == 0 {
 		return []domain.TextSegment{{Text: fetched.Prose, Heading: "", Selector: ""}}, nil
 	}
 	segments := make([]domain.TextSegment, len(fetched.Cues))
 	for i, cue := range fetched.Cues {
-		locator, err := selector.Time{T: []float64{float64(cue.From) / 1000, float64(cue.To) / 1000}}.Encode()
+		locator, err := files.EncodeTime(selector.Time{T: []float64{float64(cue.From) / 1000, float64(cue.To) / 1000}})
 		// gomutants:disable-next-line BRANCH_IF reason="finite float64 slice derived from int cue bounds always marshals to JSON"
 		if err != nil {
 			return nil, err
@@ -72,7 +73,7 @@ func (f folder) writeText(ctx context.Context, key string, segments []domain.Tex
 }
 
 func (f folder) writeRecord(ctx context.Context, key string, rec linkrecord.Record) error {
-	raw, err := linkrecord.Encode(rec)
+	raw, err := f.files.EncodeRecord(rec)
 	// gomutants:disable-next-line BRANCH_IF reason="json.Marshal of string-only record struct cannot fail"
 	if err != nil {
 		return err
@@ -89,7 +90,7 @@ func (f folder) findRecord(ctx context.Context, key string) (linkrecord.Record, 
 	if err != nil {
 		return linkrecord.Record{}, false, err
 	}
-	rec, err := linkrecord.Decode(raw)
+	rec, err := f.files.DecodeRecord(raw)
 	return rec, true, err
 }
 
