@@ -30,6 +30,7 @@ depends=(
 optdepends=(
   'gst-plugins-good: sound and video in the sources under a note'
   'gst-libav: the formats the others do not carry'
+  'gst-plugin-pipewire: the camera that scans a QR code'
 )
 
 provides=('numen')
