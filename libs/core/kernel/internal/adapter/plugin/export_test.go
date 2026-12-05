@@ -73,3 +73,13 @@ func GetStopper(t *Teardown) *supervision.Stopper { return t.stopper }
 func CreateTarget(l *Listeners, pluginID, name string) portproxy.Target {
 	return l.createTarget(pluginID, name)
 }
+
+// ListSettings lists the settings of a manifest as a window draws them.
+func ListSettings(declared manifest.Manifest, values map[string]any) []plugindomain.Setting {
+	return listSettings(declared, values)
+}
+
+// FormatSettingValues formats values as the text a plugin is configured with.
+func FormatSettingValues(values map[string]any) map[string]string {
+	return formatSettingValues(values)
+}
