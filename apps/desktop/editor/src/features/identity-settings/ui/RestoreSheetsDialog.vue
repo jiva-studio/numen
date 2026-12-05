@@ -7,6 +7,7 @@
 import { computed } from 'vue'
 import { Button, QrScanner, StageList, type ScannerCamera } from '@numen/ui'
 import { getRestoreStages } from '../model/getRestoreStages'
+import { WORDS as shared } from '@/shared/ui/words'
 import { WORDS as words } from '../words'
 import IdentityDialog from './IdentityDialog.vue'
 
@@ -26,6 +27,11 @@ const emit = defineEmits<{
 
 /* --------------------------------- State ---------------------------------- */
 const stages = computed(() => getRestoreStages(props.slots, props.isBusy, props.problem !== ''))
+const scannerWords = {
+  starting: shared.cameraStarting,
+  rejectedCode: words.identityRestoreRejectedCode,
+  camera: shared.cameraFailure,
+}
 </script>
 
 <template>
@@ -37,7 +43,7 @@ const stages = computed(() => getRestoreStages(props.slots, props.isBusy, props.
   >
     <QrScanner
       is-continuous
-      :rejected-message="words.identityRestoreRejectedCode"
+      :words="scannerWords"
       v-bind="camera === undefined ? {} : { camera }"
       @scanned="emit('scanned', $event)"
     />

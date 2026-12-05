@@ -12,7 +12,7 @@ export { Button } from './shared/ui/button'
 
 export { QrCode } from './shared/ui/qr-code'
 
-export { QrScanner } from './shared/ui/qr-scanner'
+export { QrScanner, type QrScannerWords } from './shared/ui/qr-scanner'
 export { hasCamera, type ScannerCamera } from './shared/api/camera'
 
 export { NumberField } from './shared/ui/number-field'
@@ -55,6 +55,7 @@ export { Toast } from './shared/ui/toast'
 export { createNamedIcon } from './shared/ui/named-icon'
 export { LoadingIndicator } from './shared/ui/loading-indicator'
 export { ErrorState } from './shared/ui/error-state'
+export { EmptyBlock } from './shared/ui/empty-block'
 export {
   CardAction,
   CardActions,

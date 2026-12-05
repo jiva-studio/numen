@@ -3,4 +3,6 @@
 export const WORDS = {
   back: 'Back',
   forward: 'Forward',
+  /** The name of the group of the Back and Forward buttons. */
+  navigation: 'Navigation',
 }

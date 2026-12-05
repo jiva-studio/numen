@@ -23,7 +23,13 @@ let mounted: { unmount: () => void } | null = null
 
 const mountSelect = (props: Partial<SelectProps> = {}) => {
   const control = mount(Select, {
-    props: { choices: CHOICES, modelValue: 'small', ...props },
+    props: {
+      choices: CHOICES,
+      modelValue: 'small',
+      emptyText: 'Nothing to choose',
+      customNote: 'Use custom value',
+      ...props,
+    },
     attachTo: document.body,
   })
   mounted = control

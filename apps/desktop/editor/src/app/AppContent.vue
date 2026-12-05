@@ -4,6 +4,7 @@
  * window, and the screen shown when no tab is open.
  */
 import { WorkspaceLayout } from '@numen/workbench'
+import { WORDS } from '@/shared/ui/words'
 import { TabLinkIndicator } from '@/features/tab-linking'
 import { WelcomeScreen } from '@/pages/welcome'
 import { BootstrapFailure } from '@/features/app-start'
@@ -40,6 +41,7 @@ const { failure: bootstrapFailure, retry: retryBootstrap } = bootstrap
     class="fill"
     :tabs="windowTabs.tabs.tabs.value"
     :window-edge="windowEdge"
+    :handle-label="WORDS.resizePanes"
     :tab-menu="tabMenu.menu.value"
     @close="windowTabs.panes.closeTab"
     @show="windowTabs.panes.onTabShown"

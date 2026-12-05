@@ -136,6 +136,7 @@ function getDrawnSettings() {
           :choices="getEnumChoices(setting)"
           :name="setting.title"
           :aria-labelledby="labelledBy"
+          :empty-text="words.selectEmpty"
           :aria-describedby="describedBy"
           class="settings__choice"
           @update:model-value="(val) => onSettingChange(setting.key, val)"
@@ -170,6 +171,8 @@ function getDrawnSettings() {
         :choices="getEnumChoices(setting)"
         :name="setting.title"
         :aria-labelledby="labelledBy"
+        :empty-text="words.selectEmpty"
+        :custom-note="words.selectCustom"
         :aria-describedby="describedBy"
         is-searchable
         can-enter-custom

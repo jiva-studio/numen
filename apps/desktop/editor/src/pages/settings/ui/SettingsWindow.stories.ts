@@ -45,7 +45,7 @@ const window = (tab: string, tabPane: Component, state: unknown) => ({
   },
   template: `
     <div style="height: 100vh">
-      <WorkspaceLayout v-model="layout" :tabs="TABS">
+      <WorkspaceLayout v-model="layout" :tabs="TABS" handle-label="Resize panes">
         <!-- Lucide draws on a 24 grid, and the stroke is given in those units. -->
         <template #icon="{ id }">
           <component

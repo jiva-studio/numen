@@ -91,7 +91,7 @@ const call = computed(() => ({
     </div>
 
     <p v-if="entry.state === 'failed'" class="thread__failure text-small text-alarm mt-1">
-      <slot name="failure" :turn="entry.turn">Not sent</slot>
+      <slot name="failure" :turn="entry.turn" />
     </p>
   </div>
 </template>

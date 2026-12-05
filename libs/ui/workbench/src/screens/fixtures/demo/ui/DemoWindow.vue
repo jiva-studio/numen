@@ -25,7 +25,13 @@ const { agent, player, workspace, tabs, close, getKind } = useDemoWindow()
 <template>
   <div class="demo-window numen" tabindex="-1" @contextmenu.prevent>
     <DemoTitleBar title="numen — ~/Vault/Physics" sync="Synced" />
-    <WorkspaceLayout v-model="workspace" :tabs="tabs" :minimum="140" @close="close">
+    <WorkspaceLayout
+      v-model="workspace"
+      :tabs="tabs"
+      :minimum="140"
+      handle-label="Resize panes"
+      @close="close"
+    >
       <template #icon="{ id }">
         <component :is="getTabIcon(getKind(id) ?? 'note')" class="tab-icon" />
       </template>

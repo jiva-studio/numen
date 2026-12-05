@@ -1,22 +1,18 @@
 /** The camera helpers say what a person can do and why a camera did not open. */
 import { afterEach, describe, expect, it } from 'vitest'
-import { describeCameraFailure, openMachineCamera } from './camera'
+import { getCameraFailure, openMachineCamera } from './camera'
 
-describe('describeCameraFailure', () => {
-  it('says the camera is not allowed', () => {
-    expect(describeCameraFailure(new DOMException('no', 'NotAllowedError'))).toBe(
-      'The camera is not allowed.',
-    )
+describe('getCameraFailure', () => {
+  it('names a camera that is not allowed', () => {
+    expect(getCameraFailure(new DOMException('no', 'NotAllowedError'))).toBe('denied')
   })
 
-  it('says no camera was found', () => {
-    expect(describeCameraFailure(new DOMException('none', 'NotFoundError'))).toBe(
-      'No camera found.',
-    )
+  it('names a camera that is missing', () => {
+    expect(getCameraFailure(new DOMException('none', 'NotFoundError'))).toBe('missing')
   })
 
-  it('says the camera did not open for any other cause', () => {
-    expect(describeCameraFailure(new Error('busy'))).toBe('The camera did not open.')
+  it('names any other cause as a failure', () => {
+    expect(getCameraFailure(new Error('busy'))).toBe('failed')
   })
 })
 

@@ -1,4 +1,4 @@
-/** Texts of a note tab whose saving stopped because its file changed on disk. */
+/** Texts of a note tab: the banner for a file that changed on disk, and the one that dismisses a notice. */
 // Stryker disable StringLiteral: interface copy
 export const WORDS = {
   stale: 'Saving paused: the file changed on disk.',
@@ -6,4 +6,5 @@ export const WORDS = {
   keep: 'Keep my version',
   take: 'Use disk version',
   makeAgain: 'Recreate it',
+  dismiss: 'Dismiss banner',
 }

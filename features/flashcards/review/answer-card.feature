@@ -38,7 +38,7 @@ Feature: Answer card
       And the person answers the card with "Easy"
       And the person shows the answer of the card
       When the person answers the card with "Easy"
-      Then the review session has "Nothing left today."
+      Then the review session has "No cards left today."
 
   Rule: A deck is reviewed alone
 

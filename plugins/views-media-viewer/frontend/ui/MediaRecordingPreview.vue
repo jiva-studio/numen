@@ -2,6 +2,7 @@
 import { ref, useTemplateRef } from 'vue'
 import { Pause, Play } from '@lucide/vue'
 import { formatClock } from '../lib/duration'
+import { RECORDER_WORDS as words } from '../words'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -67,13 +68,13 @@ function onSaveRecording() {
       @ended="onPreviewEnded"
     />
 
-    <h3 class="media-recorder__preview-title">Recorded Audio Preview</h3>
+    <h3 class="media-recorder__preview-title">{{ words.previewTitle }}</h3>
 
     <div class="media-recorder__preview-controls">
       <button
         type="button"
         class="media-recorder__btn media-recorder__btn--play"
-        :aria-label="isPreviewPlaying ? 'Pause preview' : 'Play preview'"
+        :aria-label="isPreviewPlaying ? words.pausePreview : words.playPreview"
         @click="onTogglePreviewPlay"
       >
         <Pause v-if="isPreviewPlaying" class="media-recorder__icon" />
@@ -90,10 +91,10 @@ function onSaveRecording() {
         v-if="props.canRetry"
         type="button"
         class="media-recorder__save-btn"
-        aria-label="Save audio recording"
+        :aria-label="words.save"
         @click="onSaveRecording"
       >
-        Retry
+        {{ words.retry }}
       </button>
     </div>
   </section>

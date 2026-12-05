@@ -263,10 +263,10 @@ describe('where the keyboard goes when it closes', () => {
 })
 
 describe('when there is nothing to choose', () => {
-  it('says so and not drawing an empty box', async () => {
+  it('draws no line of text where it was given no words', async () => {
     mountMenu({ items: [] })
     await settle()
-    expect(getDrawnMenu()?.querySelector('.menu__silence')?.textContent?.trim()).toBe('No items')
+    expect(getDrawnMenu()?.querySelector('.menu__silence')).toBeNull()
   })
 
   it('says it in the words it was given', async () => {

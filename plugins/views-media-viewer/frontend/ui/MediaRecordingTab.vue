@@ -8,6 +8,7 @@ import MediaRecordingActions from './MediaRecordingActions.vue'
 import MediaRecordingMeter from './MediaRecordingMeter.vue'
 import MediaRecordingPreview from './MediaRecordingPreview.vue'
 import { useMediaRecording } from '../model/useMediaRecording'
+import { RECORDER_WORDS as words } from '../words'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
@@ -29,11 +30,11 @@ const {
 </script>
 
 <template>
-  <div class="media-recorder" role="region" aria-label="Audio Recorder">
+  <div class="media-recorder" role="region" :aria-label="words.region">
     <header class="media-recorder__header">
-      <h2 class="media-recorder__title">{{ props.title || 'Record Audio' }}</h2>
+      <h2 class="media-recorder__title">{{ props.title || words.title }}</h2>
       <span class="media-recorder__status" :class="`media-recorder__status--${status}`">
-        {{ status.toUpperCase() }}
+        {{ words.status[status] }}
       </span>
     </header>
 

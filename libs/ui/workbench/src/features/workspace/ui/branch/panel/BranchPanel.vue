@@ -34,7 +34,10 @@ const passed = computed(() => Object.keys(slots) as BranchSlotName[])
 </script>
 
 <template>
-  <BranchHandle v-if="index > 0" :direction="direction" @hold="$emit('hold', $event)" />
+  <BranchHandle
+    v-if="index > 0"
+    :direction="direction"
+    :label="workspace.handleLabel" @hold="$emit('hold', $event)" />
 
   <SplitterPanel
     :id="node.id"

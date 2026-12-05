@@ -464,7 +464,7 @@ const screen = ({
         <span style="text-align: center">numen — Physics</span>
         <span />
       </header>
-      <WorkspaceLayout v-model="layout" :tabs="TABS">
+      <WorkspaceLayout v-model="layout" :tabs="TABS" handle-label="Resize panes">
         <!-- Lucide draws on a 24 grid, and the stroke is given in those units. -->
         <template #icon="{ id }">
           <component
