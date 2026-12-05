@@ -1,4 +1,3 @@
-import { formatErrorMessage } from '@numen/plugin-sdk'
 import { getCurrentDate } from '@numen/ui'
 import { computed, onUnmounted, ref } from 'vue'
 import { openMicrophone } from '../api/microphone'
@@ -28,13 +27,8 @@ export function useMediaRecording(getTab: () => RecorderTab | undefined) {
     if (!saver.hasAudio() || status.value === 'saving') return
     status.value = 'saving'
     errorMessage.value = ''
-    try {
-      await saver.save(() => isClosed)
-    } catch (error) {
-      errorMessage.value = formatErrorMessage(error)
-    } finally {
-      status.value = 'stopped'
-    }
+    errorMessage.value = await saver.save(() => isClosed)
+    status.value = 'stopped'
   }
 
   async function start(): Promise<void> {
@@ -44,13 +38,13 @@ export function useMediaRecording(getTab: () => RecorderTab | undefined) {
     errorMessage.value = ''
     const result = await openMicrophone({
       async complete(blob) {
-        control.release()
+        control.microphone.release()
         saver.keep(blob, isClosed)
         status.value = 'stopped'
         await save()
       },
       fail(message) {
-        control.release()
+        control.microphone.release()
         errorMessage.value = message
         status.value = 'idle'
       },
@@ -64,32 +58,31 @@ export function useMediaRecording(getTab: () => RecorderTab | undefined) {
       result.value.cancel()
       return
     }
-    control.attach(result.value)
+    control.microphone.attach(result.value)
     status.value = 'recording'
   }
 
   function pause(): void {
-    if (isRecording.value && control.pause()) status.value = 'paused'
+    if (isRecording.value && control.microphone.pause()) status.value = 'paused'
   }
 
   function resume(): void {
-    if (status.value === 'paused' && control.resume()) status.value = 'recording'
+    if (status.value === 'paused' && control.microphone.resume()) status.value = 'recording'
   }
 
   function stop(): void {
-    control.stop(isRecording.value, () => {
+    control.microphone.stop(isRecording.value, () => {
       status.value = 'saving'
     })
   }
 
   async function onRecordAction(action: RecordAction): Promise<void> {
-    const actions = { start, reset, pause, resume, stop }
-    await actions[action]()
+    await { start, reset, pause, resume, stop }[action]()
   }
 
   onUnmounted(() => {
     isClosed = true
-    control.dispose(status.value === 'saving')
+    control.microphone.dispose(status.value === 'saving')
     saver.discard()
   })
 

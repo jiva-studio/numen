@@ -67,12 +67,7 @@ export function createRecordingControl() {
   return {
     elapsedMs,
     bars,
-    attach,
-    release,
-    pause,
-    resume,
-    stop,
-    dispose,
+    microphone: { attach, release, pause, resume, stop, dispose },
     clearElapsed: (): void => {
       elapsedMs.value = 0
     },
