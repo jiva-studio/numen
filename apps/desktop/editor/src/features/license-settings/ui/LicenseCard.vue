@@ -47,7 +47,7 @@ function onDeactivate(): void {
     <div class="license-card__header">
       <h3 class="license-card__title">{{ displayTitle }}</h3>
       <span
-        class="license-card__badge"
+        class="settings-badge license-card__badge"
         :class="{
           'license-card__badge--active': license.status === 'active',
           'license-card__badge--warn':
@@ -152,13 +152,6 @@ function onDeactivate(): void {
 
 .license-card__badge {
   margin-inline-start: auto;
-  padding: 0.125rem 0.5rem;
-  border-radius: var(--numen-radius-tight);
-  background-color: var(--numen-bubble-bg);
-  color: var(--numen-hushed);
-  font-size: var(--numen-text-1);
-  font-weight: 500;
-  white-space: nowrap;
 }
 
 .license-card__badge--active {
