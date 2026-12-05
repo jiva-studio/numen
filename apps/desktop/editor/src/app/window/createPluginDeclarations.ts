@@ -46,15 +46,16 @@ export function createPluginDeclarations(deps: PluginDeclarationsDeps) {
   const { api, rest, log, itemLists, tabOpeners } = deps
   const catalog = createPluginCatalog(rest)
   const pluginReports = createPluginReports(log, catalog.getName)
+  const vaultFlags = createVaultFlags()
   const declarationState = createDeclaredState({
     list: api.listDeclaredCommands,
     getConfig: () => getWindowConfig(rest),
+    getVaultFlags: vaultFlags.getFlags,
     paletteNotes: {
       read: createCommandNoteReader(itemLists),
       reportError: (error) => log.getWriter('command')(formatError(error), 'error'),
     },
   })
-  const vaultFlags = createVaultFlags()
   const slots = createWindowSlots({
     declaredCommands: declarationState,
     facts: createWindowFacts({
