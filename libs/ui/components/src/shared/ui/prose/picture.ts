@@ -1,9 +1,12 @@
 /**
- * The HTML pictures of a text, on lines of their own: a `<picture>` with `<source>` elements and
- * an `<img>`, or an `<img>` alone. Nothing else of HTML is read. Lines with an element of another
- * kind, with text between the elements, or with an image whose path is not relative to the files
- * of the text stay the text they are written as. Of the attributes only the `media` and `srcset` of
- * a source and the `src`, `alt`, `width` and `height` of an image are read.
+ * The HTML pictures of a text, read up to the first blank line: a `<picture>` with `<source>`
+ * elements and an `<img>`, or an `<img>` alone. Nothing else of HTML is read. Lines with an element
+ * of another kind, with text between the elements, or with an image whose path is not relative to
+ * the files of the text stay the text they are written as. Of the attributes only the `media` and
+ * `srcset` of a source and the `src`, `alt`, `width` and `height` of an image are read. A source
+ * without a media is shown in both color schemes and one with a media other than
+ * `prefers-color-scheme` in neither; a scheme shows the first source shown in it whose srcset is a
+ * single path, and the image where there is none.
  */
 import type { MarkdownIt, StateBlock } from 'markdown-it'
 
@@ -41,14 +44,12 @@ const SCHEME_MEDIA: Readonly<Record<string, Scheme>> = {
   '(prefers-color-scheme:dark)': 'dark',
 }
 
-/** The path relative to the files of the text, percent-encoded, or undefined for any other. */
 const getLocalPath = (raw: string): string | undefined => {
   const segments = raw.replace(/^\.\//, '').split('/')
   const isLocal = segments.every((one) => one !== '.' && one !== '..' && SEGMENT.test(one))
   return isLocal ? segments.map((one) => encodeURIComponent(one)).join('/') : undefined
 }
 
-/** The path of a srcset with a single candidate, or undefined for any other. */
 const getSourcePath = (srcset: string): string | undefined => {
   const [path = '', descriptor, ...rest] = srcset.trim().split(/\s+/)
   if (srcset.includes(',') || rest.length > 0) return undefined
@@ -73,7 +74,6 @@ const readTag = (match: RegExpExecArray, decode: (value: string) => string): Tag
   }
 }
 
-/** The tags of the HTML, or undefined where anything but blank space stands between them. */
 const readTags = (html: string, decode: (value: string) => string): Tag[] | undefined => {
   const tags: Tag[] = []
   TAG.lastIndex = 0
@@ -91,7 +91,6 @@ const isOpening = (tag: Tag | undefined, name: string): tag is Tag =>
 const isClosing = (tag: Tag | undefined, name: string): boolean =>
   tag?.name === name && tag.isClosing
 
-/** The tags of a picture: either an image alone, or a picture of sources and one image. */
 const getImageTags = (tags: readonly Tag[]) => {
   const [first, ...rest] = tags
   if (isOpening(first, 'img') && rest.length === 0) return { sources: [], image: first }
@@ -104,7 +103,6 @@ const getImageTags = (tags: readonly Tag[]) => {
   return isPicture && isOpening(image, 'img') ? { sources, image } : undefined
 }
 
-/** The schemes a source is shown in: both without a media, none with a media of another kind. */
 const getSourceSchemes = (source: Tag): readonly Scheme[] => {
   const media = source.attrs.get('media')
   if (media === undefined) return ['light', 'dark']
@@ -112,7 +110,6 @@ const getSourceSchemes = (source: Tag): readonly Scheme[] => {
   return scheme ? [scheme] : []
 }
 
-/** The path each scheme shows, from the first source shown in it that names a path. */
 const getSchemePaths = (sources: readonly Tag[]): Partial<Record<Scheme, string>> => {
   const chosen: Partial<Record<Scheme, string>> = {}
   for (const source of sources) {
@@ -126,7 +123,6 @@ const getSchemePaths = (sources: readonly Tag[]): Partial<Record<Scheme, string>
 const getSize = (value: string | undefined): string | undefined =>
   value !== undefined && SIZE.test(value) ? value : undefined
 
-/** The picture the HTML is, or undefined where it is anything else. */
 const parsePicture = (html: string, decode: (value: string) => string): Picture | undefined => {
   const tags = readTags(html, decode)
   const found = tags && getImageTags(tags)
@@ -143,7 +139,6 @@ const parsePicture = (html: string, decode: (value: string) => string): Picture 
   }
 }
 
-/** The block rule that reads a picture up to the first blank line. */
 const createPictureRule =
   (decode: (value: string) => string) =>
   (state: StateBlock, startLine: number, endLine: number, silent: boolean): boolean => {
@@ -164,7 +159,7 @@ const createPictureRule =
   }
 
 /** Reads the HTML pictures of a text into tokens of the type PICTURE. */
-export const pictureBlocks = (md: MarkdownIt): void => {
+export const addPictureBlocks = (md: MarkdownIt): void => {
   md.block.ruler.before(
     'html_block',
     PICTURE,

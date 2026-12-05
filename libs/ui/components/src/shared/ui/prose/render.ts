@@ -4,18 +4,22 @@
  * newly arrived word can be animated.
  *
  * HTML in the text is text. Where the caller names the root its files are served under, an HTML
- * picture of the text is drawn as its image, read from under that root.
+ * picture of the text is drawn as its image, read from under that root. A picture with an image
+ * for each color scheme draws both in one cell, and the stylesheet masks away the one the color
+ * scheme of the prose does not choose: the scheme the window applies, which
+ * `prefers-color-scheme` does not follow. The dark image is not read out, as it says what the
+ * light one says.
  */
 import MarkdownIt, { type Token } from 'markdown-it'
 import { h, type VNode } from 'vue'
 import { linkPieces, type LinkPieces, type LinkPiecesEnv } from '@/shared/lib/text/marks'
-import { PICTURE, pictureBlocks, type Picture } from './picture'
+import { addPictureBlocks, PICTURE, type Picture } from './picture'
 import { WORD } from './word'
 
 const marks = new MarkdownIt({ html: false, linkify: true }).use(linkPieces)
 const marksWithPictures = new MarkdownIt({ html: false, linkify: true })
   .use(linkPieces)
-  .use(pictureBlocks)
+  .use(addPictureBlocks)
 
 /** The attribute marking a link with no target. */
 const REACHES = 'data-reaches'
@@ -144,12 +148,6 @@ const mark = (token: Token, next: () => number): (VNode | string)[] => {
   }
 }
 
-/**
- * A picture with an image for each color scheme draws both in one cell, and the stylesheet masks
- * away the one the color scheme of the prose does not choose: the scheme the window applies, which
- * `prefers-color-scheme` does not follow. The dark image is not read out, as it says what the light
- * one says.
- */
 const drawPicture = (picture: Picture, fileRoot: string): VNode => {
   const size = { width: picture.width, height: picture.height }
   const light = { src: fileRoot + picture.light, alt: picture.alt, ...size }

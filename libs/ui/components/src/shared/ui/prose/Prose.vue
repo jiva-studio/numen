@@ -10,10 +10,6 @@ const props = withDefaults(
     isArriving?: boolean
     unresolved?: readonly string[]
     links?: readonly LinkPiece[]
-    /**
-     * The root the files the text names are served under, ending in a slash. Given, an HTML
-     * picture of the text is drawn as its image; without it, it is text like any other HTML.
-     */
     fileRoot?: string | undefined
   }>(),
   { isArriving: false, unresolved: () => [], links: () => [], fileRoot: undefined },

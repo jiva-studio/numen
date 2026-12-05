@@ -60,6 +60,10 @@ const slotsLayout = computed<JsonValue | undefined>((held) =>
   keepEqual(held, slotsKey.value === undefined ? undefined : fields.getValue(slotsKey.value)),
 )
 const hasSlots = computed(() => slotsKey.value !== undefined && slotGroups.value.length > 0)
+const readme = computed(() => ({
+  text: readmeText.value,
+  fileRoot: getPluginFileRoot(props.plugin.id),
+}))
 const contributedTabs = computed(() =>
   (props.plugin.settingsTabs ?? []).map((one) => ({ id: one.id, title: one.title })),
 )
@@ -96,8 +100,7 @@ function onRunAction(key: string): void {
     :plugin="managed"
     :is-enabled="isEnabled"
     :is-pending="isPending"
-    :readme="readmeText"
-    :readme-file-root="getPluginFileRoot(props.plugin.id)"
+    :readme="readme"
     :data-file-count="fileCount"
     :problem="deleteProblem"
     :can-install="false"

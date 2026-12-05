@@ -17,6 +17,8 @@ const CONTRIBUTIONS: readonly PluginContribution[] = [
   { kind: 'permissions', items: [{ text: 'vault:read', detail: '', keys: '' }] },
 ]
 
+const ROOT = '/plugin/sample.notes/'
+
 const baseProps = (overrides: Partial<PluginDetailProps> = {}): PluginDetailProps => ({
   plugin: createManagedPlugin('sample.notes', 'Notes', {
     version: '2.1.0',
@@ -24,7 +26,6 @@ const baseProps = (overrides: Partial<PluginDetailProps> = {}): PluginDetailProp
     contributions: CONTRIBUTIONS,
   }),
   isEnabled: true,
-  readme: '',
   dataFileCount: 0,
   problem: '',
   canInstall: false,
@@ -155,7 +156,9 @@ describe('PluginDetail', () => {
   })
 
   it('draws the README on About without its title and its comments', async () => {
-    const wrapper = mountDetail({ readme: '# Notes\n\nSummary.\n\n<!-- more -->\n\nDetails.' })
+    const wrapper = mountDetail({
+      readme: { text: '# Notes\n\nSummary.\n\n<!-- more -->\n\nDetails.', fileRoot: ROOT },
+    })
     await openTab(wrapper, 'About')
 
     const panel = wrapper.get('[role="tabpanel"]')
@@ -167,16 +170,17 @@ describe('PluginDetail', () => {
 
   it('draws the pictures of the README on About from the files of the plugin', async () => {
     const wrapper = mountDetail({
-      readme:
-        '# Notes\n\n<picture>\n  <source media="(prefers-color-scheme: dark)" srcset="screenshots/note-dark.webp">\n  <img alt="A note" src="screenshots/note-light.webp">\n</picture>',
-      readmeFileRoot: '/plugin/sample.notes/',
+      readme: {
+        text: '# Notes\n\n<picture>\n  <source media="(prefers-color-scheme: dark)" srcset="screenshots/note-dark.webp">\n  <img alt="A note" src="screenshots/note-light.webp">\n</picture>',
+        fileRoot: ROOT,
+      },
     })
     await openTab(wrapper, 'About')
 
     const panel = wrapper.get('[role="tabpanel"]')
     expect(panel.findAll('img').map((one) => one.attributes('src'))).toStrictEqual([
-      '/plugin/sample.notes/screenshots/note-light.webp',
-      '/plugin/sample.notes/screenshots/note-dark.webp',
+      `${ROOT}screenshots/note-light.webp`,
+      `${ROOT}screenshots/note-dark.webp`,
     ])
     expect(panel.text()).not.toContain('<picture>')
   })
