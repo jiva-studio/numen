@@ -79,16 +79,12 @@ func parseTags(value any) []string {
 		raw = append(raw, text)
 	}
 	var tags []string
-	seen := map[string]bool{}
 	for _, one := range raw {
-		tag := cleanTag(one)
-		key := strings.ToLower(tag)
-		if tag != "" && !seen[key] {
-			seen[key] = true
+		if tag := cleanTag(one); tag != "" {
 			tags = append(tags, tag)
 		}
 	}
-	return tags
+	return index.NormalizeTags(tags)
 }
 
 func cleanTag(tag string) string {

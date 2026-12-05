@@ -23,6 +23,7 @@ func newNotes() notes {
 
 func (n *notes) put(path string, next Entry) {
 	n.remove(path)
+	next.Tags = NormalizeTags(next.Tags)
 	n.entries[path] = next
 	n.countFields(next.Tasks, 1)
 	n.tags.add(next.Tags, 1)
@@ -64,8 +65,7 @@ type tagCounts struct {
 }
 
 func (t tagCounts) add(tags []string, step int) {
-	for _, typed := range tags {
-		tag := norm.NFC.String(typed)
+	for _, tag := range tags {
 		key := strings.ToLower(tag)
 		t.counts[key] += step
 		if t.counts[key] <= 0 {
@@ -75,4 +75,20 @@ func (t tagCounts) add(tags []string, step int) {
 			t.spelling[key] = tag
 		}
 	}
+}
+
+// NormalizeTags returns the tags in NFC with the repeats dropped case-insensitively, the first
+// spelling of each kept.
+func NormalizeTags(typed []string) []string {
+	var tags []string
+	seen := map[string]bool{}
+	for _, one := range typed {
+		tag := norm.NFC.String(one)
+		key := strings.ToLower(tag)
+		if !seen[key] {
+			seen[key] = true
+			tags = append(tags, tag)
+		}
+	}
+	return tags
 }
