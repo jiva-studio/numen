@@ -16,7 +16,7 @@
   },
   "devDependencies": {
     "@connectrpc/connect": "^2.3.0",
-    "eslint": "^10.15.0",
+    "eslint": "^10.16.0",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.74.0",
     "vitest": "^5.0.3"
