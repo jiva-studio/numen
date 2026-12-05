@@ -306,6 +306,7 @@ func TestFolderOperationsAndErrorBranches(t *testing.T) {
 	v := hosttest.New("Vault")
 	hs := &hookStore{Store: v.Store()}
 	f := records{store: Folder{Files: hs, Writer: hs}, files: linkjson.Codec{}}
+	copies := folder{store: Folder{Files: hs, Writer: hs}}
 
 	rec, ok, err := f.findRecord(ctx, "missing")
 	if err != nil || ok || rec != (linkrecord.Record{}) {
@@ -341,15 +342,15 @@ func TestFolderOperationsAndErrorBranches(t *testing.T) {
 	}
 
 	hs.listErr = func(int) error { return boom }
-	if _, ok, err := f.findCopy(ctx, "h1", fetch.MediaVideo); !errors.Is(err, boom) || ok {
+	if _, ok, err := copies.findCopy(ctx, "h1", fetch.MediaVideo); !errors.Is(err, boom) || ok {
 		t.Errorf("findCopy(error) = %v, %v", ok, err)
-		if _, err := f.listCopies(ctx, "h1"); !errors.Is(err, boom) {
+		if _, err := copies.listCopies(ctx, "h1"); !errors.Is(err, boom) {
 			t.Errorf("listCopies(list error) = %v", err)
 		}
 	}
 	hs.listErr = nil
 
-	found, ok, err := f.findCopy(ctx, "h1", fetch.MediaVideo)
+	found, ok, err := copies.findCopy(ctx, "h1", fetch.MediaVideo)
 	if err != nil || ok || found != (host.StoreFile{}) {
 		t.Errorf("findCopy(empty) = %+v, %v, %v", found, ok, err)
 	}
@@ -366,23 +367,23 @@ func TestFolderOperationsAndErrorBranches(t *testing.T) {
 	if err := hs.Write(ctx, "h1.video.txt", []byte("not-a-media-ext")); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok, err := f.findCopy(ctx, "h1", fetch.MediaVideo); err != nil || ok {
+	if _, ok, err := copies.findCopy(ctx, "h1", fetch.MediaVideo); err != nil || ok {
 		t.Errorf("findCopy(non-media ext) = %v, %v, want false", ok, err)
 	}
 	if err := hs.Write(ctx, "h1.video.mp4", []byte("mp4")); err != nil {
 		t.Fatal(err)
 	}
-	found, ok, err = f.findCopy(ctx, "h1", fetch.MediaVideo)
+	found, ok, err = copies.findCopy(ctx, "h1", fetch.MediaVideo)
 	if err != nil || !ok || found.Name != "h1.video.mp4" || found.Size != 3 {
 		t.Errorf("findCopy(match) = %+v, %v, %v", found, ok, err)
 	}
 	if err := hs.Write(ctx, "h1.audio.m4a", []byte("m4a")); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok, err := f.findCopy(ctx, "h1", fetch.MediaAudio); err != nil || !ok {
+	if _, ok, err := copies.findCopy(ctx, "h1", fetch.MediaAudio); err != nil || !ok {
 		t.Errorf("findCopy(audio) = %v, %v", ok, err)
 	}
-	names, err := f.listCopies(ctx, "h1")
+	names, err := copies.listCopies(ctx, "h1")
 	if err != nil || len(names) != 2 {
 		t.Errorf("listCopies = %v, %v, want the video and the sound alone", names, err)
 	}
