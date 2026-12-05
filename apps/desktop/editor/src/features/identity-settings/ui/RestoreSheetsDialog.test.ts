@@ -166,13 +166,9 @@ describe('the restore from sheets dialog', () => {
     ])
   })
 
-  it('has only Cancel as a button', async () => {
+  it('has no button, since the dialog closes with Escape and a press outside', async () => {
     await createDialog()
-    expect(
-      getBody()
-        .findAll('button')
-        .map((one) => one.text()),
-    ).toStrictEqual(['Cancel'])
+    expect(getBody().findAll('button')).toHaveLength(0)
   })
 
   it('shows the failure of the restore and starts over with the next sheet scanned', async () => {
@@ -183,11 +179,7 @@ describe('the restore from sheets dialog', () => {
     await scan(makeCode('C0DE', 1, 'a'))
     await scan(makeCode('C0DE', 2, 'b'))
     expect(getBody().get('[role=alert]').text()).toBe('The sheets belong to another identity.')
-    expect(
-      getBody()
-        .findAll('button')
-        .map((one) => one.text()),
-    ).toStrictEqual(['Cancel'])
+    expect(getBody().findAll('button')).toHaveLength(0)
     await scan(makeCode('C0DE', 3, 'c'))
     expect(getBody().find('[role=alert]').exists()).toBe(false)
     expect(

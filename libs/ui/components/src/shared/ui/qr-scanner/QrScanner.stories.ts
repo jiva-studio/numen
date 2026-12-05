@@ -32,9 +32,13 @@ export const Denied: Story = {
   },
 }
 
-/** The machine has no camera. */
+/** The machine has no camera: the box says so once the machine was asked three times. */
 export const NoCamera: Story = {
   args: { camera: () => Promise.reject(new DOMException('none', 'NotFoundError')) },
+  play: async ({ canvasElement }) => {
+    const alert = await within(canvasElement).findByRole('alert', undefined, { timeout: 5000 })
+    await expect(alert).toHaveTextContent('No camera found.')
+  },
 }
 
 /** A camera that shows a picture of no code. */
