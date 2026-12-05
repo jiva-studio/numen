@@ -11,10 +11,11 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 )
 
-var (
-	givenAt  = time.Date(2026, time.November, 23, 12, 0, 0, 0, time.UTC)
-	removals = []transfer.Removal{{FileID: []byte{1}, Path: "a.pdf", BaseHash: "bh", RevID: []byte{2}}}
-)
+func newRemovals() []transfer.Removal {
+	return []transfer.Removal{{FileID: []byte{1}, Path: "a.pdf", BaseHash: "bh", RevID: []byte{2}}}
+}
+
+func getGivenAt() time.Time { return time.Date(2026, time.November, 23, 12, 0, 0, 0, time.UTC) }
 
 const removalsJSON = `[{"fileId":"AQ==","path":"a.pdf","baseHash":"bh","revId":"Ag=="}]`
 
@@ -107,8 +108,8 @@ func TestRemovals_WritesThePausedRemovalsAndTheAnswerAsJSONFiles(t *testing.T) {
 	host := synctest.Host{Root: vault}
 	id := vault.Vault().ID
 	store := hoststore.NewRemovals(hoststore.New(host))
-	paused := transfer.PausedRemovals{Direction: transfer.DirectionSend, Files: removals, Tracked: 5, CreatedAt: givenAt}
-	approval := transfer.Approval{Direction: transfer.DirectionApply, Choice: transfer.ChoiceRemove, Files: removals, GivenAt: givenAt}
+	paused := transfer.PausedRemovals{Direction: transfer.DirectionSend, Files: newRemovals(), Tracked: 5, CreatedAt: getGivenAt()}
+	approval := transfer.Approval{Direction: transfer.DirectionApply, Choice: transfer.ChoiceRemove, Files: newRemovals(), GivenAt: getGivenAt()}
 
 	if err := store.WritePending(t.Context(), id, paused); err != nil {
 		t.Fatal(err)
