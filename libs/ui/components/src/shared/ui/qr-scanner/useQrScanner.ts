@@ -1,6 +1,17 @@
 import { onBeforeUnmount, onMounted, ref, type ShallowRef } from 'vue'
-import { getCameraFailure, FRAMES_PER_SECOND, stopStream, type ScannerCamera } from '@/shared/api/camera'
+import {
+  FRAMES_PER_SECOND,
+  getCameraFailure,
+  getRememberedCamera,
+  listCameras,
+  readStreamCamera,
+  rememberCamera,
+  stopStream,
+  type CameraChoice,
+  type ScannerCamera,
+} from '@/shared/api/camera'
 import { doc, getNow } from '@/shared/api/dom'
+import { runInBackground } from '@/shared/lib/async/background'
 import { decodeFrame } from './decodeFrame'
 import type { QrScannerWords } from './QrScanner.types'
 
@@ -15,7 +26,7 @@ interface OpeningCamera {
   cancel: () => void
 }
 
-function openInTime(open: ScannerCamera): OpeningCamera {
+function openInTime(open: ScannerCamera, deviceId: string): OpeningCamera {
   let cancel = (): void => undefined
   const stream = new Promise<MediaStream>((resolve, reject) => {
     let isLate = false
@@ -32,7 +43,7 @@ function openInTime(open: ScannerCamera): OpeningCamera {
       fail(new Error('The scanner closed before the camera opened.'))
     }
     try {
-      open().then((opened) => {
+      open(deviceId === '' ? undefined : deviceId).then((opened) => {
         clearTimeout(timer)
         if (isLate) stopStream(opened)
         else resolve(opened)
@@ -68,9 +79,10 @@ function readPixels(view: HTMLVideoElement): ImageData | null {
 }
 
 /**
- * The camera of one scanner and the frames read from it: what it is waiting for and the problem it shows.
- * The stream stops after the first scan; in the continuous mode it stops only
- * when the scanner unmounts.
+ * The camera of one scanner and the frames read from it: what it is waiting for, the problem it shows, the cameras
+ * the machine has and the one in use. The stream stops after the first scan; in the continuous mode it stops only
+ * when the scanner unmounts. Choosing another camera restarts the stream with it and keeps the choice for the
+ * scanners that open later in the session.
  */
 export function useQrScanner(
   video: Readonly<ShallowRef<HTMLVideoElement | null>>,
@@ -79,11 +91,14 @@ export function useQrScanner(
 ) {
   const status = ref<'waiting' | 'scanning' | 'failed'>('waiting')
   const problem = ref('')
+  const cameras = ref<CameraChoice[]>([])
+  const cameraId = ref('')
   let stream: MediaStream | undefined
   let timer: ReturnType<typeof setInterval> | undefined
   let isDisposed = false
   const isGone = (): boolean => isDisposed
   let cancelOpening: (() => void) | undefined
+  let startCount = 0
   let rejected = ''
   let lastText = ''
   let lastAt = 0
@@ -126,34 +141,47 @@ export function useQrScanner(
     if (video.value !== null) video.value.srcObject = null
   }
 
-  async function start(): Promise<void> {
+  async function start(deviceId: string): Promise<void> {
+    const mine = (startCount += 1)
+    const isStale = (): boolean => isGone() || mine !== startCount
     status.value = 'waiting'
     problem.value = ''
+    let opened: MediaStream
     try {
-      const opening = openInTime(source.camera)
+      const opening = openInTime(source.camera, deviceId)
       cancelOpening = opening.cancel
-      stream = await opening.stream
+      opened = await opening.stream
       cancelOpening = undefined
     } catch (cause) {
-      if (isGone()) return
+      if (isStale()) return
       status.value = 'failed'
       problem.value = source.words.camera[getCameraFailure(cause)]
       emit('unavailable', problem.value)
       return
     }
-    if (isGone() || video.value === null) return stop()
-    video.value.srcObject = stream
+    if (isStale() || video.value === null) return stopStream(opened)
+    stream = opened
+    video.value.srcObject = opened
+    cameraId.value = readStreamCamera(opened)
     await Promise.resolve(video.value.play()).catch(() => undefined)
-    if (isGone()) return stop()
+    if (isStale()) return
     status.value = 'scanning'
     timer = setInterval(readFrame, 1000 / FRAMES_PER_SECOND)
+    cameras.value = await listCameras().catch(() => cameras.value)
   }
 
-  onMounted(start)
+  function choose(deviceId: string): void {
+    rememberCamera(deviceId)
+    cameraId.value = deviceId
+    stop()
+    runInBackground(start(deviceId), () => undefined)
+  }
+
+  onMounted(() => start(getRememberedCamera()))
   onBeforeUnmount(() => {
     isDisposed = true
     stop()
   })
 
-  return { status, problem }
+  return { status, problem, cameras, cameraId, choose }
 }
