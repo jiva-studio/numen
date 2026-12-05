@@ -72,14 +72,17 @@ function onBuy(): void {
         :aria-label="offer.size"
         @click="pickedSize = offer.size"
       >
-        <span v-if="offer.size === RECOMMENDED" class="plan-tile__mark">{{ words.recommended }}</span>
+        <span v-if="offer.size === RECOMMENDED" class="plan-tile__mark">
+          {{ words.recommended }}
+        </span>
         <span class="plan-tile__size">{{ offer.size }}</span>
         <ul class="plan-tile__fits">
           <li v-for="line in words.planFits[offer.size] ?? []" :key="line">{{ line }}</li>
         </ul>
         <span class="plan-tile__cost">
           <span class="plan-tile__price">
-            {{ offer.price }}&nbsp;<small>{{ words.perMonth }}</small>
+            {{ offer.price }}&nbsp;
+            <small>{{ words.perMonth }}</small>
           </span>
           <span class="plan-tile__billed">{{ getBilledText(offer) || words.billedMonthly }}</span>
         </span>
@@ -98,7 +101,9 @@ function onBuy(): void {
     </div>
     <template #actions>
       <span class="plan-summary">{{ picked === undefined ? '' : getOfferLine(picked) }}</span>
-      <Button class="plan-buy" :disabled="picked === undefined" @click="onBuy">{{ words.subscribe }}</Button>
+      <Button class="plan-buy" :disabled="picked === undefined" @click="onBuy">
+        {{ words.subscribe }}
+      </Button>
     </template>
   </Dialog>
 </template>

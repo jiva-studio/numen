@@ -26,8 +26,7 @@ const emit = defineEmits<{ (event: 'close'): void }>()
   flex: none;
   min-block-size: 3rem;
   box-sizing: border-box;
-  padding: var(--numen-inset) var(--numen-inset) var(--numen-inset)
-    var(--numen-gutter);
+  padding: var(--numen-inset) var(--numen-inset) var(--numen-inset) var(--numen-gutter);
   border-block-end: var(--numen-stroke) solid var(--numen-field-border);
   background: color-mix(in oklab, var(--numen-raised), var(--numen-ink) 4%);
 }
