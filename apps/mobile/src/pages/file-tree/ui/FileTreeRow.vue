@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** One file or folder of the tree: a button to open it, and, for a downloaded file, a button to remove its download. */
 import type { TreeRow } from '../model/useFileTree'
+import { WORDS } from '../words'
 
 defineProps<{ row: TreeRow }>()
 
@@ -11,8 +12,8 @@ const emit = defineEmits<{ tap: []; 'drop-download': [] }>()
   <li class="file-tree-row" data-testid="file-row">
     <button type="button" class="file-tree-row__tap" data-testid="row-tap" @click="emit('tap')">
       <span>{{ row.name }}</span>
-      <span v-if="row.isDownloading">Downloading</span>
-      <span v-else-if="row.isAbsent">Not downloaded</span>
+      <span v-if="row.isDownloading">{{ WORDS.downloading }}</span>
+      <span v-else-if="row.isAbsent">{{ WORDS.notDownloaded }}</span>
     </button>
     <button
       v-if="!row.isFolder && !row.isAbsent && !row.isDownloading"
@@ -20,7 +21,7 @@ const emit = defineEmits<{ tap: []; 'drop-download': [] }>()
       data-testid="drop-download"
       @click="emit('drop-download')"
     >
-      Remove download
+      {{ WORDS.removeDownload }}
     </button>
   </li>
 </template>
