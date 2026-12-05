@@ -8,14 +8,14 @@ export const DOWNLOAD = '/#get'
 /** The two shelves of the downloads: the newest release and the newest nightly build. */
 export type Shelf = 'latest' | 'nightly'
 
-/** The address of a shelf, from the configured base or the public default. */
-export function getShelfBase(configured: string | undefined, shelf: Shelf = 'latest'): string {
-  const base = configured?.replace(/\/+$/, '')
-  if (!base) return `https://dl.numen.md/${shelf}`
-  return `${base.replace(/\/(latest|nightly)$/, '')}/${shelf}`
+/** The release feed of each shelf. */
+export const FEEDS: Readonly<Record<Shelf, string>> = {
+  latest: 'https://dl.numen.md/latest/latest.json',
+  nightly: 'https://dl.numen.md/nightly/latest.json',
 }
 
-export const SHELF = getShelfBase(import.meta.env.PUBLIC_NUMEN_DOWNLOADS_BASE)
+/** Where the newest stable release serves its files under names without a version. */
+export const LATEST_DOWNLOADS = 'https://github.com/jiva-studio/numen/releases/latest/download'
 
 function getStatusFeedUrl(configured: string | undefined): string {
   return configured?.trim() || 'https://numen-status.b-cdn.net/'

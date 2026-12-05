@@ -30,3 +30,12 @@ export function getSettingSections(
       .filter((island) => island.settings.length > 0),
   }
 }
+
+/** The settings of one section of the page: those that name no group, or those of the group. */
+export function getSectionSettings(
+  sections: SettingSections,
+  group?: string,
+): readonly PluginSettingInfo[] {
+  if (group === undefined) return sections.plain
+  return sections.islands.find((one) => one.id === group)?.settings ?? []
+}

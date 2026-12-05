@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useTemplateRef, type VNode } from 'vue'
-import { Tooltip, useTooltip } from '@numen/ui'
+import { Tooltip, getContextMenuAnchor, useTooltip } from '@numen/ui'
 import type { TabId } from '../../lib/node'
 /* --------------------------------- Props ---------------------------------- */
 withDefaults(
@@ -41,7 +41,7 @@ const onPointerDown = (event: PointerEvent) => {
 }
 
 function onContextMenu(event: MouseEvent): void {
-  emit('menu', { x: event.clientX, y: event.clientY })
+  emit('menu', getContextMenuAnchor(event))
 }
 </script>
 

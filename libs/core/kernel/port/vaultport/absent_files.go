@@ -19,4 +19,6 @@ type AbsentFiles interface {
 	GetAbsentFile(ctx context.Context, v domain.Vault, path string) (vault.AbsentFile, bool, error)
 	// RemoveAbsentFiles deletes the entries of the paths.
 	RemoveAbsentFiles(ctx context.Context, v domain.Vault, paths []string) error
+	// RemoveAbsentFilesOfProviders deletes the entries of the providers in every vault.
+	RemoveAbsentFilesOfProviders(ctx context.Context, providers []string) error
 }

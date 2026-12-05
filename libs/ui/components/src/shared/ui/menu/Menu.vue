@@ -6,6 +6,7 @@ import { computed, useTemplateRef } from 'vue'
 import MenuRow from './MenuRow.vue'
 import { getNow, measureElementRect, measureRect } from '@/shared/api/dom'
 import type { Position } from '@/shared/lib/math/geometry'
+import { useMenuFamily } from './interaction/family'
 import { useMenuDismissal } from './interaction/menuDismissal'
 import { useMenuLifecycle } from './interaction/useMenuLifecycle'
 import { useMenuNavigation } from './interaction/useMenuNavigation'
@@ -45,13 +46,11 @@ const { setSize, resetSize, menuStyle } = useMenuPlacement({
   getAskedWidth: () => props.asking,
 })
 
-const isIgnored = (event: Event): boolean =>
-  event.target instanceof Element &&
-  Boolean(event.target.closest('.menu') && event.target.closest('.menu') !== menu.value)
+const family = useMenuFamily(menu)
 
 const getFrom = () => props.from
 
-const { listen, release } = useMenuDismissal(menu, () => emit('dismiss'), isIgnored, getFrom)
+const { listen, release } = useMenuDismissal(menu, () => emit('dismiss'), family.isInOther, getFrom)
 
 const { visibleItems, rows, here, submenu, focusInitial, highlightRow, onKey, onResetNavigation } =
   useMenuNavigation({
@@ -157,8 +156,8 @@ function measure(): void {
         <slot name="icon" :id="item.id" />
       </MenuRow>
 
-      <p v-if="!visibleItems.length" class="menu__silence">
-        <slot name="silence">No items</slot>
+      <p v-if="!visibleItems.length && $slots.silence" class="menu__silence">
+        <slot name="silence" />
       </p>
     </div>
 

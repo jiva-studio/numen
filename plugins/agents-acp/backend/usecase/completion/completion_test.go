@@ -14,12 +14,18 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/acp"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/domain/agents"
+	"github.com/jiva-studio/numen/plugins/agents-acp/backend/internal/adapter/acpclient"
+	"github.com/jiva-studio/numen/plugins/agents-acp/backend/ports"
 )
+
+func sessionsOf(launcher ports.Launcher) ports.Sessions {
+	return acpclient.NewClient(launcher, clock.System{})
+}
 
 // absentLauncher starts no program.
 type absentLauncher struct{}
 
-func (absentLauncher) Launch(context.Context, string, []string) (acp.Process, error) {
+func (absentLauncher) Launch(context.Context, string, []string) (ports.Process, error) {
 	return nil, errors.New("no program starts here")
 }
 
@@ -36,8 +42,7 @@ func (r *requestTimeout) RequestTimeout() time.Duration { return r.limit }
 func TestRequestLimitIsTheSettingElseTwoMinutes(t *testing.T) {
 	values := new(requestTimeout)
 	subject, err := New(Dependencies{
-		Timer:    clock.System{},
-		Settings: values, Launcher: absentLauncher{}, Listings: fakeListings{},
+		Settings: values, Sessions: sessionsOf(absentLauncher{}), Listings: fakeListings{},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -62,9 +67,9 @@ func TestRequestLimitIsTheSettingElseTwoMinutes(t *testing.T) {
 func TestNewRefusesMissingDependencies(t *testing.T) {
 	for _, deps := range []Dependencies{
 		{},
-		{Launcher: absentLauncher{}, Listings: fakeListings{}},
+		{Sessions: sessionsOf(absentLauncher{}), Listings: fakeListings{}},
 		{Settings: new(requestTimeout), Listings: fakeListings{}},
-		{Settings: new(requestTimeout), Launcher: absentLauncher{}},
+		{Settings: new(requestTimeout), Sessions: sessionsOf(absentLauncher{})},
 	} {
 		if _, err := New(deps); err == nil {
 			t.Errorf("New(%+v) accepted missing dependencies", deps)
@@ -73,7 +78,7 @@ func TestNewRefusesMissingDependencies(t *testing.T) {
 }
 
 func TestAProgramIsUnreachableWhenNoLookupIsGiven(t *testing.T) {
-	subject, err := New(Dependencies{Timer: clock.System{}, Settings: new(requestTimeout), Launcher: absentLauncher{}, Listings: fakeListings{}})
+	subject, err := New(Dependencies{Settings: new(requestTimeout), Sessions: sessionsOf(absentLauncher{}), Listings: fakeListings{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +166,7 @@ type stubLauncher struct {
 	hang   bool
 }
 
-func (l stubLauncher) Launch(context.Context, string, []string) (acp.Process, error) {
+func (l stubLauncher) Launch(context.Context, string, []string) (ports.Process, error) {
 	return &stubACPProcess{out: make(chan []byte, 8), closed: make(chan struct{}), answer: l.answer, hang: l.hang}, nil
 }
 
@@ -171,9 +176,8 @@ func TestCompleteHandlesSuccessEmptyFailureAndTimeout(t *testing.T) {
 	req := &llm.CompleteRequest{Messages: []*llm.Message{{Role: "user", Text: "hello?"}}}
 
 	okComp, err := New(Dependencies{
-		Timer:    clock.System{},
 		Settings: new(requestTimeout),
-		Launcher: stubLauncher{answer: "hello world"},
+		Sessions: sessionsOf(stubLauncher{answer: "hello world"}),
 		Listings: fakeListings{},
 		LookPath: lookPath,
 	})
@@ -186,9 +190,8 @@ func TestCompleteHandlesSuccessEmptyFailureAndTimeout(t *testing.T) {
 	}
 
 	emptyComp, err := New(Dependencies{
-		Timer:    clock.System{},
 		Settings: new(requestTimeout),
-		Launcher: stubLauncher{answer: "   "},
+		Sessions: sessionsOf(stubLauncher{answer: "   "}),
 		Listings: fakeListings{},
 		LookPath: lookPath,
 	})
@@ -200,9 +203,8 @@ func TestCompleteHandlesSuccessEmptyFailureAndTimeout(t *testing.T) {
 	}
 
 	failComp, err := New(Dependencies{
-		Timer:    clock.System{},
 		Settings: new(requestTimeout),
-		Launcher: absentLauncher{},
+		Sessions: sessionsOf(absentLauncher{}),
 		Listings: fakeListings{},
 		LookPath: lookPath,
 	})
@@ -216,9 +218,8 @@ func TestCompleteHandlesSuccessEmptyFailureAndTimeout(t *testing.T) {
 	timeoutSettings := new(requestTimeout)
 	timeoutSettings.limit = 20 * time.Millisecond
 	timeoutComp, err := New(Dependencies{
-		Timer:    clock.System{},
 		Settings: timeoutSettings,
-		Launcher: stubLauncher{hang: true},
+		Sessions: sessionsOf(stubLauncher{hang: true}),
 		Listings: fakeListings{},
 		LookPath: lookPath,
 	})

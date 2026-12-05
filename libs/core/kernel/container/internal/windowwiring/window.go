@@ -79,7 +79,6 @@ type Plugins struct {
 	StartFeed       func(context.Context, domain.Vault) func()
 	Kinds           TabKinds
 	Files           file.FileProvider
-	CanServe        func(pluginID string) bool
 	RemoteVaults    vaultusecase.RemoteVaultProvider
 	NewVaultsFolder vaultusecase.NewVaultsFolder
 	ReaderTypes     contenttypeport.ReaderTypes

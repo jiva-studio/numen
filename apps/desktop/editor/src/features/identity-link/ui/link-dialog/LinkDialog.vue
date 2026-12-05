@@ -26,6 +26,7 @@ const emit = defineEmits<{
   <Dialog
     is-form
     :label="words.linkHostTitle"
+    :close-label="words.linkClose"
     size="md"
     :step="state.view"
     @submit="emit('submit')"

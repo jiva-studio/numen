@@ -19,7 +19,7 @@ const EDGE = { leftInset: 80, rightInset: 0 }
 const mountWorkspace = (state: Workspace, windowEdge?: typeof EDGE) =>
   mount(WorkspaceLayout, {
     attachTo: document.body,
-    props: { modelValue: state, tabs: TABS, ...(windowEdge ? { windowEdge } : {}) },
+    props: { modelValue: state, tabs: TABS, handleLabel: 'Resize panes', ...(windowEdge ? { windowEdge } : {}) },
   })
 
 const getStrip = (wrapper: ReturnType<typeof mountWorkspace>, pane: string) =>

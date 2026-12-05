@@ -24,6 +24,7 @@ import {
 import type { ErrorCode } from '../../types'
 
 export const WORDS = {
+  selectEmpty: 'No choices',
   preset: 'Preset',
   /** Tab title used until the vault supplies the note title. */
   newPreset: 'Preset',

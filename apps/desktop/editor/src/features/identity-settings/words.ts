@@ -1,5 +1,6 @@
 /** The words of the creation, the restore and the recovery kit of the identity of this device. */
 export const WORDS = {
+  identityDialogClose: 'Close',
   identityRestoreWords: 'Recovery words',
   identityRestoreSheets: 'Recovery kit: scan',
   identityRestoreRejectedCode: 'This code is not a sheet of the recovery kit.',

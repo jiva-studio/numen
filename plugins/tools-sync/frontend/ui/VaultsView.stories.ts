@@ -1,6 +1,6 @@
 import { ReportedError } from '@numen/plugin-sdk'
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, within } from 'storybook/test'
+import { expect, fn, userEvent, within } from 'storybook/test'
 import type { RemoteVault, Vault, VaultsClient } from '../api/vaults'
 import { decorateWithFrame } from './testing/storyFrame'
 import VaultsView from './VaultsView.vue'
@@ -161,9 +161,12 @@ export const ServerAway: Story = {
 }
 
 export const NoIdentity: Story = {
-  args: { client: createClient({ hasIdentity: false }), now: () => NOW },
-  play: async ({ canvasElement }) => {
-    await expect(await within(canvasElement).findByText('No identity on this device')).toBeVisible()
+  args: { client: createClient({ hasIdentity: false }), now: () => NOW, openIdentity: fn() },
+  play: async ({ args, canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(await canvas.findByText('No identity on this device')).toBeVisible()
+    await userEvent.click(canvas.getByRole('button', { name: 'Create identity' }))
+    await expect(args.openIdentity).toHaveBeenCalledOnce()
   },
 }
 

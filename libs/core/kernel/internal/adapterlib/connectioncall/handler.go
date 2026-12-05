@@ -12,7 +12,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/modelcall"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/convert"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/watchstream"
 )
 
@@ -77,8 +77,8 @@ func (h *Handler) Call(
 		if calls := h.getCalls(); calls != nil {
 			done, err = calls.Call(ctx, pluginID, modelcall.Request{
 				Operation: request.Msg.GetOperation(), Payload: request.Msg.GetPayload(),
-				Priority:  wire.ConvertPriorityFromWire(request.Msg.GetPriority()),
-				Preferred: wire.ConvertPreferredRowFromWire(request.Msg.GetPreferredRow()),
+				Priority:  convert.ConvertPriorityFromWire(request.Msg.GetPriority()),
+				Preferred: convert.ConvertPreferredRowFromWire(request.Msg.GetPreferredRow()),
 			}, func(data []byte) error {
 				return send(&v1.ConnectionCallServiceCallResponse{Frame: &v1.ConnectionCallServiceCallResponse_Data{Data: data}})
 			})
@@ -86,9 +86,9 @@ func (h *Handler) Call(
 		if err == nil {
 			return send(&v1.ConnectionCallServiceCallResponse{Frame: &v1.ConnectionCallServiceCallResponse_Done{Done: done}})
 		}
-		failure, isServed := wire.ConvertCallFailureToWire(ctx, err)
+		failure, isServed := convert.ConvertCallFailureToWire(ctx, err)
 		if !isServed {
-			return wire.NewCallStatusError(ctx, err)
+			return convert.NewCallStatusError(ctx, err)
 		}
 		return send(&v1.ConnectionCallServiceCallResponse{Frame: &v1.ConnectionCallServiceCallResponse_Failure{Failure: failure}})
 	})
@@ -120,9 +120,9 @@ func (h *Handler) ListRows(
 		rows, err = lists.ListRows(pluginID, request.Msg.GetOperation())
 	}
 	if err != nil {
-		return nil, wire.NewRowListError(ctx, err)
+		return nil, convert.NewRowListError(ctx, err)
 	}
-	return connect.NewResponse(&v1.ConnectionCallServiceListRowsResponse{Rows: wire.ConvertCallRowsToWire(rows)}), nil
+	return connect.NewResponse(&v1.ConnectionCallServiceListRowsResponse{Rows: convert.ConvertCallRowsToWire(rows)}), nil
 }
 
 // ListRowOptions lists the values a row field of a connection among the rows of the plugin can take. A host
@@ -136,16 +136,16 @@ func (h *Handler) ListRowOptions(
 	}
 	lists := h.getRows()
 	if lists == nil {
-		return nil, wire.NewRowListError(ctx, connection.ErrNotFound)
+		return nil, convert.NewRowListError(ctx, connection.ErrNotFound)
 	}
 	message := request.Msg
 	options, err := lists.ListRowOptions(
 		ctx, pluginID, message.GetOperation(), message.GetConnectionId(), message.GetField(), message.GetOptions(),
 	)
 	if err != nil {
-		return nil, wire.NewRowListError(ctx, err)
+		return nil, convert.NewRowListError(ctx, err)
 	}
-	return connect.NewResponse(&v1.ConnectionCallServiceListRowOptionsResponse{Options: wire.ConvertOptionsToWire(options)}), nil
+	return connect.NewResponse(&v1.ConnectionCallServiceListRowOptionsResponse{Options: convert.ConvertOptionsToWire(options)}), nil
 }
 
 func getCancelKey(pluginID, callID string) string {

@@ -34,6 +34,13 @@
           "title": "Setting",
           "type": "string",
           "required": false
+        },
+        {
+          "name": "page",
+          "title": "Page",
+          "type": "enum",
+          "required": false,
+          "options": ["identity"]
         }
       ]
     },

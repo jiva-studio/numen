@@ -8,16 +8,24 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 )
 
+const textFileAbsent = "This file is not on this device."
+
 func readVaultError(err error) error {
-	if errors.Is(err, host.ErrOutside) || errors.Is(err, host.ErrNoVault) {
+	switch {
+	case errors.Is(err, host.ErrOutside), errors.Is(err, host.ErrNoVault):
 		return server.NewAPIError(server.CodePermissionDenied, err.Error())
+	case errors.Is(err, host.ErrFileAbsent):
+		return server.NewAPIError(server.CodeFailedPrecondition, textFileAbsent)
 	}
 	return server.NewAPIError(server.CodeNotFound, err.Error())
 }
 
 func getStatus(err error) int {
-	if errors.Is(err, host.ErrOutside) || errors.Is(err, host.ErrNoVault) {
+	switch {
+	case errors.Is(err, host.ErrOutside), errors.Is(err, host.ErrNoVault):
 		return http.StatusForbidden
+	case errors.Is(err, host.ErrFileAbsent):
+		return http.StatusPreconditionFailed
 	}
 	return http.StatusNotFound
 }

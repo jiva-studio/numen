@@ -10,7 +10,7 @@ import (
 
 	contract "github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
-	"github.com/jiva-studio/numen/plugins/agents-acp/backend/acp"
+	"github.com/jiva-studio/numen/plugins/agents-acp/backend/ports"
 )
 
 // conversation is a session of a program and the endpoint that serves it the tools, for the turns of one
@@ -19,7 +19,7 @@ import (
 // stops the program without ending the session, which also ends a turn that still runs.
 type conversation struct {
 	mu       sync.Mutex
-	session  *acp.Session
+	session  ports.Session
 	served   ServedTools
 	isClosed bool
 
@@ -59,7 +59,7 @@ func (c *conversation) listNames() []string {
 	return slices.Sorted(maps.Keys(c.listed))
 }
 
-func (c *conversation) setSession(ctx context.Context, session *acp.Session, served ServedTools) error {
+func (c *conversation) setSession(ctx context.Context, session ports.Session, served ServedTools) error {
 	c.mu.Lock()
 	isClosed := c.isClosed
 	if !isClosed {

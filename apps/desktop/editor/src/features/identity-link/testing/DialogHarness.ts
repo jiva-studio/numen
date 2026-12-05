@@ -11,7 +11,6 @@ export const JoinHarness = defineComponent({
   name: 'JoinHarness',
   props: {
     calls: { type: Object as PropType<LinkCalls>, required: true },
-    findCamera: { type: Function as PropType<() => Promise<boolean>>, default: undefined },
     camera: { type: Function as PropType<ScannerCamera>, default: undefined },
     stallMs: { type: Number, default: undefined },
   },
@@ -20,7 +19,6 @@ export const JoinHarness = defineComponent({
     const join = createJoinLink({
       getCalls: () => props.calls,
       onLinked: () => emit('linked'),
-      ...(props.findCamera === undefined ? {} : { findCamera: props.findCamera }),
       ...(props.stallMs === undefined ? {} : { stallMs: props.stallMs }),
     })
     onBeforeUnmount(join.dispose)
@@ -30,7 +28,6 @@ export const JoinHarness = defineComponent({
         ...(props.camera === undefined ? {} : { camera: props.camera }),
         onChange: join.setText,
         onScanned: join.scan,
-        onUnavailable: join.setUnavailable,
         onExtra: join.pressExtra,
         onSubmit: join.submit,
         onDecline: join.decline,

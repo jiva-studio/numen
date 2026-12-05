@@ -1,5 +1,6 @@
 import {
   definePlugin,
+  SETTINGS_IDENTITY_PAGE,
   SETTINGS_OPEN_COMMAND,
   type HostServices,
   type PluginContext,
@@ -38,14 +39,14 @@ const ACCEPT_COMMAND = 'share.accept'
 export const CLOUD_COMMAND = 'vault.fromCloud'
 
 const createSettingsOpener = (
-  plugin: PluginContext,
   host: Pick<HostServices, 'ui'>,
+  values: Readonly<Record<string, string>>,
 ): (() => void) | undefined => {
   const commands = host.ui.commands
   if (commands === undefined) return undefined
   return () => {
     commands
-      .run(SETTINGS_OPEN_COMMAND, undefined, undefined, { plugin: plugin.identity.id })
+      .run(SETTINGS_OPEN_COMMAND, undefined, undefined, values)
       .catch((error: unknown) => host.ui.notices.show(formatErrorMessage(error), 'error'))
   }
 }
@@ -113,11 +114,19 @@ const registerAccept = (
   })
 }
 
-const registerSharing = (plugin: PluginContext, host: HostServices): SharingClients => {
+const registerSharing = (
+  plugin: PluginContext,
+  host: HostServices,
+  openIdentity: (() => void) | undefined,
+): SharingClients => {
   const clients = createSharingClients()
   plugin.register.settingsView({
     id: SHARES_VIEW,
-    component: createSharesPage({ given: clients.folderShares, received: clients.shareInbox }),
+    component: createSharesPage({
+      given: clients.folderShares,
+      received: clients.shareInbox,
+      openIdentity,
+    }),
   })
   registerShare(plugin, host, clients)
   registerAccept(plugin, host, clients)
@@ -199,15 +208,16 @@ const registerSync = (
 export const activate = (plugin: PluginContext, host: HostServices): void => {
   const state = createSyncState(vaultsClient, { timer: GLOBAL_TIMER })
   plugin.register.slotView({ id: SYNC_VIEW, component: createSyncView(state) })
-  plugin.register.settingsView({ id: VAULTS_VIEW, component: createVaultsView(host) })
-  const sharing = __NUMEN_SHARING__ ? registerSharing(plugin, host) : undefined
+  const openIdentity = createSettingsOpener(host, { page: SETTINGS_IDENTITY_PAGE })
+  plugin.register.settingsView({ id: VAULTS_VIEW, component: createVaultsView(host, openIdentity) })
+  const sharing = __NUMEN_SHARING__ ? registerSharing(plugin, host, openIdentity) : undefined
   plugin.register.settingsView({
     id: SUBSCRIPTION_VIEW,
     component: createSubscriptionView(
       plugin,
       host,
       accountClient,
-      createSettingsOpener(plugin, host),
+      createSettingsOpener(host, { plugin: plugin.identity.id }),
     ),
   })
   const flags = host.ui.vaultFlags

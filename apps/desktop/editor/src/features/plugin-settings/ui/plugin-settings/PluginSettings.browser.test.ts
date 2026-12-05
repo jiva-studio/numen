@@ -54,7 +54,7 @@ const insets = (card: Element, body: Element = card) => {
     value: edge.right - value.right,
     dividerLeft: row.left - edge.left,
     dividerRight: edge.right - row.right,
-    firstRowTop: row.top - body.getBoundingClientRect().top,
+    firstRowTop: row.top - body.getBoundingClientRect().top - body.clientTop,
   }
 }
 

@@ -1,18 +1,19 @@
 <script setup lang="ts">
 /**
- * What a new device scans with: the camera across the whole width, or, only where the machine has no camera or the
- * camera failed, a field to paste the link of the other device into.
+ * What a new device scans with: the camera across the whole width or, once the person chooses to paste, a field to
+ * paste the link of the other device into. A machine without a camera, or a camera that fails to open, says so in
+ * the frame of the scanner, the same frame the recovery kit scan has.
  */
 import { QrScanner, type ScannerCamera } from '@numen/ui'
+import { WORDS as shared } from '@/shared/ui/words'
 import { WORDS as words } from '../../words'
 import LinkField from './LinkField.vue'
-import LinkStatus from './LinkStatus.vue'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 defineProps<{
   modelValue: string
   problem: string
-  phase: 'checking' | 'camera' | 'paste'
+  phase: 'camera' | 'paste'
   attempt: number
   camera?: ScannerCamera
 }>()
@@ -20,22 +21,25 @@ defineProps<{
 const emit = defineEmits<{
   (e: 'update:modelValue', text: string): void
   (e: 'scanned', text: string): void
-  (e: 'unavailable', reason: string): void
 }>()
+
+/* --------------------------------- State ---------------------------------- */
+const scannerWords = {
+  starting: shared.cameraStarting,
+  cameraName: shared.cameraName,
+  rejectedCode: words.linkRejectedCode,
+  camera: shared.cameraFailure,
+}
 </script>
 
 <template>
   <div class="link-scan">
-    <div v-if="phase === 'checking'" class="link-scan__checking">
-      <LinkStatus :title="words.linkCheckingCamera" :detail="words.linkCheckingCameraDetail" />
-    </div>
     <QrScanner
-      v-else-if="phase === 'camera'"
+      v-if="phase === 'camera'"
       :key="attempt"
-      :rejected-message="words.linkRejectedCode"
+      :words="scannerWords"
       v-bind="camera === undefined ? {} : { camera }"
       @scanned="emit('scanned', $event)"
-      @unavailable="emit('unavailable', $event)"
     />
     <template v-else>
       <LinkField
@@ -55,13 +59,6 @@ const emit = defineEmits<{
   display: flex;
   flex-direction: column;
   gap: var(--numen-inset);
-}
-
-.link-scan__checking {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  aspect-ratio: 4 / 3;
 }
 
 .link-scan__problem {

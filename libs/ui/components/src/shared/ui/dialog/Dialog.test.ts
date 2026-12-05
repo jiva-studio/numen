@@ -8,7 +8,12 @@ import { provideDialogHost } from './host'
 const mountDialog = (props: Record<string, unknown> = {}) =>
   mount(Dialog, {
     attachTo: document.body,
-    props: { label: 'Restore identity', hint: 'Enter the words.', ...props },
+    props: {
+      label: 'Restore identity',
+      closeLabel: 'Close',
+      hint: 'Enter the words.',
+      ...props,
+    },
     slots: {
       default: '<input aria-label="Words" />',
       actions: '<button type="button">Cancel</button><button type="submit">Go</button>',
@@ -61,6 +66,11 @@ describe('Dialog', () => {
     await getBody().get('header button[aria-label="Close"]').trigger('click')
     expect(dialog.emitted('cancel')).toHaveLength(1)
     expect(dialog.emitted('submit')).toBeUndefined()
+  })
+
+  it('names the close button of the head with the given label', () => {
+    mountDialog({ closeLabel: 'Закрыть' })
+    expect(getBody().get('header button').attributes('aria-label')).toBe('Закрыть')
   })
 
   it('closes the dialog only when the press started on the backdrop', async () => {
@@ -172,13 +182,16 @@ describe('Dialog accessibility', () => {
   })
 
   it('focuses the panel when it has no control', () => {
-    const dialog = mount(Dialog, { attachTo: document.body, props: { label: 'Done' } })
+    const dialog = mount(Dialog, {
+      attachTo: document.body,
+      props: { label: 'Done', closeLabel: 'Close' },
+    })
     expect(document.activeElement).toBe(getBody().get('[role="dialog"]').element)
     dialog.unmount()
   })
 
   it('keeps Tab on the close button when the dialog has no control of its own', () => {
-    mount(Dialog, { attachTo: document.body, props: { label: 'Done' } })
+    mount(Dialog, { attachTo: document.body, props: { label: 'Done', closeLabel: 'Close' } })
     const close = getBody().get('button[aria-label="Close"]').element as HTMLElement
     close.focus()
     const event = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
@@ -190,7 +203,7 @@ describe('Dialog accessibility', () => {
   it('skips a control that tabindex takes out of the order and wraps at a control that tabindex adds', () => {
     mount(Dialog, {
       attachTo: document.body,
-      props: { label: 'Pick' },
+      props: { label: 'Pick', closeLabel: 'Close' },
       slots: {
         default:
           '<button>First</button><div tabindex="0" data-testid="last">Last</div><button tabindex="-1">Skipped</button>',
@@ -227,7 +240,7 @@ describe('Dialog host', () => {
     const Root = defineComponent({
       setup() {
         provideDialogHost(ref(host))
-        return () => h(Dialog, { label: 'Restore identity' })
+        return () => h(Dialog, { label: 'Restore identity', closeLabel: 'Close' })
       },
     })
     mount(Root, { attachTo: document.body })

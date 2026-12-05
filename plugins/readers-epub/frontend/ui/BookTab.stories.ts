@@ -8,16 +8,17 @@
  */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, userEvent, waitFor, within } from 'storybook/test'
-import { shallowRef, watch } from 'vue'
+import { shallowRef, useTemplateRef, watch } from 'vue'
 import type { Selector } from '@numen/plugin-sdk'
 import BookTab from './BookTab.vue'
 import { createChapter, type Chapter } from '../book/fixtures/book'
 import { countBytes } from '../book/lib/bytes'
 import { HIGHLIGHT } from '../book/model/highlight'
-import { useBookReader } from '../model/useBookReader'
-import { useBookTab } from '../model/useBookTab'
+import type { useBookTab } from '../model/useBookTab'
 import { WORDS as words } from '../words'
 import type { Book, Books, TextRange } from '../types'
+
+type BookTabState = ReturnType<typeof useBookTab>
 
 const meta = {
   title: 'Reading/Book tab',
@@ -122,7 +123,7 @@ const BOOKS: Books = {
 
 /** The rendered tab: its reader, and what the window passes it. */
 interface StoryTab {
-  readonly state: ReturnType<typeof useBookTab>
+  readonly state: BookTabState
   readonly places: Selector[]
 }
 
@@ -133,32 +134,38 @@ const openAt =
   () => ({
     components: { BookTab },
     setup() {
-      const reader = useBookTab(useBookReader(BOOKS, PATH, { words }))
+      const tab = useTemplateRef<{ getTabState: () => BookTabState }>('tab')
       const windowRanges = shallowRef<readonly TextRange[] | null>(null)
       const places: Selector[] = []
-      const state = Object.defineProperty(
-        Object.assign(reader, {
-          selector: null,
-          savePlace: (place: Selector) => {
-            places.push(place)
-          },
-        }),
-        'ranges',
-        { get: () => windowRanges.value, enumerable: true },
-      )
-      storyTab = { state, places }
-      watch(
-        reader.book.state.isLoading,
-        (isLoading) => {
-          if (!isLoading) windowRanges.value = [...ranges]
+      const state = {
+        path: PATH,
+        selector: null,
+        savePlace: (place: Selector) => {
+          places.push(place)
         },
-        { immediate: true },
+        get ranges() {
+          return windowRanges.value
+        },
+      }
+      watch(
+        () => tab.value?.getTabState(),
+        (tabState) => {
+          if (!tabState) return
+          storyTab = { state: tabState, places }
+          watch(
+            tabState.book.state.isLoading,
+            (isLoading) => {
+              if (!isLoading) windowRanges.value = [...ranges]
+            },
+            { immediate: true },
+          )
+        },
       )
-      return { state }
+      return { state, books: BOOKS }
     },
     template: `
       <div style="block-size: 100vh; inline-size: 900px; max-inline-size: 100%">
-        <BookTab :state="state" />
+        <BookTab ref="tab" :state="state" :books="books" />
       </div>
     `,
   })

@@ -3,6 +3,7 @@
  * requests the backend contract fixtures describe.
  */
 import { describe, expect, it, vi } from 'vitest'
+import { formatErrorMessage } from '@numen/plugin-sdk'
 import type { Api, ApiError } from '@numen/plugin-sdk'
 import { createDocuments } from './documents'
 import type { GetDocumentResponse, GetHighlightsResponse } from './types'
@@ -69,20 +70,21 @@ describe('getDocumentLayout', () => {
     expect(api.call).toHaveBeenCalledTimes(1)
   })
 
-  it('asks again while the backend is unavailable', async () => {
-    vi.useFakeTimers()
-    const call = vi
-      .fn()
-      .mockResolvedValueOnce({ ok: false, error: { code: 'unavailable', message: 'busy' } })
-      .mockResolvedValueOnce({ ok: true, value: { pages: [] } })
-    const api = { call, stream: vi.fn() } as unknown as Api
+  it('says in its own words that the file is not on this device', async () => {
+    const api = {
+      call: vi.fn(async () => ({
+        ok: false as const,
+        error: { code: 'failed_precondition', message: 'This file is not on this device.' },
+      })),
+      stream: vi.fn(),
+    } as unknown as Api
 
-    const layout = createDocuments(api).getDocumentLayout('Book.pdf')
-    await vi.advanceTimersByTimeAsync(1000)
+    const failure = await createDocuments(api)
+      .getDocumentLayout('Books/Guide.pdf')
+      .catch((error: unknown) => error)
 
-    expect(await layout).toEqual({ pages: [], stat: '' })
-    expect(call).toHaveBeenCalledTimes(2)
-    vi.useRealTimers()
+    expect(formatErrorMessage(failure)).toBe('This file is not on this device.')
+    expect(api.call).toHaveBeenCalledTimes(1)
   })
 })
 

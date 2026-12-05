@@ -23,14 +23,15 @@ const mountRow = (props: { isEnabled?: boolean; health?: readonly PluginHealth[]
   mount(PluginRow, { props: { plugin: ENGINE, isEnabled: true, ...props } })
 
 describe('PluginRow', () => {
-  it('draws the name, the description and the category icon, and no version', () => {
+  it('draws the name and the description, no version and no icon of its category', () => {
     const wrapper = mountRow()
     const row = wrapper.get('button')
 
     expect(row.text()).toContain('Speech Engine')
     expect(row.text()).toContain('Converts speech to text accurately.')
     expect(row.text()).not.toContain('2.1.0')
-    expect(wrapper.findComponent(Puzzle).exists()).toBe(true)
+    expect(wrapper.findComponent(Puzzle).exists()).toBe(false)
+    expect(wrapper.find('.navigation-row__glyph').exists()).toBe(false)
 
     const enginePlugin = createManagedPlugin(
       'test.engine',
@@ -42,7 +43,7 @@ describe('PluginRow', () => {
       mount(PluginRow, { props: { plugin: enginePlugin, isEnabled: true } })
         .findComponent(Cpu)
         .exists(),
-    ).toBe(true)
+    ).toBe(false)
   })
 
   it('emits select-plugin when the row is clicked', async () => {

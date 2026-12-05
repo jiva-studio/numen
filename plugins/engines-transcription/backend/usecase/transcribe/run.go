@@ -7,7 +7,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/runs"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/transcript"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/ports"
 )
@@ -21,7 +20,7 @@ type transcription struct {
 	engines   Engines
 	format    TextFormat
 	report    func(what string, err error)
-	runs      *runs.Registry
+	tasks     Tasks
 }
 
 func (t *transcription) transcribe(ctx context.Context, vault domain.VaultID, path string, read readRecording, release func()) error {
@@ -62,7 +61,7 @@ func (t *transcription) run(ctx context.Context, vault domain.VaultID, path stri
 		vault: vault, path: path, key: getTranscriptionKey(fileHash), fileHash: fileHash,
 		store: transcripts{store: stores, format: t.format}, texts: texts, turn: nil,
 	}
-	unlock, err := t.runs.LockContent(ctx, vault, j.key, func() { t.reportWaiting(ctx, j) })
+	unlock, err := t.tasks.LockContent(ctx, vault, j.key, func() { t.reportWaiting(ctx, j) })
 	if err != nil {
 		return err
 	}
@@ -109,7 +108,7 @@ func (t *transcription) run(ctx context.Context, vault domain.VaultID, path stri
 }
 
 func (t *transcription) settleFailure(ctx context.Context, j *job) (bool, error) {
-	if t.runs.IsBackground(getTaskID(j.vault, j.path)) {
+	if t.tasks.IsBackground(getTaskID(j.vault, j.path)) {
 		return j.store.hasFailed(ctx, j.key)
 	}
 	return false, j.store.clearFailure(ctx, j.key)
@@ -154,7 +153,7 @@ func putVersion(ctx context.Context, j *job, file string) error {
 
 func (t *transcription) takeTurn(ctx context.Context, j *job) error {
 	turn, err := host.InferenceQueue(t.queue.EnqueueWork).Acquire(ctx, host.Work{
-		IsUserStarted: !t.runs.IsBackground(getTaskID(j.vault, j.path)), NotifyWaiting: func() { t.reportWaiting(ctx, j) },
+		IsUserStarted: !t.tasks.IsBackground(getTaskID(j.vault, j.path)), NotifyWaiting: func() { t.reportWaiting(ctx, j) },
 	})
 	if err != nil {
 		return err
@@ -240,7 +239,7 @@ func (t *transcription) reportProgress(ctx context.Context, vault domain.VaultID
 }
 
 func (t *transcription) reportTask(ctx context.Context, task host.Task) {
-	task.IsUserStarted = !t.runs.IsBackground(task.ID)
+	task.IsUserStarted = !t.tasks.IsBackground(task.ID)
 	// gomutants:disable-next-line CONDITIONALS_NEGATION,BRANCH_IF reason="best-effort stderr diagnostic log does not affect transcription control flow"
 	if err := t.queue.ReportTask(context.WithoutCancel(ctx), task); err != nil {
 		t.report("show the task "+task.ID, err)

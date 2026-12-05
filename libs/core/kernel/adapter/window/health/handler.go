@@ -13,7 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/convert"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/watchstream"
 )
@@ -65,7 +65,7 @@ func (h *Handler) ReportHealth(
 	if pluginID == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errNoPlugin)
 	}
-	if err := h.report.Execute(pluginID, wire.ReadHealthItem(req.Msg.GetItem())); err != nil {
+	if err := h.report.Execute(pluginID, convert.ReadHealthItem(req.Msg.GetItem())); err != nil {
 		return nil, getHealthError(err)
 	}
 	return connect.NewResponse(&v1.ReportHealthResponse{}), nil
@@ -99,7 +99,7 @@ func (h *Handler) WatchHealth(
 				if !isOpen {
 					return nil
 				}
-				if err := send(&v1.WatchHealthResponse{Items: wire.DescribeHealthItems(list)}); err != nil {
+				if err := send(&v1.WatchHealthResponse{Items: convert.DescribeHealthItems(list)}); err != nil {
 					return err
 				}
 			}

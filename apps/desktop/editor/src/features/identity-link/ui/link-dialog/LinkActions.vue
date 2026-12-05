@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * The row of buttons of a link dialog for its view: one extra way (copy the link, paste it instead), a way out and
- * the one step forward.
+ * the one step forward. The scan has no button to close it: Escape and the backdrop do.
  */
 import { computed } from 'vue'
 import { Button } from '@numen/ui'
@@ -41,7 +41,7 @@ const isDone = computed(() => props.view === 'linked')
     {{ extra.label }}
   </Button>
   <Button
-    v-if="!isDone"
+    v-if="!isDone && view !== 'scan'"
     type="button"
     variant="ghost"
     :disabled="isAsking && isBusy"

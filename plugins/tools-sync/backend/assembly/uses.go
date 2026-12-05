@@ -6,6 +6,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chainloop"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/dropdownload"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/droporphans"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchprogress"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/finalpass"
@@ -51,4 +52,8 @@ func NewChainLoop(deps chaincourier.Deps) *chainloop.Loop {
 
 func NewLifecycle(final finalpass.Deps, loop lifecycle.Loop, stream lifecycle.Stream) *lifecycle.Lifecycle {
 	return lifecycle.NewLifecycle(lifecycle.Deps{Pass: final.Pass, Loop: loop, Stream: stream, FinalPass: finalpass.NewFinalPass(final), IsUnreachable: final.IsUnreachable})
+}
+
+func NewOrphanLoop(host ports.Host, records ports.Records, locker ports.VaultLocker, warn func(message string, err error)) *droporphans.Loop {
+	return droporphans.NewLoop(droporphans.NewDropOrphans(droporphans.Deps{Host: host, Records: records, Locker: locker}), warn)
 }

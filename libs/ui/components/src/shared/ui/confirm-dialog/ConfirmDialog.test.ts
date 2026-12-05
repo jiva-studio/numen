@@ -13,6 +13,7 @@ const mountDialog = (props: Partial<DialogProps> = {}) =>
     props: {
       text: 'Delete the page?',
       label: 'Delete page',
+      closeLabel: 'Close',
       confirmText: 'Delete',
       cancelText: 'Cancel',
       ...props,
@@ -52,7 +53,12 @@ describe('ConfirmDialog', () => {
   it('draws what the default slot holds in place of the text, as the description', () => {
     mount(ConfirmDialog, {
       attachTo: document.body,
-      props: { label: 'Switch to Pro?', confirmText: 'Switch to Pro', cancelText: 'Cancel' },
+      props: {
+        label: 'Switch to Pro?',
+        closeLabel: 'Close',
+        confirmText: 'Switch to Pro',
+        cancelText: 'Cancel',
+      },
       slots: { default: '<dl><dt>New plan</dt><dd>Pro, 250 GB, $15 / month</dd></dl>' },
     })
     const describedBy = getBody().get('[role="alertdialog"]').attributes('aria-describedby')

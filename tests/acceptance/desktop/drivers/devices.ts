@@ -15,6 +15,7 @@ const JOIN_WITH_QR = 'Use existing'
 const QR_IMAGE = 'QR code'
 const PASTE_FIELD = 'Link from the other device'
 const USE_LINK = 'Use link'
+const PASTE_LINK = 'Paste link'
 const LINK_THIS = 'Link device'
 const DECLINE = "Don't link"
 const JOIN = 'Use identity'
@@ -87,9 +88,10 @@ export class DevicesDriver {
     return this.readQr(await this.openLinkDialog())
   }
 
-  /** A new device reads the QR code of a device that has the identity: the desktop takes the link by paste. */
+  /** A new device reads the QR code of a device that has the identity: the desktop chooses to paste the link. */
   async scanToJoin(text: string): Promise<void> {
     const dialog = await this.openJoinDialog()
+    await dialog.getByRole('button', { name: PASTE_LINK, exact: true }).click({ timeout: STEP_LIMIT_MS })
     const field = dialog.getByRole('textbox', { name: PASTE_FIELD })
     await expect(field).toBeVisible({ timeout: STEP_LIMIT_MS })
     await field.fill(text)

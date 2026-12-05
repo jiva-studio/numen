@@ -59,7 +59,7 @@ function onClick(): void {
     </span>
     <slot name="trail" />
     <ChevronRight
-      v-if="!props.isTile && !props.isStatic"
+      v-if="!props.isStatic"
       class="navigation-row__chevron"
       :size="16"
       aria-hidden="true"

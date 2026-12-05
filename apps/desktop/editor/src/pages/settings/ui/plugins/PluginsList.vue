@@ -1,10 +1,11 @@
 <script setup lang="ts">
 /**
- * The plugin list of the settings tab under the toolbar of the first level: the plugin manager
+ * The plugin list of the settings tab under the heading of the first level: the plugin manager
  * drawn over the installation's plugins, the catalog and the enabled settings.
  */
 import {
   PluginsList as PluginsListView,
+  PluginSearch,
   SettingsPage,
   type PluginHealth,
 } from '@numen/plugin-manager'
@@ -50,9 +51,12 @@ function onSelectPlugin(pluginId: string): void {
 
 <template>
   <SettingsPage :path="[words.settings]">
+    <template v-if="managed.length > 0" #actions>
+      <PluginSearch v-model="searchQuery" />
+    </template>
     <div class="plugins-page">
       <PluginsListView
-        v-model:query="searchQuery"
+        :query="searchQuery"
         :plugins="managed"
         :enabled="enabled"
         :health="props.health ?? {}"

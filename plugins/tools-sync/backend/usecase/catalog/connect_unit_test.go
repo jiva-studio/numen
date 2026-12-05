@@ -21,6 +21,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog/cataloglog"
 )
@@ -325,7 +326,7 @@ func newConnectFixture(t *testing.T) *connectFixture {
 	}
 	f.uc = NewConnectVault(Deps{
 		Log: cataloglog.NewLog(cataloglog.Deps{
-			Catalog: f.catalog, Format: fakeConnectFormat{}, Chain: f.chain, Crypto: f.crypto, Identity: f.identity,
+			Catalog: f.catalog, Format: fakeConnectFormat{}, Bodies: syncformat.NewCatalogBodies(), Chain: f.chain, Crypto: f.crypto, Identity: f.identity,
 			Journals: &fakeConnectJournals{journals: map[restore.Kind]restore.Journal{}},
 		}),
 		Crypto:   f.crypto,
@@ -348,7 +349,7 @@ func (f *connectFixture) addCatalogVault(t *testing.T, remoteID []byte, name str
 		Key:     bytes.Repeat([]byte{0x33}, keySize),
 		Removed: removed,
 	}
-	plain, err := body.Encode()
+	plain, err := syncformat.NewCatalogBodies().EncodeCatalogBody(body)
 	if err != nil {
 		t.Fatal(err)
 	}

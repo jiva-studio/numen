@@ -75,7 +75,7 @@ func (f *File) DropInvalid(declared settingsdomain.Declarations, registries sett
 
 func (f *File) dropInvalidApp(declared settingsdomain.Declarations, registries settingsdomain.Registries) {
 	for _, one := range readAppDeclaration() {
-		path := append([]string{settingsdomain.AppOwner}, strings.Split(one.Key, ".")...)
+		path := settingsdomain.GetAppPath(one.Key)
 		value, found := f.GetValue(path...)
 		if !found || value == one.Default {
 			continue

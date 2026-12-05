@@ -3,6 +3,7 @@ package file_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -173,5 +174,35 @@ func TestGetDownloadProgress_WindowWithoutAVault_Fails(t *testing.T) {
 
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || len(p.calls) != 0 {
 		t.Errorf("the call failed with %v and asked the provider %q", err, p.calls)
+	}
+}
+
+func TestFetchFile_ProviderNeedsAnUnmetRequirement_NamesItInTheHeader(t *testing.T) {
+	unmet := &plugindomain.UnavailableError{
+		PluginID: "md.numen.tools.sync", Reason: plugindomain.RequirementUnmet, Requirement: "identity",
+		Err: errors.New("it requires identity"),
+	}
+	handler := newDownloadsHandler(window{vault: domain.Vault{ID: "v-1"}}, &provider{err: fmt.Errorf("fetch file: %w", unmet)})
+
+	_, err := handler.FetchFile(t.Context(), connect.NewRequest(&v1.FetchFileRequest{Path: "a.pdf"}))
+
+	var failure *connect.Error
+	if !errors.As(err, &failure) || failure.Code() != connect.CodeFailedPrecondition {
+		t.Fatalf("the call failed with %v", err)
+	}
+	if got := failure.Meta().Get(filewindow.UnmetRequirementHeader); got != "identity" {
+		t.Errorf("the header names %q, want identity", got)
+	}
+}
+
+func TestFetchFile_ProviderUnavailableForAnotherReason_NamesNoRequirement(t *testing.T) {
+	disabled := &plugindomain.UnavailableError{PluginID: "md.numen.tools.sync", Reason: plugindomain.Disabled}
+	handler := newDownloadsHandler(window{vault: domain.Vault{ID: "v-1"}}, &provider{err: disabled})
+
+	_, err := handler.FetchFile(t.Context(), connect.NewRequest(&v1.FetchFileRequest{Path: "a.pdf"}))
+
+	var failure *connect.Error
+	if !errors.As(err, &failure) || failure.Meta().Get(filewindow.UnmetRequirementHeader) != "" {
+		t.Errorf("the call failed with %v", err)
 	}
 }

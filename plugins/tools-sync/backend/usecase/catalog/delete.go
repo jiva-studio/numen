@@ -3,6 +3,7 @@ package catalog
 import (
 	"context"
 	"encoding/hex"
+	"errors"
 	"slices"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -39,7 +40,7 @@ func NewDeleteCloudVault(deps Deps, shares ShareCloser) *DeleteCloudVault {
 
 // Execute closes the shares of the vault on this device, signs the delete challenge of the server with the key of this
 // device, appends the entry that tells the other devices the vault is removed, deletes the vault on the server and
-// forgets the links of this device to it. A vault the catalog does not
+// forgets the links of this device to it, every one of them even when one fails. A vault the catalog does not
 // know, or has removed, is deleted on the server all the same. The files of the local vaults stay.
 func (u *DeleteCloudVault) Execute(ctx context.Context, remoteID string) error {
 	return u.ExecuteHeld(ctx, remoteID, "")
@@ -75,12 +76,13 @@ func (u *DeleteCloudVault) ExecuteHeld(ctx context.Context, remoteID string, hel
 	if err := u.cloud.Delete(ctx, id, challenge.ID, signature); err != nil {
 		return err
 	}
+	var failed []error
 	for _, vault := range linked {
 		if err := u.forget.ForgetVault(ctx, vault); err != nil {
-			return err
+			failed = append(failed, err)
 		}
 	}
-	return nil
+	return errors.Join(failed...)
 }
 
 func (u *DeleteCloudVault) signDelete(ctx context.Context, vaultID []byte) (session.Challenge, []byte, error) {

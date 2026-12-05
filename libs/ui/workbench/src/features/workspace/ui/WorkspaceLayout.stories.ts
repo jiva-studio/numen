@@ -103,6 +103,7 @@ const meta: Meta<Knobs> = {
         <WorkspaceLayout
           v-model="layout"
           :tabs="tabs()"
+          handle-label="Resize panes"
           :edge="args.edge"
           :threshold="args.threshold"
           :naming="() => 'made-' + Math.random().toString(36).slice(2, 8)"
@@ -110,6 +111,7 @@ const meta: Meta<Knobs> = {
           @close="(tab, hold) => args.onClose?.(tab, hold)"
         >
           <template #tab="{ id }"><TabStub :name="id" /></template>
+          <template #silence>Nothing open</template>
         </WorkspaceLayout>
       </div>
     `,

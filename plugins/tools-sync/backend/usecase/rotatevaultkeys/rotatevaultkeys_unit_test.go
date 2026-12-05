@@ -8,6 +8,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 )
 
 func TestExecute_SkipsWhenIdentityUnavailableEpochZeroOrRevoked(t *testing.T) {
@@ -192,7 +193,7 @@ func TestExecute_UsesLastCatalogEntryAndNextCatalogVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	body, err := vaultlink.ParseCatalogBody(plain)
+	body, err := syncformat.NewCatalogBodies().ParseCatalogBody(plain)
 	if err != nil {
 		t.Fatal(err)
 	}
