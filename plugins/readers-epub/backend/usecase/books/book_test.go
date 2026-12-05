@@ -175,7 +175,7 @@ func writeFile(t *testing.T, path string, content []byte, perm os.FileMode) {
 	}
 }
 
-func TestAFileTheVaultListsAsAbsentIsAFailedPreconditionThatSaysItIsNotOnThisDevice(t *testing.T) {
+func TestReader_AbsentFile_FailsPreconditionNotOnThisDevice(t *testing.T) {
 	files := hosttest.New("vault")
 	if err := files.PutAbsentFiles(t.Context(), []host.AbsentFile{{Path: "Books/Guide.epub", Size: 12, Hash: strings.Repeat("a", 64)}}); err != nil {
 		t.Fatal(err)

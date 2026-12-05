@@ -170,7 +170,7 @@ func TestGetDocumentReturnsAnotherStatForAReplacedFile(t *testing.T) {
 	}
 }
 
-func TestGetDocumentOfAFileTheVaultListsAsAbsentSaysItIsNotOnThisDevice(t *testing.T) {
+func TestGetDocument_AbsentFile_FailsPreconditionNotOnThisDevice(t *testing.T) {
 	vault := hosttest.New("vault")
 	if err := vault.PutAbsentFiles(t.Context(), []host.AbsentFile{{Path: "Books/Guide.pdf", Size: 12, Hash: strings.Repeat("a", 64)}}); err != nil {
 		t.Fatal(err)
