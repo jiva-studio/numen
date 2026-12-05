@@ -13,6 +13,7 @@ import (
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/trust"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/receivetest"
 )
 
@@ -230,7 +231,7 @@ func TestPullShare_FollowLogBranches(t *testing.T) {
 			epochKey1[i] = byte(0x80 + i)
 		}
 		sealPlain := append(binary.BigEndian.AppendUint32(nil, 1), epochKey1[:]...)
-		body, err := domainshare.SealBody(rand.Reader, epochKey1, h.shareID, 1, domainshare.Body{Name: "Renamed"})
+		body, err := syncformat.New().SealBody(rand.Reader, epochKey1, h.shareID, 1, domainshare.Body{Name: "Renamed"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -255,7 +256,7 @@ func TestPullShare_FollowLogBranches(t *testing.T) {
 		if h.links.link.Received.Epoch != 1 || h.links.link.Received.Name != "Renamed" || h.links.link.Received.ServerVersion != 3 {
 			t.Fatalf("link.Received = %+v, want epoch 1, name Renamed, version 3", h.links.link.Received)
 		}
-		parsedKeys, err := domainshare.ParseKeys(h.links.link.Received.SealedKeys)
+		parsedKeys, err := syncformat.New().ParseKeys(h.links.link.Received.SealedKeys)
 		if err != nil {
 			t.Fatal(err)
 		}

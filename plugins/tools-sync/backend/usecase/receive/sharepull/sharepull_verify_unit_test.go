@@ -11,6 +11,7 @@ import (
 
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/receivetest"
 )
 
@@ -249,7 +250,7 @@ func TestPullShare_OpenMetaRejections(t *testing.T) {
 	}
 
 	h := newPullHarness(t)
-	held, err := domainshare.Keys{}.Add(0, h.epochKey0).Add(2, [32]byte{0x77}).Encode()
+	held, err := syncformat.New().EncodeKeys(domainshare.Keys{}.Add(0, h.epochKey0).Add(2, [32]byte{0x77}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -262,7 +263,7 @@ func TestPullShare_OpenMetaRejections(t *testing.T) {
 	cCorruptMeta := makeCustomMetaChange(t, h, 2, bytes.Repeat([]byte{2}, 16), []byte("not-valid-aead"), 0)
 
 	// 3. Meta with wrong key length.
-	encShortKey, err := domainshare.SealMeta(rand.Reader, h.epochKey0, h.shareID, bytes.Repeat([]byte{3}, 16), 0, note.Meta{
+	encShortKey, err := syncformat.New().SealShareMeta(rand.Reader, h.epochKey0, h.shareID, bytes.Repeat([]byte{3}, 16), 0, note.Meta{
 		Path: "Short.md", Hash: note.Hash([]byte("a")), Key: []byte{1, 2, 3},
 	})
 	if err != nil {
@@ -271,7 +272,7 @@ func TestPullShare_OpenMetaRejections(t *testing.T) {
 	cShortKey := makeCustomMetaChange(t, h, 3, bytes.Repeat([]byte{3}, 16), encShortKey, 0)
 
 	// 4. Meta with invalid path (fails NormalizePath).
-	encBadNorm, err := domainshare.SealMeta(rand.Reader, h.epochKey0, h.shareID, bytes.Repeat([]byte{4}, 16), 0, note.Meta{
+	encBadNorm, err := syncformat.New().SealShareMeta(rand.Reader, h.epochKey0, h.shareID, bytes.Repeat([]byte{4}, 16), 0, note.Meta{
 		Path: "../escape.md", Hash: note.Hash([]byte("a")), Key: bytes.Repeat([]byte{4}, 32),
 	})
 	if err != nil {
@@ -280,7 +281,7 @@ func TestPullShare_OpenMetaRejections(t *testing.T) {
 	cBadNorm := makeCustomMetaChange(t, h, 4, bytes.Repeat([]byte{4}, 16), encBadNorm, 0)
 
 	// 5. Meta with non-syncable path (passes NormalizePath, fails CheckRemotePath).
-	encBadRemote, err := domainshare.SealMeta(rand.Reader, h.epochKey0, h.shareID, bytes.Repeat([]byte{5}, 16), 0, note.Meta{
+	encBadRemote, err := syncformat.New().SealShareMeta(rand.Reader, h.epochKey0, h.shareID, bytes.Repeat([]byte{5}, 16), 0, note.Meta{
 		Path: ".numen/internal.md", Hash: note.Hash([]byte("a")), Key: bytes.Repeat([]byte{5}, 32),
 	})
 	if err != nil {

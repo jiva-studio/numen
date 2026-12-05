@@ -224,6 +224,10 @@ func TestQuoteAValueForYAML(t *testing.T) {
 		{"a quote and a backslash", `say "hi" \ now`, `"say \"hi\" \\ now"`},
 		{"a line break", "a\nid: x", `"a\nid: x"`},
 		{"markup characters", "<a & b>", `"<a & b>"`},
+		{"a tab", "a\tb", `"a\tb"`},
+		{"a control character", "a\x01b\x7f", `"a\u0001b\u007F"`},
+		{"a line separator", "a\u2028b", `"a\u2028b"`},
+		{"non-ASCII text", "Ёж", `"Ёж"`},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			data := getData()

@@ -13,7 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/contenttypeport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/modelcalls"
 
 	searchqueryusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/searchquery"
 )
@@ -87,8 +87,8 @@ func openQueryPorts(install pluginInstall, exec *PluginExecution, settingsDeps s
 	if !ok {
 		return ports
 	}
-	ports.resolve = connection.NewResolve(connections).Execute
-	ports.rows = connection.NewRows(ports.resolve, connection.NewListRows(connections, connectionwiring.OpenConnectionRows(getConnectionPlugins(install, exec), settingsDeps, vaultDeps)).Execute, nil)
+	ports.resolve = connectionwiring.GetResolve(connections)
+	ports.rows = modelcalls.NewRows(ports.resolve, connectionwiring.GetRowLister(connections, connectionwiring.OpenConnectionRows(getConnectionPlugins(install, exec), settingsDeps, vaultDeps)), nil)
 	ports.calls = connectionwiring.GetForwardedCalls(settingsDeps.ConnectionTypes, install.Endpoints.Endpoint)
 	return ports
 }

@@ -24,13 +24,19 @@ type RootReader interface {
 	GetRoot(ctx context.Context, id domain.VaultID, folder string, missing error) (domainshare.Root, error)
 }
 
+// Rotator prepares the entry that rotates the key of a share.
+type Rotator interface {
+	Prepare(ctx context.Context, root domainshare.Root, subject []byte) (domainshare.LogDraft, error)
+}
+
 // Deps are what appending to the log of a share needs.
 type Deps struct {
 	Reader   RootReader
-	Rotation *Rotation
+	Rotation Rotator
 	Shares   ports.ShareOwner
 	Format   domainshare.LogFormat
 	Crypto   ports.Crypto
+	Entries  ports.ShareEntries
 	Identity ports.Identity
 	Links    ports.Links
 	Clock    ports.Clock
@@ -115,7 +121,7 @@ func (w *Writer) Sign(ctx context.Context, vault domain.VaultID, id []byte, vers
 		d.Body.AccountEpoch = author.KeyEpoch
 	}
 	d.Body.At = w.deps.Clock.Now().UTC()
-	owner, err := d.Body.Encode()
+	owner, err := w.deps.Entries.EncodeOwnerBody(d.Body)
 	if err != nil {
 		return nil, err
 	}
@@ -127,7 +133,7 @@ func (w *Writer) Sign(ctx context.Context, vault domain.VaultID, id []byte, vers
 	if err != nil {
 		return nil, err
 	}
-	sealedShare, err := domainshare.SealBody(w.deps.Random, d.Key, id, d.Epoch, name)
+	sealedShare, err := w.deps.Entries.SealBody(w.deps.Random, d.Key, id, d.Epoch, name)
 	if err != nil {
 		return nil, err
 	}

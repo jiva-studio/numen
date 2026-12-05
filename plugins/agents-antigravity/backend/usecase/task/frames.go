@@ -5,7 +5,6 @@ import (
 
 	contract "github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
-	"github.com/jiva-studio/numen/plugins/agents-antigravity/backend/domain/toolcall"
 )
 
 // turn turns what one run of the program reports into the frames of the task. The text between two
@@ -15,6 +14,7 @@ import (
 // other call shows its name.
 type turn struct {
 	listed       map[string]*tools.ToolInfo
+	codec        Arguments
 	send         func(*contract.TaskFrame) error
 	open         []string
 	calls        int
@@ -23,8 +23,8 @@ type turn struct {
 	sendErr      error
 }
 
-func newTurn(listed map[string]*tools.ToolInfo, send func(*contract.TaskFrame) error) *turn {
-	return &turn{listed: listed, send: send, open: nil, calls: 0, message: 1, isAfterChunk: false, sendErr: nil}
+func newTurn(listed map[string]*tools.ToolInfo, codec Arguments, send func(*contract.TaskFrame) error) *turn {
+	return &turn{listed: listed, codec: codec, send: send, open: nil, calls: 0, message: 1, isAfterChunk: false, sendErr: nil}
 }
 
 // SendText sends a piece of the answer as a chunk of the current message.
@@ -61,7 +61,7 @@ func (t *turn) SendToolCall(tool, arguments string) error {
 	t.open = append(t.open, id)
 	listed := t.listed[tool]
 	title, kind := describeTool(listed, tool)
-	content, locations := describeArguments(listed, arguments)
+	content, locations := describeArguments(t.codec, listed, arguments)
 	return t.sendFrame(&contract.TaskFrame{Update: &contract.TaskFrame_ToolCall{ToolCall: &contract.ToolCall{
 		ToolCallId: id, Title: title, Kind: kind, Status: contract.ToolCallStatus_TOOL_CALL_STATUS_IN_PROGRESS,
 		Content: content, Locations: locations, RawInputJson: arguments,
@@ -103,11 +103,11 @@ func describeTool(listed *tools.ToolInfo, name string) (string, contract.ToolKin
 	return title, contract.ToolKind_TOOL_KIND_READ
 }
 
-func describeArguments(listed *tools.ToolInfo, arguments string) ([]string, []*contract.ToolCallLocation) {
+func describeArguments(codec Arguments, listed *tools.ToolInfo, arguments string) ([]string, []*contract.ToolCallLocation) {
 	if arguments == "" {
 		return nil, nil
 	}
-	about, path := toolcall.ReadSubject([]byte(arguments))
+	about, path := codec.ReadSubject([]byte(arguments))
 	var locations []*contract.ToolCallLocation
 	if listed != nil && path != "" {
 		locations = []*contract.ToolCallLocation{{Path: path, Line: 0}}

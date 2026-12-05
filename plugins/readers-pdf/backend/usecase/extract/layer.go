@@ -10,6 +10,12 @@ import (
 	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/textlayer"
 )
 
+// Engine reads PDF files: their text, their parts and the places of their words.
+type Engine interface {
+	Read(raw []byte) (*pdf.Book, error)
+	FindHighlights(book *pdf.Book, raw []byte, pages []int) ([]pdf.HighlightBox, error)
+}
+
 // layer is one file's bytes and the document read from them.
 type layer struct {
 	hash string
@@ -19,17 +25,17 @@ type layer struct {
 
 func (l layer) hasText() bool { return strings.TrimSpace(l.book.Text) != "" }
 
-// layerReader reads the text layer of PDF content through the PDF workers. It keeps the last layer
+// layerReader reads the text layer of PDF content through the PDF engine. It keeps the last layer
 // read, so content read twice in a row is parsed once.
 type layerReader struct {
-	workers *pdf.Workers
+	engine Engine
 
 	mu   sync.Mutex
 	last layer
 }
 
-func newLayerReader(workers *pdf.Workers) *layerReader {
-	return &layerReader{workers: workers, mu: sync.Mutex{}, last: layer{hash: "", raw: nil, book: nil}}
+func newLayerReader(engine Engine) *layerReader {
+	return &layerReader{engine: engine, mu: sync.Mutex{}, last: layer{hash: "", raw: nil, book: nil}}
 }
 
 func (r *layerReader) readLayer(hash string, raw []byte) (layer, error) {
@@ -40,7 +46,7 @@ func (r *layerReader) readLayer(hash string, raw []byte) (layer, error) {
 	if last.book != nil && last.hash == hash {
 		return last, nil
 	}
-	book, err := r.workers.Read(raw)
+	book, err := r.engine.Read(raw)
 	if err != nil {
 		return layer{}, fmt.Errorf("%w: %w", errUnreadable, err)
 	}
@@ -53,6 +59,6 @@ func (r *layerReader) readLayer(hash string, raw []byte) (layer, error) {
 
 func (r *layerReader) getSegments(l layer) ([]domain.TextSegment, error) {
 	return textlayer.GetSegments(l.book, func(pages []int) ([]pdf.HighlightBox, error) {
-		return l.book.FindHighlights(r.workers, l.raw, pages)
+		return r.engine.FindHighlights(l.book, l.raw, pages)
 	})
 }

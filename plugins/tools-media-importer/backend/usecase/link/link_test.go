@@ -19,6 +19,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/address"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/linkjson"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/playerpage"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/random"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/queuetest"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/ports"
@@ -670,7 +671,7 @@ type links struct {
 
 func newLinks(h link.Host, fetcher func() ports.Fetcher, settings func() fetch.Settings) links {
 	work := link.NewBackground(h)
-	notes := link.NewNotes(h, work, fetcher)
+	notes := link.NewNotes(h, work, fetcher, playerpage.Renderer{})
 	texts := link.NewTextFetch(h, work, fetcher, settings, linkjson.Codec{})
 	copies := link.NewMediaCopy(h, work, fetcher, settings)
 	return links{

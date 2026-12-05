@@ -14,6 +14,7 @@ import (
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
 	setting "github.com/jiva-studio/numen/libs/core/kernel/usecase/settings"
 )
 
@@ -58,7 +59,7 @@ func (h *Handler) RetryPlugin(
 		if errors.As(err, &unavailable) && unavailable.Reason == plugindomain.NotInstalled {
 			return nil, connect.NewError(connect.CodeNotFound, err)
 		}
-		return nil, wire.NewInternalError(err)
+		return nil, rpcerror.NewInternalError(err)
 	}
 	reply := &v1.RetryPluginResponse{}
 	if failure != nil {

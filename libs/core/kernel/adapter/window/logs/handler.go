@@ -14,6 +14,7 @@ import (
 
 	domainlogs "github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
 )
 
 // Watcher streams the recent and incoming log entries until ctx ends.
@@ -52,7 +53,7 @@ func (h *Handler) GetLogLevel(_ context.Context, _ *connect.Request[v1.GetLogLev
 
 func (h *Handler) SetLogLevel(_ context.Context, req *connect.Request[v1.SetLogLevelRequest]) (*connect.Response[v1.SetLogLevelResponse], error) {
 	if err := h.setLevel(wire.ReadLogLevel(req.Msg.GetLevel())); err != nil {
-		return nil, wire.NewInternalError(err)
+		return nil, rpcerror.NewInternalError(err)
 	}
 	return connect.NewResponse(&v1.SetLogLevelResponse{}), nil
 }
@@ -74,7 +75,7 @@ func (h *Handler) WriteLog(
 		if errors.Is(err, domainlogs.ErrEmptyMessage) {
 			return nil, connect.NewError(connect.CodeInvalidArgument, err)
 		}
-		return nil, wire.NewInternalError(err)
+		return nil, rpcerror.NewInternalError(err)
 	}
 	return connect.NewResponse(&v1.WriteLogResponse{}), nil
 }

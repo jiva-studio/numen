@@ -12,7 +12,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	windowdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/window"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -47,7 +47,7 @@ func (h *Texts) ReadTextFile(
 	if err != nil {
 		reason, ok := getTextErrorCode(err)
 		if !ok {
-			return nil, wire.NewInternalError(err)
+			return nil, rpcerror.NewInternalError(err)
 		}
 		return connect.NewResponse(&v1.ReadTextFileResponse{Error: reason}), nil
 	}
@@ -80,7 +80,7 @@ func (h *Texts) WriteTextFile(
 	}
 	reason, ok := getTextErrorCode(err)
 	if !ok {
-		return nil, wire.NewInternalError(err)
+		return nil, rpcerror.NewInternalError(err)
 	}
 	return connect.NewResponse(&v1.WriteTextFileResponse{Error: reason}), nil
 }
@@ -94,7 +94,7 @@ func getTextErrorCode(err error) (v1.ErrorCode, bool) {
 	case errors.Is(err, vault.ErrOutside):
 		return v1.ErrorCode_ERROR_CODE_OUTSIDE_VAULT, true
 	default:
-		return wire.GetErrorCode(err)
+		return rpcerror.GetErrorCode(err)
 	}
 }
 

@@ -1,6 +1,6 @@
 ---
 title: Numen Sync Privacy Policy
-updated: 1 December 2026
+updated: 5 December 2026
 ---
 
 Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
@@ -17,7 +17,7 @@ Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
 
 ## 2. Data we process
 
-**2.1** Identity data: the public key of the Identity, the dates when it was created and last used, the names you give to your devices, and the public keys of the Identities you share a folder with. Purpose: providing the Service. Basis: performance of the contract and, for a person who is given access to a shared folder, our legitimate interest in providing the sharing that the owner requested.
+**2.1** Identity data: the public key of the Identity, the dates when it was created and last used, and the names you give to your devices. Purpose: providing the Service. Basis: performance of the contract.
 
 **2.2** Cloud Data in encrypted form, and the information needed to store it: the number and size of the items and the times of change. We cannot read the content, the names or the paths of your files. Purpose: providing the Service. Basis: performance of the contract.
 
@@ -61,7 +61,7 @@ Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
 
 **7.2** The Identity data and the Subscription data are deleted 180 days after the Subscription ended, or after 180 days in which the Identity was not used. The record of a restriction is kept as clause 7.3.2 states.
 
-**7.3** If you delete the Identity, the Cloud Data and the Identity data are deleted without delay, and backup copies within 16 days. Every link between the Identity and the Subscription and the payer is removed. The record of a restriction is kept as clause 7.3.2 states. Server logs, which contain only a pseudonym of the Identity, are deleted after 30 days. If you shared a folder, the record kept by the owner of the folder retains the public key of the person given access until the owner deletes the share.
+**7.3** If you delete the Identity, the Cloud Data and the Identity data are deleted without delay, and backup copies within 16 days. Every link between the Identity and the Subscription and the payer is removed. The record of a restriction is kept as clause 7.3.2 states. Server logs, which contain only a pseudonym of the Identity, are deleted after 30 days.
 
 **7.3.1** The counts and the keyed hash in clause 2.4.1 are part of the server logs and are deleted after 30 days.
 

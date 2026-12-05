@@ -23,13 +23,14 @@ const (
 // Rotation makes the entry that starts the next epoch of a share.
 type Rotation struct {
 	random io.Reader
+	seals  ports.ShareEntries
 	chains ports.ReaderChains
 	health ports.Health
 }
 
 // NewRotation returns the rotation over the dependencies.
-func NewRotation(random io.Reader, chains ports.ReaderChains, health ports.Health) *Rotation {
-	return &Rotation{random: random, chains: chains, health: health}
+func NewRotation(random io.Reader, seals ports.ShareEntries, chains ports.ReaderChains, health ports.Health) *Rotation {
+	return &Rotation{random: random, seals: seals, chains: chains, health: health}
 }
 
 // Prepare returns the draft of the next epoch of the share: a new key, sealed to the current account box key of each
@@ -47,7 +48,7 @@ func (r *Rotation) Prepare(ctx context.Context, root domainshare.Root, subject [
 		return domainshare.LogDraft{}, err
 	}
 	fresh := [32]byte(raw)
-	previous, err := domainshare.SealPreviousKey(r.random, fresh, current, root.ID, next)
+	previous, err := r.seals.SealPreviousKey(r.random, fresh, current, root.ID, next)
 	if err != nil {
 		return domainshare.LogDraft{}, err
 	}

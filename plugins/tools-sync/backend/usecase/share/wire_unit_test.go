@@ -2,6 +2,7 @@ package share
 
 import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share/readshares"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share/rewrap"
@@ -30,19 +31,19 @@ func (s unitSources) wire() Deps {
 func newReadShares(s unitSources) *readshares.ReadShares { return readshares.NewReadShares(s.Read) }
 
 func newRotation(s unitSources) *sharelog.Rotation {
-	return sharelog.NewRotation(s.Read.Random, s.ReaderChains, s.Health)
+	return sharelog.NewRotation(s.Read.Random, syncformat.New(), s.ReaderChains, s.Health)
 }
 
 func newWriter(s unitSources) *sharelog.Writer {
 	return sharelog.NewWriter(sharelog.Deps{
 		Reader: newReadShares(s), Rotation: newRotation(s), Shares: s.Read.Shares, Format: s.Read.ShareFormat, Crypto: s.Read.Crypto,
-		Identity: s.Read.Identity, Links: s.Read.Links, Clock: s.Clock, Random: s.Read.Random,
+		Identity: s.Read.Identity, Links: s.Read.Links, Entries: syncformat.New(), Clock: s.Clock, Random: s.Read.Random,
 	})
 }
 
 func newRewrap(s unitSources) *rewrap.Rewrap {
 	return rewrap.NewRewrap(rewrap.Deps{
 		Links: s.Read.Links, Crypto: s.Read.Crypto, Identity: s.Read.Identity, Chain: s.Chain, Revisions: s.Revisions,
-		RevisionFormat: s.RevisionFormat, Random: s.Read.Random,
+		RevisionFormat: s.RevisionFormat, Metas: syncformat.New(), Random: s.Read.Random,
 	})
 }

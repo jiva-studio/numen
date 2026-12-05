@@ -14,7 +14,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
 	textdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/text"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
 )
 
 // FileText provides the live text of a file and records user edits of it.
@@ -52,7 +52,7 @@ func (h *Handler) ReadLiveText(
 		return nil, connect.NewError(connect.CodeNotFound, err)
 	}
 	if err != nil {
-		return nil, wire.NewInternalError(err)
+		return nil, rpcerror.NewInternalError(err)
 	}
 	if !ok {
 		return connect.NewResponse(&v1.ReadLiveTextResponse{}), nil
@@ -69,7 +69,7 @@ func (h *Handler) CreateTextEdit(
 ) (*connect.Response[v1.CreateTextEditResponse], error) {
 	v := h.vaults.GetCurrentVault()
 	if v.ID == "" {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, wire.ErrNoVault)
+		return nil, connect.NewError(connect.CodeFailedPrecondition, rpcerror.ErrNoVault)
 	}
 	version, err := h.text.CreateEdit(ctx, v, textdomain.Edit{
 		PluginID: r.Msg.GetPluginId(), Path: r.Msg.GetPath(), Source: domain.TextVersionID(r.Msg.GetSourceVersionId()),
@@ -83,5 +83,5 @@ func (h *Handler) CreateTextEdit(
 	case errors.Is(err, textdomain.ErrInvalidVersion):
 		return connect.NewResponse(&v1.CreateTextEditResponse{Error: v1.ErrorCode_ERROR_CODE_INVALID}), nil
 	}
-	return nil, wire.NewInternalError(err)
+	return nil, rpcerror.NewInternalError(err)
 }

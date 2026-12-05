@@ -133,6 +133,7 @@ type Uploads struct {
 	RevisionFormat note.RevisionFormat
 	Identity       ports.Identity
 	Crypto         ports.Crypto
+	Metas          ports.Metas
 	Host           ports.Host
 	Random         io.Reader
 	Clock          ports.Clock
@@ -141,7 +142,7 @@ type Uploads struct {
 // NewCommitDeps returns the dependencies of the commits of files, moves and removals.
 func (g Uploads) NewCommitDeps() commit.Deps {
 	return commit.Deps{
-		Revisions: g.Revisions, Format: g.RevisionFormat, Blobs: g.Uploader, Sealer: g.Encoder, Identity: g.Identity, Crypto: g.Crypto,
+		Revisions: g.Revisions, Format: g.RevisionFormat, Blobs: g.Uploader, Sealer: g.Encoder, Identity: g.Identity, Crypto: g.Crypto, Metas: g.Metas,
 		Uploads: g.NewUploadFile(), Random: g.Random, Clock: g.Clock,
 	}
 }

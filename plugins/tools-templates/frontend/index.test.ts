@@ -4,7 +4,14 @@ import {
   createMockPickerHost,
   createMockPluginContext,
 } from '@numen/plugin-sdk/testing'
-import type { ApiError, CommandNote, Result, VaultEntry, VaultFiles } from '@numen/plugin-sdk'
+import {
+  ReportedError,
+  type ApiError,
+  type CommandNote,
+  type Result,
+  type VaultEntry,
+  type VaultFiles,
+} from '@numen/plugin-sdk'
 import type {
   CreateNoteRequest,
   CreateNoteResponse,
@@ -79,7 +86,7 @@ const setup = (
   folders: Record<string, readonly VaultEntry[]> = invented,
   options: {
     fields?: Result<ListFieldsResponse, ApiError>
-    isDenied?: boolean
+    denial?: Error
     hasNoPicker?: boolean
   } = {},
 ) => {
@@ -95,8 +102,8 @@ const setup = (
   })
   const host = createMockHostServices({
     ...(options.hasNoPicker ? {} : { picker }),
-    files: options.isDenied
-      ? { ...createFiles(folders), list: () => Promise.reject(new Error('access denied')) }
+    files: options.denial
+      ? { ...createFiles(folders), list: () => Promise.reject(options.denial) }
       : createFiles(folders),
     workspace: {
       files: { open: (path: string) => opened.push(path) },
@@ -170,13 +177,23 @@ describe('the templates frontend', () => {
     expect(items).toEqual([])
   })
 
-  it('reports a folder that cannot be listed', async () => {
-    const { context, errors } = setup(created('notes/Meeting.md'), invented, { isDenied: true })
+  it('reports a folder that cannot be listed with the message of the failure', async () => {
+    const denial = new ReportedError('access denied')
+    const { context, errors } = setup(created('notes/Meeting.md'), invented, { denial })
 
     const items = await context.getRegisteredCommands()[0]?.listItems?.(targetOf('a.md', false))
 
     expect(items).toEqual([])
     expect(errors).toEqual(['cannot list the folder "": access denied'])
+  })
+
+  it('words a folder failure that carries platform text by its code', async () => {
+    const denial = new Error('EACCES: permission denied, scandir /root')
+    const { context, errors } = setup(created('notes/Meeting.md'), invented, { denial })
+
+    await context.getRegisteredCommands()[0]?.listItems?.(targetOf('a.md', false))
+
+    expect(errors).toEqual(['cannot list the folder "": Numen is not responding; retrying'])
   })
 
   it('opens the note the backend made', async () => {

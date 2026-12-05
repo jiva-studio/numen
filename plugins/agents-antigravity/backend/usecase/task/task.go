@@ -44,6 +44,7 @@ type Dependencies struct {
 	Launcher   Launcher
 	Tools      Tools
 	ToolServer ToolServer
+	Arguments  Arguments
 	Runs       Runs
 }
 
@@ -55,7 +56,7 @@ type Runner struct {
 
 // New creates a Runner, and refuses dependencies that are missing.
 func New(deps Dependencies) (*Runner, error) {
-	if deps.Settings == nil || deps.Program == nil || deps.Models == nil || deps.Launcher == nil || deps.ToolServer == nil ||
+	if deps.Settings == nil || deps.Program == nil || deps.Models == nil || deps.Launcher == nil || deps.ToolServer == nil || deps.Arguments == nil ||
 		deps.Runs == nil {
 		return nil, errors.New("task: every dependency but the tools is required")
 	}
@@ -113,7 +114,7 @@ func (r *Runner) RunTask(
 	if err != nil {
 		return nil, readFailure(ctx, connection.NewStopError(connection.ReasonUnavailable))
 	}
-	frames := newTurn(indexTools(listed), send)
+	frames := newTurn(indexTools(listed), r.deps.Arguments, send)
 	reason, err := r.runProgram(runCtx, command, frames, func(session string) { r.sessions.set(key, session) })
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return nil, ctxErr

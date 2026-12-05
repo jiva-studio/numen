@@ -1,6 +1,6 @@
 ---
 title: Numen Sync Terms of Service
-updated: 1 December 2026
+updated: 5 December 2026
 ---
 
 ## 1. Parties and definitions
@@ -106,7 +106,7 @@ updated: 1 December 2026
 
 **9.2** We may suspend or terminate access to an Identity that materially or repeatedly breaches clause 9.1, or where a court or the law requires it. We give notice where this is practicable.
 
-**9.3** Fair use. Use of storage, transfer or requests far above the normal use of a personal sync service breaches clause 9.1, and so does use meant to avoid quotas. Examples are uploading and deleting vaults in a loop, using one link or key for several people, and creating Identities to multiply a quota.
+**9.3** Fair use. Use of storage, transfer or requests far above the normal use of a personal sync service breaches clause 9.1, and so does use meant to avoid quotas. Examples are uploading and deleting vaults in a loop, sharing one key or Subscription among several people, and creating Identities to multiply a quota.
 
 **9.4** We watch the volume of storage, transfer and requests of each Identity. We judge by amounts and patterns of use. We cannot read Cloud Data and do not judge by its content.
 

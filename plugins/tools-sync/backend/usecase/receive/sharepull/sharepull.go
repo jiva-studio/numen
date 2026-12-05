@@ -54,6 +54,7 @@ type Deps struct {
 	RevisionFormat note.ShareRevisionFormat
 	Crypto         ports.Crypto
 	Box            ports.Box
+	Codec          domainshare.LogCodec
 	Identity       ports.Identity
 	Links          ports.Links
 	Records        ports.Records
@@ -115,7 +116,7 @@ func (u *PullShare) open(ctx context.Context, link vaultlink.Link) (openedShare,
 	if err != nil {
 		return openedShare{}, fmt.Errorf("open the keys of the share: %w", err)
 	}
-	keys, err := domainshare.ParseKeys(plain)
+	keys, err := u.deps.Codec.ParseKeys(plain)
 	if err != nil {
 		return openedShare{}, err
 	}
@@ -150,7 +151,7 @@ func (u *PullShare) followLog(ctx context.Context, id domain.VaultID, link *vaul
 		return nil, trust.Authors{}, err
 	}
 	rules := domainshare.Rules{
-		ShareRootID: share.rootID, Reader: share.reader, Authors: authors, Open: u.deps.Box.OpenBox, Format: u.deps.ShareFormat,
+		ShareRootID: share.rootID, Reader: share.reader, Authors: authors, Open: u.deps.Box.OpenBox, Codec: u.deps.Codec, Format: u.deps.ShareFormat,
 		LogID: trust.GetShareLogID(share.rootID),
 	}
 	follower := domainshare.NewFollower(rules, domainshare.Position{
@@ -179,7 +180,7 @@ func (u *PullShare) followLog(ctx context.Context, id domain.VaultID, link *vaul
 }
 
 func (u *PullShare) sealKeys(ctx context.Context, link *vaultlink.Link, shareID []byte, keys domainshare.Keys) error {
-	plain, err := keys.Encode()
+	plain, err := u.deps.Codec.EncodeKeys(keys)
 	if err != nil {
 		return err
 	}

@@ -5,6 +5,7 @@
  * one already shown.
  */
 import { ref, shallowRef } from 'vue'
+import { ReportedError } from '@numen/result'
 import { formatError } from '@/shared/api/errors'
 import { createEmitter } from '@/shared/lib/emitter'
 import type { JsonValue } from '@/shared/api/json'
@@ -134,7 +135,7 @@ export function createSettingsStore(api: SettingsStoreApi, words: Words, say: Me
   const start = async (): Promise<void> => {
     const answer = await api.getSettings()
     const file = parseSettingsText(answer.written)
-    if (file === undefined) throw new Error(words.unreadSettings)
+    if (file === undefined) throw new ReportedError(words.unreadSettings)
     applySettings(answer, file)
   }
 

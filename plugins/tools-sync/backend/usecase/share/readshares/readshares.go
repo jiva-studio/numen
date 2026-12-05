@@ -31,6 +31,8 @@ type Deps struct {
 	Identity    ports.Identity
 	Links       ports.Links
 	States      ports.ShareStates
+	Positions   ports.OwnerPositions
+	Codec       domainshare.LogCodec
 	Random      io.Reader
 }
 
@@ -205,7 +207,7 @@ func (u *ReadShares) follow(
 		return domainshare.OwnerPosition{}, err
 	}
 	rules := domainshare.Rules{
-		ShareRootID: id, Reader: nil, Authors: authors, Open: u.deps.Crypto.OpenData, Format: u.deps.ShareFormat, LogID: trust.GetShareLogID(id),
+		ShareRootID: id, Reader: nil, Authors: authors, Open: u.deps.Crypto.OpenData, Codec: u.deps.Codec, Format: u.deps.ShareFormat, LogID: trust.GetShareLogID(id),
 	}
 	follower := domainshare.NewOwnerFollower(rules, from)
 	if err := follower.Follow(ctx, entries); err != nil {
@@ -244,7 +246,7 @@ func (u *ReadShares) readCachedPosition(ctx context.Context, cache *ownedCache, 
 		if err != nil || len(key) != keySize {
 			return domainshare.OwnerPosition{}, false
 		}
-		position, err := domainshare.OpenOwnerPosition([keySize]byte(key), id, row.Sealed)
+		position, err := u.deps.Positions.OpenOwnerPosition([keySize]byte(key), id, row.Sealed)
 		if err != nil || position.Version == 0 || position.Version != row.Version || !bytes.Equal(position.HeadID[:], row.HeadID) {
 			return domainshare.OwnerPosition{}, false
 		}
@@ -262,7 +264,7 @@ func (u *ReadShares) writeCachedPosition(ctx context.Context, cache *ownedCache,
 	if err != nil {
 		return fmt.Errorf("seal the key of the state of the share: %w", err)
 	}
-	sealed, err := domainshare.SealOwnerPosition(u.deps.Random, stateKey, id, position)
+	sealed, err := u.deps.Positions.SealOwnerPosition(u.deps.Random, stateKey, id, position)
 	if err != nil {
 		return fmt.Errorf("seal the state of the share: %w", err)
 	}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { effectScope, onScopeDispose } from 'vue'
 import { getPanes } from '@numen/workbench'
+import { ReportedError } from '@numen/result'
 import type { AnyTabKind } from '../lib/kinds'
 import { createTestTabs, NO_TAB_KIND_PLUGINS } from '@/testing/tabs'
 
@@ -256,7 +257,7 @@ describe('a saved tab whose kind fails to open it', () => {
       ...pagedKind(),
       open: (targetPath: string, id: string) => {
         onScopeDispose(() => disposedOnFail.push(id))
-        if (targetPath === 'dir/bad.bin') throw new Error('cannot read bad.bin')
+        if (targetPath === 'dir/bad.bin') throw new ReportedError('cannot read bad.bin')
         if (targetPath === '') throw 'string failure'
         return { targetPath, page: 1 }
       },
@@ -296,7 +297,9 @@ describe('a saved tab whose kind fails to open it', () => {
     expect(failed?.kind.address?.getState?.(failed.state)).toStrictEqual({ page: 7 })
     expect(failed?.kind.address?.getOpenTab?.(failed.state)).toStrictEqual({ path: 'dir/bad.bin' })
     expect(failed?.kind.address?.identity?.('dir/bad.bin')).toBe('dir/bad.bin')
-    expect(window.tabs.getTab('paged:empty')?.state).toMatchObject({ message: 'string failure' })
+    expect(window.tabs.getTab('paged:empty')?.state).toMatchObject({
+      message: 'Numen is not responding; retrying',
+    })
     expect(window.handle.getFrontTab()?.id).toBe('paged:c.bin')
   })
 })

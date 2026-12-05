@@ -15,6 +15,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/receivetest"
 )
@@ -167,7 +168,7 @@ func newPullHarness(t *testing.T) *pullHarness {
 	headID := logFmt.GetEntryID(headEntry)
 
 	keys := domainshare.Keys{{Epoch: 0, Key: epochKey0[:]}}
-	encodedKeys, err := keys.Encode()
+	encodedKeys, err := syncformat.New().EncodeKeys(keys)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,7 +216,7 @@ func newPullHarness(t *testing.T) *pullHarness {
 
 	runs := shareRuns{host: &fakeHost{files: files}, notes: &receivetest.NoteHost{Notes: notes}, shares: shares, opener: opener, records: records, format: revFmt}
 	uc := NewPullShare(Deps{
-		Shares: shares, ShareFormat: logFmt, RevisionFormat: revFmt, Crypto: crypto, Box: box, Identity: ident, Links: links, Records: records, Runs: runs,
+		Shares: shares, ShareFormat: logFmt, RevisionFormat: revFmt, Crypto: crypto, Box: box, Codec: syncformat.New(), Identity: ident, Links: links, Records: records, Runs: runs,
 	})
 	return &pullHarness{
 		owner:     owner,
@@ -252,7 +253,7 @@ func (h *pullHarness) makeShareChange(t *testing.T, seq uint64, fileID, blobID [
 		Key:  fileKey[:],
 		Kind: note.KindMarkdown,
 	}
-	encMeta, err := domainshare.SealMeta(rand.Reader, epochKey, h.shareID, fileID, epoch, meta)
+	encMeta, err := syncformat.New().SealShareMeta(rand.Reader, epochKey, h.shareID, fileID, epoch, meta)
 	if err != nil {
 		t.Fatal(err)
 	}

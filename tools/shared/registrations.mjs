@@ -8,7 +8,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
-import { PLUGINS_DIR, readPluginManifests } from './manifests.mjs'
+import { PLUGINS_DIR, readPluginManifests, readSharedDocument } from './manifests.mjs'
 import { execTool } from './tools.mjs'
 
 /** The name a registration lists for options this cannot read property by property. */
@@ -164,8 +164,8 @@ export const listBackendRegistrations = (backendDir) =>
  * Checks that every command (`contributes.commands`) and shared command handler
  * (`contributes.handlers`) declared in `manifest.json` has a handler registered in the plugin's
  * frontend or backend, and that every handler registered in the plugin's frontend or backend is
- * declared in `manifest.json`. Returns one error line per mismatch, naming the plugin, the id and
- * the missing side.
+ * declared in `manifest.json`, or in the `sharing.json` a build with folder sharing adds to it.
+ * Returns one error line per mismatch, naming the plugin, the id and the missing side.
  */
 export const findPluginCommandMismatches = (pluginsDir = undefined) => {
   const manifests = readPluginManifests(pluginsDir)
@@ -183,7 +183,8 @@ export const findPluginCommandMismatches = (pluginsDir = undefined) => {
   )
   const backendCalls = readBackendRegistrations(backendFiles)
   const issues = []
-  for (const { name, document } of manifests) {
+  for (const { name, document: shipped } of manifests) {
+    const document = readSharedDocument(join(root, name), shipped)
     const prefix = join(root, name) + '/'
     const feForPlugin = frontendCalls.filter((call) => call.file.startsWith(prefix))
     const beForPlugin = backendCalls.filter((call) => call.file.startsWith(prefix))

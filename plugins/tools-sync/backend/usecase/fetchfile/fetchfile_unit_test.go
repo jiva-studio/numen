@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile/fill"
 )
 
@@ -272,7 +273,7 @@ func TestFetchFile_ReadHeadAuthorsAndMetaPaths(t *testing.T) {
 		// Meta key wrong length -> ErrHeadChanged.
 		h3 := newFetchHarness(t, "A.pdf", plain)
 		badMeta := note.Meta{Path: "A.pdf", Size: int64(len(plain)), Hash: note.Hash(plain), Key: []byte{1, 2, 3}}
-		encBad, err := note.SealMeta(rand.Reader, h3.vaultKey, h3.remoteID, h3.fileID, badMeta)
+		encBad, err := syncformat.New().SealVaultMeta(rand.Reader, h3.vaultKey, h3.remoteID, h3.fileID, badMeta)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -317,7 +318,7 @@ func TestFetchFile_ReadHeadAuthorsAndMetaPaths(t *testing.T) {
 		makeShared := func(t *testing.T, h *fetchHarness, epoch uint32) {
 			t.Helper()
 			meta := note.Meta{Path: "Shared.pdf", Size: int64(len(plain)), Hash: note.Hash(plain), Key: h.fileKey[:]}
-			encMeta, err := share.SealMeta(rand.Reader, shareKey, shareID, h.fileID, epoch, meta)
+			encMeta, err := syncformat.New().SealShareMeta(rand.Reader, shareKey, shareID, h.fileID, epoch, meta)
 			if err != nil {
 				t.Fatal(err)
 			}
