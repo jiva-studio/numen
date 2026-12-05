@@ -68,7 +68,7 @@ function onChoose(): void {
         <span v-if="device.isThis" class="settings-badge">{{ words.deviceThis }}</span>
       </template>
       <template #trail>
-        <Fingerprint class="device-row__fingerprint" :value="device.fingerprint" />
+        <Fingerprint class="device-row__fingerprint" :value="device.fingerprint" is-short />
       </template>
     </NavigationRow>
     <Menu
