@@ -192,19 +192,21 @@ func TestPluginPackage_Success(t *testing.T) {
 	}
 }
 
-// An archive holds manifest.json, bin and dist, a plugin with a frontend alone included, and no source file or older archive.
+// An archive holds manifest.json, README.md, screenshots, bin and dist, a plugin with a frontend alone included, and no source file or older archive.
 func TestPluginPackage_ContainsOnlyShippedFiles(t *testing.T) {
 	pluginDir := filepath.Join(t.TempDir(), "view-sample")
 	files := map[string]string{
-		"manifest.json":             `{"id": "md.numen.view-sample", "name": "View", "version": "1.0.0"}`,
-		"frontend/view.ts":          "source",
-		"README.md":                 "readme",
-		"dist/view.js":              "built",
-		"dist/assets/view.css":      "built",
-		"dist/assets/nested.zip":    "nested zip in subdir",
-		"dist/old-0.9.0.zip":        "older archive",
-		"bin/view-sample":           "binary",
-		"node_modules/dep/index.js": "dependency",
+		"manifest.json":               `{"id": "md.numen.view-sample", "name": "View", "version": "1.0.0"}`,
+		"frontend/view.ts":            "source",
+		"README.md":                   "readme",
+		"screenshots/main-light.webp": "picture",
+		"screenshots/main-dark.webp":  "picture",
+		"dist/view.js":                "built",
+		"dist/assets/view.css":        "built",
+		"dist/assets/nested.zip":      "nested zip in subdir",
+		"dist/old-0.9.0.zip":          "older archive",
+		"bin/view-sample":             "binary",
+		"node_modules/dep/index.js":   "dependency",
 	}
 	for name, content := range files {
 		path := filepath.Join(pluginDir, filepath.FromSlash(name))
@@ -235,7 +237,7 @@ func TestPluginPackage_ContainsOnlyShippedFiles(t *testing.T) {
 		zipped = append(zipped, f.Name)
 	}
 	slices.Sort(zipped)
-	want := []string{"bin/view-sample", "dist/assets/nested.zip", "dist/assets/view.css", "dist/view.js", "manifest.json"}
+	want := []string{"README.md", "bin/view-sample", "dist/assets/nested.zip", "dist/assets/view.css", "dist/view.js", "manifest.json", "screenshots/main-dark.webp", "screenshots/main-light.webp"}
 	if !slices.Equal(zipped, want) {
 		t.Errorf("archive holds %v, want %v", zipped, want)
 	}

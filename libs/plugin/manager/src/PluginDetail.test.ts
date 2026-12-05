@@ -17,7 +17,7 @@ const CONTRIBUTIONS: readonly PluginContribution[] = [
   { kind: 'permissions', items: [{ text: 'vault:read', detail: '', keys: '' }] },
 ]
 
-const ROOT = '/plugin/sample.notes/'
+const ROOT = '/plugin-pictures/sample.notes/'
 
 const baseProps = (overrides: Partial<PluginDetailProps> = {}): PluginDetailProps => ({
   plugin: createManagedPlugin('sample.notes', 'Notes', {

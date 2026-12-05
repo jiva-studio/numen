@@ -145,7 +145,7 @@ plugins/<name>/
     └── vite.config.ts  # Vite build configuration
 ```
 
-The About page of a plugin shows its `README.md`. The core reads it from the folder of the installed plugin, enabled or not, through `GetCatalogReadme` of `CatalogService`, and starts no plugin to do so; a plugin without a `README.md` has an empty About page.
+The About page of a plugin shows its `README.md`. The core reads it from the folder of the installed plugin, enabled or not, through `GetCatalogReadme` of `CatalogService`, and starts no plugin to do so; a plugin without a `README.md` has an empty About page. The pictures it draws are the files under `screenshots/` of that folder, which the window reads at `/plugin-pictures/<id>/<path>` for every installed plugin, enabled or not, and only for the image types webp, png, jpg, jpeg, gif and svg; every build and every package carries `README.md` and `screenshots/` with the plugin.
 
 ---
 

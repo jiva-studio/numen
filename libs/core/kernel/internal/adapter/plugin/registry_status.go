@@ -82,7 +82,7 @@ func (r *Registry) GetPluginInfos() []plugindomain.Info {
 			Version:        p.Manifest.Version,
 			Description:    p.Manifest.Description,
 			Capabilities:   p.Manifest.Capabilities,
-			Settings:       plugindomain.ListSettings(p.Manifest, v.getSettings(p.Manifest.ID)),
+			Settings:       listSettings(p.Manifest, v.getSettings(p.Manifest.ID)),
 			IsActive:       r.sups.IsActive(p.Manifest.ID),
 			Permissions:    p.Manifest.Permissions,
 			HasFrontend:    p.Manifest.Frontend.IsDeclared(),
