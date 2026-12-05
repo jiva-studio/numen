@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -294,41 +293,6 @@ func TestTurnFramesAndDescriptions(t *testing.T) {
 	errTurn := newTurn(nil, toolarguments.Codec{}, func(*contract.TaskFrame) error { return boom })
 	if err := errTurn.SendMessage("oops"); !errors.Is(err, boom) || !errors.Is(errTurn.sendErr, boom) {
 		t.Errorf("SendMessage err = %v, sendErr = %v", err, errTurn.sendErr)
-	}
-}
-
-func TestSessionsLRUAndEviction(t *testing.T) {
-	if maxSessions != 64 {
-		t.Fatalf("maxSessions = %d, want 64", maxSessions)
-	}
-	var s sessions
-	if got := s.get(""); got != "" {
-		t.Errorf("get empty = %q", got)
-	}
-	s.set("", "s0")
-	s.set("k0", "")
-	if got := s.get("k0"); got != "" || len(s.order) != 0 {
-		t.Errorf("empty key/session should not store: got=%q order=%d", got, len(s.order))
-	}
-
-	for i := range maxSessions {
-		s.set("k"+strconv.Itoa(i), "s"+strconv.Itoa(i))
-	}
-	if s.get("k0") != "s0" {
-		t.Fatalf("k0 evicted early")
-	}
-	// Touch k0 so k1 becomes the oldest.
-	s.set("k0", "s0-updated")
-	s.set("k64", "s64")
-
-	if s.get("k0") != "s0-updated" {
-		t.Errorf("k0 = %q, want s0-updated", s.get("k0"))
-	}
-	if s.get("k1") != "" {
-		t.Errorf("k1 should be evicted, got %q", s.get("k1"))
-	}
-	if s.get("k64") != "s64" {
-		t.Errorf("k64 = %q, want s64", s.get("k64"))
 	}
 }
 

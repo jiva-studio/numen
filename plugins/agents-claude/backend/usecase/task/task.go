@@ -8,7 +8,6 @@ import (
 	"maps"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
@@ -21,6 +20,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/model"
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/ports"
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/stream"
+	"github.com/jiva-studio/numen/plugins/agents-claude/backend/usecase/sessions"
 )
 
 // listLimit is how long the host has to list the tools of a task.
@@ -48,7 +48,7 @@ type Dependencies struct {
 // Runner starts the program for each task and answer, and keeps the session of each conversation.
 type Runner struct {
 	deps     Dependencies
-	sessions sessions
+	sessions *sessions.Store
 }
 
 // New creates a Runner, and refuses dependencies that are missing.
@@ -57,7 +57,7 @@ func New(deps Dependencies) (*Runner, error) {
 		deps.ToolConfig == nil || deps.Environment == nil || deps.ToolServer == nil || deps.Arguments == nil || deps.Runs == nil {
 		return nil, errors.New("task: every dependency but the tools is required")
 	}
-	return &Runner{deps: deps, sessions: sessions{mu: sync.Mutex{}, byKey: nil, order: nil}}, nil
+	return &Runner{deps: deps, sessions: sessions.New()}, nil
 }
 
 var _ contract.Runner = (*Runner)(nil)
@@ -110,11 +110,11 @@ func (r *Runner) RunTask(
 	modelName, level := r.chooseModel(call)
 	args := arguments.Build(arguments.Options{
 		Instructions: writeInstructions(listed), Model: modelName, Reasoning: level, Configuration: configFile,
-		Session: r.sessions.get(key), Turns: 0, Tools: listNames(listed), Servers: servers, MayReadHooks: values.MayReadHooks,
+		Session: r.sessions.Get(key), Turns: 0, Tools: listNames(listed), Servers: servers, MayReadHooks: values.MayReadHooks,
 	})
 	frames := newTurn(indexTools(listed), r.deps.Arguments, send)
 	reason, err := r.runProgram(runCtx, program, args, writePrompt(request), frames, stream.Options{
-		Record: func(session string) { r.sessions.set(key, session) }, ExpectsVault: configFile != "",
+		Record: func(session string) { r.sessions.Set(key, session) }, ExpectsVault: configFile != "",
 	})
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return nil, ctxErr
