@@ -61,19 +61,25 @@ export const openMachineCamera: ScannerCamera = async (deviceId) => {
   return openFacingCamera()
 }
 
-/** The cameras of this machine by name; a name two cameras share gets its position after the first. */
+/**
+ * The cameras of this machine by name; a name two cameras share gets its position after the first. A camera the
+ * machine lists twice, as WebKit does while it refreshes its devices, counts once.
+ */
 export const listCameras = async (): Promise<CameraChoice[]> => {
   if (!('mediaDevices' in nav) || typeof nav.mediaDevices.enumerateDevices !== 'function') return []
   const devices = await nav.mediaDevices.enumerateDevices()
-  const seen = new Map<string, number>()
-  return devices
-    .filter((device) => device.kind === 'videoinput' && device.deviceId !== '')
-    .map((device, index) => {
-      const name = device.label || `Camera ${index + 1}`
-      const position = (seen.get(name) ?? 0) + 1
-      seen.set(name, position)
-      return { id: device.deviceId, text: position === 1 ? name : `${name} (${position})` }
-    })
+  const ids = new Set<string>()
+  const positions = new Map<string, number>()
+  const cameras: CameraChoice[] = []
+  for (const device of devices) {
+    if (device.kind !== 'videoinput' || device.deviceId === '' || ids.has(device.deviceId)) continue
+    ids.add(device.deviceId)
+    const name = device.label || `Camera ${cameras.length + 1}`
+    const position = (positions.get(name) ?? 0) + 1
+    positions.set(name, position)
+    cameras.push({ id: device.deviceId, text: position === 1 ? name : `${name} (${position})` })
+  }
+  return cameras
 }
 
 /** The identifier of the camera a stream comes from, or an empty text when the stream does not tell. */

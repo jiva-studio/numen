@@ -4,16 +4,15 @@ import {
   FRAMES_PER_SECOND,
   getRememberedCamera,
   isMissingCamera,
-  listCameras,
   readStreamCamera,
   rememberCamera,
   stopStream,
-  type CameraChoice,
   type ScannerCamera,
 } from '@/shared/api/camera'
 import { doc, getNow } from '@/shared/api/dom'
 import { runInBackground } from '@/shared/lib/async/background'
 import { decodeFrame } from './decodeFrame'
+import { useCameraList } from './useCameraList'
 
 /** How long a code that stays in front of the camera is not reported again. */
 const SAME_CODE_PAUSE_MS = 2000
@@ -159,7 +158,7 @@ export function useQrScanner(
 ) {
   const status = ref<'waiting' | 'scanning' | 'failed'>('waiting')
   const problem = ref('')
-  const cameras = ref<CameraChoice[]>([])
+  const { cameras, refresh: refreshCameras, refreshLater } = useCameraList()
   const cameraId = ref('')
   let stream: MediaStream | undefined
   let timer: ReturnType<typeof setInterval> | undefined
@@ -202,15 +201,12 @@ export function useQrScanner(
     video.value.srcObject = opened
     cameraId.value = readStreamCamera(opened)
     timer = setInterval(readFrame, 1000 / FRAMES_PER_SECOND)
-    runInBackground(refreshCameras(isStale), () => undefined)
+    refreshCameras()
     await Promise.resolve(video.value.play()).catch(() => undefined)
     if (isStale()) return
     status.value = 'scanning'
-  }
-
-  async function refreshCameras(isStale: () => boolean): Promise<void> {
-    const found = await listCameras().catch(() => undefined)
-    if (found !== undefined && !isStale()) cameras.value = found
+    refreshCameras()
+    refreshLater()
   }
 
   function choose(deviceId: string): void {
