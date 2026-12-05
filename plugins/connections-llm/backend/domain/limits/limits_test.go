@@ -5,79 +5,39 @@ import (
 	"time"
 )
 
-const address = "https://openrouter.ai/api/v1"
-
-func TestTheLimitOfARequestDefaultsToTheOperation(t *testing.T) {
-	var subject Limits
-	if got := subject.Get("openrouter", address, "m", "complete"); got != 120*time.Second {
-		t.Errorf("complete limit = %v, want 120 s", got)
-	}
-	if got := subject.Get("openrouter", address, "m", "embed"); got != 60*time.Second {
-		t.Errorf("embed limit = %v, want 60 s", got)
-	}
-}
-
-func TestTheSettingRequestTimeoutSetsTheLimitOfEveryOperation(t *testing.T) {
-	var subject Limits
-	subject.Configure(map[string]string{"requestTimeout": "45"})
-	for _, operation := range []string{"complete", "embed", "chat", "list"} {
-		if got := subject.Get("openai", address, "m", operation); got != 45*time.Second {
-			t.Errorf("%s limit = %v, want 45 s", operation, got)
+func TestParseTimeoutReadsAPositiveNumberOfSeconds(t *testing.T) {
+	for value, want := range map[string]time.Duration{"45": 45 * time.Second, "0.5": 500 * time.Millisecond} {
+		if got := ParseTimeout(map[string]string{"requestTimeout": value}); got != want {
+			t.Errorf("value %q: timeout = %v, want %v", value, got, want)
 		}
 	}
-	for value, want := range map[string]time.Duration{
-		"0.000000001": time.Nanosecond,
-	} {
-		subject.Configure(map[string]string{"requestTimeout": value})
-		if got := subject.Get("openai", address, "m", "complete"); got != want {
-			t.Errorf("value %q: limit = %v, want %v", value, got, want)
-		}
-	}
-	// 9223372035 s is the largest whole number of seconds accepted; float64 seconds hold no exact nanoseconds there.
-	subject.Configure(map[string]string{"requestTimeout": "9223372035"})
-	if got, want := subject.Get("openai", address, "m", "complete"), 9223372035*time.Second; got-want > time.Microsecond || want-got > time.Microsecond {
-		t.Errorf("value 9223372035: limit = %v, want about %v", got, want)
-	}
-}
-
-func TestASettingThatIsNotAPositiveNumberKeepsTheDefault(t *testing.T) {
 	for _, value := range []string{"", "soon", "0", "-0", "-3", "NaN", "Inf", "9223372036", "1e308"} {
-		var subject Limits
-		subject.Configure(map[string]string{"requestTimeout": value})
-		if got := subject.Get("openai", address, "m", "complete"); got != 120*time.Second {
-			t.Errorf("value %q: limit = %v, want 120 s", value, got)
+		if got := ParseTimeout(map[string]string{"requestTimeout": value}); got != 0 {
+			t.Errorf("value %q: timeout = %v, want none", value, got)
 		}
 	}
 }
 
-func TestTheFirstRequestOfAnOpenAICompatibleModelHasALongLimit(t *testing.T) {
-	if FirstRequestLimit != 10*time.Minute {
-		t.Fatalf("FirstRequestLimit = %v, want 10m", FirstRequestLimit)
+func TestGetLimitFallsBackToTheDefaultOfTheOperation(t *testing.T) {
+	if got := GetLimit(0, "openrouter", "complete", false); got != DefaultCompleteLimit {
+		t.Errorf("complete = %v, want %v", got, DefaultCompleteLimit)
 	}
-	var subject Limits
-	subject.Configure(map[string]string{"requestTimeout": "0.1"})
-	if got := subject.Get("openai-compatible", address, "qwen2.5:14b", "complete"); got != FirstRequestLimit {
-		t.Fatalf("limit before the first request = %v, want %v", got, FirstRequestLimit)
+	if got := GetLimit(0, "openrouter", "embed", false); got != DefaultOtherLimit {
+		t.Errorf("embed = %v, want %v", got, DefaultOtherLimit)
 	}
-
-	subject.MarkServed(address, "qwen2.5:14b")
-
-	if got := subject.Get("openai-compatible", address, "qwen2.5:14b", "complete"); got != 100*time.Millisecond {
-		t.Errorf("limit after the first request = %v, want 100 ms", got)
+	if got := GetLimit(7*time.Second, "openrouter", "embed", false); got != 7*time.Second {
+		t.Errorf("a timeout of the settings = %v, want 7s", got)
 	}
 }
 
-func TestTheLongLimitBelongsToTheAddressAndTheModel(t *testing.T) {
-	var subject Limits
-	subject.MarkServed(address, "qwen2.5:14b")
-
-	if got := subject.Get("openai-compatible", address, "llama3", "complete"); got != FirstRequestLimit {
-		t.Errorf("another model: limit = %v, want %v", got, FirstRequestLimit)
+func TestOnlyAModelOfACompatibleServerHasALongFirstLimit(t *testing.T) {
+	if got := GetLimit(time.Second, "openai-compatible", "complete", false); got != FirstRequestLimit {
+		t.Errorf("first request = %v, want %v", got, FirstRequestLimit)
 	}
-	if got := subject.Get("openai-compatible", "http://localhost:1/v1", "qwen2.5:14b", "complete"); got != FirstRequestLimit {
-		t.Errorf("another address: limit = %v, want %v", got, FirstRequestLimit)
+	if got := GetLimit(time.Second, "openai-compatible", "complete", true); got != time.Second {
+		t.Errorf("a served model = %v, want 1s", got)
 	}
-	if got := subject.Get("openrouter", address, "m", "complete"); got != 120*time.Second {
-		t.Errorf("a type with a known service: limit = %v, want 120 s", got)
+	if got := GetLimit(time.Second, "openrouter", "complete", false); got != time.Second {
+		t.Errorf("another type = %v, want 1s", got)
 	}
 }

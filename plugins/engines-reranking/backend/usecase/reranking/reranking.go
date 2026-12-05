@@ -11,7 +11,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
-	"github.com/jiva-studio/numen/plugins/engines-reranking/backend/domain/modelslot"
 	"github.com/jiva-studio/numen/plugins/engines-reranking/backend/domain/profile"
 	"github.com/jiva-studio/numen/plugins/engines-reranking/backend/ports"
 )
@@ -25,7 +24,7 @@ type Reranker struct {
 	source ports.ProfileSource
 	report func(what string, err error)
 	open   ports.OpenScorer
-	models *modelslot.Slot[ports.Scorer]
+	models scorerSlot
 }
 
 // New returns a Reranking that reads profiles from source, opens models with open and reports what fails to
@@ -34,7 +33,7 @@ func New(source ports.ProfileSource, open ports.OpenScorer, queue host.Inference
 	if _, err := source.Load(func(string, error) {}); err != nil {
 		return nil, err
 	}
-	return &Reranker{source: source, report: report, queue: queue, open: open, models: modelslot.New[ports.Scorer](report)}, nil
+	return &Reranker{source: source, report: report, queue: queue, open: open, models: newModelSlot[ports.Scorer](report)}, nil
 }
 
 // Rerank scores each document against the query with the model the row names. No document is no load.
@@ -82,7 +81,7 @@ func (r *Reranker) acquireModel(ctx context.Context, p profile.Profile) (ports.S
 		}
 		return scorer, err
 	})
-	if errors.Is(err, modelslot.ErrClosed) || errors.Is(err, modelslot.ErrNotLoaded) {
+	if errors.Is(err, errSlotClosed) || errors.Is(err, errNotLoaded) {
 		return nil, nil, connection.NewTryNextError(connection.ReasonUnavailable, 0)
 	}
 	return scorer, release, err

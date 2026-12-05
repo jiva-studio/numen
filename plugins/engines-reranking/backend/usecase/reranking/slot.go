@@ -1,25 +1,26 @@
-// Package modelslot keeps one model loaded for the calls that use it and runs one load at a time.
-package modelslot
+package reranking
 
 import (
 	"context"
 	"errors"
 	"sync"
+
+	"github.com/jiva-studio/numen/plugins/engines-reranking/backend/ports"
 )
 
-// ErrClosed is the error of Acquire after Close.
-var ErrClosed = errors.New("the model slot is closed")
+// errSlotClosed is the error of Acquire after Close.
+var errSlotClosed = errors.New("the model slot is closed")
 
-// ErrNotLoaded is the error of Acquire when the load of its model failed.
-var ErrNotLoaded = errors.New("the model did not load")
+// errNotLoaded is the error of Acquire when the load of its model failed.
+var errNotLoaded = errors.New("the model did not load")
 
-// Model is a loaded model that the slot closes when another model replaces it or the slot closes.
-type Model interface {
+// closer is a loaded model that the slot closes when another model replaces it or the slot closes.
+type closer interface {
 	Close() error
 }
 
 // loadedModel is a model and the calls that use it.
-type loadedModel[M Model] struct {
+type loadedModel[M closer] struct {
 	key   string
 	model M
 	calls sync.WaitGroup
@@ -32,9 +33,9 @@ type modelLoad struct {
 	err  error
 }
 
-// Slot keeps one model loaded and runs one load at a time. A load runs past the call that started it,
+// modelSlot keeps one model loaded and runs one load at a time. A load runs past the call that started it,
 // until it ends or the slot closes.
-type Slot[M Model] struct {
+type modelSlot[M closer] struct {
 	report func(what string, err error)
 
 	mu       sync.Mutex
@@ -44,20 +45,19 @@ type Slot[M Model] struct {
 	stop     context.CancelFunc
 }
 
-// New returns an empty slot that passes the error of closing a model to report.
-func New[M Model](report func(what string, err error)) *Slot[M] {
-	return &Slot[M]{report: report, mu: sync.Mutex{}, loaded: nil, loading: nil, isClosed: false, stop: nil}
+func newModelSlot[M closer](report func(what string, err error)) *modelSlot[M] {
+	return &modelSlot[M]{report: report, mu: sync.Mutex{}, loaded: nil, loading: nil, isClosed: false, stop: nil}
 }
 
 // Acquire returns the model of key, loading it with open when the slot holds another one, and the function
 // that ends the use of the model. A model stays open until every use of it has ended.
-func (s *Slot[M]) Acquire(ctx context.Context, key string, open func(ctx context.Context) (M, error)) (M, func(), error) {
+func (s *modelSlot[M]) Acquire(ctx context.Context, key string, open func(ctx context.Context) (M, error)) (M, func(), error) {
 	var none M
 	for {
 		s.mu.Lock()
 		if s.isClosed {
 			s.mu.Unlock()
-			return none, nil, ErrClosed
+			return none, nil, errSlotClosed
 		}
 		if s.loaded != nil && s.loaded.key == key {
 			loaded := s.loaded
@@ -77,12 +77,12 @@ func (s *Slot[M]) Acquire(ctx context.Context, key string, open func(ctx context
 		case <-load.done:
 		}
 		if load.key == key && load.err != nil {
-			return none, nil, ErrNotLoaded
+			return none, nil, errNotLoaded
 		}
 	}
 }
 
-func (s *Slot[M]) startLoad(ctx context.Context, key string, open func(ctx context.Context) (M, error)) *modelLoad {
+func (s *modelSlot[M]) startLoad(ctx context.Context, key string, open func(ctx context.Context) (M, error)) *modelLoad {
 	// The caller holds s.mu.
 	load := &modelLoad{key: key, done: make(chan struct{}), err: nil}
 	previous := s.loaded
@@ -106,7 +106,7 @@ func (s *Slot[M]) startLoad(ctx context.Context, key string, open func(ctx conte
 	return load
 }
 
-func (s *Slot[M]) closeModel(loaded *loadedModel[M]) {
+func (s *modelSlot[M]) closeModel(loaded *loadedModel[M]) {
 	if loaded == nil {
 		return
 	}
@@ -117,7 +117,7 @@ func (s *Slot[M]) closeModel(loaded *loadedModel[M]) {
 }
 
 // Close stops a load in progress, waits for the uses of the loaded model to end and closes it.
-func (s *Slot[M]) Close() error {
+func (s *modelSlot[M]) Close() error {
 	s.mu.Lock()
 	s.isClosed = true
 	load := s.loading
@@ -137,4 +137,10 @@ func (s *Slot[M]) Close() error {
 	}
 	loaded.calls.Wait()
 	return loaded.model.Close()
+}
+
+// scorerSlot is the model the reranker keeps loaded.
+type scorerSlot interface {
+	Acquire(ctx context.Context, key string, open func(ctx context.Context) (ports.Scorer, error)) (ports.Scorer, func(), error)
+	Close() error
 }

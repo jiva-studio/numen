@@ -7,12 +7,12 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/acp"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/domain/agents"
-	"github.com/jiva-studio/numen/plugins/agents-acp/backend/domain/settings"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/ports"
 )
 
@@ -111,8 +111,8 @@ func TestCompleteTimeoutRetryAfterZeroAndUnknownRole(t *testing.T) {
 	lookPath := func(name string) (string, error) { return "/bin/" + name, nil }
 	call := connection.Call{Type: "acp", Fields: map[string]string{"program": "agent"}}
 
-	timeoutSettings := new(settings.Settings)
-	timeoutSettings.Apply(map[string]string{"requestTimeout": "0.02"})
+	timeoutSettings := new(requestTimeout)
+	timeoutSettings.limit = 20 * time.Millisecond
 	subject, err := New(Dependencies{
 		Settings: timeoutSettings,
 		Sessions: sessionsOf(stubLauncher{hang: true}),
@@ -149,7 +149,7 @@ func TestAnswerErrorsAndStopReasons(t *testing.T) {
 
 	t.Run("open error is returned", func(t *testing.T) {
 		subject, err := New(Dependencies{
-			Settings: new(settings.Settings),
+			Settings: new(requestTimeout),
 			Sessions: sessionsOf(absentLauncher{}),
 			Listings: fakeListings{},
 		})
@@ -169,7 +169,7 @@ func TestAnswerErrorsAndStopReasons(t *testing.T) {
 			closeErr: errClose,
 		}
 		subject, err := New(Dependencies{
-			Settings: new(settings.Settings),
+			Settings: new(requestTimeout),
 			Sessions: sessionsOf(scriptedLauncher{proc: proc}),
 			Listings: fakeListings{},
 		})
@@ -189,7 +189,7 @@ func TestAnswerErrorsAndStopReasons(t *testing.T) {
 			answer: "should-not-run",
 		}
 		subject, err := New(Dependencies{
-			Settings: new(settings.Settings),
+			Settings: new(requestTimeout),
 			Sessions: sessionsOf(scriptedLauncher{proc: proc}),
 			Listings: fakeListings{},
 		})
@@ -215,7 +215,7 @@ func TestAnswerErrorsAndStopReasons(t *testing.T) {
 			answer:       "should-not-run",
 		}
 		subject, err := New(Dependencies{
-			Settings: new(settings.Settings),
+			Settings: new(requestTimeout),
 			Sessions: sessionsOf(scriptedLauncher{proc: proc}),
 			Listings: fakeListings{},
 		})
@@ -239,7 +239,7 @@ func TestAnswerErrorsAndStopReasons(t *testing.T) {
 			promptErr: "turn failed",
 		}
 		subject, err := New(Dependencies{
-			Settings: new(settings.Settings),
+			Settings: new(requestTimeout),
 			Sessions: sessionsOf(scriptedLauncher{proc: proc}),
 			Listings: fakeListings{},
 		})
@@ -261,7 +261,7 @@ func TestAnswerErrorsAndStopReasons(t *testing.T) {
 				stopReason: string(reason),
 			}
 			subject, err := New(Dependencies{
-				Settings: new(settings.Settings),
+				Settings: new(requestTimeout),
 				Sessions: sessionsOf(scriptedLauncher{proc: proc}),
 				Listings: fakeListings{},
 			})
@@ -281,7 +281,7 @@ func TestAnswerErrorsAndStopReasons(t *testing.T) {
 			stopReason: string(acp.StopRefusal),
 		}
 		subject, err := New(Dependencies{
-			Settings: new(settings.Settings),
+			Settings: new(requestTimeout),
 			Sessions: sessionsOf(scriptedLauncher{proc: proc}),
 			Listings: fakeListings{},
 		})
@@ -310,7 +310,7 @@ func TestListModelsAndReasoningLevels(t *testing.T) {
 		},
 	}
 	subject, err := New(Dependencies{
-		Settings: new(settings.Settings),
+		Settings: new(requestTimeout),
 		Sessions: sessionsOf(absentLauncher{}),
 		Listings: listings,
 		LookPath: lookPath,

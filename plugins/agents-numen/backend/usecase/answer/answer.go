@@ -21,10 +21,15 @@ import (
 // NoModelText is what a task whose row names no model of a connection that serves llm.chat answers.
 const NoModelText = "Choose a model."
 
+// Settings gives the settings in force.
+type Settings interface {
+	Get() settings.Settings
+}
+
 // Parts are what an answerer works with: its settings, the model, the connections of llm.chat, the tools
 // of the host and the clock that ages conversations.
 type Parts struct {
-	Store  *settings.Store
+	Store  Settings
 	Chat   ports.Chat
 	Models ports.Models
 	Tools  ports.Tools
@@ -33,7 +38,7 @@ type Parts struct {
 
 // Answerer carries out the tasks of the agent. A conversation continues from the transcript kept for it.
 type Answerer struct {
-	store   *settings.Store
+	store   Settings
 	chat    ports.Chat
 	models  ports.Models
 	tools   ports.Tools

@@ -108,7 +108,7 @@ func (meadowModels) ListModels(context.Context, conversation.ChatConnection) ([]
 	return []conversation.ModelOption{{ID: "wren-2", Title: "Wren 2"}}, nil
 }
 
-func newAnswererOf(t *testing.T, chat *scriptedChat, tools *fakeTools, store *settings.Store, now ports.Clock) *answer.Answerer {
+func newAnswererOf(t *testing.T, chat *scriptedChat, tools *fakeTools, store answer.Settings, now ports.Clock) *answer.Answerer {
 	t.Helper()
 	answerer, err := answer.New(answer.Parts{Store: store, Chat: chat, Models: meadowModels{}, Tools: tools, Clock: now})
 	if err != nil {
@@ -120,7 +120,7 @@ func newAnswererOf(t *testing.T, chat *scriptedChat, tools *fakeTools, store *se
 func newAnswerer(t *testing.T, chat *scriptedChat, tools *fakeTools) (*answer.Answerer, *clocktest.Fake) {
 	t.Helper()
 	now := newFakeClock(time.Date(2026, 3, 14, 9, 0, 0, 0, time.UTC))
-	return newAnswererOf(t, chat, tools, settings.NewStore(), now), now
+	return newAnswererOf(t, chat, tools, staticSettings{}, now), now
 }
 
 func getWren() connection.Call {
@@ -242,7 +242,7 @@ func TestATaskWhoseRowNamesNoModelAsksToChooseOneAndStops(t *testing.T) {
 func TestATaskWhoseConnectionsCannotBeListedGoesToTheNextRowAsUnavailable(t *testing.T) {
 	chat := &scriptedChat{}
 	answerer, err := answer.New(answer.Parts{
-		Store: settings.NewStore(), Chat: chat, Models: meadowModels{err: errors.New("the core is gone")}, Tools: &fakeTools{}, Clock: clock.System{},
+		Store: staticSettings{}, Chat: chat, Models: meadowModels{err: errors.New("the core is gone")}, Tools: &fakeTools{}, Clock: clock.System{},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -369,10 +369,13 @@ func TestACallOfAToolTheHostDoesNotListFailsWithoutACall(t *testing.T) {
 	}
 }
 
+type staticSettings struct{ value settings.Settings }
+
+func (s staticSettings) Get() settings.Settings { return s.value }
+
 func TestARunThatKeepsCallingToolsStopsAtTheLimitOfSteps(t *testing.T) {
 	chat := &scriptedChat{replies: []conversation.Reply{callReply("1", "note_read", "{}")}}
-	store := settings.NewStore()
-	store.Configure(map[string]string{settings.KeyMaxSteps: "2"})
+	store := staticSettings{value: settings.Settings{MaxSteps: 2}}
 	limited := newAnswererOf(t, chat, &fakeTools{}, store, clock.System{})
 
 	_, reason := runTaskToEnd(t, limited, &acp.TaskRequest{Prompt: "loop"})
@@ -606,7 +609,7 @@ func TestFailureOrCancellationInToolsOrStreamEndsTheTask(t *testing.T) {
 }
 
 func TestAnAnswererNeedsItsParts(t *testing.T) {
-	full := answer.Parts{Store: settings.NewStore(), Chat: &scriptedChat{}, Models: meadowModels{}, Tools: &fakeTools{}, Clock: clock.System{}}
+	full := answer.Parts{Store: staticSettings{}, Chat: &scriptedChat{}, Models: meadowModels{}, Tools: &fakeTools{}, Clock: clock.System{}}
 	for name, modify := range map[string]func(*answer.Parts){
 		"no store":  func(p *answer.Parts) { p.Store = nil },
 		"no chat":   func(p *answer.Parts) { p.Chat = nil },

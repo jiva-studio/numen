@@ -12,7 +12,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	"github.com/jiva-studio/numen/plugins/agents-codex/backend/agentmodel"
-	"github.com/jiva-studio/numen/plugins/agents-codex/backend/domain/settings"
 )
 
 const (
@@ -35,9 +34,14 @@ type Models interface {
 	Get(ctx context.Context, command []string) []agentmodel.Model
 }
 
+// Settings is what the completion reads of the settings of the plugin.
+type Settings interface {
+	RequestTimeout() time.Duration
+}
+
 // Dependencies are what a Completion needs.
 type Dependencies struct {
-	Settings *settings.Settings
+	Settings Settings
 	Answerer Answerer
 	Models   Models
 }

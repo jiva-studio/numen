@@ -10,11 +10,11 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
-	"github.com/jiva-studio/numen/plugins/agents-numen/backend/domain/settings"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/internal/adapter/hostchat"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/internal/adapter/hosttools"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/ports"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/usecase/answer"
+	"github.com/jiva-studio/numen/plugins/agents-numen/backend/usecase/hostsettings"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/usecase/models"
 )
 
@@ -55,13 +55,13 @@ func mount(s *server.Server, reach host) error {
 // agent is the provider of acp.task and llm.models, the settings it reads and the answerer that carries
 // out its tasks.
 type agent struct {
-	settings *settings.Store
+	settings *hostsettings.Store
 	answerer *answer.Answerer
 	provider connection.Provider
 }
 
 func newAgent(reach host) (*agent, error) {
-	store := settings.NewStore()
+	store := new(hostsettings.Store)
 	answerer, err := answer.New(answer.Parts{Store: store, Chat: reach.chat, Models: reach.models, Tools: reach.tools, Clock: clock.System{}})
 	if err != nil {
 		return nil, err

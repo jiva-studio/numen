@@ -9,7 +9,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
-	"github.com/jiva-studio/numen/plugins/connections-llm/backend/domain/limits"
 	"github.com/jiva-studio/numen/plugins/connections-llm/backend/domain/operation"
 	"github.com/jiva-studio/numen/plugins/connections-llm/backend/domain/reasoning"
 	"github.com/jiva-studio/numen/plugins/connections-llm/backend/domain/servicetype"
@@ -19,11 +18,11 @@ import (
 // Completion carries out the complete and chat operations.
 type Completion struct {
 	gateway ports.Gateway
-	limits  *limits.Limits
+	limits  ports.RequestLimits
 }
 
 // New returns a Completion that asks gateway and takes the time of a request from limits.
-func New(gateway ports.Gateway, requestLimits *limits.Limits) (*Completion, error) {
+func New(gateway ports.Gateway, requestLimits ports.RequestLimits) (*Completion, error) {
 	if gateway == nil || requestLimits == nil {
 		return nil, errors.New("completion: a gateway and limits are required")
 	}
