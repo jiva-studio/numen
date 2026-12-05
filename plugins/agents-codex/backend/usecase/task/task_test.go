@@ -224,10 +224,10 @@ func TestRunTaskThreadsRetriesAndErrorPaths(t *testing.T) {
 	// 3. MakeAnswerCommand error when Tools is nil returns StopError.
 	cmdFailRunner, err := task.New(task.Dependencies{
 		Settings: noSettings{}, Finder: stubFinder{path: "/opt/codex"},
-		Commands:   &recordingCommands{answerErr: errors.New("mkcmd failed")},
-		Launcher:   &scriptedLauncher{},
+		Commands:  &recordingCommands{answerErr: errors.New("mkcmd failed")},
+		Launcher:  &scriptedLauncher{},
 		Arguments: toolarguments.Codec{}, ToolServer: stuckServer{},
-		Runs:       newRuns(),
+		Runs: newRuns(),
 	})
 	if err != nil {
 		t.Fatal(err)
