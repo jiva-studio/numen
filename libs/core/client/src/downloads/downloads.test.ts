@@ -11,7 +11,11 @@ describe('getDownloadProgress', () => {
       getDownloadProgress: (request) => {
         asked.push(request.path ?? '')
         return Promise.resolve(
-          create(GetDownloadProgressResponseSchema, { isKnown: true, bytesDone: 3n, bytesTotal: 9n }),
+          create(GetDownloadProgressResponseSchema, {
+            isKnown: true,
+            bytesDone: 3n,
+            bytesTotal: 9n,
+          }),
         )
       },
     })
@@ -40,7 +44,8 @@ describe('getDownloadProgress', () => {
 
   it('returns the message of a failed call', async () => {
     const client = createDownloadClient({
-      getDownloadProgress: () => Promise.reject(new ConnectError('No vault is open', Code.FailedPrecondition)),
+      getDownloadProgress: () =>
+        Promise.reject(new ConnectError('No vault is open', Code.FailedPrecondition)),
     })
 
     const result = await client.getDownloadProgress('a.pdf')

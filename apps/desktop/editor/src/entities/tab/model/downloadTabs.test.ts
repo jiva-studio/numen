@@ -118,12 +118,15 @@ describe('a file that is not on this device', () => {
 
   it('says Numen Sync needs an identity where the core names the missing identity', async () => {
     const { tabOpeners, windowTabs } = setup(async () => {
-      throw Object.assign(new Error('plugin md.numen.tools.sync is not started: it requires identity'), {
-        name: 'ConnectError',
-        code: 9,
-        rawMessage: 'plugin md.numen.tools.sync is not started: it requires identity',
-        metadata: new Headers({ [UNMET_REQUIREMENT_HEADER]: 'identity' }),
-      })
+      throw Object.assign(
+        new Error('plugin md.numen.tools.sync is not started: it requires identity'),
+        {
+          name: 'ConnectError',
+          code: 9,
+          rawMessage: 'plugin md.numen.tools.sync is not started: it requires identity',
+          metadata: new Headers({ [UNMET_REQUIREMENT_HEADER]: 'identity' }),
+        },
+      )
     })
 
     await tabOpeners.openFile('Lecture.mp4')
