@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
@@ -25,14 +25,6 @@ func newScanner() manifest.Manifest {
 				When: &manifest.Condition{Setting: "provider", Is: []string{"remote"}}},
 		},
 	}
-}
-
-func listValues(options manifest.SettingOptions) []string {
-	var values []string
-	for _, one := range options {
-		values = append(values, one.Value)
-	}
-	return values
 }
 
 func TestSettingsAreListedInTheOrderOfTheirDeclaration(t *testing.T) {

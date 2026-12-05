@@ -20,6 +20,7 @@ import (
 type operation struct {
 	declarations Declarations
 	keys         pluginport.KeyStore
+	codec        EnvelopeCodec
 	validator    Validator
 	machine      MachineIdentity
 	clock        machineport.Clock
@@ -44,6 +45,7 @@ type Deps struct {
 func NewDeps(
 	declarations Declarations,
 	keys pluginport.KeyStore,
+	codec EnvelopeCodec,
 	validator Validator,
 	machine MachineIdentity,
 	clock machineport.Clock,
@@ -53,6 +55,7 @@ func NewDeps(
 		base: operation{
 			declarations: declarations,
 			keys:         keys,
+			codec:        codec,
 			validator:    validator,
 			machine:      machine,
 			clock:        clock,
@@ -102,12 +105,12 @@ func (o operation) readEnvelope(ctx context.Context, licenseID string) (license.
 	if err != nil {
 		return license.Envelope{}, false, fmt.Errorf("%w: read %s: %w", license.ErrKeyStore, licenseID, err)
 	}
-	env, ok := tryDecodeEnvelope(raw)
+	env, ok := tryDecodeEnvelope(o.codec, raw)
 	return env, ok, nil
 }
 
-func tryDecodeEnvelope(raw string) (license.Envelope, bool) {
-	env, err := license.DecodeEnvelope(raw)
+func tryDecodeEnvelope(codec EnvelopeCodec, raw string) (license.Envelope, bool) {
+	env, err := codec.DecodeEnvelope(raw)
 	return env, err == nil
 }
 
@@ -115,7 +118,7 @@ func (o operation) writeEnvelope(ctx context.Context, licenseID string, env lice
 	if o.keys == nil {
 		return fmt.Errorf("%w: %w", license.ErrKeyStore, plugindomain.ErrNoKeyStore)
 	}
-	encoded, err := license.EncodeEnvelope(env)
+	encoded, err := o.codec.EncodeEnvelope(env)
 	if err != nil {
 		return fmt.Errorf("%w: encode %s: %w", license.ErrKeyStore, licenseID, err)
 	}

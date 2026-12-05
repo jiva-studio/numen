@@ -53,6 +53,7 @@ func TestActivateIdempotencyAndDeactivateConfirmation(t *testing.T) {
 	deps := licenseusecase.NewDeps(
 		&fakeDeclarations{plugins: syncPlugins()},
 		keys,
+		fakeCodec{},
 		validator,
 		fakeMachine{fingerprint: "fp-local", instanceName: "akd-laptop"},
 		clock,
@@ -138,6 +139,7 @@ func TestVerifyUpdatesStatusAfterTTL(t *testing.T) {
 	deps := licenseusecase.NewDeps(
 		&fakeDeclarations{plugins: syncPlugins()},
 		keys,
+		fakeCodec{},
 		validator,
 		fakeMachine{fingerprint: "fp-local", instanceName: "akd-laptop"},
 		clock,
@@ -181,6 +183,7 @@ func TestVerifyDoesNotRestoreDeactivatedLicense(t *testing.T) {
 	deps := licenseusecase.NewDeps(
 		&fakeDeclarations{plugins: syncPlugins()},
 		keys,
+		fakeCodec{},
 		validator,
 		fakeMachine{fingerprint: "fp-local", instanceName: "akd-laptop"},
 		clock,
@@ -230,7 +233,7 @@ func TestActivateRejectsNonActiveProviderStatus(t *testing.T) {
 		Provider: "creem", InstanceID: "li_101", Status: license.StatusExpired,
 	}}
 	deps := licenseusecase.NewDeps(
-		&fakeDeclarations{plugins: syncPlugins()}, newFakeKeyStore(), validator,
+		&fakeDeclarations{plugins: syncPlugins()}, newFakeKeyStore(), fakeCodec{}, validator,
 		fakeMachine{fingerprint: "fp-local", instanceName: "akd-laptop"},
 		&fakeClock{now: now}, newFakeChangeHub(),
 	)
@@ -252,7 +255,7 @@ func TestListRevalidatesAStaleLicenseAfterTheRequestEnds(t *testing.T) {
 	}
 	clock := &fakeClock{now: now}
 	deps := licenseusecase.NewDeps(
-		&fakeDeclarations{plugins: syncPlugins()}, newFakeKeyStore(), validator,
+		&fakeDeclarations{plugins: syncPlugins()}, newFakeKeyStore(), fakeCodec{}, validator,
 		fakeMachine{fingerprint: "fp-local", instanceName: "akd-laptop"}, clock, newFakeChangeHub(),
 	)
 	if _, err := licenseusecase.NewActivate(deps).Execute(t.Context(), licenseusecase.ActivateRequest{LicenseID: "sync", Key: "CREEM-ABCD-814A"}); err != nil {

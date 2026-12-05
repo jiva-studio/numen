@@ -12,6 +12,8 @@ import (
 const SettingEnabled = settingEnabled
 
 var (
+	ListSettings         = listSettings
+	FormatSettingValues  = formatSettingValues
 	ErrBuiltInRegistered = errBuiltInRegistered
 	ErrHostClosed        = errHostClosed
 	ErrListenerPortValue = errListenerPortValue
