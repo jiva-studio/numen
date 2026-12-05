@@ -54,7 +54,12 @@ function onDecline(): void {
 </script>
 
 <template>
-  <Dialog :label="words.shareDialogTitle" :close-label="words.closeDialog" :step="step" @cancel="state.close">
+  <Dialog
+    :label="words.shareDialogTitle"
+    :close-label="words.closeDialog"
+    :step="step"
+    @cancel="state.close"
+  >
     <p v-if="state.isStarting" class="sync-dialog__text" role="status">
       <Spinner class="sync-dialog__spinner" />
       {{ words.preparing }}

@@ -39,7 +39,12 @@ function onBuy(): void {
 </script>
 
 <template>
-  <Dialog :label="words.choosePlanTitle" :close-label="words.closeDialog" size="xl" @cancel="emit('cancel')">
+  <Dialog
+    :label="words.choosePlanTitle"
+    :close-label="words.closeDialog"
+    size="xl"
+    @cancel="emit('cancel')"
+  >
     <div v-if="hasSwitch" class="plan-period" role="radiogroup" :aria-label="words.billingPeriod">
       <button
         type="button"
