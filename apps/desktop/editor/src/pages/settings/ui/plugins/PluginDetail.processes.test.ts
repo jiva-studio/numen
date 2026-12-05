@@ -1,4 +1,4 @@
-import type { PluginProcess, ProcessHost } from '@numen/plugin-loader'
+import type { ProcessHost } from '@numen/plugin-loader'
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
@@ -20,6 +20,8 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals()
 })
+
+type PluginProcess = Parameters<Parameters<ProcessHost['watch']>[0]>[0][number]
 
 const ID = 'org.example.reranking'
 
