@@ -35,7 +35,7 @@ export const WORDS = {
   identityDelete: 'Delete identity',
   identityDeleteTitle: 'Delete the identity from this device?',
   identityDeleteWarning:
-    'Without the 12 words or two sheets of the recovery kit this identity cannot be restored.',
+    'Numen removes the key of this identity from this device. Your vaults and notes stay here, and the other devices linked to this identity keep it. To bring it back, link this device again from one of them, or enter the 12 words or the two sheets of the recovery kit. Without them this identity cannot be restored.',
   identityDeleteConfirm: 'Delete',
   identityDeleteCancel: 'Cancel',
   kitSaved: 'Recovery kit saved',

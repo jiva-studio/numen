@@ -75,7 +75,11 @@ const thisDevice = computed<DeviceInfo>(() => ({
       :name="words.identityAccount"
       :detail="words.identityAccountDetail"
     >
-      <Fingerprint class="identity-details__fingerprint" :value="info.accountFingerprint" />
+      <Fingerprint
+        class="identity-details__fingerprint"
+        :value="info.accountFingerprint"
+        is-short
+      />
     </SettingRow>
     <slot />
     <p v-if="info.isRevoked" role="alert" class="identity-details__revoked">
@@ -116,6 +120,7 @@ const thisDevice = computed<DeviceInfo>(() => ({
         <Fingerprint
           class="identity-details__fingerprint identity-details__fingerprint--device"
           :value="info.deviceFingerprint"
+          is-short
         />
       </template>
     </NavigationRow>

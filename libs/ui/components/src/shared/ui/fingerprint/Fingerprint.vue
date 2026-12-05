@@ -2,18 +2,36 @@
 /**
  * A fingerprint in monospace. In a narrow place the middle is cut with an ellipsis and the last two
  * groups stay, so two fingerprints stay distinguishable; where there is room it reads in full.
- * The whole value is the label for a screen reader and what a selection copies.
+ * The whole value is the label for a screen reader and what a selection copies. A short fingerprint shows only the
+ * first and the last group with an ellipsis between them, and the whole value in a tooltip on hover.
  */
 import { computed } from 'vue'
-import { splitFingerprint } from './split'
+import { Tooltip, useTooltip } from '../tooltip'
+import { getShortFingerprint, splitFingerprint } from './split'
 
-const props = defineProps<{ value: string }>()
+const props = defineProps<{ value: string; isShort?: boolean }>()
 
 const parts = computed(() => splitFingerprint(props.value))
+const tip = useTooltip()
 </script>
 
 <template>
-  <span class="fingerprint" role="group" :aria-label="value">
+  <span
+    v-if="isShort"
+    class="fingerprint"
+    role="group"
+    :aria-label="value"
+    @mouseenter="tip.open"
+    @mouseleave="tip.close"
+  >
+    <span aria-hidden="true">{{ getShortFingerprint(value) }}</span>
+    <Teleport to="body">
+      <Tooltip v-if="tip.at.value" :id="tip.id" :at="tip.at.value" class="fingerprint__tip">
+        {{ value }}
+      </Tooltip>
+    </Teleport>
+  </span>
+  <span v-else class="fingerprint" role="group" :aria-label="value">
     <span class="fingerprint__head" aria-hidden="true">{{ parts.head }}</span>
     <span class="fingerprint__tail" aria-hidden="true">{{ parts.tail }}</span>
   </span>
@@ -38,6 +56,10 @@ const parts = computed(() => splitFingerprint(props.value))
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.fingerprint__tip {
+  font-family: var(--numen-font-mono);
 }
 
 /* The space between the head and the tail belongs to the tail, so a copied value keeps it. */
