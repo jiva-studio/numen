@@ -1,4 +1,4 @@
-package wire_test
+package rpcerror_test
 
 import (
 	"errors"
@@ -10,15 +10,15 @@ import (
 	"connectrpc.com/connect"
 
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
 )
 
 func TestGetErrorDetailIsTheReasonAfterTheSentinelAndNothingForAnotherError(t *testing.T) {
 	sentinel := errors.New("name taken")
-	if got := wire.GetErrorDetail(fmt.Errorf("%w: Ollama", sentinel), sentinel); got != "Ollama" {
+	if got := rpcerror.GetErrorDetail(fmt.Errorf("%w: Ollama", sentinel), sentinel); got != "Ollama" {
 		t.Errorf("detail = %q, want Ollama", got)
 	}
-	if got := wire.GetErrorDetail(errors.New("open /home/user/key: denied"), sentinel); got != "" {
+	if got := rpcerror.GetErrorDetail(errors.New("open /home/user/key: denied"), sentinel); got != "" {
 		t.Errorf("an error that wraps no sentinel gave detail %q", got)
 	}
 }
@@ -34,7 +34,7 @@ func TestNewListErrorNamesWhoseFaultAPathIs(t *testing.T) {
 	}
 	for name, one := range cases {
 		t.Run(name, func(t *testing.T) {
-			if got := connect.CodeOf(wire.NewListError(one.err)); got != one.want {
+			if got := connect.CodeOf(rpcerror.NewListError(one.err)); got != one.want {
 				t.Errorf("code = %v, want %v", got, one.want)
 			}
 		})
@@ -42,7 +42,7 @@ func TestNewListErrorNamesWhoseFaultAPathIs(t *testing.T) {
 }
 
 func TestGetDistinctPathsDropsRepeatsAndRefusesTooManyPaths(t *testing.T) {
-	got, err := wire.GetDistinctPaths([]string{"a", "b", "a"})
+	got, err := rpcerror.GetDistinctPaths([]string{"a", "b", "a"})
 	if err != nil || len(got) != 2 || got[0] != "a" || got[1] != "b" {
 		t.Fatalf("paths = %v, err = %v", got, err)
 	}
@@ -50,7 +50,7 @@ func TestGetDistinctPathsDropsRepeatsAndRefusesTooManyPaths(t *testing.T) {
 	for i := range many {
 		many[i] = strconv.Itoa(i)
 	}
-	if _, err := wire.GetDistinctPaths(many); connect.CodeOf(err) != connect.CodeInvalidArgument || !errors.Is(err, wire.ErrTooManyPaths) {
+	if _, err := rpcerror.GetDistinctPaths(many); connect.CodeOf(err) != connect.CodeInvalidArgument || !errors.Is(err, rpcerror.ErrTooManyPaths) {
 		t.Errorf("err = %v", err)
 	}
 }

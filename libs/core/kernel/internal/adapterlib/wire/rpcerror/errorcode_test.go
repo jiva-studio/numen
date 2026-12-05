@@ -1,4 +1,4 @@
-package wire_test
+package rpcerror_test
 
 import (
 	"errors"
@@ -14,7 +14,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 )
@@ -38,7 +38,7 @@ func TestWhichErrorCodeAnOutcomeIs(t *testing.T) {
 		"a note that was read": {edit.Ok, v1.ErrorCode_ERROR_CODE_UNSPECIFIED, false},
 	} {
 		t.Run(name, func(t *testing.T) {
-			reason, ok := wire.ConvertOutcomeToErrorCode(c.outcome)
+			reason, ok := rpcerror.ConvertOutcomeToErrorCode(c.outcome)
 			if ok != c.is || reason != c.want {
 				t.Errorf("got %v ok=%v, want %v ok=%v",
 					reason, ok, c.want, c.is)
@@ -107,7 +107,7 @@ func TestWhichErrorCodeAWritesErrorIs(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			reason, ok := wire.GetErrorCode(c.err)
+			reason, ok := rpcerror.GetErrorCode(c.err)
 			if ok != c.is || reason != c.want {
 				t.Errorf("got %v ok=%v, want %v ok=%v",
 					reason, ok, c.want, c.is)
@@ -118,10 +118,10 @@ func TestWhichErrorCodeAWritesErrorIs(t *testing.T) {
 
 func TestWhichCodeAnErrorTheSchemaDoesNotCarryAnswersWith(t *testing.T) {
 	outside := fmt.Errorf("../elsewhere.md: %w", vault.ErrOutside)
-	if got := wire.GetCode(outside); got != connect.CodeInvalidArgument {
+	if got := rpcerror.GetCode(outside); got != connect.CodeInvalidArgument {
 		t.Errorf("a path that leaves the vault answers %v", got)
 	}
-	if got := wire.GetCode(errors.New("the disk is full")); got != connect.CodeInternal {
+	if got := rpcerror.GetCode(errors.New("the disk is full")); got != connect.CodeInternal {
 		t.Errorf("the vault being out of reach answers %v", got)
 	}
 }

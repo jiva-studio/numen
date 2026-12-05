@@ -13,7 +13,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/vault"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
@@ -91,5 +91,5 @@ func newOpenError(err error) error {
 		errors.Is(err, vaultdomain.ErrUnreadable), errors.Is(err, vaultdomain.ErrCopy):
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	}
-	return wire.NewInternalError(err)
+	return rpcerror.NewInternalError(err)
 }

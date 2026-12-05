@@ -20,7 +20,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
@@ -140,7 +140,7 @@ func TestOnlyTheCoreReturnsWhichNoteIsMissing(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			reason, rejected := wire.GetErrorCode(c.err)
+			reason, rejected := rpcerror.GetErrorCode(c.err)
 			if rejected != c.is {
 				t.Fatalf("want rejected=%v, got %v (%v)", c.is, rejected, reason)
 			}

@@ -12,7 +12,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/modelcall"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
 	connections "github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
 )
 
@@ -68,7 +68,7 @@ func (h *Handler) ListProviderConnectionTypes(
 	for _, one := range list.Types {
 		wired, err := writeType(one)
 		if err != nil {
-			return nil, wire.NewInternalError(err)
+			return nil, rpcerror.NewInternalError(err)
 		}
 		response.Types = append(response.Types, wired)
 	}
@@ -84,13 +84,13 @@ func (h *Handler) ListProviderConnections(
 ) (*connect.Response[v1.ListProviderConnectionsResponse], error) {
 	entries, err := h.connections.List.Execute(ctx)
 	if err != nil {
-		return nil, wire.NewInternalError(err)
+		return nil, rpcerror.NewInternalError(err)
 	}
 	response := &v1.ListProviderConnectionsResponse{}
 	for _, one := range entries {
 		wired, err := writeConnection(one)
 		if err != nil {
-			return nil, wire.NewInternalError(err)
+			return nil, rpcerror.NewInternalError(err)
 		}
 		response.Connections = append(response.Connections, wired)
 	}
@@ -110,13 +110,13 @@ func (h *Handler) CreateProviderConnection(
 	if err != nil {
 		code, served := getErrorCode(err)
 		if !served {
-			return nil, wire.NewInternalError(err)
+			return nil, rpcerror.NewInternalError(err)
 		}
 		return connect.NewResponse(&v1.CreateProviderConnectionResponse{Error: code, Detail: getDetail(err)}), nil
 	}
 	wired, err := writeConnection(entry)
 	if err != nil {
-		return nil, wire.NewInternalError(err)
+		return nil, rpcerror.NewInternalError(err)
 	}
 	return connect.NewResponse(&v1.CreateProviderConnectionResponse{Connection: wired}), nil
 }
@@ -135,13 +135,13 @@ func (h *Handler) UpdateProviderConnection(
 	if err != nil {
 		code, served := getErrorCode(err)
 		if !served {
-			return nil, wire.NewInternalError(err)
+			return nil, rpcerror.NewInternalError(err)
 		}
 		return connect.NewResponse(&v1.UpdateProviderConnectionResponse{Error: code, Detail: getDetail(err)}), nil
 	}
 	wired, err := writeConnection(entry)
 	if err != nil {
-		return nil, wire.NewInternalError(err)
+		return nil, rpcerror.NewInternalError(err)
 	}
 	return connect.NewResponse(&v1.UpdateProviderConnectionResponse{Connection: wired}), nil
 }
@@ -154,7 +154,7 @@ func (h *Handler) DeleteProviderConnection(
 	if err != nil {
 		code, served := getErrorCode(err)
 		if !served {
-			return nil, wire.NewInternalError(err)
+			return nil, rpcerror.NewInternalError(err)
 		}
 		return connect.NewResponse(&v1.DeleteProviderConnectionResponse{Error: code, Detail: getDetail(err)}), nil
 	}
@@ -173,7 +173,7 @@ func (h *Handler) ListRowOptions(
 		}
 		code, served := getErrorCode(err)
 		if !served {
-			return nil, wire.NewInternalError(err)
+			return nil, rpcerror.NewInternalError(err)
 		}
 		return connect.NewResponse(&v1.ListRowOptionsResponse{Error: code, Detail: getDetail(err)}), nil
 	}
@@ -185,7 +185,7 @@ func (h *Handler) ListRowOptions(
 }
 
 func getDetail(err error) string {
-	return wire.GetErrorDetail(err,
+	return rpcerror.GetErrorDetail(err,
 		connection.ErrNotFound, connections.ErrNameTaken, connections.ErrInvalidField,
 		connection.ErrTypeUnavailable, connection.ErrKeyStore, connection.ErrStaleRevision,
 		connections.ErrProviderUnavailable, connections.ErrNoOptions,
