@@ -158,7 +158,7 @@ describe('the sync plugin frontend', () => {
     activate(context, host)
     const card = context.getRegisteredSettingsViews().find((one) => one.id === 'subscription')
     const wrapper = mount(card?.component as never)
-    await vi.advanceTimersByTimeAsync(0)
+    await vi.advanceTimersByTimeAsync(3000)
     await flushPromises()
     expect(wrapper.text()).toContain('The sync server is not available.')
 

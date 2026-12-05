@@ -10,7 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/convert"
 )
 
 var errNoLogs = errors.New("the host keeps no log entries for plugins")
@@ -37,7 +37,7 @@ func (e *logsEndpoint) WriteLog(
 	if writer == nil {
 		return nil, connect.NewError(connect.CodeUnavailable, errNoLogs)
 	}
-	entry := wire.ReadLogEntry(req.Msg)
+	entry := convert.ReadLogEntry(req.Msg)
 	entry.Source = pluginID
 	if err := writer.Execute(entry); err != nil {
 		if errors.Is(err, logs.ErrEmptyMessage) {

@@ -7,6 +7,7 @@
 import { getOrigin } from './transport'
 import { asFailure, asValue, type Result } from '@numen/result'
 import { parseEvents } from './stream'
+import { BUSY_RETRY_DELAY_MS, MAX_BUSY_RETRIES } from './busy'
 
 /** Why a method failed: a code such as `not_found` and the text the backend gave. */
 export interface ApiError {
@@ -17,9 +18,17 @@ export interface ApiError {
 /** The code of a failure that never reached the method: the network or the host answered. */
 export const UNAVAILABLE = 'unavailable'
 
+const waitFor = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
+
+interface Attempt<Res> {
+  readonly result: Result<Res, ApiError>
+  readonly isBusy: boolean
+}
+
 interface ApiOptions {
   readonly origin?: string
   readonly fetch?: typeof fetch
+  readonly wait?: (ms: number) => Promise<void>
 }
 
 interface ApiCallOptions {
@@ -27,7 +36,11 @@ interface ApiCallOptions {
 }
 
 export interface Api {
-  /** Calls a method and returns its response or its failure. */
+  /**
+   * Calls a method and returns its response or its failure. A method whose answer is `unavailable`
+   * is asked again up to three times, a second apart, before the failure is returned; a request
+   * that did not reach an answer is not repeated.
+   */
   call<Req, Res>(
     method: string,
     request: Req,
@@ -91,22 +104,36 @@ export const createApi = (service: string, options: ApiOptions = {}): Api => {
   const send = (url: string, init: RequestInit): Promise<Response> =>
     (options.fetch ?? fetch)(url, init)
 
+  const callOnce = async <Req, Res>(
+    method: string,
+    request: Req,
+    callOptions: ApiCallOptions,
+  ): Promise<Attempt<Res>> => {
+    let response: Response
+    try {
+      response = await send(
+        getUrl(method),
+        createRequest(request, callOptions.signal, 'application/json'),
+      )
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      return { result: asFailure({ code: UNAVAILABLE, message }), isBusy: false }
+    }
+    if (!response.ok) {
+      const failure = await readFailure(response)
+      return { result: asFailure(failure), isBusy: failure.code === UNAVAILABLE }
+    }
+    return { result: asValue((await response.json()) as Res), isBusy: false }
+  }
+
   return {
     async call<Req, Res>(method: string, request: Req, callOptions: ApiCallOptions = {}) {
-      let response: Response
-      try {
-        response = await send(
-          getUrl(method),
-          createRequest(request, callOptions.signal, 'application/json'),
-        )
-      } catch (error) {
-        return asFailure({
-          code: UNAVAILABLE,
-          message: error instanceof Error ? error.message : String(error),
-        })
+      for (let attempt = 0; ; attempt++) {
+        const { result, isBusy } = await callOnce<Req, Res>(method, request, callOptions)
+        if (!isBusy || attempt >= MAX_BUSY_RETRIES || callOptions.signal?.aborted) return result
+        await (options.wait ?? waitFor)(BUSY_RETRY_DELAY_MS)
+        if (callOptions.signal?.aborted) return result
       }
-      if (!response.ok) return asFailure(await readFailure(response))
-      return asValue((await response.json()) as Res)
     },
 
     async *stream<Req, Res>(method: string, request: Req, callOptions: ApiCallOptions = {}) {
