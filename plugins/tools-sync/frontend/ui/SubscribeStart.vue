@@ -95,7 +95,6 @@ function onBuy(offer: PlanOffer): void {
   border-radius: var(--numen-radius-panel);
   background-color: color-mix(in oklab, var(--numen-accent), transparent 84%);
   color: var(--numen-accent);
-  transform: rotate(-6deg);
 }
 
 .sync-start__title {
