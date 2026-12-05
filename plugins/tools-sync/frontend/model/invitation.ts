@@ -1,9 +1,11 @@
 import { getCurrentScope, onScopeDispose, reactive, ref, shallowRef } from 'vue'
 import type { FolderSharesClient } from '../api/shares'
 import type { FolderTarget, ShareInvitationClient, ShareRequest } from '../api/invitations'
-import { getErrorMessage } from './vaults'
+import { getErrorMessage } from './serverFailure'
 import { createPoller } from './polling'
 import { getTimeLeftText } from '../lib/expiry'
+import { createShareAnswers } from './shareAnswers'
+import { readShareState, type SharePerson } from './shareState'
 
 const REFRESH_MS = 2000
 
@@ -15,11 +17,6 @@ export interface InvitationViewOptions {
   readonly close: () => void
   readonly now: () => Date
   readonly refreshMs?: number
-}
-
-export interface SharePerson {
-  readonly deviceName: string
-  readonly fingerprint: string
 }
 
 /** What the dialog "Share..." holds: the link to send, the device that asks to read, and the devices that read. */
@@ -42,7 +39,6 @@ export function createInvitationView(options: InvitationViewOptions) {
   const request = shallowRef<ShareRequest | undefined>(undefined)
   const people = shallowRef<readonly SharePerson[]>([])
   const error = ref('')
-  const isBusy = ref(false)
   const poller = createPoller(refreshMs, fail)
 
   if (getCurrentScope() !== undefined) onScopeDispose(poller.stop)
@@ -51,21 +47,12 @@ export function createInvitationView(options: InvitationViewOptions) {
     error.value = getErrorMessage(failure)
   }
 
-  const isTarget = (one: FolderTarget): boolean =>
-    one.vaultId === target.vaultId && one.folder === target.folder
-
   async function refresh(): Promise<void> {
     try {
-      const [alive, requests, shared] = await Promise.all([
-        invitations.listShareInvitations(),
-        invitations.listShareRequests(),
-        shares.listShares(),
-      ])
-      isLinkAlive.value = alive.some((one) => one.id === id.value)
-      request.value = requests.find(isTarget)
-      people.value = (shared.find(isTarget)?.readers ?? [])
-        .filter((one) => one.state === 'active')
-        .map((one) => ({ deviceName: one.label, fingerprint: one.fingerprint }))
+      const state = await readShareState({ invitations, shares }, target, id.value)
+      isLinkAlive.value = state.isLinkAlive
+      request.value = state.request
+      people.value = state.people
       error.value = ''
       poller.countSuccess()
     } catch (failure) {
@@ -90,22 +77,15 @@ export function createInvitationView(options: InvitationViewOptions) {
     await refresh()
   }
 
-  async function answer(work: () => Promise<void>): Promise<void> {
-    isBusy.value = true
-    try {
-      await work()
-      await refresh()
-    } catch (failure) {
-      fail(failure)
-    } finally {
-      isBusy.value = false
-    }
-  }
-
-  const answerRequest = (reply: (one: ShareRequest) => Promise<void>): Promise<void> =>
-    answer(async () => {
-      if (request.value !== undefined) await reply(request.value)
-    })
+  const answers = createShareAnswers({
+    invitations,
+    shares,
+    target,
+    getRequest: () => request.value,
+    getLinkId: () => id.value,
+    refresh,
+    fail,
+  })
 
   return reactive({
     target,
@@ -117,16 +97,9 @@ export function createInvitationView(options: InvitationViewOptions) {
     request,
     people,
     error,
-    isBusy,
     start,
     fail,
-    approve: (): Promise<void> =>
-      answerRequest((one) => invitations.approveShareRequest(one.requestId, one.fingerprint)),
-    decline: (): Promise<void> =>
-      answerRequest((one) => invitations.declineShareRequest(one.requestId)),
-    revoke: (): Promise<void> => answer(() => invitations.revokeShareInvitation(id.value)),
-    removeAccess: (person: SharePerson): Promise<void> =>
-      answer(() => shares.removeReader({ ...target, fingerprint: person.fingerprint })),
+    ...answers,
     getTimeLeft: (): string => getTimeLeftText(expiresAt.value, now().getTime()),
     copyLink: (): Promise<void> => globalThis.navigator.clipboard.writeText(link.value),
     stop: poller.stop,

@@ -5,7 +5,7 @@ import type {
   RequestPhase,
   RequestStatus,
 } from '../api/invitations'
-import { getErrorMessage } from './vaults'
+import { getErrorMessage } from './serverFailure'
 import { createPoller } from './polling'
 
 const REFRESH_MS = 1000
