@@ -17,11 +17,7 @@ import (
 
 func TestLocateRequestsTheFilesOfEachShippedModel(t *testing.T) {
 	plugintest.GrantStorage(t)
-	table, err := model.GetShippedProfiles()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, p := range table.GetCurated() {
+	for _, p := range getShippedProfiles() {
 		_, local := model.NewConfig(p)
 		files := t.TempDir()
 		var requested []string
@@ -87,11 +83,7 @@ func TestLocateFetchesAnotherRepositoryByAddress(t *testing.T) {
 
 func newCuratedConfig(t *testing.T) (model.ModelInfo, model.LocalModel) {
 	t.Helper()
-	table, err := model.GetShippedProfiles()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return model.NewConfig(table.GetCurated()[0])
+	return model.NewConfig(getShippedProfiles()[0])
 }
 
 func TestLocateFromDir(t *testing.T) {
@@ -124,17 +116,7 @@ func TestAPinnedProfileFetchesItsRevisionByAddress(t *testing.T) {
 	plugintest.GrantStorage(t)
 	t.Setenv("HF_ENDPOINT", "")
 	const revision = "0123456789abcdef0123456789abcdef01234567"
-	shipped, err := model.GetShippedProfiles()
-	if err != nil {
-		t.Fatal(err)
-	}
-	table := shipped.WithUserProfiles("/data/profiles",
-		[]model.UserFile{{Path: "e5.json", Data: []byte(`{"id":"` + model.DefaultModel + `","revision":"` + revision + `"}`)}},
-		func(file string, err error) { t.Errorf("reported %s: %v", file, err) })
-	p, err := table.GetLocal(model.DefaultModel)
-	if err != nil {
-		t.Fatal(err)
-	}
+	p := model.Profile{ID: model.DefaultModel, Dimensions: 384, MaxTokens: 512, Pooling: model.PoolMean, OnnxFile: "onnx/model_quantized.onnx", Revision: revision, Tokenizer: model.TokenizerUnigram}
 	_, local := model.NewConfig(p)
 	offline := errors.New("offline")
 	var addresses []string
@@ -149,7 +131,7 @@ func TestAPinnedProfileFetchesItsRevisionByAddress(t *testing.T) {
 		},
 	}
 
-	_, err = Locate(t.Context(), local, fetch)
+	_, err := Locate(t.Context(), local, fetch)
 
 	if !errors.Is(err, offline) {
 		t.Errorf("error = %v, want the fetch error %v", err, offline)

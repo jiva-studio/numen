@@ -129,11 +129,7 @@ func TestWithRepositoryDropsThePins(t *testing.T) {
 
 func newTestConfig(t *testing.T, id string) (ModelInfo, LocalModel) {
 	t.Helper()
-	profiles, err := GetShippedProfiles()
-	if err != nil {
-		t.Fatalf("GetShippedProfiles: %v", err)
-	}
-	profile, err := profiles.GetLocal(id)
+	profile, err := getTestProfiles().GetLocal(id)
 	if err != nil {
 		t.Fatalf("GetLocal(%s): %v", id, err)
 	}
