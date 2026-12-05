@@ -72,20 +72,20 @@ func TestPathEscapeRule_RejectsManualPathChecks(t *testing.T) {
 
 import (
 	"path/filepath"
-	"strings"
+	s "strings"
 )
 
 func f(rel, name string) {
 	_ = rel == ".."
 	_ = ".." != rel
-	_ = strings.HasPrefix(rel, "..")
-	_ = strings.HasPrefix(rel, "../")
-	_ = strings.HasPrefix(rel, ".."+string(filepath.Separator))
-	_ = strings.HasSuffix(rel, "..")
+	_ = s.HasPrefix(rel, "..")
+	_ = s.HasPrefix(rel, "../")
+	_ = s.HasPrefix(rel, ".."+string(filepath.Separator))
+	_ = s.HasSuffix(rel, "..")
 	_ = (rel == (".."))
 	_ = filepath.Join(rel, "..")
-	_ = strings.HasPrefix(rel, "x")
-	_ = strings.Contains(rel, "..")
+	_ = s.HasPrefix(rel, "x")
+	_ = s.Contains(rel, "..")
 	_ = rel == "..x"
 	_ = rel == name
 	_ = name + ".."

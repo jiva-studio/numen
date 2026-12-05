@@ -28,16 +28,17 @@ func hasEscapeOperand(expr ast.Expr) bool {
 	return ok && sum.Op == token.ADD && (hasEscapeOperand(sum.X) || hasEscapeOperand(sum.Y))
 }
 
-func isPrefixOrSuffixCall(call *ast.CallExpr) bool {
+func isPrefixOrSuffixCall(call *ast.CallExpr, stringsName string) bool {
 	selector, ok := call.Fun.(*ast.SelectorExpr)
 	if !ok {
 		return false
 	}
 	pkg, ok := selector.X.(*ast.Ident)
-	return ok && pkg.Name == "strings" && (selector.Sel.Name == "HasPrefix" || selector.Sel.Name == "HasSuffix")
+	return ok && pkg.Name == stringsName && (selector.Sel.Name == "HasPrefix" || selector.Sel.Name == "HasSuffix")
 }
 
 func getPathEscapeTests(fset *token.FileSet, file *ast.File) (lines []int) {
+	stringsName := getStringsName(file)
 	ast.Inspect(file, func(node ast.Node) bool {
 		switch one := node.(type) {
 		case *ast.BinaryExpr:
@@ -45,11 +46,24 @@ func getPathEscapeTests(fset *token.FileSet, file *ast.File) (lines []int) {
 				lines = append(lines, fset.Position(one.Pos()).Line)
 			}
 		case *ast.CallExpr:
-			if isPrefixOrSuffixCall(one) && len(one.Args) == 2 && (hasEscapeOperand(one.Args[0]) || hasEscapeOperand(one.Args[1])) {
+			if isPrefixOrSuffixCall(one, stringsName) && len(one.Args) == 2 && (hasEscapeOperand(one.Args[0]) || hasEscapeOperand(one.Args[1])) {
 				lines = append(lines, fset.Position(one.Pos()).Line)
 			}
 		}
 		return true
 	})
 	return lines
+}
+
+func getStringsName(file *ast.File) string {
+	for _, spec := range file.Imports {
+		if spec.Path.Value != `"strings"` {
+			continue
+		}
+		if spec.Name != nil {
+			return spec.Name.Name
+		}
+		return "strings"
+	}
+	return "strings"
 }
