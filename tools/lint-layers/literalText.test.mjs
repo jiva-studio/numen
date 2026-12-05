@@ -42,3 +42,9 @@ describe("the literal text rule", () => {
     assert.deepEqual(findLiteralTextLines('<Card><slot name="silence" /></Card>'), []);
   });
 });
+
+describe("the literal text rule in a fixture", () => {
+  it("passes, as a fixture is not a source of the product text", () => {
+    assert.deepEqual(findLiteralTextLines("<p>Title bar</p>", "src/dialog/fixtures/DialogFrame.vue"), []);
+  });
+});

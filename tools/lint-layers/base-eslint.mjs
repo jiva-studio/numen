@@ -651,6 +651,11 @@ export function createBaseConfig(dirname, options = {}) {
     },
 
     {
+      files: ['**/fixtures/**/*.vue'],
+      rules: { 'numen/no-literal-text': 'off' },
+    },
+
+    {
       files: ['**/*.spec.ts', '**/testing/**', '**/fixtures/**'],
       rules: {
         'max-lines': 'off',
