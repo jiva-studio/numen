@@ -1,4 +1,4 @@
-package pdf
+package pdfium
 
 import (
 	"context"
@@ -10,6 +10,8 @@ import (
 	"github.com/klippa-app/go-pdfium/requests"
 	"github.com/klippa-app/go-pdfium/responses"
 	"github.com/tetratelabs/wazero"
+
+	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/pdf"
 )
 
 // compilationDirVariable names the folder TestMain, in pdf_test.go, makes for the compiled PDFium of the
@@ -94,12 +96,12 @@ func TestTheCharactersOfAPageAreItsText(t *testing.T) {
 	}
 }
 
-func where(t *testing.T, name string, pages ...int) (*Book, []HighlightBox) {
+func where(t *testing.T, name string, pages ...int) (*pdf.Book, []pdf.HighlightBox) {
 	t.Helper()
 	return whereOn(t, newWorkers(t), name, pages...)
 }
 
-func whereOn(t *testing.T, workers *Workers, name string, pages ...int) (*Book, []HighlightBox) {
+func whereOn(t *testing.T, workers *Workers, name string, pages ...int) (*pdf.Book, []pdf.HighlightBox) {
 	t.Helper()
 	raw, err := os.ReadFile("testdata/" + name)
 	if err != nil {
@@ -109,7 +111,7 @@ func whereOn(t *testing.T, workers *Workers, name string, pages ...int) (*Book, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	boxes, err := book.FindHighlights(workers, raw, pages)
+	boxes, err := workers.FindHighlights(book, raw, pages)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -425,17 +427,17 @@ func TestHighlightsEmptyPagesOrInvalid(t *testing.T) {
 	}
 
 	// Empty wanted pages
-	boxes, err := book.FindHighlights(workers, raw, nil)
+	boxes, err := workers.FindHighlights(book, raw, nil)
 	if err != nil || boxes != nil {
 		t.Errorf("Highlights(nil) got %v, err %v; want nil, nil", boxes, err)
 	}
-	boxes, err = book.FindHighlights(workers, raw, []int{})
+	boxes, err = workers.FindHighlights(book, raw, []int{})
 	if err != nil || boxes != nil {
 		t.Errorf("Highlights([]) got %v, err %v; want nil, nil", boxes, err)
 	}
 
 	// Invalid PDF bytes
-	_, err = book.FindHighlights(workers, []byte("not a pdf"), []int{0})
+	_, err = workers.FindHighlights(book, []byte("not a pdf"), []int{0})
 	if err == nil {
 		t.Error("expected error for invalid PDF bytes in Highlights")
 	}

@@ -1,9 +1,11 @@
-package pdf
+package pdfium
 
 import (
 	"github.com/klippa-app/go-pdfium/enums"
 	"github.com/klippa-app/go-pdfium/references"
 	"github.com/klippa-app/go-pdfium/requests"
+
+	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/pdf"
 )
 
 // Limits on one outline. An outline is written by the file's author, so its
@@ -16,7 +18,7 @@ const (
 	mostDepth = 32
 )
 
-func (d *document) buildOutline(starts []int) []Part {
+func (d *document) buildOutline(starts []int) []pdf.Part {
 	w := &outlineWalk{doc: d, starts: starts, parts: nil, bookmarks: map[references.FPDF_BOOKMARK]bool{}}
 	w.walk(nil, 1)
 	return w.parts
@@ -27,7 +29,7 @@ func (d *document) buildOutline(starts []int) []Part {
 type outlineWalk struct {
 	doc       *document
 	starts    []int
-	parts     []Part
+	parts     []pdf.Part
 	bookmarks map[references.FPDF_BOOKMARK]bool
 }
 
@@ -75,24 +77,24 @@ func (w *outlineWalk) visit(pos *references.FPDF_BOOKMARK, level int) bool {
 	return true
 }
 
-func (d *document) readPart(bookmark references.FPDF_BOOKMARK, level int, starts []int) (Part, bool) {
+func (d *document) readPart(bookmark references.FPDF_BOOKMARK, level int, starts []int) (pdf.Part, bool) {
 	named, err := d.worker.FPDFBookmark_GetTitle(&requests.FPDFBookmark_GetTitle{Bookmark: bookmark})
 	// gomutants:disable-next-line BRANCH_IF reason="unreadable outline bookmark title drops the entry"
 	if err != nil {
-		return Part{Title: "", Offset: 0, Level: 0}, false
+		return pdf.Part{Title: "", Offset: 0, Level: 0}, false
 	}
 	title := normalizeSpaces(named.Title)
 	// gomutants:disable-next-line BRANCH_IF reason="empty bookmark title drops the entry"
 	if title == "" {
-		return Part{Title: "", Offset: 0, Level: 0}, false
+		return pdf.Part{Title: "", Offset: 0, Level: 0}, false
 	}
 	page, ok := d.getDestinationPage(bookmark)
 	// gomutants:disable-next-line INVERT_LOGICAL,EXPRESSION_REMOVE,CONDITIONALS_BOUNDARY,INTEGER_DECREMENT,INTEGER_INCREMENT reason="missing or out-of-range destinations drop the entry"
 	if !ok || page < 0 || page >= len(starts) {
 		// gomutants:disable-next-line RETURN_ZERO,INTEGER_DECREMENT,INTEGER_INCREMENT reason="zero Part fields are ignored when readPart returns false"
-		return Part{Title: "", Offset: 0, Level: 0}, false
+		return pdf.Part{Title: "", Offset: 0, Level: 0}, false
 	}
-	return Part{Title: title, Offset: starts[page], Level: level}, true
+	return pdf.Part{Title: title, Offset: starts[page], Level: level}, true
 }
 
 func (d *document) getDestinationPage(bookmark references.FPDF_BOOKMARK) (int, bool) {

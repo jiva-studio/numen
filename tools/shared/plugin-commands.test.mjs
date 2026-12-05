@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { PLUGINS_DIR, readPluginManifests } from './manifests.mjs'
+import { PLUGINS_DIR, readPluginManifests, readSharedDocument } from './manifests.mjs'
 import {
   UNREADABLE_FIELD,
   findPluginCommandMismatches,
@@ -95,7 +95,8 @@ test('a frontend registers a command with an id, a handler and its items or none
 })
 
 test('every command a frontend registers is declared or handled by its manifest', () => {
-  for (const { name, document } of readPluginManifests()) {
+  for (const { name, document: shipped } of readPluginManifests()) {
+    const document = readSharedDocument(join(PLUGINS_DIR, name), shipped)
     const declared = new Set((document.contributes?.commands ?? []).map((one) => one.id))
     const handled = getHandledIds(document)
     for (const { file, id } of listPluginRegistrations(name)) {

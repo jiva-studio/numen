@@ -14,6 +14,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/linkjson"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/playerpage"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/process"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/random"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/tempfiles"
@@ -61,7 +62,7 @@ type useCases struct {
 
 func newUseCases(hosted link.Host, work *link.Background, fetcher func() ports.Fetcher, settings func() fetch.Settings) useCases {
 	// fetcher and settings are called on every fetch, so a changed setting applies to the next one.
-	notes := link.NewNotes(hosted, work, fetcher)
+	notes := link.NewNotes(hosted, work, fetcher, playerpage.Renderer{})
 	texts := link.NewTextFetch(hosted, work, fetcher, settings, linkjson.Codec{})
 	copies := link.NewMediaCopy(hosted, work, fetcher, settings)
 	return useCases{

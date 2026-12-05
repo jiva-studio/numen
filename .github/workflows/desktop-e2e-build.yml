@@ -184,12 +184,13 @@ jobs:
           path: ~/.cache/go-build
           key: go-build-e2e-${{ steps.setup-go.outputs.go-version }}-${{ hashFiles('go.work.sum', 'apps/desktop/go.sum', 'libs/**/go.sum', 'plugins/*/go.sum') }}-${{ github.sha }}
 
-      # An artifact drops the mode bits of its files, and the binaries must stay executable.
+      # An artifact drops the mode bits of its files, and the binaries must stay executable. The manifests go as
+      # the build wrote them: this build has folder sharing (NUMEN_SHARING in the Makefile).
       - name: Pack what the tests run
         if: steps.need.outputs.build == 'true'
         run: |
           shopt -s nullglob
-          files=(plugins/plugins-index.json plugins/*/bin plugins/*/dist tools/syncaccount/bin/syncaccount)
+          files=(plugins/plugins-index.json plugins/*/manifest.json plugins/*/bin plugins/*/dist tools/syncaccount/bin/syncaccount)
           for binary in apps/desktop/numen-debug apps/desktop/numen-flashcards-debug; do
             if [ -e "$binary" ]; then files+=("$binary"); fi
           done

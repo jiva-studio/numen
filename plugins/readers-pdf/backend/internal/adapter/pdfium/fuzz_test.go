@@ -1,4 +1,4 @@
-package pdf_test
+package pdfium_test
 
 import (
 	"errors"

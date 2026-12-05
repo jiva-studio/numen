@@ -1,14 +1,13 @@
-package pdfworkers
+package pdfium
 
 import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/performance"
-	"github.com/jiva-studio/numen/plugins/readers-pdf/backend/pdf"
 )
 
-func newTestWorkers() *pdf.Workers {
-	return pdf.NewWorkers(pdf.Options{Report: ReportError, CompilationCache: nil, StartTimer: nil, Workers: 0, IdleWorkers: 0})
+func newTestWorkers() *Workers {
+	return NewWorkers(Options{Report: ReportError, CompilationCache: nil, StartTimer: nil, Workers: 0, IdleWorkers: 0})
 }
 
 func TestConfigureSizesTheWorkersToTheProfile(t *testing.T) {

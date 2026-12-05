@@ -115,7 +115,7 @@ func newReader(t *testing.T, vault *hosttest.Vault, texts *hosttest.Texts) *docu
 	return document.NewReader(
 		func(id domain.VaultID) host.FileReader { return vault.With(id) },
 		func(id domain.VaultID) document.LiveTexts { return texts.With(id) },
-		testsupport.NewWorkers(t))
+		openPages(testsupport.NewWorkers(t)))
 }
 
 func newDocumentServer(t *testing.T, vault *hosttest.Vault) *DocumentServer {

@@ -1,0 +1,27 @@
+{
+  "contributes": {
+    "commands": [
+      { "id": "share.open", "title": "Share...", "icon": "share-2" },
+      { "id": "share.accept", "title": "Accept a shared folder...", "icon": "folder-input" }
+    ],
+    "slots": [
+      {
+        "slot": "fileTree.context",
+        "command": "share.open",
+        "group": "6-sync",
+        "when": "target.isFolder && vault.flags.md.numen.tools.sync.isSynced == true"
+      }
+    ]
+  },
+  "settings": [
+    {
+      "key": "receivedFolder",
+      "type": "string",
+      "title": "Folder for shared vaults",
+      "description": "Where the folders shared with you are kept",
+      "details": "Where the folders shared with you are kept. Empty means Numen Shared in your home folder.",
+      "default": ""
+    }
+  ],
+  "settingsViews": [{ "id": "shares", "title": "Shared folders", "tab": "sync" }]
+}
