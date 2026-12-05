@@ -29,4 +29,11 @@ describe('the island card', () => {
     expect(plain.find('header button').exists()).toBe(false)
     expect(aside.get('header button').text()).toBe('Reset')
   })
+
+  it('draws the rows alone where it has no title', () => {
+    const card = mount(IslandCard, { slots: { default: '<ul><li>row</li></ul>' } })
+
+    expect(card.find('header').exists()).toBe(false)
+    expect(card.get('.island-card__body').text()).toBe('row')
+  })
 })

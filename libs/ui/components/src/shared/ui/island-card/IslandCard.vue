@@ -1,10 +1,10 @@
 <script setup lang="ts">
-/** A titled group: a card whose tinted header holds the title and may carry an aside at its right, with the rows below it. The body pads like a card of settings rows. The aside shows the labels of its actions while they fit, then only their icons, then only a "..." menu. */
+/** A group of rows in a card. With a title, a tinted header holds the title and may carry an aside at its right, with the rows below it; without one, the card is the rows alone. The body pads like a card of settings rows. The aside shows the labels of its actions while they fit, then only their icons, then only a "..." menu. */
 import { useTemplateRef } from 'vue'
 
 import { useHeaderFit } from '../../model/useHeaderFit'
 
-defineProps<{ title: string }>()
+defineProps<{ title?: string }>()
 
 const header = useTemplateRef<HTMLElement>('header')
 const level = useHeaderFit(header)
@@ -12,7 +12,7 @@ const level = useHeaderFit(header)
 
 <template>
   <section class="island-card numen" :class="`island-card--${level}`">
-    <header ref="header" class="island-card__header">
+    <header v-if="title !== undefined" ref="header" class="island-card__header">
       <h3 class="island-card__title">{{ title }}</h3>
       <div v-if="$slots.aside" class="island-card__aside"><slot name="aside" /></div>
     </header>
