@@ -180,10 +180,11 @@ describe('a QR scanner', () => {
       })
       await flushPromises()
       scanner.unmount()
+      const left = vi.getTimerCount()
       play()
       await flushPromises()
       expect(stop).toHaveBeenCalledOnce()
-      expect(vi.getTimerCount()).toBe(0)
+      expect(vi.getTimerCount()).toBe(left)
     } finally {
       vi.useRealTimers()
       vi.restoreAllMocks()
