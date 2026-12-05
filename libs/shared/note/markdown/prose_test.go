@@ -252,3 +252,35 @@ func TestProseIsNotPointedAtANameWithABracket(t *testing.T) {
 		}
 	}
 }
+
+func TestRedirectProseRewritesALinkAfterAListItemFence(t *testing.T) {
+	cases := map[string]struct{ raw, want string }{
+		"fence closed by the item end": {
+			raw:  "- item\n\n  ```\n  code\n\nAfter [[Old]]\n",
+			want: "- item\n\n  ```\n  code\n\nAfter [[New]]\n",
+		},
+		"fence on the first line": {
+			raw:  "- ```\n  [[Old]]\n  ```\n[[Old]]\n",
+			want: "- ```\n  [[Old]]\n  ```\n[[New]]\n",
+		},
+		"comment": {
+			raw:  "- <!--\n  comment\n  -->\nOutside paragraph\n\n    ```\n\n[[Old]]\n",
+			want: "- <!--\n  comment\n  -->\nOutside paragraph\n\n    ```\n\n[[New]]\n",
+		},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			d, err := Open([]byte(c.raw))
+			if err != nil {
+				t.Fatalf("open: %v", err)
+			}
+			moved, err := d.RedirectProse(domain.ParseAddress("Old"), "New")
+			if err != nil {
+				t.Fatalf("point prose: %v", err)
+			}
+			if got := string(d.Bytes()); moved != 1 || got != c.want {
+				t.Errorf("moved = %d, want 1\n want %q\n  got %q", moved, c.want, got)
+			}
+		})
+	}
+}
