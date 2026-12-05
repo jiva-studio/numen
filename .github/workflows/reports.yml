@@ -172,7 +172,7 @@ jobs:
           wait "$plugins" || status=$?
           cat "$RUNNER_TEMP/plugins.log"
           if [ "$status" -eq 0 ]; then
-            (cd plugins/connections-llm && go build -o bin/fakeopenai ./backend/cmd/fakeopenai) || status=$?
+            make fakeopenai || status=$?
           fi
           exit "$status"
 
@@ -244,7 +244,7 @@ jobs:
           wait "$plugins" || status=$?
           cat "$RUNNER_TEMP/plugins.log"
           if [ "$status" -eq 0 ]; then
-            (cd plugins/connections-llm && go build -o bin/fakeopenai.exe ./backend/cmd/fakeopenai) || status=$?
+            make fakeopenai EXE=.exe || status=$?
           fi
           exit "$status"
 

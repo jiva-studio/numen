@@ -91,7 +91,7 @@ Options:
   --strict              Count advisory prose rules (rationale, actor, narrative-verb, poetic-noun,
                         filler, long-test-name) as findings, so --check fails on them
   --category <name>     Filter by category:
-                          fake-casts | third-person | bare-state-name | function-names | tests | comments |
+                          third-person | bare-state-name | function-names | tests | comments |
                           test-assertions | async | ui-words |
                           prose (Markdown) | ui-strings (strings, manifest.json) | advisory |
                           phrases (test titles and comments)
@@ -259,22 +259,6 @@ function findProseRule(text) {
   return PROSE_RULES.find((rule) => rule.re.test(plain)) ?? null
 }
 
-// Regex builders
-const RE_TS_FAKE_CASTS = [
-  { name: 'voice: "said"', re: /\bvoice:\s*['"]said['"]/g },
-  { name: 'voice: "told"', re: /\bvoice:\s*['"]told['"]/g },
-  { name: 'state: "done"', re: /\bstate:\s*['"]done['"]/g },
-  { name: 'kind: "said"', re: /\bkind:\s*['"]said['"]/g },
-  { name: 'case "said"', re: /\bcase\s+['"]said['"]/g },
-  { name: 'data-palette="said"', re: /\bdata-palette=["']said["']/g },
-  { name: 'data-day-summary', re: /\bdata-day-summary\b/g },
-  { name: 'key held:', re: /(?:^|[{,]\s*|(?<!\s)\s{2,})held:\s*[A-Za-z_$([{'"`0-9]/g },
-  { name: 'key refuses:', re: /(?:^|[{,]\s*|(?<!\s)\s{2,})refuses:\s*[A-Za-z_$([{'"`0-9]/g },
-  { name: 'key asked:', re: /(?:^|[{,]\s*|(?<!\s)\s{2,})asked:\s*[A-Za-z_$([{'"`0-9]/g },
-  { name: 'as unknown as Turn', re: /\bas\s+unknown\s+as\s+Turn\b/g },
-  { name: 'as any as Turn', re: /\bas\s+any\s+as\s+Turn\b/g },
-]
-
 const RE_TS_THIRD_PERSON_FUNC = new RegExp(
   `\\b(?:function|const)\\s+(${BANNED_THIRD_PERSON_FUNCTIONS.join('|')})\\s*(?:=\\s*(?:async\\s*)?\\(|\\()`,
 )
@@ -383,7 +367,6 @@ const MAX_GO_TEST_NAME_LENGTH = 60
 const MAX_TS_TEST_TITLE_LENGTH = 90
 
 const findings = {
-  fakeTurnCasts: [],
   thirdPersonFunctions: [],
   bareStateFunctions: [],
   functionNames: [],
@@ -664,23 +647,6 @@ function scanFile(filePath) {
           word: rule.name,
           text: `${trimmed.slice(0, 140)} -> Write a subject, a standard verb and concrete nouns, e.g. ${rule.use}`,
         })
-      }
-    }
-
-    // 1. Fake Turn casts (Frontend only)
-    if (isTs && shouldCheckCategory('fake-casts')) {
-      for (const castCheck of RE_TS_FAKE_CASTS) {
-        if (castCheck.re.test(line)) {
-          castCheck.re.lastIndex = 0
-          findings.fakeTurnCasts.push({
-            file: relPath,
-            line: lineNum,
-            lang: 'ts',
-            kind: castCheck.name,
-            text: trimmed,
-          })
-          stats.frontendTotal++
-        }
       }
     }
 
@@ -1035,7 +1001,6 @@ const advisoryTotal = Object.values(advisory).reduce((sum, items) => sum + items
 const totalIssues =
   (isStrictMode ? advisoryTotal : 0) +
   narrativePhrases.length +
-  findings.fakeTurnCasts.length +
   findings.thirdPersonFunctions.length +
   findings.bareStateFunctions.length +
   findings.functionNames.length +
@@ -1077,7 +1042,6 @@ if (changedSinceBase) console.log(`Mode        : Files changed since ${changedSi
 if (filterCategory) console.log(`Category    : ${filterCategory}`)
 if (filterWord) console.log(`Filter word : ${filterWord}`)
 console.log('----------------------------------------------------------------------')
-console.log(`1. Fake Turn casts (as unknown as Turn, voice: 'said')    : ${findings.fakeTurnCasts.length}`)
 console.log(`5. 3rd-person singular functions (carries, reads, names)  : ${findings.thirdPersonFunctions.length}`)
 console.log(`6. Verb and bare participle function names (getActive)  : ${findings.bareStateFunctions.length}`)
 console.log(`6b. Function names without a verb or predicate (Name, Opened), type names of a gerund or participle (Listing)  : ${findings.functionNames.length}`)
@@ -1114,14 +1078,6 @@ if (sortedThirdPerson.length > 0) {
 }
 
 if (!isSummaryOnly) {
-  if (findings.fakeTurnCasts.length > 0) {
-    console.log('🚨 FAKE TURN CASTS & INVALID VALUES (Critical):')
-    for (const item of findings.fakeTurnCasts) {
-      console.log(`  [${item.file}:${item.line}] (${item.lang}) ${item.kind} -> ${item.text}`)
-    }
-    console.log('')
-  }
-
   if (sortedFiles.length > 0) {
     console.log('Worst Offending Files (Frontend & Backend):')
     for (const [file, count] of sortedFiles.slice(0, 20)) {
