@@ -183,9 +183,7 @@ describe('the commands made from the declarations', () => {
     const commands = createPalette().palette.getCommands()
     const byId = Object.fromEntries(commands.map((one) => [one.id, one]))
 
-    expect(byId['setting:app:appearance.theme']?.icon).toStrictEqual(
-      createNamedIcon('palette'),
-    )
+    expect(byId['setting:app:appearance.theme']?.icon).toStrictEqual(createNamedIcon('palette'))
     expect(byId['setting:md.example.scanner:autoScan']?.icon).toStrictEqual(
       createNamedIcon('scan-text'),
     )
