@@ -17,7 +17,7 @@ func TestDebugOffStubs(t *testing.T) {
 	RegisterDebugFlags(fs, opts)
 
 	d := &opts.Debug
-	if err := d.apply(func() {}, container.NewResources()); err != nil {
+	if err := d.apply(func(string) {}, container.NewResources()); err != nil {
 		t.Errorf("apply() = %v, want nil", err)
 	}
 	if err := d.ensureVault(container.Config{}, container.NewResources(), ""); err != nil {

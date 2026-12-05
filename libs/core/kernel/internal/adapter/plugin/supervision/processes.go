@@ -63,6 +63,7 @@ type processTable interface {
 // launchServices is what a start of a process reads of the services the host gives the plugins.
 type launchServices interface {
 	GetDependencies() Dependencies
+	GetRunMode() string
 	OpenHostEndpoint(ctx context.Context) (int, error)
 }
 

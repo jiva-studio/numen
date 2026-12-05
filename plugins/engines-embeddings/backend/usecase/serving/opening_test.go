@@ -131,4 +131,3 @@ func (s stubEmbedder) Close() error {
 	}
 	return s.closeErr
 }
-

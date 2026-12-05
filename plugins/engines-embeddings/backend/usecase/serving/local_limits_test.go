@@ -72,12 +72,4 @@ func TestTheLimitsSetTheProcsAndRetireOnlyAModelOfOtherLimits(t *testing.T) {
 	}
 	<-canceled
 
-	runtime.GOMAXPROCS(4)
-	m.mu.Lock()
-	m.isMock = true
-	m.applyLimitsLocked(performance.Read(getEcoValues()))
-	m.mu.Unlock()
-	if got := runtime.GOMAXPROCS(0); got != 4 {
-		t.Fatalf("mock profile changed GOMAXPROCS to %d, want 4", got)
-	}
 }

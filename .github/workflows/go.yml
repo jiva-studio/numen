@@ -438,7 +438,7 @@ jobs:
         run: |
           set -euo pipefail
           go test -race ./...
-          go test -race -tags numen_debug ./internal/debugserve ./app ./cmd/numen-flashcards
+          go test -race -tags numen_debug ./internal/debugserve ./app ./cmd/numen-cli ./cmd/numen-flashcards
           go build -race -o /dev/null ./cmd/numen
 
       # The command line binary is built for machines it is not built on.
