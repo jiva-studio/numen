@@ -513,12 +513,13 @@ func TestNewRequiresHostAndRecognizer(t *testing.T) {
 	full := recognition.Host{Records: progressjson.Codec{},
 		GetVault: func(id domain.VaultID) recognition.Files { return v.With(id) },
 		Store:    foldersOf(v.Store()), GetTexts: func(id domain.VaultID) host.TextVersions { return texts.With(id) }, Queue: hosttest.NewQueue(), Documents: document.NewReader()}
-	for name, h := range map[string]recognition.Host{Records: progressjson.Codec{},
-		"no vault":     {Store: full.Store, GetTexts: full.GetTexts, Queue: full.Queue, Documents: full.Documents},
-		"no store":     {GetVault: full.GetVault, GetTexts: full.GetTexts, Queue: full.Queue, Documents: full.Documents},
-		"no texts":     {GetVault: full.GetVault, Store: full.Store, Queue: full.Queue, Documents: full.Documents},
-		"no queue":     {GetVault: full.GetVault, Store: full.Store, GetTexts: full.GetTexts, Documents: full.Documents},
-		"no documents": {GetVault: full.GetVault, Store: full.Store, GetTexts: full.GetTexts, Queue: full.Queue},
+	for name, h := range map[string]recognition.Host{
+		"no vault":     {Store: full.Store, GetTexts: full.GetTexts, Queue: full.Queue, Documents: full.Documents, Records: full.Records},
+		"no store":     {GetVault: full.GetVault, GetTexts: full.GetTexts, Queue: full.Queue, Documents: full.Documents, Records: full.Records},
+		"no texts":     {GetVault: full.GetVault, Store: full.Store, Queue: full.Queue, Documents: full.Documents, Records: full.Records},
+		"no queue":     {GetVault: full.GetVault, Store: full.Store, GetTexts: full.GetTexts, Documents: full.Documents, Records: full.Records},
+		"no documents": {GetVault: full.GetVault, Store: full.Store, GetTexts: full.GetTexts, Queue: full.Queue, Records: full.Records},
+		"no records":   {GetVault: full.GetVault, Store: full.Store, GetTexts: full.GetTexts, Queue: full.Queue, Documents: full.Documents},
 	} {
 		if _, err := recognition.New(h, open); err == nil {
 			t.Errorf("%s: a recognition was made", name)
