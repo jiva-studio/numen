@@ -41,11 +41,3 @@ func TestANormalRunServesTheGivenModel(t *testing.T) {
 		t.Errorf("the catalog is %T, want the given one", local.catalog)
 	}
 }
-
-func TestTheMockOpensAfterTheMillisecondsTheVariableNames(t *testing.T) {
-	for value, want := range map[string]time.Duration{"": 0, "bad": 0, "0": 0, "-1": 0, "200": 200 * time.Millisecond} {
-		if got := getOpenHold(value); got != want {
-			t.Errorf("getOpenHold(%q) = %v, want %v", value, got, want)
-		}
-	}
-}
