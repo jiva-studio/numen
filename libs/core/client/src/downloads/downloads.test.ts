@@ -2,6 +2,8 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import { describe, expect, it } from 'vitest'
 import { create } from '@bufbuild/protobuf'
 import { GetDownloadProgressResponseSchema } from '@numen/protocol'
+import { createFileRpc } from '../clients'
+import { createCoreTransport } from '../testing/router'
 import { createDownloadClient, getUnmetRequirement, UNMET_REQUIREMENT_HEADER } from './downloads'
 
 describe('getDownloadProgress', () => {
@@ -69,5 +71,27 @@ describe('getUnmetRequirement', () => {
     expect(getUnmetRequirement(new ConnectError('refused', Code.FailedPrecondition))).toBe('')
     expect(getUnmetRequirement(new Error('offline'))).toBe('')
     expect(getUnmetRequirement(undefined)).toBe('')
+  })
+})
+
+describe('the unmet requirement of a failed download', () => {
+  it('reaches the caller through the client of the file service', async () => {
+    const files = createFileRpc(
+      createCoreTransport({
+        files: {
+          fetchFile: () => {
+            throw new ConnectError(
+              'plugin md.numen.tools.sync is not started: it requires identity',
+              Code.FailedPrecondition,
+              new Headers({ [UNMET_REQUIREMENT_HEADER]: 'identity' }),
+            )
+          },
+        },
+      }),
+    )
+
+    const failure = await files.fetchFile({ path: 'a.pdf' }).catch((error: unknown) => error)
+
+    expect(getUnmetRequirement(failure)).toBe('identity')
   })
 })
