@@ -126,7 +126,7 @@ func (t *transcription) recognizeJob(ctx context.Context, j *job, model ports.Re
 	if err != nil {
 		return fmt.Errorf("%s cannot be opened: %w", j.path, err)
 	}
-	// gomutants:disable-next-line STATEMENT_REMOVE reason="closing recording in defer releases audio resources"
+	// gomutants:disable-next-line STATEMENT_REMOVE reason="shutdown recording in defer releases audio resources"
 	defer func() { err = errors.Join(err, recording.Close()) }()
 	return t.recognizeSegments(ctx, j, model, recording)
 }

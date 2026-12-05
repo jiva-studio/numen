@@ -31,7 +31,7 @@ func transcribeNow(ctx context.Context, tr *Transcriber, vault domain.VaultID, p
 		return err
 	}
 	key, isClaimed := tr.runs.Claim(claimed, path)
-	if !isClaimed && tr.closing.IsClosed() {
+	if !isClaimed && tr.shutdown.IsClosed() {
 		return fmt.Errorf("%s: %w", path, errClosed)
 	}
 	if !isClaimed {

@@ -32,7 +32,7 @@ type Transcriber struct {
 	files         Files
 	report        func(what string, err error)
 	runs          Runs
-	closing       Closing
+	shutdown       Shutdown
 	tasks         Tasks
 	transcription *transcription
 }
@@ -52,7 +52,7 @@ type Host struct {
 // failures of the background work.
 func NewTranscriber(h Host, engines Engines, report func(what string, err error)) *Transcriber {
 	return &Transcriber{
-		files: h.Files, report: report, runs: h.Runs.Runs, closing: h.Runs.Closing, tasks: h.Runs.Tasks,
+		files: h.Files, report: report, runs: h.Runs.Runs, shutdown: h.Runs.Shutdown, tasks: h.Runs.Tasks,
 		transcription: &transcription{getFolder: h.GetFolder, getTexts: h.GetTexts, queue: h.Queue, engines: engines, format: h.Format, report: report, tasks: h.Runs.Tasks},
 	}
 }
@@ -60,7 +60,7 @@ func NewTranscriber(h Host, engines Engines, report func(what string, err error)
 // Close stops every transcription and waits for them. A transcription requested after Close is not
 // started.
 func (t *Transcriber) Close() {
-	t.closing.Close()
+	t.shutdown.Close()
 }
 
 func getTaskID(vault domain.VaultID, path string) string {
@@ -98,7 +98,7 @@ func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path stri
 	}
 	key, isClaimed := t.runs.Claim(claimed, path)
 	if !isClaimed {
-		if t.closing.IsClosed() {
+		if t.shutdown.IsClosed() {
 			return false, errClosed
 		}
 		return false, nil
@@ -127,7 +127,7 @@ func (t *Transcriber) runTranscription(ctx context.Context, key string, vault do
 	defer t.runs.EndRun()
 	release := sync.OnceFunc(func() { t.runs.Release(key) })
 	defer release()
-	ctx, cancel := t.closing.CancelOnClose(ctx)
+	ctx, cancel := t.shutdown.CancelOnClose(ctx)
 	defer cancel()
 
 	if err := t.transcription.reportStart(ctx, vault, path); err != nil {

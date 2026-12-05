@@ -18,8 +18,8 @@ type Runs interface {
 	IsRunning(vault domain.VaultID, path string) bool
 }
 
-// Closing ends the runs under way.
-type Closing interface {
+// Shutdown ends the runs under way.
+type Shutdown interface {
 	// Close refuses every later claim, cancels the contexts of CancelOnClose and waits for every claimed run
 	// to end.
 	Close()
@@ -45,6 +45,6 @@ type Tasks interface {
 // RunSet is the runs of the plugin as the host passes them to the transcriber.
 type RunSet struct {
 	Runs    Runs
-	Closing Closing
+	Shutdown Shutdown
 	Tasks   Tasks
 }

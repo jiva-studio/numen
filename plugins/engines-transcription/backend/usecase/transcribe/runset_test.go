@@ -4,5 +4,5 @@ import "github.com/jiva-studio/numen/plugins/engines-transcription/backend/useca
 
 func newRunSet() RunSet {
 	registry := runs.NewRegistry()
-	return RunSet{Runs: registry, Closing: registry, Tasks: registry}
+	return RunSet{Runs: registry, Shutdown: registry, Tasks: registry}
 }
