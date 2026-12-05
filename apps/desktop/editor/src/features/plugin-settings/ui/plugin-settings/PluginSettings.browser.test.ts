@@ -44,6 +44,7 @@ function draw(): HTMLElement {
   return host
 }
 
+/** The plain card carries its border and the island carries it on the section around its body, so the top is read from the padding box of the body. */
 const insets = (card: Element, body: Element = card) => {
   const edge = card.getBoundingClientRect()
   const row = card.querySelector('.settings__row')!.getBoundingClientRect()
@@ -54,7 +55,7 @@ const insets = (card: Element, body: Element = card) => {
     value: edge.right - value.right,
     dividerLeft: row.left - edge.left,
     dividerRight: edge.right - row.right,
-    firstRowTop: row.top - body.getBoundingClientRect().top,
+    firstRowTop: row.top - body.getBoundingClientRect().top - body.clientTop,
   }
 }
 

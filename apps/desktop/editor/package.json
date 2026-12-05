@@ -10,8 +10,9 @@
     "typecheck": "vue-tsc --build",
     "lint": "eslint --cache --cache-location node_modules/.cache/eslint/ .",
     "storybook": "storybook dev -p 6007 --no-open",
-    "test": "npm run test:unit && npm run test:stories",
+    "test": "npm run test:unit && npm run test:browser && npm run test:stories",
     "test:unit": "vitest run --project unit",
+    "test:browser": "vitest run --project browser",
     "test:stories": "node ../../../tools/ci-stories/run.mjs apps/desktop/editor apps/desktop/editor/src"
   },
   "dependencies": {
