@@ -53,7 +53,7 @@ func (a *App) Mount(s *server.Server) error {
 	queue := host.NewQueueClient(endpoint)
 	fetch := host.NewDependencyClient(endpoint).FetchDependency
 	env := process.Process{}
-	holder := engines.NewHolder(env.GetConfig(), newOpener(engine.NewLibrary(), env.IsMockML, fetch, modelprocess.NewModelSessions(s, env.ReportError)), env)
+	holder := engines.NewHolder(env.GetConfig(), chooseOpener(newOpener(engine.NewLibrary(), fetch, modelprocess.NewModelSessions(s, env.ReportError))), env)
 	feeds := func(id domain.VaultID) feed.Vault { return feed.Vault{Feed: vault.Files.With(id), Store: store.With(id)} }
 	auto, err := mount(s, recognition.Host{
 		GetVault:  func(id domain.VaultID) recognition.Files { return vaultFiles{vault.Files.With(id), vault.Vaults.With(id)} },

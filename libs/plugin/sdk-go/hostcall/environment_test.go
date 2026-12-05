@@ -11,6 +11,7 @@ import (
 func listHostEnvNames() []string {
 	return []string{
 		hostcall.HostPortEnv, hostcall.PluginTokenEnv, hostcall.PluginPortEnv, hostcall.PluginIDEnv, hostcall.VaultPathEnv,
+		hostcall.RunModeEnv,
 	}
 }
 
@@ -32,6 +33,15 @@ func TestTheChildEnvironmentLacksTheHostVariables(t *testing.T) {
 	for _, want := range []string{"ORCHARD_TREE=apple", "NUMEN_PLUGIN_TOKEN_SUFFIXED=kept"} {
 		if !slices.Contains(env, want) {
 			t.Errorf("the child environment lacks %q", want)
+		}
+	}
+}
+
+func TestAPluginRunsOnMockEnginesOnlyOnTheHostRunMode(t *testing.T) {
+	for value, want := range map[string]bool{"": false, "true": false, "mock": true} {
+		t.Setenv(hostcall.RunModeEnv, value)
+		if got := hostcall.IsMockRun(); got != want {
+			t.Errorf("IsMockRun with %q = %v, want %v", value, got, want)
 		}
 	}
 }

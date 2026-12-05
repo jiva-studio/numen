@@ -354,9 +354,8 @@ func TestTheRemovedProviderSettingIsIgnored(t *testing.T) {
 }
 
 func TestTheMockModelServesTheLocalSourceOnly(t *testing.T) {
-	t.Setenv("NUMEN_TEST_MOCK_ML", "true")
 	host := &hostModels{profile: openAIProfile()}
-	srv := newConnectionServer(host)
+	srv := newServerWith(func(p *Ports) { p.OpenModels = func() (ports.Models, error) { return host, nil } }, withMock(""))
 
 	srv.Update(map[string]string{"source": "local"})
 	if info := getModelInfoOf(t, srv); info.Name != "mock-embedding" {

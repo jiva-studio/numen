@@ -13,7 +13,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
-	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/environment"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/process"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/random"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/tempfiles"
@@ -88,11 +87,10 @@ func (a *App) HandleEvent(ctx context.Context, event string) error {
 }
 
 // Mount registers the importer API, the commands and the agent tool url_import on s over the host
-// given. A video site is fetched through the mock downloader when isMock is set. The fetches end
-// with s.
-func (a *App) Mount(s *server.Server, hosted link.Host, isMock bool) error {
+// given. Every fetcher is opened by open. The fetches end with s.
+func (a *App) Mount(s *server.Server, hosted link.Host, open openFetcher) error {
 	tools := download.Tools{Runner: process.Runner{}, Files: tempfiles.Files{}, Paths: tempfiles.Files{}, Web: webpage.New()}
-	f := fetchers.New(func(programs fetch.Config) ports.Fetcher { return download.Open(isMock, tools, programs) })
+	f := fetchers.New(func(programs fetch.Config) ports.Fetcher { return open(tools, programs) })
 	work := link.NewBackground(hosted)
 	links := newUseCases(hosted, work, f.GetFetcher, f.GetSettings)
 	a.missingTexts = links.missingTexts
@@ -128,7 +126,7 @@ func (a *App) MountFromEnv(s *server.Server) error {
 	if err != nil {
 		return err
 	}
-	return a.Mount(s, openHostAt(endpoint), environment.IsMockModel())
+	return a.Mount(s, openHostAt(endpoint), chooseFetcherOpener(openDownloader))
 }
 
 // vaultFiles reads and scans the files of a vault through the reader and the writer of its file client, names the
@@ -138,4 +136,11 @@ type vaultFiles struct {
 	host.FileWriter
 	host.VaultSelector
 	host.NoteLookup
+}
+
+// openFetcher opens the fetcher of the programs the settings name.
+type openFetcher func(tools download.Tools, programs fetch.Config) ports.Fetcher
+
+func openDownloader(tools download.Tools, programs fetch.Config) ports.Fetcher {
+	return download.Open(tools, programs)
 }

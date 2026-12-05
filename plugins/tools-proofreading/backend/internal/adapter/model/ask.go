@@ -4,17 +4,10 @@ package model
 import (
 	"context"
 	"errors"
-	"os"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 )
-
-// EnvMockML names the variable that has the plugin answer with the mock proofreader where its settings
-// hold no connection; with a connection the plugin asks it.
-const EnvMockML = "NUMEN_TEST_MOCK_ML"
-
-const mockEnabled = "true"
 
 // ErrNoConnection means the settings of the plugin hold no connection that can complete.
 var ErrNoConnection = errors.New("proofreading is off: add a connection on the Connections page, then choose it in the settings of LLM Proofreading")
@@ -28,12 +21,6 @@ func NewCompleter(caller connection.Caller) Completer {
 		return llm.Complete(ctx, caller, request, priority)
 	}
 }
-
-// IsMockEnabled reports whether the value of EnvMockML selects the mock model.
-func IsMockEnabled(value string) bool { return value == mockEnabled }
-
-// IsMockSelected reports whether the environment of the process selects the mock model.
-func IsMockSelected() bool { return IsMockEnabled(os.Getenv(EnvMockML)) }
 
 // NewAsk returns the function that asks the model one question. A person waits for the answer, so
 // the request is interactive.

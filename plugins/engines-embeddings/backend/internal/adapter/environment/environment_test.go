@@ -1,8 +1,6 @@
 package environment
 
 import (
-	"context"
-	"errors"
 	"testing"
 )
 
@@ -39,25 +37,5 @@ func TestAThreadCountThatIsNoPositiveNumberNamesNothing(t *testing.T) {
 		if got := (Variables{}).GetOverrides().Threads; got != 0 {
 			t.Errorf("threads %q = %d, want 0", value, got)
 		}
-	}
-}
-
-func TestTheMockOpenHoldWaitsAndStopsWithItsContext(t *testing.T) {
-	canceled, cancel := context.WithCancel(t.Context())
-	cancel()
-
-	for _, value := range []string{"0", "-1", "bad"} {
-		t.Setenv(envMockOpenHold, value)
-		if err := (Variables{}).WaitMockOpenHold(canceled); err != nil {
-			t.Fatalf("%q hold with canceled context = %v, want nil", value, err)
-		}
-	}
-
-	t.Setenv(envMockOpenHold, "1")
-	if err := (Variables{}).WaitMockOpenHold(t.Context()); err != nil {
-		t.Fatalf("1ms hold failed: %v", err)
-	}
-	if err := (Variables{}).WaitMockOpenHold(canceled); !errors.Is(err, context.Canceled) {
-		t.Fatalf("1ms hold with a canceled context = %v, want Canceled", err)
 	}
 }

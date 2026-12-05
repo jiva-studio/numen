@@ -64,7 +64,7 @@ func isDependencyEnvName(name string) bool {
 	if !dependencyEnvName.MatchString(name) {
 		return false
 	}
-	return name != "NUMEN_VAULT_PATH" && !strings.HasPrefix(name, "NUMEN_PLUGIN_") && !strings.HasPrefix(name, "NUMEN_HOST_")
+	return name != "NUMEN_VAULT_PATH" && name != "NUMEN_RUN_MODE" && !strings.HasPrefix(name, "NUMEN_PLUGIN_") && !strings.HasPrefix(name, "NUMEN_HOST_")
 }
 
 func (p *Processes) GetLaunchVars(
@@ -91,7 +91,7 @@ func (p *Processes) getEnvironmentVars(
 	}
 	return process.GetPluginVars(pluginID, process.LaunchEnvironment{
 		VaultPath: vaultPath, Port: processPort, HostPort: hostPort, Token: token, RuntimeVars: runtimeVars,
-		StorageVars: storageVars,
+		StorageVars: storageVars, RunMode: p.services.GetRunMode(),
 	}), nil
 }
 

@@ -1234,6 +1234,14 @@ func TestGetPluginVars_CarriesHostPort(t *testing.T) {
 			t.Errorf("environment %v names a host that is not serving", defaultVars)
 		}
 	}
+	for _, entry := range defaultVars {
+		if strings.HasPrefix(entry, "NUMEN_RUN_MODE=") {
+			t.Errorf("environment %v names a run mode the host is not in", defaultVars)
+		}
+	}
+	if mock := process.GetPluginVars("md.numen.a", process.LaunchEnvironment{Port: 5, Token: "t", RunMode: "mock"}); !slices.Contains(mock, "NUMEN_RUN_MODE=mock") {
+		t.Errorf("environment %v lacks the run mode", mock)
+	}
 }
 
 // A plugin process launched while the host endpoint serves receives its port.

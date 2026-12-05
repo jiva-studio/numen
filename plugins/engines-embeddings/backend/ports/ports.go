@@ -33,16 +33,23 @@ type ProfileSource interface {
 // Environment is what the process environment sets for the model.
 type Environment interface {
 	GetOverrides() model.Overrides
-	IsMockModel() bool
-	GetMockLogPath() string
-	WaitMockOpenHold(ctx context.Context) error
+}
+
+// ModelCatalog resolves the local model the settings name.
+type ModelCatalog interface {
+	// Reload reads the profiles again.
+	Reload()
+	// Choose resolves the model of name, the one the environment names or the default when name is
+	// empty, and reports whether the model to open changed.
+	Choose(name string) (isChanged bool)
+	// GetModel returns the model last resolved.
+	GetModel() (model.ModelInfo, model.LocalModel)
+	// GetError returns the error of the last choice.
+	GetError() error
 }
 
 // OpenEmbedder loads the model a server embeds with.
 type OpenEmbedder func(ctx context.Context, info model.ModelInfo, local model.LocalModel) (Embedder, error)
-
-// NewMockEmbedder returns the stand-in for the model that appends the texts it is given to the file at logPath, when logPath is not empty.
-type NewMockEmbedder func(logPath string) Embedder
 
 // Models is the model API of the host: the connections the plugin holds decide which service answers.
 type Models interface {
