@@ -23,8 +23,13 @@ describe('describeCameraFailure', () => {
 describe('openMachineCamera', () => {
   const stream = {} as MediaStream
 
-  const useDevices = (getUserMedia: (constraints: MediaStreamConstraints) => Promise<MediaStream>) => {
-    Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia }, configurable: true })
+  const useDevices = (
+    getUserMedia: (constraints: MediaStreamConstraints) => Promise<MediaStream>,
+  ) => {
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: { getUserMedia },
+      configurable: true,
+    })
   }
 
   afterEach(() => {
