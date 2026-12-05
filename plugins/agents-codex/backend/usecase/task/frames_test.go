@@ -262,7 +262,7 @@ func TestRunnerNewDependenciesAndReadFailure(t *testing.T) {
 		"no commands":    func(d *Dependencies) { d.Commands = nil },
 		"no launcher":    func(d *Dependencies) { d.Launcher = nil },
 		"no tool server": func(d *Dependencies) { d.ToolServer = nil },
-		"no arguments": func(d *Dependencies) { d.Arguments = nil },
+		"no arguments":   func(d *Dependencies) { d.Arguments = nil },
 		"no runs":        func(d *Dependencies) { d.Runs = nil },
 	} {
 		deps := validDeps
