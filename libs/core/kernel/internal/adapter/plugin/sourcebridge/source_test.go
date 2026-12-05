@@ -324,3 +324,6 @@ func TestTheDescriptionIsAQuestionAndASearchIsAUse(t *testing.T) {
 		t.Errorf("the search took %d leases in all and %d question leases, want one use lease more", host.Acquired.Load(), asked)
 	}
 }
+
+// TestHelperProcessIdles is the body of the child process a test starts in place of a plugin; it does nothing in a normal run.
+func TestHelperProcessIdles(t *testing.T) { wiretest.RunIdleChild(t) }

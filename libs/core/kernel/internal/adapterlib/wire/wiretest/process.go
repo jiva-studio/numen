@@ -2,7 +2,6 @@ package wiretest
 
 import (
 	"errors"
-	"os"
 	"os/exec"
 	"testing"
 )
@@ -14,7 +13,7 @@ func Kill(tb testing.TB, cmd *exec.Cmd) {
 	if cmd.Process == nil {
 		return
 	}
-	if err := cmd.Process.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
+	if err := cmd.Process.Kill(); err != nil && !HasExited(err) {
 		tb.Errorf("kill: %v", err)
 	}
 }

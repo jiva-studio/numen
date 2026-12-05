@@ -32,6 +32,8 @@ func isolateWithNoHome(t *testing.T) {
 	t.Setenv("HOME", "")
 	t.Setenv("XDG_CONFIG_HOME", "")
 	t.Setenv("XDG_CACHE_HOME", "")
+	t.Setenv("AppData", "")
+	t.Setenv("LocalAppData", "")
 }
 
 func TestTheClockIsTheOneTheInstallationNamed(t *testing.T) {

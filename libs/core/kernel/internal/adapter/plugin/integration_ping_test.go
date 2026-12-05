@@ -58,8 +58,8 @@ func TestEnsureActive_RefusesPluginWithMismatchedProtocol(t *testing.T) {
 			if items := host.Supervision.Health.List(); len(items) != 1 || items[0].PluginID != "org.example.sample" || items[0].Text != lifecycle.DescribeFailure(manifest.ErrUnsupportedProtocol) {
 				t.Fatalf("health items = %+v, want org.example.sample with the protocol reason", items)
 			}
-			if err := procs[0].Signal(syscall.Signal(0)); !errors.Is(err, os.ErrProcessDone) {
-				t.Fatalf("signal the rejected process: %v, want %v", err, os.ErrProcessDone)
+			if err := procs[0].Signal(syscall.Signal(0)); !wiretest.IsReaped(err) {
+				t.Fatalf("signal the rejected process: %v, want the answer for a reaped process", err)
 			}
 			if _, err := host.Management.Activation.EnsureActive(t.Context(), "org.example.sample", getTestHolder()); !errors.Is(err, manifest.ErrUnsupportedProtocol) {
 				t.Fatalf("second EnsureActive() = %v, want a new start that fails with %v", err, manifest.ErrUnsupportedProtocol)

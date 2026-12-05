@@ -334,7 +334,9 @@ func (s *VaultReader) StatFile(ctx context.Context, path string) (domain.FileSta
 		return domain.FileStat{}, err
 	}
 	info, err := os.Stat(target)
-	if errors.Is(err, syscall.ENOTDIR) {
+	// Windows answers ERROR_PATH_NOT_FOUND, which is syscall.ENOTDIR there, for an absent folder in the path as
+	// well as for a file in it.
+	if errors.Is(err, syscall.ENOTDIR) && hasFileOnPath(s.root, target) {
 		return domain.FileStat{}, fmt.Errorf("%s: %w", path, edit.ErrIsFolder)
 	}
 	if err != nil {
@@ -353,6 +355,15 @@ func (s *VaultReader) StatFile(ctx context.Context, path string) (domain.FileSta
 		ModTime: info.ModTime(),
 		FileID:  getFileID(info),
 	}, nil
+}
+
+func hasFileOnPath(root, target string) bool {
+	for dir := filepath.Dir(target); len(dir) > len(root); dir = filepath.Dir(dir) {
+		if info, err := os.Stat(dir); err == nil {
+			return !info.IsDir()
+		}
+	}
+	return false
 }
 
 func (s *VaultReader) getNotANoteError(path string) error {

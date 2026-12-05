@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"sync"
@@ -94,7 +93,6 @@ func launchSleepProcesses(t *testing.T, port int) func(context.Context, manifest
 	t.Helper()
 	var mu sync.Mutex
 	var started []*os.Process
-	var inputs []io.Closer
 	t.Cleanup(func() {
 		mu.Lock()
 		defer mu.Unlock()
@@ -102,24 +100,14 @@ func launchSleepProcesses(t *testing.T, port int) func(context.Context, manifest
 			wiretest.KillProcess(t, p)
 			wiretest.ReapProcess(t, p)
 		}
-		for _, input := range inputs {
-			if err := input.Close(); err != nil {
-				t.Error(err)
-			}
-		}
 	})
 	return func(ctx context.Context, _ manifest.DiscoveredPlugin, _ int, _ string) (*os.Process, io.ReadCloser, error) {
-		cmd := exec.CommandContext(context.WithoutCancel(ctx), "/bin/sh", "-c", "read -r line")
-		input, err := cmd.StdinPipe()
-		if err != nil {
-			return nil, nil, err
-		}
+		cmd := wiretest.NewIdleCommand(context.WithoutCancel(ctx))
 		if err := cmd.Start(); err != nil {
 			return nil, nil, err
 		}
 		mu.Lock()
 		started = append(started, cmd.Process)
-		inputs = append(inputs, input)
 		mu.Unlock()
 		return cmd.Process, wiretest.GetReadyOutput(port), nil
 	}
@@ -223,3 +211,6 @@ func TestASourceThatDescribesItselfAfterASettingJoinsTheOpenWindow(t *testing.T)
 		t.Errorf("the plugin keeps the search item %q once the source described itself", chooseRow)
 	}
 }
+
+// TestHelperProcessIdles is the body of the child process a test starts in place of a plugin; it does nothing in a normal run.
+func TestHelperProcessIdles(t *testing.T) { wiretest.RunIdleChild(t) }

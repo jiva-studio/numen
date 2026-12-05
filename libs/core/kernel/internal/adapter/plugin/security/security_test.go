@@ -209,7 +209,10 @@ func TestVaultPathValidator(t *testing.T) {
 
 func TestValidateExecutablePath(t *testing.T) {
 	t.Run("valid binary inside regular directory", func(t *testing.T) {
-		pluginDir := filepath.Join(string(filepath.Separator), "opt", "numen", "plugins", "ocr")
+		pluginDir, err := filepath.Abs(filepath.Join(string(filepath.Separator), "opt", "numen", "plugins", "ocr"))
+		if err != nil {
+			t.Fatal(err)
+		}
 		got, err := ValidateExecutablePath(pluginDir, "bin/engines.ocr")
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)

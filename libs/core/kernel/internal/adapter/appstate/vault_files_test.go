@@ -106,6 +106,9 @@ func TestAWriteThatCannotReplaceTheFilePreservesNothingPrior(t *testing.T) {
 }
 
 func TestAFolderThatCannotBeSavedIntoFailsTheWrite(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows folders have no permission bits to remove")
+	}
 	if os.Geteuid() == 0 {
 		t.Skip("a superuser writes into any folder")
 	}
