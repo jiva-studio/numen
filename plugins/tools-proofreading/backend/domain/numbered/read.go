@@ -16,10 +16,10 @@ func ReadLines(parts []domain.TextSegment) []Line {
 }
 
 // ReadPages groups the lines into one batch per page of their selectors.
-func ReadPages(parts []domain.TextSegment, lines []Line) []Batch {
+func ReadPages(codec SelectorCodec, parts []domain.TextSegment, lines []Line) []Batch {
 	var out []Batch
 	for _, line := range lines {
-		selector, err := ReadSelector(parts[line.Number-1].Selector)
+		selector, err := codec.Read(parts[line.Number-1].Selector)
 		if err != nil {
 			selector = Selector{T: nil, Page: 0, CFI: "", Boxes: nil}
 		}
@@ -33,10 +33,10 @@ func ReadPages(parts []domain.TextSegment, lines []Line) []Batch {
 }
 
 // IsTimed reports whether the first segment is placed by seconds in a recording.
-func IsTimed(parts []domain.TextSegment) bool {
+func IsTimed(codec SelectorCodec, parts []domain.TextSegment) bool {
 	if len(parts) == 0 {
 		return false
 	}
-	selector, err := ReadSelector(parts[0].Selector)
+	selector, err := codec.Read(parts[0].Selector)
 	return err == nil && len(selector.T) == 2
 }
