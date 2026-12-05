@@ -34,7 +34,7 @@ var fingerprint = regexp.MustCompile(`^([0-9A-F]{4} ){7}[0-9A-F]{4}$`)
 func TestCreateIdentity_AcceptsTheSameWordsAgainAfterAFailedWrite(t *testing.T) {
 	t.Parallel()
 	keys := newFakeKeyStore()
-	deps := identity.NewDeps(keys, fakeNames{name: "Laptop"}, testsupport.NewClockAt(getNow())).WithChains(&fakeChainStore{})
+	deps := identity.NewDeps(keys, fakeNames{name: "Laptop"}, testsupport.NewClockAt(getNow()), testsupport.GetMachineEntropy()).WithChains(&fakeChainStore{})
 	generate, create := identity.NewGenerateRecoveryWords(deps), identity.NewCreateIdentity(deps)
 	words, err := generate.Execute(t.Context())
 	if err != nil {
@@ -69,7 +69,7 @@ type kit struct {
 func newKit(name string) kit {
 	keys, chains := newFakeKeyStore(), &fakeChainStore{}
 	saver := &fakeKitSaver{}
-	deps := identity.NewDeps(keys, fakeNames{name: name}, testsupport.NewClockAt(getNow())).WithChains(chains)
+	deps := identity.NewDeps(keys, fakeNames{name: name}, testsupport.NewClockAt(getNow()), testsupport.GetMachineEntropy()).WithChains(chains)
 	return kit{
 		keys:     keys,
 		chains:   chains,
@@ -335,7 +335,7 @@ func TestDeleteIdentity_RemovesTheRecordAndAMissingRecordIsNotAnError(t *testing
 func TestCreateIdentity_RefusesValidWordsThatGenerateRecoveryWordsDidNotMake(t *testing.T) {
 	t.Parallel()
 	keys, chains := newFakeKeyStore(), &fakeChainStore{}
-	deps := identity.NewDeps(keys, fakeNames{name: "Laptop"}, testsupport.NewClockAt(getNow())).WithChains(chains)
+	deps := identity.NewDeps(keys, fakeNames{name: "Laptop"}, testsupport.NewClockAt(getNow()), testsupport.GetMachineEntropy()).WithChains(chains)
 
 	_, err := identity.NewCreateIdentity(deps).Execute(t.Context(), getLegalWords())
 
@@ -346,7 +346,7 @@ func TestCreateIdentity_RefusesValidWordsThatGenerateRecoveryWordsDidNotMake(t *
 
 func TestCreateIdentity_AcceptsTheWordsOfTheLastGenerateOnceInAnyLetterCase(t *testing.T) {
 	t.Parallel()
-	deps := identity.NewDeps(newFakeKeyStore(), fakeNames{name: "Laptop"}, testsupport.NewClockAt(getNow())).WithChains(&fakeChainStore{})
+	deps := identity.NewDeps(newFakeKeyStore(), fakeNames{name: "Laptop"}, testsupport.NewClockAt(getNow()), testsupport.GetMachineEntropy()).WithChains(&fakeChainStore{})
 	generate, create := identity.NewGenerateRecoveryWords(deps), identity.NewCreateIdentity(deps)
 	first, err := generate.Execute(t.Context())
 	if err != nil {
@@ -374,7 +374,7 @@ func TestCreateIdentity_TwoCreatesAtOnceKeepOneIdentity(t *testing.T) {
 	k := newKit("Laptop")
 	lock := identity.NewCreateGate()
 	newDeps := func() identity.Deps {
-		return identity.NewDeps(k.keys, fakeNames{name: "Laptop"}, testsupport.NewClockAt(getNow())).WithChains(k.chains).WithCreateLock(lock)
+		return identity.NewDeps(k.keys, fakeNames{name: "Laptop"}, testsupport.NewClockAt(getNow()), testsupport.GetMachineEntropy()).WithChains(k.chains).WithCreateLock(lock)
 	}
 	first := identity.NewSeededCreate(newDeps())
 	second := identity.NewSeededCreate(newDeps())
@@ -417,7 +417,7 @@ func TestCreateIdentity_CanceledWhileWaitingForTheGateWritesNothing(t *testing.T
 	k := newKit("Laptop")
 	gate := identity.NewCreateGate()
 	newCreate := func() *identity.SeededCreate {
-		deps := identity.NewDeps(k.keys, fakeNames{name: "Laptop"}, testsupport.NewClockAt(getNow())).WithChains(k.chains).WithCreateLock(gate)
+		deps := identity.NewDeps(k.keys, fakeNames{name: "Laptop"}, testsupport.NewClockAt(getNow()), testsupport.GetMachineEntropy()).WithChains(k.chains).WithCreateLock(gate)
 		return identity.NewSeededCreate(deps)
 	}
 	holding := make(chan struct{})

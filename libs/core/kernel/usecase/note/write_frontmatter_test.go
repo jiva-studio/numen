@@ -30,7 +30,7 @@ const riverNote = "---\n" +
 
 func (c changeFixture) writeFrontmatter() note.WriteFrontmatter {
 	return note.NewWriteFrontmatter(
-		vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.index, testsupport.NewClock())
+		vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, c.index, testsupport.NewClock(), testsupport.NewEntropy())
 }
 
 func (c changeFixture) statOf(t *testing.T, path string) domain.FileStat {

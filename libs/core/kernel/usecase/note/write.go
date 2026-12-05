@@ -22,15 +22,16 @@ type Write struct {
 	writers   NoteWriter
 	index     edit.IndexUpdater
 	now       machineport.Clock
+	entropy   machineport.Entropy
 	Bound     int
 	Drawing   TellEdit
 	admission vaultport.WriteAdmission
 }
 
 func NewWrite(
-	readers vaultport.VaultReaders, writers NoteWriter, index edit.IndexUpdater, now machineport.Clock, admission vaultport.WriteAdmission,
+	readers vaultport.VaultReaders, writers NoteWriter, index edit.IndexUpdater, now machineport.Clock, entropy machineport.Entropy, admission vaultport.WriteAdmission,
 ) Write {
-	return Write{readers: readers, writers: writers, index: index, now: now, admission: admission}
+	return Write{readers: readers, writers: writers, index: index, now: now, entropy: entropy, admission: admission}
 }
 
 // Execute writes body to the note at path.
@@ -54,7 +55,7 @@ func (u Write) replace(
 		return domain.FileStat{}, edit.ErrBodyUnwritable
 	}
 
-	e := NewEdit(u.readers, u.writers, u.index, u.now)
+	e := NewEdit(u.readers, u.writers, u.index, u.now, u.entropy)
 	e.FileStat = stat
 	e.Bound = u.maxBound()
 	ends := func() error { return nil }
@@ -70,7 +71,7 @@ func (u Write) replace(
 			return err
 		}
 		if pos.Start != pos.End || insert != "" {
-			finish, tellErr := u.Drawing.beginChange(ctx, u.now, domain.Edit{
+			finish, tellErr := u.Drawing.beginChange(ctx, u.now, u.entropy, domain.Edit{
 				Path: path,
 				From: markdown.CountUTF16(was, pos.Start),
 				To:   markdown.CountUTF16(was, pos.End),
@@ -116,7 +117,7 @@ func (u Write) overwrite(
 	if markdown.IsFrontmatterStart(body) {
 		return domain.FileStat{}, edit.ErrBodyUnwritable
 	}
-	e := NewEdit(u.readers, u.writers, u.index, u.now)
+	e := NewEdit(u.readers, u.writers, u.index, u.now, u.entropy)
 	e.ShouldOverwrite = true
 	e.Baseline = baseline
 	e.Bound = u.maxBound()

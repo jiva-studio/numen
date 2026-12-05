@@ -2,7 +2,6 @@ package note
 
 import (
 	"context"
-	"crypto/rand"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
@@ -21,6 +20,7 @@ type Edit struct {
 	writers NoteWriter
 	index   edit.IndexUpdater
 	now     machineport.Clock
+	entropy machineport.Entropy
 
 	FileStat        domain.FileStat
 	ShouldOverwrite bool
@@ -30,13 +30,13 @@ type Edit struct {
 
 // NewEdit is what a change to an existing note is made through: the vault it
 // is read and written through, what updates the index for it, and what time
-// it is, because an edit stamps the identifier a note arrived without. What the
+// it is and what entropy to draw from, because an edit stamps the identifier a note arrived without. What the
 // caller believes is on disk, and how much of a file it will hold, are set
 // beside it.
 func NewEdit(
-	readers vaultport.VaultReaders, writers NoteWriter, index edit.IndexUpdater, now machineport.Clock,
+	readers vaultport.VaultReaders, writers NoteWriter, index edit.IndexUpdater, now machineport.Clock, entropy machineport.Entropy,
 ) Edit {
-	return Edit{readers: readers, writers: writers, index: index, now: now}
+	return Edit{readers: readers, writers: writers, index: index, now: now, entropy: entropy}
 }
 
 // Apply makes one change to the note at path and puts it back.
@@ -52,7 +52,7 @@ func (e Edit) shared() edit.Edit {
 		Open:            e.openFiles,
 		Index:           e.index,
 		Clock:           e.now,
-		Entropy:         rand.Reader,
+		Entropy:         e.entropy,
 		FileStat:        e.FileStat,
 		ShouldOverwrite: e.ShouldOverwrite,
 		Bound:           e.Bound,

@@ -50,7 +50,7 @@ func TestRenamingANoteChangedElsewhereAnswersWithAConflict(t *testing.T) {
 	}
 	deps := notecase.MoveDeps{
 		Readers: vaultreader.Readers{}, Writers: staleNoteWriters{VaultWriters: vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}},
-		Now: testsupport.NewClock(),
+		Now: testsupport.NewClock(), Entropy: testsupport.NewEntropy(),
 	}
 	rename := notecase.NewRename(deps, notecase.NewMove(deps), nil)
 	session := openSession{vault: domain.Vault{ID: "v1", Name: "v1", Path: root}}

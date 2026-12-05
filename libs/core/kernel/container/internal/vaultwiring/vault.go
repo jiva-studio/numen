@@ -5,6 +5,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/naming"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/appstate"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/entropy"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultconfig"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
@@ -112,3 +113,6 @@ func GetProblems(problems check.ProblemQueries) *vault.GetProblems {
 	}
 	return vault.NewGetProblems(check.CreateStandard(problems))
 }
+
+// GetEntropy returns the random source every use case assembled here is handed: the random source of the machine.
+func GetEntropy() machineport.Entropy { return entropy.System{} }

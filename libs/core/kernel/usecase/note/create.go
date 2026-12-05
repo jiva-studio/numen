@@ -2,7 +2,6 @@ package note
 
 import (
 	"context"
-	"crypto/rand"
 	pathpkg "path"
 	"slices"
 	"strings"
@@ -26,14 +25,15 @@ type Create struct {
 	names     edit.NameQueries
 	index     edit.IndexUpdater
 	now       machineport.Clock
+	entropy   machineport.Entropy
 	admission vaultport.WriteAdmission
 }
 
 // NewCreate builds the use case that creates notes.
 func NewCreate(
-	writers NoteWriters, names edit.NameQueries, index edit.IndexUpdater, now machineport.Clock, admission vaultport.WriteAdmission,
+	writers NoteWriters, names edit.NameQueries, index edit.IndexUpdater, now machineport.Clock, entropy machineport.Entropy, admission vaultport.WriteAdmission,
 ) Create {
-	return Create{writers: writers, names: names, index: getIndexUpdater(index), now: now, admission: admission}
+	return Create{writers: writers, names: names, index: getIndexUpdater(index), now: now, entropy: entropy, admission: admission}
 }
 
 // NewNote is what to make. Create resolves Named into Links.
@@ -105,7 +105,7 @@ func (u Create) createTitledNote(ctx context.Context, v domain.Vault, in NewNote
 		}
 	}
 
-	identifier, err := ulid.NewGenerator(rand.Reader).NewID(u.now.Now())
+	identifier, err := ulid.NewGenerator(u.entropy).NewID(u.now.Now())
 	if err != nil {
 		return CreateResult{}, err
 	}

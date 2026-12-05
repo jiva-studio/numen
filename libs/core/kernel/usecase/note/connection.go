@@ -32,6 +32,7 @@ type connectionEditor struct {
 	writers   NoteWriter
 	index     edit.IndexUpdater
 	now       machineport.Clock
+	entropy   machineport.Entropy
 	links     noteport.LinkQueries
 	names     edit.NameQueries
 	admission vaultport.WriteAdmission
@@ -43,6 +44,7 @@ type ConnectionDeps struct {
 	Writers   NoteWriter
 	Index     edit.IndexUpdater
 	Now       machineport.Clock
+	Entropy   machineport.Entropy
 	Links     noteport.LinkQueries
 	Names     edit.NameQueries
 	Admission vaultport.WriteAdmission
@@ -50,7 +52,7 @@ type ConnectionDeps struct {
 
 func newConnectionEditor(d ConnectionDeps) connectionEditor {
 	return connectionEditor{
-		readers: d.Readers, writers: d.Writers, index: d.Index, now: d.Now, links: d.Links, names: d.Names,
+		readers: d.Readers, writers: d.Writers, index: d.Index, now: d.Now, entropy: d.Entropy, links: d.Links, names: d.Names,
 		admission: d.Admission,
 	}
 }
@@ -181,7 +183,7 @@ func (e connectionEditor) apply(ctx context.Context, v domain.Vault, changes []n
 		originals[i] = raw
 	}
 
-	edit := NewEdit(e.readers, e.writers, nil, e.now)
+	edit := NewEdit(e.readers, e.writers, nil, e.now, e.entropy)
 	stats := make([]domain.FileStat, 0, len(changes))
 	for i, c := range changes {
 		stat, err := edit.Apply(ctx, v, c.path, c.change)

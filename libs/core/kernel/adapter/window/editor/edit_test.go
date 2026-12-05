@@ -156,7 +156,7 @@ func levelNothing(context.Context, domain.Vault, []string) error { return nil }
 func openEditor(t *testing.T, notes map[string]string) *Services {
 	t.Helper()
 	writing := note.NewWrite(
-		vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, levelNothing, testsupport.NewClock(),
+		vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, levelNothing, testsupport.NewClock(), testsupport.NewEntropy(),
 		nil,
 	)
 	read := note.NewRead(vaultreader.Readers{})
@@ -275,7 +275,7 @@ func TestEditLoad(t *testing.T) {
 	db := wired.openIndex(t)
 
 	writing := note.NewWrite(
-		vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, levelNothing, testsupport.NewClock(),
+		vaultreader.Readers{}, vaultwriter.VaultWriters{Locks: vaultwriter.NewLocks()}, levelNothing, testsupport.NewClock(), testsupport.NewEntropy(),
 		nil,
 	)
 	read := note.NewRead(vaultreader.Readers{})

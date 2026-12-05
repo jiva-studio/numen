@@ -100,7 +100,7 @@ func newRevokeSetup(t *testing.T) *revokeSetup {
 	t.Helper()
 	clock := testsupport.NewClockAt(time.Date(2026, time.November, 23, 12, 0, 0, 0, time.UTC))
 	keys, chains, progress := &memoryKeys{keys: map[string]string{}}, &memoryChain{}, identity.NewProgress()
-	deps := identity.NewDeps(keys, deviceNames{}, clock).WithChains(chains).WithProgress(progress)
+	deps := identity.NewDeps(keys, deviceNames{}, clock, testsupport.GetMachineEntropy()).WithChains(chains).WithProgress(progress)
 	words, err := identity.NewGenerateRecoveryWords(deps).Execute(t.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -136,15 +136,16 @@ func newRevokeSetup(t *testing.T) *revokeSetup {
 		t.Fatal(err)
 	}
 	links := devicelink.NewLinks()
-	if err := devicelink.NewRevokeDevice(devicelink.NewDeps(identity.NewStoredIdentity(deps), deviceNames{}, clock, links)).Execute(t.Context(), phone.Public().Fingerprint().String()); err != nil {
+	revoke := devicelink.NewRevokeDevice(devicelink.NewDeps(identity.NewStoredIdentity(deps), deviceNames{}, clock, testsupport.GetMachineEntropy(), links))
+	if err := revoke.Execute(t.Context(), phone.Public().Fingerprint().String()); err != nil {
 		t.Fatal(err)
 	}
-	account := identity.NewAccount(func() pluginport.KeyStore { return keys }, deviceNames{}, clock, progress, chains)
+	account := identity.NewAccount(func() pluginport.KeyStore { return keys }, deviceNames{}, clock, testsupport.GetMachineEntropy(), progress, chains)
 	fake := newCallers()
 	fake.confined = true
 	fake.granted = []string{manifest.PermissionIdentity, manifest.PermissionIdentityLink}
 	endpoint := &Endpoint{callers: fake.asCallers()}
-	calls := AccountCalls{Chain: devicelink.NewAccountLink(devicelink.NewDeps(identity.NewAccountIdentity(account), deviceNames{}, clock, links))}
+	calls := AccountCalls{Chain: devicelink.NewAccountLink(devicelink.NewDeps(identity.NewAccountIdentity(account), deviceNames{}, clock, testsupport.GetMachineEntropy(), links))}
 	mux := http.NewServeMux()
 	mux.Handle(numenv1connect.NewHostAccountServiceHandler(&accountEndpoint{auth: endpoint, calls: calls}, endpoint.newPermissionOption()))
 	server := httptest.NewServer(mux)

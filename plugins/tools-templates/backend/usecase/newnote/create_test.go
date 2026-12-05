@@ -47,7 +47,7 @@ func newVault(templates map[string]string) *hosttest.Vault {
 }
 
 func newUseCase(vault newnote.Vault, source newnote.Clock) newnote.CreateFromTemplate {
-	return newnote.NewCreateFromTemplate(vault, source, ulid.NewGenerator(rand.Reader), func() mask.Set { return mask.Parse("") })
+	return newnote.NewCreateFromTemplate(vault, source, ulid.NewGenerator(rand.Reader), rand.Reader, func() mask.Set { return mask.Parse("") })
 }
 
 func createNote(t *testing.T, vault *hosttest.Vault, template, folder string) string {
@@ -60,7 +60,7 @@ func createNote(t *testing.T, vault *hosttest.Vault, template, folder string) st
 }
 
 func newListFields(vault newnote.Vault) newnote.ListFields {
-	return newnote.NewListFields(vault, newClock(getToday()), func() mask.Set { return mask.Parse("") })
+	return newnote.NewListFields(vault, newClock(getToday()), rand.Reader, func() mask.Set { return mask.Parse("") })
 }
 
 func suggestName(vault newnote.Vault, template, folder string) string {
@@ -181,7 +181,7 @@ func TestMakeTheNoteFromTheTemplate(t *testing.T) {
 	t.Run("follows the masks setting at each call", func(t *testing.T) {
 		vault := newVault(map[string]string{"Models/Meeting.md": book})
 		masks := mask.Parse("")
-		useCase := newnote.NewCreateFromTemplate(vault, newClock(getToday()), ulid.NewGenerator(rand.Reader), func() mask.Set { return masks })
+		useCase := newnote.NewCreateFromTemplate(vault, newClock(getToday()), ulid.NewGenerator(rand.Reader), rand.Reader, func() mask.Set { return masks })
 		request := getRequest(vault, "Models/Meeting.md", "", nil)
 
 		_, before := useCase.Execute(t.Context(), request)
@@ -724,7 +724,7 @@ func TestMakeNoNoteFromATemplateThatDoesNotRun(t *testing.T) {
 
 func TestListTheFieldsOfTheTemplate(t *testing.T) {
 	list := func(vault *hosttest.Vault, template string) (newnote.FieldsResult, error) {
-		useCase := newnote.NewListFields(vault, newClock(getToday()), func() mask.Set { return mask.Parse("") })
+		useCase := newnote.NewListFields(vault, newClock(getToday()), rand.Reader, func() mask.Set { return mask.Parse("") })
 		return useCase.Execute(t.Context(), newnote.FieldsRequest{Template: template, Folder: "work"})
 	}
 
@@ -764,7 +764,7 @@ func TestListTheFieldsOfTheTemplate(t *testing.T) {
 func TestRefuseATemplateThatChangedSinceItWasListed(t *testing.T) {
 	const asking = "{{ prompt \"Client\" }}\n"
 	list := func(vault *hosttest.Vault) newnote.FieldsResult {
-		useCase := newnote.NewListFields(vault, newClock(getToday()), func() mask.Set { return mask.Parse("") })
+		useCase := newnote.NewListFields(vault, newClock(getToday()), rand.Reader, func() mask.Set { return mask.Parse("") })
 		found, err := useCase.Execute(t.Context(), newnote.FieldsRequest{Template: "Templates/Visit.md", Folder: "work"})
 		if err != nil {
 			t.Fatal(err)

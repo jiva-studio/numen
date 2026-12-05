@@ -30,6 +30,7 @@ type Move struct {
 	sources sourceport.SourceRepository
 	index   edit.IndexUpdater
 	now     machineport.Clock
+	entropy machineport.Entropy
 	drawing TellMove
 	sync    naming.SyncSetting
 }
@@ -45,6 +46,7 @@ type MoveDeps struct {
 	Sources sourceport.SourceRepository
 	Index   edit.IndexUpdater
 	Now     machineport.Clock
+	Entropy machineport.Entropy
 	Drawing TellMove
 	Sync    naming.SyncSetting
 }
@@ -52,7 +54,7 @@ type MoveDeps struct {
 func NewMove(d MoveDeps) Move {
 	return Move{
 		readers: d.Readers, writers: d.Writers, links: d.Links,
-		names: d.Names, sources: d.Sources, index: getIndexUpdater(d.Index), now: d.Now,
+		names: d.Names, sources: d.Sources, index: getIndexUpdater(d.Index), now: d.Now, entropy: d.Entropy,
 		drawing: getTellMove(d.Drawing), sync: d.Sync,
 	}
 }
