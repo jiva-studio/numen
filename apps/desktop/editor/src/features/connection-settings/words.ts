@@ -2,6 +2,8 @@ import { PLUGIN_WORDS } from '@numen/plugin-manager'
 
 /** The words of the page of connections and of the rows of connections on the page of a plugin. */
 export const WORDS = {
+  selectCustom: 'Use custom value',
+  selectEmpty: 'No choices',
   settings: PLUGIN_WORDS.settings,
   connections: PLUGIN_WORDS.connections,
   moreActions: 'More actions',
@@ -39,6 +41,7 @@ export const WORDS = {
   searchConnectionTypes: 'Search types',
   connectionSave: 'Save',
   connectionCancel: 'Cancel',
+  connectionClose: 'Close',
   connectionFieldSelect: 'Choose',
   connectionRequired: 'Required.',
   /** The rows of connections on the page of a plugin. */

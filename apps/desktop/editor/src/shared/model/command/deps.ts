@@ -8,7 +8,10 @@ import type { CommandInvocation, RunSupport } from './invocation'
 import type { Notes } from './notes'
 import type { CommandRegistry } from './registry'
 
-/** The settings asked for: the page of a plugin, and a setting of it marked. */
+/**
+ * The settings asked for: the page of a plugin, or the page `identity` ("Identity and licenses"), and a
+ * setting of it marked.
+ */
 export interface SettingsRequest {
   readonly pluginId?: string | undefined
   readonly setting?: string | undefined

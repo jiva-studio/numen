@@ -11,7 +11,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/bridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/transport"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/pageserve"
 )
 
 // ServeRoute forwards a GET or HEAD request on the plugin route to the backend of the plugin it
@@ -43,7 +43,7 @@ func (p *Proxy) ServeRoute(w http.ResponseWriter, r *http.Request) {
 	lease := &bridge.Lease{Host: p.activator, PluginID: id, Token: endpoint.Token, Holder: holder}
 	defer p.releasePlugin(lease)
 
-	target := url.URL{Path: wire.PluginRoute + rest, RawQuery: r.URL.RawQuery}
+	target := url.URL{Path: pageserve.PluginRoute + rest, RawQuery: r.URL.RawQuery}
 	out, err := http.NewRequestWithContext(r.Context(), r.Method, transport.GetBaseURL(endpoint)+target.RequestURI(), nil)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -69,7 +69,7 @@ func (p *Proxy) ServeRoute(w http.ResponseWriter, r *http.Request) {
 }
 
 func parseRoute(urlPath string) (id, rest string, ok bool) {
-	tail, found := strings.CutPrefix(urlPath, wire.PluginRoute)
+	tail, found := strings.CutPrefix(urlPath, pageserve.PluginRoute)
 	if !found {
 		return "", "", false
 	}

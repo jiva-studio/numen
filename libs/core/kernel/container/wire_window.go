@@ -70,7 +70,7 @@ func (c Config) openWindow(
 	runs := searchwiring.NewSearchRuns(plugins.Tasks, launch.Generations, query, getPluginNames(exec.Runtime.Resolver), exec.Runtime.Manifests, vaultDeps.Clock)
 	windowwiring.MountSearch(opened, session, search, install.Endpoints.Lender, vaultDeps.Clock, runs)
 	mountServices(opened, install, exec, settingsDeps, vaultDeps, editor.GetFrameDialog(startup.Frame))
-	mountIdentity(opened, install, vaultDeps, res, editor.GetFrameDialog(startup.Frame))
+	mountIdentity(opened, install, exec, vaultDeps, res, editor.GetFrameDialog(startup.Frame))
 	mountKeyFile(opened, res)
 	mountLogs(opened, getLogEntries(res), install, settingsDeps, vaultDeps)
 	opened.Start(ctx, startup.Vault, launch.Server, launch.Start, startup.Out)
@@ -111,7 +111,6 @@ func openWindowPlugins(
 		Triggers:  getTriggerSource(install, exec, settingsDeps, vaultDeps, db.FrontmatterChanges()),
 		StartFeed: getFeedStart(exec, settingsDeps, vaultDeps, db), Kinds: newTabKinds(exec, settingsDeps, vaultDeps, db),
 		Files:           filebridge.NewProvider(exec.Runtime.Activator, exec.Runtime.Resolver),
-		CanServe:        exec.Runtime.Resolver.CanServe,
 		RemoteVaults:    vaultbridge.NewProvider(exec.Runtime.Activator, exec.Runtime.Resolver),
 		NewVaultsFolder: settingsadapter.NewNewVaultsFolderReader(func() (settingsadapter.File, error) { return settingswiring.CreateSettings(settingsDeps) }, settingsDeps.HandleError),
 		ReaderTypes:     exec.Runtime.Manifests,

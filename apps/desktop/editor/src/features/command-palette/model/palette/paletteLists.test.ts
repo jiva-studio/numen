@@ -449,6 +449,43 @@ describe('a command that asks for a vault', () => {
     expect(commands.view.groups.value[0]?.items[1]?.detail).toBe('/vaults/Heat')
   })
 
+  it('draws the emoji a vault name starts with as its icon, and lists the rest of the name', async () => {
+    const boxes = vault('boxes', '📦 Hare Krishna 2')
+    const { commands } = createPalette({}, [], {}, installation(boxes, vault('heat', 'Heat')))
+    commands.palette.startCommand('app:vault.open', front())
+    await settle()
+
+    expect(commands.view.groups.value[0]?.items.map((item) => item.title)).toStrictEqual([
+      'Hare Krishna 2',
+      'Heat',
+    ])
+    expect(commands.view.findItemEmoji('boxes')).toBe('📦')
+    expect(commands.view.findItemEmoji('heat')).toBe('')
+  })
+
+  it('finds a vault by its whole name, the emoji included', async () => {
+    const { commands } = createPalette(
+      {},
+      [],
+      {},
+      installation(vault('boxes', '📦 Hare Krishna 2')),
+    )
+    commands.palette.startCommand('app:vault.open', front())
+    await settle()
+
+    await commands.palette.setTyped('📦')
+
+    expect(commands.view.groups.value[0]?.items.map((item) => item.id)).toStrictEqual(['boxes'])
+  })
+
+  it('draws no emoji outside the step that asks for a vault', async () => {
+    const { commands } = createPalette({}, [], {}, installation(vault('boxes', '📦 Boxes')))
+    commands.palette.startCommand('app:trash.empty', front())
+    await settle()
+
+    expect(commands.view.findItemEmoji('boxes')).toBe('')
+  })
+
   it('marks the vault another plugin manages as read only', async () => {
     const shared = { ...vault('food', 'Food'), isReadOnly: true }
     const { commands } = createPalette({}, [], {}, installation(shared))

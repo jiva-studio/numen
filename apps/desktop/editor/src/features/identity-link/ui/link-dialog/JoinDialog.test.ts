@@ -1,4 +1,4 @@
-/** The dialog of a new device: the camera, the pasted link without one, and the account. */
+/** The dialog of a new device: the camera, the pasted link on request, and the account. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createIdentityStore, type LinkInfo } from '@/entities/identity'
@@ -30,11 +30,13 @@ afterEach(() => {
 
 const ok = <T>(value: T) => Promise.resolve({ ok: true as const, value })
 
+const NO_CAMERA = () => Promise.reject(new DOMException('none', 'NotFoundError'))
+const STARTING_CAMERA = () => new Promise<MediaStream>(() => undefined)
+
 const mountDialog = async (
   link: LinkInfo,
   overrides: Partial<IdentityCalls> = {},
-  hasCamera = false,
-  camera: () => Promise<MediaStream> = () => new Promise<MediaStream>(() => undefined),
+  camera: () => Promise<MediaStream> = NO_CAMERA,
 ) => {
   const client = createIdentityClient({
     startLink: () => ok(link),
@@ -43,7 +45,7 @@ const mountDialog = async (
   })
   const store = createIdentityStore(wrapIdentityClient(client), vi.fn())
   wrapper = mount(JoinHarness, {
-    props: { calls: store.devices.link, findCamera: () => Promise.resolve(hasCamera), camera },
+    props: { calls: store.devices.link, camera },
     attachTo: document.body,
   })
   await flushPromises()
@@ -52,24 +54,49 @@ const mountDialog = async (
 
 const mountWithLink = async (link: LinkInfo, overrides: Partial<IdentityCalls> = {}) => {
   const dialog = await mountDialog(link, overrides)
+  await click(findButton(/^Paste link$/))
   await enterText(textInputs()[0] as HTMLInputElement, 'numen://link?v=1')
   await click(findButton(/^Use link$/))
   return dialog
 }
 
 describe('the dialog that joins an identity', () => {
-  it('has a short title and asks for the camera first', async () => {
+  it('has a short title and says in the frame of the camera that the machine has none instead of showing the field', async () => {
+    vi.useFakeTimers()
     await mountDialog(createLinkInfo({ role: 'joiner' }))
+    await vi.advanceTimersByTimeAsync(3100)
     expect(getScreen().get('h2').text()).toBe('Use existing')
+    expect(getScreen().get('[role="alert"]').text()).toBe('No camera found.')
+    expect(getScreen().text()).toContain('Scan the code shown on your other device.')
+    expect(getScreen().find('input').exists()).toBe(false)
+    expect(findButtons(/^Use link$/)).toHaveLength(0)
+  })
+
+  it('has only the close button of the head while it scans, and no Cancel', async () => {
+    await mountDialog(createLinkInfo({ role: 'joiner' }), {}, STARTING_CAMERA)
+    expect(findButtons(/^Paste link$/)).toHaveLength(1)
+    expect(findButtons(/^Close$/)).toHaveLength(1)
+    expect(findButtons(/^Cancel$/)).toHaveLength(0)
+    await click(findButton(/^Paste link$/))
+    expect(findButtons(/^Use link$/)).toHaveLength(1)
+    expect(findButtons(/^Close$/)).toHaveLength(1)
+    expect(findButtons(/^Cancel$/)).toHaveLength(0)
+  })
+
+  it('shows the field only after the person chooses to paste where the machine has no camera', async () => {
+    vi.useFakeTimers()
+    await mountDialog(createLinkInfo({ role: 'joiner' }))
+    await vi.advanceTimersByTimeAsync(3100)
+    await click(findButton(/^Paste link$/))
     expect(getScreen().text()).toContain('Paste the link shown on your other device.')
-    expect(getScreen().text()).not.toContain('Scan the code')
+    expect(getScreen().text()).not.toContain('No camera found.')
     expect(getScreen().find('label').exists()).toBe(false)
     expect(getScreen().get('input').attributes('aria-label')).toBe('Link from the other device')
   })
 
   it('offers the field only after the person chooses to paste where the machine has a camera', async () => {
     const startLink = vi.fn(() => ok(createLinkInfo({ phase: 'waitingForAccept', mode: 'scan' })))
-    await mountDialog(createLinkInfo({ role: 'joiner' }), { startLink }, true)
+    await mountDialog(createLinkInfo({ role: 'joiner' }), { startLink }, STARTING_CAMERA)
     expect(getScreen().find('input').exists()).toBe(false)
     expect(findButtons(/^Use link$/)).toHaveLength(0)
 
@@ -82,41 +109,31 @@ describe('the dialog that joins an identity', () => {
   })
 
   it('shows the camera and says where to point it', async () => {
-    await mountDialog(createLinkInfo({ role: 'joiner' }), {}, true)
+    await mountDialog(createLinkInfo({ role: 'joiner' }), {}, STARTING_CAMERA)
     expect(getScreen().find('video').exists()).toBe(true)
     expect(getScreen().text()).toContain('Scan the code shown on your other device.')
   })
 
-  it('says that the camera is checked while the check runs', async () => {
-    const client = createIdentityClient({})
-    const store = createIdentityStore(wrapIdentityClient(client), vi.fn())
-    wrapper = mount(JoinHarness, {
-      props: { calls: store.devices.link, findCamera: () => new Promise<boolean>(() => undefined) },
-      attachTo: document.body,
-    })
-    await flushPromises()
-    expect(getScreen().find('video').exists()).toBe(false)
-    expect(getScreen().get('[role="status"]').text()).toContain('Checking the camera')
+  it('shows a spinner in the frame of the camera while it starts and no field', async () => {
+    vi.useFakeTimers()
+    await mountDialog(createLinkInfo({ role: 'joiner' }), {}, STARTING_CAMERA)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(getScreen().get('[role="status"]').attributes('aria-label')).toBe('Starting the camera')
+    expect(textInputs()).toHaveLength(0)
+    expect(findButtons(/^Paste link$/)).toHaveLength(1)
   })
 
-  it('shows the field to paste the link when the machine never answers the check of the camera', async () => {
+  it('opens the camera that shows up on a later try', async () => {
     vi.useFakeTimers()
-    try {
-      const client = createIdentityClient({})
-      const store = createIdentityStore(wrapIdentityClient(client), vi.fn())
-      wrapper = mount(JoinHarness, {
-        props: {
-          calls: store.devices.link,
-          findCamera: () => new Promise<boolean>(() => undefined),
-        },
-        attachTo: document.body,
-      })
-      await vi.advanceTimersByTimeAsync(2500)
-      expect(textInputs()).toHaveLength(1)
-      expect(getScreen().find('video').exists()).toBe(false)
-    } finally {
-      vi.useRealTimers()
-    }
+    const eye = createFakeCamera()
+    eye.camera
+      .mockRejectedValueOnce(new DOMException('none', 'NotFoundError'))
+      .mockRejectedValueOnce(new DOMException('none', 'NotFoundError'))
+    await mountDialog(createLinkInfo({ role: 'joiner' }), {}, eye.camera)
+    await vi.advanceTimersByTimeAsync(3100)
+    expect(getScreen().find('[role="alert"]').exists()).toBe(false)
+    expect(getScreen().find('video').exists()).toBe(true)
+    expect(eye.camera).toHaveBeenCalledTimes(3)
   })
 
   it('scans again from a button after a code that is not a link', async () => {
@@ -129,11 +146,7 @@ describe('the dialog that joins an identity', () => {
     const client = createIdentityClient({ startLink })
     const store = createIdentityStore(wrapIdentityClient(client), vi.fn())
     wrapper = mount(JoinHarness, {
-      props: {
-        calls: store.devices.link,
-        findCamera: () => Promise.resolve(true),
-        camera: eye.camera,
-      },
+      props: { calls: store.devices.link, camera: eye.camera },
       attachTo: document.body,
     })
     await flushPromises()
@@ -153,14 +166,14 @@ describe('the dialog that joins an identity', () => {
     expect(startLink).toHaveBeenLastCalledWith('joiner', 'scan', 'numen://link?v=1')
   })
 
-  it('shows the field and the paste hint when the camera is not allowed', async () => {
-    await mountDialog(createLinkInfo({ role: 'joiner' }), {}, true, () =>
+  it('says that the camera is not allowed and keeps the scan without the field', async () => {
+    await mountDialog(createLinkInfo({ role: 'joiner' }), {}, () =>
       Promise.reject(new DOMException('no', 'NotAllowedError')),
     )
-    expect(getScreen().find('video').exists()).toBe(false)
-    expect(getScreen().text()).toContain('Paste the link shown on your other device.')
-    expect(getScreen().text()).not.toContain('not allowed')
-    expect(textInputs()).toHaveLength(1)
+    expect(getScreen().get('[role="alert"]').text()).toBe('The camera is not allowed.')
+    expect(getScreen().text()).toContain('Scan the code shown on your other device.')
+    expect(textInputs()).toHaveLength(0)
+    expect(findButtons(/^Paste link$/)).toHaveLength(1)
   })
   it('starts as the scanner with the link pasted', async () => {
     const startLink = vi.fn(() => ok(createLinkInfo({ phase: 'waitingForAccept', mode: 'scan' })))
@@ -187,6 +200,7 @@ describe('the dialog that joins an identity', () => {
         error: { error: 'linkTextInvalid' as const, message: 'x' },
       })
     await mountDialog(createLinkInfo(), { startLink })
+    await click(findButton(/^Paste link$/))
     await enterText(textInputs()[0] as HTMLInputElement, 'nonsense')
     await click(findButton(/^Use link$/))
     expect(getScreen().get('[role="alert"]').text()).toBe('This text is not the link of a QR code.')

@@ -16,7 +16,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	sourcedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/source"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/convert"
 )
 
 // searchEndpoint answers HostSearchService for the plugins that call the host.
@@ -134,7 +134,7 @@ func (e *searchTextEndpoint) GetIndexStats(
 	if err != nil || code != 0 {
 		return connect.NewResponse(&v1.GetIndexStatsResponse{Error: code}), err
 	}
-	return connect.NewResponse(wire.ConvertIndexStatsToWire(stats)), nil
+	return connect.NewResponse(convert.ConvertIndexStatsToWire(stats)), nil
 }
 
 func (e *searchEndpoint) EmbedTexts(

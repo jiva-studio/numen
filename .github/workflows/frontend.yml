@@ -97,6 +97,7 @@ jobs:
           npm test --prefix libs/plugin/loader
           npm test --prefix libs/plugin/manager
           npm run test:unit --prefix apps/desktop/editor -- --coverage
+          npm run test:browser --prefix apps/desktop/editor
           npm run test:stories --prefix apps/desktop/editor
           npm run test:unit --prefix apps/desktop/flashcards -- --coverage
 

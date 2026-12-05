@@ -52,3 +52,11 @@ func openAccount(res *Resources) *identity.Account {
 func openAccountLink(res *Resources, account *identity.Account) *devicelink.AccountLink {
 	return devicelink.NewAccountLink(devicelink.NewDeps(identity.NewAccountIdentity(account), licensingadapter.NewAdapter(nil), GetClock(res), vaultwiring.GetEntropy(), res.links))
 }
+
+func openWindowIdentityUseCases(install pluginInstall, exec *PluginExecution, vaultDeps vaultwiring.Parts, res *Resources, dialog editor.PathDialog) *windowidentity.UseCases {
+	use := openIdentityUseCases(install, vaultDeps, res, dialog)
+	if use != nil {
+		use.Identity.Delete = use.Identity.Delete.WithCleanup(identity.NewRemoveAbsentFiles(exec.Runtime.Listing, vaultDeps.AbsentFiles).Execute)
+	}
+	return use
+}

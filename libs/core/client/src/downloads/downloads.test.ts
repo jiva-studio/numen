@@ -2,7 +2,9 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import { describe, expect, it } from 'vitest'
 import { create } from '@bufbuild/protobuf'
 import { GetDownloadProgressResponseSchema } from '@numen/protocol'
-import { createDownloadClient } from './downloads'
+import { createFileRpc } from '../clients'
+import { createCoreTransport } from '../testing/router'
+import { createDownloadClient, getUnmetRequirement, UNMET_REQUIREMENT_HEADER } from './downloads'
 
 describe('getDownloadProgress', () => {
   it('returns the bytes done and the size of the file for the requested path', async () => {
@@ -11,7 +13,11 @@ describe('getDownloadProgress', () => {
       getDownloadProgress: (request) => {
         asked.push(request.path ?? '')
         return Promise.resolve(
-          create(GetDownloadProgressResponseSchema, { isKnown: true, bytesDone: 3n, bytesTotal: 9n }),
+          create(GetDownloadProgressResponseSchema, {
+            isKnown: true,
+            bytesDone: 3n,
+            bytesTotal: 9n,
+          }),
         )
       },
     })
@@ -40,11 +46,52 @@ describe('getDownloadProgress', () => {
 
   it('returns the message of a failed call', async () => {
     const client = createDownloadClient({
-      getDownloadProgress: () => Promise.reject(new ConnectError('No vault is open', Code.FailedPrecondition)),
+      getDownloadProgress: () =>
+        Promise.reject(new ConnectError('No vault is open', Code.FailedPrecondition)),
     })
 
     const result = await client.getDownloadProgress('a.pdf')
 
     expect(result).toStrictEqual({ ok: false, error: 'No vault is open' })
+  })
+})
+
+describe('getUnmetRequirement', () => {
+  it('names the condition the core says the file provider requires', () => {
+    const failure = new ConnectError(
+      'plugin md.numen.tools.sync is not started: it requires identity',
+      Code.FailedPrecondition,
+      new Headers({ [UNMET_REQUIREMENT_HEADER]: 'identity' }),
+    )
+
+    expect(getUnmetRequirement(failure)).toBe('identity')
+  })
+
+  it('names nothing for a failure that carries no requirement', () => {
+    expect(getUnmetRequirement(new ConnectError('refused', Code.FailedPrecondition))).toBe('')
+    expect(getUnmetRequirement(new Error('offline'))).toBe('')
+    expect(getUnmetRequirement(undefined)).toBe('')
+  })
+})
+
+describe('the unmet requirement of a failed download', () => {
+  it('reaches the caller through the client of the file service', async () => {
+    const files = createFileRpc(
+      createCoreTransport({
+        files: {
+          fetchFile: () => {
+            throw new ConnectError(
+              'plugin md.numen.tools.sync is not started: it requires identity',
+              Code.FailedPrecondition,
+              new Headers({ [UNMET_REQUIREMENT_HEADER]: 'identity' }),
+            )
+          },
+        },
+      }),
+    )
+
+    const failure = await files.fetchFile({ path: 'a.pdf' }).catch((error: unknown) => error)
+
+    expect(getUnmetRequirement(failure)).toBe('identity')
   })
 })

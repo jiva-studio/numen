@@ -4,7 +4,8 @@ import { escapeRegExp, getPluginNamePattern, getPluginRowPattern, getPluginSwitc
 
 /** The pages of the window: Appearance holds how it looks, System the rest. */
 export type WindowPage = 'System' | 'Appearance'
-const BACK = /^Back$/
+/** The first crumb of the path, Settings, opens the list of the pages. */
+const HOME_CRUMB = /^Settings$/
 const ALARM = 'button.plugins-list__alarm'
 /** The buttons outside the path of the toolbar: a segment of the path carries the name of a page or a category. */
 const OUTSIDE_PATH = 'button:not(nav *)'
@@ -26,7 +27,7 @@ export class SettingsPage {
   }
 
   getBackButton(): Locator {
-    return this.getPanel().getByRole('button', { name: BACK })
+    return this.getPanel().getByRole('navigation', { name: 'Path', exact: true }).getByRole('button', { name: HOME_CRUMB })
   }
 
   /** The panel on the page of the plugin, or on the page of the window when no plugin is named; the tab is open already. */
@@ -38,7 +39,7 @@ export class SettingsPage {
     if (await current.filter({ hasText: entry }).isVisible()) return panel
     const button = this.getPageButton(panel, entry).first()
     // A page of one plugin hides the list of the pages: the way to another is back to the list.
-    if (!(await button.isVisible())) await panel.getByRole('button', { name: BACK }).click()
+    if (!(await button.isVisible())) await this.getBackButton().click()
     await button.click()
     return panel
   }

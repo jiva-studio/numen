@@ -79,6 +79,7 @@ provide(
     getStripEdge: (pane: NodeId) => getStripEdge(topPanes.value, props.windowEdge, pane),
     focus: workspace.value.focus,
     minimum: props.minimum,
+    handleLabel: props.handleLabel,
     choose: onChooseTab,
     close: onCloseTab,
     startTabPress: press,

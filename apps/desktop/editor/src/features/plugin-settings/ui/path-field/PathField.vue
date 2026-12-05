@@ -7,6 +7,7 @@
 import { computed } from 'vue'
 import { Trash2 } from '@lucide/vue'
 import { Button, Tooltip, useTooltip } from '@numen/ui'
+import { formatPathLabel, getChooseButtonLabel, parsePaths } from '../../lib/pathField'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 const props = defineProps<{
@@ -41,29 +42,6 @@ function onChoose() {
 
 function onClear(targetPath?: string) {
   emit('clear', targetPath)
-}
-
-/* -------------------------------- Helpers --------------------------------- */
-function parsePaths(rawPaths: string): string[] {
-  return rawPaths
-    .split('\n')
-    .map((one) => one.trim())
-    .filter((one) => one !== '')
-}
-
-function getChooseButtonLabel(
-  isMulti: boolean | undefined,
-  words: { readonly pathChoose: string; readonly pathAdd?: string },
-): string {
-  if (isMulti) {
-    return words.pathAdd ?? words.pathChoose
-  }
-  return words.pathChoose
-}
-
-function formatPathLabel(rawPath: string): string {
-  const parts = rawPath.split(/[\\/]/).filter((one) => one !== '')
-  return parts.length > 2 ? `…/${parts.slice(-2).join('/')}` : rawPath
 }
 </script>
 

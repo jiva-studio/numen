@@ -12,7 +12,7 @@ import (
 	"syscall"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
-	"github.com/jiva-studio/numen/plugins/agents-acp/backend/acp"
+	"github.com/jiva-studio/numen/plugins/agents-acp/backend/ports"
 )
 
 const (
@@ -24,8 +24,6 @@ const (
 
 // Launcher starts agent programs as child processes.
 type Launcher struct{}
-
-var _ acp.Launcher = Launcher{}
 
 // Child is an agent program started for one session, with a folder of its own as its working
 // directory.
@@ -41,7 +39,7 @@ type Child struct {
 
 // Launch starts the command in a new folder, in a process group of its own, and ends the process
 // with ctx.
-func (Launcher) Launch(ctx context.Context, program string, command []string) (acp.Process, error) {
+func (Launcher) Launch(ctx context.Context, program string, command []string) (ports.Process, error) {
 	if len(command) == 0 {
 		return nil, fmt.Errorf("no command starts %s", program)
 	}

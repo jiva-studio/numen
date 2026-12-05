@@ -25,13 +25,20 @@ interface PaletteNote {
   readonly properties?: JsonObject
 }
 
+/** What the palette has read besides the target: its note, and the flags plugins set on its vault. */
+interface PaletteRead {
+  readonly note?: PaletteNote
+  readonly vaultFlags?: JsonObject | undefined
+}
+
 /** The when values of the palette over what is in front. */
 export function getPaletteValues(
   target: PaletteInFront,
   contentTypes: Readonly<Record<string, string>>,
   config: WhenSettings = {},
-  note: PaletteNote = {},
+  read: PaletteRead = {},
 ): WhenValues {
+  const { note = {}, vaultFlags } = read
   const path = target.path || target.file
   const inFront =
     target.isReady && path !== ''
@@ -42,6 +49,7 @@ export function getPaletteValues(
       'window.isVaultOpen': target.vault.id !== '',
       'window.isVaultReady': target.isReady,
       'window.isTabOpen': target.tab !== '',
+      ...(vaultFlags === undefined ? {} : { 'vault.flags': vaultFlags }),
     },
     target: inFront,
     note,

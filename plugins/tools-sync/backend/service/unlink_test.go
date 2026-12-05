@@ -150,3 +150,17 @@ func receiveFood(t *testing.T, owner, reader *synctest.Computer) domain.VaultID 
 	}
 	return accepted.VaultID
 }
+
+func TestStopSyncingVault_ListsNoFileTheVaultDoesNotHold(t *testing.T) {
+	w := synctest.NewPhoneWorld(t)
+	w.WriteGuide(t, "Books/Guide.pdf")
+	backend := service.NewBackend(w.Phone.SyncDeps())
+
+	if _, err := backend.Vaults.StopSyncingVault(t.Context(), api.StopSyncingVaultRequest{VaultID: synctest.PhoneVault}); err != nil {
+		t.Fatal(err)
+	}
+
+	if files := w.Phone.ListAbsent(t, synctest.PhoneVault); len(files) != 0 {
+		t.Errorf("the vault lists %+v after the sync stopped, want nothing: no sync can fetch it", files)
+	}
+}

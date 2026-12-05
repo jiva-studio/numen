@@ -59,6 +59,7 @@ function onDelete(): void {
 <template>
   <Dialog
     is-form
+    :close-label="words.connectionClose"
     :label="form.isEditing ? words.connectionEdit : words.connectionAdd"
     @submit="form.actions.submit"
     @cancel="emit('close')"
@@ -68,6 +69,7 @@ function onDelete(): void {
       <Select
         :model-value="form.state.typeId"
         :choices="typeChoices"
+        :empty-text="words.selectEmpty"
         :name="words.connectionType"
         :search-name="words.searchConnectionTypes"
         :is-disabled="form.isEditing"

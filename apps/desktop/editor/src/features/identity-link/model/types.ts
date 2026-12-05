@@ -44,4 +44,4 @@ interface LinkExtra {
 }
 
 /** What the scan form of the dialog of a new device shows. */
-type ScanPhase = 'checking' | 'camera' | 'paste'
+type ScanPhase = 'camera' | 'paste'
