@@ -339,11 +339,6 @@ export default [
     },
   },
   {
-    files: ['**/fixtures/**/*.vue'],
-    plugins: { numen },
-    rules: { 'numen/no-literal-text': 'off' },
-  },
-  {
     files: ['**/*.test.ts'],
     plugins: { numen },
     rules: {
