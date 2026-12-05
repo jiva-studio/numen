@@ -3,6 +3,7 @@
  * the response to the latest query is used.
  */
 import { getCurrentScope, onScopeDispose } from 'vue'
+import { wait } from '@/shared/api/wait'
 import { createRequestGuard, type RequestGuard, type InFlightRequest } from '@numen/ui'
 
 /** The delay after a keystroke before the search runs. */
@@ -10,8 +11,6 @@ const SEARCH_DEBOUNCE_MS = 120
 
 /** Resolves after the given milliseconds. */
 export type Wait = (ms: number) => Promise<void>
-
-const sleep: Wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 export interface DebouncedSearchOptions {
   wait?: Wait
@@ -29,7 +28,7 @@ export interface DebouncedSearchSteps {
 }
 
 export function useDebouncedSearch(options: DebouncedSearchOptions = {}) {
-  const wait = options.wait ?? sleep
+  const wait = options.wait ?? wait
   const guard = options.guard ?? createRequestGuard()
 
   // Stryker disable next-line ConditionalExpression: guards onScopeDispose when called outside an active effectScope

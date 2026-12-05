@@ -4,8 +4,6 @@ import type { WindowClients } from '@/shared/api/clients'
 
 type SettingsService = WindowClients['settingsService']
 
-const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
-
 const isLayoutEntry = (value: unknown): boolean =>
   typeof value === 'object' &&
   value !== null &&
@@ -43,7 +41,7 @@ async function readSlotLayouts(
 function createSettingsFollower(
   settings: SettingsService,
   refresh: () => Promise<void>,
-  wait: (ms: number) => Promise<void> = sleep,
+  wait?: (ms: number) => Promise<void>,
 ) {
   const abortController = new AbortController()
   let isOpen = true

@@ -1,3 +1,4 @@
+import { wait } from '../wait'
 import { CONNECTION_LOST_MESSAGE, RETRY_DELAY_MS } from './streamRetry'
 
 export interface StreamDeps {
@@ -5,7 +6,8 @@ export interface StreamDeps {
   isOpen(): boolean
   /** Reports the lost connection, until the stream resumes. */
   setLost(message: string): void
-  wait(ms: number): Promise<void>
+  /** How the reader waits before it takes the stream up again; the clock of `wait` where none is given. */
+  wait?: ((ms: number) => Promise<void>) | undefined
   /** Releases what the reader of a stream holds when the stream ends. */
   reset?(): void
 }
@@ -50,7 +52,7 @@ export function createStreamReader(deps: StreamDeps) {
         await readStream(stream, deliver, () => deps.isOpen()).catch(reportLoss)
         if (!deps.isOpen()) return
         deps.reset?.()
-        await deps.wait(retryDelayMs)
+        await (deps.wait ?? wait)(retryDelayMs)
       }
     } finally {
       disconnected.delete(subscription)

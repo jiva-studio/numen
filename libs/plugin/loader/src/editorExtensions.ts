@@ -3,6 +3,7 @@
  * were registered and tells the editor which are on; an extension that failed stays off until the
  * window restarts. Disposing a registration removes its extension.
  */
+import { createEmitter } from '@numen/core-client'
 import type { EditorExtensionEntry, EditorExtensionRegistry } from '@numen/plugin-sdk'
 export interface EditorExtensionRegistryDeps {
   readonly reportError?: (pluginId: string, error: unknown) => void
@@ -15,15 +16,12 @@ export function createEditorExtensionRegistry(
 ): EditorExtensionRegistry {
   const held: EditorExtensionEntry[] = []
   const failed = new Set<string>()
-  const handlers = new Set<(entries: readonly EditorExtensionEntry[]) => void>()
+  const changes = createEmitter<readonly EditorExtensionEntry[]>()
 
   const get = (): readonly EditorExtensionEntry[] =>
     held.filter((one) => !failed.has(getKey(one.pluginId, one.id)))
 
-  const notify = (): void => {
-    const entries = get()
-    for (const handler of [...handlers]) handler(entries)
-  }
+  const notify = (): void => changes.emit(get())
 
   return {
     get,
@@ -52,8 +50,7 @@ export function createEditorExtensionRegistry(
       }
     },
     onChange: (handler) => {
-      handlers.add(handler)
-      return { dispose: () => handlers.delete(handler) }
+      return { dispose: changes.subscribe(handler) }
     },
     fail: (entry, error) => {
       if (!held.includes(entry)) return

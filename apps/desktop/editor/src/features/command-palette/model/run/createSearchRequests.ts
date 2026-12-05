@@ -1,4 +1,4 @@
-import { createEmitter } from '@/shared/lib/emitter'
+import { createEmitter } from '@/shared/api/emitter'
 import type { createPaletteSwitch } from './createPaletteSwitch'
 
 /**

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createEmitter } from '@/shared/lib/emitter'
+import { createEmitter } from '@/shared/api/emitter'
 import type { PathRename } from '@/shared/lib/paths'
 import { createVaultChangeHandlers, type VaultChangeDeps } from './createVaultChangeHandlers'
 

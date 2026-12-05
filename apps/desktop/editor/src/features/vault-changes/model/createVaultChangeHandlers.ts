@@ -1,7 +1,7 @@
 import { formatError } from '@/shared/api/errors'
 import type { VaultChangeEvent } from '@numen/plugin-loader'
 import { runInBackground, win } from '@numen/ui'
-import type { Emitter } from '@/shared/lib/emitter'
+import type { Emitter } from '@/shared/api/emitter'
 import type { MessageWriter } from '@/shared/model/notices/messages'
 import type { PathRename } from '@/shared/lib/paths'
 

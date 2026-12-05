@@ -107,7 +107,7 @@ function createThemeWatcher(deps: {
   applyAppearance: () => Promise<void>
   loadAppearance: () => Promise<void>
   state: ReturnType<typeof initAppearanceState>
-  wait: (ms: number) => Promise<void>
+  wait: ((ms: number) => Promise<void>) | undefined
 }) {
   let open = true
   const abortController = new AbortController()
@@ -154,7 +154,7 @@ function initAppearanceState() {
 }
 
 export function createWindowAppearance(deps: WindowAppearanceDeps) {
-  const { core, createStreamReader, words, write, output, wait = sleep } = deps
+  const { core, createStreamReader, words, write, output, wait } = deps
   const state = initAppearanceState()
   const { files, applyTheme } = createThemeApplier(deps, state.applied)
 
@@ -225,4 +225,3 @@ export function createWindowAppearance(deps: WindowAppearanceDeps) {
 /** The appearance of one window: its state, its preview, and how it is read and applied. */
 export type WindowAppearance = ReturnType<typeof createWindowAppearance>
 
-const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
