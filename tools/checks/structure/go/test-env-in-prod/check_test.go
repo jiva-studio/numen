@@ -57,6 +57,7 @@ func TestTestEnvRule_RejectsTheNameOnlyInAFileAReleaseBuildCompiles(t *testing.T
 		"libs/m/raw.go":         "package m\n\nconst Raw = `NUMEN_TEST_RAW`\n",
 		"libs/m/negated.go":     "//go:build !numen_debug\n\npackage m\n\nconst Off = \"NUMEN_TEST_OFF\"\n",
 		"libs/m/other.go":       "//go:build linux\n\npackage m\n\nconst Linux = \"NUMEN_TEST_LINUX\"\n",
+		"libs/m/mixed.go":       "//go:build linux && !windows\n\npackage m\n\nconst Mixed = \"NUMEN_TEST_MIXED\"\n",
 		"libs/m/either.go":      "//go:build numen_debug || linux\n\npackage m\n\nconst Either = \"NUMEN_TEST_EITHER\"\n",
 		"libs/m/debug.go":       "//go:build numen_debug\n\npackage m\n\nconst Name = \"NUMEN_TEST_DEBUG\"\n",
 		"libs/m/debug_linux.go": "//go:build numen_debug && linux\n\npackage m\n\nconst Linux = \"NUMEN_TEST_DEBUG_LINUX\"\n",
@@ -81,6 +82,7 @@ func TestTestEnvRule_RejectsTheNameOnlyInAFileAReleaseBuildCompiles(t *testing.T
 
 	want := []string{
 		"libs/m/either.go:5 holds the name NUMEN_TEST_EITHER in a file without the numen_debug build tag",
+		"libs/m/mixed.go:5 holds the name NUMEN_TEST_MIXED in a file without the numen_debug build tag",
 		"libs/m/negated.go:5 holds the name NUMEN_TEST_OFF in a file without the numen_debug build tag",
 		"libs/m/other.go:5 holds the name NUMEN_TEST_LINUX in a file without the numen_debug build tag",
 		"libs/m/plain.go:3 holds the name NUMEN_TEST_MOCK_ML in a file without the numen_debug build tag",
@@ -89,8 +91,8 @@ func TestTestEnvRule_RejectsTheNameOnlyInAFileAReleaseBuildCompiles(t *testing.T
 	if !slices.Equal(found, want) {
 		t.Errorf("the rule rejects\n%v\nwant\n%v", found, want)
 	}
-	if files != 8 {
-		t.Errorf("%d files read, want 8: the test files, testdata, nested modules and tools are not read", files)
+	if files != 9 {
+		t.Errorf("%d files read, want 9: the test files, testdata, nested modules and tools are not read", files)
 	}
 }
 

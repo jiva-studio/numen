@@ -6,6 +6,7 @@ import (
 	"go/parser"
 	"go/token"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -111,13 +112,39 @@ func isDebugOnly(file *ast.File) bool {
 			if err != nil {
 				return false
 			}
-			for _, others := range []bool{true, false} {
-				if expr.Eval(func(tag string) bool { return tag != debugTag && others }) {
-					return false
-				}
-			}
+			return !holdsWithoutDebugTag(expr)
+		}
+	}
+	return false
+}
+
+func holdsWithoutDebugTag(expr constraint.Expr) bool {
+	seen := map[string]bool{}
+	listTags(expr, seen)
+	delete(seen, debugTag)
+	tags := slices.Sorted(maps.Keys(seen))
+	for assignment := range 1 << len(tags) {
+		if expr.Eval(func(tag string) bool {
+			index := slices.Index(tags, tag)
+			return index >= 0 && assignment&(1<<index) != 0
+		}) {
 			return true
 		}
 	}
 	return false
+}
+
+func listTags(expr constraint.Expr, seen map[string]bool) {
+	switch node := expr.(type) {
+	case *constraint.AndExpr:
+		listTags(node.X, seen)
+		listTags(node.Y, seen)
+	case *constraint.OrExpr:
+		listTags(node.X, seen)
+		listTags(node.Y, seen)
+	case *constraint.NotExpr:
+		listTags(node.X, seen)
+	case *constraint.TagExpr:
+		seen[node.Tag] = true
+	}
 }
