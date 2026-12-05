@@ -8,6 +8,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	machineclock "github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/clock"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/reviewjson"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/flashcards"
 )
@@ -30,7 +31,7 @@ func TestGetRunReturnsErrNoRunForAnUnopenedRun(t *testing.T) {
 		t.Fatalf("expected ErrNoRun, got %v", err)
 	}
 
-	log := flashcards.Log{Stores: stubLogStores{}, Entropy: machineclock.Entropy{}}
+	log := flashcards.Log{Stores: stubLogStores{}, Entropy: machineclock.Entropy{}, Format: reviewjson.Codec{}}
 	run, err := r.Open(t.Context(), log, domain.Vault{ID: "v1"}, newFakeClock(time.Unix(1700000000, 0)))
 	if err != nil {
 		t.Fatalf("Open: %v", err)

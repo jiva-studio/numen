@@ -12,7 +12,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/scan"
 )
 
-func readRecord(ctx context.Context, store Folder, path string) (*progress.Record, error) {
+func readRecord(ctx context.Context, store Folder, format RecordFormat, path string) (*progress.Record, error) {
 	raw, err := store.Read(ctx, progress.GetRecordName(path))
 	if errors.Is(err, host.ErrNotExist) {
 		return nil, nil
@@ -20,15 +20,15 @@ func readRecord(ctx context.Context, store Folder, path string) (*progress.Recor
 	if err != nil {
 		return nil, fmt.Errorf("read the recognition of %s: %w", path, err)
 	}
-	rec, err := progress.ParseRecord(raw)
+	rec, err := format.ParseRecord(raw)
 	if err != nil {
 		return nil, fmt.Errorf("read the recognition of %s: %w", path, err)
 	}
 	return rec, nil
 }
 
-func writeRecord(ctx context.Context, store Folder, rec *progress.Record) error {
-	raw, err := rec.Encode()
+func writeRecord(ctx context.Context, store Folder, format RecordFormat, rec *progress.Record) error {
+	raw, err := format.EncodeRecord(rec)
 	if err != nil {
 		return err
 	}

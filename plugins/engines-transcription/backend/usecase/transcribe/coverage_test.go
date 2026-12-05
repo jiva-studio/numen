@@ -11,6 +11,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/speech"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/transcript"
+	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/transcriptjson"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/ports"
 )
 
@@ -42,11 +43,13 @@ func TestRequestsIsRunningShownVaultAndBackground(t *testing.T) {
 	}
 	files := activeVaultFiles{vault: vault}
 	texts := hosttest.NewTexts(vault.Vault().ID, PluginID)
-	tr := NewTranscriber(
-		files,
-		func(id domain.VaultID) Folder { return vault.With(id).Store() },
-		func(id domain.VaultID) host.TextVersions { return texts.With(id) },
-		hosttest.NewQueue(),
+	tr := NewTranscriber(Host{
+		Files:     files,
+		GetFolder: func(id domain.VaultID) Folder { return vault.With(id).Store() },
+		GetTexts:  func(id domain.VaultID) host.TextVersions { return texts.With(id) },
+		Queue:     hosttest.NewQueue(),
+		Format:    transcriptjson.Codec{},
+	},
 		func(context.Context) (ports.Recognizer, error) { return block, nil },
 		func(string, error) {},
 	)
@@ -123,11 +126,13 @@ func TestReportFinishAndYieldTurnErrors(t *testing.T) {
 		waitingCh:  waiting,
 	}
 	texts := hosttest.NewTexts(vault.Vault().ID, PluginID)
-	tr := NewTranscriber(
-		activeVaultFiles{vault: vault},
-		func(id domain.VaultID) Folder { return vault.With(id).Store() },
-		func(id domain.VaultID) host.TextVersions { return texts.With(id) },
-		q,
+	tr := NewTranscriber(Host{
+		Files:     activeVaultFiles{vault: vault},
+		GetFolder: func(id domain.VaultID) Folder { return vault.With(id).Store() },
+		GetTexts:  func(id domain.VaultID) host.TextVersions { return texts.With(id) },
+		Queue:     q,
+		Format:    transcriptjson.Codec{},
+	},
 		func(context.Context) (ports.Recognizer, error) { return nil, errors.New("unused") },
 		func(what string, _ error) {
 			mu.Lock()
@@ -164,7 +169,7 @@ func (f readFailFolder) Read(context.Context, string) ([]byte, error) {
 func TestAppendBatchReadError(t *testing.T) {
 	vault := hosttest.New("Lectures")
 	errRead := errors.New("read partial failed")
-	store := transcripts{store: readFailFolder{Folder: vault.Store(), readErr: errRead}}
+	store := transcripts{store: readFailFolder{Folder: vault.Store(), readErr: errRead}, format: transcriptjson.Codec{}}
 	err := store.appendBatch(t.Context(), "k1", []transcript.Cue{{Text: "hi", From: 0, To: 500}}, 500)
 	if !errors.Is(err, errRead) {
 		t.Errorf("appendBatch err = %v, want %v", err, errRead)

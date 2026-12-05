@@ -19,6 +19,7 @@ type transcription struct {
 	getTexts  func(domain.VaultID) host.TextVersions
 	queue     host.Queue
 	engines   Engines
+	format    TextFormat
 	report    func(what string, err error)
 	runs      *runs.Registry
 }
@@ -59,7 +60,7 @@ func (t *transcription) run(ctx context.Context, vault domain.VaultID, path stri
 	stores, texts := t.getFolder(vault), t.getTexts(vault)
 	j := &job{
 		vault: vault, path: path, key: getTranscriptionKey(fileHash), fileHash: fileHash,
-		store: transcripts{store: stores}, texts: texts, turn: nil,
+		store: transcripts{store: stores, format: t.format}, texts: texts, turn: nil,
 	}
 	unlock, err := t.runs.LockContent(ctx, vault, j.key, func() { t.reportWaiting(ctx, j) })
 	if err != nil {

@@ -24,6 +24,7 @@ const keptVersion = 2
 // than ones counted, and a schedule depends on the order of the answers.
 type Schedules struct {
 	logs         ports.LogStores
+	format       ports.SchedulesFormat
 	Cache        ports.ScheduleStore
 	Report       func(what string, err error)
 	scheduler    review.Scheduler
@@ -50,13 +51,14 @@ type reviewCardSource interface {
 // each card is worked out at.
 func NewSchedules(
 	logs ports.LogStores,
+	format ports.SchedulesFormat,
 	scheduler review.Scheduler,
 	day review.Day,
 	reviewCards reviewCardSource,
 	presets OpenPresetReads,
 ) Schedules {
 	return Schedules{
-		logs: logs, Cache: nil, Report: nil, scheduler: scheduler,
+		logs: logs, format: format, Cache: nil, Report: nil, scheduler: scheduler,
 		day: day, reviewCards: reviewCards, presets: presets, GetScheduler: nil,
 	}
 }
@@ -66,7 +68,7 @@ func (u Schedules) getAssigner() assigner {
 }
 
 func (u Schedules) readLog(ctx context.Context, v domain.Vault) (ReviewLog, error) {
-	return Log{Stores: u.logs, Entropy: nil}.Read(ctx, v)
+	return Log{Stores: u.logs, Entropy: nil, Format: u.format}.Read(ctx, v)
 }
 
 // assignment is the scheduler each review card is computed by, and the mark that
@@ -184,7 +186,7 @@ func (u Schedules) Execute(
 	// The listing comes first, and the files are read only when the cache does
 	// not answer: reading the folder is what a launch does anyway, and reading
 	// every answer in it is what the cache is for.
-	files, err := Log{Stores: u.logs, Entropy: nil}.GetLogFiles(ctx, v)
+	files, err := Log{Stores: u.logs, Entropy: nil, Format: u.format}.GetLogFiles(ctx, v)
 	if err != nil {
 		return nil, err
 	}
@@ -252,7 +254,7 @@ func (u Schedules) readRememberedRuns(
 	if err != nil {
 		return nil, false
 	}
-	was, err := review.DecodeSchedules(raw)
+	was, err := u.format.DecodeSchedules(raw)
 	if err != nil {
 		return nil, false
 	}
@@ -317,7 +319,7 @@ func (u Schedules) remember(
 		return strings.Compare(a.Template, b.Template)
 	})
 
-	raw, err := review.EncodeSchedules(now)
+	raw, err := u.format.EncodeSchedules(now)
 	// gomutants:disable-next-line BRANCH_IF reason="Marshaling the schedules cache with primitive fields cannot fail."
 	if err != nil {
 		return
