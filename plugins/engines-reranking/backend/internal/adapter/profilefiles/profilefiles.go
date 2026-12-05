@@ -32,11 +32,11 @@ func GetDefaultDirectory() Directory {
 // that cannot be read is passed to report and skipped. The error is the one of the shipped profiles, and the
 // profiles are returned with it.
 func (d Directory) Load(report func(file string, err error)) (*profile.Profiles, error) {
-	shipped, err := profile.GetShippedProfiles()
-	return shipped.WithUserProfiles(d.path, d.readFiles(report), report), err
+	shipped, err := GetShippedProfiles()
+	return WithUserProfiles(shipped, d.path, d.readFiles(report), report), err
 }
 
-func (d Directory) readFiles(report func(file string, err error)) []profile.UserFile {
+func (d Directory) readFiles(report func(file string, err error)) []File {
 	if d.path == "" {
 		return nil
 	}
@@ -54,7 +54,7 @@ func (d Directory) readFiles(report func(file string, err error)) []profile.User
 		}
 	}
 	sort.Strings(names)
-	files := make([]profile.UserFile, 0, len(names))
+	files := make([]File, 0, len(names))
 	for _, name := range names {
 		path := filepath.Join(d.path, name)
 		data, err := os.ReadFile(path)
@@ -62,7 +62,7 @@ func (d Directory) readFiles(report func(file string, err error)) []profile.User
 			report(path, err)
 			continue
 		}
-		files = append(files, profile.UserFile{Path: path, Data: data})
+		files = append(files, File{Path: path, Data: data})
 	}
 	return files
 }

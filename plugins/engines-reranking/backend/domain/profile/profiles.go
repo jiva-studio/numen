@@ -1,17 +1,11 @@
 package profile
 
 import (
-	"bytes"
-	_ "embed" // profiles.json ships inside the plugin
-	"encoding/json"
 	"fmt"
 	"maps"
 	"slices"
 	"strings"
 )
-
-//go:embed profiles.json
-var embeddedProfiles []byte
 
 // Profiles is the table of profiles: the shipped ones and the person's.
 type Profiles struct {
@@ -21,65 +15,21 @@ type Profiles struct {
 	userHome string
 }
 
-// UserFile is a profile file the person keeps, with the path it was read from.
-type UserFile struct {
-	Path string
-	Data []byte
+// Given tells which of the pins of a profile a file of the person names.
+type Given struct {
+	Dependencies bool
+	SHA256       bool
+	Revision     bool
 }
 
-// ReadProfiles parses a profile file: an array of profiles, or one profile. A field the profile does
-// not know is an error.
-func ReadProfiles(data []byte) ([]Profile, error) {
-	raw, err := splitProfiles(data)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]Profile, 0, len(raw))
-	for _, one := range raw {
-		var p Profile
-		if err := decodeStrict(one, &p); err != nil {
-			return nil, err
-		}
-		out = append(out, p)
-	}
-	return out, nil
+// NewProfiles returns a table with no profile.
+func NewProfiles() *Profiles {
+	return &Profiles{order: nil, byID: map[string]Profile{}, byName: map[string]string{}, userHome: ""}
 }
 
-func splitProfiles(data []byte) ([]json.RawMessage, error) {
-	text := bytes.TrimSpace(data)
-	if !bytes.HasPrefix(text, []byte("[")) {
-		return []json.RawMessage{text}, nil
-	}
-	var raw []json.RawMessage
-	if err := json.Unmarshal(text, &raw); err != nil {
-		return nil, err
-	}
-	return raw, nil
-}
-
-func decodeStrict(data []byte, into any) error {
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
-	return dec.Decode(into)
-}
-
-// GetShippedProfiles returns the table that ships with the plugin.
-func GetShippedProfiles() (*Profiles, error) {
-	table := &Profiles{order: nil, byID: map[string]Profile{}, byName: map[string]string{}, userHome: ""}
-	list, err := ReadProfiles(embeddedProfiles)
-	if err != nil {
-		return table, fmt.Errorf("profiles.json: %w", err)
-	}
-	for _, p := range list {
-		if err := p.Validate(); err != nil {
-			return table, fmt.Errorf("profiles.json: %w", err)
-		}
-		table.put(p)
-	}
-	return table, nil
-}
-
-func (t *Profiles) put(p Profile) {
+// Put adds the profile to the table, or replaces the one with its id. The aliases of the profile
+// name it too.
+func (t *Profiles) Put(p Profile) {
 	if _, ok := t.byID[p.ID]; !ok {
 		t.order = append(t.order, p.ID)
 	}
@@ -90,86 +40,39 @@ func (t *Profiles) put(p Profile) {
 	}
 }
 
-func (t *Profiles) clone() *Profiles {
-	out := &Profiles{order: slices.Clone(t.order), byID: map[string]Profile{}, byName: map[string]string{}, userHome: t.userHome}
+// Find returns the profile of a model by its id or alias, ignoring case, and false for a model no
+// profile lists.
+func (t *Profiles) Find(name string) (Profile, bool) {
+	p, ok := t.byID[t.byName[strings.ToLower(name)]]
+	return cloneProfile(p), ok
+}
+
+// WithFolder returns a copy of the table that names dir as the folder of the person's profile files.
+func (t *Profiles) WithFolder(dir string) *Profiles {
+	out := &Profiles{order: slices.Clone(t.order), byID: map[string]Profile{}, byName: map[string]string{}, userHome: dir}
 	maps.Copy(out.byID, t.byID)
 	maps.Copy(out.byName, t.byName)
 	return out
 }
 
-// WithUserProfiles returns the table with the profiles of the files merged over it by id or alias, in
-// the order of the files. dir is the folder the files come from. A field a file leaves out keeps the
-// value of the table. A file that is not JSON, names an unknown field or holds a profile that cannot run
-// is passed to report and skipped whole. The table itself does not change.
-func (t *Profiles) WithUserProfiles(dir string, files []UserFile, report func(file string, err error)) *Profiles {
-	out := t.clone()
-	out.userHome = dir
-	for _, file := range files {
-		merged, err := out.readUserFile(file.Data)
-		if err != nil {
-			report(file.Path, err)
-			continue
-		}
-		for _, p := range merged {
-			out.put(p)
-		}
-	}
-	return out
-}
-
-func (t *Profiles) readUserFile(data []byte) ([]Profile, error) {
-	raw, err := splitProfiles(data)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]Profile, 0, len(raw))
-	for _, one := range raw {
-		p, err := t.mergeEntry(one)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, p)
-	}
-	return out, nil
-}
-
-func (t *Profiles) mergeEntry(entry json.RawMessage) (Profile, error) {
-	var head struct {
-		ID string `json:"id"`
-	}
-	if err := json.Unmarshal(entry, &head); err != nil {
-		return Profile{}, err
-	}
-	base := t.byID[t.byName[strings.ToLower(head.ID)]]
-	p := cloneProfile(base)
-	if err := decodeStrict(entry, &p); err != nil {
-		return Profile{}, err
-	}
-	if base.ID != "" {
-		p.ID = base.ID
-		dropStalePins(&p, base, entry)
-	}
-	return p, p.Validate()
-}
-
-func dropStalePins(p *Profile, base Profile, entry json.RawMessage) {
-	hasDependencies := bytes.Contains(entry, []byte(`"dependencies"`))
-	hasSums := bytes.Contains(entry, []byte(`"sha256"`))
-	hasRevision := bytes.Contains(entry, []byte(`"revision"`))
-	if !hasDependencies && (hasSums || hasRevision) {
+// DropStalePins clears the pins of p that no longer fit the files it names, after a file of the person
+// changed the profile base into p: the revision and the sums of a file that is not the one of base,
+// and the dependencies that a changed pin or file makes out of date. A pin the file names itself stays.
+func DropStalePins(p *Profile, base Profile, given Given) {
+	if !given.Dependencies && (given.SHA256 || given.Revision) {
 		p.Dependencies = nil
 	}
 	if p.OnnxFile == base.OnnxFile {
 		return
 	}
-	if !hasDependencies {
+	if !given.Dependencies {
 		p.Dependencies = nil
 	}
-	if hasSums {
+	if given.SHA256 {
 		return
 	}
 	p.SHA256 = nil
-	if !hasRevision {
+	if !given.Revision {
 		p.Revision = ""
 	}
 }
@@ -193,12 +96,12 @@ func (t *Profiles) GetLocal(id string) (Profile, error) {
 	if name == "" {
 		name = DefaultModel
 	}
-	p, ok := t.byID[t.byName[strings.ToLower(name)]]
+	p, ok := t.Find(name)
 	if !ok {
 		return Profile{}, fmt.Errorf("%w %q: add a profile for it as a .json file in %s, or choose one of %s",
 			ErrNoProfile, id, t.getUserFolder(), strings.Join(t.order, ", "))
 	}
-	return cloneProfile(p), nil
+	return p, nil
 }
 
 func (t *Profiles) getUserFolder() string {
