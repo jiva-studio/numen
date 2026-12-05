@@ -118,10 +118,8 @@ function focusFirst(): void {
       @submit.prevent="emit('submit')"
     >
       <header class="dialog__head">
-        <div class="dialog__heading">
-          <h2 :id="titleId" class="dialog__title">{{ label }}</h2>
-          <p v-if="hint !== ''" :id="hintId" class="dialog__hint">{{ hint }}</p>
-        </div>
+        <h2 :id="titleId" class="dialog__title">{{ label }}</h2>
+        <p v-if="hint !== ''" :id="hintId" class="dialog__hint">{{ hint }}</p>
         <button type="button" class="dialog__close" aria-label="Close" @click="emit('cancel')">
           <X :size="16" aria-hidden="true" />
         </button>
@@ -187,10 +185,10 @@ function focusFirst(): void {
 }
 
 .dialog__head {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--numen-inset);
+  gap: 0.25rem var(--numen-inset);
   min-block-size: 3rem;
   box-sizing: border-box;
   padding: var(--numen-inset) var(--numen-inset) var(--numen-inset)
@@ -204,12 +202,6 @@ function focusFirst(): void {
   font-size: var(--numen-title-size);
 }
 
-.dialog__heading {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  min-inline-size: 0;
-}
 
 .dialog__title {
   margin: 0;
@@ -219,7 +211,8 @@ function focusFirst(): void {
 
 .dialog__close {
   display: grid;
-  flex: none;
+  grid-row: 1;
+  grid-column: 2;
   place-items: center;
   inline-size: 1.5rem;
   block-size: 1.5rem;
@@ -247,6 +240,7 @@ function focusFirst(): void {
 }
 
 .dialog__hint {
+  grid-column: 1;
   margin: 0;
   color: var(--numen-hushed);
   font-size: var(--numen-text-2);
