@@ -128,7 +128,7 @@ const onKey = (event: KeyboardEvent) => {
     v-model:query="query"
     :model-value="model"
     :items="choices"
-    :words="{ label: name, placeholder: searchName, empty: problem || 'Nothing to choose' }"
+    :words="{ label: name, placeholder: searchName, empty: problem || emptyText }"
     :has-action="isCustomAvailable"
     :at="menuAnchor.at"
     :asking="menuAnchor.wide"
@@ -139,7 +139,7 @@ const onKey = (event: KeyboardEvent) => {
   >
     <template #action="{ query: text }">
       <span class="select__custom">{{ text }}</span>
-      <span class="select__custom-note">Use custom value</span>
+      <span v-if="customNote" class="select__custom-note">{{ customNote }}</span>
     </template>
   </SearchableListPopup>
 
@@ -157,7 +157,7 @@ const onKey = (event: KeyboardEvent) => {
     @choose="onChoose"
     @dismiss="onCloseChoices"
   >
-    <template #silence>{{ problem || 'Nothing to choose' }}</template>
+    <template #silence>{{ problem || emptyText }}</template>
   </Menu>
 </template>
 

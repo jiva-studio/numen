@@ -41,7 +41,7 @@ const meta: Meta = {
     },
     template: `
       <div style="height: 100vh">
-        <WorkspaceLayout v-model="layout" :tabs="TABS">
+        <WorkspaceLayout v-model="layout" :tabs="TABS" handle-label="Resize panes">
           <template #tab="{ id }">
             <div
               v-if="id === VIEW"
