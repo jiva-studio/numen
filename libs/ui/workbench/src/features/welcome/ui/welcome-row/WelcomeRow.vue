@@ -21,12 +21,12 @@ defineProps<{
   isDisabled?: boolean | undefined
 }>()
 
-const tip = useTooltip()
-
 defineSlots<{
   /** Content shown at the far end of the row. */
   default?(): VNode[]
 }>()
+
+const tip = useTooltip()
 </script>
 
 <template>
