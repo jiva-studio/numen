@@ -1,6 +1,9 @@
 package markdown
 
-import "slices"
+import (
+	"slices"
+	"strings"
+)
 
 // Fence tracks the position of a scan of the body: inside a code fence or
 // outside one. It follows the CommonMark rules: a fence is a run of at least three
@@ -25,6 +28,7 @@ const (
 	maxItemNumber  = 9
 	maxHeadingMark = 6
 	minBreakMarks  = 3
+	maxHTMLHead    = 15
 )
 
 // IsCrossedBy follows one line, and reports whether that line opens or closes the
@@ -53,7 +57,7 @@ func updateFence[T string | []byte](f *Fence, line T) bool {
 		f.isParagraph = false
 		return false
 	}
-	if f.isParagraph && !isBlockStart(text) {
+	if isParagraphContinuation(f, text, indent, isBlock) {
 		return false
 	}
 	f.closeLists(indent)
@@ -94,14 +98,96 @@ func openListItems[T string | []byte](f *Fence, line T, start, indent int) int {
 	return start
 }
 
+func isParagraphContinuation[T string | []byte](f *Fence, text T, indent int, isBlock bool) bool {
+	if !f.isParagraph {
+		return false
+	}
+	if !isBlock {
+		return true
+	}
+	// A line left of the innermost item's content column continues that item's list,
+	// not its paragraph, so any list item starts there (cmark 0.31.2 does the same).
+	if _, ok := readListMarker(text); ok && f.isLeftOfInnermostItem(indent) {
+		return false
+	}
+	return !isBlockStart(text)
+}
+
 func isBlockStart[T string | []byte](text T) bool {
 	if _, _, _, ok := readFence(text); ok {
 		return true
 	}
-	if _, ok := readListMarker(text); ok {
+	if end, ok := readListMarker(text); ok {
+		return canInterruptParagraph(text, end)
+	}
+	return text[0] == '>' || isHeading(text) || isThematicBreak(text) || isHTMLBlockStart(text)
+}
+
+func canInterruptParagraph[T string | []byte](text T, markerEnd int) bool {
+	if isBlank(text[markerEnd:]) {
+		return false
+	}
+	if text[0] == '-' || text[0] == '+' || text[0] == '*' {
 		return true
 	}
-	return text[0] == '>' || isHeading(text) || isThematicBreak(text)
+	number := text[:markerEnd-1]
+	for len(number) > 1 && number[0] == '0' {
+		number = number[1:]
+	}
+	return len(number) == 1 && number[0] == '1'
+}
+
+func isHTMLBlockStart[T string | []byte](text T) bool {
+	if len(text) < 2 || text[0] != '<' {
+		return false
+	}
+	head := string(text[1:min(len(text), maxHTMLHead)])
+	if strings.HasPrefix(head, "![CDATA[") || strings.HasPrefix(head, "!--") || head[0] == '?' {
+		return true
+	}
+	head = strings.ToLower(head)
+	if head[0] == '!' {
+		return len(head) > 1 && head[1] >= 'a' && head[1] <= 'z'
+	}
+	return isHTMLTagStart(head)
+}
+
+func isHTMLTagStart(head string) bool {
+	name := strings.TrimPrefix(head, "/")
+	end := 0
+	for end < len(name) && ((name[end] >= 'a' && name[end] <= 'z') || (name[end] >= '0' && name[end] <= '9')) {
+		end++
+	}
+	tag, after := name[:end], name[end:]
+	isTagEnd := after == "" || strings.ContainsAny(after[:1], " \t\r>")
+	if len(name) == len(head) && isRawHTMLTag(tag) {
+		return isTagEnd
+	}
+	return isBlockHTMLTag(tag) && (isTagEnd || strings.HasPrefix(after, "/>"))
+}
+
+func isRawHTMLTag(tag string) bool {
+	switch tag {
+	case "pre", "script", "style", "textarea":
+		return true
+	}
+	return false
+}
+
+func isBlockHTMLTag(tag string) bool {
+	switch tag {
+	case "address", "article", "aside", "base", "basefont", "blockquote", "body",
+		"caption", "center", "col", "colgroup", "dd", "details", "dialog",
+		"dir", "div", "dl", "dt", "fieldset", "figcaption", "figure",
+		"footer", "form", "frame", "frameset",
+		"h1", "h2", "h3", "h4", "h5", "h6", "head", "header", "hr",
+		"html", "iframe", "legend", "li", "link", "main", "menu", "menuitem",
+		"nav", "noframes", "ol", "optgroup", "option", "p", "param",
+		"search", "section", "summary", "table", "tbody", "td",
+		"tfoot", "th", "thead", "title", "tr", "track", "ul":
+		return true
+	}
+	return false
 }
 
 func isHeading[T string | []byte](text T) bool {
@@ -235,6 +321,10 @@ func isSetextUnderline[T string | []byte](text T) bool {
 		end++
 	}
 	return isBlank(text[end:])
+}
+
+func (f *Fence) isLeftOfInnermostItem(indent int) bool {
+	return len(f.lists) > 0 && indent < f.lists[len(f.lists)-1]
 }
 
 func (f *Fence) isInnermostBlock(indent int) bool {
