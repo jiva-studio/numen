@@ -19,8 +19,6 @@ func isEscapeLiteral(expr ast.Expr) bool {
 	return slices.Contains([]string{"..", "../", `..\`}, value)
 }
 
-// hasEscapeOperand reports whether an expression is, or is a concatenation with, one of the escape literals:
-// ".." and ".."+string(filepath.Separator) both are.
 func hasEscapeOperand(expr ast.Expr) bool {
 	expr = ast.Unparen(expr)
 	if isEscapeLiteral(expr) {
@@ -39,8 +37,6 @@ func isPrefixOrSuffixCall(call *ast.CallExpr) bool {
 	return ok && pkg.Name == "strings" && (selector.Sel.Name == "HasPrefix" || selector.Sel.Name == "HasSuffix")
 }
 
-// getPathEscapeTests returns the lines of a file with a comparison with an escape literal and with a
-// strings.HasPrefix or strings.HasSuffix call that takes one.
 func getPathEscapeTests(fset *token.FileSet, file *ast.File) (lines []int) {
 	ast.Inspect(file, func(node ast.Node) bool {
 		switch one := node.(type) {

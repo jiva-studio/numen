@@ -67,7 +67,7 @@ func TestPathEscapeWalk_FailsOnAnEmptyTree(t *testing.T) {
 
 // The rule refuses a comparison with "..", and a prefix or suffix test that takes "..", "../" or
 // ".."+string(filepath.Separator), and lets through the calls and names that only hold the text.
-func TestPathEscapeRule_RejectsHandWrittenTests(t *testing.T) {
+func TestPathEscapeRule_RejectsManualPathChecks(t *testing.T) {
 	const source = `package p
 
 import (
