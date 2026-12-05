@@ -5,7 +5,14 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
+	"github.com/jiva-studio/numen/plugins/agents-acp/backend/acp"
 )
+
+// Launcher starts the agent program of a session.
+type Launcher = acp.Launcher
+
+// Timer waits for the time a session allows an agent.
+type Timer = acp.Timer
 
 // Tools lists the tools of the host the plugin may offer and runs a call of one.
 type Tools interface {
