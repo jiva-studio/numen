@@ -78,6 +78,8 @@ const getNotice = (answer: GetResultsResponse): string => `${answer.title}: ${an
 
 /** The text that narrows the results and the sources the person hid. */
 function createResultsFilter(view: Readonly<Ref<ResultsView | null>>) {
+  const filter = ref('')
+  const hiddenSources = shallowRef<ReadonlySet<string>>(new Set())
   const items = computed(() =>
     filterItems(view.value?.items ?? [], filter.value, hiddenSources.value),
   )
@@ -107,6 +109,7 @@ function createFunctionCatalog(
   life: AbortController,
   failure: Ref<string>,
 ) {
+  const functions = shallowRef<readonly SearchFunction[]>([])
   let functionsRead: Promise<void> | null = null
   let catalogFailure: string | null = null
 
@@ -142,6 +145,83 @@ function createResultsFeed(options: ResultsFeedOptions) {
   const { service, path, life, onAnswer, onFailure } = options
   let watching: AbortController | null = null
   let reading: AbortController | null = null
+
+  const read = (): Promise<void> => {
+    reading?.abort()
+    const call = new AbortController()
+    reading = call
+    return service.getResults({ path }, call.signal).then(
+      (answer) => {
+        if (!call.signal.aborted) onAnswer(answer)
+      },
+      (error: unknown) => {
+        if (!call.signal.aborted) onFailure(getMessage(error))
+      },
+    )
+  }
+
+  const watch = async (call: AbortController): Promise<void> => {
+    try {
+      for await (const _change of service.watchResults({ path }, call.signal)) {
+        read().catch(() => undefined)
+      }
+    } catch (error) {
+      if (!call.signal.aborted) onFailure(getMessage(error))
+    } finally {
+      if (watching === call) watching = null
+    }
+  }
+
+  return {
+    read,
+    follow: (): void => {
+      if (watching || life.signal.aborted) return
+      const call = new AbortController()
+      watching = call
+      watch(call).catch(() => undefined)
+    },
+    stop: (): void => {
+      watching?.abort()
+      reading?.abort()
+    },
+  }
+}
+
+/** The tab reads GetResults on each change of the watch, the last change winning, and runs no search. */
+export function createSavedSearchTab(notePath: string, deps: SavedSearchTabDeps): SavedSearchTab {
+  const { service } = deps
+  const path = ref(notePath)
+  const response = shallowRef<GetResultsResponse | null>(null)
+  const view = shallowRef<ResultsView | null>(null)
+  const failure = ref('')
+  const isEditing = ref(false)
+  const saveProblems = shallowRef<readonly Problem[]>([])
+  const isAnswerObsolete = ref(false)
+  let editorSession = 0
+  const life = new AbortController()
+  let shownFailure: string | null = null
+  const results = createResultsFilter(view)
+  const catalog = createFunctionCatalog(service, life, failure)
+
+  const queryProblems = computed<readonly Problem[]>(() => {
+    if (saveProblems.value.length > 0) return saveProblems.value
+    if (isAnswerObsolete.value) return []
+    return (response.value?.errors ?? []).filter(isInQuery)
+  })
+
+  const tellFailure = (answer: GetResultsResponse): void => {
+    const key = getFailureKey(answer)
+    if (shownFailure !== null && key !== '' && key !== shownFailure) deps.notify(getNotice(answer))
+    shownFailure = key
+  }
+
+  const show = (answer: GetResultsResponse): void => {
+    tellFailure(answer)
+    response.value = answer
+    isAnswerObsolete.value = false
+    view.value = getResultsView(answer, words, deps.locale)
+    failure.value = ''
+  }
 
   const feed = createResultsFeed({
     service,

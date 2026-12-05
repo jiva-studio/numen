@@ -96,6 +96,7 @@ function createWait(timer: Timer) {
 
 /** Calls `onChange` when the vault changes and when a background task of the window starts or ends. */
 function createChangeWatch(deps: Pick<StatsDeps, 'tasks' | 'events'>, onChange: () => void) {
+  let runningKey: string | undefined
   let taskWatch: Disposable | undefined
   let vaultWatch: Disposable | undefined
 
@@ -108,7 +109,8 @@ function createChangeWatch(deps: Pick<StatsDeps, 'tasks' | 'events'>, onChange: 
 
   return {
     start: (): void => {
-      changes.start()
+      taskWatch = deps.tasks?.watch(onTasks)
+      vaultWatch = deps.events?.onVaultChange(onChange)
     },
     stop: (): void => {
       taskWatch?.dispose()
@@ -128,7 +130,6 @@ export function createIndexStats(deps: StatsDeps): IndexStats {
   let isStopped = true
   let isOpen = false
   let isAsking = false
-  let runningKey: string | undefined
   let stopWatching: (() => void) | undefined
   let meter: MeterState = EMPTY_METER
 
@@ -183,8 +184,7 @@ export function createIndexStats(deps: StatsDeps): IndexStats {
     phase,
     start: () => {
       isStopped = false
-      taskWatch = deps.tasks?.watch(onTasks)
-      vaultWatch = deps.events?.onVaultChange(onChange)
+      changes.start()
       ask()
     },
     open: () => {

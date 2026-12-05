@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { ref, type Ref } from 'vue'
 import {
   UnsavedBuffersError,
   type FileConflict,
@@ -6,10 +6,30 @@ import {
   type FileText,
 } from '@numen/plugin-sdk'
 import type { TextFiles } from '../api/textFiles'
-import { createTextFileSnapshot, type TextDocument } from './textFileSnapshot'
+import { createTextFileSnapshot, type TextDocument, type TextFileSnapshot } from './textFileSnapshot'
 import { createTextFileWriter } from './textFileWriter'
 
 export type { TextDocument }
+
+interface OpenedText {
+  readonly path: string
+  readonly files: TextFiles
+  readonly snapshot: TextFileSnapshot
+  readonly failure: Ref<FileFailure | null>
+}
+
+async function openText(
+  { path, files, snapshot, failure }: OpenedText,
+  show: (text: string) => TextDocument | null,
+): Promise<void> {
+  const read = await files.readText(path)
+  if (!read.ok) {
+    failure.value = read.error
+    return
+  }
+  snapshot.read(read.value)
+  snapshot.shown = show(read.value.text)
+}
 
 /**
  * One text file of a tab: read once, then written whole after each edit, one write at a time, each over
@@ -77,15 +97,8 @@ export function useTextFile(path: string, files: TextFiles) {
     failure,
 
     /** Reads the file and hands its text to `show`, which answers the editor that shows it. */
-    open: async (show: (text: string) => TextDocument | null): Promise<void> => {
-      const read = await files.readText(path)
-      if (!read.ok) {
-        failure.value = read.error
-        return
-      }
-      snapshot.read(read.value)
-      snapshot.shown = show(read.value.text)
-    },
+    open: (show: (text: string) => TextDocument | null): Promise<void> =>
+      openText({ path, files, snapshot, failure }, show),
 
     /** Starts the write of an edit, which writes nothing while saving is paused. */
     edit: (): void => {
