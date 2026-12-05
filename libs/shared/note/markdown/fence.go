@@ -77,21 +77,21 @@ func updateFence[T string | []byte](f *Fence, line T) bool {
 	c := lineCursor[T]{line: line}
 	matched := c.matchContainers(f.containers)
 	if matched == len(f.containers) {
-		if isCrossed, isContinued := continueLeaf(f, &c); isContinued {
+		if isCrossed, isMatched := matchLeaf(f, &c); isMatched {
 			return isCrossed
 		}
 	}
 	return openBlocks(f, &c, matched)
 }
 
-func continueLeaf[T string | []byte](f *Fence, c *lineCursor[T]) (isCrossed, isContinued bool) {
+func matchLeaf[T string | []byte](f *Fence, c *lineCursor[T]) (isCrossed, isMatched bool) {
 	start, column := c.findNonspace()
 	text, indent := c.line[start:], column-c.col
 	switch f.leaf.kind {
 	case fenceLeaf:
 		return closeFence(&f.leaf, text, indent), true
 	case htmlLeaf:
-		return false, continueHTMLBlock(&f.leaf, text)
+		return false, matchHTMLLine(&f.leaf, text)
 	case codeLeaf:
 		return false, indent >= codeIndent || isBlank(text)
 	default:
@@ -108,7 +108,7 @@ func closeFence[T string | []byte](l *leaf, text T, indent int) bool {
 	return true
 }
 
-func continueHTMLBlock[T string | []byte](l *leaf, text T) bool {
+func matchHTMLLine[T string | []byte](l *leaf, text T) bool {
 	if isBlank(text) && l.htmlType >= blockTagHTML {
 		return false
 	}
