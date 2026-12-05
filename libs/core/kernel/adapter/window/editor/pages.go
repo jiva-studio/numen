@@ -11,6 +11,7 @@ import (
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/localendpoint"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/windowlifecycle"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/csp"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
 
@@ -22,7 +23,7 @@ var pages embed.FS
 
 // errShut is returned for a request to a window that has been shut; the window
 // answers no further requests.
-var errShut = wire.ErrShut
+var errShut = windowlifecycle.ErrShut
 
 // CreatePagesHandler is the interface itself, built by `make interface` and embedded in the
 // binary. A binary built without it reports an error.

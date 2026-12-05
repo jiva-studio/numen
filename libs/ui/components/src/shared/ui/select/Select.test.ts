@@ -200,6 +200,15 @@ describe('how wide the choices are drawn', () => {
 
     expect(control.findComponent(Menu).props('asking')).toBe(288)
   })
+
+  it('stand a few pixels under the line asking for them, not against it', async () => {
+    const control = mountSelect()
+    line(control).element.getBoundingClientRect = () =>
+      ({ left: 10, bottom: 32, width: 288 }) as DOMRect
+    await openSelect(control)
+
+    expect(control.findComponent(Menu).props('at')).toStrictEqual({ x: 10, y: 36 })
+  })
 })
 
 describe('searching the choices', () => {

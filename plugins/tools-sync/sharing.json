@@ -1,8 +1,18 @@
 {
   "contributes": {
     "commands": [
-      { "id": "share.open", "title": "Share...", "icon": "share-2" },
-      { "id": "share.accept", "title": "Accept a shared folder...", "icon": "folder-input" }
+      {
+        "id": "share.open",
+        "title": "Share...",
+        "icon": "share-2",
+        "when": "vault.flags.md.numen.tools.sync.hasIdentity == true"
+      },
+      {
+        "id": "share.accept",
+        "title": "Accept a shared folder...",
+        "icon": "folder-input",
+        "when": "vault.flags.md.numen.tools.sync.hasIdentity == true"
+      }
     ],
     "slots": [
       {

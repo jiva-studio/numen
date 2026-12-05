@@ -20,12 +20,12 @@ const UnrestoredWait = time.Hour
 // seconds since the Unix epoch. ServerRev and ServerVersion are the head the server held at the recovery, empty and 0
 // when it held none: a pull takes any later head of the file in place of the version the server lost.
 type UnrestoredFile struct {
-	FileID        []byte `json:"fileId"`
-	Path          string `json:"path"`
-	HeadRev       []byte `json:"headRev"`
-	RecordedAt    int64  `json:"recordedAt"`
-	ServerRev     []byte `json:"serverRev"`
-	ServerVersion uint64 `json:"serverVersion"`
+	FileID        []byte
+	Path          string
+	HeadRev       []byte
+	RecordedAt    int64
+	ServerRev     []byte
+	ServerVersion uint64
 }
 
 // FindWaitingFile returns the file of the id whose record still holds the head the recovery left it at.

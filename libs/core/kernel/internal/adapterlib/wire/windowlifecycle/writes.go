@@ -1,4 +1,4 @@
-package wire
+package windowlifecycle
 
 import (
 	windowdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/window"

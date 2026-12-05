@@ -11,7 +11,7 @@ import (
 	contract "github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
-	"github.com/jiva-studio/numen/plugins/agents-acp/backend/domain/acp"
+	"github.com/jiva-studio/numen/plugins/agents-acp/backend/acp"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/domain/agents"
 )
 
@@ -31,6 +31,7 @@ type Dependencies struct {
 	LookPath   func(program string) (string, error)
 	Tools      Tools
 	ToolServer ToolServer
+	Arguments  Arguments
 	Clock      Clock
 	Settings   Settings
 	Log        acp.Log
@@ -38,23 +39,26 @@ type Dependencies struct {
 
 // Runner carries out the tasks of the connections and keeps the sessions of their conversations.
 type Runner struct {
-	launcher   acp.Launcher
-	timer      acp.Timer
-	lookPath   func(program string) (string, error)
-	tools      Tools
-	toolServer ToolServer
-	settings   Settings
-	log        acp.Log
-	pool       *pool[*conversation]
+	openSession func(ctx context.Context, start acp.Start) (*acp.Session, error)
+	lookPath    func(program string) (string, error)
+	tools       Tools
+	toolServer  ToolServer
+	arguments   Arguments
+	settings    Settings
+	log         acp.Log
+	pool        *pool[*conversation]
 }
 
 // New creates a Runner, and refuses dependencies that are missing.
 func New(deps Dependencies) (*Runner, error) {
-	if deps.Launcher == nil || deps.Timer == nil || deps.ToolServer == nil || deps.Clock == nil || deps.Settings == nil {
-		return nil, errors.New("task: a launcher, a timer, a tool server, a clock and the settings are required")
+	if deps.Launcher == nil || deps.Timer == nil || deps.ToolServer == nil || deps.Arguments == nil || deps.Clock == nil || deps.Settings == nil {
+		return nil, errors.New("task: a launcher, a timer, a tool server, an arguments reader, a clock and the settings are required")
 	}
 	return &Runner{
-		launcher: deps.Launcher, timer: deps.Timer, lookPath: deps.LookPath, tools: deps.Tools, toolServer: deps.ToolServer,
+		openSession: func(ctx context.Context, start acp.Start) (*acp.Session, error) {
+			return acp.Open(ctx, deps.Launcher, deps.Timer, start)
+		},
+		lookPath: deps.LookPath, tools: deps.Tools, toolServer: deps.ToolServer, arguments: deps.Arguments,
 		settings: deps.Settings, log: deps.Log, pool: newPool[*conversation](deps.Clock),
 	}, nil
 }
@@ -106,7 +110,7 @@ func (r *Runner) runTurn(
 	if err := session.SetReasoning(ctx, call.Options[llm.OptionReasoning]); err != nil {
 		return nil, true, readFailure(ctx, err)
 	}
-	reason, err := session.Prompt(ctx, conv.writePrompt(request), newTurn(conv.listed, send))
+	reason, err := session.Prompt(ctx, conv.writePrompt(request), newTurn(conv.listed, r.arguments, send))
 	conv.isPrompted = true
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return nil, err != nil, ctxErr
@@ -142,7 +146,7 @@ func (r *Runner) open(ctx context.Context, conv *conversation, agent agents.Agen
 	}
 	opening, cancel := context.WithTimeout(ctx, r.getOpenLimit())
 	defer cancel()
-	session, err := acp.Open(opening, r.launcher, r.timer, acp.Start{
+	session, err := r.openSession(opening, acp.Start{
 		Command: agent.Command, Servers: servers, Log: r.log,
 	})
 	if err != nil {

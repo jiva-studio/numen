@@ -315,6 +315,26 @@ describe('PluginDetail', () => {
     expect(panel.html()).not.toContain('more')
   })
 
+  it('draws the screenshot of the README on About from the files the window serves of the plugin', async () => {
+    const { wrapper } = createDetail(
+      createPluginInfo('md.numen.tools.sync', 'Numen Sync'),
+      {},
+      undefined,
+      undefined,
+      [],
+      async () =>
+        '# Numen Sync\n\n<picture>\n  <source media="(prefers-color-scheme: dark)" srcset="screenshots/sync-dark.webp">\n  <img alt="The window while syncing" src="screenshots/sync-light.webp">\n</picture>',
+    )
+    await flushPromises()
+
+    const panel = wrapper.get('[role="tabpanel"]')
+    expect(panel.findAll('img').map((one) => one.attributes('src'))).toStrictEqual([
+      '/plugin/md.numen.tools.sync/screenshots/sync-light.webp',
+      '/plugin/md.numen.tools.sync/screenshots/sync-dark.webp',
+    ])
+    expect(panel.text()).not.toContain('<picture>')
+  })
+
   it('offers no Show details when the failure detail is empty', () => {
     const start: PluginHealthItem = {
       pluginId: 'a',
