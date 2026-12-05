@@ -359,14 +359,7 @@ func (s *Session) answerPermission(params json.RawMessage, handler Handler) map[
 			kinds[option.Kind] = option.OptionID
 		}
 	}
-	name, _ := request.ToolCall.readServedTool()
-	switch {
-	case name != "" && request.SessionID == s.id && request.ToolCall.ToolCallID != "":
-		s.names[request.ToolCall.ToolCallID] = name
-	case name == "":
-		s.warnOfUnreadTool(&request.ToolCall)
-		name = s.names[request.ToolCall.ToolCallID]
-	}
+	name := s.readPermissionTool(request.SessionID, &request.ToolCall)
 	if handler != nil && request.SessionID == s.id && name != "" && handler.IsAllowed(name) {
 		if option, isOffered := kinds["allow_once"]; isOffered {
 			return selectOption(option)
@@ -378,6 +371,18 @@ func (s *Session) answerPermission(params json.RawMessage, handler Handler) map[
 		}
 	}
 	return nil
+}
+
+func (s *Session) readPermissionTool(sessionID string, call *rawToolUpdate) string {
+	name, _ := call.readServedTool()
+	if name == "" {
+		s.warnOfUnreadTool(call)
+		return s.names[call.ToolCallID]
+	}
+	if sessionID == s.id && call.ToolCallID != "" {
+		s.names[call.ToolCallID] = name
+	}
+	return name
 }
 
 func (s *Session) warnOfUnreadTool(call *rawToolUpdate) {
