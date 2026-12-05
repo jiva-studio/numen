@@ -19,6 +19,14 @@ interface UseVaultsOptions {
 
 type VaultsStatus = 'loading' | 'ready' | 'error'
 
+async function readCloud(client: VaultsClient): Promise<readonly RemoteVault[]> {
+  try {
+    return (await client.listRemoteVaults()).vaults
+  } catch {
+    return []
+  }
+}
+
 export function useVaults(options: UseVaultsOptions) {
   const { client = vaultsClient, now, onConnected, knownRowCount = ref(1) } = options
   const vaults = shallowRef<readonly Vault[]>([])
@@ -42,20 +50,12 @@ export function useVaults(options: UseVaultsOptions) {
   const skeletonRows = computed(() => knownRowCount.value)
   const warning = computed(() => (hasIdentity.value ? '' : words.noIdentity))
 
-  async function readCloud(): Promise<readonly RemoteVault[]> {
-    try {
-      return (await client.listRemoteVaults()).vaults
-    } catch {
-      return []
-    }
-  }
-
   async function read(): Promise<void> {
     const state = await client.getStatus()
     hasIdentity.value = state.hasIdentity
     isReachable.value = state.isReachable
     vaults.value = state.hasIdentity ? (await client.listVaults()).vaults : []
-    remote.value = state.hasIdentity && state.isReachable ? await readCloud() : []
+    remote.value = state.hasIdentity && state.isReachable ? await readCloud(client) : []
   }
 
   async function load(): Promise<void> {
@@ -97,13 +97,6 @@ export function useVaults(options: UseVaultsOptions) {
       pendingConfirm: connection.pendingConfirm,
       ...removal.state,
     },
-    actions: {
-      load,
-      watch,
-      connectExisting: connection.connectExisting,
-      confirmConnect: connection.confirmConnect,
-      cancelConnect: connection.cancelConnect,
-      ...removal.actions,
-    },
+    actions: { load, watch, ...connection.actions, ...removal.actions },
   }
 }

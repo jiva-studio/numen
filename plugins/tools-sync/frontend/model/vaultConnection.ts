@@ -62,10 +62,12 @@ export function createVaultConnection(options: VaultConnectionOptions) {
 
   return {
     pendingConfirm,
-    connectExisting,
-    confirmConnect,
-    cancelConnect: (): void => {
-      pendingConfirm.value = null
+    actions: {
+      connectExisting,
+      confirmConnect,
+      cancelConnect: (): void => {
+        pendingConfirm.value = null
+      },
     },
   }
 }
