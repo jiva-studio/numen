@@ -540,10 +540,10 @@ func TestDodoErrorClassificationAndMessageExtraction(t *testing.T) {
 			wantContain: "gone",
 		},
 		{
-			name:        "expired by message substring only",
+			name:        "a message that says expired under an unknown code is no expiry",
 			code:        http.StatusInternalServerError,
 			body:        `{"code":"OTHER","message":"subscription expired"}`,
-			wantErr:     licensing.ErrLicenseExpired,
+			wantErr:     licensing.ErrProviderUnavailable,
 			wantContain: "subscription expired",
 		},
 		{
