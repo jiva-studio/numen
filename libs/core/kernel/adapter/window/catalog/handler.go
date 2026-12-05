@@ -12,6 +12,7 @@ import (
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/pageserve"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/catalog"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
@@ -50,7 +51,7 @@ func (h *Handler) GetCatalogReadme(
 	if !isInstalled {
 		return connect.NewResponse(&v1.GetCatalogReadmeResponse{}), nil
 	}
-	text, err := wire.ReadPluginFile(ctx, dir, readmeName)
+	text, err := pageserve.ReadPluginFile(ctx, dir, readmeName)
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return nil, connect.NewError(connect.CodeCanceled, ctxErr)
 	}

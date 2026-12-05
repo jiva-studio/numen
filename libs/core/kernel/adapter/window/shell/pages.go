@@ -6,7 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/pageserve"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/pageserve"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/csp"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
@@ -18,7 +19,7 @@ func getPolicy() string { return csp.Sources{Images: []string{"data:"}}.Policy()
 
 // CreatePagesHandler is the interface itself, built by `make interface` and embedded in the
 // binary. A binary built without it reports that.
-func CreatePagesHandler() (http.Handler, error) { return wire.NewInterfaceServer(pages) }
+func CreatePagesHandler() (http.Handler, error) { return pageserve.NewInterfaceServer(pages) }
 
 // NewHandler is everything this window answers: the window itself, its themes, the calls its plugin
 // views make through their connections, the list of vaults, where the links of a text land, its
@@ -79,15 +80,15 @@ type route struct {
 
 func (a *API) serveOther(w http.ResponseWriter, r *http.Request, files http.Handler) {
 	switch {
-	case strings.HasPrefix(r.URL.Path, wire.PluginRoute):
+	case strings.HasPrefix(r.URL.Path, pageserve.PluginRoute):
 		// The shell runs no plugin backend: the route serves only the files of a plugin folder.
-		if !wire.ServePluginFile(w, r, a.Frontends.getPluginDir) {
+		if !pageserve.ServePluginFile(w, r, a.Frontends.getPluginDir) {
 			http.Error(w, "plugin file not found", http.StatusNotFound)
 		}
 	case a.PluginServices != nil && a.PluginServices.CanServe(r.URL.Path):
 		a.PluginServices.ServeHTTP(w, r)
-	case slices.Contains(wire.GetOpenedAt(), r.URL.Path):
-		wire.WritePage(w, r, pages, a.Themes, files)
+	case slices.Contains(pageserve.GetOpenedAt(), r.URL.Path):
+		pageserve.WritePage(w, r, pages, a.Themes, files)
 	default:
 		files.ServeHTTP(w, r)
 	}
