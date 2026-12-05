@@ -20,6 +20,10 @@ const DAYS = Array.from({ length: 90 }, (_, index) => index)
 
   <main class="st-body">
     <div class="st-wrap">
+      <div class="st-head" id="status-head">
+        <h1 class="st-headline">Checking <em>the services.</em></h1>
+        <p class="st-updated">&nbsp;</p>
+      </div>
       <div class="st-grid" id="status-cards" data-feed={STATUS_FEED}>
         {
           CARDS.map((name) => (
@@ -42,6 +46,13 @@ const DAYS = Array.from({ length: 90 }, (_, index) => index)
           ))
         }
       </div>
+
+      <section class="st-incidents" aria-labelledby="status-incidents-title">
+        <h2 class="st-incidents__title" id="status-incidents-title">Incidents</h2>
+        <ul class="st-incidents__list" id="status-incidents">
+          <li class="st-incident st-incident--note">Checking</li>
+        </ul>
+      </section>
     </div>
   </main>
 
