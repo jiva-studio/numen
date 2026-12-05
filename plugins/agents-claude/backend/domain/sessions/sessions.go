@@ -1,4 +1,5 @@
-package task
+// Package sessions keeps the session of the program each conversation continues.
+package sessions
 
 import (
 	"slices"
@@ -8,15 +9,15 @@ import (
 // maxSessions is how many conversations the plugin keeps the session of.
 const maxSessions = 64
 
-// sessions keeps the session of the program each conversation continues, the most recently recorded
+// Store keeps the session of the program each conversation continues, the most recently recorded
 // ones up to maxSessions.
-type sessions struct {
+type Store struct {
 	mu    sync.Mutex
 	byKey map[string]string
 	order []string
 }
 
-func (s *sessions) get(key string) string {
+func (s *Store) Get(key string) string {
 	if key == "" {
 		return ""
 	}
@@ -25,7 +26,7 @@ func (s *sessions) get(key string) string {
 	return s.byKey[key]
 }
 
-func (s *sessions) set(key, session string) {
+func (s *Store) Set(key, session string) {
 	if key == "" || session == "" {
 		return
 	}
@@ -42,3 +43,6 @@ func (s *sessions) set(key, session string) {
 		s.order = s.order[1:]
 	}
 }
+
+// New returns an empty store.
+func New() *Store { return &Store{mu: sync.Mutex{}, byKey: nil, order: nil} }
