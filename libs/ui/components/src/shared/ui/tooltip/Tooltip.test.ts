@@ -19,7 +19,7 @@ describe('the tooltip of the library', () => {
     expect(tooltip.text()).toBe('What this is')
   })
 
-  it('stands centred under the item when placed below', async () => {
+  it('is centred under the item when placed below', async () => {
     const viewport = {
       watch: () => () => undefined,
       watchWhole: () => () => undefined,
