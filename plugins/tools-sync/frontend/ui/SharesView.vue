@@ -5,11 +5,10 @@
  * file tree and a shared folder is accepted by a command.
  */
 import { CloudOff, FolderOpen } from '@lucide/vue'
-import { Button, IslandCard, type MenuItem } from '@numen/ui'
+import { Button, EmptyBlock, IslandCard, type MenuItem } from '@numen/ui'
 import type { DeviceRow, GivenRow, SharesView } from '../model/shares'
 import { WORDS as words } from '../words'
 import EndSyncDialog from './EndSyncDialog.vue'
-import EmptyBlock from './EmptyBlock.vue'
 import RowMenu from './RowMenu.vue'
 import SyncRow from './SyncRow.vue'
 import SyncStatus from './SyncStatus.vue'
