@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"strings"
+	"time"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"

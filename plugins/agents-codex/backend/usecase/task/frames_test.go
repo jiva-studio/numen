@@ -278,3 +278,7 @@ func TestRunnerNewDependenciesAndReadFailure(t *testing.T) {
 		t.Errorf("readFailure(other) = %v, want StopError", got)
 	}
 }
+
+type noSettings struct{}
+
+func (noSettings) ExecutablePath() string { return "" }

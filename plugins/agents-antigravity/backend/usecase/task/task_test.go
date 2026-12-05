@@ -101,7 +101,7 @@ func (l *stubLauncher) Start(_ context.Context, _ Command) (Process, error) {
 
 func newValidDeps() Dependencies {
 	return Dependencies{
-		Settings:   new(settings.Settings),
+		Settings:   noSettings{},
 		Program:    &stubProgram{path: "/usr/bin/agy"},
 		Models:     stubModels{model: "gemini-3"},
 		Launcher:   &stubLauncher{proc: &stubProcess{output: io.NopCloser(strings.NewReader(""))}},
