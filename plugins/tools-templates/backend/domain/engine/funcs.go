@@ -267,28 +267,26 @@ func buildDict(pairs ...any) (map[string]any, error) {
 	return out, nil
 }
 
+var yamlEscapes = map[rune]string{'"': `\"`, '\\': `\\`, '\n': `\n`, '\r': `\r`, '\t': `\t`}
+
 func quoteYAML(text string) string {
 	var out strings.Builder
 	out.WriteByte('"')
 	for _, r := range text {
-		switch {
-		case r == '"' || r == '\\':
-			out.WriteByte('\\')
-			out.WriteRune(r)
-		case r == '\n':
-			out.WriteString(`\n`)
-		case r == '\r':
-			out.WriteString(`\r`)
-		case r == '\t':
-			out.WriteString(`\t`)
-		case r < 0x20 || r == 0x7f || r == 0x85 || r == 0x2028 || r == 0x2029 || r == utf8.RuneError:
+		if escape, ok := yamlEscapes[r]; ok {
+			out.WriteString(escape)
+		} else if isYAMLUnprintable(r) {
 			fmt.Fprintf(&out, `\u%04X`, r)
-		default:
+		} else {
 			out.WriteRune(r)
 		}
 	}
 	out.WriteByte('"')
 	return out.String()
+}
+
+func isYAMLUnprintable(r rune) bool {
+	return r < 0x20 || r == 0x7f || r == 0x85 || r == 0x2028 || r == 0x2029 || r == utf8.RuneError
 }
 
 func newUUID(entropy io.Reader) (string, error) {
