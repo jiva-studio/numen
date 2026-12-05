@@ -75,7 +75,6 @@ function getRunningKey(tasks: readonly BackgroundTask[]): string {
     .join('\n')
 }
 
-/** One wait at a time on a timer: setting it replaces the one that was set, and a wait that ran is no longer set. */
 function createWait(timer: Timer) {
   let handle: number | undefined
   const clear = (): void => {
@@ -94,7 +93,6 @@ function createWait(timer: Timer) {
   }
 }
 
-/** Calls `onChange` when the vault changes and when a background task of the window starts or ends. */
 function createChangeWatch(deps: Pick<StatsDeps, 'tasks' | 'events'>, onChange: () => void) {
   let runningKey: string | undefined
   let taskWatch: Disposable | undefined
@@ -170,7 +168,7 @@ export function createIndexStats(deps: StatsDeps): IndexStats {
     settleAsk.start(ask, SETTLE_MS)
   }
 
-  const changes = createChangeWatch(deps, onChange)
+  const changeWatch = createChangeWatch(deps, onChange)
 
   const close = () => {
     isOpen = false
@@ -184,7 +182,7 @@ export function createIndexStats(deps: StatsDeps): IndexStats {
     phase,
     start: () => {
       isStopped = false
-      changes.start()
+      changeWatch.start()
       ask()
     },
     open: () => {
@@ -199,7 +197,7 @@ export function createIndexStats(deps: StatsDeps): IndexStats {
       close()
       settleAsk.clear()
       isStopped = true
-      changes.stop()
+      changeWatch.stop()
     },
   }
 }

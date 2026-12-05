@@ -165,7 +165,6 @@ function holdUntilStood<T>(isStood: () => boolean, read: () => T): Readonly<Ref<
   return followed
 }
 
-/** Runs `run` on the next frame; asked again before that frame, it still runs once. */
 function settleOncePerFrame(run: () => void): () => void {
   let isQueued = false
   return () => {
@@ -178,7 +177,6 @@ function settleOncePerFrame(run: () => void): () => void {
   }
 }
 
-/** Runs `settle` once the viewport has kept its size for SETTLED_FRAMES frames after it changed. */
 function createResizeSettling(
   viewport: Readonly<Ref<{ width: number; height: number }>>,
   settle: () => void,
@@ -240,7 +238,7 @@ function createBookSettling(options: BookSettlingOptions) {
     entry = { way, leaving: isShown ? createLeavingSpread(text, holder) : undefined }
   }
 
-  const resizing = createResizeSettling(signals.viewport, () => settle(options.turns.getKeptOffset))
+  const resizeSettling = createResizeSettling(signals.viewport, () => settle(options.turns.getKeptOffset))
 
   const lay = (getKeep: () => number, led?: BookLink) => {
     const box = area.value
@@ -265,7 +263,7 @@ function createBookSettling(options: BookSettlingOptions) {
 
   const settle = (getKeep: () => number, led?: BookLink) => {
     options.column.measure()
-    resizing.markMeasured()
+    resizeSettling.markMeasured()
     if (!options.column.isMeasured.value) return
     onNextFrame(() => {
       const text = paper.value
@@ -281,7 +279,7 @@ function createBookSettling(options: BookSettlingOptions) {
     prepareEntry,
     settle,
     settleKept,
-    settleResized: resizing.settleResized,
+    settleResized: resizeSettling.settleResized,
     getKeptOffset: options.turns.getKeptOffset,
     keepOffset: options.turns.keepOffset,
     takeLedLink: options.takeLedLink,

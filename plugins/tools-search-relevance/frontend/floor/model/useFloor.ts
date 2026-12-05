@@ -18,7 +18,6 @@ export interface UseFloorOptions {
 
 export type FloorStatus = 'loading' | 'ready' | 'error'
 
-/** The query the person tries against the floor, and what it found. */
 function createFloorProbe(client: FloorClient, isDisposed: () => boolean) {
   const probeResult = shallowRef<FloorProbeResult | null>(null)
   const probeError = ref('')
@@ -51,7 +50,6 @@ export interface ManualFloorOptions {
   readonly isDisposed: () => boolean
 }
 
-/** The value of the manual slider: it moves at once and is written after the pause that follows the last move. */
 function createManualFloor(options: ManualFloorOptions) {
   const { getState, write, wait, debounceMs, isDisposed } = options
   const manualValue = ref(0)
@@ -102,7 +100,6 @@ export interface CalibrationOptions {
   readonly isDisposed: () => boolean
 }
 
-/** The calibration of the floor on the vault, one at a time, and whether the vault had too few notes for it. */
 function createCalibration(options: CalibrationOptions) {
   const { client, actionError, refresh, isDisposed } = options
   const isCalibrating = ref(false)
@@ -134,7 +131,7 @@ export function useFloor(options: UseFloorOptions) {
   const loadError = ref('')
   const actionError = ref('')
   let isDisposed = false
-  const probing = createFloorProbe(client, () => isDisposed)
+  const floorProbe = createFloorProbe(client, () => isDisposed)
   const manual = createManualFloor({
     getState: () => state.value,
     write,
@@ -202,12 +199,12 @@ export function useFloor(options: UseFloorOptions) {
   return {
     threshold: { state, isManual, manualValue: manual.manualValue, isTooFew },
     progress: { status, loadError, actionError, isCalibrating, isBusy: isCalibrating },
-    probing: probing.state,
+    probing: floorProbe.state,
     actions: {
       load,
       calibrate: calibration.calibrate,
       reportFailure,
-      probe: probing.probe,
+      probe: floorProbe.probe,
       ...manual.actions,
     },
   }

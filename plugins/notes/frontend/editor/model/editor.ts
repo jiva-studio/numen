@@ -56,7 +56,6 @@ export interface EditorStateOptions {
   readonly getTabSize?: () => number | undefined
 }
 
-/** The settings of the editor that the window may take over: the window's reading of a setting, else the prop. */
 function createSettingReaders(options: EditorStateOptions) {
   return {
     readSoftWrap: (): boolean | undefined =>
@@ -70,7 +69,6 @@ function createSettingReaders(options: EditorStateOptions) {
 
 type SettingReaders = ReturnType<typeof createSettingReaders>
 
-/** Reconfigures the editor when a prop or a setting changes. */
 function watchConfiguration(
   props: EditorProps,
   readers: SettingReaders,

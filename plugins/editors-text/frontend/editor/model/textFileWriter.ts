@@ -10,7 +10,6 @@ export interface TextFileWriterOptions {
   readonly snapshot: TextFileSnapshot
   readonly conflict: Ref<FileConflict>
   readonly failure: Ref<FileFailure | null>
-  /** Called once a run of writes has ended and a check of the disk was asked for while it ran. */
   readonly onIdleCheck: () => Promise<void>
 }
 

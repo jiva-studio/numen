@@ -55,7 +55,6 @@ const readTagMap = (
     error: { code: 'unavailable', message: '' },
   }))
 
-/** The effect scopes that read the map: a scope counts until it is disposed. */
 function createScopeTracker() {
   const scopes = new Set<EffectScope>()
   return {
@@ -79,7 +78,6 @@ interface WriteGuard {
   readonly apply: (changed: TagsByPath) => void
 }
 
-/** A write that reports once what it changed: the change is applied unless the map moved meanwhile, then the map is read again. */
 function beginGuardedWrite(guard: WriteGuard): (changed?: TagsByPath) => void {
   const startVersion = guard.getVersion()
   let isDone = false

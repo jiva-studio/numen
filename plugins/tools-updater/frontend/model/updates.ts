@@ -56,7 +56,6 @@ export interface Updates {
   }
 }
 
-/** The update the person is told of, and what they do with the announcement: dismiss it, or open the download or the notes. */
 function createAnnouncement(status: Ref<Status>, openExternal: UpdateDeps['openExternal']) {
   const dismissedVersion = ref('')
   const announced = computed(() => {

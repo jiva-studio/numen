@@ -76,7 +76,6 @@ const getFailureKey = (answer: GetResultsResponse): string =>
 
 const getNotice = (answer: GetResultsResponse): string => `${answer.title}: ${answer.failure}`
 
-/** The text that narrows the results and the sources the person hid. */
 function createResultsFilter(view: Readonly<Ref<ResultsView | null>>) {
   const filter = ref('')
   const hiddenSources = shallowRef<ReadonlySet<string>>(new Set())
@@ -103,7 +102,6 @@ function createResultsFilter(view: Readonly<Ref<ResultsView | null>>) {
   }
 }
 
-/** The catalog of the search language, read once when the editor first opens, and again after a read that failed. */
 function createFunctionCatalog(
   service: SavedSearchService,
   life: AbortController,
@@ -140,7 +138,6 @@ interface ResultsFeedOptions {
   readonly onFailure: (message: string) => void
 }
 
-/** The results of the note, read on each change of its watch: the last read wins, and a read of an older change is dropped. */
 function createResultsFeed(options: ResultsFeedOptions) {
   const { service, path, life, onAnswer, onFailure } = options
   let watching: AbortController | null = null
@@ -187,7 +184,6 @@ function createResultsFeed(options: ResultsFeedOptions) {
   }
 }
 
-/** Tells the person of a run that failed, once for each failure: the first answer only sets what is already known. */
 function createFailureTeller(notify: (text: string) => void): (answer: GetResultsResponse) => void {
   let shownFailure: string | null = null
   return (answer) => {
@@ -197,7 +193,6 @@ function createFailureTeller(notify: (text: string) => void): (answer: GetResult
   }
 }
 
-/** Opens a result at its range: a whole file at its start. */
 function openResultAt(
   openAt: SavedSearchTabDeps['openAt'],
   result: GetResultsResponse['results'][number],
@@ -207,7 +202,6 @@ function openResultAt(
   openAt(result.path, [{ start, end }])
 }
 
-/** The problems the editor underlines: those of the last save, else those of the saved query unless the answer is obsolete. */
 function getQueryProblems(
   saved: readonly Problem[],
   isObsolete: boolean,
@@ -218,8 +212,7 @@ function getQueryProblems(
   return (response?.errors ?? []).filter(isInQuery)
 }
 
-/** Whether the query is being edited, and the problems of the last save, which end with the editing and with a newer one. */
-function createEditing(readCatalog: () => void) {
+function createEditSession(readCatalog: () => void) {
   const isEditing = ref(false)
   const saveProblems = shallowRef<readonly Problem[]>([])
   let session = 0
@@ -254,8 +247,8 @@ export function createSavedSearchTab(notePath: string, deps: SavedSearchTabDeps)
   const tellFailure = createFailureTeller(deps.notify)
   const results = createResultsFilter(view)
   const catalog = createFunctionCatalog(service, life, failure)
-  const editing = createEditing(catalog.read)
-  const { isEditing, saveProblems } = editing
+  const editSession = createEditSession(catalog.read)
+  const { isEditing, saveProblems } = editSession
 
   const queryProblems = computed(() =>
     getQueryProblems(saveProblems.value, isAnswerObsolete.value, response.value),
@@ -269,7 +262,7 @@ export function createSavedSearchTab(notePath: string, deps: SavedSearchTabDeps)
     failure.value = ''
   }
 
-  const feed = createResultsFeed({
+  const resultsFeed = createResultsFeed({
     service,
     path: notePath,
     life,
@@ -285,13 +278,13 @@ export function createSavedSearchTab(notePath: string, deps: SavedSearchTabDeps)
   }
 
   const saveSearch = async (change: SearchChange): Promise<void> => {
-    const keepProblems = editing.beginSave()
+    const keepProblems = editSession.beginSave()
     try {
       const answer = await service.updateSearch({ path: path.value, ...change }, life.signal)
       keepProblems(answer.errors)
       if (answer.errors.length === 0) {
         isAnswerObsolete.value = true
-        await feed.read()
+        await resultsFeed.read()
       }
     } catch (error) {
       if (!life.signal.aborted) failure.value = getMessage(error)
@@ -300,7 +293,7 @@ export function createSavedSearchTab(notePath: string, deps: SavedSearchTabDeps)
 
   const dispose = (): void => {
     life.abort()
-    feed.stop()
+    resultsFeed.stop()
   }
 
   return {
@@ -318,13 +311,13 @@ export function createSavedSearchTab(notePath: string, deps: SavedSearchTabDeps)
       actions: {
         openResult,
         saveSearch,
-        setEditing: editing.setEditing,
+        setEditing: editSession.setEditing,
         setFilter: results.setFilter,
         setSourceShown: results.setSourceShown,
         showAllSources: results.showAllSources,
       },
     },
-    follow: feed.follow,
+    follow: resultsFeed.follow,
     dispose,
   }
 }

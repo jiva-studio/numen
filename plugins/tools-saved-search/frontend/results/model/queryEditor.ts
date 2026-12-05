@@ -66,7 +66,6 @@ export interface QueryEditor {
   format(): void
 }
 
-/** What the query editor is made of: history, the language with its highlighting, completion, the keys and the typing listener. */
 function createQueryExtensions(
   parent: HTMLElement,
   getFunctions: QueryEditorOptions['getFunctions'],
