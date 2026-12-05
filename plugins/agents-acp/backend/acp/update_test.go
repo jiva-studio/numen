@@ -13,4 +13,3 @@ func TestStopReasonIsCanceled(t *testing.T) {
 		t.Fatal("end_turn must not report IsCanceled")
 	}
 }
-

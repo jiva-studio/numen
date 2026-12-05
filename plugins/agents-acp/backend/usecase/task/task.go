@@ -39,14 +39,14 @@ type Dependencies struct {
 
 // Runner carries out the tasks of the connections and keeps the sessions of their conversations.
 type Runner struct {
-	sessions    ports.Sessions
-	lookPath    func(program string) (string, error)
-	tools       Tools
-	toolServer  ToolServer
-	arguments   Arguments
-	settings    Settings
-	log         acp.Log
-	pool        *pool[*conversation]
+	sessions   ports.Sessions
+	lookPath   func(program string) (string, error)
+	tools      Tools
+	toolServer ToolServer
+	arguments  Arguments
+	settings   Settings
+	log        acp.Log
+	pool       *pool[*conversation]
 }
 
 // New creates a Runner, and refuses dependencies that are missing.

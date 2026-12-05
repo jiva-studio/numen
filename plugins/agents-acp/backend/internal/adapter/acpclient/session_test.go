@@ -257,7 +257,7 @@ func TestSetModelAndSetReasoning(t *testing.T) {
 			wire: &wire{transport: proc}, lifecycle: proc,
 			program: "agent",
 			id:      "s1",
-			choice: choice{models: []acp.Model{{ID: "m1", Name: "One"}, {ID: "m2", Name: "Two"}}, current: "m1"},
+			choice:  choice{models: []acp.Model{{ID: "m1", Name: "One"}, {ID: "m2", Name: "Two"}}, current: "m1"},
 			names:   map[string]string{},
 		}
 
@@ -313,13 +313,13 @@ func TestSetModelAndSetReasoning(t *testing.T) {
 		}
 		sess := &Session{
 			wire: &wire{transport: proc}, lifecycle: proc,
-			program:        "agent",
-			id:             "s1",
+			program: "agent",
+			id:      "s1",
 			choice: choice{
 				thoughtOption: "thinking", thoughtCurrent: "medium",
 				thoughtLevels: []acp.Level{{Name: "medium", Title: "Medium"}, {Name: "high", Title: "High"}},
 			},
-			names:          map[string]string{},
+			names: map[string]string{},
 		}
 
 		if err := sess.SetReasoning(t.Context(), ""); err != nil {
