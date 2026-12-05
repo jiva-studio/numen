@@ -308,20 +308,26 @@ func (a *Activation) ensureActiveDuringDiscovery(
 		if err != nil {
 			return endpoint, err
 		}
-		if err := a.config.waitFirstConfigure(ctx, pluginID); err != nil {
-			a.sups.Release(pluginID, endpoint.Token, lease, a.clock.Now())
-			return supervision.CreateNoEndpoint(), err
-		}
-		if _, ok := a.sups.FindByToken(endpoint.Token); !ok {
-			return supervision.CreateNoEndpoint(), fmt.Errorf("plugin %s stopped before it took its first settings: %w",
-				pluginID, lifecycle.ErrActivationAborted)
-		}
-		return endpoint, nil
+		return a.waitConfiguredProcess(ctx, pluginID, endpoint, lease)
 	}
 	run := func(startCtx context.Context) (transport.Endpoint, func(), error) {
 		return a.startProcess(startCtx, *start, lease)
 	}
 	return a.starts.run(ctx, start.signal, a.mode.GetClosedChan(), run, a.scan.releaseStart)
+}
+
+func (a *Activation) waitConfiguredProcess(
+	ctx context.Context, pluginID string, endpoint transport.Endpoint, lease lifecycle.Lease,
+) (transport.Endpoint, error) {
+	if err := a.config.waitFirstConfigure(ctx, pluginID); err != nil {
+		a.sups.Release(pluginID, endpoint.Token, lease, a.clock.Now())
+		return supervision.CreateNoEndpoint(), err
+	}
+	if _, ok := a.sups.FindByToken(endpoint.Token); !ok {
+		return supervision.CreateNoEndpoint(), fmt.Errorf("plugin %s stopped before it took its first settings: %w",
+			pluginID, lifecycle.ErrActivationAborted)
+	}
+	return endpoint, nil
 }
 
 type claimedStart struct {
