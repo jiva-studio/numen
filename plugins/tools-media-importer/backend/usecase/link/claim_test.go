@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"math"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -18,7 +17,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/address"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/linkrecord"
-	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/selector"
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/linkjson"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/random"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/ports"
 )
@@ -46,12 +45,6 @@ func TestTheSameAddressInAnotherVaultIsOtherWork(t *testing.T) {
 		t.Error("waitClaim did not record the running claim")
 	}
 	c.release(physics)
-}
-
-func TestTimeSelectorEncodeRejectsNaN(t *testing.T) {
-	if _, err := (selector.Time{T: []float64{math.NaN()}}).Encode(); err == nil {
-		t.Fatal("expected error encoding NaN timeSelector")
-	}
 }
 
 type hookStore struct {
@@ -312,7 +305,8 @@ func TestFolderOperationsAndErrorBranches(t *testing.T) {
 
 	v := hosttest.New("Vault")
 	hs := &hookStore{Store: v.Store()}
-	f := folder{store: Folder{Files: hs, Writer: hs}}
+	f := records{store: Folder{Files: hs, Writer: hs}, files: linkjson.Codec{}}
+	copies := folder{store: Folder{Files: hs, Writer: hs}}
 
 	rec, ok, err := f.findRecord(ctx, "missing")
 	if err != nil || ok || rec != (linkrecord.Record{}) {
@@ -348,15 +342,15 @@ func TestFolderOperationsAndErrorBranches(t *testing.T) {
 	}
 
 	hs.listErr = func(int) error { return boom }
-	if _, ok, err := f.findCopy(ctx, "h1", fetch.MediaVideo); !errors.Is(err, boom) || ok {
+	if _, ok, err := copies.findCopy(ctx, "h1", fetch.MediaVideo); !errors.Is(err, boom) || ok {
 		t.Errorf("findCopy(error) = %v, %v", ok, err)
-		if _, err := f.listCopies(ctx, "h1"); !errors.Is(err, boom) {
+		if _, err := copies.listCopies(ctx, "h1"); !errors.Is(err, boom) {
 			t.Errorf("listCopies(list error) = %v", err)
 		}
 	}
 	hs.listErr = nil
 
-	found, ok, err := f.findCopy(ctx, "h1", fetch.MediaVideo)
+	found, ok, err := copies.findCopy(ctx, "h1", fetch.MediaVideo)
 	if err != nil || ok || found != (host.StoreFile{}) {
 		t.Errorf("findCopy(empty) = %+v, %v, %v", found, ok, err)
 	}
@@ -373,23 +367,23 @@ func TestFolderOperationsAndErrorBranches(t *testing.T) {
 	if err := hs.Write(ctx, "h1.video.txt", []byte("not-a-media-ext")); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok, err := f.findCopy(ctx, "h1", fetch.MediaVideo); err != nil || ok {
+	if _, ok, err := copies.findCopy(ctx, "h1", fetch.MediaVideo); err != nil || ok {
 		t.Errorf("findCopy(non-media ext) = %v, %v, want false", ok, err)
 	}
 	if err := hs.Write(ctx, "h1.video.mp4", []byte("mp4")); err != nil {
 		t.Fatal(err)
 	}
-	found, ok, err = f.findCopy(ctx, "h1", fetch.MediaVideo)
+	found, ok, err = copies.findCopy(ctx, "h1", fetch.MediaVideo)
 	if err != nil || !ok || found.Name != "h1.video.mp4" || found.Size != 3 {
 		t.Errorf("findCopy(match) = %+v, %v, %v", found, ok, err)
 	}
 	if err := hs.Write(ctx, "h1.audio.m4a", []byte("m4a")); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok, err := f.findCopy(ctx, "h1", fetch.MediaAudio); err != nil || !ok {
+	if _, ok, err := copies.findCopy(ctx, "h1", fetch.MediaAudio); err != nil || !ok {
 		t.Errorf("findCopy(audio) = %v, %v", ok, err)
 	}
-	names, err := f.listCopies(ctx, "h1")
+	names, err := copies.listCopies(ctx, "h1")
 	if err != nil || len(names) != 2 {
 		t.Errorf("listCopies = %v, %v, want the video and the sound alone", names, err)
 	}
@@ -639,7 +633,7 @@ func TestLinksFetchCopyAndDeleteErrorBranches(t *testing.T) {
 	if len(hq.tasks) == 0 || hq.tasks[0].CompletedCount != 0 || hq.tasks[0].TotalCount != 0 {
 		t.Errorf("FetchText initial task = %+v", hq.tasks)
 	}
-	rec, err := (folder{store: Folder{Files: hs, Writer: hs}}).readRecord(ctx, made.Key)
+	rec, err := (records{store: Folder{Files: hs, Writer: hs}, files: linkjson.Codec{}}).readRecord(ctx, made.Key)
 	if err != nil || rec.Downloader != "tool v2" {
 		t.Errorf("record Downloader = %q (%v), want %q", rec.Downloader, err, "tool v2")
 	}
@@ -886,7 +880,7 @@ type testLinks struct {
 func newTestLinks(h Host, fetcher func() ports.Fetcher, settings func() fetch.Settings) *testLinks {
 	work := NewBackground(h)
 	notes := NewNotes(h, work, fetcher)
-	texts := NewTextFetch(h, work, fetcher, settings)
+	texts := NewTextFetch(h, work, fetcher, settings, linkjson.Codec{})
 	copies := NewMediaCopy(h, work, fetcher, settings)
 	return &testLinks{
 		Background: work, Notes: notes, TextFetch: texts, MediaCopy: copies,
