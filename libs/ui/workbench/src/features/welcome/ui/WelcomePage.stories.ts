@@ -190,3 +190,32 @@ export const Flashcards: Story = {
     `,
   }),
 }
+
+/** The folders of two vaults of one name, and an emoji of a name as the icon of its row. */
+const NINE: readonly VaultRow[] = [
+  createVault('Hare Krishna', '/home/rowan/Vaults/Hare Krishna'),
+  createVault('notes', '/home/rowan/Documents/notes'),
+  createVault('test', '/home/rowan/Documents/test'),
+  createVault('notes', '/home/rowan/Vaults/notes'),
+  createVault('Serbian', '/home/rowan/Vaults/Serbian'),
+  createVault('vault', '/home/rowan/Projects/jiva-studio/numen/agent/main/tests/fixtures/vault'),
+  createVault('Stereodynamics', '/home/rowan/Vaults/Stereodynamics'),
+  createVault('TestVault', '/home/rowan/TestVault'),
+  createVault('📦 Hare Krishna 2', '/home/rowan/Documents/Hare Krishna', 'Current'),
+]
+
+/** Every row on one line; the folder shows only where two vaults share a name. */
+export const OneLineRows: Story = {
+  args: { vaults: NINE, high: 900 },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+
+    await expect(canvas.getByText('📦')).toBeVisible()
+    await expect(canvasElement.querySelectorAll('.welcome-page__folder')).toHaveLength(2)
+
+    await userEvent.hover(canvas.getByRole('button', { name: /Serbian/ }))
+    await expect(
+      await within(document.body).findByRole('tooltip', { name: '' }, { timeout: 2000 }),
+    ).toHaveTextContent('/home/rowan/Vaults/Serbian')
+  },
+}
