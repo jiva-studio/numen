@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/model"
 )
@@ -13,41 +14,46 @@ import (
 //go:embed profiles.json
 var embeddedProfiles []byte
 
-func decodeProfile(data []byte, p *model.Profile) error {
+// decodeProfile reads the keys of one profile, matched without regard to case as encoding/json matches the
+// fields of a struct, and returns the names it read in lower case.
+func decodeProfile(data []byte, p *model.Profile) (map[string]bool, error) {
 	targets := map[string]any{
 		"id":             &p.ID,
 		"aliases":        &p.Aliases,
 		"title":          &p.Title,
 		"tier":           &p.Tier,
-		"sizeMB":         &p.SizeMB,
+		"sizemb":         &p.SizeMB,
 		"dims":           &p.Dimensions,
-		"maxTokens":      &p.MaxTokens,
+		"maxtokens":      &p.MaxTokens,
 		"pooling":        &p.Pooling,
 		"normalize":      &p.Normalize,
-		"queryPrefix":    &p.QueryPrefix,
-		"documentPrefix": &p.DocumentPrefix,
-		"onnxFile":       &p.OnnxFile,
+		"queryprefix":    &p.QueryPrefix,
+		"documentprefix": &p.DocumentPrefix,
+		"onnxfile":       &p.OnnxFile,
 		"revision":       &p.Revision,
 		"sha256":         &p.SHA256,
 		"dependencies":   &p.Dependencies,
-		"extraInputs":    &p.ExtraInputs,
-		"floorHint":      &p.FloorHint,
+		"extrainputs":    &p.ExtraInputs,
+		"floorhint":      &p.FloorHint,
 		"tokenizer":      &p.Tokenizer,
 	}
 	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return err
+	if err := json.NewDecoder(bytes.NewReader(data)).Decode(&fields); err != nil {
+		return nil, err
 	}
+	present := make(map[string]bool, len(fields))
 	for key, raw := range fields {
-		target, ok := targets[key]
+		name := strings.ToLower(key)
+		target, ok := targets[name]
 		if !ok {
-			return fmt.Errorf("json: unknown field %q", key)
+			return nil, fmt.Errorf("json: unknown field %q", key)
 		}
 		if err := json.Unmarshal(raw, target); err != nil {
-			return fmt.Errorf("json: field %q: %w", key, err)
+			return nil, fmt.Errorf("json: field %q: %w", key, err)
 		}
+		present[name] = true
 	}
-	return nil
+	return present, nil
 }
 
 // File is a profile file the owner keeps, with the path it was read from.
@@ -66,7 +72,7 @@ func ReadProfiles(data []byte) ([]model.Profile, error) {
 	out := make([]model.Profile, 0, len(raw))
 	for _, one := range raw {
 		var p model.Profile
-		if err := decodeProfile(one, &p); err != nil {
+		if _, err := decodeProfile(one, &p); err != nil {
 			return nil, err
 		}
 		out = append(out, p)
@@ -147,7 +153,8 @@ func mergeEntry(table *model.Profiles, entry json.RawMessage) (model.Profile, er
 	}
 	base, _ := table.Find(head.ID)
 	p := base
-	if err := decodeProfile(entry, &p); err != nil {
+	present, err := decodeProfile(entry, &p)
+	if err != nil {
 		return model.Profile{}, err
 	}
 	if base.ID == "" {
@@ -157,9 +164,9 @@ func mergeEntry(table *model.Profiles, entry json.RawMessage) (model.Profile, er
 	} else {
 		p.ID = base.ID
 		model.DropStalePins(&p, base, model.PinFlags{
-			Dependencies: bytes.Contains(entry, []byte(`"dependencies"`)),
-			SHA256:       bytes.Contains(entry, []byte(`"sha256"`)),
-			Revision:     bytes.Contains(entry, []byte(`"revision"`)),
+			Dependencies: present["dependencies"],
+			SHA256:       present["sha256"],
+			Revision:     present["revision"],
 		})
 	}
 	return p, p.Validate()

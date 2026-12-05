@@ -160,6 +160,21 @@ func TestUserProfileOverridesTheFieldsItNamesAndKeepsTheRest(t *testing.T) {
 	}
 }
 
+func TestUserProfileKeysAreMatchedWithoutRegardToCase(t *testing.T) {
+	table := WithUserProfiles(getShippedProfiles(t), "/data/profiles",
+		[]File{{Path: "e5.json", Data: []byte(`{"ID":"Xenova/multilingual-e5-small","QueryPrefix":"search_query: ","OnnxFile":"onnx/model_int8.onnx"}`)}},
+		func(file string, err error) { t.Errorf("reported %s: %v", file, err) },
+	)
+
+	p, err := table.GetLocal(model.DefaultModel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.QueryPrefix != "search_query: " || p.OnnxFile != "onnx/model_int8.onnx" || p.Dependencies != nil {
+		t.Errorf("keys in another case were not read: %+v", p)
+	}
+}
+
 func TestUserProfileThatChangesTheFileDropsThePins(t *testing.T) {
 	table := WithUserProfiles(getShippedProfiles(t), "/data/profiles",
 		[]File{{Path: "e5.json", Data: []byte(`{"id":"Xenova/multilingual-e5-small","onnxFile":"onnx/model_int8.onnx"}`)}},
