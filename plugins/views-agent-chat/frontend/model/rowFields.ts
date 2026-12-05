@@ -1,4 +1,9 @@
-import type { ConnectionHost, ConnectionRow, ConnectionRowOption, ConnectionRowOptionsRequest } from '@numen/plugin-sdk'
+import type {
+  ConnectionHost,
+  ConnectionRow,
+  ConnectionRowOption,
+  ConnectionRowOptionsRequest,
+} from '@numen/plugin-sdk'
 import { acp } from '@numen/plugin-sdk/contracts'
 
 export const MODELS = 'llm.models'

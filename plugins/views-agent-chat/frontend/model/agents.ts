@@ -1,14 +1,13 @@
 /** Model discovery and the selection of each chat tab. */
-import { computed, shallowRef, watch, type ComputedRef, type Ref } from 'vue'
+import { computed, shallowRef, type ComputedRef, type Ref } from 'vue'
 import type {
   ConnectionHost,
   ConnectionPreferredRow,
   ConnectionRow,
   ConnectionRowOption,
-  ConnectionRowOptionsRequest,
 } from '@numen/plugin-sdk'
 import { acp } from '@numen/plugin-sdk/contracts'
-import type { AgentModelOption, ReasoningLevelOption } from '../message-composer'
+import type { AgentModelOption } from '../message-composer'
 import { getField, getFieldKey, askOptions, MODELS, REASONING } from './rowFields'
 import { useReasoningLevels } from './reasoning'
 
@@ -220,7 +219,11 @@ function useAgentOptions(list: AgentList, chosen: Readonly<Ref<ModelChoice | nul
   const failedAgentIds = computed(() =>
     agents.value.filter((agent) => agent.isFailed).map((agent) => agent.row.connectionId),
   )
-  return { agents, options, isAgentMissing, pendingAgentIds, failedAgentIds }
+  return {
+    agents,
+    options,
+    offered: { options, isAgentMissing, pendingAgentIds, failedAgentIds },
+  }
 }
 
 /** The choice that is in force: the one made, else the first available model, with the row it belongs to and the reasoning level it carries. */
@@ -283,10 +286,7 @@ export function useAgentChoice(connections: ConnectionHost, list: AgentList) {
   const chosen = shallowRef<ModelChoice | null>(list.lastChoice.value)
   const chosenReasoning = shallowRef<string | null>(null)
 
-  const { agents, options, isAgentMissing, pendingAgentIds, failedAgentIds } = useAgentOptions(
-    list,
-    chosen,
-  )
+  const { agents, options, offered } = useAgentOptions(list, chosen)
   const { current, currentRow, isRowModel, selectedReasoningId } = useChoiceInForce({
     agents,
     options,
@@ -342,7 +342,7 @@ export function useAgentChoice(connections: ConnectionHost, list: AgentList) {
   }
 
   return {
-    offered: { options, reasoningLevels: reasoning.levels, isAgentMissing, pendingAgentIds, failedAgentIds },
+    offered: { ...offered, reasoningLevels: reasoning.levels },
     selected: {
       agentId: computed(() => current.value?.agentId ?? ''),
       modelId: computed(() => current.value?.modelId ?? ''),
