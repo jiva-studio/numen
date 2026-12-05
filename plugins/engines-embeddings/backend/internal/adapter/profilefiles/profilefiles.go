@@ -32,11 +32,11 @@ func GetDefaultDirectory() Directory {
 // that cannot be read is passed to report and skipped. The error is the one of the shipped profiles, and the
 // profiles are returned with it.
 func (d Directory) Load(report func(file string, err error)) (*model.Profiles, error) {
-	shipped, err := model.GetShippedProfiles()
-	return shipped.WithUserProfiles(d.path, d.readFiles(report), report), err
+	shipped, err := GetShippedProfiles()
+	return WithUserProfiles(shipped, d.path, d.readFiles(report), report), err
 }
 
-func (d Directory) readFiles(report func(file string, err error)) []model.UserFile {
+func (d Directory) readFiles(report func(file string, err error)) []File {
 	// gomutants:disable-next-line BRANCH_IF reason="os.ReadDir on an empty path returns fs.ErrNotExist and returns no files"
 	if d.path == "" {
 		return nil
@@ -55,7 +55,7 @@ func (d Directory) readFiles(report func(file string, err error)) []model.UserFi
 		}
 	}
 	sort.Strings(names)
-	files := make([]model.UserFile, 0, len(names))
+	files := make([]File, 0, len(names))
 	for _, name := range names {
 		path := filepath.Join(d.path, name)
 		data, err := os.ReadFile(path)
@@ -63,7 +63,7 @@ func (d Directory) readFiles(report func(file string, err error)) []model.UserFi
 			report(path, err)
 			continue
 		}
-		files = append(files, model.UserFile{Path: path, Data: data})
+		files = append(files, File{Path: path, Data: data})
 	}
 	return files
 }

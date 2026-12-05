@@ -3,6 +3,7 @@ package flashcards_test
 import (
 	"context"
 	"fmt"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/reviewjson"
 	"strings"
 	"testing"
 	"time"
@@ -216,7 +217,7 @@ func loadAt(tb testing.TB, now ports.Clock, cards, days, perDay int) loaded {
 	on := &loadCounts{}
 	logs := countingStores{inner: s.logs, on: on}
 	schedules := flashcards.NewSchedules(
-		logs,
+		logs, reviewjson.Codec{},
 		countingBy{inner: review.NewFSRS(), on: on},
 		getToday(),
 		s.standings,
@@ -224,7 +225,7 @@ func loadAt(tb testing.TB, now ports.Clock, cards, days, perDay int) loaded {
 	)
 	schedules.Cache = countingKept{inner: s.env.Ports.GetScheduleStore("reviewCards"), on: on}
 	loadAnswers(tb, s, now.Now(), cards, days, perDay)
-	reviewUseCase := flashcards.NewCountReviews(logs, schedules, getToday(), now)
+	reviewUseCase := flashcards.NewCountReviews(logs, reviewjson.Codec{}, schedules, getToday(), now)
 	reviewUseCase.Cache = countingKept{inner: s.env.Ports.GetScheduleStore("days"), on: on}
 	return loaded{
 		vaulted:   s,
@@ -246,7 +247,7 @@ func loadAt(tb testing.TB, now ports.Clock, cards, days, perDay int) loaded {
 
 func (l loaded) logRead(tb testing.TB) (flashcards.ReviewLog, error) {
 	tb.Helper()
-	return flashcards.Log{Stores: l.logs}.Read(tb.Context(), l.vault)
+	return flashcards.Log{Stores: l.logs, Format: reviewjson.Codec{}}.Read(tb.Context(), l.vault)
 }
 
 func (l loaded) countLoads(tb testing.TB, run func() error) loadCounts {
@@ -295,7 +296,7 @@ func loadAnswers(tb testing.TB, s vaulted, now time.Time, cards, days, perDay in
 	if err != nil {
 		tb.Fatal(err)
 	}
-	log := flashcards.Log{Stores: s.logs, Entropy: machineclock.Entropy{}}
+	log := flashcards.Log{Stores: s.logs, Entropy: machineclock.Entropy{}, Format: reviewjson.Codec{}}
 	y, m, d := getToday().GetDate(now).Date()
 	card := 0
 	for day := range days {
@@ -306,7 +307,7 @@ func loadAnswers(tb testing.TB, s vaulted, now time.Time, cards, days, perDay in
 		}
 		var lines []byte
 		for one := range perDay {
-			raw, err := review.Write(review.Answer{
+			raw, err := reviewjson.Codec{}.WriteAnswer(review.Answer{
 				ID:         fmt.Sprintf("%06d%010d", day, one),
 				ReviewCard: review.CardID{Card: createCardID(card % cards), Template: "Say it"},
 				At:         when.Add(time.Duration(one) * time.Minute),
@@ -362,7 +363,7 @@ func BenchmarkVault(b *testing.B) {
 		}
 	})
 
-	uncounted := flashcards.NewCountReviews(l.logs, l.schedules, getToday(), vaulttest.NewClock())
+	uncounted := flashcards.NewCountReviews(l.logs, reviewjson.Codec{}, l.schedules, getToday(), vaulttest.NewClock())
 	b.Run("HistoryUncounted", func(b *testing.B) {
 		for b.Loop() {
 			if _, err := uncounted.Execute(ctx, l.vault); err != nil {

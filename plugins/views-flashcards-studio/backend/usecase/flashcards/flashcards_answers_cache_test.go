@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/reviewjson"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -165,7 +166,7 @@ func TestACacheReadBackReturnsWhatTheAnswersSay(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	target, err := flashcards.Log{Stores: s.logs}.Read(t.Context(), s.vault)
+	target, err := flashcards.Log{Stores: s.logs, Format: reviewjson.Codec{}}.Read(t.Context(), s.vault)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -323,7 +324,7 @@ func TestCountReviewsRecountsAfterTheDayStartChanges(t *testing.T) {
 	}
 	kept := s.env.Ports.GetScheduleStore("counts")
 
-	atFour := flashcards.NewCountReviews(s.logs, s.schedules, review.Day{Starts: 4 * time.Hour, In: time.UTC}, newFakeClock(at))
+	atFour := flashcards.NewCountReviews(s.logs, reviewjson.Codec{}, s.schedules, review.Day{Starts: 4 * time.Hour, In: time.UTC}, newFakeClock(at))
 	atFour.Cache = kept
 	before, err := atFour.Execute(t.Context(), s.vault)
 	if err != nil {
@@ -333,7 +334,7 @@ func TestCountReviewsRecountsAfterTheDayStartChanges(t *testing.T) {
 		t.Fatalf("under days beginning at 04:00, 2026-03-09 holds %d answers, want 1", got)
 	}
 
-	atMidnight := flashcards.NewCountReviews(s.logs, s.schedules, review.Day{Starts: 0, In: time.UTC}, newFakeClock(at))
+	atMidnight := flashcards.NewCountReviews(s.logs, reviewjson.Codec{}, s.schedules, review.Day{Starts: 0, In: time.UTC}, newFakeClock(at))
 	atMidnight.Cache = kept
 	after, err := atMidnight.Execute(t.Context(), s.vault)
 	if err != nil {
@@ -360,7 +361,7 @@ func TestACacheFilledByAnotherSchedulerIsThrownAway(t *testing.T) {
 	// A cache another scheduler left, current in every other way and saying
 	// what no reading of the answers could: the card answered seven times, and
 	// a review card the vault has never held.
-	other := flashcards.NewSchedules(s.logs, named{Scheduler: review.NewFSRS(), name: "another-one"}, getToday(), s.standings, s.presets)
+	other := flashcards.NewSchedules(s.logs, reviewjson.Codec{}, named{Scheduler: review.NewFSRS(), name: "another-one"}, getToday(), s.standings, s.presets)
 	other.Cache = s.schedules.Cache
 	if _, err := other.Execute(t.Context(), s.vault); err != nil {
 		t.Fatal(err)

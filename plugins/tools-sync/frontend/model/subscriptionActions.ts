@@ -1,0 +1,73 @@
+import { ref } from 'vue'
+import type { PluginIdentity } from '@numen/plugin-sdk'
+import { getFailureCode, type SubscriptionClient } from '../api/subscription'
+import { WORDS as words } from '../words'
+import { getMessage, type SubscriptionAccount } from './subscriptionAccount'
+import type { SubscriptionReader } from './subscriptionReader'
+
+export interface SubscriptionActionsOptions {
+  readonly client: SubscriptionClient
+  readonly account: SubscriptionAccount
+  readonly reader: SubscriptionReader
+  readonly openExternal: PluginIdentity['openExternal']
+}
+
+/** What the person does to the subscription; `problem` holds what the last action could not do. */
+export function createSubscriptionActions(options: SubscriptionActionsOptions) {
+  const { client, account, reader, openExternal } = options
+  const problem = ref('')
+  const isUnlinking = ref(false)
+
+  async function change(offer: string): Promise<void> {
+    problem.value = ''
+    try {
+      const asked = reader.getVersion()
+      await reader.applyIfCurrent(asked, await client.changePlan(offer))
+    } catch (failure) {
+      const code = getFailureCode(failure)
+      if (code === 'already_exists' || code === 'failed_precondition')
+        await reader.readIfReachable()
+      problem.value = getMessage(failure)
+    }
+  }
+
+  async function unlink(): Promise<void> {
+    if (
+      account.status.value !== 'ready' ||
+      isUnlinking.value ||
+      account.billing.value.actions?.includes('unlink') !== true
+    )
+      return
+    const asked = reader.getVersion()
+    isUnlinking.value = true
+    problem.value = ''
+    try {
+      await reader.applyIfCurrent(asked, await client.unlinkSubscription())
+    } catch (failure) {
+      if (asked !== reader.getVersion()) return
+      if (await reader.recover()) problem.value = getMessage(failure)
+    } finally {
+      isUnlinking.value = false
+    }
+  }
+
+  async function open(getUrl: () => Promise<string> | string): Promise<void> {
+    problem.value = ''
+    try {
+      const opened = await openExternal(await getUrl())
+      if (!opened.ok) problem.value = words.pageNotOpened[opened.error.error]
+    } catch (failure) {
+      problem.value = getMessage(failure)
+    }
+  }
+
+  return {
+    problem,
+    actions: {
+      change,
+      unlink,
+      manage: (): Promise<void> => open(() => client.createPortalSession()),
+      openPage: (url: string): Promise<void> => open(() => url),
+    },
+  }
+}

@@ -10,6 +10,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/transcript"
+	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/transcriptjson"
 )
 
 var errModelCrashed = errors.New("the model crashed")
@@ -33,7 +34,7 @@ func (s *scene) listFolder(t *testing.T) []string {
 func (s *scene) failAfterFirstSecond(t *testing.T) {
 	t.Helper()
 	cues := []transcript.Cue{{Text: "heard before", From: 0, To: 1000}}
-	if err := (transcripts{store: s.store}).appendBatch(t.Context(), getLectureKey(), cues, 1000); err != nil {
+	if err := (transcripts{store: s.store, format: transcriptjson.Codec{}}).appendBatch(t.Context(), getLectureKey(), cues, 1000); err != nil {
 		t.Fatal(err)
 	}
 	s.model.transcribeErr = errModelCrashed
@@ -128,7 +129,7 @@ func TestProgressWithoutItsPartialTranscriptKeepsTheFailure(t *testing.T) {
 	s := newScene(t)
 	key := getLectureKey()
 	s.store.WriteFile(key+".state.json", []byte(`{"ms":500,"size":10,"failure":"the model crashed"}`))
-	store := transcripts{store: s.store}
+	store := transcripts{store: s.store, format: transcriptjson.Codec{}}
 
 	if ms, err := store.readProgress(t.Context(), key); ms != 0 || err != nil {
 		t.Fatalf("readProgress = (%d, %v), want (0, nil)", ms, err)
@@ -156,7 +157,7 @@ func TestUnreadableStateFolderFailsTheStateOperations(t *testing.T) {
 			return errDisk
 		}
 		return nil
-	}}}
+	}}, format: transcriptjson.Codec{}}
 	ctx := t.Context()
 
 	if isFailed, err := store.hasFailed(ctx, "k"); isFailed || !errors.Is(err, errDisk) {
@@ -189,7 +190,7 @@ func TestNegativeSizeInTheStateStartsTheTranscriptOver(t *testing.T) {
 	s.store.WriteFile(key+".partial.jsonl", []byte(`{"text":"heard before\n","selector":{"t":[0,1]}}`+"\n"))
 	s.store.WriteFile(key+".state.json", []byte(`{"ms":500,"size":-5}`))
 
-	if ms, err := readProgressOrPanic(t, transcripts{store: s.store}, key); ms != 0 || err != nil {
+	if ms, err := readProgressOrPanic(t, transcripts{store: s.store, format: transcriptjson.Codec{}}, key); ms != 0 || err != nil {
 		t.Errorf("readProgress = (%d, %v), want (0, nil) for a state of negative size", ms, err)
 	}
 }
@@ -201,7 +202,7 @@ func TestPartialTranscriptShorterThanItsStateStartsTheTranscriptOver(t *testing.
 	s.store.WriteFile(key+".partial.jsonl", partial)
 	s.store.WriteFile(key+".state.json", []byte(`{"ms":500,"size":`+strconv.Itoa(len(partial)*4)+`}`))
 
-	if ms, err := readProgressOrPanic(t, transcripts{store: s.store}, key); ms != 0 || err != nil {
+	if ms, err := readProgressOrPanic(t, transcripts{store: s.store, format: transcriptjson.Codec{}}, key); ms != 0 || err != nil {
 		t.Errorf("readProgress = (%d, %v), want (0, nil) for a partial transcript of %d bytes and a state of %d", ms, err, len(partial), len(partial)*4)
 	}
 }

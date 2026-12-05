@@ -39,7 +39,7 @@ export function getLabelPlaces(labels: readonly EdgeLabel[]): LabelPlace[] {
   const isHeaded = labels.every((label) => label.end !== undefined)
   return labels.map((label, index) => {
     const isToward = isHeaded ? label.end === 'to' : index === 0
-    const position = isHeaded ? (isToward ? positions.at(-1)! : positions[0]!) : positions[index]!
+    const position = isHeaded ? positions.at(isToward ? -1 : 0)! : positions[index]!
     const side: EdgeSide = isToward ? -1 : 1
     return { position, side, heading: isToward ? 'along' : 'against' }
   })

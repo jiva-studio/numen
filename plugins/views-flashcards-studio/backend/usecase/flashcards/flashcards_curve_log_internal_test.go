@@ -3,6 +3,7 @@ package flashcards
 import (
 	"context"
 	"errors"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/reviewjson"
 	"io/fs"
 	"slices"
 	"strings"
@@ -125,7 +126,7 @@ func TestCurveInternalsAndErrors(t *testing.T) {
 	// Test ProjectCurve.Execute error branches (log read error, assignment error, countPointingDecks error, simulation error)
 	// and Overdue / Unbegun population.
 	rcEnv := NewListReviewCards(env.Ports.Readers, env.Queries, cards.NewRead(env.Ports.Readers, env.Queries))
-	schedLogErr := NewSchedules(stubLogStores{openErr: errBoom}, review.NewFSRS(), day, rcEnv, deckPresets)
+	schedLogErr := NewSchedules(stubLogStores{openErr: errBoom}, reviewjson.Codec{}, review.NewFSRS(), day, rcEnv, deckPresets)
 	if _, err := NewProjectCurve(rcEnv, schedLogErr, deckPresets, day, newFakeClock(now)).Execute(
 		ctx, env.Vault, "P.md", review.NewDefaultPreset(),
 	); !errors.Is(err, errBoom) {
@@ -141,7 +142,7 @@ func TestCurveInternalsAndErrors(t *testing.T) {
 		Index:   scanOf(env),
 		Now:     newFakeClock(now),
 	})
-	schedLinkFail := NewSchedules(env.Ports.Logs, review.NewFSRS(), day, rcEnv, presetsLinkFail)
+	schedLinkFail := NewSchedules(env.Ports.Logs, reviewjson.Codec{}, review.NewFSRS(), day, rcEnv, presetsLinkFail)
 	if _, err := NewProjectCurve(rcEnv, schedLinkFail, presetsLinkFail, day, newFakeClock(now)).Execute(
 		ctx, env.Vault, "", review.NewDefaultPreset(),
 	); !errors.Is(err, errBoom) {
@@ -162,7 +163,7 @@ func TestCurveInternalsAndErrors(t *testing.T) {
 		Now:     newFakeClock(now),
 	})
 
-	schedEmptyDeck := NewSchedules(envEmptyDeck.Ports.Logs, review.NewFSRS(), day, rcEmptyDeck, presetsEmptyFail)
+	schedEmptyDeck := NewSchedules(envEmptyDeck.Ports.Logs, reviewjson.Codec{}, review.NewFSRS(), day, rcEmptyDeck, presetsEmptyFail)
 	if _, err := NewProjectCurve(rcEmptyDeck, schedEmptyDeck, presetsEmptyFail, day, newFakeClock(now)).Execute(
 		ctx, envEmptyDeck.Vault, "", review.NewDefaultPreset(),
 	); !errors.Is(err, errBoom) {
@@ -172,7 +173,7 @@ func TestCurveInternalsAndErrors(t *testing.T) {
 	// Canceled context triggers run.Curve error at line 155.
 	ctxCancel, cancel := context.WithCancel(ctx)
 	cancel()
-	schedEnv := NewSchedules(env.Ports.Logs, review.NewFSRS(), day, rcEnv, deckPresets)
+	schedEnv := NewSchedules(env.Ports.Logs, reviewjson.Codec{}, review.NewFSRS(), day, rcEnv, deckPresets)
 	if _, err := NewProjectCurve(rcEnv, schedEnv, deckPresets, day, newFakeClock(now)).Execute(
 		ctxCancel, env.Vault, "P.md", review.NewDefaultPreset(),
 	); !errors.Is(err, context.Canceled) {
@@ -180,7 +181,7 @@ func TestCurveInternalsAndErrors(t *testing.T) {
 	}
 
 	// Successful Execute with 1 overdue card and 1 unbegun card in decks/A.md.
-	writer, err := Log{Stores: env.Ports.Logs, Entropy: machineclock.Entropy{}}.Open(ctx, env.Vault, now.Add(-48*time.Hour))
+	writer, err := Log{Stores: env.Ports.Logs, Entropy: machineclock.Entropy{}, Format: reviewjson.Codec{}}.Open(ctx, env.Vault, now.Add(-48*time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -217,7 +218,7 @@ func TestLogInternalsAndErrors(t *testing.T) {
 		t.Fatalf("expected GetHistory with nil order to order answers, got %+v", rl.GetHistory())
 	}
 
-	logFail := Log{Stores: stubLogStores{openErr: errBoom}}
+	logFail := Log{Stores: stubLogStores{openErr: errBoom}, Format: reviewjson.Codec{}}
 	if _, err := logFail.GetLogFiles(ctx, v); !errors.Is(err, errBoom) {
 		t.Fatalf("expected Open error in GetLogFiles, got %v", err)
 	}
@@ -233,7 +234,7 @@ func TestLogInternalsAndErrors(t *testing.T) {
 			return nil, fs.ErrNotExist
 		},
 	}
-	lfGone, err := (Log{}).ReadFile(ctx, storeGone, ports.Entry{Run: "gone"})
+	lfGone, err := (Log{Format: reviewjson.Codec{}}).ReadFile(ctx, storeGone, ports.Entry{Run: "gone"})
 	if err != nil || !lfGone.IsGone || lfGone.Size != 0 || lfGone.Skipped != 0 {
 		t.Fatalf("expected IsGone with Size=0 Skipped=0, got %+v, %v", lfGone, err)
 	}
@@ -243,13 +244,13 @@ func TestLogInternalsAndErrors(t *testing.T) {
 			return nil, ports.ErrLockedByAnother
 		},
 	}
-	lfLocked, err := (Log{}).ReadFile(ctx, storeLocked, ports.Entry{Run: "locked"})
+	lfLocked, err := (Log{Format: reviewjson.Codec{}}).ReadFile(ctx, storeLocked, ports.Entry{Run: "locked"})
 	if err != nil || !lfLocked.IsUnreadable || lfLocked.Size != 0 || lfLocked.Skipped != 1 {
 		t.Fatalf("expected IsUnreadable with Size=0 Skipped=1, got %+v, %v", lfLocked, err)
 	}
 
 	rec := NewRecord(newFakeClock(now), machineclock.Entropy{})
-	writer := &LogWriter{store: stubLogStore{}, run: "r1"}
+	writer := &LogWriter{store: stubLogStore{}, format: reviewjson.Codec{}, run: "r1"}
 	if _, err := rec.Answer(ctx, writer, review.CardID{Card: "c1", Template: "T"}, review.Rating(99), 0); !errors.Is(err, ErrNoRating) {
 		t.Fatalf("expected wrapped ErrNoRating, got %v", err)
 	}
@@ -261,7 +262,7 @@ func TestLogInternalsAndErrors(t *testing.T) {
 		t.Fatalf("unexpected TakeBack answer: %+v", undone)
 	}
 
-	writerFail := &LogWriter{store: stubLogStore{appendErr: errBoom}, run: "r2"}
+	writerFail := &LogWriter{store: stubLogStore{appendErr: errBoom}, format: reviewjson.Codec{}, run: "r2"}
 	if _, err := rec.TakeBack(ctx, writerFail, "01J00000000000000000000001"); !errors.Is(err, errBoom) {
 		t.Fatalf("expected TakeBack append error, got %v", err)
 	}

@@ -18,6 +18,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/progress"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/scan"
+	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/progressjson"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/ports"
 )
 
@@ -137,8 +138,7 @@ func (s *stubStore) Read(ctx context.Context, name string) ([]byte, error) {
 
 func (s *stubStore) Write(ctx context.Context, name string, data []byte) error {
 	if strings.HasSuffix(name, ".progress.json") {
-		var rec progress.Record
-		if err := json.Unmarshal(data, &rec); err == nil {
+		if rec, err := (progressjson.Codec{}).ParseRecord(data); err == nil {
 			s.recordedLengths = append(s.recordedLengths, len(rec.Pages))
 		}
 	}
@@ -180,13 +180,13 @@ func TestReadRecordHandlesErrorsAndCorruptJSON(t *testing.T) {
 	v := hosttest.New("Physics")
 	readSentinel := errors.New("disk read failed")
 	s := &stubStore{Folder: v.Store(), readData: []byte("{}"), readErr: readSentinel}
-	if rec, err := readRecord(t.Context(), s, "books/scan.pdf"); rec != nil || !errors.Is(err, readSentinel) {
+	if rec, err := readRecord(t.Context(), s, progressjson.Codec{}, "books/scan.pdf"); rec != nil || !errors.Is(err, readSentinel) {
 		t.Fatalf("readRecord on read error: %+v, %v", rec, err)
 	}
 
 	s = &stubStore{Folder: v.Store(), readData: []byte("{invalid-json"), readErr: nil}
 	var syntaxErr *json.SyntaxError
-	if rec, err := readRecord(t.Context(), s, "books/scan.pdf"); rec != nil || !errors.As(err, &syntaxErr) {
+	if rec, err := readRecord(t.Context(), s, progressjson.Codec{}, "books/scan.pdf"); rec != nil || !errors.As(err, &syntaxErr) {
 		t.Fatalf("readRecord on invalid JSON: %+v, %v, want *json.SyntaxError", rec, err)
 	}
 
@@ -195,7 +195,7 @@ func TestReadRecordHandlesErrorsAndCorruptJSON(t *testing.T) {
 		Pages: [][]progress.Part{{{Text: "bad", Rects: [][4]float32{{float32(math.NaN()), 0, 1, 1}}}}},
 	}
 	var unsupported *json.UnsupportedValueError
-	if err := writeRecord(t.Context(), v.Store(), nanRec); !errors.As(err, &unsupported) {
+	if err := writeRecord(t.Context(), v.Store(), progressjson.Codec{}, nanRec); !errors.As(err, &unsupported) {
 		t.Fatalf("writeRecord on NaN rect = %v, want *json.UnsupportedValueError", err)
 	}
 }
@@ -210,7 +210,7 @@ func TestStoringVersionFailsOnInvalidSelector(t *testing.T) {
 	}
 	v := hosttest.New("Physics")
 	texts := hosttest.NewTexts("Physics", "md.numen.engines.ocr")
-	if _, err := putVersion(t.Context(), reach{vault: v, store: v.Store(), texts: texts}, rec); err == nil {
+	if _, err := putVersion(t.Context(), reach{format: progressjson.Codec{}, vault: v, store: v.Store(), texts: texts}, rec); err == nil {
 		t.Fatal("putVersion succeeded on NaN rect")
 	}
 }
@@ -279,7 +279,7 @@ func TestReadPagesBatchesAndReportsProgress(t *testing.T) {
 	s := &stubStore{Folder: v.Store()}
 	texts := hosttest.NewTexts("Physics", "md.numen.engines.ocr")
 	recEngine := &stubRecognizer{blocks: []scan.Block{{Text: "line"}}}
-	r, err := New(Host{
+	r, err := New(Host{Records: progressjson.Codec{},
 		Documents: pictures{}, GetVault: func(id domain.VaultID) Files { return v.With(id) },
 		Store: foldersOf(s), GetTexts: versionsOf(texts), Queue: q}, func(context.Context) (ports.Recognizer, error) {
 		return recEngine, nil
@@ -313,7 +313,7 @@ func TestReadPagesBatchesAndReportsProgress(t *testing.T) {
 	}
 
 	qInitErr := &stubQueue{reportErr: errors.New("initial report failed"), reportErrAt: 1}
-	rInitErr, err := New(Host{
+	rInitErr, err := New(Host{Records: progressjson.Codec{},
 		Documents: pictures{}, GetVault: func(id domain.VaultID) Files { return v.With(id) },
 		Store: foldersOf(s), GetTexts: versionsOf(texts), Queue: qInitErr}, func(context.Context) (ports.Recognizer, error) {
 		return recEngine, nil
@@ -349,7 +349,7 @@ func TestReadPagesBatchesAndReportsProgress(t *testing.T) {
 	}
 
 	qStepErr := &stubQueue{reportErr: errors.New("step report failed"), reportErrAt: 2}
-	rStepErr, err := New(Host{
+	rStepErr, err := New(Host{Records: progressjson.Codec{},
 		Documents: pictures{}, GetVault: func(id domain.VaultID) Files { return v.With(id) },
 		Store: foldersOf(s), GetTexts: versionsOf(texts), Queue: qStepErr}, func(context.Context) (ports.Recognizer, error) {
 		return recEngine, nil
@@ -371,7 +371,7 @@ func TestRecognitionVersionStorage(t *testing.T) {
 
 	emptyRec := &progress.Record{Path: "books/scan.pdf", InputHash: "h1", PageCount: 1}
 	emptyWriteErrStore := &stubStore{Folder: v.Store(), writeErr: errors.New("write failed")}
-	if _, err := putVersion(t.Context(), reach{vault: v, store: emptyWriteErrStore, texts: texts}, emptyRec); !errors.Is(err, emptyWriteErrStore.writeErr) {
+	if _, err := putVersion(t.Context(), reach{format: progressjson.Codec{}, vault: v, store: emptyWriteErrStore, texts: texts}, emptyRec); !errors.Is(err, emptyWriteErrStore.writeErr) {
 		t.Fatalf("putVersion on empty record when its failure could not be kept = %v, want %v", err, emptyWriteErrStore.writeErr)
 	}
 	delErrStore := &stubStore{Folder: v.Store(), deleteErr: errors.New("delete failed")}
@@ -383,16 +383,16 @@ func TestRecognitionVersionStorage(t *testing.T) {
 		Pages:     [][]progress.Part{{{Text: "some text\n\n"}}},
 	}
 	writeErrStore := &stubStore{Folder: v.Store(), writeErr: errors.New("write failed")}
-	if _, err := putVersion(t.Context(), reach{vault: v, store: writeErrStore, texts: texts}, fullRec); !errors.Is(err, writeErrStore.writeErr) {
+	if _, err := putVersion(t.Context(), reach{format: progressjson.Codec{}, vault: v, store: writeErrStore, texts: texts}, fullRec); !errors.Is(err, writeErrStore.writeErr) {
 		t.Fatalf("putVersion when WriteText failed = %v, want %v", err, writeErrStore.writeErr)
 	}
 
 	putErrTexts := &stubTexts{TextVersions: texts, putErr: errors.New("put version failed")}
-	if _, err := putVersion(t.Context(), reach{vault: v, store: v.Store(), texts: putErrTexts}, fullRec); err == nil {
+	if _, err := putVersion(t.Context(), reach{format: progressjson.Codec{}, vault: v, store: v.Store(), texts: putErrTexts}, fullRec); err == nil {
 		t.Fatal("putVersion succeeded when PutVersion failed")
 	}
 
-	if _, err := putVersion(t.Context(), reach{vault: v, store: delErrStore, texts: texts}, fullRec); err == nil {
+	if _, err := putVersion(t.Context(), reach{format: progressjson.Codec{}, vault: v, store: delErrStore, texts: texts}, fullRec); err == nil {
 		t.Fatal("putVersion on non-empty record succeeded when Delete failed")
 	}
 
@@ -422,7 +422,7 @@ func TestRecognizeErrorAndCancelPaths(t *testing.T) {
 	v.Refuse("refused.png", readSentinel)
 	reportSentinel := errors.New("report task failed")
 	qReportFail := &stubQueue{reportErr: reportSentinel}
-	rReportFail, err := New(Host{
+	rReportFail, err := New(Host{Records: progressjson.Codec{},
 		Documents: pictures{}, GetVault: func(id domain.VaultID) Files { return v.With(id) },
 		Store: foldersOf(v.Store()), GetTexts: versionsOf(texts), Queue: qReportFail}, func(context.Context) (ports.Recognizer, error) {
 		return &stubRecognizer{}, nil
@@ -442,7 +442,7 @@ func TestRecognizeErrorAndCancelPaths(t *testing.T) {
 	cancelCtx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	qCancel := &stubQueue{onRelease: cancel, releaseErr: context.Canceled, finishErr: errors.New("finish ignored when recognition failed")}
-	rCancel, err := New(Host{
+	rCancel, err := New(Host{Records: progressjson.Codec{},
 		Documents: pictures{}, GetVault: func(id domain.VaultID) Files { return v.With(id) },
 		Store: foldersOf(v.Store()), GetTexts: versionsOf(texts), Queue: qCancel}, func(context.Context) (ports.Recognizer, error) {
 		return &stubRecognizer{blocks: []scan.Block{{Text: "hello"}}}, nil
@@ -460,7 +460,7 @@ func TestRecognizeErrorAndCancelPaths(t *testing.T) {
 	// 3. FinishTask error returned with non-zero Result when recognition succeeds.
 	finishSentinel := errors.New("finish task failed")
 	qFinishErr := &stubQueue{finishErr: finishSentinel}
-	rFinishErr, err := New(Host{
+	rFinishErr, err := New(Host{Records: progressjson.Codec{},
 		Documents: pictures{}, GetVault: func(id domain.VaultID) Files { return v.With(id) },
 		Store: foldersOf(v.Store()), GetTexts: versionsOf(texts), Queue: qFinishErr}, func(context.Context) (ports.Recognizer, error) {
 		return &stubRecognizer{blocks: []scan.Block{{Text: "hello"}}}, nil
@@ -473,7 +473,7 @@ func TestRecognizeErrorAndCancelPaths(t *testing.T) {
 	}
 
 	qOK := &stubQueue{}
-	rOK, err := New(Host{
+	rOK, err := New(Host{Records: progressjson.Codec{},
 		Documents: pictures{}, GetVault: func(id domain.VaultID) Files { return v.With(id) },
 		Store: foldersOf(v.Store()), GetTexts: versionsOf(texts), Queue: qOK}, func(context.Context) (ports.Recognizer, error) {
 		return &stubRecognizer{blocks: []scan.Block{{Text: "hello"}}}, nil
@@ -485,7 +485,7 @@ func TestRecognizeErrorAndCancelPaths(t *testing.T) {
 	// 6. readRecord error in Recognize.
 	storeReadSentinel := errors.New("store read failed")
 	rStoreErr, err := New(
-		Host{
+		Host{Records: progressjson.Codec{},
 			Documents: pictures{}, GetVault: func(id domain.VaultID) Files { return v.With(id) },
 			Store: foldersOf(&stubStore{Folder: v.Store(), readErr: storeReadSentinel}), GetTexts: versionsOf(texts), Queue: qOK},
 		func(context.Context) (ports.Recognizer, error) { return &stubRecognizer{}, nil },
@@ -506,7 +506,7 @@ func TestRecognizeErrorAndCancelPaths(t *testing.T) {
 	// 8. EnqueueWork error in Recognize.
 	enqueueSentinel := errors.New("queue full")
 	rEnqueueErr, err := New(
-		Host{
+		Host{Records: progressjson.Codec{},
 			Documents: pictures{}, GetVault: func(id domain.VaultID) Files { return v.With(id) }, Store: foldersOf(v.Store()), GetTexts: versionsOf(texts), Queue: &stubQueue{enqueueErr: enqueueSentinel}},
 		func(context.Context) (ports.Recognizer, error) { return &stubRecognizer{}, nil },
 	)
@@ -520,7 +520,7 @@ func TestRecognizeErrorAndCancelPaths(t *testing.T) {
 	// 9. Recognizer open error in Recognize.
 	openSentinel := errors.New("open failed")
 	rOpenErr, err := New(
-		Host{
+		Host{Records: progressjson.Codec{},
 			Documents: pictures{}, GetVault: func(id domain.VaultID) Files { return v.With(id) }, Store: foldersOf(v.Store()), GetTexts: versionsOf(texts), Queue: qOK},
 		func(context.Context) (ports.Recognizer, error) { return nil, openSentinel },
 	)
@@ -534,7 +534,7 @@ func TestRecognizeErrorAndCancelPaths(t *testing.T) {
 	// 10. Turn Release error joins with nil err and preserves non-zero Result (both with and without ReportTask error).
 	releaseSentinel := errors.New("turn release failed")
 	rReleaseErr, err := New(
-		Host{
+		Host{Records: progressjson.Codec{},
 			Documents: pictures{}, GetVault: func(id domain.VaultID) Files { return v.With(id) }, Store: foldersOf(v.Store()), GetTexts: versionsOf(texts), Queue: &stubQueue{releaseErr: releaseSentinel}},
 		func(context.Context) (ports.Recognizer, error) {
 			return &stubRecognizer{blocks: []scan.Block{{Text: "hello"}}}, nil
@@ -548,7 +548,7 @@ func TestRecognizeErrorAndCancelPaths(t *testing.T) {
 	}
 
 	rReleaseAndReportErr, err := New(
-		Host{
+		Host{Records: progressjson.Codec{},
 			Documents: pictures{}, GetVault: func(id domain.VaultID) Files { return v.With(id) },
 			Store: foldersOf(v.Store()), GetTexts: versionsOf(texts), Queue: &stubQueue{releaseErr: releaseSentinel, reportErr: reportSentinel, reportErrAt: 3}},
 		func(context.Context) (ports.Recognizer, error) {
@@ -567,7 +567,7 @@ func TestRecognizeErrorAndCancelPaths(t *testing.T) {
 	t.Cleanup(emptyCancel)
 	qEmptyCancel := &stubQueue{onRelease: emptyCancel, releaseErr: context.Canceled}
 	rEmptyCancel, err := New(
-		Host{
+		Host{Records: progressjson.Codec{},
 			Documents: pictures{}, GetVault: func(id domain.VaultID) Files { return v.With(id) },
 			Store: foldersOf(v.Store()), GetTexts: versionsOf(texts), Queue: qEmptyCancel},
 		func(context.Context) (ports.Recognizer, error) {
@@ -601,7 +601,7 @@ func TestStartIsRunningAndGetVaultIDErrors(t *testing.T) {
 
 	vaultErr := errors.New("vault lookup failed")
 	rVaultErr, err := New(
-		Host{
+		Host{Records: progressjson.Codec{},
 			Documents: pictures{},
 			GetVault:  func(id domain.VaultID) Files { return failingVaultFiles{Files: v.With(id), vaultErr: vaultErr} },
 			Store:     foldersOf(v.Store()),
@@ -625,7 +625,7 @@ func TestStartIsRunningAndGetVaultIDErrors(t *testing.T) {
 
 	reportErr := errors.New("initial task report failed")
 	rStartReportErr, err := New(
-		Host{
+		Host{Records: progressjson.Codec{},
 			Documents: pictures{},
 			GetVault:  func(id domain.VaultID) Files { return v.With(id) },
 			Store:     foldersOf(v.Store()),
@@ -650,7 +650,7 @@ func TestStartIsRunningAndGetVaultIDErrors(t *testing.T) {
 	var reportedWhat string
 	var reportedErr error
 	rBg, err := New(
-		Host{
+		Host{Records: progressjson.Codec{},
 			Documents: pictures{},
 			GetVault:  func(id domain.VaultID) Files { return v.With(id) },
 			Store:     foldersOf(v.Store()),
@@ -741,7 +741,7 @@ func TestRecognitionPreparesDocumentsBeforeItsTurn(t *testing.T) {
 	texts.WriteFile("scan.png", []byte(pngRaw))
 	prepares := 0
 	queue := &turnQueue{prepares: &prepares}
-	r, err := New(Host{
+	r, err := New(Host{Records: progressjson.Codec{},
 		Documents: preparedPictures{prepares: &prepares}, GetVault: func(id domain.VaultID) Files { return v.With(id) },
 		Store: foldersOf(v.Store()), GetTexts: versionsOf(texts), Queue: queue,
 	}, func(context.Context) (ports.Recognizer, error) {
@@ -780,22 +780,23 @@ func TestKeepFailureWritesTheReasonUnlessCanceled(t *testing.T) {
 
 	canceled, cancel := context.WithCancel(t.Context())
 	cancel()
-	if err := keepFailure(canceled, v.Store(), &progress.Record{Path: "books/scan.pdf", InputHash: "h1"}, failure); !errors.Is(err, failure) {
+	if err := keepFailure(canceled, v.Store(), progressjson.Codec{}, &progress.Record{Path: "books/scan.pdf", InputHash: "h1"}, failure); !errors.Is(err, failure) {
 		t.Fatalf("keepFailure on a canceled run = %v, want %v", err, failure)
 	}
-	if rec, err := readRecord(t.Context(), v.Store(), "books/scan.pdf"); err != nil || rec != nil {
+	if rec, err := readRecord(t.Context(), v.Store(), progressjson.Codec{}, "books/scan.pdf"); err != nil || rec != nil {
 		t.Fatalf("a canceled run kept %+v (%v), want nothing", rec, err)
 	}
 
 	writeErrStore := &stubStore{Folder: v.Store(), writeErr: errors.New("write failed")}
-	if err := keepFailure(t.Context(), writeErrStore, &progress.Record{Path: "books/scan.pdf", InputHash: "h1"}, failure); !errors.Is(err, failure) || !errors.Is(err, writeErrStore.writeErr) {
+	stalled := &progress.Record{Path: "books/scan.pdf", InputHash: "h1"}
+	if err := keepFailure(t.Context(), writeErrStore, progressjson.Codec{}, stalled, failure); !errors.Is(err, failure) || !errors.Is(err, writeErrStore.writeErr) {
 		t.Fatalf("keepFailure when the write failed = %v, want both errors", err)
 	}
 
-	if err := keepFailure(t.Context(), v.Store(), getFailedRecord(nil, "books/scan.pdf", "h1"), failure); !errors.Is(err, failure) {
+	if err := keepFailure(t.Context(), v.Store(), progressjson.Codec{}, getFailedRecord(nil, "books/scan.pdf", "h1"), failure); !errors.Is(err, failure) {
 		t.Fatalf("keepFailure = %v, want %v", err, failure)
 	}
-	rec, err := readRecord(t.Context(), v.Store(), "books/scan.pdf")
+	rec, err := readRecord(t.Context(), v.Store(), progressjson.Codec{}, "books/scan.pdf")
 	if err != nil || !rec.HasFailed("h1") || rec.Failure != failure.Error() {
 		t.Fatalf("kept %+v (%v), want the failure of h1", rec, err)
 	}
