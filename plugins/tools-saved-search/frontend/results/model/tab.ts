@@ -76,109 +76,41 @@ const getFailureKey = (answer: GetResultsResponse): string =>
 
 const getNotice = (answer: GetResultsResponse): string => `${answer.title}: ${answer.failure}`
 
-/** The tab reads GetResults on each change of the watch, the last change winning, and runs no search. */
-export function createSavedSearchTab(notePath: string, deps: SavedSearchTabDeps): SavedSearchTab {
-  const { service } = deps
-  const path = ref(notePath)
-  const response = shallowRef<GetResultsResponse | null>(null)
-  const view = shallowRef<ResultsView | null>(null)
-  const filter = ref('')
-  const hiddenSources = shallowRef<ReadonlySet<string>>(new Set())
-  const failure = ref('')
-  const isEditing = ref(false)
-  const saveProblems = shallowRef<readonly Problem[]>([])
-  const functions = shallowRef<readonly SearchFunction[]>([])
-  const isAnswerObsolete = ref(false)
-  let functionsRead: Promise<void> | null = null
-  let catalogFailure: string | null = null
-  let editorSession = 0
-  const life = new AbortController()
-  let watching: AbortController | null = null
-  let reading: AbortController | null = null
-  let shownFailure: string | null = null
-
+/** The text that narrows the results and the sources the person hid. */
+function createResultsFilter(view: Readonly<Ref<ResultsView | null>>) {
   const items = computed(() =>
     filterItems(view.value?.items ?? [], filter.value, hiddenSources.value),
   )
 
-  const queryProblems = computed<readonly Problem[]>(() => {
-    if (saveProblems.value.length > 0) return saveProblems.value
-    if (isAnswerObsolete.value) return []
-    return (response.value?.errors ?? []).filter(isInQuery)
-  })
-
-  const tellFailure = (answer: GetResultsResponse): void => {
-    const key = getFailureKey(answer)
-    if (shownFailure !== null && key !== '' && key !== shownFailure) deps.notify(getNotice(answer))
-    shownFailure = key
+  return {
+    filter,
+    hiddenSources,
+    items,
+    setFilter: (next: string): void => {
+      filter.value = next
+    },
+    setSourceShown: (source: string, isShown: boolean): void => {
+      const next = new Set(hiddenSources.value)
+      if (isShown) next.delete(source)
+      else next.add(source)
+      hiddenSources.value = next
+    },
+    showAllSources: (): void => {
+      hiddenSources.value = new Set()
+    },
   }
+}
 
-  const show = (answer: GetResultsResponse): void => {
-    tellFailure(answer)
-    response.value = answer
-    isAnswerObsolete.value = false
-    view.value = getResultsView(answer, words, deps.locale)
-    failure.value = ''
-  }
+/** The catalog of the search language, read once when the editor first opens, and again after a read that failed. */
+function createFunctionCatalog(
+  service: SavedSearchService,
+  life: AbortController,
+  failure: Ref<string>,
+) {
+  let functionsRead: Promise<void> | null = null
+  let catalogFailure: string | null = null
 
-  const read = (): Promise<void> => {
-    reading?.abort()
-    const call = new AbortController()
-    reading = call
-    return service.getResults({ path: path.value }, call.signal).then(
-      (answer) => {
-        if (!call.signal.aborted) show(answer)
-      },
-      (error: unknown) => {
-        if (!call.signal.aborted) failure.value = getMessage(error)
-      },
-    )
-  }
-
-  const watch = async (call: AbortController): Promise<void> => {
-    try {
-      for await (const _change of service.watchResults({ path: path.value }, call.signal)) {
-        read().catch(() => undefined)
-      }
-    } catch (error) {
-      if (!call.signal.aborted) failure.value = getMessage(error)
-    } finally {
-      if (watching === call) watching = null
-    }
-  }
-
-  const follow = (): void => {
-    if (watching || life.signal.aborted) return
-    const call = new AbortController()
-    watching = call
-    watch(call).catch(() => undefined)
-  }
-
-  const openResult = (index: number): void => {
-    const result = response.value?.results[index]
-    if (!result) return
-    if (result.isWholeFile) {
-      deps.openAt(result.path, [{ start: 0, end: 0 }])
-      return
-    }
-    deps.openAt(result.path, [{ start: result.start, end: result.start + result.length }])
-  }
-
-  const saveSearch = async (change: SearchChange): Promise<void> => {
-    const session = editorSession
-    try {
-      const answer = await service.updateSearch({ path: path.value, ...change }, life.signal)
-      if (session === editorSession) saveProblems.value = answer.errors
-      if (answer.errors.length === 0) {
-        isAnswerObsolete.value = true
-        await read()
-      }
-    } catch (error) {
-      if (!life.signal.aborted) failure.value = getMessage(error)
-    }
-  }
-
-  const readFunctions = (): void => {
+  const read = (): void => {
     functionsRead ??= service.listSearchFunctions({}, life.signal).then(
       (answer) => {
         functions.value = answer.functions
@@ -194,52 +126,89 @@ export function createSavedSearchTab(notePath: string, deps: SavedSearchTabDeps)
     )
   }
 
+  return { functions, read }
+}
+
+interface ResultsFeedOptions {
+  readonly service: SavedSearchService
+  readonly path: string
+  readonly life: AbortController
+  readonly onAnswer: (answer: GetResultsResponse) => void
+  readonly onFailure: (message: string) => void
+}
+
+/** The results of the note, read on each change of its watch: the last read wins, and a read of an older change is dropped. */
+function createResultsFeed(options: ResultsFeedOptions) {
+  const { service, path, life, onAnswer, onFailure } = options
+  let watching: AbortController | null = null
+  let reading: AbortController | null = null
+
+  const feed = createResultsFeed({
+    service,
+    path: notePath,
+    life,
+    onAnswer: show,
+    onFailure: (message) => {
+      failure.value = message
+    },
+  })
+
+  const openResult = (index: number): void => {
+    const result = response.value?.results[index]
+    if (!result) return
+    const start = result.isWholeFile ? 0 : result.start
+    const end = result.isWholeFile ? 0 : result.start + result.length
+    deps.openAt(result.path, [{ start, end }])
+  }
+
+  const saveSearch = async (change: SearchChange): Promise<void> => {
+    const session = editorSession
+    try {
+      const answer = await service.updateSearch({ path: path.value, ...change }, life.signal)
+      if (session === editorSession) saveProblems.value = answer.errors
+      if (answer.errors.length === 0) {
+        isAnswerObsolete.value = true
+        await feed.read()
+      }
+    } catch (error) {
+      if (!life.signal.aborted) failure.value = getMessage(error)
+    }
+  }
+
   const setEditing = (next: boolean): void => {
     isEditing.value = next
     editorSession++
-    if (next) readFunctions()
+    if (next) catalog.read()
     else saveProblems.value = []
-  }
-
-  const setSourceShown = (source: string, isShown: boolean): void => {
-    const next = new Set(hiddenSources.value)
-    if (isShown) next.delete(source)
-    else next.add(source)
-    hiddenSources.value = next
   }
 
   const dispose = (): void => {
     life.abort()
-    watching?.abort()
-    reading?.abort()
+    feed.stop()
   }
 
   return {
     state: {
       path: readonly(path),
       view: readonly(view),
-      items,
-      filter: readonly(filter),
-      hiddenSources: readonly(hiddenSources),
+      items: results.items,
+      filter: readonly(results.filter),
+      hiddenSources: readonly(results.hiddenSources),
       failure: readonly(failure),
       isEditing: readonly(isEditing),
       queryProblems,
-      functions: readonly(functions),
+      functions: readonly(catalog.functions),
       getNow: deps.getNow,
       actions: {
         openResult,
         saveSearch,
         setEditing,
-        setFilter: (next: string) => {
-          filter.value = next
-        },
-        setSourceShown,
-        showAllSources: () => {
-          hiddenSources.value = new Set()
-        },
+        setFilter: results.setFilter,
+        setSourceShown: results.setSourceShown,
+        showAllSources: results.showAllSources,
       },
     },
-    follow,
+    follow: feed.follow,
     dispose,
   }
 }

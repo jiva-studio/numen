@@ -6,14 +6,10 @@ import {
   type FileText,
 } from '@numen/plugin-sdk'
 import type { TextFiles } from '../api/textFiles'
-import { findLineBreak, joinLines, type LineBreak } from '../lib/lineBreak'
+import { createTextFileSnapshot, type TextDocument } from './textFileSnapshot'
+import { createTextFileWriter } from './textFileWriter'
 
-/** The text an editor shows: its lines, and the whole text with `\n` between them. */
-export interface TextDocument {
-  getLines(): readonly string[]
-  getText(): string
-  replace(text: string): void
-}
+export type { TextDocument }
 
 /**
  * One text file of a tab: read once, then written whole after each edit, one write at a time, each over
@@ -23,113 +19,36 @@ export interface TextDocument {
 export function useTextFile(path: string, files: TextFiles) {
   const conflict = ref<FileConflict>(null)
   const failure = ref<FileFailure | null>(null)
-
-  let shown: TextDocument | null = null
-  let lineBreak: LineBreak
-  let baseline: string | null = null
-  let saved: string
-  let onDisk: FileText | null = null
-  let running: Promise<void> | null = null
-  let isCheckWaiting = false
-  let isWriteForced = false
-  let diskGeneration = 0
-
-  const toDocumentText = (text: string): string => text.replace(/\r\n?/g, '\n')
-
-  const isDirty = (): boolean => shown !== null && (isWriteForced || shown.getText() !== saved)
-
-  const holdText = (text: string): TextDocument => {
-    let held = text
-    return {
-      getLines: () => held.split('\n'),
-      getText: () => held,
-      replace: (next) => {
-        held = toDocumentText(next)
-      },
-    }
-  }
+  const snapshot = createTextFileSnapshot()
+  const writer = createTextFileWriter({
+    path,
+    files,
+    snapshot,
+    conflict,
+    failure,
+    onIdleCheck: () => checkDisk(),
+  })
 
   const showFile = (file: FileText): void => {
-    lineBreak = findLineBreak(file.text)
-    baseline = file.at
-    saved = toDocumentText(file.text)
-    onDisk = null
-    isWriteForced = false
+    snapshot.show(file)
     conflict.value = null
     failure.value = null
-    shown?.replace(file.text)
-  }
-
-  async function settleChanged(): Promise<void> {
-    const read = await files.readText(path)
-    if (read.ok) {
-      onDisk = read.value
-      conflict.value = 'stale'
-    } else if (read.error === 'notFound') {
-      onDisk = null
-      conflict.value = 'gone'
-    } else {
-      failure.value = read.error
-    }
-  }
-
-  async function writeOnce(edited: TextDocument): Promise<boolean> {
-    const lines = edited.getLines()
-    diskGeneration += 1
-    const written = await files.writeText(path, joinLines(lines, lineBreak), baseline)
-    if (written.ok) {
-      baseline = written.value
-      saved = lines.join('\n')
-      isWriteForced = false
-      failure.value = null
-      return true
-    }
-    if (written.error === 'changed') await settleChanged()
-    else failure.value = written.error
-    return false
-  }
-
-  // The first await lets `save` hold the run before it can end. `running` is cleared with no await after the
-  // last look at the editor, so an edit either finds the loop running and is written by it, or starts the next.
-  async function runWrites(): Promise<void> {
-    await Promise.resolve()
-    try {
-      let isWritten = true
-      while (isWritten && shown && conflict.value === null && isDirty())
-        isWritten = await writeOnce(shown)
-    } catch {
-      failure.value = 'unreachable'
-    }
-    running = null
-    if (isCheckWaiting) {
-      isCheckWaiting = false
-      await checkDisk()
-    }
-  }
-
-  /** Writes what the editor holds and the file does not, and answers when nothing is left to write. */
-  function save(): Promise<void> {
-    running ??= runWrites()
-    return running
   }
 
   async function checkDisk(): Promise<void> {
-    if (running) {
-      isCheckWaiting = true
-      return
-    }
-    if (conflict.value !== null || !shown) return
+    if (writer.deferCheck()) return
+    if (conflict.value !== null || !snapshot.shown) return
     // A read that answers after a later read or write has started holds an older state of the file.
-    const generation = ++diskGeneration
+    const generation = ++snapshot.generation
     const read = await files.readText(path)
-    if (generation !== diskGeneration) return
+    if (generation !== snapshot.generation) return
     if (!read.ok) {
       if (read.error === 'notFound') conflict.value = 'gone'
       return
     }
-    if (read.value.at === baseline) return
-    if (isDirty()) {
-      onDisk = read.value
+    if (read.value.at === snapshot.baseline) return
+    if (snapshot.isDirty()) {
+      snapshot.onDisk = read.value
       conflict.value = 'stale'
     } else {
       showFile(read.value)
@@ -137,17 +56,15 @@ export function useTextFile(path: string, files: TextFiles) {
   }
 
   async function keepMine(): Promise<void> {
-    isWriteForced ||= conflict.value === 'gone'
-    baseline = conflict.value === 'gone' ? null : (onDisk?.at ?? baseline)
-    onDisk = null
+    snapshot.keepMine(conflict.value === 'gone')
     conflict.value = null
     failure.value = null
-    await save()
+    await writer.save()
   }
 
   async function takeFile(): Promise<void> {
-    if (onDisk) {
-      showFile(onDisk)
+    if (snapshot.onDisk) {
+      showFile(snapshot.onDisk)
       return
     }
     const read = await files.readText(path)
@@ -166,15 +83,13 @@ export function useTextFile(path: string, files: TextFiles) {
         failure.value = read.error
         return
       }
-      lineBreak = findLineBreak(read.value.text)
-      baseline = read.value.at
-      saved = toDocumentText(read.value.text)
-      shown = show(read.value.text)
+      snapshot.read(read.value)
+      snapshot.shown = show(read.value.text)
     },
 
     /** Starts the write of an edit, which writes nothing while saving is paused. */
     edit: (): void => {
-      save().catch(() => undefined)
+      writer.save().catch(() => undefined)
     },
 
     /** A change of the vault names the file: shows the new text of a clean tab, or pauses saving. */
@@ -189,16 +104,16 @@ export function useTextFile(path: string, files: TextFiles) {
        * unwritten. Text that stays unwritten is kept for the flush of the window to ask about.
        */
       release: async (): Promise<boolean> => {
-        if (!shown) return true
-        shown = holdText(shown.getText())
-        await save()
-        return conflict.value === null && !isDirty()
+        if (!snapshot.shown) return true
+        snapshot.hold()
+        await writer.save()
+        return conflict.value === null && !snapshot.isDirty()
       },
 
       /** Writes what is not written yet, and rejects with what stays unwritten. */
       flush: async (): Promise<void> => {
-        await save()
-        if (conflict.value === null && !isDirty()) return
+        await writer.save()
+        if (conflict.value === null && !snapshot.isDirty()) return
         throw new UnsavedBuffersError([{ name: path, keep: keepMine, take: takeFile }])
       },
     },
