@@ -3,7 +3,17 @@
  */
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { formatUptime, getBarState, getDayLabel, getSummary, isStatusFeed } from '../src/scripts/status.ts'
+import {
+  formatDuration,
+  formatUptime,
+  getBarState,
+  getDayLabel,
+  getHeadline,
+  getIncidentText,
+  getSummary,
+  getUpdatedLine,
+  isStatusFeed,
+} from '../src/scripts/status.ts'
 
 test('the uptime is floored to two decimals and reads 100% only at 100', () => {
   assert.equal(formatUptime(100), '100%')
@@ -47,4 +57,57 @@ test('a feed the cards cannot read is rejected', () => {
   assert.equal(isStatusFeed({ ...feed, services: [{ ...service, days: ['100'] }] }), false)
   assert.equal(isStatusFeed({ ...feed, services: [{ ...service, uptime90: '93.1' }] }), false)
   assert.equal(isStatusFeed(null), false)
+})
+
+test('the heading says all systems are operational, or names the services that are down', () => {
+  const service = (name, status) => ({ group: 'Site', name, status, uptime90: 100, responseMs: 80, days: [] })
+  const feed = (...services) => ({ updated: '2026-03-10T09:05:00.000Z', services })
+  assert.deepEqual(getHeadline(feed(service('Website', 'up'), service('Sync', 'paused'))), {
+    tone: 'up',
+    text: 'All systems',
+    accent: 'operational.',
+  })
+  assert.deepEqual(getHeadline(feed(service('Website', 'up'), service('Forum', 'down'))), {
+    tone: 'down',
+    text: 'Forum is',
+    accent: 'down.',
+  })
+  assert.deepEqual(getHeadline(feed(service('Docs', 'down'), service('Forum', 'down'), service('Sync', 'down'))), {
+    tone: 'down',
+    text: 'Docs, Forum and Sync are',
+    accent: 'down.',
+  })
+  assert.deepEqual(getHeadline(null), { tone: 'unknown', text: 'Status', accent: 'unavailable.' })
+})
+
+test('the line under the heading gives the time of the feed, or asks to try again', () => {
+  const feed = { updated: '2026-03-10T09:05:00.000Z', services: [] }
+  assert.match(getUpdatedLine(feed, 'en-GB'), /^Updated at \d{2}:\d{2}$/)
+  assert.equal(getUpdatedLine(null), 'Try again in a minute.')
+})
+
+test('a duration reads in minutes, hours and days', () => {
+  assert.equal(formatDuration(20), '1 min')
+  assert.equal(formatDuration(305), '5 min')
+  assert.equal(formatDuration(3600), '1 h')
+  assert.equal(formatDuration(4800), '1 h 20 min')
+  assert.equal(formatDuration(90_000), '1 d 1 h')
+  assert.equal(formatDuration(null), '')
+})
+
+test('an incident says how long the service was down and why, or that it is down now', () => {
+  const incident = { name: 'Sync', started: '2026-12-02T09:51:19.000Z', durationSec: 304, reason: '503 Service Unavailable', ongoing: false }
+  assert.equal(getIncidentText(incident), 'Down for 5 min · 503 Service Unavailable')
+  assert.equal(getIncidentText({ ...incident, reason: null }), 'Down for 5 min')
+  assert.equal(getIncidentText({ ...incident, ongoing: true, durationSec: 600 }), 'Down now, for 10 min · 503 Service Unavailable')
+})
+
+test('a feed with incidents of another shape is rejected, a feed without incidents is read', () => {
+  const service = { group: 'Site', name: 'Sync', status: 'up', uptime90: 100, responseMs: 80, days: [] }
+  const feed = { updated: '2026-12-05T16:00:00.000Z', services: [service] }
+  const incident = { name: 'Sync', started: '2026-12-02T09:51:19.000Z', durationSec: 304, reason: null, ongoing: false }
+  assert.equal(isStatusFeed(feed), true)
+  assert.equal(isStatusFeed({ ...feed, incidents: [incident] }), true)
+  assert.equal(isStatusFeed({ ...feed, incidents: [{ ...incident, ongoing: 'no' }] }), false)
+  assert.equal(isStatusFeed({ ...feed, incidents: 'none' }), false)
 })
