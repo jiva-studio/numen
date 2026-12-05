@@ -4,8 +4,8 @@
   --settings-measure: 45rem;
   --settings-card-pad: var(--numen-card-pad);
   --settings-card-inset: var(--numen-card-inset);
-  --settings-row-min: 3.25rem;
-  --settings-row-pad: 0.75rem;
+  --settings-row-min: 2.75rem;
+  --settings-row-pad: 0.5rem;
   --settings-control: 16.25rem;
   --settings-choice: 16rem;
   --settings-value: 6rem;
@@ -22,4 +22,15 @@
   border: var(--numen-stroke) solid var(--numen-rule);
   border-radius: var(--numen-radius);
   background-color: var(--numen-raised);
+}
+
+/* A short mark beside a name or a title: a status, or which of the rows is this device. */
+:where(.settings-badge) {
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--numen-radius-tight);
+  background-color: var(--numen-bubble-bg);
+  color: var(--numen-hushed);
+  font-size: var(--numen-text-1);
+  font-weight: 500;
+  white-space: nowrap;
 }

@@ -21,4 +21,16 @@ describe('a fingerprint', () => {
     expect(document.body.querySelector('[role="tooltip"]')).toBeNull()
     wrapper.unmount()
   })
+
+  it('shows the first and the last group when short and the whole value in a tooltip on hover', async () => {
+    const wrapper = mount(Fingerprint, {
+      props: { value: VALUE, isShort: true },
+      attachTo: document.body,
+    })
+    expect(wrapper.text()).toBe('F9D2 … C8AD')
+    expect(wrapper.attributes('aria-label')).toBe(VALUE)
+    await wrapper.trigger('mouseenter')
+    expect(document.body.querySelector('[role="tooltip"]')?.textContent?.trim()).toBe(VALUE)
+    wrapper.unmount()
+  })
 })

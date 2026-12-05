@@ -15,6 +15,7 @@ export interface CardActionItem {
   readonly icon: Component
   readonly isPrimary?: boolean
   readonly isDisabled?: boolean
+  readonly isDanger?: boolean
   readonly isLabelKept?: boolean
   readonly choices?: readonly CardActionChoice[]
 }

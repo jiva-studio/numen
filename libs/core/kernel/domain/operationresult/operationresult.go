@@ -6,7 +6,6 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"maps"
 	"math"
@@ -24,28 +23,49 @@ type RerankRecipe struct {
 	MaxRerankedBytes int
 }
 
-// GetRerankRecipeHash returns the hex SHA-256 of the canonical JSON of the operation and the recipe, the
-// options sorted by key.
+// GetRerankRecipeHash returns the hex SHA-256 of the operation and the recipe, each text with its length
+// in front, the options sorted by key.
 func GetRerankRecipeHash(r RerankRecipe) string {
-	options := make([][2]string, 0, len(r.Options))
+	var layout hashLayout
+	layout.addText(r.Operation)
+	layout.addText(r.Fingerprint)
+	layout.addText(r.ProviderVersion)
+	layout.addNumber(uint64(len(r.Options)))
 	for _, key := range slices.Sorted(maps.Keys(r.Options)) {
-		options = append(options, [2]string{key, r.Options[key]})
+		layout.addText(key)
+		layout.addText(r.Options[key])
 	}
-	return getHash([]any{r.Operation, r.Fingerprint, r.ProviderVersion, options, r.MaxRerankedBytes})
+	layout.addNumber(uint64(r.MaxRerankedBytes))
+	return layout.getHash()
 }
 
-// GetRerankInputHash returns the hex SHA-256 of the canonical JSON of the query, the instruction and the
-// text sent.
+// GetRerankInputHash returns the hex SHA-256 of the query, the instruction and the text sent, each with its
+// length in front.
 func GetRerankInputHash(query, instruction, text string) string {
-	return getHash([]string{query, instruction, text})
+	var layout hashLayout
+	layout.addText(query)
+	layout.addText(instruction)
+	layout.addText(text)
+	return layout.getHash()
 }
 
-func getHash(value any) string {
-	encoded, err := json.Marshal(value)
-	if err != nil {
-		return ""
-	}
-	sum := sha256.Sum256(encoded)
+// hashLayout is the bytes a hash is taken of: every text follows its length, so two different lists of
+// texts never share a layout.
+type hashLayout struct {
+	bytes []byte
+}
+
+func (l *hashLayout) addNumber(value uint64) {
+	l.bytes = binary.BigEndian.AppendUint64(l.bytes, value)
+}
+
+func (l *hashLayout) addText(text string) {
+	l.addNumber(uint64(len(text)))
+	l.bytes = append(l.bytes, text...)
+}
+
+func (l *hashLayout) getHash() string {
+	sum := sha256.Sum256(l.bytes)
 	return hex.EncodeToString(sum[:])
 }
 

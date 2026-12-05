@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * A row of a settings list that opens a page: the icon of its category, the name, a one-line
+ * A row of a settings list that opens a page: the icon of its category when it has one, the name, a one-line
  * detail, the `trail` slot and a chevron (see NavigationRowProps).
  */
 import { computed, type VNode } from 'vue'
@@ -23,7 +23,9 @@ defineSlots<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
-const icon = computed(() => getCategoryIcon(props.category))
+const icon = computed(() =>
+  props.category === undefined ? undefined : getCategoryIcon(props.category),
+)
 
 /* -------------------------------- Handlers -------------------------------- */
 function onClick(): void {
@@ -42,6 +44,7 @@ function onClick(): void {
   >
     <component
       :is="icon"
+      v-if="icon"
       class="navigation-row__glyph"
       :size="20"
       :stroke-width="1.75"
