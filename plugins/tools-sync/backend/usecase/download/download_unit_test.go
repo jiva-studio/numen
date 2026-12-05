@@ -1626,13 +1626,6 @@ func TestStageStream_OpenStreamAndHeaderHashErrors(t *testing.T) {
 		wantLen := uint64(note.BigFileLimit + 1)
 		// Use a reader that reports wantLen bytes read and EOF via byteCounter directly in stageBody.
 		body := &byteCounter{source: &fakeReadCloser{}, count: int64(wantLen), want: int64(wantLen), isEnded: true}
-		r := &run{
-			lockEntries: h.use.lockEntries,
-			deps:        h.use.deps,
-			in:          makeStreamInput(fileID, []byte("b"), nil, wantLen, 10, "h"),
-			name:        stagedName,
-			store:       h.host.storeFor(unitVault),
-		}
 		err := body.getReadFailure(transfer.ErrCannotOpenBlob)
 		if !errors.Is(err, ErrIntegrity) || !errors.Is(err, transfer.ErrCannotOpenBlob) {
 			t.Fatalf("err = %v, want ErrIntegrity wrapping ErrCannotOpenBlob when count == want", err)

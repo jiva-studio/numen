@@ -181,10 +181,10 @@ func withoutFile(entries []transfer.DownloadEntry, fileID []byte) []transfer.Dow
 
 type run struct {
 	lockEntries func(domain.VaultID) func()
-	deps  Deps
-	in    transfer.DownloadInput
-	name  string
-	store ports.Store
+	deps        Deps
+	in          transfer.DownloadInput
+	name        string
+	store       ports.Store
 }
 
 func (r *run) discard(ctx context.Context) error {

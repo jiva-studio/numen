@@ -27,7 +27,7 @@ type Fetch struct {
 // NewFetchFile returns the use case that downloads absent files.
 func (g Fetch) NewFetchFile() *fetchfile.FetchFile {
 	read := head.NewReadHead(head.Deps{Revisions: g.Revisions, Format: g.Format, Shares: g.Shares, Identity: g.Identity, Chain: g.Chain})
-	return groups.Fetch{
-		Fill: fill.NewFill(fill.Deps{Stage: g.Stage, Opener: g.Opener, Blobs: g.Blobs, Crypto: g.Crypto, Host: g.Host, State: g.State, Head: read}.NewFetchFile(),
+	return fetchfile.NewFetchFile(fetchfile.Deps{
+		Fill: fill.NewFill(fill.Deps{Stage: g.Stage, Opener: g.Opener, Blobs: g.Blobs, Crypto: g.Crypto, Host: g.Host, State: g.State, Head: read}),
 	})
 }

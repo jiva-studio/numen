@@ -1160,7 +1160,7 @@ func TestSendParts_StartResumeAndErrors(t *testing.T) {
 
 	t.Run("readPart accepts io.EOF and propagates non-EOF and hash errors", func(t *testing.T) {
 		t.Parallel()
-		r, _, _, _, _, digest := newBigRun(t)
+		_, _, _, _, _, digest := newBigRun(t)
 		s := &session{
 			up:     transfer.Upload{PartSize: 100, PartCount: 1},
 			sealer: &fakeStoredBlob{storedSize: 10, readFn: func(p []byte, _ int64, _ io.ReaderAt) (int, error) { return copy(p, "0123456789"), io.EOF }},
