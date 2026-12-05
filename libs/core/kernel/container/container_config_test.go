@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -32,6 +33,8 @@ func isolateWithNoHome(t *testing.T) {
 	t.Setenv("HOME", "")
 	t.Setenv("XDG_CONFIG_HOME", "")
 	t.Setenv("XDG_CACHE_HOME", "")
+	t.Setenv("AppData", "")
+	t.Setenv("LocalAppData", "")
 }
 
 func TestTheClockIsTheOneTheInstallationNamed(t *testing.T) {
@@ -179,8 +182,12 @@ func TestWithNoFolderForSettingsTheFileIsNotSaved(t *testing.T) {
 	isolateWithNoHome(t)
 
 	err := settingswiring.GetSettingsWriter(createSettingsWiring(Config{}, nil, nil, NewResources()))([]settings.Setting{{Path: []string{"app", "naming", "syncTitleAndFilename"}, JSON: `false`}})
-	if err == nil || !strings.Contains(err.Error(), "HOME") {
-		t.Errorf("got %v", err)
+	variable := "HOME"
+	if runtime.GOOS == "windows" {
+		variable = "AppData"
+	}
+	if err == nil || !strings.Contains(err.Error(), variable) {
+		t.Errorf("got %v, want an error that names %s", err, variable)
 	}
 }
 

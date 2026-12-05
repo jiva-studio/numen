@@ -42,6 +42,7 @@ func TestOpenUsesTheConfigurationFolder(t *testing.T) {
 func TestOpenFailsWithoutAConfigurationFolder(t *testing.T) {
 	t.Setenv("HOME", "")
 	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("AppData", "")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 
 	r, err := appstate.Open()

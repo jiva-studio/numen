@@ -7,7 +7,7 @@ import (
 
 func findInSearch(patterns []string, getenv func(string) string) string {
 	for _, pattern := range patterns {
-		expanded, ok := expandPattern(pattern, getenv)
+		expanded, ok := expandPattern(filepath.FromSlash(pattern), getenv)
 		if !ok || !filepath.IsAbs(expanded) {
 			continue
 		}

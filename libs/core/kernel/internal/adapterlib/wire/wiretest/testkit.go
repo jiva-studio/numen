@@ -51,9 +51,19 @@ func CreateTestPluginTree(t *testing.T, dir string) {
 	}
 }
 
+// IsReaped reports whether err is the error of a signal or a wait for a process that has been waited for.
+func IsReaped(err error) bool {
+	return errors.Is(err, os.ErrProcessDone) || isReleased(err)
+}
+
+// HasExited reports whether err is the error of a signal for a process that no longer runs.
+func HasExited(err error) bool {
+	return IsReaped(err) || isTerminated(err)
+}
+
 func KillProcess(t *testing.T, p *os.Process) {
 	t.Helper()
-	if err := p.Kill(); err != nil && !errors.Is(err, os.ErrProcessDone) {
+	if err := p.Kill(); err != nil && !HasExited(err) {
 		t.Errorf("kill process: %v", err)
 	}
 }
@@ -61,7 +71,7 @@ func KillProcess(t *testing.T, p *os.Process) {
 // ReapProcess waits for a killed process to exit. A process that the host has already waited for is not an error.
 func ReapProcess(t *testing.T, p *os.Process) {
 	t.Helper()
-	if _, err := p.Wait(); err != nil && !errors.Is(err, os.ErrProcessDone) && !errors.Is(err, syscall.ECHILD) {
+	if _, err := p.Wait(); err != nil && !IsReaped(err) && !errors.Is(err, syscall.ECHILD) {
 		t.Errorf("wait for process: %v", err)
 	}
 }
@@ -81,22 +91,36 @@ func WaitUntil(t *testing.T, what string, condition func() bool) {
 	}
 }
 
-const helperProcessEnv = "NUMEN_TEST_HELPER_PROCESS"
+const (
+	helperProcessEnv = "NUMEN_TEST_HELPER_PROCESS"
+	idleMode         = "idle"
+	readMode         = "read"
+)
 
 // NewIdleCommand returns a command that runs a child process doing nothing until it is killed.
 func NewIdleCommand(ctx context.Context) *exec.Cmd {
+	return newHelperCommand(ctx, idleMode)
+}
+
+func newHelperCommand(ctx context.Context, mode string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestHelperProcessIdles$")
-	cmd.Env = append(os.Environ(), helperProcessEnv+"=idle")
+	cmd.Env = append(os.Environ(), helperProcessEnv+"="+mode)
 	return cmd
 }
 
-// RunIdleChild is the body of the child process newIdleCommand starts; it does nothing in a normal run.
+// RunIdleChild is the body of the child process NewIdleCommand and StartSleepProcess start, called from a test
+// named TestHelperProcessIdles in each package that starts one. The child of NewIdleCommand idles for a minute,
+// the child of StartSleepProcess until its standard input closes. It does nothing in a normal run.
 func RunIdleChild(t *testing.T) {
 	t.Helper()
-	if os.Getenv(helperProcessEnv) != "idle" {
-		return
+	switch os.Getenv(helperProcessEnv) {
+	case idleMode:
+		time.Sleep(time.Minute)
+	case readMode:
+		if _, err := io.Copy(io.Discard, os.Stdin); err != nil {
+			t.Error(err)
+		}
 	}
-	time.Sleep(time.Minute)
 }
 
 // protocolLifecycle answers Ping with the protocol it holds.
@@ -141,12 +165,11 @@ func GetPort(tb testing.TB, server *httptest.Server) int {
 	return addr.Port
 }
 
-// StartSleepProcess starts a placeholder for a plugin's process,
+// StartSleepProcess starts a placeholder for a plugin's process, which runs until its standard input closes,
 // and kills and reaps it when the test ends.
 func StartSleepProcess(t *testing.T) *exec.Cmd {
 	t.Helper()
-	// The shell blocks on reading a line; its standard input is closed when the test ends.
-	cmd := exec.CommandContext(t.Context(), "/bin/sh", "-c", "read -r line")
+	cmd := newHelperCommand(t.Context(), readMode)
 	input, err := cmd.StdinPipe()
 	if err != nil {
 		t.Fatalf("open the input of the mock proc: %v", err)

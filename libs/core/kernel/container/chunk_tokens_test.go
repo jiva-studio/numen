@@ -326,3 +326,6 @@ func TestANewChunkSizeMakesTheNextScanReadTheNotesAgain(t *testing.T) {
 		t.Errorf("scan at the same chunk size indexed %d notes (%v), want none", third.Indexed, err)
 	}
 }
+
+// TestHelperProcessIdles is the body of the child process a test starts in place of a plugin; it does nothing in a normal run.
+func TestHelperProcessIdles(t *testing.T) { wiretest.RunIdleChild(t) }

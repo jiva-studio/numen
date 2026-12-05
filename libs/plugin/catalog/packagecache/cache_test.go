@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -79,11 +80,14 @@ func TestAPackageIsStoredByChecksumAndReadBack(t *testing.T) {
 	if names := listNames(t, dir); len(names) != 1 || names[0] != sum {
 		t.Errorf("the folder holds %v, want only the package named by its checksum", names)
 	}
-	if info, err := os.Stat(dir); err != nil || info.Mode().Perm() != 0o700 {
-		t.Errorf("dir mode = %v, %v; want 0o700", info.Mode().Perm(), err)
-	}
-	if info, err := os.Stat(filepath.Join(dir, sum)); err != nil || info.Mode().Perm() != 0o600 {
-		t.Errorf("file mode = %v, %v; want 0o600", info.Mode().Perm(), err)
+	// Windows files have no permission bits.
+	if runtime.GOOS != "windows" {
+		if info, err := os.Stat(dir); err != nil || info.Mode().Perm() != 0o700 {
+			t.Errorf("dir mode = %v, %v; want 0o700", info.Mode().Perm(), err)
+		}
+		if info, err := os.Stat(filepath.Join(dir, sum)); err != nil || info.Mode().Perm() != 0o600 {
+			t.Errorf("file mode = %v, %v; want 0o600", info.Mode().Perm(), err)
+		}
 	}
 }
 
@@ -246,11 +250,14 @@ func TestAnEndedContextStopsTheWrite(t *testing.T) {
 	if err := badCache.Put(t.Context(), checksumOf("x"), strings.NewReader("x")); err == nil || !strings.Contains(err.Error(), "create the package cache folder:") || errors.Unwrap(err) == nil {
 		t.Errorf("expected wrapped Put mkdir error when cache dir is a file, got %v", err)
 	}
-	if _, err := badCache.Open(t.Context(), checksumOf("x")); err == nil || !strings.Contains(err.Error(), "open the package:") || errors.Unwrap(err) == nil {
-		t.Errorf("expected wrapped Open error when cache dir is a file, got %v", err)
-	}
-	if err := badCache.Remove(t.Context(), checksumOf("x")); err == nil || errors.Unwrap(err) == nil {
-		t.Errorf("expected wrapped Remove error when cache dir is a file, got %v", err)
+	// Windows answers a path under a file as ERROR_PATH_NOT_FOUND, the same as an absent package.
+	if runtime.GOOS != "windows" {
+		if _, err := badCache.Open(t.Context(), checksumOf("x")); err == nil || !strings.Contains(err.Error(), "open the package:") || errors.Unwrap(err) == nil {
+			t.Errorf("expected wrapped Open error when cache dir is a file, got %v", err)
+		}
+		if err := badCache.Remove(t.Context(), checksumOf("x")); err == nil || errors.Unwrap(err) == nil {
+			t.Errorf("expected wrapped Remove error when cache dir is a file, got %v", err)
+		}
 	}
 
 	if err := os.MkdirAll(filepath.Join(dir, checksumOf("x")), 0o700); err != nil {

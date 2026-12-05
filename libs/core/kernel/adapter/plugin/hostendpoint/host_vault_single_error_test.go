@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -58,6 +59,9 @@ func getInternalMessage(t *testing.T, err error) string {
 }
 
 func TestCreateFileOverAFileInThePathReturnsNotADirectory(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no ENOTDIR: syscall.ENOTDIR is ERROR_PATH_NOT_FOUND there, which also names an absent folder")
+	}
 	client := newFailingFileClient(t, &fs.PathError{Op: "open", Path: "a.md/x.txt", Err: syscall.ENOTDIR})
 
 	res, err := client.CreateFile(t.Context(), connect.NewRequest(&v1.CreateFileRequest{Path: "a.md/x.txt", Content: []byte("text")}))

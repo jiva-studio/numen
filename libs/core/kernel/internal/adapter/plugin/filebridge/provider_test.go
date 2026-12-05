@@ -172,3 +172,6 @@ func TestGetDownloadProgress_PluginAnswers_ReturnsTheBytesOfThePlugin(t *testing
 		t.Errorf("the plugin was called with %q", calls)
 	}
 }
+
+// TestHelperProcessIdles is the body of the child process a test starts in place of a plugin; it does nothing in a normal run.
+func TestHelperProcessIdles(t *testing.T) { wiretest.RunIdleChild(t) }

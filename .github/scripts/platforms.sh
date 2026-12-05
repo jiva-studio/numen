@@ -19,7 +19,7 @@ case ",$asked," in *,all,*) windows=true; macos=true ;; esac
 case ",$asked," in *,windows,*) windows=true ;; esac
 case ",$asked," in *,macos,*) macos=true ;; esac
 
-# Windows and macOS are reported and do not hold the change. What stands open on macOS:
+# Windows holds the change when it runs; macOS is reported and does not. What stands open on macOS:
 # adapter/cli and adapter/mcp compare a vault's folder against the path a test made it at, and a
 # mac resolves /tmp to /private/tmp; flashcards parts from the library on a card face a day ahead
 # of its own last answer.
@@ -28,7 +28,7 @@ case ",$asked," in *,macos,*) macos=true ;; esac
 # runner. minutes is what the suite is given.
 entries='{"name":"Linux","runner":"ubuntu-latest","optional":false,"race":true,"minutes":45}'
 if [[ $windows == true ]]; then
-  entries="$entries,"'{"name":"Windows","runner":"windows-latest","optional":true,"race":false,"minutes":15}'
+  entries="$entries,"'{"name":"Windows","runner":"windows-latest","optional":false,"race":false,"minutes":15}'
 fi
 if [[ $macos == true ]]; then
   entries="$entries,"'{"name":"macOS","runner":"macos-latest","optional":true,"race":true,"minutes":45}'

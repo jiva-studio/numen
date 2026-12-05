@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"testing"
 	"time"
@@ -65,6 +66,9 @@ func replaceOnDisk(t *testing.T, p phone, path, content string) {
 }
 
 func TestEvictFileKeepsAFileSavedWhileItsHashIsMade(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows refuses to replace a file that is open for reading")
+	}
 	p := newPhone(t, map[string]string{guidePath: guideContent})
 	annotated := guideContent + ", annotated"
 	p.readers = &savingReaders{VaultReaders: p.readers, save: func() { replaceOnDisk(t, p, guidePath, annotated) }}

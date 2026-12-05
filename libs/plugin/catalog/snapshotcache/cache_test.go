@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -116,11 +117,14 @@ func TestACacheNeedsAFile(t *testing.T) {
 	if err := cache.Write(t.Context(), catalog.Snapshot{}); err != nil {
 		t.Fatal(err)
 	}
-	if info, err := os.Stat(filepath.Dir(path)); err != nil || info.Mode().Perm() != 0o700 {
-		t.Errorf("folder mode = %v, %v; want 0o700", info.Mode().Perm(), err)
-	}
-	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o600 {
-		t.Errorf("file mode = %v, %v; want 0o600", info.Mode().Perm(), err)
+	// Windows files have no permission bits.
+	if runtime.GOOS != "windows" {
+		if info, err := os.Stat(filepath.Dir(path)); err != nil || info.Mode().Perm() != 0o700 {
+			t.Errorf("folder mode = %v, %v; want 0o700", info.Mode().Perm(), err)
+		}
+		if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o600 {
+			t.Errorf("file mode = %v, %v; want 0o600", info.Mode().Perm(), err)
+		}
 	}
 
 	ctx, cancel := context.WithCancel(t.Context())

@@ -144,3 +144,6 @@ func TestRemoteVaultsCannotBeListedWhenNoPluginProvidesThem(t *testing.T) {
 		t.Fatal("the list went through with no plugin to provide vaults")
 	}
 }
+
+// TestHelperProcessIdles is the body of the child process a test starts in place of a plugin; it does nothing in a normal run.
+func TestHelperProcessIdles(t *testing.T) { wiretest.RunIdleChild(t) }
