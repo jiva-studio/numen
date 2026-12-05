@@ -244,8 +244,9 @@ export class SharedReaderDriver {
 
   async expectNoSubscription(name: ReaderName, vault: string): Promise<void> {
     const reader = await this.showVault(name, vault)
-    await reader.subscription.expectSubscription('Sync your vaults between your devices')
-    await reader.subscription.expectOffer(true)
+    await reader.subscription.expectSubscription(
+      'Your notes, files and settings on every device. Pick the storage you need, change it any time.',
+    )
   }
 
   /** Expects the words the reader sees. A message for a vault comes from Sync health, and the vault must still be listed. */

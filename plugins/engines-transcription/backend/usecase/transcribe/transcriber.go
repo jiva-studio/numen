@@ -11,7 +11,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/runs"
 )
 
 // PluginID is the identity the manifest gives the plugin.
@@ -31,36 +30,37 @@ const batchSize = 16
 // and reports each as a task and as a timed text version that grows as the transcript is written.
 type Transcriber struct {
 	files         Files
-	queue         host.Queue
 	report        func(what string, err error)
-	runs          *runs.Registry
+	runs          Runs
+	shutdown      Shutdown
+	tasks         Tasks
 	transcription *transcription
 }
 
 // Host is what the transcriber works through: the files of the vaults, the plugin's folder in the store of each
-// vault, the text versions of each vault, the queue the transcriptions run in, and the format of the files they write.
+// vault, the text versions of each vault, the queue the transcriptions run in, the format of the files they write, and the runs they are counted in.
 type Host struct {
 	Files     Files
 	GetFolder func(domain.VaultID) Folder
 	GetTexts  func(domain.VaultID) host.TextVersions
 	Queue     host.Queue
 	Format    TextFormat
+	Runs      RunSet
 }
 
 // NewTranscriber is the transcriber over what the host gives the plugin. report receives the
 // failures of the background work.
 func NewTranscriber(h Host, engines Engines, report func(what string, err error)) *Transcriber {
-	registry := runs.NewRegistry()
 	return &Transcriber{
-		files: h.Files, queue: h.Queue, report: report, runs: registry,
-		transcription: &transcription{getFolder: h.GetFolder, getTexts: h.GetTexts, queue: h.Queue, engines: engines, format: h.Format, report: report, runs: registry},
+		files: h.Files, report: report, runs: h.Runs.Runs, shutdown: h.Runs.Shutdown, tasks: h.Runs.Tasks,
+		transcription: &transcription{getFolder: h.GetFolder, getTexts: h.GetTexts, queue: h.Queue, engines: engines, format: h.Format, report: report, tasks: h.Runs.Tasks},
 	}
 }
 
 // Close stops every transcription and waits for them. A transcription requested after Close is not
 // started.
 func (t *Transcriber) Close() {
-	t.runs.Close()
+	t.shutdown.Close()
 }
 
 func getTaskID(vault domain.VaultID, path string) string {
@@ -98,14 +98,14 @@ func (t *Transcriber) start(ctx context.Context, vault domain.VaultID, path stri
 	}
 	key, isClaimed := t.runs.Claim(claimed, path)
 	if !isClaimed {
-		if t.runs.IsClosed() {
+		if t.shutdown.IsClosed() {
 			return false, errClosed
 		}
 		return false, nil
 	}
 	taskID := getTaskID(claimed, path)
-	clearMark := t.runs.MarkBackground(taskID, !isUserStarted)
-	if err := t.reportStart(ctx, claimed, path); err != nil {
+	clearMark := t.tasks.MarkBackground(taskID, !isUserStarted)
+	if err := t.transcription.reportStart(ctx, claimed, path); err != nil {
 		clearMark()
 		t.clearRunning(key)
 		return false, err
@@ -127,18 +127,18 @@ func (t *Transcriber) runTranscription(ctx context.Context, key string, vault do
 	defer t.runs.EndRun()
 	release := sync.OnceFunc(func() { t.runs.Release(key) })
 	defer release()
-	ctx, cancel := t.runs.CancelOnClose(ctx)
+	ctx, cancel := t.shutdown.CancelOnClose(ctx)
 	defer cancel()
 
-	if err := t.reportStart(ctx, vault, path); err != nil {
+	if err := t.transcription.reportStart(ctx, vault, path); err != nil {
 		return err
 	}
 	return t.transcription.transcribe(ctx, vault, path, read, release)
 }
 
-func (t *Transcriber) reportStart(ctx context.Context, vault domain.VaultID, path string) error {
+func (t *transcription) reportStart(ctx context.Context, vault domain.VaultID, path string) error {
 	return t.queue.ReportTask(ctx, host.Task{
-		ID: getTaskID(vault, path), Title: taskTranscribing, Detail: path, IsUserStarted: !t.runs.IsBackground(getTaskID(vault, path)),
+		ID: getTaskID(vault, path), Title: taskTranscribing, Detail: path, IsUserStarted: !t.tasks.IsBackground(getTaskID(vault, path)),
 		// gomutants:disable-next-line INTEGER_DECREMENT,INTEGER_INCREMENT reason="indeterminate task progress uses zero counts"
 		CompletedCount: 0, TotalCount: 0, Unit: host.UnitThings, FailureReason: "",
 	})
