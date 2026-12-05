@@ -9,7 +9,7 @@ import type {
 import { SHARING_WORDS } from '../lib/sharingWords'
 import { WORDS } from '../words'
 import { getShortFingerprint } from '../lib/fingerprint'
-import { createPoller } from './polling'
+import { createPoller, GLOBAL_TIMER, type Timer } from './polling'
 import { getFailureCode } from '../api/subscription'
 import { REQUIREMENT_UNMET } from '../api/call'
 import { getErrorMessage, isServerAway } from './serverFailure'
@@ -86,6 +86,7 @@ export interface SharesViewOptions {
   readonly given: FolderSharesClient
   readonly received: ReceivedSharesClient
   readonly refreshMs?: number
+  readonly timer?: Timer
 }
 
 /** What the page "Shared folders" holds: the folders this identity shares with their devices, and the folders shared with it. */
@@ -96,7 +97,11 @@ export function createSharesView(options: SharesViewOptions) {
   const error = ref('')
   const loadFailure = ref<LoadFailure | null>(null)
   const pendingLeave = ref<ReceivedRow | null>(null)
-  const poller = createPoller(options.refreshMs ?? REFRESH_MS, fail)
+  const poller = createPoller({
+    timer: options.timer ?? GLOBAL_TIMER,
+    delayMs: options.refreshMs ?? REFRESH_MS,
+    onFail: fail,
+  })
 
   if (getCurrentScope() !== undefined) onScopeDispose(poller.stop)
 

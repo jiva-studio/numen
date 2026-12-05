@@ -209,7 +209,7 @@ describe('createSyncState when the status cannot be read', () => {
         createVault({ id: 'b', state: 'notConnected', syncing: false }),
       ],
     })
-    const state = createSyncState(client, 1000)
+    const state = createSyncState(client, { pollEveryMs: 1000 })
 
     state.start()
     await vi.advanceTimersByTimeAsync(0)
@@ -235,7 +235,7 @@ describe('createSyncState when the status cannot be read', () => {
 
     let finish!: (s: GetStatusResponse) => void
     const deferredClient = createClient(() => new Promise((resolve) => (finish = resolve)))
-    const state2 = createSyncState(deferredClient, 1000)
+    const state2 = createSyncState(deferredClient, { pollEveryMs: 1000 })
     state2.start()
     state2.stop()
     finish(createStatus())

@@ -1,10 +1,10 @@
 import { onScopeDispose, ref } from 'vue'
 import type { PluginIdentity } from '@numen/plugin-sdk'
-import { runInBackground } from '@numen/ui'
 import { getFailureCode, type SubscriptionClient } from '../api/subscription'
 import { subscriptionClient } from '../api/wire'
 import { WORDS as words } from '../words'
 import { getMessage } from './subscriptionAccount'
+import { createPoller, GLOBAL_TIMER, type Timer } from './polling'
 import type { useSubscriptionSession } from './subscriptionSession'
 
 const DEFAULT_POLL_EVERY_MS = 3000
@@ -15,6 +15,7 @@ export interface SubscriptionPaymentOptions {
   readonly openExternal: PluginIdentity['openExternal']
   readonly pollEveryMs?: number | undefined
   readonly pollLimitMs?: number | undefined
+  readonly timer?: Timer | undefined
 }
 
 /**
@@ -30,13 +31,12 @@ export function useSubscriptionPayment(
     openExternal,
     pollEveryMs = DEFAULT_POLL_EVERY_MS,
     pollLimitMs = DEFAULT_POLL_LIMIT_MS,
+    timer = GLOBAL_TIMER,
   } = options
   const { account, waiting, problem } = session
   const { readIfReachable } = session.actions
   const starting = ref(false)
   let attempt = 0
-  let pollTimer: ReturnType<typeof setTimeout> | undefined
-  let limitTimer: ReturnType<typeof setTimeout> | undefined
 
   const isPaid = (): boolean => account.phase.value === 'active'
 
@@ -44,11 +44,21 @@ export function useSubscriptionPayment(
     problem.value = getMessage(failure)
   }
 
+  const poller = createPoller({
+    timer,
+    delayMs: pollEveryMs,
+    onFail: reportProblem,
+    limit: {
+      afterMs: pollLimitMs,
+      onReached: () => {
+        waiting.value = false
+        problem.value = words.paymentNotSeen
+      },
+    },
+  })
+
   function endPaymentPoll(): void {
-    clearTimeout(pollTimer)
-    clearTimeout(limitTimer)
-    pollTimer = undefined
-    limitTimer = undefined
+    poller.stop()
     waiting.value = false
   }
 
@@ -59,16 +69,12 @@ export function useSubscriptionPayment(
       endPaymentPoll()
       return
     }
-    pollTimer = setTimeout(() => runInBackground(poll(), reportProblem), pollEveryMs)
+    poller.runAgain(poll)
   }
 
   function beginPaymentPoll(): void {
     waiting.value = true
-    pollTimer = setTimeout(() => runInBackground(poll(), reportProblem), pollEveryMs)
-    limitTimer = setTimeout(() => {
-      endPaymentPoll()
-      problem.value = words.paymentNotSeen
-    }, pollLimitMs)
+    poller.start(poll)
   }
 
   async function openCheckout(offer: string, isCurrent: () => boolean): Promise<void> {
