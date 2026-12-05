@@ -45,7 +45,7 @@ describe('the isSynced flag of the vaults', () => {
 
     await synced.refresh()
 
-    expect(set.mock.calls.filter((one) => one[1] === "isSynced")).toStrictEqual([
+    expect(set.mock.calls.filter((one) => one[1] === 'isSynced')).toStrictEqual([
       ['sea', 'isSynced', true],
       ['hill', 'isSynced', false],
       ['lake', 'isSynced', false],
@@ -57,7 +57,9 @@ describe('the isSynced flag of the vaults', () => {
 
     await synced.refresh()
 
-    expect(set.mock.calls.filter((one) => one[1] === "isSynced").map((one) => one[2])).toStrictEqual([false, false, false])
+    expect(
+      set.mock.calls.filter((one) => one[1] === 'isSynced').map((one) => one[2]),
+    ).toStrictEqual([false, false, false])
   })
 
   it('clears partial connected flags if iterating vaults throws mid-way', async () => {
@@ -71,7 +73,7 @@ describe('the isSynced flag of the vaults', () => {
 
     await synced.refresh()
 
-    expect(set.mock.calls.filter((one) => one[1] === "isSynced")).toStrictEqual([
+    expect(set.mock.calls.filter((one) => one[1] === 'isSynced')).toStrictEqual([
       ['sea', 'isSynced', false],
       ['hill', 'isSynced', false],
       ['lake', 'isSynced', false],
@@ -150,7 +152,7 @@ describe('the change of the identity of this device', () => {
 describe('the hasIdentity flag of the vaults', () => {
   const noVaults: VaultsClient['listVaults'] = () => Promise.resolve({ vaults: [] })
   const getFlag = (set: ReturnType<typeof setup>['set'], id: string): boolean | undefined =>
-    set.mock.calls.findLast((one) => one[0] === id && one[1] === 'hasIdentity')?.[2]
+    set.mock.calls.filter((one) => one[0] === id && one[1] === 'hasIdentity').at(-1)?.[2]
 
   it('is true for every vault while the device has an identity', async () => {
     const { set, synced } = setup(noVaults)

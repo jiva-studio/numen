@@ -27,7 +27,10 @@ interface SyncManifest {
 }
 
 const manifest = JSON.parse(
-  readFileSync(resolve(import.meta.dirname, '../../../../../../../../plugins/tools-sync/manifest.json'), 'utf8'),
+  readFileSync(
+    resolve(import.meta.dirname, '../../../../../../../../plugins/tools-sync/manifest.json'),
+    'utf8',
+  ),
 ) as SyncManifest
 
 function setup() {
@@ -38,7 +41,14 @@ function setup() {
         manifest.contributes.slots.flatMap((one) =>
           one.command === undefined
             ? []
-            : [{ pluginId: PLUGIN, slot: one.slot, command: one.command, ...(one.when ? { when: one.when } : {}) }],
+            : [
+                {
+                  pluginId: PLUGIN,
+                  slot: one.slot,
+                  command: one.command,
+                  ...(one.when ? { when: one.when } : {}),
+                },
+              ],
         ),
       ),
       commands: computed(() =>

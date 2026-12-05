@@ -99,7 +99,7 @@ describe('the manifest of the sync plugin', () => {
       expect.objectContaining({
         slot: 'fileTree.context',
         command: 'vault.sync',
-        when: "target.isRoot && vault.flags.md.numen.tools.sync.hasIdentity == true && vault.flags.md.numen.tools.sync.isSynced == false",
+        when: 'target.isRoot && vault.flags.md.numen.tools.sync.hasIdentity == true && vault.flags.md.numen.tools.sync.isSynced == false',
       }),
     )
     expect(contributes.commands).toContainEqual(
