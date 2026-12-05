@@ -9,6 +9,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/assembly"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
 	machineclock "github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/clock"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/reviewjson"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/cards"
@@ -38,7 +39,9 @@ type keptStore struct {
 	inner ports.ScheduleStore
 }
 
-func (s *keptStore) Read(ctx context.Context, id domain.VaultID) ([]byte, error) { return s.inner.Read(ctx, id) }
+func (s *keptStore) Read(ctx context.Context, id domain.VaultID) ([]byte, error) {
+	return s.inner.Read(ctx, id)
+}
 
 func (s *keptStore) Write(ctx context.Context, id domain.VaultID, content []byte) error {
 	return s.inner.Write(ctx, id, content)
@@ -64,6 +67,7 @@ func newConfig(env vaulttest.Env, now ports.Clock, day review.Day) assembly.Conf
 		NewCardIDAssigner: func(assembly.IndexUpdate) ports.CardIDAssigner { return assignedAlready{} },
 		Index:             nil,
 		Logs:              env.Ports.Logs,
+		Format:            reviewjson.Codec{},
 		Schedules:         &keptStore{inner: env.Ports.GetScheduleStore("schedules")},
 		DayCounts:         &keptStore{inner: env.Ports.GetScheduleStore("days")},
 		Report:            nil,

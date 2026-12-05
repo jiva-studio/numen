@@ -149,6 +149,19 @@ type ScheduleStore interface {
 	Write(ctx context.Context, vaultID domain.VaultID, content []byte) error
 }
 
+// ReviewFormat is the content of the files the plugin keeps of the review: the lines of the log of
+// answers, and the caches of the counted days and of the schedules.
+type ReviewFormat interface {
+	// ReadAnswers returns the answers a file of the log holds and the number of lines it could not use.
+	ReadAnswers(raw []byte) (answers []review.Answer, skipped int)
+	// WriteAnswer returns the line of the log that holds the answer, with its newline.
+	WriteAnswer(a review.Answer) ([]byte, error)
+	DecodeCounts(raw []byte) (review.CountsCache, error)
+	EncodeCounts(cache review.CountsCache) ([]byte, error)
+	DecodeSchedules(raw []byte) (review.SchedulesCache, error)
+	EncodeSchedules(cache review.SchedulesCache) ([]byte, error)
+}
+
 // ScheduleAlgorithm is the algorithm that schedules a card at the retention a preset requests.
 type ScheduleAlgorithm interface {
 	GetName() string

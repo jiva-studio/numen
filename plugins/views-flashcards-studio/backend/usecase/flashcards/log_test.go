@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/reviewjson"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -32,7 +33,7 @@ func TestARunTakenAwayBeforeItWasReadIsMissing(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	ran, err := flashcards.Log{Stores: s.logs}.ReadFile(t.Context(), store, ports.Entry{
+	ran, err := flashcards.Log{Stores: s.logs, Format: reviewjson.Codec{}}.ReadFile(t.Context(), store, ports.Entry{
 		Run: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
 	})
 	if err != nil {
@@ -64,7 +65,7 @@ func TestWhatAVaultContainsIsEveryRunItWasReadFrom(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	target, err := flashcards.Log{Stores: s.logs}.Read(t.Context(), s.vault)
+	target, err := flashcards.Log{Stores: s.logs, Format: reviewjson.Codec{}}.Read(t.Context(), s.vault)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +126,7 @@ func TestARunTakenAwayIsLeftOutAndTheRestAreRead(t *testing.T) {
 	}
 
 	removed := phantom{LogStores: s.logs, name: "01ARZ3NDEKTSV4RRFFQ69G5FAV"}
-	target, err := flashcards.Log{Stores: removed}.Read(t.Context(), s.vault)
+	target, err := flashcards.Log{Stores: removed, Format: reviewjson.Codec{}}.Read(t.Context(), s.vault)
 	if err != nil {
 		t.Fatalf("a run taken away failed the whole history: %v", err)
 	}
@@ -192,7 +193,7 @@ func TestGetLogFilesSortsWhateverOrderTheStoreLists(t *testing.T) {
 		}
 	}
 
-	log := flashcards.Log{Stores: &reorderedStores{LogStores: s.logs}}
+	log := flashcards.Log{Stores: &reorderedStores{LogStores: s.logs}, Format: reviewjson.Codec{}}
 	first, err := log.GetLogFiles(t.Context(), s.vault)
 	if err != nil {
 		t.Fatal(err)
@@ -250,13 +251,13 @@ func TestAVaultWhoseAnswersCannotBeReadIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := (flashcards.Log{Stores: refusing{LogStores: s.logs}}).Read(
+	if _, err := (flashcards.Log{Stores: refusing{LogStores: s.logs}, Format: reviewjson.Codec{}}).Read(
 		t.Context(), s.vault,
 	); !errors.Is(err, errClosed) {
 		t.Errorf("a folder that cannot be read came back with %v", err)
 	}
 
-	counter := flashcards.NewCountReviews(refusing{LogStores: s.logs}, s.schedules, getToday(), vaulttest.NewClock())
+	counter := flashcards.NewCountReviews(refusing{LogStores: s.logs}, reviewjson.Codec{}, s.schedules, getToday(), vaulttest.NewClock())
 	if _, err := counter.Execute(t.Context(), s.vault); !errors.Is(err, errClosed) {
 		t.Errorf("the counting came back with %v", err)
 	}
@@ -286,7 +287,7 @@ func TestASessionIntoAVaultThatIsMissingStops(t *testing.T) {
 		t.Errorf("the vault was made again to answer into: %v", err)
 	}
 
-	log := flashcards.Log{Stores: s.logs}
+	log := flashcards.Log{Stores: s.logs, Format: reviewjson.Codec{}}
 	if _, err := log.Read(t.Context(), s.vault); err == nil {
 		t.Error("the history of a vault that is gone was read as no history at all")
 	}
@@ -353,7 +354,7 @@ func TestARunWhoseAppendDidNotLandStops(t *testing.T) {
 			full.store.callCount)
 	}
 
-	target, err := flashcards.Log{Stores: s.logs}.Read(t.Context(), s.vault)
+	target, err := flashcards.Log{Stores: s.logs, Format: reviewjson.Codec{}}.Read(t.Context(), s.vault)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -386,7 +387,7 @@ func TestARunThatCannotBeOpenedIsCountedAndTheRestAreRead(t *testing.T) {
 	}
 	s.env.Store.Refuse(yesterdayRun.GetName()+".jsonl", fs.ErrPermission)
 
-	target, err := flashcards.Log{Stores: s.logs}.Read(t.Context(), s.vault)
+	target, err := flashcards.Log{Stores: s.logs, Format: reviewjson.Codec{}}.Read(t.Context(), s.vault)
 	if err != nil {
 		t.Fatalf("one file nobody may open failed the whole history: %v", err)
 	}
@@ -415,7 +416,7 @@ func TestAnUnreviewedVaultContainsNoRuns(t *testing.T) {
 	t.Parallel()
 	s := openVault(t, getVault())
 
-	target, err := flashcards.Log{Stores: s.logs}.Read(t.Context(), s.vault)
+	target, err := flashcards.Log{Stores: s.logs, Format: reviewjson.Codec{}}.Read(t.Context(), s.vault)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -461,7 +462,7 @@ func TestAnAnswerReturnsWhichCardAndThroughWhichCard(t *testing.T) {
 		}
 	}
 
-	target, err := flashcards.Log{Stores: s.logs}.Read(t.Context(), s.vault)
+	target, err := flashcards.Log{Stores: s.logs, Format: reviewjson.Codec{}}.Read(t.Context(), s.vault)
 	if err != nil {
 		t.Fatal(err)
 	}

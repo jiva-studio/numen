@@ -13,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/projection"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
 	machineclock "github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/clock"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/reviewjson"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/cards"
@@ -72,7 +73,7 @@ func TestAScheduleCacheIsFreshAcrossAReorderedListing(t *testing.T) {
 
 	counts := &loadCounts{}
 	logs := countingStores{inner: &reorderedStores{LogStores: s.logs}, on: counts}
-	schedules := flashcards.NewSchedules(logs, review.NewFSRS(), getToday(), s.standings, s.presets)
+	schedules := flashcards.NewSchedules(logs, reviewjson.Codec{}, review.NewFSRS(), getToday(), s.standings, s.presets)
 	schedules.Cache = countingKept{inner: s.schedules.Cache, on: counts}
 
 	if _, err := schedules.Execute(t.Context(), s.vault); err != nil {
@@ -326,7 +327,7 @@ func TestAVaultOfNoPresetsIsScheduledAsItWas(t *testing.T) {
 
 	// The same answers, worked out by the one scheduler and nothing else.
 	direct := flashcards.NewSchedules(
-		s.logs, review.NewFSRS(), getToday(),
+		s.logs, reviewjson.Codec{}, review.NewFSRS(), getToday(),
 		flashcards.NewListReviewCards(s.env.Ports.Readers, nil, cards.NewRead(s.env.Ports.Readers, nil)),
 		presets.NewOpenReads(presets.Config{Now: vaulttest.NewClock(), Day: getToday()}),
 	)
@@ -665,7 +666,7 @@ func loadAt(tb testing.TB, now ports.Clock, cards, days, perDay int) loaded {
 	on := &loadCounts{}
 	logs := countingStores{inner: s.logs, on: on}
 	schedules := flashcards.NewSchedules(
-		logs,
+		logs, reviewjson.Codec{},
 		countingBy{inner: review.NewFSRS(), on: on},
 		getToday(),
 		s.standings,
@@ -673,7 +674,7 @@ func loadAt(tb testing.TB, now ports.Clock, cards, days, perDay int) loaded {
 	)
 	schedules.Cache = countingKept{inner: s.env.Ports.GetScheduleStore("reviewCards"), on: on}
 	loadAnswers(tb, s, now.Now(), cards, days, perDay)
-	reviewUseCase := flashcards.NewCountReviews(logs, schedules, getToday(), now)
+	reviewUseCase := flashcards.NewCountReviews(logs, reviewjson.Codec{}, schedules, getToday(), now)
 	reviewUseCase.Cache = countingKept{inner: s.env.Ports.GetScheduleStore("days"), on: on}
 	return loaded{
 		vaulted:   s,
@@ -695,7 +696,7 @@ func loadAt(tb testing.TB, now ports.Clock, cards, days, perDay int) loaded {
 
 func (l loaded) logRead(tb testing.TB) (flashcards.ReviewLog, error) {
 	tb.Helper()
-	return flashcards.Log{Stores: l.logs}.Read(tb.Context(), l.vault)
+	return flashcards.Log{Stores: l.logs, Format: reviewjson.Codec{}}.Read(tb.Context(), l.vault)
 }
 
 func (l loaded) countLoads(tb testing.TB, run func() error) loadCounts {
@@ -811,7 +812,7 @@ func BenchmarkVault(b *testing.B) {
 		}
 	})
 
-	uncounted := flashcards.NewCountReviews(l.logs, l.schedules, getToday(), vaulttest.NewClock())
+	uncounted := flashcards.NewCountReviews(l.logs, reviewjson.Codec{}, l.schedules, getToday(), vaulttest.NewClock())
 	b.Run("HistoryUncounted", func(b *testing.B) {
 		for b.Loop() {
 			if _, err := uncounted.Execute(ctx, l.vault); err != nil {
@@ -907,7 +908,7 @@ func TestCountingAVaultReadsItsDecksOnce(t *testing.T) {
 		Now:     vaulttest.NewClock(),
 	})
 
-	schedules := flashcards.NewSchedules(s.logs, review.NewFSRS(), getToday(), standings, deckPresets)
+	schedules := flashcards.NewSchedules(s.logs, reviewjson.Codec{}, review.NewFSRS(), getToday(), standings, deckPresets)
 	counter := flashcards.NewCountCardsDue(standings, s.notes, schedules, deckPresets, getToday(), newFakeClock(getSaturday()))
 
 	if _, err := counter.Execute(t.Context(), s.vault); err != nil {
@@ -945,7 +946,7 @@ func TestAPresetIsOpenedOncePerCall(t *testing.T) {
 		Now:     vaulttest.NewClock(),
 	})
 
-	schedules := flashcards.NewSchedules(s.logs, review.NewFSRS(), getToday(), s.standings, deckPresets)
+	schedules := flashcards.NewSchedules(s.logs, reviewjson.Codec{}, review.NewFSRS(), getToday(), s.standings, deckPresets)
 	counter := flashcards.NewCountCardsDue(s.standings, s.notes, schedules, deckPresets, getToday(), newFakeClock(getSaturday()))
 
 	if _, err := counter.Execute(t.Context(), s.vault); err != nil {
@@ -968,7 +969,7 @@ func TestTheAnswerLogIsReadOnce(t *testing.T) {
 
 	reads := map[string]int{}
 	schedules := flashcards.NewSchedules(
-		tallied{LogStores: s.logs, reads: reads},
+		tallied{LogStores: s.logs, reads: reads}, reviewjson.Codec{},
 		review.NewFSRS(), getToday(), s.standings, s.presets,
 	)
 	counter := flashcards.NewCountCardsDue(s.standings, s.notes, schedules, s.presets, getToday(), newFakeClock(getSaturday()))
@@ -1025,7 +1026,7 @@ func TestTheScheduleCacheIsWorkedOutAgainAfterTheMachinesZoneChanges(t *testing.
 		t.Fatal(err)
 	}
 	counts := &loadCounts{}
-	schedules := flashcards.NewSchedules(s.logs, review.NewFSRS(), getToday(), s.standings, s.presets)
+	schedules := flashcards.NewSchedules(s.logs, reviewjson.Codec{}, review.NewFSRS(), getToday(), s.standings, s.presets)
 	schedules.Cache = countingKept{inner: s.env.Ports.GetScheduleStore("zones"), on: counts}
 	if _, err := schedules.Execute(t.Context(), s.vault); err != nil {
 		t.Fatal(err)

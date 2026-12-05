@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/clock"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/hostclient"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/hostports"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/reviewjson"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/cards"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/flashcards"
@@ -65,7 +66,7 @@ func (b *Backend) getFlashConfig() assembly.Config {
 	c := b.getCardsConfig()
 	return assembly.Config{
 		Readers: c.Readers, Notes: b.ports.Notes, Cards: cards.NewRead(c.Readers, c.Links), NewCardIDAssigner: c.NewCardIDAssigner,
-		Index: b.updateIndex, Logs: b.ports.Logs, Schedules: b.ports.GetScheduleStore("schedules"), DayCounts: b.ports.GetScheduleStore("days"),
+		Index: b.updateIndex, Logs: b.ports.Logs, Format: reviewjson.Codec{}, Schedules: b.ports.GetScheduleStore("schedules"), DayCounts: b.ports.GetScheduleStore("days"),
 		Report: hostclient.ReportError, Day: review.Day{Starts: 0, In: nil}, Now: b.now, Entropy: b.entropy, Runs: b.runs, Cores: b.cfg.Cores,
 		Scheduler: b.cfg.Scheduler,
 	}

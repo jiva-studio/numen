@@ -18,6 +18,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/format"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
 	machineclock "github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/clock"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/reviewjson"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/cards"
@@ -520,7 +521,7 @@ func TestCardsDueInternalsAndErrors(t *testing.T) {
 		Now:     newFakeClock(now),
 		Day:     day,
 	})
-	sched := NewSchedules(env.Ports.Logs, review.NewFSRS(), day, rc, deckPresets)
+	sched := NewSchedules(env.Ports.Logs, reviewjson.Codec{}, review.NewFSRS(), day, rc, deckPresets)
 	dueUC := NewCountCardsDue(rc, env.Queries, sched, deckPresets, day, newFakeClock(now))
 
 	if _, err := NewCountCardsDue(
@@ -534,7 +535,7 @@ func TestCardsDueInternalsAndErrors(t *testing.T) {
 	if _, err := NewCountCardsDue(
 		rc,
 		env.Queries,
-		NewSchedules(stubLogStores{openErr: errBoom}, review.NewFSRS(), day, rc, deckPresets),
+		NewSchedules(stubLogStores{openErr: errBoom}, reviewjson.Codec{}, review.NewFSRS(), day, rc, deckPresets),
 		deckPresets, day, newFakeClock(now),
 	).readInputs(ctx, env.Vault); !errors.Is(err, errBoom) {
 		t.Fatalf("expected log read error in readInputs, got %v", err)
@@ -551,7 +552,7 @@ func TestCardsDueInternalsAndErrors(t *testing.T) {
 	if _, err := NewCountCardsDue(
 		rc,
 		env.Queries,
-		NewSchedules(env.Ports.Logs, review.NewFSRS(), day, rc, badPresets),
+		NewSchedules(env.Ports.Logs, reviewjson.Codec{}, review.NewFSRS(), day, rc, badPresets),
 		badPresets, day, newFakeClock(now),
 	).readInputs(ctx, env.Vault); !errors.Is(err, errBoom) {
 		t.Fatalf("expected assignment error in readInputs, got %v", err)
@@ -571,7 +572,7 @@ func TestCardsDueInternalsAndErrors(t *testing.T) {
 		Notes:   notesWithBadPreset,
 		Now:     newFakeClock(now),
 	})
-	schedEmpty := NewSchedules(env.Ports.Logs, review.NewFSRS(), day, rcEmpty, presetsOpenFail)
+	schedEmpty := NewSchedules(env.Ports.Logs, reviewjson.Codec{}, review.NewFSRS(), day, rcEmpty, presetsOpenFail)
 	if _, err := NewCountCardsDue(rcEmpty, notesWithBadPreset, schedEmpty, presetsOpenFail, day, newFakeClock(now)).Execute(ctx, env.Vault); !errors.Is(err, errBoom) {
 		t.Fatalf("expected getPresets error in CountCardsDue.Execute, got %v", err)
 	}
@@ -645,7 +646,7 @@ func TestCardsDueCancellationPaths(t *testing.T) {
 		cards.NewRead(stubVaultReaders{reader: stubVaultReader{}}, nil),
 	)
 	schedCancel := NewSchedules(
-		stubLogStores{store: stubLogStore{}},
+		stubLogStores{store: stubLogStore{}}, reviewjson.Codec{},
 		review.NewFSRS(), day, rcOk, presets.OpenReads{},
 	)
 	schedCancel.Cache = &cancelingScheduleStore{cancel: cancel2}
@@ -662,13 +663,13 @@ func TestCountReviewsInternalsAndErrors(t *testing.T) {
 	day := review.Day{Starts: 0, In: time.UTC}
 	errBoom := errors.New("boom")
 
-	uListFail := NewCountReviews(stubLogStores{openErr: errBoom}, Schedules{}, day, newFakeClock(now))
+	uListFail := NewCountReviews(stubLogStores{openErr: errBoom}, reviewjson.Codec{}, Schedules{}, day, newFakeClock(now))
 	if _, err := uListFail.Execute(ctx, v); !errors.Is(err, errBoom) {
 		t.Fatalf("expected GetLogFiles error, got %v", err)
 	}
 
 	secondOpenFail := &countingLogStores{failOnCall: 2, err: errBoom, store: stubLogStore{}}
-	uOpen2Fail := NewCountReviews(secondOpenFail, Schedules{}, day, newFakeClock(now))
+	uOpen2Fail := NewCountReviews(secondOpenFail, reviewjson.Codec{}, Schedules{}, day, newFakeClock(now))
 	if _, err := uOpen2Fail.Execute(ctx, v); !errors.Is(err, errBoom) {
 		t.Fatalf("expected second Open error, got %v", err)
 	}
@@ -734,7 +735,7 @@ func TestCountReviewsInternalsAndErrors(t *testing.T) {
 			}
 		},
 	}
-	uNoSched := NewCountReviews(stubLogStores{store: storeRepeated}, Schedules{}, day, newFakeClock(now))
+	uNoSched := NewCountReviews(stubLogStores{store: storeRepeated}, reviewjson.Codec{}, Schedules{}, day, newFakeClock(now))
 	runState := reviewCounter{
 		was: map[string]review.RunCache{
 			"04-cached-repeat": {
@@ -748,7 +749,7 @@ func TestCountReviewsInternalsAndErrors(t *testing.T) {
 		countedIDs: make(map[string]bool),
 		coming:     false,
 	}
-	logHelper := Log{Stores: stubLogStores{store: storeRepeated}}
+	logHelper := Log{Stores: stubLogStores{store: storeRepeated}, Format: reviewjson.Codec{}}
 	for _, entry := range storeRepeated.entries {
 		if err := uNoSched.countFile(ctx, logHelper, storeRepeated, entry, &runState); err != nil {
 			t.Fatal(err)
@@ -780,7 +781,7 @@ func TestCountReviewsInternalsAndErrors(t *testing.T) {
 		coming:     false,
 	}
 	if err := uNoSched.countFile(
-		ctx, Log{Stores: stubLogStores{store: storeFailLazy}}, storeFailLazy,
+		ctx, Log{Stores: stubLogStores{store: storeFailLazy}, Format: reviewjson.Codec{}}, storeFailLazy,
 		ports.Entry{Run: "04-cached-repeat", Size: 10}, &runFailLazy,
 	); !errors.Is(err, errBoom) {
 		t.Fatalf("expected error on lazy ReadFile for repeated cached run, got %v", err)
@@ -795,12 +796,12 @@ func TestCountReviewsInternalsAndErrors(t *testing.T) {
 	}
 
 	schedFail := NewSchedules(
-		stubLogStores{store: stubLogStore{}},
+		stubLogStores{store: stubLogStore{}}, reviewjson.Codec{},
 		review.NewFSRS(), day,
 		NewListReviewCards(stubVaultReaders{}, stubNoteQueries{hasErr: errBoom}, cards.NewRead(stubVaultReaders{}, nil)),
 		presets.NewOpenReads(presets.Config{Links: stubLinkQueries{}}),
 	)
-	uSchedFail := NewCountReviews(stubLogStores{store: stubLogStore{}}, schedFail, day, newFakeClock(now))
+	uSchedFail := NewCountReviews(stubLogStores{store: stubLogStore{}}, reviewjson.Codec{}, schedFail, day, newFakeClock(now))
 	if _, _, err := uSchedFail.getDueAndRetained(ctx, v, ReviewLog{}); !errors.Is(err, errBoom) {
 		t.Fatalf("expected GetFromLog error from getDueAndRetained, got %v", err)
 	}
@@ -821,8 +822,8 @@ func TestCountReviewsInternalsAndErrors(t *testing.T) {
 		readFn: func(_ context.Context, _ string) ([]byte, error) {
 			return append(slices.Clone(rawEasy), raw2...), nil
 		},
-	}}, review.NewFSRS(), day, ListReviewCards{}, presets.OpenReads{})
-	uWithRetained := NewCountReviews(schedWithNew.logs, schedWithNew, day, newFakeClock(now))
+	}}, reviewjson.Codec{}, review.NewFSRS(), day, ListReviewCards{}, presets.OpenReads{})
+	uWithRetained := NewCountReviews(schedWithNew.logs, reviewjson.Codec{}, schedWithNew, day, newFakeClock(now))
 	uWithRetained.Cache = &stubScheduleStore{readErr: errBoom}
 	counts, err := uWithRetained.Execute(ctx, v)
 	if err != nil {
@@ -954,7 +955,7 @@ func TestCurveInternalsAndErrors(t *testing.T) {
 	// Test ProjectCurve.Execute error branches (log read error, assignment error, countPointingDecks error, simulation error)
 	// and Overdue / Unbegun population.
 	rcEnv := NewListReviewCards(env.Ports.Readers, env.Queries, cards.NewRead(env.Ports.Readers, env.Queries))
-	schedLogErr := NewSchedules(stubLogStores{openErr: errBoom}, review.NewFSRS(), day, rcEnv, deckPresets)
+	schedLogErr := NewSchedules(stubLogStores{openErr: errBoom}, reviewjson.Codec{}, review.NewFSRS(), day, rcEnv, deckPresets)
 	if _, err := NewProjectCurve(rcEnv, schedLogErr, deckPresets, day, newFakeClock(now)).Execute(
 		ctx, env.Vault, "P.md", review.NewDefaultPreset(),
 	); !errors.Is(err, errBoom) {
@@ -970,7 +971,7 @@ func TestCurveInternalsAndErrors(t *testing.T) {
 		Index:   scanOf(env),
 		Now:     newFakeClock(now),
 	})
-	schedLinkFail := NewSchedules(env.Ports.Logs, review.NewFSRS(), day, rcEnv, presetsLinkFail)
+	schedLinkFail := NewSchedules(env.Ports.Logs, reviewjson.Codec{}, review.NewFSRS(), day, rcEnv, presetsLinkFail)
 	if _, err := NewProjectCurve(rcEnv, schedLinkFail, presetsLinkFail, day, newFakeClock(now)).Execute(
 		ctx, env.Vault, "", review.NewDefaultPreset(),
 	); !errors.Is(err, errBoom) {
@@ -991,7 +992,7 @@ func TestCurveInternalsAndErrors(t *testing.T) {
 		Now:     newFakeClock(now),
 	})
 
-	schedEmptyDeck := NewSchedules(envEmptyDeck.Ports.Logs, review.NewFSRS(), day, rcEmptyDeck, presetsEmptyFail)
+	schedEmptyDeck := NewSchedules(envEmptyDeck.Ports.Logs, reviewjson.Codec{}, review.NewFSRS(), day, rcEmptyDeck, presetsEmptyFail)
 	if _, err := NewProjectCurve(rcEmptyDeck, schedEmptyDeck, presetsEmptyFail, day, newFakeClock(now)).Execute(
 		ctx, envEmptyDeck.Vault, "", review.NewDefaultPreset(),
 	); !errors.Is(err, errBoom) {
@@ -1001,7 +1002,7 @@ func TestCurveInternalsAndErrors(t *testing.T) {
 	// Canceled context triggers run.Curve error at line 155.
 	ctxCancel, cancel := context.WithCancel(ctx)
 	cancel()
-	schedEnv := NewSchedules(env.Ports.Logs, review.NewFSRS(), day, rcEnv, deckPresets)
+	schedEnv := NewSchedules(env.Ports.Logs, reviewjson.Codec{}, review.NewFSRS(), day, rcEnv, deckPresets)
 	if _, err := NewProjectCurve(rcEnv, schedEnv, deckPresets, day, newFakeClock(now)).Execute(
 		ctxCancel, env.Vault, "P.md", review.NewDefaultPreset(),
 	); !errors.Is(err, context.Canceled) {
@@ -1046,7 +1047,7 @@ func TestLogInternalsAndErrors(t *testing.T) {
 		t.Fatalf("expected GetHistory with nil order to order answers, got %+v", rl.GetHistory())
 	}
 
-	logFail := Log{Stores: stubLogStores{openErr: errBoom}}
+	logFail := Log{Stores: stubLogStores{openErr: errBoom}, Format: reviewjson.Codec{}}
 	if _, err := logFail.GetLogFiles(ctx, v); !errors.Is(err, errBoom) {
 		t.Fatalf("expected Open error in GetLogFiles, got %v", err)
 	}
@@ -1407,7 +1408,7 @@ func TestUseCasesSchedulesAndSessionInternals(t *testing.T) {
 	// getMark newline separator, Execute / GetFromLog errors, readRememberedRuns branches, remember sorting.
 	loc := time.FixedZone("IST", 19800)
 	dayLoc := review.Day{Starts: 2 * time.Hour, In: loc}
-	sPlain := NewSchedules(stubLogStores{openErr: errBoom}, review.NewFSRS(), dayLoc, ListReviewCards{}, presets.OpenReads{})
+	sPlain := NewSchedules(stubLogStores{openErr: errBoom}, reviewjson.Codec{}, review.NewFSRS(), dayLoc, ListReviewCards{}, presets.OpenReads{})
 	if !strings.HasSuffix(sPlain.getAssigner().getDayStartMark(), "\tIST") {
 		t.Fatalf("expected timezone name in getDayStartMark, got %q", sPlain.getAssigner().getDayStartMark())
 	}
@@ -1420,7 +1421,7 @@ func TestUseCasesSchedulesAndSessionInternals(t *testing.T) {
 		t.Fatalf("expected plain assignment when links/notes nil, got %+v, %v", assignPlain, err)
 	}
 	sNotCarried := NewSchedules(
-		stubLogStores{}, review.NewFSRS(), dayLoc,
+		stubLogStores{}, reviewjson.Codec{}, review.NewFSRS(), dayLoc,
 		NewListReviewCards(stubVaultReaders{}, stubNoteQueries{has: false}, cards.NewRead(stubVaultReaders{}, nil)),
 		presets.NewOpenReads(presets.Config{Links: stubLinkQueries{}}),
 	)
@@ -1428,7 +1429,7 @@ func TestUseCasesSchedulesAndSessionInternals(t *testing.T) {
 		t.Fatalf("expected plain assignment on ErrNotCarried, got %+v, %v", got, err)
 	}
 	sHasErr := NewSchedules(
-		stubLogStores{store: stubLogStore{}}, review.NewFSRS(), dayLoc,
+		stubLogStores{store: stubLogStore{}}, reviewjson.Codec{}, review.NewFSRS(), dayLoc,
 		NewListReviewCards(stubVaultReaders{}, stubNoteQueries{hasErr: errBoom}, cards.NewRead(stubVaultReaders{}, nil)),
 		presets.NewOpenReads(presets.Config{Links: stubLinkQueries{}}),
 	)
@@ -1446,7 +1447,7 @@ func TestUseCasesSchedulesAndSessionInternals(t *testing.T) {
 	}
 
 	secondLogFail := &countingLogStores{failOnCall: 2, err: errBoom, store: stubLogStore{}}
-	sReadFail := NewSchedules(secondLogFail, review.NewFSRS(), dayLoc, ListReviewCards{}, presets.OpenReads{})
+	sReadFail := NewSchedules(secondLogFail, reviewjson.Codec{}, review.NewFSRS(), dayLoc, ListReviewCards{}, presets.OpenReads{})
 	if _, err := sReadFail.Execute(ctx, v); !errors.Is(err, errBoom) {
 		t.Fatalf("expected log.Read error in Schedules.Execute, got %v", err)
 	}
@@ -1575,7 +1576,7 @@ func TestUseCasesSchedulesAndSessionInternals(t *testing.T) {
 		Index:   scanOf(env),
 		Now:     newFakeClock(now),
 	})
-	schedEnvFail := NewSchedules(env.Ports.Logs, review.NewFSRS(), dayLoc, rcEnv, presetsFail)
+	schedEnvFail := NewSchedules(env.Ports.Logs, reviewjson.Codec{}, review.NewFSRS(), dayLoc, rcEnv, presetsFail)
 	if _, err := NewSession(cards.AssignCardIDs{}, rcEnv, schedEnvFail, presetsFail, dayLoc, newFakeClock(now)).Execute(ctx, env.Vault, Scope{}); !errors.Is(err, errBoom) {
 		t.Fatalf("expected assignment error in Session.Execute, got %v", err)
 	}
@@ -1608,7 +1609,7 @@ func TestUseCasesSchedulesAndSessionInternals(t *testing.T) {
 		Now:     newFakeClock(now),
 		Day:     dayLoc,
 	})
-	schedTwo := NewSchedules(envTwo.Ports.Logs, review.NewFSRS(), dayLoc, rcTwo, presetsTwo)
+	schedTwo := NewSchedules(envTwo.Ports.Logs, reviewjson.Codec{}, review.NewFSRS(), dayLoc, rcTwo, presetsTwo)
 	sessTwo := NewSession(cards.AssignCardIDs{}, rcTwo, schedTwo, presetsTwo, dayLoc, newFakeClock(now))
 	resTwo, err := sessTwo.Execute(ctx, envTwo.Vault, Scope{Preset: "P.md", IsNamed: true})
 	if err != nil || len(resTwo.Queue) != 2 {

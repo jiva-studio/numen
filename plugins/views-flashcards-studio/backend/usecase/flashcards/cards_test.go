@@ -19,6 +19,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/reviewjson"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/cards"
@@ -1212,8 +1213,8 @@ func TestWithNoSchedulerNothingIsStillToCome(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	scheds := flashcards.NewSchedules(s.logs, nil, getToday(), flashcards.ListReviewCards{}, presets.OpenReads{})
-	blind := flashcards.NewCountReviews(s.logs, scheds, getToday(), vaulttest.NewClock())
+	scheds := flashcards.NewSchedules(s.logs, reviewjson.Codec{}, nil, getToday(), flashcards.ListReviewCards{}, presets.OpenReads{})
+	blind := flashcards.NewCountReviews(s.logs, reviewjson.Codec{}, scheds, getToday(), vaulttest.NewClock())
 
 	got, err := blind.Execute(t.Context(), s.vault)
 	if err != nil {

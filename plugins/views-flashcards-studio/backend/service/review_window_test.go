@@ -90,7 +90,7 @@ func setNow(handler *API, now time.Time) {
 	flash.Counts.CardsDue = flashcards.NewCountCardsDue(flash.Reviews.ReviewCards, handler.notes, schedules, deckPresets, day, pos)
 	flash.Reviews.Start = flashcards.NewStartSession(flashcards.NewSession(
 		flash.Reviews.AssignCardIDs, flash.Reviews.ReviewCards, schedules, deckPresets, day, pos), flash.Reviews.Log, handler.runs, pos)
-	counted := flashcards.NewCountReviews(flash.Reviews.Log.Stores, schedules, day, pos)
+	counted := flashcards.NewCountReviews(flash.Reviews.Log.Stores, flash.Reviews.Log.Format, schedules, day, pos)
 	counted.Cache, counted.Report = flash.Counts.Counted.Cache, flash.Counts.Counted.Report
 	flash.Counts.Counted = counted
 	flash.Counts.GetReviewDays = flashcards.NewGetReviewDays(counted)

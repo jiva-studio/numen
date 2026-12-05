@@ -14,6 +14,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
 	machineclock "github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/clock"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/reviewjson"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/cards"
@@ -78,10 +79,10 @@ func openVault(tb testing.TB, notes map[string]string) vaulted {
 	deckPresets := presets.NewOpenReads(presetsConfig)
 	// Each card is scheduled with the share of cards its own preset specifies, as
 	// the application builds it.
-	schedules := flashcards.NewSchedules(logs, review.NewFSRS(), getToday(), standings, deckPresets)
+	schedules := flashcards.NewSchedules(logs, reviewjson.Codec{}, review.NewFSRS(), getToday(), standings, deckPresets)
 	schedules.Cache = env.Ports.GetScheduleStore("schedules")
 
-	counted := flashcards.NewCountReviews(logs, schedules, getToday(), vaulttest.NewClock())
+	counted := flashcards.NewCountReviews(logs, reviewjson.Codec{}, schedules, getToday(), vaulttest.NewClock())
 	counted.Cache = env.Ports.GetScheduleStore("days")
 
 	return vaulted{
@@ -697,7 +698,7 @@ func TestACacheReadBackReturnsWhatTheAnswersSay(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	target, err := flashcards.Log{Stores: s.logs}.Read(t.Context(), s.vault)
+	target, err := flashcards.Log{Stores: s.logs, Format: reviewjson.Codec{}}.Read(t.Context(), s.vault)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -855,7 +856,7 @@ func TestCountReviewsRecountsAfterTheDayStartChanges(t *testing.T) {
 	}
 	kept := s.env.Ports.GetScheduleStore("counts")
 
-	atFour := flashcards.NewCountReviews(s.logs, s.schedules, review.Day{Starts: 4 * time.Hour, In: time.UTC}, newFakeClock(at))
+	atFour := flashcards.NewCountReviews(s.logs, reviewjson.Codec{}, s.schedules, review.Day{Starts: 4 * time.Hour, In: time.UTC}, newFakeClock(at))
 	atFour.Cache = kept
 	before, err := atFour.Execute(t.Context(), s.vault)
 	if err != nil {
@@ -865,7 +866,7 @@ func TestCountReviewsRecountsAfterTheDayStartChanges(t *testing.T) {
 		t.Fatalf("under days beginning at 04:00, 2026-03-09 holds %d answers, want 1", got)
 	}
 
-	atMidnight := flashcards.NewCountReviews(s.logs, s.schedules, review.Day{Starts: 0, In: time.UTC}, newFakeClock(at))
+	atMidnight := flashcards.NewCountReviews(s.logs, reviewjson.Codec{}, s.schedules, review.Day{Starts: 0, In: time.UTC}, newFakeClock(at))
 	atMidnight.Cache = kept
 	after, err := atMidnight.Execute(t.Context(), s.vault)
 	if err != nil {
@@ -892,7 +893,7 @@ func TestACacheFilledByAnotherSchedulerIsThrownAway(t *testing.T) {
 	// A cache another scheduler left, current in every other way and saying
 	// what no reading of the answers could: the card answered seven times, and
 	// a review card the vault has never held.
-	other := flashcards.NewSchedules(s.logs, named{Scheduler: review.NewFSRS(), name: "another-one"}, getToday(), s.standings, s.presets)
+	other := flashcards.NewSchedules(s.logs, reviewjson.Codec{}, named{Scheduler: review.NewFSRS(), name: "another-one"}, getToday(), s.standings, s.presets)
 	other.Cache = s.schedules.Cache
 	if _, err := other.Execute(t.Context(), s.vault); err != nil {
 		t.Fatal(err)
