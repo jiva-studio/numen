@@ -49,19 +49,20 @@ function copyHostSheet(sheet: CSSStyleSheet): CSSStyleSheet | undefined {
  * in the window into the window's head. An editor in a pane adds the same rules to its own shadow
  * root, so a copy of the window's set, adopted after them, would override the theme of that editor.
  */
-const CODE_EDITOR_CLASS_PREFIX = '.ͼ'
+const CODE_EDITOR_CLASS_PREFIX = '.\u037c'
 
 function isCodeEditorSheet(sheet: CSSStyleSheet): boolean {
-  let styleRules: CSSStyleRule[]
+  let hasEditorRule = false
   try {
-    styleRules = [...sheet.cssRules].filter((rule) => rule instanceof CSSStyleRule)
+    for (const rule of sheet.cssRules) {
+      if (!(rule instanceof CSSStyleRule)) continue
+      if (!rule.selectorText.includes(CODE_EDITOR_CLASS_PREFIX)) return false
+      hasEditorRule = true
+    }
   } catch {
     return false
   }
-  return (
-    styleRules.length > 0 &&
-    styleRules.every((rule) => rule.selectorText.includes(CODE_EDITOR_CLASS_PREFIX))
-  )
+  return hasEditorRule
 }
 
 function copyHostSheets(): CSSStyleSheet[] | undefined {

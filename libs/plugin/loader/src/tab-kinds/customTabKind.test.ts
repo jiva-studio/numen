@@ -1268,7 +1268,7 @@ describe('pluginView helpers and stylesheet adoption', () => {
     const windowStyle = document.createElement('style')
     windowStyle.textContent = '.host { color: blue; }'
     const editorStyle = document.createElement('style')
-    editorStyle.textContent = '.ͼ1 .cm-scroller { font-family: monospace; }'
+    editorStyle.textContent = '.\u037c1 .cm-scroller { font-family: monospace; }'
     document.head.append(editorStyle, windowStyle)
     try {
       const pane = attachPluginRoot(document.createElement('div'))
