@@ -422,7 +422,7 @@ describe('the page "Identity and licenses"', () => {
     expect(getDialog(tab).text()).toContain('Enter your 12 recovery words.')
     expect(getSubmit(tab).text()).toBe('Restore')
     expect(getSubmit(tab).attributes('disabled')).toBeDefined()
-    expect(getDialog(tab).find('.proof-field__note').exists()).toBe(false)
+    expect(getNote(tab).text()).toBe('No words entered yet')
   })
 
   it('counts the words while they are typed and restores when the 12th is in', async () => {
