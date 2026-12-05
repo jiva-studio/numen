@@ -27,8 +27,10 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/accountdata"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chainloop"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/endorse"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/finalpass"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/join"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/lifecycle"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/linkcourier"
@@ -160,7 +162,7 @@ func (r *runtime) newPassDeps(p parts, c clouds, s stores) assembly.PassDeps {
 		Passes: groups.Passes{Locker: s.links, State: s.links, Progress: s.progress, Clock: p.clock, Crypto: id, Forget: s.links, Identity: id, Chain: c.account,
 			Notes: p.vaults, Pauses: s.removals, Epochs: c.restore, Health: health, Unrestored: s.links, Host: p.vaults},
 		Deletions: groups.Deletions{Pending: s.removals, Approvals: s.removals, Health: health, Clock: p.clock},
-		Changes: groups.Changes{Host: p.vaults, State: s.links, Sightings: s.progress, Clock: p.clock, Absences: s.progress, RemovalDelay: r.options.GetRemovalDelay},
+		Changes:   groups.Changes{Host: p.vaults, State: s.links, Sightings: s.progress, Clock: p.clock, Absences: s.progress, RemovalDelay: r.options.GetRemovalDelay},
 		Uploads: groups.Uploads{Clock: p.clock, Uploader: c.blobs, Encoder: blobseal.Cipher{}, Uploads: cloud.NewUploader(c.blobs, p.clock.Now), Entries: s.links,
 			Digests: digest.Sha256{}, Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Identity: id, Crypto: id, Host: p.vaults, Random: loops.NewRandom()},
 		Downloads: groups.Downloads{Blobs: blobs, Decoder: blobseal.Cipher{}, Entries: s.links, Records: s.links, Host: p.vaults, Digests: digest.Sha256{}},
@@ -205,14 +207,16 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 		WithDeletions(s.removals, wired.Deletions.NewResolveDeletions()).
 		WithTransfers(s.links, s.links).
 		WithAccountData(accountdata.Deps{Identity: p.identity, Challenges: serverSide, Account: c.account, Deletion: signIn})
-	life := lifecycle.NewLifecycle(lifecycle.Deps{Pass: pass, Loop: loop, Stream: loops.IdleStream{}, Host: p.vaults, State: s.links, Clock: p.clock, IsUnreachable: cloud.IsUnreachable})
+	life := lifecycle.NewLifecycle(lifecycle.Deps{Pass: pass, Loop: loop, Stream: loops.IdleStream{}, IsUnreachable: cloud.IsUnreachable,
+		FinalPass: finalpass.NewFinalPass(finalpass.Deps{Pass: pass, Host: p.vaults, State: s.links, Clock: p.clock, IsUnreachable: cloud.IsUnreachable})})
 	backend.Downloads = downloads
 	backend.Lifecycle.Use(life)
+	chain := chaincourier.Deps{Identity: p.identity, Core: p.client, Chain: c.account, Health: p.getHealth(), Clock: p.clock, Sightings: s.account,
+		Endorse: endorse.NewEndorse(deps.Keys.NewEndorseDeps(deps.Shares.NewReadShares())), Boundaries: deps.Keys.NewReadBoundaries()}
 	loopsOf := map[string]func(context.Context) error{
 		"sign-in": keep.Execute, "restore": watch.Execute,
-		"link": p.newLinkCourier(address).Execute,
-		"chain": chaincourier.NewLoop(chaincourier.Deps{Identity: p.identity, Core: p.client, Chain: c.account, Health: p.getHealth(), Clock: p.clock, Sightings: s.account,
-			Endorse: endorse.NewEndorse(deps.Keys.NewEndorseDeps(deps.Shares.NewReadShares())), Boundaries: deps.Keys.NewReadBoundaries()}, p.clock).Execute,
+		"link":         p.newLinkCourier(address).Execute,
+		"chain":        chainloop.NewLoop(chainloop.Deps{Publish: chaincourier.NewPublish(chain), Adopt: chaincourier.NewAdopt(chain), Clock: p.clock, Health: p.getHealth()}).Execute,
 		"share-invite": shareinvite.NewCourier(hub).Execute,
 		"downloads":    func(ctx context.Context) error { <-ctx.Done(); downloads.Close(); return ctx.Err() },
 		"lifecycle":    func(ctx context.Context) error { <-ctx.Done(); return errors.Join(ctx.Err(), life.Close()) },

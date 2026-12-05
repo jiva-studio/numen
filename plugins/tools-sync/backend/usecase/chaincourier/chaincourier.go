@@ -15,15 +15,8 @@ import (
 )
 
 const (
-	publishInterval  = time.Second
-	longestRetryWait = time.Minute
-	adoptEvery       = 30
-	noticeKey        = "device-revoked-others"
-	publishFailedKey = "chain-publish-failed"
-	// publishFailedText names what failed and not that the plugin cannot sync: the vaults sync on their own.
-	publishFailedText = "Could not save the change of the devices on the server"
-	maxDetail         = 500
-	maxRevokeTries    = 3
+	noticeKey      = "device-revoked-others"
+	maxRevokeTries = 3
 )
 
 // Deps are what the courier needs.
@@ -201,74 +194,4 @@ func (u *Adopt) recordSightings(ctx context.Context, chain identity.Chain, now t
 	if seen, isChanged := u.sightings.Record(chain, now, forks); isChanged {
 		u.sightings.MarkStored(u.deps.Sightings.WriteEntrySightings(ctx, seen))
 	}
-}
-
-// courier is one of the two couriers of the loop; it returns whether it changed a chain.
-type courier interface {
-	Execute(ctx context.Context) (bool, error)
-}
-
-// Loop runs the two couriers for as long as the plugin runs: a pending chain goes to the server at once, and the chain of the server
-// reaches the core every few rounds.
-type Loop struct {
-	publish  courier
-	adopt    courier
-	clock    ports.Clock
-	health   ports.Health
-	isFailed bool
-	isClean  bool
-}
-
-// NewLoop returns the loop over the dependencies and the clock it waits on.
-func NewLoop(deps Deps, clock ports.Clock) *Loop {
-	return &Loop{publish: NewPublish(deps), adopt: NewAdopt(deps), clock: clock, health: deps.Health, isFailed: false, isClean: false}
-}
-
-// Execute runs until ctx ends and returns its error with the failures of the last round. A failed round is tried again at the next one;
-// a failed publish is logged and shown to the person until a round publishes again.
-func (u *Loop) Execute(ctx context.Context) error {
-	wait := publishInterval
-	for round := 0; ; round++ {
-		published, adopted := u.runRound(ctx, round)
-		isFailed := published != nil || adopted != nil
-		if !isFailed {
-			wait = publishInterval
-		}
-		if err := u.clock.Wait(ctx, wait); err != nil {
-			return errors.Join(err, published, adopted)
-		}
-		if isFailed {
-			wait = min(2*wait, longestRetryWait)
-		}
-	}
-}
-
-func (u *Loop) runRound(ctx context.Context, round int) (published, adopted error) {
-	_, published = u.publish.Execute(ctx)
-	u.reportPublish(ctx, published)
-	if round%adoptEvery == 0 {
-		_, adopted = u.adopt.Execute(ctx)
-	}
-	return published, adopted
-}
-
-func (u *Loop) reportPublish(ctx context.Context, published error) {
-	if published == nil {
-		// The host keeps an item across a restart of the plugin, so the first good round clears it whether or not this run raised it.
-		if (u.isFailed || !u.isClean) && u.health.Clear(ctx, publishFailedKey) == nil {
-			u.isFailed, u.isClean = false, true
-		}
-		return
-	}
-	item := health.Item{Key: publishFailedKey, Severity: health.Warning, Text: publishFailedText, Detail: truncate(published.Error(), maxDetail)}
-	if u.health.Report(ctx, item) == nil {
-		u.isFailed = true
-	}
-}
-
-func truncate(text string, limit int) string {
-	if runes := []rune(text); len(runes) > limit {
-		return string(runes[:limit])
-	}
-	return text
 }
