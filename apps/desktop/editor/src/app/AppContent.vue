@@ -21,6 +21,11 @@ const { windowTabs, tabLinks } = tabs
 const { layout } = windowTabs.panes
 const { detachTab } = tabParts.moves
 const { getTabIcon } = tabParts.openTabs
+
+const getTabPane = (id: string) => {
+  const open = windowTabs.tabs.getTab(id)
+  return open ? { pane: open.kind.pane, state: open.state } : undefined
+}
 const { isReady: isLayoutReady } = tabParts.layout
 const { openCurrentVault } = tabParts
 const { commands, search } = palettes.palette
@@ -65,13 +70,10 @@ const { failure: bootstrapFailure, retry: retryBootstrap } = bootstrap
     </template>
 
     <template #tab="{ id }">
-      <component
-        :is="windowTabs.tabs.getTab(id)!.kind.pane"
-        v-if="windowTabs.tabs.getTab(id)"
-        :state="windowTabs.tabs.getTab(id)!.state"
-      />
-
-      <div v-else />
+      <template v-for="open in [getTabPane(id)]" :key="id">
+        <component :is="open.pane" v-if="open" :state="open.state" />
+        <div v-else />
+      </template>
     </template>
 
     <template #silence>
