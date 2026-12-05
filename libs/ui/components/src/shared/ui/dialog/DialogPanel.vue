@@ -179,7 +179,7 @@ function focusFirst(): void {
 .dialog__hint {
   flex: none;
   margin: 0;
-  padding: var(--numen-gutter);
+  padding: var(--numen-card-pad);
 }
 
 .dialog__hint:has(+ .dialog__body) {
@@ -196,7 +196,7 @@ function focusFirst(): void {
   flex-direction: column;
   gap: var(--numen-inset-wide);
   min-block-size: 0;
-  padding: var(--numen-gutter);
+  padding: var(--numen-card-pad);
   overflow-y: auto;
 }
 
@@ -205,7 +205,7 @@ function focusFirst(): void {
   align-items: center;
   justify-content: flex-end;
   gap: 0.5rem;
-  padding: var(--numen-inset) var(--numen-inset) var(--numen-inset) var(--numen-gutter);
+  padding: var(--numen-inset) var(--numen-card-pad);
   border-block-start: var(--numen-stroke) solid var(--numen-field-border);
   background: color-mix(in oklab, var(--numen-raised), var(--numen-ink) 4%);
 }

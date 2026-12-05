@@ -25,7 +25,9 @@ const emit = defineEmits<{ (event: 'close'): void }>()
   flex: none;
   min-block-size: 3rem;
   box-sizing: border-box;
-  padding: var(--numen-inset) var(--numen-inset) var(--numen-inset) var(--numen-gutter);
+  /* The end is short of the card padding by the room around the close glyph, so the glyph ends on the content line. */
+  padding: var(--numen-inset) calc(var(--numen-card-pad) - 0.25rem) var(--numen-inset)
+    var(--numen-card-pad);
   border-block-end: var(--numen-stroke) solid var(--numen-field-border);
   background: color-mix(in oklab, var(--numen-raised), var(--numen-ink) 4%);
 }
