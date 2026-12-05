@@ -12,7 +12,7 @@ import (
 )
 
 func isSerializationImport(path string) bool {
-	for _, format := range []string{"encoding/json", "encoding/xml", "gopkg.in/yaml", "github.com/BurntSushi/toml", "google.golang.org/protobuf"} {
+	for _, format := range []string{"encoding/json", "encoding/xml", "gopkg.in/yaml", "github.com/BurntSushi/toml", "github.com/pelletier/go-toml", "google.golang.org/protobuf"} {
 		if path == format || strings.HasPrefix(path, format+"/") || strings.HasPrefix(path, format+".") {
 			return true
 		}
@@ -24,9 +24,6 @@ func listSerializationTags() []string {
 	return []string{"json:", "yaml:", "sql:", "db:", "xml:", "protobuf:"}
 }
 
-// listLayerRoots lists the folders of the inner layers under the repository root: the domain, port and use case of
-// the kernel, the domain of the note library and the domain, ports and use cases of each plugin backend. It fails when
-// there is none, so a rule checked against nothing does not pass.
 func listLayerRoots(repo string) ([]string, error) {
 	var roots []string
 	for _, pattern := range []string{

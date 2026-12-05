@@ -35,14 +35,14 @@ func TestNoInnerLayerImportsSerializationOrUsesFormatTags(t *testing.T) {
 // and a plugin use case; it passes a tag of another kind, a test file and a plugin adapter.
 func TestSerializationRule_RejectsFormatImportsAndTagsInCoreAndPluginLayers(t *testing.T) {
 	root := load.WriteTreeFixture(t, map[string]string{
-		"libs/core/kernel/domain/note/note.go":                   "package note\n\nimport _ \"encoding/json\"\n\ntype Note struct {\n\tTitle string `json:\"title\"`\n\tBody  string `validate:\"required\"`\n}\n",
-		"libs/core/kernel/port/store/store.go":                   "package store\n\nimport _ \"google.golang.org/protobuf/proto\"\n\ntype Row struct {\n\tID string `db:\"id\"`\n}\n",
-		"plugins/todos/backend/domain/todo/todo.go":              "package todo\n\ntype Todo struct {\n\tTitle string `yaml:\"title\"`\n}\n",
-		"plugins/todos/backend/ports/store/store.go":             "package store\n\nimport _ \"gopkg.in/yaml.v3\"\n",
-		"plugins/todos/backend/usecase/add/add.go":               "package add\n\nimport _ \"github.com/BurntSushi/toml\"\n\ntype Input struct {\n\tText string `xml:\"text\"`\n}\n",
-		"plugins/todos/backend/usecase/add/add_test.go":          "package add\n\nimport _ \"encoding/json\"\n\ntype fixture struct {\n\tName string `json:\"name\"`\n}\n",
-		"plugins/todos/backend/wire/todoswire/wire.go":           "package todoswire\n\nimport _ \"encoding/json\"\n\ntype Request struct {\n\tText string `json:\"text\"`\n}\n",
-		"plugins/todos/backend/ports/store/sqlstore/sqlstore.go": "package sqlstore\n\ntype Row struct {\n\tID string `sql:\"id\"`\n}\n",
+		"libs/core/kernel/domain/note/note.go":                   plantedFile("note", "encoding/json", "Note", "Title", `json:"title"`),
+		"libs/core/kernel/port/store/store.go":                   plantedFile("store", "google.golang.org/protobuf/proto", "Row", "ID", `db:"id"`),
+		"plugins/todos/backend/domain/todo/todo.go":              plantedFile("todo", "", "Todo", "Title", `yaml:"title"`),
+		"plugins/todos/backend/ports/store/store.go":             plantedFile("store", "gopkg.in/yaml.v3", "Row", "ID", `validate:"required"`),
+		"plugins/todos/backend/ports/store/sqlstore/sqlstore.go": plantedFile("sqlstore", "", "Row", "ID", `sql:"id"`),
+		"plugins/todos/backend/usecase/add/add.go":               plantedFile("add", "github.com/pelletier/go-toml", "Input", "Text", `xml:"text"`),
+		"plugins/todos/backend/usecase/add/add_test.go":          plantedFile("add", "encoding/json", "fixture", "Name", `json:"name"`),
+		"plugins/todos/backend/wire/todoswire/wire.go":           plantedFile("todoswire", "encoding/json", "Request", "Text", `json:"text"`),
 	})
 	roots, err := listLayerRoots(root)
 	if err != nil {
@@ -63,7 +63,7 @@ func TestSerializationRule_RejectsFormatImportsAndTagsInCoreAndPluginLayers(t *t
 		at("plugins/todos/backend/ports/store/sqlstore/sqlstore.go") + " Row.ID has serialization tag `sql:\"id\"`: format tags belong on adapter DTOs",
 		at("plugins/todos/backend/ports/store/store.go") + " imports gopkg.in/yaml.v3: inner layers do not parse wire or storage formats",
 		at("plugins/todos/backend/usecase/add/add.go") + " Input.Text has serialization tag `xml:\"text\"`: format tags belong on adapter DTOs",
-		at("plugins/todos/backend/usecase/add/add.go") + " imports github.com/BurntSushi/toml: inner layers do not parse wire or storage formats",
+		at("plugins/todos/backend/usecase/add/add.go") + " imports github.com/pelletier/go-toml: inner layers do not parse wire or storage formats",
 	}
 	slices.Sort(want)
 	if !slices.Equal(wrong, want) {
@@ -84,4 +84,12 @@ func TestSerializationRule_FailsWithoutAnInnerLayer(t *testing.T) {
 
 func TestMain(m *testing.M) {
 	os.Exit(load.RunTests(m))
+}
+
+func plantedFile(pkg, imported, typeName, field, tag string) string {
+	source := "package " + pkg + "\n\n"
+	if imported != "" {
+		source += "import _ \"" + imported + "\"\n\n"
+	}
+	return source + "type " + typeName + " struct {\n\t" + field + " string `" + tag + "`\n}\n"
 }
