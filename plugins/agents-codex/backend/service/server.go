@@ -2,11 +2,11 @@ package service
 
 import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
-	"github.com/jiva-studio/numen/plugins/agents-codex/backend/domain/settings"
 	"github.com/jiva-studio/numen/plugins/agents-codex/backend/internal/adapter/codexcli"
 	"github.com/jiva-studio/numen/plugins/agents-codex/backend/internal/adapter/mcpendpoint"
 	"github.com/jiva-studio/numen/plugins/agents-codex/backend/internal/adapter/tempdir"
 	"github.com/jiva-studio/numen/plugins/agents-codex/backend/usecase/completion"
+	"github.com/jiva-studio/numen/plugins/agents-codex/backend/usecase/hostsettings"
 	"github.com/jiva-studio/numen/plugins/agents-codex/backend/usecase/modellist"
 	"github.com/jiva-studio/numen/plugins/agents-codex/backend/usecase/runs"
 	"github.com/jiva-studio/numen/plugins/agents-codex/backend/usecase/task"
@@ -14,7 +14,7 @@ import (
 
 // agentServer holds the use cases of the plugin.
 type agentServer struct {
-	settings   *settings.Settings
+	settings   *hostsettings.Store
 	tasks      *task.Runner
 	completion *completion.Completion
 }
@@ -27,7 +27,7 @@ type parts struct {
 }
 
 func newAgentServer(p parts) (*agentServer, error) {
-	values := new(settings.Settings)
+	values := new(hostsettings.Store)
 	tasks, err := task.New(task.Dependencies{
 		Settings: values, Finder: codexcli.Installation{}, Commands: codexcli.Commands{}, Launcher: codexcli.Launcher{},
 		Tools: p.tools, ToolServer: mcpendpoint.Server{}, Runs: runs.New(tempdir.Folders{Pattern: "numen-codex-tasks-*"}),

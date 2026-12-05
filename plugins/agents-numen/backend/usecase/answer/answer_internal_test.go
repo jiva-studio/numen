@@ -14,6 +14,11 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/domain/settings"
 )
 
+// staticSettings gives the settings it was made with.
+type staticSettings struct{ value settings.Settings }
+
+func (s staticSettings) Get() settings.Settings { return s.value }
+
 func TestRunningCancelsRemainingTasksOnClose(t *testing.T) {
 	r := &runningTasks{cancels: map[*context.CancelFunc]bool{}}
 
@@ -112,7 +117,7 @@ func TestReadChatReason(t *testing.T) {
 func TestFindModelAndModelError(t *testing.T) {
 	sentinel := errors.New("backend unreachable")
 	a, err := New(Parts{
-		Store: settings.NewStore(),
+		Store: staticSettings{},
 		Chat: stubChat{stream: func(context.Context, conversation.Turn, func(string) error) (conversation.Reply, error) {
 			return conversation.Reply{}, nil
 		}},
@@ -144,7 +149,7 @@ func TestFindModelAndModelError(t *testing.T) {
 
 func TestRunTaskSendErrNoConnectionIsNotNoModel(t *testing.T) {
 	a, err := New(Parts{
-		Store: settings.NewStore(),
+		Store: staticSettings{},
 		Chat: stubChat{stream: func(_ context.Context, _ conversation.Turn, emit func(string) error) (conversation.Reply, error) {
 			return conversation.Reply{}, emit("hello")
 		}},

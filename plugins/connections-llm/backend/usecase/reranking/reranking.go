@@ -7,7 +7,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
-	"github.com/jiva-studio/numen/plugins/connections-llm/backend/domain/limits"
 	"github.com/jiva-studio/numen/plugins/connections-llm/backend/domain/operation"
 	"github.com/jiva-studio/numen/plugins/connections-llm/backend/domain/servicetype"
 	"github.com/jiva-studio/numen/plugins/connections-llm/backend/ports"
@@ -16,11 +15,11 @@ import (
 // Reranker carries out the rerank operation.
 type Reranker struct {
 	gateway ports.Gateway
-	limits  *limits.Limits
+	limits  ports.RequestLimits
 }
 
 // New returns a Reranking that asks gateway and takes the time of a request from limits.
-func New(gateway ports.Gateway, requestLimits *limits.Limits) (*Reranker, error) {
+func New(gateway ports.Gateway, requestLimits ports.RequestLimits) (*Reranker, error) {
 	if gateway == nil || requestLimits == nil {
 		return nil, errors.New("reranking: a gateway and limits are required")
 	}

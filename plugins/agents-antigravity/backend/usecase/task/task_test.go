@@ -12,9 +12,12 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	contract "github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
-	"github.com/jiva-studio/numen/plugins/agents-antigravity/backend/domain/settings"
 	"github.com/jiva-studio/numen/plugins/agents-antigravity/backend/usecase/runs"
 )
+
+type noSettings struct{}
+
+func (noSettings) ExecutablePath() string { return "" }
 
 type stubProgram struct {
 	path      string

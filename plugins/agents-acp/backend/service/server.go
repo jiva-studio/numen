@@ -5,11 +5,11 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/cache"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/domain/acp"
-	"github.com/jiva-studio/numen/plugins/agents-acp/backend/domain/settings"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/internal/adapter/logging"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/internal/adapter/mcpendpoint"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/usecase/completion"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/usecase/detection"
+	"github.com/jiva-studio/numen/plugins/agents-acp/backend/usecase/hostsettings"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/usecase/listing"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/usecase/task"
 )
@@ -26,14 +26,14 @@ type machine struct {
 }
 
 type agentServer struct {
-	settings   *settings.Settings
+	settings   *hostsettings.Store
 	completion *completion.Completion
 	tasks      *task.Runner
 	detection  *detection.Detection
 }
 
 func newAgentServer(on machine) (*agentServer, error) {
-	values := new(settings.Settings)
+	values := new(hostsettings.Store)
 	lister, listErr := listing.New(on.launcher, on.timer, on.clock, on.isAsync)
 	answers, compErr := completion.New(completion.Dependencies{Settings: values, Launcher: on.launcher, Timer: on.timer, Listings: lister, LookPath: on.lookPath})
 	tasks, taskErr := task.New(task.Dependencies{

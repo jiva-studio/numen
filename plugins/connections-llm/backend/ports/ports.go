@@ -27,3 +27,11 @@ type Gateway interface {
 	// ListModels lists the models of the service that fit the operations of a setting of rows.
 	ListModels(ctx context.Context, call connection.Call, limit time.Duration, operations []string) ([]connection.Option, error)
 }
+
+// RequestLimits tells how long a request to a service may take, and learns which models have answered.
+type RequestLimits interface {
+	// Get returns how long a request of the operation to the model of the connection type at the address may take.
+	Get(typeID, address, model, op string) time.Duration
+	// MarkServed records that the model at the address has answered.
+	MarkServed(address, model string)
+}

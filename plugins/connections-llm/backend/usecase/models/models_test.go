@@ -17,6 +17,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	"github.com/jiva-studio/numen/plugins/connections-llm/backend/domain/limits"
 	"github.com/jiva-studio/numen/plugins/connections-llm/backend/usecase/models"
+	"github.com/jiva-studio/numen/plugins/connections-llm/backend/usecase/requestlimits"
 )
 
 type gateway struct {
@@ -66,7 +67,7 @@ func newModels(t *testing.T, g *gateway) *models.Models {
 
 func newModelsIn(t *testing.T, g *gateway, dir string) *models.Models {
 	t.Helper()
-	subject, err := models.New(g, &limits.Limits{}, models.Lists{Dir: dir, Report: func(error) {}})
+	subject, err := models.New(g, &requestlimits.Limits{}, models.Lists{Dir: dir, Report: func(error) {}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,13 +102,13 @@ func TestModelsNeedAGatewayAndLimits(t *testing.T) {
 	if models.ListLifetime != 24*time.Hour {
 		t.Errorf("ListLifetime = %v, want 24h", models.ListLifetime)
 	}
-	if _, err := models.New(nil, &limits.Limits{}, models.Lists{Dir: "", Report: func(error) {}}); err == nil {
+	if _, err := models.New(nil, &requestlimits.Limits{}, models.Lists{Dir: "", Report: func(error) {}}); err == nil {
 		t.Error("models were made with no gateway")
 	}
 	if _, err := models.New(&gateway{}, nil, models.Lists{Dir: "", Report: func(error) {}}); err == nil {
 		t.Error("models were made with no limits")
 	}
-	if _, err := models.New(&gateway{}, &limits.Limits{}, models.Lists{Dir: "", Report: nil}); err == nil {
+	if _, err := models.New(&gateway{}, &requestlimits.Limits{}, models.Lists{Dir: "", Report: nil}); err == nil {
 		t.Error("models were made with no report callback")
 	}
 }

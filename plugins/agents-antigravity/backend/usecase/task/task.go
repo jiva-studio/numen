@@ -17,7 +17,6 @@ import (
 	contract "github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
-	"github.com/jiva-studio/numen/plugins/agents-antigravity/backend/domain/settings"
 	"github.com/jiva-studio/numen/plugins/agents-antigravity/backend/events"
 )
 
@@ -36,9 +35,14 @@ var (
 	errEmptyResponse = errors.New("the program ended the answer with no text")
 )
 
+// Settings is what the runner reads of the settings of the plugin.
+type Settings interface {
+	ExecutablePath() string
+}
+
 // Dependencies are what a Runner needs. Without Tools, a task is served no tool.
 type Dependencies struct {
-	Settings   *settings.Settings
+	Settings   Settings
 	Program    Program
 	Models     Models
 	Launcher   Launcher

@@ -14,7 +14,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	contract "github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
-	"github.com/jiva-studio/numen/plugins/agents-codex/backend/domain/settings"
 	"github.com/jiva-studio/numen/plugins/agents-codex/backend/internal/adapter/tempdir"
 	"github.com/jiva-studio/numen/plugins/agents-codex/backend/usecase/runs"
 )
@@ -252,7 +251,7 @@ func (noopServer) Serve(context.Context, []*tools.ToolInfo, Invoke) (ServedTools
 
 func TestRunnerNewDependenciesAndReadFailure(t *testing.T) {
 	validDeps := Dependencies{
-		Settings: &settings.Settings{}, Finder: noopFinder{}, Commands: noopCommands{},
+		Settings: noSettings{}, Finder: noopFinder{}, Commands: noopCommands{},
 		Launcher: noopLauncher{}, ToolServer: noopServer{}, Runs: runs.New(tempdir.Folders{Pattern: "numen-codex-tasks-*"}),
 	}
 	for name, mutate := range map[string]func(*Dependencies){

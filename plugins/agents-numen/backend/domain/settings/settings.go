@@ -1,12 +1,9 @@
 // Package settings holds the configuration of the agent: the limits of a task.
 package settings
 
-import (
-	"strconv"
-	"sync"
-)
+import "strconv"
 
-// The keys of the settings Configure reads.
+// The keys of the settings Apply reads.
 const (
 	KeyTemperature = "temperature"
 	KeyMaxTokens   = "maxTokens"
@@ -39,42 +36,22 @@ func (s Settings) GetMaxSteps() int {
 	return s.MaxSteps
 }
 
-// Store keeps the current settings for readers and writers on different goroutines. The zero value
-// is ready.
-type Store struct {
-	mu      sync.Mutex
-	current Settings
-}
-
-// NewStore returns a store holding no setting.
-func NewStore() *Store {
-	return &Store{mu: sync.Mutex{}, current: Settings{Temperature: nil, MaxTokens: nil, MaxSteps: 0}}
-}
-
-// Get returns the current settings.
-func (s *Store) Get() Settings {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.current
-}
-
-// Configure applies the limits of a task. A setting absent from the values keeps its current value.
-func (s *Store) Configure(values map[string]string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+// Apply returns current with the limits of a task laid over it. A setting absent from the values keeps its current value.
+func Apply(current Settings, values map[string]string) Settings {
 	if text, ok := values[KeyTemperature]; ok && text != "" {
 		if val, err := strconv.ParseFloat(text, 64); err == nil {
-			s.current.Temperature = &val
+			current.Temperature = &val
 		}
 	}
 	if text, ok := values[KeyMaxTokens]; ok && text != "" {
 		if val, err := strconv.Atoi(text); err == nil {
-			s.current.MaxTokens = &val
+			current.MaxTokens = &val
 		}
 	}
 	if val, ok := readPositiveInt(values[KeyMaxSteps]); ok {
-		s.current.MaxSteps = val
+		current.MaxSteps = val
 	}
+	return current
 }
 
 func readPositiveInt(text string) (int, bool) {

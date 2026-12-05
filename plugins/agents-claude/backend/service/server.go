@@ -1,7 +1,6 @@
 package service
 
 import (
-	"github.com/jiva-studio/numen/plugins/agents-claude/backend/domain/settings"
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/internal/adapter/executable"
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/internal/adapter/mcpendpoint"
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/internal/adapter/process"
@@ -10,13 +9,14 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/ports"
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/usecase/catalog"
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/usecase/completion"
+	"github.com/jiva-studio/numen/plugins/agents-claude/backend/usecase/hostsettings"
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/usecase/runs"
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/usecase/task"
 )
 
 // agent holds the use cases of the plugin.
 type agent struct {
-	settings   *settings.Settings
+	settings   *hostsettings.Store
 	tasks      *task.Runner
 	completion *completion.Completion
 }
@@ -30,7 +30,7 @@ type parts struct {
 }
 
 func newAgent(p parts) (*agent, error) {
-	values := new(settings.Settings)
+	values := new(hostsettings.Store)
 	lister := process.Lister{}
 	models, err := catalog.New(lister, lister.ReportError, p.isAsync)
 	if err != nil {

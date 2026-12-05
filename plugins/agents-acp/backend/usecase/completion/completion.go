@@ -13,7 +13,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/domain/acp"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/domain/agents"
-	"github.com/jiva-studio/numen/plugins/agents-acp/backend/domain/settings"
 )
 
 const (
@@ -39,9 +38,14 @@ type Listings interface {
 // LookPath finds a program on the machine. A nil LookPath finds none.
 type LookPath func(program string) (string, error)
 
+// Settings gives the limit of a request of a connection; zero is the default.
+type Settings interface {
+	RequestTimeout() time.Duration
+}
+
 // Dependencies are what a Completion needs.
 type Dependencies struct {
-	Settings *settings.Settings
+	Settings Settings
 	Launcher acp.Launcher
 	Timer    acp.Timer
 	Listings Listings

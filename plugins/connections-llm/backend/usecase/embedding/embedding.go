@@ -12,7 +12,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	"github.com/jiva-studio/numen/plugins/connections-llm/backend/domain/address"
 	"github.com/jiva-studio/numen/plugins/connections-llm/backend/domain/embeddingmodel"
-	"github.com/jiva-studio/numen/plugins/connections-llm/backend/domain/limits"
 	"github.com/jiva-studio/numen/plugins/connections-llm/backend/domain/operation"
 	"github.com/jiva-studio/numen/plugins/connections-llm/backend/domain/servicetype"
 	"github.com/jiva-studio/numen/plugins/connections-llm/backend/ports"
@@ -23,11 +22,11 @@ const probeText = "width probe"
 // Embedder carries out the embed and profile operations.
 type Embedder struct {
 	gateway ports.Gateway
-	limits  *limits.Limits
+	limits  ports.RequestLimits
 }
 
 // New returns an Embedding that asks gateway and takes the time of a request from limits.
-func New(gateway ports.Gateway, requestLimits *limits.Limits) (*Embedder, error) {
+func New(gateway ports.Gateway, requestLimits ports.RequestLimits) (*Embedder, error) {
 	if gateway == nil || requestLimits == nil {
 		return nil, errors.New("embedding: a gateway and limits are required")
 	}

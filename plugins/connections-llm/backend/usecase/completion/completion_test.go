@@ -10,6 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	"github.com/jiva-studio/numen/plugins/connections-llm/backend/domain/limits"
 	"github.com/jiva-studio/numen/plugins/connections-llm/backend/usecase/completion"
+	"github.com/jiva-studio/numen/plugins/connections-llm/backend/usecase/requestlimits"
 )
 
 type gateway struct {
@@ -51,7 +52,7 @@ func ignoreFrame(*llm.ChatFrame) error { return nil }
 
 func newCompletion(t *testing.T, g *gateway) *completion.Completion {
 	t.Helper()
-	subject, err := completion.New(g, &limits.Limits{})
+	subject, err := completion.New(g, &requestlimits.Limits{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +120,7 @@ func TestAFailureOfTheServiceIsReturnedAsItIs(t *testing.T) {
 }
 
 func TestACompletionNeedsAGatewayAndLimits(t *testing.T) {
-	if _, err := completion.New(nil, &limits.Limits{}); err == nil {
+	if _, err := completion.New(nil, &requestlimits.Limits{}); err == nil {
 		t.Error("a completion was made with no gateway")
 	}
 	if _, err := completion.New(&gateway{}, nil); err == nil {

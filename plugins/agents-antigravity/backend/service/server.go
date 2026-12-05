@@ -1,19 +1,19 @@
 package service
 
 import (
-	"github.com/jiva-studio/numen/plugins/agents-antigravity/backend/domain/settings"
 	"github.com/jiva-studio/numen/plugins/agents-antigravity/backend/internal/adapter/antigravity"
 	"github.com/jiva-studio/numen/plugins/agents-antigravity/backend/internal/adapter/mcpendpoint"
 	"github.com/jiva-studio/numen/plugins/agents-antigravity/backend/internal/adapter/process"
 	"github.com/jiva-studio/numen/plugins/agents-antigravity/backend/usecase/catalog"
 	"github.com/jiva-studio/numen/plugins/agents-antigravity/backend/usecase/completion"
+	"github.com/jiva-studio/numen/plugins/agents-antigravity/backend/usecase/hostsettings"
 	"github.com/jiva-studio/numen/plugins/agents-antigravity/backend/usecase/runs"
 	"github.com/jiva-studio/numen/plugins/agents-antigravity/backend/usecase/task"
 )
 
 // agent holds the use cases of the plugin.
 type agent struct {
-	settings   *settings.Settings
+	settings   *hostsettings.Store
 	tasks      *task.Runner
 	completion *completion.Completion
 }
@@ -26,7 +26,7 @@ type parts struct {
 }
 
 func newAgent(p parts) (*agent, error) {
-	values := new(settings.Settings)
+	values := new(hostsettings.Store)
 	cli := antigravity.New(process.Supervisor{})
 	models := catalog.New(cli, p.isAsync)
 	tasks, err := task.New(task.Dependencies{

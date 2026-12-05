@@ -9,7 +9,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	"github.com/jiva-studio/numen/plugins/agents-antigravity/backend/domain/reasoning"
-	"github.com/jiva-studio/numen/plugins/agents-antigravity/backend/domain/settings"
 )
 
 // slowProgram is the outer edge of a completion: a program that answers once the request has ended.
@@ -33,12 +32,16 @@ func (s stubProgram) Answer(context.Context, connection.Call, string) (string, e
 	return s.answer, s.err
 }
 
+type requestTimeout struct{ limit time.Duration }
+
+func (r *requestTimeout) RequestTimeout() time.Duration { return r.limit }
+
 type noModels struct{}
 
 func (noModels) List(context.Context, string) []reasoning.Family { return nil }
 
 func TestRequestLimitIsTheSettingElseTwoMinutes(t *testing.T) {
-	values := new(settings.Settings)
+	values := new(requestTimeout)
 	subject, err := New(Dependencies{Settings: values, Answerer: slowProgram{}, Models: noModels{}})
 	if err != nil {
 		t.Fatal(err)
@@ -46,22 +49,22 @@ func TestRequestLimitIsTheSettingElseTwoMinutes(t *testing.T) {
 	if got := subject.getRequestLimit(); got != 120*time.Second {
 		t.Errorf("default = %v, want 120s", got)
 	}
-	values.Apply(map[string]string{"requestTimeout": "45"})
+	values.limit = 45 * time.Second
 	if got := subject.getRequestLimit(); got != 45*time.Second {
 		t.Errorf("set to 45 = %v, want 45s", got)
 	}
-	values.Apply(map[string]string{"requestTimeout": "0.000000001"})
+	values.limit = time.Nanosecond
 	if got := subject.getRequestLimit(); got != time.Nanosecond {
 		t.Errorf("set to 1ns = %v, want 1ns", got)
 	}
-	values.Apply(map[string]string{"requestTimeout": "soon"})
+	values.limit = 0
 	if got := subject.getRequestLimit(); got != 120*time.Second {
 		t.Errorf("invalid value = %v, want 120s", got)
 	}
 }
 
 func TestNewRefusesMissingDependencies(t *testing.T) {
-	values := new(settings.Settings)
+	values := new(requestTimeout)
 	for name, deps := range map[string]Dependencies{
 		"no settings": {Answerer: slowProgram{}, Models: noModels{}},
 		"no answerer": {Settings: values, Models: noModels{}},
@@ -74,7 +77,7 @@ func TestNewRefusesMissingDependencies(t *testing.T) {
 }
 
 func TestCompleteAnswersAndClassifiesFailures(t *testing.T) {
-	values := new(settings.Settings)
+	values := new(requestTimeout)
 	req := &llm.CompleteRequest{Messages: []*llm.Message{{Role: "user", Text: "hi"}}}
 
 	okComp, err := New(Dependencies{Settings: values, Answerer: stubProgram{answer: "done"}, Models: noModels{}})
@@ -93,7 +96,7 @@ func TestCompleteAnswersAndClassifiesFailures(t *testing.T) {
 		t.Errorf("Complete runErr = %v, want a stop", err)
 	}
 
-	values.Apply(map[string]string{"requestTimeout": "0.02"})
+	values.limit = 20 * time.Millisecond
 	slowComp, err := New(Dependencies{Settings: values, Answerer: slowProgram{}, Models: noModels{}})
 	if err != nil {
 		t.Fatal(err)
@@ -117,7 +120,7 @@ type stubFamilies struct{ items []reasoning.Family }
 func (f stubFamilies) List(context.Context, string) []reasoning.Family { return f.items }
 
 func TestCompleteValidationAndFamilyListing(t *testing.T) {
-	values := new(settings.Settings)
+	values := new(requestTimeout)
 	families := stubFamilies{items: []reasoning.Family{
 		{Name: "f1", Title: ""},
 		{Name: "f2", Title: "Family Two", Levels: []reasoning.Level{{Name: "low", Title: "Low"}, {Name: "high", Title: "High"}}},

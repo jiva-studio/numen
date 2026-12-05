@@ -31,9 +31,14 @@ var (
 	errEmptyResponse = errors.New("the program ended the answer with no text")
 )
 
+// Settings gives the settings in force.
+type Settings interface {
+	Get() settings.Values
+}
+
 // Dependencies are what a Runner needs. Without Tools, a task is served no tool.
 type Dependencies struct {
-	Settings    *settings.Settings
+	Settings    Settings
 	Finder      ports.ProgramFinder
 	Reasoning   Reasoning
 	Launcher    ports.Launcher

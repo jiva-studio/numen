@@ -13,7 +13,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/cache"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
-	"github.com/jiva-studio/numen/plugins/connections-llm/backend/domain/limits"
 	"github.com/jiva-studio/numen/plugins/connections-llm/backend/domain/operation"
 	"github.com/jiva-studio/numen/plugins/connections-llm/backend/domain/reasoning"
 	"github.com/jiva-studio/numen/plugins/connections-llm/backend/domain/servicetype"
@@ -28,7 +27,7 @@ const listsName = "models"
 // Models lists what a connection offers.
 type Models struct {
 	gateway ports.Gateway
-	limits  *limits.Limits
+	limits  ports.RequestLimits
 	lists   *cache.Cache[[]connection.Option]
 }
 
@@ -40,7 +39,7 @@ type Lists struct {
 }
 
 // New returns Models that ask gateway, take the time of a request from limits and keep the lists in lists.
-func New(gateway ports.Gateway, requestLimits *limits.Limits, lists Lists) (*Models, error) {
+func New(gateway ports.Gateway, requestLimits ports.RequestLimits, lists Lists) (*Models, error) {
 	if gateway == nil || requestLimits == nil || lists.Report == nil {
 		return nil, errors.New("models: a gateway, limits and a report function are required")
 	}

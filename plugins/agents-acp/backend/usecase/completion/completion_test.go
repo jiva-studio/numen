@@ -14,7 +14,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/domain/acp"
 	"github.com/jiva-studio/numen/plugins/agents-acp/backend/domain/agents"
-	"github.com/jiva-studio/numen/plugins/agents-acp/backend/domain/settings"
 )
 
 // absentLauncher starts no program.
@@ -30,8 +29,12 @@ func (fakeListings) GetListing(context.Context, agents.Agent) acp.SessionModels 
 	return acp.SessionModels{}
 }
 
+type requestTimeout struct{ limit time.Duration }
+
+func (r *requestTimeout) RequestTimeout() time.Duration { return r.limit }
+
 func TestRequestLimitIsTheSettingElseTwoMinutes(t *testing.T) {
-	values := new(settings.Settings)
+	values := new(requestTimeout)
 	subject, err := New(Dependencies{
 		Timer:    clock.System{},
 		Settings: values, Launcher: absentLauncher{}, Listings: fakeListings{},
@@ -42,15 +45,15 @@ func TestRequestLimitIsTheSettingElseTwoMinutes(t *testing.T) {
 	if got := subject.getRequestLimit(); got != 120*time.Second {
 		t.Errorf("default = %v, want 120s", got)
 	}
-	values.Apply(map[string]string{"requestTimeout": "45"})
+	values.limit = 45 * time.Second
 	if got := subject.getRequestLimit(); got != 45*time.Second {
 		t.Errorf("set to 45 = %v, want 45s", got)
 	}
-	values.Apply(map[string]string{"requestTimeout": "0.000000001"})
+	values.limit = time.Nanosecond
 	if got := subject.getRequestLimit(); got != time.Nanosecond {
 		t.Errorf("set to 1ns = %v, want 1ns", got)
 	}
-	values.Apply(map[string]string{"requestTimeout": "soon"})
+	values.limit = 0
 	if got := subject.getRequestLimit(); got != 120*time.Second {
 		t.Errorf("invalid value = %v, want 120s", got)
 	}
@@ -60,8 +63,8 @@ func TestNewRefusesMissingDependencies(t *testing.T) {
 	for _, deps := range []Dependencies{
 		{},
 		{Launcher: absentLauncher{}, Listings: fakeListings{}},
-		{Settings: new(settings.Settings), Listings: fakeListings{}},
-		{Settings: new(settings.Settings), Launcher: absentLauncher{}},
+		{Settings: new(requestTimeout), Listings: fakeListings{}},
+		{Settings: new(requestTimeout), Launcher: absentLauncher{}},
 	} {
 		if _, err := New(deps); err == nil {
 			t.Errorf("New(%+v) accepted missing dependencies", deps)
@@ -70,7 +73,7 @@ func TestNewRefusesMissingDependencies(t *testing.T) {
 }
 
 func TestAProgramIsUnreachableWhenNoLookupIsGiven(t *testing.T) {
-	subject, err := New(Dependencies{Timer: clock.System{}, Settings: new(settings.Settings), Launcher: absentLauncher{}, Listings: fakeListings{}})
+	subject, err := New(Dependencies{Timer: clock.System{}, Settings: new(requestTimeout), Launcher: absentLauncher{}, Listings: fakeListings{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +172,7 @@ func TestCompleteHandlesSuccessEmptyFailureAndTimeout(t *testing.T) {
 
 	okComp, err := New(Dependencies{
 		Timer:    clock.System{},
-		Settings: new(settings.Settings),
+		Settings: new(requestTimeout),
 		Launcher: stubLauncher{answer: "hello world"},
 		Listings: fakeListings{},
 		LookPath: lookPath,
@@ -184,7 +187,7 @@ func TestCompleteHandlesSuccessEmptyFailureAndTimeout(t *testing.T) {
 
 	emptyComp, err := New(Dependencies{
 		Timer:    clock.System{},
-		Settings: new(settings.Settings),
+		Settings: new(requestTimeout),
 		Launcher: stubLauncher{answer: "   "},
 		Listings: fakeListings{},
 		LookPath: lookPath,
@@ -198,7 +201,7 @@ func TestCompleteHandlesSuccessEmptyFailureAndTimeout(t *testing.T) {
 
 	failComp, err := New(Dependencies{
 		Timer:    clock.System{},
-		Settings: new(settings.Settings),
+		Settings: new(requestTimeout),
 		Launcher: absentLauncher{},
 		Listings: fakeListings{},
 		LookPath: lookPath,
@@ -210,8 +213,8 @@ func TestCompleteHandlesSuccessEmptyFailureAndTimeout(t *testing.T) {
 		t.Fatalf("Complete(fail) = %v, want StopError", err)
 	}
 
-	timeoutSettings := new(settings.Settings)
-	timeoutSettings.Apply(map[string]string{"requestTimeout": "0.02"})
+	timeoutSettings := new(requestTimeout)
+	timeoutSettings.limit = 20 * time.Millisecond
 	timeoutComp, err := New(Dependencies{
 		Timer:    clock.System{},
 		Settings: timeoutSettings,
