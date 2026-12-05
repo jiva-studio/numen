@@ -1,37 +1,26 @@
-// Package settings keeps the settings of the plugin that the connection requests read.
+// Package settings reads the settings of the plugin that the connection requests read.
 package settings
 
 import (
 	"math"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 )
 
 const requestTimeoutSetting = "requestTimeout"
 
-// Settings holds the values of the settings; the zero value holds none.
-type Settings struct {
-	mu             sync.RWMutex
-	requestTimeout time.Duration
+// Values are the settings in force; the zero value holds none.
+type Values struct {
+	RequestTimeout time.Duration
 }
 
-// Apply takes the settings the host sends.
-func (s *Settings) Apply(values map[string]string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if timeout, ok := values[requestTimeoutSetting]; ok {
-		s.requestTimeout = parseSeconds(timeout)
+// Apply returns current with the settings the host sends laid over it. A setting the host does not send keeps its value.
+func Apply(current Values, sent map[string]string) Values {
+	if timeout, ok := sent[requestTimeoutSetting]; ok {
+		current.RequestTimeout = parseSeconds(timeout)
 	}
-}
-
-// RequestTimeout returns how long a request of a connection may take, or zero when the setting
-// holds no valid value.
-func (s *Settings) RequestTimeout() time.Duration {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return s.requestTimeout
+	return current
 }
 
 func parseSeconds(value string) time.Duration {

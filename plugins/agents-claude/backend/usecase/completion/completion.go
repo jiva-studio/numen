@@ -36,9 +36,14 @@ type Models interface {
 	List(ctx context.Context, command string, extra, env []string) []model.Model
 }
 
+// Settings gives the settings in force.
+type Settings interface {
+	Get() settings.Values
+}
+
 // Dependencies are what a Completion needs.
 type Dependencies struct {
-	Settings *settings.Settings
+	Settings Settings
 	Answerer Answerer
 	Models   Models
 }

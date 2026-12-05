@@ -14,4 +14,3 @@ type Deps struct {
 	Subscription   groups.Subscription
 	Recovery       groups.Recovery
 }
-

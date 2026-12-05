@@ -9,11 +9,11 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/logs"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
-	"github.com/jiva-studio/numen/plugins/connections-llm/backend/domain/limits"
 	"github.com/jiva-studio/numen/plugins/connections-llm/backend/internal/adapter/openaiapi"
 	"github.com/jiva-studio/numen/plugins/connections-llm/backend/usecase/completion"
 	"github.com/jiva-studio/numen/plugins/connections-llm/backend/usecase/embedding"
 	"github.com/jiva-studio/numen/plugins/connections-llm/backend/usecase/models"
+	"github.com/jiva-studio/numen/plugins/connections-llm/backend/usecase/requestlimits"
 	"github.com/jiva-studio/numen/plugins/connections-llm/backend/usecase/reranking"
 )
 
@@ -21,13 +21,13 @@ import (
 // set, and the gateway whose connections it closes.
 type service struct {
 	provider *provider
-	limits   *limits.Limits
+	limits   *requestlimits.Limits
 	gateway  *openaiapi.Gateway
 }
 
 func newService(source openaiapi.Clock, lists models.Lists) (*service, error) {
 	gateway := openaiapi.New(source)
-	requestLimits := new(limits.Limits)
+	requestLimits := new(requestlimits.Limits)
 	completions, err := completion.New(gateway, requestLimits)
 	if err != nil {
 		return nil, err

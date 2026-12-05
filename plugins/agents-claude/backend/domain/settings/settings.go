@@ -1,11 +1,10 @@
-// Package settings keeps the settings of the plugin the host hands to its backend.
+// Package settings reads the settings of the plugin the host hands to its backend.
 package settings
 
 import (
 	"math"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -23,25 +22,18 @@ type Values struct {
 	RequestTimeout time.Duration
 }
 
-// Settings holds the values of the settings; the zero value holds none.
-type Settings struct {
-	mu     sync.RWMutex
-	values Values
-}
-
-// Apply takes the settings the host sends.
-func (s *Settings) Apply(values map[string]string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if execPath, ok := values["executablePath"]; ok {
-		s.values.ExecutablePath = strings.TrimSpace(execPath)
+// Apply returns current with the settings the host sends laid over it. A setting the host does not send keeps its value.
+func Apply(current Values, sent map[string]string) Values {
+	if execPath, ok := sent["executablePath"]; ok {
+		current.ExecutablePath = strings.TrimSpace(execPath)
 	}
-	if reads, ok := values[readsHooksSetting]; ok {
-		s.values.MayReadHooks = reads == "true"
+	if reads, ok := sent[readsHooksSetting]; ok {
+		current.MayReadHooks = reads == "true"
 	}
-	if timeout, ok := values[requestTimeoutSetting]; ok {
-		s.values.RequestTimeout = parseSeconds(timeout)
+	if timeout, ok := sent[requestTimeoutSetting]; ok {
+		current.RequestTimeout = parseSeconds(timeout)
 	}
+	return current
 }
 
 func parseSeconds(value string) time.Duration {
@@ -50,11 +42,4 @@ func parseSeconds(value string) time.Duration {
 		return 0
 	}
 	return time.Duration(seconds * float64(time.Second))
-}
-
-// Get returns the values in force.
-func (s *Settings) Get() Values {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return s.values
 }

@@ -24,12 +24,16 @@ func (slowProgram) Answer(ctx context.Context, _ connection.Call, _, _ string) (
 	return "", ctx.Err()
 }
 
+type stubSettings struct{ timeout time.Duration }
+
+func (s *stubSettings) Get() settings.Values { return settings.Values{RequestTimeout: s.timeout} }
+
 type noModels struct{}
 
 func (noModels) List(context.Context, string, []string, []string) []model.Model { return nil }
 
 func TestRequestLimitIsTheSettingElseTwoMinutes(t *testing.T) {
-	values := new(settings.Settings)
+	values := new(stubSettings)
 	subject, err := New(Dependencies{Settings: values, Answerer: slowProgram{}, Models: noModels{}})
 	if err != nil {
 		t.Fatal(err)
@@ -37,22 +41,22 @@ func TestRequestLimitIsTheSettingElseTwoMinutes(t *testing.T) {
 	if got := subject.getRequestLimit(); got != 120*time.Second {
 		t.Errorf("default = %v, want 120s", got)
 	}
-	values.Apply(map[string]string{"requestTimeout": "45"})
+	values.timeout = 45 * time.Second
 	if got := subject.getRequestLimit(); got != 45*time.Second {
 		t.Errorf("set to 45 = %v, want 45s", got)
 	}
-	values.Apply(map[string]string{"requestTimeout": "soon"})
+	values.timeout = 0
 	if got := subject.getRequestLimit(); got != 120*time.Second {
 		t.Errorf("invalid value = %v, want 120s", got)
 	}
-	values.Apply(map[string]string{"requestTimeout": "1e-9"})
+	values.timeout = time.Nanosecond
 	if got := subject.getRequestLimit(); got != time.Nanosecond {
 		t.Errorf("1ns value = %v, want 1ns", got)
 	}
 }
 
 func TestNewRefusesMissingDependencies(t *testing.T) {
-	values := new(settings.Settings)
+	values := new(stubSettings)
 	for _, deps := range []Dependencies{
 		{Settings: nil, Answerer: slowProgram{}, Models: noModels{}},
 		{Settings: values, Answerer: nil, Models: noModels{}},
@@ -76,8 +80,8 @@ func (f answerFunc) Answer(ctx context.Context, _ connection.Call, _, _ string) 
 
 func TestCompleteHandlesTimeoutAndRunErrors(t *testing.T) {
 	req := &llm.CompleteRequest{Messages: []*llm.Message{{Role: "user", Text: "hi"}}}
-	values := new(settings.Settings)
-	values.Apply(map[string]string{"requestTimeout": "1e-4"})
+	values := new(stubSettings)
+	values.timeout = 100 * time.Microsecond
 
 	timedOut, err := New(Dependencies{Settings: values, Answerer: slowProgram{}, Models: noModels{}})
 	if err != nil {
@@ -89,7 +93,7 @@ func TestCompleteHandlesTimeoutAndRunErrors(t *testing.T) {
 		t.Errorf("timeout err = %v, want TryNext", err)
 	}
 
-	values.Apply(nil)
+	values.timeout = 0
 	tryNextSubj, err := New(Dependencies{
 		Settings: values,
 		Answerer: answerFunc(func(context.Context) (string, error) {
@@ -150,7 +154,7 @@ type stubModels struct{ items []model.Model }
 func (m stubModels) List(context.Context, string, []string, []string) []model.Model { return m.items }
 
 func TestCompleteValidationAndModelListing(t *testing.T) {
-	values := new(settings.Settings)
+	values := new(stubSettings)
 	models := stubModels{items: []model.Model{
 		{Value: "m1", DisplayName: "", SupportsEffort: false},
 		{Value: "m2", DisplayName: "Model Two", SupportsEffort: true, EffortLevels: []string{"low", "high"}},
@@ -172,7 +176,7 @@ func TestCompleteValidationAndModelListing(t *testing.T) {
 	}
 
 	// Timeout returns TryNext with zero wait.
-	values.Apply(map[string]string{"requestTimeout": "1e-4"})
+	values.timeout = 100 * time.Microsecond
 	if _, err := subj.Complete(t.Context(), connection.Call{}, &llm.CompleteRequest{Messages: []*llm.Message{{Role: "user", Text: "hi"}}}); err == nil {
 		t.Fatal("expected timeout error")
 	} else if wait, isTryNext := connection.IsTryNext(err); !isTryNext || wait != 0 {

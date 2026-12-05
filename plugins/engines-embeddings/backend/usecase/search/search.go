@@ -11,7 +11,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/rpcerror"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/searchsource"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/model"
-	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/querycache"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/ports"
 )
 
@@ -19,11 +18,11 @@ import (
 type Chunks struct {
 	embed   ports.EmbedTexts
 	places  ports.OpenPlace
-	queries *querycache.Cache
+	queries *queryCache
 }
 
 func NewChunks(embed ports.EmbedTexts, places ports.OpenPlace) Chunks {
-	return Chunks{embed: embed, places: places, queries: querycache.New(querycache.DefaultCapacity)}
+	return Chunks{embed: embed, places: places, queries: newQueryCache(defaultQueryCapacity)}
 }
 
 // Execute embeds the query, or takes its vector from the queries embedded before for the same

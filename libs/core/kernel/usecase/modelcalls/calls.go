@@ -1,7 +1,6 @@
 package modelcalls
 
 import (
-	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 )
@@ -23,7 +22,7 @@ type Calls struct {
 	clock        machineport.Clock
 	queues       *queues
 	notices      ReportSetAside
-	cooldown     *connection.Cooldowns
+	cooldown     cooldownBook
 	handleAnswer func(connectionID string)
 }
 
@@ -46,7 +45,7 @@ func NewCalls(
 	calls := &Calls{
 		resolve: connections.Resolve, readSecrets: connections.ReadSecrets, rows: connections.Rows, titles: connections.Titles,
 		handleAnswer: connections.HandleAnswer, source: source, clock: clock, queues: newQueues(wait), notices: notices,
-		cooldown: connection.NewCooldowns(),
+		cooldown: NewCooldowns(),
 	}
 	if calls.handleAnswer == nil {
 		calls.handleAnswer = func(string) {}

@@ -10,6 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	"github.com/jiva-studio/numen/plugins/connections-llm/backend/domain/limits"
+	"github.com/jiva-studio/numen/plugins/connections-llm/backend/usecase/requestlimits"
 	"github.com/jiva-studio/numen/plugins/connections-llm/backend/usecase/reranking"
 )
 
@@ -46,7 +47,7 @@ func (g *gateway) ListModels(context.Context, connection.Call, time.Duration, []
 
 func newSubject(t *testing.T, g *gateway) *reranking.Reranker {
 	t.Helper()
-	subject, err := reranking.New(g, &limits.Limits{})
+	subject, err := reranking.New(g, &requestlimits.Limits{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +90,7 @@ func TestNoDocumentIsNoRequest(t *testing.T) {
 }
 
 func TestARerankingNeedsAGatewayAndLimits(t *testing.T) {
-	if _, err := reranking.New(nil, &limits.Limits{}); err == nil {
+	if _, err := reranking.New(nil, &requestlimits.Limits{}); err == nil {
 		t.Error("a reranking was made with no gateway")
 	}
 	if _, err := reranking.New(&gateway{}, nil); err == nil {

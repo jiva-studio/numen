@@ -12,10 +12,13 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	contract "github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
-	"github.com/jiva-studio/numen/plugins/agents-antigravity/backend/domain/settings"
 	"github.com/jiva-studio/numen/plugins/agents-antigravity/backend/internal/adapter/toolarguments"
 	"github.com/jiva-studio/numen/plugins/agents-antigravity/backend/usecase/runs"
 )
+
+type noSettings struct{}
+
+func (noSettings) ExecutablePath() string { return "" }
 
 type stubProgram struct {
 	path      string
@@ -99,13 +102,13 @@ func (l *stubLauncher) Start(_ context.Context, _ Command) (Process, error) {
 
 func newValidDeps() Dependencies {
 	return Dependencies{
-		Settings:  new(settings.Settings),
-		Program:   &stubProgram{path: "/usr/bin/agy"},
-		Models:    stubModels{model: "gemini-3"},
-		Launcher:  &stubLauncher{proc: &stubProcess{output: io.NopCloser(strings.NewReader(""))}},
-		Tools:     &stubTools{},
+		Settings:   noSettings{},
+		Program:    &stubProgram{path: "/usr/bin/agy"},
+		Models:     stubModels{model: "gemini-3"},
+		Launcher:   &stubLauncher{proc: &stubProcess{output: io.NopCloser(strings.NewReader(""))}},
+		Tools:      &stubTools{},
 		Arguments: toolarguments.Codec{}, ToolServer: &stubToolServer{served: &stubServed{url: "http://127.0.0.1:9999", token: "tok"}},
-		Runs: runs.New(),
+		Runs:       runs.New(),
 	}
 }
 

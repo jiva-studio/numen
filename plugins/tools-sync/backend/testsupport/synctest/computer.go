@@ -21,7 +21,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/groups"
 	domainsession "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	accountadapter "github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/account"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/blobseal"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
@@ -44,6 +43,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/listheads"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/localchanges"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/preview"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull/apply"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/resolveconflict"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/restore"
@@ -123,7 +123,7 @@ type Computer struct {
 	signedIn       atomic.Pointer[chan struct{}]
 	downloadsOnce  sync.Once
 	downloads      *download.DownloadFile
-	retries        *transfer.Retries
+	retries        *apply.Retries
 }
 
 func NewWords(t *testing.T) []string {
@@ -214,7 +214,7 @@ func NewComputer(t *testing.T, server *Server, clock *Clock, root *hosttest.Vaul
 		Clock: clock, Server: server, Fake: fake, Client: client, Health: healthHost, Vaults: root, Host: host, Notes: host,
 		Cloud: nil, Roots: server.getRoots(), State: nil,
 		LazyHeavy: false, Folders: folders.NewReceivedFolders(func() string { return receivedRoot }), token: atomic.Value{}, signedIn: atomic.Pointer[chan struct{}]{},
-		network: network, downloadsOnce: sync.Once{}, downloads: nil, retries: transfer.NewRetries(), subscriptions: nil,
+		network: network, downloadsOnce: sync.Once{}, downloads: nil, retries: apply.NewRetries(), subscriptions: nil,
 		Account:        accountadapter.New(client),
 		Sessions:       serveradapter.New(serveradapter.Config{Address: server.URL, HTTP: web, Now: clock.Now}),
 		healthEndpoint: healthEndpoint,

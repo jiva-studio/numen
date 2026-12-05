@@ -1,31 +1,28 @@
-// Package settings keeps the settings of the plugin the host hands to its backend.
+// Package settings reads the settings of the plugin the host hands to its backend.
 package settings
 
 import (
 	"math"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 )
 
-// Settings holds the values of the settings; the zero value holds none.
-type Settings struct {
-	mu             sync.RWMutex
-	executablePath string
-	requestTimeout time.Duration
+// Values are the settings in force; the zero value holds none.
+type Values struct {
+	ExecutablePath string
+	RequestTimeout time.Duration
 }
 
-// Apply takes the settings the host sends.
-func (s *Settings) Apply(values map[string]string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if execPath, ok := values["executablePath"]; ok {
-		s.executablePath = strings.TrimSpace(execPath)
+// Apply returns current with the settings the host sends laid over it. A setting the host does not send keeps its value.
+func Apply(current Values, sent map[string]string) Values {
+	if execPath, ok := sent["executablePath"]; ok {
+		current.ExecutablePath = strings.TrimSpace(execPath)
 	}
-	if timeout, ok := values["requestTimeout"]; ok {
-		s.requestTimeout = parseSeconds(timeout)
+	if timeout, ok := sent["requestTimeout"]; ok {
+		current.RequestTimeout = parseSeconds(timeout)
 	}
+	return current
 }
 
 func parseSeconds(value string) time.Duration {
@@ -34,18 +31,4 @@ func parseSeconds(value string) time.Duration {
 		return 0
 	}
 	return time.Duration(seconds * float64(time.Second))
-}
-
-// ExecutablePath returns the program the person set, or empty.
-func (s *Settings) ExecutablePath() string {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return s.executablePath
-}
-
-// RequestTimeout returns how long a request of a connection may take, or zero when the setting holds no valid value.
-func (s *Settings) RequestTimeout() time.Duration {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return s.requestTimeout
 }

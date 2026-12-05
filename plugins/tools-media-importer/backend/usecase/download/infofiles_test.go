@@ -1,4 +1,4 @@
-package ytdlp
+package download
 
 import (
 	"slices"
@@ -7,7 +7,7 @@ import (
 )
 
 func TestInfoFilesGetsAFileForAnHour(t *testing.T) {
-	files := NewInfoFiles()
+	files := newInfoFiles()
 	readAt := time.Date(2026, 3, 1, 9, 0, 0, 0, time.UTC)
 	files.Put("https://video.example/tidal-mill", "/cache/tidal-mill.info.json", readAt)
 
@@ -23,7 +23,7 @@ func TestInfoFilesGetsAFileForAnHour(t *testing.T) {
 }
 
 func TestInfoFilesReplacingAFileReturnsItAndTheExpiredFiles(t *testing.T) {
-	files := NewInfoFiles()
+	files := newInfoFiles()
 	start := time.Date(2026, 3, 1, 9, 0, 0, 0, time.UTC)
 	files.Put("https://video.example/salt-marsh", "/cache/salt-marsh.info.json", start)
 	files.Put("https://video.example/tidal-mill", "/cache/tidal-mill-1.info.json", start.Add(40*time.Minute))
@@ -45,7 +45,7 @@ func TestInfoFilesReplacingAFileReturnsItAndTheExpiredFiles(t *testing.T) {
 }
 
 func TestInfoFilesTakeAllForgetsEveryFile(t *testing.T) {
-	files := NewInfoFiles()
+	files := newInfoFiles()
 	readAt := time.Date(2026, 3, 1, 9, 0, 0, 0, time.UTC)
 	files.Put("https://video.example/tidal-mill", "/cache/tidal-mill.info.json", readAt)
 	files.Put("https://video.example/salt-marsh", "/cache/salt-marsh.info.json", readAt)

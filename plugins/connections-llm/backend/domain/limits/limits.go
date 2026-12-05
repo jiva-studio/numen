@@ -7,7 +7,6 @@ import (
 	"math"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -27,38 +26,24 @@ const (
 	FirstRequestLimit = 10 * time.Minute
 )
 
-// Limits holds the request timeout of the settings and the models that have answered. The zero value is
-// ready.
-type Limits struct {
-	mu      sync.Mutex
-	timeout time.Duration
-	served  map[string]struct{}
-}
-
-// Configure reads the settings of the plugin. A request timeout that is not a positive number in
-// seconds leaves the default of the operation.
-func (l *Limits) Configure(values map[string]string) {
+// ParseTimeout reads the request timeout of the settings of the plugin. A request timeout that is not a
+// positive number in seconds is zero, which leaves the default of the operation.
+func ParseTimeout(values map[string]string) time.Duration {
 	seconds, err := strconv.ParseFloat(strings.TrimSpace(values[settingRequestTimeout]), 64)
-	var timeout time.Duration
 	if err == nil && seconds > 0 && !math.IsInf(seconds, 0) && seconds < float64(math.MaxInt64/int64(time.Second)) {
-		timeout = time.Duration(seconds * float64(time.Second))
+		return time.Duration(seconds * float64(time.Second))
 	}
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	l.timeout = timeout
+	return 0
 }
 
-// Get returns how long a request of the operation to the model of the type at the address may take.
-func (l *Limits) Get(typeID, address, model, op string) time.Duration {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if typeID == typeCompatible {
-		if _, isServed := l.served[buildServedKey(address, model)]; !isServed {
-			return FirstRequestLimit
-		}
+// GetLimit returns how long a request of the operation to a model of the connection type may take,
+// given the request timeout of the settings and whether the model has answered before.
+func GetLimit(timeout time.Duration, typeID, op string, isServed bool) time.Duration {
+	if typeID == typeCompatible && !isServed {
+		return FirstRequestLimit
 	}
-	if l.timeout > 0 {
-		return l.timeout
+	if timeout > 0 {
+		return timeout
 	}
 	if op == operationComplete {
 		return DefaultCompleteLimit
@@ -66,16 +51,7 @@ func (l *Limits) Get(typeID, address, model, op string) time.Duration {
 	return DefaultOtherLimit
 }
 
-// MarkServed records that the model at the address has answered, which ends its long first limit.
-func (l *Limits) MarkServed(address, model string) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if l.served == nil {
-		l.served = map[string]struct{}{}
-	}
-	l.served[buildServedKey(address, model)] = struct{}{}
-}
-
-func buildServedKey(address, model string) string {
+// GetServedKey names the model at the address among the models that have answered.
+func GetServedKey(address, model string) string {
 	return address + "\x00" + model
 }

@@ -19,6 +19,10 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/usecase/runs"
 )
 
+type stubSettings struct{}
+
+func (stubSettings) Get() settings.Values { return settings.Values{} }
+
 type stubFinder struct{ path string }
 
 func (f stubFinder) Find(string) string { return f.path }
@@ -130,7 +134,7 @@ func (l *stubLauncher) Launch(_ context.Context, launch ports.Launch) (ports.Pro
 
 func newValidDeps() Dependencies {
 	return Dependencies{
-		Settings:    new(settings.Settings),
+		Settings:    stubSettings{},
 		Finder:      stubFinder{path: "/usr/bin/claude"},
 		Reasoning:   stubReasoning{level: "high"},
 		Launcher:    &stubLauncher{proc: &stubProcess{output: io.NopCloser(strings.NewReader(""))}},
