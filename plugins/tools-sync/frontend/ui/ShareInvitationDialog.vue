@@ -19,7 +19,10 @@ const props = defineProps<{ state: InvitationView }>()
 const folderName = computed(() => props.state.name)
 const isAsking = computed(() => props.state.request !== undefined)
 const isWaiting = computed(() => props.state.isLinkAlive && !isAsking.value)
-const step = computed(() => (isAsking.value ? 'asking' : props.state.isLinkAlive ? 'link' : 'done'))
+const step = computed(() => {
+  if (isAsking.value) return 'asking'
+  return props.state.isLinkAlive ? 'link' : 'done'
+})
 const isConfirmed = ref(false)
 watch(
   () => props.state.request?.requestId,

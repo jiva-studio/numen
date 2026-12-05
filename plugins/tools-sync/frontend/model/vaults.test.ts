@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Vault, VaultsClient } from '../api/vaults'
-import { getSyncPercent, useVaults } from './vaults'
+import { getSyncPercent } from './vaultRow'
+import { useVaults } from './vaults'
 import { ReportedError } from '@numen/plugin-sdk'
 import { NO_TRANSFER } from '../ui/testing/vaultFixture'
 
