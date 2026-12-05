@@ -77,7 +77,7 @@ export function createInvitationView(options: InvitationViewOptions) {
     await refresh()
   }
 
-  const answers = createShareAnswers({
+  const shareAnswers = createShareAnswers({
     invitations,
     shares,
     target,
@@ -99,7 +99,7 @@ export function createInvitationView(options: InvitationViewOptions) {
     error,
     start,
     fail,
-    ...answers,
+    ...shareAnswers,
     getTimeLeft: (): string => getTimeLeftText(expiresAt.value, now().getTime()),
     copyLink: (): Promise<void> => globalThis.navigator.clipboard.writeText(link.value),
     stop: poller.stop,
