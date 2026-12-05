@@ -10,7 +10,7 @@ function findLiteralTextLines(template, filename = "src/Part.vue") {
   const source = `<script setup lang="ts">\nconst words = { save: 'Save' }\n</script>\n\n<template>\n${template}\n</template>\n`;
   return new Linter()
     .verify(source, config, { filename })
-    .filter((message) => message.ruleId === "vue/no-bare-strings-in-template")
+    .filter((message) => message.ruleId === "numen/no-literal-text")
     .map((message) => message.line);
 }
 

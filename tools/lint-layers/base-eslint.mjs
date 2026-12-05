@@ -400,13 +400,6 @@ export function createStrictScriptRules() {
 
 export { numenPlugin }
 
-/** A text the user reads comes from the words of the slice: a bare string in a template or in a static attribute that names a control fails. */
-const literalTextOptions = {
-  allowlist: ['(', ')', ',', '.', '&', '+', '-', '=', '*', '/', '#', '%', '!', '?', ':', '[', ']', '{', '}', '<', '>', '·', '•', '‐', '–', '—', '−', '|', '×', '↵', '…'],
-  attributes: { '/.+/': ['title', 'aria-label', 'aria-placeholder', 'aria-roledescription', 'aria-valuetext', 'label', 'placeholder', 'alt'] },
-  directives: ['v-text'],
-}
-
 /** The rule is shared with configurations that do not build on createBaseConfig. */
 export const maxComposableReturnProperties = numenPlugin.rules['max-composable-return-properties']
 
@@ -510,6 +503,7 @@ export function createBaseConfig(dirname, options = {}) {
         'numen/thin-computed': ['error', { maxStatements: 3 }],
         'numen/boolean-prop-naming': 'error',
         'numen/handler-naming': 'error',
+        'numen/no-literal-text': 'error',
         'vue/max-lines-per-block': [
           'error',
           {
@@ -546,7 +540,6 @@ export function createBaseConfig(dirname, options = {}) {
         'vue/no-useless-mustaches': 'error',
         'vue/prefer-true-attribute-shorthand': 'error',
         'vue/prefer-use-template-ref': 'error',
-        'vue/no-bare-strings-in-template': ['error', literalTextOptions],
         'no-restricted-properties': ['error', ...templateRefProperties],
       },
     },
