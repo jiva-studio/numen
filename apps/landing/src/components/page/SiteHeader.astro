@@ -2,7 +2,7 @@
 /**
  * The header of every page: the product the page is about, the Products panel, the links, the
  * theme control and the Download button. A page without a product (the plugin
- * catalog) shows Numen and downloads from the home page.
+ * catalog) shows Numen and downloads from the home page. `sub` replaces the product's subtitle.
  */
 import ProductsMenu from './ProductsMenu.astro'
 import { getProduct, PRODUCTS, type ProductId } from './products'
@@ -11,9 +11,10 @@ import { DOCS, DOWNLOAD, FORUM, GITHUB, GITHUB_ICON } from './site'
 interface Props {
   product?: ProductId | undefined
   downloadHref?: string
+  sub?: string
 }
 
-const { product: current, downloadHref } = Astro.props
+const { product: current, downloadHref, sub } = Astro.props
 const product = getProduct(current ?? 'numen')
 const download = downloadHref ?? (current ? '#get' : DOWNLOAD)
 ---
@@ -23,7 +24,7 @@ const download = downloadHref ?? (current ? '#get' : DOWNLOAD)
     <img class="brand-logo" src={product.icon} width="42" height="42" alt="" />
     <span class="brand-copy">
       <span class="brand-name">numen</span>
-      <span class="brand-sub">{product.sub}</span>
+      <span class="brand-sub">{sub ?? product.sub}</span>
     </span>
   </a>
 

@@ -54,3 +54,11 @@ func TestAScoreReadsBackAndAWrongOutputIsRefused(t *testing.T) {
 		t.Error("a short output was read as a score")
 	}
 }
+
+func TestOptionsThatSplitTheSameCharactersDifferentlyHashApart(t *testing.T) {
+	one := operationresult.RerankRecipe{Options: map[string]string{"a": "bc"}}
+	other := operationresult.RerankRecipe{Options: map[string]string{"ab": "c"}}
+	if operationresult.GetRerankRecipeHash(one) == operationresult.GetRerankRecipeHash(other) {
+		t.Error("two different option sets hash the same")
+	}
+}

@@ -138,7 +138,7 @@ func Open(ctx context.Context, runtime Runtime, cfg settings.Config, fetch Fetch
 		if err != nil {
 			return nil, errors.Join(fmt.Errorf("the %s %s: %w", one.kind, one.path, err), out.Close())
 		}
-		out.Providers["Transcription "+one.kind] = string(actual)
+		out.Providers["Transcription "+one.kind] = onnx.GetProviderTitle(actual)
 		*one.dst = session
 	}
 	out.cutter = segmenter.New(out.segmenter, cfg.Segmenter, &out.mu, runtime.runner)

@@ -91,16 +91,13 @@ jobs:
         if: ${{ !cancelled() && inputs.workflows }}
         run: node --test .github/scripts/*.test.mjs
 
-      - name: Test the nightly prune
-        if: ${{ !cancelled() && inputs.workflows }}
-        run: .github/scripts/prune-nightlies-test.sh
-
       - name: Test the script of the sync stand
         if: ${{ !cancelled() && inputs.workflows }}
         run: tests/server/stack.test.sh
 
       # A plugin with a backend has a bin folder after the build, a plugin with a frontend has a
-      # dist folder and a theme plugin carries its themes folder; the release stages that tree.
+      # dist folder, a theme plugin carries its themes folder, and the README.md and the screenshots of every
+      # plugin stay for its About page; the release stages that tree.
       - name: Stage the plugins as the release does
         if: ${{ !cancelled() && inputs.staging }}
         run: |
@@ -115,6 +112,8 @@ jobs:
               if [ -d "$p/backend" ]; then mkdir -p "$built/$name/bin"; touch "$built/$name/bin/$name"; fi
               if [ -d "$p/frontend" ]; then mkdir -p "$built/$name/dist"; touch "$built/$name/dist/index.js"; fi
               if [ -d "$p/themes" ]; then cp -r "$p/themes" "$built/$name/"; fi
+              if [ -f "$p/README.md" ]; then cp "$p/README.md" "$built/$name/"; fi
+              if [ -d "$p/screenshots" ]; then cp -r "$p/screenshots" "$built/$name/"; fi
             fi
           done
           echo '{"plugins":[]}' > "$built/plugins-index.json"

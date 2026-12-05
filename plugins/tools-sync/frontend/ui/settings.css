@@ -538,8 +538,10 @@
 
 .empty-block__icon {
   flex: none;
-  inline-size: calc(3.5 * var(--numen-inset));
-  block-size: calc(3.5 * var(--numen-inset));
+  inline-size: calc(5 * var(--numen-inset));
+  block-size: calc(5 * var(--numen-inset));
+  margin-block-end: var(--settings-near);
+  stroke-width: 1.5;
   color: var(--numen-hushed);
 }
 

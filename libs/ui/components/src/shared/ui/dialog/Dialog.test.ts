@@ -56,6 +56,13 @@ describe('Dialog', () => {
     expect(dialog.emitted('cancel')).toHaveLength(2)
   })
 
+  it('emits cancel from the close button of the head', async () => {
+    const dialog = mountDialog()
+    await getBody().get('header button[aria-label="Close"]').trigger('click')
+    expect(dialog.emitted('cancel')).toHaveLength(1)
+    expect(dialog.emitted('submit')).toBeUndefined()
+  })
+
   it('closes the dialog only when the press started on the backdrop', async () => {
     const dialog = mountDialog()
     const backdrop = getBody().get('[data-slot="dialog-backdrop"]')
@@ -170,15 +177,17 @@ describe('Dialog accessibility', () => {
     dialog.unmount()
   })
 
-  it('keeps the focus on the panel when Tab is pressed and it has no control', async () => {
+  it('keeps Tab on the close button when the dialog has no control of its own', () => {
     mount(Dialog, { attachTo: document.body, props: { label: 'Done' } })
+    const close = getBody().get('button[aria-label="Close"]').element as HTMLElement
+    close.focus()
     const event = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
-    getBody().get('[role="dialog"]').element.dispatchEvent(event)
+    close.dispatchEvent(event)
     expect(event.defaultPrevented).toBe(true)
-    expect(document.activeElement).toBe(getBody().get('[role="dialog"]').element)
+    expect(document.activeElement).toBe(close)
   })
 
-  it('skips a control that tabindex takes out of the order and wraps at a control that tabindex adds', async () => {
+  it('skips a control that tabindex takes out of the order and wraps at a control that tabindex adds', () => {
     mount(Dialog, {
       attachTo: document.body,
       props: { label: 'Pick' },
@@ -192,7 +201,22 @@ describe('Dialog accessibility', () => {
     const event = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
     last.dispatchEvent(event)
     expect(event.defaultPrevented).toBe(true)
-    expect(document.activeElement?.textContent).toBe('First')
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Close')
+  })
+
+  it('wraps Shift+Tab from the close button to the last control', () => {
+    mountDialog()
+    const close = getBody().get('button[aria-label="Close"]').element as HTMLElement
+    close.focus()
+    const event = new KeyboardEvent('keydown', {
+      key: 'Tab',
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    })
+    close.dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(true)
+    expect(document.activeElement?.textContent).toBe('Go')
   })
 })
 

@@ -57,12 +57,12 @@ type Launch struct {
 
 // Startup is the window to open: the vault it shows, the output, the frame, and the registry and index it opens over.
 type Startup struct {
-	IsEditor bool
-	Vault    domain.Vault
-	Out      io.Writer
-	Frame    editor.Frame
-	Ports    registry.Ports
-	DB       *vaultwiring.Index
+	Profile Profile
+	Vault   domain.Vault
+	Out     io.Writer
+	Frame   editor.Frame
+	Ports   registry.Ports
+	DB      *vaultwiring.Index
 }
 
 // Events emits an event to the plugins.
@@ -79,6 +79,7 @@ type Plugins struct {
 	StartFeed       func(context.Context, domain.Vault) func()
 	Kinds           TabKinds
 	Files           file.FileProvider
+	CanServe        func(pluginID string) bool
 	RemoteVaults    vaultusecase.RemoteVaultProvider
 	NewVaultsFolder vaultusecase.NewVaultsFolder
 	ReaderTypes     contenttypeport.ReaderTypes

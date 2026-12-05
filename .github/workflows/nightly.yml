@@ -10,11 +10,11 @@ on:
         type: boolean
         default: false
       dry-run-prune:
-        description: 'print the builds the prune would delete on GitHub and the CDN, and delete none'
+        description: 'print the builds the prune would delete on GitHub, and delete none'
         type: boolean
         default: false
       keep:
-        description: 'how many of the newest nightly builds to keep on GitHub and the CDN'
+        description: 'how many of the newest nightly builds to keep on GitHub'
         type: number
         default: 30
       environments:
@@ -145,32 +145,9 @@ jobs:
               fi
             done
 
-  prune-cdn:
-    name: Prune CDN
-    needs: [release]
-    if: ${{ needs.release.result == 'success' }}
-    runs-on: ubuntu-24.04
-    environment: production
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          sparse-checkout: .github/scripts
-          persist-credentials: false
-      - name: Keep the newest nightly builds on the CDN
-        env:
-          BUNNY_STORAGE_ENDPOINT: ${{ vars.BUNNY_STORAGE_ENDPOINT }}
-          BUNNY_STORAGE_ZONE: ${{ vars.BUNNY_STORAGE_ZONE }}
-          BUNNY_STORAGE_KEY: ${{ secrets.BUNNY_STORAGE_KEY }}
-          DRY_RUN: ${{ inputs.dry-run-prune }}
-          KEEP: ${{ inputs.keep || 30 }}
-        run: .github/scripts/prune-nightlies.sh
-
   notify:
     name: Notify
-    needs: [changes, tests, release, prune, prune-cdn]
+    needs: [changes, tests, release, prune]
     if: ${{ always() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5

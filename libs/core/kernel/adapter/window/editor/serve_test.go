@@ -31,7 +31,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultreader"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
-	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/windowlifecycle"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/sourcefake"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
@@ -565,12 +565,12 @@ func TestAStreamWhoseClientWentAwayEnds(t *testing.T) {
 		},
 		"quitting": func(ctx context.Context, http connect.HTTPClient, targetPath string) error {
 			_, err := numenv1connect.NewWindowServiceClient(http, targetPath).
-				WatchWindowClose(ctx, connect.NewRequest(&v1.WatchWindowCloseRequest{WindowId: wire.Editor}))
+				WatchWindowClose(ctx, connect.NewRequest(&v1.WatchWindowCloseRequest{WindowId: windowlifecycle.Editor}))
 			return err
 		},
 		"tasks": func(ctx context.Context, http connect.HTTPClient, targetOffset string) error {
 			_, err := numenv1connect.NewWindowServiceClient(http, targetOffset).
-				WatchTasks(ctx, connect.NewRequest(&v1.WatchTasksRequest{WindowId: wire.Editor}))
+				WatchTasks(ctx, connect.NewRequest(&v1.WatchTasksRequest{WindowId: windowlifecycle.Editor}))
 			return err
 		},
 	}
