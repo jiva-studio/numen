@@ -22,6 +22,9 @@ const createElement = (): HTMLElement => {
   return element
 }
 
+const press = (button = 0): PointerEvent =>
+  new PointerEvent('pointerdown', { bubbles: true, composed: true, button })
+
 const setup = (
   menuElement: HTMLElement | null = null,
   isIgnored?: (event: Event) => boolean,
@@ -45,7 +48,7 @@ describe('what dismisses the menu', () => {
   it('is a press anywhere, even where no menu is drawn yet', () => {
     const { dismiss, ground } = setup()
     ground.listen()
-    createElement().dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    createElement().dispatchEvent(press())
     expect(dismiss).toHaveBeenCalledTimes(1)
   })
 
@@ -53,9 +56,7 @@ describe('what dismisses the menu', () => {
     const from = createElement()
     const { dismiss, ground } = setup(null, undefined, () => from)
     ground.listen()
-    from
-      .appendChild(document.createElement('span'))
-      .dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true }))
+    from.appendChild(document.createElement('span')).dispatchEvent(press())
     expect(dismiss).not.toHaveBeenCalled()
   })
 
@@ -64,22 +65,39 @@ describe('what dismisses the menu', () => {
     ground.listen()
     const element = createElement()
     element.addEventListener('pointerdown', (event) => event.stopPropagation())
-    element.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    element.dispatchEvent(press())
     expect(dismiss).toHaveBeenCalledTimes(1)
   })
 
-  it('is a scroll of any element after input, which does not bubble', () => {
+  it('is not a right-button press outside the menu', () => {
+    const { dismiss, ground } = setup(createElement())
+    ground.listen()
+    createElement().dispatchEvent(press(2))
+    expect(dismiss).not.toHaveBeenCalled()
+  })
+
+  it('is a scroll of the document after input', () => {
     const { dismiss, ground } = setup()
     ground.listen()
     window.dispatchEvent(new Event('wheel'))
-    createElement().dispatchEvent(new Event('scroll'))
+    document.dispatchEvent(new Event('scroll'))
     expect(dismiss).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['div', 'textarea'])('is not a scroll of an unrelated %s after input', (tag) => {
+    const { dismiss, ground } = setup(createElement())
+    ground.listen()
+    const container = document.body.appendChild(document.createElement(tag))
+    elements.push(container)
+    window.dispatchEvent(new Event('wheel'))
+    container.dispatchEvent(new Event('scroll'))
+    expect(dismiss).not.toHaveBeenCalled()
   })
 
   it('is not a scroll before any input, as opening the menu causes one', () => {
     const { dismiss, ground } = setup()
     ground.listen()
-    createElement().dispatchEvent(new Event('scroll'))
+    document.dispatchEvent(new Event('scroll'))
     expect(dismiss).not.toHaveBeenCalled()
   })
 
@@ -89,7 +107,7 @@ describe('what dismisses the menu', () => {
     window.dispatchEvent(new Event('wheel'))
     ground.release()
     ground.listen()
-    createElement().dispatchEvent(new Event('scroll'))
+    document.dispatchEvent(new Event('scroll'))
     expect(dismiss).not.toHaveBeenCalled()
   })
 
@@ -97,7 +115,7 @@ describe('what dismisses the menu', () => {
     const { dismiss, ground } = setup()
     ground.listen()
     window.dispatchEvent(new Event(name))
-    createElement().dispatchEvent(new Event('scroll'))
+    document.dispatchEvent(new Event('scroll'))
     expect(dismiss).toHaveBeenCalledTimes(1)
   })
 
@@ -134,7 +152,7 @@ describe('what dismisses the menu', () => {
     ground.listen()
 
     window.dispatchEvent(new Event('wheel'))
-    inside.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    inside.dispatchEvent(press())
     inside.dispatchEvent(new Event('scroll'))
     expect(dismiss).not.toHaveBeenCalled()
   })
@@ -143,8 +161,8 @@ describe('what dismisses the menu', () => {
 describe('releasing the window', () => {
   const fire = (): void => {
     window.dispatchEvent(new Event('wheel'))
-    createElement().dispatchEvent(new Event('pointerdown', { bubbles: true }))
-    createElement().dispatchEvent(new Event('scroll'))
+    createElement().dispatchEvent(press())
+    document.dispatchEvent(new Event('scroll'))
     window.dispatchEvent(new Event('resize'))
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
   }
@@ -187,7 +205,7 @@ describe('listening twice in one opening', () => {
     ground.listen()
     window.dispatchEvent(new Event('wheel'))
     ground.listen()
-    createElement().dispatchEvent(new Event('scroll'))
+    document.dispatchEvent(new Event('scroll'))
     expect(dismiss).toHaveBeenCalledTimes(1)
   })
 })
