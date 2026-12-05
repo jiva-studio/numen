@@ -1,7 +1,7 @@
 import { shallowRef, type Ref } from 'vue'
 import type { VaultsClient } from '../api/vaults'
 import { WORDS as words } from '../words'
-import { getErrorMessage, isServerAway } from './vaults'
+import { getErrorMessage, isServerAway } from './serverFailure'
 
 export interface PendingConfirm {
   readonly vaultId: string
@@ -61,13 +61,11 @@ export function createVaultConnection(options: VaultConnectionOptions) {
   }
 
   return {
-    state: { pendingConfirm },
-    actions: {
-      connectExisting,
-      confirmConnect,
-      cancelConnect: (): void => {
-        pendingConfirm.value = null
-      },
+    pendingConfirm,
+    connectExisting,
+    confirmConnect,
+    cancelConnect: (): void => {
+      pendingConfirm.value = null
     },
   }
 }

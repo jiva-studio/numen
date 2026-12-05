@@ -94,9 +94,16 @@ export function useVaults(options: UseVaultsOptions) {
       freeVaults,
       cloudVaults,
       canGetFromCloud,
-      ...connection.state,
+      pendingConfirm: connection.pendingConfirm,
       ...removal.state,
     },
-    actions: { load, watch, ...connection.actions, ...removal.actions },
+    actions: {
+      load,
+      watch,
+      connectExisting: connection.connectExisting,
+      confirmConnect: connection.confirmConnect,
+      cancelConnect: connection.cancelConnect,
+      ...removal.actions,
+    },
   }
 }

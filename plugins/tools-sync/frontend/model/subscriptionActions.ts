@@ -25,7 +25,8 @@ export function createSubscriptionActions(options: SubscriptionActionsOptions) {
       await reader.applyIfCurrent(asked, await client.changePlan(offer))
     } catch (failure) {
       const code = getFailureCode(failure)
-      if (code === 'already_exists' || code === 'failed_precondition') await reader.readIfReachable()
+      if (code === 'already_exists' || code === 'failed_precondition')
+        await reader.readIfReachable()
       problem.value = getMessage(failure)
     }
   }

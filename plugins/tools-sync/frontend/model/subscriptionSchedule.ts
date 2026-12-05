@@ -7,7 +7,7 @@ export interface RefreshLoopOptions {
   readonly reportProblem: (failure: unknown) => void
 }
 
-/** Reads once and then again after every wait, until it stops; a read is skipped while the card waits on something else. */
+/** Reads again after every wait, once `schedule` is called, until it stops; a read is skipped while the card waits on something else. */
 export function createRefreshLoop(options: RefreshLoopOptions) {
   const { refresh, isWaiting, getWait, reportProblem } = options
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -25,18 +25,10 @@ export function createRefreshLoop(options: RefreshLoopOptions) {
     schedule()
   }
 
-  async function start(): Promise<void> {
-    try {
-      await refresh()
-    } finally {
-      schedule()
-    }
-  }
-
   function stop(): void {
     isStopped = true
     clearTimeout(timer)
   }
 
-  return { start, stop }
+  return { schedule, stop }
 }

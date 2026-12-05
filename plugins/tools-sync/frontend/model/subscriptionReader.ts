@@ -1,11 +1,7 @@
 import { ref } from 'vue'
 import type { SubscriptionClient, SubscriptionResponse } from '../api/subscription'
 import { WORDS as words } from '../words'
-import {
-  applyAnswer,
-  getMessage,
-  type SubscriptionAccount,
-} from './subscriptionAccount'
+import { applyAnswer, getMessage, type SubscriptionAccount } from './subscriptionAccount'
 
 /** The plans the server offers; each load that a newer clear or load overtakes is dropped. */
 function createPlanCatalog(client: SubscriptionClient, account: SubscriptionAccount) {
