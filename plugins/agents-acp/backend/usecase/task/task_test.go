@@ -18,7 +18,8 @@ import (
 	contract "github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/acp"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
-	"github.com/jiva-studio/numen/plugins/agents-acp/backend/domain/acp"
+	"github.com/jiva-studio/numen/plugins/agents-acp/backend/acp"
+	"github.com/jiva-studio/numen/plugins/agents-acp/backend/internal/adapter/toolarguments"
 )
 
 type stubSettings struct {
@@ -205,17 +206,18 @@ func TestNewRequiresDependencies(t *testing.T) {
 	cfg := stubSettings{}
 
 	cases := []Dependencies{
-		{ToolServer: server, Clock: clk, Settings: cfg},
+		{ToolServer: server, Arguments: toolarguments.Codec{}, Clock: clk, Settings: cfg},
 		{Launcher: launcher, Clock: clk, Settings: cfg},
-		{Launcher: launcher, ToolServer: server, Settings: cfg},
-		{Launcher: launcher, ToolServer: server, Clock: clk},
+		{Launcher: launcher, ToolServer: server, Arguments: toolarguments.Codec{}, Settings: cfg},
+		{Launcher: launcher, ToolServer: server, Arguments: toolarguments.Codec{}, Clock: clk},
+		{Timer: clock.System{}, Launcher: launcher, ToolServer: server, Clock: clk, Settings: cfg},
 	}
 	for _, deps := range cases {
 		if _, err := New(deps); err == nil {
 			t.Errorf("New(%+v) = nil, want error", deps)
 		}
 	}
-	r, err := New(Dependencies{Timer: clock.System{}, Launcher: launcher, ToolServer: server, Clock: clk, Settings: cfg})
+	r, err := New(Dependencies{Timer: clock.System{}, Launcher: launcher, ToolServer: server, Arguments: toolarguments.Codec{}, Clock: clk, Settings: cfg})
 	if err != nil || r == nil {
 		t.Fatalf("New(valid) = (%v, %v)", r, err)
 	}
@@ -224,7 +226,7 @@ func TestNewRequiresDependencies(t *testing.T) {
 func TestGetOpenLimit(t *testing.T) {
 	rDefault, err := New(Dependencies{
 		Timer:    clock.System{},
-		Launcher: &stubLauncher{}, ToolServer: &stubToolServer{}, Clock: newFakeClock(), Settings: stubSettings{timeout: 0},
+		Launcher: &stubLauncher{}, ToolServer: &stubToolServer{}, Arguments: toolarguments.Codec{}, Clock: newFakeClock(), Settings: stubSettings{timeout: 0},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -235,7 +237,7 @@ func TestGetOpenLimit(t *testing.T) {
 
 	rCustom, err := New(Dependencies{
 		Timer:    clock.System{},
-		Launcher: &stubLauncher{}, ToolServer: &stubToolServer{}, Clock: newFakeClock(), Settings: stubSettings{timeout: 30 * time.Second},
+		Launcher: &stubLauncher{}, ToolServer: &stubToolServer{}, Arguments: toolarguments.Codec{}, Clock: newFakeClock(), Settings: stubSettings{timeout: 30 * time.Second},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -276,9 +278,9 @@ func TestRunTaskProgramLookupErrors(t *testing.T) {
 		Timer:      clock.System{},
 		Launcher:   &stubLauncher{},
 		LookPath:   func(string) (string, error) { return "", errors.New("not found") },
-		ToolServer: &stubToolServer{},
-		Clock:      newFakeClock(),
-		Settings:   stubSettings{},
+		ToolServer: &stubToolServer{}, Arguments: toolarguments.Codec{},
+		Clock:    newFakeClock(),
+		Settings: stubSettings{},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -316,9 +318,9 @@ func TestRunTaskHappyPathToolsScopeAndSessionReuse(t *testing.T) {
 		Launcher:   launcher,
 		LookPath:   okLookPath,
 		Tools:      host,
-		ToolServer: server,
-		Clock:      clk,
-		Settings:   stubSettings{},
+		ToolServer: server, Arguments: toolarguments.Codec{},
+		Clock:    clk,
+		Settings: stubSettings{},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -418,9 +420,9 @@ func TestRunTaskOpenAndTurnFailures(t *testing.T) {
 			Launcher:   &stubLauncher{},
 			LookPath:   okLookPath,
 			Tools:      &stubToolsHost{listErr: errors.New("list failed")},
-			ToolServer: &stubToolServer{},
-			Clock:      newFakeClock(),
-			Settings:   stubSettings{},
+			ToolServer: &stubToolServer{}, Arguments: toolarguments.Codec{},
+			Clock:    newFakeClock(),
+			Settings: stubSettings{},
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -459,9 +461,9 @@ func TestRunTaskOpenAndTurnFailures(t *testing.T) {
 			}},
 			LookPath:   okLookPath,
 			Tools:      &stubToolsHost{listed: []*tools.ToolInfo{{Name: "t1"}}},
-			ToolServer: server,
-			Clock:      newFakeClock(),
-			Settings:   stubSettings{},
+			ToolServer: server, Arguments: toolarguments.Codec{},
+			Clock:    newFakeClock(),
+			Settings: stubSettings{},
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -484,9 +486,9 @@ func TestRunTaskOpenAndTurnFailures(t *testing.T) {
 				return p, nil
 			}},
 			LookPath:   okLookPath,
-			ToolServer: &stubToolServer{},
-			Clock:      newFakeClock(),
-			Settings:   stubSettings{},
+			ToolServer: &stubToolServer{}, Arguments: toolarguments.Codec{},
+			Clock:    newFakeClock(),
+			Settings: stubSettings{},
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -508,9 +510,9 @@ func TestRunTaskOpenAndTurnFailures(t *testing.T) {
 				return p, nil
 			}},
 			LookPath:   okLookPath,
-			ToolServer: &stubToolServer{},
-			Clock:      newFakeClock(),
-			Settings:   stubSettings{},
+			ToolServer: &stubToolServer{}, Arguments: toolarguments.Codec{},
+			Clock:    newFakeClock(),
+			Settings: stubSettings{},
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -532,9 +534,9 @@ func TestRunTaskOpenAndTurnFailures(t *testing.T) {
 				return p, nil
 			}},
 			LookPath:   okLookPath,
-			ToolServer: &stubToolServer{},
-			Clock:      newFakeClock(),
-			Settings:   stubSettings{},
+			ToolServer: &stubToolServer{}, Arguments: toolarguments.Codec{},
+			Clock:    newFakeClock(),
+			Settings: stubSettings{},
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -553,9 +555,9 @@ func TestRunTaskOpenAndTurnFailures(t *testing.T) {
 				return newStubACPProcess(), nil
 			}},
 			LookPath:   okLookPath,
-			ToolServer: &stubToolServer{},
-			Clock:      newFakeClock(),
-			Settings:   stubSettings{},
+			ToolServer: &stubToolServer{}, Arguments: toolarguments.Codec{},
+			Clock:    newFakeClock(),
+			Settings: stubSettings{},
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -577,9 +579,9 @@ func TestRunTaskOpenAndTurnFailures(t *testing.T) {
 				return p, nil
 			}},
 			LookPath:   okLookPath,
-			ToolServer: &stubToolServer{},
-			Clock:      newFakeClock(),
-			Settings:   stubSettings{},
+			ToolServer: &stubToolServer{}, Arguments: toolarguments.Codec{},
+			Clock:    newFakeClock(),
+			Settings: stubSettings{},
 		})
 		if err != nil {
 			t.Fatal(err)
