@@ -28,8 +28,8 @@ import { PaletteFrame } from './palette-frame'
 import { PaletteResults } from './palette-results'
 import { getCommandKeyChord } from '../lib/keys'
 import { resolvePaletteWords } from '../lib/words'
-import { usePaletteController } from '../model/usePaletteController'
-import type { PaletteEvents, PaletteProps } from './Palette.types'
+import { usePaletteController, type PaletteEvents } from '../model/usePaletteController'
+import type { PaletteProps } from './Palette.types'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = withDefaults(defineProps<PaletteProps>(), {
