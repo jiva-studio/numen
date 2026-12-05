@@ -60,7 +60,7 @@ func TestTheSelectorsOfSegmentsAreReadAndJoined(t *testing.T) {
 	}
 }
 
-func TestASelectorIsWrittenAsTheKeysItHolds(t *testing.T) {
+func TestASelectorIsEncodedWithItsKeys(t *testing.T) {
 	codec := selector.Codec{}
 
 	raw, err := codec.Write(numbered.Selector{Page: 2, Boxes: [][4]float32{{0.5, 0.25, 0.75, 0.5}}})
