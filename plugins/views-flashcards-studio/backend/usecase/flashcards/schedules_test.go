@@ -745,7 +745,7 @@ func loadAnswers(tb testing.TB, s vaulted, now time.Time, cards, days, perDay in
 	if err != nil {
 		tb.Fatal(err)
 	}
-	log := flashcards.Log{Stores: s.logs, Entropy: machineclock.Entropy{}}
+	log := flashcards.Log{Stores: s.logs, Entropy: machineclock.Entropy{}, Format: reviewjson.Codec{}}
 	y, m, d := getToday().GetDate(now).Date()
 	card := 0
 	for day := range days {

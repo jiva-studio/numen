@@ -156,7 +156,7 @@ func (s timedRun) TakeBack(ctx context.Context, id string) (review.Answer, error
 
 func (s vaulted) run(t *testing.T, pos time.Time) timedRun {
 	t.Helper()
-	run, err := flashcards.Log{Stores: s.logs, Entropy: machineclock.Entropy{}}.Open(t.Context(), s.vault, pos)
+	run, err := flashcards.Log{Stores: s.logs, Entropy: machineclock.Entropy{}, Format: reviewjson.Codec{}}.Open(t.Context(), s.vault, pos)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +165,7 @@ func (s vaulted) run(t *testing.T, pos time.Time) timedRun {
 
 func (s vaulted) runNamedReview(t *testing.T, named, reviewedAt time.Time) timedRun {
 	t.Helper()
-	run, err := flashcards.Log{Stores: s.logs, Entropy: machineclock.Entropy{}}.Open(t.Context(), s.vault, named)
+	run, err := flashcards.Log{Stores: s.logs, Entropy: machineclock.Entropy{}, Format: reviewjson.Codec{}}.Open(t.Context(), s.vault, named)
 	if err != nil {
 		t.Fatal(err)
 	}
