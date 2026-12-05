@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/catalog/cataloglog"
 )
 
 type fakeShareCloser struct {
@@ -110,14 +111,11 @@ func newDeleteFixture(t *testing.T) *deleteFixture {
 		shares: &fakeShareCloser{},
 	}
 	f.uc = NewDeleteCloudVault(Deps{
-		Catalog:    f.catalog,
-		Format:     fakeConnectFormat{},
-		Chain:      f.chain,
+		Log:        cataloglog.NewLog(cataloglog.Deps{Catalog: f.catalog, Format: fakeConnectFormat{}, Chain: f.chain, Crypto: f.crypto, Identity: f.identity, Journals: f.journals}),
 		Crypto:     f.crypto,
 		Identity:   f.identity,
 		Host:       f.host,
 		State:      f.links,
-		Journals:   f.journals,
 		Cloud:      f.cloud,
 		Challenges: f.challenges,
 		Forget:     f.forget,

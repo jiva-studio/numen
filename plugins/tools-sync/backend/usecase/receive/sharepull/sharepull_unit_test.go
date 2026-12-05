@@ -1,4 +1,4 @@
-package receive
+package sharepull
 
 import (
 	"bytes"
@@ -17,12 +17,15 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/trust"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/receivetest"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive/shareapply"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive/shareverify"
 )
 
 const testPullVault domain.VaultID = "vault-received"
@@ -31,145 +34,6 @@ var (
 	errFakePullBoom = errors.New("fake pull failure")
 	errFakeTrash    = errors.New("fake trash failure")
 )
-
-type fakePerson struct {
-	device identity.DeviceKey
-	chain  identity.Chain
-	root   identity.RecoveryKey
-	keys   identity.AccountKeys
-}
-
-func newFakePerson(t *testing.T) fakePerson {
-	t.Helper()
-	words, err := identity.NewRecoveryWords(rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	root, err := words.DeriveRecoveryKey()
-	if err != nil {
-		t.Fatal(err)
-	}
-	keys, err := identity.NewAccountKeys(rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	device, err := identity.NewDeviceKey(rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	at := time.Date(2026, time.November, 23, 12, 0, 0, 0, time.UTC)
-	chain, err := identity.NewChain(root, keys, at)
-	if err != nil {
-		t.Fatal(err)
-	}
-	chain, err = chain.AppendDevice(root, device.Public(), "laptop", at)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return fakePerson{device: device, chain: chain, root: root, keys: keys}
-}
-
-func fakePullSign(key, msg []byte) []byte {
-	h1 := sha256.Sum256(bytes.Join([][]byte{key, msg}, []byte{0}))
-	h2 := sha256.Sum256(bytes.Join([][]byte{msg, key}, []byte{1}))
-	return append(h1[:], h2[:]...)
-}
-
-type fakeLogFormat struct {
-	checkErr error
-}
-
-func (f *fakeLogFormat) CheckEntry(entry *domainshare.LogEntry) error {
-	if f.checkErr != nil {
-		return f.checkErr
-	}
-	if entry == nil {
-		return errors.New("nil entry")
-	}
-	return nil
-}
-
-func (f *fakeLogFormat) GetEntryID(entry *domainshare.LogEntry) [32]byte {
-	msg := f.GetEntryMessage(entry)
-	return sha256.Sum256(append(msg, entry.Signature...))
-}
-
-func (f *fakeLogFormat) GetEntryMessage(entry *domainshare.LogEntry) []byte {
-	var buf []byte
-	buf = append(buf, entry.ShareRootID...)
-	buf = append(buf, entry.VaultID...)
-	buf = append(buf, entry.PrevHash...)
-	buf = append(buf, entry.SubjectKey...)
-	buf = append(buf, entry.AuthorKey...)
-	buf = binary.BigEndian.AppendUint64(buf, entry.Version)
-	buf = binary.BigEndian.AppendUint32(buf, entry.Epoch)
-	buf = binary.BigEndian.AppendUint32(buf, uint32(entry.Kind))
-	buf = append(buf, entry.ShareBody...)
-	buf = append(buf, entry.PrevKeySeal...)
-	return buf
-}
-
-func (f *fakeLogFormat) VerifySignature(key, signature, message []byte) bool {
-	return len(signature) == 64 && bytes.Equal(signature, fakePullSign(key, message))
-}
-
-type fakeShareRevFormat struct {
-	checkRevErr  error
-	checkPageErr error
-	checkPages   []int
-	checkSinces  []uint64
-	checkNexts   []uint64
-}
-
-func (f *fakeShareRevFormat) CheckShareRevision(change *note.SharedRevision) error {
-	if f.checkRevErr != nil {
-		return f.checkRevErr
-	}
-	if change == nil || change.Stored == nil || change.Stored.Revision == nil {
-		return errors.New("nil shared revision")
-	}
-	return nil
-}
-
-func (f *fakeShareRevFormat) GetShareRevisionID(rev *note.Revision, metaHash [32]byte) [32]byte {
-	msg := f.GetShareRevisionMessage(rev, metaHash)
-	return sha256.Sum256(append(msg, rev.AuthorKey...))
-}
-
-func (f *fakeShareRevFormat) GetShareRevisionMessage(rev *note.Revision, metaHash [32]byte) []byte {
-	var buf []byte
-	buf = append(buf, rev.VaultID...)
-	buf = append(buf, rev.FileID...)
-	buf = append(buf, rev.BlobID...)
-	buf = append(buf, rev.BlobHash...)
-	buf = append(buf, rev.ShareRootID...)
-	buf = append(buf, metaHash[:]...)
-	buf = binary.BigEndian.AppendUint32(buf, rev.Epoch)
-	buf = binary.BigEndian.AppendUint64(buf, rev.FileVersion)
-	if rev.IsDeleted {
-		buf = append(buf, 1)
-	} else {
-		buf = append(buf, 0)
-	}
-	return buf
-}
-
-func (f *fakeShareRevFormat) CheckPage(pages int, since, next uint64, hasMore bool) error {
-	f.checkPages = append(f.checkPages, pages)
-	f.checkSinces = append(f.checkSinces, since)
-	f.checkNexts = append(f.checkNexts, next)
-	if f.checkPageErr != nil {
-		return f.checkPageErr
-	}
-	if hasMore && next <= since {
-		return note.ErrPageStuck
-	}
-	return nil
-}
-
-func (f *fakeShareRevFormat) VerifySignature(key, signature, message []byte) bool {
-	return len(signature) == 64 && bytes.Equal(signature, fakePullSign(key, message))
-}
 
 type fakeShareReader struct {
 	logEntries    []*domainshare.LogEntry
@@ -227,122 +91,8 @@ func (f *fakeShareReader) GetShareBlob(ctx context.Context, _, blobID []byte) ([
 	return blob, nil
 }
 
-type fakeBlobOpener struct {
-	err error
-}
-
-func (f *fakeBlobOpener) Open(_ [32]byte, _ [16]byte, blob []byte) ([]byte, error) {
-	if f.err != nil {
-		return nil, f.err
-	}
-	return blob, nil
-}
-
-type fakeCrypto struct {
-	openErr   error
-	sealErr   error
-	sealCalls int
-	lastCtx   []byte
-}
-
-func (f *fakeCrypto) SealData(ctx context.Context, dataContext, plain []byte) ([]byte, error) {
-	f.sealCalls++
-	f.lastCtx = slices.Clone(dataContext)
-	if f.sealErr != nil {
-		return nil, f.sealErr
-	}
-	return slices.Clone(plain), nil
-}
-
-func (f *fakeCrypto) OpenData(ctx context.Context, dataContext, sealed []byte) ([]byte, error) {
-	f.lastCtx = slices.Clone(dataContext)
-	if f.openErr != nil {
-		return nil, f.openErr
-	}
-	return slices.Clone(sealed), nil
-}
-
-type fakeBox struct {
-	err error
-}
-
-func (f *fakeBox) OpenBox(ctx context.Context, _, sealed []byte) ([]byte, error) {
-	if f.err != nil {
-		return nil, f.err
-	}
-	return slices.Clone(sealed), nil
-}
-
-type fakeIdentity struct {
-	pub session.Identity
-	err error
-}
-
-func (f *fakeIdentity) GetPublicIdentity(ctx context.Context) (session.Identity, error) {
-	if f.err != nil {
-		return session.Identity{}, f.err
-	}
-	return f.pub, nil
-}
-
-func (f *fakeIdentity) SignAsDevice(ctx context.Context, _ []byte) ([]byte, error) {
-	return nil, nil
-}
-
-type fakeFiles struct {
-	data         map[string][]byte
-	stats        map[string]domain.FileStat
-	readErr      map[string]error
-	createErr    map[string]error
-	writeErr     map[string]error
-	createCalls  []string
-	writeCalls   []string
-	lastBaseline domain.FileStat
-}
-
-func (f *fakeFiles) StatFile(ctx context.Context, path string) (domain.FileStat, error) {
-	if _, ok := f.data[path]; !ok {
-		return domain.FileStat{}, host.ErrNotExist
-	}
-	return f.stats[path], nil
-}
-
-func (f *fakeFiles) Read(ctx context.Context, path string) ([]byte, domain.FileStat, error) {
-	if err, ok := f.readErr[path]; ok {
-		return nil, domain.FileStat{}, err
-	}
-	content, ok := f.data[path]
-	if !ok {
-		return nil, domain.FileStat{}, host.ErrNotExist
-	}
-	return slices.Clone(content), f.stats[path], nil
-}
-
-func (f *fakeFiles) Write(ctx context.Context, path string, content []byte, baseline domain.FileStat) (domain.FileStat, error) {
-	f.writeCalls = append(f.writeCalls, path)
-	f.lastBaseline = baseline
-	if err, ok := f.writeErr[path]; ok {
-		return domain.FileStat{}, err
-	}
-	f.data[path] = slices.Clone(content)
-	return f.stats[path], nil
-}
-
-func (f *fakeFiles) Create(ctx context.Context, path string, content []byte) error {
-	f.createCalls = append(f.createCalls, path)
-	if err, ok := f.createErr[path]; ok {
-		return err
-	}
-	f.data[path] = slices.Clone(content)
-	return nil
-}
-
-func (f *fakeFiles) ListFileChanges(ctx context.Context, _ host.FileChangeQuery) (host.FileChangePage, error) {
-	return host.FileChangePage{}, nil
-}
-
 type fakeHost struct {
-	files *fakeFiles
+	files *receivetest.Files
 }
 
 func (f *fakeHost) GetVaults(ctx context.Context) ([]domain.Vault, error) { return nil, nil }
@@ -350,39 +100,6 @@ func (f *fakeHost) GetFiles(_ domain.VaultID) ports.Files                 { retu
 func (f *fakeHost) GetAbsent(_ domain.VaultID) ports.Absent               { return nil }
 func (f *fakeHost) GetTransfers(_ domain.VaultID) ports.Transfers         { return nil }
 func (f *fakeHost) Store(_ domain.VaultID) ports.Store                    { return nil }
-
-type fakeNotes struct {
-	files    *fakeFiles
-	err      error
-	removals []host.NoteRemoval
-	removed  []string
-}
-
-func (f *fakeNotes) EnsureIndexed(ctx context.Context) (host.IndexState, error) {
-	return host.IndexState{}, nil
-}
-
-func (f *fakeNotes) RemoveNotes(ctx context.Context, paths []string) ([]host.NoteRemoval, error) {
-	f.removed = append(f.removed, paths...)
-	if f.err != nil {
-		return nil, f.err
-	}
-	if len(f.removals) > 0 {
-		return f.removals, nil
-	}
-	out := make([]host.NoteRemoval, len(paths))
-	for i, p := range paths {
-		delete(f.files.data, p)
-		out[i] = host.NoteRemoval{Path: p}
-	}
-	return out, nil
-}
-
-type fakeNoteHost struct {
-	notes *fakeNotes
-}
-
-func (f *fakeNoteHost) GetNotes(_ domain.VaultID) ports.Notes { return f.notes }
 
 type fakeLinks struct {
 	link        vaultlink.Link
@@ -412,63 +129,39 @@ func (f *fakeLinks) UpdateLink(ctx context.Context, _ domain.VaultID, change fun
 	return change(&f.link)
 }
 
-type fakeRecords struct {
-	records    []transfer.FileRecord
-	readErr    error
-	writeErr   error
-	writeErrAt int
-	writeCalls int
-}
-
-func (f *fakeRecords) ReadRecords(ctx context.Context, _ domain.VaultID) ([]transfer.FileRecord, error) {
-	if f.readErr != nil {
-		return nil, f.readErr
-	}
-	return slices.Clone(f.records), nil
-}
-
-func (f *fakeRecords) WriteRecords(ctx context.Context, _ domain.VaultID, records []transfer.FileRecord) error {
-	f.writeCalls++
-	if f.writeErr != nil && (f.writeErrAt == 0 || f.writeCalls == f.writeErrAt) {
-		return f.writeErr
-	}
-	f.records = slices.Clone(records)
-	return nil
-}
-
 type pullHarness struct {
-	owner     fakePerson
-	reader    fakePerson
+	owner     receivetest.Person
+	reader    receivetest.Person
 	shareID   []byte
 	vaultID   []byte
 	epochKey0 [32]byte
 	headEntry *domainshare.LogEntry
-	logFormat *fakeLogFormat
-	revFormat *fakeShareRevFormat
+	logFormat *receivetest.LogFormat
+	revFormat *receivetest.ShareRevisionFormat
 	shares    *fakeShareReader
-	opener    *fakeBlobOpener
-	crypto    *fakeCrypto
-	box       *fakeBox
-	identity  *fakeIdentity
-	files     *fakeFiles
-	notes     *fakeNotes
+	opener    *receivetest.BlobOpener
+	crypto    *receivetest.Crypto
+	box       *receivetest.Box
+	identity  *receivetest.Identity
+	files     *receivetest.Files
+	notes     *receivetest.Notes
 	links     *fakeLinks
-	records   *fakeRecords
+	records   *receivetest.Records
 	uc        *PullShare
 }
 
 func newPullHarness(t *testing.T) *pullHarness {
 	t.Helper()
-	owner := newFakePerson(t)
-	reader := newFakePerson(t)
+	owner := receivetest.NewPerson(t)
+	reader := receivetest.NewPerson(t)
 	shareID := bytes.Repeat([]byte{0x11}, 16)
 	vaultID := bytes.Repeat([]byte{0x22}, 16)
 	var epochKey0 [32]byte
 	for i := range epochKey0 {
 		epochKey0[i] = byte(i + 1)
 	}
-	logFmt := &fakeLogFormat{}
-	revFmt := &fakeShareRevFormat{}
+	logFmt := &receivetest.LogFormat{}
+	revFmt := &receivetest.ShareRevisionFormat{}
 
 	headEntry := &domainshare.LogEntry{
 		ShareRootID: shareID,
@@ -476,10 +169,10 @@ func newPullHarness(t *testing.T) *pullHarness {
 		Version:     2,
 		Epoch:       0,
 		Kind:        domainshare.LogAddReader,
-		SubjectKey:  reader.chain.Root().Sign,
-		AuthorKey:   owner.device.Public().Sign,
+		SubjectKey:  reader.Chain.Root().Sign,
+		AuthorKey:   owner.Device.Public().Sign,
 	}
-	headEntry.Signature = fakePullSign(headEntry.AuthorKey, logFmt.GetEntryMessage(headEntry))
+	headEntry.Signature = receivetest.Sign(headEntry.AuthorKey, logFmt.GetEntryMessage(headEntry))
 	headID := logFmt.GetEntryID(headEntry)
 
 	keys := domainshare.Keys{{Epoch: 0, Key: epochKey0[:]}}
@@ -488,27 +181,27 @@ func newPullHarness(t *testing.T) *pullHarness {
 		t.Fatal(err)
 	}
 
-	files := &fakeFiles{
-		data:      map[string][]byte{},
-		stats:     map[string]domain.FileStat{},
-		readErr:   map[string]error{},
-		createErr: map[string]error{},
-		writeErr:  map[string]error{},
+	files := &receivetest.Files{
+		Data:      map[string][]byte{},
+		Stats:     map[string]domain.FileStat{},
+		ReadErr:   map[string]error{},
+		CreateErr: map[string]error{},
+		WriteErr:  map[string]error{},
 	}
-	notes := &fakeNotes{files: files}
+	notes := &receivetest.Notes{Files: files}
 	shares := &fakeShareReader{
 		logEntries: []*domainshare.LogEntry{headEntry},
-		logChain:   owner.chain.Bytes(),
+		logChain:   owner.Chain.Bytes(),
 		blobs:      map[string][]byte{},
 		blobErrBy:  map[string]error{},
 	}
-	opener := &fakeBlobOpener{}
-	crypto := &fakeCrypto{}
-	box := &fakeBox{}
-	ident := &fakeIdentity{
-		pub: session.Identity{
-			DeviceSignKey: reader.device.Public().Sign,
-			Chain:         reader.chain.Bytes(),
+	opener := &receivetest.BlobOpener{}
+	crypto := &receivetest.Crypto{}
+	box := &receivetest.Box{}
+	ident := &receivetest.Identity{
+		Pub: session.Identity{
+			DeviceSignKey: reader.Device.Public().Sign,
+			Chain:         reader.Chain.Bytes(),
 		},
 	}
 	links := &fakeLinks{
@@ -516,8 +209,8 @@ func newPullHarness(t *testing.T) *pullHarness {
 			Kind: vaultlink.KindReceived,
 			Received: &vaultlink.ShareRecord{
 				ShareRootID:   hex.EncodeToString(shareID),
-				OwnerRoot:     owner.chain.Root().Sign,
-				OwnerChain:    owner.chain.Bytes(),
+				OwnerRoot:     owner.Chain.Root().Sign,
+				OwnerChain:    owner.Chain.Bytes(),
 				SealedKeys:    encodedKeys,
 				ServerVersion: 2,
 				HeadID:        headID[:],
@@ -527,20 +220,11 @@ func newPullHarness(t *testing.T) *pullHarness {
 			},
 		},
 	}
-	records := &fakeRecords{}
+	records := &receivetest.Records{}
 
+	runs := shareRuns{host: &fakeHost{files: files}, notes: &receivetest.NoteHost{Notes: notes}, shares: shares, opener: opener, records: records, format: revFmt}
 	uc := NewPullShare(Deps{
-		Shares:         shares,
-		ShareFormat:    logFmt,
-		RevisionFormat: revFmt,
-		Opener:         opener,
-		Crypto:         crypto,
-		Box:            box,
-		Identity:       ident,
-		Host:           &fakeHost{files: files},
-		Notes:          &fakeNoteHost{notes: notes},
-		Links:          links,
-		Records:        records,
+		Shares: shares, ShareFormat: logFmt, RevisionFormat: revFmt, Crypto: crypto, Box: box, Identity: ident, Links: links, Records: records, Runs: runs,
 	})
 	return &pullHarness{
 		owner:     owner,
@@ -594,10 +278,10 @@ func (h *pullHarness) makeShareChange(t *testing.T, seq uint64, fileID, blobID [
 		EncryptedMeta: encMeta,
 		ShareRootID:   h.shareID,
 		Epoch:         epoch,
-		AuthorKey:     h.owner.device.Public().Sign,
+		AuthorKey:     h.owner.Device.Public().Sign,
 		FileVersion:   version,
 	}
-	rev.Signature = fakePullSign(rev.AuthorKey, h.revFormat.GetShareRevisionMessage(rev, metaHash))
+	rev.Signature = receivetest.Sign(rev.AuthorKey, h.revFormat.GetShareRevisionMessage(rev, metaHash))
 	revID := h.revFormat.GetShareRevisionID(rev, metaHash)
 	return &note.SharedRevision{
 		Stored:   &note.StoredRevision{Revision: rev, ID: revID[:], Seq: seq},
@@ -618,10 +302,10 @@ func (h *pullHarness) makeRemovalChange(seq uint64, fileID []byte, version uint6
 		ShareRootID: shareRootID,
 		IsDeleted:   !hasLeft,
 		Epoch:       0,
-		AuthorKey:   h.owner.device.Public().Sign,
+		AuthorKey:   h.owner.Device.Public().Sign,
 		FileVersion: version,
 	}
-	rev.Signature = fakePullSign(rev.AuthorKey, h.revFormat.GetShareRevisionMessage(rev, metaHash))
+	rev.Signature = receivetest.Sign(rev.AuthorKey, h.revFormat.GetShareRevisionMessage(rev, metaHash))
 	revID := h.revFormat.GetShareRevisionID(rev, metaHash)
 	return &note.SharedRevision{
 		Stored:   &note.StoredRevision{Revision: rev, ID: revID[:], Seq: seq},
@@ -637,7 +321,7 @@ func (h *pullHarness) makeLogEntry(prev *domainshare.LogEntry, kind domainshare.
 		VaultID:     h.vaultID,
 		PrevHash:    prevID[:],
 		SubjectKey:  subjectKey,
-		AuthorKey:   h.owner.device.Public().Sign,
+		AuthorKey:   h.owner.Device.Public().Sign,
 		Version:     prev.Version + 1,
 		Epoch:       epoch,
 		Kind:        kind,
@@ -647,23 +331,8 @@ func (h *pullHarness) makeLogEntry(prev *domainshare.LogEntry, kind domainshare.
 		commitment := domainshare.GetKeyCommitment(*key, h.shareID, epoch)
 		entry.KeyCommitment = commitment[:]
 	}
-	entry.Signature = fakePullSign(entry.AuthorKey, h.logFormat.GetEntryMessage(entry))
+	entry.Signature = receivetest.Sign(entry.AuthorKey, h.logFormat.GetEntryMessage(entry))
 	return entry
-}
-
-func TestGetStatus_CopiesTimeAndConflictCount(t *testing.T) {
-	t.Parallel()
-	now := time.Date(2026, time.November, 23, 14, 30, 0, 0, time.UTC)
-
-	empty := getStatus(restore.PullResult{}, now)
-	if !empty.LastSyncedAt.Equal(now) || empty.ConflictCount != 0 {
-		t.Fatalf("empty status = %+v, want time %v and 0 conflicts", empty, now)
-	}
-
-	withConflicts := getStatus(restore.PullResult{Conflicts: []string{"a.md", "b.md"}}, now)
-	if !withConflicts.LastSyncedAt.Equal(now) || withConflicts.ConflictCount != 2 {
-		t.Fatalf("status = %+v, want time %v and 2 conflicts", withConflicts, now)
-	}
 }
 
 func TestPullShare_RejectsUnreceivedEndedAndLinkErrors(t *testing.T) {
@@ -736,7 +405,7 @@ func TestPullShare_PrepareErrors(t *testing.T) {
 	t.Run("open sealed keys error", func(t *testing.T) {
 		t.Parallel()
 		h := newPullHarness(t)
-		h.crypto.openErr = errFakePullBoom
+		h.crypto.OpenErr = errFakePullBoom
 		_, err := h.uc.Execute(t.Context(), testPullVault)
 		if !errors.Is(err, errFakePullBoom) {
 			t.Fatalf("err = %v, want %v", err, errFakePullBoom)
@@ -756,7 +425,7 @@ func TestPullShare_PrepareErrors(t *testing.T) {
 	t.Run("identity lookup error", func(t *testing.T) {
 		t.Parallel()
 		h := newPullHarness(t)
-		h.identity.err = errFakePullBoom
+		h.identity.Err = errFakePullBoom
 		_, err := h.uc.Execute(t.Context(), testPullVault)
 		if !errors.Is(err, errFakePullBoom) {
 			t.Fatalf("err = %v, want %v", err, errFakePullBoom)
@@ -766,7 +435,7 @@ func TestPullShare_PrepareErrors(t *testing.T) {
 	t.Run("invalid own chain", func(t *testing.T) {
 		t.Parallel()
 		h := newPullHarness(t)
-		h.identity.pub.Chain = []byte("invalid-chain")
+		h.identity.Pub.Chain = []byte("invalid-chain")
 		_, err := h.uc.Execute(t.Context(), testPullVault)
 		if err == nil {
 			t.Fatal("expected error for invalid own chain")
@@ -776,7 +445,7 @@ func TestPullShare_PrepareErrors(t *testing.T) {
 	t.Run("read records error", func(t *testing.T) {
 		t.Parallel()
 		h := newPullHarness(t)
-		h.records.readErr = errFakePullBoom
+		h.records.ReadErr = errFakePullBoom
 		_, err := h.uc.Execute(t.Context(), testPullVault)
 		if !errors.Is(err, errFakePullBoom) {
 			t.Fatalf("err = %v, want %v", err, errFakePullBoom)
@@ -830,24 +499,24 @@ func TestPullShare_FollowLogBranches(t *testing.T) {
 			t.Fatal(err)
 		}
 		at := time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC)
-		longer, err := h.owner.chain.AppendDevice(h.owner.device, extraDevice.Public(), "phone", at)
+		longer, err := h.owner.Chain.AppendDevice(h.owner.Device, extraDevice.Public(), "phone", at)
 		if err != nil {
 			t.Fatal(err)
 		}
 		h.links.link.Received.OwnerChain = longer.Bytes()
-		h.shares.logChain = h.owner.chain.Bytes()
+		h.shares.logChain = h.owner.Chain.Bytes()
 
 		_, err = h.uc.Execute(t.Context(), testPullVault)
-		if !errors.Is(err, errChainRolledBack) {
-			t.Fatalf("err = %v, want %v", err, errChainRolledBack)
+		if !errors.Is(err, trust.ErrChainRolledBack) {
+			t.Fatalf("err = %v, want %v", err, trust.ErrChainRolledBack)
 		}
 	})
 
 	t.Run("different owner root rejected by NewAuthors", func(t *testing.T) {
 		t.Parallel()
 		h := newPullHarness(t)
-		stranger := newFakePerson(t)
-		h.shares.logChain = stranger.chain.Bytes()
+		stranger := receivetest.NewPerson(t)
+		h.shares.logChain = stranger.Chain.Bytes()
 		_, err := h.uc.Execute(t.Context(), testPullVault)
 		if err == nil {
 			t.Fatal("expected error for untrusted owner chain")
@@ -862,7 +531,7 @@ func TestPullShare_FollowLogBranches(t *testing.T) {
 			Version:     3,
 			Epoch:       0,
 			Kind:        domainshare.LogUpdate,
-			AuthorKey:   h.owner.device.Public().Sign,
+			AuthorKey:   h.owner.Device.Public().Sign,
 			Signature:   bytes.Repeat([]byte{9}, 64),
 		}
 		h.shares.logEntries = []*domainshare.LogEntry{h.headEntry, badEntry}
@@ -899,8 +568,8 @@ func TestPullShare_FollowLogBranches(t *testing.T) {
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if h.crypto.sealCalls != 1 {
-			t.Fatalf("sealCalls = %d, want 1", h.crypto.sealCalls)
+		if h.crypto.SealCalls != 1 {
+			t.Fatalf("sealCalls = %d, want 1", h.crypto.SealCalls)
 		}
 		if h.links.link.Received.Epoch != 1 || h.links.link.Received.Name != "Renamed" || h.links.link.Received.ServerVersion != 3 {
 			t.Fatalf("link.Received = %+v, want epoch 1, name Renamed, version 3", h.links.link.Received)
@@ -929,7 +598,7 @@ func TestPullShare_FollowLogBranches(t *testing.T) {
 		)
 		h.shares.logEntries = []*domainshare.LogEntry{h.headEntry, rotate}
 		h.shares.logSeal = &domainshare.ReaderSeal{Epoch: 1, Sealed: sealPlain}
-		h.crypto.sealErr = errFakePullBoom
+		h.crypto.SealErr = errFakePullBoom
 
 		_, err := h.uc.Execute(t.Context(), testPullVault)
 		if !errors.Is(err, errFakePullBoom) {
@@ -944,8 +613,8 @@ func TestPullShare_FollowLogBranches(t *testing.T) {
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if h.crypto.sealCalls != 0 {
-			t.Fatalf("sealCalls = %d, want 0", h.crypto.sealCalls)
+		if h.crypto.SealCalls != 0 {
+			t.Fatalf("sealCalls = %d, want 0", h.crypto.SealCalls)
 		}
 	})
 
@@ -1009,44 +678,6 @@ func TestPullShare_FollowLogBranches(t *testing.T) {
 	})
 }
 
-func TestRefuseShorterChain_DirectCases(t *testing.T) {
-	t.Parallel()
-	owner := newFakePerson(t)
-	stranger := newFakePerson(t)
-
-	if err := refuseShorterChain(nil, owner.chain.Bytes()); err != nil {
-		t.Fatalf("empty stored chain: err = %v, want nil", err)
-	}
-	if err := refuseShorterChain([]byte("bad"), owner.chain.Bytes()); err == nil {
-		t.Fatal("expected parse error for invalid stored chain")
-	}
-	if err := refuseShorterChain(owner.chain.Bytes(), []byte("bad")); err == nil {
-		t.Fatal("expected parse error for invalid served chain")
-	}
-	if err := refuseShorterChain(owner.chain.Bytes(), owner.chain.Bytes()); err != nil {
-		t.Fatalf("equal chains: err = %v, want nil", err)
-	}
-
-	extraDevice, err := identity.NewDeviceKey(rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	at := time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC)
-	longer, err := owner.chain.AppendDevice(owner.device, extraDevice.Public(), "phone", at)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := refuseShorterChain(owner.chain.Bytes(), longer.Bytes()); err != nil {
-		t.Fatalf("longer served chain: err = %v, want nil", err)
-	}
-	if err := refuseShorterChain(longer.Bytes(), owner.chain.Bytes()); !errors.Is(err, errChainRolledBack) {
-		t.Fatalf("shorter prefix served chain: err = %v, want %v", err, errChainRolledBack)
-	}
-	if err := refuseShorterChain(longer.Bytes(), stranger.chain.Bytes()); err != nil {
-		t.Fatalf("shorter unrelated chain: err = %v, want nil", err)
-	}
-}
-
 func TestPullShare_PaginationAndCheckPage(t *testing.T) {
 	t.Parallel()
 
@@ -1071,8 +702,8 @@ func TestPullShare_PaginationAndCheckPage(t *testing.T) {
 		if !slices.Equal(h.shares.pageSinces, []uint64{5, 6}) {
 			t.Fatalf("pageSinces = %v, want [5 6]", h.shares.pageSinces)
 		}
-		if !slices.Equal(h.revFormat.checkPages, []int{1}) || !slices.Equal(h.revFormat.checkSinces, []uint64{5}) || !slices.Equal(h.revFormat.checkNexts, []uint64{6}) {
-			t.Fatalf("CheckPage calls = (%v, %v, %v), want ([1], [5], [6])", h.revFormat.checkPages, h.revFormat.checkSinces, h.revFormat.checkNexts)
+		if !slices.Equal(h.revFormat.CheckPages, []int{1}) || !slices.Equal(h.revFormat.CheckSinces, []uint64{5}) || !slices.Equal(h.revFormat.CheckNexts, []uint64{6}) {
+			t.Fatalf("CheckPage calls = (%v, %v, %v), want ([1], [5], [6])", h.revFormat.CheckPages, h.revFormat.CheckSinces, h.revFormat.CheckNexts)
 		}
 		if h.links.link.ServerSeq != 10 {
 			t.Fatalf("ServerSeq = %d, want 10", h.links.link.ServerSeq)
@@ -1095,7 +726,7 @@ func TestPullShare_PaginationAndCheckPage(t *testing.T) {
 	t.Run("save writeRecords error propagates", func(t *testing.T) {
 		t.Parallel()
 		h := newPullHarness(t)
-		h.records.writeErr = errFakePullBoom
+		h.records.WriteErr = errFakePullBoom
 		_, err := h.uc.Execute(t.Context(), testPullVault)
 		if !errors.Is(err, errFakePullBoom) {
 			t.Fatalf("err = %v, want %v", err, errFakePullBoom)
@@ -1136,7 +767,7 @@ func TestPullShare_VerificationAndRollbackChecks(t *testing.T) {
 	t.Run("unverified revisions counted and skipped", func(t *testing.T) {
 		t.Parallel()
 		h := newPullHarness(t)
-		stranger := newFakePerson(t)
+		stranger := receivetest.NewPerson(t)
 
 		// 1. Bad meta hash length.
 		cBadMetaLen := h.makeShareChange(t, 1, bytes.Repeat([]byte{1}, 16), bytes.Repeat([]byte{1}, 16), "A.md", []byte("a"), 1, 0, h.epochKey0)
@@ -1156,9 +787,9 @@ func TestPullShare_VerificationAndRollbackChecks(t *testing.T) {
 
 		// 5. Untrusted author.
 		cUntrusted := h.makeShareChange(t, 5, bytes.Repeat([]byte{5}, 16), bytes.Repeat([]byte{5}, 16), "E.md", []byte("e"), 1, 0, h.epochKey0)
-		cUntrusted.Stored.Revision.AuthorKey = stranger.device.Public().Sign
+		cUntrusted.Stored.Revision.AuthorKey = stranger.Device.Public().Sign
 		mh5 := [32]byte(cUntrusted.MetaHash)
-		cUntrusted.Stored.Revision.Signature = fakePullSign(cUntrusted.Stored.Revision.AuthorKey, h.revFormat.GetShareRevisionMessage(cUntrusted.Stored.Revision, mh5))
+		cUntrusted.Stored.Revision.Signature = receivetest.Sign(cUntrusted.Stored.Revision.AuthorKey, h.revFormat.GetShareRevisionMessage(cUntrusted.Stored.Revision, mh5))
 		id5 := h.revFormat.GetShareRevisionID(cUntrusted.Stored.Revision, mh5)
 		cUntrusted.Stored.ID = id5[:]
 
@@ -1166,7 +797,7 @@ func TestPullShare_VerificationAndRollbackChecks(t *testing.T) {
 		cWrongVault := h.makeShareChange(t, 6, bytes.Repeat([]byte{6}, 16), bytes.Repeat([]byte{6}, 16), "F.md", []byte("f"), 1, 0, h.epochKey0)
 		cWrongVault.Stored.Revision.VaultID = bytes.Repeat([]byte{0x99}, 16)
 		mh6 := [32]byte(cWrongVault.MetaHash)
-		cWrongVault.Stored.Revision.Signature = fakePullSign(cWrongVault.Stored.Revision.AuthorKey, h.revFormat.GetShareRevisionMessage(cWrongVault.Stored.Revision, mh6))
+		cWrongVault.Stored.Revision.Signature = receivetest.Sign(cWrongVault.Stored.Revision.AuthorKey, h.revFormat.GetShareRevisionMessage(cWrongVault.Stored.Revision, mh6))
 		id6 := h.revFormat.GetShareRevisionID(cWrongVault.Stored.Revision, mh6)
 		cWrongVault.Stored.ID = id6[:]
 
@@ -1178,7 +809,7 @@ func TestPullShare_VerificationAndRollbackChecks(t *testing.T) {
 		cWrongShare := h.makeShareChange(t, 8, bytes.Repeat([]byte{8}, 16), bytes.Repeat([]byte{8}, 16), "H.md", []byte("h"), 1, 0, h.epochKey0)
 		cWrongShare.Stored.Revision.ShareRootID = bytes.Repeat([]byte{0x77}, 16)
 		mh8 := [32]byte(cWrongShare.MetaHash)
-		cWrongShare.Stored.Revision.Signature = fakePullSign(cWrongShare.Stored.Revision.AuthorKey, h.revFormat.GetShareRevisionMessage(cWrongShare.Stored.Revision, mh8))
+		cWrongShare.Stored.Revision.Signature = receivetest.Sign(cWrongShare.Stored.Revision.AuthorKey, h.revFormat.GetShareRevisionMessage(cWrongShare.Stored.Revision, mh8))
 		id8 := h.revFormat.GetShareRevisionID(cWrongShare.Stored.Revision, mh8)
 		cWrongShare.Stored.ID = id8[:]
 
@@ -1186,7 +817,7 @@ func TestPullShare_VerificationAndRollbackChecks(t *testing.T) {
 		cLeftOfShare := h.makeRemovalChange(9, bytes.Repeat([]byte{9}, 16), 1, true)
 		cLeftOfShare.Stored.Revision.ShareRootID = h.shareID
 		mh9 := [32]byte(cLeftOfShare.MetaHash)
-		cLeftOfShare.Stored.Revision.Signature = fakePullSign(cLeftOfShare.Stored.Revision.AuthorKey, h.revFormat.GetShareRevisionMessage(cLeftOfShare.Stored.Revision, mh9))
+		cLeftOfShare.Stored.Revision.Signature = receivetest.Sign(cLeftOfShare.Stored.Revision.AuthorKey, h.revFormat.GetShareRevisionMessage(cLeftOfShare.Stored.Revision, mh9))
 		id9 := h.revFormat.GetShareRevisionID(cLeftOfShare.Stored.Revision, mh9)
 		cLeftOfShare.Stored.ID = id9[:]
 
@@ -1270,10 +901,10 @@ func TestPullShare_OpenMetaRejections(t *testing.T) {
 			EncryptedMeta: encMeta,
 			ShareRootID:   h.shareID,
 			Epoch:         epoch,
-			AuthorKey:     h.owner.device.Public().Sign,
+			AuthorKey:     h.owner.Device.Public().Sign,
 			FileVersion:   1,
 		}
-		rev.Signature = fakePullSign(rev.AuthorKey, h.revFormat.GetShareRevisionMessage(rev, metaHash))
+		rev.Signature = receivetest.Sign(rev.AuthorKey, h.revFormat.GetShareRevisionMessage(rev, metaHash))
 		revID := h.revFormat.GetShareRevisionID(rev, metaHash)
 		return &note.SharedRevision{
 			Stored:   &note.StoredRevision{Revision: rev, ID: revID[:], Seq: seq},
@@ -1343,10 +974,10 @@ func TestPullShare_PlaceAdoptDownloadConflictAndRetire(t *testing.T) {
 		f1 := bytes.Repeat([]byte{1}, 16)
 		f2 := bytes.Repeat([]byte{2}, 16)
 		oldContent := []byte("v1")
-		h.files.data["Existing.md"] = oldContent
+		h.files.Data["Existing.md"] = oldContent
 		wantStat := domain.FileStat{Size: 2, ModTime: time.Date(2026, time.November, 20, 0, 0, 0, 0, time.UTC)}
-		h.files.stats["Existing.md"] = wantStat
-		h.records.records = []transfer.FileRecord{newPulledRecord(f2, "Existing.md", note.Hash(oldContent), bytes.Repeat([]byte{0x10}, 32))}
+		h.files.Stats["Existing.md"] = wantStat
+		h.records.Records = []transfer.FileRecord{newPulledRecord(f2, "Existing.md", note.Hash(oldContent), bytes.Repeat([]byte{0x10}, 32))}
 
 		c1 := h.makeShareChange(t, 1, f1, bytes.Repeat([]byte{0xc1}, 16), "New.md", []byte("hello"), 1, 0, h.epochKey0)
 		c2 := h.makeShareChange(t, 2, f2, bytes.Repeat([]byte{0xc2}, 16), "Existing.md", []byte("v2"), 2, 0, h.epochKey0)
@@ -1359,14 +990,14 @@ func TestPullShare_PlaceAdoptDownloadConflictAndRetire(t *testing.T) {
 		if !slices.Equal(res.Applied, []string{"New.md", "Existing.md"}) {
 			t.Fatalf("Applied = %v, want [New.md Existing.md]", res.Applied)
 		}
-		if !slices.Equal(h.files.createCalls, []string{"New.md"}) || !slices.Equal(h.files.writeCalls, []string{"Existing.md"}) {
-			t.Fatalf("create=%v write=%v", h.files.createCalls, h.files.writeCalls)
+		if !slices.Equal(h.files.CreateCalls, []string{"New.md"}) || !slices.Equal(h.files.WriteCalls, []string{"Existing.md"}) {
+			t.Fatalf("create=%v write=%v", h.files.CreateCalls, h.files.WriteCalls)
 		}
-		if h.files.lastBaseline != wantStat {
-			t.Fatalf("baseline = %+v, want %+v", h.files.lastBaseline, wantStat)
+		if h.files.LastBaseline != wantStat {
+			t.Fatalf("baseline = %+v, want %+v", h.files.LastBaseline, wantStat)
 		}
-		if string(h.files.data["New.md"]) != "hello" || string(h.files.data["Existing.md"]) != "v2" {
-			t.Fatalf("files = %q / %q", h.files.data["New.md"], h.files.data["Existing.md"])
+		if string(h.files.Data["New.md"]) != "hello" || string(h.files.Data["Existing.md"]) != "v2" {
+			t.Fatalf("files = %q / %q", h.files.Data["New.md"], h.files.Data["Existing.md"])
 		}
 	})
 
@@ -1376,9 +1007,9 @@ func TestPullShare_PlaceAdoptDownloadConflictAndRetire(t *testing.T) {
 		f1 := bytes.Repeat([]byte{1}, 16)
 		oldBody := []byte("old-body")
 		newBody := []byte("same-body")
-		h.files.data["OldName.md"] = oldBody
-		h.files.data["NewName.md"] = newBody
-		h.records.records = []transfer.FileRecord{newPulledRecord(f1, "OldName.md", note.Hash(oldBody), bytes.Repeat([]byte{0x01}, 32))}
+		h.files.Data["OldName.md"] = oldBody
+		h.files.Data["NewName.md"] = newBody
+		h.records.Records = []transfer.FileRecord{newPulledRecord(f1, "OldName.md", note.Hash(oldBody), bytes.Repeat([]byte{0x01}, 32))}
 
 		c := h.makeShareChange(t, 3, f1, bytes.Repeat([]byte{0xc3}, 16), "NewName.md", newBody, 2, 0, h.epochKey0)
 		h.shares.pages = []note.SharePage{{Changes: []*note.SharedRevision{c}, NextSeq: 3}}
@@ -1393,11 +1024,11 @@ func TestPullShare_PlaceAdoptDownloadConflictAndRetire(t *testing.T) {
 		if len(res.Applied) != 0 || len(res.Conflicts) != 0 {
 			t.Fatalf("res = %+v, want empty applied and conflicts", res)
 		}
-		if !slices.Equal(h.notes.removed, []string{"OldName.md"}) {
-			t.Fatalf("removed = %v, want [OldName.md]", h.notes.removed)
+		if !slices.Equal(h.notes.Removed, []string{"OldName.md"}) {
+			t.Fatalf("removed = %v, want [OldName.md]", h.notes.Removed)
 		}
-		if len(h.records.records) != 1 || h.records.records[0].Path != "NewName.md" {
-			t.Fatalf("records = %+v, want path NewName.md", h.records.records)
+		if len(h.records.Records) != 1 || h.records.Records[0].Path != "NewName.md" {
+			t.Fatalf("records = %+v, want path NewName.md", h.records.Records)
 		}
 	})
 
@@ -1405,8 +1036,8 @@ func TestPullShare_PlaceAdoptDownloadConflictAndRetire(t *testing.T) {
 		t.Parallel()
 		h := newPullHarness(t)
 		f1 := bytes.Repeat([]byte{1}, 16)
-		h.files.data["OldName.md"] = []byte("locally-edited")
-		h.records.records = []transfer.FileRecord{newPulledRecord(f1, "OldName.md", note.Hash([]byte("original")), bytes.Repeat([]byte{0x01}, 32))}
+		h.files.Data["OldName.md"] = []byte("locally-edited")
+		h.records.Records = []transfer.FileRecord{newPulledRecord(f1, "OldName.md", note.Hash([]byte("original")), bytes.Repeat([]byte{0x01}, 32))}
 
 		c := h.makeShareChange(t, 8, f1, bytes.Repeat([]byte{0xc4}, 16), "NewName.md", []byte("remote-new"), 2, 0, h.epochKey0)
 		h.shares.pages = []note.SharePage{{Changes: []*note.SharedRevision{c}, NextSeq: 12}}
@@ -1418,8 +1049,8 @@ func TestPullShare_PlaceAdoptDownloadConflictAndRetire(t *testing.T) {
 		if !slices.Equal(res.Conflicts, []string{"OldName.md"}) {
 			t.Fatalf("Conflicts = %v, want [OldName.md]", res.Conflicts)
 		}
-		if len(h.notes.removed) != 0 {
-			t.Fatalf("removed = %v, want empty", h.notes.removed)
+		if len(h.notes.Removed) != 0 {
+			t.Fatalf("removed = %v, want empty", h.notes.Removed)
 		}
 		if h.links.link.ServerSeq != 7 {
 			t.Fatalf("ServerSeq = %d, want 7 (held at 8-1)", h.links.link.ServerSeq)
@@ -1430,7 +1061,7 @@ func TestPullShare_PlaceAdoptDownloadConflictAndRetire(t *testing.T) {
 		t.Parallel()
 		h := newPullHarness(t)
 		f1 := bytes.Repeat([]byte{1}, 16)
-		h.records.records = []transfer.FileRecord{newPulledRecord(f1, "Gone.md", note.Hash([]byte("orig")), bytes.Repeat([]byte{0x01}, 32))}
+		h.records.Records = []transfer.FileRecord{newPulledRecord(f1, "Gone.md", note.Hash([]byte("orig")), bytes.Repeat([]byte{0x01}, 32))}
 
 		c := h.makeShareChange(t, 4, f1, bytes.Repeat([]byte{0xc5}, 16), "Moved.md", []byte("moved"), 2, 0, h.epochKey0)
 		h.shares.pages = []note.SharePage{{Changes: []*note.SharedRevision{c}, NextSeq: 4}}
@@ -1438,13 +1069,13 @@ func TestPullShare_PlaceAdoptDownloadConflictAndRetire(t *testing.T) {
 		if _, err := h.uc.Execute(t.Context(), testPullVault); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if len(h.notes.removed) != 0 {
-			t.Fatalf("removed = %v, want empty", h.notes.removed)
+		if len(h.notes.Removed) != 0 {
+			t.Fatalf("removed = %v, want empty", h.notes.Removed)
 		}
 
 		h2 := newPullHarness(t)
-		h2.records.records = []transfer.FileRecord{newPulledRecord(f1, "ErrPrev.md", note.Hash([]byte("orig")), bytes.Repeat([]byte{0x01}, 32))}
-		h2.files.readErr["ErrPrev.md"] = errFakePullBoom
+		h2.records.Records = []transfer.FileRecord{newPulledRecord(f1, "ErrPrev.md", note.Hash([]byte("orig")), bytes.Repeat([]byte{0x01}, 32))}
+		h2.files.ReadErr["ErrPrev.md"] = errFakePullBoom
 		c2 := h2.makeShareChange(t, 4, f1, bytes.Repeat([]byte{0xc6}, 16), "Moved.md", []byte("moved"), 2, 0, h2.epochKey0)
 		h2.shares.pages = []note.SharePage{{Changes: []*note.SharedRevision{c2}, NextSeq: 4}}
 		if _, err := h2.uc.Execute(t.Context(), testPullVault); !errors.Is(err, errFakePullBoom) {
@@ -1457,8 +1088,8 @@ func TestPullShare_PlaceAdoptDownloadConflictAndRetire(t *testing.T) {
 		h := newPullHarness(t)
 		f1 := bytes.Repeat([]byte{1}, 16)
 		f2 := bytes.Repeat([]byte{2}, 16)
-		h.files.data["Clash.md"] = []byte("local-edit")
-		h.files.data["Other.md"] = []byte("other-local-edit")
+		h.files.Data["Clash.md"] = []byte("local-edit")
+		h.files.Data["Other.md"] = []byte("other-local-edit")
 
 		c1 := h.makeShareChange(t, 10, f1, bytes.Repeat([]byte{0xd1}, 16), "Clash.md", []byte("remote1"), 1, 0, h.epochKey0)
 		c2 := h.makeShareChange(t, 6, f2, bytes.Repeat([]byte{0xd2}, 16), "Other.md", []byte("remote2"), 1, 0, h.epochKey0)
@@ -1482,10 +1113,10 @@ func TestPullShare_PlaceAdoptDownloadConflictAndRetire(t *testing.T) {
 		h := newPullHarness(t)
 		f1 := bytes.Repeat([]byte{1}, 16)
 		f2 := bytes.Repeat([]byte{2}, 16)
-		h.files.data["Stale.md"] = []byte("base")
-		h.records.records = []transfer.FileRecord{newPulledRecord(f1, "Stale.md", note.Hash([]byte("base")), bytes.Repeat([]byte{1}, 32))}
-		h.files.writeErr["Stale.md"] = host.ErrStale
-		h.files.createErr["Race.md"] = host.ErrAlreadyExists
+		h.files.Data["Stale.md"] = []byte("base")
+		h.records.Records = []transfer.FileRecord{newPulledRecord(f1, "Stale.md", note.Hash([]byte("base")), bytes.Repeat([]byte{1}, 32))}
+		h.files.WriteErr["Stale.md"] = host.ErrStale
+		h.files.CreateErr["Race.md"] = host.ErrAlreadyExists
 
 		c1 := h.makeShareChange(t, 4, f1, bytes.Repeat([]byte{0xe1}, 16), "Stale.md", []byte("new1"), 2, 0, h.epochKey0)
 		c2 := h.makeShareChange(t, 5, f2, bytes.Repeat([]byte{0xe2}, 16), "Race.md", []byte("new2"), 1, 0, h.epochKey0)
@@ -1508,7 +1139,7 @@ func TestPullShare_PlaceAdoptDownloadConflictAndRetire(t *testing.T) {
 
 		// Read local error.
 		h1 := newPullHarness(t)
-		h1.files.readErr["A.md"] = errFakePullBoom
+		h1.files.ReadErr["A.md"] = errFakePullBoom
 		c1 := h1.makeShareChange(t, 1, bytes.Repeat([]byte{1}, 16), bytes.Repeat([]byte{1}, 16), "A.md", []byte("a"), 1, 0, h1.epochKey0)
 		h1.shares.pages = []note.SharePage{{Changes: []*note.SharedRevision{c1}, NextSeq: 1}}
 		if _, err := h1.uc.Execute(t.Context(), testPullVault); !errors.Is(err, errFakePullBoom) {
@@ -1527,7 +1158,7 @@ func TestPullShare_PlaceAdoptDownloadConflictAndRetire(t *testing.T) {
 		// Corrupt blob from opener.
 		h3 := newPullHarness(t)
 		c3 := h3.makeShareChange(t, 1, bytes.Repeat([]byte{1}, 16), bytes.Repeat([]byte{1}, 16), "A.md", []byte("a"), 1, 0, h3.epochKey0)
-		h3.opener.err = errFakePullBoom
+		h3.opener.Err = errFakePullBoom
 		h3.shares.pages = []note.SharePage{{Changes: []*note.SharedRevision{c3}, NextSeq: 1}}
 		if _, err := h3.uc.Execute(t.Context(), testPullVault); !errors.Is(err, note.ErrCorruptBlob) {
 			t.Fatalf("opener err = %v, want %v", err, note.ErrCorruptBlob)
@@ -1536,7 +1167,7 @@ func TestPullShare_PlaceAdoptDownloadConflictAndRetire(t *testing.T) {
 		// Create error (non-ErrAlreadyExists).
 		h4 := newPullHarness(t)
 		c4 := h4.makeShareChange(t, 1, bytes.Repeat([]byte{1}, 16), bytes.Repeat([]byte{1}, 16), "A.md", []byte("a"), 1, 0, h4.epochKey0)
-		h4.files.createErr["A.md"] = errFakePullBoom
+		h4.files.CreateErr["A.md"] = errFakePullBoom
 		h4.shares.pages = []note.SharePage{{Changes: []*note.SharedRevision{c4}, NextSeq: 1}}
 		if _, err := h4.uc.Execute(t.Context(), testPullVault); !errors.Is(err, errFakePullBoom) {
 			t.Fatalf("create err = %v, want %v", err, errFakePullBoom)
@@ -1545,8 +1176,8 @@ func TestPullShare_PlaceAdoptDownloadConflictAndRetire(t *testing.T) {
 		// WriteRecords error during download.
 		h5 := newPullHarness(t)
 		c5 := h5.makeShareChange(t, 1, bytes.Repeat([]byte{1}, 16), bytes.Repeat([]byte{1}, 16), "A.md", []byte("a"), 1, 0, h5.epochKey0)
-		h5.records.writeErr = errFakePullBoom
-		h5.records.writeErrAt = 1
+		h5.records.WriteErr = errFakePullBoom
+		h5.records.WriteErrAt = 1
 		h5.shares.pages = []note.SharePage{{Changes: []*note.SharedRevision{c5}, NextSeq: 1}}
 		if _, err := h5.uc.Execute(t.Context(), testPullVault); !errors.Is(err, errFakePullBoom) {
 			t.Fatalf("writeRecords err = %v, want %v", err, errFakePullBoom)
@@ -1566,8 +1197,8 @@ func TestPullShare_RemoveAndMoveToTrash(t *testing.T) {
 		if _, err := h.uc.Execute(t.Context(), testPullVault); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if len(h.notes.removed) != 0 {
-			t.Fatalf("removed = %v, want empty", h.notes.removed)
+		if len(h.notes.Removed) != 0 {
+			t.Fatalf("removed = %v, want empty", h.notes.Removed)
 		}
 	})
 
@@ -1577,8 +1208,8 @@ func TestPullShare_RemoveAndMoveToTrash(t *testing.T) {
 			h := newPullHarness(t)
 			f1 := bytes.Repeat([]byte{1}, 16)
 			body := []byte("clean")
-			h.files.data["Bye.md"] = body
-			h.records.records = []transfer.FileRecord{newPulledRecord(f1, "Bye.md", note.Hash(body), bytes.Repeat([]byte{1}, 32))}
+			h.files.Data["Bye.md"] = body
+			h.records.Records = []transfer.FileRecord{newPulledRecord(f1, "Bye.md", note.Hash(body), bytes.Repeat([]byte{1}, 32))}
 
 			c := h.makeRemovalChange(2, f1, 2, hasLeft)
 			h.shares.pages = []note.SharePage{{Changes: []*note.SharedRevision{c}, NextSeq: 2}}
@@ -1586,11 +1217,11 @@ func TestPullShare_RemoveAndMoveToTrash(t *testing.T) {
 			if _, err := h.uc.Execute(t.Context(), testPullVault); err != nil {
 				t.Fatalf("hasLeft=%v: unexpected error: %v", hasLeft, err)
 			}
-			if !slices.Equal(h.notes.removed, []string{"Bye.md"}) {
-				t.Fatalf("hasLeft=%v: removed = %v, want [Bye.md]", hasLeft, h.notes.removed)
+			if !slices.Equal(h.notes.Removed, []string{"Bye.md"}) {
+				t.Fatalf("hasLeft=%v: removed = %v, want [Bye.md]", hasLeft, h.notes.Removed)
 			}
-			if len(h.records.records) != 0 {
-				t.Fatalf("hasLeft=%v: records = %+v, want empty", hasLeft, h.records.records)
+			if len(h.records.Records) != 0 {
+				t.Fatalf("hasLeft=%v: records = %+v, want empty", hasLeft, h.records.Records)
 			}
 		}
 	})
@@ -1599,15 +1230,15 @@ func TestPullShare_RemoveAndMoveToTrash(t *testing.T) {
 		t.Parallel()
 		h := newPullHarness(t)
 		f1 := bytes.Repeat([]byte{1}, 16)
-		h.records.records = []transfer.FileRecord{newPulledRecord(f1, "Missing.md", note.Hash([]byte("old")), bytes.Repeat([]byte{1}, 32))}
+		h.records.Records = []transfer.FileRecord{newPulledRecord(f1, "Missing.md", note.Hash([]byte("old")), bytes.Repeat([]byte{1}, 32))}
 		c := h.makeRemovalChange(2, f1, 2, false)
 		h.shares.pages = []note.SharePage{{Changes: []*note.SharedRevision{c}, NextSeq: 2}}
 
 		if _, err := h.uc.Execute(t.Context(), testPullVault); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
-		if len(h.notes.removed) != 0 || len(h.records.records) != 0 {
-			t.Fatalf("removed=%v records=%+v", h.notes.removed, h.records.records)
+		if len(h.notes.Removed) != 0 || len(h.records.Records) != 0 {
+			t.Fatalf("removed=%v records=%+v", h.notes.Removed, h.records.Records)
 		}
 	})
 
@@ -1615,8 +1246,8 @@ func TestPullShare_RemoveAndMoveToTrash(t *testing.T) {
 		t.Parallel()
 		h := newPullHarness(t)
 		f1 := bytes.Repeat([]byte{1}, 16)
-		h.files.data["Edited.md"] = []byte("edited")
-		h.records.records = []transfer.FileRecord{newPulledRecord(f1, "Edited.md", note.Hash([]byte("base")), bytes.Repeat([]byte{1}, 32))}
+		h.files.Data["Edited.md"] = []byte("edited")
+		h.records.Records = []transfer.FileRecord{newPulledRecord(f1, "Edited.md", note.Hash([]byte("base")), bytes.Repeat([]byte{1}, 32))}
 		c := h.makeRemovalChange(5, f1, 2, false)
 		h.shares.pages = []note.SharePage{{Changes: []*note.SharedRevision{c}, NextSeq: 9}}
 
@@ -1627,8 +1258,8 @@ func TestPullShare_RemoveAndMoveToTrash(t *testing.T) {
 		if !slices.Equal(res.Conflicts, []string{"Edited.md"}) {
 			t.Fatalf("Conflicts = %v, want [Edited.md]", res.Conflicts)
 		}
-		if len(h.notes.removed) != 0 || len(h.records.records) != 1 {
-			t.Fatalf("removed=%v records=%d", h.notes.removed, len(h.records.records))
+		if len(h.notes.Removed) != 0 || len(h.records.Records) != 1 {
+			t.Fatalf("removed=%v records=%d", h.notes.Removed, len(h.records.Records))
 		}
 		if h.links.link.ServerSeq != 4 {
 			t.Fatalf("ServerSeq = %d, want 4", h.links.link.ServerSeq)
@@ -1642,8 +1273,8 @@ func TestPullShare_RemoveAndMoveToTrash(t *testing.T) {
 
 		// readLocal error.
 		h1 := newPullHarness(t)
-		h1.files.readErr["Bye.md"] = errFakePullBoom
-		h1.records.records = []transfer.FileRecord{newPulledRecord(f1, "Bye.md", note.Hash(body), bytes.Repeat([]byte{1}, 32))}
+		h1.files.ReadErr["Bye.md"] = errFakePullBoom
+		h1.records.Records = []transfer.FileRecord{newPulledRecord(f1, "Bye.md", note.Hash(body), bytes.Repeat([]byte{1}, 32))}
 		h1.shares.pages = []note.SharePage{{Changes: []*note.SharedRevision{h1.makeRemovalChange(1, f1, 2, false)}, NextSeq: 1}}
 		if _, err := h1.uc.Execute(t.Context(), testPullVault); !errors.Is(err, errFakePullBoom) {
 			t.Fatalf("readLocal err = %v, want %v", err, errFakePullBoom)
@@ -1651,9 +1282,9 @@ func TestPullShare_RemoveAndMoveToTrash(t *testing.T) {
 
 		// RemoveNotes top-level error.
 		h2 := newPullHarness(t)
-		h2.files.data["Bye.md"] = body
-		h2.notes.err = errFakeTrash
-		h2.records.records = []transfer.FileRecord{newPulledRecord(f1, "Bye.md", note.Hash(body), bytes.Repeat([]byte{1}, 32))}
+		h2.files.Data["Bye.md"] = body
+		h2.notes.Err = errFakeTrash
+		h2.records.Records = []transfer.FileRecord{newPulledRecord(f1, "Bye.md", note.Hash(body), bytes.Repeat([]byte{1}, 32))}
 		h2.shares.pages = []note.SharePage{{Changes: []*note.SharedRevision{h2.makeRemovalChange(1, f1, 2, false)}, NextSeq: 1}}
 		if _, err := h2.uc.Execute(t.Context(), testPullVault); !errors.Is(err, errFakeTrash) {
 			t.Fatalf("RemoveNotes err = %v, want %v", err, errFakeTrash)
@@ -1661,9 +1292,9 @@ func TestPullShare_RemoveAndMoveToTrash(t *testing.T) {
 
 		// Per-item removal error (non-ErrNotExist).
 		h3 := newPullHarness(t)
-		h3.files.data["Bye.md"] = body
-		h3.notes.removals = []host.NoteRemoval{{Path: "Bye.md", Err: errFakeTrash}}
-		h3.records.records = []transfer.FileRecord{newPulledRecord(f1, "Bye.md", note.Hash(body), bytes.Repeat([]byte{1}, 32))}
+		h3.files.Data["Bye.md"] = body
+		h3.notes.Removals = []host.NoteRemoval{{Path: "Bye.md", Err: errFakeTrash}}
+		h3.records.Records = []transfer.FileRecord{newPulledRecord(f1, "Bye.md", note.Hash(body), bytes.Repeat([]byte{1}, 32))}
 		h3.shares.pages = []note.SharePage{{Changes: []*note.SharedRevision{h3.makeRemovalChange(1, f1, 2, false)}, NextSeq: 1}}
 		if _, err := h3.uc.Execute(t.Context(), testPullVault); !errors.Is(err, errFakeTrash) {
 			t.Fatalf("item err = %v, want %v", err, errFakeTrash)
@@ -1671,15 +1302,41 @@ func TestPullShare_RemoveAndMoveToTrash(t *testing.T) {
 
 		// Per-item ErrNotExist is ignored and record is removed.
 		h4 := newPullHarness(t)
-		h4.files.data["Bye.md"] = body
-		h4.notes.removals = []host.NoteRemoval{{Path: "Bye.md", Err: host.ErrNotExist}}
-		h4.records.records = []transfer.FileRecord{newPulledRecord(f1, "Bye.md", note.Hash(body), bytes.Repeat([]byte{1}, 32))}
+		h4.files.Data["Bye.md"] = body
+		h4.notes.Removals = []host.NoteRemoval{{Path: "Bye.md", Err: host.ErrNotExist}}
+		h4.records.Records = []transfer.FileRecord{newPulledRecord(f1, "Bye.md", note.Hash(body), bytes.Repeat([]byte{1}, 32))}
 		h4.shares.pages = []note.SharePage{{Changes: []*note.SharedRevision{h4.makeRemovalChange(1, f1, 2, false)}, NextSeq: 1}}
 		if _, err := h4.uc.Execute(t.Context(), testPullVault); err != nil {
 			t.Fatalf("ErrNotExist item: err = %v, want nil", err)
 		}
-		if len(h4.records.records) != 0 {
-			t.Fatalf("records = %+v, want empty", h4.records.records)
+		if len(h4.records.Records) != 0 {
+			t.Fatalf("records = %+v, want empty", h4.records.Records)
 		}
 	})
+}
+
+func newPulledRecord(fileID []byte, path, baseHash string, headRev []byte) transfer.FileRecord {
+	record := transfer.NewEmptyRecord()
+	record.FileID, record.Path, record.BaseHash, record.HeadRev = fileID, path, baseHash, headRev
+	return record
+}
+
+// shareRuns builds the applier of each pull of a received share over the fakes, the way the backend builds it.
+type shareRuns struct {
+	host    ports.Host
+	notes   ports.NoteHost
+	shares  ports.ShareReader
+	opener  ports.BlobOpener
+	records ports.Records
+	format  note.ShareRevisionFormat
+}
+
+func (r shareRuns) Build(state RunState) Applier {
+	verifier := shareverify.NewVerifier(r.format, shareverify.Share{
+		RootID: state.ShareRootID, VaultID: state.Received.VaultID, Epoch: state.Received.Epoch, Authors: state.Authors, Keys: state.Keys,
+	})
+	return shareapply.NewApplier(
+		shareapply.Deps{Files: r.host.GetFiles(state.VaultID), Notes: r.notes, Blobs: r.shares, Opener: r.opener, Records: r.records},
+		shareapply.Target{VaultID: state.VaultID, ShareRootID: state.ShareRootID, Received: state.Received}, verifier, state.Records, state.Progress,
+	)
 }

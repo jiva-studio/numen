@@ -7,7 +7,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/identity"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
@@ -23,24 +23,30 @@ const (
 	StateEnded = "ended"
 )
 
+// Invitations opens the invitations of other accounts and follows the share logs they name.
+type Invitations interface {
+	Open(ctx context.Context, text string) (ports.OpenedInvitation, error)
+	Follow(ctx context.Context, o ports.OpenedInvitation) (ports.FollowedLog, error)
+}
+
+// Puller brings the files of a received share into its vault.
+type Puller interface {
+	Execute(ctx context.Context, id domain.VaultID) (restore.PullResult, error)
+}
+
 // Deps are what the use cases of receiving need.
 type Deps struct {
-	Shares         ports.ShareReader
-	ShareFormat    domainshare.LogFormat
-	RevisionFormat note.ShareRevisionFormat
-	Opener         ports.BlobOpener
-	Crypto         ports.Crypto
-	Box            ports.Box
-	Identity       ports.Identity
-	Host           ports.Host
-	Notes          ports.NoteHost
-	Links          ports.Links
-	Records        ports.Records
-	Statuses       ports.Statuses
-	Vaults         ports.VaultList
-	Folders        ports.Folders
-	Clock          ports.Clock
-	Locker         ports.VaultLocker
+	Identity    ports.Identity
+	Host        ports.Host
+	Links       ports.Links
+	Statuses    ports.Statuses
+	Invitations Invitations
+	Pull        Puller
+	Crypto      ports.Crypto
+	Folders     ports.Folders
+	Vaults      ports.VaultList
+	Locker      ports.VaultLocker
+	Clock       ports.Clock
 }
 
 type base struct{ deps Deps }
@@ -95,11 +101,14 @@ func (u *ListReceivedShares) Execute(ctx context.Context) ([]ReceivedShare, erro
 	}
 	var listed []ReceivedShare
 	for _, vault := range vaults {
-		link, isReceived, err := u.readReceivedLink(ctx, vault.ID)
+		link, err := u.deps.Links.ReadLink(ctx, vault.ID)
+		if errors.Is(err, vaultlink.ErrNotConnected) {
+			continue
+		}
 		if err != nil {
 			return nil, err
 		}
-		if !isReceived {
+		if !link.IsReceived() {
 			continue
 		}
 		one, err := u.describe(ctx, vault, link)
@@ -133,16 +142,6 @@ func (u *ListReceivedShares) describe(ctx context.Context, vault domain.Vault, l
 	}, nil
 }
 
-func (b base) readReceivedLink(ctx context.Context, id domain.VaultID) (vaultlink.Link, bool, error) {
-	link, err := b.deps.Links.ReadLink(ctx, id)
-	if err != nil {
-		if errors.Is(err, vaultlink.ErrNotConnected) {
-			return vaultlink.Link{}, false, nil
-		}
-		return vaultlink.Link{}, false, err
-	}
-	if link.Kind != vaultlink.KindReceived || link.Received == nil {
-		return vaultlink.Link{}, false, nil
-	}
-	return link, true, nil
+func getStatus(result restore.PullResult, now time.Time) ports.Status {
+	return ports.Status{LastSyncedAt: now, ConflictCount: len(result.Conflicts)}
 }

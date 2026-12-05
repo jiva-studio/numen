@@ -150,6 +150,12 @@ type RecoveryProgress struct {
 	Pending [][]byte `json:"pending"`
 }
 
+// IsRecoveryPending reports whether the recovery of the vault has the file still to examine: every file is, before
+// the recovery wrote its progress.
+func (l *Link) IsRecoveryPending(fileID []byte) bool {
+	return l.Recovery == nil || slices.ContainsFunc(l.Recovery.Pending, func(id []byte) bool { return bytes.Equal(id, fileID) })
+}
+
 // SealedKey is a vault key of an epoch after the first, sealed by the core.
 type SealedKey struct {
 	Epoch  uint32 `json:"epoch"`
@@ -223,6 +229,9 @@ const (
 	// KindReceived is a link of a vault that is a share of another person.
 	KindReceived = "received"
 )
+
+// IsReceived reports whether the link is of a vault received from another person, with the record of its share.
+func (l *Link) IsReceived() bool { return l.Kind == KindReceived && l.Received != nil }
 
 // ShareRecord is what a received vault knows of its share: the share, the pinned root of the owner, the sealed keys,
 // the last entry of the share log it verified and the commitment of the key of its epoch.

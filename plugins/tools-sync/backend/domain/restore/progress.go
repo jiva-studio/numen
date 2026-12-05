@@ -33,6 +33,14 @@ func (p *Progress) AddConflict(path string, seq uint64) {
 	p.Hold(seq)
 }
 
+// AddUnsaved reports the file as one the host could not write and holds its change.
+func (p *Progress) AddUnsaved(path string, seq uint64) {
+	if !slices.Contains(p.result.Unsaved, path) {
+		p.result.Unsaved = append(p.result.Unsaved, path)
+	}
+	p.Hold(seq)
+}
+
 // AddApplied reports the files as written into the vault.
 func (p *Progress) AddApplied(paths ...string) {
 	p.result.Applied = append(p.result.Applied, paths...)

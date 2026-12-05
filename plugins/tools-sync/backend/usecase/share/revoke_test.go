@@ -85,9 +85,9 @@ func (w *revokeWorld) accept(t *testing.T, reader *synctest.Computer, text strin
 	if err != nil {
 		t.Fatal(err)
 	}
-	deps := reader.ReceiveDeps()
-	deps.Shares = servedChain{ShareReader: deps.Shares, chain: owner.Chain}
-	return receive.NewAcceptInvitation(deps).Execute(t.Context(), text)
+	group := reader.SyncDeps().ReceivedShares
+	group.Shares = servedChain{ShareReader: group.Shares, chain: owner.Chain}
+	return receive.NewAcceptInvitation(group.NewReceiveDeps()).Execute(t.Context(), text)
 }
 
 func TestGetShare_ReadsAShareWhoseHeadAComputerRevokedAtItsBoundaryWrote(t *testing.T) {

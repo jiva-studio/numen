@@ -5,6 +5,10 @@ import (
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive/invitation"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive/shareapply"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive/sharepull"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive/shareverify"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share/readshares"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/share/rewrap"
@@ -82,10 +86,38 @@ type ReceivedShares struct {
 
 // NewReceiveDeps returns the dependencies of the use cases of receiving.
 func (g ReceivedShares) NewReceiveDeps() receive.Deps {
+	invitations := invitation.NewReader(invitation.Deps{
+		Identity: g.Identity, Host: g.Host, Links: g.State, Shares: g.Shares, Box: g.Box, ShareFormat: g.ShareFormat,
+	})
 	return receive.Deps{
-		Shares: g.Shares, ShareFormat: g.ShareFormat, RevisionFormat: g.RevisionFormat, Opener: g.Opener, Crypto: g.Crypto, Box: g.Box, Identity: g.Identity,
-		Host: g.Host, Notes: g.Notes, Links: g.State, Records: g.State, Statuses: g.Statuses, Vaults: g.Vaults, Folders: g.Folders, Clock: g.Clock, Locker: g.Locker,
+		Identity: g.Identity, Host: g.Host, Links: g.State, Statuses: g.Statuses, Invitations: invitations, Pull: g.NewPullShare(), Crypto: g.Crypto,
+		Folders: g.Folders, Vaults: g.Vaults, Locker: g.Locker, Clock: g.Clock,
 	}
+}
+
+// NewPullShare returns the use case that brings the files of a received share into its vault.
+func (g ReceivedShares) NewPullShare() *sharepull.PullShare {
+	return sharepull.NewPullShare(sharepull.Deps{
+		Shares: g.Shares, ShareFormat: g.ShareFormat, RevisionFormat: g.RevisionFormat, Crypto: g.Crypto, Box: g.Box, Identity: g.Identity,
+		Links: g.State, Records: g.State, Runs: shareRuns{group: g},
+	})
+}
+
+// shareRuns builds the applier of each pull of a received share over what the pull read.
+type shareRuns struct {
+	group ReceivedShares
+}
+
+// Build returns the applier of one pull, which verifies the changes against the share log the pull followed.
+func (b shareRuns) Build(state sharepull.RunState) sharepull.Applier {
+	g := b.group
+	verifier := shareverify.NewVerifier(g.RevisionFormat, shareverify.Share{
+		RootID: state.ShareRootID, VaultID: state.Received.VaultID, Epoch: state.Received.Epoch, Authors: state.Authors, Keys: state.Keys,
+	})
+	return shareapply.NewApplier(
+		shareapply.Deps{Files: g.Host.GetFiles(state.VaultID), Notes: g.Notes, Blobs: g.Shares, Opener: g.Opener, Records: g.State},
+		shareapply.Target{VaultID: state.VaultID, ShareRootID: state.ShareRootID, Received: state.Received}, verifier, state.Records, state.Progress,
+	)
 }
 
 // NewReceiverUses returns what an invitation from another account needs: a look at what it offers, then joining it

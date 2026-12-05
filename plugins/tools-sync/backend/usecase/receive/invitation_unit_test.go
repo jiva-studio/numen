@@ -16,8 +16,14 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/trust"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/receivetest"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive/invitation"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive/shareapply"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive/sharepull"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive/shareverify"
 )
 
 var (
@@ -86,7 +92,7 @@ func (f *invShareReader) GetShareBlob(_ context.Context, _, _ []byte) ([]byte, e
 type invHost struct {
 	vaults    []domain.Vault
 	vaultsErr error
-	files     *fakeFiles
+	files     *receivetest.Files
 }
 
 func (f *invHost) GetVaults(_ context.Context) ([]domain.Vault, error) {
@@ -249,15 +255,15 @@ func (f *invClock) Now() time.Time                                { return f.now
 func (f *invClock) Wait(_ context.Context, _ time.Duration) error { return nil }
 
 type invitationHarness struct {
-	owner     fakePerson
-	reader    fakePerson
+	owner     receivetest.Person
+	reader    receivetest.Person
 	shareID   []byte
 	vaultID   []byte
-	logFormat *fakeLogFormat
+	logFormat *receivetest.LogFormat
 	shares    *invShareReader
-	crypto    *fakeCrypto
-	box       *fakeBox
-	identity  *fakeIdentity
+	crypto    *receivetest.Crypto
+	box       *receivetest.Box
+	identity  *receivetest.Identity
 	host      *invHost
 	links     *invLinks
 	statuses  *invStatuses
@@ -270,8 +276,8 @@ type invitationHarness struct {
 
 func newInvitationHarness(t *testing.T, shareName string) *invitationHarness {
 	t.Helper()
-	owner := newFakePerson(t)
-	reader := newFakePerson(t)
+	owner := receivetest.NewPerson(t)
+	reader := receivetest.NewPerson(t)
 	shareID := bytes.Repeat([]byte{0x31}, 16)
 	vaultID := bytes.Repeat([]byte{0x42}, 16)
 	var epochKey0 [32]byte
@@ -279,59 +285,51 @@ func newInvitationHarness(t *testing.T, shareName string) *invitationHarness {
 		epochKey0[i] = byte(i + 10)
 	}
 
-	logFmt := &fakeLogFormat{}
-	revFmt := &fakeShareRevFormat{}
+	logFmt := &receivetest.LogFormat{}
+	revFmt := &receivetest.ShareRevisionFormat{}
 
-	createEntry := makeInvCreateEntry(logFmt, shareID, vaultID, epochKey0, owner.device.Public().Sign)
-	addEntry := makeInvAddReaderEntry(t, logFmt, createEntry, 0, epochKey0, reader.chain.Root().Sign, owner.device.Public().Sign, shareName)
+	createEntry := makeInvCreateEntry(logFmt, shareID, vaultID, epochKey0, owner.Device.Public().Sign)
+	addEntry := makeInvAddReaderEntry(t, logFmt, createEntry, 0, epochKey0, reader.Chain.Root().Sign, owner.Device.Public().Sign, shareName)
 
-	files := &fakeFiles{
-		data:      map[string][]byte{},
-		stats:     map[string]domain.FileStat{},
-		readErr:   map[string]error{},
-		createErr: map[string]error{},
-		writeErr:  map[string]error{},
+	files := &receivetest.Files{
+		Data:      map[string][]byte{},
+		Stats:     map[string]domain.FileStat{},
+		ReadErr:   map[string]error{},
+		CreateErr: map[string]error{},
+		WriteErr:  map[string]error{},
 	}
-	notes := &fakeNotes{files: files}
+	notes := &receivetest.Notes{Files: files}
 	shares := &invShareReader{
 		logEntries: []*domainshare.LogEntry{createEntry, addEntry},
-		logChain:   owner.chain.Bytes(),
+		logChain:   owner.Chain.Bytes(),
 		logSeal:    newInvSeal(0, epochKey0),
 	}
-	crypto := &fakeCrypto{}
-	box := &fakeBox{}
-	ident := &fakeIdentity{
-		pub: session.Identity{
-			DeviceSignKey: reader.device.Public().Sign,
-			Chain:         reader.chain.Bytes(),
+	crypto := &receivetest.Crypto{}
+	box := &receivetest.Box{}
+	ident := &receivetest.Identity{
+		Pub: session.Identity{
+			DeviceSignKey: reader.Device.Public().Sign,
+			Chain:         reader.Chain.Bytes(),
 		},
 	}
 	host := &invHost{files: files}
 	links := &invLinks{byVault: map[domain.VaultID]vaultlink.Link{}, readErr: map[domain.VaultID]error{}}
-	records := &fakeRecords{}
+	records := &receivetest.Records{}
 	statuses := &invStatuses{byVault: map[domain.VaultID]ports.Status{}}
 	vaults := &invVaultList{}
 	folders := &invFolders{}
 	locker := &invLocker{}
 	clock := &invClock{now: time.Date(2026, time.November, 25, 10, 30, 0, 0, time.UTC)}
 
+	noteHost := &receivetest.NoteHost{Notes: notes}
+	runs := shareRuns{host: host, notes: noteHost, shares: shares, opener: &receivetest.BlobOpener{}, records: records, format: revFmt}
 	deps := Deps{
-		Shares:         shares,
-		ShareFormat:    logFmt,
-		RevisionFormat: revFmt,
-		Opener:         &fakeBlobOpener{},
-		Crypto:         crypto,
-		Box:            box,
-		Identity:       ident,
-		Host:           host,
-		Notes:          &fakeNoteHost{notes: notes},
-		Links:          links,
-		Records:        records,
-		Statuses:       statuses,
-		Vaults:         vaults,
-		Folders:        folders,
-		Clock:          clock,
-		Locker:         locker,
+		Identity: ident, Host: host, Links: links, Statuses: statuses,
+		Invitations: invitation.NewReader(invitation.Deps{Identity: ident, Host: host, Links: links, Shares: shares, Box: box, ShareFormat: logFmt}),
+		Pull: sharepull.NewPullShare(sharepull.Deps{
+			Shares: shares, ShareFormat: logFmt, RevisionFormat: revFmt, Crypto: crypto, Box: box, Identity: ident, Links: links, Records: records, Runs: runs,
+		}),
+		Crypto: crypto, Folders: folders, Vaults: vaults, Locker: locker, Clock: clock,
 	}
 
 	return &invitationHarness{
@@ -358,8 +356,8 @@ func newInvitationHarness(t *testing.T, shareName string) *invitationHarness {
 func (h *invitationHarness) invitationText() string {
 	return domainshare.NewInvitation(domainshare.Invitation{
 		ShareRootID:       h.shareID,
-		ReaderFingerprint: h.reader.chain.Root().Fingerprint(),
-		OwnerChain:        h.owner.chain.Bytes(),
+		ReaderFingerprint: h.reader.Chain.Root().Fingerprint(),
+		OwnerChain:        h.owner.Chain.Bytes(),
 	})
 }
 
@@ -367,7 +365,7 @@ func newInvSeal(epoch uint32, key [32]byte) *domainshare.ReaderSeal {
 	return &domainshare.ReaderSeal{Epoch: epoch, Sealed: append(binary.BigEndian.AppendUint32(nil, epoch), key[:]...)}
 }
 
-func makeInvCreateEntry(logFmt *fakeLogFormat, shareID, vaultID []byte, epochKey [32]byte, authorKey []byte) *domainshare.LogEntry {
+func makeInvCreateEntry(logFmt *receivetest.LogFormat, shareID, vaultID []byte, epochKey [32]byte, authorKey []byte) *domainshare.LogEntry {
 	commitment := domainshare.GetKeyCommitment(epochKey, shareID, 0)
 	entry := &domainshare.LogEntry{
 		ShareRootID:   shareID,
@@ -378,11 +376,11 @@ func makeInvCreateEntry(logFmt *fakeLogFormat, shareID, vaultID []byte, epochKey
 		AuthorKey:     authorKey,
 		KeyCommitment: commitment[:],
 	}
-	entry.Signature = fakePullSign(entry.AuthorKey, logFmt.GetEntryMessage(entry))
+	entry.Signature = receivetest.Sign(entry.AuthorKey, logFmt.GetEntryMessage(entry))
 	return entry
 }
 
-func makeInvAddReaderEntry(t *testing.T, logFmt *fakeLogFormat, prev *domainshare.LogEntry, epoch uint32, epochKey [32]byte, readerRoot, authorKey []byte, name string) *domainshare.LogEntry {
+func makeInvAddReaderEntry(t *testing.T, logFmt *receivetest.LogFormat, prev *domainshare.LogEntry, epoch uint32, epochKey [32]byte, readerRoot, authorKey []byte, name string) *domainshare.LogEntry {
 	t.Helper()
 	prevID := logFmt.GetEntryID(prev)
 	var shareBody []byte
@@ -404,11 +402,11 @@ func makeInvAddReaderEntry(t *testing.T, logFmt *fakeLogFormat, prev *domainshar
 		Kind:        domainshare.LogAddReader,
 		ShareBody:   shareBody,
 	}
-	entry.Signature = fakePullSign(entry.AuthorKey, logFmt.GetEntryMessage(entry))
+	entry.Signature = receivetest.Sign(entry.AuthorKey, logFmt.GetEntryMessage(entry))
 	return entry
 }
 
-func makeInvRemoveReaderEntry(logFmt *fakeLogFormat, prev *domainshare.LogEntry, epoch uint32, epochKey [32]byte, subjectKey, authorKey []byte) *domainshare.LogEntry {
+func makeInvRemoveReaderEntry(logFmt *receivetest.LogFormat, prev *domainshare.LogEntry, epoch uint32, epochKey [32]byte, subjectKey, authorKey []byte) *domainshare.LogEntry {
 	prevID := logFmt.GetEntryID(prev)
 	commitment := domainshare.GetKeyCommitment(epochKey, prev.ShareRootID, epoch)
 	entry := &domainshare.LogEntry{
@@ -422,7 +420,7 @@ func makeInvRemoveReaderEntry(logFmt *fakeLogFormat, prev *domainshare.LogEntry,
 		Kind:          domainshare.LogRemoveReader,
 		KeyCommitment: commitment[:],
 	}
-	entry.Signature = fakePullSign(entry.AuthorKey, logFmt.GetEntryMessage(entry))
+	entry.Signature = receivetest.Sign(entry.AuthorKey, logFmt.GetEntryMessage(entry))
 	return entry
 }
 
@@ -440,7 +438,7 @@ func TestReadInvitation_RejectsBadInvitationAndWrongAccount(t *testing.T) {
 
 	t.Run("identity lookup fails", func(t *testing.T) {
 		h := newInvitationHarness(t, "Recipes")
-		h.identity.err = errInvIdentity
+		h.identity.Err = errInvIdentity
 		_, err := NewReadInvitation(h.deps).Execute(ctx, h.invitationText())
 		if !errors.Is(err, errInvIdentity) {
 			t.Fatalf("err = %v, want %v", err, errInvIdentity)
@@ -449,7 +447,7 @@ func TestReadInvitation_RejectsBadInvitationAndWrongAccount(t *testing.T) {
 
 	t.Run("own chain malformed", func(t *testing.T) {
 		h := newInvitationHarness(t, "Recipes")
-		h.identity.pub.Chain = []byte("bad-own-chain")
+		h.identity.Pub.Chain = []byte("bad-own-chain")
 		_, err := NewReadInvitation(h.deps).Execute(ctx, h.invitationText())
 		if err == nil {
 			t.Fatal("expected error for malformed own chain")
@@ -458,11 +456,11 @@ func TestReadInvitation_RejectsBadInvitationAndWrongAccount(t *testing.T) {
 
 	t.Run("invitation for another reader", func(t *testing.T) {
 		h := newInvitationHarness(t, "Recipes")
-		stranger := newFakePerson(t)
+		stranger := receivetest.NewPerson(t)
 		text := domainshare.NewInvitation(domainshare.Invitation{
 			ShareRootID:       h.shareID,
-			ReaderFingerprint: stranger.chain.Root().Fingerprint(),
-			OwnerChain:        h.owner.chain.Bytes(),
+			ReaderFingerprint: stranger.Chain.Root().Fingerprint(),
+			OwnerChain:        h.owner.Chain.Bytes(),
 		})
 		_, err := NewReadInvitation(h.deps).Execute(ctx, text)
 		if !errors.Is(err, domainshare.ErrNotForThisAccount) {
@@ -474,7 +472,7 @@ func TestReadInvitation_RejectsBadInvitationAndWrongAccount(t *testing.T) {
 		h := newInvitationHarness(t, "Recipes")
 		text := domainshare.NewInvitation(domainshare.Invitation{
 			ShareRootID:       h.shareID,
-			ReaderFingerprint: h.reader.chain.Root().Fingerprint(),
+			ReaderFingerprint: h.reader.Chain.Root().Fingerprint(),
 			OwnerChain:        []byte("corrupt-owner-chain"),
 		})
 		_, err := NewReadInvitation(h.deps).Execute(ctx, text)
@@ -509,13 +507,13 @@ func TestReadInvitation_HandlesFindReceivedLinkAndFollowErrors(t *testing.T) {
 
 	t.Run("owner root mismatch on existing received link", func(t *testing.T) {
 		h := newInvitationHarness(t, "Recipes")
-		otherOwner := newFakePerson(t)
+		otherOwner := receivetest.NewPerson(t)
 		h.host.vaults = []domain.Vault{{ID: "v1", Name: "One"}}
 		h.links.byVault["v1"] = vaultlink.Link{
 			Kind: vaultlink.KindReceived,
 			Received: &vaultlink.ShareRecord{
 				ShareRootID: hex.EncodeToString(h.shareID),
-				OwnerRoot:   otherOwner.chain.Root().Sign,
+				OwnerRoot:   otherOwner.Chain.Root().Sign,
 			},
 		}
 		_, err := NewReadInvitation(h.deps).Execute(ctx, h.invitationText())
@@ -551,27 +549,27 @@ func TestReadInvitation_HandlesFindReceivedLinkAndFollowErrors(t *testing.T) {
 	t.Run("shorter server owner chain is refused", func(t *testing.T) {
 		h := newInvitationHarness(t, "Recipes")
 		// Extend owner chain in invitation while server returns the shorter original chain.
-		secondDev := newFakePerson(t).device
+		secondDev := receivetest.NewPerson(t).Device
 		at := time.Date(2026, time.November, 24, 13, 0, 0, 0, time.UTC)
-		longerChain, err := h.owner.chain.AppendDevice(h.owner.device, secondDev.Public(), "tablet", at)
+		longerChain, err := h.owner.Chain.AppendDevice(h.owner.Device, secondDev.Public(), "tablet", at)
 		if err != nil {
 			t.Fatal(err)
 		}
 		text := domainshare.NewInvitation(domainshare.Invitation{
 			ShareRootID:       h.shareID,
-			ReaderFingerprint: h.reader.chain.Root().Fingerprint(),
+			ReaderFingerprint: h.reader.Chain.Root().Fingerprint(),
 			OwnerChain:        longerChain.Bytes(),
 		})
 		_, err = NewReadInvitation(h.deps).Execute(ctx, text)
-		if !errors.Is(err, errChainRolledBack) {
-			t.Fatalf("err = %v, want %v", err, errChainRolledBack)
+		if !errors.Is(err, trust.ErrChainRolledBack) {
+			t.Fatalf("err = %v, want %v", err, trust.ErrChainRolledBack)
 		}
 	})
 
 	t.Run("untrusted server owner chain fails", func(t *testing.T) {
 		h := newInvitationHarness(t, "Recipes")
-		otherOwner := newFakePerson(t)
-		h.shares.logChain = otherOwner.chain.Bytes()
+		otherOwner := receivetest.NewPerson(t)
+		h.shares.logChain = otherOwner.Chain.Bytes()
 		_, err := NewReadInvitation(h.deps).Execute(ctx, h.invitationText())
 		if err == nil {
 			t.Fatal("expected error when server chain belongs to another owner")
@@ -580,7 +578,7 @@ func TestReadInvitation_HandlesFindReceivedLinkAndFollowErrors(t *testing.T) {
 
 	t.Run("follower error propagates", func(t *testing.T) {
 		h := newInvitationHarness(t, "Recipes")
-		h.box.err = errInvSeal
+		h.box.Err = errInvSeal
 		_, err := NewReadInvitation(h.deps).Execute(ctx, h.invitationText())
 		if !errors.Is(err, domainshare.ErrDamagedLog) {
 			t.Fatalf("err = %v, want %v", err, domainshare.ErrDamagedLog)
@@ -589,7 +587,7 @@ func TestReadInvitation_HandlesFindReceivedLinkAndFollowErrors(t *testing.T) {
 
 	t.Run("unreceived ended share returns ErrEnded", func(t *testing.T) {
 		h := newInvitationHarness(t, "Recipes")
-		removeEntry := makeInvRemoveReaderEntry(h.logFormat, h.shares.logEntries[1], 1, [32]byte{}, h.reader.chain.Root().Sign, h.owner.device.Public().Sign)
+		removeEntry := makeInvRemoveReaderEntry(h.logFormat, h.shares.logEntries[1], 1, [32]byte{}, h.reader.Chain.Root().Sign, h.owner.Device.Public().Sign)
 		h.shares.logEntries = append(h.shares.logEntries, removeEntry)
 		_, err := NewReadInvitation(h.deps).Execute(ctx, h.invitationText())
 		if !errors.Is(err, domainshare.ErrEnded) {
@@ -632,8 +630,8 @@ func TestReadInvitation_PreviewsNewExistingAndEndedShares(t *testing.T) {
 		if preview.ShareName != "Team_Notes_2026" {
 			t.Fatalf("ShareName = %q, want %q", preview.ShareName, "Team_Notes_2026")
 		}
-		if preview.OwnerFingerprint != h.owner.chain.Root().Fingerprint().String() {
-			t.Fatalf("OwnerFingerprint = %q, want %q", preview.OwnerFingerprint, h.owner.chain.Root().Fingerprint().String())
+		if preview.OwnerFingerprint != h.owner.Chain.Root().Fingerprint().String() {
+			t.Fatalf("OwnerFingerprint = %q, want %q", preview.OwnerFingerprint, h.owner.Chain.Root().Fingerprint().String())
 		}
 		if !preview.IsForThisAccount || preview.IsReceived {
 			t.Fatalf("preview = %+v, want IsForThisAccount=true IsReceived=false", preview)
@@ -647,7 +645,7 @@ func TestReadInvitation_PreviewsNewExistingAndEndedShares(t *testing.T) {
 			Kind: vaultlink.KindReceived,
 			Received: &vaultlink.ShareRecord{
 				ShareRootID: hex.EncodeToString(h.shareID),
-				OwnerRoot:   h.owner.chain.Root().Sign,
+				OwnerRoot:   h.owner.Chain.Root().Sign,
 				Name:        "StoredName",
 				IsEnded:     false,
 			},
@@ -664,7 +662,7 @@ func TestReadInvitation_PreviewsNewExistingAndEndedShares(t *testing.T) {
 
 	t.Run("received ended share with ended log falls back to stored link name", func(t *testing.T) {
 		h := newInvitationHarness(t, "Recipes")
-		removeEntry := makeInvRemoveReaderEntry(h.logFormat, h.shares.logEntries[1], 1, [32]byte{}, h.reader.chain.Root().Sign, h.owner.device.Public().Sign)
+		removeEntry := makeInvRemoveReaderEntry(h.logFormat, h.shares.logEntries[1], 1, [32]byte{}, h.reader.Chain.Root().Sign, h.owner.Device.Public().Sign)
 		h.shares.logEntries = append(h.shares.logEntries, removeEntry)
 
 		h.host.vaults = []domain.Vault{{ID: "v1", Name: "Recipes"}}
@@ -672,7 +670,7 @@ func TestReadInvitation_PreviewsNewExistingAndEndedShares(t *testing.T) {
 			Kind: vaultlink.KindReceived,
 			Received: &vaultlink.ShareRecord{
 				ShareRootID: hex.EncodeToString(h.shareID),
-				OwnerRoot:   h.owner.chain.Root().Sign,
+				OwnerRoot:   h.owner.Chain.Root().Sign,
 				Name:        "Fallback/Name",
 				IsEnded:     true,
 			},
@@ -689,7 +687,7 @@ func TestReadInvitation_PreviewsNewExistingAndEndedShares(t *testing.T) {
 
 	t.Run("received active share with ended log keeps IsReceived true and uses fallback name", func(t *testing.T) {
 		h := newInvitationHarness(t, "Recipes")
-		removeEntry := makeInvRemoveReaderEntry(h.logFormat, h.shares.logEntries[1], 1, [32]byte{}, h.reader.chain.Root().Sign, h.owner.device.Public().Sign)
+		removeEntry := makeInvRemoveReaderEntry(h.logFormat, h.shares.logEntries[1], 1, [32]byte{}, h.reader.Chain.Root().Sign, h.owner.Device.Public().Sign)
 		h.shares.logEntries = append(h.shares.logEntries, removeEntry)
 
 		h.host.vaults = []domain.Vault{{ID: "v1", Name: "Recipes"}}
@@ -697,7 +695,7 @@ func TestReadInvitation_PreviewsNewExistingAndEndedShares(t *testing.T) {
 			Kind: vaultlink.KindReceived,
 			Received: &vaultlink.ShareRecord{
 				ShareRootID: hex.EncodeToString(h.shareID),
-				OwnerRoot:   h.owner.chain.Root().Sign,
+				OwnerRoot:   h.owner.Chain.Root().Sign,
 				Name:        "StoredRecipes",
 				IsEnded:     false,
 			},
@@ -719,7 +717,7 @@ func TestReadInvitation_PreviewsNewExistingAndEndedShares(t *testing.T) {
 			Kind: vaultlink.KindReceived,
 			Received: &vaultlink.ShareRecord{
 				ShareRootID: hex.EncodeToString(h.shareID),
-				OwnerRoot:   h.owner.chain.Root().Sign,
+				OwnerRoot:   h.owner.Chain.Root().Sign,
 				Name:        "SavedName",
 				IsEnded:     true,
 			},
@@ -772,8 +770,8 @@ func TestAcceptInvitation_ReceivesNewShareAndRunsFirstPass(t *testing.T) {
 	rec := link.Received
 	wantHeadID := h.logFormat.GetEntryID(h.shares.logEntries[1])
 	if rec.ShareRootID != hex.EncodeToString(h.shareID) ||
-		!bytes.Equal(rec.OwnerRoot, h.owner.chain.Root().Sign) ||
-		!bytes.Equal(rec.OwnerChain, h.owner.chain.Bytes()) ||
+		!bytes.Equal(rec.OwnerRoot, h.owner.Chain.Root().Sign) ||
+		!bytes.Equal(rec.OwnerChain, h.owner.Chain.Bytes()) ||
 		rec.ServerVersion != 2 ||
 		!bytes.Equal(rec.HeadID, wantHeadID[:]) ||
 		!bytes.Equal(rec.VaultID, h.vaultID) ||
@@ -782,7 +780,7 @@ func TestAcceptInvitation_ReceivesNewShareAndRunsFirstPass(t *testing.T) {
 		rec.IsEnded {
 		t.Fatalf("unexpected ShareRecord: %+v", rec)
 	}
-	if !bytes.Equal(h.crypto.lastCtx, vaultlink.GetStateKeyContext(h.shareID)) {
+	if !bytes.Equal(h.crypto.LastCtx, vaultlink.GetStateKeyContext(h.shareID)) {
 		t.Fatalf("crypto context mismatch")
 	}
 	if h.statuses.writeCalls != 1 {
@@ -822,7 +820,7 @@ func TestAcceptInvitation_ValidationAndReceiveErrorPaths(t *testing.T) {
 			Kind: vaultlink.KindReceived,
 			Received: &vaultlink.ShareRecord{
 				ShareRootID: hex.EncodeToString(h.shareID),
-				OwnerRoot:   h.owner.chain.Root().Sign,
+				OwnerRoot:   h.owner.Chain.Root().Sign,
 				IsEnded:     false,
 			},
 		}
@@ -834,13 +832,13 @@ func TestAcceptInvitation_ValidationAndReceiveErrorPaths(t *testing.T) {
 
 	t.Run("existing link with different owner returns ErrOwnerChanged", func(t *testing.T) {
 		h := newInvitationHarness(t, "Docs")
-		otherOwner := newFakePerson(t)
+		otherOwner := receivetest.NewPerson(t)
 		h.host.vaults = []domain.Vault{{ID: "v1", Name: "Docs"}}
 		h.links.byVault["v1"] = vaultlink.Link{
 			Kind: vaultlink.KindReceived,
 			Received: &vaultlink.ShareRecord{
 				ShareRootID: hex.EncodeToString(h.shareID),
-				OwnerRoot:   otherOwner.chain.Root().Sign,
+				OwnerRoot:   otherOwner.Chain.Root().Sign,
 				IsEnded:     true,
 			},
 		}
@@ -920,7 +918,7 @@ func TestAcceptInvitation_ValidationAndReceiveErrorPaths(t *testing.T) {
 	t.Run("SealData error drops vault and unlocks", func(t *testing.T) {
 		h := newInvitationHarness(t, "Docs")
 		h.vaults.added = domain.Vault{ID: "v-seal", Name: "Docs"}
-		h.crypto.sealErr = errInvSeal
+		h.crypto.SealErr = errInvSeal
 
 		_, err := NewAcceptInvitation(h.deps).Execute(ctx, h.invitationText())
 		if !errors.Is(err, errInvSeal) || !strings.Contains(err.Error(), "seal the keys of the share") {
@@ -990,8 +988,8 @@ func TestAcceptInvitation_RejoinsEndedSharePreservingHistoryAndResettingServerSe
 	for i := range epochKey1 {
 		epochKey1[i] = byte(i + 50)
 	}
-	removeEntry := makeInvRemoveReaderEntry(h.logFormat, h.shares.logEntries[1], 1, epochKey1, h.reader.chain.Root().Sign, h.owner.device.Public().Sign)
-	reAddEntry := makeInvAddReaderEntry(t, h.logFormat, removeEntry, 1, epochKey1, h.reader.chain.Root().Sign, h.owner.device.Public().Sign, "Rejoined/Docs")
+	removeEntry := makeInvRemoveReaderEntry(h.logFormat, h.shares.logEntries[1], 1, epochKey1, h.reader.Chain.Root().Sign, h.owner.Device.Public().Sign)
+	reAddEntry := makeInvAddReaderEntry(t, h.logFormat, removeEntry, 1, epochKey1, h.reader.Chain.Root().Sign, h.owner.Device.Public().Sign, "Rejoined/Docs")
 	h.shares.logEntries = append(h.shares.logEntries, removeEntry, reAddEntry)
 	h.shares.logSeal = newInvSeal(1, epochKey1)
 
@@ -1005,7 +1003,7 @@ func TestAcceptInvitation_RejoinsEndedSharePreservingHistoryAndResettingServerSe
 		ServerSeq:   42,
 		Received: &vaultlink.ShareRecord{
 			ShareRootID: hex.EncodeToString(h.shareID),
-			OwnerRoot:   h.owner.chain.Root().Sign,
+			OwnerRoot:   h.owner.Chain.Root().Sign,
 			Name:        "OldName",
 			IsEnded:     true,
 			Seen:        priorSeen,
@@ -1055,7 +1053,7 @@ func TestAcceptInvitation_RejoinErrorPathsAndNilFreshReceived(t *testing.T) {
 			Kind: vaultlink.KindReceived,
 			Received: &vaultlink.ShareRecord{
 				ShareRootID: hex.EncodeToString(h.shareID),
-				OwnerRoot:   h.owner.chain.Root().Sign,
+				OwnerRoot:   h.owner.Chain.Root().Sign,
 				IsEnded:     true,
 			},
 		}
@@ -1088,7 +1086,7 @@ func TestAcceptInvitation_RejoinErrorPathsAndNilFreshReceived(t *testing.T) {
 
 	t.Run("SealData error inside UpdateLink", func(t *testing.T) {
 		h := setupEnded(t)
-		h.crypto.sealErr = errInvSeal
+		h.crypto.SealErr = errInvSeal
 		_, err := NewAcceptInvitation(h.deps).Execute(ctx, h.invitationText())
 		if !errors.Is(err, errInvSeal) {
 			t.Fatalf("err = %v, want %v", err, errInvSeal)
@@ -1110,17 +1108,18 @@ func TestAcceptInvitation_RejoinErrorPathsAndNilFreshReceived(t *testing.T) {
 	t.Run("joinAgain handles nil fresh.Received inside UpdateLink", func(t *testing.T) {
 		h := setupEnded(t)
 		uc := NewAcceptInvitation(h.deps)
-		o, err := uc.open(ctx, h.invitationText())
+		o, err := h.deps.Invitations.Open(ctx, h.invitationText())
 		if err != nil {
 			t.Fatal(err)
 		}
-		read, err := uc.follow(ctx, o)
+		read, err := h.deps.Invitations.Follow(ctx, o)
 		if err != nil {
 			t.Fatal(err)
 		}
 		// Replace stored link with Received == nil before joinAgain calls UpdateLink.
 		h.links.byVault["v-rejoin"] = vaultlink.Link{Kind: vaultlink.KindReceived, Received: nil}
-		accepted, err := uc.joinAgain(ctx, "v-rejoin", o, read)
+		o.VaultID = "v-rejoin"
+		accepted, err := uc.joinAgain(ctx, o, read)
 		if err != nil {
 			t.Fatalf("joinAgain: %v", err)
 		}
@@ -1128,4 +1127,24 @@ func TestAcceptInvitation_RejoinErrorPathsAndNilFreshReceived(t *testing.T) {
 			t.Fatalf("unexpected rejoin result: accepted=%+v link=%+v", accepted, h.links.byVault["v-rejoin"])
 		}
 	})
+}
+
+// shareRuns builds the applier of each pull of a received share over the fakes, the way the backend builds it.
+type shareRuns struct {
+	host    ports.Host
+	notes   ports.NoteHost
+	shares  ports.ShareReader
+	opener  ports.BlobOpener
+	records ports.Records
+	format  note.ShareRevisionFormat
+}
+
+func (r shareRuns) Build(state sharepull.RunState) sharepull.Applier {
+	verifier := shareverify.NewVerifier(r.format, shareverify.Share{
+		RootID: state.ShareRootID, VaultID: state.Received.VaultID, Epoch: state.Received.Epoch, Authors: state.Authors, Keys: state.Keys,
+	})
+	return shareapply.NewApplier(
+		shareapply.Deps{Files: r.host.GetFiles(state.VaultID), Notes: r.notes, Blobs: r.shares, Opener: r.opener, Records: r.records},
+		shareapply.Target{VaultID: state.VaultID, ShareRootID: state.ShareRootID, Received: state.Received}, verifier, state.Records, state.Progress,
+	)
 }

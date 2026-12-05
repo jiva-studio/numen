@@ -13,6 +13,7 @@ import (
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
@@ -96,7 +97,7 @@ func TestRecoverAccount_RefusesAServerThatAnnouncedNoRestore(t *testing.T) {
 	p := newFirst(t)
 	p.a.Connect(t, source)
 
-	err := usecase.NewRecoverAccount(p.a.RestoreDeps()).Execute(t.Context())
+	err := p.a.SyncDeps().Recovery.NewRecoverAccount().Execute(t.Context())
 
 	if !errors.Is(err, usecase.ErrEpochUntrusted) {
 		t.Errorf("Execute = %v, want ErrEpochUntrusted", err)
@@ -136,14 +137,14 @@ func isSameEntry(t *testing.T, a, b *syncv1.CatalogEntry) bool {
 	return bytes.Equal(left, right)
 }
 
-type renamingCommitter struct {
-	usecase.Committer
+type renamingSender struct {
+	usecase.Sender
 	rename func()
 }
 
-func (r renamingCommitter) Execute(ctx context.Context, in ports.CommitInput) ([]ports.CommitOutcome, error) {
+func (r renamingSender) Send(ctx context.Context, target ports.RecoveryTarget, files []transfer.File) error {
 	r.rename()
-	return r.Committer.Execute(ctx, in)
+	return r.Sender.Send(ctx, target, files)
 }
 
 func TestRecoverVault_SkipsRevisionWithBadSignature(t *testing.T) {
@@ -156,8 +157,9 @@ func TestRecoverVault_SkipsRevisionWithBadSignature(t *testing.T) {
 	if err := other.Sync(t.Context(), target); err != nil {
 		t.Fatal(err)
 	}
-	forged := p.a.RestoreDeps()
-	forged.Revisions = cloud.NewRevisions(synctest.ForgedSignatures{Revisions: p.a.Cloud})
+	recovery := p.a.SyncDeps().Recovery
+	recovery.Revisions = cloud.NewRevisions(synctest.ForgedSignatures{Revisions: p.a.Cloud})
+	forged := p.a.RestoreDepsOver(recovery)
 
 	if err := usecase.NewRecoverVault(forged).Execute(t.Context(), source); err != nil {
 		t.Fatal(err)
@@ -189,7 +191,7 @@ func TestRecoverAccount_SendsTheCachedCatalogEntriesTheServerLost(t *testing.T) 
 	p.a.Connect(t, source)
 	p.restoreAndAnnounce(t, kept)
 
-	err := usecase.NewRecoverAccount(p.a.RestoreDeps()).Execute(t.Context())
+	err := p.a.SyncDeps().Recovery.NewRecoverAccount().Execute(t.Context())
 
 	if err != nil {
 		t.Fatal(err)
@@ -207,7 +209,7 @@ func TestRecoverAccount_RefusesAnAnnouncementNoKnownRootVouchesForAndSendsNothin
 	p.restoreAndAnnounce(t, kept)
 	p.a.ClearRoots()
 
-	err := usecase.NewRecoverAccount(p.a.RestoreDeps()).Execute(t.Context())
+	err := p.a.SyncDeps().Recovery.NewRecoverAccount().Execute(t.Context())
 
 	if !errors.Is(err, usecase.ErrEpochUntrusted) {
 		t.Errorf("Execute = %v, want ErrEpochUntrusted", err)
@@ -222,7 +224,7 @@ func TestRecoverAccount_SendsTheCatalogAgainToAServerThatLostTheAccountDataAndAn
 	p.a.Connect(t, source)
 	p.own.DeleteAccountData(t)
 
-	err := usecase.NewRecoverAccount(p.a.RestoreDeps()).Execute(t.Context())
+	err := p.a.SyncDeps().Recovery.NewRecoverAccount().Execute(t.Context())
 
 	if err != nil {
 		t.Fatal(err)
@@ -240,7 +242,7 @@ func TestRecoverAccount_StopsWhenTheLogOfTheServerDiffersFromTheCache(t *testing
 	other := synctest.NewSecondComputer(t, p.server, p.clock, target, p.words)
 	other.Connect(t, target)
 
-	err := usecase.NewRecoverAccount(p.a.RestoreDeps()).Execute(t.Context())
+	err := p.a.SyncDeps().Recovery.NewRecoverAccount().Execute(t.Context())
 
 	if !errors.Is(err, usecase.ErrDiverged) {
 		t.Errorf("Execute = %v, want ErrDiverged", err)
@@ -282,7 +284,7 @@ func TestRecoverVault_KeepsAChangeOfTheLinkMadeWhileItRuns(t *testing.T) {
 	}
 	p.restoreAndAnnounce(t, kept)
 	deps := p.a.RestoreDeps()
-	deps.Commit = renamingCommitter{Committer: deps.Commit, rename: func() {
+	deps.Send = renamingSender{Sender: deps.Send, rename: func() {
 		err := p.a.State.UpdateLink(t.Context(), source, func(link *vaultlink.Link) error {
 			link.CatalogName = "Renamed"
 			return nil
@@ -316,7 +318,7 @@ func TestRecoverAccount_DropsTheCachedCatalogOfAnotherIdentityAndSendsNothing(t 
 	}
 	p.own.DeleteAccountData(t)
 
-	err = usecase.NewRecoverAccount(p.a.RestoreDeps()).Execute(t.Context())
+	err = p.a.SyncDeps().Recovery.NewRecoverAccount().Execute(t.Context())
 
 	if !errors.Is(err, usecase.ErrForeignJournal) {
 		t.Errorf("Execute = %v, want ErrForeignJournal", err)
@@ -333,8 +335,9 @@ func TestRecoverVault_RefusesAnEpochIdThatTheSignedAnnouncementDoesNotName(t *te
 	p := newOwnFirst(t)
 	p.a.Connect(t, source)
 	p.own.CreateRestoreEpoch(t)
-	claimed := p.a.RestoreDeps()
-	claimed.Revisions = cloud.NewRevisions(synctest.EpochClaim{Revisions: p.a.Cloud, ID: bytes.Repeat([]byte{0xAB}, 16)})
+	recovery := p.a.SyncDeps().Recovery
+	recovery.Revisions = cloud.NewRevisions(synctest.EpochClaim{Revisions: p.a.Cloud, ID: bytes.Repeat([]byte{0xAB}, 16)})
+	claimed := p.a.RestoreDepsOver(recovery)
 
 	err := usecase.NewRecoverVault(claimed).Execute(t.Context(), source)
 

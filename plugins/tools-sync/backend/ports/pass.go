@@ -53,3 +53,12 @@ type PassFindings struct {
 	IsClashKnown bool
 	Failures     []vaultlink.UploadFailure
 }
+
+// RecoveryTarget is the vault a recovery sends files to again: its local id, the synced vault with its keys, its
+// shares, and the records of its files, which the sends keep in step with what the server committed.
+type RecoveryTarget struct {
+	VaultID domain.VaultID
+	Vault   transfer.Vault
+	Shares  []share.Root
+	Records *transfer.Table
+}
