@@ -162,7 +162,7 @@ func readIdentity(root, serviceDir string) (string, *fileInfo, error) {
 }
 
 func (d *DerivedStore) openRoot(target string) (*os.Root, string, error) {
-	if !pathscope.Within(d.root, target) {
+	if !pathscope.IsWithin(d.root, target) {
 		return nil, "", fmt.Errorf("%s: %w", target, vault.ErrOutside)
 	}
 	name, err := filepath.Rel(d.root, target)

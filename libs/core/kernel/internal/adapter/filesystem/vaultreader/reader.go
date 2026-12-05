@@ -383,7 +383,7 @@ func (s *VaultReader) isSkipped(path, name string) bool {
 }
 
 func (s *VaultReader) getRelativePath(absolute string) (path string, inside bool) {
-	if !pathscope.Within(s.root, absolute) {
+	if !pathscope.IsWithin(s.root, absolute) {
 		return "", false
 	}
 	rel, err := filepath.Rel(s.root, absolute)

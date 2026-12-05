@@ -160,7 +160,7 @@ func listSDKPackages(t *testing.T, workspace load.WorkspacePackages) (pkgs []*pa
 		t.Fatal(err)
 	}
 	for _, dir := range load.ListWorkspaceModules(t) {
-		if !pathscope.Within(root, dir) {
+		if !pathscope.IsWithin(root, dir) {
 			continue
 		}
 		modules++

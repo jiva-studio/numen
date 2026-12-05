@@ -22,7 +22,7 @@ import (
 )
 
 func getRelativeName(root, target string) (string, error) {
-	if !pathscope.Within(root, target) {
+	if !pathscope.IsWithin(root, target) {
 		return "", fmt.Errorf("%s: %w", target, vault.ErrOutside)
 	}
 	return filepath.Rel(root, target)

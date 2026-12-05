@@ -127,7 +127,7 @@ func (d disk) resolvePath(filePath string) (string, error) {
 	}
 	root := filepath.Clean(d.root)
 	target := filepath.Join(root, rel)
-	if !pathscope.Below(root, target) {
+	if !pathscope.IsBelow(root, target) {
 		return "", fs.ErrInvalid
 	}
 	return target, nil

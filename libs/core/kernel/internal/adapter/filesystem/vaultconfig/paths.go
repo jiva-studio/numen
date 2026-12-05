@@ -104,7 +104,7 @@ func resolveContainedPath(root, clean string) (target, resolved, landed string, 
 	if err != nil {
 		return "", "", "", err
 	}
-	if !pathscope.Within(root, resolved) {
+	if !pathscope.IsWithin(root, resolved) {
 		return "", "", "", fmt.Errorf("%s: %w", clean, vaultdomain.ErrOutside)
 	}
 	return target, resolved, getRootRelativeName(resolved, root), nil

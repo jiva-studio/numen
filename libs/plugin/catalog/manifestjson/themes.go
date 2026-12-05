@@ -26,7 +26,7 @@ func ReadThemeFile(dir, file string) (_ string, err error) {
 	if err != nil {
 		return "", err
 	}
-	if !pathscope.Within(root, resolved) {
+	if !pathscope.IsWithin(root, resolved) {
 		return "", fmt.Errorf("file %q leaves the plugin folder", file)
 	}
 	handle, err := os.Open(resolved)

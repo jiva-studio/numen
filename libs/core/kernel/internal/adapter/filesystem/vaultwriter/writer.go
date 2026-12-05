@@ -94,7 +94,7 @@ func movePath(ctx context.Context, w *VaultWriter, from, to string, hash *string
 	}
 	// A folder does not go inside itself: the destination is a place the folder
 	// itself holds.
-	if pathscope.Below(source, target) {
+	if pathscope.IsBelow(source, target) {
 		return fmt.Errorf("move %s to %s: %w", from, to, vault.ErrAlreadyExists)
 	}
 	root, arrives, err := w.openRoot(target)

@@ -45,7 +45,7 @@ func GetRequirementViolations(dir string, file *modfile.File, refuse func(dep st
 		target := replaced.New.Path
 		if replaced.New.Version == "" {
 			folder := filepath.ToSlash(filepath.Join(dir, target))
-			if pathscope.Climbs(folder) {
+			if pathscope.IsEscape(folder) {
 				found = append(found, "builds "+replaced.Old.Path+" from "+target+", outside the repository")
 				continue
 			}
