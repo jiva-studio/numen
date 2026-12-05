@@ -116,7 +116,7 @@ const CHECKED = { set: 'true', mixed: 'mixed', unset: 'false' } as const
 }
 
 .palette__item[data-here] {
-  background: var(--numen-bubble-bg);
+  background: color-mix(in srgb, var(--numen-bubble-bg) 88%, transparent);
 }
 
 .palette__item[data-disabled] {
