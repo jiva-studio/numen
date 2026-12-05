@@ -30,7 +30,6 @@ export function createInvitationView(options: InvitationViewOptions) {
     now,
     vaultName = '',
     refreshMs = REFRESH_MS,
-    timer = GLOBAL_TIMER,
   } = options
   const name = target.folder.split('/').at(-1) || vaultName
   const id = ref('')
@@ -41,7 +40,7 @@ export function createInvitationView(options: InvitationViewOptions) {
   const request = shallowRef<ShareRequest | undefined>(undefined)
   const people = shallowRef<readonly SharePerson[]>([])
   const error = ref('')
-  const poller = createPoller({ timer, delayMs: refreshMs, onFail: fail })
+  const poller = createPoller({ timer: options.timer ?? GLOBAL_TIMER, delayMs: refreshMs, onFail: fail })
 
   if (getCurrentScope() !== undefined) onScopeDispose(poller.stop)
 

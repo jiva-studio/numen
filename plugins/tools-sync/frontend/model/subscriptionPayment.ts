@@ -31,7 +31,6 @@ export function useSubscriptionPayment(
     openExternal,
     pollEveryMs = DEFAULT_POLL_EVERY_MS,
     pollLimitMs = DEFAULT_POLL_LIMIT_MS,
-    timer = GLOBAL_TIMER,
   } = options
   const { account, waiting, problem } = session
   const { readIfReachable } = session.actions
@@ -45,7 +44,7 @@ export function useSubscriptionPayment(
   }
 
   const poller = createPoller({
-    timer,
+    timer: options.timer ?? GLOBAL_TIMER,
     delayMs: pollEveryMs,
     onFail: reportProblem,
     limit: {

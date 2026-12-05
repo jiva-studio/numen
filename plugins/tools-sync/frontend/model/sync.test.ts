@@ -157,7 +157,7 @@ describe('createSyncState when the server does not answer', () => {
     let status = createStatus({ isReachable: false })
     const state = createSyncState(
       createClient(() => Promise.resolve(status)),
-      1000,
+      { pollEveryMs: 1000 },
     )
 
     state.start()
@@ -178,7 +178,7 @@ describe('createSyncState when the status cannot be read', () => {
       createClient(() =>
         isFailing ? Promise.reject(new Error('internal')) : Promise.resolve(createStatus()),
       ),
-      1000,
+      { pollEveryMs: 1000 },
     )
 
     state.start()
