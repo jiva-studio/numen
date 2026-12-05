@@ -61,12 +61,11 @@ type Session struct {
 	names          map[string]string
 	log            acp.Log
 	isUnreadWarned bool
-	ending         ending
+	end            programEnd
 }
 
-// openSession starts the program and opens a session with it. The program outlives ctx, which bounds
-// the opening alone; Close ends it.
 func openSession(ctx context.Context, launcher ports.Launcher, timer ports.Timer, start acp.Start) (*Session, error) {
+	// The program outlives ctx, which bounds the opening alone; Close ends it.
 	if len(start.Command) == 0 {
 		return nil, errors.New("no command starts the agent")
 	}
@@ -160,7 +159,7 @@ func (s *Session) Prompt(ctx context.Context, texts []string, handler acp.Handle
 // ctx has ended or not.
 func (s *Session) Close(ctx context.Context) error {
 	var err error
-	if s.canClose && s.id != "" && !s.ending.isStopped.Load() {
+	if s.canClose && s.id != "" && !s.end.isStopped.Load() {
 		closing, cancel := context.WithTimeout(context.WithoutCancel(ctx), closeLimit)
 		_, err = s.call(closing, methodClose, map[string]any{keySessionID: s.id}, nil)
 		cancel()
@@ -176,11 +175,11 @@ func (s *Session) Stop() error {
 
 func (s *Session) stop() error {
 	s.halt()
-	return s.ending.err
+	return s.end.err
 }
 
 func (s *Session) halt() {
-	s.ending.run(s.lifecycle.Close)
+	s.end.run(s.lifecycle.Close)
 }
 
 func getProgramName(path string) string {
