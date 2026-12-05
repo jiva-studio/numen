@@ -1,5 +1,4 @@
-// Package wire converts between the values of the core and the messages the windows exchange.
-package wire
+package convert
 
 import (
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"

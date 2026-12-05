@@ -12,6 +12,7 @@ import (
 
 	themedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/theme"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/convert"
 	themeusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/theme"
 )
 
@@ -57,7 +58,7 @@ func (s *Service) ListThemes(
 	return connect.NewResponse(&v1.ListThemesResponse{
 		Themes:               items,
 		AppliedTheme:         answer.Applied,
-		Mode:                 wire.ConvertModeToWire(answer.Appearance.Mode),
+		Mode:                 convert.ConvertModeToWire(answer.Appearance.Mode),
 		InterfaceScale:       answer.Appearance.InterfaceScale,
 		TextScale:            answer.Appearance.TextScale,
 		InterfaceScaleBounds: encodeBounds(answer.InterfaceScaleBounds),
@@ -98,7 +99,7 @@ func (s *Service) WriteAppearance(
 	}
 	selected := themedomain.Appearance{
 		ThemeName:      name,
-		Mode:           wire.ConvertModeFromWire(req.Msg.GetMode()),
+		Mode:           convert.ConvertModeFromWire(req.Msg.GetMode()),
 		InterfaceScale: req.Msg.GetInterfaceScale(),
 		TextScale:      req.Msg.GetTextScale(),
 	}

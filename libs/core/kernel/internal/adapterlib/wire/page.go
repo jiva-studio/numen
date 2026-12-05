@@ -14,6 +14,7 @@ import (
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/convert"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/appearance"
 )
 
@@ -90,7 +91,7 @@ func readAppearanceSettings(
 		return appearance.Settings{}, false
 	}
 	out := appearance.Settings{
-		Mode:           ConvertModeFromWire(current.Msg.GetMode()),
+		Mode:           convert.ConvertModeFromWire(current.Msg.GetMode()),
 		InterfaceScale: current.Msg.GetInterfaceScale(),
 		TextScale:      current.Msg.GetTextScale(),
 	}
