@@ -1,7 +1,7 @@
 import { ref, shallowRef, type Ref } from 'vue'
 import { getCurrentDate, runInBackground } from '@numen/ui'
 import type { VaultsClient } from '../api/vaults'
-import { getRow, getSyncPercent, type VaultRow } from './vaults'
+import { getRow, getSyncPercent, type VaultRow } from './vaultRow'
 
 const DEFAULT_POLL_EVERY_MS = 10_000
 
