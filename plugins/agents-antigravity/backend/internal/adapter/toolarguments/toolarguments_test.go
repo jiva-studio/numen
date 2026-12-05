@@ -1,6 +1,10 @@
-package toolcall
+package toolarguments_test
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/jiva-studio/numen/plugins/agents-antigravity/backend/internal/adapter/toolarguments"
+)
 
 func TestTheSubjectOfACallIsItsQueryElseItsPath(t *testing.T) {
 	for _, tc := range []struct{ arguments, about, path string }{
@@ -14,7 +18,7 @@ func TestTheSubjectOfACallIsItsQueryElseItsPath(t *testing.T) {
 		{`{"path":`, "", ""},
 		{``, "", ""},
 	} {
-		about, path := ReadSubject([]byte(tc.arguments))
+		about, path := toolarguments.Codec{}.ReadSubject([]byte(tc.arguments))
 		if about != tc.about || path != tc.path {
 			t.Errorf("ReadSubject(%s) = %q, %q, want %q, %q", tc.arguments, about, path, tc.about, tc.path)
 		}
