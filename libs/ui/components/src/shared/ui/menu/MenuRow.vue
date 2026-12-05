@@ -59,6 +59,7 @@ function focus(options?: FocusOptions): void {
     :aria-haspopup="item.children && item.children.length > 0 ? 'menu' : undefined"
     :aria-label="item.component ? item.text : undefined"
     tabindex="-1"
+    :class="{ 'menu__item--danger': item.isDanger }"
     :data-active="isActive ? '' : undefined"
     :disabled="item.isDisabled"
     @focus="$emit('focus')"
@@ -120,6 +121,10 @@ function focus(options?: FocusOptions): void {
 .menu__item[data-active]:not(:disabled) {
   outline: none;
   background: var(--numen-bubble-bg);
+}
+
+.menu__item--danger[data-active]:not(:disabled) {
+  color: var(--numen-alarm);
 }
 
 .menu__item:disabled {

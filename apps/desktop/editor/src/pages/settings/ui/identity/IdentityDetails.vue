@@ -43,6 +43,7 @@ const accountActions = computed<readonly CardActionItem[]>(() => [
     label: props.info.isRevoked ? words.deviceDeleteRevoked : words.identityDelete,
     icon: Trash2,
     isDisabled: props.isBusy,
+    isDanger: true,
   },
 ])
 const date = computed(() => {
