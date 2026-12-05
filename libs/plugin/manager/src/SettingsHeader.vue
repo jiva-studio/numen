@@ -2,7 +2,7 @@
 /**
  * The heading of a settings page: the path from Settings to the page, drawn as the title. Every
  * crumb before the last is a button that opens its level, the first one, Settings, being the way
- * back; the last crumb is the title of the page and no link. The actions of the page stand at the
+ * back; the last crumb is the title of the page and no link. The actions of the page are at the
  * right of the same line. It heads a SettingsPage.
  */
 import type { VNode } from 'vue'
