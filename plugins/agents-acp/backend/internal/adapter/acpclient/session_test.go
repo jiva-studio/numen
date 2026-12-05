@@ -1,4 +1,4 @@
-package acp
+package acpclient
 
 import (
 	"context"
@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock/clocktest"
+	"github.com/jiva-studio/numen/plugins/agents-acp/backend/acp"
+	"github.com/jiva-studio/numen/plugins/agents-acp/backend/ports"
 )
 
 type stubProcess struct {
@@ -80,20 +82,20 @@ func (p *stubProcess) closeCount() int {
 }
 
 type stubLauncher struct {
-	launchFn func(ctx context.Context, program string, command []string) (Process, error)
+	launchFn func(ctx context.Context, program string, command []string) (ports.Process, error)
 }
 
-func (l *stubLauncher) Launch(ctx context.Context, program string, command []string) (Process, error) {
+func (l *stubLauncher) Launch(ctx context.Context, program string, command []string) (ports.Process, error) {
 	return l.launchFn(ctx, program, command)
 }
 
 type stubHandler struct {
-	updates   []Update
+	updates   []acp.Update
 	updateErr error
 	allowed   map[string]bool
 }
 
-func (h *stubHandler) HandleUpdate(u Update) error {
+func (h *stubHandler) HandleUpdate(u acp.Update) error {
 	h.updates = append(h.updates, u)
 	return h.updateErr
 }
@@ -141,12 +143,12 @@ func TestSessionOpen(t *testing.T) {
 	t.Run("empty command returns error without launching", func(t *testing.T) {
 		launched := false
 		launcher := &stubLauncher{
-			launchFn: func(_ context.Context, _ string, _ []string) (Process, error) {
+			launchFn: func(_ context.Context, _ string, _ []string) (ports.Process, error) {
 				launched = true
 				return &stubProcess{}, nil
 			},
 		}
-		if _, err := Open(t.Context(), launcher, new(clocktest.Fake), Start{}); err == nil {
+		if _, err := openSession(t.Context(), launcher, new(clocktest.Fake), acp.Start{}); err == nil {
 			t.Fatal("expected error for empty command")
 		}
 		if launched {
@@ -160,9 +162,9 @@ func TestSessionOpen(t *testing.T) {
 			closeErr: errClose,
 		}
 		launcher := &stubLauncher{
-			launchFn: func(_ context.Context, _ string, _ []string) (Process, error) { return proc, nil },
+			launchFn: func(_ context.Context, _ string, _ []string) (ports.Process, error) { return proc, nil },
 		}
-		_, err := Open(t.Context(), launcher, new(clocktest.Fake), Start{Command: []string{"/bin/agent.bin"}})
+		_, err := openSession(t.Context(), launcher, new(clocktest.Fake), acp.Start{Command: []string{"/bin/agent.bin"}})
 		if err == nil || !errors.Is(err, errClose) || !strings.Contains(err.Error(), "init failed") {
 			t.Fatalf("got error %v, want init failed joined with errClose", err)
 		}
@@ -176,11 +178,11 @@ func TestSessionOpen(t *testing.T) {
 			recvFn: makeLineQueue(`{"jsonrpc":"2.0","id":1,"result":{"agentCapabilities":{"mcpCapabilities":{"http":false}}}}`),
 		}
 		launcher := &stubLauncher{
-			launchFn: func(_ context.Context, _ string, _ []string) (Process, error) { return proc, nil },
+			launchFn: func(_ context.Context, _ string, _ []string) (ports.Process, error) { return proc, nil },
 		}
-		_, err := Open(t.Context(), launcher, new(clocktest.Fake), Start{
+		_, err := openSession(t.Context(), launcher, new(clocktest.Fake), acp.Start{
 			Command: []string{"/bin/agent"},
-			Servers: []Server{{Name: ServerName, URL: "http://127.0.0.1:9999", Token: "tok"}},
+			Servers: []acp.Server{{Name: acp.ServerName, URL: "http://127.0.0.1:9999", Token: "tok"}},
 		})
 		if !errors.Is(err, errNoHTTPServers) {
 			t.Fatalf("got error %v, want wrapped %v", err, errNoHTTPServers)
@@ -199,9 +201,9 @@ func TestSessionOpen(t *testing.T) {
 			closeErr: errClose,
 		}
 		launcher := &stubLauncher{
-			launchFn: func(_ context.Context, _ string, _ []string) (Process, error) { return proc, nil },
+			launchFn: func(_ context.Context, _ string, _ []string) (ports.Process, error) { return proc, nil },
 		}
-		_, err := Open(t.Context(), launcher, new(clocktest.Fake), Start{Command: []string{"/bin/agent"}})
+		_, err := openSession(t.Context(), launcher, new(clocktest.Fake), acp.Start{Command: []string{"/bin/agent"}})
 		if err == nil || !errors.Is(err, errClose) || !strings.Contains(err.Error(), "create failed") {
 			t.Fatalf("got error %v, want create failed joined with errClose", err)
 		}
@@ -219,9 +221,9 @@ func TestSessionOpen(t *testing.T) {
 			),
 		}
 		launcher := &stubLauncher{
-			launchFn: func(_ context.Context, _ string, _ []string) (Process, error) { return proc, nil },
+			launchFn: func(_ context.Context, _ string, _ []string) (ports.Process, error) { return proc, nil },
 		}
-		sess, err := Open(t.Context(), launcher, new(clocktest.Fake), Start{Command: []string{"/bin/agent.sh"}})
+		sess, err := openSession(t.Context(), launcher, new(clocktest.Fake), acp.Start{Command: []string{"/bin/agent.sh"}})
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -252,12 +254,10 @@ func TestSetModelAndSetReasoning(t *testing.T) {
 			),
 		}
 		sess := &Session{
-			proc:    proc,
+			link: &wire{transport: proc}, lifecycle: proc, end: &endLatch{}, updates: newUpdates("agent", nil),
 			program: "agent",
 			id:      "s1",
-			models:  []Model{{ID: "m1", Name: "One"}, {ID: "m2", Name: "Two"}},
-			current: "m1",
-			names:   map[string]string{},
+			choice:  choice{models: []acp.Model{{ID: "m1", Name: "One"}, {ID: "m2", Name: "Two"}}, current: "m1"},
 		}
 
 		if err := sess.SetModel(t.Context(), ""); err != nil {
@@ -296,7 +296,7 @@ func TestSetModelAndSetReasoning(t *testing.T) {
 	})
 
 	t.Run("no models returns errNoModelChoice", func(t *testing.T) {
-		sess := &Session{proc: &stubProcess{}, program: "agent", id: "s1", names: map[string]string{}}
+		sess := newSessionOn(&stubProcess{}, "s1")
 		err := sess.SetModel(t.Context(), "m1")
 		if !errors.Is(err, errNoModelChoice) {
 			t.Fatalf("got error %v, want wrapped %v", err, errNoModelChoice)
@@ -311,13 +311,13 @@ func TestSetModelAndSetReasoning(t *testing.T) {
 			),
 		}
 		sess := &Session{
-			proc:           proc,
-			program:        "agent",
-			id:             "s1",
-			thoughtOption:  "thinking",
-			thoughtCurrent: "medium",
-			thoughtLevels:  []Level{{Name: "medium", Title: "Medium"}, {Name: "high", Title: "High"}},
-			names:          map[string]string{},
+			link: &wire{transport: proc}, lifecycle: proc, end: &endLatch{}, updates: newUpdates("agent", nil),
+			program: "agent",
+			id:      "s1",
+			choice: choice{
+				thoughtOption: "thinking", thoughtCurrent: "medium",
+				thoughtLevels: []acp.Level{{Name: "medium", Title: "Medium"}, {Name: "high", Title: "High"}},
+			},
 		}
 
 		if err := sess.SetReasoning(t.Context(), ""); err != nil {
@@ -362,7 +362,7 @@ func TestPromptCloseAndStop(t *testing.T) {
 		proc := &stubProcess{
 			recvFn: makeLineQueue(`{"jsonrpc":"2.0","id":1,"result":"not-an-object"}`),
 		}
-		sess := &Session{proc: proc, program: "agent", id: "s1", names: map[string]string{}}
+		sess := newSessionOn(proc, "s1")
 		_, err := sess.Prompt(t.Context(), []string{"hello"}, nil)
 		if err == nil || !strings.Contains(err.Error(), "read the end of the turn") {
 			t.Fatalf("got error %v, want decode error", err)
@@ -371,7 +371,7 @@ func TestPromptCloseAndStop(t *testing.T) {
 
 	t.Run("close skips session/close when id is empty", func(t *testing.T) {
 		proc := &stubProcess{}
-		sess := &Session{proc: proc, program: "agent", canClose: true, id: "", names: map[string]string{}}
+		sess := withClose(newSessionOn(proc, ""))
 		if err := sess.Close(t.Context()); err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -382,7 +382,7 @@ func TestPromptCloseAndStop(t *testing.T) {
 
 	t.Run("stop marks stopped and returns proc close error on repeat calls", func(t *testing.T) {
 		proc := &stubProcess{closeErr: errClose}
-		sess := &Session{proc: proc, program: "agent", canClose: true, id: "s1", names: map[string]string{}}
+		sess := withClose(newSessionOn(proc, "s1"))
 
 		if err := sess.Stop(); !errors.Is(err, errClose) {
 			t.Fatalf("first Stop = %v, want %v", err, errClose)
@@ -408,7 +408,7 @@ func TestRPCCallErrorsRequestsAndCancellation(t *testing.T) {
 
 	t.Run("send error is wrapped", func(t *testing.T) {
 		proc := &stubProcess{sendErr: errSend}
-		sess := &Session{proc: proc, program: "agent", id: "s1", names: map[string]string{}}
+		sess := newSessionOn(proc, "s1")
 		_, err := sess.call(t.Context(), methodPrompt, map[string]any{}, nil)
 		if !errors.Is(err, errSend) {
 			t.Fatalf("got error %v, want wrapped %v", err, errSend)
@@ -419,7 +419,7 @@ func TestRPCCallErrorsRequestsAndCancellation(t *testing.T) {
 		proc := &stubProcess{
 			recvFn: func() ([]byte, error) { return nil, errRecv },
 		}
-		sess := &Session{proc: proc, program: "agent", id: "s1", names: map[string]string{}}
+		sess := newSessionOn(proc, "s1")
 		_, err := sess.call(t.Context(), methodPrompt, map[string]any{}, nil)
 		if !errors.Is(err, errRecv) {
 			t.Fatalf("got error %v, want wrapped %v", err, errRecv)
@@ -428,8 +428,8 @@ func TestRPCCallErrorsRequestsAndCancellation(t *testing.T) {
 
 	t.Run("send marshaling error returns error without sending", func(t *testing.T) {
 		proc := &stubProcess{}
-		sess := &Session{proc: proc, program: "agent", id: "s1", names: map[string]string{}}
-		if err := sess.send(rpcRequest{Params: make(chan int)}); err == nil {
+		sess := newSessionOn(proc, "s1")
+		if err := sess.link.send(rpcRequest{Params: make(chan int)}); err == nil {
 			t.Fatal("expected marshal error")
 		}
 		if proc.sentCount() != 0 {
@@ -446,10 +446,10 @@ func TestRPCCallErrorsRequestsAndCancellation(t *testing.T) {
 				`{"jsonrpc":"2.0","id":1,"result":{"stopReason":"end_turn"}}`,
 			),
 		}
-		sess := &Session{proc: proc, program: "agent", id: "s1", names: map[string]string{}}
+		sess := newSessionOn(proc, "s1")
 		reason, err := sess.Prompt(t.Context(), []string{"hi"}, &stubHandler{})
-		if err != nil || reason != StopEndTurn {
-			t.Fatalf("Prompt = (%q, %v), want (%q, nil)", reason, err, StopEndTurn)
+		if err != nil || reason != acp.StopEndTurn {
+			t.Fatalf("Prompt = (%q, %v), want (%q, nil)", reason, err, acp.StopEndTurn)
 		}
 		if proc.sentCount() != 3 {
 			t.Fatalf("sentCount = %d, want 3 (prompt + 2 replies)", proc.sentCount())
@@ -472,7 +472,7 @@ func TestRPCCallErrorsRequestsAndCancellation(t *testing.T) {
 
 	t.Run("answerRequest send failure wraps error", func(t *testing.T) {
 		proc := &stubProcess{sendErr: errSend}
-		sess := &Session{proc: proc, program: "agent", id: "s1", names: map[string]string{}}
+		sess := newSessionOn(proc, "s1")
 		err := sess.answerRequest(rpcMessage{ID: json.RawMessage("1"), Method: "unknown/op"}, nil)
 		if !errors.Is(err, errSend) {
 			t.Fatalf("got error %v, want wrapped %v", err, errSend)
@@ -480,7 +480,7 @@ func TestRPCCallErrorsRequestsAndCancellation(t *testing.T) {
 	})
 
 	t.Run("handleMessage ignores non-empty method without id", func(t *testing.T) {
-		sess := &Session{proc: &stubProcess{}, program: "agent", id: "s1", names: map[string]string{}}
+		sess := newSessionOn(&stubProcess{}, "s1")
 		isFinal, result, err := sess.handleMessage(rpcMessage{Method: "other/event"}, "", "m", nil)
 		if isFinal || result != nil || err != nil {
 			t.Fatalf("handleMessage = (%v, %s, %v), want (false, nil, nil)", isFinal, result, err)
@@ -502,7 +502,7 @@ func TestRPCCallErrorsRequestsAndCancellation(t *testing.T) {
 			<-cancelSent
 			return []byte(`{"jsonrpc":"2.0","id":1,"result":{"stopReason":"canceled"}}`), nil
 		}
-		sess := &Session{proc: proc, timer: new(clocktest.Fake), program: "agent", id: "s1", names: map[string]string{}}
+		sess := &Session{end: &endLatch{}, updates: newUpdates("agent", nil), link: &wire{transport: proc}, lifecycle: proc, timer: new(clocktest.Fake), program: "agent", id: "s1"}
 		reason, err := sess.Prompt(ctx, []string{"hi"}, nil)
 		if err != nil || !reason.IsCanceled() {
 			t.Fatalf("Prompt = (%q, %v), want canceled reason", reason, err)
@@ -537,7 +537,7 @@ func TestRPCCallErrorsRequestsAndCancellation(t *testing.T) {
 			return nil, io.EOF
 		}
 		wrapProc := &hookCloseProcess{stubProcess: proc, onClose: func() { close(halted) }}
-		sess := &Session{proc: wrapProc, timer: timer, program: "agent", id: "s1", names: map[string]string{}}
+		sess := &Session{end: &endLatch{}, updates: newUpdates("agent", nil), link: &wire{transport: wrapProc}, lifecycle: wrapProc, timer: timer, program: "agent", id: "s1"}
 
 		_, err := sess.Prompt(ctx, []string{"hi"}, nil)
 		if !errors.Is(err, context.Canceled) {
@@ -564,7 +564,7 @@ func TestRPCCallErrorsRequestsAndCancellation(t *testing.T) {
 			return nil, io.EOF
 		}
 		wrapProc := &hookCloseProcess{stubProcess: proc, onClose: func() { close(halted) }}
-		sess := &Session{proc: wrapProc, program: "agent", id: "s1", names: map[string]string{}}
+		sess := &Session{end: &endLatch{}, updates: newUpdates("agent", nil), link: &wire{transport: wrapProc}, lifecycle: wrapProc, program: "agent", id: "s1"}
 
 		_, err := sess.Prompt(ctx, []string{"hi"}, nil)
 		if !errors.Is(err, context.Canceled) {
@@ -585,7 +585,7 @@ func TestRPCCallErrorsRequestsAndCancellation(t *testing.T) {
 			return nil, io.EOF
 		}
 		wrapProc := &hookCloseProcess{stubProcess: proc, onClose: func() { close(halted) }}
-		sess := &Session{proc: wrapProc, program: "agent", id: "s1", names: map[string]string{}}
+		sess := &Session{end: &endLatch{}, updates: newUpdates("agent", nil), link: &wire{transport: wrapProc}, lifecycle: wrapProc, program: "agent", id: "s1"}
 
 		_, err := sess.call(ctx, "initialize", map[string]any{}, nil)
 		if !errors.Is(err, context.Canceled) {
@@ -617,14 +617,14 @@ func TestReadErrorAndFailureMessage(t *testing.T) {
 	t.Run("getReadError prefers context error over EOF", func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
-		sess := &Session{proc: &stubProcess{stderr: "error: ignored"}, program: "agent"}
+		sess := newSessionOn(&stubProcess{stderr: "error: ignored"}, "")
 		if err := sess.getReadError(ctx, methodPrompt, io.EOF); !errors.Is(err, context.Canceled) {
 			t.Fatalf("got error %v, want context.Canceled", err)
 		}
 	})
 
 	t.Run("getReadError formats exit error on EOF", func(t *testing.T) {
-		sess := &Session{proc: &stubProcess{stderr: "warn\nERROR: bad config\ntail"}, program: "agent"}
+		sess := newSessionOn(&stubProcess{stderr: "warn\nERROR: bad config\ntail"}, "")
 		err := sess.getReadError(t.Context(), methodPrompt, io.EOF)
 		if err == nil || err.Error() != "bad config" {
 			t.Fatalf("got error %v, want bad config", err)
@@ -650,7 +650,7 @@ func TestReadErrorAndFailureMessage(t *testing.T) {
 
 func TestConfigOptionsReadModelsAndLevels(t *testing.T) {
 	sess := &Session{}
-	sess.readConfigOptions([]configOption{
+	sess.choice.readConfigOptions([]configOption{
 		{
 			ID:           "model",
 			Category:     "model",
@@ -693,4 +693,13 @@ func (s *startedTimer) StartTimer(d time.Duration) <-chan time.Time {
 	fired := s.Fake.StartTimer(d)
 	close(s.started)
 	return fired
+}
+
+func newSessionOn(proc *stubProcess, id string) *Session {
+	return &Session{link: &wire{transport: proc}, lifecycle: proc, program: "agent", id: id, updates: newUpdates("agent", nil), end: &endLatch{}}
+}
+
+func withClose(sess *Session) *Session {
+	sess.canClose = true
+	return sess
 }
