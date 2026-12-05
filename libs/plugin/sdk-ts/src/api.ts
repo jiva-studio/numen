@@ -17,6 +17,14 @@ export interface ApiError {
 /** The code of a failure that never reached the method: the network or the host answered. */
 export const UNAVAILABLE = 'unavailable'
 
+/** How often a method that answers `unavailable` is asked again before its failure is returned. */
+const MAX_BUSY_RETRIES = 3
+
+/** How long a call waits before it asks an unavailable method again. */
+const BUSY_RETRY_DELAY_MS = 1000
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
 interface ApiOptions {
   readonly origin?: string
   readonly fetch?: typeof fetch
@@ -27,7 +35,10 @@ interface ApiCallOptions {
 }
 
 export interface Api {
-  /** Calls a method and returns its response or its failure. */
+  /**
+   * Calls a method and returns its response or its failure. A method that answers `unavailable` is
+   * asked again up to three times, a second apart, before the failure is returned.
+   */
   call<Req, Res>(
     method: string,
     request: Req,
@@ -91,22 +102,40 @@ export const createApi = (service: string, options: ApiOptions = {}): Api => {
   const send = (url: string, init: RequestInit): Promise<Response> =>
     (options.fetch ?? fetch)(url, init)
 
+  const callOnce = async <Req, Res>(
+    method: string,
+    request: Req,
+    callOptions: ApiCallOptions,
+  ): Promise<Result<Res, ApiError>> => {
+    let response: Response
+    try {
+      response = await send(
+        getUrl(method),
+        createRequest(request, callOptions.signal, 'application/json'),
+      )
+    } catch (error) {
+      return asFailure({
+        code: UNAVAILABLE,
+        message: error instanceof Error ? error.message : String(error),
+      })
+    }
+    if (!response.ok) return asFailure(await readFailure(response))
+    return asValue((await response.json()) as Res)
+  }
+
   return {
     async call<Req, Res>(method: string, request: Req, callOptions: ApiCallOptions = {}) {
-      let response: Response
-      try {
-        response = await send(
-          getUrl(method),
-          createRequest(request, callOptions.signal, 'application/json'),
+      for (let attempt = 0; ; attempt++) {
+        const result = await callOnce<Req, Res>(method, request, callOptions)
+        if (
+          result.ok ||
+          result.error.code !== UNAVAILABLE ||
+          callOptions.signal?.aborted ||
+          attempt >= MAX_BUSY_RETRIES
         )
-      } catch (error) {
-        return asFailure({
-          code: UNAVAILABLE,
-          message: error instanceof Error ? error.message : String(error),
-        })
+          return result
+        await wait(BUSY_RETRY_DELAY_MS)
       }
-      if (!response.ok) return asFailure(await readFailure(response))
-      return asValue((await response.json()) as Res)
     },
 
     async *stream<Req, Res>(method: string, request: Req, callOptions: ApiCallOptions = {}) {
