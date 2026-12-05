@@ -17,9 +17,12 @@ func listPackageIssues(m manifest.Manifest, dir string) []string {
 	return issues
 }
 
-// ListShippedPaths lists the files and folders of a plugin folder a package of the plugin holds,
-// besides the stylesheets of its themes.
-func ListShippedPaths() []string { return []string{manifest.FileName, "bin", "dist"} }
+// ListShippedPaths lists the files and folders of a plugin folder a package of the plugin holds, besides
+// the stylesheets of its themes. The README.md and the screenshots are there because the About page of an
+// installed plugin shows them.
+func ListShippedPaths() []string {
+	return []string{manifest.FileName, "README.md", "screenshots", "bin", "dist"}
+}
 
 func listThemeFileIssues(themes []manifest.Theme, dir string) []string {
 	var issues []string

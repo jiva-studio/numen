@@ -708,7 +708,8 @@ jobs:
                 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/plugins/$name/bin/$name.exe" "$p/backend"
               fi
               cp "$p/manifest.json" "$RUNNER_TEMP/plugins/$name/"
-              for folder in dist themes; do
+              if [ -f "$p/README.md" ]; then cp "$p/README.md" "$RUNNER_TEMP/plugins/$name/"; fi
+              for folder in dist themes screenshots; do
                 if [ -d "$p/$folder" ]; then cp -r "$p/$folder" "$RUNNER_TEMP/plugins/$name/"; fi
               done
             fi
@@ -839,7 +840,8 @@ jobs:
                 rm "$RUNNER_TEMP/plugins/$name/bin/$name-arm64" "$RUNNER_TEMP/plugins/$name/bin/$name-amd64"
               fi
               cp "$p/manifest.json" "$RUNNER_TEMP/plugins/$name/"
-              for folder in dist themes; do
+              if [ -f "$p/README.md" ]; then cp "$p/README.md" "$RUNNER_TEMP/plugins/$name/"; fi
+              for folder in dist themes screenshots; do
                 if [ -d "$p/$folder" ]; then cp -r "$p/$folder" "$RUNNER_TEMP/plugins/$name/"; fi
               done
             fi
