@@ -11,10 +11,11 @@ import (
 	"encoding/binary"
 	"fmt"
 	"io"
-	"net/netip"
 	"net/url"
 	"slices"
 	"strings"
+
+	"github.com/jiva-studio/numen/libs/shared/netaddr"
 )
 
 const (
@@ -309,7 +310,5 @@ func isLinkScheme(origin *url.URL) bool {
 	if origin.Scheme == "https" {
 		return true
 	}
-	host := origin.Hostname()
-	ip, err := netip.ParseAddr(host)
-	return origin.Scheme == "http" && (host == "localhost" || (err == nil && ip.IsLoopback()))
+	return origin.Scheme == "http" && netaddr.IsLoopbackHost(origin.Hostname())
 }

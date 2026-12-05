@@ -25,7 +25,7 @@ func (Launcher) Launch(ctx context.Context, launch ports.Launch) (ports.Process,
 	cmd.Dir = launch.Dir
 	cmd.Env = launch.Env
 	cmd.Stdin = strings.NewReader(launch.Input)
-	Supervise(cmd)
+	Supervise(ctx, cmd)
 
 	out, err := cmd.StdoutPipe()
 	// gomutants:disable-next-line BRANCH_IF reason="cmd.StdoutPipe on a fresh command before Start fails only on OS descriptor exhaustion."

@@ -10,12 +10,6 @@ import (
 	machinedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
 )
 
-var (
-	kernel32                      = windows.NewLazySystemDLL("kernel32.dll")
-	procGlobalMemoryStatusEx      = kernel32.NewProc("GlobalMemoryStatusEx")
-	procGetLogicalProcessorInfoEx = kernel32.NewProc("GetLogicalProcessorInformationEx")
-)
-
 type memoryStatusEx struct {
 	Length               uint32
 	MemoryLoad           uint32
@@ -42,6 +36,7 @@ func readPlatformHardware() machinedomain.Specs {
 }
 
 func readWindowsMemory() (total, available int64, err error) {
+	procGlobalMemoryStatusEx := windows.NewLazySystemDLL("kernel32.dll").NewProc("GlobalMemoryStatusEx")
 	status := memoryStatusEx{Length: uint32(unsafe.Sizeof(memoryStatusEx{}))}
 	ret, _, callErr := procGlobalMemoryStatusEx.Call(uintptr(unsafe.Pointer(&status)))
 	if ret == 0 {
@@ -51,6 +46,7 @@ func readWindowsMemory() (total, available int64, err error) {
 }
 
 func readWindowsCores() ([]windowsCore, error) {
+	procGetLogicalProcessorInfoEx := windows.NewLazySystemDLL("kernel32.dll").NewProc("GetLogicalProcessorInformationEx")
 	var size uint32
 	// The first call reports the buffer size through ERROR_INSUFFICIENT_BUFFER.
 	_, _, sizeErr := procGetLogicalProcessorInfoEx.Call(uintptr(windowsRelationProcessorCore), 0, uintptr(unsafe.Pointer(&size)))

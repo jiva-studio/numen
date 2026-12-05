@@ -10,7 +10,7 @@ import (
 func TestSuperviseDetachesAndSetsCancelOnUnix(t *testing.T) {
 	cmd := exec.CommandContext(t.Context(), "true")
 	cmd.Cancel = nil
-	Supervise(cmd)
+	Supervise(t.Context(), cmd)
 	if cmd.SysProcAttr == nil || !cmd.SysProcAttr.Setpgid {
 		t.Fatalf("SysProcAttr = %+v, want Setpgid=true", cmd.SysProcAttr)
 	}

@@ -2,11 +2,14 @@
 
 package codexcli
 
-import "os/exec"
+import (
+	"context"
+	"os/exec"
+)
 
 func detach(*exec.Cmd) {}
 
-func kill(cmd *exec.Cmd) error {
+func kill(_ context.Context, cmd *exec.Cmd) error {
 	if cmd.Process == nil {
 		return nil
 	}

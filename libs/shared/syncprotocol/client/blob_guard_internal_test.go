@@ -147,8 +147,7 @@ func TestIsPublicAddress(t *testing.T) {
 		{"0.0.0.0", false, false},
 		{"100.64.0.1", false, false},
 	} {
-		ip := netip.MustParseAddr(tc.addr)
-		if got := isPublicAddress(ip, tc.isLocal); got != tc.want {
+		if got := isPublicAddress(tc.addr, tc.isLocal); got != tc.want {
 			t.Errorf("isPublicAddress(%s, %v) = %v, want %v", tc.addr, tc.isLocal, got, tc.want)
 		}
 	}

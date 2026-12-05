@@ -41,7 +41,8 @@ jobs:
   # gofmt, go vet, both golangci-lint configurations and govulncheck of every Go module but the
   # plugins, the migration rule and the protocol schema, once, on the cheapest machine: a rule about
   # the shape of the code answers the same on every machine. A part runs when its area changed, and
-  # after a failed part.
+  # after a failed part. Vet and the linters run a second time with GOOS=windows: a Linux run skips the
+  # files built only for Windows.
   lint:
     name: Go Lint
     if: inputs.core || inputs.desktop || inputs.mobile || inputs.sdk_go || inputs.shared_go || inputs.protocol
@@ -74,9 +75,11 @@ jobs:
               cd "$module"
               unformatted=$(gofmt -l .)
               if [ -n "$unformatted" ]; then echo "not gofmt-ed:"; echo "$unformatted"; exit 1; fi
-              go vet ./...
-              golangci-lint run --timeout 15m ./...
-              golangci-lint run --timeout 15m -c "$GITHUB_WORKSPACE/.golangci-structure.yml" ./...
+              for goos in linux windows; do
+                GOOS=$goos go vet ./...
+                GOOS=$goos golangci-lint run --timeout 15m ./...
+                GOOS=$goos golangci-lint run --timeout 15m -c "$GITHUB_WORKSPACE/.golangci-structure.yml" ./...
+              done
             )
             echo "::endgroup::"
           done
@@ -117,6 +120,7 @@ jobs:
           unformatted=$(cd libs/plugin/sdk-go && gofmt -l .)
           if [ -n "$unformatted" ]; then echo "not gofmt-ed:"; echo "$unformatted"; exit 1; fi
           make lib_plugin_sdk_go_lint
+          GOOS=windows make lib_plugin_sdk_go_lint
 
       # The Go libraries under libs/shared that plugins import, each a module of its own.
       - name: Lint the shared libraries
@@ -128,6 +132,7 @@ jobs:
           unformatted=$(cd libs/shared && gofmt -l .)
           if [ -n "$unformatted" ]; then echo "not gofmt-ed:"; echo "$unformatted"; exit 1; fi
           make lib_shared_go_lint
+          GOOS=windows make lib_shared_go_lint
 
       # The window links against the system's own browser, so vet and the linters need its headers.
       - if: ${{ !cancelled() && inputs.desktop }}
@@ -148,9 +153,11 @@ jobs:
             echo "::group::apps/desktop/$module"
             (
               cd "$module"
-              go vet ./...
-              golangci-lint run --timeout 15m ./...
-              golangci-lint run --timeout 15m -c "$GITHUB_WORKSPACE/.golangci-structure.yml" ./...
+              for goos in linux windows; do
+                GOOS=$goos go vet ./...
+                GOOS=$goos golangci-lint run --timeout 15m ./...
+                GOOS=$goos golangci-lint run --timeout 15m -c "$GITHUB_WORKSPACE/.golangci-structure.yml" ./...
+              done
             )
             echo "::endgroup::"
           done
