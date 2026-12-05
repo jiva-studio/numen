@@ -7,6 +7,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/finalpass"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/lifecycle"
 )
 
@@ -152,7 +153,7 @@ func TestSuspend_StopsAfterTheGraceWhenThePassDoesNotEnd(t *testing.T) {
 	w := synctest.NewPhoneWorld(t)
 	deps := w.Phone.GetLifecycleDeps(interval, &synctest.Stream{}, make(chan domain.VaultID))
 	pass := slowPass{started: make(chan struct{}, 1)}
-	deps.Pass = pass
+	deps.Pass, deps.FinalPass = pass, w.Phone.NewFinalPass(pass)
 	life := lifecycle.NewLifecycle(deps)
 	w.Phone.WriteNote(synctest.PhoneVault, "Shopping list.md", "bread")
 	w.Clock.Advance(time.Minute)
@@ -160,10 +161,10 @@ func TestSuspend_StopsAfterTheGraceWhenThePassDoesNotEnd(t *testing.T) {
 
 	go func() { ended <- life.Suspend(t.Context()) }()
 	<-pass.started
-	if waited := w.Clock.AwaitWait(t); waited != lifecycle.Grace {
-		t.Fatalf("Suspend waits %v for the pass, want %v", waited, lifecycle.Grace)
+	if waited := w.Clock.AwaitWait(t); waited != finalpass.Grace {
+		t.Fatalf("Suspend waits %v for the pass, want %v", waited, finalpass.Grace)
 	}
-	w.Clock.Advance(lifecycle.Grace)
+	w.Clock.Advance(finalpass.Grace)
 
 	if err := <-ended; err != nil {
 		t.Errorf("Suspend returned %v after the grace, want it to stop without an error", err)

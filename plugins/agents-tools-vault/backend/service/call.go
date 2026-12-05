@@ -16,11 +16,10 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-tools-vault/backend/usecase/vaults"
 )
 
-// call holds what one tool call reads of the vault it names, and the installation's vaults that the
-// vault tools list and open.
+// call holds the vault one tool call names, the calls on its text versions and search index, and the
+// installation's vaults that the vault tools list and open.
 type call struct {
 	current  domain.VaultID
-	vault    Vault
 	texts    Library
 	list     ports.VaultList
 	getVault func(domain.VaultID) Vault
@@ -32,7 +31,7 @@ func (t *Tools) open(ctx context.Context) (*call, error) {
 		return nil, errNoVault
 	}
 	current := domain.VaultID(id)
-	c := &call{current: current, vault: t.getVault(current), texts: Library{Versions: nil, Texts: nil, Search: nil, Queries: nil}, list: t.list, getVault: t.getVault}
+	c := &call{current: current, texts: Library{Versions: nil, Texts: nil, Search: nil, Queries: nil}, list: t.list, getVault: t.getVault}
 	if t.getLibrary != nil {
 		c.texts = t.getLibrary(current)
 	}
@@ -40,27 +39,33 @@ func (t *Tools) open(ctx context.Context) (*call, error) {
 }
 
 func (c *call) createNotes() *notes.UseCase {
-	return notes.New(c.vault.Files, c.vault.Writer, c.vault.Index, notepath.NewResolver(c.vault.Notes, c.vault.Files))
+	vault := c.getVault(c.current)
+	return notes.New(vault.Files, vault.Writer, vault.Index, notepath.NewResolver(vault.Notes, vault.Files))
 }
 
 func (c *call) createFinder() *notes.Finder {
-	return notes.NewFinder(c.vault.Files, c.vault.Notes)
+	vault := c.getVault(c.current)
+	return notes.NewFinder(vault.Files, vault.Notes)
 }
 
 func (c *call) createFiles() *files.UseCase {
-	return files.New(c.vault.Files, c.vault.Writer, c.vault.Index)
+	vault := c.getVault(c.current)
+	return files.New(vault.Files, vault.Writer, vault.Index)
 }
 
 func (c *call) createLinks() *links.UseCase {
-	return links.New(c.vault.Links, c.vault.Editor, notepath.NewResolver(c.vault.Notes, c.vault.Files))
+	vault := c.getVault(c.current)
+	return links.New(vault.Links, vault.Editor, notepath.NewResolver(vault.Notes, vault.Files))
 }
 
 func (c *call) createArrange() *arrange.UseCase {
-	return arrange.New(c.vault.Arranger, c.vault.Problems)
+	vault := c.getVault(c.current)
+	return arrange.New(vault.Arranger, vault.Problems)
 }
 
 func (c *call) createLibrary() *library.UseCase {
-	return library.New(c.vault.Files, c.vault.Notes, c.texts.Versions, c.texts.Texts, c.texts.Search)
+	vault := c.getVault(c.current)
+	return library.New(vault.Files, vault.Notes, c.texts.Versions, c.texts.Texts, c.texts.Search)
 }
 
 func (c *call) createVaults() *vaults.UseCase {

@@ -12,10 +12,10 @@ import (
 	"github.com/jiva-studio/numen/plugins/readers-epub/backend/usecase/texts"
 )
 
-// vaultFiles reads the files of a vault through its file client, and its name through its vault client.
+// vaultFiles reads the files of a vault through the reader of its file client, and its name through the selector of its vault client.
 type vaultFiles struct {
-	*host.FileClient
-	*host.VaultClient
+	host.FileReader
+	host.VaultSelector
 }
 
 // Host is the clients of the host the plugin works through.
