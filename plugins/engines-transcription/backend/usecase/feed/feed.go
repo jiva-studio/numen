@@ -140,7 +140,8 @@ func (v *vaultRecordings) load(ctx context.Context, vault Vault, from changes.So
 
 // update is one Execute over one vault.
 type update struct {
-	follower   *Follower
+	runs       Runs
+	report     func(what string, err error)
 	id         domain.VaultID
 	vault      Vault
 	recordings *vaultRecordings
