@@ -22,7 +22,7 @@ type Calls struct {
 	clock        machineport.Clock
 	queues       *queues
 	notices      ReportSetAside
-	cooldown     *Cooldowns
+	cooldown     cooldownBook
 	handleAnswer func(connectionID string)
 }
 

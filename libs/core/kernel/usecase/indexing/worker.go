@@ -77,7 +77,7 @@ type Worker struct {
 	debounce     time.Duration
 	createTimer  func(time.Duration) <-chan time.Time
 	wakes        atomic.Pointer[channelWakes]
-	skips        *skipSet
+	skips        *vaultreading.Skips
 }
 
 func NewWorker(cfg Config) *Worker {
@@ -89,7 +89,7 @@ func NewWorker(cfg Config) *Worker {
 		events:       cfg.Events,
 		debounce:     cfg.Quiet,
 		createTimer:  cfg.CreateTimer,
-		skips:        newSkipSet(),
+		skips:        vaultreading.NewSkips(),
 	}
 	worker.wakes.Store(newChannelWakes())
 	return worker

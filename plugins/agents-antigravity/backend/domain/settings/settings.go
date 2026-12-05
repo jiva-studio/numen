@@ -10,9 +10,7 @@ import (
 
 // Values are the settings in force; the zero value holds none.
 type Values struct {
-	// ExecutablePath is the program the person set, or empty.
 	ExecutablePath string
-	// RequestTimeout is how long a request of a connection may take, or zero when the setting holds no valid value.
 	RequestTimeout time.Duration
 }
 

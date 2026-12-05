@@ -12,7 +12,6 @@ const requestTimeoutSetting = "requestTimeout"
 
 // Values are the settings in force; the zero value holds none.
 type Values struct {
-	// RequestTimeout is how long a request of a connection may take, or zero when the setting holds no valid value.
 	RequestTimeout time.Duration
 }
 

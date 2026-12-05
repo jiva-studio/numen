@@ -57,3 +57,10 @@ func (r *Retries) Forget(vault domain.VaultID, fileID []byte) {
 	defer r.mu.Unlock()
 	delete(r.held, retryKey{vault: vault, file: string(fileID)})
 }
+
+// Waits is what the applier asks of the retries of the files the host refused.
+type Waits interface {
+	IsWaiting(vault domain.VaultID, fileID, rev []byte, now time.Time) bool
+	Fail(vault domain.VaultID, fileID, rev []byte, now time.Time)
+	Forget(vault domain.VaultID, fileID []byte)
+}

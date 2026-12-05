@@ -28,7 +28,6 @@ type queryCache struct {
 	tail     *cacheEntry
 }
 
-// newQueryCache creates an LRU cache with the capacity given.
 func newQueryCache(capacity int) *queryCache {
 	if capacity <= 0 {
 		capacity = defaultQueryCapacity

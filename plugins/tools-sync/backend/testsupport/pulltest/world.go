@@ -60,7 +60,7 @@ type World struct {
 	Records  *transfer.Table
 	Progress *restore.Progress
 	Report   *report.Report
-	Retries  *apply.Retries
+	Retries  apply.Waits
 	Verifier *verify.Verifier
 	Detector *rollback.Detector
 	Removals *removal.Queue

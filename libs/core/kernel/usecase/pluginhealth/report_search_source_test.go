@@ -5,11 +5,12 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/healthlist"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/pluginhealth"
 )
 
 func TestAFailedReadOfTheSearchSourceIsTheSearchItemUntilAReadSucceeds(t *testing.T) {
-	items := pluginhealth.NewList()
+	items := healthlist.New()
 	report := pluginhealth.NewReportSearchSource(items)
 
 	report.Execute(atlasID, errors.New("choose a connection in the settings of Atlas"))

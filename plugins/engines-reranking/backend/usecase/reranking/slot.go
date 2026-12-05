@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"sync"
+
+	"github.com/jiva-studio/numen/plugins/engines-reranking/backend/ports"
 )
 
 // errSlotClosed is the error of Acquire after Close.
@@ -43,7 +45,6 @@ type modelSlot[M closer] struct {
 	stop     context.CancelFunc
 }
 
-// newModelSlot returns an empty slot that passes the error of closing a model to report.
 func newModelSlot[M closer](report func(what string, err error)) *modelSlot[M] {
 	return &modelSlot[M]{report: report, mu: sync.Mutex{}, loaded: nil, loading: nil, isClosed: false, stop: nil}
 }
@@ -136,4 +137,10 @@ func (s *modelSlot[M]) Close() error {
 	}
 	loaded.calls.Wait()
 	return loaded.model.Close()
+}
+
+// scorerSlot is the model the reranker keeps loaded.
+type scorerSlot interface {
+	Acquire(ctx context.Context, key string, open func(ctx context.Context) (ports.Scorer, error)) (ports.Scorer, func(), error)
+	Close() error
 }

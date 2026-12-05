@@ -86,3 +86,10 @@ func (c *Cooldowns) Claim(id string, revision int, reason connection.FailureReas
 	c.claimed[one] = true
 	return true
 }
+
+// cooldownBook is what the calls ask of the connections set aside.
+type cooldownBook interface {
+	Get(id string, revision int, now time.Time) (connection.FailureReason, bool)
+	Start(id string, revision int, reason connection.FailureReason, retryAfter time.Duration, now time.Time)
+	Claim(id string, revision int, reason connection.FailureReason) bool
+}

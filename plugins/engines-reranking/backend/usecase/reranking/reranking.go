@@ -24,7 +24,7 @@ type Reranker struct {
 	source ports.ProfileSource
 	report func(what string, err error)
 	open   ports.OpenScorer
-	models *modelSlot[ports.Scorer]
+	models scorerSlot
 }
 
 // New returns a Reranking that reads profiles from source, opens models with open and reports what fails to

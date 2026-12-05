@@ -1,4 +1,6 @@
-package transcribe
+// Package runs keeps the transcriptions under way: the recording each run holds, the runs the plugin
+// started on its own, the transcript each run writes, and the end of every run on Close.
+package runs
 
 import (
 	"context"
@@ -11,9 +13,9 @@ import (
 // while it is still its own, because a later run of the same recording may have set a new one.
 type mark struct{ isSet bool }
 
-// registry holds the claims of the runs under way. A claim is held from Claim until Release, and the run
+// Registry holds the claims of the runs under way. A claim is held from Claim until Release, and the run
 // counts as under way for Close until EndRun.
-type registry struct {
+type Registry struct {
 	closing   chan struct{}
 	closeOnce sync.Once
 	wg        sync.WaitGroup
@@ -25,16 +27,16 @@ type registry struct {
 	background map[string]*mark
 }
 
-// newRegistry returns a registry with no run under way.
-func newRegistry() *registry {
-	return &registry{
+// NewRegistry returns a registry with no run under way.
+func NewRegistry() *Registry {
+	return &Registry{
 		closing: make(chan struct{}), closeOnce: sync.Once{}, wg: sync.WaitGroup{},
 		mu: sync.Mutex{}, isClosed: false, running: map[string]bool{}, contents: map[string]chan struct{}{}, background: map[string]*mark{},
 	}
 }
 
 // Close refuses every later claim, cancels the contexts of CancelOnClose and waits for every claimed run to end.
-func (r *registry) Close() {
+func (r *Registry) Close() {
 	r.mu.Lock()
 	r.isClosed = true
 	r.mu.Unlock()
@@ -45,12 +47,12 @@ func (r *registry) Close() {
 }
 
 // Wait waits until every claimed run has ended.
-func (r *registry) Wait() {
+func (r *Registry) Wait() {
 	r.wg.Wait()
 }
 
 // CancelOnClose derives from ctx a context that Close also cancels.
-func (r *registry) CancelOnClose(ctx context.Context) (context.Context, context.CancelFunc) {
+func (r *Registry) CancelOnClose(ctx context.Context) (context.Context, context.CancelFunc) {
 	runCtx, cancel := context.WithCancel(ctx)
 	go func() {
 		select {
@@ -65,7 +67,7 @@ func (r *registry) CancelOnClose(ctx context.Context) (context.Context, context.
 
 // Claim claims the recording of the vault for one run and returns its key, or false when a run holds it
 // or the registry is closed. A claimed run ends with EndRun.
-func (r *registry) Claim(vault domain.VaultID, path string) (string, bool) {
+func (r *Registry) Claim(vault domain.VaultID, path string) (string, bool) {
 	key := getRunKey(vault, path)
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -78,26 +80,26 @@ func (r *registry) Claim(vault domain.VaultID, path string) (string, bool) {
 }
 
 // Release lets another run claim the recording of the key.
-func (r *registry) Release(key string) {
+func (r *Registry) Release(key string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	delete(r.running, key)
 }
 
 // EndRun ends a run that Claim started, for Close to stop waiting for it.
-func (r *registry) EndRun() {
+func (r *Registry) EndRun() {
 	r.wg.Done()
 }
 
 // IsRunning reports whether a run holds the recording of the vault.
-func (r *registry) IsRunning(vault domain.VaultID, path string) bool {
+func (r *Registry) IsRunning(vault domain.VaultID, path string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.running[getRunKey(vault, path)]
 }
 
 // IsClosed reports whether Close was called.
-func (r *registry) IsClosed() bool {
+func (r *Registry) IsClosed() bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.isClosed
@@ -105,7 +107,7 @@ func (r *registry) IsClosed() bool {
 
 // LockContent waits until no other run writes the transcript of the key in the vault and returns the
 // function that unlocks it. notifyWaiting is called each time the lock is found held.
-func (r *registry) LockContent(ctx context.Context, vault domain.VaultID, key string, notifyWaiting func()) (func(), error) {
+func (r *Registry) LockContent(ctx context.Context, vault domain.VaultID, key string, notifyWaiting func()) (func(), error) {
 	id := string(vault) + "\x00" + key
 	for {
 		r.mu.Lock()
@@ -133,7 +135,7 @@ func (r *registry) LockContent(ctx context.Context, vault domain.VaultID, key st
 
 // MarkBackground marks the task as work the plugin started on its own, or clears the mark of a person's
 // request, and returns the function that clears the mark it set.
-func (r *registry) MarkBackground(taskID string, isBackground bool) func() {
+func (r *Registry) MarkBackground(taskID string, isBackground bool) func() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if !isBackground {
@@ -152,7 +154,7 @@ func (r *registry) MarkBackground(taskID string, isBackground bool) func() {
 }
 
 // IsBackground reports whether the task is work the plugin started on its own.
-func (r *registry) IsBackground(taskID string) bool {
+func (r *Registry) IsBackground(taskID string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return r.background[taskID] != nil

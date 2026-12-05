@@ -1,4 +1,4 @@
-package pluginhealth
+package healthlist
 
 import (
 	"context"
@@ -24,8 +24,8 @@ type itemID struct {
 	key      string
 }
 
-// NewList returns an empty list.
-func NewList() *List { return &List{items: map[itemID]plugin.HealthItem{}} }
+// New returns an empty list.
+func New() *List { return &List{items: map[itemID]plugin.HealthItem{}} }
 
 // Set puts the item in the list, or replaces the one of the plugin under its key. Items are listed in
 // the order they were first set.

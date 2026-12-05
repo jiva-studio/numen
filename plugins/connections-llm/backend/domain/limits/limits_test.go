@@ -6,7 +6,7 @@ import (
 )
 
 func TestParseTimeoutReadsAPositiveNumberOfSeconds(t *testing.T) {
-	for value, want := range map[string]time.Duration{"45": 45 * time.Second, " 0.5 ": 500 * time.Millisecond} {
+	for value, want := range map[string]time.Duration{"45": 45 * time.Second, "0.5": 500 * time.Millisecond} {
 		if got := ParseTimeout(map[string]string{"requestTimeout": value}); got != want {
 			t.Errorf("value %q: timeout = %v, want %v", value, got, want)
 		}

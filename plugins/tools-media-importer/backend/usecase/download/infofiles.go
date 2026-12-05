@@ -21,7 +21,6 @@ type infoFiles struct {
 	saved map[string]savedInfo
 }
 
-// newInfoFiles returns an empty set of info files.
 func newInfoFiles() *infoFiles {
 	return &infoFiles{mu: sync.Mutex{}, saved: map[string]savedInfo{}}
 }
