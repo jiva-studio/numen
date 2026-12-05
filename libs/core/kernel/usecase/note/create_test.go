@@ -165,7 +165,7 @@ func TestCreate_ReportsNoteBeforeVaultNamesAvailable(t *testing.T) {
 	}
 }
 
-func TestTheIdentifierOfANewNoteComesFromTheEntropyItIsGiven(t *testing.T) {
+func TestANewNoteIsIdentifiedFromTheEntropyItIsGiven(t *testing.T) {
 	t.Parallel()
 	ids := make([]string, 2)
 	for i := range ids {
