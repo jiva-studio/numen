@@ -52,8 +52,8 @@ type Notes interface {
 }
 
 // Config is what the use cases that run a vault's cards are built against. Day is where one day of
-// review gives way to the next. SchedulesFormat and CountsFormat are the formats of the logs and the caches.
-// Cards reads the decks and the card models, and NewCardIDAssigner makes what gives card ids to the cards of a vault over the index update the use cases pass it. Entropy fills the identifiers
+// review gives way to the next. Cards reads the decks and the card models, and NewCardIDAssigner makes
+// what gives card ids to the cards of a vault over the index update the use cases pass it. Entropy fills the identifiers
 // of the runs and the answers, Runs keeps the run open on each vault, and Cores is how many workers parse decks and
 // project curves.
 type Config struct {
@@ -65,8 +65,6 @@ type Config struct {
 	Logs              ports.LogStores
 	Schedules         ports.ScheduleStore
 	DayCounts         ports.ScheduleStore
-	SchedulesFormat   ports.SchedulesFormat
-	CountsFormat      ports.CountsFormat
 	Report            func(what string, err error)
 	Day               review.Day
 	Now               ports.Clock
@@ -77,9 +75,9 @@ type Config struct {
 }
 
 // NewUseCases builds the use cases that run a vault's cards against this installation, with the
-// presets newPresets makes for the day of review. They share one list of review cards, so a deck,
+// format of the logs and the caches and the presets newPresets makes for the day of review. They share one list of review cards, so a deck,
 // a card model or a preset the use cases write is forgotten before the index is updated for it.
-func NewUseCases[P any](cfg Config, newPresets NewPresets[P]) (ReviewUseCases, ScheduleUseCases[P], CountUseCases) {
+func NewUseCases[P any](cfg Config, format ports.ReviewFormat, newPresets NewPresets[P]) (ReviewUseCases, ScheduleUseCases[P], CountUseCases) {
 	reviewCards := flashcards.NewListReviewCards(cfg.Readers, cfg.Notes, cfg.Cards)
 	reviewCards.Cores = cfg.Cores
 	updateIndex := func(ctx context.Context, v domain.Vault, paths []string) error {
@@ -99,14 +97,14 @@ func NewUseCases[P any](cfg Config, newPresets NewPresets[P]) (ReviewUseCases, S
 		defaultScheduler = cfg.Scheduler.CreateScheduler(review.NewDefaultPreset().Retention)
 		createScheduler = cfg.Scheduler.CreateScheduler
 	}
-	schedules := flashcards.NewSchedules(cfg.Logs, cfg.SchedulesFormat, defaultScheduler, cfg.Day, reviewCards, deckPresets)
+	schedules := flashcards.NewSchedules(cfg.Logs, format, defaultScheduler, cfg.Day, reviewCards, deckPresets)
 	schedules.Cache = cfg.Schedules
 	schedules.Report = cfg.Report
 	if createScheduler != nil {
 		schedules.GetScheduler = createScheduler
 	}
 
-	counted := flashcards.NewCountReviews(cfg.Logs, cfg.CountsFormat, schedules, cfg.Day, cfg.Now)
+	counted := flashcards.NewCountReviews(cfg.Logs, format, schedules, cfg.Day, cfg.Now)
 	counted.Cache = cfg.DayCounts
 	counted.Report = cfg.Report
 
@@ -116,7 +114,7 @@ func NewUseCases[P any](cfg Config, newPresets NewPresets[P]) (ReviewUseCases, S
 		curves.GetScheduler = createScheduler
 	}
 
-	log := &flashcards.Log{Stores: cfg.Logs, Entropy: cfg.Entropy, Format: cfg.SchedulesFormat}
+	log := &flashcards.Log{Stores: cfg.Logs, Entropy: cfg.Entropy, Format: format}
 	session := flashcards.NewSession(assigning, reviewCards, schedules, deckPresets, cfg.Day, cfg.Now)
 	return ReviewUseCases{
 			ReviewCards:   reviewCards,

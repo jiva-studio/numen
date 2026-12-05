@@ -54,7 +54,7 @@ func New(cfg Config) *Backend {
 		vaultSession: &vaultSession{getHostVault: cfg.GetVault, notes: hostPorts.Notes}, ports: hostPorts,
 		now: cfg.Now, entropy: clock.Entropy{}, cfg: cfg, runs: flashcards.NewRunRegistry(), flash: nil,
 	}
-	b.flash = assembly.NewCurrent(b.getFlashConfig(), b.newPresets)
+	b.flash = assembly.NewCurrent(b.getFlashConfig(), reviewjson.Codec{}, b.newPresets)
 	return b
 }
 
@@ -67,9 +67,7 @@ func (b *Backend) getFlashConfig() assembly.Config {
 	return assembly.Config{
 		Readers: c.Readers, Notes: b.ports.Notes, Cards: cards.NewRead(c.Readers, c.Links), NewCardIDAssigner: c.NewCardIDAssigner,
 		Index: b.updateIndex, Logs: b.ports.Logs, Schedules: b.ports.GetScheduleStore("schedules"), DayCounts: b.ports.GetScheduleStore("days"),
-		SchedulesFormat: reviewjson.Codec{}, CountsFormat: reviewjson.Codec{},
-		Report: hostclient.ReportError, Day: review.Day{Starts: 0, In: nil}, Now: b.now, Entropy: b.entropy, Runs: b.runs, Cores: b.cfg.Cores,
-		Scheduler: b.cfg.Scheduler,
+		Report: hostclient.ReportError, Day: review.Day{Starts: 0, In: nil}, Now: b.now, Entropy: b.entropy, Runs: b.runs, Cores: b.cfg.Cores, Scheduler: b.cfg.Scheduler,
 	}
 }
 

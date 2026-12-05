@@ -171,6 +171,13 @@ type SchedulesFormat interface {
 	EncodeSchedules(cache review.SchedulesCache) ([]byte, error)
 }
 
+// ReviewFormat is the formats the review use cases read and write: the log of answers and the caches of
+// the schedules and of the counted days.
+type ReviewFormat interface {
+	SchedulesFormat
+	CountsFormat
+}
+
 // ScheduleAlgorithm is the algorithm that schedules a card at the retention a preset requests.
 type ScheduleAlgorithm interface {
 	GetName() string
