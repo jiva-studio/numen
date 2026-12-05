@@ -1264,6 +1264,30 @@ describe('pluginView helpers and stylesheet adoption', () => {
     }
   })
 
+  it('leaves the code editor rules a saved search drew into the window out of a pane', () => {
+    const windowStyle = document.createElement('style')
+    windowStyle.textContent = '.host { color: blue; }'
+    const editorStyle = document.createElement('style')
+    editorStyle.textContent = '.\u037c1 .cm-scroller { font-family: monospace; }'
+    document.head.append(editorStyle, windowStyle)
+    try {
+      const pane = attachPluginRoot(document.createElement('div'))
+      const sheets = [
+        ...(pane?.adoptedStyleSheets ?? []),
+        ...[...(pane?.querySelectorAll('style') ?? [])].map((style) => style.sheet),
+      ]
+
+      expect(
+        sheets.flatMap((sheet) =>
+          [...(sheet?.cssRules ?? [])].map((rule) => (rule as CSSStyleRule).selectorText),
+        ),
+      ).toEqual(['.host'])
+    } finally {
+      editorStyle.remove()
+      windowStyle.remove()
+    }
+  })
+
   it('renders wrapper, pane content, adopted styles, and fallback VNodes', async () => {
     const fallback = renderFallback('my.plugin', new Error('crash detail'))
     expect(fallback.props?.class).toBe('plugin-error-fallback p-4 text-red-500')

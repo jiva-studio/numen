@@ -44,6 +44,27 @@ function copyHostSheet(sheet: CSSStyleSheet): CSSStyleSheet | undefined {
   return copy
 }
 
+/**
+ * CodeMirror prefixes every class it generates with U+037C and writes the rules of an editor drawn
+ * in the window into the window's head. An editor in a pane adds the same rules to its own shadow
+ * root, so a copy of the window's set, adopted after them, would override the theme of that editor.
+ */
+const CODE_EDITOR_CLASS_PREFIX = '.\u037c'
+
+function isCodeEditorSheet(sheet: CSSStyleSheet): boolean {
+  let hasEditorRule = false
+  try {
+    for (const rule of sheet.cssRules) {
+      if (!(rule instanceof CSSStyleRule)) continue
+      if (!rule.selectorText.includes(CODE_EDITOR_CLASS_PREFIX)) return false
+      hasEditorRule = true
+    }
+  } catch {
+    return false
+  }
+  return hasEditorRule
+}
+
 function copyHostSheets(): CSSStyleSheet[] | undefined {
   const copies: CSSStyleSheet[] = []
   for (const sheet of [...document.styleSheets]) {
@@ -51,6 +72,7 @@ function copyHostSheets(): CSSStyleSheet[] | undefined {
     const owner = sheet.ownerNode
     if (owner instanceof Element && owner.hasAttribute('data-plugin-id')) continue
     if (owner instanceof Element && !owner.closest('head')) continue
+    if (isCodeEditorSheet(sheet)) continue
     const copy = copyHostSheet(sheet)
     if (!copy) return undefined
     copies.push(copy)
@@ -70,6 +92,7 @@ export function adoptHostStyles(shadowRoot: ShadowRoot): void {
     'head style:not([data-plugin-id]), head link[rel="stylesheet"]:not([data-plugin-id])',
   )
   for (const node of hostStyles) {
+    if (node instanceof HTMLStyleElement && node.sheet && isCodeEditorSheet(node.sheet)) continue
     shadowRoot.appendChild(node.cloneNode(true))
   }
 }
