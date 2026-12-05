@@ -76,18 +76,18 @@ const isFlipped = (list: readonly Frame[], at: number, name: string): boolean =>
   return false
 }
 
-/**
- * How far a row may move between two frames. A frame that took longer than two ticks of the display
- * lets a shifting row cover most of its transition at once, so there the limit is the height of the
- * row, one place; a row that moves further than that has jumped whatever the frame took.
- */
 const getJumpLimit = (prev: Frame, now: Frame): number =>
   now.at - prev.at > SLOW_FRAME ? Math.max(JUMP_OF_TOP, now.height) : JUMP_OF_TOP
 
 const isFading = (now: Frame): boolean =>
   now.classes.has(LIFTED) && LIFT_FADES.some((property) => now.fades.has(property))
 
-/** Every frame where a row jumps, fades a property while lifted, is replaced, or has a state class flipped on and straight off. */
+/**
+ * Every frame where a row jumps, fades a property while lifted, is replaced, or has a state class
+ * flipped on and straight off.
+ * A frame that took longer than two ticks of the display lets a shifting row cover most of its
+ * transition at once, so there a row may move by its own height and no further.
+ */
 export function findDiscontinuities(frames: Map<string, Frame[]>): string[] {
   const found: string[] = []
   frames.forEach((list, label) => {
