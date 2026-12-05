@@ -51,7 +51,6 @@ func (b *buildRecord) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// readManifest decodes the release manifest from JSON.
 func readManifest(data []byte) (release.Manifest, error) {
 	var record manifestRecord
 	if err := json.Unmarshal(data, &record); err != nil {
