@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { effectScope, onScopeDispose } from 'vue'
 import { getPanes } from '@numen/workbench'
+import { ReportedError } from '@numen/result'
 import type { AnyTabKind } from '../lib/kinds'
 import { createTestTabs, NO_TAB_KIND_PLUGINS } from '@/testing/tabs'
 
@@ -256,7 +257,7 @@ describe('a saved tab whose kind fails to open it', () => {
       ...pagedKind(),
       open: (targetPath: string, id: string) => {
         onScopeDispose(() => disposedOnFail.push(id))
-        if (targetPath === 'dir/bad.bin') throw new Error('cannot read bad.bin')
+        if (targetPath === 'dir/bad.bin') throw new ReportedError('cannot read bad.bin')
         if (targetPath === '') throw 'string failure'
         return { targetPath, page: 1 }
       },

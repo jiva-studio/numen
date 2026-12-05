@@ -2,8 +2,8 @@
  * How a plugin's note tab reads its note and shows the failures of its writes.
  */
 import type { Ref } from 'vue'
+import { formatErrorMessage } from '@numen/result'
 import type { NoteReader, NoteWriter } from './noteHost'
-const getErrorMessage = (err: unknown): string => (err instanceof Error ? err.message : String(err))
 
 /**
  * A write error is shown until a newer write succeeds, and the failure of a write
@@ -29,7 +29,7 @@ export const createNoteWriter = (
       (err) => {
         if (turn !== writes) return
         hasWriteError = true
-        errorMessage.value = getErrorMessage(err)
+        errorMessage.value = formatErrorMessage(err)
       },
     )
   }
@@ -62,7 +62,7 @@ const finishRead = (targetPath: string, result: NoteRead, state: NoteReadState):
 
 const failRead = (err: unknown, state: NoteReadState): void => {
   state.isLoading.value = false
-  state.errorMessage.value = getErrorMessage(err)
+  state.errorMessage.value = formatErrorMessage(err)
 }
 
 /** The body the first read gives, unless the tab was edited while it was in flight. */

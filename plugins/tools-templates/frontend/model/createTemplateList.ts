@@ -1,4 +1,4 @@
-import { isNotePath, type CommandItem, type VaultEntry } from '@numen/plugin-sdk'
+import { formatErrorMessage, isNotePath, type CommandItem, type VaultEntry } from '@numen/plugin-sdk'
 import { createTemplateItems, type FoundTemplate } from '../lib/groupTemplates'
 import { canHold, findGroup, type Mask } from '../lib/masks'
 
@@ -10,7 +10,7 @@ export interface TemplateFiles {
 /** A folder of the vault that could not be listed. */
 export class TemplateListError extends Error {
   constructor(folder: string, cause: unknown) {
-    const reason = cause instanceof Error ? cause.message : String(cause)
+    const reason = formatErrorMessage(cause)
     super(`cannot list the folder "${folder}": ${reason}`, { cause })
     this.name = 'TemplateListError'
   }

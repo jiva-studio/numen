@@ -4,7 +4,7 @@
  * in a notice and saves the query of the note. It never asks for a run.
  */
 import { computed, readonly, ref, shallowRef, type Ref } from 'vue'
-import type { TextRange } from '@numen/plugin-sdk'
+import { formatErrorMessage, type TextRange } from '@numen/plugin-sdk'
 import { WORDS as words } from '../../words'
 import type { SavedSearchService } from '../api/service'
 import type { GetResultsResponse, Problem, SearchFunction } from '../api/types'
@@ -68,9 +68,6 @@ export interface SavedSearchTab {
   dispose(): void
 }
 
-const getMessage = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error)
-
 const getFailureKey = (answer: GetResultsResponse): string =>
   answer.failedAt === '' ? '' : `${answer.failedAt}\n${answer.failure}`
 
@@ -121,7 +118,7 @@ function createFunctionCatalog(
       (error: unknown) => {
         functionsRead = null
         if (life.signal.aborted) return
-        catalogFailure = getMessage(error)
+        catalogFailure = formatErrorMessage(error)
         failure.value = catalogFailure
       },
     )
@@ -152,7 +149,7 @@ function createResultsFeed(options: ResultsFeedOptions) {
         if (!call.signal.aborted) onAnswer(answer)
       },
       (error: unknown) => {
-        if (!call.signal.aborted) onFailure(getMessage(error))
+        if (!call.signal.aborted) onFailure(formatErrorMessage(error))
       },
     )
   }
@@ -163,7 +160,7 @@ function createResultsFeed(options: ResultsFeedOptions) {
         read().catch(() => undefined)
       }
     } catch (error) {
-      if (!call.signal.aborted) onFailure(getMessage(error))
+      if (!call.signal.aborted) onFailure(formatErrorMessage(error))
     } finally {
       if (watching === call) watching = null
     }
@@ -287,7 +284,7 @@ export function createSavedSearchTab(notePath: string, deps: SavedSearchTabDeps)
         await resultsFeed.read()
       }
     } catch (error) {
-      if (!life.signal.aborted) failure.value = getMessage(error)
+      if (!life.signal.aborted) failure.value = formatErrorMessage(error)
     }
   }
 
