@@ -140,17 +140,12 @@ const thisDevice = computed<DeviceInfo>(() => ({
 
 <style scoped>
 .identity-details__fingerprint {
-  flex: 0 1 auto;
-  min-inline-size: 8rem;
+  flex: none;
   color: var(--numen-ink);
 }
 
 .identity-details__fingerprint--device {
   color: var(--numen-hushed);
-}
-
-.identity-details__fact.identity-details__fact {
-  grid-template-columns: minmax(min-content, 1fr) minmax(8rem, max-content);
 }
 
 .identity-details__fact :deep(.settings__name) {

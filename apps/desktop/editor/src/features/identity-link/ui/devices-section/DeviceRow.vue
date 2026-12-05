@@ -90,8 +90,7 @@ function onChoose(): void {
 
 <style scoped>
 .device-row__fingerprint {
-  flex: 0 1 auto;
-  min-inline-size: 8rem;
+  flex: none;
   color: var(--numen-hushed);
 }
 </style>
