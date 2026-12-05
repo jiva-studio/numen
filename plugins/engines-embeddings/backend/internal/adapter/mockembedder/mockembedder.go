@@ -32,30 +32,27 @@ const mockShare = 0.9
 // model. A word listed in getConcept counts as its concept, so a text is near a
 // question that names the concept by another word.
 type Embedder struct {
-	LogPath string
+	LogPath  string
+	HoldFile string
 }
 
-// MockHoldWord is the word that makes a mock call run until its context ends.
+// HoldWord is the word that makes a mock call run until its context ends.
 // End-to-end tests write it into a note to hold a vector pass open.
-const MockHoldWord = "numenmockhold"
-
-// holdFileVariable names a file that holds every call of the mock while the file exists.
-// End-to-end tests create it to keep a vector pass open, and remove it to let the pass end.
-const holdFileVariable = "NUMEN_TEST_MOCK_EMBED_HOLD_FILE"
+const HoldWord = "numenmockhold"
 
 // holdPollInterval is how often a held call looks for the hold file again.
 const holdPollInterval = 50 * time.Millisecond
 
 // Embed returns one unit vector per text. A batch with a text that contains
-// MockHoldWord returns only when ctx ends, with its error. While the file named by the
-// variable NUMEN_TEST_MOCK_EMBED_HOLD_FILE exists, a batch waits for the file to go or for ctx to end.
+// HoldWord returns only when ctx ends, with its error. While the file HoldFile names
+// exists, a batch waits for the file to go or for ctx to end.
 func (m Embedder) Embed(ctx context.Context, texts []string) ([][]float32, error) {
 	m.record(texts)
 	if slices.ContainsFunc(texts, isHeld) {
 		<-ctx.Done()
 		return nil, ctx.Err()
 	}
-	if err := waitForHoldFile(ctx, os.Getenv(holdFileVariable)); err != nil {
+	if err := waitForHoldFile(ctx, m.HoldFile); err != nil {
 		return nil, err
 	}
 	out := make([][]float32, len(texts))
@@ -82,10 +79,10 @@ func waitForHoldFile(ctx context.Context, path string) error {
 }
 
 func stripMockPrefix(text string) string {
-	if rest, ok := strings.CutPrefix(text, model.MockQueryPrefix); ok {
+	if rest, ok := strings.CutPrefix(text, QueryPrefix); ok {
 		return rest
 	}
-	return strings.TrimPrefix(text, model.MockDocumentPrefix)
+	return strings.TrimPrefix(text, DocumentPrefix)
 }
 
 func (m Embedder) record(texts []string) {
@@ -112,7 +109,7 @@ func appendLine(path string, texts []string) (err error) {
 }
 
 func isHeld(text string) bool {
-	return strings.Contains(strings.ToLower(text), MockHoldWord)
+	return strings.Contains(strings.ToLower(text), HoldWord)
 }
 
 // Concurrency is how many batches the mock runs in parallel.
@@ -134,15 +131,15 @@ func embedMock(text string) []float32 {
 	// gomutants:disable-next-line STATEMENT_REMOVE reason="sorting terms fixes float addition order across map iterations"
 	slices.Sort(terms)
 
-	v := make([]float32, model.MockSharedDimensions+model.MockWordDimensions)
+	v := make([]float32, SharedDimensions+WordDimensions)
 	var squares float64
 	for _, term := range terms {
 		n := counts[term]
-		addTerm(v[model.MockSharedDimensions:], term, float64(n))
+		addTerm(v[SharedDimensions:], term, float64(n))
 		squares += float64(n * n)
 	}
-	shared := float32(mockShare * math.Sqrt(squares) / math.Sqrt(model.MockSharedDimensions))
-	for i := range model.MockSharedDimensions {
+	shared := float32(mockShare * math.Sqrt(squares) / math.Sqrt(SharedDimensions))
+	for i := range SharedDimensions {
 		v[i] = shared
 	}
 	return model.Normalize(v)

@@ -39,7 +39,7 @@ func (a *App) HandleEvent(ctx context.Context, event string) error {
 }
 
 // Mount registers the handlers and the agent tool transcript_create on s over the host the process
-// was started for. The model is the mock one where NUMEN_TEST_MOCK_ML is "true". The transcriptions and
+// was started for. The transcriptions and
 // the model end with s.
 func (a *App) Mount(s *server.Server) error {
 	endpoint, err := hostcall.ReadEnv()
@@ -47,13 +47,13 @@ func (a *App) Mount(s *server.Server) error {
 		return err
 	}
 	env := process.Process{}
-	a.auto, err = mount(s, hostclient.Open(endpoint), env.GetConfig(), env.IsMockML())
+	a.auto, err = mount(s, hostclient.Open(endpoint), env.GetConfig())
 	return err
 }
 
-func mount(s *server.Server, hosted hostclient.Host, cfg settings.Config, isMock bool) (*feed.Automatic, error) {
+func mount(s *server.Server, hosted hostclient.Host, cfg settings.Config) (*feed.Automatic, error) {
 	env := process.Process{}
-	holder := model.NewHolder(cfg, newOpener(engine.NewRuntime(), isMock, hosted.FetchDependency, modelprocess.NewModelSessions(s, env.ReportError)), env)
+	holder := model.NewHolder(cfg, chooseOpener(newOpener(engine.NewRuntime(), hosted.FetchDependency, modelprocess.NewModelSessions(s, env.ReportError))), env)
 	report := env.ReportError
 	transcriber := transcribe.NewTranscriber(hostclient.NewFiles(hosted.GetVault), hosted.Store, hosted.GetTexts, hosted.Queue, holder.GetRecognizer, report)
 	requests := transcribe.NewRequests(transcriber, func(id domain.VaultID) transcribe.Vault { return hosted.GetVault(id) }, hosted.GetTexts)

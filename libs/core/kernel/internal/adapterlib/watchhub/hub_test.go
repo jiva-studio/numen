@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/rjeczalik/notify"
+
+	"github.com/jiva-studio/numen/libs/shared/pathscope"
 )
 
 // event is one change the fake system reports.
@@ -53,7 +55,7 @@ func (f *fakeSystem) Watch(target string, c chan<- notify.EventInfo, _ ...notify
 	}
 	for _, other := range f.watched {
 		otherBase, _ := getBase(other)
-		if !f.isNestingAllowed && isWithin(base, otherBase) || isWithin(otherBase, base) {
+		if !f.isNestingAllowed && pathscope.IsWithin(otherBase, base) || pathscope.IsWithin(base, otherBase) {
 			f.t.Errorf("%s is placed while %s is watched", target, other)
 		}
 	}
@@ -85,7 +87,7 @@ func (f *fakeSystem) emit(path string) {
 	defer f.mu.Unlock()
 	for c, target := range f.watched {
 		base, isRecursive := getBase(target)
-		if (isRecursive && isWithin(path, base)) || path == base || filepath.Dir(path) == base {
+		if (isRecursive && pathscope.IsWithin(base, path)) || path == base || filepath.Dir(path) == base {
 			c <- event{path: path}
 		}
 	}

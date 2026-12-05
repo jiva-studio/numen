@@ -6,9 +6,9 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
+	"github.com/jiva-studio/numen/libs/shared/pathscope"
 )
 
 // ReadThemeFile returns the stylesheet of a theme declared by the plugin in dir. The file is
@@ -26,9 +26,7 @@ func ReadThemeFile(dir, file string) (_ string, err error) {
 	if err != nil {
 		return "", err
 	}
-	relative, err := filepath.Rel(root, resolved)
-	// gomutants:disable-next-line EXPRESSION_REMOVE,INVERT_LOGICAL reason="filepath.Rel between two absolute paths from EvalSymlinks does not fail"
-	if err != nil || relative == ".." || strings.HasPrefix(relative, ".."+string(filepath.Separator)) {
+	if !pathscope.IsWithin(root, resolved) {
 		return "", fmt.Errorf("file %q leaves the plugin folder", file)
 	}
 	handle, err := os.Open(resolved)

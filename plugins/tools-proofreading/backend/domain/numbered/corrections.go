@@ -8,7 +8,7 @@ import (
 
 // ApplyCorrections puts the corrected lines in the place of the segments they cover. A line that
 // joins a run makes one segment that takes the selector of the whole run.
-func ApplyCorrections(parts []domain.TextSegment, corrections []Line) []domain.TextSegment {
+func ApplyCorrections(codec SelectorCodec, parts []domain.TextSegment, corrections []Line) []domain.TextSegment {
 	byLine := make(map[int]Line, len(corrections))
 	for _, line := range corrections {
 		byLine[line.Number] = line
@@ -28,7 +28,7 @@ func ApplyCorrections(parts []domain.TextSegment, corrections []Line) []domain.T
 			Selector: first.Selector,
 		}
 		if last > i {
-			part.Selector = joinSelectors(parts[i : last+1])
+			part.Selector = joinSelectors(codec, parts[i:last+1])
 		}
 		out = append(out, part)
 		i = last
@@ -44,14 +44,14 @@ func getTrailingSpace(text string) string {
 	return text[len(strings.TrimRight(text, " \t\r\n")):]
 }
 
-func joinSelectors(run []domain.TextSegment) domain.Selector {
-	first, err := ReadSelector(run[0].Selector)
+func joinSelectors(codec SelectorCodec, run []domain.TextSegment) domain.Selector {
+	first, err := codec.Read(run[0].Selector)
 	if err != nil {
 		return run[0].Selector
 	}
 	joined := Selector{T: nil, Page: first.Page, CFI: first.CFI, Boxes: nil}
 	for _, one := range run {
-		selector, err := ReadSelector(one.Selector)
+		selector, err := codec.Read(one.Selector)
 		if err != nil {
 			continue
 		}
@@ -65,7 +65,7 @@ func joinSelectors(run []domain.TextSegment) domain.Selector {
 			joined.Boxes = append(joined.Boxes, selector.Boxes...)
 		}
 	}
-	encoded, err := joined.Encode()
+	encoded, err := codec.Write(joined)
 	if err != nil {
 		return run[0].Selector
 	}

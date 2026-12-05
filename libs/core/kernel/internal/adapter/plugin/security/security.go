@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	"github.com/jiva-studio/numen/libs/shared/pathscope"
 )
 
 var (
@@ -52,12 +53,7 @@ func (v VaultPathValidator) ValidatePath(vaultRoot, targetPath string) (string, 
 		return "", fmt.Errorf("resolve target path: %w", err)
 	}
 
-	rel, err := filepath.Rel(cleanVault, cleanTarget)
-	if err != nil {
-		return "", plugin.ErrPathTraversal
-	}
-
-	if rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+	if !pathscope.IsWithin(cleanVault, cleanTarget) {
 		return "", plugin.ErrPathTraversal
 	}
 
@@ -76,7 +72,7 @@ func (v VaultPathValidator) ValidatePath(vaultRoot, targetPath string) (string, 
 func checkVaultSymlinks(realVault, cleanTarget string) error {
 	realTarget, err := filepath.EvalSymlinks(cleanTarget)
 	if err == nil {
-		return checkPathInside(realVault, realTarget)
+		return checkInside(realVault, realTarget)
 	}
 
 	checkPath, err := resolveSymlinkTarget(cleanTarget)
@@ -89,20 +85,11 @@ func checkVaultSymlinks(realVault, cleanTarget string) error {
 		return plugin.ErrPathTraversal
 	}
 
-	return checkParentInside(realVault, realParent)
+	return checkInside(realVault, realParent)
 }
 
-func checkPathInside(realVault, target string) error {
-	relReal, errRel := filepath.Rel(realVault, target)
-	if errRel != nil || relReal == ".." || strings.HasPrefix(relReal, ".."+string(filepath.Separator)) {
-		return plugin.ErrPathTraversal
-	}
-	return nil
-}
-
-func checkParentInside(realVault, parent string) error {
-	relReal, errRel := filepath.Rel(realVault, parent)
-	if errRel != nil || (relReal != "." && (relReal == ".." || strings.HasPrefix(relReal, ".."+string(filepath.Separator)))) {
+func checkInside(root, target string) error {
+	if !pathscope.IsWithin(root, target) {
 		return plugin.ErrPathTraversal
 	}
 	return nil
@@ -149,15 +136,8 @@ func IsSystemTempDir(path string) bool {
 	}
 
 	for _, tempDir := range getSystemTempDirs() {
-		relClean, errClean := filepath.Rel(tempDir, clean)
-		if errClean == nil && relClean != ".." && !strings.HasPrefix(relClean, ".."+string(filepath.Separator)) {
+		if pathscope.IsWithin(tempDir, clean) || (eval != "" && pathscope.IsWithin(tempDir, eval)) {
 			return true
-		}
-		if eval != "" {
-			relEval, errEval := filepath.Rel(tempDir, eval)
-			if errEval == nil && relEval != ".." && !strings.HasPrefix(relEval, ".."+string(filepath.Separator)) {
-				return true
-			}
 		}
 	}
 	return false
@@ -212,8 +192,7 @@ func ValidateExecutablePath(pluginDir, entrypoint string) (string, error) {
 		return "", fmt.Errorf("resolve binary path: %w", err)
 	}
 
-	rel, err := filepath.Rel(cleanDir, cleanBin)
-	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+	if !pathscope.IsWithin(cleanDir, cleanBin) {
 		return "", errEntrypointEscape
 	}
 
@@ -235,8 +214,7 @@ func validateExecutableSymlink(realDir, cleanBin string) (string, error) {
 		if IsSystemTempDir(realBin) {
 			return "", ErrProhibitedTempDir
 		}
-		relReal, errRel := filepath.Rel(realDir, realBin)
-		if errRel != nil || relReal == ".." || strings.HasPrefix(relReal, ".."+string(filepath.Separator)) {
+		if !pathscope.IsWithin(realDir, realBin) {
 			return "", errEntrypointEscape
 		}
 		return realBin, nil
@@ -265,8 +243,7 @@ func validateBrokenExecutableSymlink(realDir, cleanBin string, evalErr error) (s
 	if IsSystemTempDir(cleanTarget) {
 		return "", ErrProhibitedTempDir
 	}
-	relTarget, errRel := filepath.Rel(realDir, cleanTarget)
-	if errRel != nil || relTarget == ".." || strings.HasPrefix(relTarget, ".."+string(filepath.Separator)) {
+	if !pathscope.IsWithin(realDir, cleanTarget) {
 		return "", errEntrypointEscape
 	}
 	return "", fmt.Errorf("resolve entrypoint symlink: %w", evalErr)

@@ -17,6 +17,10 @@ const catalogManifest = load.NumenRoot + "libs/plugin/catalog/manifest"
 // import as it imports the manifest; it never imports the core either.
 const catalogWhen = load.NumenRoot + "libs/plugin/catalog/when"
 
+// pathscopeLibrary is the test of whether a path stays inside its root, which a domain package of the core may
+// import; it imports nothing of this repository.
+const pathscopeLibrary = load.NumenRoot + "libs/shared/pathscope"
+
 func isStandardLibrary(path string) bool {
 	first, _, _ := strings.Cut(path, "/")
 	return !strings.Contains(first, ".")
@@ -24,12 +28,12 @@ func isStandardLibrary(path string) bool {
 
 func getDomainImportRefusal(to string) string {
 	switch {
-	case isStandardLibrary(to), to == notesDomain, to == catalogManifest, to == catalogWhen, strings.HasPrefix(to, load.Module+"domain/"):
+	case isStandardLibrary(to), to == notesDomain, to == catalogManifest, to == catalogWhen, to == pathscopeLibrary, strings.HasPrefix(to, load.Module+"domain/"):
 		return ""
 	case strings.HasPrefix(to, load.Module):
 		return "a domain package names no layer of the core other than the domain"
 	}
-	return "a domain package imports the standard library, the notes domain, the manifest and the condition language of the plugin catalog and the domain packages, and no third-party code"
+	return "a domain package imports the standard library, the notes domain, the manifest and the condition language of the plugin catalog, pathscope and the domain packages, and no third-party code"
 }
 
 func getCoreImportRefusal(to string) string {

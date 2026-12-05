@@ -15,6 +15,7 @@ require (
 	github.com/antlr4-go/antlr/v4 v4.13.1 // indirect
 	github.com/jiva-studio/numen/libs/shared/atomicfile v0.0.0 // indirect
 	github.com/jiva-studio/numen/libs/shared/note v0.0.0 // indirect
+	github.com/jiva-studio/numen/libs/shared/pathscope v0.0.0
 	github.com/jiva-studio/numen/libs/shared/protocol v0.0.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.4 // indirect
 	golang.org/x/exp v0.0.0-20240823005443-9b4947da3948 // indirect
@@ -28,6 +29,7 @@ require (
 replace (
 	github.com/jiva-studio/numen/libs/plugin/catalog => ../../../../libs/plugin/catalog
 	github.com/jiva-studio/numen/libs/shared/note => ../../../../libs/shared/note
+	github.com/jiva-studio/numen/libs/shared/pathscope => ../../../../libs/shared/pathscope
 	github.com/jiva-studio/numen/libs/shared/protocol => ../../../../libs/shared/protocol
 )
 

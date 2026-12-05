@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 	"github.com/jiva-studio/numen/plugins/tools-proofreading/backend/domain/numbered"
 	"github.com/jiva-studio/numen/plugins/tools-proofreading/backend/domain/settings"
+	selectorcodec "github.com/jiva-studio/numen/plugins/tools-proofreading/backend/internal/adapter/selector"
 )
 
 const (
@@ -57,7 +58,7 @@ func newScene(t *testing.T) *scene {
 		Store:    func(id domain.VaultID) host.StoreWriter { return s.store.With(id) },
 		GetTexts: func(id domain.VaultID) Texts { return s.texts.With(id) },
 		Queue:    s.queue,
-	}, GetProofreadKinds(), s.model.ask, func() settings.Config { return s.config })
+	}, GetProofreadKinds(), selectorcodec.Codec{}, s.model.ask, func() settings.Config { return s.config })
 	return s
 }
 

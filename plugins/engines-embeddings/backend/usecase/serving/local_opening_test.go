@@ -7,12 +7,11 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/model"
-	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/environment"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/mockembedder"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/ports"
 )
 
-func TestTheModelOpensWithTheResolvedProfileAndTheMockWithItsOwn(t *testing.T) {
+func TestTheModelOpensWithTheResolvedProfile(t *testing.T) {
 	var gotInfo model.ModelInfo
 	m := newTestModel(t, func(_ context.Context, info model.ModelInfo, _ model.LocalModel) (ports.Embedder, error) {
 		gotInfo = info
@@ -30,18 +29,6 @@ func TestTheModelOpensWithTheResolvedProfileAndTheMockWithItsOwn(t *testing.T) {
 		t.Fatalf("concurrency = %d, want 6", got)
 	}
 
-	mock := newTestModel(t, func(_ context.Context, info model.ModelInfo, _ model.LocalModel) (ports.Embedder, error) {
-		gotInfo = info
-		return stubEmbedder{concurrency: 4}, nil
-	})
-	mock.isMock = true
-	getCatalog(t, mock).info = model.ModelInfo{Name: "unused-local"}
-	if _, err := mock.getEmbedder(t.Context()); err != nil {
-		t.Fatalf("mock getEmbedder: %v", err)
-	}
-	if gotInfo.Name != model.GetMockModel().Name {
-		t.Fatalf("mock opened %q, want %q", gotInfo.Name, model.GetMockModel().Name)
-	}
 }
 
 func TestAFailedOpeningLoadsNoModel(t *testing.T) {
@@ -99,15 +86,7 @@ func TestASupersededOpeningClosesItsModelAndTheCallGetsTheNextOne(t *testing.T) 
 	}
 }
 
-func TestAMockModelOpeningEndsWithItsContextAndALocalModelReportsTheCloseOfItsModel(t *testing.T) {
-	t.Setenv("NUMEN_TEST_MOCK_OPEN_HOLD_MS", "60000")
-	open := newMockOpener(environment.Variables{}, func(string) ports.Embedder { return mockembedder.Embedder{} })
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-	if _, err := open(ctx, model.ModelInfo{}, model.LocalModel{}); !errors.Is(err, context.Canceled) {
-		t.Fatalf("mock opener canceled err = %v, want context.Canceled", err)
-	}
-
+func TestALocalModelReportsTheCloseOfItsModel(t *testing.T) {
 	wantCloseErr := errors.New("close failed")
 	m := newLocalModel(getTestPorts(withOpenLocal(func(context.Context, model.ModelInfo, model.LocalModel) (ports.Embedder, error) {
 		return stubEmbedder{closeErr: wantCloseErr}, nil

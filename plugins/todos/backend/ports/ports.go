@@ -8,7 +8,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
-	"github.com/jiva-studio/numen/plugins/todos/backend/todo"
+	"github.com/jiva-studio/numen/plugins/todos/backend/index"
 )
 
 // FileReader reads the notes of the vault.
@@ -42,30 +42,10 @@ type NoteStore interface {
 // ChangeFeed reads the file changes of the vault after a cursor.
 type ChangeFeed = host.FileChangeLister
 
-// SavedStat is the file stat of a note as the snapshot keeps it.
-type SavedStat struct {
-	Path    string    `json:"path"`
-	Kind    string    `json:"kind"`
-	Size    int64     `json:"size"`
-	ModTime time.Time `json:"modTime"`
-	FileID  uint64    `json:"fileId"`
-	Hash    string    `json:"hash"`
-	Version uint64    `json:"version"`
-}
-
-// SavedNote is what the index knows of one note, as it is kept between runs.
-type SavedNote struct {
-	Stat         SavedStat   `json:"stat"`
-	Hash         []byte      `json:"hash"`
-	Tasks        []todo.Task `json:"tasks"`
-	Tags         []string    `json:"tags"`
-	IsUnreadable bool        `json:"isUnreadable"`
-}
-
 // Snapshot is the index of a run and the place of the file change feed it was brought up to.
 type Snapshot struct {
-	Cursor host.FileChangeCursor `json:"cursor"`
-	Notes  map[string]SavedNote  `json:"notes"`
+	Cursor  host.FileChangeCursor
+	Entries map[string]index.Entry
 }
 
 // Snapshots keeps the snapshot of the index between runs. It holds nothing that cannot be

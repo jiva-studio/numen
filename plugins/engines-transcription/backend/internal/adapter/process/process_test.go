@@ -21,21 +21,6 @@ func TestGetConfigOverridesFromEnv(t *testing.T) {
 	}
 }
 
-func TestIsMockML(t *testing.T) {
-	t.Setenv(EnvMockML, "")
-	if (Process{}).IsMockML() {
-		t.Error("IsMockML() = true when unset, want false")
-	}
-	t.Setenv(EnvMockML, "false")
-	if (Process{}).IsMockML() {
-		t.Error("IsMockML() = true when false, want false")
-	}
-	t.Setenv(EnvMockML, "true")
-	if !(Process{}).IsMockML() {
-		t.Error("IsMockML() = false when true, want true")
-	}
-}
-
 func TestReportErrors(t *testing.T) {
 	var p Process
 	p.ReportCloseError(errors.New("close failed"))

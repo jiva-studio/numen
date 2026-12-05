@@ -39,6 +39,12 @@ type Store interface {
 	Write(ctx context.Context, name string, content []byte) error
 }
 
+// Codec is the content of tags.json.
+type Codec interface {
+	Decode(content []byte) map[int64]tagfile.Note
+	Encode(notes map[int64]tagfile.Note) ([]byte, error)
+}
+
 // Properties writes the frontmatter of the notes of a vault.
 type Properties interface {
 	WriteFrontmatter(ctx context.Context, writes []host.FrontmatterWrite) ([]host.FrontmatterResult, error)
@@ -55,6 +61,7 @@ type Vault struct {
 // Caches holds the tags of each vault the plugin was asked about. Open gives the vault of an id.
 type Caches struct {
 	open   func(id domain.VaultID) Vault
+	codec  Codec
 	mu     sync.Mutex
 	vaults map[domain.VaultID]*vaultTags
 }
@@ -63,13 +70,14 @@ type Caches struct {
 // note under. Updates and answers of one vault take mu in turn. isLoaded is false until tags.json was
 // read, and again after an update failed.
 type vaultTags struct {
+	codec    Codec
 	mu       sync.Mutex
 	isLoaded bool
 	notes    map[int64]tagfile.Note
 }
 
-func New(open func(id domain.VaultID) Vault) *Caches {
-	return &Caches{open: open, mu: sync.Mutex{}, vaults: map[domain.VaultID]*vaultTags{}}
+func New(open func(id domain.VaultID) Vault, codec Codec) *Caches {
+	return &Caches{open: open, codec: codec, mu: sync.Mutex{}, vaults: map[domain.VaultID]*vaultTags{}}
 }
 
 func (c *Caches) getVault(id domain.VaultID) *vaultTags {
@@ -77,7 +85,7 @@ func (c *Caches) getVault(id domain.VaultID) *vaultTags {
 	defer c.mu.Unlock()
 	one, ok := c.vaults[id]
 	if !ok {
-		one = &vaultTags{mu: sync.Mutex{}, isLoaded: false, notes: map[int64]tagfile.Note{}}
+		one = &vaultTags{codec: c.codec, mu: sync.Mutex{}, isLoaded: false, notes: map[int64]tagfile.Note{}}
 		c.vaults[id] = one
 	}
 	return one
@@ -144,7 +152,7 @@ func (v *vaultTags) load(ctx context.Context, vault Vault, from changes.Source) 
 	if v.isLoaded {
 		return nil
 	}
-	notes, err := readFile(ctx, vault.Store)
+	notes, err := v.readFile(ctx, vault.Store)
 	if err != nil {
 		return err
 	}
@@ -178,7 +186,7 @@ func (v *vaultTags) apply(ctx context.Context, vault Vault, batch []host.FileCha
 		}
 		maps.Copy(v.notes, found)
 	}
-	return write(ctx, vault.Store, v.notes)
+	return v.write(ctx, vault.Store)
 }
 
 func (v *vaultTags) applyPathChanges(batch []host.FileChange) ([]int64, map[int64]string) {
@@ -213,7 +221,7 @@ func (v *vaultTags) review(ctx context.Context, vault Vault) error {
 		return fmt.Errorf("read the tags of the notes: %w", err)
 	}
 	v.notes = notes
-	return write(ctx, vault.Store, v.notes)
+	return v.write(ctx, vault.Store)
 }
 
 func readTags(ctx context.Context, frontmatter Frontmatter, paths []string) (map[int64]tagfile.Note, map[int64]bool, error) {
@@ -237,7 +245,7 @@ func readTags(ctx context.Context, frontmatter Frontmatter, paths []string) (map
 	}
 }
 
-func readFile(ctx context.Context, store Store) (map[int64]tagfile.Note, error) {
+func (v *vaultTags) readFile(ctx context.Context, store Store) (map[int64]tagfile.Note, error) {
 	content, err := store.Read(ctx, FileName)
 	if errors.Is(err, host.ErrNotExist) {
 		return nil, nil
@@ -245,15 +253,11 @@ func readFile(ctx context.Context, store Store) (map[int64]tagfile.Note, error) 
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", FileName, err)
 	}
-	return parseFile(content), nil
+	return v.codec.Decode(content), nil
 }
 
-func parseFile(content []byte) map[int64]tagfile.Note {
-	return tagfile.Parse(content)
-}
-
-func write(ctx context.Context, store Store, notes map[int64]tagfile.Note) error {
-	content, err := tagfile.Encode(maps.Clone(notes))
+func (v *vaultTags) write(ctx context.Context, store Store) error {
+	content, err := v.codec.Encode(maps.Clone(v.notes))
 	if err != nil {
 		return err
 	}

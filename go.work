@@ -14,6 +14,7 @@ use (
 	./libs/shared/note
 	./libs/plugin/catalog
 	./libs/shared/onnx
+	./libs/shared/pathscope
 	./libs/shared/rerank
 	./libs/shared/tokenizer
 	./libs/plugin/sdk-go
@@ -65,6 +66,7 @@ replace (
 	github.com/jiva-studio/numen/libs/shared/note v0.0.0 => ./libs/shared/note
 	github.com/jiva-studio/numen/libs/plugin/catalog v0.0.0 => ./libs/plugin/catalog
 	github.com/jiva-studio/numen/libs/shared/onnx v0.0.0 => ./libs/shared/onnx
+	github.com/jiva-studio/numen/libs/shared/pathscope v0.0.0 => ./libs/shared/pathscope
 	github.com/jiva-studio/numen/libs/shared/rerank v0.0.0 => ./libs/shared/rerank
 	github.com/jiva-studio/numen/libs/shared/tokenizer v0.0.0 => ./libs/shared/tokenizer
 	github.com/jiva-studio/numen/libs/plugin/sdk-go v0.0.0 => ./libs/plugin/sdk-go

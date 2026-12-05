@@ -4,15 +4,12 @@ package persist
 
 import (
 	"context"
-	"crypto/sha256"
 	"errors"
-	"slices"
 	"sync"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/changes"
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/todos/backend/index"
 	"github.com/jiva-studio/numen/plugins/todos/backend/ports"
 )
@@ -69,11 +66,7 @@ func (s *Saver) Schedule() {
 func (s *Saver) Save() error {
 	cursor := s.getCursor()
 	entries := s.store.ListEntries()
-	notes := make(map[string]ports.SavedNote, len(entries))
-	for path, one := range entries {
-		notes[path] = ports.SavedNote{Stat: buildSavedStat(one.Stat), Hash: slices.Clone(one.Hash[:]), Tasks: slices.Clone(one.Tasks), Tags: slices.Clone(one.Tags), IsUnreadable: one.IsUnreadable}
-	}
-	return s.snapshots.Save(ports.Snapshot{Cursor: cursor, Notes: notes})
+	return s.snapshots.Save(ports.Snapshot{Cursor: cursor, Entries: entries})
 }
 
 func (s *Saver) saveInBackground() {
@@ -88,13 +81,7 @@ func (s *Saver) restore(ctx context.Context) {
 		return
 	}
 	s.setCursor(snapshot.Cursor)
-	entries := make(map[string]index.Entry, len(snapshot.Notes))
-	for path, saved := range snapshot.Notes {
-		next := index.Entry{Stat: buildFileStat(saved.Stat), IsUnreadable: saved.IsUnreadable, Tasks: saved.Tasks, Tags: saved.Tags, Hash: [sha256.Size]byte{}}
-		copy(next.Hash[:], saved.Hash)
-		entries[path] = next
-	}
-	s.store.Restore(entries)
+	s.store.Restore(snapshot.Entries)
 }
 
 func (s *Saver) stop() {
@@ -169,18 +156,4 @@ func (k *Keeper) follow(ctx context.Context) error {
 	from := changes.Source{Feed: k.feed.Changes, Store: k.feed.Cursors(k.saver.getCursor, k.saver.setCursor), CursorFile: cursorFile}
 	events := []string{host.EventFileAdded, host.EventFileChanged, host.EventFileMoved, host.EventFileRemoved, host.EventNoteFrontmatterChanged}
 	return changes.Follow(ctx, from, events, k.scanner.Apply, k.scanner.Scan)
-}
-
-func buildSavedStat(stat domain.FileStat) ports.SavedStat {
-	return ports.SavedStat{
-		Path: stat.Path, Kind: string(stat.Kind), Size: stat.Size, ModTime: stat.ModTime,
-		FileID: uint64(stat.FileID), Hash: stat.Hash, Version: stat.Version,
-	}
-}
-
-func buildFileStat(stat ports.SavedStat) domain.FileStat {
-	return domain.FileStat{
-		Path: stat.Path, Kind: domain.SourceKind(stat.Kind), Size: stat.Size, ModTime: stat.ModTime,
-		FileID: domain.FileID(stat.FileID), Hash: stat.Hash, Version: stat.Version,
-	}
 }
