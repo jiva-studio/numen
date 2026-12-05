@@ -61,12 +61,13 @@ const AllPluginServices = "plugins"
 // pageSet is what answers the requests that reach a window: the routes of its
 // services and the services beside them.
 type pageSet struct {
-	window       *PageAccess
-	routes       []Route
-	themes       numenv1connect.ThemeServiceHandler
-	plugins      PluginServices
-	getPluginDir func(id string) (string, bool)
-	assets       *file.OpenVaultFile
+	window          *PageAccess
+	routes          []Route
+	themes          numenv1connect.ThemeServiceHandler
+	plugins         PluginServices
+	getPluginDir    func(id string) (string, bool)
+	getInstalledDir func(id string) (string, bool)
+	assets          *file.OpenVaultFile
 }
 
 // NewHandler puts the services in front of the pages, so a window and a browser
@@ -153,6 +154,13 @@ func (s pageSet) serveAdjacent(w http.ResponseWriter, r *http.Request, isWhole b
 		}
 		defer s.window.Gate.FinishQuestion()
 		s.servePluginRoute(w, r, isWhole)
+	case strings.HasPrefix(r.URL.Path, wire.PluginPictureRoute):
+		if !s.window.Gate.BeginQuestion() {
+			http.Error(w, errShut.Error(), http.StatusServiceUnavailable)
+			return
+		}
+		defer s.window.Gate.FinishQuestion()
+		wire.ServePluginPicture(w, r, s.getInstalledDir)
 	case isWhole && strings.HasPrefix(r.URL.Path, assetsRoute):
 		if !s.window.Gate.BeginQuestion() {
 			http.Error(w, errShut.Error(), http.StatusServiceUnavailable)

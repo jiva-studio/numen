@@ -88,6 +88,12 @@ func WithPlugins(services PluginServices, dir func(id string) (string, bool)) Op
 	return func(o *Installation) { o.pages.plugins, o.pages.getPluginDir = services, dir }
 }
 
+// WithPluginPictures sets where the pictures of the plugins the window lists are read from: the folder of
+// an installed plugin, enabled or not.
+func WithPluginPictures(dir func(id string) (string, bool)) Option {
+	return func(o *Installation) { o.pages.getInstalledDir = dir }
+}
+
 // NewInstallation makes the installation of a window over its state, the lifecycle of what it shows,
 // the import of dropped files and the opening of the vault files served as assets. Nothing is served and no
 // vault is open until Start.

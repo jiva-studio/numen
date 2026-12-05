@@ -588,3 +588,48 @@ func verifyAssetResponse(t *testing.T, w *httptest.ResponseRecorder, wantStatus 
 		t.Errorf("unexpected content: %s", w.Body.String())
 	}
 }
+
+func TestPluginPicturesAreServedForEveryInstalledPlugin(t *testing.T) {
+	enabledDir, disabledDir := t.TempDir(), t.TempDir()
+	for _, dir := range []string{enabledDir, disabledDir} {
+		if err := os.MkdirAll(filepath.Join(dir, "screenshots"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "screenshots", "main.webp"), []byte("picture of "+filepath.Base(dir)), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	installed := map[string]string{"sample.enabled": enabledDir, "sample.disabled": disabledDir}
+	services := newBareServices()
+	services.getPluginDir = func(id string) (string, bool) { return enabledDir, id == "sample.enabled" }
+	services.getInstalledDir = func(id string) (string, bool) {
+		dir, ok := installed[id]
+		return dir, ok
+	}
+	handler := services.NewHandler(http.NotFoundHandler())
+	ask := func(path string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, http.NoBody))
+		return w
+	}
+
+	t.Run("serves the picture of an enabled plugin", func(t *testing.T) {
+		w := ask("/plugin-pictures/sample.enabled/screenshots/main.webp")
+		verifyAssetResponse(t, w, http.StatusOK, "image/webp", "picture of "+filepath.Base(enabledDir))
+	})
+
+	t.Run("serves the picture of a disabled plugin", func(t *testing.T) {
+		w := ask("/plugin-pictures/sample.disabled/screenshots/main.webp")
+		verifyAssetResponse(t, w, http.StatusOK, "image/webp", "picture of "+filepath.Base(disabledDir))
+	})
+
+	t.Run("leaves the files of a disabled plugin to the plugin route that serves enabled ones only", func(t *testing.T) {
+		w := ask("/plugin/sample.disabled/screenshots/main.webp")
+		verifyAssetResponse(t, w, http.StatusNotFound, "", "")
+	})
+
+	t.Run("answers 404 for a plugin that is not installed", func(t *testing.T) {
+		w := ask("/plugin-pictures/sample.gone/screenshots/main.webp")
+		verifyAssetResponse(t, w, http.StatusNotFound, "", "")
+	})
+}

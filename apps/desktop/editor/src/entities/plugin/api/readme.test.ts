@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createAnsweredClients } from '@/testing/coreAnswers'
-import { createReadmeReader } from './readme'
+import { createReadmeReader, getPluginPictureRoot } from './readme'
 
 const createReader = (answer: () => object) =>
   createReadmeReader(
@@ -42,5 +42,15 @@ describe('createReadmeReader', () => {
     })
 
     expect(await read('my-plugin')).toBe('')
+  })
+})
+
+describe('getPluginPictureRoot', () => {
+  it('names the route the core serves the pictures of installed plugins under, enabled or not', () => {
+    expect(getPluginPictureRoot('md.numen.tools.sync')).toBe('/plugin-pictures/md.numen.tools.sync/')
+  })
+
+  it('escapes an id that is no path segment', () => {
+    expect(getPluginPictureRoot('a/b c')).toBe('/plugin-pictures/a%2Fb%20c/')
   })
 })
