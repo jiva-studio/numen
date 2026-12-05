@@ -9,6 +9,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/assembly"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
 	machineclock "github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/clock"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/reviewjson"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/cards"
@@ -38,7 +39,9 @@ type keptStore struct {
 	inner ports.ScheduleStore
 }
 
-func (s *keptStore) Read(ctx context.Context, id domain.VaultID) ([]byte, error) { return s.inner.Read(ctx, id) }
+func (s *keptStore) Read(ctx context.Context, id domain.VaultID) ([]byte, error) {
+	return s.inner.Read(ctx, id)
+}
 
 func (s *keptStore) Write(ctx context.Context, id domain.VaultID, content []byte) error {
 	return s.inner.Write(ctx, id, content)
@@ -94,7 +97,7 @@ func TestTheUseCasesAreBuiltOverTheConfig(t *testing.T) {
 	algorithm := &recordingAlgorithm{retentions: nil}
 	cfg.Scheduler = algorithm
 
-	reviews, schedules, counts := assembly.NewUseCases(cfg, newPresetReads(env, now))
+	reviews, schedules, counts := assembly.NewUseCases(cfg, reviewjson.Codec{}, reviewjson.Codec{}, newPresetReads(env, now))
 
 	if reviews.ReviewCards.Cores != 4 || schedules.Curves.Cores != 4 {
 		t.Errorf("the review cards and the curves run on %d and %d workers, want 4", reviews.ReviewCards.Cores, schedules.Curves.Cores)
@@ -126,7 +129,7 @@ func TestTheCardsDueStandInTheReviewDayTheConfigNames(t *testing.T) {
 			now := vaulttest.NewClock()
 			now.Set(time.Date(2026, time.March, 1, 23, 0, 0, 0, time.UTC))
 			cfg := newConfig(env, now, review.Day{Starts: c.starts, In: time.UTC})
-			reviews, _, counts := assembly.NewUseCases(cfg, newPresetReads(env, now))
+			reviews, _, counts := assembly.NewUseCases(cfg, reviewjson.Codec{}, reviewjson.Codec{}, newPresetReads(env, now))
 
 			started, err := reviews.Start.Execute(t.Context(), env.Vault, flashcards.Scope{Deck: "", Preset: "", IsNamed: false})
 			if err != nil || len(started.Session.Queue) != 1 {
@@ -155,7 +158,7 @@ func TestTheCardsDueStandInTheReviewDayTheConfigNames(t *testing.T) {
 func TestANewDayStartBuildsTheUseCasesAgain(t *testing.T) {
 	env := vaulttest.New(t, getWordsVault())
 	now := vaulttest.NewClock()
-	current := assembly.NewCurrent(newConfig(env, now, review.Day{Starts: 0, In: nil}), newPresetReads(env, now))
+	current := assembly.NewCurrent(newConfig(env, now, review.Day{Starts: 0, In: nil}), reviewjson.Codec{}, reviewjson.Codec{}, newPresetReads(env, now))
 	before := current.Get()
 
 	current.SetDayStart(4 * time.Hour)

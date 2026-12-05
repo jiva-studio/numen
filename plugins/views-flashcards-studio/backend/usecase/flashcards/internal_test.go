@@ -15,6 +15,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/reviewjson"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/ports"
 )
 
@@ -138,7 +139,7 @@ func (a answering) ReadLog(context.Context, string) ([]byte, error) {
 func TestARunThatMayNotBeOpenedIsOneSkippedRun(t *testing.T) {
 	store := answering{why: &os.PathError{Op: "open", Path: "run.jsonl", Err: fs.ErrPermission}}
 
-	ran, err := Log{}.ReadFile(t.Context(), store, ports.Entry{Run: "run"})
+	ran, err := Log{Format: reviewjson.Codec{}}.ReadFile(t.Context(), store, ports.Entry{Run: "run"})
 	if err != nil {
 		t.Fatalf("a file nobody may open failed the whole history: %v", err)
 	}
@@ -152,7 +153,7 @@ func TestARunThatMayNotBeOpenedIsOneSkippedRun(t *testing.T) {
 func TestARunTakenAwayBeforeItWasReadIsNoRun(t *testing.T) {
 	store := answering{why: &os.PathError{Op: "open", Path: "run.jsonl", Err: fs.ErrNotExist}}
 
-	ran, err := Log{}.ReadFile(t.Context(), store, ports.Entry{Run: "run"})
+	ran, err := Log{Format: reviewjson.Codec{}}.ReadFile(t.Context(), store, ports.Entry{Run: "run"})
 	if err != nil {
 		t.Fatalf("a file that was gone failed the whole history: %v", err)
 	}
@@ -165,7 +166,7 @@ func TestARunTakenAwayBeforeItWasReadIsNoRun(t *testing.T) {
 func TestARunThatWouldNotBeReadForAnyOtherReasonIsTrouble(t *testing.T) {
 	store := answering{why: fmt.Errorf("the disk is not there")}
 
-	if _, err := (Log{}).ReadFile(t.Context(), store, ports.Entry{Run: "run"}); err == nil {
+	if _, err := (Log{Format: reviewjson.Codec{}}).ReadFile(t.Context(), store, ports.Entry{Run: "run"}); err == nil {
 		t.Error("a store that could not answer was taken as a run that was read")
 	}
 }
@@ -176,7 +177,7 @@ func TestARunThatWouldNotBeReadForAnyOtherReasonIsTrouble(t *testing.T) {
 func TestLogReadFile_CountsLockedRunAsSkipped(t *testing.T) {
 	store := answering{why: fmt.Errorf("run.jsonl: %w", ports.ErrLockedByAnother)}
 
-	ran, err := Log{}.ReadFile(t.Context(), store, ports.Entry{Run: "run"})
+	ran, err := Log{Format: reviewjson.Codec{}}.ReadFile(t.Context(), store, ports.Entry{Run: "run"})
 	if err != nil {
 		t.Fatalf("a file another program holds failed the whole history: %v", err)
 	}

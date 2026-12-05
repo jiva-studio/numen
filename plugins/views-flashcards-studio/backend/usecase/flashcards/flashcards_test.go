@@ -2,6 +2,7 @@ package flashcards_test
 
 import (
 	"context"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/reviewjson"
 	"os"
 	"path/filepath"
 	"strings"
@@ -75,10 +76,10 @@ func openVault(tb testing.TB, notes map[string]string) vaulted {
 	deckPresets := presets.NewOpenReads(presetsConfig)
 	// Each card is scheduled with the share of cards its own preset specifies, as
 	// the application builds it.
-	schedules := flashcards.NewSchedules(logs, review.NewFSRS(), getToday(), standings, deckPresets)
+	schedules := flashcards.NewSchedules(logs, reviewjson.Codec{}, review.NewFSRS(), getToday(), standings, deckPresets)
 	schedules.Cache = env.Ports.GetScheduleStore("schedules")
 
-	counted := flashcards.NewCountReviews(logs, schedules, getToday(), vaulttest.NewClock())
+	counted := flashcards.NewCountReviews(logs, reviewjson.Codec{}, schedules, getToday(), vaulttest.NewClock())
 	counted.Cache = env.Ports.GetScheduleStore("days")
 
 	return vaulted{
@@ -152,7 +153,7 @@ func (s timedRun) TakeBack(ctx context.Context, id string) (review.Answer, error
 
 func (s vaulted) run(t *testing.T, pos time.Time) timedRun {
 	t.Helper()
-	run, err := flashcards.Log{Stores: s.logs, Entropy: machineclock.Entropy{}}.Open(t.Context(), s.vault, pos)
+	run, err := flashcards.Log{Stores: s.logs, Entropy: machineclock.Entropy{}, Format: reviewjson.Codec{}}.Open(t.Context(), s.vault, pos)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +162,7 @@ func (s vaulted) run(t *testing.T, pos time.Time) timedRun {
 
 func (s vaulted) runNamedReview(t *testing.T, named, reviewedAt time.Time) timedRun {
 	t.Helper()
-	run, err := flashcards.Log{Stores: s.logs, Entropy: machineclock.Entropy{}}.Open(t.Context(), s.vault, named)
+	run, err := flashcards.Log{Stores: s.logs, Entropy: machineclock.Entropy{}, Format: reviewjson.Codec{}}.Open(t.Context(), s.vault, named)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -21,6 +21,7 @@ import (
 type Log struct {
 	Stores  ports.LogStores
 	Entropy ports.Entropy
+	Format  ports.AnswerFormat
 }
 
 // ReviewLog is what a vault's log came to.
@@ -110,7 +111,7 @@ func (u Log) ReadFile(
 	if err != nil {
 		return LogFile{}, err
 	}
-	answers, skipped := review.Read(raw)
+	answers, skipped := u.Format.ReadAnswers(raw)
 	return LogFile{Answers: answers, Size: len(raw), Skipped: skipped, IsGone: false, IsUnreadable: false}, nil
 }
 
@@ -141,13 +142,14 @@ func (u Log) Open(_ context.Context, v domain.Vault, now time.Time) (*LogWriter,
 	if err != nil {
 		return nil, err
 	}
-	return &LogWriter{mu: sync.Mutex{}, store: store, run: id, stopped: nil}, nil
+	return &LogWriter{mu: sync.Mutex{}, store: store, format: u.Format, run: id, stopped: nil}, nil
 }
 
 // LogWriter is one session of review, and the file it appends to.
 type LogWriter struct {
 	mu      sync.Mutex
 	store   ports.LogStore
+	format  ports.AnswerFormat
 	run     string
 	stopped error
 }
@@ -165,7 +167,7 @@ func (r *LogWriter) Append(ctx context.Context, a review.Answer) error {
 	if r.stopped != nil {
 		return r.stopped
 	}
-	raw, err := review.Write(a)
+	raw, err := r.format.WriteAnswer(a)
 	// gomutants:disable-next-line BRANCH_IF reason="Marshaling wireAnswer with string and integer fields cannot fail."
 	if err != nil {
 		return err
