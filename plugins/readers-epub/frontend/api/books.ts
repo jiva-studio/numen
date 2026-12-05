@@ -1,5 +1,5 @@
-import { formatFingerprint, getBytesQuery } from '@numen/plugin-sdk'
-import type { Api } from '@numen/plugin-sdk'
+import { formatFingerprint, getBytesQuery, ReportedError } from '@numen/plugin-sdk'
+import type { Api, ApiError } from '@numen/plugin-sdk'
 import type { Book, Books, SpineDocument } from '../types'
 import type {
   FileStat,
@@ -24,6 +24,14 @@ const MAX_BUSY_RETRIES = 3
 /** How long the window waits before asking an unavailable method again. */
 const BUSY_RETRY_DELAY_MS = 1000
 
+/** The code of a method that refused the request in the state of the file or the vault; its message is a sentence for the person. */
+const FAILED_PRECONDITION = 'failed_precondition'
+
+const createFailure = (error: ApiError): Error =>
+  error.code === FAILED_PRECONDITION
+    ? Object.assign(new ReportedError(error.message), { code: error.code })
+    : new BookApiError(error)
+
 const parseStat = (stat: string): FileStat => {
   const [head = '0', mtime = '0', ...rest] = stat.split(' ')
   return { path: rest.join(' '), size: Number(head.split(':')[0]), mtime }
@@ -47,7 +55,7 @@ export const createBooks = (api: Api): Books => {
       const result = await api.call<Req, Res>(method, request)
       if (result.ok) return result.value
       if (result.error.code !== 'unavailable' || attempt >= MAX_BUSY_RETRIES) {
-        throw new BookApiError(result.error)
+        throw createFailure(result.error)
       }
       await wait(BUSY_RETRY_DELAY_MS)
     }

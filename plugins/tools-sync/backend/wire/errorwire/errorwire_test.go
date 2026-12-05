@@ -18,6 +18,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/subscription"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile"
 )
 
 func TestGetCode_MapsTheErrorsOfTheSubscriptionMethodsToTheCodesTheFrontendReads(t *testing.T) {
@@ -121,9 +122,11 @@ func TestDescribe_ExplainsFirstSyncFailures(t *testing.T) {
 			err:  transfer.AccountRestrictedError{ReasonCode: "", Cause: nil},
 			want: "Sync is read-only for this account: writing is limited. Write to support@numen.md.",
 		},
-		"no vaults":   {err: fmt.Errorf("write: %w", vaultlink.ErrNoVaults), want: "There is no vault with a folder to sync. Add a vault, or restore the folder of one."},
-		"no identity": {err: sessiondomain.ErrNoIdentity, want: "Sync is not set up on this computer. Create an identity or restore one in the settings."},
-		"no server":   {err: sessiondomain.ErrNoServer, want: "No sync server is set. Enter the server address in the settings."},
+		"no vaults":           {err: fmt.Errorf("write: %w", vaultlink.ErrNoVaults), want: "There is no vault with a folder to sync. Add a vault, or restore the folder of one."},
+		"no identity":         {err: sessiondomain.ErrNoIdentity, want: "Sync is not set up on this computer. Create an identity or restore one in the settings."},
+		"no server":           {err: sessiondomain.ErrNoServer, want: "No sync server is set. Enter the server address in the settings."},
+		"file with no record": {err: fmt.Errorf("download a.pdf: %w", fetchfile.ErrNoRecord), want: "This file is not on the sync server for this vault."},
+		"file already here":   {err: fmt.Errorf("download a.pdf: %w", fetchfile.ErrNotAbsent), want: "This file is on this computer already."},
 	} {
 		code, text := NewFailures().Describe(t.Context(), "connect-vault", one.err)
 		if text != one.want {
