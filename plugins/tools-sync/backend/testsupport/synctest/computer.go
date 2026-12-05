@@ -296,14 +296,17 @@ func (c *Computer) WireDeps() assembly.PassDeps {
 	return wired
 }
 
-func (c *Computer) CommitDeps() commit.Deps {
-	wired := c.WireDeps()
-	uploads := upload.NewUploadFile(upload.Deps{
+func (c *Computer) newUploadFile(wired assembly.PassDeps) *upload.UploadFile {
+	return upload.NewUploadFile(upload.Deps{
 		Uploads: wired.Uploads, Cipher: wired.BlobEncoder, Entries: c.State, Crypto: c.Account, Host: c.Host, Random: rand.Reader, Digests: digest.Sha256{},
 	})
+}
+
+func (c *Computer) CommitDeps() commit.Deps {
+	wired := c.WireDeps()
 	return commit.Deps{
 		Revisions: wired.Revisions, Format: wired.RevisionFormat, Blobs: wired.BlobUploader, Sealer: wired.BlobEncoder,
-		Identity: c.Account, Crypto: c.Account, Uploads: uploads, Random: rand.Reader, Clock: c.Clock,
+		Identity: c.Account, Crypto: c.Account, Uploads: c.newUploadFile(wired), Random: rand.Reader, Clock: c.Clock,
 	}
 }
 
@@ -311,7 +314,7 @@ func (c *Computer) PullDeps() pull.Deps {
 	wired := c.WireDeps()
 	return pull.Deps{
 		Revisions: wired.Revisions, Format: wired.RevisionFormat, Opener: wired.BlobDecoder, Blobs: wired.DownloadBlobs, Crypto: c.Account, Host: c.Host, State: c.State, Downloads: wired.Downloads,
-		Guard: assembly.NewGuard(wired), Health: c.NewHealth(),
+		Uploads: c.newUploadFile(wired), Guard: assembly.NewGuard(wired), Health: c.NewHealth(),
 		Conflicts: resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: c.Host}), Clock: c.Clock, Unrestored: c.State, LazyHeavy: c.LazyHeavy, Retries: c.retries,
 	}
 }

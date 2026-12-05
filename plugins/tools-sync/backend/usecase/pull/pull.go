@@ -37,6 +37,11 @@ type Downloader interface {
 	Sweep(ctx context.Context, vault domain.VaultID) error
 }
 
+// Uploader drops the kept uploads of new files whose path a pulled file now holds.
+type Uploader interface {
+	DropNewFiles(ctx context.Context, vault domain.VaultID, remote []byte, records []transfer.FileRecord) error
+}
+
 // Guard reports whether a pass may remove files in the vault.
 type Guard interface {
 	Execute(ctx context.Context, in transfer.GuardInput) (transfer.Verdict, error)
@@ -52,6 +57,7 @@ type Deps struct {
 	Host       ports.Host
 	State      State
 	Downloads  Downloader
+	Uploads    Uploader
 	Guard      Guard
 	Conflicts  Resolver
 	Clock      ports.Clock
@@ -195,6 +201,9 @@ func (r *run) finish(ctx context.Context) error {
 
 func (r *run) save(ctx context.Context) error {
 	if err := r.deps.State.WriteRecords(ctx, r.in.VaultID, r.records); err != nil {
+		return err
+	}
+	if err := r.deps.Uploads.DropNewFiles(ctx, r.in.VaultID, r.remote, r.records); err != nil {
 		return err
 	}
 	if r.isListing {

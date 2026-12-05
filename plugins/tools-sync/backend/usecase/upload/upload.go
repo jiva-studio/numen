@@ -3,10 +3,12 @@
 package upload
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
 	"slices"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -65,6 +67,61 @@ func (u *UploadFile) Forget(ctx context.Context, vault domain.VaultID, fileID []
 		return nil
 	}
 	return u.deps.Entries.WriteUploads(ctx, vault, kept)
+}
+
+// Drop drops the kept upload of a file whose revision the server refused and frees its reservation.
+func (u *UploadFile) Drop(ctx context.Context, vault domain.VaultID, remote, fileID []byte) error {
+	entries, err := u.deps.Entries.ReadUploads(ctx, vault)
+	if err != nil {
+		return err
+	}
+	at := slices.IndexFunc(entries, func(e transfer.UploadEntry) bool { return bytes.Equal(e.FileID, fileID) })
+	if at < 0 {
+		return nil
+	}
+	if err := u.abort(ctx, remote, entries[at]); err != nil {
+		return err
+	}
+	return u.deps.Entries.WriteUploads(ctx, vault, withoutFile(entries, fileID))
+}
+
+// DropNewFiles drops the kept upload of each file never committed whose path a file of the records holds, and frees
+// its reservation unless the record is of that file, whose revision names the blob.
+func (u *UploadFile) DropNewFiles(ctx context.Context, vault domain.VaultID, remote []byte, records []transfer.FileRecord) error {
+	entries, err := u.deps.Entries.ReadUploads(ctx, vault)
+	if err != nil {
+		return err
+	}
+	kept := make([]transfer.UploadEntry, 0, len(entries))
+	var failures []error
+	for _, e := range entries {
+		at := slices.IndexFunc(records, func(r transfer.FileRecord) bool { return r.Path == e.Path })
+		if len(e.ParentRev) > 0 || at < 0 {
+			kept = append(kept, e)
+			continue
+		}
+		if bytes.Equal(records[at].FileID, e.FileID) {
+			continue
+		}
+		if err := u.abort(ctx, remote, e); err != nil {
+			failures = append(failures, err)
+			kept = append(kept, e)
+		}
+	}
+	if len(kept) < len(entries) {
+		failures = append(failures, u.deps.Entries.WriteUploads(ctx, vault, kept))
+	}
+	return errors.Join(failures...)
+}
+
+func (u *UploadFile) abort(ctx context.Context, remote []byte, e transfer.UploadEntry) error {
+	err := u.deps.Uploads.Abort(ctx, transfer.Upload{
+		Vault: remote, URL: "", ExpiresAt: time.Time{}, Blob: e.BlobID, PartSize: e.PartSize, PartCount: e.PartCount, Done: nil,
+	})
+	if errors.Is(err, transfer.ErrUploadGone) {
+		return nil
+	}
+	return err
 }
 
 // plainReader reads a file by ranges and ends with ErrFileChanged when its stat is not the one it began with.

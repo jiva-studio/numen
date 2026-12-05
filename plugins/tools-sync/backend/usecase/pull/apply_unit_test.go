@@ -261,6 +261,12 @@ func (f *fakeState) WriteRecords(ctx context.Context, _ domain.VaultID, records 
 	return nil
 }
 
+type fakeUploads struct{}
+
+func (fakeUploads) DropNewFiles(context.Context, domain.VaultID, []byte, []transfer.FileRecord) error {
+	return nil
+}
+
 type fakeDownloader struct {
 	execCalls  []transfer.DownloadInput
 	forgot     [][]byte
@@ -398,6 +404,7 @@ func newApplyFixture(t *testing.T) *applyFixture {
 			Host:      h,
 			State:     f.state,
 			Downloads: f.downloads,
+			Uploads:   fakeUploads{},
 			Conflicts: f.conflicts,
 			Clock:     f.clock,
 			Health:    f.health,

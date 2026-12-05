@@ -255,6 +255,7 @@ func newPullFixture(t *testing.T) *pullFixture {
 		Host:       hostFake,
 		State:      stateFake,
 		Downloads:  dlFake,
+		Uploads:    fakeUploads{},
 		Guard:      guardFake,
 		Conflicts:  af.conflicts,
 		Clock:      af.clock,

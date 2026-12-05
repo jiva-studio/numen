@@ -94,7 +94,7 @@ func NewSyncVaultReading(deps PassDeps, shares syncvault.SharesReader) *syncvaul
 		Sweep:    downloads,
 		Pull: pull.NewPullChanges(pull.Deps{
 			Revisions: deps.Revisions, Format: deps.RevisionFormat, Opener: deps.BlobDecoder, Blobs: deps.DownloadBlobs, Crypto: deps.Crypto, Host: deps.Host, State: deps.State,
-			Downloads: downloads, Guard: guard, Health: deps.Health,
+			Downloads: downloads, Uploads: uploads, Guard: guard, Health: deps.Health,
 			Conflicts: deps.Conflicts, Clock: deps.Clock, Unrestored: deps.Restore.Unrestored, LazyHeavy: deps.LazyHeavy, Retries: deps.Retries,
 		}),
 		Scan:           localchanges.NewScanLocalChanges(localchanges.Deps{Host: deps.Host, State: deps.Progress, Clock: deps.Clock}),
