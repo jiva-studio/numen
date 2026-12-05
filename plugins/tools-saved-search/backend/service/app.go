@@ -159,14 +159,15 @@ func openFromEnv() (Hosts, error) {
 	}
 	open := func(id domain.VaultID) refresh.Vault {
 		vault := client.With(id)
-		return refresh.Vault{Notes: noteFiles{vault.Files, vault.Notes}, Lookup: vault.Notes, Search: search.With(id), Store: store.With(id)}
+		return refresh.Vault{Notes: noteFiles{vault.Files, vault.Files, vault.Notes}, Lookup: vault.Notes, Search: search.With(id), Store: store.With(id)}
 	}
 	return Hosts{Open: open, Window: client.Vaults, Tasks: queue}, nil
 }
 
-// noteFiles reads, writes and scans the files of a vault through its file client, and lists its notes of a
-// type through its note client.
+// noteFiles reads, writes and scans the files of a vault through the reader and the writer of its file client, and
+// lists its notes of a type through the lookup of its note client.
 type noteFiles struct {
-	*host.FileClient
-	*host.NoteClient
+	host.FileReader
+	host.FileWriter
+	host.NoteLookup
 }
