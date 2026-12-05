@@ -75,7 +75,7 @@ func (a *Applier) Apply(ctx context.Context, stored *note.StoredRevision, meta n
 			return err
 		}
 	}
-	if hash == "" && isKnown && record.Path == meta.Path && transfer.IsMetadataOnly(record, stored.Revision.BlobID, meta.Hash) {
+	if isRemovedHere(hash, stored, meta, record, isKnown) {
 		return a.parts.Adopter.Adopt(ctx, stored, meta, record, isKnown)
 	}
 	switch note.Decide(hash, record.BaseHash, meta.Hash) {
@@ -89,6 +89,11 @@ func (a *Applier) Apply(ctx context.Context, stored *note.StoredRevision, meta n
 	case note.Conflict:
 	}
 	return a.parts.Writer.Resolve(ctx, stored, meta, hash, stat)
+}
+
+// isRemovedHere reports whether the file is missing here and the revision keeps its path, blob and content.
+func isRemovedHere(hash string, stored *note.StoredRevision, meta note.Meta, record transfer.FileRecord, isKnown bool) bool {
+	return hash == "" && isKnown && record.Path == meta.Path && transfer.IsMetadataOnly(record, stored.Revision.BlobID, meta.Hash)
 }
 
 func (a *Applier) applyMove(ctx context.Context, stored *note.StoredRevision, meta note.Meta, record transfer.FileRecord, localAtNew string, newStat domain.FileStat) (bool, error) {
