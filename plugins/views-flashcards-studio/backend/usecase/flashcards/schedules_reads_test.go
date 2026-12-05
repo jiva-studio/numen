@@ -3,6 +3,7 @@ package flashcards_test
 import (
 	"context"
 	"errors"
+	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/adapter/reviewjson"
 	"testing"
 	"time"
 
@@ -39,7 +40,7 @@ func TestCountingAVaultReadsItsDecksOnce(t *testing.T) {
 		Now:     vaulttest.NewClock(),
 	})
 
-	schedules := flashcards.NewSchedules(s.logs, review.NewFSRS(), getToday(), standings, deckPresets)
+	schedules := flashcards.NewSchedules(s.logs, reviewjson.Codec{}, review.NewFSRS(), getToday(), standings, deckPresets)
 	counter := flashcards.NewCountCardsDue(standings, s.notes, schedules, deckPresets, getToday(), newFakeClock(getSaturday()))
 
 	if _, err := counter.Execute(t.Context(), s.vault); err != nil {
@@ -77,7 +78,7 @@ func TestAPresetIsOpenedOncePerCall(t *testing.T) {
 		Now:     vaulttest.NewClock(),
 	})
 
-	schedules := flashcards.NewSchedules(s.logs, review.NewFSRS(), getToday(), s.standings, deckPresets)
+	schedules := flashcards.NewSchedules(s.logs, reviewjson.Codec{}, review.NewFSRS(), getToday(), s.standings, deckPresets)
 	counter := flashcards.NewCountCardsDue(s.standings, s.notes, schedules, deckPresets, getToday(), newFakeClock(getSaturday()))
 
 	if _, err := counter.Execute(t.Context(), s.vault); err != nil {
@@ -100,7 +101,7 @@ func TestTheAnswerLogIsReadOnce(t *testing.T) {
 
 	reads := map[string]int{}
 	schedules := flashcards.NewSchedules(
-		tallied{LogStores: s.logs, reads: reads},
+		tallied{LogStores: s.logs, reads: reads}, reviewjson.Codec{},
 		review.NewFSRS(), getToday(), s.standings, s.presets,
 	)
 	counter := flashcards.NewCountCardsDue(s.standings, s.notes, schedules, s.presets, getToday(), newFakeClock(getSaturday()))
@@ -157,7 +158,7 @@ func TestTheScheduleCacheIsWorkedOutAgainAfterTheMachinesZoneChanges(t *testing.
 		t.Fatal(err)
 	}
 	counts := &loadCounts{}
-	schedules := flashcards.NewSchedules(s.logs, review.NewFSRS(), getToday(), s.standings, s.presets)
+	schedules := flashcards.NewSchedules(s.logs, reviewjson.Codec{}, review.NewFSRS(), getToday(), s.standings, s.presets)
 	schedules.Cache = countingKept{inner: s.env.Ports.GetScheduleStore("zones"), on: counts}
 	if _, err := schedules.Execute(t.Context(), s.vault); err != nil {
 		t.Fatal(err)

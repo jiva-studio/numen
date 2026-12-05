@@ -11,6 +11,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
 
+	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/pendingjson"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/usecase/feed"
 )
 
@@ -115,7 +116,9 @@ func newScene(t *testing.T, files ...string) *scene {
 
 func (s *scene) restart(runs *recordedRuns) {
 	s.runs = runs
-	s.follower = feed.New(func(domain.VaultID) feed.Vault { return feed.Vault{Feed: s.feed, Store: s.store} }, runs,
+	s.follower = feed.New(func(domain.VaultID) feed.Vault {
+		return feed.Vault{Feed: s.feed, Store: s.store, Pending: pendingjson.Codec{}}
+	}, runs,
 		func(_ string, err error) { s.reported = append(s.reported, err) })
 }
 
