@@ -7,7 +7,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 )
 
-func TestGetAppPathSplitsTheKeyAtItsDotsUnderTheApp(t *testing.T) {
+func TestGetAppPathIsTheAppFollowedByTheKeyParts(t *testing.T) {
 	got := settings.GetAppPath("appearance.theme")
 
 	if want := []string{"app", "appearance", "theme"}; !slices.Equal(got, want) {
