@@ -13,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/dropdownload"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile/fill"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchprogress"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/listdownloads"
 )
@@ -84,7 +85,7 @@ func TestDownloads_CloseAndFetchAndDropDelegation(t *testing.T) {
 			vaultID: {{Path: "Books/Guide.pdf", BaseHash: "base-hash-1"}},
 		},
 	}
-	fetch := fetchfile.NewFetchFile(fetchfile.Deps{Host: h, State: st})
+	fetch := fetchfile.NewFetchFile(fetchfile.Deps{Fill: fill.NewFill(fill.Deps{Stage: nil, Opener: nil, Blobs: nil, Crypto: nil, Host: h, State: st, Head: nil})})
 	entries := &stubDownloadEntries{}
 	d := New(
 		fetch,

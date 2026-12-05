@@ -76,6 +76,16 @@ type BlobLocations interface {
 	GetBlobLocations(ctx context.Context, vaultID []byte, blobIDs [][]byte) ([]transfer.BlobLocation, error)
 }
 
+// AbsentHead is an absent file whose head revision a download reads: its vault, the id of the vault on the server, and
+// the hash the vault lists.
+type AbsentHead struct {
+	Vault  domain.VaultID
+	Remote []byte
+	Path   string
+	FileID []byte
+	Hash   string
+}
+
 // FetchProgress is how far a running download has come. A staged download is a large file that the stager brings
 // down chunk by chunk, so its bytes are in the entries of the vault and not in Bytes.
 type FetchProgress struct {

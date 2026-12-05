@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
@@ -113,7 +114,7 @@ func (r *run) sendVerified(ctx context.Context, s *session) (transfer.UploadResu
 		return transfer.UploadResult{}, err
 	}
 	s.source = source
-	if err := r.restoreHash(s); err != nil {
+	if err := s.restoreHash(); err != nil {
 		return transfer.UploadResult{}, err
 	}
 	return r.sendRest(ctx, s)
@@ -137,8 +138,8 @@ func (r *run) open(ctx context.Context, key [32]byte, salt [16]byte) (*session, 
 	return r.start(ctx, entries, key, salt)
 }
 
-func (r *run) isSame(e transfer.UploadEntry) bool {
-	return e.PlainHash == r.in.Stat.Hash && e.PlainSize == r.in.Stat.Size && e.MTime == r.in.Stat.ModTime.UnixNano()
+func isSameFile(e transfer.UploadEntry, stat domain.FileStat) bool {
+	return e.PlainHash == stat.Hash && e.PlainSize == stat.Size && e.MTime == stat.ModTime.UnixNano()
 }
 
 func (r *run) resume(ctx context.Context, e transfer.UploadEntry) (*session, error) {
@@ -147,13 +148,13 @@ func (r *run) resume(ctx context.Context, e transfer.UploadEntry) (*session, err
 		return nil, err
 	}
 	up.PartSize, up.PartCount = e.PartSize, e.PartCount
-	if !r.isSame(e) || e.Version != uploadVersion {
+	if !isSameFile(e, r.in.Stat) || e.Version != uploadVersion {
 		if err := r.deps.Uploads.Abort(ctx, up); err != nil {
 			return nil, err
 		}
 		return nil, transfer.ErrUploadGone
 	}
-	opened, err := r.deps.Crypto.OpenData(ctx, r.getKeyContext(), e.SealedKey)
+	opened, err := r.deps.Crypto.OpenData(ctx, getKeyContext(r.in), e.SealedKey)
 	if err != nil {
 		return nil, fmt.Errorf("open the key of an upload: %w", err)
 	}
@@ -164,8 +165,8 @@ func (r *run) resume(ctx context.Context, e transfer.UploadEntry) (*session, err
 	return s, nil
 }
 
-func (r *run) getKeyContext() []byte {
-	return slices.Concat([]byte(keyContext), r.in.RemoteID, r.in.FileID)
+func getKeyContext(in transfer.UploadInput) []byte {
+	return slices.Concat([]byte(keyContext), in.RemoteID, in.FileID)
 }
 
 func (r *run) removeEntry(ctx context.Context, gone transfer.UploadEntry) error {
@@ -185,7 +186,7 @@ func (r *run) start(ctx context.Context, entries []transfer.UploadEntry, key [32
 	if err != nil {
 		return nil, err
 	}
-	sealed, err := r.deps.Crypto.SealData(ctx, r.getKeyContext(), key[:])
+	sealed, err := r.deps.Crypto.SealData(ctx, getKeyContext(r.in), key[:])
 	if err != nil {
 		return nil, fmt.Errorf("seal the key of an upload: %w", err)
 	}
@@ -206,17 +207,17 @@ func (r *run) start(ctx context.Context, entries []transfer.UploadEntry, key [32
 	return &session{up: up, entry: entry, key: key, sealer: sealer, hasher: r.deps.Digests.Create(), source: nil}, nil
 }
 
-func (r *run) restoreHash(s *session) error {
+func (s *session) restoreHash() error {
 	held := 0
 	for slices.Contains(s.up.Done, held+1) {
 		held++
 	}
 	if s.entry.PartsDone <= held {
-		return r.unmarshalHash(s)
+		return s.unmarshalHash()
 	}
 	s.entry.PartsDone, s.entry.StoredHashState = 0, nil
 	for number := 1; number <= held; number++ {
-		if _, err := r.readPart(s, number, make([]byte, r.getPartLength(s, number))); err != nil {
+		if _, err := s.readPart(number, make([]byte, s.getPartLength(number))); err != nil {
 			return err
 		}
 	}
@@ -224,7 +225,7 @@ func (r *run) restoreHash(s *session) error {
 	return nil
 }
 
-func (r *run) unmarshalHash(s *session) error {
+func (s *session) unmarshalHash() error {
 	if s.entry.PartsDone == 0 {
 		return nil
 	}
@@ -234,11 +235,11 @@ func (r *run) unmarshalHash(s *session) error {
 	return nil
 }
 
-func (r *run) getPartLength(s *session, number int) int64 {
+func (s *session) getPartLength(number int) int64 {
 	return min(s.up.PartSize, s.sealer.GetStoredSize()-int64(number-1)*s.up.PartSize)
 }
 
-func (r *run) readPart(s *session, number int, buffer []byte) ([]byte, error) {
+func (s *session) readPart(number int, buffer []byte) ([]byte, error) {
 	if _, err := s.sealer.ReadStoredAt(buffer, int64(number-1)*s.up.PartSize, s.source); err != nil && !errors.Is(err, io.EOF) {
 		return nil, err
 	}
@@ -251,7 +252,7 @@ func (r *run) readPart(s *session, number int, buffer []byte) ([]byte, error) {
 func (r *run) sendRest(ctx context.Context, s *session) (transfer.UploadResult, error) {
 	buffer := make([]byte, s.up.PartSize)
 	for number := s.entry.PartsDone + 1; number <= s.up.PartCount; number++ {
-		part, err := r.readPart(s, number, buffer[:r.getPartLength(s, number)])
+		part, err := s.readPart(number, buffer[:s.getPartLength(number)])
 		if err != nil {
 			return transfer.UploadResult{}, err
 		}

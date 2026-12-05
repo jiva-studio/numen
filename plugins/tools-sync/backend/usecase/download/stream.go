@@ -60,7 +60,7 @@ func (r *run) stageStream(ctx context.Context) error {
 }
 
 func (r *run) findPosition(ctx context.Context) (*position, error) {
-	defer r.use.lockEntries(r.in.Vault)()
+	defer r.lockEntries(r.in.Vault)()
 	fresh := &position{header: nil, next: 0, hasher: r.deps.Digests.Create(), state: nil}
 	entries, err := r.deps.Entries.ReadDownloads(ctx, r.in.Vault)
 	if err != nil {
@@ -113,7 +113,7 @@ func (r *run) stageBody(ctx context.Context, body *byteCounter, at *position) er
 		plain, err = r.deps.Cipher.OpenStreamFrom(r.in.Key, [16]byte(r.in.FileID), at.header, at.next, r.in.Size, body)
 	}
 	if err != nil {
-		return r.getReadFailure(err, body)
+		return body.getReadFailure(err)
 	}
 	if at.next == 0 {
 		at.header = plain.GetHeader()
@@ -152,18 +152,18 @@ func (r *run) copyChunks(ctx context.Context, plain ports.PlainBlob, at *positio
 }
 
 func (r *run) settleReadFailure(ctx context.Context, err error, at *position, body *byteCounter) error {
-	failure := r.getReadFailure(err, body)
+	failure := body.getReadFailure(err)
 	if errors.Is(failure, ErrIntegrity) {
 		return failure
 	}
 	return errors.Join(failure, r.keepStarted(ctx, at))
 }
 
-func (r *run) getReadFailure(err error, body *byteCounter) error {
+func (c *byteCounter) getReadFailure(err error) error {
 	if !errors.Is(err, transfer.ErrCannotOpenBlob) {
 		return err
 	}
-	if body.isEnded && body.count < body.want {
+	if c.isEnded && c.count < c.want {
 		return fmt.Errorf("the sync server stopped sending the file: %w", io.ErrUnexpectedEOF)
 	}
 	return fmt.Errorf("%w: %w", ErrIntegrity, err)
@@ -196,7 +196,7 @@ func (r *run) keepStarted(ctx context.Context, at *position) error {
 }
 
 func (r *run) keep(ctx context.Context, at *position) error {
-	defer r.use.lockEntries(r.in.Vault)()
+	defer r.lockEntries(r.in.Vault)()
 	entries, err := r.deps.Entries.ReadDownloads(ctx, r.in.Vault)
 	if err != nil {
 		return err

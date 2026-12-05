@@ -7,7 +7,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/blobseal"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/dropdownload"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchprogress"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/listdownloads"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/downloadwire"
@@ -16,7 +15,7 @@ import (
 const guidePath = "Books/Guide.pdf"
 
 func newDownloads(w *synctest.PhoneWorld) *downloadwire.Downloads {
-	fetch := fetchfile.NewFetchFile(w.Phone.FetchDeps())
+	fetch := w.Phone.FetchDeps().NewFetchFile()
 	return downloadwire.New(
 		fetch,
 		dropdownload.NewDropDownload(dropdownload.Deps{Host: w.Phone.Host, State: w.Phone.State}),

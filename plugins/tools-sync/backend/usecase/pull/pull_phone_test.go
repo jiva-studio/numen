@@ -11,7 +11,6 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/fetchfile"
 )
 
 const (
@@ -211,7 +210,7 @@ func TestPullChanges_ListsNothingNewAfterOnDemandTurnsOffAndTheAbsentFileStaysFe
 	if text, ok := p.b.ReadNote(target, "Books/Atlas.pdf"); !ok || text != getHeavy() {
 		t.Errorf("new file = %d bytes (there: %v), want it downloaded at once", len(text), ok)
 	}
-	if err := fetchfile.NewFetchFile(p.b.FetchDeps()).Execute(t.Context(), target, guidePath); err != nil {
+	if err := p.b.FetchDeps().NewFetchFile().Execute(t.Context(), target, guidePath); err != nil {
 		t.Fatalf("fetch of the absent file = %v, want nil", err)
 	}
 	if text, ok := p.b.ReadNote(target, guidePath); !ok || text != getHeavy() || p.b.IsAbsent(t, target, guidePath) {

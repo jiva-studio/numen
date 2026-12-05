@@ -91,7 +91,7 @@ func (u *DownloadFile) lockEntries(vault domain.VaultID) func() {
 // Execute brings the file down into a staged file of the store folder, checks it against the hash of its blob and
 // its plain hash, and returns the name of the staged file.
 func (u *DownloadFile) Execute(ctx context.Context, in transfer.DownloadInput) (string, error) {
-	r := &run{use: u, deps: u.deps, in: in, name: note.GetStoredName(in.FileID), store: u.deps.Host.Store(in.Vault)}
+	r := &run{lockEntries: u.lockEntries, deps: u.deps, in: in, name: note.GetStoredName(in.FileID), store: u.deps.Host.Store(in.Vault)}
 	defer u.Hold(in.Vault, r.name)()
 	var err error
 	if in.BlobSize <= note.BigFileLimit {
@@ -121,7 +121,7 @@ func (u *DownloadFile) Forget(ctx context.Context, vault domain.VaultID, fileID 
 
 // Discard deletes the staged file of a download and its state.
 func (u *DownloadFile) Discard(ctx context.Context, vault domain.VaultID, fileID []byte) error {
-	r := &run{use: u, deps: u.deps, in: transfer.DownloadInput{
+	r := &run{lockEntries: u.lockEntries, deps: u.deps, in: transfer.DownloadInput{
 		Vault: vault, RemoteID: nil, FileID: fileID, Path: "", BlobID: nil, BlobHash: nil, BlobSize: 0, Key: [32]byte{}, Hash: "", Size: 0, HeadRev: nil, Baseline: nil,
 	}, name: note.GetStoredName(fileID), store: u.deps.Host.Store(vault)}
 	return r.discard(ctx)
@@ -180,15 +180,15 @@ func withoutFile(entries []transfer.DownloadEntry, fileID []byte) []transfer.Dow
 }
 
 type run struct {
-	use   *DownloadFile
-	deps  Deps
-	in    transfer.DownloadInput
-	name  string
-	store ports.Store
+	lockEntries func(domain.VaultID) func()
+	deps        Deps
+	in          transfer.DownloadInput
+	name        string
+	store       ports.Store
 }
 
 func (r *run) discard(ctx context.Context) error {
-	defer r.use.lockEntries(r.in.Vault)()
+	defer r.lockEntries(r.in.Vault)()
 	entries, err := r.deps.Entries.ReadDownloads(ctx, r.in.Vault)
 	if err != nil {
 		return err

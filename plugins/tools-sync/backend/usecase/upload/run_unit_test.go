@@ -914,7 +914,7 @@ func TestSendParts_StartResumeAndErrors(t *testing.T) {
 		key[0] = 0x77
 		var salt [16]byte
 		salt[0] = 0x22
-		sealedKey, err := crypto.SealData(t.Context(), r.getKeyContext(), key[:])
+		sealedKey, err := crypto.SealData(t.Context(), getKeyContext(r.in), key[:])
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -943,8 +943,8 @@ func TestSendParts_StartResumeAndErrors(t *testing.T) {
 		if uploads.startCalls != 0 || uploads.resumeCalls != 1 || !bytes.Equal(uploads.lastResumeBlob, []byte("blob-resumed")) {
 			t.Fatalf("start=%d resume=%d blob=%q, want 0, 1, blob-resumed", uploads.startCalls, uploads.resumeCalls, uploads.lastResumeBlob)
 		}
-		if !bytes.Equal(crypto.lastOpenCtx, r.getKeyContext()) {
-			t.Errorf("openCtx = %x, want %x", crypto.lastOpenCtx, r.getKeyContext())
+		if !bytes.Equal(crypto.lastOpenCtx, getKeyContext(r.in)) {
+			t.Errorf("openCtx = %x, want %x", crypto.lastOpenCtx, getKeyContext(r.in))
 		}
 		if digest.restoreCalls != 1 {
 			t.Errorf("restoreCalls = %d, want 1", digest.restoreCalls)
@@ -963,7 +963,7 @@ func TestSendParts_StartResumeAndErrors(t *testing.T) {
 		var key [32]byte
 		key[0] = 0x33
 		var salt [16]byte
-		sealedKey, err := crypto.SealData(t.Context(), r.getKeyContext(), key[:])
+		sealedKey, err := crypto.SealData(t.Context(), getKeyContext(r.in), key[:])
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -997,7 +997,7 @@ func TestSendParts_StartResumeAndErrors(t *testing.T) {
 		var key [32]byte
 		key[0] = 0x55
 		var salt [16]byte
-		sealedKey, err := crypto.SealData(t.Context(), r.getKeyContext(), key[:])
+		sealedKey, err := crypto.SealData(t.Context(), getKeyContext(r.in), key[:])
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1160,27 +1160,27 @@ func TestSendParts_StartResumeAndErrors(t *testing.T) {
 
 	t.Run("readPart accepts io.EOF and propagates non-EOF and hash errors", func(t *testing.T) {
 		t.Parallel()
-		r, _, _, _, _, digest := newBigRun(t)
+		_, _, _, _, _, digest := newBigRun(t)
 		s := &session{
 			up:     transfer.Upload{PartSize: 100, PartCount: 1},
 			sealer: &fakeStoredBlob{storedSize: 10, readFn: func(p []byte, _ int64, _ io.ReaderAt) (int, error) { return copy(p, "0123456789"), io.EOF }},
 			hasher: digest,
 		}
-		got, err := r.readPart(s, 1, make([]byte, 10))
+		got, err := s.readPart(1, make([]byte, 10))
 		if err != nil || string(got) != "0123456789" {
 			t.Fatalf("readPart EOF got (%q, %v), want (0123456789, nil)", got, err)
 		}
 
 		sentinel := errors.New("sealer boom")
 		s.sealer = &fakeStoredBlob{storedSize: 10, readFn: func(_ []byte, _ int64, _ io.ReaderAt) (int, error) { return 0, sentinel }}
-		if _, err := r.readPart(s, 1, make([]byte, 10)); !errors.Is(err, sentinel) {
+		if _, err := s.readPart(1, make([]byte, 10)); !errors.Is(err, sentinel) {
 			t.Fatalf("readPart sealer err = %v, want %v", err, sentinel)
 		}
 
 		hashErr := errors.New("hash boom")
 		s.sealer = &fakeStoredBlob{storedSize: 10, readFn: func(p []byte, _ int64, _ io.ReaderAt) (int, error) { return len(p), nil }}
 		digest.writeErr = hashErr
-		if _, err := r.readPart(s, 1, make([]byte, 10)); !errors.Is(err, hashErr) {
+		if _, err := s.readPart(1, make([]byte, 10)); !errors.Is(err, hashErr) {
 			t.Fatalf("readPart hash err = %v, want %v", err, hashErr)
 		}
 	})
@@ -1228,7 +1228,7 @@ func TestSendParts_StartResumeAndErrors(t *testing.T) {
 		t.Run("resume NewSealer error", func(t *testing.T) {
 			t.Parallel()
 			r, uploads, cipher, entries, crypto, _ := newBigRun(t)
-			sealedKey, err := crypto.SealData(t.Context(), r.getKeyContext(), make([]byte, 32))
+			sealedKey, err := crypto.SealData(t.Context(), getKeyContext(r.in), make([]byte, 32))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -1246,7 +1246,7 @@ func TestSendParts_StartResumeAndErrors(t *testing.T) {
 		t.Run("resume restoreHash unmarshal error", func(t *testing.T) {
 			t.Parallel()
 			r, uploads, _, entries, crypto, digest := newBigRun(t)
-			sealedKey, err := crypto.SealData(t.Context(), r.getKeyContext(), make([]byte, 32))
+			sealedKey, err := crypto.SealData(t.Context(), getKeyContext(r.in), make([]byte, 32))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -1265,7 +1265,7 @@ func TestSendParts_StartResumeAndErrors(t *testing.T) {
 		t.Run("resume restoreHash rebuild readPart error", func(t *testing.T) {
 			t.Parallel()
 			r, uploads, _, entries, crypto, digest := newBigRun(t)
-			sealedKey, err := crypto.SealData(t.Context(), r.getKeyContext(), make([]byte, 32))
+			sealedKey, err := crypto.SealData(t.Context(), getKeyContext(r.in), make([]byte, 32))
 			if err != nil {
 				t.Fatal(err)
 			}
