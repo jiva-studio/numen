@@ -133,4 +133,3 @@ func toUploadFailureRecord(failure vaultlink.UploadFailure) uploadFailureRecord 
 func fromUploadFailureRecord(record uploadFailureRecord) vaultlink.UploadFailure {
 	return vaultlink.UploadFailure{Path: record.Path, Hash: record.Hash, Reason: record.Reason, FailedAt: record.FailedAt}
 }
-

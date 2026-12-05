@@ -130,7 +130,7 @@ func newRenameFixture(t *testing.T) *renameFixture {
 		vaultKey: vaultKey,
 	}
 	f.uc = NewRenameRemoteVault(Deps{
-		Log:      cataloglog.NewLog(cataloglog.Deps{
+		Log: cataloglog.NewLog(cataloglog.Deps{
 			Catalog: f.catalog, Format: fakeConnectFormat{}, Bodies: syncformat.NewCatalogBodies(), Chain: f.chain, Crypto: f.crypto, Identity: f.identity,
 			Journals: f.journals,
 		}),
