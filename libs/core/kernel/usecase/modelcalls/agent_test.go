@@ -1,4 +1,4 @@
-package connection_test
+package modelcalls_test
 
 import (
 	"context"
@@ -8,13 +8,13 @@ import (
 	connectiondomain "github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
 	modelcalldomain "github.com/jiva-studio/numen/libs/core/kernel/domain/modelcall"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection/modelcalltest"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/modelcalls"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/modelcalls/modelcalltest"
 )
 
 type agentSetup struct {
 	world *modelcalltest.World
-	calls *connection.Calls
+	calls *modelcalls.Calls
 }
 
 func newAgentSetup(t *testing.T) *agentSetup {
@@ -24,7 +24,7 @@ func newAgentSetup(t *testing.T) *agentSetup {
 	w.Rows.Set(consumerID, modelcalltest.CompleteOperation, connectiondomain.Row{ConnectionID: entry.ID, Options: map[string]string{"model": "sonnet", "reasoning": "high"}})
 	return &agentSetup{
 		world: w,
-		calls: connection.NewCalls(connection.Connections{Resolve: w.Resolve, ReadSecrets: w.ReadSecrets, Rows: w.Rows.ListRows}, w.Source, w.Clock, w.Waits.Wait, w.Notices.ReportSetAside),
+		calls: modelcalls.NewCalls(modelcalls.Connections{Resolve: w.Resolve, ReadSecrets: w.ReadSecrets, Rows: w.Rows.ListRows}, w.Source, w.Clock, w.Waits.Wait, w.Notices.ReportSetAside),
 	}
 }
 

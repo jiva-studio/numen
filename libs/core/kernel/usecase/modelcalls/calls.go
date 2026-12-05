@@ -1,4 +1,4 @@
-package connection
+package modelcalls
 
 import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
@@ -16,7 +16,7 @@ import (
 // rather than the person.
 type Calls struct {
 	resolve      connectionport.ResolveConnection
-	readSecrets  ReadConnectionSecrets
+	readSecrets  ReadSecrets
 	rows         RowLister
 	titles       OperationTitles
 	source       connectionport.ProviderSource
@@ -32,7 +32,7 @@ type Calls struct {
 // HandleAnswer, where set, receives the id of a connection each time its provider answered a call.
 type Connections struct {
 	Resolve      connectionport.ResolveConnection
-	ReadSecrets  ReadConnectionSecrets
+	ReadSecrets  ReadSecrets
 	Rows         RowLister
 	Titles       OperationTitles
 	HandleAnswer func(connectionID string)

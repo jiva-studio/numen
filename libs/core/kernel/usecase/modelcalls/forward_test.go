@@ -1,4 +1,4 @@
-package connection_test
+package modelcalls_test
 
 import (
 	"errors"
@@ -8,15 +8,15 @@ import (
 	modelcalldomain "github.com/jiva-studio/numen/libs/core/kernel/domain/modelcall"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection/modelcalltest"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/modelcalls"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/modelcalls/modelcalltest"
 )
 
 func TestForwardedCallsReachTheCallsSetLaterAndFindNoConnectionBefore(t *testing.T) {
 	s := newSetup(t, modelcalltest.ChatOperation)
 	s.world.Provider.SetScript(addressOne, nil, "partial")
 	var current connectionport.ModelCalls
-	forwarded := connection.NewForwardedCalls(func() connectionport.ModelCalls { return current })
+	forwarded := modelcalls.NewForwardedCalls(func() connectionport.ModelCalls { return current })
 	request := modelcalldomain.Request{Operation: modelcalltest.ChatOperation}
 
 	_, before := forwarded.Call(t.Context(), consumerID, request, func([]byte) error { return nil })

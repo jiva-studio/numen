@@ -1,4 +1,4 @@
-package connection_test
+package modelcalls_test
 
 import (
 	"context"
@@ -9,8 +9,8 @@ import (
 	connectiondomain "github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
 	modelcalldomain "github.com/jiva-studio/numen/libs/core/kernel/domain/modelcall"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection/modelcalltest"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/modelcalls"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/modelcalls/modelcalltest"
 )
 
 func (s *setup) completePreferring(t *testing.T, preferred *modelcalldomain.PreferredRow) (string, error) {
@@ -156,8 +156,8 @@ type listedOptions struct {
 	operations   []string
 }
 
-func newRows(w *modelcalltest.World, asked *listedOptions) *connection.Rows {
-	return connection.NewRows(w.Resolve, w.Rows.ListRows,
+func newRows(w *modelcalltest.World, asked *listedOptions) *modelcalls.Rows {
+	return modelcalls.NewRows(w.Resolve, w.Rows.ListRows,
 		func(_ context.Context, connectionID, field string, options map[string]string, operations []string) ([]modelcalldomain.Option, error) {
 			*asked = listedOptions{connectionID, field, options, operations}
 			return []modelcalldomain.Option{{Value: "model-one", Title: "Model one"}}, nil
