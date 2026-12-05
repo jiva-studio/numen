@@ -15,13 +15,10 @@ import (
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
 
-// openReadWindow opens the window and waits for its first read of the vault. That read ends by deleting the
-// temporary copies that unfinished saves left, under the locks of the installation. The writers of this
-// fixture have locks of their own, so a write that starts before the read has ended can lose its copy to the
-// sweep.
 func openReadWindow(t *testing.T, hold *held, notes map[string]string) *going {
 	t.Helper()
 	f := openWindow(t, hold, notes)
+	// The read ends with the sweep of unfinished copies; the writers of this fixture share no lock with it.
 	f.read(t)
 	return f
 }
