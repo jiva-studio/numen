@@ -1,3 +1,5 @@
+import { win } from '@numen/ui'
+
 /**
  * A link that leads out of the application.
  *
@@ -8,6 +10,7 @@
 
 const isExternalLink = (target: URL, here: URL): boolean =>
   target.protocol !== here.protocol || target.host !== here.host
+
 
 /** The schemes passed to the browser. Any other scheme is not opened. */
 const ALLOWED_SCHEMES = new Set(['http:', 'https:', 'mailto:', 'tel:'])
@@ -22,7 +25,7 @@ type LinkOpener = (href: string) => void
  */
 export const interceptExternalLinks = (
   openLink: LinkOpener,
-  root: Document = document,
+  root: Document = win.document,
 ): (() => void) => {
   const onPress = (press: MouseEvent) => {
     const pressed = press.target as Partial<Pick<Element, 'closest'>> | null
