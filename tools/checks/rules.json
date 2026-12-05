@@ -1099,6 +1099,25 @@
       "target": "test-env-in-prod"
     },
     {
+      "name": "go/test-skip",
+      "paths": [
+        "**/*_test.go",
+        "**/go.mod",
+        "go.work"
+      ],
+      "tags": [
+        "structure",
+        "go",
+        "core",
+        "library",
+        "plugin",
+        "fast"
+      ],
+      "selftest": "structure/go/test-skip/check_test.go",
+      "runner": "go",
+      "target": "test-skip"
+    },
+    {
       "name": "go/transports",
       "paths": [
         "libs/core/kernel/**",
@@ -1525,6 +1544,25 @@
       "runner": "verifiers",
       "module": "structure/ts/lint-config/check.mjs",
       "export": "LINT_CONFIG_VERIFIERS"
+    },
+    {
+      "name": "ts/test-skip",
+      "paths": [
+        "**/*.{ts,tsx,mts,cts,js,mjs,cjs}"
+      ],
+      "tags": [
+        "structure",
+        "ts",
+        "core",
+        "window",
+        "library",
+        "plugin",
+        "fast"
+      ],
+      "selftest": "structure/ts/test-skip/check.test.mjs",
+      "runner": "verifiers",
+      "module": "structure/ts/test-skip/check.mjs",
+      "export": "TEST_SKIP_VERIFIERS"
     },
     {
       "name": "ts/plugin-names",
