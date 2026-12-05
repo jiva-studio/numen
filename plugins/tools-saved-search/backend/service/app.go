@@ -14,6 +14,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/api"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/internal/adapter/logging"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/internal/adapter/random"
+	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/internal/adapter/recordjson"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/internal/adapter/settings"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/usecase/refresh"
@@ -159,7 +160,7 @@ func openFromEnv() (Hosts, error) {
 	}
 	open := func(id domain.VaultID) refresh.Vault {
 		vault := client.With(id)
-		return refresh.Vault{Notes: noteFiles{vault.Files, vault.Files, vault.Notes}, Lookup: vault.Notes, Search: search.With(id), Store: store.With(id)}
+		return refresh.Vault{Notes: noteFiles{vault.Files, vault.Files, vault.Notes}, Lookup: vault.Notes, Search: search.With(id), Store: store.With(id), Records: recordjson.Codec{}}
 	}
 	return Hosts{Open: open, Window: client.Vaults, Tasks: queue}, nil
 }

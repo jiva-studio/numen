@@ -1,5 +1,5 @@
 // Stryker disable StringLiteral: interface copy
-const SUPPORT_EMAIL = 'support@jiva.studio'
+const SUPPORT_EMAIL = 'support@numen.md'
 
 function getWaitText(seconds: number): string {
   if (seconds <= 0) {

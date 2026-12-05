@@ -11,6 +11,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/domain/resultcache"
+	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/internal/adapter/recordjson"
 )
 
 func TestRunSearchWaitPageSizePollingPaginationAndErrors(t *testing.T) {
@@ -371,7 +372,7 @@ func TestRecordFailureBranches(t *testing.T) {
 
 func TestWriteRecordReturnsEncodeErrorOnNaN(t *testing.T) {
 	store := &fakeStore{files: map[string][]byte{}}
-	if err := writeRecord(t.Context(), store, "nan.json", resultcache.Record{Floor: math.NaN()}); err == nil {
+	if err := writeRecord(t.Context(), Vault{Store: store, Records: recordjson.Codec{}}, "nan.json", resultcache.Record{Floor: math.NaN()}); err == nil {
 		t.Error("writeRecord(NaN) = nil, want JSON encode error")
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/domain/resultcache"
+	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/internal/adapter/recordjson"
 	"github.com/jiva-studio/numen/plugins/tools-saved-search/backend/searchnote"
 )
 
@@ -169,14 +170,14 @@ func TestGetLastRunAndGetRunTimeBoundaries(t *testing.T) {
 
 func TestReadRecordHandlesErrorAndBrokenJSON(t *testing.T) {
 	store := &fakeStore{files: map[string][]byte{"broken.json": []byte("{bad json")}}
-	_, ok, err := readRecord(t.Context(), store, "broken.json")
+	_, ok, err := readRecord(t.Context(), Vault{Store: store, Records: recordjson.Codec{}}, "broken.json")
 	if err != nil || ok {
 		t.Errorf("readRecord(broken) = (ok=%v, err=%v), want (false, nil)", ok, err)
 	}
 
 	wantErr := errors.New("io error")
 	store.readErr = wantErr
-	_, ok, err = readRecord(t.Context(), store, "broken.json")
+	_, ok, err = readRecord(t.Context(), Vault{Store: store, Records: recordjson.Codec{}}, "broken.json")
 	if ok || !errors.Is(err, wantErr) {
 		t.Errorf("readRecord(err) = (ok=%v, err=%v), want (false, %v)", ok, err, wantErr)
 	}
