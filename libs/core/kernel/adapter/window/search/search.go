@@ -12,6 +12,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/convert"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchcancel"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
@@ -177,7 +178,7 @@ func (h *Handler) GetIndexStats(
 	if err != nil {
 		return nil, wire.NewInternalError(err)
 	}
-	return connect.NewResponse(wire.ConvertIndexStatsToWire(stats)), nil
+	return connect.NewResponse(convert.ConvertIndexStatsToWire(stats)), nil
 }
 
 func convertNoteTypeToWire(noteType domain.NoteType) string {

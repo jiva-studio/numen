@@ -1,4 +1,4 @@
-package wire
+package convert
 
 import (
 	"context"

@@ -10,6 +10,7 @@ import (
 
 	windowdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/convert"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -51,7 +52,7 @@ func (h *Connections) GetNoteConnection(
 	if err != nil {
 		return nil, wire.NewInternalError(err)
 	}
-	return connect.NewResponse(&v1.GetNoteConnectionResponse{NoteConnection: wire.ConvertConnectionToWire(found)}), nil
+	return connect.NewResponse(&v1.GetNoteConnectionResponse{NoteConnection: convert.ConvertConnectionToWire(found)}), nil
 }
 
 // SaveNoteConnection replaces the records between two notes in both notes or in
@@ -63,7 +64,7 @@ func (h *Connections) SaveNoteConnection(
 	if err != nil {
 		return nil, err
 	}
-	saving, err := wire.ConvertConnectionFromWire(r.Msg.GetNoteConnection())
+	saving, err := convert.ConvertConnectionFromWire(r.Msg.GetNoteConnection())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
@@ -126,7 +127,7 @@ func (h *Connections) CreateNoteConnectionSide(
 	if err != nil {
 		return nil, err
 	}
-	side, err := wire.ConvertSideFromWire(r.Msg.GetSide())
+	side, err := convert.ConvertSideFromWire(r.Msg.GetSide())
 	if err != nil || side == nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.Join(errNoSide, err))
 	}
@@ -151,11 +152,11 @@ func (h *Links) CreateRelatedNote(
 	if err != nil {
 		return nil, err
 	}
-	role, ok := wire.ConvertRoleFromWire(r.Msg.GetRole())
+	role, ok := convert.ConvertRoleFromWire(r.Msg.GetRole())
 	if !ok {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("no note is created in this role"))
 	}
-	marker, ok := wire.ConvertMarkerFromWire(r.Msg.GetMarker())
+	marker, ok := convert.ConvertMarkerFromWire(r.Msg.GetMarker())
 	if !ok {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("no link has this marker"))
 	}
@@ -196,12 +197,12 @@ func (h *Links) ListBacklinks(
 	for _, b := range found {
 		out.Backlinks = append(out.Backlinks, &v1.Backlink{
 			From:       &v1.Note{Path: b.From},
-			Role:       wire.ConvertRoleToWire(b.Role),
-			SourceRole: wire.ConvertRoleToWire(b.SourceRole),
+			Role:       convert.ConvertRoleToWire(b.Role),
+			SourceRole: convert.ConvertRoleToWire(b.SourceRole),
 			Type:       b.Type,
 			Note:       b.Note,
 			Label:      b.Label,
-			Marker:     wire.ConvertMarkerToWire(b.Marker),
+			Marker:     convert.ConvertMarkerToWire(b.Marker),
 		})
 	}
 	return connect.NewResponse(out), nil

@@ -1,4 +1,4 @@
-package wire
+package convert
 
 import (
 	"context"
@@ -47,7 +47,7 @@ func NewCallStatusError(ctx context.Context, err error) error {
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return connect.NewError(connect.CodeCanceled, ctxErr)
 	}
-	return NewInternalError(err)
+	return connect.NewError(connect.CodeInternal, err)
 }
 
 // ConvertPriorityFromWire returns the priority of a call; an unspecified priority is background.

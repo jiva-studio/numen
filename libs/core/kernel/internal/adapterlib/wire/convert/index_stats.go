@@ -1,4 +1,4 @@
-package wire
+package convert
 
 import (
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
