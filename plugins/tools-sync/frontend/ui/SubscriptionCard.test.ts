@@ -201,10 +201,10 @@ const changePlanTo = async (wrapper: VueWrapper, size: string) => {
 const ENDED = createResponse({ phase: 'deleted' })
 
 const findLink = (wrapper: VueWrapper, text: string) =>
-  wrapper.findAll('.sync-start button').find((one) => one.text() === text)
+  wrapper.findAll('.sync-start__link').find((one) => one.text() === text)
 
 const getLinkNames = (wrapper: VueWrapper): string[] =>
-  wrapper.findAll('.sync-start button').map((one) => one.text())
+  wrapper.findAll('.sync-start__link').map((one) => one.text())
 
 const findDialog = (name: string) =>
   Array.from(document.body.querySelectorAll<HTMLElement>('[role="dialog"]')).find(
@@ -243,7 +243,7 @@ describe('SubscriptionCard', () => {
 
     expect(wrapper.find('.subscription__badge').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('No subscription')
-    expect(wrapper.get('.sync-start h3').text()).toBe('Sync your vaults between your devices')
+    expect(wrapper.get('.empty-block__title').text()).toBe('Sync your vaults between your devices')
     expect(wrapper.text()).toContain('Pick the storage you need, change it any time.')
     expect(getLinkNames(wrapper)).toStrictEqual(['Choose a plan', 'I have a key'])
     expect(findChoose(wrapper)).toBeUndefined()

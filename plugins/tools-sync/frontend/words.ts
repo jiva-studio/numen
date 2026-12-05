@@ -45,12 +45,18 @@ export const WORDS = {
       title: 'End-to-end encrypted',
       text: 'Only your devices can read your notes. The server never sees them.',
     },
-    { title: 'Unlimited devices', text: 'Every computer with your identity keeps the same vaults.' },
+    {
+      title: 'Unlimited devices',
+      text: 'Every computer with your identity keeps the same vaults.',
+    },
     {
       title: 'Privacy first',
       text: 'No email and no name. The subscription belongs to your identity.',
     },
-    { title: 'Your notes stay yours', text: 'Cancel any time. Nothing on your computers is deleted.' },
+    {
+      title: 'Your notes stay yours',
+      text: 'Cancel any time. Nothing on your computers is deleted.',
+    },
   ],
   subscribe: 'Subscribe',
   licenseKey: 'License key',
