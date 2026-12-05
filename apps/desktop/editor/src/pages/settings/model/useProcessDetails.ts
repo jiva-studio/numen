@@ -1,20 +1,15 @@
 import { computed, shallowRef, watch } from 'vue'
 import type { ProcessHost } from '@numen/plugin-loader'
-import { WORDS } from '../words'
 
-/** Follows the details of the process selected in settings. */
+/** Follows the details the process of the plugin reports while it runs; none while it is stopped. */
 export function useProcessDetails(getPluginId: () => string, getProcesses: () => ProcessHost) {
-  const status = shallowRef('')
   const reported = shallowRef<readonly { readonly label: string; readonly value: string }[]>([])
   watch(
     [getPluginId, getProcesses],
     ([pluginId, processes], _, onCleanup) => {
-      status.value = ''
       reported.value = []
       const subscription = processes.watch((running) => {
-        const selected = running.find((process) => process.pluginId === pluginId)
-        reported.value = selected?.details ?? []
-        status.value = selected ? WORDS.noDetails : WORDS.pluginStopped
+        reported.value = running.find((process) => process.pluginId === pluginId)?.details ?? []
       })
       onCleanup(() => subscription.dispose())
     },
@@ -27,5 +22,5 @@ export function useProcessDetails(getPluginId: () => string, getProcesses: () =>
       value,
     })),
   )
-  return { status, details }
+  return { details }
 }
