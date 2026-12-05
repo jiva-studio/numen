@@ -38,7 +38,7 @@ type Backend struct {
 // NewBackend returns the backend over the dependencies of a pass.
 func NewBackend(deps assembly.Deps) *Backend {
 	heads := listheads.NewListHeads(listheads.Deps{Keys: catalog.NewListVaultKeys(deps.Catalogs.NewCatalogDeps()), Heads: deps.Keys.NewListVaultHeads()})
-	listing := deps.VaultList.NewListing()
+	listing, shares, subscription := deps.VaultList.NewListing(), deps.Shares.NewShareUses(deps.VaultList.Host), deps.Subscription.NewSubscriptionUses()
 	return &Backend{
 		Lifecycle: lifecyclewire.New(), Downloads: nil, Invites: nil, listing: listing,
 		Vaults: vaultwire.New(
@@ -46,9 +46,9 @@ func NewBackend(deps assembly.Deps) *Backend {
 			vaultwire.NewConnections(deps.Catalogs.NewConnectionUses(heads)),
 			vaultwire.NewRemovals(deps.Catalogs.NewRemovalUses(share.NewCloseShares(deps.Shares.NewShareDeps()))),
 		),
-		Shares:         sharewire.New(deps.Shares.NewShareUses(deps.VaultList.Host)),
+		Shares:         sharewire.New(shares.List, shares.Get, shares.Remove, shares.Stop),
 		ReceivedShares: sharewire.NewReceivedShares(receive.NewListReceivedShares(deps.ReceivedShares.NewReceiveDeps()), deps.Catalogs.NewLeave()),
-		Subscription:   subscriptionwire.New(deps.Subscription.NewSubscriptionUses()),
+		Subscription:   subscriptionwire.New(subscription.Identity, subscription.Read, subscription.List, subscription.Change, subscription.Link, subscription.Unlink),
 		Payments:       subscriptionwire.NewPayments(deps.Subscription.NewPaymentUses()),
 		Account:        accountwire.New(),
 	}

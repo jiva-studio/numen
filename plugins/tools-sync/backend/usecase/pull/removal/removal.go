@@ -21,7 +21,7 @@ type Guard interface {
 
 // Files reads and removes the files of the vault.
 type Files interface {
-	Read(ctx context.Context, filePath string) (hash string, stat domain.FileStat, isListed bool, err error)
+	Read(ctx context.Context, filePath string) (transfer.LocalFile, error)
 	Remove(ctx context.Context, filePath string, baseline *domain.FileStat) error
 }
 
@@ -61,7 +61,8 @@ func (q *Queue) Apply(ctx context.Context, stored *note.StoredRevision, record t
 		}
 		return nil
 	}
-	hash, stat, isListed, err := q.files.Read(ctx, record.Path)
+	local, err := q.files.Read(ctx, record.Path)
+	hash, stat, isListed := local.Hash, local.Stat, local.IsListed
 	isNotAFile := errors.Is(err, host.ErrNotANote)
 	if err != nil && !isNotAFile {
 		return err

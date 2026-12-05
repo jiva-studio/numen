@@ -58,11 +58,18 @@ func (c *Client) MatchDocuments(ctx context.Context, call Call, paths []string) 
 	return res.Msg.GetPaths(), res.Msg.GetWarning(), nil
 }
 
+// FoundDocuments is the answer of FindDocuments: the paths the call holds for, their estimated count and the warning.
+type FoundDocuments struct {
+	Paths          []string
+	EstimatedCount int64
+	Warning        string
+}
+
 // FindDocuments returns at most limit paths the call holds for, their estimated count and the warning.
-func (c *Client) FindDocuments(ctx context.Context, call Call, limit int32) ([]string, int64, string, error) {
+func (c *Client) FindDocuments(ctx context.Context, call Call, limit int32) (FoundDocuments, error) {
 	res, err := c.rpc.FindDocuments(ctx, connect.NewRequest(&v1.FindDocumentsRequest{Call: call.write(), Limit: limit}))
 	if err != nil {
-		return nil, 0, "", err
+		return FoundDocuments{}, err
 	}
-	return res.Msg.GetPaths(), res.Msg.GetEstimatedCount(), res.Msg.GetWarning(), nil
+	return FoundDocuments{Paths: res.Msg.GetPaths(), EstimatedCount: res.Msg.GetEstimatedCount(), Warning: res.Msg.GetWarning()}, nil
 }

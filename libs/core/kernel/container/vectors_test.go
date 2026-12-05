@@ -34,12 +34,12 @@ func TestAContainerWithoutSettingsEmbedsWithNothing(t *testing.T) {
 		t.Errorf("closer failed: %v", err)
 	}
 
-	indexing, asking, closer, why := cfg.Embedders(t.Context())
+	sources, closer, why := cfg.Embedders(t.Context())
 	if why != nil {
 		t.Fatalf("want no reason from Embedders, got %v", why)
 	}
-	if indexing != nil || asking != nil {
-		t.Errorf("expected nil embedders when plugin absent, got indexing=%v asking=%v", indexing, asking)
+	if sources.Indexing != nil || sources.Asking != nil {
+		t.Errorf("expected nil embedders when plugin absent, got indexing=%v asking=%v", sources.Indexing, sources.Asking)
 	}
 	if closer == nil {
 		t.Error("expected non-nil closer")

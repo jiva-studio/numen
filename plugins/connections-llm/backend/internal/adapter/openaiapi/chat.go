@@ -55,11 +55,12 @@ type streamBody struct {
 func (g *Gateway) Chat(
 	ctx context.Context, call connection.Call, limit time.Duration, request *llm.ChatRequest, send func(*llm.ChatFrame) error,
 ) (*llm.ChatFinish, error) {
-	response, requestCtx, cancel, err := g.openStream(ctx, call, limit, newStreamBody(call, request))
+	requestCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	response, err := g.openStream(ctx, requestCtx, cancel, call, limit, newStreamBody(call, request))
 	if err != nil {
 		return nil, err
 	}
-	defer cancel()
 	defer closeBody(response.Body)
 	if response.StatusCode < 200 || response.StatusCode > 299 {
 		g.report(ctx, "/chat/completions", "http_status", response.StatusCode)
@@ -122,18 +123,17 @@ func newStreamBody(call connection.Call, request *llm.ChatRequest) streamBody {
 }
 
 func (g *Gateway) openStream(
-	ctx context.Context, call connection.Call, limit time.Duration, body streamBody,
-) (*http.Response, context.Context, context.CancelFunc, error) {
-	base, key, isLoopbackRequired, err := readTarget(ctx, call)
+	ctx, requestCtx context.Context, cancel context.CancelFunc, call connection.Call, limit time.Duration, body streamBody,
+) (*http.Response, error) {
+	resolved, err := readTarget(ctx, call)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, err
 	}
-	requestCtx, cancel := context.WithCancel(ctx)
+	base, key, isLoopbackRequired := resolved.base, resolved.key, resolved.isLoopbackRequired
 	limited := context.WithValue(requestCtx, loopbackOnlyKey{}, isLoopbackRequired)
 	request, err := newRequest(limited, endpoint{http.MethodPost, "/chat/completions"}, base, key, body)
 	if err != nil {
-		cancel()
-		return nil, nil, nil, connection.NewStopError(connection.ReasonUnavailable)
+		return nil, connection.NewStopError(connection.ReasonUnavailable)
 	}
 	opening, stopOpening := context.WithTimeout(ctx, limit)
 	defer stopOpening()
@@ -141,25 +141,23 @@ func (g *Gateway) openStream(
 	response, err := g.clients.get(isLoopbackRequired).Do(request)
 	if err != nil {
 		stopCanceling()
-		cancel()
 		failure := getTransportFailure(err)
 		if ctx.Err() == nil && opening.Err() != nil {
 			failure = failureTimeout
 		}
 		g.report(ctx, "/chat/completions", failure, 0)
 		if ctx.Err() == nil && opening.Err() != nil {
-			return nil, nil, nil, connection.NewTryNextError(connection.ReasonUnavailable, 0)
+			return nil, connection.NewTryNextError(connection.ReasonUnavailable, 0)
 		}
-		return nil, nil, nil, classifyTransportError(ctx, err)
+		return nil, classifyTransportError(ctx, err)
 	}
 	if !stopCanceling() {
 		closeBody(response.Body)
-		cancel()
 		if ctx.Err() != nil {
-			return nil, nil, nil, ctx.Err()
+			return nil, ctx.Err()
 		}
 		g.report(ctx, "/chat/completions", failureTimeout, 0)
-		return nil, nil, nil, connection.NewTryNextError(connection.ReasonUnavailable, 0)
+		return nil, connection.NewTryNextError(connection.ReasonUnavailable, 0)
 	}
-	return response, requestCtx, cancel, nil
+	return response, nil
 }

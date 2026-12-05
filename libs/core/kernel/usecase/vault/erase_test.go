@@ -29,21 +29,31 @@ func (b *bin) MoveToTrash(path string) error {
 	return b.fails
 }
 
-func newErase(registry *appstate.VaultRegistry) (vaults.Erase, *bin, *indexRows, *[]string) {
+// erasure is an erase over a registry: the erase, the trash it moves folders to, the index it forgets them in and
+// the steps both took, in order.
+type erasure struct {
+	erase vaults.Erase
+	trash *bin
+	index *indexRows
+	steps *[]string
+}
+
+func newErase(registry *appstate.VaultRegistry) erasure {
 	steps := &[]string{}
 	trash := &bin{steps: steps}
 	index := &indexRows{steps: steps}
-	return vaults.NewErase(
+	return erasure{erase: vaults.NewErase(
 		vaultreader.Identity{},
 		trash,
 		vaults.NewUnregister(registry, registry, index),
-	), trash, index, steps
+	), trash: trash, index: index, steps: steps}
 }
 
 func TestEraseTrashesTheFolderBeforeForgettingIt(t *testing.T) {
 	t.Parallel()
 	_, removed, registry := twoVaults(t)
-	erase, trash, index, steps := newErase(registry)
+	erasing := newErase(registry)
+	erase, trash, index, steps := erasing.erase, erasing.trash, erasing.index, erasing.steps
 
 	res, err := erase.Execute(t.Context(), removed)
 	if err != nil {
@@ -70,7 +80,8 @@ func TestEraseTrashesTheFolderBeforeForgettingIt(t *testing.T) {
 func TestErase_RejectsFolderWithoutIdentity(t *testing.T) {
 	t.Parallel()
 	_, removed, registry := twoVaults(t)
-	erase, trash, index, _ := newErase(registry)
+	erasing := newErase(registry)
+	erase, trash, index := erasing.erase, erasing.trash, erasing.index
 
 	// The folder at the path a registry entry names is some other folder now.
 	if err := os.RemoveAll(filepath.Join(removed.Path, ".numen")); err != nil {
@@ -94,7 +105,8 @@ func TestErase_RejectsFolderWithoutIdentity(t *testing.T) {
 func TestAFolderThatIsMissingIsForgottenAndNothingIsTrashed(t *testing.T) {
 	t.Parallel()
 	_, removed, registry := twoVaults(t)
-	erase, trash, index, _ := newErase(registry)
+	erasing := newErase(registry)
+	erase, trash, index := erasing.erase, erasing.trash, erasing.index
 
 	if err := os.RemoveAll(removed.Path); err != nil {
 		t.Fatal(err)
@@ -125,7 +137,8 @@ func TestErase_RejectsOnlyVaultBeforeTouchingFolder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	erase, trash, _, _ := newErase(registry)
+	erasing := newErase(registry)
+	erase, trash := erasing.erase, erasing.trash
 
 	if _, err := erase.Execute(t.Context(), only); !errors.Is(err, vaultdomain.ErrLastVault) {
 		t.Fatalf("the last vault was answered %v", err)
@@ -216,7 +229,8 @@ func TestErase_RejectsFolderWithOtherIdentity(t *testing.T) {
 func TestAFolderThatCannotBeTrashedStaysOnTheList(t *testing.T) {
 	t.Parallel()
 	_, removed, registry := twoVaults(t)
-	erase, trash, index, _ := newErase(registry)
+	erasing := newErase(registry)
+	erase, trash, index := erasing.erase, erasing.trash, erasing.index
 	trash.fails = errRefused
 
 	res, err := erase.Execute(t.Context(), removed)

@@ -28,7 +28,7 @@ const firstCardModelField = "Field 1"
 // apierror.ClassifyCreate does.
 type CreateNote func(
 	ctx context.Context, build func(domain.Vault, cards.New) (cards.CreateNoteResult, error), title, folder string,
-) (cards.CreateNoteResult, api.ErrorCode, bool, error)
+) (apierror.CreateOutcome, error)
 
 // kind is one note a command makes: the scenario that makes it, and the fields it starts with.
 type kind struct {
@@ -59,16 +59,16 @@ func newRun(one kind, create cards.Create, files cards.FileStatter, createNote C
 		if err != nil {
 			return command.Result{}, err
 		}
-		made, code, _, err := createNote(ctx, func(showing domain.Vault, in cards.New) (cards.CreateNoteResult, error) {
+		outcome, err := createNote(ctx, func(showing domain.Vault, in cards.New) (cards.CreateNoteResult, error) {
 			in.Fields = one.fields
 			return one.create(create, ctx, showing, in)
 		}, request.Arguments.GetString(ArgumentTitle), folder)
 		if err != nil {
 			return command.Result{}, err
 		}
-		if code != api.ErrorCodeUnspecified {
-			return command.Result{}, errors.New(apierror.DescribeCreate(code))
+		if outcome.Code != api.ErrorCodeUnspecified {
+			return command.Result{}, errors.New(apierror.DescribeCreate(outcome.Code))
 		}
-		return command.Result{Message: "", OpenedPath: made.Path}, nil
+		return command.Result{Message: "", OpenedPath: outcome.Made.Path}, nil
 	}
 }

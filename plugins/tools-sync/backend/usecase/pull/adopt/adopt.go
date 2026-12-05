@@ -17,7 +17,7 @@ import (
 
 // Files reads and changes the files of the vault.
 type Files interface {
-	Read(ctx context.Context, filePath string) (hash string, stat domain.FileStat, isListed bool, err error)
+	Read(ctx context.Context, filePath string) (transfer.LocalFile, error)
 	Stat(ctx context.Context, filePath string) (domain.FileStat, error)
 	Move(ctx context.Context, from, to string, baseline *domain.FileStat) error
 	Remove(ctx context.Context, filePath string, baseline *domain.FileStat) error
@@ -80,7 +80,8 @@ func (a *Adopter) SetRecord(ctx context.Context, record, previous transfer.FileR
 }
 
 func (a *Adopter) replacePreviousPath(ctx context.Context, previous transfer.FileRecord, target string) (string, error) {
-	hash, stat, isListed, err := a.files.Read(ctx, previous.Path)
+	local, err := a.files.Read(ctx, previous.Path)
+	hash, stat, isListed := local.Hash, local.Stat, local.IsListed
 	if errors.Is(err, host.ErrNotANote) {
 		return target, nil
 	}
@@ -131,7 +132,8 @@ func (a *Adopter) hasPreviousPathClaim(ctx context.Context, previous transfer.Fi
 }
 
 func (a *Adopter) isPreviousFileMatch(ctx context.Context, path string, baseline domain.FileStat) (bool, error) {
-	hash, stat, isListed, err := a.files.Read(ctx, path)
+	local, err := a.files.Read(ctx, path)
+	hash, stat, isListed := local.Hash, local.Stat, local.IsListed
 	if errors.Is(err, host.ErrNotANote) {
 		return false, nil
 	}

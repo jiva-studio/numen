@@ -81,13 +81,13 @@ func TestAFunctionReadsItsArgumentsByNameAndMatchDropsUnaskedPaths(t *testing.T)
 func TestFindAnswersAtMostTheLimitWithTheCount(t *testing.T) {
 	client := newShelfClient(t, make(chan searchfunction.Call, 4))
 
-	paths, count, _, err := client.FindDocuments(t.Context(), searchfunctiontest.Call{Function: "shelved", Arguments: map[string]any{"shelf": "east"}}, 2)
+	found, err := client.FindDocuments(t.Context(), searchfunctiontest.Call{Function: "shelved", Arguments: map[string]any{"shelf": "east"}}, 2)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if !slices.Equal(paths, []string{"a.md", "b.md"}) || count != 3 {
-		t.Errorf("found %v of %d, want two of three", paths, count)
+	if !slices.Equal(found.Paths, []string{"a.md", "b.md"}) || found.EstimatedCount != 3 {
+		t.Errorf("found %v of %d, want two of three", found.Paths, found.EstimatedCount)
 	}
 }
 

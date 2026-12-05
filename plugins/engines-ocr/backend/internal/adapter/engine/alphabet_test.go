@@ -131,12 +131,12 @@ func TestParseTagReadPayloadAndParseEntryBoundaries(t *testing.T) {
 	overflowVarint := append(bytes.Repeat([]byte{0x80}, 10), 0x02)
 
 	for _, raw := range [][]byte{nil, {0x80}, overflowVarint} {
-		if field, wire, n, ok := parseTag(raw); ok || field != 0 || wire != 0 || n != 0 {
-			t.Fatalf("parseTag(%x) = (%d, %d, %d, %v), want (0, 0, 0, false)", raw, field, wire, n, ok)
+		if got, ok := parseTag(raw); ok || got != (tag{}) {
+			t.Fatalf("parseTag(%x) = (%+v, %v), want (zero, false)", raw, got, ok)
 		}
 	}
-	if field, wire, n, ok := parseTag([]byte{(14 << 3) | 5}); !ok || field != 14 || wire != 5 || n != 1 {
-		t.Fatalf("parseTag(14, 5) = (%d, %d, %d, %v), want (14, 5, 1, true)", field, wire, n, ok)
+	if got, ok := parseTag([]byte{(14 << 3) | 5}); !ok || got != (tag{field: 14, wire: 5, size: 1}) {
+		t.Fatalf("parseTag(14, 5) = (%+v, %v), want (14, 5, 1, true)", got, ok)
 	}
 
 	if payload, n, ok := readPayload(nil, 0); ok || payload != nil || n != 0 {

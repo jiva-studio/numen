@@ -168,10 +168,10 @@ func TestThePluginsAreLentTheVaultsOfTheInstallation(t *testing.T) {
 	res := install.services.Resources
 	management, supervision := container.NewPluginRoles(container.GetClock(res), "md.numen.test", t.TempDir())
 	container.OpenPluginAccount(res, management, supervision).Follow(t.Context())
-	execution, preferences, endpoints, err := container.NewPluginHost("", res, management, supervision, func(error) {})
-	if err != nil {
+	if err := container.InitializePluginRoles("", res, management, supervision, func(error) {}); err != nil {
 		t.Fatal(err)
 	}
+	execution, preferences, endpoints := container.CreatePluginHost(management, supervision)
 	install.services.Execution, install.services.Preferences, install.services.Endpoints = execution, preferences, endpoints
 	openShell(t, install)
 	lent := endpoints.Endpoint.GetPluginVault()

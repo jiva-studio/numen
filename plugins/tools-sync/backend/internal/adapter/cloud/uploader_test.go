@@ -20,18 +20,28 @@ func startMultipart(t *testing.T, _ *synctest.Computer, uploader *cloud.Uploader
 	return up
 }
 
-func newMultipartWorld(t *testing.T) (*synctest.Computer, *synctest.Server, *cloud.Uploader, []byte) {
+// multipartWorld is a computer with a vault that holds an entry: the computer, the server it talks to, the uploader
+// over its blob API and the id of the vault.
+type multipartWorld struct {
+	computer *synctest.Computer
+	server   *synctest.Server
+	uploader *cloud.Uploader
+	vault    []byte
+}
+
+func newMultipartWorld(t *testing.T) multipartWorld {
 	t.Helper()
 	c, server := newWorld(t)
 	vault := newVaultID(t)
 	if _, err := c.Cloud.AppendCatalogEntry(t.Context(), c.NewCatalogEntry(t, nil, vault, true, []byte("sealed body"))); err != nil {
 		t.Fatal(err)
 	}
-	return c, server, cloud.NewUploader(c.Cloud.BlobAPI, c.Clock.Now), vault
+	return multipartWorld{computer: c, server: server, uploader: cloud.NewUploader(c.Cloud.BlobAPI, c.Clock.Now), vault: vault}
 }
 
 func TestUploader_AnotherUploadGetsItsPartURLWhileTheRequestOfOneIsOpen(t *testing.T) {
-	c, server, uploader, vault := newMultipartWorld(t)
+	world := newMultipartWorld(t)
+	c, server, uploader, vault := world.computer, world.server, world.uploader, world.vault
 	first, second := startMultipart(t, c, uploader, vault), startMultipart(t, c, uploader, vault)
 	entered, release := make(chan struct{}), make(chan struct{})
 	server.RunAfterNext("GetPartUrls", func() {
@@ -67,7 +77,8 @@ func TestUploader_AnotherUploadGetsItsPartURLWhileTheRequestOfOneIsOpen(t *testi
 }
 
 func TestUploader_AsksForPartURLsAgainAfterTheUploadIsAborted(t *testing.T) {
-	c, server, uploader, vault := newMultipartWorld(t)
+	world := newMultipartWorld(t)
+	c, server, uploader, vault := world.computer, world.server, world.uploader, world.vault
 	up := startMultipart(t, c, uploader, vault)
 	if err := uploader.PutPart(t.Context(), up, 1, make([]byte, up.PartSize)); err != nil {
 		t.Fatal(err)

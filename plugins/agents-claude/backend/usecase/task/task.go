@@ -96,10 +96,11 @@ func (r *Runner) RunTask(
 	if err != nil {
 		return nil, readFailure(ctx, connection.NewStopError(connection.ReasonUnavailable))
 	}
-	served, configFile, servers, err := r.serveTools(runCtx, listed, request, call.ConnectionID)
+	tooling, err := r.serveTools(runCtx, listed, request, call.ConnectionID)
 	if err != nil {
 		return nil, readFailure(ctx, connection.NewStopError(connection.ReasonUnavailable))
 	}
+	served, configFile, servers := tooling.served, tooling.configFile, tooling.servers
 	defer r.releaseTools(ctx, served, configFile)
 
 	key := ""
@@ -256,24 +257,32 @@ func (r *Runner) listTools(ctx context.Context) ([]*tools.ToolInfo, error) {
 	return listed.Tools, nil
 }
 
+// toolAccess is how a run reaches its tools: the server, the file that tells the program where it is and the names of
+// its servers.
+type toolAccess struct {
+	served     ServedTools
+	configFile string
+	servers    []string
+}
+
 func (r *Runner) serveTools(
 	ctx context.Context, listed []*tools.ToolInfo, request *contract.TaskRequest, connectionID string,
-) (ServedTools, string, []string, error) {
+) (toolAccess, error) {
 	if len(listed) == 0 {
-		return nil, "", nil, nil
+		return toolAccess{}, nil
 	}
 	toolContext, vaultID := maps.Clone(request.GetToolContext()), request.GetVaultId()
 	served, err := r.deps.ToolServer.Serve(ctx, listed, func(ctx context.Context, name string, arguments []byte) (*tools.CallResponse, error) {
 		return r.deps.Tools.InvokeTool(ctx, tools.Call{Name: name, Arguments: arguments, Context: toolContext, VaultID: vaultID, ConnectionID: connectionID})
 	})
 	if err != nil {
-		return nil, "", nil, err
+		return toolAccess{}, err
 	}
 	configFile, servers, err := r.deps.ToolConfig.Write(served.GetURL(), served.GetToken())
 	if err != nil {
-		return nil, "", nil, errors.Join(err, served.Close(context.WithoutCancel(ctx)))
+		return toolAccess{}, errors.Join(err, served.Close(context.WithoutCancel(ctx)))
 	}
-	return served, configFile, servers, nil
+	return toolAccess{served: served, configFile: configFile, servers: servers}, nil
 }
 
 // Close ends every run, waits for it, refuses further runs and removes the folder of the runs. It returns
