@@ -172,10 +172,8 @@ type Tools struct {
 	Web    Web
 }
 
-func Open(isMock bool, tools Tools, programs fetch.Config) *Downloader {
-	if isMock {
-		return NewMock(tools.Web)
-	}
+// Open returns the downloader of the programs, over the tools.
+func Open(tools Tools, programs fetch.Config) *Downloader {
 	return New(programs, tools.Runner, tools.Files, tools.Paths, tools.Web)
 }
 

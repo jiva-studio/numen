@@ -24,9 +24,9 @@ func openMock(context.Context, model.ModelInfo, model.LocalModel) (ports.Embedde
 	return mockembedder.Embedder{}, nil
 }
 
-func getCatalog(t *testing.T, m *localModel) *catalog {
+func getCatalog(t *testing.T, m *localModel) *Catalog {
 	t.Helper()
-	c, ok := m.catalog.(*catalog)
+	c, ok := m.catalog.(*Catalog)
 	if !ok {
 		t.Fatalf("the catalog is %T", m.catalog)
 	}

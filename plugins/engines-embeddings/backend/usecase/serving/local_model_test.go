@@ -26,23 +26,13 @@ func TestAChoiceKeepsTheConcurrencyAndTheOverridesOfTheEnvironment(t *testing.T)
 	}
 }
 
-func TestTheMockModelIgnoresTheModelOfTheSettings(t *testing.T) {
-	t.Setenv("NUMEN_TEST_MOCK_ML", "true")
-	m := newTestModel(t, openMock)
-	m.update(map[string]string{"model": "unknown-model"})
-	info, err := m.getModel(), m.getError()
-	if err != nil || info.Name != model.GetMockModel().Name {
-		t.Fatalf("mock model after a choice of an unknown model = %q, %v, want %q", info.Name, err, model.GetMockModel().Name)
-	}
-}
-
 func TestAChoiceFailsWithTheErrorOfTheProfiles(t *testing.T) {
 	m := newTestModel(t, openMock)
 	c := getCatalog(t, m)
 	wantErr := errors.New("profiles broken")
 	c.profilesErr = wantErr
-	c.choose(model.DefaultModel)
-	if err := c.getError(); !errors.Is(err, wantErr) || c.key != "error" {
+	c.Choose(model.DefaultModel)
+	if err := c.GetError(); !errors.Is(err, wantErr) || c.key != "error" {
 		t.Fatalf("profilesErr state: err=%v, key=%q", err, c.key)
 	}
 }
@@ -68,17 +58,5 @@ func TestAChoiceOfAMissingModelFailsAndTheNextChoiceClosesTheLoadedModel(t *test
 	m.mu.Unlock()
 	if isLoaded || c.key == "error" {
 		t.Fatalf("the choice did not close the retired embedder or update the key: %q", c.key)
-	}
-}
-
-func TestTheMockModelHasNoErrorOfTheProfiles(t *testing.T) {
-	m := newTestModel(t, openMock)
-	getCatalog(t, m).err = errors.New("broken local")
-	if err := m.getError(); err == nil {
-		t.Fatal("GetInfo of a broken local model = nil, want the error")
-	}
-	m.isMock = true
-	if err := m.getError(); err != nil {
-		t.Fatalf("GetInfo of the mock model = %v, want nil", err)
 	}
 }
