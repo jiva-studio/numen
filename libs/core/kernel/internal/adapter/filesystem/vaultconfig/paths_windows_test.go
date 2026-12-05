@@ -10,7 +10,7 @@ import (
 // a name elsewhere, so the rule is written here.
 func TestAPathThatNamesWhereItStartsFromIsRefused(t *testing.T) {
 	root := t.TempDir()
-	real, err := filepath.EvalSymlinks(root)
+	resolvedRoot, err := filepath.EvalSymlinks(root)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -21,10 +21,10 @@ func TestAPathThatNamesWhereItStartsFromIsRefused(t *testing.T) {
 		`C:notes\a.md`,
 		`C:\Windows\System32\config\SAM`,
 	} {
-		if _, _, err := resolveVaultPath(real, path, DefaultServiceDir); err == nil {
+		if _, _, err := resolveVaultPath(resolvedRoot, path, DefaultServiceDir); err == nil {
 			t.Errorf("resolveVaultPath(%q) was accepted", path)
 		}
-		if _, _, err := resolveServicePath(real, path, DefaultServiceDir); err == nil {
+		if _, _, err := resolveServicePath(resolvedRoot, path, DefaultServiceDir); err == nil {
 			t.Errorf("resolveServicePath(%q) was accepted", path)
 		}
 	}

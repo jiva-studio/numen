@@ -62,7 +62,7 @@ func (Launcher) Launch(ctx context.Context, program string, command []string) (a
 	child.cmd.Dir = dir
 	child.cmd.Env = hostcall.GetChildEnvironment()
 	child.cmd.Stderr = child.stderr
-	Supervise(child.cmd)
+	Supervise(running, child.cmd)
 	if err := child.start(); err != nil {
 		return nil, errors.Join(err, child.Close())
 	}

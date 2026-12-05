@@ -3,6 +3,7 @@
 package codexcli
 
 import (
+	"context"
 	"errors"
 	"os"
 	"os/exec"
@@ -16,7 +17,7 @@ func detach(cmd *exec.Cmd) {
 	cmd.SysProcAttr.Setpgid = true
 }
 
-func kill(cmd *exec.Cmd) error {
+func kill(_ context.Context, cmd *exec.Cmd) error {
 	if cmd.Process == nil {
 		return nil
 	}

@@ -3,6 +3,7 @@
 package process
 
 import (
+	"context"
 	"os/exec"
 	"time"
 )
@@ -13,11 +14,11 @@ const waitDelay = 2 * time.Second
 // ExitGrace is how long a program whose input has ended is given to exit before it is killed.
 const ExitGrace = time.Second
 
-// Supervise puts the command in a process group of its own, and ends the whole group when the
-// command's context is canceled.
-func Supervise(cmd *exec.Cmd) {
+// Supervise puts the command in a process group of its own, and ends the whole group when ctx, the
+// command's context, is canceled.
+func Supervise(ctx context.Context, cmd *exec.Cmd) {
 	detach(cmd)
-	cmd.Cancel = func() error { return kill(cmd) }
+	cmd.Cancel = func() error { return kill(ctx, cmd) }
 	cmd.WaitDelay = waitDelay
 }
 

@@ -53,7 +53,7 @@ func parseWindowsCore(record []byte, offset, maskSize int) (windowsCore, error) 
 	groupAffinitySize := maskSize + 8
 	core := windowsCore{EfficiencyClass: int(record[windowsEfficiencyClassOffset])}
 	groups := int(binary.LittleEndian.Uint16(record[windowsGroupCountOffset:]))
-	for g := 0; g < groups; g++ {
+	for g := range groups {
 		start := windowsGroupMaskOffset + g*groupAffinitySize
 		if start+maskSize > len(record) {
 			return windowsCore{}, fmt.Errorf("parse processor information: short group mask at %d", offset)

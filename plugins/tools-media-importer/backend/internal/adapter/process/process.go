@@ -55,7 +55,7 @@ func (Runner) Run(
 	if env == nil {
 		running.Env = hostcall.GetChildEnvironment()
 	}
-	setProcessGroup(running)
+	setProcessGroup(ctx, running)
 	var out, response bytes.Buffer
 	running.Stdout, running.Stderr = &out, &response
 	if into != nil {
