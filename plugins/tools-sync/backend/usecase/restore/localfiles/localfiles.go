@@ -34,6 +34,7 @@ func (r *Reader) ReadHashes(ctx context.Context, id domain.VaultID, paths map[st
 		}
 		if errors.Is(err, host.ErrFileAbsent) {
 			absent[path] = true
+			err = nil
 			if listed == nil {
 				listed, err = r.listAbsent(ctx, id)
 			}

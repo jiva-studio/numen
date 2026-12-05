@@ -7,7 +7,6 @@ import (
 
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/receive"
 )
 
 // limitedShares is the share service of a server that limits the downloads of the share.
