@@ -53,7 +53,7 @@ import "os"
 func Read() []string { return os.Args }
 `,
 	})
-	found, functions := getWiringFindings(load.LoadFixture(t, dir), "fixture/container")
+	found, functions := getWiringFindings(load.LoadFixture(t, dir), "fixture/container", "fixture/usecase")
 	want := []string{
 		"part.go:3 imports os",
 		"wire.go:18 Choose has complexity 4",
@@ -63,6 +63,55 @@ func Read() []string { return os.Args }
 	}
 	if got := load.FormatFindings(found); !slices.Equal(got, want) || functions != 6 {
 		t.Errorf("the rule rejects %v with %d functions read, want %v with 6", got, functions, want)
+	}
+}
+
+// The rule rejects a call of a method of a use case type in the root, in a package below it and inside a function
+// literal, and passes building a use case with its constructor or a method that returns it, handing on its method value and calling a port interface a use case
+// package declares.
+func TestWiringOnlyRule_RejectsRunningAUseCase(t *testing.T) {
+	dir := load.WriteTreeFixture(t, map[string]string{
+		"usecase/save/save.go": `package save
+
+type Store interface{ Put(string) }
+
+type Save struct{ store Store }
+
+func New(store Store) *Save { return &Save{store: store} }
+
+func (s *Save) Execute(text string) { s.store.Put(text) }
+
+func (s Save) Name() string { return "save" }
+
+func (s Save) WithStore(store Store) Save { s.store = store; return s }
+`,
+		"container/wire.go": `package container
+
+import "fixture/usecase/save"
+
+func Build(store save.Store) func(string) {
+	use := save.New(store)
+	use.Execute("first")
+	store.Put("direct")
+	return use.Execute
+}
+
+func Later(store save.Store) func() {
+	return func() { save.New(store).Execute("later") }
+}
+
+func Rebuild(use save.Save, store save.Store) save.Save { return use.WithStore(store) }
+`,
+		"container/internal/part/part.go": "package part\n\nimport \"fixture/usecase/save\"\n\nfunc Name(s save.Save) string { return s.Name() }\n",
+	})
+	found, _ := getWiringFindings(load.LoadFixture(t, dir), "fixture/container", "fixture/usecase")
+	want := []string{
+		"part.go:5 runs save.Save.Name",
+		"wire.go:13 runs save.Save.Execute",
+		"wire.go:7 runs save.Save.Execute",
+	}
+	if got := load.FormatFindings(found); !slices.Equal(got, want) {
+		t.Errorf("the rule rejects %v, want %v", got, want)
 	}
 }
 
