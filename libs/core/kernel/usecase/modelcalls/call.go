@@ -1,4 +1,4 @@
-package connection
+package modelcalls
 
 import (
 	"context"
@@ -21,7 +21,7 @@ import (
 // canceled.
 func (c *Calls) Call(ctx context.Context, callerPluginID string, request modelcall.Request, send modelcall.Send) ([]byte, error) {
 	isStarted := false
-	return carry(ctx, c, callRequest{callerPluginID, request.Operation, request.Priority, request.Preferred}, func(
+	return callRows(ctx, c, callRequest{callerPluginID, request.Operation, request.Priority, request.Preferred}, func(
 		ctx context.Context, provider connectionport.Provider, call modelcall.ProviderCall,
 	) ([]byte, error) {
 		call.Priority = request.Priority
@@ -57,7 +57,7 @@ func (e *midStreamError) Error() string { return e.err.Error() }
 
 func (e *midStreamError) Unwrap() error { return e.err }
 
-func readMidStreamVerdict(name string, err error) verdict {
+func decideMidStreamFailure(name string, err error) failureDecision {
 	reason, retryAfter, isTryNext := connection.FailureReasonUnavailable, time.Duration(0), false
 	var stopError *connection.StopError
 	var tryNext *connection.TryNextError
@@ -67,7 +67,7 @@ func readMidStreamVerdict(name string, err error) verdict {
 	case errors.As(err, &tryNext):
 		reason, retryAfter, isTryNext = tryNext.Reason, tryNext.RetryAfter, true
 	}
-	return verdict{
+	return failureDecision{
 		err:    &connection.AllFailedError{Failures: []connection.Failure{{ConnectionName: name, Reason: reason.String(), Code: reason}}},
 		reason: reason, retryAfter: retryAfter, isCooling: isTryNext,
 	}

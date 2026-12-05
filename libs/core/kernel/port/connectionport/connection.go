@@ -41,3 +41,11 @@ type DetectedConnections interface {
 	// Refresh asks every provider not asked lately again in the background.
 	Refresh()
 }
+
+// ReadConnectionSecrets reads the secret fields of a resolved connection from the key store. It fails with
+// connection.ErrSecretMissing for a required secret with no value and connection.ErrStaleRevision for a
+// connection that changed since it was resolved.
+type ReadConnectionSecrets func(ctx context.Context, resolved connection.Resolution) (map[string]string, error)
+
+// ListConnectionRows returns the rows a plugin calls an operation through, in the order of use.
+type ListConnectionRows func(pluginID, operation string) ([]connection.Row, error)

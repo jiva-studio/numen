@@ -1,4 +1,4 @@
-package connection
+package modelcalls
 
 import (
 	"context"
@@ -21,24 +21,24 @@ var errQueueTimeout = errors.New("the connection stayed busy")
 
 // queues holds the calls of each connection that run and wait, shared by every plugin that uses it.
 type queues struct {
-	mu    sync.Mutex
-	wait  Wait
-	lines map[string]*line
+	mu           sync.Mutex
+	wait         Wait
+	byConnection map[string]*connectionQueue
 }
 
 func newQueues(wait Wait) *queues {
-	return &queues{wait: wait, lines: map[string]*line{}}
+	return &queues{wait: wait, byConnection: map[string]*connectionQueue{}}
 }
 
-// line is the calls of one connection: how many run, and the two lists of those that wait.
-type line struct {
+// connectionQueue is the calls of one connection: how many run, and the two lists of those that wait.
+type connectionQueue struct {
 	capacity    int
 	running     int
-	interactive []*waiter
-	background  []*waiter
+	interactive []*queuedCall
+	background  []*queuedCall
 }
 
-type waiter struct {
+type queuedCall struct {
 	granted chan struct{}
 	isReady bool
 }
@@ -47,12 +47,12 @@ func (q *queues) acquire(ctx context.Context, connectionID string, capacity int,
 	if capacity < 1 {
 		return func() {}, nil
 	}
-	one := &waiter{granted: make(chan struct{})}
+	one := &queuedCall{granted: make(chan struct{})}
 	q.mu.Lock()
-	queued := q.lines[connectionID]
+	queued := q.byConnection[connectionID]
 	if queued == nil {
-		queued = &line{}
-		q.lines[connectionID] = queued
+		queued = &connectionQueue{}
+		q.byConnection[connectionID] = queued
 	}
 	queued.capacity = capacity
 	if priority == modelcall.PriorityInteractive {
@@ -103,7 +103,7 @@ func getQueueWait(priority modelcall.Priority) time.Duration {
 	return BackgroundWait
 }
 
-func (q *queues) leave(connectionID string, one *waiter, reason error, keepGranted bool) (func(), error) {
+func (q *queues) leave(connectionID string, one *queuedCall, reason error, keepGranted bool) (func(), error) {
 	q.mu.Lock()
 	if one.isReady {
 		q.mu.Unlock()
@@ -114,15 +114,15 @@ func (q *queues) leave(connectionID string, one *waiter, reason error, keepGrant
 		return nil, reason
 	}
 	defer q.mu.Unlock()
-	if queued := q.lines[connectionID]; queued != nil {
-		queued.interactive = removeWaiter(queued.interactive, one)
-		queued.background = removeWaiter(queued.background, one)
+	if queued := q.byConnection[connectionID]; queued != nil {
+		queued.interactive = removeQueuedCall(queued.interactive, one)
+		queued.background = removeQueuedCall(queued.background, one)
 		q.drop(connectionID, queued)
 	}
 	return nil, reason
 }
 
-func removeWaiter(list []*waiter, one *waiter) []*waiter {
+func removeQueuedCall(list []*queuedCall, one *queuedCall) []*queuedCall {
 	for i, other := range list {
 		if other == one {
 			return append(list[:i], list[i+1:]...)
@@ -134,7 +134,7 @@ func removeWaiter(list []*waiter, one *waiter) []*waiter {
 func (q *queues) release(connectionID string) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	queued := q.lines[connectionID]
+	queued := q.byConnection[connectionID]
 	if queued == nil {
 		return
 	}
@@ -142,10 +142,10 @@ func (q *queues) release(connectionID string) {
 	q.grant(connectionID, queued)
 }
 
-func (q *queues) grant(connectionID string, queued *line) {
+func (q *queues) grant(connectionID string, queued *connectionQueue) {
 	// The caller holds mu. The head of the interactive list goes first.
 	for queued.running < queued.capacity {
-		var next *waiter
+		var next *queuedCall
 		switch {
 		case len(queued.interactive) > 0:
 			next, queued.interactive = queued.interactive[0], queued.interactive[1:]
@@ -161,10 +161,10 @@ func (q *queues) grant(connectionID string, queued *line) {
 	}
 }
 
-func (q *queues) drop(connectionID string, queued *line) {
+func (q *queues) drop(connectionID string, queued *connectionQueue) {
 	// The caller holds mu.
 	if queued.running == 0 && len(queued.interactive) == 0 && len(queued.background) == 0 {
-		delete(q.lines, connectionID)
+		delete(q.byConnection, connectionID)
 	}
 }
 

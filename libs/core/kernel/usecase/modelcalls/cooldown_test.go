@@ -1,4 +1,4 @@
-package connection_test
+package modelcalls_test
 
 import (
 	"testing"
@@ -6,7 +6,7 @@ import (
 
 	connectiondomain "github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection/modelcalltest"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/modelcalls/modelcalltest"
 )
 
 func TestTheTimeoutsAreTheDecidedOnes(t *testing.T) {

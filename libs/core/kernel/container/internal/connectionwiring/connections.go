@@ -16,6 +16,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/modelcalls"
 )
 
 // Plugins are the parts of the plugin host the connections are wired over.
@@ -96,19 +97,19 @@ func OpenConnectionUseCases(plugins Plugins, settingsDeps settingswiring.Parts, 
 	}
 }
 
-func SetModelCalls(plugins Plugins, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts, notices connection.ReportSetAside) {
+func SetModelCalls(plugins Plugins, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts, notices modelcalls.ReportSetAside) {
 	deps, ok := OpenConnectionDeps(plugins, settingsDeps, vaultDeps)
 	if !ok {
 		return
 	}
-	connections := connection.Connections{
-		Resolve: connection.NewResolve(deps).Execute, ReadSecrets: connection.NewReadSecrets(deps).Execute,
-		Rows:         connection.NewListRows(deps, OpenConnectionRows(plugins, settingsDeps, vaultDeps)).Execute,
+	connections := modelcalls.Connections{
+		Resolve: GetResolve(deps), ReadSecrets: getReadSecrets(deps),
+		Rows:         GetRowLister(deps, OpenConnectionRows(plugins, settingsDeps, vaultDeps)),
 		Titles:       plugins.OperationTitles,
 		HandleAnswer: openRowOptions(plugins, deps).RefreshRunning,
 	}
-	calls := connection.NewCalls(
-		connections, openCallSource(plugins), vaultDeps.Clock, connection.NewWait(vaultDeps.Clock.StartTimer), notices,
+	calls := modelcalls.NewCalls(
+		connections, openCallSource(plugins), vaultDeps.Clock, modelcalls.NewWait(vaultDeps.Clock.StartTimer), notices,
 	)
 	lists := OpenRowLists(plugins, settingsDeps, vaultDeps)
 	plugins.Lender.Update(func(l *hostendpoint.Lent) {
@@ -123,20 +124,20 @@ func GetForwardedCalls(types connectionport.Types, endpoint *hostendpoint.Servic
 	if types == nil {
 		return nil
 	}
-	return connection.NewForwardedCalls(func() connectionport.ModelCalls { return endpoint.GetModelCalls() })
+	return modelcalls.NewForwardedCalls(func() connectionport.ModelCalls { return endpoint.GetModelCalls() })
 }
 
-func OpenRowLists(plugins Plugins, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts) *connection.Rows {
+func OpenRowLists(plugins Plugins, settingsDeps settingswiring.Parts, vaultDeps vaultwiring.Parts) *modelcalls.Rows {
 	deps, ok := OpenConnectionDeps(plugins, settingsDeps, vaultDeps)
 	if !ok {
 		return nil
 	}
-	resolve := connection.NewResolve(deps).Execute
+	resolve := GetResolve(deps)
 	options := openRowOptions(plugins, deps)
 	if options == nil {
 		return nil
 	}
-	return connection.NewRows(resolve, connection.NewListRows(deps, OpenConnectionRows(plugins, settingsDeps, vaultDeps)).Execute, options.ListOptions)
+	return modelcalls.NewRows(resolve, GetRowLister(deps, OpenConnectionRows(plugins, settingsDeps, vaultDeps)), options.ListOptions)
 }
 
 func openRowOptions(plugins Plugins, deps connection.Deps) *connection.Options {
@@ -157,4 +158,16 @@ func openCallSource(plugins Plugins) connectionport.ProviderSource {
 		source = providerbridge.NewRedetectingSource(source, plugins.Detection)
 	}
 	return source
+}
+
+func GetResolve(deps connection.Deps) connectionport.ResolveConnection {
+	return connection.NewResolve(deps).Execute
+}
+
+func getReadSecrets(deps connection.Deps) connectionport.ReadConnectionSecrets {
+	return connection.NewReadSecrets(deps).Execute
+}
+
+func GetRowLister(deps connection.Deps, settings connection.RowSettings) connectionport.ListConnectionRows {
+	return connection.NewListRows(deps, settings).Execute
 }

@@ -1,4 +1,4 @@
-package connection_test
+package modelcalls_test
 
 import (
 	"context"
@@ -9,8 +9,8 @@ import (
 	connectiondomain "github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
 	modelcalldomain "github.com/jiva-studio/numen/libs/core/kernel/domain/modelcall"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection/modelcalltest"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/modelcalls"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/modelcalls/modelcalltest"
 )
 
 const (
@@ -20,7 +20,7 @@ const (
 
 type queueSetup struct {
 	world *modelcalltest.World
-	calls *connection.Calls
+	calls *modelcalls.Calls
 	entry modelcalltest.Entry
 }
 
@@ -34,7 +34,7 @@ func newQueueSetup(t *testing.T, parallelRequests int) *queueSetup {
 	}
 	return &queueSetup{
 		world: w, entry: entry,
-		calls: connection.NewCalls(connection.Connections{Resolve: w.Resolve, ReadSecrets: w.ReadSecrets, Rows: w.Rows.ListRows}, w.Source, w.Clock, w.Waits.Wait, w.Notices.ReportSetAside),
+		calls: modelcalls.NewCalls(modelcalls.Connections{Resolve: w.Resolve, ReadSecrets: w.ReadSecrets, Rows: w.Rows.ListRows}, w.Source, w.Clock, w.Waits.Wait, w.Notices.ReportSetAside),
 	}
 }
 
@@ -184,8 +184,8 @@ func TestACallOfAConnectionWithNoLimitIsNeverQueued(t *testing.T) {
 	w := modelcalltest.New()
 	entry := w.AddServer(t, "First", addressOne, keyOne)
 	w.Rows.Set(consumerID, modelcalltest.CompleteOperation, modelcalltest.CreateRow(entry, "m"))
-	connections := connection.Connections{Resolve: w.Resolve, ReadSecrets: w.ReadSecrets, Rows: w.Rows.ListRows}
-	s := &queueSetup{world: w, calls: connection.NewCalls(connections, w.Source, w.Clock, w.Waits.Wait, w.Notices.ReportSetAside)}
+	connections := modelcalls.Connections{Resolve: w.Resolve, ReadSecrets: w.ReadSecrets, Rows: w.Rows.ListRows}
+	s := &queueSetup{world: w, calls: modelcalls.NewCalls(connections, w.Source, w.Clock, w.Waits.Wait, w.Notices.ReportSetAside)}
 	w.Provider.Block(addressOne)
 	var calls []<-chan error
 	for _, text := range []string{"a", "b", "c", "d", "e"} {

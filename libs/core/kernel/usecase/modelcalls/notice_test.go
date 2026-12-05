@@ -1,4 +1,4 @@
-package connection_test
+package modelcalls_test
 
 import (
 	"slices"
@@ -6,9 +6,8 @@ import (
 	"time"
 
 	connectiondomain "github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection/modelcalltest"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/modelcalls/modelcalltest"
 )
 
 func TestThePersonIsNotifiedWhenARowIsSetAsideAndTheNextOneAnswersWithBothNames(t *testing.T) {
@@ -91,7 +90,7 @@ func TestThePersonIsNotNotifiedWhenEveryRowFails(t *testing.T) {
 
 func TestThePersonIsNotNotifiedAboutARowThatWasOnlySkipped(t *testing.T) {
 	s := newSetup(t, modelcalltest.CompleteOperation)
-	delete(s.world.Keys.Values, connection.GetEntryName(s.one.ID, "apiKey"))
+	s.world.RemoveSecret(s.one.ID, "apiKey")
 
 	result, err := s.complete(t)
 

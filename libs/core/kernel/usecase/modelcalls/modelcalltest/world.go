@@ -206,7 +206,7 @@ func (k *Keys) DeleteKey(_ context.Context, name string) error {
 type World struct {
 	Connections *connectiontest.Connections
 	Resolve     connectionport.ResolveConnection
-	ReadSecrets connectionuse.ReadConnectionSecrets
+	ReadSecrets func(ctx context.Context, resolved connection.Resolution) (map[string]string, error)
 	Keys        *Keys
 	Rows        *Rows
 	Provider    *Provider
@@ -511,4 +511,9 @@ func (w *World) AddReranker(t *testing.T, name, address string) Entry {
 		}})
 	}
 	return w.Add(t, typeID, name, address, "")
+}
+
+// RemoveSecret deletes the stored value of the secret field key of the connection id.
+func (w *World) RemoveSecret(id, key string) {
+	delete(w.Keys.Values, connectionuse.GetEntryName(id, key))
 }

@@ -1,4 +1,4 @@
-package connection
+package modelcalls
 
 import (
 	"context"
@@ -15,11 +15,11 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
 )
 
-// attempt is what one operation does with a provider once the call to it is made.
-type attempt func(ctx context.Context, provider connectionport.Provider, call modelcall.ProviderCall) ([]byte, error)
+// providerCall is what one operation does with a provider once the call to it is made.
+type providerCall func(ctx context.Context, provider connectionport.Provider, call modelcall.ProviderCall) ([]byte, error)
 
-// asideRow is a connection set aside in the call being carried out.
-type asideRow struct {
+// setAsideRow is a connection set aside in the call being carried out.
+type setAsideRow struct {
 	id           string
 	name         string
 	revision     int
@@ -28,12 +28,12 @@ type asideRow struct {
 }
 
 type rowOutcome struct {
-	value   []byte
-	name    string
-	failure *connection.Failure
-	aside   *asideRow
-	err     error
-	isDone  bool
+	value    []byte
+	name     string
+	failure  *connection.Failure
+	setAside *setAsideRow
+	err      error
+	isDone   bool
 }
 
 // openError is a provider that could not be started.
@@ -49,7 +49,7 @@ type callRequest struct {
 	preferred      *modelcall.PreferredRow
 }
 
-func carry(ctx context.Context, c *Calls, ask callRequest, do attempt) ([]byte, error) {
+func callRows(ctx context.Context, c *Calls, ask callRequest, do providerCall) ([]byte, error) {
 	var none []byte
 	rows, err := c.rows(ask.callerPluginID, ask.operation)
 	if err != nil {
@@ -60,7 +60,7 @@ func carry(ctx context.Context, c *Calls, ask callRequest, do attempt) ([]byte, 
 		return none, connection.ErrNoConnection
 	}
 	var failures []connection.Failure
-	var setAside []asideRow
+	var setAside []setAsideRow
 	for _, row := range rows {
 		if err := ctx.Err(); err != nil {
 			return none, err
@@ -74,8 +74,8 @@ func carry(ctx context.Context, c *Calls, ask callRequest, do attempt) ([]byte, 
 			return outcome.value, nil
 		}
 		failures = append(failures, *outcome.failure)
-		if outcome.aside != nil {
-			setAside = append(setAside, *outcome.aside)
+		if outcome.setAside != nil {
+			setAside = append(setAside, *outcome.setAside)
 		}
 	}
 	return none, &connection.AllFailedError{Failures: failures}
@@ -128,12 +128,12 @@ type rowCall struct {
 	calls    callServices
 	resolved connection.Resolution
 	row      connection.Row
-	do       attempt
+	do       providerCall
 	priority modelcall.Priority
 	secrets  map[string]string
 }
 
-func tryRow(ctx context.Context, c *Calls, row connection.Row, ask callRequest, do attempt) rowOutcome {
+func tryRow(ctx context.Context, c *Calls, row connection.Row, ask callRequest, do providerCall) rowOutcome {
 	outcome, isStale := tryResolvedRow(ctx, c, row, ask, do)
 	if isStale {
 		outcome, _ = tryResolvedRow(ctx, c, row, ask, do)
@@ -141,7 +141,7 @@ func tryRow(ctx context.Context, c *Calls, row connection.Row, ask callRequest, 
 	return outcome
 }
 
-func tryResolvedRow(ctx context.Context, c *Calls, row connection.Row, ask callRequest, do attempt) (rowOutcome, bool) {
+func tryResolvedRow(ctx context.Context, c *Calls, row connection.Row, ask callRequest, do providerCall) (rowOutcome, bool) {
 	resolved, skip, err := c.checkRow(row, ask.operation)
 	if err != nil {
 		return rowOutcome{err: err}, false
@@ -160,20 +160,20 @@ func tryResolvedRow(ctx context.Context, c *Calls, row connection.Row, ask callR
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return rowOutcome{err: ctxErr}, false
 		}
-		judged := readVerdict(resolved, err)
-		if judged.isCooling {
-			c.cooldown.Start(resolved.ID, resolved.Revision, judged.reason, judged.retryAfter, c.clock.Now())
+		decision := decideFailure(resolved, err)
+		if decision.isCooling {
+			c.cooldown.Start(resolved.ID, resolved.Revision, decision.reason, decision.retryAfter, c.clock.Now())
 		}
-		if judged.isSkipped || judged.err != nil {
-			return rowOutcome{failure: judged.skip, err: judged.err}, judged.isStale
+		if decision.isSkipped || decision.err != nil {
+			return rowOutcome{failure: decision.skip, err: decision.err}, decision.isStale
 		}
-		if tries == 1 && isRetried(judged.reason) {
+		if tries == 1 && isRetried(decision.reason) {
 			continue
 		}
-		c.cooldown.Start(resolved.ID, resolved.Revision, judged.reason, judged.retryAfter, c.clock.Now())
+		c.cooldown.Start(resolved.ID, resolved.Revision, decision.reason, decision.retryAfter, c.clock.Now())
 		return rowOutcome{
-			failure: &connection.Failure{ConnectionName: resolved.Name, Reason: judged.reason.String(), Code: judged.reason},
-			aside:   &asideRow{id: resolved.ID, name: resolved.Name, revision: resolved.Revision, reason: judged.reason, isDiscovered: row.IsDiscovered},
+			failure:  &connection.Failure{ConnectionName: resolved.Name, Reason: decision.reason.String(), Code: decision.reason},
+			setAside: &setAsideRow{id: resolved.ID, name: resolved.Name, revision: resolved.Revision, reason: decision.reason, isDiscovered: row.IsDiscovered},
 		}, false
 	}
 }
@@ -201,8 +201,8 @@ func newSkip(name, reason string) *connection.Failure {
 	return &connection.Failure{ConnectionName: name, Reason: reason, Code: connection.FailureReasonUnavailable}
 }
 
-// verdict is what a failed call means for its row.
-type verdict struct {
+// failureDecision is what a failed call means for its row.
+type failureDecision struct {
 	isSkipped  bool
 	skip       *connection.Failure
 	err        error
@@ -212,7 +212,7 @@ type verdict struct {
 	isStale    bool
 }
 
-func readVerdict(resolved connection.Resolution, err error) verdict {
+func decideFailure(resolved connection.Resolution, err error) failureDecision {
 	var unavailable *openError
 	var stopError *connection.StopError
 	var tryNext *connection.TryNextError
@@ -220,25 +220,25 @@ func readVerdict(resolved connection.Resolution, err error) verdict {
 	var midStream *midStreamError
 	switch {
 	case errors.As(err, &consumer):
-		return verdict{err: consumer.err}
+		return failureDecision{err: consumer.err}
 	case errors.As(err, &midStream):
-		return readMidStreamVerdict(resolved.Name, midStream.err)
+		return decideMidStreamFailure(resolved.Name, midStream.err)
 	case errors.Is(err, errQueueTimeout):
-		return verdict{isSkipped: true, skip: newSkip(resolved.Name, "busy")}
+		return failureDecision{isSkipped: true, skip: newSkip(resolved.Name, "busy")}
 	case errors.As(err, &unavailable):
-		return verdict{isSkipped: true, skip: newSkip(resolved.Name, connection.FailureReasonUnavailable.String())}
+		return failureDecision{isSkipped: true, skip: newSkip(resolved.Name, connection.FailureReasonUnavailable.String())}
 	case errors.Is(err, connection.ErrSecretMissing):
-		return verdict{isSkipped: true, skip: newSkip(resolved.Name, "key missing")}
+		return failureDecision{isSkipped: true, skip: newSkip(resolved.Name, "key missing")}
 	case errors.Is(err, connection.ErrKeyStore):
-		return verdict{isSkipped: true, skip: newSkip(resolved.Name, "key store failed")}
+		return failureDecision{isSkipped: true, skip: newSkip(resolved.Name, "key store failed")}
 	case errors.Is(err, connection.ErrStaleRevision):
-		return verdict{isSkipped: true, isStale: true, skip: newSkip(resolved.Name, "changed during the call")}
+		return failureDecision{isSkipped: true, isStale: true, skip: newSkip(resolved.Name, "changed during the call")}
 	case errors.As(err, &stopError):
-		return verdict{err: &connection.StoppedError{ConnectionName: resolved.Name, Reason: stopError.Reason.String(), Code: stopError.Reason}}
+		return failureDecision{err: &connection.StoppedError{ConnectionName: resolved.Name, Reason: stopError.Reason.String(), Code: stopError.Reason}}
 	case errors.As(err, &tryNext):
-		return verdict{reason: tryNext.Reason, retryAfter: tryNext.RetryAfter}
+		return failureDecision{reason: tryNext.Reason, retryAfter: tryNext.RetryAfter}
 	}
-	return verdict{reason: connection.FailureReasonUnavailable}
+	return failureDecision{reason: connection.FailureReasonUnavailable}
 }
 
 func isRetried(reason connection.FailureReason) bool {
@@ -267,7 +267,7 @@ func (r *rowCall) callOnce(ctx context.Context) ([]byte, error) {
 	return r.do(ctx, provider, r.resolved.NewCall(r.secrets, r.row.Options))
 }
 
-func (c *Calls) reportSetAside(rows []asideRow, nextName string) {
+func (c *Calls) reportSetAside(rows []setAsideRow, nextName string) {
 	for _, one := range rows {
 		if one.isDiscovered {
 			continue

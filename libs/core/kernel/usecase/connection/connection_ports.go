@@ -1,8 +1,6 @@
 package connection
 
 import (
-	"context"
-
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
@@ -33,8 +31,3 @@ type OperationTitles interface {
 	// declaration of the name in the order of the plugin ids.
 	ListOperationTitles() []manifest.Operation
 }
-
-// ReadConnectionSecrets reads the secret fields of a resolved connection from the key store. It fails with
-// connection.ErrSecretMissing for a required secret with no value and connection.ErrStaleRevision for a
-// connection that changed since it was resolved.
-type ReadConnectionSecrets func(ctx context.Context, resolved connection.Resolution) (map[string]string, error)
