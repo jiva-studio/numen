@@ -17,6 +17,13 @@ export function getShelfBase(configured: string | undefined, shelf: Shelf = 'lat
 
 export const SHELF = getShelfBase(import.meta.env.PUBLIC_NUMEN_DOWNLOADS_BASE)
 
+/** The address of the status feed, from the configured one or the default address. */
+function getStatusFeedUrl(configured: string | undefined): string {
+  return configured?.trim() || 'https://numen-status.b-cdn.net/'
+}
+
+export const STATUS_FEED = getStatusFeedUrl(import.meta.env.PUBLIC_NUMEN_STATUS_FEED)
+
 function getPromoVideoUrl(
   override: string | undefined,
   downloadsBase: string | undefined,

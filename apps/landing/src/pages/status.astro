@@ -1,0 +1,57 @@
+---
+/**
+ * The status page: whether the website, the docs, the forum and Numen Sync are up, with the uptime
+ * of each over the last 90 days. The cards are drawn empty and filled from the status feed.
+ */
+import Page from '../layouts/Page.astro'
+import SiteHeader from '../components/page/SiteHeader.astro'
+import SiteFooter from '../components/page/SiteFooter.astro'
+import { STATUS_FEED } from '../components/page/site'
+import '../styles/status.css'
+
+const title = 'Status — numen'
+const description = 'Whether the Numen website, docs, forum and Numen Sync are up, and their uptime over the last 90 days.'
+const CARDS = ['Website', 'Docs', 'Forum', 'Sync']
+const DAYS = Array.from({ length: 90 }, (_, index) => index)
+---
+
+<Page title={title} description={description}>
+  <SiteHeader sub="Status" />
+
+  <main class="st-body">
+    <div class="st-wrap">
+      <div class="st-grid" id="status-cards" data-feed={STATUS_FEED}>
+        {
+          CARDS.map((name) => (
+            <article class="st-card" data-card={name}>
+              <div class="st-card__head">
+                <h2>{name}</h2>
+                <span class="chip chip--paused">Checking</span>
+              </div>
+              <div class="bars">
+                {DAYS.map(() => (
+                  <i class="none" />
+                ))}
+              </div>
+              <div class="st-card__foot">
+                <span>90 days ago</span>
+                <span class="st-card__summary">&nbsp;</span>
+                <span>Today</span>
+              </div>
+            </article>
+          ))
+        }
+      </div>
+    </div>
+  </main>
+
+  <SiteFooter />
+
+  <script>
+    import { initSiteControls } from '../scripts/site-controls'
+    import { initStatusCards } from '../scripts/status'
+
+    initSiteControls()
+    await initStatusCards()
+  </script>
+</Page>
