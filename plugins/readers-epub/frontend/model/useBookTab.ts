@@ -7,9 +7,6 @@ import type { BookHandle } from '../types'
 
 export type { BookHandle }
 
-/** What one book tab holds. */
-export type BookTabState = ReturnType<typeof useBookTab>
-
 export function useBookTab(readItem: BookReaderState) {
   const reader = shallowRef<BookHandle | null>(null)
   const tab = shallowRef<HTMLElement | null>(null)

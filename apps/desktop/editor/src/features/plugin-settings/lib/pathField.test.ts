@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { formatPathLabel, getChooseButtonLabel, parsePaths } from './pathField'
 
-describe('the paths held in a setting', () => {
+describe('the paths of a setting', () => {
   it('are the lines of the text, trimmed, without the empty ones', () => {
     expect(parsePaths('  /a/b \n\n/c\n   \n')).toStrictEqual(['/a/b', '/c'])
   })

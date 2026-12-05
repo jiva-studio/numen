@@ -6,14 +6,12 @@ import { inject, provide, watch } from 'vue'
 import type { ShallowRef } from 'vue'
 import { isInside } from './outside'
 
-export interface MenuFamily {
-  /** Takes the element a menu is drawn in, and drops the one it was drawn in before. */
+interface MenuFamily {
   readonly replace: (previous: HTMLElement | null, current: HTMLElement | null) => void
-  /** Whether the event began inside a menu of the family other than the given one. */
   readonly isInOther: (own: HTMLElement | null, event: Event) => boolean
 }
 
-export function createMenuFamily(): MenuFamily {
+function createMenuFamily(): MenuFamily {
   const elements = new Set<HTMLElement>()
   return {
     replace(previous, current) {

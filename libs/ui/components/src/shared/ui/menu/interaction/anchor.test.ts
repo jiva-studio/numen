@@ -16,7 +16,6 @@ const createElement = (): HTMLElement => {
   return element
 }
 
-/** Dispatches a context menu request on the element and gives what the handler made of it. */
 const request = <T>(x: number, y: number, handle: (event: MouseEvent) => T): { result: T; event: MouseEvent } => {
   const element = createElement()
   const event = new MouseEvent('contextmenu', { clientX: x, clientY: y, cancelable: true })
@@ -29,11 +28,11 @@ const request = <T>(x: number, y: number, handle: (event: MouseEvent) => T): { r
 }
 
 describe('the anchor of a context menu', () => {
-  it('is the pointer where the pointer asked for it', () => {
+  it('is the pointer position for a pointer event', () => {
     expect(request(120, 80, getContextMenuAnchor).result).toStrictEqual({ x: 120, y: 80 })
   })
 
-  it('is under the element where the keyboard asked for it', () => {
+  it('is under the element for a keyboard event', () => {
     expect(request(0, 0, getContextMenuAnchor).result).toStrictEqual({ x: 10, y: 40 })
   })
 })

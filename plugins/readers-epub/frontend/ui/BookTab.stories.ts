@@ -14,9 +14,11 @@ import BookTab from './BookTab.vue'
 import { createChapter, type Chapter } from '../book/fixtures/book'
 import { countBytes } from '../book/lib/bytes'
 import { HIGHLIGHT } from '../book/model/highlight'
-import type { BookTabState } from '../model/useBookTab'
+import type { useBookTab } from '../model/useBookTab'
 import { WORDS as words } from '../words'
 import type { Book, Books, TextRange } from '../types'
+
+type BookTabState = ReturnType<typeof useBookTab>
 
 const meta = {
   title: 'Reading/Book tab',
