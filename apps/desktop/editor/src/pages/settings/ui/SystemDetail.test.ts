@@ -760,18 +760,28 @@ describe('a list setting of the shell', () => {
     value: ['templates'],
   }
 
-  it('draws a list setting of the app with the list control', () => {
+  const getCard = (wrapper: ReturnType<typeof createPage>['wrapper']) =>
+    wrapper.get('[data-testid="setting-list-search.ignoredFolders"]')
+
+  it('draws a list setting of the app as a card of its own, not as a row', () => {
     const { wrapper } = createPage('search', [FOLDERS])
 
-    expect(
-      findRow(wrapper, 'Ignored folders').findComponent({ name: 'ListField' }).props('items'),
-    ).toStrictEqual(['templates'])
+    const card = getCard(wrapper)
+
+    expect(card.find('h3').text()).toBe('Ignored folders')
+    expect(card.findAll('li').map((one) => one.text())).toStrictEqual(['templates'])
+    expect(wrapper.findAllComponents(SettingRow).map((one) => one.props('name'))).not.toContain(
+      'Ignored folders',
+    )
   })
 
-  it('writes the item added to a list setting of the app under the owner app', () => {
+  it('writes the item added to a list setting of the app under the owner app', async () => {
     const { wrapper, writes } = createPage('search', [FOLDERS])
 
-    findRow(wrapper, 'Ignored folders').findComponent({ name: 'ListField' }).vm.$emit('add', 'drafts')
+    await getCard(wrapper).get('button[aria-label="Add"]').trigger('click')
+    const field = getCard(wrapper).get('input')
+    await field.setValue('drafts')
+    await field.trigger('keydown', { key: 'Enter' })
 
     expect(
       writes.map((one) => ({ at: one.at, value: JSON.parse(one.value) as unknown })),

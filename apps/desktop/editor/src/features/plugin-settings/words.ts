@@ -17,7 +17,7 @@ export const WORDS = {
   pathClear: 'Clear',
   /** A plugin's setting of type list. */
   listAdd: 'Add',
-  listNew: 'Add an item',
+  listNew: 'New item',
+  listNone: 'No items',
   listRemove: (item: string) => `Remove ${item}`,
-  listItemTwice: (item: string) => `${item} is already in the list`,
 }

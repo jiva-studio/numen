@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PluginSettingInfo } from '@/entities/settings'
-import { getSettingSections } from './settingSections'
+import { getSectionSettings, getSettingSections } from './settingSections'
 
 const setting = (key: string, group?: string): PluginSettingInfo => ({
   key,
@@ -53,5 +53,23 @@ describe('getSettingSections', () => {
     const sections = getSettingSections([setting('a', 'look')], GROUPS)
 
     expect(sections.islands.map((one) => one.id)).toStrictEqual(['look'])
+  })
+})
+
+describe('getSectionSettings', () => {
+  it('is the plain settings without a group and the settings of the island with one', () => {
+    const sections = getSettingSections(
+      [setting('a', 'look'), setting('b'), setting('c', 'feel')],
+      GROUPS,
+    )
+
+    expect(keys(getSectionSettings(sections))).toStrictEqual(['b'])
+    expect(keys(getSectionSettings(sections, 'feel'))).toStrictEqual(['c'])
+  })
+
+  it('is nothing for a group that holds no setting', () => {
+    const sections = getSettingSections([setting('a', 'look')], GROUPS)
+
+    expect(getSectionSettings(sections, 'feel')).toStrictEqual([])
   })
 })
