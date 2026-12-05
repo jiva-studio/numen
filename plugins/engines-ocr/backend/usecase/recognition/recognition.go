@@ -382,7 +382,7 @@ func (r *Recognition) readPages(ctx context.Context, on pageReader, rec *progres
 		}
 		rec.Pages = append(rec.Pages, newPage(page.Bounds(), blocks))
 		if (index+1)%batch == 0 {
-			if err := writeRecord(ctx, on.store, on.format, rec); err != nil {
+			if err := writeRecord(ctx, on.store, r.host.Records, rec); err != nil {
 				return err
 			}
 		}
