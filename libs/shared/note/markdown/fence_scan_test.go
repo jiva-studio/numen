@@ -186,10 +186,10 @@ func TestALazyLineContinuesOnlyAParagraphAtTheStartOfAListItemBlock(t *testing.T
 	}
 }
 
-// The links named Hidden stand inside a fenced code block and the links named Shown
-// outside one, as cmark 0.31.2 reads each body.
 func checkLinksOutsideFences(t *testing.T, bodies map[string]string) {
 	t.Helper()
+	// The links named Hidden stand inside a fenced code block and the links named Shown
+	// outside one, as cmark 0.31.2 reads each body.
 	for name, body := range bodies {
 		t.Run(name, func(t *testing.T) {
 			var want, got []string
