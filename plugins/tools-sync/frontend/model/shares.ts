@@ -36,10 +36,10 @@ export interface GivenRow {
   readonly devices: readonly DeviceRow[]
 }
 
-const RECEIVED_LABELS: Record<ReceivedState, string> = {
-  receiving: SHARING_WORDS.receiving,
-  ready: SHARING_WORDS.receivedReady,
-  ended: SHARING_WORDS.receivedEnded,
+const RECEIVED_LABELS: Record<ReceivedState, 'receiving' | 'receivedReady' | 'receivedEnded'> = {
+  receiving: 'receiving',
+  ready: 'receivedReady',
+  ended: 'receivedEnded',
 }
 
 const RECEIVED_TONES: Record<ReceivedState, ReceivedRow['tone']> = {
@@ -52,7 +52,7 @@ const getReceivedRow = (share: ReceivedShare): ReceivedRow => ({
   vaultId: share.vaultId,
   name: share.name,
   ownerShort: getShortFingerprint(share.ownerFingerprint),
-  stateLabel: RECEIVED_LABELS[share.state],
+  stateLabel: SHARING_WORDS[RECEIVED_LABELS[share.state]],
   tone: RECEIVED_TONES[share.state],
 })
 
