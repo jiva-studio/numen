@@ -208,7 +208,11 @@ describe('the frames of a QR scanner whose video is slow to start', () => {
     const machine = installMachine(TWO)
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockReturnValue(new Promise<void>(() => undefined))
     vi.spyOn(HTMLVideoElement.prototype, 'videoWidth', 'get').mockReturnValue(4)
-    const getImageData = vi.fn(() => ({ data: new Uint8ClampedArray(64 * 64 * 4), width: 64, height: 64 }))
+    const getImageData = vi.fn(() => ({
+      data: new Uint8ClampedArray(64 * 64 * 4),
+      width: 64,
+      height: 64,
+    }))
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
       drawImage: () => undefined,
       getImageData,
