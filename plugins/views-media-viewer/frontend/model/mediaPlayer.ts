@@ -138,6 +138,54 @@ function bindAudioListeners(
   })
 }
 
+/** Reads how long a recording is without taking the player; a recording read once is kept by its address. */
+function createLengthReader(create: MediaFactory): (address: string) => Promise<number> {
+  const lengths = new Map<string, Promise<number>>()
+
+  const readLength = (next: string): Promise<number> =>
+    new Promise((resolve) => {
+      let probe: HTMLMediaElement
+      try {
+        probe = create()
+      } catch {
+        resolve(0)
+        return
+      }
+      let isDone = false
+      const finish = (ms: number) => {
+        if (isDone) return
+        isDone = true
+        clearTimeout(timer)
+        // Removing the source closes the connection of the element to the recording.
+        probe.removeAttribute?.('src')
+        probe.load?.()
+        resolve(ms)
+      }
+      const timer = setTimeout(() => finish(0), DURATION_READ_TIMEOUT_MS)
+      probe.preload = 'metadata'
+      watchDuration(probe, (ms) => {
+        if (ms > 0) finish(ms)
+      })
+      probe.addEventListener('error', () => finish(0))
+      probe.src = next
+    })
+
+  return (next) => {
+    if (!next) return Promise.resolve(0)
+    const cached = lengths.get(next)
+    if (cached) return cached
+    const length = readLength(next)
+    lengths.set(next, length)
+    length.then(
+      (ms) => {
+        if (ms === 0) lengths.delete(next)
+      },
+      () => lengths.delete(next),
+    )
+    return length
+  }
+}
+
 /**
  * One sound, played through one element made when it is first wanted. The
  * element is never put in the page, so nothing that is drawn can take it away.
@@ -190,52 +238,6 @@ export function createMediaPlayer(create: MediaFactory = createVideoElement): Pl
     return audio
   }
 
-  /** The lengths read of recordings that do not hold the player, by address. */
-  const lengths = new Map<string, Promise<number>>()
-
-  const readLength = (next: string): Promise<number> =>
-    new Promise((resolve) => {
-      let probe: HTMLMediaElement
-      try {
-        probe = create()
-      } catch {
-        resolve(0)
-        return
-      }
-      let isDone = false
-      const finish = (ms: number) => {
-        if (isDone) return
-        isDone = true
-        clearTimeout(timer)
-        // Removing the source closes the connection of the element to the recording.
-        probe.removeAttribute?.('src')
-        probe.load?.()
-        resolve(ms)
-      }
-      const timer = setTimeout(() => finish(0), DURATION_READ_TIMEOUT_MS)
-      probe.preload = 'metadata'
-      watchDuration(probe, (ms) => {
-        if (ms > 0) finish(ms)
-      })
-      probe.addEventListener('error', () => finish(0))
-      probe.src = next
-    })
-
-  const getDuration = (next: string): Promise<number> => {
-    if (!next) return Promise.resolve(0)
-    const cached = lengths.get(next)
-    if (cached) return cached
-    const length = readLength(next)
-    lengths.set(next, length)
-    length.then(
-      (ms) => {
-        if (ms === 0) lengths.delete(next)
-      },
-      () => lengths.delete(next),
-    )
-    return length
-  }
-
   return {
     state: {
       url: readonly(url),
@@ -272,7 +274,7 @@ export function createMediaPlayer(create: MediaFactory = createVideoElement): Pl
       audio.currentTime = to / 1000
     },
 
-    getDuration,
+    getDuration: createLengthReader(create),
 
     surface: {
       attach: (container) => {
