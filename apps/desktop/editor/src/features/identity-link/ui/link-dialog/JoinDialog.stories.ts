@@ -99,7 +99,9 @@ export const CameraReady: Story = {
 export const NoCamera: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement.ownerDocument.body)
-    await expect(await canvas.findByText('No camera found.', undefined, { timeout: 5000 })).toBeVisible()
+    await expect(
+      await canvas.findByText('No camera found.', undefined, { timeout: 5000 }),
+    ).toBeVisible()
     await expect(canvas.queryByRole('textbox')).toBeNull()
     await userEvent.click(canvas.getByRole('button', { name: 'Paste link' }))
     await expect(

@@ -289,7 +289,11 @@ describe('the page "Identity and licenses"', () => {
     await vi.advanceTimersByTimeAsync(3100)
     expect(getDialog(tab).get('[role="alert"]').text()).toBe('No camera found.')
     expect(getDialog(tab).findAll('input')).toHaveLength(0)
-    expect(getDialog(tab).findAll('button').map((one) => one.text())).toStrictEqual(['Paste link'])
+    expect(
+      getDialog(tab)
+        .findAll('button')
+        .map((one) => one.text()),
+    ).toStrictEqual(['Paste link'])
     await press(tab, 'Paste link')
     expect(getDialog(tab).get('input').attributes('aria-label')).toBe('Link from the other device')
   })
