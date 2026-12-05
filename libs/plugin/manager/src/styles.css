@@ -4,8 +4,8 @@
   --settings-measure: 45rem;
   --settings-card-pad: var(--numen-card-pad);
   --settings-card-inset: var(--numen-card-inset);
-  --settings-row-min: 3.25rem;
-  --settings-row-pad: 0.75rem;
+  --settings-row-min: 2.75rem;
+  --settings-row-pad: 0.5rem;
   --settings-control: 16.25rem;
   --settings-choice: 16rem;
   --settings-value: 6rem;
