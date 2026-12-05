@@ -32,6 +32,7 @@ numen/
 │   │   ├── atomicfile/           # Go: replacing a file atomically
 │   │   ├── identity/             # Go: keys and the device chain, shared with the sync server
 │   │   ├── licensing/            # Go: checking, activating and deactivating a license with Creem and Dodo Payments
+│   │   ├── netaddr/              # Go: classifying a host as loopback, private or a cloud metadata endpoint
 │   │   ├── note/                 # Go: what a note is and how it is written; not for plugins, which use it through the plugin SDK
 │   │   │   ├── domain/           # entities, value objects, identifiers, invariants
 │   │   │   ├── markdown/         # reading and editing a note's file

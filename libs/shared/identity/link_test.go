@@ -68,7 +68,7 @@ func (p pair) connect(tb testing.TB) (displayer, scanner *identity.LinkChannel) 
 
 func TestLinkPayload_TextRoundTrips(t *testing.T) {
 	t.Parallel()
-	for _, server := range []string{"", "https://sync.example.org", "http://localhost:8080"} {
+	for _, server := range []string{"", "https://sync.example.org", "http://localhost:8080", "http://app.localhost:8080", "http://localhost.:8080", "http://[::ffff:127.0.0.1]:8080"} {
 		_, payload, err := identity.NewLinkDisplayer(rand.Reader, linkChannelID(), server)
 		if err != nil {
 			t.Fatal(err)

@@ -8,9 +8,10 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
-	"strings"
 	"syscall"
 	"time"
+
+	"github.com/jiva-studio/numen/libs/shared/netaddr"
 )
 
 // ErrPrivateAddress is a download from a host on a loopback, private, link-local or otherwise non-public network.
@@ -31,28 +32,18 @@ func refusePrivateAddress(_, address string, _ syscall.RawConn) error {
 	if err != nil {
 		return err
 	}
-	ip, err := netip.ParseAddr(host)
-	if err != nil {
+	if _, err := netip.ParseAddr(host); err != nil {
 		return err
 	}
-	if isPrivateAddress(ip) {
-		return fmt.Errorf("%w: %s", ErrPrivateAddress, ip)
+	if netaddr.IsPrivateIP(host) {
+		return fmt.Errorf("%w: %s", ErrPrivateAddress, host)
 	}
 	return nil
 }
 
-func isPrivateAddress(ip netip.Addr) bool {
-	ip = ip.Unmap()
-	return !ip.IsGlobalUnicast() || ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsUnspecified() || ip.IsMulticast()
-}
-
 func refuseLiteralHost(host string) error {
-	host = strings.TrimSuffix(strings.ToLower(host), ".")
-	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
+	if netaddr.IsLoopbackHost(host) || netaddr.IsPrivateIP(host) {
 		return fmt.Errorf("%w: %s", ErrPrivateAddress, host)
-	}
-	if ip, err := netip.ParseAddr(host); err == nil && isPrivateAddress(ip) {
-		return fmt.Errorf("%w: %s", ErrPrivateAddress, ip)
 	}
 	return nil
 }

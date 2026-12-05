@@ -7,6 +7,7 @@ require (
 	github.com/google/jsonschema-go v0.4.3
 	github.com/jiva-studio/numen/libs/shared/atomicfile v0.0.0
 	github.com/jiva-studio/numen/libs/shared/identity v0.0.0
+	github.com/jiva-studio/numen/libs/shared/netaddr v0.0.0 // indirect
 	github.com/jiva-studio/numen/libs/shared/note v0.0.0
 	github.com/jiva-studio/numen/libs/shared/protocol v0.0.0
 	github.com/jiva-studio/numen/libs/shared/rerank v0.0.0
@@ -27,5 +28,7 @@ replace github.com/jiva-studio/numen/libs/shared/note => ../../shared/note
 replace github.com/jiva-studio/numen/libs/shared/rerank => ../../shared/rerank
 
 replace github.com/jiva-studio/numen/libs/shared/atomicfile => ../../../libs/shared/atomicfile
+
+replace github.com/jiva-studio/numen/libs/shared/netaddr => ../../../libs/shared/netaddr
 
 replace github.com/jiva-studio/numen/libs/shared/identity => ../../shared/identity
