@@ -705,7 +705,7 @@ describe('the settings tab', () => {
 
       await openPlugin(tab, 'Page Reader')
 
-      expect(getSegments(tab)).toStrictEqual(['Settings', 'Other'])
+      expect(getSegments(tab)).toStrictEqual(['Settings'])
       expect(getCurrent(tab)).toBe('Page Reader')
       const actions = getHeader(tab).get('.settings-header__actions')
       expect(actions.text()).toContain('Enabled')
