@@ -3,7 +3,7 @@ title: Cancel Numen Sync
 description: How to cancel the Numen Sync subscription, in the app or without it, and what happens to your vaults in the cloud afterwards.
 ---
 
-Numen Sync is paid through Creem, which takes the payment and keeps the subscription. You cancel it in the app, or without the app on the Creem website with the email you paid with. Numen does not know that email and cannot cancel a subscription for you.
+Numen Sync is paid through Creem, which takes the payment and keeps the subscription. You cancel it in the app, or without the app on the Creem website with the email you paid with. The sync server does not store that email. You can also write to [support@numen.md](mailto:support@numen.md) with the email you paid with or the Creem order number, and we cancel the subscription for you.
 
 ## In the app
 
@@ -34,10 +34,9 @@ Nothing more is charged. Your vaults are not removed from your devices; what cha
 | When                                          | The card shows   | What happens                                                          |
 | --------------------------------------------- | ---------------- | --------------------------------------------------------------------- |
 | until the end of the paid period              | **Active until** | sync works as before                                                  |
-| the first 7 days after the period ends        | **Ended**        | changes are still sent to the cloud                                   |
 | from then until 60 days after the period ends | **Read only**    | the vaults in the cloud can only be read; changes stay on this device |
 | 60 days after the period ends                 | **Deleted**      | the cloud deletes your vaults; the notes on your devices stay         |
 
-A trial you cancel ends at the end of the trial, with nothing charged.
+When a renewal payment fails instead, the card shows **Ended** for 7 days after the period ends, and changes are still sent to the cloud. A cancellation has no such days.
 
 Buy a subscription again on the same card before the cloud deletes your vaults, and sync goes on with them.

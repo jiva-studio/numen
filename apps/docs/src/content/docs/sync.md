@@ -23,13 +23,13 @@ The portal needs no password. The login link may not arrive if you enter a diffe
 
 ## Refunds
 
-You can ask for your money back within 14 days of paying. Ask Creem: the portal has a section for support and invoices, where you can copy the details of your payment and write to them.
+You can ask for your money back within 14 days of paying. Write to [support@numen.md](mailto:support@numen.md) with the email you paid with or the Creem order number. The [Refund Policy](https://numen.md/sync/refunds) has the details.
 
 ## When the paid time ends
 
 Cancelling stops further payments. Your notes are not removed at once:
 
-- Until the end of the period you paid for, and 7 days after it, sync works as usual, and changes from all your computers are sent.
+- Until the end of the period you paid for, sync works as usual, and changes from all your computers are sent. When the period ends because a renewal payment failed, this goes on for 7 more days; a cancellation has no extra days.
 - After that, the vaults in the cloud are **Read only**. You can still read them, and changes stay on the computer where you made them. Nothing on your computers is deleted.
 - 60 days after the end of the paid period, if you have not paid again, the cloud deletes the vaults. The notes on your computers stay.
 

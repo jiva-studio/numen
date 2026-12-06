@@ -1,6 +1,6 @@
 ---
 title: Numen Sync Privacy Policy
-updated: 5 December 2026
+updated: 6 December 2026
 ---
 
 Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
@@ -71,7 +71,7 @@ Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
 
 ## 8. Your rights
 
-**8.1** You have the right of access, erasure, restriction, objection (including to processing based on our legitimate interest) and data portability, and the right to lodge a complaint with a supervisory authority, in particular the one in the country where you live or the Commissioner for Information of Public Importance and Personal Data Protection of the Republic of Serbia.
+**8.1** You have the right of access, rectification, erasure, restriction, objection (including to processing based on our legitimate interest) and data portability, and the right to lodge a complaint with a supervisory authority, in particular the one in the country where you live or the Commissioner for Information of Public Importance and Personal Data Protection of the Republic of Serbia.
 
 **8.2** You can delete the Identity and save the data of your Identity in the Numen application, in the Sync settings.
 

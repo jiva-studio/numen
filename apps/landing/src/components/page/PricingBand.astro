@@ -11,8 +11,8 @@ const PLANS = [
     key: 'plan_fits_basic',
     fits: '≈ 1,000 PDF books, 170 hours of lectures or 7 hours of video',
     isPicked: false,
-    checkoutMonthly: '#pricing',
-    checkoutYearly: '#pricing',
+    checkoutMonthly: 'https://www.creem.io/product/prod_5O3Pn3f3ST5c1R078U4RLg',
+    checkoutYearly: 'https://www.creem.io/product/prod_25AMZhgaBKotB09aAFu6yG',
   },
   {
     id: 'gb100',
@@ -22,8 +22,8 @@ const PLANS = [
     key: 'plan_fits_plus',
     fits: '≈ 10,000 PDF books, 1,700 hours of lectures or 70 hours of video',
     isPicked: true,
-    checkoutMonthly: '#pricing',
-    checkoutYearly: '#pricing',
+    checkoutMonthly: 'https://www.creem.io/product/prod_4ANQkNHZcNPFHtspOSoL7N',
+    checkoutYearly: 'https://www.creem.io/product/prod_ovkHzd6oRE8Gr6oFJAOX1',
   },
   {
     id: 'gb250',
@@ -33,8 +33,8 @@ const PLANS = [
     key: 'plan_fits_pro',
     fits: '≈ 25,000 PDF books, 4,300 hours of lectures or 170 hours of video',
     isPicked: false,
-    checkoutMonthly: '#pricing',
-    checkoutYearly: '#pricing',
+    checkoutMonthly: 'https://www.creem.io/product/prod_zdKQmILzilwMhTRu8C7c',
+    checkoutYearly: 'https://www.creem.io/product/prod_4LGQbAYERrQxI7lkN0Odn8',
   },
 ]
 
@@ -134,7 +134,7 @@ const INCLUDED = [
                 <span>Choose your plan in the app</span>
               </span>
             </a>
-            <a class="button pricing__subscribe" href="#pricing">
+            <a class="button pricing__subscribe" href={PLANS.find((plan) => plan.isPicked)?.checkoutMonthly}>
               <span class="pricing__buy-text">
                 <b>Subscribe</b>
                 <span>Enter the key in the app</span>
