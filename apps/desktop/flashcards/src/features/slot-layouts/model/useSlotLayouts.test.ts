@@ -48,6 +48,9 @@ describe('the layout of the slots a plugin draws', () => {
           ]),
           plugin('org.example.plain', [{ type: 'bool', valueJson: 'true' }]),
           plugin('org.example.broken', [{ type: 'slots', valueJson: '[1]' }]),
+          plugin('org.example.noid', [slotsSetting({ 'bar.buttons': [{ hidden: true }] })]),
+          plugin('org.example.notlist', [slotsSetting({ 'bar.buttons': 'a' })]),
+          plugin('org.example.badhidden', [slotsSetting({ 'bar.buttons': [{ id: 'a', hidden: 'yes' }] })]),
         ],
       }),
       async function* () {
@@ -60,6 +63,9 @@ describe('the layout of the slots a plugin draws', () => {
     expect(layouts.getSlotLayout(BAR)).toStrictEqual({ 'bar.buttons': BUTTONS })
     expect(layouts.getSlotLayout('org.example.plain')).toBeUndefined()
     expect(layouts.getSlotLayout('org.example.broken')).toBeUndefined()
+    expect(layouts.getSlotLayout('org.example.noid')).toBeUndefined()
+    expect(layouts.getSlotLayout('org.example.notlist')).toBeUndefined()
+    expect(layouts.getSlotLayout('org.example.badhidden')).toBeUndefined()
   })
 
   it('is read again when the settings change', async () => {

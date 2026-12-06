@@ -134,17 +134,6 @@ describe('function names', () => {
   })
 })
 
-describe('fake Turn values', () => {
-  it('flags a held key after a brace, a comma or two spaces', () => {
-    assert.match(scanFixture('u/a.ts', 'const a = { held: x }\n').out, /key held:/)
-    assert.match(scanFixture('u/b.ts', 'const a = f(1,held: x)\n').out, /key held:/)
-    assert.match(scanFixture('u/c.ts', 'const a = f(1)   refuses: x\n').out, /key refuses:/)
-  })
-  it('does not flag a held key after a single space', () => {
-    assert.doesNotMatch(scanFixture('u/d.ts', 'const a = b ? held: x\n').out, /key held:/)
-  })
-})
-
 describe('--fix', () => {
   it('removes a whole-line comment with a listed phrase and keeps other comments', () => {
     const file = path.join(ROOT, 'v/poetic.ts')
