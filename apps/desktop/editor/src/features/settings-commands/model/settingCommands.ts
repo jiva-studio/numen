@@ -10,7 +10,12 @@
 import { parseWhen } from '@numen/plugin-loader'
 import { type Command } from '@/entities/command'
 import { getPaletteValues, type StepGroup, type StepRow } from '@/shared/model/command'
-import { SETTING_TYPE, type PluginSettingInfo, type PluginSettingOption, type SettingEdit } from '@/entities/settings'
+import {
+  SETTING_TYPE,
+  type PluginSettingInfo,
+  type PluginSettingOption,
+  type SettingEdit,
+} from '@/entities/settings'
 import {
   APP_OWNER,
   getSettingWhen,
