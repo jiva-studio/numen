@@ -37,6 +37,7 @@ func newContributes(wire *v1.ManifestContributes) (manifest.Contributes, error) 
 		TabKinds:     kinds,
 		Feature:      wire.GetFeature(),
 		Category:     wire.GetCategory(),
+		Icon:         wire.GetIcon(),
 		Themes:       themes,
 		Readers:      newReaders(wire.GetReaders()),
 		NoteTypes:    noteTypes,
