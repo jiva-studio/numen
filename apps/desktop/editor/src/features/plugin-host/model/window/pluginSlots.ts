@@ -19,7 +19,7 @@ import type { Component } from 'vue'
 import { type Command } from '@/entities/command'
 import { findIcon } from '@/shared/model/command'
 import { getPaletteId, type DeclaredCommand, type DeclaredSlot } from '@/entities/plugin'
-import { getNamedIcon } from '@/shared/ui/icons'
+import { createNamedIcon } from '@numen/ui'
 import { APP_SLOT_ENTRIES } from '../../lib/appPlacements'
 
 /** The entries of the plugins with those of the application; undefined until the plugins have been listed. */
@@ -29,7 +29,7 @@ export function readSlotEntries(
   if (declared === undefined) return undefined
   const fromPlugins = declared.map(({ iconName, ...entry }): DeclaredSlotEntry => ({
     ...entry,
-    ...(iconName ? { icon: getNamedIcon(iconName) } : {}),
+    ...(iconName ? { icon: createNamedIcon(iconName) } : {}),
   }))
   return [...fromPlugins, ...APP_SLOT_ENTRIES]
 }
@@ -48,7 +48,7 @@ export interface SlotCommandFinderDeps {
 }
 
 function getEditorIcon(iconName: string | undefined, command: string): { icon?: Component } {
-  if (iconName) return { icon: getNamedIcon(iconName) }
+  if (iconName) return { icon: createNamedIcon(iconName) }
   const icon = findIcon(command)
   return icon ? { icon } : {}
 }
@@ -98,7 +98,7 @@ export function createSlotCommandFinder(
     if (!isAvailable) return undefined
     return {
       title: look.title,
-      ...(look.icon ? { icon: getNamedIcon(look.icon) } : {}),
+      ...(look.icon ? { icon: createNamedIcon(look.icon) } : {}),
       hasItems,
     }
   }

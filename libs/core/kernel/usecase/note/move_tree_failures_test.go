@@ -88,7 +88,7 @@ func (f filing) moveOver(w wiring) tree {
 	notes := note.NewMove(note.MoveDeps{
 		Readers: f.readers, Writers: w.writers,
 		Links: w.links, Names: f.db.NoteQueries(), Sources: w.sources, Index: w.index, Now: testsupport.NewClock(), Entropy: testsupport.NewEntropy(),
-		Sync: func() naming.SyncTitleAndFilename { return true },
+		Sync: func() naming.FollowTitle { return true },
 		Drawing: func(_ context.Context, _ domain.Vault, went domain.Move) error {
 			*f.went = append(*f.went, went)
 			return nil

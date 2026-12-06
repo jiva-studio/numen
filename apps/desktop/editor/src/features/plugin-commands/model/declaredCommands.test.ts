@@ -10,7 +10,7 @@ import {
 import { ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getPaletteId, type DeclaredCommand, type DeclaredCommandsApi } from '@/entities/plugin'
-import { getNamedIcon } from '@/shared/ui/icons'
+import { createNamedIcon } from '@numen/ui'
 import { createDeclaredState, useDeclaredCommands } from './declaredCommands'
 import { UNANSWERED_RUNS } from '@/testing/declaredCommands'
 
@@ -78,7 +78,7 @@ describe('a declared command in the palette', () => {
 
     expect(sample?.id).toBe('org.example.sample:sample.create')
     expect(sample?.group).toBe('window')
-    expect(sample?.icon).toBe(getNamedIcon('layers'))
+    expect(sample?.icon).toBe(createNamedIcon('layers'))
     expect(sample?.input).toBe('arguments')
     expect(sample?.prompts).toStrictEqual([{ name: 'title', title: 'Title', isRequired: true }])
   })

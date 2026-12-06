@@ -28,7 +28,7 @@ func (c changeFixture) rename() note.Rename {
 
 func (c changeFixture) moveApartDeps() note.MoveDeps {
 	deps := c.moveDeps()
-	deps.Sync = func() naming.SyncTitleAndFilename { return false }
+	deps.Sync = func() naming.FollowTitle { return false }
 	return deps
 }
 

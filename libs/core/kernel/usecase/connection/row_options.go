@@ -33,9 +33,6 @@ const ReadTimeout = 2 * time.Second
 // reads the options of the connections the grant reaches, one after another.
 const GrantedReadTimeout = 15 * time.Second
 
-// RefreshLimit is how long a refresh in the background may take to open the provider and read the options.
-const RefreshLimit = 30 * time.Second
-
 // ConfigRevisions names the configuration a plugin has now; equal revisions are one configuration.
 type ConfigRevisions interface {
 	GetPluginConfigRevision(pluginID string) string

@@ -1,9 +1,10 @@
 /**
  * The state of the search relevance panel and the calls that change it.
  */
+import { formatErrorMessage } from '@numen/plugin-sdk'
 import { computed, getCurrentScope, onScopeDispose, ref, shallowRef, type Ref } from 'vue'
 import { CALIBRATION_OUTCOME } from './codes'
-import { getErrorMessage, getInitialManual } from './present'
+import { getInitialManual } from './present'
 import type { FloorClient, FloorProbeResult, FloorState, Wait } from './types'
 import { createFloorClient } from '../api/wire'
 import { sleep } from './wait'
@@ -33,7 +34,7 @@ function createFloorProbe(client: FloorClient, isDisposed: () => boolean) {
     } catch (error) {
       if (isDisposed()) return
       probeResult.value = null
-      probeError.value = getErrorMessage(error)
+      probeError.value = formatErrorMessage(error)
     } finally {
       isProbing.value = false
     }
@@ -114,7 +115,7 @@ function createCalibration(options: CalibrationOptions) {
       isTooFew.value = answer.outcome === CALIBRATION_OUTCOME.TOO_FEW
       await refresh(answer.state)
     } catch (error) {
-      if (!isDisposed()) actionError.value = getErrorMessage(error)
+      if (!isDisposed()) actionError.value = formatErrorMessage(error)
     } finally {
       isCalibrating.value = false
     }
@@ -169,7 +170,7 @@ export function useFloor(options: UseFloorOptions) {
       status.value = 'ready'
     } catch (error) {
       if (isDisposed) return
-      loadError.value = getErrorMessage(error)
+      loadError.value = formatErrorMessage(error)
       status.value = 'error'
     }
   }
@@ -188,12 +189,12 @@ export function useFloor(options: UseFloorOptions) {
       const answer = await client.setFloor({ isManual: isManualMode, floor })
       await refresh(answer.state)
     } catch (error) {
-      if (!isDisposed) actionError.value = getErrorMessage(error)
+      if (!isDisposed) actionError.value = formatErrorMessage(error)
     }
   }
   /** Shows a failure that no action of this model handled itself. */
   function reportFailure(error: unknown): void {
-    if (!isDisposed) actionError.value = getErrorMessage(error)
+    if (!isDisposed) actionError.value = formatErrorMessage(error)
   }
 
   return {

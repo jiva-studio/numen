@@ -10,14 +10,19 @@
 import { parseWhen } from '@numen/plugin-loader'
 import { type Command } from '@/entities/command'
 import { getPaletteValues, type StepGroup, type StepRow } from '@/shared/model/command'
-import { SETTING_TYPE, type PluginSettingInfo, type PluginSettingOption, type SettingEdit } from '@/entities/settings'
+import {
+  SETTING_TYPE,
+  type PluginSettingInfo,
+  type PluginSettingOption,
+  type SettingEdit,
+} from '@/entities/settings'
 import {
   APP_OWNER,
   getSettingWhen,
   getSettingsConfig,
   type SettingOwner,
 } from '../lib/settingsConfig'
-import { getNamedIcon } from '@/shared/ui/icons'
+import { createNamedIcon } from '@numen/ui'
 import type { JsonValue } from '@/shared/api/json'
 import { getSettingCommandId, parseSettingCommandId } from '../lib/settingCommandId'
 
@@ -178,7 +183,7 @@ export function createSettingPalette(deps: SettingPaletteDeps): SettingPalette {
           text: owner.name ? `${owner.name}: ${setting.title}` : setting.title,
           group: 'settings' as const,
           input: 'items' as const,
-          ...(setting.icon ? { icon: getNamedIcon(setting.icon) } : {}),
+          ...(setting.icon ? { icon: createNamedIcon(setting.icon) } : {}),
           ...getSettingAvailability(owner, setting, deps.getOwners),
         })),
     )

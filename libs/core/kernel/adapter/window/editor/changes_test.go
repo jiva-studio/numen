@@ -283,7 +283,7 @@ func openWindow(t *testing.T, hold *held, notes map[string]string) *going {
 	return opening(t, hold, notes, true)
 }
 
-func writeNamingSettings(t *testing.T, registry string, sync naming.SyncTitleAndFilename) {
+func writeNamingSettings(t *testing.T, registry string, sync naming.FollowTitle) {
 	t.Helper()
 	body := fmt.Sprintf(`{"app":{"naming":{"syncTitleAndFilename":%v}}}`, bool(sync))
 	if err := os.WriteFile(
@@ -293,7 +293,7 @@ func writeNamingSettings(t *testing.T, registry string, sync naming.SyncTitleAnd
 	}
 }
 
-func opening(t *testing.T, hold *held, notes map[string]string, sync naming.SyncTitleAndFilename) *going {
+func opening(t *testing.T, hold *held, notes map[string]string, sync naming.FollowTitle) *going {
 	t.Helper()
 
 	root := t.TempDir()

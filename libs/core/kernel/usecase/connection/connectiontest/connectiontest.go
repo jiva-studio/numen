@@ -3,6 +3,7 @@ package connectiontest
 
 import (
 	"context"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
@@ -60,10 +61,10 @@ func New(parts Parts, newID func() (string, error)) *Connections {
 	}
 }
 
-// RunInBackground runs work on a goroutine of its own, within connection.RefreshLimit.
+// RunInBackground runs work on a goroutine of its own, within half a minute.
 func RunInBackground(work func(ctx context.Context)) {
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), connection.RefreshLimit)
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		work(ctx)
 	}()

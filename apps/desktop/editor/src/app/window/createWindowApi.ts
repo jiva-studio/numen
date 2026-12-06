@@ -24,7 +24,7 @@ import {
   createPluginHostApi,
   createProcessHost,
 } from '@/entities/plugin'
-import { createSettingsApi, createThemes } from '@/entities/settings'
+import { createSettingsApi } from '@/entities/settings'
 import { createSavedTabsApi, createTabKindPluginFinder } from '@/entities/tab'
 import {
   createRemoteVaults,
@@ -46,7 +46,6 @@ import {
   createSettingsClients,
   createVaultClients,
   createWorkspaceClients,
-  createWindowLogClient,
   type WindowTransports,
 } from '@/shared/api/clients'
 import { createTextSaver } from '@/features/plugin-host'
@@ -79,7 +78,7 @@ export function createWindowApi(transports: WindowTransports) {
     },
     window: {
       saveText: createTextSaver(vaultClients.fileDialog),
-      recordMessage: createMessageRecorder(createWindowLogClient(workspaceClients.logService)),
+      recordMessage: createMessageRecorder(workspaceClients.logClient),
       focus: createFocusApi(workspaceClients.workspace),
       quit: createQuitApi(workspaceClients.windowService),
       shownVault: windowVaultApi,
@@ -123,7 +122,7 @@ export function createWindowApi(transports: WindowTransports) {
         pluginClients.pluginProcessService,
         settingsClients.pluginData,
       ),
-      themes: createThemes(settingsClients.theme),
+      themes: settingsClients.themes,
     },
   }
 }

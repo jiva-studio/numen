@@ -12,7 +12,6 @@ export { SETTINGS_WORDS } from './words'
 export { createSettingsStore } from './model/store'
 export type { SettingsStore } from './model/store'
 export {
-  createThemes,
   createWindowAppearance,
   type ThemeClient,
   type WindowAppearance,

@@ -27,18 +27,18 @@ type Clock interface {
 
 // Parts holds the filesystem ports and indexing callbacks of an installation.
 type Parts struct {
-	IndexPath    string
-	RegistryPath string
-	Options      vaultconfig.Options
-	Readers      vaultport.VaultReaders
-	Writers      vaultwriter.VaultWriters
-	Watcher      vaultwatch.Watcher
-	Clock        Clock
-	TextVersions *TextVersions
-	SyncSetting  naming.SyncSetting
-	ChunkPolicy  ChunkPolicy
-	RecordLog    index.QueryLogFunc
-	AbsentFiles  vaultport.AbsentFiles
+	IndexPath     string
+	RegistryPath  string
+	Options       vaultconfig.Options
+	Readers       vaultport.VaultReaders
+	Writers       vaultwriter.VaultWriters
+	Watcher       vaultwatch.Watcher
+	Clock         Clock
+	TextVersions  *TextVersions
+	FollowSetting naming.FollowSetting
+	ChunkPolicy   ChunkPolicy
+	RecordLog     index.QueryLogFunc
+	AbsentFiles   vaultport.AbsentFiles
 }
 
 // Locations are the files and folders the vaults of an installation are opened with.

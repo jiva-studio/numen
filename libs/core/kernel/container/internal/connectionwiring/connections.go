@@ -3,7 +3,6 @@ package connectionwiring
 
 import (
 	"cmp"
-	"context"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/none"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/plugin/hostendpoint"
@@ -12,7 +11,6 @@ import (
 	windowconnection "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/settingswiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
-	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/bridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/providerbridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
@@ -150,7 +148,7 @@ func openRowOptions(plugins Plugins, deps connection.Deps) *connection.Options {
 		Resolve: connection.NewResolve(deps).Execute, ReadSecrets: connection.NewReadSecrets(deps).Execute,
 		Source: providerbridge.NewQuestionSource(plugins.Activator), Running: plugins.RunningProviders,
 		Lists: plugins.RowOptions, Titles: plugins.OperationTitles,
-		Grants: connection.NewGetGrantRevision(deps).Execute, RunInBackground: runRefresh,
+		Grants: connection.NewGetGrantRevision(deps).Execute, RunInBackground: providerbridge.RunRefresh,
 	})
 }
 
@@ -172,12 +170,4 @@ func getReadSecrets(deps connection.Deps) connectionport.ReadConnectionSecrets {
 
 func GetRowLister(deps connection.Deps, settings connection.RowSettings) connectionport.ListConnectionRows {
 	return connection.NewListRows(deps, settings).Execute
-}
-
-func runRefresh(work func(ctx context.Context)) {
-	go func() {
-		ctx, cancel := context.WithTimeout(plugin.WithBackground(context.Background(), plugin.WhoConnections), connection.RefreshLimit)
-		defer cancel()
-		work(ctx)
-	}()
 }

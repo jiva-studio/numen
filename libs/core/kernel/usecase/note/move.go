@@ -32,7 +32,7 @@ type Move struct {
 	now     machineport.Clock
 	entropy machineport.Entropy
 	drawing TellMove
-	sync    naming.SyncSetting
+	sync    naming.FollowSetting
 }
 
 // MoveDeps is what NewMove takes: the vault readers and writers, the queries that find the links to a
@@ -48,7 +48,7 @@ type MoveDeps struct {
 	Now     machineport.Clock
 	Entropy machineport.Entropy
 	Drawing TellMove
-	Sync    naming.SyncSetting
+	Sync    naming.FollowSetting
 }
 
 func NewMove(d MoveDeps) Move {

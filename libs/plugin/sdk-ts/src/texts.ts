@@ -1,4 +1,4 @@
-import type { JsonObject } from './types'
+import type { JsonObject } from './json'
 import type { Failure, Result } from '@numen/result'
 
 // TextKind is what a text version is, as the plugin that makes it names it. The core

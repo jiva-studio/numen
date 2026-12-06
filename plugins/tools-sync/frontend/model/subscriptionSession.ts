@@ -1,9 +1,9 @@
 import { onScopeDispose, ref } from 'vue'
-import type { PluginIdentity, PluginSettings } from '@numen/plugin-sdk'
+import { formatErrorMessage, type PluginIdentity, type PluginSettings } from '@numen/plugin-sdk'
 import { runInBackground } from '@numen/ui'
 import type { SubscriptionClient } from '../api/subscription'
 import { subscriptionClient } from '../api/wire'
-import { createAccount, getMessage } from './subscriptionAccount'
+import { createAccount } from './subscriptionAccount'
 import { createSubscriptionActions } from './subscriptionActions'
 import { createKeyLink } from './subscriptionKey'
 import { createSubscriptionReader } from './subscriptionReader'
@@ -48,7 +48,7 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
   }
 
   function reportProblem(failure: unknown): void {
-    subscriptionChanges.problem.value = getMessage(failure)
+    subscriptionChanges.problem.value = formatErrorMessage(failure)
   }
 
   const poller = createPoller({
