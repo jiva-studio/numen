@@ -7,7 +7,7 @@ import { formatDate } from './catalog.ts'
 import { DOWNLOADS_BASE } from './registry.ts'
 import { EN } from '../../scripts/i18n-en.ts'
 
-export type AuditFinding = {
+type AuditFinding = {
   severity: 'critical' | 'warning' | 'info'
   rule?: string
   file: string
@@ -19,7 +19,6 @@ export type AuditFinding = {
 /** Findings of one rule and text in one file, with the lines they were found on. */
 type FindingGroup = AuditFinding & { lines: number[] }
 
-/** Joins the findings that differ only in their line, as an exec call repeated in one file. */
 const groupFindings = (findings: AuditFinding[]): FindingGroup[] => {
   const groups = new Map<string, FindingGroup>()
   for (const finding of findings) {
