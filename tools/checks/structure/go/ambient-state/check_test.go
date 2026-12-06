@@ -30,6 +30,8 @@ func Aliased() context.Context { return ctx.TODO() }
 
 func Zone() *time.Location { return time.Local }
 
+func Named() (*time.Location, error) { return time.LoadLocation("Europe/Paris") }
+
 func Pick(n int) int { return rand.Intn(n) }
 
 func Same(a, b any) bool { return reflect.DeepEqual(a, b) }
@@ -64,9 +66,10 @@ func Wait() context.Context { return context.TODO() }
 		"plugins/todos/backend/usecase/index/index.go:11 context.Background",
 		"plugins/todos/backend/usecase/index/index.go:13 context.TODO",
 		"plugins/todos/backend/usecase/index/index.go:15 time.Local",
-		"plugins/todos/backend/usecase/index/index.go:17 math/rand.Intn",
-		"plugins/todos/backend/usecase/index/index.go:19 reflect.DeepEqual",
-		"plugins/todos/backend/usecase/index/index.go:21 context.Background",
+		"plugins/todos/backend/usecase/index/index.go:17 time.LoadLocation",
+		"plugins/todos/backend/usecase/index/index.go:19 math/rand.Intn",
+		"plugins/todos/backend/usecase/index/index.go:21 reflect.DeepEqual",
+		"plugins/todos/backend/usecase/index/index.go:23 context.Background",
 	}
 	if scanned != 3 {
 		t.Errorf("scanned %d files, want 3", scanned)

@@ -40,8 +40,8 @@ func isAmbientName(object types.Object) string {
 	switch {
 	case path == "context" && (name == "Background" || name == "TODO"):
 		return "context." + name
-	case path == "time" && name == "Local":
-		return "time.Local"
+	case path == "time" && (name == "Local" || name == "LoadLocation"):
+		return "time." + name
 	case isAmbientPackage(path) && object.Parent() == object.Pkg().Scope():
 		return path + "." + name
 	}
@@ -121,7 +121,7 @@ func checkLayersReadNothingAmbient(t *testing.T, workspacePkgs [][]*packages.Pac
 	}
 }
 
-// Check fails on a use of context.Background, context.TODO, time.Local or a name of math/rand, math/rand/v2,
+// Check fails on a use of context.Background, context.TODO, time.Local, time.LoadLocation or a name of math/rand, math/rand/v2,
 // crypto/rand or reflect in a non-test, non-generated file of a use case or domain package of the core or of a
 // plugin, outside a package whose folder name ends in test.
 func Check(t *testing.T, workspace load.WorkspacePackages) {
