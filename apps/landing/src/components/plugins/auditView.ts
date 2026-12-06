@@ -27,7 +27,7 @@ export type AuditRecord = {
 }
 
 /** Where the plugin is in its repository, for links to the lines of a finding. */
-export type AuditSource = { repo: string; path?: string }
+export type AuditSource = { repo: string; path?: string | undefined }
 
 const SEVERITY_ORDER = { critical: 0, warning: 1, info: 2 } as const
 const SEVERITY_LABELS = { critical: 'Critical', warning: 'Warning', info: 'Note' } as const
