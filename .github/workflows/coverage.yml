@@ -162,6 +162,15 @@ jobs:
           name: plugin-quality-coverage
           path: .coverage-quality
 
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+
+      # The publish reads the plugin ids from the manifests.
+      - uses: ./.github/actions/install-lock-packages
+        with:
+          packages: "@bufbuild/protobuf"
+
       - name: Publish the plugin coverage
         env:
           BUNNY_STORAGE_ENDPOINT: ${{ vars.BUNNY_STORAGE_ENDPOINT }}

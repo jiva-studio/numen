@@ -8,8 +8,6 @@
  * target is named as `tools/ci-mutation/targets.mjs` names it: `plugins-<folder>`, with `-go` or
  * `-ts` where the folder holds both.
  */
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
-import { join } from 'node:path'
 
 /** The storage paths of the aggregated quality indexes, under the downloads zone. */
 export const QUALITY_FILES = {
@@ -33,27 +31,6 @@ export const listPluginTargets = (folder) =>
     target: `${TARGET_PREFIX}${folder}${suffix}`,
     kind: suffix === '' ? null : suffix.slice(1),
   }))
-
-/**
- * Maps each plugin folder under `pluginsDir` to the `id` in its `manifest.json`.
- *
- * @param {string} pluginsDir
- * @returns {Map<string, string>}
- */
-export const readPluginIdsByFolder = (pluginsDir) => {
-  const ids = new Map()
-  if (!existsSync(pluginsDir)) return ids
-  for (const entry of readdirSync(pluginsDir, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue
-    const manifestPath = join(pluginsDir, entry.name, 'manifest.json')
-    if (!existsSync(manifestPath)) continue
-    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-    if (typeof manifest?.id === 'string' && manifest.id.length > 0) {
-      ids.set(entry.name, manifest.id)
-    }
-  }
-  return ids
-}
 
 /**
  * Resolves a plugin target name to its plugin id, folder, and kind using `idsByFolder`.

@@ -21,10 +21,8 @@ import {
   groupEntriesByPlugin,
   mergePluginQualityFile,
   mergeQualityFile,
-  readPluginIdsByFolder,
 } from '../shared/plugin-quality.mjs'
-
-const PLUGINS_DIR = fileURLToPath(new URL('../../plugins/', import.meta.url))
+import { PLUGINS_DIR, readPluginIdsByFolder } from '../shared/manifests.mjs'
 
 /** The zone named by the environment; an error names each missing variable. */
 export const getStorage = (env = process.env) => {

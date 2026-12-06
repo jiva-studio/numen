@@ -20,10 +20,8 @@ import {
   groupEntriesByPlugin,
   mergePluginQualityFile,
   mergeQualityFile,
-  readPluginIdsByFolder,
 } from '../shared/plugin-quality.mjs'
-
-const PLUGINS_DIR = fileURLToPath(new URL('../../plugins/', import.meta.url))
+import { PLUGINS_DIR, readPluginIdsByFolder } from '../shared/manifests.mjs'
 
 const readOption = (args, name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null)
 

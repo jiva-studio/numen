@@ -2,27 +2,14 @@
  * Tests for per-plugin quality path resolution, grouping, and merging.
  */
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import test from 'node:test'
 import {
   QUALITY_FILES,
   getPluginQualityPath,
   groupEntriesByPlugin,
   mergePluginQualityFile,
-  readPluginIdsByFolder,
   resolvePluginTarget,
 } from './plugin-quality.mjs'
-
-const withTempDir = (run) => {
-  const dir = mkdtempSync(join(tmpdir(), 'plugin-quality-'))
-  try {
-    return run(dir)
-  } finally {
-    rmSync(dir, { recursive: true, force: true })
-  }
-}
 
 test('storage paths place aggregated indexes under plugins/registry and per-plugin files under plugins/catalog', () => {
   assert.deepEqual(QUALITY_FILES, {
@@ -33,25 +20,6 @@ test('storage paths place aggregated indexes under plugins/registry and per-plug
     getPluginQualityPath('md.numen.todos'),
     'plugins/catalog/md.numen.todos/quality.json',
   )
-})
-
-test('readPluginIdsByFolder maps each folder with a manifest.json to its plugin id', () => {
-  withTempDir((dir) => {
-    mkdirSync(join(dir, 'todos'))
-    writeFileSync(join(dir, 'todos', 'manifest.json'), JSON.stringify({ id: 'md.numen.todos' }))
-    mkdirSync(join(dir, 'notes'))
-    writeFileSync(join(dir, 'notes', 'manifest.json'), JSON.stringify({ id: 'md.numen.notes' }))
-    mkdirSync(join(dir, 'empty'))
-
-    const ids = readPluginIdsByFolder(dir)
-    assert.deepEqual(
-      [...ids.entries()].sort(([a], [b]) => a.localeCompare(b)),
-      [
-        ['notes', 'md.numen.notes'],
-        ['todos', 'md.numen.todos'],
-      ],
-    )
-  })
 })
 
 test('resolvePluginTarget resolves plain, -go, and -ts targets against known plugin folders', () => {

@@ -59,12 +59,12 @@ test('mergeQualityObjects writes aggregated index and per-plugin quality files',
     mkdirSync(join(pluginsDir, 'todos'), { recursive: true })
     writeFileSync(
       join(pluginsDir, 'todos', 'manifest.json'),
-      JSON.stringify({ id: 'md.numen.todos' }),
+      JSON.stringify({ id: 'md.numen.todos', name: 'todos', version: '1.0.0' }),
     )
     mkdirSync(join(pluginsDir, 'notes'), { recursive: true })
     writeFileSync(
       join(pluginsDir, 'notes', 'manifest.json'),
-      JSON.stringify({ id: 'md.numen.notes' }),
+      JSON.stringify({ id: 'md.numen.notes', name: 'notes', version: '1.0.0' }),
     )
 
     const store = new Map([
@@ -163,7 +163,7 @@ test('writeQualityFromRun writes aggregated files and per-plugin catalog quality
     mkdirSync(reportsDir, { recursive: true })
     writeFileSync(
       join(pluginsDir, 'todos', 'manifest.json'),
-      JSON.stringify({ id: 'md.numen.todos' }),
+      JSON.stringify({ id: 'md.numen.todos', name: 'todos', version: '1.0.0' }),
     )
     writeFileSync(
       join(reportsDir, 'plugins-todos-go.json'),
