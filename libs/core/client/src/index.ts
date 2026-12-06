@@ -224,5 +224,5 @@ export {
   createRemoteVaultClient,
   createRemoteVaultRpc,
 } from './remotevaults'
-export { createEmitter } from './emitter'
+export { createEmitter, type Emitter } from './emitter'
 export { wait } from './wait'
