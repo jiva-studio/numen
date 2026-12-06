@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
@@ -32,14 +33,14 @@ func encodeHeartbeat() []byte {
 func encodeHint(vaultID []byte, seq byte) []byte {
 	var body []byte
 	if len(vaultID) > 0 {
-		body = append(body, 0x0a, byte(len(vaultID)))
+		body = append(body, 0x0a, byte(len(vaultID)&0xff))
 		body = append(body, vaultID...)
 	}
 	if seq > 0 {
 		body = append(body, 0x10, seq)
 	}
 	out := make([]byte, 0, 2+len(body))
-	out = append(out, 0x12, byte(len(body)))
+	out = append(out, 0x12, byte(len(body)&0xff))
 	return append(out, body...)
 }
 
@@ -57,7 +58,7 @@ func (s *watchStreamWriter) end(errJSON string) error {
 func (s *watchStreamWriter) writeFrame(flags byte, payload []byte) error {
 	var header [5]byte
 	header[0] = flags
-	binary.BigEndian.PutUint32(header[1:], uint32(len(payload)))
+	binary.BigEndian.PutUint32(header[1:], checkedint.ClampUint32(len(payload)))
 	if _, err := s.w.Write(header[:]); err != nil {
 		return err
 	}

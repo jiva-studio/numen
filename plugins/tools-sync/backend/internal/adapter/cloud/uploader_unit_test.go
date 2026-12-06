@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
@@ -273,7 +274,7 @@ func TestUploader_StartMultipartAboveMaxBlobSize(t *testing.T) {
 	vault := []byte{11, 22, 33, 44}
 	blobID := []byte{55, 66, 77, 88}
 	storedSize := int64(syncprotocol.MaxBlobSize) + 1
-	wantPartSize := uint64(syncprotocol.GetPartSize(storedSize))
+	wantPartSize := checkedint.ClampInt64ToUint64(syncprotocol.GetPartSize(storedSize))
 
 	var attempts int
 	var refreshed int
@@ -312,7 +313,7 @@ func TestUploader_StartMultipartAboveMaxBlobSize(t *testing.T) {
 			gotReq.GetVaultId(), gotReq.GetSize(), gotReq.GetPartSize(), vault, storedSize, wantPartSize)
 	}
 	if !bytes.Equal(up.Vault, vault) || up.URL != "" || !up.ExpiresAt.IsZero() || !bytes.Equal(up.Blob, blobID) ||
-		up.PartSize != int64(wantPartSize) || up.PartCount != 14 || up.Done != nil {
+		up.PartSize != checkedint.ClampUint64ToInt64(wantPartSize) || up.PartCount != 14 || up.Done != nil {
 		t.Errorf("multipart upload = %+v, want expected fields", up)
 	}
 

@@ -44,7 +44,7 @@ func (m *memMultipart) dropAfter(parts int) { m.partsLeft, m.isDropping = parts,
 
 func (m *memMultipart) Start(_ context.Context, vault []byte, storedSize int64) (transfer.Upload, error) {
 	m.reservations++
-	id := []byte{0xb1, byte(m.reservations)}
+	id := []byte{0xb1, byte(m.reservations & 0xff)}
 	count := int((storedSize + memPartSize - 1) / memPartSize)
 	m.blobs[string(id)] = &memBlob{partCount: count, done: nil}
 	return transfer.Upload{Vault: vault, URL: "", ExpiresAt: time.Time{}, Blob: id, PartSize: memPartSize, PartCount: count, Done: nil}, nil

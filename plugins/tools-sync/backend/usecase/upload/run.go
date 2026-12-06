@@ -12,6 +12,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
@@ -269,7 +270,7 @@ func (r *run) sendRest(ctx context.Context, s *session) (transfer.UploadResult, 
 	if err := r.deps.Uploads.Finish(ctx, s.up); err != nil {
 		return transfer.UploadResult{}, err
 	}
-	return transfer.UploadResult{BlobID: s.up.Blob, BlobHash: [32]byte(s.hasher.Sum()), BlobSize: uint64(s.sealer.GetStoredSize()), Key: s.key}, nil
+	return transfer.UploadResult{BlobID: s.up.Blob, BlobHash: [32]byte(s.hasher.Sum()), BlobSize: checkedint.ClampInt64ToUint64(s.sealer.GetStoredSize()), Key: s.key}, nil
 }
 
 func (r *run) keep(ctx context.Context, s *session, number int) error {

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
@@ -33,8 +34,8 @@ func newSealedLog(t *testing.T) *sealedLog {
 
 func (l *sealedLog) startEpoch(t *testing.T, kind share.LogKind, subject []byte) {
 	t.Helper()
-	epoch := uint32(len(l.keys))
-	l.keys = append(l.keys, newKey(byte(epoch+1)))
+	epoch := checkedint.ClampUint32(len(l.keys))
+	l.keys = append(l.keys, newKey(byte((epoch+1)&0xff)))
 	previous, err := syncformat.New().SealPreviousKey(rand.Reader, l.keys[epoch], l.keys[epoch-1], getLogShareID(), epoch)
 	if err != nil {
 		t.Fatal(err)

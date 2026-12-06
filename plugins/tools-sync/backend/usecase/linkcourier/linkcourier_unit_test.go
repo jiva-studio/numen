@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/relay"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
@@ -105,7 +106,7 @@ func (f *fakeRelay) CreateChannel(ctx context.Context) (relay.Channel, error) {
 func (f *fakeRelay) SendMessage(ctx context.Context, channelID []byte, to relay.Side, body []byte) (uint32, error) {
 	f.mu.Lock()
 	f.sends = append(f.sends, sendCall{channelID: bytes.Clone(channelID), to: to, body: bytes.Clone(body)})
-	seq := uint32(len(f.sends))
+	seq := checkedint.ClampUint32(len(f.sends))
 	fn := f.sendFn
 	f.mu.Unlock()
 	if fn != nil {

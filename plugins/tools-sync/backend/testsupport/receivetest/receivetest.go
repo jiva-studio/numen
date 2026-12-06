@@ -16,6 +16,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/identity"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
@@ -98,7 +99,7 @@ func (f *LogFormat) GetEntryMessage(entry *domainshare.LogEntry) []byte {
 	buf = append(buf, entry.AuthorKey...)
 	buf = binary.BigEndian.AppendUint64(buf, entry.Version)
 	buf = binary.BigEndian.AppendUint32(buf, entry.Epoch)
-	buf = binary.BigEndian.AppendUint32(buf, uint32(entry.Kind))
+	buf = binary.BigEndian.AppendUint32(buf, checkedint.ClampUint32(int(entry.Kind)))
 	buf = append(buf, entry.ShareBody...)
 	buf = append(buf, entry.PrevKeySeal...)
 	return buf

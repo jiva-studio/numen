@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/epochtrust"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 )
@@ -55,11 +56,11 @@ func (s pinSerials) ReadIssuedAt(ctx context.Context) (int64, error) {
 	if len(raw) != 8 {
 		return 0, fmt.Errorf("the kept announcement time has %d bytes", len(raw))
 	}
-	return int64(binary.BigEndian.Uint64(raw)), nil
+	return checkedint.ConvertToInt64Bits(binary.BigEndian.Uint64(raw)), nil
 }
 
 func (s pinSerials) WriteIssuedAt(ctx context.Context, issuedAt int64) error {
-	err := s.pins.WritePin(ctx, "issued:"+s.address, binary.BigEndian.AppendUint64(nil, uint64(issuedAt)))
+	err := s.pins.WritePin(ctx, "issued:"+s.address, binary.BigEndian.AppendUint64(nil, checkedint.ConvertToUint64Bits(issuedAt)))
 	if errors.Is(err, vaultlink.ErrNoVaults) {
 		return nil
 	}

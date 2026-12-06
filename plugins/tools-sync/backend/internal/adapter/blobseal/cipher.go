@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/blobcipher"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
@@ -121,5 +122,5 @@ func GetReceivedBytes(header []byte, nextChunk uint64) int64 {
 }
 
 func getPlainOffset(chunkLog2 uint8, nextChunk uint64) int64 {
-	return int64(nextChunk)<<chunkLog2 - lengthPrefixSize
+	return checkedint.ClampUint64ToInt64(nextChunk)<<chunkLog2 - lengthPrefixSize
 }

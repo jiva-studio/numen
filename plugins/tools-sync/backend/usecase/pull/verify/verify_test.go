@@ -59,12 +59,12 @@ func TestCheck_OpensASharedRevisionInItsFolder(t *testing.T) {
 	w.Build()
 
 	makeShared := func(seq uint64, rootID []byte, epoch uint32, relPath string, revKey []byte, isDeleted bool) *note.StoredRevision {
-		fileID := pulltest.MakeFileID(byte(seq))
+		fileID := pulltest.MakeFileID(byte(seq & 0xff))
 		var sealed []byte
 		if !isDeleted {
 			var err error
 			meta := note.Meta{Path: relPath, Size: 3, Hash: note.Hash([]byte("abc")), Key: revKey, Kind: note.KindMarkdown}
-			sealed, err = syncformat.New().SealShareMeta(bytes.NewReader(bytes.Repeat([]byte{byte(seq)}, 64)), shareKey, shareID, fileID, epoch, meta)
+			sealed, err = syncformat.New().SealShareMeta(bytes.NewReader(bytes.Repeat([]byte{byte(seq & 0xff)}, 64)), shareKey, shareID, fileID, epoch, meta)
 			if err != nil {
 				t.Fatalf("share.SealMeta: %v", err)
 			}

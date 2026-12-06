@@ -205,7 +205,7 @@ func newRecoverFixture(t *testing.T) *recoverFixture {
 func newTestCatalogEntry(f *fakeJournalFormat, version uint64, authorKey []byte) *vaultlink.CatalogEntry {
 	entry := &vaultlink.CatalogEntry{
 		Version:   version,
-		VaultID:   makeTestID(byte(version)),
+		VaultID:   makeTestID(byte(version & 0xff)),
 		AuthorKey: authorKey,
 	}
 	if version > 1 {

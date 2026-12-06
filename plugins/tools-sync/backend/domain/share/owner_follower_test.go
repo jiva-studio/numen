@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/trust"
@@ -47,8 +48,8 @@ func (l *ownedLog) add(t *testing.T, reader person, label string) {
 
 func (l *ownedLog) startEpoch(t *testing.T, kind share.LogKind, subject []byte, bodyKey *[32]byte) {
 	t.Helper()
-	epoch := uint32(len(l.keys))
-	l.keys = append(l.keys, newKey(byte(epoch+1)))
+	epoch := checkedint.ClampUint32(len(l.keys))
+	l.keys = append(l.keys, newKey(byte((epoch+1)&0xff)))
 	previous, err := syncformat.New().SealPreviousKey(rand.Reader, l.keys[epoch], l.keys[epoch-1], getLogShareID(), epoch)
 	if err != nil {
 		t.Fatal(err)
@@ -76,7 +77,7 @@ func (l *ownedLog) append(t *testing.T, entry *share.LogEntry, body share.OwnerB
 		commitment := share.GetKeyCommitment(key, getLogShareID(), entry.Epoch)
 		entry.KeyCommitment = commitment[:]
 	}
-	body.At = getChangeTime(int(entry.Version))
+	body.At = getChangeTime(checkedint.ClampUint64ToInt(entry.Version))
 	raw, err := syncformat.New().EncodeOwnerBody(body)
 	if err != nil {
 		t.Fatal(err)

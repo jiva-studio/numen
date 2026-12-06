@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/groups"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/ownstacktest"
@@ -75,7 +76,7 @@ func checkNotes(t *testing.T, who string, reader joinedReader, notes map[string]
 func getSpread(sizes []ownstacktest.ShareEntrySize, kind share.LogKind) (count, ownerBody, counted int) {
 	var bodies, totals []int
 	for _, size := range sizes {
-		if share.LogKind(size.Kind) == kind {
+		if share.LogKind(checkedint.ClampInt32(size.Kind)) == kind {
 			bodies, totals = append(bodies, size.OwnerBody), append(totals, size.Counted)
 		}
 	}

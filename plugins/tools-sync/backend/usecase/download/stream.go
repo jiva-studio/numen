@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
@@ -55,7 +56,7 @@ func (r *run) stageStream(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	err = r.stageBody(ctx, &byteCounter{source: body, count: 0, want: int64(r.in.BlobSize) - offset, isEnded: false}, at)
+	err = r.stageBody(ctx, &byteCounter{source: body, count: 0, want: checkedint.ClampUint64ToInt64(r.in.BlobSize) - offset, isEnded: false}, at)
 	return errors.Join(err, body.Close())
 }
 

@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
@@ -35,7 +36,7 @@ func NewUploader(blobs *BlobAPI, now func() time.Time) *Uploader {
 // Start reserves the blob of a body of the stored size.
 func (u *Uploader) Start(ctx context.Context, vault []byte, storedSize int64) (transfer.Upload, error) {
 	if storedSize <= syncprotocol.MaxBlobSize {
-		reserved, err := u.blobs.ReserveBlobs(ctx, vault, []uint64{uint64(storedSize)})
+		reserved, err := u.blobs.ReserveBlobs(ctx, vault, []uint64{checkedint.ClampInt64ToUint64(storedSize)})
 		if err != nil {
 			return transfer.Upload{}, err
 		}
@@ -48,13 +49,13 @@ func (u *Uploader) Start(ctx context.Context, vault []byte, storedSize int64) (t
 	}
 	partSize := syncprotocol.GetPartSize(storedSize)
 	reserved, err := call(ctx, u.blobs.session, func() (*syncv1.ReserveMultipartBlobResponse, error) {
-		return u.blobs.blobs.ReserveMultipartBlob(ctx, vault, uint64(storedSize), uint64(partSize))
+		return u.blobs.blobs.ReserveMultipartBlob(ctx, vault, checkedint.ClampInt64ToUint64(storedSize), checkedint.ClampInt64ToUint64(partSize))
 	})
 	if err != nil {
 		return transfer.Upload{}, err
 	}
 	return transfer.Upload{
-		Vault: vault, URL: "", ExpiresAt: time.Time{}, Blob: reserved.GetBlobId(), PartSize: int64(reserved.GetPartSize()), PartCount: int(reserved.GetPartCount()), Done: nil,
+		Vault: vault, URL: "", ExpiresAt: time.Time{}, Blob: reserved.GetBlobId(), PartSize: checkedint.ClampUint64ToInt64(reserved.GetPartSize()), PartCount: int(reserved.GetPartCount()), Done: nil,
 	}, nil
 }
 
@@ -99,7 +100,7 @@ func (u *Uploader) getPartURL(ctx context.Context, up transfer.Upload, number in
 		return nil, fmt.Errorf("part %d of %d is not a part number of a blob", number, up.PartCount)
 	}
 	numbers := make([]uint32, 0, partURLBatch)
-	for next := uint32(number); next <= uint32(last); next++ {
+	for next := checkedint.ClampUint32(number); next <= checkedint.ClampUint32(last); next++ {
 		numbers = append(numbers, next)
 	}
 	uploads, err := call(ctx, u.blobs.session, func() ([]*syncv1.PartUpload, error) {

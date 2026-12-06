@@ -7,6 +7,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/listdownloads"
@@ -55,7 +56,7 @@ func (entries) WriteDownloads(context.Context, domain.VaultID, []transfer.Downlo
 }
 
 func received(header []byte, nextChunk uint64) int64 {
-	return int64(len(header))*10 + int64(nextChunk)*100
+	return int64(len(header))*10 + checkedint.ClampUint64ToInt64(nextChunk)*100
 }
 
 func TestListDownloads_ListsTheDownloadsOfEveryVaultAndAsksNoAbsentFilesOfAVaultWithNone(t *testing.T) {

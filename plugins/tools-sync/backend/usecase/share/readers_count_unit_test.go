@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
@@ -52,7 +53,7 @@ func (l *ownerLog) append(t *testing.T, kind domainshare.LogKind, subject, previ
 	entries := l.getEntries()
 	entry := &domainshare.LogEntry{
 		ShareRootID: l.shareID, Version: uint64(len(entries)) + 1, Kind: kind, SubjectKey: subject, PrevKeySeal: previous,
-		Epoch: uint32(len(l.keys)) - 1, AuthorKey: l.env.acc.deviceKey,
+		Epoch: checkedint.ClampUint32(len(l.keys)) - 1, AuthorKey: l.env.acc.deviceKey,
 	}
 	if kind == domainshare.LogCreate {
 		entry.VaultID = l.env.remote
@@ -102,8 +103,8 @@ func (l *ownerLog) add(t *testing.T, label string) logReader {
 
 func (l *ownerLog) remove(t *testing.T, label string) {
 	t.Helper()
-	epoch := uint32(len(l.keys))
-	fresh := [32]byte(bytes.Repeat([]byte{byte(0x41 + epoch)}, 32))
+	epoch := checkedint.ClampUint32(len(l.keys))
+	fresh := [32]byte(bytes.Repeat([]byte{byte((0x41 + epoch) & 0xff)}, 32))
 	previous, err := syncformat.New().SealPreviousKey(rand.Reader, fresh, l.keys[epoch-1], l.shareID, epoch)
 	if err != nil {
 		t.Fatal(err)

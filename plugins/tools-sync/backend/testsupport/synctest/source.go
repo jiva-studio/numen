@@ -13,6 +13,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 const blockSize = sha256.Size
@@ -48,7 +49,7 @@ func (s *Source) GetBytes(start, length int64) []byte {
 	for block := start / blockSize; int64(len(out)) < end-start; block++ {
 		var input [16]byte
 		binary.BigEndian.PutUint64(input[:8], s.seed)
-		binary.BigEndian.PutUint64(input[8:], uint64(block))
+		binary.BigEndian.PutUint64(input[8:], checkedint.ClampInt64ToUint64(block))
 		sum := sha256.Sum256(input[:])
 		from := int64(0)
 		if block == start/blockSize {
