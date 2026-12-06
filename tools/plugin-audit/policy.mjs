@@ -4,7 +4,8 @@
  * Rules:
  * - Skip when the latest record already audited `commit` with the current `promptVersion` and model.
  * - Run `full` when there is no prior audit history, the prior commit is unknown, the prompt or
- *   model changed, the latest record is not `pass`, or it lacks signals or permissions.
+ *   model changed, the latest record is not `pass`, it lacks signals or permissions, or the files
+ *   changed since its commit are unknown.
  * - Force `full` after `MAX_CONSECUTIVE_DIFFS` (3) consecutive `diff` audits to prevent diff-smuggling.
  * - Escalate to `full` when `manifest.json` permissions, `go.mod`/`package.json`, network signals,
  *   process execution or the dependency list change.
@@ -32,7 +33,8 @@ const setsDiffer = (a = [], b = []) => {
  * @param {string} input.promptVersion - current prompt version
  * @param {string | null} [input.model] - current LLM model, null without a provider
  * @param {object[]} [input.records] - previous audit records, newest first
- * @param {string[]} [input.changedFiles] - files changed since previous audited commit
+ * @param {string[] | null} [input.changedFiles] - files changed since previous audited commit, null
+ *   when they cannot be listed
  * @param {string[]} [input.permissions] - current manifest permissions
  * @param {{ isNetworked?: boolean, hosts?: string[] }} [input.network] - current network signals
  * @param {{ hasExec?: boolean, dependencies?: string[] }} [input.signals] - current static signals
@@ -74,6 +76,9 @@ export function decideAuditMode({
   }
   if (!latest.signals || !latest.permissions) {
     return { mode: 'full', reason: 'previous audit record has no signals or permissions' }
+  }
+  if (changedFiles === null) {
+    return { mode: 'full', reason: 'files changed since the previous audit are unknown' }
   }
 
   let consecutiveDiffs = 0
