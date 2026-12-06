@@ -211,7 +211,7 @@ func (s *fakeStore) Delete(_ context.Context, name string) error {
 
 type fakeSearch struct {
 	mu        sync.Mutex
-	nextID    int
+	nextID    rune
 	started   []host.SearchStart
 	reads     []host.SearchRead
 	deleted   []string
@@ -226,7 +226,7 @@ func (s *fakeSearch) StartSearch(ctx context.Context, start host.SearchStart) (s
 	s.mu.Lock()
 	s.started = append(s.started, start)
 	s.nextID++
-	id := "s-" + string(rune('0'+s.nextID))
+	id := "s-" + string('0'+s.nextID)
 	startErr := s.startErr
 	cb := s.onStart
 	s.mu.Unlock()

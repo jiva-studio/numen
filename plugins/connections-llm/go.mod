@@ -4,6 +4,7 @@ go 1.26.11
 
 require (
 	github.com/jiva-studio/numen/libs/plugin/sdk-go v0.0.0
+	github.com/jiva-studio/numen/libs/shared/netaddr v0.0.0
 	github.com/jiva-studio/numen/libs/shared/rerank v0.0.0
 )
 

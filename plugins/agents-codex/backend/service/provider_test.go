@@ -24,6 +24,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm/llmtest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/servertest"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 const writeTargetVariable = "NUMEN_TEST_WRITE_TARGET"
@@ -341,7 +342,7 @@ func callModels(t *testing.T, url string) []byte {
 
 func writeEnvelope(message []byte) []byte {
 	framed := make([]byte, 5, 5+len(message))
-	binary.BigEndian.PutUint32(framed[1:], uint32(len(message)))
+	binary.BigEndian.PutUint32(framed[1:], checkedint.ClampUint32(len(message)))
 	return append(framed, message...)
 }
 
@@ -349,7 +350,7 @@ func readDoneFrame(t *testing.T, answer []byte) []byte {
 	t.Helper()
 	for len(answer) >= 5 {
 		size := binary.BigEndian.Uint32(answer[1:5])
-		if uint32(len(answer)-5) < size {
+		if checkedint.ClampUint32(len(answer)-5) < size {
 			return nil
 		}
 		message := answer[5 : 5+size]

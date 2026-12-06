@@ -10,6 +10,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/conversation"
 	"github.com/jiva-studio/numen/plugins/agents-numen/backend/ports"
 )
@@ -72,7 +73,7 @@ var _ ports.Chat = (*Chat)(nil)
 func (c *Chat) Stream(ctx context.Context, turn conversation.Turn, emit func(string) error) (reply conversation.Reply, err error) {
 	stream, err := c.open(ctx, &llm.ChatRequest{
 		Messages: writeMessages(turn.Messages), Tools: writeTools(turn.Tools),
-		Temperature: turn.Temperature, MaxTokens: int32(turn.MaxTokens),
+		Temperature: turn.Temperature, MaxTokens: checkedint.ClampInt32(turn.MaxTokens),
 	}, connection.PriorityInteractive, connection.PreferredRow{
 		ConnectionID: turn.Model.ConnectionID, Options: map[string]string{turn.Model.Field: turn.Model.ID}, IsExclusive: true,
 	})

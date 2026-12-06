@@ -132,7 +132,7 @@ func hostOf(fixture goldenFixture) (*searchtest.Search, *hosttest.Vault) {
 	for i, one := range fixture.Chunks {
 		values := make([]float32, len(one.Vector))
 		for j, b := range one.Vector {
-			values[j] = float32(int8(b))
+			values[j] = float32(int(b&0x7f) - int(b&0x80))
 		}
 		chunks[i] = searchtest.SampledChunk{Path: sourcePath(one.Source), Vector: values}
 	}
