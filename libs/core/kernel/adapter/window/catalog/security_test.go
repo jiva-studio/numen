@@ -17,10 +17,8 @@ import (
 
 type registryFeed struct{ state catalog.SecurityState }
 
-func (registryFeed) Name() string { return "registry" }
-
-func (f registryFeed) ReadSecurity(context.Context) (catalog.SecurityState, error) {
-	return f.state, nil
+func (f registryFeed) ReadSecurity(context.Context) catalog.SecurityState {
+	return f.state
 }
 
 func TestTheListCarriesTheAuditProvenanceAndRevokedVersionsOfTheRegistry(t *testing.T) {

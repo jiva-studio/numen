@@ -11,13 +11,10 @@ import (
 
 type securityFeed struct {
 	state catalog.SecurityState
-	err   error
 }
 
-func (f securityFeed) Name() string { return "registry" }
-
-func (f securityFeed) ReadSecurity(context.Context) (catalog.SecurityState, error) {
-	return f.state, f.err
+func (f securityFeed) ReadSecurity(context.Context) catalog.SecurityState {
+	return f.state
 }
 
 func revoke(id, version, reason string) catalog.Revocation {
@@ -83,32 +80,6 @@ func TestAnInstalledVersionIsCheckedWhateverVersionTheRegistryLists(t *testing.T
 	}
 	if len(listing.Revocations) != 2 {
 		t.Errorf("listing revocations = %+v", listing.Revocations)
-	}
-}
-
-func TestAnUnreachableRegistryIsASourceErrorAndTheLastCopyIsApplied(t *testing.T) {
-	local := catalogtest.NewFakeSource("local", entry("org.example.pdf", "1.0.0", catalog.StateInstalled))
-	offline := errors.New("dial tcp: no route to host")
-	feed := securityFeed{
-		state: catalog.SecurityState{Revocations: []catalog.Revocation{revoke("org.example.pdf", catalog.AnyVersion, "Withdrawn by the author")}},
-		err:   offline,
-	}
-	service, err := catalog.NewService(catalog.Config{Target: editor, Sources: []catalog.Source{local}, Security: feed})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	listing, err := service.List(t.Context())
-
-	if !errors.Is(err, offline) {
-		t.Fatalf("err = %v, want the registry failure", err)
-	}
-	if len(listing.Errors) != 1 || listing.Errors[0].Source != "registry" {
-		t.Errorf("source errors = %+v", listing.Errors)
-	}
-	pdf, _ := find(listing, "org.example.pdf")
-	if pdf.Revocation == nil {
-		t.Error("the revocation of the last copy was not applied")
 	}
 }
 

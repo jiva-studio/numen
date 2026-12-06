@@ -235,7 +235,7 @@ func TestTheCatalogReadsTheSecurityOfThePublicRegistry(t *testing.T) {
 	if services.Resources.PluginCatalog.Security == nil || services.Registry == nil {
 		t.Fatal("the catalog reads no security feed")
 	}
-	if services.Resources.PluginCatalog.Security.Name() != publicregistry.Name {
-		t.Errorf("the security feed is %q, want the public registry", services.Resources.PluginCatalog.Security.Name())
+	if services.Resources.PluginCatalog.Security != services.Registry {
+		t.Errorf("the security feed is %T, want the public registry reader", services.Resources.PluginCatalog.Security)
 	}
 }

@@ -5,11 +5,14 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/catalog/catalog"
+	"github.com/jiva-studio/numen/libs/plugin/catalog/catalogtest"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/publicregistry"
 )
 
@@ -67,23 +70,63 @@ type clock struct{ at time.Time }
 
 func (c *clock) now() time.Time { return c.at }
 
-func newReader(url, cachePath string, now *clock, onChange func()) *publicregistry.Reader {
+type failureLog struct {
+	mu   sync.Mutex
+	errs []error
+}
+
+func (l *failureLog) add(err error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.errs = append(l.errs, err)
+}
+
+func (l *failureLog) get() []error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return slices.Clone(l.errs)
+}
+
+func newReader(url, cachePath string, now *clock, onChange func(), failures *failureLog) *publicregistry.Reader {
 	return publicregistry.New(publicregistry.Config{
 		URL: url, CachePath: cachePath, TTL: time.Hour, RetryAfter: time.Minute, Timeout: 5 * time.Second,
-		Now: now.now, OnRevocationsChange: onChange,
+		Now: now.now, OnRevocationsChange: onChange, OnFailure: failures.add,
 	})
+}
+
+func newCatalog(t *testing.T, reader *publicregistry.Reader, entries ...catalog.Entry) *catalog.Service {
+	t.Helper()
+	service, err := catalog.NewService(catalog.Config{
+		Target:   "desktop.editor",
+		Sources:  []catalog.Source{catalogtest.NewFakeSource("local", entries...)},
+		Security: reader, InstallDir: "", CacheDir: "",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return service
+}
+
+func readCopy(t *testing.T, url, cachePath string, now *clock) {
+	t.Helper()
+	failures := &failureLog{}
+	newReader(url, cachePath, now, nil, failures).ReadSecurity(t.Context())
+	if errs := failures.get(); len(errs) != 0 {
+		t.Fatalf("the first read failed: %v", errs)
+	}
 }
 
 func TestReadSecurityReturnsTheAuditProvenanceAndRevocationsOfTheRegistry(t *testing.T) {
 	registry := newRegistryServer(t, pdfReaderRevoked)
 	now := &clock{at: time.Date(2026, 12, 6, 9, 0, 0, 0, time.UTC)}
-	reader := newReader(registry.server.URL, filepath.Join(t.TempDir(), "registry.json"), now, nil)
+	failures := &failureLog{}
+	reader := newReader(registry.server.URL, filepath.Join(t.TempDir(), "registry.json"), now, nil, failures)
 
-	state, err := reader.ReadSecurity(t.Context())
-	if err != nil {
-		t.Fatalf("ReadSecurity: %v", err)
+	state := reader.ReadSecurity(t.Context())
+
+	if errs := failures.get(); len(errs) != 0 {
+		t.Fatalf("ReadSecurity failed: %v", errs)
 	}
-
 	if len(state.Revocations) != 2 {
 		t.Fatalf("revocations = %+v, want 2", state.Revocations)
 	}
@@ -103,22 +146,16 @@ func TestReadSecurityReturnsTheAuditProvenanceAndRevocationsOfTheRegistry(t *tes
 func TestReadSecurityDoesNotRequestTheRegistryAgainWithinTheTTL(t *testing.T) {
 	registry := newRegistryServer(t, pdfReaderRevoked)
 	now := &clock{at: time.Date(2026, 12, 6, 9, 0, 0, 0, time.UTC)}
-	reader := newReader(registry.server.URL, filepath.Join(t.TempDir(), "registry.json"), now, nil)
+	reader := newReader(registry.server.URL, filepath.Join(t.TempDir(), "registry.json"), now, nil, &failureLog{})
 
-	if _, err := reader.ReadSecurity(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	reader.ReadSecurity(t.Context())
 	now.at = now.at.Add(59 * time.Minute)
-	if _, err := reader.ReadSecurity(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	reader.ReadSecurity(t.Context())
 	if got := registry.requests.Load(); got != 1 {
 		t.Fatalf("%d requests within the TTL, want 1", got)
 	}
 	now.at = now.at.Add(2 * time.Minute)
-	if _, err := reader.ReadSecurity(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	reader.ReadSecurity(t.Context())
 	if got := registry.requests.Load(); got != 2 {
 		t.Errorf("%d requests after the TTL, want 2", got)
 	}
@@ -128,39 +165,45 @@ func TestAReaderStartedOfflineKnowsTheRevocationsOfTheLastCopy(t *testing.T) {
 	registry := newRegistryServer(t, pdfReaderRevoked)
 	cachePath := filepath.Join(t.TempDir(), "registry.json")
 	now := &clock{at: time.Date(2026, 12, 6, 9, 0, 0, 0, time.UTC)}
-	if _, err := newReader(registry.server.URL, cachePath, now, nil).ReadSecurity(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	readCopy(t, registry.server.URL, cachePath, now)
 	registry.server.Close()
 	now.at = now.at.Add(48 * time.Hour)
 
-	offline := newReader(registry.server.URL, cachePath, now, nil)
+	failures := &failureLog{}
+	offline := newReader(registry.server.URL, cachePath, now, nil, failures)
 	if reason, ok := offline.FindRevocation("org.example.pdf", "1.0.0"); !ok || reason != "Sends opened books to a third-party server" {
 		t.Errorf("FindRevocation before any request = %q, %v", reason, ok)
 	}
-	state, err := offline.ReadSecurity(t.Context())
-	if err == nil {
-		t.Fatal("an unreachable registry reported no error")
+	state := offline.ReadSecurity(t.Context())
+	if len(failures.get()) != 1 {
+		t.Fatalf("failures = %v, want the unreachable registry once", failures.get())
 	}
 	if len(state.Revocations) != 2 || len(state.Published) != 2 {
 		t.Errorf("the last copy was not returned: %+v", state)
 	}
 }
 
-func TestAFailedRequestIsNotRepeatedWithinTheRetryInterval(t *testing.T) {
+func TestAFailedRequestIsReportedOnceAndNotRepeatedWithinTheRetryInterval(t *testing.T) {
 	registry := newRegistryServer(t, nothingRevoked)
 	registry.status.Store(http.StatusBadGateway)
 	now := &clock{at: time.Date(2026, 12, 6, 9, 0, 0, 0, time.UTC)}
-	reader := newReader(registry.server.URL, filepath.Join(t.TempDir(), "registry.json"), now, nil)
+	failures := &failureLog{}
+	reader := newReader(registry.server.URL, filepath.Join(t.TempDir(), "registry.json"), now, nil, failures)
 
-	_, first := reader.ReadSecurity(t.Context())
-	_, second := reader.ReadSecurity(t.Context())
+	reader.ReadSecurity(t.Context())
+	reader.ReadSecurity(t.Context())
 
-	if !errors.Is(first, publicregistry.ErrStatus) || !errors.Is(second, publicregistry.ErrStatus) {
-		t.Fatalf("errors = %v, %v; want ErrStatus twice", first, second)
+	errs := failures.get()
+	if len(errs) != 1 || !errors.Is(errs[0], publicregistry.ErrStatus) {
+		t.Fatalf("failures = %v; want ErrStatus once", errs)
 	}
 	if got := registry.requests.Load(); got != 1 {
 		t.Errorf("%d requests, want 1", got)
+	}
+	now.at = now.at.Add(2 * time.Minute)
+	reader.ReadSecurity(t.Context())
+	if got := len(failures.get()); got != 2 {
+		t.Errorf("%d failures after the retry interval, want 2", got)
 	}
 }
 
@@ -175,17 +218,16 @@ func TestAMalformedRegistryKeepsTheLastCopy(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			registry := newRegistryServer(t, pdfReaderRevoked)
 			now := &clock{at: time.Date(2026, 12, 6, 9, 0, 0, 0, time.UTC)}
-			reader := newReader(registry.server.URL, filepath.Join(t.TempDir(), "registry.json"), now, nil)
-			if _, err := reader.ReadSecurity(t.Context()); err != nil {
-				t.Fatal(err)
-			}
+			failures := &failureLog{}
+			reader := newReader(registry.server.URL, filepath.Join(t.TempDir(), "registry.json"), now, nil, failures)
+			reader.ReadSecurity(t.Context())
 			registry.body.Store(&body)
 			now.at = now.at.Add(2 * time.Hour)
 
-			state, err := reader.ReadSecurity(t.Context())
+			state := reader.ReadSecurity(t.Context())
 
-			if !errors.Is(err, publicregistry.ErrMalformed) {
-				t.Errorf("err = %v, want ErrMalformed", err)
+			if errs := failures.get(); len(errs) != 1 || !errors.Is(errs[0], publicregistry.ErrMalformed) {
+				t.Errorf("failures = %v, want ErrMalformed once", errs)
 			}
 			if len(state.Revocations) != 2 {
 				t.Errorf("the last copy was not kept: %+v", state.Revocations)
@@ -201,15 +243,12 @@ func TestANewRevocationIsAnnounced(t *testing.T) {
 	registry := newRegistryServer(t, nothingRevoked)
 	now := &clock{at: time.Date(2026, 12, 6, 9, 0, 0, 0, time.UTC)}
 	var announced atomic.Int32
-	reader := newReader(registry.server.URL, filepath.Join(t.TempDir(), "registry.json"), now, func() { announced.Add(1) })
+	failures := &failureLog{}
+	reader := newReader(registry.server.URL, filepath.Join(t.TempDir(), "registry.json"), now, func() { announced.Add(1) }, failures)
 
-	if _, err := reader.ReadSecurity(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	reader.ReadSecurity(t.Context())
 	now.at = now.at.Add(2 * time.Hour)
-	if _, err := reader.ReadSecurity(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	reader.ReadSecurity(t.Context())
 	if got := announced.Load(); got != 0 {
 		t.Fatalf("an unchanged list was announced %d times", got)
 	}
@@ -217,13 +256,100 @@ func TestANewRevocationIsAnnounced(t *testing.T) {
 	changed := pdfReaderRevoked
 	registry.body.Store(&changed)
 	now.at = now.at.Add(2 * time.Hour)
-	if _, err := reader.ReadSecurity(t.Context()); err != nil {
-		t.Fatal(err)
-	}
+	reader.ReadSecurity(t.Context())
 	if got := announced.Load(); got != 1 {
 		t.Errorf("the new revocations were announced %d times, want 1", got)
 	}
 	if _, ok := reader.FindRevocation("org.example.pdf", "1.0.0"); !ok {
 		t.Error("FindRevocation does not see the new revocation")
+	}
+	if errs := failures.get(); len(errs) != 0 {
+		t.Errorf("failures = %v", errs)
+	}
+}
+
+func TestAnOfflineCatalogCarriesTheLastCopyAndNoSourceError(t *testing.T) {
+	registry := newRegistryServer(t, pdfReaderRevoked)
+	cachePath := filepath.Join(t.TempDir(), "registry.json")
+	now := &clock{at: time.Date(2026, 12, 6, 9, 0, 0, 0, time.UTC)}
+	readCopy(t, registry.server.URL, cachePath, now)
+	registry.server.Close()
+	now.at = now.at.Add(48 * time.Hour)
+	failures := &failureLog{}
+	service := newCatalog(t, newReader(registry.server.URL, cachePath, now, nil, failures),
+		catalog.Entry{ID: "org.example.pdf", Name: "PDF Reader", Version: "2.0.0", State: catalog.StateInstalled},
+		catalog.Entry{ID: "org.example.clipper", Name: "Web Clipper", Version: "3.1.0", State: catalog.StateAvailable})
+
+	listing, err := service.List(t.Context())
+
+	if err != nil || len(listing.Errors) != 0 {
+		t.Fatalf("List = %v, source errors %+v; want none", err, listing.Errors)
+	}
+	if len(failures.get()) != 1 {
+		t.Errorf("failures = %v, want the unreachable registry once", failures.get())
+	}
+	for _, entry := range listing.Entries {
+		switch entry.ID {
+		case "org.example.pdf":
+			if entry.AuditStatus != catalog.AuditStatusPass || entry.Provenance == nil {
+				t.Errorf("PDF Reader 2.0.0 = audit %q, provenance %+v; want those of the last copy", entry.AuditStatus, entry.Provenance)
+			}
+		case "org.example.clipper":
+			if entry.Revocation == nil || entry.Revocation.Reason != "Account of the author was taken over" {
+				t.Errorf("Web Clipper revocation = %+v; want that of the last copy", entry.Revocation)
+			}
+		}
+	}
+	if _, err := service.PrepareInstall(t.Context(), "org.example.clipper"); !errors.Is(err, catalog.ErrRevoked) {
+		t.Errorf("PrepareInstall offline = %v, want the revocation of the last copy", err)
+	}
+}
+
+func TestACatalogWithoutACopyOfTheRegistryHasNoSecurityStateAndNoSourceError(t *testing.T) {
+	unreachable := newRegistryServer(t, pdfReaderRevoked)
+	unreachable.server.Close()
+	malformed := newRegistryServer(t, `{"schema": 1, "plugins": [`)
+	registries := map[string]string{"offline": unreachable.server.URL, "malformed document": malformed.server.URL}
+	for name, url := range registries {
+		t.Run(name, func(t *testing.T) {
+			now := &clock{at: time.Date(2026, 12, 6, 9, 0, 0, 0, time.UTC)}
+			failures := &failureLog{}
+			service := newCatalog(t, newReader(url, filepath.Join(t.TempDir(), "registry.json"), now, nil, failures),
+				catalog.Entry{ID: "org.example.clipper", Name: "Web Clipper", Version: "3.1.0", State: catalog.StateInstalled})
+
+			listing, err := service.List(t.Context())
+
+			if err != nil || len(listing.Errors) != 0 {
+				t.Fatalf("List = %v, source errors %+v; want none", err, listing.Errors)
+			}
+			if len(failures.get()) != 1 {
+				t.Errorf("failures = %v, want the failed read once", failures.get())
+			}
+			clipper := listing.Entries[0]
+			if clipper.Revocation != nil || clipper.AuditStatus != catalog.AuditStatusNone || clipper.Provenance != nil || len(listing.Revocations) != 0 {
+				t.Errorf("Web Clipper = %+v, revocations %+v; want no security state", clipper, listing.Revocations)
+			}
+		})
+	}
+}
+
+func TestAMalformedRegistryLeavesTheCatalogTheLastCopyAndNoSourceError(t *testing.T) {
+	registry := newRegistryServer(t, pdfReaderRevoked)
+	cachePath := filepath.Join(t.TempDir(), "registry.json")
+	now := &clock{at: time.Date(2026, 12, 6, 9, 0, 0, 0, time.UTC)}
+	readCopy(t, registry.server.URL, cachePath, now)
+	broken := `{"schema": 1, "plugins": [`
+	registry.body.Store(&broken)
+	now.at = now.at.Add(2 * time.Hour)
+	service := newCatalog(t, newReader(registry.server.URL, cachePath, now, nil, &failureLog{}),
+		catalog.Entry{ID: "org.example.clipper", Name: "Web Clipper", Version: "3.1.0", State: catalog.StateInstalled})
+
+	listing, err := service.List(t.Context())
+
+	if err != nil || len(listing.Errors) != 0 {
+		t.Fatalf("List = %v, source errors %+v; want none", err, listing.Errors)
+	}
+	if clipper := listing.Entries[0]; clipper.Revocation == nil {
+		t.Error("Web Clipper lost the revocation of the last copy")
 	}
 }
