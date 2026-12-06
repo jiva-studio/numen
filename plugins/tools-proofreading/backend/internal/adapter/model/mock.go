@@ -1,3 +1,5 @@
+//go:build numen_debug
+
 package model
 
 import (
@@ -36,4 +38,16 @@ func CompleteMock(ctx context.Context, request *llm.CompleteRequest) (*llm.Compl
 		rows = append(rows, number+"|"+text+" "+MockMark)
 	}
 	return &llm.CompleteResult{Text: strings.Join(rows, "\n")}, nil
+}
+
+// WithMock returns a Completer that answers with the mock proofreader where the settings hold no
+// connection, and asks complete otherwise.
+func WithMock(complete Completer) Completer {
+	return func(ctx context.Context, request *llm.CompleteRequest, priority connection.Priority) (*llm.CompleteResult, error) {
+		result, err := complete(ctx, request, priority)
+		if errors.Is(err, connection.ErrNoConnection) {
+			return CompleteMock(ctx, request)
+		}
+		return result, err
+	}
 }
