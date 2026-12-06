@@ -1,6 +1,7 @@
 package plugin_test
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"sync/atomic"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/pluginhost"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
@@ -87,27 +89,32 @@ func TestARevokedVersionIsNotStarted(t *testing.T) {
 }
 
 func TestARunningPluginIsStoppedWhenItsVersionIsRevoked(t *testing.T) {
-	host := newPdfReaderHost(t, "1.0.0")
+	tmp := t.TempDir()
+	wiretest.CreateTestPluginTree(t, tmp)
+	host := newDiscoveredHostAt(t, testsupport.GetMachine(), tmp)
 	var started atomic.Int32
 	host.Supervision.Processes.SetLauncher(startSleepLauncher(t, &started, nil))
-	if _, err := host.Management.Activation.EnsureActive(t.Context(), "org.example.pdf", getTestHolder()); err != nil {
+	if _, err := host.Management.Activation.EnsureActive(t.Context(), "org.example.sample", getTestHolder()); err != nil {
 		t.Fatalf("EnsureActive before the revocation: %v", err)
 	}
 	t.Cleanup(func() {
-		if err := host.Management.Teardown.TeardownAll(t.Context(), 50*time.Millisecond); err != nil {
+		if err := host.Management.Teardown.TeardownAll(context.WithoutCancel(t.Context()), 50*time.Millisecond); err != nil {
 			t.Error(err)
 		}
 	})
 
-	host.Management.Revocations.Replace(revokedVersions{"org.example.pdf@*": "Withdrawn by the author"})
+	host.Management.Revocations.Replace(revokedVersions{"org.example.sample@*": "Withdrawn by the author"})
 	if err := container.StopRevokedPlugins(t.Context(), host.Management); err != nil {
 		t.Fatalf("StopRevokedPlugins: %v", err)
 	}
 
-	if status, _ := host.Management.Registry.GetPluginStatus("org.example.pdf"); status.IsActive {
+	if status, _ := host.Management.Registry.GetPluginStatus("org.example.sample"); status.IsActive {
 		t.Error("the revoked plugin still runs")
 	}
-	if _, err := host.Management.Activation.EnsureActive(t.Context(), "org.example.pdf", getTestHolder()); err == nil {
+	if _, err := host.Management.Activation.EnsureActive(t.Context(), "org.example.sample", getTestHolder()); err == nil {
 		t.Error("the revoked plugin was started again")
+	}
+	if got := started.Load(); got != 1 {
+		t.Errorf("the plugin was launched %d times, want 1", got)
 	}
 }
