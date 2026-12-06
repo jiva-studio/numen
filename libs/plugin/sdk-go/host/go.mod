@@ -6,6 +6,7 @@ require (
 	connectrpc.com/connect v1.21.1
 	github.com/jiva-studio/numen/libs/plugin/sdk-go v0.0.0
 	github.com/jiva-studio/numen/libs/shared/atomicfile v0.0.0
+	github.com/jiva-studio/numen/libs/shared/netaddr v0.0.0
 	github.com/jiva-studio/numen/libs/shared/note v0.0.0
 	github.com/jiva-studio/numen/libs/shared/pathscope v0.0.0
 	github.com/jiva-studio/numen/libs/shared/protocol v0.0.0
@@ -27,3 +28,4 @@ replace (
 )
 
 replace github.com/jiva-studio/numen/libs/shared/atomicfile => ../../../../libs/shared/atomicfile
+replace github.com/jiva-studio/numen/libs/shared/netaddr => ../../../../libs/shared/netaddr

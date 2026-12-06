@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/klauspost/compress/zstd"
 )
 
@@ -53,10 +54,10 @@ func readPayload(stream []byte) ([]byte, error) {
 		return nil, fmt.Errorf("%w: the stream is shorter than its length prefix", ErrCannotOpen)
 	}
 	length := binary.BigEndian.Uint64(stream)
-	if length > uint64(len(stream)-lengthPrefixSize) {
+	if length > checkedint.ClampUint64(len(stream)-lengthPrefixSize) {
 		return nil, fmt.Errorf("%w: the length prefix is larger than the stream", ErrCannotOpen)
 	}
-	return stream[lengthPrefixSize : lengthPrefixSize+int(length)], nil
+	return stream[lengthPrefixSize : lengthPrefixSize+checkedint.ClampUint64ToInt(length)], nil
 }
 
 func compress(plain []byte) ([]byte, error) {

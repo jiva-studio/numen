@@ -111,8 +111,8 @@ func (l *Library) NewSessionOptions(engine *ort.Engine, s SessionSettings) (*ort
 	if threads <= 0 {
 		threads = GetDefaultThreads()
 	}
-	if threads > math.MaxInt32 {
-		return nil, "", fmt.Errorf("session thread count %d exceeds the native limit %d", threads, math.MaxInt32)
+	if threads < 1 || threads > math.MaxInt32 {
+		return nil, "", fmt.Errorf("session thread count %d is outside 1..%d", threads, math.MaxInt32)
 	}
 	_, libPath := l.runtime.GetLoaded()
 	if err := checkProvider(libPath, s.Provider); err != nil {

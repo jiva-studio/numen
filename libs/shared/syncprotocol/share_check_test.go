@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 )
@@ -24,7 +25,7 @@ func newSeal(b byte) *syncv1.ShareSeal {
 
 func newSealOfReader(i int) *syncv1.ShareSeal {
 	seal := newSeal(1)
-	seal.ReaderRootSignKey = append([]byte{byte(i), byte(i >> 8)}, seal.GetReaderRootSignKey()[2:]...)
+	seal.ReaderRootSignKey = append([]byte{checkedint.ClampByte(i & 0xff), checkedint.ClampByte(i >> 8 & 0xff)}, seal.GetReaderRootSignKey()[2:]...)
 	return seal
 }
 

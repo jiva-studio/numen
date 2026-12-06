@@ -9,6 +9,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
@@ -68,7 +69,7 @@ func writeByteSpans(spans []ByteSpan) ([]*v1.Range, error) {
 		if !isInt32(span.Start) || !isInt32(span.Length) || !isInt32(span.Start+span.Length) {
 			return nil, fmt.Errorf("passage at %d of length %d: %w", span.Start, span.Length, errSpanOutOfRange)
 		}
-		wire = append(wire, &v1.Range{Start: int32(span.Start), End: int32(span.Start + span.Length)})
+		wire = append(wire, &v1.Range{Start: checkedint.ClampInt32(span.Start), End: checkedint.ClampInt32(span.Start + span.Length)})
 	}
 	return wire, nil
 }

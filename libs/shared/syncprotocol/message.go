@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 )
 
@@ -54,7 +55,7 @@ func getScopedChallengeMessage(label string, challenge *syncv1.GetChallengeRespo
 	message = binary.AppendUvarint(message, uint64(len(audience)))
 	message = append(message, audience...)
 	message = append(message, challenge.GetNonce()...)
-	message = binary.BigEndian.AppendUint64(message, uint64(challenge.GetExpiresAt()))
+	message = binary.BigEndian.AppendUint64(message, checkedint.ConvertToUint64Bits(challenge.GetExpiresAt()))
 	message = append(message, deviceSignKey...)
 	message = append(message, scope...)
 	return binary.BigEndian.AppendUint32(message, version)

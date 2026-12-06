@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 )
@@ -42,7 +43,7 @@ func wantShareLogEntryMessage(entry *syncv1.ShareLogEntry) []byte {
 	}
 	message = binary.BigEndian.AppendUint64(message, entry.GetVersion())
 	message = binary.BigEndian.AppendUint32(message, entry.GetEpoch())
-	message = append(message, byte(entry.GetKind()))
+	message = append(message, checkedint.ClampByte(int(entry.GetKind())))
 	for _, body := range [][]byte{entry.GetEncOwnerBody(), entry.GetEncShareBody(), entry.GetPrevKeySeal()} {
 		sum := sha256.Sum256(body)
 		message = appendUvarintField(message, sum[:])

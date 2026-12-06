@@ -5,11 +5,22 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
 )
+
+func toUint32(n int) uint32 {
+	if n < 0 {
+		return 0
+	}
+	if n > math.MaxUint32 {
+		return math.MaxUint32
+	}
+	return uint32(n)
+}
 
 func makeStep(t *testing.T, raw string) step {
 	t.Helper()
@@ -177,7 +188,7 @@ func TestCharsmapParsingLookupAndBoundaries(t *testing.T) {
 	}
 
 	// Leaf pos == len(trie) returns false without panic.
-	leafPos := uint32(len(trie))
+	leafPos := toUint32(len(trie))
 	trieLeafOOB := make([]uint32, leafPos)
 	trieLeafOOB[0] = rootOffset << 10
 	trieLeafOOB[pos] = uint32('a') | unitHasLeaf | ((pos ^ leafPos) << 10)

@@ -10,6 +10,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 func TestASearchClientSendsTheLimitUnchanged(t *testing.T) {
@@ -20,7 +21,7 @@ func TestASearchClientSendsTheLimitUnchanged(t *testing.T) {
 		if _, err := c.SearchText(t.Context(), host.SearchResultQuery{Query: "heron", Limit: limit}); err != nil {
 			t.Fatal(err)
 		}
-		if got := h.request.GetLimit(); got != int32(limit) {
+		if got := h.request.GetLimit(); got != checkedint.ClampInt32(limit) {
 			t.Errorf("a limit of %d was sent as %d, want it unchanged", limit, got)
 		}
 	}

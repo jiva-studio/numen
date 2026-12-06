@@ -3,9 +3,11 @@ package blobcipher_test
 import (
 	"bytes"
 	"crypto/rand"
+	"encoding/binary"
 	"errors"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/blobcipher"
 )
 
@@ -395,12 +397,12 @@ func TestOpen_ChecksTheLengthPrefixAgainstTheStream(t *testing.T) {
 	stream := buildStream([]byte("milk"))
 
 	exact := bytes.Clone(stream)
-	putLength(exact, uint64(len(stream)-8))
+	putLength(exact, checkedint.ClampUint64(len(stream)-8))
 	if opened, err := openWith(l, buildBlobOfStream(t, l, exact)); err != nil || len(opened) != len(stream)-8 {
 		t.Errorf("a prefix that fills the stream: opened %d bytes, error = %v, want the whole stream after the prefix", len(opened), err)
 	}
 	for name, length := range map[string]uint64{
-		"one more than the stream": uint64(len(stream) - 7),
+		"one more than the stream": checkedint.ClampUint64(len(stream) - 7),
 		"the whole stream":         uint64(len(stream)),
 		"a huge number":            1 << 62,
 		"the largest number":       ^uint64(0),
@@ -425,9 +427,7 @@ func TestOpen_RefusesAStreamThatIsShorterThanItsLengthPrefix(t *testing.T) {
 }
 
 func putLength(stream []byte, length uint64) {
-	for i := range 8 {
-		stream[i] = byte(length >> (8 * (7 - i)))
-	}
+	binary.BigEndian.PutUint64(stream, length)
 }
 
 func firstDifference(a, b []byte) int {

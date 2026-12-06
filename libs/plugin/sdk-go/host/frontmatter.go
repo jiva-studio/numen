@@ -9,6 +9,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
 
@@ -45,7 +46,7 @@ type FrontmatterPage struct {
 
 func (c *NoteClient) ReadFrontmatter(ctx context.Context, q FrontmatterQuery) (FrontmatterPage, error) {
 	res, err := c.notes.ReadFrontmatter(ctx, request(c.vault, &v1.ReadFrontmatterRequest{
-		Paths: q.Paths, Keys: q.Keys, PageSize: int32(min(q.PageSize, 1<<30)), PageToken: q.PageToken,
+		Paths: q.Paths, Keys: q.Keys, PageSize: checkedint.ClampInt32(min(q.PageSize, 1<<30)), PageToken: q.PageToken,
 	}))
 	if connect.CodeOf(err) == connect.CodeInvalidArgument {
 		return FrontmatterPage{}, fmt.Errorf("%w: %w", ErrInvalidFrontmatterQuery, err)

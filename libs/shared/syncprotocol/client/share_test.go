@@ -14,6 +14,7 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
@@ -388,7 +389,7 @@ func (s *shareStub) GetShareReaderChains(_ context.Context, req *connect.Request
 	for _, root := range req.Msg.GetReaderRootSignKeys() {
 		chains = append(chains, &syncv1.ShareReaderChain{ReaderRootSignKey: root, Chain: append([]byte("chain of "), root...)})
 	}
-	return connect.NewResponse(&syncv1.GetShareReaderChainsResponse{Chains: chains, ReaderRevokes: uint64(9 - len(s.asked))}), nil
+	return connect.NewResponse(&syncv1.GetShareReaderChainsResponse{Chains: chains, ReaderRevokes: checkedint.ClampUint64(9 - len(s.asked))}), nil
 }
 
 func TestGetShareReaderChains_AsksForAHundredKeysAtATime(t *testing.T) {
