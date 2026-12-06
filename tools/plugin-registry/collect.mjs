@@ -50,7 +50,6 @@ import {
   readAttestationPolicy,
   readFeaturedIds,
   readSources,
-  REGISTRY_SCHEMA,
 } from './registry.mjs'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
@@ -58,12 +57,8 @@ const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 /** The name of the registry file the site reads. */
 export const LATEST_FILE = 'latest.json'
 
-// A previous registry of another schema has entries of another shape, so none of them is reused.
-const readPrevious = (file) => {
-  if (!file || !existsSync(file)) return null
-  const previous = JSON.parse(readFileSync(file, 'utf8'))
-  return previous.schema === REGISTRY_SCHEMA ? previous : null
-}
+const readPrevious = (file) =>
+  file && existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null
 
 const NO_ACCOUNTS = async () => new Map()
 

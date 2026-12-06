@@ -8,7 +8,7 @@ import { DEFAULT_PREDICATE_TYPES, DEFAULT_RUNNER_ENVIRONMENTS } from './attestat
 import { OFFICIAL_PREFIX } from './entry.mjs'
 
 /** The version of the registry document's shape. */
-export const REGISTRY_SCHEMA = 2
+export const REGISTRY_SCHEMA = 1
 
 /** The GitHub owner whose repositories may publish plugins under the official id prefix. */
 export const OFFICIAL_OWNER = 'jiva-studio'
