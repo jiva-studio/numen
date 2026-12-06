@@ -4,6 +4,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 func isLegible(chunk string, reads Legibility) bool {
@@ -134,7 +136,7 @@ func isASCIIAllowedInside(b byte) bool {
 
 func isLetterOrDigit(r rune) bool {
 	if r < utf8.RuneSelf {
-		b := byte(r)
+		b := checkedint.Byte(int(r))
 		return isASCIILetter(b) || isASCIIDigit(b)
 	}
 	return unicode.IsLetter(r) || unicode.IsDigit(r)

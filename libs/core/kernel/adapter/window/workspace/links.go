@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/tablink"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/watchstream"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/tablinks"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 // LinkGrace is how long a detached tab, and the tabs of a window whose last
@@ -142,7 +143,7 @@ func convertSnapshotToWire(snapshot tablinks.Snapshot) *v1.WatchTabLinksResponse
 	for _, group := range snapshot.Groups {
 		links.Groups = append(links.Groups, &v1.TabLinkGroup{
 			Id:         group.ID,
-			ColorIndex: int32(group.ColorIndex),
+			ColorIndex: checkedint.Int32(group.ColorIndex),
 			TabIds:     group.TabIDs,
 			Path:       group.Path,
 			Title:      group.Title,
@@ -159,7 +160,7 @@ func convertSnapshotToWire(snapshot tablinks.Snapshot) *v1.WatchTabLinksResponse
 			IsMain:      window.IsMain,
 			ActiveTitle: window.ActiveTitle,
 			ActiveKind:  window.ActiveKind,
-			TabCount:    int32(window.TabCount),
+			TabCount:    checkedint.Int32(window.TabCount),
 		})
 	}
 	return &v1.WatchTabLinksResponse{Event: &v1.WatchTabLinksResponse_Links{Links: links}}

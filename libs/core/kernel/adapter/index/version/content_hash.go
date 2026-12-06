@@ -9,6 +9,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/chunk"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/index/sqlwrite"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/text"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -28,7 +29,7 @@ func (r *Repository) FindContentHash(ctx context.Context, vaultID domain.VaultID
 	}
 	record.Size, record.ModTime = size, chunk.ConvertNanosToTime(modifiedAt)
 	if fileID.Valid {
-		record.FileID = domain.FileID(fileID.Int64)
+		record.FileID = domain.FileID(checkedint.Uint64Bits(fileID.Int64))
 	}
 	if hashTime.Valid {
 		record.HashTime = chunk.ConvertNanosToTime(hashTime.Int64)
@@ -42,7 +43,7 @@ func (r *Repository) FindContentHash(ctx context.Context, vaultID domain.VaultID
 func (r *Repository) SaveContentHash(ctx context.Context, vaultID domain.VaultID, record text.ContentHash) error {
 	modifiedAt := chunk.ConvertTimeToNanos(record.ModTime)
 	_, err := sqlwrite.Exec(ctx, r.write, getStatement("save_content_hash"),
-		record.Hash, record.Size, modifiedAt, int64(record.FileID), chunk.ConvertTimeToNanos(record.HashTime),
+		record.Hash, record.Size, modifiedAt, checkedint.Int64Bits(uint64(record.FileID)), chunk.ConvertTimeToNanos(record.HashTime),
 		string(vaultID), record.Path, record.Size, modifiedAt, record.Hash)
 	if err != nil {
 		return fmt.Errorf("save the content hash of %s: %w", record.Path, err)

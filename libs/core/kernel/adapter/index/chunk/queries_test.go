@@ -18,6 +18,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vector"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -62,7 +63,7 @@ func seedBytes(seed byte) []byte {
 	q := vector.QuantizeBytes(vector.Normalize(seedVector(seed)))
 	out := make([]byte, len(q))
 	for i, x := range q {
-		out[i] = byte(x)
+		out[i] = checkedint.ByteBits(x)
 	}
 	return out
 }

@@ -3,6 +3,7 @@ package settings_test
 import (
 	"context"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -82,7 +83,7 @@ func TestTheKeyOfAConnectionIsInTheKeyStoreAndNotInTheFile(t *testing.T) {
 		Detected: testsupport.NoDetection{}, Titles: none.OperationTitles{},
 	}, func() (string, error) {
 		next++
-		return "c0000000" + string(rune('0'+next)), nil
+		return "c0000000" + strconv.Itoa(next), nil
 	})
 	const key = "sk-secret-value-123"
 

@@ -22,6 +22,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/wiretest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 type testCloser struct {
@@ -366,7 +367,7 @@ func TestEnsureActive_PreservesPluginInUseDuringConcurrentEviction(t *testing.T)
 			case <-stop:
 				return
 			default:
-				evictions.Add(int32(len(host.Management.Teardown.EvictIdle(t.Context(), 0, 20*time.Millisecond))))
+				evictions.Add(checkedint.Int32(len(host.Management.Teardown.EvictIdle(t.Context(), 0, 20*time.Millisecond))))
 			}
 		}
 	})

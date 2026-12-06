@@ -17,6 +17,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaulttest"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -47,7 +48,7 @@ func getPreciseBytes(v []float32) []byte {
 	q := vector.QuantizeBytes(vector.Normalize(v))
 	out := make([]byte, len(q))
 	for i, x := range q {
-		out[i] = byte(x)
+		out[i] = checkedint.ByteBits(x)
 	}
 	return out
 }

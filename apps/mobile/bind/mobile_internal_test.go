@@ -25,6 +25,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/window/editor"
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 func startIn(t *testing.T, core *Core, dir string) int {
@@ -569,7 +570,7 @@ func TestStart_SocketError_FailsAndCleansUp(t *testing.T) {
 	for extra := range 200 {
 		dir := t.TempDir()
 		limit := before
-		limit.Cur = uint64(countOpenFiles() + extra)
+		limit.Cur = checkedint.Uint64(countOpenFiles() + extra)
 		if err := syscall.Setrlimit(syscall.RLIMIT_NOFILE, &limit); err != nil {
 			t.Skipf("the open files limit cannot be lowered: %v", err)
 		}

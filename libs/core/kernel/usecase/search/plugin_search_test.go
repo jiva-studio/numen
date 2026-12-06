@@ -20,6 +20,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchsource"
 	sourcedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/source"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 func getPluginVault() domain.Vault { return domain.Vault{ID: "01VAULT"} }
@@ -183,7 +184,7 @@ func TestSampleSimilaritiesCapsTheChunks(t *testing.T) {
 	}
 	// Chunk i holds {i, 1, 2, 3}: its cosine with the first axis is i / sqrt(i*i + 14).
 	for _, i := range []int{0, 1, 100, 127} {
-		want := float64(int8(i)) / math.Sqrt(float64(int8(i))*float64(int8(i))+14)
+		want := float64(checkedint.Int8(i)) / math.Sqrt(float64(checkedint.Int8(i))*float64(checkedint.Int8(i))+14)
 		if math.Abs(got.Rows[0][i]-want) > 1e-6 {
 			t.Errorf("similarity %d is %v, want %v", i, got.Rows[0][i], want)
 		}

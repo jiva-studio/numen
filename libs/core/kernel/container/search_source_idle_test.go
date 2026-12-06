@@ -25,6 +25,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/searchsourceport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
@@ -51,7 +52,7 @@ func (p *meaningPlugin) DescribeSearchSource(
 func (p *meaningPlugin) IndexTexts(
 	_ context.Context, req *connect.Request[v1.IndexTextsRequest],
 ) (*connect.Response[v1.IndexTextsResponse], error) {
-	p.texts.Add(int32(len(req.Msg.GetTexts())))
+	p.texts.Add(checkedint.Int32(len(req.Msg.GetTexts())))
 	vectors := make([]*v1.FloatVector, len(req.Msg.GetTexts()))
 	for i := range vectors {
 		vectors[i] = &v1.FloatVector{Values: []float32{1, 0, 0, 0, 0, 0, 0, 0}}

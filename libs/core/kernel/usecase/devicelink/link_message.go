@@ -8,6 +8,7 @@ import (
 
 	identitydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/identity"
 	identitylib "github.com/jiva-studio/numen/libs/shared/identity"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 // The first byte of a message the two cores send each other through the relay.
@@ -41,7 +42,7 @@ func decodeJoin(body []byte) (joinRequest, error) {
 	copy(join.device.Box[:], body[ed25519.PublicKeySize:ed25519.PublicKeySize+32])
 	rest := body[ed25519.PublicKeySize+32:]
 	size, n := binary.Uvarint(rest)
-	if n <= 0 || size != uint64(len(rest)-n) || size > identitydomain.MaxDeviceNameLength || !utf8.Valid(rest[n:]) {
+	if n <= 0 || size != checkedint.Uint64(len(rest)-n) || size > identitydomain.MaxDeviceNameLength || !utf8.Valid(rest[n:]) {
 		return joinRequest{}, errBadMessage
 	}
 	join.name = identitydomain.NormalizeDeviceName(string(rest[n:]))
@@ -56,10 +57,10 @@ func encodeGrant(wrapped, chain []byte) []byte {
 
 func decodeGrant(body []byte) (wrapped, chain []byte, err error) {
 	size, n := binary.Uvarint(body)
-	if n <= 0 || size > uint64(len(body)-n) {
+	if n <= 0 || size > checkedint.Uint64(len(body)-n) {
 		return nil, nil, errBadMessage
 	}
-	return body[n : n+int(size)], body[n+int(size):], nil
+	return body[n : n+checkedint.Int(size)], body[n+checkedint.Int(size):], nil
 }
 
 func encodeRefuse(reason identitydomain.LinkReason) []byte {

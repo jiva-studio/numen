@@ -3,6 +3,7 @@ package connection
 import (
 	"context"
 	"slices"
+	"strconv"
 	"sync"
 	"testing"
 
@@ -122,7 +123,7 @@ func newHandlerOver(keys *memoryKeys, uses connections.Uses, provider *modelList
 		Detected: testsupport.NoDetection{}, Titles: none.OperationTitles{},
 	}, func() (string, error) {
 		next++
-		return "c0000000" + string(rune('0'+next)), nil
+		return "c0000000" + strconv.Itoa(next), nil
 	}), provider))
 }
 

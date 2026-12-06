@@ -8,6 +8,7 @@ import (
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 
 	identitydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/identity"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
@@ -87,7 +88,7 @@ func (e *accountEndpoint) GetPublicIdentity(
 		DeviceSignKey:      public.DeviceSignKey,
 		Chain:              public.Chain,
 		KeyEpoch:           public.KeyEpoch,
-		ChainLength:        uint32(public.ChainLength),
+		ChainLength:        checkedint.Uint32(public.ChainLength),
 		IsRevoked:          public.IsRevoked,
 	}), nil
 }

@@ -20,6 +20,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/filesystem/vaultwriter"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/file"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
 )
@@ -52,7 +53,7 @@ func fileOpsVault(t *testing.T, files map[string]string) (*vault.Access, domain.
 	stat := file.NewHashFile(vaultreader.Readers{}, writers)
 	var indexed atomic.Int32
 	index := func(_ context.Context, _ domain.Vault, paths []string) error {
-		indexed.Add(int32(len(paths)))
+		indexed.Add(checkedint.Int32(len(paths)))
 		return nil
 	}
 	scan := file.NewScanFiles(index)

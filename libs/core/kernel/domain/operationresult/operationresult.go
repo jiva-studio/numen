@@ -10,6 +10,8 @@ import (
 	"maps"
 	"math"
 	"slices"
+
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 // RerankRecipe is what makes two rerank scores of one text comparable: the operation, the connection by its
@@ -35,7 +37,7 @@ func GetRerankRecipeHash(r RerankRecipe) string {
 		layout.addText(key)
 		layout.addText(r.Options[key])
 	}
-	layout.addNumber(uint64(r.MaxRerankedBytes))
+	layout.addNumber(checkedint.Uint64(r.MaxRerankedBytes))
 	return layout.getHash()
 }
 

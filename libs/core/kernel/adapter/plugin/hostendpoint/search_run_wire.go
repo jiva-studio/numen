@@ -11,6 +11,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchquery"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/searchrun"
 	searchqueryusecase "github.com/jiva-studio/numen/libs/core/kernel/usecase/searchquery"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 func writeSearchState(page searchqueryusecase.Page) (*v1.SearchState, error) {
@@ -27,7 +28,7 @@ func writeSearchState(page searchqueryusecase.Page) (*v1.SearchState, error) {
 		Id: string(r.ID), IsRunning: r.IsRunning, IsPartial: r.IsPartial, IsStale: page.IsStale,
 		Progress: &v1.SearchProgress{Step: searchrun.GetStepName(r.Step)},
 		Results:  results, Errors: writeSearchProblems(r.Errors), Warnings: r.Results.Warnings,
-		NextPageToken: page.NextPageToken, TotalResults: int32(min(page.TotalResults, math.MaxInt32)),
+		NextPageToken: page.NextPageToken, TotalResults: checkedint.Int32(page.TotalResults),
 		Reranks: writeSearchReranks(r.Results.Reranks), ScoreKind: getScoreKindName(r.Results.ScoreKind),
 		Floor: r.Results.Floor, IndexGeneration: r.IndexGeneration,
 	}, nil
@@ -44,7 +45,7 @@ func writeQueryResult(one searchquery.SearchResult) (*v1.SearchResult, error) {
 		IsWholeFile: one.IsWholeFile(),
 	}
 	if !one.IsWholeFile() {
-		result.ByteRange = &v1.Range{Start: int32(one.Start), End: int32(end)}
+		result.ByteRange = &v1.Range{Start: checkedint.Int32(one.Start), End: checkedint.Int32(end)}
 	}
 	return result, nil
 }
@@ -53,8 +54,8 @@ func writeSearchProblems(problems []searchrun.Problem) []*v1.SearchProblem {
 	out := make([]*v1.SearchProblem, len(problems))
 	for i, p := range problems {
 		out[i] = &v1.SearchProblem{
-			Line: int32(min(p.Line, math.MaxInt32)), Column: int32(min(p.Column, math.MaxInt32)),
-			EndLine: int32(min(p.EndLine, math.MaxInt32)), EndColumn: int32(min(p.EndColumn, math.MaxInt32)),
+			Line: checkedint.Int32(p.Line), Column: checkedint.Int32(p.Column),
+			EndLine: checkedint.Int32(p.EndLine), EndColumn: checkedint.Int32(p.EndColumn),
 			Message: p.Message, Suggestion: p.Suggestion,
 		}
 	}
@@ -65,8 +66,8 @@ func writeSearchReranks(reports []searchquery.RerankReport) []*v1.SearchRerank {
 	out := make([]*v1.SearchRerank, len(reports))
 	for i, r := range reports {
 		out[i] = &v1.SearchRerank{
-			ConnectionName: r.ConnectionName, SentCount: int32(min(r.SentCount, math.MaxInt32)),
-			ReusedCount: int32(min(r.ReusedCount, math.MaxInt32)),
+			ConnectionName: r.ConnectionName, SentCount: checkedint.Int32(r.SentCount),
+			ReusedCount: checkedint.Int32(r.ReusedCount),
 		}
 	}
 	return out

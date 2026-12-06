@@ -8,6 +8,7 @@ import (
 	"pgregory.net/rapid"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vector"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 // step is what one stored byte is worth: the whole scale over the 127 levels a
@@ -98,7 +99,7 @@ func TestQuantizingCostsTheSameAtEveryWidth(t *testing.T) {
 func similarity(query []float32, stored []int8) float64 {
 	raw := make([]byte, len(stored))
 	for i, q := range stored {
-		raw[i] = byte(q)
+		raw[i] = checkedint.ByteBits(q)
 	}
 	return vector.ComputeSimilarityBytes(query, raw)
 }
