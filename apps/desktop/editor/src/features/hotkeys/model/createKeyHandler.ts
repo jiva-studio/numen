@@ -24,7 +24,6 @@ export interface KeyHandlerParts {
     runApp: (command: string, values: Values) => void,
   ) => boolean
   readonly runApp: (command: string, values: Values) => void
-  /** Whether a modal owns the keys. */
   readonly isModalOpen: () => boolean
 }
 
