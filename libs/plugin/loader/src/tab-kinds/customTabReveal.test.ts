@@ -37,7 +37,7 @@ describe('the requested line of a note tab', () => {
     expect(editor.reveal).toHaveBeenCalledExactlyOnceWith(3)
   })
 
-  it('is asked of the editor before it holds any text, and not asked again once it settles', async () => {
+  it('reveals the line before the editor holds any text, and only once', async () => {
     const lines = createLineReveal()
     const editor = createEditor()
     lines.attach(editor.handle).catch(() => undefined)
