@@ -261,7 +261,7 @@ func TestAToolThatIgnoresTheStopIsKilledWhenTheGraceHasPassed(t *testing.T) {
 
 // A tool that ends on the polite stop while its child ignores it and holds the output streams is
 // still ended with the child when the grace has passed, after the run has returned.
-func TestAChildThatIgnoresTheStopAndHoldsTheStreamsIsKilledAfterTheRunReturns(t *testing.T) {
+func TestAKillOfTheGroupStillEndsAChildThatIgnoresTheStopAfterTheRunReturns(t *testing.T) {
 	folder := t.TempDir()
 	tool := filepath.Join(t.TempDir(), "leaver")
 	body := "#!/bin/sh\n(trap '' TERM; exec sleep 600) &\necho $! > \"$1/child.tmp\"\n" +
