@@ -15,12 +15,13 @@
  * registry is the one already published.
  *
  *   node collect.mjs --out <dir> [--previous <latest.json>] [--quality <dir or https URL>]
- *                    [--quality-out <dir>] [--sources <file>] [--offline]
+ *                    [--quality-out <dir>] [--audits <dir or https URL>] [--sources <file>] [--offline]
  *
  * `--quality` holds `catalog/<plugin-id>/quality.json` for each plugin, as `plugins/` of the downloads
  * zone does (`tools/shared/plugin-quality.mjs`). `--quality-out` gets
  * `catalog/<plugin-id>/quality.json` of each external plugin fetched this run, and is published at
- * `plugins/`.
+ * `plugins/`. `--audits` holds `catalog/<plugin-id>/audit.json`, the audit history of each plugin,
+ * as `plugins/` of the downloads zone does.
  * `--offline` asks nothing over the network: download sizes are unknown, external plugins keep
  * their previous entries, contributors have no GitHub accounts, Go licenses come from the module
  * cache only and the vulnerability scan is skipped. Online, the accounts are asked
@@ -31,6 +32,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { listPluginNames } from '../shared/manifests.mjs'
 import { countFindings } from '../plugin-audit/history.mjs'
+import { createAuditReader } from './audits.mjs'
 import { checkAudit, createCheck } from './checks.mjs'
 import { fetchSize, listKnownSizes } from './downloads.mjs'
 import { collectExternal, createGitHub } from './external.mjs'
@@ -63,18 +65,11 @@ export const LATEST_FILE = 'latest.json'
 const readPrevious = (file) =>
   file && existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null
 
-const readAudits = (file) => {
-  if (!file || !existsSync(file)) return {}
-  const parsed = JSON.parse(readFileSync(file, 'utf8'))
-  return parsed?.plugins && typeof parsed.plugins === 'object' ? parsed.plugins : {}
-}
-
 /**
  * The audit of a plugin at `version`: the fields of the newest record of that version and
  * every record as history; null when no record has that version.
  */
-const findVersionAudit = (summary, version) => {
-  const records = summary?.records ?? []
+const findVersionAudit = (records, version) => {
   const record = records.find((one) => one.version === version)
   if (!record) return null
   return {
@@ -91,8 +86,8 @@ const findVersionAudit = (summary, version) => {
   }
 }
 
-const attachAuditAndRevocation = (plugin, auditsById, revoked) => {
-  const audit = findVersionAudit(auditsById[plugin.id], plugin.version)
+const attachAuditAndRevocation = async (plugin, readAudit, revoked) => {
+  const audit = findVersionAudit(await readAudit(plugin.id), plugin.version)
   const isRevoked = isPluginRevoked(revoked, plugin.id, plugin.version)
   const checks = [
     ...(plugin.checks ?? []).filter((one) => one.id !== 'audit'),
@@ -156,6 +151,7 @@ const collectExternals = async (sources, context, isOffline) => {
  * @param {string | null} [options.qualityOut] - where the quality files of external plugins are
  *   written
  * @param {string} options.sources - the external sources file
+ * @param {string | null} [options.audits] - the folder or URL holding `catalog/<plugin-id>/audit.json`
  * @param {boolean} options.isOffline
  * @param {typeof fetch} [options.fetcher]
  * @param {object} [options.verifiers] - the attestation and source checks of external plugins
@@ -179,7 +175,7 @@ export const collectRegistry = async ({
   generatedAt = new Date().toISOString(),
 }) => {
   const previousById = new Map((previous?.plugins ?? []).map((one) => [one.id, one]))
-  const auditsById = audits ?? {}
+  const readAudit = createAuditReader(audits, fetcher)
   const attestationPolicy = readAttestationPolicy(sources)
   const revoked = readRevokedEntries(sources)
   const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN
@@ -223,9 +219,10 @@ export const collectRegistry = async ({
     internals.map((one, index) => ({ id: one.id, folder: folders[index] })),
   )
   const externals = await collectExternals(externalSources, context, isOffline)
-  const plugins = [...internals, ...externals].map((plugin) =>
-    attachAuditAndRevocation(plugin, auditsById, revoked),
-  )
+  const plugins = []
+  for (const plugin of [...internals, ...externals]) {
+    plugins.push(await attachAuditAndRevocation(plugin, readAudit, revoked))
+  }
   const featured = readFeaturedIds(sources)
   assertFeaturedKnown(featured, plugins)
   return createRegistry(plugins, generatedAt, featured, revoked)
@@ -239,10 +236,9 @@ const main = async () => {
   const outDir = readOption(args, '--out', null)
   if (!outDir)
     throw new Error(
-      'usage: collect.mjs --out <dir> [--previous <file>] [--quality <dir|url>] [--quality-out <dir>] [--audits <file>]',
+      'usage: collect.mjs --out <dir> [--previous <file>] [--quality <dir|url>] [--quality-out <dir>] [--audits <dir|url>]',
     )
   const previous = readPrevious(readOption(args, '--previous', null))
-  const audits = readAudits(readOption(args, '--audits', null))
   const registry = await collectRegistry({
     root: ROOT,
     outDir,
@@ -250,7 +246,7 @@ const main = async () => {
     quality: readOption(args, '--quality', null),
     qualityOut: readOption(args, '--quality-out', null),
     sources: readOption(args, '--sources', join(ROOT, 'tools', 'plugin-registry', 'registry.json')),
-    audits,
+    audits: readOption(args, '--audits', null),
     isOffline: args.includes('--offline'),
   })
   const isChanged = registry.contentHash !== previous?.contentHash

@@ -209,8 +209,6 @@ describe('external plugin audit', () => {
       hasExec: false,
       dependencies: ['npm:left-pad'],
     })
-    const index = readJson(join(external.outDir, 'registry', 'audits.json'))
-    assert.equal(index.plugins[ID].commit, commit)
   })
 
   it('reviews only the files changed since the audited release and skips a release already audited', async () => {

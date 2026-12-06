@@ -1,7 +1,7 @@
 name: Plugin security audit
 
-# Runs the two-layer security audit daily before plugin-registry.yml and publishes per-plugin
-# audit histories and the combined audits.json index to Bunny Storage. It audits the plugins of
+# Runs the two-layer security audit daily before plugin-registry.yml and publishes the audit history
+# of each plugin, plugins/catalog/<plugin-id>/audit.json, to Bunny Storage. It audits the plugins of
 # plugins/ and the latest release of each external plugin of tools/plugin-registry/registry.json.
 # Three jobs keep the secrets apart: prepare (Layer 1 and the policy, fetching external sources
 # from GitHub) holds only the read-only job token, review (the Layer 2 agent) holds only the agent
@@ -65,7 +65,6 @@ jobs:
               *) echo "::error::$1 returned HTTP $status"; exit 1 ;;
             esac
           }
-          fetch_file "$base/registry/audits.json" "$RUNNER_TEMP/work/audits.json"
           {
             for manifest in plugins/*/manifest.json; do
               jq -r '.id // empty' "$manifest" 2>/dev/null || true
@@ -114,9 +113,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: plugin-audit-prepared
-          path: |
-            ${{ runner.temp }}/work/prepared
-            ${{ runner.temp }}/work/audits.json
+          path: ${{ runner.temp }}/work/prepared
           retention-days: 7
 
   review:
@@ -198,7 +195,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: plugin-audit-prepared
-          path: ${{ runner.temp }}/work
+          path: ${{ runner.temp }}/work/prepared
 
       # Absent when no plugin needed a review or the review job stopped before its upload; each
       # plugin without a result then fails in the next step.
@@ -216,8 +213,7 @@ jobs:
           node tools/plugin-audit/publish.mjs \
             --work "$RUNNER_TEMP/work" \
             --reviews "$RUNNER_TEMP/reviews" \
-            --out "$RUNNER_TEMP/audit-out" \
-            --audits "$RUNNER_TEMP/work/audits.json"
+            --out "$RUNNER_TEMP/audit-out"
 
       - name: Upload audit results
         if: always() && steps.publish.outputs.updated == 'true'
@@ -233,8 +229,7 @@ jobs:
           if [ -d "$RUNNER_TEMP/audit-out/catalog" ]; then
             node tools/plugin-registry/storage.mjs put "$RUNNER_TEMP/audit-out/catalog" plugins/catalog
           fi
-          node tools/plugin-registry/storage.mjs put "$RUNNER_TEMP/audit-out/registry/audits.json" plugins/registry/audits.json
-          purge_paths=("plugins/registry/audits.json")
+          purge_paths=()
           IFS=',' read -ra plugin_ids <<< "$UPDATED_PLUGINS"
           for id in "${plugin_ids[@]}"; do
             if [ -n "$id" ]; then

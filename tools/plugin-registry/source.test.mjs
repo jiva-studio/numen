@@ -28,6 +28,14 @@ import {
   scanPluginVulnerabilities,
 } from './vulnerabilities.mjs'
 
+const writeAudits = (dir, recordsById) => {
+  for (const [id, records] of Object.entries(recordsById)) {
+    mkdirSync(join(dir, 'catalog', id), { recursive: true })
+    writeFileSync(join(dir, 'catalog', id, 'audit.json'), JSON.stringify({ pluginId: id, records }))
+  }
+  return dir
+}
+
 const withTree = (files, check) => {
   const root = mkdtempSync(join(tmpdir(), 'plugin-source-'))
   try {
@@ -687,23 +695,19 @@ test('attaches audit summary and enforces revoked kill-switch in checkAudit', as
       previous: null,
       quality: null,
       sources: sourcesPath,
-      audits: {
-        'org.example.pdf': {
-          version: '1.0.0',
-          status: 'pass',
-          records: [
-            {
-              version: '1.0.0',
-              commit: 'abc123',
-              auditedAt: '2026-12-06T00:00:00Z',
-              status: 'pass',
-              mode: 'full',
-              summary: 'No issues.',
-              findings: [],
-            },
-          ],
-        },
-      },
+      audits: writeAudits(join(root, 'audits'), {
+        'org.example.pdf': [
+          {
+            version: '1.0.0',
+            commit: 'abc123',
+            auditedAt: '2026-12-06T00:00:00Z',
+            status: 'pass',
+            mode: 'full',
+            summary: 'No issues.',
+            findings: [],
+          },
+        ],
+      }),
       isOffline: true,
       readers: createReaders({ isOffline: true, scanned: [] }),
       generatedAt: '2026-12-06T00:00:00.000Z',
@@ -747,7 +751,7 @@ test('attaches only an audit of the version the registry lists', async () => {
       previous: null,
       quality: null,
       sources: join(root, 'tools', 'plugin-registry', 'registry.json'),
-      audits: { 'org.example.pdf': { version: records[0].version, status: 'pass', records } },
+      audits: writeAudits(join(root, 'audits'), { 'org.example.pdf': records }),
       isOffline: true,
       readers: createReaders({ isOffline: true, scanned: [] }),
       generatedAt: '2026-12-06T00:00:00.000Z',

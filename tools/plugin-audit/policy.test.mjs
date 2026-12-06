@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { buildAuditSummary, prependAuditRecord } from './history.mjs'
+import { countFindings, prependAuditRecord } from './history.mjs'
 import { PROMPT_VERSION } from './llm/prompt.mjs'
 import { MAX_CONSECUTIVE_DIFFS, decideAuditMode } from './policy.mjs'
 
@@ -159,7 +159,7 @@ describe('Audit scheduling policy and history', () => {
     assert.equal(normalDiff.mode, 'diff')
   })
 
-  it('prepends audit records and builds compact summary', () => {
+  it('prepends audit records and counts their findings by severity', () => {
     const initial = { pluginId: 'md.numen.demo', records: [] }
     const updated = prependAuditRecord(initial, {
       version: '1.0.0',
@@ -181,9 +181,12 @@ describe('Audit scheduling policy and history', () => {
         },
       ],
     })
-    const summary = buildAuditSummary(updated)
-    assert.equal(summary.status, 'warn')
-    assert.deepEqual(summary.findingCounts, { critical: 0, warning: 1, info: 0 })
-    assert.equal(summary.records.length, 1)
+    assert.equal(updated.records.length, 1)
+    assert.equal(updated.records[0].status, 'warn')
+    assert.deepEqual(countFindings(updated.records[0].findings), {
+      critical: 0,
+      warning: 1,
+      info: 0,
+    })
   })
 })
