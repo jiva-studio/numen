@@ -11,10 +11,11 @@ type AuditStatus string
 
 // The results of an audit. AuditStatusNone is a version the registry holds no audit of.
 const (
-	AuditStatusNone AuditStatus = ""
-	AuditStatusPass AuditStatus = "pass"
-	AuditStatusWarn AuditStatus = "warn"
-	AuditStatusFail AuditStatus = "fail"
+	AuditStatusNone    AuditStatus = ""
+	AuditStatusPass    AuditStatus = "pass"
+	AuditStatusPartial AuditStatus = "partial"
+	AuditStatusWarn    AuditStatus = "warn"
+	AuditStatusFail    AuditStatus = "fail"
 )
 
 // AnyVersion is the version of a revocation that revokes every version of the plugin.

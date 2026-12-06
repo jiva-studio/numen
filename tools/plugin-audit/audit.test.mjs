@@ -1,5 +1,14 @@
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, it } from 'node:test'
@@ -57,10 +66,21 @@ const createRecord = (index) => ({
 
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'))
 
-const createRunner = (reply) => () => ({
+// The agent of these runs reads every file of its working folder, as the prompt asks.
+const createReadEvent = (cwd) => ({
+  type: 'assistant',
+  message: {
+    content: readdirSync(cwd, { recursive: true })
+      .filter((path) => statSync(join(cwd, path)).isFile())
+      .map((path) => ({ type: 'tool_use', name: 'Read', input: { file_path: join(cwd, path) } })),
+  },
+})
+
+const createRunner = (reply) => (_command, _args, { cwd }) => ({
   status: 0,
   stdout: [
     { type: 'system', subtype: 'init', tools: ['Read', 'Grep', 'Glob'], mcp_servers: [] },
+    createReadEvent(cwd),
     { type: 'result', subtype: 'success', result: JSON.stringify(reply), permission_denials: [] },
   ]
     .map((event) => JSON.stringify(event))

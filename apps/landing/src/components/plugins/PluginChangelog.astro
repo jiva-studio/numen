@@ -33,7 +33,9 @@ function findVersionAudit(version: string) {
               {versionAudit && (
                 <span class="plugin-changelog__audit" data-status={versionAudit.status}>
                   {EN.plugin_check_audit}: {EN[`plugin_status_${versionAudit.status}`] ?? versionAudit.status}
-                  {versionAudit.auditedAt && ` · ${formatDate(versionAudit.auditedAt)}`}
+                  {versionAudit.auditedAt && (
+                    <time datetime={versionAudit.auditedAt}>{formatDate(versionAudit.auditedAt)}</time>
+                  )}
                 </span>
               )}
             </h3>

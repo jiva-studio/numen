@@ -1098,10 +1098,16 @@ img.plugin-avatar {
   color: var(--muted);
 }
 
+.plugin-changelog__audit time {
+  display: block;
+  font-size: 0.75rem;
+}
+
 .plugin-changelog__audit[data-status='pass'] {
   color: var(--pass);
 }
 
+.plugin-changelog__audit[data-status='partial'],
 .plugin-changelog__audit[data-status='warn'] {
   color: var(--gold);
 }
@@ -1133,6 +1139,7 @@ img.plugin-avatar {
   color: var(--pass);
 }
 
+.plugin-audit__summary[data-status='partial'] strong,
 .plugin-audit__summary[data-status='warn'] strong {
   color: var(--gold);
 }
@@ -1213,6 +1220,7 @@ img.plugin-avatar {
   color: var(--pass);
 }
 
+.plugin-audit__records li[data-status='partial'] strong,
 .plugin-audit__records li[data-status='warn'] strong {
   color: var(--gold);
 }

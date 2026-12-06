@@ -77,7 +77,7 @@ func (p pluginDocument) toPublished() catalog.PublishedVersion {
 	status := catalog.AuditStatusNone
 	if p.Audit != nil {
 		switch candidate := catalog.AuditStatus(p.Audit.Status); candidate {
-		case catalog.AuditStatusPass, catalog.AuditStatusWarn, catalog.AuditStatusFail:
+		case catalog.AuditStatusPass, catalog.AuditStatusPartial, catalog.AuditStatusWarn, catalog.AuditStatusFail:
 			status = candidate
 		case catalog.AuditStatusNone:
 		}

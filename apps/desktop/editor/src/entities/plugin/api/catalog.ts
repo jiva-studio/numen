@@ -9,7 +9,7 @@ import type { CatalogEntry, CatalogListing } from '../lib/catalogEntry'
 type AuditStatus = NonNullable<CatalogEntry['auditStatus']>
 
 const isAuditStatus = (value: string): value is AuditStatus =>
-  value === 'pass' || value === 'warn' || value === 'fail'
+  value === 'pass' || value === 'partial' || value === 'warn' || value === 'fail'
 
 interface RevocationMessage {
   readonly id: string

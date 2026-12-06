@@ -95,10 +95,12 @@ const toSandboxPath = (sandboxDir, filePath) => {
 }
 
 /**
- * The share of the materialized files the agent opened with Read; files only matched by Grep or
- * Glob do not count.
+ * The share of the files the agent opened with Read: every file in a full audit, the changed ones
+ * in a diff audit. Files only matched by Grep or Glob do not count.
  */
-const measureCoverage = (sandboxDir, files, toolUses) => {
+const measureCoverage = (sandboxDir, written, toolUses, changedFiles) => {
+  const changed = new Set(changedFiles)
+  const files = written.filter((file) => changed.size === 0 || changed.has(file.path))
   const sizes = new Map(files.map((file) => [file.path, file.content.length]))
   const read = new Set(
     toolUses
@@ -117,8 +119,8 @@ const measureCoverage = (sandboxDir, files, toolUses) => {
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max)
 
 /**
- * The turn limit of one agent run: a full audit grows with the number of files, a diff audit
- * with the number of changed files. `cap`, when given, lowers the result.
+ * The turn limit of one agent run: a full audit has a turn for every file, as the agent reads them
+ * all, and a diff audit grows with the number of changed files. `cap`, when given, lowers the result.
  *
  * @param {{ mode: 'full' | 'diff', filesTotal: number, changedFiles: number, cap?: number | null }} input
  * @returns {number}
@@ -127,7 +129,7 @@ export function computeMaxTurns({ mode, filesTotal, changedFiles, cap = null }) 
   const turns =
     mode === 'diff'
       ? clamp(15 + 3 * changedFiles, 20, 80)
-      : clamp(20 + Math.ceil(filesTotal / 2), 30, 300)
+      : clamp(20 + filesTotal, 30, 300)
   return cap === null ? turns : Math.min(turns, cap)
 }
 
@@ -209,7 +211,12 @@ const createClaudeAgentProvider = (env, runner) => {
       }
       return {
         result: text,
-        coverage: measureCoverage(sandboxDir, written, listToolUses(events)),
+        coverage: measureCoverage(
+          sandboxDir,
+          written,
+          listToolUses(events),
+          mode === 'diff' ? changedFiles : [],
+        ),
         maxTurns,
       }
     } finally {

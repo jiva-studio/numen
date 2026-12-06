@@ -233,9 +233,9 @@ describe('Layer 2 LLM utilities and veto power', () => {
     assert.equal(review.maxTurns, 20)
     assert.deepEqual(review.coverage, {
       filesRead: 1,
-      filesTotal: 2,
+      filesTotal: 1,
       charsRead: largeSource.length,
-      charsTotal: largeSource.length + 'export const b = 1\n'.length,
+      charsTotal: largeSource.length,
     })
   })
 
@@ -292,7 +292,7 @@ describe('Layer 2 LLM utilities and veto power', () => {
 
   it('computes the turn limit from the files of the run', () => {
     assert.equal(computeMaxTurns({ mode: 'full', filesTotal: 1, changedFiles: 0 }), 30)
-    assert.equal(computeMaxTurns({ mode: 'full', filesTotal: 101, changedFiles: 0 }), 71)
+    assert.equal(computeMaxTurns({ mode: 'full', filesTotal: 101, changedFiles: 0 }), 121)
     assert.equal(computeMaxTurns({ mode: 'full', filesTotal: 2000, changedFiles: 0 }), 300)
     assert.equal(computeMaxTurns({ mode: 'diff', filesTotal: 500, changedFiles: 1 }), 20)
     assert.equal(computeMaxTurns({ mode: 'diff', filesTotal: 500, changedFiles: 10 }), 45)
@@ -319,6 +319,20 @@ describe('Layer 2 LLM utilities and veto power', () => {
     )
     assert.equal(merged.status, 'pass')
     assert.equal(merged.findings.length, 1)
+  })
+
+  it('marks a pass of an agent that read less than nine tenths of the code partial', () => {
+    const answer = { status: 'pass', summary: 'Fine.', findings: [] }
+    const partial = mergeAuditResults(
+      { findings: [] },
+      { ...answer, coverage: { filesRead: 1, filesTotal: 4, charsRead: 890, charsTotal: 1000 } },
+    )
+    const whole = mergeAuditResults(
+      { findings: [] },
+      { ...answer, coverage: { filesRead: 4, filesTotal: 4, charsRead: 900, charsTotal: 1000 } },
+    )
+    assert.equal(partial.status, 'partial')
+    assert.equal(whole.status, 'pass')
   })
 
   it('keeps the warning the agent reports', () => {
