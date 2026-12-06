@@ -109,16 +109,16 @@ func TestNewRequiresLauncherAndClock(t *testing.T) {
 	launcher := &stubLauncher{}
 	clock := newFakeClock()
 
-	if _, err := New(nil, clock, false); err == nil {
+	if _, err := New(nil, clock, nil); err == nil {
 		t.Fatal("New(nil launcher) = nil, want error")
 	}
-	if _, err := New(modelsOf(launcher), nil, false); err == nil {
+	if _, err := New(modelsOf(launcher), nil, nil); err == nil {
 		t.Fatal("New(nil clock) = nil, want error")
 	}
-	if _, err := New(nil, nil, false); err == nil {
+	if _, err := New(nil, nil, nil); err == nil {
 		t.Fatal("New(nil, nil) = nil, want error")
 	}
-	lister, err := New(modelsOf(launcher), clock, false)
+	lister, err := New(modelsOf(launcher), clock, nil)
 	if err != nil {
 		t.Fatalf("New(valid) = %v, want nil", err)
 	}
@@ -154,7 +154,7 @@ func TestGetListingReadsAndCachesModels(t *testing.T) {
 		},
 	}
 	clock := newFakeClock()
-	lister, err := New(modelsOf(launcher), clock, false)
+	lister, err := New(modelsOf(launcher), clock, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,7 +181,7 @@ func TestGetListingReturnsEmptyOnOpenFailureAndBacksOff(t *testing.T) {
 		},
 	}
 	clock := newFakeClock()
-	lister, err := New(modelsOf(launcher), clock, false)
+	lister, err := New(modelsOf(launcher), clock, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -211,7 +211,7 @@ func TestGetListingJoinsCloseError(t *testing.T) {
 		},
 	}
 	clock := newFakeClock()
-	lister, err := New(modelsOf(launcher), clock, false)
+	lister, err := New(modelsOf(launcher), clock, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,18 +223,15 @@ func TestGetListingJoinsCloseError(t *testing.T) {
 	}
 }
 
-func TestGetListingAsyncModeReturnsEmptyThenPopulates(t *testing.T) {
-	started := make(chan struct{})
-	proceed := make(chan struct{})
+func TestGetListingWithABackgroundReturnsEmptyThenPopulates(t *testing.T) {
 	launcher := &stubLauncher{
 		fn: func(context.Context, string, []string) (ports.Process, error) {
-			close(started)
-			<-proceed
 			return newStubProcess(`{"sessionId":"s1","models":{"currentModelId":"m1","availableModels":[{"modelId":"m1","name":"M1"}]}}`, nil), nil
 		},
 	}
 	clock := newFakeClock()
-	lister, err := New(modelsOf(launcher), clock, true)
+	loads := make(chan func(), 1)
+	lister, err := New(modelsOf(launcher), clock, func(run func()) { loads <- run })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -242,17 +239,14 @@ func TestGetListingAsyncModeReturnsEmptyThenPopulates(t *testing.T) {
 	agent := agents.Agent{Type: "acp", Command: []string{"async-agent"}}
 	first := lister.GetListing(t.Context(), agent)
 	if len(first.Models) != 0 {
-		t.Fatalf("async first GetListing = %+v, want empty", first)
+		t.Fatalf("first GetListing = %+v, want empty", first)
 	}
 
-	<-started
-	// Switch to synchronous mode so the next GetListing joins the in-flight load deterministically.
-	lister.listings.SetAsync(false)
-	close(proceed)
+	(<-loads)()
 
 	second := lister.GetListing(t.Context(), agent)
 	if len(second.Models) != 1 || second.Current != "m1" {
-		t.Fatalf("async second GetListing = %+v, want m1", second)
+		t.Fatalf("second GetListing = %+v, want m1", second)
 	}
 	if calls := launcher.calls.Load(); calls != 1 {
 		t.Fatalf("launcher calls = %d, want 1", calls)

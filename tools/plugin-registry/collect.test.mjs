@@ -575,39 +575,22 @@ test('the icon is the first one the manifest declares on a tab kind, a command, 
   )
 })
 
-test('the icons map of the sources file names the icon before the manifest does', async () => {
-  await withRepository(async (root) => {
-    writeFileSync(
-      join(root, 'tools', 'plugin-registry', 'registry.json'),
-      JSON.stringify({ icons: { 'org.example.notes': 'scan-text' }, external: [] }),
-    )
-
-    assert.equal((await collectOffline(root)).plugins[0].icon, 'scan-text')
-  })
+test('the icon of contributes is shown before the icon of a tab kind', () => {
+  assert.equal(
+    getIcon({ contributes: { icon: 'cloud', tabKinds: [{ id: 'chat', icon: 'bot' }] } }),
+    'cloud',
+  )
 })
 
-test('an icon lucide does not have is an error', async () => {
-  await withRepository(async (root) => {
-    const file = join(root, 'tools', 'plugin-registry', 'registry.json')
-    writeFileSync(file, JSON.stringify({ icons: { 'org.example.notes': 'heading' }, external: [] }))
-
-    await assert.rejects(collectOffline(root), /org\.example\.notes names "heading", which is not a lucide icon/)
-    assert.throws(
-      () => describeManifest(manifest('1.0.0', { contributes: { slots: [{ slot: 'titleBar', view: 'bar', icon: 'no-such-icon' }] } })),
-      /"no-such-icon" is not a lucide icon/,
-    )
-  })
-})
-
-test('an icon for an id that no plugin has is an error', async () => {
-  await withRepository(async (root) => {
-    writeFileSync(
-      join(root, 'tools', 'plugin-registry', 'registry.json'),
-      JSON.stringify({ icons: { 'org.example.missing': 'cloud' }, external: [] }),
-    )
-
-    await assert.rejects(collectOffline(root), /icons of org\.example\.missing, which is not in the registry/)
-  })
+test('an icon lucide does not have is an error', () => {
+  assert.throws(
+    () => describeManifest(manifest('1.0.0', { contributes: { icon: 'heading' } })),
+    /"heading" is not a lucide icon/,
+  )
+  assert.throws(
+    () => describeManifest(manifest('1.0.0', { contributes: { slots: [{ slot: 'titleBar', view: 'bar', icon: 'no-such-icon' }] } })),
+    /"no-such-icon" is not a lucide icon/,
+  )
 })
 
 test('a plugin that declares no icon takes the icon of its category', async () => {

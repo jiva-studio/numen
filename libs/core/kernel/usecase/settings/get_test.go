@@ -14,8 +14,10 @@ import (
 var errRead = errors.New("the file cannot be read")
 
 func read() (settingsdomain.Snapshot, error) {
-	return settingsdomain.Snapshot{Content: `{"v":1}`, Path: "/home/settings.json", Version: 3}, nil
+	return settingsdomain.Snapshot{Content: `{"v":1}`, Version: 3}, nil
 }
+
+func getPath() (string, error) { return "/home/settings.json", nil }
 
 func TestGetAnswersTheSettingsAndThePlugins(t *testing.T) {
 	t.Parallel()
@@ -29,7 +31,7 @@ func TestGetAnswersTheSettingsAndThePlugins(t *testing.T) {
 		},
 	}
 	get := settings.NewGet(
-		read, func() []plugin.Info { return pluginList }, nil, nil,
+		read, getPath, func() []plugin.Info { return pluginList }, nil, nil,
 	)
 
 	got, err := get.Execute()
@@ -50,7 +52,7 @@ func TestGetAnswersTheSettingsAndThePlugins(t *testing.T) {
 
 func TestGetAnswersNoPluginsWhereNoneAreBound(t *testing.T) {
 	t.Parallel()
-	get := settings.NewGet(read, nil, nil, nil)
+	get := settings.NewGet(read, getPath, nil, nil, nil)
 
 	got, err := get.Execute()
 	if err != nil {
@@ -65,7 +67,7 @@ func TestGet_ErrorWhenFileUnreadable(t *testing.T) {
 	t.Parallel()
 	get := settings.NewGet(
 		func() (settingsdomain.Snapshot, error) { return settingsdomain.Snapshot{}, errRead },
-		nil, nil, nil,
+		getPath, nil, nil, nil,
 	)
 
 	if _, err := get.Execute(); !errors.Is(err, errRead) {
@@ -76,7 +78,7 @@ func TestGet_ErrorWhenFileUnreadable(t *testing.T) {
 func TestGetAnswersTheDeclarationOfTheShell(t *testing.T) {
 	t.Parallel()
 	get := settings.NewGet(
-		read, nil,
+		read, getPath, nil,
 		func() []plugin.Setting {
 			return []plugin.Setting{{Key: "appearance.mode", Type: "enum", Title: "Mode"}}
 		},

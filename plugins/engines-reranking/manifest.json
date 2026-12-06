@@ -8,6 +8,7 @@
   "permissions": ["dependency:fetch"],
   "contributes": {
     "category": "engines",
+    "icon": "arrow-down-wide-narrow",
     "operations": [
       { "name": "llm.rerank", "title": "rerank texts" },
       { "name": "llm.models", "title": "list models" }

@@ -50,23 +50,7 @@ func NewKeyFile(store *Store, passphrase *Passphrase) *KeyFile {
 
 // GetState returns how the store keeps keys where the keychain cannot be reached.
 func (k *KeyFile) GetState(ctx context.Context) (domainkeyfile.State, error) {
-	state, err := k.store.GetFileState(ctx)
-	if err != nil {
-		return domainkeyfile.State{}, err
-	}
-	return domainkeyfile.State{IsInUse: state.IsInUse, Mode: readMode(state.Mode), Warning: state.Warning, IsLocked: state.IsLocked}, nil
-}
-
-func readMode(mode FileMode) domainkeyfile.Mode {
-	switch mode {
-	case FileModePlaintext:
-		return domainkeyfile.Plaintext
-	case FileModePassphrase:
-		return domainkeyfile.Passphrase
-	case FileModeUnset:
-		return domainkeyfile.Unset
-	}
-	return domainkeyfile.Unset
+	return k.store.GetFileState(ctx)
 }
 
 // UsePlaintext keeps the keys as plaintext from now on. Keys the file holds are written again as plaintext.
@@ -75,7 +59,7 @@ func (k *KeyFile) UsePlaintext(ctx context.Context) error {
 		k.store.UsePlaintextFile()
 		k.passphrase.Set("")
 	}
-	if k.store.getFileMode() == FileModeUnset {
+	if k.store.getFileMode() == domainkeyfile.Unset {
 		use()
 		return nil
 	}
@@ -89,7 +73,7 @@ func (k *KeyFile) UsePassphrase(ctx context.Context, passphrase string) error {
 		k.passphrase.Set(passphrase)
 		k.store.UsePassphraseFile(k.passphrase)
 	}
-	if k.store.getFileMode() != FileModeUnset || k.store.isFilePlaintext() {
+	if k.store.getFileMode() != domainkeyfile.Unset || k.store.isFilePlaintext() {
 		return k.store.ChangeFileMode(ctx, use)
 	}
 	use()

@@ -5,11 +5,10 @@ import (
 	"encoding/base64"
 	"sync"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/keyentry"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 	identitylib "github.com/jiva-studio/numen/libs/shared/identity"
 )
-
-const pendingRestoreKeyName = "pending-restore"
 
 type pendingRestore struct {
 	recovery identitylib.RecoveryKey
@@ -64,7 +63,7 @@ func (s *pendingStore) loadFromKeyStore(ctx context.Context) {
 	if s.keys == nil || s.loaded {
 		return
 	}
-	value, err := s.keys.GetKey(ctx, pendingRestoreKeyName)
+	value, err := s.keys.GetKey(ctx, keyentry.PendingRestore)
 	if isNoKey(err) {
 		s.loaded = true
 		return
@@ -78,7 +77,7 @@ func (s *pendingStore) loadFromKeyStore(ctx context.Context) {
 		s.signal.notify()
 		return
 	}
-	if err := s.keys.DeleteKey(ctx, pendingRestoreKeyName); err != nil && !isNoKey(err) {
+	if err := s.keys.DeleteKey(ctx, keyentry.PendingRestore); err != nil && !isNoKey(err) {
 		s.loaded = false
 	}
 }
@@ -103,7 +102,7 @@ func (s *pendingStore) forgetLocked(ctx context.Context) error {
 	if s.keys == nil {
 		return nil
 	}
-	if err := s.keys.DeleteKey(ctx, pendingRestoreKeyName); err != nil && !isNoKey(err) {
+	if err := s.keys.DeleteKey(ctx, keyentry.PendingRestore); err != nil && !isNoKey(err) {
 		return err
 	}
 	return nil

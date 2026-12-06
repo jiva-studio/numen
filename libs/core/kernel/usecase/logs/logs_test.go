@@ -36,7 +36,7 @@ func TestRecordFiltersByConfiguredLevelAndStreamsToWatchers(t *testing.T) {
 
 	if err := record.Execute(domainlogs.Entry{
 		Level:   domainlogs.LevelDebug,
-		Source:  domainlogs.SourceSQL,
+		Source:  "sql",
 		Message: "SQL query",
 	}); err != nil {
 		t.Fatal(err)
@@ -66,7 +66,7 @@ func TestRecordFiltersByConfiguredLevelAndStreamsToWatchers(t *testing.T) {
 	currentLevel = domainlogs.LevelDebug
 	if err := record.Execute(domainlogs.Entry{
 		Level:      domainlogs.LevelDebug,
-		Source:     domainlogs.SourceSQL,
+		Source:     "sql",
 		Message:    "SQL query",
 		Properties: map[string]string{"sql": `"SELECT 1"`},
 	}); err != nil {

@@ -38,6 +38,7 @@ type Contributes struct {
 	TabKinds         TabKinds
 	Feature          string
 	Category         string
+	Icon             string
 	Themes           Themes
 	Readers          Readers
 	NoteTypes        NoteTypes

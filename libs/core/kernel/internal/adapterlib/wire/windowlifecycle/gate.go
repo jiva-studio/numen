@@ -176,7 +176,7 @@ func (t *callTrace) recordCall(
 	t.record(logs.Entry{
 		Time:       start,
 		Level:      level,
-		Source:     logs.SourceRPC,
+		Source:     sourceRPC,
 		Message:    formatRPCMessage(service, method, caller, durationMs),
 		Properties: props,
 	})
@@ -244,3 +244,6 @@ func describeCaller(caller plugindomain.Caller, ok bool) string {
 	}
 	return caller.Who
 }
+
+// sourceRPC is the source of the log entries that record the calls a window makes.
+const sourceRPC = "rpc"

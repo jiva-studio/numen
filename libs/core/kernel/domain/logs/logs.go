@@ -34,8 +34,6 @@ const RedactedValue = `"[REDACTED]"`
 // Sources used by the core and the windows.
 const (
 	SourceCore   = "core"
-	SourceSQL    = "sql"
-	SourceRPC    = "rpc"
 	SourceWindow = "window"
 )
 

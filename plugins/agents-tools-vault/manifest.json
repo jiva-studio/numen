@@ -6,7 +6,7 @@
   "description": "Library search, reading, and note editing tools for AI assistants",
   "capabilities": ["tools"],
   "targets": ["desktop.editor"],
-  "contributes": { "category": "agents" },
+  "contributes": { "category": "agents", "icon": "vault" },
   "permissions": ["vault:read", "vault:write", "vault:manage", "index:read"],
   "backend": { "entrypoint": "bin/agents-tools-vault" }
 }

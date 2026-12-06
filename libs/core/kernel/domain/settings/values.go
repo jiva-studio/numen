@@ -39,10 +39,9 @@ func IsPluginSetting(path []string) bool {
 	return len(path) == 2 && path[0] != AppOwner
 }
 
-// Snapshot is the checked settings as JSON, the path of the file and the version of the state read.
+// Snapshot is the checked settings as JSON and the version of the state read.
 type Snapshot struct {
 	Content string
-	Path    string
 	Version uint64
 }
 

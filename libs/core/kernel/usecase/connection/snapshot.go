@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"math"
 	"strconv"
-	"strings"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/keyentry"
 
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
@@ -38,7 +38,7 @@ func (u *Resolve) Execute(connectionID string) (connection.Resolution, error) {
 		Declaration:      found.Declaration,
 		Fields:           formatFields(found.Declaration, one.Fields),
 		ParallelRequests: getParallelRequests(found.Declaration, one.Fields),
-		Fingerprint:      getFingerprint(one.TypeID, getAddress(found.Declaration, one.Fields)),
+		Fingerprint:      keyentry.GetFingerprint(one.TypeID, getAddress(found.Declaration, one.Fields)),
 	}, nil
 }
 
@@ -86,7 +86,7 @@ func (u *ReadSecrets) Execute(ctx context.Context, resolved connection.Resolutio
 		if err != nil {
 			return nil, err
 		}
-		if value, isStored := readSecret(entry, resolved.Fingerprint); isFound && isStored {
+		if value, isStored := keyentry.ReadSecret(entry, resolved.Fingerprint); isFound && isStored {
 			secrets[field.Key] = value
 			continue
 		}
@@ -103,14 +103,6 @@ func (u *ReadSecrets) Execute(ctx context.Context, resolved connection.Resolutio
 		return nil, newStaleRevisionError(resolved.ID)
 	}
 	return secrets, nil
-}
-
-func readSecret(entry, fingerprint string) (string, bool) {
-	if !hasFingerprint(entry, fingerprint) {
-		return "", false
-	}
-	_, value, _ := strings.Cut(entry, fingerprintSeparator)
-	return value, true
 }
 
 func getParallelRequests(declared manifest.ConnectionType, stored map[string]any) int {
