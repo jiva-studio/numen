@@ -14,9 +14,17 @@ func TestClampKeepsFittingValuesAndNarrowsTheRest(t *testing.T) {
 		name      string
 		got, want any
 	}{
+		{"byte low", checkedint.ClampByte(-1), byte(0)},
+		{"byte fits", checkedint.ClampByte(200), byte(200)},
+		{"byte high", checkedint.ClampByte(256), byte(math.MaxUint8)},
 		{"int32 low", checkedint.ClampInt32(math.MinInt32 - 1), int32(math.MinInt32)},
 		{"int32 fits", checkedint.ClampInt32(-7), int32(-7)},
 		{"int32 high", checkedint.ClampInt32(math.MaxInt32 + 1), int32(math.MaxInt32)},
+		{"uint16 low", checkedint.ClampUint16(-1), uint16(0)},
+		{"uint16 fits", checkedint.ClampUint16(65535), uint16(math.MaxUint16)},
+		{"uint16 high", checkedint.ClampUint16(65536), uint16(math.MaxUint16)},
+		{"uint64 to uint32 fits", checkedint.ClampUint64ToUint32(7), uint32(7)},
+		{"uint64 to uint32 high", checkedint.ClampUint64ToUint32(math.MaxUint64), uint32(math.MaxUint32)},
 		{"uint32 low", checkedint.ClampUint32(-1), uint32(0)},
 		{"uint32 fits", checkedint.ClampUint32(7), uint32(7)},
 		{"uint32 high", checkedint.ClampUint32(math.MaxUint32 + 1), uint32(math.MaxUint32)},

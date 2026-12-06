@@ -74,3 +74,33 @@ func ConvertToUint64Bits(n int64) uint64 {
 	}
 	return ^ClampInt64ToUint64(-(n + 1))
 }
+
+// ClampUint16 returns n, or the nearest uint16 when n does not fit.
+func ClampUint16(n int) uint16 {
+	if n < 0 {
+		return 0
+	}
+	if n > math.MaxUint16 {
+		return math.MaxUint16
+	}
+	return uint16(n)
+}
+
+// ClampUint64ToUint32 returns n, or the largest uint32 when n does not fit.
+func ClampUint64ToUint32(n uint64) uint32 {
+	if n > math.MaxUint32 {
+		return math.MaxUint32
+	}
+	return uint32(n)
+}
+
+// ClampByte returns n, or the nearest byte when n does not fit.
+func ClampByte(n int) byte {
+	if n < 0 {
+		return 0
+	}
+	if n > math.MaxUint8 {
+		return math.MaxUint8
+	}
+	return byte(n)
+}
