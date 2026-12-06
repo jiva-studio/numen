@@ -1,40 +1,31 @@
 #!/usr/bin/env node
 /**
- * Autonomous two-layer plugin security auditor CLI. Audits every plugin folder of the checkout
- * under `plugins/`, reading its id, version, permissions and network use from the checkout.
+ * The first step of the two-layer plugin security audit, run without secrets: Layer 1 and the
+ * audit policy for every plugin folder of the checkout under `plugins/`, with its id, version,
+ * permissions and network use read from the checkout. `review.mjs` runs Layer 2 with only the
+ * agent token and `publish.mjs` writes the records with only the storage keys.
  *
  * Usage:
- *   node tools/plugin-audit/audit.mjs --out <dir> [--audits <audits.json>]
- *                                     [--catalog-dir <dir>] [--plugin <id>]
+ *   node tools/plugin-audit/prepare.mjs --work <dir> [--catalog-dir <dir>] [--plugin <id>]
  *
- * `--catalog-dir` holds the published `<plugin-id>/audit.json` histories; it is the only source
- * of a plugin's previous records.
- *
- * Outputs:
- *   <out>/catalog/<plugin-id>/audit.json   updated per-plugin audit histories
- *   <out>/registry/audits.json             combined summary index for plugin-registry
- *
- * Exits with code 1 after writing the outputs when the audit of any plugin failed.
+ * `--catalog-dir` holds the published `<plugin-id>/audit.json` histories, the only source of a
+ * plugin's previous records. Writes <work>/prepared/<id>.json for every plugin and, for each one
+ * the agent must review, <work>/requests/<id>.json.
  */
-import { appendFileSync, existsSync, readFileSync, readdirSync } from 'node:fs'
-import { join, relative, sep } from 'node:path'
+import { appendFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { dirname, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { toJson } from '@bufbuild/protobuf'
 import { ManifestSchema } from '../../libs/shared/protocol/src/numen/v1/manifest_pb.ts'
 import { MANIFEST_FILE, listPluginNames, readManifestFile } from '../shared/manifests.mjs'
 import { runTool } from '../shared/tools.mjs'
 import { readNetworkUse } from '../plugin-registry/network.mjs'
-import {
-  buildAuditSummary,
-  prependAuditRecord,
-  readPluginHistory,
-  writeAuditsIndex,
-  writePluginHistory,
-} from './history.mjs'
-import { getPromptConfig } from './llm/prompt.mjs'
-import { createLlmProvider } from './llm/provider.mjs'
-import { runLlm } from './llm/runLlm.mjs'
+import { readPluginHistory } from './history.mjs'
+import { buildAgentPrompt, getPromptConfig } from './llm/prompt.mjs'
+import { getAgentModel } from './llm/provider.mjs'
+import { stripComments } from './llm/strip.mjs'
 import { decideAuditMode } from './policy.mjs'
+import { FAILED_FILE } from './publish.mjs'
 import { runStatic } from './static/runStatic.mjs'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
@@ -67,8 +58,7 @@ const listChangedFilesBetween = (root, fromCommit, toCommit, relPath) => {
     .map((file) => (file.startsWith(`${relPath}/`) ? file.slice(relPath.length + 1) : file))
 }
 
-const readSourceFiles = (dir, onlyRelPaths = null) => {
-  const allow = onlyRelPaths ? new Set(onlyRelPaths) : null
+const readSourceFiles = (dir) => {
   const out = []
   const walk = (current) => {
     for (const entry of readdirSync(current, { withFileTypes: true })) {
@@ -80,7 +70,6 @@ const readSourceFiles = (dir, onlyRelPaths = null) => {
       const abs = join(current, entry.name)
       const rel = relative(dir, abs).split(sep).join('/')
       if (GO_TEST_FILE.test(rel) || !SOURCE_EXTENSIONS.test(rel)) continue
-      if (allow && !allow.has(rel)) continue
       out.push({ path: rel, content: readFileSync(abs, 'utf8') })
     }
   }
@@ -112,109 +101,106 @@ export function readInternalPlugin(root, folder) {
   }
 }
 
+const PLUGIN_ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
+
+const writeJson = (file, value) => {
+  mkdirSync(dirname(file), { recursive: true })
+  writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`)
+}
+
 /**
- * Audits one plugin directory and returns the new record if audited, or null when skipped.
+ * Plans the audit of one plugin: runs Layer 1, decides the mode and, unless the audit is
+ * skipped, builds the request the review job sends to the agent.
+ *
+ * @returns {{ decision: { mode: string, reason: string }, prepared: object, request: object | null }}
  */
-export async function auditPlugin({
+export function preparePlugin({
   plugin,
-  dir,
   commit,
   changedFiles = [],
   history,
-  provider,
-  promptConfig = getPromptConfig(),
+  promptVersion,
+  model,
   now = new Date().toISOString(),
 }) {
   const latest = history.records[0]
   const staticResult = runStatic({
-    dir,
+    dir: plugin.dir,
     network: plugin.network,
     previousSignals: latest?.signals ?? null,
   })
   const decision = decideAuditMode({
     commit,
-    promptVersion: promptConfig.promptVersion,
-    model: provider?.model ?? null,
+    promptVersion,
+    model,
     records: history.records,
     changedFiles,
     permissions: plugin.permissions,
     network: plugin.network,
     signals: staticResult.signals,
   })
-
   if (decision.mode === 'skip') {
-    return { skipped: true, decision, record: null }
+    return { decision, prepared: { pluginId: plugin.id, history, record: null }, request: null }
   }
 
-  const isAgentProvider = provider?.kind === 'agent'
-  const llmFiles =
-    !isAgentProvider && decision.mode === 'diff' && changedFiles.length > 0
-      ? readSourceFiles(dir, changedFiles)
-      : readSourceFiles(dir)
-
-  const merged = await runLlm({
+  const files = readSourceFiles(plugin.dir).map((file) => ({
+    path: file.path,
+    content: stripComments(file.path, file.content),
+  }))
+  const request = {
     pluginId: plugin.id,
-    version: plugin.version,
     mode: decision.mode,
-    staticResult,
-    files: llmFiles,
+    promptVersion,
+    model,
     changedFiles,
-    provider,
-    promptConfig,
-  })
-
+    user: buildAgentPrompt({
+      pluginId: plugin.id,
+      version: plugin.version,
+      mode: decision.mode,
+      staticFindings: staticResult.findings,
+      riskyFiles: staticResult.riskyFiles,
+      changedFiles,
+      filePaths: files.map((file) => file.path),
+    }),
+    files,
+  }
   const record = {
     version: plugin.version,
     commit,
     auditedAt: now,
-    status: merged.status,
     mode: decision.mode,
-    promptVersion: merged.promptVersion,
-    model: merged.model,
-    summary: merged.summary,
-    findings: merged.findings,
+    staticFindings: staticResult.findings,
     signals: staticResult.signals,
     permissions: plugin.permissions,
-    ...(merged.coverage ? { coverage: merged.coverage, maxTurns: merged.maxTurns } : {}),
   }
-
-  return { skipped: false, decision, record }
+  return { decision, prepared: { pluginId: plugin.id, history, record }, request }
 }
 
 /**
- * Audits every plugin folder under `<root>/plugins` and writes the updated histories and the
- * summary index to `outDir`. A plugin whose audit throws gets no record, so the next run audits
- * it again; the others are still audited and written.
+ * Plans the audit of every plugin folder under `<root>/plugins`: writes
+ * `<workDir>/prepared/<id>.json` for each plugin and `<workDir>/requests/<id>.json` for each one
+ * the agent must review. A plugin that cannot be planned is listed in
+ * `<workDir>/prepared/failed.json` and gets no record.
  *
- * @param {object} options
- * @param {string} options.root - the repository root
- * @param {string} options.outDir
- * @param {{ plugins?: Record<string, object> }} [options.existingAudits] - the published index
- * @param {string | null} [options.catalogDir] - the published per-plugin histories
- * @param {string | null} [options.onlyPlugin] - the id of the one plugin to audit
- * @param {object | null} [options.provider]
- * @param {{ systemPrompt: string, promptVersion: string }} [options.promptConfig]
- * @returns {Promise<{ updatedPlugins: string[], failedPlugins: string[] }>}
+ * @returns {Promise<{ requestedPlugins: string[], failedPlugins: string[] }>}
  */
-export async function auditPlugins({
+export async function preparePlugins({
   root,
-  outDir,
-  existingAudits = { plugins: {} },
+  workDir,
   catalogDir = null,
   onlyPlugin = null,
-  provider = null,
-  promptConfig = getPromptConfig(),
+  promptVersion,
+  model,
 }) {
-  const summariesById = { ...(existingAudits.plugins ?? {}) }
-  const updatedPlugins = []
+  const requestedPlugins = []
   const failedPlugins = []
-
   for (const folder of listPluginNames(join(root, 'plugins'))) {
     let label = folder
     try {
       const plugin = readInternalPlugin(root, folder)
       label = plugin.id
       if (onlyPlugin && plugin.id !== onlyPlugin) continue
+      if (!PLUGIN_ID.test(plugin.id)) throw new Error(`plugin id ${plugin.id} is not a file name`)
 
       const historyFile = catalogDir ? join(catalogDir, plugin.id, 'audit.json') : null
       const history = readPluginHistory(historyFile, plugin.id)
@@ -222,72 +208,57 @@ export async function auditPlugins({
       const previousCommit = history.records[0]?.commit ?? ''
       const changedFiles = listChangedFilesBetween(root, previousCommit, commit, plugin.path)
 
-      const { skipped, decision, record } = await auditPlugin({
+      const { decision, prepared, request } = preparePlugin({
         plugin,
-        dir: plugin.dir,
         commit,
         changedFiles,
         history,
-        provider,
-        promptConfig,
+        promptVersion,
+        model,
       })
-
-      if (skipped) {
-        if (history.records.length > 0) summariesById[plugin.id] = buildAuditSummary(history)
-        console.log(`${plugin.id}: skipped (${decision.reason})`)
-        continue
+      writeJson(join(workDir, 'prepared', `${plugin.id}.json`), prepared)
+      if (request) {
+        writeJson(join(workDir, 'requests', `${plugin.id}.json`), request)
+        requestedPlugins.push(plugin.id)
       }
-
-      const updatedHistory = prependAuditRecord(history, record)
-      writePluginHistory(outDir, updatedHistory)
-      summariesById[plugin.id] = buildAuditSummary(updatedHistory)
-      updatedPlugins.push(plugin.id)
-      console.log(
-        `${plugin.id}: ${record.status} (${decision.mode}, ${record.findings.length} finding(s))`,
-      )
+      console.log(`${plugin.id}: ${decision.mode} (${decision.reason})`)
     } catch (error) {
       failedPlugins.push(label)
       console.error(`${label}: audit failed: ${error.stack ?? error.message}`)
     }
   }
-
-  writeAuditsIndex(outDir, summariesById)
-  return { updatedPlugins, failedPlugins }
+  writeJson(join(workDir, 'prepared', FAILED_FILE), failedPlugins)
+  return { requestedPlugins, failedPlugins }
 }
+
+const writeOutputs = (outputs) => {
+  if (!process.env.GITHUB_OUTPUT) return
+  appendFileSync(
+    process.env.GITHUB_OUTPUT,
+    Object.entries(outputs)
+      .map(([key, value]) => `${key}=${value}\n`)
+      .join(''),
+  )
+}
+
+const USAGE = 'usage: prepare.mjs --work <dir> [--catalog-dir <dir>] [--plugin <id>]'
 
 const main = async () => {
   const args = process.argv.slice(2)
-  const outDir = readOption(args, '--out')
-  if (!outDir) {
-    throw new Error(
-      'usage: audit.mjs --out <dir> [--audits <audits.json>] [--catalog-dir <dir>] [--plugin <id>]',
-    )
-  }
-  const auditsPath = readOption(args, '--audits')
-  const existingAudits =
-    auditsPath && existsSync(auditsPath)
-      ? JSON.parse(readFileSync(auditsPath, 'utf8'))
-      : { plugins: {} }
-
-  const { updatedPlugins, failedPlugins } = await auditPlugins({
-    root: ROOT,
-    outDir,
-    existingAudits,
-    catalogDir: readOption(args, '--catalog-dir'),
-    onlyPlugin: readOption(args, '--plugin'),
-    provider: createLlmProvider(),
+  const workDir = readOption(args, '--work')
+  if (!workDir) throw new Error(USAGE)
+  const { promptVersion } = getPromptConfig({
+    NUMEN_AUDIT_PROMPT_VERSION: process.env.NUMEN_AUDIT_PROMPT_VERSION,
   })
-
-  if (process.env.GITHUB_OUTPUT) {
-    appendFileSync(
-      process.env.GITHUB_OUTPUT,
-      `updated=${updatedPlugins.length > 0}\ncount=${updatedPlugins.length}\nplugins=${updatedPlugins.join(',')}\n`,
-    )
-  }
-  if (failedPlugins.length > 0) {
-    console.error(`Audit failed for: ${failedPlugins.join(', ')}`)
-    process.exitCode = 1
-  }
+  const { requestedPlugins } = await preparePlugins({
+    root: ROOT,
+    workDir,
+    catalogDir: readOption(args, '--catalog-dir'),
+    onlyPlugin: readOption(args, '--plugin') || null,
+    promptVersion,
+    model: getAgentModel(),
+  })
+  writeOutputs({ reviews: requestedPlugins.length })
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

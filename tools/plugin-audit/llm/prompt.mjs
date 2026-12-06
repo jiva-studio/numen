@@ -44,27 +44,6 @@ const VALID_STATUSES = new Set(['pass', 'warn', 'fail'])
 const VALID_SEVERITIES = new Set(['critical', 'warning', 'info'])
 
 /**
- * Formats the user prompt payload for one chunk of plugin files.
- *
- * @param {{ pluginId: string, version: string, mode: string, staticFindings: object[], files: { path: string, content: string }[] }} input
- * @returns {string}
- */
-export function buildUserPrompt({ pluginId, version, mode, staticFindings, files }) {
-  const parts = [
-    `Plugin: ${pluginId}@${version}`,
-    `Audit mode: ${mode}`,
-    `Static findings (${staticFindings.length}): ${JSON.stringify(staticFindings)}`,
-    'Source files:',
-  ]
-  for (const file of files) {
-    parts.push(`--- FILE: ${file.path} ---`)
-    parts.push(file.content)
-  }
-  parts.push('--- END OF FILES ---', 'Respond ONLY with the required JSON object.')
-  return parts.join('\n')
-}
-
-/**
  * Formats the prompt payload for a read-only agent auditing an isolated plugin directory.
  *
  * @param {{ pluginId: string, version: string, mode: string, staticFindings: object[], riskyFiles: string[], changedFiles?: string[], filePaths: string[] }} input

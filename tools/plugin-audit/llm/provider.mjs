@@ -1,20 +1,16 @@
 /**
- * Layer 2 audit provider supporting:
- * 1. Read-only Claude Code agent (`CLAUDE_CODE_OAUTH_TOKEN`) operating inside an isolated
- *    temp directory containing only stripped plugin source files. It is offered only Read, Grep
- *    and Glob, runs with `dontAsk` permissions, reads outside its working directory blocked, no
- *    hooks, MCP servers or slash commands, and an empty HOME and config directory of its own.
- * 2. Stateless HTTP LLM API (`NUMEN_AUDIT_LLM_API_KEY`, OpenAI-compatible or Anthropic).
- * Returns null when neither credential is configured so Layer 2 skips cleanly.
+ * Layer 2 audit provider: a read-only Claude Code agent (`CLAUDE_CODE_OAUTH_TOKEN`) operating
+ * inside an isolated temp directory containing only stripped plugin source files. It is offered
+ * only Read, Grep and Glob, runs with `dontAsk` permissions, reads outside its working directory
+ * blocked, no hooks, MCP servers or slash commands, and an empty HOME and config directory of its
+ * own.
  */
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
-const DEFAULT_CLAUDE_MODEL = 'claude-sonnet-5-5'
-const DEFAULT_OPENAI_URL = 'https://api.openai.com/v1/chat/completions'
-const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini'
+export const DEFAULT_CLAUDE_MODEL = 'claude-sonnet-5-5'
 const AGENT_TOOLS = ['Read', 'Grep', 'Glob']
 const DISALLOWED_AGENT_TOOLS = 'Agent,Bash,Write,Edit,WebFetch,WebSearch,NotebookEdit,mcp__*'
 const AGENT_SETTINGS = JSON.stringify({
@@ -26,20 +22,6 @@ const AGENT_SETTINGS = JSON.stringify({
   },
 })
 const AGENT_CONFIG_FILE = /(?:^|\/)(?:\.claude(?:\/|$)|CLAUDE(?:\.local)?\.md$)/i
-
-const isAnthropicEndpoint = (rawUrl) => {
-  try {
-    const parsed = new URL(rawUrl)
-    const host = parsed.hostname.toLowerCase()
-    return (
-      host === 'anthropic.com' ||
-      host.endsWith('.anthropic.com') ||
-      parsed.pathname.endsWith('/v1/messages')
-    )
-  } catch {
-    return false
-  }
-}
 
 const writeSandboxFiles = (sandboxDir, files) => {
   const rootPrefix = `${resolve(sandboxDir)}${sep}`
@@ -149,9 +131,13 @@ export function computeMaxTurns({ mode, filesTotal, changedFiles, cap = null }) 
   return cap === null ? turns : Math.min(turns, cap)
 }
 
+/** The model the agent runs, from `NUMEN_AUDIT_LLM_MODEL` or the default. */
+export const getAgentModel = (env = process.env) =>
+  env.NUMEN_AUDIT_LLM_MODEL?.trim() || DEFAULT_CLAUDE_MODEL
+
 const createClaudeAgentProvider = (env, runner) => {
   const oauthToken = env.CLAUDE_CODE_OAUTH_TOKEN.trim()
-  const model = env.NUMEN_AUDIT_LLM_MODEL?.trim() || DEFAULT_CLAUDE_MODEL
+  const model = getAgentModel(env)
   const rawMaxTurns = Number.parseInt(env.NUMEN_AUDIT_LLM_MAX_TURNS ?? '', 10)
   const maxTurnsCap = Number.isInteger(rawMaxTurns) && rawMaxTurns > 0 ? rawMaxTurns : null
 
@@ -234,77 +220,14 @@ const createClaudeAgentProvider = (env, runner) => {
   return { kind: 'agent', model, reviewFiles }
 }
 
-const createHttpLlmProvider = (env, fetcher) => {
-  const apiKey = env.NUMEN_AUDIT_LLM_API_KEY.trim()
-  const url = env.NUMEN_AUDIT_LLM_URL?.trim() || DEFAULT_OPENAI_URL
-  const model = env.NUMEN_AUDIT_LLM_MODEL?.trim() || DEFAULT_OPENAI_MODEL
-
-  const complete = async ({ system, user }) => {
-    if (isAnthropicEndpoint(url)) {
-      const response = await fetcher(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-api-key': apiKey,
-          'anthropic-version': '2023-06-01',
-        },
-        body: JSON.stringify({
-          model,
-          max_tokens: 2048,
-          system,
-          messages: [{ role: 'user', content: user }],
-        }),
-      })
-      if (!response.ok) throw new Error(`LLM request failed with HTTP ${response.status}`)
-      const body = await response.json()
-      const text = body?.content?.find((block) => block?.type === 'text')?.text
-      if (typeof text !== 'string') throw new Error('Anthropic response missing text content')
-      return text
-    }
-
-    const response = await fetcher(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model,
-        temperature: 0,
-        response_format: { type: 'json_object' },
-        messages: [
-          { role: 'system', content: system },
-          { role: 'user', content: user },
-        ],
-      }),
-    })
-    if (!response.ok) throw new Error(`LLM request failed with HTTP ${response.status}`)
-    const body = await response.json()
-    const text = body?.choices?.[0]?.message?.content
-    if (typeof text !== 'string')
-      throw new Error('OpenAI-compatible response missing message content')
-    return text
-  }
-
-  return { kind: 'http', model, complete }
-}
-
 /**
- * Creates a Layer 2 audit provider from environment variables, or returns null when unconfigured.
- * Uses the read-only Claude Code agent when CLAUDE_CODE_OAUTH_TOKEN is set; otherwise falls back
- * to HTTP API mode when NUMEN_AUDIT_LLM_API_KEY is set.
+ * Creates the Layer 2 audit agent from environment variables, or returns null when
+ * `CLAUDE_CODE_OAUTH_TOKEN` is not set.
  *
  * @param {Record<string, string | undefined>} [env]
- * @param {{ fetcher?: typeof fetch, runner?: typeof spawnSync }} [deps]
+ * @param {{ runner?: typeof spawnSync }} [deps]
  */
 export function createLlmProvider(env = process.env, deps = {}) {
   const oauthToken = env.CLAUDE_CODE_OAUTH_TOKEN?.trim()
-  if (oauthToken) {
-    return createClaudeAgentProvider(env, deps.runner ?? spawnSync)
-  }
-  const apiKey = env.NUMEN_AUDIT_LLM_API_KEY?.trim()
-  if (apiKey) {
-    return createHttpLlmProvider(env, deps.fetcher ?? fetch)
-  }
-  return null
+  return oauthToken ? createClaudeAgentProvider(env, deps.runner ?? spawnSync) : null
 }
