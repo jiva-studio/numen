@@ -186,6 +186,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      actions: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -245,3 +246,12 @@ jobs:
             fi
           done
           node tools/plugin-registry/storage.mjs purge "${purge_paths[@]}"
+
+      # The site lists the audits the registry collects, so the registry runs at once; it rebuilds
+      # the site when its content changed. A run started with the workflow token still starts a
+      # workflow_dispatch run.
+      - name: Collect the registry
+        if: always() && steps.publish.outputs.updated == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run plugin-registry.yml --repo "$GITHUB_REPOSITORY" --ref main

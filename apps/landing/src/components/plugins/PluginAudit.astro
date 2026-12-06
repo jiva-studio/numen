@@ -39,6 +39,9 @@ const getFindingUrl = (commit: string, file: string, line: number | null): strin
   return `https://github.com/${plugin.source.repo}/blob/${commit || 'main'}/${basePath}${file}${anchor}`
 }
 
+/** `text` split at its backtick code spans: the odd pieces are code. */
+const splitCode = (text: string): string[] => text.split(/`([^`]+)`/)
+
 const getFindingPlace = (file: string, line: number | null): string =>
   `${file.split('/').pop() ?? file}${line ? `:${line}` : ''}`
 ---
@@ -64,7 +67,11 @@ const getFindingPlace = (file: string, line: number | null): string =>
           {audit.model && <span> · Reviewed by {audit.modelName ?? audit.model}</span>}
           {readShare !== null && <span> · read {readShare}% of the code</span>}
         </p>
-        <p>{audit.summary}</p>
+        <p>
+          {splitCode(audit.summary).map((piece, index) =>
+            index % 2 === 1 ? <code>{piece}</code> : piece,
+          )}
+        </p>
 
         {findings.length > 0 && (
           <details class="plugin-audit__fold">
@@ -73,7 +80,11 @@ const getFindingPlace = (file: string, line: number | null): string =>
               {findings.map((finding) => (
                 <li data-severity={finding.severity}>
                   <span class="plugin-audit__severity">{SEVERITY_LABELS[finding.severity]}</span>
-                  <span>{finding.message}</span>
+                  <span>
+                    {splitCode(finding.message).map((piece, index) =>
+                      index % 2 === 1 ? <code>{piece}</code> : piece,
+                    )}
+                  </span>
                   {finding.file && (
                     <a
                       class="plugin-audit__place"
