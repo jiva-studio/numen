@@ -55,6 +55,7 @@ const getFindingPlace = (file: string, line: number | null): string =>
           <strong>{getStatusLabel(audit.status)}</strong>
           {' · '}
           <time datetime={audit.auditedAt}>{formatDate(audit.auditedAt)}</time>
+          {audit.model && <span> · Reviewed by {audit.model}</span>}
         </p>
         <p>{audit.summary}</p>
 
