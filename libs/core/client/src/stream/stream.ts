@@ -6,7 +6,6 @@ export interface StreamDeps {
   isOpen(): boolean
   /** Reports the lost connection, until the stream resumes. */
   setLost(message: string): void
-  /** How the reader waits before it takes the stream up again; the clock of `wait` where none is given. */
   wait?: ((ms: number) => Promise<void>) | undefined
   /** Releases what the reader of a stream holds when the stream ends. */
   reset?(): void
@@ -26,6 +25,7 @@ async function readStream<T>(
 /**
  * Reads a stream for as long as the window is open and resumes it after `retryDelayMs` when it ends.
  * The loss is reported through `setLost` until the stream delivers again.
+ * It waits with `deps.wait`, or with `wait` of this package where none is given.
  */
 export function createStreamReader(deps: StreamDeps) {
   const disconnected = new Set<symbol>()
