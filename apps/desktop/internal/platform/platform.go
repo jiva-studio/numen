@@ -21,6 +21,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/catalog"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/indexsource"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/localsource"
+	"github.com/jiva-studio/numen/libs/plugin/catalog/publicregistry"
 )
 
 // The windows a plugin names as the places it works in.
@@ -46,6 +47,7 @@ type Installation struct {
 	Preferences *container.PluginPreferences
 	Endpoints   *container.PluginEndpoints
 	Resources   *container.Resources
+	Registry    *publicregistry.Reader
 }
 
 // NewPluginServices builds the plugin host and shared resources of a desktop window or command.
@@ -60,6 +62,7 @@ func NewPluginServices(target string) Installation {
 	res.KeyFile = keychain.NewKeyFile(store, passphrase)
 	res.Stores.Chains = getChainStore()
 	management, supervision := container.NewPluginRoles(container.GetClock(res), target, dirs...)
+	registry := openPluginRegistry(management)
 	container.OpenPluginAccount(res, management, supervision).Follow(context.Background())
 	discoverErr := container.InitializePluginRoles(GetConfig().IndexPath, res, management, supervision, reportPluginHost)
 	execution, preferences, endpoints := container.CreatePluginHost(management, supervision)
@@ -67,8 +70,8 @@ func NewPluginServices(target string) Installation {
 	container.NewErrorLog(GetConfig(), res, "Numen could not discover its plugins")(discoverErr)
 	cacheRoot, dataRoot := getStorageRoots(runtime.GOOS, os.Getenv, os.UserCacheDir, os.UserHomeDir)
 	preferences.SetStorage(cacheRoot, dataRoot)
-	res.PluginCatalog = getCatalogConfig(target, dirs, execution.Runtime.Listing.IsPluginEnabled)
-	return Installation{Execution: execution, Preferences: preferences, Endpoints: endpoints, Resources: res}
+	res.PluginCatalog = getCatalogConfig(target, dirs, execution.Runtime.Listing.IsPluginEnabled, registry)
+	return Installation{Execution: execution, Preferences: preferences, Endpoints: endpoints, Resources: res, Registry: registry}
 }
 
 func reportPluginHost(err error) {
@@ -110,9 +113,9 @@ func getKeyStore() *keychain.Store {
 	return keychain.NewSystemStore(filepath.Dir(path))
 }
 
-func getCatalogConfig(target string, pluginDirs []string, isEnabled localsource.SettingsFunc) catalog.Config {
+func getCatalogConfig(target string, pluginDirs []string, isEnabled localsource.SettingsFunc, security catalog.SecurityFeed) catalog.Config {
 	local := localsource.New(slices.Clone(pluginDirs), isEnabled)
-	config := catalog.Config{Target: target, Sources: []catalog.Source{local, getIndexSource(pluginDirs)}, InstallDir: "", CacheDir: ""}
+	config := catalog.Config{Target: target, Sources: []catalog.Source{local, getIndexSource(pluginDirs)}, Security: security, InstallDir: "", CacheDir: ""}
 	if configDir, err := os.UserConfigDir(); err == nil {
 		config.InstallDir = filepath.Join(configDir, "numen", "plugins")
 	}

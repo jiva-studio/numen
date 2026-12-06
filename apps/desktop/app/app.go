@@ -65,6 +65,7 @@ func Run(opt *Options) error {
 	cfg.SafeMode = opt.SafeMode
 	applyWebviewEnvironment(cfg)
 	services := makeServices(os.Stderr)
+	services.ReadPluginRegistry()
 	services.Execution, services.Preferences, services.Endpoints = container.PreparePluginHost(
 		services.Execution, services.Preferences, services.Endpoints, cfg.SafeMode,
 	)

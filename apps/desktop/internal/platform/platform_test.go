@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/apps/desktop/internal/keychain"
 	"github.com/jiva-studio/numen/libs/core/kernel/adapter/settings"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/indexsource"
+	"github.com/jiva-studio/numen/libs/plugin/catalog/publicregistry"
 )
 
 func TestNewPluginServices(t *testing.T) {
@@ -208,5 +209,33 @@ func TestThePackageCacheFolderIsSharedInTheUserCacheFolder(t *testing.T) {
 	t.Setenv("LocalAppData", "")
 	if _, err := getPackageCacheDir(); err == nil || errors.Unwrap(err) == nil {
 		t.Errorf("expected wrapped error when no user cache dir environment is set, got %v", err)
+	}
+}
+
+func TestThePluginRegistryAddressComesFromTheEnvironmentWhereSet(t *testing.T) {
+	local := "http://127.0.0.1:8099/latest.json"
+	getEnv := func(name string) string {
+		if name == registryURLVariable {
+			return local
+		}
+		return ""
+	}
+	if got := getRegistryURL(getEnv); got != local {
+		t.Errorf("getRegistryURL = %q, want %q", got, local)
+	}
+	if got := getRegistryURL(func(string) string { return "" }); got != publicregistry.URL {
+		t.Errorf("getRegistryURL = %q, want the public registry", got)
+	}
+}
+
+func TestTheCatalogReadsTheSecurityOfThePublicRegistry(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	services := NewPluginServices(TargetEditor)
+	if services.Resources.PluginCatalog.Security == nil || services.Registry == nil {
+		t.Fatal("the catalog reads no security feed")
+	}
+	if services.Resources.PluginCatalog.Security.Name() != publicregistry.Name {
+		t.Errorf("the security feed is %q, want the public registry", services.Resources.PluginCatalog.Security.Name())
 	}
 }
