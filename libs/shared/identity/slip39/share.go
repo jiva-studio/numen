@@ -3,6 +3,8 @@ package slip39
 import (
 	"fmt"
 	"strings"
+
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 // Share is one decoded mnemonic of a SLIP-39 set.
@@ -120,7 +122,7 @@ func ParseShare(words []string) (Share, error) {
 	}
 	idExp := fromIndices(data[:idExpWords])
 	share := Share{
-		Identifier:        uint16(idExp >> (1 + iterationExpBits)),
+		Identifier:        checkedint.ClampUint16(idExp >> (1 + iterationExpBits)),
 		Extendable:        idExp>>iterationExpBits&1 == 1,
 		IterationExponent: uint8(idExp & (1<<iterationExpBits - 1)),
 	}

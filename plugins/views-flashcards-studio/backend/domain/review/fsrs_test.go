@@ -10,6 +10,7 @@ import (
 
 	fsrs "github.com/open-spaced-repetition/go-fsrs/v3"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
 )
 
@@ -133,7 +134,7 @@ func TestAReviewScheduleWithNoStabilityAnswersWithoutPoisoning(t *testing.T) {
 
 	corrupt := review.Schedule{
 		Last:      when.Add(-10 * 24 * time.Hour),
-		Phase:     uint8(fsrs.Review),
+		Phase:     int8(fsrs.Review),
 		Stability: 0,
 	}
 
@@ -345,7 +346,7 @@ func libraryMade() []review.Schedule {
 						Lapses:     j * 3,
 						Stability:  stability,
 						Difficulty: difficulty,
-						Phase:      uint8(phase),
+						Phase:      int8(phase),
 					})
 				}
 			}
@@ -387,8 +388,8 @@ func asCard(s review.Schedule) fsrs.Card {
 		Due:        s.Due,
 		Stability:  s.Stability,
 		Difficulty: s.Difficulty,
-		Reps:       uint64(s.Reps),
-		Lapses:     uint64(s.Lapses),
+		Reps:       checkedint.ClampUint64(s.Reps),
+		Lapses:     checkedint.ClampUint64(s.Lapses),
 		State:      fsrs.State(s.Phase),
 		LastReview: s.Last,
 	}
@@ -398,11 +399,11 @@ func asSchedule(c fsrs.Card) review.Schedule {
 	return review.Schedule{
 		Due:        c.Due,
 		Last:       c.LastReview,
-		Reps:       int(c.Reps),
-		Lapses:     int(c.Lapses),
+		Reps:       checkedint.ClampUint64ToInt(c.Reps),
+		Lapses:     checkedint.ClampUint64ToInt(c.Lapses),
 		Stability:  c.Stability,
 		Difficulty: c.Difficulty,
-		Phase:      uint8(c.State),
+		Phase:      int8(c.State),
 	}
 }
 

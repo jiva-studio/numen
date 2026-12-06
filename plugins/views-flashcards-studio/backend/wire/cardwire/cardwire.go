@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/api"
 
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/format"
@@ -45,7 +46,7 @@ func NewWireSummary(s cards.CardModelSummary) *api.CardModelSummary {
 func NewRenameResponse(r cards.RenameResult, stat *api.FileStat) *api.RenameCardModelFieldResponse {
 	out := &api.RenameCardModelFieldResponse{
 		Decks:           r.Decks,
-		Cards:           int32(r.Cards),
+		Cards:           checkedint.ClampInt32(r.Cards),
 		NotWritten:      nil,
 		Error:           api.ErrorCodeUnspecified,
 		At:              stat,
@@ -104,7 +105,7 @@ func buildSection(pos int) *int32 {
 	if pos == format.NoSection {
 		return nil
 	}
-	index := int32(pos)
+	index := checkedint.ClampInt32(pos)
 	return &index
 }
 
@@ -146,7 +147,7 @@ func buildPosition(offset int) *int32 {
 	if offset == format.NoPosition {
 		return nil
 	}
-	pos := int32(offset)
+	pos := checkedint.ClampInt32(offset)
 	return &pos
 }
 

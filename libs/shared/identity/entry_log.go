@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"slices"
 	"time"
+
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 // entryLog is the entries of a chain in order: it encodes, hashes and signs each entry and checks it against the entry before.
@@ -60,7 +62,7 @@ func (l entryLog) checkLink(i int) error {
 	if i > 0 {
 		want = l.getHash(i - 1)
 	}
-	if l[i].Seq != uint64(i) || l[i].Prev != want {
+	if l[i].Seq != checkedint.ClampUint64(i) || l[i].Prev != want {
 		return fmt.Errorf("%w: entry %d", ErrBrokenLink, i)
 	}
 	return nil

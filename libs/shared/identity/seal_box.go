@@ -11,6 +11,7 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"golang.org/x/crypto/chacha20poly1305"
 )
 
@@ -123,7 +124,7 @@ func extractHPKE(suite, salt []byte, label string, ikm []byte) ([]byte, error) {
 }
 
 func expandHPKE(suite, prk []byte, label string, info []byte, size int) ([]byte, error) {
-	labeled := binary.BigEndian.AppendUint16(nil, uint16(size))
+	labeled := binary.BigEndian.AppendUint16(nil, checkedint.ClampUint16(size))
 	labeled = append(labeled, buildHPKELabel(suite, label, info)...)
 	out, err := hkdf.Expand(sha256.New, prk, string(labeled), size)
 	if err != nil {

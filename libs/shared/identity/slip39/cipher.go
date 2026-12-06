@@ -3,19 +3,22 @@ package slip39
 import (
 	"crypto/pbkdf2"
 	"crypto/sha256"
+	"encoding/binary"
 	"fmt"
 	"slices"
+
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 func createSalt(identifier uint16, extendable bool) []byte {
 	if extendable {
 		return nil
 	}
-	return append([]byte("shamir"), byte(identifier>>8), byte(identifier))
+	return binary.BigEndian.AppendUint16([]byte("shamir"), identifier)
 }
 
 func roundFunction(round int, passphrase, salt, right []byte, exponent uint8) ([]byte, error) {
-	password := append([]byte{byte(round)}, passphrase...)
+	password := append([]byte{checkedint.ClampByte(round)}, passphrase...)
 	iterations := (baseIterations << exponent) / roundCount
 	key, err := pbkdf2.Key(sha256.New, string(password), slices.Concat(salt, right), iterations, len(right))
 	if err != nil {

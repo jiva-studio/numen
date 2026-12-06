@@ -41,7 +41,7 @@ type scheduleRecord struct {
 	Lapses     int     `json:"lapses"`
 	Stability  float64 `json:"stability"`
 	Difficulty float64 `json:"difficulty"`
-	Phase      uint8   `json:"phase"`
+	Phase      int8    `json:"phase"`
 }
 
 type schedulesRecord struct {

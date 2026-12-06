@@ -150,14 +150,14 @@ func TestFSRSLogAndScheduleInternals(t *testing.T) {
 	if len(f.GetName()) != len(FSRSName+".")+8 {
 		t.Fatalf("expected 8-hex-char hash suffix in FSRS name, got %q", f.GetName())
 	}
-	if f.IsSpaced(Schedule{Last: time.Time{}, Phase: uint8(fsrs.Review)}) {
+	if f.IsSpaced(Schedule{Last: time.Time{}, Phase: int8(fsrs.Review)}) {
 		t.Fatal("expected IsSpaced false when schedule IsNew() even if Phase == Review")
 	}
 	atNew := f.readAtAnswer(Schedule{}, now)
 	if atNew.away != 0 || atNew.last != (Schedule{}) {
 		t.Fatalf("expected away=0 and zero last schedule for new card, got %+v", atNew)
 	}
-	atZeroStab := f.readAtAnswer(Schedule{Last: now.Add(-24 * time.Hour), Phase: uint8(fsrs.Review), Stability: 0}, now)
+	atZeroStab := f.readAtAnswer(Schedule{Last: now.Add(-24 * time.Hour), Phase: int8(fsrs.Review), Stability: 0}, now)
 	if atZeroStab.last.Stability != 0.1 {
 		t.Fatalf("expected Review card with Stability<=0 floored to 0.1, got %g", atZeroStab.last.Stability)
 	}
@@ -178,7 +178,7 @@ func TestFSRSLogAndScheduleInternals(t *testing.T) {
 		},
 		now, 0.9, fsrs.Good,
 	)
-	if gotRev.Phase != uint8(fsrs.Review) {
+	if gotRev.Phase != int8(fsrs.Review) {
 		t.Fatalf("expected getNextFromReview to set Phase=Review, got %d", gotRev.Phase)
 	}
 	if clampDifficulty(10.5) != 10 || clampDifficulty(0.5) != 1 {

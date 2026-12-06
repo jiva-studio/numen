@@ -4,7 +4,7 @@ import "time"
 
 // Rating is how well a card was recalled, one of four values. The user selects
 // the rating; the scheduler requires it to space reviews.
-type Rating uint8
+type Rating int8
 
 const (
 	// Again is a card that was not recalled at all.

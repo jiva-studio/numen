@@ -24,7 +24,7 @@ type line struct {
 	Card     string `json:"card,omitempty"`
 	Template string `json:"template,omitempty"`
 	At       string `json:"at"`
-	Rating   uint8  `json:"rating,omitempty"`
+	Rating   int8   `json:"rating,omitempty"`
 	Ms       int64  `json:"ms,omitempty"`
 	Undo     string `json:"undo,omitempty"`
 }
@@ -43,7 +43,7 @@ func (Codec) WriteAnswer(a review.Answer) ([]byte, error) {
 		l.Undo = a.Undoes
 	} else {
 		l.Card, l.Template = a.ReviewCard.Card, a.ReviewCard.Template
-		l.Rating = uint8(a.Rating)
+		l.Rating = int8(a.Rating)
 		l.Ms = a.Took.Milliseconds()
 	}
 	raw, err := json.Marshal(l)
