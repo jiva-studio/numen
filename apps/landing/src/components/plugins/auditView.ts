@@ -66,7 +66,6 @@ const escapeHtml = (text: string): string =>
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;')
 
-/** `text` as HTML, its backtick spans as code. */
 const renderText = (text: string): string =>
   text
     .split(/`([^`]+)`/)
