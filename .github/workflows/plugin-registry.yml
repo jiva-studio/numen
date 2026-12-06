@@ -55,7 +55,7 @@ jobs:
         with:
           packages: "@bufbuild/protobuf @lucide/vue typescript"
 
-      - name: Read the published registry and the quality files
+      - name: Read the published registry
         env:
           BUNNY_STORAGE_ENDPOINT: ${{ vars.BUNNY_STORAGE_ENDPOINT }}
           BUNNY_STORAGE_ZONE: ${{ vars.BUNNY_STORAGE_ZONE }}
@@ -63,18 +63,17 @@ jobs:
         run: |
           set -euo pipefail
           node tools/plugin-registry/storage.mjs get plugins/registry/latest.json "$RUNNER_TEMP/previous.json"
-          node tools/plugin-registry/storage.mjs get plugins/registry/mutation.json "$RUNNER_TEMP/quality/mutation.json"
-          node tools/plugin-registry/storage.mjs get plugins/registry/coverage.json "$RUNNER_TEMP/quality/coverage.json"
 
       - id: collect
         name: Collect the registry
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          BUNNY_SERVED_FROM: ${{ vars.BUNNY_SERVED_FROM }}
         run: >-
           node tools/plugin-registry/collect.mjs
           --out "$RUNNER_TEMP/registry"
           --previous "$RUNNER_TEMP/previous.json"
-          --quality "$RUNNER_TEMP/quality"
+          --quality "$BUNNY_SERVED_FROM/plugins"
 
       - name: Publish the registry
         if: steps.collect.outputs.changed == 'true'

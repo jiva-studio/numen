@@ -19,8 +19,11 @@ const TARGET_PREFIX = 'plugins-'
 const KIND_SUFFIXES = ['', '-go', '-ts']
 const QUALITY_KINDS = ['mutation', 'coverage']
 
+/** The path of a plugin's quality file, under `plugins/` of the downloads zone. */
+export const getPluginQualityFile = (pluginId) => `catalog/${pluginId}/quality.json`
+
 /** The storage path of a plugin's quality file, under the downloads zone. */
-export const getPluginQualityPath = (pluginId) => `plugins/catalog/${pluginId}/quality.json`
+export const getPluginQualityPath = (pluginId) => `plugins/${getPluginQualityFile(pluginId)}`
 
 /** Whether a target is a plugin folder. */
 export const isPluginTarget = (name) => name.startsWith(TARGET_PREFIX)

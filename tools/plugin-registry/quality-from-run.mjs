@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Writes the quality folder the collector reads (`--quality`) and per-plugin quality files
- * (`<out>/catalog/<plugin-id>/quality.json`) from the artifacts of workflow runs:
+ * Writes the quality folder the collector reads (`--quality`), one
+ * `<out>/catalog/<plugin-id>/quality.json` per measured plugin, from the artifacts of workflow runs:
  *
  *   gh run download <mutation run> --pattern 'mutation-*' --dir <reports>
  *   gh run download <coverage run> --name plugin-quality-coverage --dir <coverage>
@@ -10,13 +10,14 @@
  * `--mutation` is a folder of shard reports, at any depth; `--coverage` is the folder or the file
  * `coverage.json` that `tools/ci-coverage/collect.mjs --quality` writes.
  */
-import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { listMutationScores } from '../ci-mutation/quality.mjs'
 import { getTargets } from '../ci-mutation/targets.mjs'
 import {
   formatQualityFile,
+  getPluginQualityFile,
   groupEntriesByPlugin,
   mergePluginQualityFile,
   mergeQualityFile,
@@ -26,8 +27,7 @@ import { PLUGINS_DIR, readPluginIdsByFolder } from '../shared/manifests.mjs'
 const readOption = (args, name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null)
 
 /**
- * Writes aggregated `mutation.json` / `coverage.json` into `out` and per-plugin quality files into
- * `<out>/catalog/<plugin-id>/quality.json`.
+ * Writes the quality file of each measured plugin to `<out>/catalog/<plugin-id>/quality.json`.
  *
  * @param {object} options
  * @param {string} options.out
@@ -54,7 +54,6 @@ export const writeQualityFromRun = ({
     const resolvedTargets = targets ?? getTargets()
     const entries = listMutationScores(resolvedTargets, mutationDir, measuredAt)
     const file = mergeQualityFile(null, entries, measuredAt)
-    writeFileSync(join(out, 'mutation.json'), formatQualityFile(file))
     byKind.mutation = file
     mutationCount = entries.length
   }
@@ -64,7 +63,6 @@ export const writeQualityFromRun = ({
       ? join(coveragePath, 'coverage.json')
       : coveragePath
     if (!existsSync(coverageFile)) throw new Error(`${coverageFile} does not exist`)
-    copyFileSync(coverageFile, join(out, 'coverage.json'))
     byKind.coverage = JSON.parse(readFileSync(coverageFile, 'utf8'))
   }
 
@@ -83,9 +81,9 @@ export const writeQualityFromRun = ({
 
   const pluginIds = [...pluginDocs.keys()].sort((a, b) => a.localeCompare(b))
   for (const pluginId of pluginIds) {
-    const pluginDir = join(out, 'catalog', pluginId)
-    mkdirSync(pluginDir, { recursive: true })
-    writeFileSync(join(pluginDir, 'quality.json'), formatQualityFile(pluginDocs.get(pluginId)))
+    const file = join(out, getPluginQualityFile(pluginId))
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, formatQualityFile(pluginDocs.get(pluginId)))
   }
 
   return { mutationCount, coverageFile, pluginIds }

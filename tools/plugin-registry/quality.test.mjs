@@ -1,13 +1,13 @@
 /**
- * Tests for reading quality URLs, storage merging into per-plugin and aggregated paths, and
+ * Tests for reading plugin quality files, storage merging into per-plugin and aggregated paths, and
  * quality-from-run generation.
  */
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { readQualityFiles } from './quality.mjs'
+import { createQualityReader } from './quality.mjs'
 import { writeQualityFromRun } from './quality-from-run.mjs'
 import { mergeQualityObjects } from './storage.mjs'
 
@@ -27,30 +27,40 @@ const createJsonResponse = (status, body = null) => ({
   arrayBuffer: async () => Buffer.from(body === null ? '' : JSON.stringify(body)),
 })
 
-test('readQualityFiles reads only plugins/registry and does not read plugins/quality', async () => {
+test('the quality reader reads the quality file of a plugin at a URL, and 404 as not measured', async () => {
   const requested = []
-  const responses = {
-    'https://dl.numen.md/plugins/registry/mutation.json': createJsonResponse(200, {
+  const document = {
+    pluginId: 'md.numen.notes',
+    measuredAt: '2026-12-06T01:00:00Z',
+    mutation: {
       measuredAt: '2026-12-06T01:00:00Z',
       targets: [{ target: 'plugins-notes', mutationScore: 88, measuredAt: '2026-12-06T01:00:00Z' }],
-    }),
-    'https://dl.numen.md/plugins/quality/coverage.json': createJsonResponse(200, {
-      measuredAt: '2026-12-06T04:00:00Z',
-      targets: [{ target: 'plugins-notes', coverage: 79, measuredAt: '2026-12-06T04:00:00Z' }],
-    }),
+    },
   }
   const fetcher = async (url) => {
     requested.push(url)
-    return responses[url] ?? createJsonResponse(404)
+    return url === 'https://dl.numen.md/plugins/catalog/md.numen.notes/quality.json'
+      ? createJsonResponse(200, document)
+      : createJsonResponse(404)
   }
 
-  const files = await readQualityFiles('https://dl.numen.md/plugins/registry/', fetcher)
-  assert.equal(files.mutation.get('plugins-notes').mutationScore, 88)
-  assert.equal(files.coverage.size, 0)
+  const readQuality = createQualityReader('https://dl.numen.md/plugins/', fetcher)
+  assert.deepEqual(await readQuality('md.numen.notes'), document)
+  assert.equal(await readQuality('md.numen.todos'), null)
   assert.deepEqual(requested, [
-    'https://dl.numen.md/plugins/registry/mutation.json',
-    'https://dl.numen.md/plugins/registry/coverage.json',
+    'https://dl.numen.md/plugins/catalog/md.numen.notes/quality.json',
+    'https://dl.numen.md/plugins/catalog/md.numen.todos/quality.json',
   ])
+})
+
+test('the quality reader fails on a URL answered with an error', async () => {
+  const readQuality = createQualityReader('https://dl.numen.md/plugins', async () =>
+    createJsonResponse(500),
+  )
+  await assert.rejects(
+    readQuality('md.numen.notes'),
+    /catalog\/md\.numen\.notes\/quality\.json was answered with 500/,
+  )
 })
 
 test('mergeQualityObjects writes aggregated index and per-plugin quality files', async () => {
@@ -154,7 +164,7 @@ test('mergeQualityObjects writes aggregated index and per-plugin quality files',
   })
 })
 
-test('writeQualityFromRun writes aggregated files and per-plugin catalog quality files', async () => {
+test('writeQualityFromRun writes only the quality file of each measured plugin', async () => {
   await withTempDir(async (dir) => {
     const pluginsDir = join(dir, 'plugins')
     const reportsDir = join(dir, 'reports')
@@ -206,6 +216,7 @@ test('writeQualityFromRun writes aggregated files and per-plugin catalog quality
 
     assert.equal(result.mutationCount, 1)
     assert.deepEqual(result.pluginIds, ['md.numen.todos'])
+    assert.deepEqual(readdirSync(outDir), ['catalog'])
 
     const perPlugin = JSON.parse(
       readFileSync(join(outDir, 'catalog', 'md.numen.todos', 'quality.json'), 'utf8'),

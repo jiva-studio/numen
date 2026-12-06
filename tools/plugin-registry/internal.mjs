@@ -199,7 +199,8 @@ export const verifyInternalRelease = async ({
  * @param {(url: string) => Promise<number | null>} context.getSize - the size of a file at a URL
  * @param {(path: string) => Promise<Map<string, { login: string, avatarUrl: string | null }>>} context.getCommitAccounts
  *   - the GitHub accounts of the commits that touched a path, by commit hash
- * @param {{ mutation: Map<string, object>, coverage: Map<string, object> }} context.quality
+ * @param {(pluginId: string) => Promise<object | null>} context.readQuality - the quality file of a
+ *   plugin
  * @param {ReturnType<typeof import('./source.mjs').createSourceReaders>} context.readers - the
  *   license and vulnerability readers
  * @returns {Promise<object>} the registry entry
@@ -220,7 +221,7 @@ export const collectInternal = async (folder, context) => {
   const permissionsAdded = listAddedPermissions(fields, previous)
   const downloads = await describeDownloads(json.dependencies, context.knownSizes, context.getSize)
   const tests = countTests(dir)
-  const quality = getInternalQuality(folder, context.quality, tests)
+  const quality = getInternalQuality(folder, await context.readQuality(fields.id), tests)
   const source = await inspectSource({
     dir,
     lockRoot: context.root,

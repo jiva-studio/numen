@@ -167,20 +167,27 @@ test('a registry collected again from the same tree has the same content hash', 
   })
 })
 
-test('the quality of an internal plugin is read from the quality folder', async () => {
+test('the quality of an internal plugin is read from its own quality file', async () => {
   await withRepository(async (root) => {
     const quality = join(root, 'quality')
-    mkdirSync(quality)
+    mkdirSync(join(quality, 'catalog', 'org.example.notes'), { recursive: true })
     writeFileSync(
-      join(quality, 'mutation.json'),
+      join(quality, 'catalog', 'org.example.notes', 'quality.json'),
       JSON.stringify({
-        targets: [{ target: 'plugins-notes', mutationScore: 81.5, measuredAt: '2026-11-25T00:00:00Z' }],
-      }),
-    )
-    writeFileSync(
-      join(quality, 'coverage.json'),
-      JSON.stringify({
-        targets: [{ target: 'plugins-notes', coverage: 72.3, measuredAt: '2026-11-26T00:00:00Z' }],
+        pluginId: 'org.example.notes',
+        measuredAt: '2026-11-26T00:00:00Z',
+        mutation: {
+          measuredAt: '2026-11-25T00:00:00Z',
+          targets: [
+            { target: 'plugins-notes', mutationScore: 81.5, measuredAt: '2026-11-25T00:00:00Z' },
+          ],
+        },
+        coverage: {
+          measuredAt: '2026-11-26T00:00:00Z',
+          targets: [
+            { target: 'plugins-notes', coverage: 72.3, measuredAt: '2026-11-26T00:00:00Z' },
+          ],
+        },
       }),
     )
     const [plugin] = (await collectOffline(root, { quality })).plugins
@@ -923,4 +930,22 @@ test('the GitHub accounts of the commits of a path are read page by page', async
   assert.equal(accounts.has('a0'), false)
   assert.deepEqual(accounts.get('b0'), { login: 'bea', avatarUrl: null })
   assert.deepEqual(requests, [commitsUrl(1), commitsUrl(2)])
+})
+
+test('the quality of an internal plugin is not read from the aggregated quality files', async () => {
+  await withRepository(async (root) => {
+    const quality = join(root, 'quality')
+    mkdirSync(quality)
+    writeFileSync(
+      join(quality, 'mutation.json'),
+      JSON.stringify({
+        targets: [
+          { target: 'plugins-notes', mutationScore: 81.5, measuredAt: '2026-11-25T00:00:00Z' },
+        ],
+      }),
+    )
+    const [plugin] = (await collectOffline(root, { quality })).plugins
+
+    assert.equal(plugin.quality, null)
+  })
 })

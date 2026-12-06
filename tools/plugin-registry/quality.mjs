@@ -1,59 +1,63 @@
 /**
  * The quality of a plugin as the registry shows it. A plugin of this repository takes the numbers
- * of the nightly mutation and coverage workflows (`tools/shared/plugin-quality.mjs`) and the tests
- * counted in its folder; a plugin of another repository takes the `quality.json` its author
- * publishes.
+ * of the nightly mutation and coverage workflows from its own quality file
+ * (`tools/shared/plugin-quality.mjs`) and the tests counted in its folder; a plugin of another
+ * repository takes the `quality.json` its author publishes.
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { listPluginTargets } from '../shared/plugin-quality.mjs'
+import { getPluginQualityFile, listPluginTargets } from '../shared/plugin-quality.mjs'
 
-const KINDS = ['mutation', 'coverage']
-
-const readFromFolder = (dir, kind) => {
-  const file = join(dir, `${kind}.json`)
+const readFromFolder = (dir, pluginId) => {
+  const file = join(dir, getPluginQualityFile(pluginId))
   return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null
 }
 
-const readFromUrl = async (base, kind, fetcher) => {
-  const response = await fetcher(`${base.replace(/\/+$/, '')}/${kind}.json`)
+const readFromUrl = async (base, pluginId, fetcher) => {
+  const path = getPluginQualityFile(pluginId)
+  const response = await fetcher(`${base.replace(/\/+$/, '')}/${path}`)
   if (response.status === 404) return null
-  if (!response.ok) throw new Error(`${kind}.json was answered with ${response.status}`)
+  if (!response.ok) throw new Error(`${path} was answered with ${response.status}`)
   return response.json()
 }
 
 /**
- * The quality files at `source`, a folder or an https URL holding `mutation.json` and
- * `coverage.json`, as maps by target. A missing file is an empty map; no source is two empty maps.
+ * The reader of each plugin's quality file at `source`, a folder or an https URL holding
+ * `catalog/<plugin-id>/quality.json` as the downloads zone holds it under `plugins/`. A missing
+ * file, and every file without a source, is null.
  *
  * @param {string | null} source
  * @param {typeof fetch} fetcher
- * @returns {Promise<{ mutation: Map<string, object>, coverage: Map<string, object> }>}
+ * @returns {(pluginId: string) => Promise<object | null>}
  */
-export const readQualityFiles = async (source, fetcher = fetch) => {
-  const files = {}
-  for (const kind of KINDS) {
-    let file = null
-    if (source?.startsWith('https://')) file = await readFromUrl(source, kind, fetcher)
-    else if (source) file = readFromFolder(source, kind)
-    files[kind] = new Map((file?.targets ?? []).map((one) => [one.target, one]))
+export const createQualityReader =
+  (source, fetcher = fetch) =>
+  async (pluginId) => {
+    if (source?.startsWith('https://')) return readFromUrl(source, pluginId, fetcher)
+    if (source) return readFromFolder(source, pluginId)
+    return null
   }
-  return files
-}
 
 const getLatest = (...dates) => dates.filter(Boolean).sort().at(-1) ?? null
 
 const hasTests = (tests) => tests.go + tests.typescript + tests.stories > 0
 
+const mapByTarget = (file) => new Map((file?.targets ?? []).map((one) => [one.target, one]))
+
 /**
- * The quality of the plugin folder `folder`: one entry per measured target and the counts of its
- * tests; null when nothing was measured and it holds no tests.
+ * The quality of the plugin folder `folder`: one entry per target its quality file measured and
+ * the counts of its tests; null when nothing was measured and it holds no tests.
  *
  * @param {string} folder
- * @param {{ mutation: Map<string, object>, coverage: Map<string, object> }} files
+ * @param {{ mutation?: { targets?: object[] }, coverage?: { targets?: object[] } } | null} document
+ *   - the plugin's quality file
  * @param {{ go: number, typescript: number, stories: number }} tests
  */
-export const getInternalQuality = (folder, files, tests) => {
+export const getInternalQuality = (folder, document, tests) => {
+  const files = {
+    mutation: mapByTarget(document?.mutation),
+    coverage: mapByTarget(document?.coverage),
+  }
   const entries = listPluginTargets(folder).flatMap(({ target, kind }) => {
     const mutation = files.mutation.get(target)
     const coverage = files.coverage.get(target)
