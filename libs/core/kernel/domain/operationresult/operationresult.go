@@ -35,7 +35,7 @@ func GetRerankRecipeHash(r RerankRecipe) string {
 		layout.addText(key)
 		layout.addText(r.Options[key])
 	}
-	layout.addNumber(uint64(r.MaxRerankedBytes))
+	layout.addSize(r.MaxRerankedBytes)
 	return layout.getHash()
 }
 
@@ -57,6 +57,14 @@ type hashLayout struct {
 
 func (l *hashLayout) addNumber(value uint64) {
 	l.bytes = binary.BigEndian.AppendUint64(l.bytes, value)
+}
+
+func (l *hashLayout) addSize(size int) {
+	if size < 0 {
+		l.addNumber(0)
+		return
+	}
+	l.addNumber(uint64(size))
 }
 
 func (l *hashLayout) addText(text string) {

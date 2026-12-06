@@ -15,6 +15,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchcancel"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -88,7 +89,7 @@ func (h *Handler) SearchNames(
 			TabKind: tabKinds[m.Path],
 		}
 		if m.Heading != "" {
-			titled.Heading = &v1.Heading{Text: m.Heading, Line: int32(m.Line)}
+			titled.Heading = &v1.Heading{Text: m.Heading, Line: checkedint.ClampInt32(m.Line)}
 		}
 		out.Matches = append(out.Matches, titled)
 	}
@@ -133,8 +134,8 @@ func (h *Handler) SearchText(
 			Text:        snippet.Text,
 			MatchRanges: convertUnitRangesToWire(snippet.Ranges),
 			PlaceLabel:  p.PlaceLabel,
-			ByteRange:   &v1.Range{Start: int32(p.Start), End: int32(p.Start + p.Length)},
-			MatchLine:   int32(p.MatchLine),
+			ByteRange:   &v1.Range{Start: checkedint.ClampInt32(p.Start), End: checkedint.ClampInt32(p.Start + p.Length)},
+			MatchLine:   checkedint.ClampInt32(p.MatchLine),
 			Selector:    string(p.Selector),
 		}
 		// A source that is not a note is absent, and a window offering to open notes offers none for it.
@@ -212,7 +213,7 @@ func ConvertSearchModeFromWire(mode v1.SearchMode) (search.Mode, bool) {
 func convertUnitRangesToWire(pos []domain.UnitRange) []*v1.Range {
 	out := make([]*v1.Range, 0, len(pos))
 	for _, span := range pos {
-		out = append(out, &v1.Range{Start: int32(span.Start), End: int32(span.End)})
+		out = append(out, &v1.Range{Start: checkedint.ClampInt32(span.Start), End: checkedint.ClampInt32(span.End)})
 	}
 	return out
 }

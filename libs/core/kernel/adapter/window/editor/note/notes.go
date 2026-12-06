@@ -17,6 +17,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/watchstream"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/note/query"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	"github.com/jiva-studio/numen/libs/shared/note/edit"
 )
@@ -324,8 +325,8 @@ func (h *Outline) ListHeadings(
 		for _, h := range entry.Headings {
 			one.Headings = append(one.Headings, &v1.Heading{
 				Text:  h.Text,
-				Line:  int32(h.Line),
-				Level: int32(h.Level),
+				Line:  checkedint.ClampInt32(h.Line),
+				Level: checkedint.ClampInt32(h.Level),
 			})
 		}
 		out.Headings = append(out.Headings, one)
@@ -360,7 +361,7 @@ func (h *Handler) WatchEdits(
 				if err := send(&v1.WatchEditsResponse{
 					Change:  response.Change,
 					Path:    response.Path,
-					Range:   &v1.Range{Start: int32(response.From), End: int32(response.To)},
+					Range:   &v1.Range{Start: checkedint.ClampInt32(response.From), End: checkedint.ClampInt32(response.To)},
 					Text:    response.Text,
 					IsFinal: response.IsDone,
 				}); err != nil {

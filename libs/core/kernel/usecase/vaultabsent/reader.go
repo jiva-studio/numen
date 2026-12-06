@@ -129,7 +129,7 @@ func (r reader) getReadError(ctx context.Context, path string, readErr error) er
 
 func getStat(entry vault.AbsentFile) domain.FileStat {
 	kind := domain.KindFile
-	if strings.EqualFold(pathpkg.Ext(entry.Path), ".md") {
+	if domain.IsNoteFile(entry.Path) {
 		kind = domain.KindNote
 	}
 	return domain.FileStat{Path: entry.Path, Kind: kind, Size: entry.Size, ModTime: entry.Mtime, IsAbsent: true}

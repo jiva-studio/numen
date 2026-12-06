@@ -140,12 +140,7 @@ func (w world) vectorize(t *testing.T, filePath string, direction func(record ch
 }
 
 func precise(v []float32) []byte {
-	q := vector.QuantizeBytes(vector.Normalize(slices.Clone(v)))
-	out := make([]byte, len(q))
-	for i, x := range q {
-		out[i] = byte(x)
-	}
-	return out
+	return vector.Pack(vector.QuantizeBytes(vector.Normalize(slices.Clone(v))))
 }
 
 func getModel() searchsource.Description {

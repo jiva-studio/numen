@@ -20,6 +20,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/port/noteport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 func newRefresh(t *testing.T, notes map[string]string) (indexing.Refresh, *scanIndex, domain.Vault) {
@@ -379,7 +380,7 @@ type savesCounted struct {
 }
 
 func (c *savesCounted) Save(ctx context.Context, vaultID domain.VaultID, notes []domain.NoteChunks) error {
-	c.saved.Add(int32(len(notes)))
+	c.saved.Add(checkedint.ClampInt32(len(notes)))
 	return c.NoteRepository.Save(ctx, vaultID, notes)
 }
 

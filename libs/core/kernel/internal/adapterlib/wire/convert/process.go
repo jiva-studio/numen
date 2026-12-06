@@ -6,6 +6,7 @@ import (
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 // DescribePluginProcesses returns the plugins that run as the schema sends them. A zero time is sent
@@ -18,7 +19,7 @@ func DescribePluginProcesses(statuses []plugin.ProcessStatus) []*v1.PluginProces
 			PluginName:         status.PluginName,
 			StartTimeUnixMs:    describeUnixMilli(status.StartTime),
 			LastUseTimeUnixMs:  describeUnixMilli(status.LastUseTime),
-			LeaseCount:         int32(status.LeaseCount),
+			LeaseCount:         checkedint.ClampInt32(status.LeaseCount),
 			IsInProcess:        status.IsInProcess,
 			IdleStopTimeUnixMs: describeUnixMilli(status.IdleStopTime),
 			Health:             describeHealthSeverity(status.Health),

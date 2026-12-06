@@ -6,19 +6,23 @@ import (
 	"encoding/binary"
 	"slices"
 	"testing"
+
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 func windowsRecord(efficiencyClass byte, mask uint64, maskSize int) []byte {
 	size := 32 + maskSize
 	record := make([]byte, size)
 	binary.LittleEndian.PutUint32(record[0:], 0)
-	binary.LittleEndian.PutUint32(record[4:], uint32(size))
+	binary.LittleEndian.PutUint32(record[4:], checkedint.ClampUint32(size))
 	record[8+1] = efficiencyClass
 	binary.LittleEndian.PutUint16(record[8+22:], 1)
 	if maskSize == 8 {
 		binary.LittleEndian.PutUint64(record[8+24:], mask)
 	} else {
-		binary.LittleEndian.PutUint32(record[8+24:], uint32(mask))
+		var wide [8]byte
+		binary.LittleEndian.PutUint64(wide[:], mask)
+		copy(record[8+24:], wide[:4])
 	}
 	return record
 }

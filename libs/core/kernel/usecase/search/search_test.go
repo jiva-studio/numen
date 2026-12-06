@@ -124,12 +124,7 @@ func (c corpus) vectorize(t *testing.T, v domain.Vault, direction []float32) {
 }
 
 func precise(v []float32) []byte {
-	q := vector.QuantizeBytes(vector.Normalize(slices.Clone(v)))
-	out := make([]byte, len(q))
-	for i, x := range q {
-		out[i] = byte(x)
-	}
-	return out
+	return vector.Pack(vector.QuantizeBytes(vector.Normalize(slices.Clone(v))))
 }
 
 func (c corpus) participants(model sourcefake.Embedder) []search.Participant {

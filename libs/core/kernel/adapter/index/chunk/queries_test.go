@@ -59,12 +59,7 @@ func seedVector(seed byte) []float32 {
 }
 
 func seedBytes(seed byte) []byte {
-	q := vector.QuantizeBytes(vector.Normalize(seedVector(seed)))
-	out := make([]byte, len(q))
-	for i, x := range q {
-		out[i] = byte(x)
-	}
-	return out
+	return vector.Pack(vector.QuantizeBytes(vector.Normalize(seedVector(seed))))
 }
 
 func openIndex(t *testing.T) *index.DB {
