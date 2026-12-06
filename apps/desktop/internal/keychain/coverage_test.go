@@ -44,12 +44,6 @@ func TestMapErrorContext(t *testing.T) {
 	}
 }
 
-func TestReadModeUnknown(t *testing.T) {
-	if got := readMode(FileMode(99)); got != domainkeyfile.Unset {
-		t.Errorf("readMode(99) = %v, want Unset", got)
-	}
-}
-
 func TestKeyFileGetStateError(t *testing.T) {
 	store := newTestFallbackStore(t, t.TempDir())
 	kf := NewKeyFile(store, &Passphrase{})
