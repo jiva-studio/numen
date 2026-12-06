@@ -731,7 +731,11 @@ describe('windowConfig and windowPalette', () => {
       rest: rest as never,
       appearance: {
         preview: {
-          keyboard: { showThemePreview: vi.fn(), showModePreview: vi.fn(), showSizePreview: vi.fn() },
+          keyboard: {
+            showThemePreview: vi.fn(),
+            showModePreview: vi.fn(),
+            showSizePreview: vi.fn(),
+          },
           restore: vi.fn(),
         },
         reload: vi.fn(async () => undefined),

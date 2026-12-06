@@ -50,9 +50,7 @@ export function createWindow(transport: Transport, deps: WindowDeps = {}) {
     noticeQueue.show(WINDOW_SOURCE, text, 'error'),
   )
   const backgroundTasks = useWindowTasks(createTaskApi(clients.windowService), noticeQueue)
-  const { getSlotLayout } = useSlotLayouts(
-    createSlotLayoutSource(clients.settingsService),
-  )
+  const { getSlotLayout } = useSlotLayouts(createSlotLayoutSource(clients.settingsService))
   const { host, styles, mountView, titleBarView } = createShellHost({
     openExternal: (href) => openExternalUrl(href, frameRuntime),
     relations: createWindowRelations(clients.notes),
