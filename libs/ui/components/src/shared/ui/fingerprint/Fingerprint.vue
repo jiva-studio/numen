@@ -30,7 +30,7 @@ const tip = useTooltip()
       <span>{{ short.first }}</span>
       <template v-if="short.last">
         <span class="fingerprint__gap"> … </span>
-        <span class="sr-only"> {{ short.middle }} </span>
+        <span class="sr-only fingerprint__rest"> {{ short.middle }} </span>
         <span>{{ short.last }}</span>
       </template>
     </span>
@@ -71,6 +71,10 @@ const tip = useTooltip()
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.fingerprint__rest {
+  white-space: pre;
 }
 
 .fingerprint__gap {
