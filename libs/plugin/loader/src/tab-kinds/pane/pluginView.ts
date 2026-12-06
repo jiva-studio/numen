@@ -16,7 +16,7 @@ import {
 } from 'vue'
 import type { PluginContext } from '@numen/plugin-sdk'
 import type { PluginStyles } from '../../styles'
-import { adoptHostStyles, parseStatePath, PANE_HOST_STYLE, PANE_LAYOUT_STYLE } from './paneHost'
+import { adoptHostStyles, parseStatePath, PANE_LAYOUT_STYLE } from './paneHost'
 
 type AsyncComponentRegistration = {
   type: 'async'
@@ -143,7 +143,7 @@ export function renderPaneContent(deps: PaneContentDeps) {
   const path = parseStatePath(deps.state)
   const child = h(deps.component, {
     ...restState,
-    ...(path ? { path, filePath: path, file: path } : {}),
+    ...(path ? { path } : {}),
     state: deps.state,
     ...(deps.context ? { context: deps.context } : {}),
   })
@@ -155,8 +155,7 @@ export function renderPaneContent(deps: PaneContentDeps) {
   const inner = h(
     'div',
     {
-      class: `${deps.containerClass} h-full w-full min-h-0 min-w-0 flex flex-col flex-1`,
-      style: PANE_HOST_STYLE,
+      class: deps.containerClass,
     },
     [child],
   )
@@ -176,10 +175,9 @@ export function renderWrapper(opts: {
   return h(
     'div',
     {
-      class: `${opts.wrapperClass} h-full w-full min-h-0 min-w-0 flex flex-col flex-1`,
+      class: opts.wrapperClass,
       'data-plugin-id': opts.pluginId,
       ref: opts.hostEl,
-      style: PANE_HOST_STYLE,
     },
     [opts.content],
   )

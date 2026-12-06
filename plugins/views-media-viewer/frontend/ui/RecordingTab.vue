@@ -18,14 +18,13 @@ import { WORDS as words } from '../words'
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
   readonly path?: string
-  readonly file?: string
   readonly state?: Partial<ReaderTabState>
   readonly recordings: Recordings
   readonly how?: TranscriptOptions
 }>()
 
 /* --------------------------------- State ---------------------------------- */
-const targetPath = props.path || props.file || props.state?.path || ''
+const targetPath = props.path || props.state?.path || ''
 
 const tab = useTranscript(props.recordings, targetPath, props.how)
 const { source, progress } = tab.playback

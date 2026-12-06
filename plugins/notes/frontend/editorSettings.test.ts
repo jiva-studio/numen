@@ -40,7 +40,7 @@ const hasNumbers = (view: EditorView) => view.dom.querySelector('.cm-lineNumbers
 
 const openTab = async (context: PluginContext) => {
   wrapper = mount(getNoteTab(context), {
-    props: { modelValue: 'hello', filePath: 'test.md' },
+    props: { modelValue: 'hello', path: 'test.md' },
     attachTo: document.body,
   })
   await flushPromises()
