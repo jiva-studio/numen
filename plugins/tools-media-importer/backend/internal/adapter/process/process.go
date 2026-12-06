@@ -10,13 +10,27 @@ import (
 	"os/exec"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 )
 
 const stopGrace = 5 * time.Second
 
+// Timer runs a function once a duration has passed. The returned stop prevents the run and reports whether it
+// did.
+type Timer interface {
+	Schedule(d time.Duration, fn func()) func() bool
+}
+
 // Runner finds and runs external programs on the machine.
-type Runner struct{}
+type Runner struct {
+	timer Timer
+}
+
+// NewRunner returns a runner that escalates the stop of a canceled command through timer.
+func NewRunner(timer Timer) Runner {
+	return Runner{timer: timer}
+}
 
 // LookPath returns the program the host provisioned for file when it is on this machine, and otherwise searches
 // for an executable named file in the directories named by the PATH environment variable.
@@ -46,7 +60,7 @@ func (Runner) Environ() []string {
 }
 
 // Run executes command with arguments and env, streaming stdout to into when non-nil.
-func (Runner) Run(
+func (r Runner) Run(
 	ctx context.Context, command, env []string, into io.Writer, arguments ...string,
 ) (stdout []byte, combined string, err error) {
 	running := exec.CommandContext(ctx, command[0],
@@ -55,7 +69,11 @@ func (Runner) Run(
 	if env == nil {
 		running.Env = hostcall.GetChildEnvironment()
 	}
-	setProcessGroup(ctx, running)
+	timer := r.timer
+	if timer == nil {
+		timer = clock.System{}
+	}
+	setProcessGroup(ctx, running, timer, r.ReportError)
 	var out, response bytes.Buffer
 	running.Stdout, running.Stderr = &out, &response
 	if into != nil {

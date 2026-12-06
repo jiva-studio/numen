@@ -23,11 +23,11 @@ type diskStore[V any] struct {
 	handleError func(error)
 }
 
-func (s *diskStore[V]) isActive(isAsync bool) bool {
+func (s *diskStore[V]) isActive(isBackground bool) bool {
 	if s.name == "" {
 		return false
 	}
-	return isAsync || s.isEnabled || s.dir != ""
+	return isBackground || s.isEnabled || s.dir != ""
 }
 
 func (s *diskStore[V]) getPath() (string, error) {

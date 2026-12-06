@@ -1,6 +1,7 @@
 package service
 
 import (
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/cache"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
@@ -15,7 +16,7 @@ func Mount(s *server.Server) error {
 	if endpoint, err := hostcall.ReadEnv(); err == nil {
 		host = tools.NewClient(endpoint)
 	}
-	built, err := newAgent(parts{tools: host, isAsync: true})
+	built, err := newAgent(parts{tools: host, runInBackground: cache.Spawn})
 	if err != nil {
 		return err
 	}
