@@ -175,6 +175,7 @@ export async function auditPlugin({
     findings: merged.findings,
     signals: staticResult.signals,
     permissions: plugin.permissions,
+    ...(merged.coverage ? { coverage: merged.coverage, maxTurns: merged.maxTurns } : {}),
   }
 
   return { skipped: false, decision, record }

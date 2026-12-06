@@ -111,20 +111,26 @@ export async function runLlm({
       changedFiles,
       filePaths: strippedFiles.map((file) => file.path),
     })
-    const raw = await provider.reviewFiles({
+    const review = await provider.reviewFiles({
       system: promptConfig.systemPrompt,
       user,
       files: strippedFiles,
+      mode,
+      changedFiles,
     })
-    const parsed = parseLlmResponse(raw)
-    return mergeAuditResults(staticResult, {
-      status: parsed.status,
-      summary: parsed.summary,
-      findings: parsed.findings,
-      model: provider.model,
-      promptVersion: promptConfig.promptVersion,
-      exceedsBudget: false,
-    })
+    const parsed = parseLlmResponse(review.result)
+    return {
+      ...mergeAuditResults(staticResult, {
+        status: parsed.status,
+        summary: parsed.summary,
+        findings: parsed.findings,
+        model: provider.model,
+        promptVersion: promptConfig.promptVersion,
+        exceedsBudget: false,
+      }),
+      coverage: review.coverage,
+      maxTurns: review.maxTurns,
+    }
   }
 
   const { chunks, exceedsBudget, omittedFiles } = buildAuditChunks(strippedFiles, {
