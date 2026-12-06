@@ -6,17 +6,15 @@
  * window itself cancelled shows nothing.
  */
 import { formatFailureMessage } from '../../api/failure'
-import type { NoticeHost, NoticeTask, Severity } from '@numen/plugin-sdk'
+import type { NoticeHost, NoticeTask } from '@numen/plugin-sdk'
 export function createNotices(host: NoticeHost) {
-  const showNotice = (text: string, severity: Severity) => host.show(text, severity)
-
   /**
    * Shows a failure message. A call that the window itself cancelled has
    * nothing to report, and no notice is raised for it.
    */
   const reportError = (error: unknown) => {
     const text = createSentence(formatFailureMessage(error))
-    if (text) showNotice(text, 'error')
+    if (text) host.show(text, 'error')
   }
 
   let work: readonly NoticeTask[] = []
@@ -39,7 +37,7 @@ export function createNotices(host: NoticeHost) {
     publishTasks()
   }
 
-  return { showNotice, reportError, setTasks, setReloadLost }
+  return { show: host.show, reportError, setTasks, setReloadLost }
 }
 
 const createSentence = (text: string): string => {

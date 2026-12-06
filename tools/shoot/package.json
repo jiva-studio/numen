@@ -6,7 +6,7 @@
   "description": "Takes the screenshots the stories declare and checks that every declared screenshot has its files.",
   "dependencies": {
     "playwright": "^1.65.1",
-    "sharp": "^0.35.5",
+    "sharp": "^0.35.6",
     "typescript": "^6.0.3"
   },
   "scripts": {

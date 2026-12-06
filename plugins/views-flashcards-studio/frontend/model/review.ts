@@ -216,7 +216,7 @@ export const useReview = (deps: ReviewDeps) => {
     connections: deps.connections,
     resolveLinks: (text) => deps.relations.resolveLinks(text, deps.vault),
     getVault: () => deps.vault,
-    showNotice: (text) => notices.showNotice(text, 'warning'),
+    showNotice: (text) => notices.show(text, 'warning'),
   })
 
   const { on, goTo } = useScreens(['decks', 'session'] as const, {
@@ -236,7 +236,7 @@ export const useReview = (deps: ReviewDeps) => {
     goTo,
     state,
     agentPanel: panels.agentPanel,
-    showNotice: notices.showNotice,
+    showNotice: notices.show,
   })
   const navigationActions = createNavigationActions({
     vault: deps.vault,

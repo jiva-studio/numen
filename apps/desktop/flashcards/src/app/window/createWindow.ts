@@ -26,7 +26,7 @@ import {
   createWindowRelations,
   useVaults,
 } from '@/entities/vault'
-import { createThemes, useAppearance } from '@/features/appearance'
+import { useAppearance } from '@/features/appearance'
 import { useAppStart } from '@/features/app-start'
 import { createSlotLayoutSource, useSlotLayouts } from '@/features/slot-layouts'
 import { useWindowKeys } from '@/features/window-keys'
@@ -50,9 +50,7 @@ export function createWindow(transport: Transport, deps: WindowDeps = {}) {
     noticeQueue.show(WINDOW_SOURCE, text, 'error'),
   )
   const backgroundTasks = useWindowTasks(createTaskApi(clients.windowService), noticeQueue)
-  const { getSlotLayout } = useSlotLayouts(
-    createSlotLayoutSource(clients.settingsService),
-  )
+  const { getSlotLayout } = useSlotLayouts(createSlotLayoutSource(clients.settingsService))
   const { host, styles, mountView, titleBarView } = createShellHost({
     openExternal: (href) => openExternalUrl(href, frameRuntime),
     relations: createWindowRelations(clients.notes),
@@ -81,7 +79,7 @@ export function createWindow(transport: Transport, deps: WindowDeps = {}) {
   })
   const start = useAppStart(listPlugins, loader)
   useWindowKeys({ tabs, vaults })
-  const appearance = useAppearance({ themes: createThemes(clients.theme), listPlugins }, noticeQueue)
+  const appearance = useAppearance({ themes: clients.themes, listPlugins }, noticeQueue)
 
   usePluginStyles(styles, () => tabs.frontPlugins.value)
 

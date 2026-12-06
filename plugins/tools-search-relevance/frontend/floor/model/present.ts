@@ -1,7 +1,6 @@
 /**
  * Pure projections of a floor state into the words and numbers the panel draws.
  */
-import { formatErrorMessage } from '@numen/plugin-sdk'
 import { SLIDER_MAX, SLIDER_MIN, WORDS } from '../lib/words'
 import { FLOOR_SOURCE } from './codes'
 import type { FloorSource } from '../api/relevance'
@@ -69,8 +68,4 @@ export function describeProbe(bestSimilarity: number, doesPass: boolean): string
   if (bestSimilarity === 0) return WORDS.probeEmpty
   const verdict = doesPass ? 'above the threshold (passes)' : 'below the threshold'
   return `Best match ${formatFloor(bestSimilarity)} — ${verdict}`
-}
-
-export function getErrorMessage(error: unknown): string {
-  return formatErrorMessage(error)
 }

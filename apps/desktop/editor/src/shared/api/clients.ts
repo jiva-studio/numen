@@ -32,6 +32,7 @@ import {
   createSettingsRpc,
   createTextRpc,
   createTextVersionRpc,
+  createThemeClient,
   createThemeRpc,
   createVaultRpc,
   createVaultsRpc,
@@ -70,6 +71,7 @@ export const createWorkspaceClients = ({ transport, keepalive }: WindowTransport
   keepaliveWorkspace: createWorkspaceRpc(keepalive),
   windowService: createWindowRpc(transport),
   logService: createLogRpc(transport),
+  logClient: createLogClient(createLogRpc(transport)),
 })
 
 /** The clients of the settings, the connections, the licenses, the identity and the themes. */
@@ -82,7 +84,7 @@ export const createSettingsClients = (transport: Transport) => {
     identity: createIdentityClient(createIdentityRpc(settings)),
     keyFile: createKeyFileClient(createKeyFileRpc(settings)),
     pluginData: createPluginDataRpc(settings),
-    theme: createThemeRpc(transport),
+    themes: createThemeClient(createThemeRpc(transport)),
   }
 }
 
@@ -106,11 +108,3 @@ export type WindowClients = ReturnType<typeof createVaultClients> &
   ReturnType<typeof createWorkspaceClients> &
   ReturnType<typeof createSettingsClients> &
   ReturnType<typeof createPluginHostClients>
-
-/** The application log used by the window. */
-export type WindowLogClient = ReturnType<typeof createLogClient>
-
-/** Creates the application log client over the window's service. */
-export function createWindowLogClient(service: WindowClients['logService']): WindowLogClient {
-  return createLogClient(service)
-}

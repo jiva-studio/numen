@@ -1,6 +1,6 @@
 import type { Command } from '@/entities/command'
 import type { DeclaredSlot } from '@/entities/plugin'
-import { getNamedIcon } from '@/shared/ui/icons'
+import { createNamedIcon } from '@numen/ui'
 import { createWhenAvailability, getWhenGroup, type WindowWhenContext } from './whenContext'
 
 const PALETTE_NOTE_SLOT = 'palette.note'
@@ -30,7 +30,7 @@ export function createSlotPaletteCommands(
         command: entry.command,
         ...(entry.values ? { values: entry.values } : {}),
         text: entry.title,
-        ...(entry.iconName ? { icon: getNamedIcon(entry.iconName) } : {}),
+        ...(entry.iconName ? { icon: createNamedIcon(entry.iconName) } : {}),
         group: getWhenGroup(context.whenReader.getCondition(when)),
         ...(when ? { when } : {}),
         isAvailable: (target) => target.isReady && isWhenAvailable(when, target),

@@ -216,7 +216,9 @@ describe('the filters of the changed areas', () => {
     const plugins = [...mobileGoMod.matchAll(/^\s*github\.com\/jiva-studio\/numen\/plugins\/([\w-]+) v/gm)].map((match) => match[1])
     assert.notDeepEqual(plugins, [])
     for (const plugin of plugins) {
-      assert.ok(filters.mobile(`plugins/${plugin}/manifest.go`), plugin)
+      for (const file of ['manifest.go', 'manifest.json', 'go.mod', 'backend/service/service.go']) {
+        assert.ok(filters.mobile(`plugins/${plugin}/${file}`), `${plugin}/${file}`)
+      }
     }
   })
 

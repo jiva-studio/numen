@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PluginHost } from '@numen/plugin-loader'
-import { getNamedIcon } from '@/shared/ui/icons'
+import { createNamedIcon } from '@numen/ui'
 import { createCommandRegistry } from '@/shared/model/command'
 import { createAnsweredApi } from '@/testing/coreAnswers'
 import { createCommandNoteReader, usePluginCommands } from './usePluginCommands'
@@ -26,7 +26,7 @@ describe('the palette entry of a command a plugin declares', () => {
       host,
     ).getPaletteEntries()
 
-    expect(entry?.icon).toBe(getNamedIcon('folder-tree'))
+    expect(entry?.icon).toBe(createNamedIcon('folder-tree'))
   })
 })
 
