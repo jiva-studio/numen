@@ -4,9 +4,12 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 import Dialog from './Dialog.vue'
 import { provideDialogHost } from './host'
+import { isModalOpen } from './openModals'
 
-const mountDialog = (props: Record<string, unknown> = {}) =>
-  mount(Dialog, {
+const mounted = new Set<{ unmount: () => void }>()
+
+const mountDialog = (props: Record<string, unknown> = {}) => {
+  const wrapper = mount(Dialog, {
     attachTo: document.body,
     props: {
       label: 'Restore identity',
@@ -19,6 +22,14 @@ const mountDialog = (props: Record<string, unknown> = {}) =>
       actions: '<button type="button">Cancel</button><button type="submit">Go</button>',
     },
   })
+  const unmount = wrapper.unmount.bind(wrapper)
+  wrapper.unmount = () => {
+    mounted.delete(wrapper)
+    unmount()
+  }
+  mounted.add(wrapper)
+  return wrapper
+}
 
 const getBody = () => new DOMWrapper(document.body)
 
@@ -28,6 +39,7 @@ const pressAndRelease = async (target: Pick<DOMWrapper<Element>, 'trigger'>) => 
 }
 
 afterEach(() => {
+  for (const wrapper of [...mounted]) wrapper.unmount()
   document.body.innerHTML = ''
 })
 
@@ -45,6 +57,19 @@ describe('Dialog', () => {
       'Restore identity',
     )
     expect(getBody().text()).toContain('Enter the words.')
+  })
+
+  it('counts as open while mounted and stops counting after unmount', () => {
+    expect(isModalOpen()).toBe(false)
+    const first = mountDialog()
+    const second = mountDialog()
+    expect(isModalOpen()).toBe(true)
+
+    first.unmount()
+    expect(isModalOpen()).toBe(true)
+    second.unmount()
+
+    expect(isModalOpen()).toBe(false)
   })
 
   it('focuses the first control when it opens', () => {

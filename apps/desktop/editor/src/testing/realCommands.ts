@@ -4,7 +4,7 @@
  * the edge is a double: the navigation of a tab and the events the core is notified of.
  */
 import { ref } from 'vue'
-import { runInBackground } from '@numen/ui'
+import { isModalOpen, runInBackground } from '@numen/ui'
 import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import {
@@ -232,6 +232,7 @@ function composeCommands(options: ComposeOptions, appCommands: readonly Command[
     windowTabs,
     getTarget,
     handleShortcut: pluginPalette.plugin.pluginCommands.handleShortcut,
+    isModalOpen,
     runApp: createAppKeyRunner({
       toggleSearch: paletteSwitch.toggleSearch,
       toggleCommands: paletteSwitch.toggleCommands,
