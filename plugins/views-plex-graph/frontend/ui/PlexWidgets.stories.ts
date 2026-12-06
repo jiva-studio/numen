@@ -6,7 +6,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { expect, waitFor } from 'storybook/test'
 import { defineComponent, h } from 'vue'
 import Plex from './Plex.vue'
-import type { PlexGraph } from '../types'
+import type { PlexGraph } from '../plexGraph'
 
 const graph: PlexGraph = {
   nodes: [

@@ -8,7 +8,7 @@ import {
   type PlacementContext,
   type Rooms,
 } from './layout/placement'
-import type { PlexNode } from '../../../types'
+import type { PlexNode } from '../../../plexGraph'
 
 /** What a box must keep clear of the window: the margin, and the room each note keeps around its pill. */
 export interface Fit {

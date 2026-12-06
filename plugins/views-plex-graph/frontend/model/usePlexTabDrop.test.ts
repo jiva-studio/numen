@@ -5,7 +5,7 @@ import type { CommandTarget, JsonValue, SlotCommand, SlotItem } from '@numen/plu
 import { usePlexView as viewing } from './usePlexView'
 import { WORDS as words } from '../words'
 import { createLine, createVault, viewOn, type Types, type RelatedNoteInput } from '../fixtures'
-import type { NoteRelation, PathRename } from '../types'
+import type { NoteRelation, PathRename } from '../noteGraph'
 import { getRenamedPath } from '@numen/plugin-sdk'
 import { createMockPluginContext } from '@numen/plugin-sdk/testing'
 import { getDefaultLook } from '../fixtures/settings'

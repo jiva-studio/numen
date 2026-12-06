@@ -10,7 +10,8 @@ import type { GestureRole, PlacedNode, Position } from '../../../lib/layout/node
 import type { ExpandedBox } from '../../model/sizing/expansion'
 import type { Attention } from '../../model/useAttention'
 import type { PlexBehavior } from '../../model/behavior'
-import type { PlexRelation, PlexDestination, PlexWidget } from '../../../types'
+import type { PlexRelation, PlexDestination } from '../../../plexGraph'
+import type { PlexWidget } from '../../../plexWidgets'
 import type { WidgetSide } from '../../model/useWidgetRooms'
 import { getRelationName } from '../../../lib/layout/relation'
 

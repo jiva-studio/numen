@@ -1,4 +1,5 @@
-import type { PlexTabDeps, PlexView } from '../types'
+import type { PlexTabDeps } from '../plexDeps'
+import type { PlexView } from '../plexTabState'
 import { createFailureReporter } from './createFailureReporter'
 
 /** What moving the focus to a note needs. */

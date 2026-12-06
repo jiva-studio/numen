@@ -10,7 +10,7 @@ import {
 } from '../../../lib/layout/arrange'
 import type { Drop } from '../../../lib/layout/arrange'
 import type { Position } from '../../../lib/layout/node'
-import type { PlexGraph } from '../../../types'
+import type { PlexGraph } from '../../../plexGraph'
 
 const gestureOf = (state: { from?: string; at?: Position; outcome?: Drop }) => ({
   from: ref(state.from ?? null),

@@ -13,7 +13,7 @@ import { build } from '../lib/layout/fixtures/build'
 import { fixedViewport } from '../lib/layout/fixtures/viewport'
 import { graphs } from '../lib/layout/fixtures/graphs'
 import { stubClock } from '../fixtures/clock'
-import type { PlexGraph } from '../types'
+import type { PlexGraph } from '../plexGraph'
 
 const mountPlex = async (props: Partial<InstanceType<typeof Plex>['$props']> = {}) => {
   const plex = mount(Plex, {

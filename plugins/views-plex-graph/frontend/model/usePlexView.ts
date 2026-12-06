@@ -8,7 +8,7 @@ import { ref } from 'vue'
 import { formatErrorMessage, getRenamedPath } from '@numen/plugin-sdk'
 import { createRequestGuard } from '@numen/ui'
 import { areNoteGraphsEqual } from '../lib/picture'
-import type { NoteGraph, PathRename } from '../types'
+import type { NoteGraph, PathRename } from '../noteGraph'
 
 /** The one query a plex makes of the vault: the related notes of a note. */
 export interface RelatedNoteQueries {

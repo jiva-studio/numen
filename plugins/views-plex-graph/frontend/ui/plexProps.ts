@@ -15,7 +15,7 @@ import {
   type PlexWidgets,
   type Probe,
 } from '../plex'
-import type { PlexGraph, PlexRelation, PlexDestination } from '../types'
+import type { PlexGraph, PlexRelation, PlexDestination } from '../plexGraph'
 
 /** How the plex looks: what the drawing shows, the widths of a line and of an outline in pixels, and the length of a move in milliseconds. */
 export interface PlexLook extends PlexDrawnLook {

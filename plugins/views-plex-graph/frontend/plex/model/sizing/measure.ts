@@ -8,7 +8,7 @@
 import { doc, hasDocument } from '@numen/ui'
 import { computed, onScopeDispose, shallowRef, type Ref } from 'vue'
 import type { LabelType } from '../../../lib/layout/edge'
-import type { PlexNode } from '../../../types'
+import type { PlexNode } from '../../../plexGraph'
 
 /** The width a node's box needs, padding included. */
 type Measure = (node: PlexNode) => number

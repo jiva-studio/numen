@@ -6,7 +6,7 @@ import { computed, ref, watch } from 'vue'
 import { SearchableList, type ListItem } from '@numen/ui'
 import { useSearchResults } from '../model/useSearchResults'
 import { WORDS as words } from '../words'
-import type { PlexRelation } from '../types'
+import type { PlexRelation } from '../plexGraph'
 
 /* ----------------------------- Props & Emits ------------------------------ */
 const props = defineProps<{

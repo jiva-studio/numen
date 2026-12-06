@@ -4,7 +4,7 @@ import { fillCells } from './admission'
 import type { NodesByRelation } from './placement'
 import { createRandom } from '../../fixtures/random'
 import { RELATION_NAMES } from '../../relation'
-import type { PlexNode, PlexRelation } from '../../../../types'
+import type { PlexNode, PlexRelation } from '../../../../plexGraph'
 
 const ROUNDS = 400
 

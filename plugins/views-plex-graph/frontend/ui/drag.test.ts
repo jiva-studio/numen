@@ -12,7 +12,7 @@ import { nextTick } from 'vue'
 import Plex from './Plex.vue'
 import { build } from '../lib/layout/fixtures/build'
 import { fixedViewport } from '../lib/layout/fixtures/viewport'
-import type { PlexRelation } from '../types'
+import type { PlexRelation } from '../plexGraph'
 
 const GRAPH = build('A node', { parent: 1, child: 2, jump: 1 })
 

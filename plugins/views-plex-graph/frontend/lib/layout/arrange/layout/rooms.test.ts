@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_OPTIONS } from '../options'
 import { alignRooms } from './rooms'
-import type { PlexNode } from '../../../../types'
+import type { PlexNode } from '../../../../plexGraph'
 
 const tagged: PlexNode = { id: 'tagged', title: 'Tagged', relation: 'child' }
 const bare: PlexNode = { id: 'bare', title: 'Bare', relation: 'child' }

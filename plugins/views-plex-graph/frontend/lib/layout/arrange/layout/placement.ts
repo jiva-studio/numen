@@ -1,6 +1,6 @@
 import type { PlacedNode } from '../../node'
 import type { PlexOptions } from '../options'
-import type { PlexNode, PlexRelation } from '../../../../types'
+import type { PlexNode, PlexRelation } from '../../../../plexGraph'
 
 /** The nodes included in the graph, grouped by relation. */
 export type NodesByRelation = Readonly<Partial<Record<PlexRelation, readonly PlexNode[]>>>

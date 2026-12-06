@@ -11,7 +11,7 @@ import { RELATION_NAMES } from '../relation'
 import type { PlexFrame } from '../frame'
 import type { PlacedNode } from '../node'
 import type { Placement } from './layout/placement'
-import type { PlexGraph, PlexNode, PlexNodeRelation, PlexRelation } from '../../../types'
+import type { PlexGraph, PlexNode, PlexNodeRelation, PlexRelation } from '../../../plexGraph'
 
 type Input = PlexOptionsInput & { maxPerCluster?: number }
 type Window = { width: number; height: number }

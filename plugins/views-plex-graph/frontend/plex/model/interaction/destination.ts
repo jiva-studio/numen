@@ -9,7 +9,7 @@
 import { win } from '@numen/ui'
 import { onScopeDispose, ref } from 'vue'
 
-import type { PlexDestination } from '../../../types'
+import type { PlexDestination } from '../../../plexGraph'
 import { APART, TAP } from './touchTiming'
 
 /**

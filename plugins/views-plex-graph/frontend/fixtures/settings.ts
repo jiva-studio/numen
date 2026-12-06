@@ -1,6 +1,6 @@
 import type { PluginContext } from '@numen/plugin-sdk'
 import { readLook } from '../model/look'
-import type { PlexLook } from '../types'
+import type { PlexLook } from '../plexLook'
 
 /** The settings of a context that holds none, so every one is at its default. */
 const NO_SETTINGS: Pick<PluginContext, 'settings'> = {

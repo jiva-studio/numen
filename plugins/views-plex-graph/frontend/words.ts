@@ -1,5 +1,5 @@
 // Stryker disable StringLiteral: interface copy
-import type { PlexRelation } from './types'
+import type { PlexRelation } from './plexGraph'
 
 /** What a plex tab is called, on its own and after the note it relies on. */
 export const WORDS = {

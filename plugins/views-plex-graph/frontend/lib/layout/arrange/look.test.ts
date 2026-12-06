@@ -8,7 +8,7 @@ import { graphs } from '../fixtures/graphs'
 import { build } from '../fixtures/build'
 import type { PlacedNode } from '../node'
 import type { PlexFrame } from '../frame'
-import type { PlexGraph, PlexNode } from '../../../types'
+import type { PlexGraph, PlexNode } from '../../../plexGraph'
 
 const byTitle = (node: PlexNode): number => 40 + node.title.length * 7
 

@@ -20,7 +20,7 @@ import {
   getShift,
 } from '../../../lib/layout/arrange/edges/labels'
 import { getArrow, type EdgeCurve, type PlacedEdge } from '../../../lib/layout/edge'
-import type { EdgeArrow } from '../../../types'
+import type { EdgeArrow } from '../../../plexGraph'
 
 /**
  * Which records the edge draws: one without a marker, one pointing at the `to`

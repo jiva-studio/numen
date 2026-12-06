@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { arrangePlex } from './arrange'
 import { interpolatePlex } from './interpolate'
 import type { PlexFrame } from '../frame'
-import type { PlexGraph } from '../../../types'
+import type { PlexGraph } from '../../../plexGraph'
 
 const graph: PlexGraph = {
   nodes: [

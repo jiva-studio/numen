@@ -8,7 +8,13 @@ export { PlexGraphView, PlexGraphView as PlexTab }
 export { createPlexKind, PLEX } from './model/kind'
 export { createPlexTab } from './model/usePlexTab'
 export { usePlexView } from './model/usePlexView'
-export * from './types'
+export * from './noteGraph'
+export * from './plexDeps'
+export * from './plexGraph'
+export * from './plexLook'
+export * from './plexRequests'
+export * from './plexTabState'
+export * from './plexWidgets'
 export * from './words'
 
 export function activate(plugin: PluginContext, host: HostServices): void {

@@ -43,7 +43,7 @@ import {
   type PlacementContext,
 } from './placement'
 import { alignRooms } from './rooms'
-import type { PlexNode, PlexRelation } from '../../../../types'
+import type { PlexNode, PlexRelation } from '../../../../plexGraph'
 
 /** Blocks that touch within this distance do not count as reaching each other. */
 const TOLERANCE = 1e-6

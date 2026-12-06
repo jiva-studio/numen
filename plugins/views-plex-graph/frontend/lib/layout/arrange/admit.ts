@@ -8,7 +8,7 @@ import {
   type PlacementContext,
   type Widths,
 } from './layout/placement'
-import type { PlexNode } from '../../../types'
+import type { PlexNode } from '../../../plexGraph'
 import { isInside, isInsideWindow, stopAtOutside } from './fit'
 import type { PlexOptions, Size } from './options'
 

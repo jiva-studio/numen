@@ -8,7 +8,7 @@ import { resolveDrop, getRelationWithoutDirection, type Drop } from '../../lib/l
 import type { PlexOptions } from '../../lib/layout/arrange'
 import type { PlexFrame } from '../../lib/layout/frame'
 import type { Position } from '../../lib/layout/node'
-import type { PlexRelation } from '../../types'
+import type { PlexRelation } from '../../plexGraph'
 
 export interface Gesture {
   readonly from: Ref<string | null>

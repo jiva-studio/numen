@@ -7,7 +7,7 @@ import Plex from './Plex.vue'
 import type { NodeRoom, Placement, Size } from '../lib/layout/arrange'
 import { clusters } from '../lib/layout/arrange/layout/clusters'
 import type { Clock, Viewport } from '@numen/ui'
-import type { PlexGraph, PlexNode } from '../types'
+import type { PlexGraph, PlexNode } from '../plexGraph'
 
 const FAMILY: PlexGraph = {
   nodes: [

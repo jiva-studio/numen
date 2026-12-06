@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** One view a plugin places at a node, drawn so that the views it draws are waited for until they have loaded. */
 import { provideSlotLoading, type SlotLoading } from '@numen/plugin-sdk'
-import type { PlexWidget } from '../../../types'
+import type { PlexWidget } from '../../../plexWidgets'
 import { getWidgetPluginId } from '../../lib/widgetPlugin'
 
 const props = defineProps<{

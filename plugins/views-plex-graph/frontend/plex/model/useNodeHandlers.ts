@@ -2,7 +2,7 @@
 import type { MenuTrigger } from '@numen/ui'
 import { watch } from 'vue'
 import type { Position } from '../../lib/layout/node'
-import type { PlexDestination } from '../../types'
+import type { PlexDestination } from '../../plexGraph'
 
 /** What a note reports, each with the id of the note. */
 export interface NodeReports {

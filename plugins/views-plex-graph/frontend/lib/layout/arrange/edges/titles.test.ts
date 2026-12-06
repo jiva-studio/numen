@@ -14,7 +14,7 @@ import { build } from '../../fixtures/build'
 import { graphs } from '../../fixtures/graphs'
 import { getHeading, getLength, createPointOnCurve, type PlacedEdge } from '../../edge'
 import type { PlacedNode, Position } from '../../node'
-import type { EdgeArrow, EdgeLabel, PlexGraph } from '../../../../types'
+import type { EdgeArrow, EdgeLabel, PlexGraph } from '../../../../plexGraph'
 
 const perLetter = (width: number) => (label: string) => width * [...label].length
 
