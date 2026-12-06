@@ -1,5 +1,8 @@
 ---
-/** The Code audit tab of a plugin page: latest summary and chronological audit records. */
+/**
+ * The Code audit tab of a plugin page: the result of the latest audit and its summary, with its
+ * findings and the earlier audits folded away.
+ */
 import { type CatalogPlugin, formatDate } from './catalog'
 import { EN } from '../../scripts/i18n-en'
 
@@ -7,16 +10,31 @@ interface Props {
   plugin: CatalogPlugin
 }
 
+const SEVERITY_ORDER = { critical: 0, warning: 1, info: 2 } as const
+const SEVERITY_LABELS = { critical: 'Critical', warning: 'Warning', info: 'Note' } as const
+
 const { plugin } = Astro.props
 const audit = plugin.audit ?? null
 const records = audit?.records ?? []
+const latest = audit
+  ? (records.find((one) => one.version === audit.version && one.auditedAt === audit.auditedAt) ??
+    null)
+  : null
+const findings = [...(latest?.findings ?? [])].sort(
+  (a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity],
+)
+const earlier = records.filter((one) => one !== latest)
 
-function buildFindingUrl(commit: string, file: string, line: number | null): string {
-  const ref = commit || 'main'
+const getStatusLabel = (status: string): string => EN[`plugin_status_${status}`] ?? status
+
+const getFindingUrl = (commit: string, file: string, line: number | null): string => {
   const basePath = plugin.source.path ? `${plugin.source.path}/` : ''
   const anchor = line ? `#L${line}` : ''
-  return `https://github.com/${plugin.source.repo}/blob/${ref}/${basePath}${file}${anchor}`
+  return `https://github.com/${plugin.source.repo}/blob/${commit || 'main'}/${basePath}${file}${anchor}`
 }
+
+const getFindingPlace = (file: string, line: number | null): string =>
+  `${file.split('/').pop() ?? file}${line ? `:${line}` : ''}`
 ---
 
 <div class="plugin-audit">
@@ -33,62 +51,50 @@ function buildFindingUrl(commit: string, file: string, line: number | null): str
       <p class="plugin-muted">No automated code audit has been recorded for this plugin yet.</p>
     ) : (
       <>
-        <section class="plugin-section" aria-labelledby="plugin-audit-latest">
-          <h2 id="plugin-audit-latest">Latest audit</h2>
-          <p class="plugin-audit__summary" data-status={audit.status}>
-            <strong>{EN[`plugin_status_${audit.status}`] ?? audit.status}</strong>
-            {' · '}
-            <time datetime={audit.auditedAt}>{formatDate(audit.auditedAt)}</time>
-            {' · '}
-            <span>{audit.mode} audit</span>
-            {audit.model && <span> · {audit.model}</span>}
-          </p>
-          <p>{audit.summary}</p>
-        </section>
+        <p class="plugin-audit__summary" data-status={audit.status}>
+          <strong>{getStatusLabel(audit.status)}</strong>
+          {' · '}
+          <time datetime={audit.auditedAt}>{formatDate(audit.auditedAt)}</time>
+        </p>
+        <p>{audit.summary}</p>
 
-        {records.length > 0 && (
-          <section class="plugin-section" aria-labelledby="plugin-audit-history">
-            <h2 id="plugin-audit-history">Audit history</h2>
-            <ol class="plugin-audit__records">
-              {records.map((record) => (
-                <li class="plugin-audit__record" data-status={record.status}>
-                  <div class="plugin-audit__record-head">
-                    <strong>v{record.version}</strong>
-                    <span class="plugin-audit__badge">{EN[`plugin_status_${record.status}`] ?? record.status}</span>
-                    <time datetime={record.auditedAt}>{formatDate(record.auditedAt)}</time>
-                    {record.commit && <code>{record.commit.slice(0, 7)}</code>}
-                    <span>{record.mode}</span>
-                  </div>
-                  <p>{record.summary}</p>
-                  {record.findings.length > 0 && (
-                    <ul class="plugin-audit__findings">
-                      {record.findings.map((finding) => (
-                        <li>
-                          <code>{finding.severity}</code>{' '}
-                          {finding.file && (
-                            <>
-                              <a
-                                href={buildFindingUrl(record.commit, finding.file, finding.line)}
-                                target="_blank"
-                                rel="noopener"
-                              >
-                                <code>
-                                  {finding.file}
-                                  {finding.line ? `#L${finding.line}` : ''}
-                                </code>
-                              </a>
-                              {' — '}
-                            </>
-                          )}
-                          {finding.message}
-                        </li>
-                      ))}
-                    </ul>
+        {findings.length > 0 && (
+          <details class="plugin-audit__fold">
+            <summary>Findings ({findings.length})</summary>
+            <ul class="plugin-audit__findings">
+              {findings.map((finding) => (
+                <li data-severity={finding.severity}>
+                  <span class="plugin-audit__severity">{SEVERITY_LABELS[finding.severity]}</span>
+                  <span>{finding.message}</span>
+                  {finding.file && (
+                    <a
+                      class="plugin-audit__place"
+                      href={getFindingUrl(latest?.commit ?? '', finding.file, finding.line)}
+                      target="_blank"
+                      rel="noopener"
+                    >
+                      {getFindingPlace(finding.file, finding.line)}
+                    </a>
                   )}
                 </li>
               ))}
-            </ol>
-          </section>
+            </ul>
+          </details>
+        )}
+
+        {earlier.length > 0 && (
+          <details class="plugin-audit__fold">
+            <summary>Earlier audits ({earlier.length})</summary>
+            <ul class="plugin-audit__records">
+              {earlier.map((record) => (
+                <li data-status={record.status}>
+                  <span>v{record.version}</span>
+                  <strong>{getStatusLabel(record.status)}</strong>
+                  <time datetime={record.auditedAt}>{formatDate(record.auditedAt)}</time>
+                </li>
+              ))}
+            </ul>
+          </details>
         )}
       </>
     )

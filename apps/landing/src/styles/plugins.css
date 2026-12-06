@@ -1141,45 +1141,84 @@ img.plugin-avatar {
   color: var(--rust);
 }
 
+.plugin-audit__fold {
+  margin-top: 1.25rem;
+  border-top: 1px solid var(--border);
+}
+
+.plugin-audit__fold summary {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.75rem 0;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.plugin-audit__fold summary::-webkit-details-marker {
+  display: none;
+}
+
+.plugin-audit__fold summary::after {
+  content: '+';
+  color: var(--muted);
+}
+
+.plugin-audit__fold[open] summary::after {
+  content: '−';
+}
+
+.plugin-audit__findings,
 .plugin-audit__records {
-  margin: 0;
+  margin: 0 0 0.75rem;
   padding: 0;
   list-style: none;
 }
 
-.plugin-audit__record {
-  padding: 0.75rem 0;
-  border-bottom: 1px solid var(--border);
+.plugin-audit__findings li {
+  display: grid;
+  grid-template-columns: 5rem 1fr;
+  column-gap: 0.75rem;
+  padding: 0.5rem 0;
+  line-height: 1.5;
 }
 
-.plugin-audit__record:last-child {
-  border-bottom: none;
+.plugin-audit__severity {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 700;
 }
 
-.plugin-audit__record-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.5rem;
-  font-size: 0.875rem;
-}
-
-.plugin-audit__record[data-status='pass'] .plugin-audit__badge {
-  color: var(--pass);
-}
-
-.plugin-audit__record[data-status='warn'] .plugin-audit__badge {
-  color: var(--gold);
-}
-
-.plugin-audit__record[data-status='fail'] .plugin-audit__badge {
+.plugin-audit__findings li[data-severity='critical'] .plugin-audit__severity {
   color: var(--rust);
 }
 
-.plugin-audit__findings {
-  margin: 0.5rem 0 0;
-  padding-left: 1.25rem;
-  font-size: 0.875rem;
+.plugin-audit__findings li[data-severity='warning'] .plugin-audit__severity {
+  color: var(--gold);
+}
+
+.plugin-audit__place {
+  grid-column: 2;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.plugin-audit__records li {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.375rem 0;
+}
+
+.plugin-audit__records li[data-status='pass'] strong {
+  color: var(--pass);
+}
+
+.plugin-audit__records li[data-status='warn'] strong {
+  color: var(--gold);
+}
+
+.plugin-audit__records li[data-status='fail'] strong {
+  color: var(--rust);
 }
 
 .plugin-changelog ul {
