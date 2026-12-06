@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/pathscope"
 
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
@@ -47,7 +48,7 @@ func (u Add) ExecuteManaged(root, name, managedBy string) (domain.Vault, error) 
 }
 
 func (u Add) add(root, name, managedBy string) (domain.Vault, error) {
-	if !domain.IsAbsPath(root) {
+	if !pathscope.IsAbsolute(root) {
 		return domain.Vault{}, fmt.Errorf("%s is not an absolute path", root)
 	}
 	// One folder has one name here, whichever route reached it, and which
@@ -93,7 +94,7 @@ func (u Add) add(root, name, managedBy string) (domain.Vault, error) {
 	v := domain.Vault{ID: id, Name: name, Path: root, ManagedBy: getManager(existing, found, managedBy)}
 	if v.Name == "" {
 		// The folder name is what the user already calls this collection.
-		v.Name = domain.GetBasePath(root)
+		v.Name = pathscope.GetBaseName(root)
 	}
 	v.Name = recognized.FreeName(v.Name, v.ID)
 	if err := u.saver.Save(v); err != nil {

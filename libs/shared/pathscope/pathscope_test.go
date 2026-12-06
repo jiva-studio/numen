@@ -127,3 +127,15 @@ func TestIsBaseName(t *testing.T) {
 		}
 	}
 }
+
+func TestIsAbsolute(t *testing.T) {
+	if !pathscope.IsAbsolute(filepath.Join(string(filepath.Separator), "vault")) || pathscope.IsAbsolute(filepath.Join("vault", "notes")) || pathscope.IsAbsolute("") {
+		t.Error("IsAbsolute must hold for a rooted path and for no relative path")
+	}
+}
+
+func TestGetBaseName(t *testing.T) {
+	if got := pathscope.GetBaseName(filepath.Join(string(filepath.Separator), "vaults", "notes")); got != "notes" {
+		t.Errorf("GetBaseName() = %q, want notes", got)
+	}
+}

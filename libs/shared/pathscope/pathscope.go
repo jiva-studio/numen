@@ -32,3 +32,13 @@ func IsDotElement(name string) bool {
 func IsBaseName(name string) bool {
 	return name == filepath.Base(name)
 }
+
+// IsAbsolute reports whether path is an absolute path of the operating system.
+func IsAbsolute(path string) bool {
+	return filepath.IsAbs(path)
+}
+
+// GetBaseName returns the last element of a path of the operating system.
+func GetBaseName(path string) string {
+	return filepath.Base(path)
+}
