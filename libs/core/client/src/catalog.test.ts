@@ -18,7 +18,9 @@ const createClient = (overrides: Partial<CatalogClient> = {}): CatalogClient => 
       create(ListCatalogResponseSchema, {
         entries: [notes],
         sourceErrors: [{ source: 'remote', message: 'offline' }],
-        revocations: [{ id: 'org.example.pdf', version: '1.0.0', reason: 'Sends opened books away' }],
+        revocations: [
+          { id: 'org.example.pdf', version: '1.0.0', reason: 'Sends opened books away' },
+        ],
       }),
     ),
   getCatalogEntry: () => Promise.resolve(create(GetCatalogEntryResponseSchema, { entry: notes })),
@@ -108,9 +110,7 @@ describe('createPluginCatalog', () => {
   it('reports not-found for an id no source lists', async () => {
     const client = createClient({
       getCatalogEntry: () =>
-        Promise.resolve(
-          create(GetCatalogEntryResponseSchema, { error: ErrorCode.UNSPECIFIED }),
-        ),
+        Promise.resolve(create(GetCatalogEntryResponseSchema, { error: ErrorCode.UNSPECIFIED })),
     })
 
     const answer = await createPluginCatalog(client).get('missing')

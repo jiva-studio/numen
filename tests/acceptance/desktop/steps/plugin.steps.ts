@@ -28,6 +28,9 @@ Given(
   },
 )
 
-Then('the plugin {string} is revoked because {string}', async ({ person }, name: string, reason: string) => {
-  await person.plugin.expectRevoked(name, reason)
-})
+Then(
+  'the plugin {string} is revoked because {string}',
+  async ({ person }, name: string, reason: string) => {
+    await person.plugin.expectRevoked(name, reason)
+  },
+)

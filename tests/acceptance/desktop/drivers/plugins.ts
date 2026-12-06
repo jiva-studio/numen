@@ -45,7 +45,10 @@ export class PluginDriver {
   async setStates(rows: readonly Readonly<Record<string, string>>[]): Promise<void> {
     for (const row of rows) {
       const { plugin = '', state = '' } = row
-      if (state !== 'enabled' && state !== 'disabled') throw new Error(`the state of the plugin "${plugin}" is "enabled" or "disabled", not "${state}"`)
+      if (state !== 'enabled' && state !== 'disabled')
+        throw new Error(
+          `the state of the plugin "${plugin}" is "enabled" or "disabled", not "${state}"`,
+        )
       if (state === 'enabled') await this.enable(plugin)
       else await this.disable(plugin)
     }
@@ -53,8 +56,14 @@ export class PluginDriver {
 
   /** Makes the plugin registry revoke the version of the plugin, every version where it is "any". */
   async revoke(name: string, version: string, reason: string): Promise<void> {
-    this.revoked.push({ id: findPluginId(name), version: version === 'any' ? '*' : version, reason })
-    await this.scenario.setEnvironment([{ name: 'revoked plugins', state: JSON.stringify(this.revoked) }])
+    this.revoked.push({
+      id: findPluginId(name),
+      version: version === 'any' ? '*' : version,
+      reason,
+    })
+    await this.scenario.setEnvironment([
+      { name: 'revoked plugins', state: JSON.stringify(this.revoked) },
+    ])
   }
 
   async expectRevoked(name: string, reason: string): Promise<void> {
@@ -93,11 +102,15 @@ export class PluginDriver {
   private async showToggle(name: string): Promise<Locator> {
     const { page } = this.scenario
     const field = page.getByRole('combobox', { name: 'Search the vault' })
-    for (let press = 0; press < 2 && (await field.isVisible()); press += 1) await page.keyboard.press('Escape')
+    for (let press = 0; press < 2 && (await field.isVisible()); press += 1)
+      await page.keyboard.press('Escape')
     await expect(field).toBeHidden()
     await page.keyboard.press('Control+p')
     await field.fill('Open settings')
-    await page.getByRole('option', { name: /^Open settings$/ }).first().click()
+    await page
+      .getByRole('option', { name: /^Open settings$/ })
+      .first()
+      .click()
     const settingsPage = new SettingsPage(page)
     const settings = settingsPage.getPanel()
     const toggle = settingsPage.getPluginSwitch(settings, name)

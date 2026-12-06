@@ -64,7 +64,9 @@ describe('PluginHeader badges', () => {
 
   it('renders Security alert mark when plugin is revoked', () => {
     const wrapper = mount(PluginHeader, {
-      props: { plugin: createPlugin({ revocationReason: 'Sends opened books away', auditStatus: 'pass' }) },
+      props: {
+        plugin: createPlugin({ revocationReason: 'Sends opened books away', auditStatus: 'pass' }),
+      },
     })
     const alert = wrapper.find('.plugin-marks__item--alert')
     expect(alert.exists()).toBe(true)

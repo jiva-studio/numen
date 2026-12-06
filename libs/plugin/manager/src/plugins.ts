@@ -104,7 +104,8 @@ const createInstalledPlugin = (
   revocations: readonly PluginRevocation[],
 ): ManagedPlugin => {
   const from = listing ?? EMPTY_LISTING
-  const sameVersion = listing !== undefined && listing.version === info.version ? listing : undefined
+  const sameVersion =
+    listing !== undefined && listing.version === info.version ? listing : undefined
   return {
     id: info.id,
     name: info.name,

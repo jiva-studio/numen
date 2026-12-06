@@ -16,18 +16,26 @@ const NAMES: readonly EnvironmentName[] = ['agent', 'embedding model', 'latest r
 const SPEEDS = ['slow', 'normal']
 const VERSION = /^\d+\.\d+\.\d+$/
 
-const isName = (text: string): text is EnvironmentName => (NAMES as readonly string[]).includes(text)
+const isName = (text: string): text is EnvironmentName =>
+  (NAMES as readonly string[]).includes(text)
 
 /** Reads the rows `name | state` of the table of `the environment is set to the following:`. */
 export const parseEnvironment = (rows: readonly (readonly string[])[]): EnvironmentSetting[] => {
-  if (rows.length === 0) throw new Error(`the environment table is empty: write rows like "| agent | slow |"`)
+  if (rows.length === 0)
+    throw new Error(`the environment table is empty: write rows like "| agent | slow |"`)
   return rows.map((row) => {
-    if (row.length !== 2) throw new Error(`the row "${row.join(' | ')}" must have a name and a state: "| agent | slow |"`)
+    if (row.length !== 2)
+      throw new Error(
+        `the row "${row.join(' | ')}" must have a name and a state: "| agent | slow |"`,
+      )
     const [name = '', state = ''] = row
-    if (!isName(name)) throw new Error(`"${name}" is not part of the environment: use ${NAMES.join(', ')}`)
+    if (!isName(name))
+      throw new Error(`"${name}" is not part of the environment: use ${NAMES.join(', ')}`)
     if (name === 'latest release') {
       if (state !== 'none' && !VERSION.test(state)) {
-        throw new Error(`"${state}" is not a state of the latest release: use none or a version like 2.0.0`)
+        throw new Error(
+          `"${state}" is not a state of the latest release: use none or a version like 2.0.0`,
+        )
       }
     } else if (!SPEEDS.includes(state)) {
       throw new Error(`"${state}" is not a state of the ${name}: use ${SPEEDS.join(' or ')}`)
@@ -59,13 +67,18 @@ export interface EnvironmentTargets {
 const send = async (method: string, url: string, body?: JsonValue): Promise<void> => {
   const answer = await fetch(url, {
     method,
-    ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+    ...(body === undefined
+      ? {}
+      : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   })
   if (!answer.ok) throw new Error(`the stand-in answered ${answer.status} to ${method} ${url}`)
 }
 
 /** Puts the settings in force in the stand-ins and the files they are read from. */
-export const applyEnvironment = async (settings: readonly EnvironmentSetting[], targets: EnvironmentTargets): Promise<void> => {
+export const applyEnvironment = async (
+  settings: readonly EnvironmentSetting[],
+  targets: EnvironmentTargets,
+): Promise<void> => {
   for (const { name, state } of settings) {
     if (name === 'agent') {
       if (state === 'slow') await send('PUT', `${targets.origin}/stand-in/hold`, { all: true })

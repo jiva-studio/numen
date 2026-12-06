@@ -231,7 +231,9 @@ const main = async () => {
   const args = process.argv.slice(2)
   const outDir = readOption(args, '--out', null)
   if (!outDir)
-    throw new Error('usage: collect.mjs --out <dir> [--previous <file>] [--quality <dir|url>] [--audits <file>]')
+    throw new Error(
+      'usage: collect.mjs --out <dir> [--previous <file>] [--quality <dir|url>] [--audits <file>]',
+    )
   const previous = readPrevious(readOption(args, '--previous', null))
   const audits = readAudits(readOption(args, '--audits', null))
   const registry = await collectRegistry({

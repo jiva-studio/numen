@@ -24,7 +24,11 @@ export interface MockCatalogEntryOptions {
   readonly incompatibility?: CatalogIncompatibilityValue
   readonly incompatibilityDetail?: string
   readonly auditStatus?: string
-  readonly provenance?: { readonly commit: string; readonly commitUrl: string; readonly runUrl: string }
+  readonly provenance?: {
+    readonly commit: string
+    readonly commitUrl: string
+    readonly runUrl: string
+  }
   readonly tabKinds?: readonly (string | { readonly kind: string; readonly title: string })[]
 }
 

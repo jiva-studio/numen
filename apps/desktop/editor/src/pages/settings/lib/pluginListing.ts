@@ -25,9 +25,7 @@ const createPluginListing = (entry: CatalogEntry): PluginListing => ({
 })
 
 const listRevocations = (entries: readonly CatalogEntry[]): readonly PluginRevocation[] =>
-  entries.flatMap((entry) =>
-    (entry.revocations ?? []).map((one) => ({ id: entry.id, ...one })),
-  )
+  entries.flatMap((entry) => (entry.revocations ?? []).map((one) => ({ id: entry.id, ...one })))
 
 /**
  * The plugins the host knows, each with its catalog entry, followed by the entries on offer. Each is

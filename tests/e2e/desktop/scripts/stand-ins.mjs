@@ -38,7 +38,13 @@ const heldReplies = new Set()
 /** The plugin versions the stand-in plugin registry revokes: `{ id, version, reason }`, version `*` for every version. */
 let revoked = []
 
-const getRegistry = () => ({ schema: 1, generatedAt: '2026-01-01T00:00:00.000Z', featured: [], revoked, plugins: [] })
+const getRegistry = () => ({
+  schema: 1,
+  generatedAt: '2026-01-01T00:00:00.000Z',
+  featured: [],
+  revoked,
+  plugins: [],
+})
 
 const switchRevoked = (req, res) =>
   readBody(req).then((raw) => {

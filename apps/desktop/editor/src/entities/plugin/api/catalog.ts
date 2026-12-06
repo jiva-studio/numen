@@ -59,9 +59,7 @@ export const createCatalogReader =
     return {
       ok: true,
       value: {
-        entries: answer.value.entries.map((entry) =>
-          createEntry(entry, answer.value.revocations),
-        ),
+        entries: answer.value.entries.map((entry) => createEntry(entry, answer.value.revocations)),
         sourceFailures: answer.value.sourceErrors.map((one) => ({
           source: one.source,
           message: one.message,
