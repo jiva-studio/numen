@@ -141,8 +141,8 @@ jobs:
           retention-days: 14
 
   # The coverage of each plugin module is merged into
-  # plugins/quality/coverage.json of the downloads zone, which the plugin
-  # registry reads.
+  # plugins/registry/coverage.json and plugins/catalog/<plugin-id>/quality.json
+  # of the downloads zone.
   quality:
     name: Plugin quality
     needs: coverage

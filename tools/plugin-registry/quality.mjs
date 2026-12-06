@@ -9,17 +9,27 @@ import { join } from 'node:path'
 import { listPluginTargets } from '../shared/plugin-quality.mjs'
 
 const KINDS = ['mutation', 'coverage']
+const REGISTRY_URL_SUFFIX = '/plugins/registry'
+const LEGACY_URL_SUFFIX = '/plugins/quality'
 
 const readFromFolder = (dir, kind) => {
   const file = join(dir, `${kind}.json`)
   return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null
 }
 
-const readFromUrl = async (base, kind, fetcher) => {
-  const response = await fetcher(`${base.replace(/\/+$/, '')}/${kind}.json`)
+const fetchQualityJson = async (url, kind, fetcher) => {
+  const response = await fetcher(url)
   if (response.status === 404) return null
   if (!response.ok) throw new Error(`${kind}.json was answered with ${response.status}`)
   return response.json()
+}
+
+const readFromUrl = async (base, kind, fetcher) => {
+  const trimmed = base.replace(/\/+$/, '')
+  const primary = await fetchQualityJson(`${trimmed}/${kind}.json`, kind, fetcher)
+  if (primary !== null || !trimmed.endsWith(REGISTRY_URL_SUFFIX)) return primary
+  const legacyBase = `${trimmed.slice(0, -REGISTRY_URL_SUFFIX.length)}${LEGACY_URL_SUFFIX}`
+  return fetchQualityJson(`${legacyBase}/${kind}.json`, kind, fetcher)
 }
 
 /**

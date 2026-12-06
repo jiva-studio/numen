@@ -12,7 +12,7 @@ Every folder of `plugins/` with a `manifest.json` is in the registry. Its entry 
 - `screenshots/<name>-light.webp` and `screenshots/<name>-dark.webp`, one pair per screenshot;
 - the changelog: the commits that touched the folder, grouped by the commit that changed the `version` of the manifest;
 - the contributors: the people who wrote the commits that touched the folder, one per email address as `.mailmap` maps it, named as in their newest commit, with their commit counts, bots left out; online with a GitHub token, each also gets the login and avatar of their GitHub account from the commits API;
-- the mutation score and the coverage of the nightly `mutation.yml` and `coverage.yml`, which publish them at `https://dl.numen.md/plugins/quality/mutation.json` and `https://dl.numen.md/plugins/quality/coverage.json`;
+- the mutation score and the coverage of the nightly `mutation.yml` and `coverage.yml`, which publish per-plugin quality files at `https://dl.numen.md/plugins/catalog/<id>/quality.json` and aggregated indexes at `https://dl.numen.md/plugins/registry/mutation.json` and `https://dl.numen.md/plugins/registry/coverage.json`;
 - the tests of the folder, counted from the syntax trees of the source without running them, so commented-out code and text in strings do not count: the Go functions `go test` runs, `TestXxx(*testing.T)` and `FuzzXxx(*testing.F)` in `*_test.go`, read by `tools/plugin-registry/gosource` (a Go program on `go/parser`), TypeScript cases `it(` and `test(` in `*.test.ts` (an `.each` table counts once), and the stories exported from `*.stories.ts`, which run as browser tests; `node_modules`, `dist` and `testdata` are left out;
 - the dependencies and their vulnerabilities, below.
 
