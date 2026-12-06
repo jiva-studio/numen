@@ -2,6 +2,7 @@
  * The keys of the window and its start: the parts that connect the others to what the person does.
  */
 import type { PluginLoader } from '@numen/plugin-loader'
+import { isModalOpen } from '@numen/ui'
 import type { SettingsStore } from '@/entities/settings'
 import type { WindowTabs } from '@/entities/tab'
 import type { useVaults } from '@/entities/vault'
@@ -36,6 +37,7 @@ function createWindowKeys(deps: WindowKeysDeps): void {
       windowTabs,
       getTarget,
       handleShortcut: pluginCommands.handleShortcut,
+      isModalOpen,
       runApp: createAppKeyRunner({
         toggleSearch: palette.paletteSwitch.toggleSearch,
         toggleCommands: palette.paletteSwitch.toggleCommands,
