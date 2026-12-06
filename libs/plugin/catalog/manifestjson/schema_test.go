@@ -53,7 +53,7 @@ const everyFieldManifest = `{
 			{"name": "m", "title": "M", "type": "number", "required": true}],
 		"answers": {"keeps": "Keep", "retainedNotice": "Nothing changes", "action": "Run it", "detail": "On"}},
 		{"id": "task.erase", "title": "Erase", "warns": {"action": "Erase", "detail": "For good", "back": "Type the name"}}],
-		"tabKinds": [{"kind": "full", "title": "Full", "icon": "gauge", "when": "target.noteType == 'full'", "rank": "alternate", "isNoteEditor": true}], "feature": "full tabs", "category": "views",
+		"tabKinds": [{"kind": "full", "title": "Full", "icon": "gauge", "when": "target.noteType == 'full'", "rank": "alternate", "isNoteEditor": true}], "feature": "full tabs", "category": "views", "icon": "layout-grid",
 		"themes": [{"id": "full-dark", "name": "Full Dark", "appearance": "dark", "file": "themes/full-dark.css"}],
 		"handlers": [{"command": "app:file.createText", "title": "Transcribe", "when": "target.contentType.startsWith('audio/')"}],
 		"triggers": [{"event": "file.added", "command": "app:file.createText", "when": "config.org.example.full.mode == 'a'"}],

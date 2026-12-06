@@ -9,6 +9,7 @@
   "contributes": {
     "feature": "plex headings inline",
     "category": "views",
+    "icon": "heading-1",
     "slots": [
       { "slot": "plexGraph.nodeBelow", "view": "headings", "title": "Headings under a note" }
     ]

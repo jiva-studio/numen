@@ -8,6 +8,7 @@
   "permissions": ["vault:write"],
   "contributes": {
     "category": "views",
+    "icon": "loader",
     "slots": [
       {
         "slot": "titleBar.status",
