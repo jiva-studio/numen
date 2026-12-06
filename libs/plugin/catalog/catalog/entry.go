@@ -36,7 +36,8 @@ var ErrNotFound = errors.New("not found in the catalog")
 // ErrAlreadyOnDisk is a plugin that is on disk and is asked to be installed.
 var ErrAlreadyOnDisk = errors.New("plugin is already on disk")
 
-// Entry is one plugin as the catalog knows it.
+// Entry is one plugin as the catalog knows it. AuditStatus, Provenance and Revocation are what the
+// public registry publishes about Version.
 type Entry struct {
 	ID              string
 	Name            string
@@ -49,6 +50,9 @@ type Entry struct {
 	Requirements    manifest.Requirements
 	Incompatibility *manifest.IncompatibleError
 	Warnings        []string
+	AuditStatus     AuditStatus
+	Provenance      *Provenance
+	Revocation      *Revocation
 }
 
 // NewEntry returns the entry of a plugin whose manifest a source has read.
@@ -65,6 +69,9 @@ func NewEntry(source string, state State, m manifest.Manifest) Entry {
 		Requirements:    manifest.NewRequirements(m.Targets, m.Protocol),
 		Incompatibility: nil,
 		Warnings:        slices.Clone(m.Warnings),
+		AuditStatus:     AuditStatusNone,
+		Provenance:      nil,
+		Revocation:      nil,
 	}
 }
 

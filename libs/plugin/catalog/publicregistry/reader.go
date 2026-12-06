@@ -1,0 +1,208 @@
+// Package publicregistry reads what the public plugin registry publishes about the security of
+// plugins: the audit and the provenance of the version it lists of each plugin, and the revoked
+// plugin versions.
+//
+// The registry is the JSON document URL. The last copy read is kept in a file, so that an
+// application that starts offline still knows the revoked versions.
+package publicregistry
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/jiva-studio/numen/libs/plugin/catalog/catalog"
+	"github.com/jiva-studio/numen/libs/shared/atomicfile"
+)
+
+// Name is the name of the registry in a catalog.SourceError.
+const Name = "registry"
+
+// URL is the address the registry is published at.
+const URL = "https://dl.numen.md/plugins/registry/latest.json"
+
+// Schema is the version of the shape of the registry document this reader reads.
+const Schema = 1
+
+const maxDocumentBytes = 16 << 20
+
+// ErrStatus is an answer of the registry that is not 200.
+var ErrStatus = errors.New("the registry did not answer 200")
+
+// ErrMalformed is a registry document this reader cannot read.
+var ErrMalformed = errors.New("the registry document is malformed")
+
+// Config is where the registry is read from and kept. A copy younger than TTL is not read again,
+// a failed read is not repeated within RetryAfter, and one request takes at most Timeout. Now is
+// the clock the age is taken from. OnRevocationsChange, when set, is called after a read that
+// changed the revoked versions.
+type Config struct {
+	URL                 string
+	CachePath           string
+	TTL                 time.Duration
+	RetryAfter          time.Duration
+	Timeout             time.Duration
+	Now                 func() time.Time
+	OnRevocationsChange func()
+}
+
+// Reader reads the registry and keeps the last copy it read in memory and in the cache file.
+type Reader struct {
+	config Config
+	client *http.Client
+	load   sync.Once
+	fetch  sync.Mutex
+
+	mu        sync.RWMutex
+	state     catalog.SecurityState
+	readAt    time.Time
+	attemptAt time.Time
+	lastErr   error
+}
+
+// New returns the reader of the config. Nothing is read before the first call.
+func New(config Config) *Reader {
+	return &Reader{config: config, client: &http.Client{Timeout: config.Timeout}}
+}
+
+// Name returns Name.
+func (r *Reader) Name() string { return Name }
+
+// ReadSecurity returns the copy of the registry while it is younger than the TTL, else the
+// registry read anew. When the registry cannot be read, the last copy is returned with the
+// error; with none, an empty state.
+func (r *Reader) ReadSecurity(ctx context.Context) (catalog.SecurityState, error) {
+	r.loadCache()
+	if state, isDue, err := r.getCopy(); !isDue {
+		return state, err
+	}
+	r.fetch.Lock()
+	defer r.fetch.Unlock()
+	if state, isDue, err := r.getCopy(); !isDue {
+		return state, err
+	}
+	state, err := r.requestDocument(ctx)
+	if err != nil {
+		r.recordFailure(err)
+		r.mu.RLock()
+		current := r.state
+		r.mu.RUnlock()
+		return current, err
+	}
+	isChanged := r.replace(state)
+	writeErr := r.writeCache()
+	if isChanged && r.config.OnRevocationsChange != nil {
+		r.config.OnRevocationsChange()
+	}
+	return state, writeErr
+}
+
+// FindRevocation returns the reason the registry gives for revoking the plugin at the version, from
+// the last copy read, and whether it revokes it.
+func (r *Reader) FindRevocation(pluginID, version string) (string, bool) {
+	r.loadCache()
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	revocation, ok := r.state.FindRevocation(pluginID, version)
+	return revocation.Reason, ok
+}
+
+func (r *Reader) getCopy() (catalog.SecurityState, bool, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	now := r.config.Now()
+	hasCopy := !r.readAt.IsZero()
+	if hasCopy && now.Sub(r.readAt) < r.config.TTL {
+		return r.state, false, nil
+	}
+	if r.lastErr != nil && now.Sub(r.attemptAt) < r.config.RetryAfter {
+		return r.state, false, r.lastErr
+	}
+	return r.state, true, nil
+}
+
+func (r *Reader) recordFailure(err error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.attemptAt = r.config.Now()
+	r.lastErr = err
+}
+
+func (r *Reader) replace(state catalog.SecurityState) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	isChanged := !slices.Equal(r.state.Revocations, state.Revocations)
+	r.state = state
+	r.readAt = r.config.Now()
+	r.attemptAt = r.readAt
+	r.lastErr = nil
+	return isChanged
+}
+
+func (r *Reader) requestDocument(ctx context.Context) (state catalog.SecurityState, err error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, r.config.URL, nil)
+	if err != nil {
+		return catalog.SecurityState{}, fmt.Errorf("create the registry request: %w", err)
+	}
+	req.Header.Set("Accept", "application/json")
+	resp, err := r.client.Do(req)
+	if err != nil {
+		return catalog.SecurityState{}, fmt.Errorf("request the registry: %w", err)
+	}
+	defer func() { err = errors.Join(err, resp.Body.Close()) }()
+	if resp.StatusCode != http.StatusOK {
+		return catalog.SecurityState{}, fmt.Errorf("%w: %d", ErrStatus, resp.StatusCode)
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxDocumentBytes))
+	if err != nil {
+		return catalog.SecurityState{}, fmt.Errorf("read the registry: %w", err)
+	}
+	return decodeDocument(body)
+}
+
+func (r *Reader) loadCache() {
+	r.load.Do(func() {
+		data, err := os.ReadFile(r.config.CachePath)
+		if err != nil {
+			return
+		}
+		var stored cacheFile
+		if json.Unmarshal(data, &stored) != nil {
+			return
+		}
+		state, err := stored.Document.toState()
+		if err != nil {
+			return
+		}
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		r.state = state
+		r.readAt = stored.ReadAt
+	})
+}
+
+func (r *Reader) writeCache() error {
+	r.mu.RLock()
+	stored := cacheFile{ReadAt: r.readAt, Document: newDocument(r.state)}
+	r.mu.RUnlock()
+	data, err := json.Marshal(stored)
+	if err != nil {
+		return fmt.Errorf("encode the registry copy: %w", err)
+	}
+	if err := os.MkdirAll(filepath.Dir(r.config.CachePath), 0o700); err != nil {
+		return fmt.Errorf("create the registry copy folder: %w", err)
+	}
+	if err := atomicfile.WriteFile(r.config.CachePath, bytes.NewReader(data), 0o600); err != nil {
+		return fmt.Errorf("write the registry copy: %w", err)
+	}
+	return nil
+}
