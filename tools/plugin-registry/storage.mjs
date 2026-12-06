@@ -15,12 +15,11 @@ import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'n
 import { dirname, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
-  QUALITY_FILES,
+  QUALITY_KINDS,
   formatQualityFile,
   getPluginQualityPath,
   groupEntriesByPlugin,
   mergePluginQualityFile,
-  mergeQualityFile,
 } from '../shared/plugin-quality.mjs'
 import { PLUGINS_DIR, readPluginIdsByFolder } from '../shared/manifests.mjs'
 
@@ -101,9 +100,9 @@ const putObjects = async (local, remote) => {
 }
 
 /**
- * Merges `measured` into the aggregated registry index (`plugins/registry/<kind>.json`) and each
- * measured plugin's quality file (`plugins/catalog/<plugin-id>/quality.json`), then purges every
- * written path. A failed write purges the paths written before it and rethrows.
+ * Merges `measured` into the quality file of each measured plugin
+ * (`plugins/catalog/<plugin-id>/quality.json`), then purges every written path. A failed write
+ * purges the paths written before it and rethrows.
  *
  * @param {object} options
  * @param {'mutation' | 'coverage'} options.kind
@@ -121,23 +120,13 @@ export const mergeQualityObjects = async ({
   env = process.env,
   fetcher = fetch,
 }) => {
-  const path = QUALITY_FILES[kind]
-  if (!path) throw new Error(`no quality file called ${kind}`)
-  const stored = await readObject(storage, path, fetcher)
-  const merged = mergeQualityFile(
-    stored === null ? null : JSON.parse(stored.toString('utf8')),
-    measured.targets,
-    measured.measuredAt,
-  )
+  if (!QUALITY_KINDS.includes(kind)) throw new Error(`no quality kind called ${kind}`)
   const written = []
-  const pluginPaths = []
   try {
-    await writeObject(storage, path, formatQualityFile(merged), fetcher)
-    written.push(path)
     const idsByFolder = readPluginIdsByFolder(pluginsDir)
     for (const [pluginId, entries] of groupEntriesByPlugin(measured.targets, idsByFolder)) {
-      const pluginPath = getPluginQualityPath(pluginId)
-      const existing = await readObject(storage, pluginPath, fetcher)
+      const path = getPluginQualityPath(pluginId)
+      const existing = await readObject(storage, path, fetcher)
       const document = mergePluginQualityFile(
         pluginId,
         kind,
@@ -145,9 +134,8 @@ export const mergeQualityObjects = async ({
         entries,
         measured.measuredAt,
       )
-      await writeObject(storage, pluginPath, formatQualityFile(document), fetcher)
-      written.push(pluginPath)
-      pluginPaths.push(pluginPath)
+      await writeObject(storage, path, formatQualityFile(document), fetcher)
+      written.push(path)
     }
   } catch (error) {
     await purgePaths(written, env, fetcher).catch((purgeError) =>
@@ -156,19 +144,14 @@ export const mergeQualityObjects = async ({
     throw error
   }
   const purged = await purgePaths(written, env, fetcher)
-  return { path, merged, pluginPaths, purged }
+  return { paths: written, purged }
 }
 
 const mergeQuality = async (kind, local) => {
   const measured = JSON.parse(readFileSync(local, 'utf8'))
-  const { path, merged, pluginPaths, purged } = await mergeQualityObjects({
-    kind,
-    measured,
-    storage: getStorage(),
-  })
-  console.log(
-    `${path}: ${measured.targets.length} measured, ${merged.targets.length} stored, ${pluginPaths.length} plugin files`,
-  )
+  const { paths, purged } = await mergeQualityObjects({ kind, measured, storage: getStorage() })
+  console.log(`${kind}: ${measured.targets.length} targets measured, ${paths.length} plugin files`)
+  for (const path of paths) console.log(`put ${path}`)
   for (const url of purged) console.log(`purged ${url}`)
 }
 

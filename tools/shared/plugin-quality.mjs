@@ -2,22 +2,18 @@
  * Plugin quality files: the mutation score of `.github/workflows/mutation.yml` and the statement
  * coverage of `.github/workflows/coverage.yml`, one entry per measured target.
  *
- * An aggregated index is `{ "measuredAt": "<ISO time>", "targets": [{ "target",
+ * A measurement is `{ "measuredAt": "<ISO time>", "targets": [{ "target",
  * "mutationScore" | "coverage", "measuredAt" }] }`, ordered by target. A per-plugin quality file is
  * `{ "pluginId": "<id>", "measuredAt": "<ISO time>", "mutation"?: ..., "coverage"?: ... }`. A
  * target is named as `tools/ci-mutation/targets.mjs` names it: `plugins-<folder>`, with `-go` or
  * `-ts` where the folder holds both.
  */
 
-/** The storage paths of the aggregated quality indexes, under the downloads zone. */
-export const QUALITY_FILES = {
-  mutation: 'plugins/registry/mutation.json',
-  coverage: 'plugins/registry/coverage.json',
-}
-
 const TARGET_PREFIX = 'plugins-'
 const KIND_SUFFIXES = ['', '-go', '-ts']
-const QUALITY_KINDS = ['mutation', 'coverage']
+
+/** The measurements a plugin quality file holds. */
+export const QUALITY_KINDS = ['mutation', 'coverage']
 
 /** The path of a plugin's quality file, under `plugins/` of the downloads zone. */
 export const getPluginQualityFile = (pluginId) => `catalog/${pluginId}/quality.json`

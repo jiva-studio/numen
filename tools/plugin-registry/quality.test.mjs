@@ -1,5 +1,5 @@
 /**
- * Tests for reading plugin quality files, storage merging into per-plugin and aggregated paths, and
+ * Tests for reading plugin quality files, storage merging into per-plugin quality files, and
  * quality-from-run generation.
  */
 import assert from 'node:assert/strict'
@@ -63,7 +63,7 @@ test('the quality reader fails on a URL answered with an error', async () => {
   )
 })
 
-test('mergeQualityObjects writes aggregated index and per-plugin quality files', async () => {
+test('mergeQualityObjects writes only the quality file of each measured plugin', async () => {
   await withTempDir(async (dir) => {
     const pluginsDir = join(dir, 'plugins')
     mkdirSync(join(pluginsDir, 'todos'), { recursive: true })
@@ -102,8 +102,10 @@ test('mergeQualityObjects writes aggregated index and per-plugin quality files',
       ],
     ])
     const purgedUrls = []
+    const requested = []
     const storage = { base: 'https://storage.example/zone', key: 'secret' }
     const fetcher = async (url, init = {}) => {
+      requested.push(`${init.method ?? 'GET'} ${url}`)
       if (url.startsWith('https://api.bunny.net/purge?url=')) {
         purgedUrls.push(decodeURIComponent(url.split('url=')[1]))
         return createJsonResponse(200)
@@ -135,16 +137,19 @@ test('mergeQualityObjects writes aggregated index and per-plugin quality files',
       fetcher,
     })
 
-    assert.equal(result.path, 'plugins/registry/mutation.json')
-    assert.deepEqual(result.pluginPaths, ['plugins/catalog/md.numen.todos/quality.json'])
-
-    const aggregated = JSON.parse(store.get('plugins/registry/mutation.json'))
+    assert.deepEqual(result.paths, ['plugins/catalog/md.numen.todos/quality.json'])
     assert.deepEqual(
-      aggregated.targets.map((one) => [one.target, one.mutationScore]),
-      [
-        ['plugins-notes', 91],
-        ['plugins-todos-go', 84.2],
-      ],
+      requested.filter((one) => one.includes('/plugins/registry/')),
+      [],
+    )
+    assert.equal(
+      store.get('plugins/registry/mutation.json'),
+      JSON.stringify({
+        measuredAt: '2026-12-05T01:00:00Z',
+        targets: [
+          { target: 'plugins-notes', mutationScore: 91, measuredAt: '2026-12-05T01:00:00Z' },
+        ],
+      }),
     )
 
     const perPlugin = JSON.parse(store.get('plugins/catalog/md.numen.todos/quality.json'))
@@ -158,7 +163,6 @@ test('mergeQualityObjects writes aggregated index and per-plugin quality files',
     ])
 
     assert.deepEqual(purgedUrls, [
-      'https://dl.numen.md/plugins/registry/mutation.json',
       'https://dl.numen.md/plugins/catalog/md.numen.todos/quality.json',
     ])
   })
@@ -256,43 +260,17 @@ const createStorageFetcher =
     return { status: 200, ok: true, arrayBuffer: async () => Buffer.from(store.get(key)) }
   }
 
-test('mergeQualityObjects does not read the index under plugins/quality', async () => {
-  await withTempDir(async (dir) => {
-    const pluginsDir = join(dir, 'plugins')
-    writeManifests(pluginsDir, { todos: 'md.numen.todos' })
-    const store = new Map([
-      [
-        'plugins/quality/mutation.json',
-        JSON.stringify({
-          measuredAt: '2026-12-05T01:00:00Z',
-          targets: [
-            { target: 'plugins-notes', mutationScore: 91, measuredAt: '2026-12-05T01:00:00Z' },
-          ],
-        }),
-      ],
-    ])
-    const storage = { base: 'https://storage.example/zone', key: 'secret' }
-
-    await mergeQualityObjects({
-      kind: 'mutation',
-      measured: {
-        measuredAt: '2026-12-06T01:00:00Z',
-        targets: [
-          { target: 'plugins-todos-go', mutationScore: 84.2, measuredAt: '2026-12-06T01:00:00Z' },
-        ],
-      },
-      storage,
-      pluginsDir,
+test('mergeQualityObjects refuses a kind that is not measured', async () => {
+  await assert.rejects(
+    mergeQualityObjects({
+      kind: 'registry',
+      measured: { measuredAt: '2026-12-06T01:00:00Z', targets: [] },
+      storage: { base: 'https://storage.example/zone', key: 'secret' },
       env: {},
-      fetcher: createStorageFetcher(storage, store),
-    })
-
-    const aggregated = JSON.parse(store.get('plugins/registry/mutation.json'))
-    assert.deepEqual(
-      aggregated.targets.map((one) => one.target),
-      ['plugins-todos-go'],
-    )
-  })
+      fetcher: async () => createJsonResponse(500),
+    }),
+    /no quality kind called registry/,
+  )
 })
 
 const mergeTwoPlugins = ({ pluginsDir, storage, store, ...options }) =>
@@ -326,7 +304,6 @@ test('mergeQualityObjects purges the paths written before a failed plugin write 
       /writing plugins\/catalog\/md\.numen\.todos\/quality\.json was answered with 500/,
     )
     assert.deepEqual(purgedUrls, [
-      'https://dl.numen.md/plugins/registry/mutation.json',
       'https://dl.numen.md/plugins/catalog/md.numen.notes/quality.json',
     ])
   })

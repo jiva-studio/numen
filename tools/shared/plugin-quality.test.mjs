@@ -4,18 +4,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  QUALITY_FILES,
   getPluginQualityPath,
   groupEntriesByPlugin,
   mergePluginQualityFile,
   resolvePluginTarget,
 } from './plugin-quality.mjs'
 
-test('storage paths place aggregated indexes under plugins/registry and per-plugin files under plugins/catalog', () => {
-  assert.deepEqual(QUALITY_FILES, {
-    mutation: 'plugins/registry/mutation.json',
-    coverage: 'plugins/registry/coverage.json',
-  })
+test('a plugin quality file is stored under plugins/catalog', () => {
   assert.equal(
     getPluginQualityPath('md.numen.todos'),
     'plugins/catalog/md.numen.todos/quality.json',

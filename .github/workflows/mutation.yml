@@ -274,8 +274,8 @@ jobs:
         run: node tools/ci-mutation/badge.mjs
 
   # The score of each plugin target whose shards all reported is merged into
-  # plugins/registry/mutation.json and plugins/catalog/<plugin-id>/quality.json
-  # of the downloads zone; a target that did not finish keeps its stored score.
+  # plugins/catalog/<plugin-id>/quality.json of the downloads zone; a target
+  # that did not finish keeps its stored score.
   quality:
     name: Plugin quality
     needs: [shards, mutate]
