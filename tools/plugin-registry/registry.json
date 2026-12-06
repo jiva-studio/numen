@@ -8,5 +8,9 @@
     "md.numen.views.flashcards.studio",
     "md.numen.tools.sync"
   ],
+  "trustedSigners": [
+    "https://github.com/jiva-studio/numen/.github/workflows/plugin-build.yml@refs/tags/plugin-builder-v1",
+    "https://github.com/jiva-studio/numen/.github/workflows/release.yml@refs/heads/main"
+  ],
   "external": []
 }

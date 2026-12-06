@@ -87,6 +87,11 @@ export const PLUGIN_WORDS = {
   pluginEnabled: 'Enabled',
   pluginSwitch: (name: string) => `Enabled ${name}`,
   pluginVersion: (version: string) => `v${version}`,
+  pluginBadgeOfficial: 'Official',
+  pluginBadgeOfficialTitle: 'Built and maintained by Numen (Jiva Studio).',
+  pluginBadgeVerified: 'Verified build',
+  pluginBadgeVerifiedTitle:
+    'Cryptographically verified to be built from the public source at this commit.',
   /** The state of a plugin, on its row and on its page. */
   pluginState: PLUGIN_STATES,
   /** The accessible name of a plugin row: its name, and its state where it is not running. */

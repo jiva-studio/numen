@@ -6,7 +6,7 @@
 import { computed } from 'vue'
 import { getCategoryIcon } from './categoryIcons'
 import { getPluginCategory } from './filter'
-import type { ManagedPlugin } from './plugins'
+import { isOfficialPlugin, type ManagedPlugin } from './plugins'
 import { PLUGIN_WORDS as words } from './words'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -16,6 +16,8 @@ const props = defineProps<{
 
 /* --------------------------------- State ---------------------------------- */
 const icon = computed(() => getCategoryIcon(getPluginCategory(props.plugin)))
+const isOfficial = computed(() => isOfficialPlugin(props.plugin))
+const provenance = computed(() => props.plugin.provenance ?? null)
 </script>
 
 <template>
@@ -29,6 +31,23 @@ const icon = computed(() => getCategoryIcon(getPluginCategory(props.plugin)))
     />
     <div class="plugin-header__heading">
       <h2 class="plugin-header__title">{{ props.plugin.name }}</h2>
+      <span
+        v-if="isOfficial"
+        class="plugin-header__badge plugin-header__badge--official"
+        :title="words.pluginBadgeOfficialTitle"
+      >
+        {{ words.pluginBadgeOfficial }}
+      </span>
+      <a
+        v-if="provenance?.commitUrl"
+        class="plugin-header__badge plugin-header__badge--verified"
+        :href="provenance.commitUrl"
+        target="_blank"
+        rel="noopener"
+        :title="words.pluginBadgeVerifiedTitle"
+      >
+        {{ words.pluginBadgeVerified }}
+      </a>
       <span v-if="props.plugin.version" class="plugin-header__version">
         {{ words.pluginVersion(props.plugin.version) }}
       </span>
@@ -86,6 +105,35 @@ const icon = computed(() => getCategoryIcon(getPluginCategory(props.plugin)))
 
 .plugin-header__id {
   font-family: var(--numen-font-mono);
+}
+
+.plugin-header__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.0625rem 0.4375rem;
+  border: 1px solid var(--numen-border);
+  border-radius: 999px;
+  font-size: var(--numen-text-0, 0.75rem);
+  font-weight: 600;
+  line-height: 1.4;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.plugin-header__badge--official {
+  color: var(--numen-accent);
+  border-color: color-mix(in srgb, var(--numen-accent) 32%, var(--numen-border));
+  background: color-mix(in srgb, var(--numen-accent) 10%, transparent);
+}
+
+.plugin-header__badge--verified {
+  color: var(--numen-good-fg, #1f7a4c);
+  border-color: color-mix(in srgb, var(--numen-good-fg, #1f7a4c) 32%, var(--numen-border));
+  background: color-mix(in srgb, var(--numen-good-fg, #1f7a4c) 10%, transparent);
+}
+
+a.plugin-header__badge--verified:hover {
+  text-decoration: underline;
 }
 
 .plugin-header__description {

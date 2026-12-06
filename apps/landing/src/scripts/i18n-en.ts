@@ -2,6 +2,13 @@ export const EN: Record<string, string> = {
   download_no_nightly: 'No nightly build yet',
   plugin_download: 'Download Numen',
   plugin_built_in: 'Built into Numen',
+  plugin_badge_official: 'Official',
+  plugin_badge_official_title: 'Built and maintained by Numen (Jiva Studio).',
+  plugin_badge_verified: 'Verified build',
+  plugin_badge_verified_title:
+    'Cryptographically verified to be built from the public source at this commit.',
+  plugin_provenance_commit: 'Source commit',
+  plugin_provenance_run: 'Build log',
   plugin_tab_overview: 'Overview',
   plugin_tab_contributions: 'Contributions',
   plugin_tab_quality: 'Quality',

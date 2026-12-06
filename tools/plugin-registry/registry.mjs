@@ -16,13 +16,16 @@ export const OFFICIAL_OWNER = 'jiva-studio'
 const VOLATILE_KEYS = new Set(['generatedAt', 'contentHash', 'measuredAt', 'etag'])
 
 const REPO = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/
+const SIGNER_URI =
+  /^https:\/\/github\.com\/[A-Za-z0-9-]+\/[A-Za-z0-9._-]+\/\.github\/workflows\/[A-Za-z0-9._-]+@.+$/
+const NUMERIC_ID = /^[0-9]+$/
 
 /**
- * The external sources listed in `file`: `{ "external": [{ "id", "repo", "author" }] }`. A missing
- * file lists none.
+ * The external sources listed in `file`: `{ "external": [{ "id", "repo", "author", "repoId"?, "ownerId"? }] }`.
+ * A missing file lists none.
  *
  * @param {string} file
- * @returns {{ id: string, repo: string, author: string }[]}
+ * @returns {{ id: string, repo: string, author: string, repoId: string | null, ownerId: string | null }[]}
  */
 export const readSources = (file) => {
   if (!existsSync(file)) return []
@@ -40,8 +43,39 @@ export const readSources = (file) => {
     if (row.id.startsWith(OFFICIAL_PREFIX) && row.repo.split('/')[0] !== OFFICIAL_OWNER) {
       throw new Error(`${file}: ${row.id} uses ${OFFICIAL_PREFIX} from outside ${OFFICIAL_OWNER}`)
     }
+    if (row.repoId !== undefined && !NUMERIC_ID.test(String(row.repoId))) {
+      throw new Error(`${file}: ${row.id} has a non-numeric repoId`)
+    }
+    if (row.ownerId !== undefined && !NUMERIC_ID.test(String(row.ownerId))) {
+      throw new Error(`${file}: ${row.id} has a non-numeric ownerId`)
+    }
   }
-  return rows.map(({ id, repo, author }) => ({ id, repo, author }))
+  return rows.map(({ id, repo, author, repoId, ownerId }) => ({
+    id,
+    repo,
+    author,
+    repoId: repoId === undefined ? null : String(repoId),
+    ownerId: ownerId === undefined ? null : String(ownerId),
+  }))
+}
+
+/**
+ * The exact `buildSignerURI` values trusted to sign verified plugin and release builds. A missing
+ * file or omitted list returns none.
+ *
+ * @param {string} file
+ * @returns {string[]}
+ */
+export const readTrustedSigners = (file) => {
+  if (!existsSync(file)) return []
+  const rows = JSON.parse(readFileSync(file, 'utf8'))?.trustedSigners ?? []
+  if (
+    !Array.isArray(rows) ||
+    !rows.every((uri) => typeof uri === 'string' && SIGNER_URI.test(uri))
+  ) {
+    throw new Error(`${file}: "trustedSigners" must be a list of GitHub workflow signer URIs`)
+  }
+  return rows
 }
 
 /**
@@ -85,9 +119,12 @@ export const assertNoCollision = (sources, internals) => {
   const seen = new Set()
   for (const source of sources) {
     const name = source.repo.split('/')[1]
-    if (ids.has(source.id)) throw new Error(`external ${source.id} has the id of an internal plugin`)
+    if (ids.has(source.id))
+      throw new Error(`external ${source.id} has the id of an internal plugin`)
     if (folders.has(source.id) || folders.has(name)) {
-      throw new Error(`external ${source.id} (${source.repo}) has the name of an internal plugin folder`)
+      throw new Error(
+        `external ${source.id} (${source.repo}) has the name of an internal plugin folder`,
+      )
     }
     if (seen.has(source.id)) throw new Error(`external ${source.id} is listed twice`)
     seen.add(source.id)
@@ -107,7 +144,9 @@ const stripVolatile = (value) => {
 
 /** The SHA-256 of a registry's content, without the generation time, measurement times and ETags. */
 export const getContentHash = (registry) =>
-  createHash('sha256').update(JSON.stringify(stripVolatile(registry))).digest('hex')
+  createHash('sha256')
+    .update(JSON.stringify(stripVolatile(registry)))
+    .digest('hex')
 
 /**
  * The registry document of `plugins`, ordered by id, and the ids the catalog features.

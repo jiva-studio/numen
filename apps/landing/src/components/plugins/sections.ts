@@ -12,8 +12,8 @@ import {
 } from './catalog.ts'
 import type { PluginCheckStatus } from './registry.ts'
 
-/** A piece of text in a row, written as code or as words. */
-type RowText = { text: string; isCode: boolean }
+/** A piece of text in a row, written as code, words, or a link. */
+type RowText = { text: string; isCode: boolean; href?: string }
 
 /** One row: its name, its value as lines of text, and the status of a check. */
 type PluginRow = {
@@ -232,6 +232,31 @@ const listDependencyRows = (plugin: CatalogPlugin): PluginRow[] => {
   return [...packages, ...indirect]
 }
 
+const createLinkText = (text: string, href: string, isCode = false): RowText => ({
+  text,
+  isCode,
+  href,
+})
+
+const getCheckValueLines = (
+  plugin: CatalogPlugin,
+  check: { id: string; status: PluginCheckStatus; detail: string },
+): RowText[][] => {
+  const lines = check.detail.split('\n').map((line) => [createPlainText(line)])
+  if (check.id === 'attestation' && check.status === 'pass' && plugin.provenance) {
+    const { commit, commitUrl, runUrl } = plugin.provenance
+    const links: RowText[] = [
+      createTranslatedText('plugin_provenance_commit', 'Source commit'),
+      createLinkText(commit.slice(0, 7), commitUrl, true),
+    ]
+    if (runUrl) {
+      links.push(createLinkText(EN.plugin_provenance_run ?? 'Build log', runUrl))
+    }
+    lines.push(links)
+  }
+  return lines
+}
+
 /** The checks the registry ran, the known vulnerabilities, the dependencies and the tests. */
 export function listQualitySections(plugin: CatalogPlugin): PluginSection[] {
   const isReportedByAuthor = plugin.quality?.reportedBy === 'author'
@@ -241,7 +266,7 @@ export function listQualitySections(plugin: CatalogPlugin): PluginSection[] {
       plugin.checks.map((one) => ({
         ...createRow(
           [createTranslatedText(`plugin_check_${one.id}`, one.id)],
-          one.detail.split('\n').map((line) => [createPlainText(line)]),
+          getCheckValueLines(plugin, one),
         ),
         status: one.status,
       })),

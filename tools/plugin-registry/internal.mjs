@@ -1,7 +1,8 @@
 /**
  * The registry entry of a plugin of this repository: a folder of `plugins/` with a manifest.json.
  */
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { MANIFEST_FILE, readManifestFile } from '../shared/manifests.mjs'
 import { readInternalHistory } from './changelog.mjs'
@@ -17,7 +18,9 @@ import {
   checkScreenshots,
   checkStories,
   checkVulnerabilities,
+  createCheck,
 } from './checks.mjs'
+import { DEFAULT_VERIFIERS, resolveTagCommit } from './external.mjs'
 import { describeDownloads } from './downloads.mjs'
 import {
   describeManifest,
@@ -79,6 +82,57 @@ export const listCommitAccounts = async (github, repo, path) => {
   }
 }
 
+const SIGNATURE_FILE = /\.(sigstore\.json|intoto\.jsonl|sha256|asc|sig|txt|md)$/i
+
+/**
+ * Verifies the build provenance of the latest Numen release once per registry run. Internal
+ * plugins ship inside the Numen release and inherit its verified provenance.
+ */
+export const verifyInternalRelease = async ({
+  github,
+  trustedSigners = [],
+  verifiers = DEFAULT_VERIFIERS,
+}) => {
+  if (!verifiers.canVerifyAttestation()) {
+    return {
+      check: createCheck('attestation', 'skipped', 'gh is not installed.'),
+      provenance: null,
+    }
+  }
+  const latest = await github.getJson(`/repos/${INTERNAL_REPO}/releases/latest`)
+  if (latest.status !== 200 || !latest.body) {
+    return {
+      check: createCheck('attestation', 'skipped', 'No published Numen release.'),
+      provenance: null,
+    }
+  }
+  const release = latest.body
+  const asset = (release.assets ?? []).find((one) => !SIGNATURE_FILE.test(one.name))
+  if (!asset) {
+    return {
+      check: createCheck('attestation', 'skipped', 'No release artifact to verify.'),
+      provenance: null,
+    }
+  }
+  const commitSha = await resolveTagCommit(INTERNAL_REPO, release.tag_name, github)
+  const work = mkdtempSync(join(tmpdir(), 'numen-release-'))
+  try {
+    const file = join(work, asset.name)
+    writeFileSync(file, await github.getBytes(asset.browser_download_url))
+    const verified = await verifiers.verifyAttestation({
+      repo: INTERNAL_REPO,
+      file,
+      commitSha,
+      trustedSigners,
+    })
+    return verified && typeof verified === 'object' && 'check' in verified
+      ? { check: verified.check, provenance: verified.provenance ?? null }
+      : { check: verified, provenance: null }
+  } finally {
+    rmSync(work, { recursive: true, force: true })
+  }
+}
+
 /**
  * The entry of the plugin folder `folder`.
  *
@@ -113,7 +167,12 @@ export const collectInternal = async (folder, context) => {
   const downloads = await describeDownloads(json.dependencies, context.knownSizes, context.getSize)
   const tests = countTests(dir)
   const quality = getInternalQuality(folder, context.quality, tests)
-  const source = await inspectSource({ dir, lockRoot: context.root, json, readers: context.readers })
+  const source = await inspectSource({
+    dir,
+    lockRoot: context.root,
+    json,
+    readers: context.readers,
+  })
   return {
     ...fields,
     source: {
@@ -133,6 +192,7 @@ export const collectInternal = async (folder, context) => {
     downloads,
     permissionsAdded,
     artifacts: [],
+    provenance: context.internalRelease?.provenance ?? null,
     dependencies: source.dependencies,
     vulnerabilities: source.scan.vulnerabilities ?? [],
     checks: [
@@ -141,6 +201,7 @@ export const collectInternal = async (folder, context) => {
       checkReadme(readme),
       checkScreenshots(screenshots),
       checkAddedPermissions(permissionsAdded),
+      context.internalRelease?.check,
       checkHasTests(tests),
       checkMutationScore(quality?.entries),
       checkStories(source.stories),
@@ -151,4 +212,3 @@ export const collectInternal = async (folder, context) => {
     quality,
   }
 }
-

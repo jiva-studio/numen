@@ -59,7 +59,7 @@ The registry runs these checks itself and shows them on the Quality tab of each 
 | `screenshots`: at least one, in light and dark | yes | yes |
 | `permissions`: a warning when the current version added permissions | yes | yes |
 | `artifacts`: a SHA-256 for each artifact | | yes |
-| `attestation`: `gh attestation verify` of each artifact | | where gh is installed |
+| `attestation`: `gh attestation verify --format json` of each artifact against `trustedSigners`, `github-hosted` runner and release commit SHA | latest Numen release, online where gh is installed | where gh is installed |
 | `tests`: passed, or a warning when no test was counted; the counts are in the tests section | yes | from `quality.json` |
 | `mutation`: passed when every measured mutation score is at least 80 percent, else a warning; not run when none is measured; the scores are in the tests section | yes | from `quality.json` |
 | `stories`: every Vue component is shown by a story | yes | in the source at the tag |

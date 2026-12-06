@@ -34,6 +34,7 @@ import {
   collectInternal,
   listCommitAccounts,
   readRepositoryLicense,
+  verifyInternalRelease,
 } from './internal.mjs'
 import { readQualityFiles } from './quality.mjs'
 import { createSourceReaders } from './source.mjs'
@@ -44,6 +45,7 @@ import {
   formatRegistry,
   readFeaturedIds,
   readSources,
+  readTrustedSigners,
 } from './registry.mjs'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
@@ -113,12 +115,27 @@ export const collectRegistry = async ({
   generatedAt = new Date().toISOString(),
 }) => {
   const previousById = new Map((previous?.plugins ?? []).map((one) => [one.id, one]))
+  const trustedSigners = readTrustedSigners(sources)
   const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN
   const github = createGitHub({ token, fetcher })
+  let internalRelease = null
+  if (!isOffline && trustedSigners.length > 0) {
+    try {
+      internalRelease = await verifyInternalRelease({
+        github,
+        trustedSigners,
+        ...(verifiers ? { verifiers } : {}),
+      })
+    } catch (error) {
+      console.warn(`::warning::${INTERNAL_REPO}: ${error.message}`)
+    }
+  }
   const context = {
     root,
     outDir,
     previousById,
+    trustedSigners,
+    internalRelease,
     license: readRepositoryLicense(root),
     knownSizes: listKnownSizes(previous),
     getSize: isOffline ? async () => null : (url) => fetchSize(url, fetcher),
@@ -149,7 +166,8 @@ const readOption = (args, name, fallback) =>
 const main = async () => {
   const args = process.argv.slice(2)
   const outDir = readOption(args, '--out', null)
-  if (!outDir) throw new Error('usage: collect.mjs --out <dir> [--previous <file>] [--quality <dir|url>]')
+  if (!outDir)
+    throw new Error('usage: collect.mjs --out <dir> [--previous <file>] [--quality <dir|url>]')
   const previous = readPrevious(readOption(args, '--previous', null))
   const registry = await collectRegistry({
     root: ROOT,
@@ -164,7 +182,10 @@ const main = async () => {
   writeFileSync(join(outDir, LATEST_FILE), formatRegistry(registry))
   writeFileSync(join(outDir, `${registry.generatedAt.slice(0, 10)}.json`), formatRegistry(registry))
   if (process.env.GITHUB_OUTPUT) {
-    appendFileSync(process.env.GITHUB_OUTPUT, `changed=${isChanged}\ndate=${registry.generatedAt.slice(0, 10)}\n`)
+    appendFileSync(
+      process.env.GITHUB_OUTPUT,
+      `changed=${isChanged}\ndate=${registry.generatedAt.slice(0, 10)}\n`,
+    )
   }
   console.log(
     `${registry.plugins.length} plugins, content ${registry.contentHash.slice(0, 12)}, ${isChanged ? 'changed' : 'unchanged'}`,

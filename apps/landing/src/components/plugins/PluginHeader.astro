@@ -1,8 +1,9 @@
 ---
 /** The head of a plugin page: icon, name, description, who makes it, and the download button. */
 import PluginTile from './PluginTile.astro'
-import { type CatalogPlugin } from './catalog'
+import { type CatalogPlugin, isVerifiedBuild } from './catalog'
 import { DOWNLOAD } from '../page/site'
+import { EN } from '../../scripts/i18n-en'
 
 interface Props {
   plugin: CatalogPlugin
@@ -10,12 +11,40 @@ interface Props {
 
 const { plugin } = Astro.props
 const isInternal = plugin.source.kind === 'internal'
+const hasVerifiedBuild = isVerifiedBuild(plugin)
 ---
 
 <header class="plugin-head">
   <PluginTile class="plugin-tile--large" plugin={plugin} />
   <div class="plugin-head__text">
-    <h1>{plugin.name}</h1>
+    <div class="plugin-head__title-row">
+      <h1>{plugin.name}</h1>
+      {
+        (plugin.isOfficial || hasVerifiedBuild) && (
+          <span class="plugin-badges">
+            {plugin.isOfficial && (
+              <span
+                class="plugin-badge plugin-badge--official"
+                title={EN.plugin_badge_official_title}
+              >
+                {EN.plugin_badge_official}
+              </span>
+            )}
+            {hasVerifiedBuild && plugin.provenance && (
+              <a
+                class="plugin-badge plugin-badge--verified"
+                href={plugin.provenance.commitUrl}
+                target="_blank"
+                rel="noopener"
+                title={EN.plugin_badge_verified_title}
+              >
+                {EN.plugin_badge_verified}
+              </a>
+            )}
+          </span>
+        )
+      }
+    </div>
     <p class="plugin-head__lede">{plugin.description}</p>
     <p class="plugin-head__meta">
       <span class="plugin-head__author">
