@@ -26,5 +26,9 @@ export interface ShortFingerprintParts {
 export function splitShortFingerprint(value: string): ShortFingerprintParts {
   const groups = value.trim().split(/\s+/).filter(Boolean)
   if (groups.length <= 2) return { first: groups.join(' '), middle: '', last: '' }
-  return { first: groups[0] ?? '', middle: groups.slice(1, -1).join(' '), last: groups[groups.length - 1] ?? '' }
+  return {
+    first: groups[0] ?? '',
+    middle: groups.slice(1, -1).join(' '),
+    last: groups[groups.length - 1] ?? '',
+  }
 }

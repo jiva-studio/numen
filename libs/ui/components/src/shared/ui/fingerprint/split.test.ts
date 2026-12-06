@@ -17,7 +17,11 @@ describe('splitting a fingerprint', () => {
 
 describe('splitShortFingerprint', () => {
   it('separates the first and the last group from the ones between them', () => {
-    expect(splitShortFingerprint('44FB 9B81 C6DB 1F6A')).toEqual({ first: '44FB', middle: '9B81 C6DB', last: '1F6A' })
+    expect(splitShortFingerprint('44FB 9B81 C6DB 1F6A')).toEqual({
+      first: '44FB',
+      middle: '9B81 C6DB',
+      last: '1F6A',
+    })
   })
 
   it('keeps a value of two groups whole', () => {
