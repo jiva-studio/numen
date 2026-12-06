@@ -258,7 +258,8 @@ export const USECASE_SDK_PACKAGES = [
 ]
 
 /**
- * The shared libraries a use case may import. `identity` supplies keys and the device chain.
+ * The shared libraries a use case may import by name. `identity` supplies keys and the device chain.
+ * A shared library that computes on its arguments (see `findPurePackages`) needs no name here.
  * A use case reaches the Sync server and blob cipher through ports.
  */
 export const USECASE_SHARED_PACKAGES = [`${GO_MODULE_ROOT}libs/shared/identity`]
@@ -308,14 +309,15 @@ function listThirdPartyPackages(plugin, packages) {
   return listing
 }
 
-/** The third-party packages the backends of `files` import that compute on their arguments, read with `go list`. */
+/** The third-party packages and the `libs/shared` packages the backends of `files` import that compute on their arguments, read with `go list`. */
 function readPureThirdPartyPackages(files) {
   const byPlugin = new Map()
   for (const { file, imports } of files) {
     const [root, plugin, tier] = file.split('/')
     if (root !== 'plugins' || tier !== 'backend') continue
     const wanted = byPlugin.get(plugin) ?? new Set()
-    for (const { value } of imports) if (isThirdPartyImport(value)) wanted.add(value)
+    for (const { value } of imports)
+      if (isThirdPartyImport(value) || value.startsWith(SHARED_GO_LIBRARIES)) wanted.add(value)
     byPlugin.set(plugin, wanted)
   }
   const pure = new Set()
@@ -371,6 +373,7 @@ const getAdapterTechnology = (inner) =>
 function isAllowedUseCaseImport(value, plugin, vendors, pure) {
   if (USECASE_STANDARD_IMPORTS.includes(value)) return true
   if (isThirdPartyImport(value)) return pure.has(value)
+  if (value.startsWith(SHARED_GO_LIBRARIES) && pure.has(value)) return true
   const sdk = `${GO_MODULE_ROOT}${SDK_GO_DIR}/`
   if (value.startsWith(sdk))
     return USECASE_SDK_PACKAGES.includes(value.slice(sdk.length).split('/')[0])
