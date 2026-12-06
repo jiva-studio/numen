@@ -960,7 +960,6 @@ img.plugin-avatar {
 }
 
 .plugin-section {
-  max-width: 46rem;
   margin-bottom: 2rem;
 }
 
@@ -1058,10 +1057,6 @@ img.plugin-avatar {
   list-style: none;
 }
 
-.plugin-changelog {
-  max-width: 46rem;
-}
-
 .plugin-changelog > li {
   display: grid;
   grid-template-columns: 13.75rem minmax(0, 1fr);
@@ -1119,7 +1114,6 @@ img.plugin-avatar {
 }
 
 .plugin-audit {
-  max-width: 46rem;
   font-size: 0.9375rem;
 }
 
@@ -1246,7 +1240,6 @@ img.plugin-avatar {
 }
 
 .plugin-readme {
-  max-width: 40rem;
   font-size: 1.0625rem;
 }
 
