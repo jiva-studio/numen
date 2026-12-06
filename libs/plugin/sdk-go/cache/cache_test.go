@@ -93,7 +93,7 @@ func TestAsyncGet_ServesStaleWhileRevalidating(t *testing.T) {
 	c := cache.New[[]string](
 		"models",
 		cache.WithTTL(5*time.Minute),
-		cache.WithAsync(true),
+		cache.WithBackground(cache.Spawn),
 		cache.WithClock(now),
 	)
 
@@ -142,7 +142,7 @@ func TestAsyncGetRecordsFailureAfterBackgroundError(t *testing.T) {
 	plugintest.GrantStorage(t)
 
 	var reported atomic.Value
-	c := cache.New[[]string]("models", cache.WithAsync(true), cache.WithErrorHandler(func(err error) {
+	c := cache.New[[]string]("models", cache.WithBackground(cache.Spawn), cache.WithErrorHandler(func(err error) {
 		reported.Store(err.Error())
 	}))
 	gate := make(chan struct{})
@@ -169,7 +169,7 @@ func TestDiskPersistenceAcrossTwoCacheInstances(t *testing.T) {
 		t.Fatalf("c1.Get = %v, %v, %v", got1, found1, err1)
 	}
 
-	c2 := cache.New[[]string]("models", cache.WithDir(dir), cache.WithAsync(true))
+	c2 := cache.New[[]string]("models", cache.WithDir(dir), cache.WithBackground(cache.Spawn))
 	refreshGate := make(chan struct{})
 	got2, found2, err2 := c2.Get(t.Context(), "agent-a", func(context.Context) ([]string, error) {
 		<-refreshGate
@@ -438,7 +438,7 @@ func TestCacheZeroValueTimeoutDiskCorruptAndAsyncInFlightEdgeCases(t *testing.T)
 
 	now := newFakeClock(time.Unix(5000, 0))
 	var nilLoadErrs atomic.Int32
-	memAsync := cache.New[string]("", cache.WithAsync(true), cache.WithTTL(time.Second), cache.WithClock(now), cache.WithErrorHandler(func(error) {
+	memAsync := cache.New[string]("", cache.WithBackground(cache.Spawn), cache.WithTTL(time.Second), cache.WithClock(now), cache.WithErrorHandler(func(error) {
 		nilLoadErrs.Add(1)
 	}))
 	memAsync.Put("a", "stale-val")
@@ -470,7 +470,7 @@ func TestCacheZeroValueTimeoutDiskCorruptAndAsyncInFlightEdgeCases(t *testing.T)
 	var asyncCalls atomic.Int32
 	gate := make(chan struct{})
 	started := make(chan struct{})
-	diskAsync := cache.New[[]string]("inflight", cache.WithDir(dir), cache.WithAsync(true), cache.WithTTL(time.Second), cache.WithClock(now))
+	diskAsync := cache.New[[]string]("inflight", cache.WithDir(dir), cache.WithBackground(cache.Spawn), cache.WithTTL(time.Second), cache.WithClock(now))
 	_, found, err := diskAsync.Get(t.Context(), "miss", func(context.Context) ([]string, error) {
 		if asyncCalls.Add(1) == 1 {
 			close(started)
@@ -536,13 +536,6 @@ func TestCacheZeroValueTimeoutDiskCorruptAndAsyncInFlightEdgeCases(t *testing.T)
 		t.Fatalf("expected zeroFailCache error and HasFailed=true, got %v", err)
 	}
 
-	nilClockTTL := cache.New[string]("nil-clock", cache.WithTTL(time.Hour))
-	nilClockTTL.SetClock(nil)
-	nilClockTTL.Put("k", "v")
-	if v, found, err := nilClockTTL.Get(t.Context(), "k", nil); err != nil || !found || v != "v" {
-		t.Fatalf("nilClockTTL with TTL Get = %q, %v, %v", v, found, err)
-	}
-
 	var unnamedErrs []error
 	unnamedDisk := cache.New[string]("", cache.WithDisk(true), cache.WithDir(dir), cache.WithErrorHandler(func(err error) {
 		unnamedErrs = append(unnamedErrs, err)
@@ -600,11 +593,11 @@ func TestADiskEntryWithinItsTTLIsServedAfterARestart(t *testing.T) {
 func TestAnAsyncDiskEntryPastItsTTLIsRefreshedAfterAReadWithoutALoader(t *testing.T) {
 	dir := t.TempDir()
 	now := newFakeClock(time.Unix(6000, 0))
-	before := cache.New[[]string]("models", cache.WithDir(dir), cache.WithTTL(time.Hour), cache.WithAsync(true), cache.WithClock(now))
+	before := cache.New[[]string]("models", cache.WithDir(dir), cache.WithTTL(time.Hour), cache.WithBackground(cache.Spawn), cache.WithClock(now))
 	before.Put("k", []string{"old"})
 	now.Advance(2 * time.Hour)
 
-	after := cache.New[[]string]("models", cache.WithDir(dir), cache.WithTTL(time.Hour), cache.WithAsync(true), cache.WithClock(now))
+	after := cache.New[[]string]("models", cache.WithDir(dir), cache.WithTTL(time.Hour), cache.WithBackground(cache.Spawn), cache.WithClock(now))
 	if got, found, err := after.Get(t.Context(), "k", nil); err != nil || !found || !slices.Equal(got, []string{"old"}) {
 		t.Fatalf("Get() without a loader = %v, %v, %v, want the list from disk", got, found, err)
 	}
@@ -623,11 +616,11 @@ func TestAnAsyncDiskEntryPastItsTTLIsRefreshedAfterAReadWithoutALoader(t *testin
 func TestAnAsyncDiskEntryWithinItsTTLIsServedWithoutALoad(t *testing.T) {
 	dir := t.TempDir()
 	now := newFakeClock(time.Unix(6000, 0))
-	before := cache.New[[]string]("models", cache.WithDir(dir), cache.WithTTL(time.Hour), cache.WithAsync(true), cache.WithClock(now))
+	before := cache.New[[]string]("models", cache.WithDir(dir), cache.WithTTL(time.Hour), cache.WithBackground(cache.Spawn), cache.WithClock(now))
 	before.Put("k", []string{"kept"})
 	now.Advance(30 * time.Minute)
 
-	after := cache.New[[]string]("models", cache.WithDir(dir), cache.WithTTL(time.Hour), cache.WithAsync(true), cache.WithClock(now))
+	after := cache.New[[]string]("models", cache.WithDir(dir), cache.WithTTL(time.Hour), cache.WithBackground(cache.Spawn), cache.WithClock(now))
 	var calls atomic.Int32
 	got, found, err := after.Get(t.Context(), "k", func(context.Context) ([]string, error) {
 		calls.Add(1)
@@ -643,11 +636,11 @@ func TestAnAsyncDiskEntryWithinItsTTLIsServedWithoutALoad(t *testing.T) {
 func TestAnAsyncDiskEntryPastItsTTLIsServedAndRefreshedOnce(t *testing.T) {
 	dir := t.TempDir()
 	now := newFakeClock(time.Unix(6000, 0))
-	before := cache.New[[]string]("models", cache.WithDir(dir), cache.WithTTL(time.Hour), cache.WithAsync(true), cache.WithClock(now))
+	before := cache.New[[]string]("models", cache.WithDir(dir), cache.WithTTL(time.Hour), cache.WithBackground(cache.Spawn), cache.WithClock(now))
 	before.Put("k", []string{"old"})
 	now.Advance(2 * time.Hour)
 
-	after := cache.New[[]string]("models", cache.WithDir(dir), cache.WithTTL(time.Hour), cache.WithAsync(true), cache.WithClock(now))
+	after := cache.New[[]string]("models", cache.WithDir(dir), cache.WithTTL(time.Hour), cache.WithBackground(cache.Spawn), cache.WithClock(now))
 	var calls atomic.Int32
 	load := func(context.Context) ([]string, error) {
 		calls.Add(1)
