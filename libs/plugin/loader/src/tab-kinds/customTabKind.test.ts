@@ -86,13 +86,15 @@ describe('createPluginPaneWrapper', () => {
     expect(root.querySelector('.prop-path')?.textContent).toBe('notes/meeting.md')
   })
 
-  it('hands the component no path from a state that holds none as path', async () => {
+  it('reads the path of a tab from the member path alone', async () => {
     const InnerComponent = defineComponent({
       props: { path: { type: String, default: 'none' } },
       setup: (props) => () => h('span', { class: 'prop-path' }, props.path),
     })
     const Wrapper = createPluginPaneWrapper('test.plugin', InnerComponent)
-    const wrapper = mount(Wrapper, { props: { state: { file: 'a.md', at: 'b.md' } } })
+    const wrapper = mount(Wrapper, {
+      props: { state: { file: 'a.md', at: 'b.md' } },
+    })
     await wrapper.vm.$nextTick()
 
     const root = wrapper.element.shadowRoot ?? wrapper.element
