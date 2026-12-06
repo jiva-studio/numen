@@ -54,6 +54,27 @@ message CatalogEntry {
   // requirement it fails.
   CatalogIncompatibility incompatibility = 9;
   string incompatibility_detail = 10;
+  // audit_status is the result of the security audit of this version that the public registry
+  // publishes: pass, warn or fail, empty where it publishes none.
+  string audit_status = 11;
+  // provenance is the verified build of this version, absent where the registry publishes none.
+  CatalogProvenance provenance = 12;
+}
+
+// CatalogProvenance is the verified build of a plugin version: the commit it was built from and the
+// run that built it. run_url is empty where the registry names no run.
+message CatalogProvenance {
+  string commit = 1;
+  string commit_url = 2;
+  string run_url = 3;
+}
+
+// CatalogRevocation is a plugin version the public registry revokes. The version "*" revokes every
+// version of the plugin.
+message CatalogRevocation {
+  string id = 1;
+  string version = 2;
+  string reason = 3;
 }
 
 // CatalogSourceError is a source that could not be read in full.
@@ -68,6 +89,9 @@ message ListCatalogResponse {
   repeated CatalogEntry entries = 1;
   // source_errors are the sources that failed. The entries of the others are listed.
   repeated CatalogSourceError source_errors = 2;
+  // revocations are the plugin versions the public registry revokes, against which a client checks
+  // the version it has installed.
+  repeated CatalogRevocation revocations = 3;
 }
 
 message GetCatalogEntryRequest {
