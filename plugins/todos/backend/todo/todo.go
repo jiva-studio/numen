@@ -62,8 +62,16 @@ type Task struct {
 
 // IsSame reports whether two tasks hold the same fields; a missing list and an empty one are the same.
 func (t Task) IsSame(other Task) bool {
+	return t.hasSameScalars(other) && t.hasSameLists(other)
+}
+
+func (t Task) hasSameScalars(other Task) bool {
 	return t.Path == other.Path && t.Line == other.Line && t.ProseLine == other.ProseLine && t.Raw == other.Raw &&
 		t.Text == other.Text && t.Status == other.Status && t.Priority == other.Priority && t.Due == other.Due &&
-		t.DoneOn == other.DoneOn && t.Recurrence == other.Recurrence && t.Depth == other.Depth &&
-		slices.Equal(t.Projects, other.Projects) && slices.Equal(t.Contexts, other.Contexts) && slices.Equal(t.Issues, other.Issues)
+		t.DoneOn == other.DoneOn && t.Recurrence == other.Recurrence && t.Depth == other.Depth
+}
+
+func (t Task) hasSameLists(other Task) bool {
+	return slices.Equal(t.Projects, other.Projects) && slices.Equal(t.Contexts, other.Contexts) &&
+		slices.Equal(t.Issues, other.Issues)
 }

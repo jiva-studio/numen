@@ -5,6 +5,7 @@ import {
   MAX_SERVICE_LINES,
   findOversizedServices,
   findPluginBackendLayerInversions,
+  findPurePackages,
   findServiceImportsOffAllowList,
   findOversizedBackendPackages,
   findProtocolMismatches,
@@ -428,9 +429,38 @@ test('wire imports the api, domain, use cases, ports and its sibling wire packag
   )
 })
 
+const VENDOR_LISTING = new Map([
+  ['golang.org/x/text/unicode/norm', ['encoding/binary', 'fmt', 'golang.org/x/text/transform', 'io', 'sync']],
+  ['golang.org/x/text/transform', ['bytes', 'errors', 'io', 'unicode/utf8']],
+  ['golang.org/x/text/cases', ['golang.org/x/text/transform', 'strings', 'unicode']],
+  ['golang.org/x/net/html', ['bufio', 'bytes', 'fmt', 'golang.org/x/net/html/atom', 'io', 'strings']],
+  ['golang.org/x/net/html/atom', []],
+  ['github.com/open-spaced-repetition/go-fsrs/v3', ['fmt', 'math', 'strconv', 'time']],
+  ['github.com/go-shiori/go-readability', ['net/http', 'golang.org/x/net/html']],
+  ['modernc.org/sqlite', ['database/sql', 'unsafe']],
+  ['example.com/wraps', ['example.com/touchesfiles']],
+  ['example.com/touchesfiles', ['os']],
+  ['example.com/missing', ['example.com/not-listed']],
+])
+const PURE = findPurePackages(VENDOR_LISTING)
+
+test('a third-party package is pure when every import of it, and of what it imports, computes on its arguments', () => {
+  assert.deepEqual(
+    [...PURE].sort(),
+    [
+      'github.com/open-spaced-repetition/go-fsrs/v3',
+      'golang.org/x/net/html',
+      'golang.org/x/net/html/atom',
+      'golang.org/x/text/cases',
+      'golang.org/x/text/transform',
+      'golang.org/x/text/unicode/norm',
+    ],
+  )
+})
+
 const refusedImports = (file, imports) => {
   const source = `package x\n\nimport (\n${imports.map((one) => `\t"${one}"\n`).join('')})\n`
-  return findPluginBackendLayerInversions([{ file, imports: getGoReferences(source).imports }]).map(
+  return findPluginBackendLayerInversions([{ file, imports: getGoReferences(source).imports }], PURE).map(
     (one) => one.symbol.split(' in plugins/')[0],
   )
 }
@@ -605,7 +635,7 @@ test('a manifest that names another protocol version, or none, is reported', () 
   ])
 })
 
-test('a use case refuses a format, template or reflection package and a third-party module off the pure list', () => {
+test('a use case refuses a format, template or reflection package and a third-party package that is not pure', () => {
   assert.deepEqual(
     refusedImports('plugins/a/backend/usecase/cards/x.go', [
       'encoding/json',
@@ -627,17 +657,19 @@ test('a use case refuses a format, template or reflection package and a third-pa
   )
 })
 
-test('a domain package refuses a third-party module off the pure list and accepts one on it', () => {
+test('a domain package refuses a third-party package that is not pure and accepts one that is', () => {
   assert.deepEqual(
     refusedImports('plugins/a/backend/domain/deck/x.go', [
       'golang.org/x/text/unicode/norm',
       'github.com/open-spaced-repetition/go-fsrs/v3',
       'github.com/go-shiori/go-readability',
       'modernc.org/sqlite',
+      'example.com/wraps',
     ]),
     [
       'domain package domain/deck imports github.com/go-shiori/go-readability',
       'domain package domain/deck imports modernc.org/sqlite',
+      'domain package domain/deck imports example.com/wraps',
     ],
   )
 })
@@ -651,7 +683,7 @@ test('a top-level package that imports a vendor module is an engine and no domai
     { file: 'plugins/a/backend/readability/x.go', imports: parse(['github.com/go-shiori/go-readability']) },
     { file: 'plugins/a/backend/epub/x.go', imports: parse(['golang.org/x/net/html']) },
     { file: 'plugins/a/backend/usecase/pages/x.go', imports: parse([`${own}/readability`, `${own}/epub`]) },
-  ])
+  ], PURE)
   assert.deepEqual(
     found.map((one) => one.symbol.split(' in plugins/')[0]),
     [`use case usecase/pages imports ${own}/readability`],
