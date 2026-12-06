@@ -379,11 +379,12 @@ export interface WikilinkChoice {
 }
 
 // EditorHandle is what a note editor lets its tab call: moving the keyboard into it, laying it out
-// again, and scrolling to a line. Each answers false where the editor cannot.
+// again, and scrolling to a line. focus answers false where the editor cannot. reveal settles once the
+// line is shown, which is after the editor holds its text when it has none yet.
 export interface EditorHandle {
   focus?(): boolean
   measure?(): void
-  reveal?(line: number): boolean
+  reveal?(line: number): Promise<void>
 }
 
 // NoteTabState is the `state` prop the window passes the component of a note tab. The refs

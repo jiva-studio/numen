@@ -188,7 +188,7 @@ function createCustomTabState(targetPath: string, deps: CustomTabStateDeps) {
   const isLoading = ref(false)
   let currentPath = targetPath
   let hasEdited = false
-  const lines = createLineReveal(() => !isLoading.value)
+  const lines = createLineReveal()
   let write = createNoteWriter(targetPath, deps.hostDeps?.kinds.writeNote, errorMessageRef)
 
   const readAt = (pathToRead: string): void => {
@@ -214,9 +214,7 @@ function createCustomTabState(targetPath: string, deps: CustomTabStateDeps) {
     errorMessage: errorMessageRef,
     isLoading,
     body: computed(() => noteRef.value.body),
-    attachEditor: (attached: EditorHandle | null): void => {
-      lines.attach(attached)
-    },
+    attachEditor: (attached: EditorHandle | null): Promise<void> => lines.attach(attached),
     revealLine: lines.reveal,
     measure: lines.measure,
     updateBody: (body: string) => {

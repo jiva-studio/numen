@@ -6,7 +6,7 @@ import { requests } from './requests'
 
 const createStub = (
   name: string,
-  answers: Record<string, (...args: never[]) => boolean | number | undefined>,
+  answers: Record<string, (...args: never[]) => boolean | number | Promise<void> | undefined>,
 ) =>
   defineComponent({
     name,
@@ -20,7 +20,7 @@ const createStub = (
 export const editor = createStub('Editor', {
   focus: () => true,
   measure: () => (requests.measured += 1),
-  reveal: () => true,
+  reveal: () => Promise.resolve(),
 })
 
 export const reader = createStub('Reader', {

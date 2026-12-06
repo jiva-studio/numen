@@ -167,8 +167,10 @@ export function registerTabKindEntry(
       opening
         ?.then((tabId) => {
           if (line === undefined) return
-          const state = getTabState(tabId) as { revealLine?: (line: number) => void } | undefined
-          state?.revealLine?.(line)
+          const state = getTabState(tabId) as
+            | { revealLine?: (line: number) => Promise<void> }
+            | undefined
+          return state?.revealLine?.(line)
         })
         .catch((error: unknown) => reportError(deps, pluginId, error))
     })

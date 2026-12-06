@@ -120,9 +120,43 @@ function watchConfiguration(
   )
 }
 
+function createLineRequests(getView: () => EditorView | null) {
+  let owed: { readonly line: number; readonly settle: () => void } | null = null
+
+  const apply = (): void => {
+    const view = getView()
+    if (!owed || !view || view.state.doc.length === 0) return
+    const { line, settle } = owed
+    owed = null
+    const lineNumber = Math.min(Math.max(Math.trunc(line), 0) + 1, view.state.doc.lines)
+    const { from } = view.state.doc.line(lineNumber)
+    view.dispatch({
+      selection: { anchor: from },
+      effects: EditorView.scrollIntoView(from, { y: 'start' }),
+    })
+    view.focus()
+    settle()
+  }
+
+  return {
+    apply,
+    cancel: (): void => {
+      owed?.settle()
+      owed = null
+    },
+    reveal: (line: number): Promise<void> =>
+      new Promise((resolve) => {
+        owed?.settle()
+        owed = { line, settle: resolve }
+        apply()
+      }),
+  }
+}
+
 export function useEditor(options: EditorStateOptions) {
   let view: EditorView | null = null
   let lastEmitted: string | null = null
+  const lines = createLineRequests(() => view)
 
   const readers = createSettingReaders(options)
 
@@ -163,16 +197,19 @@ export function useEditor(options: EditorStateOptions) {
         ],
       }),
     })
+    lines.apply()
   })
 
   onBeforeUnmount(() => {
     view?.destroy()
     view = null
+    lines.cancel()
   })
 
   watch(options.text, (newText) => {
     if (!view || newText === lastEmitted || view.state.doc.toString() === newText) return
     view.dispatch(replace(view.state, newText))
+    lines.apply()
   })
 
   watchConfiguration(options.props, readers, () => view)
@@ -187,21 +224,9 @@ export function useEditor(options: EditorStateOptions) {
     view?.requestMeasure()
   }
 
-  const reveal = (line: number): boolean => {
-    if (!view || view.state.doc.length === 0) return false
-    const lineNumber = Math.min(Math.max(Math.trunc(line), 0) + 1, view.state.doc.lines)
-    const { from } = view.state.doc.line(lineNumber)
-    view.dispatch({
-      selection: { anchor: from },
-      effects: EditorView.scrollIntoView(from, { y: 'start' }),
-    })
-    view.focus()
-    return true
-  }
-
   return {
     focus,
     measure,
-    reveal,
+    reveal: lines.reveal,
   }
 }
