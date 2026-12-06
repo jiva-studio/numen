@@ -44,9 +44,9 @@ type Snapshot struct {
 // ShareEntrySize is what the server keeps of one entry of a share log: its kind, the bytes of its owner body and the bytes of all of it that the
 // server counts against the caps of the log.
 type ShareEntrySize struct {
-	Kind      int `json:"kind"`
-	OwnerBody int `json:"owner_body"`
-	Counted   int `json:"counted"`
+	Kind      int
+	OwnerBody int
+	Counted   int
 }
 
 // Get returns the own stack named by Env. The database goes back to its state at the call when the test ends, so no test leaves an epoch, an account or a
@@ -155,9 +155,17 @@ func (o *Stack) EndSubscriptions(t *testing.T, ago time.Duration) {
 // ReadShareEntrySizes returns the size of every entry of the share log, in the order of the log.
 func (o *Stack) ReadShareEntrySizes(t *testing.T, shareID []byte) []ShareEntrySize {
 	t.Helper()
-	var sizes []ShareEntrySize
-	if err := o.call(http.MethodGet, "/shares/"+hex.EncodeToString(shareID)+"/entries", nil, &sizes); err != nil {
+	var entries []struct {
+		Kind      int `json:"kind"`
+		OwnerBody int `json:"owner_body"`
+		Counted   int `json:"counted"`
+	}
+	if err := o.call(http.MethodGet, "/shares/"+hex.EncodeToString(shareID)+"/entries", nil, &entries); err != nil {
 		t.Fatal(err)
+	}
+	sizes := make([]ShareEntrySize, 0, len(entries))
+	for _, entry := range entries {
+		sizes = append(sizes, ShareEntrySize{Kind: entry.Kind, OwnerBody: entry.OwnerBody, Counted: entry.Counted})
 	}
 	return sizes
 }
@@ -184,7 +192,7 @@ func (o *Stack) checkServes(t *testing.T) {
 	}
 }
 
-func (o *Stack) call(method, path string, body, answer any) error {
+func (o *Stack) call(method, path string, body, answer any) (err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), callWait)
 	defer cancel()
 	var payload io.Reader = http.NoBody
@@ -206,9 +214,16 @@ func (o *Stack) call(method, path string, body, answer any) error {
 	if err != nil {
 		return fmt.Errorf("%s %s of the stand: %w", method, path, err)
 	}
-	defer func() { _ = response.Body.Close() }()
+	defer func() {
+		if closeErr := response.Body.Close(); closeErr != nil && err == nil {
+			err = closeErr
+		}
+	}()
 	if response.StatusCode/100 != 2 {
-		text, _ := io.ReadAll(io.LimitReader(response.Body, 4<<10))
+		text, err := io.ReadAll(io.LimitReader(response.Body, 4<<10))
+		if err != nil {
+			return fmt.Errorf("%s %s of the stand answered %d: read the answer: %w", method, path, response.StatusCode, err)
+		}
 		return fmt.Errorf("%s %s of the stand answered %d: %s", method, path, response.StatusCode, strings.TrimSpace(string(text)))
 	}
 	if answer == nil {
