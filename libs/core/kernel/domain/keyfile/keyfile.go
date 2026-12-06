@@ -27,13 +27,13 @@ const (
 	Passphrase Mode = "passphrase"
 )
 
-// WarningUnset is what a person is told while the file is in use and no mode is chosen.
+// WarningUnset is the warning the window shows while the file is in use and no mode is chosen.
 const WarningUnset = "This machine has no system keychain. Numen will not store keys until you choose a passphrase or a plaintext file."
 
-// WarningPlaintext is what a person is told while the file holds its keys as plaintext.
+// WarningPlaintext is the warning the window shows while the file holds its keys as plaintext.
 const WarningPlaintext = "This machine has no system keychain. Keys are stored as plaintext in the credentials file; anyone who can read your files can read them."
 
-// GetWarning returns what a person is told about a file in use that keeps its keys unprotected or has no mode
+// GetWarning returns the warning the window shows for a file in use that keeps its keys unprotected or has no mode
 // yet, and nothing for any other state.
 func GetWarning(isInUse bool, mode Mode) string {
 	if !isInUse {

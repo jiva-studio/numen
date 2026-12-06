@@ -12,7 +12,6 @@ import (
 	"github.com/zalando/go-keyring"
 	"golang.org/x/crypto/chacha20poly1305"
 
-	domainkeyfile "github.com/jiva-studio/numen/libs/core/kernel/domain/keyfile"
 )
 
 type emptyPassphraseSource struct{}
