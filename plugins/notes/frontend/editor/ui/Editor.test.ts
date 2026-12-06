@@ -15,7 +15,11 @@ import { changeMarks, type EditorChange } from '../lib/change/change'
 import { addressOpener, addressResolver } from '../lib/outside'
 
 type Props = InstanceType<typeof Editor>['$props']
-type EditorHandle = { focus: () => void; measure: () => void; reveal: (line: number) => Promise<void> }
+type EditorHandle = {
+  focus: () => void
+  measure: () => void
+  reveal: (line: number) => Promise<void>
+}
 
 const renderedViews: { unmount: () => void }[] = []
 
