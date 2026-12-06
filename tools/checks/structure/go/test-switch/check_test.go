@@ -39,12 +39,12 @@ func IsMockOff() bool { return false }
 		got = append(got, relativize(dir, one.position)+" "+one.what)
 	}
 	want := []string{
+		"plugins/ocr/backend/engine/engine.go:11 the name IsMockRun",
 		"plugins/ocr/backend/engine/engine.go:5 the name MockText",
 		"plugins/ocr/backend/engine/engine.go:7 the name MockMode",
 		"plugins/ocr/backend/engine/engine.go:7 the name MockRecognizer",
 		"plugins/ocr/backend/engine/engine.go:9 the name MockRun",
 		"plugins/ocr/backend/engine/engine.go:9 the text NUMEN_TEST_",
-		"plugins/ocr/backend/engine/engine.go:11 the name IsMockRun",
 		"plugins/ocr/backend/engine/engine_off.go:5 the name IsMockOff",
 	}
 	if scanned != 2 {
@@ -65,7 +65,7 @@ type mockRecognizer struct{}
 
 func NewMock() mockRecognizer { return mockRecognizer{} }
 
-func Mocked() bool { return false }
+func Remock() bool { return false }
 `,
 		"plugins/ocr/backend/engine/mock.go": `//go:build numen_debug
 

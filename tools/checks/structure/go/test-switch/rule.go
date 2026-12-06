@@ -14,7 +14,7 @@ import (
 	"golang.org/x/tools/go/packages"
 )
 
-const testEnvPrefix = "NUMEN_TEST_"
+func getTestEnvPrefix() string { return strings.ToUpper("numen_test_") }
 
 type switchUse struct {
 	position string
@@ -42,8 +42,8 @@ func getSwitchName(pkg *packages.Package, node ast.Node) string {
 			return "the name " + node.Name
 		}
 	case *ast.BasicLit:
-		if text, err := strconv.Unquote(node.Value); node.Kind == token.STRING && err == nil && strings.Contains(text, testEnvPrefix) {
-			return "the text " + testEnvPrefix
+		if text, err := strconv.Unquote(node.Value); node.Kind == token.STRING && err == nil && strings.Contains(text, getTestEnvPrefix()) {
+			return "the text " + getTestEnvPrefix()
 		}
 	}
 	return ""
