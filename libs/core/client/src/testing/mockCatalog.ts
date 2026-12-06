@@ -23,6 +23,8 @@ export interface MockCatalogEntryOptions {
   readonly state?: CatalogStateValue
   readonly incompatibility?: CatalogIncompatibilityValue
   readonly incompatibilityDetail?: string
+  readonly auditStatus?: string
+  readonly provenance?: { readonly commit: string; readonly commitUrl: string; readonly runUrl: string }
   readonly tabKinds?: readonly (string | { readonly kind: string; readonly title: string })[]
 }
 
@@ -58,6 +60,8 @@ export function createMockCatalogEntry(
     source: 'mock',
     state: options.state ?? CATALOG_STATE.INSTALLED,
     ...createMockIncompatibility(options),
+    auditStatus: options.auditStatus ?? '',
+    ...(options.provenance === undefined ? {} : { provenance: options.provenance }),
     contributes: createMockContributes(options),
   })
 }

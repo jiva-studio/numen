@@ -15,6 +15,7 @@ export const TOOL_NOTE_TEXT: string
 /** Starts the stand-ins on loopback, and gives back the addresses they answer at. */
 export const startStandIns: () => Promise<{
   updateUrl: string
+  registryUrl: string
   chatUrl: string
   close: () => void
 }>

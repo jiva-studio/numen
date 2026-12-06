@@ -116,15 +116,15 @@ describe('the entries of the catalog', () => {
       pluginCatalog: {
         listCatalog: () => ({
           entries: [
-            {
-              ...createMockCatalogEntry('org.example.pdf', { category: 'Readers' }),
+            createMockCatalogEntry('org.example.pdf', {
+              category: 'Readers',
               auditStatus: 'warn',
               provenance: {
                 commit: '4f0c2a9',
                 commitUrl: 'https://example.org/commit/4f0c2a9',
                 runUrl: '',
               },
-            },
+            }),
             createMockCatalogEntry('org.example.notes'),
           ],
           revocations: [
