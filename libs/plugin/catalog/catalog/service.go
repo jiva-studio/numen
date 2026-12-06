@@ -52,8 +52,7 @@ func NewService(config Config) (*Service, error) {
 // List asks every source, merges the entries by plugin id, marks the entries the application
 // cannot run and gives each entry what the registry publishes about its version. A source that
 // fails does not remove the entries of the others: the error returned joins one *SourceError for
-// each source that failed, the security feed among them, and the listing holds what the rest
-// returned.
+// each source that failed, and the listing holds what the rest returned.
 func (s *Service) List(ctx context.Context) (EntryList, error) {
 	// gomutants:disable-next-line INTEGER_INCREMENT reason="lists starts with zero length and capacity len(s.sources)"
 	lists := make([][]Entry, 0, len(s.sources))
@@ -69,10 +68,7 @@ func (s *Service) List(ctx context.Context) (EntryList, error) {
 		lists = append(lists, entries)
 	}
 	merged := mergeEntries(lists)
-	state, failure := s.readSecurity(ctx)
-	if failure != nil {
-		failures = append(failures, failure)
-	}
+	state := s.readSecurity(ctx)
 	for i := range merged {
 		merged[i].Incompatibility = checkEntry(merged[i], s.env)
 		merged[i] = state.ApplyTo(merged[i])
@@ -81,15 +77,11 @@ func (s *Service) List(ctx context.Context) (EntryList, error) {
 	return listing, joinSourceErrors(failures)
 }
 
-func (s *Service) readSecurity(ctx context.Context) (SecurityState, *SourceError) {
+func (s *Service) readSecurity(ctx context.Context) SecurityState {
 	if s.security == nil {
-		return SecurityState{Published: nil, Revocations: nil}, nil
+		return SecurityState{Published: nil, Revocations: nil}
 	}
-	state, err := s.security.ReadSecurity(ctx)
-	if err != nil {
-		return state, &SourceError{Source: s.security.Name(), Err: err}
-	}
-	return state, nil
+	return s.security.ReadSecurity(ctx)
 }
 
 func joinSourceErrors(failures []*SourceError) error {

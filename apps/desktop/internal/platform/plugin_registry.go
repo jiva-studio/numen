@@ -35,6 +35,7 @@ func openPluginRegistry(management *container.PluginManagement) *publicregistry.
 		OnRevocationsChange: func() {
 			reportPluginFailure("stop revoked plugins", container.StopRevokedPlugins(context.Background(), management))
 		},
+		OnFailure: reportRegistryFailure,
 	})
 	management.Revocations.Replace(reader)
 	return reader
@@ -43,10 +44,11 @@ func openPluginRegistry(management *container.PluginManagement) *publicregistry.
 // ReadPluginRegistry reads the public plugin registry in the background, so that a window learns the
 // versions revoked since its last read without the plugin manager being opened.
 func (i Installation) ReadPluginRegistry() {
-	go func() {
-		_, err := i.Registry.ReadSecurity(context.Background())
-		reportPluginFailure("read the plugin registry", err)
-	}()
+	go i.Registry.ReadSecurity(context.Background())
+}
+
+func reportRegistryFailure(err error) {
+	reportPluginFailure("read the plugin registry", err)
 }
 
 func getRegistryURL(getEnv func(string) string) string {

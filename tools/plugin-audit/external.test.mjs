@@ -49,6 +49,7 @@ const createGit = (cwd) => (args, input) =>
     cwd,
     encoding: 'utf8',
     input,
+    env: { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' },
   }).trim()
 
 /** A repository of another author: each commit replaces its files, `edit` runs before the commit. */

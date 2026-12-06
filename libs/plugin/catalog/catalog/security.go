@@ -91,13 +91,12 @@ func (s SecurityState) ApplyTo(entry Entry) Entry {
 	return entry
 }
 
-// SecurityFeed reads what the public plugin registry publishes about the security of plugins.
+// SecurityFeed reads what the public plugin registry publishes about the security of plugins. The
+// registry is not a source of the catalog: a feed that cannot read it reports the failure itself.
 type SecurityFeed interface {
-	// Name identifies the feed in a *SourceError.
-	Name() string
-	// ReadSecurity returns the latest state the feed holds. A feed that cannot reach the registry
-	// returns the last state it read together with the error.
-	ReadSecurity(ctx context.Context) (SecurityState, error)
+	// ReadSecurity returns the latest state the feed holds: the last state it read when the
+	// registry cannot be read, and an empty state when it has read none.
+	ReadSecurity(ctx context.Context) SecurityState
 }
 
 // ErrRevoked is a version of a plugin that the registry revokes.

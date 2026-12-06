@@ -24,9 +24,6 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/atomicfile"
 )
 
-// Name is the name of the registry in a catalog.SourceError.
-const Name = "registry"
-
 // URL is the address the registry is published at.
 const URL = "https://dl.numen.md/plugins/registry/latest.json"
 
@@ -44,7 +41,8 @@ var ErrMalformed = errors.New("the registry document is malformed")
 // Config is where the registry is read from and kept. A copy younger than TTL is not read again,
 // a failed read is not repeated within RetryAfter, and one request takes at most Timeout. Now is
 // the clock the age is taken from. OnRevocationsChange, when set, is called after a read that
-// changed the revoked versions.
+// changed the revoked versions. OnFailure, when set, is given the error of each request of the
+// registry that failed and of each copy that could not be written.
 type Config struct {
 	URL                 string
 	CachePath           string
@@ -53,6 +51,7 @@ type Config struct {
 	Timeout             time.Duration
 	Now                 func() time.Time
 	OnRevocationsChange func()
+	OnFailure           func(error)
 }
 
 // Reader reads the registry and keeps the last copy it read in memory and in the cache file.
@@ -66,7 +65,7 @@ type Reader struct {
 	state     catalog.SecurityState
 	readAt    time.Time
 	attemptAt time.Time
-	lastErr   error
+	isFailed  bool
 }
 
 // New returns the reader of the config. Nothing is read before the first call.
@@ -74,36 +73,29 @@ func New(config Config) *Reader {
 	return &Reader{config: config, client: &http.Client{Timeout: config.Timeout}}
 }
 
-// Name returns Name.
-func (r *Reader) Name() string { return Name }
-
 // ReadSecurity returns the copy of the registry while it is younger than the TTL, else the
-// registry read anew. When the registry cannot be read, the last copy is returned with the
-// error; with none, an empty state.
-func (r *Reader) ReadSecurity(ctx context.Context) (catalog.SecurityState, error) {
+// registry read anew. When the registry cannot be read, the failure goes to OnFailure and the
+// last copy is returned; with none, an empty state.
+func (r *Reader) ReadSecurity(ctx context.Context) catalog.SecurityState {
 	r.loadCache()
-	if state, isDue, err := r.getCopy(); !isDue {
-		return state, err
+	if state, isDue := r.getCopy(); !isDue {
+		return state
 	}
 	r.fetch.Lock()
 	defer r.fetch.Unlock()
-	if state, isDue, err := r.getCopy(); !isDue {
-		return state, err
+	if state, isDue := r.getCopy(); !isDue {
+		return state
 	}
 	state, err := r.requestDocument(ctx)
 	if err != nil {
-		r.recordFailure(err)
-		r.mu.RLock()
-		current := r.state
-		r.mu.RUnlock()
-		return current, err
+		return r.recordFailure(err)
 	}
 	isChanged := r.replace(state)
-	writeErr := r.writeCache()
+	r.report(r.writeCache())
 	if isChanged && r.config.OnRevocationsChange != nil {
 		r.config.OnRevocationsChange()
 	}
-	return state, writeErr
+	return state
 }
 
 // FindRevocation returns the reason the registry gives for revoking the plugin at the version, from
@@ -116,25 +108,34 @@ func (r *Reader) FindRevocation(pluginID, version string) (string, bool) {
 	return revocation.Reason, ok
 }
 
-func (r *Reader) getCopy() (catalog.SecurityState, bool, error) {
+func (r *Reader) getCopy() (catalog.SecurityState, bool) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	now := r.config.Now()
 	hasCopy := !r.readAt.IsZero()
 	if hasCopy && now.Sub(r.readAt) < r.config.TTL {
-		return r.state, false, nil
+		return r.state, false
 	}
-	if r.lastErr != nil && now.Sub(r.attemptAt) < r.config.RetryAfter {
-		return r.state, false, r.lastErr
+	if r.isFailed && now.Sub(r.attemptAt) < r.config.RetryAfter {
+		return r.state, false
 	}
-	return r.state, true, nil
+	return r.state, true
 }
 
-func (r *Reader) recordFailure(err error) {
+func (r *Reader) recordFailure(err error) catalog.SecurityState {
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	r.attemptAt = r.config.Now()
-	r.lastErr = err
+	r.isFailed = true
+	current := r.state
+	r.mu.Unlock()
+	r.report(err)
+	return current
+}
+
+func (r *Reader) report(err error) {
+	if err != nil && r.config.OnFailure != nil {
+		r.config.OnFailure(err)
+	}
 }
 
 func (r *Reader) replace(state catalog.SecurityState) bool {
@@ -144,7 +145,7 @@ func (r *Reader) replace(state catalog.SecurityState) bool {
 	r.state = state
 	r.readAt = r.config.Now()
 	r.attemptAt = r.readAt
-	r.lastErr = nil
+	r.isFailed = false
 	return isChanged
 }
 
