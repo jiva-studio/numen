@@ -63,6 +63,7 @@ function onOpen(level: number): void {
   display: flex;
   align-items: center;
   gap: 0.75rem;
+  min-block-size: var(--numen-action-size);
   padding: var(--numen-inset-wide) 0 0;
 }
 

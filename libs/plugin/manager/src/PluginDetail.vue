@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * The page of one plugin: the heading with the path Settings, the category and the plugin and with
+ * The page of one plugin: the heading with the path Settings and the plugin and with
  * the enabled switch or the install button, the header, the reason a revoked version is not run
  * (its switch is off and locked and it offers no install), the failure of a suspended
  * plugin or the bar of its worst health item, then the tabs Settings (only where the plugin has settings, then the tab the page opens on), Slots (only where views are placed in its slots), About,
@@ -9,7 +9,6 @@
  */
 import { computed, ref, watch, type VNode } from 'vue'
 import { Button, Prose, Switch } from '@numen/ui'
-import { formatCategoryLabel, getPluginCategory } from './filter'
 import PluginContributions from './PluginContributions.vue'
 import PluginData from './PluginData.vue'
 import type { PluginDetailProps } from './PluginDetail.types'
@@ -56,12 +55,7 @@ defineSlots<{
 const isRevokedVersion = computed(() => isRevoked(props.plugin))
 const startItem = computed(() => getStartItem(props.health ?? []))
 const worstItem = computed(() => getWorstItem(props.health ?? []))
-const category = computed(() => getPluginCategory(props.plugin))
-const path = computed(() => [
-  words.settings,
-  formatCategoryLabel(category.value),
-  props.plugin.name,
-])
+const path = computed(() => [words.settings, props.plugin.name])
 const hasConnections = computed(() => hasConnectionSettings(props.plugin.info))
 const contributions = computed(() => props.plugin.info?.contributions ?? [])
 const readmeText = computed(() => getReadmeText(props.readme?.text ?? ''))

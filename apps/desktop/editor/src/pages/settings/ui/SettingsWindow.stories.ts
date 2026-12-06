@@ -173,9 +173,9 @@ export const Settings: Story = {
 }
 
 /**
- * The page of a plugin: the heading is the path from Settings through the category to the plugin,
- * the plugin its title, and the switch of the plugin is at the right. Settings and the category
- * return to the list with the search kept; there is no back arrow.
+ * The page of a plugin: the heading is the path from Settings to the plugin,
+ * the plugin its title, and the switch of the plugin is at the right. Settings returns to the
+ * list with the search kept; there is no back arrow.
  */
 export const SettingsHeadingOfAPluginPage: Story = {
   render: () => ({
