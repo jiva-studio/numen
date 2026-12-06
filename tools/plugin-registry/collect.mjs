@@ -221,7 +221,7 @@ export const collectRegistry = async ({
   )
   const featured = readFeaturedIds(sources)
   assertFeaturedKnown(featured, plugins)
-  return createRegistry(plugins, generatedAt, featured)
+  return createRegistry(plugins, generatedAt, featured, revoked)
 }
 
 const readOption = (args, name, fallback) =>

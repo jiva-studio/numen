@@ -214,7 +214,15 @@ type Registry = {
   generatedAt: string
   contentHash: string
   featured: string[]
+  revoked: PluginRevocation[]
   plugins: RegistryPlugin[]
+}
+
+/** A revoked version of a plugin; the version `*` revokes every version. */
+type PluginRevocation = {
+  id: string
+  version: string
+  reason: string
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
