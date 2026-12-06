@@ -59,7 +59,7 @@ describe('Dialog', () => {
     expect(getBody().text()).toContain('Enter the words.')
   })
 
-  it('is a modal that is open while it is on the page, and one that is not once it is gone', () => {
+  it('counts as open while mounted and stops counting after unmount', () => {
     expect(isModalOpen()).toBe(false)
     const first = mountDialog()
     const second = mountDialog()
