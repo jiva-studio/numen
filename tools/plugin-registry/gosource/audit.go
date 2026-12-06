@@ -20,7 +20,10 @@ type auditSignal struct {
 	Detail string `json:"detail,omitempty"`
 }
 
-// fileAudit holds the security audit signals found in one Go source file.
+// fileAudit holds the security audit signals found in one Go source file. Inside init, a function
+// literal counts only when it is invoked on the spot (func(){...}(), go or defer); a stored or
+// passed callback does not. A //go:embed pattern without an extension is resolved against the
+// files it matches.
 type fileAudit struct {
 	Signals []auditSignal `json:"signals"`
 }
@@ -128,9 +131,6 @@ func isAllowedEmbedFile(name string) bool {
 	return allowedEmbedExts[strings.ToLower(path.Ext(name))]
 }
 
-// listDisallowedEmbeds returns the parts of a //go:embed pattern that embed a file of a type not
-// allowed: the pattern itself when it names a disallowed extension, or, for a pattern without an
-// extension (a directory or a glob such as assets/*), every disallowed file it matches under dir.
 func listDisallowedEmbeds(dir, pattern string) []string {
 	cleaned := strings.TrimPrefix(pattern, "all:")
 	if path.Ext(cleaned) != "" {
@@ -232,8 +232,6 @@ func readAudit(name string, src []byte) fileAudit {
 	return result
 }
 
-// findInitNetworkCall reports a call that performs network I/O: a client function such as
-// http.Get or websocket.Dial, or a method of a package-level client such as http.DefaultClient.
 func findInitNetworkCall(in imports, call *ast.CallExpr) (string, bool) {
 	if api, ok := in.findClientAPI(call.Fun, usedByCall); ok {
 		return api.name, true
@@ -249,9 +247,6 @@ func findInitNetworkCall(in imports, call *ast.CallExpr) (string, bool) {
 	return "", false
 }
 
-// inspectInitBody reports the side effects of an init function. A function literal runs during
-// init only when it is invoked on the spot, as in func(){...}(), go func(){...}() or
-// defer func(){...}(); one that is stored or passed as a callback is not inspected.
 func inspectInitBody(fset *token.FileSet, in imports, body *ast.BlockStmt, result *fileAudit) {
 	invoked := map[*ast.FuncLit]bool{}
 	ast.Inspect(body, func(node ast.Node) bool {
