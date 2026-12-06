@@ -10,6 +10,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/connections-llm/backend/domain/address"
 	"github.com/jiva-studio/numen/plugins/connections-llm/backend/domain/embeddingmodel"
 	"github.com/jiva-studio/numen/plugins/connections-llm/backend/domain/operation"
@@ -76,13 +77,13 @@ func (e *Embedder) GetProfile(ctx context.Context, call connection.Call) (*llm.P
 		Source: servicetype.PluginID + "/" + call.Type + " " + base.Scheme + "://" + base.Host + strings.TrimSuffix(base.Path, "/"),
 	}
 	if known, ok := embeddingmodel.Find(model); ok {
-		profile.Width, profile.MaxTokens, profile.Pooling = int32(known.Dimensions), int32(known.MaxTokens), known.Pooling
+		profile.Width, profile.MaxTokens, profile.Pooling = checkedint.ClampInt32(known.Dimensions), checkedint.ClampInt32(known.MaxTokens), known.Pooling
 		return profile, nil
 	}
 	vectors, err := e.embedTexts(ctx, call, []string{probeText})
 	if err != nil {
 		return nil, err
 	}
-	profile.Width = int32(len(vectors[0]))
+	profile.Width = checkedint.ClampInt32(len(vectors[0]))
 	return profile, nil
 }

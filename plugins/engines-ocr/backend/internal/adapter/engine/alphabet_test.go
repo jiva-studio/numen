@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/settings"
 )
 
@@ -43,7 +44,7 @@ func TestADictionaryOfTheSettingsIsReadAsThePaddleOCRFormat(t *testing.T) {
 }
 
 func appendTag(dst []byte, field int, wire byte) []byte {
-	return binary.AppendUvarint(dst, uint64(field<<3)|uint64(wire))
+	return binary.AppendUvarint(dst, checkedint.ClampUint64(field<<3)|uint64(wire))
 }
 
 func appendBytesField(dst []byte, field int, payload []byte) []byte {

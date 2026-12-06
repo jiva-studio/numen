@@ -5,6 +5,8 @@ import (
 	"encoding/binary"
 	"strings"
 	"testing"
+
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 // A header that disagrees with the entry is the case the reader is built for:
@@ -19,8 +21,8 @@ func TestAnEntryThatMisdeclaresItsSizeIsLeftUnread(t *testing.T) {
 		name     string
 		declared uint32
 	}{
-		{"declared shorter than the content", uint32(len(chapter)) - 10},
-		{"declared longer than the content", uint32(len(chapter)) + 10},
+		{"declared shorter than the content", checkedint.ClampUint32(len(chapter)) - 10},
+		{"declared longer than the content", checkedint.ClampUint32(len(chapter)) + 10},
 		{"declared larger than any chapter", 1 << 30},
 		{"declared empty", 0},
 	}

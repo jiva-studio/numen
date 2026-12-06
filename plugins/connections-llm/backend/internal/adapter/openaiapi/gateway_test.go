@@ -19,6 +19,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/connection"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/contracts/llm"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/logs"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/connections-llm/backend/domain/address"
 	"github.com/jiva-studio/numen/plugins/connections-llm/backend/domain/servicetype"
 )
@@ -554,7 +555,7 @@ func TestGatewaySendStatusAndErrors(t *testing.T) {
 		var out map[string]any
 
 		for _, okCode := range []int{200, 299} {
-			status.Store(int32(okCode))
+			status.Store(checkedint.ClampInt32(okCode))
 			if err := gw.send(t.Context(), call, time.Second, endpoint{http.MethodGet, "/models"}, nil, &out); err != nil {
 				t.Errorf("status %d failed: %v", okCode, err)
 			}

@@ -6,6 +6,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/rpcerror"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/searchsource"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/domain/model"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/internal/adapter/sourcehealth"
 	"github.com/jiva-studio/numen/plugins/engines-embeddings/backend/ports"
@@ -40,10 +41,10 @@ func (h handler) Describe(ctx context.Context) (searchsource.Description, error)
 	return searchsource.Description{
 		Name:          info.Name,
 		Recipe:        info.GetRecipe(),
-		Width:         int32(info.Dimensions),
-		ChunkTokens:   int32(info.ChunkTokens),
-		MinTextLength: int32(info.MinChunkLength),
-		Concurrency:   int32(info.Concurrency),
+		Width:         checkedint.ClampInt32(info.Dimensions),
+		ChunkTokens:   checkedint.ClampInt32(info.ChunkTokens),
+		MinTextLength: checkedint.ClampInt32(info.MinChunkLength),
+		Concurrency:   checkedint.ClampInt32(info.Concurrency),
 		FloorHint:     info.FloorHint,
 	}, nil
 }

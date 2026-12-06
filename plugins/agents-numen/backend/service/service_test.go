@@ -15,6 +15,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server/servertest"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 const testToken = "plugin-token"
@@ -72,7 +73,7 @@ func callTaskWithOptions(t *testing.T, client *http.Client, baseURL string, opti
 	if err != nil {
 		t.Fatal(err)
 	}
-	envelope := binary.BigEndian.AppendUint32([]byte{0}, uint32(len(message)))
+	envelope := binary.BigEndian.AppendUint32([]byte{0}, checkedint.ClampUint32(len(message)))
 	request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, baseURL+"/numen.v1.ProviderService/Call", bytes.NewReader(append(envelope, message...)))
 	if err != nil {
 		t.Fatal(err)

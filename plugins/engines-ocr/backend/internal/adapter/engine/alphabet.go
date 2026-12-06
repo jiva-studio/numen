@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/settings"
 )
 
@@ -127,10 +128,10 @@ func readPayload(raw []byte, wire byte) (body []byte, size int, ok bool) {
 		return nil, 8, true
 	case 2:
 		length, n := binary.Uvarint(raw)
-		if n <= 0 || uint64(len(raw)-n) < length {
+		if n <= 0 || checkedint.ClampUint64(len(raw)-n) < length {
 			return nil, 0, false
 		}
-		return raw[n : n+int(length)], n + int(length), true
+		return raw[n : n+checkedint.ClampUint64ToInt(length)], n + checkedint.ClampUint64ToInt(length), true
 	case 5:
 		if len(raw) < 4 {
 			return nil, 0, false

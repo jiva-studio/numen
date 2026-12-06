@@ -24,7 +24,7 @@ type fakeFiles struct {
 	readDirErr   error
 	copyFileErr  error
 	withDirErr   error
-	nextTemp     int
+	nextTemp     rune
 }
 
 func newFakeFiles() *fakeFiles {
@@ -39,7 +39,7 @@ func (f *fakeFiles) WriteTemp(pattern string, content []byte) (string, error) {
 		return "", f.writeTempErr
 	}
 	f.nextTemp++
-	name := path.Join("/tmp", strings.ReplaceAll(pattern, "*", string(rune('a'+f.nextTemp))))
+	name := path.Join("/tmp", strings.ReplaceAll(pattern, "*", string('a'+f.nextTemp)))
 	f.files[name] = append([]byte(nil), content...)
 	return name, nil
 }
