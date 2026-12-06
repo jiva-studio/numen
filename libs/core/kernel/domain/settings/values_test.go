@@ -15,13 +15,13 @@ func TestGetAppPathIsTheAppFollowedByTheKeyParts(t *testing.T) {
 	}
 }
 
-func TestIsAppOwnerIsTrueForTheShellOnly(t *testing.T) {
+func TestIsAppOwner(t *testing.T) {
 	if !settings.IsAppOwner("app") || settings.IsAppOwner("notes") || settings.IsAppOwner("") {
 		t.Error("IsAppOwner must hold for the owner app and for no other")
 	}
 }
 
-func TestIsAppPathIsTrueUnderTheShellOnly(t *testing.T) {
+func TestIsAppPath(t *testing.T) {
 	if !settings.IsAppPath([]string{"app", "appearance"}) {
 		t.Error("IsAppPath(app/appearance) = false, want true")
 	}
