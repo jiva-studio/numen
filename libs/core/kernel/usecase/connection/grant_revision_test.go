@@ -1,7 +1,6 @@
 package connection_test
 
 import (
-	"context"
 	"testing"
 
 	connectiondomain "github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
@@ -14,7 +13,7 @@ const agentPlugin = "org.example.agent"
 
 func (f *fixture) getGrantRevision(t *testing.T, pluginID string) (string, bool) {
 	t.Helper()
-	revision, isGranted, err := connection.NewGetGrantRevision(connection.NewDeps(f.repository, f.types, f.keys, f.uses, testsupport.NoDetection{}, context.Background())).Execute(pluginID)
+	revision, isGranted, err := connection.NewGetGrantRevision(connection.NewDeps(f.repository, f.types, f.keys, f.uses, testsupport.NoDetection{})).Execute(pluginID)
 	if err != nil {
 		t.Fatal(err)
 	}

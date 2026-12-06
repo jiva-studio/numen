@@ -4,6 +4,7 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"time"
 
@@ -27,7 +28,6 @@ type Config struct {
 	Now       ports.Clock
 	Cores     int
 	Scheduler ports.ScheduleAlgorithm
-	// Zone is the time zone the days of review are counted in; none means the zone of this machine.
 	Zone *time.Location
 }
 
@@ -46,7 +46,6 @@ type Backend struct {
 	now     ports.Clock
 	entropy ports.Entropy
 	cfg     Config
-	zone    *time.Location
 	runs    *flashcards.RunRegistry
 	flash   *assembly.Current[presetUseCases]
 }
@@ -54,13 +53,10 @@ type Backend struct {
 // New makes the backend over the host's vault.
 func New(cfg Config) *Backend {
 	hostPorts := hostports.New(cfg.GetVault, cfg.Store)
-	zone := cfg.Zone
-	if zone == nil {
-		zone = time.Local
-	}
+	cfg.Zone = cmp.Or(cfg.Zone, time.Local)
 	b := &Backend{
 		vaultSession: &vaultSession{getHostVault: cfg.GetVault, notes: hostPorts.Notes}, ports: hostPorts,
-		now: cfg.Now, entropy: clock.Entropy{}, cfg: cfg, zone: zone, runs: flashcards.NewRunRegistry(), flash: nil,
+		now: cfg.Now, entropy: clock.Entropy{}, cfg: cfg, runs: flashcards.NewRunRegistry(), flash: nil,
 	}
 	b.flash = assembly.NewCurrent(b.getFlashConfig(), reviewjson.Codec{}, reviewjson.Codec{}, b.newPresets)
 	return b
@@ -75,7 +71,7 @@ func (b *Backend) getFlashConfig() assembly.Config {
 	return assembly.Config{
 		Readers: c.Readers, Notes: b.ports.Notes, Cards: cards.NewRead(c.Readers, c.Links), NewCardIDAssigner: c.NewCardIDAssigner,
 		Index: b.updateIndex, Logs: b.ports.Logs, Schedules: b.ports.GetScheduleStore("schedules"), DayCounts: b.ports.GetScheduleStore("days"),
-		Report: hostclient.ReportError, Day: review.Day{Starts: 0, In: b.zone}, Now: b.now, Entropy: b.entropy, Runs: b.runs, Cores: b.cfg.Cores, Scheduler: b.cfg.Scheduler,
+		Report: hostclient.ReportError, Day: review.Day{Starts: 0, In: b.cfg.Zone}, Now: b.now, Entropy: b.entropy, Runs: b.runs, Cores: b.cfg.Cores, Scheduler: b.cfg.Scheduler,
 	}
 }
 

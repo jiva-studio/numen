@@ -32,7 +32,6 @@ type Day struct {
 	In     *time.Location
 }
 
-// zone is the zone the day is counted in: In, or UTC where none is given.
 func (d Day) zone() *time.Location {
 	if d.In == nil {
 		return time.UTC

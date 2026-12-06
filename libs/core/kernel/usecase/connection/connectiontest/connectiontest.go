@@ -3,6 +3,7 @@ package connectiontest
 
 import (
 	"context"
+
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
@@ -46,7 +47,7 @@ type Parts struct {
 
 // New returns the use cases over the parts. newID makes the id of a new connection.
 func New(parts Parts, newID func() (string, error)) *Connections {
-	deps := connection.NewDeps(parts.Repository, parts.Types, parts.Keys, parts.Uses, parts.Detected, context.Background())
+	deps := connection.NewDeps(parts.Repository, parts.Types, parts.Keys, parts.Uses, parts.Detected)
 	if parts.Configuration != nil {
 		deps = deps.AddPluginConfiguration(parts.Configuration, parts.Report)
 	}
@@ -57,4 +58,13 @@ func New(parts Parts, newID func() (string, error)) *Connections {
 		},
 		Read: Read{Resolve: connection.NewResolve(deps), ReadSecrets: connection.NewReadSecrets(deps)},
 	}
+}
+
+// RunInBackground runs work on a goroutine of its own, within connection.RefreshLimit.
+func RunInBackground(work func(ctx context.Context)) {
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), connection.RefreshLimit)
+		defer cancel()
+		work(ctx)
+	}()
 }

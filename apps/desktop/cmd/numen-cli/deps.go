@@ -8,7 +8,10 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/container"
 )
 
-func configureLocations(ctx context.Context, cfg container.Config, execution *container.PluginExecution, preferences *container.PluginPreferences, res *container.Resources, where cli.Locations) container.Config {
+func configureLocations(
+	ctx context.Context, cfg container.Config, execution *container.PluginExecution, preferences *container.PluginPreferences,
+	res *container.Resources, where cli.Locations,
+) container.Config {
 	if where.Index != "" {
 		cfg.IndexPath = where.Index
 	}

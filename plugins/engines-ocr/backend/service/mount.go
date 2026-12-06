@@ -88,10 +88,11 @@ func mount(s *server.Server, h recognition.Host, feeds func(domain.VaultID) feed
 	if err != nil {
 		return nil, err
 	}
-	auto := feed.NewAutomatic(context.Background(), newFollower(launcher, feeds, h.Report), launcher.GetShownVaultID, getReport(h.Report))
+	lifetime := context.Background()
+	auto := feed.NewAutomatic(newFollower(launcher, feeds, h.Report), launcher.GetShownVaultID, getReport(h.Report))
 	s.SetUpdateConfig(func(values map[string]string) {
 		holder.UpdateSettings(values)
-		auto.UpdateSettings(values)
+		auto.UpdateSettings(lifetime, values)
 	})
 	command.Mount(s, commands)
 	registry.Mount(s)

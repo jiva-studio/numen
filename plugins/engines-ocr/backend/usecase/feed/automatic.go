@@ -20,29 +20,28 @@ type Automatic struct {
 	getShownVault func(ctx context.Context) (domain.VaultID, error)
 	report        func(what string, err error)
 	isOn          atomic.Bool
-	lifetime      context.Context
-	stop          context.CancelFunc
+	closing       chan struct{}
 	wg            sync.WaitGroup
 }
 
 // NewAutomatic returns the automatic runs of the follower, over the vault shown reads when the setting
-// turns on. report receives the failures of the background work. The background work ends when ctx ends or Close is called.
+// turns on. report receives the failures of the background work.
 func NewAutomatic(
-	ctx context.Context, follower *Follower, shown func(ctx context.Context) (domain.VaultID, error), report func(what string, err error),
+	follower *Follower, shown func(ctx context.Context) (domain.VaultID, error), report func(what string, err error),
 ) *Automatic {
-	lifetime, stop := context.WithCancel(ctx)
-	return &Automatic{follower: follower, getShownVault: shown, report: report, isOn: atomic.Bool{}, lifetime: lifetime, stop: stop, wg: sync.WaitGroup{}}
+	return &Automatic{follower: follower, getShownVault: shown, report: report, isOn: atomic.Bool{}, closing: make(chan struct{}), wg: sync.WaitGroup{}}
 }
 
 // UpdateSettings reads SettingAutomatic from values, and follows the feed of the shown vault in the
 // background when it turned on.
-func (a *Automatic) UpdateSettings(values map[string]string) {
+func (a *Automatic) UpdateSettings(parent context.Context, values map[string]string) {
 	isOn := values[SettingAutomatic] == "true"
 	if wasOn := a.isOn.Swap(isOn); wasOn || !isOn {
 		return
 	}
 	a.wg.Go(func() {
-		ctx := a.lifetime
+		ctx, cancel := a.withClosing(parent)
+		defer cancel()
 		vault, err := a.getShownVault(ctx)
 		if err != nil {
 			return
@@ -63,8 +62,20 @@ func (a *Automatic) HandleEvent(ctx context.Context, event string) error {
 	return a.follower.Execute(ctx, vault)
 }
 
+func (a *Automatic) withClosing(parent context.Context) (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithCancel(parent)
+	go func() {
+		select {
+		case <-a.closing:
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
+	return ctx, cancel
+}
+
 // Close stops the background work and waits for it to end.
 func (a *Automatic) Close() {
-	a.stop()
+	close(a.closing)
 	a.wg.Wait()
 }

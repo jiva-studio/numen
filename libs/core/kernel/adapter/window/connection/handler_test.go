@@ -132,7 +132,7 @@ func useCasesOf(all *connectiontest.Connections, source connectionport.ProviderS
 		Reads: Reads{List: all.List, ListTypes: all.ListTypes, RowOptions: connections.NewOptions(connections.OptionsDeps{
 			Resolve: all.Resolve.Execute, ReadSecrets: all.ReadSecrets.Execute, Source: source, Running: notRunning{},
 			Lists:  connections.NewLists(&memoryLists{byPlugin: map[string][]connection.OptionList{}}, sameConfig{}),
-			Grants: func(string) (string, bool, error) { return "", false, nil },
+			Grants: func(string) (string, bool, error) { return "", false, nil }, Background: connectiontest.RunInBackground,
 		})},
 	}
 }
@@ -213,7 +213,7 @@ func (kiteDetected) ListDetected() []connection.Connection {
 
 func (kiteDetected) IsPending(string) bool { return false }
 
-func (kiteDetected) Detect(context.Context, string) {}
+func (kiteDetected) Detect(string) {}
 
 func (kiteDetected) Refresh() {}
 
@@ -467,7 +467,7 @@ func (t fixedTitles) ListOperationTitles() []manifest.Operation { return t }
 
 func TestListProviderConnectionTypesReturnsTheTitlesOfTheOperations(t *testing.T) {
 	handler := newHandler(newKeys())
-	deps := connections.NewDeps(&memoryRepository{}, getTypes(), newKeys(), fixedUses{}, testsupport.NoDetection{}, context.Background())
+	deps := connections.NewDeps(&memoryRepository{}, getTypes(), newKeys(), fixedUses{}, testsupport.NoDetection{})
 	handler.connections.ListTypes = connections.NewListTypes(deps, fixedTitles{
 		{Name: "llm.complete", Title: "complete text"}, {Name: "acp.task", Title: "run agent tasks"},
 	})

@@ -116,7 +116,13 @@ func (d *Detection) IsPending(typeID string) bool {
 // plugin, and waits for the answers. A detection of the plugin that is running already is waited for. A
 // provider that fails keeps the answer it gave before. Of an answer, one connection of each valid name, ignoring
 // case, is kept, with the values of the fields of the type that are neither secret nor fixed.
-func (d *Detection) Detect(ctx context.Context, pluginID string) {
+func (d *Detection) Detect(pluginID string) {
+	ctx, cancel := context.WithTimeout(plugin.WithBackground(context.Background(), plugin.WhoDetection), DetectLimit)
+	defer cancel()
+	d.detect(ctx, pluginID)
+}
+
+func (d *Detection) detect(ctx context.Context, pluginID string) {
 	done, isMine := d.begin(pluginID)
 	if !isMine {
 		select {
@@ -178,7 +184,7 @@ func (d *Detection) DetectInBackground(pluginID string) {
 	go func() {
 		ctx, cancel := context.WithTimeout(plugin.WithBackground(context.Background(), plugin.WhoDetection), DetectLimit)
 		defer cancel()
-		d.Detect(ctx, pluginID)
+		d.detect(ctx, pluginID)
 	}()
 }
 

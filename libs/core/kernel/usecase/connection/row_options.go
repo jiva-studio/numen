@@ -57,8 +57,8 @@ type OptionsDeps struct {
 	Lists       *Lists
 	Titles      OperationTitles
 	Grants      GrantRevision
-	// Lifetime lasts as long as the options are in use: the refreshes in the background derive from it.
-	Lifetime context.Context
+	// Background runs work on a goroutine of its own, in a context that carries the limit RefreshLimit.
+	Background func(work func(ctx context.Context))
 }
 
 // Options lists the values a row field of a connection can take. A listing is kept in the lists and
@@ -129,11 +129,9 @@ func (o *Options) RefreshOptions(
 // every listing kept for the connection, with the connection as it is now and past any list the provider
 // keeps. A failure keeps nothing.
 func (o *Options) RefreshConnection(connectionID string) {
-	go func() {
-		ctx, cancel := context.WithTimeout(plugin.WithBackground(o.deps.Lifetime, plugin.WhoConnections), RefreshLimit)
-		defer cancel()
+	o.deps.Background(func(ctx context.Context) {
 		o.refreshKept(ctx, connectionID, o.deps.Source.OpenProvider, true)
-	}()
+	})
 }
 
 // DropConnection forgets the listings kept for a connection of the plugin.
@@ -151,10 +149,8 @@ func (o *Options) RefreshRunning(connectionID string) {
 	if !o.deps.Lists.begin(connectionID) {
 		return
 	}
-	go func() {
+	o.deps.Background(func(ctx context.Context) {
 		defer o.deps.Lists.end(connectionID)
-		ctx, cancel := context.WithTimeout(plugin.WithBackground(o.deps.Lifetime, plugin.WhoConnections), RefreshLimit)
-		defer cancel()
 		openRunning := func(ctx context.Context, pluginID string) (connectionport.Provider, func(), error) {
 			provider, release, isRunning := o.deps.Running.OpenRunningProvider(ctx, pluginID)
 			if !isRunning {
@@ -163,7 +159,7 @@ func (o *Options) RefreshRunning(connectionID string) {
 			return provider, release, nil
 		}
 		o.refreshKept(ctx, connectionID, openRunning, false)
-	}()
+	})
 }
 
 func (o *Options) refreshKept(

@@ -36,8 +36,8 @@ type DetectedConnections interface {
 	// in the version of its plugin installed now; an answer kept from an earlier start counts.
 	IsPending(typeID string) bool
 	// Detect asks the provider of each available type of the plugin that serves detection and waits for the
-	// answers.
-	Detect(ctx context.Context, pluginID string)
+	// answers, for a limit of its own.
+	Detect(pluginID string)
 	// Refresh asks every provider not asked lately again in the background.
 	Refresh()
 }

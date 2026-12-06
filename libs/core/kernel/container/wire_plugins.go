@@ -114,7 +114,6 @@ type PluginPreferences struct {
 	SetStorage    func(cacheRoot, dataRoot string)
 	SetRunMode    func(mode string)
 	Detection     connectionport.DetectedConnections
-	// SettingsHost identifies this host to the subscription of the setting changes.
 	SettingsHost settingsusecase.HostKey
 }
 

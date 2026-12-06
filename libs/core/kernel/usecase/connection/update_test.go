@@ -1,7 +1,6 @@
 package connection_test
 
 import (
-	"context"
 	"errors"
 	"slices"
 	"testing"
@@ -235,7 +234,7 @@ func (r *refreshedLists) DropConnection(pluginID, connectionID string) {
 func TestUpdateRefreshesTheOptionListsOfTheConnection(t *testing.T) {
 	f := newFixture(t)
 	lists := &refreshedLists{}
-	deps := connection.NewDeps(f.repository, f.types, f.keys, f.uses, testsupport.NoDetection{}, context.Background()).AddOptionLists(lists)
+	deps := connection.NewDeps(f.repository, f.types, f.keys, f.uses, testsupport.NoDetection{}).AddOptionLists(lists)
 	created, err := connection.NewCreate(deps, func() (string, error) { return "c0000heron", nil }).Execute(t.Context(), connection.CreateRequest{
 		TypeID: openRouterID, Name: "Work", Secrets: map[string]string{"apiKey": "sk-or-1"},
 	})
@@ -259,7 +258,7 @@ func TestARefusedUpdateRefreshesNoOptionList(t *testing.T) {
 	created := f.createOpenRouter(t, "Work")
 	lists := &refreshedLists{}
 
-	_, err := connection.NewUpdate(connection.NewDeps(f.repository, f.types, f.keys, f.uses, testsupport.NoDetection{}, context.Background()).AddOptionLists(lists)).Execute(t.Context(), connection.UpdateRequest{
+	_, err := connection.NewUpdate(connection.NewDeps(f.repository, f.types, f.keys, f.uses, testsupport.NoDetection{}).AddOptionLists(lists)).Execute(t.Context(), connection.UpdateRequest{
 		ID: created.ID, Revision: created.Revision + 1, Name: "Home",
 	})
 

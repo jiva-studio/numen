@@ -1,7 +1,6 @@
 package connection_test
 
 import (
-	"context"
 	"errors"
 	"reflect"
 	"slices"
@@ -145,7 +144,7 @@ func TestDeleteReturnsThePluginsWhoseGrantReachedTheConnection(t *testing.T) {
 func TestDeleteRemovesTheOptionListsOfTheConnection(t *testing.T) {
 	f := newFixture(t)
 	lists := &refreshedLists{}
-	deps := connection.NewDeps(f.repository, f.types, f.keys, f.uses, testsupport.NoDetection{}, context.Background()).AddOptionLists(lists)
+	deps := connection.NewDeps(f.repository, f.types, f.keys, f.uses, testsupport.NoDetection{}).AddOptionLists(lists)
 	work := f.createOpenRouter(t, "Work")
 
 	if _, err := connection.NewDelete(deps).Execute(t.Context(), work.ID); err != nil {

@@ -20,7 +20,6 @@ func TestAutomaticHandleEventAndSettings(t *testing.T) {
 	var reports []error
 	shownCh := make(chan struct{}, 2)
 	auto := feed.NewAutomatic(
-		t.Context(),
 		s.follower,
 		func(_ context.Context) (domain.VaultID, error) {
 			shownCh <- struct{}{}
@@ -46,14 +45,14 @@ func TestAutomaticHandleEventAndSettings(t *testing.T) {
 	}
 
 	// Setting off when already off does nothing.
-	auto.UpdateSettings(map[string]string{feed.SettingAutomatic: "false"})
+	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "false"})
 
 	// Turning on runs background follow on shown vault.
-	auto.UpdateSettings(map[string]string{feed.SettingAutomatic: "true"})
+	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
 	<-shownCh
 
 	// Calling UpdateSettings with true again while already on does not spawn another run.
-	auto.UpdateSettings(map[string]string{feed.SettingAutomatic: "true"})
+	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
 
 	// Add another recording and trigger HandleEvent while on.
 	s.vault.WriteFile("lectures/second.mp3", "more bytes")
@@ -77,14 +76,13 @@ func TestAutomaticUpdateSettingsErrorsAndClose(t *testing.T) {
 	s1 := newScene(t)
 	reportedCh := make(chan error, 1)
 	auto1 := feed.NewAutomatic(
-		t.Context(),
 		s1.follower,
 		func(_ context.Context) (domain.VaultID, error) {
 			return "", errors.New("no vault")
 		},
 		func(_ string, err error) { reportedCh <- err },
 	)
-	auto1.UpdateSettings(map[string]string{feed.SettingAutomatic: "true"})
+	auto1.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
 	auto1.Close()
 	select {
 	case err := <-reportedCh:
@@ -102,12 +100,11 @@ func TestAutomaticUpdateSettingsErrorsAndClose(t *testing.T) {
 		func(_ string, _ error) {},
 	)
 	auto2 := feed.NewAutomatic(
-		t.Context(),
 		failFollower,
 		func(_ context.Context) (domain.VaultID, error) { return "v1", nil },
 		func(_ string, err error) { reportedCh <- err },
 	)
-	auto2.UpdateSettings(map[string]string{feed.SettingAutomatic: "true"})
+	auto2.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
 	gotErr := <-reportedCh
 	auto2.Close()
 	if !errors.Is(gotErr, errStore) {
@@ -118,7 +115,6 @@ func TestAutomaticUpdateSettingsErrorsAndClose(t *testing.T) {
 	entered := make(chan struct{})
 	canceled := make(chan error, 1)
 	auto3 := feed.NewAutomatic(
-		t.Context(),
 		s1.follower,
 		func(ctx context.Context) (domain.VaultID, error) {
 			close(entered)
@@ -128,7 +124,7 @@ func TestAutomaticUpdateSettingsErrorsAndClose(t *testing.T) {
 		},
 		func(_ string, _ error) {},
 	)
-	auto3.UpdateSettings(map[string]string{feed.SettingAutomatic: "true"})
+	auto3.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
 	<-entered
 	auto3.Close()
 	if err := <-canceled; !errors.Is(err, context.Canceled) {

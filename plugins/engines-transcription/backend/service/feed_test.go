@@ -16,7 +16,7 @@ func (w *wire) deliver(t *testing.T, event string) {
 
 func TestAFilesChangedEventTranscribesTheRecordingOfTheFeedOnceInTheBackground(t *testing.T) {
 	w := newWire(t)
-	w.auto.UpdateSettings(map[string]string{feed.SettingAutomatic: "true"})
+	w.auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
 
 	w.deliver(t, "onFilesChanged:Lectures")
 	w.waitUntilStarted(t)
@@ -54,7 +54,7 @@ func TestAFilesChangedEventTranscribesNothingWhileTheSettingIsOff(t *testing.T) 
 func TestTurningTheSettingOnTranscribesTheRecordingsOfTheShownVault(t *testing.T) {
 	w := newWire(t)
 
-	w.auto.UpdateSettings(map[string]string{feed.SettingAutomatic: "true"})
+	w.auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
 	w.waitUntilStarted(t)
 	close(w.recognizer.release)
 	w.waitUntilNoTask(t)
@@ -67,7 +67,7 @@ func TestTurningTheSettingOnTranscribesTheRecordingsOfTheShownVault(t *testing.T
 
 func TestAResetOfTheFeedSkipsARecordingWithItsTranscript(t *testing.T) {
 	w := newWire(t)
-	w.auto.UpdateSettings(map[string]string{feed.SettingAutomatic: "true"})
+	w.auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
 	w.deliver(t, "onFilesChanged:Lectures")
 	w.waitUntilStarted(t)
 	close(w.recognizer.release)

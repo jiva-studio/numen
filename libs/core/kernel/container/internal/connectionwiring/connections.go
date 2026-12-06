@@ -12,6 +12,7 @@ import (
 	windowconnection "github.com/jiva-studio/numen/libs/core/kernel/adapter/window/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/settingswiring"
 	"github.com/jiva-studio/numen/libs/core/kernel/container/internal/vaultwiring"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/bridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/providerbridge"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
@@ -59,7 +60,7 @@ func OpenConnectionDeps(plugins Plugins, settingsDeps settingswiring.Parts, vaul
 		return connection.Deps{}, false
 	}
 	deps := connection.NewDeps(openConnectionRepository(settingsDeps), settingsDeps.ConnectionTypes, plugins.Keys,
-		OpenConnectionRows(plugins, settingsDeps, vaultDeps), openDetection(plugins, settingsDeps, vaultDeps), context.Background())
+		OpenConnectionRows(plugins, settingsDeps, vaultDeps), openDetection(plugins, settingsDeps, vaultDeps))
 	deps = deps.AddPluginConfiguration(plugins.Configuration, settingsDeps.HandleError)
 	if options := openRowOptions(plugins, deps); options != nil {
 		deps = deps.AddOptionLists(options)
@@ -149,7 +150,7 @@ func openRowOptions(plugins Plugins, deps connection.Deps) *connection.Options {
 		Resolve: connection.NewResolve(deps).Execute, ReadSecrets: connection.NewReadSecrets(deps).Execute,
 		Source: providerbridge.NewQuestionSource(plugins.Activator), Running: plugins.RunningProviders,
 		Lists: plugins.RowOptions, Titles: plugins.OperationTitles,
-		Grants: connection.NewGetGrantRevision(deps).Execute, Lifetime: context.Background(),
+		Grants: connection.NewGetGrantRevision(deps).Execute, Background: runRefresh,
 	})
 }
 
@@ -171,4 +172,13 @@ func getReadSecrets(deps connection.Deps) connectionport.ReadConnectionSecrets {
 
 func GetRowLister(deps connection.Deps, settings connection.RowSettings) connectionport.ListConnectionRows {
 	return connection.NewListRows(deps, settings).Execute
+}
+
+// runRefresh runs work on a goroutine of its own, within connection.RefreshLimit.
+func runRefresh(work func(ctx context.Context)) {
+	go func() {
+		ctx, cancel := context.WithTimeout(plugin.WithBackground(context.Background(), plugin.WhoConnections), connection.RefreshLimit)
+		defer cancel()
+		work(ctx)
+	}()
 }
