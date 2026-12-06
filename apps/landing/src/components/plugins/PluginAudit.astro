@@ -27,14 +27,6 @@ const earlier = records.filter((one) => one !== latest)
 
 const getStatusLabel = (status: string): string => EN[`plugin_status_${status}`] ?? status
 
-/** The model id as people write it: claude-sonnet-5-5 is Claude Sonnet 5.5. */
-const getModelName = (model: string): string =>
-  model
-    .replace(/-(\d+)-(\d+)$/, ' $1.$2')
-    .split('-')
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ')
-
 const getFindingUrl = (commit: string, file: string, line: number | null): string => {
   const basePath = plugin.source.path ? `${plugin.source.path}/` : ''
   const anchor = line ? `#L${line}` : ''
@@ -63,7 +55,7 @@ const getFindingPlace = (file: string, line: number | null): string =>
           <strong>{getStatusLabel(audit.status)}</strong>
           {' · '}
           <time datetime={audit.auditedAt}>{formatDate(audit.auditedAt)}</time>
-          {audit.model && <span> · Reviewed by {getModelName(audit.model)}</span>}
+          {audit.model && <span> · Reviewed by {audit.model}</span>}
         </p>
         <p>{audit.summary}</p>
 
