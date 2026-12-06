@@ -80,22 +80,14 @@ describe('PluginDetail', () => {
     const wrapper = mountDetail()
 
     expect(wrapper.find('button[aria-label="Back"]').exists()).toBe(false)
-    expect(wrapper.findAll('nav button')).toHaveLength(2)
+    expect(wrapper.findAll('nav button')).toHaveLength(1)
   })
 
-  it('goes back from the category segment of the path', async () => {
-    const wrapper = mountDetail()
-
-    await wrapper.findAll('nav button')[1]?.trigger('click')
-
-    expect(wrapper.emitted('back')).toHaveLength(1)
-  })
-
-  it('shows the path from Settings through the category to the plugin, the plugin as the current page', () => {
+  it('shows the path from Settings to the plugin, the plugin as the current page', () => {
     const nav = mountDetail().get('nav')
 
     expect(nav.attributes('aria-label')).toBe('Path')
-    expect(nav.findAll('button').map((one) => one.text())).toStrictEqual(['Settings', 'Other'])
+    expect(nav.findAll('button').map((one) => one.text())).toStrictEqual(['Settings'])
     const current = nav.get('[aria-current="page"]')
     expect(current.text()).toBe('Notes')
     expect(current.element.tagName).toBe('H1')

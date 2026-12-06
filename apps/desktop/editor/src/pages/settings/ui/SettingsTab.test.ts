@@ -705,7 +705,7 @@ describe('the settings tab', () => {
 
       await openPlugin(tab, 'Page Reader')
 
-      expect(getSegments(tab)).toStrictEqual(['Settings', 'Other'])
+      expect(getSegments(tab)).toStrictEqual(['Settings'])
       expect(getCurrent(tab)).toBe('Page Reader')
       const actions = getHeader(tab).get('.settings-header__actions')
       expect(actions.text()).toContain('Enabled')
@@ -733,13 +733,20 @@ describe('the settings tab', () => {
       expect(isList(tab)).toBe(true)
     })
 
-    it('returns to the list with the search kept from the category segment', async () => {
+    it('has only Settings before the plugin in the path', async () => {
+      const { tab } = createTab({}, [OCR])
+      await openPlugin(tab, 'Page Reader')
+
+      expect(getPath(tab).findAll('button').map((one) => one.text())).toStrictEqual(['Settings'])
+    })
+
+    it('returns to the list with the search kept from the Settings segment', async () => {
       const { tab, initialSearchQuery } = createTab({}, [OCR])
       initialSearchQuery.value = 'reader'
       await nextTick()
       await openPlugin(tab, 'Page Reader')
 
-      await getPath(tab).findAll('button')[1]?.trigger('click')
+      await getPath(tab).findAll('button')[0]?.trigger('click')
       await nextTick()
 
       expect(isList(tab)).toBe(true)
