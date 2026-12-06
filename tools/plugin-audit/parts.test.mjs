@@ -71,6 +71,17 @@ describe('Audit of the code in parts', () => {
         model: MODEL,
         changedFiles: [],
         user: 'Plugin: org.example@1.0.0',
+        staticFindings: [
+          {
+            id: 'S1',
+            severity: 'warning',
+            layer: 'static',
+            rule: 'go-exec',
+            file: 'frontend/c.ts',
+            line: 2,
+            message: 'Runs a process.',
+          },
+        ],
         files,
       }),
     )
@@ -130,6 +141,11 @@ describe('Audit of the code in parts', () => {
       ['backend/b.go'],
     )
     assert.equal(result.parts, partMessages.length)
+    const judging = partMessages.filter((user) =>
+      user.includes('S1 [warning] go-exec frontend/c.ts:2'),
+    )
+    assert.equal(judging.length, 1)
+    assert.ok(judging[0].includes('<file path="frontend/c.ts"'))
     assert.equal(result.coverage.charsRead, result.coverage.charsTotal)
     assert.equal(result.coverage.filesRead, 3)
   })

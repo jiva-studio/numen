@@ -1205,6 +1205,11 @@ img.plugin-avatar {
   color: var(--gold);
 }
 
+.plugin-audit__explanation {
+  display: block;
+  color: var(--muted);
+}
+
 .plugin-audit__place {
   grid-column: 2;
   color: var(--muted);

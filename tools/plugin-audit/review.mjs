@@ -13,7 +13,12 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PART_CHARS, countPartChars, renderPart, splitIntoParts } from './llm/parts.mjs'
-import { SUMMARY_PROMPT, getPromptConfig, parseLlmResponse } from './llm/prompt.mjs'
+import {
+  SUMMARY_PROMPT,
+  getPromptConfig,
+  parseLlmResponse,
+  renderStaticFindings,
+} from './llm/prompt.mjs'
 import { createLlmProvider } from './llm/provider.mjs'
 
 const readOption = (args, name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null)
@@ -50,6 +55,15 @@ const reviewInParts = async ({ request, provider, systemPrompt, budget, limit })
   const audited =
     request.mode === 'diff' ? request.files.filter((file) => changed.has(file.path)) : request.files
   const parts = splitIntoParts(audited, budget)
+  const staticFindings = request.staticFindings ?? []
+  const partPaths = parts.map((part) => new Set(part.map((piece) => piece.path)))
+  // A static finding goes to every part that holds its file, and to the first part when none does.
+  const getPartFindings = (index) =>
+    staticFindings.filter(
+      (finding) =>
+        partPaths[index].has(finding.file) ||
+        (index === 0 && !partPaths.some((paths) => paths.has(finding.file))),
+    )
   const run = (user) =>
     limit(() =>
       provider.reviewFiles({
@@ -62,7 +76,13 @@ const reviewInParts = async ({ request, provider, systemPrompt, budget, limit })
     )
   const reviews = await Promise.all(
     parts.map(async (part, index) => {
-      const review = await run(`${request.user}\n\n${renderPart(part, index + 1, parts.length)}`)
+      const review = await run(
+        [
+          request.user,
+          renderStaticFindings(getPartFindings(index)),
+          renderPart(part, index + 1, parts.length),
+        ].join('\n\n'),
+      )
       return { ...parseLlmResponse(review.result), maxTurns: review.maxTurns }
     }),
   )
@@ -78,6 +98,12 @@ const reviewInParts = async ({ request, provider, systemPrompt, budget, limit })
       seen.add(key)
       return true
     })
+  // A finding judged harmful in any part stays harmful.
+  const staticVerdicts = new Map()
+  for (const verdict of reviews.flatMap((review) => review.staticVerdicts)) {
+    if (staticVerdicts.get(verdict.id)?.verdict !== 'harmful')
+      staticVerdicts.set(verdict.id, verdict)
+  }
   let summary = reviews[0]?.summary ?? 'No code to audit.'
   if (reviews.length > 1) {
     const verdicts = reviews.map(
@@ -93,6 +119,7 @@ const reviewInParts = async ({ request, provider, systemPrompt, budget, limit })
     status,
     summary,
     findings,
+    staticVerdicts: [...staticVerdicts.values()],
     parts: parts.length,
     maxTurns: Math.max(0, ...reviews.map((review) => review.maxTurns)),
     coverage: {
@@ -148,7 +175,12 @@ export async function reviewRequests({
         budget,
         limit,
       })
-      const parsed = { status: review.status, summary: review.summary, findings: review.findings }
+      const parsed = {
+        status: review.status,
+        summary: review.summary,
+        findings: review.findings,
+        staticVerdicts: review.staticVerdicts,
+      }
       writeFileSync(
         join(outDir, name),
         `${JSON.stringify(

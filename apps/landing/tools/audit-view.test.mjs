@@ -56,6 +56,29 @@ describe('Code audit tab', () => {
     )
   })
 
+  it('shows a static finding the agent explained once, with its lines and the reason', () => {
+    const exec = (line) => ({
+      severity: 'info',
+      rule: 'go-exec',
+      file: 'backend/ownstack.go',
+      line,
+      message: 'Executes external process via `exec.CommandContext`.',
+      explanation: 'Runs `docker compose` for the tests.',
+    })
+    const html = renderAudit(
+      [record({ findings: [exec(234), exec(247), exec(256)] })],
+      '1.2.0',
+      SOURCE,
+    )
+    assert.match(html, /Findings \(1\)/)
+    assert.match(html, /ownstack\.go:234, 247, 256/)
+    assert.match(
+      html,
+      /class="plugin-audit__explanation">Runs <code>docker compose<\/code> for the tests\.</,
+    )
+    assert.match(html, /ownstack\.go#L234"/)
+  })
+
   it('says no audit was recorded when no record has the plugin version', () => {
     assert.match(
       renderAudit([record({ version: '1.0.0' })], '1.2.0', SOURCE),
