@@ -275,7 +275,9 @@ func TestAKillOfTheGroupStillEndsAChildThatIgnoresTheStopAfterTheRunReturns(t *t
 	returned := make(chan struct{})
 	go func() {
 		defer close(returned)
-		_, _, _ = NewRunner(timer).Run(ctx, []string{tool}, nil, nil, folder)
+		if _, _, err := NewRunner(timer).Run(ctx, []string{tool}, nil, nil, folder); err == nil {
+			t.Error("a canceled run reported no error")
+		}
 	}()
 	var child int
 	waitFor(t, "the tool starting its child", func() bool {
