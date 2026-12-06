@@ -40,7 +40,7 @@ jobs:
 
       - uses: ./.github/actions/install-lock-packages
         with:
-          packages: "typescript"
+          packages: "@bufbuild/protobuf typescript"
 
       - name: Install Claude Code CLI
         env:
@@ -51,15 +51,20 @@ jobs:
             npm install -g @anthropic-ai/claude-code@2.1.337
           fi
 
-      - name: Read published registry and previous audits
+      - name: Read previous audits
         env:
           BUNNY_STORAGE_ENDPOINT: ${{ vars.BUNNY_STORAGE_ENDPOINT }}
           BUNNY_STORAGE_ZONE: ${{ vars.BUNNY_STORAGE_ZONE }}
           BUNNY_STORAGE_KEY: ${{ secrets.BUNNY_STORAGE_KEY }}
         run: |
           set -euo pipefail
-          node tools/plugin-registry/storage.mjs get plugins/registry/latest.json "$RUNNER_TEMP/latest.json"
           node tools/plugin-registry/storage.mjs get plugins/registry/audits.json "$RUNNER_TEMP/audits.json"
+          for manifest in plugins/*/manifest.json; do
+            id=$(jq -r '.id // empty' "$manifest" 2>/dev/null || true)
+            if [[ "$id" =~ ^[A-Za-z0-9._-]+$ ]]; then
+              node tools/plugin-registry/storage.mjs get "plugins/catalog/$id/audit.json" "$RUNNER_TEMP/catalog/$id/audit.json"
+            fi
+          done
 
       - id: audit
         name: Run plugin security audit
@@ -75,11 +80,11 @@ jobs:
           set -euo pipefail
           node tools/plugin-audit/audit.mjs \
             --out "$RUNNER_TEMP/audit-out" \
-            --registry "$RUNNER_TEMP/latest.json" \
-            --audits "$RUNNER_TEMP/audits.json"
+            --audits "$RUNNER_TEMP/audits.json" \
+            --catalog-dir "$RUNNER_TEMP/catalog"
 
       - name: Publish audit results
-        if: steps.audit.outputs.updated == 'true'
+        if: always() && steps.audit.outputs.updated == 'true'
         env:
           BUNNY_STORAGE_ENDPOINT: ${{ vars.BUNNY_STORAGE_ENDPOINT }}
           BUNNY_STORAGE_ZONE: ${{ vars.BUNNY_STORAGE_ZONE }}

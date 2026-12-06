@@ -13,7 +13,7 @@ import { scanUnicode } from './unicode.mjs'
 const IGNORED_DIRS = new Set(['.git', 'node_modules', 'dist', 'build', 'vendor', 'coverage'])
 const TEXT_EXTENSIONS = /\.(?:go|[cm]?[jt]sx?|vue|json|md|ya?ml|toml|css|html|sh|sql|mod)$/i
 const FRONTEND_EXTENSIONS = /\.(?:[cm]?[jt]sx?|vue)$/i
-const TEST_FILE = /(?:_test\.go|\.(?:test|spec|stories)\.[cm]?[jt]sx?)$/i
+const TEST_FILE = /_test\.go$/i
 
 const listPluginFiles = (root, current = root, out = []) => {
   for (const entry of readdirSync(current, { withFileTypes: true })) {

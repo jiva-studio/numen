@@ -136,6 +136,21 @@ describe('Layer 1 static scanners', () => {
     assert.ok(findings.every((f) => f.severity === 'warning' && f.rule === 'behavioral-shift'))
   })
 
+  it('scans test, spec and story files of the frontend because production code can import them', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'numen-audit-ts-'))
+    try {
+      writeFileSync(join(dir, 'helpers.test.ts'), 'export const run = (code) => eval(code)\n')
+      writeFileSync(join(dir, 'Panel.stories.ts'), 'export const a = new Function("x")\n')
+      const result = runStatic({ dir })
+      assert.deepEqual(result.findings.map((f) => `${f.file}:${f.rule}`).sort(), [
+        'Panel.stories.ts:new-function',
+        'helpers.test.ts:eval',
+      ])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it('runs gosource --audit on Go backend and flags binary go:embed as critical', () => {
     const dir = mkdtempSync(join(tmpdir(), 'numen-audit-go-'))
     try {
