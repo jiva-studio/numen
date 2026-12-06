@@ -122,6 +122,7 @@ type PluginAuditFinding = {
   file: string
   line: number | null
   message: string
+  explanation?: string
 }
 
 type PluginAuditRecord = {

@@ -59,7 +59,12 @@ export function publishAudits({ preparedDir, reviewsDir, outDir }) {
     }
     const review = readJson(reviewFile)
     const parsed = parseLlmResponse(
-      JSON.stringify({ status: review.status, summary: review.summary, findings: review.findings }),
+      JSON.stringify({
+        status: review.status,
+        summary: review.summary,
+        findings: review.findings,
+        staticVerdicts: review.staticVerdicts,
+      }),
     )
     const merged = mergeAuditResults(
       { findings: record.staticFindings },

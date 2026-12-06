@@ -317,6 +317,113 @@ describe('Layer 2 LLM utilities and veto power', () => {
     assert.equal(computeMaxTurns({ mode: 'full', changedFiles: 0, cap: 30 }), 30)
   })
 
+  it('turns a static finding the agent judges benign into a note with its reason', () => {
+    const exec = {
+      id: 'S1',
+      severity: 'warning',
+      layer: 'static',
+      rule: 'go-exec',
+      file: 'backend/run.go',
+      line: 12,
+      message: 'Executes external process via exec.CommandContext.',
+    }
+    const merged = mergeAuditResults(
+      { findings: [exec] },
+      {
+        status: 'pass',
+        summary: 'Fine.',
+        findings: [],
+        staticVerdicts: [{ id: 'S1', verdict: 'benign', reason: 'Runs the wrapped CLI.' }],
+      },
+    )
+    assert.equal(merged.status, 'pass')
+    const { id: _id, ...rest } = exec
+    assert.deepEqual(merged.findings, [
+      {
+        ...rest,
+        severity: 'info',
+        staticSeverity: 'warning',
+        explanation: 'Runs the wrapped CLI.',
+      },
+    ])
+  })
+
+  it('keeps a critical finding, text addressed to the auditor and an unjudged finding as they are', () => {
+    const finding = (id, severity, rule) => ({
+      id,
+      severity,
+      layer: 'static',
+      rule,
+      file: 'a.ts',
+      line: 1,
+      message: 'm',
+    })
+    const merged = mergeAuditResults(
+      {
+        findings: [
+          finding('S1', 'critical', 'trojan-source'),
+          finding('S2', 'warning', 'auditor-injection'),
+          finding('S3', 'warning', 'entropy'),
+        ],
+      },
+      {
+        status: 'pass',
+        summary: 'Fine.',
+        findings: [],
+        staticVerdicts: [
+          { id: 'S1', verdict: 'benign', reason: 'r' },
+          { id: 'S2', verdict: 'benign', reason: 'r' },
+        ],
+      },
+    )
+    assert.equal(merged.status, 'fail')
+    assert.deepEqual(
+      merged.findings.map((one) => one.severity),
+      ['critical', 'warning', 'warning'],
+    )
+  })
+
+  it('raises the status to warn when the agent judges a static warning harmful', () => {
+    const merged = mergeAuditResults(
+      {
+        findings: [
+          {
+            id: 'S1',
+            severity: 'warning',
+            layer: 'static',
+            rule: 'go-exec',
+            file: 'a.go',
+            line: 3,
+            message: 'm',
+          },
+        ],
+      },
+      {
+        status: 'pass',
+        summary: 'Fine.',
+        findings: [],
+        staticVerdicts: [{ id: 'S1', verdict: 'harmful', reason: 'Runs a downloaded script.' }],
+      },
+    )
+    assert.equal(merged.status, 'warn')
+    assert.equal(merged.findings[0].severity, 'warning')
+    assert.equal(merged.findings[0].explanation, 'Runs a downloaded script.')
+  })
+
+  it('rejects a static verdict without a reason or with an unknown verdict', () => {
+    const reply = (verdict) =>
+      JSON.stringify({ status: 'pass', summary: 'Fine.', findings: [], staticVerdicts: [verdict] })
+    assert.throws(() => parseLlmResponse(reply({ id: 'S1', verdict: 'benign' })), /reason/)
+    assert.throws(
+      () => parseLlmResponse(reply({ id: 'S1', verdict: 'ok', reason: 'r' })),
+      /verdict/,
+    )
+    assert.deepEqual(
+      parseLlmResponse(reply({ id: 'S1', verdict: 'benign', reason: ' r ' })).staticVerdicts,
+      [{ id: 'S1', verdict: 'benign', reason: 'r' }],
+    )
+  })
+
   it('lets the agent pass a plugin whose static findings are only warnings', () => {
     const merged = mergeAuditResults(
       {
