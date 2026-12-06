@@ -2,7 +2,7 @@ import type { PlexFrame } from '../../frame'
 import type { Position } from '../../node'
 import type { PlexOptions, Size } from '../options'
 import { findNode, getRelationTowards } from './aim'
-import type { PlexRelation } from '../../../../types'
+import type { PlexRelation } from '../../../plexGraph'
 
 /**
  * What dragging away from a node and dropping evaluates to.

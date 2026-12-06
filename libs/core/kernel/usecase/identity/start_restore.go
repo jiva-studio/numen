@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	identitydomain "github.com/jiva-studio/numen/libs/core/kernel/domain/identity"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/keyentry"
 	identitylib "github.com/jiva-studio/numen/libs/shared/identity"
 )
 
@@ -60,7 +61,7 @@ func (c restoreCompletion) start(ctx context.Context, secret identitylib.Recover
 		return err
 	}
 	pending := identitylib.PendingRestore{Secret: secret, Device: device, Mark: mark}
-	if err := c.records.keys.SetKey(ctx, pendingRestoreKeyName, encodePendingRestore(pending)); err != nil {
+	if err := c.records.keys.SetKey(ctx, keyentry.PendingRestore, encodePendingRestore(pending)); err != nil {
 		return fmt.Errorf("%w: keep the restore: %w", identitydomain.ErrKeyStore, err)
 	}
 	c.restores.replace(&pendingRestore{recovery: recovery, device: device, mark: mark})

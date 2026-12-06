@@ -22,9 +22,9 @@ type Catalog struct {
 }
 
 // New creates a catalog that asks lister for the models and passes report the listing errors when
-// List falls back. An async catalog answers with no model while the first list loads, and the
+// List falls back. A catalog with a background answers with no model while the first list loads, and the
 // fallback models once that load has failed.
-func New(lister ports.ModelLister, report func(error), isAsync bool, extra ...cache.Option) (*Catalog, error) {
+func New(lister ports.ModelLister, report func(error), background func(run func()), extra ...cache.Option) (*Catalog, error) {
 	if lister == nil {
 		return nil, errors.New("catalog: the model lister is required")
 	}
@@ -38,7 +38,7 @@ func New(lister ports.ModelLister, report func(error), isAsync bool, extra ...ca
 			slices.Concat([]cache.Option{
 				cache.WithTTL(model.Lifetime),
 				cache.WithTimeout(model.Timeout),
-				cache.WithAsync(isAsync),
+				cache.WithBackground(background),
 			}, extra)...,
 		),
 		report: report,

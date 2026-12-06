@@ -28,9 +28,8 @@ type Lister struct {
 	listings *cache.Cache[acp.SessionModels]
 }
 
-// New returns a Lister that reads the listings of programs with models. When isAsync is
-// set, a program whose listing is not kept yet is listed with none and read in the background.
-func New(models Models, source cache.Clock, isAsync bool) (*Lister, error) {
+// New returns a Lister that reads the listings of programs with models. With a background, a program whose listing is not kept yet is listed with none and read in the background.
+func New(models Models, source cache.Clock, background func(run func())) (*Lister, error) {
 	if models == nil || source == nil {
 		return nil, errors.New("listing: a reader of models and a clock are required")
 	}
@@ -38,7 +37,7 @@ func New(models Models, source cache.Clock, isAsync bool) (*Lister, error) {
 		"models",
 		cache.WithTimeout(listLimit),
 		cache.WithFailureBackoff(failureBackoff),
-		cache.WithAsync(isAsync),
+		cache.WithBackground(background),
 		cache.WithClock(source),
 	)
 	return &Lister{models: models, listings: listings}, nil

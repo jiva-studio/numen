@@ -2,7 +2,8 @@ import { shallowRef, watch } from 'vue'
 import { getRenamedPath, NOTE_TYPE } from '@numen/plugin-sdk'
 import { getNoteTypes, getTabKinds } from '../lib/picture'
 import type { createNodeIdMap } from '../lib/nodeIdMap'
-import type { NoteType, PathRename, PlexView } from '../types'
+import type { NoteType, PathRename } from '../lib/noteGraph'
+import type { PlexView } from './plexTabState'
 
 /** What the tab last learnt of a note: its type and the tab kind the core chose for it. */
 interface KnownKind {

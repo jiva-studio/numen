@@ -12,7 +12,10 @@ import {
   type NoteConnection,
   type LinkMarker,
 } from '@numen/plugin-sdk'
-import type { PlexEditor, PlexView, NoteGraph, NoteType, PathRename, PlexRelation } from '../types'
+import type { NoteGraph, NoteType, PathRename } from '../lib/noteGraph'
+import type { PlexEditor } from '../model/plexDeps'
+import type { PlexRelation } from '../lib/plexGraph'
+import type { PlexView } from '../model/plexTabState'
 
 /** A tick that lets whatever a gesture requested from the vault resolve. */
 export const settle = () => new Promise((isDone) => setTimeout(isDone, 0))

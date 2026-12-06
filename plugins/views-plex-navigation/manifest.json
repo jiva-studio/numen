@@ -9,6 +9,7 @@
   "contributes": {
     "feature": "plex navigation",
     "category": "views",
+    "icon": "arrow-left-right",
     "slots": [
       {
         "slot": "plexGraph.boardTop",

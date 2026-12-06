@@ -7,7 +7,7 @@ import PlexView from './PlexView.vue'
 import { arrangePlex, DEFAULT_OPTIONS } from '../../../lib/layout/arrange'
 import type { Drop } from '../../../lib/layout/arrange'
 import type { PlacedNode, Position } from '../../../lib/layout/node'
-import type { PlexRelation } from '../../../types'
+import type { PlexRelation } from '../../../lib/plexGraph'
 import { build } from '../../../lib/layout/fixtures/build'
 
 const frame = arrangePlex(build('Hub', { parent: 2, child: 6, jump: 2 }))

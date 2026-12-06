@@ -48,11 +48,11 @@ func newHandler(file *fakeFile, remembered *[]domainkeyfile.Mode) *keyfile.Handl
 }
 
 func TestGetKeyFileStateAsksForAChoiceWhileNoneIsMade(t *testing.T) {
-	file := &fakeFile{state: domainkeyfile.State{IsInUse: true, Mode: domainkeyfile.Unset, Warning: "no keychain", IsLocked: false}}
+	file := &fakeFile{state: domainkeyfile.State{IsInUse: true, Mode: domainkeyfile.Unset, IsLocked: false}}
 
 	got, err := newHandler(file, new([]domainkeyfile.Mode)).GetKeyFileState(t.Context(), connect.NewRequest(&v1.GetKeyFileStateRequest{}))
 
-	if err != nil || !got.Msg.GetIsChoiceNeeded() || !got.Msg.GetIsInUse() || got.Msg.GetWarning() != "no keychain" {
+	if err != nil || !got.Msg.GetIsChoiceNeeded() || !got.Msg.GetIsInUse() || got.Msg.GetWarning() != domainkeyfile.WarningUnset {
 		t.Fatalf("answer %v, err %v", got.Msg, err)
 	}
 }

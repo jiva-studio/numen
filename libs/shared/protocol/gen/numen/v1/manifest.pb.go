@@ -359,6 +359,9 @@ type ManifestContributes struct {
 	Feature string `protobuf:"bytes,2,opt,name=feature,proto3" json:"feature,omitempty"`
 	// category groups the plugin in lists.
 	Category string `protobuf:"bytes,3,opt,name=category,proto3" json:"category,omitempty"`
+	// icon is the kebab-case name of the lucide icon the catalog shows the plugin with. Empty for the first
+	// icon of a tab kind, command, slot or setting, else the icon of the category.
+	Icon string `protobuf:"bytes,28,opt,name=icon,proto3" json:"icon,omitempty"`
 	// themes are the stylesheets the plugin adds to the list of themes.
 	Themes []*ManifestTheme `protobuf:"bytes,5,rep,name=themes,proto3" json:"themes,omitempty"`
 	// readers are the tabs of the plugin's frontend that open files, each by the id the frontend
@@ -460,6 +463,13 @@ func (x *ManifestContributes) GetFeature() string {
 func (x *ManifestContributes) GetCategory() string {
 	if x != nil {
 		return x.Category
+	}
+	return ""
+}
+
+func (x *ManifestContributes) GetIcon() string {
+	if x != nil {
+		return x.Icon
 	}
 	return ""
 }
@@ -3595,11 +3605,12 @@ const file_numen_v1_manifest_proto_rawDesc = "" +
 	"\x04when\x18\x02 \x01(\tR\x04when\"M\n" +
 	"\x0fManifestCompute\x12 \n" +
 	"\vaccelerator\x18\x01 \x01(\bR\vaccelerator\x12\x18\n" +
-	"\athreads\x18\x02 \x01(\bR\athreads\"\xc5\t\n" +
+	"\athreads\x18\x02 \x01(\bR\athreads\"\xd9\t\n" +
 	"\x13ManifestContributes\x126\n" +
 	"\ttab_kinds\x18\x01 \x03(\v2\x19.numen.v1.ManifestTabKindR\btabKinds\x12\x18\n" +
 	"\afeature\x18\x02 \x01(\tR\afeature\x12\x1a\n" +
-	"\bcategory\x18\x03 \x01(\tR\bcategory\x12/\n" +
+	"\bcategory\x18\x03 \x01(\tR\bcategory\x12\x12\n" +
+	"\x04icon\x18\x1c \x01(\tR\x04icon\x12/\n" +
 	"\x06themes\x18\x05 \x03(\v2\x17.numen.v1.ManifestThemeR\x06themes\x122\n" +
 	"\areaders\x18\t \x03(\v2\x18.numen.v1.ManifestReaderR\areaders\x129\n" +
 	"\n" +

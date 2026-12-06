@@ -11,7 +11,7 @@ import {
   type Types,
   type RelatedNoteInput,
 } from '../fixtures'
-import type { NoteRelation, PathRename } from '../types'
+import type { NoteRelation, PathRename } from '../lib/noteGraph'
 import { getRenamedPath } from '@numen/plugin-sdk'
 import { createMockPluginContext } from '@numen/plugin-sdk/testing'
 import { getDefaultLook } from '../fixtures/settings'

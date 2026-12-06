@@ -20,6 +20,7 @@ type Current struct {
 // Get reads every setting, the plugins and the settings the app declares.
 type Get struct {
 	read            func() (settingsdomain.Snapshot, error)
+	getPath         func() (string, error)
 	listPlugins     func() []plugin.Info
 	listAppSettings func() []plugin.Setting
 	listGroups      func() []manifest.SettingGroup
@@ -27,6 +28,7 @@ type Get struct {
 
 func NewGet(
 	read func() (settingsdomain.Snapshot, error),
+	getPath func() (string, error),
 	listPlugins func() []plugin.Info,
 	listAppSettings func() []plugin.Setting,
 	listGroups func() []manifest.SettingGroup,
@@ -42,6 +44,7 @@ func NewGet(
 	}
 	return &Get{
 		read:            read,
+		getPath:         getPath,
 		listPlugins:     listPlugins,
 		listAppSettings: listAppSettings,
 		listGroups:      listGroups,
@@ -53,12 +56,16 @@ func (u *Get) Execute() (Current, error) {
 	if err != nil {
 		return Current{}, err
 	}
+	path, err := u.getPath()
+	if err != nil {
+		return Current{}, err
+	}
 	pluginInfos := u.listPlugins()
 	app := u.listAppSettings()
 	return Current{
 		Written:   snapshot.Content,
 		Version:   snapshot.Version,
-		Path:      snapshot.Path,
+		Path:      path,
 		Plugins:   pluginInfos,
 		App:       app,
 		AppGroups: u.listGroups(),

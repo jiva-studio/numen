@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 
+	domainkeyfile "github.com/jiva-studio/numen/libs/core/kernel/domain/keyfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/shared/atomicfile"
 )
@@ -40,7 +41,7 @@ func (s *Store) readEntries(ctx context.Context) (map[string]string, error) {
 	if err := json.Unmarshal(raw, &entries); err != nil {
 		return nil, fmt.Errorf("read the credentials file: it is not one JSON object of texts: %s", describeJSONSyntax(err))
 	}
-	if len(entries) > 0 && s.getFileMode() == FileModePassphrase {
+	if len(entries) > 0 && s.getFileMode() == domainkeyfile.Passphrase {
 		return nil, ErrPlaintextCredentials
 	}
 	return entries, nil
@@ -79,10 +80,10 @@ func (s *Store) readFromFile(ctx context.Context, name string) (string, error) {
 
 func (s *Store) writeToFile(ctx context.Context, name, key string) error {
 	mode := s.getFileMode()
-	if mode == FileModeUnset {
+	if mode == domainkeyfile.Unset {
 		return ErrFileBackendNotConfirmed
 	}
-	if mode == FileModePlaintext {
+	if mode == domainkeyfile.Plaintext {
 		s.warnPlaintext()
 	}
 	return s.changeEntries(ctx, func() error {
@@ -106,14 +107,14 @@ func (s *Store) removeFromFile(ctx context.Context, name string) error {
 		}
 		delete(entries, name)
 		mode := s.getFileMode()
-		if mode == FileModeUnset {
-			mode = FileModePlaintext
+		if mode == domainkeyfile.Unset {
+			mode = domainkeyfile.Plaintext
 		}
 		return s.writeEntries(ctx, entries, mode)
 	})
 }
 
-func (s *Store) writeEntries(ctx context.Context, entries map[string]string, mode FileMode) error {
+func (s *Store) writeEntries(ctx context.Context, entries map[string]string, mode domainkeyfile.Mode) error {
 	content, err := s.encodeEntries(ctx, entries, mode)
 	if err != nil {
 		return fmt.Errorf("write the credentials file: %w", err)
@@ -132,8 +133,8 @@ func (s *Store) writeEntries(ctx context.Context, entries map[string]string, mod
 	return nil
 }
 
-func (s *Store) encodeEntries(ctx context.Context, entries map[string]string, mode FileMode) ([]byte, error) {
-	if mode != FileModePassphrase {
+func (s *Store) encodeEntries(ctx context.Context, entries map[string]string, mode domainkeyfile.Mode) ([]byte, error) {
+	if mode != domainkeyfile.Passphrase {
 		return json.Marshal(entries)
 	}
 	passphrase, err := s.getPassphrase(ctx)

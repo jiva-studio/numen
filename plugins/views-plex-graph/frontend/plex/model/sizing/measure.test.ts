@@ -7,7 +7,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
 import { useTitleWidths, type PlexType, type TitleRoom } from './measure'
-import type { PlexNode } from '../../../types'
+import type { PlexNode } from '../../../lib/plexGraph'
 
 const node = (title: string): PlexNode => ({ id: title, title, relation: 'child' })
 

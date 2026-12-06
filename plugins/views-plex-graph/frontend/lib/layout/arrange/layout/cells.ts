@@ -6,7 +6,7 @@ import type { PlacedNode, Position } from '../../node'
 import type { Lean } from '../../relation'
 import type { Direction, PlexOptions, Size } from '../options'
 import type { NodeRoom } from './placement'
-import type { PlexNode } from '../../../../types'
+import type { PlexNode } from '../../../plexGraph'
 
 /** The notes of one side, or of its upper or lower half, in the order they fill the cells, and the size of every cell. */
 export interface Block {

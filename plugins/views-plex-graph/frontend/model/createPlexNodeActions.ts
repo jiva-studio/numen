@@ -2,14 +2,11 @@ import { getRelationErrorWords } from '@numen/plugin-sdk'
 import { findRole } from '../lib/roles'
 import type { createNodeIdMap } from '../lib/nodeIdMap'
 import { WORDS as words } from '../words'
-import type {
-  PathRename,
-  PlexDestination,
-  PlexRelation,
-  PlexTabDeps,
-  PlexView,
-  QuickLinkRequest,
-} from '../types'
+import type { PathRename } from '../lib/noteGraph'
+import type { PlexTabDeps } from './plexDeps'
+import type { PlexDestination, PlexRelation } from '../lib/plexGraph'
+import type { QuickLinkRequest } from '../lib/plexRequests'
+import type { PlexView } from './plexTabState'
 import { moveFocus } from './moveFocus'
 
 export function createPlexNodeActions(options: {

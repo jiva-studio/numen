@@ -1,11 +1,7 @@
 import { getCurrentScope, onScopeDispose, shallowRef } from 'vue'
-import type {
-  PlexBoardContext,
-  PlexTabDeps,
-  PlexWidget,
-  PlexWidgetSide,
-  PlexWidgetsState,
-} from '../types'
+import type { PlexTabDeps } from './plexDeps'
+import type { PlexBoardContext, PlexWidgetSide, PlexWidgetsState } from './plexWidgets'
+import type { PlexWidget } from '../plex'
 import type { createNodeIdMap } from '../lib/nodeIdMap'
 
 export function usePlexWidgets(

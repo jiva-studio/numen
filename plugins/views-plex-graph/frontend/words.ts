@@ -1,6 +1,4 @@
 // Stryker disable StringLiteral: interface copy
-import type { PlexRelation } from './types'
-
 /** What a plex tab is called, on its own and after the note it relies on. */
 export const WORDS = {
   /** Follows the counts of the relations that do not fit in the graph. */
@@ -25,7 +23,7 @@ export const WORDS = {
   /** The row of a command of the menu whose items are being read. */
   loadingItems: 'Loading…',
   /** The label of the drop preview shown while notes are dragged over the plex. */
-  dropName: (relation: PlexRelation) => `as ${relation}`,
+  dropName: (relation: string) => `as ${relation}`,
   /** The notes that stayed unjoined, because the vault would not write the link. */
   notJoined: 'Links not created:',
   /** What the field in the quick-link popover is called. */

@@ -3,7 +3,7 @@
  */
 import { resolveOptions, type PlexOptionsInput } from '../lib/layout/arrange'
 import { optionsForType } from '../plex'
-import type { PlexLook } from '../types'
+import type { PlexLook } from './plexLook'
 
 /** The look at the type size `type`. */
 export function getPlexOptions(look: PlexLook, type: number): PlexOptionsInput {

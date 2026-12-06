@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { arrangePlex } from './arrange'
 import { clusters } from './layout/clusters'
 import type { Placement } from './layout/placement'
-import type { PlexEdge, PlexGraph, PlexNode, PlexRelation } from '../../../types'
+import type { PlexEdge, PlexGraph, PlexNode, PlexRelation } from '../../plexGraph'
 
 const RELATIONS: readonly PlexRelation[] = ['parent', 'child', 'jump', 'reference', 'sibling']
 

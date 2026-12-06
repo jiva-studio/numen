@@ -8,6 +8,7 @@
   "permissions": ["vault:read", "vault:write", "vault:manage"],
   "contributes": {
     "category": "views",
+    "icon": "panel-top",
     "slotPoints": [
       { "slot": "titleBar.commands", "title": "Actions" },
       { "slot": "titleBar.status", "title": "Status views" }

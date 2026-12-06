@@ -6,7 +6,7 @@ import type { ArrangeInput } from '../../lib/layout/arrange'
 import { build } from '../../lib/layout/fixtures/build'
 import { graphs } from '../../lib/layout/fixtures/graphs'
 import { stubClock } from '../../fixtures/clock'
-import type { PlexGraph } from '../../types'
+import type { PlexGraph } from '../../lib/plexGraph'
 
 const arrange = (
   graph: PlexGraph,

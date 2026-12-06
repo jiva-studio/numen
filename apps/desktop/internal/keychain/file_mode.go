@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 
+	domainkeyfile "github.com/jiva-studio/numen/libs/core/kernel/domain/keyfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 )
 
@@ -20,74 +21,45 @@ type PassphraseSource interface {
 	GetPassphrase(ctx context.Context) (string, error)
 }
 
-// FileMode is how the credentials file is kept where the machine has no keychain.
-type FileMode int
-
-const (
-	FileModeUnset FileMode = iota
-	FileModePlaintext
-	FileModePassphrase
-)
-
-// FileState tells the window whether the credentials file is in use and how it is kept.
-// Warning is empty unless the file is in use and holds its keys as plaintext or no mode is chosen yet.
-// IsLocked is a passphrase file whose passphrase this run has not been given yet.
-type FileState struct {
-	IsInUse  bool
-	Mode     FileMode
-	Warning  string
-	IsLocked bool
-}
-
-const (
-	warningUnset     = "This machine has no system keychain. Numen will not store keys until you choose a passphrase or a plaintext file."
-	warningPlaintext = "This machine has no system keychain. Keys are stored as plaintext in the credentials file; anyone who can read your files can read them."
-)
-
 // UsePlaintextFile records the explicit choice of a plaintext credentials file.
 func (s *Store) UsePlaintextFile() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.fileMode, s.source, s.passphrase = FileModePlaintext, nil, ""
+	s.fileMode, s.source, s.passphrase = domainkeyfile.Plaintext, nil, ""
 }
 
 // UsePassphraseFile records the choice of a credentials file encrypted with a passphrase that the source supplies.
 func (s *Store) UsePassphraseFile(source PassphraseSource) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.fileMode, s.source, s.passphrase = FileModePassphrase, source, ""
+	s.fileMode, s.source, s.passphrase = domainkeyfile.Passphrase, source, ""
 }
 
 // GetFileState returns how this store keeps keys where the keychain cannot be reached. While the keychain is
 // reachable, an encrypted file whose passphrase this run has not been given is locked: it can still hold keys
 // that move into the keychain once it is unlocked.
-func (s *Store) GetFileState(ctx context.Context) (FileState, error) {
+func (s *Store) GetFileState(ctx context.Context) (domainkeyfile.State, error) {
 	isUp, err := s.isKeychainReachable(ctx)
 	if err != nil {
-		return FileState{}, err
+		return domainkeyfile.State{}, err
 	}
 	if isUp {
 		return s.getLeftoverFileState(), nil
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	state := FileState{IsInUse: true, Mode: s.fileMode, Warning: "", IsLocked: false}
-	switch s.fileMode {
-	case FileModeUnset:
-		state.Warning = warningUnset
-	case FileModePlaintext:
-		state.Warning = warningPlaintext
-	case FileModePassphrase:
+	state := domainkeyfile.State{IsInUse: true, Mode: s.fileMode, IsLocked: false}
+	if s.fileMode == domainkeyfile.Passphrase {
 		state.IsLocked = s.passphrase == ""
 	}
 	return state, nil
 }
 
-func (s *Store) getLeftoverFileState() FileState {
-	if s.getFileMode() != FileModePassphrase || s.hasPassphrase() || !s.isFileEncrypted() {
-		return FileState{}
+func (s *Store) getLeftoverFileState() domainkeyfile.State {
+	if s.getFileMode() != domainkeyfile.Passphrase || s.hasPassphrase() || !s.isFileEncrypted() {
+		return domainkeyfile.State{}
 	}
-	return FileState{IsInUse: true, Mode: FileModePassphrase, Warning: "", IsLocked: true}
+	return domainkeyfile.State{IsInUse: true, Mode: domainkeyfile.Passphrase, IsLocked: true}
 }
 
 // MoveFileKeys moves the keys of the credentials file into the keychain and removes the file, while the
@@ -145,7 +117,7 @@ func (s *Store) ChangeFileMode(ctx context.Context, apply func()) error {
 }
 
 type modeState struct {
-	mode       FileMode
+	mode       domainkeyfile.Mode
 	source     PassphraseSource
 	passphrase string
 }
@@ -169,7 +141,7 @@ func (s *Store) CheckFile(ctx context.Context) error {
 	return err
 }
 
-func (s *Store) getFileMode() FileMode {
+func (s *Store) getFileMode() domainkeyfile.Mode {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.fileMode
@@ -187,7 +159,7 @@ func (s *Store) warnPlaintext() {
 	if warn == nil {
 		warn = func(text string) { fmt.Fprintln(os.Stderr, "numen: "+text) }
 	}
-	warn(warningPlaintext)
+	warn(domainkeyfile.WarningPlaintext)
 }
 
 func (s *Store) getPassphrase(ctx context.Context) (string, error) {

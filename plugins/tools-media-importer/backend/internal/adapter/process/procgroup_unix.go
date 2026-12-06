@@ -9,10 +9,9 @@ import (
 	"os"
 	"os/exec"
 	"syscall"
-	"time"
 )
 
-func setProcessGroup(_ context.Context, running *exec.Cmd) {
+func setProcessGroup(_ context.Context, running *exec.Cmd, timer Timer, report func(what string, err error)) {
 	running.SysProcAttr = new(syscall.SysProcAttr)
 	running.SysProcAttr.Setpgid = true
 	running.Cancel = func() error {
@@ -23,13 +22,11 @@ func setProcessGroup(_ context.Context, running *exec.Cmd) {
 			}
 			return err
 		}
-		go func() {
-			time.Sleep(stopGrace)
-			// gomutants:disable-next-line EXPRESSION_REMOVE,CONDITIONALS_NEGATION,INVERT_LOGICAL,REMOVE_LOGICAL_NOT reason="stderr log after 5s stopGrace in detached goroutine does not affect callers"
+		timer.Schedule(stopGrace, func() {
 			if err := syscall.Kill(group, syscall.SIGKILL); err != nil && !errors.Is(err, syscall.ESRCH) {
-				fmt.Fprintf(os.Stderr, "tools-media-importer: stop the process group %d: %v\n", -group, err)
+				report(fmt.Sprintf("stop the process group %d", -group), err)
 			}
-		}()
+		})
 		return nil
 	}
 	running.WaitDelay = stopGrace

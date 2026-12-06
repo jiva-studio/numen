@@ -6,7 +6,7 @@ import { applyRoom } from './look'
 import { resolveOptions } from './options'
 import type { Placement, PlacementContext } from './layout/placement'
 import type { PlacedNode } from '../node'
-import type { PlexGraph } from '../../../types'
+import type { PlexGraph } from '../../plexGraph'
 
 const WINDOW = { width: 600, height: 600 }
 const FAR = 10_000

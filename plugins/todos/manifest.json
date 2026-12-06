@@ -8,6 +8,7 @@
   "targets": ["desktop.editor"],
   "contributes": {
     "category": "views",
+    "icon": "list-todo",
     "feature": "todos",
     "editor": {
       "extensions": [

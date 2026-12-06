@@ -7,7 +7,7 @@ import { clusters } from '../../lib/layout/arrange/layout/clusters'
 import { graphs } from '../../lib/layout/fixtures/graphs'
 import { stubClock } from '../../fixtures/clock'
 import type { PlacedNode } from '../../lib/layout/node'
-import type { PlexGraph } from '../../types'
+import type { PlexGraph } from '../../lib/plexGraph'
 
 const usePlexTransition = (
   graph: () => PlexGraph,

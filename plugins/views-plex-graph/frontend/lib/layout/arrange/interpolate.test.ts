@@ -6,7 +6,7 @@ import { computeEaseOut } from './math'
 import { MIDDLE } from './edges/positions'
 import { ARROW_LENGTH, getHeading, getLength, createPointOnCurve } from '../edge'
 import type { PlexFrame } from '../frame'
-import type { PlexGraph } from '../../../types'
+import type { PlexGraph } from '../../plexGraph'
 
 /** Focus on `focus`, with three children and one parent. The first child is on the axis, and the chosen one is the third, to its left. */
 const before: PlexGraph = {
