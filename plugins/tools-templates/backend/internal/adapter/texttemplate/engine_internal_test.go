@@ -1,4 +1,4 @@
-package engine
+package texttemplate
 
 import (
 	"crypto/rand"
@@ -7,6 +7,8 @@ import (
 	"testing"
 	"text/template"
 	"time"
+
+	"github.com/jiva-studio/numen/plugins/tools-templates/backend/domain/engine"
 )
 
 func TestLimitedWriterErrorsAndBoundaries(t *testing.T) {
@@ -17,12 +19,12 @@ func TestLimitedWriterErrorsAndBoundaries(t *testing.T) {
 	}
 
 	w := &limitedWriter{check: func() error { return nil }}
-	first := strings.Repeat("a", MaxOutput-2)
+	first := strings.Repeat("a", engine.MaxOutput-2)
 	if n, err := w.Write([]byte(first)); n != len(first) || err != nil {
 		t.Fatalf("first write: got (%d, %v)", n, err)
 	}
-	if n, err := w.Write([]byte("abc")); n != 0 || !errors.Is(err, ErrOutputTooLarge) {
-		t.Fatalf("overflow write: got (%d, %v), want (0, ErrOutputTooLarge)", n, err)
+	if n, err := w.Write([]byte("abc")); n != 0 || !errors.Is(err, engine.ErrOutputTooLarge) {
+		t.Fatalf("overflow write: got (%d, %v), want (0, engine.ErrOutputTooLarge)", n, err)
 	}
 	if n, err := w.Write([]byte("ab")); n != 2 || err != nil {
 		t.Fatalf("exact boundary write: got (%d, %v), want (2, nil)", n, err)
@@ -31,7 +33,7 @@ func TestLimitedWriterErrorsAndBoundaries(t *testing.T) {
 
 func TestPassStoppedIDsAndFields(t *testing.T) {
 	shared := new(ids)
-	p1 := newPass(Data{Entropy: rand.Reader}, nil, shared)
+	p1 := newPass(engine.Data{Entropy: rand.Reader}, nil, shared)
 	id1, err := p1.newID()
 	if err != nil {
 		t.Fatal(err)
@@ -44,7 +46,7 @@ func TestPassStoppedIDsAndFields(t *testing.T) {
 		t.Fatalf("expected distinct ids, got %q", id1)
 	}
 
-	p2 := newPass(Data{Entropy: rand.Reader}, map[string]string{}, shared)
+	p2 := newPass(engine.Data{Entropy: rand.Reader}, map[string]string{}, shared)
 	got1, err := p2.newID()
 	if err != nil || got1 != id1 {
 		t.Fatalf("second pass id1 = (%q, %v), want %q", got1, err, id1)
@@ -54,30 +56,30 @@ func TestPassStoppedIDsAndFields(t *testing.T) {
 		t.Fatalf("second pass id2 = (%q, %v), want %q", got2, err, id2)
 	}
 
-	if _, err := p2.registerField(KindText, "missing", nil, ""); !errors.Is(err, errFieldUnmet) {
+	if _, err := p2.registerField(engine.KindText, "missing", nil, ""); !errors.Is(err, errFieldUnmet) {
 		t.Fatalf("unmet field err = %v, want errFieldUnmet", err)
 	}
 
 	p1.stopped.Store(true)
-	if _, err := p1.newID(); !errors.Is(err, ErrTooSlow) {
+	if _, err := p1.newID(); !errors.Is(err, engine.ErrTooSlow) {
 		t.Fatalf("stopped newID err = %v, want ErrTooSlow", err)
 	}
-	if _, err := p1.registerField(KindText, "x", nil, "d"); !errors.Is(err, ErrTooSlow) {
+	if _, err := p1.registerField(engine.KindText, "x", nil, "d"); !errors.Is(err, engine.ErrTooSlow) {
 		t.Fatalf("stopped registerField err = %v, want ErrTooSlow", err)
 	}
 }
 
 func TestRegisterFieldCollectsAndDetectsKindClash(t *testing.T) {
-	p := newPass(Data{Entropy: rand.Reader}, nil, new(ids))
-	val, err := p.registerField(KindText, "topic", []string{}, "news")
+	p := newPass(engine.Data{Entropy: rand.Reader}, nil, new(ids))
+	val, err := p.registerField(engine.KindText, "topic", []string{}, "news")
 	if err != nil || val != "news" || p.vars["topic"] != "news" {
 		t.Fatalf("first registerField = (%q, %v), vars = %v", val, err, p.vars)
 	}
-	again, err := p.registerField(KindText, "topic", []string{}, "ignored")
+	again, err := p.registerField(engine.KindText, "topic", []string{}, "ignored")
 	if err != nil || again != "news" {
 		t.Fatalf("repeat registerField = (%q, %v), want news", again, err)
 	}
-	if _, err := p.registerField(KindSelect, "topic", []string{}, "news"); !errors.Is(err, errFieldClash) {
+	if _, err := p.registerField(engine.KindSelect, "topic", []string{}, "news"); !errors.Is(err, errFieldClash) {
 		t.Fatalf("kind clash err = %v, want errFieldClash", err)
 	}
 }
@@ -105,30 +107,30 @@ func TestHelperFunctionsBoundaries(t *testing.T) {
 
 func TestSelectFuncSingleAndZeroOptions(t *testing.T) {
 	r := New(nil)
-	res, err := r.Render(t.Context(), "one", `{{select "mode" "only"}}`, Data{})
+	res, err := r.Render(t.Context(), "one", `{{select "mode" "only"}}`, engine.Data{})
 	if err != nil || res.Text != "only" {
 		t.Fatalf("single option select = (%q, %v), want only", res.Text, err)
 	}
-	if _, err := r.Render(t.Context(), "zero", `{{select "mode"}}`, Data{}); !errors.Is(err, errNoOptions) {
+	if _, err := r.Render(t.Context(), "zero", `{{select "mode"}}`, engine.Data{}); !errors.Is(err, errNoOptions) {
 		t.Fatalf("zero option select err = %v, want errNoOptions", err)
 	}
 }
 
 func TestReplaceBoundaries(t *testing.T) {
 	exact, err := replace("a", strings.Repeat("x", 1024), strings.Repeat("a", 1024))
-	if err != nil || len(exact) != MaxOutput {
+	if err != nil || len(exact) != engine.MaxOutput {
 		t.Fatalf("exact replace: len=%d err=%v", len(exact), err)
 	}
-	if _, err := replace("a", strings.Repeat("x", 1025), strings.Repeat("a", 1024)); !errors.Is(err, ErrOutputTooLarge) {
+	if _, err := replace("a", strings.Repeat("x", 1025), strings.Repeat("a", 1024)); !errors.Is(err, engine.ErrOutputTooLarge) {
 		t.Fatalf("overflow replace err = %v, want ErrOutputTooLarge", err)
 	}
 
-	emptyRep := strings.Repeat("x", (MaxOutput-4)/3)
+	emptyRep := strings.Repeat("x", (engine.MaxOutput-4)/3)
 	utf8Exact, err := replace("", emptyRep, "éé")
-	if err != nil || len(utf8Exact) != MaxOutput {
+	if err != nil || len(utf8Exact) != engine.MaxOutput {
 		t.Fatalf("empty old exact: len=%d err=%v", len(utf8Exact), err)
 	}
-	if _, err := replace("", strings.Repeat("x", (MaxOutput-2)/3+1), "ab"); !errors.Is(err, ErrOutputTooLarge) {
+	if _, err := replace("", strings.Repeat("x", (engine.MaxOutput-2)/3+1), "ab"); !errors.Is(err, engine.ErrOutputTooLarge) {
 		t.Fatalf("empty old overflow err = %v, want ErrOutputTooLarge", err)
 	}
 }
@@ -141,11 +143,11 @@ func TestJoinBoundaries(t *testing.T) {
 		t.Fatalf("join empty = (%q, %v), want empty", got, err)
 	}
 	sep := strings.Repeat(",", 100)
-	exact, err := join(sep, []string{strings.Repeat("a", MaxOutput-101), "b"})
-	if err != nil || len(exact) != MaxOutput {
+	exact, err := join(sep, []string{strings.Repeat("a", engine.MaxOutput-101), "b"})
+	if err != nil || len(exact) != engine.MaxOutput {
 		t.Fatalf("join exact: len=%d err=%v", len(exact), err)
 	}
-	if _, err := join(sep, []string{strings.Repeat("a", MaxOutput-100), "b"}); !errors.Is(err, ErrOutputTooLarge) {
+	if _, err := join(sep, []string{strings.Repeat("a", engine.MaxOutput-100), "b"}); !errors.Is(err, engine.ErrOutputTooLarge) {
 		t.Fatalf("join overflow err = %v, want ErrOutputTooLarge", err)
 	}
 }
@@ -182,13 +184,13 @@ func TestNewUUIDVersionAndVariant(t *testing.T) {
 }
 
 func TestGuardDepthStoppedAndBranches(t *testing.T) {
-	p := newPass(Data{Entropy: rand.Reader}, nil, new(ids))
+	p := newPass(engine.Data{Entropy: rand.Reader}, nil, new(ids))
 	p.stopped.Store(true)
-	if _, err := p.tick(); !errors.Is(err, ErrTooSlow) {
+	if _, err := p.tick(); !errors.Is(err, engine.ErrTooSlow) {
 		t.Fatalf("stopped tick err = %v, want ErrTooSlow", err)
 	}
 
-	p = newPass(Data{Entropy: rand.Reader}, nil, new(ids))
+	p = newPass(engine.Data{Entropy: rand.Reader}, nil, new(ids))
 	for range maxDepth {
 		if _, err := p.enter(); err != nil {
 			t.Fatalf("enter within maxDepth failed: %v", err)
@@ -211,7 +213,7 @@ func TestGuardDepthStoppedAndBranches(t *testing.T) {
 		`{{range .items}}a{{else}}b{{end}}`,
 		`{{with .nonEmpty}}{{range .}}a{{end}}{{end}}`,
 	} {
-		tp := newPass(Data{Entropy: rand.Reader}, nil, new(ids))
+		tp := newPass(engine.Data{Entropy: rand.Reader}, nil, new(ids))
 		tp.steps = maxSteps - 1
 		parsed, err := template.New("g").Funcs(getFuncs(tp)).Parse(tmplText)
 		if err != nil {
@@ -220,7 +222,7 @@ func TestGuardDepthStoppedAndBranches(t *testing.T) {
 		guard(parsed)
 		var out strings.Builder
 		err = parsed.Execute(&out, map[string]any{"items": []int{}, "nonEmpty": []int{1}})
-		if !errors.Is(err, ErrTooSlow) {
+		if !errors.Is(err, engine.ErrTooSlow) {
 			t.Errorf("template %q with maxSteps: err = %v, want ErrTooSlow", tmplText, err)
 		}
 	}

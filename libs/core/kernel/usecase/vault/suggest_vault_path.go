@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	vaultdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/vault"
-	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/pathscope"
 )
 
 // NewVaultsFolder is the value of the setting Folder for new vaults. It is empty when the person set none.
@@ -49,7 +49,7 @@ func (u *SuggestVaultPath) Execute(name, chosen string) (SuggestedPath, error) {
 		}
 		folder = documents
 	}
-	if !domain.IsAbsPath(folder) {
+	if !pathscope.IsAbsolute(folder) {
 		return SuggestedPath{}, newInvalidPath("the folder for new vaults %q is not an absolute path", folder)
 	}
 	folder = u.paths.CleanPath(folder)

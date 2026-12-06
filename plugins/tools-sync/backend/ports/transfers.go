@@ -94,3 +94,13 @@ type FetchProgress struct {
 	Total    int64
 	IsStaged bool
 }
+
+// FetchCount takes how far the download of an absent file has come.
+type FetchCount interface {
+	// SetBytes records the bytes that came.
+	SetBytes(n int64)
+	// SetTotal records the size of the file.
+	SetTotal(n int64)
+	// MarkStaged records that the stager brings the file down, so its bytes are counted in the entries of the vault.
+	MarkStaged()
+}

@@ -16,6 +16,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-templates/backend/domain/engine"
 	"github.com/jiva-studio/numen/plugins/tools-templates/backend/domain/mask"
 	"github.com/jiva-studio/numen/plugins/tools-templates/backend/internal/adapter/random"
+	"github.com/jiva-studio/numen/plugins/tools-templates/backend/internal/adapter/texttemplate"
 	"github.com/jiva-studio/numen/plugins/tools-templates/backend/usecase/newnote"
 )
 
@@ -83,9 +84,10 @@ func mount(s *server.Server, vault newnote.Vault, source newnote.Clock, ids newn
 			masks.Set(mask.Parse(raw))
 		}
 	})
-	useCase := newnote.NewCreateFromTemplate(vault, source, ids, entropy, masks.Get)
+	renderer := texttemplate.New(nil)
+	useCase := newnote.NewCreateFromTemplate(vault, source, ids, entropy, masks.Get, renderer)
 	a := s.NewAPI(api.Service)
-	server.Handle(a, api.MethodListFields, makeListFieldsHandler(newnote.NewListFields(vault, source, entropy, masks.Get)))
+	server.Handle(a, api.MethodListFields, makeListFieldsHandler(newnote.NewListFields(vault, source, entropy, masks.Get, renderer)))
 	server.Handle(a, api.MethodCreateNote, makeCreateNoteHandler(useCase))
 	// gomutants:disable-next-line RETURN_ERROR_NIL reason="api.Service and api.MethodCreateNote are valid compile-time constants."
 	return a.Err()

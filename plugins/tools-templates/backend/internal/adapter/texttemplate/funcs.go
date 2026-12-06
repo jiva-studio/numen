@@ -1,9 +1,10 @@
-package engine
+package texttemplate
 
 import (
 	"errors"
 	"fmt"
 	"io"
+	"reflect"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -11,6 +12,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/jiva-studio/numen/plugins/tools-templates/backend/domain/engine"
 )
 
 var errOddDict = errors.New("dict takes pairs of a name and a value")
@@ -41,11 +44,11 @@ func (i *ids) get(n int, entropy io.Reader) (string, error) {
 
 // pass is one run of a template: the data it reads, the values its fields take, and the fields it met.
 type pass struct {
-	data       Data
+	data       engine.Data
 	vars       map[string]string
 	collecting bool
-	fields     []Field
-	asked      map[string]Field
+	fields     []engine.Field
+	asked      map[string]engine.Field
 	ids        *ids
 	called     int
 	steps      int
@@ -53,8 +56,8 @@ type pass struct {
 	stopped    atomic.Bool
 }
 
-func newPass(data Data, values map[string]string, issued *ids) *pass {
-	p := &pass{data: data, vars: values, collecting: values == nil, fields: nil, asked: make(map[string]Field), ids: issued, called: 0, steps: 0, depth: 0, stopped: atomic.Bool{}}
+func newPass(data engine.Data, values map[string]string, issued *ids) *pass {
+	p := &pass{data: data, vars: values, collecting: values == nil, fields: nil, asked: make(map[string]engine.Field), ids: issued, called: 0, steps: 0, depth: 0, stopped: atomic.Bool{}}
 	if p.collecting {
 		p.vars = make(map[string]string)
 	}
@@ -67,7 +70,7 @@ func (p *pass) getData() map[string]any {
 
 func (p *pass) newID() (string, error) {
 	if p.stopped.Load() {
-		return "", ErrTooSlow
+		return "", engine.ErrTooSlow
 	}
 	p.called++
 	return p.ids.get(p.called-1, p.data.Entropy)
@@ -75,7 +78,7 @@ func (p *pass) newID() (string, error) {
 
 func (p *pass) registerField(kind, label string, options []string, fallback string) (string, error) {
 	if p.stopped.Load() {
-		return "", ErrTooSlow
+		return "", engine.ErrTooSlow
 	}
 	if !p.collecting {
 		value, isKnown := p.vars[label]
@@ -90,7 +93,7 @@ func (p *pass) registerField(kind, label string, options []string, fallback stri
 		}
 		return p.vars[label], nil
 	}
-	field := Field{Kind: kind, Label: label, Options: options, Default: fallback}
+	field := engine.Field{Kind: kind, Label: label, Options: options, Default: fallback}
 	p.asked[label] = field
 	p.vars[label] = fallback
 	p.fields = append(p.fields, field)
@@ -139,13 +142,13 @@ func getFuncs(p *pass) Funcs {
 		"dict":      buildDict,
 		"list":      func(items ...any) []any { return items },
 		"prompt": func(label string, defaults ...string) (string, error) {
-			return p.registerField(KindText, label, []string{}, getFirstOrEmpty(defaults))
+			return p.registerField(engine.KindText, label, []string{}, getFirstOrEmpty(defaults))
 		},
 		"select": func(label string, options ...string) (string, error) {
 			if len(options) == 0 {
 				return "", errNoOptions
 			}
-			return p.registerField(KindSelect, label, options, options[0])
+			return p.registerField(engine.KindSelect, label, options, options[0])
 		},
 	}
 }
@@ -202,29 +205,15 @@ func selectFallback(replacement, value any) any {
 }
 
 func isEmpty(value any) bool {
-	switch typed := value.(type) {
-	case nil:
+	if value == nil {
 		return true
-	case string:
-		return typed == ""
-	case bool:
-		return !typed
-	case int:
-		return typed == 0
-	case float64:
-		return typed == 0
-	case time.Time:
-		return typed.IsZero()
-	case []string:
-		return len(typed) == 0
-	case []any:
-		return len(typed) == 0
-	case map[string]string:
-		return len(typed) == 0
-	case map[string]any:
-		return len(typed) == 0
+	}
+	reflected := reflect.ValueOf(value)
+	switch reflected.Kind() {
+	case reflect.String, reflect.Slice, reflect.Map, reflect.Array:
+		return reflected.Len() == 0
 	default:
-		return false
+		return reflected.IsZero()
 	}
 }
 
@@ -240,32 +229,26 @@ func truncate(length int, text string) string {
 }
 
 func replace(old, replacement, text string) (string, error) {
-	if old != "" && len(text)+strings.Count(text, old)*(len(replacement)-len(old)) > MaxOutput {
-		return "", ErrOutputTooLarge
+	if old != "" && len(text)+strings.Count(text, old)*(len(replacement)-len(old)) > engine.MaxOutput {
+		return "", engine.ErrOutputTooLarge
 	}
-	if old == "" && len(text)+(utf8.RuneCountInString(text)+1)*len(replacement) > MaxOutput {
-		return "", ErrOutputTooLarge
+	if old == "" && len(text)+(utf8.RuneCountInString(text)+1)*len(replacement) > engine.MaxOutput {
+		return "", engine.ErrOutputTooLarge
 	}
 	return strings.ReplaceAll(text, old, replacement), nil
 }
 
 func join(separator string, items any) (string, error) {
-	var parts []string
-	switch typed := items.(type) {
-	case []string:
-		parts = typed
-	case []any:
-		parts = make([]string, len(typed))
-		for i, item := range typed {
-			parts[i] = fmt.Sprint(item)
-		}
-	default:
+	reflected := reflect.ValueOf(items)
+	if reflected.Kind() != reflect.Slice {
 		return fmt.Sprint(items), nil
 	}
+	parts := make([]string, reflected.Len())
 	size := max(len(parts)-1, 0) * len(separator)
-	for _, part := range parts {
-		if size += len(part); size > MaxOutput {
-			return "", ErrOutputTooLarge
+	for i := range parts {
+		parts[i] = fmt.Sprint(reflected.Index(i).Interface())
+		if size += len(parts[i]); size > engine.MaxOutput {
+			return "", engine.ErrOutputTooLarge
 		}
 	}
 	return strings.Join(parts, separator), nil

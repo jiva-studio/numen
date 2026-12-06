@@ -4,7 +4,6 @@
 package contenttype
 
 import (
-	"bufio"
 	_ "embed"
 	"path"
 	"slices"
@@ -43,9 +42,8 @@ func Open() Table { return parseTable(globs2) }
 
 func parseTable(text string) Table {
 	var all []glob
-	scanner := bufio.NewScanner(strings.NewReader(text))
-	for scanner.Scan() {
-		if one, ok := parseGlob(scanner.Text()); ok {
+	for line := range strings.Lines(text) {
+		if one, ok := parseGlob(strings.TrimRight(line, "\r\n")); ok {
 			all = append(all, one)
 		}
 	}

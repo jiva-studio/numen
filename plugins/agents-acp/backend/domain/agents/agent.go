@@ -4,7 +4,7 @@ package agents
 
 import (
 	"errors"
-	"path/filepath"
+	"path"
 	"slices"
 	"strings"
 )
@@ -29,8 +29,8 @@ type Agent struct {
 }
 
 func getArguments(executable string) []string {
-	base := filepath.Base(executable)
-	name := strings.TrimSuffix(base, filepath.Ext(base))
+	base := executable[strings.LastIndexAny(executable, `/\`)+1:]
+	name := strings.TrimSuffix(base, path.Ext(base))
 	for _, one := range ListKnown() {
 		if one.Program == name {
 			return slices.Clone(one.Arguments)
