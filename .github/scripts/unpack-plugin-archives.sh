@@ -51,8 +51,11 @@ for p in "$plugins_src"/*; do
   fi
 done
 
-if [[ ! -f $plugins_src/plugins-index.json ]]; then
-  echo "::error::$plugins_src has no plugins-index.json: run make plugins_index"
+if [[ -f $archives/plugins-index.json ]]; then
+  cp "$archives/plugins-index.json" "$destination/"
+elif [[ -f $plugins_src/plugins-index.json ]]; then
+  cp "$plugins_src/plugins-index.json" "$destination/"
+else
+  echo "::error::plugins-index.json not found in $archives or $plugins_src"
   exit 1
 fi
-cp "$plugins_src/plugins-index.json" "$destination/"

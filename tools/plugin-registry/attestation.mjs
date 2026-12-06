@@ -128,6 +128,8 @@ export const evaluateAttestationRecords = (records, policy) => {
         commitUrl: getCommitUrl(policy.repo, cert.sourceRepositoryDigest),
         runUrl: getRunUrl(statement),
         signerUri: cert.buildSignerURI,
+        predicateType: statement.predicateType,
+        runnerEnvironment: cert.runnerEnvironment,
         repoId: certRepoId,
         ownerId: certOwnerId,
       },
@@ -181,37 +183,53 @@ export const verifyFileAttestation = async ({
     }
   }
 
-  const args = ['attestation', 'verify', file, '--repo', repo, '--format', 'json']
-  if (!runnerEnvironments.includes('self-hosted')) {
-    args.push('--deny-self-hosted-runners')
-  }
-  if (predicateTypes.length === 1) {
-    args.push('--predicate-type', predicateTypes[0])
-  }
-
-  const result = runTool('gh', args, { encoding: 'utf8' })
-  if (result.status !== 0) {
+  if (!Array.isArray(predicateTypes) || predicateTypes.length === 0) {
     return {
-      check: createCheck('attestation', 'fail', (result.stderr || 'Not verified.').trim()),
+      check: createCheck('attestation', 'fail', 'No allowed predicate types configured.'),
       provenance: null,
     }
   }
 
-  const evaluated = evaluateAttestationRecords(parseAttestationOutput(result.stdout), {
-    repo,
-    commitSha,
-    trustedSigners,
-    predicateTypes,
-    runnerEnvironments,
-    repoId,
-    ownerId,
-  })
-  if (!evaluated.ok) {
-    return { check: createCheck('attestation', 'fail', evaluated.error), provenance: null }
+  let lastError = 'Not verified.'
+  for (const predicateType of predicateTypes) {
+    const args = [
+      'attestation',
+      'verify',
+      file,
+      '--repo',
+      repo,
+      '--predicate-type',
+      predicateType,
+      '--format',
+      'json',
+    ]
+    if (!runnerEnvironments.includes('self-hosted')) {
+      args.push('--deny-self-hosted-runners')
+    }
+
+    const result = runTool('gh', args, { encoding: 'utf8' })
+    if (result.status !== 0) {
+      lastError = (result.stderr || 'Not verified.').trim()
+      continue
+    }
+
+    const evaluated = evaluateAttestationRecords(parseAttestationOutput(result.stdout), {
+      repo,
+      commitSha,
+      trustedSigners,
+      predicateTypes: [predicateType],
+      runnerEnvironments,
+      repoId,
+      ownerId,
+    })
+    if (evaluated.ok) {
+      return {
+        check: createCheck('attestation', 'pass', 'Build provenance verified.'),
+        provenance: evaluated.provenance,
+      }
+    }
+    lastError = evaluated.error
   }
 
-  return {
-    check: createCheck('attestation', 'pass', 'Build provenance verified.'),
-    provenance: evaluated.provenance,
-  }
+  return { check: createCheck('attestation', 'fail', lastError), provenance: null }
 }

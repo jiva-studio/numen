@@ -66,6 +66,7 @@ const createInstalledPlugin = (
   listing: PluginListing | undefined,
 ): ManagedPlugin => {
   const from = listing ?? EMPTY_LISTING
+  const matchesVersion = listing !== undefined && listing.version === info.version
   return {
     id: info.id,
     name: info.name,
@@ -75,7 +76,7 @@ const createInstalledPlugin = (
     feature: from.feature,
     tabKinds: from.tabKinds,
     isOfficial: isOfficialPlugin({ id: info.id, isOfficial: from.isOfficial }),
-    provenance: from.provenance ?? null,
+    provenance: matchesVersion ? (from.provenance ?? null) : null,
     info,
   }
 }

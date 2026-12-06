@@ -152,11 +152,14 @@ jobs:
           if [ "$MONOREPO" = "true" ]; then
             npm ci --ignore-scripts
             npm run build --workspace=@numen/ui
-            npm run build --workspace=@numen/plugin-sdk
             vite_bin="$PWD/node_modules/.bin/vite"
+            vite_config="$PWD/node_modules/.cache/numen-plugin-vite.config.mjs"
           fi
 
-          cat > "$RUNNER_TEMP/plugin-vite.config.mjs" <<'EOF'
+          write_vite_config() {
+            local target="$1"
+            mkdir -p "$(dirname "$target")"
+            cat > "$target" <<'EOF'
           import { defineConfig } from 'vite'
           import vue from '@vitejs/plugin-vue'
           import { createPluginBuildConfig } from '@numen/plugin-sdk/vite'
@@ -171,6 +174,11 @@ jobs:
             },
           })
           EOF
+          }
+
+          if [ "$MONOREPO" = "true" ]; then
+            write_vite_config "$vite_config"
+          fi
 
           for dir in "${plugin_dirs[@]}"; do
             if [ ! -f "$dir/package.json" ] || [ ! -d "$dir/frontend" ]; then
@@ -180,14 +188,23 @@ jobs:
             if [ "$MONOREPO" != "true" ]; then
               (cd "$plugin_dir" && npm ci --ignore-scripts)
               vite_bin="$plugin_dir/node_modules/.bin/vite"
+              vite_config="$plugin_dir/node_modules/.cache/numen-plugin-vite.config.mjs"
+              write_vite_config "$vite_config"
             fi
-            NUMEN_PLUGIN_ROOT="$plugin_dir" "$vite_bin" build --config "$RUNNER_TEMP/plugin-vite.config.mjs"
+            (cd "$plugin_dir" && NUMEN_PLUGIN_ROOT="$plugin_dir" "$vite_bin" build --config "$vite_config")
+            if [ "$MONOREPO" != "true" ]; then
+              rm -f "$vite_config"
+            fi
           done
+          if [ "$MONOREPO" = "true" ]; then
+            rm -f "$vite_config"
+          fi
 
       - id: package
         name: Cross-compile backends and package archives
         env:
           PLUGIN_PATH: ${{ inputs.plugin_path }}
+          MONOREPO: ${{ inputs.monorepo }}
           GOSUMDB: sum.golang.org
         run: |
           set -euo pipefail
@@ -255,6 +272,11 @@ jobs:
             fi
           done
 
+          if [ "$MONOREPO" = "true" ]; then
+            make plugins_index
+            cp "$PLUGIN_PATH/plugins-index.json" "$out_dir/plugins-index.json"
+          fi
+
           (
             cd "$out_dir"
             find . -maxdepth 1 -type f -name '*.tar.gz' -printf '%f\n' | LC_ALL=C sort | xargs sha256sum > SHA256SUMS
@@ -268,6 +290,7 @@ jobs:
           path: |
             ${{ runner.temp }}/archives/*.tar.gz
             ${{ runner.temp }}/archives/SHA256SUMS
+            ${{ runner.temp }}/archives/plugins-index.json
           if-no-files-found: error
 
   attest:

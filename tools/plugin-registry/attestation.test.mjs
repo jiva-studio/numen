@@ -59,6 +59,8 @@ test('accepts a valid SLSA v1 attestation and extracts provenance links', () => 
     commitUrl: `https://github.com/${REPO}/tree/${COMMIT}`,
     runUrl: RUN_URL,
     signerUri: TRUSTED_SIGNER,
+    predicateType: DEFAULT_PREDICATE_TYPES[0],
+    runnerEnvironment: 'github-hosted',
     repoId: '1001',
     ownerId: '2002',
   })

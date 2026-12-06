@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { MANIFEST_FILE, readManifestFile } from '../shared/manifests.mjs'
+import { runTool } from '../shared/tools.mjs'
 import { readInternalHistory } from './changelog.mjs'
 import {
   checkAddedPermissions,
@@ -84,9 +85,27 @@ export const listCommitAccounts = async (github, repo, path) => {
 
 const SIGNATURE_FILE = /\.(sigstore\.json|intoto\.jsonl|sha256|asc|sig|txt|md)$/i
 
+const readVersionAtCommit = (root, commit, folder) => {
+  if (!commit) return null
+  const result = runTool(
+    'git',
+    ['-C', root, 'show', `${commit}:plugins/${folder}/${MANIFEST_FILE}`],
+    {
+      encoding: 'utf8',
+    },
+  )
+  if (result.status !== 0) return null
+  try {
+    const parsed = JSON.parse(result.stdout)
+    return typeof parsed?.version === 'string' ? parsed.version : null
+  } catch {
+    return null
+  }
+}
+
 /**
- * Verifies the build provenance of the latest Numen release once per registry run. Internal
- * plugins ship inside the Numen release and inherit its verified provenance.
+ * Verifies the build provenance of every installable artifact in the latest Numen release once
+ * per registry run. Internal plugins whose version matches that release inherit its provenance.
  */
 export const verifyInternalRelease = async ({
   github,
@@ -109,8 +128,8 @@ export const verifyInternalRelease = async ({
     }
   }
   const release = latest.body
-  const asset = (release.assets ?? []).find((one) => !SIGNATURE_FILE.test(one.name))
-  if (!asset) {
+  const assets = (release.assets ?? []).filter((one) => !SIGNATURE_FILE.test(one.name))
+  if (assets.length === 0) {
     return {
       check: createCheck('attestation', 'skipped', 'No release artifact to verify.'),
       provenance: null,
@@ -119,19 +138,50 @@ export const verifyInternalRelease = async ({
   const commitSha = await resolveTagCommit(INTERNAL_REPO, release.tag_name, github)
   const work = mkdtempSync(join(tmpdir(), 'numen-release-'))
   try {
-    const file = join(work, asset.name)
-    writeFileSync(file, await github.getBytes(asset.browser_download_url))
-    const verified = await verifiers.verifyAttestation({
-      repo: INTERNAL_REPO,
-      file,
-      commitSha,
-      trustedSigners,
-      ...(predicateTypes ? { predicateTypes } : {}),
-      ...(runnerEnvironments ? { runnerEnvironments } : {}),
-    })
-    return verified && typeof verified === 'object' && 'check' in verified
-      ? { check: verified.check, provenance: verified.provenance ?? null }
-      : { check: verified, provenance: null }
+    let provenance = null
+    for (const asset of assets) {
+      const file = join(work, asset.name)
+      writeFileSync(file, await github.getBytes(asset.browser_download_url))
+      const verified = await verifiers.verifyAttestation({
+        repo: INTERNAL_REPO,
+        file,
+        commitSha,
+        trustedSigners,
+        ...(predicateTypes ? { predicateTypes } : {}),
+        ...(runnerEnvironments ? { runnerEnvironments } : {}),
+      })
+      const normalized =
+        verified && typeof verified === 'object' && 'check' in verified
+          ? { check: verified.check, provenance: verified.provenance ?? null }
+          : { check: verified, provenance: null }
+      if (normalized.check.status !== 'pass') {
+        return { check: normalized.check, provenance: null }
+      }
+      if (
+        provenance &&
+        normalized.provenance &&
+        (normalized.provenance.commit !== provenance.commit ||
+          normalized.provenance.signerUri !== provenance.signerUri)
+      ) {
+        return {
+          check: createCheck(
+            'attestation',
+            'fail',
+            'Release artifacts do not share the same verified build provenance.',
+          ),
+          provenance: null,
+        }
+      }
+      provenance = provenance ?? normalized.provenance
+    }
+    return {
+      check: createCheck(
+        'attestation',
+        'pass',
+        `${assets.length} release artifacts with verified provenance.`,
+      ),
+      provenance,
+    }
   } finally {
     rmSync(work, { recursive: true, force: true })
   }
@@ -177,6 +227,17 @@ export const collectInternal = async (folder, context) => {
     json,
     readers: context.readers,
   })
+  const releaseProvenance = context.internalRelease?.provenance ?? null
+  const shippedVersion = releaseProvenance
+    ? readVersionAtCommit(context.root, releaseProvenance.commit, folder)
+    : null
+  const isInVerifiedRelease = shippedVersion !== null && shippedVersion === fields.version
+  const internalProvenance = isInVerifiedRelease ? releaseProvenance : null
+  const internalAttestation =
+    context.internalRelease?.check &&
+    (context.internalRelease.check.status !== 'pass' || isInVerifiedRelease)
+      ? context.internalRelease.check
+      : null
   return {
     ...fields,
     source: {
@@ -196,7 +257,7 @@ export const collectInternal = async (folder, context) => {
     downloads,
     permissionsAdded,
     artifacts: [],
-    provenance: context.internalRelease?.provenance ?? null,
+    provenance: internalProvenance,
     dependencies: source.dependencies,
     vulnerabilities: source.scan.vulnerabilities ?? [],
     checks: [
@@ -205,7 +266,7 @@ export const collectInternal = async (folder, context) => {
       checkReadme(readme),
       checkScreenshots(screenshots),
       checkAddedPermissions(permissionsAdded),
-      context.internalRelease?.check,
+      internalAttestation,
       checkHasTests(tests),
       checkMutationScore(quality?.entries),
       checkStories(source.stories),

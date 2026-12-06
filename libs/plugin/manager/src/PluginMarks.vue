@@ -24,10 +24,13 @@ const verifiedTip = useTooltip()
       v-if="props.isOfficial"
       class="plugin-marks__item plugin-marks__item--official"
       role="img"
+      tabindex="0"
       :aria-label="words.pluginBadgeOfficial"
       :aria-describedby="officialTip.describedBy.value"
       @mouseenter="officialTip.open"
       @mouseleave="officialTip.close"
+      @focus="officialTip.open"
+      @blur="officialTip.close"
     >
       <BadgeCheck :size="16" :stroke-width="1.75" aria-hidden="true" />
     </span>

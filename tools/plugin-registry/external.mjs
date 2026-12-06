@@ -135,21 +135,39 @@ export const resolveTagCommit = async (repo, tag, github) => {
  */
 export const verifyAttestation = verifyFileAttestation
 
+const COMMIT_SHA = /^[0-9a-f]{40}$/i
+
 /**
- * Reads the source at the release tag, cloned with git, as an internal plugin's folder is read: its
- * dependencies, their known vulnerabilities, its network use and its stories. Null where git is
- * not installed or the tag cannot be cloned.
+ * Reads the source at the release commit or tag, cloned with git, as an internal plugin's folder
+ * is read: its dependencies, their known vulnerabilities, its network use and its stories. Null
+ * where git is not installed or the ref cannot be cloned.
  */
-export const inspectRelease = async ({ repo, tag, json, readers }) => {
+export const inspectRelease = async ({ repo, tag, commitSha = null, json, readers }) => {
   if (!findTool('git')) return null
   const dir = mkdtempSync(join(tmpdir(), 'plugin-source-'))
+  const remote = `https://github.com/${repo}.git`
   try {
-    const clone = runTool(
-      'git',
-      ['clone', '--quiet', '--depth', '1', '--branch', tag, `https://github.com/${repo}.git`, dir],
-      { encoding: 'utf8' },
-    )
-    if (clone.status !== 0) return null
+    if (commitSha && COMMIT_SHA.test(commitSha)) {
+      const init = runTool('git', ['init', '--quiet', dir], { encoding: 'utf8' })
+      if (init.status !== 0) return null
+      const fetch = runTool(
+        'git',
+        ['-C', dir, 'fetch', '--quiet', '--depth', '1', remote, commitSha],
+        { encoding: 'utf8' },
+      )
+      if (fetch.status !== 0) return null
+      const checkout = runTool('git', ['-C', dir, 'checkout', '--quiet', 'FETCH_HEAD'], {
+        encoding: 'utf8',
+      })
+      if (checkout.status !== 0) return null
+    } else {
+      const clone = runTool(
+        'git',
+        ['clone', '--quiet', '--depth', '1', '--branch', tag, remote, dir],
+        { encoding: 'utf8' },
+      )
+      if (clone.status !== 0) return null
+    }
     return await inspectSource({ dir, lockRoot: dir, json, readers })
   } finally {
     rmSync(dir, { recursive: true, force: true })
@@ -319,11 +337,39 @@ const readJsonFile = (bytes) => {
  *   license and vulnerability readers
  * @returns {Promise<object>} the registry entry
  */
-const isSignerStillTrusted = (previous, trustedSigners) => {
-  const signerUri = previous?.provenance?.signerUri
-  if (!signerUri) return true
-  if (!Array.isArray(trustedSigners) || trustedSigners.length === 0) return false
-  return trustedSigners.includes(signerUri)
+/** Whether a previously stored entry still satisfies the current attestation policy and source IDs. */
+export const isStoredAttestationValid = (previous, policy, source) => {
+  const check = (previous?.checks ?? []).find((one) => one.id === 'attestation')
+  if (check && check.status !== 'pass') return false
+  const provenance = previous?.provenance
+  if (!provenance) return true
+  const { trustedSigners = [], predicateTypes, runnerEnvironments } = policy
+  if (provenance.signerUri && !trustedSigners.includes(provenance.signerUri)) return false
+  if (
+    provenance.predicateType &&
+    predicateTypes &&
+    !predicateTypes.includes(provenance.predicateType)
+  ) {
+    return false
+  }
+  if (
+    provenance.runnerEnvironment &&
+    runnerEnvironments &&
+    !runnerEnvironments.includes(provenance.runnerEnvironment)
+  ) {
+    return false
+  }
+  if (source?.repoId && provenance.repoId && String(source.repoId) !== String(provenance.repoId)) {
+    return false
+  }
+  if (
+    source?.ownerId &&
+    provenance.ownerId &&
+    String(source.ownerId) !== String(provenance.ownerId)
+  ) {
+    return false
+  }
+  return true
 }
 
 const listReleaseAssetSnapshot = (release) =>
@@ -336,12 +382,12 @@ const listReleaseAssetSnapshot = (release) =>
     }))
     .sort((a, b) => a.name.localeCompare(b.name))
 
-const isReleaseUnchanged = (previous, release, commitSha, trustedSigners) => {
+const isReleaseUnchanged = (previous, release, commitSha, policy, source) => {
   if (!previous) return false
   if (previous.source?.tag !== release.tag_name) return false
   if (previous.updatedAt !== release.published_at) return false
   if ((previous.source?.commit ?? null) !== (commitSha ?? null)) return false
-  if (!isSignerStillTrusted(previous, trustedSigners)) return false
+  if (!isStoredAttestationValid(previous, policy, source)) return false
   const currentAssets = listReleaseAssetSnapshot(release)
   const previousAssets = (previous.artifacts ?? [])
     .map((one) => ({
@@ -354,7 +400,7 @@ const isReleaseUnchanged = (previous, release, commitSha, trustedSigners) => {
   return currentAssets.every((asset, index) => {
     const held = previousAssets[index]
     if (asset.name !== held.name || asset.size !== held.size) return false
-    if (asset.digest && held.digest && asset.digest !== held.digest) return false
+    if (!asset.digest || !held.digest || asset.digest !== held.digest) return false
     return true
   })
 }
@@ -368,18 +414,28 @@ export const collectExternal = async (source, context) => {
     predicateTypes,
     runnerEnvironments,
   } = context
+  const policy = { trustedSigners, predicateTypes, runnerEnvironments }
   const previous = context.previousById.get(source.id)
-  const canReusePrevious = previous && isSignerStillTrusted(previous, trustedSigners)
+  const canReusePrevious = Boolean(previous) && isStoredAttestationValid(previous, policy, source)
   const latest = await github.getJson(
     `/repos/${source.repo}/releases/latest`,
     canReusePrevious ? previous.source.etag : undefined,
   )
-  if (latest.status === 304 && canReusePrevious) return previous
+  if (latest.status === 304 && canReusePrevious) {
+    if (!previous.source.commit) return previous
+    const currentCommit = await resolveTagCommit(source.repo, previous.source.tag, github)
+    if (currentCommit === previous.source.commit) return previous
+    const refreshed = await github.getJson(`/repos/${source.repo}/releases/latest`)
+    if (refreshed.status !== 200) throw new Error(`${source.repo} has no published release`)
+    latest.status = refreshed.status
+    latest.etag = refreshed.etag
+    latest.body = refreshed.body
+  }
   if (latest.status !== 200) throw new Error(`${source.repo} has no published release`)
   const release = latest.body
   const tag = release.tag_name
   const commitSha = await resolveTagCommit(source.repo, tag, github)
-  if (isReleaseUnchanged(previous, release, commitSha, trustedSigners)) {
+  if (isReleaseUnchanged(previous, release, commitSha, policy, source)) {
     return { ...previous, source: { ...previous.source, etag: latest.etag } }
   }
 
@@ -403,8 +459,9 @@ export const collectExternal = async (source, context) => {
   const spdx = repository.body?.license?.spdx_id
   const license = spdx && spdx !== 'NOASSERTION' ? spdx : null
   const screenshots = await readScreenshots(source, ref, github, outDir)
-  const repoId = source.repoId ?? previous?.provenance?.repoId ?? null
-  const ownerId = source.ownerId ?? previous?.provenance?.ownerId ?? null
+  const repoId = source.repoId ?? previous?.source?.repoId ?? previous?.provenance?.repoId ?? null
+  const ownerId =
+    source.ownerId ?? previous?.source?.ownerId ?? previous?.provenance?.ownerId ?? null
   const { artifacts, attestation, provenance } = await describeArtifacts({
     release,
     repo: source.repo,
@@ -417,6 +474,8 @@ export const collectExternal = async (source, context) => {
     github,
     verifiers,
   })
+  const learnedRepoId = provenance?.repoId ?? repoId
+  const learnedOwnerId = provenance?.ownerId ?? ownerId
   const permissionsAdded = listAddedPermissions(fields, previous)
   const updatedAt = release.published_at ?? null
   const quality = getExternalQuality(
@@ -425,6 +484,7 @@ export const collectExternal = async (source, context) => {
   const inspected = await verifiers.inspectRelease({
     repo: source.repo,
     tag,
+    commitSha,
     json,
     readers: context.readers,
   })
@@ -441,6 +501,8 @@ export const collectExternal = async (source, context) => {
       url: `https://github.com/${source.repo}`,
       tag,
       ...(commitSha ? { commit: commitSha } : {}),
+      ...(learnedRepoId ? { repoId: learnedRepoId } : {}),
+      ...(learnedOwnerId ? { ownerId: learnedOwnerId } : {}),
       etag: latest.etag,
     },
     author: source.author,

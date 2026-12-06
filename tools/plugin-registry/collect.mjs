@@ -27,8 +27,9 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { listPluginNames } from '../shared/manifests.mjs'
+import { createCheck } from './checks.mjs'
 import { fetchSize, listKnownSizes } from './downloads.mjs'
-import { collectExternal, createGitHub } from './external.mjs'
+import { collectExternal, createGitHub, isStoredAttestationValid } from './external.mjs'
 import {
   INTERNAL_REPO,
   collectInternal,
@@ -67,6 +68,24 @@ const createAccountReader = (github) => async (path) => {
   }
 }
 
+const sanitizeFallbackEntry = (previous, context, source) => {
+  const policy = {
+    trustedSigners: context.trustedSigners ?? [],
+    predicateTypes: context.predicateTypes,
+    runnerEnvironments: context.runnerEnvironments,
+  }
+  if (isStoredAttestationValid(previous, policy, source)) return previous
+  return {
+    ...previous,
+    provenance: null,
+    checks: (previous.checks ?? []).map((one) =>
+      one.id === 'attestation'
+        ? createCheck('attestation', 'fail', 'Previous attestation no longer meets policy.')
+        : one,
+    ),
+  }
+}
+
 const collectExternals = async (sources, context, isOffline) => {
   const entries = []
   for (const source of sources) {
@@ -79,7 +98,7 @@ const collectExternals = async (sources, context, isOffline) => {
       entries.push(await collectExternal(source, context))
     } catch (error) {
       console.warn(`::warning::${source.id}: ${error.message}`)
-      if (previous) entries.push(previous)
+      if (previous) entries.push(sanitizeFallbackEntry(previous, context, source))
     }
   }
   return entries
