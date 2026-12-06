@@ -45,7 +45,7 @@ const emit = defineEmits<{
 defineExpose({
   focus: () => editorRef.value?.focus?.() ?? false,
   measure: () => editorRef.value?.measure?.(),
-  reveal: (line: number) => editorRef.value?.reveal?.(line) ?? false,
+  reveal: (line: number) => editorRef.value?.reveal?.(line) ?? Promise.resolve(),
   get isDirty() {
     return isDirty.value
   },

@@ -385,7 +385,7 @@ describe('a tab kind opened as the editor of a path', () => {
   })
 
   it('reveals the line it is opened at in the editor of the new tab', async () => {
-    const revealLine = vi.fn()
+    const revealLine = vi.fn(async (_line: number) => undefined)
     const openTab = vi.fn(async () => 'tab-1')
     const deps = createDeps({ openTab, getTabState: () => ({ revealLine }) })
     const { open } = registerKind(deps)

@@ -152,8 +152,8 @@ describe('useMarkdownDocument', () => {
 
   it('attaches editor immediately before mount and again when editorRef changes', async () => {
     const attachEditor = vi.fn()
-    const handle1 = { focus: vi.fn(), measure: vi.fn(), reveal: vi.fn(() => true) }
-    const handle2 = { focus: vi.fn(), measure: vi.fn(), reveal: vi.fn(() => true) }
+    const handle1 = { focus: vi.fn(), measure: vi.fn(), reveal: vi.fn(async () => undefined) }
+    const handle2 = { focus: vi.fn(), measure: vi.fn(), reveal: vi.fn(async () => undefined) }
     const editorRef = ref<EditorHandle | null>(handle1)
     let callsBeforeMount = 0
 
