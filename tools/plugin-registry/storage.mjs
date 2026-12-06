@@ -121,7 +121,7 @@ export const mergeQualityObjects = async ({
   fetcher = fetch,
 }) => {
   if (!QUALITY_KINDS.includes(kind)) throw new Error(`no quality kind called ${kind}`)
-  const written = []
+  const writtenPaths = []
   try {
     const idsByFolder = readPluginIdsByFolder(pluginsDir)
     for (const [pluginId, entries] of groupEntriesByPlugin(measured.targets, idsByFolder)) {
@@ -135,16 +135,16 @@ export const mergeQualityObjects = async ({
         measured.measuredAt,
       )
       await writeObject(storage, path, formatQualityFile(document), fetcher)
-      written.push(path)
+      writtenPaths.push(path)
     }
   } catch (error) {
-    await purgePaths(written, env, fetcher).catch((purgeError) =>
+    await purgePaths(writtenPaths, env, fetcher).catch((purgeError) =>
       console.error(`purge after a failed write: ${purgeError.message}`),
     )
     throw error
   }
-  const purged = await purgePaths(written, env, fetcher)
-  return { paths: written, purged }
+  const purged = await purgePaths(writtenPaths, env, fetcher)
+  return { paths: writtenPaths, purged }
 }
 
 const mergeQuality = async (kind, local) => {

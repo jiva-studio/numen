@@ -162,8 +162,8 @@ export const readQualityFile = (document, pluginId) => {
 export const mergePluginQualityFile = (pluginId, kind, previous, entries, measuredAt) => {
   const field = MEASURE_FIELDS[kind]
   if (!field) throw new Error(`no quality kind called ${kind}`)
-  const held = readQualityFile(previous, pluginId)
-  const byKind = new Map((held?.targets ?? []).map((one) => [one.kind, one]))
+  const storedFile = readQualityFile(previous, pluginId)
+  const byKind = new Map((storedFile?.targets ?? []).map((one) => [one.kind, one]))
   for (const entry of entries) {
     const target = byKind.get(entry.kind) ?? {
       kind: entry.kind,
@@ -180,9 +180,9 @@ export const mergePluginQualityFile = (pluginId, kind, previous, entries, measur
   const targets = [...byKind.values()]
   return createQualityFile(
     pluginId,
-    getLatest([held?.measuredAt, ...targets.map((one) => one.measuredAt)]),
+    getLatest([storedFile?.measuredAt, ...targets.map((one) => one.measuredAt)]),
     targets,
-    held?.tests ?? null,
+    storedFile?.tests ?? null,
   )
 }
 
