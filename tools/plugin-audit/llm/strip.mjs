@@ -1,9 +1,58 @@
 /**
- * Strips comments from Go, TypeScript/JavaScript, and Vue source files before LLM input
+ * Strips comments from Go, TypeScript/JavaScript, CSS and Vue source files before LLM input
  * to remove prompt-injection text while preserving line numbers.
  */
+import ts from 'typescript'
+import { listVueParts } from '../vue.mjs'
 
-const stripCStyleComments = (source) => {
+const blankRange = (text) => text.replace(/[^\r\n]/g, ' ')
+
+const blankRanges = (source, ranges) => {
+  if (ranges.length === 0) return source
+  const sorted = [...ranges].sort((a, b) => a.start - b.start)
+  let out = ''
+  let at = 0
+  for (const { start, end } of sorted) {
+    if (end <= at) continue
+    const from = Math.max(start, at)
+    out += source.slice(at, from) + blankRange(source.slice(from, end))
+    at = end
+  }
+  return out + source.slice(at)
+}
+
+const getScriptKind = (file) => {
+  if (/\.tsx$/i.test(file)) return ts.ScriptKind.TSX
+  if (/\.jsx$/i.test(file)) return ts.ScriptKind.JSX
+  if (/\.[cm]?js$/i.test(file)) return ts.ScriptKind.JS
+  return ts.ScriptKind.TS
+}
+
+const listScriptComments = (source, scriptKind) => {
+  const sourceFile = ts.createSourceFile('file', source, ts.ScriptTarget.Latest, true, scriptKind)
+  const ranges = []
+  const addRanges = (found) => {
+    for (const range of found ?? []) ranges.push({ start: range.pos, end: range.end })
+  }
+  const visit = (node) => {
+    if (node.kind >= ts.SyntaxKind.FirstJSDocNode && node.kind <= ts.SyntaxKind.LastJSDocNode)
+      return
+    const children = node.getChildren(sourceFile)
+    if (children.length === 0) {
+      addRanges(ts.getLeadingCommentRanges(source, node.pos))
+      addRanges(ts.getTrailingCommentRanges(source, node.end))
+      return
+    }
+    for (const child of children) visit(child)
+  }
+  visit(sourceFile)
+  return ranges
+}
+
+const stripScriptComments = (source, scriptKind) =>
+  blankRanges(source, listScriptComments(source, scriptKind))
+
+const stripCStyleComments = (source, { hasLineComments = true } = {}) => {
   let out = ''
   let i = 0
   const len = source.length
@@ -29,7 +78,7 @@ const stripCStyleComments = (source) => {
       continue
     }
 
-    if (ch === '/' && next === '/') {
+    if (hasLineComments && ch === '/' && next === '/') {
       i += 2
       while (i < len && source[i] !== '\n') i += 1
       continue
@@ -54,8 +103,31 @@ const stripCStyleComments = (source) => {
   return out
 }
 
-const stripHtmlComments = (source) =>
-  source.replace(/<!--[\s\S]*?-->/g, (match) => match.replace(/[^\n]/g, ''))
+const LINE_COMMENT_STYLES = new Set(['scss', 'sass', 'less', 'stylus'])
+
+const stripVuePart = (part, content) => {
+  if (part.kind === 'comment') return blankRange(content)
+  if (part.kind === 'script') {
+    const kind =
+      part.lang === 'tsx'
+        ? ts.ScriptKind.TSX
+        : part.lang === 'jsx'
+          ? ts.ScriptKind.JSX
+          : ts.ScriptKind.TS
+    return stripScriptComments(content, kind)
+  }
+  return stripCStyleComments(content, { hasLineComments: LINE_COMMENT_STYLES.has(part.lang) })
+}
+
+const stripVueComments = (source) => {
+  let out = ''
+  let at = 0
+  for (const part of listVueParts(source)) {
+    out += source.slice(at, part.start) + stripVuePart(part, source.slice(part.start, part.end))
+    at = part.end
+  }
+  return out + source.slice(at)
+}
 
 /**
  * Strips comments from `text` based on the extension of `file`, preserving line numbers.
@@ -65,11 +137,9 @@ const stripHtmlComments = (source) =>
  * @returns {string}
  */
 export function stripComments(file, text) {
-  if (file.endsWith('.vue')) {
-    return stripCStyleComments(stripHtmlComments(text))
-  }
-  if (/\.(?:go|[cm]?[jt]sx?|css)$/i.test(file)) {
-    return stripCStyleComments(text)
-  }
+  if (/\.vue$/i.test(file)) return stripVueComments(text)
+  if (/\.[cm]?[jt]sx?$/i.test(file)) return stripScriptComments(text, getScriptKind(file))
+  if (/\.go$/i.test(file)) return stripCStyleComments(text)
+  if (/\.css$/i.test(file)) return stripCStyleComments(text, { hasLineComments: false })
   return text
 }

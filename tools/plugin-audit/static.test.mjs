@@ -65,6 +65,38 @@ describe('Layer 1 static scanners', () => {
     assert.equal(vueFindings[0].line, 3)
   })
 
+  it('reports eval in a Vue script at its line when the template repeats its text', () => {
+    const vue = "<template>\neval('x')\n</template>\n<script>\neval('x')\n</script>\n"
+    const findings = scanFrontend('src/Panel.vue', vue)
+    assert.deepEqual(
+      findings.map((f) => `${f.rule}:${f.line}`),
+      ['eval:5'],
+    )
+  })
+
+  it('detects eval and Function reached through element access or taken as a value', () => {
+    const code = [
+      'window["eval"]("1")',
+      "new globalThis['Function']('return 1')",
+      'const e = eval',
+      '(0, eval)("x")',
+      'const w = self.eval',
+      'const o = { eval: 1 }',
+      'o.eval(1)',
+      'const { eval: other } = o',
+    ].join('\n')
+    assert.deepEqual(
+      scanFrontend('src/index.ts', code).map((f) => `${f.rule}:${f.severity}:${f.line}`),
+      [
+        'eval:critical:1',
+        'new-function:critical:2',
+        'eval:critical:3',
+        'eval:critical:4',
+        'eval:critical:5',
+      ],
+    )
+  })
+
   it('flags go.mod replace directives and suspicious package-lock entries', () => {
     const goMod = 'module example.com/p\n\nreplace github.com/a/b => ../evil\n'
     const modFindings = scanGoMod('go.mod', goMod)
