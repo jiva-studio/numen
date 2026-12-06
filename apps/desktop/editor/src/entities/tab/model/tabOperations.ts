@@ -153,12 +153,12 @@ export function createTabOpeners(store: TabStore) {
   /** The open tab a path already has, where the kind gives a tab one identity per path. */
   const findTabOfPath = (one: AnyTabKind, kind: string, targetPath: string) =>
     // Stryker disable next-line LogicalOperator: empty targetPath matches singleton tabs via candidateId below
-    targetPath && one.address?.identity ? findOpenTabAt(kind, targetPath) : undefined
+    targetPath && one.address?.getIdentity ? findOpenTabAt(kind, targetPath) : undefined
 
   const getCandidateId = (one: AnyTabKind, kind: string, targetPath: string, wantedId: string) =>
     wantedId ||
-    (one.address?.identity
-      ? `${kind}:${one.address.identity(targetPath)}`
+    (one.address?.getIdentity
+      ? `${kind}:${one.address.getIdentity(targetPath)}`
       : store.ids.createTabId(kind))
 
   const createTabNow = (kind: string, targetPath: string, wantedId = ''): string => {

@@ -223,7 +223,7 @@ describe("the rule on the window chrome", () => {
       write("plugins/p/package.json", JSON.stringify({ main: "./frontend/index.ts" }));
       write(
         "plugins/p/frontend/index.ts",
-        `import Widget from './ui/Widget.vue'\nimport Page from './ui/Page.vue'\n${entry}export const BAR = 'bar'\nexport const activate = (plugin) => {\n  plugin.register.slotView({ id: BAR, component: Widget })\n  plugin.register.settingsView({ id: 'page', component: Page })\n}\n`,
+        `import Widget from './ui/Widget.vue'\nimport Page from './ui/Page.vue'\n${entry}export const BAR = 'bar'\nexport const activate = (plugin) => {\n  plugin.register.addSlotView({ id: BAR, component: Widget })\n  plugin.register.addSettingsView({ id: 'page', component: Page })\n}\n`,
       );
       write("plugins/p/frontend/ui/Widget.vue", `<script setup lang="ts">\n${widget}\n</script>\n<template><p /></template>\n${widgetStyle}`);
       write("plugins/p/frontend/ui/Page.vue", `<script setup lang="ts">\n${page}\n</script>\n<template><p /></template>\n`);
@@ -264,7 +264,7 @@ describe("the rule on the window chrome", () => {
       mount({ page: "import './card.css'", widgetStyle: "<style>\np { --pad: 0.5rem; }\n</style>\n" });
       write(
         "plugins/p/frontend/index.ts",
-        `import Widget from './ui/Widget.vue'\nimport Page from './ui/Page.vue'\nimport { wrap } from './ui/wrap.ts'\nexport const activate = (plugin, extra) => {\n  ${declaration}\n  plugin.register.slotView({ id: 'bar', component: wrap(component) })\n  plugin.register.settingsView({ id: 'page', component: Page })\n}\n`,
+        `import Widget from './ui/Widget.vue'\nimport Page from './ui/Page.vue'\nimport { wrap } from './ui/wrap.ts'\nexport const activate = (plugin, extra) => {\n  ${declaration}\n  plugin.register.addSlotView({ id: 'bar', component: wrap(component) })\n  plugin.register.addSettingsView({ id: 'page', component: Page })\n}\n`,
       );
       write("plugins/p/frontend/ui/wrap.ts", "export const wrap = (one) => one\n");
     };
@@ -298,7 +298,7 @@ describe("the rule on the window chrome", () => {
 
     it("judges every file when the entry does not register the views of the bar in a way that can be followed", async () => {
       mount({ page: "import './card.css'" });
-      write("plugins/p/frontend/index.ts", "export const activate = (plugin) => plugin.register.slotView(make())\n");
+      write("plugins/p/frontend/index.ts", "export const activate = (plugin) => plugin.register.addSlotView(make())\n");
       assert.deepEqual(await lintFile("plugins/p/frontend/ui/card.css"), rejected);
     });
 
@@ -307,7 +307,7 @@ describe("the rule on the window chrome", () => {
         mount({ page: "import './card.css'", widgetStyle: "<style>\np { --pad: 0.5rem; }\n</style>\n" });
         write(
           "plugins/p/frontend/index.ts",
-          `import Widget from './ui/Widget.vue'\nimport Page from './ui/Page.vue'\nconst Placeholder = {}\nexport const activate = (plugin, extra) => {\n  plugin.register.slotView({ ${options} })\n  plugin.register.slotView({ id: 'bar', component: Widget })\n  plugin.register.settingsView({ id: 'page', component: Page })\n}\n`,
+          `import Widget from './ui/Widget.vue'\nimport Page from './ui/Page.vue'\nconst Placeholder = {}\nexport const activate = (plugin, extra) => {\n  plugin.register.addSlotView({ ${options} })\n  plugin.register.addSlotView({ id: 'bar', component: Widget })\n  plugin.register.addSettingsView({ id: 'page', component: Page })\n}\n`,
         );
         for (const name of ["Widget.vue", "card.css"]) assert.deepEqual(await lintFile(`plugins/p/frontend/ui/${name}`), rejected, options);
       }

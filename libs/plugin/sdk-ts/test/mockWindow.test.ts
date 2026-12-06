@@ -6,7 +6,7 @@ const register = (window: ReturnType<typeof createMockTabWindow>, canClose = tru
     kind: 'sample',
     component: {},
     open: (target) => ({ target }),
-    identity: (target) => target,
+    getIdentity: (target) => target,
     onClose: () => canClose,
   })
 }

@@ -565,7 +565,7 @@ describe('the bar in a window that offers no slots, vaults or window', () => {
     const { vaults: _vaults, ...vault } = host.vault
     const context: PluginContext = {
       ...mock,
-      register: { ...mock.register, slotView: registerSlotView },
+      register: { ...mock.register, addSlotView: registerSlotView },
     }
     activate(context, { ...host, ui, vault })
     const [[registration]] = registerSlotView.mock.calls as unknown as [[SlotViewRegistration]]

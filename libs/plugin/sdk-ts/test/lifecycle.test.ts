@@ -8,7 +8,7 @@ describe('plugin lifecycle', () => {
     const plugin = definePlugin({
       activate(ctx) {
         activated = true
-        ctx.register.command({
+        ctx.register.addCommand({
           id: 'test.hello',
           handler: vi.fn(),
         })
@@ -45,7 +45,7 @@ describe('plugin lifecycle', () => {
 
   it('unregisters components when disposed', () => {
     const ctx = createMockPluginContext()
-    const disposable = ctx.register.reader({
+    const disposable = ctx.register.addReader({
       id: 'custom-viewer',
       component: {},
     })

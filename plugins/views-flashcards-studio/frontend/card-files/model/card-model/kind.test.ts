@@ -541,7 +541,7 @@ describe('a card model tab as the window lists it', () => {
   it('is the identity it opened under', async () => {
     const { cardModels } = await open()
 
-    expect(cardModels.kind.identity?.('anything')).toBe('anything')
+    expect(cardModels.kind.getIdentity?.('anything')).toBe('anything')
   })
 
   it('names the file it remains at and what it is called', async () => {

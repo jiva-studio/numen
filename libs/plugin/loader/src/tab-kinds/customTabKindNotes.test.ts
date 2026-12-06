@@ -122,7 +122,7 @@ describe('createCustomTabKind (notes)', () => {
     expect(prefixedReader.address?.getOpenTab!(emptyReaderTab)).toStrictEqual({ path: '' })
     const readerTab = prefixedReader.open('a.pdf', 't1')
     expect(prefixedReader.address?.getOpenTab!(readerTab)).toStrictEqual({ path: 'a.pdf' })
-    expect(prefixedReader.address?.identity!('a.pdf')).toBe('a.pdf')
+    expect(prefixedReader.address?.getIdentity!('a.pdf')).toBe('a.pdf')
     expect(prefixedReader.address?.getState!(readerTab)).toBeUndefined()
 
     const middleReader = createReaderTabKind('p', {
@@ -269,8 +269,8 @@ describe('createCustomTabKind (notes)', () => {
     // getTitle, identity, getTarget, getOpenTab fallbacks
     expect(kindWithDispatch.getTitle!({ title: '', path: '' })).toBe('custom')
     expect(kindWithDispatch.getTitle!({ title: '', path: 'notes/from-at.md' })).toBe('from-at')
-    expect(kindWithDispatch.address?.identity!('notes/a.md')).toBe('notes/a.md')
-    expect(kindWithDispatch.address?.identity!('')).toBe('custom')
+    expect(kindWithDispatch.address?.getIdentity!('notes/a.md')).toBe('notes/a.md')
+    expect(kindWithDispatch.address?.getIdentity!('')).toBe('custom')
     expect(kindWithDispatch.address?.getTarget!({ title: '', path: '' })).toStrictEqual({
       title: 'custom',
     })

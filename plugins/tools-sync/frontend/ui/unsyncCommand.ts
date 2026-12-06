@@ -19,7 +19,7 @@ const getCurrentVault = (host: UnsyncHost): string =>
  * it is not synced. The files stay.
  */
 export const registerUnsync = (
-  plugin: { readonly register: Pick<PluginRegistrations, 'command'> },
+  plugin: { readonly register: Pick<PluginRegistrations, 'addCommand'> },
   host: UnsyncHost,
   clients: { vaults: VaultsClient; shareInbox: ReceivedSharesClient | undefined },
 ): void => {
@@ -46,7 +46,7 @@ export const registerUnsync = (
       },
     })
   }
-  plugin.register.command({
+  plugin.register.addCommand({
     id: 'vault.stopSync',
     handler: async () => {
       const vaultId = getCurrentVault(host)

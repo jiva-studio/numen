@@ -49,7 +49,7 @@ function createStatusBarView(host: Pick<HostServices, 'ui'>) {
 }
 
 export const activate = (plugin: PluginContext, host: HostServices): void => {
-  plugin.register.slotView({
+  plugin.register.addSlotView({
     id: STATUS_BAR_VIEW,
     component: createStatusBarView(host),
   })

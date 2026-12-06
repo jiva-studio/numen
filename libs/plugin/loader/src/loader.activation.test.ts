@@ -56,8 +56,8 @@ function followCommands(host: PluginHost): string[][] {
 describe('a command a plugin registers while it starts', () => {
   it('is not reported as missing when the commands are read between two of its registrations', async () => {
     const { host, loader, reportCommandIssue } = createWindow((context) => {
-      context.register.command({ id: 'graph.open', handler: () => undefined })
-      context.register.command({ id: 'graph.showNote', handler: () => undefined })
+      context.register.addCommand({ id: 'graph.open', handler: () => undefined })
+      context.register.addCommand({ id: 'graph.showNote', handler: () => undefined })
     })
     followCommands(host)
 
@@ -69,8 +69,8 @@ describe('a command a plugin registers while it starts', () => {
   it('is not reported as missing when the commands are read before the plugin registers any', async () => {
     const { host, loader, reportCommandIssue } = createWindow((context) => {
       host.commands.getPaletteCommands()
-      context.register.command({ id: 'graph.open', handler: () => undefined })
-      context.register.command({ id: 'graph.showNote', handler: () => undefined })
+      context.register.addCommand({ id: 'graph.open', handler: () => undefined })
+      context.register.addCommand({ id: 'graph.showNote', handler: () => undefined })
     })
 
     await startWindow(loader)
@@ -80,8 +80,8 @@ describe('a command a plugin registers while it starts', () => {
 
   it('is not reported as missing by a read after the plugin has started', async () => {
     const { host, loader, reportCommandIssue } = createWindow((context) => {
-      context.register.command({ id: 'graph.open', handler: () => undefined })
-      context.register.command({ id: 'graph.showNote', handler: () => undefined })
+      context.register.addCommand({ id: 'graph.open', handler: () => undefined })
+      context.register.addCommand({ id: 'graph.showNote', handler: () => undefined })
     })
     followCommands(host)
 
@@ -94,9 +94,9 @@ describe('a command a plugin registers while it starts', () => {
   it('is listed while the plugin starts, as the other commands it declares', async () => {
     let commands: string[] = []
     const { host, loader } = createWindow((context) => {
-      context.register.command({ id: 'graph.open', handler: () => undefined })
+      context.register.addCommand({ id: 'graph.open', handler: () => undefined })
       commands = host.commands.getPaletteCommands().map((one) => one.id)
-      context.register.command({ id: 'graph.showNote', handler: () => undefined })
+      context.register.addCommand({ id: 'graph.showNote', handler: () => undefined })
     })
 
     await startWindow(loader)
@@ -108,7 +108,7 @@ describe('a command a plugin registers while it starts', () => {
 describe('a command whose handler is missing after the plugin has started', () => {
   it('is reported once, whether it is read while the plugin starts or after', async () => {
     const { host, loader, reportCommandIssue } = createWindow((context) => {
-      context.register.command({ id: 'graph.open', handler: () => undefined })
+      context.register.addCommand({ id: 'graph.open', handler: () => undefined })
       host.commands.getPaletteCommands()
     })
     followCommands(host)
@@ -128,8 +128,8 @@ describe('a command whose handler is missing after the plugin has started', () =
 describe('the commands of a plugin that is turned off', () => {
   it('are not reported as missing while its handlers are removed', async () => {
     const { host, loader, reportCommandIssue } = createWindow((context) => {
-      context.register.command({ id: 'graph.open', handler: () => undefined })
-      context.register.command({ id: 'graph.showNote', handler: () => undefined })
+      context.register.addCommand({ id: 'graph.open', handler: () => undefined })
+      context.register.addCommand({ id: 'graph.showNote', handler: () => undefined })
     })
     await startWindow(loader)
     const reports = followCommands(host)
@@ -146,9 +146,9 @@ describe('a plugin whose start passes 30 s', () => {
     vi.useFakeTimers()
     try {
       const { host, loader, onError } = createWindow(async (context) => {
-        context.register.command({ id: 'graph.open', handler: () => undefined })
+        context.register.addCommand({ id: 'graph.open', handler: () => undefined })
         await new Promise((resolve) => setTimeout(resolve, 30_000 + 1_000))
-        context.register.command({ id: 'graph.showNote', handler: () => undefined })
+        context.register.addCommand({ id: 'graph.showNote', handler: () => undefined })
       })
 
       const started = startWindow(loader)
@@ -181,8 +181,8 @@ describe('a start cancelled at 30 s that ends after a newer start', () => {
           await new Promise((resolve) => setTimeout(resolve, 30_000 + 2_000))
           return
         }
-        context.register.command({ id: 'graph.open', handler: () => undefined })
-        context.register.command({ id: 'graph.showNote', handler: () => undefined })
+        context.register.addCommand({ id: 'graph.open', handler: () => undefined })
+        context.register.addCommand({ id: 'graph.showNote', handler: () => undefined })
       })
       const started = startWindow(loader)
       await vi.advanceTimersByTimeAsync(30_000 + 100)
@@ -206,7 +206,7 @@ describe('a start cancelled at 30 s that ends after a newer start', () => {
 describe('a plugin whose activation throws', () => {
   it('reports its own failure and no command as missing', async () => {
     const { host, loader, reportCommandIssue, onError } = createWindow((context) => {
-      context.register.command({ id: 'graph.open', handler: () => undefined })
+      context.register.addCommand({ id: 'graph.open', handler: () => undefined })
       host.commands.getPaletteCommands()
       throw new Error('the plex needs the notes of the vault')
     })

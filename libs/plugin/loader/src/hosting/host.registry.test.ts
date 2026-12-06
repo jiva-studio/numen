@@ -47,7 +47,7 @@ describe('a command run by its id', () => {
     const handler = vi.fn()
     host.lifecycle
       .createContext('sample.plugin', declaring('sample.plugin'))
-      .plugin.register.command({ id: 'count', handler })
+      .plugin.register.addCommand({ id: 'count', handler })
     const note = {
       path: 'Notes/One.md',
       title: 'One',
@@ -97,18 +97,18 @@ describe('registrations of a plugin', () => {
     for (const pluginId of ['first.plugin', 'second.plugin']) {
       host.lifecycle.registerManifest(pluginId, declaring(pluginId))
       const ctx = host.lifecycle.createContext(pluginId)
-      ctx.plugin.register.command({ id: `${pluginId}.count`, handler })
-      ctx.plugin.register.command({
+      ctx.plugin.register.addCommand({ id: `${pluginId}.count`, handler })
+      ctx.plugin.register.addCommand({
         id: 'app:file.createText',
         handler: vi.fn(),
         listItems: () => [{ id: 'item', title: pluginId }],
       })
-      ctx.plugin.register.reader({
+      ctx.plugin.register.addReader({
         id: `${pluginId}.reader`,
         title: pluginId,
         component: STUB_COMPONENT,
       })
-      ctx.plugin.register.tabKind({ kind: `${pluginId}.kind`, component: {} })
+      ctx.plugin.register.addTabKind({ kind: `${pluginId}.kind`, component: {} })
       ctx.host.events.onVaultChange(() => {
         vaultCalls.push(pluginId)
       })
@@ -224,10 +224,10 @@ describe('the settings views of a plugin', () => {
     const host = createTestPluginHost(createDeps())
     host.lifecycle
       .createContext('first.plugin', declaring('first.plugin'))
-      .plugin.register.settingsView({ id: 'floor', component: COMPONENT_A })
+      .plugin.register.addSettingsView({ id: 'floor', component: COMPONENT_A })
     host.lifecycle
       .createContext('second.plugin', declaring('second.plugin'))
-      .plugin.register.settingsView({ id: 'floor', component: COMPONENT_B })
+      .plugin.register.addSettingsView({ id: 'floor', component: COMPONENT_B })
 
     expect([...host.registered.getRegisteredSettingsViews('first.plugin').keys()]).toStrictEqual([
       'floor',
@@ -247,7 +247,7 @@ describe('the settings views of a plugin', () => {
     const count = computed(() => host.registered.getRegisteredSettingsViews('sample.plugin').size)
 
     expect(count.value).toBe(0)
-    const disposable = ctx.plugin.register.settingsView({ id: 'floor', component: {} })
+    const disposable = ctx.plugin.register.addSettingsView({ id: 'floor', component: {} })
     expect(count.value).toBe(1)
     disposable.dispose()
     expect(count.value).toBe(0)
@@ -256,8 +256,8 @@ describe('the settings views of a plugin', () => {
   it('stay when the registration they replaced is disposed', () => {
     const host = createTestPluginHost(createDeps())
     const ctx = host.lifecycle.createContext('sample.plugin', declaring('sample.plugin'))
-    const first = ctx.plugin.register.settingsView({ id: 'floor', component: COMPONENT_A })
-    ctx.plugin.register.settingsView({ id: 'floor', component: COMPONENT_B })
+    const first = ctx.plugin.register.addSettingsView({ id: 'floor', component: COMPONENT_A })
+    ctx.plugin.register.addSettingsView({ id: 'floor', component: COMPONENT_B })
 
     first.dispose()
 
@@ -270,10 +270,10 @@ describe('the settings views of a plugin', () => {
     const host = createTestPluginHost(createDeps())
     host.lifecycle
       .createContext('first.plugin', declaring('first.plugin'))
-      .plugin.register.settingsView({ id: 'floor', component: {} })
+      .plugin.register.addSettingsView({ id: 'floor', component: {} })
     host.lifecycle
       .createContext('second.plugin', declaring('second.plugin'))
-      .plugin.register.settingsView({ id: 'floor', component: {} })
+      .plugin.register.addSettingsView({ id: 'floor', component: {} })
 
     host.lifecycle.disposePlugin('first.plugin')
     expect(host.registered.getRegisteredSettingsViews('first.plugin').size).toBe(0)
@@ -303,10 +303,10 @@ describe('the views the plugins place in a slot of a bar', () => {
     expect(viewKeys.value).toStrictEqual([])
     host.lifecycle
       .createContext('second.plugin', manifest('update'))
-      .plugin.register.slotView({ id: 'update', component: COMPONENT_B })
+      .plugin.register.addSlotView({ id: 'update', component: COMPONENT_B })
     host.lifecycle
       .createContext('first.plugin', manifest('update'))
-      .plugin.register.slotView({ id: 'update', component: COMPONENT_A })
+      .plugin.register.addSlotView({ id: 'update', component: COMPONENT_A })
 
     expect(viewKeys.value).toStrictEqual(['first.plugin/view/update', 'second.plugin/view/update'])
   })
@@ -315,10 +315,10 @@ describe('the views the plugins place in a slot of a bar', () => {
     const host = createTestPluginHost(createDeps({ getSlotEntries: () => entries }))
     host.lifecycle
       .createContext('first.plugin', manifest('update'))
-      .plugin.register.slotView({ id: 'update', component: {} })
+      .plugin.register.addSlotView({ id: 'update', component: {} })
     host.lifecycle
       .createContext('second.plugin', manifest('update'))
-      .plugin.register.slotView({ id: 'update', component: {} })
+      .plugin.register.addSlotView({ id: 'update', component: {} })
 
     host.lifecycle.disposePlugin('first.plugin')
     expect(
@@ -342,7 +342,7 @@ describe('a tab kind opened as the editor of a path', () => {
     })
     const sub = host.lifecycle
       .createContext('sample.plugin', declaring('sample.plugin'))
-      .plugin.register.tabKind({ kind: 'sample', component: {} })
+      .plugin.register.addTabKind({ kind: 'sample', component: {} })
     return { open, sub }
   }
 
@@ -456,10 +456,10 @@ describe('a reader opened at a selector', () => {
     )
     const sub1 = host.lifecycle
       .createContext('sample.plugin', declaring('sample.plugin'))
-      .plugin.register.reader({ id: 'reader:bin', component: STUB_COMPONENT, icon })
+      .plugin.register.addReader({ id: 'reader:bin', component: STUB_COMPONENT, icon })
     const sub2 = host.lifecycle
       .createContext('sample.plugin', declaring('sample.plugin'))
-      .plugin.register.reader({ id: 'unprefixed', component: STUB_COMPONENT })
+      .plugin.register.addReader({ id: 'unprefixed', component: STUB_COMPONENT })
     const selector = { page: 3 }
 
     readers.get('bin')?.('Books/Unprefixed.bin', undefined)
@@ -475,7 +475,7 @@ describe('a reader opened at a selector', () => {
     sub1.dispose()
     host.lifecycle
       .createContext('sample.plugin', declaring('sample.plugin'))
-      .plugin.register.reader({ id: 'reader:bin', component: STUB_COMPONENT, icon })
+      .plugin.register.addReader({ id: 'reader:bin', component: STUB_COMPONENT, icon })
     readers.get('bin')?.('Books/One.bin', selector)
     readers.get('bin')?.('Books/Gone.bin', selector)
     readers.get('bin')?.('Books/Fail.bin', selector)
@@ -509,7 +509,7 @@ describe('a reader opened at a selector', () => {
     )
     hostNoState.lifecycle
       .createContext('p', declaring('p'))
-      .plugin.register.reader({ id: 'raw', component: STUB_COMPONENT })
+      .plugin.register.addReader({ id: 'raw', component: STUB_COMPONENT })
     noStateReader?.('Books/Raw.raw', { page: 1 })
     await Promise.resolve()
 
@@ -517,7 +517,7 @@ describe('a reader opened at a selector', () => {
     expect(() =>
       hostNoExts.lifecycle
         .createContext('p', declaring('p'))
-        .plugin.register.reader({ id: 'none', component: STUB_COMPONENT }),
+        .plugin.register.addReader({ id: 'none', component: STUB_COMPONENT }),
     ).not.toThrow()
   })
 })
@@ -536,7 +536,7 @@ describe('a registration that fails after its tab kind was registered', () => {
     )
     const context = host.lifecycle.createContext('sample.plugin', declaring('sample.plugin'))
 
-    expect(() => context.plugin.register.tabKind({ kind: 'sample', component: {} })).toThrowError(
+    expect(() => context.plugin.register.addTabKind({ kind: 'sample', component: {} })).toThrowError(
       'editor refused',
     )
     expect(unregisterKind).toHaveBeenCalledTimes(1)
@@ -565,7 +565,7 @@ describe('a registration that fails after its tab kind was registered', () => {
     const context = host.lifecycle.createContext('sample.plugin', declaring('sample.plugin'))
 
     expect(() =>
-      context.plugin.register.reader({ id: 'raw', component: STUB_COMPONENT }),
+      context.plugin.register.addReader({ id: 'raw', component: STUB_COMPONENT }),
     ).toThrowError('extension refused')
     expect(unregisterKind).toHaveBeenCalledTimes(1)
     expect(unregisterFirstExt).toHaveBeenCalledTimes(1)

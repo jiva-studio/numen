@@ -66,8 +66,8 @@ export function activate(plugin: PluginContext, host: HostServices): void {
     shown: createShownPaths(),
     reportFailure,
   }
-  plugin.register.slotView({ id: PARENTS_VIEW, component: createNamesView(source, 'above') })
-  plugin.register.slotView({ id: RELATED_VIEW, component: createNamesView(source, 'below') })
+  plugin.register.addSlotView({ id: PARENTS_VIEW, component: createNamesView(source, 'above') })
+  plugin.register.addSlotView({ id: RELATED_VIEW, component: createNamesView(source, 'below') })
 }
 
 export default definePlugin({

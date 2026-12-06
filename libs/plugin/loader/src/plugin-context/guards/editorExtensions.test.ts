@@ -22,7 +22,7 @@ describe('an editor extension registration', () => {
     const context = createPluginParts('md.numen.sample', host, manifest)
 
     expect(() =>
-      context.plugin.register.editorExtension?.({ id: 'other', extension: [] }),
+      context.plugin.register.addEditorExtension?.({ id: 'other', extension: [] }),
     ).toThrowError('md.numen.sample')
     expect(registered).not.toHaveBeenCalled()
   })
@@ -36,7 +36,7 @@ describe('an editor extension registration', () => {
     const context = createPluginParts('md.numen.sample', host, manifest)
 
     expect(() =>
-      context.plugin.register.editorExtension?.({ id: 'tasks', extension: [] }),
+      context.plugin.register.addEditorExtension?.({ id: 'tasks', extension: [] }),
     ).toThrow()
     expect(registered).not.toHaveBeenCalled()
   })
@@ -49,7 +49,7 @@ describe('an editor extension registration', () => {
     })
     const context = createPluginParts('md.numen.sample', host, manifest)
 
-    context.plugin.register.editorExtension?.({ id: 'tasks', extension: [] })
+    context.plugin.register.addEditorExtension?.({ id: 'tasks', extension: [] })
 
     expect(registered).toHaveBeenCalledWith('md.numen.sample', { id: 'tasks', extension: [] })
   })

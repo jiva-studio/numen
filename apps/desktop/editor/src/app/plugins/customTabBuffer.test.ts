@@ -207,7 +207,7 @@ describe('the links of a note tab of the note kind', () => {
       followLink(address: string): void
       wikilinks: {
         search(query: string): Promise<{ title: string }[]>
-        headings(title: string): Promise<string[]>
+        getHeadings(title: string): Promise<string[]>
       }
     }
     return { state, openCalls }
@@ -235,7 +235,7 @@ describe('the links of a note tab of the note kind', () => {
     const { state } = openLinkingTab()
 
     expect(await state.wikilinks.search('Entr')).toStrictEqual([{ title: 'Entropy', type: 'note' }])
-    expect(await state.wikilinks.headings('Entropy')).toStrictEqual(['Shannon formula'])
+    expect(await state.wikilinks.getHeadings('Entropy')).toStrictEqual(['Shannon formula'])
   })
 })
 

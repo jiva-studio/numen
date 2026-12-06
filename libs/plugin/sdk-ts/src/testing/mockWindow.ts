@@ -33,7 +33,7 @@ export function createMockTabWindow(): MockTabWindow {
   const createTab = (kind: string, targetPath: string): string => {
     const registration = kinds.get(kind)
     if (!registration?.open) throw new Error(`no kind of tab declares ${kind}`)
-    const id = `${kind}:${registration.identity ? registration.identity(targetPath) : crypto.randomUUID()}`
+    const id = `${kind}:${registration.getIdentity ? registration.getIdentity(targetPath) : crypto.randomUUID()}`
     if (open.has(id)) return id
     const scope = effectScope(true)
     const state = scope.run(() => registration.open?.(targetPath, id))

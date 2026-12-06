@@ -93,7 +93,7 @@ describe('a registration that says what its tabs hold', () => {
     expect(kind.events?.receiveText).toBe(receiveText)
     expect(kind.display?.isTool).toBe(true)
     expect(kind.display?.placement).toBe(placement)
-    expect(kind.address).not.toHaveProperty('identity')
+    expect(kind.address).not.toHaveProperty('getIdentity')
     expect(kind.events).not.toHaveProperty('onClose')
     expect(kind.address).not.toHaveProperty('getTarget')
   })
@@ -238,7 +238,7 @@ describe('a declared kind registered through a plugin context', () => {
       }),
     )
 
-    const sub = context.plugin.register.tabKind<Held>({
+    const sub = context.plugin.register.addTabKind<Held>({
       kind: 'member',
       component: Pane,
       open: (folderPath, id) => ({ at: folderPath, id, title: 'T' }),

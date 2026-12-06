@@ -243,7 +243,7 @@ describe('the tab a preset is drawn in', () => {
   it('is called by the title the file names, and found again by its path', async () => {
     const { state, kind } = await openPresetTab()
     expect(kind.kind.getTitle?.(state)).toBe('Steady')
-    expect(kind.kind.identity?.('Steady.md')).toBe('Steady.md')
+    expect(kind.kind.getIdentity?.('Steady.md')).toBe('Steady.md')
     expect(kind.kind.getTarget?.(state)).toStrictEqual({ path: 'Steady.md', title: 'Steady' })
     expect(kind.kind.getOpenTab?.(state)).toStrictEqual({ path: 'Steady.md' })
   })

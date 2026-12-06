@@ -52,14 +52,14 @@ describe('a deck tab opened', () => {
 
 describe('what a deck tab is known by', () => {
   it('is the path it opens on', () => {
-    expect(createInside().kind.identity?.('decks/Animals.md')).toBe('decks/Animals.md')
+    expect(createInside().kind.getIdentity?.('decks/Animals.md')).toBe('decks/Animals.md')
   })
 
   it('is the one the open deck was filed under where its file now remains at the path', () => {
     const { inside, kind } = createInside(['deck:Old.md'])
     inside.store.getPath = () => 'New.md'
 
-    expect(kind.identity?.('New.md')).toBe('Old.md')
+    expect(kind.getIdentity?.('New.md')).toBe('Old.md')
   })
 })
 

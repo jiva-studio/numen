@@ -330,7 +330,7 @@ describe('a node that is not there yet', () => {
     const ghost = mountGhost()
     const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true })
     ghost.element.dispatchEvent(event)
-    expect(ghost.emitted('menu')).toBeUndefined()
+    expect(ghost.emitted('open-menu')).toBeUndefined()
     expect(event.defaultPrevented).toBe(false)
   })
 })
@@ -565,7 +565,7 @@ describe('a node with Pill background off', () => {
     const node = mountBare()
     const event = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })
     node.get('.plex__title-text').element.dispatchEvent(event)
-    expect(node.emitted('menu')).toHaveLength(1)
+    expect(node.emitted('open-menu')).toHaveLength(1)
   })
 
   it('still marks the note a link would be made to, and draws its ring', () => {

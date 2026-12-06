@@ -34,7 +34,7 @@ export const createRestoreFailedKind = (
     address: {
       getState: (state) => state.saved,
       getOpenTab: (state) => ({ path: state.targetPath }),
-      identity: (targetPath: string) => targetPath,
+      getIdentity: (targetPath: string) => targetPath,
     },
   }
   return restoreFailed

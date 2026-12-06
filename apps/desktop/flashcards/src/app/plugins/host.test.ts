@@ -133,18 +133,18 @@ describe('createShellHost', () => {
     const { host, front } = createShellHost()
     const context = host.createContext('md.numen.example', withVault('md.numen.example'))
 
-    context.plugin.register.tabKind(view('unplaced'))
+    context.plugin.register.addTabKind(view('unplaced'))
     expect(front.value).toBeNull()
 
-    context.plugin.register.tabKind(view('second', 2))
-    const defaultOrder = context.plugin.register.tabKind({
+    context.plugin.register.addTabKind(view('second', 2))
+    const defaultOrder = context.plugin.register.addTabKind({
       kind: 'default-zero',
       component: {},
       placement: { pane: 'main' } as never,
     })
     expect(front.value?.kind).toBe('default-zero')
 
-    const sub = context.plugin.register.tabKind(view('negative', -1))
+    const sub = context.plugin.register.addTabKind(view('negative', -1))
     expect(front.value?.kind).toBe('negative')
     expect(front.value?.pluginId).toBe('md.numen.example')
 
@@ -158,10 +158,10 @@ describe('createShellHost', () => {
   it('releases what a plugin registered once it is disposed, whatever it does to its subscriptions', () => {
     const { host, front } = createShellHost()
     const ctx = host.createContext('md.numen.example', withVault('md.numen.example'))
-    ctx.plugin.register.tabKind(view('review', 0))
+    ctx.plugin.register.addTabKind(view('review', 0))
     host
       .createContext('md.numen.other', withVault('md.numen.other'))
-      .plugin.register.tabKind(view('fallback', 1))
+      .plugin.register.addTabKind(view('fallback', 1))
     expect(() => {
       ;(ctx.plugin.identity.subscriptions as { length: number }).length = 0
     }).toThrowError()
@@ -232,7 +232,7 @@ describe('createShellHost', () => {
       contributes: { slots: [{ slot: 'titleBar', placed: { case: 'view', value: 'bar' } }] },
     } as unknown as Parameters<typeof host.createContext>[1]
     const context = host.createContext('org.example.ledger', manifest)
-    context.plugin.register.slotView({ id: 'bar', component: {} })
+    context.plugin.register.addSlotView({ id: 'bar', component: {} })
     expect(() => {
       ;(context.plugin.identity.subscriptions as { length: number }).length = 0
     }).toThrowError()
@@ -248,14 +248,14 @@ describe('createShellHost', () => {
     const calls: string[] = []
     const ctx1 = host.createContext('md.numen.one', withVault('md.numen.one'))
     ctx1.plugin.identity.subscriptions.push({ dispose: () => calls.push('one') })
-    ctx1.plugin.register.tabKind(view('review', 0))
+    ctx1.plugin.register.addTabKind(view('review', 0))
 
     host.disposePlugin('md.numen.one')
     expect(calls).toStrictEqual(['one'])
 
     const ctx2 = host.createContext('md.numen.two', withVault('md.numen.two'))
     ctx2.plugin.identity.subscriptions.push({ dispose: () => calls.push('two') })
-    ctx2.plugin.register.tabKind(view('second', 1))
+    ctx2.plugin.register.addTabKind(view('second', 1))
 
     host.disposeAll()
     expect(calls).toStrictEqual(['one', 'two'])
@@ -285,9 +285,9 @@ describe('createShellHost', () => {
     const context = host.createContext('md.numen.example', withVault('md.numen.example'))
     const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
 
-    context.plugin.register.reader?.({ id: 'document', title: 'Document', component: {} }).dispose()
-    context.plugin.register.command?.({ id: 'open' } as never).dispose()
-    context.plugin.register.settingsView?.({ id: 'floor' } as never).dispose()
+    context.plugin.register.addReader?.({ id: 'document', title: 'Document', component: {} }).dispose()
+    context.plugin.register.addCommand?.({ id: 'open' } as never).dispose()
+    context.plugin.register.addSettingsView?.({ id: 'floor' } as never).dispose()
     expect(context.plugin.settings.get?.('key')).toBeUndefined()
     context.plugin.settings.onChange?.('key', () => undefined).dispose()
     context.host.events.onVaultChange?.(() => undefined).dispose()
@@ -309,7 +309,7 @@ describe('createShellHost', () => {
     })
     host
       .createContext('md.numen.views.agent.chat', withVault('md.numen.views.agent.chat'))
-      .plugin.register.view({ capability: CONVERSATION, component: conversation })
+      .plugin.register.addView({ capability: CONVERSATION, component: conversation })
     const panel = document.createElement('section')
 
     host
@@ -326,7 +326,7 @@ describe('createShellHost', () => {
     const conversation = defineComponent({ setup: () => () => h('p', 'conversation') })
     host
       .createContext('md.numen.views.agent.chat', withVault('md.numen.views.agent.chat'))
-      .plugin.register.view({ capability: CONVERSATION, component: conversation })
+      .plugin.register.addView({ capability: CONVERSATION, component: conversation })
     const panel = document.createElement('section')
     host
       .createContext('md.numen.cards', withVault('md.numen.cards'))
@@ -400,7 +400,7 @@ describe('the tab of the window', () => {
     const { registration, released } = createKind()
     host
       .createContext('md.numen.cards', withVault('md.numen.cards'))
-      .plugin.register.tabKind(registration)
+      .plugin.register.addTabKind(registration)
 
     const parent = effectScope()
     parent.run(() => openTab('roots'))
@@ -419,7 +419,7 @@ describe('the tab of the window', () => {
     const { host, tab, openTab } = createShellHost()
     const { registration, released, destroyed } = createKind()
     const context = host.createContext('md.numen.cards', withVault('md.numen.cards'))
-    context.plugin.register.tabKind(registration)
+    context.plugin.register.addTabKind(registration)
     openTab('roots')
     const id = tab.value!.id
 
@@ -437,7 +437,7 @@ describe('the tab of the window', () => {
     const { registration, released } = createKind()
     host
       .createContext('md.numen.cards', withVault('md.numen.cards'))
-      .plugin.register.tabKind(registration)
+      .plugin.register.addTabKind(registration)
 
     openTab('roots')
     const first = tab.value!.id
@@ -452,7 +452,7 @@ describe('the tab of the window', () => {
   it('closes the tab of a plugin that is disposed, and of no other', () => {
     const { host, tab, openTab } = createShellHost()
     const cardsContext = host.createContext('md.numen.cards', withVault('md.numen.cards'))
-    cardsContext.plugin.register.tabKind(createKind().registration)
+    cardsContext.plugin.register.addTabKind(createKind().registration)
     host.createContext('md.numen.other', withVault('md.numen.other'))
     openTab('roots')
 
@@ -471,7 +471,7 @@ describe('the tab of the window', () => {
   it('opens no tab when the kind fails to open, and releases what it began', () => {
     const { host, tab, openTab } = createShellHost()
     const released: string[] = []
-    host.createContext('md.numen.cards', withVault('md.numen.cards')).plugin.register.tabKind({
+    host.createContext('md.numen.cards', withVault('md.numen.cards')).plugin.register.addTabKind({
       kind: 'review',
       component: {},
       placement: { pane: 'main', order: 0 },
@@ -493,7 +493,7 @@ describe('the tab of the window', () => {
         'md.numen.views.flashcards.studio',
         withVault('md.numen.views.flashcards.studio'),
       )
-      .plugin.register.view({
+      .plugin.register.addView({
         capability: VAULT_SUMMARY,
         component: defineComponent({
           props: { context: { type: Object, required: true } },

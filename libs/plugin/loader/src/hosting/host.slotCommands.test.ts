@@ -39,7 +39,7 @@ describe('the finder of the commands a slot draws', () => {
         LEDGER.pluginId,
         createMockManifest(LEDGER.pluginId, { commands: ['ledger.open'] }),
       )
-      .plugin.register.command({ id: 'ledger.open', handler: vi.fn(), listItems: async () => [] })
+      .plugin.register.addCommand({ id: 'ledger.open', handler: vi.fn(), listItems: async () => [] })
 
     expect(createSlotCommandFinder).toHaveBeenCalledOnce()
     const [own] = createSlotCommandFinder.mock.calls[0] as unknown as [HostCommandReads]

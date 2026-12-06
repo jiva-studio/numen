@@ -51,8 +51,8 @@ describe('the settings tab', () => {
   it('is one tab to a window, whatever it is opened on', () => {
     const settings = useSettingsTabKind(window_().handle, installation(), vi.fn())
     expect(settings.kind.kind).toBe(SETTINGS)
-    expect(settings.kind.address?.identity?.('anything')).toBe(SETTINGS)
-    expect(settings.kind.address?.identity?.('something else')).toBe(SETTINGS)
+    expect(settings.kind.address?.getIdentity?.('anything')).toBe(SETTINGS)
+    expect(settings.kind.address?.getIdentity?.('something else')).toBe(SETTINGS)
   })
 
   it('is put in front when the window is requested to show it', () => {

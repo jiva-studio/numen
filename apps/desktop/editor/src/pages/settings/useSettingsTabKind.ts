@@ -40,7 +40,7 @@ export function useSettingsTabKind(
     pane: SettingsTab,
     getTitle: () => words.settings,
     display: { isTool: true },
-    address: { identity: () => SETTINGS },
+    address: { getIdentity: () => SETTINGS },
   }
 
   /**

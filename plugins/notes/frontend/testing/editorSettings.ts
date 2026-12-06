@@ -10,7 +10,7 @@ import type { EditorSettings, PluginContext, ViewRegistration } from '@numen/plu
 /** The component the plugin registered for the tab kind of a note, as the window mounts it. */
 export function getNoteTab(context: PluginContext): Component {
   const registered = (
-    context.register.tabKind as unknown as Mock<(kind: { component: Component }) => void>
+    context.register.addTabKind as unknown as Mock<(kind: { component: Component }) => void>
   ).mock.calls.at(-1)?.[0]
   if (!registered) throw new Error('the plugin registered no tab kind')
   return registered.component
@@ -22,10 +22,10 @@ export function createEditorSettingsContext(initial?: EditorSettings) {
   const handlers = new Set<(settings: EditorSettings) => void>()
   const context = {
     register: {
-      reader: vi.fn(),
-      tabKind: vi.fn(),
-      command: vi.fn(),
-      view: vi.fn((view: ViewRegistration) => views.push(view)),
+      addReader: vi.fn(),
+      addTabKind: vi.fn(),
+      addCommand: vi.fn(),
+      addView: vi.fn((view: ViewRegistration) => views.push(view)),
     },
     settings: {
       get: () => undefined,

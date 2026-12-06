@@ -195,7 +195,7 @@ describe('MarkdownNoteEditor over a tab that offers links', () => {
         state: createState({
           wikilinks: {
             search: async () => [{ title: 'Entropy', type: 'note' }],
-            headings: async () => [],
+            getHeadings: async () => [],
           },
         }),
       },

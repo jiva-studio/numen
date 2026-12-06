@@ -95,7 +95,7 @@ function createPresetKind(deps: KindDeps): { kind: TabKindRegistration<PresetTab
       return state
     },
     getTitle: (one) => getTitle(one.id),
-    identity: (path) => path,
+    getIdentity: (path) => path,
     getTarget: (one) => ({ path: one.id, title: getTitle(one.id) }),
     getOpenTab: (one) => ({ path: one.id }),
     onClose: (one, id) => {

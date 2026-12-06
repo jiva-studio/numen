@@ -73,23 +73,23 @@ export interface PluginIdentity {
 
 // PluginRegistrations is what a plugin adds to the window.
 export interface PluginRegistrations {
-  reader(registration: ReaderRegistration): Disposable
+  addReader(registration: ReaderRegistration): Disposable
   // Registers the component of the settings view the manifest declares under the same id.
-  settingsView(registration: SettingsViewRegistration): Disposable
+  addSettingsView(registration: SettingsViewRegistration): Disposable
   // Registers the component of the view the manifest places under the same id in
   // `contributes.slots`, drawn in every slot the manifest places it in. An id the manifest places
   // nowhere throws.
-  slotView(registration: SlotViewRegistration): Disposable
-  tabKind<State extends object>(registration: TabKindRegistration<State>): Disposable
-  command(registration: CommandRegistration): Disposable
+  addSlotView(registration: SlotViewRegistration): Disposable
+  addTabKind<State extends object>(registration: TabKindRegistration<State>): Disposable
+  addCommand(registration: CommandRegistration): Disposable
   // Declares a view other plugins mount by its capability.
-  view(registration: ViewRegistration): Disposable
+  addView(registration: ViewRegistration): Disposable
   // Declares the data dragged in from outside the window the plugin takes, where the host offers drops.
   dropHandler?(registration: DropRegistration): Disposable
   // Adds the CodeMirror extension the manifest declares under the same id in
   // `contributes.editor.extensions` to the note editor, where the host offers one. An id the manifest
   // does not declare throws.
-  editorExtension?(registration: EditorExtensionRegistration): Disposable
+  addEditorExtension?(registration: EditorExtensionRegistration): Disposable
 }
 
 // EditorSettings are the settings every editor of a plugin follows. They belong to the application, not to the plugin.

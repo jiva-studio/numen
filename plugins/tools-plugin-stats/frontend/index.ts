@@ -51,7 +51,7 @@ export const activate = (
   parts: PluginsParts = browserParts,
 ): void => {
   const model = createRunningPlugins({ host: host.work.processes, ...parts })
-  plugin.register.slotView({ id: PLUGINS_VIEW, component: createStatusView(model) })
+  plugin.register.addSlotView({ id: PLUGINS_VIEW, component: createStatusView(model) })
   plugin.identity.subscriptions.push({ dispose: () => model.stop() })
   model.start()
 }

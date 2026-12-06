@@ -26,7 +26,7 @@ const PART_OF_HOOK: Readonly<Record<keyof Hooks, 'display' | 'events' | 'address
   onKeyPress: 'events',
   isAsking: 'events',
   getState: 'address',
-  identity: 'address',
+  getIdentity: 'address',
   navigate: 'address',
   getTarget: 'address',
   getOpenTab: 'address',
@@ -85,7 +85,7 @@ const pagedKind = (pluginId = 'viewer.plugin'): AnyTabKind => ({
   address: {
     getState: (state: { page: number }) => ({ page: state.page }),
     getOpenTab: (state: { targetPath: string }) => ({ path: state.targetPath }),
-    identity: (targetPath: string) => targetPath,
+    getIdentity: (targetPath: string) => targetPath,
   },
 })
 
@@ -296,7 +296,7 @@ describe('a saved tab whose kind fails to open it', () => {
     expect(failed?.state).toMatchObject({ message: 'cannot read bad.bin' })
     expect(failed?.kind.address?.getState?.(failed.state)).toStrictEqual({ page: 7 })
     expect(failed?.kind.address?.getOpenTab?.(failed.state)).toStrictEqual({ path: 'dir/bad.bin' })
-    expect(failed?.kind.address?.identity?.('dir/bad.bin')).toBe('dir/bad.bin')
+    expect(failed?.kind.address?.getIdentity?.('dir/bad.bin')).toBe('dir/bad.bin')
     expect(window.tabs.getTab('paged:empty')?.state).toMatchObject({
       message: 'Numen is not responding; retrying',
     })

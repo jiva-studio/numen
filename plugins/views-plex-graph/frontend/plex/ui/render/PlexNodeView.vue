@@ -63,7 +63,7 @@ const press = useNodePress(props, getMiddle, {
   activate: () => emit('activate'),
   show: (showing) => emit('show', showing),
   reach: (pointer) => emit('reach', pointer),
-  openMenu: (pos, trigger) => emit('menu', pos, trigger),
+  openMenu: (pos, trigger) => emit('open-menu', pos, trigger),
 })
 
 const { isGhost, canStop, isAnnounced } = press.role
@@ -113,7 +113,7 @@ watch(
     emit('settle', now)
   },
 )
-watch(hoverFocus.isOn, (now) => emit('attend', now))
+watch(hoverFocus.isOn, (now) => emit('set-attention', now))
 // At most one node is on: a leave that never came does not keep this one open.
 watch(
   () => props.attention?.node,
@@ -122,7 +122,7 @@ watch(
   },
 )
 onBeforeUnmount(() => {
-  emit('attend', false)
+  emit('set-attention', false)
   emit('settle', false)
 })
 

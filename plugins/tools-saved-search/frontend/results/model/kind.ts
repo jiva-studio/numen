@@ -34,7 +34,7 @@ export function createSavedSearchKind(
     kind: SAVED_SEARCH,
     component: deps.component,
     icon: createNamedIcon('search'),
-    identity: (path) => path,
+    getIdentity: (path) => path,
     open: (path) => {
       const tab = createSavedSearchTab(path, deps)
       tabs.set(tab.state, tab)

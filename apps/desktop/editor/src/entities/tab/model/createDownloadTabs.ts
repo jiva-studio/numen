@@ -80,7 +80,7 @@ export function createDownloadTabs(
       },
     },
     address: {
-      identity: (path) => path,
+      getIdentity: (path) => path,
       getOpenTab: (state) => ({ path: state.path }),
     },
   }

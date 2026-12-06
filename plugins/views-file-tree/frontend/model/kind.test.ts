@@ -46,7 +46,7 @@ describe('a files tab', () => {
 
     expect(kind.kind).toBe(FILES)
     expect(kind.getTitle?.(state)).toBe('Files')
-    expect(kind.identity).toBeUndefined()
+    expect(kind.getIdentity).toBeUndefined()
   })
 
   it('opens on the root of the vault, and reveals nothing where it is given nothing', () => {

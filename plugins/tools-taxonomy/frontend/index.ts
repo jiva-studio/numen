@@ -19,11 +19,11 @@ const PLEX_TAGS_VIEW = 'plex-tags'
 export const activate = (plugin: PluginContext, host: HostServices): void => {
   const api = createApi(SERVICE)
   const tagMap = createTagMap({ api: createTaxonomyApi(api), events: host.events })
-  plugin.register.slotView({ id: FILE_TAGS_VIEW, component: createFileTags(tagMap) })
-  plugin.register.slotView({ id: PLEX_TAGS_VIEW, component: createPlexTags(tagMap) })
+  plugin.register.addSlotView({ id: FILE_TAGS_VIEW, component: createFileTags(tagMap) })
+  plugin.register.addSlotView({ id: PLEX_TAGS_VIEW, component: createPlexTags(tagMap) })
   plugin.identity.subscriptions.push({ dispose: () => tagMap.stop() })
   const deleteTag = createDeleteTag({ api, setTags: tagMap.setTags, beginWrite: tagMap.beginWrite })
-  plugin.register.command({
+  plugin.register.addCommand({
     id: 'tags.delete',
     listItems: deleteTag.listItems,
     handler: deleteTag.handler,
@@ -37,7 +37,7 @@ export const activate = (plugin: PluginContext, host: HostServices): void => {
       setTags: tagMap.setTags,
       beginWrite: tagMap.beginWrite,
     })
-    plugin.register.command({
+    plugin.register.addCommand({
       id: 'tags.set',
       handler: async (note) => {
         await tagMap.waitForLoad()

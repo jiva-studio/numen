@@ -98,7 +98,7 @@ export function createTitleBarView(
 }
 
 export const activate = (plugin: PluginContext, host: HostServices): void => {
-  plugin.register.slotView({ id: TITLE_BAR_VIEW, component: createTitleBarView(plugin, host) })
+  plugin.register.addSlotView({ id: TITLE_BAR_VIEW, component: createTitleBarView(plugin, host) })
 }
 
 export default definePlugin({

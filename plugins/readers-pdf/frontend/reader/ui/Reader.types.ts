@@ -5,9 +5,9 @@ import type { Fit } from '../../types'
 export interface ReaderProps {
   pages?: readonly Page[]
   at?: number
-  picture?: (page: number) => string
-  highlights?: (page: number) => readonly Rect[]
-  otherHighlights?: (page: number) => readonly Rect[]
+  getPicture?: (page: number) => string
+  getHighlights?: (page: number) => readonly Rect[]
+  getOtherHighlights?: (page: number) => readonly Rect[]
   words?: ReaderWords
   undrawn?: string
   paint?: Paint

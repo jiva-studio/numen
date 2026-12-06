@@ -7,7 +7,7 @@ import { FloorPanel } from './floor'
 export { FloorPanel, useFloor } from './floor'
 
 export function activate(plugin: PluginContext): void {
-  plugin.register.settingsView({ id: 'floor', component: FloorPanel })
+  plugin.register.addSettingsView({ id: 'floor', component: FloorPanel })
 }
 
 export function deactivate(): void {

@@ -25,7 +25,7 @@ export const activate = (
     files,
     getMasks: () => parseMasks(context.settings.get<string>('templates') ?? ''),
   })
-  context.register.command({
+  context.register.addCommand({
     id: 'note.createFromTemplate',
     listItems: async () => {
       try {

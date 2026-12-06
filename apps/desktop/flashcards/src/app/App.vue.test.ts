@@ -82,10 +82,10 @@ const VAULTS: readonly VaultRow[] = [
 ]
 
 const activateCards = (
-  plugin: { register: { tabKind: (one: unknown) => void; view: (one: unknown) => void } },
+  plugin: { register: { addTabKind: (one: unknown) => void; addView: (one: unknown) => void } },
   host: { tabs: { close?: (id: string) => void } },
 ) => {
-  plugin.register.tabKind({
+  plugin.register.addTabKind({
     kind: 'review',
     component: defineComponent({
       props: { state: { type: Object, required: true } },
@@ -100,7 +100,7 @@ const activateCards = (
     open: (vault: string, id: string) => ({ vault, id }),
     onKeyPress: (_: unknown, event: KeyboardEvent) => event.key === 'Escape',
   })
-  plugin.register.view({
+  plugin.register.addView({
     capability: VAULT_SUMMARY,
     component: defineComponent({
       props: { context: { type: Object, required: true } },
@@ -239,7 +239,7 @@ describe('App', () => {
               activate: (
                 plugin: {
                   identity: { subscriptions: { dispose: () => void }[] }
-                  register: { tabKind: (one: unknown) => void }
+                  register: { addTabKind: (one: unknown) => void }
                 },
                 host: {
                   vault: {
@@ -253,7 +253,7 @@ describe('App', () => {
                     throw new Error('close failure')
                   },
                 })
-                plugin.register.tabKind({
+                plugin.register.addTabKind({
                   kind: 'review',
                   component: {},
                   placement: { pane: 'main', order: 0 },
@@ -651,7 +651,7 @@ const createBarPlugin = (
   },
   activate: (plugin: PluginContext, host: HostServices) => {
     onActivate?.(plugin, host)
-    plugin.register.slotView({
+    plugin.register.addSlotView({
       id: 'bar',
       component: defineComponent({
         setup: () => {

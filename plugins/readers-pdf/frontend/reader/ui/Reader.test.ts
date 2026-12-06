@@ -7,7 +7,7 @@ const PAGES = Array.from({ length: 8 }, () => ({ width: 612, height: 792 }))
 
 const reader = async (width: number, high: number) => {
   const wrapper = mount(Reader, {
-    props: { pages: PAGES, picture: (page: number) => `/p/${page}` },
+    props: { pages: PAGES, getPicture: (page: number) => `/p/${page}` },
     attachTo: document.body,
   })
   await room(wrapper, width, high)
@@ -170,7 +170,7 @@ describe('the page it says it relies on', () => {
     const target = mount(Reader, {
       props: {
         pages: PAGES,
-        picture: (page: number) => `/p/${page}`,
+        getPicture: (page: number) => `/p/${page}`,
         paint: (draw: () => void) => frame.push(draw),
       },
       attachTo: document.body,
@@ -264,7 +264,7 @@ describe('the pages requested', () => {
     const wrapper = mount(Reader, {
       props: {
         pages: Array.from({ length: 40 }, () => ({ width: 612, height: 792 })),
-        picture: (page: number) => `/p/${page}`,
+        getPicture: (page: number) => `/p/${page}`,
       },
       attachTo: document.body,
     })

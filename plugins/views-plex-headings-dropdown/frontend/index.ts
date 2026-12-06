@@ -90,7 +90,7 @@ export function activate(plugin: PluginContext, host: HostServices): void {
     hoverWait: HOVER_WAIT,
     leaveGrace: LEAVE_GRACE,
   }
-  plugin.register.slotView({ id: HEADINGS_VIEW, component: createHeadingsView(source) })
+  plugin.register.addSlotView({ id: HEADINGS_VIEW, component: createHeadingsView(source) })
 }
 
 export default definePlugin({

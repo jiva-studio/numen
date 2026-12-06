@@ -127,7 +127,7 @@ test('findPluginCommandMismatches reports a declared command with no handler', (
           },
         },
         frontend: {
-          'index.ts': "context.register.command({ id: 'sample.open', handler: () => undefined })\n",
+          'index.ts': "context.register.addCommand({ id: 'sample.open', handler: () => undefined })\n",
         },
       })
     },
@@ -172,8 +172,8 @@ test('findPluginCommandMismatches reports a frontend command registration missin
         },
         frontend: {
           'index.ts': [
-            "context.register.command({ id: 'sample.open', handler: () => undefined })",
-            "context.register.command({ id: 'sample.typo', handler: () => undefined })",
+            "context.register.addCommand({ id: 'sample.open', handler: () => undefined })",
+            "context.register.addCommand({ id: 'sample.typo', handler: () => undefined })",
           ].join('\n'),
         },
       })

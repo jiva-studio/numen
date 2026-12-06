@@ -82,7 +82,7 @@ describe('createPluginHost', () => {
     )
 
     // Register reader
-    const readerSub = ctx.plugin.register.reader({
+    const readerSub = ctx.plugin.register.addReader({
       id: 'custom-pdf',
       component: STUB_COMPONENT,
       title: 'Custom PDF',
@@ -94,7 +94,7 @@ describe('createPluginHost', () => {
     expect(host.registered.getRegisteredReaders()).toHaveLength(1)
 
     // Register tab kind
-    const tabSub = ctx.plugin.register.tabKind({
+    const tabSub = ctx.plugin.register.addTabKind({
       kind: 'my-tab',
       component: STUB_COMPONENT,
       title: 'My Tab',
@@ -104,7 +104,7 @@ describe('createPluginHost', () => {
 
     // Register command
     let executed = false
-    const cmdSub = ctx.plugin.register.command({
+    const cmdSub = ctx.plugin.register.addCommand({
       id: 'test.run',
       handler: async () => {
         executed = true
@@ -176,11 +176,11 @@ describe('createPluginHost', () => {
       createMockManifest('disposable.plugin', { readers: ['reader1'], commands: ['cmd1'] }),
     )
 
-    ctx.plugin.register.reader({
+    ctx.plugin.register.addReader({
       id: 'reader1',
       component: STUB_COMPONENT,
     })
-    ctx.plugin.register.command({
+    ctx.plugin.register.addCommand({
       id: 'cmd1',
       handler: vi.fn(() => Promise.resolve()),
     })
@@ -221,9 +221,9 @@ describe('createPluginHost', () => {
         tabKinds: ['void-editor'],
       }),
     )
-    ctxNoExt.plugin.register.reader({ id: 'r-noext', component: STUB_COMPONENT })
+    ctxNoExt.plugin.register.addReader({ id: 'r-noext', component: STUB_COMPONENT })
     expect(registerExtensionReader).not.toHaveBeenCalled()
-    const tabSubVoid = ctxNoExt.plugin.register.tabKind({
+    const tabSubVoid = ctxNoExt.plugin.register.addTabKind({
       kind: 'void-editor',
       component: STUB_COMPONENT,
     })
@@ -241,7 +241,7 @@ describe('createPluginHost', () => {
     })
     hostWithExt.lifecycle
       .createContext('ext.plugin', createMockManifest('ext.plugin', { readers: ['r-pdf'] }))
-      .plugin.register.reader({ id: 'r-pdf', component: STUB_COMPONENT })
+      .plugin.register.addReader({ id: 'r-pdf', component: STUB_COMPONENT })
     expect(extCallback).toBeDefined()
 
     // When getTabState returns undefined, selector assignment is skipped without error
@@ -512,7 +512,7 @@ describe('createPluginHost', () => {
           viewCapabilities: [CONVERSATION],
         }),
       )
-      .plugin.register.view({ capability: CONVERSATION, component: conversation })
+      .plugin.register.addView({ capability: CONVERSATION, component: conversation })
     const panel = document.createElement('section')
 
     const mounted = host.lifecycle
@@ -539,7 +539,7 @@ describe('createPluginHost', () => {
           viewCapabilities: [CONVERSATION],
         }),
       )
-      .plugin.register.view({ capability: CONVERSATION, component: conversation })
+      .plugin.register.addView({ capability: CONVERSATION, component: conversation })
     const panel = document.createElement('section')
     host.lifecycle
       .createContext(
@@ -608,7 +608,7 @@ describe('a view mounted by a plugin', () => {
       createMockManifest('md.numen.views.agent.chat', { viewCapabilities: [CONVERSATION] }),
     )
     const registerViews = () => {
-      notesPlugin.plugin.register.view({
+      notesPlugin.plugin.register.addView({
         capability: NOTE_EDITOR,
         component: defineComponent({
           props: {
@@ -618,7 +618,7 @@ describe('a view mounted by a plugin', () => {
           setup: (props) => () => h('div', props.state.body.value),
         }),
       })
-      chatPlugin.plugin.register.view({
+      chatPlugin.plugin.register.addView({
         capability: CONVERSATION,
         component: defineComponent({ setup: () => () => h('p', 'conversation') }),
       })

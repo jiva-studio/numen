@@ -15,14 +15,14 @@ export type { WikilinkOption, WikilinkOptions }
 export function activate(plugin: PluginContext, host: HostServices): void {
   const environment = createNoteEditorEnvironment(plugin.settings, host.editor)
 
-  plugin.register.tabKind({
+  plugin.register.addTabKind({
     kind: 'note',
     component: withEnvironment(MarkdownNoteEditor, environment),
     title: 'Note',
     icon: createNamedIcon('file-text'),
   })
 
-  plugin.register.view(createNoteEditorView(environment))
+  plugin.register.addView(createNoteEditorView(environment))
 }
 
 export function deactivate(): void {

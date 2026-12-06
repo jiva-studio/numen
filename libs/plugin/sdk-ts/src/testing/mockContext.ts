@@ -219,16 +219,16 @@ export function createMockPluginContext(initialValues?: MockPluginContextInit): 
   const editorListeners = new Set<(settings: EditorSettings) => void>()
 
   const register: PluginRegistrations = {
-    reader: (registration) => registerInList(readers, registration, subscriptions),
-    settingsView: (registration) => registerInList(settingsViews, registration, subscriptions),
-    slotView: (registration) => registerInList(slotViews, registration, subscriptions),
-    tabKind: <State extends object>(registration: TabKindRegistration<State>) =>
+    addReader: (registration) => registerInList(readers, registration, subscriptions),
+    addSettingsView: (registration) => registerInList(settingsViews, registration, subscriptions),
+    addSlotView: (registration) => registerInList(slotViews, registration, subscriptions),
+    addTabKind: <State extends object>(registration: TabKindRegistration<State>) =>
       registerInList(tabKinds, registration, subscriptions),
-    command: (registration) => registerInList(commands, registration, subscriptions),
+    addCommand: (registration) => registerInList(commands, registration, subscriptions),
     dropHandler: (registration) => registerInList(drops, registration, subscriptions),
-    editorExtension: (registration) =>
+    addEditorExtension: (registration) =>
       registerInList(editorExtensions, registration, subscriptions),
-    view: (registration) => registerInList(views, registration, subscriptions),
+    addView: (registration) => registerInList(views, registration, subscriptions),
   }
 
   const getSettingValue = <T extends JsonValue = JsonValue>(key: string): T | undefined =>

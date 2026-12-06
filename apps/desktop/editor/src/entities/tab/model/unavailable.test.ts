@@ -22,7 +22,7 @@ describe('createUnavailableKind', () => {
 
     expect(kind.kind).toBe('reader:viewer')
     expect(kind.address?.getOpenTab?.(state)).toEqual({ path: '/a.bin' })
-    expect(kind.address?.identity?.('/a.bin')).toBe('/a.bin')
+    expect(kind.address?.getIdentity?.('/a.bin')).toBe('/a.bin')
   })
 
   it('keeps the state the plugin saved for the tab', () => {

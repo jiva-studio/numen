@@ -66,7 +66,7 @@ const registerShare = (
   host: HostServices,
   clients: SharingClients,
 ): void => {
-  plugin.register.command({
+  plugin.register.addCommand({
     id: SHARE_COMMAND,
     handler: (note) => {
       const dialogs = host.ui.dialogs
@@ -95,7 +95,7 @@ const registerAccept = (
   host: HostServices,
   clients: SharingClients,
 ): void => {
-  plugin.register.command({
+  plugin.register.addCommand({
     id: ACCEPT_COMMAND,
     handler: () => {
       const dialogs = host.ui.dialogs
@@ -120,7 +120,7 @@ const registerSharing = (
   openIdentity: (() => void) | undefined,
 ): SharingClients => {
   const clients = createSharingClients()
-  plugin.register.settingsView({
+  plugin.register.addSettingsView({
     id: SHARES_VIEW,
     component: createSharesPage({
       given: clients.folderShares,
@@ -134,7 +134,7 @@ const registerSharing = (
 }
 
 const registerCloudVault = (plugin: PluginContext, host: HostServices): void => {
-  plugin.register.command({
+  plugin.register.addCommand({
     id: CLOUD_COMMAND,
     handler: () => {
       const dialog = host.ui.dialogs?.open({
@@ -182,7 +182,7 @@ const registerSync = (
       },
     })
   }
-  plugin.register.command({
+  plugin.register.addCommand({
     id: SYNC_COMMAND,
     handler: async () => {
       const vaultId = getCurrentVault(host)
@@ -207,11 +207,14 @@ const registerSync = (
 
 export const activate = (plugin: PluginContext, host: HostServices): void => {
   const state = createSyncState(vaultsClient, { timer: GLOBAL_TIMER })
-  plugin.register.slotView({ id: SYNC_VIEW, component: createSyncView(state) })
+  plugin.register.addSlotView({ id: SYNC_VIEW, component: createSyncView(state) })
   const openIdentity = createSettingsOpener(host, { page: SETTINGS_IDENTITY_PAGE })
-  plugin.register.settingsView({ id: VAULTS_VIEW, component: createVaultsView(host, openIdentity) })
+  plugin.register.addSettingsView({
+    id: VAULTS_VIEW,
+    component: createVaultsView(host, openIdentity),
+  })
   const sharing = __NUMEN_SHARING__ ? registerSharing(plugin, host, openIdentity) : undefined
-  plugin.register.settingsView({
+  plugin.register.addSettingsView({
     id: SUBSCRIPTION_VIEW,
     component: createSubscriptionView(
       plugin,

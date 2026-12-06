@@ -464,8 +464,8 @@ describe('the task completion of the todos plugin', () => {
 
   it('refuses to activate in a host without editor extensions', () => {
     const context = createMockPluginContext({ pluginId: 'md.numen.todos' })
-    const register = context.register as { editorExtension?: unknown }
-    register.editorExtension = undefined
+    const register = context.register as { addEditorExtension?: unknown }
+    register.addEditorExtension = undefined
     const workspace = { window: { getToday: () => TODAY } } as unknown as WorkspaceHost
 
     expect(() =>

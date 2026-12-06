@@ -83,12 +83,12 @@ describe('createPluginLoader', () => {
               openExternal: vi.fn(async () => ({ ok: true as const, value: null })),
             },
             register: {
-              slotView: vi.fn(noop),
-              reader: vi.fn(noop),
-              tabKind: vi.fn(noop),
-              command: vi.fn(noop),
-              view: vi.fn(noop),
-              settingsView: vi.fn(noop),
+              addSlotView: vi.fn(noop),
+              addReader: vi.fn(noop),
+              addTabKind: vi.fn(noop),
+              addCommand: vi.fn(noop),
+              addView: vi.fn(noop),
+              addSettingsView: vi.fn(noop),
             },
             settings: {
               get: vi.fn((key: string) =>

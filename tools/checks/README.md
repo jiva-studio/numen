@@ -16,7 +16,7 @@ tools/checks/
                         per check with rule.go, check_test.go
   structure/ts/<name>/  check.mjs (the verifiers), check.test.mjs (planted violations)
   style/comments/       comments the name and type already state (Go command and TypeScript reader)
-  style/names/          narrative identifiers, function names that start with no verb, test names, comments, documents and strings (known violations in `baseline.txt`)
+  style/names/          narrative identifiers, function names that start with no verb, test names, comments, documents and strings
   docs/paths-exist/     backticked paths in the architecture documents name files that exist
   docs/legal-pages/     a numen.md address in the legal list of a plugin manifest has a page built from legal/
 ```

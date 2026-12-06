@@ -49,7 +49,7 @@ describe('the saved search tab kind', () => {
   it('opens one tab per note path', () => {
     const { kind } = setup()
 
-    expect(kind.identity?.(NOTE_PATH)).toBe(NOTE_PATH)
+    expect(kind.getIdentity?.(NOTE_PATH)).toBe(NOTE_PATH)
   })
 
   it('keeps no state for a restart', () => {

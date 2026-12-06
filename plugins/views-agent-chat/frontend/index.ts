@@ -26,7 +26,7 @@ export { WORDS } from './words'
 const AGENTS_SETTING = 'connections'
 
 export function activate(plugin: PluginContext, host: HostServices): void {
-  plugin.register.view({ capability: CONVERSATION_VIEW, component: ConversationView })
+  plugin.register.addView({ capability: CONVERSATION_VIEW, component: ConversationView })
   const { workspace } = host.ui
   if (!workspace) return
   const { connections } = host.work
@@ -64,16 +64,16 @@ export function activate(plugin: PluginContext, host: HostServices): void {
     },
     AgentTab,
   )
-  plugin.register.tabKind(agentKind.kind)
+  plugin.register.addTabKind(agentKind.kind)
 
-  plugin.register.command({
+  plugin.register.addCommand({
     id: 'chat.open',
     handler: async (note) => {
       await host.tabs.open?.(AGENT, note.path)
     },
   })
   /** A question about a note, written into the conversation the user was last in. */
-  plugin.register.command({
+  plugin.register.addCommand({
     id: 'note.ask',
     handler: async (note) => {
       const id = await host.tabs.navigate?.(AGENT, note.path)

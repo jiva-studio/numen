@@ -60,7 +60,7 @@ export function createDeckKind({
       return createDeckTabState(id)
     },
     // A deck already open under the path is the tab of that path, wherever the file has since moved.
-    identity: (path) => {
+    getIdentity: (path) => {
       const open = store.getOpenIds().find((id) => store.getPath(id) === path)
       return open === undefined ? path : open.slice(DECK.length + 1)
     },

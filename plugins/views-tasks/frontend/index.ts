@@ -36,7 +36,7 @@ export function createTasksView(host: BackgroundTaskHost | undefined) {
 }
 
 export const activate = (plugin: PluginContext, host: HostServices): void => {
-  plugin.register.slotView({
+  plugin.register.addSlotView({
     id: TASKS_VIEW,
     component: createTasksView(host.work.backgroundTasks),
   })

@@ -37,7 +37,7 @@ describe('a start cancelled at 30 s', () => {
     vi.useFakeTimers()
     const { host, loader } = createWindow(async (context) => {
       await new Promise((resolve) => setTimeout(resolve, 30_000 + 1_000))
-      context.register.slotView({ id: 'bar', component: {} })
+      context.register.addSlotView({ id: 'bar', component: {} })
     })
     const bar = host.slotViews.getSlotView('titleBar')
 
@@ -58,7 +58,7 @@ describe('a start cancelled at 30 s', () => {
       if (starts === 1) {
         await new Promise((resolve) => setTimeout(resolve, 30_000 + 2_000))
       }
-      context.register.slotView({ id: 'bar', component: {} })
+      context.register.addSlotView({ id: 'bar', component: {} })
     })
     const bar = host.slotViews.getSlotView('titleBar')
     const started = loader.start()
@@ -100,9 +100,9 @@ describe('a start cancelled at 30 s that ends while a newer start runs', () => {
           await new Promise((resolve) => setTimeout(resolve, 30_000 + 1_000))
           return
         }
-        context.register.command({ id: 'ledger.open', handler: () => undefined })
+        context.register.addCommand({ id: 'ledger.open', handler: () => undefined })
         await new Promise((resolve) => setTimeout(resolve, 5_000))
-        context.register.command({ id: 'ledger.close', handler: () => undefined })
+        context.register.addCommand({ id: 'ledger.close', handler: () => undefined })
       },
     }))
     await loader.start()

@@ -105,7 +105,7 @@ describe('command handlers', () => {
     )
     host.keybindings.registerKeybindings('cmd.plugin', [{ key: 'ctrl+shift+x', command: 'run' }])
     const fault = new Error('boom')
-    host.lifecycle.createContext('cmd.plugin', READ_WRITE).plugin.register.command({
+    host.lifecycle.createContext('cmd.plugin', READ_WRITE).plugin.register.addCommand({
       id: 'run',
       handler: async () => {
         throw fault
@@ -131,7 +131,7 @@ describe('command handlers', () => {
       }),
     )
     const fault = new Error('sync boom')
-    host.lifecycle.createContext('cmd.plugin', READ_WRITE).plugin.register.command({
+    host.lifecycle.createContext('cmd.plugin', READ_WRITE).plugin.register.addCommand({
       id: 'run',
       handler: () => {
         throw fault
@@ -178,7 +178,7 @@ describe('a command over a note', () => {
     const handler = vi.fn()
     host.lifecycle
       .createContext('cmd.plugin', READ_WRITE)
-      .plugin.register.command({ id: 'summary', handler })
+      .plugin.register.addCommand({ id: 'summary', handler })
 
     await host.commands.executeCommand('cmd.plugin:summary', NOTE)
 
@@ -207,7 +207,7 @@ describe('a command over a note', () => {
     const handler = vi.fn()
     host.lifecycle
       .createContext('cmd.plugin', READ_WRITE)
-      .plugin.register.command({ id: 'summary', handler })
+      .plugin.register.addCommand({ id: 'summary', handler })
     const event = new KeyboardEvent('keydown', { key: 'y', ctrlKey: true, shiftKey: true })
 
     const NO_NOTE = { path: '', title: '', isFolder: false, others: [], tab: '' }
@@ -240,7 +240,7 @@ describe('a tab kind component', () => {
         return () => h('div')
       },
     })
-    ctx.plugin.register.tabKind({ kind: 'tree-kind', component: View, title: 'Tree' })
+    ctx.plugin.register.addTabKind({ kind: 'tree-kind', component: View, title: 'Tree' })
 
     mount(kind!.pane as never, { props: { state: {} }, attachTo: document.body } as never)
     await Promise.resolve()
@@ -321,14 +321,14 @@ describe('a tab kind component', () => {
         return () => h('div')
       },
     })
-    ctx.plugin.register.reader({ id: 'pdf', component: ReaderView })
+    ctx.plugin.register.addReader({ id: 'pdf', component: ReaderView })
     mount(readerKind!.pane as never, { props: { state: {} }, attachTo: document.body } as never)
     await Promise.resolve()
     await Promise.resolve()
     expect(received[0]).toBe(ctx.plugin)
 
     // The palette lists what the manifest declares
-    ctx.plugin.register.command({ id: 'rich', handler: vi.fn() })
+    ctx.plugin.register.addCommand({ id: 'rich', handler: vi.fn() })
     expect(host.commands.getPaletteCommands()).toStrictEqual([
       {
         id: 'reader.plugin:rich',
@@ -380,7 +380,7 @@ describe('a tab kind component', () => {
     })
     expect(bareCtx.host.tabs.navigate?.('note', 'a.md')).toBeUndefined()
     expect(() => bareCtx.host.tabs.close?.('tab-1')).not.toThrow()
-    bareCtx.plugin.register.command({
+    bareCtx.plugin.register.addCommand({
       id: 'fail-quietly',
       handler: () => {
         throw new Error('no reporter')

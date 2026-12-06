@@ -31,7 +31,7 @@ const PART_OF_HOOK: Readonly<Record<keyof Hooks, 'display' | 'events' | 'address
   onKeyPress: 'events',
   isAsking: 'events',
   getState: 'address',
-  identity: 'address',
+  getIdentity: 'address',
   navigate: 'address',
   getTarget: 'address',
   getOpenTab: 'address',
@@ -167,7 +167,7 @@ describe('a tab of a kind', () => {
 
   it('is the tab already open, for a kind whose identity is what it opens on', async () => {
     const thing = kind({
-      identity: (targetPath: string) => targetPath,
+      getIdentity: (targetPath: string) => targetPath,
       getOpenTab: (state: { targetPath: string }) => ({ path: state.targetPath }),
       navigate: (state: { targetPath: string }, path: string) => {
         state.targetPath = path
@@ -175,12 +175,12 @@ describe('a tab of a kind', () => {
     })
     const other = kind({
       kind: 'other',
-      identity: (targetPath: string) => targetPath,
+      getIdentity: (targetPath: string) => targetPath,
       getOpenTab: (state: { targetPath: string }) => ({ path: state.targetPath }),
     })
     const singleton = kind({
       kind: 'singleton',
-      identity: () => 'only',
+      getIdentity: () => 'only',
       getOpenTab: (state: { targetPath: string }) => ({ path: state.targetPath }),
     })
     const window = notifiedCalls([thing.declared, other.declared, singleton.declared])
@@ -208,8 +208,8 @@ describe('a tab of a kind', () => {
   })
 
   it('is a tab of its own where another kind names one after the same thing', async () => {
-    const thing = kind({ identity: (targetPath: string) => targetPath })
-    const other = kind({ kind: 'other', identity: (targetPath: string) => targetPath })
+    const thing = kind({ getIdentity: (targetPath: string) => targetPath })
+    const other = kind({ kind: 'other', getIdentity: (targetPath: string) => targetPath })
     const window = notifiedCalls([thing.declared, other.declared])
 
     const one = await window.tabs.openTabOfKind('thing', 'Note.md')

@@ -304,7 +304,7 @@ function createPluginContext(scope: PartsScope, host: PluginContextHost): Plugin
       hasPermission: (p: string) => manifest?.permissions?.includes(p) ?? false,
     },
     register: guardService(
-      createRegistrations(pluginId, host, { target, add, slotView }),
+      createRegistrations(pluginId, host, { target, add, addSlotView: slotView }),
       rules.register,
       { check },
     ),

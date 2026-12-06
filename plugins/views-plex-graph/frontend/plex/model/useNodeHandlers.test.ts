@@ -25,7 +25,7 @@ describe('the listeners of a note', () => {
     const getListeners = useNodeHandlers(reports)
 
     getListeners('a').activate()
-    getListeners('b').attend(true)
+    getListeners('b').setAttention(true)
 
     expect(reports.activate).toHaveBeenCalledWith('a')
     expect(reports.setAttention).toHaveBeenCalledWith('b', true)
