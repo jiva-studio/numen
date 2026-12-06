@@ -337,3 +337,12 @@ func TestAnIntegerWavWiderThanThirtyTwoBitsIsRefused(t *testing.T) {
 		}
 	}
 }
+
+func TestSignExtend16KeepsTheBitsOfTheSample(t *testing.T) {
+	cases := map[uint16]int{0: 0, 1: 1, 0x7fff: 32767, 0x8000: -32768, 0xffff: -1, 0xfffe: -2}
+	for bits, want := range cases {
+		if got := signExtend16(bits); got != want {
+			t.Errorf("signExtend16(%#x) = %d, want %d", bits, got, want)
+		}
+	}
+}
