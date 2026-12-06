@@ -147,6 +147,9 @@ jobs:
     name: Plugin quality
     needs: coverage
     environment: production
+    concurrency:
+      group: plugin-quality-publish
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

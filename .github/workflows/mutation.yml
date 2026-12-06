@@ -281,6 +281,9 @@ jobs:
     needs: [shards, mutate]
     if: always() && needs.shards.result == 'success'
     environment: production
+    concurrency:
+      group: plugin-quality-publish
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
