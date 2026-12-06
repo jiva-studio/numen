@@ -301,6 +301,47 @@ describe('Layer 2 LLM utilities and veto power', () => {
     assert.equal(computeMaxTurns({ mode: 'diff', filesTotal: 9, changedFiles: 1, cap: 50 }), 20)
   })
 
+  it('lets the agent pass a plugin whose static findings are only warnings', () => {
+    const merged = mergeAuditResults(
+      {
+        findings: [
+          {
+            severity: 'warning',
+            layer: 'static',
+            rule: 'go-exec',
+            file: 'backend/cli.go',
+            line: 57,
+            message: 'Executes external process via exec.CommandContext.',
+          },
+        ],
+      },
+      { status: 'pass', summary: 'A wrapper of its CLI.', findings: [] },
+    )
+    assert.equal(merged.status, 'pass')
+    assert.equal(merged.findings.length, 1)
+  })
+
+  it('keeps the warning the agent reports', () => {
+    const merged = mergeAuditResults(
+      { findings: [] },
+      {
+        status: 'pass',
+        summary: 'One risk.',
+        findings: [
+          {
+            severity: 'warning',
+            layer: 'llm',
+            rule: 'broad-access',
+            file: 'src/a.ts',
+            line: 3,
+            message: 'Reads every note of the vault.',
+          },
+        ],
+      },
+    )
+    assert.equal(merged.status, 'warn')
+  })
+
   it('fails the audit when the LLM reports a critical finding but answers pass', () => {
     const merged = mergeAuditResults(
       { findings: [] },

@@ -124,7 +124,7 @@ describe('plugin audit run', () => {
       assert.deepEqual(history.records.slice(1), published)
       const [record] = history.records
       assert.equal(record.version, '2.0.0')
-      assert.equal(record.status, 'warn')
+      assert.equal(record.status, 'pass')
       assert.ok(record.findings.some((f) => f.rule === 'behavioral-shift'))
       assert.equal(record.model, 'claude-sonnet-5-5')
       assert.deepEqual(record.permissions, ['vault:read'])
