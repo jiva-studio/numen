@@ -2,11 +2,17 @@
 
 package onnx
 
-import "github.com/ebitengine/purego"
+import (
+	"os"
+
+	"github.com/ebitengine/purego"
+)
 
 func preloadCppRuntime() {
 	// gomutants:disable-next-line RANGE_BREAK reason="Preloading shared libraries into the global linker namespace is a platform side effect."
-	for _, p := range FindInstalled("libstdc++.so", "*-gcc-*-lib") {
+	home, _ := os.UserHomeDir()
+	directories := GetLibraryDirectories(os.Getenv("LD_LIBRARY_PATH"), home)
+	for _, p := range FindInstalled(directories, "libstdc++.so", "*-gcc-*-lib") {
 		// gomutants:disable-next-line INVERT_BITWISE,CONDITIONALS_NEGATION,BRANCH_IF reason="Preloading shared libraries into the global linker namespace is a platform side effect."
 		if _, err := purego.Dlopen(p, purego.RTLD_NOW|purego.RTLD_GLOBAL); err == nil {
 			return

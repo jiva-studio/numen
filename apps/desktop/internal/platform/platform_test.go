@@ -189,3 +189,24 @@ func TestCredentialsFilePassphraseChoiceIsAppliedToTheKeyStore(t *testing.T) {
 		t.Fatalf("SetKey after the passphrase choice: %v", err)
 	}
 }
+
+func TestThePackageCacheFolderIsSharedInTheUserCacheFolder(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("LocalAppData", t.TempDir())
+
+	dir, err := getPackageCacheDir()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if filepath.Base(dir) != "packages" || filepath.Base(filepath.Dir(dir)) != "numen" {
+		t.Errorf("package cache folder = %s, want .../numen/packages", dir)
+	}
+
+	t.Setenv("XDG_CACHE_HOME", "")
+	t.Setenv("HOME", "")
+	t.Setenv("LocalAppData", "")
+	if _, err := getPackageCacheDir(); err == nil || errors.Unwrap(err) == nil {
+		t.Errorf("expected wrapped error when no user cache dir environment is set, got %v", err)
+	}
+}

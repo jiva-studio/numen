@@ -21,7 +21,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/catalog"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/indexsource"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/localsource"
-	"github.com/jiva-studio/numen/libs/plugin/catalog/packagecache"
 )
 
 // The windows a plugin names as the places it works in.
@@ -117,10 +116,19 @@ func getCatalogConfig(target string, pluginDirs []string, isEnabled localsource.
 	if configDir, err := os.UserConfigDir(); err == nil {
 		config.InstallDir = filepath.Join(configDir, "numen", "plugins")
 	}
-	if cacheDir, err := packagecache.DefaultDir(); err == nil {
+	if cacheDir, err := getPackageCacheDir(); err == nil {
 		config.CacheDir = cacheDir
 	}
 	return config
+}
+
+// getPackageCacheDir is the folder every application shares: numen/packages in the user cache folder.
+func getPackageCacheDir() (string, error) {
+	base, err := os.UserCacheDir()
+	if err != nil {
+		return "", fmt.Errorf("find the user cache folder: %w", err)
+	}
+	return filepath.Join(base, appFolder, "packages"), nil
 }
 
 func getIndexSource(pluginDirs []string) *indexsource.Source {

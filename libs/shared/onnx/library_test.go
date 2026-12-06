@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -48,8 +49,6 @@ func TestGetLibraryNameIsThisPlatformsName(t *testing.T) {
 func TestFindInstalledFindsTheFilesOnTheLoaderPath(t *testing.T) {
 	dir := t.TempDir()
 	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("LD_LIBRARY_PATH", dir)
 	lib := filepath.Join(dir, "libnumenfixture.so.1")
 	if err := os.WriteFile(lib, nil, 0o644); err != nil {
 		t.Fatal(err)
@@ -65,7 +64,7 @@ func TestFindInstalledFindsTheFilesOnTheLoaderPath(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(dir, "libnumenfixture.so.d"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	got := FindInstalled("libnumenfixture.so", "numenfixture-*")
+	got := FindInstalled(GetLibraryDirectories(dir, home), "libnumenfixture.so", "numenfixture-*")
 	if !slices.Equal(got, []string{lib, nixLib}) {
 		t.Errorf("FindInstalled() = %v, want [%s %s]", got, lib, nixLib)
 	}
@@ -87,5 +86,19 @@ func TestSortNewestFirstInsertsTheHighestVersionFirst(t *testing.T) {
 	}
 	if !slices.Equal(paths, want) {
 		t.Errorf("sortNewestFirst() = %v, want %v", paths, want)
+	}
+}
+
+func TestTheLibraryDirectoriesAreTheLoaderPathThenTheNixProfileThenTheSystem(t *testing.T) {
+	path := strings.Join([]string{"/first", "/second"}, string(filepath.ListSeparator))
+	got := GetLibraryDirectories(path, "/home/user")
+	nixProfile := filepath.Join("/home/user", ".nix-profile", "lib")
+	if len(got) < 4 || got[0] != "/first" || got[1] != "/second" || got[2] != nixProfile || got[len(got)-1] != "/lib" {
+		t.Errorf("GetLibraryDirectories() = %v", got)
+	}
+	for _, dir := range GetLibraryDirectories("", "") {
+		if strings.Contains(dir, ".nix-profile") {
+			t.Errorf("a machine with no home lists %s", dir)
+		}
 	}
 }
