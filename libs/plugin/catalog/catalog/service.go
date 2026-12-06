@@ -70,7 +70,7 @@ func (s *Service) List(ctx context.Context) (EntryList, error) {
 	merged := mergeEntries(lists)
 	state := s.readSecurity(ctx)
 	for i := range merged {
-		merged[i].Incompatibility = checkEntry(merged[i], s.env)
+		merged[i].Incompatibility = s.checkEntry(merged[i])
 		merged[i] = state.ApplyTo(merged[i])
 	}
 	listing := EntryList{Entries: merged, Revocations: state.Revocations, Errors: failures}
@@ -92,8 +92,8 @@ func joinSourceErrors(failures []*SourceError) error {
 	return errors.Join(errs...)
 }
 
-func checkEntry(entry Entry, env manifest.Environment) *manifest.IncompatibleError {
-	if incompatible, ok := errors.AsType[*manifest.IncompatibleError](entry.Requirements.Check(env)); ok {
+func (s *Service) checkEntry(entry Entry) *manifest.IncompatibleError {
+	if incompatible, ok := errors.AsType[*manifest.IncompatibleError](entry.Requirements.Check(s.env)); ok {
 		return incompatible
 	}
 	return nil

@@ -89,7 +89,7 @@ func (l *failureLog) get() []error {
 
 func newReader(url, cachePath string, now *clock, onChange func(), failures *failureLog) *publicregistry.Reader {
 	return publicregistry.New(publicregistry.Config{
-		URL: url, CachePath: cachePath, TTL: time.Hour, RetryAfter: time.Minute, Timeout: 5 * time.Second,
+		URL: url, CachePath: cachePath, TTL: time.Hour, RetryAfter: time.Minute, Client: &http.Client{Timeout: 5 * time.Second},
 		Now: now.now, OnRevocationsChange: onChange, OnFailure: failures.add,
 	})
 }

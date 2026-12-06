@@ -17,7 +17,9 @@ interface RevocationMessage {
   readonly reason: string
 }
 
-const getProvenance = (entry: CatalogEntryMessage): CatalogEntry['provenance'] =>
+const getProvenance = (
+  entry: CatalogEntryMessage,
+): NonNullable<CatalogEntry['provenance']> | null =>
   entry.provenance?.commitUrl
     ? {
         commit: entry.provenance.commit,

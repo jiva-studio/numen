@@ -39,7 +39,7 @@ var ErrStatus = errors.New("the registry did not answer 200")
 var ErrMalformed = errors.New("the registry document is malformed")
 
 // Config is where the registry is read from and kept. A copy younger than TTL is not read again,
-// a failed read is not repeated within RetryAfter, and one request takes at most Timeout. Now is
+// a failed read is not repeated within RetryAfter, and Client sends the requests and bounds their time. Now is
 // the clock the age is taken from. OnRevocationsChange, when set, is called after a read that
 // changed the revoked versions. OnFailure, when set, is given the error of each request of the
 // registry that failed and of each copy that could not be written.
@@ -48,7 +48,7 @@ type Config struct {
 	CachePath           string
 	TTL                 time.Duration
 	RetryAfter          time.Duration
-	Timeout             time.Duration
+	Client              *http.Client
 	Now                 func() time.Time
 	OnRevocationsChange func()
 	OnFailure           func(error)
@@ -57,7 +57,6 @@ type Config struct {
 // Reader reads the registry and keeps the last copy it read in memory and in the cache file.
 type Reader struct {
 	config Config
-	client *http.Client
 	load   sync.Once
 	fetch  sync.Mutex
 
@@ -70,7 +69,7 @@ type Reader struct {
 
 // New returns the reader of the config. Nothing is read before the first call.
 func New(config Config) *Reader {
-	return &Reader{config: config, client: &http.Client{Timeout: config.Timeout}}
+	return &Reader{config: config}
 }
 
 // ReadSecurity returns the copy of the registry while it is younger than the TTL, else the
@@ -155,7 +154,7 @@ func (r *Reader) requestDocument(ctx context.Context) (state catalog.SecuritySta
 		return catalog.SecurityState{}, fmt.Errorf("create the registry request: %w", err)
 	}
 	req.Header.Set("Accept", "application/json")
-	resp, err := r.client.Do(req)
+	resp, err := r.config.Client.Do(req)
 	if err != nil {
 		return catalog.SecurityState{}, fmt.Errorf("request the registry: %w", err)
 	}

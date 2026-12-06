@@ -2,6 +2,7 @@ package platform
 
 import (
 	"context"
+	"net/http"
 	"os"
 	"path/filepath"
 	"time"
@@ -21,14 +22,14 @@ const (
 	registryTimeout    = 10 * time.Second
 )
 
-func openPluginRegistry(management *container.PluginManagement) *publicregistry.Reader {
+func openPluginRegistry(management *container.PluginManagement, now func() time.Time) *publicregistry.Reader {
 	reader := publicregistry.New(publicregistry.Config{
 		URL:        getRegistryURL(os.Getenv),
 		CachePath:  getRegistryCachePath(),
 		TTL:        registryTTL,
 		RetryAfter: registryRetryAfter,
-		Timeout:    registryTimeout,
-		Now:        time.Now,
+		Client:     &http.Client{Timeout: registryTimeout},
+		Now:        now,
 		OnRevocationsChange: func() {
 			reportPluginFailure("stop revoked plugins", container.StopRevokedPlugins(context.Background(), management))
 		},
