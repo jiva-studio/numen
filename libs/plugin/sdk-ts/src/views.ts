@@ -1,5 +1,6 @@
 import type { Component } from 'vue'
-import type { Disposable, NoteTabState } from './types'
+import type { NoteTabState } from './noteTab'
+import type { Disposable } from './types'
 
 // ViewRegistration declares a view another plugin mounts by its capability, without knowing which
 // plugin draws it. The manifest lists the capability under `contributes.viewCapabilities`, only one
@@ -51,4 +52,18 @@ export interface NoteEditorContext {
 export interface NoteEditorViewProps {
   readonly context: NoteEditorContext
   readonly state: NoteTabState
+}
+
+// SettingsViewRegistration registers a component the plugin's settings page mounts. The manifest
+// declares, under `settingsViews` with the same id, its title.
+export interface SettingsViewRegistration {
+  readonly id: string
+  readonly component: Component
+}
+
+// SlotViewRegistration registers a component a slot draws. The manifest places it, as an entry
+// `{ "slot", "view" }` of `contributes.slots` with the same id, in the slots it is drawn in.
+export interface SlotViewRegistration {
+  readonly id: string
+  readonly component: Component
 }
