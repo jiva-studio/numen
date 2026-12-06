@@ -10,6 +10,7 @@ libs/plugin/sdk-ts/src/context.ts	slotView
 libs/plugin/sdk-ts/src/context.ts	tabKind
 libs/plugin/sdk-ts/src/context.ts	view
 libs/plugin/sdk-ts/src/noteTab.ts	headings
+libs/plugin/sdk-ts/src/tabKind.ts	identity
 libs/ui/components/.storybook/browser.ts	pointer
 plugins/notes/frontend/editor/lib/extensions/follow.ts	mousedown
 plugins/readers-pdf/frontend/reader/ui/Reader.types.ts	highlights
