@@ -26,3 +26,9 @@ func IsEscape(name string) bool {
 func IsDotElement(name string) bool {
 	return name == "." || name == ".."
 }
+
+// IsBaseName reports whether name is its own last element in the paths of the operating system: it holds no
+// separator and no volume name.
+func IsBaseName(name string) bool {
+	return name == filepath.Base(name)
+}

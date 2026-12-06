@@ -119,3 +119,11 @@ func TestIsDotElement(t *testing.T) {
 		})
 	}
 }
+
+func TestIsBaseName(t *testing.T) {
+	for name, want := range map[string]bool{"a.md": true, "dark": true, "a" + string(filepath.Separator) + "b": false, "": false} {
+		if got := pathscope.IsBaseName(name); got != want {
+			t.Errorf("IsBaseName(%q) = %v, want %v", name, got, want)
+		}
+	}
+}

@@ -142,7 +142,8 @@ func newValidDeps() Dependencies {
 		Environment: stubEnv{vars: []string{"PATH=/usr/bin", "CLAUDECODE=1"}},
 		Tools:       &stubTools{},
 		Arguments:   toolarguments.Codec{}, ToolServer: &stubToolServer{served: &stubServed{url: "http://127.0.0.1:9999", token: "tok"}},
-		Runs: runs.New(&stubTempDirs{dir: "/tmp/run-dir"}),
+		Runs:     runs.New(&stubTempDirs{dir: "/tmp/run-dir"}),
+		Sessions: &memorySessions{byKey: map[string]string{}},
 	}
 }
 
@@ -320,7 +321,7 @@ func TestRunnerNewDependenciesAndDetectConnections(t *testing.T) {
 	if listLimit != 10*time.Second {
 		t.Fatalf("listLimit = %v, want 10s", listLimit)
 	}
-	for i := range 9 {
+	for i := range 10 {
 		deps := newValidDeps()
 		switch i {
 		case 0:
@@ -341,6 +342,8 @@ func TestRunnerNewDependenciesAndDetectConnections(t *testing.T) {
 			deps.Runs = nil
 		case 8:
 			deps.Arguments = nil
+		case 9:
+			deps.Sessions = nil
 		}
 		if _, err := New(deps); err == nil {
 			t.Errorf("case %d: expected error for missing dependency", i)
@@ -464,3 +467,9 @@ func TestRunnerRunTaskAndEndTurn(t *testing.T) {
 		}
 	})
 }
+
+type memorySessions struct{ byKey map[string]string }
+
+func (m *memorySessions) Get(key string) string { return m.byKey[key] }
+
+func (m *memorySessions) Set(key, session string) { m.byKey[key] = session }

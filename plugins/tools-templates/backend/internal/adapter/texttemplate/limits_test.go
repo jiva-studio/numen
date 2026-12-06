@@ -1,4 +1,4 @@
-package engine_test
+package texttemplate_test
 
 import (
 	"context"
@@ -8,10 +8,11 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/plugins/tools-templates/backend/domain/engine"
+	"github.com/jiva-studio/numen/plugins/tools-templates/backend/internal/adapter/texttemplate"
 )
 
 func renderIn(ctx context.Context, text string) (engine.Result, error) {
-	return engine.New(nil).Render(ctx, "T.md", text, getData())
+	return texttemplate.New(nil).Render(ctx, "T.md", text, getData())
 }
 
 func TestStopATemplateThatWritesTooMuch(t *testing.T) {
