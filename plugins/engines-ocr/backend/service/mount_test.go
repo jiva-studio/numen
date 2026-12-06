@@ -12,7 +12,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/settings"
-	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/engine"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/pendingjson"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/progressjson"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/ports"
@@ -71,7 +70,7 @@ func TestAppHandleEventAndMount(t *testing.T) {
 func TestMountErrorAndLifecycle(t *testing.T) {
 	srv := server.New()
 	holder := engines.NewHolder(settings.NewDefaultConfig(), func(context.Context, settings.Config) (engines.Recognizer, error) {
-		return engine.MockRecognizer{}, nil
+		return fixedRecognizer{}, nil
 	}, noopCloseReporter{})
 
 	if _, err := mount(srv, recognition.Host{}, nil, holder); err == nil {
@@ -125,7 +124,7 @@ func TestLaunchRunsStartStatesAndError(t *testing.T) {
 		Queue:     hosttest.NewQueue(),
 		Documents: stubServiceDocs{},
 	}, func(context.Context) (ports.Recognizer, error) {
-		return engine.MockRecognizer{}, nil
+		return fixedRecognizer{}, nil
 	})
 	if err != nil {
 		t.Fatal(err)
