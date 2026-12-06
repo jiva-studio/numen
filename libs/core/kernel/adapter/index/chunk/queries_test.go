@@ -63,7 +63,7 @@ func seedBytes(seed byte) []byte {
 	q := vector.QuantizeBytes(vector.Normalize(seedVector(seed)))
 	out := make([]byte, len(q))
 	for i, x := range q {
-		out[i] = checkedint.ByteBits(x)
+		out[i] = checkedint.ReinterpretByte(x)
 	}
 	return out
 }

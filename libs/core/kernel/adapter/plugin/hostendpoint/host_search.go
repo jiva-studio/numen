@@ -195,8 +195,8 @@ func (e *searchEndpoint) SampleSimilarities(
 		rows[i] = &v1.SimilarityRow{Values: one}
 	}
 	return connect.NewResponse(&v1.SampleSimilaritiesResponse{
-		ChunkCount:  checkedint.Int32(sample.ChunkCount),
-		SourceCount: checkedint.Int32(sample.SourceCount),
+		ChunkCount:  checkedint.ClampInt32(sample.ChunkCount),
+		SourceCount: checkedint.ClampInt32(sample.SourceCount),
 		Rows:        rows,
 	}), nil
 }
@@ -296,7 +296,7 @@ func writeSearchResults(found []domain.SearchResult) ([]*v1.SearchResult, error)
 		}
 		results[i] = &v1.SearchResult{
 			Path: one.Path, Text: one.Text, PlaceLabel: one.PlaceLabel,
-			ByteRange: &v1.Range{Start: checkedint.Int32(one.Start), End: checkedint.Int32(end)},
+			ByteRange: &v1.Range{Start: checkedint.ClampInt32(one.Start), End: checkedint.ClampInt32(end)},
 			MatchLine: int32(one.MatchLine),
 			Selector:  string(one.Selector),
 		}

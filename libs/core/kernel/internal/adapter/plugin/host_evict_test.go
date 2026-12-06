@@ -367,7 +367,7 @@ func TestEnsureActive_PreservesPluginInUseDuringConcurrentEviction(t *testing.T)
 			case <-stop:
 				return
 			default:
-				evictions.Add(checkedint.Int32(len(host.Management.Teardown.EvictIdle(t.Context(), 0, 20*time.Millisecond))))
+				evictions.Add(checkedint.ClampInt32(len(host.Management.Teardown.EvictIdle(t.Context(), 0, 20*time.Millisecond))))
 			}
 		}
 	})

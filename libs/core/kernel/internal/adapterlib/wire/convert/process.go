@@ -19,7 +19,7 @@ func DescribePluginProcesses(statuses []plugin.ProcessStatus) []*v1.PluginProces
 			PluginName:         status.PluginName,
 			StartTimeUnixMs:    describeUnixMilli(status.StartTime),
 			LastUseTimeUnixMs:  describeUnixMilli(status.LastUseTime),
-			LeaseCount:         checkedint.Int32(status.LeaseCount),
+			LeaseCount:         checkedint.ClampInt32(status.LeaseCount),
 			IsInProcess:        status.IsInProcess,
 			IdleStopTimeUnixMs: describeUnixMilli(status.IdleStopTime),
 			Health:             describeHealthSeverity(status.Health),

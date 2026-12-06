@@ -163,7 +163,7 @@ func TestSimilarityIsTheAngleBetweenTwoVectors(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			bytes := make([]byte, len(c.stored))
 			for i, v := range c.stored {
-				bytes[i] = checkedint.ByteBits(v)
+				bytes[i] = checkedint.ReinterpretByte(v)
 			}
 			gotBytes := vector.ComputeSimilarityBytes(c.query, bytes)
 			if math.Abs(gotBytes-c.want) > 1e-9 {
@@ -187,7 +187,7 @@ func TestSimilarityIsOneForAVectorWithItself(t *testing.T) {
 	quantized := vector.QuantizeBytes(v)
 	raw := make([]byte, len(quantized))
 	for i, q := range quantized {
-		raw[i] = checkedint.ByteBits(q)
+		raw[i] = checkedint.ReinterpretByte(q)
 	}
 	got := vector.ComputeSimilarityBytes(v, raw)
 	if got < 0.999 {
@@ -253,11 +253,11 @@ func TestSimilarityIsTheCosineAtEveryWidth(t *testing.T) {
 		raw := make([]byte, width)
 		for i := range width {
 			query[i] = random.Float32()*2 - 1
-			stored[i] = checkedint.Int8(random.IntN(254) - 127)
+			stored[i] = checkedint.ClampInt8(random.IntN(254) - 127)
 			if stored[i] >= 0 {
 				stored[i]++
 			}
-			raw[i] = checkedint.ByteBits(stored[i])
+			raw[i] = checkedint.ReinterpretByte(stored[i])
 		}
 		want := getCosine(query, stored)
 		if got := vector.ComputeSimilarityBytes(query, raw); !(math.Abs(got-want) <= 1e-5) {
@@ -283,7 +283,7 @@ func TestSimilarityWithNoDirectionIsZero(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			raw := make([]byte, len(c.stored))
 			for i, v := range c.stored {
-				raw[i] = checkedint.ByteBits(v)
+				raw[i] = checkedint.ReinterpretByte(v)
 			}
 			if got := vector.ComputeSimilarityBytes(c.query, raw); got != c.want {
 				t.Errorf("SimilarityBytes = %v, want %v", got, c.want)
@@ -326,7 +326,7 @@ func TestSimilarityIsTheSameOnEveryArchitecture(t *testing.T) {
 	quantized := vector.QuantizeBytes(vector.Normalize(passage))
 	raw := make([]byte, len(quantized))
 	for i, q := range quantized {
-		raw[i] = checkedint.ByteBits(q)
+		raw[i] = checkedint.ReinterpretByte(q)
 	}
 	got := vector.ComputeSimilarityBytes(vector.Normalize(query), raw)
 	if bits := math.Float64bits(got); bits != 0xbfa4bfceeef9c364 {

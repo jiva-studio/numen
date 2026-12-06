@@ -48,7 +48,7 @@ func getPreciseBytes(v []float32) []byte {
 	q := vector.QuantizeBytes(vector.Normalize(v))
 	out := make([]byte, len(q))
 	for i, x := range q {
-		out[i] = checkedint.ByteBits(x)
+		out[i] = checkedint.ReinterpretByte(x)
 	}
 	return out
 }

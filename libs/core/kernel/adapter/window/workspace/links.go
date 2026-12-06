@@ -143,7 +143,7 @@ func convertSnapshotToWire(snapshot tablinks.Snapshot) *v1.WatchTabLinksResponse
 	for _, group := range snapshot.Groups {
 		links.Groups = append(links.Groups, &v1.TabLinkGroup{
 			Id:         group.ID,
-			ColorIndex: checkedint.Int32(group.ColorIndex),
+			ColorIndex: checkedint.ClampInt32(group.ColorIndex),
 			TabIds:     group.TabIDs,
 			Path:       group.Path,
 			Title:      group.Title,
@@ -160,7 +160,7 @@ func convertSnapshotToWire(snapshot tablinks.Snapshot) *v1.WatchTabLinksResponse
 			IsMain:      window.IsMain,
 			ActiveTitle: window.ActiveTitle,
 			ActiveKind:  window.ActiveKind,
-			TabCount:    checkedint.Int32(window.TabCount),
+			TabCount:    checkedint.ClampInt32(window.TabCount),
 		})
 	}
 	return &v1.WatchTabLinksResponse{Event: &v1.WatchTabLinksResponse_Links{Links: links}}

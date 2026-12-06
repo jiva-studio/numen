@@ -380,7 +380,7 @@ type savesCounted struct {
 }
 
 func (c *savesCounted) Save(ctx context.Context, vaultID domain.VaultID, notes []domain.NoteChunks) error {
-	c.saved.Add(checkedint.Int32(len(notes)))
+	c.saved.Add(checkedint.ClampInt32(len(notes)))
 	return c.NoteRepository.Save(ctx, vaultID, notes)
 }
 

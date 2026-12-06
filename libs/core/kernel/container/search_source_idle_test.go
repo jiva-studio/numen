@@ -52,7 +52,7 @@ func (p *meaningPlugin) DescribeSearchSource(
 func (p *meaningPlugin) IndexTexts(
 	_ context.Context, req *connect.Request[v1.IndexTextsRequest],
 ) (*connect.Response[v1.IndexTextsResponse], error) {
-	p.texts.Add(checkedint.Int32(len(req.Msg.GetTexts())))
+	p.texts.Add(checkedint.ClampInt32(len(req.Msg.GetTexts())))
 	vectors := make([]*v1.FloatVector, len(req.Msg.GetTexts()))
 	for i := range vectors {
 		vectors[i] = &v1.FloatVector{Values: []float32{1, 0, 0, 0, 0, 0, 0, 0}}

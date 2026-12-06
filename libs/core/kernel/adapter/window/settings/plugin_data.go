@@ -50,7 +50,7 @@ func (h *PluginFolders) GetPluginData(
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	return connect.NewResponse(&v1.GetPluginDataResponse{
-		FileCount: checkedint.Int32(size.FileCount), ByteCount: size.ByteCount,
+		FileCount: checkedint.ClampInt32(size.FileCount), ByteCount: size.ByteCount,
 	}), nil
 }
 

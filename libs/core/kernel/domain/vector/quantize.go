@@ -1,10 +1,6 @@
 package vector
 
-import (
-	"math"
-
-	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
-)
+import "math"
 
 // QuantizeBits keeps one bit per dimension: the sign, which is the coarse pass's whole
 // question. Dimension i is bit 7-i%8 of byte i/8, so the first dimension is the
@@ -67,7 +63,7 @@ func ReadDimensions(stored []byte) []int8 {
 	}
 	dimensions := make([]int8, len(stored))
 	for i, one := range stored {
-		dimensions[i] = checkedint.Int8Bits(one)
+		dimensions[i] = readInt8(one)
 	}
 	return dimensions
 }
@@ -147,12 +143,27 @@ func ComputeSimilarityBytes(query []float32, stored []byte) float64 {
 func Pack(q []int8) []byte {
 	out := make([]byte, len(q))
 	for i, x := range q {
-		out[i] = checkedint.ByteBits(x)
+		out[i] = writeByte(x)
 	}
 	return out
 }
 
-// readSigned reads a stored byte as the signed dimension it holds.
 func readSigned(b byte) int32 {
 	return int32(b) - int32(b>>7)<<8
+}
+
+func readInt8(b byte) int8 {
+	signed := int(readSigned(b))
+	if signed < math.MinInt8 || signed > math.MaxInt8 {
+		return 0
+	}
+	return int8(signed)
+}
+
+func writeByte(x int8) byte {
+	unsigned := int(x) & 0xff
+	if unsigned < 0 || unsigned > math.MaxUint8 {
+		return 0
+	}
+	return byte(unsigned)
 }

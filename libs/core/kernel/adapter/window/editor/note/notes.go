@@ -325,8 +325,8 @@ func (h *Outline) ListHeadings(
 		for _, h := range entry.Headings {
 			one.Headings = append(one.Headings, &v1.Heading{
 				Text:  h.Text,
-				Line:  checkedint.Int32(h.Line),
-				Level: checkedint.Int32(h.Level),
+				Line:  checkedint.ClampInt32(h.Line),
+				Level: checkedint.ClampInt32(h.Level),
 			})
 		}
 		out.Headings = append(out.Headings, one)
@@ -361,7 +361,7 @@ func (h *Handler) WatchEdits(
 				if err := send(&v1.WatchEditsResponse{
 					Change:  response.Change,
 					Path:    response.Path,
-					Range:   &v1.Range{Start: checkedint.Int32(response.From), End: checkedint.Int32(response.To)},
+					Range:   &v1.Range{Start: checkedint.ClampInt32(response.From), End: checkedint.ClampInt32(response.To)},
 					Text:    response.Text,
 					IsFinal: response.IsDone,
 				}); err != nil {

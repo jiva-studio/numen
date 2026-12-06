@@ -42,7 +42,7 @@ func writeConnection(entry connections.Entry) (*v1.ProviderConnection, error) {
 		Fields:          fields,
 		SecretKeysSet:   entry.SecretKeysSet,
 		IsTypeAvailable: entry.IsTypeAvailable,
-		Revision:        checkedint.Int32(entry.Revision),
+		Revision:        checkedint.ClampInt32(entry.Revision),
 		IsComplete:      entry.IsComplete,
 		IsDetected:      entry.IsDetected,
 		Path:            entry.Path,

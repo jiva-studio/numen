@@ -99,7 +99,7 @@ func TestQuantizingCostsTheSameAtEveryWidth(t *testing.T) {
 func similarity(query []float32, stored []int8) float64 {
 	raw := make([]byte, len(stored))
 	for i, q := range stored {
-		raw[i] = checkedint.ByteBits(q)
+		raw[i] = checkedint.ReinterpretByte(q)
 	}
 	return vector.ComputeSimilarityBytes(query, raw)
 }

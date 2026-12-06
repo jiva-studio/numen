@@ -30,7 +30,7 @@ func (e *filesCalls) MoveFile(
 			if err != nil {
 				return nil, err
 			}
-			return &v1.HostFileServiceMoveFileResponse{MovedCount: checkedint.Int32(count)}, nil
+			return &v1.HostFileServiceMoveFileResponse{MovedCount: checkedint.ClampInt32(count)}, nil
 		})
 }
 
@@ -46,7 +46,7 @@ func (e *filesCalls) RemoveFile(
 			if err != nil {
 				return nil, err
 			}
-			return &v1.HostFileServiceRemoveFileResponse{RemovedCount: checkedint.Int32(count)}, nil
+			return &v1.HostFileServiceRemoveFileResponse{RemovedCount: checkedint.ClampInt32(count)}, nil
 		})
 }
 

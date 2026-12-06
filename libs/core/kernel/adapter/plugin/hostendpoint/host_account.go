@@ -88,7 +88,7 @@ func (e *accountEndpoint) GetPublicIdentity(
 		DeviceSignKey:      public.DeviceSignKey,
 		Chain:              public.Chain,
 		KeyEpoch:           public.KeyEpoch,
-		ChainLength:        checkedint.Uint32(public.ChainLength),
+		ChainLength:        checkedint.ClampUint32(public.ChainLength),
 		IsRevoked:          public.IsRevoked,
 	}), nil
 }

@@ -47,7 +47,7 @@ func (f Functions) FindDocuments(ctx context.Context, call searchquery.FunctionC
 		return searchquery.FunctionAnswer{}, err
 	}
 	defer func() { err = errors.Join(err, lease.Close()) }()
-	res, err := client.FindDocuments(ctx, connect.NewRequest(&v1.FindDocumentsRequest{Call: writeCall(call), Limit: checkedint.Int32(min(limit, maxLimit))}))
+	res, err := client.FindDocuments(ctx, connect.NewRequest(&v1.FindDocumentsRequest{Call: writeCall(call), Limit: checkedint.ClampInt32(min(limit, maxLimit))}))
 	if err != nil {
 		return searchquery.FunctionAnswer{}, readError(ctx, call, err)
 	}

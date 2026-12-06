@@ -28,7 +28,7 @@ func writeSearchState(page searchqueryusecase.Page) (*v1.SearchState, error) {
 		Id: string(r.ID), IsRunning: r.IsRunning, IsPartial: r.IsPartial, IsStale: page.IsStale,
 		Progress: &v1.SearchProgress{Step: searchrun.GetStepName(r.Step)},
 		Results:  results, Errors: writeSearchProblems(r.Errors), Warnings: r.Results.Warnings,
-		NextPageToken: page.NextPageToken, TotalResults: checkedint.Int32(page.TotalResults),
+		NextPageToken: page.NextPageToken, TotalResults: checkedint.ClampInt32(page.TotalResults),
 		Reranks: writeSearchReranks(r.Results.Reranks), ScoreKind: getScoreKindName(r.Results.ScoreKind),
 		Floor: r.Results.Floor, IndexGeneration: r.IndexGeneration,
 	}, nil
@@ -45,7 +45,7 @@ func writeQueryResult(one searchquery.SearchResult) (*v1.SearchResult, error) {
 		IsWholeFile: one.IsWholeFile(),
 	}
 	if !one.IsWholeFile() {
-		result.ByteRange = &v1.Range{Start: checkedint.Int32(one.Start), End: checkedint.Int32(end)}
+		result.ByteRange = &v1.Range{Start: checkedint.ClampInt32(one.Start), End: checkedint.ClampInt32(end)}
 	}
 	return result, nil
 }
@@ -54,8 +54,8 @@ func writeSearchProblems(problems []searchrun.Problem) []*v1.SearchProblem {
 	out := make([]*v1.SearchProblem, len(problems))
 	for i, p := range problems {
 		out[i] = &v1.SearchProblem{
-			Line: checkedint.Int32(p.Line), Column: checkedint.Int32(p.Column),
-			EndLine: checkedint.Int32(p.EndLine), EndColumn: checkedint.Int32(p.EndColumn),
+			Line: checkedint.ClampInt32(p.Line), Column: checkedint.ClampInt32(p.Column),
+			EndLine: checkedint.ClampInt32(p.EndLine), EndColumn: checkedint.ClampInt32(p.EndColumn),
 			Message: p.Message, Suggestion: p.Suggestion,
 		}
 	}
@@ -66,8 +66,8 @@ func writeSearchReranks(reports []searchquery.RerankReport) []*v1.SearchRerank {
 	out := make([]*v1.SearchRerank, len(reports))
 	for i, r := range reports {
 		out[i] = &v1.SearchRerank{
-			ConnectionName: r.ConnectionName, SentCount: checkedint.Int32(r.SentCount),
-			ReusedCount: checkedint.Int32(r.ReusedCount),
+			ConnectionName: r.ConnectionName, SentCount: checkedint.ClampInt32(r.SentCount),
+			ReusedCount: checkedint.ClampInt32(r.ReusedCount),
 		}
 	}
 	return out

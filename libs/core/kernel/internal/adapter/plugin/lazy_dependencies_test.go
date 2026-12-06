@@ -331,7 +331,7 @@ func TestTheDownloadStartsAfterThePluginIsConfigured(t *testing.T) {
 	source := newModelSource(t)
 	p := newLazyPlugin(t, source)
 	var configuredAtDownload atomic.Int32
-	source.duringFetch = func() { configuredAtDownload.Store(checkedint.Int32(p.backend.probe.count())) }
+	source.duringFetch = func() { configuredAtDownload.Store(checkedint.ClampInt32(p.backend.probe.count())) }
 
 	if err := p.use(t); err != nil {
 		t.Fatal(err)

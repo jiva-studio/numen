@@ -338,7 +338,7 @@ func (f *Files) setLogLevel(level logs.Level) {
 	if f == nil {
 		return
 	}
-	f.logLevel.Store(checkedint.Int32(int(level)))
+	f.logLevel.Store(checkedint.ClampInt32(int(level)))
 }
 
 // ErrNoFiles is returned by a settings read or write that was given no Files.

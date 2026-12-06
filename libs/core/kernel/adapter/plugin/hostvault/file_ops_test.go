@@ -53,7 +53,7 @@ func fileOpsVault(t *testing.T, files map[string]string) (*vault.Access, domain.
 	stat := file.NewHashFile(vaultreader.Readers{}, writers)
 	var indexed atomic.Int32
 	index := func(_ context.Context, _ domain.Vault, paths []string) error {
-		indexed.Add(checkedint.Int32(len(paths)))
+		indexed.Add(checkedint.ClampInt32(len(paths)))
 		return nil
 	}
 	scan := file.NewScanFiles(index)

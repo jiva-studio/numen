@@ -30,7 +30,7 @@ func capFileSize(t *testing.T, to int64) func() {
 		t.Skipf("this machine does not cap the size of a file: %v", err)
 	}
 	if err := syscall.Setrlimit(
-		syscall.RLIMIT_FSIZE, &syscall.Rlimit{Cur: checkedint.Uint64FromInt64(to), Max: was.Max},
+		syscall.RLIMIT_FSIZE, &syscall.Rlimit{Cur: checkedint.ClampInt64ToUint64(to), Max: was.Max},
 	); err != nil {
 		t.Skipf("this machine does not cap the size of a file: %v", err)
 	}
