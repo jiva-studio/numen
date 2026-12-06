@@ -62,5 +62,7 @@ func getStandardImportRefusal(to string) string {
 	if !isStandardLibrary(to) || slices.Contains(listAllowedStandardPackages(), to) {
 		return ""
 	}
-	return "a domain package imports the standard packages that compute on their arguments (" + strings.Join(listAllowedStandardPackages(), ", ") + "), and no package of the machine, of shared state, of reflection or of the operating system"
+	return "a domain package imports the standard packages that compute on their arguments (" +
+		strings.Join(listAllowedStandardPackages(), ", ") +
+		"), and no package of the machine, of shared state, of reflection or of the operating system"
 }
