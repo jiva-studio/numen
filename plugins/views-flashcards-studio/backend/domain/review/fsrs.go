@@ -154,7 +154,7 @@ func (f FSRS) getNextFromNew(one atAnswer, pos time.Time, r fsrs.Rating) Schedul
 	out := one.out
 	out.Difficulty = f.readFirstInterval(r)
 	out.Stability = math.Max(f.p.W[r-1], 0.1)
-	out.Phase = uint8(fsrs.Learning)
+	out.Phase = int8(fsrs.Learning)
 	switch r {
 	case fsrs.Again:
 		out.Due = pos.Add(1 * time.Minute)
@@ -164,7 +164,7 @@ func (f FSRS) getNextFromNew(one atAnswer, pos time.Time, r fsrs.Rating) Schedul
 		out.Due = pos.Add(10 * time.Minute)
 	case fsrs.Easy:
 		out.Due = pos.Add(convertDaysToDuration(f.getInterval(out.Stability)))
-		out.Phase = uint8(fsrs.Review)
+		out.Phase = int8(fsrs.Review)
 	}
 	return out
 }
@@ -180,11 +180,11 @@ func (f FSRS) getNextFromLearning(one atAnswer, pos time.Time, r fsrs.Rating) Sc
 		out.Due = pos.Add(10 * time.Minute)
 	case fsrs.Good:
 		out.Due = pos.Add(convertDaysToDuration(f.getInterval(out.Stability)))
-		out.Phase = uint8(fsrs.Review)
+		out.Phase = int8(fsrs.Review)
 	case fsrs.Easy:
 		good := f.getInterval(f.getLearningStability(one.last.Stability, fsrs.Good))
 		out.Due = pos.Add(convertDaysToDuration(math.Max(f.getInterval(out.Stability), good+1)))
-		out.Phase = uint8(fsrs.Review)
+		out.Phase = int8(fsrs.Review)
 	}
 	return out
 }
@@ -196,13 +196,13 @@ func (f FSRS) getNextFromReview(one atAnswer, pos time.Time, back float64, r fsr
 	if r == fsrs.Again {
 		out.Stability = math.Min(s/math.Exp(f.p.W[17]*f.p.W[18]), f.getStabilityOnLapse(d, s, back))
 		out.Lapses = one.last.Lapses + 1
-		out.Phase = uint8(fsrs.Relearning)
+		out.Phase = int8(fsrs.Relearning)
 		out.Due = pos.Add(5 * time.Minute)
 		return out
 	}
 
 	out.Stability = f.getStabilityOnRecall(d, s, back, r)
-	out.Phase = uint8(fsrs.Review)
+	out.Phase = int8(fsrs.Review)
 	hard := math.Min(
 		f.getInterval(f.getStabilityOnRecall(d, s, back, fsrs.Hard)),
 		f.getInterval(f.getStabilityOnRecall(d, s, back, fsrs.Good)),

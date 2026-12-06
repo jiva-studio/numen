@@ -5,6 +5,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/api"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/format"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/cards"
@@ -30,7 +31,7 @@ func NewListResponse(found []cards.CardModelSummary, total int, err error) (*api
 	for _, cardModel := range found {
 		summaries = append(summaries, NewWireSummary(cardModel))
 	}
-	return &api.ListCardModelsResponse{CardModels: summaries, Total: int32(total)}, nil
+	return &api.ListCardModelsResponse{CardModels: summaries, Total: checkedint.ClampInt32(total)}, nil
 }
 
 // NewReadCardModelResponse answers the read of a card model. The title is looked up only for a card
