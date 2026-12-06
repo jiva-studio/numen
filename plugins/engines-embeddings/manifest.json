@@ -6,7 +6,7 @@
   "description": "Meaning-based search across your notes, books, and recordings",
   "capabilities": ["search.source"],
   "targets": ["desktop.editor"],
-  "contributes": { "category": "engines" },
+  "contributes": { "category": "engines", "icon": "sparkles" },
   "permissions": ["vault:read", "index:read", "dependency:fetch"],
   "compute": { "accelerator": true, "threads": true },
   "dependencies": [

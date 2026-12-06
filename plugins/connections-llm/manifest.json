@@ -7,6 +7,7 @@
   "targets": ["desktop.editor", "desktop.flashcards"],
   "contributes": {
     "category": "connections",
+    "icon": "brain-circuit",
     "operations": [
       { "name": "llm.complete", "title": "complete text" },
       { "name": "llm.chat", "title": "chat" },

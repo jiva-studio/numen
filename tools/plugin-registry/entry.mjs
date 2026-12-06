@@ -44,24 +44,23 @@ export const isLucideIcon = (name) => {
 }
 
 /**
- * The lucide icon a plugin is shown with: the icon `tools/plugin-registry/registry.json` names for its id, else
- * the first icon its manifest declares on a tab kind, a command, a slot or a setting, in that
- * order, else the icon of its category.
+ * The lucide icon a plugin is shown with: the icon its manifest declares in `contributes.icon`, else
+ * the first icon it declares on a tab kind, a command, a slot or a setting, in that order, else the
+ * icon of its category.
  *
  * @param {Record<string, any>} json - the output of `toManifestJson`
- * @param {Record<string, string>} [icons] - lucide names by plugin id
  * @returns {string}
  */
-export const getIcon = (json, icons = {}) => {
+export const getIcon = (json) => {
   const contributes = json.contributes ?? {}
   const declared = [contributes.tabKinds, contributes.commands, contributes.slots, json.settings]
     .flatMap((list) => list ?? [])
     .find((one) => one.icon)?.icon
-  return icons[json.id] ?? declared ?? CATEGORY_ICONS[contributes.category] ?? DEFAULT_ICON
+  return contributes.icon ?? declared ?? CATEGORY_ICONS[contributes.category] ?? DEFAULT_ICON
 }
 
-const readKnownIcon = (json, icons) => {
-  const icon = getIcon(json, icons)
+const readKnownIcon = (json) => {
+  const icon = getIcon(json)
   if (!isLucideIcon(icon)) throw new Error(`${json.id}: "${icon}" is not a lucide icon`)
   return icon
 }
@@ -185,10 +184,9 @@ export const toManifestJson = (manifest) => toJson(ManifestSchema, manifest)
  * The catalog fields of a manifest in the schema's JSON form. An icon lucide does not have throws.
  *
  * @param {Record<string, any>} json - the output of `toManifestJson`
- * @param {Record<string, string>} [icons] - lucide names by plugin id, from `tools/plugin-registry/registry.json`
  * @returns {object} the fields of the entry the manifest gives
  */
-export const describeManifest = (json, icons = {}) => {
+export const describeManifest = (json) => {
   const contributes = json.contributes ?? {}
   const licenses = getLicenses(contributes.licenses)
   return {
@@ -198,7 +196,7 @@ export const describeManifest = (json, icons = {}) => {
     description: json.description ?? '',
     category: contributes.category ?? '',
     feature: contributes.feature ?? '',
-    icon: readKnownIcon(json, icons),
+    icon: readKnownIcon(json),
     targets: json.targets ?? [],
     isOfficial: json.id.startsWith(OFFICIAL_PREFIX),
     isPaid: licenses.length > 0,

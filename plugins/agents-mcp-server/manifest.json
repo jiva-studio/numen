@@ -8,6 +8,7 @@
   "targets": ["desktop.editor"],
   "contributes": {
     "category": "agents",
+    "icon": "server",
     "listeners": [{ "name": "mcp", "portSetting": "port" }]
   },
   "permissions": [
