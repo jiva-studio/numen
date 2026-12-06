@@ -27,7 +27,10 @@ describe('a fingerprint', () => {
       props: { value: VALUE, isShort: true },
       attachTo: document.body,
     })
-    expect(wrapper.text()).toBe('F9D2 … C8AD')
+    expect(wrapper.find('[aria-hidden]').find('span:not(.sr-only):not(.fingerprint__gap)').text()).toBe('F9D2')
+    expect(wrapper.find('.fingerprint__gap').text()).toBe('…')
+    expect(wrapper.find('.sr-only').text()).toBe('40ED 59AF 4B0D 55BB 09D1 D750')
+    expect(wrapper.findAll('.sr-only')).toHaveLength(1)
     expect(wrapper.attributes('aria-label')).toBe(VALUE)
     await wrapper.trigger('mouseenter')
     expect(document.body.querySelector('[role="tooltip"]')?.textContent?.trim()).toBe(VALUE)

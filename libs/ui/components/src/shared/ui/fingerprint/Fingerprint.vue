@@ -3,15 +3,17 @@
  * A fingerprint in monospace. In a narrow place the middle is cut with an ellipsis and the last two
  * groups stay, so two fingerprints stay distinguishable; where there is room it reads in full.
  * The whole value is the label for a screen reader and what a selection copies. A short fingerprint shows only the
- * first and the last group with an ellipsis between them, and the whole value in a tooltip on hover.
+ * first and the last group with an ellipsis between them, and the whole value in a tooltip on hover; the groups it
+ * leaves out stay in it as hidden text, so a copy still gets the whole value.
  */
 import { computed } from 'vue'
 import { Tooltip, useTooltip } from '../tooltip'
-import { getShortFingerprint, splitFingerprint } from './split'
+import { splitFingerprint, splitShortFingerprint } from './split'
 
 const props = defineProps<{ value: string; isShort?: boolean }>()
 
 const parts = computed(() => splitFingerprint(props.value))
+const short = computed(() => splitShortFingerprint(props.value))
 const tip = useTooltip()
 </script>
 
@@ -24,7 +26,14 @@ const tip = useTooltip()
     @mouseenter="tip.open"
     @mouseleave="tip.close"
   >
-    <span aria-hidden="true">{{ getShortFingerprint(value) }}</span>
+    <span aria-hidden="true">
+      <span>{{ short.first }}</span>
+      <template v-if="short.last">
+        <span class="fingerprint__gap"> … </span>
+        <span class="sr-only"> {{ short.middle }} </span>
+        <span>{{ short.last }}</span>
+      </template>
+    </span>
     <Teleport to="body">
       <Tooltip
         v-if="tip.at.value"
@@ -62,6 +71,11 @@ const tip = useTooltip()
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.fingerprint__gap {
+  user-select: none;
+  white-space: pre;
 }
 
 .fingerprint__tip {
