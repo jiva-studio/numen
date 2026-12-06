@@ -111,20 +111,24 @@ export const readArtifactPlatform = (name) => {
 
 const getSha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
 
+const MAX_TAG_DEPTH = 5
+
 /**
- * Resolves a git tag on GitHub to its immutable commit SHA, dereferencing annotated tags. Returns
- * null when the ref cannot be resolved.
+ * Resolves a git tag on GitHub to its immutable commit SHA, dereferencing nested annotated tags.
+ * Returns null when the ref cannot be resolved to a commit.
  */
 export const resolveTagCommit = async (repo, tag, github) => {
   const ref = await github.getJson(`/repos/${repo}/git/ref/tags/${encodeURIComponent(tag)}`)
   if (ref.status !== 200 || !ref.body?.object) return null
-  const { type, sha } = ref.body.object
-  if (type === 'commit' && typeof sha === 'string') return sha
-  if (type === 'tag' && typeof sha === 'string') {
-    const tagObject = await github.getJson(`/repos/${repo}/git/tags/${encodeURIComponent(sha)}`)
-    if (tagObject.status === 200 && typeof tagObject.body?.object?.sha === 'string') {
-      return tagObject.body.object.sha
-    }
+  let current = ref.body.object
+  for (let depth = 0; depth < MAX_TAG_DEPTH; depth += 1) {
+    if (current?.type === 'commit' && typeof current.sha === 'string') return current.sha
+    if (current?.type !== 'tag' || typeof current.sha !== 'string') return null
+    const tagObject = await github.getJson(
+      `/repos/${repo}/git/tags/${encodeURIComponent(current.sha)}`,
+    )
+    if (tagObject.status !== 200 || !tagObject.body?.object) return null
+    current = tagObject.body.object
   }
   return null
 }

@@ -119,7 +119,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Setup Node.js
-        if: steps.meta.outputs.has_frontend == 'true'
+        if: steps.meta.outputs.has_frontend == 'true' || inputs.monorepo
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
@@ -273,8 +273,11 @@ jobs:
           done
 
           if [ "$MONOREPO" = "true" ]; then
+            if [ ! -d node_modules ]; then
+              npm ci --ignore-scripts
+            fi
             make plugins_index
-            cp "$PLUGIN_PATH/plugins-index.json" "$out_dir/plugins-index.json"
+            cp plugins/plugins-index.json "$out_dir/plugins-index.json"
           fi
 
           (

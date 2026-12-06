@@ -190,45 +190,51 @@ export const verifyFileAttestation = async ({
     }
   }
 
+  const denySelfHosted =
+    runnerEnvironments.length === 1 && runnerEnvironments[0] === 'github-hosted'
   let lastError = 'Not verified.'
-  for (const predicateType of predicateTypes) {
-    const args = [
-      'attestation',
-      'verify',
-      file,
-      '--repo',
-      repo,
-      '--predicate-type',
-      predicateType,
-      '--format',
-      'json',
-    ]
-    if (!runnerEnvironments.includes('self-hosted')) {
-      args.push('--deny-self-hosted-runners')
-    }
-
-    const result = runTool('gh', args, { encoding: 'utf8' })
-    if (result.status !== 0) {
-      lastError = (result.stderr || 'Not verified.').trim()
-      continue
-    }
-
-    const evaluated = evaluateAttestationRecords(parseAttestationOutput(result.stdout), {
-      repo,
-      commitSha,
-      trustedSigners,
-      predicateTypes: [predicateType],
-      runnerEnvironments,
-      repoId,
-      ownerId,
-    })
-    if (evaluated.ok) {
-      return {
-        check: createCheck('attestation', 'pass', 'Build provenance verified.'),
-        provenance: evaluated.provenance,
+  for (const signerUri of trustedSigners) {
+    for (const predicateType of predicateTypes) {
+      const args = [
+        'attestation',
+        'verify',
+        file,
+        '--repo',
+        repo,
+        '--cert-identity',
+        signerUri,
+        '--predicate-type',
+        predicateType,
+        '--format',
+        'json',
+      ]
+      if (denySelfHosted) {
+        args.push('--deny-self-hosted-runners')
       }
+
+      const result = runTool('gh', args, { encoding: 'utf8' })
+      if (result.status !== 0) {
+        lastError = (result.stderr || 'Not verified.').trim()
+        continue
+      }
+
+      const evaluated = evaluateAttestationRecords(parseAttestationOutput(result.stdout), {
+        repo,
+        commitSha,
+        trustedSigners: [signerUri],
+        predicateTypes: [predicateType],
+        runnerEnvironments,
+        repoId,
+        ownerId,
+      })
+      if (evaluated.ok) {
+        return {
+          check: createCheck('attestation', 'pass', 'Build provenance verified.'),
+          provenance: evaluated.provenance,
+        }
+      }
+      lastError = evaluated.error
     }
-    lastError = evaluated.error
   }
 
   return { check: createCheck('attestation', 'fail', lastError), provenance: null }

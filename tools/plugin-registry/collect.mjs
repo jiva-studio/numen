@@ -29,7 +29,7 @@ import { fileURLToPath } from 'node:url'
 import { listPluginNames } from '../shared/manifests.mjs'
 import { createCheck } from './checks.mjs'
 import { fetchSize, listKnownSizes } from './downloads.mjs'
-import { collectExternal, createGitHub, isStoredAttestationValid } from './external.mjs'
+import { collectExternal, createGitHub } from './external.mjs'
 import {
   INTERNAL_REPO,
   collectInternal,
@@ -68,23 +68,15 @@ const createAccountReader = (github) => async (path) => {
   }
 }
 
-const sanitizeFallbackEntry = (previous, context, source) => {
-  const policy = {
-    trustedSigners: context.trustedSigners ?? [],
-    predicateTypes: context.predicateTypes,
-    runnerEnvironments: context.runnerEnvironments,
-  }
-  if (isStoredAttestationValid(previous, policy, source)) return previous
-  return {
-    ...previous,
-    provenance: null,
-    checks: (previous.checks ?? []).map((one) =>
-      one.id === 'attestation'
-        ? createCheck('attestation', 'fail', 'Previous attestation no longer meets policy.')
-        : one,
-    ),
-  }
-}
+const clearFallbackProvenance = (previous) => ({
+  ...previous,
+  provenance: null,
+  checks: (previous.checks ?? []).map((one) =>
+    one.id === 'attestation'
+      ? createCheck('attestation', 'fail', 'Release could not be refreshed to verify provenance.')
+      : one,
+  ),
+})
 
 const collectExternals = async (sources, context, isOffline) => {
   const entries = []
@@ -98,7 +90,7 @@ const collectExternals = async (sources, context, isOffline) => {
       entries.push(await collectExternal(source, context))
     } catch (error) {
       console.warn(`::warning::${source.id}: ${error.message}`)
-      if (previous) entries.push(sanitizeFallbackEntry(previous, context, source))
+      if (previous) entries.push(clearFallbackProvenance(previous))
     }
   }
   return entries
