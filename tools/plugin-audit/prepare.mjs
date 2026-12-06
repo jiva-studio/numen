@@ -17,14 +17,7 @@
  * plugin's previous records. Writes <work>/prepared/<id>.json for every plugin and, for each one
  * the agent must review, <work>/requests/<id>.json.
  */
-import {
-  appendFileSync,
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs'
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -213,6 +206,11 @@ export function preparePlugin({
     return { decision, prepared: { pluginId: plugin.id, history, record: null }, request: null }
   }
 
+  // The agent judges each static finding by this id, and the record keeps it for the merge.
+  const staticFindings = staticResult.findings.map((finding, index) => ({
+    id: `S${index + 1}`,
+    ...finding,
+  }))
   const files = texts.map((file) => ({
     path: file.path,
     content: stripComments(file.path, file.content),
@@ -223,11 +221,11 @@ export function preparePlugin({
     promptVersion,
     model,
     changedFiles: knownChangedFiles,
+    staticFindings,
     user: buildAgentPrompt({
       pluginId: plugin.id,
       version: plugin.version,
       mode: decision.mode,
-      staticFindings: staticResult.findings,
       riskyFiles: staticResult.riskyFiles,
       changedFiles: knownChangedFiles,
       filePaths: files.map((file) => file.path),
@@ -240,7 +238,7 @@ export function preparePlugin({
     commit,
     auditedAt: now,
     mode: decision.mode,
-    staticFindings: staticResult.findings,
+    staticFindings,
     signals: staticResult.signals,
     permissions: plugin.permissions,
   }

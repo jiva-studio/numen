@@ -7,11 +7,33 @@ import { formatDate } from './catalog.ts'
 import { DOWNLOADS_BASE } from './registry.ts'
 import { EN } from '../../scripts/i18n-en.ts'
 
-export type AuditFinding = {
+type AuditFinding = {
   severity: 'critical' | 'warning' | 'info'
+  rule?: string
   file: string
   line: number | null
   message: string
+  explanation?: string
+}
+
+/** Findings of one rule and text in one file, with the lines they were found on. */
+type FindingGroup = AuditFinding & { lines: number[] }
+
+const groupFindings = (findings: AuditFinding[]): FindingGroup[] => {
+  const groups = new Map<string, FindingGroup>()
+  for (const finding of findings) {
+    const key = [
+      finding.severity,
+      finding.rule,
+      finding.file,
+      finding.message,
+      finding.explanation,
+    ].join('\u0000')
+    const group = groups.get(key) ?? { ...finding, lines: [] }
+    if (finding.line) group.lines.push(finding.line)
+    groups.set(key, group)
+  }
+  return [...groups.values()]
 }
 
 export type AuditRecord = {
@@ -44,7 +66,6 @@ const escapeHtml = (text: string): string =>
     .replaceAll('"', '&quot;')
     .replaceAll("'", '&#39;')
 
-/** `text` as HTML, its backtick spans as code. */
 const renderText = (text: string): string =>
   text
     .split(/`([^`]+)`/)
@@ -58,18 +79,22 @@ const getStatusLabel = (status: string): string => EN[`plugin_status_${status}`]
 const renderTime = (iso: string): string =>
   `<time datetime="${escapeHtml(iso)}">${escapeHtml(formatDate(iso))}</time>`
 
-const getFindingUrl = (source: AuditSource, commit: string, finding: AuditFinding): string => {
+const getFindingUrl = (source: AuditSource, commit: string, finding: FindingGroup): string => {
   const basePath = source.path ? `${source.path}/` : ''
-  const anchor = finding.line ? `#L${finding.line}` : ''
+  const anchor = finding.lines[0] ? `#L${finding.lines[0]}` : ''
   return `https://github.com/${source.repo}/blob/${commit || 'main'}/${basePath}${finding.file}${anchor}`
 }
 
-const renderFinding = (source: AuditSource, commit: string, finding: AuditFinding): string => {
-  const place = `${finding.file.split('/').pop() ?? finding.file}${finding.line ? `:${finding.line}` : ''}`
+const renderFinding = (source: AuditSource, commit: string, finding: FindingGroup): string => {
+  const lines = finding.lines.length > 0 ? `:${finding.lines.join(', ')}` : ''
+  const place = `${finding.file.split('/').pop() ?? finding.file}${lines}`
+  const explanation = finding.explanation
+    ? `<span class="plugin-audit__explanation">${renderText(finding.explanation)}</span>`
+    : ''
   const link = finding.file
     ? `<a class="plugin-audit__place" href="${escapeHtml(getFindingUrl(source, commit, finding))}" target="_blank" rel="noopener">${escapeHtml(place)}</a>`
     : ''
-  return `<li data-severity="${escapeHtml(finding.severity)}"><span class="plugin-audit__severity">${SEVERITY_LABELS[finding.severity]}</span><span>${renderText(finding.message)}</span>${link}</li>`
+  return `<li data-severity="${escapeHtml(finding.severity)}"><span class="plugin-audit__severity">${SEVERITY_LABELS[finding.severity]}</span><span>${renderText(finding.message)}${explanation}</span>${link}</li>`
 }
 
 /**
@@ -87,8 +112,10 @@ export function renderAudit(records: AuditRecord[], version: string, source: Aud
       ? Math.round((100 * coverage.charsRead) / coverage.charsTotal)
       : null
   const model = latest.modelName ?? latest.model
-  const findings = [...(latest.findings ?? [])].sort(
-    (a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity],
+  const findings = groupFindings(
+    [...(latest.findings ?? [])].sort(
+      (a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity],
+    ),
   )
   const earlier = records.filter((one) => one !== latest)
   return [
