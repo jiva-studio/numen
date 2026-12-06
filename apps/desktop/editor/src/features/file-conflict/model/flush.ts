@@ -170,7 +170,7 @@ function createFlushReporter(
   return { answer, report, reportInBackground, reset }
 }
 
-export function createFileFlush(core: FlushDeps, wait: (ms: number) => Promise<void> = sleep) {
+export function createFileFlush(core: FlushDeps, wait?: (ms: number) => Promise<void>) {
   const handlers = new Set<FlushHandler>()
   let open = true
   const abortController = new AbortController()
@@ -214,5 +214,3 @@ export function createFileFlush(core: FlushDeps, wait: (ms: number) => Promise<v
     },
   }
 }
-
-const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))

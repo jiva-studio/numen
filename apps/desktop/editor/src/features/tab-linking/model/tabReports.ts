@@ -5,7 +5,7 @@
  */
 import type { WindowTabsReport } from '@/entities/tab'
 import type { TabLinksApi } from '../api/tab-links'
-import { wait } from '@/shared/model/wait'
+import { wait } from '@/shared/api/wait'
 
 /** How long a failed tab report waits before it is sent again. */
 const REPORT_RETRY_MS = 2000

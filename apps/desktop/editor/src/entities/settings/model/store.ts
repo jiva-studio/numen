@@ -7,7 +7,7 @@
 import { ref, shallowRef } from 'vue'
 import { ReportedError } from '@numen/result'
 import { formatError } from '@/shared/api/errors'
-import { createEmitter } from '@/shared/lib/emitter'
+import { createEmitter } from '@/shared/api/emitter'
 import type { JsonValue } from '@/shared/api/json'
 import { createRemoteValues } from './remoteValues'
 import type {
