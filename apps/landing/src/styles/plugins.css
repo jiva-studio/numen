@@ -1103,6 +1103,7 @@ img.plugin-avatar {
 .plugin-changelog__audit time {
   display: block;
   font-size: 0.75rem;
+  color: inherit;
 }
 
 .plugin-changelog__audit[data-status='pass'] {
