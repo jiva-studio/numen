@@ -159,13 +159,16 @@ func TestTheScheduleCacheIsWorkedOutAgainAfterTheMachinesZoneChanges(t *testing.
 	}
 	counts := &loadCounts{}
 	schedules := flashcards.NewSchedules(s.logs, reviewjson.Codec{}, review.NewFSRS(), getToday(), s.standings, s.presets)
-	schedules.Cache = countingKept{inner: s.env.Ports.GetScheduleStore("zones"), on: counts}
+	cache := countingKept{inner: s.env.Ports.GetScheduleStore("zones"), on: counts}
+	schedules.Cache = cache
 	if _, err := schedules.Execute(t.Context(), s.vault); err != nil {
 		t.Fatal(err)
 	}
 
 	time.Local = loadZone(t, "Asia/Tokyo")
 	*counts = loadCounts{}
+	schedules = flashcards.NewSchedules(s.logs, reviewjson.Codec{}, review.NewFSRS(), getToday(), s.standings, s.presets)
+	schedules.Cache = cache
 	if _, err := schedules.Execute(t.Context(), s.vault); err != nil {
 		t.Fatal(err)
 	}
