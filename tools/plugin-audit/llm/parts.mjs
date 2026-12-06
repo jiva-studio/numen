@@ -1,7 +1,7 @@
 /**
- * Splits the code of an audit into parts the agent receives whole in its message. A long context
- * makes a model miss what it holds, so a part stays small, and the agent is given the code rather
- * than asked to open it: a run cannot answer on files it never saw.
+ * Splits the code of an audit into parts the agent receives whole in its message. A model misses
+ * code in a long context, so a part stays small, and the agent is given the code rather than
+ * asked to open it: a run cannot answer on files it never saw.
  */
 
 /** The characters of code in one part, about 30,000 tokens. */
