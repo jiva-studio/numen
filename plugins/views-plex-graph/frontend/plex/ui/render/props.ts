@@ -48,12 +48,12 @@ export const DEFAULT_DRAWN_LOOK: PlexDrawnLook = {
 
 /** The words of a relation: on a line drawn out of a node, and on an item dropped onto the plex. */
 export interface PlexWording {
-  readonly relationName: (relation: PlexRelation) => string
+  readonly getRelationName: (relation: PlexRelation) => string
   readonly dropName: (relation: PlexRelation) => string
 }
 
 export const DEFAULT_WORDING: PlexWording = {
-  relationName: getRelationName,
+  getRelationName,
   dropName: getRelationName,
 }
 
@@ -164,11 +164,11 @@ export interface PlexNodeEvents {
    * A menu was requested on this node, with its position and trigger. A key
    * press has no pointer position, so the center of the box is used.
    */
-  (event: 'menu', point: Position, trigger: MenuTrigger): void
+  (event: 'open-menu', point: Position, trigger: MenuTrigger): void
   /** The box began to open, or has closed or gone from the drawing. */
   (event: 'settle', resting: boolean): void
   /** The pointer or keyboard focus came onto the node, or left it. */
-  (event: 'attend', isAttended: boolean): void
+  (event: 'set-attention', isAttended: boolean): void
 }
 
 export interface PlexDrawnSlots {

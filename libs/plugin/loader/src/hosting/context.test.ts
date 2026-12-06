@@ -101,7 +101,7 @@ describe('PluginContext', () => {
     expect(ctx.plugin.identity.id).toBe('test.plugin')
     expect(ctx.plugin.identity.subscriptions).toHaveLength(0)
 
-    const sub1 = ctx.plugin.register.reader({
+    const sub1 = ctx.plugin.register.addReader({
       id: 'pdf',
       component: STUB_COMPONENT,
     })
@@ -111,7 +111,7 @@ describe('PluginContext', () => {
       expect.objectContaining({ id: 'pdf' }),
     )
 
-    const sub2 = ctx.plugin.register.command({
+    const sub2 = ctx.plugin.register.addCommand({
       id: 'cmd1',
       handler: vi.fn(() => Promise.resolve()),
     })
@@ -121,7 +121,7 @@ describe('PluginContext', () => {
       expect.objectContaining({ id: 'cmd1' }),
     )
 
-    const sub3 = ctx.plugin.register.tabKind({
+    const sub3 = ctx.plugin.register.addTabKind({
       kind: 'custom-tab',
       component: STUB_COMPONENT,
     })
@@ -134,7 +134,7 @@ describe('PluginContext', () => {
     expect(firstTabReg && 'placement' in firstTabReg).toBe(false)
 
     const mutablePlacement = { slot: 'main' }
-    const subPlacement = ctx.plugin.register.tabKind({
+    const subPlacement = ctx.plugin.register.addTabKind({
       kind: 'custom-tab',
       component: STUB_COMPONENT,
       placement: mutablePlacement as never,
@@ -313,7 +313,7 @@ describe('PluginContext', () => {
       contributes: { slots: [{ slot: 'titleBar', placed: { case: 'view', value: 'bar' } }] },
     } as unknown as Parameters<typeof createPluginParts>[2])
 
-    const sub = ctx.plugin.register.slotView({ id: 'bar', component: STUB_COMPONENT })
+    const sub = ctx.plugin.register.addSlotView({ id: 'bar', component: STUB_COMPONENT })
 
     expect(ctx.plugin.identity.subscriptions).toHaveLength(1)
     expect(host.views.registerSlotView).toHaveBeenCalledWith(
@@ -331,11 +331,11 @@ describe('PluginContext', () => {
     const ctx = createPluginParts('org.example.orchard', host)
     const ctxPermsOnly = createPluginParts('org.example.orchard', host, { permissions: [] })
 
-    expect(() => ctx.plugin.register.slotView({ id: 'bar', component: STUB_COMPONENT })).toThrow(
+    expect(() => ctx.plugin.register.addSlotView({ id: 'bar', component: STUB_COMPONENT })).toThrow(
       /places nowhere/,
     )
     expect(() =>
-      ctxPermsOnly.plugin.register.slotView({ id: 'bar', component: STUB_COMPONENT }),
+      ctxPermsOnly.plugin.register.addSlotView({ id: 'bar', component: STUB_COMPONENT }),
     ).toThrow(/places nowhere/)
     expect(host.views.registerSlotView).not.toHaveBeenCalled()
   })

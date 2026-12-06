@@ -39,7 +39,7 @@ export function activate(plugin: PluginContext, host: HostServices): void {
     () => createFileTree(files, { sortBy }),
     FilesTab,
   )
-  plugin.register.tabKind(trees.kind)
+  plugin.register.addTabKind(trees.kind)
   host.events.onVaultChange((event) => trees.refresh(event))
   const downloads = files.watchDownloads?.((paths) => {
     trees.refresh({ paths, renamed: [] }).catch(() => undefined)
@@ -54,13 +54,13 @@ export function activate(plugin: PluginContext, host: HostServices): void {
       if (state) await run(state, note.path)
     }
 
-  plugin.register.command({
+  plugin.register.addCommand({
     id: 'tree.open',
     handler: async (note) => {
       await host.tabs.open?.(FILES, note.path)
     },
   })
-  plugin.register.command({
+  plugin.register.addCommand({
     id: 'tree.renameFile',
     handler: runOnTab((state, path) => {
       if (path !== ROOT) state.renaming.setPath(path)

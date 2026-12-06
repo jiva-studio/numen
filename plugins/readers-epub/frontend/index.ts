@@ -6,7 +6,7 @@ export { BookTab }
 
 export default definePlugin({
   activate(plugin: PluginContext) {
-    plugin.register.reader({
+    plugin.register.addReader({
       id: 'reader-epub',
       component: BookTab,
       title: 'EPUB Reader',

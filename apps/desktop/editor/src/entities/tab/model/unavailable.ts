@@ -94,7 +94,7 @@ export const createUnavailableKind = (
     address: {
       getState: (state) => state.saved,
       getOpenTab: (state) => ({ path: state.targetPath }),
-      identity: (targetPath: string) => targetPath,
+      getIdentity: (targetPath: string) => targetPath,
     },
   }
   if (options?.icon) placeholder.display = { icon: options.icon }

@@ -50,7 +50,7 @@ function createWikilinks(deps: LinkDeps | undefined, getPath: () => string) {
         title: one.title,
         type: 'note' as const,
       })),
-    headings: async (noteTitle: string): Promise<readonly string[]> => {
+    getHeadings: async (noteTitle: string): Promise<readonly string[]> => {
       const notes = deps?.vault.getNotes()
       if (!notes) return []
       const found = noteTitle

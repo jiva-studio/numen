@@ -82,8 +82,8 @@ const TEMPLATE = `
       class="h-full"
       :pages="pages"
       :at="page"
-      :picture="picture"
-      :highlights="highlightsOn"
+      :get-picture="picture"
+      :get-highlights="highlightsOn"
       @go="go"
       @measure="width = $event"
     >
@@ -249,7 +249,7 @@ export const Undrawn: Story = {
       }
     },
     template: `
-      <Reader class="h-full" :pages="pages" :at="page" :picture="picture" @go="go">
+      <Reader class="h-full" :pages="pages" :at="page" :get-picture="picture" @go="go">
         <template #silence>Nothing yet</template>
       </Reader>
     `,

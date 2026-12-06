@@ -37,7 +37,7 @@ export interface RegistrationGuard {
 
 /** The guard of the registrations, and how the views of the plugin are registered in the slots. */
 export interface RegistrationDeps extends RegistrationGuard {
-  readonly slotView: (registration: SlotViewRegistration) => Disposable
+  readonly addSlotView: (registration: SlotViewRegistration) => Disposable
 }
 
 function takeSnapshot<Registration extends object>(reg: Registration): Registration {
@@ -56,31 +56,31 @@ export function createRegistrations(
   host: PluginContextHost,
   deps: RegistrationDeps,
 ): PluginRegistrations {
-  const { target, add, slotView } = deps
+  const { target, add, addSlotView: slotView } = deps
   const permissions = target.manifest?.permissions ?? []
   return {
-    reader: (reg: ReaderRegistration) => {
+    addReader: (reg: ReaderRegistration) => {
       const snapshot = takeSnapshot(reg)
       requireDeclaredReader(target, snapshot.id)
       return add(host.registration.registerReader(pluginId, snapshot))
     },
-    settingsView: (reg: SettingsViewRegistration) => {
+    addSettingsView: (reg: SettingsViewRegistration) => {
       const snapshot = takeSnapshot(reg)
       requireDeclaredSettingsView(target, snapshot.id)
       return add(host.registration.registerSettingsView(pluginId, snapshot))
     },
-    slotView,
-    tabKind: <State extends object>(reg: TabKindRegistration<State>) => {
+    addSlotView: slotView,
+    addTabKind: <State extends object>(reg: TabKindRegistration<State>) => {
       const snapshot = takeSnapshot(reg)
       requireDeclaredTabKind(target, snapshot.kind)
       return add(host.registration.registerTabKind(pluginId, snapshot))
     },
-    command: (reg: CommandRegistration) => {
+    addCommand: (reg: CommandRegistration) => {
       const snapshot = takeSnapshot(reg)
       requireDeclaredCommand(target, snapshot.id, isSharedCommand(snapshot.id))
       return add(host.registration.registerCommand(pluginId, snapshot))
     },
-    view: (reg: ViewRegistration) => {
+    addView: (reg: ViewRegistration) => {
       // Read once: a getter on the registration cannot answer the check and the registry differently.
       const { capability, component } = reg
       requireViewRegistration(capability, target)
@@ -92,7 +92,7 @@ export function createRegistrations(
       const declared = requireDeclaredDropTypes(target, types)
       return add(host.views.registerDropHandler(pluginId, { types: declared, drop }))
     },
-    editorExtension: (reg: EditorExtensionRegistration) => {
+    addEditorExtension: (reg: EditorExtensionRegistration) => {
       const { id, extension } = reg
       requireDeclaredEditorExtension(target, id)
       return add(host.views.registerEditorExtension(pluginId, { id, extension }))

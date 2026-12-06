@@ -164,19 +164,19 @@ export const SERVICE_RULES: RulesOf<GuardedParts> = {
     openExternal: requirePermissionsResult(LINK_OPEN),
   },
   register: {
-    reader: requireNothing('a reader names the extensions the manifest of the plugin declares'),
-    settingsView: requireNothing('the view draws the settings of the plugin itself'),
-    slotView: requireNothing('the slots are the ones the manifest of the plugin places it in'),
-    tabKind: requirePermissions(READ),
-    command: requireNothing('a command runs where the user or a plugin invokes it'),
-    view: requireNothing(
+    addReader: requireNothing('a reader names the extensions the manifest of the plugin declares'),
+    addSettingsView: requireNothing('the view draws the settings of the plugin itself'),
+    addSlotView: requireNothing('the slots are the ones the manifest of the plugin places it in'),
+    addTabKind: requirePermissions(READ),
+    addCommand: requireNothing('a command runs where the user or a plugin invokes it'),
+    addView: requireNothing(
       'the manifest must list the kind and the plugin hold what the kind hands its views: checked in viewPermissions',
     ),
     dropHandler: explain(
       requirePermissions(READ),
       'dropped data is user content, and the handler receives it and the folder it was dropped into',
     ),
-    editorExtension: explain(
+    addEditorExtension: explain(
       requirePermissions(WRITE),
       'it runs in the editor of every open note and can change the document',
     ),

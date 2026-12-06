@@ -28,7 +28,7 @@ describe('RED UNTIL FIXED: a registration whose getter answers differently on ea
     const context = createPluginParts('md.numen.sample', host, manifest)
     const readId = createFlippingId('tree.open', 'tree.close')
 
-    context.plugin.register.command({
+    context.plugin.register.addCommand({
       get id() {
         return readId()
       },
@@ -48,7 +48,7 @@ describe('RED UNTIL FIXED: a registration whose getter answers differently on ea
     const context = createPluginParts('md.numen.sample', host, manifest)
     const readId = createFlippingId('general', 'advanced')
 
-    context.plugin.register.settingsView({
+    context.plugin.register.addSettingsView({
       get id() {
         return readId()
       },

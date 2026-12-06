@@ -17,13 +17,13 @@ export const LOGS_KIND = 'logs'
 export const OPEN_LOGS_COMMAND = 'logs.open'
 
 export function activate(plugin: PluginContext, host: HostServices): void {
-  plugin.register.tabKind<LogsView>({
+  plugin.register.addTabKind<LogsView>({
     kind: LOGS_KIND,
     title: words.title,
     icon: ScrollText,
     component: LogsTab,
     isTool: true,
-    identity: () => LOGS_KIND,
+    getIdentity: () => LOGS_KIND,
     open: () => {
       const controller = createLogsView(host.work.logs)
       controller.start()
@@ -32,7 +32,7 @@ export function activate(plugin: PluginContext, host: HostServices): void {
     },
   })
 
-  plugin.register.command({
+  plugin.register.addCommand({
     id: OPEN_LOGS_COMMAND,
     handler: async () => {
       await host.tabs.open?.(LOGS_KIND)

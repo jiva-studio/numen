@@ -38,10 +38,10 @@ export function activate(plugin: PluginContext, host: HostServices): void {
     () => usePlexView({ listRelatedNotes: (paths, depth) => notes.listRelatedNotes(paths, depth) }),
     PlexGraphView,
   )
-  plugin.register.tabKind(plexes.kind)
+  plugin.register.addTabKind(plexes.kind)
   host.events.onVaultChange((event) => plexes.refresh(event))
 
-  plugin.register.command({
+  plugin.register.addCommand({
     id: 'graph.open',
     handler: async (note) => {
       await host.tabs.open?.(PLEX, note.path)

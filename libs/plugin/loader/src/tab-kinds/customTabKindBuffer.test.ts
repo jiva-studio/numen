@@ -187,12 +187,12 @@ describe('createBufferedNoteState', () => {
     ])
     expect(findNotes).toHaveBeenCalledWith('al', 20)
 
-    expect(await state.wikilinks.headings('alpha note')).toEqual(['H1', 'H2'])
+    expect(await state.wikilinks.getHeadings('alpha note')).toEqual(['H1', 'H2'])
     expect(findNotes).toHaveBeenCalledWith('alpha note', 5)
     expect(getHeadings).toHaveBeenCalledWith(['notes/alpha.md'])
 
-    expect(await state.wikilinks.headings('nonexistent')).toEqual([])
-    expect(await state.wikilinks.headings('')).toEqual(['H1', 'H2'])
+    expect(await state.wikilinks.getHeadings('nonexistent')).toEqual([])
+    expect(await state.wikilinks.getHeadings('')).toEqual(['H1', 'H2'])
     expect(getHeadings).toHaveBeenCalledWith(['notes/buf.md'])
 
     // Follow link
@@ -288,7 +288,7 @@ describe('createBufferedNoteState', () => {
     )
     expect(bareState.title).toBe('Explicit Title')
     expect(await bareState.wikilinks.search('q')).toEqual([])
-    expect(await bareState.wikilinks.headings('q')).toEqual([])
+    expect(await bareState.wikilinks.getHeadings('q')).toEqual([])
     expect(() => bareState.followLink('addr')).not.toThrow()
 
     const depsWithoutNotesOrWorkspace = createBufferedNoteState(
@@ -305,7 +305,7 @@ describe('createBufferedNoteState', () => {
       },
     )
     expect(await depsWithoutNotesOrWorkspace.wikilinks.search('q')).toEqual([])
-    expect(await depsWithoutNotesOrWorkspace.wikilinks.headings('q')).toEqual([])
+    expect(await depsWithoutNotesOrWorkspace.wikilinks.getHeadings('q')).toEqual([])
     depsWithoutNotesOrWorkspace.followLink('addr')
 
     const resolveWhenNoWorkspace = vi.fn(async () => 'a.md')
@@ -325,7 +325,7 @@ describe('createBufferedNoteState', () => {
       },
     )
     expect(await emptyMapState.wikilinks.search('q')).toEqual([])
-    expect(await emptyMapState.wikilinks.headings('')).toEqual([])
+    expect(await emptyMapState.wikilinks.getHeadings('')).toEqual([])
     emptyMapState.followLink('addr')
     expect(resolveWhenNoWorkspace).not.toHaveBeenCalled()
 
@@ -347,7 +347,7 @@ describe('createBufferedNoteState', () => {
       },
     )
     expect(await undefFindNotesState.wikilinks.search('q')).toEqual([])
-    expect(await undefFindNotesState.wikilinks.headings('')).toEqual([])
+    expect(await undefFindNotesState.wikilinks.getHeadings('')).toEqual([])
 
     const unmappedHeadingsState = createBufferedNoteState(
       { targetPath: 'notes/unmapped.md', id: 'unmapped', buffer },
@@ -368,7 +368,7 @@ describe('createBufferedNoteState', () => {
         }),
       },
     )
-    expect(await unmappedHeadingsState.wikilinks.headings('')).toEqual([])
+    expect(await unmappedHeadingsState.wikilinks.getHeadings('')).toEqual([])
     expect(() => unmappedHeadingsState.followLink('addr')).not.toThrow()
   })
 })

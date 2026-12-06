@@ -1,5 +1,5 @@
 /**
- * The command registrations of a plugin frontend (`register.command`) and backend (`Registry.Add`).
+ * The command registrations of a plugin frontend (`register.addCommand`) and backend (`Registry.Add`).
  *
  * Frontend registrations are read from TypeScript syntax trees; backend registrations are read
  * with `go/ast` through `backend_commands.go`.
@@ -75,12 +75,12 @@ const getPropertyName = (property) => {
 
 const isRegisterCommand = (callee) =>
   ts.isPropertyAccessExpression(callee) &&
-  callee.name.text === 'command' &&
+  callee.name.text === 'addCommand' &&
   ((ts.isIdentifier(callee.expression) && callee.expression.text === 'register') ||
     (ts.isPropertyAccessExpression(callee.expression) && callee.expression.name.text === 'register'))
 
 /**
- * Every `register.command` call of the source, as `{ fields, id }`: the names of the options the call
+ * Every `register.addCommand` call of the source, as `{ fields, id }`: the names of the options the call
  * passes, and the id, or undefined where it is not a string this can read.
  *
  * @param {string} source - the text of a TypeScript file
@@ -125,7 +125,7 @@ export const listSources = (dir) =>
       return isSource(entry.name) ? [path] : []
     })
 
-/** Every `register.command` call under a frontend folder, as `{ file, fields, id }`. */
+/** Every `register.addCommand` call under a frontend folder, as `{ file, fields, id }`. */
 export const listRegistrations = (frontendDir) =>
   listSources(frontendDir).flatMap((file) =>
     readRegistrations(readFileSync(file, 'utf8'), file).map((call) => ({ file, ...call })),

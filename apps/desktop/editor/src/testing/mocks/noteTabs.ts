@@ -22,7 +22,7 @@ const pane = defineComponent({
 })
 
 type TabKindRegistration = Parameters<
-  ReturnType<PluginHost['lifecycle']['createContext']>['plugin']['register']['tabKind']
+  ReturnType<PluginHost['lifecycle']['createContext']>['plugin']['register']['addTabKind']
 >[0]
 
 const isNoteTab = (state: object): state is NoteTabState => 'path' in state
@@ -34,7 +34,7 @@ const noteTabKind: TabKindRegistration = {
   component: pane,
   open: (targetPath) => reactive<NoteTabState>({ path: targetPath }),
   getTitle: getPath,
-  identity: (targetPath) => targetPath,
+  getIdentity: (targetPath) => targetPath,
   navigate: (state, path) => {
     if (isNoteTab(state)) state.path = path
   },
@@ -61,7 +61,7 @@ export const registerNoteTabs = ({
         tabKinds: [NOTE_TAB],
       }),
     )
-    .plugin.register.tabKind(noteTabKind)
+    .plugin.register.addTabKind(noteTabKind)
 }
 
 /** Opens a note in a tab of the sample kind and returns the id of the tab. */

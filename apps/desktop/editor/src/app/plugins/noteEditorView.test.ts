@@ -108,7 +108,7 @@ function openNoteEditorView(path: string, core: ReturnType<typeof createCore>) {
         viewCapabilities: [NOTE_EDITOR],
       }),
     )
-    .plugin.register.view({
+    .plugin.register.addView({
       capability: NOTE_EDITOR,
       component: defineComponent({
         props: {

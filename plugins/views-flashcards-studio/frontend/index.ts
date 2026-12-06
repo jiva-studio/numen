@@ -26,8 +26,8 @@ export function activate(plugin: PluginContext, host: HostServices): void {
     const reviewNotices = createNotices(notices)
     const vaultCounts = createVaultCounts(reviewNotices)
     plugin.identity.subscriptions.push({ dispose: vaultCounts.dispose })
-    plugin.register.view(createVaultSummaryView(vaultCounts))
-    plugin.register.tabKind(
+    plugin.register.addView(createVaultSummaryView(vaultCounts))
+    plugin.register.addTabKind(
       createReviewKind({
         counts: vaultCounts,
         notices: reviewNotices,
@@ -60,10 +60,10 @@ export function activate(plugin: PluginContext, host: HostServices): void {
     writeMessage: workspace.messages.getWriter('preset'),
     getToday: () => workspace.window.getToday(),
   })
-  plugin.register.tabKind(decks.kind)
-  plugin.register.tabKind(cardModels.kind)
-  plugin.register.tabKind(schedules.kind)
-  plugin.register.command({
+  plugin.register.addTabKind(decks.kind)
+  plugin.register.addTabKind(cardModels.kind)
+  plugin.register.addTabKind(schedules.kind)
+  plugin.register.addCommand({
     id: 'preset.open',
     handler: async (note) => {
       await schedules.openPresetOf(note, (kind, path) => host.tabs.open?.(kind, path))

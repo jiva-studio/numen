@@ -38,7 +38,7 @@ describe('a registration the manifest does not declare', () => {
     const context = createPluginParts('md.numen.sample', host, manifest)
 
     expect(() =>
-      context.plugin.register.reader({ id: 'pdf', component: STUB_COMPONENT }),
+      context.plugin.register.addReader({ id: 'pdf', component: STUB_COMPONENT }),
     ).toThrowError(
       'Plugin "md.numen.sample" registers the reader "pdf", which its manifest does not declare in contributes.readers',
     )
@@ -63,7 +63,7 @@ describe('a registration the manifest does not declare', () => {
     const context = createPluginParts('md.numen.sample', host, manifest)
 
     expect(() =>
-      context.plugin.register.tabKind({ kind: 'cards', component: STUB_COMPONENT }),
+      context.plugin.register.addTabKind({ kind: 'cards', component: STUB_COMPONENT }),
     ).toThrowError(
       'Plugin "md.numen.sample" registers the tab kind "cards", which its manifest does not declare in contributes.tabKinds',
     )
@@ -79,12 +79,12 @@ describe('a registration the manifest does not declare', () => {
     const context = createPluginParts('md.numen.sample', host, manifest)
 
     expect(() =>
-      context.plugin.register.command({ id: 'deck.close', handler: vi.fn() }),
+      context.plugin.register.addCommand({ id: 'deck.close', handler: vi.fn() }),
     ).toThrowError(
       'Plugin "md.numen.sample" registers the command "deck.close", which its manifest does not declare in contributes.commands',
     )
     expect(() =>
-      context.plugin.register.command({ id: 'app:file.createText', handler: vi.fn() }),
+      context.plugin.register.addCommand({ id: 'app:file.createText', handler: vi.fn() }),
     ).toThrowError('contributes.handlers')
     expect(registered).not.toHaveBeenCalled()
   })
@@ -98,7 +98,7 @@ describe('a registration the manifest does not declare', () => {
     const context = createPluginParts('md.numen.sample', host, manifest)
 
     expect(() =>
-      context.plugin.register.settingsView({ id: 'floor', component: STUB_COMPONENT }),
+      context.plugin.register.addSettingsView({ id: 'floor', component: STUB_COMPONENT }),
     ).toThrowError(
       'Plugin "md.numen.sample" registers the settings view "floor", which its manifest does not declare in settingsViews',
     )
@@ -110,7 +110,7 @@ describe('a registration the manifest does not declare', () => {
     const context = createPluginParts('md.numen.sample', host, { permissions: PERMISSIONS })
 
     expect(() =>
-      context.plugin.register.reader({ id: 'pdf', component: STUB_COMPONENT }),
+      context.plugin.register.addReader({ id: 'pdf', component: STUB_COMPONENT }),
     ).toThrowError('does not declare')
 
     const emptyContributes = createMockManifest('p')
@@ -166,11 +166,11 @@ describe('a registration the manifest declares', () => {
     })
     const context = createPluginParts('md.numen.sample', host, manifest)
 
-    context.plugin.register.reader({ id: 'pdf', component: STUB_COMPONENT })
-    context.plugin.register.tabKind({ kind: 'deck', component: STUB_COMPONENT })
-    context.plugin.register.command({ id: 'deck.open', handler: vi.fn() })
-    context.plugin.register.command({ id: 'app:file.createText', handler: vi.fn() })
-    context.plugin.register.settingsView({ id: 'floor', component: STUB_COMPONENT })
+    context.plugin.register.addReader({ id: 'pdf', component: STUB_COMPONENT })
+    context.plugin.register.addTabKind({ kind: 'deck', component: STUB_COMPONENT })
+    context.plugin.register.addCommand({ id: 'deck.open', handler: vi.fn() })
+    context.plugin.register.addCommand({ id: 'app:file.createText', handler: vi.fn() })
+    context.plugin.register.addSettingsView({ id: 'floor', component: STUB_COMPONENT })
 
     expect(registered).toHaveBeenCalledTimes(5)
   })

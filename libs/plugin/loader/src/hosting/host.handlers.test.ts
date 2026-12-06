@@ -176,7 +176,7 @@ describe('a shared command', () => {
       createMockManifest(SCANS, { name: 'Scans', version: '1', handlers: [CREATE] }),
     )
     const handler = vi.fn()
-    context.plugin.register.command({
+    context.plugin.register.addCommand({
       id: CREATE,
       handler,
       listItems: () => [{ id: 'fast', title: 'Fast' }],
@@ -199,7 +199,7 @@ describe('a shared command', () => {
       SCANS,
       createMockManifest(SCANS, { name: 'Scans', version: '1', handlers: [CREATE] }),
     )
-    context.plugin.register.command({
+    context.plugin.register.addCommand({
       id: CREATE,
       handler: vi.fn(),
       listItems: () => [
@@ -265,7 +265,7 @@ describe('a shared command', () => {
       SCANS,
       createMockManifest(SCANS, { handlers: [CREATE] }),
     )
-    ctx.plugin.register.command({
+    ctx.plugin.register.addCommand({
       id: CREATE,
       handler: vi.fn(),
       listItems: (target) => {
@@ -309,7 +309,7 @@ describe('a shared command', () => {
           SCANS,
           createMockManifest(SCANS, { handlers: [CREATE] }),
         )
-        ctx.plugin.register.command({
+        ctx.plugin.register.addCommand({
           id: CREATE,
           handler: vi.fn(),
           listItems: () => {
@@ -385,7 +385,7 @@ describe('a shared command', () => {
       if (shouldRegisterOnStart && holder.host) {
         holder.host.lifecycle
           .createContext(TIDES, createMockManifest(TIDES, { commands: ['run'] }))
-          .plugin.register.command({
+          .plugin.register.addCommand({
             id: 'run',
             handler: vi.fn(),
             listItems: () => {

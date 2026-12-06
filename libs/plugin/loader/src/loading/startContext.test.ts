@@ -17,7 +17,7 @@ interface TestParts {
       readonly tags: string[]
     }
     readonly register: {
-      readonly command: (name: string) => Disposable
+      readonly addCommand: (name: string) => Disposable
     }
     readonly events: {
       readonly onChange: (cb: () => void) => Disposable
@@ -120,7 +120,7 @@ function createFixtureParts() {
       tags: rawTags,
     },
     register: {
-      command: commandFn,
+      addCommand: commandFn,
     },
     events: {
       onChange: onChangeFn,
@@ -181,7 +181,7 @@ describe('createStartScope', () => {
     scope.cancel()
     expect(scope.isCancelled()).toBe(true)
 
-    const regResult = wrapped.plugin.register.command('open')
+    const regResult = wrapped.plugin.register.addCommand('open')
     expect(regResult.dispose()).toBeUndefined()
     expect(fixture.spies.commandFn).not.toHaveBeenCalled()
 
@@ -315,7 +315,7 @@ describe('createStartScope', () => {
     scope.end()
     expect(scope.isCancelled()).toBe(false)
 
-    const regResult = wrapped.plugin.register.command('after-end')
+    const regResult = wrapped.plugin.register.addCommand('after-end')
     expect(fixture.spies.commandFn).toHaveBeenCalledTimes(1)
     expect(regResult.dispose).not.toHaveBeenCalled()
   })

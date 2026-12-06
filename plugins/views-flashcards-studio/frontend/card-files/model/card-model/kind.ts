@@ -108,7 +108,7 @@ function createCardModelKindDefinition(deps: {
       return deps.createCardModelTabState(id)
     },
     // A card model already open under the path is the tab of that path, wherever the file has since moved.
-    identity: (path) => {
+    getIdentity: (path) => {
       const open = store.getOpenIds().find((id) => store.getPath(id) === path)
       return open === undefined ? path : open.slice(CARD_MODEL.length + 1)
     },

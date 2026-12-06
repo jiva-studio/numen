@@ -23,9 +23,9 @@ import type { ReaderProps } from './Reader.types'
 const props = withDefaults(defineProps<ReaderProps>(), {
   pages: () => [],
   at: 0,
-  picture: () => '',
-  highlights: () => [],
-  otherHighlights: () => [],
+  getPicture: () => '',
+  getHighlights: () => [],
+  getOtherHighlights: () => [],
   words: () => READER_WORDS,
   undrawn: 'Failed to load page',
   paint: onNextFrame,
@@ -94,7 +94,7 @@ const { measure, isPutting } = useRowRestore({
   scroll: scroll.moves,
 })
 
-const getImageUrl = usePageImageUrl({ getPicture: () => props.picture, drawnWidth, sharpPages })
+const getImageUrl = usePageImageUrl({ getPicture: () => props.getPicture, drawnWidth, sharpPages })
 
 /* -------------------------------- Handlers -------------------------------- */
 const isShown = (): boolean => (area.value?.clientWidth ?? 0) > 0
@@ -144,8 +144,8 @@ const onKey = (event: KeyboardEvent): boolean => {
           :key="page"
           :at="page"
           :picture="getImageUrl(page)"
-          :highlights="highlights(page)"
-          :other-highlights="otherHighlights(page)"
+          :highlights="getHighlights(page)"
+          :other-highlights="getOtherHighlights(page)"
           :page="words.page"
           :undrawn="undrawn"
           :style="getBoxStyle(page)"

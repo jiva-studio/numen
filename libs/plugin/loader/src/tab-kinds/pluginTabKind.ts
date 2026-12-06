@@ -63,7 +63,7 @@ export function pickDeclaredParts<State extends object>(
     }),
     address: pickDefinedParts({
       getState: registration.getState,
-      identity: registration.identity,
+      getIdentity: registration.getIdentity,
       navigate: registration.navigate,
       getTarget: registration.getTarget,
       getOpenTab: registration.getOpenTab,

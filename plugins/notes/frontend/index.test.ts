@@ -29,7 +29,7 @@ describe('the icon of the notes in the tab strip', () => {
     async () => {
       const { context } = createEditorSettingsContext()
       activate(context, NO_NOTES)
-      const tabKind = vi.mocked(context.register.tabKind).mock.calls[0]?.[0].icon
+      const tabKind = vi.mocked(context.register.addTabKind).mock.calls[0]?.[0].icon
       if (!tabKind) throw new Error('the plugin registered a tab kind without an icon')
 
       expect(await drawIcon(tabKind)).toBe(await drawIcon(createNamedIcon('file-text')))
@@ -44,9 +44,9 @@ describe('notes plugin lifecycle', () => {
 
     activate(context, NO_NOTES)
 
-    expect(context.register.reader).not.toHaveBeenCalled()
-    expect(context.register.tabKind).toHaveBeenCalledOnce()
-    expect(context.register.tabKind).toHaveBeenCalledWith(
+    expect(context.register.addReader).not.toHaveBeenCalled()
+    expect(context.register.addTabKind).toHaveBeenCalledOnce()
+    expect(context.register.addTabKind).toHaveBeenCalledWith(
       expect.objectContaining({
         kind: 'note',
         title: 'Note',
@@ -59,8 +59,8 @@ describe('notes plugin lifecycle', () => {
 
     activate(context, NO_NOTES)
 
-    expect(context.register.reader).not.toHaveBeenCalled()
-    expect(context.register.tabKind).toHaveBeenCalledOnce()
+    expect(context.register.addReader).not.toHaveBeenCalled()
+    expect(context.register.addTabKind).toHaveBeenCalledOnce()
   })
 
   it('registers no command, since creating a note is a command of the editor', () => {
@@ -68,7 +68,7 @@ describe('notes plugin lifecycle', () => {
 
     activate(context, NO_NOTES)
 
-    expect(context.register.command).not.toHaveBeenCalled()
+    expect(context.register.addCommand).not.toHaveBeenCalled()
   })
 
   it('registers the note-editor view where the host offers the notes of the vault', () => {
@@ -80,7 +80,7 @@ describe('notes plugin lifecycle', () => {
 
     activate(context, host)
 
-    expect(context.register.view).toHaveBeenCalledWith(
+    expect(context.register.addView).toHaveBeenCalledWith(
       expect.objectContaining({ capability: NOTE_EDITOR }),
     )
   })

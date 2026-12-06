@@ -16,7 +16,7 @@ const CONNECTIONS: ConnectionHost = {
 describe('mock plugin context', () => {
   it('manages tab kind registrations', () => {
     const ctx = createMockPluginContext({ pluginId: 'tabs-plugin' })
-    const d = ctx.register.tabKind({
+    const d = ctx.register.addTabKind({
       kind: 'custom-view',
       component: {},
       title: 'Custom View',
@@ -104,7 +104,7 @@ describe('mock plugin context', () => {
 
   it('manages settings view registrations', () => {
     const ctx = createMockPluginContext({ pluginId: 'settings-plugin' })
-    const d = ctx.register.settingsView({ id: 'floor', component: {} })
+    const d = ctx.register.addSettingsView({ id: 'floor', component: {} })
 
     expect(ctx.getRegisteredSettingsViews()).toEqual([{ id: 'floor', component: {} }])
     d.dispose()
@@ -113,14 +113,14 @@ describe('mock plugin context', () => {
 
   it('removes settings views on dispose', () => {
     const ctx = createMockPluginContext()
-    ctx.register.settingsView({ id: 'floor', component: {} })
+    ctx.register.addSettingsView({ id: 'floor', component: {} })
     ctx.dispose()
     expect(ctx.getRegisteredSettingsViews()).toHaveLength(0)
   })
 
   it('lists a slot view until it is disposed', () => {
     const ctx = createMockPluginContext({ pluginId: 'bar-plugin' })
-    const d = ctx.register.slotView({ id: 'bar', component: {} })
+    const d = ctx.register.addSlotView({ id: 'bar', component: {} })
 
     expect(ctx.getRegisteredSlotViews()).toEqual([{ id: 'bar', component: {} }])
     d.dispose()
@@ -152,7 +152,7 @@ describe('mock plugin context', () => {
   it('keeps a kind that says what its tabs hold, with the hooks it declares', async () => {
     const ctx = createMockPluginContext({ pluginId: 'graph-plugin' })
     const navigated: string[] = []
-    ctx.register.tabKind<{ here: string }>({
+    ctx.register.addTabKind<{ here: string }>({
       kind: 'graph',
       component: {},
       open: (target) => ({ here: target }),
@@ -175,7 +175,7 @@ describe('mock plugin context', () => {
   it('handles command triggers and async handlers', async () => {
     const ctx = createMockPluginContext()
     let executed = false
-    ctx.register.command({
+    ctx.register.addCommand({
       id: 'cmd.run',
       handler: async () => {
         executed = true
@@ -193,7 +193,7 @@ describe('mock plugin context', () => {
   it('gives a triggered command the item id and the values, empty by default', async () => {
     const ctx = createMockPluginContext()
     const handler = vi.fn()
-    ctx.register.command({ id: 'cmd.run', handler })
+    ctx.register.addCommand({ id: 'cmd.run', handler })
 
     await ctx.triggerCommand('cmd.run', undefined, 'w2', { window: 'north' })
     await ctx.triggerCommand('cmd.run')
@@ -205,7 +205,7 @@ describe('mock plugin context', () => {
   it('keeps the views a plugin declares and the views it mounts', () => {
     const ctx = createMockPluginContext()
     const host = createMockHostServices()
-    const declared = ctx.register.view({ capability: CONVERSATION, component: {} })
+    const declared = ctx.register.addView({ capability: CONVERSATION, component: {} })
     const element = {} as HTMLElement
 
     const view = host.ui.mountView(CONVERSATION, element, {
@@ -279,8 +279,8 @@ describe('mock plugin context', () => {
 
   it('cleans up all subscriptions on dispose', () => {
     const ctx = createMockPluginContext()
-    ctx.register.command({ id: 'c1', handler: vi.fn() })
-    ctx.register.reader({ id: 'r1', component: {} })
+    ctx.register.addCommand({ id: 'c1', handler: vi.fn() })
+    ctx.register.addReader({ id: 'r1', component: {} })
 
     expect(ctx.identity.subscriptions.length).toBe(2)
     ctx.dispose()

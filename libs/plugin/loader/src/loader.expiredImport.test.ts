@@ -54,7 +54,7 @@ describe('a plugin that started within the limit', () => {
     const host = {
       createContext: (pluginId: string) =>
         ({
-          plugin: { identity: { id: pluginId }, register: { command: registerCommand } },
+          plugin: { identity: { id: pluginId }, register: { addCommand: registerCommand } },
           host: {},
         }) as unknown as PluginParts,
       disposePlugin: vi.fn<(pluginId: string) => void>(),
@@ -78,7 +78,7 @@ describe('a plugin that started within the limit', () => {
     await loader.start()
     await loader.status.startPlugin(HARBOR)
     await vi.advanceTimersByTimeAsync(30_000 + 1_000)
-    context?.register.command({ id: 'harbor.open', handler: () => undefined })
+    context?.register.addCommand({ id: 'harbor.open', handler: () => undefined })
 
     expect(loader.status.isPluginActive(HARBOR)).toBe(true)
     expect(registerCommand).toHaveBeenCalledTimes(1)

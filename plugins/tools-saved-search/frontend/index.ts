@@ -9,7 +9,7 @@ import './styles.css'
 export const activate = (context: PluginContext, host: HostServices): void => {
   const { workspace } = host.ui
   if (!workspace) return
-  context.register.tabKind(
+  context.register.addTabKind(
     createSavedSearchKind({
       service: createSavedSearchService(),
       openAt: (path, ranges) => workspace.files.openAt(path, ranges),

@@ -50,7 +50,7 @@ const pendingThread = computed(() =>
 
 const ghost = computed(() =>
   getReachGhost(props.reach.gesture?.outcome.value ?? null, props.reach.gesture?.at.value ?? null, {
-    getRelationName: props.wording.relationName,
+    getRelationName: props.wording.getRelationName,
     nodeSize: fieldSize.value,
   }),
 )

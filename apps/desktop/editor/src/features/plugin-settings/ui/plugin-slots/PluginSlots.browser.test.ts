@@ -100,10 +100,10 @@ async function grab(root: HTMLElement, at = 0) {
   const x = grip.left + grip.width / 2
   const y = grip.top + grip.height / 2
   const pitch = rows[1]!.getBoundingClientRect().top - rows[0]!.getBoundingClientRect().top
-  await commands.pointer('move', { x, y })
-  await commands.pointer('down')
+  await commands.sendPointer('move', { x, y })
+  await commands.sendPointer('down')
   const moveTo = async (offset: number): Promise<void> => {
-    await commands.pointer('move', { x, y: y + offset })
+    await commands.sendPointer('move', { x, y: y + offset })
     await nextFrame()
   }
   return { pitch, moveTo }
@@ -119,7 +119,7 @@ describe('the slots of a plugin dragged by a real pointer', () => {
     renders = 0
     for (let offset = 8; offset <= 60; offset += 2) await moveTo(offset)
     const held = heldTop(root)
-    await commands.pointer('up')
+    await commands.sendPointer('up')
 
     expect(held).toBeGreaterThan(rest)
     expect(renders).toBeLessThanOrEqual(3)
@@ -142,7 +142,7 @@ describe('the slots of a plugin dragged by a real pointer', () => {
     for (let offset = 7; offset <= 12; offset++) await moveTo(offset)
     const after = heldTop(root)
     watcher.disconnect()
-    await commands.pointer('up')
+    await commands.sendPointer('up')
 
     expect(after).not.toBe(before)
     expect(touched).toBe(0)
@@ -158,7 +158,7 @@ describe('the slots of a plugin dragged by a real pointer', () => {
     root.addEventListener('transitionrun', () => (runs += 1))
     for (let step = 0; step < 20; step++) await moveTo(pitch / 2 + (step % 2 === 0 ? 1 : -1))
     const held = heldTop(root)
-    await commands.pointer('up')
+    await commands.sendPointer('up')
 
     expect(held).toBeGreaterThan(rest)
     expect(runs).toBeLessThanOrEqual(1)
@@ -178,7 +178,7 @@ describe('the slots of a plugin dragged by a real pointer', () => {
     )
     for (let offset = 2; offset <= 140; offset += 2) await moveTo(offset)
     const seen = [...runs.values()]
-    await commands.pointer('up')
+    await commands.sendPointer('up')
 
     expect(seen).toStrictEqual([1, 1, 1])
   })
@@ -191,7 +191,7 @@ describe('the slots of a plugin dragged by a real pointer', () => {
     for (let offset = 2; offset <= 80; offset += 4) await moveTo(offset)
     const selected = window.getSelection()?.toString() ?? ''
     const held = heldTop(root)
-    await commands.pointer('up')
+    await commands.sendPointer('up')
 
     expect(held).toBeGreaterThan(rest)
     expect(selected).toBe('')
@@ -211,14 +211,14 @@ describe('the slots of a plugin dragged by a real pointer', () => {
       const pitch =
         rowsOf(root)[1]!.getBoundingClientRect().top - rowsOf(root)[0]!.getBoundingClientRect().top
       const probe = startProbe(root)
-      await commands.pointer('move', { x, y })
-      await commands.pointer('down')
+      await commands.sendPointer('move', { x, y })
+      await commands.sendPointer('down')
       const sign = Math.sign(by)
       for (let offset = 1; offset <= Math.abs(by) * pitch + 10; offset += 2) {
-        await commands.pointer('move', { x, y: y + sign * offset })
+        await commands.sendPointer('move', { x, y: y + sign * offset })
         await nextFrame()
       }
-      await commands.pointer('up')
+      await commands.sendPointer('up')
       await untilSettled(root)
 
       expect(stored).toBeDefined()
@@ -268,7 +268,7 @@ describe('the slots of a plugin with a separator between two groups', () => {
     await nextFrame()
     const { pitch, moveTo } = await grab(root, 1)
     for (let offset = 2; offset <= pitch * 1.6; offset += 2) await moveTo(offset)
-    await commands.pointer('up')
+    await commands.sendPointer('up')
     await untilSettled(root)
 
     expect(labelsOf(root)).toStrictEqual(['one', '|', 'two', 'three', 'four'])
@@ -288,7 +288,7 @@ describe('the slots of a plugin with a separator between two groups', () => {
     await nextFrame()
     const { pitch, moveTo } = await grab(root, 2)
     for (let offset = 2; offset <= pitch * 1.6; offset += 2) await moveTo(offset)
-    await commands.pointer('up')
+    await commands.sendPointer('up')
     await untilSettled(root)
 
     expect(labelsOf(root)).toStrictEqual(['one', 'two', 'three', '|', 'four'])
@@ -309,7 +309,7 @@ describe('the slots of a plugin with a separator between two groups', () => {
     const probe = startProbe(root)
     const { pitch, moveTo } = await grab(root, 2)
     for (let offset = 1; offset <= pitch * 1.6; offset += 2) await moveTo(offset)
-    await commands.pointer('up')
+    await commands.sendPointer('up')
     await untilSettled(root)
 
     expect(stored).toBeDefined()
@@ -322,7 +322,7 @@ describe('the slots of a plugin with a separator between two groups', () => {
     const probe = startProbe(root)
     const { pitch, moveTo } = await grab(root, 1)
     for (let offset = 1; offset <= pitch * 2 + 10; offset += 2) await moveTo(offset)
-    await commands.pointer('up')
+    await commands.sendPointer('up')
     await untilSettled(root)
 
     expect(stored).toBeDefined()

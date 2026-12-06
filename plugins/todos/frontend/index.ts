@@ -152,11 +152,11 @@ export const activate = (
     }),
   )
 
-  plugin.register.slotView({
+  plugin.register.addSlotView({
     id: TODOS_VIEW,
     component: createTodosView(feed, parts.api, workspace, shown),
   })
-  const editorExtension = plugin.register.editorExtension?.bind(plugin.register)
+  const editorExtension = plugin.register.addEditorExtension?.bind(plugin.register)
   if (!editorExtension) {
     throw new Error('the todos plugin needs the editor extensions of the host')
   }

@@ -26,7 +26,7 @@ const PART_OF_HOOK: Readonly<Record<keyof Hooks, 'display' | 'events' | 'address
   onKeyPress: 'events',
   isAsking: 'events',
   getState: 'address',
-  identity: 'address',
+  getIdentity: 'address',
   navigate: 'address',
   getTarget: 'address',
   getOpenTab: 'address',
@@ -259,7 +259,7 @@ describe('a window opened with nothing to restore', () => {
     window.kinds.registerKinds([
       {
         ...placedTab('plex', 'main', 0),
-        address: { identity: () => 'main' },
+        address: { getIdentity: () => 'main' },
       },
       placedTab('agent', 'aside', 0),
       kind({ kind: 'settings' }).one,
@@ -429,7 +429,7 @@ describe('a file made as the kind that edits it', () => {
   it('is requested of nothing where the kind makes no file or is not registered', () => {
     const window = notifiedCalls([
       kind().declared,
-      kind({ kind: 'addressed', identity: (p) => p }).declared,
+      kind({ kind: 'addressed', getIdentity: (p) => p }).declared,
     ])
 
     expect(window.kinds.createFileOfKind('thing', 'dir', 'Name')).toBeUndefined()

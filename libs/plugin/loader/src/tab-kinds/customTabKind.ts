@@ -168,7 +168,7 @@ export function createReaderTabKind(
     display,
     address: {
       getState: (state) => state.place ?? undefined,
-      identity: (targetPath) => targetPath,
+      getIdentity: (targetPath) => targetPath,
       getTarget: (state) => ({ file: state.path, path: state.path, title: state.title }),
       getOpenTab: getReaderOpenTab,
     },
@@ -310,7 +310,7 @@ export function createCustomTabKind(
     ...declared.display,
   }
   const address: TabKindAddress<CustomTabState> = {
-    identity: (targetPath) => targetPath || registration.kind,
+    getIdentity: (targetPath) => targetPath || registration.kind,
     navigate: (state, targetPath, title) => {
       if (!isNotePath(targetPath)) return
       state.navigate(targetPath, title)

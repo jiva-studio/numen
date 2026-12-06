@@ -19,8 +19,8 @@ export interface NodeListeners {
   readonly show: (showing: PlexDestination) => void
   readonly reach: (pointer: PointerEvent) => void
   readonly ask: () => void
-  readonly menu: (at: Position, trigger: MenuTrigger) => void
-  readonly attend: (isAttended: boolean) => void
+  readonly openMenu: (at: Position, trigger: MenuTrigger) => void
+  readonly setAttention: (isAttended: boolean) => void
 }
 
 /** `ids` are the notes that are drawn: the listeners of any other note are dropped. */
@@ -45,8 +45,8 @@ export function useNodeHandlers(
         show: (showing) => reports.show(id, showing),
         reach: (pointer) => reports.reach(id, pointer),
         ask: () => reports.ask(id),
-        menu: (at, trigger) => reports.openMenu(id, at, trigger),
-        attend: (isAttended) => reports.setAttention(id, isAttended),
+        openMenu: (at, trigger) => reports.openMenu(id, at, trigger),
+        setAttention: (isAttended) => reports.setAttention(id, isAttended),
       }
       listenersById.set(id, listeners)
     }

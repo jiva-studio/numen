@@ -33,7 +33,7 @@ const PART_OF_HOOK: Readonly<Record<keyof Hooks, 'display' | 'events' | 'address
   onKeyPress: 'events',
   isAsking: 'events',
   getState: 'address',
-  identity: 'address',
+  getIdentity: 'address',
   navigate: 'address',
   getTarget: 'address',
   getOpenTab: 'address',

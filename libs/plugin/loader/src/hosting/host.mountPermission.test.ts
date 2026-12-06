@@ -35,7 +35,7 @@ const createHost = () => {
 type Plugin = ReturnType<ReturnType<typeof createHost>['createPlugin']>
 
 const registerNoteViewer = (owner: Plugin, capability: ViewCapability = VIEW) =>
-  owner.plugin.register.view({
+  owner.plugin.register.addView({
     capability,
     component: defineComponent({
       props: { context: { type: Object as PropType<{ path: string }>, required: true } },
@@ -95,7 +95,7 @@ describe('a view kind a plugin registers itself', () => {
   it('mounts it for any plugin when its plugin holds no vault permission', () => {
     const { createPlugin } = createHost()
     const owner = createPlugin('md.numen.owner', [])
-    owner.plugin.register.view({
+    owner.plugin.register.addView({
       capability: VIEW,
       component: defineComponent({ setup: () => () => h('p', 'plain') }),
     })
@@ -132,7 +132,7 @@ describe('a view capability named like a property of every object', () => {
       expect(() =>
         caller.host.ui.mountView(asCapability(name), element, { path: '' }),
       ).not.toThrow()
-      createPlugin('md.numen.owner', []).plugin.register.view({
+      createPlugin('md.numen.owner', []).plugin.register.addView({
         capability: asCapability(name),
         component: defineComponent({ setup: () => () => h('p', 'late') }),
       })

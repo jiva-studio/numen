@@ -86,11 +86,11 @@ export const activate = (
     getIntervalHours: () => plugin.settings.get('checkIntervalHours'),
     timer: parts.timer,
   })
-  plugin.register.slotView({
+  plugin.register.addSlotView({
     id: UPDATE_VIEW,
     component: createStatusView(plugin, host, updateModel),
   })
-  plugin.register.command({
+  plugin.register.addCommand({
     id: 'updates.check',
     handler: () => updateModel.schedule.checkNow(),
   })

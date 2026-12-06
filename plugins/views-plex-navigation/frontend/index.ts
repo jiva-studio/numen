@@ -55,7 +55,7 @@ export function createNavigationView(histories: BoardHistories) {
 }
 
 export function activate(plugin: PluginContext, _host: HostServices): void {
-  plugin.register.slotView({
+  plugin.register.addSlotView({
     id: NAVIGATION_VIEW,
     component: createNavigationView(createBoardHistories()),
   })

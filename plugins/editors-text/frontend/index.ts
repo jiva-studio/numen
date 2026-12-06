@@ -36,7 +36,7 @@ export function activate(plugin: PluginContext, host: HostServices): void {
   plugin.settings.onEditorChange((next) => {
     settings.value = next
   })
-  plugin.register.reader({
+  plugin.register.addReader({
     id: READER,
     component: createReaderTab({
       files: host.vault.files ?? NO_FILES,

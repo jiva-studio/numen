@@ -26,7 +26,7 @@ export interface NoteTabState {
   readonly isReadOnly?: Readonly<Ref<boolean>>
   readonly wikilinks?: {
     search(query: string): Promise<readonly WikilinkChoice[]>
-    headings(noteTitle: string): Promise<readonly string[]>
+    getHeadings(noteTitle: string): Promise<readonly string[]>
   }
   updateBody(text: string): void
   save(): void

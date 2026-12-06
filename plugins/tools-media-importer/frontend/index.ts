@@ -40,7 +40,7 @@ export const activate = (
       return made.value.paths
     },
   })
-  plugin.register.command({
+  plugin.register.addCommand({
     id: 'link.downloadMedia',
     listItems: async (target) => {
       if (target.noteType !== undefined && target.noteType !== 'link') return []

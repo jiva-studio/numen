@@ -80,7 +80,7 @@ export interface TabKindAddress<TabState> {
    * declares one has a tab per thing, so the same thing opened twice is the
    * tab it already has.
    */
-  identity?(targetPath: string): string
+  getIdentity?(targetPath: string): string
   /**
    * The tab moves to a path a tab linked to it moved to. A kind that declares
    * it can be linked.

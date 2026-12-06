@@ -160,12 +160,12 @@ function readEntryImports(entry, source) {
   return { modules, stylesheets };
 }
 
-/** The `register.slotView({ id, component })` calls of the entry: the id, or undefined where it cannot be read, and the modules the component expression names, and whether it names a binding of the entry that cannot be followed to an import. */
+/** The `register.addSlotView({ id, component })` calls of the entry: the id, or undefined where it cannot be read, and the modules the component expression names, and whether it names a binding of the entry that cannot be followed to an import. */
 function readSlotViews(source, bindings, modules) {
   const found = [];
   const visit = (node) => {
     const callee = ts.isCallExpression(node) ? node.expression : undefined;
-    if (callee && ts.isPropertyAccessExpression(callee) && callee.name.text === "slotView" && ts.isPropertyAccessExpression(callee.expression) && callee.expression.name.text === "register") {
+    if (callee && ts.isPropertyAccessExpression(callee) && callee.name.text === "addSlotView" && ts.isPropertyAccessExpression(callee.expression) && callee.expression.name.text === "register") {
       const options = node.arguments[0];
       const properties = new Map();
       let isOverridable = !options || !ts.isObjectLiteralExpression(options);

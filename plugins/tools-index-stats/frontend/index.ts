@@ -81,7 +81,7 @@ export const activate = (
     tasks: host.work.backgroundTasks,
     events: host.events,
   })
-  plugin.register.slotView({ id: STATS_VIEW, component: createStatusView(model) })
+  plugin.register.addSlotView({ id: STATS_VIEW, component: createStatusView(model) })
   plugin.identity.subscriptions.push({ dispose: () => model.stop() })
   model.start()
 }

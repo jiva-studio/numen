@@ -29,7 +29,7 @@ export function activate(plugin: PluginContext, host: HostServices): void {
     commands: host.ui.commands,
   })
   host.events.onVaultChange?.((event) => refresh(event.paths ?? []))
-  plugin.register.reader({
+  plugin.register.addReader({
     id: 'media-viewer',
     component: withRecordings(RecordingTab, recordings),
     title: 'Audio Player',
@@ -37,14 +37,14 @@ export function activate(plugin: PluginContext, host: HostServices): void {
     capabilities: ['recording', 'media', 'audio'],
   })
 
-  plugin.register.tabKind({
+  plugin.register.addTabKind({
     kind: RECORDER,
     open: (folder) => createRecorderTab(folder, host),
     component: MediaRecordingTab,
     title: 'Record Audio',
   })
 
-  plugin.register.tabKind<MediaTabState>({
+  plugin.register.addTabKind<MediaTabState>({
     kind: MEDIA,
     component: withRecordings(MediaTab, recordings),
     open: (path) => shallowReactive({ path }),
@@ -52,12 +52,12 @@ export function activate(plugin: PluginContext, host: HostServices): void {
       if (path) state.path = path
     },
     getTitle: (state) => getFileStem(state.path),
-    identity: (path) => path,
+    getIdentity: (path) => path,
     getTarget: (state) => ({ path: state.path, file: state.path, title: getFileStem(state.path) }),
     getOpenTab: (state) => ({ path: state.path }),
   })
 
-  plugin.register.command({
+  plugin.register.addCommand({
     id: 'recording.create',
     handler: async (target) => {
       const folder = target.isFolder ? target.path : target.path.split('/').slice(0, -1).join('/')

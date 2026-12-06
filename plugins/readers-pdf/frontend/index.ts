@@ -17,7 +17,7 @@ export { readPDFReaderPreferences, type PDFReaderPreferences } from './model/pre
 
 export function activate(plugin: PluginContext): void {
   const preferences = createPDFReaderPreferences(plugin)
-  plugin.register.reader({
+  plugin.register.addReader({
     id: 'reader-pdf',
     component: withPreferences(DocumentTab, preferences),
     title: 'PDF Reader',

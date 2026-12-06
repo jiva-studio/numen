@@ -19,7 +19,7 @@ export interface TabPlacement {
 export interface TabKindIdentity<State extends object = object> {
   kind: string
   // The identity a tab takes from what it opens on: the same `at` opened twice is one tab.
-  identity?(this: void, targetPath: string): string
+  getIdentity?(this: void, targetPath: string): string
   title?: string
   getTitle?(this: void, state: State): string
 }

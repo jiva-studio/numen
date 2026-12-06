@@ -73,19 +73,19 @@ const createPluginContext = (folder: string) => {
   return host.lifecycle.createContext(manifest.id, manifest).plugin
 }
 
-createPluginContext('tools-saved-search').register.tabKind({
+createPluginContext('tools-saved-search').register.addTabKind({
   kind: 'saved-search',
   title: 'Saved Search',
   open: (path: string) => ({ path }),
   component: createTextPane('words("lantern")'),
 })
 
-createPluginContext('views-media-viewer').register.reader({
+createPluginContext('views-media-viewer').register.addReader({
   id: 'media-viewer',
   component: createTextPane('The lantern keeper climbs the tower at dusk.', [readingTheme]),
 })
 
-createPluginContext('notes').register.tabKind({
+createPluginContext('notes').register.addTabKind({
   kind: 'note',
   title: 'Note',
   component: createTextPane('# Lantern keeper', [readingTheme]),

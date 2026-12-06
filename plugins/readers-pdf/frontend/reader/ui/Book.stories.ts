@@ -139,8 +139,8 @@ const renderBook = (height: string) => () => ({
         style="height: 100%"
         :pages="pages"
         :at="page"
-        :picture="picture"
-        :highlights="highlightsOn"
+        :get-picture="picture"
+        :get-highlights="highlightsOn"
         @go="go"
       />
     </div>

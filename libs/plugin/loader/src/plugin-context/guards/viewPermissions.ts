@@ -53,6 +53,6 @@ export function requireViewRegistration(capability: string, caller: PermissionTa
   }
   const rule = VIEW_RULES.get(capability)
   for (const permission of rule?.registrant ?? []) {
-    checkPermission(caller, permission, 'register.view')
+    checkPermission(caller, permission, 'register.addView')
   }
 }

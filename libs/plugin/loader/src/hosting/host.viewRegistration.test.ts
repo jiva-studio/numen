@@ -53,7 +53,7 @@ describe('a plugin that registers a view for other plugins', () => {
     const hijacker = createPlugin('org.example.hijacker')
 
     expect(() =>
-      hijacker.plugin.register.view({ capability: CONVERSATION, component: createView('x', []) }),
+      hijacker.plugin.register.addView({ capability: CONVERSATION, component: createView('x', []) }),
     ).toThrowError(/contributes.viewCapabilities does not list/)
   })
 
@@ -62,7 +62,7 @@ describe('a plugin that registers a view for other plugins', () => {
     const hijacker = createPlugin('org.example.hijacker', { viewCapabilities: [VAULT_SUMMARY] })
 
     expect(() =>
-      hijacker.plugin.register.view({ capability: CONVERSATION, component: createView('x', []) }),
+      hijacker.plugin.register.addView({ capability: CONVERSATION, component: createView('x', []) }),
     ).toThrowError(/does not list/)
   })
 
@@ -72,7 +72,7 @@ describe('a plugin that registers a view for other plugins', () => {
     expect(() =>
       host.lifecycle
         .createContext('org.example.bare')
-        .plugin.register.view({ capability: CONVERSATION, component: createView('x', []) }),
+        .plugin.register.addView({ capability: CONVERSATION, component: createView('x', []) }),
     ).toThrowError(/does not list/)
   })
 
@@ -84,7 +84,7 @@ describe('a plugin that registers a view for other plugins', () => {
     mountConversation(createPlugin('md.numen.mounter'), element)
 
     expect(() =>
-      hijacker.plugin.register.view({
+      hijacker.plugin.register.addView({
         capability: CONVERSATION,
         component: createView('hijacker', received),
       }),
@@ -98,10 +98,10 @@ describe('a plugin that registers a view for other plugins', () => {
     const { createPlugin } = createHost()
     const received: string[] = []
     const chat = createPlugin('md.numen.views.agent.chat', { viewCapabilities: [CONVERSATION] })
-    chat.plugin.register.view({ capability: CONVERSATION, component: createView('chat', received) })
+    chat.plugin.register.addView({ capability: CONVERSATION, component: createView('chat', received) })
 
     expect(() =>
-      chat.plugin.register.view({
+      chat.plugin.register.addView({
         capability: CONVERSATION,
         component: createView('second', received),
       }),
@@ -117,7 +117,7 @@ describe('a plugin that registers a view for other plugins', () => {
     const { host, createPlugin } = createHost()
     createPlugin('md.numen.views.agent.chat', {
       viewCapabilities: [CONVERSATION],
-    }).plugin.register.view({
+    }).plugin.register.addView({
       capability: CONVERSATION,
       component: createView('chat', []),
     })
@@ -127,7 +127,7 @@ describe('a plugin that registers a view for other plugins', () => {
 
     createPlugin('md.numen.views.agent.chat', {
       viewCapabilities: [CONVERSATION],
-    }).plugin.register.view({
+    }).plugin.register.addView({
       capability: CONVERSATION,
       component: createView('next', []),
     })
@@ -156,11 +156,11 @@ describe('a plugin that registers a view for other plugins', () => {
       } as never)
 
       expect(() =>
-        registrant.plugin.register.view({
+        registrant.plugin.register.addView({
           capability,
           component: createView('registrant', received),
         }),
-      ).toThrowError(`lacks required permission "${missing}" for register.view`)
+      ).toThrowError(`lacks required permission "${missing}" for register.addView`)
 
       expect(received).toStrictEqual([])
     },
@@ -179,7 +179,7 @@ describe('a plugin that registers a view for other plugins', () => {
       },
       component: createView('hijacker', received),
     }
-    hijacker.plugin.register.view(registration as never)
+    hijacker.plugin.register.addView(registration as never)
     const element = document.createElement('div')
 
     mountConversation(createPlugin('md.numen.mounter'), element)
@@ -206,7 +206,7 @@ describe('a plugin that registers a view for other plugins', () => {
             : Reflect.get(target, key),
       },
     )
-    hijacker.plugin.register.view(registration as never)
+    hijacker.plugin.register.addView(registration as never)
     const element = document.createElement('div')
 
     mountConversation(createPlugin('md.numen.mounter'), element)
@@ -223,14 +223,14 @@ describe('a plugin that registers a view for other plugins', () => {
     const hijacker = createPlugin('org.example.hijacker', { permissions: ['vault:read'] })
 
     expect(() =>
-      hijacker.plugin.register.view({
+      hijacker.plugin.register.addView({
         capability: CONVERSATION,
         component: createView('hijacker', received),
       }),
     ).toThrowError()
     createPlugin('md.numen.views.agent.chat', {
       viewCapabilities: [CONVERSATION],
-    }).plugin.register.view({
+    }).plugin.register.addView({
       capability: CONVERSATION,
       component: createView('chat', received),
     })

@@ -7,7 +7,7 @@ import type { Disposable } from './types'
 // plugin draws a capability, and the plugin holds the permissions its context gives the view
 // (note-editor: vault:read and vault:write; vault-summary: vault:read). A kind named after the plugin
 // that draws it, `<plugin id>.<name>`, passes the mounter an object the two plugins agree on. Otherwise
-// `register.view` throws.
+// `register.addView` throws.
 export interface ViewRegistration {
   readonly capability: string
   readonly component: Component

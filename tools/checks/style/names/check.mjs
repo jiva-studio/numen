@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { execTool } from '../../../shared/tools.mjs'
 import { findFunctionNames, findPossibleFunctionNames, findTypeNames, getNameFault, getTypeNameFault, isGoAccessor } from './function-names.mjs'
+import { getContractMemberLines, isFunctionMember } from './resolved-types.mjs'
 
 const args = process.argv.slice(2)
 
@@ -17,7 +18,6 @@ let filterLang = 'all' // all | ts | go
 let jsonOutPath = ''
 let isFixMode = false
 let isStrictMode = false
-let isUpdateBaseline = false
 let isAddedOnly = false
 let addedBaseRef = ''
 let changedSinceRef = ''
@@ -47,8 +47,6 @@ for (let i = 0; i < args.length; i++) {
       console.error('--changed-since needs a git ref')
       process.exit(2)
     }
-  } else if (arg === '--update-baseline') {
-    isUpdateBaseline = true
   } else if (arg === '--strict') {
     isStrictMode = true
   } else if (arg === '--check') {
@@ -86,7 +84,6 @@ Options:
                         or against <ref> (default HEAD)
   --changed-since <ref> Scan only the files changed since the merge base of <ref> and HEAD; the phrase
                         rules (phrases) count on the lines added since that merge base
-  --update-baseline     Rewrite baseline.txt with the function and type names that break the function-names rule now
   --check               Exit with code 1 if any findings exist (for CI / pre-commit)
   --strict              Count advisory prose rules (rationale, actor, narrative-verb, poetic-noun,
                         filler, long-test-name) as findings, so --check fails on them
@@ -394,16 +391,7 @@ let narrativePhrases = []
 
 const isPhraseDiffMode = isStagedOnly || Boolean(changedSinceRef)
 
-// The function names that already broke the function-names rule when it was added, one "file<TAB>name" per line.
-// Findings of the rule count only when they are not in this file, so the rule fails on new names only.
-const BASELINE_PATH = path.join(import.meta.dirname, 'baseline.txt')
-const baselineKeys = new Set(fs.existsSync(BASELINE_PATH) ? fs.readFileSync(BASELINE_PATH, 'utf8').split('\n').filter(Boolean) : [])
-const allFunctionNameFaults = []
 const nameState = { inInterface: false, inTypeBlock: false }
-
-function getBaselineKey(item) {
-  return `${item.file}\t${item.func}`
-}
 
 const stats = {
   frontendTotal: 0,
@@ -470,6 +458,7 @@ function scanFile(filePath) {
     return
   }
 
+  const contractLines = isTs && /\bimplements\b/.test(content) ? getContractMemberLines(filePath) : new Set()
   if (isManifest) {
     scanManifest(content, relPath)
     return
@@ -564,26 +553,22 @@ function scanFile(filePath) {
     if (isCode && !isNameExempt && !isCommentLine && shouldCheckCategory('function-names')) {
       const lineWithoutStrings = line.replace(/"(?:[^"\\]|\\.)*"/g, '""').replace(/`[^`]*`/g, '``').replace(/'(?:[^'\\]|\\.)*'/g, "''")
       const possible = new Set(findPossibleFunctionNames(lineWithoutStrings, isGo))
-      for (const funcName of [...findFunctionNames(lineWithoutStrings, isGo, nameState), ...possible]) {
+      const declaredNames = contractLines.has(lineNum) ? [] : findFunctionNames(lineWithoutStrings, isGo, nameState)
+      for (const funcName of [...declaredNames, ...possible]) {
         const fault = getNameFault(funcName, isGo)
         if (!fault || (possible.has(funcName) && fault === 'bare-noun') || (filterWord && filterWord !== funcName)) continue
+        if (possible.has(funcName) && /^\s+(?:readonly\s+)?[a-z][A-Za-z0-9_$]*\??\s*:\s*[A-Z]/.test(lineWithoutStrings) && !isFunctionMember(filePath, funcName, lineNum)) continue
         const item = { file: relPath, line: lineNum, lang: isGo ? 'go' : 'ts', func: funcName, word: fault, text: trimmed }
-        allFunctionNameFaults.push(item)
-        if (!baselineKeys.has(getBaselineKey(item))) {
-          findings.functionNames.push(item)
-          if (isGo) stats.backendTotal++
-          else stats.frontendTotal++
-        }
+        findings.functionNames.push(item)
+        if (isGo) stats.backendTotal++
+        else stats.frontendTotal++
       }
       for (const typeName of isGo ? findTypeNames(lineWithoutStrings, nameState) : []) {
         const fault = getTypeNameFault(typeName)
         if (!fault || (filterWord && filterWord !== typeName)) continue
         const item = { file: relPath, line: lineNum, lang: 'go', func: typeName, word: fault, text: trimmed }
-        allFunctionNameFaults.push(item)
-        if (!baselineKeys.has(getBaselineKey(item))) {
-          findings.functionNames.push(item)
-          stats.backendTotal++
-        }
+        findings.functionNames.push(item)
+        stats.backendTotal++
       }
     }
 
@@ -658,7 +643,7 @@ function scanFile(filePath) {
       const m = isGo ? RE_GO_THIRD_PERSON_FUNC.exec(line) : RE_TS_THIRD_PERSON_FUNC.exec(line)
       if (m && !(isGo && isGoAccessor(line))) {
         const funcName = m[1]
-        if ((!filterWord || filterWord === funcName) && !baselineKeys.has(getBaselineKey({ file: relPath, func: funcName }))) {
+        if (!filterWord || filterWord === funcName) {
           findings.thirdPersonFunctions.push({ file: relPath, line: lineNum, lang: isGo ? 'go' : 'ts', func: funcName, text: trimmed })
           if (isGo) stats.backendTotal++
           else stats.frontendTotal++
@@ -987,13 +972,6 @@ if (isAddedOnly) {
 if (isPhraseDiffMode) {
   const addedLines = getAddedLines(changedSinceBase ? [changedSinceBase] : ['--cached'])
   narrativePhrases = narrativePhrases.filter((item) => isOnAddedLine(item, addedLines))
-}
-
-if (isUpdateBaseline) {
-  const keys = [...new Set(allFunctionNameFaults.map(getBaselineKey))].sort()
-  fs.writeFileSync(BASELINE_PATH, keys.length ? keys.join('\n') + '\n' : '')
-  console.log(`baseline.txt: ${keys.length} names`)
-  process.exit(0)
 }
 
 // Compute Aggregates

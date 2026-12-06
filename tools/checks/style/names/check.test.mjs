@@ -418,3 +418,36 @@ describe('Go type names of a gerund or a participle', () => {
     assertClean('t/h.ts', 'export type Listing = string\n')
   })
 })
+
+describe('names a library interface fixes for the class that implements it', () => {
+  const library = path.join(ROOT, 'contract', 'node_modules', 'reporting')
+  fs.mkdirSync(library, { recursive: true })
+  fs.writeFileSync(path.join(library, 'package.json'), '{"name":"reporting","version":"1.0.0","types":"index.d.ts"}')
+  fs.writeFileSync(path.join(library, 'index.d.ts'), 'export interface Reporter {\n  printsToStdio?(): boolean\n}\n')
+  const header = "import type { Reporter } from 'reporting'\n\nexport default class Report implements Reporter {\n"
+
+  it('accepts a public method the library interface declares', () => {
+    assertClean('contract/a.ts', header + '  printsToStdio(): boolean {\n    return false\n  }\n}\n')
+  })
+  it('flags a public method the interface does not declare, a private one, and one of a class that implements nothing', () => {
+    assertFlagged('contract/b.ts', header + '  listings(): boolean {\n    return false\n  }\n}\n', 'functionNames')
+    assertFlagged('contract/c.ts', header + '  private printsToStdio(): boolean {\n    return false\n  }\n}\n', 'functionNames')
+    assertFlagged('contract/f.ts', header + '  public static printsToStdio(): boolean {\n    return false\n  }\n}\n', 'functionNames')
+    assertFlagged('contract/d.ts', 'export default class Report {\n  printsToStdio(): boolean {\n    return false\n  }\n}\n', 'functionNames')
+  })
+  it('flags a method of a class that implements an interface of the repository', () => {
+    assertFlagged('contract/e.ts', "import type { Reporter } from './reporter'\n\nexport default class Report implements Reporter {\n  printsToStdio(): boolean {\n    return false\n  }\n}\n", 'functionNames')
+  })
+})
+
+describe('members typed by a type of the same name', () => {
+  it('accepts one whose resolved type is no function and flags one that is, or that does not resolve', () => {
+    const dir = path.join(ROOT, 'typed')
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(dir, 'types.ts'), "export const Rating = { GOOD: 'good' } as const\nexport type Rating = (typeof Rating)[keyof typeof Rating]\ntype Callback = (id: string) => void\nexport type Following = Callback\nexport interface Listing {\n  (id: string): void\n}\n")
+    assertClean('typed/a.ts', "import type { Rating } from './types'\n\nexport interface Request {\n  rating?: Rating\n}\n")
+    assertFlagged('typed/b.ts', "import type { Following } from './types'\n\nexport interface Deps {\n  readonly following: Following\n}\n", 'functionNames')
+    assertFlagged('typed/c.ts', "import type { Listing } from './types'\n\nexport interface Deps {\n  readonly listing: Listing\n}\n", 'functionNames')
+    assertFlagged('typed/d.ts', 'export interface Deps {\n  readonly following: Following\n}\n', 'functionNames')
+  })
+})

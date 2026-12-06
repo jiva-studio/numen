@@ -9,13 +9,13 @@ import test from 'node:test'
 import { UNREADABLE_FIELD, listBackendRegistrations, readRegistrations } from './registrations.mjs'
 
 test('a call with the options on one line is read', () => {
-  assert.deepEqual(readRegistrations("ctx.register.command({ id: 'a.b', handler })"), [
+  assert.deepEqual(readRegistrations("ctx.register.addCommand({ id: 'a.b', handler })"), [
     { fields: ['id', 'handler'], id: 'a.b' },
   ])
 })
 
 test('a call with other indentation and a quoted key is read', () => {
-  const source = "ctx.register.command({\n\t\t'id': 'a.b',\n\t\thandler: () => 1,\n\t})"
+  const source = "ctx.register.addCommand({\n\t\t'id': 'a.b',\n\t\thandler: () => 1,\n\t})"
   assert.deepEqual(readRegistrations(source), [{ fields: ['id', 'handler'], id: 'a.b' }])
 })
 
@@ -23,20 +23,20 @@ test('options held in a constant, with the id in another constant, are read', ()
   const source = [
     "const ID = 'a.b'",
     'const options = { id: ID, handler: () => 1, title: "T" } as const',
-    'register.command(options)',
+    'register.addCommand(options)',
   ].join('\n')
   assert.deepEqual(readRegistrations(source), [{ fields: ['id', 'handler', 'title'], id: 'a.b' }])
 })
 
 test('a call with options this cannot follow is listed as unreadable', () => {
-  assert.deepEqual(readRegistrations('ctx.register.command(build())'), [
+  assert.deepEqual(readRegistrations('ctx.register.addCommand(build())'), [
     { fields: [UNREADABLE_FIELD], id: undefined },
   ])
 })
 
 test('a mention in a comment or a string is not a call', () => {
   assert.deepEqual(
-    readRegistrations("// register.command({ id: 'x' })\nconst s = 'register.command({})'"),
+    readRegistrations("// register.addCommand({ id: 'x' })\nconst s = 'register.addCommand({})'"),
     [],
   )
 })
