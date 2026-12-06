@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, it } from 'node:test'
@@ -150,7 +150,7 @@ describe('Layer 1 static scanners', () => {
     try {
       writeFileSync(join(dir, 'helpers.test.ts'), 'export const run = (code) => eval(code)\n')
       writeFileSync(join(dir, 'Panel.stories.ts'), 'export const a = new Function("x")\n')
-      const result = runStatic({ dir })
+      const result = runStatic({ dir, files: ['Panel.stories.ts', 'helpers.test.ts'] })
       assert.deepEqual(result.findings.map((f) => `${f.file}:${f.rule}`).sort(), [
         'Panel.stories.ts:new-function',
         'helpers.test.ts:eval',
@@ -167,12 +167,30 @@ describe('Layer 1 static scanners', () => {
         join(dir, 'embed.go'),
         'package plugin\nimport _ "embed"\n//go:embed payload.bin\nvar data []byte\n',
       )
-      const result = runStatic({ dir })
+      const result = runStatic({ dir, files: ['embed.go'] })
       const embed = result.findings.find((f) => f.rule === 'go-binary-embed')
       assert.ok(embed, 'expected go-binary-embed finding')
       assert.equal(embed.severity, 'critical')
       assert.equal(embed.file, 'embed.go')
       assert.ok(result.riskyFiles.includes('embed.go'))
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('scans exactly the files it is given, vendor/ and node_modules/ included', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'numen-audit-files-'))
+    try {
+      mkdirSync(join(dir, 'vendor'))
+      mkdirSync(join(dir, 'node_modules'))
+      writeFileSync(join(dir, 'vendor', 'run.js'), 'export const run = (code) => eval(code)\n')
+      writeFileSync(join(dir, 'node_modules', 'index.js'), 'export const a = new Function("x")\n')
+      writeFileSync(join(dir, 'local.js'), 'export const run = (code) => eval(code)\n')
+      const result = runStatic({ dir, files: ['node_modules/index.js', 'vendor/run.js'] })
+      assert.deepEqual(result.findings.map((f) => `${f.file}:${f.rule}`).sort(), [
+        'node_modules/index.js:new-function',
+        'vendor/run.js:eval',
+      ])
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

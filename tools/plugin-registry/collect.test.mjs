@@ -924,3 +924,77 @@ test('the GitHub accounts of the commits of a path are read page by page', async
   assert.deepEqual(accounts.get('b0'), { login: 'bea', avatarUrl: null })
   assert.deepEqual(requests, [commitsUrl(1), commitsUrl(2)])
 })
+
+test('an external plugin gets the audit of the version its release lists and its revocation', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'plugin-registry-external-audit-'))
+  const record = (version, commit, status) => ({
+    version,
+    commit,
+    auditedAt: '2026-12-06T00:00:00Z',
+    status,
+    mode: 'full',
+    promptVersion: 'v1',
+    model: null,
+    summary: `${status} at ${version}`,
+    findings: [],
+  })
+  const collect = (records, revoked = []) => {
+    writeFileSync(
+      join(root, 'tools', 'plugin-registry', 'registry.json'),
+      JSON.stringify({ external: [SOURCE], revoked }),
+    )
+    return collectRegistry({
+      root,
+      outDir: join(root, 'out'),
+      previous: null,
+      quality: null,
+      sources: join(root, 'tools', 'plugin-registry', 'registry.json'),
+      audits: { [SOURCE.id]: { version: records[0].version, status: records[0].status, records } },
+      isOffline: false,
+      fetcher: createFetcher(createRelease(), []),
+      verifiers: VERIFIERS,
+      generatedAt: '2026-12-06T00:00:00.000Z',
+    })
+  }
+  const findPlugin = (registry) => registry.plugins.find((one) => one.id === SOURCE.id)
+  try {
+    mkdirSync(join(root, 'plugins'), { recursive: true })
+    mkdirSync(join(root, 'tools', 'plugin-registry'), { recursive: true })
+
+    const other = findPlugin(await collect([record('2.1.0', 'b', 'pass')]))
+    assert.equal(other.audit, null)
+    assert.deepEqual(
+      other.checks.find((one) => one.id === 'audit'),
+      {
+        id: 'audit',
+        status: 'skipped',
+        detail: 'Not audited yet.',
+      },
+    )
+
+    const audited = findPlugin(
+      await collect([record('2.1.0', 'b', 'pass'), record('2.0.0', 'a', 'fail')]),
+    )
+    assert.equal(audited.audit.version, '2.0.0')
+    assert.equal(audited.audit.commit, 'a')
+    assert.deepEqual(
+      audited.checks.find((one) => one.id === 'audit'),
+      {
+        id: 'audit',
+        status: 'fail',
+        detail: 'fail at 2.0.0',
+      },
+    )
+
+    const revoked = findPlugin(
+      await collect(
+        [record('2.0.0', 'a', 'pass')],
+        [{ id: SOURCE.id, version: '2.0.0', reason: 'Malicious release' }],
+      ),
+    )
+    assert.equal(revoked.isRevoked, true)
+    assert.equal(revoked.checks.find((one) => one.id === 'audit').status, 'fail')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})

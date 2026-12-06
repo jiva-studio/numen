@@ -34,8 +34,8 @@ const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'))
 
 /**
  * Turns each prepared plugin and its review into a record, writes the updated histories and the
- * summary index to `outDir`. A plugin without a review result gets no record, so the next run
- * audits it again.
+ * summary index to `outDir`. A prepared `failure` is recorded as it is. A plugin without a review
+ * result gets no record, so the next run audits it again.
  *
  * @returns {{ updatedPlugins: string[], failedPlugins: string[] }}
  */
@@ -55,7 +55,15 @@ export function publishAudits({
     .filter((name) => name.endsWith('.json') && name !== FAILED_FILE)
     .sort()
   for (const name of names) {
-    const { pluginId, history, record } = readJson(join(preparedDir, name))
+    const { pluginId, history, record, failure } = readJson(join(preparedDir, name))
+    if (failure) {
+      const updatedHistory = prependAuditRecord(history, failure)
+      writePluginHistory(outDir, updatedHistory)
+      summariesById[pluginId] = buildAuditSummary(updatedHistory)
+      updatedPlugins.push(pluginId)
+      console.log(`${pluginId}: fail (${failure.summary})`)
+      continue
+    }
     if (!record) {
       if (history.records.length > 0) summariesById[pluginId] = buildAuditSummary(history)
       continue

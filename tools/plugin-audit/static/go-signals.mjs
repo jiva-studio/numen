@@ -1,8 +1,8 @@
 /**
- * Runs `tools/plugin-registry/gosource --audit` on a plugin directory and maps Go AST signals
- * into structured audit findings.
+ * Runs `tools/plugin-registry/gosource --audit` on the Go files of a plugin and maps Go AST
+ * signals into structured audit findings.
  */
-import { relative, sep } from 'node:path'
+import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runTool } from '../../shared/tools.mjs'
 
@@ -43,14 +43,17 @@ const formatSignalMessage = (signal) => {
 }
 
 /**
- * Runs `gosource --audit` on `dir` and returns findings and whether any exec call was found.
+ * Runs `gosource --audit` on the Go files `files` of `dir` and returns findings and whether any
+ * exec call was found.
  *
  * @param {string} dir - plugin root directory
+ * @param {string[]} files - Go files by path from `dir`
  * @returns {{ findings: { severity: 'critical' | 'warning', layer: 'static', rule: string, file: string, line: number, message: string }[], hasExec: boolean, riskyFiles: string[] }}
  */
-export function scanGoSignals(dir) {
-  const result = runTool('go', ['run', '.', '--audit', dir], {
+export function scanGoSignals(dir, files) {
+  const result = runTool('go', ['run', '.', '--audit'], {
     cwd: GOSOURCE_DIR,
+    input: files.map((file) => `${join(dir, file)}\n`).join(''),
     env: { ...process.env, GOWORK: 'off' },
     encoding: 'utf8',
     maxBuffer: MAX_BUFFER,

@@ -48,6 +48,29 @@ describe('Audit scheduling policy and history', () => {
     assert.equal(decide({ ...passing, permissions: undefined }), 'full')
   })
 
+  it('runs a full audit when the files changed since the latest record are unknown', () => {
+    const decision = decideAuditMode({
+      commit: 'c2',
+      promptVersion: PROMPT_VERSION,
+      records: [
+        {
+          commit: 'c1',
+          promptVersion: PROMPT_VERSION,
+          model: null,
+          mode: 'full',
+          status: 'pass',
+          permissions: [],
+          signals: { isNetworked: false, hosts: [], hasExec: false, dependencies: [] },
+        },
+      ],
+      changedFiles: null,
+    })
+    assert.deepEqual(decision, {
+      mode: 'full',
+      reason: 'files changed since the previous audit are unknown',
+    })
+  })
+
   it('runs a full audit when process execution or the dependency list changed', () => {
     const latest = {
       commit: 'c1',

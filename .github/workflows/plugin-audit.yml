@@ -1,9 +1,11 @@
 name: Plugin security audit
 
 # Runs the two-layer security audit daily before plugin-registry.yml and publishes per-plugin
-# audit histories and the combined audits.json index to Bunny Storage. Three jobs keep the secrets
-# apart: prepare (Layer 1 and the policy) holds none, review (the Layer 2 agent) holds only the
-# agent token behind an egress allowlist, publish holds only the storage keys.
+# audit histories and the combined audits.json index to Bunny Storage. It audits the plugins of
+# plugins/ and the latest release of each external plugin of tools/plugin-registry/registry.json.
+# Three jobs keep the secrets apart: prepare (Layer 1 and the policy, fetching external sources
+# from GitHub) holds only the read-only job token, review (the Layer 2 agent) holds only the agent
+# token behind an egress allowlist, publish holds only the storage keys.
 on:
   schedule:
     - cron: '30 6 * * *'
@@ -64,16 +66,23 @@ jobs:
             esac
           }
           fetch_file "$base/registry/audits.json" "$RUNNER_TEMP/work/audits.json"
-          for manifest in plugins/*/manifest.json; do
-            id=$(jq -r '.id // empty' "$manifest" 2>/dev/null || true)
+          {
+            for manifest in plugins/*/manifest.json; do
+              jq -r '.id // empty' "$manifest" 2>/dev/null || true
+            done
+            jq -r '.external[].id' tools/plugin-registry/registry.json
+          } | while read -r id; do
             if [[ "$id" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]]; then
               fetch_file "$base/catalog/$id/audit.json" "$RUNNER_TEMP/catalog/$id/audit.json"
             fi
           done
 
+      # GITHUB_TOKEN goes only to the GitHub REST API that names the release commits of external
+      # plugins; their source is fetched without credentials.
       - id: prepare
         name: Run Layer 1 and plan the reviews
         env:
+          GITHUB_TOKEN: ${{ github.token }}
           NUMEN_AUDIT_LLM_MODEL: ${{ vars.NUMEN_AUDIT_LLM_MODEL }}
           NUMEN_AUDIT_PROMPT_VERSION: ${{ vars.NUMEN_AUDIT_PROMPT_VERSION }}
           PLUGIN: ${{ inputs.plugin }}

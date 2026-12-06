@@ -284,29 +284,3 @@ func inspectInitBody(fset *token.FileSet, in imports, body *ast.BlockStmt, resul
 		return true
 	})
 }
-
-func listAuditGoFiles(roots []string) ([]string, error) {
-	var files []string
-	for _, root := range roots {
-		err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			if d.IsDir() {
-				base := d.Name()
-				if base == ".git" || base == "node_modules" || base == "vendor" {
-					return filepath.SkipDir
-				}
-				return nil
-			}
-			if strings.HasSuffix(p, ".go") && !strings.HasSuffix(p, "_test.go") {
-				files = append(files, p)
-			}
-			return nil
-		})
-		if err != nil {
-			return nil, err
-		}
-	}
-	return files, nil
-}

@@ -65,17 +65,21 @@ function buildFindingUrl(commit: string, file: string, line: number | null): str
                       {record.findings.map((finding) => (
                         <li>
                           <code>{finding.severity}</code>{' '}
-                          <a
-                            href={buildFindingUrl(record.commit, finding.file, finding.line)}
-                            target="_blank"
-                            rel="noopener"
-                          >
-                            <code>
-                              {finding.file}
-                              {finding.line ? `#L${finding.line}` : ''}
-                            </code>
-                          </a>
-                          {' — '}
+                          {finding.file && (
+                            <>
+                              <a
+                                href={buildFindingUrl(record.commit, finding.file, finding.line)}
+                                target="_blank"
+                                rel="noopener"
+                              >
+                                <code>
+                                  {finding.file}
+                                  {finding.line ? `#L${finding.line}` : ''}
+                                </code>
+                              </a>
+                              {' — '}
+                            </>
+                          )}
                           {finding.message}
                         </li>
                       ))}

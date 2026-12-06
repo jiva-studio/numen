@@ -81,7 +81,9 @@ The registry runs these checks itself and shows them on the Quality tab of each 
 
 The answer is yes when there is a counted client call, a framed origin or a download.
 
-For an external plugin, the source is cloned at the tag of its release; where git is not installed or the clone fails, `stories` and `network` are left out, the vulnerabilities are not scanned and no dependency is listed.
+For an external plugin, the source is fetched at the commit of its release tag by `tools/plugin-registry/revision.mjs`: a shallow fetch into a bare repository without git config, credentials, hooks, submodules or LFS, its regular files written from the object database (symbolic links and submodules left out) within 10,000 files, 64 MiB in all and 8 MiB per file. Where git is not installed, the fetch fails or the source breaks a limit, `stories` and `network` are left out, the vulnerabilities are not scanned and no dependency is listed.
+
+The security audit (`tools/plugin-audit`) reads the same source of the latest release of each external plugin, as it reads a folder of `plugins/`, and records the release commit. A release without a `manifest.json` of the listed id, or one whose source breaks a limit, gets a failing audit record for that commit.
 
 ## Building it locally
 
