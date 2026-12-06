@@ -143,6 +143,35 @@ test('a vulnerability links to its OSV page', async () => {
   assert.equal(vulnerabilities.rows[0].href, 'https://osv.dev/vulnerability/GO-2026-0001')
 })
 
+test('the tests section lists the test counts and each measured target', async () => {
+  const sections = listQualitySections(await readPlugin('md.numen.engines.transcription'))
+  const tests = sections.find((one) => one.id === 'tests')
+
+  assert.deepEqual(
+    tests.rows.map((row) => [
+      row.name.map((one) => one.text).join(' '),
+      row.value.map((line) => line.map((one) => one.text).join(' ')).join(' '),
+    ]),
+    [
+      ['Go tests', '162'],
+      ['Mutation score', '78.4%'],
+      ['Coverage', '71.2%'],
+    ],
+  )
+  assert.equal(tests.note, null)
+})
+
+test('the tests section of an external plugin says the author reported it', async () => {
+  const sections = listQualitySections(await readPlugin('org.example.word-count'))
+  const tests = sections.find((one) => one.id === 'tests')
+
+  assert.deepEqual(
+    tests.rows.map((row) => row.value[0][0].text),
+    ['70%', '90%'],
+  )
+  assert.equal(tests.note.text, 'Reported by the author.')
+})
+
 test('a plugin with no quality has only its checks', async () => {
   const sections = listQualitySections(await readPlugin('md.numen.tools.sync'))
 

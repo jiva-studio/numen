@@ -10,8 +10,13 @@
 import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { parseManifest } from '../shared/manifests.mjs'
+import {
+  formatQualityFile,
+  getPluginQualityFile,
+  readQualityFile,
+} from '../shared/plugin-quality.mjs'
 import { findTool } from '../shared/tools.mjs'
 import { verifyFileAttestation } from './attestation.mjs'
 import {
@@ -36,7 +41,7 @@ import {
   splitReadme,
   toManifestJson,
 } from './entry.mjs'
-import { getExternalQuality } from './quality.mjs'
+import { getQuality } from './quality.mjs'
 import { fetchSource, getGitHubRemote } from './revision.mjs'
 import { inspectSource } from './source.mjs'
 
@@ -323,6 +328,12 @@ const readChangelog = async (repo, github) => {
     }))
 }
 
+const writeQualityFile = (dir, file) => {
+  const path = join(dir, getPluginQualityFile(file.pluginId))
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(path, formatQualityFile(file))
+}
+
 const readJsonFile = (bytes) => {
   if (bytes === null) return null
   try {
@@ -335,7 +346,8 @@ const readJsonFile = (bytes) => {
 /**
  * The entry of an external plugin, or the previous entry when its latest release is unchanged.
  * Screenshots are written under `outDir/<id>/screenshots/`, which is published at
- * `plugins/registry/`.
+ * `plugins/registry/`, and the `quality.json` of the release, as `readQualityFile` reads it, under
+ * `qualityOutDir/catalog/<id>/quality.json`, which is published at `plugins/`.
  *
  * @param {{ id: string, repo: string, author: string }} source - a row of `tools/plugin-registry/registry.json`
  * @param {object} context
@@ -344,6 +356,7 @@ const readJsonFile = (bytes) => {
  * @param {Map<string, number>} context.knownSizes - download sizes by SHA-256
  * @param {(url: string) => Promise<number | null>} context.getSize
  * @param {string} context.outDir - the folder the registry is written to
+ * @param {string | null} [context.qualityOutDir] - the folder the quality file is written to
  * @param {typeof DEFAULT_VERIFIERS} [context.verifiers]
  * @param {ReturnType<typeof import('./source.mjs').createSourceReaders>} context.readers - the
  *   license and vulnerability readers
@@ -491,9 +504,11 @@ export const collectExternal = async (source, context) => {
   const learnedOwnerId = provenance?.ownerId ?? ownerId
   const permissionsAdded = listAddedPermissions(fields, previous)
   const updatedAt = release.published_at ?? null
-  const quality = getExternalQuality(
+  const qualityFile = readQualityFile(
     readJsonFile(await github.getFile(source.repo, ref, 'quality.json')),
+    source.id,
   )
+  const quality = getQuality(qualityFile, 'author', qualityFile?.tests)
   const inspected = await verifiers.inspectRelease({
     repo: source.repo,
     tag,
@@ -506,7 +521,7 @@ export const collectExternal = async (source, context) => {
     reason: 'The source could not be cloned.',
   }
 
-  return {
+  const entry = {
     ...fields,
     source: {
       kind: 'external',
@@ -541,11 +556,13 @@ export const collectExternal = async (source, context) => {
       checkArtifacts(artifacts),
       attestation,
       checkHasTests(quality?.tests),
-      checkMutationScore(quality?.entries),
+      checkMutationScore(quality?.targets),
       inspected && checkStories(inspected.stories),
       inspected && checkNetwork(inspected.network),
       checkVulnerabilities(scan),
     ].filter(Boolean),
     quality,
   }
+  if (qualityFile && context.qualityOutDir) writeQualityFile(context.qualityOutDir, qualityFile)
+  return entry
 }

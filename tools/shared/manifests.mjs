@@ -163,6 +163,10 @@ export const readPluginManifests = (pluginsDir = PLUGINS_DIR) =>
     return { name, file, ...readManifestFile(file) }
   })
 
+/** The id of each plugin under `pluginsDir`, by folder name. */
+export const readPluginIdsByFolder = (pluginsDir = PLUGINS_DIR) =>
+  new Map(readPluginManifests(pluginsDir).map(({ name, manifest }) => [name, manifest.id]))
+
 /**
  * The file of a plugin that holds the manifest entries of folder sharing. A build adds them to
  * manifest.json only with NUMEN_SHARING=1 (`tools/build-plugin-index/sharing.mjs`).

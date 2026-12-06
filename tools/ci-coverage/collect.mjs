@@ -17,7 +17,7 @@
  * `--out`, and leaves the badge as it is. `--merge` reads one such file of each kind
  * and writes the badge and the quality file from all their modules.
  *
- * `--quality` also writes the coverage of each plugin target as a quality file of
+ * `--quality` also writes the coverage of each plugin target as a measurement of
  * `tools/shared/plugin-quality.mjs`.
  */
 import { execTool } from '../shared/tools.mjs'
@@ -25,9 +25,9 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { dirname, join } from 'node:path'
 import { updateBadgeBranch } from '../shared/badge.mjs'
 import {
+  createMeasurement,
   formatQualityFile,
   isPluginTarget,
-  mergeQualityFile,
   roundScore,
 } from '../shared/plugin-quality.mjs'
 import { getTargets, isGeneratedGoSource, isMutatedGo, root } from '../ci-mutation/targets.mjs'
@@ -169,7 +169,7 @@ const writePluginQuality = (file, measured) => {
   const measuredAt = new Date().toISOString()
   const entries = listPluginCoverage(measured, measuredAt)
   mkdirSync(dirname(file), { recursive: true })
-  writeFileSync(file, formatQualityFile(mergeQualityFile(null, entries, measuredAt)))
+  writeFileSync(file, formatQualityFile(createMeasurement(entries, measuredAt)))
   console.log(`[coverage] ${entries.length} plugin coverage entries written to ${file}`)
 }
 

@@ -364,6 +364,39 @@ describe('a spread entered from the adjacent document', () => {
     expect(copyWrites).toStrictEqual(['translate -1400px 0', 'translate 0px 0'])
   })
 
+  it('keeps the copy one spread from the columns on every frame while time passes between the two', () => {
+    let frameTime = 0
+    let clockTime = 0
+    const queue: FrameRequestCallback[] = []
+    vi.spyOn(performance, 'now').mockImplementation(() => clockTime)
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      queue.push(callback)
+      return queue.length
+    })
+    const { turns, writes } = setUp(MARKS, 0, true, 200)
+    const { leaving, copyWrites } = createLeavingSpread('0px 0')
+
+    turns.moves.enterSpread(3, 'back', leaving)
+    for (let index = 0; index < 20; index += 1) {
+      frameTime += 20
+      clockTime = frameTime
+      for (const callback of queue.splice(0)) {
+        callback(frameTime)
+        clockTime += 3
+      }
+    }
+
+    const toPlace = (one: string) => Number.parseFloat(one.replace('translate ', ''))
+    const columns = writes.map(toPlace)
+    const copy = copyWrites.map(toPlace)
+    expect(columns.length).toBeGreaterThan(5)
+    expect(copy).toHaveLength(columns.length)
+    for (const [index, place] of columns.entries()) {
+      expect((copy[index] as number) - place).toBeCloseTo(4000)
+    }
+    vi.restoreAllMocks()
+  })
+
   it('removes the copy without a drawn document', () => {
     const { turns } = setUp(MARKS, 0, false)
     const { holder, leaving } = createLeavingSpread('0px 0')

@@ -1,102 +1,61 @@
 /**
- * The quality of a plugin as the registry shows it. A plugin of this repository takes the numbers
- * of the nightly mutation and coverage workflows (`tools/shared/plugin-quality.mjs`) and the tests
- * counted in its folder; a plugin of another repository takes the `quality.json` its author
- * publishes.
+ * The quality of a plugin as the registry shows it, from a quality file of
+ * `tools/shared/plugin-quality.mjs`. A plugin of this repository takes its file from the downloads
+ * zone, where the nightly mutation and coverage workflows write it, and the tests counted in its
+ * folder; a plugin of another repository takes the `quality.json` its author publishes, tests
+ * included.
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { listPluginTargets } from '../shared/plugin-quality.mjs'
+import {
+  getPluginQualityFile,
+  hasTests,
+  readQualityFile,
+  readTests,
+} from '../shared/plugin-quality.mjs'
 
-const KINDS = ['mutation', 'coverage']
-
-const readFromFolder = (dir, kind) => {
-  const file = join(dir, `${kind}.json`)
+const readFromFolder = (dir, pluginId) => {
+  const file = join(dir, getPluginQualityFile(pluginId))
   return existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null
 }
 
-const readFromUrl = async (base, kind, fetcher) => {
-  const response = await fetcher(`${base.replace(/\/+$/, '')}/${kind}.json`)
+const readFromUrl = async (base, pluginId, fetcher) => {
+  const path = getPluginQualityFile(pluginId)
+  const response = await fetcher(`${base.replace(/\/+$/, '')}/${path}`)
   if (response.status === 404) return null
-  if (!response.ok) throw new Error(`${kind}.json was answered with ${response.status}`)
+  if (!response.ok) throw new Error(`${path} was answered with ${response.status}`)
   return response.json()
 }
 
 /**
- * The quality files at `source`, a folder or an https URL holding `mutation.json` and
- * `coverage.json`, as maps by target. A missing file is an empty map; no source is two empty maps.
+ * The reader of each plugin's quality file at `source`, a folder or an https URL holding
+ * `catalog/<plugin-id>/quality.json` as the downloads zone holds it under `plugins/`, as
+ * `readQualityFile` reads it. A missing file, and every file without a source, is null.
  *
  * @param {string | null} source
  * @param {typeof fetch} fetcher
- * @returns {Promise<{ mutation: Map<string, object>, coverage: Map<string, object> }>}
+ * @returns {(pluginId: string) => Promise<object | null>}
  */
-export const readQualityFiles = async (source, fetcher = fetch) => {
-  const files = {}
-  for (const kind of KINDS) {
-    let file = null
-    if (source?.startsWith('https://')) file = await readFromUrl(source, kind, fetcher)
-    else if (source) file = readFromFolder(source, kind)
-    files[kind] = new Map((file?.targets ?? []).map((one) => [one.target, one]))
+export const createQualityReader =
+  (source, fetcher = fetch) =>
+  async (pluginId) => {
+    if (source?.startsWith('https://')) {
+      return readQualityFile(await readFromUrl(source, pluginId, fetcher), pluginId)
+    }
+    if (source) return readQualityFile(readFromFolder(source, pluginId), pluginId)
+    return null
   }
-  return files
-}
-
-const getLatest = (...dates) => dates.filter(Boolean).sort().at(-1) ?? null
-
-const hasTests = (tests) => tests.go + tests.typescript + tests.stories > 0
 
 /**
- * The quality of the plugin folder `folder`: one entry per measured target and the counts of its
- * tests; null when nothing was measured and it holds no tests.
+ * The quality of a plugin in its registry entry: the targets of its quality file and the counts
+ * of its tests; null when nothing was measured and no test is counted.
  *
- * @param {string} folder
- * @param {{ mutation: Map<string, object>, coverage: Map<string, object> }} files
- * @param {{ go: number, typescript: number, stories: number }} tests
+ * @param {ReturnType<typeof readQualityFile>} file - the plugin's quality file
+ * @param {'numen' | 'author'} reportedBy
+ * @param {{ go: number, typescript: number, stories: number } | null | undefined} tests
  */
-export const getInternalQuality = (folder, files, tests) => {
-  const entries = listPluginTargets(folder).flatMap(({ target, kind }) => {
-    const mutation = files.mutation.get(target)
-    const coverage = files.coverage.get(target)
-    if (!mutation && !coverage) return []
-    return [
-      {
-        target,
-        kind,
-        mutationScore: mutation?.mutationScore ?? null,
-        coverage: coverage?.coverage ?? null,
-        measuredAt: getLatest(mutation?.measuredAt, coverage?.measuredAt),
-      },
-    ]
-  })
-  return entries.length === 0 && !hasTests(tests) ? null : { reportedBy: 'numen', entries, tests }
-}
-
-const readPercent = (value) =>
-  typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100 ? value : null
-
-const readCount = (value) => (Number.isSafeInteger(value) && value >= 0 ? value : 0)
-
-const readTests = (tests) => ({
-  go: readCount(tests?.go),
-  typescript: readCount(tests?.typescript),
-  stories: readCount(tests?.stories),
-})
-
-/**
- * The quality an author reports in `quality.json`; null when the file is absent or names no
- * percentage and no test count.
- */
-export const getExternalQuality = (document) => {
-  if (document === null || typeof document !== 'object') return null
-  const mutationScore = readPercent(document.mutationScore)
-  const coverage = readPercent(document.coverage)
-  const tests = readTests(document.tests)
-  const isMeasured = mutationScore !== null || coverage !== null
-  if (!isMeasured && !hasTests(tests)) return null
-  const measuredAt = typeof document.measuredAt === 'string' ? document.measuredAt : null
-  return {
-    reportedBy: 'author',
-    entries: isMeasured ? [{ target: null, kind: null, mutationScore, coverage, measuredAt }] : [],
-    tests,
-  }
+export const getQuality = (file, reportedBy, tests) => {
+  const targets = file?.targets ?? []
+  const counts = readTests(tests)
+  return targets.length === 0 && !hasTests(counts) ? null : { reportedBy, targets, tests: counts }
 }

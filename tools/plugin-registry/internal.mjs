@@ -31,7 +31,7 @@ import {
   toManifestJson,
 } from './entry.mjs'
 import { listManualPages } from './manual.mjs'
-import { getInternalQuality } from './quality.mjs'
+import { getQuality } from './quality.mjs'
 import { inspectSource } from './source.mjs'
 import { countTests } from './tests.mjs'
 
@@ -199,7 +199,8 @@ export const verifyInternalRelease = async ({
  * @param {(url: string) => Promise<number | null>} context.getSize - the size of a file at a URL
  * @param {(path: string) => Promise<Map<string, { login: string, avatarUrl: string | null }>>} context.getCommitAccounts
  *   - the GitHub accounts of the commits that touched a path, by commit hash
- * @param {{ mutation: Map<string, object>, coverage: Map<string, object> }} context.quality
+ * @param {(pluginId: string) => Promise<object | null>} context.readQuality - the quality file of a
+ *   plugin, as `readQualityFile` of `tools/shared/plugin-quality.mjs` reads it
  * @param {ReturnType<typeof import('./source.mjs').createSourceReaders>} context.readers - the
  *   license and vulnerability readers
  * @returns {Promise<object>} the registry entry
@@ -220,7 +221,7 @@ export const collectInternal = async (folder, context) => {
   const permissionsAdded = listAddedPermissions(fields, previous)
   const downloads = await describeDownloads(json.dependencies, context.knownSizes, context.getSize)
   const tests = countTests(dir)
-  const quality = getInternalQuality(folder, context.quality, tests)
+  const quality = getQuality(await context.readQuality(fields.id), 'numen', tests)
   const source = await inspectSource({
     dir,
     lockRoot: context.root,
@@ -268,7 +269,7 @@ export const collectInternal = async (folder, context) => {
       checkAddedPermissions(permissionsAdded),
       internalAttestation,
       checkHasTests(tests),
-      checkMutationScore(quality?.entries),
+      checkMutationScore(quality?.targets),
       checkStories(source.stories),
       checkManualPages(listManualPages(context.root, fields)),
       checkNetwork(source.network),

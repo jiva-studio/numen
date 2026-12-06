@@ -38,6 +38,17 @@ interface RunningTurn {
   to: string
 }
 
+/** The start of a turn, shared by the turns that are drawn as one. */
+interface TurnClock {
+  began?: number
+}
+
+interface TurnMotion {
+  readonly duration: number
+  readonly clock?: TurnClock
+  readonly onEnd?: () => void
+}
+
 const runningTurns = new WeakMap<HTMLElement, RunningTurn>()
 
 /** The `translate` in pixels a running turn of `text` goes to, or the one `text` has without a turn. */
@@ -52,7 +63,11 @@ function stopTurn(text: HTMLElement): void {
   runningTurns.delete(text)
 }
 
-function translatePaper(text: HTMLElement, to: string, duration: number, onEnd?: () => void): void {
+function translatePaper(
+  text: HTMLElement,
+  to: string,
+  { duration, clock = {}, onEnd }: TurnMotion,
+): void {
   if (runningTurns.get(text)?.to === to) return
   stopTurn(text)
   const from = Number.parseFloat(text.style.translate)
@@ -63,12 +78,11 @@ function translatePaper(text: HTMLElement, to: string, duration: number, onEnd?:
     onEnd?.()
     return
   }
-  let began: number | undefined
   const running: RunningTurn = { frame: 0, to }
   runningTurns.set(text, running)
   const draw = (now: number): void => {
-    began ??= Math.max(now, performance.now())
-    const time = Math.min(Math.max((now - began) / duration, 0), 1)
+    clock.began ??= Math.max(now, performance.now())
+    const time = Math.min(Math.max((now - clock.began) / duration, 0), 1)
     if (time >= 1) {
       text.style.translate = to
       runningTurns.delete(text)
@@ -95,17 +109,17 @@ interface Entrance {
 function startEntrance({ text, rest, step, leaving, getDuration }: Entrance): void {
   const from = leaving ? Number.parseFloat(leaving.copy.style.translate) || 0 : 0
   const remaining = leaving ? from - leaving.target : 0
+  const clock: TurnClock = {}
   stopTurn(text)
   text.style.translate = `${rest + step + remaining}px 0`
-  translatePaper(text, `${rest}px 0`, getDuration(text))
+  translatePaper(text, `${rest}px 0`, { duration: getDuration(text), clock })
   if (!leaving) return
   leaving.copy.style.translate = `${from}px 0`
-  translatePaper(
-    leaving.copy,
-    `${leaving.target - step}px 0`,
-    getDuration(leaving.copy),
-    leaving.remove,
-  )
+  translatePaper(leaving.copy, `${leaving.target - step}px 0`, {
+    duration: getDuration(leaving.copy),
+    clock,
+    onEnd: leaving.remove,
+  })
 }
 
 export interface BookTurnsOptions {
@@ -141,7 +155,9 @@ export function useBookTurns(options: BookTurnsOptions) {
     activeSpread.value = Math.min(Math.max(spread, 0), Math.max(options.spreadCount.value - 1, 0))
     if (!options.paper.value) return
     const to = `${-getSpreadStart(options.flow.value, activeSpread.value)}px 0`
-    translatePaper(options.paper.value, to, how === 'smooth' ? getDuration(options.paper.value) : 0)
+    translatePaper(options.paper.value, to, {
+      duration: how === 'smooth' ? getDuration(options.paper.value) : 0,
+    })
   }
 
   const enterSpread = (

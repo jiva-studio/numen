@@ -50,6 +50,10 @@ func TestMain(m *testing.M) {
 		if _, err := fmt.Fprint(os.Stderr, lines); err != nil {
 			os.Exit(2)
 		}
+		// Close stderr before os.Exit; coverage exit hooks run inside os.Exit and write to os.Stderr.
+		if err := os.Stderr.Close(); err != nil {
+			os.Exit(2)
+		}
 		os.Exit(1)
 	}
 	os.Exit(m.Run())

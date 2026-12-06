@@ -12,7 +12,7 @@ Every folder of `plugins/` with a `manifest.json` is in the registry. Its entry 
 - `screenshots/<name>-light.webp` and `screenshots/<name>-dark.webp`, one pair per screenshot;
 - the changelog: the commits that touched the folder, grouped by the commit that changed the `version` of the manifest;
 - the contributors: the people who wrote the commits that touched the folder, one per email address as `.mailmap` maps it, named as in their newest commit, with their commit counts, bots left out; online with a GitHub token, each also gets the login and avatar of their GitHub account from the commits API;
-- the mutation score and the coverage of the nightly `mutation.yml` and `coverage.yml`, which publish them at `https://dl.numen.md/plugins/quality/mutation.json` and `https://dl.numen.md/plugins/quality/coverage.json`;
+- the mutation score and the coverage of the nightly `mutation.yml` and `coverage.yml`, which merge their numbers into each plugin's quality file at `https://dl.numen.md/plugins/catalog/<id>/quality.json` ([quality file](#quality-file)), the file the registry reads;
 - the tests of the folder, counted from the syntax trees of the source without running them, so commented-out code and text in strings do not count: the Go functions `go test` runs, `TestXxx(*testing.T)` and `FuzzXxx(*testing.F)` in `*_test.go`, read by `tools/plugin-registry/gosource` (a Go program on `go/parser`), TypeScript cases `it(` and `test(` in `*.test.ts` (an `.each` table counts once), and the stories exported from `*.stories.ts`, which run as browser tests; `node_modules`, `dist` and `testdata` are left out;
 - the dependencies and their vulnerabilities, below.
 
@@ -42,10 +42,31 @@ A repository of a plugin holds, at the tag of its latest GitHub release:
 - `manifest.json`, whose `id` is the id listed in `tools/plugin-registry/registry.json`;
 - `README.md`, with an introduction before `<!-- more -->`;
 - `screenshots/<name>-light.webp` and `screenshots/<name>-dark.webp`;
-- optionally `quality.json`, `{ "coverage": 82.5, "mutationScore": 71.0, "measuredAt": "<ISO time>", "tests": { "go": 40, "typescript": 120, "stories": 12 } }`, percentages and test counts the site shows as reported by the author;
+- optionally `quality.json`, a [quality file](#quality-file), whose numbers the site shows as reported by the author;
 - a LICENSE that GitHub recognizes.
 
 The release carries one artifact per platform, named with the system (`darwin` or `macos`, `linux`, `windows`) and the architecture (`amd64`, `arm64`), for example `word-count-linux-amd64.tar.gz`. The notes of the releases are the plugin's changelog. A release is asked for with the ETag of the previous registry, and a release with the same tag and publication time keeps its previous entry and is not downloaded again.
+
+## Quality file
+
+Every plugin, of this repository or another, has one quality file in the same format, at `https://dl.numen.md/plugins/catalog/<id>/quality.json`: the nightly `mutation.yml` and `coverage.yml` write those of this repository's plugins, and the registry copies the `quality.json` of an external plugin's latest release there after reading it.
+
+```json
+{
+  "pluginId": "org.example.word-count",
+  "measuredAt": "2026-12-06T04:00:00Z",
+  "targets": [
+    { "kind": "go", "mutationScore": 84.2, "coverage": 78.5, "measuredAt": "2026-12-06T04:00:00Z" },
+    { "kind": "ts", "mutationScore": null, "coverage": 66.7, "measuredAt": "2026-12-06T04:00:00Z" }
+  ],
+  "tests": { "go": 40, "typescript": 120, "stories": 12 }
+}
+```
+
+- `pluginId` is the id of the manifest; a file naming another plugin is ignored;
+- each target is the Go code (`"go"`), the TypeScript code (`"ts"`) or the whole plugin (`null`), with a mutation score and a statement coverage in percent from 0 to 100, either `null` when not measured; a target with another kind, a second target of the same kind, and a target with neither number are left out;
+- `tests` is optional and read only for external plugins: the tests of this repository's plugins are counted in their folders; a count that is not a non-negative integer is 0;
+- a file with no target and no test is ignored.
 
 ## Checks
 
@@ -92,4 +113,4 @@ node tools/plugin-registry/collect.mjs --out .registry --offline
 NUMEN_PLUGIN_REGISTRY_FILE=$PWD/.registry/latest.json npm run build --prefix apps/landing
 ```
 
-The collect needs Go, which reads the Go code of each plugin, and the `typescript` package. `--offline` also skips the vulnerability scan and reads Go licenses from the module cache only. `--quality <dir>` reads `mutation.json` and `coverage.json` from a folder; `tools/plugin-registry/quality-from-run.mjs` writes that folder from the artifacts of a `mutation.yml` run and a `coverage.yml` run. Without NUMEN_PLUGIN_REGISTRY_FILE the site reads the published registry, and a registry it cannot read fails the build.
+The collect needs Go, which reads the Go code of each plugin, and the `typescript` package. `--offline` also skips the vulnerability scan and reads Go licenses from the module cache only. `--quality <dir or https URL>` reads `catalog/<id>/quality.json` of each plugin under it; `tools/plugin-registry/quality-from-run.mjs` writes that folder from the artifacts of a `mutation.yml` run and a `coverage.yml` run. `--quality-out <dir>` writes `catalog/<id>/quality.json` of each external plugin fetched under it, the folder the workflow publishes at `plugins/`. Without NUMEN_PLUGIN_REGISTRY_FILE the site reads the published registry, and a registry it cannot read fails the build.
