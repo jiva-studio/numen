@@ -7,14 +7,11 @@ import {
   describeProbe,
   formatNoise,
   getCalibrationNote,
-  getErrorMessage,
   getHistogramBars,
   getInitialManual,
   getMarkerPercent,
   getSourceLabel,
 } from './present'
-
-const reported = (text: string): Error => Object.assign(new Error(text), { name: 'ReportedError' })
 
 describe('present', () => {
   it('names each source', () => {
@@ -73,10 +70,5 @@ describe('present', () => {
     expect(describeProbe(0.46, true)).toBe('Best match 0.46 — above the threshold (passes)')
     expect(describeProbe(0.3, false)).toBe('Best match 0.30 — below the threshold')
     expect(describeProbe(0, false)).toBe('The vault has no indexed passages yet.')
-  })
-
-  it('shows the words of a thrown value, not its text', () => {
-    expect(getErrorMessage(reported('x'))).toBe('x')
-    expect(getErrorMessage('y')).toBe('Numen is not responding; retrying')
   })
 })

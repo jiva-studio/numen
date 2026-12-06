@@ -1,9 +1,8 @@
 import { onScopeDispose, ref } from 'vue'
-import type { PluginIdentity } from '@numen/plugin-sdk'
+import { formatErrorMessage, type PluginIdentity } from '@numen/plugin-sdk'
 import { getFailureCode, type SubscriptionClient } from '../api/subscription'
 import { subscriptionClient } from '../api/wire'
 import { WORDS as words } from '../words'
-import { getMessage } from './subscriptionAccount'
 import { createPoller, GLOBAL_TIMER, type Timer } from './polling'
 import type { useSubscriptionSession } from './subscriptionSession'
 
@@ -40,7 +39,7 @@ export function useSubscriptionPayment(
   const isPaid = (): boolean => account.phase.value === 'active'
 
   function reportProblem(failure: unknown): void {
-    problem.value = getMessage(failure)
+    problem.value = formatErrorMessage(failure)
   }
 
   const poller = createPoller({
@@ -97,7 +96,7 @@ export function useSubscriptionPayment(
     } catch (failure) {
       if (!isCurrent()) return
       if (getFailureCode(failure) === 'already_exists') await session.actions.load()
-      else problem.value = getMessage(failure)
+      else problem.value = formatErrorMessage(failure)
     } finally {
       if (isCurrent()) starting.value = false
     }
