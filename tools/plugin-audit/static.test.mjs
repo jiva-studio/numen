@@ -25,6 +25,15 @@ describe('Layer 1 static scanners', () => {
     assert.equal(invFindings[0].severity, 'critical')
   })
 
+  it('accepts a zero-width joiner inside an emoji sequence and reports a lone one', () => {
+    const family = `const label = "👨‍👩‍👧 family";`
+    const toned = `const label = "👩🏽‍💻 coder";`
+    const lone = `const name = "ad‍min";`
+    assert.deepEqual(scanUnicode('src/label.ts', family), [])
+    assert.deepEqual(scanUnicode('src/label.ts', toned), [])
+    assert.equal(scanUnicode('src/name.ts', lone).length, 1)
+  })
+
   it('detects minified JS/TS lines and high-entropy blobs as warnings', () => {
     const longLine = `const x = "${'a'.repeat(520)}";`
     const minified = scanEntropy('src/bundle.js', longLine)
