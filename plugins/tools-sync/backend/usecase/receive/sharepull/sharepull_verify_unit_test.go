@@ -233,7 +233,7 @@ func TestPullShare_OpenMetaRejections(t *testing.T) {
 		rev := &note.Revision{
 			VaultID:       h.vaultID,
 			FileID:        fileID,
-			BlobID:        bytes.Repeat([]byte{byte(seq)}, 16),
+			BlobID:        bytes.Repeat([]byte{byte(seq & 0xff)}, 16),
 			BlobHash:      bytes.Repeat([]byte{1}, 32),
 			EncryptedMeta: encMeta,
 			ShareRootID:   h.shareID,

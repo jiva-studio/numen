@@ -23,7 +23,7 @@ func sealOwnedShare(t *testing.T, keys identity.AccountKeys, shareID []byte, ver
 	if err != nil {
 		t.Fatal(err)
 	}
-	return share.OwnedShare{ShareRootID: hex.EncodeToString(shareID), Version: version, HeadID: []byte{byte(version)}, Key: sealedKey, Sealed: getSealedState()}
+	return share.OwnedShare{ShareRootID: hex.EncodeToString(shareID), Version: version, HeadID: []byte{byte(version & 0xff)}, Key: sealedKey, Sealed: getSealedState()}
 }
 
 func TestWriteOwnedShares_KeepsASealedStateThatAnotherStateOpens(t *testing.T) {

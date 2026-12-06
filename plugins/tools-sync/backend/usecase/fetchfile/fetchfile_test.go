@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
@@ -28,7 +29,7 @@ func countRanges(t *testing.T, w *synctest.PhoneWorld) int {
 	if len(stored) != 1 {
 		t.Fatalf("the server holds %d files, want the guide only", len(stored))
 	}
-	return int((int64(stored[0].GetRevision().GetBlobSize()) + fill.RangeSize - 1) / fill.RangeSize)
+	return int((checkedint.ClampUint64ToInt64(stored[0].GetRevision().GetBlobSize()) + fill.RangeSize - 1) / fill.RangeSize)
 }
 
 func TestFetchFile_PlacesTheWholeFileAndListsItNoMore(t *testing.T) {

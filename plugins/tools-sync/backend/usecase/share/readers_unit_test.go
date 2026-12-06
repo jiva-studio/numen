@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/syncformat"
 )
@@ -44,7 +45,7 @@ func addActiveShareFixture(
 		l.append(t, domainshare.LogAddReader, reader.Root, nil, domainshare.OwnerBody{Reader: &added})
 	}
 	for _, reader := range removed {
-		epoch := uint32(len(l.keys))
+		epoch := checkedint.ClampUint32(len(l.keys))
 		previous, err := syncformat.New().SealPreviousKey(rand.Reader, keys[epoch], keys[epoch-1], shareID, epoch)
 		if err != nil {
 			t.Fatal(err)

@@ -21,7 +21,7 @@ import (
 type memReservations struct{ open map[string]bool }
 
 func (m *memReservations) Start(_ context.Context, vault []byte, _ int64) (transfer.Upload, error) {
-	id := []byte{0xb1, byte(len(m.open) + 1)}
+	id := []byte{0xb1, byte((len(m.open) + 1) & 0xff)}
 	m.open[string(id)] = true
 	return transfer.Upload{Vault: vault, URL: "", ExpiresAt: time.Time{}, Blob: id, PartSize: 16 << 20, PartCount: 5, Done: nil}, nil
 }

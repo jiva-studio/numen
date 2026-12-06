@@ -173,11 +173,11 @@ func (w *World) MakeRevision(t *testing.T, seq uint64, fileID []byte, version ui
 	meta := note.Meta{
 		Path: filePath, Size: int64(len(body)), MTime: w.Clock.Time.UnixNano(), Hash: note.Hash(body), Key: key[:], Kind: note.KindMarkdown,
 	}
-	sealed, err := syncformat.New().SealVaultMeta(bytes.NewReader(bytes.Repeat([]byte{byte(seq + 1)}, 64)), w.VaultKey, w.Remote, fileID, meta)
+	sealed, err := syncformat.New().SealVaultMeta(bytes.NewReader(bytes.Repeat([]byte{byte((seq + 1) & 0xff)}, 64)), w.VaultKey, w.Remote, fileID, meta)
 	if err != nil {
 		t.Fatalf("SealMeta: %v", err)
 	}
-	blobID := bytes.Repeat([]byte{byte(seq + 10)}, 16)
+	blobID := bytes.Repeat([]byte{byte((seq + 10) & 0xff)}, 16)
 	sum := sha256.Sum256(body)
 	w.Blobs.Bodies[string(blobID)] = slices.Clone(body)
 	var rev note.Revision

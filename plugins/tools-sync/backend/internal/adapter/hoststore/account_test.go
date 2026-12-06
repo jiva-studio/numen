@@ -93,7 +93,7 @@ func TestWritePin_ConcurrentWrites(t *testing.T) {
 	errs := make(chan error, count)
 	for i := range count {
 		group.Go(func() {
-			errs <- hoststore.NewAccount(state).WritePin(t.Context(), fmt.Sprintf("sync-%d.example", i), []byte{byte(i + 1)})
+			errs <- hoststore.NewAccount(state).WritePin(t.Context(), fmt.Sprintf("sync-%d.example", i), []byte{byte((i + 1) & 0xff)})
 		})
 	}
 	group.Wait()
@@ -105,7 +105,7 @@ func TestWritePin_ConcurrentWrites(t *testing.T) {
 	}
 
 	for i := range count {
-		if key, err := hoststore.NewAccount(state).ReadPin(t.Context(), fmt.Sprintf("sync-%d.example", i)); err != nil || !bytes.Equal(key, []byte{byte(i + 1)}) {
+		if key, err := hoststore.NewAccount(state).ReadPin(t.Context(), fmt.Sprintf("sync-%d.example", i)); err != nil || !bytes.Equal(key, []byte{byte((i + 1) & 0xff)}) {
 			t.Errorf("pin %d = %v (%v), want it kept", i, key, err)
 		}
 	}

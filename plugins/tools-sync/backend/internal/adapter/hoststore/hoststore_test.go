@@ -10,6 +10,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/hosttest"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/hoststore"
@@ -45,7 +46,7 @@ func newStateWithCounter(t *testing.T) (*hoststore.State, *atomic.Int64, domain.
 	return hoststore.New(countingHost{Host: synctest.Host{Root: vault}, writes: writes}), writes, vault.Vault().ID
 }
 
-func fileID(n int) []byte { return binary.BigEndian.AppendUint32(nil, uint32(n)) }
+func fileID(n int) []byte { return binary.BigEndian.AppendUint32(nil, checkedint.ClampUint32(n)) }
 
 func TestUpdateLink_TwoWritersLoseNoUpdate(t *testing.T) {
 	state, _, id := newStateWithCounter(t)
@@ -58,9 +59,9 @@ func TestUpdateLink_TwoWritersLoseNoUpdate(t *testing.T) {
 		group.Go(func() {
 			err := hoststore.NewLinks(state).UpdateLink(t.Context(), id, func(link *vaultlink.Link) error {
 				if n%2 == 0 {
-					link.AddRemoved(vaultlink.RemovedFile{FileID: fileID(n), Version: uint64(n + 1)})
+					link.AddRemoved(vaultlink.RemovedFile{FileID: fileID(n), Version: checkedint.ClampUint64(n + 1)})
 				} else {
-					link.AddRetired(vaultlink.RetiredFile{FileID: fileID(n), Version: uint64(n + 1)})
+					link.AddRetired(vaultlink.RetiredFile{FileID: fileID(n), Version: checkedint.ClampUint64(n + 1)})
 				}
 				return nil
 			})

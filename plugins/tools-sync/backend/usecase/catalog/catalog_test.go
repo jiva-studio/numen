@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"strconv"
 	"testing"
 	"time"
 
@@ -284,7 +285,7 @@ func TestConnectVault_FailsAfterThreeLostRaces(t *testing.T) {
 	rival := 0
 	racing.before = func() {
 		rival++
-		name := "Other " + string(rune('0'+rival))
+		name := "Other " + strconv.Itoa(rival)
 		second.AddVault(t, name)
 		second.Connect(t, domain.VaultID(name))
 	}

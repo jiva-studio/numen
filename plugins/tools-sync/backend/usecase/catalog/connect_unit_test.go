@@ -54,15 +54,15 @@ type fakeConnectFormat struct{}
 func (fakeConnectFormat) CheckEntry(*vaultlink.CatalogEntry) error { return nil }
 
 func (fakeConnectFormat) GetEntryID(entry *vaultlink.CatalogEntry) [32]byte {
-	return sha256.Sum256(append(append([]byte{byte(entry.Version)}, entry.VaultID...), entry.EncryptedBody...))
+	return sha256.Sum256(append(append([]byte{byte(entry.Version & 0xff)}, entry.VaultID...), entry.EncryptedBody...))
 }
 
 func (fakeConnectFormat) GetEntryMessage(entry *vaultlink.CatalogEntry) []byte {
-	return append(append([]byte{byte(entry.Version)}, entry.VaultID...), entry.EncryptedBody...)
+	return append(append([]byte{byte(entry.Version & 0xff)}, entry.VaultID...), entry.EncryptedBody...)
 }
 
 func (fakeConnectFormat) EncodeEntry(entry *vaultlink.CatalogEntry) ([]byte, error) {
-	return append([]byte{byte(entry.Version)}, entry.VaultID...), nil
+	return append([]byte{byte(entry.Version & 0xff)}, entry.VaultID...), nil
 }
 
 func (fakeConnectFormat) VerifySignature(_, _, _ []byte) bool { return true }

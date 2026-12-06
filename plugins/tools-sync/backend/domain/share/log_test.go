@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/trust"
@@ -557,8 +558,8 @@ func TestFollower_ReadNameIgnoresInactiveOrUnopenedBodies(t *testing.T) {
 
 func (w *world) startEpoch(t *testing.T, kind share.LogKind, subject, previous []byte) {
 	t.Helper()
-	epoch := uint32(len(w.keys))
-	w.keys = append(w.keys, newKey(byte(epoch+1)))
+	epoch := checkedint.ClampUint32(len(w.keys))
+	w.keys = append(w.keys, newKey(byte((epoch+1)&0xff)))
 	if previous == nil {
 		sealed, err := syncformat.New().SealPreviousKey(rand.Reader, w.keys[epoch], w.keys[epoch-1], getLogShareID(), epoch)
 		if err != nil {

@@ -10,6 +10,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
@@ -578,7 +579,7 @@ func TestEndorse_ConfirmVaultBatchingAndRounds(t *testing.T) {
 		}
 		env.revs.getPageFn = func(call int, _ []byte, _ uint64, _ uint32) (note.RevisionPage, error) {
 			if call == 1 {
-				return note.RevisionPage{Changes: heads, NextSeq: uint64(total)}, nil
+				return note.RevisionPage{Changes: heads, NextSeq: checkedint.ClampUint64(total)}, nil
 			}
 			return note.RevisionPage{}, nil
 		}
@@ -602,7 +603,7 @@ func TestEndorse_ConfirmVaultBatchingAndRounds(t *testing.T) {
 		envOK := newEndorseEnv()
 		envOK.revs.getPageFn = func(call int, _ []byte, _ uint64, _ uint32) (note.RevisionPage, error) {
 			if call <= maxRounds {
-				return note.RevisionPage{Changes: []*note.StoredRevision{head}, NextSeq: uint64(call)}, nil
+				return note.RevisionPage{Changes: []*note.StoredRevision{head}, NextSeq: checkedint.ClampUint64(call)}, nil
 			}
 			return note.RevisionPage{}, nil
 		}
@@ -616,7 +617,7 @@ func TestEndorse_ConfirmVaultBatchingAndRounds(t *testing.T) {
 		// Still present after maxRounds -> ErrNotEndorsed.
 		envBusy := newEndorseEnv()
 		envBusy.revs.getPageFn = func(call int, _ []byte, _ uint64, _ uint32) (note.RevisionPage, error) {
-			return note.RevisionPage{Changes: []*note.StoredRevision{head}, NextSeq: uint64(call)}, nil
+			return note.RevisionPage{Changes: []*note.StoredRevision{head}, NextSeq: checkedint.ClampUint64(call)}, nil
 		}
 		if err := NewEndorse(envBusy.deps).confirmVault(t.Context(), envBusy.target, envBusy.ownKey, [][]byte{envBusy.revokedKey}); !errors.Is(err, ErrNotEndorsed) {
 			t.Fatalf("still present = %v, want ErrNotEndorsed", err)
@@ -629,7 +630,7 @@ func TestEndorse_ConfirmVaultBatchingAndRounds(t *testing.T) {
 		envErr := newEndorseEnv()
 		envErr.revs.getPageFn = func(call int, _ []byte, _ uint64, _ uint32) (note.RevisionPage, error) {
 			if call <= maxRounds {
-				return note.RevisionPage{Changes: []*note.StoredRevision{head}, NextSeq: uint64(call)}, nil
+				return note.RevisionPage{Changes: []*note.StoredRevision{head}, NextSeq: checkedint.ClampUint64(call)}, nil
 			}
 			return note.RevisionPage{}, sentinel
 		}

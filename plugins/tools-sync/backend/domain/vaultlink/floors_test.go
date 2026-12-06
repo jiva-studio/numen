@@ -6,12 +6,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 )
 
 func fileID(n int) []byte {
 	id := make([]byte, 16)
-	binary.BigEndian.PutUint64(id, uint64(n))
+	binary.BigEndian.PutUint64(id, checkedint.ClampUint64(n))
 	return id
 }
 

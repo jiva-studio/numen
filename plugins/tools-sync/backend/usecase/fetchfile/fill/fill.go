@@ -12,6 +12,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
@@ -168,7 +169,7 @@ func (u *Fill) open(ctx context.Context, id domain.VaultID, path string) (target
 }
 
 func (u *Fill) readBlob(ctx context.Context, t target, rev *note.Revision) ([]byte, error) {
-	size := int64(rev.BlobSize)
+	size := checkedint.ClampUint64ToInt64(rev.BlobSize)
 	if size <= 0 {
 		return nil, fmt.Errorf("download %s: the blob has a size of %d bytes: %w", t.path, size, note.ErrCorruptBlob)
 	}

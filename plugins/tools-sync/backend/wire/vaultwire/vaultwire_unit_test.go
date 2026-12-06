@@ -325,7 +325,7 @@ type fakeCatalogFormat struct{}
 
 func (fakeCatalogFormat) CheckEntry(*vaultlink.CatalogEntry) error { return nil }
 func (fakeCatalogFormat) GetEntryID(entry *vaultlink.CatalogEntry) [32]byte {
-	return [32]byte{byte(entry.Version)}
+	return [32]byte{byte(entry.Version & 0xff)}
 }
 func (fakeCatalogFormat) GetEntryMessage(*vaultlink.CatalogEntry) []byte { return []byte("msg") }
 func (fakeCatalogFormat) EncodeEntry(*vaultlink.CatalogEntry) ([]byte, error) {

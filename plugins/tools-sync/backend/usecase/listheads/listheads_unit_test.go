@@ -146,7 +146,7 @@ func (f stubCatalogFormat) CheckEntry(entry *vaultlink.CatalogEntry) error {
 func (stubCatalogFormat) GetEntryID(entry *vaultlink.CatalogEntry) [32]byte {
 	var id [32]byte
 	if entry != nil {
-		id[0] = byte(entry.Version)
+		id[0] = byte(entry.Version & 0xff)
 	}
 	return id
 }
@@ -155,7 +155,7 @@ func (stubCatalogFormat) GetEntryMessage(entry *vaultlink.CatalogEntry) []byte {
 	if entry == nil {
 		return nil
 	}
-	return []byte{byte(entry.Version)}
+	return []byte{byte(entry.Version & 0xff)}
 }
 
 func (stubCatalogFormat) EncodeEntry(*vaultlink.CatalogEntry) ([]byte, error) { return nil, nil }
@@ -178,7 +178,7 @@ func (stubRevisionFormat) CheckRevision(rev *note.Revision) error {
 func (stubRevisionFormat) GetRevisionID(rev *note.Revision) [32]byte {
 	var id [32]byte
 	if rev != nil {
-		id[0] = byte(rev.FileVersion)
+		id[0] = byte(rev.FileVersion & 0xff)
 		if len(rev.FileID) > 0 {
 			id[1] = rev.FileID[0]
 		}
@@ -190,7 +190,7 @@ func (stubRevisionFormat) GetRevisionMessage(rev *note.Revision) []byte {
 	if rev == nil {
 		return nil
 	}
-	return []byte{byte(rev.FileVersion)}
+	return []byte{byte(rev.FileVersion & 0xff)}
 }
 
 func (stubRevisionFormat) CheckPage(int, uint64, uint64, bool) error { return nil }

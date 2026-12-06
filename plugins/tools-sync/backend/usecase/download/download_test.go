@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/blobcipher"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
@@ -234,7 +235,7 @@ func TestDownloadFile_ContinuesFromTheChunkItReachedAfterABreak(t *testing.T) {
 	if len(kept) != 1 || kept[0].NextChunk == 0 {
 		t.Fatalf("entries after the break = %+v, want the position of the last whole chunk", kept)
 	}
-	if size, _ := w.getStagedSize(t, name); size != int64(kept[0].NextChunk)<<chunkLog2-8 {
+	if size, _ := w.getStagedSize(t, name); size != checkedint.ClampUint64ToInt64(kept[0].NextChunk)<<chunkLog2-8 {
 		t.Fatalf("staged size = %d, want the bytes of the %d chunks kept", size, kept[0].NextChunk)
 	}
 	w.p.Server.SetDown(false)
