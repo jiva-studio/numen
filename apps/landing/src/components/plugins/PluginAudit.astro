@@ -27,6 +27,12 @@ const earlier = records.filter((one) => one !== latest)
 
 const getStatusLabel = (status: string): string => EN[`plugin_status_${status}`] ?? status
 
+const coverage = audit?.coverage ?? null
+const readShare =
+  coverage && coverage.charsTotal > 0
+    ? Math.round((100 * coverage.charsRead) / coverage.charsTotal)
+    : null
+
 const getFindingUrl = (commit: string, file: string, line: number | null): string => {
   const basePath = plugin.source.path ? `${plugin.source.path}/` : ''
   const anchor = line ? `#L${line}` : ''
@@ -55,7 +61,8 @@ const getFindingPlace = (file: string, line: number | null): string =>
           <strong>{getStatusLabel(audit.status)}</strong>
           {' · '}
           <time datetime={audit.auditedAt}>{formatDate(audit.auditedAt)}</time>
-          {audit.model && <span> · Reviewed by {audit.model}</span>}
+          {audit.model && <span> · Reviewed by {audit.modelName ?? audit.model}</span>}
+          {readShare !== null && <span> · read {readShare}% of the code</span>}
         </p>
         <p>{audit.summary}</p>
 

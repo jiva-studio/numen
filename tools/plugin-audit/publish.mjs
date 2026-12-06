@@ -73,6 +73,7 @@ export function publishAudits({ preparedDir, reviewsDir, outDir }) {
       mode: record.mode,
       promptVersion: merged.promptVersion,
       model: merged.model,
+      modelName: review.modelName ?? null,
       summary: merged.summary,
       findings: merged.findings,
       signals: record.signals,

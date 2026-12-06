@@ -3,16 +3,17 @@
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { readTextFile } from '../files.mjs'
+import { scanBinary } from './binary.mjs'
 import { detectBehavioralShift } from './behavioral.mjs'
 import { scanGoMod, scanPackageLock } from './dependencies.mjs'
 import { scanEntropy } from './entropy.mjs'
 import { scanFrontend } from './frontend.mjs'
 import { scanGoSignals } from './go-signals.mjs'
+import { scanInjection } from './injection.mjs'
 import { scanUnicode } from './unicode.mjs'
 
-const TEXT_EXTENSIONS = /\.(?:go|[cm]?[jt]sx?|vue|json|md|ya?ml|toml|css|html|sh|sql|mod)$/i
 const FRONTEND_EXTENSIONS = /\.(?:[cm]?[jt]sx?|vue)$/i
-const TEST_FILE = /_test\.go$/i
 
 const collectDependencyNames = (dir) => {
   const names = new Set()
@@ -56,16 +57,20 @@ export function runStatic({
 }) {
   const findings = []
   const riskyFiles = new Set()
-  const goFiles = files.filter((rel) => rel.endsWith('.go') && !TEST_FILE.test(rel))
+  const goFiles = files.filter((rel) => rel.endsWith('.go'))
 
   for (const rel of files) {
-    if (TEST_FILE.test(rel)) continue
-    if (!TEXT_EXTENSIONS.test(rel)) continue
-
-    const text = readFileSync(join(dir, rel), 'utf8')
+    const text = readTextFile(dir, rel)
+    if (text === null) {
+      const binaryFindings = scanBinary(rel, readFileSync(join(dir, rel)))
+      if (binaryFindings.length > 0) riskyFiles.add(rel)
+      findings.push(...binaryFindings)
+      continue
+    }
     const fileFindings = [
       ...scanUnicode(rel, text),
       ...scanEntropy(rel, text),
+      ...scanInjection(rel, text),
       ...(FRONTEND_EXTENSIONS.test(rel) ? scanFrontend(rel, text) : []),
       ...(rel.endsWith('go.mod') ? scanGoMod(rel, text) : []),
       ...(rel.endsWith('package-lock.json') ? scanPackageLock(rel, text) : []),

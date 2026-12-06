@@ -21,8 +21,8 @@ import {
   appendFileSync,
   mkdirSync,
   mkdtempSync,
-  readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -52,18 +52,17 @@ import {
   readBlobs,
   writeRevisionFiles,
 } from '../plugin-registry/revision.mjs'
+import { readTextFile } from './files.mjs'
 import { readPluginHistory } from './history.mjs'
 import { buildAgentPrompt, getPromptConfig } from './llm/prompt.mjs'
 import { getAgentModel } from './llm/provider.mjs'
 import { stripComments } from './llm/strip.mjs'
-import { decideAuditMode } from './policy.mjs'
+import { decideAuditMode, findBaseline } from './policy.mjs'
 import { FAILED_FILE } from './publish.mjs'
 import { runStatic } from './static/runStatic.mjs'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 const REGULAR_MODES = new Set(['100644', '100755'])
-const SOURCE_EXTENSIONS = /\.(?:go|[cm]?[jt]sx?|vue|json|mod)$/i
-const GO_TEST_FILE = /_test\.go$/i
 
 const readOption = (args, name, fallback = null) =>
   args.includes(name) ? args[args.indexOf(name) + 1] : fallback
@@ -90,14 +89,27 @@ const listChangedFilesBetween = (root, fromCommit, toCommit, relPath) => {
     .map((file) => (file.startsWith(`${relPath}/`) ? file.slice(relPath.length + 1) : file))
 }
 
+/** The share of the bytes of the files `files` of `dir` that the files `changedFiles` hold. */
+const getChangedShare = (dir, files, changedFiles) => {
+  const changed = new Set(changedFiles)
+  let total = 0
+  let part = 0
+  for (const path of files) {
+    const size = statSync(join(dir, path)).size
+    total += size
+    if (changed.has(path)) part += size
+  }
+  return total === 0 ? 0 : part / total
+}
+
 const readSourceFiles = (dir, files) =>
   files
-    .filter((path) => !GO_TEST_FILE.test(path) && SOURCE_EXTENSIONS.test(path))
-    .map((path) => ({ path, content: readFileSync(join(dir, path), 'utf8') }))
+    .map((path) => ({ path, content: readTextFile(dir, path) }))
+    .filter((file) => file.content !== null)
 
 /**
- * The regular files git tracks under the folder `path` of the checkout `root`, by path from
- * `path`.
+ * The files git tracks under the folder `path` of the checkout `root`, by path from `path`. A
+ * link or a submodule there is an error: its target is not part of the audited source.
  *
  * @param {string} root - the repository root
  * @param {string} path - a folder of the repository, from the root
@@ -116,7 +128,9 @@ export function listTrackedFiles(root, path) {
     const tab = entry.indexOf('\t')
     const [mode] = entry.slice(0, tab).split(' ')
     const file = entry.slice(tab + 1)
-    if (REGULAR_MODES.has(mode) && file.startsWith(prefix)) files.add(file.slice(prefix.length))
+    if (!file.startsWith(prefix)) continue
+    if (!REGULAR_MODES.has(mode)) throw new Error(`${file} is not a regular file`)
+    files.add(file.slice(prefix.length))
   }
   return [...files].sort()
 }
@@ -172,19 +186,24 @@ export function preparePlugin({
   model,
   now = new Date().toISOString(),
 }) {
-  const latest = history.records[0]
+  const baseline = findBaseline(history.records)
   const staticResult = runStatic({
     dir: plugin.dir,
     files: plugin.files,
     network: plugin.network,
-    previousSignals: latest?.signals ?? null,
+    previousSignals: baseline?.signals ?? null,
   })
+  const texts = readSourceFiles(plugin.dir, plugin.files)
+  const textPaths = new Set(texts.map((file) => file.path))
+  const binaryFiles = plugin.files.filter((path) => !textPaths.has(path))
   const decision = decideAuditMode({
     commit,
     promptVersion,
     model,
     records: history.records,
     changedFiles,
+    changedShare: getChangedShare(plugin.dir, plugin.files, changedFiles ?? []),
+    binaryFiles,
     permissions: plugin.permissions,
     network: plugin.network,
     signals: staticResult.signals,
@@ -194,7 +213,7 @@ export function preparePlugin({
     return { decision, prepared: { pluginId: plugin.id, history, record: null }, request: null }
   }
 
-  const files = readSourceFiles(plugin.dir, plugin.files).map((file) => ({
+  const files = texts.map((file) => ({
     path: file.path,
     content: stripComments(file.path, file.content),
   }))
@@ -212,6 +231,7 @@ export function preparePlugin({
       riskyFiles: staticResult.riskyFiles,
       changedFiles: knownChangedFiles,
       filePaths: files.map((file) => file.path),
+      binaryFiles,
     }),
     files,
   }
@@ -330,9 +350,19 @@ export async function prepareExternalPlugin({
       const dir = join(work, 'source')
       writeRevisionFiles(gitDir, files, dir, limits)
       return preparePlugin({
-        plugin: describePlugin(dir, '', json, files.map((file) => file.path)),
+        plugin: describePlugin(
+          dir,
+          '',
+          json,
+          files.map((file) => file.path),
+        ),
         commit,
-        changedFiles: listChangedFilesSince(gitDir, remote, history.records[0]?.commit, commit),
+        changedFiles: listChangedFilesSince(
+          gitDir,
+          remote,
+          findBaseline(history.records)?.commit,
+          commit,
+        ),
         history,
         promptVersion,
         model,
@@ -409,8 +439,8 @@ export async function preparePlugins({
 
       const history = readHistory(catalogDir, plugin.id)
       const commit = readGitCommit(root, plugin.path)
-      const previousCommit = history.records[0]?.commit ?? ''
-      const changedFiles = listChangedFilesBetween(root, previousCommit, commit, plugin.path)
+      const baselineCommit = findBaseline(history.records)?.commit ?? ''
+      const changedFiles = listChangedFilesBetween(root, baselineCommit, commit, plugin.path)
       writePlan(
         plugin.id,
         preparePlugin({ plugin, commit, changedFiles, history, promptVersion, model }),

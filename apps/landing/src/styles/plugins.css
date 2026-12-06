@@ -1098,6 +1098,11 @@ img.plugin-avatar {
   color: var(--muted);
 }
 
+.plugin-changelog__audit time {
+  display: block;
+  font-size: 0.75rem;
+}
+
 .plugin-changelog__audit[data-status='pass'] {
   color: var(--pass);
 }

@@ -132,6 +132,7 @@ type PluginAuditRecord = {
   mode: 'full' | 'diff'
   promptVersion: string
   model: string | null
+  modelName?: string | null
   summary: string
   findings: PluginAuditFinding[]
 }
@@ -144,7 +145,9 @@ type PluginAuditSummary = {
   mode: 'full' | 'diff'
   promptVersion?: string
   model?: string | null
+  modelName?: string | null
   summary: string
+  coverage?: { charsRead: number; charsTotal: number } | null
   findingCounts?: { critical: number; warning: number; info: number }
   records?: PluginAuditRecord[]
 }

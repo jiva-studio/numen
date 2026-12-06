@@ -1,19 +1,32 @@
 /**
  * Audit scheduling policy: decides `skip`, `diff`, or `full` for a plugin revision.
  *
+ * A diff audit reviews every file changed since the last full audit, not since the last audit, so
+ * a capability brought in over several small releases is reviewed as one change. The signals and
+ * permissions are compared with that full audit for the same reason.
+ *
  * Rules:
  * - Skip when the latest record already audited `commit` with the current `promptVersion` and model.
- * - Run `full` when there is no prior audit history, the prior commit is unknown, the prompt or
- *   model changed, the latest record is not `pass`, it lacks signals or permissions, or the files
- *   changed since its commit are unknown.
- * - Force `full` after `MAX_CONSECUTIVE_DIFFS` (3) consecutive `diff` audits to prevent diff-smuggling.
- * - Escalate to `full` when `manifest.json` permissions, `go.mod`/`package.json`, network signals,
- *   process execution or the dependency list change.
+ * - Run `full` when there is no full audit, a commit is unknown, the prompt or model changed, the
+ *   latest record is not `pass`, the full audit lacks signals or permissions, or the files changed
+ *   since its commit are unknown.
+ * - Run `full` when the full audit did not read all the code: a diff audit reviews changes
+ *   against what was read.
+ * - Run `full` when the files changed since the full audit hold more than `MAX_CHANGED_SHARE` of
+ *   the plugin's bytes.
+ * - Escalate to `full` when a dependency manifest, lock file, build script or binary file changed, or when
+ *   permissions, network signals, process execution or the dependency list differ from the full
+ *   audit.
  */
 
-export const MAX_CONSECUTIVE_DIFFS = 3
+export const MAX_CHANGED_SHARE = 0.3
 
-const ESCALATING_FILES = /(?:^|\/)(?:go\.mod|package\.json)$/
+/** The latest full audit of `records`, newest first: the base of every diff audit after it. */
+export const findBaseline = (records) => records.find((record) => record.mode === 'full') ?? null
+
+/** Files that change what is built, installed or run: manifests, lock files, build scripts. */
+const ESCALATING_FILES =
+  /(?:^|\/)(?:go\.mod|go\.sum|package\.json|package-lock\.json|pnpm-lock\.yaml|yarn\.lock|Makefile|[^/]+\.config\.[cm]?[jt]s|[^/]+\.sh)$/
 
 const setsDiffer = (a = [], b = []) => {
   const left = new Set(a)
@@ -33,8 +46,10 @@ const setsDiffer = (a = [], b = []) => {
  * @param {string} input.promptVersion - current prompt version
  * @param {string | null} [input.model] - current LLM model, null without a provider
  * @param {object[]} [input.records] - previous audit records, newest first
- * @param {string[] | null} [input.changedFiles] - files changed since previous audited commit, null
- *   when they cannot be listed
+ * @param {string[] | null} [input.changedFiles] - files changed since the commit of the last full
+ *   audit, null when they cannot be listed
+ * @param {number} [input.changedShare] - the share of the plugin's bytes in `changedFiles`
+ * @param {string[]} [input.binaryFiles] - the binary files of the revision
  * @param {string[]} [input.permissions] - current manifest permissions
  * @param {{ isNetworked?: boolean, hosts?: string[] }} [input.network] - current network signals
  * @param {{ hasExec?: boolean, dependencies?: string[] }} [input.signals] - current static signals
@@ -46,6 +61,8 @@ export function decideAuditMode({
   model = null,
   records = [],
   changedFiles = [],
+  changedShare = 0,
+  binaryFiles = [],
   permissions = [],
   network = { isNetworked: false, hosts: [] },
   signals = { hasExec: false, dependencies: [] },
@@ -62,7 +79,11 @@ export function decideAuditMode({
   ) {
     return { mode: 'skip', reason: 'commit already audited with current prompt version and model' }
   }
-  if (!latest.commit || !commit) {
+  const baseline = findBaseline(records)
+  if (!baseline) {
+    return { mode: 'full', reason: 'no full audit record' }
+  }
+  if (!baseline.commit || !commit) {
     return { mode: 'full', reason: 'missing commit reference for diff' }
   }
   if (latest.promptVersion !== promptVersion) {
@@ -74,31 +95,34 @@ export function decideAuditMode({
   if (latest.status !== 'pass') {
     return { mode: 'full', reason: `previous audit status was ${latest.status}` }
   }
-  if (!latest.signals || !latest.permissions) {
-    return { mode: 'full', reason: 'previous audit record has no signals or permissions' }
+  const coverage = baseline.coverage
+  if (coverage && coverage.charsRead < coverage.charsTotal) {
+    return { mode: 'full', reason: 'the full audit did not read all the code' }
+  }
+  if (!baseline.signals || !baseline.permissions) {
+    return { mode: 'full', reason: 'the full audit record has no signals or permissions' }
   }
   if (changedFiles === null) {
-    return { mode: 'full', reason: 'files changed since the previous audit are unknown' }
+    return { mode: 'full', reason: 'files changed since the full audit are unknown' }
+  }
+  if (changedShare > MAX_CHANGED_SHARE) {
+    return { mode: 'full', reason: 'more than 30% of the plugin changed since the full audit' }
   }
 
-  let consecutiveDiffs = 0
-  for (const record of records) {
-    if (record.mode === 'diff') consecutiveDiffs += 1
-    else break
-  }
-  if (consecutiveDiffs >= MAX_CONSECUTIVE_DIFFS) {
-    return { mode: 'full', reason: `reached ${MAX_CONSECUTIVE_DIFFS} consecutive diff audits` }
-  }
-
-  if (setsDiffer(permissions, latest.permissions)) {
+  if (setsDiffer(permissions, baseline.permissions)) {
     return { mode: 'full', reason: 'manifest permissions changed' }
   }
 
-  if (changedFiles.some((file) => ESCALATING_FILES.test(file))) {
-    return { mode: 'full', reason: 'dependency manifest changed (go.mod or package.json)' }
+  const escalating = changedFiles.find((file) => ESCALATING_FILES.test(file))
+  if (escalating) {
+    return { mode: 'full', reason: `build or dependency file ${escalating} changed` }
+  }
+  const binary = changedFiles.find((file) => binaryFiles.includes(file))
+  if (binary) {
+    return { mode: 'full', reason: `binary file ${binary} changed` }
   }
 
-  const prevSignals = latest.signals
+  const prevSignals = baseline.signals
   if (Boolean(network?.isNetworked) !== Boolean(prevSignals.isNetworked)) {
     return { mode: 'full', reason: 'network capability changed' }
   }
@@ -112,5 +136,5 @@ export function decideAuditMode({
     return { mode: 'full', reason: 'dependencies changed' }
   }
 
-  return { mode: 'diff', reason: 'incremental change within diff budget' }
+  return { mode: 'diff', reason: 'changes since the full audit' }
 }

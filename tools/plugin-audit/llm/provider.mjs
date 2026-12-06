@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 export const DEFAULT_CLAUDE_MODEL = 'claude-sonnet-5-5'
+const DEFAULT_CLAUDE_MODEL_NAME = 'Claude Sonnet 5.5'
 const AGENT_TOOLS = ['Read', 'Grep', 'Glob']
 const DISALLOWED_AGENT_TOOLS = 'Agent,Bash,Write,Edit,WebFetch,WebSearch,NotebookEdit,mcp__*'
 const AGENT_SETTINGS = JSON.stringify({
@@ -95,45 +96,70 @@ const toSandboxPath = (sandboxDir, filePath) => {
 }
 
 /**
- * The share of the materialized files the agent opened with Read; files only matched by Grep or
- * Glob do not count.
+ * The share of the text the agent read with Read: every file in a full audit, the changed ones in
+ * a diff audit. Read returns `READ_LINE_LIMIT` lines from `offset` unless `limit` says otherwise,
+ * and cuts each line at `READ_LINE_LENGTH` characters, so only the lines it returned count, and
+ * of them only what it showed. Files only matched by Grep or Glob do not count.
  */
-const measureCoverage = (sandboxDir, files, toolUses) => {
-  const sizes = new Map(files.map((file) => [file.path, file.content.length]))
-  const read = new Set(
-    toolUses
-      .filter((use) => use.name === 'Read')
-      .map((use) => toSandboxPath(sandboxDir, use.input.file_path))
-      .filter((path) => sizes.has(path)),
-  )
+const READ_LINE_LIMIT = 2000
+const READ_LINE_LENGTH = 2000
+const measureCoverage = (sandboxDir, written, toolUses, changedFiles) => {
+  const changed = new Set(changedFiles)
+  const files = written.filter((file) => changed.size === 0 || changed.has(file.path))
+  const lines = new Map(files.map((file) => [file.path, file.content.split('\n')]))
+  const readLines = new Map()
+  for (const use of toolUses) {
+    if (use.name !== 'Read') continue
+    const path = toSandboxPath(sandboxDir, use.input.file_path)
+    if (!lines.has(path)) continue
+    const first = Math.max(Number(use.input.offset) || 1, 1) - 1
+    const count = Number(use.input.limit) || READ_LINE_LIMIT
+    const seen = readLines.get(path) ?? new Set()
+    for (let index = first; index < Math.min(first + count, lines.get(path).length); index += 1) {
+      seen.add(index)
+    }
+    readLines.set(path, seen)
+  }
+  const countChars = (text) => Math.min(text.length, READ_LINE_LENGTH) + 1
+  let charsRead = 0
+  for (const [path, seen] of readLines) {
+    for (const index of seen) charsRead += countChars(lines.get(path)[index])
+  }
   return {
-    filesRead: read.size,
+    filesRead: readLines.size,
     filesTotal: files.length,
-    charsRead: [...read].reduce((sum, path) => sum + sizes.get(path), 0),
-    charsTotal: files.reduce((sum, file) => sum + file.content.length, 0),
+    charsRead,
+    charsTotal: files.reduce((sum, file) => sum + file.content.length + 1, 0),
   }
 }
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max)
 
 /**
- * The turn limit of one agent run: a full audit grows with the number of files, a diff audit
- * with the number of changed files. `cap`, when given, lowers the result.
+ * The turn limit of one agent run: a full audit has a turn for every file, as the agent reads them
+ * all, and a diff audit grows with the number of changed files. `cap`, when given, lowers the result.
  *
  * @param {{ mode: 'full' | 'diff', filesTotal: number, changedFiles: number, cap?: number | null }} input
  * @returns {number}
  */
 export function computeMaxTurns({ mode, filesTotal, changedFiles, cap = null }) {
   const turns =
-    mode === 'diff'
-      ? clamp(15 + 3 * changedFiles, 20, 80)
-      : clamp(20 + Math.ceil(filesTotal / 2), 30, 300)
+    mode === 'diff' ? clamp(15 + 3 * changedFiles, 20, 80) : clamp(20 + filesTotal, 30, 300)
   return cap === null ? turns : Math.min(turns, cap)
 }
 
 /** The model the agent runs, from `NUMEN_AUDIT_LLM_MODEL` or the default. */
 export const getAgentModel = (env = process.env) =>
   env.NUMEN_AUDIT_LLM_MODEL?.trim() || DEFAULT_CLAUDE_MODEL
+
+/**
+ * The name people know the model by, set beside the model: `NUMEN_AUDIT_LLM_MODEL_NAME` for
+ * `NUMEN_AUDIT_LLM_MODEL`, the default name for the default model, otherwise the model id.
+ */
+export const getAgentModelName = (env = process.env) => {
+  if (!env.NUMEN_AUDIT_LLM_MODEL?.trim()) return DEFAULT_CLAUDE_MODEL_NAME
+  return env.NUMEN_AUDIT_LLM_MODEL_NAME?.trim() || getAgentModel(env)
+}
 
 const createClaudeAgentProvider = (env, runner) => {
   const oauthToken = env.CLAUDE_CODE_OAUTH_TOKEN.trim()
@@ -209,7 +235,12 @@ const createClaudeAgentProvider = (env, runner) => {
       }
       return {
         result: text,
-        coverage: measureCoverage(sandboxDir, written, listToolUses(events)),
+        coverage: measureCoverage(
+          sandboxDir,
+          written,
+          listToolUses(events),
+          mode === 'diff' ? changedFiles : [],
+        ),
         maxTurns,
       }
     } finally {
@@ -217,7 +248,7 @@ const createClaudeAgentProvider = (env, runner) => {
     }
   }
 
-  return { kind: 'agent', model, reviewFiles }
+  return { kind: 'agent', model, modelName: getAgentModelName(env), reviewFiles }
 }
 
 /**
