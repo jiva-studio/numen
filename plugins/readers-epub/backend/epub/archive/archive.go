@@ -7,6 +7,8 @@ import (
 	"encoding/xml"
 	"io"
 	"path"
+
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 // CreateIndex maps each archive entry to its cleaned name.
@@ -40,7 +42,7 @@ func ReadBounded(f *zip.File, most int64) (raw []byte, ok bool) {
 	if f == nil {
 		return nil, false
 	}
-	if f.UncompressedSize64 > uint64(most) {
+	if f.UncompressedSize64 > checkedint.ClampInt64ToUint64(most) {
 		return nil, false
 	}
 	r, err := f.Open()

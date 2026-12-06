@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/readers-epub/backend/epub"
 )
 
@@ -329,7 +330,7 @@ func buildCommentBook(t *testing.T, sizes []int) []byte {
 			Method:             zip.Deflate,
 			CRC32:              p.crc,
 			CompressedSize64:   uint64(len(p.data)),
-			UncompressedSize64: uint64(size),
+			UncompressedSize64: checkedint.ClampUint64(size),
 		})
 		if err != nil {
 			t.Fatal(err)
