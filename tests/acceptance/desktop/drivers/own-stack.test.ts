@@ -1,5 +1,7 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { OwnStack } from './own-stack.js'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ENV_STAND_URL, OwnStack } from './own-stack.js'
 
 const SWEEP_LINE = '{"level":"INFO","msg":"retention sweep","removed":0}\n'
 const LOGS_COMMAND = /^logs --no-color --since \S+ sync$/
@@ -30,42 +32,104 @@ const waitForAbort = (signal: AbortSignal): Promise<string> =>
     signal.addEventListener('abort', () => reject(new Error('the traffic probe was cancelled')), { once: true })
   })
 
+interface StandCall {
+  readonly method: string
+  readonly path: string
+  readonly body: unknown
+}
+
+interface StandAnswer {
+  readonly status: number
+  readonly body?: unknown
+  readonly text?: string
+}
+
+/** A local stand control API that records the calls and answers what the test sets. */
+const stand = {
+  url: '',
+  calls: [] as StandCall[],
+  answer: (_call: StandCall): StandAnswer => ({ status: 204 }),
+}
+
+const server = createServer((request, response) => {
+  const chunks: Buffer[] = []
+  request.on('data', (chunk: Buffer) => chunks.push(chunk))
+  request.on('end', () => {
+    const text = Buffer.concat(chunks).toString('utf8')
+    const call = { method: request.method ?? '', path: request.url ?? '', body: text === '' ? undefined : (JSON.parse(text) as unknown) }
+    stand.calls.push(call)
+    const answer = stand.answer(call)
+    response.writeHead(answer.status, { 'Content-Type': 'application/json' })
+    response.end(answer.body === undefined ? (answer.text ?? '') : JSON.stringify(answer.body))
+  })
+})
+
+beforeAll(async () => {
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  stand.url = 'http://127.0.0.1:' + (server.address() as AddressInfo).port
+})
+
+afterAll(async () => {
+  await new Promise<void>((resolve, reject) => server.close((error) => (error === undefined ? resolve() : reject(error))))
+})
+
+beforeEach(() => {
+  stand.calls = []
+  stand.answer = () => ({ status: 204 })
+  vi.stubEnv(ENV_STAND_URL, stand.url)
+})
+
 afterEach(() => {
   vi.useRealTimers()
+  vi.unstubAllEnvs()
 })
 
 describe('stand recovery', () => {
-  it('binds a purchase through the admin command in the sync service', async () => {
-    const compose = vi.fn().mockResolvedValue('subscription bound, phase active')
-    const stack = new OwnStack('test', compose)
-    const account = '0000 1111 2222 3333 4444 5555 6666 7777'
+  const account = '0000 1111 2222 3333 4444 5555 6666 7777'
+
+  it('binds a purchase to the account through the stand', async () => {
+    const stack = new OwnStack('test', vi.fn())
 
     await stack.bindSubscription(account, 'sub_42')
 
-    expect(compose).toHaveBeenCalledExactlyOnceWith([
-      'exec', '-T', 'sync', '/numen-sync', 'admin', 'bind-subscription', '--account', account, '--subscription', 'sub_42',
+    expect(stand.calls).toEqual([
+      { method: 'POST', path: '/accounts/00001111222233334444555566667777/subscription/bind', body: { subscription: 'sub_42' } },
     ])
   })
 
-  it('ends a subscription through subscription_grants and updates its entitlement', async () => {
-    const compose = vi.fn().mockResolvedValue('1\n')
-    const stack = new OwnStack('test', compose)
-    const account = '0000 1111 2222 3333 4444 5555 6666 7777'
+  it('ends the subscription of the account the given days ago', async () => {
+    const stack = new OwnStack('test', vi.fn())
 
     await stack.endSubscription(account, 3)
 
-    expect(compose).toHaveBeenCalledOnce()
-    const sql = compose.mock.calls[0]?.[1] as string
-    expect(sql).toContain('WHERE provider_id IN (SELECT subscription_id FROM subscription_grants WHERE account_id = decode(\'00001111222233334444555566667777\', \'hex\'))')
-    expect(sql).toContain('UPDATE entitlements SET period_end = now() - make_interval(days => 3)')
+    expect(stand.calls).toEqual([{ method: 'POST', path: '/accounts/00001111222233334444555566667777/subscription/end', body: { days_ago: 3 } }])
   })
 
-  it('fails when ending a subscription updates no entitlement', async () => {
-    const compose = vi.fn().mockResolvedValue('')
-    const stack = new OwnStack('test', compose)
-    const account = '0000 1111 2222 3333 4444 5555 6666 7777'
+  it('fails with the answer of the stand when it ends no subscription', async () => {
+    stand.answer = () => ({ status: 500, text: 'ended 0 subscriptions of the account, want 1' })
+    const stack = new OwnStack('test', vi.fn())
 
-    await expect(stack.endSubscription(account, 3)).rejects.toThrow('the stand did not end the subscription of this account')
+    await expect(stack.endSubscription(account, 3)).rejects.toThrow('ended 0 subscriptions of the account, want 1')
+  })
+
+  it('restores the newest backup and issues a restore epoch on request', async () => {
+    let snapshots = 0
+    stand.answer = (call) => (call.path === '/snapshots' ? { status: 200, body: { id: 'snap' + ++snapshots } } : { status: 204 })
+    const stack = new OwnStack('test', vi.fn())
+
+    await stack.makeBackup()
+    await stack.makeBackup()
+    await stack.restoreBackup(false)
+    await stack.restoreBackup(true)
+
+    expect(stand.calls.map((call) => call.method + ' ' + call.path)).toEqual([
+      'POST /snapshots',
+      'POST /snapshots',
+      'DELETE /snapshots/snap1',
+      'POST /snapshots/snap2/restore',
+      'POST /snapshots/snap2/restore',
+      'POST /restore-epochs',
+    ])
   })
 
   it('restarts the bucket only after the transfer was interrupted', async () => {
@@ -105,7 +169,7 @@ describe('stand recovery', () => {
     expect(commands).toEqual(interruption)
     kill.open()
     await recovery
-    expect(commands).toEqual([...interruption, 'ps --status running --quiet bucket', 'start bucket sync', 'exec -T sync /numen-sync healthcheck'])
+    expect(commands).toEqual([...interruption, 'ps --status running --quiet bucket', 'start bucket sync'])
   })
 
   it('starts the bucket again only after the killed bucket has exited', async () => {
@@ -127,7 +191,7 @@ describe('stand recovery', () => {
     await stack.startServer()
 
     const ps = 'ps --status running --quiet bucket'
-    expect(commands).toEqual(['kill -s SIGSTOP bucket', ps, 'kill bucket', ps, ps, ps, 'start bucket sync', 'exec -T sync /numen-sync healthcheck'])
+    expect(commands).toEqual(['kill -s SIGSTOP bucket', ps, 'kill bucket', ps, ps, ps, 'start bucket sync'])
   })
 
   it('fails when the upload reaches its full size before the bucket stops', async () => {
@@ -222,26 +286,18 @@ describe('stand recovery', () => {
 
   it('reads the new root key after recreating the stand', async () => {
     const commands: string[] = []
-    const oldKey = '1'.repeat(64)
-    const newKey = '2'.repeat(64)
-    let key = oldKey
+    let key = '1'.repeat(64)
+    stand.answer = (call) => (call.path === '/root-key' ? { status: 200, body: { root_key: key } } : { status: 204 })
     const stack = new OwnStack('test', async (args) => {
       commands.push(args.join(' '))
-      if (args[0] === 'up') key = newKey
-      if (args[0] === 'logs') return SWEEP_LINE
-      return args[0] === 'run' ? key + '\n' : ''
+      if (args[0] === 'up') key = '2'.repeat(64)
+      return args[0] === 'logs' ? SWEEP_LINE : ''
     })
 
-    expect(await stack.readRootKey()).toBe(oldKey)
+    expect(await stack.readRootKey()).toBe('1'.repeat(64))
     await stack.resetServer()
-    expect(await stack.readRootKey()).toBe(newKey)
-    expect(commands).toEqual([
-      'run --rm --no-deps --entrypoint cat keys /keys/root-public.hex',
-      'down --volumes --remove-orphans',
-      'up --detach --wait --pull never',
-      expect.stringMatching(LOGS_COMMAND),
-      'run --rm --no-deps --entrypoint cat keys /keys/root-public.hex',
-    ])
+    expect(await stack.readRootKey()).toBe('2'.repeat(64))
+    expect(commands).toEqual(['down --volumes --remove-orphans', 'up --detach --wait --pull never', expect.stringMatching(LOGS_COMMAND)])
   })
 
   it('waits after recreating the stand until the new server has run its first retention sweep', async () => {
@@ -264,41 +320,26 @@ describe('stand recovery', () => {
 describe('stand removal expiry', () => {
   const target = { vaultId: '1'.repeat(32), fileId: '2'.repeat(32) }
 
-  it('waits for the exact removal, ages it and verifies its floor after pruning', async () => {
-    const commands: string[] = []
-    const answers = ['0', '1', '1', '0:1']
-    const stack = new OwnStack('test', async (args, stdin) => {
-      commands.push(stdin ?? args.join(' '))
-      return stdin === undefined ? '' : (answers.shift() ?? '')
-    })
+  it('asks the stand to forget exactly the removals of the scenario', async () => {
+    const stack = new OwnStack('test', vi.fn())
 
     await stack.forgetRemovals([target])
 
-    expect(commands).toHaveLength(5)
-    expect(commands[0]).toContain('FROM files WHERE deleted AND')
-    expect(commands[1]).toBe(commands[0])
-    expect(commands[2]).toContain('UPDATE files SET committed_at')
-    expect(commands[3]).toBe('exec -T sync /numen-sync admin prune-tombstones')
-    expect(commands[4]).toContain('FROM file_floors WHERE')
-    for (const index of [0, 1, 2, 4]) {
-      expect(commands[index]).toContain(target.vaultId)
-      expect(commands[index]).toContain(target.fileId)
-    }
+    expect(stand.calls).toEqual([{ method: 'POST', path: '/removals/forget', body: { files: [{ vault: target.vaultId, file: target.fileId }] } }])
   })
 
-  it.each(['1:1', '0:0'])('fails when the server reports removal state %s after pruning', async (state) => {
-    const answers = ['1', '1', state]
-    const stack = new OwnStack('test', async (_args, stdin) => (stdin === undefined ? '' : (answers.shift() ?? '')))
+  it('fails when the stand did not prune the removals', async () => {
+    stand.answer = () => ({ status: 500, text: 'the prune left 1 records and 1 floors of 1 removals, want 0 and 1' })
+    const stack = new OwnStack('test', vi.fn())
 
-    await expect(stack.forgetRemovals([target])).rejects.toThrow('the server did not prune the scenario removal records')
+    await expect(stack.forgetRemovals([target])).rejects.toThrow('the prune left 1 records')
   })
 
   it('leaves the server alone when the scenario has no removal', async () => {
-    const compose = vi.fn<() => Promise<string>>().mockResolvedValue('')
-    const stack = new OwnStack('test', compose)
+    const stack = new OwnStack('test', vi.fn())
 
     await stack.forgetRemovals([])
 
-    expect(compose).not.toHaveBeenCalled()
+    expect(stand.calls).toEqual([])
   })
 })

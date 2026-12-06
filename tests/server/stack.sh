@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Brings the test stack of the real sync server up and down, and prints the settings the tests read.
 # Usage: stack.sh {up|down|env} [PROJECT] | stack.sh fresh PROJECT [COMPOSE_FILE] | stack.sh resolve
-# The four published ports are NUMEN_SYNC_PORT_BASE (default 8787) and the next three: the server, the payment page, the payment control, the bucket. A stack beside another takes a different project name and base.
+# The five published ports are NUMEN_SYNC_PORT_BASE (default 8787) and the next four: the server, the payment page, the payment control, the bucket, the stand control. A stack beside another takes a different project name and base.
 # fresh drops the containers and volumes of the named project, then brings it up again from COMPOSE_FILE (default: compose.yaml here) and prints its settings.
 # The real server cannot delete uploaded files, so a stack that ran a full test run holds gigabytes in its bucket; fresh empties it.
 # resolve prints export lines that pin both images to digests of one numen-cloud commit: numen-sync:main, and numen-sync-devtools tagged
@@ -30,7 +30,7 @@ pull_images() {
     services+=(sync)
   fi
   if [ -z "${NUMEN_SYNC_DEVTOOLS_IMAGE:-}" ] || is_pinned "$NUMEN_SYNC_DEVTOOLS_IMAGE"; then
-    services+=(keys payment)
+    services+=(keys payment stand)
   fi
   if [ ${#services[@]} -eq 0 ]; then
     echo "using the images named in the environment; nothing is pulled" >&2
@@ -40,17 +40,19 @@ pull_images() {
 }
 
 base=${NUMEN_SYNC_PORT_BASE:-8787}
-export NUMEN_SYNC_PORT_SERVER=$base NUMEN_SYNC_PORT_PAYMENT=$((base + 1)) NUMEN_SYNC_PORT_CONTROL=$((base + 2)) NUMEN_SYNC_PORT_BUCKET=$((base + 3))
+export NUMEN_SYNC_PORT_SERVER=$base NUMEN_SYNC_PORT_PAYMENT=$((base + 1)) NUMEN_SYNC_PORT_CONTROL=$((base + 2)) NUMEN_SYNC_PORT_BUCKET=$((base + 3)) NUMEN_SYNC_PORT_STAND=$((base + 4))
 
 compose() { docker compose -p "$project" -f "$file" "$@"; }
 
 print_env() {
   local root
-  root=$(docker run --rm -v "${project}_keys:/keys:ro" --entrypoint cat "${NUMEN_SYNC_DEVTOOLS_IMAGE:-$registry/numen-sync-devtools:main}" /keys/root-public.hex)
+  local stand=http://127.0.0.1:$NUMEN_SYNC_PORT_STAND
+  root=$(curl --silent --show-error --fail --retry 10 --retry-connrefused --retry-delay 1 "$stand/root-key" | jq -r .root_key)
   echo "export NUMEN_SYNC_TEST_URL=http://127.0.0.1:$NUMEN_SYNC_PORT_SERVER"
   echo "export NUMEN_SYNC_TEST_ROOT_KEY=$root"
   echo "export NUMEN_SYNC_TEST_PAYMENT_URL=http://127.0.0.1:$NUMEN_SYNC_PORT_CONTROL"
   echo "export NUMEN_SYNC_TEST_BUCKET_URL=http://127.0.0.1:$NUMEN_SYNC_PORT_BUCKET"
+  echo "export NUMEN_SYNC_TEST_STAND_URL=$stand"
 }
 
 # Prints the digest of the image index of a reference, which names the image on every platform.

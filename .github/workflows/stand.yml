@@ -111,7 +111,7 @@ jobs:
         run: |
           settings=$(bash tests/server/stack.sh fresh "$NUMEN_SYNC_OWN_STACK")
           eval "$settings"
-          env -u NUMEN_SYNC_OWN_STACK .github/scripts/live-go-tests.sh "Go tests of plugins/tools-sync against the real server" ./...
+          .github/scripts/live-go-tests.sh "Go tests of plugins/tools-sync against the real server" ./...
 
       - name: Print RPC logs for the shared Go suite
         if: ${{ !cancelled() && steps.go-tests-shared.outcome == 'failure' }}
@@ -125,6 +125,7 @@ jobs:
         run: |
           settings=$(bash tests/server/stack.sh fresh "$NUMEN_SYNC_OWN_STACK")
           eval "$settings"
+          export NUMEN_SYNC_OWN_STACK_URL=$NUMEN_SYNC_TEST_STAND_URL
           .github/scripts/live-go-tests.sh "Go tests of plugins/tools-sync against a stack of their own" \
             -p 1 -count=1 -timeout 10m \
             ./backend/internal/adapter/cloud/... \
