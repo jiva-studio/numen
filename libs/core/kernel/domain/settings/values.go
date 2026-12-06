@@ -55,6 +55,12 @@ type StoredSettings interface {
 	GetConnectionsJSON() (string, error)
 }
 
+// IsAppOwner reports whether owner is the shell and not a plugin.
+func IsAppOwner(owner string) bool { return owner == AppOwner }
+
+// IsAppPath reports whether path is under the shell: its first element is the owner.
+func IsAppPath(path []string) bool { return len(path) > 0 && IsAppOwner(path[0]) }
+
 // GetAppPath returns the path of a setting of the shell from its declared key, the key split at its dots under
 // AppOwner.
 func GetAppPath(key string) []string {
