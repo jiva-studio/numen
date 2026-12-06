@@ -16,11 +16,11 @@ import { fileURLToPath } from 'node:url'
 import { listMutationScores } from '../ci-mutation/quality.mjs'
 import { getTargets } from '../ci-mutation/targets.mjs'
 import {
+  createMeasurement,
   formatQualityFile,
   getPluginQualityFile,
   groupEntriesByPlugin,
   mergePluginQualityFile,
-  mergeQualityFile,
 } from '../shared/plugin-quality.mjs'
 import { PLUGINS_DIR, readPluginIdsByFolder } from '../shared/manifests.mjs'
 
@@ -51,10 +51,8 @@ export const writeQualityFromRun = ({
   let coverageFile = null
 
   if (mutationDir) {
-    const resolvedTargets = targets ?? getTargets()
-    const entries = listMutationScores(resolvedTargets, mutationDir, measuredAt)
-    const file = mergeQualityFile(null, entries, measuredAt)
-    byKind.mutation = file
+    const entries = listMutationScores(targets ?? getTargets(), mutationDir, measuredAt)
+    byKind.mutation = createMeasurement(entries, measuredAt)
     mutationCount = entries.length
   }
 

@@ -4,7 +4,7 @@
  */
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -22,7 +22,8 @@ import {
 } from './entry.mjs'
 import { listCommitAccounts } from './internal.mjs'
 import { collectExternal, createGitHub, readArtifactPlatform } from './external.mjs'
-import { getExternalQuality } from './quality.mjs'
+import { getQuality } from './quality.mjs'
+import { readQualityFile } from '../shared/plugin-quality.mjs'
 import { assertNoCollision, getContentHash, readSources } from './registry.mjs'
 import { countTests } from './tests.mjs'
 
@@ -176,34 +177,23 @@ test('the quality of an internal plugin is read from its own quality file', asyn
       JSON.stringify({
         pluginId: 'org.example.notes',
         measuredAt: '2026-11-26T00:00:00Z',
-        mutation: {
-          measuredAt: '2026-11-25T00:00:00Z',
-          targets: [
-            { target: 'plugins-notes', mutationScore: 81.5, measuredAt: '2026-11-25T00:00:00Z' },
-          ],
-        },
-        coverage: {
-          measuredAt: '2026-11-26T00:00:00Z',
-          targets: [
-            { target: 'plugins-notes', coverage: 72.3, measuredAt: '2026-11-26T00:00:00Z' },
-          ],
-        },
+        targets: [
+          { kind: 'go', mutationScore: 81.5, coverage: 72.3, measuredAt: '2026-11-26T00:00:00Z' },
+          { kind: 'ts', mutationScore: null, coverage: 64, measuredAt: '2026-11-25T00:00:00Z' },
+        ],
+        tests: { go: 99, typescript: 99, stories: 99 },
       }),
     )
+    writeFileSync(join(root, 'plugins/notes/notes_test.go'), GO_TESTS)
     const [plugin] = (await collectOffline(root, { quality })).plugins
 
     assert.deepEqual(plugin.quality, {
       reportedBy: 'numen',
-      entries: [
-        {
-          target: 'plugins-notes',
-          kind: null,
-          mutationScore: 81.5,
-          coverage: 72.3,
-          measuredAt: '2026-11-26T00:00:00Z',
-        },
+      targets: [
+        { kind: 'go', mutationScore: 81.5, coverage: 72.3, measuredAt: '2026-11-26T00:00:00Z' },
+        { kind: 'ts', mutationScore: null, coverage: 64, measuredAt: '2026-11-25T00:00:00Z' },
       ],
-      tests: { go: 0, typescript: 0, stories: 0 },
+      tests: { go: 2, typescript: 0, stories: 0 },
     })
   })
 })
@@ -320,7 +310,7 @@ test('an internal plugin with tests and no measurement lists its test counts', a
 
     assert.deepEqual(plugin.quality, {
       reportedBy: 'numen',
-      entries: [],
+      targets: [],
       tests: { go: 2, typescript: 0, stories: 0 },
     })
   })
@@ -334,13 +324,18 @@ test('an internal plugin with no tests and no measurement has no quality', async
   })
 })
 
-test('an author who reports only test counts has no measured entry', () => {
-  assert.deepEqual(getExternalQuality({ tests: { stories: 4 } }), {
+test('an author who reports only test counts has no measured target', () => {
+  const file = readQualityFile({ pluginId: 'org.example.a', tests: { stories: 4 } }, 'org.example.a')
+
+  assert.deepEqual(getQuality(file, 'author', file?.tests), {
     reportedBy: 'author',
-    entries: [],
+    targets: [],
     tests: { go: 0, typescript: 0, stories: 4 },
   })
-  assert.equal(getExternalQuality({ tests: { go: 1.5 } }), null)
+  assert.equal(
+    readQualityFile({ pluginId: 'org.example.a', tests: { go: 1.5 } }, 'org.example.a'),
+    null,
+  )
 })
 
 test('the contributions a person sees are read from the manifest', () => {
@@ -667,7 +662,7 @@ test('the content hash leaves out generation and measurement times and ETags', (
   const registry = (time) => ({
     schema: 1,
     generatedAt: time,
-    plugins: [{ id: 'a', source: { etag: time }, quality: { entries: [{ measuredAt: time }] } }],
+    plugins: [{ id: 'a', source: { etag: time }, quality: { targets: [{ measuredAt: time }] } }],
   })
 
   assert.equal(getContentHash(registry('2026-11-01')), getContentHash(registry('2026-11-02')))
@@ -776,7 +771,15 @@ const createRelease = () => ({
     text: '# Word Count\n\nCounts words.\n\n<!-- more -->\n\nMore.\n',
   },
   [`https://raw.githubusercontent.com/${REPO}/v2.0.0/quality.json`]: {
-    text: JSON.stringify({ coverage: 90, mutationScore: 70, tests: { go: 12, typescript: -1 } }),
+    text: JSON.stringify({
+      pluginId: 'org.someone.word-count',
+      measuredAt: '2026-11-19T00:00:00Z',
+      targets: [
+        { kind: null, mutationScore: 70, coverage: 90, measuredAt: '2026-11-19T00:00:00Z' },
+        { kind: 'rust', mutationScore: 99, coverage: 99, measuredAt: '2026-11-19T00:00:00Z' },
+      ],
+      tests: { go: 12, typescript: -1 },
+    }),
   },
   [`https://api.github.com/repos/${REPO}`]: { json: { license: { spdx_id: 'MIT' } } },
   [`https://api.github.com/repos/${REPO}/contents/screenshots?ref=v2.0.0`]: {
@@ -835,6 +838,7 @@ test('an external plugin is read from its latest release', async () => {
       knownSizes: new Map(),
       getSize: async () => null,
       outDir,
+      qualityOutDir: join(outDir, 'quality'),
       verifiers: VERIFIERS,
     })
 
@@ -872,15 +876,41 @@ test('an external plugin is read from its latest release', async () => {
     assert.deepEqual(entry.changelog, [
       { version: '2.0.0', date: '2026-11-20T00:00:00Z', notes: '- Counts lines' },
     ])
-    assert.deepEqual(entry.quality.entries[0], {
-      target: null,
-      kind: null,
-      mutationScore: 70,
-      coverage: 90,
-      measuredAt: null,
+    const targets = [
+      { kind: null, mutationScore: 70, coverage: 90, measuredAt: '2026-11-19T00:00:00Z' },
+    ]
+    const tests = { go: 12, typescript: 0, stories: 0 }
+    assert.deepEqual(entry.quality, { reportedBy: 'author', targets, tests })
+    assert.deepEqual(
+      JSON.parse(
+        readFileSync(join(outDir, 'quality', 'catalog', 'org.someone.word-count', 'quality.json'), 'utf8'),
+      ),
+      { pluginId: 'org.someone.word-count', measuredAt: '2026-11-19T00:00:00Z', targets, tests },
+    )
+  })
+})
+
+test('an external quality file that names another plugin is neither shown nor published', async () => {
+  await withOutput(async (outDir) => {
+    const routes = createRelease()
+    routes[`https://raw.githubusercontent.com/${REPO}/v2.0.0/quality.json`] = {
+      text: JSON.stringify({
+        pluginId: 'org.someone.other',
+        targets: [{ kind: 'go', mutationScore: 90, coverage: 90 }],
+      }),
+    }
+    const entry = await collectExternal(SOURCE, {
+      github: createGitHub({ fetcher: createFetcher(routes, []) }),
+      previousById: new Map(),
+      knownSizes: new Map(),
+      getSize: async () => null,
+      outDir,
+      qualityOutDir: join(outDir, 'quality'),
+      verifiers: VERIFIERS,
     })
-    assert.equal(entry.quality.reportedBy, 'author')
-    assert.deepEqual(entry.quality.tests, { go: 12, typescript: 0, stories: 0 })
+
+    assert.equal(entry.quality, null)
+    assert.equal(existsSync(join(outDir, 'quality')), false)
   })
 })
 

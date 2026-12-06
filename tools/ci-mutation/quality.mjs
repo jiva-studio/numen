@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Writes the mutation score of every plugin target whose shards all reported, as a quality file
+ * Writes the mutation score of every plugin target whose shards all reported, as a measurement
  * of `tools/shared/plugin-quality.mjs`. A target with a missing shard report is left out, so the
  * stored file keeps its previous score.
  *
@@ -9,7 +9,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { formatQualityFile, isPluginTarget, mergeQualityFile, roundScore } from '../shared/plugin-quality.mjs'
+import { createMeasurement, formatQualityFile, isPluginTarget, roundScore } from '../shared/plugin-quality.mjs'
 import { listReports, readMutants, summarize } from './report.mjs'
 import { OUTPUT, getTargets, root } from './targets.mjs'
 
@@ -42,7 +42,7 @@ const main = () => {
   const measuredAt = new Date().toISOString()
   const entries = listMutationScores(getTargets(), dir, measuredAt)
   mkdirSync(dirname(out), { recursive: true })
-  writeFileSync(out, formatQualityFile(mergeQualityFile(null, entries, measuredAt)))
+  writeFileSync(out, formatQualityFile(createMeasurement(entries, measuredAt)))
   console.log(`${entries.length} plugin mutation scores written to ${out}`)
 }
 

@@ -70,9 +70,8 @@ export type PluginCheckStatus = 'pass' | 'warn' | 'fail' | 'info' | 'skipped'
 
 type PluginCheck = { id: string; status: PluginCheckStatus; detail: string }
 
-export type PluginQualityEntry = {
-  target: string | null
-  kind: string | null
+export type PluginQualityTarget = {
+  kind: 'go' | 'ts' | null
   mutationScore: number | null
   coverage: number | null
   measuredAt: string | null
@@ -82,7 +81,7 @@ type PluginTests = { go: number; typescript: number; stories: number }
 
 type PluginQuality = {
   reportedBy: 'numen' | 'author'
-  entries: PluginQualityEntry[]
+  targets: PluginQualityTarget[]
   tests: PluginTests
 }
 

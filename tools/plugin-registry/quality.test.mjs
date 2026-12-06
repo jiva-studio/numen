@@ -32,24 +32,30 @@ test('the quality reader reads the quality file of a plugin at a URL, and 404 as
   const document = {
     pluginId: 'md.numen.notes',
     measuredAt: '2026-12-06T01:00:00Z',
-    mutation: {
-      measuredAt: '2026-12-06T01:00:00Z',
-      targets: [{ target: 'plugins-notes', mutationScore: 88, measuredAt: '2026-12-06T01:00:00Z' }],
+    targets: [
+      { kind: null, mutationScore: 88, coverage: null, measuredAt: '2026-12-06T01:00:00Z' },
+    ],
+  }
+  const documents = {
+    'https://dl.numen.md/plugins/catalog/md.numen.notes/quality.json': document,
+    'https://dl.numen.md/plugins/catalog/md.numen.tags/quality.json': {
+      ...document,
+      pluginId: 'md.numen.notes',
     },
   }
   const fetcher = async (url) => {
     requested.push(url)
-    return url === 'https://dl.numen.md/plugins/catalog/md.numen.notes/quality.json'
-      ? createJsonResponse(200, document)
-      : createJsonResponse(404)
+    return url in documents ? createJsonResponse(200, documents[url]) : createJsonResponse(404)
   }
 
   const readQuality = createQualityReader('https://dl.numen.md/plugins/', fetcher)
   assert.deepEqual(await readQuality('md.numen.notes'), document)
   assert.equal(await readQuality('md.numen.todos'), null)
+  assert.equal(await readQuality('md.numen.tags'), null)
   assert.deepEqual(requested, [
     'https://dl.numen.md/plugins/catalog/md.numen.notes/quality.json',
     'https://dl.numen.md/plugins/catalog/md.numen.todos/quality.json',
+    'https://dl.numen.md/plugins/catalog/md.numen.tags/quality.json',
   ])
 })
 
@@ -92,12 +98,10 @@ test('mergeQualityObjects writes only the quality file of each measured plugin',
         JSON.stringify({
           pluginId: 'md.numen.todos',
           measuredAt: '2026-12-05T04:00:00Z',
-          coverage: {
-            measuredAt: '2026-12-05T04:00:00Z',
-            targets: [
-              { target: 'plugins-todos-go', coverage: 74.5, measuredAt: '2026-12-05T04:00:00Z' },
-            ],
-          },
+          targets: [
+            { kind: 'go', mutationScore: null, coverage: 74.5, measuredAt: '2026-12-05T04:00:00Z' },
+            { kind: 'ts', mutationScore: 60, coverage: 50, measuredAt: '2026-12-05T04:00:00Z' },
+          ],
         }),
       ],
     ])
@@ -152,15 +156,14 @@ test('mergeQualityObjects writes only the quality file of each measured plugin',
       }),
     )
 
-    const perPlugin = JSON.parse(store.get('plugins/catalog/md.numen.todos/quality.json'))
-    assert.equal(perPlugin.pluginId, 'md.numen.todos')
-    assert.equal(perPlugin.measuredAt, '2026-12-06T01:00:00Z')
-    assert.deepEqual(perPlugin.mutation.targets, [
-      { target: 'plugins-todos-go', mutationScore: 84.2, measuredAt: '2026-12-06T01:00:00Z' },
-    ])
-    assert.deepEqual(perPlugin.coverage.targets, [
-      { target: 'plugins-todos-go', coverage: 74.5, measuredAt: '2026-12-05T04:00:00Z' },
-    ])
+    assert.deepEqual(JSON.parse(store.get('plugins/catalog/md.numen.todos/quality.json')), {
+      pluginId: 'md.numen.todos',
+      measuredAt: '2026-12-06T01:00:00Z',
+      targets: [
+        { kind: 'go', mutationScore: 84.2, coverage: 74.5, measuredAt: '2026-12-06T01:00:00Z' },
+        { kind: 'ts', mutationScore: 60, coverage: 50, measuredAt: '2026-12-05T04:00:00Z' },
+      ],
+    })
 
     assert.deepEqual(purgedUrls, [
       'https://dl.numen.md/plugins/catalog/md.numen.todos/quality.json',
@@ -222,13 +225,16 @@ test('writeQualityFromRun writes only the quality file of each measured plugin',
     assert.deepEqual(result.pluginIds, ['md.numen.todos'])
     assert.deepEqual(readdirSync(outDir), ['catalog'])
 
-    const perPlugin = JSON.parse(
-      readFileSync(join(outDir, 'catalog', 'md.numen.todos', 'quality.json'), 'utf8'),
+    assert.deepEqual(
+      JSON.parse(readFileSync(join(outDir, 'catalog', 'md.numen.todos', 'quality.json'), 'utf8')),
+      {
+        pluginId: 'md.numen.todos',
+        measuredAt: '2026-12-06T04:00:00Z',
+        targets: [
+          { kind: 'go', mutationScore: 100, coverage: 82.5, measuredAt: '2026-12-06T04:00:00Z' },
+        ],
+      },
     )
-    assert.equal(perPlugin.pluginId, 'md.numen.todos')
-    assert.equal(perPlugin.measuredAt, '2026-12-06T04:00:00Z')
-    assert.equal(perPlugin.mutation.targets[0].mutationScore, 100)
-    assert.equal(perPlugin.coverage.targets[0].coverage, 82.5)
   })
 })
 

@@ -119,9 +119,8 @@
       ],
       "quality": {
         "reportedBy": "numen",
-        "entries": [
+        "targets": [
           {
-            "target": "plugins-engines-transcription",
             "kind": null,
             "mutationScore": 78.4,
             "coverage": 71.2,
@@ -240,8 +239,8 @@
       ],
       "quality": {
         "reportedBy": "author",
-        "entries": [
-          { "target": null, "kind": null, "mutationScore": 70, "coverage": 90, "measuredAt": null }
+        "targets": [
+          { "kind": null, "mutationScore": 70, "coverage": 90, "measuredAt": null }
         ],
         "tests": { "go": 0, "typescript": 0, "stories": 0 }
       }

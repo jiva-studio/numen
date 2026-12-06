@@ -5,7 +5,7 @@
 import {
   DOWNLOADS_BASE,
   type PluginChange,
-  type PluginQualityEntry,
+  type PluginQualityTarget,
   type RegistryPlugin,
 } from './registry.ts'
 
@@ -67,9 +67,9 @@ export function isVerifiedBuild(plugin: Pick<RegistryPlugin, 'checks' | 'provena
   )
 }
 
-/** The language a quality entry measured, or an empty string for a plugin measured as a whole. */
-export function getQualityKind(entry: PluginQualityEntry): string {
-  return entry.kind ? (KIND_NAMES[entry.kind] ?? entry.kind) : ''
+/** The language a quality target measured, or an empty string for a plugin measured as a whole. */
+export function getQualityKind(target: PluginQualityTarget): string {
+  return target.kind ? (KIND_NAMES[target.kind] ?? target.kind) : ''
 }
 
 /** A byte count in KB, MB or GB; an unknown size is an empty string. */
