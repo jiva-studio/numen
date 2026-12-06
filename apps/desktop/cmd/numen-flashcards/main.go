@@ -30,6 +30,7 @@ const appName = "numen-flashcards"
 func main() {
 	cfg := platform.GetConfig()
 	services := makeServices(os.Stderr)
+	services.ReadPluginRegistry()
 	var showVersion bool
 	var debug debugOptions
 	flag.StringVar(&cfg.IndexPath, "index", cfg.IndexPath, "path to the index database")

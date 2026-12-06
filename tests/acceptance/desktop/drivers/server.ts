@@ -13,10 +13,23 @@ import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { STAND_IN_CONNECTION, STAND_IN_MODEL, startStandIns } from '../../../e2e/desktop/scripts/stand-ins.mjs'
+import {
+  STAND_IN_CONNECTION,
+  STAND_IN_MODEL,
+  startStandIns,
+} from '../../../e2e/desktop/scripts/stand-ins.mjs'
 import { freeFromRemoval, holdForRemoval } from './reaper.js'
-import { applyEnvironment, type EnvironmentSetting, type EnvironmentTargets } from './environment.js'
-import { KEY_FILE_SETTINGS, writeSeedKeys, type IdentityComputer, type IdentitySeed } from './identity-seed.js'
+import {
+  applyEnvironment,
+  type EnvironmentSetting,
+  type EnvironmentTargets,
+} from './environment.js'
+import {
+  KEY_FILE_SETTINGS,
+  writeSeedKeys,
+  type IdentityComputer,
+  type IdentitySeed,
+} from './identity-seed.js'
 import * as platform from './platform.js'
 import type { Application } from './rules.js'
 import type { JsonObject } from '../../../e2e/desktop/tests/support/json.js'
@@ -25,7 +38,10 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = path.resolve(here, '../../../..')
 const BINARIES = {
   editor: path.join(REPO_ROOT, `apps/desktop/numen-debug${platform.EXECUTABLE_SUFFIX}`),
-  flashcards: path.join(REPO_ROOT, `apps/desktop/numen-flashcards-debug${platform.EXECUTABLE_SUFFIX}`),
+  flashcards: path.join(
+    REPO_ROOT,
+    `apps/desktop/numen-flashcards-debug${platform.EXECUTABLE_SUFFIX}`,
+  ),
 } as const
 const ARTICLE = path.join(REPO_ROOT, 'tests/e2e/desktop/fixtures/article.html')
 const HOST = '127.0.0.1'
@@ -36,7 +52,9 @@ const STAND_IN_AGENT_CONNECTION = 'c57a4d101'
  * its plugin, so that a program of the machine the run is on is never started. The stand-in answers nothing: only its
  * presence is looked for.
  */
-const INSTALLED_PROGRAMS: Readonly<Record<string, { place: string; variable: string } | undefined>> = {
+const INSTALLED_PROGRAMS: Readonly<
+  Record<string, { place: string; variable: string } | undefined>
+> = {
   'Claude Code': { place: '.local/bin/claude', variable: 'NUMEN_CLAUDE_COMMAND' },
 }
 /** The models and runtimes the application downloads; one folder for every live scenario, so they are fetched once. */
@@ -58,9 +76,12 @@ const getTargets = (state: string, updateUrl: string): EnvironmentTargets => ({
   embeddingHoldFile: path.join(state, 'embedding-hold'),
 })
 
-const escapeHtml = (text: string): string => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+const escapeHtml = (text: string): string =>
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
-const startPageProxy = async (readPageText: (address: string) => string | undefined): Promise<http.Server> => {
+const startPageProxy = async (
+  readPageText: (address: string) => string | undefined,
+): Promise<http.Server> => {
   const proxy = http.createServer((request, response) => {
     const host = (request.headers.host ?? '').replace(/:\d+$/, '')
     if (host !== 'numen.dev') {
@@ -69,7 +90,10 @@ const startPageProxy = async (readPageText: (address: string) => string | undefi
     }
     const page = fs.readFileSync(ARTICLE, 'utf8')
     const text = readPageText(request.url ?? '')
-    const body = text === undefined ? page : page.replace(/<p>[\s\S]*?<\/p>/, () => `<p>${escapeHtml(text)}</p>`)
+    const body =
+      text === undefined
+        ? page
+        : page.replace(/<p>[\s\S]*?<\/p>/, () => `<p>${escapeHtml(text)}</p>`)
     response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(body)
   })
   await new Promise<void>((resolve, reject) => {
@@ -86,13 +110,16 @@ export interface ServerOptions {
   readonly environment: readonly EnvironmentSetting[]
   readonly programs: readonly string[]
   readonly isLive: boolean
-  readonly pluginSettings: Readonly<Record<string, Readonly<Record<string, string | number | boolean>>>>
+  readonly pluginSettings: Readonly<
+    Record<string, Readonly<Record<string, string | number | boolean>>>
+  >
   readonly hasPlaintextKeyFile: boolean
   readonly identity?: { readonly computer: IdentityComputer; readonly seed: IdentitySeed }
 }
 
 interface Services {
-  readonly standIns: { close: () => void; chatUrl: string; updateUrl: string } | undefined
+  readonly standIns:
+    { close: () => void; chatUrl: string; updateUrl: string; registryUrl: string } | undefined
   readonly proxy: http.Server | undefined
   readonly mcpPort: number
 }
@@ -126,7 +153,8 @@ export class Server {
       fs.mkdirSync(path.join(state, 'home', 'run'))
       server.writeSettings(standIns)
       for (const program of options.programs) server.installProgram(program)
-      if (!options.isLive || options.environment.length > 0) await server.setEnvironment(options.environment)
+      if (!options.isLive || options.environment.length > 0)
+        await server.setEnvironment(options.environment)
       await server.launch(server.getStartFlags(true))
     } catch (error) {
       await server.stop()
@@ -220,11 +248,16 @@ export class Server {
   private installProgram(name: string): void {
     const program = INSTALLED_PROGRAMS[name]
     if (program === undefined) {
-      throw new Error(`no stand-in of the program "${name}": use ${Object.keys(INSTALLED_PROGRAMS).join(', ')}`)
+      throw new Error(
+        `no stand-in of the program "${name}": use ${Object.keys(INSTALLED_PROGRAMS).join(', ')}`,
+      )
     }
     if (this.options.isLive) {
       const command = path.basename(program.place)
-      if (!platform.isCommandOnPath(command)) throw new Error(`the program "${name}" is not installed on this computer: "${command}" is not on the PATH`)
+      if (!platform.isCommandOnPath(command))
+        throw new Error(
+          `the program "${name}" is not installed on this computer: "${command}" is not on the PATH`,
+        )
       return
     }
     const target = path.join(this.state, 'home', program.place)
@@ -273,52 +306,67 @@ export class Server {
   }
 
   readPluginSetting(pluginId: string, setting: string): unknown {
-    const saved = JSON.parse(fs.readFileSync(path.join(platform.getSettingsFolder(this.state), 'numen.json'), 'utf8')) as Partial<
-      Record<string, Record<string, unknown>>
-    >
+    const saved = JSON.parse(
+      fs.readFileSync(path.join(platform.getSettingsFolder(this.state), 'numen.json'), 'utf8'),
+    ) as Partial<Record<string, Record<string, unknown>>>
     return saved[pluginId]?.[setting]
   }
 
   private writeSettings(standIns: Services['standIns']): void {
     const folder = platform.getSettingsFolder(this.state)
     fs.mkdirSync(folder, { recursive: true })
-    if (this.options.identity !== undefined) writeSeedKeys(folder, this.options.identity.computer, this.options.identity.seed)
-    const settings = standIns === undefined ? this.getLiveSettings() : {
-      v: 1,
-      connections: [
-        {
-          id: STAND_IN_CONNECTION,
-          type: 'md.numen.connections.llm/openai-compatible',
-          name: 'Stand-in',
-          revision: 1,
-          fields: { baseUrl: standIns.chatUrl },
-        },
-        {
-          id: STAND_IN_AGENT_CONNECTION,
-          type: 'md.numen.agents.numen/numen',
-          name: 'Numen agent',
-          revision: 1,
-          fields: {},
-        },
-      ],
-      'md.numen.agents.claude': { enabled: false },
-      'md.numen.agents.codex': { enabled: false },
-      'md.numen.agents.antigravity': { enabled: false },
-      'md.numen.agents.acp': { enabled: false },
-      'md.numen.views.agent.chat': {
-        connections: [{ connection: STAND_IN_AGENT_CONNECTION, model: `${STAND_IN_CONNECTION}|${STAND_IN_MODEL}` }],
-      },
-      ...(this.options.application === 'editor'
-        ? {
-            'md.numen.tools.updater': { channel: 'custom', endpoint: standIns.updateUrl },
-            'md.numen.agents.mcp.server': { port: this.services.mcpPort },
-            // The scenarios write short notes, and a piece shorter than 40 characters gets no vector by default.
-            'md.numen.engines.embeddings': { minChunkLength: 0 },
+    if (this.options.identity !== undefined)
+      writeSeedKeys(folder, this.options.identity.computer, this.options.identity.seed)
+    const settings =
+      standIns === undefined
+        ? this.getLiveSettings()
+        : {
+            v: 1,
+            connections: [
+              {
+                id: STAND_IN_CONNECTION,
+                type: 'md.numen.connections.llm/openai-compatible',
+                name: 'Stand-in',
+                revision: 1,
+                fields: { baseUrl: standIns.chatUrl },
+              },
+              {
+                id: STAND_IN_AGENT_CONNECTION,
+                type: 'md.numen.agents.numen/numen',
+                name: 'Numen agent',
+                revision: 1,
+                fields: {},
+              },
+            ],
+            'md.numen.agents.claude': { enabled: false },
+            'md.numen.agents.codex': { enabled: false },
+            'md.numen.agents.antigravity': { enabled: false },
+            'md.numen.agents.acp': { enabled: false },
+            'md.numen.views.agent.chat': {
+              connections: [
+                {
+                  connection: STAND_IN_AGENT_CONNECTION,
+                  model: `${STAND_IN_CONNECTION}|${STAND_IN_MODEL}`,
+                },
+              ],
+            },
+            ...(this.options.application === 'editor'
+              ? {
+                  'md.numen.tools.updater': { channel: 'custom', endpoint: standIns.updateUrl },
+                  'md.numen.agents.mcp.server': { port: this.services.mcpPort },
+                  // The scenarios write short notes, and a piece shorter than 40 characters gets no vector by default.
+                  'md.numen.engines.embeddings': { minChunkLength: 0 },
+                }
+              : {}),
           }
-        : {}),
-    }
-    const keyFile = this.options.hasPlaintextKeyFile || this.options.identity !== undefined ? KEY_FILE_SETTINGS : {}
-    fs.writeFileSync(path.join(folder, 'numen.json'), JSON.stringify({ ...settings, ...keyFile, ...this.options.pluginSettings }, null, 2))
+    const keyFile =
+      this.options.hasPlaintextKeyFile || this.options.identity !== undefined
+        ? KEY_FILE_SETTINGS
+        : {}
+    fs.writeFileSync(
+      path.join(folder, 'numen.json'),
+      JSON.stringify({ ...settings, ...keyFile, ...this.options.pluginSettings }, null, 2),
+    )
   }
 
   private getLiveSettings() {
@@ -341,29 +389,36 @@ export class Server {
       this.options.application === 'editor' && proxyAddress !== undefined
         ? { HTTP_PROXY: `http://${HOST}:${proxyAddress.port}`, NO_PROXY: HOST }
         : {}
-    const child = spawn(BINARIES[this.options.application], [`-debug-http-addr=${HOST}:0`, ...flags], {
-      stdio: ['ignore', 'pipe', log],
-      env: {
-        ...process.env,
-        XDG_CONFIG_HOME: path.join(this.state, 'config'),
-        XDG_CACHE_HOME: path.join(this.state, 'cache'),
-        XDG_DATA_HOME: path.join(this.state, 'data'),
-        XDG_STATE_HOME: path.join(this.state, 'state'),
-        HOME: path.join(this.state, 'home'),
-        ...platform.getWindowsEnvironment(this.state),
-        // The run has no session bus and no Secret Service, so the keys of its connections are kept in a file.
-        XDG_RUNTIME_DIR: path.join(this.state, 'home', 'run'),
-        DBUS_SESSION_BUS_ADDRESS: '',
-        ...editorEnv,
-        ...(this.options.isLive
-          ? { NUMEN_MODELS_DIR: process.env.NUMEN_MODELS_DIR ?? LIVE_MODELS_DIR }
-          : { NUMEN_TEST_MOCK_EMBED_HOLD_FILE: path.join(this.state, 'embedding-hold') }),
-        NUMEN_PLUGINS_PATH: path.join(REPO_ROOT, 'plugins'),
-        NUMEN_DEBUG_TLS_CERT: certificate,
-        NUMEN_DEBUG_TLS_KEY: path.join(this.state, 'key.pem'),
-        ...this.programVariables,
+    const child = spawn(
+      BINARIES[this.options.application],
+      [`-debug-http-addr=${HOST}:0`, ...flags],
+      {
+        stdio: ['ignore', 'pipe', log],
+        env: {
+          ...process.env,
+          XDG_CONFIG_HOME: path.join(this.state, 'config'),
+          XDG_CACHE_HOME: path.join(this.state, 'cache'),
+          XDG_DATA_HOME: path.join(this.state, 'data'),
+          XDG_STATE_HOME: path.join(this.state, 'state'),
+          HOME: path.join(this.state, 'home'),
+          ...platform.getWindowsEnvironment(this.state),
+          // The run has no session bus and no Secret Service, so the keys of its connections are kept in a file.
+          XDG_RUNTIME_DIR: path.join(this.state, 'home', 'run'),
+          DBUS_SESSION_BUS_ADDRESS: '',
+          ...editorEnv,
+          ...(this.options.isLive
+            ? { NUMEN_MODELS_DIR: process.env.NUMEN_MODELS_DIR ?? LIVE_MODELS_DIR }
+            : { NUMEN_TEST_MOCK_EMBED_HOLD_FILE: path.join(this.state, 'embedding-hold') }),
+          NUMEN_PLUGINS_PATH: path.join(REPO_ROOT, 'plugins'),
+          ...(this.services.standIns === undefined
+            ? {}
+            : { NUMEN_PLUGIN_REGISTRY_URL: this.services.standIns.registryUrl }),
+          NUMEN_DEBUG_TLS_CERT: certificate,
+          NUMEN_DEBUG_TLS_KEY: path.join(this.state, 'key.pem'),
+          ...this.programVariables,
+        },
       },
-    })
+    )
     this.child = child
     if (child.pid !== undefined) holdForRemoval('pid', child.pid)
     child.once('close', () => fs.closeSync(log))
@@ -376,11 +431,15 @@ export class Server {
         if (found?.[1]) resolve(found[1])
       })
       child.once('error', reject)
-      child.once('exit', (code, signal) => reject(new Error(`the server ended on its own (code ${code}, signal ${signal})`)))
+      child.once('exit', (code, signal) =>
+        reject(new Error(`the server ended on its own (code ${code}, signal ${signal})`)),
+      )
     })
     this.baseURL = `https://${HOST}:${port}`
     const publicKey = new X509Certificate(fs.readFileSync(certificate)).publicKey
-    this.publicKeyHash = createHash('sha256').update(publicKey.export({ type: 'spki', format: 'der' })).digest('base64')
+    this.publicKeyHash = createHash('sha256')
+      .update(publicKey.export({ type: 'spki', format: 'der' }))
+      .digest('base64')
   }
 
   private async end(): Promise<void> {

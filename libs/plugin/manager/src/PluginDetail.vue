@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * The page of one plugin: the heading with the path Settings, the category and the plugin and with
- * the enabled switch or the install button, the header, the failure of a suspended
+ * the enabled switch or the install button, the header, the reason a revoked version is not run
+ * (its switch is off and locked and it offers no install), the failure of a suspended
  * plugin or the bar of its worst health item, then the tabs Settings (only where the plugin has settings, then the tab the page opens on), Slots (only where views are placed in its slots), About,
  * Contributes and Data; the tabs the plugin contributes follow Settings and their panels are the `tab` slot. The application draws the card or the islands of the settings in the `settings` slot and the sections under them in `sections`;
  * Data is there only while the plugin keeps files in the vault or their deletion failed.
@@ -15,7 +16,7 @@ import type { PluginDetailProps } from './PluginDetail.types'
 import PluginHeader from './PluginHeader.vue'
 import PluginNotice from './PluginNotice.vue'
 import PluginTabs from './PluginTabs.vue'
-import { isInstalled } from './plugins'
+import { isInstalled, isRevoked } from './plugins'
 import SettingsPage from './SettingsPage.vue'
 import { getReadmeText } from './readme'
 import { getStartItem, getWorstItem, hasConnectionSettings } from './state'
@@ -52,6 +53,7 @@ defineSlots<{
 }>()
 
 /* --------------------------------- State ---------------------------------- */
+const isRevokedVersion = computed(() => isRevoked(props.plugin))
 const startItem = computed(() => getStartItem(props.health ?? []))
 const worstItem = computed(() => getWorstItem(props.health ?? []))
 const category = computed(() => getPluginCategory(props.plugin))
@@ -121,17 +123,22 @@ function onRunAction(key: string): void {
       <template v-if="isInstalled(props.plugin)">
         <span class="plugin-detail__enabled">{{ words.pluginEnabled }}</span>
         <Switch
-          :model-value="props.isEnabled"
+          :model-value="props.isEnabled && !isRevokedVersion"
+          :is-disabled="isRevokedVersion"
           :is-busy="props.isPending ?? false"
           :aria-label="words.pluginSwitch(props.plugin.name)"
           @update:model-value="onToggleEnabled"
         />
       </template>
-      <Button v-else-if="props.canInstall" size="small" @click="onInstall">
+      <Button v-else-if="props.canInstall && !isRevokedVersion" size="small" @click="onInstall">
         {{ words.pluginInstall }}
       </Button>
     </template>
     <PluginHeader :plugin="props.plugin" />
+
+    <p v-if="isRevokedVersion" role="alert" class="plugin-detail__revoked">
+      {{ words.pluginRevoked(props.plugin.version, props.plugin.revocationReason ?? '') }}
+    </p>
 
     <PluginNotice
       v-if="startItem"
@@ -188,6 +195,12 @@ function onRunAction(key: string): void {
 </template>
 
 <style scoped>
+.plugin-detail__revoked {
+  margin: 0;
+  color: var(--numen-alarm);
+  font-size: var(--numen-text-2);
+}
+
 .plugin-detail__enabled {
   color: var(--numen-hushed);
   font-size: var(--numen-text-2);

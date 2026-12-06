@@ -207,16 +207,20 @@ export const getContentHash = (registry) =>
     .digest('hex')
 
 /**
- * The registry document of `plugins`, ordered by id, and the ids the catalog features.
+ * The registry document of `plugins`, ordered by id, the ids the catalog features and the revoked
+ * plugin versions, which an application checks against the version it has installed.
  *
  * @param {object[]} plugins - the entries
  * @param {string} generatedAt - ISO time
  * @param {string[]} [featured] - plugin ids, in the order the catalog shows them
+ * @param {{ id: string, version: string, reason: string }[]} [revoked] - the revoked versions,
+ *   `"*"` for every version of a plugin
  */
-export const createRegistry = (plugins, generatedAt, featured = []) => {
+export const createRegistry = (plugins, generatedAt, featured = [], revoked = []) => {
   const body = {
     schema: REGISTRY_SCHEMA,
     featured,
+    revoked,
     plugins: [...plugins].sort((a, b) => a.id.localeCompare(b.id)),
   }
   return {
@@ -224,6 +228,7 @@ export const createRegistry = (plugins, generatedAt, featured = []) => {
     generatedAt,
     contentHash: getContentHash(body),
     featured,
+    revoked,
     plugins: body.plugins,
   }
 }

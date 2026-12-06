@@ -55,6 +55,9 @@ describe('the entries of the catalog', () => {
             feature: 'Markdown notes',
             tabKinds: ['note', 'reader:markdown'],
             isAvailable: false,
+            auditStatus: null,
+            provenance: null,
+            revocations: [],
           },
           {
             id: 'legacy',
@@ -65,6 +68,9 @@ describe('the entries of the catalog', () => {
             feature: '',
             tabKinds: [],
             isAvailable: true,
+            auditStatus: null,
+            provenance: null,
+            revocations: [],
           },
           {
             id: 'bare',
@@ -75,6 +81,9 @@ describe('the entries of the catalog', () => {
             feature: '',
             tabKinds: [],
             isAvailable: false,
+            auditStatus: null,
+            provenance: null,
+            revocations: [],
           },
         ],
         sourceFailures: [],
@@ -100,6 +109,50 @@ describe('the entries of the catalog', () => {
       true,
       false,
     ])
+  })
+
+  it('carry the audit and the provenance of their version and the revoked versions of their plugin', async () => {
+    const { listCatalog } = createAnsweredApi({
+      pluginCatalog: {
+        listCatalog: () => ({
+          entries: [
+            createMockCatalogEntry('org.example.pdf', {
+              category: 'Readers',
+              auditStatus: 'warn',
+              provenance: {
+                commit: '4f0c2a9',
+                commitUrl: 'https://example.org/commit/4f0c2a9',
+                runUrl: '',
+              },
+            }),
+            createMockCatalogEntry('org.example.notes'),
+          ],
+          revocations: [
+            { id: 'org.example.pdf', version: '1.0.0', reason: 'Sends opened books away' },
+            { id: 'org.example.pdf', version: '*', reason: 'Withdrawn by the author' },
+            { id: 'org.example.clipper', version: '*', reason: 'Withdrawn by the author' },
+          ],
+        }),
+      },
+    }).plugins
+
+    const answer = await listCatalog()
+
+    if (!answer.ok) throw new Error(answer.error)
+    const [pdf, notes] = answer.value.entries
+    expect(pdf?.auditStatus).toBe('warn')
+    expect(pdf?.provenance).toStrictEqual({
+      commit: '4f0c2a9',
+      commitUrl: 'https://example.org/commit/4f0c2a9',
+      runUrl: null,
+    })
+    expect(pdf?.revocations).toStrictEqual([
+      { version: '1.0.0', reason: 'Sends opened books away' },
+      { version: '*', reason: 'Withdrawn by the author' },
+    ])
+    expect(notes?.auditStatus).toBeNull()
+    expect(notes?.provenance).toBeNull()
+    expect(notes?.revocations).toStrictEqual([])
   })
 
   it('name the sources that could not be read', async () => {

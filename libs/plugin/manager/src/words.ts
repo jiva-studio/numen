@@ -93,7 +93,9 @@ export const PLUGIN_WORDS = {
   pluginBadgeVerifiedTitle: (commit: string) => `Built from commit ${commit.slice(0, 7)}.`,
   pluginBadgeAuditAlert: 'Security alert',
   pluginBadgeAuditAlertTitle: 'Failed automated code audit.',
-  pluginBadgeRevokedTitle: 'This plugin version has been revoked.',
+  pluginBadgeRevokedTitle: (reason: string) => `This version is revoked: ${reason}`,
+  pluginRevoked: (version: string, reason: string) =>
+    `Version ${version} is revoked and cannot be enabled: ${reason}`,
   /** The state of a plugin, on its row and on its page. */
   pluginState: PLUGIN_STATES,
   /** The accessible name of a plugin row: its name, and its state where it is not running. */

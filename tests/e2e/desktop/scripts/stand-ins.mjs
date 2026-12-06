@@ -35,6 +35,23 @@ let isHoldClosed = false
 let isHoldAll = false
 const heldReplies = new Set()
 
+/** The plugin versions the stand-in plugin registry revokes: `{ id, version, reason }`, version `*` for every version. */
+let revoked = []
+
+const getRegistry = () => ({
+  schema: 1,
+  generatedAt: '2026-01-01T00:00:00.000Z',
+  featured: [],
+  revoked,
+  plugins: [],
+})
+
+const switchRevoked = (req, res) =>
+  readBody(req).then((raw) => {
+    revoked = JSON.parse(raw)
+    sendJson(res, 200, getRegistry())
+  })
+
 const closeHold = (req, res) =>
   readBody(req).then((raw) => {
     isHoldClosed = true
@@ -139,6 +156,8 @@ const switchRelease = (req, res) =>
 const routes = new Map([
   ['GET /latest/latest.json', (_req, res) => sendJson(res, 200, release)],
   ['PUT /stand-in/release', switchRelease],
+  ['GET /plugins/registry/latest.json', (_req, res) => sendJson(res, 200, getRegistry())],
+  ['PUT /stand-in/revoked', switchRevoked],
   [
     'DELETE /stand-in/release',
     (_req, res) => {
@@ -169,14 +188,16 @@ const handle = (req, res) => {
 
 /**
  * Starts the local server that is in for what the application reaches outside the
- * machine: the release manifest of dl.numen.md and an OpenAI-compatible chat API. A test switches
+ * machine: the release manifest and the plugin registry of dl.numen.md and an OpenAI-compatible chat
+ * API. A test switches the revoked plugin versions through `/stand-in/revoked`, and
  * the release through `/stand-in/release`.
  *
- * @returns {Promise<{ updateUrl: string, chatUrl: string, close: () => void }>}
+ * @returns {Promise<{ updateUrl: string, registryUrl: string, chatUrl: string, close: () => void }>}
  */
 export const startStandIns = () => {
   // A worker starts the stand-ins once per scenario: what an earlier scenario switched does not carry over.
   release = OLD_RELEASE
+  revoked = []
   isHoldClosed = false
   isHoldAll = false
   heldReplies.clear()
@@ -192,6 +213,7 @@ const startServer = () =>
       const origin = `http://127.0.0.1:${port}`
       resolve({
         updateUrl: `${origin}/latest/latest.json`,
+        registryUrl: `${origin}/plugins/registry/latest.json`,
         chatUrl: `${origin}/v1`,
         close: () => server.close(),
       })

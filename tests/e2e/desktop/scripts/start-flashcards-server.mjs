@@ -121,6 +121,7 @@ const child = spawn(binaryPath, [`-debug-http-addr=127.0.0.1:${port}`, `-debug-v
     XDG_RUNTIME_DIR: path.join(homeDir, 'run'),
     DBUS_SESSION_BUS_ADDRESS: '',
     NUMEN_PLUGINS_PATH: pluginsPath,
+    NUMEN_PLUGIN_REGISTRY_URL: standIns.registryUrl,
     ...certificateEnv,
   },
 })

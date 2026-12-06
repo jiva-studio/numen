@@ -28,6 +28,7 @@ type PluginManagement struct {
 	Mode         *plugin.Mode
 	Keeper       *plugin.Keeper
 	Requirements *plugin.Requirements
+	Revocations  *supervision.Slot[plugin.RevocationList]
 }
 
 // PluginSupervision owns the process, storage and service dependencies of the plugin runtime.
@@ -58,7 +59,8 @@ func NewPluginRoles(clock supervision.Clock, target string, dirs ...string) (*Pl
 	var sink pluginport.HealthSink = health
 	failures := supervision.NewFailures(sups, clock, errs, sink)
 	core := manifest.CoreClaims{SearchFunctions: searchquerydomain.ListFunctionNames(searchquerydomain.GetBuiltinCatalog())}
-	set := plugin.NewPluginSet(plugin.PluginSetDeps{Supervisors: sups, Values: values, Mode: mode, Core: core})
+	revocations := &supervision.Slot[plugin.RevocationList]{}
+	set := plugin.NewPluginSet(plugin.PluginSetDeps{Supervisors: sups, Values: values, Mode: mode, Core: core, Revocations: revocations})
 	files := storage.New(errs.Report, set.GetVersion)
 	registry := plugin.NewRegistry(plugin.RegistryDeps{Set: set, Mode: mode, Supervisors: sups, Readers: readers, GetTools: toolbridge.ListKeptItems(files)})
 	config := plugin.NewConfigPush(plugin.ConfigPushDeps{Set: set, Supervisors: sups, Report: errs.Report, Health: sink})
@@ -102,6 +104,7 @@ func NewPluginRoles(clock supervision.Clock, target string, dirs ...string) (*Pl
 		Events:       events,
 		Mode:         mode,
 		Requirements: requirements,
+		Revocations:  revocations,
 		Keeper: plugin.NewKeeper(plugin.KeeperDeps{
 			Set: set, Mode: mode, Supervisors: sups, Activation: activation, Requirements: requirements, Stopper: stopper, Report: errs.Report,
 		}),

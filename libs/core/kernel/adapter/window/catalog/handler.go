@@ -80,7 +80,9 @@ func (h *Handler) ListCatalog(
 	for _, one := range listing.Entries {
 		entries = append(entries, newWireEntry(one))
 	}
-	return connect.NewResponse(&v1.ListCatalogResponse{Entries: entries, SourceErrors: newWireSourceErrors(listing.Errors)}), nil
+	return connect.NewResponse(&v1.ListCatalogResponse{
+		Entries: entries, SourceErrors: newWireSourceErrors(listing.Errors), Revocations: newWireRevocations(listing.Revocations),
+	}), nil
 }
 
 // GetCatalogEntry returns the entry of one plugin, or NOT_FOUND when no source lists it.
@@ -141,6 +143,8 @@ func newWireEntry(entry catalog.Entry) *v1.CatalogEntry {
 		Contributes: newWireContributes(entry.Contributes),
 		Source:      entry.Source,
 		State:       newWireState(entry.State),
+		AuditStatus: string(entry.AuditStatus),
+		Provenance:  newWireProvenance(entry.Provenance),
 	}
 	if entry.Incompatibility != nil {
 		wire.Incompatibility = newWireIncompatibility(entry.Incompatibility.Reason)
@@ -193,4 +197,19 @@ func (h *Handler) getPluginDir(id string) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+func newWireProvenance(provenance *catalog.Provenance) *v1.CatalogProvenance {
+	if provenance == nil {
+		return nil
+	}
+	return &v1.CatalogProvenance{Commit: provenance.Commit, CommitUrl: provenance.CommitURL, RunUrl: provenance.RunURL}
+}
+
+func newWireRevocations(revocations []catalog.Revocation) []*v1.CatalogRevocation {
+	out := make([]*v1.CatalogRevocation, 0, len(revocations))
+	for _, one := range revocations {
+		out = append(out, &v1.CatalogRevocation{Id: one.PluginID, Version: one.Version, Reason: one.Reason})
+	}
+	return out
 }

@@ -7,6 +7,7 @@ import {
   type ManagedPlugin,
   type PluginInfo,
   type PluginListing,
+  type PluginRevocation,
 } from '@numen/plugin-manager'
 import type { CatalogEntry } from '@/entities/plugin'
 
@@ -20,10 +21,18 @@ const createPluginListing = (entry: CatalogEntry): PluginListing => ({
   tabKinds: [...entry.tabKinds],
   isAvailable: entry.isAvailable,
   provenance: entry.provenance ?? null,
+  auditStatus: entry.auditStatus ?? null,
 })
 
-/** The plugins the host knows, each with its catalog entry, followed by the entries on offer. */
+const listRevocations = (entries: readonly CatalogEntry[]): readonly PluginRevocation[] =>
+  entries.flatMap((entry) => (entry.revocations ?? []).map((one) => ({ id: entry.id, ...one })))
+
+/**
+ * The plugins the host knows, each with its catalog entry, followed by the entries on offer. Each is
+ * checked against the revoked versions at its own version: the installed one where it is installed.
+ */
 export const createManagedFromEntries = (
   plugins: readonly PluginInfo[],
   entries: readonly CatalogEntry[],
-): readonly ManagedPlugin[] => createManagedPlugins(plugins, entries.map(createPluginListing))
+): readonly ManagedPlugin[] =>
+  createManagedPlugins(plugins, entries.map(createPluginListing), listRevocations(entries))

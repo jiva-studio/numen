@@ -709,6 +709,9 @@ test('attaches audit summary and enforces revoked kill-switch in checkAudit', as
       generatedAt: '2026-12-06T00:00:00.000Z',
     })
     const [plugin] = registry.plugins
+    assert.deepEqual(registry.revoked, [
+      { id: 'org.example.pdf', version: '1.0.0', reason: 'Malicious release' },
+    ])
     assert.equal(plugin.isRevoked, true)
     assert.equal(plugin.audit.status, 'pass')
     assert.deepEqual(

@@ -2,14 +2,15 @@
 /**
  * One plugin of the plugin list: a navigation row with the name and the
  * description, a label when the plugin is not installed or an icon of its severity when it has an
- * error or a warning, and a context menu to enable, disable or open the plugin.
+ * error or a warning, and a context menu to enable, disable or open the plugin. A plugin whose
+ * version is revoked is shown disabled and has no item to enable it.
  */
 import { computed } from 'vue'
 import { TriangleAlert } from '@lucide/vue'
 import { Menu, useContextMenu, type MenuItem } from '@numen/ui'
 import NavigationRow from './NavigationRow.vue'
 import type { PluginHealth } from './pluginInfo'
-import { isInstalled, type ManagedPlugin } from './plugins'
+import { isInstalled, isRevoked, type ManagedPlugin } from './plugins'
 import { getPluginState, hasStateLabel } from './state'
 import { PLUGIN_WORDS as words } from './words'
 
@@ -28,12 +29,13 @@ const emit = defineEmits<{
 
 /* --------------------------------- State ---------------------------------- */
 const { anchor: menuPosition, open: onContextMenu, close: onDismissMenu } = useContextMenu()
+const isEnabled = computed(() => props.isEnabled && !isRevoked(props.plugin))
 const pluginState = computed(() =>
-  props.plugin.info ? getPluginState(props.isEnabled, props.health) : 'available',
+  props.plugin.info ? getPluginState(isEnabled.value, props.health) : 'available',
 )
 const menuItems = computed<readonly MenuItem[]>(() => [
-  ...(isInstalled(props.plugin)
-    ? [{ id: 'toggle', text: props.isEnabled ? words.pluginDisable : words.pluginEnable }]
+  ...(isInstalled(props.plugin) && !isRevoked(props.plugin)
+    ? [{ id: 'toggle', text: isEnabled.value ? words.pluginDisable : words.pluginEnable }]
     : []),
   { id: 'configure', text: words.settings },
 ])
@@ -45,7 +47,7 @@ function onSelect(): void {
 
 function onChooseMenuItem(id: string): void {
   onDismissMenu()
-  if (id === 'toggle') emit('toggle-enabled', !props.isEnabled)
+  if (id === 'toggle') emit('toggle-enabled', !isEnabled.value)
   if (id === 'configure') emit('select-plugin')
 }
 </script>
