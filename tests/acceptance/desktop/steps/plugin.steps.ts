@@ -20,3 +20,14 @@ Then('the plugin {string} is enabled', async ({ person }, name: string) => {
 Then('the plugin {string} is disabled', async ({ person }, name: string) => {
   await person.plugin.expectEnabled(name, false)
 })
+
+Given(
+  'the plugin registry revokes {string} version {string} for {string}',
+  async ({ person }, name: string, version: string, reason: string) => {
+    await person.plugin.revoke(name, version, reason)
+  },
+)
+
+Then('the plugin {string} is revoked because {string}', async ({ person }, name: string, reason: string) => {
+  await person.plugin.expectRevoked(name, reason)
+})

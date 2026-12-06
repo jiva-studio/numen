@@ -5,7 +5,7 @@
 import fs from 'node:fs'
 import type { JsonObject, JsonValue } from '../../../e2e/desktop/tests/support/json.js'
 
-type EnvironmentName = 'agent' | 'embedding model' | 'latest release'
+type EnvironmentName = 'agent' | 'embedding model' | 'latest release' | 'revoked plugins'
 
 export interface EnvironmentSetting {
   readonly name: EnvironmentName
@@ -73,6 +73,8 @@ export const applyEnvironment = async (settings: readonly EnvironmentSetting[], 
     } else if (name === 'embedding model') {
       if (state === 'slow') fs.writeFileSync(targets.embeddingHoldFile, '')
       else fs.rmSync(targets.embeddingHoldFile, { force: true })
+    } else if (name === 'revoked plugins') {
+      await send('PUT', `${targets.origin}/stand-in/revoked`, JSON.parse(state) as JsonValue)
     } else if (state === 'none') {
       await send('DELETE', `${targets.origin}/stand-in/release`)
     } else {

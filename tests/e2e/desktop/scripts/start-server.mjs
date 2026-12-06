@@ -343,6 +343,7 @@ const child = spawn(
       XDG_STATE_HOME: testStateDir,
       HOME: testHomeDir,
       NUMEN_PLUGINS_PATH: pluginsPath,
+      NUMEN_PLUGIN_REGISTRY_URL: standIns.registryUrl,
       NUMEN_DEBUG_TLS_CERT: certificateFile,
       NUMEN_DEBUG_TLS_KEY: keyFile,
       HTTP_PROXY: `http://${host}:${pagesPort}`,

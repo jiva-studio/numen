@@ -92,7 +92,7 @@ export interface ServerOptions {
 }
 
 interface Services {
-  readonly standIns: { close: () => void; chatUrl: string; updateUrl: string } | undefined
+  readonly standIns: { close: () => void; chatUrl: string; updateUrl: string; registryUrl: string } | undefined
   readonly proxy: http.Server | undefined
   readonly mcpPort: number
 }
@@ -359,6 +359,7 @@ export class Server {
           ? { NUMEN_MODELS_DIR: process.env.NUMEN_MODELS_DIR ?? LIVE_MODELS_DIR }
           : { NUMEN_TEST_MOCK_EMBED_HOLD_FILE: path.join(this.state, 'embedding-hold') }),
         NUMEN_PLUGINS_PATH: path.join(REPO_ROOT, 'plugins'),
+        ...(this.services.standIns === undefined ? {} : { NUMEN_PLUGIN_REGISTRY_URL: this.services.standIns.registryUrl }),
         NUMEN_DEBUG_TLS_CERT: certificate,
         NUMEN_DEBUG_TLS_KEY: path.join(this.state, 'key.pem'),
         ...this.programVariables,
