@@ -17,12 +17,6 @@ export const QUALITY_FILES = {
   coverage: 'plugins/registry/coverage.json',
 }
 
-/** The legacy storage paths checked when the registry paths are absent. */
-export const LEGACY_QUALITY_FILES = {
-  mutation: 'plugins/quality/mutation.json',
-  coverage: 'plugins/quality/coverage.json',
-}
-
 const TARGET_PREFIX = 'plugins-'
 const KIND_SUFFIXES = ['', '-go', '-ts']
 const QUALITY_KINDS = ['mutation', 'coverage']

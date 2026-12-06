@@ -7,7 +7,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import {
-  LEGACY_QUALITY_FILES,
   QUALITY_FILES,
   getPluginQualityPath,
   groupEntriesByPlugin,
@@ -29,10 +28,6 @@ test('storage paths place aggregated indexes under plugins/registry and per-plug
   assert.deepEqual(QUALITY_FILES, {
     mutation: 'plugins/registry/mutation.json',
     coverage: 'plugins/registry/coverage.json',
-  })
-  assert.deepEqual(LEGACY_QUALITY_FILES, {
-    mutation: 'plugins/quality/mutation.json',
-    coverage: 'plugins/quality/coverage.json',
   })
   assert.equal(
     getPluginQualityPath('md.numen.todos'),

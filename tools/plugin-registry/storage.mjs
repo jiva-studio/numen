@@ -15,7 +15,6 @@ import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'n
 import { dirname, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
-  LEGACY_QUALITY_FILES,
   QUALITY_FILES,
   formatQualityFile,
   getPluginQualityPath,
@@ -126,10 +125,7 @@ export const mergeQualityObjects = async ({
 }) => {
   const path = QUALITY_FILES[kind]
   if (!path) throw new Error(`no quality file called ${kind}`)
-  let stored = await readObject(storage, path, fetcher)
-  if (stored === null && LEGACY_QUALITY_FILES[kind]) {
-    stored = await readObject(storage, LEGACY_QUALITY_FILES[kind], fetcher)
-  }
+  const stored = await readObject(storage, path, fetcher)
   const merged = mergeQualityFile(
     stored === null ? null : JSON.parse(stored.toString('utf8')),
     measured.targets,
