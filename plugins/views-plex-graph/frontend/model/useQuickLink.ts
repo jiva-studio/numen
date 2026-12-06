@@ -5,7 +5,9 @@ import { ref } from 'vue'
 import { getRelationErrorWords } from '@numen/plugin-sdk'
 import type { NodeIdMap } from '../lib/nodeIdMap'
 import { findRole } from '../lib/roles'
-import type { PlexTabDeps, QuickLinkRequest, PlexView } from '../types'
+import type { PlexTabDeps } from './plexDeps'
+import type { QuickLinkRequest } from '../lib/plexRequests'
+import type { PlexView } from './plexTabState'
 
 export function useQuickLink(view: PlexView, deps: PlexTabDeps, map: NodeIdMap) {
   const quickLink = ref<QuickLinkRequest | null>(null)

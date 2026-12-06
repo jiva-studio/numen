@@ -4,7 +4,7 @@
  */
 import type { Drop, PlexOptions, Size } from '../../lib/layout/arrange'
 import type { PlexFrame } from '../../lib/layout/frame'
-import type { PlexRelation } from '../../types'
+import type { PlexRelation } from '../../lib/plexGraph'
 import { usePlexDrag } from './drag'
 import { usePlexGesture } from './gesture'
 

@@ -42,7 +42,7 @@ func TestConfigureLocations(t *testing.T) {
 		SafeMode:   true,
 	}
 
-	got := configureLocations(base, services.Execution, services.Preferences, services.Resources, where)
+	got := configureLocations(t.Context(), base, services.Execution, services.Preferences, services.Resources, where)
 	if got.IndexPath != where.Index {
 		t.Errorf("IndexPath = %q, want %q", got.IndexPath, where.Index)
 	}
@@ -70,7 +70,7 @@ func TestMakeDeps(t *testing.T) {
 		},
 	}
 
-	open := makeDeps(cfg, services)
+	open := makeDeps(t.Context(), cfg, services)
 	session := open(cli.Locations{
 		Index:    filepath.Join(dir, "cli.db"),
 		Registry: filepath.Join(dir, "vaults.json"),

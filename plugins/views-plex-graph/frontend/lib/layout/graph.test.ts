@@ -1,7 +1,7 @@
 /** The two invariants every graph holds. */
 import { describe, expect, it } from 'vitest'
 import { assertGraph } from './graph'
-import type { PlexNode, PlexNodeRelation } from '../../types'
+import type { PlexNode, PlexNodeRelation } from '../plexGraph'
 
 const node = (id: string, relation: PlexNodeRelation): PlexNode => ({ id, title: id, relation })
 

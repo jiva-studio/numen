@@ -13,7 +13,7 @@ func (a *Account) IsPresent(ctx context.Context) bool {
 	if err == nil || !isNoKey(err) {
 		return true
 	}
-	return a.progress.pending.read() != nil
+	return a.progress.pending.read(ctx) != nil
 }
 
 // OnChange sets a function that is called when IsPresent may have changed. It returns at once and calls no use case.

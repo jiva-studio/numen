@@ -1,7 +1,6 @@
 package settings_test
 
 import (
-	"context"
 	"errors"
 	"reflect"
 	"strings"
@@ -44,7 +43,7 @@ func (fixedDetection) ListDetected() []connection.Connection {
 
 func (fixedDetection) IsPending(typeID string) bool { return typeID == heronTypeID }
 
-func (fixedDetection) Detect(context.Context, string) {}
+func (fixedDetection) Detect(string) {}
 
 func (fixedDetection) Refresh() {}
 

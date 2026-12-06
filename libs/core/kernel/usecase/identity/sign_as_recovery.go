@@ -14,11 +14,11 @@ func NewSignAsRecovery(d Deps) *SignAsRecovery { return &SignAsRecovery{restores
 
 // Execute signs message under the plugin id with the recovery key, only while a restore is pending
 // (ErrNoPendingRestore otherwise).
-func (u *SignAsRecovery) Execute(_ context.Context, pluginID string, message []byte) ([]byte, error) {
+func (u *SignAsRecovery) Execute(ctx context.Context, pluginID string, message []byte) ([]byte, error) {
 	if pluginID == "" {
 		return nil, errNoPluginID
 	}
-	store, release := u.restores.hold()
+	store, release := u.restores.hold(ctx)
 	defer release()
 	restore := store.current
 	if restore == nil {

@@ -29,7 +29,7 @@ func TestAMockRunOpensTheMockDownloader(t *testing.T) {
 
 	opened := chooseFetcherOpener(openFetcherOfTool("normal"))(tools, fetch.Config{})
 
-	if tool := opened.GetDownloadModel(mockVideoAddress).Tool; tool != "mock" {
+	if tool := opened.GetDownloadModel(t.Context(), mockVideoAddress).Tool; tool != "mock" {
 		t.Errorf("the downloader of a mock run is %q, want the mock", tool)
 	}
 }

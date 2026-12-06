@@ -28,7 +28,7 @@ import type { Placement, NodesByRelation, Rooms, Widths } from './layout/placeme
 import { createRouting } from './edges/routing'
 import { routeEdges } from './edges/routeEdges'
 import { placeTitles } from './edges/titles'
-import type { PlexGraph, PlexNode, PlexRelation } from '../../../types'
+import type { PlexGraph, PlexNode, PlexRelation } from '../../plexGraph'
 
 /**
  * `room` is the space a note keeps over and under its pill; a note without one keeps none.

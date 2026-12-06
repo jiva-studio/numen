@@ -10,7 +10,7 @@ import (
 )
 
 func getAheadDay() review.Day {
-	return review.Day{Starts: review.DayStartTime}
+	return review.Day{Starts: review.DayStartTime, In: time.Local}
 }
 
 func london(t *testing.T) *time.Location {
@@ -75,7 +75,7 @@ func TestACardDueLaterTodayIsDueNow(t *testing.T) {
 }
 
 func TestDayIsDue_UnansweredCard(t *testing.T) {
-	day := review.Day{Starts: review.DayStartTime}
+	day := review.Day{Starts: review.DayStartTime, In: time.Local}
 	if !day.IsDue(review.Schedule{}, getTestEpoch()) {
 		t.Error("a card with no answers behind it is not due")
 	}
@@ -83,7 +83,7 @@ func TestDayIsDue_UnansweredCard(t *testing.T) {
 
 // A build holding no zone counts the day in the machine's own.
 func TestADayWithNoZoneIsCountedInTheMachinesOwn(t *testing.T) {
-	day := review.Day{Starts: review.DayStartTime}
+	day := review.Day{Starts: review.DayStartTime, In: time.Local}
 	now := time.Date(2026, 3, 10, 9, 0, 0, 0, time.Local)
 	if got := day.GetEnd(now); got.Location() != time.Local {
 		t.Errorf("counted in %v, want the machine's own", got.Location())
@@ -449,7 +449,7 @@ func TestAStreakInTheSmallHoursIsTheEveningsStill(t *testing.T) {
 // A day counted in no specific zone is counted in the machine's own zone, which
 // is the zone of the user's evening.
 func TestADayWithNoZoneIsTheMachinesOwn(t *testing.T) {
-	here := review.Day{Starts: review.DayStartTime}
+	here := review.Day{Starts: review.DayStartTime, In: time.Local}
 	now := getTestEpoch()
 	days := makeTallies(map[string]int{
 		here.GetName(now):                   1,

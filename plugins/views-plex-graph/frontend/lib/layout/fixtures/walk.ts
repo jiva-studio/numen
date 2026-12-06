@@ -1,4 +1,4 @@
-import type { PlexEdge, PlexGraph, PlexNode } from '../../../types'
+import type { PlexEdge, PlexGraph, PlexNode } from '../../plexGraph'
 /**
  * A small graph, and the rule for extracting one graph from it.
  *

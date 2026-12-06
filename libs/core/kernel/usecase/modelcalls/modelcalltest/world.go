@@ -469,7 +469,7 @@ func (d *DetectedConnections) ListDetected() []connection.Connection {
 func (d *DetectedConnections) IsPending(string) bool { return false }
 
 // Detect asks nothing.
-func (d *DetectedConnections) Detect(context.Context, string) {}
+func (d *DetectedConnections) Detect(string) {}
 
 // Refresh asks nothing.
 func (d *DetectedConnections) Refresh() {}

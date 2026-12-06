@@ -43,9 +43,9 @@ func getLibraryName(goos string) string {
 // the loader's own path and in the package store beside it. The store is
 // searched through the package's name because a machine that has one holds
 // nothing on the loader's path at all.
-func FindInstalled(name, pkg string) []string {
+func FindInstalled(directories []string, name, pkg string) []string {
 	var out []string
-	for _, dir := range getLibraryDirectories() {
+	for _, dir := range directories {
 		out = append(out, findMatchingPaths(filepath.Join(dir, name+"*"))...)
 	}
 	stored := findMatchingPaths(filepath.Join("/nix/store", pkg, "lib", name+"*"))
@@ -82,9 +82,11 @@ func getVersion(path string) []int {
 	return out
 }
 
-func getLibraryDirectories() []string {
-	out := filepath.SplitList(os.Getenv("LD_LIBRARY_PATH"))
-	if home, err := os.UserHomeDir(); err == nil {
+// GetLibraryDirectories returns where the loader looks for a library: the loaderPath list, the
+// nix profile of home when it is not empty, and the system folders.
+func GetLibraryDirectories(loaderPath, home string) []string {
+	out := filepath.SplitList(loaderPath)
+	if home != "" {
 		out = append(out, filepath.Join(home, ".nix-profile", "lib"))
 	}
 	return append(out,

@@ -1194,6 +1194,28 @@
       "workspace": true
     },
     {
+      "name": "go/ambient-state",
+      "paths": [
+        "libs/core/*/usecase/**",
+        "libs/core/*/domain/**",
+        "plugins/*/backend/usecase/**",
+        "plugins/*/backend/domain/**",
+        "**/go.mod",
+        "go.work"
+      ],
+      "tags": [
+        "structure",
+        "go",
+        "core",
+        "plugin",
+        "slow"
+      ],
+      "selftest": "structure/go/ambient-state/check_test.go",
+      "runner": "go",
+      "target": "ambient-state",
+      "workspace": true
+    },
+    {
       "name": "go/use-case-timer",
       "paths": [
         "libs/core/*/usecase/**",

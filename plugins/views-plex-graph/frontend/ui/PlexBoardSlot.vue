@@ -2,7 +2,7 @@
 /** The views of controls a plugin places at the top or the bottom of the board, in a row of their own; a place whose views draw nothing takes no room. Each view is given the key of the board, the path of the note in front of it and `go`, which moves the board to a note. */
 import { ref } from 'vue'
 import { useDrawnWidgets } from '../plex'
-import type { PlexWidget } from '../types'
+import type { PlexWidget } from '../plex'
 
 defineProps<{
   place: 'top' | 'bottom'

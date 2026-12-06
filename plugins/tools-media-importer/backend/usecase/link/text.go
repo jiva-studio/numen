@@ -84,7 +84,7 @@ func (t *TextFetch) fetchText(ctx context.Context, saved records, link Link) err
 	if err != nil {
 		return err
 	}
-	model := fetcher.GetDownloadModel(string(link.Address))
+	model := fetcher.GetDownloadModel(ctx, string(link.Address))
 	rec, err := saved.readRecord(ctx, link.Key)
 	if err != nil {
 		return err

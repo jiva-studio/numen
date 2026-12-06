@@ -7,7 +7,7 @@ import PlexGraphView from '../ui/PlexGraphView.vue'
 import { createPlexKind, PLEX } from './kind'
 import { createHost, type HostOptions } from '../fixtures/host'
 import { settle, viewOn } from '../fixtures'
-import type { PlexTabState } from '../types'
+import type { PlexTabState } from './plexTabState'
 import { usePlexView } from './usePlexView'
 
 const window = (options: HostOptions = {}) => {

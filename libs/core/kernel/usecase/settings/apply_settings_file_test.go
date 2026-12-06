@@ -27,7 +27,7 @@ func TestApplySettingsFileAppliesTheResolvedProfileToTheHost(t *testing.T) {
 		Profile: machine.ProfileEco, Device: "cpu", Notices: []string{"The settings file was upgraded."},
 	}}
 
-	applied, err := newApplySettingsFile(host, file, getEightCores()).Execute()
+	applied, err := newApplySettingsFile(host, file, getEightCores()).Execute(t.Context())
 
 	resolved := machine.ResolveCompute(machine.ProfileEco, machine.Specs(getEightCores()))
 	want := plugin.Performance{Provider: "cpu", Profile: resolved.Profile, Threads: resolved.CoreBudget, Nice: resolved.Nice}
@@ -44,7 +44,7 @@ func TestApplySettingsFileAppliesNothingFromAnUnreadableFile(t *testing.T) {
 	host := &pluginHost{}
 	unreadable := errors.New("settings file unreadable")
 
-	_, err := newApplySettingsFile(host, hostFile{err: unreadable}, getEightCores()).Execute()
+	_, err := newApplySettingsFile(host, hostFile{err: unreadable}, getEightCores()).Execute(t.Context())
 
 	if !errors.Is(err, unreadable) || len(host.profiles) != 0 || host.settings != nil || host.persist != nil {
 		t.Errorf("err = %v, profiles = %v, settings = %v", err, host.profiles, host.settings)
@@ -73,7 +73,7 @@ func TestThePluginsReceiveTheBudgetAndTheNicenessTheHostResolved(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			host := &pluginHost{}
 
-			if _, err := newApplySettingsFile(host, hostFile{read: one.file}, one.specs).Execute(); err != nil {
+			if _, err := newApplySettingsFile(host, hostFile{read: one.file}, one.specs).Execute(t.Context()); err != nil {
 				t.Fatal(err)
 			}
 

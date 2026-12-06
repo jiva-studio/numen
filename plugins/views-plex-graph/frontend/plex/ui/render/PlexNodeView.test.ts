@@ -13,7 +13,7 @@ import type { ExpandedBox } from '../../model/sizing/expansion'
 import { EXPANSION_DURATION } from '../../model/sizing/expansionDuration'
 import { stubClock } from '../../../fixtures/clock'
 import { HANDLE_RADIUS, type GestureRole, type PlacedNode } from '../../../lib/layout/node'
-import type { PlexNodeRelation } from '../../../types'
+import type { PlexNodeRelation } from '../../../lib/plexGraph'
 
 const createNode = (overrides: Partial<PlacedNode> = {}): PlacedNode => ({
   id: 'one',

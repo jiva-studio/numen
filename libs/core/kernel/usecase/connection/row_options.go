@@ -33,9 +33,6 @@ const ReadTimeout = 2 * time.Second
 // reads the options of the connections the grant reaches, one after another.
 const GrantedReadTimeout = 15 * time.Second
 
-// RefreshLimit is how long a refresh in the background may take to open the provider and read the options.
-const RefreshLimit = 30 * time.Second
-
 // ConfigRevisions names the configuration a plugin has now; equal revisions are one configuration.
 type ConfigRevisions interface {
 	GetPluginConfigRevision(pluginID string) string
@@ -50,13 +47,14 @@ type GrantRevision func(pluginID string) (string, bool, error)
 // operations for the list of running plugins (nil names them by their ids), and the connections a provider
 // reaches through its grants.
 type OptionsDeps struct {
-	Resolve     connectionport.ResolveConnection
-	ReadSecrets connectionport.ReadConnectionSecrets
-	Source      connectionport.ProviderSource
-	Running     RunningProviders
-	Lists       *Lists
-	Titles      OperationTitles
-	Grants      GrantRevision
+	Resolve         connectionport.ResolveConnection
+	ReadSecrets     connectionport.ReadConnectionSecrets
+	Source          connectionport.ProviderSource
+	Running         RunningProviders
+	Lists           *Lists
+	Titles          OperationTitles
+	Grants          GrantRevision
+	RunInBackground func(work func(ctx context.Context))
 }
 
 // Options lists the values a row field of a connection can take. A listing is kept in the lists and
@@ -127,11 +125,9 @@ func (o *Options) RefreshOptions(
 // every listing kept for the connection, with the connection as it is now and past any list the provider
 // keeps. A failure keeps nothing.
 func (o *Options) RefreshConnection(connectionID string) {
-	go func() {
-		ctx, cancel := context.WithTimeout(plugin.WithBackground(context.Background(), plugin.WhoConnections), RefreshLimit)
-		defer cancel()
+	o.deps.RunInBackground(func(ctx context.Context) {
 		o.refreshKept(ctx, connectionID, o.deps.Source.OpenProvider, true)
-	}()
+	})
 }
 
 // DropConnection forgets the listings kept for a connection of the plugin.
@@ -149,10 +145,8 @@ func (o *Options) RefreshRunning(connectionID string) {
 	if !o.deps.Lists.begin(connectionID) {
 		return
 	}
-	go func() {
+	o.deps.RunInBackground(func(ctx context.Context) {
 		defer o.deps.Lists.end(connectionID)
-		ctx, cancel := context.WithTimeout(plugin.WithBackground(context.Background(), plugin.WhoConnections), RefreshLimit)
-		defer cancel()
 		openRunning := func(ctx context.Context, pluginID string) (connectionport.Provider, func(), error) {
 			provider, release, isRunning := o.deps.Running.OpenRunningProvider(ctx, pluginID)
 			if !isRunning {
@@ -161,7 +155,7 @@ func (o *Options) RefreshRunning(connectionID string) {
 			return provider, release, nil
 		}
 		o.refreshKept(ctx, connectionID, openRunning, false)
-	}()
+	})
 }
 
 func (o *Options) refreshKept(

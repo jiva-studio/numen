@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	adapterbuildsnousecase "github.com/jiva-studio/numen/tools/checks/structure/go/adapter-builds-no-use-case"
+	ambientstate "github.com/jiva-studio/numen/tools/checks/structure/go/ambient-state"
 	apitypes "github.com/jiva-studio/numen/tools/checks/structure/go/api-types"
 	clockport "github.com/jiva-studio/numen/tools/checks/structure/go/clock-port"
 	compositionroot "github.com/jiva-studio/numen/tools/checks/structure/go/composition-root"
@@ -44,6 +45,7 @@ type rule struct {
 func listRules() []rule {
 	return []rule{
 		{"adapter-builds-no-use-case", newStart(adapterbuildsnousecase.Check)},
+		{"ambient-state", newStart(ambientstate.Check)},
 		{"api-types", newStart(apitypes.Check)},
 		{"clock-port", newStart(clockport.Check)},
 		{"composition-root", newStart(compositionroot.Check)},

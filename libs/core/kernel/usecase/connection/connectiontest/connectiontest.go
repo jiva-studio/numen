@@ -2,6 +2,9 @@
 package connectiontest
 
 import (
+	"context"
+	"time"
+
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
@@ -56,4 +59,13 @@ func New(parts Parts, newID func() (string, error)) *Connections {
 		},
 		Read: Read{Resolve: connection.NewResolve(deps), ReadSecrets: connection.NewReadSecrets(deps)},
 	}
+}
+
+// RunInBackground runs work on a goroutine of its own, within half a minute.
+func RunInBackground(work func(ctx context.Context)) {
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		work(ctx)
+	}()
 }

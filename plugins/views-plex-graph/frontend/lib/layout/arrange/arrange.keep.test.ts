@@ -1,7 +1,7 @@
 /** A frame that keeps the notes an arrangement showed puts each of them where that arrangement put it, whatever else the window could hold. */
 import { describe, expect, it } from 'vitest'
 import { arrangePlex } from './arrange'
-import type { PlexGraph, PlexNode, PlexRelation } from '../../../types'
+import type { PlexGraph, PlexNode, PlexRelation } from '../../plexGraph'
 
 const COUNTS: Readonly<Record<string, number>> = { parent: 3, sibling: 6, child: 10, reference: 24 }
 const WINDOWS = [

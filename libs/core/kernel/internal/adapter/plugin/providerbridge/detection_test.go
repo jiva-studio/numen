@@ -126,8 +126,8 @@ func newDetectionFixture() *detectionFixture {
 
 func (f *detectionFixture) detect(t *testing.T) {
 	t.Helper()
-	f.detection.Detect(t.Context(), agentsPluginID)
-	f.detection.Detect(t.Context(), "org.example.gone")
+	f.detection.Detect(agentsPluginID)
+	f.detection.Detect("org.example.gone")
 }
 
 func TestTheAnswerOfAProviderIsListedForItsAvailableType(t *testing.T) {

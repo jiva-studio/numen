@@ -1,4 +1,4 @@
-import type { EdgeArrow, PlexEdge } from '../../types'
+import type { EdgeArrow, PlexEdge } from '../plexGraph'
 import type { Position } from './node'
 
 /**

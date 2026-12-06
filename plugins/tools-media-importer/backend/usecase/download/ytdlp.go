@@ -24,7 +24,7 @@ type ytDLP struct {
 	runner       Runner
 	files        Files
 	paths        Paths
-	getVersion   func() string
+	getVersion   func(ctx context.Context) string
 	probeTimeout time.Duration
 	clock        Clock
 	info         *infoFiles
@@ -47,7 +47,7 @@ func newYtDLP(c fetch.Config, runner Runner, files Files, paths Paths, output Ou
 		info:         newInfoFiles(),
 		output:       output,
 	}
-	v.getVersion = sync.OnceValue(v.readVersion)
+	v.getVersion = keepVersion(v.readVersion)
 	copies := &videoCopy{
 		command:           command,
 		sound:             resolveProgram(c.Sound, "ffmpeg", runner),
@@ -64,15 +64,32 @@ func newYtDLP(c fetch.Config, runner Runner, files Files, paths Paths, output Ou
 
 func (v *ytDLP) CanHandle(target string) bool { return isVideoSite(target) && v.command.isPresent() }
 
-func (v *ytDLP) GetDownloadModel(string) fetch.Model {
-	return fetch.Model{Tool: "yt-dlp", Version: v.getVersion(), Producer: producerCaptions}
+func (v *ytDLP) GetDownloadModel(ctx context.Context, _ string) fetch.Model {
+	return fetch.Model{Tool: "yt-dlp", Version: v.getVersion(ctx), Producer: producerCaptions}
 }
 
-func (v *ytDLP) readVersion() string {
+func keepVersion(read func(ctx context.Context) string) func(ctx context.Context) string {
+	var mu sync.Mutex
+	var value string
+	var isRead bool
+	return func(ctx context.Context) string {
+		mu.Lock()
+		defer mu.Unlock()
+		if isRead {
+			return value
+		}
+		value = read(ctx)
+		// A probe the caller cut short is not kept.
+		isRead = ctx.Err() == nil
+		return value
+	}
+}
+
+func (v *ytDLP) readVersion(parent context.Context) string {
 	if !v.command.isPresent() {
 		return ""
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), v.probeTimeout)
+	ctx, cancel := context.WithTimeout(parent, v.probeTimeout)
 	defer cancel()
 	output, err := run(ctx, v.runner, v.command, nil, "--version")
 	if err != nil {

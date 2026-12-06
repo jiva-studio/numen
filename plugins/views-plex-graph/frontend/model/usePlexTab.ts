@@ -3,7 +3,8 @@
  */
 import { getFileName } from '@numen/plugin-sdk'
 import { createNodeIdMap } from '../lib/nodeIdMap'
-import type { PlexTabDeps, PlexTabState, PlexView } from '../types'
+import type { PlexTabDeps } from './plexDeps'
+import type { PlexTabState, PlexView } from './plexTabState'
 import { createFailureReporter } from './createFailureReporter'
 import { createPlexNodeActions } from './createPlexNodeActions'
 import { useLinkInspector } from './useLinkInspector'

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { arrangePlex } from './arrange'
 import { getFootprint, getFootprintCenterY } from './layout/placement'
-import type { PlexGraph, PlexNode } from '../../../types'
+import type { PlexGraph, PlexNode } from '../../plexGraph'
 
 const VIEWPORT = { width: 1000, height: 600 }
 const TAG_ROW = 24

@@ -15,7 +15,7 @@ import {
 import type { MenuTrigger } from '@numen/ui'
 import type { PlexBehavior } from '../behavior'
 import { getDestination, mergeListeners } from './destination'
-import type { PlexDestination } from '../../../types'
+import type { PlexDestination } from '../../../lib/plexGraph'
 
 /** The callbacks a node invokes when a press resolves to an action. */
 export interface NodePressReport {

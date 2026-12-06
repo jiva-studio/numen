@@ -79,7 +79,7 @@ func run(cfg container.Config, services platform.Installation, debug debugOption
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
 
-	applied, err := cfg.OpenApplySettings(services.Execution, services.Preferences, services.Resources).Execute()
+	applied, err := cfg.OpenApplySettings(services.Execution, services.Preferences, services.Resources).Execute(ctx)
 	if err != nil {
 		return err
 	}

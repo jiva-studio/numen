@@ -11,6 +11,7 @@ import (
 	connectiondomain "github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection"
+	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection/connectiontest"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/modelcalls/modelcalltest"
 )
 
@@ -96,6 +97,7 @@ func (s *optionsSetup) openOver(source connectionport.ProviderSource) *connectio
 	return connection.NewOptions(connection.OptionsDeps{
 		Resolve: s.world.Resolve, ReadSecrets: s.world.ReadSecrets, Source: source, Running: s.running,
 		Lists: connection.NewLists(s.files, s.configs), Grants: s.grants.getGrantRevision,
+		RunInBackground: connectiontest.RunInBackground,
 	})
 }
 

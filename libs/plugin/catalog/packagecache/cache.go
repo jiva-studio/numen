@@ -39,15 +39,6 @@ func New(dir string) (*Cache, error) {
 	return &Cache{dir: dir}, nil
 }
 
-// DefaultDir is the folder every application shares: numen/packages in the user cache folder.
-func DefaultDir() (string, error) {
-	base, err := os.UserCacheDir()
-	if err != nil {
-		return "", fmt.Errorf("find the user cache folder: %w", err)
-	}
-	return filepath.Join(base, "numen", "packages"), nil
-}
-
 func (c *Cache) getPath(checksum string) (string, error) {
 	if !checksumPattern.MatchString(checksum) {
 		return "", fmt.Errorf("%w: %q", catalog.ErrInvalidChecksum, checksum)

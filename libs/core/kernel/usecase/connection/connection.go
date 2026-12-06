@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"time"
 
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 
@@ -26,9 +25,6 @@ var (
 	// ErrNameTaken is a name that another connection has, ignoring case.
 	ErrNameTaken = errors.New("the connection name is taken")
 )
-
-// detectLimit is how long a call waits for the providers of the pending types to answer connections.detected.
-const detectLimit = 30 * time.Second
 
 // operation is what every use case of this package is built from.
 type operation struct {
@@ -206,10 +202,8 @@ func (o operation) listConnectionsAfterDetection(typeIDs []string) ([]connection
 		}
 	}
 	if len(plugins) > 0 {
-		ctx, cancel := context.WithTimeout(plugindomain.WithBackground(context.Background(), plugindomain.WhoDetection), detectLimit)
-		defer cancel()
 		for _, pluginID := range plugins {
-			o.detected.Detect(ctx, pluginID)
+			o.detected.Detect(pluginID)
 		}
 	}
 	return o.listConnections()

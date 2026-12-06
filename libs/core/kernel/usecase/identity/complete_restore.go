@@ -32,7 +32,7 @@ func (u *CompleteRestore) Execute(ctx context.Context, pluginID string, chainByt
 	if pluginID == "" {
 		return errNoPluginID
 	}
-	restore := u.pending.read()
+	restore := u.pending.read(ctx)
 	if restore == nil {
 		return identitydomain.ErrNoPendingRestore
 	}
@@ -48,7 +48,7 @@ type restoreCompletion struct {
 }
 
 func (c restoreCompletion) complete(ctx context.Context, restore *pendingRestore, chainBytes []byte) error {
-	store, release := c.restores.hold()
+	store, release := c.restores.hold(ctx)
 	defer release()
 	if store.current != restore || restore.refusal != nil {
 		return identitydomain.ErrNoPendingRestore

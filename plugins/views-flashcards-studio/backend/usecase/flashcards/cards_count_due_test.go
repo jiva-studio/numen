@@ -306,7 +306,7 @@ func TestACountIsDroppedOnceTheWindowHasMissing(t *testing.T) {
 
 	u := flashcards.NewCountCardsDue(
 		flashcards.ListReviewCards{}, nil, flashcards.Schedules{}, presets.OpenReads{},
-		review.Day{}, vaulttest.NewClock(),
+		review.Day{In: time.Local}, vaulttest.NewClock(),
 	)
 	_, err := u.Execute(removed, domain.Vault{ID: "01ARZ3NDEKTSV4RRFFQ69G5FAV"})
 	if !errors.Is(err, context.Canceled) {
