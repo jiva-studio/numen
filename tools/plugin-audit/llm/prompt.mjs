@@ -5,7 +5,7 @@
  */
 import { createHash } from 'node:crypto'
 
-export const PROMPT_VERSION = 'v2'
+export const PROMPT_VERSION = 'v1'
 
 export const SYSTEM_PROMPT = [
   'You are an automated security auditor for Numen desktop plugins.',
