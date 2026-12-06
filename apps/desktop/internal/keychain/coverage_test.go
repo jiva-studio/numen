@@ -11,7 +11,6 @@ import (
 
 	"github.com/zalando/go-keyring"
 	"golang.org/x/crypto/chacha20poly1305"
-
 )
 
 type emptyPassphraseSource struct{}
