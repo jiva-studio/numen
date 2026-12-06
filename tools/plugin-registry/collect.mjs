@@ -47,7 +47,7 @@ import {
   isPluginRevoked,
   readAttestationPolicy,
   readFeaturedIds,
-  readRevoked,
+  readRevokedEntries,
   readSources,
 } from './registry.mjs'
 
@@ -152,7 +152,7 @@ export const collectRegistry = async ({
   const previousById = new Map((previous?.plugins ?? []).map((one) => [one.id, one]))
   const auditsById = audits && typeof audits === 'object' ? (audits.plugins ?? audits) : {}
   const attestationPolicy = readAttestationPolicy(sources)
-  const revoked = readRevoked(sources)
+  const revoked = readRevokedEntries(sources)
   const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN
   const github = createGitHub({ token, fetcher })
   let internalRelease = null

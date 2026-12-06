@@ -130,7 +130,7 @@ export const readFeaturedIds = (file) => {
  * @param {string} file
  * @returns {{ id: string, version: string, reason: string }[]}
  */
-export const readRevoked = (file) => {
+export const readRevokedEntries = (file) => {
   if (!existsSync(file)) return []
   const rows = JSON.parse(readFileSync(file, 'utf8'))?.revoked ?? []
   if (!Array.isArray(rows)) throw new Error(`${file}: "revoked" is not a list`)

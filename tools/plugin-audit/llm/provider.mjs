@@ -7,7 +7,19 @@
 const DEFAULT_OPENAI_URL = 'https://api.openai.com/v1/chat/completions'
 const DEFAULT_MODEL = 'gpt-4o-mini'
 
-const isAnthropicEndpoint = (url) => url.includes('anthropic.com') || url.includes('/v1/messages')
+const isAnthropicEndpoint = (rawUrl) => {
+  try {
+    const parsed = new URL(rawUrl)
+    const host = parsed.hostname.toLowerCase()
+    return (
+      host === 'anthropic.com' ||
+      host.endsWith('.anthropic.com') ||
+      parsed.pathname.endsWith('/v1/messages')
+    )
+  } catch {
+    return false
+  }
+}
 
 /**
  * Creates an LLM provider from environment variables, or returns null when NUMEN_AUDIT_LLM_API_KEY is unset.
