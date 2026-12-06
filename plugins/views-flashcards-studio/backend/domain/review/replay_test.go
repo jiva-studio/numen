@@ -229,7 +229,8 @@ func TestASchedulesDoesNotDependOnHowTheRunsWereDelivered(t *testing.T) {
 	})
 	// A run that carried nothing twice, and a history no two answers of which
 	// stand at one instant, ask nothing of either rule.
-	if copied < 100 || level < 5 {
+	// Short mode runs 20 rapid checks; the sample-count floors apply to the full 100-check run.
+	if !testing.Short() && (copied < 100 || level < 5) {
 		t.Fatalf("%d answers were delivered twice, over %d histories holding "+
 			"two answers of one review card at one instant", copied, level)
 	}
