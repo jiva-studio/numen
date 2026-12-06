@@ -15,9 +15,11 @@ import (
 	"github.com/jiva-studio/numen/tools/checks/structure/go/load"
 )
 
-var settingsFolders = []string{
-	filepath.Join("libs", "core", "kernel", "domain", "settings"),
-	filepath.Join("libs", "core", "kernel", "adapter", "settings"),
+func listSettingsFolders() []string {
+	return []string{
+		filepath.Join("libs", "core", "kernel", "domain", "settings"),
+		filepath.Join("libs", "core", "kernel", "adapter", "settings"),
+	}
 }
 
 // No non-test Go file outside the settings code compares a value with the owner of the shell: a branch on
@@ -127,7 +129,7 @@ func findOwnerComparisons(root string, folders []string) ([]string, error) {
 				return err
 			}
 			if entry.IsDir() {
-				if isSkippedFolder(entry.Name()) || slices.Contains(settingsFolders, rel) {
+				if isSkippedFolder(entry.Name()) || slices.Contains(listSettingsFolders(), rel) {
 					return filepath.SkipDir
 				}
 				return nil
