@@ -16,12 +16,12 @@ export function createEditorExtensionRegistry(
 ): EditorExtensionRegistry {
   const held: EditorExtensionEntry[] = []
   const failed = new Set<string>()
-  const changes = createEmitter<readonly EditorExtensionEntry[]>()
+  const emitter = createEmitter<readonly EditorExtensionEntry[]>()
 
   const get = (): readonly EditorExtensionEntry[] =>
     held.filter((one) => !failed.has(getKey(one.pluginId, one.id)))
 
-  const notify = (): void => changes.emit(get())
+  const notify = (): void => emitter.emit(get())
 
   return {
     get,
@@ -50,7 +50,7 @@ export function createEditorExtensionRegistry(
       }
     },
     onChange: (handler) => {
-      return { dispose: changes.subscribe(handler) }
+      return { dispose: emitter.subscribe(handler) }
     },
     fail: (entry, error) => {
       if (!held.includes(entry)) return

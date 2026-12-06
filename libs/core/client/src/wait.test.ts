@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { wait, type Clock } from './wait'
 
 describe('wait', () => {
-  it('settles when the clock runs what it was given, after the milliseconds asked', async () => {
+  it('settles when the clock runs what it was given, after the given milliseconds', async () => {
     const scheduled: { run: () => void; ms: number }[] = []
     const clock: Clock = { setTimeout: (run, ms) => scheduled.push({ run, ms }) }
     let isSettled = false

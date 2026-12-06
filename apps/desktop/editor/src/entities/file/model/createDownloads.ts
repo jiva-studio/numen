@@ -47,8 +47,8 @@ export function createDownloads(
 ): DownloadRegistry {
   const running = new Map<string, Promise<void>>()
   const progress = reactive(new Map<string, DownloadBytes>())
-  const changes = createEmitter<string>()
-  const tell = changes.emit
+  const emitter = createEmitter<string>()
+  const tell = emitter.emit
 
   const poll = (path: string): (() => void) => {
     let isReading = false
@@ -96,6 +96,6 @@ export function createDownloads(
     },
     isRunning: (path) => running.has(path),
     getProgress: (path) => progress.get(path),
-    watch: changes.subscribe,
+    watch: (listener) => emitter.subscribe(listener),
   }
 }
