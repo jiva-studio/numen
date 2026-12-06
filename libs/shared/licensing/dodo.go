@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -213,8 +212,7 @@ func mapDodoHTTPError(code int, raw []byte) error {
 	case "LICENSE_KEY_NOT_FOUND":
 		return fmt.Errorf("%w: %s", ErrLicenseNotFound, msg)
 	default:
-		slog.Warn("dodo returned an unknown error", "http_status", code, "code", errCode, "body", string(raw))
-		return fmt.Errorf("%w: http %d: %s", ErrProviderUnavailable, code, msg)
+		return fmt.Errorf("%w: http %d, code %q: %s (body %s)", ErrProviderUnavailable, code, errCode, msg, strings.TrimSpace(string(raw)))
 	}
 }
 

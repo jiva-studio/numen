@@ -603,6 +603,13 @@ func TestDodoErrorClassificationAndMessageExtraction(t *testing.T) {
 			wantContain: `{"code":"","message":""}`,
 		},
 		{
+			name:        "an unknown code is reported with the status, the code and the body",
+			code:        http.StatusNotFound,
+			body:        `{"code":"OTHER","message":"not here"}`,
+			wantErr:     licensing.ErrProviderUnavailable,
+			wantContain: `http 404, code "OTHER": not here (body {"code":"OTHER","message":"not here"})`,
+		},
+		{
 			name:        "plain text body",
 			code:        http.StatusInternalServerError,
 			body:        "  gateway error  ",
