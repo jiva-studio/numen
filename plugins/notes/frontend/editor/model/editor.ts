@@ -120,10 +120,6 @@ function watchConfiguration(
   )
 }
 
-/**
- * The line a caller asked the editor to show. The request waits until the view holds text, and
- * settles when the line is shown or the editor is taken away.
- */
 function createLineRequests(getView: () => EditorView | null) {
   let owed: { readonly line: number; readonly settle: () => void } | null = null
 
