@@ -15,6 +15,7 @@ import (
 
 	"github.com/hajimehoshi/go-mp3"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/engine/resample"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/engine/signal"
 )
@@ -62,12 +63,12 @@ func encodeMP3(count int, seed int64) []byte {
 		side.write(0, 3) // private bits
 		side.write(0, 8) // scfsi
 		for part := range lengths {
-			side.write(uint32(lengths[part]), 12) // part2_3_length
-			side.write(100, 9)                    // big_values
-			side.write(180, 8)                    // global_gain
-			side.write(0, 4)                      // scalefac_compress
-			side.write(0, 1)                      // window_switching
-			side.write(1, 5)                      // table_select
+			side.write(checkedint.ClampUint32(lengths[part]), 12) // part2_3_length
+			side.write(100, 9)                                    // big_values
+			side.write(180, 8)                                    // global_gain
+			side.write(0, 4)                                      // scalefac_compress
+			side.write(0, 1)                                      // window_switching
+			side.write(1, 5)                                      // table_select
 			side.write(1, 5)
 			side.write(1, 5)
 			side.write(0, 4) // region0_count
@@ -90,10 +91,10 @@ func writeGranules(random *rand.Rand, main *bitWriter) {
 		code := getPairCodes()[x][y]
 		main.write(code[0], int(code[1]))
 		if x == 1 {
-			main.write(uint32(random.Intn(2)), 1)
+			main.write(checkedint.ClampUint32(random.Intn(2)), 1)
 		}
 		if y == 1 {
-			main.write(uint32(random.Intn(2)), 1)
+			main.write(checkedint.ClampUint32(random.Intn(2)), 1)
 		}
 	}
 }
@@ -110,7 +111,7 @@ func decodeMP3Whole(tb testing.TB, raw []byte) []float32 {
 	}
 	stereo := make([]float32, len(body)/2)
 	for i := range stereo {
-		stereo[i] = float32(int16(binary.LittleEndian.Uint16(body[2*i:]))) / 32768
+		stereo[i] = float32(signExtend16(binary.LittleEndian.Uint16(body[2*i:]))) / 32768
 	}
 	out := make([]float32, len(stereo)/2)
 	for i := range out {
@@ -204,7 +205,7 @@ func peakHeap(run func()) int {
 	run()
 	close(stop)
 	<-isDone
-	return int(peak.Load()) - int(base.HeapAlloc)
+	return checkedint.ClampUint64ToInt(peak.Load()) - checkedint.ClampUint64ToInt(base.HeapAlloc)
 }
 
 // A recording is segmented from an mp3 as it is from any other container, and

@@ -13,6 +13,7 @@ import (
 	"github.com/hajimehoshi/go-mp3"
 	"github.com/mewkiz/flac"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/engine/signal"
 )
 
@@ -41,7 +42,7 @@ func GetDuration(raw []byte) (ms int, err error) {
 			return 0, fmt.Errorf("the flac recording: %w", err)
 		}
 		defer func() { err = errors.Join(err, stream.Close()) }()
-		return signal.GetMillis(int(stream.Info.NSamples), int(stream.Info.SampleRate)), nil
+		return signal.GetMillis(checkedint.ClampUint64ToInt(stream.Info.NSamples), int(stream.Info.SampleRate)), nil
 
 	case isMP3(raw):
 		decoder, err := mp3.NewDecoder(bytes.NewReader(raw))
@@ -201,19 +202,24 @@ func (w riffWave) readSample(raw []byte) (float32, error) {
 	}
 }
 
+// signExtend16 is the signed 16-bit value that has the bits of v.
+func signExtend16(v uint16) int {
+	return (int(v) ^ 0x8000) - 0x8000
+}
+
 func readInt16(out []float32, raw []byte) {
 	const scale = 1.0 / 32768
 	i := 0
 	// gomutants:disable-next-line LOOP_CONDITION,CONDITIONALS_BOUNDARY,INTEGER_DECREMENT,INTEGER_INCREMENT reason="unrolled 4-sample loop is equivalent to the scalar tail loop"
 	for ; i+4 <= len(out); i += 4 {
 		b := raw[i*2 : i*2+8 : i*2+8]
-		out[i] = float32(int16(uint16(b[0])|uint16(b[1])<<8)) * scale
-		out[i+1] = float32(int16(uint16(b[2])|uint16(b[3])<<8)) * scale
-		out[i+2] = float32(int16(uint16(b[4])|uint16(b[5])<<8)) * scale
-		out[i+3] = float32(int16(uint16(b[6])|uint16(b[7])<<8)) * scale
+		out[i] = float32(signExtend16(uint16(b[0])|uint16(b[1])<<8)) * scale
+		out[i+1] = float32(signExtend16(uint16(b[2])|uint16(b[3])<<8)) * scale
+		out[i+2] = float32(signExtend16(uint16(b[4])|uint16(b[5])<<8)) * scale
+		out[i+3] = float32(signExtend16(uint16(b[6])|uint16(b[7])<<8)) * scale
 	}
 	for ; i < len(out); i++ {
-		out[i] = float32(int16(binary.LittleEndian.Uint16(raw[i*2:]))) * scale
+		out[i] = float32(signExtend16(binary.LittleEndian.Uint16(raw[i*2:]))) * scale
 	}
 }
 
@@ -248,8 +254,8 @@ func decodeMP3(raw []byte) ([]float32, int, error) {
 	for {
 		read, err := io.ReadFull(decoder, block)
 		for i := 0; i+mp3MomentBytes <= read; i += mp3MomentBytes {
-			remaining := float32(int16(binary.LittleEndian.Uint16(block[i:]))) / 32768
-			right := float32(int16(binary.LittleEndian.Uint16(block[i+2:]))) / 32768
+			remaining := float32(signExtend16(binary.LittleEndian.Uint16(block[i:]))) / 32768
+			right := float32(signExtend16(binary.LittleEndian.Uint16(block[i+2:]))) / 32768
 			out = append(out, (remaining+right)/2)
 		}
 		if err == io.EOF || err == io.ErrUnexpectedEOF {

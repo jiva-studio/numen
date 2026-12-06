@@ -27,8 +27,7 @@ func FormatTimestamp(ms int) string {
 	b.WriteString(strconv.Itoa(h))
 	for _, part := range []int{m, s} {
 		b.WriteByte(':')
-		b.WriteByte(byte('0' + part/10))
-		b.WriteByte(byte('0' + part%10))
+		b.WriteString(strconv.Itoa(100 + part)[1:])
 	}
 	b.WriteByte('.')
 	b.WriteString(strconv.Itoa(1000 + f)[1:])

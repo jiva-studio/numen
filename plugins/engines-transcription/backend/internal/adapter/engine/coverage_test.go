@@ -12,6 +12,7 @@ import (
 
 	ort "github.com/getcharzp/onnxruntime_purego"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/settings"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/engine/ortraw"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/engine/segmenter"
@@ -20,20 +21,20 @@ import (
 func makeWavBytes(rate, channels int, samples []int16) []byte {
 	var body []byte
 	for _, s := range samples {
-		body = binary.LittleEndian.AppendUint16(body, uint16(s))
+		body = binary.LittleEndian.AppendUint16(body, checkedint.ConvertToUint16Bits(s))
 	}
 	out := []byte("RIFF")
-	out = binary.LittleEndian.AppendUint32(out, uint32(36+len(body)))
+	out = binary.LittleEndian.AppendUint32(out, checkedint.ClampUint32(36+len(body)))
 	out = append(out, "WAVEfmt "...)
 	out = binary.LittleEndian.AppendUint32(out, 16)
 	out = binary.LittleEndian.AppendUint16(out, 1)
-	out = binary.LittleEndian.AppendUint16(out, uint16(channels))
-	out = binary.LittleEndian.AppendUint32(out, uint32(rate))
-	out = binary.LittleEndian.AppendUint32(out, uint32(rate*channels*2))
-	out = binary.LittleEndian.AppendUint16(out, uint16(channels*2))
+	out = binary.LittleEndian.AppendUint16(out, checkedint.ClampUint16(channels))
+	out = binary.LittleEndian.AppendUint32(out, checkedint.ClampUint32(rate))
+	out = binary.LittleEndian.AppendUint32(out, checkedint.ClampUint32(rate*channels*2))
+	out = binary.LittleEndian.AppendUint16(out, checkedint.ClampUint16(channels*2))
 	out = binary.LittleEndian.AppendUint16(out, 16)
 	out = append(out, "data"...)
-	out = binary.LittleEndian.AppendUint32(out, uint32(len(body)))
+	out = binary.LittleEndian.AppendUint32(out, checkedint.ClampUint32(len(body)))
 	return append(out, body...)
 }
 

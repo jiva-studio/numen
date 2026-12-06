@@ -10,14 +10,16 @@ import (
 	"github.com/mewkiz/flac"
 	"github.com/mewkiz/flac/frame"
 	"github.com/mewkiz/flac/meta"
+
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 func encodeFlac(t *testing.T, rate uint32, left, right []int32) []byte {
 	t.Helper()
 	var buf bytes.Buffer
 	info := &meta.StreamInfo{
-		BlockSizeMin:  uint16(len(left)),
-		BlockSizeMax:  uint16(len(left)),
+		BlockSizeMin:  checkedint.ClampUint16(len(left)),
+		BlockSizeMax:  checkedint.ClampUint16(len(left)),
 		SampleRate:    rate,
 		NChannels:     2,
 		BitsPerSample: 16,
@@ -29,7 +31,7 @@ func encodeFlac(t *testing.T, rate uint32, left, right []int32) []byte {
 	}
 	f := &frame.Frame{
 		Header: frame.Header{
-			BlockSize:     uint16(len(left)),
+			BlockSize:     checkedint.ClampUint16(len(left)),
 			SampleRate:    rate,
 			Channels:      frame.ChannelsLR,
 			BitsPerSample: 16,

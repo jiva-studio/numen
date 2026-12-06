@@ -8,47 +8,49 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 func encodeWav(rate, channels int, samples []int16) []byte {
 	var body []byte
 	for _, one := range samples {
-		body = binary.LittleEndian.AppendUint16(body, uint16(one))
+		body = binary.LittleEndian.AppendUint16(body, checkedint.ConvertToUint16Bits(one))
 	}
 
 	out := []byte("RIFF")
-	out = binary.LittleEndian.AppendUint32(out, uint32(36+len(body)))
+	out = binary.LittleEndian.AppendUint32(out, checkedint.ClampUint32(36+len(body)))
 	out = append(out, "WAVEfmt "...)
 	out = binary.LittleEndian.AppendUint32(out, 16)
 	out = binary.LittleEndian.AppendUint16(out, 1)
-	out = binary.LittleEndian.AppendUint16(out, uint16(channels))
-	out = binary.LittleEndian.AppendUint32(out, uint32(rate))
-	out = binary.LittleEndian.AppendUint32(out, uint32(rate*channels*2))
-	out = binary.LittleEndian.AppendUint16(out, uint16(channels*2))
+	out = binary.LittleEndian.AppendUint16(out, checkedint.ClampUint16(channels))
+	out = binary.LittleEndian.AppendUint32(out, checkedint.ClampUint32(rate))
+	out = binary.LittleEndian.AppendUint32(out, checkedint.ClampUint32(rate*channels*2))
+	out = binary.LittleEndian.AppendUint16(out, checkedint.ClampUint16(channels*2))
 	out = binary.LittleEndian.AppendUint16(out, 16)
 	out = append(out, "data"...)
-	out = binary.LittleEndian.AppendUint32(out, uint32(len(body)))
+	out = binary.LittleEndian.AppendUint32(out, checkedint.ClampUint32(len(body)))
 	return append(out, body...)
 }
 
 func encodeCustomWav(format, channels, rate, bits int, fmtExtra, data []byte) []byte {
 	fmtBody := make([]byte, 16+len(fmtExtra))
-	binary.LittleEndian.PutUint16(fmtBody[0:2], uint16(format))
-	binary.LittleEndian.PutUint16(fmtBody[2:4], uint16(channels))
-	binary.LittleEndian.PutUint32(fmtBody[4:8], uint32(rate))
-	binary.LittleEndian.PutUint16(fmtBody[14:16], uint16(bits))
+	binary.LittleEndian.PutUint16(fmtBody[0:2], checkedint.ClampUint16(format))
+	binary.LittleEndian.PutUint16(fmtBody[2:4], checkedint.ClampUint16(channels))
+	binary.LittleEndian.PutUint32(fmtBody[4:8], checkedint.ClampUint32(rate))
+	binary.LittleEndian.PutUint16(fmtBody[14:16], checkedint.ClampUint16(bits))
 	copy(fmtBody[16:], fmtExtra)
 
 	out := []byte("RIFF")
-	out = binary.LittleEndian.AppendUint32(out, uint32(20+len(fmtBody)+len(fmtBody)%2+len(data)))
+	out = binary.LittleEndian.AppendUint32(out, checkedint.ClampUint32(20+len(fmtBody)+len(fmtBody)%2+len(data)))
 	out = append(out, "WAVEfmt "...)
-	out = binary.LittleEndian.AppendUint32(out, uint32(len(fmtBody)))
+	out = binary.LittleEndian.AppendUint32(out, checkedint.ClampUint32(len(fmtBody)))
 	out = append(out, fmtBody...)
 	if len(fmtBody)%2 == 1 {
 		out = append(out, 0)
 	}
 	out = append(out, "data"...)
-	out = binary.LittleEndian.AppendUint32(out, uint32(len(data)))
+	out = binary.LittleEndian.AppendUint32(out, checkedint.ClampUint32(len(data)))
 	return append(out, data...)
 }
 
@@ -290,7 +292,7 @@ func BenchmarkWavDecode16Bit(b *testing.B) {
 	pcm := make([]int16, 44100*60)
 	rng := rand.New(rand.NewSource(1))
 	for i := range pcm {
-		pcm[i] = int16(rng.Intn(65536) - 32768)
+		pcm[i] = checkedint.ClampInt16(rng.Intn(65536) - 32768)
 	}
 	w, err := parseWav(encodeWav(44100, 1, pcm))
 	if err != nil {
@@ -329,6 +331,15 @@ func TestAnIntegerWavWiderThanThirtyTwoBitsIsRefused(t *testing.T) {
 		samples, rate, err := Read(encodeCustomWav(1, 1, 16000, bits, nil, make([]byte, bits/8)))
 		if err == nil {
 			t.Errorf("a wav of %d-bit integer samples read as %v at %d hertz, want an error", bits, samples, rate)
+		}
+	}
+}
+
+func TestSignExtend16KeepsTheBitsOfTheSample(t *testing.T) {
+	cases := map[uint16]int{0: 0, 1: 1, 0x7fff: 32767, 0x8000: -32768, 0xffff: -1, 0xfffe: -2}
+	for bits, want := range cases {
+		if got := signExtend16(bits); got != want {
+			t.Errorf("signExtend16(%#x) = %d, want %d", bits, got, want)
 		}
 	}
 }

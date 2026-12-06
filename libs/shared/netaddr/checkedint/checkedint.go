@@ -74,3 +74,40 @@ func ConvertToUint64Bits(n int64) uint64 {
 	}
 	return ^ClampInt64ToUint64(-(n + 1))
 }
+
+// ClampInt16 returns n, or the nearest int16 when n does not fit.
+func ClampInt16(n int) int16 {
+	if n < math.MinInt16 {
+		return math.MinInt16
+	}
+	if n > math.MaxInt16 {
+		return math.MaxInt16
+	}
+	return int16(n)
+}
+
+// ClampUint16 returns n, or the nearest uint16 when n does not fit.
+func ClampUint16(n int) uint16 {
+	if n < 0 {
+		return 0
+	}
+	if n > math.MaxUint16 {
+		return math.MaxUint16
+	}
+	return uint16(n)
+}
+
+// ConvertToUint16Bits returns the unsigned value that has the same 16 bits as n.
+func ConvertToUint16Bits(n int16) uint16 {
+	if n >= 0 {
+		return uint16(n)
+	}
+	return ^clampInt16ToUint16(-(n + 1))
+}
+
+func clampInt16ToUint16(n int16) uint16 {
+	if n < 0 {
+		return 0
+	}
+	return uint16(n)
+}

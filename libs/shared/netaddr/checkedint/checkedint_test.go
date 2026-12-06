@@ -28,6 +28,12 @@ func TestClampKeepsFittingValuesAndNarrowsTheRest(t *testing.T) {
 		{"uint64 to int high", checkedint.ClampUint64ToInt(math.MaxUint64), math.MaxInt},
 		{"uint64 to int64 fits", checkedint.ClampUint64ToInt64(3), int64(3)},
 		{"uint64 to int64 high", checkedint.ClampUint64ToInt64(math.MaxUint64), int64(math.MaxInt64)},
+		{"int16 low", checkedint.ClampInt16(math.MinInt16 - 1), int16(math.MinInt16)},
+		{"int16 fits", checkedint.ClampInt16(-7), int16(-7)},
+		{"int16 high", checkedint.ClampInt16(math.MaxInt16 + 1), int16(math.MaxInt16)},
+		{"uint16 low", checkedint.ClampUint16(-1), uint16(0)},
+		{"uint16 fits", checkedint.ClampUint16(7), uint16(7)},
+		{"uint16 high", checkedint.ClampUint16(math.MaxUint16 + 1), uint16(math.MaxUint16)},
 	}
 	for _, c := range checks {
 		if fmt.Sprintf("%T %v", c.got, c.got) != fmt.Sprintf("%T %v", c.want, c.want) {
@@ -48,5 +54,15 @@ func TestConvertToBitsKeepsTheBitsOfTheValue(t *testing.T) {
 	}
 	if got := checkedint.ConvertToInt64Bits(1 << 63); got != math.MinInt64 {
 		t.Errorf("ConvertToInt64Bits(1<<63) = %d, want %d", got, int64(math.MinInt64))
+	}
+}
+
+func TestConvertToUint16BitsKeepsTheBitsOfTheValue(t *testing.T) {
+	t.Parallel()
+	cases := map[int16]uint16{0: 0, 1: 1, math.MaxInt16: 0x7fff, -1: 0xffff, -2: 0xfffe, math.MinInt16: 0x8000}
+	for n, want := range cases {
+		if got := checkedint.ConvertToUint16Bits(n); got != want {
+			t.Errorf("ConvertToUint16Bits(%d) = %#x, want %#x", n, got, want)
+		}
 	}
 }
