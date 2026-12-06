@@ -134,7 +134,7 @@ func TestAReviewScheduleWithNoStabilityAnswersWithoutPoisoning(t *testing.T) {
 
 	corrupt := review.Schedule{
 		Last:      when.Add(-10 * 24 * time.Hour),
-		Phase:     uint8(fsrs.Review),
+		Phase:     int8(fsrs.Review),
 		Stability: 0,
 	}
 
