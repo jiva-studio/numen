@@ -16,15 +16,17 @@ const createPlugin = (overrides: Partial<ManagedPlugin> = {}): ManagedPlugin => 
 })
 
 describe('PluginHeader badges', () => {
-  it('renders Official badge for md.numen.* plugins', () => {
+  it('renders Official mark for md.numen.* plugins', () => {
     const wrapper = mount(PluginHeader, {
       props: { plugin: createPlugin({ id: 'md.numen.notes', name: 'Notes' }) },
     })
-    expect(wrapper.find('.plugin-header__badge--official').text()).toBe('Official')
-    expect(wrapper.find('.plugin-header__badge--verified').exists()).toBe(false)
+    const official = wrapper.find('.plugin-marks__item--official')
+    expect(official.exists()).toBe(true)
+    expect(official.attributes('aria-label')).toBe('Official')
+    expect(wrapper.find('.plugin-marks__item--verified').exists()).toBe(false)
   })
 
-  it('renders clickable Verified build link when provenance is present', () => {
+  it('renders clickable Verified build mark when provenance is present', () => {
     const commitUrl = 'https://github.com/someone/demo/tree/abcdef1234567890'
     const wrapper = mount(PluginHeader, {
       props: {
@@ -34,18 +36,18 @@ describe('PluginHeader badges', () => {
         }),
       },
     })
-    expect(wrapper.find('.plugin-header__badge--official').exists()).toBe(true)
-    const verified = wrapper.find('a.plugin-header__badge--verified')
+    expect(wrapper.find('.plugin-marks__item--official').exists()).toBe(true)
+    const verified = wrapper.find('a.plugin-marks__item--verified')
     expect(verified.exists()).toBe(true)
-    expect(verified.text()).toBe('Verified build')
+    expect(verified.attributes('aria-label')).toBe('Verified build')
     expect(verified.attributes('href')).toBe(commitUrl)
   })
 
-  it('renders no badges for an unverified third-party plugin', () => {
+  it('renders no marks for an unverified third-party plugin', () => {
     const wrapper = mount(PluginHeader, {
       props: { plugin: createPlugin() },
     })
-    expect(wrapper.find('.plugin-header__badge--official').exists()).toBe(false)
-    expect(wrapper.find('.plugin-header__badge--verified').exists()).toBe(false)
+    expect(wrapper.find('.plugin-marks__item--official').exists()).toBe(false)
+    expect(wrapper.find('.plugin-marks__item--verified').exists()).toBe(false)
   })
 })

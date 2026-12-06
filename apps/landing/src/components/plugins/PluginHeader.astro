@@ -1,5 +1,6 @@
 ---
 /** The head of a plugin page: icon, name, description, who makes it, and the download button. */
+import PluginIcon from './PluginIcon.astro'
 import PluginTile from './PluginTile.astro'
 import { type CatalogPlugin, isVerifiedBuild } from './catalog'
 import { DOWNLOAD } from '../page/site'
@@ -21,24 +22,26 @@ const hasVerifiedBuild = isVerifiedBuild(plugin)
       <h1>{plugin.name}</h1>
       {
         (plugin.isOfficial || hasVerifiedBuild) && (
-          <span class="plugin-badges">
+          <span class="plugin-marks">
             {plugin.isOfficial && (
               <span
-                class="plugin-badge plugin-badge--official"
+                class="plugin-mark plugin-mark--official"
                 title={EN.plugin_badge_official_title}
+                aria-label={EN.plugin_badge_official}
               >
-                {EN.plugin_badge_official}
+                <PluginIcon name="badge-check" />
               </span>
             )}
             {hasVerifiedBuild && plugin.provenance && (
               <a
-                class="plugin-badge plugin-badge--verified"
+                class="plugin-mark plugin-mark--verified"
                 href={plugin.provenance.commitUrl}
                 target="_blank"
                 rel="noopener"
                 title={EN.plugin_badge_verified_title}
+                aria-label={EN.plugin_badge_verified}
               >
-                {EN.plugin_badge_verified}
+                <PluginIcon name="shield-check" />
               </a>
             )}
           </span>

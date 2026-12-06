@@ -246,6 +246,10 @@ const readCatalogEntry = (manifest: Manifest): CatalogEntry => ({
   feature: manifest.contributes?.feature ?? '',
   tabKinds: (manifest.contributes?.tabKinds ?? []).map((one) => getText(one.kind)),
   isAvailable: false,
+  provenance: {
+    commit: 'a0dd357ac',
+    commitUrl: 'https://github.com/jiva-studio/numen/tree/a0dd357ac',
+  },
 })
 
 const MANIFESTS = import.meta.glob<Manifest>('../../../../../../plugins/*/manifest.json', {

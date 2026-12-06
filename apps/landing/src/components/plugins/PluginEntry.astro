@@ -1,40 +1,20 @@
 ---
 /** One row of the catalog list: the plugin's icon, name and description, with its filter values. */
 import PluginTile from './PluginTile.astro'
-import { type CatalogPlugin, getPluginPath, getSearchText, isVerifiedBuild } from './catalog'
-import { EN } from '../../scripts/i18n-en'
+import { type CatalogPlugin, getPluginPath, getSearchText } from './catalog'
 
 interface Props {
   plugin: CatalogPlugin
 }
 
 const { plugin } = Astro.props
-const hasVerifiedBuild = isVerifiedBuild(plugin)
 ---
 
 <li data-plugin-entry data-search={getSearchText(plugin)} data-category={plugin.category}>
   <a class="plugin-entry" href={getPluginPath(plugin.id)}>
     <PluginTile class="plugin-tile--row" plugin={plugin} />
     <span class="plugin-entry__text">
-      <span class="plugin-entry__name">
-        <span>{plugin.name}</span>
-        {
-          (plugin.isOfficial || hasVerifiedBuild) && (
-            <span class="plugin-badges plugin-badges--compact">
-              {plugin.isOfficial && (
-                <span class="plugin-badge plugin-badge--official">
-                  {EN.plugin_badge_official}
-                </span>
-              )}
-              {hasVerifiedBuild && (
-                <span class="plugin-badge plugin-badge--verified">
-                  {EN.plugin_badge_verified}
-                </span>
-              )}
-            </span>
-          )
-        }
-      </span>
+      <span class="plugin-entry__name">{plugin.name}</span>
       <span class="plugin-entry__description">{plugin.description}</span>
     </span>
   </a>

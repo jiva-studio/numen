@@ -12,6 +12,11 @@ export interface CatalogEntry {
   readonly feature: string
   readonly tabKinds: readonly string[]
   readonly isAvailable: boolean
+  readonly provenance?: {
+    readonly commit: string
+    readonly commitUrl: string
+    readonly runUrl?: string | null
+  } | null
 }
 
 /** A source of plugins that could not be read in full. */
