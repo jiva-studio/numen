@@ -124,6 +124,35 @@ export const readFeaturedIds = (file) => {
 }
 
 /**
+ * The revoked plugin entries listed in `file`: `{ "revoked": [{ "id", "version", "reason" }] }`.
+ * A missing file or list revokes none.
+ *
+ * @param {string} file
+ * @returns {{ id: string, version: string, reason: string }[]}
+ */
+export const readRevoked = (file) => {
+  if (!existsSync(file)) return []
+  const rows = JSON.parse(readFileSync(file, 'utf8'))?.revoked ?? []
+  if (!Array.isArray(rows)) throw new Error(`${file}: "revoked" is not a list`)
+  for (const row of rows) {
+    if (typeof row?.id !== 'string' || row.id === '') {
+      throw new Error(`${file}: a revoked entry has no id`)
+    }
+    if (typeof row.version !== 'string' || row.version === '') {
+      throw new Error(`${file}: revoked ${row.id} has no version`)
+    }
+    if (typeof row.reason !== 'string' || row.reason === '') {
+      throw new Error(`${file}: revoked ${row.id} has no reason`)
+    }
+  }
+  return rows.map(({ id, version, reason }) => ({ id, version, reason }))
+}
+
+/** Whether `id` at `version` matches an entry in `revoked` (exact version or `"*"`). */
+export const isPluginRevoked = (revoked, id, version) =>
+  revoked.some((entry) => entry.id === id && (entry.version === '*' || entry.version === version))
+
+/**
  * Throws when a featured id is not the id of a plugin of the registry.
  *
  * @param {string[]} featured

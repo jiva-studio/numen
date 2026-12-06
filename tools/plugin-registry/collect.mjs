@@ -27,7 +27,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { listPluginNames } from '../shared/manifests.mjs'
-import { createCheck } from './checks.mjs'
+import { checkAudit, createCheck } from './checks.mjs'
 import { fetchSize, listKnownSizes } from './downloads.mjs'
 import { collectExternal, createGitHub } from './external.mjs'
 import {
@@ -44,8 +44,10 @@ import {
   assertNoCollision,
   createRegistry,
   formatRegistry,
+  isPluginRevoked,
   readAttestationPolicy,
   readFeaturedIds,
+  readRevoked,
   readSources,
 } from './registry.mjs'
 
@@ -56,6 +58,27 @@ export const LATEST_FILE = 'latest.json'
 
 const readPrevious = (file) =>
   file && existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null
+
+const readAudits = (file) => {
+  if (!file || !existsSync(file)) return {}
+  const parsed = JSON.parse(readFileSync(file, 'utf8'))
+  return parsed?.plugins && typeof parsed.plugins === 'object' ? parsed.plugins : {}
+}
+
+const attachAuditAndRevocation = (plugin, auditsById, revoked) => {
+  const audit = auditsById[plugin.id] ?? null
+  const isRevoked = isPluginRevoked(revoked, plugin.id, plugin.version)
+  const checks = [
+    ...(plugin.checks ?? []).filter((one) => one.id !== 'audit'),
+    checkAudit(audit, isRevoked),
+  ]
+  return {
+    ...plugin,
+    audit,
+    isRevoked,
+    checks,
+  }
+}
 
 const NO_ACCOUNTS = async () => new Map()
 
@@ -119,6 +142,7 @@ export const collectRegistry = async ({
   previous,
   quality,
   sources,
+  audits = null,
   isOffline,
   fetcher = fetch,
   verifiers,
@@ -126,7 +150,9 @@ export const collectRegistry = async ({
   generatedAt = new Date().toISOString(),
 }) => {
   const previousById = new Map((previous?.plugins ?? []).map((one) => [one.id, one]))
+  const auditsById = audits && typeof audits === 'object' ? (audits.plugins ?? audits) : {}
   const attestationPolicy = readAttestationPolicy(sources)
+  const revoked = readRevoked(sources)
   const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN
   const github = createGitHub({ token, fetcher })
   let internalRelease = null
@@ -167,7 +193,9 @@ export const collectRegistry = async ({
     internals.map((one, index) => ({ id: one.id, folder: folders[index] })),
   )
   const externals = await collectExternals(externalSources, context, isOffline)
-  const plugins = [...internals, ...externals]
+  const plugins = [...internals, ...externals].map((plugin) =>
+    attachAuditAndRevocation(plugin, auditsById, revoked),
+  )
   const featured = readFeaturedIds(sources)
   assertFeaturedKnown(featured, plugins)
   return createRegistry(plugins, generatedAt, featured)
@@ -180,14 +208,18 @@ const main = async () => {
   const args = process.argv.slice(2)
   const outDir = readOption(args, '--out', null)
   if (!outDir)
-    throw new Error('usage: collect.mjs --out <dir> [--previous <file>] [--quality <dir|url>]')
+    throw new Error(
+      'usage: collect.mjs --out <dir> [--previous <file>] [--quality <dir|url>] [--audits <file>]',
+    )
   const previous = readPrevious(readOption(args, '--previous', null))
+  const audits = readAudits(readOption(args, '--audits', null))
   const registry = await collectRegistry({
     root: ROOT,
     outDir,
     previous,
     quality: readOption(args, '--quality', null),
     sources: readOption(args, '--sources', join(ROOT, 'tools', 'plugin-registry', 'registry.json')),
+    audits,
     isOffline: args.includes('--offline'),
   })
   const isChanged = registry.contentHash !== previous?.contentHash

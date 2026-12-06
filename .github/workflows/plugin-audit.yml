@@ -1,0 +1,92 @@
+name: Plugin security audit
+
+# Runs the two-layer security audit (static AST/Unicode/entropy/dependency/behavioral checks
+# plus optional LLM review) daily before plugin-registry.yml and publishes per-plugin audit
+# histories and the combined audits.json index to Bunny Storage.
+on:
+  schedule:
+    - cron: '30 6 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: plugin-audit
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Audit plugins
+    environment: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+
+      - uses: ./.github/actions/setup-go
+        with:
+          go-version-file: tools/plugin-registry/gosource/go.mod
+          cache-key: plugin-audit
+
+      - uses: ./.github/actions/install-lock-packages
+        with:
+          packages: "typescript"
+
+      - name: Read published registry and previous audits
+        env:
+          BUNNY_STORAGE_ENDPOINT: ${{ vars.BUNNY_STORAGE_ENDPOINT }}
+          BUNNY_STORAGE_ZONE: ${{ vars.BUNNY_STORAGE_ZONE }}
+          BUNNY_STORAGE_KEY: ${{ secrets.BUNNY_STORAGE_KEY }}
+        run: |
+          set -euo pipefail
+          node tools/plugin-registry/storage.mjs get plugins/registry/latest.json "$RUNNER_TEMP/latest.json"
+          node tools/plugin-registry/storage.mjs get plugins/registry/audits.json "$RUNNER_TEMP/audits.json"
+
+      - id: audit
+        name: Run plugin security audit
+        env:
+          AUDIT_LLM_URL: ${{ vars.AUDIT_LLM_URL }}
+          AUDIT_LLM_MODEL: ${{ vars.AUDIT_LLM_MODEL }}
+          AUDIT_LLM_API_KEY: ${{ secrets.AUDIT_LLM_API_KEY }}
+          AUDIT_LLM_SYSTEM_PROMPT: ${{ secrets.AUDIT_LLM_SYSTEM_PROMPT }}
+          AUDIT_PROMPT_VERSION: ${{ vars.AUDIT_PROMPT_VERSION }}
+        run: |
+          set -euo pipefail
+          node tools/plugin-audit/audit.mjs \
+            --out "$RUNNER_TEMP/audit-out" \
+            --registry "$RUNNER_TEMP/latest.json" \
+            --audits "$RUNNER_TEMP/audits.json"
+
+      - name: Publish audit results
+        if: steps.audit.outputs.updated == 'true'
+        env:
+          BUNNY_STORAGE_ENDPOINT: ${{ vars.BUNNY_STORAGE_ENDPOINT }}
+          BUNNY_STORAGE_ZONE: ${{ vars.BUNNY_STORAGE_ZONE }}
+          BUNNY_STORAGE_KEY: ${{ secrets.BUNNY_STORAGE_KEY }}
+          BUNNY_API_KEY: ${{ secrets.BUNNY_API_KEY }}
+          BUNNY_SERVED_FROM: ${{ vars.BUNNY_SERVED_FROM }}
+          UPDATED_PLUGINS: ${{ steps.audit.outputs.plugins }}
+        run: |
+          set -euo pipefail
+          if [ -d "$RUNNER_TEMP/audit-out/catalog" ]; then
+            node tools/plugin-registry/storage.mjs put "$RUNNER_TEMP/audit-out/catalog" plugins/catalog
+          fi
+          node tools/plugin-registry/storage.mjs put "$RUNNER_TEMP/audit-out/registry/audits.json" plugins/registry/audits.json
+          purge_paths=("plugins/registry/audits.json")
+          IFS=',' read -ra plugin_ids <<< "$UPDATED_PLUGINS"
+          for id in "${plugin_ids[@]}"; do
+            if [ -n "$id" ]; then
+              purge_paths+=("plugins/catalog/$id/audit.json")
+            fi
+          done
+          node tools/plugin-registry/storage.mjs purge "${purge_paths[@]}"

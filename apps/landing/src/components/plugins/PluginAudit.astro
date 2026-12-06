@@ -1,0 +1,92 @@
+---
+/** The Code audit tab of a plugin page: latest summary and chronological audit records. */
+import { type CatalogPlugin, formatDate } from './catalog'
+import { EN } from '../../scripts/i18n-en'
+
+interface Props {
+  plugin: CatalogPlugin
+}
+
+const { plugin } = Astro.props
+const audit = plugin.audit ?? null
+const records = audit?.records ?? []
+
+function buildFindingUrl(commit: string, file: string, line: number | null): string {
+  const ref = commit || 'main'
+  const basePath = plugin.source.path ? `${plugin.source.path}/` : ''
+  const anchor = line ? `#L${line}` : ''
+  return `https://github.com/${plugin.source.repo}/blob/${ref}/${basePath}${file}${anchor}`
+}
+---
+
+<div class="plugin-audit">
+  {
+    plugin.isRevoked && (
+      <p class="plugin-audit__revoked">
+        This plugin version has been revoked by the registry kill-switch.
+      </p>
+    )
+  }
+
+  {
+    !audit ? (
+      <p class="plugin-muted">No automated code audit has been recorded for this plugin yet.</p>
+    ) : (
+      <>
+        <section class="plugin-section" aria-labelledby="plugin-audit-latest">
+          <h2 id="plugin-audit-latest">Latest audit</h2>
+          <p class="plugin-audit__summary" data-status={audit.status}>
+            <strong>{EN[`plugin_status_${audit.status}`] ?? audit.status}</strong>
+            {' · '}
+            <time datetime={audit.auditedAt}>{formatDate(audit.auditedAt)}</time>
+            {' · '}
+            <span>{audit.mode} audit</span>
+            {audit.model && <span> · {audit.model}</span>}
+          </p>
+          <p>{audit.summary}</p>
+        </section>
+
+        {records.length > 0 && (
+          <section class="plugin-section" aria-labelledby="plugin-audit-history">
+            <h2 id="plugin-audit-history">Audit history</h2>
+            <ol class="plugin-audit__records">
+              {records.map((record) => (
+                <li class="plugin-audit__record" data-status={record.status}>
+                  <div class="plugin-audit__record-head">
+                    <strong>v{record.version}</strong>
+                    <span class="plugin-audit__badge">{EN[`plugin_status_${record.status}`] ?? record.status}</span>
+                    <time datetime={record.auditedAt}>{formatDate(record.auditedAt)}</time>
+                    {record.commit && <code>{record.commit.slice(0, 7)}</code>}
+                    <span>{record.mode}</span>
+                  </div>
+                  <p>{record.summary}</p>
+                  {record.findings.length > 0 && (
+                    <ul class="plugin-audit__findings">
+                      {record.findings.map((finding) => (
+                        <li>
+                          <code>{finding.severity}</code>{' '}
+                          <a
+                            href={buildFindingUrl(record.commit, finding.file, finding.line)}
+                            target="_blank"
+                            rel="noopener"
+                          >
+                            <code>
+                              {finding.file}
+                              {finding.line ? `#L${finding.line}` : ''}
+                            </code>
+                          </a>
+                          {' — '}
+                          {finding.message}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+      </>
+    )
+  }
+</div>

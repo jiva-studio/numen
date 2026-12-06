@@ -63,6 +63,7 @@ jobs:
         run: |
           set -euo pipefail
           node tools/plugin-registry/storage.mjs get plugins/registry/latest.json "$RUNNER_TEMP/previous.json"
+          node tools/plugin-registry/storage.mjs get plugins/registry/audits.json "$RUNNER_TEMP/audits.json"
           node tools/plugin-registry/storage.mjs get plugins/quality/mutation.json "$RUNNER_TEMP/quality/mutation.json"
           node tools/plugin-registry/storage.mjs get plugins/quality/coverage.json "$RUNNER_TEMP/quality/coverage.json"
 
@@ -75,6 +76,7 @@ jobs:
           --out "$RUNNER_TEMP/registry"
           --previous "$RUNNER_TEMP/previous.json"
           --quality "$RUNNER_TEMP/quality"
+          --audits "$RUNNER_TEMP/audits.json"
 
       - name: Publish the registry
         if: steps.collect.outputs.changed == 'true'

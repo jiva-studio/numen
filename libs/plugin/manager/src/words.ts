@@ -91,6 +91,9 @@ export const PLUGIN_WORDS = {
   pluginBadgeOfficialTitle: 'Built by Numen (Jiva Studio).',
   pluginBadgeVerified: 'Verified build',
   pluginBadgeVerifiedTitle: (commit: string) => `Built from commit ${commit.slice(0, 7)}.`,
+  pluginBadgeAuditAlert: 'Security alert',
+  pluginBadgeAuditAlertTitle: 'Failed automated code audit.',
+  pluginBadgeRevokedTitle: 'This plugin version has been revoked.',
   /** The state of a plugin, on its row and on its page. */
   pluginState: PLUGIN_STATES,
   /** The accessible name of a plugin row: its name, and its state where it is not running. */

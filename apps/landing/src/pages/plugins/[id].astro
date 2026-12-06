@@ -11,6 +11,7 @@ import SiteHeader from '../../components/page/SiteHeader.astro'
 import SiteFooter from '../../components/page/SiteFooter.astro'
 import PluginScreenshots from '../../components/plugins/PluginScreenshots.astro'
 import PluginSections from '../../components/plugins/PluginSections.astro'
+import PluginAudit from '../../components/plugins/PluginAudit.astro'
 import PluginChangelog from '../../components/plugins/PluginChangelog.astro'
 import PluginHeader from '../../components/plugins/PluginHeader.astro'
 import PluginSidebar from '../../components/plugins/PluginSidebar.astro'
@@ -39,6 +40,7 @@ const tabs = [
   { id: 'overview', key: 'plugin_tab_overview', text: 'Overview' },
   { id: 'contributions', key: 'plugin_tab_contributions', text: 'Contributions' },
   { id: 'quality', key: 'plugin_tab_quality', text: 'Quality' },
+  { id: 'audit', key: 'plugin_tab_audit', text: 'Code audit' },
   { id: 'history', key: 'plugin_tab_history', text: 'Version history' },
 ]
 ---
@@ -103,6 +105,10 @@ const tabs = [
 
         <section class="plugin-panel" id="panel-quality" role="tabpanel" aria-labelledby="tab-quality">
           <PluginSections sections={listQualitySections(plugin)} />
+        </section>
+
+        <section class="plugin-panel" id="panel-audit" role="tabpanel" aria-labelledby="tab-audit">
+          <PluginAudit plugin={plugin} />
         </section>
 
         <section class="plugin-panel" id="panel-history" role="tabpanel" aria-labelledby="tab-history">

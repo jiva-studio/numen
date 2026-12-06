@@ -49,5 +49,25 @@ describe('PluginHeader badges', () => {
     })
     expect(wrapper.find('.plugin-marks__item--official').exists()).toBe(false)
     expect(wrapper.find('.plugin-marks__item--verified').exists()).toBe(false)
+    expect(wrapper.find('.plugin-marks__item--alert').exists()).toBe(false)
+  })
+
+  it('renders Security alert mark when auditStatus is fail', () => {
+    const wrapper = mount(PluginHeader, {
+      props: { plugin: createPlugin({ auditStatus: 'fail' }) },
+    })
+    const alert = wrapper.find('.plugin-marks__item--alert')
+    expect(alert.exists()).toBe(true)
+    expect(alert.attributes('role')).toBe('img')
+    expect(alert.attributes('aria-label')).toBe('Security alert')
+  })
+
+  it('renders Security alert mark when plugin is revoked', () => {
+    const wrapper = mount(PluginHeader, {
+      props: { plugin: createPlugin({ isRevoked: true, auditStatus: 'pass' }) },
+    })
+    const alert = wrapper.find('.plugin-marks__item--alert')
+    expect(alert.exists()).toBe(true)
+    expect(alert.attributes('aria-label')).toBe('Security alert')
   })
 })

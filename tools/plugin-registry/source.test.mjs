@@ -58,7 +58,11 @@ const LOCK = {
   lockfileVersion: 3,
   packages: {
     '': { name: 'numen' },
-    'node_modules/@lucide/vue': { version: '1.72.0', license: 'ISC', peerDependencies: { vue: '*' } },
+    'node_modules/@lucide/vue': {
+      version: '1.72.0',
+      license: 'ISC',
+      peerDependencies: { vue: '*' },
+    },
     'node_modules/reka-ui': {
       version: '2.9.0',
       license: 'MIT',
@@ -73,7 +77,12 @@ const LOCK = {
 }
 
 const PACKAGE = {
-  dependencies: { 'reka-ui': '^2.0.0', '@numen/plugin-sdk': 'workspace:*', 'left-pad': '^1.0.0', '@lucide/vue': '^1.34.0' },
+  dependencies: {
+    'reka-ui': '^2.0.0',
+    '@numen/plugin-sdk': 'workspace:*',
+    'left-pad': '^1.0.0',
+    '@lucide/vue': '^1.34.0',
+  },
   devDependencies: { vitest: '^5.0.0' },
 }
 
@@ -161,7 +170,9 @@ const createFakeScanner = (calls) =>
     run: (name, args) => {
       calls.push([name, ...args])
       const file = args[args.indexOf('--lockfile') + 1]
-      const results = OSV_REPORT.results.filter((one) => file.endsWith(one.source.path.split('/').pop()))
+      const results = OSV_REPORT.results.filter((one) =>
+        file.endsWith(one.source.path.split('/').pop()),
+      )
       return { status: 1, stdout: JSON.stringify({ results }), stderr: '' }
     },
   })
@@ -246,7 +257,10 @@ test('network use is read from the client calls and URL literals of the code, te
       permissions: ['vault:read', 'link:open'],
       contributes: { frameOrigins: ['https://www.youtube-nocookie.com'] },
       dependencies: [
-        { id: 'model', sources: [{ platform: 'linux/amd64', sourceUrls: ['https://huggingface.co/m.onnx'] }] },
+        {
+          id: 'model',
+          sources: [{ platform: 'linux/amd64', sourceUrls: ['https://huggingface.co/m.onnx'] }],
+        },
       ],
     })
 
@@ -280,7 +294,8 @@ test('a plugin that serves HTTP but makes no request has no network use', () => 
 test('a frontend fetch of a relative path or a loopback address is no network request', () => {
   withTree(
     {
-      'frontend/api/notes.ts': "export const list = () => fetch('/notes/list')\nexport const one = (id: string) => fetch(`./notes/${id}`)\n",
+      'frontend/api/notes.ts':
+        "export const list = () => fetch('/notes/list')\nexport const one = (id: string) => fetch(`./notes/${id}`)\n",
       'frontend/api/local.ts':
         "export const ask = () => fetch('http://127.0.0.1:11434/api')\nexport const events = () => new EventSource(`http://localhost:8080/events`)\n",
       'frontend/api/stream.ts': 'export const open = (url: string) => new WebSocket(url)\n',
@@ -297,8 +312,10 @@ test('a frontend fetch of a relative path or a loopback address is no network re
 test('a frontend fetch of an absolute URL of another host is a network request to that host', () => {
   withTree(
     {
-      'frontend/api/weather.ts': 'export const read = (city: string) => fetch(`https://api.weather.org/v1/${city}`)\n',
-      'frontend/api/socket.ts': "const base = 'wss://live.weather.org'\nexport const open = () => new WebSocket(base)\n",
+      'frontend/api/weather.ts':
+        'export const read = (city: string) => fetch(`https://api.weather.org/v1/${city}`)\n',
+      'frontend/api/socket.ts':
+        "const base = 'wss://live.weather.org'\nexport const open = () => new WebSocket(base)\n",
     },
     (dir) => {
       const use = readNetworkUse(dir, { permissions: [] })
@@ -314,15 +331,18 @@ test('a frontend fetch of an absolute URL of another host is a network request t
 })
 
 test('link:open alone is no network request and is shown as a line of its own', () => {
-  withTree({ 'frontend/ui/open.ts': "export const open = (url: string) => window.open(url, '_blank')\n" }, (dir) => {
-    const use = readNetworkUse(dir, { permissions: ['link:open'] })
+  withTree(
+    { 'frontend/ui/open.ts': "export const open = (url: string) => window.open(url, '_blank')\n" },
+    (dir) => {
+      const use = readNetworkUse(dir, { permissions: ['link:open'] })
 
-    assert.equal(use.isNetworked, false)
-    assert.deepEqual(checkNetwork(use).detail.split('\n'), [
-      'None found in the code or the manifest.',
-      'Opens links in your browser.',
-    ])
-  })
+      assert.equal(use.isNetworked, false)
+      assert.deepEqual(checkNetwork(use).detail.split('\n'), [
+        'None found in the code or the manifest.',
+        'Opens links in your browser.',
+      ])
+    },
+  )
 })
 
 test('a Go client of loopback addresses only is no network request, one of a given address is', () => {
@@ -355,7 +375,8 @@ test('a Go client call is read from the syntax tree, resolved by its import path
     {
       'backend/feed/off.go':
         'package feed\n\nimport "net/http"\n\n// var _, _ = http.Get("https://disabled.numen.md")\nconst sample = `http.Get(address)`\n\nfunc serve(w http.ResponseWriter, r *http.Request) {}\n',
-      'backend/feed/fake.go': 'package feed\n\nimport "example.com/fake/http"\n\nfunc read(address string) { http.Get(address) }\n',
+      'backend/feed/fake.go':
+        'package feed\n\nimport "example.com/fake/http"\n\nfunc read(address string) { http.Get(address) }\n',
     },
     (dir) => {
       const use = readNetworkUse(dir, { permissions: [] })
@@ -366,8 +387,10 @@ test('a Go client call is read from the syntax tree, resolved by its import path
   )
   withTree(
     {
-      'backend/feed/alias.go': 'package feed\n\nimport h "net/http"\n\nfunc read(address string) { h.Get(address) }\n',
-      'backend/feed/dot.go': 'package feed\n\nimport . "net"\n\nfunc dial(address string) { Dial("tcp", address) }\n',
+      'backend/feed/alias.go':
+        'package feed\n\nimport h "net/http"\n\nfunc read(address string) { h.Get(address) }\n',
+      'backend/feed/dot.go':
+        'package feed\n\nimport . "net"\n\nfunc dial(address string) { Dial("tcp", address) }\n',
     },
     (dir) => {
       assert.deepEqual(readNetworkUse(dir, { permissions: [] }).calls, [
@@ -397,7 +420,8 @@ test('the network check states the answer and then each kind of evidence on a li
   ])
 })
 
-const STORY = (path) => `import Component from '${path}'\nexport default { component: Component }\nexport const Basic = {}\n`
+const STORY = (path) =>
+  `import Component from '${path}'\nexport default { component: Component }\nexport const Basic = {}\n`
 
 test('a Vue component has a story when a stories file of the plugin imports it', () => {
   withTree(
@@ -412,7 +436,11 @@ test('a Vue component has a story when a stories file of the plugin imports it',
       const found = listUnstoriedComponents(dir)
 
       assert.deepEqual(found, {
-        components: ['frontend/ui/Tab.vue', 'frontend/ui/parts/Cell.vue', 'frontend/ui/parts/Row.vue'],
+        components: [
+          'frontend/ui/Tab.vue',
+          'frontend/ui/parts/Cell.vue',
+          'frontend/ui/parts/Row.vue',
+        ],
         unstoried: ['frontend/ui/parts/Cell.vue'],
       })
       assert.deepEqual(checkStories(found), {
@@ -439,7 +467,8 @@ test('a manual page names the plugin outside the generated blocks', () => {
   withTree(
     {
       [`${MANUAL}/plex.mdx`]: 'The Plex Graph draws your notes.\n',
-      [`${MANUAL}/reference.md`]: '<!-- BEGIN AUTOGEN -->\n### `md.numen.readers.pdf`\nPDF Reader\n<!-- END AUTOGEN -->\n',
+      [`${MANUAL}/reference.md`]:
+        '<!-- BEGIN AUTOGEN -->\n### `md.numen.readers.pdf`\nPDF Reader\n<!-- END AUTOGEN -->\n',
       [`${MANUAL}/cli.md`]: 'The text layer of a PDF (`md.numen.readers.pdf`).\n',
       [`${MANUAL}/guide/index.md`]: 'Open it in the PDF Reader.\n',
       [`${MANUAL}/other.md`]: 'A PDF Readers list and md.numen.readers.pdfx.\n',
@@ -477,7 +506,12 @@ test('the tests check warns when no test was found', () => {
 })
 
 test('the mutation check passes at 80 percent, warns below and is skipped when not measured', () => {
-  const entry = (mutationScore, kind = null) => ({ target: 't', kind, mutationScore, coverage: null })
+  const entry = (mutationScore, kind = null) => ({
+    target: 't',
+    kind,
+    mutationScore,
+    coverage: null,
+  })
 
   assert.deepEqual(checkMutationScore([entry(80, 'go'), entry(91.25, 'ts')]), {
     id: 'mutation',
@@ -489,7 +523,11 @@ test('the mutation check passes at 80 percent, warns below and is skipped when n
     status: 'warn',
     detail: 'Below 80%',
   })
-  assert.deepEqual(checkMutationScore([entry(null)]), { id: 'mutation', status: 'skipped', detail: 'Not measured' })
+  assert.deepEqual(checkMutationScore([entry(null)]), {
+    id: 'mutation',
+    status: 'skipped',
+    detail: 'Not measured',
+  })
   assert.equal(checkMutationScore(undefined).status, 'skipped')
 })
 
@@ -527,7 +565,12 @@ const writeRepository = (root) => {
 const createReaders = ({ isOffline, scanned }) => ({
   isOffline,
   readGoLicenses: async (modules) =>
-    new Map(modules.map((one) => [`${one.name}@${one.version}`, one.name.includes('pdfium') ? 'MIT' : null])),
+    new Map(
+      modules.map((one) => [
+        `${one.name}@${one.version}`,
+        one.name.includes('pdfium') ? 'MIT' : null,
+      ]),
+    ),
   scanLockfile: async (file) => {
     scanned.push(file)
     const name = file.slice(file.lastIndexOf('/') + 1)
@@ -556,7 +599,12 @@ test('an internal plugin lists its dependencies, vulnerabilities and source chec
     assert.deepEqual(plugin.dependencies, {
       packages: [
         { ecosystem: 'go', name: 'github.com/tidwall/gjson', version: 'v1.18.0', license: null },
-        { ecosystem: 'go', name: 'github.com/klippa-app/go-pdfium', version: 'v1.21.3', license: 'MIT' },
+        {
+          ecosystem: 'go',
+          name: 'github.com/klippa-app/go-pdfium',
+          version: 'v1.21.3',
+          license: 'MIT',
+        },
         { ecosystem: 'npm', name: '@lucide/vue', version: '1.72.0', license: 'ISC' },
         { ecosystem: 'npm', name: 'left-pad', version: '^1.0.0', license: null },
         { ecosystem: 'npm', name: 'reka-ui', version: '2.9.0', license: 'MIT' },
@@ -580,6 +628,7 @@ test('an internal plugin lists its dependencies, vulnerabilities and source chec
         ['manual', 'skipped'],
         ['network', 'info'],
         ['vulnerabilities', 'fail'],
+        ['audit', 'skipped'],
       ],
     )
     assert.deepEqual(scanned, [join(root, 'plugins/pdf/go.mod'), join(root, 'package-lock.json')])
@@ -605,13 +654,66 @@ test('offline, the vulnerability check of an internal plugin is skipped without 
     })
     const [plugin] = registry.plugins
 
-    assert.deepEqual(plugin.checks.at(-1), {
-      id: 'vulnerabilities',
-      status: 'skipped',
-      detail: 'Not run offline.',
-    })
+    assert.deepEqual(
+      plugin.checks.find((one) => one.id === 'vulnerabilities'),
+      {
+        id: 'vulnerabilities',
+        status: 'skipped',
+        detail: 'Not run offline.',
+      },
+    )
     assert.deepEqual(plugin.vulnerabilities, [])
     assert.deepEqual(scanned, [])
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('attaches audit summary and enforces revoked kill-switch in checkAudit', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'plugin-registry-audit-'))
+  try {
+    writeRepository(root)
+    const sourcesPath = join(root, 'tools', 'plugin-registry', 'registry.json')
+    writeFileSync(
+      sourcesPath,
+      JSON.stringify({
+        external: [],
+        revoked: [{ id: 'org.example.pdf', version: '1.0.0', reason: 'Malicious release' }],
+      }),
+    )
+    const registry = await collectRegistry({
+      root,
+      outDir: join(root, 'out'),
+      previous: null,
+      quality: null,
+      sources: sourcesPath,
+      audits: {
+        plugins: {
+          'org.example.pdf': {
+            version: '1.0.0',
+            commit: 'abc123',
+            auditedAt: '2026-12-06T00:00:00Z',
+            status: 'pass',
+            mode: 'full',
+            summary: 'No issues.',
+          },
+        },
+      },
+      isOffline: true,
+      readers: createReaders({ isOffline: true, scanned: [] }),
+      generatedAt: '2026-12-06T00:00:00.000Z',
+    })
+    const [plugin] = registry.plugins
+    assert.equal(plugin.isRevoked, true)
+    assert.equal(plugin.audit.status, 'pass')
+    assert.deepEqual(
+      plugin.checks.find((one) => one.id === 'audit'),
+      {
+        id: 'audit',
+        status: 'fail',
+        detail: 'This plugin version has been revoked.',
+      },
+    )
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

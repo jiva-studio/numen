@@ -1,11 +1,19 @@
 ---
 import { type CatalogPlugin, formatDate } from './catalog'
+import { EN } from '../../scripts/i18n-en'
 
 interface Props {
   plugin: CatalogPlugin
 }
 
 const { plugin } = Astro.props
+
+function findVersionAudit(version: string) {
+  const fromRecords = plugin.audit?.records?.find((one) => one.version === version)
+  if (fromRecords) return fromRecords
+  if (plugin.audit?.version === version) return plugin.audit
+  return null
+}
 ---
 
 {
@@ -15,24 +23,33 @@ const { plugin } = Astro.props
     </p>
   ) : (
     <ol class="plugin-changelog">
-      {plugin.changelog.map((change) => (
-        <li>
-          <h3>
-            {change.version}
-            <time datetime={change.date}>{formatDate(change.date)}</time>
-          </h3>
-          <div>
-            {change.changes && (
-              <ul>
-                {change.changes.map((line) => (
-                  <li>{line}</li>
-                ))}
-              </ul>
-            )}
-            {change.notesHtml && <div class="plugin-prose" set:html={change.notesHtml} />}
-          </div>
-        </li>
-      ))}
+      {plugin.changelog.map((change) => {
+        const versionAudit = findVersionAudit(change.version)
+        return (
+          <li>
+            <h3>
+              {change.version}
+              <time datetime={change.date}>{formatDate(change.date)}</time>
+              {versionAudit && (
+                <span class="plugin-changelog__audit" data-status={versionAudit.status}>
+                  {EN.plugin_check_audit}: {EN[`plugin_status_${versionAudit.status}`] ?? versionAudit.status}
+                  {versionAudit.auditedAt && ` · ${formatDate(versionAudit.auditedAt)}`}
+                </span>
+              )}
+            </h3>
+            <div>
+              {change.changes && (
+                <ul>
+                  {change.changes.map((line) => (
+                    <li>{line}</li>
+                  ))}
+                </ul>
+              )}
+              {change.notesHtml && <div class="plugin-prose" set:html={change.notesHtml} />}
+            </div>
+          </li>
+        )
+      })}
     </ol>
   )
 }

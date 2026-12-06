@@ -25,6 +25,8 @@ export interface PluginListing {
   readonly isAvailable: boolean
   readonly isOfficial?: boolean
   readonly provenance?: PluginProvenance | null
+  readonly auditStatus?: 'pass' | 'warn' | 'fail' | null
+  readonly isRevoked?: boolean
 }
 
 /**
@@ -42,6 +44,8 @@ export interface ManagedPlugin {
   readonly info: PluginInfo | undefined
   readonly isOfficial?: boolean
   readonly provenance?: PluginProvenance | null
+  readonly auditStatus?: 'pass' | 'warn' | 'fail' | null
+  readonly isRevoked?: boolean
 }
 
 /** Whether the host has the plugin on disk. */
@@ -59,6 +63,8 @@ const EMPTY_LISTING = {
   tabKinds: [] as readonly string[],
   isOfficial: undefined as boolean | undefined,
   provenance: null as PluginProvenance | null,
+  auditStatus: null as 'pass' | 'warn' | 'fail' | null,
+  isRevoked: false,
 }
 
 const createInstalledPlugin = (
@@ -77,6 +83,8 @@ const createInstalledPlugin = (
     tabKinds: from.tabKinds,
     isOfficial: isOfficialPlugin({ id: info.id, isOfficial: from.isOfficial }),
     provenance: matchesVersion ? (from.provenance ?? null) : null,
+    auditStatus: matchesVersion ? (from.auditStatus ?? null) : null,
+    isRevoked: matchesVersion ? Boolean(from.isRevoked) : false,
     info,
   }
 }
@@ -91,6 +99,8 @@ const createAvailablePlugin = (listing: PluginListing): ManagedPlugin => ({
   tabKinds: listing.tabKinds,
   isOfficial: isOfficialPlugin(listing),
   provenance: listing.provenance ?? null,
+  auditStatus: listing.auditStatus ?? null,
+  isRevoked: Boolean(listing.isRevoked),
   info: undefined,
 })
 

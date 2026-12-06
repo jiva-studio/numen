@@ -19,6 +19,15 @@ const props = defineProps<{
 const icon = computed(() => getCategoryIcon(getPluginCategory(props.plugin)))
 const isOfficial = computed(() => isOfficialPlugin(props.plugin))
 const provenance = computed(() => props.plugin.provenance ?? null)
+const auditStatus = computed(() => props.plugin.auditStatus ?? null)
+const isRevoked = computed(() => props.plugin.isRevoked === true)
+const hasMarks = computed(
+  () =>
+    isOfficial.value ||
+    Boolean(provenance.value?.commitUrl) ||
+    isRevoked.value ||
+    auditStatus.value === 'fail',
+)
 </script>
 
 <template>
@@ -33,9 +42,11 @@ const provenance = computed(() => props.plugin.provenance ?? null)
     <div class="plugin-header__heading">
       <h2 class="plugin-header__title">{{ props.plugin.name }}</h2>
       <PluginMarks
-        v-if="isOfficial || provenance?.commitUrl"
+        v-if="hasMarks"
         :is-official="isOfficial"
         :provenance="provenance"
+        :audit-status="auditStatus"
+        :is-revoked="isRevoked"
       />
       <span v-if="props.plugin.version" class="plugin-header__version">
         {{ words.pluginVersion(props.plugin.version) }}
