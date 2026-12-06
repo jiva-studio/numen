@@ -19,8 +19,13 @@ import (
 // and of a plugin. The text after the layer folder is the package path.
 var ambientLayerPath = regexp.MustCompile(`/(?:libs/core/[^/]+|plugins/[^/]+/backend)/(?:usecase|domain)/(.*)$`)
 
-// ambientPackages are the packages every name of which reads the machine: its randomness and the shape of values at run time.
-var ambientPackages = []string{"math/rand", "math/rand/v2", "crypto/rand", "reflect"}
+func isAmbientPackage(path string) bool {
+	switch path {
+	case "math/rand", "math/rand/v2", "crypto/rand", "reflect":
+		return true
+	}
+	return false
+}
 
 type ambientUse struct {
 	position string
@@ -37,14 +42,12 @@ func isAmbientName(object types.Object) string {
 		return "context." + name
 	case path == "time" && name == "Local":
 		return "time.Local"
-	case slices.Contains(ambientPackages, path) && object.Parent() == object.Pkg().Scope():
+	case isAmbientPackage(path) && object.Parent() == object.Pkg().Scope():
 		return path + "." + name
 	}
 	return ""
 }
 
-// isAmbientLayerFile reports whether the file is a non-test file of a use case or domain package. A package whose
-// folder name ends in test, such as connectiontest, builds the parts of a test and is not read.
 func isAmbientLayerFile(filename string) bool {
 	slashed := filepath.ToSlash(filename)
 	found := ambientLayerPath.FindStringSubmatch(slashed)

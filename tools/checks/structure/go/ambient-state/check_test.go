@@ -78,7 +78,7 @@ func Wait() context.Context { return context.TODO() }
 
 // A context, a zone and a number taken from the caller, the same names in an adapter, a wire or service package, a test, a
 // generated file and a package that builds the parts of a test, and a name of the package time other than Local are accepted.
-func TestAmbientStateRule_AcceptsAValueTheCallerGives(t *testing.T) {
+func TestAmbientStateRule_AcceptsValuesPassedByTheCaller(t *testing.T) {
 	dir := writeFixture(t, map[string]string{
 		"plugins/todos/backend/usecase/index/index.go": `package index
 
