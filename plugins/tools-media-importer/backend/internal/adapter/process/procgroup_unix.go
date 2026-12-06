@@ -8,15 +8,12 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"sync"
 	"syscall"
 )
 
-func setProcessGroup(_ context.Context, running *exec.Cmd, timer Timer, report func(what string, err error)) (release func()) {
+func setProcessGroup(_ context.Context, running *exec.Cmd, timer Timer, report func(what string, err error)) {
 	running.SysProcAttr = new(syscall.SysProcAttr)
 	running.SysProcAttr.Setpgid = true
-	var mu sync.Mutex
-	var stopEscalation func() bool
 	running.Cancel = func() error {
 		group := -running.Process.Pid
 		if err := syscall.Kill(group, syscall.SIGTERM); err != nil {
@@ -25,9 +22,7 @@ func setProcessGroup(_ context.Context, running *exec.Cmd, timer Timer, report f
 			}
 			return err
 		}
-		mu.Lock()
-		defer mu.Unlock()
-		stopEscalation = timer.Schedule(stopGrace, func() {
+		timer.Schedule(stopGrace, func() {
 			if err := syscall.Kill(group, syscall.SIGKILL); err != nil && !errors.Is(err, syscall.ESRCH) {
 				report(fmt.Sprintf("stop the process group %d", -group), err)
 			}
@@ -35,11 +30,4 @@ func setProcessGroup(_ context.Context, running *exec.Cmd, timer Timer, report f
 		return nil
 	}
 	running.WaitDelay = stopGrace
-	return func() {
-		mu.Lock()
-		defer mu.Unlock()
-		if stopEscalation != nil {
-			stopEscalation()
-		}
-	}
 }

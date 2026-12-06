@@ -198,31 +198,19 @@ type heldTimer struct {
 	mu        sync.Mutex
 	scheduled func()
 	delay     time.Duration
-	stops     int
 }
 
 func (h *heldTimer) Schedule(d time.Duration, fn func()) func() bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.scheduled, h.delay = fn, d
-	return func() bool {
-		h.mu.Lock()
-		defer h.mu.Unlock()
-		h.stops++
-		return true
-	}
+	return func() bool { return true }
 }
 
 func (h *heldTimer) getKill() func() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return h.scheduled
-}
-
-func (h *heldTimer) getStops() int {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	return h.stops
 }
 
 // A tool that ignores the polite stop is ended, with its children, when the grace has passed.
@@ -263,29 +251,4 @@ func TestAToolThatIgnoresTheStopIsKilledWhenTheGraceHasPassed(t *testing.T) {
 		t.Fatal("the run did not return after the kill")
 	}
 	waitFor(t, "the child ending", func() bool { return !isAlive(child) })
-}
-
-// A canceled run that ends within the grace stops its scheduled kill.
-func TestACanceledRunStopsItsScheduledKillWhenItEnds(t *testing.T) {
-	folder := t.TempDir()
-	timer := &heldTimer{}
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	returned := make(chan struct{})
-	go func() {
-		defer close(returned)
-		if _, _, err := NewRunner(timer).Run(ctx, spawningScript(t), nil, nil, folder); err == nil {
-			t.Error("a canceled run reported no error")
-		}
-	}()
-	waitFor(t, "the tool starting its child", func() bool {
-		_, ok := readPID(filepath.Join(folder, "child"))
-		return ok
-	})
-	cancel()
-	<-returned
-	if timer.getKill() == nil || timer.getStops() != 1 {
-		t.Errorf("the kill was scheduled %v and taken back %d times, want scheduled and taken back once",
-			timer.getKill() != nil, timer.getStops())
-	}
 }

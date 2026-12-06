@@ -68,8 +68,7 @@ func (r Runner) Run(
 	if env == nil {
 		running.Env = hostcall.GetChildEnvironment()
 	}
-	release := setProcessGroup(ctx, running, r.timer, r.ReportError)
-	defer release()
+	setProcessGroup(ctx, running, r.timer, r.ReportError)
 	var out, response bytes.Buffer
 	running.Stdout, running.Stderr = &out, &response
 	if into != nil {
