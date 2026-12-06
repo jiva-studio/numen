@@ -1,7 +1,8 @@
 /**
  * The page of the shell settings in a real browser: the gap from the heading to the first card is
  * the gap between cards, on the page that opens with a card of connections as on one that opens with
- * the card of plain settings. Every value here is invented.
+ * the card of plain settings, and the heading starts on the left edge of the cards. Every value here
+ * is invented.
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { createApp, h, ref } from 'vue'
@@ -94,5 +95,17 @@ describe('the gap under the heading of a shell settings page', () => {
     const searchFirst = search.querySelector('.island-card, .settings-card')!
 
     expect(getTop(first) - getBottom(heading)).toBe(getTop(searchFirst) - getBottom(searchHeading))
+  })
+})
+
+describe('the left edge of the heading of a shell settings page', () => {
+  it('is the left edge of the cards, with the first crumb pill on it', () => {
+    const root = draw('search', [RERANKING, WINDOW])
+    const heading = root.querySelector('.settings-header')!
+    const crumb = root.querySelector('.settings-header__crumb')!
+    const card = root.querySelector('.island-card, .settings-card')!
+
+    expect(heading.getBoundingClientRect().left).toBe(card.getBoundingClientRect().left)
+    expect(crumb.getBoundingClientRect().left).toBe(card.getBoundingClientRect().left)
   })
 })

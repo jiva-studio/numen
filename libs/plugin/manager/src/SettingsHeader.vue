@@ -63,7 +63,7 @@ function onOpen(level: number): void {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: var(--numen-inset-wide) var(--settings-card-pad) 0;
+  padding: var(--numen-inset-wide) 0 0;
 }
 
 .settings-header__path {
@@ -96,10 +96,6 @@ function onOpen(level: number): void {
   transition: background-color var(--numen-motion-hover) ease;
 }
 
-.settings-header__crumb:first-child {
-  margin-inline-start: calc(-1 * var(--crumb-pad));
-}
-
 .settings-header__crumb:hover {
   background-color: var(--settings-hover-bg);
   color: var(--numen-ink);
@@ -118,10 +114,6 @@ function onOpen(level: number): void {
   font: inherit;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.settings-header__title:first-child {
-  margin-inline-start: calc(-1 * var(--crumb-pad));
 }
 
 .settings-header__actions {
