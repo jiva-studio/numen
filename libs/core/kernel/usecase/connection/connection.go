@@ -25,7 +25,6 @@ var (
 	ErrNameTaken = errors.New("the connection name is taken")
 )
 
-
 // operation is what every use case of this package is built from.
 type operation struct {
 	repository connectionport.Repository

@@ -114,7 +114,7 @@ type PluginPreferences struct {
 	SetStorage    func(cacheRoot, dataRoot string)
 	SetRunMode    func(mode string)
 	Detection     connectionport.DetectedConnections
-	SettingsHost settingsusecase.HostKey
+	SettingsHost  settingsusecase.HostKey
 }
 
 // pluginProviders connects plugin providers to search and model clients.
