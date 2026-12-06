@@ -141,12 +141,14 @@ jobs:
           retention-days: 14
 
   # The coverage of each plugin module is merged into
-  # plugins/quality/coverage.json of the downloads zone, which the plugin
-  # registry reads.
+  # plugins/catalog/<plugin-id>/quality.json of the downloads zone.
   quality:
     name: Plugin quality
     needs: coverage
     environment: production
+    concurrency:
+      group: plugin-quality-publish
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -158,6 +160,15 @@ jobs:
         with:
           name: plugin-quality-coverage
           path: .coverage-quality
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+
+      # The publish reads the plugin ids from the manifests.
+      - uses: ./.github/actions/install-lock-packages
+        with:
+          packages: "@bufbuild/protobuf"
 
       - name: Publish the plugin coverage
         env:

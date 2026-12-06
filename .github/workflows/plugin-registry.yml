@@ -4,7 +4,8 @@ name: Plugin registry
 # night it is collected from the plugins of the repository, the external sources of
 # tools/plugin-registry/registry.json and the quality files of the mutation and coverage workflows. When its
 # content differs from the published one, it is uploaded to plugins/registry/ of the downloads
-# zone and the site is rebuilt; otherwise nothing is written.
+# zone, the quality.json of each external plugin fetched this run to
+# plugins/catalog/<plugin-id>/quality.json, and the site is rebuilt; otherwise nothing is written.
 on:
   schedule:
     - cron: '30 7 * * *'
@@ -55,7 +56,7 @@ jobs:
         with:
           packages: "@bufbuild/protobuf @lucide/vue typescript"
 
-      - name: Read the published registry and the quality files
+      - name: Read the published registry
         env:
           BUNNY_STORAGE_ENDPOINT: ${{ vars.BUNNY_STORAGE_ENDPOINT }}
           BUNNY_STORAGE_ZONE: ${{ vars.BUNNY_STORAGE_ZONE }}
@@ -63,18 +64,18 @@ jobs:
         run: |
           set -euo pipefail
           node tools/plugin-registry/storage.mjs get plugins/registry/latest.json "$RUNNER_TEMP/previous.json"
-          node tools/plugin-registry/storage.mjs get plugins/quality/mutation.json "$RUNNER_TEMP/quality/mutation.json"
-          node tools/plugin-registry/storage.mjs get plugins/quality/coverage.json "$RUNNER_TEMP/quality/coverage.json"
 
       - id: collect
         name: Collect the registry
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          BUNNY_SERVED_FROM: ${{ vars.BUNNY_SERVED_FROM }}
         run: >-
           node tools/plugin-registry/collect.mjs
           --out "$RUNNER_TEMP/registry"
           --previous "$RUNNER_TEMP/previous.json"
-          --quality "$RUNNER_TEMP/quality"
+          --quality "$BUNNY_SERVED_FROM/plugins"
+          --quality-out "$RUNNER_TEMP/quality"
 
       - name: Publish the registry
         if: steps.collect.outputs.changed == 'true'
@@ -88,6 +89,11 @@ jobs:
           set -euo pipefail
           node tools/plugin-registry/storage.mjs put "$RUNNER_TEMP/registry" plugins/registry
           node tools/plugin-registry/storage.mjs purge plugins/registry/latest.json
+          if [ -d "$RUNNER_TEMP/quality" ]; then
+            node tools/plugin-registry/storage.mjs put "$RUNNER_TEMP/quality" plugins
+            (cd "$RUNNER_TEMP/quality" && find catalog -type f -printf 'plugins/%p\n') |
+              xargs -r node tools/plugin-registry/storage.mjs purge
+          fi
 
       # A run started with the workflow token still starts a workflow_dispatch run.
       - name: Rebuild the site

@@ -180,12 +180,12 @@ const listTestRows = (plugin: CatalogPlugin): PluginRow[] => {
       [[createPlainText(String(quality.tests[one.kind]))]],
     ),
   )
-  const measured = quality.entries.flatMap((entry) => {
-    const kind = getQualityKind(entry)
+  const measured = quality.targets.flatMap((target) => {
+    const kind = getQualityKind(target)
     const suffix = kind === '' ? [] : [createPlainText(kind)]
     return [
-      { key: 'plugin_mutation', name: 'Mutation score', value: entry.mutationScore },
-      { key: 'plugin_coverage', name: 'Coverage', value: entry.coverage },
+      { key: 'plugin_mutation', name: 'Mutation score', value: target.mutationScore },
+      { key: 'plugin_coverage', name: 'Coverage', value: target.coverage },
     ]
       .filter((one) => one.value !== null)
       .map((one) =>

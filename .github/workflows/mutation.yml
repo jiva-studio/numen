@@ -274,13 +274,16 @@ jobs:
         run: node tools/ci-mutation/badge.mjs
 
   # The score of each plugin target whose shards all reported is merged into
-  # plugins/quality/mutation.json of the downloads zone, which the plugin
-  # registry reads; a target that did not finish keeps its stored score.
+  # plugins/catalog/<plugin-id>/quality.json of the downloads zone; a target
+  # that did not finish keeps its stored score.
   quality:
     name: Plugin quality
     needs: [shards, mutate]
     if: always() && needs.shards.result == 'success'
     environment: production
+    concurrency:
+      group: plugin-quality-publish
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -296,6 +299,15 @@ jobs:
 
       - name: Write the plugin mutation scores
         run: node tools/ci-mutation/quality.mjs --out .mutation/quality/mutation.json
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+
+      # The publish reads the plugin ids from the manifests.
+      - uses: ./.github/actions/install-lock-packages
+        with:
+          packages: "@bufbuild/protobuf"
 
       - name: Publish the plugin mutation scores
         env:

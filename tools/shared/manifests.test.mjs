@@ -12,6 +12,7 @@ import {
   listPluginNames,
   parseManifest,
   readManifestVersion,
+  readPluginIdsByFolder,
   readPluginManifests,
 } from './manifests.mjs'
 
@@ -173,6 +174,29 @@ test('the plugins of a folder are the directories that hold a manifest', () =>
         ],
       )
     },
+  ))
+
+test('the plugin ids of a folder are mapped by folder name', () =>
+  withPlugins(
+    (root) => {
+      writePlugin(root, 'todos', JSON.stringify({ ...valid, id: 'md.numen.todos' }))
+      writePlugin(root, 'notes', JSON.stringify({ ...valid, id: 'md.numen.notes' }))
+      writePlugin(root, 'empty', null)
+    },
+    (root) =>
+      assert.deepEqual(
+        [...readPluginIdsByFolder(root)],
+        [
+          ['notes', 'md.numen.notes'],
+          ['todos', 'md.numen.todos'],
+        ],
+      ),
+  ))
+
+test('the plugin ids of a folder are not read from a manifest the schema refuses', () =>
+  withPlugins(
+    (root) => writePlugin(root, 'todos', JSON.stringify({ id: 'md.numen.todos' })),
+    (root) => assert.throws(() => readPluginIdsByFolder(root), ManifestError),
   ))
 
 test('a folder with an invalid manifest is refused as a whole', () =>

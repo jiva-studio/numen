@@ -15,9 +15,12 @@
  * registry is the one already published.
  *
  *   node collect.mjs --out <dir> [--previous <latest.json>] [--quality <dir or https URL>]
- *                    [--sources <file>] [--offline]
+ *                    [--quality-out <dir>] [--sources <file>] [--offline]
  *
- * `--quality` holds `mutation.json` and `coverage.json` (`tools/shared/plugin-quality.mjs`).
+ * `--quality` holds `catalog/<plugin-id>/quality.json` for each plugin, as `plugins/` of the downloads
+ * zone does (`tools/shared/plugin-quality.mjs`). `--quality-out` gets
+ * `catalog/<plugin-id>/quality.json` of each external plugin fetched this run, and is published at
+ * `plugins/`.
  * `--offline` asks nothing over the network: download sizes are unknown, external plugins keep
  * their previous entries, contributors have no GitHub accounts, Go licenses come from the module
  * cache only and the vulnerability scan is skipped. Online, the accounts are asked
@@ -37,7 +40,7 @@ import {
   readRepositoryLicense,
   verifyInternalRelease,
 } from './internal.mjs'
-import { readQualityFiles } from './quality.mjs'
+import { createQualityReader } from './quality.mjs'
 import { createSourceReaders } from './source.mjs'
 import {
   assertFeaturedKnown,
@@ -103,7 +106,9 @@ const collectExternals = async (sources, context, isOffline) => {
  * @param {string} options.root - the repository root
  * @param {string} options.outDir - where external screenshots are written
  * @param {object | null} options.previous - the previous registry
- * @param {string | null} options.quality - the quality folder or URL
+ * @param {string | null} options.quality - the folder or URL holding `catalog/<plugin-id>/quality.json`
+ * @param {string | null} [options.qualityOut] - where the quality files of external plugins are
+ *   written
  * @param {string} options.sources - the external sources file
  * @param {boolean} options.isOffline
  * @param {typeof fetch} [options.fetcher]
@@ -118,6 +123,7 @@ export const collectRegistry = async ({
   outDir,
   previous,
   quality,
+  qualityOut = null,
   sources,
   isOffline,
   fetcher = fetch,
@@ -144,6 +150,7 @@ export const collectRegistry = async ({
   const context = {
     root,
     outDir,
+    qualityOutDir: qualityOut,
     previousById,
     trustedSigners: attestationPolicy.trustedSigners,
     predicateTypes: attestationPolicy.predicateTypes,
@@ -152,7 +159,7 @@ export const collectRegistry = async ({
     license: readRepositoryLicense(root),
     knownSizes: listKnownSizes(previous),
     getSize: isOffline ? async () => null : (url) => fetchSize(url, fetcher),
-    quality: await readQualityFiles(quality, fetcher),
+    readQuality: createQualityReader(quality, fetcher),
     github,
     getCommitAccounts: isOffline || !token ? NO_ACCOUNTS : createAccountReader(github),
     readers,
@@ -180,13 +187,16 @@ const main = async () => {
   const args = process.argv.slice(2)
   const outDir = readOption(args, '--out', null)
   if (!outDir)
-    throw new Error('usage: collect.mjs --out <dir> [--previous <file>] [--quality <dir|url>]')
+    throw new Error(
+      'usage: collect.mjs --out <dir> [--previous <file>] [--quality <dir|url>] [--quality-out <dir>]',
+    )
   const previous = readPrevious(readOption(args, '--previous', null))
   const registry = await collectRegistry({
     root: ROOT,
     outDir,
     previous,
     quality: readOption(args, '--quality', null),
+    qualityOut: readOption(args, '--quality-out', null),
     sources: readOption(args, '--sources', join(ROOT, 'tools', 'plugin-registry', 'registry.json')),
     isOffline: args.includes('--offline'),
   })
