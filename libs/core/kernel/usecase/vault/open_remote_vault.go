@@ -10,6 +10,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/port/machineport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
+	"github.com/jiva-studio/numen/libs/shared/pathscope"
 )
 
 // NewVaultPaths is the path work of the machine for the folder of a new vault.
@@ -122,7 +123,7 @@ func (u *OpenRemoteVault) checkPath(path string) (vaultdomain.FolderState, error
 }
 
 func (u *OpenRemoteVault) checkPlace(path string) error {
-	if path == "." || !domain.IsAbsPath(path) {
+	if path == "." || !pathscope.IsAbsolute(path) {
 		return newInvalidPath("%q is not an absolute path", path)
 	}
 	if u.paths.GetParentPath(path) == path {

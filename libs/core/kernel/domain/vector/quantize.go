@@ -2,7 +2,6 @@ package vector
 
 import (
 	"math"
-	"unsafe"
 )
 
 // QuantizeBits keeps one bit per dimension: the sign, which is the coarse pass's whole
@@ -64,7 +63,11 @@ func ReadDimensions(stored []byte) []int8 {
 	if len(stored) == 0 {
 		return nil
 	}
-	return unsafe.Slice((*int8)(unsafe.Pointer(unsafe.SliceData(stored))), len(stored))
+	dimensions := make([]int8, len(stored))
+	for i, one := range stored {
+		dimensions[i] = int8(one)
+	}
+	return dimensions
 }
 
 // Normalize scales a vector to unit length, in place, and returns it. A vector

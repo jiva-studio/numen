@@ -1,4 +1,4 @@
-package engine_test
+package texttemplate_test
 
 import (
 	"errors"

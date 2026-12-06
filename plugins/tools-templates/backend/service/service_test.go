@@ -21,6 +21,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/tools-templates/backend/api"
 	"github.com/jiva-studio/numen/plugins/tools-templates/backend/domain/mask"
+	"github.com/jiva-studio/numen/plugins/tools-templates/backend/internal/adapter/texttemplate"
 	"github.com/jiva-studio/numen/plugins/tools-templates/backend/usecase/newnote"
 )
 
@@ -328,7 +329,7 @@ func (unindexed) Scan(context.Context, []string) error { return errors.New("inde
 func TestAnswerWithTheNoteWhenItCannotBeIndexed(t *testing.T) {
 	vault := hosttest.New("notes")
 	vault.WriteFile("Templates/Meeting.md", meeting)
-	useCase := newnote.NewCreateFromTemplate(unindexed{vault}, new(clocktest.Fake), ulid.NewGenerator(rand.Reader), rand.Reader, func() mask.Set { return mask.Parse("") })
+	useCase := newnote.NewCreateFromTemplate(unindexed{vault}, new(clocktest.Fake), ulid.NewGenerator(rand.Reader), rand.Reader, func() mask.Set { return mask.Parse("") }, texttemplate.New(nil))
 
 	got, err := makeCreateNoteHandler(useCase)(t.Context(), api.CreateNoteRequest{Template: "Templates/Meeting.md", Folder: "work", Name: "Meeting", Values: nil, Etag: newnote.ComputeEtag(meeting)})
 

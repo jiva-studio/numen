@@ -67,12 +67,12 @@ type target struct {
 	remote   []byte
 	record   transfer.FileRecord
 	entry    host.AbsentFile
-	progress *transfer.FetchCount
+	progress ports.FetchCount
 }
 
 // Execute downloads the file at path of the vault and fills it, counting what came in progress. A file that is no longer
 // absent and is present in the vault is not downloaded again.
-func (u *Fill) Execute(ctx context.Context, progress *transfer.FetchCount, id domain.VaultID, path string) error {
+func (u *Fill) Execute(ctx context.Context, progress ports.FetchCount, id domain.VaultID, path string) error {
 	t, keys, err := u.open(ctx, id, path)
 	if errors.Is(err, errHeld) {
 		return nil

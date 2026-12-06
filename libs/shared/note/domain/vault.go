@@ -3,7 +3,6 @@ package domain
 import (
 	"errors"
 	"fmt"
-	"path/filepath"
 
 	"github.com/jiva-studio/numen/libs/shared/pathscope"
 )
@@ -106,14 +105,4 @@ func (vs Vaults) FreeName(name string, self VaultID) string {
 			return numbered
 		}
 	}
-}
-
-// IsAbsPath reports whether path is an absolute filesystem path.
-func IsAbsPath(path string) bool {
-	return filepath.IsAbs(path)
-}
-
-// GetBasePath returns the last element of path.
-func GetBasePath(path string) string {
-	return filepath.Base(path)
 }

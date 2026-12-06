@@ -2,7 +2,8 @@ package model
 
 import (
 	"fmt"
-	"path/filepath"
+	"path"
+	"strings"
 )
 
 // Pooling strategies supported by sentence encoders.
@@ -72,7 +73,7 @@ func CheckIdentity(identity ModelInfo, repository string) error {
 func (m LocalModel) GetAddress() string {
 	pos := m.Name
 	if m.Dir != "" {
-		pos = filepath.ToSlash(filepath.Clean(m.Dir))
+		pos = path.Clean(strings.ReplaceAll(m.Dir, `\`, "/"))
 	}
 	file := m.File
 	if file == "" {
