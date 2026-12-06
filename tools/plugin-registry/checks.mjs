@@ -21,8 +21,7 @@ export const checkLicense = (spdx) =>
 /** The README is there and has an introduction before `<!-- more -->`. */
 export const checkReadme = (readme) => {
   if (readme === null) return createCheck('readme', 'fail', 'No README.md.')
-  if (!readme.hasIntro)
-    return createCheck('readme', 'warn', 'The README has no <!-- more --> line.')
+  if (!readme.hasIntro) return createCheck('readme', 'warn', 'The README has no <!-- more --> line.')
   return createCheck('readme', 'pass', 'README.md with an introduction.')
 }
 
@@ -42,14 +41,11 @@ export const checkScreenshots = (screenshots) => {
 
 /** A warning when the current version added permissions; null when it added none. */
 export const checkAddedPermissions = (added) =>
-  added.length > 0
-    ? createCheck('permissions', 'warn', `This version adds: ${added.join(', ')}.`)
-    : null
+  added.length > 0 ? createCheck('permissions', 'warn', `This version adds: ${added.join(', ')}.`) : null
 
 /** Every release artifact has a SHA-256 digest. */
 export const checkArtifacts = (artifacts) => {
-  if (artifacts.length === 0)
-    return createCheck('artifacts', 'fail', 'The release has no artifacts.')
+  if (artifacts.length === 0) return createCheck('artifacts', 'fail', 'The release has no artifacts.')
   const missing = artifacts.filter((one) => !one.sha256)
   if (missing.length > 0) {
     return createCheck(
@@ -124,9 +120,7 @@ const describeCalls = (calls, language, title) => {
  */
 export const checkNetwork = (use) => {
   const lines = [
-    use.isNetworked
-      ? 'Yes, read from the code and the manifest.'
-      : 'None found in the code or the manifest.',
+    use.isNetworked ? 'Yes, read from the code and the manifest.' : 'None found in the code or the manifest.',
     ...describeCalls(use.calls, 'go', 'Go'),
     ...describeCalls(use.calls, 'typescript', 'Frontend'),
     ...(use.hosts.length > 0 ? [`Hosts in the code: ${use.hosts.join(', ')}.`] : []),
@@ -140,8 +134,7 @@ export const checkNetwork = (use) => {
 /** No known vulnerability in the dependencies; skipped when the scan was not done. */
 export const checkVulnerabilities = ({ vulnerabilities, reason }) => {
   if (vulnerabilities === null) return createCheck('vulnerabilities', 'skipped', reason)
-  if (vulnerabilities.length === 0)
-    return createCheck('vulnerabilities', 'pass', 'No known vulnerabilities.')
+  if (vulnerabilities.length === 0) return createCheck('vulnerabilities', 'pass', 'No known vulnerabilities.')
   const ids = [...new Set(vulnerabilities.map((one) => one.id))]
   return createCheck('vulnerabilities', 'fail', `${ids.length} known: ${listNames(ids)}.`)
 }

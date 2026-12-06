@@ -27,6 +27,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { listPluginNames } from '../shared/manifests.mjs'
+import { countFindings } from '../plugin-audit/history.mjs'
 import { checkAudit, createCheck } from './checks.mjs'
 import { fetchSize, listKnownSizes } from './downloads.mjs'
 import { collectExternal, createGitHub } from './external.mjs'
@@ -65,8 +66,30 @@ const readAudits = (file) => {
   return parsed?.plugins && typeof parsed.plugins === 'object' ? parsed.plugins : {}
 }
 
+/**
+ * The audit of a plugin at `version`: the fields of the newest record of that version and
+ * every record as history; null when no record has that version.
+ */
+const findVersionAudit = (summary, version) => {
+  const records = summary?.records ?? []
+  const record = records.find((one) => one.version === version)
+  if (!record) return null
+  return {
+    version: record.version,
+    commit: record.commit,
+    auditedAt: record.auditedAt,
+    status: record.status,
+    mode: record.mode,
+    promptVersion: record.promptVersion,
+    model: record.model ?? null,
+    summary: record.summary,
+    findingCounts: countFindings(record.findings),
+    records,
+  }
+}
+
 const attachAuditAndRevocation = (plugin, auditsById, revoked) => {
-  const audit = auditsById[plugin.id] ?? null
+  const audit = findVersionAudit(auditsById[plugin.id], plugin.version)
   const isRevoked = isPluginRevoked(revoked, plugin.id, plugin.version)
   const checks = [
     ...(plugin.checks ?? []).filter((one) => one.id !== 'audit'),
@@ -150,7 +173,7 @@ export const collectRegistry = async ({
   generatedAt = new Date().toISOString(),
 }) => {
   const previousById = new Map((previous?.plugins ?? []).map((one) => [one.id, one]))
-  const auditsById = audits && typeof audits === 'object' ? (audits.plugins ?? audits) : {}
+  const auditsById = audits ?? {}
   const attestationPolicy = readAttestationPolicy(sources)
   const revoked = readRevokedEntries(sources)
   const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN
@@ -208,9 +231,7 @@ const main = async () => {
   const args = process.argv.slice(2)
   const outDir = readOption(args, '--out', null)
   if (!outDir)
-    throw new Error(
-      'usage: collect.mjs --out <dir> [--previous <file>] [--quality <dir|url>] [--audits <file>]',
-    )
+    throw new Error('usage: collect.mjs --out <dir> [--previous <file>] [--quality <dir|url>] [--audits <file>]')
   const previous = readPrevious(readOption(args, '--previous', null))
   const audits = readAudits(readOption(args, '--audits', null))
   const registry = await collectRegistry({

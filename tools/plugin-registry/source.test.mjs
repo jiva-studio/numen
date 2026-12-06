@@ -688,15 +688,20 @@ test('attaches audit summary and enforces revoked kill-switch in checkAudit', as
       quality: null,
       sources: sourcesPath,
       audits: {
-        plugins: {
-          'org.example.pdf': {
-            version: '1.0.0',
-            commit: 'abc123',
-            auditedAt: '2026-12-06T00:00:00Z',
-            status: 'pass',
-            mode: 'full',
-            summary: 'No issues.',
-          },
+        'org.example.pdf': {
+          version: '1.0.0',
+          status: 'pass',
+          records: [
+            {
+              version: '1.0.0',
+              commit: 'abc123',
+              auditedAt: '2026-12-06T00:00:00Z',
+              status: 'pass',
+              mode: 'full',
+              summary: 'No issues.',
+              findings: [],
+            },
+          ],
         },
       },
       isOffline: true,
@@ -714,6 +719,56 @@ test('attaches audit summary and enforces revoked kill-switch in checkAudit', as
         detail: 'This plugin version has been revoked.',
       },
     )
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('attaches only an audit of the version the registry lists', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'plugin-registry-audit-'))
+  const record = (version, commit, status) => ({
+    version,
+    commit,
+    auditedAt: '2026-12-06T00:00:00Z',
+    status,
+    mode: 'full',
+    promptVersion: 'v1',
+    model: null,
+    summary: `${status} at ${version}`,
+    findings: status === 'warn' ? [{ severity: 'warning', message: 'w' }] : [],
+  })
+  const collect = (records) =>
+    collectRegistry({
+      root,
+      outDir: join(root, 'out'),
+      previous: null,
+      quality: null,
+      sources: join(root, 'tools', 'plugin-registry', 'registry.json'),
+      audits: { 'org.example.pdf': { version: records[0].version, status: 'pass', records } },
+      isOffline: true,
+      readers: createReaders({ isOffline: true, scanned: [] }),
+      generatedAt: '2026-12-06T00:00:00.000Z',
+    })
+  try {
+    writeRepository(root)
+    const other = await collect([record('0.9.0', 'a', 'pass')])
+    assert.equal(other.plugins[0].audit, null)
+    assert.deepEqual(
+      other.plugins[0].checks.find((one) => one.id === 'audit'),
+      { id: 'audit', status: 'skipped', detail: 'Not audited yet.' },
+    )
+
+    const records = [
+      record('2.0.0', 'c', 'pass'),
+      record('1.0.0', 'b', 'warn'),
+      record('1.0.0', 'a', 'pass'),
+    ]
+    const [plugin] = (await collect(records)).plugins
+    assert.equal(plugin.audit.version, '1.0.0')
+    assert.equal(plugin.audit.commit, 'b')
+    assert.equal(plugin.audit.status, 'warn')
+    assert.deepEqual(plugin.audit.findingCounts, { critical: 0, warning: 1, info: 0 })
+    assert.equal(plugin.audit.records.length, 3)
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
