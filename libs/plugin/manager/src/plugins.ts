@@ -13,7 +13,20 @@ export interface PluginProvenance {
   readonly runUrl?: string | null
 }
 
-/** One plugin a catalog describes, as the manager lists it. */
+/** The result of the security audit of a plugin version. */
+export type PluginAuditStatus = 'pass' | 'warn' | 'fail'
+
+/** A plugin version the public registry revokes; the version `*` revokes every version. */
+export interface PluginRevocation {
+  readonly id: string
+  readonly version: string
+  readonly reason: string
+}
+
+/**
+ * One plugin a catalog describes, as the manager lists it. `auditStatus` and `provenance` are those
+ * of `version`.
+ */
 export interface PluginListing {
   readonly id: string
   readonly name: string
@@ -25,11 +38,14 @@ export interface PluginListing {
   readonly isAvailable: boolean
   readonly isOfficial?: boolean
   readonly provenance?: PluginProvenance | null
+  readonly auditStatus?: PluginAuditStatus | null
 }
 
 /**
  * One plugin as the manager lists it: what the host reports of a plugin it knows, and what the
  * catalog declares of it. A plugin the catalog offers and the host does not know has no `info`.
+ * The audit, the provenance and the revocation are those of `version`: the installed version where
+ * the plugin is installed.
  */
 export interface ManagedPlugin {
   readonly id: string
@@ -42,10 +58,15 @@ export interface ManagedPlugin {
   readonly info: PluginInfo | undefined
   readonly isOfficial?: boolean
   readonly provenance?: PluginProvenance | null
+  readonly auditStatus?: PluginAuditStatus | null
+  readonly revocationReason?: string | null
 }
 
 /** Whether the host has the plugin on disk. */
 export const isInstalled = (plugin: ManagedPlugin): boolean => plugin.info !== undefined
+
+/** Whether the public registry revokes the version of the plugin. */
+export const isRevoked = (plugin: ManagedPlugin): boolean => Boolean(plugin.revocationReason)
 
 /** Whether the plugin is an official Jiva Studio plugin. */
 export const isOfficialPlugin = (plugin: {
@@ -53,20 +74,34 @@ export const isOfficialPlugin = (plugin: {
   readonly isOfficial?: boolean | undefined
 }): boolean => plugin.isOfficial ?? plugin.id.startsWith(OFFICIAL_PLUGIN_PREFIX)
 
+const ANY_VERSION = '*'
+
+function findRevocationReason(
+  revocations: readonly PluginRevocation[],
+  id: string,
+  version: string,
+): string | null {
+  const own = revocations.filter((one) => one.id === id)
+  const found =
+    own.find((one) => one.version === version) ?? own.find((one) => one.version === ANY_VERSION)
+  return found?.reason ?? null
+}
+
 const EMPTY_LISTING = {
   category: '',
   feature: '',
   tabKinds: [] as readonly string[],
   isOfficial: undefined as boolean | undefined,
-  provenance: null as PluginProvenance | null,
 }
 
 const createInstalledPlugin = (
   info: PluginInfo,
   listing: PluginListing | undefined,
+  revocations: readonly PluginRevocation[],
 ): ManagedPlugin => {
   const from = listing ?? EMPTY_LISTING
-  const matchesVersion = listing !== undefined && listing.version === info.version
+  const sameVersion =
+    listing !== undefined && listing.version === info.version ? listing : undefined
   return {
     id: info.id,
     name: info.name,
@@ -76,12 +111,17 @@ const createInstalledPlugin = (
     feature: from.feature,
     tabKinds: from.tabKinds,
     isOfficial: isOfficialPlugin({ id: info.id, isOfficial: from.isOfficial }),
-    provenance: matchesVersion ? (from.provenance ?? null) : null,
+    provenance: sameVersion?.provenance ?? null,
+    auditStatus: sameVersion?.auditStatus ?? null,
+    revocationReason: findRevocationReason(revocations, info.id, info.version),
     info,
   }
 }
 
-const createAvailablePlugin = (listing: PluginListing): ManagedPlugin => ({
+const createAvailablePlugin = (
+  listing: PluginListing,
+  revocations: readonly PluginRevocation[],
+): ManagedPlugin => ({
   id: listing.id,
   name: listing.name,
   version: listing.version,
@@ -91,22 +131,26 @@ const createAvailablePlugin = (listing: PluginListing): ManagedPlugin => ({
   tabKinds: listing.tabKinds,
   isOfficial: isOfficialPlugin(listing),
   provenance: listing.provenance ?? null,
+  auditStatus: listing.auditStatus ?? null,
+  revocationReason: findRevocationReason(revocations, listing.id, listing.version),
   info: undefined,
 })
 
 /**
  * The plugins the host knows, each with its catalog listing, followed by the listings that are
- * offered and not installed.
+ * offered and not installed. Each is checked against the revoked versions at the version it has:
+ * the installed one where the host knows the plugin, whatever version the catalog offers.
  */
 export function createManagedPlugins(
   plugins: readonly PluginInfo[],
   listings: readonly PluginListing[],
+  revocations: readonly PluginRevocation[],
 ): readonly ManagedPlugin[] {
   const byId = new Map(listings.map((one) => [one.id, one]))
   const installedIds = new Set(plugins.map((one) => one.id))
   const uninstalled = listings.filter((one) => one.isAvailable && !installedIds.has(one.id))
   return [
-    ...plugins.map((one) => createInstalledPlugin(one, byId.get(one.id))),
-    ...uninstalled.map(createAvailablePlugin),
+    ...plugins.map((one) => createInstalledPlugin(one, byId.get(one.id), revocations)),
+    ...uninstalled.map((one) => createAvailablePlugin(one, revocations)),
   ]
 }

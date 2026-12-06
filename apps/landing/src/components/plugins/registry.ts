@@ -115,6 +115,40 @@ type PluginProvenance = {
   ownerId: string | null
 }
 
+type PluginAuditFinding = {
+  severity: 'critical' | 'warning' | 'info'
+  layer: 'static' | 'llm'
+  rule: string
+  file: string
+  line: number | null
+  message: string
+}
+
+type PluginAuditRecord = {
+  version: string
+  commit: string
+  auditedAt: string
+  status: 'pass' | 'warn' | 'fail'
+  mode: 'full' | 'diff'
+  promptVersion: string
+  model: string | null
+  summary: string
+  findings: PluginAuditFinding[]
+}
+
+type PluginAuditSummary = {
+  version: string
+  commit: string
+  auditedAt: string
+  status: 'pass' | 'warn' | 'fail'
+  mode: 'full' | 'diff'
+  promptVersion?: string
+  model?: string | null
+  summary: string
+  findingCounts?: { critical: number; warning: number; info: number }
+  records?: PluginAuditRecord[]
+}
+
 type PluginSource = {
   kind: 'internal' | 'external'
   repo: string
@@ -165,6 +199,8 @@ export type RegistryPlugin = {
   downloads: PluginDownload[]
   artifacts: PluginArtifact[]
   provenance?: PluginProvenance | null
+  audit?: PluginAuditSummary | null
+  isRevoked?: boolean
   checks: PluginCheck[]
   dependencies?: PluginDependencies
   vulnerabilities?: PluginVulnerability[]
@@ -177,7 +213,15 @@ type Registry = {
   generatedAt: string
   contentHash: string
   featured: string[]
+  revoked: PluginRevocation[]
   plugins: RegistryPlugin[]
+}
+
+/** A revoked version of a plugin; the version `*` revokes every version. */
+type PluginRevocation = {
+  id: string
+  version: string
+  reason: string
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> =>

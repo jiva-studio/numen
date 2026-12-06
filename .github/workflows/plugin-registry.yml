@@ -64,6 +64,7 @@ jobs:
         run: |
           set -euo pipefail
           node tools/plugin-registry/storage.mjs get plugins/registry/latest.json "$RUNNER_TEMP/previous.json"
+          node tools/plugin-registry/storage.mjs get plugins/registry/audits.json "$RUNNER_TEMP/audits.json"
 
       - id: collect
         name: Collect the registry
@@ -76,6 +77,7 @@ jobs:
           --previous "$RUNNER_TEMP/previous.json"
           --quality "$BUNNY_SERVED_FROM/plugins"
           --quality-out "$RUNNER_TEMP/quality"
+          --audits "$RUNNER_TEMP/audits.json"
 
       - name: Publish the registry
         if: steps.collect.outputs.changed == 'true'

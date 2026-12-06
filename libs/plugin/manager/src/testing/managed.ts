@@ -10,14 +10,18 @@ export function createManagedPlugin(
   listing: MockListingOptions | undefined = undefined,
 ): ManagedPlugin {
   const info = createMockPluginInfo(id, name, overrides)
-  const [plugin] = createManagedPlugins([info], listing ? [createMockListing(id, listing)] : [])
+  const [plugin] = createManagedPlugins([info], listing ? [createMockListing(id, listing)] : [], [])
   if (!plugin) throw new Error('the plugin did not merge')
   return plugin
 }
 
 /** A plugin the catalog offers and the host does not have. */
 export function createAvailablePlugin(id: string, name: string): ManagedPlugin {
-  const [plugin] = createManagedPlugins([], [createMockListing(id, { name, isAvailable: true })])
+  const [plugin] = createManagedPlugins(
+    [],
+    [createMockListing(id, { name, isAvailable: true })],
+    [],
+  )
   if (!plugin) throw new Error('the plugin did not merge')
   return plugin
 }

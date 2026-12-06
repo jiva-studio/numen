@@ -144,8 +144,13 @@ type CatalogEntry struct {
 	// requirement it fails.
 	Incompatibility       CatalogIncompatibility `protobuf:"varint,9,opt,name=incompatibility,proto3,enum=numen.v1.CatalogIncompatibility" json:"incompatibility,omitempty"`
 	IncompatibilityDetail string                 `protobuf:"bytes,10,opt,name=incompatibility_detail,json=incompatibilityDetail,proto3" json:"incompatibility_detail,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// audit_status is the result of the security audit of this version that the public registry
+	// publishes: pass, warn or fail, empty where it publishes none.
+	AuditStatus string `protobuf:"bytes,11,opt,name=audit_status,json=auditStatus,proto3" json:"audit_status,omitempty"`
+	// provenance is the verified build of this version, absent where the registry publishes none.
+	Provenance    *CatalogProvenance `protobuf:"bytes,12,opt,name=provenance,proto3" json:"provenance,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CatalogEntry) Reset() {
@@ -248,6 +253,144 @@ func (x *CatalogEntry) GetIncompatibilityDetail() string {
 	return ""
 }
 
+func (x *CatalogEntry) GetAuditStatus() string {
+	if x != nil {
+		return x.AuditStatus
+	}
+	return ""
+}
+
+func (x *CatalogEntry) GetProvenance() *CatalogProvenance {
+	if x != nil {
+		return x.Provenance
+	}
+	return nil
+}
+
+// CatalogProvenance is the verified build of a plugin version: the commit it was built from and the
+// run that built it. run_url is empty where the registry names no run.
+type CatalogProvenance struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Commit        string                 `protobuf:"bytes,1,opt,name=commit,proto3" json:"commit,omitempty"`
+	CommitUrl     string                 `protobuf:"bytes,2,opt,name=commit_url,json=commitUrl,proto3" json:"commit_url,omitempty"`
+	RunUrl        string                 `protobuf:"bytes,3,opt,name=run_url,json=runUrl,proto3" json:"run_url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CatalogProvenance) Reset() {
+	*x = CatalogProvenance{}
+	mi := &file_numen_v1_catalog_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CatalogProvenance) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CatalogProvenance) ProtoMessage() {}
+
+func (x *CatalogProvenance) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_catalog_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CatalogProvenance.ProtoReflect.Descriptor instead.
+func (*CatalogProvenance) Descriptor() ([]byte, []int) {
+	return file_numen_v1_catalog_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *CatalogProvenance) GetCommit() string {
+	if x != nil {
+		return x.Commit
+	}
+	return ""
+}
+
+func (x *CatalogProvenance) GetCommitUrl() string {
+	if x != nil {
+		return x.CommitUrl
+	}
+	return ""
+}
+
+func (x *CatalogProvenance) GetRunUrl() string {
+	if x != nil {
+		return x.RunUrl
+	}
+	return ""
+}
+
+// CatalogRevocation is a plugin version the public registry revokes. The version "*" revokes every
+// version of the plugin.
+type CatalogRevocation struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Version       string                 `protobuf:"bytes,2,opt,name=version,proto3" json:"version,omitempty"`
+	Reason        string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CatalogRevocation) Reset() {
+	*x = CatalogRevocation{}
+	mi := &file_numen_v1_catalog_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CatalogRevocation) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CatalogRevocation) ProtoMessage() {}
+
+func (x *CatalogRevocation) ProtoReflect() protoreflect.Message {
+	mi := &file_numen_v1_catalog_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CatalogRevocation.ProtoReflect.Descriptor instead.
+func (*CatalogRevocation) Descriptor() ([]byte, []int) {
+	return file_numen_v1_catalog_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *CatalogRevocation) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *CatalogRevocation) GetVersion() string {
+	if x != nil {
+		return x.Version
+	}
+	return ""
+}
+
+func (x *CatalogRevocation) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
 // CatalogSourceError is a source that could not be read in full.
 type CatalogSourceError struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -259,7 +402,7 @@ type CatalogSourceError struct {
 
 func (x *CatalogSourceError) Reset() {
 	*x = CatalogSourceError{}
-	mi := &file_numen_v1_catalog_proto_msgTypes[1]
+	mi := &file_numen_v1_catalog_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -271,7 +414,7 @@ func (x *CatalogSourceError) String() string {
 func (*CatalogSourceError) ProtoMessage() {}
 
 func (x *CatalogSourceError) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_catalog_proto_msgTypes[1]
+	mi := &file_numen_v1_catalog_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -284,7 +427,7 @@ func (x *CatalogSourceError) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CatalogSourceError.ProtoReflect.Descriptor instead.
 func (*CatalogSourceError) Descriptor() ([]byte, []int) {
-	return file_numen_v1_catalog_proto_rawDescGZIP(), []int{1}
+	return file_numen_v1_catalog_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *CatalogSourceError) GetSource() string {
@@ -309,7 +452,7 @@ type ListCatalogRequest struct {
 
 func (x *ListCatalogRequest) Reset() {
 	*x = ListCatalogRequest{}
-	mi := &file_numen_v1_catalog_proto_msgTypes[2]
+	mi := &file_numen_v1_catalog_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -321,7 +464,7 @@ func (x *ListCatalogRequest) String() string {
 func (*ListCatalogRequest) ProtoMessage() {}
 
 func (x *ListCatalogRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_catalog_proto_msgTypes[2]
+	mi := &file_numen_v1_catalog_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -334,21 +477,24 @@ func (x *ListCatalogRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCatalogRequest.ProtoReflect.Descriptor instead.
 func (*ListCatalogRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_catalog_proto_rawDescGZIP(), []int{2}
+	return file_numen_v1_catalog_proto_rawDescGZIP(), []int{4}
 }
 
 type ListCatalogResponse struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Entries []*CatalogEntry        `protobuf:"bytes,1,rep,name=entries,proto3" json:"entries,omitempty"`
 	// source_errors are the sources that failed. The entries of the others are listed.
-	SourceErrors  []*CatalogSourceError `protobuf:"bytes,2,rep,name=source_errors,json=sourceErrors,proto3" json:"source_errors,omitempty"`
+	SourceErrors []*CatalogSourceError `protobuf:"bytes,2,rep,name=source_errors,json=sourceErrors,proto3" json:"source_errors,omitempty"`
+	// revocations are the plugin versions the public registry revokes, against which a client checks
+	// the version it has installed.
+	Revocations   []*CatalogRevocation `protobuf:"bytes,3,rep,name=revocations,proto3" json:"revocations,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListCatalogResponse) Reset() {
 	*x = ListCatalogResponse{}
-	mi := &file_numen_v1_catalog_proto_msgTypes[3]
+	mi := &file_numen_v1_catalog_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -360,7 +506,7 @@ func (x *ListCatalogResponse) String() string {
 func (*ListCatalogResponse) ProtoMessage() {}
 
 func (x *ListCatalogResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_catalog_proto_msgTypes[3]
+	mi := &file_numen_v1_catalog_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -373,7 +519,7 @@ func (x *ListCatalogResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCatalogResponse.ProtoReflect.Descriptor instead.
 func (*ListCatalogResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_catalog_proto_rawDescGZIP(), []int{3}
+	return file_numen_v1_catalog_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ListCatalogResponse) GetEntries() []*CatalogEntry {
@@ -390,6 +536,13 @@ func (x *ListCatalogResponse) GetSourceErrors() []*CatalogSourceError {
 	return nil
 }
 
+func (x *ListCatalogResponse) GetRevocations() []*CatalogRevocation {
+	if x != nil {
+		return x.Revocations
+	}
+	return nil
+}
+
 type GetCatalogEntryRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -399,7 +552,7 @@ type GetCatalogEntryRequest struct {
 
 func (x *GetCatalogEntryRequest) Reset() {
 	*x = GetCatalogEntryRequest{}
-	mi := &file_numen_v1_catalog_proto_msgTypes[4]
+	mi := &file_numen_v1_catalog_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -411,7 +564,7 @@ func (x *GetCatalogEntryRequest) String() string {
 func (*GetCatalogEntryRequest) ProtoMessage() {}
 
 func (x *GetCatalogEntryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_catalog_proto_msgTypes[4]
+	mi := &file_numen_v1_catalog_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -424,7 +577,7 @@ func (x *GetCatalogEntryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCatalogEntryRequest.ProtoReflect.Descriptor instead.
 func (*GetCatalogEntryRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_catalog_proto_rawDescGZIP(), []int{4}
+	return file_numen_v1_catalog_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *GetCatalogEntryRequest) GetId() string {
@@ -445,7 +598,7 @@ type GetCatalogEntryResponse struct {
 
 func (x *GetCatalogEntryResponse) Reset() {
 	*x = GetCatalogEntryResponse{}
-	mi := &file_numen_v1_catalog_proto_msgTypes[5]
+	mi := &file_numen_v1_catalog_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -457,7 +610,7 @@ func (x *GetCatalogEntryResponse) String() string {
 func (*GetCatalogEntryResponse) ProtoMessage() {}
 
 func (x *GetCatalogEntryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_catalog_proto_msgTypes[5]
+	mi := &file_numen_v1_catalog_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -470,7 +623,7 @@ func (x *GetCatalogEntryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCatalogEntryResponse.ProtoReflect.Descriptor instead.
 func (*GetCatalogEntryResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_catalog_proto_rawDescGZIP(), []int{5}
+	return file_numen_v1_catalog_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *GetCatalogEntryResponse) GetError() ErrorCode {
@@ -503,7 +656,7 @@ type GetCatalogReadmeRequest struct {
 
 func (x *GetCatalogReadmeRequest) Reset() {
 	*x = GetCatalogReadmeRequest{}
-	mi := &file_numen_v1_catalog_proto_msgTypes[6]
+	mi := &file_numen_v1_catalog_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -515,7 +668,7 @@ func (x *GetCatalogReadmeRequest) String() string {
 func (*GetCatalogReadmeRequest) ProtoMessage() {}
 
 func (x *GetCatalogReadmeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_catalog_proto_msgTypes[6]
+	mi := &file_numen_v1_catalog_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -528,7 +681,7 @@ func (x *GetCatalogReadmeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCatalogReadmeRequest.ProtoReflect.Descriptor instead.
 func (*GetCatalogReadmeRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_catalog_proto_rawDescGZIP(), []int{6}
+	return file_numen_v1_catalog_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *GetCatalogReadmeRequest) GetId() string {
@@ -548,7 +701,7 @@ type GetCatalogReadmeResponse struct {
 
 func (x *GetCatalogReadmeResponse) Reset() {
 	*x = GetCatalogReadmeResponse{}
-	mi := &file_numen_v1_catalog_proto_msgTypes[7]
+	mi := &file_numen_v1_catalog_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -560,7 +713,7 @@ func (x *GetCatalogReadmeResponse) String() string {
 func (*GetCatalogReadmeResponse) ProtoMessage() {}
 
 func (x *GetCatalogReadmeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_catalog_proto_msgTypes[7]
+	mi := &file_numen_v1_catalog_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -573,7 +726,7 @@ func (x *GetCatalogReadmeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCatalogReadmeResponse.ProtoReflect.Descriptor instead.
 func (*GetCatalogReadmeResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_catalog_proto_rawDescGZIP(), []int{7}
+	return file_numen_v1_catalog_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GetCatalogReadmeResponse) GetText() string {
@@ -592,7 +745,7 @@ type FindCatalogEntryByTabKindRequest struct {
 
 func (x *FindCatalogEntryByTabKindRequest) Reset() {
 	*x = FindCatalogEntryByTabKindRequest{}
-	mi := &file_numen_v1_catalog_proto_msgTypes[8]
+	mi := &file_numen_v1_catalog_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -604,7 +757,7 @@ func (x *FindCatalogEntryByTabKindRequest) String() string {
 func (*FindCatalogEntryByTabKindRequest) ProtoMessage() {}
 
 func (x *FindCatalogEntryByTabKindRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_catalog_proto_msgTypes[8]
+	mi := &file_numen_v1_catalog_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -617,7 +770,7 @@ func (x *FindCatalogEntryByTabKindRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FindCatalogEntryByTabKindRequest.ProtoReflect.Descriptor instead.
 func (*FindCatalogEntryByTabKindRequest) Descriptor() ([]byte, []int) {
-	return file_numen_v1_catalog_proto_rawDescGZIP(), []int{8}
+	return file_numen_v1_catalog_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *FindCatalogEntryByTabKindRequest) GetKind() string {
@@ -638,7 +791,7 @@ type FindCatalogEntryByTabKindResponse struct {
 
 func (x *FindCatalogEntryByTabKindResponse) Reset() {
 	*x = FindCatalogEntryByTabKindResponse{}
-	mi := &file_numen_v1_catalog_proto_msgTypes[9]
+	mi := &file_numen_v1_catalog_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -650,7 +803,7 @@ func (x *FindCatalogEntryByTabKindResponse) String() string {
 func (*FindCatalogEntryByTabKindResponse) ProtoMessage() {}
 
 func (x *FindCatalogEntryByTabKindResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_numen_v1_catalog_proto_msgTypes[9]
+	mi := &file_numen_v1_catalog_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -663,7 +816,7 @@ func (x *FindCatalogEntryByTabKindResponse) ProtoReflect() protoreflect.Message 
 
 // Deprecated: Use FindCatalogEntryByTabKindResponse.ProtoReflect.Descriptor instead.
 func (*FindCatalogEntryByTabKindResponse) Descriptor() ([]byte, []int) {
-	return file_numen_v1_catalog_proto_rawDescGZIP(), []int{9}
+	return file_numen_v1_catalog_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *FindCatalogEntryByTabKindResponse) GetError() ErrorCode {
@@ -691,7 +844,7 @@ var File_numen_v1_catalog_proto protoreflect.FileDescriptor
 
 const file_numen_v1_catalog_proto_rawDesc = "" +
 	"\n" +
-	"\x16numen/v1/catalog.proto\x12\bnumen.v1\x1a\x17numen/v1/manifest.proto\x1a\x15numen/v1/shared.proto\"\x94\x03\n" +
+	"\x16numen/v1/catalog.proto\x12\bnumen.v1\x1a\x17numen/v1/manifest.proto\x1a\x15numen/v1/shared.proto\"\xf4\x03\n" +
 	"\fCatalogEntry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
@@ -703,14 +856,28 @@ const file_numen_v1_catalog_proto_rawDesc = "" +
 	"\x05state\x18\b \x01(\x0e2\x16.numen.v1.CatalogStateR\x05state\x12J\n" +
 	"\x0fincompatibility\x18\t \x01(\x0e2 .numen.v1.CatalogIncompatibilityR\x0fincompatibility\x125\n" +
 	"\x16incompatibility_detail\x18\n" +
-	" \x01(\tR\x15incompatibilityDetail\"F\n" +
+	" \x01(\tR\x15incompatibilityDetail\x12!\n" +
+	"\faudit_status\x18\v \x01(\tR\vauditStatus\x12;\n" +
+	"\n" +
+	"provenance\x18\f \x01(\v2\x1b.numen.v1.CatalogProvenanceR\n" +
+	"provenance\"c\n" +
+	"\x11CatalogProvenance\x12\x16\n" +
+	"\x06commit\x18\x01 \x01(\tR\x06commit\x12\x1d\n" +
+	"\n" +
+	"commit_url\x18\x02 \x01(\tR\tcommitUrl\x12\x17\n" +
+	"\arun_url\x18\x03 \x01(\tR\x06runUrl\"U\n" +
+	"\x11CatalogRevocation\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
+	"\aversion\x18\x02 \x01(\tR\aversion\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\"F\n" +
 	"\x12CatalogSourceError\x12\x16\n" +
 	"\x06source\x18\x01 \x01(\tR\x06source\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\"\x14\n" +
-	"\x12ListCatalogRequest\"\x8a\x01\n" +
+	"\x12ListCatalogRequest\"\xc9\x01\n" +
 	"\x13ListCatalogResponse\x120\n" +
 	"\aentries\x18\x01 \x03(\v2\x16.numen.v1.CatalogEntryR\aentries\x12A\n" +
-	"\rsource_errors\x18\x02 \x03(\v2\x1c.numen.v1.CatalogSourceErrorR\fsourceErrors\"(\n" +
+	"\rsource_errors\x18\x02 \x03(\v2\x1c.numen.v1.CatalogSourceErrorR\fsourceErrors\x12=\n" +
+	"\vrevocations\x18\x03 \x03(\v2\x1b.numen.v1.CatalogRevocationR\vrevocations\"(\n" +
 	"\x16GetCatalogEntryRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\xb5\x01\n" +
 	"\x17GetCatalogEntryResponse\x12)\n" +
@@ -755,48 +922,52 @@ func file_numen_v1_catalog_proto_rawDescGZIP() []byte {
 }
 
 var file_numen_v1_catalog_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_numen_v1_catalog_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_numen_v1_catalog_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_numen_v1_catalog_proto_goTypes = []any{
 	(CatalogState)(0),                         // 0: numen.v1.CatalogState
 	(CatalogIncompatibility)(0),               // 1: numen.v1.CatalogIncompatibility
 	(*CatalogEntry)(nil),                      // 2: numen.v1.CatalogEntry
-	(*CatalogSourceError)(nil),                // 3: numen.v1.CatalogSourceError
-	(*ListCatalogRequest)(nil),                // 4: numen.v1.ListCatalogRequest
-	(*ListCatalogResponse)(nil),               // 5: numen.v1.ListCatalogResponse
-	(*GetCatalogEntryRequest)(nil),            // 6: numen.v1.GetCatalogEntryRequest
-	(*GetCatalogEntryResponse)(nil),           // 7: numen.v1.GetCatalogEntryResponse
-	(*GetCatalogReadmeRequest)(nil),           // 8: numen.v1.GetCatalogReadmeRequest
-	(*GetCatalogReadmeResponse)(nil),          // 9: numen.v1.GetCatalogReadmeResponse
-	(*FindCatalogEntryByTabKindRequest)(nil),  // 10: numen.v1.FindCatalogEntryByTabKindRequest
-	(*FindCatalogEntryByTabKindResponse)(nil), // 11: numen.v1.FindCatalogEntryByTabKindResponse
-	(*ManifestContributes)(nil),               // 12: numen.v1.ManifestContributes
-	(ErrorCode)(0),                            // 13: numen.v1.ErrorCode
+	(*CatalogProvenance)(nil),                 // 3: numen.v1.CatalogProvenance
+	(*CatalogRevocation)(nil),                 // 4: numen.v1.CatalogRevocation
+	(*CatalogSourceError)(nil),                // 5: numen.v1.CatalogSourceError
+	(*ListCatalogRequest)(nil),                // 6: numen.v1.ListCatalogRequest
+	(*ListCatalogResponse)(nil),               // 7: numen.v1.ListCatalogResponse
+	(*GetCatalogEntryRequest)(nil),            // 8: numen.v1.GetCatalogEntryRequest
+	(*GetCatalogEntryResponse)(nil),           // 9: numen.v1.GetCatalogEntryResponse
+	(*GetCatalogReadmeRequest)(nil),           // 10: numen.v1.GetCatalogReadmeRequest
+	(*GetCatalogReadmeResponse)(nil),          // 11: numen.v1.GetCatalogReadmeResponse
+	(*FindCatalogEntryByTabKindRequest)(nil),  // 12: numen.v1.FindCatalogEntryByTabKindRequest
+	(*FindCatalogEntryByTabKindResponse)(nil), // 13: numen.v1.FindCatalogEntryByTabKindResponse
+	(*ManifestContributes)(nil),               // 14: numen.v1.ManifestContributes
+	(ErrorCode)(0),                            // 15: numen.v1.ErrorCode
 }
 var file_numen_v1_catalog_proto_depIdxs = []int32{
-	12, // 0: numen.v1.CatalogEntry.contributes:type_name -> numen.v1.ManifestContributes
+	14, // 0: numen.v1.CatalogEntry.contributes:type_name -> numen.v1.ManifestContributes
 	0,  // 1: numen.v1.CatalogEntry.state:type_name -> numen.v1.CatalogState
 	1,  // 2: numen.v1.CatalogEntry.incompatibility:type_name -> numen.v1.CatalogIncompatibility
-	2,  // 3: numen.v1.ListCatalogResponse.entries:type_name -> numen.v1.CatalogEntry
-	3,  // 4: numen.v1.ListCatalogResponse.source_errors:type_name -> numen.v1.CatalogSourceError
-	13, // 5: numen.v1.GetCatalogEntryResponse.error:type_name -> numen.v1.ErrorCode
-	2,  // 6: numen.v1.GetCatalogEntryResponse.entry:type_name -> numen.v1.CatalogEntry
-	3,  // 7: numen.v1.GetCatalogEntryResponse.source_errors:type_name -> numen.v1.CatalogSourceError
-	13, // 8: numen.v1.FindCatalogEntryByTabKindResponse.error:type_name -> numen.v1.ErrorCode
-	2,  // 9: numen.v1.FindCatalogEntryByTabKindResponse.entry:type_name -> numen.v1.CatalogEntry
-	3,  // 10: numen.v1.FindCatalogEntryByTabKindResponse.source_errors:type_name -> numen.v1.CatalogSourceError
-	4,  // 11: numen.v1.CatalogService.ListCatalog:input_type -> numen.v1.ListCatalogRequest
-	6,  // 12: numen.v1.CatalogService.GetCatalogEntry:input_type -> numen.v1.GetCatalogEntryRequest
-	10, // 13: numen.v1.CatalogService.FindCatalogEntryByTabKind:input_type -> numen.v1.FindCatalogEntryByTabKindRequest
-	8,  // 14: numen.v1.CatalogService.GetCatalogReadme:input_type -> numen.v1.GetCatalogReadmeRequest
-	5,  // 15: numen.v1.CatalogService.ListCatalog:output_type -> numen.v1.ListCatalogResponse
-	7,  // 16: numen.v1.CatalogService.GetCatalogEntry:output_type -> numen.v1.GetCatalogEntryResponse
-	11, // 17: numen.v1.CatalogService.FindCatalogEntryByTabKind:output_type -> numen.v1.FindCatalogEntryByTabKindResponse
-	9,  // 18: numen.v1.CatalogService.GetCatalogReadme:output_type -> numen.v1.GetCatalogReadmeResponse
-	15, // [15:19] is the sub-list for method output_type
-	11, // [11:15] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	3,  // 3: numen.v1.CatalogEntry.provenance:type_name -> numen.v1.CatalogProvenance
+	2,  // 4: numen.v1.ListCatalogResponse.entries:type_name -> numen.v1.CatalogEntry
+	5,  // 5: numen.v1.ListCatalogResponse.source_errors:type_name -> numen.v1.CatalogSourceError
+	4,  // 6: numen.v1.ListCatalogResponse.revocations:type_name -> numen.v1.CatalogRevocation
+	15, // 7: numen.v1.GetCatalogEntryResponse.error:type_name -> numen.v1.ErrorCode
+	2,  // 8: numen.v1.GetCatalogEntryResponse.entry:type_name -> numen.v1.CatalogEntry
+	5,  // 9: numen.v1.GetCatalogEntryResponse.source_errors:type_name -> numen.v1.CatalogSourceError
+	15, // 10: numen.v1.FindCatalogEntryByTabKindResponse.error:type_name -> numen.v1.ErrorCode
+	2,  // 11: numen.v1.FindCatalogEntryByTabKindResponse.entry:type_name -> numen.v1.CatalogEntry
+	5,  // 12: numen.v1.FindCatalogEntryByTabKindResponse.source_errors:type_name -> numen.v1.CatalogSourceError
+	6,  // 13: numen.v1.CatalogService.ListCatalog:input_type -> numen.v1.ListCatalogRequest
+	8,  // 14: numen.v1.CatalogService.GetCatalogEntry:input_type -> numen.v1.GetCatalogEntryRequest
+	12, // 15: numen.v1.CatalogService.FindCatalogEntryByTabKind:input_type -> numen.v1.FindCatalogEntryByTabKindRequest
+	10, // 16: numen.v1.CatalogService.GetCatalogReadme:input_type -> numen.v1.GetCatalogReadmeRequest
+	7,  // 17: numen.v1.CatalogService.ListCatalog:output_type -> numen.v1.ListCatalogResponse
+	9,  // 18: numen.v1.CatalogService.GetCatalogEntry:output_type -> numen.v1.GetCatalogEntryResponse
+	13, // 19: numen.v1.CatalogService.FindCatalogEntryByTabKind:output_type -> numen.v1.FindCatalogEntryByTabKindResponse
+	11, // 20: numen.v1.CatalogService.GetCatalogReadme:output_type -> numen.v1.GetCatalogReadmeResponse
+	17, // [17:21] is the sub-list for method output_type
+	13, // [13:17] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_numen_v1_catalog_proto_init() }
@@ -812,7 +983,7 @@ func file_numen_v1_catalog_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_numen_v1_catalog_proto_rawDesc), len(file_numen_v1_catalog_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   10,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

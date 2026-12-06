@@ -10,6 +10,7 @@ import {
   CatalogState,
   type CatalogEntry as CatalogEntryMessage,
   type CatalogSourceError as CatalogSourceErrorMessage,
+  type CatalogRevocation as CatalogRevocationMessage,
 } from '@numen/protocol'
 import { asFailure, asValue, formatErrorMessage, type Failure, type Result } from '@numen/result'
 
@@ -17,6 +18,8 @@ import { asFailure, asValue, formatErrorMessage, type Failure, type Result } fro
 export type CatalogEntry = CatalogEntryMessage
 /** A source that could not be read in full. */
 export type CatalogSourceError = CatalogSourceErrorMessage
+/** A plugin version the public registry revokes; the version `*` revokes every version. */
+type CatalogRevocation = CatalogRevocationMessage
 
 export const CATALOG_STATE = CatalogState
 export type CatalogStateValue = CatalogState
@@ -30,9 +33,13 @@ export type CatalogClient = Pick<
   'listCatalog' | 'getCatalogEntry' | 'findCatalogEntryByTabKind' | 'getCatalogReadme'
 >
 
-/** The entries of every source and the sources that could not be read in full. */
+/**
+ * The entries of every source, the plugin versions the public registry revokes and the sources that
+ * could not be read in full.
+ */
 export interface CatalogListing {
   readonly entries: readonly CatalogEntry[]
+  readonly revocations: readonly CatalogRevocation[]
   readonly sourceErrors: readonly CatalogSourceError[]
 }
 
@@ -81,7 +88,11 @@ export const createPluginCatalog = (client: CatalogClient): PluginCatalog => ({
   list: async () => {
     try {
       const answer = await client.listCatalog({})
-      return asValue({ entries: answer.entries, sourceErrors: answer.sourceErrors })
+      return asValue({
+        entries: answer.entries,
+        revocations: answer.revocations,
+        sourceErrors: answer.sourceErrors,
+      })
     } catch (error) {
       return readUnavailableFailure(error)
     }

@@ -50,13 +50,14 @@ const entries = [
 const [notes, tree, agent, bare, uninstalled] = createManagedPlugins(
   [notesInfo, treeInfo, agentInfo, bareInfo],
   entries,
+  [],
 )
 if (!notes || !tree || !agent || !bare || !uninstalled)
   throw new Error('the fixtures did not merge')
 
 describe('createManagedPlugins', () => {
   it('reads category and feature from the catalog entry of each plugin', () => {
-    const [mergedNotes] = createManagedPlugins([notesInfo], entries)
+    const [mergedNotes] = createManagedPlugins([notesInfo], entries, [])
 
     expect(mergedNotes).toBeDefined()
     if (!mergedNotes) return
@@ -69,7 +70,7 @@ describe('createManagedPlugins', () => {
   })
 
   it('leaves a plugin without an entry in no category', () => {
-    const [mergedBare] = createManagedPlugins([bareInfo], entries)
+    const [mergedBare] = createManagedPlugins([bareInfo], entries, [])
 
     expect(mergedBare).toBeDefined()
     if (!mergedBare) return
@@ -82,7 +83,7 @@ describe('createManagedPlugins', () => {
   })
 
   it('appends the entries the catalog offers that are not installed', () => {
-    const [, mergedAvailable] = createManagedPlugins([notesInfo], entries)
+    const [, mergedAvailable] = createManagedPlugins([notesInfo], entries, [])
 
     expect(mergedAvailable).toBeDefined()
     if (!mergedAvailable) return
@@ -108,6 +109,7 @@ describe('createManagedPlugins', () => {
     const merged = createManagedPlugins(
       [notesInfo],
       [createMockListing('sample.alpha', { isAvailable: true })],
+      [],
     )
 
     expect(merged.map((one) => one.id)).toStrictEqual(['sample.alpha'])
@@ -177,6 +179,7 @@ describe('the feature: filter', () => {
     const [shortPlugin] = createManagedPlugins(
       [createMockPluginInfo('sample.short', 'Short')],
       [createMockListing('sample.short', { feature: 'ab not' })],
+      [],
     )
     expect(shortPlugin).toBeDefined()
     if (!shortPlugin) return

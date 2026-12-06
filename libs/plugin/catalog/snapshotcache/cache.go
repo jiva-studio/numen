@@ -142,5 +142,8 @@ func newEntry(stored entryFile) catalog.Entry {
 		Requirements:    manifest.Requirements{Targets: stored.Targets, Protocol: stored.Protocol},
 		Incompatibility: nil,
 		Warnings:        nil,
+		AuditStatus:     catalog.AuditStatusNone,
+		Provenance:      nil,
+		Revocation:      nil,
 	}
 }

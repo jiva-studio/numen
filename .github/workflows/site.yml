@@ -11,6 +11,7 @@ on:
       - "apps/landing/**"
       - "legal/**"
       - "tools/plugin-registry/**"
+      - "tools/plugin-audit/**"
       - ".github/actions/deploy-bunny/**"
       - ".github/workflows/site.yml"
   push:
@@ -19,6 +20,7 @@ on:
       - "apps/landing/**"
       - "legal/**"
       - "tools/plugin-registry/**"
+      - "tools/plugin-audit/**"
       - ".github/actions/deploy-bunny/**"
       - ".github/workflows/site.yml"
   workflow_dispatch:
@@ -85,10 +87,10 @@ jobs:
         if: github.event_name != 'workflow_dispatch'
         run: npm run lint --prefix apps/landing
 
-      - name: Test the plugin registry
+      - name: Test the plugin registry and the plugin audit
         if: github.event_name != 'workflow_dispatch'
         run: |
-          node --test tools/plugin-registry/*.test.mjs apps/landing/tools/plugin-registry.test.mjs
+          node --test tools/plugin-registry/*.test.mjs tools/plugin-audit/*.test.mjs apps/landing/tools/plugin-registry.test.mjs
           (cd tools/plugin-registry/gosource && go test ./...)
 
       - name: Test the status page

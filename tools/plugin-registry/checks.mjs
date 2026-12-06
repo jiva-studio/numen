@@ -138,3 +138,10 @@ export const checkVulnerabilities = ({ vulnerabilities, reason }) => {
   const ids = [...new Set(vulnerabilities.map((one) => one.id))]
   return createCheck('vulnerabilities', 'fail', `${ids.length} known: ${listNames(ids)}.`)
 }
+
+/** The automated security audit result; revoked plugins always fail. */
+export const checkAudit = (audit, isRevoked = false) => {
+  if (isRevoked) return createCheck('audit', 'fail', 'This plugin version has been revoked.')
+  if (!audit) return createCheck('audit', 'skipped', 'Not audited yet.')
+  return createCheck('audit', audit.status, audit.summary || 'Audited.')
+}

@@ -6,31 +6,64 @@ package main
 import (
 	"bufio"
 	"encoding/json"
+	"flag"
 	"fmt"
 	"os"
 	"strings"
 )
 
 func main() {
+	auditMode := flag.Bool("audit", false, "report security audit signals for non-test Go files")
+	flag.Parse()
+
+	if *auditMode {
+		runAudit()
+		return
+	}
+
 	found := map[string]fileFacts{}
-	lines := bufio.NewScanner(os.Stdin)
-	for lines.Scan() {
-		path := strings.TrimSpace(lines.Text())
-		if path == "" {
-			continue
-		}
+	for _, path := range readStdinPaths() {
 		src, err := os.ReadFile(path)
 		if err != nil {
 			fail(err)
 		}
 		found[path] = readSource(path, src)
 	}
-	if err := lines.Err(); err != nil {
+	if err := json.NewEncoder(os.Stdout).Encode(found); err != nil {
 		fail(err)
+	}
+}
+
+func runAudit() {
+	found := map[string]fileAudit{}
+	for _, path := range readStdinPaths() {
+		if strings.HasSuffix(path, "_test.go") {
+			continue
+		}
+		src, err := os.ReadFile(path)
+		if err != nil {
+			fail(err)
+		}
+		found[path] = readAudit(path, src)
 	}
 	if err := json.NewEncoder(os.Stdout).Encode(found); err != nil {
 		fail(err)
 	}
+}
+
+func readStdinPaths() []string {
+	var paths []string
+	lines := bufio.NewScanner(os.Stdin)
+	for lines.Scan() {
+		path := strings.TrimSpace(lines.Text())
+		if path != "" {
+			paths = append(paths, path)
+		}
+	}
+	if err := lines.Err(); err != nil {
+		fail(err)
+	}
+	return paths
 }
 
 func fail(err error) {

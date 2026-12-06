@@ -1,21 +1,32 @@
 <script setup lang="ts">
 /**
- * The Official and Verified build marks beside a plugin's title, with two-line tooltips below.
+ * The Official, Verified build, and Security alert marks beside a plugin's title, with two-line
+ * tooltips below.
  */
-import { BadgeCheck, ShieldCheck } from '@lucide/vue'
+import { computed } from 'vue'
+import { BadgeCheck, ShieldAlert, ShieldCheck } from '@lucide/vue'
 import { Tooltip, useTooltip } from '@numen/ui'
-import type { PluginProvenance } from './plugins'
+import type { PluginAuditStatus, PluginProvenance } from './plugins'
 import { PLUGIN_WORDS as words } from './words'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
   isOfficial: boolean
   provenance: PluginProvenance | null
+  auditStatus?: PluginAuditStatus | null
+  revocationReason?: string | null
 }>()
 
 /* --------------------------------- State ---------------------------------- */
 const officialTip = useTooltip()
 const verifiedTip = useTooltip()
+const alertTip = useTooltip()
+const hasAlert = computed(() => Boolean(props.revocationReason) || props.auditStatus === 'fail')
+const alertTitle = computed(() =>
+  props.revocationReason
+    ? words.pluginBadgeRevokedTitle(props.revocationReason)
+    : words.pluginBadgeAuditAlertTitle,
+)
 </script>
 
 <template>
@@ -49,6 +60,20 @@ const verifiedTip = useTooltip()
     >
       <ShieldCheck :size="16" :stroke-width="1.75" aria-hidden="true" />
     </a>
+    <span
+      v-if="hasAlert"
+      class="plugin-marks__item plugin-marks__item--alert"
+      role="img"
+      tabindex="0"
+      :aria-label="words.pluginBadgeAuditAlert"
+      :aria-describedby="alertTip.describedBy.value"
+      @mouseenter="alertTip.open"
+      @mouseleave="alertTip.close"
+      @focus="alertTip.open"
+      @blur="alertTip.close"
+    >
+      <ShieldAlert :size="16" :stroke-width="1.75" aria-hidden="true" />
+    </span>
   </span>
   <Teleport to="body">
     <Tooltip
@@ -71,6 +96,17 @@ const verifiedTip = useTooltip()
       <span class="plugin-marks__tip">
         <strong>{{ words.pluginBadgeVerified }}</strong>
         <span>{{ words.pluginBadgeVerifiedTitle(props.provenance.commit) }}</span>
+      </span>
+    </Tooltip>
+    <Tooltip
+      v-if="alertTip.at.value && hasAlert"
+      :id="alertTip.id"
+      :at="alertTip.at.value"
+      side="below"
+    >
+      <span class="plugin-marks__tip">
+        <strong>{{ words.pluginBadgeAuditAlert }}</strong>
+        <span>{{ alertTitle }}</span>
       </span>
     </Tooltip>
   </Teleport>
@@ -98,6 +134,10 @@ const verifiedTip = useTooltip()
 
 .plugin-marks__item--verified {
   color: var(--numen-tag-4);
+}
+
+.plugin-marks__item--alert {
+  color: var(--numen-alarm);
 }
 
 a.plugin-marks__item--verified:hover {

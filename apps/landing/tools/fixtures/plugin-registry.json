@@ -3,6 +3,7 @@
   "generatedAt": "2026-11-26T07:30:00.000Z",
   "contentHash": "4f0c2a9d6b1e8f7a3c5d9e0b2a4c6e8f1a3b5c7d9e0f2a4b6c8d0e2f4a6b8c0d",
   "featured": ["md.numen.engines.transcription"],
+  "revoked": [],
   "plugins": [
     {
       "id": "md.numen.engines.transcription",
@@ -22,9 +23,7 @@
         { "id": "link:open", "description": "Open links in your browser." }
       ],
       "permissionsAdded": ["link:open"],
-      "settings": [
-        { "key": "model", "title": "Model", "description": "Speech recognition model" }
-      ],
+      "settings": [{ "key": "model", "title": "Model", "description": "Speech recognition model" }],
       "commands": [],
       "tabKinds": [],
       "fileTypes": [],
@@ -102,7 +101,12 @@
       ],
       "dependencies": {
         "packages": [
-          { "ecosystem": "go", "name": "github.com/yalue/onnxruntime_go", "version": "v1.21.0", "license": "MIT" },
+          {
+            "ecosystem": "go",
+            "name": "github.com/yalue/onnxruntime_go",
+            "version": "v1.21.0",
+            "license": "MIT"
+          },
           { "ecosystem": "npm", "name": "@lucide/vue", "version": "1.72.0", "license": null }
         ],
         "indirect": { "go": 4, "npm": 0 }
@@ -141,7 +145,13 @@
       "targets": ["desktop.editor", "desktop.flashcards"],
       "isOfficial": true,
       "isPaid": true,
-      "licenses": [{ "id": "sync", "title": "Numen Sync", "description": "Synchronizes your vaults across devices" }],
+      "licenses": [
+        {
+          "id": "sync",
+          "title": "Numen Sync",
+          "description": "Synchronizes your vaults across devices"
+        }
+      ],
       "legal": [
         { "id": "terms", "title": "Terms", "url": "https://numen.md/sync/terms" },
         { "id": "privacy", "title": "Privacy", "url": "https://numen.md/sync/privacy" }
@@ -220,7 +230,9 @@
           "dark": "plugins/registry/org.example.word-count/screenshots/main-dark.webp"
         }
       ],
-      "changelog": [{ "version": "2.0.0", "date": "2026-11-20T00:00:00Z", "notes": "- Counts lines too." }],
+      "changelog": [
+        { "version": "2.0.0", "date": "2026-11-20T00:00:00Z", "notes": "- Counts lines too." }
+      ],
       "updatedAt": "2026-11-20T00:00:00Z",
       "downloads": [],
       "artifacts": [

@@ -34,10 +34,11 @@ type modeReader interface {
 }
 
 type PluginSet struct {
-	sups   *supervision.Supervisors
-	values *SettingValues
-	mode   modeReader
-	core   manifest.CoreClaims
+	sups        *supervision.Supervisors
+	values      *SettingValues
+	mode        modeReader
+	core        manifest.CoreClaims
+	revocations *supervision.Slot[RevocationList]
 
 	mu       sync.RWMutex
 	plugins  map[string]manifest.DiscoveredPlugin
@@ -47,17 +48,19 @@ type PluginSet struct {
 }
 
 // PluginSetDeps are what a PluginSet reads: the supervisors of the running plugins, the values of their settings and
-// the mode of the host, and the contributions the core makes itself, which no plugin may make.
+// the mode of the host, the contributions the core makes itself, which no plugin may make, and the slot of the
+// revocation list of the public registry; a nil Revocations revokes nothing.
 type PluginSetDeps struct {
 	Supervisors *supervision.Supervisors
 	Values      *SettingValues
 	Mode        *Mode
 	Core        manifest.CoreClaims
+	Revocations *supervision.Slot[RevocationList]
 }
 
 func NewPluginSet(d PluginSetDeps) *PluginSet {
 	return &PluginSet{
-		sups: d.Supervisors, values: d.Values, mode: d.Mode, core: d.Core,
+		sups: d.Supervisors, values: d.Values, mode: d.Mode, core: d.Core, revocations: d.Revocations,
 		plugins:  make(map[string]manifest.DiscoveredPlugin),
 		onDisk:   make(map[string]bool),
 		builtIns: make(map[string]builtInPlugin),
@@ -90,6 +93,9 @@ func (v setView) isEnabled(pluginID string) bool {
 	settings := v.set.values.get(pluginID)
 	p, isKnown := v.set.plugins[pluginID]
 	if isKnown {
+		if v.isRevoked(p) {
+			return false
+		}
 		settings = p.Manifest.Settings.Resolve(settings)
 	}
 	if val, ok := settings[settingEnabled].(bool); ok {

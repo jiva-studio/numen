@@ -16,5 +16,6 @@
     "predicateTypes": ["https://slsa.dev/provenance/v1"],
     "runnerEnvironments": ["github-hosted"]
   },
-  "external": []
+  "external": [],
+  "revoked": []
 }

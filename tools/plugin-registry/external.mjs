@@ -17,7 +17,7 @@ import {
   getPluginQualityFile,
   readQualityFile,
 } from '../shared/plugin-quality.mjs'
-import { findTool, runTool } from '../shared/tools.mjs'
+import { findTool } from '../shared/tools.mjs'
 import { verifyFileAttestation } from './attestation.mjs'
 import {
   checkAddedPermissions,
@@ -42,6 +42,7 @@ import {
   toManifestJson,
 } from './entry.mjs'
 import { getQuality } from './quality.mjs'
+import { fetchSource, getGitHubRemote } from './revision.mjs'
 import { inspectSource } from './source.mjs'
 
 /** The storage folder the registry and the screenshots of external plugins are published to. */
@@ -147,39 +148,46 @@ export const verifyAttestation = verifyFileAttestation
 const COMMIT_SHA = /^[0-9a-f]{40}$/i
 
 /**
- * Reads the source at the release commit or tag, cloned with git, as an internal plugin's folder
- * is read: its dependencies, their known vulnerabilities, its network use and its stories. Null
- * where git is not installed or the ref cannot be cloned.
+ * The tag of the latest release of `repo` and the commit SHA it resolves to, null when the tag
+ * does not resolve to a commit.
+ *
+ * @returns {Promise<{ tag: string, commit: string | null }>}
  */
-export const inspectRelease = async ({ repo, tag, commitSha = null, json, readers }) => {
+export const getLatestReleaseRevision = async (repo, github) => {
+  const latest = await github.getJson(`/repos/${repo}/releases/latest`)
+  if (latest.status !== 200) throw new Error(`${repo} has no published release`)
+  const tag = latest.body.tag_name
+  return { tag, commit: await resolveTagCommit(repo, tag, github) }
+}
+
+/**
+ * Reads the source at the release commit or tag, fetched as `revision.mjs` fetches a repository of
+ * another author, as an internal plugin's folder is read: its dependencies, their known
+ * vulnerabilities, its network use and its stories. Null where git is not installed or the
+ * revision cannot be fetched or breaks a limit.
+ */
+export const inspectRelease = async ({
+  repo,
+  tag,
+  commitSha = null,
+  json,
+  readers,
+  remote = getGitHubRemote(repo),
+}) => {
   if (!findTool('git')) return null
-  const dir = mkdtempSync(join(tmpdir(), 'plugin-source-'))
-  const remote = `https://github.com/${repo}.git`
+  const work = mkdtempSync(join(tmpdir(), 'plugin-source-'))
   try {
-    if (commitSha && COMMIT_SHA.test(commitSha)) {
-      const init = runTool('git', ['init', '--quiet', dir], { encoding: 'utf8' })
-      if (init.status !== 0) return null
-      const fetch = runTool(
-        'git',
-        ['-C', dir, 'fetch', '--quiet', '--depth', '1', remote, commitSha],
-        { encoding: 'utf8' },
-      )
-      if (fetch.status !== 0) return null
-      const checkout = runTool('git', ['-C', dir, 'checkout', '--quiet', 'FETCH_HEAD'], {
-        encoding: 'utf8',
-      })
-      if (checkout.status !== 0) return null
-    } else {
-      const clone = runTool(
-        'git',
-        ['clone', '--quiet', '--depth', '1', '--branch', tag, remote, dir],
-        { encoding: 'utf8' },
-      )
-      if (clone.status !== 0) return null
+    let dir
+    try {
+      const ref = commitSha && COMMIT_SHA.test(commitSha) ? commitSha : `refs/tags/${tag}`
+      dir = fetchSource(work, remote, ref).dir
+    } catch (error) {
+      console.warn(`::warning::${repo}@${commitSha ?? tag}: ${error.message}`)
+      return null
     }
     return await inspectSource({ dir, lockRoot: dir, json, readers })
   } finally {
-    rmSync(dir, { recursive: true, force: true })
+    rmSync(work, { recursive: true, force: true })
   }
 }
 

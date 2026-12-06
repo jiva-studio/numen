@@ -10,24 +10,29 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
-// Config is what an application hands the catalog.
+// Config is what an application hands the catalog. A nil Security leaves every entry without an
+// audit, a provenance and a revocation.
 type Config struct {
 	Target     string
 	Sources    []Source
+	Security   SecurityFeed
 	InstallDir string
 	CacheDir   string
 }
 
-// EntryList is the merged entries of the sources, and the sources that could not be read in full.
+// EntryList is the merged entries of the sources, the revoked plugin versions the registry
+// publishes, and the sources that could not be read in full.
 type EntryList struct {
-	Entries []Entry
-	Errors  []*SourceError
+	Entries     []Entry
+	Revocations []Revocation
+	Errors      []*SourceError
 }
 
 // Service lists the plugins of every source and finds one among them.
 type Service struct {
-	sources []Source
-	env     manifest.Environment
+	sources  []Source
+	security SecurityFeed
+	env      manifest.Environment
 }
 
 var errNoTarget = errors.New("the catalog config names no target")
@@ -38,14 +43,16 @@ func NewService(config Config) (*Service, error) {
 		return nil, errNoTarget
 	}
 	return &Service{
-		sources: slices.Clone(config.Sources),
-		env:     manifest.Environment{Target: config.Target},
+		sources:  slices.Clone(config.Sources),
+		security: config.Security,
+		env:      manifest.Environment{Target: config.Target},
 	}, nil
 }
 
-// List asks every source, merges the entries by plugin id and marks the entries the application
-// cannot run. A source that fails does not remove the entries of the others: the error returned
-// joins one *SourceError for each source that failed, and the listing holds what the rest returned.
+// List asks every source, merges the entries by plugin id, marks the entries the application
+// cannot run and gives each entry what the registry publishes about its version. A source that
+// fails does not remove the entries of the others: the error returned joins one *SourceError for
+// each source that failed, and the listing holds what the rest returned.
 func (s *Service) List(ctx context.Context) (EntryList, error) {
 	// gomutants:disable-next-line INTEGER_INCREMENT reason="lists starts with zero length and capacity len(s.sources)"
 	lists := make([][]Entry, 0, len(s.sources))
@@ -61,11 +68,20 @@ func (s *Service) List(ctx context.Context) (EntryList, error) {
 		lists = append(lists, entries)
 	}
 	merged := mergeEntries(lists)
+	state := s.readSecurity(ctx)
 	for i := range merged {
-		merged[i].Incompatibility = checkEntry(merged[i], s.env)
+		merged[i].Incompatibility = s.checkEntry(merged[i])
+		merged[i] = state.ApplyTo(merged[i])
 	}
-	listing := EntryList{Entries: merged, Errors: failures}
+	listing := EntryList{Entries: merged, Revocations: state.Revocations, Errors: failures}
 	return listing, joinSourceErrors(failures)
+}
+
+func (s *Service) readSecurity(ctx context.Context) SecurityState {
+	if s.security == nil {
+		return SecurityState{Published: nil, Revocations: nil}
+	}
+	return s.security.ReadSecurity(ctx)
 }
 
 func joinSourceErrors(failures []*SourceError) error {
@@ -76,8 +92,8 @@ func joinSourceErrors(failures []*SourceError) error {
 	return errors.Join(errs...)
 }
 
-func checkEntry(entry Entry, env manifest.Environment) *manifest.IncompatibleError {
-	if incompatible, ok := errors.AsType[*manifest.IncompatibleError](entry.Requirements.Check(env)); ok {
+func (s *Service) checkEntry(entry Entry) *manifest.IncompatibleError {
+	if incompatible, ok := errors.AsType[*manifest.IncompatibleError](entry.Requirements.Check(s.env)); ok {
 		return incompatible
 	}
 	return nil
@@ -100,7 +116,8 @@ func (s *Service) Get(ctx context.Context, id string) (Entry, error) {
 }
 
 // FindByTabKind returns the entry of the plugin that provides the kind of tab. A plugin the
-// application cannot run does not provide it, and a plugin on disk is preferred to one on offer.
+// application cannot run or whose version is revoked does not provide it, and a plugin on disk is
+// preferred to one on offer.
 func (s *Service) FindByTabKind(ctx context.Context, kind string) (Entry, error) {
 	listing, err := s.List(ctx)
 	// gomutants:disable-next-line BRANCH_IF reason="List already returns empty entries when ctx is canceled"
@@ -110,7 +127,7 @@ func (s *Service) FindByTabKind(ctx context.Context, kind string) (Entry, error)
 	var found *Entry
 	for i := range listing.Entries {
 		entry := &listing.Entries[i]
-		if entry.Incompatibility != nil || !entry.Contributes.TabKinds.Has(kind) {
+		if entry.Incompatibility != nil || entry.Revocation != nil || !entry.Contributes.TabKinds.Has(kind) {
 			continue
 		}
 		if found == nil || (entry.State.IsOnDisk() && !found.State.IsOnDisk()) {
@@ -124,8 +141,9 @@ func (s *Service) FindByTabKind(ctx context.Context, kind string) (Entry, error)
 }
 
 // PrepareInstall returns the entry of an available plugin that the application can run. A plugin
-// that is on disk is ErrAlreadyOnDisk, and one the application cannot run is refused with the
-// *manifest.IncompatibleError that says why.
+// that is on disk is ErrAlreadyOnDisk, one the application cannot run is refused with the
+// *manifest.IncompatibleError that says why, and a version the registry revokes with a
+// *RevokedError.
 func (s *Service) PrepareInstall(ctx context.Context, id string) (Entry, error) {
 	entry, err := s.Get(ctx, id)
 	if err != nil && entry.ID == "" {
@@ -136,6 +154,8 @@ func (s *Service) PrepareInstall(ctx context.Context, id string) (Entry, error) 
 		return Entry{}, fmt.Errorf("plugin %q: %w", id, ErrAlreadyOnDisk)
 	case entry.Incompatibility != nil:
 		return Entry{}, fmt.Errorf("plugin %q: %w", id, entry.Incompatibility)
+	case entry.Revocation != nil:
+		return Entry{}, &RevokedError{Revocation: *entry.Revocation, Version: entry.Version}
 	}
 	return entry, nil
 }

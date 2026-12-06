@@ -7,11 +7,15 @@ export const EN: Record<string, string> = {
   plugin_badge_verified: 'Verified build',
   plugin_badge_verified_title:
     'Cryptographically verified to be built from the public source at this commit.',
+  plugin_badge_audit_alert: 'Security alert',
+  plugin_badge_audit_alert_title:
+    'This plugin failed automated security review or has been revoked.',
   plugin_provenance_commit: 'Source commit',
   plugin_provenance_run: 'Build log',
   plugin_tab_overview: 'Overview',
   plugin_tab_contributions: 'Contributions',
   plugin_tab_quality: 'Quality',
+  plugin_tab_audit: 'Code audit',
   plugin_tab_history: 'Version history',
   plugin_paid_note: 'This plugin is paid. You buy it in the Numen app.',
   plugin_no_readme: 'This plugin has no README.',
@@ -36,6 +40,7 @@ export const EN: Record<string, string> = {
   plugin_check_permissions: 'New permissions',
   plugin_check_artifacts: 'Release artifacts',
   plugin_check_attestation: 'Build provenance',
+  plugin_check_audit: 'Code audit',
   plugin_check_vulnerabilities: 'Known vulnerabilities',
   plugin_check_tests: 'Has tests',
   plugin_check_mutation: 'Mutation score ≥ 80%',

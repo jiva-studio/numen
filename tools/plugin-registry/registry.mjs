@@ -124,6 +124,35 @@ export const readFeaturedIds = (file) => {
 }
 
 /**
+ * The revoked plugin entries listed in `file`: `{ "revoked": [{ "id", "version", "reason" }] }`.
+ * A missing file or list revokes none.
+ *
+ * @param {string} file
+ * @returns {{ id: string, version: string, reason: string }[]}
+ */
+export const readRevokedEntries = (file) => {
+  if (!existsSync(file)) return []
+  const rows = JSON.parse(readFileSync(file, 'utf8'))?.revoked ?? []
+  if (!Array.isArray(rows)) throw new Error(`${file}: "revoked" is not a list`)
+  for (const row of rows) {
+    if (typeof row?.id !== 'string' || row.id === '') {
+      throw new Error(`${file}: a revoked entry has no id`)
+    }
+    if (typeof row.version !== 'string' || row.version === '') {
+      throw new Error(`${file}: revoked ${row.id} has no version`)
+    }
+    if (typeof row.reason !== 'string' || row.reason === '') {
+      throw new Error(`${file}: revoked ${row.id} has no reason`)
+    }
+  }
+  return rows.map(({ id, version, reason }) => ({ id, version, reason }))
+}
+
+/** Whether `id` at `version` matches an entry in `revoked` (exact version or `"*"`). */
+export const isPluginRevoked = (revoked, id, version) =>
+  revoked.some((entry) => entry.id === id && (entry.version === '*' || entry.version === version))
+
+/**
  * Throws when a featured id is not the id of a plugin of the registry.
  *
  * @param {string[]} featured
@@ -178,16 +207,20 @@ export const getContentHash = (registry) =>
     .digest('hex')
 
 /**
- * The registry document of `plugins`, ordered by id, and the ids the catalog features.
+ * The registry document of `plugins`, ordered by id, the ids the catalog features and the revoked
+ * plugin versions, which an application checks against the version it has installed.
  *
  * @param {object[]} plugins - the entries
  * @param {string} generatedAt - ISO time
  * @param {string[]} [featured] - plugin ids, in the order the catalog shows them
+ * @param {{ id: string, version: string, reason: string }[]} [revoked] - the revoked versions,
+ *   `"*"` for every version of a plugin
  */
-export const createRegistry = (plugins, generatedAt, featured = []) => {
+export const createRegistry = (plugins, generatedAt, featured = [], revoked = []) => {
   const body = {
     schema: REGISTRY_SCHEMA,
     featured,
+    revoked,
     plugins: [...plugins].sort((a, b) => a.id.localeCompare(b.id)),
   }
   return {
@@ -195,6 +228,7 @@ export const createRegistry = (plugins, generatedAt, featured = []) => {
     generatedAt,
     contentHash: getContentHash(body),
     featured,
+    revoked,
     plugins: body.plugins,
   }
 }
