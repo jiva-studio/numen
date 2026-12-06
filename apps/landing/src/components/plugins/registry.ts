@@ -16,7 +16,7 @@ export const DOWNLOADS_BASE = 'https://dl.numen.md'
 export const REGISTRY_FILE_VARIABLE = 'NUMEN_PLUGIN_REGISTRY_FILE'
 
 /** The registry shape this build reads. */
-const REGISTRY_SCHEMA = 1
+const REGISTRY_SCHEMA = 2
 
 type PluginPermission = { id: string; description: string }
 

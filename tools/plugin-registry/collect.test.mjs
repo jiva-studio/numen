@@ -660,7 +660,7 @@ test('an external source under the official prefix from another owner is an erro
 
 test('the content hash leaves out generation and measurement times and ETags', () => {
   const registry = (time) => ({
-    schema: 1,
+    schema: 2,
     generatedAt: time,
     plugins: [{ id: 'a', source: { etag: time }, quality: { targets: [{ measuredAt: time }] } }],
   })
