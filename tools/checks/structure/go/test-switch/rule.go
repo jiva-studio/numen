@@ -4,6 +4,7 @@ package testswitch
 import (
 	"go/ast"
 	"go/token"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -16,26 +17,13 @@ import (
 )
 
 // shippedPath selects the modules a release build holds: the apps, the libs and the plugins.
-var shippedPath = regexp.MustCompile(`/(?:apps|libs|plugins)/[^/]+/`)
+var shippedPath = regexp.MustCompile(`^(?:apps|libs|plugins)/[^/]+/`)
 
 const testEnvPrefix = "NUMEN_TEST_"
 
 type switchUse struct {
 	position string
 	what     string
-}
-
-func isUnshippedFile(filename string) bool {
-	if !shippedPath.MatchString(filepath.ToSlash(filename)) {
-		return true
-	}
-	if strings.HasSuffix(filename, "_test.go") {
-		return true
-	}
-	folders := strings.Split(filepath.ToSlash(filepath.Dir(filename)), "/")
-	return slices.ContainsFunc(folders, func(folder string) bool {
-		return folder == "testsupport" || strings.HasSuffix(folder, "test")
-	})
 }
 
 func isMockName(name string) bool {
@@ -68,7 +56,7 @@ func getFileSwitchUses(pkg *packages.Package, file *ast.File) []switchUse {
 	return uses
 }
 
-func getSwitchUses(pkgs []*packages.Package) (uses []switchUse, scanned int) {
+func getSwitchUses(root string, pkgs []*packages.Package) (uses []switchUse, scanned int) {
 	visited := map[string]bool{}
 	for _, pkg := range pkgs {
 		if pkg.TypesInfo == nil {
@@ -76,7 +64,7 @@ func getSwitchUses(pkgs []*packages.Package) (uses []switchUse, scanned int) {
 		}
 		for _, file := range pkg.Syntax {
 			filename := pkg.Fset.Position(file.Pos()).Filename
-			if isUnshippedFile(filename) || ast.IsGenerated(file) {
+			if isUnshippedFile(root, filename) || ast.IsGenerated(file) {
 				continue
 			}
 			if !visited[filename] {
@@ -90,11 +78,11 @@ func getSwitchUses(pkgs []*packages.Package) (uses []switchUse, scanned int) {
 	return slices.CompactFunc(uses, func(a, b switchUse) bool { return a == b }), scanned
 }
 
-func checkShippedCodeHasNoTestSwitch(t *testing.T, workspacePkgs [][]*packages.Package, minScanned int) {
+func checkShippedCodeHasNoTestSwitch(t *testing.T, root string, workspacePkgs [][]*packages.Package, minScanned int) {
 	t.Helper()
 	scanned := 0
 	for _, pkgs := range workspacePkgs {
-		uses, count := getSwitchUses(pkgs)
+		uses, count := getSwitchUses(root, pkgs)
 		scanned += count
 		for _, one := range uses {
 			t.Errorf("%s holds %s in code that is built without the numen_debug tag; move it into a file with that tag or into a test", one.position, one.what)
@@ -114,5 +102,28 @@ func Check(t *testing.T, workspace load.WorkspacePackages) {
 	for _, dir := range load.ListWorkspaceModules(t) {
 		all = append(all, workspace.ListModule(t, dir))
 	}
-	checkShippedCodeHasNoTestSwitch(t, all, 1000)
+	checkShippedCodeHasNoTestSwitch(t, load.RepoRootDir, all, 1000)
+}
+
+func getRelativePath(root, filename string) string {
+	for _, path := range []*string{&root, &filename} {
+		if resolved, err := filepath.EvalSymlinks(*path); err == nil {
+			*path = resolved
+		}
+	}
+	rel, err := filepath.Rel(root, filename)
+	if err != nil {
+		return ""
+	}
+	return filepath.ToSlash(rel)
+}
+
+func isUnshippedFile(root, filename string) bool {
+	rel := getRelativePath(root, filename)
+	if !shippedPath.MatchString(rel) || strings.HasSuffix(rel, "_test.go") {
+		return true
+	}
+	return slices.ContainsFunc(strings.Split(path.Dir(rel), "/"), func(folder string) bool {
+		return folder == "testsupport" || strings.HasSuffix(folder, "test")
+	})
 }

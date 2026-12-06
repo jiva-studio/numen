@@ -33,7 +33,7 @@ package engine
 func IsMockOff() bool { return false }
 `,
 	})
-	uses, scanned := getSwitchUses(load.LoadPackages(t, dir, []string{"GOWORK=off"}, "./..."))
+	uses, scanned := getSwitchUses(dir, load.LoadPackages(t, dir, []string{"GOWORK=off"}, "./..."))
 	var got []string
 	for _, one := range uses {
 		got = append(got, relativize(dir, one.position)+" "+one.what)
@@ -94,7 +94,7 @@ package engine
 const MockGenerated = 1
 `,
 	})
-	uses, scanned := getSwitchUses(load.LoadPackages(t, dir, []string{"GOWORK=off"}, "./..."))
+	uses, scanned := getSwitchUses(dir, load.LoadPackages(t, dir, []string{"GOWORK=off"}, "./..."))
 	if len(uses) != 0 {
 		t.Errorf("rejected %v, want nothing", uses)
 	}
@@ -124,7 +124,11 @@ func TestMain(m *testing.M) {
 
 func writeFixture(t *testing.T, files map[string]string) string {
 	t.Helper()
-	dir := t.TempDir()
+	return writeFixtureAt(t, t.TempDir(), files)
+}
+
+func writeFixtureAt(t *testing.T, dir string, files map[string]string) string {
+	t.Helper()
 	files["go.mod"] = "module fixture\n\ngo 1.26\n"
 	for name, text := range files {
 		path := filepath.Join(dir, filepath.FromSlash(name))
@@ -145,7 +149,7 @@ func TestTestSwitchRule_ReadsTheShippedModulesAndNotTools(t *testing.T) {
 		"plugins/ocr/backend/engine/p.go": text,
 		"tools/checks/structure/p/p.go":   text,
 	})
-	uses, scanned := getSwitchUses(load.LoadPackages(t, dir, []string{"GOWORK=off"}, "./..."))
+	uses, scanned := getSwitchUses(dir, load.LoadPackages(t, dir, []string{"GOWORK=off"}, "./..."))
 	var got []string
 	for _, one := range uses {
 		got = append(got, relativize(dir, one.position)+" "+one.what)
@@ -155,5 +159,16 @@ func TestTestSwitchRule_ReadsTheShippedModulesAndNotTools(t *testing.T) {
 	}
 	if scanned != 1 {
 		t.Errorf("scanned %d files, want 1", scanned)
+	}
+}
+
+// A checkout whose parent folder name ends in test is still read: the folders are taken from the path below the root.
+func TestTestSwitchRule_ReadsATreeUnderAParentNamedTest(t *testing.T) {
+	dir := writeFixtureAt(t, filepath.Join(t.TempDir(), "numen-test"), map[string]string{
+		"plugins/ocr/backend/engine/p.go": "package p\n\nconst Env = \"NUMEN_TEST_MOCK\"\n",
+	})
+	uses, scanned := getSwitchUses(dir, load.LoadPackages(t, dir, []string{"GOWORK=off"}, "./..."))
+	if len(uses) != 1 || scanned != 1 {
+		t.Errorf("rejected %v in %d files, want the one planted switch in 1 file", uses, scanned)
 	}
 }
