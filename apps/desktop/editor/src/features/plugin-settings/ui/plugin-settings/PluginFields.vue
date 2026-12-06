@@ -9,7 +9,7 @@ import { NumberField, Select, Slider, Switch } from '@numen/ui'
 import SettingRow from '@/shared/ui/setting-row/SettingRow.vue'
 import { PathField } from '../path-field'
 import type { InstallationSettings, MarkedSetting, PluginFieldsHost } from '../../types'
-import type { PluginInfo } from '@/entities/settings'
+import { SETTING_TYPE, type PluginInfo } from '@/entities/settings'
 import {
   useEnumFields,
   usePluginFields,
@@ -73,7 +73,7 @@ function getDrawnSettings() {
       @reset="onReset(setting)"
     >
       <Switch
-        v-if="setting.type === 'boolean'"
+        v-if="setting.type === SETTING_TYPE.boolean"
         :model-value="getBooleanSetting(setting.key, setting.default)"
         :aria-labelledby="labelledBy"
         :aria-describedby="describedBy"
@@ -81,7 +81,7 @@ function getDrawnSettings() {
       />
 
       <NumberField
-        v-else-if="setting.type === 'number'"
+        v-else-if="setting.type === SETTING_TYPE.number"
         :model-value="getNumberSetting(setting.key, setting.default)"
         :min="setting.min ?? -999999"
         :max="setting.max ?? 999999"
@@ -92,7 +92,7 @@ function getDrawnSettings() {
         @commit="(val) => val !== null && onSettingChange(setting.key, val)"
       />
 
-      <div v-else-if="setting.type === 'range'" class="settings__slider-container">
+      <div v-else-if="setting.type === SETTING_TYPE.range" class="settings__slider-container">
         <Slider
           :model-value="getNumberSetting(setting.key, setting.default)"
           :min="setting.min ?? 0"
@@ -110,7 +110,7 @@ function getDrawnSettings() {
       </div>
 
       <span
-        v-else-if="setting.type === 'enum'"
+        v-else-if="setting.type === SETTING_TYPE.enum"
         class="settings__enum"
         :data-testid="`setting-${setting.key}`"
       >
@@ -136,7 +136,7 @@ function getDrawnSettings() {
       </span>
 
       <PathField
-        v-else-if="setting.type === 'file'"
+        v-else-if="setting.type === SETTING_TYPE.file"
         :path="getStringSetting(setting.key, setting.default)"
         :problem="pathProblems[setting.key] ?? ''"
         :labelled-by="labelledBy"
@@ -148,7 +148,7 @@ function getDrawnSettings() {
       />
 
       <Select
-        v-else-if="setting.type === 'string' && getEnumOptions(setting).length > 0"
+        v-else-if="setting.type === SETTING_TYPE.string && getEnumOptions(setting).length > 0"
         :model-value="getEnumValue(setting) || getStringSetting(setting.key, setting.default)"
         :choices="getEnumChoices(setting)"
         :name="setting.title"

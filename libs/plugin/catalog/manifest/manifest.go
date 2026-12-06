@@ -14,73 +14,14 @@ import (
 	"time"
 )
 
-const (
-	// PermissionVaultRead allows reading files from the active vault.
-	PermissionVaultRead = "vault:read"
-
-	// PermissionVaultWrite allows modifying files in the active vault.
-	PermissionVaultWrite = "vault:write"
-
-	// PermissionVaultManage allows adding, renaming, removing and opening the vaults of the
-	// installation.
-	PermissionVaultManage = "vault:manage"
-
-	// PermissionLinkOpen allows a plugin to open external links in the system browser. It does not
-	// restrict network requests: a plugin is trusted code, and permissions are consent and API hygiene.
-	PermissionLinkOpen = "link:open"
-
-	// PermissionIndexRead allows reading the search index of a vault: its note titles, the stored
-	// vectors of its chunks, and the state of its embedding.
-	PermissionIndexRead = "index:read"
-
-	// PermissionSearchPolicy allows reading and setting the floor that a search by meaning applies.
-	PermissionSearchPolicy = "search:policy"
-
-	// PermissionWindowFocus allows focusing the window of the vault on a note or a file, and reading
-	// the tabs it has open.
-	PermissionWindowFocus = "window:focus"
-
-	// PermissionPluginsRead allows reading which plugins run, since when, how long each has been idle,
-	// when the host stops it for idleness, and its worst health item.
-	PermissionPluginsRead = "plugins:read"
-
-	// PermissionLogsRead allows reading and watching the structured log entries of the application,
-	// the database, the windows and the plugins.
-	PermissionLogsRead = "logs:read"
-
-	// PermissionIdentity allows asking the host to sign with the key of this device, under the id of the plugin,
-	// and reading what is public of the identity of this device. The plugin never holds a secret key.
-	PermissionIdentity = "identity"
-
-	// PermissionIdentityLink allows carrying the link of a new device, the revoke of a device and the restore of an identity between the core and the
-	// sync server: the relay channel, the sealed messages of a link, the chain to publish and the chain to adopt, and the restore of an identity: the pending restore, the signature of the recovery key and its completion. The
-	// plugin never sees the QR text or the confirmation code.
-	PermissionIdentityLink = "identity:link"
-
-	// PermissionDependencyFetch allows asking the host to download a file from an https address the plugin
-	// names, with a checksum or without, into the folder of downloaded dependencies shared by all plugins. It
-	// does not restrict network requests of the plugin itself.
-	PermissionDependencyFetch = "dependency:fetch"
-
-	// PermissionConnectionsUse is the start of the permission connections:use:<operation>, which allows
-	// calling the operation through every connection that serves it, and listing those connections and the
-	// values of their row fields. No setting of rows of the plugin lists the operation.
-	PermissionConnectionsUse = "connections:use:"
-)
+// PermissionConnectionsUse is the start of the permission connections:use:<operation>, which allows
+// calling the operation through every connection that serves it, and listing those connections and the
+// values of their row fields. No setting of rows of the plugin lists the operation.
+const PermissionConnectionsUse = "connections:use:"
 
 // ProtocolVersion is the plugin protocol version of this host. A test of manifestjson keeps it equal to
 // the version of the protocol library.
 const ProtocolVersion = 1
-
-// ListPluginPermissions returns every permission a manifest may declare, in its canonical spelling, besides the
-// permissions connections:use:<operation>.
-func ListPluginPermissions() []string {
-	return []string{
-		PermissionVaultRead, PermissionVaultWrite, PermissionVaultManage, PermissionLinkOpen,
-		PermissionIndexRead, PermissionSearchPolicy, PermissionWindowFocus, PermissionPluginsRead,
-		PermissionLogsRead, PermissionIdentity, PermissionIdentityLink, PermissionDependencyFetch,
-	}
-}
 
 // FormatConnectionsUse returns the permission to call the operation through every connection that serves it.
 func FormatConnectionsUse(operation string) string {
@@ -166,38 +107,8 @@ var (
 	manifestNoteTypePattern = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
 )
 
-// SettingTypeString is the type of a setting that holds a text string.
-const SettingTypeString = "string"
-
 // SettingGenerateToken makes the host store 32 random bytes in hex in a setting that holds no value.
 const SettingGenerateToken = "token"
-
-// SettingTypeEnum is the type of a setting that holds one of its options.
-const SettingTypeEnum = "enum"
-
-// SettingTypeFile is the type of a setting that holds a file path on this machine.
-const SettingTypeFile = "file"
-
-// SettingTypeConnections is the type of a setting that holds rows of connections: each names a
-// connection and holds the values of the row fields of its type.
-const SettingTypeConnections = "connections"
-
-// SettingTypeList is the type of a setting that holds a list of distinct, non-empty strings.
-const SettingTypeList = "list"
-
-// SettingTypeSlots is the type of the setting that keeps the order and the visibility of the entries of
-// the slots a plugin draws: an object by slot name, each a list of { id, hidden }.
-const SettingTypeSlots = "slots"
-
-// SettingTypeNumber is the type of a setting that holds a float64; a listener names one as its port.
-const SettingTypeNumber = "number"
-
-// settingTypeBoolean is the type of a setting that stores true or false.
-const settingTypeBoolean = CommandArgumentBoolean
-
-func listSettingTypes() []string {
-	return []string{settingTypeBoolean, SettingTypeString, SettingTypeNumber, SettingTypeEnum, "range", SettingTypeFile, SettingTypeConnections, SettingTypeList, SettingTypeSlots}
-}
 
 // Backend describes the server-side executable of a plugin. A zero IdleStopSeconds takes the idle limit
 // of the host. An empty Lifecycle is LifecycleOnDemand. Requires lists the host conditions the process runs under.

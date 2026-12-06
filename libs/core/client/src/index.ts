@@ -70,9 +70,9 @@ export {
   type TextLinkRequest,
   type TextLinkRpc,
 } from './textLinks'
+export { PERMISSION, CONNECTION_FIELD_TYPE, type ConnectionFieldType } from './vocabulary'
 export {
   type ConnectionValue,
-  type ConnectionFieldType,
   type ConnectionFieldInfo,
   type ConnectionTypeInfo,
   type ConnectionOperationInfo,

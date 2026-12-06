@@ -2,6 +2,7 @@
  * The state of a plugin for the plugin list and page, from its enabled setting and its health items.
  */
 import type { PluginHealth, PluginInfo } from './pluginInfo'
+import { SETTING_TYPE } from './vocabulary'
 
 /** What a plugin's state badge shows. */
 export type PluginState = 'enabled' | 'disabled' | 'stopped' | 'error' | 'warning' | 'available'
@@ -35,4 +36,4 @@ export const hasStateLabel = (state: PluginState): boolean => LABELED_STATES.inc
 
 /** Whether a plugin declares a setting of rows of connections; such a setting is drawn in its own section. */
 export const hasConnectionSettings = (info: PluginInfo | undefined): boolean =>
-  info?.settings.some((one) => one.type === 'connections') ?? false
+  info?.settings.some((one) => one.type === SETTING_TYPE.connections) ?? false

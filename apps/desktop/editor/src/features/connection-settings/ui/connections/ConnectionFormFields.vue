@@ -5,10 +5,11 @@
  * field and the form says so.
  */
 import { computed } from 'vue'
-import type {
-  ConnectionFieldInfo,
-  ConnectionTypeInfo,
-  ConnectionValue,
+import {
+  CONNECTION_FIELD_TYPE,
+  type ConnectionFieldInfo,
+  type ConnectionTypeInfo,
+  type ConnectionValue,
 } from '@/entities/connection'
 import type { ConnectionFormView } from '../../model/connectionForm'
 import { WORDS as words } from '../../words'
@@ -34,13 +35,13 @@ const hasNothingToEnter = computed(() => props.view.fields.length === 0)
 
 /* -------------------------------- Handlers -------------------------------- */
 function onUpdate(field: ConnectionFieldInfo, value: ConnectionValue): void {
-  if (field.type === 'secret') emit('update-secret', field.key, value)
+  if (field.type === CONNECTION_FIELD_TYPE.secret) emit('update-secret', field.key, value)
   else emit('update-value', field.key, value)
 }
 
 /* -------------------------------- Helpers --------------------------------- */
 function getValue(field: ConnectionFieldInfo): ConnectionValue | undefined {
-  return field.type === 'secret' ? props.secrets[field.key] : props.values[field.key]
+  return field.type === CONNECTION_FIELD_TYPE.secret ? props.secrets[field.key] : props.values[field.key]
 }
 </script>
 
@@ -63,7 +64,7 @@ function getValue(field: ConnectionFieldInfo): ConnectionValue | undefined {
       :key="`${type.id}:${field.key}`"
       :field="field"
       :value="getValue(field)"
-      :is-stored="field.type === 'secret' && view.storedKeys.includes(field.key)"
+      :is-stored="field.type === CONNECTION_FIELD_TYPE.secret && view.storedKeys.includes(field.key)"
       @update="(value) => onUpdate(field, value)"
     />
 
