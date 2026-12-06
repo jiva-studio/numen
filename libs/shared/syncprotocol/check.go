@@ -49,7 +49,6 @@ func CheckRevision(revision *syncv1.Revision) error {
 	return nil
 }
 
-// checkRevisionShape is CheckRevision without the demand for enc_meta of a revision that has a blob.
 func checkRevisionShape(revision *syncv1.Revision) error {
 	if revision == nil {
 		return fmt.Errorf("%w: it is missing", ErrInvalidRevision)

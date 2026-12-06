@@ -43,7 +43,6 @@ type searchCall struct {
 	hasVault bool
 }
 
-// begin authorizes a search call that works a vault.
 func (e *searchEndpoint) begin(header http.Header) (searchCall, error) {
 	call, err := e.beginUnscoped(header)
 	if err != nil || call.search == nil {
@@ -57,7 +56,6 @@ func (e *searchEndpoint) begin(header http.Header) (searchCall, error) {
 	return call, nil
 }
 
-// beginUnscoped authorizes a search call that works no vault.
 func (e *searchEndpoint) beginUnscoped(header http.Header) (searchCall, error) {
 	pluginID, err := e.endpoint.Authenticate(header.Get("Authorization"))
 	if err != nil {
@@ -66,7 +64,6 @@ func (e *searchEndpoint) beginUnscoped(header http.Header) (searchCall, error) {
 	return searchCall{search: e.endpoint.callers.Lent.GetPluginSearch(), pluginID: pluginID}, nil
 }
 
-// getRefusal is the refusal of a call that works a vault.
 func (c searchCall) getRefusal() v1.ErrorCode {
 	if code := c.getUnscopedRefusal(); code != v1.ErrorCode_ERROR_CODE_UNSPECIFIED {
 		return code
@@ -77,7 +74,6 @@ func (c searchCall) getRefusal() v1.ErrorCode {
 	return v1.ErrorCode_ERROR_CODE_UNSPECIFIED
 }
 
-// getUnscopedRefusal is the refusal of a call that works no vault.
 func (c searchCall) getUnscopedRefusal() v1.ErrorCode {
 	if c.search == nil {
 		return v1.ErrorCode_ERROR_CODE_NO_SEARCH_SOURCE

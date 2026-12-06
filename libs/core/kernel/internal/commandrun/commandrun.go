@@ -130,12 +130,10 @@ func (u Runner) checkCall(ctx context.Context, v domain.Vault, declared manifest
 	return plugin.CheckCommandArguments(declared, call, HasItems(u.conditions, declared))
 }
 
-// checkPath checks the condition of a command over the note at the path of the call; a note that is gone fails.
 func (u Runner) checkPath(ctx context.Context, v domain.Vault, declared manifest.Command, call plugin.CommandCall) error {
 	return u.checkPathOf(ctx, v, declared, call, failOnGone)
 }
 
-// checkListedPath is checkPath for a path the caller listed: a note that is gone is checked as a path with no note.
 func (u Runner) checkListedPath(ctx context.Context, v domain.Vault, declared manifest.Command, call plugin.CommandCall) error {
 	return u.checkPathOf(ctx, v, declared, call, checkGoneAsAbsent)
 }
