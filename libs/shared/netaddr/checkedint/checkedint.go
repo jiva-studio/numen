@@ -3,11 +3,7 @@
 // function returns the value that has the same bits.
 package checkedint
 
-import (
-	"math"
-
-	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
-)
+import "math"
 
 // ClampInt32 returns n, or the nearest int32 when n does not fit.
 func ClampInt32(n int) int32 {
