@@ -1,4 +1,5 @@
-import type { Disposable, JsonValue } from './types'
+import type { JsonValue } from './json'
+import type { Disposable } from './types'
 
 // LogLevel is the severity of a structured log entry.
 export type LogLevel = 'debug' | 'info' | 'warning' | 'error'

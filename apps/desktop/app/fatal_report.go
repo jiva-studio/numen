@@ -225,13 +225,7 @@ func getIndexFatalReport(cfg container.Config, failure index.OpenFailure, why er
 func getIndexPath(cfg container.Config) string { return cfg.IndexPath }
 
 func getSettingsPath(cfg container.Config) string {
-	if cfg.SettingsPath != "" {
-		return cfg.SettingsPath
-	}
-	if cfg.RegistryPath != "" {
-		return filepath.Join(filepath.Dir(cfg.RegistryPath), "numen.json")
-	}
-	path, err := settings.GetPath()
+	path, err := settings.LocateFile(cfg.SettingsPath, cfg.RegistryPath)
 	if err != nil {
 		return ""
 	}

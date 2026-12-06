@@ -243,7 +243,7 @@ test('no source records where a note found by its name is shown', () => {
   assert.deepEqual(warnings, ['unknown key "contributes.tabKinds[0].isNoteDestination"'])
 
   const sdkFields = readInterfaceFields(
-    join(ROOT, 'libs/plugin/sdk-ts/src/types.ts'),
+    join(ROOT, 'libs/plugin/sdk-ts/src/tabKind.ts'),
     'TabKindRegistration',
   )
   assert.ok(sdkFields.includes('kind'))
@@ -259,7 +259,7 @@ test('a command declaration says nothing of where it is shown', () => {
   }
 
   const sdkFields = readInterfaceFields(
-    join(ROOT, 'libs/plugin/sdk-ts/src/types.ts'),
+    join(ROOT, 'libs/plugin/sdk-ts/src/commands/registration.ts'),
     'CommandRegistration',
   )
   assert.ok(sdkFields.includes('id'))

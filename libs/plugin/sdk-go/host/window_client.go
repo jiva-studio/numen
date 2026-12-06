@@ -8,10 +8,25 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
+	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
 
+// WindowClient calls HostWindowService for the main window of a vault.
+type WindowClient struct {
+	window numenv1connect.HostWindowServiceClient
+	vault  string
+}
+
 var _ Window = (*WindowClient)(nil)
+
+// With returns the client for the vault with the given identity.
+func (c *WindowClient) With(id domain.VaultID) *WindowClient {
+	linked := *c
+	linked.vault = string(id)
+	return &linked
+}
 
 func readWindowCallError(err error) error {
 	if connect.CodeOf(err) == connect.CodePermissionDenied {

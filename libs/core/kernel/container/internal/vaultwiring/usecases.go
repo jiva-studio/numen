@@ -70,7 +70,7 @@ func CreateNoteUseCases(c Parts, db *Index, index edit.IndexUpdater, views NoteV
 	moveDeps := note.MoveDeps{
 		Readers: c.Readers, Writers: c.Writers, Links: links, Names: names,
 		Sources: db.Sources(), Index: index, Now: c.Clock, Entropy: GetEntropy(),
-		Drawing: views.Moves, Sync: c.SyncSetting,
+		Drawing: views.Moves, Sync: c.FollowSetting,
 	}
 	mover := note.NewMove(moveDeps)
 
