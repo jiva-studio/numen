@@ -43,8 +43,12 @@ export const Short: Story = {
     await expect(fingerprint).toBeVisible()
     const selection = window.getSelection()!
     selection.selectAllChildren(fingerprint)
+    let copied = ''
+    const onCopy = () => (copied = selection.toString())
+    document.addEventListener('copy', onCopy)
     await userEvent.copy()
-    await expect(await navigator.clipboard.readText()).toBe(VALUE)
+    document.removeEventListener('copy', onCopy)
+    await expect(copied).toBe(VALUE)
     selection.removeAllRanges()
   },
 }
