@@ -73,18 +73,24 @@ func getAmbientUses(pkgs []*packages.Package) (uses []ambientUse, scanned int) {
 				visited[filename] = true
 				scanned++
 			}
-			ast.Inspect(file, func(node ast.Node) bool {
-				if ident, ok := node.(*ast.Ident); ok {
-					uses = appendAmbientUse(uses, pkg, ident, visited)
-				}
-				return true
-			})
+			uses = append(uses, getFileAmbientUses(pkg, file, visited)...)
 		}
 	}
 	slices.SortFunc(uses, func(a, b ambientUse) int {
 		return strings.Compare(a.position+" "+a.name, b.position+" "+b.name)
 	})
 	return uses, scanned
+}
+
+func getFileAmbientUses(pkg *packages.Package, file *ast.File, visited map[string]bool) []ambientUse {
+	var uses []ambientUse
+	ast.Inspect(file, func(node ast.Node) bool {
+		if ident, ok := node.(*ast.Ident); ok {
+			uses = appendAmbientUse(uses, pkg, ident, visited)
+		}
+		return true
+	})
+	return uses
 }
 
 func appendAmbientUse(uses []ambientUse, pkg *packages.Package, ident *ast.Ident, visited map[string]bool) []ambientUse {
