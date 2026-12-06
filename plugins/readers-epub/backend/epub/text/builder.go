@@ -184,10 +184,9 @@ func resolveImageSource(base, url string) string {
 	return ""
 }
 
-// resolveEntryAddress resolves an address without a scheme against the archive. Resolving can make one:
-// "/javascript:x" and "javascript%3Ax" both come out as "javascript:x", so such an address is dropped.
 func resolveEntryAddress(base, url string) string {
 	resolved := href.ResolveWithFragment(base, url)
+	// Resolving can make a scheme: "/javascript:x" and "javascript%3Ax" both come out as "javascript:x".
 	if parseScheme(removeSpacesAndControls(resolved)) != "" {
 		return ""
 	}
