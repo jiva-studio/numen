@@ -1,49 +1,18 @@
 ---
 /**
  * The Code audit tab of a plugin page: the result of the latest audit and its summary, with its
- * findings and the earlier audits folded away.
+ * findings and the earlier audits folded away. The browser replaces the audit the page was built
+ * with by the published audit file.
  */
-import { type CatalogPlugin, formatDate } from './catalog'
-import { EN } from '../../scripts/i18n-en'
+import { type CatalogPlugin } from './catalog'
+import { getAuditUrl, renderAudit } from './auditView'
 
 interface Props {
   plugin: CatalogPlugin
 }
 
-const SEVERITY_ORDER = { critical: 0, warning: 1, info: 2 } as const
-const SEVERITY_LABELS = { critical: 'Critical', warning: 'Warning', info: 'Note' } as const
-
 const { plugin } = Astro.props
-const audit = plugin.audit ?? null
-const records = audit?.records ?? []
-const latest = audit
-  ? (records.find((one) => one.version === audit.version && one.auditedAt === audit.auditedAt) ??
-    null)
-  : null
-const findings = [...(latest?.findings ?? [])].sort(
-  (a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity],
-)
-const earlier = records.filter((one) => one !== latest)
-
-const getStatusLabel = (status: string): string => EN[`plugin_status_${status}`] ?? status
-
-const coverage = audit?.coverage ?? null
-const readShare =
-  coverage && coverage.charsTotal > 0
-    ? Math.round((100 * coverage.charsRead) / coverage.charsTotal)
-    : null
-
-const getFindingUrl = (commit: string, file: string, line: number | null): string => {
-  const basePath = plugin.source.path ? `${plugin.source.path}/` : ''
-  const anchor = line ? `#L${line}` : ''
-  return `https://github.com/${plugin.source.repo}/blob/${commit || 'main'}/${basePath}${file}${anchor}`
-}
-
-/** `text` split at its backtick code spans: the odd pieces are code. */
-const splitCode = (text: string): string[] => text.split(/`([^`]+)`/)
-
-const getFindingPlace = (file: string, line: number | null): string =>
-  `${file.split('/').pop() ?? file}${line ? `:${line}` : ''}`
+const source = { repo: plugin.source.repo, path: plugin.source.path }
 ---
 
 <div class="plugin-audit">
@@ -54,68 +23,29 @@ const getFindingPlace = (file: string, line: number | null): string =>
       </p>
     )
   }
-
-  {
-    !audit ? (
-      <p class="plugin-muted">No automated code audit has been recorded for this plugin yet.</p>
-    ) : (
-      <>
-        <p class="plugin-audit__summary" data-status={audit.status}>
-          <strong>{getStatusLabel(audit.status)}</strong>
-          {' · '}
-          <time datetime={audit.auditedAt}>{formatDate(audit.auditedAt)}</time>
-          {audit.model && <span> · Reviewed by {audit.modelName ?? audit.model}</span>}
-          {readShare !== null && <span> · read {readShare}% of the code</span>}
-        </p>
-        <p>
-          {splitCode(audit.summary).map((piece, index) =>
-            index % 2 === 1 ? <code>{piece}</code> : piece,
-          )}
-        </p>
-
-        {findings.length > 0 && (
-          <details class="plugin-audit__fold">
-            <summary>Findings ({findings.length})</summary>
-            <ul class="plugin-audit__findings">
-              {findings.map((finding) => (
-                <li data-severity={finding.severity}>
-                  <span class="plugin-audit__severity">{SEVERITY_LABELS[finding.severity]}</span>
-                  <span>
-                    {splitCode(finding.message).map((piece, index) =>
-                      index % 2 === 1 ? <code>{piece}</code> : piece,
-                    )}
-                  </span>
-                  {finding.file && (
-                    <a
-                      class="plugin-audit__place"
-                      href={getFindingUrl(latest?.commit ?? '', finding.file, finding.line)}
-                      target="_blank"
-                      rel="noopener"
-                    >
-                      {getFindingPlace(finding.file, finding.line)}
-                    </a>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
-
-        {earlier.length > 0 && (
-          <details class="plugin-audit__fold">
-            <summary>Earlier audits ({earlier.length})</summary>
-            <ul class="plugin-audit__records">
-              {earlier.map((record) => (
-                <li data-status={record.status}>
-                  <span>v{record.version}</span>
-                  <strong>{getStatusLabel(record.status)}</strong>
-                  <time datetime={record.auditedAt}>{formatDate(record.auditedAt)}</time>
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
-      </>
-    )
-  }
+  <div
+    data-audit-url={getAuditUrl(plugin.id)}
+    data-audit-version={plugin.version}
+    data-audit-source={JSON.stringify(source)}
+    set:html={renderAudit(plugin.audit?.records ?? [], plugin.version, source)}
+  />
 </div>
+
+<script>
+  import { renderAudit } from './auditView'
+
+  // The CDN keeps the file for a month; no-cache asks it whether the file changed.
+  for (const element of document.querySelectorAll<HTMLElement>('[data-audit-url]')) {
+    const { auditUrl, auditVersion, auditSource } = element.dataset
+    if (!auditUrl || !auditVersion || !auditSource) continue
+    fetch(auditUrl, { cache: 'no-cache' })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((file) => {
+        if (file && Array.isArray(file.records)) {
+          element.innerHTML = renderAudit(file.records, auditVersion, JSON.parse(auditSource))
+        }
+      })
+      // Without the file the page keeps the audit it was built with.
+      .catch(() => undefined)
+  }
+</script>

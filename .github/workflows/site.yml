@@ -90,7 +90,7 @@ jobs:
       - name: Test the plugin registry and the plugin audit
         if: github.event_name != 'workflow_dispatch'
         run: |
-          node --test tools/plugin-registry/*.test.mjs tools/plugin-audit/*.test.mjs apps/landing/tools/plugin-registry.test.mjs
+          node --test tools/plugin-registry/*.test.mjs tools/plugin-audit/*.test.mjs apps/landing/tools/plugin-registry.test.mjs apps/landing/tools/audit-view.test.mjs
           (cd tools/plugin-registry/gosource && go test ./...)
 
       - name: Test the status page
