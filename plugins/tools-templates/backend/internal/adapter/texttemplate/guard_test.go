@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/plugins/tools-templates/backend/domain/engine"
-	"github.com/jiva-studio/numen/plugins/tools-templates/backend/internal/adapter/texttemplate"
 )
 
 const fanOut = `{{ define "a" }}{{ template "b" }}{{ template "b" }}{{ end }}` +
