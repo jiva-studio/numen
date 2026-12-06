@@ -27,11 +27,11 @@ const tip = useTooltip()
     @mouseleave="tip.close"
   >
     <span aria-hidden="true">
-      <span>{{ short.first }}</span>
+      <span class="fingerprint__keep">{{ short.first }}{{ short.last ? ' ' : '' }}</span>
       <template v-if="short.last">
-        <span class="fingerprint__gap"> … </span>
-        <span class="sr-only fingerprint__rest"> {{ short.middle }} </span>
-        <span>{{ short.last }}</span>
+        <span class="fingerprint__gap">…</span>
+        <span class="sr-only">{{ short.middle }}</span>
+        <span class="fingerprint__keep">{{ ' ' + short.last }}</span>
       </template>
     </span>
     <Teleport to="body">
@@ -73,13 +73,12 @@ const tip = useTooltip()
   white-space: nowrap;
 }
 
-.fingerprint__rest {
+.fingerprint__keep {
   white-space: pre;
 }
 
 .fingerprint__gap {
   user-select: none;
-  white-space: pre;
 }
 
 .fingerprint__tip {
