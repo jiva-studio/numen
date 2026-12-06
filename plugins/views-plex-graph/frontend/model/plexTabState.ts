@@ -1,6 +1,6 @@
 import type { Component, ComputedRef, Ref } from 'vue'
 import type { MenuItem } from '@numen/ui'
-import type { NoteConnection, PathRename, PluginContext } from '@numen/plugin-sdk'
+import type { NoteConnection, PathRename } from '@numen/plugin-sdk'
 import type { NoteGraph } from '../lib/noteGraph'
 import type { PlexDestination, PlexGraph, PlexRelation } from '../lib/plexGraph'
 import type { PlexLook } from './plexLook'
@@ -84,9 +84,4 @@ export interface PlexTabState {
   readonly inspector: PlexLinkInspectorState
   readonly reportFailure: PlexFailureReporter['reportFailure']
   readonly pluginId?: string
-}
-
-export interface PlexGraphViewProps {
-  readonly state: PlexTabState
-  readonly context?: PluginContext
 }
