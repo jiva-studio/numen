@@ -102,14 +102,13 @@ function onClear(): void {
   block-size: 1.5rem;
   padding: 0;
   border: none;
-  border-radius: var(--numen-radius-tight);
+  appearance: none;
   background: none;
   color: var(--numen-hushed);
   cursor: pointer;
 }
 
 .plugin-search__clear:hover {
-  background-color: var(--settings-hover-bg);
   color: var(--numen-ink);
 }
 </style>

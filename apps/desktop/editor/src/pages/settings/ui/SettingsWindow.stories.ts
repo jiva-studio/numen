@@ -173,9 +173,9 @@ export const Settings: Story = {
 }
 
 /**
- * The page of a plugin: the heading is the path from Settings through the category to the plugin,
- * the plugin its title, and the switch of the plugin is at the right. Settings and the category
- * return to the list with the search kept; there is no back arrow.
+ * The page of a plugin: the heading is the path from Settings to the plugin,
+ * the plugin its title, and the switch of the plugin is at the right. Settings returns to the
+ * list with the search kept; there is no back arrow.
  */
 export const SettingsHeadingOfAPluginPage: Story = {
   render: () => ({
@@ -196,7 +196,7 @@ export const SettingsHeadingOfAPluginPage: Story = {
     const canvas = within(canvasElement)
     const path = await canvas.findByRole('navigation', { name: 'Path' })
     await expect(within(path).getByRole('button', { name: 'Settings' })).toBeVisible()
-    await expect(within(path).getByRole('button', { name: 'Agents' })).toBeVisible()
+    await expect(within(path).queryByRole('button', { name: 'Agents' })).toBeNull()
     await expect(within(path).getByText('Claude Code Agent')).toHaveAttribute(
       'aria-current',
       'page',
@@ -204,7 +204,7 @@ export const SettingsHeadingOfAPluginPage: Story = {
     await expect(canvas.getByRole('switch', { name: 'Enabled Claude Code Agent' })).toBeVisible()
     await expect(canvas.queryByRole('button', { name: 'Back' })).toBeNull()
 
-    await userEvent.click(within(path).getByRole('button', { name: 'Agents' }))
+    await userEvent.click(within(path).getByRole('button', { name: 'Settings' }))
     await expect(await canvas.findByRole('searchbox', { name: 'Search plugins' })).toHaveValue(
       'claude',
     )
