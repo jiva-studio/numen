@@ -175,7 +175,8 @@ func TestReplaceChunks_RetainsRowsOfRepeatedText(t *testing.T) {
 	})
 	// A run in which no row was ever kept, or no source ever held one text twice, or
 	// nothing was ever removed, exercises none of the three rules.
-	if retained < 20 || twice < 10 || removed < 25 {
+	// Short mode runs 20 rapid checks; the sample-count floors apply to the full 100-check run.
+	if !testing.Short() && (retained < 20 || twice < 10 || removed < 25) {
 		t.Fatalf("%d rows were kept, %d texts stood twice in one source, "+
 			"and %d texts were cut away", retained, twice, removed)
 	}
