@@ -21,17 +21,17 @@ import (
 func makeWavBytes(rate, channels int, samples []int16) []byte {
 	var body []byte
 	for _, s := range samples {
-		body = binary.LittleEndian.AppendUint16(body, checkedint.ConvertToUint16Bits(s))
+		body = binary.LittleEndian.AppendUint16(body, uint16(int(s)&0xffff))
 	}
 	out := []byte("RIFF")
 	out = binary.LittleEndian.AppendUint32(out, checkedint.ClampUint32(36+len(body)))
 	out = append(out, "WAVEfmt "...)
 	out = binary.LittleEndian.AppendUint32(out, 16)
 	out = binary.LittleEndian.AppendUint16(out, 1)
-	out = binary.LittleEndian.AppendUint16(out, checkedint.ClampUint16(channels))
+	out = binary.LittleEndian.AppendUint16(out, uint16(channels&0xffff))
 	out = binary.LittleEndian.AppendUint32(out, checkedint.ClampUint32(rate))
 	out = binary.LittleEndian.AppendUint32(out, checkedint.ClampUint32(rate*channels*2))
-	out = binary.LittleEndian.AppendUint16(out, checkedint.ClampUint16(channels*2))
+	out = binary.LittleEndian.AppendUint16(out, uint16(channels*2&0xffff))
 	out = binary.LittleEndian.AppendUint16(out, 16)
 	out = append(out, "data"...)
 	out = binary.LittleEndian.AppendUint32(out, checkedint.ClampUint32(len(body)))

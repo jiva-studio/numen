@@ -202,7 +202,6 @@ func (w riffWave) readSample(raw []byte) (float32, error) {
 	}
 }
 
-// signExtend16 is the signed 16-bit value that has the bits of v.
 func signExtend16(v uint16) int {
 	return (int(v) ^ 0x8000) - 0x8000
 }

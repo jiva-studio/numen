@@ -1,6 +1,7 @@
 package sound
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"math"
@@ -15,7 +16,7 @@ import (
 func encodeWav(rate, channels int, samples []int16) []byte {
 	var body []byte
 	for _, one := range samples {
-		body = binary.LittleEndian.AppendUint16(body, checkedint.ConvertToUint16Bits(one))
+		body = binary.LittleEndian.AppendUint16(body, uint16(int(one)&0xffff))
 	}
 
 	out := []byte("RIFF")
@@ -23,10 +24,10 @@ func encodeWav(rate, channels int, samples []int16) []byte {
 	out = append(out, "WAVEfmt "...)
 	out = binary.LittleEndian.AppendUint32(out, 16)
 	out = binary.LittleEndian.AppendUint16(out, 1)
-	out = binary.LittleEndian.AppendUint16(out, checkedint.ClampUint16(channels))
+	out = binary.LittleEndian.AppendUint16(out, uint16(channels&0xffff))
 	out = binary.LittleEndian.AppendUint32(out, checkedint.ClampUint32(rate))
 	out = binary.LittleEndian.AppendUint32(out, checkedint.ClampUint32(rate*channels*2))
-	out = binary.LittleEndian.AppendUint16(out, checkedint.ClampUint16(channels*2))
+	out = binary.LittleEndian.AppendUint16(out, uint16(channels*2&0xffff))
 	out = binary.LittleEndian.AppendUint16(out, 16)
 	out = append(out, "data"...)
 	out = binary.LittleEndian.AppendUint32(out, checkedint.ClampUint32(len(body)))
@@ -35,10 +36,10 @@ func encodeWav(rate, channels int, samples []int16) []byte {
 
 func encodeCustomWav(format, channels, rate, bits int, fmtExtra, data []byte) []byte {
 	fmtBody := make([]byte, 16+len(fmtExtra))
-	binary.LittleEndian.PutUint16(fmtBody[0:2], checkedint.ClampUint16(format))
-	binary.LittleEndian.PutUint16(fmtBody[2:4], checkedint.ClampUint16(channels))
+	binary.LittleEndian.PutUint16(fmtBody[0:2], uint16(format&0xffff))
+	binary.LittleEndian.PutUint16(fmtBody[2:4], uint16(channels&0xffff))
 	binary.LittleEndian.PutUint32(fmtBody[4:8], checkedint.ClampUint32(rate))
-	binary.LittleEndian.PutUint16(fmtBody[14:16], checkedint.ClampUint16(bits))
+	binary.LittleEndian.PutUint16(fmtBody[14:16], uint16(bits&0xffff))
 	copy(fmtBody[16:], fmtExtra)
 
 	out := []byte("RIFF")
@@ -291,8 +292,10 @@ func TestSignedSamplesOfAnyWidth(t *testing.T) {
 func BenchmarkWavDecode16Bit(b *testing.B) {
 	pcm := make([]int16, 44100*60)
 	rng := rand.New(rand.NewSource(1))
-	for i := range pcm {
-		pcm[i] = checkedint.ClampInt16(rng.Intn(65536) - 32768)
+	raw := make([]byte, 2*len(pcm))
+	rng.Read(raw)
+	if err := binary.Read(bytes.NewReader(raw), binary.LittleEndian, pcm); err != nil {
+		b.Fatal(err)
 	}
 	w, err := parseWav(encodeWav(44100, 1, pcm))
 	if err != nil {
@@ -331,15 +334,6 @@ func TestAnIntegerWavWiderThanThirtyTwoBitsIsRefused(t *testing.T) {
 		samples, rate, err := Read(encodeCustomWav(1, 1, 16000, bits, nil, make([]byte, bits/8)))
 		if err == nil {
 			t.Errorf("a wav of %d-bit integer samples read as %v at %d hertz, want an error", bits, samples, rate)
-		}
-	}
-}
-
-func TestSignExtend16KeepsTheBitsOfTheSample(t *testing.T) {
-	cases := map[uint16]int{0: 0, 1: 1, 0x7fff: 32767, 0x8000: -32768, 0xffff: -1, 0xfffe: -2}
-	for bits, want := range cases {
-		if got := signExtend16(bits); got != want {
-			t.Errorf("signExtend16(%#x) = %d, want %d", bits, got, want)
 		}
 	}
 }
