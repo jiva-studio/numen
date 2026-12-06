@@ -204,7 +204,13 @@ func (h *heldTimer) Schedule(d time.Duration, fn func()) func() bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.scheduled, h.delay = fn, d
-	return func() bool { return true }
+	return func() bool {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		stopped := h.scheduled != nil
+		h.scheduled = nil
+		return stopped
+	}
 }
 
 func (h *heldTimer) getKill() func() {
