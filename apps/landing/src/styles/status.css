@@ -1,12 +1,5 @@
 /* ------------------------------ Status page ------------------------------- */
-body:has(.st-body) {
-  display: flex;
-  flex-direction: column;
-  min-height: 100vh;
-}
-
 .st-body {
-  flex: 1;
   padding: 3rem 0 4.5rem;
 }
 

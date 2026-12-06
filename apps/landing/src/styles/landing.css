@@ -23,8 +23,15 @@ body {
 }
 
 body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
   user-select: text;
   -webkit-user-select: text;
+}
+
+body > main {
+  flex: 1 0 auto;
 }
 
 @layer base {
