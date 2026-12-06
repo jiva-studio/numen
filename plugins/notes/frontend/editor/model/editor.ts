@@ -120,10 +120,47 @@ function watchConfiguration(
   )
 }
 
+/**
+ * The line a caller asked the editor to show. The request waits until the view holds text, and
+ * settles when the line is shown or the editor is taken away.
+ */
+function createLineRequests(getView: () => EditorView | null) {
+  let owed: { readonly line: number; readonly settle: () => void } | null = null
+
+  const apply = (): void => {
+    const view = getView()
+    if (!owed || !view || view.state.doc.length === 0) return
+    const { line, settle } = owed
+    owed = null
+    const lineNumber = Math.min(Math.max(Math.trunc(line), 0) + 1, view.state.doc.lines)
+    const { from } = view.state.doc.line(lineNumber)
+    view.dispatch({
+      selection: { anchor: from },
+      effects: EditorView.scrollIntoView(from, { y: 'start' }),
+    })
+    view.focus()
+    settle()
+  }
+
+  return {
+    apply,
+    cancel: (): void => {
+      owed?.settle()
+      owed = null
+    },
+    reveal: (line: number): Promise<void> =>
+      new Promise((resolve) => {
+        owed?.settle()
+        owed = { line, settle: resolve }
+        apply()
+      }),
+  }
+}
+
 export function useEditor(options: EditorStateOptions) {
   let view: EditorView | null = null
   let lastEmitted: string | null = null
-  let owed: { readonly line: number; readonly settle: () => void } | null = null
+  const lines = createLineRequests(() => view)
 
   const readers = createSettingReaders(options)
 
@@ -164,20 +201,19 @@ export function useEditor(options: EditorStateOptions) {
         ],
       }),
     })
-    applyOwedLine()
+    lines.apply()
   })
 
   onBeforeUnmount(() => {
     view?.destroy()
     view = null
-    owed?.settle()
-    owed = null
+    lines.cancel()
   })
 
   watch(options.text, (newText) => {
     if (!view || newText === lastEmitted || view.state.doc.toString() === newText) return
     view.dispatch(replace(view.state, newText))
-    applyOwedLine()
+    lines.apply()
   })
 
   watchConfiguration(options.props, readers, () => view)
@@ -192,30 +228,9 @@ export function useEditor(options: EditorStateOptions) {
     view?.requestMeasure()
   }
 
-  const applyOwedLine = (): void => {
-    if (!owed || !view || view.state.doc.length === 0) return
-    const { line, settle } = owed
-    owed = null
-    const lineNumber = Math.min(Math.max(Math.trunc(line), 0) + 1, view.state.doc.lines)
-    const { from } = view.state.doc.line(lineNumber)
-    view.dispatch({
-      selection: { anchor: from },
-      effects: EditorView.scrollIntoView(from, { y: 'start' }),
-    })
-    view.focus()
-    settle()
-  }
-
-  const reveal = (line: number): Promise<void> =>
-    new Promise((resolve) => {
-      owed?.settle()
-      owed = { line, settle: resolve }
-      applyOwedLine()
-    })
-
   return {
     focus,
     measure,
-    reveal,
+    reveal: lines.reveal,
   }
 }

@@ -6,7 +6,7 @@ import { requests } from './requests'
 
 const createStub = (
   name: string,
-  answers: Record<string, (...args: never[]) => boolean | number | undefined>,
+  answers: Record<string, (...args: never[]) => boolean | number | Promise<void> | undefined>,
 ) =>
   defineComponent({
     name,
