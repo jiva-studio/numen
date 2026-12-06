@@ -1,6 +1,6 @@
 /** A fingerprint at the widths it is shown in. */
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect, within } from 'storybook/test'
+import { expect, userEvent, within } from 'storybook/test'
 import Fingerprint from './Fingerprint.vue'
 
 const VALUE = 'F9D2 40ED 59AF 4B0D 55BB 09D1 D750 C8AD'
@@ -34,3 +34,21 @@ export const Narrow: Story = { render: () => inWidth('11rem') }
 
 /** Hardly any room: the tail alone remains. */
 export const Tight: Story = { render: () => inWidth('6rem') }
+
+/** A short fingerprint shows the first and the last group, and a copy of it carries the whole value. */
+export const Short: Story = {
+  args: { isShort: true },
+  play: async ({ canvasElement }) => {
+    const fingerprint = within(canvasElement).getByLabelText(VALUE)
+    await expect(fingerprint).toBeVisible()
+    const selection = window.getSelection()!
+    selection.selectAllChildren(fingerprint)
+    let copied = ''
+    const onCopy = () => (copied = selection.toString())
+    document.addEventListener('copy', onCopy)
+    await userEvent.copy()
+    document.removeEventListener('copy', onCopy)
+    await expect(copied).toBe(VALUE)
+    selection.removeAllRanges()
+  },
+}
