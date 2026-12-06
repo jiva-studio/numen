@@ -57,7 +57,7 @@ func listSettingIssues(key string, s Setting) []error {
 	if s.Type == SettingTypeEnum && len(s.Options) == 0 && s.OptionsBy == nil && s.OptionsFrom == "" {
 		issues = append(issues, fmt.Errorf("%w: %s", ErrEnumMissingOptions, key))
 	}
-	if s.Type == "range" && s.Min != nil && s.Max != nil && *s.Min > *s.Max {
+	if s.Type == SettingTypeRange && s.Min != nil && s.Max != nil && *s.Min > *s.Max {
 		issues = append(issues, fmt.Errorf("%w: %s", ErrRangeInvalidBounds, key))
 	}
 	issues = append(issues, listGenerateSettingIssues(key, s)...)
@@ -157,7 +157,7 @@ func listConditionIssues(subject string, when *Condition, declared map[string]Se
 	var issues []error
 	for _, value := range when.Is {
 		switch {
-		case parent.Type == settingTypeBoolean && value != "true" && value != "false":
+		case parent.Type == SettingTypeBoolean && value != "true" && value != "false":
 			issues = append(issues, fmt.Errorf("%w: %s is shown by %s holding %q, and it holds true or false", ErrInvalidSetting, subject, when.Setting, value))
 		case len(parent.Options) > 0:
 			if _, isOption := parent.Options.Find(value); !isOption {

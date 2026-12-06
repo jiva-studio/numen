@@ -125,7 +125,7 @@ func isSame(a, b index.Entry) bool {
 	if a.IsUnreadable != b.IsUnreadable || len(a.Tasks) != len(b.Tasks) {
 		return false
 	}
-	return slices.EqualFunc(a.Tasks, b.Tasks, todo.Task.IsSame)
+	return len(a.Tasks) == 0 || slices.EqualFunc(a.Tasks, b.Tasks, todo.Task.IsSame)
 }
 
 func newEmptyEntry() index.Entry {

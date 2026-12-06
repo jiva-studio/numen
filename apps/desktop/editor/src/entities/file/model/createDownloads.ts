@@ -1,5 +1,6 @@
 import { reactive } from 'vue'
 import type { Result } from '@numen/result'
+import { createEmitter } from '@/shared/api/emitter'
 
 /** The bytes of a download brought so far, of a size the core knows. */
 export interface DownloadBytes {
@@ -46,8 +47,8 @@ export function createDownloads(
 ): DownloadRegistry {
   const running = new Map<string, Promise<void>>()
   const progress = reactive(new Map<string, DownloadBytes>())
-  const handlers = new Set<(path: string) => void>()
-  const tell = (path: string) => handlers.forEach((handler) => handler(path))
+  const emitter = createEmitter<string>()
+  const tell = emitter.emit
 
   const poll = (path: string): (() => void) => {
     let isReading = false
@@ -95,9 +96,6 @@ export function createDownloads(
     },
     isRunning: (path) => running.has(path),
     getProgress: (path) => progress.get(path),
-    watch: (handler) => {
-      handlers.add(handler)
-      return () => handlers.delete(handler)
-    },
+    watch: (listener) => emitter.subscribe(listener),
   }
 }

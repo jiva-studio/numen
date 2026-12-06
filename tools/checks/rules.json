@@ -686,6 +686,27 @@
       "target": "note-library"
     },
     {
+      "name": "go/owner-sentinel",
+      "paths": [
+        "libs/**/*.go",
+        "apps/**/*.go",
+        "plugins/**/*.go",
+        "tools/**/*.go",
+        "go.work"
+      ],
+      "tags": [
+        "structure",
+        "go",
+        "core",
+        "library",
+        "plugin",
+        "fast"
+      ],
+      "selftest": "structure/go/owner-sentinel/check_test.go",
+      "runner": "go",
+      "target": "owner-sentinel"
+    },
+    {
       "name": "go/path-escape",
       "paths": [
         "libs/**/*.go",
@@ -962,6 +983,9 @@
       "paths": [
         "libs/core/kernel/**/*.go",
         "libs/shared/note/**/*.go",
+        "plugins/*/backend/domain/**/*.go",
+        "plugins/*/backend/ports/**/*.go",
+        "plugins/*/backend/usecase/**/*.go",
         "go.work"
       ],
       "tags": [
@@ -1887,6 +1911,24 @@
         "--test",
         "tools/plugin-mirror/mirror.test.mjs"
       ]
+    },
+    {
+      "name": "ts/duplicate-files",
+      "paths": [
+        "apps/**/*.{ts,vue}",
+        "libs/**/*.{ts,vue}"
+      ],
+      "tags": [
+        "structure",
+        "ts",
+        "window",
+        "library",
+        "fast"
+      ],
+      "selftest": "structure/ts/duplicate-files/check.test.mjs",
+      "runner": "verifiers",
+      "module": "structure/ts/duplicate-files/check.mjs",
+      "export": "DUPLICATE_FILES_VERIFIERS"
     },
     {
       "name": "ts/duplication",

@@ -6,7 +6,7 @@
  * the key of each setting; a setting that declares discover discovers until it is turned off.
  */
 import { writeRows, type StoredRow } from '@/entities/connection'
-import type { PluginInfo, PluginSettingInfo } from '@/entities/settings'
+import { SETTING_TYPE, type PluginInfo, type PluginSettingInfo } from '@/entities/settings'
 import type { JsonObject, JsonValue } from '@/shared/api/json'
 import {
   useEnumFields,
@@ -69,7 +69,7 @@ function isDiscovering(setting: PluginSettingInfo): boolean {
 <template>
   <template v-for="setting in getShownSettings()" :key="setting.key">
     <ConnectionRows
-      v-if="setting.type === 'connections'"
+      v-if="setting.type === SETTING_TYPE.connections"
       :setting="setting"
       :value="getValue(setting.key)"
       :connections="props.connections"

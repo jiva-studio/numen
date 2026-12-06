@@ -174,7 +174,6 @@ func (a *Aggregator) ExecuteTool(ctx context.Context, name string, args []byte) 
 	return res, nil
 }
 
-// isSameTool reports whether two listings of a tool hold the same fields.
 func isSameTool(a, b *tools.ToolInfo) bool {
 	if a == nil || b == nil {
 		return a == b

@@ -14,3 +14,18 @@ func TestGetAppPathIsTheAppFollowedByTheKeyParts(t *testing.T) {
 		t.Errorf("GetAppPath() = %v, want %v", got, want)
 	}
 }
+
+func TestIsAppOwner(t *testing.T) {
+	if !settings.IsAppOwner("app") || settings.IsAppOwner("notes") || settings.IsAppOwner("") {
+		t.Error("IsAppOwner must hold for the owner app and for no other")
+	}
+}
+
+func TestIsAppPath(t *testing.T) {
+	if !settings.IsAppPath([]string{"app", "appearance"}) {
+		t.Error("IsAppPath(app/appearance) = false, want true")
+	}
+	if settings.IsAppPath([]string{"notes", "app"}) || settings.IsAppPath(nil) {
+		t.Error("IsAppPath must be false under a plugin and for an empty path")
+	}
+}

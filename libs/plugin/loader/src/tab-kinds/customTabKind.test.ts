@@ -62,16 +62,12 @@ describe('createPluginPaneWrapper', () => {
       name: 'InnerComponent',
       props: {
         path: { type: String, default: '' },
-        filePath: { type: String, default: '' },
-        file: { type: String, default: '' },
         state: { type: null, default: null },
       },
       setup(props) {
         return () =>
           h('div', { class: 'inner-component' }, [
             h('span', { class: 'prop-path' }, props.path),
-            h('span', { class: 'prop-filepath' }, props.filePath),
-            h('span', { class: 'prop-file' }, props.file),
           ])
       },
     })
@@ -88,8 +84,21 @@ describe('createPluginPaneWrapper', () => {
     const root = wrapper.element.shadowRoot ?? wrapper.element
     expect(root.querySelector('.inner-component')).not.toBeNull()
     expect(root.querySelector('.prop-path')?.textContent).toBe('notes/meeting.md')
-    expect(root.querySelector('.prop-filepath')?.textContent).toBe('notes/meeting.md')
-    expect(root.querySelector('.prop-file')?.textContent).toBe('notes/meeting.md')
+  })
+
+  it('reads the path of a tab from the member path alone', async () => {
+    const InnerComponent = defineComponent({
+      props: { path: { type: String, default: 'none' } },
+      setup: (props) => () => h('span', { class: 'prop-path' }, props.path),
+    })
+    const Wrapper = createPluginPaneWrapper('test.plugin', InnerComponent)
+    const wrapper = mount(Wrapper, {
+      props: { state: { file: 'a.md', at: 'b.md' } },
+    })
+    await wrapper.vm.$nextTick()
+
+    const root = wrapper.element.shadowRoot ?? wrapper.element
+    expect(root.querySelector('.prop-path')?.textContent).toBe('none')
   })
 
   it('handles async component loaders', async () => {

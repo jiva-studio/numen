@@ -6,8 +6,6 @@ import type { LogHost } from '@numen/plugin-loader'
 import { runInBackground } from '@numen/ui'
 import type { WindowClients } from '@/shared/api/clients'
 
-const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
-
 /**
  * Structured application logs over `logService`: each watch follows the stream of the core, taken
  * up again after it drops, until the watch is disposed, and each write records an entry under the
@@ -25,7 +23,6 @@ export const createLogHost = (
       const follower = createStreamReader({
         isOpen: () => !listening.signal.aborted,
         setLost: () => undefined,
-        wait,
       })
       runInBackground(
         follower(

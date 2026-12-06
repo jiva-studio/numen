@@ -51,7 +51,7 @@ func (u *NotifyPlugins) Execute(ctx context.Context, batch []settingsdomain.Sett
 	u.updatePluginSettings(ctx, batch)
 	defer u.signal()
 	for _, one := range batch {
-		if len(one.Path) != 3 || one.Path[0] != settingsdomain.AppOwner || one.Path[1] != "performance" {
+		if len(one.Path) != 3 || !settingsdomain.IsAppPath(one.Path) || one.Path[1] != "performance" {
 			continue
 		}
 		performance, err := u.readPerformance()

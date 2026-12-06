@@ -13,7 +13,7 @@ import type {
 import type { TabLinksApi } from '../api/tab-links'
 import type { TabLinksState } from '../types'
 import type { TabReports } from './tabReports'
-import { wait } from '@/shared/model/wait'
+import { wait } from '@/shared/api/wait'
 
 /** What the stream of the tab links applies to the tabs of this window. */
 export interface TabPathApplier {

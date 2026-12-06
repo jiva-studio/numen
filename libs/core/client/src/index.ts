@@ -70,9 +70,9 @@ export {
   type TextLinkRequest,
   type TextLinkRpc,
 } from './textLinks'
+export { PERMISSION, CONNECTION_FIELD_TYPE, type ConnectionFieldType } from './vocabulary'
 export {
   type ConnectionValue,
-  type ConnectionFieldType,
   type ConnectionFieldInfo,
   type ConnectionTypeInfo,
   type ConnectionOperationInfo,
@@ -224,3 +224,5 @@ export {
   createRemoteVaultClient,
   createRemoteVaultRpc,
 } from './remotevaults'
+export { createEmitter, type Emitter } from './emitter'
+export { wait } from './wait'

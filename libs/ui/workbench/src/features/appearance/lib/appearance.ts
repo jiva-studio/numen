@@ -57,7 +57,7 @@ export interface ThemeSource {
 interface StreamReaderDeps {
   isOpen(): boolean
   setLost(message: string): void
-  wait(ms: number): Promise<void>
+  wait?: ((ms: number) => Promise<void>) | undefined
 }
 
 /** Follows a stream for as long as the window is open, resuming it after a loss. */

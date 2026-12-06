@@ -15,7 +15,6 @@ import { WORDS } from '../words'
 interface Props {
   readonly modelValue?: string
   readonly path?: string
-  readonly filePath?: string
   readonly errorMessage?: string
   readonly isReadOnly?: boolean
   readonly extensions?: Extension | readonly Extension[] | undefined
@@ -27,7 +26,6 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
   modelValue: '',
   path: '',
-  filePath: '',
   errorMessage: '',
   isReadOnly: false,
   tabSize: undefined,
@@ -47,7 +45,7 @@ const emit = defineEmits<{
 defineExpose({
   focus: () => editorRef.value?.focus?.() ?? false,
   measure: () => editorRef.value?.measure?.(),
-  reveal: (line: number) => editorRef.value?.reveal?.(line) ?? false,
+  reveal: (line: number) => editorRef.value?.reveal?.(line) ?? Promise.resolve(),
   get isDirty() {
     return isDirty.value
   },

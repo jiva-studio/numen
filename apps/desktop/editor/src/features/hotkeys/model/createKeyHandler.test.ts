@@ -1,6 +1,8 @@
 /** The keys of the window: the tabs take a key first, then the keybindings the plugins declare. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { mount } from '@vue/test-utils'
 import { ref } from 'vue'
+import { Dialog, isModalOpen } from '@numen/ui'
 import {
   createPluginHost,
   getWhenValues,
@@ -65,6 +67,7 @@ const setup = (keybindings: readonly DeclaredKeybinding[], takesKey = false) => 
     windowTabs: { panes: { onKeyPress } },
     runApp: createAppKeyRunner({ ...calls, getTarget: () => TARGET }),
     getTarget: () => TARGET,
+    isModalOpen,
     handleShortcut: (event, _getTarget, runApp) =>
       host.commands.handleShortcut(event, async () => ({}) as never, {
         target: {
@@ -154,15 +157,21 @@ describe('the command a key is bound to', () => {
 })
 
 describe('a key press while a modal dialog is open', () => {
+  const open: { unmount: () => void }[] = []
+
   const openDialog = () => {
-    const dialog = document.createElement('div')
-    dialog.setAttribute('role', 'dialog')
-    dialog.setAttribute('aria-modal', 'true')
-    const answer = document.createElement('button')
-    answer.textContent = 'Delete'
-    dialog.append(answer)
-    document.body.append(dialog)
-    return { dialog, answer }
+    const dialog = mount(Dialog, {
+      attachTo: document.body,
+      props: { label: 'Delete note', closeLabel: 'Close' },
+      slots: { actions: '<button type="button">Delete</button>' },
+    })
+    const answer = document.body.querySelector<HTMLElement>('.dialog__actions button')!
+    open.push(dialog)
+    const close = () => {
+      open.splice(open.indexOf(dialog), 1)
+      dialog.unmount()
+    }
+    return { close, answer }
   }
 
   const pressOn = (one: ReturnType<typeof setup>, element: Element, init: KeyboardEventInit) => {
@@ -173,7 +182,10 @@ describe('a key press while a modal dialog is open', () => {
     return event
   }
 
-  afterEach(() => document.body.replaceChildren())
+  afterEach(() => {
+    open.splice(0).forEach((dialog) => dialog.unmount())
+    document.body.replaceChildren()
+  })
 
   it('runs no hotkey while a modal dialog is open', () => {
     const one = setup([bind('mod+w', COMMAND.closeTab)])
@@ -206,8 +218,8 @@ describe('a key press while a modal dialog is open', () => {
 
   it('runs the hotkey again once the modal dialog is closed', () => {
     const one = setup([bind('mod+w', COMMAND.closeTab)])
-    const { dialog } = openDialog()
-    dialog.remove()
+    const { close } = openDialog()
+    close()
 
     pressOn(one, document.body, { code: 'KeyW', ctrlKey: true })
 

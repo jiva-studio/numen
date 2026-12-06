@@ -83,8 +83,8 @@ describe('pluginView helpers and stylesheet adoption', () => {
     expect(parseStatePath(Object.assign(() => null, { path: 'fn.md' }))).toBe('')
     expect(parseStatePath({ path: 123 })).toBe('')
     expect(parseStatePath({ path: 'a.md' })).toBe('a.md')
-    expect(parseStatePath({ file: 'b.md' })).toBe('b.md')
-    expect(parseStatePath({ at: 'c.md' })).toBe('c.md')
+    expect(parseStatePath({ file: 'b.md' })).toBe('')
+    expect(parseStatePath({ at: 'c.md' })).toBe('')
   })
 
   it('copies and adopts host stylesheets or falls back to cloning head nodes', () => {
@@ -306,9 +306,7 @@ describe('pluginView helpers and stylesheet adoption', () => {
     expect(adoptedNodes[0]?.type).toBe('style')
     expect(adoptedNodes[0]?.children).toBe(PANE_LAYOUT_STYLE)
     expect(adoptedNodes[1]).toBeNull()
-    expect(adoptedNodes[2]?.props?.class).toBe(
-      'custom-container h-full w-full min-h-0 min-w-0 flex flex-col flex-1',
-    )
+    expect(adoptedNodes[2]?.props).toStrictEqual({ class: 'custom-container' })
     styles.clear()
 
     // 1-arg createPluginPaneWrapper and non-Error throw

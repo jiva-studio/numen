@@ -14,6 +14,8 @@ import { createWindowAppearance as create } from './windowAppearance'
 type Themes = ThemeSource
 type Appearance = ThemeState
 
+const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+
 const createStreamReader: CreateStreamReader = (deps) => async (stream, each) => {
   while (deps.isOpen()) {
     try {
@@ -26,7 +28,7 @@ const createStreamReader: CreateStreamReader = (deps) => async (stream, each) =>
       if (deps.isOpen()) deps.setLost('lost touch')
     }
     if (!deps.isOpen()) return
-    await deps.wait(1000)
+    await (deps.wait ?? pause)(1000)
   }
 }
 

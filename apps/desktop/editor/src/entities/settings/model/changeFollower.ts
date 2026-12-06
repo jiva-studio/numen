@@ -2,8 +2,6 @@ import { createStreamReader } from '@/shared/api/stream'
 import type { SettingsApi } from '../api/settings'
 import type { SettingEdit } from '../lib/configuration'
 
-const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
-
 /**
  * Follows the stream of changes of the settings file and calls `refresh` for each batch. The stream
  * opens with an empty batch that is not refreshed; after the stream was lost, the first batch is,
@@ -14,7 +12,7 @@ export function createChangeFollower(deps: {
   refresh: (batch: readonly SettingEdit[]) => Promise<void>
   wait?: (ms: number) => Promise<void>
 }) {
-  const { watchSettings, refresh, wait = sleep } = deps
+  const { watchSettings, refresh, wait } = deps
   const abortController = new AbortController()
   let isOpen = true
   let isResumed = false

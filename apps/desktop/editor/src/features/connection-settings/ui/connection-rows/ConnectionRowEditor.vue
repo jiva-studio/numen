@@ -11,7 +11,7 @@
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { GripVertical, X } from '@lucide/vue'
 import { Button, Select, Tooltip, runInBackground, useTooltip, type SelectChoice } from '@numen/ui'
-import type { ConnectionInfo, StoredRow } from '@/entities/connection'
+import { CONNECTION_FIELD_TYPE, type ConnectionInfo, type StoredRow } from '@/entities/connection'
 import { WORDS as words } from '../../words'
 import type { ConnectionRowEditorProps } from './ConnectionRowEditor.types'
 import { getFieldPatch } from '../../model/getFieldPatch'
@@ -128,7 +128,7 @@ function onFieldChoose(index: number, value: string): void {
         :problem="one.problem"
         :is-disabled="one.isDisabled"
         v-bind="
-          one.field.type === 'string'
+          one.field.type === CONNECTION_FIELD_TYPE.string
             ? {
                 placeholder: words.connectionRowsValuePlaceholder(one.field.title),
                 searchName: words.searchValues(one.field.title),

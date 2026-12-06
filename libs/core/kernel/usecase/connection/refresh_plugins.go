@@ -44,7 +44,7 @@ func (u *RefreshPlugins) Execute(ctx context.Context, connectionID string) error
 	}
 	var pluginIDs []string
 	for _, one := range uses {
-		if one.PluginID != settingsdomain.AppOwner && !slices.Contains(pluginIDs, one.PluginID) {
+		if !settingsdomain.IsAppOwner(one.PluginID) && !slices.Contains(pluginIDs, one.PluginID) {
 			pluginIDs = append(pluginIDs, one.PluginID)
 		}
 	}

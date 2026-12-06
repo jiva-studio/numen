@@ -211,6 +211,15 @@ describe('the filters of the changed areas', () => {
     assert.ok(!getAreas('apps/mobile/src/App.vue').includes('mobile'))
   })
 
+  it('runs the mobile module for a change to each plugin it requires', () => {
+    const mobileGoMod = readFileSync(new URL('../../apps/mobile/go.mod', import.meta.url), 'utf8')
+    const plugins = [...mobileGoMod.matchAll(/^\s*github\.com\/jiva-studio\/numen\/plugins\/([\w-]+) v/gm)].map((match) => match[1])
+    assert.notDeepEqual(plugins, [])
+    for (const plugin of plugins) {
+      assert.ok(filters.mobile(`plugins/${plugin}/manifest.go`), plugin)
+    }
+  })
+
   it('runs the workflow checks alone for a workflow that is not CI', () => {
     assert.deepEqual(getAreas('.github/workflows/release.yml'), ['workflows'])
   })

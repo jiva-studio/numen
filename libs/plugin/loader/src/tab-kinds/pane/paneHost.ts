@@ -1,29 +1,19 @@
 /**
- * What a pane of a plugin view takes from the window: the path its state names, its layout, and the
- * stylesheets of the window.
+ * What a pane of a plugin view takes from the window: the path its state names as `path`, its layout,
+ * and the stylesheets of the window.
  */
 import { createSheet } from '../../styles'
 
-/** The path a tab state names as `path`, `file` or `at`; the state is the plugin's own, so its shape is checked. */
+/** The path a tab state names as `path`; the state is the plugin's own, so its shape is checked. */
 export function parseStatePath(state: unknown): string {
   if (typeof state !== 'object' || state === null) return ''
-  const read = (key: 'path' | 'file' | 'at') => (key in state ? Reflect.get(state, key) : undefined)
-  const val = read('path') ?? read('file') ?? read('at')
-  return typeof val === 'string' ? val : ''
+  const path = 'path' in state ? Reflect.get(state, 'path') : undefined
+  return typeof path === 'string' ? path : ''
 }
 
+/** The one rule of the layout of a pane: the wrapper, the shadow host and the container fill the pane and shrink with it. */
 export const PANE_LAYOUT_STYLE =
-  ':host, .plugin-view-container { display: flex !important; flex-direction: column !important; width: 100% !important; height: 100% !important; min-width: 0 !important; min-height: 0 !important; flex: 1 1 0% !important; }'
-
-export const PANE_HOST_STYLE: Record<string, string> = {
-  display: 'flex',
-  flexDirection: 'column',
-  width: '100%',
-  height: '100%',
-  minWidth: '0',
-  minHeight: '0',
-  flex: '1 1 0%',
-}
+  ':host, .plugin-pane-wrapper, .plugin-view-container { display: flex; flex-direction: column; flex: 1 1 0%; width: 100%; height: 100%; min-width: 0; min-height: 0; }'
 
 /** Constructed copies of the window's own sheets, by the sheet they copy. */
 const hostSheetCopies = new WeakMap<CSSStyleSheet, CSSStyleSheet>()

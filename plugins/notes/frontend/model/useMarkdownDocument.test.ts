@@ -61,7 +61,7 @@ describe('getEditorExtensions', () => {
   it('combines own extension, editorNotePath, and plugin extensions when registered', () => {
     const own: Extension = EditorView.editorAttributes.of({ 'data-own': '1' })
     const pluginExt: Extension = EditorView.editorAttributes.of({ 'data-plugin': '1' })
-    const combined = getEditorExtensions({ filePath: 'notes/a.md', extensions: own }, [pluginExt])
+    const combined = getEditorExtensions({ path: 'notes/a.md', extensions: own }, [pluginExt])
     expect(Array.isArray(combined)).toBe(true)
     const combinedState = EditorState.create({ extensions: combined! })
     expect(combinedState.facet(editorNotePath)).toBe('notes/a.md')
@@ -80,7 +80,7 @@ describe('getEditorExtensions', () => {
 describe('useMarkdownDocument', () => {
   it('tracks dirty state across edits and saves', () => {
     const state = createNoteState({ body: ref('---\ntitle: Demo\n---\nBody') })
-    const { wrapper, doc, emitted } = mountDocument({ filePath: 'demo.md', state })
+    const { wrapper, doc, emitted } = mountDocument({ path: 'demo.md', state })
 
     expect(doc.isDirty.value).toBe(false)
 
@@ -101,7 +101,7 @@ describe('useMarkdownDocument', () => {
   })
 
   it('handles update and save without host state', () => {
-    const { wrapper, doc, emitted } = mountDocument({ modelValue: 'start', filePath: 'a.md' })
+    const { wrapper, doc, emitted } = mountDocument({ modelValue: 'start', path: 'a.md' })
 
     doc.onUpdateModelValue('updated')
     expect(doc.isDirty.value).toBe(true)
@@ -132,7 +132,7 @@ describe('useMarkdownDocument', () => {
   it('keeps local content when non-host modelValue clears or echoes current content', async () => {
     const props = shallowReactive<MutableDocumentOptions>({
       modelValue: 'initial',
-      filePath: 'a.md',
+      path: 'a.md',
     })
     const { wrapper, doc } = mountDocument(props)
 
@@ -152,13 +152,13 @@ describe('useMarkdownDocument', () => {
 
   it('attaches editor immediately before mount and again when editorRef changes', async () => {
     const attachEditor = vi.fn()
-    const handle1 = { focus: vi.fn(), measure: vi.fn(), reveal: vi.fn(() => true) }
-    const handle2 = { focus: vi.fn(), measure: vi.fn(), reveal: vi.fn(() => true) }
+    const handle1 = { focus: vi.fn(), measure: vi.fn(), reveal: vi.fn(async () => undefined) }
+    const handle2 = { focus: vi.fn(), measure: vi.fn(), reveal: vi.fn(async () => undefined) }
     const editorRef = ref<EditorHandle | null>(handle1)
     let callsBeforeMount = 0
 
     const { wrapper } = mountDocument(
-      { filePath: 'a.md', state: createNoteState({ attachEditor }) },
+      { path: 'a.md', state: createNoteState({ attachEditor }) },
       editorRef,
       () => {
         callsBeforeMount = attachEditor.mock.calls.length
@@ -179,7 +179,7 @@ describe('useMarkdownDocument', () => {
     const fetched = vi.fn(() => Promise.resolve(new Response('from disk')))
     vi.stubGlobal('fetch', fetched)
 
-    const withContent = mountDocument({ modelValue: 'present', filePath: 'a.md' })
+    const withContent = mountDocument({ modelValue: 'present', path: 'a.md' })
     const withoutPath = mountDocument({})
     await flushPromises()
 

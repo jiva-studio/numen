@@ -8,6 +8,7 @@ import type { TextRange } from '@/shared/lib/textRange'
 import { formatError } from '@/shared/api/errors'
 import { runInBackground } from '@numen/ui'
 import { createStreamReader } from '@/shared/api/stream'
+import { wait as defaultWait } from '@/shared/api/wait'
 import {
   createEditStream,
   createFocusStream,
@@ -124,7 +125,7 @@ function createStreamFollower(
 }
 
 export function useWindowStreams(api: WindowStreamsApi, how: StreamHandlers = {}) {
-  const wait = how.wait ?? sleep
+  const wait = how.wait ?? defaultWait
   // No listener is attached by default; each callback does nothing.
   const onVaultChanged = how.onVaultChanged ?? (() => undefined)
   const reload = how.reload ?? (() => undefined)
@@ -202,5 +203,3 @@ export function useWindowStreams(api: WindowStreamsApi, how: StreamHandlers = {}
     },
   }
 }
-
-const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))

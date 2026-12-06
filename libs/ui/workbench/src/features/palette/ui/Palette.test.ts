@@ -10,6 +10,7 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { nextTick } from 'vue'
+import { isModalOpen } from '@numen/ui'
 import Palette from './Palette.vue'
 import type { PaletteGroup } from '../lib/item'
 
@@ -101,6 +102,18 @@ describe('being open and being closed', () => {
     mountPalette({ isOpen: false })
     await settle()
     expect(getDrawnBackdrop()).toBeNull()
+  })
+
+  it('is a modal while it is open, and none when it is closed', async () => {
+    const palette = mountPalette({ isOpen: false })
+    await settle()
+    expect(isModalOpen()).toBe(false)
+
+    await palette.setProps({ isOpen: true })
+    expect(isModalOpen()).toBe(true)
+
+    await palette.setProps({ isOpen: false })
+    expect(isModalOpen()).toBe(false)
   })
 
   it('takes the keyboard into the field, and keeps it there while walking', async () => {

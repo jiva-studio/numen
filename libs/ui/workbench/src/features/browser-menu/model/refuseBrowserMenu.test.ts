@@ -4,7 +4,7 @@
  * opens; the menus the application draws still do.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { refuseBrowserMenu } from './browserMenu'
+import { refuseBrowserMenu } from './refuseBrowserMenu'
 
 let stop: (() => void) | undefined
 
@@ -16,7 +16,12 @@ afterEach(() => {
 })
 
 const rightClick = (target: Element) => {
-  const press = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 40 })
+  const press = new MouseEvent('contextmenu', {
+    bubbles: true,
+    cancelable: true,
+    clientX: 40,
+    clientY: 40,
+  })
   target.dispatchEvent(press)
   return press.defaultPrevented
 }
@@ -61,7 +66,9 @@ describe('a right-click in the window', () => {
 
   it('opens no browser menu where a view keeps the event to itself', () => {
     openWindow('<section><span>Order.md</span></section>')
-    document.querySelector('section')!.addEventListener('contextmenu', (event) => event.stopPropagation())
+    document
+      .querySelector('section')!
+      .addEventListener('contextmenu', (event) => event.stopPropagation())
 
     expect(rightClick(document.querySelector('span')!)).toBe(true)
   })

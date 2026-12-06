@@ -6,7 +6,6 @@ import type { Extension } from '@codemirror/state'
 export interface DocumentOptions {
   readonly modelValue?: string
   readonly path?: string
-  readonly filePath?: string
   readonly errorMessage?: string
   readonly state?: NoteTabState | undefined
 }
@@ -22,7 +21,7 @@ function getNoteState(props: DocumentOptions): NoteTabState | undefined {
 }
 
 function getDocumentPath(props: DocumentOptions): string {
-  return props.filePath || props.path || props.state?.path || ''
+  return props.path || props.state?.path || ''
 }
 
 /** The extensions the caller passes, else the wikilink completion over the notes the host offers, then those other plugins add. */

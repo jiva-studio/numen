@@ -19,7 +19,6 @@ export function useWindowTasks(api: TaskApi, notices: NoticeQueue) {
   const follow = createStreamReader({
     isOpen: () => isOpen,
     setLost: showError,
-    wait: (ms) => new Promise((then) => setTimeout(then, ms)),
   })
 
   onMounted(() => {

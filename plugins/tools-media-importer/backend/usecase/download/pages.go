@@ -7,8 +7,6 @@ import (
 	"strings"
 
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
-
-	readability "github.com/go-shiori/go-readability"
 )
 
 const readerName = "go-readability"
@@ -52,11 +50,11 @@ func (p *PageProvider) GetText(ctx context.Context, target string, _ fetch.Prefe
 	}
 	defer func() { err = errors.Join(err, page.Close()) }()
 
-	read, err := readability.FromReader(page, address)
+	read, err := p.web.ReadArticle(page, address)
 	if err != nil {
 		return fetch.Text{Producer: "", Cues: nil, Prose: "", Title: "", Length: 0}, fetch.ErrNothingDownloaded
 	}
-	prose := strings.TrimSpace(read.TextContent)
+	prose := strings.TrimSpace(read.Text)
 	if prose == "" {
 		return fetch.Text{Producer: "", Cues: nil, Prose: "", Title: "", Length: 0}, fetch.ErrNothingDownloaded
 	}
