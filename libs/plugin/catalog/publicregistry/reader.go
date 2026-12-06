@@ -38,8 +38,13 @@ var ErrStatus = errors.New("the registry did not answer 200")
 // ErrMalformed is a registry document this reader cannot read.
 var ErrMalformed = errors.New("the registry document is malformed")
 
+// Clock tells the time the age of a copy is taken from.
+type Clock interface {
+	Now() time.Time
+}
+
 // Config is where the registry is read from and kept. A copy younger than TTL is not read again,
-// a failed read is not repeated within RetryAfter, and Client sends the requests and bounds their time. Now is
+// a failed read is not repeated within RetryAfter, and Client sends the requests and bounds their time. Clock is
 // the clock the age is taken from. OnRevocationsChange, when set, is called after a read that
 // changed the revoked versions. OnFailure, when set, is given the error of each request of the
 // registry that failed and of each copy that could not be written.
@@ -49,7 +54,7 @@ type Config struct {
 	TTL                 time.Duration
 	RetryAfter          time.Duration
 	Client              *http.Client
-	Now                 func() time.Time
+	Clock               Clock
 	OnRevocationsChange func()
 	OnFailure           func(error)
 }
@@ -110,7 +115,7 @@ func (r *Reader) FindRevocation(pluginID, version string) (string, bool) {
 func (r *Reader) getCopy() (catalog.SecurityState, bool) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-	now := r.config.Now()
+	now := r.config.Clock.Now()
 	hasCopy := !r.readAt.IsZero()
 	if hasCopy && now.Sub(r.readAt) < r.config.TTL {
 		return r.state, false
@@ -123,7 +128,7 @@ func (r *Reader) getCopy() (catalog.SecurityState, bool) {
 
 func (r *Reader) recordFailure(err error) catalog.SecurityState {
 	r.mu.Lock()
-	r.attemptAt = r.config.Now()
+	r.attemptAt = r.config.Clock.Now()
 	r.isFailed = true
 	current := r.state
 	r.mu.Unlock()
@@ -142,7 +147,7 @@ func (r *Reader) replace(state catalog.SecurityState) bool {
 	defer r.mu.Unlock()
 	isChanged := !slices.Equal(r.state.Revocations, state.Revocations)
 	r.state = state
-	r.readAt = r.config.Now()
+	r.readAt = r.config.Clock.Now()
 	r.attemptAt = r.readAt
 	r.isFailed = false
 	return isChanged

@@ -62,7 +62,7 @@ func NewPluginServices(target string) Installation {
 	res.KeyFile = keychain.NewKeyFile(store, passphrase)
 	res.Stores.Chains = getChainStore()
 	management, supervision := container.NewPluginRoles(container.GetClock(res), target, dirs...)
-	registry := openPluginRegistry(management, container.GetClock(res).Now)
+	registry := openPluginRegistry(management, container.GetClock(res))
 	container.OpenPluginAccount(res, management, supervision).Follow(context.Background())
 	discoverErr := container.InitializePluginRoles(GetConfig().IndexPath, res, management, supervision, reportPluginHost)
 	execution, preferences, endpoints := container.CreatePluginHost(management, supervision)

@@ -68,7 +68,7 @@ func newRegistryServer(t *testing.T, body string) *registryServer {
 
 type clock struct{ at time.Time }
 
-func (c *clock) now() time.Time { return c.at }
+func (c *clock) Now() time.Time { return c.at }
 
 type failureLog struct {
 	mu   sync.Mutex
@@ -90,7 +90,7 @@ func (l *failureLog) get() []error {
 func newReader(url, cachePath string, now *clock, onChange func(), failures *failureLog) *publicregistry.Reader {
 	return publicregistry.New(publicregistry.Config{
 		URL: url, CachePath: cachePath, TTL: time.Hour, RetryAfter: time.Minute, Client: &http.Client{Timeout: 5 * time.Second},
-		Now: now.now, OnRevocationsChange: onChange, OnFailure: failures.add,
+		Clock: now, OnRevocationsChange: onChange, OnFailure: failures.add,
 	})
 }
 

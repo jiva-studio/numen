@@ -12,7 +12,9 @@ func mergeEntries(lists [][]Entry) []Entry {
 	for _, list := range lists {
 		for _, entry := range list {
 			current, exists := byID[entry.ID]
-			if !exists || isPreferred(entry, current) {
+			candidate := preference{isOnDisk: entry.State.IsOnDisk(), version: entry.Version}
+			stored := preference{isOnDisk: current.State.IsOnDisk(), version: current.Version}
+			if !exists || candidate.isAbove(stored) {
 				byID[entry.ID] = entry
 			}
 		}
@@ -25,10 +27,16 @@ func mergeEntries(lists [][]Entry) []Entry {
 	return merged
 }
 
-func isPreferred(candidate, current Entry) bool {
-	if candidate.State.IsOnDisk() != current.State.IsOnDisk() {
-		return candidate.State.IsOnDisk()
+// preference orders two entries of one plugin: an entry on disk comes first, then the newer version.
+type preference struct {
+	isOnDisk bool
+	version  string
+}
+
+func (p preference) isAbove(other preference) bool {
+	if p.isOnDisk != other.isOnDisk {
+		return p.isOnDisk
 	}
-	order, err := semver.Compare(candidate.Version, current.Version)
+	order, err := semver.Compare(p.version, other.version)
 	return err == nil && order > 0
 }

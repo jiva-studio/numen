@@ -22,14 +22,14 @@ const (
 	registryTimeout    = 10 * time.Second
 )
 
-func openPluginRegistry(management *container.PluginManagement, now func() time.Time) *publicregistry.Reader {
+func openPluginRegistry(management *container.PluginManagement, clock publicregistry.Clock) *publicregistry.Reader {
 	reader := publicregistry.New(publicregistry.Config{
 		URL:        getRegistryURL(os.Getenv),
 		CachePath:  getRegistryCachePath(),
 		TTL:        registryTTL,
 		RetryAfter: registryRetryAfter,
 		Client:     &http.Client{Timeout: registryTimeout},
-		Now:        now,
+		Clock:      clock,
 		OnRevocationsChange: func() {
 			reportPluginFailure("stop revoked plugins", container.StopRevokedPlugins(context.Background(), management))
 		},
