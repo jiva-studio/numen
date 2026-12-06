@@ -124,6 +124,42 @@ func parseEmbedPatterns(comment string) []string {
 	return patterns
 }
 
+func isAllowedEmbedFile(name string) bool {
+	return allowedEmbedExts[strings.ToLower(path.Ext(name))]
+}
+
+// listDisallowedEmbeds returns the parts of a //go:embed pattern that embed a file of a type not
+// allowed: the pattern itself when it names a disallowed extension, or, for a pattern without an
+// extension (a directory or a glob such as assets/*), every disallowed file it matches under dir.
+func listDisallowedEmbeds(dir, pattern string) []string {
+	cleaned := strings.TrimPrefix(pattern, "all:")
+	if path.Ext(cleaned) != "" {
+		if isAllowedEmbedFile(cleaned) {
+			return nil
+		}
+		return []string{pattern}
+	}
+	matches, err := filepath.Glob(filepath.Join(dir, filepath.FromSlash(cleaned)))
+	if err != nil {
+		return []string{pattern}
+	}
+	var found []string
+	for _, match := range matches {
+		_ = filepath.WalkDir(match, func(p string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || isAllowedEmbedFile(d.Name()) {
+				return nil
+			}
+			rel, relErr := filepath.Rel(dir, p)
+			if relErr != nil {
+				rel = p
+			}
+			found = append(found, filepath.ToSlash(rel))
+			return nil
+		})
+	}
+	return found
+}
+
 func readAudit(name string, src []byte) fileAudit {
 	result := fileAudit{Signals: []auditSignal{}}
 	if strings.HasSuffix(name, "_test.go") {
@@ -150,14 +186,12 @@ func readAudit(name string, src []byte) fileAudit {
 	for _, group := range file.Comments {
 		for _, c := range group.List {
 			for _, pattern := range parseEmbedPatterns(c.Text) {
-				cleaned := strings.TrimPrefix(pattern, "all:")
-				ext := strings.ToLower(path.Ext(cleaned))
-				if ext != "" && !allowedEmbedExts[ext] {
+				for _, detail := range listDisallowedEmbeds(filepath.Dir(name), pattern) {
 					result.Signals = append(result.Signals, auditSignal{
 						Kind:   "binary_embed",
 						Name:   "go:embed",
 						Line:   fset.Position(c.Pos()).Line,
-						Detail: pattern,
+						Detail: detail,
 					})
 				}
 			}
@@ -198,10 +232,36 @@ func readAudit(name string, src []byte) fileAudit {
 	return result
 }
 
+// findInitNetworkCall reports a call that performs network I/O: a client function such as
+// http.Get or websocket.Dial, or a method of a package-level client such as http.DefaultClient.
+func findInitNetworkCall(in imports, call *ast.CallExpr) (string, bool) {
+	if api, ok := in.findClientAPI(call.Fun, usedByCall); ok {
+		return api.name, true
+	}
+	if api, ok := in.findClientAPI(call.Fun, usedByReference); ok {
+		return api.name, true
+	}
+	if sel, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr); ok {
+		if api, ok := in.findClientAPI(sel.X, usedByReference); ok {
+			return api.name, true
+		}
+	}
+	return "", false
+}
+
+// inspectInitBody reports the side effects of an init function. A function literal runs during
+// init only when it is invoked on the spot, as in func(){...}(), go func(){...}() or
+// defer func(){...}(); one that is stored or passed as a callback is not inspected.
 func inspectInitBody(fset *token.FileSet, in imports, body *ast.BlockStmt, result *fileAudit) {
+	invoked := map[*ast.FuncLit]bool{}
 	ast.Inspect(body, func(node ast.Node) bool {
 		switch n := node.(type) {
+		case *ast.FuncLit:
+			return invoked[n]
 		case *ast.CallExpr:
+			if lit, ok := ast.Unparen(n.Fun).(*ast.FuncLit); ok {
+				invoked[lit] = true
+			}
 			line := fset.Position(n.Pos()).Line
 			if execName, ok := isExecCall(in, n.Fun); ok {
 				result.Signals = append(result.Signals, auditSignal{
@@ -210,10 +270,10 @@ func inspectInitBody(fset *token.FileSet, in imports, body *ast.BlockStmt, resul
 					Line:   line,
 					Detail: "exec in init()",
 				})
-			} else if api, ok := in.findClientAPI(n.Fun, usedByCall); ok {
+			} else if name, ok := findInitNetworkCall(in, n); ok {
 				result.Signals = append(result.Signals, auditSignal{
 					Kind:   "init_side_effect",
-					Name:   api.name,
+					Name:   name,
 					Line:   line,
 					Detail: "network in init()",
 				})
@@ -223,24 +283,6 @@ func inspectInitBody(fset *token.FileSet, in imports, body *ast.BlockStmt, resul
 					Name:   fsName,
 					Line:   line,
 					Detail: "filesystem in init()",
-				})
-			}
-		case *ast.CompositeLit:
-			if api, ok := in.findClientAPI(n.Type, usedByLiteral); ok {
-				result.Signals = append(result.Signals, auditSignal{
-					Kind:   "init_side_effect",
-					Name:   api.name,
-					Line:   fset.Position(n.Pos()).Line,
-					Detail: "network in init()",
-				})
-			}
-		case *ast.SelectorExpr:
-			if api, ok := in.findClientAPI(n, usedByReference); ok {
-				result.Signals = append(result.Signals, auditSignal{
-					Kind:   "init_side_effect",
-					Name:   api.name,
-					Line:   fset.Position(n.Pos()).Line,
-					Detail: "network in init()",
 				})
 			}
 		}

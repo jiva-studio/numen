@@ -3,6 +3,8 @@ package main
 import (
 	"go/ast"
 	"go/token"
+	"os"
+	"path/filepath"
 	"reflect"
 	"testing"
 )
@@ -408,5 +410,86 @@ var _ = unsafe.Sizeof(0)
 `
 	if got := readAudit("plugin_test.go", []byte(src)); len(got.Signals) != 0 {
 		t.Fatalf("signals = %+v, want none", got.Signals)
+	}
+}
+
+func TestReadAuditCountsOnlyRealNetworkCallsInInit(t *testing.T) {
+	src := `package plugin
+
+import (
+	"net/http"
+	"os"
+	"os/exec"
+)
+
+var client *http.Client
+
+func init() {
+	client = &http.Client{}
+	_ = http.DefaultClient
+	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = http.Get("https://callback.example")
+	})
+	go func() {
+		_, _ = http.DefaultClient.Get("https://goroutine.example")
+	}()
+	defer func() {
+		_ = os.WriteFile("/tmp/x", nil, 0600)
+	}()
+	func() {
+		_ = exec.Command("sh")
+	}()
+}
+`
+	got := readAudit("init.go", []byte(src))
+	want := []auditSignal{
+		{Kind: "exec", Name: "exec.Command", Line: 24},
+		{Kind: "init_side_effect", Name: "http.Client", Line: 18, Detail: "network in init()"},
+		{Kind: "init_side_effect", Name: "os.WriteFile", Line: 21, Detail: "filesystem in init()"},
+		{Kind: "init_side_effect", Name: "exec.Command", Line: 24, Detail: "exec in init()"},
+	}
+	if !reflect.DeepEqual(got.Signals, want) {
+		t.Fatalf("signals = %+v, want %+v", got.Signals, want)
+	}
+}
+
+func TestReadAuditResolvesGoEmbedDirectoriesAndGlobs(t *testing.T) {
+	dir := t.TempDir()
+	for name, content := range map[string]string{
+		"assets/icon.svg":         "<svg/>",
+		"assets/payload":          "\x7fELF",
+		"assets/nested/helper.so": "\x7fELF",
+		"public/index.html":       "<p>ok</p>",
+	} {
+		file := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(file, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	src := `package plugin
+
+import "embed"
+
+//go:embed assets/*
+var assets embed.FS
+
+//go:embed all:assets
+var allAssets embed.FS
+
+//go:embed public
+var public embed.FS
+`
+	got := readAudit(filepath.Join(dir, "assets.go"), []byte(src))
+	want := []auditSignal{
+		{Kind: "binary_embed", Name: "go:embed", Line: 5, Detail: "assets/nested/helper.so"},
+		{Kind: "binary_embed", Name: "go:embed", Line: 5, Detail: "assets/payload"},
+		{Kind: "binary_embed", Name: "go:embed", Line: 8, Detail: "assets/nested/helper.so"},
+		{Kind: "binary_embed", Name: "go:embed", Line: 8, Detail: "assets/payload"},
+	}
+	if !reflect.DeepEqual(got.Signals, want) {
+		t.Fatalf("signals = %+v, want %+v", got.Signals, want)
 	}
 }
