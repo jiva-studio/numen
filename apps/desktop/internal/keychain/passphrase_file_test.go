@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/zalando/go-keyring"
+
+	domainkeyfile "github.com/jiva-studio/numen/libs/core/kernel/domain/keyfile"
 )
 
 const (
@@ -186,16 +188,15 @@ func TestAnEncryptedFileIsNotReadBeforeAPassphraseIsChosen(t *testing.T) {
 	}
 }
 
-func TestTheStateWarnsWhileKeysAreNotProtectedByAPassphrase(t *testing.T) {
+func TestTheStateReportsTheModeOfAFileInUse(t *testing.T) {
 	useNoKeychain(t)
 	for name, test := range map[string]struct {
-		prepare     func(*Store)
-		wantWarning bool
-		wantMode    FileMode
+		prepare  func(*Store)
+		wantMode domainkeyfile.Mode
 	}{
-		"no choice yet":  {func(*Store) {}, true, FileModeUnset},
-		"plaintext file": {func(s *Store) { s.UsePlaintextFile() }, true, FileModePlaintext},
-		"passphrase":     {func(s *Store) { s.UsePassphraseFile(&fakeSource{passphrase: passphraseOne}) }, false, FileModePassphrase},
+		"no choice yet":  {func(*Store) {}, domainkeyfile.Unset},
+		"plaintext file": {func(s *Store) { s.UsePlaintextFile() }, domainkeyfile.Plaintext},
+		"passphrase":     {func(s *Store) { s.UsePassphraseFile(&fakeSource{passphrase: passphraseOne}) }, domainkeyfile.Passphrase},
 	} {
 		t.Run(name, func(t *testing.T) {
 			store := NewStore(t.TempDir(), waitOnTimer)
@@ -203,20 +204,20 @@ func TestTheStateWarnsWhileKeysAreNotProtectedByAPassphrase(t *testing.T) {
 
 			state, err := store.GetFileState(t.Context())
 
-			if err != nil || !state.IsInUse || state.Mode != test.wantMode || (state.Warning != "") != test.wantWarning {
-				t.Errorf("state = %+v, %v, want in use, mode %d, warning %v", state, err, test.wantMode, test.wantWarning)
+			if err != nil || !state.IsInUse || state.Mode != test.wantMode {
+				t.Errorf("state = %+v, %v, want in use, mode %q", state, err, test.wantMode)
 			}
 		})
 	}
 }
 
-func TestTheStateHasNoWarningWhileTheKeychainIsReachable(t *testing.T) {
+func TestTheStateIsEmptyWhileTheKeychainIsReachable(t *testing.T) {
 	keyring.MockInit()
 	store := NewStore(t.TempDir(), waitOnTimer)
 
 	state, err := store.GetFileState(t.Context())
 
-	if err != nil || state != (FileState{}) {
+	if err != nil || state != (domainkeyfile.State{}) {
 		t.Errorf("state = %+v, %v, want the zero state", state, err)
 	}
 }
@@ -233,7 +234,7 @@ func TestAPlaintextFileWritesOneWarningToTheLog(t *testing.T) {
 		}
 	}
 
-	if len(warnings) != 1 || warnings[0] != warningPlaintext {
+	if len(warnings) != 1 || warnings[0] != domainkeyfile.WarningPlaintext {
 		t.Errorf("warnings = %q, want one plaintext warning", warnings)
 	}
 }
@@ -376,8 +377,8 @@ func TestAFailedChangeToAPassphraseKeepsThePlaintextMode(t *testing.T) {
 	if !errors.Is(err, canceled) {
 		t.Fatalf("ChangeFileMode = %v, want the prompt error", err)
 	}
-	if state, stateErr := store.GetFileState(t.Context()); stateErr != nil || state.Mode != FileModePlaintext {
-		t.Errorf("mode = %d (%v) after the file was not written, want plaintext (%d) as the file is", state.Mode, stateErr, FileModePlaintext)
+	if state, stateErr := store.GetFileState(t.Context()); stateErr != nil || state.Mode != domainkeyfile.Plaintext {
+		t.Errorf("mode = %q (%v) after the file was not written, want plaintext (%q) as the file is", state.Mode, stateErr, domainkeyfile.Plaintext)
 	}
 	if got, getErr := store.GetKey(t.Context(), entryName); getErr != nil || got != seedValue {
 		t.Errorf("GetKey = %q, %v, want the seed of the plaintext file", got, getErr)

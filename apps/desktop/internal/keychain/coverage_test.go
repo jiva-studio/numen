@@ -11,8 +11,6 @@ import (
 
 	"github.com/zalando/go-keyring"
 	"golang.org/x/crypto/chacha20poly1305"
-
-	domainkeyfile "github.com/jiva-studio/numen/libs/core/kernel/domain/keyfile"
 )
 
 type emptyPassphraseSource struct{}
@@ -41,12 +39,6 @@ func TestMapErrorContext(t *testing.T) {
 	}
 	if err := mapError("k", context.DeadlineExceeded); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("mapError(DeadlineExceeded) = %v, want context.DeadlineExceeded", err)
-	}
-}
-
-func TestReadModeUnknown(t *testing.T) {
-	if got := readMode(FileMode(99)); got != domainkeyfile.Unset {
-		t.Errorf("readMode(99) = %v, want Unset", got)
 	}
 }
 

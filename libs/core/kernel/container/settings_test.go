@@ -35,10 +35,12 @@ func writeSettings(t *testing.T, output string) (TestInstallation, string) {
 func TestTheSettingsReadOutHoldWhatTheFilePreservesOut(t *testing.T) {
 	cfg, path := writeSettings(t, `{"app": {"appearance": {"theme": "mine:sea"}}}`)
 
-	snapshot, err := settingswiring.CreateSettingsStore(cfg.buildSettingsWiring()).ReadJSON()
-	content, response := snapshot.Content, snapshot.Path
-	if err != nil {
-		t.Fatal(err)
+	store := settingswiring.CreateSettingsStore(cfg.buildSettingsWiring())
+	snapshot, err := store.ReadJSON()
+	response, pathErr := store.GetPath()
+	content := snapshot.Content
+	if err != nil || pathErr != nil {
+		t.Fatal(err, pathErr)
 	}
 	if response != path {
 		t.Errorf("the settings stand at %q, not %q", response, path)

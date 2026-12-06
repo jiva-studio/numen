@@ -57,12 +57,13 @@ func TestAnInstallationNamingNoClockReadsTheMachinesOwn(t *testing.T) {
 func TestReadSettings_InvalidJSONReturnsPath(t *testing.T) {
 	cfg, path := writeSettings(t, `{not json`)
 
-	snapshot, err := settingswiring.CreateSettingsStore(cfg.buildSettingsWiring()).ReadJSON()
-	content, response := snapshot.Content, snapshot.Path
+	store := settingswiring.CreateSettingsStore(cfg.buildSettingsWiring())
+	snapshot, err := store.ReadJSON()
 	if err == nil {
-		t.Fatalf("settings that are not JSON were read out as %q", content)
+		t.Fatalf("settings that are not JSON were read out as %q", snapshot.Content)
 	}
-	if response != path {
+	response, pathErr := store.GetPath()
+	if pathErr != nil || response != path {
 		t.Errorf("the settings stand at %q, not %q", response, path)
 	}
 }
@@ -70,8 +71,12 @@ func TestReadSettings_InvalidJSONReturnsPath(t *testing.T) {
 func TestWithNoFolderForSettingsNothingIsReadOrSaved(t *testing.T) {
 	isolateWithNoHome(t)
 
-	if snapshot, err := settingswiring.CreateSettingsStore(createSettingsWiring(Config{}, nil, nil, NewResources())).ReadJSON(); err == nil || snapshot.Path != "" {
-		t.Errorf("settings were read from %q: %v", snapshot.Path, err)
+	store := settingswiring.CreateSettingsStore(createSettingsWiring(Config{}, nil, nil, NewResources()))
+	if _, err := store.ReadJSON(); err == nil {
+		t.Error("settings were read with no folder")
+	}
+	if path, err := store.GetPath(); err == nil || path != "" {
+		t.Errorf("the settings stand at %q: %v", path, err)
 	}
 	err := settingswiring.GetSettingsWriter(createSettingsWiring(Config{}, nil, nil, NewResources()))([]settings.Setting{
 		{Path: []string{"app", "naming", "syncTitleAndFilename"}, JSON: `false`},

@@ -16,8 +16,9 @@ import (
 func TestGetSettingsAnswersTheDeclarationOfTheShell(t *testing.T) {
 	handler := NewHandler(NewValues(setting.NewGet(
 		func() (settingsdomain.Snapshot, error) {
-			return settingsdomain.Snapshot{Content: `{"v":1}`, Path: "/home/numen.json", Version: 1}, nil
+			return settingsdomain.Snapshot{Content: `{"v":1}`, Version: 1}, nil
 		},
+		func() (string, error) { return "/home/numen.json", nil },
 		nil,
 		func() []plugin.Setting {
 			return []plugin.Setting{
