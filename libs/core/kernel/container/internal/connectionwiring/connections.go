@@ -150,7 +150,7 @@ func openRowOptions(plugins Plugins, deps connection.Deps) *connection.Options {
 		Resolve: connection.NewResolve(deps).Execute, ReadSecrets: connection.NewReadSecrets(deps).Execute,
 		Source: providerbridge.NewQuestionSource(plugins.Activator), Running: plugins.RunningProviders,
 		Lists: plugins.RowOptions, Titles: plugins.OperationTitles,
-		Grants: connection.NewGetGrantRevision(deps).Execute, Background: runRefresh,
+		Grants: connection.NewGetGrantRevision(deps).Execute, RunInBackground: runRefresh,
 	})
 }
 
@@ -174,7 +174,6 @@ func GetRowLister(deps connection.Deps, settings connection.RowSettings) connect
 	return connection.NewListRows(deps, settings).Execute
 }
 
-// runRefresh runs work on a goroutine of its own, within connection.RefreshLimit.
 func runRefresh(work func(ctx context.Context)) {
 	go func() {
 		ctx, cancel := context.WithTimeout(plugin.WithBackground(context.Background(), plugin.WhoConnections), connection.RefreshLimit)

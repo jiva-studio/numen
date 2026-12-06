@@ -24,7 +24,7 @@ type ytDLP struct {
 	runner       Runner
 	files        Files
 	paths        Paths
-	version      versionMemo
+	getVersion   func(ctx context.Context) string
 	probeTimeout time.Duration
 	clock        Clock
 	info         *infoFiles
@@ -41,11 +41,13 @@ func newYtDLP(c fetch.Config, runner Runner, files Files, paths Paths, output Ou
 		runner:       runner,
 		files:        files,
 		paths:        paths,
+		getVersion:   nil,
 		probeTimeout: defaultProbeTimeout,
 		clock:        clock.System{},
 		info:         newInfoFiles(),
 		output:       output,
 	}
+	v.getVersion = keepVersion(v.readVersion)
 	copies := &videoCopy{
 		command:           command,
 		sound:             resolveProgram(c.Sound, "ffmpeg", runner),
@@ -66,23 +68,21 @@ func (v *ytDLP) GetDownloadModel(ctx context.Context, _ string) fetch.Model {
 	return fetch.Model{Tool: "yt-dlp", Version: v.getVersion(ctx), Producer: producerCaptions}
 }
 
-// versionMemo keeps the version a probe read, so the program runs once. A probe the caller cut short is not kept.
-type versionMemo struct {
-	mu     sync.Mutex
-	value  string
-	isRead bool
-}
-
-func (v *ytDLP) getVersion(ctx context.Context) string {
-	v.version.mu.Lock()
-	defer v.version.mu.Unlock()
-	if v.version.isRead {
-		return v.version.value
+func keepVersion(read func(ctx context.Context) string) func(ctx context.Context) string {
+	var mu sync.Mutex
+	var value string
+	var isRead bool
+	return func(ctx context.Context) string {
+		mu.Lock()
+		defer mu.Unlock()
+		if isRead {
+			return value
+		}
+		value = read(ctx)
+		// A probe the caller cut short is not kept.
+		isRead = ctx.Err() == nil
+		return value
 	}
-	value := v.readVersion(ctx)
-	v.version.isRead = ctx.Err() == nil
-	v.version.value = value
-	return value
 }
 
 func (v *ytDLP) readVersion(parent context.Context) string {

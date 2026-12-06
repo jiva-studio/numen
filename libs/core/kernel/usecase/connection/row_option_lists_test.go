@@ -97,7 +97,7 @@ func (s *optionsSetup) openOver(source connectionport.ProviderSource) *connectio
 	return connection.NewOptions(connection.OptionsDeps{
 		Resolve: s.world.Resolve, ReadSecrets: s.world.ReadSecrets, Source: source, Running: s.running,
 		Lists: connection.NewLists(s.files, s.configs), Grants: s.grants.getGrantRevision,
-		Background: connectiontest.RunInBackground,
+		RunInBackground: connectiontest.RunInBackground,
 	})
 }
 
