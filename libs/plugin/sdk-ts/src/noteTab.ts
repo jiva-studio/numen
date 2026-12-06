@@ -1,7 +1,6 @@
 import type { Ref } from 'vue'
 import type { FileConflict } from './buffers'
 
-// WikilinkChoice is a note a wikilink can name.
 export interface WikilinkChoice {
   readonly title: string
   readonly type: 'note'

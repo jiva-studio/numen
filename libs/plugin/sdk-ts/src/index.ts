@@ -11,7 +11,7 @@ export type {
   TabKindFiles,
   TabKindRegistration,
 } from './tabKind'
-export type { CommandNote, CommandRegistration } from './commands/registration'
+export type { CommandNote, CommandRegistration } from './commands'
 export type { VaultChangeEvent, FileSelectEvent, PluginEvents } from './events'
 export type {
   PluginLifecycle,

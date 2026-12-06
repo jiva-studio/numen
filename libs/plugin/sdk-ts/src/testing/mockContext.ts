@@ -1,4 +1,4 @@
-import type { CommandNote, CommandRegistration } from '../commands/registration'
+import type { CommandNote, CommandRegistration } from '../commands'
 import type {
   EditorSettings,
   HostServices,

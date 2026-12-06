@@ -1,7 +1,7 @@
 import type { Failure, Result } from '@numen/result'
 import type { BackgroundTaskHost } from './backgroundTasks'
 import type { BufferHost } from './buffers'
-import type { CommandRegistration } from './commands/registration'
+import type { CommandRegistration } from './commands'
 import type { CommandsHost } from './commands'
 import type { ConnectionHost } from './connections'
 import type { DialogHost } from './dialogs'
