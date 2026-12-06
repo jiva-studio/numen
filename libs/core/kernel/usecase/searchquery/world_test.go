@@ -27,7 +27,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchquery"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/searchquery/searchquerytest"
-	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -141,12 +140,7 @@ func (w world) vectorize(t *testing.T, filePath string, direction func(record ch
 }
 
 func precise(v []float32) []byte {
-	q := vector.QuantizeBytes(vector.Normalize(slices.Clone(v)))
-	out := make([]byte, len(q))
-	for i, x := range q {
-		out[i] = checkedint.ReinterpretByte(x)
-	}
-	return out
+	return vector.Pack(vector.QuantizeBytes(vector.Normalize(slices.Clone(v))))
 }
 
 func getModel() searchsource.Description {

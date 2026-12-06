@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/vector"
-	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 func TestBitsKeepTheSign(t *testing.T) {
@@ -161,10 +160,7 @@ func TestSimilarityIsTheAngleBetweenTwoVectors(t *testing.T) {
 		{"a vector with no direction", []float32{1, 1}, []int8{0, 0}, 0},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			bytes := make([]byte, len(c.stored))
-			for i, v := range c.stored {
-				bytes[i] = checkedint.ReinterpretByte(v)
-			}
+			bytes := vector.Pack(c.stored)
 			gotBytes := vector.ComputeSimilarityBytes(c.query, bytes)
 			if math.Abs(gotBytes-c.want) > 1e-9 {
 				t.Errorf("gotBytes %v, want %v", gotBytes, c.want)
@@ -185,10 +181,7 @@ func TestSimilarityIsOneForAVectorWithItself(t *testing.T) {
 	vector.Normalize(v)
 
 	quantized := vector.QuantizeBytes(v)
-	raw := make([]byte, len(quantized))
-	for i, q := range quantized {
-		raw[i] = checkedint.ReinterpretByte(q)
-	}
+	raw := vector.Pack(quantized)
 	got := vector.ComputeSimilarityBytes(v, raw)
 	if got < 0.999 {
 		t.Errorf("a vector against its own quantization is at %v", got)
@@ -249,16 +242,17 @@ func TestSimilarityIsTheCosineAtEveryWidth(t *testing.T) {
 	random := rand.New(rand.NewPCG(3, 5))
 	for width := 1; width <= 13; width++ {
 		query := make([]float32, width)
-		stored := make([]int8, width)
-		raw := make([]byte, width)
+		levels := make([]float32, width)
 		for i := range width {
 			query[i] = random.Float32()*2 - 1
-			stored[i] = checkedint.ClampInt8(random.IntN(254) - 127)
-			if stored[i] >= 0 {
-				stored[i]++
+			level := random.IntN(254) - 127
+			if level >= 0 {
+				level++
 			}
-			raw[i] = checkedint.ReinterpretByte(stored[i])
+			levels[i] = float32(level) / 127 * vector.Int8Scale
 		}
+		stored := vector.QuantizeBytes(levels)
+		raw := vector.Pack(stored)
 		want := getCosine(query, stored)
 		if got := vector.ComputeSimilarityBytes(query, raw); !(math.Abs(got-want) <= 1e-5) {
 			t.Errorf("width %d: SimilarityBytes = %v, want %v", width, got, want)
@@ -281,10 +275,7 @@ func TestSimilarityWithNoDirectionIsZero(t *testing.T) {
 		{"one dimension against zero", []float32{1}, []int8{0}, 0},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			raw := make([]byte, len(c.stored))
-			for i, v := range c.stored {
-				raw[i] = checkedint.ReinterpretByte(v)
-			}
+			raw := vector.Pack(c.stored)
 			if got := vector.ComputeSimilarityBytes(c.query, raw); got != c.want {
 				t.Errorf("SimilarityBytes = %v, want %v", got, c.want)
 			}
@@ -324,10 +315,7 @@ func TestSimilarityIsTheSameOnEveryArchitecture(t *testing.T) {
 		passage[i] = float32(values.NormFloat64())
 	}
 	quantized := vector.QuantizeBytes(vector.Normalize(passage))
-	raw := make([]byte, len(quantized))
-	for i, q := range quantized {
-		raw[i] = checkedint.ReinterpretByte(q)
-	}
+	raw := vector.Pack(quantized)
 	got := vector.ComputeSimilarityBytes(vector.Normalize(query), raw)
 	if bits := math.Float64bits(got); bits != 0xbfa4bfceeef9c364 {
 		t.Errorf("the similarity is %v, bits %#x", got, bits)

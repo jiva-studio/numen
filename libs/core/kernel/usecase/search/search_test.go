@@ -20,7 +20,6 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/testsupport/sourcefake"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/indexing"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/search"
-	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 )
 
@@ -125,12 +124,7 @@ func (c corpus) vectorize(t *testing.T, v domain.Vault, direction []float32) {
 }
 
 func precise(v []float32) []byte {
-	q := vector.QuantizeBytes(vector.Normalize(slices.Clone(v)))
-	out := make([]byte, len(q))
-	for i, x := range q {
-		out[i] = checkedint.ReinterpretByte(x)
-	}
-	return out
+	return vector.Pack(vector.QuantizeBytes(vector.Normalize(slices.Clone(v))))
 }
 
 func (c corpus) participants(model sourcefake.Embedder) []search.Participant {

@@ -100,10 +100,10 @@ func ComputeSimilarityBytes(query []float32, stored []byte) float64 {
 	n := len(stored)
 	i := 0
 	for ; i+3 < n; i += 4 {
-		q0, s0 := query[i], readSigned(stored[i])
-		q1, s1 := query[i+1], readSigned(stored[i+1])
-		q2, s2 := query[i+2], readSigned(stored[i+2])
-		q3, s3 := query[i+3], readSigned(stored[i+3])
+		q0, s0 := query[i], getSignedValue(stored[i])
+		q1, s1 := query[i+1], getSignedValue(stored[i+1])
+		q2, s2 := query[i+2], getSignedValue(stored[i+2])
+		q3, s3 := query[i+3], getSignedValue(stored[i+3])
 
 		dot0 += float32(q0 * float32(s0))
 		left0 += float32(q0 * q0)
@@ -127,7 +127,7 @@ func ComputeSimilarityBytes(query []float32, stored []byte) float64 {
 	right := float64((right0 + right1) + (right2 + right3))
 
 	for ; i < n; i++ {
-		q, s := query[i], readSigned(stored[i])
+		q, s := query[i], getSignedValue(stored[i])
 		dot += float64(q * float32(s))
 		remaining += float64(q * q)
 		right += float64(s * s)
@@ -148,12 +148,12 @@ func Pack(q []int8) []byte {
 	return out
 }
 
-func readSigned(b byte) int32 {
+func getSignedValue(b byte) int32 {
 	return int32(b) - int32(b>>7)<<8
 }
 
 func readInt8(b byte) int8 {
-	signed := int(readSigned(b))
+	signed := int(getSignedValue(b))
 	if signed < math.MinInt8 || signed > math.MaxInt8 {
 		return 0
 	}

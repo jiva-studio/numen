@@ -29,7 +29,7 @@ func (r *Repository) FindContentHash(ctx context.Context, vaultID domain.VaultID
 	}
 	record.Size, record.ModTime = size, chunk.ConvertNanosToTime(modifiedAt)
 	if fileID.Valid {
-		record.FileID = domain.FileID(checkedint.ReinterpretUint64(fileID.Int64))
+		record.FileID = domain.FileID(checkedint.ConvertToUint64Bits(fileID.Int64))
 	}
 	if hashTime.Valid {
 		record.HashTime = chunk.ConvertNanosToTime(hashTime.Int64)
@@ -43,7 +43,7 @@ func (r *Repository) FindContentHash(ctx context.Context, vaultID domain.VaultID
 func (r *Repository) SaveContentHash(ctx context.Context, vaultID domain.VaultID, record text.ContentHash) error {
 	modifiedAt := chunk.ConvertTimeToNanos(record.ModTime)
 	_, err := sqlwrite.Exec(ctx, r.write, getStatement("save_content_hash"),
-		record.Hash, record.Size, modifiedAt, checkedint.ReinterpretInt64(uint64(record.FileID)), chunk.ConvertTimeToNanos(record.HashTime),
+		record.Hash, record.Size, modifiedAt, checkedint.ConvertToInt64Bits(uint64(record.FileID)), chunk.ConvertTimeToNanos(record.HashTime),
 		string(vaultID), record.Path, record.Size, modifiedAt, record.Hash)
 	if err != nil {
 		return fmt.Errorf("save the content hash of %s: %w", record.Path, err)

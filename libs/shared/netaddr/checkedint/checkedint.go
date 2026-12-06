@@ -1,31 +1,9 @@
 // Package checkedint converts between integer widths without wrapping around.
-// A Clamp function returns the nearest value the target holds. A Reinterpret
+// A Clamp function returns the nearest value the target holds. A ConvertTo...Bits
 // function returns the value that has the same bits.
 package checkedint
 
 import "math"
-
-// ClampInt8 returns n, or the nearest int8 when n does not fit.
-func ClampInt8(n int) int8 {
-	if n < math.MinInt8 {
-		return math.MinInt8
-	}
-	if n > math.MaxInt8 {
-		return math.MaxInt8
-	}
-	return int8(n)
-}
-
-// ClampByte returns n, or the nearest byte when n does not fit.
-func ClampByte(n int) byte {
-	if n < 0 {
-		return 0
-	}
-	if n > math.MaxUint8 {
-		return math.MaxUint8
-	}
-	return byte(n)
-}
 
 // ClampInt32 returns n, or the nearest int32 when n does not fit.
 func ClampInt32(n int) int32 {
@@ -81,24 +59,16 @@ func ClampUint64ToInt64(n uint64) int64 {
 	return int64(n)
 }
 
-// ReinterpretByte returns the byte that has the same eight bits as x.
-func ReinterpretByte(x int8) byte {
-	if x >= 0 {
-		return byte(x)
-	}
-	return ClampByte(int(x) + 1<<8)
-}
-
-// ReinterpretInt64 returns the signed value that has the same 64 bits as n.
-func ReinterpretInt64(n uint64) int64 {
+// ConvertToInt64Bits returns the signed value that has the same 64 bits as n.
+func ConvertToInt64Bits(n uint64) int64 {
 	if n <= math.MaxInt64 {
 		return int64(n)
 	}
 	return -ClampUint64ToInt64(^n) - 1
 }
 
-// ReinterpretUint64 returns the unsigned value that has the same 64 bits as n.
-func ReinterpretUint64(n int64) uint64 {
+// ConvertToUint64Bits returns the unsigned value that has the same 64 bits as n.
+func ConvertToUint64Bits(n int64) uint64 {
 	if n >= 0 {
 		return uint64(n)
 	}
