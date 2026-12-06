@@ -1,7 +1,7 @@
 # The real sync server and what it needs, for the tests of Numen Sync. The two images are private packages, tagged main; NUMEN_SYNC_IMAGE and NUMEN_SYNC_DEVTOOLS_IMAGE name others,
 # such as a local build or the pair of digests `eval "$(tests/server/stack.sh resolve)"` pins for a whole run.
 # Bring it up with `make sync_stack_up`; `make sync_stack_env` prints the settings the tests read.
-# The ports are on 127.0.0.1 only. A second stack beside this one takes other ports: stack.sh derives the four from NUMEN_SYNC_PORT_BASE (default 8787). Development keys and passwords: this stack holds no real data.
+# The ports are on 127.0.0.1 only. A second stack beside this one takes other ports: stack.sh derives the five from NUMEN_SYNC_PORT_BASE (default 8787). Development keys and passwords: this stack holds no real data.
 # The real server cannot delete uploaded files: a full test run leaves about 1.8 GB in the bucket, and the Docker disk fills. After a full run recreate the stand
 # empty with `make sync_stack_fresh PROJECT=<name> [COMPOSE=<file>]`; it names what it removes first and refuses to run without the project name.
 # A stand made from an older copy of this file lacks NUMEN_SYNC_LIMIT_REQUESTS_ENABLED=false (as the stand numen-dev does); recreating it from this file makes the link tests fast.
@@ -68,12 +68,13 @@ services:
       - -control=0.0.0.0:8789
       - -webhook-target=http://127.0.0.1:8787/webhooks/creem
       - -webhook-secret=whsec_numen_dev_standin_secret
-    # The server shares this container's network, so its port is published here too. The stand-in is at 127.0.0.1 for the server, which the real client
+    # The server and the stand control share this container's network, so their ports are published here too. The stand-in is at 127.0.0.1 for the server, which the real client
     # accepts for a payment page over plain http, so no host name needs an entry in /etc/hosts.
     ports:
       - "127.0.0.1:${NUMEN_SYNC_PORT_SERVER:-8787}:8787"
       - "127.0.0.1:${NUMEN_SYNC_PORT_PAYMENT:-8788}:${NUMEN_SYNC_PORT_PAYMENT:-8788}"
       - "127.0.0.1:${NUMEN_SYNC_PORT_CONTROL:-8789}:8789"
+      - "127.0.0.1:${NUMEN_SYNC_PORT_STAND:-8791}:8791"
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8789/checkouts"]
       interval: 3s
@@ -81,7 +82,7 @@ services:
 
   sync:
     image: ${NUMEN_SYNC_IMAGE:-ghcr.io/jiva-studio/numen-sync:main}
-    environment:
+    environment: &sync-environment
       NUMEN_SYNC_ENV: dev
       NUMEN_SYNC_LISTEN_ADDR: 0.0.0.0:8787
       NUMEN_SYNC_PUBLIC_URL: http://127.0.0.1:${NUMEN_SYNC_PORT_SERVER:-8787}
@@ -108,8 +109,12 @@ services:
       NUMEN_SYNC_EPOCH_CERTIFICATE_FILE: /keys/epoch-certificate.json
     volumes: ["keys:/keys:ro"]
     network_mode: "service:payment"
+    # A restore through the stand control API ends the server, and the restart policy starts it again.
+    pid: "service:stand"
+    restart: unless-stopped
     depends_on:
       postgres: {condition: service_healthy}
+      stand: {condition: service_started}
       bucket-init: {condition: service_completed_successfully}
       keys: {condition: service_completed_successfully}
       payment: {condition: service_healthy}
@@ -117,6 +122,23 @@ services:
       test: ["CMD", "/numen-sync", "healthcheck"]
       interval: 3s
       retries: 40
+
+  # The stand control API, through which the tests change the server and its database. It runs with the environment of the server.
+  stand:
+    image: ${NUMEN_SYNC_DEVTOOLS_IMAGE:-ghcr.io/jiva-studio/numen-sync-devtools:main}
+    entrypoint: ["/numen-sync-dev"]
+    command: ["stand", "-listen=0.0.0.0:8791", "-database-url=postgres://postgres:postgres@postgres:5432/numen_sync?sslmode=disable"]
+    environment: *sync-environment
+    volumes: ["keys:/keys:ro"]
+    network_mode: "service:payment"
+    depends_on:
+      postgres: {condition: service_healthy}
+      keys: {condition: service_completed_successfully}
+      payment: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8791/root-key"]
+      interval: 2s
+      retries: 30
 
 configs:
   database:

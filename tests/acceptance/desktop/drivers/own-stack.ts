@@ -1,4 +1,4 @@
-/** Controls the containers, administrative commands and database of the stand named by the test run. */
+/** Controls the stand named by the test run: its containers through Compose, its server and data through the stand control API. */
 import { execFile } from 'node:child_process'
 import { setTimeout as wait } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
@@ -9,13 +9,12 @@ import { isRemoteId, type FileTarget } from './syncRemoval.js'
 const run = promisify(execFile)
 
 export const ENV_OWN_STACK = 'NUMEN_SYNC_OWN_STACK'
+/** The address of the stand control API of that stand. */
+export const ENV_STAND_URL = 'NUMEN_SYNC_TEST_STAND_URL'
 const COMPOSE_FILE = fileURLToPath(new URL('../../../server/compose.yaml', import.meta.url))
-const DATABASE = 'numen_sync'
-const OWNER = 'numen_sync_owner'
-const DUMP = '/tmp/numen-acceptance.dump'
 const GIB = 1024 ** 3
 const START_LIMIT_MS = 90_000
-const REMOVAL_LIMIT_MS = 20_000
+const STAND_CALL_LIMIT_MS = 180_000
 /** The line the server logs when a retention sweep ends. */
 const FIRST_SWEEP = 'retention sweep'
 
@@ -24,25 +23,30 @@ interface RetentionState {
   readonly vaultCount: number
 }
 
-const getAccountIdExpression = (fingerprint: string): string => {
-  const account = fingerprint.replace(/ /g, '')
-  if (!/^[0-9a-f]{32}$/i.test(account)) throw new Error('the stand needs a valid account fingerprint')
-  return `decode('${account}', 'hex')`
+type StandMethod = 'GET' | 'POST' | 'DELETE'
+
+const getAccount = (fingerprint: string): string => {
+  const account = fingerprint.replace(/ /g, '').toLowerCase()
+  if (!/^[0-9a-f]{32}$/.test(account)) throw new Error('the stand needs a valid account fingerprint')
+  return account
 }
 
-const buildFileFilter = ({ vaultId, fileId }: FileTarget): string => {
-  if (!isRemoteId(vaultId) || !isRemoteId(fileId)) throw new Error('a file target has an invalid vault or file id')
-  return "(vault_id = decode('" + vaultId + "', 'hex') AND file_id = decode('" + fileId + "', 'hex'))"
+const getPorts = (): { readonly server: number; readonly payment: number; readonly control: number; readonly bucket: number; readonly stand: number } => {
+  const port = Number(process.env.NUMEN_SYNC_PORT_BASE ?? 8787)
+  return { server: port, payment: port + 1, control: port + 2, bucket: port + 3, stand: port + 4 }
 }
+
+const readStandUrl = (): string => process.env[ENV_STAND_URL] ?? 'http://127.0.0.1:' + getPorts().stand
 
 const createCompose = (project: string): ComposeCommand => {
-  const port = Number(process.env.NUMEN_SYNC_PORT_BASE ?? 8787)
+  const ports = getPorts()
   const env = {
     ...process.env,
-    NUMEN_SYNC_PORT_SERVER: String(port),
-    NUMEN_SYNC_PORT_PAYMENT: String(port + 1),
-    NUMEN_SYNC_PORT_CONTROL: String(port + 2),
-    NUMEN_SYNC_PORT_BUCKET: String(port + 3),
+    NUMEN_SYNC_PORT_SERVER: String(ports.server),
+    NUMEN_SYNC_PORT_PAYMENT: String(ports.payment),
+    NUMEN_SYNC_PORT_CONTROL: String(ports.control),
+    NUMEN_SYNC_PORT_BUCKET: String(ports.bucket),
+    NUMEN_SYNC_PORT_STAND: String(ports.stand),
   }
   return async (args: readonly string[], stdin?: string, options: ComposeOptions = {}): Promise<string> => {
     const child = run('docker', ['compose', '-f', COMPOSE_FILE, '-p', project, ...args], {
@@ -58,20 +62,33 @@ const createCompose = (project: string): ComposeCommand => {
 
 export class OwnStack {
   readonly bucketTransfer: BucketTransfer
+  private backup: string | undefined
 
-  constructor(project: string, private readonly compose = createCompose(project)) {
+  constructor(
+    project: string,
+    private readonly compose = createCompose(project),
+    private readonly standUrl = readStandUrl(),
+  ) {
     this.bucketTransfer = new BucketTransfer(compose)
   }
 
-  private async runSQL(statements: string, database = DATABASE, options?: ComposeOptions): Promise<string> {
-    return this.compose(['exec', '-T', 'postgres', 'psql', '-U', 'postgres', '--set', 'ON_ERROR_STOP=1', '--quiet', '-At', '--dbname', database], statements, options)
+  private async callStand<T = undefined>(method: StandMethod, path: string, body?: unknown, timeout = STAND_CALL_LIMIT_MS): Promise<T> {
+    const response = await fetch(this.standUrl.replace(/\/$/u, '') + path, {
+      method,
+      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(timeout),
+    })
+    const text = await response.text()
+    if (!response.ok) throw new Error(method + ' ' + path + ' of the stand answered ' + response.status + ': ' + text.trim())
+    return (text === '' ? undefined : JSON.parse(text)) as T
   }
 
   private async waitHealthy(): Promise<void> {
     const deadline = Date.now() + START_LIMIT_MS
     for (;;) {
       try {
-        await this.compose(['exec', '-T', 'sync', '/numen-sync', 'healthcheck'], undefined, { timeout: 10_000 })
+        await this.callStand('GET', '/health', undefined, 10_000)
         return
       } catch (error) {
         if (Date.now() > deadline) throw new Error('the sync server is not healthy after the start', { cause: error })
@@ -99,6 +116,7 @@ export class OwnStack {
     try {
       await this.bucketTransfer.reset()
     } finally {
+      this.backup = undefined
       await this.compose(['down', '--volumes', '--remove-orphans'])
       const since = new Date()
       await this.compose(['up', '--detach', '--wait', '--pull', 'never'])
@@ -120,7 +138,8 @@ export class OwnStack {
 
   /** Reads the root key of the running stand, including after it was recreated. */
   async readRootKey(): Promise<string> {
-    return (await this.compose(['run', '--rm', '--no-deps', '--entrypoint', 'cat', 'keys', '/keys/root-public.hex'])).trim()
+    const { root_key: key } = await this.callStand<{ root_key: string }>('GET', '/root-key')
+    return key
   }
 
   private async startServices(): Promise<void> {
@@ -135,70 +154,47 @@ export class OwnStack {
 
   async readVaultSequence(vaultId: string): Promise<bigint> {
     if (!isRemoteId(vaultId)) throw new Error('the linked vault has an invalid remote id')
-    const sequence = (await this.runSQL(`SELECT seq FROM vaults WHERE id = decode('${vaultId}', 'hex');`)).trim()
+    const { sequence } = await this.callStand<{ sequence: string }>('GET', '/vaults/' + vaultId + '/sequence')
     if (!/^\d+$/.test(sequence)) throw new Error('the stand has no sequence for the linked vault')
     return BigInt(sequence)
   }
 
-  async readCommitTime(target: FileTarget): Promise<number> {
-    const filter = buildFileFilter(target)
-    const committedAt = Number((await this.runSQL(
-      `SELECT floor(extract(epoch FROM committed_at) * 1000) FROM files WHERE NOT deleted AND ${filter};`,
-    )).trim())
+  async readCommitTime({ vaultId, fileId }: FileTarget): Promise<number> {
+    if (!isRemoteId(vaultId) || !isRemoteId(fileId)) throw new Error('a file target has an invalid vault or file id')
+    const { committed_at_ms: committedAt } = await this.callStand<{ committed_at_ms: number }>('GET', '/vaults/' + vaultId + '/files/' + fileId + '/commit-time')
     if (!Number.isSafeInteger(committedAt) || committedAt <= 0) throw new Error('the stand has no commit time for the file')
     return committedAt
   }
 
   /** Ends the sessions of every account of the stack. */
   async endSessions(): Promise<void> {
-    const accounts = (await this.runSQL('SELECT encode(id, \'hex\') FROM accounts')).split('\n').filter((line) => line !== '')
-    for (const account of accounts) await this.compose(['exec', '-T', 'sync', '/numen-sync', 'admin', 'revoke-sessions', '--account', account])
+    await this.callStand('POST', '/sessions/revoke')
   }
 
   async countSessionsSince(since: Date): Promise<number> {
-    const output = await this.runSQL(`SELECT count(*) FROM sessions WHERE created_at >= '${since.toISOString()}'::timestamptz`)
-    return Number.parseInt(output, 10)
+    const { count } = await this.callStand<{ count: number }>('GET', '/sessions/count?since=' + encodeURIComponent(since.toISOString()))
+    return count
   }
 
   async endSubscription(fingerprint: string, daysAgo: number): Promise<void> {
-    const account = getAccountIdExpression(fingerprint)
+    const account = getAccount(fingerprint)
     if (!Number.isSafeInteger(daysAgo) || daysAgo < 1) throw new Error('the subscription period must end a whole number of days ago')
-    const periodEnd = `now() - make_interval(days => ${daysAgo})`
-    const affected = await this.runSQL(`
-      WITH ended AS (
-        UPDATE subscriptions SET current_period_end = ${periodEnd}
-        WHERE provider_id IN (SELECT subscription_id FROM subscription_grants WHERE account_id = ${account})
-        RETURNING provider_id
-      )
-      UPDATE entitlements SET period_end = ${periodEnd}, ends_at = ${periodEnd} + grace_days * interval '1 day'
-      WHERE account_id = ${account} AND source_ref IN (SELECT provider_id FROM ended)
-      RETURNING 1
-    `)
-    if (affected.trim() !== '1') throw new Error('the stand did not end the subscription of this account')
+    await this.callStand('POST', '/accounts/' + account + '/subscription/end', { days_ago: daysAgo })
   }
 
   async grantTemporaryWrites(fingerprint: string): Promise<void> {
     const until = new Date(Date.now() + 60 * 60 * 1000).toISOString()
-    await this.compose(['exec', '-T', 'sync', '/numen-sync', 'admin', 'grant-entitlement', '--account', fingerprint, '--until', until])
+    await this.callStand('POST', '/accounts/' + getAccount(fingerprint) + '/grant', { until })
   }
 
   async readExpiredPaidSubscription(fingerprint: string): Promise<string> {
-    const account = getAccountIdExpression(fingerprint)
-    return (await this.runSQL(`
-      SELECT source_ref FROM entitlements WHERE account_id = ${account}
-      AND source = 'provider' AND period_end < now() AND NOT is_trial
-    `)).trim()
+    const { subscription } = await this.callStand<{ subscription: string }>('GET', '/accounts/' + getAccount(fingerprint) + '/subscription/expired')
+    return subscription
   }
 
   async readRetentionState(fingerprint: string): Promise<RetentionState> {
-    const account = getAccountIdExpression(fingerprint)
-    const output = await this.runSQL(`
-      SELECT json_build_object(
-        'hasErasure', EXISTS (SELECT 1 FROM account_erasures WHERE account_id = ${account}),
-        'vaultCount', (SELECT count(*) FROM vaults WHERE account_id = ${account})
-      )
-    `)
-    return JSON.parse(output) as RetentionState
+    const state = await this.callStand<{ has_erasure: boolean; vault_count: number }>('GET', '/accounts/' + getAccount(fingerprint) + '/retention')
+    return { hasErasure: state.has_erasure, vaultCount: state.vault_count }
   }
 
   async readRetentionLog(since: Date): Promise<string> {
@@ -208,65 +204,39 @@ export class OwnStack {
 
   /** Sets the bytes the cloud holds for every account. */
   async setUsage(gigabytes: number): Promise<void> {
-    await this.runSQL(
-      `INSERT INTO account_usage (account_id, used_bytes) SELECT id, ${Math.round(gigabytes * GIB)} FROM accounts ON CONFLICT (account_id) DO UPDATE SET used_bytes = EXCLUDED.used_bytes`,
-    )
+    await this.callStand('POST', '/usage/set', { bytes: Math.round(gigabytes * GIB) })
   }
 
   async addUsage(gigabytes: number): Promise<void> {
-    await this.runSQL(`UPDATE account_usage SET used_bytes = greatest(used_bytes + ${Math.round(gigabytes * GIB)}, 0)`)
+    await this.callStand('POST', '/usage/add', { bytes: Math.round(gigabytes * GIB) })
   }
 
-  /** Waits for the specified removals to reach the server and checks that pruning has retired them. */
+  /** Waits for the specified removals to reach the server, has the server forget them, and checks that pruning has retired them. */
   async forgetRemovals(targets: readonly FileTarget[]): Promise<void> {
-    const filters = [...new Set(targets.map(buildFileFilter))]
-    if (filters.length === 0) return
-    const scope = '(' + filters.join(' OR ') + ')'
-    await this.waitForRemovals(scope, filters.length)
-    const aged = await this.runSQL(
-      "WITH aged AS (UPDATE files SET committed_at = now() - interval '91 days' WHERE deleted AND " + scope +
-        ' RETURNING 1) SELECT count(*) FROM aged;',
-    )
-    if (aged.trim() !== String(filters.length)) throw new Error('the scenario removal records changed before they were aged')
-    await this.compose(['exec', '-T', 'sync', '/numen-sync', 'admin', 'prune-tombstones'])
-    const verification = await this.runSQL(
-      "SELECT (SELECT count(*) FROM files WHERE " + scope + ") || ':' || (SELECT count(*) FROM file_floors WHERE " + scope + ');',
-    )
-    if (verification.trim() !== '0:' + filters.length) throw new Error('the server did not prune the scenario removal records')
-  }
-
-  private async waitForRemovals(scope: string, count: number): Promise<void> {
-    const deadline = Date.now() + REMOVAL_LIMIT_MS
-    for (;;) {
-      const result = await this.runSQL(
-        'SELECT count(*) FROM files WHERE deleted AND ' + scope + ';',
-        DATABASE,
-        { timeout: Math.max(1, deadline - Date.now()) },
-      )
-      if (result.trim() === String(count)) return
-      if (Date.now() >= deadline) throw new Error('the scenario removals did not reach the server')
-      await wait(200)
+    if (targets.length === 0) return
+    for (const { vaultId, fileId } of targets) {
+      if (!isRemoteId(vaultId) || !isRemoteId(fileId)) throw new Error('a file target has an invalid vault or file id')
     }
+    await this.callStand('POST', '/removals/forget', { files: targets.map(({ vaultId, fileId }) => ({ vault: vaultId, file: fileId })) })
   }
 
   async makeBackup(): Promise<void> {
-    await this.compose(['exec', '-T', 'postgres', 'pg_dump', '-U', 'postgres', '--format=custom', '--file', DUMP, DATABASE])
+    const previous = this.backup
+    const { id } = await this.callStand<{ id: string }>('POST', '/snapshots')
+    this.backup = id
+    if (previous !== undefined) await this.callStand('DELETE', '/snapshots/' + previous)
   }
 
   /** Binds a provider subscription to an account in the stand. */
   async bindSubscription(account: string, subscriptionId: string): Promise<void> {
-    await this.compose(['exec', '-T', 'sync', '/numen-sync', 'admin', 'bind-subscription', '--account', account, '--subscription', subscriptionId])
+    await this.callStand('POST', '/accounts/' + getAccount(account) + '/subscription/bind', { subscription: subscriptionId })
   }
 
   /** Replaces the database with the backup, as an operator does, and tells the computers by a restore epoch when the step says so. */
   async restoreBackup(isTold: boolean): Promise<void> {
     await this.bucketTransfer.finish()
-    await this.compose(['stop', '--timeout', '2', 'sync'])
-    await this.runSQL(`DROP DATABASE IF EXISTS ${DATABASE} WITH (FORCE)`, 'postgres')
-    await this.runSQL(`CREATE DATABASE ${DATABASE} OWNER ${OWNER}`, 'postgres')
-    await this.compose(['exec', '-T', 'postgres', 'pg_restore', '-U', 'postgres', '--exit-on-error', '--dbname', DATABASE, DUMP])
-    await this.compose(['start', 'sync'])
-    await this.waitHealthy()
-    if (isTold) await this.compose(['exec', '-T', 'sync', '/numen-sync', 'admin', 'issue-restore-epoch'])
+    if (this.backup === undefined) throw new Error('the stand has no backup to restore: make one first')
+    await this.callStand('POST', '/snapshots/' + this.backup + '/restore')
+    if (isTold) await this.callStand('POST', '/restore-epochs')
   }
 }

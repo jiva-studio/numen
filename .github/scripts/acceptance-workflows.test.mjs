@@ -67,7 +67,8 @@ test('live acceptance runs without a stand and stand keeps both Go suites in a j
   const steps = stand.go.steps
   const shared = steps.find((step) => step.run?.includes('" ./...'))
   const isolated = steps.find((step) => step.env?.NUMEN_SYNC_OWN_STACK_REQUIRED === '1')
-  assert.match(shared?.run ?? '', /env -u NUMEN_SYNC_OWN_STACK/u)
+  assert.doesNotMatch(shared?.run ?? '', /NUMEN_SYNC_OWN_STACK_URL/u)
+  assert.match(isolated?.run ?? '', /export NUMEN_SYNC_OWN_STACK_URL=\$NUMEN_SYNC_TEST_STAND_URL/u)
   assert.match(isolated?.if ?? '', /!cancelled\(\)/u)
   assert.doesNotMatch(JSON.stringify(stand.acceptance.steps), /live-go-tests/u)
 })

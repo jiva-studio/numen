@@ -14,7 +14,6 @@ case "$1" in
     printf '%s %s\n' "$6" "$3" >> "$STACK_TEST_CALLS"
     printf '%s %s %s | %s\n' "$6" "${NUMEN_SYNC_IMAGE:-}" "${NUMEN_SYNC_DEVTOOLS_IMAGE:-}" "${*:7}" >> "$STACK_TEST_IMAGES"
     ;;
-  run) printf '%s\n' "${4%%:*}" ;;
   volume) ;;
   buildx)
     printf '%s\n' "$4" >> "$STACK_TEST_INSPECTED"
@@ -33,6 +32,12 @@ case "$1" in
 esac
 DOCKER
 chmod +x "$temp/docker"
+# The stand answers the root key with the address it was asked at.
+cat > "$temp/curl" <<'CURL'
+#!/usr/bin/env bash
+printf '{"root_key":"key-of-%s"}\n' "${*: -1}"
+CURL
+chmod +x "$temp/curl"
 mkdir "$temp/registry"
 export PATH="$temp:$PATH" STACK_TEST_CALLS="$temp/calls" STACK_TEST_IMAGES="$temp/images" \
   STACK_TEST_INSPECTED="$temp/inspected" STACK_TEST_REGISTRY="$temp/registry"
@@ -64,10 +69,11 @@ check_project() {
   settings=$(make -s sync_stack_env PROJECT="$requested")
   diff -u <(bash tests/server/stack.sh env "$requested") <(printf '%s\n' "$settings")
   eval "$settings"
-  [[ $NUMEN_SYNC_TEST_ROOT_KEY == "${project}_keys" ]]
+  [[ $NUMEN_SYNC_TEST_ROOT_KEY == "key-of-http://127.0.0.1:18791/root-key" ]]
   [[ $NUMEN_SYNC_TEST_URL == http://127.0.0.1:18787 ]]
   [[ $NUMEN_SYNC_TEST_PAYMENT_URL == http://127.0.0.1:18789 ]]
   [[ $NUMEN_SYNC_TEST_BUCKET_URL == http://127.0.0.1:18790 ]]
+  [[ $NUMEN_SYNC_TEST_STAND_URL == http://127.0.0.1:18791 ]]
 }
 
 check_project numen-sync-other numen-sync-other
@@ -89,7 +95,7 @@ publish numen-sync main "$server_c" "$commit_2"
   bash tests/server/stack.sh fresh numen-sync-pinned > /dev/null 2>&1
   images="$registry/numen-sync@$server_a $registry/numen-sync-devtools@$devtools_b"
   diff -u <(for _ in 1 2; do
-    printf '%s\n' "pull $images | --quiet sync keys payment" \
+    printf '%s\n' "pull $images | --quiet sync keys payment stand" \
       "ps $images | --all --format   container {{.Name}} ({{.Service}})" \
       "down $images | --volumes --remove-orphans" \
       "up $images | --detach --wait --quiet-pull"
@@ -99,7 +105,7 @@ publish numen-sync main "$server_c" "$commit_2"
 # A server image named by a tag stays local, and the devtools image beside it is pulled.
 : > "$STACK_TEST_IMAGES"
 NUMEN_SYNC_DEVTOOLS_IMAGE='' bash tests/server/stack.sh up numen-sync-local 2> /dev/null
-diff -u <(printf '%s\n' "pull test  | --quiet keys payment" "up test  | --detach --wait --quiet-pull") "$STACK_TEST_IMAGES"
+diff -u <(printf '%s\n' "pull test  | --quiet keys payment stand" "up test  | --detach --wait --quiet-pull") "$STACK_TEST_IMAGES"
 
 # A devtools image of the server commit that is still missing fails after the tries, naming the commit.
 publish numen-sync main "$server_a" "$commit_2"
