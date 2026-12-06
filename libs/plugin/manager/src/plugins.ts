@@ -3,6 +3,16 @@ import type { PluginInfo } from './pluginInfo'
 /** The group a plugin without a category is listed under. */
 export const OTHER_CATEGORY = 'other'
 
+/** The id prefix of plugins published by Jiva Studio. */
+export const OFFICIAL_PLUGIN_PREFIX = 'md.numen.'
+
+/** Verified build provenance metadata for a plugin. */
+export interface PluginProvenance {
+  readonly commit: string
+  readonly commitUrl: string
+  readonly runUrl?: string | null
+}
+
 /** One plugin a catalog describes, as the manager lists it. */
 export interface PluginListing {
   readonly id: string
@@ -13,6 +23,8 @@ export interface PluginListing {
   readonly feature: string
   readonly tabKinds: readonly string[]
   readonly isAvailable: boolean
+  readonly isOfficial?: boolean
+  readonly provenance?: PluginProvenance | null
 }
 
 /**
@@ -28,21 +40,46 @@ export interface ManagedPlugin {
   readonly feature: string
   readonly tabKinds: readonly string[]
   readonly info: PluginInfo | undefined
+  readonly isOfficial?: boolean
+  readonly provenance?: PluginProvenance | null
 }
 
 /** Whether the host has the plugin on disk. */
 export const isInstalled = (plugin: ManagedPlugin): boolean => plugin.info !== undefined
 
-const createInstalledPlugin = (info: PluginInfo, listing: PluginListing | undefined): ManagedPlugin => ({
-  id: info.id,
-  name: info.name,
-  version: info.version,
-  description: info.description,
-  category: listing?.category ?? '',
-  feature: listing?.feature ?? '',
-  tabKinds: listing?.tabKinds ?? [],
-  info,
-})
+/** Whether the plugin is an official Jiva Studio plugin. */
+export const isOfficialPlugin = (plugin: {
+  readonly id: string
+  readonly isOfficial?: boolean | undefined
+}): boolean => plugin.isOfficial ?? plugin.id.startsWith(OFFICIAL_PLUGIN_PREFIX)
+
+const EMPTY_LISTING = {
+  category: '',
+  feature: '',
+  tabKinds: [] as readonly string[],
+  isOfficial: undefined as boolean | undefined,
+  provenance: null as PluginProvenance | null,
+}
+
+const createInstalledPlugin = (
+  info: PluginInfo,
+  listing: PluginListing | undefined,
+): ManagedPlugin => {
+  const from = listing ?? EMPTY_LISTING
+  const matchesVersion = listing !== undefined && listing.version === info.version
+  return {
+    id: info.id,
+    name: info.name,
+    version: info.version,
+    description: info.description,
+    category: from.category,
+    feature: from.feature,
+    tabKinds: from.tabKinds,
+    isOfficial: isOfficialPlugin({ id: info.id, isOfficial: from.isOfficial }),
+    provenance: matchesVersion ? (from.provenance ?? null) : null,
+    info,
+  }
+}
 
 const createAvailablePlugin = (listing: PluginListing): ManagedPlugin => ({
   id: listing.id,
@@ -52,6 +89,8 @@ const createAvailablePlugin = (listing: PluginListing): ManagedPlugin => ({
   category: listing.category,
   feature: listing.feature,
   tabKinds: listing.tabKinds,
+  isOfficial: isOfficialPlugin(listing),
+  provenance: listing.provenance ?? null,
   info: undefined,
 })
 

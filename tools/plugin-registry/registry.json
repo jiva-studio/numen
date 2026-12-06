@@ -8,5 +8,13 @@
     "md.numen.views.flashcards.studio",
     "md.numen.tools.sync"
   ],
+  "attestation": {
+    "trustedSigners": [
+      "https://github.com/jiva-studio/numen/.github/workflows/plugin-build.yml@refs/tags/plugin-builder-v1",
+      "https://github.com/jiva-studio/numen/.github/workflows/release.yml@refs/heads/main"
+    ],
+    "predicateTypes": ["https://slsa.dev/provenance/v1"],
+    "runnerEnvironments": ["github-hosted"]
+  },
   "external": []
 }

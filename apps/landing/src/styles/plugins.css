@@ -357,6 +357,44 @@
   min-width: 0;
 }
 
+.plugin-head__title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.625rem;
+}
+
+.plugin-marks {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.plugin-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.plugin-mark .plugin-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.plugin-mark--official {
+  color: var(--rust);
+}
+
+.plugin-mark--verified {
+  color: var(--pass);
+}
+
+a.plugin-mark--verified:hover {
+  opacity: 0.8;
+}
+
 .plugin-head h1 {
   margin: 0;
   font-family: var(--font-display);

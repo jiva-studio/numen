@@ -1,12 +1,13 @@
 <script setup lang="ts">
 /**
- * The header of a plugin page: the category icon, the name with its version and id, and the
+ * The header of a plugin page: the category icon, the name with its marks, version and id, and the
  * description. The enabled switch is in the heading of the page.
  */
 import { computed } from 'vue'
 import { getCategoryIcon } from './categoryIcons'
 import { getPluginCategory } from './filter'
-import type { ManagedPlugin } from './plugins'
+import PluginMarks from './PluginMarks.vue'
+import { isOfficialPlugin, type ManagedPlugin } from './plugins'
 import { PLUGIN_WORDS as words } from './words'
 
 /* --------------------------------- Props ---------------------------------- */
@@ -16,6 +17,8 @@ const props = defineProps<{
 
 /* --------------------------------- State ---------------------------------- */
 const icon = computed(() => getCategoryIcon(getPluginCategory(props.plugin)))
+const isOfficial = computed(() => isOfficialPlugin(props.plugin))
+const provenance = computed(() => props.plugin.provenance ?? null)
 </script>
 
 <template>
@@ -29,6 +32,11 @@ const icon = computed(() => getCategoryIcon(getPluginCategory(props.plugin)))
     />
     <div class="plugin-header__heading">
       <h2 class="plugin-header__title">{{ props.plugin.name }}</h2>
+      <PluginMarks
+        v-if="isOfficial || provenance?.commitUrl"
+        :is-official="isOfficial"
+        :provenance="provenance"
+      />
       <span v-if="props.plugin.version" class="plugin-header__version">
         {{ words.pluginVersion(props.plugin.version) }}
       </span>
@@ -92,9 +100,6 @@ const icon = computed(() => getCategoryIcon(getPluginCategory(props.plugin)))
   grid-column: 2;
   margin: 0;
   color: var(--numen-hushed);
-}
-
-.plugin-header__description {
   max-inline-size: 34rem;
 }
 </style>

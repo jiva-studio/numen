@@ -59,6 +59,14 @@ export function getCategoryName(category: string): string {
   return category === '' ? 'Other' : category.charAt(0).toUpperCase() + category.slice(1)
 }
 
+/** Whether the plugin has a passing build provenance attestation with a verified commit link. */
+export function isVerifiedBuild(plugin: Pick<RegistryPlugin, 'checks' | 'provenance'>): boolean {
+  return (
+    Boolean(plugin.provenance?.commitUrl) &&
+    plugin.checks.some((one) => one.id === 'attestation' && one.status === 'pass')
+  )
+}
+
 /** The language a quality entry measured, or an empty string for a plugin measured as a whole. */
 export function getQualityKind(entry: PluginQualityEntry): string {
   return entry.kind ? (KIND_NAMES[entry.kind] ?? entry.kind) : ''
@@ -213,11 +221,11 @@ const GLYPHS: Readonly<Record<string, string>> = {
   'engines.ocr': 'scan-text',
   'engines.reranking': 'arrow-down-wide-narrow',
   'engines.transcription': 'audio-lines',
-  'notes': 'notebook-pen',
+  notes: 'notebook-pen',
   'readers.epub': 'book-open',
   'readers.pdf': 'file-text',
   'themes.presets': 'palette',
-  'todos': 'list-checks',
+  todos: 'list-checks',
   'tools.index.stats': 'database',
   'tools.logs': 'scroll-text',
   'tools.media.importer': 'download',

@@ -12,9 +12,12 @@ export type { ContributedTab } from './tabs'
 export {
   createManagedPlugins,
   isInstalled,
+  isOfficialPlugin,
+  OFFICIAL_PLUGIN_PREFIX,
   OTHER_CATEGORY,
   type ManagedPlugin,
   type PluginListing,
+  type PluginProvenance,
 } from './plugins'
 export type {
   PluginContribution,

@@ -66,7 +66,15 @@ const STATUS_MARKS: Readonly<Record<string, string>> = {
                   {line.map((text, index) => (
                     <>
                       {index > 0 && ' '}
-                      {text.isCode ? <code>{text.text}</code> : <span>{text.text}</span>}
+                      {text.href ? (
+                        <a href={text.href} target="_blank" rel="noopener">
+                          {text.isCode ? <code>{text.text}</code> : text.text}
+                        </a>
+                      ) : text.isCode ? (
+                        <code>{text.text}</code>
+                      ) : (
+                        <span>{text.text}</span>
+                      )}
                     </>
                   ))}
                 </span>

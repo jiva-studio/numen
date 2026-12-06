@@ -19,6 +19,7 @@ const createPluginListing = (entry: CatalogEntry): PluginListing => ({
   feature: entry.feature,
   tabKinds: [...entry.tabKinds],
   isAvailable: entry.isAvailable,
+  provenance: entry.provenance ?? null,
 })
 
 /** The plugins the host knows, each with its catalog entry, followed by the entries on offer. */

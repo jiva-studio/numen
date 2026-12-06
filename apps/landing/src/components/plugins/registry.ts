@@ -107,12 +107,22 @@ type PluginVulnerability = {
   version: string
 }
 
+type PluginProvenance = {
+  commit: string
+  commitUrl: string
+  runUrl: string | null
+  signerUri: string
+  repoId: string | null
+  ownerId: string | null
+}
+
 type PluginSource = {
   kind: 'internal' | 'external'
   repo: string
   url: string
   path?: string
   tag?: string
+  commit?: string
 }
 
 /**
@@ -155,6 +165,7 @@ export type RegistryPlugin = {
   updatedAt: string | null
   downloads: PluginDownload[]
   artifacts: PluginArtifact[]
+  provenance?: PluginProvenance | null
   checks: PluginCheck[]
   dependencies?: PluginDependencies
   vulnerabilities?: PluginVulnerability[]

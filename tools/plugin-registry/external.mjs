@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { parseManifest } from '../shared/manifests.mjs'
 import { findTool, runTool } from '../shared/tools.mjs'
+import { verifyFileAttestation } from './attestation.mjs'
 import {
   checkAddedPermissions,
   checkArtifacts,
@@ -85,7 +86,8 @@ export const createGitHub = ({ token, fetcher = fetch } = {}) => {
         headers: { 'User-Agent': headers['User-Agent'] },
       })
       if (response.status === 404) return null
-      if (!response.ok) throw new Error(`${repo}@${ref}:${path} was answered with ${response.status}`)
+      if (!response.ok)
+        throw new Error(`${repo}@${ref}:${path} was answered with ${response.status}`)
       return Buffer.from(await response.arrayBuffer())
     },
     /** The bytes at a download URL. */
@@ -97,8 +99,11 @@ export const createGitHub = ({ token, fetcher = fetch } = {}) => {
   }
 }
 
-/** The platform and architecture an artifact name states, or null when it states no platform. */
+const ARCHIVE_EXTENSION = /\.(tar\.gz|tgz|zip)$/i
+
+/** The platform and architecture an artifact archive name states, or null when it is not a platform archive. */
 export const readArtifactPlatform = (name) => {
+  if (!ARCHIVE_EXTENSION.test(name)) return null
   const platform = PLATFORMS.find((one) => one.pattern.test(name))?.platform
   if (!platform) return null
   return { platform, arch: ARCHES.find((one) => one.pattern.test(name))?.arch ?? null }
@@ -106,33 +111,67 @@ export const readArtifactPlatform = (name) => {
 
 const getSha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
 
+const MAX_TAG_DEPTH = 5
+
+/**
+ * Resolves a git tag on GitHub to its immutable commit SHA, dereferencing nested annotated tags.
+ * Returns null when the ref cannot be resolved to a commit.
+ */
+export const resolveTagCommit = async (repo, tag, github) => {
+  const ref = await github.getJson(`/repos/${repo}/git/ref/tags/${encodeURIComponent(tag)}`)
+  if (ref.status !== 200 || !ref.body?.object) return null
+  let current = ref.body.object
+  for (let depth = 0; depth < MAX_TAG_DEPTH; depth += 1) {
+    if (current?.type === 'commit' && typeof current.sha === 'string') return current.sha
+    if (current?.type !== 'tag' || typeof current.sha !== 'string') return null
+    const tagObject = await github.getJson(
+      `/repos/${repo}/git/tags/${encodeURIComponent(current.sha)}`,
+    )
+    if (tagObject.status !== 200 || !tagObject.body?.object) return null
+    current = tagObject.body.object
+  }
+  return null
+}
+
 /**
  * Verifies the build provenance of an artifact file with `gh attestation verify`; skipped where gh
  * is not installed.
  */
-export const verifyAttestation = async ({ repo, file }) => {
-  if (!findTool('gh')) return createCheck('attestation', 'skipped', 'gh is not installed.')
-  const result = runTool('gh', ['attestation', 'verify', file, '--repo', repo], { encoding: 'utf8' })
-  return result.status === 0
-    ? createCheck('attestation', 'pass', 'Build provenance verified.')
-    : createCheck('attestation', 'fail', (result.stderr || 'Not verified.').trim())
-}
+export const verifyAttestation = verifyFileAttestation
+
+const COMMIT_SHA = /^[0-9a-f]{40}$/i
 
 /**
- * Reads the source at the release tag, cloned with git, as an internal plugin's folder is read: its
- * dependencies, their known vulnerabilities, its network use and its stories. Null where git is
- * not installed or the tag cannot be cloned.
+ * Reads the source at the release commit or tag, cloned with git, as an internal plugin's folder
+ * is read: its dependencies, their known vulnerabilities, its network use and its stories. Null
+ * where git is not installed or the ref cannot be cloned.
  */
-export const inspectRelease = async ({ repo, tag, json, readers }) => {
+export const inspectRelease = async ({ repo, tag, commitSha = null, json, readers }) => {
   if (!findTool('git')) return null
   const dir = mkdtempSync(join(tmpdir(), 'plugin-source-'))
+  const remote = `https://github.com/${repo}.git`
   try {
-    const clone = runTool(
-      'git',
-      ['clone', '--quiet', '--depth', '1', '--branch', tag, `https://github.com/${repo}.git`, dir],
-      { encoding: 'utf8' },
-    )
-    if (clone.status !== 0) return null
+    if (commitSha && COMMIT_SHA.test(commitSha)) {
+      const init = runTool('git', ['init', '--quiet', dir], { encoding: 'utf8' })
+      if (init.status !== 0) return null
+      const fetch = runTool(
+        'git',
+        ['-C', dir, 'fetch', '--quiet', '--depth', '1', remote, commitSha],
+        { encoding: 'utf8' },
+      )
+      if (fetch.status !== 0) return null
+      const checkout = runTool('git', ['-C', dir, 'checkout', '--quiet', 'FETCH_HEAD'], {
+        encoding: 'utf8',
+      })
+      if (checkout.status !== 0) return null
+    } else {
+      const clone = runTool(
+        'git',
+        ['clone', '--quiet', '--depth', '1', '--branch', tag, remote, dir],
+        { encoding: 'utf8' },
+      )
+      if (clone.status !== 0) return null
+    }
     return await inspectSource({ dir, lockRoot: dir, json, readers })
   } finally {
     rmSync(dir, { recursive: true, force: true })
@@ -146,17 +185,63 @@ export const DEFAULT_VERIFIERS = {
   inspectRelease,
 }
 
-const summarizeAttestations = (checks, canVerify) => {
-  if (!canVerify) return createCheck('attestation', 'skipped', 'gh is not installed.')
-  if (checks.length === 0) return createCheck('attestation', 'skipped', 'No artifacts.')
+const normalizeAttestationResult = (result) =>
+  result && typeof result === 'object' && 'check' in result
+    ? { check: result.check, provenance: result.provenance ?? null }
+    : { check: result, provenance: null }
+
+const summarizeAttestations = (results, canVerify) => {
+  if (!canVerify) {
+    return {
+      check: createCheck('attestation', 'skipped', 'gh is not installed.'),
+      provenance: null,
+    }
+  }
+  if (results.length === 0) {
+    return { check: createCheck('attestation', 'skipped', 'No artifacts.'), provenance: null }
+  }
+  const checks = results.map((one) => one.check)
   const failed = checks.find((one) => one.status === 'fail')
-  if (failed) return failed
-  return checks.every((one) => one.status === 'pass')
-    ? createCheck('attestation', 'pass', `${checks.length} artifacts with verified provenance.`)
-    : checks[0]
+  if (failed) return { check: failed, provenance: null }
+  if (!checks.every((one) => one.status === 'pass')) return { check: checks[0], provenance: null }
+
+  const provenances = results.map((one) => one.provenance).filter(Boolean)
+  const first = provenances[0] ?? null
+  if (
+    first &&
+    provenances.some((one) => one.commit !== first.commit || one.signerUri !== first.signerUri)
+  ) {
+    return {
+      check: createCheck(
+        'attestation',
+        'fail',
+        'Artifacts do not share the same verified build provenance.',
+      ),
+      provenance: null,
+    }
+  }
+  return {
+    check: createCheck(
+      'attestation',
+      'pass',
+      `${checks.length} artifacts with verified provenance.`,
+    ),
+    provenance: first,
+  }
 }
 
-const describeArtifacts = async (release, repo, github, verifiers) => {
+const describeArtifacts = async ({
+  release,
+  repo,
+  commitSha,
+  trustedSigners,
+  predicateTypes,
+  runnerEnvironments,
+  repoId,
+  ownerId,
+  github,
+  verifiers,
+}) => {
   const artifacts = []
   const attestations = []
   const canVerify = verifiers.canVerifyAttestation()
@@ -171,7 +256,19 @@ const describeArtifacts = async (release, repo, github, verifiers) => {
         sha256 = getSha256(bytes)
         const file = join(work, asset.name)
         writeFileSync(file, bytes)
-        if (canVerify) attestations.push(await verifiers.verifyAttestation({ repo, file }))
+        if (canVerify) {
+          const verified = await verifiers.verifyAttestation({
+            repo,
+            file,
+            commitSha,
+            trustedSigners,
+            ...(predicateTypes ? { predicateTypes } : {}),
+            ...(runnerEnvironments ? { runnerEnvironments } : {}),
+            repoId,
+            ownerId,
+          })
+          attestations.push(normalizeAttestationResult(verified))
+        }
       }
       artifacts.push({
         name: asset.name,
@@ -184,7 +281,8 @@ const describeArtifacts = async (release, repo, github, verifiers) => {
   } finally {
     rmSync(work, { recursive: true, force: true })
   }
-  return { artifacts, attestation: summarizeAttestations(attestations, canVerify) }
+  const { check: attestation, provenance } = summarizeAttestations(attestations, canVerify)
+  return { artifacts, attestation, provenance }
 }
 
 const readScreenshots = async (source, tag, github, outDir) => {
@@ -243,48 +341,162 @@ const readJsonFile = (bytes) => {
  *   license and vulnerability readers
  * @returns {Promise<object>} the registry entry
  */
+/** Whether a previously stored entry still satisfies the current attestation policy and source IDs. */
+export const isStoredAttestationValid = (previous, policy, source) => {
+  const check = (previous?.checks ?? []).find((one) => one.id === 'attestation')
+  if (check && check.status !== 'pass') return false
+  const { trustedSigners = [], predicateTypes, runnerEnvironments } = policy
+  const provenance = previous?.provenance
+  if (!provenance) return trustedSigners.length === 0
+  if (!provenance.signerUri || !provenance.commit) return false
+  if (!trustedSigners.includes(provenance.signerUri)) return false
+  if (
+    provenance.predicateType &&
+    predicateTypes &&
+    !predicateTypes.includes(provenance.predicateType)
+  ) {
+    return false
+  }
+  if (
+    provenance.runnerEnvironment &&
+    runnerEnvironments &&
+    !runnerEnvironments.includes(provenance.runnerEnvironment)
+  ) {
+    return false
+  }
+  if (source?.repoId && provenance.repoId && String(source.repoId) !== String(provenance.repoId)) {
+    return false
+  }
+  if (
+    source?.ownerId &&
+    provenance.ownerId &&
+    String(source.ownerId) !== String(provenance.ownerId)
+  ) {
+    return false
+  }
+  return true
+}
+
+const listReleaseAssetSnapshot = (release) =>
+  (release.assets ?? [])
+    .filter((asset) => readArtifactPlatform(asset.name) !== null)
+    .map((asset) => ({
+      name: asset.name,
+      size: asset.size ?? null,
+      digest: asset.digest ?? null,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+
+const isReleaseUnchanged = (previous, release, commitSha, policy, source) => {
+  if (!previous) return false
+  if (previous.source?.tag !== release.tag_name) return false
+  if (previous.updatedAt !== release.published_at) return false
+  if ((previous.source?.commit ?? null) !== (commitSha ?? null)) return false
+  if (!isStoredAttestationValid(previous, policy, source)) return false
+  const currentAssets = listReleaseAssetSnapshot(release)
+  const previousAssets = (previous.artifacts ?? [])
+    .map((one) => ({
+      name: one.name,
+      size: one.size ?? null,
+      digest: one.sha256 ? `sha256:${one.sha256}` : null,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+  if (currentAssets.length !== previousAssets.length) return false
+  return currentAssets.every((asset, index) => {
+    const held = previousAssets[index]
+    if (asset.name !== held.name || asset.size !== held.size) return false
+    if (!asset.digest || !held.digest || asset.digest !== held.digest) return false
+    return true
+  })
+}
+
 export const collectExternal = async (source, context) => {
-  const { github, outDir, verifiers = DEFAULT_VERIFIERS } = context
+  const {
+    github,
+    outDir,
+    verifiers = DEFAULT_VERIFIERS,
+    trustedSigners = [],
+    predicateTypes,
+    runnerEnvironments,
+  } = context
+  const policy = { trustedSigners, predicateTypes, runnerEnvironments }
   const previous = context.previousById.get(source.id)
-  const latest = await github.getJson(`/repos/${source.repo}/releases/latest`, previous?.source.etag)
-  if (latest.status === 304 && previous) return previous
+  const canReusePrevious = Boolean(previous) && isStoredAttestationValid(previous, policy, source)
+  const latest = await github.getJson(
+    `/repos/${source.repo}/releases/latest`,
+    canReusePrevious ? previous.source.etag : undefined,
+  )
+  if (latest.status === 304 && canReusePrevious) {
+    if (!previous.source.commit) return previous
+    const currentCommit = await resolveTagCommit(source.repo, previous.source.tag, github)
+    if (currentCommit === previous.source.commit) return previous
+    const refreshed = await github.getJson(`/repos/${source.repo}/releases/latest`)
+    if (refreshed.status !== 200) throw new Error(`${source.repo} has no published release`)
+    latest.status = refreshed.status
+    latest.etag = refreshed.etag
+    latest.body = refreshed.body
+  }
   if (latest.status !== 200) throw new Error(`${source.repo} has no published release`)
   const release = latest.body
   const tag = release.tag_name
-  if (previous?.source.tag === tag && previous.updatedAt === release.published_at) {
+  const commitSha = await resolveTagCommit(source.repo, tag, github)
+  if (isReleaseUnchanged(previous, release, commitSha, policy, source)) {
     return { ...previous, source: { ...previous.source, etag: latest.etag } }
   }
 
-  const manifestBytes = await github.getFile(source.repo, tag, 'manifest.json')
-  if (manifestBytes === null) throw new Error(`${source.repo}@${tag} has no manifest.json`)
+  const ref = commitSha ?? tag
+  const manifestBytes = await github.getFile(source.repo, ref, 'manifest.json')
+  if (manifestBytes === null) throw new Error(`${source.repo}@${ref} has no manifest.json`)
   const { manifest, warnings } = parseManifest(
     manifestBytes.toString('utf8'),
-    `${source.repo}@${tag}/manifest.json`,
+    `${source.repo}@${ref}/manifest.json`,
   )
   const json = toManifestJson(manifest)
   if (json.id !== source.id) {
-    throw new Error(`${source.repo}@${tag} declares the id ${json.id}, the registry lists ${source.id}`)
+    throw new Error(
+      `${source.repo}@${ref} declares the id ${json.id}, the registry lists ${source.id}`,
+    )
   }
   const fields = describeManifest(json)
-  const readmeBytes = await github.getFile(source.repo, tag, 'README.md')
+  const readmeBytes = await github.getFile(source.repo, ref, 'README.md')
   const readme = splitReadme(readmeBytes === null ? null : readmeBytes.toString('utf8'))
   const repository = await github.getJson(`/repos/${source.repo}`)
   const spdx = repository.body?.license?.spdx_id
   const license = spdx && spdx !== 'NOASSERTION' ? spdx : null
-  const screenshots = await readScreenshots(source, tag, github, outDir)
-  const { artifacts, attestation } = await describeArtifacts(release, source.repo, github, verifiers)
+  const screenshots = await readScreenshots(source, ref, github, outDir)
+  const repoId = source.repoId ?? previous?.source?.repoId ?? previous?.provenance?.repoId ?? null
+  const ownerId =
+    source.ownerId ?? previous?.source?.ownerId ?? previous?.provenance?.ownerId ?? null
+  const { artifacts, attestation, provenance } = await describeArtifacts({
+    release,
+    repo: source.repo,
+    commitSha,
+    trustedSigners,
+    predicateTypes,
+    runnerEnvironments,
+    repoId,
+    ownerId,
+    github,
+    verifiers,
+  })
+  const learnedRepoId = provenance?.repoId ?? repoId
+  const learnedOwnerId = provenance?.ownerId ?? ownerId
   const permissionsAdded = listAddedPermissions(fields, previous)
   const updatedAt = release.published_at ?? null
   const quality = getExternalQuality(
-    readJsonFile(await github.getFile(source.repo, tag, 'quality.json')),
+    readJsonFile(await github.getFile(source.repo, ref, 'quality.json')),
   )
   const inspected = await verifiers.inspectRelease({
     repo: source.repo,
     tag,
+    commitSha,
     json,
     readers: context.readers,
   })
-  const scan = inspected?.scan ?? { vulnerabilities: null, reason: 'The source could not be cloned.' }
+  const scan = inspected?.scan ?? {
+    vulnerabilities: null,
+    reason: 'The source could not be cloned.',
+  }
 
   return {
     ...fields,
@@ -293,6 +505,9 @@ export const collectExternal = async (source, context) => {
       repo: source.repo,
       url: `https://github.com/${source.repo}`,
       tag,
+      ...(commitSha ? { commit: commitSha } : {}),
+      ...(learnedRepoId ? { repoId: learnedRepoId } : {}),
+      ...(learnedOwnerId ? { ownerId: learnedOwnerId } : {}),
       etag: latest.etag,
     },
     author: source.author,
@@ -306,6 +521,7 @@ export const collectExternal = async (source, context) => {
     downloads: await describeDownloads(json.dependencies, context.knownSizes, context.getSize),
     permissionsAdded,
     artifacts,
+    provenance,
     dependencies: inspected?.dependencies ?? { packages: [], indirect: { go: 0, npm: 0 } },
     vulnerabilities: scan.vulnerabilities ?? [],
     checks: [

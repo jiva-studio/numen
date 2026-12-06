@@ -27,6 +27,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { listPluginNames } from '../shared/manifests.mjs'
+import { createCheck } from './checks.mjs'
 import { fetchSize, listKnownSizes } from './downloads.mjs'
 import { collectExternal, createGitHub } from './external.mjs'
 import {
@@ -34,6 +35,7 @@ import {
   collectInternal,
   listCommitAccounts,
   readRepositoryLicense,
+  verifyInternalRelease,
 } from './internal.mjs'
 import { readQualityFiles } from './quality.mjs'
 import { createSourceReaders } from './source.mjs'
@@ -42,6 +44,7 @@ import {
   assertNoCollision,
   createRegistry,
   formatRegistry,
+  readAttestationPolicy,
   readFeaturedIds,
   readSources,
 } from './registry.mjs'
@@ -65,6 +68,16 @@ const createAccountReader = (github) => async (path) => {
   }
 }
 
+const clearFallbackProvenance = (previous) => ({
+  ...previous,
+  provenance: null,
+  checks: (previous.checks ?? []).map((one) =>
+    one.id === 'attestation'
+      ? createCheck('attestation', 'fail', 'Release could not be refreshed to verify provenance.')
+      : one,
+  ),
+})
+
 const collectExternals = async (sources, context, isOffline) => {
   const entries = []
   for (const source of sources) {
@@ -77,7 +90,7 @@ const collectExternals = async (sources, context, isOffline) => {
       entries.push(await collectExternal(source, context))
     } catch (error) {
       console.warn(`::warning::${source.id}: ${error.message}`)
-      if (previous) entries.push(previous)
+      if (previous) entries.push(clearFallbackProvenance(previous))
     }
   }
   return entries
@@ -113,12 +126,29 @@ export const collectRegistry = async ({
   generatedAt = new Date().toISOString(),
 }) => {
   const previousById = new Map((previous?.plugins ?? []).map((one) => [one.id, one]))
+  const attestationPolicy = readAttestationPolicy(sources)
   const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN
   const github = createGitHub({ token, fetcher })
+  let internalRelease = null
+  if (!isOffline && attestationPolicy.trustedSigners.length > 0) {
+    try {
+      internalRelease = await verifyInternalRelease({
+        github,
+        ...attestationPolicy,
+        ...(verifiers ? { verifiers } : {}),
+      })
+    } catch (error) {
+      console.warn(`::warning::${INTERNAL_REPO}: ${error.message}`)
+    }
+  }
   const context = {
     root,
     outDir,
     previousById,
+    trustedSigners: attestationPolicy.trustedSigners,
+    predicateTypes: attestationPolicy.predicateTypes,
+    runnerEnvironments: attestationPolicy.runnerEnvironments,
+    internalRelease,
     license: readRepositoryLicense(root),
     knownSizes: listKnownSizes(previous),
     getSize: isOffline ? async () => null : (url) => fetchSize(url, fetcher),
@@ -149,7 +179,8 @@ const readOption = (args, name, fallback) =>
 const main = async () => {
   const args = process.argv.slice(2)
   const outDir = readOption(args, '--out', null)
-  if (!outDir) throw new Error('usage: collect.mjs --out <dir> [--previous <file>] [--quality <dir|url>]')
+  if (!outDir)
+    throw new Error('usage: collect.mjs --out <dir> [--previous <file>] [--quality <dir|url>]')
   const previous = readPrevious(readOption(args, '--previous', null))
   const registry = await collectRegistry({
     root: ROOT,
@@ -164,7 +195,10 @@ const main = async () => {
   writeFileSync(join(outDir, LATEST_FILE), formatRegistry(registry))
   writeFileSync(join(outDir, `${registry.generatedAt.slice(0, 10)}.json`), formatRegistry(registry))
   if (process.env.GITHUB_OUTPUT) {
-    appendFileSync(process.env.GITHUB_OUTPUT, `changed=${isChanged}\ndate=${registry.generatedAt.slice(0, 10)}\n`)
+    appendFileSync(
+      process.env.GITHUB_OUTPUT,
+      `changed=${isChanged}\ndate=${registry.generatedAt.slice(0, 10)}\n`,
+    )
   }
   console.log(
     `${registry.plugins.length} plugins, content ${registry.contentHash.slice(0, 12)}, ${isChanged ? 'changed' : 'unchanged'}`,
