@@ -5,10 +5,10 @@
  * blocked, no hooks, MCP servers or slash commands, and an empty HOME and config directory of its
  * own.
  */
-import { spawnSync } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { dirname, join, resolve, sep } from 'node:path'
 
 export const DEFAULT_CLAUDE_MODEL = 'claude-sonnet-5-5'
 const DEFAULT_CLAUDE_MODEL_NAME = 'Claude Sonnet 5.5'
@@ -67,13 +67,6 @@ const assertAgentInit = (events) => {
   }
 }
 
-const listToolUses = (events) =>
-  events
-    .filter((event) => event.type === 'assistant')
-    .flatMap((event) => event.message?.content ?? [])
-    .filter((block) => block?.type === 'tool_use')
-    .map((block) => ({ name: block.name, input: block.input ?? {} }))
-
 const isPermissionDenial = (event) =>
   event.type === 'permission_denied' || event.subtype === 'permission_denied'
 
@@ -89,62 +82,19 @@ const readAgentResult = (events) => {
   return result.result
 }
 
-const toSandboxPath = (sandboxDir, filePath) => {
-  if (typeof filePath !== 'string') return null
-  const rel = isAbsolute(filePath) ? relative(sandboxDir, filePath) : filePath
-  return rel.split(sep).join('/').replace(/^\.\//, '')
-}
-
-/**
- * The share of the text the agent read with Read: every file in a full audit, the changed ones in
- * a diff audit. Read returns `READ_LINE_LIMIT` lines from `offset` unless `limit` says otherwise,
- * and cuts each line at `READ_LINE_LENGTH` characters, so only the lines it returned count, and
- * of them only what it showed. Files only matched by Grep or Glob do not count.
- */
-const READ_LINE_LIMIT = 2000
-const READ_LINE_LENGTH = 2000
-const measureCoverage = (sandboxDir, written, toolUses, changedFiles) => {
-  const changed = new Set(changedFiles)
-  const files = written.filter((file) => changed.size === 0 || changed.has(file.path))
-  const lines = new Map(files.map((file) => [file.path, file.content.split('\n')]))
-  const readLines = new Map()
-  for (const use of toolUses) {
-    if (use.name !== 'Read') continue
-    const path = toSandboxPath(sandboxDir, use.input.file_path)
-    if (!lines.has(path)) continue
-    const first = Math.max(Number(use.input.offset) || 1, 1) - 1
-    const count = Number(use.input.limit) || READ_LINE_LIMIT
-    const seen = readLines.get(path) ?? new Set()
-    for (let index = first; index < Math.min(first + count, lines.get(path).length); index += 1) {
-      seen.add(index)
-    }
-    readLines.set(path, seen)
-  }
-  const countChars = (text) => Math.min(text.length, READ_LINE_LENGTH) + 1
-  let charsRead = 0
-  for (const [path, seen] of readLines) {
-    for (const index of seen) charsRead += countChars(lines.get(path)[index])
-  }
-  return {
-    filesRead: readLines.size,
-    filesTotal: files.length,
-    charsRead,
-    charsTotal: files.reduce((sum, file) => sum + file.content.length + 1, 0),
-  }
-}
-
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max)
+const FULL_AUDIT_TURNS = 40
 
 /**
- * The turn limit of one agent run: a full audit has a turn for every file, as the agent reads them
- * all, and a diff audit grows with the number of changed files. `cap`, when given, lowers the result.
+ * The turn limit of one agent run. The code to audit is in the message, so the turns are for
+ * following calls into the other files: a fixed number in a full audit, more as more files
+ * changed in a diff audit. `cap`, when given, lowers the result.
  *
- * @param {{ mode: 'full' | 'diff', filesTotal: number, changedFiles: number, cap?: number | null }} input
+ * @param {{ mode: 'full' | 'diff', changedFiles: number, cap?: number | null }} input
  * @returns {number}
  */
-export function computeMaxTurns({ mode, filesTotal, changedFiles, cap = null }) {
-  const turns =
-    mode === 'diff' ? clamp(15 + 3 * changedFiles, 20, 80) : clamp(20 + filesTotal, 30, 300)
+export function computeMaxTurns({ mode, changedFiles, cap = null }) {
+  const turns = mode === 'diff' ? clamp(15 + 3 * changedFiles, 20, 80) : FULL_AUDIT_TURNS
   return cap === null ? turns : Math.min(turns, cap)
 }
 
@@ -161,6 +111,28 @@ export const getAgentModelName = (env = process.env) => {
   return env.NUMEN_AUDIT_LLM_MODEL_NAME?.trim() || getAgentModel(env)
 }
 
+/**
+ * Runs `command` with `input` on its standard input and resolves to its exit status and output,
+ * so several agent runs can go at once.
+ */
+export const runCommand = (command, args, { cwd, env, input }) =>
+  new Promise((resolvePromise) => {
+    const child = spawn(command, args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] })
+    const stdout = []
+    const stderr = []
+    child.stdout.on('data', (chunk) => stdout.push(chunk))
+    child.stderr.on('data', (chunk) => stderr.push(chunk))
+    child.on('error', (error) => resolvePromise({ error, status: null, stdout: '', stderr: '' }))
+    child.on('close', (status) =>
+      resolvePromise({
+        status,
+        stdout: Buffer.concat(stdout).toString('utf8'),
+        stderr: Buffer.concat(stderr).toString('utf8'),
+      }),
+    )
+    child.stdin.end(input)
+  })
+
 const createClaudeAgentProvider = (env, runner) => {
   const oauthToken = env.CLAUDE_CODE_OAUTH_TOKEN.trim()
   const model = getAgentModel(env)
@@ -174,10 +146,9 @@ const createClaudeAgentProvider = (env, runner) => {
     try {
       mkdirSync(sandboxDir)
       mkdirSync(homeDir)
-      const written = writeSandboxFiles(sandboxDir, files)
+      writeSandboxFiles(sandboxDir, files)
       const maxTurns = computeMaxTurns({
         mode,
-        filesTotal: written.length,
         changedFiles: changedFiles.length,
         cap: maxTurnsCap,
       })
@@ -215,7 +186,7 @@ const createClaudeAgentProvider = (env, runner) => {
         DISABLE_TELEMETRY: '1',
         DISABLE_ERROR_REPORTING: '1',
       }
-      const result = runner('claude', args, {
+      const result = await runner('claude', args, {
         cwd: sandboxDir,
         env: childEnv,
         input: user,
@@ -235,12 +206,6 @@ const createClaudeAgentProvider = (env, runner) => {
       }
       return {
         result: text,
-        coverage: measureCoverage(
-          sandboxDir,
-          written,
-          listToolUses(events),
-          mode === 'diff' ? changedFiles : [],
-        ),
         maxTurns,
       }
     } finally {
@@ -256,9 +221,9 @@ const createClaudeAgentProvider = (env, runner) => {
  * `CLAUDE_CODE_OAUTH_TOKEN` is not set.
  *
  * @param {Record<string, string | undefined>} [env]
- * @param {{ runner?: typeof spawnSync }} [deps]
+ * @param {{ runner?: typeof runCommand }} [deps]
  */
 export function createLlmProvider(env = process.env, deps = {}) {
   const oauthToken = env.CLAUDE_CODE_OAUTH_TOKEN?.trim()
-  return oauthToken ? createClaudeAgentProvider(env, deps.runner ?? spawnSync) : null
+  return oauthToken ? createClaudeAgentProvider(env, deps.runner ?? runCommand) : null
 }
