@@ -15,7 +15,7 @@ func TestTheEntriesOfLicensesAndConnectionsHaveTheirOwnPrefixes(t *testing.T) {
 	}
 }
 
-func TestASecretIsReadBackOnlyUnderTheFingerprintItWasStoredWith(t *testing.T) {
+func TestReadSecretAnswersOnlyForTheFingerprintOfTheEntry(t *testing.T) {
 	fingerprint := keyentry.GetFingerprint("openai", "https://api.example")
 	entry := keyentry.EncodeSecret(fingerprint, "s:ecret")
 

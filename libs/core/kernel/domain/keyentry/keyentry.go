@@ -3,7 +3,7 @@ package keyentry
 
 import (
 	"crypto/sha256"
-	"crypto/subtle"
+	"crypto/hmac"
 	"encoding/hex"
 	"strings"
 )
@@ -38,7 +38,7 @@ func EncodeSecret(fingerprint, value string) string {
 // HasFingerprint reports whether the entry was stored under the fingerprint.
 func HasFingerprint(entry, fingerprint string) bool {
 	stored, _, found := strings.Cut(entry, fingerprintSeparator)
-	return found && subtle.ConstantTimeCompare([]byte(stored), []byte(fingerprint)) == 1
+	return found && hmac.Equal([]byte(stored), []byte(fingerprint))
 }
 
 // ReadSecret returns the value of an entry stored under the fingerprint, and false for any other entry.
