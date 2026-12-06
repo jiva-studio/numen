@@ -26,7 +26,7 @@ func writeSettings(t *testing.T, body string) container.TestInstallation {
 // to the next rename and not only after a restart.
 func TestTheSettingIsReadAsEachRenameIsMade(t *testing.T) {
 	cfg := writeSettings(t, `{"app":{"naming":{"syncTitleAndFilename":true}}}`)
-	setting := container.SyncSetting(cfg)
+	setting := container.FollowSetting(cfg)
 	if !setting.GetSetting() {
 		t.Fatal("a title and a filename are distinguished")
 	}
@@ -50,7 +50,7 @@ func TestWhatIsReadWhereTheFileReturnsNothing(t *testing.T) {
 		"a file that does not parse": `{"app":{"naming":`,
 	} {
 		t.Run(name, func(t *testing.T) {
-			if !container.SyncSetting(writeSettings(t, body)).GetSetting() {
+			if !container.FollowSetting(writeSettings(t, body)).GetSetting() {
 				t.Error("a title and a filename are distinguished")
 			}
 		})

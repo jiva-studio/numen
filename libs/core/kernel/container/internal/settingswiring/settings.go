@@ -84,13 +84,13 @@ func newListAppSettings(c Parts) *settingsusecase.ListAppSettings {
 	return settingsusecase.NewListAppSettings(settingsadapter.JSONCodec{}, CreateSettingsStore(c), settingsadapter.Defaults{}, settingsadapter.AppDeclaration{}, getThemeRegistry(c))
 }
 
-func SyncSetting(c Parts) naming.SyncSetting {
-	return func() naming.SyncTitleAndFilename {
+func FollowSetting(c Parts) naming.FollowSetting {
+	return func() naming.FollowTitle {
 		target, err := CreateSettings(c)
 		if err != nil {
 			c.HandleError(fmt.Errorf("read settings: %w", err))
 		}
-		return naming.SyncTitleAndFilename(target.Sync())
+		return naming.FollowTitle(target.Sync())
 	}
 }
 

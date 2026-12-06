@@ -11,7 +11,7 @@ import (
 func TestWhatARenameRestoresIntoLine(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
-		sync      naming.SyncTitleAndFilename
+		sync      naming.FollowTitle
 		delta     naming.Source
 		isMoving  bool
 		isWriting bool
@@ -44,13 +44,13 @@ func TestWhatARenameRestoresIntoLine(t *testing.T) {
 // A requested setting returns the value it was configured with, in either state.
 func TestNaming_ReturnsRequestedSetting(t *testing.T) {
 	t.Parallel()
-	for name, want := range map[string]naming.SyncTitleAndFilename{"one name": true, "told apart": false} {
-		ask := naming.SyncSetting(func() naming.SyncTitleAndFilename { return want })
+	for name, want := range map[string]naming.FollowTitle{"one name": true, "told apart": false} {
+		ask := naming.FollowSetting(func() naming.FollowTitle { return want })
 		if got := ask.GetSetting(); got != want {
 			t.Errorf("%s: got %v", name, got)
 		}
 	}
-	var unasked naming.SyncSetting
+	var unasked naming.FollowSetting
 	if !unasked.GetSetting() {
 		t.Error("nothing asked keeps the two one name")
 	}

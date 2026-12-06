@@ -40,10 +40,16 @@ func checkSizes(failure error, fields []sizedField) error {
 // CheckRevision checks the shape and the sizes of a revision, not its signature or its place in the history.
 // A tombstone has no blob and no size, and may have no meta.
 func CheckRevision(revision *syncv1.Revision) error {
-	return checkRevision(revision, false)
+	if err := checkRevisionShape(revision); err != nil {
+		return err
+	}
+	if !revision.GetDeleted() && len(revision.GetEncMeta()) == 0 {
+		return fmt.Errorf("%w: enc_meta is empty", ErrInvalidRevision)
+	}
+	return nil
 }
 
-func checkRevision(revision *syncv1.Revision, mayLackMeta bool) error {
+func checkRevisionShape(revision *syncv1.Revision) error {
 	if revision == nil {
 		return fmt.Errorf("%w: it is missing", ErrInvalidRevision)
 	}
@@ -65,7 +71,7 @@ func checkRevision(revision *syncv1.Revision, mayLackMeta bool) error {
 	if revision.GetDeleted() {
 		return checkTombstone(revision)
 	}
-	return checkBlobRevision(revision, mayLackMeta)
+	return checkBlobRevision(revision)
 }
 
 func checkTombstone(revision *syncv1.Revision) error {
@@ -75,7 +81,7 @@ func checkTombstone(revision *syncv1.Revision) error {
 	return nil
 }
 
-func checkBlobRevision(revision *syncv1.Revision, mayLackMeta bool) error {
+func checkBlobRevision(revision *syncv1.Revision) error {
 	err := checkSizes(ErrInvalidRevision, []sizedField{
 		{"blob_id", revision.GetBlobId(), []int{idSize}},
 		{"blob_hash", revision.GetBlobHash(), []int{hashSize}},
@@ -85,9 +91,6 @@ func checkBlobRevision(revision *syncv1.Revision, mayLackMeta bool) error {
 	}
 	if revision.GetBlobSize() == 0 || revision.GetBlobSize() > MaxMultipartSize {
 		return fmt.Errorf("%w: blob_size is %d", ErrInvalidRevision, revision.GetBlobSize())
-	}
-	if len(revision.GetEncMeta()) == 0 && !mayLackMeta {
-		return fmt.Errorf("%w: enc_meta is empty", ErrInvalidRevision)
 	}
 	return nil
 }
