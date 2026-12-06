@@ -423,7 +423,7 @@ func TestDodoValidateHandlesErrorsAndEdgeCases(t *testing.T) {
 	}{
 		{199, licensing.ErrProviderUnavailable},
 		{http.StatusMultipleChoices, licensing.ErrProviderUnavailable},
-		{http.StatusNotFound, licensing.ErrLicenseNotFound},
+		{http.StatusNotFound, licensing.ErrProviderUnavailable},
 	} {
 		p.Configure("https://live.dodopayments.com", fakeHTTPDoer{
 			do: func(_ *http.Request) (*http.Response, error) {
@@ -489,7 +489,7 @@ func TestDodoDeactivateHandlesErrorsAndStatusBounds(t *testing.T) {
 	}{
 		{199, licensing.ErrProviderUnavailable},
 		{http.StatusMultipleChoices, licensing.ErrProviderUnavailable},
-		{http.StatusNotFound, licensing.ErrLicenseNotFound},
+		{http.StatusNotFound, licensing.ErrProviderUnavailable},
 	} {
 		p.Configure("https://live.dodopayments.com", fakeHTTPDoer{
 			do: func(_ *http.Request) (*http.Response, error) {
@@ -519,10 +519,10 @@ func TestDodoErrorClassificationAndMessageExtraction(t *testing.T) {
 			wantContain: "limit hit",
 		},
 		{
-			name:        "limit reached by 422 status only",
+			name:        "422 status under an unknown code is unavailable",
 			code:        http.StatusUnprocessableEntity,
 			body:        `{"code":"OTHER","message":"unprocessable"}`,
-			wantErr:     licensing.ErrActivationLimitReached,
+			wantErr:     licensing.ErrProviderUnavailable,
 			wantContain: "unprocessable",
 		},
 		{
@@ -533,10 +533,10 @@ func TestDodoErrorClassificationAndMessageExtraction(t *testing.T) {
 			wantContain: "past due",
 		},
 		{
-			name:        "expired by 410 status only",
+			name:        "410 status under an unknown code is unavailable",
 			code:        http.StatusGone,
 			body:        `{"code":"OTHER","message":"gone"}`,
-			wantErr:     licensing.ErrLicenseExpired,
+			wantErr:     licensing.ErrProviderUnavailable,
 			wantContain: "gone",
 		},
 		{
@@ -554,10 +554,10 @@ func TestDodoErrorClassificationAndMessageExtraction(t *testing.T) {
 			wantContain: "inactive key",
 		},
 		{
-			name:        "not active by 403 status only",
+			name:        "403 status under an unknown code is unavailable",
 			code:        http.StatusForbidden,
 			body:        `{"code":"OTHER","message":"forbidden key"}`,
-			wantErr:     licensing.ErrLicenseDisabled,
+			wantErr:     licensing.ErrProviderUnavailable,
 			wantContain: "forbidden key",
 		},
 		{
@@ -568,17 +568,17 @@ func TestDodoErrorClassificationAndMessageExtraction(t *testing.T) {
 			wantContain: "missing key",
 		},
 		{
-			name:        "not found by 404 status only",
+			name:        "404 status under an unknown code is unavailable",
 			code:        http.StatusNotFound,
 			body:        `{"code":"OTHER","message":"not here"}`,
-			wantErr:     licensing.ErrLicenseNotFound,
+			wantErr:     licensing.ErrProviderUnavailable,
 			wantContain: "not here",
 		},
 		{
-			name:        "400 bad request maps to disabled",
+			name:        "400 status under an unknown code is unavailable",
 			code:        http.StatusBadRequest,
 			body:        `{"code":"BAD","message":"bad request"}`,
-			wantErr:     licensing.ErrLicenseDisabled,
+			wantErr:     licensing.ErrProviderUnavailable,
 			wantContain: "bad request",
 		},
 		{
@@ -592,7 +592,7 @@ func TestDodoErrorClassificationAndMessageExtraction(t *testing.T) {
 			name:        "message only with empty code",
 			code:        http.StatusBadRequest,
 			body:        `{"code":"","message":"message only"}`,
-			wantErr:     licensing.ErrLicenseDisabled,
+			wantErr:     licensing.ErrProviderUnavailable,
 			wantContain: "message only",
 		},
 		{
