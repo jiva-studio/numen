@@ -171,7 +171,7 @@ func (c *tracedConn) record(start time.Time, query string, args []driver.NamedVa
 	c.handleQuery(logs.Entry{
 		Time:       start,
 		Level:      level,
-		Source:     logs.SourceSQL,
+		Source:     sourceSQL,
 		Message:    summarizeSQL(cleaned, duration),
 		Properties: props,
 	})
@@ -317,3 +317,6 @@ func formatDurationMs(d time.Duration) string {
 	ms := float64(d.Microseconds()) / 1000.0
 	return strconv.FormatFloat(ms, 'f', -1, 64)
 }
+
+// sourceSQL is the source of the log entries that record the queries the index runs.
+const sourceSQL = "sql"

@@ -25,7 +25,7 @@ func TestWriteEntryAppendsDailyJSONLAndReadRecentReturnsTail(t *testing.T) {
 	second := logs.Entry{
 		Time:       day.Add(time.Second),
 		Level:      logs.LevelDebug,
-		Source:     logs.SourceSQL,
+		Source:     "sql",
 		Message:    "SQL query",
 		Properties: map[string]string{"sql": `"SELECT 1"`, "durationMs": "0.5"},
 	}

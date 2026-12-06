@@ -47,7 +47,7 @@ func TestWithQueryLogRecordsExecutedQueriesAndArguments(t *testing.T) {
 	defer mu.Unlock()
 	foundInsert := false
 	for _, entry := range recorded {
-		if entry.Source == logs.SourceSQL && strings.Contains(entry.Properties["sql"], "INSERT") && strings.Contains(entry.Properties["args"], "v1") {
+		if entry.Source == "sql" && strings.Contains(entry.Properties["sql"], "INSERT") && strings.Contains(entry.Properties["args"], "v1") {
 			foundInsert = true
 			break
 		}
