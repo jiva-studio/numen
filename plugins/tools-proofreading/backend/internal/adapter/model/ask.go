@@ -1,4 +1,4 @@
-// Package model asks the connections of the plugin through the host, and holds the mock proofreader.
+// Package model asks the connections of the plugin through the host.
 package model
 
 import (
