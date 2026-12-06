@@ -20,7 +20,7 @@ jobs:
     name: Audit plugins
     environment: production
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 90
     permissions:
       contents: read
     steps:
@@ -42,6 +42,15 @@ jobs:
         with:
           packages: "typescript"
 
+      - name: Install Claude Code CLI
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
+            npm install -g @anthropic-ai/claude-code
+          fi
+
       - name: Read published registry and previous audits
         env:
           BUNNY_STORAGE_ENDPOINT: ${{ vars.BUNNY_STORAGE_ENDPOINT }}
@@ -55,8 +64,10 @@ jobs:
       - id: audit
         name: Run plugin security audit
         env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           NUMEN_AUDIT_LLM_URL: ${{ vars.NUMEN_AUDIT_LLM_URL }}
           NUMEN_AUDIT_LLM_MODEL: ${{ vars.NUMEN_AUDIT_LLM_MODEL }}
+          NUMEN_AUDIT_LLM_MAX_TURNS: ${{ vars.NUMEN_AUDIT_LLM_MAX_TURNS }}
           NUMEN_AUDIT_LLM_API_KEY: ${{ secrets.NUMEN_AUDIT_LLM_API_KEY }}
           NUMEN_AUDIT_LLM_SYSTEM_PROMPT: ${{ secrets.NUMEN_AUDIT_LLM_SYSTEM_PROMPT }}
           NUMEN_AUDIT_PROMPT_VERSION: ${{ vars.NUMEN_AUDIT_PROMPT_VERSION }}

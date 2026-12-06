@@ -1,11 +1,21 @@
 /**
- * HTTP LLM provider abstraction supporting OpenAI-compatible and Anthropic Messages APIs.
- * Configured via NUMEN_AUDIT_LLM_URL, NUMEN_AUDIT_LLM_API_KEY, and NUMEN_AUDIT_LLM_MODEL.
- * Returns null when no API key is configured so Layer 2 skips cleanly.
+ * Layer 2 audit provider supporting:
+ * 1. Read-only Claude Code agent (`CLAUDE_CODE_OAUTH_TOKEN`) operating inside an isolated
+ *    temp directory containing only stripped plugin source files (`Read,Grep,Glob` only).
+ * 2. Stateless HTTP LLM API (`NUMEN_AUDIT_LLM_API_KEY`, OpenAI-compatible or Anthropic).
+ * Returns null when neither credential is configured so Layer 2 skips cleanly.
  */
+import { spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve, sep } from 'node:path'
 
+const DEFAULT_CLAUDE_MODEL = 'claude-sonnet-5-5'
+const DEFAULT_CLAUDE_MAX_TURNS = 25
 const DEFAULT_OPENAI_URL = 'https://api.openai.com/v1/chat/completions'
-const DEFAULT_MODEL = 'gpt-4o-mini'
+const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini'
+const ALLOWED_AGENT_TOOLS = 'Read,Grep,Glob'
+const DISALLOWED_AGENT_TOOLS = 'Bash,Write,Edit,WebFetch,WebSearch,NotebookEdit'
 
 const isAnthropicEndpoint = (rawUrl) => {
   try {
@@ -21,18 +31,89 @@ const isAnthropicEndpoint = (rawUrl) => {
   }
 }
 
-/**
- * Creates an LLM provider from environment variables, or returns null when NUMEN_AUDIT_LLM_API_KEY is unset.
- *
- * @param {Record<string, string | undefined>} [env]
- * @param {typeof fetch} [fetcher]
- * @returns {{ model: string, complete: (input: { system: string, user: string }) => Promise<string> } | null}
- */
-export function createLlmProvider(env = process.env, fetcher = fetch) {
-  const apiKey = env.NUMEN_AUDIT_LLM_API_KEY?.trim()
-  if (!apiKey) return null
+const writeSandboxFiles = (sandboxDir, files) => {
+  const rootPrefix = `${resolve(sandboxDir)}${sep}`
+  for (const file of files) {
+    const target = resolve(sandboxDir, file.path)
+    if (!target.startsWith(rootPrefix)) {
+      throw new Error(`Refusing to materialize path outside sandbox: ${file.path}`)
+    }
+    mkdirSync(dirname(target), { recursive: true })
+    writeFileSync(target, file.content, 'utf8')
+  }
+}
+
+const extractClaudeResult = (stdout) => {
+  const trimmed = stdout.trim()
+  if (!trimmed) throw new Error('Claude CLI returned empty output')
+  let envelope
+  try {
+    envelope = JSON.parse(trimmed)
+  } catch {
+    return trimmed
+  }
+  if (typeof envelope?.result === 'string' && envelope.result.trim() !== '') {
+    return envelope.result
+  }
+  throw new Error('Claude CLI JSON output missing result field')
+}
+
+const createClaudeAgentProvider = (env, runner) => {
+  const oauthToken = env.CLAUDE_CODE_OAUTH_TOKEN.trim()
+  const model = env.NUMEN_AUDIT_LLM_MODEL?.trim() || DEFAULT_CLAUDE_MODEL
+  const rawMaxTurns = Number.parseInt(env.NUMEN_AUDIT_LLM_MAX_TURNS ?? '', 10)
+  const maxTurns =
+    Number.isInteger(rawMaxTurns) && rawMaxTurns > 0 ? rawMaxTurns : DEFAULT_CLAUDE_MAX_TURNS
+
+  const reviewFiles = async ({ system, user, files }) => {
+    const sandboxDir = mkdtempSync(join(tmpdir(), 'numen-plugin-audit-'))
+    try {
+      writeSandboxFiles(sandboxDir, files)
+      const args = [
+        '-p',
+        '--model',
+        model,
+        '--max-turns',
+        String(maxTurns),
+        '--allowedTools',
+        ALLOWED_AGENT_TOOLS,
+        '--disallowedTools',
+        DISALLOWED_AGENT_TOOLS,
+        '--output-format',
+        'json',
+        '--system-prompt',
+        system,
+      ]
+      const childEnv = {
+        PATH: env.PATH ?? process.env.PATH ?? '',
+        HOME: env.HOME ?? process.env.HOME ?? '',
+        CLAUDE_CODE_OAUTH_TOKEN: oauthToken,
+      }
+      const result = runner('claude', args, {
+        cwd: sandboxDir,
+        env: childEnv,
+        input: user,
+        encoding: 'utf8',
+        maxBuffer: 16 * 1024 * 1024,
+      })
+      if (result.error) throw result.error
+      if (result.status !== 0) {
+        const stderr = (result.stderr ?? '').trim()
+        throw new Error(`Claude CLI exited with code ${result.status}: ${stderr}`)
+      }
+      return extractClaudeResult(result.stdout ?? '')
+    } finally {
+      rmSync(sandboxDir, { recursive: true, force: true })
+    }
+  }
+
+  return { kind: 'agent', model, reviewFiles }
+}
+
+const createHttpLlmProvider = (env, fetcher) => {
+  const apiKey = env.NUMEN_AUDIT_LLM_API_KEY.trim()
   const url = env.NUMEN_AUDIT_LLM_URL?.trim() || DEFAULT_OPENAI_URL
-  const model = env.NUMEN_AUDIT_LLM_MODEL?.trim() || DEFAULT_MODEL
+  const model = env.NUMEN_AUDIT_LLM_MODEL?.trim() || DEFAULT_OPENAI_MODEL
 
   const complete = async ({ system, user }) => {
     if (isAnthropicEndpoint(url)) {
@@ -81,5 +162,25 @@ export function createLlmProvider(env = process.env, fetcher = fetch) {
     return text
   }
 
-  return { model, complete }
+  return { kind: 'http', model, complete }
+}
+
+/**
+ * Creates a Layer 2 audit provider from environment variables, or returns null when unconfigured.
+ * Uses the read-only Claude Code agent when CLAUDE_CODE_OAUTH_TOKEN is set; otherwise falls back
+ * to HTTP API mode when NUMEN_AUDIT_LLM_API_KEY is set.
+ *
+ * @param {Record<string, string | undefined>} [env]
+ * @param {{ fetcher?: typeof fetch, runner?: typeof spawnSync }} [deps]
+ */
+export function createLlmProvider(env = process.env, deps = {}) {
+  const oauthToken = env.CLAUDE_CODE_OAUTH_TOKEN?.trim()
+  if (oauthToken) {
+    return createClaudeAgentProvider(env, deps.runner ?? spawnSync)
+  }
+  const apiKey = env.NUMEN_AUDIT_LLM_API_KEY?.trim()
+  if (apiKey) {
+    return createHttpLlmProvider(env, deps.fetcher ?? fetch)
+  }
+  return null
 }

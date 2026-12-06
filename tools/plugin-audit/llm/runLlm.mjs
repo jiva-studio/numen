@@ -3,7 +3,13 @@
  * Layer 1 has veto power: an LLM response can never downgrade a Layer 1 critical finding.
  */
 import { buildAuditChunks } from './budget.mjs'
-import { PROMPT_VERSION, buildUserPrompt, getPromptConfig, parseLlmResponse } from './prompt.mjs'
+import {
+  PROMPT_VERSION,
+  buildAgentPrompt,
+  buildUserPrompt,
+  getPromptConfig,
+  parseLlmResponse,
+} from './prompt.mjs'
 import { stripComments } from './strip.mjs'
 
 const STATUS_RANK = { pass: 0, warn: 1, fail: 2 }
@@ -82,6 +88,7 @@ export async function runLlm({
   mode,
   staticResult,
   files,
+  changedFiles = [],
   provider,
   promptConfig = getPromptConfig(),
   chunkChars,
@@ -98,6 +105,32 @@ export async function runLlm({
     path: file.path,
     content: stripComments(file.path, file.content),
   }))
+
+  if (typeof provider.reviewFiles === 'function') {
+    const user = buildAgentPrompt({
+      pluginId,
+      version,
+      mode,
+      staticFindings: staticResult.findings,
+      riskyFiles: staticResult.riskyFiles ?? [],
+      changedFiles,
+      filePaths: strippedFiles.map((file) => file.path),
+    })
+    const raw = await provider.reviewFiles({
+      system: promptConfig.systemPrompt,
+      user,
+      files: strippedFiles,
+    })
+    const parsed = parseLlmResponse(raw)
+    return mergeAuditResults(staticResult, {
+      status: parsed.status,
+      summary: parsed.summary,
+      findings: parsed.findings,
+      model: provider.model,
+      promptVersion: promptConfig.promptVersion,
+      exceedsBudget: false,
+    })
+  }
 
   const { chunks, exceedsBudget, omittedFiles } = buildAuditChunks(strippedFiles, {
     riskyFiles: staticResult.riskyFiles,

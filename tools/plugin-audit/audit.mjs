@@ -121,8 +121,9 @@ export async function auditPlugin({
 
   const previousSignals = history.records[0]?.signals ?? null
   const staticResult = runStatic({ dir, network, previousSignals })
+  const isAgentProvider = provider?.kind === 'agent'
   const llmFiles =
-    decision.mode === 'diff' && changedFiles.length > 0
+    !isAgentProvider && decision.mode === 'diff' && changedFiles.length > 0
       ? readSourceFiles(dir, changedFiles)
       : readSourceFiles(dir)
 
@@ -132,6 +133,7 @@ export async function auditPlugin({
     mode: decision.mode,
     staticResult,
     files: llmFiles,
+    changedFiles,
     provider,
     promptConfig,
   })

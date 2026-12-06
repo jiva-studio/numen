@@ -63,6 +63,39 @@ export function buildUserPrompt({ pluginId, version, mode, staticFindings, files
   return parts.join('\n')
 }
 
+/**
+ * Formats the prompt payload for a read-only agent auditing an isolated plugin directory.
+ *
+ * @param {{ pluginId: string, version: string, mode: string, staticFindings: object[], riskyFiles: string[], changedFiles?: string[], filePaths: string[] }} input
+ * @returns {string}
+ */
+export function buildAgentPrompt({
+  pluginId,
+  version,
+  mode,
+  staticFindings,
+  riskyFiles,
+  changedFiles = [],
+  filePaths,
+}) {
+  const lines = [
+    `Plugin: ${pluginId}@${version}`,
+    `Audit mode: ${mode}`,
+    `Static findings (${staticFindings.length}): ${JSON.stringify(staticFindings)}`,
+    `Priority files flagged by static analysis (${riskyFiles.length}): ${riskyFiles.join(', ') || 'none'}`,
+  ]
+  if (mode === 'diff' && changedFiles.length > 0) {
+    lines.push(`Changed files since last audit (${changedFiles.length}): ${changedFiles.join(', ')}`)
+  }
+  lines.push(
+    `Available files in workspace (${filePaths.length}):`,
+    ...filePaths.map((file) => `- ${file}`),
+    'Use Read, Grep, and Glob to inspect manifest.json, priority files, entrypoints, and cross-file call chains.',
+    'Respond ONLY with the required JSON object.',
+  )
+  return lines.join('\n')
+}
+
 const stripMarkdownFences = (raw) => {
   const trimmed = raw.trim()
   const match = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(trimmed)
