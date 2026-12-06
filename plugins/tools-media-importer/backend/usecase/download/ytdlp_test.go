@@ -129,15 +129,15 @@ func TestDownloaderNewOpenCanHandleAndModel(t *testing.T) {
 	if !dl.CanHandle("https://youtu.be/abc") || !dl.CanHandle("https://example.com/post") {
 		t.Fatal("real downloader should handle both video and web pages")
 	}
-	if got := dl.GetDownloadModel("https://youtu.be/abc"); got.Tool != "yt-dlp" || got.Version != "2026.01.01" {
+	if got := dl.GetDownloadModel(t.Context(), "https://youtu.be/abc"); got.Tool != "yt-dlp" || got.Version != "2026.01.01" {
 		t.Errorf("video model = %+v, want yt-dlp 2026.01.01", got)
 	}
-	if got := dl.GetDownloadModel("https://example.com/post"); got.Tool != "go-readability" || got.Producer != "article" {
+	if got := dl.GetDownloadModel(t.Context(), "https://example.com/post"); got.Tool != "go-readability" || got.Producer != "article" {
 		t.Errorf("page model = %+v, want go-readability/article", got)
 	}
 
 	mock := NewMock(web)
-	if got := mock.GetDownloadModel("https://youtu.be/abc"); got.Tool != "mock" || got.Producer != "captions" {
+	if got := mock.GetDownloadModel(t.Context(), "https://youtu.be/abc"); got.Tool != "mock" || got.Producer != "captions" {
 		t.Errorf("mock model = %+v, want mock/captions", got)
 	}
 
@@ -145,7 +145,7 @@ func TestDownloaderNewOpenCanHandleAndModel(t *testing.T) {
 	if empty.CanHandle("https://example.com") {
 		t.Error("empty downloader should not handle any URL")
 	}
-	if got := empty.GetDownloadModel("https://example.com"); got != (fetch.Model{}) {
+	if got := empty.GetDownloadModel(t.Context(), "https://example.com"); got != (fetch.Model{}) {
 		t.Errorf("empty model = %+v, want zero Model", got)
 	}
 }
@@ -184,7 +184,7 @@ func TestYtDLPCanHandleAndVersionFallback(t *testing.T) {
 	if absent.CanHandle("https://youtu.be/abc") {
 		t.Error("absent yt-dlp should not handle video URL")
 	}
-	if got := absent.GetDownloadModel("https://youtu.be/abc").Version; got != "" {
+	if got := absent.GetDownloadModel(t.Context(), "https://youtu.be/abc").Version; got != "" {
 		t.Errorf("absent yt-dlp version = %q, want empty", got)
 	}
 
@@ -199,7 +199,7 @@ func TestYtDLPCanHandleAndVersionFallback(t *testing.T) {
 	if !failing.CanHandle("https://youtu.be/abc") || failing.CanHandle("https://example.com/post") {
 		t.Error("present yt-dlp CanHandle misclassified URL")
 	}
-	if got := failing.GetDownloadModel("https://youtu.be/abc").Version; got != "" {
+	if got := failing.GetDownloadModel(t.Context(), "https://youtu.be/abc").Version; got != "" {
 		t.Errorf("failing yt-dlp version = %q, want empty", got)
 	}
 }

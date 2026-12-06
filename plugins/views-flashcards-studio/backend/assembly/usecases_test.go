@@ -158,7 +158,7 @@ func TestTheCardsDueStandInTheReviewDayTheConfigNames(t *testing.T) {
 func TestANewDayStartBuildsTheUseCasesAgain(t *testing.T) {
 	env := vaulttest.New(t, getWordsVault())
 	now := vaulttest.NewClock()
-	current := assembly.NewCurrent(newConfig(env, now, review.Day{Starts: 0, In: nil}), reviewjson.Codec{}, reviewjson.Codec{}, newPresetReads(env, now))
+	current := assembly.NewCurrent(newConfig(env, now, review.Day{Starts: 0, In: time.Local}), reviewjson.Codec{}, reviewjson.Codec{}, newPresetReads(env, now))
 	before := current.Get()
 
 	current.SetDayStart(4 * time.Hour)

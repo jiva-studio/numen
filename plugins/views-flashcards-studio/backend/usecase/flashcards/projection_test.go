@@ -269,7 +269,7 @@ func TestAProjectionAnswersTheCallersCancellation(t *testing.T) {
 }
 
 func getAheadDay() review.Day {
-	return review.Day{Starts: review.DayStartTime}
+	return review.Day{Starts: review.DayStartTime, In: time.Local}
 }
 
 func getDayStart(pos time.Time) time.Time { return getAheadDay().GetEnd(pos).AddDate(0, 0, -1) }

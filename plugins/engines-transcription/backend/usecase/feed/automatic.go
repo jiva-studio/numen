@@ -34,13 +34,13 @@ func NewAutomatic(
 
 // UpdateSettings reads SettingAutomatic from values, and follows the feed of the shown vault in the
 // background when it turned on.
-func (a *Automatic) UpdateSettings(values map[string]string) {
+func (a *Automatic) UpdateSettings(parent context.Context, values map[string]string) {
 	isOn := values[SettingAutomatic] == "true"
 	if wasOn := a.isOn.Swap(isOn); wasOn || !isOn {
 		return
 	}
 	a.wg.Go(func() {
-		ctx, cancel := a.withClosing()
+		ctx, cancel := a.withClosing(parent)
 		defer cancel()
 		vault, err := a.getShownVault(ctx)
 		if err != nil {
@@ -62,8 +62,8 @@ func (a *Automatic) HandleEvent(ctx context.Context, event string) error {
 	return a.follower.Execute(ctx, vault)
 }
 
-func (a *Automatic) withClosing() (context.Context, context.CancelFunc) {
-	ctx, cancel := context.WithCancel(context.Background())
+func (a *Automatic) withClosing(parent context.Context) (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithCancel(parent)
 	go func() {
 		select {
 		case <-a.closing:

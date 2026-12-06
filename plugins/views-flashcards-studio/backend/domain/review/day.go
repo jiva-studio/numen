@@ -34,7 +34,7 @@ type Day struct {
 
 func (d Day) zone() *time.Location {
 	if d.In == nil {
-		return time.Local
+		return time.UTC
 	}
 	return d.In
 }

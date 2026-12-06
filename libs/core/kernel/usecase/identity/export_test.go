@@ -10,11 +10,11 @@ import (
 
 // GetPendingKeyCheck captures the pending restore of d and returns a function that reports whether its keys are zeroed.
 func GetPendingKeyCheck(d Deps) func() bool {
-	store, release := d.progress.restores.hold()
+	store, release := d.progress.restores.hold(context.Background())
 	restore := store.current
 	release()
 	return func() bool {
-		_, release := d.progress.restores.hold()
+		_, release := d.progress.restores.hold(context.Background())
 		defer release()
 		return reflect.DeepEqual(restore.recovery, identitylib.RecoveryKey{}) && reflect.DeepEqual(restore.device, identitylib.DeviceKey{})
 	}

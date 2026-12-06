@@ -4,6 +4,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/api"
 
@@ -11,7 +12,7 @@ import (
 )
 
 func getCountingDay() review.Day {
-	return review.Day{Starts: review.DayStartTime}
+	return review.Day{Starts: review.DayStartTime, In: time.Local}
 }
 
 // What a vault was answered on is returned a day at a time, oldest first,

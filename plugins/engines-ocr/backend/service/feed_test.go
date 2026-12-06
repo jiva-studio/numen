@@ -31,7 +31,7 @@ func (s *toolFixture) deliver(t *testing.T, auto *feed.Automatic, event string) 
 func TestAFilesChangedEventRecognizesTheScanOfTheFeedOnceInTheBackground(t *testing.T) {
 	s := newToolFixture(t)
 	auto := s.newAutomatic(t)
-	auto.UpdateSettings(map[string]string{feed.SettingAutomatic: "true"})
+	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
 
 	s.deliver(t, auto, "onFilesChanged:Physics")
 	s.waitUntilStarted(t)
@@ -65,7 +65,7 @@ func TestTurningTheSettingOnRecognizesTheScansOfTheShownVault(t *testing.T) {
 	s := newToolFixture(t)
 	auto := s.newAutomatic(t)
 
-	auto.UpdateSettings(map[string]string{feed.SettingAutomatic: "true"})
+	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
 	s.waitUntilStarted(t)
 	close(s.recognizer.release)
 	s.waitUntilFinished(t, recognition.GetTaskID("Physics", scanPath))
@@ -79,7 +79,7 @@ func TestTheUpdateWithARecognitionSkipsTheScan(t *testing.T) {
 	s := newToolFixture(t)
 	s.putRecognition(t)
 	auto := s.newAutomatic(t)
-	auto.UpdateSettings(map[string]string{feed.SettingAutomatic: "true"})
+	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
 
 	s.deliver(t, auto, "onFilesChanged:Physics")
 

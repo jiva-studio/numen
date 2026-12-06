@@ -65,10 +65,11 @@ func mount(s *server.Server, hosted hostclient.Host, cfg settings.Config) (*feed
 	feeds := func(id domain.VaultID) feed.Vault {
 		return feed.Vault{Feed: hosted.GetVault(id), Store: hosted.Store(id), Pending: pendingjson.Codec{}}
 	}
+	lifetime := context.Background()
 	auto := feed.NewAutomatic(newFollower(requests, feeds, report), requests.GetShownVaultID, report)
 	s.SetUpdateConfig(func(values map[string]string) {
 		holder.UpdateSettings(values)
-		auto.UpdateSettings(values)
+		auto.UpdateSettings(lifetime, values)
 	})
 	commands, err := newCommands(transcriber)
 	if err != nil {

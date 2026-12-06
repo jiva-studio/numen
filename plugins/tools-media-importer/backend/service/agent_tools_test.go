@@ -49,9 +49,9 @@ func (s fakeSites) CanCopy(address string) bool {
 	return s.isVideo(address) && s.video.CanCopy(address)
 }
 
-func (s fakeSites) GetDownloadModel(address string) fetch.Model {
+func (s fakeSites) GetDownloadModel(ctx context.Context, address string) fetch.Model {
 	if s.isVideo(address) {
-		return s.video.GetDownloadModel(address)
+		return s.video.GetDownloadModel(ctx, address)
 	}
 	return fetch.Model{Tool: "invented", Version: "1", Producer: "article"}
 }

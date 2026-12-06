@@ -187,7 +187,7 @@ func (s vaulted) session(day review.Day) flashcards.Session {
 }
 
 func getToday() review.Day {
-	return review.Day{Starts: review.DayStartTime}
+	return review.Day{Starts: review.DayStartTime, In: time.Local}
 }
 
 // A card appears once for each review card of the card model that cuts it, because each

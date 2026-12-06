@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
@@ -99,5 +100,5 @@ func busy(context.Context, domain.Vault, []string) error {
 }
 
 func getToday() review.Day {
-	return review.Day{Starts: review.DayStartTime}
+	return review.Day{Starts: review.DayStartTime, In: time.Local}
 }

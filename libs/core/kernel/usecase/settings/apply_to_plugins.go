@@ -16,10 +16,11 @@ type ApplyToPlugins struct {
 	notify    pluginNotifier
 	subscribe ChangeSubscriber
 	hosts     hostSubscriber
+	key       *HostKey
 }
 
-// ApplyToPluginsDeps is what ApplyToPlugins is made of. The host is identified by Config, which every
-// capability of the host is built from.
+// ApplyToPluginsDeps is what ApplyToPlugins is made of. Key identifies the host; it is nil where the host is
+// subscribed on every call.
 // Subscribe is nil where the changes are not followed.
 type ApplyToPluginsDeps struct {
 	Codec     ValueCodec
@@ -28,6 +29,7 @@ type ApplyToPluginsDeps struct {
 	Notify    pluginNotifier
 	Subscribe ChangeSubscriber
 	Hosts     hostSubscriber
+	Key       *HostKey
 }
 
 // NewApplyToPlugins makes the use case.
@@ -38,19 +40,19 @@ func NewApplyToPlugins(deps ApplyToPluginsDeps) *ApplyToPlugins {
 	}
 	return &ApplyToPlugins{
 		codec: deps.Codec, config: deps.Config, write: deps.Write, notify: deps.Notify,
-		subscribe: deps.Subscribe, hosts: hosts,
+		subscribe: deps.Subscribe, hosts: hosts, key: deps.Key,
 	}
 }
 
 // Execute applies the settings of the plugins and the performance limits to the host, and
-// subscribes the host to the setting changes once.
-func (u *ApplyToPlugins) Execute(plugins map[string]map[string]any, performance plugindomain.Performance) {
-	u.config.SetPerformance(context.Background(), performance)
+// subscribes the host to the setting changes once. ctx lasts as long as the host follows the changes.
+func (u *ApplyToPlugins) Execute(ctx context.Context, plugins map[string]map[string]any, performance plugindomain.Performance) {
+	u.config.SetPerformance(ctx, performance)
 	if plugins != nil {
 		u.config.SetSettings(plugins)
 	}
 	u.config.SetPersistHandler(u.persist)
-	u.hosts.Subscribe(u.config, u.subscribe, u.notify.Execute)
+	u.hosts.Subscribe(ctx, u.key, u.subscribe, u.notify.Execute)
 }
 
 func (u *ApplyToPlugins) persist(pluginID, key string, value any) error {
@@ -68,16 +70,16 @@ type settingsWriter interface {
 
 // pluginNotifier delivers a batch of setting changes to the plugins that watch them.
 type pluginNotifier interface {
-	Execute(batch []settingsdomain.Setting)
+	Execute(ctx context.Context, batch []settingsdomain.Setting)
 }
 
 // hostSubscriber delivers the setting changes to a host once.
 type hostSubscriber interface {
-	Subscribe(host any, subscribe ChangeSubscriber, deliver func([]settingsdomain.Setting))
+	Subscribe(ctx context.Context, host *HostKey, subscribe ChangeSubscriber, deliver func(context.Context, []settingsdomain.Setting))
 }
 
 // ignoredSubscriptions follows no setting changes.
 type ignoredSubscriptions struct{}
 
-func (ignoredSubscriptions) Subscribe(any, ChangeSubscriber, func([]settingsdomain.Setting)) {
+func (ignoredSubscriptions) Subscribe(context.Context, *HostKey, ChangeSubscriber, func(context.Context, []settingsdomain.Setting)) {
 }

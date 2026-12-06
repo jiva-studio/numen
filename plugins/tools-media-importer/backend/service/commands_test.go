@@ -164,7 +164,7 @@ type configurableFetcher struct {
 
 func (f *configurableFetcher) CanCopy(string) bool { return f.canCopy }
 
-func (f *configurableFetcher) GetDownloadModel(string) fetch.Model {
+func (f *configurableFetcher) GetDownloadModel(context.Context, string) fetch.Model {
 	return fetch.Model{Tool: "cfg", Version: "1", Producer: "article"}
 }
 

@@ -25,7 +25,7 @@ func NewPages(web Web) *PageProvider {
 func (p *PageProvider) CanHandle(target string) bool { return !isVideoSite(target) }
 
 // GetDownloadModel returns the reader that produces the article.
-func (p *PageProvider) GetDownloadModel(string) fetch.Model {
+func (p *PageProvider) GetDownloadModel(context.Context, string) fetch.Model {
 	return fetch.Model{Tool: readerName, Version: "", Producer: "article"}
 }
 

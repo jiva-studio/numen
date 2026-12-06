@@ -1,7 +1,6 @@
 package connection_test
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"reflect"
@@ -50,7 +49,7 @@ func (d *answeredDetection) IsPending(typeID string) bool {
 	return typeID == kiteTypeID && !d.isAsked
 }
 
-func (d *answeredDetection) Detect(_ context.Context, pluginID string) {
+func (d *answeredDetection) Detect(pluginID string) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.asked = append(d.asked, pluginID)
@@ -103,7 +102,7 @@ func newDetectionFixture(t *testing.T) *detectionFixture {
 func TestListShowsTheDetectedConnectionsAfterTheStoredOnes(t *testing.T) {
 	f := newDetectionFixture(t)
 	stored := f.createOpenRouter(t, "Work")
-	f.detection.Detect(t.Context(), agentsPluginID)
+	f.detection.Detect(agentsPluginID)
 
 	entries := f.listEntries(t)
 
@@ -133,7 +132,7 @@ func TestListAsksTheProvidersToDetectAgain(t *testing.T) {
 
 func TestADetectedConnectionCannotBeChangedOrDeleted(t *testing.T) {
 	f := newDetectionFixture(t)
-	f.detection.Detect(t.Context(), agentsPluginID)
+	f.detection.Detect(agentsPluginID)
 
 	_, updateErr := f.connection.Update.Execute(t.Context(), connection.UpdateRequest{ID: kiteID, Name: "Hawk"})
 	_, deleteErr := f.connection.Delete.Execute(t.Context(), kiteID)
@@ -145,7 +144,7 @@ func TestADetectedConnectionCannotBeChangedOrDeleted(t *testing.T) {
 
 func TestANewConnectionCannotTakeTheNameOfADetectedOne(t *testing.T) {
 	f := newDetectionFixture(t)
-	f.detection.Detect(t.Context(), agentsPluginID)
+	f.detection.Detect(agentsPluginID)
 
 	_, err := f.connection.Create.Execute(t.Context(), connection.CreateRequest{
 		TypeID: openRouterID, Name: "kite agent", Secrets: map[string]string{"apiKey": "sk-or-1"},
@@ -158,7 +157,7 @@ func TestANewConnectionCannotTakeTheNameOfADetectedOne(t *testing.T) {
 
 func TestAStoredConnectionOfADetectingTypeIsAdded(t *testing.T) {
 	f := newDetectionFixture(t)
-	f.detection.Detect(t.Context(), agentsPluginID)
+	f.detection.Detect(agentsPluginID)
 
 	created, err := f.connection.Create.Execute(t.Context(), connection.CreateRequest{
 		TypeID: kiteTypeID, Name: "Kite large", Fields: map[string]any{"program": "kite"},

@@ -132,7 +132,7 @@ func useCasesOf(all *connectiontest.Connections, source connectionport.ProviderS
 		Reads: Reads{List: all.List, ListTypes: all.ListTypes, RowOptions: connections.NewOptions(connections.OptionsDeps{
 			Resolve: all.Resolve.Execute, ReadSecrets: all.ReadSecrets.Execute, Source: source, Running: notRunning{},
 			Lists:  connections.NewLists(&memoryLists{byPlugin: map[string][]connection.OptionList{}}, sameConfig{}),
-			Grants: func(string) (string, bool, error) { return "", false, nil },
+			Grants: func(string) (string, bool, error) { return "", false, nil }, RunInBackground: connectiontest.RunInBackground,
 		})},
 	}
 }
@@ -213,7 +213,7 @@ func (kiteDetected) ListDetected() []connection.Connection {
 
 func (kiteDetected) IsPending(string) bool { return false }
 
-func (kiteDetected) Detect(context.Context, string) {}
+func (kiteDetected) Detect(string) {}
 
 func (kiteDetected) Refresh() {}
 

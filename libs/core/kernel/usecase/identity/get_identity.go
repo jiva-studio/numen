@@ -26,7 +26,7 @@ func NewGetIdentity(d Deps) *GetIdentity {
 func (u *GetIdentity) Execute(ctx context.Context) (identitydomain.Identity, error) {
 	state, err := u.records.readState(ctx)
 	if err != nil {
-		if refusal := u.restores.readRefusal(); refusal != nil && errors.Is(err, identitydomain.ErrNoIdentity) {
+		if refusal := u.restores.readRefusal(ctx); refusal != nil && errors.Is(err, identitydomain.ErrNoIdentity) {
 			return identitydomain.Identity{}, refusal
 		}
 		return identitydomain.Identity{}, err

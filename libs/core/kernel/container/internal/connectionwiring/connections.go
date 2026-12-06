@@ -148,7 +148,7 @@ func openRowOptions(plugins Plugins, deps connection.Deps) *connection.Options {
 		Resolve: connection.NewResolve(deps).Execute, ReadSecrets: connection.NewReadSecrets(deps).Execute,
 		Source: providerbridge.NewQuestionSource(plugins.Activator), Running: plugins.RunningProviders,
 		Lists: plugins.RowOptions, Titles: plugins.OperationTitles,
-		Grants: connection.NewGetGrantRevision(deps).Execute,
+		Grants: connection.NewGetGrantRevision(deps).Execute, RunInBackground: providerbridge.RunRefresh,
 	})
 }
 

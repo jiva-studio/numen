@@ -110,15 +110,15 @@ func TestAutomaticHandleEventAndUpdateSettings(t *testing.T) {
 	}
 
 	// Updating to false when already false is a no-op.
-	auto.UpdateSettings(map[string]string{feed.SettingAutomatic: "false"})
+	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "false"})
 
 	// Turning on triggers background run on shown vault.
-	auto.UpdateSettings(map[string]string{feed.SettingAutomatic: "true"})
+	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
 	if got := <-runs.startedCh; got != "books/scan.pdf" {
 		t.Fatalf("first started path = %q, want books/scan.pdf", got)
 	}
 	// Calling UpdateSettings again while already on is a no-op.
-	auto.UpdateSettings(map[string]string{feed.SettingAutomatic: "true"})
+	auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
 
 	auto.Close()
 	if got := runs.getStartedPaths(); !slices.Equal(got, []string{"books/scan.pdf"}) {
@@ -132,7 +132,7 @@ func TestAutomaticHandleEventAndUpdateSettings(t *testing.T) {
 		func(context.Context) (domain.VaultID, error) { return "", errors.New("no shown vault") },
 		func(_ string, err error) { s2.reported = append(s2.reported, err) },
 	)
-	auto2.UpdateSettings(map[string]string{feed.SettingAutomatic: "true"})
+	auto2.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
 	s2.vault.WriteFile("books/new.pdf", "pdf bytes")
 	if err := auto2.HandleEvent(t.Context(), "onFilesChanged:Physics"); err != nil {
 		t.Fatal(err)
@@ -162,7 +162,7 @@ func TestAutomaticReportsBackgroundErrorAndCancelsOnClose(t *testing.T) {
 		)
 		defer auto.Close()
 
-		auto.UpdateSettings(map[string]string{feed.SettingAutomatic: "true"})
+		auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
 		got := <-reported
 		if !errors.Is(got, readBoom) {
 			t.Fatalf("reported error = %v, want %v", got, readBoom)
@@ -183,7 +183,7 @@ func TestAutomaticReportsBackgroundErrorAndCancelsOnClose(t *testing.T) {
 			},
 			func(string, error) {},
 		)
-		auto.UpdateSettings(map[string]string{feed.SettingAutomatic: "true"})
+		auto.UpdateSettings(t.Context(), map[string]string{feed.SettingAutomatic: "true"})
 		<-entered
 		auto.Close()
 		<-canceled

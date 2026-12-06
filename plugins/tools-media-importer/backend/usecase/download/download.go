@@ -56,12 +56,12 @@ func (f *Downloader) findPlayer(pos string) (Player, error) {
 }
 
 // GetDownloadModel returns tool identity for the address.
-func (f *Downloader) GetDownloadModel(address string) fetch.Model {
+func (f *Downloader) GetDownloadModel(ctx context.Context, address string) fetch.Model {
 	delta, err := f.findProvider(address)
 	if err != nil {
 		return fetch.Model{Tool: "", Version: "", Producer: ""}
 	}
-	return delta.GetDownloadModel(address)
+	return delta.GetDownloadModel(ctx, address)
 }
 
 func (f *Downloader) GetMetadata(ctx context.Context, address string) (fetch.Metadata, error) {
