@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 )
 
@@ -68,7 +69,11 @@ func (r Runner) Run(
 	if env == nil {
 		running.Env = hostcall.GetChildEnvironment()
 	}
-	setProcessGroup(ctx, running, r.timer, r.ReportError)
+	timer := r.timer
+	if timer == nil {
+		timer = clock.System{}
+	}
+	setProcessGroup(ctx, running, timer, r.ReportError)
 	var out, response bytes.Buffer
 	running.Stdout, running.Stderr = &out, &response
 	if into != nil {
