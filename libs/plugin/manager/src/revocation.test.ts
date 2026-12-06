@@ -4,7 +4,7 @@ import { Button, Menu, Switch } from '@numen/ui'
 import PluginDetail from './PluginDetail.vue'
 import PluginHeader from './PluginHeader.vue'
 import PluginRow from './PluginRow.vue'
-import { createManagedPlugins, findRevocationReason, type PluginRevocation } from './plugins'
+import { createManagedPlugins, type PluginRevocation } from './plugins'
 import { createMockListing, createMockPluginInfo } from './testing/listing'
 
 const LEAK = 'Sends opened books to a third-party server'
@@ -22,22 +22,17 @@ const managePdf = (revocations: readonly PluginRevocation[], installed = true) =
   return plugin
 }
 
-describe('findRevocationReason', () => {
-  const revocations: readonly PluginRevocation[] = [
-    { id: 'org.example.pdf', version: '*', reason: 'Withdrawn by the author' },
-    { id: 'org.example.pdf', version: '1.0.0', reason: LEAK },
-  ]
-
-  it('prefers the revocation of the exact version to one of every version', () => {
-    expect(findRevocationReason(revocations, 'org.example.pdf', '1.0.0')).toBe(LEAK)
-    expect(findRevocationReason(revocations, 'org.example.pdf', '3.0.0')).toBe(
-      'Withdrawn by the author',
-    )
-    expect(findRevocationReason(revocations, 'org.example.notes', '1.0.0')).toBeNull()
-  })
-})
-
 describe('createManagedPlugins with revoked versions', () => {
+  it('prefers the revocation of the exact version to one of every version', () => {
+    const revocations: readonly PluginRevocation[] = [
+      { id: 'org.example.pdf', version: '*', reason: 'Withdrawn by the author' },
+      { id: 'org.example.pdf', version: '1.0.0', reason: LEAK },
+    ]
+
+    expect(managePdf(revocations).revocationReason).toBe(LEAK)
+    expect(managePdf(revocations, false).revocationReason).toBe('Withdrawn by the author')
+  })
+
   it('marks an installed 1.0.0 revoked when 1.0.0 is revoked and the catalog offers 2.0.0', () => {
     const plugin = managePdf([{ id: 'org.example.pdf', version: '1.0.0', reason: LEAK }])
 

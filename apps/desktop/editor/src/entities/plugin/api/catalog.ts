@@ -17,6 +17,18 @@ interface RevocationMessage {
   readonly reason: string
 }
 
+const getProvenance = (entry: CatalogEntryMessage): CatalogEntry['provenance'] =>
+  entry.provenance?.commitUrl
+    ? {
+        commit: entry.provenance.commit,
+        commitUrl: entry.provenance.commitUrl,
+        runUrl: entry.provenance.runUrl || null,
+      }
+    : null
+
+const getCategory = (entry: CatalogEntryMessage): string =>
+  entry.contributes?.category || entry.category || ''
+
 const createEntry = (
   entry: CatalogEntryMessage,
   revocations: readonly RevocationMessage[],
@@ -25,18 +37,12 @@ const createEntry = (
   name: entry.name,
   version: entry.version,
   description: entry.description,
-  category: entry.contributes?.category || entry.category || '',
+  category: getCategory(entry),
   feature: entry.contributes?.feature ?? '',
   tabKinds: entry.contributes?.tabKinds.map((one) => one.kind) ?? [],
   isAvailable: entry.state === CATALOG_STATE.AVAILABLE,
   auditStatus: isAuditStatus(entry.auditStatus) ? entry.auditStatus : null,
-  provenance: entry.provenance?.commitUrl
-    ? {
-        commit: entry.provenance.commit,
-        commitUrl: entry.provenance.commitUrl,
-        runUrl: entry.provenance.runUrl || null,
-      }
-    : null,
+  provenance: getProvenance(entry),
   revocations: revocations
     .filter((one) => one.id === entry.id)
     .map((one) => ({ version: one.version, reason: one.reason })),

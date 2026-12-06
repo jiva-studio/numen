@@ -333,7 +333,7 @@ func TestACatalogWithoutACopyOfTheRegistryHasNoSecurityStateAndNoSourceError(t *
 	}
 }
 
-func TestAMalformedRegistryLeavesTheCatalogTheLastCopyAndNoSourceError(t *testing.T) {
+func TestListWithAMalformedRegistryKeepsTheLastCopyWithoutSourceError(t *testing.T) {
 	registry := newRegistryServer(t, pdfReaderRevoked)
 	cachePath := filepath.Join(t.TempDir(), "registry.json")
 	now := &clock{at: time.Date(2026, 12, 6, 9, 0, 0, 0, time.UTC)}

@@ -76,11 +76,7 @@ export const isOfficialPlugin = (plugin: {
 
 const ANY_VERSION = '*'
 
-/**
- * The reason the registry gives for revoking the plugin at the version: a revocation of that exact
- * version, else one of every version; null where none covers it.
- */
-export function findRevocationReason(
+function findRevocationReason(
   revocations: readonly PluginRevocation[],
   id: string,
   version: string,

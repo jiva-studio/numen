@@ -212,7 +212,7 @@ func TestThePackageCacheFolderIsSharedInTheUserCacheFolder(t *testing.T) {
 	}
 }
 
-func TestThePluginRegistryAddressComesFromTheEnvironmentWhereSet(t *testing.T) {
+func TestGetRegistryURLPrefersTheEnvironmentVariable(t *testing.T) {
 	local := "http://127.0.0.1:8099/latest.json"
 	getEnv := func(name string) string {
 		if name == registryURLVariable {

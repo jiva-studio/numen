@@ -133,10 +133,10 @@ const runAudit = async ({
     promptConfig: { systemPrompt: SYSTEM_PROMPT, promptVersion: PROMPT_VERSION },
   })
   const published = publishAudits({ preparedDir: join(workDir, 'prepared'), reviewsDir, outDir })
-  const readPrepared = (id) => readJson(join(workDir, 'prepared', `${id}.json`))
+  const readPreparation = (id) => readJson(join(workDir, 'prepared', `${id}.json`))
   const readRequest = (id) => readJson(join(workDir, 'requests', `${id}.json`))
   const readHistory = (id) => readJson(join(outDir, 'catalog', id, 'audit.json'))
-  return { prepared, reviewed, published, readPrepared, readRequest, readHistory, outDir }
+  return { prepared, reviewed, published, readPreparation, readRequest, readHistory, outDir }
 }
 
 const SOURCE = { id: ID, repo: REPO, author: 'Someone', repoId: null, ownerId: null }
@@ -188,12 +188,12 @@ describe('external plugin audit', () => {
       commit: externalCommit,
       auditedAt: _a,
       ...externalRecord
-    } = external.readPrepared(ID).record
+    } = external.readPreparation(ID).record
     const {
       commit: internalCommit,
       auditedAt: _b,
       ...internalRecord
-    } = internal.readPrepared(ID).record
+    } = internal.readPreparation(ID).record
     assert.deepEqual(externalRecord, internalRecord)
     assert.equal(externalCommit, commit)
     assert.notEqual(internalCommit, commit)
@@ -266,7 +266,7 @@ describe('external plugin audit', () => {
 
     const same = await audit(first, 'skip-run')
     assert.deepEqual(same.prepared.requestedPlugins, [])
-    assert.equal(same.readPrepared(ID).record, null)
+    assert.equal(same.readPreparation(ID).record, null)
   })
 
   it('reads a plugin without go.mod, package.json or a lock file', async () => {
@@ -337,7 +337,7 @@ describe('external plugin audit', () => {
       releases: { [REPO]: { tag: 'v1.2.0', commit } },
       remotes: { [REPO]: author.remote },
     })
-    const { record } = run.readPrepared(ID)
+    const { record } = run.readPreparation(ID)
     const flagged = record.staticFindings.map((f) => `${f.file}:${f.rule}`)
     assert.ok(flagged.includes('vendor/runner/run.go:go-exec'))
     assert.ok(flagged.includes('node_modules/left-pad/index.js:eval'))

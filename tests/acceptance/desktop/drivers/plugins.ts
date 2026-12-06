@@ -12,7 +12,6 @@ import type { Scenario } from './scenario.js'
 
 const PLUGINS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../plugins')
 
-/** The id of the plugin of this repository whose manifest has the name. */
 const findPluginId = (name: string): string => {
   for (const folder of fs.readdirSync(PLUGINS)) {
     const file = path.join(PLUGINS, folder, 'manifest.json')

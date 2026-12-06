@@ -50,8 +50,7 @@ type SecurityState struct {
 	Revocations []Revocation
 }
 
-// FindRevocation returns the revocation of the plugin at the version: one of that exact version, else
-// one of AnyVersion.
+// FindRevocation prefers a revocation of the exact version to one of AnyVersion.
 func (s SecurityState) FindRevocation(pluginID, version string) (Revocation, bool) {
 	var wildcard *Revocation
 	for i := range s.Revocations {

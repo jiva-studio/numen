@@ -21,9 +21,6 @@ const (
 	registryTimeout    = 10 * time.Second
 )
 
-// openPluginRegistry returns the reader of the public plugin registry, makes the host refuse the
-// versions it revokes and stops a running plugin whose version a later read revokes. Nothing is read
-// until the catalog is listed or ReadPluginRegistry is called.
 func openPluginRegistry(management *container.PluginManagement) *publicregistry.Reader {
 	reader := publicregistry.New(publicregistry.Config{
 		URL:        getRegistryURL(os.Getenv),
