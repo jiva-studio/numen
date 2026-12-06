@@ -119,3 +119,23 @@ func TestIsDotElement(t *testing.T) {
 		})
 	}
 }
+
+func TestIsBaseName(t *testing.T) {
+	for name, want := range map[string]bool{"a.md": true, "dark": true, "a" + string(filepath.Separator) + "b": false, "": false} {
+		if got := pathscope.IsBaseName(name); got != want {
+			t.Errorf("IsBaseName(%q) = %v, want %v", name, got, want)
+		}
+	}
+}
+
+func TestIsAbsolute(t *testing.T) {
+	if !pathscope.IsAbsolute(filepath.Join(string(filepath.Separator), "vault")) || pathscope.IsAbsolute(filepath.Join("vault", "notes")) || pathscope.IsAbsolute("") {
+		t.Error("IsAbsolute must hold for a rooted path and for no relative path")
+	}
+}
+
+func TestGetBaseName(t *testing.T) {
+	if got := pathscope.GetBaseName(filepath.Join(string(filepath.Separator), "vaults", "notes")); got != "notes" {
+		t.Errorf("GetBaseName() = %q, want notes", got)
+	}
+}

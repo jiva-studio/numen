@@ -58,3 +58,11 @@ type Process interface {
 type Launcher interface {
 	Launch(ctx context.Context, launch Launch) (Process, error)
 }
+
+// Sessions keeps the session of the program each conversation continues.
+type Sessions interface {
+	// Get returns the session recorded for the conversation, and an empty string where it has none.
+	Get(key string) string
+	// Set records the session of the conversation.
+	Set(key, session string)
+}

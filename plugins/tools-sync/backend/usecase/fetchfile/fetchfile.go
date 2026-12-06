@@ -29,7 +29,7 @@ var (
 
 // Filler downloads the blob of an absent file and fills the file with it, counting what came in count.
 type Filler interface {
-	Execute(ctx context.Context, count *transfer.FetchCount, id domain.VaultID, path string) error
+	Execute(ctx context.Context, count ports.FetchCount, id domain.VaultID, path string) error
 }
 
 // Deps are what the use case needs.
@@ -54,7 +54,7 @@ type download struct {
 	cancel   context.CancelFunc
 	vault    domain.VaultID
 	path     string
-	progress *transfer.FetchCount
+	progress *fetchCount
 }
 
 // GetProgress returns how far the running download of the file at path of the vault has come, and false when none runs.
@@ -115,7 +115,7 @@ func (u *FetchFile) join(ctx context.Context, key string, id domain.VaultID, pat
 	}
 	if !isRunning {
 		runCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
-		own = &download{done: make(chan struct{}), err: nil, waiters: 0, cancel: cancel, vault: id, path: path, progress: transfer.NewFetchCount()}
+		own = &download{done: make(chan struct{}), err: nil, waiters: 0, cancel: cancel, vault: id, path: path, progress: newFetchCount()}
 		u.running[key] = own
 		go u.finish(runCtx, key, own, id, path)
 	}

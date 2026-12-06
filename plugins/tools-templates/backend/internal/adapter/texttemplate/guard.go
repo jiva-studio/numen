@@ -1,9 +1,11 @@
-package engine
+package texttemplate
 
 import (
 	"fmt"
 	"text/template"
 	"text/template/parse"
+
+	"github.com/jiva-studio/numen/plugins/tools-templates/backend/domain/engine"
 )
 
 const (
@@ -15,14 +17,14 @@ const (
 	maxDepth = 1000
 )
 
-var errTooDeep = fmt.Errorf("%w: templates call each other too deep", ErrTooSlow)
+var errTooDeep = fmt.Errorf("%w: templates call each other too deep", engine.ErrTooSlow)
 
 func (p *pass) tick() (string, error) {
 	if p.stopped.Load() {
-		return "", ErrTooSlow
+		return "", engine.ErrTooSlow
 	}
 	if p.steps++; p.steps > maxSteps {
-		return "", ErrTooSlow
+		return "", engine.ErrTooSlow
 	}
 	return "", nil
 }

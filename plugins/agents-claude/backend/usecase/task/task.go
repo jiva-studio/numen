@@ -16,7 +16,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/tools"
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/arguments"
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/domain/environment"
-	"github.com/jiva-studio/numen/plugins/agents-claude/backend/domain/sessions"
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/domain/settings"
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/model"
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/ports"
@@ -48,21 +47,21 @@ type Dependencies struct {
 	ToolServer  ToolServer
 	Arguments   Arguments
 	Runs        Runs
+	Sessions    ports.Sessions
 }
 
 // Runner starts the program for each task and answer, and keeps the session of each conversation.
 type Runner struct {
-	deps     Dependencies
-	sessions *sessions.Store
+	deps Dependencies
 }
 
 // New creates a Runner, and refuses dependencies that are missing.
 func New(deps Dependencies) (*Runner, error) {
 	if deps.Settings == nil || deps.Finder == nil || deps.Reasoning == nil || deps.Launcher == nil ||
-		deps.ToolConfig == nil || deps.Environment == nil || deps.ToolServer == nil || deps.Arguments == nil || deps.Runs == nil {
+		deps.ToolConfig == nil || deps.Environment == nil || deps.ToolServer == nil || deps.Arguments == nil || deps.Runs == nil || deps.Sessions == nil {
 		return nil, errors.New("task: every dependency but the tools is required")
 	}
-	return &Runner{deps: deps, sessions: sessions.New()}, nil
+	return &Runner{deps: deps}, nil
 }
 
 var _ contract.Runner = (*Runner)(nil)
@@ -116,11 +115,11 @@ func (r *Runner) RunTask(
 	modelName, level := r.chooseModel(call)
 	args := arguments.Build(arguments.Options{
 		Instructions: writeInstructions(listed), Model: modelName, Reasoning: level, Configuration: configFile,
-		Session: r.sessions.Get(key), Turns: 0, Tools: listNames(listed), Servers: servers, MayReadHooks: values.MayReadHooks,
+		Session: r.deps.Sessions.Get(key), Turns: 0, Tools: listNames(listed), Servers: servers, MayReadHooks: values.MayReadHooks,
 	})
 	frames := newTurn(indexTools(listed), r.deps.Arguments, send)
 	reason, err := r.runProgram(runCtx, program, args, writePrompt(request), frames, stream.Options{
-		Record: func(session string) { r.sessions.Set(key, session) }, ExpectsVault: configFile != "",
+		Record: func(session string) { r.deps.Sessions.Set(key, session) }, ExpectsVault: configFile != "",
 	})
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return nil, ctxErr

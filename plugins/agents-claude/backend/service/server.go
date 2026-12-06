@@ -4,6 +4,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/internal/adapter/executable"
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/internal/adapter/mcpendpoint"
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/internal/adapter/process"
+	"github.com/jiva-studio/numen/plugins/agents-claude/backend/internal/adapter/sessionstore"
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/internal/adapter/tempdir"
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/internal/adapter/toolarguments"
 	"github.com/jiva-studio/numen/plugins/agents-claude/backend/internal/adapter/toolconfig"
@@ -40,7 +41,7 @@ func newAgent(p parts) (*agent, error) {
 	tasks, err := task.New(task.Dependencies{
 		Settings: values, Finder: executable.Finder{}, Reasoning: models, Launcher: process.Launcher{},
 		ToolConfig: toolconfig.Files{}, Environment: p.environment, Tools: p.tools, ToolServer: mcpendpoint.Server{}, Arguments: toolarguments.Codec{},
-		Runs: runs.New(tempdir.Folders{Pattern: "numen-claude-*"}),
+		Runs: runs.New(tempdir.Folders{Pattern: "numen-claude-*"}), Sessions: sessionstore.New(),
 	})
 	if err != nil {
 		return nil, err

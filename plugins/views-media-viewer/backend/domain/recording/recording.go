@@ -4,7 +4,6 @@ package recording
 import (
 	"errors"
 	"io/fs"
-	"mime"
 	"path"
 	"strings"
 	"time"
@@ -15,10 +14,8 @@ func GetPath(folder, mediaType, startedAt string) (string, error) {
 	if folder != "" && (!fs.ValidPath(folder) || folder == "." || strings.ContainsAny(folder, `\:`)) {
 		return "", errors.New("invalid recording folder")
 	}
-	kind, _, err := mime.ParseMediaType(mediaType)
-	if err != nil {
-		return "", err
-	}
+	kind, _, _ := strings.Cut(mediaType, ";")
+	kind = strings.ToLower(strings.TrimSpace(kind))
 	extension := map[string]string{"audio/webm": ".webm", "audio/mp4": ".m4a", "audio/ogg": ".ogg"}[kind]
 	if extension == "" {
 		return "", errors.New("unsupported audio recording format")

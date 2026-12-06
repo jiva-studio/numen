@@ -66,6 +66,12 @@ type Clock interface{ Now() time.Time }
 // Entropy fills a buffer with random bytes; a template that asks for a uuid draws them from it.
 type Entropy interface{ Read(p []byte) (int, error) }
 
+// Renderer renders the text of a template over the data of a new note, and lists the fields the template asks.
+type Renderer interface {
+	ListFields(ctx context.Context, name, text string, data engine.Data) ([]engine.Field, error)
+	Render(ctx context.Context, name, text string, data engine.Data) (engine.Result, error)
+}
+
 // IDs makes the identifier of a note.
 type IDs interface {
 	NewID(at time.Time) (string, error)
@@ -93,12 +99,12 @@ type CreateFromTemplate struct {
 	ids      IDs
 	entropy  Entropy
 	getMasks func() mask.Set
-	renderer engine.Renderer
+	renderer Renderer
 }
 
 // NewCreateFromTemplate returns the use case. getMasks is read at each call, so a changed setting applies at once.
-func NewCreateFromTemplate(vault Vault, clock Clock, ids IDs, entropy Entropy, getMasks func() mask.Set) CreateFromTemplate {
-	return CreateFromTemplate{vault: vault, clock: clock, ids: ids, entropy: entropy, getMasks: getMasks, renderer: engine.New(nil)}
+func NewCreateFromTemplate(vault Vault, clock Clock, ids IDs, entropy Entropy, getMasks func() mask.Set, renderer Renderer) CreateFromTemplate {
+	return CreateFromTemplate{vault: vault, clock: clock, ids: ids, entropy: entropy, getMasks: getMasks, renderer: renderer}
 }
 
 // Execute makes the note.
@@ -200,7 +206,7 @@ func isFolder(path string) bool {
 
 // render is what a note is made from: the template and its text, and what the template reads.
 type render struct {
-	renderer engine.Renderer
+	renderer Renderer
 	template string
 	text     string
 	data     engine.Data

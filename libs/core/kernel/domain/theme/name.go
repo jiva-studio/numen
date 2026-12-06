@@ -2,7 +2,6 @@ package theme
 
 import (
 	"fmt"
-	"path/filepath"
 	"strings"
 
 	"github.com/jiva-studio/numen/libs/shared/pathscope"
@@ -54,5 +53,5 @@ func IsPlainTitle(title string) bool {
 	if strings.ContainsAny(title, `/\`) || strings.ContainsRune(title, 0) {
 		return false
 	}
-	return title == filepath.Base(title)
+	return pathscope.IsBaseName(title)
 }

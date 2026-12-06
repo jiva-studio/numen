@@ -29,12 +29,12 @@ type ListFields struct {
 	clock    Clock
 	entropy  Entropy
 	getMasks func() mask.Set
-	renderer engine.Renderer
+	renderer Renderer
 }
 
 // NewListFields returns the use case.
-func NewListFields(vault Vault, clock Clock, entropy Entropy, getMasks func() mask.Set) ListFields {
-	return ListFields{vault: vault, clock: clock, entropy: entropy, getMasks: getMasks, renderer: engine.New(nil)}
+func NewListFields(vault Vault, clock Clock, entropy Entropy, getMasks func() mask.Set, renderer Renderer) ListFields {
+	return ListFields{vault: vault, clock: clock, entropy: entropy, getMasks: getMasks, renderer: renderer}
 }
 
 // Execute lists the fields of the template, in the order they are asked, and suggests the name of the note: the

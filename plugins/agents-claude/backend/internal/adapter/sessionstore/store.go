@@ -1,5 +1,5 @@
-// Package sessions keeps the session of the program each conversation continues.
-package sessions
+// Package sessionstore keeps the session of the program each conversation continues.
+package sessionstore
 
 import (
 	"slices"
