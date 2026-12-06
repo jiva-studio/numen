@@ -1,0 +1,8 @@
+{
+  "name": "numen-plugin-audit-cli",
+  "private": true,
+  "description": "The Claude Code CLI the review job of plugin-audit.yml installs with npm ci",
+  "dependencies": {
+    "@anthropic-ai/claude-code": "2.1.337"
+  }
+}
