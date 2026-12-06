@@ -202,20 +202,17 @@ func (p *DodoProvider) Deactivate(ctx context.Context, key, instanceID string) e
 
 func mapDodoHTTPError(code int, raw []byte) error {
 	errCode, msg := extractDodoError(raw)
-	upperCode := strings.ToUpper(errCode)
-	switch {
-	case upperCode == "LICENSE_KEY_LIMIT_REACHED" || code == http.StatusUnprocessableEntity:
+	switch strings.ToUpper(errCode) {
+	case "LICENSE_KEY_LIMIT_REACHED":
 		return fmt.Errorf("%w: %s", ErrActivationLimitReached, msg)
-	case upperCode == "LICENSE_KEY_EXPIRED" || code == http.StatusGone:
+	case "LICENSE_KEY_EXPIRED":
 		return fmt.Errorf("%w: %s", ErrLicenseExpired, msg)
-	case upperCode == "LICENSE_KEY_NOT_ACTIVE" || code == http.StatusForbidden:
+	case "LICENSE_KEY_NOT_ACTIVE":
 		return fmt.Errorf("%w: %s", ErrLicenseDisabled, msg)
-	case upperCode == "LICENSE_KEY_NOT_FOUND" || code == http.StatusNotFound:
+	case "LICENSE_KEY_NOT_FOUND":
 		return fmt.Errorf("%w: %s", ErrLicenseNotFound, msg)
-	case code == http.StatusBadRequest:
-		return fmt.Errorf("%w: %s", ErrLicenseDisabled, msg)
 	default:
-		return fmt.Errorf("%w: http %d: %s", ErrProviderUnavailable, code, msg)
+		return fmt.Errorf("%w: http %d, code %q: %s (body %s)", ErrProviderUnavailable, code, errCode, msg, strings.TrimSpace(string(raw)))
 	}
 }
 
