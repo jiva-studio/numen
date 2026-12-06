@@ -8,6 +8,7 @@
   "activationEvents": [{ "event": "onFilesChanged" }],
   "contributes": {
     "category": "tools",
+    "icon": "cloud",
     "commands": [
       {
         "id": "vault.sync",

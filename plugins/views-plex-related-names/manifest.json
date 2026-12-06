@@ -9,6 +9,7 @@
   "contributes": {
     "feature": "plex related names",
     "category": "views",
+    "icon": "tags",
     "slots": [
       { "slot": "plexGraph.nodeAbove", "view": "parents", "title": "Parent notes" },
       { "slot": "plexGraph.nodeBelow", "view": "related", "title": "Related notes" }

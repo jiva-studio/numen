@@ -187,7 +187,7 @@ func serveGardenHost(t *testing.T) (*gardenHost, tools.Client) {
 
 func newTestAgent(t *testing.T, host task.Tools) *agent {
 	t.Helper()
-	built, err := newAgent(parts{tools: host, isAsync: false})
+	built, err := newAgent(parts{tools: host})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -27,7 +27,7 @@ The modules and packages of this repository, `github.com/jiva-studio/numen/...` 
 
 The vulnerabilities are those osv-scanner (`osv-scanner scan source --lockfile <file> --format json`) reports for the `go.mod` of the plugin, all its modules included, and those it reports in the root `package-lock.json` for the npm packages the plugin installs, one per group of aliases, each linked to its page on osv.dev. The Go standard library and the toolchain, which the go line of `go.mod` names, belong to the Go release and are left out.
 
-Every entry, internal or external, has an `icon`: the lucide name `icons` in `tools/plugin-registry/registry.json` gives for its id (`{ "icons": { "<id>": "<lucide name>" } }`), else the first icon its manifest declares on a tab kind, a command, a slot or a setting, else the icon of its category (`agents` bot, `connections` plug, `engines` cpu, `readers` book-open, `themes` palette, `tools` wrench, `views` layout-panel-left). A name that has no icon file in `@lucide/vue`, or an id of `icons` that is not in the registry, fails the collection; an external plugin whose manifest names an unknown icon keeps its previous entry, or is left out when it has none.
+Every entry, internal or external, has an `icon`: the lucide name its manifest gives in `contributes.icon`, else the first icon its manifest declares on a tab kind, a command, a slot or a setting, else the icon of its category (`agents` bot, `connections` plug, `engines` cpu, `readers` book-open, `themes` palette, `tools` wrench, `views` layout-panel-left). A name that has no icon file in `@lucide/vue` fails the collection; an external plugin whose manifest names an unknown icon keeps its previous entry, or is left out when it has none.
 
 ## Featured plugins
 

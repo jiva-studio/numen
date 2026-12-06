@@ -6,7 +6,7 @@
   "description": "Workspace context and interactive edit previews for AI assistants",
   "capabilities": ["tools"],
   "targets": ["desktop.editor"],
-  "contributes": { "category": "agents" },
+  "contributes": { "category": "agents", "icon": "app-window" },
   "permissions": ["vault:read", "window:focus"],
   "backend": { "entrypoint": "bin/agents-tools-window" }
 }

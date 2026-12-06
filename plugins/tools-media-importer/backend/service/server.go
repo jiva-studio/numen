@@ -47,7 +47,7 @@ func openHostAt(endpoint hostcall.Endpoint) link.Host {
 		Queue:    host.NewQueueClient(endpoint),
 		Clock:    clock.System{},
 		Entropy:  random.Entropy{},
-		Report:   process.Runner{}.ReportError,
+		Report:   process.NewRunner(clock.System{}).ReportError,
 	}
 }
 
@@ -92,7 +92,7 @@ func (a *App) HandleEvent(ctx context.Context, event string) error {
 // Mount registers the importer API, the commands and the agent tool url_import on s over the host
 // given. Every fetcher is opened by open. The fetches end with s.
 func (a *App) Mount(s *server.Server, hosted link.Host, open openFetcher) error {
-	tools := download.Tools{Runner: process.Runner{}, Files: tempfiles.Files{}, Paths: tempfiles.Files{}, Web: webpage.New(), Output: ytdlpjson.Output{}}
+	tools := download.Tools{Runner: process.NewRunner(clock.System{}), Files: tempfiles.Files{}, Paths: tempfiles.Files{}, Web: webpage.New(), Output: ytdlpjson.Output{}}
 	f := fetchers.New(func(programs fetch.Config) ports.Fetcher { return open(tools, programs) })
 	work := link.NewBackground(hosted)
 	links := newUseCases(hosted, work, f.GetFetcher, f.GetSettings)

@@ -68,6 +68,9 @@ message ManifestContributes {
   string feature = 2;
   // category groups the plugin in lists.
   string category = 3;
+  // icon is the kebab-case name of the lucide icon the catalog shows the plugin with. Empty for the first
+  // icon of a tab kind, command, slot or setting, else the icon of the category.
+  string icon = 28;
   // themes are the stylesheets the plugin adds to the list of themes.
   repeated ManifestTheme themes = 5;
   // readers are the tabs of the plugin's frontend that open files, each by the id the frontend
