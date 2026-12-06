@@ -10,11 +10,6 @@ on:
   schedule:
     - cron: '30 7 * * *'
   workflow_dispatch:
-    inputs:
-      rebuild:
-        description: Collect every plugin anew instead of reusing the entries of the published registry
-        type: boolean
-        default: false
 
 concurrency:
   group: plugin-registry
@@ -62,7 +57,6 @@ jobs:
           packages: "@bufbuild/protobuf @lucide/vue typescript"
 
       - name: Read the published registry
-        if: ${{ !inputs.rebuild }}
         env:
           BUNNY_STORAGE_ENDPOINT: ${{ vars.BUNNY_STORAGE_ENDPOINT }}
           BUNNY_STORAGE_ZONE: ${{ vars.BUNNY_STORAGE_ZONE }}
