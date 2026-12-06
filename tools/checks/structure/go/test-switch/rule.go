@@ -5,6 +5,7 @@ import (
 	"go/ast"
 	"go/token"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,14 +15,20 @@ import (
 	"golang.org/x/tools/go/packages"
 )
 
-func getTestEnvPrefix() string { return strings.ToUpper("numen_test_") }
+// shippedPath selects the modules a release build holds: the apps, the libs and the plugins.
+var shippedPath = regexp.MustCompile(`/(?:apps|libs|plugins)/[^/]+/`)
+
+const testEnvPrefix = "NUMEN_TEST_"
 
 type switchUse struct {
 	position string
 	what     string
 }
 
-func isTestSupportFile(filename string) bool {
+func isUnshippedFile(filename string) bool {
+	if !shippedPath.MatchString(filepath.ToSlash(filename)) {
+		return true
+	}
 	if strings.HasSuffix(filename, "_test.go") {
 		return true
 	}
@@ -42,8 +49,8 @@ func getSwitchName(pkg *packages.Package, node ast.Node) string {
 			return "the name " + node.Name
 		}
 	case *ast.BasicLit:
-		if text, err := strconv.Unquote(node.Value); node.Kind == token.STRING && err == nil && strings.Contains(text, getTestEnvPrefix()) {
-			return "the text " + getTestEnvPrefix()
+		if text, err := strconv.Unquote(node.Value); node.Kind == token.STRING && err == nil && strings.Contains(text, testEnvPrefix) {
+			return "the text " + testEnvPrefix
 		}
 	}
 	return ""
@@ -57,7 +64,7 @@ func getSwitchUses(pkgs []*packages.Package) (uses []switchUse, scanned int) {
 		}
 		for _, file := range pkg.Syntax {
 			filename := pkg.Fset.Position(file.Pos()).Filename
-			if isTestSupportFile(filename) || ast.IsGenerated(file) {
+			if isUnshippedFile(filename) || ast.IsGenerated(file) {
 				continue
 			}
 			if !visited[filename] {
@@ -92,7 +99,7 @@ func checkShippedCodeHasNoTestSwitch(t *testing.T, workspacePkgs [][]*packages.P
 	}
 }
 
-// Check fails on a string literal holding NUMEN_TEST_ and on a declared name that starts with Mock or IsMock in a
+// Check fails, in the apps, libs and plugins and not in tools, on a string literal that holds NUMEN_TEST_ and on a declared name that starts with Mock or IsMock in a
 // non-test, non-generated Go file that is built without the numen_debug tag, outside a testsupport folder and a folder
 // whose name ends in test.
 func Check(t *testing.T, workspace load.WorkspacePackages) {

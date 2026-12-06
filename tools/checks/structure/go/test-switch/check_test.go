@@ -137,3 +137,23 @@ func writeFixture(t *testing.T, files map[string]string) string {
 	}
 	return dir
 }
+
+// The rule reads the shipped modules only: the same switch is rejected in a plugin and not read in a tools module.
+func TestTestSwitchRule_ReadsTheShippedModulesAndNotTools(t *testing.T) {
+	const text = "package p\n\nconst Env = \"NUMEN_TEST_MOCK\"\n"
+	dir := writeFixture(t, map[string]string{
+		"plugins/ocr/backend/engine/p.go": text,
+		"tools/checks/structure/p/p.go":   text,
+	})
+	uses, scanned := getSwitchUses(load.LoadPackages(t, dir, []string{"GOWORK=off"}, "./..."))
+	var got []string
+	for _, one := range uses {
+		got = append(got, relativize(dir, one.position)+" "+one.what)
+	}
+	if want := []string{"plugins/ocr/backend/engine/p.go:3 the text NUMEN_TEST_"}; !slices.Equal(got, want) {
+		t.Errorf("rejected %v, want %v", got, want)
+	}
+	if scanned != 1 {
+		t.Errorf("scanned %d files, want 1", scanned)
+	}
+}
