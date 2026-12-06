@@ -1,6 +1,7 @@
 /**
- * Merges Layer 1 and Layer 2 findings. Layer 1 has veto power: an LLM response can never
- * downgrade a Layer 1 critical finding.
+ * Merges Layer 1 and Layer 2 findings. A Layer 1 critical finding fails the audit whatever the
+ * agent answers. A Layer 1 warning only points the agent at code to read: an exec call is what a
+ * wrapper of a command-line tool does, so the agent's verdict and its own findings set the status.
  */
 import { PROMPT_VERSION } from './prompt.mjs'
 
@@ -21,16 +22,21 @@ const statusFromFindings = (findings) => {
 }
 
 /**
- * Merges Layer 1 static findings and Layer 2 LLM results with Layer 1 veto power. The status is
- * never lower than the most severe finding of either layer.
+ * Merges Layer 1 static findings and Layer 2 LLM results. The status is the agent's, raised to
+ * the most severe of its findings, and fail when Layer 1 found anything critical.
  *
  * @param {{ findings: object[] }} staticResult
  * @param {{ status?: 'pass' | 'warn' | 'fail', summary?: string, findings?: object[], model?: string | null, promptVersion?: string }} llmResult
  * @returns {{ status: 'pass' | 'warn' | 'fail', summary: string, findings: object[], model: string | null, promptVersion: string }}
  */
 export function mergeAuditResults(staticResult, llmResult = {}) {
-  const findings = [...(staticResult.findings ?? []), ...(llmResult.findings ?? [])]
-  const status = maxStatus(statusFromFindings(findings), llmResult.status ?? 'pass')
+  const staticFindings = staticResult.findings ?? []
+  const llmFindings = llmResult.findings ?? []
+  const findings = [...staticFindings, ...llmFindings]
+  const staticStatus = staticFindings.some((item) => item.severity === 'critical') ? 'fail' : 'pass'
+  const status = [staticStatus, statusFromFindings(llmFindings), llmResult.status ?? 'pass'].reduce(
+    maxStatus,
+  )
   return {
     status,
     summary: llmResult.summary || DEFAULT_SUMMARIES[status],
