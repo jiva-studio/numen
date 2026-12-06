@@ -3,7 +3,7 @@ import { RELATION_NAMES } from '../../relation'
 import type { PlacedNode } from '../../node'
 import type { PlexOptions } from '../options'
 import type { NodesByRelation } from './placement'
-import type { PlexNode, PlexRelation } from '../../../../plexGraph'
+import type { PlexNode, PlexRelation } from '../../../plexGraph'
 
 /** The nodes of each relation, in the order they arrived. Without a window each relation is cut to `maxPerCluster`. */
 export function requestNodes(nodes: readonly PlexNode[], options: PlexOptions): NodesByRelation {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { NoteConnection, NoteConnectionSide, LinkMarker } from '@numen/plugin-sdk'
-import type { NoteGraph, NoteRelation } from '../noteGraph'
+import type { NoteGraph, NoteRelation } from './noteGraph'
 import { areNoteGraphsEqual, convertNoteGraph, getNoteTypes, getTabKinds } from './picture'
 import { createNodeIdMap } from './nodeIdMap'
 

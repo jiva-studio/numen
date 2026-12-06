@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { defineComponent, h, markRaw, nextTick, type Component } from 'vue'
 import PlexView from './PlexView.vue'
 import { arrangePlex, DEFAULT_OPTIONS, interpolatePlex } from '../../../lib/layout/arrange'
-import type { PlexGraph } from '../../../plexGraph'
+import type { PlexGraph } from '../../../lib/plexGraph'
 
 const graph: PlexGraph = {
   nodes: [

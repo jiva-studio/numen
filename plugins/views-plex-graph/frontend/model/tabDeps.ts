@@ -9,8 +9,8 @@ import {
   type VaultRelations,
   type WorkspaceHost,
 } from '@numen/plugin-sdk'
-import type { PlexTabDeps } from '../plexDeps'
-import type { PlexLook } from '../plexLook'
+import type { PlexTabDeps } from './plexDeps'
+import type { PlexLook } from './plexLook'
 import { PLEX_SLOT } from './slotNames'
 
 const WIDGET_SLOTS = {

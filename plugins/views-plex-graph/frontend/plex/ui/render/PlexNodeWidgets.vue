@@ -14,7 +14,7 @@ import PlexWidgetEntry from './PlexWidgetEntry.vue'
 import { useDrawnWidgets } from '../../model/useDrawnWidgets'
 import { useWidgetsLoading } from '../../model/useWidgetsLoading'
 import type { PlacedNode } from '../../../lib/layout/node'
-import type { PlexWidget } from '../../../plexWidgets'
+import type { PlexWidget } from '../../model/plexWidget'
 
 const props = withDefaults(
   defineProps<{

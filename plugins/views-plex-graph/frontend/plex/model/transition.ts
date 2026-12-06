@@ -6,7 +6,7 @@ import type { ArrangeInput } from '../../lib/layout/arrange'
 import type { PlexFrame } from '../../lib/layout/frame'
 import { createFrameMover } from './frameMover'
 import { browserClock, type Clock } from '@numen/ui'
-import type { PlexGraph } from '../../plexGraph'
+import type { PlexGraph } from '../../lib/plexGraph'
 
 export { browserClock, type Clock }
 

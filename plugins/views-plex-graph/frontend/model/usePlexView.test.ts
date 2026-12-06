@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { usePlexView, type RelatedNoteQueries } from './usePlexView'
-import type { NoteGraph } from '../noteGraph'
+import type { NoteGraph } from '../lib/noteGraph'
 
 const answer = (path: string): NoteGraph => ({
   focus: { path, title: path },

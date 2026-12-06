@@ -6,7 +6,7 @@ import { findNode, getRelationTowards } from './aim'
 import { DEFAULT_OPTIONS, resolveOptions } from '../options'
 import { build } from '../../fixtures/build'
 import type { PlexFrame } from '../../frame'
-import type { PlexRelation } from '../../../../plexGraph'
+import type { PlexRelation } from '../../../plexGraph'
 
 const ALLOWED: readonly PlexRelation[] = ['parent', 'child', 'jump']
 

@@ -9,7 +9,7 @@ import { arrangePlex, DEFAULT_OPTIONS } from '../../../lib/layout/arrange'
 import { DEFAULT_BEHAVIOR } from '../../model/behavior'
 import { EXPANSION_DURATION } from '../../model/sizing/expansionDuration'
 import { stubClock } from '../../../fixtures/clock'
-import type { PlexGraph } from '../../../plexGraph'
+import type { PlexGraph } from '../../../lib/plexGraph'
 
 const WAIT = 500
 

@@ -6,8 +6,8 @@ import { createMockHostServices, createMockPluginContext } from '@numen/plugin-s
 import plugin, { activate, PlexGraphView, PLEX } from './index'
 import { createHost } from './fixtures/host'
 import { settle } from './fixtures'
-import type { NoteGraph } from './noteGraph'
-import type { PlexTabState } from './plexTabState'
+import type { NoteGraph } from './lib/noteGraph'
+import type { PlexTabState } from './model/plexTabState'
 import Plex from './ui/Plex.vue'
 
 const createContext = () => {

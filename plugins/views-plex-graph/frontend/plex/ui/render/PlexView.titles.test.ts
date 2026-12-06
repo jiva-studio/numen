@@ -3,7 +3,7 @@ import { mount, type VueWrapper } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import PlexView from './PlexView.vue'
 import { arrangePlex, DEFAULT_OPTIONS } from '../../../lib/layout/arrange'
-import type { PlexGraph } from '../../../plexGraph'
+import type { PlexGraph } from '../../../lib/plexGraph'
 
 const VIEWPORT = { width: 1200, height: 800 }
 

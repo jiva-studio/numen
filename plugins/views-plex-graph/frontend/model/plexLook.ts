@@ -1,5 +1,5 @@
 import type { Ref } from 'vue'
-import type { ReferenceMode } from './plexGraph'
+import type { ReferenceMode } from '../lib/plexGraph'
 
 /** How the plex is drawn, as the plugin settings hold it, followed as they change. */
 export interface PlexLook {

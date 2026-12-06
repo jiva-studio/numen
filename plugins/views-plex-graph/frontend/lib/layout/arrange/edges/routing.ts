@@ -9,7 +9,7 @@ import {
 import type { PlacedNode, Position } from '../../node'
 import { cutToFit } from '../../cutToFit'
 import { DEFAULT_OPTIONS, isVertical, type PlexOptions, type RoutingOptions } from '../options'
-import type { PlexEdge, PlexNodeRelation } from '../../../../plexGraph'
+import type { PlexEdge, PlexNodeRelation } from '../../../plexGraph'
 import { createTitle, getLabelPlaces, getRise, getShift } from './labels'
 
 /** `auto` means take the axis from the geometry. */

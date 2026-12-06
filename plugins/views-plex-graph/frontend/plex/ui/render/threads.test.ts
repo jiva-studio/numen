@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { PlexFrame } from '../../../lib/layout/frame'
 import type { PlacedNode } from '../../../lib/layout/node'
 import { getDraggedShape, getPendingThread, getReachGhost, getReachThread } from './threads'
-import type { PlexRelation } from '../../../plexGraph'
+import type { PlexRelation } from '../../../lib/plexGraph'
 
 const SIZE = { width: 40, height: 20 }
 

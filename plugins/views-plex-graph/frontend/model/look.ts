@@ -5,8 +5,8 @@
 import type { Ref } from 'vue'
 import type { PluginSettings } from '@numen/plugin-sdk'
 import { followSetting } from './followSetting'
-import type { PlexLook } from '../plexLook'
-import type { ReferenceMode } from '../plexGraph'
+import type { PlexLook } from './plexLook'
+import type { ReferenceMode } from '../lib/plexGraph'
 
 /** The key the manifest declares Pill background under. */
 const SHOW_PILLS = 'showPills'

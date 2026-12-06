@@ -9,7 +9,7 @@ import { graphs } from '../fixtures/graphs'
 import { build } from '../fixtures/build'
 import type { PlexFrame } from '../frame'
 import type { PlacedNode } from '../node'
-import type { PlexGraph, PlexNode } from '../../../plexGraph'
+import type { PlexGraph, PlexNode } from '../../plexGraph'
 
 interface Room {
   top: number

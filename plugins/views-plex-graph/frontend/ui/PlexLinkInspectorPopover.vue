@@ -7,7 +7,7 @@ import { computed, ref, useTemplateRef } from 'vue'
 import { ArrowLeftRight, X } from '@lucide/vue'
 import { Tooltip, useOutsidePress, useTooltip } from '@numen/ui'
 import type { NoteConnection } from '@numen/plugin-sdk'
-import type { LinkInspectorRequest } from '../plexRequests'
+import type { LinkInspectorRequest } from '../lib/plexRequests'
 import {
   addReverseSide,
   rotateDirection,

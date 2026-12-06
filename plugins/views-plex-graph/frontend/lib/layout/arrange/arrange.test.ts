@@ -8,7 +8,7 @@ import type { PlacedNode } from '../node'
 import { clusters } from './layout/clusters'
 import type { Placement } from './layout/placement'
 import { build } from '../fixtures/build'
-import type { PlexGraph, PlexNode, PlexRelation, PlexNodeRelation } from '../../../plexGraph'
+import type { PlexGraph, PlexNode, PlexRelation, PlexNodeRelation } from '../../plexGraph'
 
 const every = Object.entries(graphs)
 

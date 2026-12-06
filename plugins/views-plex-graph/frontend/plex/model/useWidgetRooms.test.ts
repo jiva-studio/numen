@@ -3,7 +3,7 @@ import { effectScope, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useWidgetRooms } from './useWidgetRooms'
 import { DEFAULT_OPTIONS, NO_ROOM } from '../../lib/layout/arrange'
-import type { PlexNode } from '../../plexGraph'
+import type { PlexNode } from '../../lib/plexGraph'
 
 const node = (id: string): PlexNode => ({ id, title: id, relation: 'child' })
 

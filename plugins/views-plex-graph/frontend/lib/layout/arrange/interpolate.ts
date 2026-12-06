@@ -13,7 +13,7 @@ import { clampToUnit, interpolate, interpolateExtent } from './math'
 import { resolveOptions, type PlexOptionsInput } from './options'
 import { createRouting, type EdgeRouting } from './edges/routing'
 import { routeEdges } from './edges/routeEdges'
-import type { PlexEdge } from '../../../plexGraph'
+import type { PlexEdge } from '../../plexGraph'
 
 /** What a settled arrangement specifies for the title an edge carries. */
 type Title = Pick<PlacedEdge, 'titles'>

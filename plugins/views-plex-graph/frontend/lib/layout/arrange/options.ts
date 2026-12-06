@@ -1,7 +1,7 @@
 import { RELATIONS } from '../relation'
 import { getFocusSize, getNodeSize, type BoxPadding } from './look'
 import type { Size } from '@numen/ui'
-import type { PlexRelation } from '../../../plexGraph'
+import type { PlexRelation } from '../../plexGraph'
 
 export type Direction = 'up' | 'down' | 'left' | 'right'
 

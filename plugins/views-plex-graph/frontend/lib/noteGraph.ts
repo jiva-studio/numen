@@ -4,7 +4,6 @@ import type { PlexRelation } from './plexGraph'
 /** What a note is: a note, or a type a plugin declares. */
 export type NoteType = string
 
-/** Focus of a note graph. */
 export interface Focus {
   readonly path: string
   readonly title: string

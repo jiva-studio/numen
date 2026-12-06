@@ -5,9 +5,9 @@
 import { ref } from 'vue'
 import { getRelationErrorWords, type NoteConnection } from '@numen/plugin-sdk'
 import type { NodeIdMap } from '../lib/nodeIdMap'
-import type { PlexEditor } from '../plexDeps'
-import type { LinkInspectorRequest } from '../plexRequests'
-import type { PlexView } from '../plexTabState'
+import type { PlexEditor } from './plexDeps'
+import type { LinkInspectorRequest } from '../lib/plexRequests'
+import type { PlexView } from './plexTabState'
 import { areConnectionsEqual, isConnectionEmpty } from './connectionDraft'
 
 const isConnected = (view: PlexView, first: string, second: string): boolean =>

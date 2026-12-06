@@ -1,9 +1,9 @@
 import { computed } from 'vue'
 import { convertNoteGraph } from '../lib/picture'
 import type { createNodeIdMap } from '../lib/nodeIdMap'
-import type { PlexTabDeps } from '../plexDeps'
-import type { PlexGraph } from '../plexGraph'
-import type { PlexView } from '../plexTabState'
+import type { PlexTabDeps } from './plexDeps'
+import type { PlexGraph } from '../lib/plexGraph'
+import type { PlexView } from './plexTabState'
 import { moveFocus } from './moveFocus'
 import { usePlexWidgets } from './usePlexWidgets'
 

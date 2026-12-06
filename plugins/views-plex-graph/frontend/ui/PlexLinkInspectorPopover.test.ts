@@ -4,7 +4,7 @@ import { nextTick } from 'vue'
 import { ArrowLeft, ArrowLeftRight, ArrowRight, Minus } from '@lucide/vue'
 import type { NoteConnection } from '@numen/plugin-sdk'
 import PlexLinkInspectorPopover from './PlexLinkInspectorPopover.vue'
-import type { LinkInspectorRequest } from '../plexRequests'
+import type { LinkInspectorRequest } from '../lib/plexRequests'
 import { WORDS as words } from '../words'
 
 describe('PlexLinkInspectorPopover component', () => {

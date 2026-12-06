@@ -5,7 +5,7 @@ import { getBox, isOverlapping } from './layout/boxes'
 import { build } from '../fixtures/build'
 import type { PlexFrame } from '../frame'
 import type { PlacedNode } from '../node'
-import type { PlexGraph, PlexNodeRelation, PlexRelation } from '../../../plexGraph'
+import type { PlexGraph, PlexNodeRelation, PlexRelation } from '../../plexGraph'
 
 type Window = { width: number; height: number }
 

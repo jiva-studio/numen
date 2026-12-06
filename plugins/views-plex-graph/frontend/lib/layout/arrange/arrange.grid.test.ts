@@ -10,7 +10,7 @@ import { build, type RelationCounts } from '../fixtures/build'
 import { getFootprint, getFootprintCenterY, type NodeRoom } from './layout/placement'
 import type { PlexFrame } from '../frame'
 import type { PlacedNode } from '../node'
-import type { PlexNode } from '../../../plexGraph'
+import type { PlexNode } from '../../plexGraph'
 
 /** A note with names under its pill, and a parent with the name of its own parent over it. */
 const NAMES: NodeRoom = { top: 16, bottom: 60, width: 140 }

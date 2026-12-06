@@ -1,6 +1,6 @@
 import { createArrowTransform, createPath, createReadingPath } from './arrange'
 import { buildEdgeKey, type PlacedEdge } from './edge'
-import type { EdgeArrow } from '../../plexGraph'
+import type { EdgeArrow } from '../plexGraph'
 
 /** Rendered edge line with its SVG path, arrowheads, and titles. */
 export interface EdgeLine {

@@ -1,4 +1,4 @@
-import type { PlexGraph, PlexNode } from '../../plexGraph'
+import type { PlexGraph, PlexNode } from '../plexGraph'
 
 /**
  * Check the two invariants and return the focus. Throws: a graph that

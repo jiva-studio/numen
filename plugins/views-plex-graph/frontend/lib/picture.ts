@@ -6,8 +6,8 @@
  * has no concept of drawing.
  */
 import type { NoteConnection, NoteConnectionSide, LinkDirection } from '@numen/plugin-sdk'
-import type { NoteGraph, NoteType, RelatedNote } from '../noteGraph'
-import type { EdgeArrow, EdgeLabel, PlexEdge, PlexGraph, PlexNode, ReferenceMode } from '../plexGraph'
+import type { NoteGraph, NoteType, RelatedNote } from './noteGraph'
+import type { EdgeArrow, EdgeLabel, PlexEdge, PlexGraph, PlexNode, ReferenceMode } from './plexGraph'
 
 /**
  * plex draws a note of a plugin-declared type with that type's icon.

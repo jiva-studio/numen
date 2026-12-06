@@ -6,7 +6,7 @@ import { resolveOptions } from './options'
 import { RELATION_NAMES } from '../relation'
 import type { PlacedNode } from '../node'
 import { createRandom } from '../fixtures/random'
-import type { PlexEdge, PlexGraph, PlexNode, PlexRelation } from '../../../plexGraph'
+import type { PlexEdge, PlexGraph, PlexNode, PlexRelation } from '../../plexGraph'
 
 const ROUNDS = 120
 const RELATIONS_ALL: readonly PlexRelation[] = ['parent', 'child', 'jump', 'reference', 'sibling']

@@ -2,8 +2,8 @@
 import { computed, onScopeDispose, shallowRef, type ComputedRef, type Ref } from 'vue'
 import { measureRect } from '@numen/ui'
 import { NO_ROOM, type NodeRoom, type PlexOptions } from '../../lib/layout/arrange'
-import type { PlexNode } from '../../plexGraph'
-import type { PlexWidget } from '../../plexWidgets'
+import type { PlexNode } from '../../lib/plexGraph'
+import type { PlexWidget } from './plexWidget'
 
 export type WidgetSide = 'above' | 'below'
 

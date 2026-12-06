@@ -7,7 +7,7 @@ import type {
   NoteConnectionRole,
   VaultRelations,
 } from '@numen/plugin-sdk'
-import type { PlexDestination } from './plexGraph'
+import type { PlexDestination } from '../lib/plexGraph'
 import type { PlexLook } from './plexLook'
 import type { PlexTabState } from './plexTabState'
 import type { PlexWidgetSide } from './plexWidgets'

@@ -1,10 +1,10 @@
 import type { Component, ComputedRef, Ref } from 'vue'
 import type { MenuItem } from '@numen/ui'
 import type { NoteConnection, PathRename, PluginContext } from '@numen/plugin-sdk'
-import type { NoteGraph } from './noteGraph'
-import type { PlexDestination, PlexGraph, PlexRelation } from './plexGraph'
+import type { NoteGraph } from '../lib/noteGraph'
+import type { PlexDestination, PlexGraph, PlexRelation } from '../lib/plexGraph'
 import type { PlexLook } from './plexLook'
-import type { LinkInspectorRequest, MenuRequest, QuickLinkRequest } from './plexRequests'
+import type { LinkInspectorRequest, MenuRequest, QuickLinkRequest } from '../lib/plexRequests'
 import type { PlexWidgetsState } from './plexWidgets'
 
 export interface PlexView {

@@ -5,7 +5,7 @@ import { NO_ROOM } from './layout/placement'
 import { CLUSTER_FRAMES } from '../fixtures/clusterFrames'
 import { graphs } from '../fixtures/graphs'
 import type { PlexFrame } from '../frame'
-import type { PlexNode } from '../../../plexGraph'
+import type { PlexNode } from '../../plexGraph'
 
 const WINDOWS = {
   none: undefined,

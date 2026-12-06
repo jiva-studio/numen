@@ -3,7 +3,7 @@
  */
 import { measureRect } from '@numen/ui'
 import { ref, useTemplateRef } from 'vue'
-import type { PlexTabState } from '../plexTabState'
+import type { PlexTabState } from './plexTabState'
 
 export interface PlexCanvasOptions {
   readonly state: PlexTabState

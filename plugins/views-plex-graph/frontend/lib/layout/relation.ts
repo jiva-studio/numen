@@ -3,7 +3,7 @@
  * relation — side, lean and wording — is derived from this table.
  */
 
-import type { PlexRelation } from '../../plexGraph'
+import type { PlexRelation } from '../plexGraph'
 
 export type Lean = 'up' | 'down'
 

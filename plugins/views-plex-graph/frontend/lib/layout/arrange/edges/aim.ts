@@ -2,7 +2,7 @@ import type { PlexFrame } from '../../frame'
 import type { PlacedNode, Position } from '../../node'
 import { RELATION_NAMES } from '../../relation'
 import type { Direction, PlexOptions } from '../options'
-import type { PlexRelation } from '../../../../plexGraph'
+import type { PlexRelation } from '../../../plexGraph'
 
 function getDropDirection(dx: number, dy: number, bias: number): Direction | null {
   if (dx === 0 && dy === 0) return null

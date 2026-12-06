@@ -1,10 +1,5 @@
-import type { Component, Ref } from 'vue'
-
-/** A view a plugin places over, under or across the nodes, drawn with each node and given the path of its note. */
-export interface PlexWidget {
-  readonly key: string
-  readonly component: Component
-}
+import type { Ref } from 'vue'
+import type { PlexWidget } from '../plex'
 
 /** The place of a node a slot of widgets is drawn in: over it, under it, or across the whole of it. */
 export type PlexWidgetSide = 'above' | 'below' | 'over' | 'boardTop' | 'boardBottom'

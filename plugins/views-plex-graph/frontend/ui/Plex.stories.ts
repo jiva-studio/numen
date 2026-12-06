@@ -15,7 +15,7 @@ import { ring } from '../lib/layout/fixtures/ring'
 import type { Position } from '../lib/layout/node'
 import type { Clock } from '../plex/model/transition'
 import { getNow, type MenuTrigger } from '@numen/ui'
-import type { PlexEdge, PlexGraph, PlexNode, PlexRelation, PlexDestination } from '../plexGraph'
+import type { PlexEdge, PlexGraph, PlexNode, PlexRelation, PlexDestination } from '../lib/plexGraph'
 
 const createNowName = (): string => createName(String(getNow()), 0)
 

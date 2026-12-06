@@ -6,7 +6,7 @@ import {
   type EdgeTitle,
   type LabelType,
 } from '../../edge'
-import type { EdgeLabel } from '../../../../plexGraph'
+import type { EdgeLabel } from '../../../plexGraph'
 import { getDepth, LABEL_GAP } from './ink'
 import { MIDDLE, getLabelPositions } from './positions'
 

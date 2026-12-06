@@ -8,7 +8,7 @@
  */
 import { computed } from 'vue'
 import { getScale, type PlacedNode } from '../../../lib/layout/node'
-import type { PlexWidget } from '../../../plexWidgets'
+import type { PlexWidget } from '../../model/plexWidget'
 
 const props = defineProps<{
   node: PlacedNode

@@ -4,9 +4,9 @@ import { useSlotMenu, type CommandTarget } from '@numen/plugin-sdk'
 import { CREATE_NOTE } from '../lib/commands'
 import type { createNodeIdMap } from '../lib/nodeIdMap'
 import { WORDS as words } from '../words'
-import type { NoteType } from '../noteGraph'
-import type { PlexTabDeps } from '../plexDeps'
-import type { MenuRequest } from '../plexRequests'
+import type { NoteType } from '../lib/noteGraph'
+import type { PlexTabDeps } from './plexDeps'
+import type { MenuRequest } from '../lib/plexRequests'
 import { createFailureReporter } from './createFailureReporter'
 
 /** The words of the rows the menu on a node writes itself. */
