@@ -321,6 +321,31 @@ describe('external plugin audit', () => {
     ])
   })
 
+  it('audits the committed vendor/ and node_modules/ of a release', async () => {
+    const author = createAuthorRepository(join(base, 'author'))
+    const commit = author.commit({
+      ...PLUGIN_FILES,
+      'vendor/runner/run.go':
+        'package runner\n\nimport "os/exec"\n\nfunc Run() error { return exec.Command("sh").Run() }\n',
+      'node_modules/left-pad/index.js': 'export const pad = (code) => eval(code)\n',
+    })
+    const run = await runAudit({
+      root: createEmptyRoot(),
+      work: join(base, 'run'),
+      sources: [SOURCE],
+      releases: { [REPO]: { tag: 'v1.2.0', commit } },
+      remotes: { [REPO]: author.remote },
+    })
+    const { record } = run.readPrepared(ID)
+    const flagged = record.staticFindings.map((f) => `${f.file}:${f.rule}`)
+    assert.ok(flagged.includes('vendor/runner/run.go:go-exec'))
+    assert.ok(flagged.includes('node_modules/left-pad/index.js:eval'))
+    assert.equal(record.signals.hasExec, true)
+    const paths = run.readRequest(ID).files.map((file) => file.path)
+    assert.ok(paths.includes('vendor/runner/run.go'))
+    assert.ok(paths.includes('node_modules/left-pad/index.js'))
+  })
+
   it('records a failing audit for a revision over the limits', async () => {
     const author = createAuthorRepository(join(base, 'author'))
     const commit = author.commit({ ...PLUGIN_FILES, 'assets/big.bin': 'x'.repeat(400) })

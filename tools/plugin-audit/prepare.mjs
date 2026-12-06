@@ -22,12 +22,11 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  readdirSync,
   rmSync,
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, relative, sep } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { toJson } from '@bufbuild/protobuf'
 import { ManifestSchema } from '../../libs/shared/protocol/src/numen/v1/manifest_pb.ts'
@@ -62,7 +61,7 @@ import { FAILED_FILE } from './publish.mjs'
 import { runStatic } from './static/runStatic.mjs'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
-const IGNORED_DIRS = new Set(['.git', 'node_modules', 'dist', 'build', 'vendor', 'coverage'])
+const REGULAR_MODES = new Set(['100644', '100755'])
 const SOURCE_EXTENSIONS = /\.(?:go|[cm]?[jt]sx?|vue|json|mod)$/i
 const GO_TEST_FILE = /_test\.go$/i
 
@@ -91,47 +90,61 @@ const listChangedFilesBetween = (root, fromCommit, toCommit, relPath) => {
     .map((file) => (file.startsWith(`${relPath}/`) ? file.slice(relPath.length + 1) : file))
 }
 
-const readSourceFiles = (dir) => {
-  const out = []
-  const walk = (current) => {
-    for (const entry of readdirSync(current, { withFileTypes: true })) {
-      if (entry.isDirectory()) {
-        if (!IGNORED_DIRS.has(entry.name)) walk(join(current, entry.name))
-        continue
-      }
-      if (!entry.isFile()) continue
-      const abs = join(current, entry.name)
-      const rel = relative(dir, abs).split(sep).join('/')
-      if (GO_TEST_FILE.test(rel) || !SOURCE_EXTENSIONS.test(rel)) continue
-      out.push({ path: rel, content: readFileSync(abs, 'utf8') })
-    }
+const readSourceFiles = (dir, files) =>
+  files
+    .filter((path) => !GO_TEST_FILE.test(path) && SOURCE_EXTENSIONS.test(path))
+    .map((path) => ({ path, content: readFileSync(join(dir, path), 'utf8') }))
+
+/**
+ * The regular files git tracks under the folder `path` of the checkout `root`, by path from
+ * `path`.
+ *
+ * @param {string} root - the repository root
+ * @param {string} path - a folder of the repository, from the root
+ * @returns {string[]}
+ */
+export function listTrackedFiles(root, path) {
+  const result = runTool('git', ['-C', root, 'ls-files', '--stage', '-z', '--', path], {
+    encoding: 'utf8',
+  })
+  if (result.error) throw result.error
+  if (result.status !== 0) throw new Error(`git ls-files failed: ${result.stderr}`)
+  const prefix = `${path}/`
+  const files = new Set()
+  for (const entry of result.stdout.split('\0')) {
+    if (entry === '') continue
+    const tab = entry.indexOf('\t')
+    const [mode] = entry.slice(0, tab).split(' ')
+    const file = entry.slice(tab + 1)
+    if (REGULAR_MODES.has(mode) && file.startsWith(prefix)) files.add(file.slice(prefix.length))
   }
-  walk(dir)
-  return out
+  return [...files].sort()
 }
 
 /**
  * Reads the plugin of folder `folder` under `<root>/plugins` from the checkout: its id, version
- * and permissions from manifest.json, and its network use read the way the registry reads it.
+ * and permissions from manifest.json, the files git tracks in the folder, and its network use read
+ * the way the registry reads it.
  *
  * @param {string} root - the repository root
  * @param {string} folder - the folder name under `plugins/`
- * @returns {{ id: string, version: string, path: string, dir: string, permissions: string[], network: { isNetworked: boolean, hosts: string[] } }}
+ * @returns {{ id: string, version: string, path: string, dir: string, files: string[], permissions: string[], network: { isNetworked: boolean, hosts: string[] } }}
  */
 export function readInternalPlugin(root, folder) {
   const path = `plugins/${folder}`
   const dir = join(root, path)
   const { manifest } = readManifestFile(join(dir, MANIFEST_FILE))
-  return describePlugin(dir, path, toJson(ManifestSchema, manifest))
+  return describePlugin(dir, path, toJson(ManifestSchema, manifest), listTrackedFiles(root, path))
 }
 
-const describePlugin = (dir, path, json) => {
+const describePlugin = (dir, path, json, files) => {
   const use = readNetworkUse(dir, json)
   return {
     id: json.id,
     version: json.version,
     path,
     dir,
+    files,
     permissions: json.permissions ?? [],
     network: { isNetworked: use.isNetworked, hosts: use.hosts },
   }
@@ -162,6 +175,7 @@ export function preparePlugin({
   const latest = history.records[0]
   const staticResult = runStatic({
     dir: plugin.dir,
+    files: plugin.files,
     network: plugin.network,
     previousSignals: latest?.signals ?? null,
   })
@@ -180,7 +194,7 @@ export function preparePlugin({
     return { decision, prepared: { pluginId: plugin.id, history, record: null }, request: null }
   }
 
-  const files = readSourceFiles(plugin.dir).map((file) => ({
+  const files = readSourceFiles(plugin.dir, plugin.files).map((file) => ({
     path: file.path,
     content: stripComments(file.path, file.content),
   }))
@@ -316,7 +330,7 @@ export async function prepareExternalPlugin({
       const dir = join(work, 'source')
       writeRevisionFiles(gitDir, files, dir, limits)
       return preparePlugin({
-        plugin: describePlugin(dir, '', json),
+        plugin: describePlugin(dir, '', json, files.map((file) => file.path)),
         commit,
         changedFiles: listChangedFilesSince(gitDir, remote, history.records[0]?.commit, commit),
         history,

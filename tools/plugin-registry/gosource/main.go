@@ -17,7 +17,7 @@ func main() {
 	flag.Parse()
 
 	if *auditMode {
-		runAudit(flag.Args())
+		runAudit()
 		return
 	}
 
@@ -34,20 +34,9 @@ func main() {
 	}
 }
 
-func runAudit(args []string) {
-	var paths []string
-	if len(args) > 0 {
-		var err error
-		paths, err = listAuditGoFiles(args)
-		if err != nil {
-			fail(err)
-		}
-	} else {
-		paths = readStdinPaths()
-	}
-
+func runAudit() {
 	found := map[string]fileAudit{}
-	for _, path := range paths {
+	for _, path := range readStdinPaths() {
 		if strings.HasSuffix(path, "_test.go") {
 			continue
 		}

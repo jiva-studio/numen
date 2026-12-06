@@ -1,8 +1,8 @@
 /**
  * Orchestrates Layer 1 static analysis across a plugin directory.
  */
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
-import { join, relative, sep } from 'node:path'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { detectBehavioralShift } from './behavioral.mjs'
 import { scanGoMod, scanPackageLock } from './dependencies.mjs'
 import { scanEntropy } from './entropy.mjs'
@@ -10,24 +10,9 @@ import { scanFrontend } from './frontend.mjs'
 import { scanGoSignals } from './go-signals.mjs'
 import { scanUnicode } from './unicode.mjs'
 
-const IGNORED_DIRS = new Set(['.git', 'node_modules', 'dist', 'build', 'vendor', 'coverage'])
 const TEXT_EXTENSIONS = /\.(?:go|[cm]?[jt]sx?|vue|json|md|ya?ml|toml|css|html|sh|sql|mod)$/i
 const FRONTEND_EXTENSIONS = /\.(?:[cm]?[jt]sx?|vue)$/i
 const TEST_FILE = /_test\.go$/i
-
-const listPluginFiles = (root, current = root, out = []) => {
-  for (const entry of readdirSync(current, { withFileTypes: true })) {
-    if (entry.isDirectory()) {
-      if (!IGNORED_DIRS.has(entry.name)) listPluginFiles(root, join(current, entry.name), out)
-      continue
-    }
-    if (!entry.isFile()) continue
-    const abs = join(current, entry.name)
-    const rel = relative(root, abs).split(sep).join('/')
-    out.push({ abs, rel })
-  }
-  return out
-}
 
 const collectDependencyNames = (dir) => {
   const names = new Set()
@@ -52,32 +37,32 @@ const collectDependencyNames = (dir) => {
 }
 
 /**
- * Runs all Layer 1 static scanners on `dir`.
+ * Runs all Layer 1 static scanners on the files `files` of `dir`.
  *
  * @param {object} options
  * @param {string} options.dir - plugin directory
+ * @param {string[]} options.files - the files of the revision, by path from `dir`
  * @param {{ isNetworked?: boolean, hosts?: string[] }} [options.network] - network signals from registry/source
  * @param {{ isNetworked?: boolean, hosts?: string[], hasExec?: boolean, dependencies?: string[] } | null} [options.previousSignals]
- * @param {(dir: string) => ReturnType<typeof scanGoSignals>} [options.goScanner]
+ * @param {(dir: string, files: string[]) => ReturnType<typeof scanGoSignals>} [options.goScanner]
  * @returns {{ findings: object[], riskyFiles: string[], signals: { isNetworked: boolean, hosts: string[], hasExec: boolean, dependencies: string[] } }}
  */
 export function runStatic({
   dir,
+  files,
   network = { isNetworked: false, hosts: [] },
   previousSignals = null,
   goScanner = scanGoSignals,
 }) {
   const findings = []
   const riskyFiles = new Set()
-  const files = listPluginFiles(dir)
-  let hasGoFiles = false
+  const goFiles = files.filter((rel) => rel.endsWith('.go') && !TEST_FILE.test(rel))
 
-  for (const { abs, rel } of files) {
-    if (rel.endsWith('.go') && !rel.endsWith('_test.go')) hasGoFiles = true
+  for (const rel of files) {
     if (TEST_FILE.test(rel)) continue
     if (!TEXT_EXTENSIONS.test(rel)) continue
 
-    const text = readFileSync(abs, 'utf8')
+    const text = readFileSync(join(dir, rel), 'utf8')
     const fileFindings = [
       ...scanUnicode(rel, text),
       ...scanEntropy(rel, text),
@@ -92,8 +77,8 @@ export function runStatic({
   }
 
   let hasExec = false
-  if (hasGoFiles) {
-    const goResult = goScanner(dir)
+  if (goFiles.length > 0) {
+    const goResult = goScanner(dir, goFiles)
     hasExec = goResult.hasExec
     for (const file of goResult.riskyFiles) riskyFiles.add(file)
     findings.push(...goResult.findings)
