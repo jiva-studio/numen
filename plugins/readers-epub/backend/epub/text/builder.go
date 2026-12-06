@@ -171,17 +171,26 @@ func resolveLinkAddress(base, url string) string {
 		}
 		return "#" + fragment
 	}
-	return href.ResolveWithFragment(base, url)
+	return resolveEntryAddress(base, url)
 }
 
 func resolveImageSource(base, url string) string {
 	if parseScheme(removeSpacesAndControls(url)) == "" {
-		return href.ResolveWithFragment(base, url)
+		return resolveEntryAddress(base, url)
 	}
 	if isInlineImage(removeSpacesAndControls(url)) {
 		return removeSpacesAndControls(url)
 	}
 	return ""
+}
+
+func resolveEntryAddress(base, url string) string {
+	resolved := href.ResolveWithFragment(base, url)
+	// Resolving can make a scheme: "/javascript:x" and "javascript%3Ax" both come out as "javascript:x".
+	if parseScheme(removeSpacesAndControls(resolved)) != "" {
+		return ""
+	}
+	return resolved
 }
 
 func isReachable(key string) bool {
