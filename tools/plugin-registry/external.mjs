@@ -341,10 +341,11 @@ const readJsonFile = (bytes) => {
 export const isStoredAttestationValid = (previous, policy, source) => {
   const check = (previous?.checks ?? []).find((one) => one.id === 'attestation')
   if (check && check.status !== 'pass') return false
-  const provenance = previous?.provenance
-  if (!provenance) return true
   const { trustedSigners = [], predicateTypes, runnerEnvironments } = policy
-  if (provenance.signerUri && !trustedSigners.includes(provenance.signerUri)) return false
+  const provenance = previous?.provenance
+  if (!provenance) return trustedSigners.length === 0
+  if (!provenance.signerUri || !provenance.commit) return false
+  if (!trustedSigners.includes(provenance.signerUri)) return false
   if (
     provenance.predicateType &&
     predicateTypes &&
