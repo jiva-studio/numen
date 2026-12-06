@@ -1,6 +1,6 @@
 /**
  * Versioned system prompt and strict JSON schema parser/validator for Layer 2 LLM security audits.
- * Supports overriding the system prompt privately via `AUDIT_LLM_SYSTEM_PROMPT` and deriving a
+ * Supports overriding the system prompt privately via `NUMEN_AUDIT_LLM_SYSTEM_PROMPT` and deriving a
  * content-hashed `promptVersion` so prompt text never leaks into audit records.
  */
 import { createHash } from 'node:crypto'
@@ -25,8 +25,8 @@ export const SYSTEM_PROMPT = [
  * @returns {{ systemPrompt: string, promptVersion: string }}
  */
 export function getPromptConfig(env = process.env) {
-  const customPrompt = env.AUDIT_LLM_SYSTEM_PROMPT?.trim()
-  const explicitVersion = env.AUDIT_PROMPT_VERSION?.trim()
+  const customPrompt = env.NUMEN_AUDIT_LLM_SYSTEM_PROMPT?.trim()
+  const explicitVersion = env.NUMEN_AUDIT_PROMPT_VERSION?.trim()
   if (customPrompt) {
     const hash = createHash('sha256').update(customPrompt).digest('hex').slice(0, 8)
     return {

@@ -92,23 +92,23 @@ describe('Layer 2 LLM utilities and veto power', () => {
     assert.equal(directMerge.status, 'fail')
   })
 
-  it('derives hashed promptVersion for private AUDIT_LLM_SYSTEM_PROMPT without leaking prompt text', () => {
+  it('derives hashed promptVersion for private NUMEN_AUDIT_LLM_SYSTEM_PROMPT without leaking prompt text', () => {
     const fallback = getPromptConfig({})
     assert.equal(fallback.promptVersion, PROMPT_VERSION)
     assert.equal(fallback.systemPrompt, SYSTEM_PROMPT)
 
     const secretPrompt = 'Top secret audit rubric v2'
-    const custom = getPromptConfig({ AUDIT_LLM_SYSTEM_PROMPT: secretPrompt })
+    const custom = getPromptConfig({ NUMEN_AUDIT_LLM_SYSTEM_PROMPT: secretPrompt })
     assert.equal(custom.systemPrompt, secretPrompt)
     assert.match(custom.promptVersion, /^custom-[0-9a-f]{8}$/)
     assert.ok(!custom.promptVersion.includes('secret'))
 
-    const updated = getPromptConfig({ AUDIT_LLM_SYSTEM_PROMPT: 'Top secret audit rubric v3' })
+    const updated = getPromptConfig({ NUMEN_AUDIT_LLM_SYSTEM_PROMPT: 'Top secret audit rubric v3' })
     assert.notEqual(updated.promptVersion, custom.promptVersion)
 
     const explicit = getPromptConfig({
-      AUDIT_LLM_SYSTEM_PROMPT: secretPrompt,
-      AUDIT_PROMPT_VERSION: 'private-2026-12',
+      NUMEN_AUDIT_LLM_SYSTEM_PROMPT: secretPrompt,
+      NUMEN_AUDIT_PROMPT_VERSION: 'private-2026-12',
     })
     assert.equal(explicit.promptVersion, 'private-2026-12')
   })

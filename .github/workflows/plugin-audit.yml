@@ -55,11 +55,11 @@ jobs:
       - id: audit
         name: Run plugin security audit
         env:
-          AUDIT_LLM_URL: ${{ vars.AUDIT_LLM_URL }}
-          AUDIT_LLM_MODEL: ${{ vars.AUDIT_LLM_MODEL }}
-          AUDIT_LLM_API_KEY: ${{ secrets.AUDIT_LLM_API_KEY }}
-          AUDIT_LLM_SYSTEM_PROMPT: ${{ secrets.AUDIT_LLM_SYSTEM_PROMPT }}
-          AUDIT_PROMPT_VERSION: ${{ vars.AUDIT_PROMPT_VERSION }}
+          NUMEN_AUDIT_LLM_URL: ${{ vars.NUMEN_AUDIT_LLM_URL }}
+          NUMEN_AUDIT_LLM_MODEL: ${{ vars.NUMEN_AUDIT_LLM_MODEL }}
+          NUMEN_AUDIT_LLM_API_KEY: ${{ secrets.NUMEN_AUDIT_LLM_API_KEY }}
+          NUMEN_AUDIT_LLM_SYSTEM_PROMPT: ${{ secrets.NUMEN_AUDIT_LLM_SYSTEM_PROMPT }}
+          NUMEN_AUDIT_PROMPT_VERSION: ${{ vars.NUMEN_AUDIT_PROMPT_VERSION }}
         run: |
           set -euo pipefail
           node tools/plugin-audit/audit.mjs \

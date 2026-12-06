@@ -1,6 +1,6 @@
 /**
  * HTTP LLM provider abstraction supporting OpenAI-compatible and Anthropic Messages APIs.
- * Configured via AUDIT_LLM_URL, AUDIT_LLM_API_KEY, and AUDIT_LLM_MODEL.
+ * Configured via NUMEN_AUDIT_LLM_URL, NUMEN_AUDIT_LLM_API_KEY, and NUMEN_AUDIT_LLM_MODEL.
  * Returns null when no API key is configured so Layer 2 skips cleanly.
  */
 
@@ -10,17 +10,17 @@ const DEFAULT_MODEL = 'gpt-4o-mini'
 const isAnthropicEndpoint = (url) => url.includes('anthropic.com') || url.includes('/v1/messages')
 
 /**
- * Creates an LLM provider from environment variables, or returns null when AUDIT_LLM_API_KEY is unset.
+ * Creates an LLM provider from environment variables, or returns null when NUMEN_AUDIT_LLM_API_KEY is unset.
  *
  * @param {Record<string, string | undefined>} [env]
  * @param {typeof fetch} [fetcher]
  * @returns {{ model: string, complete: (input: { system: string, user: string }) => Promise<string> } | null}
  */
 export function createLlmProvider(env = process.env, fetcher = fetch) {
-  const apiKey = env.AUDIT_LLM_API_KEY?.trim()
+  const apiKey = env.NUMEN_AUDIT_LLM_API_KEY?.trim()
   if (!apiKey) return null
-  const url = env.AUDIT_LLM_URL?.trim() || DEFAULT_OPENAI_URL
-  const model = env.AUDIT_LLM_MODEL?.trim() || DEFAULT_MODEL
+  const url = env.NUMEN_AUDIT_LLM_URL?.trim() || DEFAULT_OPENAI_URL
+  const model = env.NUMEN_AUDIT_LLM_MODEL?.trim() || DEFAULT_MODEL
 
   const complete = async ({ system, user }) => {
     if (isAnthropicEndpoint(url)) {
