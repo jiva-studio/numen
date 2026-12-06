@@ -213,6 +213,8 @@ const describeArtifacts = async ({
   repo,
   commitSha,
   trustedSigners,
+  predicateTypes,
+  runnerEnvironments,
   repoId,
   ownerId,
   github,
@@ -238,6 +240,8 @@ const describeArtifacts = async ({
             file,
             commitSha,
             trustedSigners,
+            ...(predicateTypes ? { predicateTypes } : {}),
+            ...(runnerEnvironments ? { runnerEnvironments } : {}),
             repoId,
             ownerId,
           })
@@ -356,7 +360,14 @@ const isReleaseUnchanged = (previous, release, commitSha, trustedSigners) => {
 }
 
 export const collectExternal = async (source, context) => {
-  const { github, outDir, verifiers = DEFAULT_VERIFIERS, trustedSigners = [] } = context
+  const {
+    github,
+    outDir,
+    verifiers = DEFAULT_VERIFIERS,
+    trustedSigners = [],
+    predicateTypes,
+    runnerEnvironments,
+  } = context
   const previous = context.previousById.get(source.id)
   const canReusePrevious = previous && isSignerStillTrusted(previous, trustedSigners)
   const latest = await github.getJson(
@@ -399,6 +410,8 @@ export const collectExternal = async (source, context) => {
     repo: source.repo,
     commitSha,
     trustedSigners,
+    predicateTypes,
+    runnerEnvironments,
     repoId,
     ownerId,
     github,

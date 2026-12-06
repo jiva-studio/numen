@@ -4,6 +4,7 @@
  * description. The enabled switch is in the heading of the page.
  */
 import { computed } from 'vue'
+import { Tooltip, useTooltip } from '@numen/ui'
 import { getCategoryIcon } from './categoryIcons'
 import { getPluginCategory } from './filter'
 import { isOfficialPlugin, type ManagedPlugin } from './plugins'
@@ -18,6 +19,8 @@ const props = defineProps<{
 const icon = computed(() => getCategoryIcon(getPluginCategory(props.plugin)))
 const isOfficial = computed(() => isOfficialPlugin(props.plugin))
 const provenance = computed(() => props.plugin.provenance ?? null)
+const officialTip = useTooltip()
+const verifiedTip = useTooltip()
 </script>
 
 <template>
@@ -34,7 +37,9 @@ const provenance = computed(() => props.plugin.provenance ?? null)
       <span
         v-if="isOfficial"
         class="plugin-header__badge plugin-header__badge--official"
-        :title="words.pluginBadgeOfficialTitle"
+        :aria-describedby="officialTip.describedBy.value"
+        @mouseenter="officialTip.open"
+        @mouseleave="officialTip.close"
       >
         {{ words.pluginBadgeOfficial }}
       </span>
@@ -44,7 +49,11 @@ const provenance = computed(() => props.plugin.provenance ?? null)
         :href="provenance.commitUrl"
         target="_blank"
         rel="noopener"
-        :title="words.pluginBadgeVerifiedTitle"
+        :aria-describedby="verifiedTip.describedBy.value"
+        @mouseenter="verifiedTip.open"
+        @mouseleave="verifiedTip.close"
+        @focus="verifiedTip.open"
+        @blur="verifiedTip.close"
       >
         {{ words.pluginBadgeVerified }}
       </a>
@@ -56,6 +65,22 @@ const provenance = computed(() => props.plugin.provenance ?? null)
     <p v-if="props.plugin.description" class="plugin-header__description">
       {{ props.plugin.description }}
     </p>
+    <Teleport to="body">
+      <Tooltip
+        v-if="officialTip.at.value && isOfficial"
+        :id="officialTip.id"
+        :at="officialTip.at.value"
+      >
+        {{ words.pluginBadgeOfficialTitle }}
+      </Tooltip>
+      <Tooltip
+        v-if="verifiedTip.at.value && provenance?.commitUrl"
+        :id="verifiedTip.id"
+        :at="verifiedTip.at.value"
+      >
+        {{ words.pluginBadgeVerifiedTitle }}
+      </Tooltip>
+    </Teleport>
   </div>
 </template>
 
@@ -111,9 +136,9 @@ const provenance = computed(() => props.plugin.provenance ?? null)
   display: inline-flex;
   align-items: center;
   padding: 0.0625rem 0.4375rem;
-  border: 1px solid var(--numen-border);
-  border-radius: 999px;
-  font-size: var(--numen-text-0, 0.75rem);
+  border: var(--numen-stroke) solid var(--numen-rule);
+  border-radius: 999rem;
+  font-size: var(--numen-text-1);
   font-weight: 600;
   line-height: 1.4;
   text-decoration: none;
@@ -122,14 +147,14 @@ const provenance = computed(() => props.plugin.provenance ?? null)
 
 .plugin-header__badge--official {
   color: var(--numen-accent);
-  border-color: color-mix(in srgb, var(--numen-accent) 32%, var(--numen-border));
+  border-color: color-mix(in srgb, var(--numen-accent) 32%, var(--numen-rule));
   background: color-mix(in srgb, var(--numen-accent) 10%, transparent);
 }
 
 .plugin-header__badge--verified {
-  color: var(--numen-good-fg, #1f7a4c);
-  border-color: color-mix(in srgb, var(--numen-good-fg, #1f7a4c) 32%, var(--numen-border));
-  background: color-mix(in srgb, var(--numen-good-fg, #1f7a4c) 10%, transparent);
+  color: var(--numen-tag-4);
+  border-color: color-mix(in srgb, var(--numen-tag-4) 32%, var(--numen-rule));
+  background: color-mix(in srgb, var(--numen-tag-4) 10%, transparent);
 }
 
 a.plugin-header__badge--verified:hover {

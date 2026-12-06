@@ -4,6 +4,7 @@
  */
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
+import { DEFAULT_PREDICATE_TYPES, DEFAULT_RUNNER_ENVIRONMENTS } from './attestation.mjs'
 import { OFFICIAL_PREFIX } from './entry.mjs'
 
 /** The version of the registry document's shape. */
@@ -59,23 +60,51 @@ export const readSources = (file) => {
   }))
 }
 
+const readNonEmptyStrings = (rows, label) => {
+  if (!Array.isArray(rows) || !rows.every((one) => typeof one === 'string' && one.trim() !== '')) {
+    throw new Error(`${label} must be a list of non-empty strings`)
+  }
+  return rows
+}
+
 /**
- * The exact `buildSignerURI` values trusted to sign verified plugin and release builds. A missing
- * file or omitted list returns none.
+ * The attestation verification policy listed in `file`: `trustedSigners`, `predicateTypes` and
+ * `runnerEnvironments`. A missing file returns no trusted signers with default predicate types
+ * and runner environments.
  *
  * @param {string} file
- * @returns {string[]}
+ * @returns {{ trustedSigners: string[], predicateTypes: string[], runnerEnvironments: string[] }}
  */
-export const readTrustedSigners = (file) => {
-  if (!existsSync(file)) return []
-  const rows = JSON.parse(readFileSync(file, 'utf8'))?.trustedSigners ?? []
+export const readAttestationPolicy = (file) => {
+  const defaults = {
+    trustedSigners: [],
+    predicateTypes: [...DEFAULT_PREDICATE_TYPES],
+    runnerEnvironments: [...DEFAULT_RUNNER_ENVIRONMENTS],
+  }
+  if (!existsSync(file)) return defaults
+  const document = JSON.parse(readFileSync(file, 'utf8'))
+  const section = document?.attestation ?? {}
+  const signers = section.trustedSigners ?? document?.trustedSigners ?? []
   if (
-    !Array.isArray(rows) ||
-    !rows.every((uri) => typeof uri === 'string' && SIGNER_URI.test(uri))
+    !Array.isArray(signers) ||
+    !signers.every((uri) => typeof uri === 'string' && SIGNER_URI.test(uri))
   ) {
     throw new Error(`${file}: "trustedSigners" must be a list of GitHub workflow signer URIs`)
   }
-  return rows
+  return {
+    trustedSigners: signers,
+    predicateTypes:
+      section.predicateTypes === undefined
+        ? defaults.predicateTypes
+        : readNonEmptyStrings(section.predicateTypes, `${file}: "attestation.predicateTypes"`),
+    runnerEnvironments:
+      section.runnerEnvironments === undefined
+        ? defaults.runnerEnvironments
+        : readNonEmptyStrings(
+            section.runnerEnvironments,
+            `${file}: "attestation.runnerEnvironments"`,
+          ),
+  }
 }
 
 /**

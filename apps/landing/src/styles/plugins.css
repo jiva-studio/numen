@@ -400,9 +400,9 @@
 }
 
 .plugin-badge--verified {
-  background: color-mix(in srgb, #1f7a4c 12%, var(--card-bg));
-  border-color: color-mix(in srgb, #1f7a4c 30%, var(--border));
-  color: #1f7a4c;
+  background: color-mix(in srgb, var(--pass) 12%, var(--card-bg));
+  border-color: color-mix(in srgb, var(--pass) 30%, var(--border));
+  color: var(--pass);
 }
 
 a.plugin-badge--verified:hover {

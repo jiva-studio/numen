@@ -91,6 +91,8 @@ const SIGNATURE_FILE = /\.(sigstore\.json|intoto\.jsonl|sha256|asc|sig|txt|md)$/
 export const verifyInternalRelease = async ({
   github,
   trustedSigners = [],
+  predicateTypes,
+  runnerEnvironments,
   verifiers = DEFAULT_VERIFIERS,
 }) => {
   if (!verifiers.canVerifyAttestation()) {
@@ -124,6 +126,8 @@ export const verifyInternalRelease = async ({
       file,
       commitSha,
       trustedSigners,
+      ...(predicateTypes ? { predicateTypes } : {}),
+      ...(runnerEnvironments ? { runnerEnvironments } : {}),
     })
     return verified && typeof verified === 'object' && 'check' in verified
       ? { check: verified.check, provenance: verified.provenance ?? null }

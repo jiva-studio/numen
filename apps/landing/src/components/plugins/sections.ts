@@ -232,12 +232,6 @@ const listDependencyRows = (plugin: CatalogPlugin): PluginRow[] => {
   return [...packages, ...indirect]
 }
 
-const createLinkText = (text: string, href: string, isCode = false): RowText => ({
-  text,
-  isCode,
-  href,
-})
-
 const getCheckValueLines = (
   plugin: CatalogPlugin,
   check: { id: string; status: PluginCheckStatus; detail: string },
@@ -247,10 +241,10 @@ const getCheckValueLines = (
     const { commit, commitUrl, runUrl } = plugin.provenance
     const links: RowText[] = [
       createTranslatedText('plugin_provenance_commit', 'Source commit'),
-      createLinkText(commit.slice(0, 7), commitUrl, true),
+      { text: commit.slice(0, 7), isCode: true, href: commitUrl },
     ]
     if (runUrl) {
-      links.push(createLinkText(EN.plugin_provenance_run ?? 'Build log', runUrl))
+      links.push({ text: EN.plugin_provenance_run ?? 'Build log', isCode: false, href: runUrl })
     }
     lines.push(links)
   }

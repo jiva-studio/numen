@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import {
-  SLSA_PROVENANCE_V1,
+  DEFAULT_PREDICATE_TYPES,
   evaluateAttestationRecords,
   parseAttestationOutput,
 } from './attestation.mjs'
@@ -21,7 +21,7 @@ const RUN_URL = `https://github.com/${REPO}/actions/runs/987654321`
 const createRecord = (overrides = {}) => ({
   verificationResult: {
     statement: {
-      predicateType: overrides.predicateType ?? SLSA_PROVENANCE_V1,
+      predicateType: overrides.predicateType ?? DEFAULT_PREDICATE_TYPES[0],
       predicate: {
         runDetails: {
           metadata: {
@@ -89,13 +89,25 @@ test('rejects lookalike signer workflow paths and regex-metacharacter spoofs', (
   assert.equal(evaluateAttestationRecords([callerOwnWorkflow], POLICY).ok, false)
 })
 
-test('rejects self-hosted runners', () => {
+test('rejects self-hosted runners by default and supports extensible policy allowlists', () => {
   const result = evaluateAttestationRecords(
     [createRecord({ runnerEnvironment: 'self-hosted' })],
     POLICY,
   )
   assert.equal(result.ok, false)
   assert.match(result.error, /runner/i)
+
+  const customPredicate = 'https://slsa.dev/provenance/v1.1'
+  const customPolicy = {
+    ...POLICY,
+    predicateTypes: [customPredicate],
+    runnerEnvironments: ['github-hosted', 'numen-managed'],
+  }
+  const allowed = evaluateAttestationRecords(
+    [createRecord({ predicateType: customPredicate, runnerEnvironment: 'numen-managed' })],
+    customPolicy,
+  )
+  assert.equal(allowed.ok, true)
 })
 
 test('rejects an artifact built from a different commit than the release tag', () => {

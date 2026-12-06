@@ -43,9 +43,9 @@ import {
   assertNoCollision,
   createRegistry,
   formatRegistry,
+  readAttestationPolicy,
   readFeaturedIds,
   readSources,
-  readTrustedSigners,
 } from './registry.mjs'
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url))
@@ -115,15 +115,15 @@ export const collectRegistry = async ({
   generatedAt = new Date().toISOString(),
 }) => {
   const previousById = new Map((previous?.plugins ?? []).map((one) => [one.id, one]))
-  const trustedSigners = readTrustedSigners(sources)
+  const attestationPolicy = readAttestationPolicy(sources)
   const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN
   const github = createGitHub({ token, fetcher })
   let internalRelease = null
-  if (!isOffline && trustedSigners.length > 0) {
+  if (!isOffline && attestationPolicy.trustedSigners.length > 0) {
     try {
       internalRelease = await verifyInternalRelease({
         github,
-        trustedSigners,
+        ...attestationPolicy,
         ...(verifiers ? { verifiers } : {}),
       })
     } catch (error) {
@@ -134,7 +134,9 @@ export const collectRegistry = async ({
     root,
     outDir,
     previousById,
-    trustedSigners,
+    trustedSigners: attestationPolicy.trustedSigners,
+    predicateTypes: attestationPolicy.predicateTypes,
+    runnerEnvironments: attestationPolicy.runnerEnvironments,
     internalRelease,
     license: readRepositoryLicense(root),
     knownSizes: listKnownSizes(previous),

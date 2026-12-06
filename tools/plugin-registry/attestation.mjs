@@ -1,14 +1,15 @@
 /**
  * Build provenance verification for plugin and application release artifacts using GitHub Artifact
- * Attestations (Sigstore / SLSA v1).
+ * Attestations (Sigstore / SLSA).
  */
 import { findTool, runTool } from '../shared/tools.mjs'
 import { createCheck } from './checks.mjs'
 
-/** The SLSA provenance predicate type required for verified builds. */
-export const SLSA_PROVENANCE_V1 = 'https://slsa.dev/provenance/v1'
+/** Default provenance predicate types accepted when a policy does not override them. */
+export const DEFAULT_PREDICATE_TYPES = Object.freeze(['https://slsa.dev/provenance/v1'])
 
-const GITHUB_HOSTED = 'github-hosted'
+/** Default runner environments accepted when a policy does not override them. */
+export const DEFAULT_RUNNER_ENVIRONMENTS = Object.freeze(['github-hosted'])
 
 /**
  * Parses the JSON output of `gh attestation verify --format json`. Returns an empty array when the
@@ -42,14 +43,16 @@ const getRunUrl = (statement) => {
 
 /**
  * Evaluates verified attestation records against an exact-match policy. Every field is compared
- * with strict equality against the trusted signer allowlist, immutable commit SHA, runner
- * environment and repository identifiers.
+ * with strict equality against the configured signer, predicate type, runner environment,
+ * immutable commit SHA and repository identifier allowlists.
  *
  * @param {unknown[]} records - parsed records from `gh attestation verify --format json`
  * @param {object} policy
  * @param {string} policy.repo - expected `owner/name`
  * @param {string} policy.commitSha - expected immutable git commit SHA
  * @param {readonly string[]} policy.trustedSigners - exact allowed `buildSignerURI` values
+ * @param {readonly string[]} [policy.predicateTypes] - allowed in-toto predicate types
+ * @param {readonly string[]} [policy.runnerEnvironments] - allowed runner environments
  * @param {string | null} [policy.repoId] - expected immutable GitHub repository ID
  * @param {string | null} [policy.ownerId] - expected immutable GitHub owner ID
  * @returns {{ ok: true, provenance: object } | { ok: false, error: string }}
@@ -65,9 +68,20 @@ export const evaluateAttestationRecords = (records, policy) => {
     return { ok: false, error: 'No trusted signers configured.' }
   }
 
+  const predicateTypes = policy.predicateTypes ?? DEFAULT_PREDICATE_TYPES
+  const runnerEnvironments = policy.runnerEnvironments ?? DEFAULT_RUNNER_ENVIRONMENTS
+  if (!Array.isArray(predicateTypes) || predicateTypes.length === 0) {
+    return { ok: false, error: 'No allowed predicate types configured.' }
+  }
+  if (!Array.isArray(runnerEnvironments) || runnerEnvironments.length === 0) {
+    return { ok: false, error: 'No allowed runner environments configured.' }
+  }
+
   const allowedSigners = new Set(policy.trustedSigners)
+  const allowedPredicates = new Set(predicateTypes)
+  const allowedRunners = new Set(runnerEnvironments)
   const expectedRepoUri = `https://github.com/${policy.repo}`
-  let lastError = 'No matching SLSA provenance attestation found.'
+  let lastError = 'No matching provenance attestation found.'
 
   for (const record of records) {
     const statement = readStatement(record)
@@ -76,11 +90,11 @@ export const evaluateAttestationRecords = (records, policy) => {
       lastError = 'Attestation record is missing statement or certificate.'
       continue
     }
-    if (statement.predicateType !== SLSA_PROVENANCE_V1) {
+    if (!allowedPredicates.has(statement.predicateType)) {
       lastError = `Unexpected predicate type: ${String(statement.predicateType)}.`
       continue
     }
-    if (cert.runnerEnvironment !== GITHUB_HOSTED) {
+    if (!allowedRunners.has(cert.runnerEnvironment)) {
       lastError = `Untrusted runner environment: ${String(cert.runnerEnvironment)}.`
       continue
     }
@@ -132,6 +146,8 @@ export const evaluateAttestationRecords = (records, policy) => {
  * @param {string} options.file
  * @param {string | null} options.commitSha
  * @param {readonly string[]} options.trustedSigners
+ * @param {readonly string[]} [options.predicateTypes]
+ * @param {readonly string[]} [options.runnerEnvironments]
  * @param {string | null} [options.repoId]
  * @param {string | null} [options.ownerId]
  * @returns {Promise<{ check: { id: string, status: string, detail: string }, provenance: object | null }>}
@@ -141,6 +157,8 @@ export const verifyFileAttestation = async ({
   file,
   commitSha,
   trustedSigners,
+  predicateTypes = DEFAULT_PREDICATE_TYPES,
+  runnerEnvironments = DEFAULT_RUNNER_ENVIRONMENTS,
   repoId = null,
   ownerId = null,
 }) => {
@@ -163,22 +181,15 @@ export const verifyFileAttestation = async ({
     }
   }
 
-  const result = runTool(
-    'gh',
-    [
-      'attestation',
-      'verify',
-      file,
-      '--repo',
-      repo,
-      '--deny-self-hosted-runners',
-      '--predicate-type',
-      SLSA_PROVENANCE_V1,
-      '--format',
-      'json',
-    ],
-    { encoding: 'utf8' },
-  )
+  const args = ['attestation', 'verify', file, '--repo', repo, '--format', 'json']
+  if (!runnerEnvironments.includes('self-hosted')) {
+    args.push('--deny-self-hosted-runners')
+  }
+  if (predicateTypes.length === 1) {
+    args.push('--predicate-type', predicateTypes[0])
+  }
+
+  const result = runTool('gh', args, { encoding: 'utf8' })
   if (result.status !== 0) {
     return {
       check: createCheck('attestation', 'fail', (result.stderr || 'Not verified.').trim()),
@@ -190,6 +201,8 @@ export const verifyFileAttestation = async ({
     repo,
     commitSha,
     trustedSigners,
+    predicateTypes,
+    runnerEnvironments,
     repoId,
     ownerId,
   })

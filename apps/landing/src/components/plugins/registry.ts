@@ -107,7 +107,7 @@ type PluginVulnerability = {
   version: string
 }
 
-export type PluginProvenance = {
+type PluginProvenance = {
   commit: string
   commitUrl: string
   runUrl: string | null
