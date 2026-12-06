@@ -1,11 +1,8 @@
 /**
- * Reads and updates per-plugin audit history (`plugins/catalog/<plugin-id>/audit.json`)
- * and builds the registry-level audit summary (`plugins/registry/audits.json`).
+ * Reads and updates the audit history of a plugin, `plugins/catalog/<plugin-id>/audit.json`.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-
-const MAX_SUMMARY_RECORDS = 20
 
 /**
  * Reads an existing per-plugin audit history file, or returns an empty history structure.
@@ -54,39 +51,6 @@ export function countFindings(findings = []) {
 }
 
 /**
- * Builds the compact summary entry for `plugins/registry/audits.json` from a plugin's history.
- *
- * @param {{ pluginId: string, records: object[] }} history
- * @returns {object | null}
- */
-export function buildAuditSummary(history) {
-  const latest = history.records?.[0]
-  if (!latest) return null
-  return {
-    version: latest.version,
-    commit: latest.commit,
-    auditedAt: latest.auditedAt,
-    status: latest.status,
-    mode: latest.mode,
-    promptVersion: latest.promptVersion,
-    model: latest.model ?? null,
-    summary: latest.summary,
-    findingCounts: countFindings(latest.findings),
-    records: history.records.slice(0, MAX_SUMMARY_RECORDS).map((record) => ({
-      version: record.version,
-      commit: record.commit,
-      auditedAt: record.auditedAt,
-      status: record.status,
-      mode: record.mode,
-      promptVersion: record.promptVersion,
-      model: record.model ?? null,
-      summary: record.summary,
-      findings: record.findings ?? [],
-    })),
-  }
-}
-
-/**
  * Writes a plugin's audit history JSON to `<outDir>/catalog/<pluginId>/audit.json`.
  *
  * @param {string} outDir
@@ -100,22 +64,3 @@ export function writePluginHistory(outDir, history) {
   return file
 }
 
-/**
- * Writes the combined audit summary index to `<outDir>/registry/audits.json`.
- *
- * @param {string} outDir
- * @param {Record<string, object>} summariesById
- * @param {string} [generatedAt]
- * @returns {string} written file path
- */
-export function writeAuditsIndex(outDir, summariesById, generatedAt = new Date().toISOString()) {
-  const sorted = Object.fromEntries(
-    Object.keys(summariesById)
-      .sort((a, b) => a.localeCompare(b))
-      .map((id) => [id, summariesById[id]]),
-  )
-  const file = join(outDir, 'registry', 'audits.json')
-  mkdirSync(dirname(file), { recursive: true })
-  writeFileSync(file, `${JSON.stringify({ generatedAt, plugins: sorted }, null, 2)}\n`)
-  return file
-}

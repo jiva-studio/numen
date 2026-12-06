@@ -68,7 +68,7 @@ const createRunner = (reply) => () => ({
   stderr: '',
 })
 
-const runAudit = async ({ root, catalogDir = null, existingAudits, runner }) => {
+const runAudit = async ({ root, catalogDir = null, runner }) => {
   const workDir = join(root, 'work')
   const reviewsDir = join(root, 'reviews')
   const outDir = join(root, 'out')
@@ -90,7 +90,6 @@ const runAudit = async ({ root, catalogDir = null, existingAudits, runner }) => 
     preparedDir: join(workDir, 'prepared'),
     reviewsDir,
     outDir,
-    existingAudits,
   })
   return { workDir, outDir, prepared, reviewed, published }
 }
@@ -133,8 +132,6 @@ describe('plugin audit run', () => {
       assert.deepEqual(record.signals.hosts, ['api.numen.md'])
       assert.equal(record.coverage.filesTotal, 2)
       assert.equal(record.maxTurns, 30)
-      const index = readJson(join(run.outDir, 'registry', 'audits.json'))
-      assert.equal(index.plugins['org.example.demo'].version, '2.0.0')
     } finally {
       rmSync(root, { recursive: true, force: true })
     }
@@ -177,25 +174,7 @@ describe('plugin audit run', () => {
     }
   })
 
-  it('takes no history from the summary index', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'plugin-audit-run-'))
-    try {
-      writeRepository(root)
-      const run = await runAudit({
-        root,
-        catalogDir: join(root, 'published'),
-        existingAudits: { plugins: { 'org.example.demo': { records: [createRecord(0)] } } },
-        runner: createRunner({ status: 'pass', summary: 'Fine.', findings: [] }),
-      })
-      const history = readJson(join(run.outDir, 'catalog', 'org.example.demo', 'audit.json'))
-      assert.equal(history.records.length, 1)
-      assert.equal(history.records[0].mode, 'full')
-    } finally {
-      rmSync(root, { recursive: true, force: true })
-    }
-  })
-
-  it('writes the index and leaves no record for a plugin whose review failed', async () => {
+  it('leaves no record for a plugin whose review failed', async () => {
     const root = mkdtempSync(join(tmpdir(), 'plugin-audit-run-'))
     try {
       writeRepository(root)
@@ -207,7 +186,6 @@ describe('plugin audit run', () => {
       assert.deepEqual(run.published.updatedPlugins, [])
       assert.deepEqual(run.published.failedPlugins, ['broken', 'org.example.demo'])
       assert.equal(existsSync(join(run.outDir, 'catalog', 'org.example.demo', 'audit.json')), false)
-      assert.equal(existsSync(join(run.outDir, 'registry', 'audits.json')), true)
     } finally {
       rmSync(root, { recursive: true, force: true })
     }

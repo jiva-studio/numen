@@ -27,6 +27,14 @@ import { readQualityFile } from '../shared/plugin-quality.mjs'
 import { assertNoCollision, getContentHash, readSources } from './registry.mjs'
 import { countTests } from './tests.mjs'
 
+const writeAudits = (dir, recordsById) => {
+  for (const [id, records] of Object.entries(recordsById)) {
+    mkdirSync(join(dir, 'catalog', id), { recursive: true })
+    writeFileSync(join(dir, 'catalog', id, 'audit.json'), JSON.stringify({ pluginId: id, records }))
+  }
+  return dir
+}
+
 const manifest = (version, extra = {}) => ({
   id: 'org.example.notes',
   name: 'Example Notes',
@@ -986,7 +994,7 @@ test('an external plugin gets the audit of the version its release lists and its
       previous: null,
       quality: null,
       sources: join(root, 'tools', 'plugin-registry', 'registry.json'),
-      audits: { [SOURCE.id]: { version: records[0].version, status: records[0].status, records } },
+      audits: writeAudits(join(root, 'audits'), { [SOURCE.id]: records }),
       isOffline: false,
       fetcher: createFetcher(createRelease(), []),
       verifiers: VERIFIERS,
