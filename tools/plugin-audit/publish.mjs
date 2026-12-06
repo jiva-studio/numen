@@ -63,12 +63,7 @@ export function publishAudits({ preparedDir, reviewsDir, outDir }) {
     )
     const merged = mergeAuditResults(
       { findings: record.staticFindings },
-      {
-        ...parsed,
-        model: review.model,
-        promptVersion: review.promptVersion,
-        coverage: review.coverage,
-      },
+      { ...parsed, model: review.model, promptVersion: review.promptVersion },
     )
     const updatedHistory = prependAuditRecord(history, {
       version: record.version,
@@ -78,6 +73,7 @@ export function publishAudits({ preparedDir, reviewsDir, outDir }) {
       mode: record.mode,
       promptVersion: merged.promptVersion,
       model: merged.model,
+      modelName: review.modelName ?? null,
       summary: merged.summary,
       findings: merged.findings,
       signals: record.signals,

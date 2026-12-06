@@ -105,22 +105,24 @@ const createReadEvent = (cwd) => ({
   },
 })
 
-const createRunner = () => (_command, _args, { cwd }) => ({
-  status: 0,
-  stdout: [
-    { type: 'system', subtype: 'init', tools: ['Read', 'Grep', 'Glob'], mcp_servers: [] },
-    createReadEvent(cwd),
-    {
-      type: 'result',
-      subtype: 'success',
-      result: JSON.stringify({ status: 'pass', summary: 'Fine.', findings: [] }),
-      permission_denials: [],
-    },
-  ]
-    .map((event) => JSON.stringify(event))
-    .join('\n'),
-  stderr: '',
-})
+const createRunner =
+  () =>
+  (_command, _args, { cwd }) => ({
+    status: 0,
+    stdout: [
+      { type: 'system', subtype: 'init', tools: ['Read', 'Grep', 'Glob'], mcp_servers: [] },
+      createReadEvent(cwd),
+      {
+        type: 'result',
+        subtype: 'success',
+        result: JSON.stringify({ status: 'pass', summary: 'Fine.', findings: [] }),
+        permission_denials: [],
+      },
+    ]
+      .map((event) => JSON.stringify(event))
+      .join('\n'),
+    stderr: '',
+  })
 
 const runAudit = async ({
   root,
@@ -233,9 +235,14 @@ describe('external plugin audit', () => {
 
   it('reviews only the files changed since the audited release and skips a release already audited', async () => {
     const author = createAuthorRepository(join(base, 'author'))
-    const first = author.commit(PLUGIN_FILES)
-    const second = author.commit({
+    // The unchanged view keeps the change under the share of the plugin that asks for a full audit.
+    const files = {
       ...PLUGIN_FILES,
+      'frontend/view.ts': `export const rows = [\n${'  "row",\n'.repeat(400)}]\n`,
+    }
+    const first = author.commit(files)
+    const second = author.commit({
+      ...files,
       'manifest.json': JSON.stringify({ ...MANIFEST, version: '1.3.0' }),
       'backend/count.go':
         'package backend\n\nfunc Count(text string) int { return len(text) + 1 }\n',
@@ -306,7 +313,7 @@ describe('external plugin audit', () => {
     assert.deepEqual(record.signals.dependencies, [])
   })
 
-  it('writes no symbolic link, submodule or LFS pointer target of a hostile repository', async () => {
+  it('fails a release that holds a symbolic link or a submodule', async () => {
     const author = createAuthorRepository(join(base, 'author'))
     const commit = author.commit(
       { ...PLUGIN_FILES, '.gitattributes': '* filter=lfs diff=lfs merge=lfs\n' },
@@ -328,16 +335,9 @@ describe('external plugin audit', () => {
       remotes: { [REPO]: author.remote },
     })
     assert.deepEqual(run.prepared.failedPlugins, [])
-    const paths = run
-      .readRequest(ID)
-      .files.map((file) => file.path)
-      .sort()
-    assert.deepEqual(paths, [
-      'backend/count.go',
-      'frontend/api.ts',
-      'manifest.json',
-      'package.json',
-    ])
+    const [record] = run.readHistory(ID).records
+    assert.equal(record.status, 'fail')
+    assert.match(record.summary, /frontend\/passwd\.ts, which is not a regular file/)
   })
 
   it('audits the committed vendor/ and node_modules/ of a release', async () => {

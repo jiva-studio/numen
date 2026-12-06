@@ -139,13 +139,9 @@ export const checkVulnerabilities = ({ vulnerabilities, reason }) => {
   return createCheck('vulnerabilities', 'fail', `${ids.length} known: ${listNames(ids)}.`)
 }
 
-/**
- * The automated security audit result; revoked plugins always fail, and a partial audit, whose
- * agent read only part of the code, warns.
- */
+/** The automated security audit result; revoked plugins always fail. */
 export const checkAudit = (audit, isRevoked = false) => {
   if (isRevoked) return createCheck('audit', 'fail', 'This plugin version has been revoked.')
   if (!audit) return createCheck('audit', 'skipped', 'Not audited yet.')
-  const status = audit.status === 'partial' ? 'warn' : audit.status
-  return createCheck('audit', status, audit.summary || 'Audited.')
+  return createCheck('audit', audit.status, audit.summary || 'Audited.')
 }

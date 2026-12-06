@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { countFindings, prependAuditRecord } from './history.mjs'
 import { PROMPT_VERSION } from './llm/prompt.mjs'
-import { MAX_CONSECUTIVE_DIFFS, decideAuditMode } from './policy.mjs'
+import { decideAuditMode } from './policy.mjs'
 
 describe('Audit scheduling policy and history', () => {
   it('skips when commit and promptVersion match the latest record', () => {
@@ -48,7 +48,7 @@ describe('Audit scheduling policy and history', () => {
     assert.equal(decide({ ...passing, permissions: undefined }), 'full')
   })
 
-  it('runs a full audit when the files changed since the latest record are unknown', () => {
+  it('runs a full audit when the files changed since the full audit are unknown', () => {
     const decision = decideAuditMode({
       commit: 'c2',
       promptVersion: PROMPT_VERSION,
@@ -67,7 +67,7 @@ describe('Audit scheduling policy and history', () => {
     })
     assert.deepEqual(decision, {
       mode: 'full',
-      reason: 'files changed since the previous audit are unknown',
+      reason: 'files changed since the full audit are unknown',
     })
   })
 
@@ -94,23 +94,103 @@ describe('Audit scheduling policy and history', () => {
     assert.equal(decide({ hasExec: false, dependencies: ['npm:a', 'npm:b'] }), 'full')
   })
 
-  it('forces full audit after MAX_CONSECUTIVE_DIFFS consecutive diff audits (diff-smuggling defense)', () => {
-    const records = Array.from({ length: MAX_CONSECUTIVE_DIFFS }, (_, index) => ({
-      commit: `c${index}`,
+  it('compares a diff audit with the last full audit, not the last audit', () => {
+    const full = {
+      commit: 'c1',
       promptVersion: PROMPT_VERSION,
-      mode: 'diff',
+      mode: 'full',
       status: 'pass',
       permissions: [],
-      signals: { isNetworked: false, hosts: [] },
-    }))
-    const decision = decideAuditMode({
-      commit: 'c-next',
+      signals: { isNetworked: false, hosts: [], hasExec: false, dependencies: [] },
+    }
+    const diff = {
+      ...full,
+      commit: 'c2',
+      mode: 'diff',
+      signals: { ...full.signals, hasExec: true },
+    }
+    const decide = (input) =>
+      decideAuditMode({
+        commit: 'c3',
+        promptVersion: PROMPT_VERSION,
+        records: [diff, full],
+        changedFiles: ['src/ui.ts'],
+        signals: { hasExec: true, dependencies: [] },
+        ...input,
+      })
+    assert.equal(decide({}).mode, 'full')
+    assert.match(decide({}).reason, /process execution/)
+    assert.equal(decide({ signals: { hasExec: false, dependencies: [] } }).mode, 'diff')
+  })
+
+  it('runs a full audit again after a full audit that did not read all the code', () => {
+    const full = {
+      commit: 'c1',
       promptVersion: PROMPT_VERSION,
-      records,
-      changedFiles: ['src/ui.ts'],
-    })
-    assert.equal(decision.mode, 'full')
-    assert.match(decision.reason, /consecutive diff/)
+      mode: 'full',
+      status: 'pass',
+      permissions: [],
+      signals: { isNetworked: false, hosts: [], hasExec: false, dependencies: [] },
+    }
+    const decide = (coverage) =>
+      decideAuditMode({
+        commit: 'c2',
+        promptVersion: PROMPT_VERSION,
+        records: [{ ...full, coverage }],
+        changedFiles: ['src/ui.ts'],
+      }).mode
+    assert.equal(decide({ filesRead: 3, filesTotal: 4, charsRead: 900, charsTotal: 1000 }), 'full')
+    assert.equal(decide({ filesRead: 4, filesTotal: 4, charsRead: 1000, charsTotal: 1000 }), 'diff')
+  })
+
+  it('runs a full audit when a build file or a binary file changed', () => {
+    const full = {
+      commit: 'c1',
+      promptVersion: PROMPT_VERSION,
+      mode: 'full',
+      status: 'pass',
+      permissions: [],
+      signals: { isNetworked: false, hosts: [], hasExec: false, dependencies: [] },
+    }
+    const decide = (changedFiles) =>
+      decideAuditMode({
+        commit: 'c2',
+        promptVersion: PROMPT_VERSION,
+        records: [full],
+        changedFiles,
+        binaryFiles: ['assets/icon.webp'],
+      }).mode
+    assert.equal(decide(['frontend/src/view.ts']), 'diff')
+    for (const file of [
+      'go.sum',
+      'package-lock.json',
+      'vite.config.ts',
+      'scripts/build.sh',
+      'assets/icon.webp',
+    ]) {
+      assert.equal(decide([file]), 'full', file)
+    }
+  })
+
+  it('runs a full audit once the changes since the full audit pass 30% of the plugin', () => {
+    const full = {
+      commit: 'c1',
+      promptVersion: PROMPT_VERSION,
+      mode: 'full',
+      status: 'pass',
+      permissions: [],
+      signals: { isNetworked: false, hosts: [], hasExec: false, dependencies: [] },
+    }
+    const decide = (changedShare) =>
+      decideAuditMode({
+        commit: 'c2',
+        promptVersion: PROMPT_VERSION,
+        records: [full],
+        changedFiles: ['src/ui.ts'],
+        changedShare,
+      }).mode
+    assert.equal(decide(0.3), 'diff')
+    assert.equal(decide(0.31), 'full')
   })
 
   it('escalates to full audit on permission, dependency manifest, or network changes', () => {

@@ -14,7 +14,7 @@ export interface CatalogEntry {
   readonly feature: string
   readonly tabKinds: readonly string[]
   readonly isAvailable: boolean
-  readonly auditStatus?: 'pass' | 'partial' | 'warn' | 'fail' | null
+  readonly auditStatus?: 'pass' | 'warn' | 'fail' | null
   readonly provenance?: {
     readonly commit: string
     readonly commitUrl: string

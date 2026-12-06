@@ -1107,7 +1107,6 @@ img.plugin-avatar {
   color: var(--pass);
 }
 
-.plugin-changelog__audit[data-status='partial'],
 .plugin-changelog__audit[data-status='warn'] {
   color: var(--gold);
 }
@@ -1139,7 +1138,6 @@ img.plugin-avatar {
   color: var(--pass);
 }
 
-.plugin-audit__summary[data-status='partial'] strong,
 .plugin-audit__summary[data-status='warn'] strong {
   color: var(--gold);
 }
@@ -1220,7 +1218,6 @@ img.plugin-avatar {
   color: var(--pass);
 }
 
-.plugin-audit__records li[data-status='partial'] strong,
 .plugin-audit__records li[data-status='warn'] strong {
   color: var(--gold);
 }

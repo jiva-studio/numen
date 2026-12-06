@@ -76,17 +76,19 @@ const createReadEvent = (cwd) => ({
   },
 })
 
-const createRunner = (reply) => (_command, _args, { cwd }) => ({
-  status: 0,
-  stdout: [
-    { type: 'system', subtype: 'init', tools: ['Read', 'Grep', 'Glob'], mcp_servers: [] },
-    createReadEvent(cwd),
-    { type: 'result', subtype: 'success', result: JSON.stringify(reply), permission_denials: [] },
-  ]
-    .map((event) => JSON.stringify(event))
-    .join('\n'),
-  stderr: '',
-})
+const createRunner =
+  (reply) =>
+  (_command, _args, { cwd }) => ({
+    status: 0,
+    stdout: [
+      { type: 'system', subtype: 'init', tools: ['Read', 'Grep', 'Glob'], mcp_servers: [] },
+      createReadEvent(cwd),
+      { type: 'result', subtype: 'success', result: JSON.stringify(reply), permission_denials: [] },
+    ]
+      .map((event) => JSON.stringify(event))
+      .join('\n'),
+    stderr: '',
+  })
 
 const runAudit = async ({ root, catalogDir = null, runner }) => {
   const workDir = join(root, 'work')

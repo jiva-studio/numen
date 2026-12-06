@@ -80,6 +80,7 @@ const findVersionAudit = (records, version) => {
     mode: record.mode,
     promptVersion: record.promptVersion,
     model: record.model ?? null,
+    modelName: record.modelName ?? null,
     summary: record.summary,
     coverage: record.coverage ?? null,
     findingCounts: countFindings(record.findings),

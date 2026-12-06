@@ -62,6 +62,7 @@ export async function reviewRequests({ requestsDir, outDir, provider, promptConf
             pluginId: request.pluginId,
             ...parsed,
             model: provider.model,
+            modelName: provider.modelName,
             promptVersion: promptConfig.promptVersion,
             coverage: review.coverage,
             maxTurns: review.maxTurns,

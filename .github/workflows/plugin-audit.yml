@@ -83,6 +83,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           NUMEN_AUDIT_LLM_MODEL: ${{ vars.NUMEN_AUDIT_LLM_MODEL }}
+          NUMEN_AUDIT_LLM_MODEL_NAME: ${{ vars.NUMEN_AUDIT_LLM_MODEL_NAME }}
           NUMEN_AUDIT_PROMPT_VERSION: ${{ vars.NUMEN_AUDIT_PROMPT_VERSION }}
           PLUGIN: ${{ inputs.plugin }}
         run: |
@@ -159,6 +160,7 @@ jobs:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           NUMEN_AUDIT_LLM_SYSTEM_PROMPT: ${{ secrets.NUMEN_AUDIT_LLM_SYSTEM_PROMPT }}
           NUMEN_AUDIT_LLM_MODEL: ${{ vars.NUMEN_AUDIT_LLM_MODEL }}
+          NUMEN_AUDIT_LLM_MODEL_NAME: ${{ vars.NUMEN_AUDIT_LLM_MODEL_NAME }}
           NUMEN_AUDIT_LLM_MAX_TURNS: ${{ vars.NUMEN_AUDIT_LLM_MAX_TURNS }}
           NUMEN_AUDIT_PROMPT_VERSION: ${{ vars.NUMEN_AUDIT_PROMPT_VERSION }}
         run: |
@@ -196,7 +198,7 @@ jobs:
       # storage.mjs reads the plugin manifests, which import the protocol package.
       - uses: ./.github/actions/install-lock-packages
         with:
-          packages: "@bufbuild/protobuf"
+          packages: '@bufbuild/protobuf'
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

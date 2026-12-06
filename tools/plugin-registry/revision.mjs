@@ -140,7 +140,10 @@ export const listRevisionFiles = (gitDir, commit) => {
     if (!match) throw new Error(`git ls-tree printed an unknown entry: ${line}`)
     const [, mode, type, object, size, path] = match
     if (isUnsafePath(path)) throw new RevisionError(`the revision names the unsafe path ${path}`)
-    if (type !== 'blob' || !REGULAR_MODES.has(mode)) continue
+    if (type === 'tree') continue
+    if (type !== 'blob' || !REGULAR_MODES.has(mode)) {
+      throw new RevisionError(`the revision holds ${path}, which is not a regular file`)
+    }
     files.push({ path, object, size: Number(size) })
   }
   return files

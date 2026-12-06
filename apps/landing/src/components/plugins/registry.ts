@@ -128,10 +128,11 @@ type PluginAuditRecord = {
   version: string
   commit: string
   auditedAt: string
-  status: 'pass' | 'partial' | 'warn' | 'fail'
+  status: 'pass' | 'warn' | 'fail'
   mode: 'full' | 'diff'
   promptVersion: string
   model: string | null
+  modelName?: string | null
   summary: string
   findings: PluginAuditFinding[]
 }
@@ -140,10 +141,11 @@ type PluginAuditSummary = {
   version: string
   commit: string
   auditedAt: string
-  status: 'pass' | 'partial' | 'warn' | 'fail'
+  status: 'pass' | 'warn' | 'fail'
   mode: 'full' | 'diff'
   promptVersion?: string
   model?: string | null
+  modelName?: string | null
   summary: string
   coverage?: { charsRead: number; charsTotal: number } | null
   findingCounts?: { critical: number; warning: number; info: number }

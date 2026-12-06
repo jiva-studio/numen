@@ -52,13 +52,41 @@ const listScriptComments = (source, scriptKind) => {
 const stripScriptComments = (source, scriptKind) =>
   blankRanges(source, listScriptComments(source, scriptKind))
 
-const stripCStyleComments = (source, { hasLineComments = true } = {}) => {
+/**
+ * Go comments the compiler reads: directives such as `//go:embed`, `//go:linkname` and
+ * `//export`, and the cgo preamble, the comment just above `import "C"`, which is C code.
+ */
+const GO_DIRECTIVE = /^\/\/(?:go:[a-z]+|export |extern |line )[^\n]*/
+const CGO_PREAMBLE = /(?:(?:[ \t]*\/\/[^\n]*\n)+|\/\*[\s\S]*?\*\/[ \t]*\n)[ \t]*import[ \t]+"C"/g
+
+const listCgoPreambles = (source) =>
+  [...source.matchAll(CGO_PREAMBLE)].map((match) => ({
+    start: match.index,
+    end: match.index + match[0].lastIndexOf('import'),
+  }))
+
+const stripCStyleComments = (source, { hasLineComments = true, isGo = false } = {}) => {
+  const kept = isGo ? listCgoPreambles(source) : []
   let out = ''
   let i = 0
   const len = source.length
   while (i < len) {
+    const preamble = kept.find((range) => range.start === i)
+    if (preamble) {
+      out += source.slice(preamble.start, preamble.end)
+      i = preamble.end
+      continue
+    }
     const ch = source[i]
     const next = source[i + 1]
+    if (isGo && ch === '/' && next === '/') {
+      const directive = GO_DIRECTIVE.exec(source.slice(i, source.indexOf('\n', i) + 1 || len))
+      if (directive) {
+        out += directive[0]
+        i += directive[0].length
+        continue
+      }
+    }
 
     if (ch === '"' || ch === "'" || ch === '`') {
       const quote = ch
@@ -139,7 +167,7 @@ const stripVueComments = (source) => {
 export function stripComments(file, text) {
   if (/\.vue$/i.test(file)) return stripVueComments(text)
   if (/\.[cm]?[jt]sx?$/i.test(file)) return stripScriptComments(text, getScriptKind(file))
-  if (/\.go$/i.test(file)) return stripCStyleComments(text)
+  if (/\.go$/i.test(file)) return stripCStyleComments(text, { isGo: true })
   if (/\.css$/i.test(file)) return stripCStyleComments(text, { hasLineComments: false })
   return text
 }

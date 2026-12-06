@@ -54,7 +54,6 @@ export const EN: Record<string, string> = {
   plugin_license_unknown: 'license unknown',
   plugin_status_pass: 'Passed',
   plugin_status_warn: 'Warning',
-  plugin_status_partial: 'Partial',
   plugin_status_fail: 'Failed',
   plugin_status_info: 'Info',
   plugin_status_skipped: 'Not run',

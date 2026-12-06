@@ -52,7 +52,7 @@ const VALID_SEVERITIES = new Set(['critical', 'warning', 'info'])
 /**
  * Formats the prompt payload for a read-only agent auditing an isolated plugin directory.
  *
- * @param {{ pluginId: string, version: string, mode: string, staticFindings: object[], riskyFiles: string[], changedFiles?: string[], filePaths: string[] }} input
+ * @param {{ pluginId: string, version: string, mode: string, staticFindings: object[], riskyFiles: string[], changedFiles?: string[], filePaths: string[], binaryFiles?: string[] }} input
  * @returns {string}
  */
 export function buildAgentPrompt({
@@ -63,6 +63,7 @@ export function buildAgentPrompt({
   riskyFiles,
   changedFiles = [],
   filePaths,
+  binaryFiles = [],
 }) {
   const lines = [
     `Plugin: ${pluginId}@${version}`,
@@ -72,12 +73,13 @@ export function buildAgentPrompt({
   ]
   if (mode === 'diff' && changedFiles.length > 0) {
     lines.push(
-      `Changed files since last audit (${changedFiles.length}): ${changedFiles.join(', ')}`,
+      `Changed files since the last full audit (${changedFiles.length}): ${changedFiles.join(', ')}`,
     )
   }
   lines.push(
     `Available files in workspace (${filePaths.length}):`,
     ...filePaths.map((file) => `- ${file}`),
+    `Binary files, not in the workspace (${binaryFiles.length}): ${binaryFiles.join(', ') || 'none'}`,
     mode === 'diff'
       ? 'Read every changed file, then follow its call chains with Read, Grep, and Glob.'
       : 'Read every file above, priority files first, then follow cross-file call chains.',

@@ -14,7 +14,7 @@ export interface PluginProvenance {
 }
 
 /** The result of the security audit of a plugin version. */
-export type PluginAuditStatus = 'pass' | 'partial' | 'warn' | 'fail'
+export type PluginAuditStatus = 'pass' | 'warn' | 'fail'
 
 /** A plugin version the public registry revokes; the version `*` revokes every version. */
 export interface PluginRevocation {
