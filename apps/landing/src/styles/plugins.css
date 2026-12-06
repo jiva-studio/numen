@@ -929,12 +929,14 @@ img.plugin-avatar {
 }
 
 .plugin-prose code,
-.plugin-rows code {
+.plugin-rows code,
+.plugin-audit code {
   font-family: var(--font-mono);
   font-size: 0.8125rem;
 }
 
-.plugin-prose code {
+.plugin-prose code,
+.plugin-audit code {
   padding: 0.0625rem 0.25rem;
   border: 1px solid var(--border);
   border-radius: 0.25rem;
