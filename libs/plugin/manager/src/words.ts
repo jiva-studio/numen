@@ -8,16 +8,19 @@ const countFiles = (files: number): string => (files === 1 ? '1 file' : `${files
 const PERMISSION_MEANINGS: Readonly<Record<PermissionName, string>> = {
   [PERMISSION.vaultRead]: 'Read your notes, files and tabs.',
   [PERMISSION.vaultWrite]: 'Change your notes and files, and act for you.',
-  [PERMISSION.vaultManage]: 'Add, rename, remove and open vaults, and add a vault only it writes to.',
+  [PERMISSION.vaultManage]:
+    'Add, rename, remove and open vaults, and add a vault only it writes to.',
   [PERMISSION.linkOpen]: 'Open links in your browser.',
   [PERMISSION.indexRead]: 'Read the titles and the search index of your notes.',
   [PERMISSION.searchPolicy]: 'Read and change how strict semantic search is.',
   [PERMISSION.windowFocus]: 'Bring a note or a file into view, and list the open tabs.',
   [PERMISSION.pluginsRead]: 'List the running plugins and their health.',
   [PERMISSION.logsRead]: 'Read the application log.',
-  [PERMISSION.dependencyFetch]: 'Download files from addresses it names into the shared folder of downloaded models.',
+  [PERMISSION.dependencyFetch]:
+    'Download files from addresses it names into the shared folder of downloaded models.',
   [PERMISSION.identity]: 'Use the identity of this device to sign in to Numen services.',
-  [PERMISSION.identityLink]: 'Carry the link of a new device, the removal of a device and the restore of an identity between this device and the sync server.',
+  [PERMISSION.identityLink]:
+    'Carry the link of a new device, the removal of a device and the restore of an identity between this device and the sync server.',
 }
 
 const CONNECTION_PERMISSION = 'connections:use:'

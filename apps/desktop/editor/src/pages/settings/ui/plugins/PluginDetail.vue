@@ -61,7 +61,9 @@ const { details: processDetails } = useProcessDetails(
   () => props.manager.processes,
 )
 const hasProcessDetails = computed(() => !!props.plugin.compute && processDetails.value.length > 0)
-const slotsKey = computed(() => props.plugin.settings.find((one) => one.type === SETTING_TYPE.slots)?.key)
+const slotsKey = computed(
+  () => props.plugin.settings.find((one) => one.type === SETTING_TYPE.slots)?.key,
+)
 const slotsLayout = computed<JsonValue | undefined>((held) =>
   keepEqual(held, slotsKey.value === undefined ? undefined : fields.getValue(slotsKey.value)),
 )

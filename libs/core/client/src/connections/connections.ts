@@ -271,10 +271,7 @@ const readErrorCode = (code: ProtoErrorCode): ConnectionErrorCode | undefined =>
   }
 }
 
-const readFailure = (
-  code: ProtoErrorCode,
-  detail: string,
-): ConnectionFailure | undefined => {
+const readFailure = (code: ProtoErrorCode, detail: string): ConnectionFailure | undefined => {
   const error = readErrorCode(code)
   return error === undefined ? undefined : { error, message: detail }
 }
