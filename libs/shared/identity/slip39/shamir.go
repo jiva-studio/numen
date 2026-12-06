@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"slices"
+
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 type rawShare struct {
@@ -97,7 +99,7 @@ func splitSecret(random io.Reader, threshold, count int, secret []byte) ([]rawSh
 	digest := slices.Concat(createDigest(randomPart, secret), randomPart)
 	base := append(slices.Clone(shares), rawShare{x: digestIndex, data: digest}, rawShare{x: secretIndex, data: secret})
 	for i := threshold - 2; i < count; i++ {
-		shares = append(shares, rawShare{x: byte(i), data: interpolate(base, byte(i))})
+		shares = append(shares, rawShare{x: checkedint.ClampByte(i), data: interpolate(base, checkedint.ClampByte(i))})
 	}
 	return shares, nil
 }

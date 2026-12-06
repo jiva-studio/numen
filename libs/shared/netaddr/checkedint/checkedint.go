@@ -3,7 +3,11 @@
 // function returns the value that has the same bits.
 package checkedint
 
-import "math"
+import (
+	"math"
+
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
+)
 
 // ClampInt32 returns n, or the nearest int32 when n does not fit.
 func ClampInt32(n int) int32 {
@@ -73,4 +77,23 @@ func ConvertToUint64Bits(n int64) uint64 {
 		return uint64(n)
 	}
 	return ^ClampInt64ToUint64(-(n + 1))
+}
+
+// ClampUint16 returns n, or the nearest uint16 when n does not fit.
+func ClampUint16(n int) uint16 {
+	if n < 0 {
+		return 0
+	}
+	if n > math.MaxUint16 {
+		return math.MaxUint16
+	}
+	return uint16(n)
+}
+
+// ClampUint64ToUint32 returns n, or the largest uint32 when n does not fit.
+func ClampUint64ToUint32(n uint64) uint32 {
+	if n > math.MaxUint32 {
+		return math.MaxUint32
+	}
+	return uint32(n)
 }

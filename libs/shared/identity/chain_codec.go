@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"math"
 	"time"
+
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 const entryVersion = 0x01
@@ -56,7 +58,7 @@ func (l entryLog) getBody(i int) []byte {
 	out := []byte{entryVersion, byte(entry.Kind)}
 	out = binary.AppendUvarint(out, entry.Seq)
 	out = append(out, entry.Prev[:]...)
-	out = binary.BigEndian.AppendUint64(out, uint64(entry.Time.Unix()))
+	out = binary.BigEndian.AppendUint64(out, checkedint.ReinterpretUint64(entry.Time.Unix()))
 	out = append(out, entry.Signer...)
 	switch {
 	case entry.Genesis != nil:
@@ -87,7 +89,7 @@ func decodeEntry(b []byte) (Entry, error) {
 	entry.Kind = EntryKind(r.byte())
 	entry.Seq = r.uvarint()
 	copy(entry.Prev[:], r.take(32))
-	entry.Time = time.Unix(int64(binary.BigEndian.Uint64(r.takeOrZeros(8))), 0).UTC()
+	entry.Time = time.Unix(checkedint.ReinterpretInt64(binary.BigEndian.Uint64(r.takeOrZeros(8))), 0).UTC()
 	entry.Signer = ed25519.PublicKey(r.take(ed25519.PublicKeySize))
 	switch entry.Kind {
 	case KindGenesis:
@@ -177,7 +179,7 @@ func (r *reader) sized() []byte {
 		r.fail()
 		return nil
 	}
-	return r.take(int(size))
+	return r.take(checkedint.ClampUint64ToInt(size))
 }
 
 func appendRevoke(out []byte, kind EntryKind, revoke *Revoke) []byte {
@@ -211,7 +213,7 @@ func readRevoke(r *reader, kind EntryKind) *Revoke {
 	if epoch > math.MaxUint32 {
 		r.fail()
 	}
-	revoke.Epoch = uint32(epoch)
+	revoke.Epoch = checkedint.ClampUint64ToUint32(epoch)
 	copy(revoke.AccountBox[:], r.take(32))
 	revoke.WrappedForRecovery.sealed = r.sized()
 	revoke.PreviousKeys = r.sized()
