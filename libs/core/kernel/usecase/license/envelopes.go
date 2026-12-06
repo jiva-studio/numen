@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/keyentry"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/license"
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/pluginport"
@@ -30,7 +31,7 @@ func (e Envelopes) read(ctx context.Context, licenseID string) (license.Envelope
 	if e.store == nil {
 		return license.Envelope{}, false, nil
 	}
-	raw, err := e.store.GetKey(ctx, license.GetEntryName(licenseID))
+	raw, err := e.store.GetKey(ctx, keyentry.GetLicenseName(licenseID))
 	if errors.Is(err, plugindomain.ErrNoKey) {
 		return license.Envelope{}, false, nil
 	}
@@ -54,7 +55,7 @@ func (e Envelopes) write(ctx context.Context, licenseID string, env license.Enve
 	if err != nil {
 		return fmt.Errorf("%w: encode %s: %w", license.ErrKeyStore, licenseID, err)
 	}
-	if err := e.store.SetKey(ctx, license.GetEntryName(licenseID), encoded); err != nil {
+	if err := e.store.SetKey(ctx, keyentry.GetLicenseName(licenseID), encoded); err != nil {
 		return fmt.Errorf("%w: write %s: %w", license.ErrKeyStore, licenseID, err)
 	}
 	return nil
@@ -64,7 +65,7 @@ func (e Envelopes) delete(ctx context.Context, licenseID string) error {
 	if e.store == nil {
 		return nil
 	}
-	err := e.store.DeleteKey(ctx, license.GetEntryName(licenseID))
+	err := e.store.DeleteKey(ctx, keyentry.GetLicenseName(licenseID))
 	if err != nil && !errors.Is(err, plugindomain.ErrNoKey) {
 		return fmt.Errorf("%w: delete %s: %w", license.ErrKeyStore, licenseID, err)
 	}

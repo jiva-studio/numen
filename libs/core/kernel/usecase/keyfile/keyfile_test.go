@@ -147,3 +147,24 @@ func TestGetStateReturnsTheFileState(t *testing.T) {
 		t.Fatalf("state %+v, err %v", got, err)
 	}
 }
+
+func TestGetStateWarnsOfAFileInUseThatKeepsItsKeysUnprotected(t *testing.T) {
+	for name, test := range map[string]struct {
+		state domainkeyfile.State
+		want  string
+	}{
+		"no mode chosen":   {domainkeyfile.State{IsInUse: true, Mode: domainkeyfile.Unset}, domainkeyfile.WarningUnset},
+		"plaintext":        {domainkeyfile.State{IsInUse: true, Mode: domainkeyfile.Plaintext}, domainkeyfile.WarningPlaintext},
+		"passphrase":       {domainkeyfile.State{IsInUse: true, Mode: domainkeyfile.Passphrase}, ""},
+		"file not in use":  {domainkeyfile.State{Mode: domainkeyfile.Plaintext}, ""},
+		"keychain reached": {domainkeyfile.State{}, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, err := keyfile.NewGetState(&recordingFile{state: test.state}).Execute(t.Context())
+
+			if err != nil || got.Warning != test.want {
+				t.Fatalf("warning %q, err %v, want %q", got.Warning, err, test.want)
+			}
+		})
+	}
+}

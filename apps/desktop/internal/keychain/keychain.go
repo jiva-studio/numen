@@ -12,6 +12,7 @@ import (
 
 	"github.com/zalando/go-keyring"
 
+	domainkeyfile "github.com/jiva-studio/numen/libs/core/kernel/domain/keyfile"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 )
@@ -46,7 +47,7 @@ type Store struct {
 	mu           sync.Mutex
 	isKeychainUp bool
 	probe        *probeCall
-	fileMode     FileMode
+	fileMode     domainkeyfile.Mode
 	source       PassphraseSource
 	passphrase   string
 	hasWarned    bool

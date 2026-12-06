@@ -13,6 +13,7 @@ import (
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/keyentry"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/port/connectionport"
@@ -237,7 +238,7 @@ func (s secretStore) set(ctx context.Context, id, key, fingerprint, value string
 	if s.keys == nil {
 		return newKeyStoreError("store "+key, plugindomain.ErrNoKeyStore)
 	}
-	if err := s.keys.SetKey(ctx, GetEntryName(id, key), encodeSecret(fingerprint, value)); err != nil {
+	if err := s.keys.SetKey(ctx, keyentry.GetConnectionName(id, key), keyentry.EncodeSecret(fingerprint, value)); err != nil {
 		return newKeyStoreError("store "+key, err)
 	}
 	return nil
@@ -247,7 +248,7 @@ func (s secretStore) remove(ctx context.Context, id, key string) error {
 	if s.keys == nil {
 		return nil
 	}
-	if err := s.keys.DeleteKey(ctx, GetEntryName(id, key)); err != nil && !errors.Is(err, plugindomain.ErrNoKey) {
+	if err := s.keys.DeleteKey(ctx, keyentry.GetConnectionName(id, key)); err != nil && !errors.Is(err, plugindomain.ErrNoKey) {
 		return newKeyStoreError("delete "+key, err)
 	}
 	return nil
@@ -257,7 +258,7 @@ func (s secretStore) read(ctx context.Context, id, key string) (entry string, is
 	if s.keys == nil {
 		return "", false, nil
 	}
-	entry, err = s.keys.GetKey(ctx, GetEntryName(id, key))
+	entry, err = s.keys.GetKey(ctx, keyentry.GetConnectionName(id, key))
 	if errors.Is(err, plugindomain.ErrNoKey) {
 		return "", false, nil
 	}
@@ -272,7 +273,7 @@ func (s secretStore) isSet(ctx context.Context, id, key, fingerprint string) (bo
 	if err != nil || !isFound {
 		return false, err
 	}
-	return hasFingerprint(entry, fingerprint), nil
+	return keyentry.HasFingerprint(entry, fingerprint), nil
 }
 
 // snapshot is the content of key store entries at one moment, kept to put them back.
@@ -304,7 +305,7 @@ func (s secretStore) restore(ctx context.Context, id string, backup snapshot) er
 			failures = append(failures, s.remove(ctx, id, key))
 			continue
 		}
-		if err := s.keys.SetKey(ctx, GetEntryName(id, key), *entry); err != nil {
+		if err := s.keys.SetKey(ctx, keyentry.GetConnectionName(id, key), *entry); err != nil {
 			failures = append(failures, newKeyStoreError("restore "+key, err))
 		}
 	}
@@ -350,7 +351,7 @@ func (o operation) buildEntry(ctx context.Context, one connection.Connection) (E
 	}
 	entry.IsTypeAvailable = found.IsAvailable
 	entry.IsComplete = true
-	fingerprint := getFingerprint(one.TypeID, getAddress(found.Declaration, one.Fields))
+	fingerprint := keyentry.GetFingerprint(one.TypeID, getAddress(found.Declaration, one.Fields))
 	for _, field := range found.Declaration.Fields {
 		isSet, err := o.addField(ctx, &entry, one, field, fingerprint)
 		if err != nil {

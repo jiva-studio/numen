@@ -45,7 +45,6 @@ const (
 	// rechecks it with the provider.
 	FreshnessTTL = time.Hour
 
-	keyStorePrefix   = "license/"
 	hintVisibleRunes = 4
 )
 
@@ -141,11 +140,6 @@ type Evaluation struct {
 	IsClockTampered bool
 	UpdatedEnvelope Envelope
 	EnvelopeChanged bool
-}
-
-// GetEntryName prefixes a license ID with "license/" for the key store.
-func GetEntryName(licenseID string) string {
-	return keyStorePrefix + licenseID
 }
 
 // NormalizeKey trims surrounding whitespace and invisible format characters from a license key.

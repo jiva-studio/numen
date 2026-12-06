@@ -34,7 +34,7 @@ func TestKeyFileAsksForAChoiceWhereThereIsNoKeychain(t *testing.T) {
 
 	state, err := file.GetState(t.Context())
 
-	if err != nil || !state.IsInUse || state.Mode != domainkeyfile.Unset || state.Warning == "" {
+	if err != nil || !state.IsInUse || state.Mode != domainkeyfile.Unset {
 		t.Fatalf("state %+v, err %v", state, err)
 	}
 }
@@ -137,7 +137,7 @@ func TestKeyFileKeepsKeysAsTextAfterAPlaintextChoice(t *testing.T) {
 	if stateErr != nil {
 		t.Fatal(stateErr)
 	}
-	if isEncryptedFile(raw) || state.Mode != domainkeyfile.Plaintext || state.Warning == "" {
+	if isEncryptedFile(raw) || state.Mode != domainkeyfile.Plaintext {
 		t.Fatalf("encrypted %v, state %+v", isEncryptedFile(raw), state)
 	}
 }
