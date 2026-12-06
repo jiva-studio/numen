@@ -162,7 +162,7 @@ describe('Layer 2 LLM utilities and veto power', () => {
     assert.equal(explicit.promptVersion, 'private-2026-12')
   })
 
-  it('runs the read-only Claude Code agent in an isolated workspace and measures what it read', async () => {
+  it('runs the read-only Claude Code agent in an isolated workspace', async () => {
     let capturedCmd = ''
     let capturedArgs = []
     let capturedCwd = ''
@@ -256,12 +256,6 @@ describe('Layer 2 LLM utilities and veto power', () => {
     assert.equal(capturedInput, 'Audit md.numen.tools-sync')
     assert.equal(parseLlmResponse(review.result).status, 'pass')
     assert.equal(review.maxTurns, 20)
-    assert.deepEqual(review.coverage, {
-      filesRead: 1,
-      filesTotal: 1,
-      charsRead: 2002,
-      charsTotal: largeSource.length + 1,
-    })
   })
 
   it('refuses an agent that was offered a tool besides Read, Grep and Glob', async () => {
@@ -315,15 +309,12 @@ describe('Layer 2 LLM utilities and veto power', () => {
     await assert.rejects(provider.reviewFiles({ system: 's', user: 'u', files: [] }), /OAuth token/)
   })
 
-  it('computes the turn limit from the files of the run', () => {
-    assert.equal(computeMaxTurns({ mode: 'full', filesTotal: 1, changedFiles: 0 }), 30)
-    assert.equal(computeMaxTurns({ mode: 'full', filesTotal: 101, changedFiles: 0 }), 121)
-    assert.equal(computeMaxTurns({ mode: 'full', filesTotal: 2000, changedFiles: 0 }), 300)
-    assert.equal(computeMaxTurns({ mode: 'diff', filesTotal: 500, changedFiles: 1 }), 20)
-    assert.equal(computeMaxTurns({ mode: 'diff', filesTotal: 500, changedFiles: 10 }), 45)
-    assert.equal(computeMaxTurns({ mode: 'diff', filesTotal: 500, changedFiles: 40 }), 80)
-    assert.equal(computeMaxTurns({ mode: 'full', filesTotal: 101, changedFiles: 0, cap: 50 }), 50)
-    assert.equal(computeMaxTurns({ mode: 'diff', filesTotal: 9, changedFiles: 1, cap: 50 }), 20)
+  it('gives a full audit a fixed turn limit and a diff audit one that grows with the changes', () => {
+    assert.equal(computeMaxTurns({ mode: 'full', changedFiles: 0 }), 40)
+    assert.equal(computeMaxTurns({ mode: 'diff', changedFiles: 1 }), 20)
+    assert.equal(computeMaxTurns({ mode: 'diff', changedFiles: 10 }), 45)
+    assert.equal(computeMaxTurns({ mode: 'diff', changedFiles: 40 }), 80)
+    assert.equal(computeMaxTurns({ mode: 'full', changedFiles: 0, cap: 30 }), 30)
   })
 
   it('lets the agent pass a plugin whose static findings are only warnings', () => {

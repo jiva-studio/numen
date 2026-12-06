@@ -4,20 +4,42 @@ import { countFindings, prependAuditRecord } from './history.mjs'
 import { PROMPT_VERSION } from './llm/prompt.mjs'
 import { decideAuditMode } from './policy.mjs'
 
+const READ_ALL = { filesRead: 1, filesTotal: 1, charsRead: 10, charsTotal: 10 }
+
 describe('Audit scheduling policy and history', () => {
   it('skips when commit and promptVersion match the latest record', () => {
     const decision = decideAuditMode({
       commit: 'abc123',
       promptVersion: PROMPT_VERSION,
-      records: [{ commit: 'abc123', promptVersion: PROMPT_VERSION, mode: 'full' }],
+      coverage: READ_ALL,
+      records: [
+        { commit: 'abc123', promptVersion: PROMPT_VERSION, mode: 'full', coverage: READ_ALL },
+      ],
     })
     assert.equal(decision.mode, 'skip')
+  })
+
+  it('audits a commit again when its audit did not read all the code', () => {
+    const decision = decideAuditMode({
+      commit: 'abc123',
+      promptVersion: PROMPT_VERSION,
+      records: [
+        {
+          commit: 'abc123',
+          promptVersion: PROMPT_VERSION,
+          mode: 'full',
+          coverage: { filesRead: 3, filesTotal: 805, charsRead: 9000, charsTotal: 3000000 },
+        },
+      ],
+    })
+    assert.equal(decision.mode, 'full')
   })
 
   it('audits a commit again when the latest record came from another model or none', () => {
     const decision = decideAuditMode({
       commit: 'abc123',
       promptVersion: PROMPT_VERSION,
+      coverage: READ_ALL,
       model: 'claude-sonnet-5-5',
       records: [{ commit: 'abc123', promptVersion: PROMPT_VERSION, model: null, mode: 'full' }],
     })
@@ -28,6 +50,7 @@ describe('Audit scheduling policy and history', () => {
     const passing = {
       commit: 'c1',
       promptVersion: PROMPT_VERSION,
+      coverage: READ_ALL,
       model: null,
       mode: 'full',
       status: 'pass',
@@ -38,6 +61,7 @@ describe('Audit scheduling policy and history', () => {
       decideAuditMode({
         commit: 'c2',
         promptVersion: PROMPT_VERSION,
+        coverage: READ_ALL,
         records: [latest],
         changedFiles: ['src/view.ts'],
       }).mode
@@ -52,10 +76,12 @@ describe('Audit scheduling policy and history', () => {
     const decision = decideAuditMode({
       commit: 'c2',
       promptVersion: PROMPT_VERSION,
+      coverage: READ_ALL,
       records: [
         {
           commit: 'c1',
           promptVersion: PROMPT_VERSION,
+          coverage: READ_ALL,
           model: null,
           mode: 'full',
           status: 'pass',
@@ -75,6 +101,7 @@ describe('Audit scheduling policy and history', () => {
     const latest = {
       commit: 'c1',
       promptVersion: PROMPT_VERSION,
+      coverage: READ_ALL,
       model: null,
       mode: 'full',
       status: 'pass',
@@ -85,6 +112,7 @@ describe('Audit scheduling policy and history', () => {
       decideAuditMode({
         commit: 'c2',
         promptVersion: PROMPT_VERSION,
+        coverage: READ_ALL,
         records: [latest],
         changedFiles: ['src/view.ts'],
         signals,
@@ -98,6 +126,7 @@ describe('Audit scheduling policy and history', () => {
     const full = {
       commit: 'c1',
       promptVersion: PROMPT_VERSION,
+      coverage: READ_ALL,
       mode: 'full',
       status: 'pass',
       permissions: [],
@@ -113,6 +142,7 @@ describe('Audit scheduling policy and history', () => {
       decideAuditMode({
         commit: 'c3',
         promptVersion: PROMPT_VERSION,
+        coverage: READ_ALL,
         records: [diff, full],
         changedFiles: ['src/ui.ts'],
         signals: { hasExec: true, dependencies: [] },
@@ -127,6 +157,7 @@ describe('Audit scheduling policy and history', () => {
     const full = {
       commit: 'c1',
       promptVersion: PROMPT_VERSION,
+      coverage: READ_ALL,
       mode: 'full',
       status: 'pass',
       permissions: [],
@@ -136,6 +167,7 @@ describe('Audit scheduling policy and history', () => {
       decideAuditMode({
         commit: 'c2',
         promptVersion: PROMPT_VERSION,
+        coverage: READ_ALL,
         records: [{ ...full, coverage }],
         changedFiles: ['src/ui.ts'],
       }).mode
@@ -147,6 +179,7 @@ describe('Audit scheduling policy and history', () => {
     const full = {
       commit: 'c1',
       promptVersion: PROMPT_VERSION,
+      coverage: READ_ALL,
       mode: 'full',
       status: 'pass',
       permissions: [],
@@ -156,6 +189,7 @@ describe('Audit scheduling policy and history', () => {
       decideAuditMode({
         commit: 'c2',
         promptVersion: PROMPT_VERSION,
+        coverage: READ_ALL,
         records: [full],
         changedFiles,
         binaryFiles: ['assets/icon.webp'],
@@ -176,6 +210,7 @@ describe('Audit scheduling policy and history', () => {
     const full = {
       commit: 'c1',
       promptVersion: PROMPT_VERSION,
+      coverage: READ_ALL,
       mode: 'full',
       status: 'pass',
       permissions: [],
@@ -185,6 +220,7 @@ describe('Audit scheduling policy and history', () => {
       decideAuditMode({
         commit: 'c2',
         promptVersion: PROMPT_VERSION,
+        coverage: READ_ALL,
         records: [full],
         changedFiles: ['src/ui.ts'],
         changedShare,
@@ -197,6 +233,7 @@ describe('Audit scheduling policy and history', () => {
     const baseRecord = {
       commit: 'c1',
       promptVersion: PROMPT_VERSION,
+      coverage: READ_ALL,
       mode: 'full',
       status: 'pass',
       permissions: [],
@@ -206,6 +243,7 @@ describe('Audit scheduling policy and history', () => {
     const permEsc = decideAuditMode({
       commit: 'c2',
       promptVersion: PROMPT_VERSION,
+      coverage: READ_ALL,
       records: [baseRecord],
       permissions: ['network'],
     })
@@ -214,6 +252,7 @@ describe('Audit scheduling policy and history', () => {
     const depEsc = decideAuditMode({
       commit: 'c2',
       promptVersion: PROMPT_VERSION,
+      coverage: READ_ALL,
       records: [baseRecord],
       changedFiles: ['backend/go.mod'],
     })
@@ -222,6 +261,7 @@ describe('Audit scheduling policy and history', () => {
     const netEsc = decideAuditMode({
       commit: 'c2',
       promptVersion: PROMPT_VERSION,
+      coverage: READ_ALL,
       records: [baseRecord],
       changedFiles: ['src/api.ts'],
       network: { isNetworked: true, hosts: ['api.example.com'] },
@@ -231,6 +271,7 @@ describe('Audit scheduling policy and history', () => {
     const normalDiff = decideAuditMode({
       commit: 'c2',
       promptVersion: PROMPT_VERSION,
+      coverage: READ_ALL,
       records: [baseRecord],
       changedFiles: ['src/view.vue'],
       permissions: [],
@@ -248,6 +289,7 @@ describe('Audit scheduling policy and history', () => {
       status: 'warn',
       mode: 'full',
       promptVersion: PROMPT_VERSION,
+      coverage: READ_ALL,
       model: null,
       summary: 'One warning.',
       findings: [

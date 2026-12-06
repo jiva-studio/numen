@@ -3,16 +3,7 @@
  * source served by a local git repository over file://. Nothing goes to the network.
  */
 import assert from 'node:assert/strict'
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -95,34 +86,21 @@ const createReleaseGitHub = (releases) =>
     },
   })
 
-// The agent of these runs reads every file of its working folder, as the prompt asks.
-const createReadEvent = (cwd) => ({
-  type: 'assistant',
-  message: {
-    content: readdirSync(cwd, { recursive: true })
-      .filter((path) => statSync(join(cwd, path)).isFile())
-      .map((path) => ({ type: 'tool_use', name: 'Read', input: { file_path: join(cwd, path) } })),
-  },
+const createRunner = () => () => ({
+  status: 0,
+  stdout: [
+    { type: 'system', subtype: 'init', tools: ['Read', 'Grep', 'Glob'], mcp_servers: [] },
+    {
+      type: 'result',
+      subtype: 'success',
+      result: JSON.stringify({ status: 'pass', summary: 'Fine.', findings: [] }),
+      permission_denials: [],
+    },
+  ]
+    .map((event) => JSON.stringify(event))
+    .join('\n'),
+  stderr: '',
 })
-
-const createRunner =
-  () =>
-  (_command, _args, { cwd }) => ({
-    status: 0,
-    stdout: [
-      { type: 'system', subtype: 'init', tools: ['Read', 'Grep', 'Glob'], mcp_servers: [] },
-      createReadEvent(cwd),
-      {
-        type: 'result',
-        subtype: 'success',
-        result: JSON.stringify({ status: 'pass', summary: 'Fine.', findings: [] }),
-        permission_denials: [],
-      },
-    ]
-      .map((event) => JSON.stringify(event))
-      .join('\n'),
-    stderr: '',
-  })
 
 const runAudit = async ({
   root,
@@ -266,6 +244,7 @@ describe('external plugin audit', () => {
         dependencies: ['npm:left-pad'],
       },
       permissions: ['vault:read'],
+      coverage: { filesRead: 6, filesTotal: 6, charsRead: 100, charsTotal: 100 },
     }
     writeFileSync(
       join(catalogDir, ID, 'audit.json'),

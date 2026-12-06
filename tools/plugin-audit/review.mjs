@@ -12,10 +12,103 @@
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { PART_CHARS, countPartChars, renderPart, splitIntoParts } from './llm/parts.mjs'
 import { getPromptConfig, parseLlmResponse } from './llm/prompt.mjs'
 import { createLlmProvider } from './llm/provider.mjs'
 
 const readOption = (args, name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null)
+
+/** Agent runs at once, over the parts of every plugin. */
+const PARALLEL_RUNS = 6
+const STATUS_RANK = { pass: 0, warn: 1, fail: 2 }
+
+/** Runs the functions given to it at most `limit` at a time. */
+const createLimiter = (limit) => {
+  let running = 0
+  const waiting = []
+  const release = () => {
+    running -= 1
+    waiting.shift()?.()
+  }
+  return async (task) => {
+    if (running >= limit) await new Promise((resolve) => waiting.push(resolve))
+    running += 1
+    try {
+      return await task()
+    } finally {
+      release()
+    }
+  }
+}
+
+const SUMMARY_REQUEST = [
+  'The plugin below was audited in parts; each part gave the verdict listed.',
+  'Write one summary of the plugin as a whole from these verdicts. Keep the worst status.',
+  'Respond ONLY with the required JSON object, with the findings list empty.',
+].join(' ')
+
+/**
+ * Reviews the code of `request` part by part, each part whole in the message, and joins the
+ * verdicts: the worst status, every finding once, and one summary written from the parts.
+ */
+const reviewInParts = async ({ request, provider, systemPrompt, budget, limit }) => {
+  const changed = new Set(request.changedFiles ?? [])
+  const audited =
+    request.mode === 'diff' ? request.files.filter((file) => changed.has(file.path)) : request.files
+  const parts = splitIntoParts(audited, budget)
+  const run = (user) =>
+    limit(() =>
+      provider.reviewFiles({
+        system: systemPrompt,
+        user,
+        files: request.files,
+        mode: request.mode,
+        changedFiles: request.changedFiles,
+      }),
+    )
+  const reviews = await Promise.all(
+    parts.map(async (part, index) => {
+      const review = await run(`${request.user}\n\n${renderPart(part, index + 1, parts.length)}`)
+      return { ...parseLlmResponse(review.result), maxTurns: review.maxTurns }
+    }),
+  )
+  const status = reviews
+    .map((review) => review.status)
+    .reduce((worst, one) => (STATUS_RANK[one] > STATUS_RANK[worst] ? one : worst), 'pass')
+  const seen = new Set()
+  const findings = reviews
+    .flatMap((review) => review.findings)
+    .filter((finding) => {
+      const key = `${finding.file}:${finding.line}:${finding.message}`
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+  let summary = reviews[0]?.summary ?? 'No code to audit.'
+  if (reviews.length > 1) {
+    const verdicts = reviews.map(
+      (review, index) => `Part ${index + 1}: ${review.status}. ${review.summary}`,
+    )
+    const answer = await run(
+      [request.user, '', SUMMARY_REQUEST, `Worst status: ${status}`, ...verdicts].join('\n'),
+    )
+    summary = parseLlmResponse(answer.result).summary
+  }
+  const charsTotal = audited.reduce((sum, file) => sum + file.content.length + 1, 0)
+  return {
+    status,
+    summary,
+    findings,
+    parts: parts.length,
+    maxTurns: Math.max(0, ...reviews.map((review) => review.maxTurns)),
+    coverage: {
+      filesRead: new Set(parts.flat().map((piece) => piece.path)).size,
+      filesTotal: audited.length,
+      charsRead: Math.min(countPartChars(parts), charsTotal),
+      charsTotal,
+    },
+  }
+}
 
 /**
  * Reviews every request file in `requestsDir` and writes `<outDir>/<plugin-id>.json` for each
@@ -28,14 +121,21 @@ const readOption = (args, name) => (args.includes(name) ? args[args.indexOf(name
  * @param {{ systemPrompt: string, promptVersion: string }} options.promptConfig
  * @returns {Promise<{ reviewedPlugins: string[], failedPlugins: string[] }>}
  */
-export async function reviewRequests({ requestsDir, outDir, provider, promptConfig }) {
+export async function reviewRequests({
+  requestsDir,
+  outDir,
+  provider,
+  promptConfig,
+  budget = PART_CHARS,
+}) {
   const reviewedPlugins = []
   const failedPlugins = []
   mkdirSync(outDir, { recursive: true })
   const names = readdirSync(requestsDir)
     .filter((name) => name.endsWith('.json'))
     .sort()
-  for (const name of names) {
+  const limit = createLimiter(PARALLEL_RUNS)
+  const reviewOne = async (name) => {
     const request = JSON.parse(readFileSync(join(requestsDir, name), 'utf8'))
     try {
       if (!provider) throw new Error('CLAUDE_CODE_OAUTH_TOKEN is not set')
@@ -47,14 +147,14 @@ export async function reviewRequests({ requestsDir, outDir, provider, promptConf
       if (request.model !== provider.model) {
         throw new Error(`model ${provider.model} differs from ${request.model}`)
       }
-      const review = await provider.reviewFiles({
-        system: promptConfig.systemPrompt,
-        user: request.user,
-        files: request.files,
-        mode: request.mode,
-        changedFiles: request.changedFiles,
+      const review = await reviewInParts({
+        request,
+        provider,
+        systemPrompt: promptConfig.systemPrompt,
+        budget,
+        limit,
       })
-      const parsed = parseLlmResponse(review.result)
+      const parsed = { status: review.status, summary: review.summary, findings: review.findings }
       writeFileSync(
         join(outDir, name),
         `${JSON.stringify(
@@ -66,18 +166,22 @@ export async function reviewRequests({ requestsDir, outDir, provider, promptConf
             promptVersion: promptConfig.promptVersion,
             coverage: review.coverage,
             maxTurns: review.maxTurns,
+            parts: review.parts,
           },
           null,
           2,
         )}\n`,
       )
       reviewedPlugins.push(request.pluginId)
-      console.log(`${request.pluginId}: ${parsed.status}`)
+      console.log(`${request.pluginId}: ${parsed.status} (${review.parts} part(s))`)
     } catch (error) {
       failedPlugins.push(request.pluginId)
       console.error(`${request.pluginId}: review failed: ${error.message}`)
     }
   }
+  await Promise.all(names.map(reviewOne))
+  reviewedPlugins.sort()
+  failedPlugins.sort()
   return { reviewedPlugins, failedPlugins }
 }
 

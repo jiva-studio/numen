@@ -6,7 +6,8 @@
  * permissions are compared with that full audit for the same reason.
  *
  * Rules:
- * - Skip when the latest record already audited `commit` with the current `promptVersion` and model.
+ * - Skip when the latest record already audited `commit` with the current `promptVersion` and model
+ *   and read all the code.
  * - Run `full` when there is no full audit, a commit is unknown, the prompt or model changed, the
  *   latest record is not `pass`, the full audit lacks signals or permissions, or the files changed
  *   since its commit are unknown.
@@ -27,6 +28,10 @@ export const findBaseline = (records) => records.find((record) => record.mode ==
 /** Files that change what is built, installed or run: manifests, lock files, build scripts. */
 const ESCALATING_FILES =
   /(?:^|\/)(?:go\.mod|go\.sum|package\.json|package-lock\.json|pnpm-lock\.yaml|yarn\.lock|Makefile|[^/]+\.config\.[cm]?[jt]s|[^/]+\.sh)$/
+
+/** Whether the audit `record` read all the code it audited; a record without coverage did not. */
+const hasReadAll = (record) =>
+  Boolean(record.coverage) && record.coverage.charsRead >= record.coverage.charsTotal
 
 const setsDiffer = (a = [], b = []) => {
   const left = new Set(a)
@@ -75,7 +80,8 @@ export function decideAuditMode({
     commit &&
     latest.commit === commit &&
     latest.promptVersion === promptVersion &&
-    (latest.model ?? null) === model
+    (latest.model ?? null) === model &&
+    hasReadAll(latest)
   ) {
     return { mode: 'skip', reason: 'commit already audited with current prompt version and model' }
   }
@@ -95,8 +101,7 @@ export function decideAuditMode({
   if (latest.status !== 'pass') {
     return { mode: 'full', reason: `previous audit status was ${latest.status}` }
   }
-  const coverage = baseline.coverage
-  if (coverage && coverage.charsRead < coverage.charsTotal) {
+  if (!hasReadAll(baseline)) {
     return { mode: 'full', reason: 'the full audit did not read all the code' }
   }
   if (!baseline.signals || !baseline.permissions) {
