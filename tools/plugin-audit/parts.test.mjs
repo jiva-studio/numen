@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import { renderPart, splitIntoParts } from './llm/parts.mjs'
-import { PROMPT_VERSION, SYSTEM_PROMPT } from './llm/prompt.mjs'
+import { PROMPT_VERSION, SUMMARY_PROMPT, SYSTEM_PROMPT } from './llm/prompt.mjs'
 import { reviewRequests } from './review.mjs'
 
 const MODEL = 'claude-sonnet-5-5'
@@ -80,7 +80,7 @@ describe('Audit of the code in parts', () => {
       modelName: 'Claude Sonnet 5.5',
       reviewFiles: async ({ user }) => {
         messages.push(user)
-        const isSummary = user.includes('audited in parts')
+        const isSummary = user.includes(SUMMARY_PROMPT)
         const isBad = user.includes('<file path="backend/b.go"')
         const reply = isSummary
           ? { status: 'warn', summary: 'One part sends data out.', findings: [] }
@@ -112,7 +112,7 @@ describe('Audit of the code in parts', () => {
     })
     assert.deepEqual(reviewedPlugins, ['org.example'])
 
-    const partMessages = messages.filter((user) => !user.includes('audited in parts'))
+    const partMessages = messages.filter((user) => !user.includes(SUMMARY_PROMPT))
     assert.ok(partMessages.length > 1)
     for (const file of files) {
       for (const line of file.content.split('\n')) {

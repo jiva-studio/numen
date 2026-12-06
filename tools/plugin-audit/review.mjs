@@ -13,7 +13,7 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PART_CHARS, countPartChars, renderPart, splitIntoParts } from './llm/parts.mjs'
-import { getPromptConfig, parseLlmResponse } from './llm/prompt.mjs'
+import { SUMMARY_PROMPT, getPromptConfig, parseLlmResponse } from './llm/prompt.mjs'
 import { createLlmProvider } from './llm/provider.mjs'
 
 const readOption = (args, name) => (args.includes(name) ? args[args.indexOf(name) + 1] : null)
@@ -40,12 +40,6 @@ const createLimiter = (limit) => {
     }
   }
 }
-
-const SUMMARY_REQUEST = [
-  'The plugin below was audited in parts; each part gave the verdict listed.',
-  'Write one summary of the plugin as a whole from these verdicts. Keep the worst status.',
-  'Respond ONLY with the required JSON object, with the findings list empty.',
-].join(' ')
 
 /**
  * Reviews the code of `request` part by part, each part whole in the message, and joins the
@@ -87,10 +81,10 @@ const reviewInParts = async ({ request, provider, systemPrompt, budget, limit })
   let summary = reviews[0]?.summary ?? 'No code to audit.'
   if (reviews.length > 1) {
     const verdicts = reviews.map(
-      (review, index) => `Part ${index + 1}: ${review.status}. ${review.summary}`,
+      (review, index) => `Verdict ${index + 1}: ${review.status}. ${review.summary}`,
     )
     const answer = await run(
-      [request.user, '', SUMMARY_REQUEST, `Worst status: ${status}`, ...verdicts].join('\n'),
+      [request.user, '', SUMMARY_PROMPT, `Worst status: ${status}`, ...verdicts].join('\n'),
     )
     summary = parseLlmResponse(answer.result).summary
   }
