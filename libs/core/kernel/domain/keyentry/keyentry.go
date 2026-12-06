@@ -2,8 +2,8 @@
 package keyentry
 
 import (
-	"crypto/sha256"
 	"crypto/hmac"
+	"crypto/sha256"
 	"encoding/hex"
 	"strings"
 )
