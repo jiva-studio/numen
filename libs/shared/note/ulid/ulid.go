@@ -5,6 +5,7 @@
 package ulid
 
 import (
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
@@ -40,13 +41,9 @@ func (g Generator) NewID(t time.Time) (string, error) {
 		return "", ErrNoEntropy
 	}
 	var b [16]byte
-	ms := uint64(t.UTC().UnixMilli())
-	b[0] = byte(ms >> 40)
-	b[1] = byte(ms >> 32)
-	b[2] = byte(ms >> 24)
-	b[3] = byte(ms >> 16)
-	b[4] = byte(ms >> 8)
-	b[5] = byte(ms)
+	var stamp [8]byte
+	binary.BigEndian.PutUint64(stamp[:], uint64(t.UTC().UnixMilli()))
+	copy(b[:6], stamp[2:])
 	if _, err := io.ReadFull(g.entropy, b[6:]); err != nil {
 		return "", fmt.Errorf("read the random bits of a ULID: %w", err)
 	}
