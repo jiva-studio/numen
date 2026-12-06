@@ -16,9 +16,10 @@ const SEVERITY_LABELS = { critical: 'Critical', warning: 'Warning', info: 'Note'
 const { plugin } = Astro.props
 const audit = plugin.audit ?? null
 const records = audit?.records ?? []
-const latest =
-  records.find((one) => one.version === audit?.version && one.auditedAt === audit?.auditedAt) ??
-  null
+const latest = audit
+  ? (records.find((one) => one.version === audit.version && one.auditedAt === audit.auditedAt) ??
+    null)
+  : null
 const findings = [...(latest?.findings ?? [])].sort(
   (a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity],
 )
