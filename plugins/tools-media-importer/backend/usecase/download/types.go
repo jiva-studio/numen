@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net/url"
 	"time"
 
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
@@ -59,6 +60,14 @@ type Clock interface {
 // Web fetches the page published at an address.
 type Web interface {
 	Fetch(ctx context.Context, target string) (io.ReadCloser, error)
+	// ReadArticle returns the title and the text of the article in a page published at address.
+	ReadArticle(page io.Reader, address *url.URL) (Article, error)
+}
+
+// Article is the title and the text of a page.
+type Article struct {
+	Title string
+	Text  string
 }
 
 // FileEntry is a file of a folder and the bytes it holds.

@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"image"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
@@ -27,7 +26,7 @@ type PageScan interface {
 	GetPageCount() int
 	GetPageSize(index int) (width, height float64, err error)
 	GetFittingWidth(index, want, maxPixels int) (int, error)
-	RenderPageAtWidth(index, width, maxPixels int) (image.Image, error)
+	RenderJPEGAtWidth(index, width, maxPixels int) ([]byte, error)
 }
 
 // OpenPages opens the bytes of a PDF file as a PageScan.

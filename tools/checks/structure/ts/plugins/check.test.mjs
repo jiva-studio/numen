@@ -458,7 +458,7 @@ test('a use case importing another use case, the api, os, the SDK server or an a
   )
 })
 
-test('a use case imports its ports and domain, the listed standard and SDK packages and third-party modules', () => {
+test('a use case imports its ports and domain, the listed standard and SDK packages and the pure third-party modules', () => {
   const own = 'github.com/jiva-studio/numen/plugins/a/backend'
   const sdk = 'github.com/jiva-studio/numen/libs/plugin/sdk-go'
   assert.deepEqual(
@@ -603,4 +603,57 @@ test('a manifest that names another protocol version, or none, is reported', () 
     'b: protocol 2, want 1',
     'c: protocol 0, want 1',
   ])
+})
+
+test('a use case refuses a format, template or reflection package and a third-party module off the pure list', () => {
+  assert.deepEqual(
+    refusedImports('plugins/a/backend/usecase/cards/x.go', [
+      'encoding/json',
+      'html/template',
+      'reflect',
+      'image/jpeg',
+      'github.com/go-shiori/go-readability',
+      'golang.org/x/text/cases',
+      'golang.org/x/net/html',
+      'github.com/open-spaced-repetition/go-fsrs/v3',
+    ]),
+    [
+      'use case usecase/cards imports encoding/json',
+      'use case usecase/cards imports html/template',
+      'use case usecase/cards imports reflect',
+      'use case usecase/cards imports image/jpeg',
+      'use case usecase/cards imports github.com/go-shiori/go-readability',
+    ],
+  )
+})
+
+test('a domain package refuses a third-party module off the pure list and accepts one on it', () => {
+  assert.deepEqual(
+    refusedImports('plugins/a/backend/domain/deck/x.go', [
+      'golang.org/x/text/unicode/norm',
+      'github.com/open-spaced-repetition/go-fsrs/v3',
+      'github.com/go-shiori/go-readability',
+      'modernc.org/sqlite',
+    ]),
+    [
+      'domain package domain/deck imports github.com/go-shiori/go-readability',
+      'domain package domain/deck imports modernc.org/sqlite',
+    ],
+  )
+})
+
+test('a top-level package that imports a vendor module is an engine and no domain package', () => {
+  const own = 'github.com/jiva-studio/numen/plugins/a/backend'
+  const parse = (imports) =>
+    getGoReferences(`package x\n\nimport (\n${imports.map((one) => `\t"${one}"\n`).join('')})\n`)
+      .imports
+  const found = findPluginBackendLayerInversions([
+    { file: 'plugins/a/backend/readability/x.go', imports: parse(['github.com/go-shiori/go-readability']) },
+    { file: 'plugins/a/backend/epub/x.go', imports: parse(['golang.org/x/net/html']) },
+    { file: 'plugins/a/backend/usecase/pages/x.go', imports: parse([`${own}/readability`, `${own}/epub`]) },
+  ])
+  assert.deepEqual(
+    found.map((one) => one.symbol.split(' in plugins/')[0]),
+    [`use case usecase/pages imports ${own}/readability`],
+  )
 })

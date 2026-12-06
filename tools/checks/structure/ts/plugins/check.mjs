@@ -202,8 +202,9 @@ const ADAPTER_FOLDER = 'internal/adapter/'
 
 /**
  * The standard library packages a use case may import: they compute on values and reach no file, process, network or
- * machine state. `crypto/rand`, `runtime`, `os`, `os/exec`, `net`, `syscall`, `path/filepath`, `io/fs` and `log` are not
- * on the list: the entropy of an identifier and the processor count reach a use case through a port or an input.
+ * machine state, and no format, template or reflection package. `crypto/rand`, `runtime`, `os`, `os/exec`, `net`,
+ * `syscall`, `path/filepath`, `io/fs`, `log`, `encoding/json`, `html/template`, `reflect` and `image/jpeg` are not on the
+ * list: the entropy of an identifier and the processor count reach a use case through a port or an input.
  */
 export const USECASE_STANDARD_IMPORTS = [
   'bufio',
@@ -215,19 +216,15 @@ export const USECASE_STANDARD_IMPORTS = [
   'encoding/base64',
   'encoding/binary',
   'encoding/hex',
-  'encoding/json',
   'errors',
   'fmt',
-  'html/template',
   'image',
-  'image/jpeg',
   'io',
   'iter',
   'maps',
   'math',
   'net/url',
   'path',
-  'reflect',
   'regexp',
   'slices',
   'sort',
@@ -272,14 +269,51 @@ const isStandardImport = (value) => !value.split('/')[0].includes('.')
 /** Whether `value` is a module outside this repository. */
 const isThirdPartyImport = (value) => !isStandardImport(value) && !value.startsWith(GO_MODULE_ROOT)
 
+/**
+ * The third-party modules a domain package or a use case may import: they parse or compute on the values they are
+ * given and reach no machine. A vendor engine, an SDK of a service or a driver is not on the list.
+ */
+export const PURE_THIRD_PARTY_MODULES = [
+  'github.com/open-spaced-repetition/go-fsrs',
+  'golang.org/x/net/html',
+  'golang.org/x/text',
+]
+
+/** Whether `value` is a third-party package of a module on `PURE_THIRD_PARTY_MODULES`. */
+const isPureThirdPartyImport = (value) =>
+  PURE_THIRD_PARTY_MODULES.some((module) => value === module || value.startsWith(`${module}/`))
+
+/** The folder of a backend whose files are the domain: the other non-layer top-level packages are named after what they compute. */
+const DOMAIN_FOLDER = 'domain'
+
 /** The path of `value` inside the backend of `plugin`, or undefined when `value` is not a package of that backend. */
 function getOwnBackendPath(value, plugin) {
   const own = `${GO_MODULE_ROOT}plugins/${plugin}/backend/`
   return value.startsWith(own) ? value.slice(own.length) : undefined
 }
 
-/** Whether a backend path names a domain package: `domain/...` or a top-level package that is not a layer. */
-const isDomainPath = (inner) => !BACKEND_LAYER_PACKAGES.includes(inner.split('/')[0])
+/**
+ * Whether a backend path names a domain package: `domain/...`, or a top-level package that is not a layer and imports
+ * no third-party module off `PURE_THIRD_PARTY_MODULES`. `vendors` holds `plugin/package` of each top-level package
+ * that does, which is an engine and no domain.
+ */
+const isDomainPath = (inner, plugin, vendors) => {
+  const top = inner.split('/')[0]
+  return !BACKEND_LAYER_PACKAGES.includes(top) && !vendors.has(`${plugin}/${top}`)
+}
+
+/** The `plugin/package` of each top-level non-layer package of a backend that imports a third-party module off the pure list. */
+function findVendorPackages(files) {
+  const vendors = new Set()
+  for (const { file, imports } of files) {
+    const [root, plugin, tier, subpkg] = file.split('/')
+    if (root !== 'plugins' || tier !== 'backend' || !subpkg || subpkg.endsWith('.go')) continue
+    if (BACKEND_LAYER_PACKAGES.includes(subpkg) || subpkg === DOMAIN_FOLDER) continue
+    if (imports.some(({ value }) => isThirdPartyImport(value) && !isPureThirdPartyImport(value)))
+      vendors.add(`${plugin}/${subpkg}`)
+  }
+  return vendors
+}
 
 const SYNC_PROTOCOL_MODULE = `${GO_MODULE_ROOT}libs/shared/syncprotocol`
 const isSyncProtocolClient = (value) =>
@@ -291,16 +325,16 @@ const getAdapterTechnology = (inner) =>
   `${ADAPTER_FOLDER}${inner.slice(ADAPTER_FOLDER.length).split('/')[0]}/`
 
 /** Whether a use case of `plugin` may import `value`: its plugin's `ports` and domain, a listed standard or SDK package, a third-party module. */
-function isAllowedUseCaseImport(value, plugin) {
+function isAllowedUseCaseImport(value, plugin, vendors) {
   if (USECASE_STANDARD_IMPORTS.includes(value)) return true
-  if (isThirdPartyImport(value)) return true
+  if (isThirdPartyImport(value)) return isPureThirdPartyImport(value)
   const sdk = `${GO_MODULE_ROOT}${SDK_GO_DIR}/`
   if (value.startsWith(sdk))
     return USECASE_SDK_PACKAGES.includes(value.slice(sdk.length).split('/')[0])
   if (USECASE_SHARED_PACKAGES.includes(value)) return true
   const inner = getOwnBackendPath(value, plugin)
   if (inner === undefined) return false
-  return inner === 'ports' || inner.startsWith('ports/') || isDomainPath(inner)
+  return inner === 'ports' || inner.startsWith('ports/') || isDomainPath(inner, plugin, vendors)
 }
 
 /**
@@ -308,18 +342,18 @@ function isAllowedUseCaseImport(value, plugin) {
  * `ports`, the domain, the use case package that declares the interface it satisfies, and the packages of its own
  * technology folder.
  */
-function isAllowedAdapterImport(value, plugin, adapterPath) {
+function isAllowedAdapterImport(value, plugin, adapterPath, vendors) {
   const inner = getOwnBackendPath(value, plugin)
   if (inner === undefined) return true
   const top = inner.split('/')[0]
-  if (top === 'ports' || top === 'usecase' || isDomainPath(inner)) return true
+  if (top === 'ports' || top === 'usecase' || isDomainPath(inner, plugin, vendors)) return true
   return (inner + '/').startsWith(getAdapterTechnology(adapterPath))
 }
 
 /**
  * Finds the imports that run against the layers of a plugin backend. Each layer has an allow list:
  * - a use case (`backend/usecase/...`) imports its plugin's `ports` and domain packages, the standard library packages
- *   of `USECASE_STANDARD_IMPORTS`, the SDK packages of `USECASE_SDK_PACKAGES`, the shared libraries of `USECASE_SHARED_PACKAGES` and third-party modules; never another use
+ *   of `USECASE_STANDARD_IMPORTS`, the SDK packages of `USECASE_SDK_PACKAGES`, the shared libraries of `USECASE_SHARED_PACKAGES` and the third-party modules of `PURE_THIRD_PARTY_MODULES`; never another use
  *   case, `api`, `wire`, `service`, `engine` or an adapter;
  * - an adapter (`backend/internal/adapter/<technology>/...`) imports, of its own backend, the `ports`, the domain, the
  *   use case package that declares the interface it satisfies and the packages of its own technology folder; never
@@ -332,6 +366,7 @@ function isAllowedAdapterImport(value, plugin, adapterPath) {
  */
 export function findPluginBackendLayerInversions(files) {
   const found = []
+  const vendors = findVendorPackages(files)
   for (const { file, imports } of files) {
     const [root, plugin, tier, subpkg] = file.split('/')
     if (root !== 'plugins' || tier !== 'backend' || !subpkg || subpkg.endsWith('.go')) continue
@@ -339,17 +374,17 @@ export function findPluginBackendLayerInversions(files) {
     const refuse = (line, symbol) => found.push({ file, line, symbol })
     if (subpkg === 'usecase') {
       for (const { line, value } of imports) {
-        if (!isAllowedUseCaseImport(value, plugin))
+        if (!isAllowedUseCaseImport(value, plugin, vendors))
           refuse(
             line,
-            `use case ${dir} imports ${value} in plugins/${plugin}; a use case imports its plugin's ports and domain, the standard library that reaches no machine, the SDK's domain types and clients, the pure shared libraries and third-party modules`,
+            `use case ${dir} imports ${value} in plugins/${plugin}; a use case imports its plugin's ports and domain, the standard library that reaches no machine, the SDK's domain types and clients, the pure shared libraries and the pure third-party modules`,
           )
       }
       continue
     }
     if (dir.startsWith(ADAPTER_FOLDER)) {
       for (const { line, value } of imports) {
-        if (!isAllowedAdapterImport(value, plugin, dir))
+        if (!isAllowedAdapterImport(value, plugin, dir, vendors))
           refuse(
             line,
             `adapter ${dir} imports ${value} in plugins/${plugin}; an adapter imports the ports, the domain and the use case it implements, and its own technology folder`,
@@ -359,7 +394,7 @@ export function findPluginBackendLayerInversions(files) {
     }
     const isWire = subpkg === WIRE_BACKEND_PACKAGE
     if (!isWire && NON_INNER_BACKEND_PACKAGES.includes(subpkg)) continue
-    const isDomain = isDomainPath(subpkg)
+    const isDomain = isDomainPath(subpkg, plugin, vendors)
     const forbidden = isWire
       ? (value) =>
           OUTER_BACKEND_PACKAGES.some((outer) => isBackendPackageImport(value, outer)) ||
@@ -369,7 +404,12 @@ export function findPluginBackendLayerInversions(files) {
             isBackendPackageImport(value, outer),
           )
     for (const { line, value } of imports) {
-      if (isDomain && isSyncProtocolClient(value))
+      if (isDomain && isThirdPartyImport(value) && !isPureThirdPartyImport(value))
+        refuse(
+          line,
+          `domain package ${dir} imports ${value} in plugins/${plugin}; a domain package imports third-party modules of PURE_THIRD_PARTY_MODULES only`,
+        )
+      else if (isDomain && isSyncProtocolClient(value))
         refuse(
           line,
           `domain package ${dir} imports ${value} in plugins/${plugin}. Sync protocol clients belong in adapters`,

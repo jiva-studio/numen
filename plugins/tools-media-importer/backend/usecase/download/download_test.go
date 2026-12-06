@@ -5,12 +5,14 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net/url"
 	"os/exec"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	readability "github.com/go-shiori/go-readability"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/domain/fetch"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/process"
 	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/internal/adapter/ytdlpjson"
@@ -226,4 +228,12 @@ func TestRunNamesAnUntrustedCertificate(t *testing.T) {
 	if _, err := run(t.Context(), &stubRunner{runErr: errors.New("exit status 1")}, program{command: []string{"yt-dlp"}}, nil); err == nil || strings.Contains(err.Error(), "certificate") {
 		t.Fatalf("error = %v", err)
 	}
+}
+
+func (fakeWeb) ReadArticle(page io.Reader, address *url.URL) (Article, error) {
+	read, err := readability.FromReader(page, address)
+	if err != nil {
+		return Article{}, err
+	}
+	return Article{Title: read.Title, Text: read.TextContent}, nil
 }

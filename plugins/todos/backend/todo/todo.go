@@ -2,7 +2,10 @@
 // fields todo.txt puts in them. It takes bytes and returns values; it reads no file and no clock.
 package todo
 
-import "errors"
+import (
+	"errors"
+	"slices"
+)
 
 // ErrUnreadable is what a note gets when its frontmatter cannot be read or is never closed. Such a
 // note has no tasks.
@@ -55,4 +58,12 @@ type Task struct {
 	Contexts   []string `json:"contexts"`
 	Issues     []Issue  `json:"issues"`
 	Depth      int      `json:"depth"`
+}
+
+// IsSame reports whether two tasks hold the same fields; a missing list and an empty one are the same.
+func (t Task) IsSame(other Task) bool {
+	return t.Path == other.Path && t.Line == other.Line && t.ProseLine == other.ProseLine && t.Raw == other.Raw &&
+		t.Text == other.Text && t.Status == other.Status && t.Priority == other.Priority && t.Due == other.Due &&
+		t.DoneOn == other.DoneOn && t.Recurrence == other.Recurrence && t.Depth == other.Depth &&
+		slices.Equal(t.Projects, other.Projects) && slices.Equal(t.Contexts, other.Contexts) && slices.Equal(t.Issues, other.Issues)
 }
