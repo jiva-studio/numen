@@ -591,11 +591,16 @@ sync_stack_fresh: ## recreate a stand empty after a full run: make sync_stack_fr
 sync_stack_env: ## print the settings of the running stack: eval "$$(make -s sync_stack_env)", optionally with PROJECT=name
 	@bash $(TESTS)/server/stack.sh env "$(PROJECT)"
 
+.PHONY: fakeopenai
+fakeopenai: ## build the fake OpenAI server the acceptance and end-to-end tests talk to
+	mkdir -p plugins/connections-llm/bin
+	cd plugins/connections-llm && go build -o bin/fakeopenai$(EXE) ./backend/cmd/fakeopenai
+
 .PHONY: app_desktop_acceptance
 app_desktop_acceptance: lib_workbench_build app_desktop_editor_build app_desktop_flashcards_build plugins_build_debug ## run the acceptance scenarios
 	cd $(DESKTOP) && go build -tags numen_debug -ldflags "-X 'github.com/jiva-studio/numen/apps/desktop/internal/version.version=1.0.0 (build 1000, commit acceptance)'" -o numen-debug ./cmd/numen
 	cd $(DESKTOP) && go build -tags numen_debug -o numen-flashcards-debug ./cmd/numen-flashcards
-	cd plugins/connections-llm && go build -o bin/fakeopenai ./backend/cmd/fakeopenai
+	$(MAKE) fakeopenai
 	cd $(TESTS)/acceptance/desktop && npm run acceptance:test
 
 .PHONY: app_desktop_acceptance_live

@@ -3,7 +3,7 @@
  * address bar.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { interceptExternalLinks } from './externalLink'
+import { interceptExternalLinks } from './interceptExternalLinks'
 
 let stop: (() => void) | undefined
 

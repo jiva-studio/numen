@@ -48,8 +48,6 @@ export type FetchModelFileResponse = Message<"numen.v1.FetchModelFileResponse"> 
   path: string;
 
   /**
-   * Error text preserved on wire tag 2 for compatibility with protocol v1 plugin binaries.
-   *
    * @generated from field: string detail = 2;
    */
   detail: string;

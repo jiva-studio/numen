@@ -26,8 +26,7 @@ run_part() {
     editor)
       timed vite-editor npm run build --prefix apps/desktop/editor &&
         timed go-numen-debug go build -C apps/desktop -tags numen_debug -o numen-debug ./cmd/numen &&
-        mkdir -p plugins/connections-llm/bin &&
-        timed go-fakeopenai go build -C plugins/connections-llm -o bin/fakeopenai ./backend/cmd/fakeopenai
+        timed go-fakeopenai make fakeopenai
 
       ;;
     flashcards)
