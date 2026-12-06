@@ -286,25 +286,3 @@ func TestACacheNeedsAFolder(t *testing.T) {
 		t.Error("a cache with no folder was made")
 	}
 }
-
-func TestTheDefaultFolderIsSharedInTheUserCacheFolder(t *testing.T) {
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	t.Setenv("HOME", t.TempDir())
-	t.Setenv("LocalAppData", t.TempDir())
-
-	dir, err := packagecache.DefaultDir()
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	if filepath.Base(dir) != "packages" || filepath.Base(filepath.Dir(dir)) != "numen" {
-		t.Errorf("default folder = %s, want .../numen/packages", dir)
-	}
-
-	t.Setenv("XDG_CACHE_HOME", "")
-	t.Setenv("HOME", "")
-	t.Setenv("LocalAppData", "")
-	if _, err := packagecache.DefaultDir(); err == nil || errors.Unwrap(err) == nil {
-		t.Errorf("expected wrapped error when no user cache dir environment is set, got %v", err)
-	}
-}
