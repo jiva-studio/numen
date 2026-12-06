@@ -9,6 +9,7 @@ import (
 
 	ort "github.com/getcharzp/onnxruntime_purego"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/settings"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/engine/ortraw"
 )
@@ -181,7 +182,7 @@ func compareStepInTest(
 	libraryScores, rawScores []float32,
 ) ([]float32, []float32) {
 	t.Helper()
-	library.target[0], raw.target[0] = int32(token), int32(token)
+	library.target[0], raw.target[0] = checkedint.ClampInt32(token), checkedint.ClampInt32(token)
 	if _, err := delta.predict(library.decoderInputs, library.prediction, library.state, library.cell); err != nil {
 		t.Fatal(err)
 	}

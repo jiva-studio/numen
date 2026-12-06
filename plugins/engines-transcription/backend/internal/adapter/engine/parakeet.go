@@ -20,6 +20,7 @@ import (
 
 	ort "github.com/getcharzp/onnxruntime_purego"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/onnx"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/domain/settings"
 	"github.com/jiva-studio/numen/plugins/engines-transcription/backend/internal/adapter/engine/features"
@@ -249,7 +250,7 @@ func (t *Transcriber) decodeWith(ctx context.Context, out map[string]*ort.Value,
 			return dst
 		},
 		RunPredictor: func(token int) ([]float32, error) {
-			buf.target[0] = int32(token)
+			buf.target[0] = checkedint.ClampInt32(token)
 			if decoderRun == nil || !predicted {
 				predicted = true
 				return t.predict(decoderInputs, buf.prediction, buf.state, buf.cell)
