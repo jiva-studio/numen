@@ -12,6 +12,7 @@ import {
   createNoteRpc,
   createPluginRpc,
   createSettingsRpc,
+  createThemeClient,
   createThemeRpc,
   createVaultsRpc,
   createWindowRpc,
@@ -26,7 +27,7 @@ export const createWindowClients = (transport: Transport) => ({
   logs: createLogClient(createLogRpc(transport)),
   pluginService: createPluginRpc(createCallerTransport('plugins', transport)),
   settingsService: createSettingsRpc(createCallerTransport('settings', transport)),
-  theme: createThemeRpc(transport),
+  themes: createThemeClient(createThemeRpc(transport)),
   vaultsService: createVaultsRpc(transport),
   windowService: createWindowRpc(transport),
 })

@@ -1,8 +1,8 @@
 import { ref } from 'vue'
-import type { PluginIdentity } from '@numen/plugin-sdk'
+import { formatErrorMessage, type PluginIdentity } from '@numen/plugin-sdk'
 import { getFailureCode, type SubscriptionClient } from '../api/subscription'
 import { WORDS as words } from '../words'
-import { getMessage, type SubscriptionAccount } from './subscriptionAccount'
+import type { SubscriptionAccount } from './subscriptionAccount'
 import type { SubscriptionReader } from './subscriptionReader'
 
 export interface SubscriptionActionsOptions {
@@ -27,7 +27,7 @@ export function createSubscriptionActions(options: SubscriptionActionsOptions) {
       const code = getFailureCode(failure)
       if (code === 'already_exists' || code === 'failed_precondition')
         await reader.readIfReachable()
-      problem.value = getMessage(failure)
+      problem.value = formatErrorMessage(failure)
     }
   }
 
@@ -45,7 +45,7 @@ export function createSubscriptionActions(options: SubscriptionActionsOptions) {
       await reader.applyIfCurrent(asked, await client.unlinkSubscription())
     } catch (failure) {
       if (asked !== reader.getVersion()) return
-      if (await reader.recover()) problem.value = getMessage(failure)
+      if (await reader.recover()) problem.value = formatErrorMessage(failure)
     } finally {
       isUnlinking.value = false
     }
@@ -57,7 +57,7 @@ export function createSubscriptionActions(options: SubscriptionActionsOptions) {
       const opened = await openExternal(await getUrl())
       if (!opened.ok) problem.value = words.pageNotOpened[opened.error.error]
     } catch (failure) {
-      problem.value = getMessage(failure)
+      problem.value = formatErrorMessage(failure)
     }
   }
 

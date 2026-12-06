@@ -215,7 +215,7 @@ func buildVaultSearch(c Config, exec *PluginExecution, prefs *PluginPreferences,
 		ShouldRebuildIndex: c.ShouldRebuildIndex,
 		VaultReaders:       base.Readers, Writers: base.Writers, TextReaders: vaultwiring.GetTextReaders(res.TextReaders, texts), HandleError: settings.HandleError,
 	}
-	base.SyncSetting = settingswiring.SyncSetting(settings)
+	base.FollowSetting = settingswiring.FollowSetting(settings)
 	base = setVaultSearch(base, plan.ChunkPolicy)
 	base.RecordLog = openOptionalRecordLog(base.IndexPath, res)
 	return settings, plan, base

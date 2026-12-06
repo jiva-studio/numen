@@ -203,11 +203,10 @@ func (p *DodoProvider) Deactivate(ctx context.Context, key, instanceID string) e
 func mapDodoHTTPError(code int, raw []byte) error {
 	errCode, msg := extractDodoError(raw)
 	upperCode := strings.ToUpper(errCode)
-	lowerMsg := strings.ToLower(msg)
 	switch {
 	case upperCode == "LICENSE_KEY_LIMIT_REACHED" || code == http.StatusUnprocessableEntity:
 		return fmt.Errorf("%w: %s", ErrActivationLimitReached, msg)
-	case upperCode == "LICENSE_KEY_EXPIRED" || code == http.StatusGone || strings.Contains(lowerMsg, "expir"):
+	case upperCode == "LICENSE_KEY_EXPIRED" || code == http.StatusGone:
 		return fmt.Errorf("%w: %s", ErrLicenseExpired, msg)
 	case upperCode == "LICENSE_KEY_NOT_ACTIVE" || code == http.StatusForbidden:
 		return fmt.Errorf("%w: %s", ErrLicenseDisabled, msg)

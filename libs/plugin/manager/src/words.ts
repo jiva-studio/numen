@@ -1,6 +1,6 @@
 import type { PluginContributionKind } from './pluginInfo'
 import type { PluginState } from './state'
-import { PERMISSION, type PermissionName } from './vocabulary'
+import { PERMISSION, type PermissionName } from './vocabulary.ts'
 
 // Stryker disable StringLiteral: interface copy
 const countFiles = (files: number): string => (files === 1 ? '1 file' : `${files} files`)

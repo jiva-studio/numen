@@ -18,7 +18,6 @@ export function activate(plugin: PluginContext, host: HostServices): void {
   const { buffers } = host.vault
   if (!workspace) {
     const { notices } = host.ui
-    const { close: closeTab } = host.tabs
     const { connections } = host.work
     const { relations } = host.vault
     if (!connections || !relations) {
@@ -35,7 +34,7 @@ export function activate(plugin: PluginContext, host: HostServices): void {
         connections,
         relations,
         mountView: (capability, element, view) => host.ui.mountView(capability, element, view),
-        closeTab: (id) => closeTab(id),
+        closeTab: host.tabs.close,
       }),
     )
     return
@@ -43,7 +42,7 @@ export function activate(plugin: PluginContext, host: HostServices): void {
   if (!buffers) {
     throw new Error('the flashcards need the window their tabs are drawn in and its open files')
   }
-  const closeTab = (id: string): void => host.tabs.close(id)
+  const { close: closeTab } = host.tabs
   const decks = useDeckTabs(cards, presets, {
     buffers,
     closeTab,

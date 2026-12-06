@@ -1,8 +1,13 @@
 import { ref } from 'vue'
-import { asFailure, asValue, type Failure, type Result } from '@numen/plugin-sdk'
+import {
+  asFailure,
+  asValue,
+  formatErrorMessage,
+  type Failure,
+  type Result,
+} from '@numen/plugin-sdk'
 import type { LinkRefusal, SubscriptionClient } from '../api/subscription'
 import { WORDS as words } from '../words'
-import { getMessage } from './subscriptionAccount'
 import type { SubscriptionReader } from './subscriptionReader'
 
 type LinkKeyError = LinkRefusal | 'emptyKey' | 'failed'
@@ -34,7 +39,7 @@ export function createKeyLink(client: SubscriptionClient, reader: SubscriptionRe
       await reader.applyIfCurrent(asked, answer.subscription)
       return asValue(null)
     } catch (failure) {
-      return asFailure({ error: 'failed', message: getMessage(failure) })
+      return asFailure({ error: 'failed', message: formatErrorMessage(failure) })
     }
   }
 

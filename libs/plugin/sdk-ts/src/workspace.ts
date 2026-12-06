@@ -1,5 +1,6 @@
 import type { Component, Ref } from 'vue'
-import type { Disposable, JsonValue, TextRange } from './types'
+import type { JsonValue } from './json'
+import type { Disposable, TextRange } from './types'
 import type { Selector } from './texts'
 import type { Severity } from './notices'
 import type { ErrorCode, Result } from '@numen/result'

@@ -17,7 +17,7 @@ import {
 } from '@numen/plugin-loader'
 import type { Command } from '@/entities/command'
 import type { CommandInvocation, CommandTarget } from '@/shared/model/command'
-import { getNamedIcon } from '@/shared/ui/icons'
+import { createNamedIcon } from '@numen/ui'
 import type { Writable } from '@/entities/tab'
 import {
   getPaletteId,
@@ -48,7 +48,7 @@ function createDeclaredPaletteCommands(
       id: getPaletteId(one),
       text: one.title,
       group: getWhenGroup(context.whenReader.getCondition(one.when)),
-      ...(one.icon ? { icon: getNamedIcon(one.icon) } : {}),
+      ...(one.icon ? { icon: createNamedIcon(one.icon) } : {}),
       ...(one.hasItems
         ? {
             input: 'items' as const,

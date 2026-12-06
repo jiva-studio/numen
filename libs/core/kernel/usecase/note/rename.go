@@ -29,7 +29,7 @@ type Rename struct {
 	index     edit.IndexUpdater
 	now       machineport.Clock
 	entropy   machineport.Entropy
-	sync      naming.SyncSetting
+	sync      naming.FollowSetting
 	moveNote  func(ctx context.Context, v domain.Vault, from, to string) (domain.MoveResult, error)
 	admission vaultport.WriteAdmission
 }

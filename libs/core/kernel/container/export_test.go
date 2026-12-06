@@ -155,8 +155,8 @@ func NewSearch(c TestInstallation, db *Index, asking searchsourceport.Source, er
 	return searchwiring.NewSearch(vaultwiring.NewTextSearch(indexPlanOf(c), c.machine.ResolvedCompute.Workers), db, asking, errorHandler, nil)
 }
 
-func SyncSetting(c TestInstallation) naming.SyncSetting {
-	return settingswiring.SyncSetting(c.buildSettingsWiring())
+func FollowSetting(c TestInstallation) naming.FollowSetting {
+	return settingswiring.FollowSetting(c.buildSettingsWiring())
 }
 
 func GetSettingsWriter(c TestInstallation) func(entries []settingsdomain.Setting) error {

@@ -18,16 +18,16 @@
   "dependencies": {
     "@astrojs/markdown-remark": "^7.3.10",
     "@fontsource-variable/nunito-sans": "^5.3.0",
-    "@lucide/vue": "^1.80.0",
+    "@lucide/vue": "^1.83.0",
     "@numen/ui": "*",
     "astro": "^7.4.13",
     "rehype-sanitize": "^6.0.0",
-    "sharp": "^0.35.5"
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
-    "eslint": "^10.15.0",
-    "eslint-plugin-astro": "^3.1.0",
+    "eslint": "^10.16.0",
+    "eslint-plugin-astro": "^3.2.3",
     "globals": "^17.14.0",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.74.0"

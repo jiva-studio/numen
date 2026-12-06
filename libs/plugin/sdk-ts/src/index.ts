@@ -1,12 +1,7 @@
+export type { Disposable, TextRange, AppInfo } from './types'
+export type { ReaderRegistration, ReaderHandle, ReaderTabState } from './readers'
+export type { SettingsViewRegistration, SlotViewRegistration } from './views'
 export type {
-  Disposable,
-  TextRange,
-  ReaderRegistration,
-  SettingsViewRegistration,
-  SlotViewRegistration,
-  AppInfo,
-  ReaderHandle,
-  ReaderTabState,
   TabTarget,
   TabPlacement,
   TabKindIdentity,
@@ -15,11 +10,11 @@ export type {
   TabKindInput,
   TabKindFiles,
   TabKindRegistration,
-  CommandNote,
-  CommandRegistration,
+} from './tabKind'
+export type { CommandNote, CommandRegistration } from './commands'
+export type { VaultChangeEvent, FileSelectEvent, PluginEvents } from './events'
+export type {
   PluginLifecycle,
-  VaultChangeEvent,
-  FileSelectEvent,
   Subscriptions,
   OpenExternalErrorCode,
   LegalDocument,
@@ -28,19 +23,15 @@ export type {
   EditorSettings,
   PluginSettings,
   PluginLicenses,
-  PluginEvents,
   PluginTabs,
   PluginVault,
   PluginUi,
   PluginWork,
   PluginContext,
   HostServices,
-  JsonValue,
-  JsonObject,
-  WikilinkChoice,
-  EditorHandle,
-  NoteTabState,
-} from './types'
+} from './context'
+export type { JsonValue, JsonObject } from './json'
+export type { WikilinkChoice, EditorHandle, NoteTabState } from './noteTab'
 export { definePlugin } from './plugin'
 export { getFileName, getFileStem, getRenamedPath, isNotePath, NOTE_TYPE } from './workspace'
 export type {

@@ -12,8 +12,8 @@ const createWindowNotices = () => {
 describe('what the window has to say', () => {
   it('shows each notice in its severity', () => {
     const one = createWindowNotices()
-    one.showNotice('the first', 'warning')
-    one.showNotice('the second', 'error')
+    one.show('the first', 'warning')
+    one.show('the second', 'error')
 
     expect(one.host.getShown()).toEqual([
       { text: 'the first', severity: 'warning' },

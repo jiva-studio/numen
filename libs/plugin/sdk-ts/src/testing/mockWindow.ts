@@ -1,5 +1,5 @@
 import { effectScope, type EffectScope } from 'vue'
-import type { TabKindRegistration } from '../types'
+import type { TabKindRegistration } from '../tabKind'
 
 // MockTabWindow opens the tabs of the kinds registered with it the way a window does: one scope to a tab,
 // a tab per identity the kind gives, and a close the kind may refuse.
