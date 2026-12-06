@@ -213,7 +213,7 @@ func TestParseChain_NamesABadSignatureWhereTheSignedFieldsChange(t *testing.T) {
 	device := newDevice(t)
 	chain := mustAppend(t, a.chain, a.recovery, device.Public(), "Laptop", epoch())
 	b := chain.Bytes()
-	seconds := binary.BigEndian.AppendUint64(nil, checkedint.ReinterpretUint64(epoch().Unix()))
+	seconds := binary.BigEndian.AppendUint64(nil, checkedint.ConvertToUint64Bits(epoch().Unix()))
 	places := map[string]int{
 		"the device name":     bytes.Index(b, []byte("Laptop")),
 		"the time":            bytes.LastIndex(b, seconds),

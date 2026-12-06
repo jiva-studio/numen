@@ -58,7 +58,7 @@ func (l entryLog) getBody(i int) []byte {
 	out := []byte{entryVersion, byte(entry.Kind)}
 	out = binary.AppendUvarint(out, entry.Seq)
 	out = append(out, entry.Prev[:]...)
-	out = binary.BigEndian.AppendUint64(out, checkedint.ReinterpretUint64(entry.Time.Unix()))
+	out = binary.BigEndian.AppendUint64(out, checkedint.ConvertToUint64Bits(entry.Time.Unix()))
 	out = append(out, entry.Signer...)
 	switch {
 	case entry.Genesis != nil:
@@ -89,7 +89,7 @@ func decodeEntry(b []byte) (Entry, error) {
 	entry.Kind = EntryKind(r.byte())
 	entry.Seq = r.uvarint()
 	copy(entry.Prev[:], r.take(32))
-	entry.Time = time.Unix(checkedint.ReinterpretInt64(binary.BigEndian.Uint64(r.takeOrZeros(8))), 0).UTC()
+	entry.Time = time.Unix(checkedint.ConvertToInt64Bits(binary.BigEndian.Uint64(r.takeOrZeros(8))), 0).UTC()
 	entry.Signer = ed25519.PublicKey(r.take(ed25519.PublicKeySize))
 	switch entry.Kind {
 	case KindGenesis:

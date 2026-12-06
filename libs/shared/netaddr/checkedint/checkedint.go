@@ -97,3 +97,14 @@ func ClampUint64ToUint32(n uint64) uint32 {
 	}
 	return uint32(n)
 }
+
+// ClampByte returns n, or the nearest byte when n does not fit.
+func ClampByte(n int) byte {
+	if n < 0 {
+		return 0
+	}
+	if n > math.MaxUint8 {
+		return math.MaxUint8
+	}
+	return byte(n)
+}
