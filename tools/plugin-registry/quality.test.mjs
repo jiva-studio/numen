@@ -228,9 +228,10 @@ const writeManifests = (pluginsDir, idsByFolder) => {
 }
 
 const createStorageFetcher =
-  (storage, store, { failingPut = null, purgedUrls = [] } = {}) =>
+  (storage, store, { failingPut = null, failingPurge = false, purgedUrls = [] } = {}) =>
   async (url, init = {}) => {
     if (url.startsWith('https://api.bunny.net/purge?url=')) {
+      if (failingPurge) return createJsonResponse(502)
       purgedUrls.push(decodeURIComponent(url.split('url=')[1]))
       return createJsonResponse(200)
     }
@@ -279,6 +280,56 @@ test('mergeQualityObjects does not read the index under plugins/quality', async 
     assert.deepEqual(
       aggregated.targets.map((one) => one.target),
       ['plugins-todos-go'],
+    )
+  })
+})
+
+const mergeTwoPlugins = ({ pluginsDir, storage, store, ...options }) =>
+  mergeQualityObjects({
+    kind: 'mutation',
+    measured: {
+      measuredAt: '2026-12-06T01:00:00Z',
+      targets: [
+        { target: 'plugins-notes', mutationScore: 90, measuredAt: '2026-12-06T01:00:00Z' },
+        { target: 'plugins-todos-go', mutationScore: 84.2, measuredAt: '2026-12-06T01:00:00Z' },
+      ],
+    },
+    storage,
+    pluginsDir,
+    env: { BUNNY_API_KEY: 'api-key', BUNNY_SERVED_FROM: 'https://dl.numen.md' },
+    fetcher: createStorageFetcher(storage, store, {
+      failingPut: 'plugins/catalog/md.numen.todos/quality.json',
+      ...options,
+    }),
+  })
+
+test('mergeQualityObjects purges the paths written before a failed plugin write and rethrows', async () => {
+  await withTempDir(async (dir) => {
+    const pluginsDir = join(dir, 'plugins')
+    writeManifests(pluginsDir, { notes: 'md.numen.notes', todos: 'md.numen.todos' })
+    const storage = { base: 'https://storage.example/zone', key: 'secret' }
+    const purgedUrls = []
+
+    await assert.rejects(
+      mergeTwoPlugins({ pluginsDir, storage, store: new Map(), purgedUrls }),
+      /writing plugins\/catalog\/md\.numen\.todos\/quality\.json was answered with 500/,
+    )
+    assert.deepEqual(purgedUrls, [
+      'https://dl.numen.md/plugins/registry/mutation.json',
+      'https://dl.numen.md/plugins/catalog/md.numen.notes/quality.json',
+    ])
+  })
+})
+
+test('mergeQualityObjects rethrows the failed write when its purge fails too', async () => {
+  await withTempDir(async (dir) => {
+    const pluginsDir = join(dir, 'plugins')
+    writeManifests(pluginsDir, { notes: 'md.numen.notes', todos: 'md.numen.todos' })
+    const storage = { base: 'https://storage.example/zone', key: 'secret' }
+
+    await assert.rejects(
+      mergeTwoPlugins({ pluginsDir, storage, store: new Map(), failingPurge: true }),
+      /writing plugins\/catalog\/md\.numen\.todos\/quality\.json was answered with 500/,
     )
   })
 })

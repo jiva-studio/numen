@@ -105,7 +105,7 @@ const putObjects = async (local, remote) => {
 /**
  * Merges `measured` into the aggregated registry index (`plugins/registry/<kind>.json`) and each
  * measured plugin's quality file (`plugins/catalog/<plugin-id>/quality.json`), then purges every
- * written path.
+ * written path. A failed write purges the paths written before it and rethrows.
  *
  * @param {object} options
  * @param {'mutation' | 'coverage'} options.kind
@@ -131,26 +131,33 @@ export const mergeQualityObjects = async ({
     measured.targets,
     measured.measuredAt,
   )
-  await writeObject(storage, path, formatQualityFile(merged), fetcher)
-
-  const idsByFolder = readPluginIdsByFolder(pluginsDir)
-  const grouped = groupEntriesByPlugin(measured.targets, idsByFolder)
+  const written = []
   const pluginPaths = []
-  for (const [pluginId, entries] of grouped) {
-    const pluginPath = getPluginQualityPath(pluginId)
-    const existing = await readObject(storage, pluginPath, fetcher)
-    const document = mergePluginQualityFile(
-      pluginId,
-      kind,
-      existing === null ? null : JSON.parse(existing.toString('utf8')),
-      entries,
-      measured.measuredAt,
+  try {
+    await writeObject(storage, path, formatQualityFile(merged), fetcher)
+    written.push(path)
+    const idsByFolder = readPluginIdsByFolder(pluginsDir)
+    for (const [pluginId, entries] of groupEntriesByPlugin(measured.targets, idsByFolder)) {
+      const pluginPath = getPluginQualityPath(pluginId)
+      const existing = await readObject(storage, pluginPath, fetcher)
+      const document = mergePluginQualityFile(
+        pluginId,
+        kind,
+        existing === null ? null : JSON.parse(existing.toString('utf8')),
+        entries,
+        measured.measuredAt,
+      )
+      await writeObject(storage, pluginPath, formatQualityFile(document), fetcher)
+      written.push(pluginPath)
+      pluginPaths.push(pluginPath)
+    }
+  } catch (error) {
+    await purgePaths(written, env, fetcher).catch((purgeError) =>
+      console.error(`purge after a failed write: ${purgeError.message}`),
     )
-    await writeObject(storage, pluginPath, formatQualityFile(document), fetcher)
-    pluginPaths.push(pluginPath)
+    throw error
   }
-
-  const purged = await purgePaths([path, ...pluginPaths], env, fetcher)
+  const purged = await purgePaths(written, env, fetcher)
   return { path, merged, pluginPaths, purged }
 }
 
