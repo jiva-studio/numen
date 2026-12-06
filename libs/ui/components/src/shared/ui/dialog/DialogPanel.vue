@@ -212,7 +212,7 @@ function focusFirst(): void {
   align-items: center;
   justify-content: flex-end;
   gap: 0.5rem;
-  padding: var(--numen-inset) var(--numen-card-pad);
+  padding: var(--numen-inset-wide);
   border-block-start: var(--numen-stroke) solid var(--numen-field-border);
   background: color-mix(in oklab, var(--numen-raised), var(--numen-ink) 4%);
 }

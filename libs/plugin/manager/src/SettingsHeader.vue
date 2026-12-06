@@ -61,9 +61,9 @@ function onOpen(level: number): void {
   --crumb-pad: 0.375rem;
 
   display: flex;
+  flex: none;
   align-items: center;
   gap: 0.75rem;
-  min-block-size: var(--numen-action-size);
   padding: var(--numen-inset-wide) 0 0;
 }
 
@@ -71,6 +71,7 @@ function onOpen(level: number): void {
   display: flex;
   flex: 1;
   align-items: center;
+  min-block-size: var(--numen-action-size);
   gap: 0.125rem;
   min-inline-size: 0;
   color: var(--numen-hushed);
@@ -87,7 +88,7 @@ function onOpen(level: number): void {
 
 .settings-header__crumb {
   flex: none;
-  padding: 0.125rem var(--crumb-pad);
+  padding: 0 var(--crumb-pad);
   border: none;
   border-radius: var(--numen-radius-tight);
   background: none;
