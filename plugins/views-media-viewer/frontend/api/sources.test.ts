@@ -54,6 +54,18 @@ describe('where a tab plays from', () => {
     })
   })
 
+  it('frames no page that is a file of the vault', async () => {
+    const notes = notesOf({
+      'links/tide.md': { page: 'pages/tide.html' },
+      'links/mill.md': { page: '/plugin://org.example.links/tide.html' },
+    })
+    const { getSource } = createSources(() => notes, resolve)
+
+    for (const path of ['links/tide.md', 'links/mill.md']) {
+      expect(await getSource(path)).toStrictEqual({ mediaUrl: '', mediaType: '', pageUrl: '' })
+    }
+  })
+
   it('plays nothing for a note that names neither, or a host without notes', async () => {
     const notes = notesOf({ 'links/tide.md': { media: '', url: 'https://tides.example/mill' } })
 
