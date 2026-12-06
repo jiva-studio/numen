@@ -4,6 +4,8 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math"
+
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 const pendingRestoreVersion = 0x01
@@ -20,7 +22,7 @@ func (p PendingRestore) Bytes() []byte {
 	out := []byte{pendingRestoreVersion}
 	out = append(out, p.Secret.bytes[:]...)
 	out = append(out, p.Device.seed[:]...)
-	out = binary.AppendUvarint(out, uint64(p.Mark.Length))
+	out = binary.AppendUvarint(out, checkedint.ClampUint64(p.Mark.Length))
 	return append(out, p.Mark.Head[:]...)
 }
 

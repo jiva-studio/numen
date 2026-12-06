@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/shared/identity"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 func epoch() time.Time { return time.Date(2026, time.November, 22, 12, 0, 0, 0, time.UTC) }
@@ -50,8 +51,8 @@ func split(t *testing.T, b []byte) [][]byte {
 	entries := make([][]byte, 0, count)
 	for range count {
 		size, n := binary.Uvarint(b)
-		entries = append(entries, b[n:n+int(size)])
-		b = b[n+int(size):]
+		entries = append(entries, b[n:n+checkedint.ClampUint64ToInt(size)])
+		b = b[n+checkedint.ClampUint64ToInt(size):]
 	}
 	if len(b) != 0 {
 		t.Fatalf("%d bytes after the entries", len(b))
@@ -212,7 +213,7 @@ func TestParseChain_NamesABadSignatureWhereTheSignedFieldsChange(t *testing.T) {
 	device := newDevice(t)
 	chain := mustAppend(t, a.chain, a.recovery, device.Public(), "Laptop", epoch())
 	b := chain.Bytes()
-	seconds := binary.BigEndian.AppendUint64(nil, uint64(epoch().Unix()))
+	seconds := binary.BigEndian.AppendUint64(nil, checkedint.ConvertToUint64Bits(epoch().Unix()))
 	places := map[string]int{
 		"the device name":     bytes.Index(b, []byte("Laptop")),
 		"the time":            bytes.LastIndex(b, seconds),
