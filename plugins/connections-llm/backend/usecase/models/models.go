@@ -55,7 +55,7 @@ func New(gateway ports.Gateway, requestLimits ports.RequestLimits, lists Lists) 
 			cache.WithDir(lists.Dir),
 			cache.WithDisk(lists.Dir != ""),
 			cache.WithTTL(ListLifetime),
-			cache.WithAsync(true),
+			cache.WithBackground(cache.Spawn),
 			cache.WithErrorHandler(lists.Report),
 		),
 	}, nil

@@ -27,15 +27,15 @@ type Catalog struct {
 	models *cache.Cache[[]model.Model]
 }
 
-// New returns a catalog. With isAsync, a list that is not cached is loaded in the background.
-func New(lister Lister, isAsync bool) *Catalog {
+// New returns a catalog. With a background, a list that is not cached is loaded in the background.
+func New(lister Lister, background func(run func())) *Catalog {
 	return &Catalog{
 		lister: lister,
 		models: cache.New[[]model.Model](
 			"models",
 			cache.WithTimeout(modelListLimit),
 			cache.WithFailureBackoff(failureBackoff),
-			cache.WithAsync(isAsync),
+			cache.WithBackground(background),
 		),
 	}
 }
