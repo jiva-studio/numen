@@ -1,8 +1,10 @@
 package pdfium
 
 import (
+	"bytes"
 	"fmt"
 	"image"
+	"image/jpeg"
 	"io"
 	"math"
 
@@ -180,3 +182,18 @@ func recoverPanic[T any](what string, answer *T, err *error) {
 		*answer, *err = none, fmt.Errorf("%s raised %v", what, raised)
 	}
 }
+
+// RenderJPEGAtWidth is RenderPageAtWidth encoded as a JPEG.
+func (s *Scan) RenderJPEGAtWidth(index, width, maxPixels int) ([]byte, error) {
+	drawing, err := s.RenderPageAtWidth(index, width, maxPixels)
+	if err != nil {
+		return nil, err
+	}
+	var out bytes.Buffer
+	if err := jpeg.Encode(&out, drawing, &jpeg.Options{Quality: jpegQuality}); err != nil {
+		return nil, err
+	}
+	return out.Bytes(), nil
+}
+
+const jpegQuality = 85

@@ -8,7 +8,12 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"time"
+
+	readability "github.com/go-shiori/go-readability"
+
+	"github.com/jiva-studio/numen/plugins/tools-media-importer/backend/usecase/download"
 )
 
 const maxPageBytes = 8 << 20
@@ -72,4 +77,13 @@ func (c *Client) Fetch(ctx context.Context, target string) (io.ReadCloser, error
 		return nil, errors.Join(fmt.Errorf("%s answered %s", target, answer.Status), answer.Body.Close())
 	}
 	return limitedBody{Reader: io.LimitReader(answer.Body, maxPageBytes), Closer: answer.Body}, nil
+}
+
+// ReadArticle returns the title and the text of the article in a page published at address.
+func (*Client) ReadArticle(page io.Reader, address *url.URL) (download.Article, error) {
+	read, err := readability.FromReader(page, address)
+	if err != nil {
+		return download.Article{}, err
+	}
+	return download.Article{Title: read.Title, Text: read.TextContent}, nil
 }
