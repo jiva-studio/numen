@@ -252,3 +252,44 @@ func TestAToolThatIgnoresTheStopIsKilledWhenTheGraceHasPassed(t *testing.T) {
 	}
 	waitFor(t, "the child ending", func() bool { return !isAlive(child) })
 }
+
+// A tool that ends on the polite stop while its child ignores it and holds the output streams is
+// still ended with the child when the grace has passed, after the run has returned.
+func TestAChildThatIgnoresTheStopAndHoldsTheStreamsIsKilledAfterTheRunReturns(t *testing.T) {
+	folder := t.TempDir()
+	tool := filepath.Join(t.TempDir(), "leaver")
+	body := "#!/bin/sh\n(trap '' TERM; exec sleep 600) &\necho $! > \"$1/child.tmp\"\n" +
+		"mv \"$1/child.tmp\" \"$1/child\"\nwait\n"
+	if err := os.WriteFile(tool, []byte(body), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	timer := &heldTimer{}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	returned := make(chan struct{})
+	go func() {
+		defer close(returned)
+		_, _, _ = NewRunner(timer).Run(ctx, []string{tool}, nil, nil, folder)
+	}()
+	var child int
+	waitFor(t, "the tool starting its child", func() bool {
+		pid, ok := readPID(filepath.Join(folder, "child"))
+		child = pid
+		return ok
+	})
+	cancel()
+	select {
+	case <-returned:
+	case <-time.After(30 * time.Second):
+		t.Fatal("the run did not return")
+	}
+	if !isAlive(child) {
+		t.Fatal("the child ended without the kill")
+	}
+	kill := timer.getKill()
+	if kill == nil {
+		t.Fatal("no kill was scheduled")
+	}
+	kill()
+	waitFor(t, "the child ending", func() bool { return !isAlive(child) })
+}
