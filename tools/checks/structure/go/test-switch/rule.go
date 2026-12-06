@@ -106,6 +106,9 @@ func Check(t *testing.T, workspace load.WorkspacePackages) {
 }
 
 func getRelativePath(root, filename string) string {
+	if absolute, err := filepath.Abs(root); err == nil {
+		root = absolute
+	}
 	for _, path := range []*string{&root, &filename} {
 		if resolved, err := filepath.EvalSymlinks(*path); err == nil {
 			*path = resolved
