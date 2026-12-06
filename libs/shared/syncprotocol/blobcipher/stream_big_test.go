@@ -11,6 +11,7 @@ import (
 
 	"golang.org/x/crypto/chacha20poly1305"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/blobcipher"
 )
 
@@ -714,7 +715,7 @@ func TestOpenStream_SinkErrorSourceErrorAndPrefixBoundaries(t *testing.T) {
 
 	// Length prefix exactly 1 byte larger than available stream bytes fails with ErrCannotOpen.
 	stream := buildStream([]byte("milk"))
-	putLength(stream, uint64(len(stream)-8+1))
+	putLength(stream, checkedint.ClampUint64(len(stream)-8+1))
 	if _, err := readPayloadOf(t, l, buildBlobOfStream(t, l, stream)); !errors.Is(err, blobcipher.ErrCannotOpen) {
 		t.Errorf("prefix 1 over stream: err = %v, want ErrCannotOpen", err)
 	}

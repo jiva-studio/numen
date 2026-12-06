@@ -3,10 +3,21 @@ package tokenizer_test
 import (
 	"encoding/base64"
 	"encoding/binary"
+	"math"
 	"slices"
 	"strings"
 	"testing"
 )
+
+func toUint32(n int) uint32 {
+	if n < 0 {
+		return 0
+	}
+	if n > math.MaxUint32 {
+		return math.MaxUint32
+	}
+	return uint32(n)
+}
 
 // charsmapNode is a node of the byte trie buildCharsmapTrie lays out.
 type charsmapNode struct {
@@ -85,7 +96,7 @@ func buildCharsmapTrie(t *testing.T, keys map[string]uint32) []uint32 {
 			used[base^uint32(label)] = true
 		}
 		if node.value >= 0 {
-			set(base, 1<<31|uint32(node.value))
+			set(base, 1<<31|toUint32(node.value))
 		}
 		for _, label := range labels {
 			child := base ^ uint32(label)
@@ -100,7 +111,7 @@ func buildCharsmapTrie(t *testing.T, keys map[string]uint32) []uint32 {
 func encodeCharsmap(units []uint32, strs []byte) string {
 	// precompiled_charsmap is the trie size in bytes as a little-endian uint32, the trie units, then
 	// the NUL-terminated normalized strings.
-	raw := binary.LittleEndian.AppendUint32(nil, uint32(4*len(units)))
+	raw := binary.LittleEndian.AppendUint32(nil, toUint32(4*len(units)))
 	for _, unit := range units {
 		raw = binary.LittleEndian.AppendUint32(raw, unit)
 	}
@@ -118,7 +129,7 @@ func buildCharsmap(t *testing.T, mapping map[string]string) string {
 			}
 		}
 	}) {
-		keys[key] = uint32(len(strs))
+		keys[key] = toUint32(len(strs))
 		strs = append(append(strs, mapping[key]...), 0)
 	}
 	return encodeCharsmap(buildCharsmapTrie(t, keys), strs)

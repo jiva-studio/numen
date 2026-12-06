@@ -41,7 +41,7 @@ func parseCharsmap(encoded string) (*charsmap, error) {
 	if size%4 != 0 {
 		return nil, fmt.Errorf("the trie size %d is not a multiple of 4", size)
 	}
-	if size > uint64(len(raw)-4) {
+	if size > uint64(len(raw))-4 {
 		return nil, fmt.Errorf("the trie size %d exceeds the %d bytes of the charsmap", size, len(raw)-4)
 	}
 	trie := make([]uint32, size/4)

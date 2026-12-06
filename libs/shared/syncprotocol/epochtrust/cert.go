@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 )
@@ -36,8 +37,8 @@ func GetCertMessage(cert Cert) []byte {
 	message := append([]byte(certLabel), 0)
 	message = append(message, cert.EpochKey...)
 	message = binary.BigEndian.AppendUint64(message, cert.Serial)
-	message = binary.BigEndian.AppendUint64(message, uint64(cert.NotBefore))
-	return binary.BigEndian.AppendUint64(message, uint64(cert.NotAfter))
+	message = binary.BigEndian.AppendUint64(message, checkedint.ConvertToUint64Bits(cert.NotBefore))
+	return binary.BigEndian.AppendUint64(message, checkedint.ConvertToUint64Bits(cert.NotAfter))
 }
 
 // SignCert returns the certificate of epochKey signed by the root key. The serial starts at 1.

@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/protocol"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
@@ -62,7 +63,7 @@ type FileChangeLister interface {
 
 func (c *FileClient) ListFileChanges(ctx context.Context, q FileChangeQuery) (FileChangePage, error) {
 	res, err := c.files.ListFileChanges(ctx, request(c.vault, &v1.ListFileChangesRequest{
-		Since: newCursorMessage(q.Since), Events: q.Events, Limit: int32(min(q.Limit, 1<<30)),
+		Since: newCursorMessage(q.Since), Events: q.Events, Limit: checkedint.ClampInt32(min(q.Limit, 1<<30)),
 	}))
 	if connect.CodeOf(err) == connect.CodeInvalidArgument {
 		return FileChangePage{}, fmt.Errorf("%w: %w", ErrInvalidFileChangeQuery, err)

@@ -8,12 +8,13 @@ import (
 	"golang.org/x/sys/unix"
 
 	machinedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 func readPlatformHardware() machinedomain.Specs {
 	var hw machinedomain.Specs
 	if bytes, err := unix.SysctlUint64("hw.memsize"); err == nil {
-		hw.TotalRAMMB = int64(bytes / bytesPerMB)
+		hw.TotalRAMMB = checkedint.ClampUint64ToInt64(bytes / bytesPerMB)
 	}
 	if physical, err := unix.SysctlUint32("hw.physicalcpu"); err == nil {
 		hw.PhysicalCPUs = int(physical)

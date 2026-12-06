@@ -7,6 +7,8 @@ import (
 	"fmt"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 func waitExit(pid int) (err error) {
@@ -31,8 +33,8 @@ func waitExit(pid int) (err error) {
 			return nil
 		case err != nil:
 			return fmt.Errorf("wait for process %d on kqueue: %w", pid, err)
-		case n == 1 && events[0].Flags&unix.EV_ERROR != 0 && unix.Errno(events[0].Data) != unix.ESRCH:
-			return fmt.Errorf("wait for process %d on kqueue: %w", pid, unix.Errno(events[0].Data))
+		case n == 1 && events[0].Flags&unix.EV_ERROR != 0 && unix.Errno(checkedint.ClampUint64(int(events[0].Data))) != unix.ESRCH:
+			return fmt.Errorf("wait for process %d on kqueue: %w", pid, unix.Errno(checkedint.ClampUint64(int(events[0].Data))))
 		}
 		return nil
 	}

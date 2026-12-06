@@ -21,6 +21,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/clock"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
 	"github.com/jiva-studio/numen/libs/shared/identity"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 	"github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1/numenv1connect"
 )
@@ -204,7 +205,7 @@ func toPublicIdentity(record fakeIdentity) account.PublicIdentity {
 		DeviceSignKey:      device.Sign,
 		Chain:              record.Chain.Bytes(),
 		KeyEpoch:           record.Chain.GetKeyHistory().Epoch(),
-		ChainLength:        uint32(record.Chain.Len()),
+		ChainLength:        checkedint.ClampUint32(record.Chain.Len()),
 		IsRevoked:          isRevoked(record),
 	}
 }

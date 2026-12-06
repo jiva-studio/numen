@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 const (
@@ -108,14 +110,14 @@ func (s *Sealer) ReadStoredAt(p []byte, off int64, plain io.ReaderAt) (int, erro
 }
 
 func (s *Sealer) sealChunk(sealed, stream []byte, index uint64, plain io.ReaderAt) ([]byte, error) {
-	start := int64(index) * bigChunkSize
+	start := checkedint.ClampUint64ToInt64(index) * bigChunkSize
 	end := min(start+bigChunkSize, s.padded)
 	chunk := stream[:end-start]
 	clear(chunk)
 	// gomutants:disable-next-line CONDITIONALS_BOUNDARY reason="start is a multiple of bigChunkSize and never equals lengthPrefixSize"
 	if start < lengthPrefixSize {
 		var prefix [lengthPrefixSize]byte
-		binary.BigEndian.PutUint64(prefix[:], uint64(s.plainSize))
+		binary.BigEndian.PutUint64(prefix[:], checkedint.ClampInt64ToUint64(s.plainSize))
 		copy(chunk, prefix[start:])
 	}
 	from, to := max(start, lengthPrefixSize), min(end, lengthPrefixSize+s.plainSize)
@@ -139,7 +141,7 @@ func ParseHeader(header []byte) (Header, error) {
 }
 
 func GetChunkOffset(chunkLog2 byte, chunkIndex uint64) int64 {
-	return headerSize + int64(chunkIndex)*(int64(1)<<chunkLog2+tagSize)
+	return headerSize + checkedint.ClampUint64ToInt64(chunkIndex)*(int64(1)<<chunkLog2+tagSize)
 }
 
 // PlainReader returns the payload of a stored stream chunk by chunk, authenticating each chunk before it returns
@@ -205,7 +207,7 @@ func newPlainReader(revisionKey [32]byte, fileID [16]byte, header [headerSize]by
 	// gomutants:disable-next-line INTEGER_INCREMENT reason="opened is always sliced to r.opened[:0] before opening each chunk"
 	reader := &PlainReader{chunks: chunks, source: source, index: index, chunkStride: stride, header: header, sealed: make([]byte, stride), opened: make([]byte, 0, stride)}
 	if index > 0 {
-		reader.remaining, reader.hasSize = max(0, plainSize-(int64(index)<<chunkLog2-lengthPrefixSize)), true
+		reader.remaining, reader.hasSize = max(0, plainSize-(checkedint.ClampUint64ToInt64(index)<<chunkLog2-lengthPrefixSize)), true
 	}
 	return reader, nil
 }

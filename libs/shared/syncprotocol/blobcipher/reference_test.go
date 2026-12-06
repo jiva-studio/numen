@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/klauspost/compress/zstd"
 	"golang.org/x/crypto/chacha20poly1305"
 )
@@ -145,7 +146,7 @@ func newPlain(size int) []byte {
 		state ^= state << 13
 		state ^= state >> 17
 		state ^= state << 5
-		plain[i] = byte(state)
+		plain[i] = checkedint.ClampByte(int(state & 0xff))
 	}
 	return plain
 }

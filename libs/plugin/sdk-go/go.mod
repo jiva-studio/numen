@@ -7,7 +7,7 @@ require (
 	github.com/google/jsonschema-go v0.4.3
 	github.com/jiva-studio/numen/libs/shared/atomicfile v0.0.0
 	github.com/jiva-studio/numen/libs/shared/identity v0.0.0
-	github.com/jiva-studio/numen/libs/shared/netaddr v0.0.0 // indirect
+	github.com/jiva-studio/numen/libs/shared/netaddr v0.0.0
 	github.com/jiva-studio/numen/libs/shared/note v0.0.0
 	github.com/jiva-studio/numen/libs/shared/pathscope v0.0.0 // indirect
 	github.com/jiva-studio/numen/libs/shared/protocol v0.0.0

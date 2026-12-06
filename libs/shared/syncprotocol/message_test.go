@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 )
@@ -31,7 +32,7 @@ func TestGetSignInMessage_JoinsTheLabelAudienceNonceExpiryKeyAndVersionInTheFroz
 	want = binary.AppendUvarint(want, uint64(len(challenge.GetAudience())))
 	want = append(want, challenge.GetAudience()...)
 	want = append(want, challenge.GetNonce()...)
-	want = binary.BigEndian.AppendUint64(want, uint64(challenge.GetExpiresAt()))
+	want = binary.BigEndian.AppendUint64(want, checkedint.ConvertToUint64Bits(challenge.GetExpiresAt()))
 	want = append(want, key...)
 	want = binary.BigEndian.AppendUint32(want, 1)
 	if !bytes.Equal(got, want) {
@@ -118,7 +119,7 @@ func TestGetVaultDeleteMessage_JoinsTheLabelChallengeKeyVaultAndVersionInTheFroz
 	want = binary.AppendUvarint(want, uint64(len(challenge.GetAudience())))
 	want = append(want, challenge.GetAudience()...)
 	want = append(want, challenge.GetNonce()...)
-	want = binary.BigEndian.AppendUint64(want, uint64(challenge.GetExpiresAt()))
+	want = binary.BigEndian.AppendUint64(want, checkedint.ConvertToUint64Bits(challenge.GetExpiresAt()))
 	want = append(want, key...)
 	want = append(want, vault...)
 	want = binary.BigEndian.AppendUint32(want, 1)

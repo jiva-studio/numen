@@ -6,6 +6,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
 
@@ -43,7 +44,7 @@ type ChainPublish struct {
 // after wait, at most 20 seconds, or the next change. It drops the blobs the version sinceVersion covers.
 func (c *Client) GetLinkWork(ctx context.Context, sinceVersion uint64, wait time.Duration) (LinkWork, error) {
 	response, err := c.rpc.GetLinkWork(ctx, connect.NewRequest(&v1.GetLinkWorkRequest{
-		SinceVersion: sinceVersion, WaitSeconds: uint32(max(wait, 0) / time.Second),
+		SinceVersion: sinceVersion, WaitSeconds: checkedint.ClampUint32(int(max(wait, 0) / time.Second)),
 	}))
 	if err != nil {
 		return LinkWork{}, readError(err)

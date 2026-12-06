@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 )
 
@@ -20,7 +21,7 @@ var ErrInvalidRestoreEpoch = errors.New("the restore epoch is invalid")
 func GetRestoreEpochMessage(id []byte, issuedAt int64) []byte {
 	message := append([]byte(restoreEpochLabel), 0)
 	message = append(message, id...)
-	return binary.BigEndian.AppendUint64(message, uint64(issuedAt))
+	return binary.BigEndian.AppendUint64(message, checkedint.ConvertToUint64Bits(issuedAt))
 }
 
 // CheckRestoreEpoch checks the sizes of the epoch and its signature against the key of the server.

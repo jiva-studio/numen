@@ -4,6 +4,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 )
 
@@ -74,7 +75,7 @@ func TestGetPartSize_KeepsTheDefaultUpToItsLimitAndGrowsInMebibytesAbove(t *test
 			if part%(1<<20) != 0 || part < syncprotocol.DefaultPartSize || part > syncprotocol.MaxPartSize {
 				t.Errorf("GetPartSize(%d) = %d, want a multiple of 1 MiB from the default to the maximum", size, part)
 			}
-			if err := syncprotocol.CheckReserveMultipart(uint64(size), uint64(part)); err != nil {
+			if err := syncprotocol.CheckReserveMultipart(checkedint.ConvertToUint64Bits(size), checkedint.ConvertToUint64Bits(part)); err != nil {
 				t.Errorf("GetPartSize(%d) = %d is refused: %v", size, part, err)
 			}
 		})
