@@ -163,7 +163,7 @@ func TestTestSwitchRule_ReadsTheShippedModulesAndNotTools(t *testing.T) {
 }
 
 // A checkout whose parent folder name ends in test is still read: the folders are taken from the path below the root.
-func TestTestSwitchRule_ReadsATreeUnderAParentNamedTest(t *testing.T) {
+func TestTestSwitchRule_FindsTheSwitchInATreeInsideAFolderNamedTest(t *testing.T) {
 	dir := writeFixtureAt(t, filepath.Join(t.TempDir(), "numen-test"), map[string]string{
 		"plugins/ocr/backend/engine/p.go": "package p\n\nconst Env = \"NUMEN_TEST_MOCK\"\n",
 	})
