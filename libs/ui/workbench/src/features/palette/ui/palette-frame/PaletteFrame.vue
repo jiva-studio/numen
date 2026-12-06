@@ -17,8 +17,6 @@ defineProps<{
   to: string | HTMLElement
 }>()
 
-trackOpenModal()
-
 defineEmits<{
   /** A press on the backdrop itself. */
   (event: 'ground'): void
@@ -30,6 +28,8 @@ defineSlots<{
   /** What the panel holds. */
   default(): VNode[]
 }>()
+
+trackOpenModal()
 </script>
 
 <template>
