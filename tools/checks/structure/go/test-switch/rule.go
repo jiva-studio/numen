@@ -86,8 +86,6 @@ func getSwitchUses(pkgs []*packages.Package) (uses []switchUse, scanned int) {
 			uses = append(uses, getFileSwitchUses(pkg, file)...)
 		}
 	}
-		}
-	}
 	slices.SortFunc(uses, func(a, b switchUse) int { return strings.Compare(a.position+" "+a.what, b.position+" "+b.what) })
 	return slices.CompactFunc(uses, func(a, b switchUse) bool { return a == b }), scanned
 }
