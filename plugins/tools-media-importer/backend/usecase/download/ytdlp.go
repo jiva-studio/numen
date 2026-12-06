@@ -24,7 +24,7 @@ type ytDLP struct {
 	runner       Runner
 	files        Files
 	paths        Paths
-	version      versionMemo
+	version      *versionMemo
 	probeTimeout time.Duration
 	clock        Clock
 	info         *infoFiles
@@ -41,6 +41,7 @@ func newYtDLP(c fetch.Config, runner Runner, files Files, paths Paths, output Ou
 		runner:       runner,
 		files:        files,
 		paths:        paths,
+		version:      &versionMemo{mu: sync.Mutex{}, value: "", isRead: false},
 		probeTimeout: defaultProbeTimeout,
 		clock:        clock.System{},
 		info:         newInfoFiles(),
@@ -79,23 +80,17 @@ func (v *ytDLP) getVersion(ctx context.Context) string {
 	if v.version.isRead {
 		return v.version.value
 	}
-	value := v.readVersion(ctx)
+	value := ""
+	if v.command.isPresent() {
+		probe, cancel := context.WithTimeout(ctx, v.probeTimeout)
+		defer cancel()
+		if output, err := run(probe, v.runner, v.command, nil, "--version"); err == nil {
+			value = strings.TrimSpace(string(output))
+		}
+	}
 	v.version.isRead = ctx.Err() == nil
 	v.version.value = value
 	return value
-}
-
-func (v *ytDLP) readVersion(parent context.Context) string {
-	if !v.command.isPresent() {
-		return ""
-	}
-	ctx, cancel := context.WithTimeout(parent, v.probeTimeout)
-	defer cancel()
-	output, err := run(ctx, v.runner, v.command, nil, "--version")
-	if err != nil {
-		return ""
-	}
-	return strings.TrimSpace(string(output))
 }
 
 func (v *ytDLP) readInfo(ctx context.Context, pos string) ([]byte, error) {

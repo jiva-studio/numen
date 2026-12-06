@@ -4,7 +4,6 @@
 package service
 
 import (
-	"cmp"
 	"context"
 	"time"
 
@@ -28,7 +27,6 @@ type Config struct {
 	Now       ports.Clock
 	Cores     int
 	Scheduler ports.ScheduleAlgorithm
-	Zone *time.Location
 }
 
 type flashReview = assembly.UseCases[presetUseCases]
@@ -53,7 +51,6 @@ type Backend struct {
 // New makes the backend over the host's vault.
 func New(cfg Config) *Backend {
 	hostPorts := hostports.New(cfg.GetVault, cfg.Store)
-	cfg.Zone = cmp.Or(cfg.Zone, time.Local)
 	b := &Backend{
 		vaultSession: &vaultSession{getHostVault: cfg.GetVault, notes: hostPorts.Notes}, ports: hostPorts,
 		now: cfg.Now, entropy: clock.Entropy{}, cfg: cfg, runs: flashcards.NewRunRegistry(), flash: nil,
@@ -71,7 +68,7 @@ func (b *Backend) getFlashConfig() assembly.Config {
 	return assembly.Config{
 		Readers: c.Readers, Notes: b.ports.Notes, Cards: cards.NewRead(c.Readers, c.Links), NewCardIDAssigner: c.NewCardIDAssigner,
 		Index: b.updateIndex, Logs: b.ports.Logs, Schedules: b.ports.GetScheduleStore("schedules"), DayCounts: b.ports.GetScheduleStore("days"),
-		Report: hostclient.ReportError, Day: review.Day{Starts: 0, In: b.cfg.Zone}, Now: b.now, Entropy: b.entropy, Runs: b.runs, Cores: b.cfg.Cores, Scheduler: b.cfg.Scheduler,
+		Report: hostclient.ReportError, Day: review.Day{Starts: 0, In: time.Local}, Now: b.now, Entropy: b.entropy, Runs: b.runs, Cores: b.cfg.Cores, Scheduler: b.cfg.Scheduler,
 	}
 }
 

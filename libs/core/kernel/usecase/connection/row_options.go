@@ -50,15 +50,14 @@ type GrantRevision func(pluginID string) (string, bool, error)
 // operations for the list of running plugins (nil names them by their ids), and the connections a provider
 // reaches through its grants.
 type OptionsDeps struct {
-	Resolve     connectionport.ResolveConnection
-	ReadSecrets connectionport.ReadConnectionSecrets
-	Source      connectionport.ProviderSource
-	Running     RunningProviders
-	Lists       *Lists
-	Titles      OperationTitles
-	Grants      GrantRevision
-	// Background runs work on a goroutine of its own, in a context that carries the limit RefreshLimit.
-	Background func(work func(ctx context.Context))
+	Resolve         connectionport.ResolveConnection
+	ReadSecrets     connectionport.ReadConnectionSecrets
+	Source          connectionport.ProviderSource
+	Running         RunningProviders
+	Lists           *Lists
+	Titles          OperationTitles
+	Grants          GrantRevision
+	RunInBackground func(work func(ctx context.Context))
 }
 
 // Options lists the values a row field of a connection can take. A listing is kept in the lists and
@@ -129,7 +128,7 @@ func (o *Options) RefreshOptions(
 // every listing kept for the connection, with the connection as it is now and past any list the provider
 // keeps. A failure keeps nothing.
 func (o *Options) RefreshConnection(connectionID string) {
-	o.deps.Background(func(ctx context.Context) {
+	o.deps.RunInBackground(func(ctx context.Context) {
 		o.refreshKept(ctx, connectionID, o.deps.Source.OpenProvider, true)
 	})
 }
@@ -149,7 +148,7 @@ func (o *Options) RefreshRunning(connectionID string) {
 	if !o.deps.Lists.begin(connectionID) {
 		return
 	}
-	o.deps.Background(func(ctx context.Context) {
+	o.deps.RunInBackground(func(ctx context.Context) {
 		defer o.deps.Lists.end(connectionID)
 		openRunning := func(ctx context.Context, pluginID string) (connectionport.Provider, func(), error) {
 			provider, release, isRunning := o.deps.Running.OpenRunningProvider(ctx, pluginID)

@@ -132,7 +132,7 @@ func useCasesOf(all *connectiontest.Connections, source connectionport.ProviderS
 		Reads: Reads{List: all.List, ListTypes: all.ListTypes, RowOptions: connections.NewOptions(connections.OptionsDeps{
 			Resolve: all.Resolve.Execute, ReadSecrets: all.ReadSecrets.Execute, Source: source, Running: notRunning{},
 			Lists:  connections.NewLists(&memoryLists{byPlugin: map[string][]connection.OptionList{}}, sameConfig{}),
-			Grants: func(string) (string, bool, error) { return "", false, nil }, Background: connectiontest.RunInBackground,
+			Grants: func(string) (string, bool, error) { return "", false, nil }, RunInBackground: connectiontest.RunInBackground,
 		})},
 	}
 }
