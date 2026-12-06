@@ -1,6 +1,6 @@
 import type { PlacedEdge } from '../../edge'
 import type { PlacedNode } from '../../node'
-import type { PlexEdge } from '../../../../types'
+import type { PlexEdge } from '../../../plexGraph'
 import { routeEdge, type EdgeRouting } from './routing'
 
 export interface RouteEdgesOptions {

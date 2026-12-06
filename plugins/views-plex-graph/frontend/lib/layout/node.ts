@@ -1,5 +1,5 @@
 import type { Position, Size } from '@numen/ui'
-import type { PlexNode } from '../../types'
+import type { PlexNode } from '../plexGraph'
 import { HANDLE_STROKE } from './handle'
 
 export type { Position }

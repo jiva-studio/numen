@@ -5,7 +5,7 @@ import type { NodesByRelation } from './placement'
 import { createRandom } from '../../fixtures/random'
 import { RELATION_NAMES } from '../../relation'
 import type { PlacedNode } from '../../node'
-import type { PlexNode, PlexRelation } from '../../../../types'
+import type { PlexNode, PlexRelation } from '../../../plexGraph'
 
 const FIRST_BOX_AT_LEAST = 100
 const STEP = 10

@@ -15,7 +15,7 @@ import {
   type PlexViewProps,
 } from './props'
 import type { GestureRole, PlacedNode } from '../../../lib/layout/node'
-import type { PlexWidget } from '../../../types'
+import type { PlexWidget } from '../../model/plexWidget'
 import { DEFAULT_BEHAVIOR } from '../../model/behavior'
 import { WORDS as words } from '../../../words'
 import { useAttention } from '../../model/useAttention'

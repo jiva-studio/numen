@@ -16,7 +16,7 @@ import {
 import { createPlexTab } from './usePlexTab'
 import { createPlexTabDeps, type PlexHost } from './tabDeps'
 import { WORDS as words } from '../words'
-import type { PlexTabState, PlexView } from '../types'
+import type { PlexTabState, PlexView } from './plexTabState'
 
 /** The word plex tabs are filed under. */
 export const PLEX = 'plex'

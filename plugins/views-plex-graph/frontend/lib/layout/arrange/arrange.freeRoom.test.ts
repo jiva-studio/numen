@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { arrangePlex } from './arrange'
 import { getFootprint } from './layout/placement'
 import type { PlacedNode } from '../node'
-import type { PlexGraph, PlexNode, PlexRelation } from '../../../types'
+import type { PlexGraph, PlexNode, PlexRelation } from '../../plexGraph'
 
 const COUNTS: Readonly<Record<string, number>> = {
   parent: 3,

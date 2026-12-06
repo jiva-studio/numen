@@ -10,7 +10,7 @@ import { routeEdges } from './routeEdges'
 import { graphs } from '../../fixtures/graphs'
 import { ARROW_LENGTH, getArrow, getHeading, getLength, createPointOnCurve } from '../../edge'
 import type { PlacedNode } from '../../node'
-import type { EdgeArrow, PlexEdge, PlexGraph, PlexNodeRelation } from '../../../../types'
+import type { EdgeArrow, PlexEdge, PlexGraph, PlexNodeRelation } from '../../../plexGraph'
 
 /** The ink of the label font, as the window measures it. */
 const TYPE = { ascent: 9, descent: 3, xHeight: 6 }

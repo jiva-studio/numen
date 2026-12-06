@@ -1,7 +1,7 @@
 /** A tall narrow window with a wide focus: a side block takes the height of the window above and below the focus. */
 import { describe, expect, it } from 'vitest'
 import { arrangePlex } from './arrange'
-import type { PlexGraph, PlexNode, PlexRelation } from '../../../types'
+import type { PlexGraph, PlexNode, PlexRelation } from '../../plexGraph'
 
 const WINDOW = { width: 912.234, height: 1320.125 }
 const SCALE = 1.2

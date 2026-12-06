@@ -10,7 +10,7 @@ import { expect, fn, userEvent } from 'storybook/test'
 import { computed } from 'vue'
 import PlexNodeHandle from './PlexNodeHandle.vue'
 import { RELATION_NAMES } from '../../../lib/layout/relation'
-import type { PlexNodeRelation } from '../../../types'
+import type { PlexNodeRelation } from '../../../lib/plexGraph'
 
 interface Knobs {
   x: number

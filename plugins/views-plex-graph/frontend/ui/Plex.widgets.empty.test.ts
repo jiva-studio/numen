@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Plex from './Plex.vue'
 import type { Size } from '../lib/layout/arrange'
 import type { Clock, Viewport } from '@numen/ui'
-import type { PlexGraph } from '../types'
+import type { PlexGraph } from '../lib/plexGraph'
 
 const FAMILY: PlexGraph = {
   nodes: [

@@ -1,6 +1,6 @@
 import { RELATION_NAMES } from '../relation'
 import { createName } from './titles'
-import type { PlexEdge, PlexGraph, PlexNode, PlexRelation } from '../../../types'
+import type { PlexEdge, PlexGraph, PlexNode, PlexRelation } from '../../plexGraph'
 
 export type RelationCounts = Readonly<Partial<Record<PlexRelation, number>>>
 

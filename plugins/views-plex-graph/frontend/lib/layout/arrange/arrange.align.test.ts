@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { arrangePlex } from './arrange'
 import { getFootprint, getFootprintCenterY, type NodeRoom } from './layout/placement'
-import type { PlexGraph, PlexNode } from '../../../types'
+import type { PlexGraph, PlexNode } from '../../plexGraph'
 
 const WIDTH = 120
 const COUNT = 6
