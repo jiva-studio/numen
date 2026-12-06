@@ -1,4 +1,4 @@
-// Package model asks the connections of the plugin through the host, and holds the mock proofreader.
+// Package model asks the connections of the plugin through the host.
 package model
 
 import (
@@ -39,17 +39,5 @@ func NewAsk(complete Completer) func(ctx context.Context, instruction, prompt st
 			return "", err
 		}
 		return result.GetText(), nil
-	}
-}
-
-// WithMock returns a Completer that answers with the mock proofreader where the settings hold no
-// connection, and asks complete otherwise.
-func WithMock(complete Completer) Completer {
-	return func(ctx context.Context, request *llm.CompleteRequest, priority connection.Priority) (*llm.CompleteResult, error) {
-		result, err := complete(ctx, request, priority)
-		if errors.Is(err, connection.ErrNoConnection) {
-			return CompleteMock(ctx, request)
-		}
-		return result, err
 	}
 }
