@@ -178,5 +178,5 @@ func GetWhenConfig(settingsDeps Parts, plugins pluginmanifest.PluginLister) plug
 }
 
 func OpenGetSettings(s Parts) *settingsusecase.Get {
-	return settingsusecase.NewGet(CreateSettingsStore(s).ReadJSON, s.Infos.GetPluginInfos, newListAppSettings(s).Execute, settingsadapter.GetAppSettingGroups)
+	return settingsusecase.NewGet(CreateSettingsStore(s).ReadJSON, CreateSettingsStore(s).GetPath, s.Infos.GetPluginInfos, newListAppSettings(s).Execute, settingsadapter.GetAppSettingGroups)
 }
