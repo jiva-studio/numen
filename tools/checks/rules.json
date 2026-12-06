@@ -1216,6 +1216,25 @@
       "workspace": true
     },
     {
+      "name": "go/test-switch",
+      "paths": [
+        "**/*.go",
+        "**/go.mod",
+        "go.work"
+      ],
+      "tags": [
+        "structure",
+        "go",
+        "core",
+        "plugin",
+        "slow"
+      ],
+      "selftest": "structure/go/test-switch/check_test.go",
+      "runner": "go",
+      "target": "test-switch",
+      "workspace": true
+    },
+    {
       "name": "go/use-case-timer",
       "paths": [
         "libs/core/*/usecase/**",
