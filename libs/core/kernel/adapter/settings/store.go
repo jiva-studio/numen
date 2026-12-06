@@ -114,7 +114,7 @@ func (s *Store) ReadCheckedAt(path string) (File, error) {
 	return target, nil
 }
 
-// GetPath returns the path of the settings file.
+// GetPath returns the path of the settings file the store reads and writes, and an error where the machine names none.
 func (s *Store) GetPath() (string, error) { return s.getPath() }
 
 // ReadJSON returns the checked settings as JSON and the version of the state read.
