@@ -77,12 +77,12 @@ func lines(raw string) int {
 // An answer written to the log is returned as itself. The file is the history a
 // schedule is replayed from, so what is written has to survive being read.
 func FuzzWriteAnswer(f *testing.F) {
-	f.Add("a", "0123456789", "Word", int64(1767225600000), uint8(3), int64(1200), "")
-	f.Add("b", "", "", int64(0), uint8(0), int64(0), "a")
-	f.Add("", "c", "f", int64(-62135596800000), uint8(1), int64(-1), "")
-	f.Add("«»\x00", "карточка", "文字", int64(253402300799000), uint8(4), int64(1), "")
+	f.Add("a", "0123456789", "Word", int64(1767225600000), int8(3), int64(1200), "")
+	f.Add("b", "", "", int64(0), int8(0), int64(0), "a")
+	f.Add("", "c", "f", int64(-62135596800000), int8(1), int64(-1), "")
+	f.Add("«»\x00", "карточка", "文字", int64(253402300799000), int8(4), int64(1), "")
 
-	f.Fuzz(func(t *testing.T, id, card, reviewCard string, ms int64, rating uint8, took int64, undoes string) {
+	f.Fuzz(func(t *testing.T, id, card, reviewCard string, ms int64, rating int8, took int64, undoes string) {
 		// A stamp is written as four digits of year and read back as RFC 3339,
 		// so an instant outside the years a stamp can spell is not one a log
 		// carries.

@@ -14,7 +14,7 @@ type Card struct {
 	Lapses     int
 	Stability  float64
 	Difficulty float64
-	Phase      uint8
+	Phase      int8
 }
 
 // IsNew reports whether the card has never been answered.

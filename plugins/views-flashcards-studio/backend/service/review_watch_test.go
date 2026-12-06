@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/api"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
@@ -67,7 +68,7 @@ func TestADeckNamingNoPresetReachesBelowTheDefaults(t *testing.T) {
 	if one.Preset != "" || one.Reviewed != 0 {
 		t.Errorf("the day came to %+v", one)
 	}
-	if one.New != int32(defaults.NewADay) || one.Reviews != int32(defaults.ReviewsADay) {
+	if one.New != checkedint.ClampInt32(defaults.NewADay) || one.Reviews != checkedint.ClampInt32(defaults.ReviewsADay) {
 		t.Errorf("the day holds %+v", one)
 	}
 }

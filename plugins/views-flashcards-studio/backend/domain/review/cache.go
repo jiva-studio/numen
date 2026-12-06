@@ -41,5 +41,5 @@ type ScheduleCache struct {
 	Lapses     int
 	Stability  float64
 	Difficulty float64
-	Phase      uint8
+	Phase      int8
 }
