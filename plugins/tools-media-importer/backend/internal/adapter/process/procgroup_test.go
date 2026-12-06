@@ -213,7 +213,7 @@ func (h *heldTimer) Schedule(d time.Duration, fn func()) func() bool {
 	}
 }
 
-func (h *heldTimer) getScheduled() func() {
+func (h *heldTimer) getKill() func() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return h.scheduled
@@ -249,14 +249,14 @@ func TestAToolThatIgnoresTheStopIsKilledWhenTheGraceHasPassed(t *testing.T) {
 		return ok
 	})
 	cancel()
-	waitFor(t, "the kill being scheduled", func() bool { return timer.getScheduled() != nil })
+	waitFor(t, "the kill being scheduled", func() bool { return timer.getKill() != nil })
 	if timer.delay != stopGrace {
 		t.Errorf("the kill waits %v, want %v", timer.delay, stopGrace)
 	}
 	if !isAlive(child) {
 		t.Fatal("the child ended before the grace passed")
 	}
-	timer.getScheduled()()
+	timer.getKill()()
 	select {
 	case <-returned:
 	case <-time.After(30 * time.Second):
@@ -265,8 +265,8 @@ func TestAToolThatIgnoresTheStopIsKilledWhenTheGraceHasPassed(t *testing.T) {
 	waitFor(t, "the child ending", func() bool { return !isAlive(child) })
 }
 
-// A run that ends within the grace takes its kill back.
-func TestARunThatEndsWithinTheGraceTakesItsKillBack(t *testing.T) {
+// A canceled run that ends within the grace stops its scheduled kill.
+func TestACanceledRunStopsItsScheduledKillWhenItEnds(t *testing.T) {
 	folder := t.TempDir()
 	timer := &heldTimer{}
 	ctx, cancel := context.WithCancel(t.Context())
@@ -274,7 +274,9 @@ func TestARunThatEndsWithinTheGraceTakesItsKillBack(t *testing.T) {
 	returned := make(chan struct{})
 	go func() {
 		defer close(returned)
-		_, _, _ = NewRunner(timer).Run(ctx, spawningScript(t), nil, nil, folder)
+		if _, _, err := NewRunner(timer).Run(ctx, spawningScript(t), nil, nil, folder); err == nil {
+			t.Error("a canceled run reported no error")
+		}
 	}()
 	waitFor(t, "the tool starting its child", func() bool {
 		_, ok := readPID(filepath.Join(folder, "child"))
@@ -282,8 +284,8 @@ func TestARunThatEndsWithinTheGraceTakesItsKillBack(t *testing.T) {
 	})
 	cancel()
 	<-returned
-	if timer.getScheduled() == nil || timer.getStops() != 1 {
+	if timer.getKill() == nil || timer.getStops() != 1 {
 		t.Errorf("the kill was scheduled %v and taken back %d times, want scheduled and taken back once",
-			timer.getScheduled() != nil, timer.getStops())
+			timer.getKill() != nil, timer.getStops())
 	}
 }

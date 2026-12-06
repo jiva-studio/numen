@@ -16,7 +16,7 @@ func Mount(s *server.Server) error {
 	if endpoint, err := hostcall.ReadEnv(); err == nil {
 		host = tools.NewClient(endpoint)
 	}
-	built, err := newAgent(parts{tools: host, background: cache.Spawn})
+	built, err := newAgent(parts{tools: host, runInBackground: cache.Spawn})
 	if err != nil {
 		return err
 	}

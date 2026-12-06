@@ -20,12 +20,12 @@ import (
 // machine is what the plugin reaches on the machine and on the host. Tools is nil where the plugin has
 // no host to list the tools on.
 type machine struct {
-	lookPath   func(string) (string, error)
-	launcher   process.Launcher
-	timer      clock.System
-	tools      task.Tools
-	clock      cache.Clock
-	background func(run func())
+	lookPath        func(string) (string, error)
+	launcher        process.Launcher
+	timer           clock.System
+	tools           task.Tools
+	clock           cache.Clock
+	runInBackground func(run func())
 }
 
 type agentServer struct {
@@ -38,7 +38,7 @@ type agentServer struct {
 func newAgentServer(on machine) (*agentServer, error) {
 	values := new(hostsettings.Store)
 	client := acpclient.NewClient(on.launcher, on.timer)
-	lister, listErr := listing.New(client, on.clock, on.background)
+	lister, listErr := listing.New(client, on.clock, on.runInBackground)
 	answers, compErr := completion.New(completion.Dependencies{Settings: values, Sessions: client, Listings: lister, LookPath: on.lookPath})
 	tasks, taskErr := task.New(task.Dependencies{
 		Sessions: client, LookPath: on.lookPath, Tools: on.tools, ToolServer: mcpendpoint.Server{}, Arguments: toolarguments.Codec{},

@@ -22,14 +22,14 @@ type agent struct {
 // parts are what differs between the plugin process, a host that links the plugin in, and a test.
 // Tools is nil where the plugin has no host to list the tools on.
 type parts struct {
-	tools      task.Tools
-	background func(run func())
+	tools           task.Tools
+	runInBackground func(run func())
 }
 
 func newAgent(p parts) (*agent, error) {
 	values := new(hostsettings.Store)
 	cli := antigravity.New(process.Supervisor{})
-	models := catalog.New(cli, p.background)
+	models := catalog.New(cli, p.runInBackground)
 	tasks, err := task.New(task.Dependencies{
 		Settings: values, Program: cli, Models: models, Launcher: process.Launcher{},
 		Tools: p.tools, ToolServer: mcpendpoint.Server{}, Arguments: toolarguments.Codec{}, Runs: runs.New(),

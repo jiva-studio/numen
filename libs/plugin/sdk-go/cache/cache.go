@@ -14,14 +14,14 @@ import (
 type Option func(*config)
 
 type config struct {
-	dir            string
-	ttl            time.Duration
-	failureBackoff time.Duration
-	timeout        time.Duration
-	background     func(run func())
-	isDiskEnabled  bool
-	clock          Clock
-	handleError    func(error)
+	dir             string
+	ttl             time.Duration
+	failureBackoff  time.Duration
+	timeout         time.Duration
+	runInBackground func(run func())
+	isDiskEnabled   bool
+	clock           Clock
+	handleError     func(error)
 }
 
 // WithErrorHandler sets the function that receives background and disk persistence errors.
@@ -53,7 +53,7 @@ func WithTimeout(d time.Duration) Option {
 // start, and the read answers with what is kept. Without it a read waits for its load. start returns before run is
 // done: it is called with the cache locked.
 func WithBackground(start func(run func())) Option {
-	return func(c *config) { c.background = start }
+	return func(c *config) { c.runInBackground = start }
 }
 
 // Spawn runs run in a goroutine of its own. It is the start a plugin passes to WithBackground.
@@ -89,16 +89,16 @@ type call[V any] struct {
 
 // Cache keeps keyed values of type V in memory and on disk.
 type Cache[V any] struct {
-	mu          sync.Mutex
-	ttl         time.Duration
-	timeout     time.Duration
-	background  func(run func())
-	clock       Clock
-	handleError func(error)
-	entries     map[string]entry[V]
-	inFlight    map[string]*call[V]
-	failures    failureLog
-	disk        diskStore[V]
+	mu              sync.Mutex
+	ttl             time.Duration
+	timeout         time.Duration
+	runInBackground func(run func())
+	clock           Clock
+	handleError     func(error)
+	entries         map[string]entry[V]
+	inFlight        map[string]*call[V]
+	failures        failureLog
+	disk            diskStore[V]
 }
 
 func New[V any](name string, opts ...Option) *Cache[V] {
@@ -113,14 +113,14 @@ func New[V any](name string, opts ...Option) *Cache[V] {
 		cfg.clock = clock.System{}
 	}
 	return &Cache[V]{
-		ttl:         cfg.ttl,
-		timeout:     cfg.timeout,
-		background:  cfg.background,
-		clock:       cfg.clock,
-		handleError: cfg.handleError,
-		entries:     make(map[string]entry[V]),
-		inFlight:    make(map[string]*call[V]),
-		failures:    failureLog{backoff: cfg.failureBackoff, failedAt: make(map[string]time.Time)},
+		ttl:             cfg.ttl,
+		timeout:         cfg.timeout,
+		runInBackground: cfg.runInBackground,
+		clock:           cfg.clock,
+		handleError:     cfg.handleError,
+		entries:         make(map[string]entry[V]),
+		inFlight:        make(map[string]*call[V]),
+		failures:        failureLog{backoff: cfg.failureBackoff, failedAt: make(map[string]time.Time)},
 		disk: diskStore[V]{
 			name:        name,
 			dir:         cfg.dir,
@@ -137,7 +137,7 @@ func (c *Cache[V]) Put(key string, value V) {
 	c.ensureMapsLocked()
 	c.entries[key] = entry[V]{value: value, fetchedAt: now}
 	c.failures.clear(key)
-	shouldWrite := c.disk.isActive(c.background != nil)
+	shouldWrite := c.disk.isActive(c.runInBackground != nil)
 	c.mu.Unlock()
 	if shouldWrite {
 		c.disk.write(key, entry[V]{value: value, fetchedAt: now})
@@ -175,7 +175,7 @@ func (c *Cache[V]) Get(ctx context.Context, key string, load func(context.Contex
 		c.mu.Unlock()
 		return current.value, found, nil
 	}
-	if c.background != nil {
+	if c.runInBackground != nil {
 		value, isFound := c.getAsyncLocked(key, current.value, found, load)
 		return value, isFound, nil
 	}
@@ -226,7 +226,7 @@ func (c *Cache[V]) getAsyncLocked(key string, current V, found bool, load func(c
 		var zero V
 		return zero, false
 	}
-	if c.disk.isActive(c.background != nil) {
+	if c.disk.isActive(c.runInBackground != nil) {
 		return c.loadDiskAndRefreshLocked(key, load)
 	}
 	c.enqueueAsyncLoadLocked(key, load)
@@ -269,7 +269,7 @@ func (c *Cache[V]) enqueueAsyncLoadLocked(key string, load func(context.Context)
 	}
 	inflight := &call[V]{readyCh: make(chan struct{})}
 	c.inFlight[key] = inflight
-	c.background(func() {
+	c.runInBackground(func() {
 		bgCtx := context.Background()
 		val, err := c.executeLoad(bgCtx, load)
 		if _, _, loadErr := c.finishLoad(bgCtx, key, inflight, val, err); loadErr != nil {
@@ -283,7 +283,7 @@ func (c *Cache[V]) getSyncLocked(ctx context.Context, key string, found bool, lo
 		c.mu.Unlock()
 		return waitInFlight(ctx, inflight)
 	}
-	if !found && c.disk.isActive(c.background != nil) {
+	if !found && c.disk.isActive(c.runInBackground != nil) {
 		return c.loadDiskOrFetchSyncLocked(ctx, key, load)
 	}
 	return c.startSyncLoadLocked(ctx, key, load)
@@ -345,7 +345,7 @@ func (c *Cache[V]) finishLoad(ctx context.Context, key string, inflight *call[V]
 	if err == nil {
 		// The value is written before it is visible, so a reader that sees it finds it on disk.
 		c.mu.Lock()
-		shouldWrite := c.disk.isActive(c.background != nil)
+		shouldWrite := c.disk.isActive(c.runInBackground != nil)
 		c.mu.Unlock()
 		if shouldWrite {
 			c.disk.write(key, entry[V]{value: val, fetchedAt: now})
