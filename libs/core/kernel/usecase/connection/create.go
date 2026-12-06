@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/keyentry"
 )
 
 // CreateRequest is a new connection. An empty Name makes the core name it from the title of the
@@ -71,7 +72,7 @@ func (u *Create) Execute(ctx context.Context, request CreateRequest) (Entry, err
 }
 
 func (u *Create) store(ctx context.Context, declared connection.Type, created connection.Connection, secrets map[string]string) error {
-	fingerprint := getFingerprint(created.TypeID, getAddress(declared.Declaration, created.Fields))
+	fingerprint := keyentry.GetFingerprint(created.TypeID, getAddress(declared.Declaration, created.Fields))
 	var written []string
 	rollback := func(cause error) error {
 		var failures []error

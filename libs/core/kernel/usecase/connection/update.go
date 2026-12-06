@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/connection"
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/keyentry"
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 )
 
@@ -160,8 +161,8 @@ func (u *Update) planSecrets(
 ) (secretPlan, bool, error) {
 	oldAddress := getAddress(declared.Declaration, current.Fields)
 	newAddress := getAddress(declared.Declaration, updated.Fields)
-	plan := secretPlan{fingerprint: getFingerprint(current.TypeID, newAddress), store: map[string]string{}}
-	oldFingerprint := getFingerprint(current.TypeID, oldAddress)
+	plan := secretPlan{fingerprint: keyentry.GetFingerprint(current.TypeID, newAddress), store: map[string]string{}}
+	oldFingerprint := keyentry.GetFingerprint(current.TypeID, oldAddress)
 	hasKey := false
 	for _, key := range getSecretKeys(declared.Declaration) {
 		value, isNamed := requested[key]

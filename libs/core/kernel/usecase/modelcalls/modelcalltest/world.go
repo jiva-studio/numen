@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/core/kernel/domain/keyentry"
 	plugindomain "github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/usecase/connection/connectiontest"
 
@@ -515,5 +516,5 @@ func (w *World) AddReranker(t *testing.T, name, address string) Entry {
 
 // RemoveSecret deletes the stored value of the secret field key of the connection id.
 func (w *World) RemoveSecret(id, key string) {
-	delete(w.Keys.Values, connectionuse.GetEntryName(id, key))
+	delete(w.Keys.Values, keyentry.GetConnectionName(id, key))
 }
