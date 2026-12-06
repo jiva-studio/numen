@@ -122,7 +122,6 @@ func getCatalogConfig(target string, pluginDirs []string, isEnabled localsource.
 	return config
 }
 
-// getPackageCacheDir is the folder every application shares: numen/packages in the user cache folder.
 func getPackageCacheDir() (string, error) {
 	base, err := os.UserCacheDir()
 	if err != nil {
