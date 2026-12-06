@@ -171,7 +171,7 @@ func session(t *rapid.T) []review.Answer {
 			// Minutes over a few days, so two answers at one instant are generated about as
 			// often as two at different instants.
 			At:     baseTime.Add(time.Duration(rapid.IntRange(0, 5000).Draw(t, "minutes")) * time.Minute),
-			Rating: review.Rating(rapid.IntRange(int(review.Again), int(review.Easy)).Draw(t, "rating")),
+			Rating: review.Rating(rapid.Int8Range(int8(review.Again), int8(review.Easy)).Draw(t, "rating")),
 		}
 	})
 

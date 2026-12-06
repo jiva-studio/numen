@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"syscall"
 	"testing"
+
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 func TestTheFolderOfTheIndexIsOpenToEveryoneTheUmaskAllows(t *testing.T) {
@@ -27,7 +29,7 @@ func TestTheFolderOfTheIndexIsOpenToEveryoneTheUmaskAllows(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if want := os.FileMode(0o755) &^ os.FileMode(umask); info.Mode().Perm() != want {
+		if want := os.FileMode(0o755) &^ os.FileMode(checkedint.ClampUint32(umask)); info.Mode().Perm() != want {
 			t.Errorf("%s: the folder of the index is %v, want %v", name, info.Mode().Perm(), want)
 		}
 	}

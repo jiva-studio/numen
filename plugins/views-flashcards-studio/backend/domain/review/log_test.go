@@ -46,7 +46,7 @@ func TestOnlyTheFourAreRatings(t *testing.T) {
 			t.Errorf("%s is not one of the four", r)
 		}
 	}
-	for _, r := range []review.Rating{0, review.Easy + 1, 255} {
+	for _, r := range []review.Rating{0, review.Easy + 1, -1, 127} {
 		if r.IsValid() {
 			t.Errorf("%d passed as one of the four", r)
 		}

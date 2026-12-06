@@ -8,6 +8,7 @@ import (
 	"golang.org/x/sys/windows"
 
 	machinedomain "github.com/jiva-studio/numen/libs/core/kernel/domain/machine"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 type memoryStatusEx struct {
@@ -42,7 +43,7 @@ func readWindowsMemory() (total, available int64, err error) {
 	if ret == 0 {
 		return 0, 0, callErr
 	}
-	return int64(status.TotalPhys / bytesPerMB), int64(status.AvailPhys / bytesPerMB), nil
+	return checkedint.ClampUint64ToInt64(status.TotalPhys / bytesPerMB), checkedint.ClampUint64ToInt64(status.AvailPhys / bytesPerMB), nil
 }
 
 func readWindowsCores() ([]windowsCore, error) {

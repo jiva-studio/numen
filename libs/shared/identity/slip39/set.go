@@ -5,6 +5,8 @@ import (
 	"io"
 	"maps"
 	"slices"
+
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 // Split writes one group of count shares, any threshold of them restore secret. The secret has 16 to
@@ -24,7 +26,7 @@ func Split(random io.Reader, secret []byte, threshold, count int) ([]Share, erro
 		IterationExponent: splitExponent,
 		GroupThreshold:    1,
 		GroupCount:        1,
-		MemberThreshold:   uint8(threshold),
+		MemberThreshold:   checkedint.ClampByte(threshold),
 	}
 	encrypted, err := applyFeistel(secret, nil, template, false)
 	if err != nil {

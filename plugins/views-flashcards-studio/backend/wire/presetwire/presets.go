@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/api"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/projection"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
@@ -78,13 +79,13 @@ func ConvertSettingsToWire(p review.Preset) *api.Settings {
 		Goal:        ConvertGoalToWire(p.Goal),
 		ByDate:      "",
 		Counts:      ConvertBudgetUnitToWire(p.Counts),
-		MinutesADay: int32(p.MinutesADay),
-		NewADay:     int32(p.NewADay),
-		ReviewsADay: int32(p.ReviewsADay),
+		MinutesADay: checkedint.ClampInt32(p.MinutesADay),
+		NewADay:     checkedint.ClampInt32(p.NewADay),
+		ReviewsADay: checkedint.ClampInt32(p.ReviewsADay),
 		Retention:   p.Retention,
 		Learned:     ConvertRuleToWire(p.Rule),
-		Interval:    int32(p.Interval),
-		Backlog:     int32(p.Backlog),
+		Interval:    checkedint.ClampInt32(p.Interval),
+		Backlog:     checkedint.ClampInt32(p.Backlog),
 		HasEvenLoad: p.IsEvenLoad,
 		Load:        make(map[string]int32, len(p.Load)),
 	}
@@ -92,7 +93,7 @@ func ConvertSettingsToWire(p review.Preset) *api.Settings {
 		out.ByDate = p.By.Format(review.DayLayout)
 	}
 	for day, share := range p.Load {
-		out.Load[review.GetDayName(day)] = int32(share)
+		out.Load[review.GetDayName(day)] = checkedint.ClampInt32(share)
 	}
 	return out
 }
@@ -151,23 +152,23 @@ func ConvertCurveToWire(c flashcards.Curve) *api.Curve {
 		At:        make([]*api.Point, 0, len(c.Points)),
 		Now:       convertCurvePoint(c.Now),
 		Suggested: convertCurvePoint(c.Suggested),
-		Decks:     int32(c.Decks),
-		Cards:     int32(c.Cards),
-		Overdue:   int32(c.Overdue),
-		Unbegun:   int32(c.Unbegun),
+		Decks:     checkedint.ClampInt32(c.Decks),
+		Cards:     checkedint.ClampInt32(c.Cards),
+		Overdue:   checkedint.ClampInt32(c.Overdue),
+		Unbegun:   checkedint.ClampInt32(c.Unbegun),
 	}
 	for _, one := range c.Points {
 		out.At = append(out.At, &api.Point{
 			Reviews:  one.Reviews,
 			Minutes:  one.Minutes,
 			Retained: one.Retained,
-			Due:      int32(one.Due),
+			Due:      checkedint.ClampInt32(one.Due),
 			Through:  one.Share,
 			IsEnough: one.IsEnough,
 			Closed:   ConvertBudgetsToWire(one.Closed),
-			Short:    int32(one.Short),
-			Clears:   int32(one.Clears),
-			Learned:  int32(one.Learned),
+			Short:    checkedint.ClampInt32(one.Short),
+			Clears:   checkedint.ClampInt32(one.Clears),
+			Learned:  checkedint.ClampInt32(one.Learned),
 			Learns:   convertLearnedDay(one.Learns),
 			Backlog:  convertBacklog(one.Backlog),
 		})
@@ -210,7 +211,7 @@ func ConvertBudgetToWire(name review.BudgetName) api.BudgetName {
 }
 
 func convertCurvePoint(p flashcards.CurvePoint) *api.CurvePoint {
-	return &api.CurvePoint{At: int32(p.Index), Value: p.Value, Day: p.Day}
+	return &api.CurvePoint{At: checkedint.ClampInt32(p.Index), Value: p.Value, Day: p.Day}
 }
 
 // ConvertGoalToWire is which value the control steers, as the schema names it.
@@ -306,14 +307,14 @@ func convertLearnedDay(day int) *int32 {
 	if day == projection.LearnsUnasked {
 		return nil
 	}
-	out := int32(day)
+	out := checkedint.ClampInt32(day)
 	return &out
 }
 
 func convertBacklog(days []int) []int32 {
 	out := make([]int32, 0, len(days))
 	for _, one := range days {
-		out = append(out, int32(one))
+		out = append(out, checkedint.ClampInt32(one))
 	}
 	return out
 }

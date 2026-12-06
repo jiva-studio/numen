@@ -8,6 +8,7 @@ import (
 	"unsafe"
 
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapter/plugin/process"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"golang.org/x/sys/windows"
 )
 
@@ -44,7 +45,7 @@ func assignJob(job windows.Handle, pid int) error {
 	); err != nil {
 		return fmt.Errorf("set the limits of the job object: %w", err)
 	}
-	proc, err := windows.OpenProcess(windows.PROCESS_SET_QUOTA|windows.PROCESS_TERMINATE, false, uint32(pid))
+	proc, err := windows.OpenProcess(windows.PROCESS_SET_QUOTA|windows.PROCESS_TERMINATE, false, checkedint.ClampUint32(pid))
 	if err != nil {
 		return fmt.Errorf("open process %d: %w", pid, err)
 	}

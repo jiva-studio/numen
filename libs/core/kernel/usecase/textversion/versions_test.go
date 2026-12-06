@@ -3,6 +3,7 @@ package textversion_test
 import (
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -53,7 +54,7 @@ func newScene(t *testing.T) *scene {
 		plugins:  &plugins{all: []string{ocr, pdfReader, proofreader}},
 	}
 	page := func(word string, n int) domain.TextSegment {
-		return domain.TextSegment{Text: word + " ", Selector: domain.Selector(`{"page":` + string(rune('1'+n)) + `}`)}
+		return domain.TextSegment{Text: word + " ", Selector: domain.Selector(`{"page":` + strconv.Itoa(n+1) + `}`)}
 	}
 	s.reader = &fakeProvider{pluginID: pdfReader, kind: kindPage, files: s.files,
 		make: func(string, domain.VersionText, bool) []domain.TextSegment {

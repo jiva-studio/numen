@@ -17,6 +17,7 @@ import (
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/logs"
 	settingsdomain "github.com/jiva-studio/numen/libs/core/kernel/domain/settings"
 	"github.com/jiva-studio/numen/libs/shared/atomicfile"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 // Setting is one field of the file and its position in it, the first element being the owner:
@@ -337,7 +338,7 @@ func (f *Files) setLogLevel(level logs.Level) {
 	if f == nil {
 		return
 	}
-	f.logLevel.Store(int32(level))
+	f.logLevel.Store(checkedint.ClampInt32(int(level)))
 }
 
 // ErrNoFiles is returned by a settings read or write that was given no Files.

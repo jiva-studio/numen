@@ -2,6 +2,7 @@ package service
 
 import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/internal/vaulttest"
 	"testing"
 	"time"
@@ -38,7 +39,7 @@ func TestListReviewDays_ReturnsDaysOldestFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 	response := out
-	if response.Reviewed != int32(len(session.Cards)) {
+	if response.Reviewed != checkedint.ClampInt32(len(session.Cards)) {
 		t.Errorf("the vault holds %d answers, want %d", response.Reviewed, len(session.Cards))
 	}
 	if response.Streak != 1 {
@@ -166,7 +167,7 @@ func TestAStretchNothingFallsInReachesBackEmpty(t *testing.T) {
 	}
 	// The streak and the count cover the whole vault regardless of the requested
 	// stretch.
-	if out.Reviewed != int32(len(session.Cards)) {
+	if out.Reviewed != checkedint.ClampInt32(len(session.Cards)) {
 		t.Errorf("the vault holds %d answers, want %d",
 			out.Reviewed, len(session.Cards))
 	}

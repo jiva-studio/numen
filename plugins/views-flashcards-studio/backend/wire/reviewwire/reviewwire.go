@@ -10,6 +10,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/server"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/api"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/domain/review"
 	"github.com/jiva-studio/numen/plugins/views-flashcards-studio/backend/usecase/flashcards"
@@ -44,34 +45,34 @@ func NewVaultCardsDue(counted vaultcount.Result, title func(path string) string)
 		return one
 	}
 	counts := counted.Counts
-	one.ReviewCards = int32(counts.ReviewCards)
-	one.Due = int32(counts.Due)
-	one.New = int32(counts.New)
+	one.ReviewCards = checkedint.ClampInt32(counts.ReviewCards)
+	one.Due = checkedint.ClampInt32(counts.Due)
+	one.New = checkedint.ClampInt32(counts.New)
 	for _, deck := range counts.Decks {
 		one.Decks = append(one.Decks, &api.DeckCardsDue{
 			Deck:        deck.Deck,
-			ReviewCards: int32(deck.ReviewCards),
-			Due:         int32(deck.Due),
-			New:         int32(deck.New),
-			Reviewed:    int32(deck.Answered),
-			Learned:     int32(deck.Learned),
-			Unbegun:     int32(deck.Unbegun),
+			ReviewCards: checkedint.ClampInt32(deck.ReviewCards),
+			Due:         checkedint.ClampInt32(deck.Due),
+			New:         checkedint.ClampInt32(deck.New),
+			Reviewed:    checkedint.ClampInt32(deck.Answered),
+			Learned:     checkedint.ClampInt32(deck.Learned),
+			Unbegun:     checkedint.ClampInt32(deck.Unbegun),
 		})
 	}
 	for _, preset := range counts.Presets {
 		one.Presets = append(one.Presets, &api.PresetCardsDue{
 			Preset:          preset.Preset,
 			Title:           title(preset.Preset),
-			Decks:           int32(preset.Decks),
-			Cards:           int32(preset.Cards),
-			PendingReviews:  int32(preset.Due),
-			PendingNew:      int32(preset.New),
-			Reviewed:        int32(preset.Answered),
-			ReviewedNew:     int32(preset.ReviewedNew),
-			ReviewedReviews: int32(preset.ReviewedReviews),
+			Decks:           checkedint.ClampInt32(preset.Decks),
+			Cards:           checkedint.ClampInt32(preset.Cards),
+			PendingReviews:  checkedint.ClampInt32(preset.Due),
+			PendingNew:      checkedint.ClampInt32(preset.New),
+			Reviewed:        checkedint.ClampInt32(preset.Answered),
+			ReviewedNew:     checkedint.ClampInt32(preset.ReviewedNew),
+			ReviewedReviews: checkedint.ClampInt32(preset.ReviewedReviews),
 			DurationMs:      preset.Took.Milliseconds(),
-			New:             int32(preset.Budget.New),
-			Reviews:         int32(preset.Budget.Reviews),
+			New:             checkedint.ClampInt32(preset.Budget.New),
+			Reviews:         checkedint.ClampInt32(preset.Budget.Reviews),
 			Minutes:         preset.Budget.Minutes,
 			ClosesNew:       string(preset.Limits.New),
 			ClosesReviews:   string(preset.Limits.Reviews),
@@ -110,7 +111,7 @@ func NewSessionResponse(run string, session flashcards.SessionResult) *api.Start
 		Run:       run,
 		Cards:     make([]*api.SessionCard, 0, len(session.Queue)),
 		Unwritten: session.Unwritten,
-		Skipped:   int32(session.Skipped),
+		Skipped:   checkedint.ClampInt32(session.Skipped),
 	}
 	for _, one := range session.Queue {
 		out.Cards = append(out.Cards, newSessionCard(one))
@@ -197,26 +198,26 @@ func NewDaysResponse(response flashcards.ReviewCounts, err error) (*api.ListRevi
 		came := response.Retained[day]
 		days = append(days, &api.ReviewDay{
 			Day:      day,
-			Reviewed: int32(one.Answered),
-			Again:    int32(one.Again),
-			Hard:     int32(one.Hard),
-			Good:     int32(one.Good),
-			Easy:     int32(one.Easy),
-			Tested:   int32(came.Tested),
-			Recalled: int32(came.Recalled),
+			Reviewed: checkedint.ClampInt32(one.Answered),
+			Again:    checkedint.ClampInt32(one.Again),
+			Hard:     checkedint.ClampInt32(one.Hard),
+			Good:     checkedint.ClampInt32(one.Good),
+			Easy:     checkedint.ClampInt32(one.Easy),
+			Tested:   checkedint.ClampInt32(came.Tested),
+			Recalled: checkedint.ClampInt32(came.Recalled),
 		})
 	}
 	due := make([]*api.ReviewDay, 0, len(response.Due))
 	for day, falls := range response.Due {
 		due = append(due, &api.ReviewDay{
-			Day: day, Reviewed: int32(falls), Again: 0, Hard: 0, Good: 0, Easy: 0, Tested: 0, Recalled: 0,
+			Day: day, Reviewed: checkedint.ClampInt32(falls), Again: 0, Hard: 0, Good: 0, Easy: 0, Tested: 0, Recalled: 0,
 		})
 	}
 	return &api.ListReviewDaysResponse{
 		Days:     sortReviewDays(days),
 		Due:      sortReviewDays(due),
-		Streak:   int32(response.Streak),
-		Reviewed: int32(response.Answered),
+		Streak:   checkedint.ClampInt32(response.Streak),
+		Reviewed: checkedint.ClampInt32(response.Answered),
 	}, nil
 }
 
@@ -234,7 +235,7 @@ func NewNeighborhoodResponse(joined neighborhood.Neighborhood, err error) (*api.
 	}
 	out := &api.GetDeckNeighborhoodResponse{
 		Notes:  make([]*api.DeckNeighbor, 0, len(joined.Notes)),
-		Unread: int32(joined.Unread),
+		Unread: checkedint.ClampInt32(joined.Unread),
 	}
 	for _, one := range joined.Notes {
 		next := &api.DeckNeighbor{

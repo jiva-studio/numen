@@ -11,6 +11,7 @@ import (
 
 	"github.com/jiva-studio/numen/libs/core/kernel/domain/plugin"
 	"github.com/jiva-studio/numen/libs/core/kernel/internal/adapterlib/wire/rpcerror"
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 )
 
 // PluginData is the folders plugins keep in a vault's store.
@@ -49,7 +50,7 @@ func (h *PluginFolders) GetPluginData(
 		return nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	return connect.NewResponse(&v1.GetPluginDataResponse{
-		FileCount: int32(size.FileCount), ByteCount: size.ByteCount,
+		FileCount: checkedint.ClampInt32(size.FileCount), ByteCount: size.ByteCount,
 	}), nil
 }
 

@@ -6,6 +6,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/catalog/manifest"
 	"google.golang.org/protobuf/types/known/structpb"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
 
@@ -41,7 +42,7 @@ func writeConnection(entry connections.Entry) (*v1.ProviderConnection, error) {
 		Fields:          fields,
 		SecretKeysSet:   entry.SecretKeysSet,
 		IsTypeAvailable: entry.IsTypeAvailable,
-		Revision:        int32(entry.Revision),
+		Revision:        checkedint.ClampInt32(entry.Revision),
 		IsComplete:      entry.IsComplete,
 		IsDetected:      entry.IsDetected,
 		Path:            entry.Path,

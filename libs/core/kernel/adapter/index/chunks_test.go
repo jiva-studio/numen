@@ -44,12 +44,7 @@ func getVectorForSeed(seed byte) []float32 {
 }
 
 func getPreciseBytes(v []float32) []byte {
-	q := vector.QuantizeBytes(vector.Normalize(v))
-	out := make([]byte, len(q))
-	for i, x := range q {
-		out[i] = byte(x)
-	}
-	return out
+	return vector.Pack(vector.QuantizeBytes(vector.Normalize(v)))
 }
 
 func newMigratedTemplate() *vaulttest.Template {

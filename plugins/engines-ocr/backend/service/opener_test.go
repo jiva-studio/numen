@@ -27,7 +27,7 @@ func TestOpenerNonMockPropagatesOpenError(t *testing.T) {
 }
 
 type closeErrRecognizer struct {
-	engine.MockRecognizer
+	fixedRecognizer
 	err error
 }
 

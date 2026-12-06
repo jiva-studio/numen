@@ -5,6 +5,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/jiva-studio/numen/libs/shared/netaddr/checkedint"
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 	v1 "github.com/jiva-studio/numen/libs/shared/protocol/gen/numen/v1"
 )
@@ -29,7 +30,7 @@ func (e *filesCalls) MoveFile(
 			if err != nil {
 				return nil, err
 			}
-			return &v1.HostFileServiceMoveFileResponse{MovedCount: int32(count)}, nil
+			return &v1.HostFileServiceMoveFileResponse{MovedCount: checkedint.ClampInt32(count)}, nil
 		})
 }
 
@@ -45,7 +46,7 @@ func (e *filesCalls) RemoveFile(
 			if err != nil {
 				return nil, err
 			}
-			return &v1.HostFileServiceRemoveFileResponse{RemovedCount: int32(count)}, nil
+			return &v1.HostFileServiceRemoveFileResponse{RemovedCount: checkedint.ClampInt32(count)}, nil
 		})
 }
 

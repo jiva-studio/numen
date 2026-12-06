@@ -19,7 +19,6 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/wasm"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/domain/scan"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/document"
-	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/engine"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/internal/adapter/progressjson"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/ports"
 	"github.com/jiva-studio/numen/plugins/engines-ocr/backend/usecase/recognition"
@@ -37,7 +36,7 @@ const (
 // blockingRecognizer reads pages as the mock does, but each page waits until release is closed. The
 // first page it reads closes startCh.
 type blockingRecognizer struct {
-	engine.MockRecognizer
+	fixedRecognizer
 	startCh   chan struct{}
 	startOnce *sync.Once
 	release   chan struct{}
@@ -54,7 +53,7 @@ func (r blockingRecognizer) Recognize(ctx context.Context, page image.Image) ([]
 	if r.failure != nil {
 		return nil, r.failure
 	}
-	return r.MockRecognizer.Recognize(ctx, page)
+	return r.fixedRecognizer.Recognize(ctx, page)
 }
 
 // recordingQueue is the queue in memory that sends the id of every task that ends on doneCh, and
