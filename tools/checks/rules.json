@@ -1657,13 +1657,17 @@
     {
       "name": "ts/plugins",
       "paths": [
+        "**/*.go",
         "**/eslint.config.{js,mjs}",
+        "**/go.mod",
+        "**/go.sum",
         "**/package.json",
         "**/tsconfig*.json",
         ".golangci*.yml",
+        "go.work",
         "libs/**/.golangci*.yml",
         "libs/plugin/**",
-        "libs/shared/protocol/version.go",
+        "libs/shared/**",
         "libs/ui/**",
         "plugins/**",
         "plugins/**/*.{ts,vue,js,mjs}",

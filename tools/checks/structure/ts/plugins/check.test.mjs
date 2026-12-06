@@ -441,6 +441,7 @@ const VENDOR_LISTING = new Map([
   ['example.com/wraps', ['example.com/touchesfiles']],
   ['example.com/touchesfiles', ['os']],
   ['example.com/missing', ['example.com/not-listed']],
+  ['github.com/jiva-studio/numen/libs/shared/netaddr/checkedint', ['math']],
 ])
 const PURE = findPurePackages(VENDOR_LISTING)
 
@@ -448,6 +449,7 @@ test('a third-party package is pure when every import of it, and of what it impo
   assert.deepEqual(
     [...PURE].sort(),
     [
+      'github.com/jiva-studio/numen/libs/shared/netaddr/checkedint',
       'github.com/open-spaced-repetition/go-fsrs/v3',
       'golang.org/x/net/html',
       'golang.org/x/net/html/atom',
@@ -520,12 +522,13 @@ test('a use case imports its ports and domain, the listed standard and SDK packa
   )
 })
 
-test('a use case can import identity and cannot import the Sync protocol', () => {
+test('a use case can import identity and a pure shared library, and cannot import the Sync protocol', () => {
   const own = 'github.com/jiva-studio/numen/plugins/a/backend'
   const shared = 'github.com/jiva-studio/numen/libs/shared'
   assert.deepEqual(
     refusedImports('plugins/a/backend/usecase/cards/x.go', [
       `${shared}/identity`,
+      `${shared}/netaddr/checkedint`,
       `${shared}/syncprotocol`,
       `${shared}/syncprotocol/blobcipher`,
       `${shared}/syncprotocol/gen/numen/sync/v1`,
