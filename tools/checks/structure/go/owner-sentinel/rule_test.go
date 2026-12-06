@@ -31,6 +31,10 @@ func getOwnerComparisons(fset *token.FileSet, file *ast.File) (lines []int) {
 			if (one.Op == token.EQL || one.Op == token.NEQ) && (isAppOwnerOperand(one.X) || isAppOwnerOperand(one.Y)) {
 				lines = append(lines, fset.Position(one.Pos()).Line)
 			}
+		case *ast.SwitchStmt:
+			if one.Tag != nil && isAppOwnerOperand(one.Tag) {
+				lines = append(lines, fset.Position(one.Tag.Pos()).Line)
+			}
 		case *ast.CaseClause:
 			for _, expr := range one.List {
 				if isAppOwnerOperand(expr) {

@@ -74,7 +74,7 @@ func TestOwnerWalk_FailsOnAnEmptyTree(t *testing.T) {
 }
 
 // The rule refuses ==, != and a case against the constant AppOwner, named or qualified, or the text "app",
-// and lets through a call that hands the owner on, a declaration and other texts.
+// and a switch over either, and lets through a call that hands the owner on, a declaration and other texts.
 func TestOwnerRule_RejectsComparisonsWithTheAppOwner(t *testing.T) {
 	const source = `package p
 
@@ -87,6 +87,12 @@ func f(owner string) {
 	_ = (owner) == ("app")
 	switch owner {
 	case "x", s.AppOwner:
+	}
+	switch "app" {
+	case owner:
+	}
+	switch s.AppOwner {
+	case owner:
 	}
 	g(s.AppOwner)
 	_ = owner == "apps"
@@ -102,7 +108,7 @@ func f(owner string) {
 		t.Fatal(err)
 	}
 	got := getOwnerComparisons(fset, file)
-	want := []int{6, 7, 8, 9, 11}
+	want := []int{6, 7, 8, 9, 11, 13, 16}
 	if !slices.Equal(got, want) {
 		t.Errorf("the rule refuses the lines %v, want %v", got, want)
 	}
