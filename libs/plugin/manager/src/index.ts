@@ -17,7 +17,9 @@ export {
   OTHER_CATEGORY,
   type ManagedPlugin,
   type PluginListing,
+  type PluginAuditStatus,
   type PluginProvenance,
+  type PluginRevocation,
 } from './plugins'
 export type {
   PluginContribution,

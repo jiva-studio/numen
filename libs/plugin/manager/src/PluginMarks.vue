@@ -6,24 +6,26 @@
 import { computed } from 'vue'
 import { BadgeCheck, ShieldAlert, ShieldCheck } from '@lucide/vue'
 import { Tooltip, useTooltip } from '@numen/ui'
-import type { PluginProvenance } from './plugins'
+import type { PluginAuditStatus, PluginProvenance } from './plugins'
 import { PLUGIN_WORDS as words } from './words'
 
 /* --------------------------------- Props ---------------------------------- */
 const props = defineProps<{
   isOfficial: boolean
   provenance: PluginProvenance | null
-  auditStatus?: 'pass' | 'warn' | 'fail' | null
-  isRevoked?: boolean
+  auditStatus?: PluginAuditStatus | null
+  revocationReason?: string | null
 }>()
 
 /* --------------------------------- State ---------------------------------- */
 const officialTip = useTooltip()
 const verifiedTip = useTooltip()
 const alertTip = useTooltip()
-const hasAlert = computed(() => props.isRevoked === true || props.auditStatus === 'fail')
+const hasAlert = computed(() => Boolean(props.revocationReason) || props.auditStatus === 'fail')
 const alertTitle = computed(() =>
-  props.isRevoked ? words.pluginBadgeRevokedTitle : words.pluginBadgeAuditAlertTitle,
+  props.revocationReason
+    ? words.pluginBadgeRevokedTitle(props.revocationReason)
+    : words.pluginBadgeAuditAlertTitle,
 )
 </script>
 

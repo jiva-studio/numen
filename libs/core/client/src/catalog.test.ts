@@ -18,6 +18,7 @@ const createClient = (overrides: Partial<CatalogClient> = {}): CatalogClient => 
       create(ListCatalogResponseSchema, {
         entries: [notes],
         sourceErrors: [{ source: 'remote', message: 'offline' }],
+        revocations: [{ id: 'org.example.pdf', version: '1.0.0', reason: 'Sends opened books away' }],
       }),
     ),
   getCatalogEntry: () => Promise.resolve(create(GetCatalogEntryResponseSchema, { entry: notes })),
@@ -28,13 +29,16 @@ const createClient = (overrides: Partial<CatalogClient> = {}): CatalogClient => 
 })
 
 describe('createPluginCatalog', () => {
-  it('lists the entries with the sources that failed', async () => {
+  it('lists the entries with the revoked versions and the sources that failed', async () => {
     const answer = await createPluginCatalog(createClient()).list()
 
     expect(answer.ok).toBe(true)
     if (!answer.ok) return
     expect(answer.value.entries.map((one) => one.id)).toStrictEqual(['notes'])
     expect(answer.value.sourceErrors).toHaveLength(1)
+    expect(answer.value.revocations.map((one) => [one.id, one.version, one.reason])).toStrictEqual([
+      ['org.example.pdf', '1.0.0', 'Sends opened books away'],
+    ])
   })
 
   it('returns the entry that provides a kind of tab', async () => {

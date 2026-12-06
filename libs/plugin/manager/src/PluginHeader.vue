@@ -20,12 +20,12 @@ const icon = computed(() => getCategoryIcon(getPluginCategory(props.plugin)))
 const isOfficial = computed(() => isOfficialPlugin(props.plugin))
 const provenance = computed(() => props.plugin.provenance ?? null)
 const auditStatus = computed(() => props.plugin.auditStatus ?? null)
-const isRevoked = computed(() => props.plugin.isRevoked === true)
+const revocationReason = computed(() => props.plugin.revocationReason || null)
 const hasMarks = computed(
   () =>
     isOfficial.value ||
     Boolean(provenance.value?.commitUrl) ||
-    isRevoked.value ||
+    revocationReason.value !== null ||
     auditStatus.value === 'fail',
 )
 </script>
@@ -46,7 +46,7 @@ const hasMarks = computed(
         :is-official="isOfficial"
         :provenance="provenance"
         :audit-status="auditStatus"
-        :is-revoked="isRevoked"
+        :revocation-reason="revocationReason"
       />
       <span v-if="props.plugin.version" class="plugin-header__version">
         {{ words.pluginVersion(props.plugin.version) }}

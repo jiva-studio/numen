@@ -77,7 +77,7 @@ export function createMockPluginCatalog(initial: readonly CatalogEntry[] = []): 
       entries = next
     },
     getAskedKinds: () => lookups,
-    list: () => Promise.resolve(asValue({ entries, sourceErrors: [] })),
+    list: () => Promise.resolve(asValue({ entries, revocations: [], sourceErrors: [] })),
     get: (id) => {
       const entry = entries.find((one) => one.id === id)
       return Promise.resolve(
