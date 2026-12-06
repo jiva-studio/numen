@@ -28,7 +28,7 @@ export interface DebouncedSearchSteps {
 }
 
 export function useDebouncedSearch(options: DebouncedSearchOptions = {}) {
-  const wait = options.wait ?? wait
+  const pause = options.wait ?? wait
   const guard = options.guard ?? createRequestGuard()
 
   // Stryker disable next-line ConditionalExpression: guards onScopeDispose when called outside an active effectScope
@@ -39,7 +39,7 @@ export function useDebouncedSearch(options: DebouncedSearchOptions = {}) {
     const query = text.trim()
     if (!query) return steps.handleBlank()
     steps.markPending?.()
-    await wait(SEARCH_DEBOUNCE_MS)
+    await pause(SEARCH_DEBOUNCE_MS)
     if (!mine.isCurrent) return
     await steps.run(query, mine)
   }

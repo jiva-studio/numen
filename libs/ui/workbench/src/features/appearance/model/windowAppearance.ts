@@ -224,4 +224,3 @@ export function createWindowAppearance(deps: WindowAppearanceDeps) {
 
 /** The appearance of one window: its state, its preview, and how it is read and applied. */
 export type WindowAppearance = ReturnType<typeof createWindowAppearance>
-

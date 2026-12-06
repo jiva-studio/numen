@@ -203,4 +203,3 @@ export function useWindowStreams(api: WindowStreamsApi, how: StreamHandlers = {}
     },
   }
 }
-

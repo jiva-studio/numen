@@ -214,4 +214,3 @@ export function createFileFlush(core: FlushDeps, wait?: (ms: number) => Promise<
     },
   }
 }
-
