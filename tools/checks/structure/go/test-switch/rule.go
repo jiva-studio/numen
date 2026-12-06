@@ -56,6 +56,18 @@ func getSwitchName(pkg *packages.Package, node ast.Node) string {
 	return ""
 }
 
+func getFileSwitchUses(pkg *packages.Package, file *ast.File) []switchUse {
+	var uses []switchUse
+	ast.Inspect(file, func(node ast.Node) bool {
+		if what := getSwitchName(pkg, node); what != "" {
+			at := pkg.Fset.Position(node.Pos())
+			uses = append(uses, switchUse{position: filepath.ToSlash(at.Filename) + ":" + strconv.Itoa(at.Line), what: what})
+		}
+		return true
+	})
+	return uses
+}
+
 func getSwitchUses(pkgs []*packages.Package) (uses []switchUse, scanned int) {
 	visited := map[string]bool{}
 	for _, pkg := range pkgs {
@@ -71,13 +83,9 @@ func getSwitchUses(pkgs []*packages.Package) (uses []switchUse, scanned int) {
 				visited[filename] = true
 				scanned++
 			}
-			ast.Inspect(file, func(node ast.Node) bool {
-				if what := getSwitchName(pkg, node); what != "" {
-					at := pkg.Fset.Position(node.Pos())
-					uses = append(uses, switchUse{position: filepath.ToSlash(at.Filename) + ":" + strconv.Itoa(at.Line), what: what})
-				}
-				return true
-			})
+			uses = append(uses, getFileSwitchUses(pkg, file)...)
+		}
+	}
 		}
 	}
 	slices.SortFunc(uses, func(a, b switchUse) int { return strings.Compare(a.position+" "+a.what, b.position+" "+b.what) })
