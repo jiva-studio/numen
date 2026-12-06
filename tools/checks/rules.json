@@ -686,6 +686,27 @@
       "target": "note-library"
     },
     {
+      "name": "go/owner-sentinel",
+      "paths": [
+        "libs/**/*.go",
+        "apps/**/*.go",
+        "plugins/**/*.go",
+        "tools/**/*.go",
+        "go.work"
+      ],
+      "tags": [
+        "structure",
+        "go",
+        "core",
+        "library",
+        "plugin",
+        "fast"
+      ],
+      "selftest": "structure/go/owner-sentinel/check_test.go",
+      "runner": "go",
+      "target": "owner-sentinel"
+    },
+    {
       "name": "go/path-escape",
       "paths": [
         "libs/**/*.go",
