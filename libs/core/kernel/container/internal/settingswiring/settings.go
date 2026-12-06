@@ -52,7 +52,7 @@ func CreateSettings(c Parts) (settingsadapter.File, error) {
 }
 func GetDeclarations(c Parts) settingsdomain.Declarations {
 	return func(owner string) ([]manifest.Setting, bool) {
-		if owner == settingsdomain.AppOwner {
+		if settingsdomain.IsAppOwner(owner) {
 			return settingsadapter.GetAppDeclaration(), true
 		}
 		return c.Declarations.GetPluginSettingDeclarations(owner)
