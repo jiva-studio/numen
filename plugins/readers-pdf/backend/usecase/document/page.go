@@ -1,10 +1,8 @@
 package document
 
 import (
-	"bytes"
 	"context"
 	"errors"
-	"image/jpeg"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 )
@@ -64,13 +62,5 @@ func (r *Reader) drawPage(ctx context.Context, raw []byte, index, pixelWidth int
 	if err != nil {
 		return nil, err
 	}
-	drawing, err := scan.RenderPageAtWidth(index, fitting, MostPixels)
-	if err != nil {
-		return nil, err
-	}
-	var out bytes.Buffer
-	if err := jpeg.Encode(&out, drawing, &jpeg.Options{Quality: 85}); err != nil {
-		return nil, err
-	}
-	return out.Bytes(), nil
+	return scan.RenderJPEGAtWidth(index, fitting, MostPixels)
 }

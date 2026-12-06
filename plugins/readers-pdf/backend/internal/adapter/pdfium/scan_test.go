@@ -3,6 +3,7 @@ package pdfium
 import (
 	"bytes"
 	"fmt"
+	"image/jpeg"
 	"math"
 	"os"
 	"strings"
@@ -211,5 +212,32 @@ func TestGetFittingWidthKeepsThePageWithinTheMostPixels(t *testing.T) {
 	}
 	if tfitting*getHeightAt(tfitting, tw, th) > 10000 {
 		t.Errorf("turned fitting %d exceeds 10000 pixels", tfitting)
+	}
+}
+
+func TestRenderJPEGAtWidthEncodesThePageThatWide(t *testing.T) {
+	raw, err := os.ReadFile("testdata/tiny.pdf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	scan, err := newWorkers(t).OpenReader(&trackingCloser{Reader: bytes.NewReader(raw)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeAndCheck(t, scan)
+
+	encoded, err := scan.RenderJPEGAtWidth(0, 300, 1<<24)
+	if err != nil {
+		t.Fatal(err)
+	}
+	drawn, err := jpeg.Decode(bytes.NewReader(encoded))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if drawn.Bounds().Dx() != 300 {
+		t.Errorf("decoded width = %d, want 300", drawn.Bounds().Dx())
+	}
+	if _, err := scan.RenderJPEGAtWidth(0, 0, 1<<24); err == nil {
+		t.Error("RenderJPEGAtWidth(0, 0) drew a page 0 pixels across")
 	}
 }

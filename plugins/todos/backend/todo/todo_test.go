@@ -807,3 +807,25 @@ func TestLineFieldHelpersExactBoundaries(t *testing.T) {
 		t.Errorf("maskSpans = %v, want %v", masked, wantMasked)
 	}
 }
+
+func TestTaskIsSameComparesEveryField(t *testing.T) {
+	base := Task{Path: "a.md", Line: 3, Text: "x", Projects: []string{"p"}, Issues: []Issue{IssueInvalidDue}}
+	same := base
+	same.Contexts = []string{}
+	if !base.IsSame(same) {
+		t.Error("tasks with the same fields and an empty list for a missing one differ")
+	}
+	for name, change := range map[string]func(*Task){
+		"line":     func(c *Task) { c.Line = 4 },
+		"text":     func(c *Task) { c.Text = "y" },
+		"projects": func(c *Task) { c.Projects = []string{"q"} },
+		"issues":   func(c *Task) { c.Issues = nil },
+		"depth":    func(c *Task) { c.Depth = 1 },
+	} {
+		other := base
+		change(&other)
+		if base.IsSame(other) {
+			t.Errorf("tasks that differ in %s are the same", name)
+		}
+	}
+}
