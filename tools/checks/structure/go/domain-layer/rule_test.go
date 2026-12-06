@@ -46,10 +46,9 @@ func getCoreImportRefusal(to string) string {
 	return ""
 }
 
-// listAllowedStandardPackages returns the standard packages a domain package may import: they compute on the values
-// they are given and hold no machine access, no shared state, no reflection and no dependence on the
-// operating system.
 func listAllowedStandardPackages() []string {
+	// Packages that compute on the values and interfaces they are given: no machine access, no shared state, no
+	// reflection, no dependence on the operating system.
 	return []string{
 		"bytes", "cmp", "context", "embed", "errors", "fmt", "hash", "image", "io", "io/fs", "iter", "maps",
 		"math", "math/big", "math/bits", "net/netip", "net/url", "path", "regexp", "slices", "sort",
