@@ -101,6 +101,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/review/llm" "$RUNNER_TEMP/review/requests"
           cp tools/plugin-audit/review.mjs "$RUNNER_TEMP/review/"
           cp tools/plugin-audit/llm/provider.mjs tools/plugin-audit/llm/prompt.mjs "$RUNNER_TEMP/review/llm/"
+          mkdir -p "$RUNNER_TEMP/review/cli"
+          cp tools/plugin-audit/cli/package.json tools/plugin-audit/cli/package-lock.json "$RUNNER_TEMP/review/cli/"
           if [ -d "$RUNNER_TEMP/work/requests" ]; then
             cp -R "$RUNNER_TEMP/work/requests/." "$RUNNER_TEMP/review/requests/"
           fi
@@ -148,8 +150,12 @@ jobs:
           name: plugin-audit-requests
           path: ${{ runner.temp }}/review
 
+      # package-lock.json of tools/plugin-audit/cli pins the CLI and its native binary by integrity.
       - name: Install Claude Code CLI
-        run: npm install -g @anthropic-ai/claude-code@2.1.337
+        run: |
+          set -euo pipefail
+          npm ci --prefix "$RUNNER_TEMP/review/cli" --no-audit --no-fund
+          echo "$RUNNER_TEMP/review/cli/node_modules/.bin" >> "$GITHUB_PATH"
 
       - name: Review the plugins
         env:
