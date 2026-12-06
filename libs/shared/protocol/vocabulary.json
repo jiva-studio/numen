@@ -1,0 +1,72 @@
+{
+  "about": "The words a plugin manifest and its settings page are written in: the types of a setting, the permissions a manifest may declare and the types of a field of a connection. tools/vocabulary.mjs writes the Go constants and lists of the manifest reader, and the TypeScript of the core client and the plugin manager, from this file. A permission connections:use:<operation> is made from a prefix and is not listed.",
+  "settingTypes": [
+    { "name": "boolean", "about": "stores true or false" },
+    { "name": "string", "about": "holds a text string" },
+    { "name": "number", "about": "holds a float64; a listener names one as its port" },
+    { "name": "enum", "about": "holds one of its options" },
+    { "name": "range", "about": "holds a number between its minimum and its maximum" },
+    { "name": "file", "about": "holds a file path on this machine" },
+    {
+      "name": "connections",
+      "about": "holds rows of connections: each names a connection and holds the values of the row fields of its type"
+    },
+    { "name": "list", "about": "holds a list of distinct, non-empty strings" },
+    {
+      "name": "slots",
+      "about": "keeps the order and the visibility of the entries of the slots a plugin draws: an object by slot name, each a list of { id, hidden }"
+    }
+  ],
+  "permissions": [
+    { "name": "vault:read", "about": "reading files from the active vault" },
+    { "name": "vault:write", "about": "modifying files in the active vault" },
+    {
+      "name": "vault:manage",
+      "about": "adding, renaming, removing and opening the vaults of the installation"
+    },
+    {
+      "name": "link:open",
+      "about": "a plugin to open external links in the system browser. It does not restrict network requests: a plugin is trusted code, and permissions are consent and API hygiene"
+    },
+    {
+      "name": "index:read",
+      "about": "reading the search index of a vault: its note titles, the stored vectors of its chunks, and the state of its embedding"
+    },
+    {
+      "name": "search:policy",
+      "about": "reading and setting the floor that a search by meaning applies"
+    },
+    {
+      "name": "window:focus",
+      "about": "focusing the window of the vault on a note or a file, and reading the tabs it has open"
+    },
+    {
+      "name": "plugins:read",
+      "about": "reading which plugins run, since when, how long each has been idle, when the host stops it for idleness, and its worst health item"
+    },
+    {
+      "name": "logs:read",
+      "about": "reading and watching the structured log entries of the application, the database, the windows and the plugins"
+    },
+    {
+      "name": "identity",
+      "about": "asking the host to sign with the key of this device, under the id of the plugin, and reading what is public of the identity of this device. The plugin never holds a secret key"
+    },
+    {
+      "name": "identity:link",
+      "about": "carrying the link of a new device, the revoke of a device and the restore of an identity between the core and the sync server: the relay channel, the sealed messages of a link, the chain to publish and the chain to adopt, and the restore of an identity: the pending restore, the signature of the recovery key and its completion. The plugin never sees the QR text or the confirmation code"
+    },
+    {
+      "name": "dependency:fetch",
+      "about": "asking the host to download a file from an https address the plugin names, with a checksum or without, into the folder of downloaded dependencies shared by all plugins. It does not restrict network requests of the plugin itself"
+    }
+  ],
+  "connectionFieldTypes": [
+    { "name": "string", "about": "holds a text string" },
+    { "name": "number", "about": "holds a number" },
+    { "name": "boolean", "about": "holds true or false" },
+    { "name": "enum", "about": "holds one of its options" },
+    { "name": "file", "about": "holds a file path on this machine" },
+    { "name": "secret", "about": "is kept in the key store" }
+  ]
+}

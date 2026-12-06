@@ -3,6 +3,8 @@
  * host reports for it.
  */
 
+import type { SettingType } from './vocabulary'
+
 /** A value a setting holds: anything that survives JSON.stringify and JSON.parse unchanged. */
 export type SettingValue = string | number | boolean | null | SettingList | SettingObject
 
@@ -15,10 +17,6 @@ interface SettingList extends ReadonlyArray<SettingValue> {
 interface SettingObject {
   readonly [key: string]: SettingValue
 }
-
-/** Declarative setting value types exposed by a plugin. */
-export type PluginSettingType =
-  'boolean' | 'string' | 'number' | 'enum' | 'range' | 'file' | 'connections' | 'list' | 'slots'
 
 /** One value an enum setting can hold, with its display title. */
 export interface PluginSettingOption {
@@ -46,7 +44,7 @@ export interface PluginSettingOptionsBy {
  */
 export interface PluginSettingInfo {
   readonly key: string
-  readonly type: PluginSettingType
+  readonly type: SettingType
   readonly title: string
   readonly description: string
   readonly details?: string | undefined

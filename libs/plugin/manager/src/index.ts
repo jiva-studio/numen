@@ -31,8 +31,8 @@ export type {
   PluginSettingGroupInfo,
   PluginSettingsViewInfo,
   PluginSettingsTabInfo,
-  PluginSettingType,
 } from './pluginInfo'
+export { SETTING_TYPE } from './vocabulary'
 export {
   formatCategoryLabel,
   getFilteredPluginItems,

@@ -4,7 +4,7 @@
  */
 import type { SlotLayout, WhenSettings } from '@numen/plugin-loader'
 import type { JsonValue } from '@/shared/api/json'
-import type { PluginSettingInfo } from '@/entities/settings'
+import { SETTING_TYPE, type PluginSettingInfo } from '@/entities/settings'
 
 /** The fact of the host a condition of a setting may name in place of a setting; the core resolves it. */
 const PLATFORM_FACT = 'app.platform'
@@ -68,7 +68,7 @@ export function getSlotLayout(
 ): SlotLayout | undefined {
   const value = owners
     .find((one) => one.id === pluginId)
-    ?.settings.find((one) => one.type === 'slots')?.value
+    ?.settings.find((one) => one.type === SETTING_TYPE.slots)?.value
   return value === undefined || value === null || typeof value !== 'object' || Array.isArray(value)
     ? undefined
     : (value as SlotLayout)

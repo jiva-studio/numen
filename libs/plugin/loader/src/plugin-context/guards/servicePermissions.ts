@@ -23,22 +23,23 @@ import type {
   PluginWork,
   SearchHost,
 } from '@numen/plugin-sdk'
+import { PERMISSION } from '@numen/core-client'
 import type { Failure } from '@numen/result'
 
 /** What a member of a service holds: the guard passes members on without knowing their type. */
 export type Value = object | string | number | bigint | boolean | symbol | null | undefined | void
 
-export const READ = 'vault:read'
-export const WRITE = 'vault:write'
-const MANAGE = 'vault:manage'
+export const READ = PERMISSION.vaultRead
+export const WRITE = PERMISSION.vaultWrite
+const MANAGE = PERMISSION.vaultManage
 /** Consent to open external links; it does not restrict the requests a plugin makes itself, as plugins are trusted code. */
-const LINK_OPEN = 'link:open'
+const LINK_OPEN = PERMISSION.linkOpen
 /** Reading what the search index of the vault holds. */
-const INDEX_READ = 'index:read'
+const INDEX_READ = PERMISSION.indexRead
 /** Reading which plugins run; nothing of a vault. */
-const PLUGINS_READ = 'plugins:read'
+const PLUGINS_READ = PERMISSION.pluginsRead
 /** Reading the structured application logs of the installation. */
-const LOGS_READ = 'logs:read'
+const LOGS_READ = PERMISSION.logsRead
 /** A model call uses the connections the plugin names in its own settings; the person granted them there. */
 const CONNECTION_GRANT = `the rows of the plugin's own settings are the grant`
 

@@ -7,7 +7,7 @@
  */
 import { computed, ref } from 'vue'
 import { runInBackground } from '@numen/ui'
-import type { PluginInfo, PluginSettingInfo } from '@/entities/settings'
+import { SETTING_TYPE, type PluginInfo, type PluginSettingInfo } from '@/entities/settings'
 import { formatError } from '@/shared/api/errors'
 import type { JsonValue } from '@/shared/api/json'
 import { isChangedFromDefault } from '../lib/defaults'
@@ -23,7 +23,7 @@ export interface PluginFieldsDeps {
 }
 
 function hasManyPaths(setting: PluginSettingInfo): boolean {
-  return setting.type === 'file' && setting.multiple === true
+  return setting.type === SETTING_TYPE.file && setting.multiple === true
 }
 
 function createSettingValues(

@@ -6,7 +6,7 @@
  */
 import { computed, useId } from 'vue'
 import { NumberField, Select, Switch, type SelectChoice } from '@numen/ui'
-import type { ConnectionFieldInfo, ConnectionValue } from '@/entities/connection'
+import { CONNECTION_FIELD_TYPE, type ConnectionFieldInfo, type ConnectionValue } from '@/entities/connection'
 import { WORDS as words } from '../../words'
 
 /* ----------------------------- Props & Emits ------------------------------ */
@@ -38,13 +38,13 @@ function onInput(event: Event): void {
     <label :for="id" class="connection-field__label">{{ field.title }}</label>
 
     <Switch
-      v-if="field.type === 'boolean'"
+      v-if="field.type === CONNECTION_FIELD_TYPE.boolean"
       :model-value="value === true"
       :aria-label="field.title"
       @update:model-value="(next) => emit('update', next)"
     />
     <NumberField
-      v-else-if="field.type === 'number'"
+      v-else-if="field.type === CONNECTION_FIELD_TYPE.number"
       :id="id"
       :model-value="typeof value === 'number' ? value : null"
       :min="field.min ?? Number.MIN_SAFE_INTEGER"
@@ -53,7 +53,7 @@ function onInput(event: Event): void {
       @commit="(next) => next !== null && emit('update', next)"
     />
     <Select
-      v-else-if="field.type === 'enum'"
+      v-else-if="field.type === CONNECTION_FIELD_TYPE.enum"
       :model-value="text"
       :choices="choices"
       :name="field.title"
@@ -61,7 +61,7 @@ function onInput(event: Event): void {
       :empty-text="words.selectEmpty"
       @update:model-value="(next) => emit('update', next)"
     />
-    <div v-else-if="field.type === 'secret'" class="connection-field__secret">
+    <div v-else-if="field.type === CONNECTION_FIELD_TYPE.secret" class="connection-field__secret">
       <input
         :id="id"
         class="connection-field__input"
