@@ -118,7 +118,7 @@ describe('Layer 1 static scanners', () => {
     assert.equal(lockFindings[1].rule, 'npm-install-script')
   })
 
-  it('detects sleeper-agent behavioral shifts as critical findings', () => {
+  it('reports sleeper-agent behavioral shifts as warnings that leave the verdict to the full review', () => {
     const previous = {
       isNetworked: false,
       hosts: [],
@@ -133,7 +133,7 @@ describe('Layer 1 static scanners', () => {
     }
     const findings = detectBehavioralShift(current, previous)
     assert.equal(findings.length, 4)
-    assert.ok(findings.every((f) => f.severity === 'critical' && f.rule === 'behavioral-shift'))
+    assert.ok(findings.every((f) => f.severity === 'warning' && f.rule === 'behavioral-shift'))
   })
 
   it('runs gosource --audit on Go backend and flags binary go:embed as critical', () => {

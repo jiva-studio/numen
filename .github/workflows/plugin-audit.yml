@@ -48,7 +48,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ]; then
-            npm install -g @anthropic-ai/claude-code
+            npm install -g @anthropic-ai/claude-code@2.1.337
           fi
 
       - name: Read published registry and previous audits

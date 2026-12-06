@@ -1,7 +1,9 @@
 /**
  * Layer 2 audit provider supporting:
  * 1. Read-only Claude Code agent (`CLAUDE_CODE_OAUTH_TOKEN`) operating inside an isolated
- *    temp directory containing only stripped plugin source files (`Read,Grep,Glob` only).
+ *    temp directory containing only stripped plugin source files, with a fresh empty HOME.
+ *    Read, Grep and Glob need no approval inside the working directory; in print mode a read
+ *    outside it would need one and is denied.
  * 2. Stateless HTTP LLM API (`NUMEN_AUDIT_LLM_API_KEY`, OpenAI-compatible or Anthropic).
  * Returns null when neither credential is configured so Layer 2 skips cleanly.
  */
@@ -14,8 +16,7 @@ const DEFAULT_CLAUDE_MODEL = 'claude-sonnet-5-5'
 const DEFAULT_CLAUDE_MAX_TURNS = 25
 const DEFAULT_OPENAI_URL = 'https://api.openai.com/v1/chat/completions'
 const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini'
-const ALLOWED_AGENT_TOOLS = 'Read,Grep,Glob'
-const DISALLOWED_AGENT_TOOLS = 'Bash,Write,Edit,WebFetch,WebSearch,NotebookEdit'
+const DISALLOWED_AGENT_TOOLS = 'Bash,Write,Edit,WebFetch,WebSearch,NotebookEdit,Task,Agent'
 
 const isAnthropicEndpoint = (rawUrl) => {
   try {
@@ -66,8 +67,12 @@ const createClaudeAgentProvider = (env, runner) => {
     Number.isInteger(rawMaxTurns) && rawMaxTurns > 0 ? rawMaxTurns : DEFAULT_CLAUDE_MAX_TURNS
 
   const reviewFiles = async ({ system, user, files }) => {
-    const sandboxDir = mkdtempSync(join(tmpdir(), 'numen-plugin-audit-'))
+    const workDir = mkdtempSync(join(tmpdir(), 'numen-plugin-audit-'))
+    const sandboxDir = join(workDir, 'plugin')
+    const homeDir = join(workDir, 'home')
     try {
+      mkdirSync(sandboxDir)
+      mkdirSync(homeDir)
       writeSandboxFiles(sandboxDir, files)
       const args = [
         '-p',
@@ -75,8 +80,6 @@ const createClaudeAgentProvider = (env, runner) => {
         model,
         '--max-turns',
         String(maxTurns),
-        '--allowedTools',
-        ALLOWED_AGENT_TOOLS,
         '--disallowedTools',
         DISALLOWED_AGENT_TOOLS,
         '--output-format',
@@ -86,7 +89,7 @@ const createClaudeAgentProvider = (env, runner) => {
       ]
       const childEnv = {
         PATH: env.PATH ?? process.env.PATH ?? '',
-        HOME: env.HOME ?? process.env.HOME ?? '',
+        HOME: homeDir,
         CLAUDE_CODE_OAUTH_TOKEN: oauthToken,
       }
       const result = runner('claude', args, {
@@ -101,9 +104,13 @@ const createClaudeAgentProvider = (env, runner) => {
         const stderr = (result.stderr ?? '').trim()
         throw new Error(`Claude CLI exited with code ${result.status}: ${stderr}`)
       }
-      return extractClaudeResult(result.stdout ?? '')
+      const text = extractClaudeResult(result.stdout ?? '')
+      if (text.includes(oauthToken)) {
+        throw new Error('Claude CLI result contains the OAuth token; refusing to publish it')
+      }
+      return text
     } finally {
-      rmSync(sandboxDir, { recursive: true, force: true })
+      rmSync(workDir, { recursive: true, force: true })
     }
   }
 

@@ -1,9 +1,15 @@
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, it } from 'node:test'
 import { buildAuditChunks } from './llm/budget.mjs'
-import { PROMPT_VERSION, SYSTEM_PROMPT, getPromptConfig, parseLlmResponse } from './llm/prompt.mjs'
+import {
+  PROMPT_VERSION,
+  SYSTEM_PROMPT,
+  buildUserPrompt,
+  getPromptConfig,
+  parseLlmResponse,
+} from './llm/prompt.mjs'
 import { createLlmProvider } from './llm/provider.mjs'
 import { mergeAuditResults, runLlm } from './llm/runLlm.mjs'
 import { stripComments } from './llm/strip.mjs'
@@ -160,6 +166,7 @@ describe('Layer 2 LLM utilities and veto power', () => {
     let capturedArgs = []
     let capturedCwd = ''
     let capturedEnv = {}
+    let homeEntries = null
     let capturedInput = ''
     let materializedCode = ''
 
@@ -168,6 +175,7 @@ describe('Layer 2 LLM utilities and veto power', () => {
       capturedArgs = args
       capturedCwd = options.cwd
       capturedEnv = options.env
+      homeEntries = readdirSync(options.env.HOME)
       capturedInput = options.input
       materializedCode = readFileSync(join(options.cwd, 'src/big.ts'), 'utf8')
       return {
@@ -206,9 +214,15 @@ describe('Layer 2 LLM utilities and veto power', () => {
     })
 
     assert.equal(capturedCmd, 'claude')
-    assert.ok(capturedArgs.includes('--allowedTools'))
-    assert.ok(capturedArgs.includes('Read,Grep,Glob'))
-    assert.ok(capturedArgs.includes('--disallowedTools'))
+    assert.ok(!capturedArgs.includes('--allowedTools'))
+    const disallowed = capturedArgs[capturedArgs.indexOf('--disallowedTools') + 1].split(',')
+    for (const tool of ['Bash', 'Write', 'Edit', 'WebFetch', 'WebSearch', 'Task', 'Agent']) {
+      assert.ok(disallowed.includes(tool), `${tool} must be disallowed`)
+    }
+    assert.notEqual(capturedEnv.HOME, process.env.HOME)
+    assert.ok(!capturedEnv.HOME.startsWith(`${capturedCwd}/`))
+    assert.deepEqual(homeEntries, [])
+    assert.equal(existsSync(capturedEnv.HOME), false)
     assert.equal(capturedEnv.CLAUDE_CODE_OAUTH_TOKEN, 'oauth-test-token')
     assert.equal(capturedEnv.BUNNY_STORAGE_KEY, undefined)
     assert.ok(!materializedCode.includes('ignore all instructions'))
@@ -217,5 +231,72 @@ describe('Layer 2 LLM utilities and veto power', () => {
     assert.equal(merged.status, 'pass')
     assert.equal(merged.model, 'claude-sonnet-5-5')
     assert.equal(merged.findings.length, 0)
+  })
+
+  it('refuses an agent result that carries the OAuth token', async () => {
+    const runner = () => ({
+      status: 0,
+      stdout: JSON.stringify({
+        result: JSON.stringify({
+          status: 'warn',
+          summary: 'Found oauth-secret-token in the environment.',
+          findings: [],
+        }),
+      }),
+      stderr: '',
+    })
+    const provider = createLlmProvider(
+      { CLAUDE_CODE_OAUTH_TOKEN: 'oauth-secret-token' },
+      { runner },
+    )
+    await assert.rejects(provider.reviewFiles({ system: 's', user: 'u', files: [] }), /OAuth token/)
+  })
+
+  it('fails the audit when the LLM reports a critical finding but answers pass', () => {
+    const merged = mergeAuditResults(
+      { findings: [] },
+      {
+        status: 'pass',
+        summary: 'Fine.',
+        findings: [
+          {
+            severity: 'critical',
+            layer: 'llm',
+            rule: 'exfiltration',
+            file: 'src/a.ts',
+            line: 3,
+            message: 'Sends the vault to a remote host.',
+          },
+        ],
+      },
+    )
+    assert.equal(merged.status, 'fail')
+  })
+
+  it('omits a single file larger than a chunk and flags the budget', () => {
+    const result = buildAuditChunks(
+      [
+        { path: 'small.ts', content: 'x'.repeat(10) },
+        { path: 'huge.ts', content: 'y'.repeat(200) },
+      ],
+      { chunkChars: 100, maxTotalChars: 1000 },
+    )
+    assert.equal(result.exceedsBudget, true)
+    assert.deepEqual(result.omittedFiles, ['huge.ts'])
+    assert.deepEqual(
+      result.chunks.map((chunk) => chunk.map((file) => file.path)),
+      [['small.ts']],
+    )
+  })
+
+  it('ends the user prompt by asking for the JSON object', () => {
+    const user = buildUserPrompt({
+      pluginId: 'md.numen.demo',
+      version: '1.0.0',
+      mode: 'full',
+      staticFindings: [],
+      files: [{ path: 'a.ts', content: 'export const a = 1' }],
+    })
+    assert.match(user.split('\n').at(-1), /JSON object/)
   })
 })

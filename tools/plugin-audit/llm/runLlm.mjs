@@ -23,7 +23,8 @@ const statusFromFindings = (findings) => {
 }
 
 /**
- * Merges Layer 1 static findings and Layer 2 LLM results with Layer 1 veto power.
+ * Merges Layer 1 static findings and Layer 2 LLM results with Layer 1 veto power. The status is
+ * never lower than the most severe finding of either layer.
  *
  * @param {{ findings: object[] }} staticResult
  * @param {{ status?: 'pass' | 'warn' | 'fail', summary?: string, findings?: object[], model?: string | null, exceedsBudget?: boolean }} llmResult
@@ -34,14 +35,8 @@ export function mergeAuditResults(staticResult, llmResult = {}) {
   const llmFindings = llmResult.findings ?? []
   const findings = [...staticFindings, ...llmFindings]
 
-  const staticStatus = statusFromFindings(staticFindings)
-  let status = maxStatus(staticStatus, llmResult.status ?? 'pass')
+  let status = maxStatus(statusFromFindings(findings), llmResult.status ?? 'pass')
   if (llmResult.exceedsBudget) status = maxStatus(status, 'warn')
-
-  // Layer 1 veto: any Layer 1 critical finding always produces 'fail'.
-  if (staticFindings.some((item) => item.severity === 'critical')) {
-    status = 'fail'
-  }
 
   let summary = llmResult.summary
   if (!summary) {

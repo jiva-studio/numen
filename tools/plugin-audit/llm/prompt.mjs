@@ -60,6 +60,7 @@ export function buildUserPrompt({ pluginId, version, mode, staticFindings, files
     parts.push(`--- FILE: ${file.path} ---`)
     parts.push(file.content)
   }
+  parts.push('--- END OF FILES ---', 'Respond ONLY with the required JSON object.')
   return parts.join('\n')
 }
 
@@ -85,7 +86,9 @@ export function buildAgentPrompt({
     `Priority files flagged by static analysis (${riskyFiles.length}): ${riskyFiles.join(', ') || 'none'}`,
   ]
   if (mode === 'diff' && changedFiles.length > 0) {
-    lines.push(`Changed files since last audit (${changedFiles.length}): ${changedFiles.join(', ')}`)
+    lines.push(
+      `Changed files since last audit (${changedFiles.length}): ${changedFiles.join(', ')}`,
+    )
   }
   lines.push(
     `Available files in workspace (${filePaths.length}):`,

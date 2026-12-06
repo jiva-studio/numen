@@ -1,7 +1,7 @@
 /**
  * Budgets and prioritizes source files for LLM review. Risky files are placed first.
- * When files exceed the total character budget, returns an explicit `exceedsBudget: true`
- * flag rather than silently truncating code.
+ * When files exceed the total character budget, or one file exceeds the chunk size, returns an
+ * explicit `exceedsBudget: true` flag rather than silently truncating code.
  */
 
 export const DEFAULT_CHUNK_CHARS = 80_000
@@ -41,7 +41,7 @@ export function buildAuditChunks(
   const omittedFiles = []
 
   for (const file of ordered) {
-    if (includedChars + file.content.length > maxTotalChars) {
+    if (file.content.length > chunkChars || includedChars + file.content.length > maxTotalChars) {
       omittedFiles.push(file.path)
       continue
     }

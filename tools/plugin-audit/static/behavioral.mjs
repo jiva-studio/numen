@@ -4,12 +4,12 @@
  */
 
 /**
- * Compares `current` signals against `previous` signals and returns critical findings on
+ * Compares `current` signals against `previous` signals and returns warning findings on
  * unexpected capability expansion.
  *
  * @param {{ isNetworked: boolean, hosts: string[], hasExec: boolean, dependencies: string[] }} current
  * @param {{ isNetworked?: boolean, hosts?: string[], hasExec?: boolean, dependencies?: string[] } | null} previous
- * @returns {{ severity: 'critical', layer: 'static', rule: string, file: string, line: null, message: string }[]}
+ * @returns {{ severity: 'warning', layer: 'static', rule: string, file: string, line: null, message: string }[]}
  */
 export function detectBehavioralShift(current, previous) {
   if (!previous) return []
@@ -17,7 +17,7 @@ export function detectBehavioralShift(current, previous) {
 
   if (current.isNetworked && !previous.isNetworked) {
     findings.push({
-      severity: 'critical',
+      severity: 'warning',
       layer: 'static',
       rule: 'behavioral-shift',
       file: 'manifest.json',
@@ -30,7 +30,7 @@ export function detectBehavioralShift(current, previous) {
   const addedHosts = (current.hosts ?? []).filter((host) => !prevHosts.has(host))
   if (addedHosts.length > 0) {
     findings.push({
-      severity: 'critical',
+      severity: 'warning',
       layer: 'static',
       rule: 'behavioral-shift',
       file: 'manifest.json',
@@ -41,7 +41,7 @@ export function detectBehavioralShift(current, previous) {
 
   if (current.hasExec && !previous.hasExec) {
     findings.push({
-      severity: 'critical',
+      severity: 'warning',
       layer: 'static',
       rule: 'behavioral-shift',
       file: 'manifest.json',
@@ -54,7 +54,7 @@ export function detectBehavioralShift(current, previous) {
   const addedDeps = (current.dependencies ?? []).filter((dep) => !prevDeps.has(dep))
   if (addedDeps.length > 0 && (current.isNetworked || current.hasExec)) {
     findings.push({
-      severity: 'critical',
+      severity: 'warning',
       layer: 'static',
       rule: 'behavioral-shift',
       file: 'manifest.json',
