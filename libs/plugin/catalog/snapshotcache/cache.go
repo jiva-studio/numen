@@ -50,7 +50,6 @@ type entryFile struct {
 	State       catalog.State `json:"state"`
 	Targets     []string      `json:"targets"`
 	Protocol    int           `json:"protocol"`
-	IsPublic    bool          `json:"isPublic"`
 }
 
 type tabKindFile struct {
@@ -123,7 +122,6 @@ func newEntryFile(entry catalog.Entry) entryFile {
 		State:       entry.State,
 		Targets:     entry.Requirements.Targets,
 		Protocol:    entry.Requirements.Protocol,
-		IsPublic:    entry.IsPublic,
 	}
 }
 
@@ -141,7 +139,6 @@ func newEntry(stored entryFile) catalog.Entry {
 		Contributes:     manifest.Contributes{TabKinds: kinds, Feature: stored.Feature, Category: stored.Category},
 		Source:          stored.Source,
 		State:           stored.State,
-		IsPublic:        stored.IsPublic,
 		Requirements:    manifest.Requirements{Targets: stored.Targets, Protocol: stored.Protocol},
 		Incompatibility: nil,
 		Warnings:        nil,

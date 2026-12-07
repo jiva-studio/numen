@@ -1,23 +1,58 @@
 package catalog_test
 
 import (
+	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/jiva-studio/numen/libs/plugin/catalog/catalog"
-	"github.com/jiva-studio/numen/libs/plugin/catalog/catalogtest"
+	"github.com/jiva-studio/numen/libs/plugin/catalog/indexsource"
+	"github.com/jiva-studio/numen/libs/plugin/catalog/localsource"
 )
 
-func privateEntry(id string, state catalog.State, kinds ...string) catalog.Entry {
-	one := entry(id, "1.0.0", state, kinds...)
-	one.IsPublic = false
-	return one
+func privateManifest(id, kind string, isPublic bool) map[string]any {
+	return map[string]any{
+		"id": id, "name": id, "version": "1.0.0", "targets": []string{editor},
+		"frontend":    map[string]any{},
+		"isPublic":    isPublic,
+		"contributes": map[string]any{"tabKinds": []map[string]string{{"kind": kind, "title": kind}}, "feature": "f", "category": "views"},
+	}
+}
+
+func writeIndexOf(t *testing.T, manifests ...map[string]any) *indexsource.Source {
+	t.Helper()
+	data, err := json.Marshal(map[string]any{"plugins": manifests})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), indexsource.FileName)
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return indexsource.New([]string{path}, nil)
+}
+
+func writeLocalPlugin(t *testing.T, dir string, manifest map[string]any) {
+	t.Helper()
+	id, _ := manifest["id"].(string)
+	data, err := json.Marshal(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, id), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, id, "manifest.json"), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestAPrivatePluginThatIsNotOnDiskIsNotListed(t *testing.T) {
-	service := newService(t, catalogtest.NewFakeSource("remote",
-		privateEntry("org.example.hidden", catalog.StateAvailable, "hidden"),
-		entry("org.example.shown", "1.0.0", catalog.StateAvailable, "shown")))
+	service := newService(t, writeIndexOf(t,
+		privateManifest("org.example.hidden", "hidden", false),
+		privateManifest("org.example.shown", "shown", true)))
 
 	listing := list(t, service)
 	_, getErr := service.Get(t.Context(), "org.example.hidden")
@@ -34,23 +69,26 @@ func TestAPrivatePluginThatIsNotOnDiskIsNotListed(t *testing.T) {
 	}
 }
 
-func TestAPrivatePluginOnDiskIsListed(t *testing.T) {
-	service := newService(t, catalogtest.NewFakeSource("local",
-		privateEntry("org.example.installed", catalog.StateInstalled),
-		privateEntry("org.example.disabled", catalog.StateDisabled)))
+func TestAPrivatePluginOnDiskIsListedWhetherEnabledOrNot(t *testing.T) {
+	dir := t.TempDir()
+	installed := privateManifest("org.example.installed", "installed", false)
+	disabled := privateManifest("org.example.disabled", "disabled", false)
+	writeLocalPlugin(t, dir, installed)
+	writeLocalPlugin(t, dir, disabled)
+	local := localsource.New([]string{dir}, localsource.SettingsFunc(func(id string) bool { return id != "org.example.disabled" }))
 
-	listing := list(t, service)
+	listing := list(t, newService(t, writeIndexOf(t, installed, disabled), local))
 
-	for _, id := range []string{"org.example.installed", "org.example.disabled"} {
-		if _, ok := find(listing, id); !ok {
-			t.Errorf("%s is on disk and not listed", id)
-		}
+	if one, ok := find(listing, "org.example.installed"); !ok || one.State != catalog.StateInstalled {
+		t.Errorf("installed = %+v, %v", one, ok)
+	}
+	if one, ok := find(listing, "org.example.disabled"); !ok || one.State != catalog.StateDisabled {
+		t.Errorf("disabled = %+v, %v", one, ok)
 	}
 }
 
 func TestAKindOfTabIsNotFoundInAPrivatePluginThatIsNotOnDisk(t *testing.T) {
-	service := newService(t, catalogtest.NewFakeSource("remote",
-		privateEntry("org.example.hidden", catalog.StateAvailable, "plex")))
+	service := newService(t, writeIndexOf(t, privateManifest("org.example.hidden", "plex", false)))
 
 	_, err := service.FindByTabKind(t.Context(), "plex")
 

@@ -56,7 +56,7 @@ func TestAPluginThatRegistersTabsDeclaresThemInItsManifest(t *testing.T) {
 func TestTheGeneratedPluginIndexEqualsTheManifests(t *testing.T) {
 	// The plugin index make plugins_index writes next to the manifests of the plugins.
 	indexPath := filepath.Join(modulesRoot, "plugins", indexsource.FileName)
-	manifests := getPluginManifests(t)
+	manifests := slices.DeleteFunc(getPluginManifests(t), func(one pluginManifest) bool { return !one.Manifest.IsPublic })
 	if _, err := os.Stat(indexPath); err != nil {
 		t.Fatalf("the plugin index is missing (%v): run make plugins_index", err)
 	}

@@ -45,7 +45,6 @@ func sampleEntry(id, version string, state catalog.State, category, kind string)
 		},
 		Source:          "",
 		State:           state,
-		IsPublic:        true,
 		Requirements:    manifest.Requirements{Targets: []string{"desktop.editor"}, Protocol: 1},
 		Incompatibility: nil,
 		Warnings:        nil,

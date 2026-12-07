@@ -25,7 +25,6 @@ func entry(id string, state catalog.State, kind string) catalog.Entry {
 			TabKinds: []manifest.TabKind{{Kind: kind, Title: "Tab", Icon: "layers", When: "", Rank: ""}}, Feature: "a feature", Category: "views",
 		},
 		Source: "", State: state,
-		IsPublic:        true,
 		Requirements:    manifest.Requirements{Targets: nil, Protocol: 0},
 		Incompatibility: nil,
 		Warnings:        nil,

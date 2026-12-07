@@ -50,7 +50,7 @@ func NewService(config Config) (*Service, error) {
 }
 
 // List asks every source, merges the entries by plugin id, marks the entries the application
-// cannot run and gives each entry what the registry publishes about its version. A plugin that is not public and not on disk is left out. A source that
+// cannot run and gives each entry what the registry publishes about its version. A source that
 // fails does not remove the entries of the others: the error returned joins one *SourceError for
 // each source that failed, and the listing holds what the rest returned.
 func (s *Service) List(ctx context.Context) (EntryList, error) {
@@ -67,7 +67,7 @@ func (s *Service) List(ctx context.Context) (EntryList, error) {
 		}
 		lists = append(lists, entries)
 	}
-	merged := slices.DeleteFunc(mergeEntries(lists), isHidden)
+	merged := mergeEntries(lists)
 	state := s.readSecurity(ctx)
 	for i := range merged {
 		merged[i].Incompatibility = s.checkEntry(merged[i])
@@ -75,10 +75,6 @@ func (s *Service) List(ctx context.Context) (EntryList, error) {
 	}
 	listing := EntryList{Entries: merged, Revocations: state.Revocations, Errors: failures}
 	return listing, joinSourceErrors(failures)
-}
-
-func isHidden(entry Entry) bool {
-	return !entry.IsPublic && entry.State == StateAvailable
 }
 
 func (s *Service) readSecurity(ctx context.Context) SecurityState {
