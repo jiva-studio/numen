@@ -25,9 +25,9 @@ updated: 7 December 2026
 
 **3.2** In the customer portal of Creem at [creem.io/portal/login](https://www.creem.io/portal/login), signing in with the email address used for the payment. The receipt contains a link to the portal.
 
-**3.3** By writing to [{{seller.email}}](mailto:{{seller.email}}) from the email address used for the payment.
+**3.3** By writing to [{{seller.email}}](mailto:{{seller.email}}) from the email address used for the payment, or with the Creem order number.
 
-**3.4** When a Subscription ends, the Identity is read-only from the end of the Paid Period, as clause 5.1 of the [Terms of Service](/sync/terms) states. You can read and export the Cloud Data and cannot write to it. Only after a failed payment are there 7 days of read and write access first. We delete the Cloud Data on day 60.
+**3.4** After a cancellation, the Identity is read-only from the end of the Paid Period, as clause 5.1 of the [Terms of Service](/sync/terms) states. You can read and export the Cloud Data and cannot write to it. We delete the Cloud Data on day 60. After a failed payment there are 7 days of read and write access first. After a refund or the release of a key the days count from that date, as clause 5.1 of the Terms states.
 
 ## 4. Lost Recovery Words
 
