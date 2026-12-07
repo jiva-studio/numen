@@ -31,9 +31,9 @@ Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
 
 **2.4.2** We keep a record of any restriction we apply to an Identity under clause 9 of the Terms (kind, reason, dates), linked to the public key of the Identity. Purpose: protecting the Service from abuse. Basis: our legitimate interest.
 
-**2.5** Correspondence: if you write to us, your email address, your name if you give it, and the content of your message. Purpose: answering you. Basis: performance of the contract or our legitimate interest. We keep it for 12 months after the matter is closed.
+**2.5** Correspondence: if you write to us by email, we receive your email address, your name if you give it, and the content of your message. This is mail that you send to us. The Service does not read or store these data. Purpose: answering you. Basis: performance of the contract or our legitimate interest. We keep it for 12 months after the matter is closed.
 
-**2.6** We can access a buyer’s email address, name and country through Creem. We use those data as needed to administer the purchase, including cancellation and refund requests, and to respond to billing questions. The bases are performance of the contract for administering the purchase and our legitimate interest in answering billing questions. The Sync service does not store these fields. If they form part of correspondence with us, the 12-month period in clause 2.5 applies. Where the law requires us to keep a record containing those data, we keep the record for the period that law requires.
+**2.6** Creem holds the email address, name and country of a buyer. We see them only in the dashboard of Creem, and we use them as needed to administer the purchase, including cancellation and refund requests, and to respond to billing questions. The bases are performance of the contract for administering the purchase and our legitimate interest in answering billing questions. The Sync service does not read or store these fields. If they form part of correspondence with us, the 12-month period in clause 2.5 applies. Where the law requires us to keep a record containing those data, we keep the record for the period that law requires.
 
 **2.7** Without the data in clauses 2.1 to 2.3 we cannot provide the Service.
 
