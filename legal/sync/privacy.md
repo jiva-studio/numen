@@ -51,9 +51,9 @@ Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
 
 ## 6. Recipients and transfers
 
-**6.1** Amazon Web Services provides hosting and the database. Backblaze stores the encrypted files. Both act as processors on our behalf. Creem processes payments as an independent controller.
+**6.1** Amazon Web Services provides hosting and the database. Backblaze stores the encrypted files and the daily backups of the database. Both act as processors on our behalf. Creem processes payments as an independent controller.
 
-**6.2** The database and the logs are hosted in the United States (Ohio) and the encrypted files are stored in the United States. The [AWS Data Processing Addendum](https://docs.aws.amazon.com/whitepapers/latest/navigating-gdpr-compliance/aws-data-processing-addendum-dpa.html) and the [Backblaze controller-to-processor addendum](https://www.backblaze.com/company/policy/dpa-module-2) describe the safeguards for transfers, including the European Commission’s Standard Contractual Clauses where applicable. To request a copy of the safeguards applicable to your data, write to [{{seller.email}}](mailto:{{seller.email}}). The providers cannot read the content of the encrypted files.
+**6.2** The database and the logs are hosted in the United States (Ohio) and the encrypted files and the daily database backups are stored in the United States. The [AWS Data Processing Addendum](https://docs.aws.amazon.com/whitepapers/latest/navigating-gdpr-compliance/aws-data-processing-addendum-dpa.html) and the [Backblaze controller-to-processor addendum](https://www.backblaze.com/company/policy/dpa-module-2) describe the safeguards for transfers, including the European Commission’s Standard Contractual Clauses where applicable. To request a copy of the safeguards applicable to your data, write to [{{seller.email}}](mailto:{{seller.email}}). The providers cannot read the content of the encrypted files.
 
 ## 7. Retention
 
@@ -61,7 +61,7 @@ Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
 
 **7.2** The Identity data and the Subscription data are deleted 180 days after the Subscription ended, or after 180 days in which the Identity was not used. The record of a restriction is kept as clause 7.3.2 states.
 
-**7.3** If you delete the Identity, the Cloud Data and the Identity data are deleted without delay, and backup copies within 16 days. Every link between the Identity and the Subscription and the payer is removed. The record of a restriction is kept as clause 7.3.2 states. Server logs, which contain only a pseudonym of the Identity, are deleted after 30 days.
+**7.3** If you delete the Identity and its Cloud Data with Delete cloud data, the Cloud Data and the Identity data are deleted without delay, and backup copies within 16 days. Every link between the Identity and the Subscription and the payer is removed. The record of a restriction is kept as clause 7.3.2 states. Server logs, which contain only a pseudonym of the Identity, are deleted after 30 days.
 
 **7.3.1** The counts and the keyed hash in clause 2.4.1 are part of the server logs and are deleted after 30 days.
 
@@ -73,7 +73,7 @@ Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
 
 **8.1** You have the right of access, rectification, erasure, restriction, objection (including to processing based on our legitimate interest) and data portability, and the right to lodge a complaint with a supervisory authority, in particular the one in the country where you live or the Commissioner for Information of Public Importance and Personal Data Protection of the Republic of Serbia.
 
-**8.2** You can delete the Identity and save the data of your Identity in the Numen application, in the Sync settings.
+**8.2** You can delete the Cloud Data of your Identity (Delete cloud data) and save the data of your Identity (Export identity data) in the Numen application, in Settings, Identity and licenses, on the Numen Sync card.
 
 **8.3** You can send other requests to [{{seller.email}}](mailto:{{seller.email}}). The Service holds no name or email address, so we can act on a request about Identity data only if you show that you control the key of the Identity.
 
