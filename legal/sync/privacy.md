@@ -27,7 +27,7 @@ Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
 
 **2.4** Technical records: sign-in challenges (60 seconds), sessions (1 hour), payment event and checkout records (up to 90 days) and server logs (30 days). The logs contain a pseudonym of the Identity, the name of the request, its result and its time. They contain no name, email address or network address. Purpose: security and operation of the Service. Basis: our legitimate interest.
 
-**2.4.1** To find abuse of the Service, the logs also contain counts of bytes and requests of each Identity under a keyed pseudonym, and, when an Identity is created, a keyed hash of the network address of the device. The address itself cannot be read from the hash and is not recorded. Purpose: finding abuse and protecting the Service. Basis: our legitimate interest.
+**2.4.1** To find abuse of the Service, the logs also contain counts of bytes and requests of each Identity under a keyed pseudonym. Purpose: finding abuse and protecting the Service. Basis: our legitimate interest.
 
 **2.4.2** We keep a record of any restriction we apply to an Identity under clause 9 of the Terms (kind, reason, dates), linked to the public key of the Identity. Purpose: protecting the Service from abuse. Basis: our legitimate interest.
 
@@ -47,7 +47,7 @@ Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
 
 ## 5. Network addresses
 
-**5.1** When your device connects to the Service, our hosting provider and our storage provider receive the network address of the device. The Service does not write it into its database or its logs, except as the keyed hash described in clause 2.4.1.
+**5.1** When your device connects to the Service, our hosting provider and our storage provider receive the network address of the device. The Service does not write it into its database or its logs.
 
 ## 6. Recipients and transfers
 
@@ -63,7 +63,7 @@ Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
 
 **7.3** If you delete the Identity and its Cloud Data with Delete cloud data, the Cloud Data and the Identity data are deleted without delay, and backup copies within 16 days. Every link between the Identity and the Subscription and the payer is removed. The record of a restriction is kept as clause 7.3.2 states. Server logs, which contain only a pseudonym of the Identity, are deleted after 30 days.
 
-**7.3.1** The counts and the keyed hash in clause 2.4.1 are part of the server logs and are deleted after 30 days.
+**7.3.1** The counts in clause 2.4.1 are part of the server logs and are deleted after 30 days.
 
 **7.3.2** The record of a restriction is kept after the Identity is deleted, until 24 months after the restriction ends, to protect the Service from abuse.
 
