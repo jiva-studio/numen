@@ -13,7 +13,7 @@ Numen Sync is paid through Creem, which takes the payment and keeps the subscrip
 
 The card shows the new state the next time it asks the sync server.
 
-If you linked a license key from a website purchase, **Manage subscription** opens the Creem sign-in page. The buyer signs in with the email address used at checkout.
+If you linked a license key from a website purchase, **Manage subscription** opens the Creem sign-in page. Sign in with the email address you used when you paid.
 
 ## Without the app
 

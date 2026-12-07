@@ -21,9 +21,9 @@ updated: 1 December 2026
 
 ## 3. Cancelling a Subscription
 
-**3.1** In the Numen application, open Settings, go to Identity and licenses and choose Manage subscription on the Numen Sync card. For a website purchase linked by key, the buyer signs in with the email address used at checkout.
+**3.1** In the Numen application, open Settings, go to Identity and licenses and choose Manage subscription on the Numen Sync card. For a website purchase linked by key, sign in with the email address used for the payment.
 
-**3.2** In the customer portal of Creem at [creem.io/portal/login](https://creem.io/portal/login), signing in with the email address used for the payment. The receipt contains a link to the portal.
+**3.2** In the customer portal of Creem at [creem.io/portal/login](https://www.creem.io/portal/login), signing in with the email address used for the payment. The receipt contains a link to the portal.
 
 **3.3** By writing to [{{seller.email}}](mailto:{{seller.email}}) from the email address used for the payment.
 
@@ -43,7 +43,7 @@ updated: 1 December 2026
 
 ## 6. License key
 
-**6.1** A license key is issued by Creem after a payment on the website. It is in the receipt that Creem sends by email and in the customer portal at [creem.io/portal/login](https://creem.io/portal/login), signing in with the email address used for the payment.
+**6.1** A license key is issued by Creem after a payment on the website. It is in the receipt that Creem sends by email and in the customer portal at [creem.io/portal/login](https://www.creem.io/portal/login), signing in with the email address used for the payment.
 
 **6.2** Enter the key on a computer in the Numen application: Settings, Sync, I have a key. The Subscription then shows on the phone after the same Identity is linked there. The phone has no field for a key.
 
