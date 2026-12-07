@@ -41,7 +41,7 @@ func New(indexPaths, manifestDirs []string) *Source {
 
 func (s *Source) Name() string { return Name }
 
-// List returns an available entry for each manifest of the index. A manifest that is invalid is
+// List returns an available entry for each public manifest of the index. A manifest that is invalid is
 // reported in the error, which joins one error for each, and does not hide the manifests beside it.
 func (s *Source) List(ctx context.Context) ([]catalog.Entry, error) {
 	if err := ctx.Err(); err != nil {
@@ -50,7 +50,9 @@ func (s *Source) List(ctx context.Context) ([]catalog.Entry, error) {
 	manifests, err := s.readManifests()
 	entries := make([]catalog.Entry, 0, len(manifests))
 	for _, one := range manifests {
-		entries = append(entries, catalog.NewEntry(Name, catalog.StateAvailable, one))
+		if one.IsPublic {
+			entries = append(entries, catalog.NewEntry(Name, catalog.StateAvailable, one))
+		}
 	}
 	return entries, err
 }

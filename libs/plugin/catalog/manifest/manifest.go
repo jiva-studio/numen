@@ -274,6 +274,7 @@ type Manifest struct {
 	SettingGroups    SettingGroups
 	Contributes      Contributes
 	IsOffByDefault   bool
+	IsPublic         bool
 	Compute          *Compute
 	Legal            LegalDocuments
 	Warnings         []string

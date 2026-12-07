@@ -172,6 +172,7 @@ func newManifest(wire *v1.Manifest) (manifest.Manifest, error) {
 		SettingGroups:    newSettingGroups(wire.GetSettingGroups()),
 		Contributes:      contributes,
 		IsOffByDefault:   wire.GetIsOffByDefault(),
+		IsPublic:         wire.IsPublic == nil || wire.GetIsPublic(),
 		Compute:          newCompute(wire.GetCompute()),
 		Legal:            newLegalDocuments(wire.GetLegal()),
 	}, nil

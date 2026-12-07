@@ -53,6 +53,18 @@ test('a key the schema does not name is left out of the index', () => {
   })
 })
 
+test('the index keeps isPublic false and leaves it absent where the manifest has none', () => {
+  withPlugins(
+    { a: sample('org.example.a', { isPublic: false }), b: sample('org.example.b') },
+    (root) => {
+      const [hidden, other] = buildIndex(root).plugins
+
+      assert.equal(hidden.isPublic, false)
+      assert.equal(other.isPublic, undefined)
+    },
+  )
+})
+
 test('a folder with no plugin is an error', () => {
   withPlugins({}, (root) => {
     assert.throws(() => buildIndex(root), /no plugin with a manifest\.json/)
