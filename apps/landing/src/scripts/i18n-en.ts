@@ -19,7 +19,6 @@ export const EN: Record<string, string> = {
   plugin_paid_note: 'This plugin is paid. You buy it in the Numen app.',
   plugin_no_readme: 'This plugin has no README.',
   plugin_contributors: 'Contributors',
-  plugin_compatibility: 'Compatibility',
   plugin_apps: 'Apps',
   plugin_systems: 'Systems',
   plugin_lightbox: 'Screenshots',

@@ -389,15 +389,21 @@
   align-items: center;
   justify-content: center;
   line-height: 1;
+}
+
+.plugin-mark__trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   text-decoration: none;
   cursor: default;
 }
 
-a.plugin-mark {
+a.plugin-mark__trigger {
   cursor: pointer;
 }
 
-.plugin-mark:focus-visible {
+.plugin-mark__trigger:focus-visible {
   border-radius: 0.25rem;
   outline: 2px solid var(--rust);
   outline-offset: 2px;
@@ -426,6 +432,15 @@ a.plugin-mark {
   transform: translate(-50%, -0.25rem);
 }
 
+.plugin-mark__tip::before {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: 0.5rem;
+}
+
 .plugin-mark__tip strong {
   display: block;
   margin-bottom: 0.125rem;
@@ -433,7 +448,8 @@ a.plugin-mark {
   font-weight: 700;
 }
 
-.plugin-mark:is(:hover, :focus-visible) .plugin-mark__tip {
+.plugin-mark:is(:hover, :focus-within) .plugin-mark__tip {
+  pointer-events: auto;
   opacity: 1;
   transform: translate(-50%, 0);
 }
@@ -463,7 +479,7 @@ a.plugin-mark {
   color: var(--rust);
 }
 
-a.plugin-mark--verified:hover .plugin-icon {
+.plugin-mark--verified a.plugin-mark__trigger:hover .plugin-icon {
   opacity: 0.8;
 }
 

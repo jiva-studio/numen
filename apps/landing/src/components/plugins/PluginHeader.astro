@@ -31,41 +31,52 @@ const verifiedTitle =
         (plugin.isOfficial || hasVerifiedBuild || hasAuditAlert) && (
           <span class="plugin-marks">
             {plugin.isOfficial && (
-              <span
-                class="plugin-mark plugin-mark--official"
-                tabindex="0"
-                aria-label={`${EN.plugin_badge_official}: ${EN.plugin_badge_official_title}`}
-              >
-                <PluginIcon name="badge-check" />
-                <span class="plugin-mark__tip" role="tooltip">
+              <span class="plugin-mark plugin-mark--official">
+                <span
+                  class="plugin-mark__trigger"
+                  role="img"
+                  tabindex="0"
+                  aria-label={EN.plugin_badge_official}
+                  aria-describedby="plugin-tip-official"
+                >
+                  <PluginIcon name="badge-check" />
+                </span>
+                <span id="plugin-tip-official" class="plugin-mark__tip" role="tooltip">
                   <strong>{EN.plugin_badge_official}</strong>
                   {EN.plugin_badge_official_title}
                 </span>
               </span>
             )}
             {hasVerifiedBuild && plugin.provenance && (
-              <a
-                class="plugin-mark plugin-mark--verified"
-                href={plugin.provenance.commitUrl}
-                target="_blank"
-                rel="noopener"
-                aria-label={`${EN.plugin_badge_verified}: ${verifiedTitle}`}
-              >
-                <PluginIcon name="shield-check" />
-                <span class="plugin-mark__tip" role="tooltip">
+              <span class="plugin-mark plugin-mark--verified">
+                <a
+                  class="plugin-mark__trigger"
+                  href={plugin.provenance.commitUrl}
+                  target="_blank"
+                  rel="noopener"
+                  aria-label={EN.plugin_badge_verified}
+                  aria-describedby="plugin-tip-verified"
+                >
+                  <PluginIcon name="shield-check" />
+                </a>
+                <span id="plugin-tip-verified" class="plugin-mark__tip" role="tooltip">
                   <strong>{EN.plugin_badge_verified}</strong>
                   {verifiedTitle}
                 </span>
-              </a>
+              </span>
             )}
             {hasAuditAlert && (
-              <span
-                class="plugin-mark plugin-mark--alert"
-                tabindex="0"
-                aria-label={`${EN.plugin_badge_audit_alert}: ${EN.plugin_badge_audit_alert_title}`}
-              >
-                <PluginIcon name="shield-alert" />
-                <span class="plugin-mark__tip" role="tooltip">
+              <span class="plugin-mark plugin-mark--alert">
+                <span
+                  class="plugin-mark__trigger"
+                  role="img"
+                  tabindex="0"
+                  aria-label={EN.plugin_badge_audit_alert}
+                  aria-describedby="plugin-tip-alert"
+                >
+                  <PluginIcon name="shield-alert" />
+                </span>
+                <span id="plugin-tip-alert" class="plugin-mark__tip" role="tooltip">
                   <strong>{EN.plugin_badge_audit_alert}</strong>
                   {EN.plugin_badge_audit_alert_title}
                 </span>
