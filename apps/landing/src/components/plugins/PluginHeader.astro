@@ -1,5 +1,7 @@
 ---
 /** The head of a plugin page: icon, name, description, who makes it, and the download button. */
+import { Image } from 'astro:assets'
+import jivaStudioLogo from '../../assets/jiva-studio.png'
 import PluginIcon from './PluginIcon.astro'
 import PluginTile from './PluginTile.astro'
 import { type CatalogPlugin, formatDate, isVerifiedBuild } from './catalog'
@@ -29,35 +31,55 @@ const verifiedTitle =
         (plugin.isOfficial || hasVerifiedBuild || hasAuditAlert) && (
           <span class="plugin-marks">
             {plugin.isOfficial && (
-              <span
-                class="plugin-mark plugin-mark--official"
-                role="img"
-                title={EN.plugin_badge_official_title}
-                aria-label={EN.plugin_badge_official}
-              >
-                <PluginIcon name="badge-check" />
+              <span class="plugin-mark plugin-mark--official">
+                <span
+                  class="plugin-mark__trigger"
+                  role="img"
+                  tabindex="0"
+                  aria-label={EN.plugin_badge_official}
+                  aria-describedby="plugin-tip-official"
+                >
+                  <PluginIcon name="badge-check" />
+                </span>
+                <span id="plugin-tip-official" class="plugin-mark__tip" role="tooltip">
+                  <strong>{EN.plugin_badge_official}</strong>
+                  {EN.plugin_badge_official_title}
+                </span>
               </span>
             )}
             {hasVerifiedBuild && plugin.provenance && (
-              <a
-                class="plugin-mark plugin-mark--verified"
-                href={plugin.provenance.commitUrl}
-                target="_blank"
-                rel="noopener"
-                title={verifiedTitle}
-                aria-label={EN.plugin_badge_verified}
-              >
-                <PluginIcon name="shield-check" />
-              </a>
+              <span class="plugin-mark plugin-mark--verified">
+                <a
+                  class="plugin-mark__trigger"
+                  href={plugin.provenance.commitUrl}
+                  target="_blank"
+                  rel="noopener"
+                  aria-label={EN.plugin_badge_verified}
+                  aria-describedby="plugin-tip-verified"
+                >
+                  <PluginIcon name="shield-check" />
+                </a>
+                <span id="plugin-tip-verified" class="plugin-mark__tip" role="tooltip">
+                  <strong>{EN.plugin_badge_verified}</strong>
+                  {verifiedTitle}
+                </span>
+              </span>
             )}
             {hasAuditAlert && (
-              <span
-                class="plugin-mark plugin-mark--alert"
-                role="img"
-                title={EN.plugin_badge_audit_alert_title}
-                aria-label={EN.plugin_badge_audit_alert}
-              >
-                <PluginIcon name="shield-alert" />
+              <span class="plugin-mark plugin-mark--alert">
+                <span
+                  class="plugin-mark__trigger"
+                  role="img"
+                  tabindex="0"
+                  aria-label={EN.plugin_badge_audit_alert}
+                  aria-describedby="plugin-tip-alert"
+                >
+                  <PluginIcon name="shield-alert" />
+                </span>
+                <span id="plugin-tip-alert" class="plugin-mark__tip" role="tooltip">
+                  <strong>{EN.plugin_badge_audit_alert}</strong>
+                  {EN.plugin_badge_audit_alert_title}
+                </span>
               </span>
             )}
           </span>
@@ -67,7 +89,7 @@ const verifiedTitle =
     <p class="plugin-head__lede">{plugin.description}</p>
     <p class="plugin-head__meta">
       <span class="plugin-head__author">
-        {isInternal && <img src="/favicon.svg" width="22" height="22" alt="" />}
+        {isInternal && <Image src={jivaStudioLogo} width={22} height={22} densities={[1, 2]} alt="" />}
         {plugin.author}
       </span>
       <span class="plugin-head__rule" aria-hidden="true"></span>

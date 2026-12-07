@@ -215,16 +215,17 @@
 
 .plugin-feature__shot {
   display: block;
-  height: 11.25rem;
+  aspect-ratio: 16 / 10;
   overflow: hidden;
   border-bottom: 1px solid var(--border);
   background: var(--chip);
 }
 
 .plugin-feature__shot img {
-  width: 160%;
-  max-width: none;
-  transform: translate(-18.75%, -6%);
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: left top;
 }
 
 .plugin-feature__body {
@@ -383,11 +384,82 @@
 }
 
 .plugin-mark {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   line-height: 1;
+}
+
+.plugin-mark__trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   text-decoration: none;
+  cursor: default;
+}
+
+a.plugin-mark__trigger {
+  cursor: pointer;
+}
+
+.plugin-mark__trigger:focus-visible {
+  border-radius: 0.25rem;
+  outline: 2px solid var(--rust);
+  outline-offset: 2px;
+}
+
+.plugin-mark__tip {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  left: 50%;
+  z-index: 20;
+  width: max-content;
+  max-width: 17rem;
+  padding: 0.5rem 0.6875rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 0.375rem;
+  background: var(--card-bg);
+  box-shadow: var(--menu-shadow);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.45;
+  text-align: left;
+  white-space: normal;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -0.25rem);
+}
+
+.plugin-mark__tip::before {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: 0.5rem;
+}
+
+.plugin-mark__tip strong {
+  display: block;
+  margin-bottom: 0.125rem;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.plugin-mark:is(:hover, :focus-within) .plugin-mark__tip {
+  pointer-events: auto;
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .plugin-mark__tip {
+    transition:
+      opacity 120ms ease,
+      transform 120ms ease;
+  }
 }
 
 .plugin-mark .plugin-icon {
@@ -407,7 +479,7 @@
   color: var(--rust);
 }
 
-a.plugin-mark--verified:hover {
+.plugin-mark--verified a.plugin-mark__trigger:hover .plugin-icon {
   opacity: 0.8;
 }
 
@@ -448,7 +520,6 @@ a.plugin-mark--verified:hover {
 .plugin-head__author img {
   width: 1.375rem;
   height: 1.375rem;
-  border-radius: 22%;
 }
 
 .plugin-head__meta a:hover {
@@ -594,12 +665,12 @@ a.plugin-mark--verified:hover {
   overflow: hidden;
   flex: none;
   place-items: center;
-  width: 1.625rem;
-  height: 1.625rem;
+  width: 1.25rem;
+  height: 1.25rem;
   border-radius: 50%;
   background: var(--rust);
   color: var(--paper);
-  font-size: 0.75rem;
+  font-size: 0.6875rem;
   font-weight: 800;
 }
 
@@ -616,21 +687,6 @@ img.plugin-avatar {
 }
 
 .plugin-compat {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.plugin-compat h3 {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.plugin-compat ul {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -658,20 +714,18 @@ img.plugin-avatar {
 }
 
 .plugin-compat img {
+  flex: none;
   width: 1.25rem;
   height: 1.25rem;
   border-radius: 22%;
   box-shadow: 0 0 0 1px var(--border-strong);
 }
 
-.plugin-compat__glyph {
-  width: 1.25rem;
-  height: 1.0625rem;
-  fill: currentColor;
-}
-
-.plugin-compat + .plugin-compat {
-  margin-top: 0.375rem;
+.plugin-side__glyph {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--muted);
 }
 
 .plugin-source {
@@ -681,12 +735,8 @@ img.plugin-avatar {
   color: var(--ink);
 }
 
-.plugin-source svg {
-  flex: none;
-  width: 1.125rem;
-  height: 1.125rem;
+.plugin-source .plugin-side__glyph {
   margin-top: 0.0625rem;
-  fill: currentColor;
 }
 
 .plugin-source__text {
@@ -1059,8 +1109,8 @@ img.plugin-avatar {
 
 .plugin-changelog > li {
   display: grid;
-  grid-template-columns: 13.75rem minmax(0, 1fr);
-  gap: 0.75rem;
+  grid-template-columns: 9.5rem minmax(0, 1fr);
+  gap: 1.25rem;
   padding: 0.75rem 0;
   border-bottom: 1px solid var(--border);
   font-size: 0.875rem;

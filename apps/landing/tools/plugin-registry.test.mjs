@@ -137,8 +137,42 @@ test('a plugin that adds nothing has no Contributions sections', async () => {
   assert.deepEqual(listContributionSections(await readPlugin('md.numen.tools.sync')), [])
 })
 
+test('slot contributions are grouped by slot in first-seen order', async () => {
+  const plugin = await readPlugin('md.numen.tools.sync')
+  const sections = listContributionSections({
+    ...plugin,
+    slots: [
+      { slot: 'palette.note', title: 'Show in plex', target: 'a' },
+      { slot: 'fileTree.context', title: 'Show in plex', target: 'b' },
+      { slot: 'fileTree.context', title: '', target: 'app:file.createText' },
+    ],
+  })
+  const slots = sections.find((one) => one.id === 'slots')
+  assert.deepEqual(
+    slots.rows.map((row) => ({
+      name: row.name,
+      value: row.value,
+    })),
+    [
+      {
+        name: [{ text: 'Command palette', isCode: false }],
+        value: [[{ text: 'Show in plex', isCode: false }]],
+      },
+      {
+        name: [{ text: 'File tree menu', isCode: false }],
+        value: [
+          [{ text: 'Show in plex', isCode: false }],
+          [{ text: 'app:file.createText', isCode: true }],
+        ],
+      },
+    ],
+  )
+})
+
 test('a vulnerability links to its OSV page', async () => {
-  const [, vulnerabilities] = listQualitySections(await readPlugin('md.numen.engines.transcription'))
+  const [, vulnerabilities] = listQualitySections(
+    await readPlugin('md.numen.engines.transcription'),
+  )
 
   assert.equal(vulnerabilities.rows[0].href, 'https://osv.dev/vulnerability/GO-2026-0001')
 })
