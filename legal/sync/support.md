@@ -1,6 +1,6 @@
 ---
 title: Numen Sync Support
-updated: 1 December 2026
+updated: 7 December 2026
 ---
 
 ## 1. Contact
@@ -45,7 +45,7 @@ updated: 1 December 2026
 
 **6.1** A license key is issued by Creem after a payment on the website. It is in the receipt that Creem sends by email and in the customer portal at [creem.io/portal/login](https://creem.io/portal/login), signing in with the email address used for the payment.
 
-**6.2** Enter the key on a computer in the Numen application: Settings, Sync, I have a key. The Subscription then shows on the phone after the same Identity is linked there. The phone has no field for a key.
+**6.2** Enter the key in the Numen desktop application. Open Settings, go to Identity and licenses and select I have a key on the Numen Sync card.
 
 **6.3** Keep the key private. The first Identity that enters it receives the Subscription.
 

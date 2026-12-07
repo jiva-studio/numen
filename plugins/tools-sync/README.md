@@ -11,7 +11,7 @@ Synchronizes your vaults across devices when you have a subscription. The plugin
 
 ## What You Can Do
 
-- **Buy a subscription**: The page **Identity and licenses** has the card **Numen Sync**. A click on a plan row opens the payment page in your browser, and the card shows the subscription once you pay. While it waits, the card keeps its rows under a layer with **Cancel**, which stops waiting. There is no license key.
+- **Buy a subscription**: The page **Identity and licenses** has the card **Numen Sync**. A click on a plan row opens the payment page in your browser, and the card shows the subscription once you pay. While it waits, the card keeps its rows under a layer with **Cancel**, which stops waiting. Purchases in the desktop app activate automatically. Purchases on the website use a license key.
 - **See the state of your vault**: The status shows whether the vault is still synchronizing or already synchronized.
 - **Sign in with your identity**: Numen Sync signs in to the sync server with the identity of this device. There is no name to type and no password. With no identity on this device it warns **No identity on this device**, and it signs in once the identity is created.
 
@@ -23,7 +23,7 @@ To cancel, in the app or without it, see [Cancel Numen Sync](https://docs.numen.
 
 When the server refuses a change, or the grace period of an ended subscription runs, the plugin warns on its page: **Sync needs a subscription**, **Subscription ended: changes are sent until a date** or **Subscription ended: changes stay on this device**. The warning goes away when a pass goes well with an active subscription.
 
-How to cancel, change the card or get an invoice, with the app or without it (by the email you paid with), and what happens to the vaults when the paid time ends, is in the guide [Numen Sync subscription](../../apps/docs/src/content/docs/sync.md).
+How to cancel, change the card or get an invoice, with the app or without it (by the email you paid with), and what happens to the vaults when the paid time ends, is in the guide [Numen Sync subscription](https://docs.numen.md/sync/).
 
 ## Title Bar Status
 

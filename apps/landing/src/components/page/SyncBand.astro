@@ -4,16 +4,16 @@ import LucideIcon from './LucideIcon.astro'
 
 const PATH = [
   { icon: 'laptop', key: 'sync_path_1', title: 'Your device', text: 'Encrypts the files' },
-  { icon: 'cloud', key: 'sync_path_2', title: 'Server', text: 'Holds only encrypted data' },
-  { icon: 'smartphone', key: 'sync_path_3', title: 'Your other devices', text: 'Decrypt them' },
+  { icon: 'cloud', key: 'sync_path_2', title: 'Server', text: 'Stores encrypted files' },
+  { icon: 'laptop', key: 'sync_path_3', title: 'Your other devices', text: 'Decrypt them' },
 ]
 
 const TERMS = [
   {
     icon: 'key-round',
     key: 'sync_f2',
-    title: 'No email, no password',
-    text: 'Your account is a key made from 12 recovery words. The words are stored nowhere: not on your devices and not with us.',
+    title: 'Sign in with a Numen Identity',
+    text: 'Your Numen Identity is derived from 12 recovery words. Keep your Recovery Kit safe. Numen does not receive your recovery words.',
   },
 ]
 ---
@@ -37,8 +37,8 @@ const TERMS = [
             <span>End-to-end encrypted</span>
           </h3>
           <p>
-            Data is encrypted on your device before it leaves. The server sees only random ids, sizes and
-            times, and the files on your disk stay plain.
+            Your device encrypts vault files before upload. The service stores metadata such as file sizes,
+            change times and your Identity public key. See the <a href="/sync/privacy">Sync Privacy Policy</a>.
           </p>
         </div>
         <ol class="how__path">

@@ -1,6 +1,6 @@
 ---
 title: Privacy Policy
-updated: 6 December 2026
+updated: 7 December 2026
 ---
 
 ## Summary
@@ -22,8 +22,7 @@ updated: 6 December 2026
 
 **3.1** This website uses no analytics, no advertising and no cookies.
 
-**3.2** This website and the downloads of the application are delivered by Bunny.net (BunnyWay d.o.o., Slovenia), which acts as our processor. To deliver a page or a file, Bunny.net processes your IP address and the details of the request: the address requested, the time, and the browser. We use these data only to deliver the website and the downloads and to protect them from abuse, on the basis of our legitimate interest in running the website. We do not combine them with other data and do not use them to identify you. Bunny.net keeps them for a short time under its own [privacy policy](https://bunny.net/privacy/).
-
+**3.2** Bunny.net (BunnyWay d.o.o., Slovenia) acts as our processor for this website, the Numen manual and the release feeds. To serve a request, Bunny.net processes your IP address and request details such as the requested address, time and browser. Our legitimate interest is delivering these services and protecting them from abuse. Bunny.net keeps standard CDN request logs for [three days](https://bunny.net/blog/introducing-permanent-log-storage-and-cdn-log-forwarding/). IP anonymization is enabled in the logs. See the [Bunny.net privacy policy](https://bunny.net/privacy/) for details.
 
 ## 4. Your rights
 

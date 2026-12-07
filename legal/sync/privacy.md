@@ -1,6 +1,6 @@
 ---
 title: Numen Sync Privacy Policy
-updated: 6 December 2026
+updated: 7 December 2026
 ---
 
 Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
@@ -33,7 +33,7 @@ Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
 
 **2.5** Correspondence: if you write to us, your email address, your name if you give it, and the content of your message. Purpose: answering you. Basis: performance of the contract or our legitimate interest. We keep it for 12 months after the matter is closed.
 
-**2.6** Through Creem we can see the email address, name and country of a buyer. We use them to handle refunds and support requests and to meet legal obligations. We do not store them in the Service.
+**2.6** We can access a buyer’s email address, name and country through Creem. We use those data as needed to administer the purchase, including cancellation and refund requests, and to respond to billing questions. The bases are performance of the contract for administering the purchase and our legitimate interest in answering billing questions. The Sync service does not store these fields. If they form part of correspondence with us, the 12-month period in clause 2.5 applies. Where the law requires us to keep a record containing those data, we keep the record for the period that law requires.
 
 **2.7** Without the data in clauses 2.1 to 2.3 we cannot provide the Service.
 
@@ -43,7 +43,7 @@ Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
 
 ## 4. Payments
 
-**4.1** Creem, as merchant of record, is an independent controller of the data it processes to take the payment, under its own privacy policy. The notifications that Creem sends us about a payment contain details of the buyer. The Service does not read or store them and keeps only the state of the Subscription.
+**4.1** Creem, as merchant of record, is an independent controller of the data it processes to take the payment, under its own [privacy notice](https://www.creem.io/privacy). The notifications that Creem sends us about a payment contain details of the buyer. The Service keeps Subscription data as described in clause 2.3. It does not read or store the buyer details in those notifications.
 
 ## 5. Network addresses
 
@@ -53,7 +53,7 @@ Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
 
 **6.1** Amazon Web Services provides hosting and the database. Backblaze stores the encrypted files. Both act as processors on our behalf. Creem processes payments as an independent controller.
 
-**6.2** The database and the logs are hosted in the United States (Ohio) and the encrypted files are stored in the United States. The transfers rely on the safeguards offered by these providers, such as standard contractual clauses. The providers cannot read the content of the encrypted files.
+**6.2** The database and the logs are hosted in the United States (Ohio) and the encrypted files are stored in the United States. The [AWS Data Processing Addendum](https://docs.aws.amazon.com/whitepapers/latest/navigating-gdpr-compliance/aws-data-processing-addendum-dpa.html) and the [Backblaze controller-to-processor addendum](https://www.backblaze.com/company/policy/dpa-module-2) describe the safeguards for transfers, including the European Commission’s Standard Contractual Clauses where applicable. To request a copy of the safeguards applicable to your data, write to [{{seller.email}}](mailto:{{seller.email}}). The providers cannot read the content of the encrypted files.
 
 ## 7. Retention
 
