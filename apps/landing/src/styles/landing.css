@@ -1833,6 +1833,10 @@ h2 {
     align-items: stretch;
   }
 
+  .pricing__note {
+    flex: 0 0 auto;
+  }
+
   .pricing__actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
