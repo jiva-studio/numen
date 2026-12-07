@@ -5,6 +5,7 @@
  */
 import { computed } from 'vue'
 import type { SettingsTabState } from '../types'
+import { useLicensesPage } from '@/features/license-settings'
 import { groupManagedHealth } from '../lib/pluginHealth'
 import { useSettingsTab } from '../model/useSettingsTab'
 import SystemDetail from './SystemDetail.vue'
@@ -22,6 +23,10 @@ const health = computed(() =>
     installation.plugin.health.items.value,
     installation.plugin.health.canRunCommand,
   ),
+)
+const { licenses } = useLicensesPage(() => installation.licenses)
+const paidProducts = computed(() =>
+  licenses.value.map((license) => (license.title !== '' ? license.title : license.id)),
 )
 const {
   selectedPluginId,
@@ -85,6 +90,7 @@ const {
           :query="initialSearchQuery"
           :plugins="plugins"
           :health="health"
+          :paid-products="paidProducts"
           @select-plugin="selectPlugin"
           @update:query="updateQuery"
         />

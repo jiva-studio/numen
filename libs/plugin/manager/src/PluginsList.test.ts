@@ -49,6 +49,26 @@ const listNames = (wrapper: ReturnType<typeof mountList>) =>
   wrapper.findAllComponents(PluginRow).map((row) => row.props('plugin').name)
 
 describe('PluginsList', () => {
+  it('marks the row "Identity and licenses" with each paid product and no other row', () => {
+    const wrapper = mountList({ paidProducts: ['Numen Sync', 'Numen Voice'] })
+
+    const rows = wrapper.findAll('.navigation-row')
+    const marked = rows.filter((row) => row.find('.plugins-list__paid').exists())
+    expect(marked.map((row) => row.get('.navigation-row__name').text())).toStrictEqual([
+      'Identity and licenses',
+    ])
+    expect(marked[0]?.findAll('.plugins-list__paid').map((mark) => mark.text())).toStrictEqual([
+      'Numen Sync',
+      'Numen Voice',
+    ])
+  })
+
+  it('draws no mark where there are no paid products', () => {
+    const wrapper = mountList()
+
+    expect(wrapper.find('.plugins-list__paid').exists()).toBe(false)
+  })
+
   it('lists the plugins by the label of their category, then by name', () => {
     const wrapper = mountList()
 

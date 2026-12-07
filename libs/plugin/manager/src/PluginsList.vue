@@ -5,7 +5,7 @@
  * the query. A query hides the card of the pages.
  */
 import { computed } from 'vue'
-import { ChevronRight, Search, TriangleAlert } from '@lucide/vue'
+import { ChevronRight, Search, Star, TriangleAlert } from '@lucide/vue'
 import { EmptyBlock, IslandCard } from '@numen/ui'
 import NavigationRow from './NavigationRow.vue'
 import PluginRow from './PluginRow.vue'
@@ -20,6 +20,8 @@ const props = defineProps<{
   plugins: readonly ManagedPlugin[]
   enabled: Readonly<Record<string, boolean>>
   health?: Readonly<Record<string, readonly PluginHealth[]>>
+  /** The names of the paid products, drawn as marks on the row of the page "Identity and licenses". */
+  paidProducts?: readonly string[]
   query: string
 }>()
 
@@ -42,6 +44,7 @@ const troubledPlugins = computed(() =>
     return item ? [{ plugin, item }] : []
   }),
 )
+const paidProducts = computed(() => props.paidProducts ?? [])
 const PAGES = [
   { page: 'system', name: words.systemSettings, detail: words.systemSettingsDetail },
   { page: 'appearance', name: words.appearanceSettings, detail: words.appearanceSettingsDetail },
@@ -98,7 +101,14 @@ function getReasonId(pluginId: string): string {
           :name="page.name"
           :detail="page.detail"
           @select="onSelectPlugin(page.page)"
-        />
+        >
+          <template v-if="page.page === 'identity' && paidProducts.length > 0" #trail>
+            <span v-for="name in paidProducts" :key="name" class="plugins-list__paid">
+              <Star :size="11" :stroke-width="2.25" aria-hidden="true" />
+              {{ name }}
+            </span>
+          </template>
+        </NavigationRow>
       </div>
     </IslandCard>
 
@@ -138,6 +148,19 @@ function getReasonId(pluginId: string): string {
   display: flex;
   flex-direction: column;
   margin: calc(-1 * var(--numen-card-inset)) calc(-1 * var(--numen-card-pad));
+}
+
+.plugins-list__paid {
+  display: inline-flex;
+  gap: 0.3rem;
+  align-items: center;
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--numen-radius-tight);
+  background-color: color-mix(in oklab, var(--numen-accent) 16%, transparent);
+  color: var(--numen-accent);
+  font-size: var(--numen-text-1);
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .plugins-list__alarm {
