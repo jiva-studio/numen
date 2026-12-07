@@ -22,6 +22,7 @@ const props = defineProps<{
   query: string
   plugins: readonly PluginInfo[]
   health?: Readonly<Record<string, readonly PluginHealth[]>>
+  paidProducts?: readonly string[]
 }>()
 
 const emit = defineEmits<{
@@ -60,6 +61,7 @@ function onSelectPlugin(pluginId: string): void {
         :plugins="managed"
         :enabled="enabled"
         :health="props.health ?? {}"
+        :paid-products="props.paidProducts ?? []"
         @select-plugin="onSelectPlugin"
         @toggle-enabled="onTogglePlugin"
       />

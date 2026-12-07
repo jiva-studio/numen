@@ -8,4 +8,5 @@ export interface NavigationRowProps {
   readonly label?: string
   readonly isDimmed?: boolean
   readonly isStatic?: boolean
+  readonly marks?: readonly string[]
 }

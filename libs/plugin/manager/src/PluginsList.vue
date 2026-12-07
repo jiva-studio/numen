@@ -20,6 +20,7 @@ const props = defineProps<{
   plugins: readonly ManagedPlugin[]
   enabled: Readonly<Record<string, boolean>>
   health?: Readonly<Record<string, readonly PluginHealth[]>>
+  paidProducts?: readonly string[]
   query: string
 }>()
 
@@ -42,6 +43,7 @@ const troubledPlugins = computed(() =>
     return item ? [{ plugin, item }] : []
   }),
 )
+const paidProducts = computed(() => props.paidProducts ?? [])
 const PAGES = [
   { page: 'system', name: words.systemSettings, detail: words.systemSettingsDetail },
   { page: 'appearance', name: words.appearanceSettings, detail: words.appearanceSettingsDetail },
@@ -97,6 +99,7 @@ function getReasonId(pluginId: string): string {
           :key="page.page"
           :name="page.name"
           :detail="page.detail"
+          :marks="page.page === 'identity' ? paidProducts : []"
           @select="onSelectPlugin(page.page)"
         />
       </div>

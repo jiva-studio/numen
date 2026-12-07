@@ -3,9 +3,11 @@
  * `page` of app:settings.open.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ref } from 'vue'
 import { flushPromises, mount } from '@vue/test-utils'
+import type { LicenseInfo } from '@/entities/license'
 import type { WindowHandle } from '@/entities/tab'
-import { createInstallation } from '@/testing/settings/installation'
+import { createInstallation, createSettingsState } from '@/testing/settings/installation'
 import { useSettingsTabKind } from '../useSettingsTabKind'
 import { WORDS as words } from '../words'
 import SettingsTab from './SettingsTab.vue'
@@ -43,6 +45,65 @@ describe('the settings opened at the page identity', () => {
     expect(opened).toStrictEqual(['settings'])
     const current = tab.get('nav[aria-label="Path"] [aria-current="page"]')
     expect(current.text()).toBe(words.identityAndLicenses)
+    tab.unmount()
+  })
+})
+
+describe('the home of the settings', () => {
+  it('loads the licenses and marks the row "Identity and licenses" with their titles', async () => {
+    const sync: LicenseInfo = {
+      id: 'numen.sync',
+      title: 'Invented Sync',
+      contributors: [],
+      providers: [],
+      status: 'inactive',
+      isActive: false,
+      hasKey: false,
+      keyHint: '',
+      activeProvider: '',
+      instanceName: '',
+      expiresUnixMs: 0,
+      verifiedUnixMs: 0,
+    }
+    const load = vi.fn(() => Promise.resolve())
+    const installation = createInstallation({
+      licenses: {
+        list: ref([sync]),
+        load,
+        watch: vi.fn(() => Promise.resolve()),
+        activate: vi.fn(),
+        deactivate: vi.fn(),
+      },
+    })
+    const tab = mount(SettingsTab, {
+      props: { state: createSettingsState(installation) },
+      attachTo: document.body,
+    })
+    await flushPromises()
+
+    expect(load).toHaveBeenCalledOnce()
+    expect(tab.get('.navigation-row__mark').text()).toBe('Invented Sync')
+    tab.unmount()
+  })
+
+  it('loads and watches the licenses once while the page "Identity and licenses" is open', async () => {
+    const load = vi.fn(() => Promise.resolve())
+    const watch = vi.fn(() => Promise.resolve())
+    const installation = createInstallation({
+      licenses: { list: ref([]), load, watch, activate: vi.fn(), deactivate: vi.fn() },
+    })
+    const tab = mount(SettingsTab, {
+      props: {
+        state: createSettingsState(installation, {
+          initialPluginId: ref<string | null>('identity'),
+        }),
+      },
+      attachTo: document.body,
+    })
+    await flushPromises()
+
+    expect(load).toHaveBeenCalledOnce()
+    expect(watch).toHaveBeenCalledOnce()
     tab.unmount()
   })
 })
