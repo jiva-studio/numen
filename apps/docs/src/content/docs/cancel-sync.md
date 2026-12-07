@@ -8,7 +8,7 @@ Numen Sync is paid through Creem, which takes the payment and keeps the subscrip
 ## In the app
 
 1. Open the settings and go to **Identity and licenses**.
-2. On the card **Numen Sync**, choose **Manage subscription**. The Creem customer portal opens in your browser.
+2. On the card **Numen Sync**, open the **...** menu and choose **Manage subscription**. The Creem customer portal opens in your browser.
 3. Cancel the subscription in the portal.
 
 The card shows the new state the next time it asks the sync server.
@@ -31,11 +31,11 @@ If you no longer have that email either, write to Creem support at [creem.io/con
 
 Nothing more is charged. Your vaults are not removed from your devices; what changes is what the cloud does with them.
 
-| When                                          | The card shows   | What happens                                                          |
-| --------------------------------------------- | ---------------- | --------------------------------------------------------------------- |
-| until the end of the paid period              | **Active until** | sync works as before                                                  |
-| from then until 60 days after the period ends | **Read only**    | the vaults in the cloud can only be read; changes stay on this device |
-| 60 days after the period ends                 | **Deleted**      | the cloud deletes your vaults; the notes on your devices stay         |
+| When                                          | The card shows               | What happens                                                          |
+| --------------------------------------------- | ---------------------------- | --------------------------------------------------------------------- |
+| until the end of the paid period              | no badge, the row **Renews** | sync works as before                                                  |
+| from then until 60 days after the period ends | **Read only**                | the vaults in the cloud can only be read; changes stay on this device |
+| 60 days after the period ends                 | **Deleted**                  | the cloud deletes your vaults; the notes on your devices stay         |
 
 When a renewal payment fails instead, the card shows **Ended** for 7 days after the period ends, and changes are still sent to the cloud. A cancellation has no such days.
 

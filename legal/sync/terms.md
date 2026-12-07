@@ -35,7 +35,7 @@ updated: 7 December 2026
 
 ## 3. Plans, prices and payment
 
-**3.1** The following Plans are available, each at the stated price for a month or for a year (1 GB means one billion bytes):
+**3.1** The following Plans are available, each at the stated price for a month or for a year (1 GB means 1,073,741,824 bytes):
 
 - 10 GB of storage, USD 5 per month or USD 48 per year;
 - 100 GB of storage, USD 10 per month or USD 96 per year;
@@ -88,7 +88,7 @@ updated: 7 December 2026
 
 ## 6. Deleting the Identity
 
-**6.1** You may delete the Identity at any time in the Numen application. The Cloud Data is then deleted without delay and cannot be restored, and any backup copies are deleted within 16 days. We cancel Subscriptions purchased in the application by that Identity. Deleting an Identity that uses a website license key releases its access. The buyer can cancel the website Subscription as described in clause 4.1. Deleting the Identity does not entitle you to a refund of the Paid Period, except as provided in the Refund Policy.
+**6.1** You may delete the Identity and its Cloud Data at any time in the Numen application with Delete cloud data. The Cloud Data is then deleted without delay and cannot be restored, and any backup copies are deleted within 16 days. We cancel Subscriptions purchased in the application by that Identity. Deleting an Identity that uses a website license key releases its access. The buyer can cancel the website Subscription as described in clause 4.1. Deleting the Identity does not entitle you to a refund of the Paid Period, except as provided in the Refund Policy.
 
 **6.2** After the Identity is deleted, the buyer may link an active website Subscription to another Identity using the same license key, subject to clause 3.3.4.
 
