@@ -85,4 +85,25 @@ describe('the home of the settings', () => {
     expect(tab.get('.navigation-row__mark').text()).toBe('Invented Sync')
     tab.unmount()
   })
+
+  it('loads and watches the licenses once while the page "Identity and licenses" is open', async () => {
+    const load = vi.fn(() => Promise.resolve())
+    const watch = vi.fn(() => Promise.resolve())
+    const installation = createInstallation({
+      licenses: { list: ref([]), load, watch, activate: vi.fn(), deactivate: vi.fn() },
+    })
+    const tab = mount(SettingsTab, {
+      props: {
+        state: createSettingsState(installation, {
+          initialPluginId: ref<string | null>('identity'),
+        }),
+      },
+      attachTo: document.body,
+    })
+    await flushPromises()
+
+    expect(load).toHaveBeenCalledOnce()
+    expect(watch).toHaveBeenCalledOnce()
+    tab.unmount()
+  })
 })
