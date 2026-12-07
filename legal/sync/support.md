@@ -21,7 +21,7 @@ updated: 1 December 2026
 
 ## 3. Cancelling a Subscription
 
-**3.1** In the Numen application: Sync settings, Manage subscription.
+**3.1** In the Numen application, open Settings, go to Identity and licenses and choose Manage subscription on the Numen Sync card. For a website purchase linked by key, the buyer signs in with the email address used at checkout.
 
 **3.2** In the customer portal of Creem at [creem.io/portal/login](https://creem.io/portal/login), signing in with the email address used for the payment. The receipt contains a link to the portal.
 
