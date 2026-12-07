@@ -13,13 +13,13 @@ Numen Sync is paid through Creem, which takes the payment and keeps the subscrip
 
 The card shows the new state the next time it asks the sync server.
 
-A subscription you linked with a license key (see [Subscribe to Numen Sync](/subscribe-sync/)) has no **Manage subscription** in the app. Use the link in the receipt that Creem emailed you after the payment: it opens the same portal.
+If you linked a license key from a website purchase, **Manage subscription** opens the Creem sign-in page. Sign in with the email address you used when you paid.
 
 ## Without the app
 
 You can cancel without numen, for example when you lost this device and your 12 words:
 
-1. Open [creem.io/my-orders/login](https://creem.io/my-orders/login).
+1. Open [Creem Customer Portal](https://www.creem.io/portal/login).
 2. Sign in with the email you used when you paid.
 3. Find the Numen Sync subscription and cancel it.
 

@@ -9,14 +9,14 @@ To buy it, or to enter a license key you bought on the website, see [Subscribe t
 
 ## With the app
 
-Open the settings, go to **Identity and licenses**, and press **Manage subscription** on the card **Numen Sync**. The customer portal opens in your browser. Select your subscription there to cancel it, change your card or get an invoice. A subscription you linked with a license key has no **Manage subscription** in the app; use the link in the Creem receipt email instead.
+Open the settings, go to **Identity and licenses**, and press **Manage subscription** on the card **Numen Sync**. The customer portal opens in your browser. Select your subscription there to cancel it, change your card or get an invoice. If the subscription was linked with a license key, sign in to Creem with the email address you used when you paid.
 
 ## Without the app
 
 You do not need Numen to cancel. If you lost your device or cannot open the app, use the email you bought with.
 
 1. Find the receipt Creem emailed you after a payment. Use the link in it to open the customer portal.
-2. If you cannot find the receipt, open `https://creem.io/my-orders/login` in any browser and ask for a login link. Enter the email you bought with. The link comes to that inbox.
+2. If you cannot find the receipt, open the [Creem Customer Portal](https://www.creem.io/portal/login) in any browser and ask for a login link. Enter the email you bought with. The link comes to that inbox.
 3. In the portal, select your subscription, press **Manage Subscription**, then **Cancel Subscription**.
 
 The portal needs no password. The login link may not arrive if you enter a different email than the one you paid with. If it does not, check your spam folder and try the other emails you use.
