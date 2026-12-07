@@ -83,6 +83,17 @@ const listDownloadRows = (plugin: CatalogPlugin): PluginRow[] =>
     ),
   )
 
+const listSlotRows = (plugin: CatalogPlugin): PluginRow[] => {
+  const bySlot = new Map<string, RowText[][]>()
+  for (const one of plugin.slots) {
+    const label = one.title === '' ? createCodeText(one.target) : createPlainText(one.title)
+    const lines = bySlot.get(one.slot)
+    if (lines) lines.push([label])
+    else bySlot.set(one.slot, [[label]])
+  }
+  return [...bySlot.entries()].map(([slot, lines]) => createRow([getSlotPlace(slot)], lines))
+}
+
 const listArtifactRows = (plugin: CatalogPlugin): PluginRow[] =>
   plugin.artifacts.map((one) => ({
     ...createRow(
@@ -139,15 +150,7 @@ export function listContributionSections(plugin: CatalogPlugin): PluginSection[]
         createRow([createPlainText(one.name)], [[createCodeText(one.id)]]),
       ),
     ),
-    createSection(
-      'slots',
-      plugin.slots.map((one) =>
-        createRow(
-          [one.title === '' ? createCodeText(one.target) : createPlainText(one.title)],
-          [[getSlotPlace(one.slot)]],
-        ),
-      ),
-    ),
+    createSection('slots', listSlotRows(plugin)),
     createSection(
       'connections',
       plugin.connectionTypes.map((one) =>

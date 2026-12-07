@@ -5,8 +5,7 @@ export const EN: Record<string, string> = {
   plugin_badge_official: 'Official',
   plugin_badge_official_title: 'Built and maintained by Numen (Jiva Studio).',
   plugin_badge_verified: 'Verified build',
-  plugin_badge_verified_title:
-    'Cryptographically verified to be built from the public source at this commit.',
+  plugin_badge_verified_title: 'Cryptographically verified to be built from the public source.',
   plugin_badge_audit_alert: 'Security alert',
   plugin_badge_audit_alert_title:
     'This plugin failed automated security review or has been revoked.',

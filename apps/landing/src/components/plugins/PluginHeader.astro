@@ -1,5 +1,7 @@
 ---
 /** The head of a plugin page: icon, name, description, who makes it, and the download button. */
+import { Image } from 'astro:assets'
+import jivaStudioLogo from '../../assets/jiva-studio.png'
 import PluginIcon from './PluginIcon.astro'
 import PluginTile from './PluginTile.astro'
 import { type CatalogPlugin, formatDate, isVerifiedBuild } from './catalog'
@@ -31,11 +33,14 @@ const verifiedTitle =
             {plugin.isOfficial && (
               <span
                 class="plugin-mark plugin-mark--official"
-                role="img"
-                title={EN.plugin_badge_official_title}
-                aria-label={EN.plugin_badge_official}
+                tabindex="0"
+                aria-label={`${EN.plugin_badge_official}: ${EN.plugin_badge_official_title}`}
               >
                 <PluginIcon name="badge-check" />
+                <span class="plugin-mark__tip" role="tooltip">
+                  <strong>{EN.plugin_badge_official}</strong>
+                  {EN.plugin_badge_official_title}
+                </span>
               </span>
             )}
             {hasVerifiedBuild && plugin.provenance && (
@@ -44,20 +49,26 @@ const verifiedTitle =
                 href={plugin.provenance.commitUrl}
                 target="_blank"
                 rel="noopener"
-                title={verifiedTitle}
-                aria-label={EN.plugin_badge_verified}
+                aria-label={`${EN.plugin_badge_verified}: ${verifiedTitle}`}
               >
                 <PluginIcon name="shield-check" />
+                <span class="plugin-mark__tip" role="tooltip">
+                  <strong>{EN.plugin_badge_verified}</strong>
+                  {verifiedTitle}
+                </span>
               </a>
             )}
             {hasAuditAlert && (
               <span
                 class="plugin-mark plugin-mark--alert"
-                role="img"
-                title={EN.plugin_badge_audit_alert_title}
-                aria-label={EN.plugin_badge_audit_alert}
+                tabindex="0"
+                aria-label={`${EN.plugin_badge_audit_alert}: ${EN.plugin_badge_audit_alert_title}`}
               >
                 <PluginIcon name="shield-alert" />
+                <span class="plugin-mark__tip" role="tooltip">
+                  <strong>{EN.plugin_badge_audit_alert}</strong>
+                  {EN.plugin_badge_audit_alert_title}
+                </span>
               </span>
             )}
           </span>
@@ -67,7 +78,7 @@ const verifiedTitle =
     <p class="plugin-head__lede">{plugin.description}</p>
     <p class="plugin-head__meta">
       <span class="plugin-head__author">
-        {isInternal && <img src="/favicon.svg" width="22" height="22" alt="" />}
+        {isInternal && <Image src={jivaStudioLogo} width={22} height={22} densities={[1, 2]} alt="" />}
         {plugin.author}
       </span>
       <span class="plugin-head__rule" aria-hidden="true"></span>
