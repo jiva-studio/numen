@@ -8,6 +8,5 @@ export interface NavigationRowProps {
   readonly label?: string
   readonly isDimmed?: boolean
   readonly isStatic?: boolean
-  /** Short accent marks, such as the names of paid products, drawn before the chevron. */
   readonly marks?: readonly string[]
 }

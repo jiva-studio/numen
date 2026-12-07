@@ -61,7 +61,7 @@ function onSelectPlugin(pluginId: string): void {
         :plugins="managed"
         :enabled="enabled"
         :health="props.health ?? {}"
-        :paid-products="props.paidProducts"
+        :paid-products="props.paidProducts ?? []"
         @select-plugin="onSelectPlugin"
         @toggle-enabled="onTogglePlugin"
       />

@@ -20,7 +20,6 @@ const props = defineProps<{
   plugins: readonly ManagedPlugin[]
   enabled: Readonly<Record<string, boolean>>
   health?: Readonly<Record<string, readonly PluginHealth[]>>
-  /** The names of the paid products, drawn as marks on the row of the page "Identity and licenses". */
   paidProducts?: readonly string[]
   query: string
 }>()
