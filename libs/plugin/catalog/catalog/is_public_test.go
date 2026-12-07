@@ -36,7 +36,10 @@ func writeIndexOf(t *testing.T, manifests ...map[string]any) *indexsource.Source
 
 func writeLocalPlugin(t *testing.T, dir string, manifest map[string]any) {
 	t.Helper()
-	id, _ := manifest["id"].(string)
+	id, isString := manifest["id"].(string)
+	if !isString {
+		t.Fatal("the manifest has no id")
+	}
 	data, err := json.Marshal(manifest)
 	if err != nil {
 		t.Fatal(err)
