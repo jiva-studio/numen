@@ -60,7 +60,9 @@ type Manifest struct {
 	// Hardware controls honored by the backend.
 	Compute *ManifestCompute `protobuf:"bytes,30,opt,name=compute,proto3" json:"compute,omitempty"`
 	// legal are the legal documents of the plugin, kept on the web.
-	Legal         []*ManifestLegalDocument `protobuf:"bytes,31,rep,name=legal,proto3" json:"legal,omitempty"`
+	Legal []*ManifestLegalDocument `protobuf:"bytes,31,rep,name=legal,proto3" json:"legal,omitempty"`
+	// is_public false hides the plugin from the catalogs until it is ready. Absent means public.
+	IsPublic      *bool `protobuf:"varint,32,opt,name=is_public,json=isPublic,proto3,oneof" json:"is_public,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -240,6 +242,13 @@ func (x *Manifest) GetLegal() []*ManifestLegalDocument {
 		return x.Legal
 	}
 	return nil
+}
+
+func (x *Manifest) GetIsPublic() bool {
+	if x != nil && x.IsPublic != nil {
+		return *x.IsPublic
+	}
+	return false
 }
 
 // ManifestActivationEvent is an event that starts the plugin's backend, while its condition holds.
@@ -3577,7 +3586,7 @@ var File_numen_v1_manifest_proto protoreflect.FileDescriptor
 
 const file_numen_v1_manifest_proto_rawDesc = "" +
 	"\n" +
-	"\x17numen/v1/manifest.proto\x12\bnumen.v1\x1a\x1cgoogle/protobuf/struct.proto\"\xe2\a\n" +
+	"\x17numen/v1/manifest.proto\x12\bnumen.v1\x1a\x1cgoogle/protobuf/struct.proto\"\x92\b\n" +
 	"\bManifest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
@@ -3599,7 +3608,10 @@ const file_numen_v1_manifest_proto_rawDesc = "" +
 	"\vcontributes\x18\x1a \x01(\v2\x1d.numen.v1.ManifestContributesR\vcontributes\x12)\n" +
 	"\x11is_off_by_default\x18\x1b \x01(\bR\x0eisOffByDefault\x123\n" +
 	"\acompute\x18\x1e \x01(\v2\x19.numen.v1.ManifestComputeR\acompute\x125\n" +
-	"\x05legal\x18\x1f \x03(\v2\x1f.numen.v1.ManifestLegalDocumentR\x05legal\"C\n" +
+	"\x05legal\x18\x1f \x03(\v2\x1f.numen.v1.ManifestLegalDocumentR\x05legal\x12 \n" +
+	"\tis_public\x18  \x01(\bH\x00R\bisPublic\x88\x01\x01B\f\n" +
+	"\n" +
+	"_is_public\"C\n" +
 	"\x17ManifestActivationEvent\x12\x14\n" +
 	"\x05event\x18\x01 \x01(\tR\x05event\x12\x12\n" +
 	"\x04when\x18\x02 \x01(\tR\x04when\"M\n" +
@@ -4026,6 +4038,7 @@ func file_numen_v1_manifest_proto_init() {
 	if File_numen_v1_manifest_proto != nil {
 		return
 	}
+	file_numen_v1_manifest_proto_msgTypes[0].OneofWrappers = []any{}
 	file_numen_v1_manifest_proto_msgTypes[7].OneofWrappers = []any{}
 	file_numen_v1_manifest_proto_msgTypes[15].OneofWrappers = []any{}
 	file_numen_v1_manifest_proto_msgTypes[19].OneofWrappers = []any{

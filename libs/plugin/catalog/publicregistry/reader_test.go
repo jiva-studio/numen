@@ -278,7 +278,7 @@ func TestAnOfflineCatalogCarriesTheLastCopyAndNoSourceError(t *testing.T) {
 	failures := &failureLog{}
 	service := newCatalog(t, newReader(registry.server.URL, cachePath, now, nil, failures),
 		catalog.Entry{ID: "org.example.pdf", Name: "PDF Reader", Version: "2.0.0", State: catalog.StateInstalled},
-		catalog.Entry{ID: "org.example.clipper", Name: "Web Clipper", Version: "3.1.0", State: catalog.StateAvailable})
+		catalog.Entry{ID: "org.example.clipper", Name: "Web Clipper", Version: "3.1.0", State: catalog.StateAvailable, IsPublic: true})
 
 	listing, err := service.List(t.Context())
 

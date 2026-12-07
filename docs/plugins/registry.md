@@ -4,7 +4,7 @@ The plugin catalog of numen.md (`/plugins`) is built from one JSON file, the reg
 
 ## Plugins of this repository
 
-Every folder of `plugins/` with a `manifest.json` is in the registry. Its entry takes:
+Every folder of `plugins/` with a `manifest.json` is in the registry, except a folder whose manifest says `"isPublic": false`; an external plugin whose manifest at its latest release says so is left out too, and the id and repository of both still count in the collision check. Its entry takes:
 
 - the manifest, read against the schema of `manifest.proto`: besides its id, name and permissions, the settings, commands, tab kinds, file types of its readers, text kinds, themes, slots, connection types and search functions it contributes; a slot entry is titled by its own title, else by the title of the plugin's command or handler it runs, else by the title of the shared command in `libs/shared/protocol/commands.json`;
 - the downloads: the `dependencies` of the manifest, each with the size of its file for every platform, read from the Content-Length of a HEAD request, else from the Content-Range total of a GET of the first byte, at each source URL in turn until one answers; a file whose SHA-256 the previous registry has a size for is not asked again, and `--offline` asks none;

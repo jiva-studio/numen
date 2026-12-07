@@ -25,6 +25,7 @@ func entry(id, version string, state catalog.State, kinds ...string) catalog.Ent
 		Contributes:     manifest.Contributes{TabKinds: tabs, Feature: "", Category: ""},
 		Source:          "",
 		State:           state,
+		IsPublic:        true,
 		Requirements:    manifest.Requirements{Targets: nil, Protocol: 0},
 		Incompatibility: nil,
 		Warnings:        nil,

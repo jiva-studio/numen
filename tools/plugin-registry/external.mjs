@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { parseManifest } from '../shared/manifests.mjs'
+import { isManifestPublic, parseManifest } from '../shared/manifests.mjs'
 import {
   formatQualityFile,
   getPluginQualityFile,
@@ -431,6 +431,7 @@ const isReleaseUnchanged = (previous, release, commitSha, policy, source) => {
   })
 }
 
+/** The registry entry of an external plugin, or null when its manifest says isPublic false. */
 export const collectExternal = async (source, context) => {
   const {
     github,
@@ -478,6 +479,7 @@ export const collectExternal = async (source, context) => {
       `${source.repo}@${ref} declares the id ${json.id}, the registry lists ${source.id}`,
     )
   }
+  if (!isManifestPublic(manifest)) return null
   const fields = describeManifest(json)
   const readmeBytes = await github.getFile(source.repo, ref, 'README.md')
   const readme = splitReadme(readmeBytes === null ? null : readmeBytes.toString('utf8'))

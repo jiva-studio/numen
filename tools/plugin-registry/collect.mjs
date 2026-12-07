@@ -30,7 +30,12 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { listPluginNames } from '../shared/manifests.mjs'
+import {
+  MANIFEST_FILE,
+  isManifestPublic,
+  listPluginNames,
+  readManifestFile,
+} from '../shared/manifests.mjs'
 import { countFindings } from '../plugin-audit/history.mjs'
 import { createAuditReader } from './audits.mjs'
 import { checkAudit, createCheck } from './checks.mjs'
@@ -133,7 +138,8 @@ const collectExternals = async (sources, context, isOffline) => {
       continue
     }
     try {
-      entries.push(await collectExternal(source, context))
+      const entry = await collectExternal(source, context)
+      if (entry !== null) entries.push(entry)
     } catch (error) {
       console.warn(`::warning::${source.id}: ${error.message}`)
       if (previous) entries.push(clearFallbackProvenance(previous))
@@ -213,13 +219,16 @@ export const collectRegistry = async ({
     ...(verifiers ? { verifiers } : {}),
   }
   const folders = listPluginNames(join(root, 'plugins'))
-  const internals = []
-  for (const folder of folders) internals.push(await collectInternal(folder, context))
+  const declared = folders.map((folder) => {
+    const { manifest } = readManifestFile(join(root, 'plugins', folder, MANIFEST_FILE))
+    return { id: manifest.id, folder, isPublic: isManifestPublic(manifest) }
+  })
   const externalSources = readSources(sources)
-  assertNoCollision(
-    externalSources,
-    internals.map((one, index) => ({ id: one.id, folder: folders[index] })),
-  )
+  assertNoCollision(externalSources, declared)
+  const internals = []
+  for (const one of declared) {
+    if (one.isPublic) internals.push(await collectInternal(one.folder, context))
+  }
   const externals = await collectExternals(externalSources, context, isOffline)
   const plugins = []
   for (const plugin of [...internals, ...externals]) {

@@ -44,6 +44,8 @@ message Manifest {
   ManifestCompute compute = 30;
   // legal are the legal documents of the plugin, kept on the web.
   repeated ManifestLegalDocument legal = 31;
+  // is_public false hides the plugin from the catalogs until it is ready. Absent means public.
+  optional bool is_public = 32;
 }
 
 // ManifestActivationEvent is an event that starts the plugin's backend, while its condition holds.

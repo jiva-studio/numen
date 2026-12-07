@@ -922,6 +922,48 @@ test('an external quality file that names another plugin is neither shown nor pu
   })
 })
 
+test('an external plugin whose manifest says isPublic false is left out of the registry', async () => {
+  await withOutput(async (outDir) => {
+    const routes = createRelease()
+    const manifestUrl = `https://raw.githubusercontent.com/${REPO}/v2.0.0/manifest.json`
+    routes[manifestUrl] = {
+      text: JSON.stringify({ ...JSON.parse(routes[manifestUrl].text), isPublic: false }),
+    }
+
+    const entry = await collectExternal(SOURCE, {
+      github: createGitHub({ fetcher: createFetcher(routes, []) }),
+      previousById: new Map(),
+      knownSizes: new Map(),
+      getSize: async () => null,
+      outDir,
+      qualityOutDir: join(outDir, 'quality'),
+      verifiers: VERIFIERS,
+    })
+
+    assert.equal(entry, null)
+  })
+})
+
+test('an internal plugin whose manifest says isPublic false is left out, and its id and folder still collide', async () => {
+  const root = createRepository()
+  try {
+    writeFileSync(
+      join(root, 'plugins', 'notes', 'manifest.json'),
+      JSON.stringify(manifest('1.1.0', { isPublic: false })),
+    )
+
+    assert.deepEqual((await collectOffline(root)).plugins, [])
+
+    writeFileSync(
+      join(root, 'tools', 'plugin-registry', 'registry.json'),
+      JSON.stringify({ external: [{ id: 'org.example.notes', repo: 'someone/notes-plus', author: 'S' }] }),
+    )
+    await assert.rejects(collectOffline(root), /id of an internal plugin/)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
 test('an external plugin whose release has not changed is copied without downloads', async () => {
   await withOutput(async (outDir) => {
     const routes = createRelease()

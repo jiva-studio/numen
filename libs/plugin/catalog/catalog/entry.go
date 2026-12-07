@@ -47,6 +47,7 @@ type Entry struct {
 	Contributes     manifest.Contributes
 	Source          string
 	State           State
+	IsPublic        bool
 	Requirements    manifest.Requirements
 	Incompatibility *manifest.IncompatibleError
 	Warnings        []string
@@ -66,6 +67,7 @@ func NewEntry(source string, state State, m manifest.Manifest) Entry {
 		Contributes:     m.Contributes,
 		Source:          source,
 		State:           state,
+		IsPublic:        m.IsPublic,
 		Requirements:    manifest.NewRequirements(m.Targets, m.Protocol),
 		Incompatibility: nil,
 		Warnings:        slices.Clone(m.Warnings),

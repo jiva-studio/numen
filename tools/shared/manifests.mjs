@@ -141,6 +141,9 @@ export const readManifestVersion = (text, source = MANIFEST_FILE) => {
   return document.version
 }
 
+/** Whether a parsed manifest is listed in the catalogs: `isPublic` absent means true. */
+export const isManifestPublic = (manifest) => manifest.isPublic !== false
+
 /** The manifest at `file`, read and checked. */
 export const readManifestFile = (file) => parseManifest(readFileSync(file, 'utf8'), file)
 
