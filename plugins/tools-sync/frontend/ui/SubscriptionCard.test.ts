@@ -970,6 +970,25 @@ describe('SubscriptionCard trial and portal', () => {
     expect(openExternal).toHaveBeenCalledExactlyOnceWith(PORTAL_URL)
   })
 
+  it('opens the public billing login for a key-linked identity', async () => {
+    const loginUrl = 'https://www.creem.io/portal/login'
+    const { wrapper, client, openExternal } = await render({
+      ...ACTIVE_ON_PLUS,
+      role: 'member',
+      actions: ['unlink', 'openBillingPortal'],
+    })
+    client.createPortalSession.mockResolvedValueOnce(loginUrl)
+
+    await toggleMenu(wrapper)
+    expect(findMenuItem('Change plan')).toBeUndefined()
+    expect(findMenuItem('Unlink key')).toBeDefined()
+    findMenuItem('Manage subscription')?.click()
+    await flushPromises()
+
+    expect(client.createPortalSession).toHaveBeenCalledOnce()
+    expect(openExternal).toHaveBeenCalledExactlyOnceWith(loginUrl)
+  })
+
   it('offers no portal to an identity without a subscription', async () => {
     const { wrapper } = await render(createResponse())
 
