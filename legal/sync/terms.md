@@ -1,6 +1,6 @@
 ---
 title: Numen Sync Terms of Service
-updated: 5 December 2026
+updated: 7 December 2026
 ---
 
 ## 1. Parties and definitions
@@ -45,17 +45,17 @@ updated: 5 December 2026
 
 **3.3** A Plan is purchased in the Numen application or on the website numen.md. A purchase made on the website is linked to an Identity with the license key that Creem issues with it.
 
-**3.3.1** The key is entered in the Numen application on a computer. The Subscription then shows on a phone after the same Identity is linked there.
+**3.3.1** Enter the key in the Numen desktop application. The Subscription is available on supported devices linked to the same Identity.
 
 **3.3.2** The first Identity that enters a key receives the Subscription. A key is a bearer secret: keep it private. We can release a key on proof of purchase, which is the Creem order number or the email address used at checkout.
 
 **3.3.3** A key does not recover Cloud Data or an Identity. Only the Recovery Words do, and we do not hold them.
 
-**3.3.4** Linking a key to an Identity other than the one that holds it now is a move. A move includes a return to an Identity that held the key before. A key may be moved at most once in 30 days and at most three times in 12 months, whichever Identities are involved. The first link of a key and entering the key again in the Identity that holds it are not moves and do not count.
+**3.3.4** An Identity that holds a key keeps it: another Identity that enters the key is refused until the holder releases it, by unlinking the key or by deleting the Identity. Linking a key to an Identity other than the one that linked it last is a move. A move includes a return to an Identity that held the key before. A key may be moved at most once in 30 days and at most three times in 12 months, whichever Identities are involved. The first link of a key and entering the key again in the Identity that holds it are not moves and do not count.
 
-**3.3.5** When a key is linked to a different Identity, the Subscription moves with it. The earlier Identity loses the Subscription at once and is read-only from the day of the move, as clause 5.1 states. Clause 5.1.1 does not apply to a move: there is no period of write access after it.
+**3.3.5** When an Identity releases a key, it loses the Subscription at once and is read-only from the day of the release, as clause 5.1 states. Clause 5.1.1 does not apply to a release: there is no period of write access after it.
 
-**3.3.6** If the limit in clause 3.3.4 is reached, the Numen application tells you that the key cannot be linked now, and the key stays with the Identity that holds it. To ask us to clear the limit, write to [{{seller.email}}](mailto:{{seller.email}}) with the Creem order number or the email address used at checkout. We may ask you to show that you control the Identity, as the Privacy Policy describes.
+**3.3.6** If the limit in clause 3.3.4 is reached, the Numen application tells you that the key cannot be linked now, and the key is not linked. To ask us to clear the limit, write to [{{seller.email}}](mailto:{{seller.email}}) with the Creem order number or the email address used at checkout. We may ask you to show that you control the Identity, as the Privacy Policy describes.
 
 **3.4** Prices include value-added tax and similar sales taxes where they apply to your purchase.
 
@@ -75,7 +75,7 @@ updated: 5 December 2026
 
 ## 5. End of the Subscription
 
-**5.1** When a Subscription ends for any reason, including cancellation, failed payment, refund and a move of the key under clause 3.3.5, the right to write to the Cloud Data ends. From the end of the Paid Period, or from the day of the move, the Identity is read-only until the Cloud Data is deleted:
+**5.1** For cancellation or failed payment, count the days below from the end of the Paid Period. For a refund, count them from the date of the refund. When an Identity releases a key under clause 3.3.5, count them from the date of the release. The Identity is read-only until the Cloud Data is deleted, subject to clause 5.1.1:
 
 - on days 1 to 59, you can read and export the Cloud Data, and cannot write to it;
 - on day 60, we delete the Cloud Data.
@@ -88,9 +88,9 @@ updated: 5 December 2026
 
 ## 6. Deleting the Identity
 
-**6.1** You may delete the Identity at any time in the Numen application. The Cloud Data is then deleted without delay and cannot be restored, and any backup copies are deleted within 16 days. We cancel all Subscriptions of the Identity. Deleting the Identity does not entitle you to a refund of the Paid Period, except as provided in the Refund Policy.
+**6.1** You may delete the Identity at any time in the Numen application. The Cloud Data is then deleted without delay and cannot be restored, and any backup copies are deleted within 16 days. We cancel Subscriptions purchased in the application by that Identity. Deleting an Identity that uses a website license key releases its access. The buyer can cancel the website Subscription as described in clause 4.1. Deleting the Identity does not entitle you to a refund of the Paid Period, except as provided in the Refund Policy.
 
-**6.2** Deleting the Identity forfeits the Subscription linked to it and its license key.
+**6.2** After the Identity is deleted, the buyer may link an active website Subscription to another Identity using the same license key, subject to clause 3.3.4.
 
 ## 7. Personal data
 

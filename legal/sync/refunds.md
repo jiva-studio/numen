@@ -1,6 +1,6 @@
 ---
 title: Numen Sync Refund Policy
-updated: 30 November 2026
+updated: 7 December 2026
 ---
 
 This Refund Policy forms part of the [Terms of Service](/sync/terms). Capitalised terms have the meaning given in the Terms.
@@ -23,7 +23,7 @@ This Refund Policy forms part of the [Terms of Service](/sync/terms). Capitalise
 
 **3.2** Never include your Recovery Words in a message. We will never ask for them.
 
-**3.3** We respond within 3 business days (Monday to Friday, excluding public holidays in Serbia).
+**3.3** We respond within 3 business days (Monday to Friday, excluding public holidays in Serbia). If the matter remains unresolved, you can contact Creem through its [Customer Portal](https://www.creem.io/portal/login).
 
 ## 4. Payment of the refund
 
@@ -31,8 +31,8 @@ This Refund Policy forms part of the [Terms of Service](/sync/terms). Capitalise
 
 ## 5. Effect on the Subscription
 
-**5.1** On a refund the Subscription ends on the date of the refund, and clause 5 of the Terms applies from that date. A refunded Subscription cannot be linked to an Identity.
+**5.1** A refund that ends the Subscription makes the Identity read-only from the date of the refund. You can read and export Cloud Data until it is deleted on day 60, as described in clause 5 of the [Terms of Service](/sync/terms). A refunded Subscription cannot be linked to an Identity.
 
 ## 6. Statutory rights
 
-**6.1** This Policy does not limit any right to a refund or to withdraw from the contract that the law of your country gives you.
+**6.1** This Policy preserves any right to a refund or withdrawal under applicable law. Section 8 of the [Creem Buyer Terms](https://www.creem.io/buyer-terms) explains how to exercise a statutory right of withdrawal with Creem.

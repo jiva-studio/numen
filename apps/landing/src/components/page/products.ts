@@ -45,7 +45,7 @@ export const PRODUCTS: readonly Product[] = [
     href: '/sync',
     icon: '/sync.svg',
     key: 'product_sync',
-    text: 'Your vaults on every device, end-to-end encrypted.',
+    text: 'End-to-end encrypted vault sync for macOS, Windows and Linux.',
   },
 ]
 

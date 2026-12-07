@@ -1,6 +1,6 @@
 ---
 title: Numen Sync Support
-updated: 1 December 2026
+updated: 7 December 2026
 ---
 
 ## 1. Contact
@@ -45,13 +45,13 @@ updated: 1 December 2026
 
 **6.1** A license key is issued by Creem after a payment on the website. It is in the receipt that Creem sends by email and in the customer portal at [creem.io/portal/login](https://www.creem.io/portal/login), signing in with the email address used for the payment.
 
-**6.2** Enter the key on a computer in the Numen application: Settings, Sync, I have a key. The Subscription then shows on the phone after the same Identity is linked there. The phone has no field for a key.
+**6.2** Enter the key in the Numen desktop application. Open Settings, go to Identity and licenses and select I have a key on the Numen Sync card.
 
 **6.3** Keep the key private. The first Identity that enters it receives the Subscription.
 
-**6.3.1** Linking a key to an Identity other than the one that holds it now is a move, also when the key returns to an Identity that held it before. A key may be moved at most once in 30 days and at most three times in 12 months, whichever Identities are involved. The first link of a key and entering the key again in the Identity that holds it do not count.
+**6.3.1** Linking a key to an Identity other than the one that linked it last is a move, also when the key returns to an Identity that held it before. A key may be moved at most once in 30 days and at most three times in 12 months, whichever Identities are involved. The first link of a key and entering the key again in the Identity that holds it do not count.
 
-**6.3.2** After a move the earlier Identity loses the Subscription and is read-only from the day of the move, as clause 5.1 of the [Terms of Service](/sync/terms) states. You can read and export its data and cannot write to it. There is no period of write access after a move. The data are deleted on day 60.
+**6.3.2** When an Identity releases a key, it loses the Subscription and is read-only from the day of the release, as clause 5.1 of the [Terms of Service](/sync/terms) states. You can read and export its data and cannot write to it. There is no period of write access after a release. The data are deleted on day 60.
 
 **6.4** A key does not recover data or an Identity. Only the Recovery Words do, and we do not hold them.
 
@@ -61,7 +61,7 @@ updated: 1 December 2026
 
 ## 8. This key is already used by another identity
 
-**8.1** The key has been entered by another Identity. If you enter it in your Identity, it moves to your Identity when the limit in clause 6.3.1 allows, also if your Identity held the key before. The other Identity then loses the Subscription and is read-only from the day of the move, with no period of write access.
+**8.1** The key is held by another Identity. You cannot enter it in your Identity until the holder releases it by unlinking the key or by deleting that Identity. You can then enter it when the limit in clause 6.3.1 allows, also if your Identity held the key before. The holder loses the Subscription and is read-only from the day of the release, with no period of write access.
 
 **8.2** If the limit is reached, the Numen application says that the key cannot be linked now. To ask us to clear the limit, write to [{{seller.email}}](mailto:{{seller.email}}) with the Creem order number or the email address used for the payment. We may ask you to show that you control the Identity.
 
@@ -69,7 +69,7 @@ updated: 1 December 2026
 
 ## 9. Paid, but nothing on the card
 
-**9.1** Check that the key was entered on a computer, and that the same Identity is linked on the phone.
+**9.1** Check that you linked the key in the Numen desktop application and that the device uses the same Identity.
 
 **9.2** If the Subscription still does not show, write to [{{seller.email}}](mailto:{{seller.email}}) with the Creem order number or the email address used for the payment.
 
