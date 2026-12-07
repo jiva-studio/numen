@@ -4,7 +4,7 @@
  * detail, the `trail` slot and a chevron (see NavigationRowProps).
  */
 import { computed, type VNode } from 'vue'
-import { ChevronRight } from '@lucide/vue'
+import { ChevronRight, Star } from '@lucide/vue'
 import { getCategoryIcon } from './categoryIcons'
 import type { NavigationRowProps } from './NavigationRow.types'
 
@@ -56,6 +56,10 @@ function onClick(): void {
         <slot name="name-suffix" />
       </span>
       <span v-if="props.detail" class="navigation-row__detail">{{ props.detail }}</span>
+    </span>
+    <span v-for="mark in props.marks" :key="mark" class="navigation-row__mark">
+      <Star :size="11" :stroke-width="2.25" aria-hidden="true" />
+      {{ mark }}
     </span>
     <slot name="trail" />
     <ChevronRight
@@ -111,6 +115,19 @@ function onClick(): void {
 .navigation-row__chevron {
   flex: none;
   color: var(--numen-hushed);
+}
+
+.navigation-row__mark {
+  display: inline-flex;
+  gap: 0.3rem;
+  align-items: center;
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--numen-radius-tight);
+  background-color: color-mix(in oklab, var(--numen-accent) 16%, transparent);
+  color: var(--numen-accent);
+  font-size: var(--numen-text-1);
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .navigation-row--dimmed .navigation-row__glyph,

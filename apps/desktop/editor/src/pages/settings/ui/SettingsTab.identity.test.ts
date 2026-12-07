@@ -82,7 +82,7 @@ describe('the home of the settings', () => {
     await flushPromises()
 
     expect(load).toHaveBeenCalledOnce()
-    expect(tab.get('.plugins-list__paid').text()).toBe('Invented Sync')
+    expect(tab.get('.navigation-row__mark').text()).toBe('Invented Sync')
     tab.unmount()
   })
 })
