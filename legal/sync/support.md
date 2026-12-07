@@ -69,7 +69,7 @@ updated: 7 December 2026
 
 ## 9. Paid, but nothing on the card
 
-**9.1** Check that the key was entered on a computer, and that the same Identity is linked on the phone.
+**9.1** Check that you linked the key in the Numen desktop application and that the device uses the same Identity.
 
 **9.2** If the Subscription still does not show, write to [{{seller.email}}](mailto:{{seller.email}}) with the Creem order number or the email address used for the payment.
 

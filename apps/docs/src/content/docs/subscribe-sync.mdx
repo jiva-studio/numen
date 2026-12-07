@@ -39,20 +39,14 @@ A key gives access to one identity at a time. Entering it on a different identit
 
 ## If the key is refused
 
-<Shot
-  name="sync-key-refused"
-  alt="The field I have a key with a key typed in and the message This key is already used by another identity under it."
-  caption="A refused key is named under the field."
-/>
-
-| The message                                  | What it means                                                                                                  |
-| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| No subscription has this key                 | The key has a typing mistake, or the payment has not reached the sync server yet. Wait a minute and try again. |
-| This key is already used by another identity | Someone linked this key to their identity before. Write to support if it was not you.                          |
-| This identity already has a subscription     | You have a subscription already. The key can be linked when that subscription ends.                            |
-| The payment for this key was refunded        | A refunded payment gives no subscription.                                                                      |
-| Too many wrong keys                          | Wait for the time the message names, then try again.                                                           |
-| This sync server does not sell subscriptions | The server set in the settings of Numen Sync has no subscriptions. Check the server address.                   |
+| The message | What it means |
+| --- | --- |
+| No subscription has this key | Check the key. A new purchase can take a minute to reach Sync. |
+| This key is already used by another identity | Sync could not complete the link. If you bought the key, contact support with your Creem order number. |
+| This identity already has a subscription | You can link the key when the current subscription ends. |
+| The payment for this key was refunded | The refund ended access under that key. |
+| The key cannot be linked now | Wait for the time shown. If you reached a move limit, contact support with your Creem order number or checkout email. |
+| This sync server does not sell subscriptions | Check the server address in the Numen Sync settings. |
 
 ## Manage a subscription you linked with a key
 
