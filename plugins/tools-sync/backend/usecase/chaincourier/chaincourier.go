@@ -221,3 +221,22 @@ func (u *Adopt) recordSightings(ctx context.Context, chain identity.Chain, now t
 		u.sightings.MarkStored(u.deps.Sightings.WriteEntrySightings(ctx, seen))
 	}
 }
+
+// Choose records that the person chose Numen Sync on this device and gives the core the chain of the server at once, so the vaults
+// of the account read right after the choice open with the keys of the newest epoch.
+type Choose struct {
+	choose Chooser
+	adopt  *Adopt
+}
+
+// NewChoose returns the use case over the choice and the adopt the chain loop runs.
+func NewChoose(choose Chooser, adopt *Adopt) *Choose { return &Choose{choose: choose, adopt: adopt} }
+
+// Execute returns the error of the choice or of the adopt.
+func (u *Choose) Execute(ctx context.Context) error {
+	if err := u.choose.Execute(ctx); err != nil {
+		return err
+	}
+	_, err := u.adopt.Execute(ctx)
+	return err
+}
