@@ -323,7 +323,7 @@ func TestRuntime_SignsInAfterThePersonApprovesANewDevice(t *testing.T) {
 }
 
 // scannedChannel is the channel of a QR code this device scans to join an identity.
-var scannedChannel = []byte("0123456789abcdef")
+const scannedChannel = "0123456789abcdef"
 
 func TestRuntime_SignsInAfterThisDeviceJoinsAnIdentityByAQRCode(t *testing.T) {
 	server := newCountingServer(t)
@@ -331,7 +331,7 @@ func TestRuntime_SignsInAfterThisDeviceJoinsAnIdentityByAQRCode(t *testing.T) {
 	d.start(t, server)
 	time.Sleep(quietPeriod)
 	expectNoRequest(t, server, "before the QR code was scanned")
-	if err := d.identity.ScanLink(scannedChannel, ""); err != nil {
+	if err := d.identity.ScanLink([]byte(scannedChannel), ""); err != nil {
 		t.Fatal(err)
 	}
 
@@ -346,7 +346,7 @@ func TestRuntime_DoesNotSignInAfterALinkThatEndedWithoutAJoin(t *testing.T) {
 	server := newCountingServer(t)
 	d := newComputer(t)
 	d.start(t, server)
-	if err := d.identity.ScanLink(scannedChannel, ""); err != nil {
+	if err := d.identity.ScanLink([]byte(scannedChannel), ""); err != nil {
 		t.Fatal(err)
 	}
 

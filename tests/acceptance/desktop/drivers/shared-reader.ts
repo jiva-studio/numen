@@ -109,7 +109,6 @@ export class SharedReaderDriver {
     return reader.settings.showPluginSection(PLUGIN_NAME, SYNC_TAB)
   }
 
-  /** Shows the tab "Sync" of the reader again from another tab: the card "Shared folders" reads the shares when it is shown, so one accepted while it was open appears. */
   private async reopenShares(reader: Reader): Promise<Locator> {
     const page = await reader.settings.showPage(PLUGIN_NAME)
     await page.getByRole('tab', { name: ABOUT_TAB, exact: true }).click()
@@ -198,7 +197,10 @@ export class SharedReaderDriver {
       .toBeUndefined()
   }
 
-  /** Leaves the shared folder from the row menu of the page "Shared folders" and remembers where its folder was. */
+  /**
+   * Leaves the shared folder from the row menu of the page "Shared folders" and remembers where its folder was. The page
+   * reads the shares when it is shown, so it is shown again from another tab: a share accepted while it was open appears.
+   */
   async leaveShare(name: ReaderName, vault: string): Promise<void> {
     const reader = this.require(name)
     const folder = await this.findVaultFolder(reader, vault)
