@@ -1,6 +1,6 @@
 ---
 title: Numen Sync Support
-updated: 7 December 2026
+updated: 8 December 2026
 ---
 
 ## 1. Contact
@@ -53,7 +53,7 @@ updated: 7 December 2026
 
 **6.3.2** When an Identity releases a key, it loses the Subscription and is read-only from the day of the release, as clause 5.1 of the [Terms of Service](/sync/terms) states. You can read and export its data and cannot write to it. There is no period of write access after a release. The data are deleted on day 60.
 
-**6.4** A key does not recover data or an Identity. Only the Recovery Words do, and we do not hold them.
+**6.4** A key does not recover data or an Identity. Only the Recovery Words, the two sheets of the Recovery Kit or another device linked to the Identity do, and we do not hold them.
 
 ## 7. Lost key
 
@@ -61,7 +61,7 @@ updated: 7 December 2026
 
 ## 8. This key is already used by another identity
 
-**8.1** The key is held by another Identity. You cannot enter it in your Identity until the holder releases it by unlinking the key or by deleting that Identity. You can then enter it when the limit in clause 6.3.1 allows, also if your Identity held the key before. The holder loses the Subscription and is read-only from the day of the release, with no period of write access.
+**8.1** The key is held by another Identity. You cannot enter it in your Identity until the holder releases it with Unlink key or Delete cloud data in the Numen application. You can then enter it when the limit in clause 6.3.1 allows, also if your Identity held the key before. The holder loses the Subscription and is read-only from the day of the release, with no period of write access.
 
 **8.2** If the limit is reached, the Numen application says that the key cannot be linked now. To ask us to clear the limit, write to [{{seller.email}}](mailto:{{seller.email}}) with the Creem order number or the email address used for the payment. We may ask you to show that you control the Identity.
 
