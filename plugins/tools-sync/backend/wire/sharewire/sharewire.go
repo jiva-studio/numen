@@ -26,15 +26,22 @@ func New(list *share.ListOpenShares, get *share.GetShare, remove *share.RemoveRe
 	return &Shares{list: list, get: get, remove: remove, stop: stop}
 }
 
-// ReceivedShares answers the methods of the settings view about the folders other people share with this account.
+// ReceivedShares answers the methods of the settings view about the folders other people share with this account. The list
+// chooses Numen Sync on this device first, when it has a chooser.
 type ReceivedShares struct {
 	listing *receive.ListReceivedShares
 	leave   *unlink.Leave
+	choose  Chooser
+}
+
+// Chooser records that the person chose Numen Sync on this device.
+type Chooser interface {
+	Execute(ctx context.Context) error
 }
 
 // NewReceivedShares returns the methods over the use cases they run.
-func NewReceivedShares(listing *receive.ListReceivedShares, leave *unlink.Leave) *ReceivedShares {
-	return &ReceivedShares{listing: listing, leave: leave}
+func NewReceivedShares(listing *receive.ListReceivedShares, leave *unlink.Leave, choose Chooser) *ReceivedShares {
+	return &ReceivedShares{listing: listing, leave: leave, choose: choose}
 }
 
 // GetShare returns the sharing of a folder.
@@ -60,7 +67,13 @@ func (s *ReceivedShares) LeaveShare(ctx context.Context, request api.LeaveShareR
 	return api.LeaveShareResponse{}, s.leave.Execute(ctx, domain.VaultID(request.VaultID))
 }
 
+// ListReceived chooses Numen Sync on this device and lists the folders other people share with this account.
 func (s *ReceivedShares) ListReceived(ctx context.Context, _ api.ListReceivedRequest) (api.ListReceivedResponse, error) {
+	if s.choose != nil {
+		if err := s.choose.Execute(ctx); err != nil {
+			return api.ListReceivedResponse{}, err
+		}
+	}
 	received, err := s.listing.Execute(ctx)
 	if err != nil {
 		return api.ListReceivedResponse{}, err

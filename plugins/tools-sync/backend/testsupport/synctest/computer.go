@@ -358,7 +358,7 @@ func (c *Computer) SyncDeps() assembly.Deps {
 		ReceivedShares: groups.ReceivedShares{
 			Shares: shares, ShareFormat: cloud.ShareFormat{}, RevisionFormat: cloud.RevisionFormat{},
 			Openers: ports.ShareOpeners{Files: ports.Openers{Blobs: blobseal.Cipher{}, Metas: syncformat.New()}, Logs: syncformat.New()}, Crypto: c.Account, Box: c.Account,
-			Identity: c.Account, Host: c.Host, Notes: c.Notes, State: c.State, Statuses: c.State, Vaults: c.Vaults, Folders: c.Folders, Clock: c.Clock, Locker: c.State,
+			Identity: c.Account, Host: c.Host, Notes: c.Notes, State: c.State, Statuses: c.State, Vaults: c.Vaults, Folders: c.Folders, Clock: c.Clock, Locker: c.State, Choose: nil,
 		},
 		Subscription: groups.Subscription{Subscriptions: c.getSubscriptions(), Shop: c.Cloud, Identity: c.Account, Health: c.NewHealth(), Choose: nil},
 		Recovery: groups.Recovery{

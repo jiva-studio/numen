@@ -59,14 +59,14 @@ func NewPublish(deps Deps) *Publish { return &Publish{deps: deps} }
 // Execute publishes the pending chain of the core: an accepted chain is reported as accepted; where another device appended
 // first, the core gets the chain the server holds. The heads the revoked devices wrote are endorsed first, while this device is
 // still trusted to, and the revoke is signed again with the heads of the logs the revoked devices wrote, and read again when the
-// server finds a head moved, at most 3 times (ErrRevokeBusy). A chain that revokes a device of the chain of this device chooses Numen
-// Sync first, so the server learns the revoke on a device that did not choose it yet. It returns whether a chain was pending.
+// server finds a head moved, at most 3 times (ErrRevokeBusy). A pending chain chooses Numen Sync first: the server must hold the
+// chain before a device it adds can join or a device it revokes is refused. It returns whether a chain was pending.
 func (u *Publish) Execute(ctx context.Context) (bool, error) {
 	pending, err := u.deps.Core.GetChainPublish(ctx)
 	if err != nil || !pending.IsPending {
 		return false, err
 	}
-	if err := u.chooseForRevoke(ctx, pending.Chain); err != nil {
+	if err := u.choose(ctx); err != nil {
 		return false, err
 	}
 	for range maxRevokeTries {
@@ -83,23 +83,8 @@ func (u *Publish) Execute(ctx context.Context) (bool, error) {
 	return false, ErrRevokeBusy
 }
 
-func (u *Publish) chooseForRevoke(ctx context.Context, pending []byte) error {
+func (u *Publish) choose(ctx context.Context) error {
 	if u.deps.Choose == nil {
-		return nil
-	}
-	own, err := u.deps.Identity.GetPublicIdentity(ctx)
-	if err != nil {
-		return err
-	}
-	chain, err := identity.ParseChain(pending)
-	if err != nil {
-		return err
-	}
-	prefix, err := identity.ParseChain(own.Chain)
-	if err != nil {
-		return err
-	}
-	if !chain.IsExtensionOf(prefix) || len(chain.GetRoster().GetRevokedSince(prefix)) == 0 {
 		return nil
 	}
 	return u.deps.Choose.Execute(ctx)

@@ -149,7 +149,7 @@ func (r *runtime) newSyncDeps(p parts, serverSide *serveradapter.Server, c cloud
 		ReceivedShares: groups.ReceivedShares{Shares: shares, ShareFormat: cloud.ShareFormat{}, RevisionFormat: format,
 			Openers: ports.ShareOpeners{Files: ports.Openers{Blobs: blobseal.Cipher{}, Metas: sealed}, Logs: sealed}, Crypto: id, Box: id,
 			Identity: id, Host: p.vaults, Notes: p.vaults, State: s.links, Statuses: s.progress, Vaults: p.vaults, Clock: p.clock, Locker: s.links,
-			Folders: folders.NewReceivedFolders(r.options.GetReceivedFolder)},
+			Folders: folders.NewReceivedFolders(r.options.GetReceivedFolder), Choose: choose},
 		Subscription: groups.Subscription{Subscriptions: cloud.NewSubscriptionAccess(c.subscription), Shop: c.subscription, Identity: id, Health: health, Choose: choose},
 		Recovery: groups.Recovery{Epochs: c.restore, Mirror: s.account, Catalog: catalogSide, CatalogFormat: catalogFormat,
 			BlobLocations: cloud.NewBlobs(c.blobs), Unrestored: s.links, Chain: c.account, Identity: id, Revisions: revisions, RevisionFormat: format, Metas: sealed, Crypto: id,
@@ -218,7 +218,7 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 	if assembly.IsSharingBuilt {
 		hub, invites := shareinvite.NewHub(), shareinvite.Deps{Relay: cloud.NewRelay(address, newHTTPClient()), Health: p.getHealth(), Clock: p.clock, Identity: p.identity,
 			Device: device.Host{}, Sharing: sharewire.NewFolderSharer(deps.Shares.NewSharerUses()), Receiving: sharewire.NewInvitationReceiver(deps.ReceivedShares.NewReceiverUses()),
-			Links: syncformat.New(), Random: deps.Shares.Read.Random, Server: address, IsSameAddress: cloud.IsSameAddress}
+			Links: syncformat.New(), Random: deps.Shares.Read.Random, Server: address, IsSameAddress: cloud.IsSameAddress, Choose: choose}
 		backend.Invites = invitewire.New(invitewire.NewLinks(assembly.NewLinkUses(invites, hub)), invitewire.NewRequests(assembly.NewRequestUses(invites, hub)),
 			invitewire.NewJoins(assembly.NewJoinUses(invites, hub)))
 		loopsOf["share-invite"] = shareinvite.NewCourier(hub).Execute

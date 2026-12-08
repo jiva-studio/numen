@@ -11,13 +11,13 @@ import { createVaultRemoval } from './vaultRemoval'
 const REFRESH_MS = 15_000
 const MAX_SKELETON_ROWS = 5
 
+/** isAskedFor lists the cloud vaults also before Numen Sync is chosen, and listing them chooses it. */
 interface UseVaultsOptions {
   readonly client?: VaultsClient | undefined
   readonly now: () => Date
   readonly onConnected?: (() => void) | undefined
   readonly knownRowCount?: Ref<number> | undefined
   readonly timer?: Timer | undefined
-  /** The person asked for the cloud vaults: they are listed before Numen Sync is chosen, which chooses it. */
   readonly isAskedFor?: boolean | undefined
 }
 

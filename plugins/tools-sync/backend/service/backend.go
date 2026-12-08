@@ -47,7 +47,7 @@ func NewBackend(deps assembly.Deps) *Backend {
 			vaultwire.NewRemovals(deps.Catalogs.NewRemovalUses(share.NewCloseShares(deps.Shares.NewShareDeps()))),
 		),
 		Shares:         sharewire.New(shares.List, shares.Get, shares.Remove, shares.Stop),
-		ReceivedShares: sharewire.NewReceivedShares(receive.NewListReceivedShares(deps.ReceivedShares.NewReceiveDeps()), deps.Catalogs.NewLeave()),
+		ReceivedShares: sharewire.NewReceivedShares(receive.NewListReceivedShares(deps.ReceivedShares.NewReceiveDeps()), deps.Catalogs.NewLeave(), deps.ReceivedShares.Choose),
 		Subscription:   subscriptionwire.New(subscription.Identity, subscription.Read, subscription.List, subscription.Change, subscription.Link, subscription.Unlink),
 		Payments:       subscriptionwire.NewPayments(deps.Subscription.NewPaymentUses()),
 		Account:        accountwire.New(),

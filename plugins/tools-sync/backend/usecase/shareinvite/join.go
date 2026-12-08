@@ -113,18 +113,19 @@ type Join struct {
 	receiving ports.InvitationReceiver
 	random    io.Reader
 	isServer  func(address string) bool
+	choose    Chooser
 }
 
 // NewJoin returns the use case over the dependencies and the hub.
 func NewJoin(deps Deps, hub *Hub) *Join {
 	return &Join{
-		hub: hub, links: deps.Links, relay: deps.Relay, clock: deps.Clock, identity: deps.Identity, device: deps.Device, receiving: deps.Receiving, random: deps.Random,
+		hub: hub, links: deps.Links, relay: deps.Relay, clock: deps.Clock, identity: deps.Identity, device: deps.Device, receiving: deps.Receiving, random: deps.Random, choose: deps.Choose,
 		isServer: func(address string) bool { return deps.IsSameAddress(address, deps.Server) },
 	}
 }
 
 // Execute checks the link, sends the first message of the handshake and returns; the rest runs in the courier of the
-// plugin. A link of this account itself is ErrOwnIdentity.
+// plugin. A link of this account itself is ErrOwnIdentity. A link it accepts chooses Numen Sync before the sharer is asked.
 func (u *Join) Execute(ctx context.Context, text, deviceName string) (JoinRequest, error) {
 	invitation, err := checkLink(u.links, text, u.isServer, u.clock.Now())
 	if err != nil {
@@ -144,6 +145,11 @@ func (u *Join) Execute(ctx context.Context, text, deviceName string) (JoinReques
 	scanner, first, err := identity.NewLinkScanner(u.random, invitation.Payload)
 	if err != nil {
 		return JoinRequest{}, domainshare.ErrBadLink
+	}
+	if u.choose != nil {
+		if err := u.choose.Execute(ctx); err != nil {
+			return JoinRequest{}, err
+		}
 	}
 	id := bytes.Clone(invitation.Payload.Channel[:])
 	if _, err := u.relay.SendMessage(ctx, id, relay.Displayer, first); err != nil {
