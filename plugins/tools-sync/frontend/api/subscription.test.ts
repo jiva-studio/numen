@@ -45,6 +45,7 @@ describe('the fixtures of the subscription methods', () => {
   it('reads the GetSubscription fixture as SubscriptionResponse', () => {
     const response: SubscriptionResponse = {
       hasIdentity: true,
+      isSyncChosen: true,
       phase: 'grace',
       role: 'owner',
       actions: ['changePlan', 'openBillingPortal'],
@@ -132,6 +133,7 @@ describe('the fixtures of the subscription methods', () => {
     expect(read('LinkSubscription.response')).toStrictEqual({
       subscription: {
         hasIdentity: true,
+        isSyncChosen: true,
         phase: 'active',
         periodEndAt: '2026-12-20T12:00:00Z',
         writesEndAt: '2026-12-27T12:00:00Z',
@@ -148,6 +150,7 @@ describe('the fixtures of the subscription methods', () => {
     expect(read('ChangePlan.response')).toStrictEqual({
       subscription: {
         hasIdentity: true,
+        isSyncChosen: true,
         phase: 'active',
         periodEndAt: '2026-12-20T12:00:00Z',
         writesEndAt: '2026-12-27T12:00:00Z',

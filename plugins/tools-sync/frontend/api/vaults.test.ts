@@ -165,6 +165,7 @@ describe('the fixtures of the vaults service', () => {
   it('reads the GetStatus fixture as GetStatusResponse', () => {
     const response: GetStatusResponse = {
       hasIdentity: true,
+      isSyncChosen: true,
       isReachable: true,
       items: [{ key: 'conflicts', text: '1 file changed on two computers' }],
     }

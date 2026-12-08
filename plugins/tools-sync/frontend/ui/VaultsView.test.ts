@@ -46,7 +46,12 @@ const createClient = (setup: Setup = {}) => ({
   stopSyncingVault: vi.fn<VaultsClient['stopSyncingVault']>(() => Promise.resolve()),
   deleteCloudVault: vi.fn<VaultsClient['deleteCloudVault']>(() => Promise.resolve()),
   getStatus: vi.fn<VaultsClient['getStatus']>(() =>
-    Promise.resolve({ hasIdentity: setup.hasIdentity ?? true, isReachable: true, items: [] }),
+    Promise.resolve({
+      hasIdentity: setup.hasIdentity ?? true,
+      isSyncChosen: setup.hasIdentity ?? true,
+      isReachable: true,
+      items: [],
+    }),
   ),
 })
 
@@ -71,7 +76,12 @@ describe('VaultsView', () => {
     try {
       const { wrapper, client } = await render({ hasIdentity: false })
       expect(wrapper.text()).toContain('No identity on this device')
-      client.getStatus.mockResolvedValue({ hasIdentity: true, isReachable: true, items: [] })
+      client.getStatus.mockResolvedValue({
+        hasIdentity: true,
+        isSyncChosen: true,
+        isReachable: true,
+        items: [],
+      })
 
       await vi.advanceTimersByTimeAsync(15_000)
       await flushPromises()

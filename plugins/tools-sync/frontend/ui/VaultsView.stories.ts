@@ -70,6 +70,7 @@ const createClient = (setup: Setup): VaultsClient => ({
     if (setup.failure !== undefined) return Promise.reject(new ReportedError(setup.failure))
     return Promise.resolve({
       hasIdentity: setup.hasIdentity ?? true,
+      isSyncChosen: setup.hasIdentity ?? true,
       isReachable: setup.isReachable ?? true,
       items: [],
     })

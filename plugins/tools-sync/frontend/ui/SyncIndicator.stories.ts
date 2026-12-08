@@ -11,7 +11,8 @@ import './settings.css'
 const createClient = (
   vaults: Awaited<ReturnType<VaultsClient['listVaults']>>['vaults'],
 ): Pick<VaultsClient, 'getStatus' | 'listVaults'> => ({
-  getStatus: () => Promise.resolve({ hasIdentity: true, isReachable: true, items: [] }),
+  getStatus: () =>
+    Promise.resolve({ hasIdentity: true, isSyncChosen: true, isReachable: true, items: [] }),
   listVaults: () => Promise.resolve({ vaults }),
 })
 

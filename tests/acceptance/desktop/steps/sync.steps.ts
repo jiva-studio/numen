@@ -10,6 +10,10 @@ Then('this device is {signed} to the sync server', async ({ person }, isSignedIn
   else await person.sync.expectNotSignedIn()
 })
 
+When('{computer} opens the plans', async ({ person }, computer: ComputerName) => {
+  await person.computers.openPlans(computer)
+})
+
 When('the sync server signs this device out', async ({ person }) => {
   await person.sync.endSession()
 })

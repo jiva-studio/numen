@@ -24,6 +24,7 @@ const PLANS = [
 
 const ACTIVE: SubscriptionResponse = {
   hasIdentity: true,
+  isSyncChosen: true,
   phase: 'active',
   role: 'owner',
   actions: ['changePlan', 'openBillingPortal'],
