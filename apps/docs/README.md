@@ -23,7 +23,7 @@ Only what somebody using numen needs. The specifications under `docs/` in this r
 | `starting.md`  | the flags `cmd/numen/main.go` declares                                                                                                                                                                                                                                                                               |
 | `cli.md`       | what `numen-cli` prints for its help, in `adapter/cli/cli.go`                                                                                                                                                                                                                                                        |
 
-What the plugins add is read by `tools/ci-commands/commands.mjs`, out of each plugin's `manifest.json` and `frontend/index.ts`: the application cannot load a plugin, so the manual takes the list from that tool.
+What the plugins add is read by `tools/ci-commands/commands.mjs`, out of each plugin's `manifest.json` and `frontend/index.ts`: the application cannot load a plugin, so the manual takes the list from that tool. A plugin whose manifest says `isPublic: false` is not in the manual.
 
 Each page has one block between `<!-- BEGIN AUTOGEN -->` and `<!-- END AUTOGEN -->`; the prose around it is written by hand.
 

@@ -12,6 +12,8 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 
+import { isManifestPublic } from '../../../tools/shared/manifests.mjs'
+
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url))
 const MANUAL = join(ROOT, 'apps/docs/tools/manual.mjs')
 const REFERENCE = join(ROOT, 'apps/docs/src/content/docs/reference.md')
@@ -33,7 +35,9 @@ const readPlugins = () =>
     })
 
 const plugins = readPlugins()
-const withSettings = plugins.filter(({ document }) => (document.settings ?? []).length > 0)
+const hasSettings = ({ document }) => (document.settings ?? []).length > 0
+const withSettings = plugins.filter((one) => hasSettings(one) && isManifestPublic(one.document))
+const hidden = plugins.filter((one) => hasSettings(one) && !isManifestPublic(one.document))
 
 /** The lines under the first heading that names `name`, down to the next heading of its level or above. */
 const getSection = (page, name) => {
@@ -103,6 +107,14 @@ test('the reference describes a plugin setting in the full words of its manifest
         `${document.id}.${one.key}: the row does not say "${said}"`,
       )
     }
+  }
+})
+
+test('the reference has no section for a plugin whose manifest is not public', () => {
+  const page = readFileSync(REFERENCE, 'utf8')
+  assert.ok(hidden.length > 0)
+  for (const { document } of hidden) {
+    assert.equal(getSection(page, document.id), null, `${document.id} is in the reference`)
   }
 })
 

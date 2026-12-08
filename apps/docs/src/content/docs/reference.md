@@ -208,19 +208,6 @@ The settings of the plugin Todos.
 | `showNextWeek` | yes or no | lists and counts the open tasks due in the six days after today in the popup of the widget. |
 | `showNoDate` | yes or no | lists and counts the open tasks with no due date in the popup of the widget. |
 
-### `md.numen.tools.media.importer`
-
-The settings of the plugin Media Importer.
-
-| | | |
-| --- | --- | --- |
-| `ytDlp` | text | path to the yt-dlp program. |
-| `ffmpeg` | text | path to the ffmpeg program. |
-| `captions` | text | preferred caption languages, comma-separated. |
-| `automaticCaptions` | yes or no | use auto-generated captions when a site has no others. |
-| `downloadCaptionsAutomatically` | yes or no | download captions or the article of link notes without them. |
-| `copyMaxSizeMb` | a number | largest video to download, in MB; 0 for no limit. From 0 to 100000. |
-
 ### `md.numen.tools.proofreading`
 
 The settings of the plugin LLM Proofreading.

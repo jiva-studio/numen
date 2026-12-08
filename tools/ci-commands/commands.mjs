@@ -8,7 +8,12 @@
 import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
-import { ManifestError, readPluginManifests, readSharingEntries } from '../shared/manifests.mjs'
+import {
+  ManifestError,
+  isManifestPublic,
+  readPluginManifests,
+  readSharingEntries,
+} from '../shared/manifests.mjs'
 import { listRegistrations } from '../shared/registrations.mjs'
 
 const PLUGINS = new URL('../../plugins/', import.meta.url)
@@ -254,13 +259,14 @@ const isOverVersion = (when) => /\bversion\.\w/.test(when)
  * The manifest declares every command; the frontend scan only confirms that each id it
  * registers is declared, and the commands it registers are the frontend's. An id the manifest
  * names under `contributes.handlers` is a shared command the frontend handles, and is no command
- * of the plugin. A command of the plugin's sharing.json is only in a build with folder sharing, and
+ * of the plugin. A plugin whose manifest is not public is left out.
+ * A command of the plugin's sharing.json is only in a build with folder sharing, and
  * is left out.
  */
 export const getPluginCommands = async (target, plugins = PLUGINS) => {
   const found = []
   for (const { name, manifest } of readManifests(plugins)) {
-    if (!manifest.targets.includes(target)) continue
+    if (!isManifestPublic(manifest) || !manifest.targets.includes(target)) continue
     const at = new URL(`${name}/`, plugins)
     const all = manifest.contributes?.commands ?? []
     const handled = (manifest.contributes?.handlers ?? []).map((one) => one.command)
