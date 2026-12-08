@@ -60,6 +60,7 @@ func (e *accountEndpoint) GetLinkWork(
 		Server:       work.Server,
 		Outbound:     work.Outbound,
 		IsClosed:     work.IsClosed,
+		IsJoined:     work.IsJoined,
 	}), nil
 }
 

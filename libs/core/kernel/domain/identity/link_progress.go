@@ -59,6 +59,7 @@ type LinkOutbox struct {
 	ChannelID    []byte
 	WantsChannel bool
 	IsClosed     bool
+	IsJoined     bool
 	Items        []LinkBlob
 }
 
@@ -83,6 +84,7 @@ func (o *LinkOutbox) GetWork(version uint64) LinkWork {
 		ChannelID:    append([]byte(nil), o.ChannelID...),
 		Server:       o.Server,
 		IsClosed:     o.IsClosed,
+		IsJoined:     o.IsJoined,
 	}
 	for _, item := range o.Items {
 		work.Outbound = append(work.Outbound, append([]byte(nil), item.Blob...))

@@ -95,6 +95,7 @@ type LinkWork struct {
 	Server       string
 	Outbound     [][]byte
 	IsClosed     bool
+	IsJoined     bool
 }
 
 // ChainPublish is a chain the server must hold before the core goes on.

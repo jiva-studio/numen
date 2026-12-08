@@ -871,7 +871,9 @@ type GetLinkWorkResponse struct {
 	// outbound holds the blobs to post to the other side, in order, until a call names a later version.
 	Outbound [][]byte `protobuf:"bytes,6,rep,name=outbound,proto3" json:"outbound,omitempty"`
 	// is_closed is true when the link ended: close the channel.
-	IsClosed      bool `protobuf:"varint,7,opt,name=is_closed,json=isClosed,proto3" json:"is_closed,omitempty"`
+	IsClosed bool `protobuf:"varint,7,opt,name=is_closed,json=isClosed,proto3" json:"is_closed,omitempty"`
+	// is_joined is true on the new device once the person confirmed the account it joined.
+	IsJoined      bool `protobuf:"varint,8,opt,name=is_joined,json=isJoined,proto3" json:"is_joined,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -951,6 +953,13 @@ func (x *GetLinkWorkResponse) GetOutbound() [][]byte {
 func (x *GetLinkWorkResponse) GetIsClosed() bool {
 	if x != nil {
 		return x.IsClosed
+	}
+	return false
+}
+
+func (x *GetLinkWorkResponse) GetIsJoined() bool {
+	if x != nil {
+		return x.IsJoined
 	}
 	return false
 }
@@ -1580,7 +1589,7 @@ const file_numen_v1_hostaccount_proto_rawDesc = "" +
 	"\x17CompleteRestoreResponse\"\\\n" +
 	"\x12GetLinkWorkRequest\x12#\n" +
 	"\rsince_version\x18\x01 \x01(\x04R\fsinceVersion\x12!\n" +
-	"\fwait_seconds\x18\x02 \x01(\rR\vwaitSeconds\"\xe1\x01\n" +
+	"\fwait_seconds\x18\x02 \x01(\rR\vwaitSeconds\"\xfe\x01\n" +
 	"\x13GetLinkWorkResponse\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\x04R\aversion\x12\x1b\n" +
 	"\tis_active\x18\x02 \x01(\bR\bisActive\x12#\n" +
@@ -1589,7 +1598,8 @@ const file_numen_v1_hostaccount_proto_rawDesc = "" +
 	"channel_id\x18\x04 \x01(\fR\tchannelId\x12\x16\n" +
 	"\x06server\x18\x05 \x01(\tR\x06server\x12\x1a\n" +
 	"\boutbound\x18\x06 \x03(\fR\boutbound\x12\x1b\n" +
-	"\tis_closed\x18\a \x01(\bR\bisClosed\"6\n" +
+	"\tis_closed\x18\a \x01(\bR\bisClosed\x12\x1b\n" +
+	"\tis_joined\x18\b \x01(\bR\bisJoined\"6\n" +
 	"\x15SetLinkChannelRequest\x12\x1d\n" +
 	"\n" +
 	"channel_id\x18\x01 \x01(\fR\tchannelId\"\x18\n" +

@@ -28,6 +28,8 @@ type LinkWork struct {
 	Outbound [][]byte
 	// IsClosed is true when the link ended: close the channel.
 	IsClosed bool
+	// IsJoined is true when this device joined the account by the link once the person confirmed it.
+	IsJoined bool
 }
 
 // ChainPublish is a chain the server must hold before the core goes on.
@@ -57,6 +59,7 @@ func (c *Client) GetLinkWork(ctx context.Context, sinceVersion uint64, wait time
 		Server:       response.Msg.GetServer(),
 		Outbound:     response.Msg.GetOutbound(),
 		IsClosed:     response.Msg.GetIsClosed(),
+		IsJoined:     response.Msg.GetIsJoined(),
 	}, nil
 }
 

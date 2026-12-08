@@ -206,7 +206,7 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 	backend.Lifecycle.Use(life)
 	loopsOf := map[string]func(context.Context) error{
 		"sign-in": keep.Execute, "restore": watch.Execute,
-		"link": p.newLinkCourier(address).Execute, "orphans": assembly.NewOrphanLoop(p.vaults, s.links, s.links, logging.Warn).Execute,
+		"link": p.newLinkCourier(address, choose).Execute, "orphans": assembly.NewOrphanLoop(p.vaults, s.links, s.links, logging.Warn).Execute,
 		"chain": assembly.NewChainLoop(chaincourier.Deps{Identity: p.identity, Core: p.client, Chain: c.account, Health: p.getHealth(), Clock: p.clock, Sightings: s.account,
 			Endorse: endorse.NewEndorse(deps.Keys.NewEndorseDeps(deps.Shares.NewReadShares())), Boundaries: deps.Keys.NewReadBoundaries(), Choose: choose}).Execute,
 		"downloads": func(ctx context.Context) error { <-ctx.Done(); downloads.Close(); return ctx.Err() },
@@ -226,9 +226,9 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 	return backend, loopsOf
 }
 
-func (p parts) newLinkCourier(address string) *linkcourier.Courier {
+func (p parts) newLinkCourier(address string, choose linkcourier.Chooser) *linkcourier.Courier {
 	return linkcourier.NewCourier(linkcourier.Deps{Core: p.client, Relay: cloud.NewRelay(address, newHTTPClient()), Health: p.getHealth(), Clock: p.clock, Server: address,
-		IsSameAddress: cloud.IsSameAddress})
+		IsSameAddress: cloud.IsSameAddress, Choose: choose})
 }
 
 func (p parts) getHealth() ports.Health { return besthealth.New(p.health, logging.Warn) }
