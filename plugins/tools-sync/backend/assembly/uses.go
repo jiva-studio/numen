@@ -58,8 +58,10 @@ func NewJoinUses(deps shareinvite.Deps, hub *shareinvite.Hub) (*shareinvite.Read
 	return shareinvite.NewReadLink(deps), shareinvite.NewJoin(deps, hub), shareinvite.NewGetStatus(deps, hub)
 }
 
-func NewChainLoop(deps chaincourier.Deps, adopt *chaincourier.Adopt) *chainloop.Loop {
-	return chainloop.NewLoop(chainloop.Deps{Publish: chaincourier.NewPublish(deps), Adopt: adopt, Clock: deps.Clock, Health: deps.Health})
+// NewChain returns the chain loop and the choice of Numen Sync that adopts the chain of the server through the adopt of the loop.
+func NewChain(deps chaincourier.Deps) (*chainloop.Loop, *chaincourier.Choose) {
+	adopt := chaincourier.NewAdopt(deps)
+	return chainloop.NewLoop(chainloop.Deps{Publish: chaincourier.NewPublish(deps), Adopt: adopt, Clock: deps.Clock, Health: deps.Health}), chaincourier.NewChoose(deps.Choose, adopt)
 }
 
 func NewLifecycle(final finalpass.Deps, loop lifecycle.Loop, stream lifecycle.Stream) *lifecycle.Lifecycle {

@@ -19,7 +19,7 @@ const (
 	maxRevokeTries = 3
 )
 
-// Deps are what the courier needs. Choose is optional.
+// Deps are what the courier needs.
 type Deps struct {
 	Identity   ports.Identity
 	Core       ports.ChainCore
@@ -226,10 +226,14 @@ func (u *Adopt) recordSightings(ctx context.Context, chain identity.Chain, now t
 // of the account read right after the choice open with the keys of the newest epoch.
 type Choose struct {
 	choose Chooser
-	adopt  *Adopt
+	adopt  adopter
 }
 
-// NewChoose returns the use case over the choice and the adopt the chain loop runs.
+type adopter interface {
+	Execute(ctx context.Context) (bool, error)
+}
+
+// NewChoose returns the use case over the choice and the adopt the chain loop runs. Choose is optional.
 func NewChoose(choose Chooser, adopt *Adopt) *Choose { return &Choose{choose: choose, adopt: adopt} }
 
 // Execute returns the error of the choice or of the adopt.

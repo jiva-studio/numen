@@ -202,15 +202,13 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 		WithAccountData(accountdata.Deps{Identity: p.identity, Challenges: serverSide, Account: c.account, Deletion: signIn, Choice: signIns.Choices})
 	life := assembly.NewLifecycle(finalpass.Deps{Pass: pass, Host: p.vaults, State: s.links, Clock: p.clock, IsUnreachable: cloud.IsUnreachable}, loop, loops.IdleStream{})
 	backend.Downloads = downloads
-	chainDeps := chaincourier.Deps{Identity: p.identity, Core: p.client, Chain: c.account, Health: p.getHealth(), Clock: p.clock, Sightings: s.account,
-		Endorse: endorse.NewEndorse(deps.Keys.NewEndorseDeps(deps.Shares.NewReadShares())), Boundaries: deps.Keys.NewReadBoundaries(), Choose: choose}
-	adopt := chaincourier.NewAdopt(chainDeps)
-	backend.Vaults.SetChooser(chaincourier.NewChoose(choose, adopt))
+	chain, chooseAndAdopt := assembly.NewChain(chaincourier.Deps{Identity: p.identity, Core: p.client, Chain: c.account, Health: p.getHealth(), Clock: p.clock, Sightings: s.account,
+		Endorse: endorse.NewEndorse(deps.Keys.NewEndorseDeps(deps.Shares.NewReadShares())), Boundaries: deps.Keys.NewReadBoundaries(), Choose: choose})
+	backend.Vaults.SetChooser(chooseAndAdopt)
 	backend.Lifecycle.Use(life)
 	loopsOf := map[string]func(context.Context) error{
-		"sign-in": keep.Execute, "restore": watch.Execute,
+		"sign-in": keep.Execute, "restore": watch.Execute, "chain": chain.Execute,
 		"link": p.newLinkCourier(address, choose).Execute, "orphans": assembly.NewOrphanLoop(p.vaults, s.links, s.links, logging.Warn).Execute,
-		"chain":     assembly.NewChainLoop(chainDeps, adopt).Execute,
 		"downloads": func(ctx context.Context) error { <-ctx.Done(); downloads.Close(); return ctx.Err() },
 		"lifecycle": func(ctx context.Context) error { <-ctx.Done(); return errors.Join(ctx.Err(), life.Close()) },
 		"rotate":    rotatevaultkeys.NewLoop(rotatevaultkeys.LoopDeps{Deps: deps.Keys.NewRotateDeps(), Health: p.getHealth()}, p.clock).Execute,
