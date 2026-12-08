@@ -136,7 +136,7 @@ func (r *runtime) newSyncDeps(p parts, serverSide *serveradapter.Server, c cloud
 	catalogSide, shares, revisions := cloud.NewCatalog(c.catalog, c.catalog), cloud.NewShares(c.shares, c.blobs), cloud.NewRevisions(c.revisions)
 	id, health, random, format, catalogFormat := p.identity, p.getHealth(), loops.NewRandom(), cloud.RevisionFormat{}, cloud.CatalogFormat{}
 	sealed, bodies := syncformat.New(), syncformat.NewCatalogBodies()
-	return assembly.Deps{
+	return assembly.Deps{Choose: choose,
 		Catalogs: groups.Catalogs{Log: cataloglog.Deps{Catalog: catalogSide, Format: catalogFormat, Bodies: bodies, Chain: c.account, Crypto: id, Identity: id, Journals: s.account},
 			Host: p.vaults, Links: s.links, Cloud: catalogSide, Challenges: serverSide, Forget: s.links, Health: health, Random: random, Locker: s.links, Vaults: p.vaults},
 		VaultList: groups.VaultList{Host: p.vaults, State: s.links, Statuses: s.progress, Crypto: id, Locker: s.links, Cloud: catalogSide, Identity: id, Chain: c.account},
@@ -149,7 +149,7 @@ func (r *runtime) newSyncDeps(p parts, serverSide *serveradapter.Server, c cloud
 		ReceivedShares: groups.ReceivedShares{Shares: shares, ShareFormat: cloud.ShareFormat{}, RevisionFormat: format,
 			Openers: ports.ShareOpeners{Files: ports.Openers{Blobs: blobseal.Cipher{}, Metas: sealed}, Logs: sealed}, Crypto: id, Box: id,
 			Identity: id, Host: p.vaults, Notes: p.vaults, State: s.links, Statuses: s.progress, Vaults: p.vaults, Clock: p.clock, Locker: s.links,
-			Folders: folders.NewReceivedFolders(r.options.GetReceivedFolder), Choose: choose},
+			Folders: folders.NewReceivedFolders(r.options.GetReceivedFolder)},
 		Subscription: groups.Subscription{Subscriptions: cloud.NewSubscriptionAccess(c.subscription), Shop: c.subscription, Identity: id, Health: health, Choose: choose},
 		Recovery: groups.Recovery{Epochs: c.restore, Mirror: s.account, Catalog: catalogSide, CatalogFormat: catalogFormat,
 			BlobLocations: cloud.NewBlobs(c.blobs), Unrestored: s.links, Chain: c.account, Identity: id, Revisions: revisions, RevisionFormat: format, Metas: sealed, Crypto: id,

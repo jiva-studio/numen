@@ -1,8 +1,6 @@
 package groups
 
 import (
-	"context"
-
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	domainshare "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
@@ -79,8 +77,7 @@ func (sources Shares) NewSharerUses() (*share.GetShare, *share.ShareFolder, port
 	return share.NewGetShare(sharing), share.NewShareFolder(sharing), sources.Read.Links
 }
 
-// ReceivedShares is what the use cases of the shares other accounts give this one work with. Choose is optional: it records
-// the choice of Numen Sync when the person opens the list of the folders shared with this account.
+// ReceivedShares is what the use cases of the shares other accounts give this one work with.
 type ReceivedShares struct {
 	Shares         ports.ShareReader
 	ShareFormat    domainshare.LogFormat
@@ -97,12 +94,6 @@ type ReceivedShares struct {
 	Folders        ports.Folders
 	Clock          ports.Clock
 	Locker         ports.VaultLocker
-	Choose         Chooser
-}
-
-// Chooser records that the person chose Numen Sync on this device.
-type Chooser interface {
-	Execute(ctx context.Context) error
 }
 
 // NewReceiveDeps returns the dependencies of the use cases of receiving.

@@ -108,68 +108,82 @@ type Join struct {
 	links     ports.ShareLinks
 	relay     ports.Relay
 	clock     ports.Clock
-	identity  ports.Identity
-	device    ports.Device
 	receiving ports.InvitationReceiver
-	random    io.Reader
-	isServer  func(address string) bool
-	choose    Chooser
+	prepare   func(ctx context.Context, text, deviceName string) (*join, []byte, error)
+}
+
+// joinStart reads a link and makes the request of this computer for it, with the first message of the handshake.
+type joinStart struct {
+	links    ports.ShareLinks
+	clock    ports.Clock
+	identity ports.Identity
+	device   ports.Device
+	random   io.Reader
+	isServer func(address string) bool
+	choose   Chooser
 }
 
 // NewJoin returns the use case over the dependencies and the hub.
 func NewJoin(deps Deps, hub *Hub) *Join {
-	return &Join{
-		hub: hub, links: deps.Links, relay: deps.Relay, clock: deps.Clock, identity: deps.Identity, device: deps.Device, receiving: deps.Receiving, random: deps.Random, choose: deps.Choose,
+	start := joinStart{
+		links: deps.Links, clock: deps.Clock, identity: deps.Identity, device: deps.Device, random: deps.Random, choose: deps.Choose,
 		isServer: func(address string) bool { return deps.IsSameAddress(address, deps.Server) },
 	}
+	return &Join{hub: hub, links: deps.Links, relay: deps.Relay, clock: deps.Clock, receiving: deps.Receiving, prepare: start.prepare}
 }
 
 // Execute checks the link, sends the first message of the handshake and returns; the rest runs in the courier of the
 // plugin. A link of this account itself is ErrOwnIdentity. A link it accepts chooses Numen Sync before the sharer is asked.
 func (u *Join) Execute(ctx context.Context, text, deviceName string) (JoinRequest, error) {
-	invitation, err := checkLink(u.links, text, u.isServer, u.clock.Now())
+	mine, first, err := u.prepare(ctx, text, deviceName)
 	if err != nil {
 		return JoinRequest{}, err
 	}
-	own, err := u.identity.GetPublicIdentity(ctx)
-	if err != nil {
-		return JoinRequest{}, err
-	}
-	chain, err := identity.ParseChain(own.Chain)
-	if err != nil {
-		return JoinRequest{}, err
-	}
-	if chain.Root().Fingerprint().String() == invitation.Fingerprint {
-		return JoinRequest{}, domainshare.ErrOwnIdentity
-	}
-	scanner, first, err := identity.NewLinkScanner(u.random, invitation.Payload)
-	if err != nil {
-		return JoinRequest{}, domainshare.ErrBadLink
-	}
-	if u.choose != nil {
-		if err := u.choose.Execute(ctx); err != nil {
-			return JoinRequest{}, err
-		}
-	}
-	id := bytes.Clone(invitation.Payload.Channel[:])
-	if _, err := u.relay.SendMessage(ctx, id, relay.Displayer, first); err != nil {
+	if _, err := u.relay.SendMessage(ctx, mine.id, relay.Displayer, first); err != nil {
 		if errors.Is(err, relay.ErrChannelGone) {
 			return JoinRequest{}, domainshare.ErrLinkExpired
 		}
 		return JoinRequest{}, err
 	}
-	mine := &join{
-		id: id, invitation: invitation, scanner: scanner, channel: nil, chain: own.Chain, account: chain.Root().Fingerprint().String(), name: domainshare.CleanDeviceName(u.getDeviceName(deviceName)),
-		phase: PhaseConnecting, code: "", failure: nil, hasFinished: false,
-	}
-	key := hex.EncodeToString(id)
+	key := hex.EncodeToString(mine.id)
 	u.hub.mu.Lock()
 	u.hub.joins[key] = mine
 	u.hub.mu.Unlock()
 	if err := u.hub.add(ctx, func(run context.Context) { u.watch(run, mine) }); err != nil {
 		return JoinRequest{}, err
 	}
-	return JoinRequest{ID: key, Folder: invitation.Folder, OwnerFingerprint: invitation.Fingerprint}, nil
+	return JoinRequest{ID: key, Folder: mine.invitation.Folder, OwnerFingerprint: mine.invitation.Fingerprint}, nil
+}
+
+func (s joinStart) prepare(ctx context.Context, text, deviceName string) (*join, []byte, error) {
+	invitation, err := checkLink(s.links, text, s.isServer, s.clock.Now())
+	if err != nil {
+		return nil, nil, err
+	}
+	own, err := s.identity.GetPublicIdentity(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	chain, err := identity.ParseChain(own.Chain)
+	if err != nil {
+		return nil, nil, err
+	}
+	if chain.Root().Fingerprint().String() == invitation.Fingerprint {
+		return nil, nil, domainshare.ErrOwnIdentity
+	}
+	scanner, first, err := identity.NewLinkScanner(s.random, invitation.Payload)
+	if err != nil {
+		return nil, nil, domainshare.ErrBadLink
+	}
+	if s.choose != nil {
+		if err := s.choose.Execute(ctx); err != nil {
+			return nil, nil, err
+		}
+	}
+	return &join{
+		id: bytes.Clone(invitation.Payload.Channel[:]), invitation: invitation, scanner: scanner, channel: nil, chain: own.Chain, account: chain.Root().Fingerprint().String(),
+		name: domainshare.CleanDeviceName(s.getDeviceName(deviceName)), phase: PhaseConnecting, code: "", failure: nil, hasFinished: false,
+	}, first, nil
 }
 
 // Status is how a request stands.
@@ -317,9 +331,9 @@ func (u *Join) accept(ctx context.Context, mine *join, invitation string) {
 	finishJoin(u.hub, mine, PhaseReceived, nil)
 }
 
-func (u *Join) getDeviceName(given string) string {
+func (s joinStart) getDeviceName(given string) string {
 	if given != "" {
 		return given
 	}
-	return u.device.GetName()
+	return s.device.GetName()
 }
