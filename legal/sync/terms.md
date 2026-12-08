@@ -113,7 +113,7 @@ updated: 8 December 2026
 
 **9.5** If use breaches clause 9.3, we may slow down the Identity or make it read-only for a time.
 
-**9.6** During a restriction under clause 9.5 you can still read, export and delete your own Cloud Data and delete the Identity.
+**9.6** During a restriction under clause 9.5 you can still read, export and delete your own Cloud Data.
 
 **9.7** A restriction ends at the time we state when we set it, or when we lift it.
 
