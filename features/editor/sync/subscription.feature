@@ -38,5 +38,6 @@ Feature: Numen Sync subscription
     @stand
     Scenario: The page tells when the server is away
       Given the sync server stops
-      When the person opens the page "Identity and licenses"
+      And the person opens the page "Identity and licenses"
+      When the person opens the plans
       Then the person is told "The sync server is not available."

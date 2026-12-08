@@ -14,6 +14,7 @@ Feature: Delete cloud data
     And the person has an identity
     And the application "editor" starts
     And the person opens the page "Identity and licenses"
+    And the person opens the plans
 
   Rule: Deleting the cloud data asks first
 
