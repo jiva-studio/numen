@@ -82,16 +82,29 @@ func NewSignIn(deps Deps) *SignIn {
 }
 
 // Execute signs in, or joins the sign-in that runs, and returns its session. Before the person chose Numen Sync on this
-// device it returns session.ErrSyncNotChosen and asks the server nothing.
+// device it returns session.ErrSyncNotChosen and asks the server nothing. A joined sign-in that read the choice before the
+// person made it is followed by one more.
 func (s *SignIn) Execute(ctx context.Context) (domain.Session, error) {
+	current, err := s.join(ctx)
+	if !isChosenSince(ctx, s, err) {
+		return current, err
+	}
+	return s.join(ctx)
+}
+
+func (s *SignIn) join(ctx context.Context) (domain.Session, error) {
 	s.mu.Lock()
 	current := s.getSignIn(ctx)
 	s.mu.Unlock()
 	return waitSignIn(ctx, current)
 }
 
-// Refresh signs in again after a call that sent the failed token was refused. It returns at once when the session
-// changed since.
+func isChosenSince(ctx context.Context, s *SignIn, err error) bool {
+	return errors.Is(err, domain.ErrSyncNotChosen) && s.checkChoice(ctx) == nil
+}
+
+// Refresh signs in again after a call that sent the failed token was refused, as Execute does. It returns at once when the
+// session changed since.
 func (s *SignIn) Refresh(ctx context.Context, failed string) error {
 	s.mu.Lock()
 	if s.token != "" && s.token != failed {
@@ -101,6 +114,9 @@ func (s *SignIn) Refresh(ctx context.Context, failed string) error {
 	current := s.getSignIn(ctx)
 	s.mu.Unlock()
 	_, err := waitSignIn(ctx, current)
+	if isChosenSince(ctx, s, err) {
+		_, err = s.join(ctx)
+	}
 	return err
 }
 
