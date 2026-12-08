@@ -17,6 +17,7 @@ Feature: Read a shared folder
     And the person syncs the vault "Test"
     And the person writes the note "Home/Food/Shopping list" with the text "milk" in the vault "Test"
     And the reader sets up an identity
+    And the reader opens the sync settings
     And the second reader sets up an identity
     And the person shares the folder "Home/Food" of the vault "Test" with the reader
 

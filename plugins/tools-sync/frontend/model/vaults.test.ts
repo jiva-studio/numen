@@ -329,6 +329,38 @@ describe('useVaults', () => {
     expect(model.state.canGetFromCloud.value).toBe(false)
   })
 
+  it('lists the cloud vaults before Numen Sync is chosen when isAskedFor is set', async () => {
+    const client = createClient()
+    client.getStatus.mockResolvedValue({
+      hasIdentity: true,
+      isSyncChosen: false,
+      isReachable: false,
+      items: [],
+    })
+    const model = useVaults({ client, now: () => NOW, isAskedFor: true })
+
+    await model.actions.load()
+
+    expect(client.listRemoteVaults).toHaveBeenCalledOnce()
+    expect(model.state.cloudVaults.value.map((vault) => vault.name)).toStrictEqual(['Work'])
+  })
+
+  it('lists no cloud vaults before Numen Sync is chosen when isAskedFor is not set', async () => {
+    const client = createClient()
+    client.getStatus.mockResolvedValue({
+      hasIdentity: true,
+      isSyncChosen: false,
+      isReachable: false,
+      items: [],
+    })
+    const model = createModel(client)
+
+    await model.actions.load()
+
+    expect(client.listRemoteVaults).not.toHaveBeenCalled()
+    expect(model.state.cloudVaults.value).toStrictEqual([])
+  })
+
   it('still lists the vaults when the vaults of the identity cannot be read', async () => {
     const client = createClient([createVault({ state: 'connected' })])
     client.listRemoteVaults.mockRejectedValue(new ReportedError('down'))

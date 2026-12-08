@@ -25,6 +25,7 @@ const PLUGIN_NAME = 'Numen Sync'
 const SYNC_TAB = 'Sync'
 const ACCEPT = 'Accept a shared folder...'
 const LINK = 'Invitation link'
+const SHARED_FOLDERS = 'Shared folders'
 /** The code the dialog shows while it waits for the owner: six digits in two groups. */
 const CODE = /^\d{3} \d{3}$/
 /** The own vault of a reader: the application needs one to start. */
@@ -105,6 +106,14 @@ export class SharedReaderDriver {
 
   private async showShares(reader: Reader): Promise<Locator> {
     return reader.settings.showPluginSection(PLUGIN_NAME, SYNC_TAB)
+  }
+
+  /** Opens the settings "Sync" of the reader, with its card "Shared folders", and waits until the server knows the reader. */
+  async openSyncSettings(name: ReaderName): Promise<void> {
+    const reader = this.require(name)
+    const panel = await this.showShares(reader)
+    await expect(panel.getByText(SHARED_FOLDERS, { exact: true }).first()).toBeVisible()
+    await this.parts.sync.expectAccountOfWords(reader.identity.getWords())
   }
 
   private async openAccept(reader: Reader): Promise<Locator> {

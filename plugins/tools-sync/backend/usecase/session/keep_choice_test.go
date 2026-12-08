@@ -60,7 +60,7 @@ func TestKeep_RaisesNothingAndWaitsWithoutBackoffWhileNumenSyncIsNotChosen(t *te
 	}
 }
 
-func TestKeep_ClearsTheSignInItemOfAFailureWhenTheChoiceIsGone(t *testing.T) {
+func TestKeep_ClearsTheRaisedItemAfterTheChoiceIsRemoved(t *testing.T) {
 	choice := &fakeChoice{isChosen: true}
 	h := newKeepHarnessWithChoice(choice)
 	h.server.challengeFn = func(context.Context, []byte) (domain.Challenge, error) {

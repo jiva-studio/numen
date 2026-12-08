@@ -13,7 +13,6 @@ import (
 
 var errNoSignIn = errors.New("this device may not sign in")
 
-// newRefusingSignIn returns a config over a server that counts its requests, with no session and a sign-in that fails.
 func newRefusingSignIn(t *testing.T) (cloud.Config, *atomic.Int64, *atomic.Int64) {
 	t.Helper()
 	var requests, signIns atomic.Int64

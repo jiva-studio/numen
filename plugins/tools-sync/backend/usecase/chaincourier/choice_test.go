@@ -51,7 +51,7 @@ func TestPublish_ChoosesNumenSyncBeforeItSendsARevoke(t *testing.T) {
 	}
 }
 
-func TestPublish_ChoosesNothingForAChainThatOnlyAddsADevice(t *testing.T) {
+func TestPublish_ChoosesNumenSyncBeforeItSendsAChainThatAddsADevice(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, time.December, 8, 12, 0, 0, 0, time.UTC)
 	fx := newTestChainFixture(t, at, "A", "B")
@@ -68,7 +68,28 @@ func TestPublish_ChoosesNothingForAChainThatOnlyAddsADevice(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	if choice.calls != 1 {
+		t.Fatalf("Numen Sync was chosen %d times, want once for a chain that adds a device approved on this device", choice.calls)
+	}
+	if choice.serverCalls != 0 {
+		t.Errorf("Numen Sync was chosen after %d calls of the server, want before the first", choice.serverCalls)
+	}
+	if chain.appendCalls != 1 {
+		t.Errorf("the chain was sent %d times, want once", chain.appendCalls)
+	}
+}
+
+func TestPublish_ChoosesNothingWithoutAPendingChain(t *testing.T) {
+	t.Parallel()
+	chain := &fakeChain{}
+	choice := &fakeChooser{chain: chain}
+	uc := NewPublish(Deps{Identity: &fakeIdentity{}, Core: &fakeChainCore{}, Chain: chain, Endorse: &fakeEndorser{}, Boundaries: fakeBoundaries{}, Choose: choice})
+
+	if _, err := uc.Execute(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
 	if choice.calls != 0 {
-		t.Errorf("Numen Sync was chosen %d times, want never for a device added by a QR link", choice.calls)
+		t.Errorf("Numen Sync was chosen %d times, want never while the core has no chain to publish", choice.calls)
 	}
 }

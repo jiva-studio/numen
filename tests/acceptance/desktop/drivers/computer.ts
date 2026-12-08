@@ -186,24 +186,21 @@ export class ComputerDriver {
     await this.requireSecond().devices.expectAskedToJoin(this.owner.identity.getAccountFingerprint(), false)
   }
 
-  /** The second computer holds the identity of the person: it joins where it asks to. It has no session of its own until it chooses Numen Sync. */
+  /**
+   * The second computer holds the identity of the person: it joins where it asks to, and the server holds the chain
+   * with its device, which the approving computer publishes. The second computer has no session until it chooses Numen Sync.
+   */
   async expectSecondHasAccount(): Promise<void> {
     const second = this.requireSecond()
     await second.devices.expectAccount(this.owner.identity.getAccountFingerprint())
     this.secondFingerprint = await second.devices.readThisFingerprint()
+    await this.owner.sync.expectSessionOfDevice(this.secondFingerprint)
   }
 
-  /**
-   * The computer opens "Choose a plan" on its page "Identity and licenses", which chooses Numen Sync on it. A linked second
-   * computer then signs in, and the step waits for its session, so a revoke that follows ends a session that exists.
-   */
+  /** The computer opens "Choose a plan" on its page "Identity and licenses", which chooses Numen Sync on it. */
   async openPlans(computer: ComputerName): Promise<void> {
-    if (computer === 'first') {
-      await this.owner.subscription.openPlanChoice()
-      return
-    }
-    await this.requireSecond().subscription.openPlanChoice()
-    if (this.secondFingerprint !== undefined) await this.owner.sync.expectSessionOfDevice(this.secondFingerprint)
+    if (computer === 'first') await this.owner.subscription.openPlanChoice()
+    else await this.requireSecond().subscription.openPlanChoice()
   }
 
   async expectSecondHasNoIdentity(): Promise<void> {

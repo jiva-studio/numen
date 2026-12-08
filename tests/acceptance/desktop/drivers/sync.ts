@@ -181,6 +181,13 @@ export class SyncDriver {
     await expect.poll(() => this.readDevices(), { timeout: DEVICE_LIST_TIMEOUT_MS }).toContain(fingerprint)
   }
 
+  /** Waits until the server holds the chain of the account of the words, which it keeps from the first sign-in of the account. */
+  async expectAccountOfWords(words: readonly string[]): Promise<void> {
+    await expect
+      .poll(() => readDevices(this.requireStack(), words), { timeout: DEVICE_LIST_TIMEOUT_MS })
+      .not.toHaveLength(0)
+  }
+
   async expectNoSessionOfDevice(fingerprint: string): Promise<void> {
     await expect.poll(() => this.readDevices(), { timeout: DEVICE_LIST_TIMEOUT_MS }).not.toContain(fingerprint)
   }

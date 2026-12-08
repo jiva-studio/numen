@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -17,6 +18,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health/healthtest"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/hostcall"
+	"github.com/jiva-studio/numen/libs/shared/identity"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
@@ -71,7 +73,6 @@ func (s *countingServer) countPath(path string) int {
 	return count
 }
 
-// newEmptyHost serves the host of an installation with no vault: every unary call gets an empty answer.
 func newEmptyHost(t *testing.T) hostcall.Endpoint {
 	t.Helper()
 	served := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -115,8 +116,6 @@ func newComputer(t *testing.T) *computer {
 	}
 }
 
-// start runs the plugin of the computer against the server, as the host does when it configures the plugin, and stops
-// it when the test ends.
 func (d *computer) start(t *testing.T, server *countingServer) (*runtime, *Backend) {
 	t.Helper()
 	r := newRuntime(d.parts)
@@ -239,6 +238,9 @@ func TestRuntime_SignsInAfterEachActionThatChoosesNumenSync(t *testing.T) {
 		"Get a vault from the cloud lists the synced vaults": func(ctx context.Context, backend *Backend) error {
 			return getError(backend.Vaults.ListRemoteVaults(ctx, api.ListRemoteVaultsRequest{}))
 		},
+		"the person opens the shared folders": func(ctx context.Context, backend *Backend) error {
+			return getError(backend.ReceivedShares.ListReceived(ctx, api.ListReceivedRequest{}))
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			server := newCountingServer(t)
@@ -302,10 +304,36 @@ func TestRuntime_KeepsTheChoiceForTheServerAddressItWasMadeAt(t *testing.T) {
 	expectNoRequest(t, other, "at another server address")
 }
 
-// getError drops the answer of a method whose answer the test does not read.
+func TestRuntime_SignsInAfterThePersonApprovesANewDevice(t *testing.T) {
+	server := newCountingServer(t)
+	d := newComputer(t)
+	d.start(t, server)
+	time.Sleep(quietPeriod)
+	expectNoRequest(t, server, "before the approval")
+	phone, err := identity.NewDeviceKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := d.identity.AddDeviceAt(phone.Public(), "Phone", clock.System{}.Now()); err != nil {
+		t.Fatal(err)
+	}
+
+	expectSignIn(t, server, 0, "after the approval of a new device")
+}
+
+func TestRuntime_ListsTheCloudVaultsForTheVaultListWithoutSigningIn(t *testing.T) {
+	server := newCountingServer(t)
+	r, _ := newComputer(t).start(t, server)
+
+	logError(t, getError(newVaultProvider(r).ListRemoteVaults(t.Context())))
+	time.Sleep(quietPeriod)
+
+	expectNoRequest(t, server, "after the vault list read the cloud vaults")
+}
+
 func getError[T any](_ T, err error) error { return err }
 
-// logError logs the error of a call whose outcome the test does not check.
 func logError(t *testing.T, err error) {
 	t.Helper()
 	if err != nil {
