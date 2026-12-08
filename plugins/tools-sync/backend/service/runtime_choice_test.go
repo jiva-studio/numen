@@ -93,8 +93,12 @@ type computer struct {
 
 func newComputer(t *testing.T) *computer {
 	t.Helper()
+	return newComputerOf(t, accounttest.NewFake(t, syncprotocol.SignInPluginID), newEmptyHost(t))
+}
+
+func newComputerOf(t *testing.T, fake *accounttest.Fake, hostEndpoint hostcall.Endpoint) *computer {
+	t.Helper()
 	t.Setenv(cache.EnvDataDir, t.TempDir())
-	fake := accounttest.NewFake(t, syncprotocol.SignInPluginID)
 	healthHost := healthtest.NewHost(t)
 	accountEndpoint, err := hostcall.ReadVars(fake.BuildVars("token"))
 	if err != nil {
@@ -104,7 +108,6 @@ func newComputer(t *testing.T) *computer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	hostEndpoint := newEmptyHost(t)
 	client := account.NewClient(accountEndpoint)
 	vaults := hostvault.New(host.NewHost(hostEndpoint), host.NewStoreClient(hostEndpoint), vaultnames.New())
 	return &computer{
@@ -118,12 +121,17 @@ func newComputer(t *testing.T) *computer {
 
 func (d *computer) start(t *testing.T, server *countingServer) (*runtime, *Backend) {
 	t.Helper()
+	return d.startWith(t, map[string]string{settingswire.SettingServer: server.URL})
+}
+
+func (d *computer) startWith(t *testing.T, settings map[string]string) (*runtime, *Backend) {
+	t.Helper()
 	r := newRuntime(d.parts)
 	t.Cleanup(r.stop)
-	r.configure(map[string]string{settingswire.SettingServer: server.URL})
+	r.configure(settings)
 	backend, err := r.getBackend()
 	if err != nil {
-		t.Fatalf("the runtime did not start over %s: %v", server.URL, err)
+		t.Fatalf("the runtime did not start over %s: %v", settings[settingswire.SettingServer], err)
 	}
 	return r, backend
 }

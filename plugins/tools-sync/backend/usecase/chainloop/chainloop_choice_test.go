@@ -28,3 +28,23 @@ func TestLoop_RaisesNoItemAndKeepsTheIntervalWhileNumenSyncIsNotChosen(t *testin
 		t.Errorf("waits = %v, want %v: a round without the choice is not a failure", clock.waits, want)
 	}
 }
+
+func TestLoop_AdoptsAtTheRoundAfterARoundWithoutTheChoice(t *testing.T) {
+	t.Parallel()
+	chosenAfterFirst := func(call int) error {
+		if call == 1 {
+			return fmt.Errorf("adopt: %w", session.ErrSyncNotChosen)
+		}
+		return nil
+	}
+	publish, adopt := &fakeCourier{}, &fakeCourier{failOn: chosenAfterFirst}
+	clock := &fakeClock{stopAt: 4}
+
+	if err := NewLoop(Deps{Publish: publish, Adopt: adopt, Clock: clock, Health: &fakeHealth{}}).Execute(t.Context()); !errors.Is(err, errFakeWaitStop) {
+		t.Fatalf("err = %v, want %v", err, errFakeWaitStop)
+	}
+
+	if adopt.calls != 2 {
+		t.Errorf("adopt ran %d times in 4 rounds, want 2: at round 0 without the choice, at round 1 once chosen, then not before round 30", adopt.calls)
+	}
+}
