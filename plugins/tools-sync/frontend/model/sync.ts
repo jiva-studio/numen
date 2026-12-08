@@ -1,6 +1,6 @@
 import { ref, shallowRef, type Ref } from 'vue'
 import { getCurrentDate } from '@numen/ui'
-import type { VaultsClient } from '../api/vaults'
+import type { Vault, VaultsClient } from '../api/vaults'
 import { getRow, getSyncPercent, type VaultRow } from './vaultRow'
 import { createPoller, GLOBAL_TIMER, type Timer } from './polling'
 
@@ -14,6 +14,17 @@ export interface SyncState {
   readonly rows: Readonly<Ref<readonly VaultRow[]>>
   start(): void
   stop(): void
+}
+
+function getPhase(
+  isReachable: boolean,
+  connected: readonly Vault[],
+  isSyncing: boolean,
+): SyncPhase {
+  if (!isReachable) return 'waiting'
+  if (connected.some((vault) => vault.pausedDeletions)) return 'paused'
+  if (connected.some((vault) => vault.conflictCount > 0)) return 'conflict'
+  return isSyncing ? 'syncing' : 'synced'
 }
 
 export function createSyncState(
@@ -31,23 +42,23 @@ export function createSyncState(
     rows.value = []
   }
 
+  const hide = (): boolean => {
+    phase.value = 'hidden'
+    clear()
+    return true
+  }
+
   const update = async (): Promise<boolean> => {
     try {
       const status = await client.getStatus()
-      if (!status.hasIdentity) {
-        phase.value = 'hidden'
-        clear()
-        return true
-      }
+      if (!status.hasIdentity) return hide()
       const { vaults } = await client.listVaults()
       const connected = vaults.filter((vault) => vault.state === 'connected')
+      if (!status.isSyncChosen && connected.length === 0) return hide()
       rows.value = connected.map((vault) => getRow(vault, getCurrentDate(), status.isReachable, []))
       const isSyncing = status.isReachable && connected.some((vault) => vault.syncing)
       percent.value = isSyncing ? getSyncPercent(connected) : null
-      if (!status.isReachable) phase.value = 'waiting'
-      else if (connected.some((vault) => vault.pausedDeletions)) phase.value = 'paused'
-      else if (connected.some((vault) => vault.conflictCount > 0)) phase.value = 'conflict'
-      else phase.value = isSyncing ? 'syncing' : 'synced'
+      phase.value = getPhase(status.isReachable, connected, isSyncing)
       return true
     } catch {
       phase.value = 'hidden'

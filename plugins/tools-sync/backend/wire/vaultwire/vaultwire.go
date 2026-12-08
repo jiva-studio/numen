@@ -38,11 +38,18 @@ type VaultList struct {
 	resolve *deletions.ResolveDeletions
 }
 
-// Connections answers the methods about connecting a vault to a synced vault.
+// Connections answers the methods about connecting a vault to a synced vault. Each of them chooses Numen Sync on this device
+// first, once SetChooser gave them the choice.
 type Connections struct {
 	list    *catalog.ListRemoteVaults
 	connect *catalog.ConnectVault
 	preview *preview.PreviewConnect
+	choose  Chooser
+}
+
+// Chooser records that the person chose Numen Sync on this device.
+type Chooser interface {
+	Execute(ctx context.Context) error
 }
 
 // Removals answers the methods that end the sync of a vault or delete a synced vault.
@@ -64,12 +71,22 @@ func NewVaultList(list *listvaults.ListVaults, status *vaultstatus.GetStatus) *V
 
 // NewConnections returns the methods about connecting a vault over the use cases they run.
 func NewConnections(list *catalog.ListRemoteVaults, connect *catalog.ConnectVault, previewing *preview.PreviewConnect) *Connections {
-	return &Connections{list: list, connect: connect, preview: previewing}
+	return &Connections{list: list, connect: connect, preview: previewing, choose: nil}
 }
 
 // NewRemovals returns the methods that end the sync of a vault or delete a synced vault over the use cases they run.
 func NewRemovals(stop *unlink.StopSync, remove *catalog.DeleteCloudVault) *Removals {
 	return &Removals{stop: stop, delete: remove}
+}
+
+// SetChooser gives the methods that connect a vault the choice of Numen Sync.
+func (v *Connections) SetChooser(choose Chooser) { v.choose = choose }
+
+func (v *Connections) chooseSync(ctx context.Context) error {
+	if v.choose == nil {
+		return nil
+	}
+	return v.choose.Execute(ctx)
 }
 
 // SetList gives the methods the use case that lists the vaults.
@@ -128,6 +145,9 @@ func (v *Removals) DeleteCloudVault(ctx context.Context, request api.DeleteCloud
 
 // ListRemoteVaults lists the synced vaults of the account.
 func (v *Connections) ListRemoteVaults(ctx context.Context, _ api.ListRemoteVaultsRequest) (api.ListRemoteVaultsResponse, error) {
+	if err := v.chooseSync(ctx); err != nil {
+		return api.ListRemoteVaultsResponse{Vaults: nil}, err
+	}
 	remote, err := v.list.Execute(ctx)
 	if err != nil {
 		return api.ListRemoteVaultsResponse{Vaults: nil}, err
@@ -151,6 +171,9 @@ func (v *Connections) ConnectVault(ctx context.Context, request api.ConnectVault
 	if !vaultlink.IsRemoteID(request.RemoteID) {
 		return api.ConnectVaultResponse{}, catalog.ErrUnknownRemoteVault
 	}
+	if err := v.chooseSync(ctx); err != nil {
+		return api.ConnectVaultResponse{}, err
+	}
 	return api.ConnectVaultResponse{}, v.connect.Execute(ctx, input)
 }
 
@@ -159,17 +182,21 @@ func (v *Connections) GetConnectPreview(ctx context.Context, request api.Preview
 	if !vaultlink.IsRemoteID(request.RemoteID) {
 		return api.PreviewConnectResponse{}, catalog.ErrUnknownRemoteVault
 	}
+	if err := v.chooseSync(ctx); err != nil {
+		return api.PreviewConnectResponse{}, err
+	}
 	found, err := v.preview.Execute(ctx, preview.Input{VaultID: domain.VaultID(request.VaultID), RemoteID: request.RemoteID})
 	return api.PreviewConnectResponse{DifferCount: len(found.Differ)}, err
 }
 
-// GetStatus returns whether this device has an identity, whether the server answers and what warns.
+// GetStatus returns whether this device has an identity, whether the person chose Numen Sync on it, whether the server
+// answers and what warns.
 func (v *VaultList) GetStatus(ctx context.Context, _ api.GetStatusRequest) (api.GetStatusResponse, error) {
 	status, err := v.status.Execute(ctx)
 	if err != nil {
-		return api.GetStatusResponse{HasIdentity: true, IsReachable: false, Items: nil}, err
+		return api.GetStatusResponse{HasIdentity: true, IsSyncChosen: false, IsReachable: false, Items: nil}, err
 	}
-	response := api.GetStatusResponse{HasIdentity: status.HasIdentity, IsReachable: status.IsReachable, Items: nil}
+	response := api.GetStatusResponse{HasIdentity: status.HasIdentity, IsSyncChosen: status.IsChosen, IsReachable: status.IsReachable, Items: nil}
 	if !status.HasIdentity {
 		response.Items = append(response.Items, api.StatusItem{Key: keyNoIdentity, Text: "No identity on this device"})
 	}

@@ -45,8 +45,8 @@ func NewPayments(identity ports.Identity, checkout *usecase.CreateCheckout, port
 	return &Payments{identity: identity, checkout: checkout, portal: portal}
 }
 
-// GetSubscription returns the subscription of the account. A device with no identity gets an empty answer and
-// the server is not asked.
+// GetSubscription returns the subscription of the account. A device with no identity, or on which the person did not
+// choose Numen Sync, gets an empty answer and the server is not asked.
 func (s *Subscription) GetSubscription(ctx context.Context, _ api.GetSubscriptionRequest) (api.GetSubscriptionResponse, error) {
 	none := getNoSubscriptionResponse()
 	_, err := s.identity.GetPublicIdentity(ctx)
@@ -57,6 +57,10 @@ func (s *Subscription) GetSubscription(ctx context.Context, _ api.GetSubscriptio
 		return none, err
 	}
 	state, err := s.read.Execute(ctx)
+	if errors.Is(err, sessiondomain.ErrSyncNotChosen) {
+		none.HasIdentity = true
+		return none, nil
+	}
 	if err != nil {
 		return none, err
 	}
@@ -64,12 +68,15 @@ func (s *Subscription) GetSubscription(ctx context.Context, _ api.GetSubscriptio
 }
 
 func getNoSubscriptionResponse() api.GetSubscriptionResponse {
-	return api.GetSubscriptionResponse{HasIdentity: false, Phase: "", PeriodEndAt: "", WritesEndAt: "", DeleteAt: "", Plan: "", QuotaBytes: 0, UsedBytes: 0, IsTrial: false, Role: "", Actions: nil}
+	return api.GetSubscriptionResponse{
+		HasIdentity: false, IsSyncChosen: false, Phase: "", PeriodEndAt: "", WritesEndAt: "", DeleteAt: "", Plan: "",
+		QuotaBytes: 0, UsedBytes: 0, IsTrial: false, Role: "", Actions: nil,
+	}
 }
 
 func getSubscriptionResponse(state subscription.State) api.GetSubscriptionResponse {
 	return api.GetSubscriptionResponse{
-		HasIdentity: true, Phase: getPhase(state.Phase), PeriodEndAt: formatTime(state.PeriodEnd),
+		HasIdentity: true, IsSyncChosen: true, Phase: getPhase(state.Phase), PeriodEndAt: formatTime(state.PeriodEnd),
 		WritesEndAt: formatTime(state.WritesEnd), DeleteAt: formatTime(state.DeleteAt),
 		Plan: state.PlanID, QuotaBytes: state.QuotaBytes, UsedBytes: state.UsedBytes, IsTrial: state.IsTrial,
 		Role: getRole(state.Role), Actions: getActions(state.Actions),

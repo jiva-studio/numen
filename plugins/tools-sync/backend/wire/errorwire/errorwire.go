@@ -148,6 +148,7 @@ func getEntries() []entry {
 		{fetchfile.ErrNotAbsent, server.CodeFailedPrecondition, "This file is on this computer already."},
 		{fetchfile.ErrNoRecord, server.CodeFailedPrecondition, "This file is not on the sync server for this vault."},
 		{sessiondomain.ErrNoIdentity, server.CodeFailedPrecondition, "Sync is not set up on this computer. Create an identity or restore one in the settings."},
+		{sessiondomain.ErrSyncNotChosen, server.CodeFailedPrecondition, "Numen Sync is not chosen on this computer. Choose a plan in Identity and licenses."},
 		{subscription.ErrBillingUnavailable, server.CodeFailedPrecondition, "This sync server does not sell subscriptions."},
 		{subscription.ErrNoActiveSubscription, server.CodeFailedPrecondition, textNoPlan},
 		{transfer.ErrWriteNotAllowed, server.CodeFailedPrecondition, textNoPlan},

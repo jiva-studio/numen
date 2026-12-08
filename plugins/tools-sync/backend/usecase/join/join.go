@@ -26,10 +26,16 @@ type Server interface {
 	GetAccountChainByRoot(ctx context.Context, challengeID, rootSignKey, signature []byte) ([]byte, bool, error)
 }
 
-// Deps are what Join needs.
+// Chooser records that the person chose Numen Sync on this device.
+type Chooser interface {
+	Execute(ctx context.Context) error
+}
+
+// Deps are what Join needs. Choose is optional.
 type Deps struct {
 	Identity Identity
 	Server   Server
+	Choose   Chooser
 }
 
 // Join completes a pending restore.
@@ -39,7 +45,8 @@ type Join struct{ deps Deps }
 func NewJoin(deps Deps) *Join { return &Join{deps: deps} }
 
 // Execute completes the pending restore with the chain of the account, or with none when the server has no such
-// account, and reports whether there was one to complete.
+// account, and reports whether there was one to complete. A restore of an account the server holds chooses Numen Sync on
+// this device.
 func (u *Join) Execute(ctx context.Context) (bool, error) {
 	pending, err := u.deps.Identity.GetPendingRestore(ctx)
 	if err != nil || !pending.IsPending {
@@ -62,6 +69,9 @@ func (u *Join) Execute(ctx context.Context) (bool, error) {
 	}
 	if err := u.deps.Identity.CompleteRestore(ctx, chain); err != nil {
 		return false, ignoreNoRestore(err)
+	}
+	if found && u.deps.Choose != nil {
+		return true, u.deps.Choose.Execute(ctx)
 	}
 	return true, nil
 }

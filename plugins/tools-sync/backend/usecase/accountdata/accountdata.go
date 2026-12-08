@@ -8,12 +8,14 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
-// Deps are what the use cases need. Deletion is kept by the sign-in.
+// Deps are what the use cases need. Deletion is kept by the sign-in. Choice is optional: the deletion clears the choice of
+// Numen Sync in it.
 type Deps struct {
 	Identity   ports.Identity
 	Challenges ports.DeleteChallenges
 	Account    ports.AccountData
 	Deletion   ports.Deletion
+	Choice     ports.SyncChoice
 }
 
 // State is whether this device deleted the cloud data of the account.
@@ -45,7 +47,8 @@ type DeleteCloudData struct{ deps Deps }
 func NewDeleteCloudData(deps Deps) *DeleteCloudData { return &DeleteCloudData{deps: deps} }
 
 // Execute signs the delete challenge of the server with the key of this device, sends it, and records that the cloud
-// data is deleted. A device with no identity gets session.ErrNoIdentity and the server is not asked.
+// data is deleted, so this device does not call the server again until the person chooses Numen Sync again. A device
+// with no identity gets session.ErrNoIdentity and the server is not asked.
 func (u *DeleteCloudData) Execute(ctx context.Context) error {
 	public, err := u.deps.Identity.GetPublicIdentity(ctx)
 	if err != nil {
@@ -63,7 +66,10 @@ func (u *DeleteCloudData) Execute(ctx context.Context) error {
 		return err
 	}
 	u.deps.Deletion.SetDeleted()
-	return nil
+	if u.deps.Choice == nil {
+		return nil
+	}
+	return u.deps.Choice.Clear(ctx, public.AccountFingerprint)
 }
 
 // ExportAccount reads what the server holds of the account.

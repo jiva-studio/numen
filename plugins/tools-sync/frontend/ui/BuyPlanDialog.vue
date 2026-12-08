@@ -3,7 +3,7 @@
  * The plans to subscribe to as three tiles, with a Monthly | Yearly switch over them that carries the saving of a
  * year on its Yearly half. A tile shows the size, what fits in it and the price, and a press picks it; the 100 GB
  * tile is marked as recommended and picked at the start. Under the tiles, what every plan includes. Subscribe emits
- * the picked plan.
+ * the picked plan. In place of the tiles it says why there are no plans, or that they load.
  */
 import { computed, ref } from 'vue'
 import { Check } from '@lucide/vue'
@@ -18,7 +18,11 @@ import {
 } from '../lib/subscriptionView'
 import { WORDS as words } from '../words'
 
-const props = defineProps<{ offers: readonly PlanOffer[]; saving: string }>()
+const props = defineProps<{
+  offers: readonly PlanOffer[]
+  saving: string
+  problem?: string | undefined
+}>()
 
 const emit = defineEmits<{
   (event: 'choose', offer: PlanOffer): void
@@ -28,6 +32,7 @@ const emit = defineEmits<{
 const RECOMMENDED = '100 GB'
 
 const period = ref<BillingPeriod>('month')
+const hasProblem = computed(() => (props.problem ?? '') !== '')
 const hasSwitch = computed(() => hasBothPeriods(props.offers))
 const shown = computed(() => getShownOffers(props.offers, period.value))
 const pickedSize = ref(RECOMMENDED)
@@ -66,6 +71,8 @@ function onBuy(): void {
         <span v-if="saving !== ''" class="plan-period__save">{{ saving }}</span>
       </button>
     </div>
+    <p v-if="offers.length === 0 && hasProblem" role="alert" class="plan-note">{{ problem }}</p>
+    <p v-else-if="offers.length === 0" role="status" class="plan-note">{{ words.plansLoading }}</p>
     <div class="plan-tiles" role="radiogroup" :aria-label="words.storageRow">
       <button
         v-for="offer in shown"
@@ -160,6 +167,12 @@ function onBuy(): void {
   color: var(--numen-positive);
   font-size: var(--numen-text-1);
   font-weight: 600;
+}
+
+.plan-note {
+  margin: 0;
+  padding-block: var(--numen-inset);
+  color: var(--numen-hushed);
 }
 
 .plan-tiles {

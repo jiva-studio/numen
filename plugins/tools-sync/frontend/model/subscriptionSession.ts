@@ -95,6 +95,11 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
     problem: subscriptionChanges.problem,
     plansProblem: reader.plansProblem,
     key,
-    actions: { load, readIfReachable: reader.readIfReachable, ...subscriptionChanges.actions },
+    actions: {
+      load,
+      readIfReachable: reader.readIfReachable,
+      openPlans: reader.openPlans,
+      ...subscriptionChanges.actions,
+    },
   }
 }

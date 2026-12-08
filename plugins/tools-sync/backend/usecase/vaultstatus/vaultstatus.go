@@ -18,9 +18,11 @@ type Deps struct {
 	Statuses ports.Statuses
 }
 
-// Status is the state of the sync of this device. ConflictCount is zero when HasIdentity is false.
+// Status is the state of the sync of this device. ConflictCount is zero when HasIdentity is false. IsChosen is whether the
+// person chose Numen Sync on this device; the server is not asked while it is false.
 type Status struct {
 	HasIdentity   bool
+	IsChosen      bool
 	IsReachable   bool
 	ConflictCount int
 }
@@ -32,22 +34,24 @@ type GetStatus struct{ deps Deps }
 func NewGetStatus(deps Deps) *GetStatus { return &GetStatus{deps: deps} }
 
 // Execute returns the status. A device with no identity has neither a reachable server nor conflicts to count. The
-// server is reachable unless asking it for the account chain fails with session.ErrUnreachable.
+// server is reachable unless asking it for the account chain fails with session.ErrUnreachable. A device that did not
+// choose Numen Sync signs in to nothing, so the chain is not asked for.
 func (u *GetStatus) Execute(ctx context.Context) (Status, error) {
 	_, err := u.deps.Identity.GetPublicIdentity(ctx)
 	if errors.Is(err, session.ErrNoIdentity) {
-		return Status{HasIdentity: false, IsReachable: false, ConflictCount: 0}, nil
+		return Status{HasIdentity: false, IsChosen: false, IsReachable: false, ConflictCount: 0}, nil
 	}
 	if err != nil {
 		return Status{}, err
 	}
 	_, err = u.deps.Chain.GetAccountChain(ctx)
-	reachable := !errors.Is(err, session.ErrUnreachable)
+	isChosen := !errors.Is(err, session.ErrSyncNotChosen)
+	reachable := isChosen && !errors.Is(err, session.ErrUnreachable)
 	count, err := u.countConflicts(ctx)
 	if err != nil {
 		return Status{}, err
 	}
-	return Status{HasIdentity: true, IsReachable: reachable, ConflictCount: count}, nil
+	return Status{HasIdentity: true, IsChosen: isChosen, IsReachable: reachable, ConflictCount: count}, nil
 }
 
 func (u *GetStatus) countConflicts(ctx context.Context) (int, error) {

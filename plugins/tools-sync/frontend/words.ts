@@ -35,6 +35,7 @@ export const WORDS = {
   startText:
     'Your notes, files and settings on every device. Pick the storage you need, change it any time.',
   choosePlanTitle: 'Choose a plan',
+  plansLoading: 'Loading the plans…',
   recommended: 'Recommended',
   planFits: {
     '10 GB': ['≈ 1,000 PDF books', '170 hours of lectures', '7 hours of video'],

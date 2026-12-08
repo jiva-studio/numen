@@ -1,5 +1,6 @@
 {
   "hasIdentity": true,
+  "isSyncChosen": true,
   "isReachable": true,
   "items": [{ "key": "conflicts", "text": "1 file changed on two computers" }]
 }

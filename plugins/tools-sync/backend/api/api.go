@@ -141,11 +141,13 @@ type StatusItem struct {
 	Text string `json:"text"`
 }
 
-// GetStatusResponse holds whether this device has an identity, whether the server answers and what warns.
+// GetStatusResponse holds whether this device has an identity, whether the person chose Numen Sync on it, whether the server
+// answers and what warns. IsReachable is false while IsSyncChosen is false: the server is not asked then.
 type GetStatusResponse struct {
-	HasIdentity bool         `json:"hasIdentity"`
-	IsReachable bool         `json:"isReachable"`
-	Items       []StatusItem `json:"items"`
+	HasIdentity  bool         `json:"hasIdentity"`
+	IsSyncChosen bool         `json:"isSyncChosen"`
+	IsReachable  bool         `json:"isReachable"`
+	Items        []StatusItem `json:"items"`
 }
 
 // Phase is where the subscription of the account stands, as the sync server tells it.
@@ -189,22 +191,24 @@ const (
 // GetSubscriptionRequest asks for the subscription of the account.
 type GetSubscriptionRequest struct{}
 
-// GetSubscriptionResponse is the subscription of the account. HasIdentity is false when this device has none;
-// then the server is not asked and Phase is empty. A time is RFC 3339, and empty when the server sent none. Plan is the
-// id of the plan, empty while the phase is none; QuotaBytes is 0 then. UsedBytes may be above QuotaBytes. Role and Actions
-// are what the server sent: Role is empty and Actions has none when it sent none, and the view offers only the listed actions.
+// GetSubscriptionResponse is the subscription of the account. HasIdentity is false when this device has none, and
+// IsSyncChosen is false when the person did not choose Numen Sync on it; in both cases the server is not asked and Phase
+// is empty. A time is RFC 3339, and empty when the server sent none. Plan is the id of the plan, empty while the phase is
+// none; QuotaBytes is 0 then. UsedBytes may be above QuotaBytes. Role and Actions are what the server sent: Role is empty
+// and Actions has none when it sent none, and the view offers only the listed actions.
 type GetSubscriptionResponse struct {
-	HasIdentity bool     `json:"hasIdentity"`
-	Phase       Phase    `json:"phase"`
-	PeriodEndAt string   `json:"periodEndAt"`
-	WritesEndAt string   `json:"writesEndAt"`
-	DeleteAt    string   `json:"deleteAt"`
-	Plan        string   `json:"plan"`
-	QuotaBytes  uint64   `json:"quotaBytes"`
-	UsedBytes   uint64   `json:"usedBytes"`
-	IsTrial     bool     `json:"isTrial,omitempty"`
-	Role        Role     `json:"role,omitempty"`
-	Actions     []Action `json:"actions,omitempty"`
+	HasIdentity  bool     `json:"hasIdentity"`
+	IsSyncChosen bool     `json:"isSyncChosen"`
+	Phase        Phase    `json:"phase"`
+	PeriodEndAt  string   `json:"periodEndAt"`
+	WritesEndAt  string   `json:"writesEndAt"`
+	DeleteAt     string   `json:"deleteAt"`
+	Plan         string   `json:"plan"`
+	QuotaBytes   uint64   `json:"quotaBytes"`
+	UsedBytes    uint64   `json:"usedBytes"`
+	IsTrial      bool     `json:"isTrial,omitempty"`
+	Role         Role     `json:"role,omitempty"`
+	Actions      []Action `json:"actions,omitempty"`
 }
 
 // CreateCheckoutRequest asks for a payment page for the plan with this id.

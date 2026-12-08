@@ -153,7 +153,7 @@ func TestGetSubscription_ReportsNoSubscriptionAfterCloudDataDeletion(t *testing.
 
 	after, err := backend.Subscription.GetSubscription(t.Context(), request)
 
-	want := api.GetSubscriptionResponse{HasIdentity: true, Phase: api.PhaseNone}
+	want := api.GetSubscriptionResponse{HasIdentity: true, IsSyncChosen: true, Phase: api.PhaseNone}
 	if err != nil || !reflect.DeepEqual(after, want) {
 		t.Errorf("subscription after deletion = %+v, %v, want %+v", after, err, want)
 	}

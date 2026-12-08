@@ -8,9 +8,14 @@ import type {
 
 const NO_DATES: SubscriptionDates = { periodEnd: '', writesEnd: '', deleteAt: '' }
 
-type Billing = Pick<SubscriptionResponse, 'role' | 'actions' | 'isTrial'>
+type Billing = Pick<SubscriptionResponse, 'role' | 'actions' | 'isTrial'> & {
+  readonly isSyncChosen?: boolean
+}
 
-/** What the card knows of the identity: the last answer of the server and the plans it sells. */
+/**
+ * What the card knows of the identity: the last answer of the server and the plans it sells. The isSyncChosen of billing
+ * is whether the person chose Numen Sync on this device; before that the server is not asked and the phase is empty.
+ */
 export interface SubscriptionAccount {
   readonly status: Ref<SubscriptionStatus>
   readonly phase: Ref<SubscriptionPhase | ''>
@@ -35,10 +40,20 @@ export function createAccount(): SubscriptionAccount {
   }
 }
 
+/** Whether the person chose Numen Sync on this device, as the last answer said. */
+export function isSyncChosen(account: SubscriptionAccount): boolean {
+  return account.billing.value.isSyncChosen === true
+}
+
 /** Takes the answer of the server: an account without an identity has no phase, plan or space. */
 export function applyAnswer(account: SubscriptionAccount, answer: SubscriptionResponse): void {
   account.billing.value = answer.hasIdentity
-    ? { role: answer.role, actions: answer.actions, isTrial: answer.isTrial }
+    ? {
+        role: answer.role,
+        actions: answer.actions,
+        isTrial: answer.isTrial,
+        isSyncChosen: answer.isSyncChosen,
+      }
     : {}
   account.status.value = answer.hasIdentity ? 'ready' : 'noIdentity'
   account.phase.value = answer.hasIdentity ? answer.phase : ''

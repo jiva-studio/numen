@@ -19,7 +19,7 @@ const (
 	maxRevokeTries = 3
 )
 
-// Deps are what the courier needs.
+// Deps are what the courier needs. Choose is optional.
 type Deps struct {
 	Identity   ports.Identity
 	Core       ports.ChainCore
@@ -29,6 +29,12 @@ type Deps struct {
 	Clock      ports.Clock
 	Sightings  ports.EntrySightings
 	Boundaries Boundaries
+	Choose     Chooser
+}
+
+// Chooser records that the person chose Numen Sync on this device.
+type Chooser interface {
+	Execute(ctx context.Context) error
 }
 
 // Endorser signs the heads the devices of a revoke wrote, so the revoke does not make them unverified.
@@ -53,10 +59,14 @@ func NewPublish(deps Deps) *Publish { return &Publish{deps: deps} }
 // Execute publishes the pending chain of the core: an accepted chain is reported as accepted; where another device appended
 // first, the core gets the chain the server holds. The heads the revoked devices wrote are endorsed first, while this device is
 // still trusted to, and the revoke is signed again with the heads of the logs the revoked devices wrote, and read again when the
-// server finds a head moved, at most 3 times (ErrRevokeBusy). It returns whether a chain was pending.
+// server finds a head moved, at most 3 times (ErrRevokeBusy). A chain that revokes a device of the chain of this device chooses Numen
+// Sync first, so the server learns the revoke on a device that did not choose it yet. It returns whether a chain was pending.
 func (u *Publish) Execute(ctx context.Context) (bool, error) {
 	pending, err := u.deps.Core.GetChainPublish(ctx)
 	if err != nil || !pending.IsPending {
+		return false, err
+	}
+	if err := u.chooseForRevoke(ctx, pending.Chain); err != nil {
 		return false, err
 	}
 	for range maxRevokeTries {
@@ -71,6 +81,28 @@ func (u *Publish) Execute(ctx context.Context) (bool, error) {
 		return u.report(ctx, err)
 	}
 	return false, ErrRevokeBusy
+}
+
+func (u *Publish) chooseForRevoke(ctx context.Context, pending []byte) error {
+	if u.deps.Choose == nil {
+		return nil
+	}
+	own, err := u.deps.Identity.GetPublicIdentity(ctx)
+	if err != nil {
+		return err
+	}
+	chain, err := identity.ParseChain(pending)
+	if err != nil {
+		return err
+	}
+	prefix, err := identity.ParseChain(own.Chain)
+	if err != nil {
+		return err
+	}
+	if !chain.IsExtensionOf(prefix) || len(chain.GetRoster().GetRevokedSince(prefix)) == 0 {
+		return nil
+	}
+	return u.deps.Choose.Execute(ctx)
 }
 
 func (u *Publish) report(ctx context.Context, appended error) (bool, error) {
@@ -129,14 +161,23 @@ func (u *Publish) signBoundaries(ctx context.Context, device []byte) ([]byte, er
 type Adopt struct {
 	deps      Deps
 	mu        sync.Mutex
-	isRaised  bool
-	isClean   bool
+	notice    noticeState
 	sightings *devicenotice.Sightings
 }
 
+// noticeState is what the plugin knows of the notice item at the host: a run starts not knowing it, since the host keeps an item
+// across a restart of the plugin.
+type noticeState int
+
+const (
+	noticeUnknown noticeState = iota
+	noticeRaised
+	noticeCleared
+)
+
 // NewAdopt returns the use case over the dependencies.
 func NewAdopt(deps Deps) *Adopt {
-	return &Adopt{deps: deps, mu: sync.Mutex{}, isRaised: false, isClean: false, sightings: &devicenotice.Sightings{}}
+	return &Adopt{deps: deps, mu: sync.Mutex{}, notice: noticeUnknown, sightings: &devicenotice.Sightings{}}
 }
 
 // Execute returns whether the core took a chain.
@@ -179,10 +220,10 @@ func (u *Adopt) notify(ctx context.Context, chain identity.Chain, own []byte, fo
 	switch {
 	case text != "":
 		if u.deps.Health.Report(ctx, health.Item{Key: noticeKey, Severity: health.Warning, Text: text}) == nil {
-			u.isRaised = true
+			u.notice = noticeRaised
 		}
-	case (u.isRaised || !u.isClean) && u.deps.Health.Clear(ctx, noticeKey) == nil:
-		u.isRaised, u.isClean = false, true
+	case u.notice != noticeCleared && u.deps.Health.Clear(ctx, noticeKey) == nil:
+		u.notice = noticeCleared
 	}
 	return nil
 }

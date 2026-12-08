@@ -59,7 +59,7 @@ func TestGetSubscription_ReportsNoSubscriptionForANewAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if want := (api.GetSubscriptionResponse{HasIdentity: true, Phase: api.PhaseNone}); !reflect.DeepEqual(got, want) {
+	if want := (api.GetSubscriptionResponse{HasIdentity: true, IsSyncChosen: true, Phase: api.PhaseNone}); !reflect.DeepEqual(got, want) {
 		t.Errorf("response = %+v, want %+v", got, want)
 	}
 }
@@ -75,7 +75,7 @@ func TestGetSubscription_ReportsTheActivePhaseWithTheTimesAsRFC3339(t *testing.T
 
 	periodEnd := w.clock.Now().Add(30 * 24 * time.Hour)
 	want := api.GetSubscriptionResponse{
-		HasIdentity: true, Phase: api.PhaseActive, PeriodEndAt: rfc3339(periodEnd),
+		HasIdentity: true, IsSyncChosen: true, Phase: api.PhaseActive, PeriodEndAt: rfc3339(periodEnd),
 		WritesEndAt: rfc3339(periodEnd.Add(7 * 24 * time.Hour)), DeleteAt: rfc3339(periodEnd.Add(60 * 24 * time.Hour)),
 		Plan: "prod_basic", QuotaBytes: 10 << 30,
 		Role: api.RoleOwner, Actions: []api.Action{api.ActionOpenBillingPortal, api.ActionChangePlan},

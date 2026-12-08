@@ -8,7 +8,7 @@
  * after the person confirms the switch. While a payment is awaited, a layer over the rows keeps them in place, says so and offers to
  * stop waiting.
  */
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { ServerOff, Settings, UserRound } from '@lucide/vue'
 import { Button, CardAction, EmptyBlock, IslandCard, Spinner } from '@numen/ui'
 import { getOfferLine, type PlanOffer } from '../lib/subscriptionView'
@@ -29,7 +29,7 @@ const { problem, plansProblem } = session
 const { change, manage, unlink, openPage } = session.actions
 const { status, billing } = session.account
 const { waiting, starting, startPurchase, cancel } = payment
-const { buyOffers, canLinkKey, changeOffers, currentOffer, saving } = offers
+const { buyOffers, canChoosePlan, canLinkKey, changeOffers, currentOffer, saving } = offers
 const { canManage, canUnlink, canChange } = offers.actions
 const { view, planLine, usage, usedPercent, isFull, validity } = summary
 const { typed: typedKey, problem: keyProblem, isLinking, submit: submitKey } = session.key
@@ -40,16 +40,30 @@ const hasSettingsAction = computed(
 )
 const isPaying = computed(() => waiting.value || starting.value)
 const isDeleted = computed(() => accountData?.state.isDeleted.value === true)
+const isSyncChosen = computed(() => billing.value.isSyncChosen === true)
 const canChangeAccount = computed(
-  () => accountData !== undefined && status.value === 'ready' && !isDeleted.value,
+  () =>
+    accountData !== undefined && status.value === 'ready' && isSyncChosen.value && !isDeleted.value,
 )
 
-/** No subscription yet: the card shows what Numen Sync does and the two links in place of the plans and the key field. */
+/**
+ * No subscription yet, or Numen Sync not chosen on this device: the card shows what Numen Sync does and the two links in
+ * place of the plans and the key field.
+ */
 const isStart = computed(
   () =>
     status.value === 'ready' &&
-    session.account.phase.value === 'none' &&
-    (buyOffers.value.length > 0 || canLinkKey.value),
+    (session.account.phase.value === 'none' || !isSyncChosen.value) &&
+    (canChoosePlan.value || canLinkKey.value),
+)
+
+/**
+ * The dialog of the plans stays open when the server turns out to be away while it loads, so it says why it has no plans.
+ * A subscription that starts closes it.
+ */
+const isChoosingPlan = ref(false)
+const isChoosingAway = computed(
+  () => isChoosingPlan.value && !isStart.value && status.value === 'unreachable',
 )
 
 const currentLine = computed(() =>
@@ -58,10 +72,17 @@ const currentLine = computed(() =>
 
 /* --------------------------------- Hooks ---------------------------------- */
 onMounted(() => run(start))
+watch(isStart, (isShown) => {
+  if (!isShown && status.value !== 'unreachable') isChoosingPlan.value = false
+})
 
 /* -------------------------------- Handlers -------------------------------- */
 function onBuy(offer: PlanOffer): void {
   run(() => startPurchase(offer.id))
+}
+
+function onOpenPlans(): void {
+  if (!isSyncChosen.value) run(session.actions.openPlans)
 }
 
 function onLinkKey(): void {
@@ -136,15 +157,18 @@ function onOpenPage(url: string): void {
       <SubscribeStart
         v-else-if="isStart"
         v-model:typed-key="typedKey"
-        :can-choose-plan="buyOffers.length > 0"
+        v-model:is-choosing-plan="isChoosingPlan"
+        :can-choose-plan="canChoosePlan"
         :can-link-key="canLinkKey"
         :offers="buyOffers"
         :saving="saving"
         :key-problem="keyProblem"
         :is-linking="isLinking"
+        :plans-problem="plansProblem"
         @buy="onBuy"
         @link-key="onLinkKey"
         @open-docs="onOpenPage(words.keyDocsUrl)"
+        @open-plans="onOpenPlans"
       />
       <p v-else-if="view.text !== ''" class="subscription__text">{{ view.text }}</p>
       <p v-if="status === 'ready' && billing.role === 'member'" class="subscription__text">
@@ -216,6 +240,13 @@ function onOpenPage(url: string): void {
         <p v-if="keyProblem !== ''" role="alert" class="subscription__problem">{{ keyProblem }}</p>
       </form>
     </div>
+    <BuyPlanDialog
+      v-if="isChoosingAway"
+      :offers="[]"
+      :saving="saving"
+      :problem="plansProblem === '' ? words.serverAway : plansProblem"
+      @cancel="isChoosingPlan = false"
+    />
     <div v-if="isPaying" class="subscription__waiting">
       <p role="status" class="subscription__waiting-text">
         <Spinner class="subscription__spinner" />

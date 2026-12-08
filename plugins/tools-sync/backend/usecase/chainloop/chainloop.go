@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
@@ -48,7 +49,8 @@ func NewLoop(deps Deps) *Loop {
 }
 
 // Execute runs until ctx ends and returns its error with the failures of the last round. A failed round is tried again at the next one;
-// a failed publish is logged and shown to the person until a round publishes again.
+// a failed publish is logged and shown to the person until a round publishes again. A round on a device that did not choose Numen Sync
+// did not reach the server and is no failure.
 func (u *Loop) Execute(ctx context.Context) error {
 	wait := publishInterval
 	for round := 0; ; round++ {
@@ -68,11 +70,20 @@ func (u *Loop) Execute(ctx context.Context) error {
 
 func (u *Loop) runRound(ctx context.Context, round int) (published, adopted error) {
 	_, published = u.deps.Publish.Execute(ctx)
+	published = ignoreNotChosen(published)
 	u.reportPublish(ctx, published)
 	if round%adoptEvery == 0 {
 		_, adopted = u.deps.Adopt.Execute(ctx)
+		adopted = ignoreNotChosen(adopted)
 	}
 	return published, adopted
+}
+
+func ignoreNotChosen(err error) error {
+	if errors.Is(err, session.ErrSyncNotChosen) {
+		return nil
+	}
+	return err
 }
 
 func (u *Loop) reportPublish(ctx context.Context, published error) {

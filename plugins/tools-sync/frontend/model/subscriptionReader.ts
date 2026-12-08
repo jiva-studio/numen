@@ -2,7 +2,7 @@ import { ref } from 'vue'
 import { formatErrorMessage } from '@numen/plugin-sdk'
 import type { SubscriptionClient, SubscriptionResponse } from '../api/subscription'
 import { WORDS as words } from '../words'
-import { applyAnswer, type SubscriptionAccount } from './subscriptionAccount'
+import { applyAnswer, isSyncChosen, type SubscriptionAccount } from './subscriptionAccount'
 
 function createPlanCatalog(client: SubscriptionClient, account: SubscriptionAccount) {
   const problem = ref('')
@@ -39,12 +39,14 @@ export function createSubscriptionReader(client: SubscriptionClient, account: Su
   const catalog = createPlanCatalog(client, account)
   let version = 0
 
+  /** The first answer after the choice of Numen Sync keeps the plans the person opened before it. */
   function hasBillingChange(answer: SubscriptionResponse): boolean {
     return (
-      account.phase.value !== answer.phase ||
-      account.plan.value !== answer.plan ||
-      account.billing.value.role !== answer.role ||
-      account.billing.value.isTrial !== answer.isTrial
+      isSyncChosen(account) &&
+      (account.phase.value !== answer.phase ||
+        account.plan.value !== answer.plan ||
+        account.billing.value.role !== answer.role ||
+        account.billing.value.isTrial !== answer.isTrial)
     )
   }
 
@@ -57,7 +59,8 @@ export function createSubscriptionReader(client: SubscriptionClient, account: Su
     )
       catalog.clear()
     applyAnswer(account, answer)
-    if (answer.hasIdentity && account.plans.value.length === 0) await catalog.load()
+    if (answer.hasIdentity && answer.isSyncChosen && account.plans.value.length === 0)
+      await catalog.load()
   }
 
   async function read(): Promise<void> {
@@ -99,6 +102,16 @@ export function createSubscriptionReader(client: SubscriptionClient, account: Su
     return recovery === version
   }
 
+  /**
+   * The person opened the plans: they are asked for, which chooses Numen Sync on this device, and the subscription is
+   * read again, so the card follows what the server now says.
+   */
+  async function openPlans(): Promise<void> {
+    catalog.clear()
+    await catalog.load()
+    await refresh()
+  }
+
   function reset(): void {
     version++
     catalog.clear()
@@ -106,6 +119,7 @@ export function createSubscriptionReader(client: SubscriptionClient, account: Su
 
   return {
     plansProblem: catalog.problem,
+    openPlans,
     getVersion: (): number => version,
     refresh,
     readIfReachable,
