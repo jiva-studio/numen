@@ -69,7 +69,8 @@ func (u *CommitMoves) build(ctx context.Context, in ports.MoveInput, author []by
 	return revision, u.deps.signRevision(ctx, revision)
 }
 
-// CommitRemovals commits the removal of files as tombstones: no blob, no metadata.
+// CommitRemovals commits the removal of files as tombstones: no blob, no metadata, at the newest key epoch of the vault, which
+// the server requires of every revision outside a share.
 type CommitRemovals struct{ deps Deps }
 
 // NewCommitRemovals returns the use case over the dependencies.
@@ -89,7 +90,7 @@ func (u *CommitRemovals) Execute(ctx context.Context, in transfer.RemoveInput) (
 			revisions[i] = &note.Revision{
 				VaultID: in.Vault.ID, FileID: record.FileID, ParentID: record.HeadRev, BlobID: nil, BlobHash: nil, BlobSize: 0,
 				EncryptedMeta: nil, PathHash: note.HashPath(in.Vault.Key, record.Path), ShareRootID: nil,
-				IsDeleted: true, Epoch: 0, AuthorKey: author.DeviceSignKey, Signature: nil, FileVersion: record.Version + 1,
+				IsDeleted: true, Epoch: in.Vault.GetNewest().Epoch, AuthorKey: author.DeviceSignKey, Signature: nil, FileVersion: record.Version + 1,
 			}
 			if err := u.deps.signRevision(ctx, revisions[i]); err != nil {
 				return nil, err
