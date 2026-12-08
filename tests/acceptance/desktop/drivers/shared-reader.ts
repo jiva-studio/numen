@@ -23,6 +23,7 @@ import { WindowDriver } from './window.js'
 const SYNC_PLUGIN = 'md.numen.tools.sync'
 const PLUGIN_NAME = 'Numen Sync'
 const SYNC_TAB = 'Sync'
+const ABOUT_TAB = 'About'
 const ACCEPT = 'Accept a shared folder...'
 const LINK = 'Invitation link'
 const SHARED_FOLDERS = 'Shared folders'
@@ -106,6 +107,13 @@ export class SharedReaderDriver {
 
   private async showShares(reader: Reader): Promise<Locator> {
     return reader.settings.showPluginSection(PLUGIN_NAME, SYNC_TAB)
+  }
+
+  /** Shows the tab "Sync" of the reader again from another tab: the card "Shared folders" reads the shares when it is shown, so one accepted while it was open appears. */
+  private async reopenShares(reader: Reader): Promise<Locator> {
+    const page = await reader.settings.showPage(PLUGIN_NAME)
+    await page.getByRole('tab', { name: ABOUT_TAB, exact: true }).click()
+    return this.showShares(reader)
   }
 
   /** Opens the settings "Sync" of the reader, with its card "Shared folders", and waits until the server knows the reader. */
@@ -195,7 +203,7 @@ export class SharedReaderDriver {
     const reader = this.require(name)
     const folder = await this.findVaultFolder(reader, vault)
     if (folder !== undefined) this.left.set(`${name}/${vault}`, folder)
-    const panel = await this.showShares(reader)
+    const panel = await this.reopenShares(reader)
     const actions = panel.getByRole('button', { name: `Actions for ${vault}`, exact: true })
     await actions.click()
     await reader.scenario.page.getByRole('menuitem', { name: 'Leave', exact: true }).click()

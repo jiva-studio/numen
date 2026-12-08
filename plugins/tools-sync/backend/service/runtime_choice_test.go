@@ -322,6 +322,44 @@ func TestRuntime_SignsInAfterThePersonApprovesANewDevice(t *testing.T) {
 	expectSignIn(t, server, 0, "after the approval of a new device")
 }
 
+// scannedChannel is the channel of a QR code this device scans to join an identity.
+var scannedChannel = []byte("0123456789abcdef")
+
+func TestRuntime_SignsInAfterThisDeviceJoinsAnIdentityByAQRCode(t *testing.T) {
+	server := newCountingServer(t)
+	d := newComputer(t)
+	d.start(t, server)
+	time.Sleep(quietPeriod)
+	expectNoRequest(t, server, "before the QR code was scanned")
+	if err := d.identity.ScanLink(scannedChannel, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := d.identity.JoinLink(); err != nil {
+		t.Fatal(err)
+	}
+
+	expectSignIn(t, server, 0, "after the join")
+}
+
+func TestRuntime_DoesNotSignInAfterALinkThatEndedWithoutAJoin(t *testing.T) {
+	server := newCountingServer(t)
+	d := newComputer(t)
+	d.start(t, server)
+	if err := d.identity.ScanLink(scannedChannel, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := d.identity.CloseLink(); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(quietPeriod)
+
+	if count := server.countPath(syncv1connect.SignInServiceGetChallengeProcedure); count != 0 {
+		t.Errorf("the plugin signed in %d times after a link that ended without a join, want never", count)
+	}
+}
+
 func TestRuntime_ListsTheCloudVaultsForTheVaultListWithoutSigningIn(t *testing.T) {
 	server := newCountingServer(t)
 	r, _ := newComputer(t).start(t, server)

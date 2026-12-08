@@ -134,8 +134,17 @@ export class ComputerDriver {
     await computer.identity.expectIdentity(true)
   }
 
-  /** Starts a second application over a vault of its own and restores the identity of the person in it from the recovery words. */
+  /**
+   * Starts a second application over a vault of its own and restores the identity of the person in it from the recovery words,
+   * as a person does: a restore that finds the identity on the server chooses Numen Sync, which keys given at the start do not.
+   */
   async restoreIdentity(): Promise<void> {
+    this.second ??= await this.startComputer(SECOND_VAULT)
+    await this.restoreWords(this.second)
+  }
+
+  /** Starts a second application over a vault of its own with the identity of the person: the keys the scenario gives, or a restore from the recovery words. */
+  async startSecondComputer(): Promise<void> {
     await this.restoreWords(await this.ensureSecond())
   }
 
@@ -188,7 +197,7 @@ export class ComputerDriver {
 
   /**
    * The second computer holds the identity of the person: it joins where it asks to, and the server holds the chain
-   * with its device, which the approving computer publishes. The second computer has no session until it chooses Numen Sync.
+   * with its device, which the approving computer publishes. The join chooses Numen Sync on the second computer.
    */
   async expectSecondHasAccount(): Promise<void> {
     const second = this.requireSecond()
