@@ -4,14 +4,17 @@ package cataloglog
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
+	"github.com/jiva-studio/numen/libs/shared/identity"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/trust"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
-// Deps are what the catalog log needs.
+// Deps are what the catalog log needs. Core is optional.
 type Deps struct {
 	Catalog  ports.CatalogAccess
 	Format   vaultlink.CatalogFormat
@@ -20,6 +23,12 @@ type Deps struct {
 	Crypto   ports.Crypto
 	Identity ports.Identity
 	Journals ports.Journals
+	Core     ChainAdopter
+}
+
+// ChainAdopter is the core, which takes a chain of the server that is ahead of the chain of this device.
+type ChainAdopter interface {
+	AdoptChain(ctx context.Context, chain []byte) error
 }
 
 // Log is the catalog of the account.
@@ -93,11 +102,40 @@ func (l *Log) ListVaults(ctx context.Context) ([]vaultlink.CatalogVault, error) 
 	return vaults, nil
 }
 
-// OpenBody decrypts the body of an entry with the key of its vault and version, and parses it.
+// OpenBody decrypts the body of an entry with the key of its vault and version, and parses it. An entry sealed with the account
+// keys of an epoch this device does not hold yet, as after another device restored the identity, is opened again once the core
+// took the chain of the server, which carries them.
 func (l *Log) OpenBody(ctx context.Context, entry *vaultlink.CatalogEntry) (vaultlink.CatalogBody, error) {
-	plain, err := l.deps.Crypto.OpenData(ctx, vaultlink.GetCatalogContext(entry.VaultID, entry.Version), entry.EncryptedBody)
+	plain, err := l.openData(ctx, entry)
+	if errors.Is(err, session.ErrCannotOpen) && l.adoptServerChain(ctx) {
+		plain, err = l.openData(ctx, entry)
+	}
 	if err != nil {
 		return vaultlink.CatalogBody{}, fmt.Errorf("open the body of catalog entry %d: %w", entry.Version, err)
 	}
 	return l.deps.Bodies.ParseCatalogBody(plain)
+}
+
+func (l *Log) openData(ctx context.Context, entry *vaultlink.CatalogEntry) ([]byte, error) {
+	return l.deps.Crypto.OpenData(ctx, vaultlink.GetCatalogContext(entry.VaultID, entry.Version), entry.EncryptedBody)
+}
+
+func (l *Log) adoptServerChain(ctx context.Context) bool {
+	if l.deps.Core == nil {
+		return false
+	}
+	own, err := l.deps.Identity.GetPublicIdentity(ctx)
+	if err != nil {
+		return false
+	}
+	stored, err := l.deps.Chain.GetAccountChain(ctx)
+	if err != nil {
+		return false
+	}
+	ownChain, ownErr := identity.ParseChain(own.Chain)
+	server, serverErr := identity.ParseChain(stored)
+	if ownErr != nil || serverErr != nil || (server.Len() <= ownChain.Len() && !server.IsPreferredOver(ownChain)) {
+		return false
+	}
+	return l.deps.Core.AdoptChain(ctx, stored) == nil
 }

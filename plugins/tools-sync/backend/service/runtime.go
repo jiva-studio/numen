@@ -137,7 +137,7 @@ func (r *runtime) newSyncDeps(p parts, serverSide *serveradapter.Server, c cloud
 	id, health, random, format, catalogFormat := p.identity, p.getHealth(), loops.NewRandom(), cloud.RevisionFormat{}, cloud.CatalogFormat{}
 	sealed, bodies := syncformat.New(), syncformat.NewCatalogBodies()
 	return assembly.Deps{Choose: choose,
-		Catalogs: groups.Catalogs{Log: cataloglog.Deps{Catalog: catalogSide, Format: catalogFormat, Bodies: bodies, Chain: c.account, Crypto: id, Identity: id, Journals: s.account},
+		Catalogs: groups.Catalogs{Log: cataloglog.Deps{Catalog: catalogSide, Format: catalogFormat, Bodies: bodies, Chain: c.account, Crypto: id, Identity: id, Journals: s.account, Core: p.client},
 			Host: p.vaults, Links: s.links, Cloud: catalogSide, Challenges: serverSide, Forget: s.links, Health: health, Random: random, Locker: s.links, Vaults: p.vaults},
 		VaultList: groups.VaultList{Host: p.vaults, State: s.links, Statuses: s.progress, Crypto: id, Locker: s.links, Cloud: catalogSide, Identity: id, Chain: c.account},
 		Keys: groups.Keys{Catalog: catalogSide, CatalogFormat: catalogFormat, Bodies: bodies, Chain: c.account, Crypto: id, Identity: id, Host: p.vaults, Links: s.links,
