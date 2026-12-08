@@ -20,21 +20,18 @@ import (
 const (
 	listVaultsPath    = "/numen.v1.VaultsService/ListVaults"
 	readStoreFilePath = "/numen.v1.HostStoreService/ReadStoreFile"
-	// errorCodeNotFound is ERROR_CODE_NOT_FOUND of numen.v1.ErrorCode.
 	errorCodeNotFound = 1
 )
 
-// encodeBytesField encodes a protobuf field of the number that holds bytes, a string or a message.
 func encodeBytesField(number uint64, value []byte) []byte {
 	encoded := binary.AppendUvarint(nil, number<<3|2)
 	encoded = binary.AppendUvarint(encoded, checkedint.ClampUint64(len(value)))
 	return append(encoded, value...)
 }
 
-// newHostOfOneVault serves the host of an installation with the vault "Laptop", whose store holds no file and takes every
-// write. The plugin cannot import the types of the host protocol, so the answers are encoded here.
 func newHostOfOneVault(t *testing.T) hostcall.Endpoint {
 	t.Helper()
+	// The plugin cannot import the types of the host protocol, so the answers are protobuf encoded here.
 	vault := slices.Concat(encodeBytesField(1, []byte("Laptop")), encodeBytesField(2, []byte("Laptop")), encodeBytesField(3, []byte("/Laptop")))
 	answers := map[string][]byte{listVaultsPath: encodeBytesField(1, vault), readStoreFilePath: {1 << 3, errorCodeNotFound}}
 	served := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -48,9 +45,6 @@ func newHostOfOneVault(t *testing.T) hostcall.Endpoint {
 	return hostcall.Endpoint{BaseURL: served.URL, Token: "token"}
 }
 
-// newSyncedVaultOfANewEpoch makes the vault "Test" of a first computer synced, then a second computer restores the identity
-// from the recovery words, which moves the keys of the account to a new epoch, connects its vault "Copy" to the synced vault
-// "Test" and gives it a key of that epoch. The first computer has not seen the new epoch.
 func newSyncedVaultOfANewEpoch(t *testing.T) (*synctest.Server, *synctest.Computer) {
 	t.Helper()
 	clock := synctest.NewClock(synctest.GetStart())
