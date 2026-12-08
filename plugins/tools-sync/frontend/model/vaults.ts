@@ -17,6 +17,8 @@ interface UseVaultsOptions {
   readonly onConnected?: (() => void) | undefined
   readonly knownRowCount?: Ref<number> | undefined
   readonly timer?: Timer | undefined
+  /** The person asked for the cloud vaults: they are listed before Numen Sync is chosen, which chooses it. */
+  readonly isAskedFor?: boolean | undefined
 }
 
 type VaultsStatus = 'loading' | 'ready' | 'error'
@@ -36,6 +38,7 @@ export function useVaults(options: UseVaultsOptions) {
     onConnected,
     knownRowCount = ref(1),
     timer = GLOBAL_TIMER,
+    isAskedFor = false,
   } = options
   const vaults = shallowRef<readonly Vault[]>([])
   const remote = shallowRef<readonly RemoteVault[]>([])
@@ -63,7 +66,8 @@ export function useVaults(options: UseVaultsOptions) {
     hasIdentity.value = state.hasIdentity
     isReachable.value = state.isReachable
     vaults.value = state.hasIdentity ? (await client.listVaults()).vaults : []
-    remote.value = state.hasIdentity && state.isReachable ? await readCloud(client) : []
+    const canList = state.isReachable || (isAskedFor && !state.isSyncChosen)
+    remote.value = state.hasIdentity && canList ? await readCloud(client) : []
   }
 
   async function load(): Promise<void> {

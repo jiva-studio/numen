@@ -143,11 +143,17 @@ func (v *Removals) DeleteCloudVault(ctx context.Context, request api.DeleteCloud
 	return api.DeleteCloudVaultResponse{}, v.delete.Execute(ctx, request.RemoteID)
 }
 
-// ListRemoteVaults lists the synced vaults of the account.
-func (v *Connections) ListRemoteVaults(ctx context.Context, _ api.ListRemoteVaultsRequest) (api.ListRemoteVaultsResponse, error) {
+// ListRemoteVaults chooses Numen Sync on this device and lists the synced vaults of the account.
+func (v *Connections) ListRemoteVaults(ctx context.Context, request api.ListRemoteVaultsRequest) (api.ListRemoteVaultsResponse, error) {
 	if err := v.chooseSync(ctx); err != nil {
 		return api.ListRemoteVaultsResponse{Vaults: nil}, err
 	}
+	return v.ReadRemoteVaults(ctx, request)
+}
+
+// ReadRemoteVaults lists the synced vaults of the account without choosing Numen Sync, for a list the person did not ask for:
+// before the choice it returns session.ErrSyncNotChosen.
+func (v *Connections) ReadRemoteVaults(ctx context.Context, _ api.ListRemoteVaultsRequest) (api.ListRemoteVaultsResponse, error) {
 	remote, err := v.list.Execute(ctx)
 	if err != nil {
 		return api.ListRemoteVaultsResponse{Vaults: nil}, err
