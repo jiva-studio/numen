@@ -133,6 +133,33 @@ test('a plugin is read with its settings, declared and registered commands', () 
     },
   ))
 
+test('a plugin whose manifest is not public is left out', () =>
+  withPlugins(
+    async (root) => {
+      const manifest = (id, isPublic) => ({
+        id,
+        name: id,
+        version: '1.0.0',
+        targets: ['desktop.editor'],
+        backend: { entrypoint: 'bin/plugin' },
+        ...(isPublic === undefined ? {} : { isPublic }),
+        settings: [{ title: 'Glow', palette: true }],
+        contributes: { commands: [{ id: 'room.light', title: 'Light the room' }] },
+      })
+      await writePlugin(root, 'tools-open', manifest('tools.open'))
+      await writePlugin(root, 'tools-closed', manifest('tools.closed', false))
+    },
+    async (at) => {
+      const found = await getPluginCommands('desktop.editor', at)
+      assert.deepEqual(
+        found.map((one) => one.id),
+        ['tools.open'],
+      )
+      assert.equal(found[0].settings.length, 1)
+      assert.equal(found[0].declared.length, 1)
+    },
+  ))
+
 test('a key the window cannot draw is refused', () =>
   withPlugins(
     (root) =>
@@ -281,7 +308,10 @@ test('a registration in a file other than index.ts is read', () =>
           targets: ['desktop.editor'],
           frontend: { entrypoint: 'dist/index.js' },
         },
-        { 'index.ts': '', 'commands.ts': "context.register.addCommand({ id: 'pipe.blow', handler })" },
+        {
+          'index.ts': '',
+          'commands.ts': "context.register.addCommand({ id: 'pipe.blow', handler })",
+        },
       ),
     (at) =>
       assert.rejects(getPluginCommands('desktop.editor', at), {

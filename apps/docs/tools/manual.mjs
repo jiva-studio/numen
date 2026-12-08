@@ -20,6 +20,7 @@ import {
   readBracketedText,
   readWords,
 } from '../../../tools/ci-commands/commands.mjs'
+import { isManifestPublic } from '../../../tools/shared/manifests.mjs'
 import { cell } from './cell.mjs'
 
 const EDITOR = new URL('../../desktop/editor/src/', import.meta.url)
@@ -403,7 +404,7 @@ const readSettingPlugins = async () => {
       if (error.code === 'ENOENT') continue
       die(`plugins/${entry.name}/manifest.json cannot be read: ${error.message}`)
     }
-    if ((manifest.settings ?? []).length > 0) found.push(manifest)
+    if (isManifestPublic(manifest) && (manifest.settings ?? []).length > 0) found.push(manifest)
   }
   return found.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
 }
