@@ -139,18 +139,20 @@ func (g ReceivedShares) NewReceiverUses() (*receive.ReadInvitation, *receive.Acc
 	return receive.NewReadInvitation(receiving), receive.NewAcceptInvitation(receiving)
 }
 
-// Subscription is what the use cases of the subscription of the account and its payments work with.
+// Subscription is what the use cases of the subscription of the account and its payments work with. Choose is optional:
+// it records the choice of Numen Sync when the person opens the plans, buys a plan or links a key.
 type Subscription struct {
 	Subscriptions ports.Subscriptions
 	Shop          ports.Shop
 	Identity      ports.Identity
 	Health        ports.Health
+	Choose        subscription.Chooser
 }
 
 // NewReadSubscription returns the use case that reads the subscription of the account, which the warnings of a pass
 // read once per pass.
 func (g Subscription) NewReadSubscription() *subscription.ReadSubscription {
-	return subscription.NewReadSubscription(subscription.Deps{Subscriptions: g.Subscriptions})
+	return subscription.NewReadSubscription(subscription.Deps{Subscriptions: g.Subscriptions, Choose: nil})
 }
 
 // NewWarn returns the use case that tells, once per round of sync, what the subscription means for the changes.
@@ -170,15 +172,15 @@ type SubscriptionUses struct {
 
 // NewSubscriptionUses returns the identity and the use cases of the subscription.
 func (g Subscription) NewSubscriptionUses() SubscriptionUses {
-	billing := subscription.Deps{Subscriptions: g.Subscriptions}
+	billing, choosing := subscription.Deps{Subscriptions: g.Subscriptions, Choose: nil}, subscription.Deps{Subscriptions: g.Subscriptions, Choose: g.Choose}
 	return SubscriptionUses{
-		Identity: g.Identity, Read: subscription.NewReadSubscription(billing), List: subscription.NewListPlans(billing),
-		Change: subscription.NewChangePlan(billing), Link: subscription.NewLinkSubscription(billing), Unlink: subscription.NewUnlinkSubscription(billing),
+		Identity: g.Identity, Read: subscription.NewReadSubscription(billing), List: subscription.NewListPlans(choosing),
+		Change: subscription.NewChangePlan(billing), Link: subscription.NewLinkSubscription(choosing), Unlink: subscription.NewUnlinkSubscription(billing),
 	}
 }
 
 // NewPaymentUses returns the identity first, as the wire constructor takes it, then the use cases.
 func (g Subscription) NewPaymentUses() (ports.Identity, *subscription.CreateCheckout, *subscription.CreatePortalSession) {
-	shop := subscription.ShopDeps{Shop: g.Shop}
-	return g.Identity, subscription.NewCreateCheckout(shop), subscription.NewCreatePortalSession(shop)
+	return g.Identity, subscription.NewCreateCheckout(subscription.ShopDeps{Shop: g.Shop, Choose: g.Choose}),
+		subscription.NewCreatePortalSession(subscription.ShopDeps{Shop: g.Shop, Choose: nil})
 }

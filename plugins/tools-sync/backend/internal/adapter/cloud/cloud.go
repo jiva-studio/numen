@@ -1,5 +1,6 @@
 // Package cloud is the catalog, the revisions, the blobs, the chain, the restore epoch and the subscription of the account on the sync server,
-// reached through the protocol library. A call the server refuses for want of a session signs in again once.
+// reached through the protocol library. A call without a session signs in before it is sent, so a device that cannot sign in sends
+// nothing, and a call the server refuses for want of a session signs in again once.
 package cloud
 
 import (
@@ -41,6 +42,13 @@ func newCredentials(cfg Config) credentials {
 
 func call[T any](ctx context.Context, s credentials, do func() (T, error)) (T, error) {
 	used := s.token()
+	if used == "" {
+		if err := s.refresh(ctx, used); err != nil {
+			var none T
+			return none, classifyError(err)
+		}
+		used = s.token()
+	}
 	result, err := do()
 	if !errors.Is(err, syncprotocol.ErrUnauthenticated) {
 		return result, classifyError(err)

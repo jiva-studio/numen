@@ -29,6 +29,12 @@ type Deps struct {
 	Clock      ports.Clock
 	Sightings  ports.EntrySightings
 	Boundaries Boundaries
+	Choose     Chooser
+}
+
+// Chooser records that the person chose Numen Sync on this device.
+type Chooser interface {
+	Execute(ctx context.Context) error
 }
 
 // Endorser signs the heads the devices of a revoke wrote, so the revoke does not make them unverified.
@@ -53,10 +59,14 @@ func NewPublish(deps Deps) *Publish { return &Publish{deps: deps} }
 // Execute publishes the pending chain of the core: an accepted chain is reported as accepted; where another device appended
 // first, the core gets the chain the server holds. The heads the revoked devices wrote are endorsed first, while this device is
 // still trusted to, and the revoke is signed again with the heads of the logs the revoked devices wrote, and read again when the
-// server finds a head moved, at most 3 times (ErrRevokeBusy). It returns whether a chain was pending.
+// server finds a head moved, at most 3 times (ErrRevokeBusy). A pending chain chooses Numen Sync first: the server must hold the
+// chain before a device it adds can join or a device it revokes is refused. It returns whether a chain was pending.
 func (u *Publish) Execute(ctx context.Context) (bool, error) {
 	pending, err := u.deps.Core.GetChainPublish(ctx)
 	if err != nil || !pending.IsPending {
+		return false, err
+	}
+	if err := u.choose(ctx); err != nil {
 		return false, err
 	}
 	for range maxRevokeTries {
@@ -71,6 +81,13 @@ func (u *Publish) Execute(ctx context.Context) (bool, error) {
 		return u.report(ctx, err)
 	}
 	return false, ErrRevokeBusy
+}
+
+func (u *Publish) choose(ctx context.Context) error {
+	if u.deps.Choose == nil {
+		return nil
+	}
+	return u.deps.Choose.Execute(ctx)
 }
 
 func (u *Publish) report(ctx context.Context, appended error) (bool, error) {
@@ -129,14 +146,23 @@ func (u *Publish) signBoundaries(ctx context.Context, device []byte) ([]byte, er
 type Adopt struct {
 	deps      Deps
 	mu        sync.Mutex
-	isRaised  bool
-	isClean   bool
+	notice    noticeState
 	sightings *devicenotice.Sightings
 }
 
+// noticeState is what the plugin knows of the notice item at the host: a run starts not knowing it, since the host keeps an item
+// across a restart of the plugin.
+type noticeState int
+
+const (
+	noticeUnknown noticeState = iota
+	noticeRaised
+	noticeCleared
+)
+
 // NewAdopt returns the use case over the dependencies.
 func NewAdopt(deps Deps) *Adopt {
-	return &Adopt{deps: deps, mu: sync.Mutex{}, isRaised: false, isClean: false, sightings: &devicenotice.Sightings{}}
+	return &Adopt{deps: deps, mu: sync.Mutex{}, notice: noticeUnknown, sightings: &devicenotice.Sightings{}}
 }
 
 // Execute returns whether the core took a chain.
@@ -179,10 +205,10 @@ func (u *Adopt) notify(ctx context.Context, chain identity.Chain, own []byte, fo
 	switch {
 	case text != "":
 		if u.deps.Health.Report(ctx, health.Item{Key: noticeKey, Severity: health.Warning, Text: text}) == nil {
-			u.isRaised = true
+			u.notice = noticeRaised
 		}
-	case (u.isRaised || !u.isClean) && u.deps.Health.Clear(ctx, noticeKey) == nil:
-		u.isRaised, u.isClean = false, true
+	case u.notice != noticeCleared && u.deps.Health.Clear(ctx, noticeKey) == nil:
+		u.notice = noticeCleared
 	}
 	return nil
 }
@@ -194,4 +220,27 @@ func (u *Adopt) recordSightings(ctx context.Context, chain identity.Chain, now t
 	if seen, isChanged := u.sightings.Record(chain, now, forks); isChanged {
 		u.sightings.MarkStored(u.deps.Sightings.WriteEntrySightings(ctx, seen))
 	}
+}
+
+// Choose records that the person chose Numen Sync on this device and gives the core the chain of the server at once, so the vaults
+// of the account read right after the choice open with the keys of the newest epoch.
+type Choose struct {
+	choose Chooser
+	adopt  adopter
+}
+
+type adopter interface {
+	Execute(ctx context.Context) (bool, error)
+}
+
+// NewChoose returns the use case over the choice and the adopt the chain loop runs. Choose is optional.
+func NewChoose(choose Chooser, adopt *Adopt) *Choose { return &Choose{choose: choose, adopt: adopt} }
+
+// Execute returns the error of the choice or of the adopt.
+func (u *Choose) Execute(ctx context.Context) error {
+	if err := u.choose.Execute(ctx); err != nil {
+		return err
+	}
+	_, err := u.adopt.Execute(ctx)
+	return err
 }

@@ -1,6 +1,7 @@
 {
   "subscription": {
     "hasIdentity": true,
+    "isSyncChosen": true,
     "phase": "none",
     "periodEndAt": "",
     "writesEndAt": "",

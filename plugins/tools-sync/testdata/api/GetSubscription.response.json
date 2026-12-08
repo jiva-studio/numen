@@ -1,5 +1,6 @@
 {
   "hasIdentity": true,
+  "isSyncChosen": true,
   "phase": "grace",
   "periodEndAt": "2026-11-20T12:00:00Z",
   "writesEndAt": "2026-11-27T12:00:00Z",

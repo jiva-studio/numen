@@ -10,7 +10,9 @@ import ShareInvitationDialog from './ui/ShareInvitationDialog.vue'
 
 const setup = () => {
   vi.stubGlobal('fetch', () =>
-    Promise.resolve(Response.json({ hasIdentity: false, isReachable: true, items: [] })),
+    Promise.resolve(
+      Response.json({ hasIdentity: false, isSyncChosen: false, isReachable: true, items: [] }),
+    ),
   )
   const dialogs = createMockDialogHost()
   const context = createMockPluginContext({ pluginId: 'md.numen.tools.sync' })

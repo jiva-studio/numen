@@ -146,6 +146,16 @@ type Health interface {
 	Clear(ctx context.Context, key string) error
 }
 
+// SyncChoice is whether the person chose Numen Sync on this device, for one identity at one server.
+type SyncChoice interface {
+	// IsChosen reports whether the account chose Numen Sync at the server of the runtime.
+	IsChosen(ctx context.Context, account string) (bool, error)
+	// Choose records the choice for the account. Writing a choice already recorded changes nothing.
+	Choose(ctx context.Context, account string) error
+	// Clear forgets the choice of the account.
+	Clear(ctx context.Context, account string) error
+}
+
 // Clock reads the time and waits.
 type Clock interface {
 	Now() time.Time

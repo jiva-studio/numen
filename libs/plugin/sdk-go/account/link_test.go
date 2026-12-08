@@ -152,3 +152,40 @@ func TestRevokeBoundaries_RefusesADeviceWhoseRevokeIsNotPending(t *testing.T) {
 		t.Error("the boundaries of a device with no pending revoke are signed, want a refusal")
 	}
 }
+
+func TestGetLinkWork_TellsTheCourierThisDeviceJoinedTheAccount(t *testing.T) {
+	fake := accounttest.NewFake(t, pluginID)
+	if err := fake.ScanLink([]byte("0123456789abcdef"), ""); err != nil {
+		t.Fatal(err)
+	}
+	client := newClient(t, fake)
+	asked, err := client.GetLinkWork(t.Context(), 0, 0)
+	if err != nil || asked.IsJoined {
+		t.Fatalf("work = %+v, %v, want a link this device has not joined yet", asked, err)
+	}
+
+	if err := fake.JoinLink(); err != nil {
+		t.Fatal(err)
+	}
+
+	joined, err := client.GetLinkWork(t.Context(), asked.Version, 0)
+	if err != nil || !joined.IsJoined {
+		t.Errorf("work = %+v, %v, want the link this device joined", joined, err)
+	}
+}
+
+func TestGetLinkWork_TellsNoJoinForALinkThatEndedWithoutOne(t *testing.T) {
+	fake := accounttest.NewFake(t, pluginID)
+	if err := fake.ScanLink([]byte("0123456789abcdef"), ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := fake.CloseLink(); err != nil {
+		t.Fatal(err)
+	}
+
+	work, err := newClient(t, fake).GetLinkWork(t.Context(), 0, 0)
+
+	if err != nil || !work.IsClosed || work.IsJoined {
+		t.Errorf("work = %+v, %v, want a closed link this device did not join", work, err)
+	}
+}

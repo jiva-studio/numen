@@ -11,6 +11,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/assembly/groups"
 	sessiondomain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/choicefile"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/service"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/accountdata"
@@ -56,6 +57,46 @@ func TestDeleteCloudData_KeepsTheNotesOfTheVaultsOnThisDevice(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	if text, isThere := w.c.ReadNote("Test", "a.md"); !isThere || text != "# Plan" {
+		t.Errorf("note = %q, %v, want the text it had before the deletion", text, isThere)
+	}
+}
+
+func TestDeleteCloudData_UnlinksTheSyncedVaultsOfThisDevice(t *testing.T) {
+	w := newWorld(t)
+	w.c.Connect(t, "Test")
+	w.c.WriteNote("Test", "a.md", "# Plan")
+	public, err := w.c.Account.GetPublicIdentity(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	choices := choicefile.New().GetChoices("sync.example.test")
+	if err := choices.Choose(t.Context(), public.AccountFingerprint); err != nil {
+		t.Fatal(err)
+	}
+	signIns := groups.Session{
+		Identity: w.c.Account, Server: w.c.Sessions, Health: w.c.NewHealth(), Clock: w.c.Clock, Jitter: synctest.NewJitter(1), Report: func(context.Context, error) {},
+		Choices: choices, Host: w.c.Host, Links: w.c.State,
+	}
+	_, signIn := signIns.NewKeep()
+	deps := accountdata.Deps{
+		Identity: w.c.Account, Challenges: w.c.Sessions, Account: w.c.Cloud, Deletion: signIn, Choice: choices,
+		Vaults: w.c.Host, Links: w.c.State,
+	}
+	backend := service.NewBackend(w.c.SyncDeps()).WithAccountData(deps)
+	if _, err := backend.Account.DeleteCloudData(t.Context(), api.DeleteCloudDataRequest{}); err != nil {
+		t.Fatal(err)
+	}
+	before := w.server.CountCalls(syncv1connect.SignInServiceSignInProcedure)
+
+	_, err = signIn.Execute(t.Context())
+
+	if !errors.Is(err, sessiondomain.ErrSyncNotChosen) {
+		t.Errorf("sign-in after the deletion = %v, want ErrSyncNotChosen", err)
+	}
+	if calls := w.server.CountCalls(syncv1connect.SignInServiceSignInProcedure) - before; calls != 0 {
+		t.Errorf("the server ran %d sign-ins after the deletion, want none", calls)
+	}
 	if text, isThere := w.c.ReadNote("Test", "a.md"); !isThere || text != "# Plan" {
 		t.Errorf("note = %q, %v, want the text it had before the deletion", text, isThere)
 	}
@@ -153,7 +194,7 @@ func TestGetSubscription_ReportsNoSubscriptionAfterCloudDataDeletion(t *testing.
 
 	after, err := backend.Subscription.GetSubscription(t.Context(), request)
 
-	want := api.GetSubscriptionResponse{HasIdentity: true, Phase: api.PhaseNone}
+	want := api.GetSubscriptionResponse{HasIdentity: true, IsSyncChosen: true, Phase: api.PhaseNone}
 	if err != nil || !reflect.DeepEqual(after, want) {
 		t.Errorf("subscription after deletion = %+v, %v, want %+v", after, err, want)
 	}

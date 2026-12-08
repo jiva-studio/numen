@@ -13,7 +13,8 @@ export type SubscriptionRole = 'owner' | 'member'
 export type SubscriptionAction = 'changePlan' | 'openBillingPortal' | 'unlink'
 
 /**
- * The phase is empty when the device has no identity. A time is RFC 3339, and empty when the server sent none.
+ * The phase is empty when the device has no identity, or when the person did not choose Numen Sync on it
+ * (isSyncChosen is false): the server is not asked then. A time is RFC 3339, and empty when the server sent none.
  * The plan is the id of the plan, empty while the phase is none. The used bytes may be above the quota.
  * isTrial is true while a trial runs that no payment has followed, and the backend leaves it out otherwise.
  */
@@ -21,6 +22,7 @@ export interface SubscriptionResponse {
   readonly role?: SubscriptionRole | undefined
   readonly actions?: readonly SubscriptionAction[] | undefined
   readonly hasIdentity: boolean
+  readonly isSyncChosen: boolean
   readonly phase: SubscriptionPhase | ''
   readonly periodEndAt: string
   readonly writesEndAt: string
@@ -96,6 +98,7 @@ interface SubscriptionFailure extends Error {
 
 const NO_IDENTITY: SubscriptionResponse = {
   hasIdentity: false,
+  isSyncChosen: false,
   phase: '',
   periodEndAt: '',
   writesEndAt: '',

@@ -2,7 +2,8 @@
 /**
  * What the Numen Sync card shows with no subscription: in the middle an icon, what the plugin does, and two links,
  * "Choose a plan" and "I have a key", that open the dialog of the plans and the dialog of the license key. The
- * dialogs go with this view: once a subscription starts the card drops the view and both dialogs close.
+ * dialogs go with this view: once a subscription starts the card drops the view and both dialogs close. Choose a plan
+ * emits open-plans, so the card can ask for plans it does not know yet; the dialog shows them as they load.
  */
 import { ref } from 'vue'
 import { CloudSync } from '@lucide/vue'
@@ -11,26 +12,26 @@ import type { PlanOffer } from '../lib/subscriptionView'
 import { WORDS as words } from '../words'
 import BuyPlanDialog from './BuyPlanDialog.vue'
 import LinkKeyDialog from './LinkKeyDialog.vue'
+import type { SubscribeStartProps } from './SubscribeStart.types'
 
-defineProps<{
-  canChoosePlan: boolean
-  canLinkKey: boolean
-  offers: readonly PlanOffer[]
-  saving: string
-  keyProblem: string
-  isLinking: boolean
-}>()
+defineProps<SubscribeStartProps>()
 
 const typedKey = defineModel<string>('typedKey', { required: true })
+const isChoosingPlan = defineModel<boolean>('isChoosingPlan', { default: false })
 
 const emit = defineEmits<{
   (event: 'buy', offer: PlanOffer): void
   (event: 'link-key'): void
   (event: 'open-docs'): void
+  (event: 'open-plans'): void
 }>()
 
-const isChoosingPlan = ref(false)
 const isLinkingKey = ref(false)
+
+function onOpenPlans(): void {
+  isChoosingPlan.value = true
+  emit('open-plans')
+}
 
 function onBuy(offer: PlanOffer): void {
   isChoosingPlan.value = false
@@ -41,12 +42,7 @@ function onBuy(offer: PlanOffer): void {
 <template>
   <EmptyBlock :icon="CloudSync" :title="words.startTitle" :text="words.startText">
     <div class="sync-start__links">
-      <button
-        v-if="canChoosePlan"
-        type="button"
-        class="sync-start__link"
-        @click="isChoosingPlan = true"
-      >
+      <button v-if="canChoosePlan" type="button" class="sync-start__link" @click="onOpenPlans">
         {{ words.choosePlanTitle }}
       </button>
       <span v-if="canChoosePlan && canLinkKey" class="sync-start__dot" aria-hidden="true">·</span>
@@ -58,6 +54,7 @@ function onBuy(offer: PlanOffer): void {
       v-if="isChoosingPlan && canChoosePlan"
       :offers="offers"
       :saving="saving"
+      :problem="plansProblem"
       @choose="onBuy"
       @cancel="isChoosingPlan = false"
     />

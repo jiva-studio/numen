@@ -27,6 +27,7 @@ const quotaOf = (plan: string): number => PLANS.find((one) => one.id === plan)?.
 
 const createResponse = (patch: Partial<SubscriptionResponse> = {}): SubscriptionResponse => ({
   hasIdentity: true,
+  isSyncChosen: true,
   phase: 'none',
   periodEndAt: '',
   writesEndAt: '',

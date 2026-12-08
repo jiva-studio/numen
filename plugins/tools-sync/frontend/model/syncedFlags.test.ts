@@ -18,6 +18,7 @@ const vault = (id: string, state: Listed['state']): Listed => ({
 
 const status = (hasIdentity: boolean): Awaited<ReturnType<VaultsClient['getStatus']>> => ({
   hasIdentity,
+  isSyncChosen: hasIdentity,
   isReachable: hasIdentity,
   items: [],
 })

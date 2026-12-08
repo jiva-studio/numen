@@ -213,7 +213,7 @@ func TestRuntimeStart_WiresLifecycleAndBlocksDownloadsAndLifecycleUntilCanceled(
 func TestRuntimeHelpers_ConstructLinkCourierRotateDepsAndHealth(t *testing.T) {
 	t.Parallel()
 	p := parts{clock: clock.System{}, state: hoststore.New(nil)}
-	if got := p.newLinkCourier("https://sync.example.test"); got == nil {
+	if got := p.newLinkCourier("https://sync.example.test", nil); got == nil {
 		t.Error("newLinkCourier returned nil")
 	}
 	if got := p.getHealth(); got == nil {

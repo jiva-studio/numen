@@ -24,7 +24,7 @@ Feature: Restore an identity from two sheets
     Scenario: The sheets and the words give the same identity
       Given the person restores the identity from the sheets "1 and 2"
       And the application "editor" starts
-      And this device is signed in to the sync server
+      And this device has an identity
       And the person deletes the identity from this device
       When the person restores the identity from its recovery words
       Then the identity fingerprint is the same as before

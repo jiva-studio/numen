@@ -13,6 +13,8 @@ const CHOOSE = /^Choose /
 const CHOOSE_ROW = /^Choose \d+ GB/
 const CHOOSE_A_PLAN = 'Choose a plan'
 const PLAN_TILE = /^\d+ GB$/
+/** What "Choose a plan" says in place of the plans: the server sells none, or the plans could not be loaded. */
+const PLANS_PROBLEM = /^(The sync server sells no plans\.|The plans could not be loaded: .+)$/
 const SUBSCRIBE = 'Subscribe'
 const CHANGE_PLAN = 'Change plan'
 const MORE_ACTIONS = 'More actions'
@@ -92,6 +94,23 @@ export class SubscriptionDriver {
     const dialog = this.scenario.page.getByRole('dialog', { name: CHOOSE_A_PLAN, exact: true })
     await expect(dialog).toBeVisible()
     return dialog
+  }
+
+  /**
+   * Opens "Choose a plan" from the card, waits until the dialog shows the plans or says why it has none, and closes
+   * it, so the card shows what it learned from the server.
+   */
+  async openPlanChoice(): Promise<void> {
+    const card = this.getCard(await this.showPage())
+    const start = card.getByRole('button', { name: CHOOSE_A_PLAN, exact: true })
+    await expect(start).toBeVisible({ timeout: SUBSCRIPTION_LIMIT_MS })
+    await start.click()
+    const dialog = this.scenario.page.getByRole('dialog', { name: CHOOSE_A_PLAN, exact: true })
+    await expect(dialog).toBeVisible()
+    const answer = dialog.getByRole('radio', { name: PLAN_TILE }).first().or(dialog.getByText(PLANS_PROBLEM).first())
+    await expect(answer).toBeVisible({ timeout: SUBSCRIPTION_LIMIT_MS })
+    await this.scenario.page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
   }
 
   private async openPayment(): Promise<Page> {

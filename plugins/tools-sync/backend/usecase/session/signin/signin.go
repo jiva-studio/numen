@@ -41,23 +41,29 @@ type Chains interface {
 	AdoptChain(ctx context.Context, chain []byte) error
 }
 
-// Deps are what the sign-in needs. Chains is optional.
+// Choice reports whether the person chose Numen Sync on this device, so that it may call the sync server.
+type Choice interface {
+	Execute(ctx context.Context) (bool, error)
+}
+
+// Deps are what the sign-in needs. Chains and Choice are optional: without Choice every identity may sign in.
 type Deps struct {
 	Identity Identity
 	Server   Server
 	Clock    ports.Clock
 	Chains   Chains
+	Choice   Choice
 }
 
 // SignIn signs in and keeps the token of the session. Callers of the same moment share one sign-in, which a caller that
 // ends does not end. It counts the lifetime of a session on the clock of the server, from the latest moment the server
 // could have issued the challenge: the server gives a challenge 60 seconds and writes its expiry rounded down to the second.
+// It counts the deletions of the cloud data since the last sign-in that succeeded.
 type SignIn struct {
 	deps Deps
 
 	mu        sync.Mutex
 	token     string
-	isDeleted bool
 	deletions uint64
 	signedIn  chan struct{}
 	running   *sharedSignIn
@@ -72,19 +78,33 @@ type sharedSignIn struct {
 
 // NewSignIn returns the sign-in over the dependencies.
 func NewSignIn(deps Deps) *SignIn {
-	return &SignIn{deps: deps, mu: sync.Mutex{}, token: "", isDeleted: false, deletions: 0, signedIn: make(chan struct{}), running: nil}
+	return &SignIn{deps: deps, mu: sync.Mutex{}, token: "", deletions: 0, signedIn: make(chan struct{}), running: nil}
 }
 
-// Execute signs in, or joins the sign-in that runs, and returns its session.
+// Execute signs in, or joins the sign-in that runs, and returns its session. Before the person chose Numen Sync on this
+// device it returns session.ErrSyncNotChosen and asks the server nothing. A joined sign-in that read the choice before the
+// person made it is followed by one more.
 func (s *SignIn) Execute(ctx context.Context) (domain.Session, error) {
+	current, err := s.join(ctx)
+	if !isChosenSince(ctx, s, err) {
+		return current, err
+	}
+	return s.join(ctx)
+}
+
+func (s *SignIn) join(ctx context.Context) (domain.Session, error) {
 	s.mu.Lock()
 	current := s.getSignIn(ctx)
 	s.mu.Unlock()
 	return waitSignIn(ctx, current)
 }
 
-// Refresh signs in again after a call that sent the failed token was refused. It returns at once when the session
-// changed since.
+func isChosenSince(ctx context.Context, s *SignIn, err error) bool {
+	return errors.Is(err, domain.ErrSyncNotChosen) && s.checkChoice(ctx) == nil
+}
+
+// Refresh signs in again after a call that sent the failed token was refused, as Execute does. It returns at once when the
+// session changed since.
 func (s *SignIn) Refresh(ctx context.Context, failed string) error {
 	s.mu.Lock()
 	if s.token != "" && s.token != failed {
@@ -94,6 +114,9 @@ func (s *SignIn) Refresh(ctx context.Context, failed string) error {
 	current := s.getSignIn(ctx)
 	s.mu.Unlock()
 	_, err := waitSignIn(ctx, current)
+	if isChosenSince(ctx, s, err) {
+		_, err = s.join(ctx)
+	}
 	return err
 }
 
@@ -128,7 +151,7 @@ func (s *SignIn) run(ctx context.Context, current *sharedSignIn) {
 func (s *SignIn) IsDeleted() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.isDeleted
+	return s.deletions > 0
 }
 
 // SetDeleted records that this device deleted the cloud data of the account, and drops the token of the session the
@@ -136,7 +159,7 @@ func (s *SignIn) IsDeleted() bool {
 func (s *SignIn) SetDeleted() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.isDeleted, s.token = true, ""
+	s.token = ""
 	s.deletions++
 }
 
@@ -176,6 +199,9 @@ func (s *SignIn) signInOnce(ctx context.Context) (domain.Session, error) {
 	if err != nil {
 		return domain.Session{}, err
 	}
+	if err := s.checkChoice(ctx); err != nil {
+		return domain.Session{}, err
+	}
 	started := s.deps.Clock.Now()
 	challenge, err := s.deps.Server.GetChallenge(ctx, public.DeviceSignKey)
 	if err != nil {
@@ -198,12 +224,26 @@ func (s *SignIn) signInOnce(ctx context.Context) (domain.Session, error) {
 	if s.deletions != deletions {
 		return domain.Session{}, fmt.Errorf("the cloud data was deleted during the sign-in: %w", domain.ErrUnauthenticated)
 	}
-	s.isDeleted = false
+	s.deletions = 0
 	s.token = current.Token
 	close(s.signedIn)
 	s.signedIn = make(chan struct{})
 	current.ExpiresAt = started.Add(current.ExpiresAt.Sub(getIssuedBy(challenge)))
 	return current, nil
+}
+
+func (s *SignIn) checkChoice(ctx context.Context) error {
+	if s.deps.Choice == nil {
+		return nil
+	}
+	isChosen, err := s.deps.Choice.Execute(ctx)
+	if err != nil {
+		return err
+	}
+	if !isChosen {
+		return domain.ErrSyncNotChosen
+	}
+	return nil
 }
 
 func getIssuedBy(challenge domain.Challenge) time.Time {

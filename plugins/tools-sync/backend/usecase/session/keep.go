@@ -14,6 +14,8 @@ import (
 const (
 	renewBeforeExpiry = 60 * time.Second
 	shortestRenewal   = 5 * time.Second
+	// choiceReadInterval is how often a device that did not choose Numen Sync reads the choice again; the read is local.
+	choiceReadInterval = 5 * time.Second
 )
 
 // SignIns signs this device in and keeps the token of the session.
@@ -53,15 +55,16 @@ type Deps struct {
 
 // Keep signs in with the identity of this device, signs in again before the session ends, and tries again where it
 // cannot after the wait Failures picks. It signs in before the renewal when a call finds the session refused and
-// cannot sign in again.
+// cannot sign in again. A device on which the person did not choose Numen Sync reads the choice again every few seconds, or
+// when Wake is called, and raises nothing.
 type Keep struct {
-	deps    Deps
-	refused chan struct{}
+	deps  Deps
+	woken chan struct{}
 }
 
 // NewKeep returns the use case over the dependencies.
 func NewKeep(deps Deps) *Keep {
-	return &Keep{deps: deps, refused: make(chan struct{}, 1)}
+	return &Keep{deps: deps, woken: make(chan struct{}, 1)}
 }
 
 // Execute runs until ctx ends and returns its error.
@@ -85,6 +88,10 @@ func (u *Keep) Execute(ctx context.Context) error {
 
 func (u *Keep) signIn(ctx context.Context) time.Duration {
 	current, err := u.deps.SignIn.Execute(ctx)
+	if errors.Is(err, domain.ErrSyncNotChosen) {
+		u.deps.Failures.Clear(ctx)
+		return choiceReadInterval
+	}
 	if err != nil {
 		return u.raise(ctx, err)
 	}
@@ -97,7 +104,7 @@ func (u *Keep) waitRenewal(ctx context.Context, wait time.Duration) error {
 	var group sync.WaitGroup
 	group.Go(func() {
 		select {
-		case <-u.refused:
+		case <-u.woken:
 			cancel()
 		case <-waitCtx.Done():
 		}
@@ -127,6 +134,14 @@ func (u *Keep) adopt(ctx context.Context, cause error) error {
 	return u.deps.Chains.AdoptChain(ctx, revoked.Chain)
 }
 
+// Wake ends the wait before the next sign-in, as after the person chose Numen Sync.
+func (u *Keep) Wake() {
+	select {
+	case u.woken <- struct{}{}:
+	default:
+	}
+}
+
 // Refresh signs in again after a call refused the session token failed, and returns why it could not. It returns at once
 // when the session changed since. Callers of the same moment share one sign-in, which a caller that ends does not end.
 // A sign-in that fails ends the wait for the renewal.
@@ -142,8 +157,5 @@ func (u *Keep) wakeOnRefusal(failed string) {
 	if failed == "" || u.deps.SignIn.GetToken() != failed {
 		return
 	}
-	select {
-	case u.refused <- struct{}{}:
-	default:
-	}
+	u.Wake()
 }

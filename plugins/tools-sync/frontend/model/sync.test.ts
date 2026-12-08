@@ -19,6 +19,7 @@ type GetStatusResponse = Awaited<ReturnType<VaultsClient['getStatus']>>
 
 const createStatus = (patch: Partial<GetStatusResponse> = {}): GetStatusResponse => ({
   hasIdentity: true,
+  isSyncChosen: true,
   isReachable: true,
   items: [],
   ...patch,
@@ -94,6 +95,20 @@ describe('createSyncState', () => {
   it('is hidden while the device has no identity', async () => {
     const state = createSyncState(
       createClient(() => Promise.resolve(createStatus({ hasIdentity: false }))),
+    )
+
+    state.start()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(state.phase.value).toBe('hidden')
+    state.stop()
+  })
+
+  it('is hidden while Numen Sync is not chosen and no vault is synced', async () => {
+    const state = createSyncState(
+      createClient(() =>
+        Promise.resolve(createStatus({ isSyncChosen: false, isReachable: false })),
+      ),
     )
 
     state.start()

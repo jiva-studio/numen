@@ -89,8 +89,10 @@ interface DeleteCloudVaultRequest {
   readonly remoteId: string
 }
 
+/** isReachable is false while isSyncChosen is false: the server is not asked before the person chooses Numen Sync. */
 interface GetStatusResponse {
   readonly hasIdentity: boolean
+  readonly isSyncChosen: boolean
   readonly isReachable: boolean
   readonly items: readonly StatusItem[]
 }
@@ -106,7 +108,12 @@ export interface VaultsClient {
   deleteCloudVault(request: DeleteCloudVaultRequest): Promise<void>
 }
 
-const NO_IDENTITY: GetStatusResponse = { hasIdentity: false, isReachable: false, items: [] }
+const NO_IDENTITY: GetStatusResponse = {
+  hasIdentity: false,
+  isSyncChosen: false,
+  isReachable: false,
+  items: [],
+}
 
 const createFailure = (error: ApiError): Error => new ReportedError(error.message)
 

@@ -337,14 +337,15 @@ func (c *Computer) PullDeps() groups.Pulls {
 }
 
 func (c *Computer) JoinDeps() join.Deps {
-	return join.Deps{Identity: c.Account, Server: c.Sessions}
+	return join.Deps{Identity: c.Account, Server: c.Sessions, Choose: nil}
 }
 
 func (c *Computer) SyncDeps() assembly.Deps {
 	catalogSide, shares, revisions := cloud.NewCatalog(c.Cloud, c.Cloud), cloud.NewShares(c.Cloud, c.Cloud), cloud.NewRevisions(c.Cloud)
 	return assembly.Deps{
 		Catalogs: groups.Catalogs{
-			Log:  cataloglog.Deps{Catalog: catalogSide, Format: cloud.CatalogFormat{}, Bodies: syncformat.NewCatalogBodies(), Chain: c.Cloud, Crypto: c.Account, Identity: c.Account, Journals: c.State},
+			Log: cataloglog.Deps{Catalog: catalogSide, Format: cloud.CatalogFormat{}, Bodies: syncformat.NewCatalogBodies(), Chain: c.Cloud, Crypto: c.Account, Identity: c.Account,
+				Journals: c.State, Core: c.Client},
 			Host: c.Host, Links: c.State, Cloud: catalogSide, Challenges: c.Sessions, Forget: c.State, Health: c.NewHealth(), Random: rand.Reader, Locker: c.State, Vaults: c.Vaults,
 		},
 		VaultList: groups.VaultList{
@@ -360,12 +361,13 @@ func (c *Computer) SyncDeps() assembly.Deps {
 			Openers: ports.ShareOpeners{Files: ports.Openers{Blobs: blobseal.Cipher{}, Metas: syncformat.New()}, Logs: syncformat.New()}, Crypto: c.Account, Box: c.Account,
 			Identity: c.Account, Host: c.Host, Notes: c.Notes, State: c.State, Statuses: c.State, Vaults: c.Vaults, Folders: c.Folders, Clock: c.Clock, Locker: c.State,
 		},
-		Subscription: groups.Subscription{Subscriptions: c.getSubscriptions(), Shop: c.Cloud, Identity: c.Account, Health: c.NewHealth()},
+		Subscription: groups.Subscription{Subscriptions: c.getSubscriptions(), Shop: c.Cloud, Identity: c.Account, Health: c.NewHealth(), Choose: nil},
 		Recovery: groups.Recovery{
 			Epochs: c.Cloud, Mirror: c.State, Catalog: catalogSide, CatalogFormat: cloud.CatalogFormat{}, BlobLocations: cloud.NewBlobs(c.Cloud.BlobAPI),
 			Unrestored: c.State, Chain: c.Cloud, Identity: c.Account, Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Metas: syncformat.New(), Crypto: c.Account, Host: c.Host,
 			State: c.State, Clock: c.Clock,
 		},
+		Choose: nil,
 	}
 }
 
@@ -456,7 +458,7 @@ func (c *Computer) RotateDeps() rotatevaultkeys.Deps { return c.SyncDeps().Keys.
 func (c *Computer) ChainDeps() chaincourier.Deps {
 	return chaincourier.Deps{
 		Identity: c.Account, Core: c.Client, Chain: c.Cloud, Health: c.NewHealth(), Clock: c.Clock, Sightings: c.State, Endorse: endorse.NewEndorse(c.EndorseDeps()),
-		Boundaries: revokebounds.NewReadBoundaries(c.BoundaryDeps()),
+		Boundaries: revokebounds.NewReadBoundaries(c.BoundaryDeps()), Choose: nil,
 	}
 }
 
@@ -467,6 +469,7 @@ func (c *Computer) EndorseDeps() endorse.Deps {
 func (c *Computer) LinkDeps() linkcourier.Deps {
 	return linkcourier.Deps{
 		Core: c.Client, Relay: cloud.NewRelay(c.Server.URL, c.Server.NewHTTP()), Health: c.NewHealth(), Clock: c.Clock, Server: c.Server.URL, IsSameAddress: cloud.IsSameAddress,
+		Choose: nil,
 	}
 }
 

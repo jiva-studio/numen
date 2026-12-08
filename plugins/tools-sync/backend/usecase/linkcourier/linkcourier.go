@@ -22,7 +22,7 @@ const (
 	inboundWait     = 10 * time.Second
 )
 
-// Deps are what the courier needs.
+// Deps are what the courier needs. Choose is optional.
 type Deps struct {
 	Core          ports.LinkCore
 	Relay         ports.Relay
@@ -30,6 +30,12 @@ type Deps struct {
 	Clock         ports.Clock
 	Server        string
 	IsSameAddress func(a, b string) bool
+	Choose        Chooser
+}
+
+// Chooser records that the person chose Numen Sync on this device.
+type Chooser interface {
+	Execute(ctx context.Context) error
 }
 
 // Courier runs for as long as the plugin does.
@@ -44,12 +50,13 @@ func NewCourier(deps Deps) *Courier {
 	return &Courier{deps: deps, isRaised: false, isOtherRaised: false}
 }
 
-// channelState is the channel the courier works on: whether it made it, which side it is, and the reader of the
-// messages of the other side.
+// channelState is the channel the courier works on: whether it made it, which side it is, the reader of the
+// messages of the other side, and whether the join by it chose Numen Sync.
 type channelState struct {
 	id        []byte
 	side      relay.Side
 	isClosed  bool
+	isChosen  bool
 	stopWaits context.CancelFunc
 	ended     chan struct{}
 }
@@ -105,9 +112,12 @@ func (u *Courier) carry(ctx context.Context, work ports.LinkWork, created *[]byt
 	}
 	if !bytes.Equal(current.id, work.ChannelID) {
 		stopWaits(current)
-		*current = channelState{id: bytes.Clone(work.ChannelID), side: getSide(work.ChannelID, *created), isClosed: false, stopWaits: nil, ended: nil}
+		*current = channelState{id: bytes.Clone(work.ChannelID), side: getSide(work.ChannelID, *created), isClosed: false, isChosen: false, stopWaits: nil, ended: nil}
 	}
 	if !u.sendBlobs(ctx, current, work.Outbound) {
+		return false
+	}
+	if work.IsJoined && !u.choose(ctx, current) {
 		return false
 	}
 	if work.IsClosed {
@@ -156,6 +166,17 @@ func (u *Courier) sendBlobs(ctx context.Context, current *channelState, blobs []
 			return false
 		}
 	}
+	return true
+}
+
+func (u *Courier) choose(ctx context.Context, current *channelState) bool {
+	if current.isChosen || u.deps.Choose == nil {
+		return true
+	}
+	if u.deps.Choose.Execute(ctx) != nil {
+		return false
+	}
+	current.isChosen = true
 	return true
 }
 

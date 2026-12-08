@@ -5,6 +5,10 @@ Given('{reader} sets up an identity', async ({ person }, reader: ReaderName) => 
   await person.readers.createIdentity(reader)
 })
 
+Given('{reader} opens the sync settings', async ({ person }, reader: ReaderName) => {
+  await person.readers.openSyncSettings(reader)
+})
+
 When(
   'the person shares the folder {string} of the vault {string} with {reader}',
   async ({ person }, folder: string, vault: string, reader: ReaderName) => {

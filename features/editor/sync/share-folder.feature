@@ -12,6 +12,7 @@ Feature: Share a folder with another person
     And the person writes the note "Food/Shopping list" with the text "milk" in the vault "Test"
     And the person writes the note "Plan" with the text "tea" in the vault "Test"
     And the reader sets up an identity
+    And the reader opens the sync settings
 
   Rule: The reader gets the shared folder as a vault of its own
 

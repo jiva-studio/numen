@@ -38,7 +38,7 @@ const createClient = (vaults: Vault[] = [createVault()]) => {
     stopSyncingVault: vi.fn<VaultsClient['stopSyncingVault']>(() => Promise.resolve()),
     deleteCloudVault: vi.fn<VaultsClient['deleteCloudVault']>(() => Promise.resolve()),
     getStatus: vi.fn<VaultsClient['getStatus']>(() =>
-      Promise.resolve({ hasIdentity: true, isReachable: true, items: [] }),
+      Promise.resolve({ hasIdentity: true, isSyncChosen: true, isReachable: true, items: [] }),
     ),
   }
   return client
@@ -251,7 +251,12 @@ describe('useVaults', () => {
 
   it('shows no connection state on a vault row when the server is unreachable', async () => {
     const client = createClient([createVault({ state: 'connected' })])
-    client.getStatus.mockResolvedValue({ hasIdentity: true, isReachable: false, items: [] })
+    client.getStatus.mockResolvedValue({
+      hasIdentity: true,
+      isSyncChosen: true,
+      isReachable: false,
+      items: [],
+    })
     const model = createModel(client)
 
     await model.actions.load()
@@ -262,7 +267,12 @@ describe('useVaults', () => {
 
   it('shows no vault and the missing identity when the device has no identity', async () => {
     const client = createClient([createVault({ state: 'connected' })])
-    client.getStatus.mockResolvedValue({ hasIdentity: false, isReachable: true, items: [] })
+    client.getStatus.mockResolvedValue({
+      hasIdentity: false,
+      isSyncChosen: false,
+      isReachable: true,
+      items: [],
+    })
     const model = createModel(client)
 
     await model.actions.load()
@@ -317,6 +327,38 @@ describe('useVaults', () => {
     await model.actions.load()
 
     expect(model.state.canGetFromCloud.value).toBe(false)
+  })
+
+  it('lists the cloud vaults before Numen Sync is chosen when isAskedFor is set', async () => {
+    const client = createClient()
+    client.getStatus.mockResolvedValue({
+      hasIdentity: true,
+      isSyncChosen: false,
+      isReachable: false,
+      items: [],
+    })
+    const model = useVaults({ client, now: () => NOW, isAskedFor: true })
+
+    await model.actions.load()
+
+    expect(client.listRemoteVaults).toHaveBeenCalledOnce()
+    expect(model.state.cloudVaults.value.map((vault) => vault.name)).toStrictEqual(['Work'])
+  })
+
+  it('lists no cloud vaults before Numen Sync is chosen when isAskedFor is not set', async () => {
+    const client = createClient()
+    client.getStatus.mockResolvedValue({
+      hasIdentity: true,
+      isSyncChosen: false,
+      isReachable: false,
+      items: [],
+    })
+    const model = createModel(client)
+
+    await model.actions.load()
+
+    expect(client.listRemoteVaults).not.toHaveBeenCalled()
+    expect(model.state.cloudVaults.value).toStrictEqual([])
   })
 
   it('still lists the vaults when the vaults of the identity cannot be read', async () => {

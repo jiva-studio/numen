@@ -9,9 +9,23 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
-// Deps are what the use cases of the subscription need.
+// Chooser records that the person chose Numen Sync on this device.
+type Chooser interface {
+	Execute(ctx context.Context) error
+}
+
+// Deps are what the use cases of the subscription need. Choose is optional: ListPlans and LinkSubscription run it
+// before they ask the server.
 type Deps struct {
 	Subscriptions ports.Subscriptions
+	Choose        Chooser
+}
+
+func choose(ctx context.Context, chooser Chooser) error {
+	if chooser == nil {
+		return nil
+	}
+	return chooser.Execute(ctx)
 }
 
 // ReadSubscription reads the subscription of the account from the server.
@@ -25,7 +39,7 @@ func (u *ReadSubscription) Execute(ctx context.Context) (domain.State, error) {
 	return u.deps.Subscriptions.GetSubscription(ctx)
 }
 
-// CreateCheckout asks the server for a payment page.
+// CreateCheckout asks the server for a payment page. Buying a plan chooses Numen Sync on this device.
 type CreateCheckout struct{ deps ShopDeps }
 
 // NewCreateCheckout returns the use case over the dependencies.
@@ -34,10 +48,13 @@ func NewCreateCheckout(deps ShopDeps) *CreateCheckout { return &CreateCheckout{d
 // Execute returns the address of the payment page for the plan. An account with an active subscription gets
 // domain.ErrAlreadySubscribed.
 func (u *CreateCheckout) Execute(ctx context.Context, plan string) (string, error) {
+	if err := choose(ctx, u.deps.Choose); err != nil {
+		return "", err
+	}
 	return u.deps.Shop.CreateCheckout(ctx, plan)
 }
 
-// ListPlans asks the server for the plans it sells.
+// ListPlans asks the server for the plans it sells. Opening the plans chooses Numen Sync on this device.
 type ListPlans struct{ deps Deps }
 
 // NewListPlans returns the use case over the dependencies.
@@ -45,6 +62,9 @@ func NewListPlans(deps Deps) *ListPlans { return &ListPlans{deps: deps} }
 
 // Execute returns the plans in the order of the server, ascending by quota.
 func (u *ListPlans) Execute(ctx context.Context) ([]domain.Plan, error) {
+	if err := choose(ctx, u.deps.Choose); err != nil {
+		return nil, err
+	}
 	return u.deps.Subscriptions.ListPlans(ctx)
 }
 
@@ -60,9 +80,10 @@ func (u *ChangePlan) Execute(ctx context.Context, plan string) (domain.State, er
 	return u.deps.Subscriptions.ChangePlan(ctx, plan)
 }
 
-// ShopDeps supply the checkout and portal operations.
+// ShopDeps supply the checkout and portal operations. Choose is optional: CreateCheckout runs it before it asks the server.
 type ShopDeps struct {
-	Shop ports.Shop
+	Shop   ports.Shop
+	Choose Chooser
 }
 
 // CreatePortalSession asks the server for the page where the person manages the subscription.
@@ -78,7 +99,7 @@ func (u *CreatePortalSession) Execute(ctx context.Context) (string, error) {
 	return u.deps.Shop.CreatePortalSession(ctx)
 }
 
-// LinkSubscription gives the subscription of a license key to the account.
+// LinkSubscription gives the subscription of a license key to the account. Linking a key chooses Numen Sync on this device.
 type LinkSubscription struct{ deps Deps }
 
 // NewLinkSubscription returns the use case over the dependencies.
@@ -88,6 +109,9 @@ func NewLinkSubscription(deps Deps) *LinkSubscription { return &LinkSubscription
 // them: domain.ErrNoSuchKey, ErrKeyUsed, ErrAlreadySubscribed, ErrPaymentReversed, KeyRateLimitedError and
 // ErrBillingUnavailable.
 func (u *LinkSubscription) Execute(ctx context.Context, licenseKey string) (domain.State, error) {
+	if err := choose(ctx, u.deps.Choose); err != nil {
+		return domain.State{}, err
+	}
 	return u.deps.Subscriptions.LinkSubscription(ctx, licenseKey)
 }
 

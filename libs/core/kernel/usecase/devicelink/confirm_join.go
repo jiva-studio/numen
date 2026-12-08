@@ -44,6 +44,7 @@ func (u *ConfirmJoin) Execute(ctx context.Context, approve bool) error {
 		return err
 	}
 	store.sendLocked(link, []byte{messageDone})
+	link.outbox.IsJoined = true
 	store.setPhaseLocked(link, identitydomain.LinkPhaseLinked)
 	return nil
 }

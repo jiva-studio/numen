@@ -32,7 +32,7 @@ const createClient = () => ({
   stopSyncingVault: vi.fn<VaultsClient['stopSyncingVault']>(() => Promise.resolve()),
   deleteCloudVault: vi.fn<VaultsClient['deleteCloudVault']>(() => Promise.resolve()),
   getStatus: vi.fn<VaultsClient['getStatus']>(() =>
-    Promise.resolve({ hasIdentity: true, isReachable: true, items: [] }),
+    Promise.resolve({ hasIdentity: true, isSyncChosen: true, isReachable: true, items: [] }),
   ),
 })
 

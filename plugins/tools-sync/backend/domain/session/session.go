@@ -11,6 +11,8 @@ import (
 var (
 	// ErrNoIdentity means this device holds no identity yet.
 	ErrNoIdentity = errors.New("no identity on this device")
+	// ErrSyncNotChosen means the person has not chosen Numen Sync on this device for this identity and server.
+	ErrSyncNotChosen = errors.New("the person has not chosen Numen Sync on this device")
 	// ErrUpdateRequired means the server needs another protocol version.
 	ErrUpdateRequired = errors.New("the sync server needs another version of Numen")
 	// ErrUnauthenticated means the server refused the sign-in.

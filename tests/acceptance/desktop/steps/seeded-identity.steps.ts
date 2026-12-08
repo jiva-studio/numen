@@ -28,6 +28,6 @@ Given('the person has the synced vault {string}', async ({ person }, vault: stri
 
 Given('the person has the synced vault {string} on two computers', async ({ person }, vault: string) => {
   await setUpFirstComputer(person, vault)
-  await person.computers.restoreIdentity()
+  await person.computers.startSecondComputer()
   await person.computers.connectExisting('second', SECOND_COMPUTER_VAULT, vault)
 })

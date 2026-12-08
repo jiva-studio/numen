@@ -43,7 +43,7 @@ const (
 	idSize      = 16
 )
 
-// Deps are what the use cases of sharing by link need besides the hub.
+// Deps are what the use cases of sharing by link need besides the hub. Choose is optional.
 type Deps struct {
 	Relay         ports.Relay
 	Health        ports.Health
@@ -56,6 +56,12 @@ type Deps struct {
 	Links         ports.ShareLinks
 	Server        string
 	IsSameAddress func(a, b string) bool
+	Choose        Chooser
+}
+
+// Chooser records that the person chose Numen Sync on this device.
+type Chooser interface {
+	Execute(ctx context.Context) error
 }
 
 // Hub keeps the links and requests of the plugin that run: it lives as long as the plugin does, and holds nothing

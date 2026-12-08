@@ -13,6 +13,7 @@ Feature: Leave a shared folder
       Given the person has the synced vault "Test"
       And the person writes the note "Food/Shopping list" with the text "milk" in the vault "Test"
       And the reader sets up an identity
+      And the reader opens the sync settings
       And the person shares the folder "Food" of the vault "Test" with the reader
       And the reader has the note "Shopping list" with the text "milk" in the shared vault "Food"
       When the reader leaves the shared vault "Food"

@@ -17,6 +17,7 @@ const { state, actions } = useVaults({
   client: props.client,
   now: getCurrentDate,
   onConnected: () => emit('close'),
+  isAskedFor: true,
 })
 const { cloudVaults, freeVaults, pendingConfirm, error } = state
 

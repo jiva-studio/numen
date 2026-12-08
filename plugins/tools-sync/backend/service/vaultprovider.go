@@ -14,10 +14,10 @@ type vaultProvider struct{ runtime *runtime }
 
 func newVaultProvider(r *runtime) vaultProvider { return vaultProvider{runtime: r} }
 
-// ListRemoteVaults returns the cloud vaults of the account, or none while the plugin cannot reach them: no server, no identity, no sign-in, an unreachable server.
+// ListRemoteVaults returns the cloud vaults of the account, or none while the plugin cannot reach them: no server, no identity, Numen Sync not chosen, no sign-in, an unreachable server.
 func (p vaultProvider) ListRemoteVaults(ctx context.Context) ([]vaultprovider.RemoteVault, error) {
 	remote, err := handle(ctx, p.runtime, api.MethodListRemoteVaults, func(b *Backend) (api.ListRemoteVaultsResponse, error) {
-		return b.Vaults.ListRemoteVaults(ctx, api.ListRemoteVaultsRequest{})
+		return b.Vaults.ReadRemoteVaults(ctx, api.ListRemoteVaultsRequest{})
 	})
 	if err != nil {
 		if providerwire.IsOffline(err) {

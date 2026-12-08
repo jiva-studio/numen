@@ -25,6 +25,7 @@ const NOT_SEEN = 'The payment is not seen yet. Open this page again after you pa
 
 const createResponse = (patch: Partial<SubscriptionResponse> = {}): SubscriptionResponse => ({
   hasIdentity: true,
+  isSyncChosen: true,
   phase: 'none',
   periodEndAt: '',
   writesEndAt: '',

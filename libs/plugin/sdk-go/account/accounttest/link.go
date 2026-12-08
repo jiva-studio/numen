@@ -29,6 +29,7 @@ type fakeLink struct {
 	wantsChannel bool
 	channel      []byte
 	isClosed     bool
+	isJoined     bool
 	outbound     []fakeBlob
 	inbound      chan []byte
 	changed      chan struct{}
@@ -160,6 +161,19 @@ func (f *Fake) CloseLink() error {
 	return nil
 }
 
+// JoinLink makes this device join the account of the link in progress, as the person confirming the account does, so the next work
+// says the device joined.
+func (f *Fake) JoinLink() error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.link == nil {
+		return errors.New("no link is in progress")
+	}
+	f.link.isJoined = true
+	f.link.bump()
+	return nil
+}
+
 // AdvanceEpoch makes the host revoke a device that never signed in: the chain of the host grows by that
 // device and its revoke, and the account keys of the host are the new ones at once. The server is not notified of it
 // until the plugin publishes the chain.
@@ -275,7 +289,7 @@ func (f *Fake) readWork(since uint64) (*v1.GetLinkWorkResponse, <-chan struct{})
 	link.outbound = kept
 	response := &v1.GetLinkWorkResponse{
 		Version: link.version, IsActive: !link.isClosed || len(kept) > 0, WantsChannel: link.wantsChannel,
-		ChannelId: link.channel, IsClosed: link.isClosed, Server: link.server,
+		ChannelId: link.channel, IsClosed: link.isClosed, IsJoined: link.isJoined, Server: link.server,
 	}
 	for _, blob := range kept {
 		response.Outbound = append(response.Outbound, blob.body)

@@ -20,7 +20,7 @@ const createVault = (patch: Partial<Vault> = {}): Vault => ({
 
 const createClient = (vaults: Vault[]) => ({
   getStatus: vi.fn<VaultsClient['getStatus']>(() =>
-    Promise.resolve({ hasIdentity: true, isReachable: true, items: [] }),
+    Promise.resolve({ hasIdentity: true, isSyncChosen: true, isReachable: true, items: [] }),
   ),
   listVaults: vi.fn<VaultsClient['listVaults']>(() => Promise.resolve({ vaults })),
 })

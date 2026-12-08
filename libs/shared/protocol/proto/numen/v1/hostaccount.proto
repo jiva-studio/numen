@@ -175,6 +175,8 @@ message GetLinkWorkResponse {
   repeated bytes outbound = 6;
   // is_closed is true when the link ended: close the channel.
   bool is_closed = 7;
+  // is_joined is true on the new device once the person confirmed the account it joined.
+  bool is_joined = 8;
 }
 
 message SetLinkChannelRequest {

@@ -20,7 +20,12 @@ const stubServer = (server: Server) => {
     switch (method) {
       case 'GetStatus':
         return Promise.resolve(
-          Response.json({ hasIdentity: server.hasIdentity, isReachable: true, items: [] }),
+          Response.json({
+            hasIdentity: server.hasIdentity,
+            isSyncChosen: server.hasIdentity,
+            isReachable: true,
+            items: [],
+          }),
         )
       case 'ListVaults':
         return Promise.resolve(Response.json({ vaults: [] }))
@@ -33,6 +38,7 @@ const stubServer = (server: Server) => {
         return Promise.resolve(
           Response.json({
             hasIdentity: server.hasIdentity,
+            isSyncChosen: server.hasIdentity,
             phase: 'none',
             periodEndAt: '',
             writesEndAt: '',

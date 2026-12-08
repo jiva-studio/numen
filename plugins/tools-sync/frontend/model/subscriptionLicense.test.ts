@@ -24,6 +24,7 @@ const PORTAL_URL = 'http://127.0.0.1:8787/portal/'
 
 const createResponse = (patch: Partial<SubscriptionResponse> = {}): SubscriptionResponse => ({
   hasIdentity: true,
+  isSyncChosen: true,
   phase: 'none',
   periodEndAt: '',
   writesEndAt: '',

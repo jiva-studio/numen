@@ -23,8 +23,10 @@ import { WindowDriver } from './window.js'
 const SYNC_PLUGIN = 'md.numen.tools.sync'
 const PLUGIN_NAME = 'Numen Sync'
 const SYNC_TAB = 'Sync'
+const ABOUT_TAB = 'About'
 const ACCEPT = 'Accept a shared folder...'
 const LINK = 'Invitation link'
+const SHARED_FOLDERS = 'Shared folders'
 /** The code the dialog shows while it waits for the owner: six digits in two groups. */
 const CODE = /^\d{3} \d{3}$/
 /** The own vault of a reader: the application needs one to start. */
@@ -107,6 +109,20 @@ export class SharedReaderDriver {
     return reader.settings.showPluginSection(PLUGIN_NAME, SYNC_TAB)
   }
 
+  private async reopenShares(reader: Reader): Promise<Locator> {
+    const page = await reader.settings.showPage(PLUGIN_NAME)
+    await page.getByRole('tab', { name: ABOUT_TAB, exact: true }).click()
+    return this.showShares(reader)
+  }
+
+  /** Opens the settings "Sync" of the reader, with its card "Shared folders", and waits until the server knows the reader. */
+  async openSyncSettings(name: ReaderName): Promise<void> {
+    const reader = this.require(name)
+    const panel = await this.showShares(reader)
+    await expect(panel.getByText(SHARED_FOLDERS, { exact: true }).first()).toBeVisible()
+    await this.parts.sync.expectAccountOfWords(reader.identity.getWords())
+  }
+
   private async openAccept(reader: Reader): Promise<Locator> {
     await reader.application.runCommand(ACCEPT)
     const dialog = reader.scenario.page.getByRole('dialog')
@@ -181,12 +197,15 @@ export class SharedReaderDriver {
       .toBeUndefined()
   }
 
-  /** Leaves the shared folder from the row menu of the page "Shared folders" and remembers where its folder was. */
+  /**
+   * Leaves the shared folder from the row menu of the page "Shared folders" and remembers where its folder was. The page
+   * reads the shares when it is shown, so it is shown again from another tab: a share accepted while it was open appears.
+   */
   async leaveShare(name: ReaderName, vault: string): Promise<void> {
     const reader = this.require(name)
     const folder = await this.findVaultFolder(reader, vault)
     if (folder !== undefined) this.left.set(`${name}/${vault}`, folder)
-    const panel = await this.showShares(reader)
+    const panel = await this.reopenShares(reader)
     const actions = panel.getByRole('button', { name: `Actions for ${vault}`, exact: true })
     await actions.click()
     await reader.scenario.page.getByRole('menuitem', { name: 'Leave', exact: true }).click()

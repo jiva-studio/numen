@@ -45,6 +45,7 @@ function createSession(
       manage: vi.fn(() => Promise.resolve()),
       unlink: vi.fn(() => Promise.resolve()),
       openPage: vi.fn(() => Promise.resolve()),
+      openPlans: vi.fn(() => Promise.resolve()),
     },
   }
   return session
