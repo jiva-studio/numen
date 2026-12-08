@@ -6,7 +6,10 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/accountdata"
 )
 
@@ -92,5 +95,48 @@ func TestDeleteCloudData_KeepsTheChoiceWhenTheServerRefusesTheDeletion(t *testin
 
 	if isChosen, err := choice.IsChosen(t.Context(), account); err != nil || !isChosen {
 		t.Error("the choice was cleared although the account was not deleted, want it kept")
+	}
+}
+
+// vaults are the vaults of this device and their links: a vault with no entry in links is not connected.
+type vaults struct {
+	ports.Host
+	links     map[domain.VaultID]error
+	forgotten []domain.VaultID
+}
+
+func (v *vaults) GetVaults(context.Context) ([]domain.Vault, error) {
+	return []domain.Vault{{ID: "here"}, {ID: "elsewhere"}, {ID: "plain"}}, nil
+}
+
+func (v *vaults) ReadLink(_ context.Context, id domain.VaultID) (vaultlink.Link, error) {
+	err, isLinked := v.links[id]
+	if !isLinked {
+		return vaultlink.Link{}, vaultlink.ErrNotConnected
+	}
+	return vaultlink.Link{RemoteVaultID: string(id)}, err
+}
+
+func (v *vaults) ForgetVault(_ context.Context, id domain.VaultID) error {
+	v.forgotten = append(v.forgotten, id)
+	return nil
+}
+
+func (v *vaults) LockVault(context.Context, domain.VaultID) (func(), error) { return func() {}, nil }
+
+func TestDeleteCloudData_ForgetsOnlyTheVaultsLinkedToTheServer(t *testing.T) {
+	t.Parallel()
+	device := &vaults{links: map[domain.VaultID]error{"here": nil, "elsewhere": vaultlink.ErrOtherServer}}
+	deps := accountdata.Deps{
+		Identity: identity{}, Challenges: challenges{}, Account: server{}, Deletion: &deletion{}, Choice: &choices{},
+		Vaults: device, Links: device,
+	}
+
+	if err := accountdata.NewDeleteCloudData(deps).Execute(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if !slices.Equal(device.forgotten, []domain.VaultID{"here"}) {
+		t.Errorf("forgotten = %v, want only the vault linked to the server", device.forgotten)
 	}
 }
