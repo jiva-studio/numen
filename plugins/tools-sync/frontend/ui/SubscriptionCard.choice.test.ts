@@ -235,69 +235,86 @@ describe('SubscriptionCard while Choose a plan is open', () => {
   })
 })
 
-describe('SubscriptionCard when Choose a plan reveals an ended subscription', () => {
-  const ENDED: SubscriptionResponse = {
-    ...CHOSEN_WITHOUT_SUBSCRIPTION,
-    phase: 'readOnly',
-    plan: 'plan-100',
-    quotaBytes: 100 * GIB,
-    periodEndAt: '2026-11-20T12:00:00Z',
-    writesEndAt: '2026-11-27T12:00:00Z',
-    deleteAt: '2027-01-26T12:00:00Z',
-    actions: ['openBillingPortal'],
+const ENDED: SubscriptionResponse = {
+  ...CHOSEN_WITHOUT_SUBSCRIPTION,
+  phase: 'readOnly',
+  plan: 'plan-100',
+  quotaBytes: 100 * GIB,
+  periodEndAt: '2026-11-20T12:00:00Z',
+  writesEndAt: '2026-11-27T12:00:00Z',
+  deleteAt: '2027-01-26T12:00:00Z',
+  actions: ['openBillingPortal'],
+}
+
+/**
+ * Opens Choose a plan on a device that has not chosen Numen Sync and answers each read of the subscription by hand:
+ * the choice is recorded and the next read answers with the subscription after it; a read asked before the choice
+ * answers after it and clears the plans; the next read loads them again. Then picks 10 GB and subscribes.
+ */
+const buyThroughChoice = async (afterChoice: SubscriptionResponse) => {
+  const reads: ((answer: SubscriptionResponse) => void)[] = []
+  const client = createClient([])
+  client.getSubscription.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        reads.push(resolve)
+      }),
+  )
+  const wrapper = mount(SubscriptionCard, {
+    props: {
+      client,
+      openExternal: vi.fn<PluginContext['identity']['openExternal']>(() =>
+        Promise.resolve(asValue(null)),
+      ),
+      refreshMs: { noIdentity: 10, ready: 10, unreachable: 10 },
+    },
+    attachTo: document.body,
+  })
+  mounted.push(wrapper)
+  const answerRead = async (index: number, answer: SubscriptionResponse) => {
+    await vi.waitFor(() => {
+      expect(reads.length).toBeGreaterThan(index)
+    })
+    reads[index]?.(answer)
+    await flushPromises()
+  }
+  const expectDialogOpen = () => {
+    expect(findDialog('Choose a plan')).toBeDefined()
+    expect(wrapper.find('.subscription__offer').exists()).toBe(false)
   }
 
-  it('keeps the dialog open through the choice and a second load of the plans, and buys the plan picked', async () => {
-    const reads: ((answer: SubscriptionResponse) => void)[] = []
-    const client = createClient([])
-    client.getSubscription.mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          reads.push(resolve)
-        }),
-    )
-    const wrapper = mount(SubscriptionCard, {
-      props: {
-        client,
-        openExternal: vi.fn<PluginContext['identity']['openExternal']>(() =>
-          Promise.resolve(asValue(null)),
-        ),
-        refreshMs: { noIdentity: 10, ready: 10, unreachable: 10 },
-      },
-      attachTo: document.body,
-    })
-    mounted.push(wrapper)
-    const answerRead = async (index: number, answer: SubscriptionResponse) => {
-      await vi.waitFor(() => {
-        expect(reads.length).toBeGreaterThan(index)
-      })
-      reads[index]?.(answer)
-      await flushPromises()
-    }
-    const expectDialogOpen = () => {
-      expect(findDialog('Choose a plan')).toBeDefined()
-      expect(wrapper.find('.subscription__offer').exists()).toBe(false)
-    }
+  await answerRead(0, NOT_CHOSEN)
+  await vi.waitFor(() => {
+    expect(reads).toHaveLength(2)
+  })
+  await openPlans(wrapper)
+  findTile('10 GB')?.click()
+  await flushPromises()
+  await answerRead(2, afterChoice)
+  expectDialogOpen()
+  await answerRead(1, NOT_CHOSEN)
+  expectDialogOpen()
+  await answerRead(3, afterChoice)
+  await vi.waitFor(() => {
+    expect(client.listPlans).toHaveBeenCalledTimes(2)
+    expect(findTile('10 GB')).not.toBeNull()
+  })
+  expectDialogOpen()
+  expect(findTile('10 GB')?.getAttribute('aria-checked')).toBe('true')
+  findButton('Subscribe')?.click()
+  await flushPromises()
+  return client
+}
 
-    await answerRead(0, NOT_CHOSEN)
-    await vi.waitFor(() => {
-      expect(reads).toHaveLength(2)
-    })
-    await openPlans(wrapper)
-    await answerRead(2, ENDED)
-    expectDialogOpen()
-    await answerRead(1, NOT_CHOSEN)
-    expectDialogOpen()
-    await answerRead(3, ENDED)
-    await vi.waitFor(() => {
-      expect(client.listPlans).toHaveBeenCalledTimes(2)
-      expect(findTile('10 GB')).not.toBeNull()
-    })
-    expectDialogOpen()
-    findTile('10 GB')?.click()
-    await flushPromises()
-    findButton('Subscribe')?.click()
-    await flushPromises()
+describe('SubscriptionCard while Choose a plan records the choice of Numen Sync', () => {
+  it('keeps the dialog and the picked plan when the plans load again on a new identity, and buys the plan picked', async () => {
+    const client = await buyThroughChoice(CHOSEN_WITHOUT_SUBSCRIPTION)
+
+    expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('plan-10')
+  })
+
+  it('keeps the dialog open when the choice reveals an ended subscription, and buys the plan picked', async () => {
+    const client = await buyThroughChoice(ENDED)
 
     expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('plan-10')
   })
