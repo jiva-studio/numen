@@ -11,15 +11,15 @@ tags:
 draft: false
 ---
 
-Plain Markdown files in a folder are easy to back up, diff, and open ten years from now. They stop feeling fast once a vault grows past ten thousand notes, or after you import a few thousand book clippings and research excerpts. Opening the app turns into a multi-second pause while something re-walks and re-parses the folder, and typing into a search box stalls while the filesystem gets scanned or a background job holds a lock.
+Disabling FTS5 automerge or setting pgsz to 8,000 increased bulk-load time by about 70% in our 10,000-note test. In a later CPU profile of a 10,000-note scan, over a fifth of the samples were in SQLite's SQL parser, compiling the same statements again and again. Both results come from the pure-Go SQLite index we measured over 1,000, 10,000, and 100,000 Markdown notes.
 
-The standard fix is to treat the `.md` files on disk as the only source of truth and maintain a single local SQLite database as a disposable index. If the database is deleted or falls behind, the application rebuilds it from the folder without losing a byte of user data. For a desktop application written in Go, `modernc.org/sqlite` makes that index pure Go: no CGO, no C cross-compiler matrix for macOS, Linux, and Windows, and a single build pipeline.
+The index follows a common design: treat the `.md` files on disk as the only source of truth and maintain a single local SQLite database as a disposable index. If the database is deleted or falls behind, the application rebuilds it from the folder without losing a byte of user data. For a desktop application written in Go, `modernc.org/sqlite` makes that index pure Go: no CGO, no C cross-compiler matrix for macOS, Linux, and Windows, and a single build pipeline.
 
-We wanted to know where pure-Go SQLite in WAL mode (`synchronous = NORMAL`, single writer connection) actually holds up and where it bends across 1,000, 10,000, and 100,000 Markdown notes. Along the way, the most repeated SQLite FTS5 bulk-load advice on the internet made our indexer 1.7x slower, and SQLite turned out to spend over a fifth of a scan's CPU time parsing the same SQL statements again and again.
+The database runs in WAL mode (`synchronous = NORMAL`) with a single writer connection.
 
 ## What happens at 1,000, 10,000, and 100,000 notes
 
-We measured the indexing and query layer on 2026-12-09 on two laptops: a MacBook Air with an Apple M4 (10 cores, 24 GB RAM, macOS 26.6.2, Go 1.26) and a Linux laptop with an AMD Ryzen 7 6800U (8 cores / 16 threads, 13 GB RAM, Go 1.26).
+We measured the indexing and query layer in December 2026 on two laptops: a MacBook Air with an Apple M4 (10 cores, 24 GB RAM, macOS 26.6.2, Go 1.26) and a Linux laptop with an AMD Ryzen 7 6800U (8 cores / 16 threads, 13 GB RAM, Go 1.26).
 
 | Operation | M4 (1k) | M4 (10k) | Ryzen 7 (1k) | Ryzen 7 (10k) |
 | --- | ---: | ---: | ---: | ---: |
@@ -31,51 +31,41 @@ We measured the indexing and query layer on 2026-12-09 on two laptops: a MacBook
 
 Cold scans grow roughly linearly from 1,000 to 10,000 notes, at about half a millisecond per note on the M4 and one millisecond per note on the Ryzen 7, slightly more per note at the larger size. That cost is paid once, when a vault is opened for the first time or after a schema rebuild.
 
-What startup actually pays is the warm scan. At 10,000 notes, a warm scan finishes in 39 ms on the M4 and 53 ms on the Ryzen 7. An earlier profile on the same Ryzen 7, of a 50 ms warm scan, splits it into roughly 13 ms to read the stored file metadata out of SQLite and 34 ms to walk the directory tree and `stat` each file. The walker checks the `.md` extension from the directory entry before opening anything, so unchanged files are never read. Once the app is running, a filesystem watcher delivers edited paths directly, avoiding full walks altogether; in a load test on 2026-09-01, the path from a saved edit to a client notification took about 66 ms. It has not been re-measured since passage chunking was added.
+What startup actually pays is the warm scan. At 10,000 notes, a warm scan finishes in 39 ms on the M4 and 53 ms on the Ryzen 7. An earlier profile on the same Ryzen 7, of a 50 ms warm scan, splits it into roughly 13 ms to read the stored file metadata out of SQLite and 34 ms to walk the directory tree and `stat` each file. The walker checks the `.md` extension from the directory entry before opening anything, so unchanged files are never read. Once the app is running, a filesystem watcher delivers edited paths directly, avoiding full walks altogether; in a load test in September 2026, the path from a saved edit to a client notification took about 66 ms.
 
 Going from 1,000 to 10,000 notes moves the link and backlink queries by fractions of a millisecond, because both hit B-tree indexes directly.
 
 The search row is the expensive case: generated notes are built from a 20-word vocabulary, so every query matches every note and the whole vault has to be ranked. Real queries look like the rare-term case below.
 
-To test the upper end of realistic personal archives, we ran the 100,000-note load test on the Apple M4 on 2026-12-09. Each note is indexed both at the note level and as tiled passage chunks so search can jump straight to a paragraph inside a long document. A cold scan of all 100,000 notes took 1 minute 27 seconds (0.87 ms per note, against 0.47 ms per note in the same test at 10,000), the finished index is 428 MB, and a warm scan, with nothing changed, took 1.39 s.
+To test the upper end of realistic personal archives, we ran the 100,000-note load test on the Apple M4. Each note is indexed both at the note level and as tiled passage chunks so search can jump straight to a paragraph inside a long document. A cold scan of all 100,000 notes took 1 minute 27 seconds (0.87 ms per note, against 0.47 ms per note in the same test at 10,000), the finished index is 428 MB, and a warm scan, with nothing changed, took 1.39 s.
 
 The load test also checks whether background indexing blocks search. Four concurrent reader goroutines ran full-text queries while a writer continuously rewrote the vault in the background. Because WAL mode lets readers query a consistent snapshot without waiting on the single writer connection, a rare term (planted in about 100 of the 100,000 notes) came back in 1 ms at the median and the 95th percentile and 2 ms at the 99th, against a 50 ms target. A query that matches every note in the generated vault is a different matter: ranking all 100,000 matches took 671 ms at the median, against 47 ms for the same query at 10,000 notes.
 
 <figure>
-<svg viewBox="0 0 680 215" role="img" aria-label="Horizontal bar chart showing rare-term search latency on 100,000 notes under concurrent writes (p50 1 ms, p95 1 ms, p99 2 ms) compared against a 50 ms target line, alongside 10,000-note warm startup scan times on Apple M4 (39 ms) and AMD Ryzen 7 (53 ms).">
-<text x="4" y="18" font-size="12.5" font-weight="700" fill="var(--ink)">100k-note search under concurrent writes and 10k-note warm startup</text>
+<svg viewBox="0 0 680 150" role="img" aria-label="Horizontal bar chart of median FTS5 search latency on 100,000 notes under concurrent writes on Apple M4: 1 ms for a rare term matching about 100 notes and 671 ms for a term matching every note, against a 50 ms target line.">
+<text x="4" y="18" font-size="12.5" font-weight="700" fill="var(--ink)">Median search latency, 100,000 notes under concurrent writes</text>
 <text x="674" y="18" text-anchor="end" font-size="10.5" font-weight="700" font-family="var(--font-mono)" fill="var(--muted)">ms</text>
-<line x1="200" y1="42" x2="200" y2="188" stroke="var(--border)" stroke-width="1" />
-<line x1="297.5" y1="42" x2="297.5" y2="188" stroke="var(--border)" stroke-width="1" stroke-dasharray="2 3" />
-<line x1="395" y1="42" x2="395" y2="188" stroke="var(--border)" stroke-width="1" stroke-dasharray="2 3" />
-<line x1="492.5" y1="42" x2="492.5" y2="188" stroke="var(--border)" stroke-width="1" stroke-dasharray="2 3" />
-<line x1="590" y1="42" x2="590" y2="188" stroke="var(--border)" stroke-width="1" stroke-dasharray="2 3" />
-<line x1="525" y1="38" x2="525" y2="118" stroke="var(--muted)" stroke-width="1.25" stroke-dasharray="4 3" />
-<text x="525" y="33" text-anchor="middle" font-size="10.5" font-family="var(--font-mono)" fill="var(--muted)">50 ms target</text>
-<text x="190" y="57" text-anchor="end" font-size="11.5" font-weight="600" fill="var(--ink)">Search p50 (100k notes)</text>
-<rect x="200" y="45" width="6.5" height="16" rx="3" fill="var(--rust)" />
-<text x="674" y="57" text-anchor="end" font-size="11.5" font-weight="700" font-family="var(--font-mono)" fill="var(--rust)">1 ms</text>
-<text x="190" y="83" text-anchor="end" font-size="11.5" font-weight="600" fill="var(--ink)">Search p95 (100k notes)</text>
-<rect x="200" y="71" width="6.5" height="16" rx="3" fill="var(--rust)" />
-<text x="674" y="83" text-anchor="end" font-size="11.5" font-weight="700" font-family="var(--font-mono)" fill="var(--rust)">1 ms</text>
-<text x="190" y="109" text-anchor="end" font-size="11.5" font-weight="600" fill="var(--ink)">Search p99 (100k notes)</text>
-<rect x="200" y="97" width="13" height="16" rx="3" fill="var(--rust)" />
-<text x="674" y="109" text-anchor="end" font-size="11.5" font-weight="700" font-family="var(--font-mono)" fill="var(--rust)">2 ms</text>
-<line x1="4" y1="124" x2="674" y2="124" stroke="var(--border)" stroke-width="1" stroke-dasharray="2 3" />
-<text x="190" y="148" text-anchor="end" font-size="11.5" fill="var(--muted)">Warm scan, 10k (Apple M4)</text>
-<rect x="200" y="136" width="254" height="16" rx="3" fill="var(--border-strong)" />
-<text x="674" y="148" text-anchor="end" font-size="11.5" font-family="var(--font-mono)" fill="var(--muted)">39 ms</text>
-<text x="190" y="174" text-anchor="end" font-size="11.5" fill="var(--muted)">Warm scan, 10k (Ryzen 7)</text>
-<rect x="200" y="162" width="345" height="16" rx="3" fill="var(--border-strong)" />
-<text x="674" y="174" text-anchor="end" font-size="11.5" font-family="var(--font-mono)" fill="var(--muted)">53 ms</text>
-<line x1="200" y1="188" x2="590" y2="188" stroke="var(--border)" stroke-width="1" />
-<text x="200" y="205" text-anchor="middle" font-size="10.5" font-family="var(--font-mono)" fill="var(--muted)">0</text>
-<text x="297.5" y="205" text-anchor="middle" font-size="10.5" font-family="var(--font-mono)" fill="var(--muted)">15</text>
-<text x="395" y="205" text-anchor="middle" font-size="10.5" font-family="var(--font-mono)" fill="var(--muted)">30</text>
-<text x="492.5" y="205" text-anchor="middle" font-size="10.5" font-family="var(--font-mono)" fill="var(--muted)">45</text>
-<text x="590" y="205" text-anchor="middle" font-size="10.5" font-family="var(--font-mono)" fill="var(--muted)">60 ms</text>
+<line x1="200" y1="42" x2="200" y2="112" stroke="var(--border)" stroke-width="1" />
+<line x1="305" y1="42" x2="305" y2="112" stroke="var(--border)" stroke-width="1" stroke-dasharray="2 3" />
+<line x1="410" y1="42" x2="410" y2="112" stroke="var(--border)" stroke-width="1" stroke-dasharray="2 3" />
+<line x1="515" y1="42" x2="515" y2="112" stroke="var(--border)" stroke-width="1" stroke-dasharray="2 3" />
+<line x1="620" y1="42" x2="620" y2="112" stroke="var(--border)" stroke-width="1" stroke-dasharray="2 3" />
+<line x1="230" y1="38" x2="230" y2="112" stroke="var(--muted)" stroke-width="1.25" stroke-dasharray="4 3" />
+<text x="230" y="33" text-anchor="middle" font-size="10.5" font-family="var(--font-mono)" fill="var(--muted)">50 ms target</text>
+<text x="190" y="63" text-anchor="end" font-size="11.5" font-weight="600" fill="var(--ink)">Rare term (~100 matches)</text>
+<rect x="200" y="50" width="2" height="18" rx="1" fill="var(--rust)" />
+<text x="674" y="63" text-anchor="end" font-size="11.5" font-weight="700" font-family="var(--font-mono)" fill="var(--rust)">1 ms</text>
+<text x="190" y="97" text-anchor="end" font-size="11.5" fill="var(--muted)">Term in every note</text>
+<rect x="200" y="84" width="402.6" height="18" rx="3" fill="var(--border-strong)" />
+<text x="674" y="97" text-anchor="end" font-size="11.5" font-family="var(--font-mono)" fill="var(--muted)">671 ms</text>
+<line x1="200" y1="112" x2="620" y2="112" stroke="var(--border)" stroke-width="1" />
+<text x="200" y="130" text-anchor="middle" font-size="10.5" font-family="var(--font-mono)" fill="var(--muted)">0</text>
+<text x="305" y="130" text-anchor="middle" font-size="10.5" font-family="var(--font-mono)" fill="var(--muted)">175</text>
+<text x="410" y="130" text-anchor="middle" font-size="10.5" font-family="var(--font-mono)" fill="var(--muted)">350</text>
+<text x="515" y="130" text-anchor="middle" font-size="10.5" font-family="var(--font-mono)" fill="var(--muted)">525</text>
+<text x="620" y="130" text-anchor="middle" font-size="10.5" font-family="var(--font-mono)" fill="var(--muted)">700 ms</text>
 </svg>
-<figcaption>Rare-term FTS5 search latency on 100,000 notes (428 MB index) with four concurrent readers and continuous background writes, measured 2026-12-09 on the Apple M4. Below: warm startup scans on 10,000 notes, measured 2026-12-09. The 50 ms target applies to search only.</figcaption>
+<figcaption>Median FTS5 search latency on 100,000 notes (428 MB index) on the Apple M4, with four concurrent readers and continuous background writes. A rare term returns in 1 ms; ranking a term that matches every note takes 671 ms.</figcaption>
 </figure>
 
 ## Tuning that backfired, and a fifth of the CPU in the SQL parser
@@ -86,7 +76,7 @@ The two most popular FTS5 bulk-load recommendations actively hurt performance. D
 
 Larger write batches barely moved the needle: jumping from 500-note transactions to 5,000-note transactions shaved 7% off wall time while consuming ten times the memory. Setting `synchronous = OFF` gave a 13% speedup, which is a poor trade when a power loss can leave a corrupt database file instead of a merely stale one.
 
-After we added passage-level chunking, cold scans slowed down, and this time we took a CPU profile of a 10,000-note scan (2026-09-06, Ryzen 7). Reading `.md` files off disk accounted for about 1% of samples, and Markdown parsing took only a few percent. Over **22% of all CPU samples** were spent inside SQLite's SQL parser (`sqlite3RunParser`), compiling the same two dozen statements roughly 150,000 times during a single scan.
+After we added passage-level chunking, cold scans slowed down, and this time we took a CPU profile of a 10,000-note scan (September 2026, Ryzen 7). Reading `.md` files off disk accounted for about 1% of samples, and Markdown parsing took only a few percent. Over **22% of all CPU samples** were spent inside SQLite's SQL parser (`sqlite3RunParser`), compiling the same two dozen statements roughly 150,000 times during a single scan.
 
 Two separate issues were causing that waste:
 

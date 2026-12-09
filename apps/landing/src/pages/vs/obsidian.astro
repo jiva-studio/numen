@@ -190,7 +190,11 @@ const description =
             <li>Callouts (<code>&gt; [!note]</code>) show as ordinary quotes.</li>
             <li>Math, Mermaid diagrams, highlights (<code>==text==</code>), comments (<code>%% … %%</code>), and footnotes stay as plain text.</li>
             <li>Block references (<code>[[Note#^id]]</code>) open the note but do not jump to the block.</li>
-            <li><code>aliases:</code> is not used to resolve links; a link resolves by file name.</li>
+            <li>
+              <code>aliases:</code> and <code>title:</code> are not used to resolve links. A link
+              resolves as an exact path from the vault root, then as a path relative to the linking
+              note's folder, then by file name (the nearest file if several share the name).
+            </li>
             <li>Inline <code>#tags</code> in the body are not read; only <code>tags:</code> in frontmatter counts.</li>
           </ul>
 
@@ -202,19 +206,10 @@ const description =
 
           <h2>Everyday differences</h2>
 
-          <h3>Built in vs. plugin assembly</h3>
           <p>
-            Obsidian starts small and grows through plugins, which suits people who like to tune
-            their setup; the cost is keeping several plugins working together across updates. Numen
-            builds reading, recognition, transcription, and the assistant into the app, so a search
-            covers notes, books, and recordings at once.
-          </p>
-
-          <h3>One note's neighbors vs. the whole vault</h3>
-          <p>
-            A graph of the whole vault is readable at fifty notes and crowded at a few thousand. The
-            plex keeps the current note in the middle, its parents above, its children below, and
-            links across the hierarchy to the side. Moving to a neighbor redraws the map around it.
+            To find a sentence in lectures you have already recorded, Numen transcribes them on your
+            computer and searches the transcripts with your notes and books; a result plays the
+            recording from that moment. In Obsidian that takes community plugins or another app.
           </p>
 
           <h2>See how Numen works in practice</h2>

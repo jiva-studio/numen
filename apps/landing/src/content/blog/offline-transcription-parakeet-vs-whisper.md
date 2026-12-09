@@ -11,13 +11,9 @@ tags:
 draft: false
 ---
 
-If you keep lecture recordings, interviews, or seminar audio next to your Markdown notes, you run into the same bottleneck quickly: audio is opaque to search. You remember that a speaker explained a particular proof or named a paper forty minutes into a recording, and the only way to find it is scrubbing through a waveform.
+On a Ryzen 7 6800U CPU, `parakeet-tdt-0.6b-v3` (INT8, ONNX) transcribed Russian and English speech two to four times faster than `whisper small`, with a lower word error rate in both languages. On an Apple M4, it transcribed 30 minutes of an English talk in under a minute.
 
-Uploading private lectures or research interviews to a cloud transcription API is often out of the question. Running speech recognition locally on a laptop sounds solved until you actually try to process a folder of ten one-hour recordings.
-
-Whisper is the default starting point for local transcription, and on a laptop CPU it hits a few recurring friction points. The accurate checkpoints run close to real-time or slower without a GPU, turning a folder of lectures into an all-afternoon job with the fan pinned at maximum. When a speaker pauses to write on a board or a room goes quiet, Whisper's 30-second input window tends to hallucinate phantom phrases like "Thank you for watching" or loop a sentence until speech resumes, a behavior reported for years in the Whisper project's own discussions. And while macOS has polished Whisper apps, Linux and Windows users often end up wiring a CLI transcriber, a file-renaming script, and a separate timestamp player together.
-
-We wanted offline transcription that runs on Linux, Windows, and macOS without a discrete GPU, finishes well ahead of real-time, and produces clickable timestamps. Before picking a model, we measured NVIDIA's `parakeet-tdt-0.6b-v3` (quantized to INT8 in ONNX) against Whisper `tiny`, `small`, and `large-v3-turbo` across both `ggml` and ONNX Runtime.
+We were choosing a model for offline transcription on Linux, Windows, and macOS without a discrete GPU, with clickable timestamps. We measured NVIDIA's `parakeet-tdt-0.6b-v3` (quantized to INT8 in ONNX) against Whisper `tiny`, `small`, and `large-v3-turbo` across both `ggml` and ONNX Runtime.
 
 ## The CPU benchmark on Linux
 
@@ -77,19 +73,21 @@ Speed alone would point to `whisper tiny`, which struggles with technical vocabu
 | `whisper large-v3-turbo` (ggml) | 4.6% | 9.2% |
 | `whisper small` (ggml) | 10.3% | 19.7% |
 
+Parakeet was fed the 60 utterances one at a time, the way a VAD segmenter feeds it in real use. Whisper was fed all 60 utterances concatenated into one audio file.
+
 Parakeet runs two to four times faster than `whisper small` (ggml) while cutting its English error rate by more than half and beating it on Russian. Against the INT8 ONNX build of `whisper large-v3-turbo`, it takes a fifth to a third of the time and about half the memory (1.2 GB versus 2.2 GB). We measured WER only for the ggml build of turbo, not the INT8 one: against that build, Parakeet gives up two and a half percentage points on Russian (7.1% versus 4.6%) and is slightly better on English (8.6% versus 9.2%). Thirty minutes of Russian speech takes two and a half to four and a half minutes on the Ryzen 7 6800U.
 
 ## What the headline table does not show
 
 ### Quantization can make a model slower
 
-For `whisper large-v3-turbo`, quantization is what makes CPU inference tolerable: running the fp16 weights in `ggml` took `0.92` RTF on Russian, while the INT8 ONNX build dropped that to `0.41`.
+On the Ryzen 7, the INT8 ONNX build of `whisper large-v3-turbo` ran at `0.41` RTF on Russian audio; the fp16 `ggml` build ran at `0.92`.
 
-The same rule did not hold for smaller checkpoints. Quantizing `whisper small` in `ggml` to `q5_1` made it nearly twice as slow as the unquantized build on a separate Russian test clip, moving RTF from `0.38` up to `0.73` (a separate measurement from the `0.33` in the table above). Dequantization overhead likely outweighed the memory bandwidth savings at that model size on this CPU; we did not profile it. Each quantized build has to be measured on the target runtime; fewer bits do not guarantee lower latency.
+Quantizing `whisper small` in `ggml` to `q5_1` made it nearly twice as slow as the unquantized build on a separate Russian test clip, moving RTF from `0.38` up to `0.73`. Each quantized build has to be measured on the target runtime; fewer bits do not guarantee lower latency.
 
 ### Whisper's 30-second window after VAD splitting
 
-Real recordings are not clean studio monologues. Lectures contain long pauses, coughs, and stretches of silence. The standard defense against Whisper's silence hallucinations is to run a lightweight voice activity detector (such as Silero VAD) first, slice out the silent stretches, and feed only speech segments to the recognizer.
+Real recordings are not clean studio monologues. Lectures contain long pauses, coughs, and stretches of silence, and over silence Whisper can output phrases nobody said, such as "Thank you for watching". The standard defense against Whisper's silence hallucinations is to run a lightweight voice activity detector (such as Silero VAD) first, slice out the silent stretches, and feed only speech segments to the recognizer.
 
 That fix carries a hidden tax on Whisper. Whisper's audio encoder expects a fixed 30-second mel spectrogram window. When a VAD segmenter hands it an 8-second sentence, the encoder still pads that clip with 22 seconds of zeros and runs full attention across all 30 seconds.
 
@@ -174,13 +172,11 @@ Both stages parallelize cleanly. During resampling, every output sample depends 
 | 128-band log-mel (10 s audio) | Linux (Ryzen 7 6800U) | 42.8 ms | 5.3 ms | 8.0× |
 | 128-band log-mel (10 s audio) | macOS (Apple M4) | 24.3 ms | 1.4 ms | 17.2× |
 
-On an Apple M4, resampling a minute of CD-quality audio takes around 20 milliseconds, and computing log-mel features for 10 seconds of speech takes under 2 milliseconds. Preprocessing drops to noise compared to neural inference.
+On an Apple M4, resampling a minute of CD-quality audio takes around 20 milliseconds, and computing log-mel features for 10 seconds of speech takes under 2 milliseconds. Next to neural inference, preprocessing time is negligible.
 
 ## Caveats
 
-The FLEURS word error rates above are not a strict apples-to-apples leaderboard. Parakeet was fed one utterance at a time, matching how a VAD segmenter feeds it in real use. Whisper was fed all 60 utterances concatenated into a single audio file, which is the regime where Whisper achieves its best accuracy.
-
-Hardware and environment also differ across the two test machines. The Linux numbers were collected on an AMD Ryzen 7 6800U (8 threads for inference, 16 threads for Go DSP) in September and October 2026. The Apple M4 numbers were collected on a MacBook Air running macOS 26.6.2 with ONNX Runtime 1.23.0 in December 2026.
+The Linux numbers were collected on an AMD Ryzen 7 6800U (8 threads for inference, 16 threads for Go DSP) in September and October 2026. The Apple M4 numbers were collected on a MacBook Air running macOS 26.6.2 with ONNX Runtime 1.23.0 in December 2026.
 
 None of the tests above measure noisy lecture halls, distant microphones, overlapping speakers, heavy domain jargon, or speaker diarization.
 

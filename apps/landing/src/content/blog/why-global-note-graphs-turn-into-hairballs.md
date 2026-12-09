@@ -25,7 +25,7 @@ The trouble starts as the vault grows. Every edge carries the same vague meaning
 
 Many Obsidian users try to recover structure by stacking plugins on top of plain wikilinks. Breadcrumbs adds directional hierarchies through frontmatter fields and Dataview queries. ExcaliBrain renders a local neighborhood inside Excalidraw. Juggl builds a styled graph view. Each plugin fills a real gap, but stitching two or three of them together shifts effort into schema maintenance: re-indexing large vaults adds startup overhead, and keeping conventions aligned across plugin updates takes work.
 
-TheBrain takes a different approach to navigation. Instead of drawing the entire database at once, its interface (the Plex) shows only the active note and its direct neighbors: parents above, children below, lateral jumps to the left, and siblings to the right. Because the view shows one note and its neighbors and every edge has a direction, what you see does not grow with the size of the database. The trade-off is storage: TheBrain keeps notes and relationships in a proprietary GUID database rather than plain Markdown files on disk.
+TheBrain takes a different approach to navigation. Instead of drawing the entire database at once, its interface (the Plex) shows only the active note and its direct neighbors: parents above, children below, lateral jumps to the left, and siblings to the right. Because the view shows one note and its neighbors and every edge has a direction, what you see does not grow with the size of the database. TheBrain saves each thought's note text as a Markdown file and manages relationships in the Brain. Numen opens an existing folder and stores link roles in the note files.
 
 ## The architectural trade-off
 
@@ -35,13 +35,13 @@ Separating visual layout from storage leaves three distinct ways to organize a l
 | :--- | :--- | :--- | :--- | :--- |
 | Folder tree | Single-parent hierarchy | Predictable, but one home per note | Low (pick a folder) | Filesystem directories |
 | Untyped global graph | Arbitrary `[[wikilink]]` graph | Visual tangle; relies on search and backlinks | Lowest (type inline brackets) | Plain `.md` files |
-| Typed multi-parent DAG (Plex) | Acyclic hierarchy plus lateral jumps | One note and its neighbors stay legible | Moderate (choose a link role) | Plain `.md` files or proprietary DB |
+| Typed multi-parent DAG (Plex) | Acyclic hierarchy plus lateral jumps | One note and its neighbors stay legible | Moderate (choose a link role) | Link roles in `.md` files (Numen) or in the Brain (TheBrain) |
 
 A typed multi-parent DAG viewed one note at a time has a real cost at capture time. Choosing whether a link is a `parent`, a `child`, or a `jump` adds friction compared to typing `[[anything]]` inline. If your workflow relies on cyclic associative brainstorming where A points to B, B points to C, and C loops back to A inside the same hierarchy, an acyclic model will push back and ask you to make one of those edges a lateral `jump`.
 
 The payoff is read-time clarity. You write a link once and follow it many times. A view of one note and its neighbors tells you immediately what a note is part of, what is inside it, and what connects across branches, without asking a physics simulation to untangle the whole vault.
 
-The bounded view does not remove every crowd. A hub note with a hundred or more children still fills the row below it with names, the same way a hub pulls a global graph into a knot. The remedy is structural: add intermediate parents between the hub and its children so each level holds a readable number of notes. Because a note can have several parents, adding a level does not take a note out of the places it already sits.
+The bounded view does not remove every crowd. A hub note with a hundred or more children still fills the row below it with names, the same way a hub pulls a global graph into a knot. The remedy is structural: add intermediate parents between the hub and its children so each level holds a readable number of notes. Because a note can have several parents, adding a level does not remove a note from its existing parents.
 
 <figure>
 <svg viewBox="0 0 680 270" role="img" aria-label="Comparison between an untyped global note graph tangle and a typed Plex DAG centered on Statistical mechanics" xmlns="http://www.w3.org/2000/svg">
@@ -228,7 +228,7 @@ Writing links back into files that a person also edits by hand introduces five c
 
 **Refusing to rewrite broken YAML.** Hand-edited frontmatter breaks occasionally on an unquoted colon or stray tab. When YAML parsing fails, the scanner still indexes the Markdown body so search keeps working, flags a `frontmatter` problem on that note, and refuses to write back into the file. Auto-repairing broken YAML risks silently truncating text the author wrote.
 
-**Healing links on rename without clobbering ambiguous names.** When a note moves or is renamed inside the app, the mover reads all incoming links beforehand and re-resolves them afterward. Identifier links (`note://<id>`) stay untouched. Name links that still resolve to the moved note are left alone. Links that now resolve to nothing have only their target span rewritten, preserving brackets, aliases (`|`), fragments (`#`), quoting, and surrounding bytes. If a link now resolves to a different note because two files shared a name, the app reports the ambiguity instead of guessing.
+**Healing links on rename without clobbering ambiguous names.** When a note moves or is renamed inside the app, the mover reads all incoming links beforehand and re-resolves them afterward. Identifier links (`note://<id>`) stay untouched. Name links that still resolve to the moved note are left alone. Links that now resolve to nothing have only their target span rewritten, preserving brackets, aliases (`|`), fragments (`#`), quoting, and surrounding bytes. A name is resolved as an exact path from the vault root, then as a path relative to the linking note's folder, then as a file name, taking the nearest file if several share it. If a link now resolves to another note of the same name, it is left unchanged: which note a name means is the author's decision.
 
 ## What this costs at 10,000 notes
 
@@ -240,7 +240,7 @@ Backlinks did not start out flat: on a freshly built index, SQLite had no statis
 
 **Choose Obsidian** if you depend on its community plugins, use freeform Canvas boards, or prefer zero upfront edge-typing friction when capturing links.
 
-**Choose TheBrain** if decades of refinement on visual mind-mapping and associative spatial navigation matter more than plain Markdown storage or an open-source license, and you are comfortable with its proprietary database and sync subscription.
+**Choose TheBrain** if decades of refinement on visual mind-mapping and associative spatial navigation matter more than an open-source license, and you are comfortable with relationships managed in the Brain and with its sync subscription.
 
 ## How Numen implements this
 

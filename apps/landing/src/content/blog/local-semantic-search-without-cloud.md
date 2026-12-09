@@ -11,13 +11,13 @@ tags:
 draft: false
 ---
 
-If you keep personal journals, reading notes, PDFs, and EPUB books on your laptop, keyword search only gets you halfway. You remember a passage about a king refusing to break a vow, or a Russian paragraph that parallels an English note from two years ago, and you do not remember the exact phrasing.
+We indexed a 65-million-character book corpus for search by meaning in one SQLite file. Keeping all 1,024 dimensions at `int8` cut the vector data from 597 MB to 149 MB and kept 98% top-20 agreement with `float32` on six queries. With a binary first pass and an `int8` rerank, a search took about 32 ms on a Ryzen 7 laptop.
 
 Cloud tools like Google NotebookLM or ChatGPT Projects can search uploaded documents by meaning, but they require sending private notes and books to a remote server and cap how many sources fit in a notebook. On the local side, semantic search plugins in Electron note apps hit a different limit. Storing raw JSON embeddings in folders like `.smart-env` and holding an index in JavaScript memory works fine for a few hundred short notes, then stalls the editor and pushes RAM past several gigabytes once you add a few dozen 500-page PDFs or EPUBs.
 
 Even when the index fits in memory, long books break naive retrieval. Slicing a 600-page book into fixed 200-word or 500-word blocks packs three or four ideas into every chunk. A specific sentence gets diluted by the surrounding paragraphs, so the index surfaces broad summaries and misses the exact line you wanted.
 
-Before building semantic search into a local workspace, we ran experiments on a real multi-language book corpus to measure what actually controls recall, disk size, and latency inside a single SQLite file.
+The sections below give what we measured on recall, disk size, and latency.
 
 ## The 65-million-character test corpus
 
@@ -27,9 +27,9 @@ We embedded the corpus with `bge-m3` at 1,024 dimensions through a hosted embedd
 
 Cutting the corpus into overlapping reading windows and smaller search chunks produced about 37,000 reading windows and 146,000 searchable chunks, roughly 2,200 chunks per megabyte of text. That 146,000-chunk index is the main one below; two experiments use smaller indexes, and they are labeled where they appear.
 
-## Chunk size decides whether a passage is found at all
+## One query, four chunk sizes
 
-Most discussions of local RAG focus on which embedding model or vector database to pick. In our tests, chunk size mattered more than either.
+For one cross-language query, a 50-word chunk around the matching sentence ranked first, and a 200-word chunk around the same sentence ranked 401st.
 
 We took one passage and one cross-language query that paraphrased a single sentence inside it, then embedded four chunks of different lengths centered on that exact sentence. Nothing about the model or the index changed between rows.
 
@@ -92,7 +92,7 @@ One practical failure also turned up during extraction: splitting chunks by line
 
 At full `float32` precision, 1,024 dimensions take 4,096 bytes per vector. Across roughly 146,000 chunks, raw vectors alone take 597 MB, and the working SQLite file grew to about 1.6 GB on disk. On a personal laptop, an index that size competes for disk and page cache with everything else the user has open.
 
-To shrink the index, you can either keep all dimensions and reduce precision per number, or keep precision and reduce dimensions (through PCA or truncation). We measured both across all ~146,000 vectors by checking top-20 agreement against the same model's full `float32` ranking.
+To shrink the index, you can either keep all dimensions and reduce precision per number, or keep precision and reduce dimensions (through PCA or truncation). We measured both across all ~146,000 vectors by checking top-20 agreement against the same model's full `float32` ranking, over an acceptance set of six queries.
 
 | Representation | Bytes / vector | Vector data size | Top-20 agreement |
 | :--- | ---: | ---: | ---: |
@@ -175,7 +175,7 @@ The 1-bit binary row looks weak on its own (53% top-20 agreement), yet it only t
 
 Instead of scanning 149 MB of `int8` vectors on every keystroke, we split semantic retrieval into two stages inside the same SQLite database.
 
-First, `sqlite-vec` scans the binary vectors (a `bit[1024]` column of a `vec0` table, about 19 MB) and pulls an oversized candidate pool. On a separate index of 65,261 chunks (the Ganguli translation plus a few hundred notes) tested across 18 queries, pulling 8 candidates per requested result (160 candidates for a top-20 query) recovered on average 94% of the exact `int8` top 20, and 69% on the worst query. Pulling 12× or 16× candidates nudged the average to 97%, while the coarse scan cost grew roughly linearly with `k` (from about 12 ms at `k = 40` to 32 ms at `k = 200` and 116 ms at `k = 800`). Numen uses the same factor of eight.
+First, `sqlite-vec` scans the binary vectors (a `bit[1024]` column of a `vec0` table, about 19 MB) and pulls an oversized candidate pool. We tested the pool size on a separate index of 65,261 chunks (the Ganguli translation plus a few hundred notes) with 18 queries: ten that the index holds an answer to and eight that it does not. A result counted only at a cosine similarity of 0.50 or higher. Pulling 8 candidates per requested result (160 candidates for a top-20 query) recovered on average 94% of the exact `int8` top 20 above that threshold, and 69% (0.688) on the worst query. Pulling 12× or 16× candidates nudged the average to 97%, while the coarse scan cost grew roughly linearly with `k` (from about 12 ms at `k = 40` to 32 ms at `k = 200` and 116 ms at `k = 800`). Numen uses the same factor of eight.
 
 Second, SQLite fetches the 160 corresponding `int8` blobs and computes exact dot products in Go to rerank them, taking under half a millisecond. Separately, replacing `float32` with `int8` in the working index of the full corpus shrank the SQLite file from about 1.6 GB to 613 MB, cut cold load time in half (10 seconds to 5), and trimmed search latency from 36 ms to about 32 ms, with identical top-6 results across the acceptance set.
 
@@ -213,8 +213,6 @@ On Apple Silicon, enabling the CoreML execution provider in ONNX Runtime feels l
 CoreML was nearly **13 times slower** and used almost **3 times more RAM** than plain CPU execution. The runtime logged repeated `E5RT` exceptions across transformer layers because the quantized model takes dynamic, unbounded sequence lengths that CoreML's compiler could not map cleanly, causing fallback thrashing. On the same M4 machine, CoreML also failed to compile our quantized speech and document-layout ONNX models outright. Plain CPU execution via ONNX Runtime's NEON kernels was faster, leaner, and predictable.
 
 ## What the measurements leave out
-
-The acceptance set for the representation table is six questions wide (and 18 questions for the coarse-pool recall sweep), which is enough to separate `int8` from truncated vectors, not enough to promise a universal recall rate across other domains.
 
 Agreement compares quantized vectors against `bge-m3` at full precision, not against a human reader. Where the base model misses a passage, `int8` reproduces the miss. No query in the acceptance set surfaced a passage from the transliterated Sanskrit critical edition under any configuration; whether that stems from model coverage, transliteration tokenization, or verse chunking is still open.
 

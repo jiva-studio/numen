@@ -11,58 +11,52 @@ tags:
 draft: false
 ---
 
-Sitting down with a two-hour recorded lecture, user interview, or client briefing usually leads to the same wasted afternoon. You know there are three useful quotes buried somewhere between minute forty and the final Q&A, so you open a media player, drag the scrubber back and forth, pause, type a half-remembered sentence into a note, and rewind ten seconds to check a name.
+Open a recording in Numen and click **Transcribe**. Click a timestamp to hear the original line.
 
-Cloud meeting bots like Otter and Fireflies solve the scrubbing problem by uploading the audio to their servers, which rules them out for confidential work. If you are recording a call under NDA, documenting a clinical or legal consultation, conducting confidential journalism interviews, or working with unpublished academic research, sending raw audio to a third-party cloud is a non-starter. Even when policy allows it, a visible bot joining a sensitive conversation changes how people speak.
+The recording, its timestamped transcript, and the Markdown notes you write from it stay together in one local vault, and transcription runs on your own machine. Here is the workflow step by step.
 
-Standalone offline transcribers keep the audio on your machine, yet they leave you with a second problem. Most of them export a wall of plain text into a `.txt` or `.md` file. The moment you copy a few paragraphs into your notes app, the text is severed from the original recording. Two weeks later, when a quote reads awkwardly or a technical term looks slightly off, you cannot tell whether the speaker misspoke or the speech model misheard them without hunting through the MP3 by hand.
+## Step 1: Put the recording in your vault and transcribe it
 
-A better workflow keeps the audio file, its timestamped transcript, and your distilled Markdown notes connected inside one local vault. Here is how that works in Numen, completely offline.
+A vault is a normal folder on your disk. Put an `.mp3`, `.wav`, or `.flac` recording into whatever folder matches your course, client, or research project. Nothing is uploaded, no account is required, and there are no monthly minute caps.
 
-## Step 1: Drop the recording into your vault and transcribe locally
+When you open a recording that has no transcript yet, the player appears at the top of the tab with a **Transcribe** button where the transcript will be. Clicking it runs speech recognition on your own hardware. Turn on **Transcribe automatically** in the plugin settings and every recording without a transcript is transcribed in the background.
 
-Everything starts in a normal folder on your hard drive. Drop an `.mp3`, `.wav`, or `.flac` recording into whatever folder matches your course, client, or research project. Nothing is uploaded, no account is required, and there are no monthly minute caps.
-
-When you open an untranscribed recording in Numen, the player appears at the top of the tab with a **Transcribe** button in place of the transcript. Clicking it runs local speech recognition on your own hardware. Turn on **Transcribe automatically** in the plugin settings and every recording without a transcript is transcribed in the background. On an Apple M4 laptop, half an hour of speech is transcribed in under a minute, so a two-hour lecture takes about three and a half minutes. Linux and Windows laptops run it on the CPU too, without a dedicated graphics card, more slowly; see the [benchmarks](/blog/offline-transcription-parakeet-vs-whisper).
+On an Apple M4, Numen transcribed 30 minutes of an English talk in under a minute. Linux and Windows laptops run it on the CPU, without a dedicated graphics card, more slowly; see the [benchmarks](/blog/offline-transcription-parakeet-vs-whisper).
 
 ![Audio player with a clickable timestamped transcript highlighted in sync in Numen](../../assets/window-audio-light.webp)
 
-Transcript lines stream onto the screen while the model works through the recording, so you can start reading before the file is finished. If you have a large folder of backlogged lectures, click **Transcribe** on each one or turn on the automatic setting; runs go one at a time in the background while you read or write in another tab.
+Transcript lines appear while the model works through the recording, so you can start reading before the run is finished. For a folder of lectures, click **Transcribe** on each one or turn on the automatic setting; runs go one at a time in the background while you read or write in another tab.
 
 ## Step 2: Read, search, and edit alongside the audio
 
-Once the text is ready, the player stays pinned at the top of the tab, and the full transcript is below it with timestamps in the left column.
+Once the text is ready, the player stays at the top of the tab, and the full transcript is below it with timestamps in the left column.
 
-Clicking the time beside any line plays the recording from there. As the audio plays, the spoken line highlights in sync. To read along, keep the **Follow** button on and the transcript scrolls with the audio; to skim ahead to the Q&A while listening to an earlier answer, turn **Follow** off and read at your own pace.
+Clicking the time beside any line plays the recording from there. As the audio plays, the spoken line is highlighted. To read along, keep the **Follow** button on and the transcript scrolls with the audio; to skim ahead while listening to an earlier answer, turn **Follow** off and read at your own pace.
 
-The bigger payoff shows up a month later when you are looking for something you barely remember. Numen indexes transcripts alongside your written Markdown notes, books, and PDFs. Searching your vault for a phrase a lecturer mentioned in week three, or a specific objection from a customer discovery call, returns matches directly from the spoken audio. Clicking a search result opens the recording at the second those words were spoken rather than dropping you at `00:00`.
+Numen indexes transcripts alongside your Markdown notes, books, and PDFs. Searching your vault for a phrase a lecturer used in week three, or a specific objection from a customer call, returns matches from the transcripts of recordings you already have. Clicking a search result opens the recording at the second those words were spoken rather than at `00:00`.
 
-Automatic transcription is rarely 100 percent accurate on domain jargon, acronyms, or unfamiliar names. Because the transcript is editable right in the tab, you can click into a line and correct a misspelled name or technical term on the spot. Changes save automatically with the recording, and if you later reorganize your folders or rename the audio file, the transcript stays attached to it. For rougher recordings, you can also run **Proofread text**, which fixes misheard names, homophones, and missing punctuation and sentence breaks, saves the result beside the raw transcript, and leaves the original untouched. Proofreading uses a language model, so it needs a model connection; point it at a local model to keep this step offline too.
+Automatic transcription is rarely 100 percent accurate on domain jargon, acronyms, or unfamiliar names. The transcript is editable in the tab: click into a line and correct a misspelled name or technical term. Changes save automatically with the recording, and if you later move or rename the audio file, the transcript stays attached to it. For rougher recordings, run **Proofread text**, which fixes misheard names, homophones, missing punctuation, and sentence breaks, saves the result as a new version next to the raw transcript, and leaves the original untouched. Proofreading uses a language model, so it needs a model connection; point it at a local model to keep this step offline too.
 
-## Step 3: Distill structured Markdown notes with verifiable audio links
+## Step 3: Write Markdown notes that link back to the audio
 
-A raw two-hour transcript is an archive, not a finished note. Students need a concise study sheet of definitions and arguments. Researchers need themes grouped across multiple interviews. Product managers need a short decision log with customer evidence attached.
+A raw two-hour transcript is an archive, not a finished note. Students need a concise study sheet of definitions and arguments. Researchers need themes grouped across several interviews. Product managers need a short decision log with customer evidence attached.
 
-In Numen, you can synthesize the transcript into a clean Markdown note either by hand or with the built-in agent. The agent can run on a local model, so a confidential interview never leaves your laptop even at this step.
+You can write the note by hand or with the built-in agent. The agent can run on a local model, so a confidential interview stays on your laptop at this step too.
 
-Ask the agent to outline the lecture's main claims, extract action items from a stakeholder interview, or pull every passage where a participant discussed onboarding friction. The agent is told to link each passage it quotes to the place in the transcript it came from, so you can check any line with one click.
+Open the note you are writing and ask the agent to show, as a diff, an outline of the lecture's main claims, the action items from an interview, or every passage where a participant discussed onboarding. It prepares the diff without writing the file; tell it to apply the change once it looks right. The agent is told to link each passage it quotes to the place in the transcript it came from; see [checking AI research answers against your sources](/blog/verify-ai-research-citations).
 
-When you review your notes before an exam, draft a reported story, or share a product brief with your team, each linked quote points back to its source. Clicking the link opens the recording at that moment, so you can hear the speaker's tone and confirm whether a remark was tentative or emphatic.
+Clicking a quote link opens the recording at that moment, so you can hear the speaker's tone and confirm whether a remark was tentative or emphatic.
 
-Because the resulting note is an ordinary `.md` file sitting in your local folder, it stays portable. You can sync it with your preferred folder tool, back it up with your existing setup, or open it in any text editor years from now. The quote links are `numen:` links, which open the recording only inside Numen; in another editor they are plain text.
+The resulting note is an ordinary `.md` file in your local folder. You can sync it with your preferred folder tool, back it up with your existing setup, or open it in any text editor. The quote links are `numen:` links, which open the recording only inside Numen; in another editor they are plain text.
 
-## Limitations to know upfront
+## Limitations
 
-This workflow is built for local files and private vaults, and it comes with clear trade-offs worth knowing before you switch.
+The default local transcription model (Parakeet v3) covers 25 European languages with automatic language detection. If your lectures, podcasts, or interviews are in Chinese, Japanese, Korean, Arabic, or Indic languages, a Whisper-based transcription tool is the better choice today.
 
-The default local transcription model (Parakeet v3) covers 25 European languages with automatic language detection. If your lectures, podcasts, or interviews are in Chinese, Japanese, Korean, Arabic, or Indic languages, a Whisper-based transcription tool is still the better choice today.
+Offline speech recognition needs a one-time download of about 670 MB for the speech model. Once the model is on your laptop, transcription runs without network access.
 
-Running speech recognition offline also requires a one-time download of roughly 670 MB for the speech model. Once that model is saved on your laptop, transcription runs with zero network access, including on flights or in completely offline environments.
-
-Finally, Numen works with recordings you put into your vault rather than joining Zoom or Teams calls as a remote participant. If your team relies on automated calendar bots that join live calls and push summaries straight into a shared cloud CRM, a dedicated cloud meeting tool is built for that workflow.
+Numen works with recordings you put into your vault; it does not join Zoom or Teams calls as a participant. If your team relies on bots that join live calls and push summaries into a shared cloud CRM, a cloud meeting tool is built for that workflow.
 
 ## Getting started
 
-If your work revolves around long recordings that you would rather keep on your own machine, you do not need a fragile chain of external transcribers, timestamp plugins, and copy-pasted text files. Drop a lecture or interview into a local folder, transcribe it once on your laptop, and keep your structured notes linked straight back to the spoken word.
-
-You can [Download Numen](/#get) to try the offline transcription workflow on macOS, Linux, or Windows. If you are curious about the speech-recognition benchmarks behind this pipeline and why we chose Parakeet TDT over Whisper on everyday laptops, [read our technical comparison of Parakeet TDT vs Whisper](/blog/offline-transcription-parakeet-vs-whisper).
+[Download Numen](/#get) to try offline transcription on macOS, Linux, or Windows. For the speech-recognition benchmarks behind this workflow and why we chose Parakeet TDT over Whisper, [read our comparison of Parakeet TDT and Whisper](/blog/offline-transcription-parakeet-vs-whisper).

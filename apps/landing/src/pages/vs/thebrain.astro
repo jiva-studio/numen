@@ -10,7 +10,7 @@ import '../../styles/blog.css'
 
 const title = 'Numen vs. TheBrain | numen'
 const description =
-  'Numen and TheBrain compared: the same parents-above, children-below map, Markdown files vs. a database, PDF and recording search, and pricing.'
+  'Numen and TheBrain compared: the same parents-above, children-below map, where notes and links are stored, PDF and recording search, and pricing.'
 ---
 
 <Page title={title} description={description}>
@@ -36,7 +36,7 @@ const description =
         <div class="blog-prose">
           <p>
             If you have used TheBrain, you know why a map around one idea works when folders and
-            whole-library graphs stop helping: an idea can sit under two topics at once, and
+            whole-library graphs stop helping: an idea can have two parent topics at once, and
             clicking a neighbor recenters the map on it. The two apps differ in where the notes are
             stored, what the paid plans cover, and what they do with scanned books and recordings.
           </p>
@@ -67,7 +67,11 @@ const description =
                   Markdown files in folders on your computer. Links are written in the files, so
                   any text editor can read them.
                 </td>
-                <td>TheBrain's own database. Other apps read the notes only through an export.</td>
+                <td>
+                  Since version 15.0.610, note text is saved as Markdown (GitHub-flavored) in a
+                  Notes.md file per thought; new brains use it, existing brains can switch.
+                  Relationships between thoughts are managed in the Brain.
+                </td>
               </tr>
               <tr>
                 <td><strong>The map</strong></td>
@@ -135,9 +139,9 @@ const description =
               cloud sync, encrypted backup, online storage, AI, and one-on-one support.
             </li>
             <li>
-              <strong>You already have years of work in TheBrain.</strong> Its database keeps the
-              structure and attachments as you built them; moving to files would mean rebuilding
-              some of that.
+              <strong>You already have years of work in TheBrain.</strong> The Brain keeps the
+              relationships and attachments as you built them; moving them to Numen would mean
+              rebuilding some of that.
             </li>
           </ul>
 
@@ -145,9 +149,9 @@ const description =
 
           <ul>
             <li>
-              <strong>You want your notes as plain files.</strong> Every note is a Markdown file,
-              and its links are written in it. You can read, edit, or back up the library with any
-              tool, without exporting.
+              <strong>You want links in the files too.</strong> Numen opens an existing folder and
+              stores link roles in the note files, so any text editor shows both the text and its
+              connections.
             </li>
             <li>
               <strong>You study from scanned books and recorded lectures.</strong> Numen reads PDFs
@@ -165,18 +169,11 @@ const description =
 
           <h2>Everyday differences</h2>
 
-          <h3>Keeping a library for ten years</h3>
           <p>
-            A note database shows its cost years later, when you want to move your writing or stop
-            paying for a service. Numen keeps notes and their links in Markdown files on your drive,
-            so the archive stays readable without Numen.
-          </p>
-
-          <h3>Reading, listening, and connecting in one place</h3>
-          <p>
-            Research often starts as scanned chapters, an EPUB, and a recorded seminar. Numen keeps
-            those sources beside your notes and searches all of them on your computer, without a
-            separate app for each.
+            TheBrain saves note text as Markdown and manages relationships in the Brain. Numen opens
+            an existing folder and stores link roles in the note files. To find a sentence in
+            lectures you have already recorded, Numen transcribes them on your computer and searches
+            the transcripts with your notes; in TheBrain a recording is an attachment.
           </p>
 
           <h2>See how Numen works in practice</h2>
@@ -198,7 +195,7 @@ const description =
               </a>
             </li>
             <li>
-              <a href="/blog/ai-agent-for-research-without-hallucinations">
+              <a href="/blog/verify-ai-research-citations">
                 Using an AI agent over your own library
               </a>
             </li>

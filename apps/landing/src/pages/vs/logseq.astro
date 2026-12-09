@@ -81,8 +81,8 @@ const description =
                   changes.
                 </td>
                 <td>
-                  Linked references under each page, a graph of the whole library, queries, and
-                  whiteboards in file graphs.
+                  Linked references under each page, a graph of the whole library, and queries.
+                  File graphs also have whiteboards.
                 </td>
               </tr>
               <tr>
@@ -109,8 +109,9 @@ const description =
                   paid). macOS, Windows, and Linux.
                 </td>
                 <td>
-                  Folder sync for file graphs; Logseq Sync for monthly Open Collective backers.
-                  Desktop, iOS, and Android.
+                  File graphs: any folder sync tool, or Logseq Sync for monthly Open Collective
+                  backers. DB graphs (beta): Logseq's own Real Time Collaboration. Desktop, iOS, and
+                  Android.
                 </td>
               </tr>
             </tbody>
@@ -151,8 +152,10 @@ const description =
 
           <ul>
             <li>
-              <strong>You want Markdown files to stay the store.</strong> Numen keeps each note as a
-              Markdown file in your folders, so any app can open, edit, or back it up.
+              <strong>You want Markdown files to stay the store.</strong> Logseq file graphs keep
+              Markdown files; the DB version (beta) keeps each graph in a SQLite database. Numen
+              keeps each note as a Markdown file in your folders, so any app can open, edit, or back
+              it up.
             </li>
             <li>
               <strong>You write paragraphs, not bullet trees.</strong> An article, a thesis chapter,
@@ -171,19 +174,11 @@ const description =
 
           <h2>Everyday differences</h2>
 
-          <h3>Bullet outlines vs. connected documents</h3>
           <p>
-            In Logseq every line is a block. That suits meeting logs and task lists; long-form
-            writing can feel cramped when every paragraph behaves like a list item. In Numen each
-            note is a document placed under broader topics, with details below it and related notes
-            to the side.
-          </p>
-
-          <h3>Reading and listening without extra tools</h3>
-          <p>
-            Logseq handles PDFs that already have text. Scanned books and long recordings need other
-            tools to become searchable. Numen does both on your computer, so books, recordings, and
-            notes share one search.
+            In Logseq, in file graphs and DB graphs alike, every line is a block; in Numen each note
+            is a whole document. To find a sentence in lectures you have already recorded, Numen
+            transcribes them on your computer and searches the transcripts with your notes, and a
+            result plays the recording from that moment. Logseq does not transcribe recordings.
           </p>
 
           <h2>See how Numen works in practice</h2>
@@ -205,7 +200,7 @@ const description =
               </a>
             </li>
             <li>
-              <a href="/blog/ai-agent-for-research-without-hallucinations">
+              <a href="/blog/verify-ai-research-citations">
                 Using an AI agent over your own library
               </a>
             </li>

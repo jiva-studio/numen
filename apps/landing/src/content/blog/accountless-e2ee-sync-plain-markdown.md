@@ -11,7 +11,7 @@ tags:
 draft: false
 ---
 
-Keeping a knowledge base as a folder of plain `.md` files on disk solves the long-term portability problem. You can search it with `rg`, back it up with `restic`, or open any note twenty years from now in a plain text editor. The trouble starts the moment you want that same folder on a second laptop or a phone without handing your notes to a third-party server.
+This is the protocol behind Numen Sync. It keeps a folder of plain `.md` files in sync between devices with no email account, and the relay that stores the encrypted copies cannot read them. The files stay ordinary on disk: you can search them with `rg`, back them up with `restic`, or open any note twenty years from now in a plain text editor.
 
 Every mainstream sync option forces a specific compromise:
 
@@ -29,15 +29,15 @@ We wanted a sync protocol that keeps plain `.md` files untouched on disk, requir
 
 ## Threat model and protocol design
 
-The core assumption is that the sync relay is untrusted. It should be able to store blobs, enforce storage quotas, and reject unauthorized writes, while learning as little as possible about who you are, what your folders are called, how long your notes are, or which two notes were edited together.
+The core assumption is that the sync relay is untrusted. The relay stores encrypted copies of your files; it cannot read their contents or paths. It should be able to store blobs, enforce storage quotas, and reject unauthorized writes, while learning as little as possible about who you are, what your folders are called, how long your notes are, or which two notes were edited together.
 
 ### Accountless identity and recovery
 
 There is no email signup and no password reset flow. On first setup, the client generates 12 recovery words from the BIP39 wordlist locally. Those words never leave the device; they derive the root recovery keypair. The account keys are random and stored wrapped to that recovery key, so the words can unwrap them on a new device.
 
-If you lose the recovery words and every device, the data cannot be recovered, by you or by anyone else.
+The protocol also supports a 2-of-3 Shamir recovery kit using SLIP-0039, which restores the identity too. You can store one share in a password manager, one on paper, and one with a trusted person. Any two shares reconstruct the recovery key; a single share reveals nothing.
 
-To avoid a single point of failure, the protocol also supports splitting recovery material into a 2-of-3 Shamir recovery kit using SLIP-0039. You can store one share in a password manager, one on paper, and one with a trusted person. Any two shares reconstruct the recovery key; a single share reveals nothing.
+If you lose the recovery words, every device, and the recovery kit, the data cannot be recovered, by you or by anyone else.
 
 ### Key wrapping and blind metadata
 
@@ -127,11 +127,11 @@ Padding and blind paths narrow the leak; they do not remove it. The relay still 
 - counts of bytes and requests per identity, under a pseudonym, in server logs kept for 30 days;
 - the network address of each connecting device, which the hosting and storage providers receive; the service does not write it into its database or logs.
 
-The service does not read or store file contents, file names, paths, your name, your email address, or card details. The full list is in the [Numen Sync privacy policy](/sync/privacy).
+The service cannot read file contents, file names, or paths, and does not store your name, your email address, or card details. The full list is in the [Numen Sync privacy policy](/sync/privacy).
 
 ## What the encryption actually costs
 
-A common objection to client-side compression, power-of-2 padding, chunked AEAD, and Ed25519 chain verification is that it will make syncing feel sluggish on a laptop. We benchmarked the exact encryption, compression, key-wrapping, and chain-verification primitives in Go 1.26 on 2026-12-09 on two machines: a Linux laptop with an AMD Ryzen 7 6800U (8 cores / 16 threads, NixOS) and a fanless MacBook Air with an Apple M4 (10 cores, macOS 26.6.2). Throughput is payload bytes per second, as Go reports it (1 MB/s = 10^6 bytes per second); payload sizes are in MiB.
+A common objection to client-side compression, power-of-2 padding, chunked AEAD, and Ed25519 chain verification is that it will make syncing feel sluggish on a laptop. We benchmarked the exact encryption, compression, key-wrapping, and chain-verification primitives in Go 1.26 in December 2026 on two machines: a Linux laptop with an AMD Ryzen 7 6800U (8 cores / 16 threads, NixOS) and a fanless MacBook Air with an Apple M4 (10 cores, macOS 26.6.2). Throughput is payload bytes per second, as Go reports it (1 MB/s = 10^6 bytes per second); payload sizes are in MiB.
 
 | Operation | Ryzen 7 (Linux) | Apple M4 (macOS) |
 | --- | ---: | ---: |
@@ -143,12 +143,12 @@ A common objection to client-side compression, power-of-2 padding, chunked AEAD,
 | Binary (raw XChaCha20-Poly1305) Open, 1 MiB | 1,107 MB/s (0.95 ms) | 588 MB/s (1.8 ms) |
 | Binary (raw XChaCha20-Poly1305) Seal / Open, 10 MiB | n/a | 892 / 891 MB/s (11.8 ms) |
 
-On 1 MiB payloads, the slowest path on either machine runs at 471 MB/s, at least 3.7 times what a saturated 1 Gbps link (125 MB/s) can carry. Text runs fastest because zstd shrinks the input before the cipher touches it. The text input was synthetic Markdown prose that compresses well; real notes compress less, so expect lower text figures on them.
+The slowest 1 MiB operation in this in-memory test took 2.2 ms. Text runs fastest because zstd shrinks the input before the cipher touches it. The text input was synthetic Markdown prose that compresses well; real notes compress less, so expect lower text figures on them.
 
 A binary payload of exactly 1 MiB, plus its 8-byte length prefix, is padded to 2 MiB, so the cipher processes twice the payload size. At 10 MiB the padding adds one more MiB, which is why binary throughput on the M4 rises from about 500 to 600 MB/s at 1 MiB to about 890 MB/s at 10 MiB.
 
 <figure>
-<svg viewBox="0 0 680 215" role="img" aria-label="Horizontal bar chart comparing 1 MiB payload encryption and decryption throughput in MB/s on Apple M4 and Ryzen 7 6800U. Text plus zstd Open reaches 5,805 MB/s on Apple M4 and 3,406 MB/s on Ryzen 7. Text plus zstd Seal reaches 2,020 MB/s on Apple M4 and 471 MB/s on Ryzen 7. Raw binary Open reaches 1,107 MB/s on Ryzen 7 and raw binary Seal reaches 502 MB/s on Apple M4. The slowest path is above the 125 MB/s of a 1 Gbps network link.">
+<svg viewBox="0 0 680 215" role="img" aria-label="Horizontal bar chart comparing 1 MiB payload encryption and decryption throughput in MB/s on Apple M4 and Ryzen 7 6800U. Text plus zstd Open reaches 5,805 MB/s on Apple M4 and 3,406 MB/s on Ryzen 7. Text plus zstd Seal reaches 2,020 MB/s on Apple M4 and 471 MB/s on Ryzen 7. Raw binary Open reaches 1,107 MB/s on Ryzen 7 and raw binary Seal reaches 502 MB/s on Apple M4.">
 <text x="4" y="20" font-size="12.5" font-weight="700" fill="var(--ink)">1 MiB blob throughput (MB/s, higher is faster)</text>
 <text x="672" y="20" text-anchor="end" font-size="10.5" font-weight="700" font-family="var(--font-mono)" fill="var(--muted)">MB/s</text>
 <line x1="210" y1="36" x2="210" y2="184" stroke="var(--border)" stroke-width="1" />
@@ -179,7 +179,7 @@ A binary payload of exactly 1 MiB, plus its 8-byte length prefix, is padded to 2
 <text x="450" y="201" text-anchor="middle" font-size="10.5" font-family="var(--font-mono)" fill="var(--muted)">4,000</text>
 <text x="570" y="201" text-anchor="middle" font-size="10.5" font-family="var(--font-mono)" fill="var(--muted)">6,000</text>
 </svg>
-<figcaption>In-memory throughput for 1 MiB payloads in Go 1.26 on Apple M4 and AMD Ryzen 7 6800U, measured 2026-12-09. Text rows use synthetic, highly compressible Markdown.</figcaption>
+<figcaption>In-memory throughput for 1 MiB payloads in Go 1.26 on Apple M4 and AMD Ryzen 7 6800U. Text rows use synthetic, highly compressible Markdown.</figcaption>
 </figure>
 
 The identity operations are small too. Verifying a 32-device signed chain (33 Ed25519 entries from genesis) takes 4.3 ms on the Ryzen 7 6800U; a 10-device chain takes 1.6 ms, and a single-device chain takes 0.26 ms. On the Apple M4, wrapping account keys for a new device with HPKE takes 72 microseconds and unwrapping takes 95 microseconds. We measured chain verification only on the Ryzen 7 and key wrapping only on the M4.
