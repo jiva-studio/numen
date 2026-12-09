@@ -9,7 +9,7 @@ describe('createSyncView', () => {
       listVaults: vi.fn(),
     })
 
-    const View = createSyncView(state, vi.fn())
+    const View = createSyncView(state)
 
     expect(View.name).toBe('SyncStatusView')
   })

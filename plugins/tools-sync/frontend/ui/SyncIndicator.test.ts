@@ -124,7 +124,7 @@ describe('SyncIndicator while the window shows a vault that does not sync', () =
     for (const wrapper of mounted.splice(0)) wrapper.unmount()
   })
 
-  const renderShown = async (vaults: Vault[], isSyncChosen = true) => {
+  const renderWithVault = async (vaults: Vault[], isSyncChosen = true) => {
     const client = createClient(vaults)
     client.getStatus.mockResolvedValue({
       hasIdentity: true,
@@ -142,7 +142,7 @@ describe('SyncIndicator while the window shows a vault that does not sync', () =
   }
 
   it('shows the vault as not syncing with the hint to sync it, and no badge while no vault syncs', async () => {
-    const { wrapper, state } = await renderShown([])
+    const { wrapper, state } = await renderWithVault([])
 
     const item = wrapper.get('.unsynced-vault__trigger')
     expect(item.text()).toBe(words.notSyncing)
@@ -155,8 +155,8 @@ describe('SyncIndicator while the window shows a vault that does not sync', () =
     state.stop()
   })
 
-  it('keeps the badge beside it while another vault syncs', async () => {
-    const { wrapper, state } = await renderShown([createVault({ id: 'work', name: 'Work' })])
+  it('shows the badge too while another vault syncs', async () => {
+    const { wrapper, state } = await renderWithVault([createVault({ id: 'work', name: 'Work' })])
 
     expect(wrapper.find('.unsynced-vault').exists()).toBe(true)
     expect(wrapper.get('.sync-badge__label').text()).toBe(words.syncedLabel)
@@ -164,7 +164,7 @@ describe('SyncIndicator while the window shows a vault that does not sync', () =
   })
 
   it('asks to sync the vault on every click and opens no popover', async () => {
-    const { wrapper, state } = await renderShown([])
+    const { wrapper, state } = await renderWithVault([])
 
     await wrapper.get('.unsynced-vault__trigger').trigger('click')
     await wrapper.get('.unsynced-vault__trigger').trigger('click')
@@ -175,7 +175,7 @@ describe('SyncIndicator while the window shows a vault that does not sync', () =
   })
 
   it('shows nothing while Numen Sync is not chosen on this device', async () => {
-    const { wrapper, state } = await renderShown([], false)
+    const { wrapper, state } = await renderWithVault([], false)
 
     expect(wrapper.find('.unsynced-vault').exists()).toBe(false)
     expect(wrapper.find('.sync-badge').exists()).toBe(false)

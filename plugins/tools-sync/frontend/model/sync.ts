@@ -9,12 +9,17 @@ const DEFAULT_POLL_EVERY_MS = 10_000
 
 export type SyncPhase = 'hidden' | 'syncing' | 'synced' | 'waiting' | 'conflict' | 'paused'
 
+/**
+ * The state of Numen Sync for the title bar. `unsynced` is the vault the window shows while Numen Sync is chosen on
+ * this device and the vault does not sync, else null; `syncCurrentVault` runs the action `setSyncAction` gave.
+ */
 export interface SyncState {
   readonly phase: Readonly<Ref<SyncPhase>>
   readonly rows: Readonly<Ref<readonly VaultRow[]>>
-  /** The vault the window shows while Numen Sync is chosen on this device and the vault does not sync, else null. */
   readonly unsynced: Readonly<Ref<VaultSummary | null>>
   setCurrentVault(vault: VaultSummary | null): void
+  setSyncAction(action: () => Promise<void>): void
+  syncCurrentVault(): void
   refresh(): Promise<void>
   start(): void
   stop(): void
@@ -46,6 +51,7 @@ export function createSyncState(
     return rows.value.some((row) => row.id === vault.id) ? null : vault
   })
   const poller = createPoller({ timer, delayMs: pollEveryMs, onFail: () => undefined })
+  let syncAction = (): Promise<void> => Promise.resolve()
 
   const clear = (): void => {
     rows.value = []
@@ -88,6 +94,12 @@ export function createSyncState(
     unsynced,
     setCurrentVault: (vault) => {
       current.value = vault
+    },
+    setSyncAction: (action) => {
+      syncAction = action
+    },
+    syncCurrentVault: () => {
+      syncAction().catch(() => undefined)
     },
     refresh: async () => {
       await update()

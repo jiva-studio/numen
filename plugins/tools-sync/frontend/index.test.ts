@@ -11,7 +11,6 @@ const CHECKOUT_URL = 'https://pay.example/checkout/abc'
 interface Server {
   hasIdentity: boolean
   isSyncChosen?: boolean
-  /** The ids of the vaults of this device that sync. */
   connected?: string[]
 }
 

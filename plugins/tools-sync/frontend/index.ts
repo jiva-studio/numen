@@ -154,7 +154,6 @@ const getFailureText = (failure: unknown): string => {
 const getOutcomeText = (kind: 'synced' | 'already'): string =>
   kind === 'synced' ? words.syncStarted : words.syncedAlready
 
-/** Registers "Sync this vault" and returns what it runs, for the title bar to start the same sync. */
 const registerSync = (
   plugin: PluginContext,
   host: HostServices,
@@ -207,6 +206,7 @@ const registerSync = (
 
 export const activate = (plugin: PluginContext, host: HostServices): void => {
   const state = createSyncState(vaultsClient, { timer: GLOBAL_TIMER })
+  plugin.register.addSlotView({ id: SYNC_VIEW, component: createSyncView(state) })
   const openIdentity = createSettingsOpener(host, { page: SETTINGS_IDENTITY_PAGE })
   plugin.register.addSettingsView({
     id: VAULTS_VIEW,
@@ -234,12 +234,7 @@ export const activate = (plugin: PluginContext, host: HostServices): void => {
   const sync = registerSync(plugin, host, async () => {
     await Promise.all([flagSync.refresh(), state.refresh()])
   })
-  plugin.register.addSlotView({
-    id: SYNC_VIEW,
-    component: createSyncView(state, () => {
-      sync().catch(() => undefined)
-    }),
-  })
+  state.setSyncAction(sync)
   const watched = host.vault.vaults?.watch((vaults) => state.setCurrentVault(vaults.current))
   if (watched !== undefined) plugin.identity.subscriptions.push(watched)
   registerUnsync(plugin, host, { vaults: vaultsClient, shareInbox: sharing?.shareInbox })
