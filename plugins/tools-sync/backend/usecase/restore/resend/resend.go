@@ -78,12 +78,26 @@ func (s *Sender) commit(ctx context.Context, target ports.RecoveryTarget, files 
 	if err != nil {
 		return nil, err
 	}
-	for _, outcome := range outcomes {
-		if outcome.Status == transfer.Committed {
+	for i, outcome := range outcomes {
+		switch outcome.Status {
+		case transfer.Committed:
 			target.Records.Set(outcome.Record)
+		case transfer.StorageRejected, transfer.TooLarge:
+			leaveForPush(target.Records, files[i])
+		case transfer.ParentMismatch, transfer.PathTaken, transfer.CaseClash, transfer.StaleEpoch:
 		}
 	}
 	return outcomes, nil
+}
+
+func leaveForPush(records *transfer.Table, file transfer.File) {
+	if len(file.ParentRev) == 0 {
+		records.Remove(file.FileID)
+		return
+	}
+	record := transfer.NewEmptyRecord()
+	record.FileID, record.Path, record.HeadRev, record.Version = file.FileID, file.Path, file.ParentRev, file.ParentVersion
+	records.Set(record)
 }
 
 func isRecreated(file transfer.File) bool {
