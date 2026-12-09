@@ -807,3 +807,63 @@ func TestPort_ZeroAndErrorLoggedAfterServerStopsAccepting(t *testing.T) {
 		t.Errorf("nothing said the server stopped accepting: %q", response)
 	}
 }
+
+func TestStartRestartsAServerThatStopped(t *testing.T) {
+	core := NewCore()
+	dir := t.TempDir()
+	startIn(t, core, dir)
+	firstToken := core.Token()
+
+	core.mu.Lock()
+	server := core.running.server
+	cancel := core.running.stop
+	wasCanceled := false
+	core.running.stop = func() {
+		wasCanceled = true
+		cancel()
+	}
+	core.mu.Unlock()
+	closeListenersOf(t, server)
+
+	ctx, cancelWait := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancelWait()
+	for core.Port() != 0 && ctx.Err() == nil {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if got := core.Port(); got != 0 {
+		t.Fatalf("Port() = %d for a server that stopped accepting", got)
+	}
+
+	port, err := core.Start(dir)
+	if err != nil {
+		t.Fatalf("Start() after server stopped: %v", err)
+	}
+	if !wasCanceled {
+		t.Error("restarting did not cancel the previous server context")
+	}
+	if port == 0 || core.Port() != port {
+		t.Fatalf("Start() = %d with Port() = %d, want a listening port", port, core.Port())
+	}
+	if token := core.Token(); token == "" || token == firstToken {
+		t.Fatalf("Token() = %q, want a new non-empty token", token)
+	}
+
+	url := fmt.Sprintf("http://127.0.0.1:%d/numen.v1.FileService/ListFiles", port)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url, strings.NewReader(`{"folder":""}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+core.Token())
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Connect-Protocol-Version", "1")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("request to restarted server failed: %v", err)
+	}
+	if err := res.Body.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if res.StatusCode != http.StatusOK {
+		t.Errorf("restarted server answered %s, want 200 OK", res.Status)
+	}
+}

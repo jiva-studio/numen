@@ -1,5 +1,6 @@
 package md.numen.spike;
 
+import android.content.Context;
 import android.util.Log;
 
 import com.getcapacitor.JSObject;
@@ -14,20 +15,28 @@ public class NumenCorePlugin extends Plugin {
 
     private static final String TAG = "NumenCore";
 
-    private final bind.Core core = bind.Bind.newCore();
+    private static final CoreHolder<bind.Core> CORE_HOLDER = new CoreHolder<>(bind.Bind::newCore);
 
     @Override
     public void load() {
-        core.setKeyVault(new AndroidKeyVault(getContext()));
+        getCore();
+    }
+
+    private bind.Core getCore() {
+        return CORE_HOLDER.get(created -> {
+            Context appContext = getContext().getApplicationContext();
+            created.setKeyVault(new AndroidKeyVault(appContext != null ? appContext : getContext()));
+        });
     }
 
     @PluginMethod
     public void start(PluginCall call) {
+        bind.Core core = getCore();
+        String dir = getContext().getFilesDir().getAbsolutePath();
         // Opening a vault reads every file in it, so it happens off the thread
         // that draws.
         new Thread(() -> {
             try {
-                String dir = getContext().getFilesDir().getAbsolutePath();
                 long port = core.start(dir);
                 JSObject said = new JSObject();
                 said.put("port", port);
@@ -42,6 +51,7 @@ public class NumenCorePlugin extends Plugin {
 
     @PluginMethod
     public void stop(PluginCall call) {
+        bind.Core core = getCore();
         new Thread(() -> {
             try {
                 core.stop();
@@ -71,6 +81,7 @@ public class NumenCorePlugin extends Plugin {
 
     // Suspend waits for the last pass of the sync, so neither call runs on the thread that draws.
     private void follow(boolean isOnScreen, PluginCall call) {
+        bind.Core core = getCore();
         new Thread(() -> {
             try {
                 if (isOnScreen) {
