@@ -1,5 +1,5 @@
-// Package signins counts the sign-ins of this device to the sync server that succeeded, and tells when one more does.
-package signins
+// Package signincount counts the sign-ins of this device to the sync server that succeeded, and tells when one more does.
+package signincount
 
 import "sync"
 

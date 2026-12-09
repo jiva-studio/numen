@@ -1,9 +1,9 @@
-package signins_test
+package signincount_test
 
 import (
 	"testing"
 
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/signins"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/signincount"
 )
 
 func isClosed(done <-chan struct{}) bool {
@@ -17,7 +17,7 @@ func isClosed(done <-chan struct{}) bool {
 
 func TestCount_ClosesTheChannelOfACountOnceMoreSignInsSucceeded(t *testing.T) {
 	t.Parallel()
-	count := signins.NewCount()
+	count := signincount.NewCount()
 	before := count.WatchSignIn(0)
 
 	count.AddSignIn()

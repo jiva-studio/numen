@@ -52,12 +52,8 @@ func (u *WatchChanges) Execute(ctx context.Context) error {
 		if err := ctx.Err(); err != nil {
 			return errors.Join(err, closeErr)
 		}
-		if errors.Is(openErr, session.ErrUnauthenticated) && u.deps.SignIns.CountSignIns() > seen {
-			// The first sign-in since the open is the one the open made itself before the refusal.
-			seen++
-		}
 		if isTerminal(openErr) {
-			if err := waitForSignIn(ctx, u.deps.SignIns.WatchSignIn(seen)); err != nil {
+			if err := waitForSignIn(ctx, u.deps.SignIns.WatchSignIn(u.countOwnSignIn(openErr, seen))); err != nil {
 				return err
 			}
 			wait = retryWait
@@ -72,6 +68,15 @@ func (u *WatchChanges) Execute(ctx context.Context) error {
 		}
 		wait = min(2*wait, longestRetryWait)
 	}
+}
+
+// countOwnSignIn adds to the sign-ins seen before an open refused for want of a session the first sign-in since: the
+// open made it itself before the refusal, so only a later one brings a session the open did not try.
+func (u *WatchChanges) countOwnSignIn(openErr error, seen uint64) uint64 {
+	if errors.Is(openErr, session.ErrUnauthenticated) && u.deps.SignIns.CountSignIns() > seen {
+		return seen + 1
+	}
+	return seen
 }
 
 func isTerminal(err error) bool {
