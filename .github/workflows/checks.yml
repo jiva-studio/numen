@@ -84,7 +84,7 @@ jobs:
         if: ${{ !cancelled() && steps.go.outcome == 'success' }}
         run: |
           set -euo pipefail
-          unformatted=$(git ls-files -z '*.go' ':!:**/testdata/**' | xargs -0 gofmt -l)
+          unformatted=$(git ls-files -z '*.go' | xargs -0 gofmt -l)
           if [ -n "$unformatted" ]; then echo "not gofmt-ed:"; echo "$unformatted"; exit 1; fi
 
       - name: Verify GitHub Actions workflows
