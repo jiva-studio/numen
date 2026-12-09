@@ -63,7 +63,6 @@ func (c *Computer) subscribeEnding(t *testing.T, stack *Stack, plan string, peri
 	CompleteCheckout(t, stack, address, periodEnd)
 
 	deadline := GetNow().Add(subscribeTimeout)
-	action := rand.Text()
 	for {
 		got, err := client.GetSubscription(t.Context())
 		if err == nil && got.Phase == want && got.PlanID == plan {
@@ -113,6 +112,7 @@ func completeCheckout(t *testing.T, control, checkout string, periodEnd time.Tim
 func createCheckout(t *testing.T, client *syncclient.SubscriptionClient, plan string) (string, error) {
 	t.Helper()
 	deadline := GetNow().Add(subscribeTimeout)
+	action := rand.Text()
 	for {
 		address, err := client.CreateCheckout(t.Context(), plan, action)
 		if !wiretest.IsResourceExhausted(err) || GetNow().After(deadline) {
