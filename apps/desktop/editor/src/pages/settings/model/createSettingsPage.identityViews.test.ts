@@ -95,8 +95,8 @@ describe('getIdentityViews of the installation', () => {
     )
 
     expect(plugin.getIdentityViews()).toStrictEqual([
-      { pluginId: 'a.sync', id: 'subscription', component: SUBSCRIPTION },
-      { pluginId: 'b.cards', id: 'card', component: CARD },
+      { pluginId: 'a.sync', pluginName: 'a.sync', id: 'subscription', component: SUBSCRIPTION },
+      { pluginId: 'b.cards', pluginName: 'b.cards', id: 'card', component: CARD },
     ])
   })
 
@@ -124,13 +124,15 @@ describe('getIdentityViews of the installation', () => {
     )
 
     expect(plugin.getIdentityViews()).toStrictEqual([
-      { pluginId: 'a.sync', id: 'subscription', component: SUBSCRIPTION },
+      { pluginId: 'a.sync', pluginName: 'a.sync', id: 'subscription', component: SUBSCRIPTION },
     ])
   })
 
   it('keeps the view while the identity is deleted and created again', async () => {
     const declared = [{ id: 'subscription', page: 'identity' }]
-    const listed = [{ pluginId: 'a.sync', id: 'subscription', component: SUBSCRIPTION }]
+    const listed = [
+      { pluginId: 'a.sync', pluginName: 'a.sync', id: 'subscription', component: SUBSCRIPTION },
+    ]
     const settings = await createSettings(
       { 'a.sync': new Map([['subscription', { component: SUBSCRIPTION }]]) },
       [createPlugin('a.sync', declared)],

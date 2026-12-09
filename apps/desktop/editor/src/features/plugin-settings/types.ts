@@ -10,6 +10,7 @@ export interface ViewComponent {
 /** A view a plugin registered for the page "Identity and licenses", and the plugin it belongs to. */
 export interface IdentityView extends ViewComponent {
   readonly pluginId: string
+  readonly pluginName: string
   readonly id: string
 }
 
