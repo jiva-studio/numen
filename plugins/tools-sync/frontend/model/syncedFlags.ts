@@ -18,7 +18,7 @@ export interface SyncedFlags {
  * loses its identity, for the files the window lists as kept in the cloud are listed so only while the identity is there.
  *
  * The flags follow the status store of the window and the vaults of the window, and a flag is set only when its value
- * changes. Until the store first hears the status no flag is set.
+ * changes. Until the store has a status no flag is set.
  */
 export function createSyncedFlags(deps: {
   readonly store: Pick<StatusStore, 'change'>

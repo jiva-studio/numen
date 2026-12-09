@@ -39,7 +39,7 @@ const setup = (first: StatusChange | undefined, vaultIds = ['sea', 'hill', 'lake
   return { change, setFlag, onIdentityChange, synced, ids, changeVaults: () => vaultsChanged() }
 }
 
-const getSynced = (setFlag: ReturnType<typeof setup>['setFlag']) =>
+const getSyncFlagCalls = (setFlag: ReturnType<typeof setup>['setFlag']) =>
   setFlag.mock.calls.filter((one) => one[1] === 'isSynced')
 
 describe('the isSynced flag of the vaults', () => {
@@ -48,7 +48,7 @@ describe('the isSynced flag of the vaults', () => {
       answer(true, [vault('sea', 'connected'), vault('hill', 'notConnected')]),
     )
 
-    expect(getSynced(setFlag)).toStrictEqual([
+    expect(getSyncFlagCalls(setFlag)).toStrictEqual([
       ['sea', 'isSynced', true],
       ['hill', 'isSynced', false],
       ['lake', 'isSynced', false],

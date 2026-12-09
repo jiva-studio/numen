@@ -35,16 +35,15 @@ function getPhase(
   return isSyncing ? 'syncing' : 'synced'
 }
 
-/** The synced vaults of a change, or none while the device has no identity or does not sync. */
-const getConnected = (change: StatusChange | undefined): readonly Vault[] | undefined => {
+const getConnectedVaults = (change: StatusChange | undefined): readonly Vault[] | undefined => {
   if (change === undefined || !change.status.hasIdentity) return undefined
   const connected = change.vaults.filter((vault) => vault.state === 'connected')
   return !change.status.isSyncChosen && connected.length === 0 ? undefined : connected
 }
 
-/** What the title bar shows of the sync, from the status the store of the window last heard. */
+/** What the title bar shows of the sync, from the last status of the store of the window. */
 export function createSyncState(store: Pick<StatusStore, 'change'>): SyncState {
-  const connected = computed(() => getConnected(store.change.value))
+  const connected = computed(() => getConnectedVaults(store.change.value))
   const isReachable = computed(() => store.change.value?.status.isReachable === true)
   const isSyncing = computed(
     () => isReachable.value && (connected.value ?? []).some((vault) => vault.syncing),

@@ -33,7 +33,7 @@ const WINDOW_VISIBILITY: Visibility = {
 }
 
 /**
- * The status of this device and its vaults as the window last heard it, undefined until the first answer. One store
+ * The status of this device and its vaults as the stream last sent it, undefined until the first answer. One store
  * serves every view of the window.
  */
 export interface StatusStore {
@@ -44,7 +44,6 @@ export interface StatusStore {
   stop(): void
 }
 
-/** The change a stream that ended with the failure stands for, or undefined to keep the last one. */
 const getEndedChange = (failure: ApiError | null): StatusChange | undefined => {
   if (failure?.code === NOT_STARTED) return NOT_CHOSEN
   if (failure?.code === REQUIREMENT_UNMET) return NO_IDENTITY

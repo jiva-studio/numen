@@ -17,7 +17,6 @@ const answer = (isReachable: boolean): StatusChange => ({
   vaults: [],
 })
 
-/** A backend whose status streams the test feeds and ends; each open stream is one entry of opened. */
 const createBackend = () => {
   const opened: { send(change: StatusChange): void; end(failure: ApiError | null): void }[] = []
   const signals: AbortSignal[] = []
