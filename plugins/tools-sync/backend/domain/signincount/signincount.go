@@ -13,7 +13,7 @@ type Count struct {
 // NewCount returns a count of no sign-ins.
 func NewCount() *Count { return &Count{mu: sync.Mutex{}, count: 0, next: make(chan struct{})} }
 
-// AddSignIn counts a sign-in that succeeded.
+// AddSignIn wakes every caller waiting on a count below the new one.
 func (c *Count) AddSignIn() {
 	c.mu.Lock()
 	defer c.mu.Unlock()

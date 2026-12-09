@@ -70,9 +70,8 @@ func (u *WatchChanges) Execute(ctx context.Context) error {
 	}
 }
 
-// countOwnSignIn adds to the sign-ins seen before an open refused for want of a session the first sign-in since: the
-// open made it itself before the refusal, so only a later one brings a session the open did not try.
 func (u *WatchChanges) countOwnSignIn(openErr error, seen uint64) uint64 {
+	// The open made the first sign-in after seen itself before the refusal; only a later one brings a session it did not try.
 	if errors.Is(openErr, session.ErrUnauthenticated) && u.deps.SignIns.CountSignIns() > seen {
 		return seen + 1
 	}

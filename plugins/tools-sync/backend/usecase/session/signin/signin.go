@@ -9,8 +9,8 @@ import (
 	"time"
 
 	domain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/signincount"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/signincount"
 )
 
 const (
@@ -164,7 +164,7 @@ func (s *SignIn) SetDeleted() {
 	s.deletions++
 }
 
-// GetSignIns returns the count of the sign-ins that succeeded.
+// GetSignIns returns the count the watch of changes waits on after the server refuses its open for want of a session.
 func (s *SignIn) GetSignIns() *signincount.Count {
 	s.mu.Lock()
 	defer s.mu.Unlock()
