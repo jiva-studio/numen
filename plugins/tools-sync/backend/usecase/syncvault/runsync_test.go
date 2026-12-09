@@ -19,11 +19,11 @@ import (
 
 const interval = 30 * time.Second
 
-func startRun(t *testing.T, c *synctest.Computer, changed <-chan domain.VaultID) {
+func startRun(t *testing.T, c *synctest.Computer, wakes syncvault.Wakes) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
-	go func() { done <- syncvault.NewRunSync(c.RunDeps(interval, changed)).Execute(ctx) }()
+	go func() { done <- syncvault.NewRunSync(c.RunDeps(interval, wakes)).Execute(ctx) }()
 	t.Cleanup(func() {
 		cancel()
 		if err := <-done; !errors.Is(err, context.Canceled) {
@@ -70,12 +70,12 @@ func TestRunSync_RunsAPassAfterEachInterval(t *testing.T) {
 
 func TestRunSync_RunsAPassAtOnceWhenFilesOfAConnectedVaultChange(t *testing.T) {
 	p := newPair(t)
-	changed := make(chan domain.VaultID, 1)
-	startRun(t, p.a, changed)
+	wakes := p.a.NewWakes()
+	startRun(t, p.a, wakes)
 	p.a.Clock.AwaitWait(t)
 	p.a.WriteNote(source, "Shopping list.md", "milk")
 
-	changed <- source
+	wakes.Wake(source)
 
 	synctest.WaitUntil(t, "the note on the server", hasHeadOf(t, p.a, "milk"))
 }
@@ -120,12 +120,12 @@ func TestRunSync_PassesOverNoVaultThatIsNotConnected(t *testing.T) {
 
 func TestRunSync_AChangedVaultDoesNotDelayThePassOverEveryVault(t *testing.T) {
 	p := newPair(t)
-	changed := make(chan domain.VaultID, 1)
-	startRun(t, p.a, changed)
+	wakes := p.a.NewWakes()
+	startRun(t, p.a, wakes)
 	p.a.Clock.AwaitWait(t)
 	p.a.Clock.Advance(10 * time.Second)
 
-	changed <- source
+	wakes.Wake(source)
 
 	if waited := p.a.Clock.AwaitWait(t); waited != interval-10*time.Second {
 		t.Errorf("wait = %v, want the %v that are left of the interval", waited, interval-10*time.Second)
@@ -166,7 +166,7 @@ func TestRunSync_NamesTheVaultAndTheReasonOfAFailedPassAndClearsThemOnSuccess(t 
 			logged.Add(1)
 		}
 	}
-	deps := p.a.RunDeps(interval, nil)
+	deps := p.a.RunDeps(interval, p.a.NewWakes())
 	deps.Round = round.NewRound(rounds)
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
@@ -215,15 +215,15 @@ func (p *timedPass) takeStart(t *testing.T) time.Time {
 	}
 }
 
-func startFailingRun(t *testing.T, p *pair, changed, hinted <-chan domain.VaultID) *timedPass {
+func startFailingRun(t *testing.T, p *pair, wakes syncvault.Wakes) *timedPass {
 	t.Helper()
 	rounds := p.a.RoundDeps()
 	failing := &timedPass{flakyPass: flakyPass{Pass: rounds.Pass}, clock: p.a.Clock, starts: make(chan time.Time, 16)}
 	unreachable := sessiondomain.ErrUnreachable
 	failing.err.Store(&unreachable)
 	rounds.Pass = failing
-	deps := p.a.RunDeps(interval, changed)
-	deps.Hinted, deps.Round = hinted, round.NewRound(rounds)
+	deps := p.a.RunDeps(interval, wakes)
+	deps.Round = round.NewRound(rounds)
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() { done <- syncvault.NewRunSync(deps).Execute(ctx) }()
@@ -238,38 +238,38 @@ func startFailingRun(t *testing.T, p *pair, changed, hinted <-chan domain.VaultI
 
 func TestRunSync_PassesOnAHintOfTheServerOnlyAfterTheBackoffOfAFailedPass(t *testing.T) {
 	p := newPair(t)
-	hinted := make(chan domain.VaultID)
-	failing := startFailingRun(t, p, nil, hinted)
+	wakes := p.a.NewWakes()
+	failing := startFailingRun(t, p, wakes)
 	start := p.a.Clock.Now()
 	backoff := p.a.Clock.AwaitWait(t)
-	taken := make(chan struct{})
-	go func() {
-		hinted <- source
-		close(taken)
-	}()
+	wakes.WakeForSeq(source, 1<<62)
 
 	failing.err.Store(nil)
 	p.a.Clock.Advance(backoff)
-	<-taken
 
 	failing.takeStart(t)
-	for i, at := range []time.Time{failing.takeStart(t), failing.takeStart(t)} {
-		if !at.Equal(start.Add(backoff)) {
-			t.Errorf("pass %d started %v after the failed one, want %v: a hint does not end the backoff", i+2, at.Sub(start), backoff)
-		}
+	if at := failing.takeStart(t); !at.Equal(start.Add(backoff)) {
+		t.Errorf("pass 2 started %v after the failed one, want %v: a hint does not end the backoff", at.Sub(start), backoff)
+	}
+	p.a.Clock.AwaitWait(t)
+	select {
+	case at := <-failing.starts:
+		t.Errorf("a third pass started %v after the failed one, want the pass after the backoff to cover the hint", at.Sub(start))
+	default:
 	}
 }
 
 func TestRunSync_AChangeOfFilesEndsTheBackoffOfAFailedPass(t *testing.T) {
 	p := newPair(t)
-	changed := make(chan domain.VaultID, 1)
-	failing := startFailingRun(t, p, changed, nil)
+	p.a.WriteNote(source, "Shopping list.md", "milk")
+	wakes := p.a.NewWakes()
+	failing := startFailingRun(t, p, wakes)
 	if backoff := p.a.Clock.AwaitWait(t); backoff != 2*interval {
 		t.Fatalf("wait after the failed pass = %v, want %v", backoff, 2*interval)
 	}
 
 	failing.err.Store(nil)
-	changed <- source
+	wakes.Wake(source)
 
 	if waited := p.a.Clock.AwaitWait(t); waited != interval {
 		t.Errorf("wait after the pass of the change = %v, want the interval of %v", waited, interval)

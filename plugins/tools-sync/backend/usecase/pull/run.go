@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
@@ -42,7 +43,7 @@ func (r *run) execute(ctx context.Context) error {
 			return errors.Join(err, r.saveRecords(ctx))
 		}
 		r.progress.Advance(current.NextSeq)
-		if err := r.save(ctx); err != nil {
+		if err := r.savePageProgress(ctx, since, current); err != nil {
 			return err
 		}
 		if !current.HasMore {
@@ -53,6 +54,13 @@ func (r *run) execute(ctx context.Context) error {
 		}
 		since = current.NextSeq
 	}
+}
+
+func (r *run) savePageProgress(ctx context.Context, since uint64, current note.RevisionPage) error {
+	if len(current.Changes) == 0 && current.NextSeq == since {
+		return nil
+	}
+	return r.save(ctx)
 }
 
 func (r *run) finish(ctx context.Context) error {

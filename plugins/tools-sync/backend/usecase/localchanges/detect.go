@@ -20,12 +20,14 @@ type DetectState interface {
 	ports.Absences
 }
 
-// DetectDeps are what the use case needs. Delay is how long a removed file is watched before its removal is sent.
+// DetectDeps are what the use case needs. Delay is how long a removed file is watched before its removal is sent. Settle is
+// told when a removal it leaves for later is due; it may be nil.
 type DetectDeps struct {
-	Host  ports.Host
-	State DetectState
-	Clock ports.Clock
-	Delay func() time.Duration
+	Host   ports.Host
+	State  DetectState
+	Clock  ports.Clock
+	Delay  func() time.Duration
+	Settle ports.SettleWaker
 }
 
 // DetectMoves finds the synced files that have another path and the ones that are gone, from the sightings the scan
@@ -101,6 +103,7 @@ func (u *DetectMoves) findRemovals(
 		}
 		kept[record.Path] = first
 		if time.Duration(now-first) < u.deps.Delay() {
+			wakeAt(u.deps.Settle, in.VaultID, time.Unix(0, first).Add(u.deps.Delay()))
 			continue
 		}
 		isGone, err := u.isGone(ctx, in, sighted, record)

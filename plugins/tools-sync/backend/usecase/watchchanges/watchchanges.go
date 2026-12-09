@@ -1,4 +1,5 @@
-// Package watchchanges keeps the stream of change hints open and wakes the sync of each vault a hint names.
+// Package watchchanges keeps the stream of change hints open, wakes the sync of each vault a hint names and tells the
+// snapshot of the account what changed.
 package watchchanges
 
 import (
@@ -18,24 +19,36 @@ const (
 	minHeartbeat     = time.Second
 )
 
-// Deps are the ports WatchChanges needs.
-type Deps struct {
-	Hints   ports.Hints
-	SignIns ports.SignIns
-	Host    ports.Host
-	Links   ports.Links
-	Waker   ports.Waker
-	Clock   ports.Clock
-	Jitter  ports.Jitter
+// ChainWaker asks the loop of the chain to read the chain of the server now.
+type ChainWaker interface {
+	WakeChain()
 }
 
-// WatchChanges reads the stream of hints until its context ends.
+// Deps are the ports WatchChanges needs.
+type Deps struct {
+	Hints    ports.Hints
+	SignIns  ports.SignIns
+	Host     ports.Host
+	Links    ports.Links
+	Waker    ports.Waker
+	Snapshot ports.Snapshot
+	Chain    ChainWaker
+	Clock    ports.Clock
+	Jitter   ports.Jitter
+}
+
+// WatchChanges reads the stream of hints until its context ends. It keeps the heads of the catalog and of the chain the
+// server named, so a stream that opens again wakes nothing for heads it already knew. A longer catalog or chain, or a
+// changed subscription, wakes every vault: a vault may be new, renamed or given a new key, a device may be revoked, or
+// writes may be allowed again.
 type WatchChanges struct {
-	deps Deps
+	deps    Deps
+	catalog uint64
+	chain   uint64
 }
 
 // NewWatchChanges returns the use case over deps.
-func NewWatchChanges(deps Deps) *WatchChanges { return &WatchChanges{deps: deps} }
+func NewWatchChanges(deps Deps) *WatchChanges { return &WatchChanges{deps: deps, catalog: 0, chain: 0} }
 
 // Execute opens the stream, wakes the vaults it names and opens it again after each end, until ctx ends. An open
 // refused because the server needs another version, the device was revoked, it holds no identity or the person did not
@@ -92,7 +105,11 @@ func (u *WatchChanges) runOnce(ctx context.Context) (openErr, closeErr error) {
 	if err != nil {
 		return err, nil
 	}
-	defer func() { closeErr = watch.Close() }()
+	u.deps.Snapshot.OpenStream()
+	defer func() {
+		u.deps.Snapshot.CloseStream()
+		closeErr = watch.Close()
+	}()
 	u.read(ctx, watch)
 	return nil, nil
 }
@@ -166,9 +183,19 @@ func (u *WatchChanges) startSilence(ctx context.Context, group *sync.WaitGroup, 
 }
 
 func (u *WatchChanges) wakeFor(ctx context.Context, event ports.HintEvent) {
-	if event.IsHeartbeat() {
+	switch {
+	case event.Account != nil:
+		u.applyAccount(*event.Account)
+		return
+	case event.Share != nil:
+		u.deps.Snapshot.ApplyShare(*event.Share)
+		u.deps.Waker.WakeAll()
+		return
+	case event.IsHeartbeat():
 		return
 	}
+	// A commit of another device changed the stored bytes of the account.
+	u.deps.Snapshot.ApplyAccount(ports.AccountHint{CatalogVersion: 0, ChainLength: 0, IsEntitlementChanged: false, IsUsageChanged: true})
 	vaults, err := u.deps.Host.GetVaults(ctx)
 	if err != nil {
 		return
@@ -179,7 +206,19 @@ func (u *WatchChanges) wakeFor(ctx context.Context, event ports.HintEvent) {
 			continue
 		}
 		if link.RemoteVaultID == event.RemoteVaultID && link.ServerSeq < event.Seq {
-			u.deps.Waker.Wake(vault.ID)
+			u.deps.Waker.WakeForSeq(vault.ID, event.Seq)
 		}
+	}
+}
+
+func (u *WatchChanges) applyAccount(hint ports.AccountHint) {
+	u.deps.Snapshot.ApplyAccount(hint)
+	isCatalogGrown, isChainGrown := hint.CatalogVersion > u.catalog, hint.ChainLength > u.chain
+	u.catalog, u.chain = max(u.catalog, hint.CatalogVersion), max(u.chain, hint.ChainLength)
+	if isChainGrown {
+		u.deps.Chain.WakeChain()
+	}
+	if isCatalogGrown || isChainGrown || hint.IsEntitlementChanged {
+		u.deps.Waker.WakeAll()
 	}
 }

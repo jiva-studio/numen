@@ -237,7 +237,7 @@ The settings of the plugin Numen Sync.
 | | | |
 | --- | --- | --- |
 | `server` | text | address of the server this device signs in to. |
-| `syncIntervalSeconds` | a number | how often this device asks the server for changes. |
+| `syncIntervalSeconds` | a number | seconds between the checks of this device for changes while it cannot hear from the server. While it can, the server names each change, and this device checks every vault about once an hour. |
 | `removalDelaySeconds` | a number | how long a removed file is watched before the removal is sent. |
 | `epochRootKey` | text | 64 hex digits. The key vouches for the restore announcements of that server and never counts for the default server. |
 | `downloadOnDemand` | yes or no | notes and small images are downloaded at once. Files already on this device stay. |

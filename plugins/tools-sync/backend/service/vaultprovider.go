@@ -39,7 +39,7 @@ func (p vaultProvider) ConnectRemoteVault(ctx context.Context, remoteID string, 
 	_, err := handle(ctx, p.runtime, api.MethodConnectVault, func(b *Backend) (api.ConnectVaultResponse, error) {
 		response, err := b.Vaults.ConnectVault(ctx, api.ConnectVaultRequest{VaultID: string(vaultID), Mode: api.ModeExisting, RemoteID: remoteID})
 		if err == nil {
-			p.runtime.wake(vaultID)
+			p.runtime.wakes.PassVault(vaultID)
 		}
 		return response, err
 	})

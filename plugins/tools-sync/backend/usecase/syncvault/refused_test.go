@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault"
 )
 
 const (
@@ -33,11 +33,11 @@ func isRefused(c *synctest.Computer) func() bool {
 	return func() bool { return c.HasItemKey(keyRefused) }
 }
 
-func startRefusedRun(t *testing.T, p *pair, changed <-chan domain.VaultID) {
+func startRefusedRun(t *testing.T, p *pair, wakes syncvault.Wakes) {
 	t.Helper()
 	p.a.GetWrites().Restrict(reasonCode)
 	p.a.WriteNote(source, "Shopping list.md", "milk")
-	startRun(t, p.a, changed)
+	startRun(t, p.a, wakes)
 	synctest.WaitUntil(t, "the item of the refused writes", isRefused(p.a))
 	if waited := p.a.Clock.AwaitWait(t); waited != interval {
 		t.Fatalf("wait after the refused round = %v, want the interval of %v", waited, interval)
@@ -85,10 +85,10 @@ func TestRunSync_ASuccessfulPassOfAnotherVaultDoesNotClearTheWritesRefusedItem(t
 	p := newPair(t)
 	p.a.AddVault(t, "Second")
 	p.a.Connect(t, "Second")
-	changed := make(chan domain.VaultID, 1)
-	startRefusedRun(t, p, changed)
+	wakes := p.a.NewWakes()
+	startRefusedRun(t, p, wakes)
 
-	changed <- "Second"
+	wakes.PassVault("Second")
 	p.a.Clock.AwaitWait(t)
 
 	if !p.a.HasItemKey(keyRefused) {

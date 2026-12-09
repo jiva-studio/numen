@@ -45,10 +45,10 @@ func (c *Computer) DropDeps() dropdownload.Deps {
 
 // GetLifecycleDeps are the dependencies of the lifecycle: the loop over the vaults at the interval, and the stream
 // the test gives.
-func (c *Computer) GetLifecycleDeps(interval time.Duration, stream lifecycle.Stream, changed <-chan domain.VaultID) lifecycle.Deps {
+func (c *Computer) GetLifecycleDeps(interval time.Duration, stream lifecycle.Stream, wakes syncvault.Wakes) lifecycle.Deps {
 	pass := c.NewSyncVault()
 	return lifecycle.Deps{
-		Pass: pass, Loop: syncRunner{c: c, interval: interval, changed: changed}, Stream: stream, FinalPass: c.NewFinalPass(pass),
+		Pass: pass, Loop: syncRunner{c: c, interval: interval, wakes: wakes}, Stream: stream, FinalPass: c.NewFinalPass(pass),
 		IsUnreachable: cloud.IsUnreachable,
 	}
 }
@@ -61,11 +61,11 @@ func (c *Computer) NewFinalPass(pass finalpass.Pass) *finalpass.FinalPass {
 type syncRunner struct {
 	c        *Computer
 	interval time.Duration
-	changed  <-chan domain.VaultID
+	wakes    syncvault.Wakes
 }
 
 func (r syncRunner) Execute(ctx context.Context) error {
-	return syncvault.NewRunSync(r.c.RunDeps(r.interval, r.changed)).Execute(ctx)
+	return syncvault.NewRunSync(r.c.RunDeps(r.interval, r.wakes)).Execute(ctx)
 }
 
 func (c *Computer) WriteFileOfSize(id domain.VaultID, path string, size int) string {

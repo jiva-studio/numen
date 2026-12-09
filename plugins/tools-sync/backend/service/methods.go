@@ -57,7 +57,7 @@ func mountVaultMethods(service *server.API, r *runtime) {
 		return handle(ctx, r, api.MethodConnectVault, func(b *Backend) (api.ConnectVaultResponse, error) {
 			response, err := b.Vaults.ConnectVault(ctx, request)
 			if err == nil {
-				r.wake(domain.VaultID(request.VaultID))
+				r.wakes.PassVault(domain.VaultID(request.VaultID))
 			}
 			return response, err
 		})

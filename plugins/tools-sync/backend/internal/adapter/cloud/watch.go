@@ -58,7 +58,7 @@ func (w *watch) forwardEvents() {
 	defer close(w.events)
 	for {
 		message, err := w.stream.Receive()
-		result := watchResult{event: ports.HintEvent{RemoteVaultID: "", Seq: 0}, err: classifyError(err)}
+		result := watchResult{event: ports.HintEvent{RemoteVaultID: "", Seq: 0, Account: nil, Share: nil}, err: classifyError(err)}
 		if err == nil {
 			var isEvent bool
 			if result.event, isEvent = readEvent(message); !isEvent {
@@ -77,11 +77,22 @@ func (w *watch) forwardEvents() {
 }
 
 func readEvent(message *syncv1.WatchChangesResponse) (ports.HintEvent, bool) {
-	if hint := message.GetHint(); hint != nil && len(hint.GetVaultId()) > 0 {
-		return ports.HintEvent{RemoteVaultID: hex.EncodeToString(hint.GetVaultId()), Seq: hint.GetSeq()}, true
+	event := ports.HintEvent{RemoteVaultID: "", Seq: 0, Account: nil, Share: nil}
+	switch {
+	case len(message.GetHint().GetVaultId()) > 0:
+		event.RemoteVaultID, event.Seq = hex.EncodeToString(message.GetHint().GetVaultId()), message.GetHint().GetSeq()
+	case message.GetAccount() != nil:
+		account := message.GetAccount()
+		event.Account = &ports.AccountHint{CatalogVersion: account.GetCatalogVersion(), ChainLength: account.GetChainLength(),
+			IsEntitlementChanged: account.GetEntitlementChanged(), IsUsageChanged: account.GetUsageChanged()}
+	case len(message.GetShare().GetShareRootId()) > 0:
+		share := message.GetShare()
+		event.Share = &ports.ShareHint{ShareRootID: hex.EncodeToString(share.GetShareRootId()), LogVersion: share.GetLogVersion(), Seq: share.GetSeq(),
+			IsRotationDue: share.GetRotationDue()}
+	default:
+		return event, message.GetHeartbeat() != nil
 	}
-	// gomutants:disable-next-line RETURN_ZERO reason="ports.HintEvent{RemoteVaultID: \"\", Seq: 0} is the zero value of ports.HintEvent"
-	return ports.HintEvent{RemoteVaultID: "", Seq: 0}, message.GetHeartbeat() != nil
+	return event, true
 }
 
 // GetHeartbeat returns the longest silence the server announced.
@@ -90,19 +101,19 @@ func (w *watch) GetHeartbeat() time.Duration { return w.stream.Heartbeat() }
 // Receive returns the next hint or heartbeat, io.EOF at a clean end, or the error of ctx when it ends first.
 func (w *watch) Receive(ctx context.Context) (ports.HintEvent, error) {
 	if err := ctx.Err(); err != nil {
-		// gomutants:disable-next-line RETURN_ZERO reason="ports.HintEvent{RemoteVaultID: \"\", Seq: 0} is the zero value of ports.HintEvent"
-		return ports.HintEvent{RemoteVaultID: "", Seq: 0}, fmt.Errorf("receive a hint: %w", err)
+		// gomutants:disable-next-line RETURN_ZERO reason="ports.HintEvent{RemoteVaultID: \"\", Seq: 0, Account: nil, Share: nil} is the zero value of ports.HintEvent"
+		return ports.HintEvent{RemoteVaultID: "", Seq: 0, Account: nil, Share: nil}, fmt.Errorf("receive a hint: %w", err)
 	}
 	select {
 	case result, isOpen := <-w.events:
 		if !isOpen {
-			// gomutants:disable-next-line RETURN_ZERO reason="ports.HintEvent{RemoteVaultID: \"\", Seq: 0} is the zero value of ports.HintEvent"
-			return ports.HintEvent{RemoteVaultID: "", Seq: 0}, io.EOF
+			// gomutants:disable-next-line RETURN_ZERO reason="ports.HintEvent{RemoteVaultID: \"\", Seq: 0, Account: nil, Share: nil} is the zero value of ports.HintEvent"
+			return ports.HintEvent{RemoteVaultID: "", Seq: 0, Account: nil, Share: nil}, io.EOF
 		}
 		return result.event, result.err
 	case <-ctx.Done():
-		// gomutants:disable-next-line RETURN_ZERO reason="ports.HintEvent{RemoteVaultID: \"\", Seq: 0} is the zero value of ports.HintEvent"
-		return ports.HintEvent{RemoteVaultID: "", Seq: 0}, fmt.Errorf("receive a hint: %w", ctx.Err())
+		// gomutants:disable-next-line RETURN_ZERO reason="ports.HintEvent{RemoteVaultID: \"\", Seq: 0, Account: nil, Share: nil} is the zero value of ports.HintEvent"
+		return ports.HintEvent{RemoteVaultID: "", Seq: 0, Account: nil, Share: nil}, fmt.Errorf("receive a hint: %w", ctx.Err())
 	}
 }
 

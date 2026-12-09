@@ -59,9 +59,10 @@ func NewJoinUses(deps shareinvite.Deps, hub *shareinvite.Hub) (*shareinvite.Read
 }
 
 // NewChain returns the chain loop and the choice of Numen Sync that adopts the chain of the server through the adopt of the loop.
-func NewChain(deps chaincourier.Deps) (*chainloop.Loop, *chaincourier.Choose) {
+// The loop adopts at once when hinted receives.
+func NewChain(deps chaincourier.Deps, hinted <-chan struct{}) (*chainloop.Loop, *chaincourier.Choose) {
 	adopt := chaincourier.NewAdopt(deps)
-	return chainloop.NewLoop(chainloop.Deps{Publish: chaincourier.NewPublish(deps), Adopt: adopt, Clock: deps.Clock, Health: deps.Health}), chaincourier.NewChoose(deps.Choose, adopt)
+	return chainloop.NewLoop(chainloop.Deps{Publish: chaincourier.NewPublish(deps), Adopt: adopt, Clock: deps.Clock, Health: deps.Health, Hinted: hinted}), chaincourier.NewChoose(deps.Choose, adopt)
 }
 
 func NewLifecycle(final finalpass.Deps, loop lifecycle.Loop, stream lifecycle.Stream) *lifecycle.Lifecycle {

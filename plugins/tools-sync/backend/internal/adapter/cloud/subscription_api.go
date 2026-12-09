@@ -12,15 +12,31 @@ import (
 type SubscriptionAPI struct {
 	session      credentials
 	subscription *syncclient.SubscriptionClient
+	snapshot     subscriptionReads
 }
 
 // NewSubscriptionAPI returns the subscription of the server of the config.
 func NewSubscriptionAPI(cfg Config) *SubscriptionAPI {
-	return &SubscriptionAPI{session: newCredentials(cfg), subscription: syncclient.NewSubscriptionClient(cfg.Address, cfg.HTTP, cfg.Token)}
+	return &SubscriptionAPI{session: newCredentials(cfg), subscription: syncclient.NewSubscriptionClient(cfg.Address, cfg.HTTP, cfg.Token), snapshot: nil}
+}
+
+// UseSnapshot keeps the subscription in the snapshot between its reads; a call that changes it drops it.
+func (c *SubscriptionAPI) UseSnapshot(snapshot *Snapshot) { c.snapshot = snapshot }
+
+func (c *SubscriptionAPI) dropSubscription() {
+	if c.snapshot != nil {
+		c.snapshot.dropSubscription()
+	}
 }
 
 func (c *SubscriptionAPI) GetSubscription(ctx context.Context) (syncprotocol.Subscription, error) {
-	return call(ctx, c.session, func() (syncprotocol.Subscription, error) { return c.subscription.GetSubscription(ctx) })
+	fetch := func() (syncprotocol.Subscription, error) {
+		return call(ctx, c.session, func() (syncprotocol.Subscription, error) { return c.subscription.GetSubscription(ctx) })
+	}
+	if c.snapshot == nil {
+		return fetch()
+	}
+	return c.snapshot.readSubscription(fetch)
 }
 
 // CreateCheckout returns the address of a payment page for the plan.
@@ -36,6 +52,7 @@ func (c *SubscriptionAPI) ListPlans(ctx context.Context) ([]syncprotocol.Plan, e
 
 // ChangePlan moves the active subscription to the plan and returns the subscription after the change.
 func (c *SubscriptionAPI) ChangePlan(ctx context.Context, plan string) (syncprotocol.Subscription, error) {
+	defer c.dropSubscription()
 	action := rand.Text()
 	return call(ctx, c.session, func() (syncprotocol.Subscription, error) { return c.subscription.ChangePlan(ctx, plan, action) })
 }
@@ -47,11 +64,13 @@ func (c *SubscriptionAPI) CreatePortalSession(ctx context.Context) (string, erro
 
 // UnlinkSubscription releases the subscription the account was given and returns the subscription of the account.
 func (c *SubscriptionAPI) UnlinkSubscription(ctx context.Context) (syncprotocol.Subscription, error) {
+	defer c.dropSubscription()
 	action := rand.Text()
 	return call(ctx, c.session, func() (syncprotocol.Subscription, error) { return c.subscription.UnlinkSubscription(ctx, action) })
 }
 
 // LinkSubscription gives the subscription of the license key to the account and returns the subscription of the account.
 func (c *SubscriptionAPI) LinkSubscription(ctx context.Context, licenseKey string) (syncprotocol.Subscription, error) {
+	defer c.dropSubscription()
 	return call(ctx, c.session, func() (syncprotocol.Subscription, error) { return c.subscription.LinkSubscription(ctx, licenseKey) })
 }

@@ -9,21 +9,35 @@ import (
 
 // CatalogAPI is the catalog of the account on the sync server.
 type CatalogAPI struct {
-	session credentials
-	catalog *syncclient.CatalogClient
+	session  credentials
+	catalog  *syncclient.CatalogClient
+	snapshot catalogReads
 }
 
 // NewCatalogAPI returns the catalog of the server of the config.
 func NewCatalogAPI(cfg Config) *CatalogAPI {
-	return &CatalogAPI{session: newCredentials(cfg), catalog: syncclient.NewCatalogClient(cfg.Address, cfg.HTTP, cfg.Token)}
+	return &CatalogAPI{session: newCredentials(cfg), catalog: syncclient.NewCatalogClient(cfg.Address, cfg.HTTP, cfg.Token), snapshot: nil}
 }
 
+// UseSnapshot keeps the entries of the catalog in the snapshot between its reads.
+func (c *CatalogAPI) UseSnapshot(snapshot *Snapshot) { c.snapshot = snapshot }
+
 func (c *CatalogAPI) AppendCatalogEntry(ctx context.Context, entry *syncv1.CatalogEntry) (*syncv1.AppendCatalogEntryResponse, error) {
+	if c.snapshot != nil {
+		defer c.snapshot.dropCatalog()
+	}
 	return call(ctx, c.session, func() (*syncv1.AppendCatalogEntryResponse, error) { return c.catalog.AppendCatalogEntry(ctx, entry) })
 }
 
-// GetCatalog returns every entry after the version.
+// GetCatalog returns every entry after the version. The whole catalog is kept in the snapshot.
 func (c *CatalogAPI) GetCatalog(ctx context.Context, sinceVersion uint64) ([]*syncv1.CatalogEntry, error) {
+	if sinceVersion == 0 && c.snapshot != nil {
+		return c.snapshot.readCatalog(ctx, c.fetchCatalog)
+	}
+	return c.fetchCatalog(ctx, sinceVersion)
+}
+
+func (c *CatalogAPI) fetchCatalog(ctx context.Context, sinceVersion uint64) ([]*syncv1.CatalogEntry, error) {
 	return call(ctx, c.session, func() ([]*syncv1.CatalogEntry, error) { return c.catalog.GetCatalog(ctx, sinceVersion) })
 }
 

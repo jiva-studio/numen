@@ -11,7 +11,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
-const watchInterval = 5 * time.Second
+const watchInterval = 15 * time.Second
 
 // Identity is the restore the host keeps until the plugin completes it.
 type Identity interface {
@@ -92,7 +92,7 @@ type Watch struct {
 // NewWatch returns the use case over a join and a clock.
 func NewWatch(join *Join, clock ports.Clock) *Watch { return &Watch{join: join, clock: clock} }
 
-// Execute looks for a pending restore every five seconds until ctx ends, and returns its error. A restore that
+// Execute looks for a pending restore every fifteen seconds until ctx ends, and returns its error. A restore that
 // cannot be completed now is looked at again.
 func (u *Watch) Execute(ctx context.Context) error {
 	for {

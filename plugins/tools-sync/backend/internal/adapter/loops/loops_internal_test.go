@@ -38,28 +38,6 @@ func TestNewRandom_ReadsBytes(t *testing.T) {
 	}
 }
 
-func TestWakes_DeliversAndDropsWhenFull(t *testing.T) {
-	t.Parallel()
-	wakes := NewWakes(1)
-	wakes.Wake("v1")
-	wakes.Wake("v2")
-
-	select {
-	case got := <-wakes.WatchVaults():
-		if got != "v1" {
-			t.Errorf("WatchVaults() = %q, want v1", got)
-		}
-	default:
-		t.Fatal("WatchVaults() had no wake queued")
-	}
-
-	select {
-	case extra := <-wakes.WatchVaults():
-		t.Errorf("WatchVaults() unexpectedly delivered %q", extra)
-	default:
-	}
-}
-
 func TestSupervisor_ConfigureEmptyAddressStopsWithoutStarting(t *testing.T) {
 	t.Parallel()
 	var starts atomic.Int64

@@ -1,5 +1,5 @@
 // Package chainloop runs the two couriers of the chain for as long as the plugin runs: a pending chain goes to the server at once,
-// and the chain of the server reaches the core every few rounds.
+// and the chain of the server reaches the core when the server names a longer one, and once an hour besides.
 package chainloop
 
 import (
@@ -15,7 +15,7 @@ import (
 const (
 	publishInterval  = time.Second
 	longestRetryWait = time.Minute
-	adoptEvery       = 30
+	adoptEvery       = int(time.Hour / publishInterval)
 	publishFailedKey = "chain-publish-failed"
 	// publishFailedText names what failed and not that the plugin cannot sync: the vaults sync on their own.
 	publishFailedText = "Could not save the change of the devices on the server"
@@ -28,12 +28,14 @@ type Courier interface {
 }
 
 // Deps are what the loop needs: Publish gives the server the chain the core wants it to hold, and Adopt gives the core the chain
-// of the server.
+// of the server. Hinted receives when the server names a longer chain, which ends the wait of the loop and adopts it at
+// once; it may be nil.
 type Deps struct {
 	Publish Courier
 	Adopt   Courier
 	Clock   ports.Clock
 	Health  ports.Health
+	Hinted  <-chan struct{}
 }
 
 // Loop runs the two couriers of the chain until its context ends.
@@ -60,7 +62,7 @@ func (u *Loop) Execute(ctx context.Context) error {
 		if !isFailed {
 			wait = publishInterval
 		}
-		if err := u.deps.Clock.Wait(ctx, wait); err != nil {
+		if err := u.wait(ctx, wait); err != nil {
 			return errors.Join(err, published, adopted)
 		}
 		if isFailed {
@@ -107,4 +109,22 @@ func truncate(text string, limit int) string {
 		return string(runes[:limit])
 	}
 	return text
+}
+
+func (u *Loop) wait(ctx context.Context, d time.Duration) error {
+	waitCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	ended := make(chan error, 1)
+	go func() { ended <- u.deps.Clock.Wait(waitCtx, d) }()
+	select {
+	case err := <-ended:
+		return err
+	case <-u.deps.Hinted:
+		u.isAdoptDue = true
+	}
+	cancel()
+	if err := <-ended; err != nil && !errors.Is(err, context.Canceled) {
+		return err
+	}
+	return ctx.Err()
 }

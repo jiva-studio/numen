@@ -9,18 +9,29 @@ import (
 
 // ShareAPI is the shares of the account on the sync server.
 type ShareAPI struct {
-	session credentials
-	shares  *syncclient.ShareClient
+	session  credentials
+	shares   *syncclient.ShareClient
+	snapshot shareReads
 }
 
 // NewShareAPI returns the shares of the server of the config.
 func NewShareAPI(cfg Config) *ShareAPI {
-	return &ShareAPI{session: newCredentials(cfg), shares: syncclient.NewShareClient(cfg.Address, cfg.HTTP, cfg.Token)}
+	return &ShareAPI{session: newCredentials(cfg), shares: syncclient.NewShareClient(cfg.Address, cfg.HTTP, cfg.Token), snapshot: nil}
+}
+
+// UseSnapshot keeps the list of the shares in the snapshot between its reads; an entry this device appends drops it.
+func (c *ShareAPI) UseSnapshot(snapshot *Snapshot) { c.snapshot = snapshot }
+
+func (c *ShareAPI) dropShares() {
+	if c.snapshot != nil {
+		c.snapshot.dropShares()
+	}
 }
 
 // AppendShareLogEntry adds an entry to the member log of a share, with the seals beside it. A refused entry is
 // returned uncommitted, with the entry at the head of the log.
 func (c *ShareAPI) AppendShareLogEntry(ctx context.Context, entry *syncv1.ShareLogEntry, seals []*syncv1.ShareSeal) (*syncv1.AppendShareLogEntryResponse, error) {
+	defer c.dropShares()
 	return call(ctx, c.session, func() (*syncv1.AppendShareLogEntryResponse, error) {
 		return c.shares.AppendShareLogEntry(ctx, entry, seals)
 	})
@@ -28,12 +39,19 @@ func (c *ShareAPI) AppendShareLogEntry(ctx context.Context, entry *syncv1.ShareL
 
 // AppendShareLog sends reader_revokes beside the entry and its seals; a refused entry is returned uncommitted with the head.
 func (c *ShareAPI) AppendShareLog(ctx context.Context, request *syncv1.AppendShareLogEntryRequest) (*syncv1.AppendShareLogEntryResponse, error) {
+	defer c.dropShares()
 	return call(ctx, c.session, func() (*syncv1.AppendShareLogEntryResponse, error) { return c.shares.AppendShareLog(ctx, request) })
 }
 
 // ListShares returns the share roots of the account.
 func (c *ShareAPI) ListShares(ctx context.Context) ([]*syncv1.ShareSummary, error) {
-	return call(ctx, c.session, func() ([]*syncv1.ShareSummary, error) { return c.shares.ListShares(ctx) })
+	fetch := func() ([]*syncv1.ShareSummary, error) {
+		return call(ctx, c.session, func() ([]*syncv1.ShareSummary, error) { return c.shares.ListShares(ctx) })
+	}
+	if c.snapshot == nil {
+		return fetch()
+	}
+	return c.snapshot.readShares(fetch)
 }
 
 // GetShareLog returns the entries of the share log after the version, the chain of the owner and the seal of the caller.

@@ -64,22 +64,21 @@ func (f *fakeClock) Wait(_ context.Context, d time.Duration) error {
 	return nil
 }
 
-func TestLoop_RunsAdoptEveryThirtyRounds(t *testing.T) {
+func TestLoop_RunsAdoptOnceAnHourWithoutAHint(t *testing.T) {
 	t.Parallel()
 	publish, adopt := &fakeCourier{}, &fakeCourier{}
-	clock := &fakeClock{stopAt: 31}
+	clock := &fakeClock{stopAt: adoptEvery + 1}
 
 	err := NewLoop(Deps{Publish: publish, Adopt: adopt, Clock: clock, Health: &fakeHealth{}}).Execute(t.Context())
 
 	if !errors.Is(err, errFakeWaitStop) {
 		t.Fatalf("err = %v, want %v", err, errFakeWaitStop)
 	}
-	if publish.calls != 31 {
-		t.Fatalf("publish ran %d times, want 31", publish.calls)
+	if publish.calls != adoptEvery+1 {
+		t.Fatalf("publish ran %d times, want %d", publish.calls, adoptEvery+1)
 	}
-	// Adopt ran on round 0 and round 30 only.
-	if adopt.calls != 2 {
-		t.Fatalf("adopt ran %d times, want 2 (round 0 and round 30)", adopt.calls)
+	if adopt.calls != 2 || time.Duration(adoptEvery)*publishInterval != time.Hour {
+		t.Fatalf("adopt ran %d times every %v, want 2: at the first round and an hour later", adopt.calls, time.Duration(adoptEvery)*publishInterval)
 	}
 	for i, w := range clock.waits {
 		if w != publishInterval {
@@ -219,5 +218,40 @@ func TestTruncate_HandlesExactLimitAndOverLimit(t *testing.T) {
 	got := truncate(strings.Repeat("日", maxDetail+5), maxDetail)
 	if utf8.RuneCountInString(got) != maxDetail || !utf8.ValidString(got) {
 		t.Fatalf("truncated rune count = %d, valid = %v", utf8.RuneCountInString(got), utf8.ValidString(got))
+	}
+}
+
+type blockingClock struct{ waits chan time.Duration }
+
+func (c *blockingClock) Now() time.Time {
+	return time.Date(2026, time.November, 24, 12, 0, 0, 0, time.UTC)
+}
+
+func (c *blockingClock) Wait(ctx context.Context, d time.Duration) error {
+	c.waits <- d
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+func TestLoop_AdoptsTheChainAtOnceWhenTheServerNamesALongerOne(t *testing.T) {
+	t.Parallel()
+	publish, adopt := &fakeCourier{}, &fakeCourier{}
+	clock, hinted := &blockingClock{waits: make(chan time.Duration, 4)}, make(chan struct{})
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() {
+		done <- NewLoop(Deps{Publish: publish, Adopt: adopt, Clock: clock, Health: &fakeHealth{}, Hinted: hinted}).Execute(ctx)
+	}()
+	<-clock.waits
+
+	hinted <- struct{}{}
+	<-clock.waits
+	cancel()
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Fatalf("Execute() = %v, want the error of its context", err)
+	}
+
+	if adopt.calls != 2 {
+		t.Errorf("adopt ran %d times, want 2: at the first round and at the round after the hint", adopt.calls)
 	}
 }

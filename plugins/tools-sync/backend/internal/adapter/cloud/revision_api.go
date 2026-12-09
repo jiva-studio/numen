@@ -15,14 +15,21 @@ import (
 type RevisionAPI struct {
 	session   credentials
 	revisions *syncclient.RevisionClient
+	snapshot  subscriptionReads
 }
 
 // NewRevisionAPI returns the revisions of the server of the config.
 func NewRevisionAPI(cfg Config) *RevisionAPI {
-	return &RevisionAPI{session: newCredentials(cfg), revisions: syncclient.NewRevisionClient(cfg.Address, cfg.HTTP, cfg.Token)}
+	return &RevisionAPI{session: newCredentials(cfg), revisions: syncclient.NewRevisionClient(cfg.Address, cfg.HTTP, cfg.Token), snapshot: nil}
 }
 
+// UseSnapshot drops the subscription of the snapshot at each commit, which changes the stored bytes.
+func (c *RevisionAPI) UseSnapshot(snapshot *Snapshot) { c.snapshot = snapshot }
+
 func (c *RevisionAPI) CommitRevisions(ctx context.Context, vaultID []byte, revisions []*syncv1.Revision) (*syncv1.CommitRevisionsResponse, error) {
+	if c.snapshot != nil {
+		defer c.snapshot.dropSubscription()
+	}
 	return call(ctx, c.session, func() (*syncv1.CommitRevisionsResponse, error) {
 		return c.revisions.CommitRevisions(ctx, vaultID, revisions)
 	})
