@@ -1,6 +1,8 @@
 package ambientstate
 
 import (
+	"go/token"
+	"go/types"
 	"os"
 	"path/filepath"
 	"slices"
@@ -8,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/tools/checks/structure/go/load"
+	"golang.org/x/tools/go/packages"
 )
 
 // The rule rejects the root context, the machine zone, the randomness of the machine and reflection in the use case and
@@ -142,6 +145,52 @@ func generated() context.Context { return context.Background() }
 	}
 	if scanned != 1 {
 		t.Errorf("scanned %d files, want 1", scanned)
+	}
+}
+
+func TestAmbientStateRule_HandlesNilTypesInfoDuplicatesAndNonAmbientNames(t *testing.T) {
+	if got := isAmbientName(nil); got != "" {
+		t.Errorf("isAmbientName(nil) = %q, want empty", got)
+	}
+	if got := isAmbientName(types.Universe.Lookup("error")); got != "" {
+		t.Errorf("isAmbientName(universe) = %q, want empty", got)
+	}
+	otherPkg := types.NewPackage("example.com/other", "other")
+	if got := isAmbientName(types.NewVar(token.NoPos, otherPkg, "Background", types.Typ[types.Int])); got != "" {
+		t.Errorf("isAmbientName(other.Background) = %q, want empty", got)
+	}
+	if got := isAmbientName(types.NewVar(token.NoPos, otherPkg, "Local", types.Typ[types.Int])); got != "" {
+		t.Errorf("isAmbientName(other.Local) = %q, want empty", got)
+	}
+	randPkg := types.NewPackage("math/rand", "rand")
+	localScope := types.NewScope(randPkg.Scope(), token.NoPos, token.NoPos, "fn")
+	localVar := types.NewVar(token.NoPos, randPkg, "Intn", types.Typ[types.Int])
+	localScope.Insert(localVar)
+	if got := isAmbientName(localVar); got != "" {
+		t.Errorf("isAmbientName(non-package-scope math/rand var) = %q, want empty", got)
+	}
+
+	dir := writeFixture(t, map[string]string{
+		"libs/core/kernel/usecase/watch/watch.go": `package watch
+
+import (
+	"context"
+	"time"
+)
+
+func Wait(ctx context.Context) (*time.Location, context.Context) {
+	c, cancel := context.WithCancel(ctx)
+	cancel()
+	_ = c
+	return time.UTC, context.TODO()
+}
+`,
+	})
+	pkgs := load.LoadPackages(t, dir, []string{"GOWORK=off"}, "./...")
+	withDupAndNil := append([]*packages.Package{{PkgPath: "nil-info"}, pkgs[0]}, pkgs...)
+	uses, scanned := getAmbientUses(withDupAndNil)
+	if len(uses) != 1 || scanned != 1 {
+		t.Fatalf("uses = %v, scanned = %d, want 1 use and 1 scanned", uses, scanned)
 	}
 }
 

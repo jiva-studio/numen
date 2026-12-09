@@ -1,6 +1,8 @@
 package testswitch
 
 import (
+	"go/ast"
+	"go/token"
 	"os"
 	"path/filepath"
 	"slices"
@@ -8,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/jiva-studio/numen/tools/checks/structure/go/load"
+	"golang.org/x/tools/go/packages"
 )
 
 // The rule rejects a mock switch in a file built without the tag: the text NUMEN_TEST_ and a declared name Mock or IsMock,
@@ -170,5 +173,52 @@ func TestTestSwitchRule_FindsTheSwitchInATreeInsideAFolderNamedTest(t *testing.T
 	uses, scanned := getSwitchUses(dir, load.LoadPackages(t, dir, []string{"GOWORK=off"}, "./..."))
 	if len(uses) != 1 || scanned != 1 {
 		t.Errorf("rejected %v in %d files, want the one planted switch in 1 file", uses, scanned)
+	}
+}
+
+func TestTestSwitchRule_HandlesNilTypesInfoDuplicatesBadLiteralsAndSymlinks(t *testing.T) {
+	dir := writeFixture(t, map[string]string{
+		"plugins/ocr/backend/engine/a.go": `package engine
+
+const Env = "NUMEN_TEST_MOCK"
+const Num = 42
+`,
+		"plugins/ocr/backend/engine/b.go": `package engine
+
+const MockSecond = 1
+`,
+	})
+	pkgs := load.LoadPackages(t, dir, []string{"GOWORK=off"}, "./...")
+	withDupAndNil := append([]*packages.Package{{PkgPath: "nil-info"}, pkgs[0]}, pkgs...)
+	uses, scanned := getSwitchUses(dir, withDupAndNil)
+	if len(uses) != 2 || scanned != 2 {
+		t.Fatalf("uses = %v, scanned = %d, want 2 uses and 2 scanned", uses, scanned)
+	}
+
+	if got := getSwitchName(pkgs[0], &ast.BasicLit{Kind: token.INT, Value: `"NUMEN_TEST_MOCK"`}); got != "" {
+		t.Errorf("non-string BasicLit = %q, want empty", got)
+	}
+	if got := getSwitchName(pkgs[0], &ast.BasicLit{Kind: token.STRING, Value: `NUMEN_TEST_UNQUOTED`}); got != "" {
+		t.Errorf("malformed string BasicLit = %q, want empty", got)
+	}
+
+	// Relative root and symlinked filename resolve to the same relative path.
+	realRoot := t.TempDir()
+	target := filepath.Join(realRoot, "plugins", "ocr", "a.go")
+	if err := os.MkdirAll(filepath.Dir(target), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(target, []byte("package ocr\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	linkRoot := filepath.Join(t.TempDir(), "link-root")
+	if err := os.Symlink(realRoot, linkRoot); err != nil {
+		t.Fatal(err)
+	}
+	if rel := getRelativePath(linkRoot, target); rel != "plugins/ocr/a.go" {
+		t.Errorf("getRelativePath(symlink, target) = %q, want plugins/ocr/a.go", rel)
+	}
+	if rel := getRelativePath(realRoot, "relative/path.go"); rel != "" {
+		t.Errorf("getRelativePath(abs, rel) = %q, want empty", rel)
 	}
 }
