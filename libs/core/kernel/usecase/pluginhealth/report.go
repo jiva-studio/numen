@@ -24,10 +24,11 @@ func NewReport(items Items, plugins pluginport.PluginManifests) *Report {
 }
 
 // Execute puts the item in the list as the plugin's, or replaces the one under its key; an item at
-// HealthOK removes the key. It returns plugin.ErrInvalidHealth for a key of the core, an item past
-// the limits, a ninth key that is a warning or that comes when every item of the plugin is an error, an action naming a command other than an app: command the app declares
-// with its arguments or one of the plugin's own, and values the command does not accept. The value
-// plugin of app:settings.open is set to the plugin.
+// HealthOK removes the key. A ninth key that is an error takes the place of the oldest warning of the
+// plugin. It returns plugin.ErrInvalidHealth for a key of the core, an item past the limits, a ninth
+// key that is a warning or that comes when every item of the plugin is an error, an action naming a
+// command other than an app: command the app declares with its arguments or one of the plugin's own,
+// and values the command does not accept. The value plugin of app:settings.open is set to the plugin.
 func (u *Report) Execute(pluginID string, item plugin.HealthItem) error {
 	item.PluginID = pluginID
 	if plugin.IsCoreHealthKey(item.Key) {
