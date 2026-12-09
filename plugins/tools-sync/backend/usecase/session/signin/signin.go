@@ -10,6 +10,7 @@ import (
 
 	domain "github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/flight"
 )
 
 const (
@@ -67,17 +68,7 @@ type SignIn struct {
 	token     string
 	deletions uint64
 	signedIn  chan struct{}
-	running   *sharedSignIn
-}
-
-// sharedSignIn is a sign-in that the callers of the same moment share. done closes when session and err are set; cancel
-// stops it once callers, the callers that wait for it, falls to none.
-type sharedSignIn struct {
-	done    chan struct{}
-	session domain.Session
-	err     error
-	callers int
-	cancel  context.CancelFunc
+	running   *flight.Flight[domain.Session]
 }
 
 // NewSignIn returns the sign-in over the dependencies.
@@ -100,7 +91,7 @@ func (s *SignIn) join(ctx context.Context) (domain.Session, error) {
 	s.mu.Lock()
 	current := s.getSignIn(ctx)
 	s.mu.Unlock()
-	return waitSignIn(ctx, s, current)
+	return current.Wait(ctx)
 }
 
 func isChosenSince(ctx context.Context, s *SignIn, err error) bool {
@@ -117,59 +108,25 @@ func (s *SignIn) Refresh(ctx context.Context, failed string) error {
 	}
 	current := s.getSignIn(ctx)
 	s.mu.Unlock()
-	_, err := waitSignIn(ctx, s, current)
+	_, err := current.Wait(ctx)
 	if isChosenSince(ctx, s, err) {
 		_, err = s.join(ctx)
 	}
 	return err
 }
 
-func (s *SignIn) getSignIn(ctx context.Context) *sharedSignIn {
-	if s.running == nil {
-		runCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
-		s.running = &sharedSignIn{
-			done: make(chan struct{}), session: domain.Session{Token: "", ExpiresAt: time.Time{}, AccountFingerprint: ""}, err: nil, callers: 0, cancel: cancel,
-		}
-		go s.run(runCtx, s.running)
+func (s *SignIn) getSignIn(ctx context.Context) *flight.Flight[domain.Session] {
+	if s.running == nil || !s.running.Join() {
+		s.running = flight.Start(ctx, s.run)
+		s.running.Join()
 	}
-	s.running.callers++
 	return s.running
 }
 
-func waitSignIn(ctx context.Context, s *SignIn, current *sharedSignIn) (domain.Session, error) {
-	select {
-	case <-current.done:
-		stopWaiting(s, current)
-		return current.session, current.err
-	case <-ctx.Done():
-		stopWaiting(s, current)
-		return domain.Session{}, ctx.Err()
-	}
-}
-
-func stopWaiting(s *SignIn, current *sharedSignIn) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	current.callers--
-	if current.callers > 0 {
-		return
-	}
-	current.cancel()
-	if s.running == current {
-		s.running = nil
-	}
-}
-
-func (s *SignIn) run(ctx context.Context, current *sharedSignIn) {
+func (s *SignIn) run(ctx context.Context) (domain.Session, error) {
 	ctx, cancel := context.WithTimeout(ctx, signInTimeout)
 	defer cancel()
-	current.session, current.err = s.open(ctx)
-	s.mu.Lock()
-	if s.running == current {
-		s.running = nil
-	}
-	s.mu.Unlock()
-	close(current.done)
+	return s.open(ctx)
 }
 
 // IsDeleted reports whether this device deleted the cloud data of the account since the last sign-in that succeeded.
