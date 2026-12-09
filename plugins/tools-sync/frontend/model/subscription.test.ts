@@ -506,3 +506,107 @@ describe('useSubscription when the read fails', () => {
     expect(subscription.summary.view.value.text).toBe('The sync server is not available.')
   })
 })
+
+describe('useSubscription runs one operation at a time for the server it was made for', () => {
+  const followSettings = () => {
+    const server = { notify: (_address: string): void => undefined }
+    const settings = {
+      get: <T>() => 'https://sync.numen.md' as T,
+      onChange: <T>(_key: string, handler: (value: T) => void) => {
+        server.notify = handler as (address: string) => void
+        return { dispose: () => undefined }
+      },
+    }
+    return { server, settings }
+  }
+
+  it('changes the plan once when the person picks a plan twice before the server answers', async () => {
+    const client = createClient([ACTIVE_ON_PLUS])
+    let answer!: (state: SubscriptionResponse) => void
+    client.changePlan.mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve
+      }),
+    )
+    const { subscription } = mountSubscription(client)
+    await subscription.session.actions.load()
+
+    const first = subscription.session.actions.change('pro')
+    const second = subscription.session.actions.change('pro')
+    answer(createResponse({ ...ACTIVE_ON_PLUS, plan: 'pro', quotaBytes: quotaOf('pro') }))
+    await Promise.all([first, second])
+
+    expect(client.changePlan).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows no failure of the old server once the server setting changed', async () => {
+    const client = createClient([ACTIVE_ON_PLUS])
+    let refuse!: (failure: unknown) => void
+    client.changePlan.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        refuse = reject
+      }),
+    )
+    const { server, settings } = followSettings()
+    const { subscription } = mountSubscription(client, createOpen(), { settings })
+    await subscription.session.actions.load()
+
+    const pending = subscription.session.actions.change('pro')
+    server.notify('http://127.0.0.1:8787')
+    await vi.advanceTimersByTimeAsync(0)
+    refuse(createFailure('internal', 'the payment provider did not answer'))
+    await pending
+
+    expect(subscription.session.problem.value).toBe('')
+  })
+
+  it('stops waiting for the payment and opens no payment page of the old server when the server setting changes', async () => {
+    const client = createClient([createResponse()])
+    let checkout!: (url: string) => void
+    client.createCheckout.mockReturnValueOnce(
+      new Promise((resolve) => {
+        checkout = resolve
+      }),
+    )
+    const { server, settings } = followSettings()
+    const { subscription, openExternal } = mountSubscription(client, createOpen(), { settings })
+    await subscription.session.actions.load()
+
+    const pending = subscription.payment.startPurchase('plus')
+    server.notify('http://127.0.0.1:8787')
+    await vi.advanceTimersByTimeAsync(0)
+    checkout(CHECKOUT_URL)
+    await pending
+
+    expect(openExternal).not.toHaveBeenCalled()
+    expect(subscription.payment.waiting.value).toBe(false)
+    expect(subscription.payment.starting.value).toBe(false)
+  })
+
+  it('ends the wait for a payment begun on the old server when the server setting changes', async () => {
+    const client = createClient([createResponse()])
+    const { server, settings } = followSettings()
+    const { subscription } = mountSubscription(client, createOpen(), { settings, pollEveryMs: 3000 })
+    await subscription.session.actions.load()
+    await subscription.payment.startPurchase('plus')
+    expect(subscription.payment.waiting.value).toBe(true)
+
+    server.notify('http://127.0.0.1:8787')
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(subscription.payment.waiting.value).toBe(false)
+  })
+
+  it('asks the server about the payment less often the longer the payment takes', async () => {
+    const client = createClient([createResponse()])
+    const { subscription } = mountSubscription(client, createOpen(), { pollEveryMs: 3000 })
+    await subscription.session.actions.load()
+    await subscription.payment.startPurchase('plus')
+    const before = client.getSubscription.mock.calls.length
+
+    await vi.advanceTimersByTimeAsync(60_000)
+
+    expect(client.getSubscription.mock.calls.length - before).toBeLessThanOrEqual(6)
+    expect(subscription.payment.waiting.value).toBe(true)
+  })
+})
