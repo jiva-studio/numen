@@ -817,8 +817,9 @@ func TestKeepRefreshSignsInNotAgainWhenTheSessionChangedSinceTheCallFailed(t *te
 func TestKeepRefreshEndsTheSharedSignInNotWithTheCallerThatStartedIt(t *testing.T) {
 	h := newKeepHarness()
 	entered, release := make(chan struct{}), make(chan struct{})
+	var enter sync.Once
 	h.server.signInFn = func(ctx context.Context, _ domain.Proof) (domain.Session, error) {
-		close(entered)
+		enter.Do(func() { close(entered) })
 		<-release
 		if err := ctx.Err(); err != nil {
 			return domain.Session{}, err
@@ -831,6 +832,7 @@ func TestKeepRefreshEndsTheSharedSignInNotWithTheCallerThatStartedIt(t *testing.
 	<-entered
 	joined := make(chan error, 1)
 	go func() { joined <- h.keep.Refresh(t.Context(), "") }()
+	time.Sleep(20 * time.Millisecond)
 
 	cancel()
 	if err := <-started; !errors.Is(err, context.Canceled) {
