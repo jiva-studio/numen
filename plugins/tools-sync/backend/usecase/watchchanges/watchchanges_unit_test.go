@@ -113,7 +113,9 @@ func (w *stubWatch) getCloseCount() int {
 
 type stubSignIns struct{}
 
-func (stubSignIns) WatchSignIn() <-chan struct{} { return make(chan struct{}) }
+func (stubSignIns) CountSignIns() uint64 { return 0 }
+
+func (stubSignIns) WatchSignIn(uint64) <-chan struct{} { return make(chan struct{}) }
 
 type stubHints struct {
 	watch func(ctx context.Context) (ports.Watch, error)
@@ -615,21 +617,32 @@ func TestExecute_WaitsTheRetryAfterOfAServerThatLimitsTheOpen(t *testing.T) {
 }
 
 type countedSignIns struct {
-	mu      sync.Mutex
-	next    chan struct{}
-	watches int
+	mu    sync.Mutex
+	next  chan struct{}
+	count uint64
 }
 
-func (s *countedSignIns) WatchSignIn() <-chan struct{} {
+func (s *countedSignIns) CountSignIns() uint64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.watches++
+	return s.count
+}
+
+func (s *countedSignIns) WatchSignIn(count uint64) <-chan struct{} {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.count > count {
+		passed := make(chan struct{})
+		close(passed)
+		return passed
+	}
 	return s.next
 }
 
 func (s *countedSignIns) signIn() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.count++
 	close(s.next)
 	s.next = make(chan struct{})
 }
@@ -638,7 +651,7 @@ func TestExecute_OpenRefusedAfterItsOwnSignIn_OpensAgainOnlyAfterTheNextSignIn(t
 	t.Parallel()
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	signIns := &countedSignIns{mu: sync.Mutex{}, next: make(chan struct{}), watches: 0}
+	signIns := &countedSignIns{mu: sync.Mutex{}, next: make(chan struct{}), count: 0}
 	opens := make(chan struct{}, 8)
 	hints := stubHints{watch: func(context.Context) (ports.Watch, error) {
 		// The adapter signs in again once before it reports the refusal, and that sign-in succeeds.
@@ -677,7 +690,7 @@ func TestExecute_OpenRefusedAfterItsOwnSignIn_OpensAgainAfterASignInThatFollowed
 	t.Parallel()
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	signIns := &countedSignIns{mu: sync.Mutex{}, next: make(chan struct{}), watches: 0}
+	signIns := &countedSignIns{mu: sync.Mutex{}, next: make(chan struct{}), count: 0}
 	opens := make(chan struct{}, 8)
 	hints := stubHints{watch: func(context.Context) (ports.Watch, error) {
 		opens <- struct{}{}

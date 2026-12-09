@@ -66,6 +66,7 @@ type SignIn struct {
 	token     string
 	deletions uint64
 	signedIn  chan struct{}
+	signIns   uint64
 	running   *sharedSignIn
 }
 
@@ -78,7 +79,7 @@ type sharedSignIn struct {
 
 // NewSignIn returns the sign-in over the dependencies.
 func NewSignIn(deps Deps) *SignIn {
-	return &SignIn{deps: deps, mu: sync.Mutex{}, token: "", deletions: 0, signedIn: make(chan struct{}), running: nil}
+	return &SignIn{deps: deps, mu: sync.Mutex{}, token: "", deletions: 0, signedIn: make(chan struct{}), signIns: 0, running: nil}
 }
 
 // Execute signs in, or joins the sign-in that runs, and returns its session. Before the person chose Numen Sync on this
@@ -163,10 +164,22 @@ func (s *SignIn) SetDeleted() {
 	s.deletions++
 }
 
-// WatchSignIn returns a channel that closes at the next sign-in that succeeds.
-func (s *SignIn) WatchSignIn() <-chan struct{} {
+// CountSignIns returns how many sign-ins succeeded so far.
+func (s *SignIn) CountSignIns() uint64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.signIns
+}
+
+// WatchSignIn returns a channel that closes once more than count sign-ins succeeded.
+func (s *SignIn) WatchSignIn(count uint64) <-chan struct{} {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.signIns > count {
+		passed := make(chan struct{})
+		close(passed)
+		return passed
+	}
 	return s.signedIn
 }
 
@@ -226,6 +239,7 @@ func (s *SignIn) signInOnce(ctx context.Context) (domain.Session, error) {
 	}
 	s.deletions = 0
 	s.token = current.Token
+	s.signIns++
 	close(s.signedIn)
 	s.signedIn = make(chan struct{})
 	current.ExpiresAt = started.Add(current.ExpiresAt.Sub(getIssuedBy(challenge)))

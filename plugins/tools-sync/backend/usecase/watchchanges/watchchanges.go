@@ -46,18 +46,18 @@ func NewWatchChanges(deps Deps) *WatchChanges { return &WatchChanges{deps: deps}
 func (u *WatchChanges) Execute(ctx context.Context) error {
 	wait := retryWait
 	for {
-		signedIn := u.deps.SignIns.WatchSignIn()
+		seen := u.deps.SignIns.CountSignIns()
 		openedAt := u.deps.Clock.Now()
 		openErr, closeErr := u.runOnce(ctx)
 		if err := ctx.Err(); err != nil {
 			return errors.Join(err, closeErr)
 		}
-		if errors.Is(openErr, session.ErrUnauthenticated) {
-			// The open signed in again once already, and that sign-in closed the channel taken before it.
-			signedIn = u.deps.SignIns.WatchSignIn()
+		if errors.Is(openErr, session.ErrUnauthenticated) && u.deps.SignIns.CountSignIns() > seen {
+			// The first sign-in since the open is the one the open made itself before the refusal.
+			seen++
 		}
 		if isTerminal(openErr) {
-			if err := waitForSignIn(ctx, signedIn); err != nil {
+			if err := waitForSignIn(ctx, u.deps.SignIns.WatchSignIn(seen)); err != nil {
 				return err
 			}
 			wait = retryWait
