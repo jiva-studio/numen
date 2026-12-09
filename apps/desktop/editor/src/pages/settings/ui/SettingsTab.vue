@@ -108,7 +108,8 @@ const {
   block-size: 100%;
   min-block-size: 0;
   font-family: var(--numen-font-sans);
-  font-size: var(--numen-text-2);
+  font-size: var(--numen-font-size);
+  line-height: var(--numen-line-height);
   color: var(--numen-ink);
 }
 

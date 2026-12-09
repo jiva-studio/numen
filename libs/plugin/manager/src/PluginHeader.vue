@@ -87,9 +87,9 @@ const hasMarks = computed(
 .plugin-header__title {
   margin: 0;
   color: var(--numen-ink);
-  font-size: var(--numen-text-3);
+  font-size: var(--numen-title-size);
   font-weight: 600;
-  line-height: 1.3;
+  line-height: var(--numen-line-height);
 }
 
 .plugin-header__version,
