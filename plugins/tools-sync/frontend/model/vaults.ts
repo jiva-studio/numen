@@ -38,16 +38,21 @@ type VaultsStatus = 'loading' | 'ready' | 'error'
 interface CloudList {
   readonly vaults: readonly RemoteVault[]
   readonly problem: string
+  readonly isListed: boolean
 }
 
-const NOT_LISTED: CloudList = { vaults: [], problem: '' }
+const NOT_LISTED: CloudList = { vaults: [], problem: '', isListed: false }
 
 async function readCloud(client: VaultsClient): Promise<CloudList> {
   try {
-    return { vaults: (await client.listRemoteVaults()).vaults, problem: '' }
+    return { vaults: (await client.listRemoteVaults()).vaults, problem: '', isListed: true }
   } catch (failure) {
     const reason = getErrorMessage(failure)
-    return { vaults: [], problem: reason === '' ? '' : words.cloudNotListed(reason) }
+    return {
+      vaults: [],
+      problem: reason === '' ? '' : words.cloudNotListed(reason),
+      isListed: false,
+    }
   }
 }
 
@@ -84,34 +89,51 @@ function showVaults(shown: VaultsShown, read: VaultsRead): void {
   shown.hasIdentity.value = read.hasIdentity
   shown.isReachable.value = read.isReachable
   shown.vaults.value = read.vaults
-  showCloud(shown, read.cloud)
 }
 
-function createVaultsReader(client: VaultsClient, isAskedFor: boolean, shown: VaultsShown) {
+function createVaultsReader(
+  client: VaultsClient,
+  isAskedFor: boolean,
+  shown: VaultsShown,
+  now: () => Date,
+) {
   let latest = 0
-  const takeTurn = (): (() => boolean) => {
-    const turn = ++latest
-    return () => turn === latest
+  let listing = 0
+  let listedAt = Number.NEGATIVE_INFINITY
+  let isListed = false
+  const startListing = (turn: number): void => {
+    listing = turn
+    listedAt = now().getTime()
+    isListed = false
+  }
+  const showListed = (turn: number, cloud: CloudList): void => {
+    if (turn !== listing) return
+    showCloud(shown, cloud)
+    isListed = cloud.isListed
   }
   return {
     read: async (): Promise<void> => {
-      const isLatest = takeTurn()
+      const turn = ++latest
+      startListing(turn)
       try {
         const read = await readVaults(client, isAskedFor)
-        if (isLatest()) showVaults(shown, read)
+        if (turn === latest) showVaults(shown, read)
+        showListed(turn, read.cloud)
       } catch (failure) {
-        if (isLatest()) throw failure
+        if (turn === latest) throw failure
       }
     },
     apply: async (change: StatusChange): Promise<void> => {
-      const isLatest = takeTurn()
+      const turn = ++latest
       const wasReachable = shown.isReachable.value
       shown.hasIdentity.value = change.status.hasIdentity
       shown.isReachable.value = change.status.isReachable
       shown.vaults.value = change.status.hasIdentity ? change.vaults : []
-      if (wasReachable || !change.status.isReachable) return
-      const cloud = await readCloud(client)
-      if (isLatest()) showCloud(shown, cloud)
+      if (!change.status.hasIdentity || !change.status.isReachable) return
+      const isRetryDue = !isListed && now().getTime() - listedAt >= REFRESH_MS
+      if (wasReachable && !isRetryDue) return
+      startListing(turn)
+      showListed(turn, await readCloud(client))
     },
   }
 }
@@ -173,13 +195,18 @@ export function useVaults(options: UseVaultsOptions) {
   const canGetFromCloud = computed(
     () => hasIdentity.value && isReachable.value && cloudVaults.value.length > 0,
   )
-  const { read, apply } = createVaultsReader(client, isAskedFor, {
-    hasIdentity,
-    isReachable,
-    vaults,
-    remote,
-    cloudProblem,
-  })
+  const { read, apply } = createVaultsReader(
+    client,
+    isAskedFor,
+    {
+      hasIdentity,
+      isReachable,
+      vaults,
+      remote,
+      cloudProblem,
+    },
+    now,
+  )
 
   async function load(): Promise<void> {
     try {

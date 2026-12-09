@@ -875,3 +875,83 @@ describe('an answer of the vaults given twice before the server answers', () => 
     expect(client.resolveDeletions).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('useVaults with the status store after the cloud vaults could not be listed', () => {
+  const REACHABLE: StatusChange = {
+    status: { hasIdentity: true, isSyncChosen: true, isReachable: true, items: [] },
+    vaults: [createVault({ state: 'connected' })],
+  }
+
+  const startFailingCloud = async () => {
+    const client = createClient([createVault({ state: 'connected' })])
+    client.listRemoteVaults.mockRejectedValueOnce(new ReportedError('down'))
+    const change = shallowRef<StatusChange | undefined>(undefined)
+    let time = NOW.getTime()
+    const model = useVaults({
+      client,
+      now: () => new Date(time),
+      store: { change, refresh: vi.fn<() => void>() },
+    })
+    const stop = model.actions.watch()
+    await vi.waitFor(() =>
+      expect(model.state.cloudProblem.value).toBe('The cloud vaults could not be listed: down'),
+    )
+    return { client, change, model, stop, wait: (ms: number) => (time += ms) }
+  }
+
+  it('lists the cloud vaults again on a change of the store 15 seconds later', async () => {
+    const { client, change, model, stop, wait } = await startFailingCloud()
+
+    wait(15_000)
+    change.value = REACHABLE
+    await vi.waitFor(() => expect(model.state.cloudProblem.value).toBe(''))
+
+    expect(client.listRemoteVaults).toHaveBeenCalledTimes(2)
+    expect(model.state.cloudVaults.value.map((vault) => vault.name)).toStrictEqual(['Work'])
+    stop()
+  })
+
+  it('does not list the cloud vaults again on a change of the store sooner', async () => {
+    const { client, change, model, stop, wait } = await startFailingCloud()
+
+    wait(5_000)
+    change.value = REACHABLE
+    await vi.waitFor(() => expect(model.state.rows.value).toHaveLength(1))
+
+    expect(client.listRemoteVaults).toHaveBeenCalledTimes(1)
+    stop()
+  })
+})
+
+describe('useVaults with a change of the store during a read', () => {
+  it('shows the cloud vaults of the read', async () => {
+    const client = createClient([createVault({ state: 'connected' })])
+    const change = shallowRef<StatusChange | undefined>(undefined)
+    const model = useVaults({ client, now: () => NOW, store: { change, refresh: vi.fn() } })
+    const stop = model.actions.watch()
+    await vi.waitFor(() => expect(model.state.status.value).toBe('ready'))
+    let answerList = (): void => undefined
+    client.listRemoteVaults.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answerList = () =>
+            resolve({
+              vaults: [{ remoteId: 'cc33', name: 'Garden', isConnected: false, sizeBytes: 0 }],
+            })
+        }),
+    )
+    const reading = model.actions.load()
+    await vi.waitFor(() => expect(client.listRemoteVaults).toHaveBeenCalledTimes(2))
+
+    change.value = {
+      status: { hasIdentity: true, isSyncChosen: true, isReachable: true, items: [] },
+      vaults: [createVault({ state: 'connected' })],
+    }
+    await Promise.resolve()
+    answerList()
+    await reading
+
+    expect(model.state.cloudVaults.value.map((vault) => vault.name)).toStrictEqual(['Garden'])
+    stop()
+  })
+})
