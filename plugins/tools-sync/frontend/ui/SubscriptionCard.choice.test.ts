@@ -246,11 +246,6 @@ const ENDED: SubscriptionResponse = {
   actions: ['openBillingPortal'],
 }
 
-/**
- * Opens Choose a plan on a device that has not chosen Numen Sync and answers each read of the subscription by hand:
- * the choice is recorded and the next read answers with the subscription after it; a read asked before the choice
- * answers after it and clears the plans; the next read loads them again. Then picks 10 GB and subscribes.
- */
 const buyThroughChoice = async (afterChoice: SubscriptionResponse) => {
   const reads: ((answer: SubscriptionResponse) => void)[] = []
   const client = createClient([])
