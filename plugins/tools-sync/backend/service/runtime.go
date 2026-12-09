@@ -204,8 +204,9 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 	chain, chooseAndAdopt := assembly.NewChain(chaincourier.Deps{Identity: p.identity, Core: p.client, Chain: c.account, Health: p.getHealth(), Clock: p.clock, Sightings: s.account,
 		Endorse: endorse.NewEndorse(deps.Keys.NewEndorseDeps(deps.Shares.NewReadShares())), Boundaries: deps.Keys.NewReadBoundaries(), Choose: choose})
 	backend.Vaults.SetChooser(chooseAndAdopt)
+	flows := map[string]func(context.Context) error{"link": p.newLinkCourier(address, choose).Execute}
 	syncLoops := map[string]lifecycle.Loop{
-		"sign-in": keep, "restore": watch, "chain": chain, "link": p.newLinkCourier(address, choose),
+		"sign-in": keep, "restore": watch, "chain": chain,
 		"orphans": assembly.NewOrphanLoop(p.vaults, s.links, s.links, logging.Warn),
 		"rotate":  rotatevaultkeys.NewLoop(rotatevaultkeys.LoopDeps{Deps: deps.Keys.NewRotateDeps(), Health: p.getHealth()}, p.clock),
 		"sync":    loop, "watch": push,
@@ -216,14 +217,13 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 			Links: syncformat.New(), Random: deps.Shares.Read.Random, Server: address, IsSameAddress: cloud.IsSameAddress, Choose: choose}
 		backend.Invites = invitewire.New(invitewire.NewLinks(assembly.NewLinkUses(invites, hub)), invitewire.NewRequests(assembly.NewRequestUses(invites, hub)),
 			invitewire.NewJoins(assembly.NewJoinUses(invites, hub)))
-		syncLoops["share-invite"] = shareinvite.NewCourier(hub)
+		flows["share-invite"] = shareinvite.NewCourier(hub).Execute
 	}
 	life := assembly.NewLifecycle(finalpass.Deps{Pass: pass, Host: p.vaults, State: s.links, Clock: p.clock, IsUnreachable: cloud.IsUnreachable}, syncLoops, logging.ReportLoopEnd)
 	backend.Lifecycle.Use(life)
-	return backend, map[string]func(context.Context) error{
-		"downloads": func(ctx context.Context) error { <-ctx.Done(); downloads.Close(); return ctx.Err() },
-		"lifecycle": life.Execute,
-	}
+	flows["downloads"] = func(ctx context.Context) error { <-ctx.Done(); downloads.Close(); return ctx.Err() }
+	flows["lifecycle"] = life.Execute
+	return backend, flows
 }
 
 func (p parts) newLinkCourier(address string, choose linkcourier.Chooser) *linkcourier.Courier {
