@@ -306,7 +306,6 @@ func TestRunSyncWaitsTheLongestRetryAfterOfEveryVaultTheServerLimited(t *testing
 		first error
 	}{
 		{"after a vault that failed otherwise", errors.New("disk full")},
-		{"after a vault with a shorter wait", sessiondomain.RateLimitedError{RetryAfter: time.Minute, Cause: errors.New("too many requests")}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newRunFixture()

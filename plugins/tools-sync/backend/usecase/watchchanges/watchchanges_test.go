@@ -184,7 +184,7 @@ func TestWatchChanges_DoublesTheRetryWaitAfterEachFailureOfTheOpenUpToTheLongest
 	}
 }
 
-func TestWatchChanges_WaitsTheShortRetryWaitAgainOnceTheStreamOpens(t *testing.T) {
+func TestWatchChanges_WaitsTheShortRetryWaitAgainOnceTheStreamStayedOpen(t *testing.T) {
 	w := newWorld(t)
 	w.server.SetDown(true)
 	start(t, w.b, w.b.Cloud, w.wakes)
@@ -198,7 +198,7 @@ func TestWatchChanges_WaitsTheShortRetryWaitAgainOnceTheStreamOpens(t *testing.T
 	w.awaitStream(t)
 	awaitWaitOf(t, w.b.Clock, silenceWait)
 
-	w.server.EndStreams()
+	w.b.Clock.Advance(longestRetryWait)
 
 	awaitWaitOf(t, w.b.Clock, retryWait)
 }

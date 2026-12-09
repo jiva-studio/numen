@@ -46,6 +46,7 @@ func (u *WatchChanges) Execute(ctx context.Context) error {
 	wait := retryWait
 	for {
 		signedIn := u.deps.SignIns.WatchSignIn()
+		openedAt := u.deps.Clock.Now()
 		openErr, closeErr := u.runOnce(ctx)
 		if err := ctx.Err(); err != nil {
 			return errors.Join(err, closeErr)
@@ -57,15 +58,14 @@ func (u *WatchChanges) Execute(ctx context.Context) error {
 			wait = retryWait
 			continue
 		}
-		if openErr == nil {
+		if openErr == nil && u.deps.Clock.Now().Sub(openedAt) >= longestRetryWait {
 			wait = retryWait
 		}
-		if err := u.deps.Clock.Wait(ctx, u.pickWait(wait)); err != nil {
+		limited, _ := errors.AsType[session.RateLimitedError](openErr)
+		if err := u.deps.Clock.Wait(ctx, max(u.pickWait(wait), limited.RetryAfter)); err != nil {
 			return err
 		}
-		if openErr != nil {
-			wait = min(2*wait, longestRetryWait)
-		}
+		wait = min(2*wait, longestRetryWait)
 	}
 }
 

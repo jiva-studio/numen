@@ -116,6 +116,9 @@ func (r *Round) PassAll(ctx context.Context, isSending bool) (bool, error) {
 		if err != nil {
 			failed = append(failed, failure{vault: vault, err: err})
 		}
+		if getRetryAfter(err) > 0 {
+			break
+		}
 	}
 	isFailed, err := r.finish(ctx, r.pick(ctx, failed), isConnected)
 	if err != nil || isFailed || r.isRefused {
