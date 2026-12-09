@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/session"
@@ -179,5 +180,52 @@ func TestFinishCloudDeletion_AsksNothingWhereNoDeletionWaits(t *testing.T) {
 
 	if answer.calls != 0 || len(device.forgotten) != 0 {
 		t.Errorf("the server was asked %d times and %v forgotten, want nothing", answer.calls, device.forgotten)
+	}
+}
+
+func TestDeleteCloudData_KeepsTheDeletionWaitingWhenTheCallIsCanceled(t *testing.T) {
+	t.Parallel()
+	waiting := &marks{}
+
+	err := accountdata.NewDeleteCloudData(newMarkedDeps(&countingServer{err: context.Canceled}, waiting, &vaults{})).Execute(t.Context())
+
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("Execute = %v, want the cancellation", err)
+	}
+	if !slices.Equal(waiting.pending, []string{account}) {
+		t.Errorf("waiting deletions = %v, want the account kept: the server may have deleted it", waiting.pending)
+	}
+}
+
+// laterDeletion is a clock whose first wait passes while the person deletes the cloud data and the server does not
+// answer; its second wait ends the loop.
+type laterDeletion struct {
+	waiting *marks
+	waits   int
+}
+
+func (*laterDeletion) Now() time.Time { return time.Time{} }
+
+func (c *laterDeletion) Wait(context.Context, time.Duration) error {
+	c.waits++
+	if c.waits == 1 {
+		c.waiting.pending = append(c.waiting.pending, account)
+		return nil
+	}
+	return context.Canceled
+}
+
+func TestFinishLoop_FinishesADeletionMarkedAfterTheStart(t *testing.T) {
+	t.Parallel()
+	waiting, device := &marks{}, &vaults{links: map[domain.VaultID]error{"here": nil}}
+	deps := newMarkedDeps(&countingServer{err: session.ErrUnauthenticated}, waiting, device)
+
+	err := accountdata.NewFinishLoop(accountdata.NewFinishCloudDeletion(deps), &laterDeletion{waiting: waiting, waits: 0}).Execute(t.Context())
+
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("Execute = %v, want the end of the clock", err)
+	}
+	if !slices.Equal(device.forgotten, []domain.VaultID{"here"}) || len(waiting.pending) != 0 {
+		t.Errorf("forgotten = %v, waiting = %v; want the deletion finished", device.forgotten, waiting.pending)
 	}
 }
