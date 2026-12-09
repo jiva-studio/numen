@@ -123,7 +123,7 @@ func TestSendParts_StartResumeAndErrors(t *testing.T) {
 	t.Run("rejects changed bytes when resuming an unchanged stat", func(t *testing.T) {
 		r, uploads, _, entries, _, _ := newBigRun(t)
 		uploads.putErr = errors.New("offline")
-		uploads.putErrAt = 2
+		uploads.putErrPart = 2
 		if _, err := r.sendParts(t.Context(), [32]byte{1}, [16]byte{2}); err == nil || len(entries.entries) != 1 {
 			t.Fatalf("could not interrupt multipart upload: %v", err)
 		}
@@ -145,7 +145,7 @@ func TestSendParts_StartResumeAndErrors(t *testing.T) {
 	t.Run("restarts an upload from a previous format with a fresh key", func(t *testing.T) {
 		r, uploads, _, entries, _, _ := newBigRun(t)
 		uploads.putErr = errors.New("offline")
-		uploads.putErrAt = 2
+		uploads.putErrPart = 2
 		if _, err := r.sendParts(t.Context(), [32]byte{1}, [16]byte{2}); err == nil || len(entries.entries) != 1 {
 			t.Fatalf("could not interrupt multipart upload: %v", err)
 		}
@@ -173,6 +173,7 @@ func TestSendParts_StartResumeAndErrors(t *testing.T) {
 		if len(uploads.puts) != 3 || digest.saveCalls != 3 {
 			t.Fatalf("puts=%d saveCalls=%d, want 3 and 3", len(uploads.puts), digest.saveCalls)
 		}
+		slices.SortFunc(uploads.puts, func(a, b recordedPut) int { return a.number - b.number })
 		if uploads.puts[0].number != 1 || len(uploads.puts[0].body) != 100 || !bytes.Equal(uploads.puts[0].body, stored[0:100]) {
 			t.Errorf("part 1 mismatch: number=%d len=%d", uploads.puts[0].number, len(uploads.puts[0].body))
 		}
@@ -307,7 +308,7 @@ func TestSendParts_StartResumeAndErrors(t *testing.T) {
 			PartsDone:       3,
 			StoredHashState: []byte("stale-state"),
 		}}
-		// Server holds parts 1 and 3, so contiguous held prefix is 1.
+		// Server holds parts 1 and 3, so contiguous held prefix is 1; part 3 is read for the hash and not sent again.
 		uploads.resumeOut = transfer.Upload{Vault: remote, Blob: []byte("blob-gap"), Done: []int{1, 3}}
 
 		res, err := r.sendParts(t.Context(), [32]byte{}, [16]byte{})
@@ -317,8 +318,8 @@ func TestSendParts_StartResumeAndErrors(t *testing.T) {
 		if digest.restoreCalls != 0 {
 			t.Errorf("restoreCalls = %d, want 0 when rebuilding", digest.restoreCalls)
 		}
-		if len(uploads.puts) != 2 || uploads.puts[0].number != 2 || uploads.puts[1].number != 3 {
-			t.Fatalf("puts = %+v, want parts 2 and 3", uploads.puts)
+		if len(uploads.puts) != 1 || uploads.puts[0].number != 2 {
+			t.Fatalf("puts = %+v, want part 2 alone", uploads.puts)
 		}
 		if res.BlobHash != sha256.Sum256(stored) {
 			t.Errorf("hash mismatch after rebuild")
@@ -438,7 +439,7 @@ func TestSendParts_StartResumeAndErrors(t *testing.T) {
 		r, uploads, _, entries, _, _ := newBigRun(t)
 		sentinel := errors.New("network blip")
 		uploads.putErr = sentinel
-		uploads.putErrAt = 2
+		uploads.putErrPart = 2
 
 		_, err := r.sendParts(t.Context(), [32]byte{1}, [16]byte{2})
 		if !errors.Is(err, sentinel) {

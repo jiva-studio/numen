@@ -13,12 +13,13 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
-// Uploader sends a file too big to read whole.
+// Uploader sends a file too big to read whole, and counts the bytes of the bodies a batch sent.
 type Uploader interface {
 	Execute(ctx context.Context, in transfer.UploadInput) (transfer.UploadResult, error)
 	FindNewFileID(ctx context.Context, vault domain.VaultID, path string) ([]byte, error)
 	Forget(ctx context.Context, vault domain.VaultID, fileID []byte) error
 	Drop(ctx context.Context, vault domain.VaultID, remote, fileID []byte) error
+	AddSentBytes(vault domain.VaultID, n int64)
 }
 
 // Deps are what the use case needs.
@@ -48,7 +49,8 @@ type CommitRevisions struct{ deps Deps }
 func NewCommitRevisions(deps Deps) *CommitRevisions { return &CommitRevisions{deps: deps} }
 
 // Execute returns one outcome for each file, in the order of the input. A note under a folder of shares is sealed under
-// the key of that share.
+// the key of that share. On an error it returns, with the error, the outcomes of the
+// batches the server committed before it.
 func (u *CommitRevisions) Execute(ctx context.Context, in ports.CommitInput) ([]ports.CommitOutcome, error) {
 	author, err := u.deps.Identity.GetPublicIdentity(ctx)
 	if err != nil {
@@ -60,14 +62,14 @@ func (u *CommitRevisions) Execute(ctx context.Context, in ports.CommitInput) ([]
 		if transfer.IsBig(batch) {
 			outcome, err := run.executeBig(ctx, in.VaultID, batch[0])
 			if err != nil {
-				return nil, err
+				return outcomes, err
 			}
 			outcomes = append(outcomes, outcome)
 			continue
 		}
 		committed, err := run.execute(ctx, batch)
 		if err != nil {
-			return nil, err
+			return outcomes, err
 		}
 		outcomes = append(outcomes, committed...)
 	}

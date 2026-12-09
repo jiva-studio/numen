@@ -46,11 +46,17 @@ type DownloadFile struct {
 	mu     sync.Mutex
 	held   map[domain.VaultID]map[string]int
 	vaults map[domain.VaultID]*sync.Mutex
+	files  map[string]*fileTurn
+}
+
+type fileTurn struct {
+	slot  chan struct{}
+	users int
 }
 
 // NewDownloadFile returns the use case over the dependencies.
 func NewDownloadFile(deps Deps) *DownloadFile {
-	return &DownloadFile{deps: deps, mu: sync.Mutex{}, held: map[domain.VaultID]map[string]int{}, vaults: map[domain.VaultID]*sync.Mutex{}}
+	return &DownloadFile{deps: deps, mu: sync.Mutex{}, held: map[domain.VaultID]map[string]int{}, vaults: map[domain.VaultID]*sync.Mutex{}, files: map[string]*fileTurn{}}
 }
 
 // Hold keeps Sweep from deleting the staged file of the name in the vault until the returned function is called.
@@ -76,6 +82,35 @@ func (u *DownloadFile) isHeld(vault domain.VaultID, name string) bool {
 	return u.held[vault][name] > 0
 }
 
+func (u *DownloadFile) takeTurn(ctx context.Context, vault domain.VaultID, fileID []byte) (func(), error) {
+	key := string(vault) + "\x00" + string(fileID)
+	u.mu.Lock()
+	turn, isKnown := u.files[key]
+	if !isKnown {
+		turn = &fileTurn{slot: make(chan struct{}, 1), users: 0}
+		u.files[key] = turn
+	}
+	turn.users++
+	u.mu.Unlock()
+	leave := func() {
+		u.mu.Lock()
+		defer u.mu.Unlock()
+		if turn.users--; turn.users == 0 {
+			delete(u.files, key)
+		}
+	}
+	select {
+	case turn.slot <- struct{}{}:
+		return func() {
+			<-turn.slot
+			leave()
+		}, nil
+	case <-ctx.Done():
+		leave()
+		return nil, ctx.Err()
+	}
+}
+
 func (u *DownloadFile) lockEntries(vault domain.VaultID) func() {
 	u.mu.Lock()
 	lock, isKnown := u.vaults[vault]
@@ -89,11 +124,16 @@ func (u *DownloadFile) lockEntries(vault domain.VaultID) func() {
 }
 
 // Execute brings the file down into a staged file of the store folder, checks it against the hash of its blob and
-// its plain hash, and returns the name of the staged file.
+// its plain hash, and returns the name of the staged file. Two downloads of one file, by a pass and by a fetch on
+// demand, take turns, since both write the one staged file of it.
 func (u *DownloadFile) Execute(ctx context.Context, in transfer.DownloadInput) (string, error) {
+	leave, err := u.takeTurn(ctx, in.Vault, in.FileID)
+	if err != nil {
+		return "", err
+	}
+	defer leave()
 	r := &run{lockEntries: u.lockEntries, deps: u.deps, in: in, name: note.GetStoredName(in.FileID), store: u.deps.Host.Store(in.Vault)}
 	defer u.Hold(in.Vault, r.name)()
-	var err error
 	if in.BlobSize <= note.BigFileLimit {
 		err = r.stageWhole(ctx)
 	} else {
@@ -119,8 +159,13 @@ func (u *DownloadFile) Forget(ctx context.Context, vault domain.VaultID, fileID 
 	return u.deps.Entries.WriteDownloads(ctx, vault, kept)
 }
 
-// Discard deletes the staged file of a download and its state.
+// Discard deletes the staged file of a download and its state, after a download of the file that runs.
 func (u *DownloadFile) Discard(ctx context.Context, vault domain.VaultID, fileID []byte) error {
+	leave, err := u.takeTurn(ctx, vault, fileID)
+	if err != nil {
+		return err
+	}
+	defer leave()
 	r := &run{lockEntries: u.lockEntries, deps: u.deps, in: transfer.DownloadInput{
 		Vault: vault, RemoteID: nil, FileID: fileID, Path: "", BlobID: nil, BlobHash: nil, BlobSize: 0, Key: [32]byte{}, Hash: "", Size: 0, HeadRev: nil, Baseline: nil,
 	}, name: note.GetStoredName(fileID), store: u.deps.Host.Store(vault)}
@@ -136,12 +181,12 @@ func (u *DownloadFile) Sweep(ctx context.Context, vault domain.VaultID) error {
 	if err != nil {
 		return err
 	}
+	keptFetches, failure := u.getKeptFetches(ctx, vault, files)
 	defer u.lockEntries(vault)()
 	entries, err := u.deps.Entries.ReadDownloads(ctx, vault)
 	if err != nil {
 		return err
 	}
-	keptFetches, failure := u.getKeptFetches(ctx, vault, files)
 	isFetchKnown := failure == nil
 	for _, file := range files {
 		isStaged := strings.HasSuffix(file.Name, ".part") && !note.IsFetchName(file.Name)

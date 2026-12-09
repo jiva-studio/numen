@@ -79,13 +79,14 @@ type VaultList struct {
 	Choice   vaultstatus.Choice
 	Contact  vaultstatus.Contact
 	Errors   vaultstatus.Errors
+	Sent     ports.SendProgress
 }
 
 // NewListing returns the dependencies of the list of the vaults, with no pause and no transfers.
 func (g VaultList) NewListing() listvaults.Deps {
 	return listvaults.Deps{
 		Host: g.Host, Links: g.State, Records: g.State, Statuses: g.Statuses, Crypto: g.Crypto, Locker: g.Locker, Cloud: g.Cloud,
-		Pending: nil, Downloads: nil, Uploads: nil,
+		Pending: nil, Downloads: nil, Uploads: nil, Sent: g.Sent,
 	}
 }
 

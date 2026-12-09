@@ -285,7 +285,7 @@ func (c *Computer) WireDeps() assembly.PassDeps {
 	return assembly.PassDeps{
 		Passes: groups.Passes{
 			Locker: c.State, State: c.State, Progress: c.State, Clock: c.Clock, Crypto: c.Account, Forget: c.State, Identity: c.Account, Chain: c.Cloud, Notes: c.Notes,
-			Pauses: c.State, Epochs: c.Cloud, Health: c.NewHealth(), Unrestored: c.State, Host: c.Host,
+			Pauses: c.State, Epochs: c.Cloud, Health: c.NewHealth(), Unrestored: c.State, Host: c.Host, Sent: c.State,
 		},
 		Deletions: c.getDeletions(),
 		Changes: groups.Changes{
@@ -304,7 +304,7 @@ func (c *Computer) getDeletions() groups.Deletions {
 func (c *Computer) getUploads(revisions ports.RevisionHistory) groups.Uploads {
 	return groups.Uploads{
 		Uploader: c.Cloud, Encoder: blobseal.Cipher{}, Uploads: cloud.NewUploader(c.Cloud.BlobAPI, c.Clock.Now), Entries: c.State, Digests: digest.Sha256{},
-		Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Identity: c.Account, Crypto: c.Account, Metas: syncformat.New(), Host: c.Host, Random: rand.Reader, Clock: c.Clock,
+		Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Identity: c.Account, Crypto: c.Account, Metas: syncformat.New(), Host: c.Host, Random: rand.Reader, Clock: c.Clock, Sent: c.State,
 	}
 }
 
@@ -349,7 +349,7 @@ func (c *Computer) SyncDeps() assembly.Deps {
 			Host: c.Host, Links: c.State, Cloud: catalogSide, Challenges: c.Sessions, Forget: c.State, Health: c.NewHealth(), Random: rand.Reader, Locker: c.State, Vaults: c.Vaults,
 		},
 		VaultList: groups.VaultList{
-			Host: c.Host, State: c.State, Statuses: c.State, Crypto: c.Account, Locker: c.State, Cloud: catalogSide, Identity: c.Account, Choice: nil, Contact: nil, Errors: nil,
+			Host: c.Host, State: c.State, Statuses: c.State, Crypto: c.Account, Locker: c.State, Cloud: catalogSide, Identity: c.Account, Choice: nil, Contact: nil, Errors: nil, Sent: c.State,
 		},
 		Keys: groups.Keys{
 			Catalog: catalogSide, CatalogFormat: cloud.CatalogFormat{}, Bodies: syncformat.NewCatalogBodies(), Chain: c.Cloud, Crypto: c.Account, Identity: c.Account, Host: c.Host,
