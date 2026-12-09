@@ -11,7 +11,8 @@ const AppOwner = "app"
 const HostFieldEnabled = "enabled"
 
 // HostFieldKept is the field of the object of a plugin that holds whether the host keeps its persistent backend running.
-// The plugin sets it through KeepProcess; a plugin that has no stored value for it is not kept.
+// The plugin sets it through KeepProcess; a plugin that has no stored value for it is kept until it
+// answers, and only a stored false keeps its backend from starting with the application.
 const HostFieldKept = "kept"
 
 // HostFieldDiscover is the field of the object of a plugin that holds, by the key of each setting of rows that

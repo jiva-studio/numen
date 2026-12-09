@@ -107,9 +107,11 @@ func (v setView) isEnabled(pluginID string) bool {
 	return !p.Manifest.IsOffByDefault
 }
 
+// isKept reports whether the host keeps the persistent backend of the plugin. A plugin that never answered KeepProcess
+// is kept until it answers, so that a backend that ran with the application before the plugin could answer still does.
 func (v setView) isKept(pluginID string) bool {
 	kept, isBool := v.set.values.get(pluginID)[settingKept].(bool)
-	return isBool && kept
+	return !isBool || kept
 }
 
 func (v setView) getSettings(pluginID string) map[string]any {
