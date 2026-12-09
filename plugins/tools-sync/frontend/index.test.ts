@@ -16,9 +16,8 @@ interface Server {
 
 const NOTES = { id: 'v1', name: 'Notes' }
 
-const listVaults = (server: Server): Response =>
-  Response.json({
-    vaults: (server.connected ?? []).map((id) => ({
+const getVaults = (server: Server) =>
+  (server.connected ?? []).map((id) => ({
       id,
       name: NOTES.name,
       path: `/vaults/${id}`,
@@ -27,8 +26,9 @@ const listVaults = (server: Server): Response =>
       conflictCount: 0,
       remoteId: `r-${id}`,
       ...NO_TRANSFER,
-    })),
-  })
+  }))
+
+const listVaults = (server: Server): Response => Response.json({ vaults: getVaults(server) })
 
 const connectVault = (server: Server, init: RequestInit | undefined): Response => {
   const request = JSON.parse(String(init?.body)) as { vaultId: string }
@@ -58,11 +58,11 @@ const stubServer = (server: Server) => {
             `data: ${JSON.stringify({
               status: {
                 hasIdentity: server.hasIdentity,
-                isSyncChosen: server.hasIdentity,
+                isSyncChosen: server.isSyncChosen ?? server.hasIdentity,
                 isReachable: true,
                 items: [],
               },
-              vaults: [],
+              vaults: getVaults(server),
             })}\n\n`,
             { headers: { 'Content-Type': 'text/event-stream' } },
           ),
