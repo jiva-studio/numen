@@ -229,3 +229,26 @@ func TestFinishLoop_FinishesADeletionMarkedAfterTheStart(t *testing.T) {
 		t.Errorf("forgotten = %v, waiting = %v; want the deletion finished", device.forgotten, waiting.pending)
 	}
 }
+
+// limitedChallenges is a server that refuses the challenge of a deletion to keep its limits.
+type limitedChallenges struct{ challenges }
+
+func (limitedChallenges) GetAccountDeleteChallenge(context.Context, []byte) (session.Challenge, error) {
+	return session.Challenge{}, session.ErrRateLimited
+}
+
+func TestFinishCloudDeletion_KeepsTheDeletionWaitingWhileTheServerLimitsTheCalls(t *testing.T) {
+	t.Parallel()
+	waiting, device := &marks{pending: []string{account}}, &vaults{links: map[domain.VaultID]error{"here": nil}}
+	deps := newMarkedDeps(&countingServer{err: nil}, waiting, device)
+	deps.Challenges = limitedChallenges{}
+
+	err := accountdata.NewFinishCloudDeletion(deps).Execute(t.Context())
+
+	if !errors.Is(err, session.ErrRateLimited) {
+		t.Fatalf("Execute = %v, want ErrRateLimited", err)
+	}
+	if !slices.Equal(waiting.pending, []string{account}) {
+		t.Errorf("waiting deletions = %v, want the account kept: the limit says nothing of the deletion", waiting.pending)
+	}
+}
