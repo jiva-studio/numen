@@ -39,6 +39,7 @@ type Catalogs struct {
 	Random     io.Reader
 	Locker     ports.VaultLocker
 	Vaults     ports.VaultList
+	Errors     unlink.VaultErrors
 }
 
 // NewCatalogDeps returns the dependencies of the use cases of the catalog.
@@ -59,12 +60,12 @@ func (g Catalogs) NewConnectionUses(heads preview.Heads) (*catalog.ListRemoteVau
 // open share of the vault through shares.
 func (g Catalogs) NewRemovalUses(shares catalog.ShareCloser) (*unlink.StopSync, *catalog.DeleteCloudVault) {
 	deleting := catalog.NewDeleteCloudVault(g.NewCatalogDeps(), shares)
-	return unlink.NewStopSync(unlink.Deps{Links: g.Links, Forget: g.Forget, Vaults: g.Vaults, Cloud: deleting, Locker: g.Locker}), deleting
+	return unlink.NewStopSync(unlink.Deps{Links: g.Links, Forget: g.Forget, Vaults: g.Vaults, Cloud: deleting, Locker: g.Locker, Errors: g.Errors}), deleting
 }
 
 // NewLeave returns the use case that leaves a vault shared with this account.
 func (g Catalogs) NewLeave() *unlink.Leave {
-	return unlink.NewLeave(unlink.Deps{Links: g.Links, Forget: g.Forget, Vaults: g.Vaults, Cloud: nil, Locker: g.Locker})
+	return unlink.NewLeave(unlink.Deps{Links: g.Links, Forget: g.Forget, Vaults: g.Vaults, Cloud: nil, Locker: g.Locker, Errors: g.Errors})
 }
 
 // VaultList is what the list of the vaults of this device and their status work with.
