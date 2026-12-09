@@ -150,7 +150,7 @@ func TestASearchKeepsTheBestSimilarityAndWordScoreOfEveryHitInOnePlace(t *testin
 		withSimilarity(place("1", 0, 20), 0.4),
 		withSimilarity(place("3", 0, 20), 0.7),
 	}}
-	finds := search.New(words, vaultreader.Readers{}, nil, []search.Participant{meaning}, nil, nil)
+	finds := search.New(words, vaultreader.Readers{}, nil, []search.Participant{meaning}, search.SourceStatus{})
 
 	found, err := finds.Execute(t.Context(), c.first, "disorder", search.Parameters{Each: 3})
 	if err != nil {

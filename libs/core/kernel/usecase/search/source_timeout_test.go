@@ -36,8 +36,10 @@ func TestRankingReturnsHealthyParticipantsWhenASourceHangs(t *testing.T) {
 				<-release
 				return ParticipantResults{}, nil
 			})}),
-			errorHandler:   func(err error) { diagnostics <- err },
-			reportAnswered: func() { answers <- struct{}{} },
+			status: SourceStatus{
+				ReportFailure:  func(err error) { diagnostics <- err },
+				ReportAnswered: func() { answers <- struct{}{} },
+			},
 		}
 
 		done := make(chan []ParticipantResults, 1)
@@ -61,8 +63,8 @@ func TestRankingReturnsHealthyParticipantsWhenASourceHangs(t *testing.T) {
 		if !errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			t.Fatalf("source context error = %v", ctx.Err())
 		}
-		if len(diagnostics) != 1 || !errors.Is(<-diagnostics, context.DeadlineExceeded) {
-			t.Fatal("missing source timeout diagnostic")
+		if len(diagnostics) != 0 {
+			t.Fatalf("a source that missed the timeout of one search was reported as failed: %v", <-diagnostics)
 		}
 		if len(answers) != 0 {
 			t.Fatal("timed-out source counted as answered")
@@ -81,8 +83,10 @@ func TestARequestDeadlineStopsSearchWhileAnExternalSourceIsBlocked(t *testing.T)
 				<-release
 				return ParticipantResults{}, nil
 			})}),
-			errorHandler:   func(err error) { t.Errorf("source failure: %v", err) },
-			reportAnswered: func() { t.Error("source counted as answered") },
+			status: SourceStatus{
+				ReportFailure:  func(err error) { t.Errorf("source failure: %v", err) },
+				ReportAnswered: func() { t.Error("source counted as answered") },
+			},
 		}
 		done := make(chan error, 1)
 		go func() {
@@ -110,7 +114,7 @@ func TestRepeatedSearchesBoundOutstandingCallsAndResumeWhenTheSourceRecovers(t *
 			return ParticipantResults{Results: []domain.SearchResult{{Path: "plugin.md"}}}, nil
 		})
 		diagnostics := make(chan error, 12)
-		u := New(nil, nil, nil, []Participant{plugin}, func(err error) { diagnostics <- err }, nil)
+		u := New(nil, nil, nil, []Participant{plugin}, SourceStatus{ReportFailure: func(err error) { diagnostics <- err }})
 		u.words = rankFunc(func(context.Context) (ParticipantResults, error) {
 			return ParticipantResults{Results: []domain.SearchResult{{Path: "healthy.md"}}}, nil
 		})
@@ -126,8 +130,8 @@ func TestRepeatedSearchesBoundOutstandingCallsAndResumeWhenTheSourceRecovers(t *
 		if count := len(started); count > 4 {
 			t.Errorf("%d source calls still running after ten timed-out searches, want at most four", count)
 		}
-		if count := len(diagnostics); count != 10 {
-			t.Errorf("source failures reported = %d, want ten", count)
+		if count := len(diagnostics); count != 0 {
+			t.Errorf("source failures reported = %d, want none for searches the source was too slow for", count)
 		}
 		got, err := u.rankAll(t.Context(), domain.Vault{}, "word", params)
 		if err != nil || len(got) != 2 || got[1].Results[0].Path != "plugin.md" {
@@ -141,7 +145,7 @@ func TestAShorterSourceDeadlinePreservesTheHealthyRanking(t *testing.T) {
 		return ParticipantResults{}, context.DeadlineExceeded
 	})
 	var reported error
-	u := New(nil, nil, nil, []Participant{source}, func(err error) { reported = err }, nil)
+	u := New(nil, nil, nil, []Participant{source}, SourceStatus{ReportFailure: func(err error) { reported = err }})
 	u.words = rankFunc(func(context.Context) (ParticipantResults, error) {
 		return ParticipantResults{Results: []domain.SearchResult{{Path: "words.md"}}}, nil
 	})
@@ -149,8 +153,8 @@ func TestAShorterSourceDeadlinePreservesTheHealthyRanking(t *testing.T) {
 	if err != nil || len(got) != 1 || got[0].Results[0].Path != "words.md" {
 		t.Fatalf("rankings after source deadline: %v, %v", got, err)
 	}
-	if !errors.Is(reported, context.DeadlineExceeded) {
-		t.Fatalf("source deadline diagnostic = %v", reported)
+	if reported != nil {
+		t.Fatalf("a source deadline was reported as a failure: %v", reported)
 	}
 }
 
@@ -163,9 +167,9 @@ func TestCallerCancellationStopsAnActiveSearch(t *testing.T) {
 		<-ctx.Done()
 		return ParticipantResults{}, ctx.Err()
 	})
-	u := New(nil, nil, nil, []Participant{source}, func(err error) {
+	u := New(nil, nil, nil, []Participant{source}, SourceStatus{ReportFailure: func(err error) {
 		t.Errorf("caller cancellation reported as source failure: %v", err)
-	}, nil)
+	}})
 	done := make(chan error, 1)
 	go func() {
 		_, err := u.rankAll(ctx, domain.Vault{}, "word", Parameters{Sources: 1})

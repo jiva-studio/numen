@@ -66,7 +66,7 @@ func (c Config) openWindow(
 	search := vaultwiring.NewTextSearch(searchDeps, c.machine.ResolvedCompute.Workers)
 	session := windowwiring.Search{Index: db, Source: launch.Source, Kinds: plugins.Kinds.List}
 	status := editor.SearchTasks{Tasks: opened.Page.Window}
-	query := newFindSearchResults(openQueryPorts(install, exec, settingsDeps, vaultDeps), settingsDeps, search, db, launch.Source, status.ReportFloorError)
+	query := newFindSearchResults(openQueryPorts(install, exec, settingsDeps, vaultDeps), settingsDeps, search, db, launch.Source, queryReports{reportSettingsError: status.ReportSettingsError, reportFloorError: status.ReportFloorError})
 	runs := searchwiring.NewSearchRuns(plugins.Tasks, launch.Generations, query, getPluginNames(exec.Runtime.Resolver), exec.Runtime.Manifests, vaultDeps.Clock)
 	windowwiring.MountSearch(opened, session, search, install.Endpoints.Lender, vaultDeps.Clock, runs)
 	mountServices(opened, install, exec, settingsDeps, vaultDeps, editor.GetFrameDialog(startup.Frame))

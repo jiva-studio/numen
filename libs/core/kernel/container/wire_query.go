@@ -22,9 +22,9 @@ import (
 const operationResultRows = 200_000
 
 func newFindSearchResults(
-	ports queryPorts, settingsDeps settingswiring.Parts, searchDeps vaultwiring.TextSearch, db *vaultwiring.Index, source vaultwiring.SourceAccess, errorHandler func(error),
+	ports queryPorts, settingsDeps settingswiring.Parts, searchDeps vaultwiring.TextSearch, db *vaultwiring.Index, source vaultwiring.SourceAccess, reports queryReports,
 ) *searchqueryusecase.FindSearchResults {
-	limits, stageLimits := readSearchLimits(settingsDeps, errorHandler)
+	limits, stageLimits := readSearchLimits(settingsDeps, reports.reportSettingsError)
 	search := db.ChunkSearch()
 	evaluate := searchqueryusecase.NewEvaluateQuery(searchqueryusecase.EvaluateQueryDeps{
 		Documents: search,
@@ -36,7 +36,7 @@ func newFindSearchResults(
 		Readers:   searchDeps.VaultReaders,
 		Texts:     searchDeps.TextReaders,
 		Source:    source.Queries,
-		Floors:    searchwiring.NewFloorPolicy(db, source.FloorHint, errorHandler),
+		Floors:    searchwiring.NewFloorPolicy(db, source.FloorHint, reports.reportFloorError),
 		Kinds:     searchqueryusecase.DocumentKinds{ContentTypes: ports.contentTypes, ReaderTypes: ports.readerTypes},
 	})
 	stages := searchqueryusecase.NewApplyStages(searchqueryusecase.ApplyStagesDeps{
@@ -60,13 +60,21 @@ func newFindSearchResults(
 	})
 }
 
-func readSearchLimits(settingsDeps settingswiring.Parts, errorHandler func(error)) (searchquerydomain.Limits, searchquerydomain.StageLimits) {
+func readSearchLimits(settingsDeps settingswiring.Parts, reportSettingsError func(error)) (searchquerydomain.Limits, searchquerydomain.StageLimits) {
 	file, err := settingswiring.CreateSettingsStore(settingsDeps).ReadCheckedFile()
 	if err != nil {
-		reportError(errorHandler, err)
+		reportError(reportSettingsError, err)
 		return searchquerydomain.DefaultLimits(), searchquerydomain.DefaultStageLimits()
 	}
 	return file.Search.GetLimits()
+}
+
+// queryReports is where the searches of the query language report what they cannot read.
+type queryReports struct {
+	// reportSettingsError receives a settings file whose search limits cannot be read.
+	reportSettingsError func(error)
+	// reportFloorError receives a stored similarity floor that cannot be read.
+	reportFloorError func(error)
 }
 
 type queryPorts struct {
