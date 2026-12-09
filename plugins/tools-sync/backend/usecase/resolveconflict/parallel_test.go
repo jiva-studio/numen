@@ -11,29 +11,29 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/resolveconflict"
 )
 
-// meeting lets no caller past until two callers have come.
-type meeting struct {
+// barrier lets no caller past until two callers have come.
+type barrier struct {
 	mu    sync.Mutex
 	count int
 	both  chan struct{}
 }
 
-func newMeeting() *meeting { return &meeting{mu: sync.Mutex{}, count: 0, both: make(chan struct{})} }
+func newBarrier() *barrier { return &barrier{mu: sync.Mutex{}, count: 0, both: make(chan struct{})} }
 
-func (m *meeting) wait() {
-	m.mu.Lock()
-	m.count++
-	if m.count == 2 {
-		close(m.both)
+func (b *barrier) wait() {
+	b.mu.Lock()
+	b.count++
+	if b.count == 2 {
+		close(b.both)
 	}
-	m.mu.Unlock()
-	<-m.both
+	b.mu.Unlock()
+	<-b.both
 }
 
 // gatedHost holds both conflicts before they read the local file and again before they place their copies.
 type gatedHost struct {
 	ports.Host
-	read, place *meeting
+	read, place *barrier
 }
 
 func (h gatedHost) GetTransfers(id domain.VaultID) ports.Transfers {
@@ -63,7 +63,7 @@ func TestResolve_KeepsTwoFilesWithTheSameBytesInTheirCopiesAtTheSameTime(t *test
 		s.input(t, pdf, "edited there", new(int)),
 		s.input(t, "Papers/Scan.pdf", "scanned there", new(int)),
 	}
-	gated := gatedHost{Host: s.host, read: newMeeting(), place: newMeeting()}
+	gated := gatedHost{Host: s.host, read: newBarrier(), place: newBarrier()}
 	res := resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: gated})
 	errs := make([]error, len(inputs))
 	var done sync.WaitGroup
