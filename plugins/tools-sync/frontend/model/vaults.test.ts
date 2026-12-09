@@ -56,7 +56,7 @@ describe('useVaults', () => {
 
     expect(model.state.cloudVaults.value).toStrictEqual([])
     expect(model.state.error.value).toBe('')
-    expect(model.state.warning.value).toBe('')
+    expect(model.state.hasIdentity.value).toBe(true)
     expect(model.state.isReachable.value).toBe(true)
   })
 
@@ -265,7 +265,7 @@ describe('useVaults', () => {
     expect(model.state.canGetFromCloud.value).toBe(false)
   })
 
-  it('shows no vault and the missing identity when the device has no identity', async () => {
+  it('shows no vault when the device has no identity', async () => {
     const client = createClient([createVault({ state: 'connected' })])
     client.getStatus.mockResolvedValue({
       hasIdentity: false,
@@ -278,7 +278,7 @@ describe('useVaults', () => {
     await model.actions.load()
 
     expect(model.state.rows.value).toStrictEqual([])
-    expect(model.state.warning.value).toBe('No identity on this device')
+    expect(model.state.hasIdentity.value).toBe(false)
     expect(client.listVaults).not.toHaveBeenCalled()
   })
 

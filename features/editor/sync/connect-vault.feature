@@ -49,5 +49,5 @@ Feature: Connect a vault to Numen Sync
     Scenario: A vault is not connected without an identity
       Given the person deletes the identity from this device
       When the person opens the sync settings
-      Then the person is told "No identity on this device"
+      Then the sync settings show no card "Synced vaults"
       And the vault "Test" is not synced
