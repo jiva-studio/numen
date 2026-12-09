@@ -75,18 +75,24 @@ func NewDeleteCloudData(deps Deps) *DeleteCloudData { return &DeleteCloudData{de
 // not call the server again until the person chooses Numen Sync again. A device with no identity gets
 // session.ErrNoIdentity and the server is not asked. A deletion whose answer does not come is asked again at once: the
 // server answers a repeated deletion the same, and refuses the session of an account it deleted, so either ends it on this
-// device. A deletion still without an answer stays marked for FinishCloudDeletion. A failure to forget one link does not
-// stop the others; every failure is returned.
+// device, as does a deletion the person repeats while an earlier one waits for its answer. A deletion still without an
+// answer stays marked for FinishCloudDeletion. A failure to forget one link does not stop the others; every failure is
+// returned.
 func (u *DeleteCloudData) Execute(ctx context.Context) error {
 	public, err := u.deps.Identity.GetPublicIdentity(ctx)
+	if err != nil {
+		return err
+	}
+	isWaiting, err := u.deps.isWaiting(ctx, public.AccountFingerprint)
 	if err != nil {
 		return err
 	}
 	if err := u.deps.mark(ctx, public.AccountFingerprint); err != nil {
 		return err
 	}
-	err = u.deps.deleteOnServer(ctx, public)
-	if isUnanswered(err) {
+	if isWaiting {
+		err = u.deps.askAgain(ctx, public)
+	} else if err = u.deps.deleteOnServer(ctx, public); isUnanswered(err) {
 		err = u.deps.askAgain(ctx, public)
 	}
 	if err != nil {
@@ -112,7 +118,7 @@ func (u *FinishCloudDeletion) Execute(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	isWaiting, err := u.deps.Marks.IsDeletionPending(ctx, public.AccountFingerprint)
+	isWaiting, err := u.deps.isWaiting(ctx, public.AccountFingerprint)
 	if err != nil || !isWaiting {
 		return err
 	}
@@ -131,6 +137,13 @@ func (r refusalError) Unwrap() error { return r.err }
 
 func isUnanswered(err error) bool {
 	return errors.Is(err, session.ErrUnreachable) || errors.Is(err, context.DeadlineExceeded)
+}
+
+func (d Deps) isWaiting(ctx context.Context, account string) (bool, error) {
+	if d.Marks == nil {
+		return false, nil
+	}
+	return d.Marks.IsDeletionPending(ctx, account)
 }
 
 func (d Deps) mark(ctx context.Context, account string) error {

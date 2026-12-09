@@ -252,3 +252,17 @@ func TestFinishCloudDeletion_KeepsTheDeletionWaitingWhileTheServerLimitsTheCalls
 		t.Errorf("waiting deletions = %v, want the account kept: the limit says nothing of the deletion", waiting.pending)
 	}
 }
+
+func TestDeleteCloudData_FinishesAWaitingDeletionWhenThePersonDeletesAgain(t *testing.T) {
+	t.Parallel()
+	waiting, device := &marks{pending: []string{account}}, &vaults{links: map[domain.VaultID]error{"here": nil}}
+
+	err := accountdata.NewDeleteCloudData(newMarkedDeps(&countingServer{err: session.ErrUnauthenticated}, waiting, device)).Execute(t.Context())
+
+	if err != nil {
+		t.Fatalf("Execute = %v, want the deletion finished: the server refuses the session of the deleted account", err)
+	}
+	if !slices.Equal(device.forgotten, []domain.VaultID{"here"}) || len(waiting.pending) != 0 {
+		t.Errorf("forgotten = %v, waiting = %v; want the deletion finished", device.forgotten, waiting.pending)
+	}
+}
