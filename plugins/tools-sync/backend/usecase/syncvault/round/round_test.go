@@ -315,3 +315,19 @@ func TestPassVault_RecordsTheServerAsReachedAfterAReceivedSharePass(t *testing.T
 		t.Errorf("contact after a received-share pass = %v, want the server reached", err)
 	}
 }
+
+func TestPassVault_KeepsTheContactAfterSkippingAnEndedShare(t *testing.T) {
+	f := newRoundFixture()
+	met := contact.New()
+	met.Record(sessiondomain.ErrUnreachable)
+	f.uc.warnings.contact = met
+	f.links.Links["v1"] = vaultlink.Link{Kind: vaultlink.KindReceived}
+	f.pass.Run = func(context.Context, domain.VaultID) error { return share.ErrEnded }
+
+	if _, err := f.uc.passVault(t.Context(), "v1", true); err != nil {
+		t.Fatalf("passVault() error = %v", err)
+	}
+	if err := met.GetFailure(); !errors.Is(err, sessiondomain.ErrUnreachable) {
+		t.Errorf("contact after skipping an ended share = %v, want %v kept", err, sessiondomain.ErrUnreachable)
+	}
+}
