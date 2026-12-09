@@ -112,10 +112,6 @@ func (h *unitHealth) Clear(ctx context.Context, key string) error {
 	return h.clearErr
 }
 
-type unitJitter struct{}
-
-func (unitJitter) Pick(limit time.Duration) time.Duration { return limit }
-
 type unitClock struct {
 	mu     sync.Mutex
 	now    time.Time
@@ -328,7 +324,6 @@ func newUnitEnv(person unitPerson) *unitEnv {
 		Relay:         rel,
 		Health:        hlth,
 		Clock:         clk,
-		Jitter:        unitJitter{},
 		Identity:      ident,
 		Device:        dev,
 		Sharing:       sharing,
@@ -417,6 +412,7 @@ func TestWatchOfferStopsOnExitConditions(t *testing.T) {
 		}
 
 		envRetry := newUnitEnv(owner)
+		envRetry.deps.Random = bytes.NewReader(make([]byte, 64))
 		calls := 0
 		envRetry.relay.waitFn = func(_ context.Context, _ []byte, _ relay.Side, _ uint32, _ time.Duration) (relay.Messages, error) {
 			calls++
@@ -428,8 +424,8 @@ func TestWatchOfferStopsOnExitConditions(t *testing.T) {
 		oRetry := &offer{id: channelID[:], expiresAt: envRetry.clock.now.Add(time.Hour)}
 		envRetry.hub.offers[key] = oRetry
 		newOffers(envRetry.deps, envRetry.hub).watch(t.Context(), oRetry)
-		if len(envRetry.relay.waitCalls) != 2 || len(envRetry.clock.waits) != 1 || envRetry.clock.waits[0] != retryAfter {
-			t.Fatalf("retry calls = (wait:%d, sleeps:%v), want (2, [%v])", len(envRetry.relay.waitCalls), envRetry.clock.waits, retryAfter)
+		if len(envRetry.relay.waitCalls) != 2 || len(envRetry.clock.waits) != 1 || envRetry.clock.waits[0] != firstWait {
+			t.Fatalf("retry calls = (wait:%d, sleeps:%v), want (2, [%v])", len(envRetry.relay.waitCalls), envRetry.clock.waits, firstWait)
 		}
 
 		envWaitFail := newUnitEnv(owner)
@@ -645,6 +641,7 @@ func TestSharer_BindReadAndHealthReporting(t *testing.T) {
 }
 
 func failRelayAndStopAtFourthWait(env *unitEnv) {
+	env.deps.Random = bytes.NewReader(make([]byte, 64))
 	env.relay.waitFn = func(context.Context, []byte, relay.Side, uint32, time.Duration) (relay.Messages, error) {
 		return relay.Messages{}, errors.New("the relay is away")
 	}
@@ -708,3 +705,5 @@ func TestOffers_Watch_ServerNamesAWait_WaitsIt(t *testing.T) {
 		t.Errorf("waits = %v, want the minute the server named", env.clock.waits)
 	}
 }
+
+const firstWait = 500 * time.Millisecond

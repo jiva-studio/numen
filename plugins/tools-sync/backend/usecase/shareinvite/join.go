@@ -108,7 +108,7 @@ type Join struct {
 	links     ports.ShareLinks
 	relay     ports.Relay
 	clock     ports.Clock
-	jitter    ports.Jitter
+	random    io.Reader
 	receiving ports.InvitationReceiver
 	prepare   func(ctx context.Context, text, deviceName string) (*join, []byte, error)
 }
@@ -130,7 +130,7 @@ func NewJoin(deps Deps, hub *Hub) *Join {
 		links: deps.Links, clock: deps.Clock, identity: deps.Identity, device: deps.Device, random: deps.Random, choose: deps.Choose,
 		isServer: func(address string) bool { return deps.IsSameAddress(address, deps.Server) },
 	}
-	return &Join{hub: hub, links: deps.Links, relay: deps.Relay, clock: deps.Clock, jitter: deps.Jitter, receiving: deps.Receiving, prepare: start.prepare}
+	return &Join{hub: hub, links: deps.Links, relay: deps.Relay, clock: deps.Clock, random: deps.Random, receiving: deps.Receiving, prepare: start.prepare}
 }
 
 // Execute checks the link, sends the first message of the handshake and returns; the rest runs in the courier of the
@@ -265,7 +265,7 @@ func (u *Join) retry(ctx context.Context, mine *join, failure error, backoff *re
 		finishJoin(u.hub, mine, PhaseUsed, domainshare.ErrLinkUsed)
 		return false
 	}
-	return u.clock.Wait(ctx, backoff.Next(getNamedWait(failure), u.jitter.Pick)) == nil
+	return u.clock.Wait(ctx, backoff.Next(getNamedWait(failure), relay.PickFrom(u.random))) == nil
 }
 
 func isJoinFinished(hub *Hub, mine *join) bool {

@@ -27,7 +27,7 @@ type Invites struct {
 
 func (c *Computer) NewInviteDeps() shareinvite.Deps {
 	return shareinvite.Deps{
-		Relay: cloud.NewRelay(c.Server.URL, c.Server.NewHTTP()), Health: c.NewHealth(), Clock: c.Clock, Jitter: NewJitter(1), Identity: c.Account,
+		Relay: cloud.NewRelay(c.Server.URL, c.Server.NewHTTP()), Health: c.NewHealth(), Clock: c.Clock, Identity: c.Account,
 		Device: device.Host{}, Sharing: sharewire.NewFolderSharer(share.NewGetShare(c.ShareDeps()), share.NewShareFolder(c.ShareDeps()), c.State),
 		Receiving: sharewire.NewInvitationReceiver(receive.NewReadInvitation(c.ReceiveDeps()), receive.NewAcceptInvitation(c.ReceiveDeps())),
 		Links:     syncformat.New(), Random: rand.Reader, Server: c.Server.URL, IsSameAddress: cloud.IsSameAddress, Choose: nil,

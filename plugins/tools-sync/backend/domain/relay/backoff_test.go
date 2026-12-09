@@ -1,6 +1,7 @@
 package relay_test
 
 import (
+	"bytes"
 	"testing"
 	"time"
 
@@ -51,5 +52,18 @@ func TestBackoff_Reset_StartsAgainFromASecond(t *testing.T) {
 
 	if got := backoff.Next(0, pickHighest); got != time.Second {
 		t.Errorf("wait = %v, want 1s after a reset", got)
+	}
+}
+
+func TestPickFrom_ReturnsADurationUpToTheLimitFromTheRandomBytes(t *testing.T) {
+	t.Parallel()
+	limit := 3 * time.Second
+
+	zero := relay.PickFrom(bytes.NewReader(make([]byte, 7)))(limit)
+	drawn := relay.PickFrom(bytes.NewReader([]byte{0, 0, 0, 0, 0, 0, 7}))(limit)
+	failed := relay.PickFrom(bytes.NewReader(nil))(limit)
+
+	if zero != 0 || drawn != 7 || failed != limit {
+		t.Errorf("picks = %v, %v, %v, want 0, 7ns and the limit for a read that fails", zero, drawn, failed)
 	}
 }

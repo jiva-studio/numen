@@ -1,6 +1,9 @@
 package relay
 
-import "time"
+import (
+	"io"
+	"time"
+)
 
 const (
 	firstRetry   = time.Second
@@ -21,3 +24,21 @@ func (b *Backoff) Next(named time.Duration, pick func(limit time.Duration) time.
 
 // Reset starts the doubling again from one second, after a call that succeeded.
 func (b *Backoff) Reset() { b.limit = 0 }
+
+// PickFrom returns a pick for Next that reads random. A pick whose read fails returns its limit, the longest wait.
+func PickFrom(random io.Reader) func(limit time.Duration) time.Duration {
+	return func(limit time.Duration) time.Duration {
+		var drawn [7]byte
+		if limit <= 0 {
+			return 0
+		}
+		if _, err := io.ReadFull(random, drawn[:]); err != nil {
+			return limit
+		}
+		var n int64
+		for _, b := range drawn {
+			n = n<<8 | int64(b)
+		}
+		return time.Duration(n % (int64(limit) + 1))
+	}
+}

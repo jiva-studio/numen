@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"time"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/health"
@@ -24,11 +25,11 @@ type offers struct {
 	relay  ports.Relay
 	health ports.Health
 	clock  ports.Clock
-	jitter ports.Jitter
+	random io.Reader
 }
 
 func newOffers(deps Deps, hub *Hub) offers {
-	return offers{hub: hub, links: deps.Links, relay: deps.Relay, health: deps.Health, clock: deps.Clock, jitter: deps.Jitter}
+	return offers{hub: hub, links: deps.Links, relay: deps.Relay, health: deps.Health, clock: deps.Clock, random: deps.Random}
 }
 
 func (s offers) add(ctx context.Context, o *offer) error {
@@ -48,7 +49,7 @@ func (s offers) watch(ctx context.Context, o *offer) {
 			return
 		}
 		if err != nil {
-			if s.clock.Wait(ctx, backoff.Next(getNamedWait(err), s.jitter.Pick)) != nil {
+			if s.clock.Wait(ctx, backoff.Next(getNamedWait(err), relay.PickFrom(s.random))) != nil {
 				return
 			}
 			continue
