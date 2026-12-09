@@ -78,6 +78,23 @@ describe('createSyncState', () => {
     state.stop()
   })
 
+  it('shows a problem, not synced, when the status of a connected vault cannot be read', async () => {
+    const client = createClient(() => Promise.resolve(createStatus()))
+    client.listVaults.mockResolvedValue({
+      vaults: [
+        createVault({ name: 'Garden' }),
+        createVault({ id: 'v2', name: 'Recipes', problem: 'The vault folder cannot be read.' }),
+      ],
+    })
+    const state = createSyncState(client)
+
+    state.start()
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(state.phase.value).toBe('conflict')
+    state.stop()
+  })
+
   it('shows a pause when a connected vault holds back deletions', async () => {
     const client = createClient(() => Promise.resolve(createStatus()))
     const pausedDeletions = { id: 'p1', count: 5, tracked: 9, direction: 'send' } as const

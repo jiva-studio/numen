@@ -36,7 +36,7 @@ function getPhase(
 ): SyncPhase {
   if (!isReachable) return 'waiting'
   if (connected.some((vault) => vault.pausedDeletions)) return 'paused'
-  if (connected.some((vault) => vault.conflictCount > 0)) return 'conflict'
+  if (connected.some((vault) => vault.conflictCount > 0 || vault.problem !== '')) return 'conflict'
   return isSyncing ? 'syncing' : 'synced'
 }
 
