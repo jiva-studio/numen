@@ -41,14 +41,29 @@ function onBuy(offer: PlanOffer): void {
 
 <template>
   <EmptyBlock :icon="CloudSync" :title="words.startTitle" :text="words.startText">
-    <div class="sync-start__links">
-      <button v-if="canChoosePlan" type="button" class="sync-start__link" @click="onOpenPlans">
-        {{ words.choosePlanTitle }}
-      </button>
-      <span v-if="canChoosePlan && canLinkKey" class="sync-start__dot" aria-hidden="true">·</span>
-      <button v-if="canLinkKey" type="button" class="sync-start__link" @click="isLinkingKey = true">
-        {{ words.haveKey }}
-      </button>
+    <div class="sync-start">
+      <div class="sync-start__links">
+        <button v-if="canChoosePlan" type="button" class="sync-start__link" @click="onOpenPlans">
+          {{ words.choosePlanTitle }}
+        </button>
+        <span v-if="canChoosePlan && canLinkKey" class="sync-start__dot" aria-hidden="true">·</span>
+        <button
+          v-if="canLinkKey"
+          type="button"
+          class="sync-start__link"
+          @click="isLinkingKey = true"
+        >
+          {{ words.haveKey }}
+        </button>
+      </div>
+      <p
+        v-for="(line, index) in problems"
+        :key="index"
+        role="alert"
+        class="caution caution--card sync-start__problem"
+      >
+        {{ line }}
+      </p>
     </div>
     <BuyPlanDialog
       v-if="isChoosingPlan && canChoosePlan"
@@ -71,6 +86,17 @@ function onBuy(offer: PlanOffer): void {
 </template>
 
 <style>
+.sync-start {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--numen-inset);
+}
+
+.sync-start__problem {
+  max-inline-size: calc(48 * var(--numen-inset));
+}
+
 .sync-start__links {
   display: flex;
   align-items: center;
