@@ -4,14 +4,17 @@ import (
 	"encoding/hex"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/vaultlink"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/pulltest"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull/report"
 )
 
 // maxVersionStep is the most a version may rise above the known version of its file.
@@ -52,8 +55,12 @@ func TestApplyPage_DefersMissingAndDamagedBlobs(t *testing.T) {
 	if err := applyPage(t, w, rev1, rev2); err != nil {
 		t.Fatalf("ApplyPage() err = %v, want nil", err)
 	}
-	if err := w.Report.JoinFailures(); !errors.Is(err, note.ErrNoBlob) || !errors.Is(err, note.ErrCorruptBlob) {
-		t.Fatalf("failures = %v, want ErrBlobMissing and ErrCorruptBlob", err)
+	if err := w.Report.ReportFailures(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	item := w.Health.Reported[healthkey.Create(report.KeyDownloadFailed, string(pulltest.Vault))]
+	if !strings.Contains(item.Detail, "missing.md") || !strings.Contains(item.Detail, "corrupt.md") {
+		t.Fatalf("item = %+v, want both files named", item)
 	}
 	if at, isHeld := pulltest.GetHold(w.Progress); !isHeld || at != 7 {
 		t.Errorf("hold = (%d, %v), want (7, true)", at, isHeld)

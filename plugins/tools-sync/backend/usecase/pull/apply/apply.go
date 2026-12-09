@@ -127,6 +127,9 @@ func (a *Applier) apply(ctx context.Context, stored *note.StoredRevision) error 
 		return nil
 	}
 	if err := a.parts.Content.Apply(ctx, stored, meta, record, isKnown); err != nil {
+		if note.IsBlobFailure(err) {
+			return fmt.Errorf("download %s: %w", meta.Path, err)
+		}
 		return err
 	}
 	a.parts.Retries.Forget(a.parts.Vault, rev.FileID)

@@ -56,7 +56,7 @@ type Report interface {
 	ReportUnsaved(ctx context.Context) error
 	ReportRollbacks(ctx context.Context) error
 	ReportJumps(ctx context.Context) error
-	JoinFailures() error
+	ReportFailures(ctx context.Context) error
 }
 
 // RunState is what one pull read of the vault before it applies a page: the link, the keys and the records of the

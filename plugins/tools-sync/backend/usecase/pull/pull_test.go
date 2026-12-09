@@ -12,6 +12,7 @@ import (
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host/domain"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/healthkey"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/restore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/transfer"
@@ -22,6 +23,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/chaincourier"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/commit"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/pull/report"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/rotatevaultkeys"
 )
 
@@ -191,8 +193,11 @@ func TestPullChanges_RejectsABlobThatDiffersFromItsHash(t *testing.T) {
 
 	_, err := p.b.PullDeps().NewPullChanges(p.b.NewUploadFile()).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})
 
-	if !errors.Is(err, pull.ErrCorruptBlob) {
-		t.Errorf("error = %v, want ErrCorruptBlob", err)
+	if err != nil {
+		t.Errorf("error = %v, want the pull to finish with the file held", err)
+	}
+	if !p.b.HasItemKey(healthkey.Create(report.KeyDownloadFailed, target)) {
+		t.Errorf("health items = %+v, want the item of the file that could not be downloaded", p.b.Health.List())
 	}
 	if _, ok := p.b.ReadNote(target, "Shopping list.md"); ok {
 		t.Error("a note was written from a damaged blob")
@@ -295,8 +300,8 @@ func TestPullChanges_AppliesTheOtherNotesWhenOneBlobIsMissing(t *testing.T) {
 	deps.Blobs = &missingFirstBlob{BlobReader: deps.Blobs}
 
 	_, err := deps.NewPullChanges(p.b.NewUploadFile()).Execute(t.Context(), ports.PullInput{VaultID: target, IsAuthor: trustAll})
-	if err == nil {
-		t.Fatal("pull reported no error for a missing blob")
+	if err != nil || !p.b.HasItemKey(healthkey.Create(report.KeyDownloadFailed, target)) {
+		t.Fatalf("pull = %v, want it finished with the missing blob shown", err)
 	}
 	if text, _ := p.b.ReadNote(target, "Shopping list.md"); text != "milk" {
 		t.Errorf("note after the failure = %q, want milk from the healthy revision", text)
