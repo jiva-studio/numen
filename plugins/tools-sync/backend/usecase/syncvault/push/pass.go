@@ -32,7 +32,7 @@ type pass struct {
 func newPass(id domain.VaultID, shares []share.Root, conflicts []string) *pass {
 	return &pass{
 		id: id, shares: shares, conflicts: conflicts, isSent: false, isAccepted: false, isStaleEpoch: false, clashes: nil, failures: nil, kept: nil,
-		unread: nil,
+		unread:  nil,
 		counted: map[string]bool{},
 	}
 }
