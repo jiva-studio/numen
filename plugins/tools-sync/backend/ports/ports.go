@@ -327,7 +327,7 @@ type SettleWaker interface {
 }
 
 // Snapshot is what this device keeps of the account between the hints of the stream: it is kept while the stream is
-// open and read again once the stream names a change of it.
+// open and read again once the stream names a change of it. The stream opens for it once it sent the heads of the account.
 type Snapshot interface {
 	OpenStream()
 	CloseStream()

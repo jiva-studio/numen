@@ -48,7 +48,7 @@ func TestRunSync_RunsAPassOverEveryConnectedVaultAtStart(t *testing.T) {
 	p := newPair(t)
 	p.a.WriteNote(source, "Shopping list.md", "milk")
 
-	startRun(t, p.a, nil)
+	startRun(t, p.a, p.a.NewWakes())
 
 	synctest.WaitUntil(t, "the note on the server", hasHeadOf(t, p.a, "milk"))
 }
@@ -56,7 +56,7 @@ func TestRunSync_RunsAPassOverEveryConnectedVaultAtStart(t *testing.T) {
 func TestRunSync_RunsAPassAfterEachInterval(t *testing.T) {
 	p := newPair(t)
 	p.a.WriteNote(source, "Shopping list.md", "milk")
-	startRun(t, p.a, nil)
+	startRun(t, p.a, p.a.NewWakes())
 	synctest.WaitUntil(t, "the first pass", hasHeadOf(t, p.a, "milk"))
 	if waited := p.a.Clock.AwaitWait(t); waited != interval {
 		t.Fatalf("wait = %v, want the interval of %v", waited, interval)
@@ -84,7 +84,7 @@ func TestRunSync_BacksOffWhileTheServerIsAwayAndWaitsTheIntervalAgainAfterASucce
 	p := newPair(t)
 	p.a.WriteNote(source, "Shopping list.md", "milk")
 	p.server.SetDown(true)
-	startRun(t, p.a, nil)
+	startRun(t, p.a, p.a.NewWakes())
 	synctest.WaitUntil(t, "the warning", func() bool { return p.a.HasItem("Could not reach the sync server") })
 	first := p.a.Clock.AwaitWait(t)
 	p.a.Clock.Advance(first)
@@ -107,7 +107,7 @@ func TestRunSync_PassesOverNoVaultThatIsNotConnected(t *testing.T) {
 	p.a.WriteNote("Plain", "Private.md", "tea")
 	p.a.WriteNote(source, "Shopping list.md", "milk")
 
-	startRun(t, p.a, nil)
+	startRun(t, p.a, p.a.NewWakes())
 
 	synctest.WaitUntil(t, "the note on the server", hasHeadOf(t, p.a, "milk"))
 	if p.a.HasItemKey("server-unreachable") {

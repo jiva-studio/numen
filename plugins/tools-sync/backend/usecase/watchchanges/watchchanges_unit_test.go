@@ -694,3 +694,21 @@ func TestWakeFor_TellsTheSnapshotThatAVaultHintChangedTheStoredBytes(t *testing.
 		t.Errorf("hints to the snapshot = %+v, want one change of the stored bytes", snapshot.accounts)
 	}
 }
+
+func TestWakeFor_OpensTheSnapshotOnlyOnceTheStreamSendsTheHeadsOfTheAccount(t *testing.T) {
+	t.Parallel()
+	snapshot := &stubSnapshot{}
+	u := NewWatchChanges(Deps{Host: &stubHost{}, Links: &stubLinks{}, Waker: &stubWaker{}, Snapshot: snapshot, Chain: &stubChain{}})
+
+	u.wakeFor(t.Context(), ports.HintEvent{RemoteVaultID: "remote-a", Seq: 3})
+	if snapshot.opens != 0 {
+		t.Fatalf("opens = %d after a hint of a vault alone, want none: a server that sends no hint of the account names no change of it", snapshot.opens)
+	}
+
+	u.wakeFor(t.Context(), ports.HintEvent{Account: &ports.AccountHint{CatalogVersion: 4, ChainLength: 2}})
+	u.wakeFor(t.Context(), ports.HintEvent{Account: &ports.AccountHint{ChainLength: 3}})
+
+	if snapshot.opens != 1 {
+		t.Errorf("opens = %d, want one at the heads of the account", snapshot.opens)
+	}
+}

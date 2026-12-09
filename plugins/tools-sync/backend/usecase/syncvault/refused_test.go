@@ -70,7 +70,7 @@ func TestRunSync_ShowsOnlyTheSubscriptionItemWhenTheServerDoesNotAllowWrites(t *
 	p.a.GetWrites().Refuse()
 	p.a.WriteNote(source, "Shopping list.md", "milk")
 
-	startRun(t, p.a, nil)
+	startRun(t, p.a, p.a.NewWakes())
 	p.a.Clock.AwaitWait(t)
 
 	if p.a.GetWrites().CountRefused() == 0 {
@@ -199,7 +199,7 @@ func startRefusedDiskRun(t *testing.T, p *pair) {
 	t.Helper()
 	p.b.GetWrites().Restrict(reasonCode)
 	p.b.WriteNote(target, "Shopping list.md", "milk")
-	startRun(t, p.b, nil)
+	startRun(t, p.b, p.b.NewWakes())
 	advanceUntil(t, p.b, p.b.Clock.AwaitWait(t), 4, isRefused(p.b))
 }
 

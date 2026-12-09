@@ -75,7 +75,8 @@ func newEntry[T any]() snapshotEntry[T] {
 
 var _ ports.Snapshot = (*Snapshot)(nil)
 
-// OpenStream drops every answer, since the account may have changed while no stream was open, and keeps the next ones until a hint.
+// OpenStream is told when a stream sent the heads of the account. It drops every answer, since the account may have changed
+// while no stream was open, and keeps the next ones until a hint.
 func (s *Snapshot) OpenStream() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -83,7 +84,7 @@ func (s *Snapshot) OpenStream() {
 	s.dropAll()
 }
 
-// IsStreamOpen reports whether the stream of hints is open.
+// IsStreamOpen reports whether a stream of hints is open that sent the heads of the account, so it names each change.
 func (s *Snapshot) IsStreamOpen() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
