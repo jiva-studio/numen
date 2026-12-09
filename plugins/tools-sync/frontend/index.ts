@@ -236,7 +236,9 @@ export const activate = (plugin: PluginContext, host: HostServices): void => {
   })
   plugin.register.addSlotView({
     id: SYNC_VIEW,
-    component: createSyncView(state, () => void sync()),
+    component: createSyncView(state, () => {
+      sync().catch(() => undefined)
+    }),
   })
   const watched = host.vault.vaults?.watch((vaults) => state.setCurrentVault(vaults.current))
   if (watched !== undefined) plugin.identity.subscriptions.push(watched)

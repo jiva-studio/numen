@@ -118,6 +118,11 @@ describe('SyncIndicator', () => {
 
 describe('SyncIndicator while the window shows a vault that does not sync', () => {
   const NOTES = { id: 'notes', name: 'Notes' }
+  const mounted: { unmount: () => void }[] = []
+
+  afterEach(() => {
+    for (const wrapper of mounted.splice(0)) wrapper.unmount()
+  })
 
   const renderShown = async (vaults: Vault[], isSyncChosen = true) => {
     const client = createClient(vaults)
@@ -131,6 +136,7 @@ describe('SyncIndicator while the window shows a vault that does not sync', () =
     state.setCurrentVault(NOTES)
     state.start()
     const wrapper = mount(SyncIndicator, { props: { state }, attachTo: document.body })
+    mounted.push(wrapper)
     await flushPromises()
     return { wrapper, state }
   }
