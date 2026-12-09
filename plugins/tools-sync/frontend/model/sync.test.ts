@@ -134,3 +134,18 @@ describe('the vault the window shows while it does not sync', () => {
     expect(state.currentVault.unsynced.value).toBeNull()
   })
 })
+
+describe('answers to removals that wait', () => {
+  it('passes the answer to the action that was set', () => {
+    const { state } = setup()
+    const answers: string[][] = []
+    state.setResolveAction((vaultId, pauseId, choice) => {
+      answers.push([vaultId, pauseId, choice])
+      return Promise.resolve()
+    })
+
+    state.resolveDeletions('v1', 'p1', 'keep')
+
+    expect(answers).toStrictEqual([['v1', 'p1', 'keep']])
+  })
+})
