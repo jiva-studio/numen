@@ -161,3 +161,46 @@ describe('SyncIndicator while the window shows a vault that does not sync', () =
     expect(wrapper.find('.sync-badge').exists()).toBe(false)
   })
 })
+
+describe('SyncIndicator with removals that wait for an answer', () => {
+  const PAUSED = createVault({
+    id: 'a',
+    name: 'Papers',
+    pausedDeletions: { id: 'p1', count: 6, tracked: 10, direction: 'send' },
+  })
+
+  const openPopover = async () => {
+    const { wrapper } = await render([PAUSED])
+    await wrapper.find('.sync-indicator__trigger').trigger('click')
+    return wrapper
+  }
+
+  const findButton = (name: string): HTMLButtonElement | undefined =>
+    [...document.body.querySelectorAll('button')].find((one) => one.textContent?.trim() === name)
+
+  it('keeps the files of the vault when the person chooses Keep the files', async () => {
+    const wrapper = await openPopover()
+
+    findButton(words.keepFiles)?.click()
+    await flushPromises()
+
+    expect(wrapper.emitted('resolve')).toEqual([['a', 'p1', 'keep']])
+  })
+
+  it('removes the files only after the person confirms the question', async () => {
+    const wrapper = await openPopover()
+
+    findButton(words.removeFiles)?.click()
+    await flushPromises()
+    expect(wrapper.emitted('resolve')).toBeUndefined()
+    expect(document.body.textContent).toContain(words.removeFilesQuestion('Papers'))
+
+    const confirm = [...document.body.querySelectorAll('[role="alertdialog"] button')].find(
+      (one) => one.textContent?.trim() === words.removeFiles,
+    ) as HTMLButtonElement | undefined
+    confirm?.click()
+    await flushPromises()
+
+    expect(wrapper.emitted('resolve')).toEqual([['a', 'p1', 'remove']])
+  })
+})
