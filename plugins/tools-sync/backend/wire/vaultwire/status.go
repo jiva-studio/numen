@@ -11,7 +11,7 @@ import (
 
 const (
 	statusReadInterval = time.Second
-	statusResendAfter  = 30 * time.Second
+	statusResendReads  = 30
 )
 
 // ReadStatusChange returns the status of this device and its vaults, as GetStatus and ListVaults answer them. Neither
@@ -26,23 +26,24 @@ func (v *VaultList) ReadStatusChange(ctx context.Context) (api.StatusChange, err
 }
 
 // WatchStatus sends what read returns when the stream starts, then each time it changes, reading it every second, and
-// again after 30 s without a change, so a stream whose window closed ends at that send. It ends with the first failed
+// again after 30 reads without a change, so a stream whose window closed ends at that send. It ends with the first failed
 // wait, read or send.
 func WatchStatus(ctx context.Context, clock ports.Clock, read func() (api.StatusChange, error), send func(api.StatusChange) error) error {
 	var last api.StatusChange
-	var sentAt time.Time
+	unchanged := 0
 	isSent := false
 	for {
 		change, err := read()
 		if err != nil {
 			return err
 		}
-		if !isSent || !reflect.DeepEqual(change, last) || clock.Now().Sub(sentAt) >= statusResendAfter {
+		if !isSent || !reflect.DeepEqual(change, last) || unchanged >= statusResendReads {
 			if err := send(change); err != nil {
 				return err
 			}
-			last, sentAt, isSent = change, clock.Now(), true
+			last, unchanged, isSent = change, 0, true
 		}
+		unchanged++
 		if err := clock.Wait(ctx, statusReadInterval); err != nil {
 			return err
 		}

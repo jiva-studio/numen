@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { shallowRef } from 'vue'
-import type { GetStatusResponse, StatusChange, Vault } from '../api/vaults'
+import type { StatusChange, Vault } from '../api/vaults'
+
+type GetStatusResponse = StatusChange['status']
 import { NO_TRANSFER } from '../ui/testing/vaultFixture'
 import { createSyncState } from './sync'
 

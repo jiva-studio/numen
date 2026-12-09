@@ -92,7 +92,7 @@ interface DeleteCloudVaultRequest {
 }
 
 /** isReachable is false while isSyncChosen is false: the server is not asked before the person chooses Numen Sync. */
-export interface GetStatusResponse {
+interface GetStatusResponse {
   readonly hasIdentity: boolean
   readonly isSyncChosen: boolean
   readonly isReachable: boolean
