@@ -11,7 +11,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/accountdata"
 )
 
-// lostReply is a server that deletes the account at the first call and whose answer is lost: the device hears nothing,
+// lostReply is a server that deletes the account at the first call and whose answer is lost: the device receives nothing,
 // and every later call is refused, as the server ended the sessions of the account.
 type lostReply struct{ calls int }
 

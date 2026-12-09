@@ -196,8 +196,7 @@ func (r *runtime) start(ctx context.Context, address string) (*Backend, map[stri
 	downloadUses := assembly.NewDownloadUses(groups.Fetch{Stage: wired.Pull.Downloads, Revisions: wired.Pull.Revisions, Format: wired.Pull.Format, Openers: wired.Pull.Openers, Blobs: wired.Pull.Blobs,
 		Crypto: p.identity, Host: p.vaults, State: s.links, Shares: deps.Shares.NewReadShares(), Identity: p.identity, Chain: c.account}, p.vaults, s.links, blobseal.GetReceivedBytes)
 	downloads := downloadwire.New(downloadUses.Fetch, downloadUses.Drop, downloadUses.List, downloadUses.Progress)
-	accountDeps := accountdata.Deps{Identity: p.identity, Challenges: serverSide, Account: c.account, Deletion: signIn, Choice: signIns.Choices, Vaults: p.vaults, Links: s.links,
-		Marks: r.choices.GetChoices(address)}
+	accountDeps := accountdata.Deps{Identity: p.identity, Challenges: serverSide, Account: c.account, Deletion: signIn, Choice: signIns.Choices, Vaults: p.vaults, Links: s.links, Marks: r.choices.GetChoices(address)}
 	backend := NewBackend(deps).
 		WithDeletions(s.removals, wired.Deletions.NewResolveDeletions()).
 		WithTransfers(s.links, s.links).
