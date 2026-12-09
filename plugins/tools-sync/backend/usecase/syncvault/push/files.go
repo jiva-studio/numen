@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 
 	"github.com/jiva-studio/numen/libs/plugin/sdk-go/host"
@@ -40,7 +41,7 @@ func (f *files) send(ctx context.Context, p *pass, vault transfer.Vault, records
 			return records, false, err
 		}
 	}
-	return records, isRetry, nil
+	return records, isRetry, errors.Join(p.unread...)
 }
 
 func takeBatch(changes []transfer.Change) (batch, rest []transfer.Change) {
@@ -128,8 +129,12 @@ func (f *files) readFiles(ctx context.Context, p *pass, records []transfer.FileR
 		}
 		file := transfer.File{FileID: nil, ParentRev: nil, ParentVersion: 0, Path: change.Path, Content: nil, ModifiedAt: change.ModifiedAt, Stat: nil}
 		isFound, err := readBody(ctx, f.host, p.id, &file, change.Size)
-		if err != nil {
+		if err != nil && ctx.Err() != nil {
 			return nil, err
+		}
+		if err != nil {
+			p.unread = append(p.unread, fmt.Errorf("read %s: %w", change.Path, err))
+			continue
 		}
 		if !isFound {
 			continue
