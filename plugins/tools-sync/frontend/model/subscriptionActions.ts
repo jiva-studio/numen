@@ -27,10 +27,10 @@ export function createSubscriptionActions(options: SubscriptionActionsOptions) {
     problem.value = ''
     const asked = reader.getVersion()
     try {
-      await reader.applyIfCurrent(
-        asked,
-        await requests.send(`change:${offer}`, (id) => client.changePlan(offer, id)),
-      )
+      const action = `change:${offer}`
+      const changed = await client.changePlan(offer, requests.getRequestId(action))
+      requests.endAction(action)
+      await reader.applyIfCurrent(asked, changed)
     } catch (failure) {
       if (asked !== reader.getVersion()) return
       const code = getFailureCode(failure)
@@ -54,10 +54,9 @@ export function createSubscriptionActions(options: SubscriptionActionsOptions) {
     isUnlinking.value = true
     problem.value = ''
     try {
-      await reader.applyIfCurrent(
-        asked,
-        await requests.send('unlink', (id) => client.unlinkSubscription(id)),
-      )
+      const released = await client.unlinkSubscription(requests.getRequestId('unlink'))
+      requests.endAction('unlink')
+      await reader.applyIfCurrent(asked, released)
     } catch (failure) {
       if (asked !== reader.getVersion()) return
       if (await reader.recover()) problem.value = formatErrorMessage(failure)
