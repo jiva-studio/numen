@@ -630,7 +630,7 @@ func TestVaultList_GetStatusEncodesTheItems(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetStatus no identity: %v", err)
 	}
-	if st.HasIdentity || st.IsReachable || len(st.Items) != 1 || st.Items[0].Key != keyNoIdentity || st.Items[0].Text != "No identity on this device" {
+	if st.HasIdentity || st.IsReachable || len(st.Items) != 0 {
 		t.Errorf("GetStatus no identity = %+v", st)
 	}
 

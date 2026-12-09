@@ -140,7 +140,8 @@ func newCLIPreparations(index cliIndex, install pluginInstall, exec *PluginExecu
 			return nil, err
 		}
 		connectionwiring.SetModelCalls(getConnectionPlugins(install, exec), settingsDeps, storage, notices)
-		return newFindSearchResults(openQueryPorts(install, exec, settingsDeps, storage), settingsDeps, vaultwiring.NewTextSearch(ranking, index.workers), db, embedder, index.report), nil
+		reports := queryReports{reportSettingsError: index.report, reportFloorError: index.report}
+		return newFindSearchResults(openQueryPorts(install, exec, settingsDeps, storage), settingsDeps, vaultwiring.NewTextSearch(ranking, index.workers), db, embedder, reports), nil
 	}
 	return cliPreparations{scan: prepareScan, search: prepareSearch, query: prepareQuery}
 }
@@ -186,7 +187,7 @@ func prepareCLISearch(i cliIndex, ctx context.Context, v domain.Vault, plan vaul
 	if err != nil {
 		return searchusecase.Search{}, err
 	}
-	return searchwiring.NewSearch(vaultwiring.NewTextSearch(plan, i.workers), i.db, embedder.SearchSource, i.report, nil), nil
+	return searchwiring.NewSearch(vaultwiring.NewTextSearch(plan, i.workers), i.db, embedder.SearchSource, searchusecase.SourceStatus{ReportFailure: i.report}), nil
 }
 
 func openCLISearchSource(i cliIndex, ctx context.Context, v domain.Vault, vaultDeps vaultwiring.Parts) (vaultwiring.SourceAccess, error) {

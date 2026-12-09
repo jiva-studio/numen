@@ -119,6 +119,27 @@ export const None: Story = {
   },
 }
 
+/** The server sells no plans: the start block says so under its link, as an alert. */
+export const NoPlans: Story = {
+  args: (() => {
+    const args = createArgs(() => Promise.resolve(createResponse({})))
+    return { ...args, client: { ...args.client, listPlans: () => Promise.resolve([]) } }
+  })(),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const heading = await canvas.findByRole('heading', {
+      name: 'Sync your vaults between your devices',
+    })
+    const alert = await canvas.findByRole('alert')
+    await expect(alert).toHaveTextContent('The sync server sells no plans.')
+    await expect(alert).toBeVisible()
+    await expect(heading.parentElement).toContainElement(alert)
+    await expect(heading.parentElement).toContainElement(
+      canvas.getByRole('button', { name: HAVE_KEY }),
+    )
+  },
+}
+
 export const Active: Story = {
   args: createArgs(() =>
     Promise.resolve(

@@ -40,7 +40,8 @@ const (
 
 // WatchServiceClient is a client for the numen.sync.v1.WatchService service.
 type WatchServiceClient interface {
-	// WatchChanges opens a stream of change hints for every vault of the account of the session.
+	// WatchChanges opens a stream of change hints for every vault, the catalog, the chain, the subscription and every
+	// share of the account of the session.
 	WatchChanges(context.Context, *connect.Request[v1.WatchChangesRequest]) (*connect.ServerStreamForClient[v1.WatchChangesResponse], error)
 }
 
@@ -76,7 +77,8 @@ func (c *watchServiceClient) WatchChanges(ctx context.Context, req *connect.Requ
 
 // WatchServiceHandler is an implementation of the numen.sync.v1.WatchService service.
 type WatchServiceHandler interface {
-	// WatchChanges opens a stream of change hints for every vault of the account of the session.
+	// WatchChanges opens a stream of change hints for every vault, the catalog, the chain, the subscription and every
+	// share of the account of the session.
 	WatchChanges(context.Context, *connect.Request[v1.WatchChangesRequest], *connect.ServerStream[v1.WatchChangesResponse]) error
 }
 

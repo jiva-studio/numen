@@ -19,10 +19,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/vaultstatus"
 )
 
-const (
-	keyNoIdentity = "no-identity"
-	keyConflicts  = "conflicts"
-)
+const keyConflicts = "conflicts"
 
 // Vaults answers the methods about the vaults, as the three parts below.
 type Vaults struct {
@@ -196,16 +193,13 @@ func (v *Connections) GetConnectPreview(ctx context.Context, request api.Preview
 }
 
 // GetStatus returns whether this device has an identity, whether the person chose Numen Sync on it, whether the server
-// answers and what warns.
+// answers and what warns. A device with no identity gets no item.
 func (v *VaultList) GetStatus(ctx context.Context, _ api.GetStatusRequest) (api.GetStatusResponse, error) {
 	status, err := v.status.Execute(ctx)
 	if err != nil {
 		return api.GetStatusResponse{HasIdentity: true, IsSyncChosen: false, IsReachable: false, Items: nil}, err
 	}
 	response := api.GetStatusResponse{HasIdentity: status.HasIdentity, IsSyncChosen: status.IsChosen, IsReachable: status.IsReachable, Items: nil}
-	if !status.HasIdentity {
-		response.Items = append(response.Items, api.StatusItem{Key: keyNoIdentity, Text: "No identity on this device"})
-	}
 	if status.ConflictCount > 0 {
 		response.Items = append(response.Items, api.StatusItem{Key: keyConflicts, Text: report.GetConflictText(status.ConflictCount)})
 	}

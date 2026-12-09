@@ -149,19 +149,32 @@ func TestKeep_SignsInWithTheIdentityOfTheDevice(t *testing.T) {
 	}
 }
 
-func TestKeep_WithoutAnIdentityRaisesNoIdentityAndNeverCallsTheServer(t *testing.T) {
+func TestKeep_WithoutAnIdentityRaisesNoItemAndNeverCallsTheServer(t *testing.T) {
 	k := newKit(t, setup{noIdentity: true})
 
 	if waited := k.clock.awaitWait(t); waited != 5*time.Second {
 		t.Errorf("waited %v, want 5s", waited)
 	}
 
-	item := k.waitItem(t, "no-identity")
-	if item.Text != "No identity on this device" {
-		t.Errorf("text = %q", item.Text)
+	if items := k.health.List(); len(items) != 0 {
+		t.Errorf("health items = %+v, want none without an identity", items)
 	}
 	if k.server.CountRequests() != 0 || k.identity.SignCount() != 0 {
 		t.Errorf("server requests = %d, signatures = %d, want none", k.server.CountRequests(), k.identity.SignCount())
+	}
+}
+
+func TestKeep_ClearsTheWarningOfAnUnreachableServerOnceTheIdentityIsDeleted(t *testing.T) {
+	k := newKit(t, setup{isDown: true})
+	first := k.clock.awaitWait(t)
+	k.waitItem(t, "server-unreachable")
+
+	k.identity.RemoveIdentity()
+	k.clock.Advance(first)
+	k.clock.awaitWait(t)
+
+	if items := k.health.List(); len(items) != 0 {
+		t.Errorf("health items = %+v, want none without an identity", items)
 	}
 }
 
@@ -179,16 +192,14 @@ func TestKeep_AsksForTheIdentityAgainAfterFiveSecondsAndDoublesTheWaitAtEachFail
 	}
 }
 
-func TestKeep_SignsInOnceTheIdentityIsCreatedAndClearsTheItem(t *testing.T) {
+func TestKeep_SignsInOnceTheIdentityIsCreated(t *testing.T) {
 	k := newKit(t, setup{noIdentity: true})
 	k.clock.awaitWait(t)
-	k.waitItem(t, "no-identity")
 
 	k.identity.CreateIdentity()
 	k.clock.Advance(5 * time.Second)
 
 	eventually(t, "a session", func() bool { return k.signIn.GetToken() != "" })
-	eventually(t, "the item to clear", func() bool { _, ok := k.item("no-identity"); return !ok })
 }
 
 func TestKeep_AsksToUpdateWhenTheServerNeedsAnotherProtocolAndTriesAgainAfter30SecondsWithBackoff(t *testing.T) {

@@ -10,7 +10,6 @@ import (
 
 	"github.com/jiva-studio/numen/libs/shared/note/domain"
 
-	"github.com/jiva-studio/numen/libs/core/kernel/domain/window"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/textport"
 	"github.com/jiva-studio/numen/libs/core/kernel/port/vaultport"
 )
@@ -94,16 +93,23 @@ type VaultPreparer = func(ctx context.Context, v domain.Vault) (Search, error)
 // Search answers a query within one vault. Without a search source only the participants of the core run.
 // Extractors is how many sources are extracted at once; the default holds where it is not positive.
 type Search struct {
-	lookup         vaultport.VaultLookup
-	prepare        VaultPreparer
-	words          Participant
-	names          Participant
-	sources        []externalSource
-	readers        vaultport.VaultReaders
-	texts          textport.Readers
-	errorHandler   window.ErrorHandler
-	Extractors     int
-	reportAnswered func()
+	lookup     vaultport.VaultLookup
+	prepare    VaultPreparer
+	words      Participant
+	names      Participant
+	sources    []externalSource
+	readers    vaultport.VaultReaders
+	texts      textport.Readers
+	status     SourceStatus
+	Extractors int
+}
+
+// SourceStatus is where a search reports the error a search source answered with, and each answer of a source.
+// A source that misses the timeout of one search is neither: the search answers without it. A nil function is
+// not called.
+type SourceStatus struct {
+	ReportFailure  func(error)
+	ReportAnswered func()
 }
 
 // NewByName creates a Search that resolves the vault and prepares the search over it.
@@ -135,27 +141,25 @@ func (u Search) ExecuteByName(ctx context.Context, nameOrPath, query string, p P
 // New returns a search over one vault's index: its words and section names, and the search sources given.
 // No source means the installation has none, and the participants of the core answer alone.
 // A nil `texts` means only notes return their text.
-// `errorHandler` receives the error of a search source that could not answer; nil ignores such errors.
-// `reportAnswered` is called each time a search source answers; nil calls no one.
-func New(queries LexicalQueries, readers vaultport.VaultReaders, texts textport.Readers, sources []Participant, errorHandler window.ErrorHandler, reportAnswered func()) Search {
-	if errorHandler == nil {
-		errorHandler = func(error) {}
+// `status` receives whether the search sources answer.
+func New(queries LexicalQueries, readers vaultport.VaultReaders, texts textport.Readers, sources []Participant, status SourceStatus) Search {
+	if status.ReportFailure == nil {
+		status.ReportFailure = func(error) {}
 	}
-	if reportAnswered == nil {
-		reportAnswered = func() {}
+	if status.ReportAnswered == nil {
+		status.ReportAnswered = func() {}
 	}
 	if texts == nil {
 		texts = noTextReaders{}
 	}
 	return Search{
-		words:          NewWords(queries),
-		names:          NewNames(queries),
-		sources:        newExternalSources(sources),
-		readers:        readers,
-		texts:          texts,
-		errorHandler:   errorHandler,
-		Extractors:     defaultExtractors,
-		reportAnswered: reportAnswered,
+		words:      NewWords(queries),
+		names:      NewNames(queries),
+		sources:    newExternalSources(sources),
+		readers:    readers,
+		texts:      texts,
+		status:     status,
+		Extractors: defaultExtractors,
 	}
 }
 

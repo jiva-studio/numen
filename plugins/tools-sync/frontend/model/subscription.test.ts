@@ -424,3 +424,85 @@ describe('useSubscription run', () => {
     expect(subscription.session.problem.value).toBe('')
   })
 })
+
+describe('useSubscription follows the server without a timer while it is ready', () => {
+  it('reads the subscription once when the card opens', async () => {
+    const client = createClient([ACTIVE_ON_PLUS])
+    const { subscription } = mountSubscription(client, createOpen(), {
+      refreshMs: undefined,
+      onWake: () => () => undefined,
+    })
+    await subscription.session.actions.load()
+
+    await vi.advanceTimersByTimeAsync(30 * 60_000)
+
+    expect(client.getSubscription).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads again when the window is shown again, at most once in ten seconds', async () => {
+    const client = createClient([ACTIVE_ON_PLUS])
+    let time = 0
+    let wake = (): void => undefined
+    const { subscription } = mountSubscription(client, createOpen(), {
+      refreshMs: undefined,
+      getTime: () => time,
+      onWake: (listener) => {
+        wake = listener
+        return () => undefined
+      },
+    })
+    await subscription.session.actions.load()
+
+    time = 5000
+    wake()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(client.getSubscription).toHaveBeenCalledTimes(1)
+
+    time = 11_000
+    wake()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(client.getSubscription).toHaveBeenCalledTimes(2)
+  })
+
+  it('asks for the plans once while the server sells none', async () => {
+    const client = createClient([createResponse()])
+    client.listPlans.mockResolvedValue([])
+    const { subscription } = mountSubscription(client, createOpen(), {
+      refreshMs: { ...NEVER, ready: 1000 },
+    })
+    await subscription.session.actions.load()
+
+    await vi.advanceTimersByTimeAsync(5000)
+
+    expect(client.getSubscription.mock.calls.length).toBeGreaterThan(1)
+    expect(client.listPlans).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('useSubscription when the read fails', () => {
+  it('says why the subscription could not be read, not that the server is away', async () => {
+    const client = createClient([createResponse()])
+    client.getSubscription.mockRejectedValue(
+      createFailure('failed_precondition', 'This device was revoked'),
+    )
+    const { subscription } = mountSubscription(client)
+
+    await subscription.session.actions.load()
+
+    expect(subscription.session.account.status.value).toBe('failed')
+    expect(subscription.summary.view.value.text).toBe(
+      'The subscription could not be read: This device was revoked',
+    )
+  })
+
+  it('says the server is away only when it did not answer', async () => {
+    const client = createClient([createResponse()])
+    client.getSubscription.mockRejectedValue(createFailure('unavailable', 'no answer'))
+    const { subscription } = mountSubscription(client)
+
+    await subscription.session.actions.load()
+
+    expect(subscription.session.account.status.value).toBe('unreachable')
+    expect(subscription.summary.view.value.text).toBe('The sync server is not available.')
+  })
+})

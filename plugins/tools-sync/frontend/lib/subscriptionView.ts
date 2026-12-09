@@ -2,7 +2,11 @@ import { WORDS as words } from '../words'
 
 export type SubscriptionPhase = 'none' | 'active' | 'grace' | 'readOnly' | 'deleted'
 
-export type SubscriptionStatus = 'loading' | 'ready' | 'unreachable' | 'noIdentity'
+/**
+ * unreachable is a sync server that did not answer; failed is a read that the server or the backend refused, whose
+ * reason the account keeps.
+ */
+export type SubscriptionStatus = 'loading' | 'ready' | 'unreachable' | 'failed' | 'noIdentity'
 
 /** What the card says: the badge and the text under the title. */
 export interface SubscriptionView {
@@ -34,12 +38,16 @@ export interface PlanOffer {
   readonly periodPrice: string
 }
 
-/** What the card shows; the server address and the plan name are empty when the client does not know them. */
+/**
+ * What the card shows; the server address and the plan name are empty when the client does not know them. failure is
+ * the reason of a failed read.
+ */
 interface SubscriptionSnapshot {
   readonly status: SubscriptionStatus
   readonly phase: SubscriptionPhase | ''
   readonly dates: SubscriptionDates
   readonly server?: string | undefined
+  readonly failure?: string | undefined
 }
 
 const LONG_DATE = new Intl.DateTimeFormat('en-US', {
@@ -90,6 +98,12 @@ export function getSubscriptionView(snapshot: SubscriptionSnapshot): Subscriptio
       return {
         badge: '',
         text: words.serverAway,
+        tone: 'warning',
+      }
+    case 'failed':
+      return {
+        badge: '',
+        text: words.subscriptionNotRead(snapshot.failure ?? ''),
         tone: 'warning',
       }
     case 'noIdentity':

@@ -34,10 +34,6 @@ type concern struct {
 	retry     time.Duration
 }
 
-func newNoIdentityConcern() concern {
-	return concern{"no-identity", "No identity on this device", retryWithoutIdentity}
-}
-
 func newServerUnreachableConcern() concern {
 	return concern{"server-unreachable", "Could not reach the sync server", retryAfterFailure}
 }
@@ -80,10 +76,16 @@ func NewFailures(deps Deps) *Failures {
 
 // Record reports the failed sign-in of the cause and returns the wait before the next one. isDeleted is whether this
 // device deleted the cloud data since its last sign-in; isAdopted is whether the core took the chain of a revoke the
-// cause names.
+// cause names. A device with no identity does not use Numen Sync, so its cause raises no item and clears the item of
+// an earlier failure.
 func (f *Failures) Record(ctx context.Context, cause error, isDeleted, isAdopted bool) time.Duration {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if errors.Is(cause, domain.ErrNoIdentity) {
+		wait := f.backOff(retryWithoutIdentity)
+		f.clear(ctx)
+		return wait
+	}
 	what := getConcern(cause, isDeleted, isAdopted)
 	wait := f.backOff(what.retry)
 	if limited, isLimited := errors.AsType[domain.RateLimitedError](cause); isLimited {
@@ -140,8 +142,6 @@ func getConcern(cause error, isDeleted, isAdopted bool) concern {
 		return newAccountDeletedConcern()
 	case errors.Is(cause, domain.ErrRateLimited):
 		return newRateLimitedConcern()
-	case errors.Is(cause, domain.ErrNoIdentity):
-		return newNoIdentityConcern()
 	case errors.Is(cause, domain.ErrUpdateRequired):
 		return newUpdateRequiredConcern()
 	case errors.Is(cause, domain.ErrUnreachable):
@@ -168,8 +168,8 @@ func (f *Failures) clearLeft(ctx context.Context) {
 	}
 	clearCtx, cancel := context.WithTimeout(ctx, hostCallTimeout)
 	defer cancel()
-	for _, what := range []concern{newNoIdentityConcern(), newServerUnreachableConcern(), newUpdateRequiredConcern(),
-		newRevokedConcern(), newAccountDeletedConcern(), newSignInFailedConcern(), newRateLimitedConcern()} {
+	for _, what := range []concern{newServerUnreachableConcern(), newUpdateRequiredConcern(), newRevokedConcern(),
+		newAccountDeletedConcern(), newSignInFailedConcern(), newRateLimitedConcern()} {
 		if f.deps.Health.Clear(clearCtx, what.key) != nil {
 			return
 		}

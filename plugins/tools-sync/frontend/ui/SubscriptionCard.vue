@@ -9,12 +9,13 @@
  * stop waiting.
  */
 import { computed, onMounted, ref, watch } from 'vue'
-import { ServerOff, Settings, UserRound } from '@lucide/vue'
+import { ServerOff, Settings, TriangleAlert, UserRound } from '@lucide/vue'
 import { Button, CardAction, EmptyBlock, IslandCard, Spinner } from '@numen/ui'
 import { getOfferLine, type PlanOffer } from '../lib/subscriptionView'
 import { useSubscription } from '../model/subscription'
 import { WORDS as words } from '../words'
 import AccountActions from './AccountActions.vue'
+import BuyPlanDialog from './BuyPlanDialog.vue'
 import SubscribeStart from './SubscribeStart.vue'
 import PlanPicker from './PlanPicker.vue'
 import type { SubscriptionCardProps } from './SubscriptionCard.types'
@@ -64,6 +65,15 @@ const isStart = computed(
 const isChoosingPlan = ref(false)
 const isChoosingAway = computed(
   () => isChoosingPlan.value && !isStart.value && status.value === 'unreachable',
+)
+
+/** The problems of the card: inside the start block while it shows, under the rows otherwise. */
+const problems = computed(() =>
+  [
+    status.value === 'ready' ? plansProblem.value : '',
+    status.value === 'unreachable' ? '' : problem.value,
+    accountData?.state.problem.value ?? '',
+  ].filter((line) => line !== ''),
 )
 
 const currentLine = computed(() =>
@@ -148,6 +158,7 @@ function onOpenPage(url: string): void {
     <div v-else class="subscription__content" :inert="isPaying || undefined" :aria-busy="isPaying">
       <p v-if="isFull" class="subscription__full">{{ words.cloudFull }}</p>
       <EmptyBlock v-if="status === 'unreachable'" :icon="ServerOff" :title="view.text" />
+      <EmptyBlock v-else-if="status === 'failed'" :icon="TriangleAlert" :title="view.text" />
       <EmptyBlock
         v-else-if="status === 'noIdentity'"
         :icon="UserRound"
@@ -165,6 +176,7 @@ function onOpenPage(url: string): void {
         :key-problem="keyProblem"
         :is-linking="isLinking"
         :plans-problem="plansProblem"
+        :problems="problems"
         @buy="onBuy"
         @link-key="onLinkKey"
         @open-docs="onOpenPage(words.keyDocsUrl)"
@@ -256,18 +268,10 @@ function onOpenPage(url: string): void {
         {{ words.stopWaiting }}
       </Button>
     </div>
-    <p v-if="plansProblem !== '' && status === 'ready'" role="alert" class="subscription__problem">
-      {{ plansProblem }}
-    </p>
-    <p v-if="problem !== '' && status !== 'unreachable'" role="alert" class="subscription__problem">
-      {{ problem }}
-    </p>
-    <p
-      v-if="(accountData?.state.problem.value ?? '') !== ''"
-      role="alert"
-      class="subscription__problem"
-    >
-      {{ accountData?.state.problem.value }}
-    </p>
+    <template v-if="!isStart">
+      <p v-for="(line, index) in problems" :key="index" role="alert" class="subscription__problem">
+        {{ line }}
+      </p>
+    </template>
   </IslandCard>
 </template>

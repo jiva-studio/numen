@@ -75,7 +75,7 @@ describe('VaultsView', () => {
     vi.useFakeTimers()
     try {
       const { wrapper, client } = await render({ hasIdentity: false })
-      expect(wrapper.text()).toContain('No identity on this device')
+      expect(wrapper.text()).toBe('')
       client.getStatus.mockResolvedValue({
         hasIdentity: true,
         isSyncChosen: true,
@@ -86,7 +86,7 @@ describe('VaultsView', () => {
       await vi.advanceTimersByTimeAsync(15_000)
       await flushPromises()
 
-      expect(wrapper.text()).not.toContain('No identity on this device')
+      expect(wrapper.text()).toContain('Synced vaults')
       wrapper.unmount()
       const calls = client.getStatus.mock.calls.length
       await vi.advanceTimersByTimeAsync(60_000)
@@ -170,6 +170,18 @@ describe('VaultsView', () => {
       '151 files on demand ·',
       '1 MB in the cloud',
     ])
+  })
+
+  it('draws the emoji a vault name starts with as its icon, before the rest of the name', async () => {
+    const { wrapper } = await render({
+      vaults: [createVault({ id: 'l', name: '📚 Library', state: 'connected' })],
+      remote: [],
+    })
+
+    const name = wrapper.get('li .vault-row__name')
+    expect(name.get('.vault-row__emoji').text()).toBe('📚')
+    expect(name.get('.vault-row__emoji').attributes('aria-hidden')).toBe('true')
+    expect(name.text()).toBe('📚Library')
   })
 
   it('shows the progress as the only line under the name of a vault that syncs now', async () => {

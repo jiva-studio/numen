@@ -1,16 +1,28 @@
 import { describe, expect, it } from 'vitest'
-import { formatTitle } from './title'
+import { getTitleParts } from './title'
 
-describe('formatTitle', () => {
+describe('getTitleParts', () => {
   it('names the application and the vault', () => {
-    expect(formatTitle('numen', 'Orchard notes')).toBe('numen — Orchard notes')
+    expect(getTitleParts('numen', 'Orchard notes')).toStrictEqual({
+      app: 'numen — ',
+      emoji: '',
+      vault: 'Orchard notes',
+    })
+  })
+
+  it('takes the emoji a vault name starts with apart from the rest of the name', () => {
+    expect(getTitleParts('numen', '📚 Orchard notes')).toStrictEqual({
+      app: 'numen — ',
+      emoji: '📚',
+      vault: 'Orchard notes',
+    })
   })
 
   it('names only the application when no vault is open', () => {
-    expect(formatTitle('numen', '')).toBe('numen')
+    expect(getTitleParts('numen', '')).toStrictEqual({ app: 'numen', emoji: '', vault: '' })
   })
 
   it('treats a vault name of spaces as no vault', () => {
-    expect(formatTitle('numen', '   ')).toBe('numen')
+    expect(getTitleParts('numen', '   ')).toStrictEqual({ app: 'numen', emoji: '', vault: '' })
   })
 })

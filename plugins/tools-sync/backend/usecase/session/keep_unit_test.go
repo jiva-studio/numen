@@ -455,13 +455,6 @@ func TestKeepRaiseMapsConcernsAndHandlesHealth(t *testing.T) {
 		wantRetry time.Duration
 	}{
 		{
-			name:      "no identity",
-			err:       fmt.Errorf("wrap: %w", domain.ErrNoIdentity),
-			wantKey:   "no-identity",
-			wantText:  "No identity on this device",
-			wantRetry: retryWithoutIdentity,
-		},
-		{
 			name:      "update required",
 			err:       fmt.Errorf("wrap: %w", domain.ErrUpdateRequired),
 			wantKey:   "update-required",
@@ -529,6 +522,30 @@ func TestKeepRaiseMapsConcernsAndHandlesHealth(t *testing.T) {
 	}
 }
 
+func TestKeepRaiseReportsNothingWithoutAnIdentity(t *testing.T) {
+	t.Run("asks again after five seconds and raises no item", func(t *testing.T) {
+		h := newKeepHarness()
+		wait := h.keep.raise(t.Context(), fmt.Errorf("wrap: %w", domain.ErrNoIdentity))
+		if wait != retryWithoutIdentity {
+			t.Errorf("wait = %v, want %v", wait, retryWithoutIdentity)
+		}
+		if len(h.health.reported) != 0 {
+			t.Errorf("reported = %+v, want none", h.health.reported)
+		}
+	})
+
+	t.Run("clears the item of an earlier failure", func(t *testing.T) {
+		h := newKeepHarness()
+		h.keep.raise(t.Context(), domain.ErrUnreachable)
+		clearedBefore := len(h.health.cleared)
+		h.keep.raise(t.Context(), domain.ErrNoIdentity)
+		if len(h.health.reported) != 1 || !slices.Equal(h.health.cleared[clearedBefore:], []string{"server-unreachable"}) {
+			t.Errorf("reported = %+v, cleared = %v, want server-unreachable cleared and nothing else reported",
+				h.health.reported, h.health.cleared)
+		}
+	})
+}
+
 func TestKeepRaiseRevokedAndChainAdoption(t *testing.T) {
 	t.Run("adopts chain and reports device-revoked", func(t *testing.T) {
 		h := newKeepHarness()
@@ -573,11 +590,11 @@ func TestKeepHealthDeduplicationSwitchingAndClearLeft(t *testing.T) {
 		}
 
 		clearedBefore := len(h.health.cleared)
-		h.keep.raise(t.Context(), domain.ErrNoIdentity)
+		h.keep.raise(t.Context(), domain.ErrUpdateRequired)
 		if len(h.health.cleared) != clearedBefore+1 || h.health.cleared[clearedBefore] != "server-unreachable" {
-			t.Errorf("expected server-unreachable to be cleared before reporting no-identity; cleared = %v", h.health.cleared)
+			t.Errorf("expected server-unreachable to be cleared before reporting update-required; cleared = %v", h.health.cleared)
 		}
-		if len(h.health.reported) != 2 || h.health.reported[1].Key != "no-identity" {
+		if len(h.health.reported) != 2 || h.health.reported[1].Key != "update-required" {
 			t.Errorf("reported = %+v", h.health.reported)
 		}
 	})
@@ -586,7 +603,7 @@ func TestKeepHealthDeduplicationSwitchingAndClearLeft(t *testing.T) {
 		h := newKeepHarness()
 		h.keep.raise(t.Context(), domain.ErrUnreachable)
 		h.health.clearFn = func(context.Context, string) error { return errors.New("clear failed") }
-		h.keep.raise(t.Context(), domain.ErrNoIdentity)
+		h.keep.raise(t.Context(), domain.ErrUpdateRequired)
 		if len(h.health.reported) != 1 {
 			t.Errorf("reported len = %d, want 1 when clear fails", len(h.health.reported))
 		}
@@ -609,7 +626,7 @@ func TestKeepHealthDeduplicationSwitchingAndClearLeft(t *testing.T) {
 		}
 	})
 
-	t.Run("clearLeft clears all seven keys once and retries after partial failure", func(t *testing.T) {
+	t.Run("clearLeft clears all six keys once and retries after partial failure", func(t *testing.T) {
 		h := newKeepHarness()
 		failOn := "update-required"
 		h.health.clearFn = func(_ context.Context, key string) error {
@@ -624,7 +641,6 @@ func TestKeepHealthDeduplicationSwitchingAndClearLeft(t *testing.T) {
 		h.health.cleared = nil
 		h.keep.deps.Failures.Clear(t.Context())
 		wantKeys := []string{
-			"no-identity",
 			"server-unreachable",
 			"update-required",
 			"device-revoked",
@@ -897,5 +913,43 @@ func TestKeepRecordsHowTheLastSignInEnded(t *testing.T) {
 	}
 	if err := h.contact.GetFailure(); !errors.Is(err, domain.ErrUnreachable) {
 		t.Errorf("contact after a refresh the server did not answer = %v, want %v", err, domain.ErrUnreachable)
+	}
+}
+
+func TestKeepRefreshSignsInToNothingWhileTheSignInsFail(t *testing.T) {
+	h := newKeepHarness()
+	h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) {
+		return domain.Session{}, domain.ErrUnreachable
+	}
+	h.keep.signIn(t.Context())
+	before := len(h.server.proofs)
+
+	for range 5 {
+		if err := h.keep.Refresh(t.Context(), h.signIn.GetToken()); !errors.Is(err, domain.ErrUnreachable) {
+			t.Fatalf("Refresh during the backoff = %v, want %v", err, domain.ErrUnreachable)
+		}
+	}
+
+	if sent := len(h.server.proofs) - before; sent != 0 {
+		t.Errorf("Refresh during the backoff signed in %d times, want none", sent)
+	}
+}
+
+func TestKeepRefreshSignsInAgainOnceTheLoopSignedIn(t *testing.T) {
+	h := newKeepHarness()
+	h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) {
+		return domain.Session{}, domain.ErrUnreachable
+	}
+	h.keep.signIn(t.Context())
+	h.server.signInFn = nil
+	h.keep.signIn(t.Context())
+	before := len(h.server.proofs)
+
+	if err := h.keep.Refresh(t.Context(), h.signIn.GetToken()); err != nil {
+		t.Fatalf("Refresh after the loop signed in = %v, want nil", err)
+	}
+
+	if sent := len(h.server.proofs) - before; sent != 1 {
+		t.Errorf("Refresh after the loop signed in signed in %d times, want 1", sent)
 	}
 }

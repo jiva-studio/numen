@@ -31,6 +31,7 @@ function createSession(
     waiting: ref(false),
     problem: ref(''),
     plansProblem: ref(''),
+    failure: ref(''),
     key: {
       typed: ref(''),
       problem: ref(''),

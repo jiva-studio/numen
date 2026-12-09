@@ -27,15 +27,15 @@ func (u Search) rankSource(ctx context.Context, v domain.Vault, source *external
 	switch {
 	case ctx.Err() != nil:
 		return nil, ctx.Err()
-	case errors.Is(answer.err, context.DeadlineExceeded), errors.Is(answer.err, context.Canceled):
-		u.errorHandler(fmt.Errorf("search source %d: %w", source.number, answer.err))
+	case errors.Is(answer.err, context.DeadlineExceeded):
+		return nil, nil
 	case answer.err == nil:
-		u.reportAnswered()
+		u.status.ReportAnswered()
 		return &answer.ranking, nil
 	default:
-		u.errorHandler(answer.err)
+		u.status.ReportFailure(fmt.Errorf("search source %d: %w", source.number, answer.err))
+		return nil, nil
 	}
-	return nil, nil
 }
 
 // maxSourceCalls bounds outstanding calls to a registered source across searches.

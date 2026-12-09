@@ -224,27 +224,32 @@ describe('the Sync tab of the plugin settings on a device with no identity', () 
     return { context, host, wrapper }
   }
 
-  it.each(['vaults', 'shares'])(
-    'says so in the card %s and opens the page "Identity and licenses" from its button',
-    async (id) => {
-      const { context, host, wrapper } = await mountCard(id)
+  it('shows nothing in the card vaults', async () => {
+    const { context, wrapper } = await mountCard('vaults')
 
-      expect(wrapper.get('.empty-block__title').text()).toBe(WORDS.noIdentity)
-      const button = wrapper.findAll('button').find((one) => one.text() === 'Create identity')
-      await button?.trigger('click')
+    expect(wrapper.text()).toBe('')
+    wrapper.unmount()
+    context.dispose()
+  })
 
-      expect(host.ui.commands.getRuns()).toStrictEqual([
-        {
-          command: SETTINGS_OPEN_COMMAND,
-          target: undefined,
-          itemId: undefined,
-          values: { page: 'identity' },
-        },
-      ])
-      wrapper.unmount()
-      context.dispose()
-    },
-  )
+  it('says so in the card shares and opens the page "Identity and licenses" from its button', async () => {
+    const { context, host, wrapper } = await mountCard('shares')
+
+    expect(wrapper.get('.empty-block__title').text()).toBe(WORDS.noIdentity)
+    const button = wrapper.findAll('button').find((one) => one.text() === 'Create identity')
+    await button?.trigger('click')
+
+    expect(host.ui.commands.getRuns()).toStrictEqual([
+      {
+        command: SETTINGS_OPEN_COMMAND,
+        target: undefined,
+        itemId: undefined,
+        values: { page: 'identity' },
+      },
+    ])
+    wrapper.unmount()
+    context.dispose()
+  })
 
   it('offers no button in the card on the page "Identity and licenses"', async () => {
     const { context, wrapper } = await mountCard('subscription')

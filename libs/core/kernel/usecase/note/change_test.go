@@ -51,7 +51,7 @@ func openChangeFixture(t *testing.T, notes map[string]string) changeFixture {
 }
 
 func (c changeFixture) search() search.Search {
-	return search.New(c.db.ChunkSearch(), vaultreader.Readers{}, nil, nil, nil, nil)
+	return search.New(c.db.ChunkSearch(), vaultreader.Readers{}, nil, nil, search.SourceStatus{})
 }
 
 func (c changeFixture) create() note.Create {

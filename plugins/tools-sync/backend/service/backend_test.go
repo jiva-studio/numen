@@ -164,7 +164,7 @@ func TestGetStatus_ReportsAnIdentityAndAReachableServer(t *testing.T) {
 	}
 }
 
-func TestGetStatus_WarnsThatThisDeviceHasNoIdentity(t *testing.T) {
+func TestGetStatus_ReturnsNoItemWithoutAnIdentity(t *testing.T) {
 	w := newWorld(t)
 	w.c.Fake.RemoveIdentity()
 	backend := service.NewBackend(w.c.SyncDeps())
@@ -174,8 +174,8 @@ func TestGetStatus_WarnsThatThisDeviceHasNoIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if status.HasIdentity || len(status.Items) != 1 || status.Items[0].Text != "No identity on this device" {
-		t.Errorf("status = %+v, want no identity and the item No identity on this device", status)
+	if status.HasIdentity || len(status.Items) != 0 {
+		t.Errorf("status = %+v, want no identity and no item", status)
 	}
 }
 

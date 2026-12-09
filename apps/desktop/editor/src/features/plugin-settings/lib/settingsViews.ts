@@ -39,6 +39,7 @@ export function getIdentityViews(
       id: view.id,
       component: view.component,
       pluginId: plugin.id,
+      pluginName: plugin.name !== '' ? plugin.name : plugin.id,
     }))
   })
 }

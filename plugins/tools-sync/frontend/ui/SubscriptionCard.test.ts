@@ -350,7 +350,7 @@ describe('SubscriptionCard', () => {
     expect(findChoose(wrapper)).toBeUndefined()
   })
 
-  it('says nothing more than that when the failure of the server has no known cause', async () => {
+  it('says why the subscription could not be read when the read failed for another reason', async () => {
     const client = createClient(() =>
       Promise.reject(new ReportedError('Something went wrong in Numen Sync.')),
     )
@@ -361,8 +361,10 @@ describe('SubscriptionCard', () => {
     })
     await flushPromises()
 
-    expect(wrapper.text()).toContain('The sync server is not available.')
-    expect(wrapper.text()).not.toContain('Something went wrong')
+    expect(wrapper.text()).toContain(
+      'The subscription could not be read: Something went wrong in Numen Sync.',
+    )
+    expect(wrapper.text()).not.toContain('The sync server is not available.')
     expect(wrapper.find('[role="alert"]').exists()).toBe(false)
   })
 
