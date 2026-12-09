@@ -28,12 +28,12 @@ func (v *VaultList) ReadStatusChange(ctx context.Context) (api.StatusChange, err
 // WatchStatus sends what read returns when the stream starts, then each time it changes, reading it every second, and
 // again after 30 s without a change, so a stream whose window closed ends at that send. It ends with the first failed
 // wait, read or send.
-func WatchStatus(ctx context.Context, clock ports.Clock, read func(context.Context) (api.StatusChange, error), send func(api.StatusChange) error) error {
+func WatchStatus(ctx context.Context, clock ports.Clock, read func() (api.StatusChange, error), send func(api.StatusChange) error) error {
 	var last api.StatusChange
 	var sentAt time.Time
 	isSent := false
 	for {
-		change, err := read(ctx)
+		change, err := read()
 		if err != nil {
 			return err
 		}

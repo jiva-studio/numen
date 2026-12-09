@@ -40,7 +40,7 @@ func TestWatchStatus_SendsTheStatusAtTheStartAndOnEachChangeOnly(t *testing.T) {
 	read := 0
 	var sent []api.StatusChange
 
-	err := vaultwire.WatchStatus(t.Context(), clock, func(context.Context) (api.StatusChange, error) {
+	err := vaultwire.WatchStatus(t.Context(), clock, func() (api.StatusChange, error) {
 		read++
 		return answers[read-1], nil
 	}, func(change api.StatusChange) error {
@@ -66,7 +66,7 @@ func TestWatchStatus_SendsTheSameStatusAgainAfterThirtySeconds(t *testing.T) {
 	clock := &steppingClock{now: time.Unix(0, 0), waits: 0, limit: 30}
 	sends := 0
 
-	err := vaultwire.WatchStatus(t.Context(), clock, func(context.Context) (api.StatusChange, error) {
+	err := vaultwire.WatchStatus(t.Context(), clock, func() (api.StatusChange, error) {
 		return reachable(true), nil
 	}, func(api.StatusChange) error {
 		sends++
@@ -81,11 +81,11 @@ func TestWatchStatus_SendsTheSameStatusAgainAfterThirtySeconds(t *testing.T) {
 func TestWatchStatus_EndsWithTheFailedReadOrSend(t *testing.T) {
 	boom := errors.New("boom")
 	clock := &steppingClock{now: time.Unix(0, 0), waits: 0, limit: 10}
-	failRead := func(context.Context) (api.StatusChange, error) { return api.StatusChange{}, boom }
+	failRead := func() (api.StatusChange, error) { return api.StatusChange{}, boom }
 	if err := vaultwire.WatchStatus(t.Context(), clock, failRead, func(api.StatusChange) error { return nil }); !errors.Is(err, boom) {
 		t.Errorf("WatchStatus with a failed read = %v, want boom", err)
 	}
-	okRead := func(context.Context) (api.StatusChange, error) { return reachable(true), nil }
+	okRead := func() (api.StatusChange, error) { return reachable(true), nil }
 	if err := vaultwire.WatchStatus(t.Context(), clock, okRead, func(api.StatusChange) error { return boom }); !errors.Is(err, boom) {
 		t.Errorf("WatchStatus with a failed send = %v, want boom", err)
 	}
