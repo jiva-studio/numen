@@ -178,7 +178,7 @@ func newVideoInput(source *synctest.Source, replaced *int) ports.ConflictInput {
 	}
 }
 
-func TestResolve_KeepsALargeLocalFileInACopyWithoutHoldingItInMemory(t *testing.T) {
+func TestResolve_KeepsALargeLocalFileInACopyInBoundedMemory(t *testing.T) {
 	source := synctest.NewSource(video, videoSize, 1, synctest.GetStart())
 	h := newStreamingHost(source)
 	res := resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: h})
