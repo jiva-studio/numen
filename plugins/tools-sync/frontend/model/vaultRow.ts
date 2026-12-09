@@ -23,6 +23,9 @@ export interface VaultRow {
   readonly progress: number | null
 }
 
+/** Whether the state of the vault could not be read. */
+export const isUnreadable = (vault: Vault): boolean => (vault.problem ?? '') !== ''
+
 const getSyncedLabel = (vault: Vault, now: Date): string => {
   if (vault.lastSyncedAt === '') return ''
   return words.lastSync(formatLastSync(new Date(vault.lastSyncedAt), now))
@@ -83,6 +86,11 @@ export const getRow = (
     facts: getCloudFacts(cloud, vault.remoteId),
     isTransferring: false,
     progress: null,
+  }
+  if (isUnreadable(vault)) {
+    const qualifier = words.stateUnreadable
+    const facts = [vault.problem ?? '']
+    return { ...base, status: words.statusProblem, tone: 'alarm', kind: 'conflict', qualifier, canResolve: false, facts }
   }
   const paused = getPausedQualifier(vault.pausedDeletions)
   if (paused !== '') {
