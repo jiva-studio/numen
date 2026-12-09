@@ -131,7 +131,7 @@ func Check(t *testing.T, workspace load.WorkspacePackages) {
 
 var mutationDirective = regexp.MustCompile(`^//\s*gomutants:disable(-next-line)?(\s+[A-Z_]+(,[A-Z_]+)*)?\s+reason="((?:\\.|[^"\\])*)"`)
 
-var missingTestReasonPattern = regexp.MustCompile(`(?i)\b(no (unit )?tests?|not (yet )?tested|untested|missing (a )?tests?)\b`)
+var missingTestReasonPattern = regexp.MustCompile(`(?i)\b(no\s+(unit\s+)?tests?|not\s+(yet\s+)?tested|untested|missing\s+(a\s+)?tests?)\b`)
 
 func getMutationDirectives(root string) ([]string, error) {
 	var found []string
