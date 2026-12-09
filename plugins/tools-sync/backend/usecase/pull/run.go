@@ -67,7 +67,7 @@ func (r *run) finish(ctx context.Context) error {
 	if err := r.parts.Report.ReportUnsaved(ctx); err != nil {
 		return err
 	}
-	return r.parts.Report.JoinFailures()
+	return r.parts.Report.ReportFailures(ctx)
 }
 
 func (r *run) saveRecords(ctx context.Context) error {
