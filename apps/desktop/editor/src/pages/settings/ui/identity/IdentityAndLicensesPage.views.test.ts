@@ -55,7 +55,12 @@ const openPage = async (options: {
   readonly licenses: readonly LicenseInfo[]
 }) => {
   const installation = createInstallation({
-    getIdentityViews: () => options.views.map((one) => ({ ...one, component: SUBSCRIPTION_CARD })),
+    getIdentityViews: () =>
+      options.views.map((one) => ({
+        ...one,
+        pluginName: one.pluginId,
+        component: SUBSCRIPTION_CARD,
+      })),
     licenses: {
       list: ref([...options.licenses]),
       load: vi.fn(() => Promise.resolve()),
