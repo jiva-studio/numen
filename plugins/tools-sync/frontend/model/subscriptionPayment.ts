@@ -39,16 +39,12 @@ export function useSubscriptionPayment(
   let attempt = 0
   let polls = 0
 
-  const isPaid = (): boolean => account.phase.value === 'active'
-
-  function reportProblem(failure: unknown): void {
-    problem.value = formatErrorMessage(failure)
-  }
-
   const poller = createPoller({
     timer: options.timer ?? GLOBAL_TIMER,
     delayMs: () => Math.min(pollEveryMs * 2 ** polls, MAX_POLL_EVERY_MS),
-    onFail: reportProblem,
+    onFail: (failure) => {
+      problem.value = formatErrorMessage(failure)
+    },
     limit: {
       afterMs: pollLimitMs,
       onReached: () => {
@@ -67,7 +63,7 @@ export function useSubscriptionPayment(
     polls += 1
     await readIfReachable()
     if (!waiting.value) return
-    if (isPaid()) {
+    if (account.phase.value === 'active') {
       endPaymentPoll()
       return
     }
