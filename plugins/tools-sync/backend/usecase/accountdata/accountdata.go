@@ -122,6 +122,13 @@ func (u *FinishCloudDeletion) Execute(ctx context.Context) error {
 	return u.deps.finish(ctx, public)
 }
 
+// refusalError is the answer of the server to the deletion itself: only it says that the account was not deleted.
+type refusalError struct{ err error }
+
+func (r refusalError) Error() string { return r.err.Error() }
+
+func (r refusalError) Unwrap() error { return r.err }
+
 func isUnanswered(err error) bool {
 	return errors.Is(err, session.ErrUnreachable) || errors.Is(err, context.DeadlineExceeded)
 }
@@ -134,7 +141,8 @@ func (d Deps) mark(ctx context.Context, account string) error {
 }
 
 func (d Deps) unmarkRefused(ctx context.Context, account string, err error) error {
-	if d.Marks == nil || isUnanswered(err) || errors.Is(err, context.Canceled) {
+	var refused refusalError
+	if d.Marks == nil || !errors.As(err, &refused) || isUnanswered(err) || errors.Is(err, context.Canceled) || errors.Is(err, session.ErrRateLimited) {
 		return nil
 	}
 	return d.Marks.ClearDeletion(ctx, account)
@@ -149,7 +157,10 @@ func (d Deps) deleteOnServer(ctx context.Context, public session.Identity) error
 	if err != nil {
 		return err
 	}
-	return d.Account.DeleteAccount(ctx, challenge.ID, signature)
+	if err := d.Account.DeleteAccount(ctx, challenge.ID, signature); err != nil {
+		return refusalError{err: err}
+	}
+	return nil
 }
 
 func (d Deps) askAgain(ctx context.Context, public session.Identity) error {
