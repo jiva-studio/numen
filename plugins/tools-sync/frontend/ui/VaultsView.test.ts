@@ -75,7 +75,7 @@ describe('VaultsView', () => {
     vi.useFakeTimers()
     try {
       const { wrapper, client } = await render({ hasIdentity: false })
-      expect(wrapper.text()).toContain('No identity on this device')
+      expect(wrapper.text()).toBe('')
       client.getStatus.mockResolvedValue({
         hasIdentity: true,
         isSyncChosen: true,
@@ -86,7 +86,7 @@ describe('VaultsView', () => {
       await vi.advanceTimersByTimeAsync(15_000)
       await flushPromises()
 
-      expect(wrapper.text()).not.toContain('No identity on this device')
+      expect(wrapper.text()).toContain('Synced vaults')
       wrapper.unmount()
       const calls = client.getStatus.mock.calls.length
       await vi.advanceTimersByTimeAsync(60_000)

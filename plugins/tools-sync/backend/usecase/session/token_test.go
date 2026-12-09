@@ -19,7 +19,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/session/signin"
 )
 
-func newTokenKeep(t *testing.T, hasIdentity bool) (*signin.SignIn, *synctest.Server, *healthtest.Host) {
+func newTokenKeep(t *testing.T, hasIdentity bool) (*signin.SignIn, *synctest.Server, *manualClock) {
 	t.Helper()
 	clock := newManualClock(synctest.GetNow())
 	server := synctest.NewServer(t, synctest.NewClock(synctest.GetNow()))
@@ -54,7 +54,7 @@ func newTokenKeep(t *testing.T, hasIdentity bool) (*signin.SignIn, *synctest.Ser
 			t.Errorf("Keep ended with %v, want the error of its context", err)
 		}
 	})
-	return signIn, server, healthHost
+	return signIn, server, clock
 }
 
 func TestKeep_GetsTheTokenOfTheSessionItOpened(t *testing.T) {
@@ -68,16 +68,9 @@ func TestKeep_GetsTheTokenOfTheSessionItOpened(t *testing.T) {
 }
 
 func TestKeep_GetsNoTokenBeforeItSignedIn(t *testing.T) {
-	signIn, server, healthHost := newTokenKeep(t, false)
+	signIn, server, clock := newTokenKeep(t, false)
 
-	eventually(t, "the warning of a missing identity", func() bool {
-		for _, item := range healthHost.List() {
-			if item.Key == "no-identity" {
-				return true
-			}
-		}
-		return false
-	})
+	clock.awaitWait(t)
 
 	if got := signIn.GetToken(); got != "" {
 		t.Errorf("GetToken = %q, want none without an identity", got)

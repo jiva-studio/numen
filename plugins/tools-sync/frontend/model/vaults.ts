@@ -1,7 +1,6 @@
 import { computed, ref, shallowRef, type Ref } from 'vue'
 import type { RemoteVault, Vault, VaultsClient } from '../api/vaults'
 import { vaultsClient } from '../api/wire'
-import { WORDS as words } from '../words'
 import { getErrorMessage, isServerAway } from './serverFailure'
 import { createPoller, GLOBAL_TIMER, type Timer } from './polling'
 import { createVaultConnection } from './vaultConnection'
@@ -59,7 +58,6 @@ export function useVaults(options: UseVaultsOptions) {
     () => hasIdentity.value && isReachable.value && cloudVaults.value.length > 0,
   )
   const skeletonRows = computed(() => knownRowCount.value)
-  const warning = computed(() => (hasIdentity.value ? '' : words.noIdentity))
 
   async function read(): Promise<void> {
     const state = await client.getStatus()
@@ -105,7 +103,7 @@ export function useVaults(options: UseVaultsOptions) {
       status,
       error,
       isReachable,
-      warning,
+      hasIdentity,
       rows,
       skeletonRows,
       freeVaults,

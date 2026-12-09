@@ -1,10 +1,11 @@
 <script setup lang="ts">
 /**
  * The card "Synced vaults" of the plugin's settings: the vaults of this device that sync, each with a calm
- * status in words. It only reads: a vault gets in the list from the file tree.
+ * status in words. It only reads: a vault gets in the list from the file tree. A device with no identity does not use
+ * Numen Sync, so the card is not drawn there.
  */
 import { computed, onMounted, onUnmounted, ref, type Ref } from 'vue'
-import { Cloud, TriangleAlert, UserRound } from '@lucide/vue'
+import { Cloud, TriangleAlert } from '@lucide/vue'
 import { Button, EmptyBlock, getCurrentDate, IslandCard, type MenuItem } from '@numen/ui'
 import type { VaultsClient } from '../api/vaults'
 import { getErrorMessage } from '../model/serverFailure'
@@ -25,7 +26,6 @@ const props = defineProps<{
   now?: () => Date
   getVault?: (remoteId: string) => void
   knownRowCount?: Ref<number>
-  openIdentity?: (() => void) | undefined
 }>()
 
 /* --------------------------------- State ---------------------------------- */
@@ -34,7 +34,7 @@ const model = useVaults({
   now: props.now ?? getCurrentDate,
   knownRowCount: props.knownRowCount,
 })
-const { status, error, warning, rows, skeletonRows, pendingStop, pendingDelete } = model.state
+const { status, error, hasIdentity, rows, skeletonRows, pendingStop, pendingDelete } = model.state
 const {
   load,
   watch,
@@ -101,10 +101,6 @@ function onRetry(): void {
   load().catch(report)
 }
 
-function onOpenIdentity(): void {
-  props.openIdentity?.()
-}
-
 /* --------------------------------- Helpers -------------------------------- */
 function report(failure: unknown): void {
   error.value = getErrorMessage(failure)
@@ -112,7 +108,12 @@ function report(failure: unknown): void {
 </script>
 
 <template>
-  <IslandCard class="sync-card" :title="words.vaultsTitle" :aria-label="words.vaultsTitle">
+  <IslandCard
+    v-if="hasIdentity"
+    class="sync-card"
+    :title="words.vaultsTitle"
+    :aria-label="words.vaultsTitle"
+  >
     <ul v-if="status === 'loading'" class="sync-card__list" aria-busy="true">
       <VaultRowSkeleton v-for="index in skeletonRows" :key="index" />
     </ul>
@@ -129,13 +130,8 @@ function report(failure: unknown): void {
       <p v-if="hasProblem" class="sync-card__note sync-card__note--alarm" role="alert">
         {{ error }}
       </p>
-      <EmptyBlock v-if="warning !== ''" :icon="UserRound" :title="warning">
-        <Button v-if="props.openIdentity !== undefined" @click="onOpenIdentity">
-          {{ words.createIdentity }}
-        </Button>
-      </EmptyBlock>
       <EmptyBlock
-        v-else-if="rows.length === 0"
+        v-if="rows.length === 0"
         :icon="Cloud"
         :title="words.noVaultsTitle"
         :text="words.noVaultsText"

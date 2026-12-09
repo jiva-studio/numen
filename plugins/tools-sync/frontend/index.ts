@@ -211,7 +211,7 @@ export const activate = (plugin: PluginContext, host: HostServices): void => {
   const openIdentity = createSettingsOpener(host, { page: SETTINGS_IDENTITY_PAGE })
   plugin.register.addSettingsView({
     id: VAULTS_VIEW,
-    component: createVaultsView(host, openIdentity),
+    component: createVaultsView(host),
   })
   const sharing = __NUMEN_SHARING__ ? registerSharing(plugin, host, openIdentity) : undefined
   plugin.register.addSettingsView({

@@ -13,7 +13,7 @@ Synchronizes your vaults across devices when you have a subscription. The plugin
 
 - **Buy a subscription**: The page **Identity and licenses** has the card **Numen Sync**. A click on a plan row opens the payment page in your browser, and the card shows the subscription once you pay. While it waits, the card keeps its rows under a layer with **Cancel**, which stops waiting. Purchases in the desktop app activate automatically. Purchases on the website use a license key.
 - **See the state of your vault**: The status shows whether the vault is still synchronizing or already synchronized.
-- **Sign in with your identity**: Numen Sync signs in to the sync server with the identity of this device. There is no name to type and no password. With no identity on this device it warns **No identity on this device**, and it signs in once the identity is created.
+- **Sign in with your identity**: Numen Sync signs in to the sync server with the identity of this device. There is no name to type and no password. A device with no identity does not use Numen Sync: the plugin shows no warning and no card **Synced vaults**, and it signs in once the identity is created.
 
 ## The subscription
 
@@ -39,7 +39,7 @@ Numen Sync renders its status in the `titleBar.status` slot at the top-right of 
 
 ## How It Works
 
-The plugin stays running while it is enabled and this device has an identity, or is restoring or joining one: the core starts it with the application and starts it again when its process ends (`backend.lifecycle` is `persistent`), and starts and stops it as the identity appears and goes (`backend.requires` is `["identity"]`). Without an identity a call from the window fails with the code `requirement_unmet`, which the cards read as no identity. It asks the core to sign a challenge of the server with the key of this device (permission `identity`), so the key never reaches the plugin. The server opens a session for the device; the plugin uses the expiry it returns to schedule the next sign-in 60 seconds before it ends and keeps no session token, so it has none to give to authenticated sync requests. When the server cannot be reached or refuses the sign-in, the plugin warns about it on its page and tries again every 30 seconds. When the server needs another protocol version it warns **Update Numen**. The protocol is `libs/shared/syncprotocol`.
+The plugin stays running while it is enabled and this device has an identity, or is restoring or joining one: the core starts it with the application and starts it again when its process ends (`backend.lifecycle` is `persistent`), and starts and stops it as the identity appears and goes (`backend.requires` is `["identity"]`). Without an identity a call from the window fails with the code `requirement_unmet`, which the cards read as no identity: the card **Synced vaults** is not drawn. It asks the core to sign a challenge of the server with the key of this device (permission `identity`), so the key never reaches the plugin. The server opens a session for the device; the plugin uses the expiry it returns to schedule the next sign-in 60 seconds before it ends and keeps no session token, so it has none to give to authenticated sync requests. When the server cannot be reached or refuses the sign-in, the plugin warns about it on its page and tries again every 30 seconds. When the server needs another protocol version it warns **Update Numen**. The protocol is `libs/shared/syncprotocol`.
 
 ## Notes sync
 
