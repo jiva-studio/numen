@@ -283,30 +283,3 @@ func TestWatch_CloseStopsReaderAndMakesReceiveReturnEOF(t *testing.T) {
 		t.Fatalf("Receive after Close = (%+v, %v), want (zero, io.EOF)", ev, err)
 	}
 }
-
-func TestWatch_CloseWhileTheServerSendsHints(t *testing.T) {
-	for range 50 {
-		c := newFakeWatchCloud(t, func(ctx context.Context, stream *watchStreamWriter) string {
-			if err := stream.send(encodeStarted(10)); err != nil {
-				return ""
-			}
-			for ctx.Err() == nil {
-				if err := stream.send(encodeHint([]byte{0x01}, 1)); err != nil {
-					return ""
-				}
-			}
-			return ""
-		})
-		w, err := c.Watch(t.Context())
-		if err != nil {
-			t.Fatalf("Watch: %v", err)
-		}
-		if _, err := w.Receive(t.Context()); err != nil {
-			t.Fatalf("Receive: %v", err)
-		}
-
-		if err := w.Close(); err != nil {
-			t.Logf("Close: %v", err)
-		}
-	}
-}

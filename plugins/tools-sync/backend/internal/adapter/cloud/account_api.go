@@ -6,15 +6,20 @@ import (
 	syncclient "github.com/jiva-studio/numen/libs/shared/syncprotocol/client"
 )
 
-// AccountAPI is the chain and the data of the account on the sync server.
+// AccountAPI is the chain and the data of the account on the sync server. The export is a stream, read over the client of
+// long responses.
 type AccountAPI struct {
 	session credentials
 	account *syncclient.AccountClient
+	export  *syncclient.AccountClient
 }
 
 // NewAccountAPI returns the account of the server of the config.
 func NewAccountAPI(cfg Config) *AccountAPI {
-	return &AccountAPI{session: newCredentials(cfg), account: syncclient.NewAccountClient(cfg.Address, cfg.HTTP, cfg.Token)}
+	return &AccountAPI{
+		session: newCredentials(cfg), account: syncclient.NewAccountClient(cfg.Address, cfg.HTTP, cfg.Token),
+		export: syncclient.NewAccountClient(cfg.Address, cfg.Stream, cfg.Token),
+	}
 }
 
 // GetAccountChain returns the chain of the account the server stores.
@@ -41,5 +46,5 @@ func (c *AccountAPI) DeleteAccount(ctx context.Context, challengeID, signature [
 
 // ExportAccount returns the JSON document of what the server holds of the account.
 func (c *AccountAPI) ExportAccount(ctx context.Context) ([]byte, error) {
-	return call(ctx, c.session, func() ([]byte, error) { return c.account.ExportAccount(ctx) })
+	return call(ctx, c.session, func() ([]byte, error) { return c.export.ExportAccount(ctx) })
 }
