@@ -234,3 +234,71 @@ describe('SubscriptionCard while Choose a plan is open', () => {
     expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('plan-10')
   })
 })
+
+describe('SubscriptionCard when Choose a plan reveals an ended subscription', () => {
+  const ENDED: SubscriptionResponse = {
+    ...CHOSEN_WITHOUT_SUBSCRIPTION,
+    phase: 'readOnly',
+    plan: 'plan-100',
+    quotaBytes: 100 * GIB,
+    periodEndAt: '2026-11-20T12:00:00Z',
+    writesEndAt: '2026-11-27T12:00:00Z',
+    deleteAt: '2027-01-26T12:00:00Z',
+    actions: ['openBillingPortal'],
+  }
+
+  it('keeps the dialog open through the choice and a second load of the plans, and buys the plan picked', async () => {
+    const reads: ((answer: SubscriptionResponse) => void)[] = []
+    const client = createClient([])
+    client.getSubscription.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          reads.push(resolve)
+        }),
+    )
+    const wrapper = mount(SubscriptionCard, {
+      props: {
+        client,
+        openExternal: vi.fn<PluginContext['identity']['openExternal']>(() =>
+          Promise.resolve(asValue(null)),
+        ),
+        refreshMs: { noIdentity: 10, ready: 10, unreachable: 10 },
+      },
+      attachTo: document.body,
+    })
+    mounted.push(wrapper)
+    const answerRead = async (index: number, answer: SubscriptionResponse) => {
+      await vi.waitFor(() => {
+        expect(reads.length).toBeGreaterThan(index)
+      })
+      reads[index]?.(answer)
+      await flushPromises()
+    }
+    const expectDialogOpen = () => {
+      expect(findDialog('Choose a plan')).toBeDefined()
+      expect(wrapper.find('.subscription__offer').exists()).toBe(false)
+    }
+
+    await answerRead(0, NOT_CHOSEN)
+    await vi.waitFor(() => {
+      expect(reads).toHaveLength(2)
+    })
+    await openPlans(wrapper)
+    await answerRead(2, ENDED)
+    expectDialogOpen()
+    await answerRead(1, NOT_CHOSEN)
+    expectDialogOpen()
+    await answerRead(3, ENDED)
+    await vi.waitFor(() => {
+      expect(client.listPlans).toHaveBeenCalledTimes(2)
+      expect(findTile('10 GB')).not.toBeNull()
+    })
+    expectDialogOpen()
+    findTile('10 GB')?.click()
+    await flushPromises()
+    findButton('Subscribe')?.click()
+    await flushPromises()
+
+    expect(client.createCheckout).toHaveBeenCalledExactlyOnceWith('plan-10')
+  })
+})

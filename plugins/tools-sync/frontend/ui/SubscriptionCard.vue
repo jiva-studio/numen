@@ -53,21 +53,23 @@ const canChangeAccount = computed(
 )
 
 /**
- * No subscription yet, or Numen Sync not chosen on this device: the card shows what Numen Sync does and the two links in
- * place of the plans and the key field.
- */
-const isStart = computed(
-  () =>
-    status.value === 'ready' &&
-    (session.account.phase.value === 'none' || !isSyncChosen.value) &&
-    (canChoosePlan.value || canLinkKey.value),
-)
-
-/**
  * The dialog of the plans stays open when the server turns out to be away while it loads, so it says why it has no plans.
  * A subscription that starts closes it.
  */
 const isChoosingPlan = ref(false)
+
+/**
+ * No subscription yet, or Numen Sync not chosen on this device: the card shows what Numen Sync does and the two links in
+ * place of the plans and the key field. It stays while the dialog of the plans is open, so the choice of Numen Sync it
+ * records, an ended subscription it reveals or plans that load again do not swap the dialog for the plan rows.
+ */
+const isStart = computed(
+  () =>
+    status.value === 'ready' &&
+    ((isChoosingPlan.value && session.account.phase.value !== 'active') ||
+      ((session.account.phase.value === 'none' || !isSyncChosen.value) &&
+        (canChoosePlan.value || canLinkKey.value))),
+)
 
 /** The plan picked in the dialog of the plans, kept here so it outlives the dialog drawn again while it is open. */
 const planPick = ref<PlanPick>(RECOMMENDED_PICK)

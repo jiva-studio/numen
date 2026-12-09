@@ -54,7 +54,7 @@ function onBuy(offer: PlanOffer): void {
       </button>
     </div>
     <BuyPlanDialog
-      v-if="isChoosingPlan && canChoosePlan"
+      v-if="isChoosingPlan"
       v-model:pick="pick"
       :offers="offers"
       :saving="saving"
