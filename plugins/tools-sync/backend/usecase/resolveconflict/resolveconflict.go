@@ -66,13 +66,12 @@ func (r *ResolveConflict) copyFile(ctx context.Context, in ports.ConflictInput, 
 	return nil
 }
 
-// stageFile appends the local file to the staged file range by range. It reads once even an empty file, so a file
-// that is gone or listed without its content fails as it would when read whole.
 func stageFile(ctx context.Context, store ports.Store, transfers ports.Transfers, in ports.ConflictInput, name string) error {
 	if err := store.Write(ctx, name, nil); err != nil {
 		return err
 	}
 	size := in.Local.Stat.Size
+	// An empty file is still read once, so a file that is gone or listed without its content fails as a whole read would.
 	for start := int64(0); start == 0 || start < size; {
 		got, err := transfers.ReadBytes(ctx, in.Path, start, max(1, min(host.MaxReadBytes, size-start)))
 		if err != nil {
