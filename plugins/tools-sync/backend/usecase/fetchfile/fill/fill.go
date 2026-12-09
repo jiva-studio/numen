@@ -133,6 +133,9 @@ func (u *Fill) runLarge(ctx context.Context, t target, rev *note.Revision, meta 
 		return err
 	}
 	fillErr := u.deps.Host.GetAbsent(t.id).FillFile(ctx, t.path, name)
+	if fillErr != nil && !errors.Is(fillErr, host.ErrHashMismatch) {
+		return fillErr
+	}
 	return errors.Join(fillErr, u.deps.Host.Store(t.id).Delete(ctx, name), u.deps.Stage.Forget(ctx, t.id, t.record.FileID))
 }
 

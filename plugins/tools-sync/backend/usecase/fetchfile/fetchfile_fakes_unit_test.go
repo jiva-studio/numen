@@ -36,7 +36,6 @@ var (
 	errFakeClose     = errors.New("fake close failure")
 	errFakeRead      = errors.New("fake read failure")
 	errFakeDelete    = errors.New("fake delete failure")
-	errFakeForget    = errors.New("fake forget failure")
 )
 
 type fakeFetchAccount struct {
@@ -480,7 +479,6 @@ type fakeStager struct {
 	mu          sync.Mutex
 	stagedName  string
 	execErr     error
-	forgetErr   error
 	lastInput   transfer.DownloadInput
 	execCalls   int
 	forgetCalls int
@@ -507,7 +505,7 @@ func (f *fakeStager) Forget(ctx context.Context, _ domain.VaultID, _ []byte) err
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.forgetCalls++
-	return f.forgetErr
+	return nil
 }
 
 func (f *fakeStager) Hold(_ domain.VaultID, name string) func() {
