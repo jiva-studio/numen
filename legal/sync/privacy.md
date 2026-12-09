@@ -1,6 +1,6 @@
 ---
 title: Numen Sync Privacy Policy
-updated: 7 December 2026
+updated: 8 December 2026
 ---
 
 Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
@@ -51,9 +51,9 @@ Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
 
 ## 6. Recipients and transfers
 
-**6.1** Amazon Web Services provides hosting and the database. Backblaze stores the encrypted files and the daily backups of the database. Both act as processors on our behalf. Creem processes payments as an independent controller.
+**6.1** Amazon Web Services provides hosting and the database. Backblaze stores the encrypted files and the daily backups of the database. GitHub (GitHub, Inc.) tests recovery: once a month the encrypted backup of the database is decrypted and restored on a GitHub-hosted machine to check that it can be restored, and is then discarded. All three act as processors on our behalf. Creem processes payments as an independent controller.
 
-**6.2** The database and the logs are hosted in the United States (Ohio) and the encrypted files and the daily database backups are stored in the United States. The [AWS Data Processing Addendum](https://docs.aws.amazon.com/whitepapers/latest/navigating-gdpr-compliance/aws-data-processing-addendum-dpa.html) and the [Backblaze controller-to-processor addendum](https://www.backblaze.com/company/policy/dpa-module-2) describe the safeguards for transfers, including the European Commission’s Standard Contractual Clauses where applicable. To request a copy of the safeguards applicable to your data, write to [{{seller.email}}](mailto:{{seller.email}}). The providers cannot read the content of the encrypted files.
+**6.2** The database and the logs are hosted in the United States (Ohio) and the encrypted files and the daily database backups are stored in the United States. The monthly recovery test runs on GitHub-hosted machines in the United States. The [AWS Data Processing Addendum](https://docs.aws.amazon.com/whitepapers/latest/navigating-gdpr-compliance/aws-data-processing-addendum-dpa.html), the [Backblaze controller-to-processor addendum](https://www.backblaze.com/company/policy/dpa-module-2) and the GitHub Data Protection Agreement describe the safeguards for transfers, including the European Commission’s Standard Contractual Clauses where applicable. To request a copy of the safeguards applicable to your data, write to [{{seller.email}}](mailto:{{seller.email}}). The providers cannot read the content of the encrypted files.
 
 ## 7. Retention
 
@@ -79,4 +79,4 @@ Capitalised terms have the meaning given in the [Terms of Service](/sync/terms).
 
 ## 9. Changes
 
-**9.1** The date at the top of this page shows when it was last changed. We will notify you in the Numen application of a change that matters.
+**9.1** The date at the top of this page shows when it was last changed. We publish changes to this Policy on numen.md.

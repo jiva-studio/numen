@@ -1,6 +1,6 @@
 ---
 title: Numen Sync Terms of Service
-updated: 7 December 2026
+updated: 8 December 2026
 ---
 
 ## 1. Parties and definitions
@@ -16,16 +16,17 @@ updated: 7 December 2026
 - “Cloud Data” means the data that you choose to synchronise, as stored by the Service in encrypted form;
 - “Plan” means a package of storage and price described in clause 3;
 - “Subscription” means your paid subscription to a Plan;
+- “Buyer” means the person who paid for a Subscription through Creem. The Buyer chooses the Identity that receives the Subscription: the Buyer’s own Identity, or another person’s Identity by giving that person the license key. The Buyer makes the payment and any request to cancel or refund the Subscription;
 - “Paid Period” means the period for which a payment has been made;
 - “Creem” means Creem, the merchant of record that sells Subscriptions and processes payments.
 
 **1.4** The Service is an optional paid addition to the Numen application. The Numen application is free software licensed under the AGPL-3.0 and is not governed by these Terms.
 
-**1.5** By creating an Identity you agree to these Terms. By purchasing a Subscription you also agree to the [buyer terms of Creem](https://www.creem.io/buyer-terms).
+**1.5** You agree to these Terms when you buy a Subscription, enter a license key in the Numen application, or turn on Numen Sync. By purchasing a Subscription you also agree to the [buyer terms of Creem](https://www.creem.io/buyer-terms).
 
 ## 2. Identity and Recovery Words
 
-**2.1** Access to an Identity is controlled by a cryptographic key derived from the Recovery Words.
+**2.1** Access to an Identity is controlled by a cryptographic key derived from the Recovery Words. The Identity can be restored on a device with the Recovery Words, with the two sheets of the Recovery Kit that the Numen application creates, or from another device linked to the Identity.
 
 **2.2** The Service is designed so that Cloud Data is encrypted on your device before it is uploaded. We do not hold the Recovery Words or any key that decrypts Cloud Data, and we cannot decrypt or recover it. We can see technical information such as the number, size and times of change of the stored items.
 
@@ -49,9 +50,9 @@ updated: 7 December 2026
 
 **3.3.2** The first Identity that enters a key receives the Subscription. A key is a bearer secret: keep it private. We can release a key on proof of purchase, which is the Creem order number or the email address used at checkout.
 
-**3.3.3** A key does not recover Cloud Data or an Identity. Only the Recovery Words do, and we do not hold them.
+**3.3.3** A key does not recover Cloud Data or an Identity. Only the Recovery Words, the two sheets of the Recovery Kit or another device linked to the Identity do, and we do not hold them.
 
-**3.3.4** An Identity that holds a key keeps it: another Identity that enters the key is refused until the holder releases it, by unlinking the key or by deleting the Identity. Linking a key to an Identity other than the one that linked it last is a move. A move includes a return to an Identity that held the key before. A key may be moved at most once in 30 days and at most three times in 12 months, whichever Identities are involved. The first link of a key and entering the key again in the Identity that holds it are not moves and do not count.
+**3.3.4** An Identity that holds a key keeps it: another Identity that enters the key is refused until the holder releases it with Unlink key or Delete cloud data in the Numen application. Linking a key to an Identity other than the one that linked it last is a move. A move includes a return to an Identity that held the key before. A key may be moved at most once in 30 days and at most three times in 12 months, whichever Identities are involved. The first link of a key and entering the key again in the Identity that holds it are not moves and do not count.
 
 **3.3.5** When an Identity releases a key, it loses the Subscription at once and is read-only from the day of the release, as clause 5.1 states. Clause 5.1.1 does not apply to a release: there is no period of write access after it.
 
@@ -61,9 +62,9 @@ updated: 7 December 2026
 
 **3.5** Subscriptions are sold by Creem as merchant of record and reseller. We provide the Service. Creem collects the payment, remits the applicable taxes and issues the receipt. The buyer terms of Creem apply to the purchase.
 
-**3.6** A Subscription renews every month, or every year if you chose yearly billing, on the day of the first purchase, at the price then in force, and is charged to the payment method you provided, until you cancel it.
+**3.6** A Subscription renews every month, or every year if you chose yearly billing, on the day of the first purchase, at the price of the Subscription, and is charged to the payment method you provided, until you cancel it.
 
-**3.7** We may change the prices and the Plans on at least 30 days’ notice given in the Numen application. A change applies to the first renewal after the notice period. You may cancel before it applies. If you do not, you accept the change.
+**3.7** We may change the prices and the Plans. A change applies only to Subscriptions purchased after it. An existing Subscription keeps its Plan and its price.
 
 ## 4. Cancellation
 
@@ -75,7 +76,7 @@ updated: 7 December 2026
 
 ## 5. End of the Subscription
 
-**5.1** For cancellation or failed payment, count the days below from the end of the Paid Period. For a refund, count them from the date of the refund. When an Identity releases a key under clause 3.3.5, count them from the date of the release. The Identity is read-only until the Cloud Data is deleted, subject to clause 5.1.1:
+**5.1** For cancellation or failed payment, count the days below from the end of the Paid Period. For a refund, count them from the date of the refund. A payment dispute (chargeback) ends the Subscription as a refund does: count the days from the date of the dispute. When an Identity releases a key under clause 3.3.5, count them from the date of the release. The Identity is read-only until the Cloud Data is deleted, subject to clause 5.1.1:
 
 - on days 1 to 59, you can read and export the Cloud Data, and cannot write to it;
 - on day 60, we delete the Cloud Data.
@@ -86,11 +87,11 @@ updated: 7 December 2026
 
 **5.3** A new Subscription purchased before day 60 restores read and write access to the Cloud Data.
 
-## 6. Deleting the Identity
+## 6. Deleting Cloud Data
 
-**6.1** You may delete the Identity and its Cloud Data at any time in the Numen application with Delete cloud data. The Cloud Data is then deleted without delay and cannot be restored, and any backup copies are deleted within 16 days. We cancel Subscriptions purchased in the application by that Identity. Deleting an Identity that uses a website license key releases its access. The buyer can cancel the website Subscription as described in clause 4.1. Deleting the Identity does not entitle you to a refund of the Paid Period, except as provided in the Refund Policy.
+**6.1** You may delete the Cloud Data of your Identity at any time in the Numen application with Delete cloud data. The Cloud Data is then deleted without delay and cannot be restored, and any backup copies are deleted within 16 days. We cancel Subscriptions purchased in the application by that Identity. Delete cloud data also releases a website license key that the Identity holds. The Buyer can cancel the website Subscription as described in clause 4.1. Deleting Cloud Data does not entitle you to a refund of the Paid Period, except as provided in the Refund Policy.
 
-**6.2** After the Identity is deleted, the buyer may link an active website Subscription to another Identity using the same license key, subject to clause 3.3.4.
+**6.2** After a key is released with Unlink key or Delete cloud data, the Buyer may link an active website Subscription to another Identity using the same license key, subject to clause 3.3.4.
 
 ## 7. Personal data
 
@@ -98,7 +99,7 @@ updated: 7 December 2026
 
 ## 8. Notices
 
-**8.1** We give notices to you in the Numen application and, where you have written to us, to the email address you wrote from. You may write to us at [{{seller.email}}](mailto:{{seller.email}}).
+**8.1** We give notices by publishing them on numen.md with their date. You may write to us at [{{seller.email}}](mailto:{{seller.email}}).
 
 ## 9. Use of the Service
 
@@ -106,17 +107,17 @@ updated: 7 December 2026
 
 **9.2** We may suspend or terminate access to an Identity that materially or repeatedly breaches clause 9.1, or where a court or the law requires it. We give notice where this is practicable.
 
-**9.3** Fair use. Use of storage, transfer or requests far above the normal use of a personal sync service breaches clause 9.1, and so does use meant to avoid quotas. Examples are uploading and deleting vaults in a loop, sharing one key or Subscription among several people, and creating Identities to multiply a quota.
+**9.3** Fair use. Use of storage, transfer or requests far above the normal use of a personal sync service breaches clause 9.1, and so does use meant to avoid quotas. Examples are uploading and deleting vaults in a loop, use of one Subscription by several people at the same time, and creating Identities to multiply a quota. Giving a license key to one other person is allowed.
 
 **9.4** We watch the volume of storage, transfer and requests of each Identity. We judge by amounts and patterns of use. We cannot read Cloud Data and do not judge by its content.
 
 **9.5** If use breaches clause 9.3, we may slow down the Identity or make it read-only for a time.
 
-**9.6** During a restriction under clause 9.5 you can still read, export and delete your own Cloud Data and delete the Identity.
+**9.6** During a restriction under clause 9.5 you can still read, export and delete your own Cloud Data.
 
 **9.7** A restriction ends at the time we state when we set it, or when we lift it.
 
-**9.8** For a read-only restriction, the Numen application shows the reason and how to contact us, as clause 8.1 provides, and we tell you by email where you have written to us. A slowdown shows in the application as a request limit: it asks you to try again later. We give the reason for a slowdown on request at [{{seller.email}}](mailto:{{seller.email}}). We hold no email address of an Identity, so we cannot write to you first.
+**9.8** For a read-only restriction, the Numen application shows the reason and how to contact us, and we tell you by email where you have written to us. A slowdown shows in the application as a request limit: it asks you to try again later. We give the reason for a slowdown on request at [{{seller.email}}](mailto:{{seller.email}}). We hold no email address of an Identity, so we cannot write to you first.
 
 **9.9** A restriction under clause 9.5 does not replace clause 9.2. We may suspend or terminate access to an Identity for a repeated or serious breach as clause 9.2 states, with or without an earlier restriction.
 
@@ -134,11 +135,11 @@ updated: 7 December 2026
 
 ## 11. Changes to the Terms
 
-**11.1** We may change these Terms on at least 30 days’ notice given in the Numen application. If you continue to use the Service after the change applies, you accept it. If you do not agree, you may cancel before it applies.
+**11.1** We may change these Terms. We publish the changed Terms on numen.md, with the date of the change, at least 30 days before the change applies. If you continue to use the Service after the change applies, you accept it. If you do not agree, you may cancel before it applies.
 
 ## 12. General
 
-**12.1** These Terms, the Refund Policy and the Privacy Policy are the whole agreement between you and us about the Service.
+**12.1** These Terms, the Refund Policy and the Privacy Policy are the whole agreement between you and us about the Service. The purchase of a Subscription is also governed by the [Creem Buyer Terms](https://www.creem.io/buyer-terms), which prevail on purchase, payment, taxes, refunds and withdrawal.
 
 **12.2** If a provision of these Terms is invalid, the other provisions remain in force.
 
