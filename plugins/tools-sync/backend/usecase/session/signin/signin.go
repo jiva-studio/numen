@@ -55,9 +55,10 @@ type Deps struct {
 	Choice   Choice
 }
 
-// SignIn signs in and keeps the token of the session. Callers of the same moment share one sign-in, which a caller that
-// ends does not end. It counts the lifetime of a session on the clock of the server, from the latest moment the server
-// could have issued the challenge: the server gives a challenge 60 seconds and writes its expiry rounded down to the second.
+// SignIn signs in and keeps the token of the session. Callers of the same moment share one sign-in, which goes on while
+// one of them waits and stops when the last one leaves. It counts the lifetime of a session on the clock of the server,
+// from the latest moment the server could have issued the challenge: the server gives a challenge 60 seconds and writes
+// its expiry rounded down to the second.
 // It counts the deletions of the cloud data since the last sign-in that succeeded.
 type SignIn struct {
 	deps Deps
@@ -69,11 +70,14 @@ type SignIn struct {
 	running   *sharedSignIn
 }
 
-// sharedSignIn is a sign-in that the callers of the same moment share. done closes when session and err are set.
+// sharedSignIn is a sign-in that the callers of the same moment share. done closes when session and err are set; cancel
+// stops it once callers, the callers that wait for it, falls to none.
 type sharedSignIn struct {
 	done    chan struct{}
 	session domain.Session
 	err     error
+	callers int
+	cancel  context.CancelFunc
 }
 
 // NewSignIn returns the sign-in over the dependencies.
@@ -96,7 +100,7 @@ func (s *SignIn) join(ctx context.Context) (domain.Session, error) {
 	s.mu.Lock()
 	current := s.getSignIn(ctx)
 	s.mu.Unlock()
-	return waitSignIn(ctx, current)
+	return s.waitSignIn(ctx, current)
 }
 
 func isChosenSince(ctx context.Context, s *SignIn, err error) bool {
@@ -113,7 +117,7 @@ func (s *SignIn) Refresh(ctx context.Context, failed string) error {
 	}
 	current := s.getSignIn(ctx)
 	s.mu.Unlock()
-	_, err := waitSignIn(ctx, current)
+	_, err := s.waitSignIn(ctx, current)
 	if isChosenSince(ctx, s, err) {
 		_, err = s.join(ctx)
 	}
@@ -122,18 +126,37 @@ func (s *SignIn) Refresh(ctx context.Context, failed string) error {
 
 func (s *SignIn) getSignIn(ctx context.Context) *sharedSignIn {
 	if s.running == nil {
-		s.running = &sharedSignIn{done: make(chan struct{}), session: domain.Session{Token: "", ExpiresAt: time.Time{}, AccountFingerprint: ""}, err: nil}
-		go s.run(context.WithoutCancel(ctx), s.running)
+		runCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+		s.running = &sharedSignIn{
+			done: make(chan struct{}), session: domain.Session{Token: "", ExpiresAt: time.Time{}, AccountFingerprint: ""}, err: nil, callers: 0, cancel: cancel,
+		}
+		go s.run(runCtx, s.running)
 	}
+	s.running.callers++
 	return s.running
 }
 
-func waitSignIn(ctx context.Context, current *sharedSignIn) (domain.Session, error) {
+func (s *SignIn) waitSignIn(ctx context.Context, current *sharedSignIn) (domain.Session, error) {
 	select {
 	case <-current.done:
+		s.leave(current)
 		return current.session, current.err
 	case <-ctx.Done():
+		s.leave(current)
 		return domain.Session{}, ctx.Err()
+	}
+}
+
+func (s *SignIn) leave(current *sharedSignIn) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	current.callers--
+	if current.callers > 0 {
+		return
+	}
+	current.cancel()
+	if s.running == current {
+		s.running = nil
 	}
 }
 
@@ -142,7 +165,9 @@ func (s *SignIn) run(ctx context.Context, current *sharedSignIn) {
 	defer cancel()
 	current.session, current.err = s.open(ctx)
 	s.mu.Lock()
-	s.running = nil
+	if s.running == current {
+		s.running = nil
+	}
 	s.mu.Unlock()
 	close(current.done)
 }
