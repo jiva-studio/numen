@@ -29,7 +29,7 @@ The agent panel answers through a connection you add once. Open **Settings → C
 
 When you read across multiple sources over several months, it is easy to remember the general consensus and forget where two authors diverge. Finding those disagreements manually means opening several PDFs, running keyword searches, and flipping between notes.
 
-In Numen, the agent panel sits beside your active note and reads the vault through Numen's own search and reading tools: Markdown notes, indexed PDFs, EPUBs, and transcripts of recordings. You do not need to upload files or paste excerpts into a prompt.
+In Numen, the agent panel is next to your active note and reads the vault through Numen's own search and reading tools: Markdown notes, indexed PDFs, EPUBs, and transcripts of recordings. You do not need to upload files or paste excerpts into a prompt.
 
 A practical prompt looks like this:
 

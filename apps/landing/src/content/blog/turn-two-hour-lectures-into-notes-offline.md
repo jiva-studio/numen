@@ -31,7 +31,7 @@ Transcript lines stream onto the screen while the model works through the record
 
 ## Step 2: Read, search, and edit alongside the audio
 
-Once the text is ready, the player stays pinned at the top of the tab, and the full transcript sits below it with timestamps in the left column.
+Once the text is ready, the player stays pinned at the top of the tab, and the full transcript is below it with timestamps in the left column.
 
 Clicking the time beside any line plays the recording from there. As the audio plays, the spoken line highlights in sync. To read along, keep the **Follow** button on and the transcript scrolls with the audio; to skim ahead to the Q&A while listening to an earlier answer, turn **Follow** off and read at your own pace.
 

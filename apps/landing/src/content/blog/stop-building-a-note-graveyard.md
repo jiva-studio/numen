@@ -23,13 +23,13 @@ Folders force every note into one arbitrary home. A note on how Git resolves mer
 
 Manual Maps of Content (MOCs) solve the single-folder problem for a few weeks. You create an index note for a topic and add `[[links]]` to every related note you write. Then a busy month hits, you stop updating the index, and the MOC silently drifts out of date. Once you stop trusting an index to be complete, you stop opening it.
 
-Global graph views promise that links will organize themselves visually. In a small vault, the clusters look encouraging. As the vault grows, an untyped global graph collapses into a dense hairball where popular tags and hub notes pull half the vault into one unreadable knot. You zoom in once, close the tab, and go back to the quick switcher.
+Global graph views promise that links will organize themselves visually. In a small vault, the clusters look encouraging. As the vault grows, an untyped global graph collapses into a dense tangle where popular tags and hub notes pull half the vault into one unreadable knot. You zoom in once, close the tab, and go back to the quick switcher.
 
 | Method | Maintenance cost | Fits multi-topic notes | Resurfaces old notes while writing |
 | :--- | :--- | :--- | :--- |
 | Nested folders | High at capture time | Poor (one home per file) | Low |
 | Manual MOCs | High over time (rots fast) | Good while maintained | Medium, until the index goes stale |
-| Global untyped graph | Low | Poor (collapses into a hairball) | Very low once the vault is large |
+| Global untyped graph | Low | Poor (collapses into a tangle) | Very low once the vault is large |
 | Saved Searches + graph of one note and its neighbors | Low (structure at link time) | Good (live views + multiple parents) | High, anchored to the current note |
 
 Keeping a vault alive requires two changes: stop relying on manual filing to group notes by topic, and stop trying to view the entire graph at once.
@@ -48,7 +48,7 @@ hasTag("local-first")
   && !path.startsWith("Archive/")
 ```
 
-The note itself is ordinary Markdown: the query sits in a fenced block, and you can write anything you like around it. To cap the list, wrap the whole query in parentheses and add `.top(20)`: `(hasTag("local-first") && ...).top(20)`. Add `&& isDescendantOf("Local-first software")` to keep only notes under that topic in your graph.
+The note itself is ordinary Markdown: the query is in a fenced block, and you can write anything you like around it. To cap the list, wrap the whole query in parentheses and add `.top(20)`: `(hasTag("local-first") && ...).top(20)`. Add `&& isDescendantOf("Local-first software")` to keep only notes under that topic in your graph.
 
 ![A Saved Search open in Numen, its results listed beside the note one of them points to](../../assets/app-saved-search-light.webp)
 
@@ -63,7 +63,7 @@ Capture stays low-friction. When you tag a new note, drop a paper into `Papers/`
 
 Because one note can match many Saved Searches, the single-folder dilemma disappears. That note on Git merge conflicts appears in your version-control view, your distributed-systems view, and your essay research view without copying a file or reorganizing a directory tree.
 
-## Fix 2: Navigate by neighborhood, not by hairball
+## Fix 2: Navigate by neighborhood, not by the whole graph
 
 Saved Searches answer "what do I have on this broad topic?" A different question appears once you are inside a note and trying to think clearly: what broader idea does this belong to, what breaks it down, and what contradicts it?
 
@@ -71,7 +71,7 @@ A global graph is the wrong tool for that question because it shows every other 
 
 Numen's graph view, called the Plex, shows one note and its direct neighbors at a time. It arranges the connections around your active note in four fixed zones:
 
-1. **Parents above:** the broader topics, projects, or concepts this note sits under. A note can have multiple parents.
+1. **Parents above:** the broader topics, projects, or concepts this note is under. A note can have multiple parents.
 2. **Children below:** the sub-ideas, evidence, definitions, or tasks that break it down.
 3. **Jumps to the left:** lateral links across branches, such as a counter-argument, an analogy, or a connection from another discipline.
 4. **Siblings to the right:** other children of the same parents, populated automatically without adding extra links.

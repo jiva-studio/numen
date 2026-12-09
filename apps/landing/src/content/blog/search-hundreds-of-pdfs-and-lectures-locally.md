@@ -47,7 +47,7 @@ The first two bands rely on local text matching and appear almost immediately. T
 
 ![Unified search across note names, exact PDF text, and meaning-based matches in Numen](../../assets/window-search-light.webp)
 
-Choosing a result takes you to the match rather than just opening a file:
+Choosing a result opens the match rather than just opening a file:
 
 - A match inside a PDF or scanned book opens the reader at that exact page, with the matched passage highlighted in place on the page.
 - A match inside an EPUB opens the book at that spot in clean reflowed columns, preserving your reading position even when you resize the pane or adjust the font size.

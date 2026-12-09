@@ -21,7 +21,7 @@ We wanted offline transcription that runs on Linux, Windows, and macOS without a
 
 ## The CPU benchmark on Linux
 
-We ran the main comparison on a Linux laptop with an AMD Ryzen 7 6800U, capped at 8 threads for inference. Speed is reported as real-time factor (RTF): wall-clock time divided by audio duration. An RTF of `0.10` means ten minutes of speech finishes in one minute; anything close to `1.0` means a backlog of lectures never catches up.
+We ran the main comparison on a Linux laptop with an AMD Ryzen 7 6800U, capped at 8 threads for inference. Speed is reported as real-time factor (RTF): wall-clock time divided by audio duration. An RTF of `0.10` means ten minutes of speech finishes in one minute; anything close to `1.0` means transcription takes as long as the recording itself.
 
 | Model and runtime | Russian RTF | English RTF | Peak RSS |
 | --- | ---: | ---: | ---: |
@@ -89,7 +89,7 @@ The same rule did not hold for smaller checkpoints. Quantizing `whisper small` i
 
 ### Whisper's 30-second window after VAD splitting
 
-Real recordings are not clean studio monologues. Lectures contain long pauses, coughs, and stretches where nobody speaks. The standard defense against Whisper's silence hallucinations is to run a lightweight voice activity detector (such as Silero VAD) first, slice out the silent stretches, and feed only speech segments to the recognizer.
+Real recordings are not clean studio monologues. Lectures contain long pauses, coughs, and stretches of silence. The standard defense against Whisper's silence hallucinations is to run a lightweight voice activity detector (such as Silero VAD) first, slice out the silent stretches, and feed only speech segments to the recognizer.
 
 That fix carries a hidden tax on Whisper. Whisper's audio encoder expects a fixed 30-second mel spectrogram window. When a VAD segmenter hands it an 8-second sentence, the encoder still pads that clip with 22 seconds of zeros and runs full attention across all 30 seconds.
 

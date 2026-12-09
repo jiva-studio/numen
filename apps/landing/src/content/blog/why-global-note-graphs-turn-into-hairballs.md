@@ -11,7 +11,7 @@ tags:
 draft: false
 ---
 
-Open the global graph view in a small vault and it looks useful. Clusters stand out, lines are easy to follow, and you can tell why two topics sit near each other. Open the same view once the vault has grown and it has collapsed into a dense ball of grey dots and crossing lines. People in PKM forums call it a hairball or a bowl of spaghetti. Most stop opening it and go back to search and folders.
+Open the global graph view in a small vault and it looks useful. Clusters stand out, lines are easy to follow, and you can tell why two topics are near each other. Open the same view once the vault has grown and it has collapsed into a dense ball of grey dots and crossing lines. People in PKM forums call these graphs hairballs or bowls of spaghetti. Most stop opening it and go back to search and folders.
 
 The problem is not rendering speed. A faster WebGL canvas or better force-directed physics will not make an untyped global graph legible at scale, because the bottleneck is the data model.
 
@@ -21,7 +21,7 @@ Folders enforce a tree: every file has at most one parent. Real ideas rarely obe
 
 Wikilinks solve the single-parent problem by letting any note point to any other note. In a flat vault, every `[[link]]` creates an edge in an undirected or loosely directed graph. At capture time that feels effortless.
 
-The trouble starts as the vault grows. Every edge carries the same vague meaning: "these two notes mention each other." A structural hierarchy ("Thermodynamics contains Entropy"), a prerequisite ("Statistical Mechanics requires Linear Algebra"), a contradiction, and a passing footnote all look identical. When a global layout tries to draw all of them at once, hub notes like daily logs or broad topic pages pull hundreds of unrelated notes into the center. The graph stops telling you where a note sits in your thinking.
+The trouble starts as the vault grows. Every edge carries the same vague meaning: "these two notes mention each other." A structural hierarchy ("Thermodynamics contains Entropy"), a prerequisite ("Statistical Mechanics requires Linear Algebra"), a contradiction, and a passing footnote all look identical. When a global layout tries to draw all of them at once, hub notes like daily logs or broad topic pages pull hundreds of unrelated notes into the center. The graph stops telling you where a note belongs in your thinking.
 
 Many Obsidian users try to recover structure by stacking plugins on top of plain wikilinks. Breadcrumbs adds directional hierarchies through frontmatter fields and Dataview queries. ExcaliBrain renders a local neighborhood inside Excalidraw. Juggl builds a styled graph view. Each plugin fills a real gap, but stitching two or three of them together shifts effort into schema maintenance: re-indexing large vaults adds startup overhead, and keeping conventions aligned across plugin updates takes work.
 
@@ -34,17 +34,17 @@ Separating visual layout from storage leaves three distinct ways to organize a l
 | Model | Structure | At 10k notes | Capture | Storage |
 | :--- | :--- | :--- | :--- | :--- |
 | Folder tree | Single-parent hierarchy | Predictable, but one home per note | Low (pick a folder) | Filesystem directories |
-| Untyped global graph | Arbitrary `[[wikilink]]` graph | Visual hairball; relies on search and backlinks | Lowest (type inline brackets) | Plain `.md` files |
+| Untyped global graph | Arbitrary `[[wikilink]]` graph | Visual tangle; relies on search and backlinks | Lowest (type inline brackets) | Plain `.md` files |
 | Typed multi-parent DAG (Plex) | Acyclic hierarchy plus lateral jumps | One note and its neighbors stay legible | Moderate (choose a link role) | Plain `.md` files or proprietary DB |
 
 A typed multi-parent DAG viewed one note at a time has a real cost at capture time. Choosing whether a link is a `parent`, a `child`, or a `jump` adds friction compared to typing `[[anything]]` inline. If your workflow relies on cyclic associative brainstorming where A points to B, B points to C, and C loops back to A inside the same hierarchy, an acyclic model will push back and ask you to make one of those edges a lateral `jump`.
 
-The payoff is read-time clarity. You write a link once and follow it many times. A view of one note and its neighbors tells you immediately what a note is part of, what sits inside it, and what connects across branches, without asking a physics simulation to untangle the whole vault.
+The payoff is read-time clarity. You write a link once and follow it many times. A view of one note and its neighbors tells you immediately what a note is part of, what is inside it, and what connects across branches, without asking a physics simulation to untangle the whole vault.
 
 The bounded view does not remove every crowd. A hub note with a hundred or more children still fills the row below it with names, the same way a hub pulls a global graph into a knot. The remedy is structural: add intermediate parents between the hub and its children so each level holds a readable number of notes. Because a note can have several parents, adding a level does not take a note out of the places it already sits.
 
 <figure>
-<svg viewBox="0 0 680 270" role="img" aria-label="Comparison between an untyped global note graph hairball and a typed Plex DAG centered on Statistical mechanics" xmlns="http://www.w3.org/2000/svg">
+<svg viewBox="0 0 680 270" role="img" aria-label="Comparison between an untyped global note graph tangle and a typed Plex DAG centered on Statistical mechanics" xmlns="http://www.w3.org/2000/svg">
 <defs>
 <marker id="plex-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
 <path d="M 1 1 L 7 4 L 1 7 z" fill="var(--muted)" />
