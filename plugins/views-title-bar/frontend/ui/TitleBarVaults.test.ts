@@ -333,3 +333,44 @@ describe('the cloud vaults in the list', () => {
     expect(wrapper.emitted('switch-vault')).toStrictEqual([['cloud:hare']])
   })
 })
+
+describe('a vault whose name starts with an emoji', () => {
+  const LIBRARY: VaultSummary = { id: 'library', name: '📚 Library' }
+  const WITH_EMOJI: VaultsState = {
+    vaults: [LIBRARY, { id: 'greenhouse', name: 'Greenhouse log' }],
+    current: LIBRARY,
+    cloud: [{ id: 'cloud:hare', name: '🌾 Hare Krishna', detail: '1.9 GB' }],
+  }
+
+  const getRowText = (row: HTMLElement) =>
+    row.querySelector('.searchable-list__text')?.textContent?.trim()
+
+  it('draws the emoji as the icon of its row and the rest as its name', async () => {
+    await open(mountBar(WITH_EMOJI))
+
+    const [library, greenhouse, hare] = getOptions()
+    expect(library?.querySelector('.title-bar__vault-emoji')?.textContent?.trim()).toBe('📚')
+    expect(library?.querySelector('svg.title-bar__vault-icon')).toBeNull()
+    expect(getRowText(library!)).toBe('Library')
+    expect(greenhouse?.querySelector('.title-bar__vault-emoji')).toBeNull()
+    expect(greenhouse?.querySelector('svg.title-bar__vault-icon')).not.toBeNull()
+    expect(hare?.querySelector('.title-bar__vault-emoji')?.textContent?.trim()).toBe('🌾')
+    expect(hare?.querySelector('svg.title-bar__vault-icon')).toBeNull()
+    expect(getRowText(hare!)).toBe('Hare Krishna')
+  })
+
+  it('finds the vault by the words of its name', async () => {
+    await open(mountBar(WITH_EMOJI))
+
+    await type('library')
+
+    expect(getOptions().map(getRowText)).toStrictEqual(['Library'])
+  })
+
+  it('shows the emoji in the title apart from the name after it', () => {
+    const trigger = getTrigger(mountBar(WITH_EMOJI))
+
+    expect(trigger.find('.title-bar__emoji').text()).toBe('📚')
+    expect(trigger.text()).toBe('numen — 📚Library')
+  })
+})

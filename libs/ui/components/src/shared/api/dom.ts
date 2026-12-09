@@ -28,6 +28,15 @@ export function measureRect(el: Element | null | undefined): DOMRect | undefined
   return el ? measureElementRect(el) : undefined
 }
 
+/**
+ * The length a custom property holds on the element, in pixels, and 0 where it holds none. The
+ * property has to be registered as a `<length>` for the browser to give it in pixels.
+ */
+export function measureLength(el: Element, property: string): number {
+  const value = Number.parseFloat(globalThis.getComputedStyle(el).getPropertyValue(property))
+  return Number.isFinite(value) ? value : 0
+}
+
 /** Milliseconds since the epoch. The only function that reads the wall clock; tests control it with fake timers. */
 export function getNow(): number {
   return Date.now()

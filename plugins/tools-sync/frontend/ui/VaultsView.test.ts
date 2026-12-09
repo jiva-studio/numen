@@ -172,6 +172,18 @@ describe('VaultsView', () => {
     ])
   })
 
+  it('draws the emoji a vault name starts with as its icon, before the rest of the name', async () => {
+    const { wrapper } = await render({
+      vaults: [createVault({ id: 'l', name: '📚 Library', state: 'connected' })],
+      remote: [],
+    })
+
+    const name = wrapper.get('li .vault-row__name')
+    expect(name.get('.vault-row__emoji').text()).toBe('📚')
+    expect(name.get('.vault-row__emoji').attributes('aria-hidden')).toBe('true')
+    expect(name.text()).toBe('📚Library')
+  })
+
   it('shows the progress as the only line under the name of a vault that syncs now', async () => {
     const { wrapper } = await render({
       vaults: [

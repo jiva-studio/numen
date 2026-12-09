@@ -158,6 +158,19 @@
   color: var(--numen-hushed);
 }
 
+/* An emoji a vault name starts with stands where the icon would, in a box of the same size. */
+.title-bar__vault-emoji {
+  display: grid;
+  place-items: center;
+  font-size: var(--numen-chrome-text-2);
+  line-height: 1;
+}
+
+/* The emoji of the open vault in the title, set apart from the name after it. */
+.title-bar__emoji {
+  margin-inline-end: calc(0.25 * var(--numen-chrome-unit));
+}
+
 /* The size of a vault in the cloud, at the end of its row. */
 .title-bar__vault-size {
   flex: none;
