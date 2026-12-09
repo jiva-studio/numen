@@ -24,11 +24,9 @@ import (
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/api"
 	accountadapter "github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/account"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/besthealth"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/clock"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/hoststore"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/hostvault"
-	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/logging"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/vaultnames"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/wire/settingswire"
 )
@@ -113,12 +111,12 @@ func newComputerOf(t *testing.T, fake *accounttest.Fake, hostEndpoint hostcall.E
 	if err != nil {
 		t.Fatal(err)
 	}
-	client, healthClient := account.NewClient(accountEndpoint), health.NewClient(healthEndpoint)
+	client := account.NewClient(accountEndpoint)
 	vaults := hostvault.New(host.NewHost(hostEndpoint), host.NewStoreClient(hostEndpoint), vaultnames.New())
 	return &computer{
 		identity: fake, health: healthHost, process: processHost,
 		parts: parts{
-			identity: accountadapter.New(client), client: client, health: healthClient, reports: besthealth.New(healthClient, logging.Warn), clock: clock.System{},
+			identity: accountadapter.New(client), client: client, health: health.NewClient(healthEndpoint), clock: clock.System{},
 			vaults: vaults, state: hoststore.New(vaults), process: processHost.NewClient(t),
 		},
 	}
