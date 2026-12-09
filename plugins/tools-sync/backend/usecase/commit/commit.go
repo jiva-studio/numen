@@ -13,12 +13,13 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 )
 
-// Uploader sends a file too big to read whole.
+// Uploader sends a file too big to read whole, and counts the bytes of the bodies a batch sent.
 type Uploader interface {
 	Execute(ctx context.Context, in transfer.UploadInput) (transfer.UploadResult, error)
 	FindNewFileID(ctx context.Context, vault domain.VaultID, path string) ([]byte, error)
 	Forget(ctx context.Context, vault domain.VaultID, fileID []byte) error
 	Drop(ctx context.Context, vault domain.VaultID, remote, fileID []byte) error
+	AddSentBytes(vault domain.VaultID, n int64)
 }
 
 // Deps are what the use case needs.

@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"sync"
 
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/note"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/share"
@@ -116,18 +117,30 @@ func (r *batchRun) upload(ctx context.Context, items []*sealedNote, files []tran
 	if len(uploads) != len(items) {
 		return nil, fmt.Errorf("reserve blobs: the server made %d reservations for %d blobs", len(uploads), len(items))
 	}
+	reservations := make([]transfer.BlobReservation, len(items))
+	failures, err := putAll(ctx, len(items), func(ctx context.Context, i int) error {
+		reservation, err := r.putBlob(ctx, uploads[i], items[i].blob)
+		if err != nil {
+			return err
+		}
+		reservations[i] = reservation
+		if r.deps.Uploads != nil {
+			r.deps.Uploads.AddSentBytes(r.in.VaultID, int64(len(items[i].blob)))
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
 	stored := make([]*sealedNote, 0, len(items))
 	for i, item := range items {
-		reservation, err := r.putBlob(ctx, uploads[i], item.blob)
-		if transfer.IsRejectedByStorage(err) {
+		reservation, err := reservations[i], failures[i]
+		if err != nil {
 			outcomes[item.index] = ports.CommitOutcome{
 				Path: files[item.index].Path, Status: transfer.StorageRejected, FileID: nil, RevID: nil, Head: nil, ExistingFileID: nil,
 				Record: transfer.NewEmptyRecord(), Failure: err,
 			}
 			continue
-		}
-		if err != nil {
-			return nil, err
 		}
 		item.revision.BlobID = reservation.ID
 		if err := r.deps.signRevision(ctx, item.revision); err != nil {
@@ -276,4 +289,41 @@ func (r *batchRun) sealMeta(path string, fileID []byte, meta note.Meta) (sealedM
 	meta.Path, _ = share.GetRelativePath(root.Folder, path)
 	encoded, err := r.deps.Metas.SealShareMeta(r.deps.Random, key, root.ID, fileID, root.Epoch, meta)
 	return sealedMeta{encoded: encoded, shareID: root.ID, epoch: root.Epoch}, err
+}
+
+// blobsInFlight is how many bodies of a batch go to the bucket at once. One stream is bound by the round trip, and the
+// bodies of a batch are in memory already. A refusal of the storage skips one body; any other failure stops the rest.
+const blobsInFlight = 8
+
+func putAll(ctx context.Context, count int, put func(ctx context.Context, i int) error) ([]error, error) {
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	rejections := make([]error, count)
+	slots := make(chan struct{}, blobsInFlight)
+	var running sync.WaitGroup
+	for i := range count {
+		if !takeSlot(ctx, slots) {
+			break
+		}
+		running.Go(func() {
+			defer func() { <-slots }()
+			err := put(ctx, i)
+			if transfer.IsRejectedByStorage(err) {
+				rejections[i] = err
+			} else if err != nil {
+				cancel(err)
+			}
+		})
+	}
+	running.Wait()
+	return rejections, context.Cause(ctx)
+}
+
+func takeSlot(ctx context.Context, slots chan struct{}) bool {
+	select {
+	case slots <- struct{}{}:
+		return true
+	case <-ctx.Done():
+		return false
+	}
 }

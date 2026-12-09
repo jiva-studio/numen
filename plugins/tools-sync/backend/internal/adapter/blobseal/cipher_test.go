@@ -32,7 +32,7 @@ func TestCipher_ResumesFromAnExistingBlobHeader(t *testing.T) {
 	wantStored := blobcipher.GetChunkOffset(parsed.ChunkLog2, nextChunk)
 	wantPlain := int64(1)<<parsed.ChunkLog2 - 8
 
-	cipher := blobseal.Cipher{}
+	cipher := blobseal.New()
 	storedOffset, plainOffset, isValid := cipher.GetBlobOffsets(header, nextChunk)
 	if !isValid || storedOffset != wantStored || plainOffset != wantPlain {
 		t.Fatalf("offsets = %d, %d, %v, want %d, %d, true", storedOffset, plainOffset, isValid, wantStored, wantPlain)
@@ -48,7 +48,7 @@ func TestCipher_ResumesFromAnExistingBlobHeader(t *testing.T) {
 }
 
 func TestCipher_RefusesAStoredHeaderOfTheWrongLength(t *testing.T) {
-	cipher := blobseal.Cipher{}
+	cipher := blobseal.New()
 	header := []byte{1}
 	if _, _, isValid := cipher.GetBlobOffsets(header, 1); isValid {
 		t.Fatal("the checkpoint with a short header was accepted")
@@ -60,7 +60,7 @@ func TestCipher_RefusesAStoredHeaderOfTheWrongLength(t *testing.T) {
 }
 
 func TestCipher_RefusesAHeaderThatDoesNotParse(t *testing.T) {
-	cipher := blobseal.Cipher{}
+	cipher := blobseal.New()
 	header := make([]byte, 56)
 	if _, err := blobcipher.ParseHeader(header); err == nil {
 		t.Fatal("a zeroed header parses, want a header that does not")
