@@ -154,7 +154,7 @@ func (u *Uploader) Finish(ctx context.Context, up transfer.Upload) error {
 	return err
 }
 
-// Abort drops the blob the upload reserved.
+// Abort drops the blob the upload reserved. An upload in a vault the server does not hold is transfer.ErrUploadGone.
 func (u *Uploader) Abort(ctx context.Context, up transfer.Upload) error {
 	if up.URL != "" {
 		return nil
@@ -163,6 +163,9 @@ func (u *Uploader) Abort(ctx context.Context, up transfer.Upload) error {
 	_, err := call(ctx, u.blobs.session, func() (struct{}, error) {
 		return struct{}{}, u.blobs.blobs.AbortMultipartBlob(ctx, up.Vault, up.Blob)
 	})
+	if errors.Is(err, syncprotocol.ErrNoVault) {
+		return transfer.ErrUploadGone
+	}
 	return err
 }
 
