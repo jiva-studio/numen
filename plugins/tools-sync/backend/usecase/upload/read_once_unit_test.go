@@ -98,8 +98,7 @@ func (u *sealedUpload) breakAtPart(t *testing.T, part int) transfer.UploadEntry 
 	return kept
 }
 
-// getStored joins the last body sent for each part.
-func (u *sealedUpload) getStored() []byte {
+func (u *sealedUpload) joinParts() []byte {
 	bodies := map[int][]byte{}
 	for _, put := range u.uploads.puts {
 		bodies[put.number] = put.body
@@ -113,7 +112,7 @@ func (u *sealedUpload) getStored() []byte {
 
 func (u *sealedUpload) checkOpens(t *testing.T, result transfer.UploadResult) {
 	t.Helper()
-	stored := u.getStored()
+	stored := u.joinParts()
 	if sha256.Sum256(stored) != result.BlobHash {
 		t.Error("the blob hash is not the hash of the parts sent")
 	}
@@ -180,7 +179,7 @@ func TestUploadFile_ReadsOnlyThePartsNotSentAfterABreak(t *testing.T) {
 	u.checkOpens(t, result)
 }
 
-func TestUploadFile_FailsWhenTheBytesOfABigFileChangeUnderTheSameStat(t *testing.T) {
+func TestUploadFile_FailsWhenTheBytesOfABigFileChangeWithTheSameStat(t *testing.T) {
 	t.Parallel()
 	u := newSealedUpload(t)
 	u.served = slices.Clone(u.content)
@@ -193,7 +192,7 @@ func TestUploadFile_FailsWhenTheBytesOfABigFileChangeUnderTheSameStat(t *testing
 	}
 }
 
-func TestUploadFile_FailsWhenTheBytesKeptBeforeABreakChangedUnderTheSameStat(t *testing.T) {
+func TestUploadFile_FailsWhenTheBytesSentBeforeABreakChangeWithTheSameStat(t *testing.T) {
 	t.Parallel()
 	u := newSealedUpload(t)
 	kept := u.breakAtPart(t, 3)
