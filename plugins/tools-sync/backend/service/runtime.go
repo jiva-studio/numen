@@ -153,7 +153,7 @@ func (r *runtime) newSyncDeps(p parts, serverSide *serveradapter.Server, c cloud
 			Read: readshares.Deps{Shares: shares, OwnedShares: s.account, ShareFormat: cloud.ShareFormat{}, Crypto: id, Identity: id, Links: s.links,
 				States: s.progress, Positions: sealed, Codec: sealed, Random: random}},
 		ReceivedShares: groups.ReceivedShares{Shares: shares, ShareFormat: cloud.ShareFormat{}, RevisionFormat: format,
-			Openers: ports.ShareOpeners{Files: ports.Openers{Blobs: blobseal.Cipher{}, Metas: sealed}, Logs: sealed}, Crypto: id, Box: id,
+			Openers: ports.ShareOpeners{Files: ports.Openers{Blobs: blobseal.New(), Metas: sealed}, Logs: sealed}, Crypto: id, Box: id,
 			Identity: id, Host: p.vaults, Notes: p.vaults, State: s.links, Statuses: s.progress, Vaults: p.vaults, Clock: p.clock, Locker: s.links,
 			Folders: folders.NewReceivedFolders(r.options.GetReceivedFolder)},
 		Subscription: groups.Subscription{Subscriptions: cloud.NewSubscriptionAccess(c.subscription), Shop: c.subscription, Identity: id, Health: health, Choose: choose},
@@ -164,17 +164,17 @@ func (r *runtime) newSyncDeps(p parts, serverSide *serveradapter.Server, c cloud
 }
 
 func (r *runtime) newPassDeps(p parts, c clouds, s stores) assembly.PassDeps {
-	revisions, id, health, blobs := cloud.NewRevisions(c.revisions), p.identity, p.reports, cloud.NewBlobs(c.blobs)
+	revisions, id, health, blobs, cipher := cloud.NewRevisions(c.revisions), p.identity, p.reports, cloud.NewBlobs(c.blobs), blobseal.New()
 	return assembly.PassDeps{
 		Passes: groups.Passes{Locker: s.links, State: s.links, Progress: s.progress, Clock: p.clock, Crypto: id, Forget: s.links, Identity: id, Chain: c.account,
 			Notes: p.vaults, Pauses: s.removals, Epochs: c.restore, Health: health, Unrestored: s.links, Host: p.vaults, Sent: s.links},
 		Deletions: groups.Deletions{Pending: s.removals, Health: health, Clock: p.clock},
 		Changes:   groups.Changes{Host: p.vaults, State: s.links, Sightings: s.progress, Clock: p.clock, Absences: s.progress, RemovalDelay: r.options.GetRemovalDelay},
-		Uploads: groups.Uploads{Clock: p.clock, Uploader: c.blobs, Encoder: blobseal.Cipher{}, Uploads: cloud.NewUploader(c.blobs, p.clock.Now), Entries: s.links,
+		Uploads: groups.Uploads{Clock: p.clock, Uploader: c.blobs, Encoder: cipher, Uploads: cloud.NewUploader(c.blobs, p.clock.Now), Entries: s.links,
 			Digests: digest.Sha256{}, Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Identity: id, Crypto: id, Metas: syncformat.New(), Host: p.vaults, Random: loops.NewRandom(), Sent: s.links},
-		Downloads: groups.Downloads{Blobs: blobs, Decoder: blobseal.Cipher{}, Entries: s.links, Records: s.links, Host: p.vaults, Digests: digest.Sha256{}},
+		Downloads: groups.Downloads{Blobs: blobs, Decoder: cipher, Entries: s.links, Records: s.links, Host: p.vaults, Digests: digest.Sha256{}},
 		Pull: groups.Pulls{Revisions: revisions, Format: cloud.RevisionFormat{}, Crypto: id, Host: p.vaults, State: s.links, Unrestored: s.links, Guard: nil,
-			Clock: p.clock, Health: health, LazyHeavy: r.options.IsOnDemand(), Retries: nil, Blobs: blobs, Openers: ports.Openers{Blobs: blobseal.Cipher{}, Metas: syncformat.New()}, Downloads: nil,
+			Clock: p.clock, Health: health, LazyHeavy: r.options.IsOnDemand(), Retries: nil, Blobs: blobs, Openers: ports.Openers{Blobs: cipher, Metas: syncformat.New()}, Downloads: nil,
 			Conflicts: resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: p.vaults})},
 	}
 }
