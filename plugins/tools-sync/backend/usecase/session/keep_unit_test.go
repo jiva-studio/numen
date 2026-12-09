@@ -892,7 +892,9 @@ func TestKeepRecordsHowTheLastSignInEnded(t *testing.T) {
 	h.server.signInFn = func(context.Context, domain.Proof) (domain.Session, error) {
 		return domain.Session{}, domain.ErrUnreachable
 	}
-	_ = h.keep.Refresh(t.Context(), h.signIn.GetToken())
+	if err := h.keep.Refresh(t.Context(), h.signIn.GetToken()); !errors.Is(err, domain.ErrUnreachable) {
+		t.Errorf("Refresh while the server is away = %v, want %v", err, domain.ErrUnreachable)
+	}
 	if err := h.contact.GetFailure(); !errors.Is(err, domain.ErrUnreachable) {
 		t.Errorf("contact after a refresh the server did not answer = %v, want %v", err, domain.ErrUnreachable)
 	}
