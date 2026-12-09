@@ -179,8 +179,6 @@ func TestGetStatus_WarnsThatThisDeviceHasNoIdentity(t *testing.T) {
 	}
 }
 
-// newContactBackend returns the backend of the computer and a pass over all its vaults, which record in one contact how
-// the last call to the server ended, as the runtime wires them.
 func newContactBackend(w *world) (*service.Backend, func(t *testing.T)) {
 	met := contact.New()
 	deps := w.c.SyncDeps()
