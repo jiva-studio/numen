@@ -32,7 +32,7 @@ func TestMutationDirectiveRule_RejectsMissingReasons(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, one := range getUnexplainedDirectives(directives) {
-		t.Errorf("%s: a gomutants directive gives a reason of three words or more", one)
+		t.Errorf("%s: a gomutants directive gives a reason of three words or more that explains equivalence and does not admit a missing test", one)
 	}
 	if len(directives) == 0 {
 		t.Fatalf("%d directives read: the walk is not reading the repository", len(directives))
@@ -90,12 +90,28 @@ func TestMutationDirectiveRule_RejectsADirectiveWithoutAReason(t *testing.T) {
 		`a.go:3: // gomutants:disable-next-line BRANCH_IF reason=""`,
 		`a.go:4: // gomutants:disable-next-line BRANCH_IF reason="fine"`,
 		`a.go:5: // gomutants:disable-next-line BRANCH_IF reason="the constant page always parses"`,
+		`a.go:6: // gomutants:disable-next-line BRANCH_IF reason="no test makes it fail"`,
+		`a.go:7: // gomutants:disable-next-line BRANCH_IF reason="no  test covers this"`,
+		`a.go:8: // gomutants:disable-next-line BRANCH_IF reason="no unit test covers this"`,
+		`a.go:9: // gomutants:disable-next-line BRANCH_IF reason="this branch is not tested yet"`,
+		`a.go:10: // gomutants:disable-next-line BRANCH_IF reason="not yet tested by CI"`,
+		`a.go:11: // gomutants:disable-next-line BRANCH_IF reason="untested error path here"`,
+		`a.go:12: // gomutants:disable-next-line BRANCH_IF reason="missing a test for this"`,
+		`a.go:13: // gomutants:disable-next-line BRANCH_IF reason="missing test for branch"`,
 	})
 	want := []string{
 		`a.go:1: // gomutants:disable-next-line`,
 		`a.go:2: // gomutants:disable-next-line BRANCH_IF`,
 		`a.go:3: // gomutants:disable-next-line BRANCH_IF reason=""`,
 		`a.go:4: // gomutants:disable-next-line BRANCH_IF reason="fine"`,
+		`a.go:6: // gomutants:disable-next-line BRANCH_IF reason="no test makes it fail"`,
+		`a.go:7: // gomutants:disable-next-line BRANCH_IF reason="no  test covers this"`,
+		`a.go:8: // gomutants:disable-next-line BRANCH_IF reason="no unit test covers this"`,
+		`a.go:9: // gomutants:disable-next-line BRANCH_IF reason="this branch is not tested yet"`,
+		`a.go:10: // gomutants:disable-next-line BRANCH_IF reason="not yet tested by CI"`,
+		`a.go:11: // gomutants:disable-next-line BRANCH_IF reason="untested error path here"`,
+		`a.go:12: // gomutants:disable-next-line BRANCH_IF reason="missing a test for this"`,
+		`a.go:13: // gomutants:disable-next-line BRANCH_IF reason="missing test for branch"`,
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("the rule rejects %v, want %v", got, want)
