@@ -23,9 +23,11 @@ const (
 	dirMode  = 0o700
 )
 
-// document is the stored form: the account fingerprints that chose Numen Sync, per normalized server address.
+// document is the stored form: the account fingerprints that chose Numen Sync, and those whose deletion of the cloud data
+// waits for an answer, per normalized server address.
 type document struct {
-	Servers map[string][]string `json:"servers"`
+	Servers   map[string][]string `json:"servers"`
+	Deletions map[string][]string `json:"deletions,omitempty"`
 }
 
 // File is the file of the choices. It reads the data folder at each call, so the folder the host grants is the one in
@@ -37,7 +39,7 @@ type File struct {
 
 // New returns the file of the choices.
 func New() *File {
-	return &File{mu: sync.Mutex{}, memory: document{Servers: map[string][]string{}}}
+	return &File{mu: sync.Mutex{}, memory: newDocument()}
 }
 
 // GetChoices returns the choices made at the sync server at the address.
@@ -57,40 +59,63 @@ type Choices struct {
 
 // IsChosen reports whether the account chose Numen Sync at the server.
 func (c *Choices) IsChosen(_ context.Context, account string) (bool, error) {
+	return c.isListed(func(stored document) map[string][]string { return stored.Servers }, account)
+}
+
+// Choose records that the account chose Numen Sync at the server.
+func (c *Choices) Choose(_ context.Context, account string) error {
+	return c.file.change(func(stored *document) bool { return addAccount(stored.Servers, c.server, account) })
+}
+
+// Clear forgets the choice of the account at the server.
+func (c *Choices) Clear(_ context.Context, account string) error {
+	return c.file.change(func(stored *document) bool { return removeAccount(stored.Servers, c.server, account) })
+}
+
+// MarkDeletion records that the device sent the deletion of the cloud data of the account at the server.
+func (c *Choices) MarkDeletion(_ context.Context, account string) error {
+	return c.file.change(func(stored *document) bool { return addAccount(stored.Deletions, c.server, account) })
+}
+
+// IsDeletionPending reports whether a deletion of the cloud data of the account at the server waits to be finished.
+func (c *Choices) IsDeletionPending(_ context.Context, account string) (bool, error) {
+	return c.isListed(func(stored document) map[string][]string { return stored.Deletions }, account)
+}
+
+// ClearDeletion forgets the deletion of the account at the server.
+func (c *Choices) ClearDeletion(_ context.Context, account string) error {
+	return c.file.change(func(stored *document) bool { return removeAccount(stored.Deletions, c.server, account) })
+}
+
+func (c *Choices) isListed(list func(stored document) map[string][]string, account string) (bool, error) {
 	c.file.mu.Lock()
 	defer c.file.mu.Unlock()
 	stored, err := c.file.read()
 	if err != nil {
 		return false, err
 	}
-	return slices.Contains(stored.Servers[c.server], account), nil
+	return slices.Contains(list(stored)[c.server], account), nil
 }
 
-// Choose records that the account chose Numen Sync at the server.
-func (c *Choices) Choose(_ context.Context, account string) error {
-	return c.file.change(func(stored *document) bool {
-		if slices.Contains(stored.Servers[c.server], account) {
-			return false
-		}
-		stored.Servers[c.server] = append(stored.Servers[c.server], account)
-		return true
-	})
+func addAccount(servers map[string][]string, server, account string) bool {
+	if slices.Contains(servers[server], account) {
+		return false
+	}
+	servers[server] = append(servers[server], account)
+	return true
 }
 
-// Clear forgets the choice of the account at the server.
-func (c *Choices) Clear(_ context.Context, account string) error {
-	return c.file.change(func(stored *document) bool {
-		accounts := stored.Servers[c.server]
-		if !slices.Contains(accounts, account) {
-			return false
-		}
-		if left := slices.DeleteFunc(slices.Clone(accounts), func(one string) bool { return one == account }); len(left) > 0 {
-			stored.Servers[c.server] = left
-		} else {
-			delete(stored.Servers, c.server)
-		}
-		return true
-	})
+func removeAccount(servers map[string][]string, server, account string) bool {
+	accounts := servers[server]
+	if !slices.Contains(accounts, account) {
+		return false
+	}
+	if left := slices.DeleteFunc(slices.Clone(accounts), func(one string) bool { return one == account }); len(left) > 0 {
+		servers[server] = left
+	} else {
+		delete(servers, server)
+	}
+	return true
 }
 
 func (f *File) change(apply func(stored *document) bool) error {
@@ -111,7 +136,7 @@ func (f *File) read() (document, error) {
 	if !isGranted {
 		return cloneDocument(f.memory), nil
 	}
-	stored := document{Servers: map[string][]string{}}
+	stored := newDocument()
 	content, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return stored, nil
@@ -120,10 +145,13 @@ func (f *File) read() (document, error) {
 		return stored, fmt.Errorf("read the choices of Numen Sync: %w", err)
 	}
 	if err := json.Unmarshal(content, &stored); err != nil {
-		return document{Servers: map[string][]string{}}, fmt.Errorf("read the choices of Numen Sync: %w", err)
+		return newDocument(), fmt.Errorf("read the choices of Numen Sync: %w", err)
 	}
 	if stored.Servers == nil {
 		stored.Servers = map[string][]string{}
+	}
+	if stored.Deletions == nil {
+		stored.Deletions = map[string][]string{}
 	}
 	return stored, nil
 }
@@ -159,10 +187,18 @@ func getPath() (string, bool) {
 	return filepath.Join(dir, fileName), true
 }
 
+func newDocument() document {
+	return document{Servers: map[string][]string{}, Deletions: map[string][]string{}}
+}
+
 func cloneDocument(stored document) document {
-	servers := make(map[string][]string, len(stored.Servers))
-	for server, accounts := range stored.Servers {
-		servers[server] = slices.Clone(accounts)
+	return document{Servers: cloneServers(stored.Servers), Deletions: cloneServers(stored.Deletions)}
+}
+
+func cloneServers(servers map[string][]string) map[string][]string {
+	cloned := make(map[string][]string, len(servers))
+	for server, accounts := range servers {
+		cloned[server] = slices.Clone(accounts)
 	}
-	return document{Servers: servers}
+	return cloned
 }

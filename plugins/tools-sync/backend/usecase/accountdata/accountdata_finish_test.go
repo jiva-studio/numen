@@ -80,3 +80,104 @@ func TestDeleteCloudData_ForgetsTheOtherLinksPastAVaultThatCannotBeForgotten(t *
 		t.Errorf("forgotten = %v, want the other linked vault forgotten as well", device.forgotten)
 	}
 }
+
+// marks are the deletions that wait, per account.
+type marks struct{ pending []string }
+
+func (m *marks) MarkDeletion(_ context.Context, of string) error {
+	if !slices.Contains(m.pending, of) {
+		m.pending = append(m.pending, of)
+	}
+	return nil
+}
+
+func (m *marks) IsDeletionPending(_ context.Context, of string) (bool, error) {
+	return slices.Contains(m.pending, of), nil
+}
+
+func (m *marks) ClearDeletion(_ context.Context, of string) error {
+	m.pending = slices.DeleteFunc(m.pending, func(one string) bool { return one == of })
+	return nil
+}
+
+// countingServer answers every deletion with err and counts the calls.
+type countingServer struct {
+	err   error
+	calls int
+}
+
+func (s *countingServer) DeleteAccount(context.Context, []byte, []byte) error {
+	s.calls++
+	return s.err
+}
+
+func (*countingServer) ExportAccount(context.Context) ([]byte, error) { return nil, nil }
+
+func newMarkedDeps(answer *countingServer, waiting *marks, device *vaults) accountdata.Deps {
+	return accountdata.Deps{
+		Identity: identity{}, Challenges: challenges{}, Account: answer, Deletion: &deletion{}, Choice: &choices{chosen: []string{account}},
+		Vaults: device, Links: device, Marks: waiting,
+	}
+}
+
+func TestDeleteCloudData_KeepsTheDeletionWaitingWhileTheServerDoesNotAnswer(t *testing.T) {
+	t.Parallel()
+	waiting, device := &marks{}, &vaults{links: map[domain.VaultID]error{"here": nil}}
+
+	err := accountdata.NewDeleteCloudData(newMarkedDeps(&countingServer{err: session.ErrUnreachable}, waiting, device)).Execute(t.Context())
+
+	if !errors.Is(err, session.ErrUnreachable) {
+		t.Fatalf("Execute = %v, want ErrUnreachable", err)
+	}
+	if !slices.Equal(waiting.pending, []string{account}) {
+		t.Errorf("waiting deletions = %v, want the account kept for the next start", waiting.pending)
+	}
+	if len(device.forgotten) != 0 {
+		t.Errorf("forgotten = %v, want the links kept while the deletion is not known", device.forgotten)
+	}
+}
+
+func TestDeleteCloudData_DropsTheWaitingDeletionWhenTheServerRefusesIt(t *testing.T) {
+	t.Parallel()
+	refused := errors.New("the subscription cannot be cancelled")
+	waiting := &marks{}
+
+	err := accountdata.NewDeleteCloudData(newMarkedDeps(&countingServer{err: refused}, waiting, &vaults{})).Execute(t.Context())
+
+	if !errors.Is(err, refused) {
+		t.Fatalf("Execute = %v, want the refusal", err)
+	}
+	if len(waiting.pending) != 0 {
+		t.Errorf("waiting deletions = %v, want none: the server answered", waiting.pending)
+	}
+}
+
+func TestFinishCloudDeletion_FinishesTheDeletionThatWaitsAfterARestart(t *testing.T) {
+	t.Parallel()
+	waiting, device := &marks{pending: []string{account}}, &vaults{links: map[domain.VaultID]error{"here": nil}}
+	deps := newMarkedDeps(&countingServer{err: session.ErrUnauthenticated}, waiting, device)
+
+	if err := accountdata.NewFinishCloudDeletion(deps).Execute(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if !slices.Equal(device.forgotten, []domain.VaultID{"here"}) {
+		t.Errorf("forgotten = %v, want the vault linked to the deleted account", device.forgotten)
+	}
+	if len(waiting.pending) != 0 {
+		t.Errorf("waiting deletions = %v, want none once finished", waiting.pending)
+	}
+}
+
+func TestFinishCloudDeletion_AsksNothingWhereNoDeletionWaits(t *testing.T) {
+	t.Parallel()
+	answer, device := &countingServer{err: nil}, &vaults{links: map[domain.VaultID]error{"here": nil}}
+
+	if err := accountdata.NewFinishCloudDeletion(newMarkedDeps(answer, &marks{}, device)).Execute(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	if answer.calls != 0 || len(device.forgotten) != 0 {
+		t.Errorf("the server was asked %d times and %v forgotten, want nothing", answer.calls, device.forgotten)
+	}
+}
