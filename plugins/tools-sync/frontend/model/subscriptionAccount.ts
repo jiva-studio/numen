@@ -18,8 +18,6 @@ type Billing = Pick<SubscriptionResponse, 'role' | 'actions' | 'isTrial'> & {
  */
 export interface SubscriptionAccount {
   readonly status: Ref<SubscriptionStatus>
-  /** The reason of the last read that failed, empty unless the status is failed. */
-  readonly failure: Ref<string>
   readonly phase: Ref<SubscriptionPhase | ''>
   readonly dates: Ref<SubscriptionDates>
   readonly plan: Ref<string>
@@ -32,7 +30,6 @@ export interface SubscriptionAccount {
 export function createAccount(): SubscriptionAccount {
   return {
     status: ref<SubscriptionStatus>('loading'),
-    failure: ref(''),
     phase: ref<SubscriptionPhase | ''>(''),
     dates: ref<SubscriptionDates>(NO_DATES),
     plan: ref(''),
@@ -59,7 +56,6 @@ export function applyAnswer(account: SubscriptionAccount, answer: SubscriptionRe
       }
     : {}
   account.status.value = answer.hasIdentity ? 'ready' : 'noIdentity'
-  account.failure.value = ''
   account.phase.value = answer.hasIdentity ? answer.phase : ''
   account.dates.value = answer.hasIdentity
     ? { periodEnd: answer.periodEndAt, writesEnd: answer.writesEndAt, deleteAt: answer.deleteAt }

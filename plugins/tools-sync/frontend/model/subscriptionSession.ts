@@ -1,7 +1,8 @@
 import { onScopeDispose, ref } from 'vue'
 import { formatErrorMessage, type PluginIdentity, type PluginSettings } from '@numen/plugin-sdk'
-import { runInBackground, win } from '@numen/ui'
+import { getCurrentDate, runInBackground, win } from '@numen/ui'
 import type { SubscriptionClient } from '../api/subscription'
+import type { SubscriptionStatus } from '../lib/subscriptionView'
 import { subscriptionClient } from '../api/wire'
 import { createAccount } from './subscriptionAccount'
 import { createSubscriptionActions } from './subscriptionActions'
@@ -15,6 +16,11 @@ type RefreshMs = Readonly<Record<'noIdentity' | 'ready' | 'unreachable', number 
 const REFRESH_MS: RefreshMs = { noIdentity: 3000, ready: null, unreachable: 30_000 }
 const WAKE_GAP_MS = 10_000
 const SERVER_SETTING = 'server'
+
+const getRefreshDelay = (status: SubscriptionStatus, refreshMs: RefreshMs): number | null => {
+  if (status === 'ready') return refreshMs.ready
+  return refreshMs[status === 'noIdentity' ? 'noIdentity' : 'unreachable']
+}
 
 /** Calls the listener each time the window gets the focus or becomes visible, until the returned function is called. */
 type OnWake = (listener: () => void) => () => void
@@ -58,7 +64,7 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
     settings,
     timer = GLOBAL_TIMER,
     onWake = onWindowWake,
-    getTime = Date.now,
+    getTime = () => getCurrentDate().getTime(),
   } = options
   const account = createAccount()
   const server = ref(settings?.get<string>(SERVER_SETTING) ?? '')
@@ -80,11 +86,7 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
     subscriptionChanges.problem.value = formatErrorMessage(failure)
   }
 
-  const getDelay = (): number | null => {
-    if (account.status.value === 'ready') return refreshMs.ready
-    return refreshMs[account.status.value === 'noIdentity' ? 'noIdentity' : 'unreachable']
-  }
-
+  const getDelay = (): number | null => getRefreshDelay(account.status.value, refreshMs)
   const poller = createPoller({ timer, delayMs: () => getDelay() ?? 0, onFail: reportProblem })
 
   function schedule(): void {
@@ -133,7 +135,8 @@ export function useSubscriptionSession(options: SubscriptionSessionOptions) {
     server,
     waiting,
     problem: subscriptionChanges.problem,
-    plansProblem: reader.plansProblem,
+    plansProblem: reader.problems.plans,
+    failure: reader.problems.read,
     key,
     actions: {
       load,
