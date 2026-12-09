@@ -8,7 +8,9 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
+	"syscall"
 	"time"
 
 	readability "github.com/go-shiori/go-readability"
@@ -21,21 +23,24 @@ const maxPageBytes = 8 << 20
 const browserUserAgent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 " +
 	"(KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36"
 
+// ErrAddressNotPublic is returned when a fetch resolves to a non-public IP address.
+var ErrAddressNotPublic = errors.New("address is not public")
+
 // Client fetches the pages that web servers publish.
 type Client struct {
 	client *http.Client
 }
 
-// New returns a client that uses the proxy of the environment.
+// New returns a client that dials public IP addresses directly.
 func New() *Client {
 	dialer := new(net.Dialer)
 	// gomutants:disable-next-line STATEMENT_REMOVE,INTEGER_DECREMENT,INTEGER_INCREMENT,ARITHMETIC_BASE reason="net.Dialer fields are captured in closure and not observable without waiting 30s"
 	dialer.Timeout = 30 * time.Second
 	// gomutants:disable-next-line STATEMENT_REMOVE,INTEGER_DECREMENT,INTEGER_INCREMENT,ARITHMETIC_BASE reason="net.Dialer fields are captured in closure and not observable without waiting 30s"
 	dialer.KeepAlive = 30 * time.Second
+	dialer.Control = rejectNonPublicAddress
 
 	transport := new(http.Transport)
-	transport.Proxy = http.ProxyFromEnvironment
 	transport.DialContext = dialer.DialContext
 	transport.ForceAttemptHTTP2 = true
 	transport.MaxIdleConns = 100
@@ -47,13 +52,36 @@ func New() *Client {
 	client := new(http.Client)
 	client.Transport = transport
 	client.Timeout = 30 * time.Second
-	client.CheckRedirect = func(_ *http.Request, via []*http.Request) error {
+	client.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		if len(via) >= 10 {
 			return errors.New("this address sends the fetch on and on")
+		}
+		if req.URL.Scheme != "http" && req.URL.Scheme != "https" {
+			return fmt.Errorf("unsupported redirect scheme %q", req.URL.Scheme)
 		}
 		return nil
 	}
 	return &Client{client: client}
+}
+
+func rejectNonPublicAddress(_ string, address string, _ syscall.RawConn) error {
+	host, _, err := net.SplitHostPort(address)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrAddressNotPublic, err)
+	}
+	addr, err := netip.ParseAddr(host)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrAddressNotPublic, err)
+	}
+	if !isPublicAddr(addr) {
+		return fmt.Errorf("%w: %s", ErrAddressNotPublic, addr)
+	}
+	return nil
+}
+
+func isPublicAddr(addr netip.Addr) bool {
+	addr = addr.Unmap()
+	return addr.IsGlobalUnicast() && !addr.IsPrivate() && !netip.MustParsePrefix("100.64.0.0/10").Contains(addr)
 }
 
 type limitedBody struct {
