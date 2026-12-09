@@ -406,9 +406,9 @@ type ShareHint struct {
 	// log_version says that the member log of the share is at this version, or later.
 	LogVersion uint64 `protobuf:"varint,2,opt,name=log_version,json=logVersion,proto3" json:"log_version,omitempty"`
 	// seq says that the vault of the share is at this seq, or later. A reader reads the files with GetShareChanges.
-	// The owner reads ListShares again on any hint of its share: a reader that revokes a device marks the share for a
-	// new key without a new entry.
-	Seq           uint64 `protobuf:"varint,3,opt,name=seq,proto3" json:"seq,omitempty"`
+	Seq uint64 `protobuf:"varint,3,opt,name=seq,proto3" json:"seq,omitempty"`
+	// rotation_due goes to the owner when a reader revoked a device: the share needs a new key, and ListShares says so.
+	RotationDue   bool `protobuf:"varint,4,opt,name=rotation_due,json=rotationDue,proto3" json:"rotation_due,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -464,6 +464,13 @@ func (x *ShareHint) GetSeq() uint64 {
 	return 0
 }
 
+func (x *ShareHint) GetRotationDue() bool {
+	if x != nil {
+		return x.RotationDue
+	}
+	return false
+}
+
 var File_numen_sync_v1_watch_proto protoreflect.FileDescriptor
 
 const file_numen_sync_v1_watch_proto_rawDesc = "" +
@@ -488,12 +495,13 @@ const file_numen_sync_v1_watch_proto_rawDesc = "" +
 	"\x0fcatalog_version\x18\x01 \x01(\x04R\x0ecatalogVersion\x12!\n" +
 	"\fchain_length\x18\x02 \x01(\x04R\vchainLength\x12/\n" +
 	"\x13entitlement_changed\x18\x03 \x01(\bR\x12entitlementChanged\x12#\n" +
-	"\rusage_changed\x18\x04 \x01(\bR\fusageChanged\"b\n" +
+	"\rusage_changed\x18\x04 \x01(\bR\fusageChanged\"\x85\x01\n" +
 	"\tShareHint\x12\"\n" +
 	"\rshare_root_id\x18\x01 \x01(\fR\vshareRootId\x12\x1f\n" +
 	"\vlog_version\x18\x02 \x01(\x04R\n" +
 	"logVersion\x12\x10\n" +
-	"\x03seq\x18\x03 \x01(\x04R\x03seq2i\n" +
+	"\x03seq\x18\x03 \x01(\x04R\x03seq\x12!\n" +
+	"\frotation_due\x18\x04 \x01(\bR\vrotationDue2i\n" +
 	"\fWatchService\x12Y\n" +
 	"\fWatchChanges\x12\".numen.sync.v1.WatchChangesRequest\x1a#.numen.sync.v1.WatchChangesResponse0\x01BPZNgithub.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1;syncv1b\x06proto3"
 

@@ -59,7 +59,7 @@ message ShareHint {
   // log_version says that the member log of the share is at this version, or later.
   uint64 log_version = 2;
   // seq says that the vault of the share is at this seq, or later. A reader reads the files with GetShareChanges.
-  // The owner reads ListShares again on any hint of its share: a reader that revokes a device marks the share for a
-  // new key without a new entry.
   uint64 seq = 3;
+  // rotation_due goes to the owner when a reader revoked a device: the share needs a new key, and ListShares says so.
+  bool rotation_due = 4;
 }
