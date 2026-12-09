@@ -1,5 +1,5 @@
 ---
-title: "Why Note Vaults Become Graveyards, and How Saved Searches Help"
+title: "Saved Searches: Notes That Find Themselves"
 description: "How live Saved Searches and a graph of one note and its neighbors keep a large Markdown vault in use without manual folder sorting."
 publishedAt: 2026-12-06
 author: "Aleksei Leontev"
