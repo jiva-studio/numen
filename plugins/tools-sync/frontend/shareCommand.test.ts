@@ -57,7 +57,7 @@ const setup = () => {
 const getCommand = (context: ReturnType<typeof setup>['context'], id: string) =>
   context.getRegisteredCommands().find((one) => one.id === id)
 
-const mountOpened = async (dialogs: ReturnType<typeof setup>['dialogs'], index = 0) => {
+const mountDialog = async (dialogs: ReturnType<typeof setup>['dialogs'], index = 0) => {
   const wrapper = mount(dialogs.getOpened().at(index)?.component as Component)
   await flushPromises()
   return wrapper
@@ -70,7 +70,7 @@ describe('the command "Share..."', () => {
     const { context, dialogs } = setup()
 
     await getCommand(context, 'share.open')?.handler({ path: 'Food' } as never)
-    const wrapper = await mountOpened(dialogs)
+    const wrapper = await mountDialog(dialogs)
 
     expect(dialogs.getOpened()).toHaveLength(1)
     expect(wrapper.getComponent(ShareInvitationDialog).props('state')).toMatchObject({
@@ -86,7 +86,7 @@ describe('the command "Share..."', () => {
     await command?.handler({ path: 'Food' } as never)
     await command?.handler({ path: 'Drinks' } as never)
     expect(dialogs.getOpened()).toHaveLength(2)
-    const wrapper = await mountOpened(dialogs)
+    const wrapper = await mountDialog(dialogs)
 
     wrapper.getComponent(ShareInvitationDialog).props('state').close()
 
@@ -98,7 +98,7 @@ describe('the command "Share..."', () => {
   it('stops asking whether the link lives once the dialog is closed', async () => {
     const { context, dialogs } = setup()
     await getCommand(context, 'share.open')?.handler({ path: 'Food' } as never)
-    const wrapper = await mountOpened(dialogs)
+    const wrapper = await mountDialog(dialogs)
     await vi.advanceTimersByTimeAsync(4000)
     const asked = countCalls('ListShareInvitations')
     expect(asked).toBeGreaterThan(1)
@@ -116,7 +116,7 @@ describe('the command "Accept a shared folder..."', () => {
     const { context, dialogs } = setup()
 
     await getCommand(context, 'share.accept')?.handler({} as never)
-    const wrapper = await mountOpened(dialogs)
+    const wrapper = await mountDialog(dialogs)
 
     expect(dialogs.getOpened()).toHaveLength(1)
     const view = wrapper.getComponent(AcceptInvitationDialog).props('view')
@@ -130,7 +130,7 @@ describe('the command "Accept a shared folder..."', () => {
   it('stops following the request once the dialog is closed', async () => {
     const { context, dialogs } = setup()
     await getCommand(context, 'share.accept')?.handler({} as never)
-    const wrapper = await mountOpened(dialogs)
+    const wrapper = await mountDialog(dialogs)
     const view = wrapper.getComponent(AcceptInvitationDialog).props('view')
     view.text = 'numen://share/abc'
     await view.accept()
