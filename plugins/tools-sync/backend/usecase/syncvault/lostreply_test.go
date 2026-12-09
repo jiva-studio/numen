@@ -1,8 +1,10 @@
 package syncvault_test
 
 import (
+	"errors"
 	"testing"
 
+	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/domain/healthkey"
 )
 
@@ -13,7 +15,9 @@ func TestSyncVault_AnEditAfterALostCommitResponseIsNotAConflict(t *testing.T) {
 	sync(t, p.b, target)
 	p.a.WriteNote(source, list, "bread")
 	p.server.LoseNextResponse("/CommitRevisions")
-	_ = p.a.Sync(t.Context(), source)
+	if err := p.a.Sync(t.Context(), source); !errors.Is(err, syncprotocol.ErrUnreachable) {
+		t.Fatalf("pass with the response lost = %v, want ErrUnreachable", err)
+	}
 	p.a.WriteNote(source, list, "bread and eggs")
 
 	sync(t, p.a, source)
