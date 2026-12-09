@@ -57,7 +57,7 @@ func (r *run) execute(ctx context.Context) error {
 }
 
 func (r *run) savePageProgress(ctx context.Context, since uint64, current note.RevisionPage) error {
-	if len(current.Changes) == 0 && current.NextSeq == since {
+	if len(current.Changes) == 0 && current.NextSeq == since && !r.link.HasExpiredFloors(r.clock.Now()) {
 		return nil
 	}
 	return r.save(ctx)
