@@ -586,7 +586,10 @@ describe('useSubscription runs one operation at a time for the server it was mad
   it('ends the wait for a payment begun on the old server when the server setting changes', async () => {
     const client = createClient([createResponse()])
     const { server, settings } = followSettings()
-    const { subscription } = mountSubscription(client, createOpen(), { settings, pollEveryMs: 3000 })
+    const { subscription } = mountSubscription(client, createOpen(), {
+      settings,
+      pollEveryMs: 3000,
+    })
     await subscription.session.actions.load()
     await subscription.payment.startPurchase('plus')
     expect(subscription.payment.waiting.value).toBe(true)
