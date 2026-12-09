@@ -14,7 +14,7 @@ import (
 // pass is what the pushes of one pass over a vault send and learn: the shares whose keys seal the files, the files
 // in conflict that wait, whether the pushes had work and whether the server accepted any of it, whether it refused a
 // revision sealed under an old key of a share, the files whose names clash, and the files whose body the storage
-// rejected, as the link keeps them and as they are now.
+// rejected, as the link keeps them and as they are now, and the files whose bytes the progress of the vault counts.
 type pass struct {
 	id           domain.VaultID
 	shares       []share.Root
@@ -26,12 +26,14 @@ type pass struct {
 	failures     []vaultlink.UploadFailure
 	kept         []vaultlink.UploadFailure
 	unread       []error
+	counted      map[string]bool
 }
 
 func newPass(id domain.VaultID, shares []share.Root, conflicts []string) *pass {
 	return &pass{
 		id: id, shares: shares, conflicts: conflicts, isSent: false, isAccepted: false, isStaleEpoch: false, clashes: nil, failures: nil, kept: nil,
 		unread: nil,
+		counted: map[string]bool{},
 	}
 }
 

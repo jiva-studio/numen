@@ -248,11 +248,11 @@ func TestUploadFile_SendsABigFileInPartsOfSixteenMiBAndKeepsItsKeySealed(t *test
 	}
 	parts := w.putParts(t)
 	var sent int64
-	for i, part := range parts {
+	for _, part := range parts {
 		sent += part.Bytes
-		if part.Part != uint32(i+1) {
-			t.Errorf("part %d of the log is part number %d, want them in order", i+1, part.Part)
-		}
+	}
+	if got := countEach(parts); len(got) != 5 || got[1] != 1 || got[5] != 1 {
+		t.Errorf("parts received = %v, want parts 1 to 5 once each", got)
 	}
 	if len(parts) != 5 || sent != checkedint.ClampUint64ToInt64(result.BlobSize) || result.BlobSize <= partSize*4 {
 		t.Errorf("%d parts of %d bytes, stored size %d, want 5 parts that add up to it", len(parts), sent, result.BlobSize)
@@ -316,29 +316,96 @@ func TestUploadFile_ForgetDropsTheStateOfACommittedUpload(t *testing.T) {
 	}
 }
 
+func countEach(parts []synctest.PartLogEntry) map[uint32]int {
+	seen := map[uint32]int{}
+	for _, part := range parts {
+		seen[part.Part]++
+	}
+	return seen
+}
+
+// breakAtPart runs an upload through a bucket that refuses the part with the number and returns the entry it keeps.
+func (w *world) breakAtPart(t *testing.T, source *synctest.Source, fileID []byte, part uint32) transfer.UploadEntry {
+	t.Helper()
+	w.server.RefuseBlobPart(part)
+	if _, err := w.use.Execute(t.Context(), w.input(source.GetPath(), source.GetStat(), fileID)); err == nil {
+		t.Fatalf("the upload went through a bucket that refuses part %d", part)
+	}
+	w.server.RefuseBlobPart(0)
+	kept := w.readEntries(t)
+	if len(kept) != 1 {
+		t.Fatalf("entries after the break = %+v, want the one upload", kept)
+	}
+	return kept[0]
+}
+
+func TestUploadFile_SendsSeveralPartsOfABigFileAtOnce(t *testing.T) {
+	w := newWorld(t)
+	source := w.newSource("Videos/Trip.bin", 9)
+	w.server.GatherBlobPuts(4)
+
+	if _, err := w.use.Execute(t.Context(), w.input(source.GetPath(), source.GetStat(), newFileID(t))); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := w.server.GetMostBlobPutsAtOnce(); got < 2 || got > 4 {
+		t.Errorf("the bucket received %d parts at once, want from 2 to 4", got)
+	}
+}
+
+func TestUploadFile_KeepsThePartsUpToTheFirstOneTheBucketRefusedAndGoesOnFromThere(t *testing.T) {
+	w := newWorld(t)
+	source := w.newSource("Videos/Trip.bin", 10)
+	fileID := newFileID(t)
+
+	kept := w.breakAtPart(t, source, fileID, 2)
+
+	if got := countEach(w.putParts(t)); got[1] != 1 || got[3] != 1 || got[4] != 1 {
+		t.Errorf("parts received before the break = %v, want parts 1, 3 and 4 sent alongside part 2", got)
+	}
+	if kept.PartsDone != 1 {
+		t.Errorf("parts done after the break = %d, want 1: part 2 is missing, so only part 1 is kept", kept.PartsDone)
+	}
+	result, err := w.use.Execute(t.Context(), w.input(source.GetPath(), source.GetStat(), fileID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := getStoredHash(t, source, result.Key, fileID, kept.Salt); want != result.BlobHash {
+		t.Error("the hash after the break is not the hash of a file sent whole")
+	}
+	if got := countEach(w.putParts(t)); len(got) != 5 || got[1] != 1 || got[2] != 1 || got[3] != 1 || got[4] != 1 || got[5] != 1 {
+		t.Errorf("parts received = %v, want parts 1 to 5 once each", got)
+	}
+}
+
+func TestUploadFile_CountsTheBytesOfEachPartTheBucketTook(t *testing.T) {
+	w := newWorld(t)
+	source := w.newSource("Videos/Trip.bin", 11)
+	w.c.State.AddPendingBytes(vaultID, source.GetStat().Size)
+
+	kept := w.breakAtPart(t, source, newFileID(t), 5)
+
+	sent, pending := w.c.State.GetSentBytes(vaultID)
+	if kept.PartsDone != 4 || sent != 4*partSize || pending != source.GetStat().Size {
+		t.Errorf("sent %d of %d bytes with %d parts done, want the %d bytes of the 4 parts the bucket took", sent, pending, kept.PartsDone, 4*partSize)
+	}
+}
+
 func TestUploadFile_ContinuesAfterABreakAndSendsNoPartTwice(t *testing.T) {
 	w := newWorld(t)
 	source := w.newSource("Videos/Trip.bin", 4)
 	fileID := newFileID(t)
-	w.server.StopAfterUploadBytes(t, 20<<20)
-	if _, err := w.use.Execute(t.Context(), w.input(source.GetPath(), source.GetStat(), fileID)); err == nil {
-		t.Fatal("the upload went through a server that stopped")
+	kept := w.breakAtPart(t, source, fileID, 3)
+	if kept.PartsDone != 2 {
+		t.Fatalf("entry after the break = %+v, want the upload with 2 parts done", kept)
 	}
-	kept := w.readEntries(t)
-	if len(kept) != 1 || kept[0].PartsDone != 2 {
-		t.Fatalf("entries after the break = %+v, want the upload with 2 parts done", kept)
-	}
-	w.server.SetDown(false)
 
 	result, err := w.use.Execute(t.Context(), w.input(source.GetPath(), source.GetStat(), fileID))
 
 	if err != nil {
 		t.Fatal(err)
 	}
-	seen := map[uint32]int{}
-	for _, part := range w.putParts(t) {
-		seen[part.Part]++
-	}
+	seen := countEach(w.putParts(t))
 	if len(seen) != 5 {
 		t.Errorf("parts received = %v, want parts 1 to 5", seen)
 	}
@@ -347,8 +414,7 @@ func TestUploadFile_ContinuesAfterABreakAndSendsNoPartTwice(t *testing.T) {
 			t.Errorf("part %d was received %d times, want once", number, times)
 		}
 	}
-	entry := w.readEntries(t)[0]
-	if want := getStoredHash(t, source, result.Key, fileID, entry.Salt); want != result.BlobHash {
+	if want := getStoredHash(t, source, result.Key, fileID, kept.Salt); want != result.BlobHash {
 		t.Error("the hash after the break is not the hash of a file sent whole")
 	}
 	if got := w.countCalls(syncv1connect.BlobServiceReserveMultipartBlobProcedure); got != 1 {
@@ -360,21 +426,16 @@ func TestUploadFile_BuildsTheHashAgainWhenTheServerHasFewerPartsThanTheState(t *
 	w := newWorld(t)
 	source := w.newSource("Videos/Trip.bin", 5)
 	fileID := newFileID(t)
-	w.server.StopAfterUploadBytes(t, 20<<20)
-	if _, err := w.use.Execute(t.Context(), w.input(source.GetPath(), source.GetStat(), fileID)); err == nil {
-		t.Fatal("the upload went through a server that stopped")
-	}
-	kept := w.readEntries(t)
-	kept[0].PartsDone, kept[0].StoredHashState = 3, []byte("a state of parts that the server does not hold")
-	w.writeEntries(t, kept)
-	w.server.SetDown(false)
+	kept := w.breakAtPart(t, source, fileID, 3)
+	kept.PartsDone, kept.StoredHashState = 4, []byte("a state of parts that the server does not hold")
+	w.writeEntries(t, []transfer.UploadEntry{kept})
 
 	result, err := w.use.Execute(t.Context(), w.input(source.GetPath(), source.GetStat(), fileID))
 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := getStoredHash(t, source, result.Key, fileID, kept[0].Salt); want != result.BlobHash {
+	if want := getStoredHash(t, source, result.Key, fileID, kept.Salt); want != result.BlobHash {
 		t.Error("the hash is not the hash of a file sent whole after the state ran ahead of the server")
 	}
 	if parts := w.putParts(t); len(parts) != 5 {
@@ -389,42 +450,24 @@ func (w *world) writeEntries(t *testing.T, entries []transfer.UploadEntry) {
 	}
 }
 
-func TestUploadFile_SendsAgainThePartsTheServerHasBeyondTheState(t *testing.T) {
+func TestUploadFile_ReadsThePartsTheServerHoldsBeyondTheStateWithoutSendingThemAgain(t *testing.T) {
 	w := newWorld(t)
 	source := w.newSource("Videos/Trip.bin", 6)
 	fileID := newFileID(t)
-	w.server.StopAfterUploadBytes(t, 1)
-	if _, err := w.use.Execute(t.Context(), w.input(source.GetPath(), source.GetStat(), fileID)); err == nil {
-		t.Fatal("the upload went through a server that stopped")
-	}
-	afterOne := w.readEntries(t)
-	if len(afterOne) != 1 || afterOne[0].PartsDone != 1 {
-		t.Fatalf("entries after the first break = %+v, want 1 part done", afterOne)
-	}
-	w.server.SetDown(false)
-	w.server.StopAfterUploadBytes(t, 1)
-	if _, err := w.use.Execute(t.Context(), w.input(source.GetPath(), source.GetStat(), fileID)); err == nil {
-		t.Fatal("the upload went through a server that stopped")
-	}
-	w.writeEntries(t, afterOne)
-	w.server.SetDown(false)
+	kept := w.breakAtPart(t, source, fileID, 3)
+	kept.PartsDone, kept.StoredHashState = 0, nil
+	w.writeEntries(t, []transfer.UploadEntry{kept})
 
 	result, err := w.use.Execute(t.Context(), w.input(source.GetPath(), source.GetStat(), fileID))
 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := getStoredHash(t, source, result.Key, fileID, afterOne[0].Salt); want != result.BlobHash {
-		t.Error("the hash is not the hash of a file sent whole after a part was sent again")
+	if want := getStoredHash(t, source, result.Key, fileID, kept.Salt); want != result.BlobHash {
+		t.Error("the hash is not the hash of a file sent whole after the state fell behind the server")
 	}
-	times := 0
-	for _, part := range w.putParts(t) {
-		if part.Part == 2 {
-			times++
-		}
-	}
-	if times != 2 {
-		t.Errorf("part 2 was received %d times, want twice: once before the state knew it and once again", times)
+	if got := countEach(w.putParts(t)); got[1] != 1 || got[2] != 1 {
+		t.Errorf("parts received = %v, want parts 1 and 2 once: the server holds them", got)
 	}
 }
 

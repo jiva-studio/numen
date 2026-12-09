@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/bucketedge"
 )
@@ -34,6 +35,17 @@ type blobEdge struct {
 	hasDownLimit bool
 	log          []PartLogEntry
 	putStatuses  []int
+	refusedPart  uint32
+	gather       *putGather
+	putsRunning  int
+	mostPuts     int
+}
+
+// putGather holds the uploads that arrive until want of them wait together.
+type putGather struct {
+	want    int
+	arrived int
+	open    chan struct{}
 }
 
 func (s *Server) CountBlobGets() int {
@@ -126,28 +138,112 @@ func (s *Server) putBlob(r *http.Request) (*http.Response, error) {
 	if !bucketedge.HasContentMD5(r, body) {
 		return bucketedge.AnswerError(r, http.StatusBadRequest), nil
 	}
-	response, err := http.DefaultTransport.RoundTrip(r)
-	if err != nil {
-		return nil, err
-	}
-	size := max(r.ContentLength, 0)
 	part, err := strconv.ParseUint(r.URL.Query().Get("partNumber"), 10, 32)
 	if err != nil {
 		part = 0
 	}
+	if s.blob.isRefused(uint32(part)) {
+		return bucketedge.AnswerError(r, http.StatusServiceUnavailable), nil
+	}
+	s.blob.enterPut()
+	defer s.blob.leavePut()
+	size := max(r.ContentLength, 0)
+	if !s.takeUploadBudget(size) {
+		return bucketedge.AnswerError(r, http.StatusServiceUnavailable), nil
+	}
+	response, err := http.DefaultTransport.RoundTrip(r)
+	if err != nil {
+		return nil, err
+	}
 	s.blob.mu.Lock()
 	s.blob.log = append(s.blob.log, PartLogEntry{Blob: getBlobName(r), Part: uint32(part), Direction: "put", From: 0, Bytes: size})
-	isStopped := false
-	if s.blob.hasUpLimit {
-		s.blob.uploadLimit -= size
-		isStopped = s.blob.uploadLimit <= 0
-		s.blob.hasUpLimit = !isStopped
-	}
 	s.blob.mu.Unlock()
-	if isStopped {
+	return response, nil
+}
+
+// takeUploadBudget counts an upload against the bytes StopAfterUploadBytes lets through, as it arrives, and stops the
+// server once they are spent; an upload that arrives at a stopped server is refused. Uploads that run at once are
+// decided in the order they arrive.
+func (s *Server) takeUploadBudget(size int64) bool {
+	s.blob.mu.Lock()
+	defer s.blob.mu.Unlock()
+	if s.isUnreachable() {
+		return false
+	}
+	if !s.blob.hasUpLimit {
+		return true
+	}
+	s.blob.uploadLimit -= size
+	if s.blob.uploadLimit <= 0 {
+		s.blob.hasUpLimit = false
 		s.SetDown(true)
 	}
-	return response, nil
+	return true
+}
+
+// RefuseBlobPart makes the bucket answer 503 to every upload of the part with the number; 0 lifts it.
+func (s *Server) RefuseBlobPart(part uint32) {
+	s.blob.mu.Lock()
+	defer s.blob.mu.Unlock()
+	s.blob.refusedPart = part
+}
+
+func (e *blobEdge) isRefused(part uint32) bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return part != 0 && part == e.refusedPart
+}
+
+// GatherBlobPuts holds the next uploads until n of them wait together, or a second has passed, and then lets them all
+// go on, so that uploads a computer runs at once reach the bucket at once.
+func (s *Server) GatherBlobPuts(n int) {
+	s.blob.mu.Lock()
+	defer s.blob.mu.Unlock()
+	s.blob.gather = &putGather{want: n, arrived: 0, open: make(chan struct{})}
+}
+
+// GetMostBlobPutsAtOnce returns the most uploads the bucket was receiving at one time.
+func (s *Server) GetMostBlobPutsAtOnce() int {
+	s.blob.mu.Lock()
+	defer s.blob.mu.Unlock()
+	return s.blob.mostPuts
+}
+
+func (e *blobEdge) enterPut() {
+	e.mu.Lock()
+	e.putsRunning++
+	e.mostPuts = max(e.mostPuts, e.putsRunning)
+	gather := e.gather
+	if gather != nil {
+		gather.arrived++
+		if gather.arrived >= gather.want {
+			e.openGather(gather)
+		}
+	}
+	e.mu.Unlock()
+	if gather == nil {
+		return
+	}
+	select {
+	case <-gather.open:
+	case <-time.After(time.Second):
+		e.mu.Lock()
+		e.openGather(gather)
+		e.mu.Unlock()
+	}
+}
+
+func (e *blobEdge) openGather(gather *putGather) {
+	if e.gather == gather {
+		close(gather.open)
+		e.gather = nil
+	}
+}
+
+func (e *blobEdge) leavePut() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.putsRunning--
 }
 
 func (s *Server) readBlob(r *http.Request, response *http.Response) (*http.Response, error) {

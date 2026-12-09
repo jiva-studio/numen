@@ -21,7 +21,7 @@ type Uploader interface {
 	Drop(ctx context.Context, vault domain.VaultID, remote, fileID []byte) error
 }
 
-// Deps are what the use case needs.
+// Deps are what the use case needs. Sent, which counts the bytes sent for the progress of the vault, may be nil.
 type Deps struct {
 	Sealer    ports.BlobSealer
 	Revisions ports.RevisionWriter
@@ -33,6 +33,7 @@ type Deps struct {
 	Uploads   Uploader
 	Random    io.Reader
 	Clock     ports.Clock
+	Sent      ports.SendProgress
 }
 
 func (d Deps) signRevision(ctx context.Context, revision *note.Revision) error {

@@ -52,7 +52,7 @@ type Keys interface {
 	Refresh(ctx context.Context, id domain.VaultID) ([]share.Root, error)
 }
 
-// Deps are what the pushes need.
+// Deps are what the pushes need. Sent, which counts the bytes of the files for the progress of the vault, may be nil.
 type Deps struct {
 	State   State
 	Crypto  ports.Crypto
@@ -64,6 +64,7 @@ type Deps struct {
 	Remove  RemovalCommitter
 	Commit  Committer
 	Keys    Keys
+	Sent    ports.SendProgress
 }
 
 // Push sends the changes of a vault to the server.
@@ -83,14 +84,16 @@ type Push struct {
 func NewPush(deps Deps) *Push {
 	return &Push{
 		state: deps.State, crypto: deps.Crypto, clock: deps.Clock, changes: deps.Changes, guard: deps.Guard, move: deps.Move, remove: deps.Remove, keys: deps.Keys,
-		files: &files{commit: deps.Commit, host: deps.Host, records: deps.State, clock: deps.Clock},
+		files: &files{commit: deps.Commit, host: deps.Host, records: deps.State, clock: deps.Clock, sent: deps.Sent},
 	}
 }
 
 // Execute sends the changes of the vault and returns what the pushes learned, also when they failed. When the server
-// refused a revision sealed under an old key of a share, it reads the shares again and sends once more.
+// refused a revision sealed under an old key of a share, it reads the shares again and sends once more. The bytes of
+// the files it counted for the progress of the vault are forgotten once it ends.
 func (u *Push) Execute(ctx context.Context, in ports.PushInput) (ports.PushResult, error) {
 	p := newPass(in.VaultID, in.Shares, in.Conflicts)
+	defer u.files.clearSent(in.VaultID)
 	isRetry, err := u.execute(ctx, p)
 	return p.getResult(isRetry), err
 }

@@ -20,7 +20,7 @@ import (
 // ErrFileChanged means the file changed while it was read; the pass tries it again later.
 var ErrFileChanged = errors.New("the file changed while it was sent")
 
-// Deps are what the use case needs.
+// Deps are what the use case needs. Sent, which counts the bytes sent for the progress of the vault, may be nil.
 type Deps struct {
 	Uploads ports.Uploads
 	Cipher  ports.BlobEncoder
@@ -29,6 +29,7 @@ type Deps struct {
 	Host    ports.Host
 	Random  io.Reader
 	Digests ports.Digests
+	Sent    ports.SendProgress
 }
 
 // UploadFile sends one file.
