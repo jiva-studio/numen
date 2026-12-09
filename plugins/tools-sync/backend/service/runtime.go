@@ -115,12 +115,14 @@ type clouds struct {
 	restore      *cloud.RestoreAPI
 	shares       *cloud.ShareAPI
 	watch        *cloud.WatchAPI
+	cipher       blobseal.Cipher
 }
 
 func newClouds(cfg cloud.Config) clouds {
 	return clouds{
 		catalog: cloud.NewCatalogAPI(cfg), revisions: cloud.NewRevisionAPI(cfg), blobs: cloud.NewBlobAPI(cfg), account: cloud.NewAccountAPI(cfg),
 		subscription: cloud.NewSubscriptionAPI(cfg), restore: cloud.NewRestoreAPI(cfg), shares: cloud.NewShareAPI(cfg), watch: cloud.NewWatchAPI(cfg),
+		cipher: blobseal.New(),
 	}
 }
 
@@ -147,7 +149,7 @@ func (r *runtime) newSyncDeps(p parts, serverSide *serveradapter.Server, c cloud
 			Read: readshares.Deps{Shares: shares, OwnedShares: s.account, ShareFormat: cloud.ShareFormat{}, Crypto: id, Identity: id, Links: s.links,
 				States: s.progress, Positions: sealed, Codec: sealed, Random: random}},
 		ReceivedShares: groups.ReceivedShares{Shares: shares, ShareFormat: cloud.ShareFormat{}, RevisionFormat: format,
-			Openers: ports.ShareOpeners{Files: ports.Openers{Blobs: blobseal.New(), Metas: sealed}, Logs: sealed}, Crypto: id, Box: id,
+			Openers: ports.ShareOpeners{Files: ports.Openers{Blobs: c.cipher, Metas: sealed}, Logs: sealed}, Crypto: id, Box: id,
 			Identity: id, Host: p.vaults, Notes: p.vaults, State: s.links, Statuses: s.progress, Vaults: p.vaults, Clock: p.clock, Locker: s.links,
 			Folders: folders.NewReceivedFolders(r.options.GetReceivedFolder)},
 		Subscription: groups.Subscription{Subscriptions: cloud.NewSubscriptionAccess(c.subscription), Shop: c.subscription, Identity: id, Health: health, Choose: choose},
@@ -164,11 +166,11 @@ func (r *runtime) newPassDeps(p parts, c clouds, s stores) assembly.PassDeps {
 			Notes: p.vaults, Pauses: s.removals, Epochs: c.restore, Health: health, Unrestored: s.links, Host: p.vaults},
 		Deletions: groups.Deletions{Pending: s.removals, Health: health, Clock: p.clock},
 		Changes:   groups.Changes{Host: p.vaults, State: s.links, Sightings: s.progress, Clock: p.clock, Absences: s.progress, RemovalDelay: r.options.GetRemovalDelay},
-		Uploads: groups.Uploads{Clock: p.clock, Uploader: c.blobs, Encoder: blobseal.New(), Uploads: cloud.NewUploader(c.blobs, p.clock.Now), Entries: s.links,
+		Uploads: groups.Uploads{Clock: p.clock, Uploader: c.blobs, Encoder: c.cipher, Uploads: cloud.NewUploader(c.blobs, p.clock.Now), Entries: s.links,
 			Digests: digest.Sha256{}, Revisions: revisions, RevisionFormat: cloud.RevisionFormat{}, Identity: id, Crypto: id, Metas: syncformat.New(), Host: p.vaults, Random: loops.NewRandom()},
-		Downloads: groups.Downloads{Blobs: blobs, Decoder: blobseal.New(), Entries: s.links, Records: s.links, Host: p.vaults, Digests: digest.Sha256{}},
+		Downloads: groups.Downloads{Blobs: blobs, Decoder: c.cipher, Entries: s.links, Records: s.links, Host: p.vaults, Digests: digest.Sha256{}},
 		Pull: groups.Pulls{Revisions: revisions, Format: cloud.RevisionFormat{}, Crypto: id, Host: p.vaults, State: s.links, Unrestored: s.links, Guard: nil,
-			Clock: p.clock, Health: health, LazyHeavy: r.options.IsOnDemand(), Retries: nil, Blobs: blobs, Openers: ports.Openers{Blobs: blobseal.New(), Metas: syncformat.New()}, Downloads: nil,
+			Clock: p.clock, Health: health, LazyHeavy: r.options.IsOnDemand(), Retries: nil, Blobs: blobs, Openers: ports.Openers{Blobs: c.cipher, Metas: syncformat.New()}, Downloads: nil,
 			Conflicts: resolveconflict.NewResolveConflict(resolveconflict.Deps{Host: p.vaults})},
 	}
 }
