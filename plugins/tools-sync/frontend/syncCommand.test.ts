@@ -6,11 +6,15 @@ import {
   createMockPluginContext,
 } from '@numen/plugin-sdk/testing'
 import { activate, SYNC_COMMAND } from './index'
+import { ConfirmDialog } from '@numen/ui'
+import { flushPromises } from '@vue/test-utils'
 import SyncChoiceDialog from './ui/SyncChoiceDialog.vue'
+import { WORDS } from './words'
 
 interface Server {
   readonly cloud: { remoteId: string; name: string; isConnected: boolean; sizeBytes: number }[]
   readonly state: 'notConnected' | 'connected'
+  readonly differCount?: number
 }
 
 const calls: string[] = []
@@ -37,6 +41,8 @@ const stubServer = (server: Server) => {
         )
       case 'ListRemoteVaults':
         return Promise.resolve(Response.json({ vaults: server.cloud }))
+      case 'PreviewConnect':
+        return Promise.resolve(Response.json({ differCount: server.differCount ?? 0 }))
       default:
         return Promise.resolve(Response.json({}))
     }
@@ -85,6 +91,54 @@ describe('the command "Sync this vault"', () => {
 
     expect(dialogs.getOpened().at(0)?.component).toBe(SyncChoiceDialog)
     expect(calls.some((one) => one.startsWith('ConnectVault'))).toBe(false)
+    context.dispose()
+  })
+})
+
+describe('the cloud copy chosen in "Sync this vault"', () => {
+  const WORK = { remoteId: 'aa11', name: 'Work', isConnected: false, sizeBytes: 0 }
+
+  const useCloudCopy = async (differCount: number) => {
+    const opened = await run({ cloud: [WORK], state: 'notConnected', differCount })
+    const choice = opened.dialogs.getOpened().at(0)?.props as { onUse: () => void }
+    choice.onUse()
+    await flushPromises()
+    return opened
+  }
+
+  const isConnected = (): boolean => calls.some((one) => one.startsWith('ConnectVault'))
+
+  it('asks first when notes differ from the cloud copy, and connects once the person agrees', async () => {
+    const { context, dialogs } = await useCloudCopy(2)
+
+    const question = dialogs.getOpened().at(-1)
+    expect(question?.component).toBe(ConfirmDialog)
+    expect(question?.props).toMatchObject({ text: WORDS.notesDiffer(2) })
+    expect(isConnected()).toBe(false)
+
+    ;(question?.props as { onConfirm: () => void }).onConfirm()
+    await flushPromises()
+
+    expect(calls).toContain('ConnectVault {"vaultId":"v1","mode":"existing","remoteId":"aa11"}')
+    context.dispose()
+  })
+
+  it('connects nothing when the person declines the question', async () => {
+    const { context, dialogs } = await useCloudCopy(1)
+
+    ;(dialogs.getOpened().at(-1)?.props as { onCancel: () => void }).onCancel()
+    await flushPromises()
+
+    expect(isConnected()).toBe(false)
+    expect(dialogs.getOpened()).toHaveLength(0)
+    context.dispose()
+  })
+
+  it('connects at once when no note differs', async () => {
+    const { context, dialogs } = await useCloudCopy(0)
+
+    expect(isConnected()).toBe(true)
+    expect(dialogs.getOpened()).toHaveLength(0)
     context.dispose()
   })
 })
