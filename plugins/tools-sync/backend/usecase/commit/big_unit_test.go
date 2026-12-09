@@ -125,7 +125,7 @@ func TestBigUploadOfANewFileResumesAfterAnInterruption(t *testing.T) {
 	entries := &memUploadEntries{entries: nil}
 	video := newVideo("Videos/Trip.bin", 65<<20)
 	h.run.deps.Uploads = upload.NewUploadFile(upload.Deps{
-		Uploads: server, Cipher: blobseal.Cipher{}, Entries: entries, Crypto: h.crypto, Host: &memHost{Host: nil, file: video}, Random: rand.Reader, Digests: digest.Sha256{},
+		Uploads: server, Cipher: blobseal.New(), Entries: entries, Crypto: h.crypto, Host: &memHost{Host: nil, file: video}, Random: rand.Reader, Digests: digest.Sha256{},
 	})
 	file := transfer.File{Path: video.stat.Path, ModifiedAt: video.stat.ModTime.UnixNano(), Stat: &video.stat}
 	input := ports.CommitInput{VaultID: memVault, Vault: h.run.in.Vault, Files: []transfer.File{file}}
@@ -169,7 +169,7 @@ func TestBigUploadReportsAStaleEpochWhenTheServerRefusesTheEpochOfTheShare(t *te
 	server := &memMultipart{blobs: map[string]*memBlob{}, reservations: 0, puts: nil, droppedPart: 0}
 	video := newVideo("Videos/Trip.bin", 65<<20)
 	h.run.deps.Uploads = upload.NewUploadFile(upload.Deps{
-		Uploads: server, Cipher: blobseal.Cipher{}, Entries: &memUploadEntries{entries: nil}, Crypto: h.crypto, Host: &memHost{Host: nil, file: video}, Random: rand.Reader, Digests: digest.Sha256{},
+		Uploads: server, Cipher: blobseal.New(), Entries: &memUploadEntries{entries: nil}, Crypto: h.crypto, Host: &memHost{Host: nil, file: video}, Random: rand.Reader, Digests: digest.Sha256{},
 	})
 	h.revisions.commitFn = func(_ int, _ []byte, revisions []*note.Revision) (note.CommitResult, error) {
 		return note.CommitResult{IsCommitted: false, Conflicts: []note.RevisionConflict{{FileID: revisions[0].FileID, Kind: note.ConflictShareEpoch}}}, nil
@@ -195,7 +195,7 @@ func TestBigUploadOfANewFileDropsItsUploadWhenThePathIsTaken(t *testing.T) {
 	entries := &memUploadEntries{entries: nil}
 	video := newVideo("Videos/Trip.bin", 65<<20)
 	h.run.deps.Uploads = upload.NewUploadFile(upload.Deps{
-		Uploads: server, Cipher: blobseal.Cipher{}, Entries: entries, Crypto: h.crypto, Host: &memHost{Host: nil, file: video}, Random: rand.Reader, Digests: digest.Sha256{},
+		Uploads: server, Cipher: blobseal.New(), Entries: entries, Crypto: h.crypto, Host: &memHost{Host: nil, file: video}, Random: rand.Reader, Digests: digest.Sha256{},
 	})
 	h.revisions.commitFn = func(_ int, _ []byte, revisions []*note.Revision) (note.CommitResult, error) {
 		return note.CommitResult{IsCommitted: false, Conflicts: []note.RevisionConflict{{FileID: revisions[0].FileID, Kind: note.ConflictPathTaken, ExistingFileID: []byte("other-file-id-16")}}}, nil
