@@ -13,8 +13,13 @@ import (
 // requestTimeout stands for the whole-call timeout of the client of short calls.
 const requestTimeout = 200 * time.Millisecond
 
-func encodeExportChunk(chunk string) []byte {
-	return append([]byte{0x0a, byte(len(chunk))}, chunk...)
+// getExportChunks returns the three messages of the export, each a field 1 of bytes: its tag, its length and its bytes.
+func getExportChunks() [][]byte {
+	return [][]byte{
+		append([]byte{0x0a, 10}, `{"vaults":`...),
+		append([]byte{0x0a, 2}, `[]`...),
+		append([]byte{0x0a, 1}, `}`...),
+	}
 }
 
 func TestExportAccount_ReadsAnExportLongerThanTheTimeoutOfAShortCall(t *testing.T) {
@@ -22,10 +27,13 @@ func TestExportAccount_ReadsAnExportLongerThanTheTimeoutOfAShortCall(t *testing.
 	mux.HandleFunc(syncv1connect.AccountServiceExportAccountProcedure, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/connect+proto")
 		w.WriteHeader(http.StatusOK)
-		flusher, _ := w.(http.Flusher)
+		flusher, isFlusher := w.(http.Flusher)
+		if !isFlusher {
+			flusher = nil
+		}
 		stream := &watchStreamWriter{w: w, flusher: flusher}
-		for _, chunk := range []string{`{"vaults":`, `[]`, `}`} {
-			if err := stream.send(encodeExportChunk(chunk)); err != nil {
+		for _, chunk := range getExportChunks() {
+			if err := stream.send(chunk); err != nil {
 				return
 			}
 			select {
