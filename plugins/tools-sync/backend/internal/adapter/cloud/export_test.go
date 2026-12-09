@@ -1,16 +1,11 @@
 package cloud_test
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
-
-	"github.com/jiva-studio/numen/libs/shared/syncprotocol"
-	syncv1 "github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1"
 	"github.com/jiva-studio/numen/libs/shared/syncprotocol/gen/numen/sync/v1/syncv1connect"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/internal/adapter/cloud"
 )
@@ -18,27 +13,31 @@ import (
 // requestTimeout stands for the whole-call timeout of the client of short calls.
 const requestTimeout = 200 * time.Millisecond
 
-type slowExport struct {
-	syncv1connect.UnimplementedAccountServiceHandler
-}
-
-func (slowExport) ExportAccount(ctx context.Context, _ *connect.Request[syncv1.ExportAccountRequest], stream *connect.ServerStream[syncv1.ExportAccountResponse]) error {
-	for _, chunk := range []string{`{"vaults":`, `[]`, `}`} {
-		if err := stream.Send(&syncv1.ExportAccountResponse{Data: []byte(chunk)}); err != nil {
-			return err
-		}
-		select {
-		case <-time.After(requestTimeout):
-		case <-ctx.Done():
-			return ctx.Err()
-		}
-	}
-	return nil
+func encodeExportChunk(chunk string) []byte {
+	return append([]byte{0x0a, byte(len(chunk))}, chunk...)
 }
 
 func TestExportAccount_ReadsAnExportLongerThanTheTimeoutOfAShortCall(t *testing.T) {
 	mux := http.NewServeMux()
-	mux.Handle(syncv1connect.NewAccountServiceHandler(slowExport{}, connect.WithInterceptors(syncprotocol.NewVersionHandlerInterceptor(syncprotocol.Version))))
+	mux.HandleFunc(syncv1connect.AccountServiceExportAccountProcedure, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/connect+proto")
+		w.WriteHeader(http.StatusOK)
+		flusher, _ := w.(http.Flusher)
+		stream := &watchStreamWriter{w: w, flusher: flusher}
+		for _, chunk := range []string{`{"vaults":`, `[]`, `}`} {
+			if err := stream.send(encodeExportChunk(chunk)); err != nil {
+				return
+			}
+			select {
+			case <-time.After(requestTimeout):
+			case <-r.Context().Done():
+				return
+			}
+		}
+		if err := stream.end(""); err != nil {
+			return
+		}
+	})
 	served := httptest.NewServer(mux)
 	t.Cleanup(served.Close)
 	account := cloud.NewAccountAPI(cloud.Config{
