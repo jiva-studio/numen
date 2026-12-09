@@ -13,6 +13,7 @@ import (
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/ports"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/service"
 	"github.com/jiva-studio/numen/plugins/tools-sync/backend/testsupport/synctest"
+	"github.com/jiva-studio/numen/plugins/tools-sync/backend/usecase/syncvault/round"
 )
 
 type world struct {
@@ -177,10 +178,14 @@ func TestGetStatus_WarnsThatThisDeviceHasNoIdentity(t *testing.T) {
 	}
 }
 
-func TestGetStatus_ReportsAServerThatIsAway(t *testing.T) {
+func TestGetStatus_ReportsAServerThatWasAwayInTheLastRound(t *testing.T) {
 	w := newWorld(t)
+	w.c.Connect(t, "Test")
 	w.server.SetDown(true)
 	backend := service.NewBackend(w.c.SyncDeps())
+	if _, err := round.NewRound(w.c.RoundDeps()).PassAll(t.Context(), true); err != nil {
+		t.Fatal(err)
+	}
 
 	status, err := backend.Vaults.GetStatus(t.Context(), api.GetStatusRequest{})
 	if err != nil {
@@ -189,6 +194,47 @@ func TestGetStatus_ReportsAServerThatIsAway(t *testing.T) {
 
 	if !status.HasIdentity || status.IsReachable {
 		t.Errorf("status = %+v, want an identity and an unreachable server", status)
+	}
+}
+
+func TestGetStatus_ReportsTheServerReachableAgainAfterARoundItAnswered(t *testing.T) {
+	w := newWorld(t)
+	w.c.Connect(t, "Test")
+	backend := service.NewBackend(w.c.SyncDeps())
+	w.server.SetDown(true)
+	if _, err := round.NewRound(w.c.RoundDeps()).PassAll(t.Context(), true); err != nil {
+		t.Fatal(err)
+	}
+	w.server.SetDown(false)
+	if _, err := round.NewRound(w.c.RoundDeps()).PassAll(t.Context(), true); err != nil {
+		t.Fatal(err)
+	}
+
+	status, err := backend.Vaults.GetStatus(t.Context(), api.GetStatusRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !status.IsReachable {
+		t.Errorf("status = %+v, want a reachable server", status)
+	}
+}
+
+func TestGetStatusAndListVaults_AskTheSyncServerNothing(t *testing.T) {
+	w := newWorld(t)
+	w.c.Connect(t, "Test")
+	backend := service.NewBackend(w.c.SyncDeps())
+	before := w.server.CountRequests()
+
+	for range 20 {
+		if _, err := backend.Vaults.GetStatus(t.Context(), api.GetStatusRequest{}); err != nil {
+			t.Fatal(err)
+		}
+		listVaults(t, backend)
+	}
+
+	if sent := w.server.CountRequests() - before; sent != 0 {
+		t.Errorf("20 reads of the status and of the vaults sent %d requests to the sync server, want none", sent)
 	}
 }
 

@@ -40,8 +40,13 @@ type Warner interface {
 	Execute(ctx context.Context) error
 }
 
+// Contact keeps how the last call to the sync server ended: nil when the server answered.
+type Contact interface {
+	Record(err error)
+}
+
 // Deps are what a round needs. Describe gives the detail of the warning of a failed pass, and Report logs the error
-// of a pass.
+// of a pass. Contact is optional: a round that reached the server, or found it away, records so there.
 type Deps struct {
 	Pass     Pass
 	Host     ports.Host
@@ -50,6 +55,7 @@ type Deps struct {
 	Warn     Warner
 	Describe func(err error) string
 	Report   func(ctx context.Context, vault domain.VaultID, err error)
+	Contact  Contact
 }
 
 // Round runs the passes of one round and keeps what they may do and what they found: whether they send, whether
@@ -62,6 +68,7 @@ type Round struct {
 	links      ports.Links
 	warn       Warner
 	report     func(ctx context.Context, vault domain.VaultID, err error)
+	contact    Contact
 	warnings   warnings
 	isSending  bool
 	isRefused  bool
@@ -72,7 +79,7 @@ type Round struct {
 // NewRound returns a round over the dependencies whose passes send.
 func NewRound(deps Deps) *Round {
 	return &Round{
-		pass: deps.Pass, host: deps.Host, links: deps.Links, warn: deps.Warn, report: deps.Report,
+		pass: deps.Pass, host: deps.Host, links: deps.Links, warn: deps.Warn, report: deps.Report, contact: deps.Contact,
 		warnings: warnings{health: deps.Health, describe: deps.Describe}, isSending: true, isRefused: false, limited: nil, retryAfter: 0,
 	}
 }
@@ -201,9 +208,13 @@ func (r *Round) finish(ctx context.Context, failed *failure, isConnected bool) (
 		}
 	}
 	if failed == nil {
+		if isConnected {
+			r.record(nil)
+		}
 		return false, r.warnings.clear(ctx)
 	}
 	if isUnreachable(failed.err) {
+		r.record(failed.err)
 		return true, r.warnings.health.Report(ctx, health.Item{Key: keyUnreachable, Text: "Could not reach the sync server", Detail: "", Action: nil, Severity: health.Warning})
 	}
 	if errors.As(failed.err, new(sessiondomain.RateLimitedError)) {
@@ -212,6 +223,12 @@ func (r *Round) finish(ctx context.Context, failed *failure, isConnected bool) (
 		return true, nil
 	}
 	return true, r.warnings.raiseFailed(ctx, failed.vault, failed.err)
+}
+
+func (r *Round) record(err error) {
+	if r.contact != nil {
+		r.contact.Record(err)
+	}
 }
 
 // warnings raises and clears the warnings of a failed round.
